@@ -1,0 +1,83 @@
+/**
+ * 创建工具交互：在页面上按下并拖拽 → 按框生成元素；
+ * 单击（位移过小）→ 以默认尺寸在点击处创建。
+ * 拖拽期间使用 store.draftElement 实时预览，结束时 commitDraft 转正。
+ */
+
+import { createElement } from '@/core/document-model'
+import { contentMmFromClient } from '@/designer/services/stage-service'
+import { startPointerDrag } from '@/core/pointer-drag'
+import { clamp, round } from '@/core/units'
+import { elementRegistry } from '@/core/element-registry'
+import type { PageNode } from '@/core/types'
+import { useEditorStore } from '@/designer/stores/editor-store'
+import type { DragSession } from '@/core/pointer-drag'
+
+export function beginCreateDrag(event: PointerEvent, type: string, page: PageNode): void {
+  const store = useEditorStore()
+  const definition = elementRegistry.get(type)
+  if (!definition) {
+    return
+  }
+  const target = event.currentTarget as HTMLElement
+  const layout = store.pageLayouts.find(item => item.page.id === page.id)
+  if (!layout) {
+    return
+  }
+  const layoutOffset = { x: layout.x, y: layout.y }
+  const zoom = store.zoom
+  const start = contentMmFromClient(event.clientX, event.clientY, zoom)
+  const startX = clamp(start.x - layoutOffset.x, 0, page.width)
+  const startY = clamp(start.y - layoutOffset.y, 0, page.height)
+  const isLine = type === 'line'
+
+  const applyDraft = (x: number, y: number, width: number, height: number) => {
+    if (!store.draftElement) {
+      const draft = createElement(type)
+      Object.assign(draft, {
+        x: round(x),
+        y: round(y),
+        width: round(Math.max(width, 1)),
+        height: round(isLine ? 2 : Math.max(height, 1)),
+      })
+      store.draftElement = draft
+      store.draftPageId = page.id
+      return
+    }
+    Object.assign(store.draftElement, {
+      x: round(x),
+      y: round(y),
+      width: round(Math.max(width, 1)),
+      height: round(isLine ? 2 : Math.max(height, 1)),
+    })
+  }
+
+  startPointerDrag({
+    target,
+    pointerId: event.pointerId,
+    tag: 'create',
+    startPoint: start,
+    startClient: { x: event.clientX, y: event.clientY },
+    threshold: 3,
+    onMove(session: DragSession) {
+      const current = contentMmFromClient(session.event.clientX, session.event.clientY, zoom)
+      const cx = clamp(current.x - layoutOffset.x, 0, page.width)
+      const cy = clamp(current.y - layoutOffset.y, 0, page.height)
+      applyDraft(Math.min(startX, cx), Math.min(startY, cy), Math.abs(cx - startX), Math.abs(cy - startY))
+    },
+    onEnd(_session, moved) {
+      if (!moved || !store.draftElement) {
+        // 单击：默认尺寸，点击点为元素中心
+        const width = definition.defaultSize.width
+        const height = isLine ? 2 : definition.defaultSize.height
+        applyDraft(
+          clamp(startX - width / 2, 0, Math.max(0, page.width - width)),
+          clamp(startY - height / 2, 0, Math.max(0, page.height - height)),
+          width,
+          height,
+        )
+      }
+      store.commitDraft()
+    },
+  })
+}

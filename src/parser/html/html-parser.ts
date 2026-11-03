@@ -1,0 +1,106 @@
+/**
+ * HTML 解析器：把打印文档转换为可直接用于 window.print() 的完整 HTML。
+ *
+ * 元素外壳（定位 / 尺寸 / 旋转 / 透明度 / 层级）由解析器统一生成，
+ * 内部内容由元素定义的 toHtml 提供；尺寸全部使用 mm / pt 物理单位，
+ * 浏览器打印引擎会按真实尺寸输出。
+ */
+
+import { elementRegistry } from '@/core/element-registry'
+import { styleToString } from '@/core/render/html'
+import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
+import type { DocumentParser } from '../types'
+
+export interface HtmlParseOptions {
+  /** 生成的 <title> */
+  title?: string
+}
+
+export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
+  readonly id = 'html'
+  readonly label = '网页打印（HTML）'
+
+  async parse(document: PrintDocument, options: HtmlParseOptions = {}): Promise<string> {
+    if (document.pages.length === 0) {
+      throw new Error('文档没有任何页面，无法生成 HTML')
+    }
+    const firstPage = document.pages[0]
+    const pagesHtml = document.pages.map(page => this.renderPage(page, document)).join('\n')
+    const title = escapeText(options.title ?? document.name)
+
+    // @page 仅支持一种尺寸，多页尺寸不一致时以第一页为准
+    return [
+      '<!doctype html>',
+      '<html lang="zh-CN">',
+      '<head>',
+      '<meta charset="UTF-8" />',
+      `<title>${title}</title>`,
+      '<style>',
+      `@page { size: ${round(firstPage.width)}mm ${round(firstPage.height)}mm; margin: 0; }`,
+      '*, *::before, *::after { box-sizing: border-box; }',
+      'html, body { margin: 0; padding: 0; background: #ffffff; }',
+      '.print-page { position: relative; overflow: hidden; break-after: page; page-break-after: always; }',
+      '.print-page:last-child { break-after: auto; page-break-after: auto; }',
+      '@media screen {',
+      '  body { background: #525659; padding: 24px 0; }',
+      '  .print-page { margin: 0 auto 24px; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.45); }',
+      '}',
+      '</style>',
+      '</head>',
+      '<body>',
+      pagesHtml,
+      '</body>',
+      '</html>',
+    ].join('\n')
+  }
+
+  private renderPage(page: PageNode, document: PrintDocument): string {
+    const elementsHtml = page.elements
+      .map((node, index) => this.renderElement(node, index, page, document))
+      .filter(html => html !== '')
+      .join('\n')
+    return [
+      `<section class="print-page" style="width:${round(page.width)}mm;height:${round(page.height)}mm;background:${page.background || '#ffffff'}">`,
+      elementsHtml,
+      '</section>',
+    ].join('\n')
+  }
+
+  private renderElement(node: ElementNode, index: number, page: PageNode, document: PrintDocument): string {
+    const definition = elementRegistry.get(node.type)
+    if (!definition || !node.visible) {
+      return ''
+    }
+    let inner: string
+    try {
+      inner = definition.toHtml({ node, props: node.props, page, document })
+    }
+    catch (error) {
+      console.warn(`[html-parser] 元素 ${node.type}(${node.id}) 渲染失败`, error)
+      return ''
+    }
+    const shellStyle: Record<string, string> = {
+      'position': 'absolute',
+      'left': `${round(node.x)}mm`,
+      'top': `${round(node.y)}mm`,
+      'width': `${round(node.width)}mm`,
+      'height': `${round(node.height)}mm`,
+      'zIndex': String(index + 1),
+    }
+    if (node.rotation) {
+      shellStyle.transform = `rotate(${round(node.rotation)}deg)`
+    }
+    if (node.opacity < 1) {
+      shellStyle.opacity = String(node.opacity)
+    }
+    return `<div style="${styleToString(shellStyle)}">${inner}</div>`
+  }
+}
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
+function escapeText(value: string): string {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}

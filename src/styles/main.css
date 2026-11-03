@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@theme {
+  --color-app: #17171a;
+  --color-panel: #202024;
+  --color-panel-2: #26262b;
+  --color-panel-3: #2e2e35;
+  --color-edge: #34343b;
+  --color-edge-2: #454550;
+  --color-ink: #d6d6dc;
+  --color-ink-dim: #8f8f9a;
+  --color-accent: #4f7cff;
+  --color-accent-dim: #3a5cc7;
+  --color-accent-soft: color-mix(in oklab, var(--color-accent) 18%, transparent);
+  --color-canvas: #494950;
+  --color-danger: #ef4444;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--color-app);
+  color: var(--color-ink);
+  font-size: 12px;
+  line-height: 1.4;
+  font-family:
+    "Segoe UI", "PingFang SC", "Microsoft YaHei", -apple-system, system-ui,
+    sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+  font-family: inherit;
+}
+
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input[type="color"] {
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type="color"]::-webkit-color-swatch {
+  border: none;
+  border-radius: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #454550;
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #55555f;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}

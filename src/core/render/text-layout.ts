@@ -1,0 +1,139 @@
+/**
+ * 文本排版：字体样式构建、测量、换行。
+ *
+ * HTML 端由浏览器排版；PDF 端需要自行换行后逐行绘制（原生矢量文本）
+ * 或在 Canvas 上光栅化（中文 / 旋转文本），两端使用同一套测量逻辑，
+ * 保证所见即所得。
+ */
+
+export const FONT_FAMILIES = [
+  { label: '微软雅黑', value: 'Microsoft YaHei' },
+  { label: '宋体', value: 'SimSun' },
+  { label: '黑体', value: 'SimHei' },
+  { label: '楷体', value: 'KaiTi' },
+  { label: 'Arial', value: 'Arial' },
+  { label: 'Times New Roman', value: 'Times New Roman' },
+  { label: 'Courier New', value: 'Courier New' },
+  { label: 'sans-serif', value: 'sans-serif' },
+  { label: 'serif', value: 'serif' },
+  { label: 'monospace', value: 'monospace' },
+]
+
+/** 仅含拉丁字符（含 Latin-1 扩充）的文本可走 jsPDF 内置字体（矢量） */
+const LATIN_ONLY = /^[\t\n\r\x20-\x7E\u00A0-\u00FF]*$/
+
+/** 需要系统字体（必然非拉丁内置字体）的字族 */
+const CJK_FAMILIES = new Set(['Microsoft YaHei', 'SimSun', 'SimHei', 'KaiTi', 'FangSong'])
+
+/** jsPDF 内置字体映射 */
+export const PDF_BUILTIN_FONT: Record<string, string> = {
+  'Arial': 'helvetica',
+  'sans-serif': 'helvetica',
+  'Times New Roman': 'times',
+  'serif': 'times',
+  'Courier New': 'courier',
+  'monospace': 'courier',
+}
+
+export interface TextStyleLike {
+  fontFamily: string
+  fontSize: number
+  fontWeight: string | number
+  fontStyle?: string
+  letterSpacing?: number
+}
+
+export function isLatinOnly(text: string): boolean {
+  return LATIN_ONLY.test(text)
+}
+
+export function isCjkFamily(family: string): boolean {
+  return CJK_FAMILIES.has(family)
+}
+
+/** 构建 Canvas 测量用的 font 简写（sizePx 为 CSS 像素） */
+export function buildFontCss(style: TextStyleLike, sizePx: number): string {
+  const weight = typeof style.fontWeight === 'number' ? String(style.fontWeight) : (style.fontWeight || '400')
+  const fontStyle = style.fontStyle === 'italic' ? 'italic ' : ''
+  return `${fontStyle}${weight} ${sizePx}px "${style.fontFamily}"`.trim()
+}
+
+let measureContext: CanvasRenderingContext2D | null = null
+
+function getMeasureContext(): CanvasRenderingContext2D {
+  if (!measureContext) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 8
+    canvas.height = 8
+    measureContext = canvas.getContext('2d')
+  }
+  return measureContext as CanvasRenderingContext2D
+}
+
+export function measureTextWidth(text: string, fontCss: string, letterSpacingPx: number): number {
+  const ctx = getMeasureContext()
+  ctx.font = fontCss
+  const base = ctx.measureText(text).width
+  if (letterSpacingPx === 0 || text.length === 0) {
+    return base
+  }
+  return base + letterSpacingPx * (text.length - 1)
+}
+
+/**
+ * 贪心换行：以"单词"为单位填充（兼容中英文混排），超宽的单词按字符硬拆。
+ * 显式换行符始终生效。返回的行数组用于 HTML 之外的 PDF / Canvas 渲染。
+ */
+export function wrapTextLines(
+  text: string,
+  fontCss: string,
+  maxWidthPx: number,
+  letterSpacingPx = 0,
+): string[] {
+  const ctx = getMeasureContext()
+  ctx.font = fontCss
+  const widthOf = (value: string) => measureTextWidth(value, fontCss, letterSpacingPx)
+  const result: string[] = []
+
+  for (const rawLine of text.split('\n')) {
+    if (rawLine === '') {
+      result.push('')
+      continue
+    }
+    if (widthOf(rawLine) <= maxWidthPx) {
+      result.push(rawLine)
+      continue
+    }
+    // 超出宽度才逐词换行
+    let line = ''
+    for (const token of rawLine.match(/\s+|[^\s]+/g) ?? [rawLine]) {
+      const candidate = line + token
+      if (widthOf(candidate) <= maxWidthPx || line === '') {
+        // 单个超长 token 需要按字符硬拆
+        if (line === '' && widthOf(token) > maxWidthPx && token.trim().length > 1) {
+          let piece = ''
+          for (const ch of token) {
+            if (widthOf(piece + ch) > maxWidthPx && piece !== '') {
+              result.push(piece)
+              piece = ch
+            }
+            else {
+              piece += ch
+            }
+          }
+          line = piece
+          continue
+        }
+        line = candidate
+      }
+      else {
+        result.push(line.replace(/\s+$/, ''))
+        line = token.replace(/^\s+/, '')
+      }
+    }
+    if (line !== '' || result.length === 0) {
+      result.push(line)
+    }
+  }
+  return result
+}

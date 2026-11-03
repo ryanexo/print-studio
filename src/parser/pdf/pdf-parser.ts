@@ -1,0 +1,162 @@
+/**
+ * PDF 解析器：把打印文档绘制为 PDF（jsPDF，毫米坐标）。
+ *
+ * 无旋转的元素走元素定义的 toPdf（矢量 / 高质量文本）；
+ * 旋转元素统一走光栅化路径：把该元素的 HTML（同一份 toHtml 输出）
+ * 经 SVG foreignObject 绘制到离屏 Canvas（默认 300dpi）再嵌入 PDF，
+ * 因此任何元素类型旋转后都能正确输出，无需每种元素单独处理旋转。
+ */
+
+import { GState, jsPDF } from 'jspdf'
+
+import { elementRegistry } from '@/core/element-registry'
+import { rotatedAabb } from '@/core/geometry'
+import { PdfDraw, RASTER_PX_PER_MM } from '@/core/render/pdf-draw'
+import { styleToString } from '@/core/render/html'
+import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
+import type { DocumentParser } from '../types'
+
+export interface PdfParseOptions {
+  /** 光栅化密度（每毫米像素），默认 300dpi */
+  rasterPxPerMm?: number
+}
+
+export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
+  readonly id = 'pdf'
+  readonly label = 'PDF 文档'
+
+  async parse(document: PrintDocument, options: PdfParseOptions = {}): Promise<Blob> {
+    if (document.pages.length === 0) {
+      throw new Error('文档没有任何页面，无法生成 PDF')
+    }
+    const rasterPxPerMm = options.rasterPxPerMm ?? RASTER_PX_PER_MM
+    const first = document.pages[0]
+    const pdf = new jsPDF({
+      unit: 'mm',
+      format: [first.width, first.height],
+      orientation: first.width > first.height ? 'landscape' : 'portrait',
+      compress: true,
+    })
+
+    for (const [pageIndex, page] of document.pages.entries()) {
+      if (pageIndex > 0) {
+        pdf.addPage([page.width, page.height], page.width > page.height ? 'landscape' : 'portrait')
+      }
+      await this.renderPage(pdf, page, document, rasterPxPerMm)
+    }
+    return pdf.output('blob')
+  }
+
+  private async renderPage(pdf: jsPDF, page: PageNode, document: PrintDocument, rasterPxPerMm: number): Promise<void> {
+    const draw = new PdfDraw(pdf)
+    if (page.background && page.background !== '#ffffff') {
+      draw.rect(0, 0, page.width, page.height, { fill: page.background })
+    }
+    for (const node of page.elements) {
+      if (!node.visible) {
+        continue
+      }
+      const definition = elementRegistry.get(node.type)
+      if (!definition) {
+        continue
+      }
+      pdf.setGState(new GState({ opacity: node.opacity >= 1 ? 1 : Math.max(0.02, node.opacity) }))
+      try {
+        if (Math.abs(node.rotation) > 0.01) {
+          await this.drawRotated(pdf, draw, node, page, document, rasterPxPerMm)
+        }
+        else {
+          await definition.toPdf({ node, props: node.props, page, document, pdf, draw })
+        }
+      }
+      catch (error) {
+        console.warn(`[pdf-parser] 元素 ${node.type}(${node.id}) 绘制失败`, error)
+      }
+      pdf.setGState(new GState({ opacity: 1 }))
+    }
+  }
+
+  /** 旋转元素：同一份 toHtml 输出 → SVG foreignObject → Canvas → PDF */
+  private async drawRotated(
+    pdf: jsPDF,
+    draw: PdfDraw,
+    node: ElementNode,
+    page: PageNode,
+    document: PrintDocument,
+    rasterPxPerMm: number,
+  ): Promise<void> {
+    const definition = elementRegistry.get(node.type)
+    if (!definition) {
+      return
+    }
+    let inner: string
+    try {
+      inner = definition.toHtml({ node, props: node.props, page, document })
+    }
+    catch (error) {
+      console.warn(`[pdf-parser] 旋转元素 ${node.type}(${node.id}) 光栅化失败`, error)
+      return
+    }
+    const aabb = rotatedAabb({ x: node.x, y: node.y, width: node.width, height: node.height }, node.rotation)
+    // 参数 document（PrintDocument）遮蔽了全局 document，DOM 访问走 globalThis
+    const canvas = globalThis.document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(aabb.width * rasterPxPerMm))
+    canvas.height = Math.max(1, Math.round(aabb.height * rasterPxPerMm))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      return
+    }
+    ctx.scale(rasterPxPerMm, rasterPxPerMm)
+    ctx.globalAlpha = node.opacity >= 1 ? 1 : Math.max(0.02, node.opacity)
+
+    // 元素在包围盒内的相对位置（保持旋转中心一致）
+    const shellStyle: Record<string, string> = {
+      'position': 'absolute',
+      'left': `${round(node.x - aabb.x)}mm`,
+      'top': `${round(node.y - aabb.y)}mm`,
+      'width': `${round(node.width)}mm`,
+      'height': `${round(node.height)}mm`,
+      'transform': `rotate(${round(node.rotation)}deg)`,
+    }
+    const host = [
+      `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${round(aabb.width)}mm;height:${round(aabb.height)}mm;">`,
+      `<div style="${styleToString(shellStyle)}">${inner}</div>`,
+      '</div>',
+    ].join('')
+    const svg = [
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}">`,
+      `<foreignObject width="100%" height="100%">${host}</foreignObject>`,
+      '</svg>',
+    ].join('')
+
+    const image = new Image()
+    image.crossOrigin = 'anonymous'
+    try {
+      await loadSvgImage(image, svg)
+      ctx.drawImage(image, 0, 0, aabb.width, aabb.height)
+      pdf.addImage(canvas, 'PNG', aabb.x, aabb.y, aabb.width, aabb.height)
+    }
+    catch (error) {
+      // foreignObject 内容含跨域图片等情况会污染画布或解码失败，
+      // 退化为无旋转矢量绘制，保证至少内容可见
+      console.warn('[pdf-parser] 旋转元素光栅化失败，退化为无旋转绘制', error)
+      await definition.toPdf({ node, props: node.props, page, document, pdf, draw })
+    }
+  }
+}
+
+function loadSvgImage(image: HTMLImageElement, svg: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    image.onload = () => {
+      resolve()
+    }
+    image.onerror = () => {
+      reject(new Error('SVG 光栅化图片解码失败'))
+    }
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+  })
+}
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100
+}

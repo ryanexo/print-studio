@@ -1,0 +1,94 @@
+/**
+ * 统一的指针拖拽会话：setPointerCapture + window 级 move/up 监听，
+ * 供移动 / 缩放 / 旋转 / 框选 / 画参考线等交互复用。
+ * 会话越过阈值真正开始拖动时广播 drag:start，结束时广播 drag:end（事件总线见 events.ts）。
+ */
+
+import { getEventBus } from './events'
+import type { Point } from './geometry'
+
+export interface DragSession {
+  /** 本次拖拽起始的页面坐标（由调用方换算好传入） */
+  startPoint: Point
+  /** 最近一次 move 事件的位置 */
+  lastPoint: Point
+  /** 原始 PointerEvent */
+  event: PointerEvent
+}
+
+export interface PointerDragOptions {
+  /** 触发拖拽的元素，将对其进行 setPointerCapture */
+  target: Element
+  pointerId: number
+  /** 位置变化阈值（CSS px）：小于该值不触发 onMove，用于区分"点击"与"拖动" */
+  startPoint: Point
+  /** 指针按下时的屏幕坐标，仅用于阈值判定；缺省时退回用 startPoint（毫米）比较 */
+  startClient?: Point
+  /** 交互标识（move / resize / rotate / marquee / create / guide），随 drag 事件广播 */
+  tag?: string
+  threshold?: number
+  onMove?: (session: DragSession) => void
+  onEnd?: (session: DragSession, moved: boolean) => void
+}
+
+export function startPointerDrag(options: PointerDragOptions): void {
+  const { target, pointerId, startPoint } = options
+  const threshold = options.threshold ?? 0
+  let active = false
+  const tag = options.tag ?? 'unknown'
+  const thresholdOrigin = options.startClient ?? startPoint
+  const bus = getEventBus()
+
+  try {
+    ;(target as HTMLElement).setPointerCapture?.(pointerId)
+  }
+  catch {
+    // 部分元素不支持 capture，window 监听仍然有效
+  }
+
+  const session: DragSession = {
+    startPoint: { ...startPoint },
+    lastPoint: { ...startPoint },
+    event: null as unknown as PointerEvent,
+  }
+
+  const onMove = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId) {
+      return
+    }
+    session.event = event
+    session.lastPoint = { x: event.clientX, y: event.clientY }
+    if (!active) {
+      const dist = Math.hypot(session.lastPoint.x - thresholdOrigin.x, session.lastPoint.y - thresholdOrigin.y)
+      if (dist < threshold) {
+        return
+      }
+      active = true
+      bus.emit('drag:start', { tag })
+    }
+    options.onMove?.(session)
+  }
+
+  const onUp = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId) {
+      return
+    }
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+    window.removeEventListener('pointercancel', onUp)
+    try {
+      ;(target as HTMLElement).releasePointerCapture?.(pointerId)
+    }
+    catch {
+      // 忽略：capture 可能已随元素移除
+    }
+    if (active) {
+      bus.emit('drag:end', { tag, moved: active })
+    }
+    options.onEnd?.(session, active)
+  }
+
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onUp)
+  window.addEventListener('pointercancel', onUp)
+}

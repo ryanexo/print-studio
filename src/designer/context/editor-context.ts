@@ -1,0 +1,106 @@
+/**
+ * 全局编辑器上下文（EditorContext）：扩展体系的总入口。
+ *
+ * 聚合事件总线、命令注册表、插件管理器与既有注册表（元素/解析器/舞台服务），
+ * 并提供惰性 store 访问与选中集门面。设计器启动时经 installDesigner() 创建单例
+ * 并 provide 给组件树；插件与控制台（window.__designer）直接持用同一实例。
+ *
+ * 设计要点：
+ * - 单例 + provide 双通道：组件内 useEditorContext() 走 inject（可测试替换），
+ *   非组件环境（如其他模块 / 控制台）走 getEditorContext()；
+ * - store() 为惰性访问器：context 创建时不依赖 Pinia 是否就绪；
+ * - getSelection() 显式暴露"当前选中元素"的全局读取门面（ids/nodes/bounds/primary）。
+ */
+
+import { getEventBus, type DesignerEventMap, type TypedEventBus } from '@/core/events'
+import { elementRegistry } from '@/core/element-registry'
+import type { ElementNode } from '@/core/types'
+import type { Rect } from '@/core/geometry'
+import { parserRegistry } from '@/parser'
+import { CommandRegistry } from '@/designer/commands/command-registry'
+import type { EditorStore } from '@/designer/events/store-event-bindings'
+import { PluginManager } from '@/designer/plugins/plugin-manager'
+import { installBuiltinPlugins } from '@/designer/plugins/builtins'
+import { useEditorStore } from '@/designer/stores/editor-store'
+import type { App, InjectionKey } from 'vue'
+import { inject } from 'vue'
+
+export interface SelectionSnapshot {
+  ids: string[]
+  nodes: ElementNode[]
+  /** 选区联合包围盒（页面坐标系），无选中时为 null */
+  bounds: Rect | null
+  /** 主选中元素（多选时为第一个），无选中时为 null */
+  primary: ElementNode | null
+}
+
+export interface EditorContext {
+  /** 全局事件总线（强类型，支持 '*' 通配） */
+  readonly events: TypedEventBus<DesignerEventMap>
+  /** 命令注册表（快捷键 / 菜单 / 编程调用的统一分发层） */
+  readonly commands: CommandRegistry
+  /** 插件管理器（插件式扩展的安装与卸载） */
+  readonly plugins: PluginManager
+  /** 元素注册中心（复用既有单例） */
+  readonly elements: typeof elementRegistry
+  /** 解析器注册中心（复用既有单例） */
+  readonly parsers: typeof parserRegistry
+  /** 惰性获取编辑器 store（state 的唯一权威来源） */
+  store(): EditorStore
+  /** 当前选中集快照（响应式数据的当前值，供扩展读取） */
+  getSelection(): SelectionSnapshot
+}
+
+let singleton: EditorContext | null = null
+
+const EditorContextKey: InjectionKey<EditorContext> = Symbol('editor-context')
+
+/** 取全局 context 单例（不存在则创建；插件安装见 installDesigner / installBuiltinPlugins） */
+export function getEditorContext(): EditorContext {
+  if (singleton) {
+    return singleton
+  }
+  const events = getEventBus()
+  // 注册表 / 管理器经惰性 thunk 反向引用 ctx：run(ctx) 与 setup(ctx) 收到完整上下文
+  const ctx: EditorContext = {
+    events,
+    commands: new CommandRegistry(() => ctx, events),
+    plugins: new PluginManager(() => ctx, events),
+    elements: elementRegistry,
+    parsers: parserRegistry,
+    store: () => useEditorStore(),
+    getSelection: () => {
+      const editor = useEditorStore()
+      const nodes = editor.selectedNodes
+      return {
+        ids: [...editor.selectionIds],
+        nodes,
+        bounds: editor.selectionBounds,
+        primary: nodes[0] ?? null,
+      }
+    },
+  }
+  singleton = ctx
+  return ctx
+}
+
+/**
+ * 设计器安装入口：创建 context 单例、provide 给组件树、安装内置插件
+ * （事件绑定 + 内置命令），并在 dev 模式挂 window.__designer 供控制台调试与
+ * 扩展开发。在 main.ts 的 app.use(pinia) 之后调用。
+ */
+export function installDesigner(app: App): EditorContext {
+  const ctx = getEditorContext()
+  app.provide(EditorContextKey, ctx)
+  // 内置能力以插件形式安装（顺序：事件绑定 → 内置命令）
+  installBuiltinPlugins(ctx)
+  if (import.meta.env.DEV) {
+    ;(window as unknown as Record<string, unknown>).__designer = ctx
+  }
+  return ctx
+}
+
+/** 组件内取 context：优先 inject（可测试替换），兜底全局单例 */
+export function useEditorContext(): EditorContext {
+  return inject(EditorContextKey, null) ?? getEditorContext()
+}

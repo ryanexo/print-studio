@@ -1,0 +1,57 @@
+<template>
+  <table :style="styles.tableStyle">
+    <colgroup>
+      <col v-for="(column, index) in columns" :key="index" :style="{ width: `${columnPercent(column)}%` }" />
+    </colgroup>
+    <thead v-if="headerVisible">
+      <tr :style="{ height: `${styles.headerRowPercent}%` }">
+        <th v-for="(column, index) in columns" :key="index" :style="headerStyle(column)">
+          {{ column.title }}
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr v-for="(row, rowIndex) in rows" :key="rowIndex" :style="{ height: `${styles.bodyRowPercent}%` }">
+        <td v-for="(column, colIndex) in columns" :key="colIndex" :style="bodyStyle(column, rowIndex)">
+          {{ cellText(row, colIndex) }}
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</template>
+
+<script setup lang="ts">
+import type { ElementNode } from '@/core/types'
+import { computed } from 'vue'
+import { buildTableStyles, type TableColumn, type TableProps } from '../shared/table-style'
+
+const props = defineProps<{
+  node: ElementNode
+  pxPerMm: number
+}>()
+
+const tableProps = computed(() => props.node.props as unknown as TableProps)
+const styles = computed(() => buildTableStyles(tableProps.value, props.pxPerMm))
+const columns = computed(() => (Array.isArray(tableProps.value.columns) ? tableProps.value.columns : []))
+const rows = computed(() => (Array.isArray(tableProps.value.rows) ? tableProps.value.rows : []))
+const headerVisible = computed(() => tableProps.value.headerVisible !== false)
+
+const totalWeight = computed(() => columns.value.reduce((sum, column) => sum + (column.width > 0 ? column.width : 1), 0) || 1)
+
+function columnPercent(column: TableColumn): number {
+  return ((column.width > 0 ? column.width : 1) / totalWeight.value) * 100
+}
+
+function headerStyle(column: TableColumn): Record<string, string> {
+  return { ...styles.value.headerCellStyle, textAlign: column.align }
+}
+
+function bodyStyle(column: TableColumn, rowIndex: number): Record<string, string> {
+  return styles.value.bodyCellStyle(column, rowIndex)
+}
+
+function cellText(row: string[], colIndex: number): string {
+  const value = row[colIndex]
+  return value == null ? '' : String(value)
+}
+</script>

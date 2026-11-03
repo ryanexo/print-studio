@@ -1,0 +1,129 @@
+<template>
+  <footer class="flex h-7 shrink-0 items-center gap-4 border-t border-edge bg-panel px-3 text-[11px] text-ink-dim">
+    <!-- 光标位置（相对当前页面，mm） -->
+    <div class="flex items-center gap-2">
+      <span class="text-ink-dim/70">X</span>
+      <span class="w-14 tabular-nums">{{ cursorPage.x === null ? '—' : cursorPage.x.toFixed(1) }}</span>
+      <span class="text-ink-dim/70">Y</span>
+      <span class="w-14 tabular-nums">{{ cursorPage.y === null ? '—' : cursorPage.y.toFixed(1) }}</span>
+      <span class="text-ink-dim/60">mm</span>
+    </div>
+
+    <div class="h-3.5 w-px bg-edge"></div>
+
+    <!-- 选区尺寸 -->
+    <div class="flex items-center gap-2" title="选区宽 × 高">
+      <span class="w-16 tabular-nums">{{ selectionLabel }}</span>
+    </div>
+
+    <div class="h-3.5 w-px bg-edge"></div>
+
+    <!-- 页面序号 -->
+    <div class="flex items-center gap-1">
+      <span>页面 {{ activePageIndex + 1 }} / {{ store.document.pages.length }}</span>
+    </div>
+
+    <div class="flex-1"></div>
+
+    <!-- 页面排列方式 -->
+    <label class="flex items-center gap-1.5" title="多页面的排列方式">
+      <span class="text-ink-dim/70">排列</span>
+      <select v-model="store.settings.pageLayoutMode" class="layout-select">
+        <option value="vertical">纵向</option>
+        <option value="horizontal">横向</option>
+        <option value="grid">网格</option>
+      </select>
+    </label>
+
+    <div class="h-3.5 w-px bg-edge"></div>
+
+    <!-- 缩放控制 -->
+    <div class="flex items-center gap-1">
+      <button class="zoom-btn" title="缩小（Ctrl+-）" @click="zoomOut">−</button>
+      <button class="w-14 tabular-nums text-center hover:text-ink" title="重置为 100%" @click="store.setZoom(1)">
+        {{ Math.round(store.zoom * 100) }}%
+      </button>
+      <button class="zoom-btn" title="放大（Ctrl+=）" @click="zoomIn">+</button>
+      <button class="zoom-btn px-1.5" title="适应窗口（Ctrl+0）" @click="$emit('fit')">适应</button>
+      <button class="zoom-btn px-1.5" title="实际大小（Ctrl+1）" @click="store.setZoom(1)">1:1</button>
+    </div>
+  </footer>
+</template>
+
+<script setup lang="ts">
+import { clamp } from '@/core/units'
+import { useEditorStore } from '@/designer/stores/editor-store'
+import { computed } from 'vue'
+
+const emit = defineEmits<{
+  fit: []
+}>()
+
+const store = useEditorStore()
+
+const activePageIndex = computed(() => {
+  return store.document.pages.findIndex(page => page.id === store.activePageId)
+})
+
+const cursorPage = computed<{ x: number | null, y: number | null }>(() => {
+  const cursor = store.cursorContent
+  const layout = store.pageLayouts.find(item => item.page.id === store.activePageId)
+  if (!cursor || !layout) {
+    return { x: null, y: null }
+  }
+  return { x: cursor.x - layout.x, y: cursor.y - layout.y }
+})
+
+const selectionLabel = computed(() => {
+  const bounds = store.selectionBounds
+  if (!bounds || store.selectedNodes.length === 0) {
+    return '—'
+  }
+  if (store.selectedNodes.length === 1) {
+    const node = store.selectedNodes[0]
+    return `${node.width.toFixed(1)} × ${node.height.toFixed(1)}`
+  }
+  return `(${store.selectedNodes.length}) ${bounds.width.toFixed(0)} × ${bounds.height.toFixed(0)}`
+})
+
+function zoomIn(): void {
+  store.setZoom(clamp(store.zoom * 1.25, 0.05, 8))
+}
+
+function zoomOut(): void {
+  store.setZoom(clamp(store.zoom / 1.25, 0.05, 8))
+}
+</script>
+
+<style scoped>
+.layout-select {
+  height: 20px;
+  border-radius: 3px;
+  border: 1px solid var(--color-edge);
+  background: var(--color-panel-3);
+  padding: 0 2px;
+  color: var(--color-ink);
+  outline: none;
+}
+
+.layout-select:focus {
+  border-color: var(--color-accent);
+}
+
+.zoom-btn {
+  display: flex;
+  height: 20px;
+  min-width: 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  border: 1px solid var(--color-edge);
+  background: var(--color-panel-3);
+  padding: 0 4px;
+}
+
+.zoom-btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-ink);
+}
+</style>

@@ -1,0 +1,153 @@
+/**
+ * 数据源辅助：结构（Schema）推断、示例输入构建。
+ * 纯函数，不依赖 Vue / DOM。
+ *
+ * 数据源既可导入真实示例 JSON 自动生成 schema，也可以只手工声明结构——
+ * 设计模板时没有真实订单数据，设计器依然知道有哪些字段可供绑定。
+ */
+
+import type { DataSource, DataSourceField, PrintDocument, SchemaFieldType } from './types'
+
+/** 从任意 JSON 值推断字段结构（递归，数组取首元素结构作为元素字段） */
+export function inferSchemaFromValue(value: unknown): DataSourceField[] {
+  if (Array.isArray(value)) {
+    return [{
+      name: 'items',
+      label: '数组',
+      type: 'array',
+      children: inferSchemaFromValue(value[0]),
+    }]
+  }
+  if (value && typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>).map(([name, item]) => ({
+      name,
+      type: describeValueType(item),
+      children: Array.isArray(item)
+        ? inferSchemaFromValue(item)
+        : (item && typeof item === 'object' ? inferSchemaFromValue(item) : undefined),
+    }))
+  }
+  return [{
+    name: 'value',
+    type: describeValueType(value),
+  }]
+}
+
+function describeValueType(value: unknown): SchemaFieldType {
+  if (typeof value === 'number') {
+    return 'number'
+  }
+  if (typeof value === 'boolean') {
+    return 'boolean'
+  }
+  if (typeof value === 'string' && isDateString(value)) {
+    return 'date'
+  }
+  if (Array.isArray(value)) {
+    return 'array'
+  }
+  if (value && typeof value === 'object') {
+    return 'object'
+  }
+  return 'string'
+}
+
+function isDateString(value: string): boolean {
+  return /^\d{4}-\d{2}(-\d{2})?([T ]\d{2}:\d{2}(:\d{2})?)?$/.test(value)
+}
+
+/**
+ * 打印输入构建：合并全部数据源——有 sampleData 用之，
+ * 否则按 schema 类型生成占位值，保证任何模板都能开箱预览。
+ */
+export function buildSampleInput(document: PrintDocument): Record<string, unknown> {
+  const input: Record<string, unknown> = {}
+  for (const source of document.dataSources ?? []) {
+    if (source.sampleData !== undefined) {
+      input[source.key] = source.sampleData
+    }
+    else {
+      input[source.key] = sampleFromFields(source.schema)
+    }
+  }
+  return input
+}
+
+/** 按 schema 字段树生成占位示例值 */
+export function sampleFromFields(fields: DataSourceField[]): unknown {
+  const result: Record<string, unknown> = {}
+  for (const field of fields) {
+    result[field.name] = sampleFromField(field)
+  }
+  return result
+}
+
+export function sampleFromField(field: DataSourceField): unknown {
+  switch (field.type) {
+    case 'number':
+      return 100
+    case 'boolean':
+      return true
+    case 'date':
+      return new Date().toISOString().slice(0, 10)
+    case 'array':
+      return [sampleFromFields(field.children ?? [{ name: 'value', type: 'string' }])]
+    case 'object':
+      return sampleFromFields(field.children ?? [])
+    default:
+      return field.label || `示例${field.name}`
+  }
+}
+
+/** 数据源扁平字段树 → 绑定选择器用的路径列表（含类型），数组字段标注 isCollection */
+export interface FieldPathOption {
+  /** 绑定路径（不含数据源根键），如 'customer.name' */
+  path: string
+  label: string
+  type: SchemaFieldType
+  isCollection: boolean
+  /** array 元素内的相对路径列表（表格列绑定用） */
+  children?: FieldPathOption[]
+}
+
+export function flattenSourceFields(fields: DataSourceField[], parentPath = ''): FieldPathOption[] {
+  const options: FieldPathOption[] = []
+  for (const field of fields) {
+    const path = parentPath ? `${parentPath}.${field.name}` : field.name
+    const option: FieldPathOption = {
+      path,
+      label: field.label || field.name,
+      type: field.type,
+      isCollection: field.type === 'array',
+    }
+    if (field.type === 'array' && field.children?.length) {
+      option.children = flattenSourceFields(field.children)
+    }
+    if (field.type === 'object' && field.children?.length) {
+      options.push(option, ...flattenSourceFields(field.children, path))
+    }
+    else {
+      options.push(option)
+    }
+  }
+  return options
+}
+
+/** 数据源 key 规范：作为 input 顶层键与表达式首段，仅允许字母数字下划线 */
+export function isValidSourceKey(key: string): boolean {
+  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(key)
+}
+
+/** 清理数据源数组：key 去重、剔除非法项 */
+export function normalizeDataSources(sources: DataSource[]): DataSource[] {
+  const seen = new Set<string>()
+  const result: DataSource[] = []
+  for (const source of sources) {
+    if (!source || !isValidSourceKey(source.key) || seen.has(source.key)) {
+      continue
+    }
+    seen.add(source.key)
+    result.push(source)
+  }
+  return result
+}
