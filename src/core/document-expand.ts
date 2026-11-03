@@ -61,8 +61,10 @@ function expandPage(
     .map(node => resolveElementNode(node, context, warnings))
 
   const drafts: PageDraft[] = [{ elements: [...staticElements] }]
+  // 排版游标：同一页的多个循环区块依序向下续排，互不重叠
+  const cursor = { draftIndex: 0, bottomY: 0 }
   for (const group of pageGroups) {
-    expandGroup(drafts, group, page, staticElements, context, warnings)
+    expandGroup(drafts, group, page, staticElements, context, warnings, cursor)
   }
 
   return drafts.map((draft, index) => ({
@@ -80,6 +82,8 @@ function expandPage(
  * 在输出草稿序列上展开一个循环区块。
  * 区块成员以设计时元素为原型（copy #0 保持原位），副本按方向平铺，
  * 当前页放不下时追加新草稿页（静态元素随之复制，实现"每页都有表头"）。
+ * cursor 记录前序区块铺到的位置（draftIndex + 该页已占用底部 Y），
+ * 同页多个区块依序向下续排。
  */
 function expandGroup(
   drafts: PageDraft[],
@@ -88,6 +92,7 @@ function expandGroup(
   staticElements: ElementNode[],
   context: ReturnType<typeof createDataContext>,
   warnings: WarningCollector,
+  cursor: { draftIndex: number, bottomY: number },
 ): void {
   const prototypes = page.elements.filter(node => group.elementIds.includes(node.id))
   if (prototypes.length === 0) {
@@ -99,9 +104,6 @@ function expandGroup(
     warnings.add(`循环区块「${group.name}」绑定失败: ${group.collection}（数据中不存在该数组，区块内容已隐藏）`)
     return
   }
-
-  // 成员已排除在静态元素之外：首副本从基础草稿页开始放入
-  const host = drafts[0]
 
   // 区块几何（以设计时原型为准，忽略旋转对布局步进的影响）
   const minX = Math.min(...prototypes.map(node => node.x))
@@ -124,7 +126,9 @@ function expandGroup(
     }
   }
 
-  let target = host
+  // 从排版游标续排：首个区块保持原型位置，后续区块从前序内容底部之下开始
+  let target = drafts[Math.min(cursor.draftIndex, drafts.length - 1)]
+  let baseOffsetY = Math.max(0, cursor.bottomY - minY)
   let row = 0
   let col = 0
   for (const [index, item] of items.entries()) {
@@ -133,18 +137,20 @@ function expandGroup(
       row += 1
     }
     // 纵向：row 即副本序号；网格：col/row 组合定位
-    let dy = row * (blockHeight + gapY)
+    let dy = baseOffsetY + row * (blockHeight + gapY)
     if (minY + dy + blockHeight > page.height) {
       if (isGrid && col > 0) {
         // 同一行放不下 → 先换行再试一次
         col = 0
         row += 1
-        dy = row * (blockHeight + gapY)
+        dy = baseOffsetY + row * (blockHeight + gapY)
       }
       if (minY + dy + blockHeight > page.height) {
         // 仍然放不下 → 分页：新页从块顶重新排布，静态元素（表头等）随页重复
         drafts.push({ elements: staticElements.map(node => ({ ...node })) })
         target = drafts[drafts.length - 1]
+        cursor.draftIndex = drafts.length - 1
+        baseOffsetY = 0
         row = 0
         col = 0
         dy = 0
@@ -158,6 +164,7 @@ function expandGroup(
       copy.y += dy
       target.elements.push(resolveElementNode(copy, child, warnings))
     }
+    cursor.bottomY = minY + dy + blockHeight
     if (isGrid) {
       col += 1
     }
@@ -165,4 +172,5 @@ function expandGroup(
       row += 1
     }
   }
+  cursor.draftIndex = drafts.length - 1
 }

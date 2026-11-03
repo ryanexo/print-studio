@@ -11,7 +11,7 @@ import { GState, jsPDF } from 'jspdf'
 
 import { elementRegistry } from '@/core/element-registry'
 import { rotatedAabb } from '@/core/geometry'
-import { PdfDraw, RASTER_PX_PER_MM } from '@/core/render/pdf-draw'
+import { CSS_PX_PER_MM, PdfDraw, RASTER_PX_PER_MM } from '@/core/render/pdf-draw'
 import { styleToString } from '@/core/render/html'
 import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
 import type { DocumentParser } from '../types'
@@ -107,7 +107,8 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       return
     }
     ctx.scale(rasterPxPerMm, rasterPxPerMm)
-    ctx.globalAlpha = node.opacity >= 1 ? 1 : Math.max(0.02, node.opacity)
+    // 透明度由 renderPage 的页面级 GState 统一施加一次，canvas 保持不透明，
+    // 避免与 GState 叠加造成透明度平方（0.5 → 0.25）
 
     // 元素在包围盒内的相对位置（保持旋转中心一致）
     const shellStyle: Record<string, string> = {
@@ -123,8 +124,13 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       `<div style="${styleToString(shellStyle)}">${inner}</div>`,
       '</div>',
     ].join('')
+    // SVG 视口 = 光栅像素（rasterPxPerMm），viewBox = CSS 像素：foreignObject
+    // 内的 mm 长度按 CSS 参考密度（96dpi）布局，映射进 viewBox 后恰好铺满
+    // 整个视口，再经 drawImage 以光栅密度绘制到 PDF，内容尺寸与 HTML 端一致。
+    const viewWidth = Math.max(1, round(aabb.width * CSS_PX_PER_MM))
+    const viewHeight = Math.max(1, round(aabb.height * CSS_PX_PER_MM))
     const svg = [
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}">`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${viewWidth} ${viewHeight}">`,
       `<foreignObject width="100%" height="100%">${host}</foreignObject>`,
       '</svg>',
     ].join('')

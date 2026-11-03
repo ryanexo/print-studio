@@ -191,12 +191,15 @@ function commitEdit(): void {
   if (text === originalText) {
     return
   }
-  const patch: Record<string, unknown> = { text }
   const textProps = props.node.props as unknown as TextProps
-  if (textProps.autoHeight) {
-    props.node.height = Math.max(1, measureTextHeightMm(text, textProps, props.node.width))
+  const patch: Partial<ElementNode> = {
+    props: { ...props.node.props, text },
   }
-  store.updateProps(props.node.id, patch)
+  if (textProps.autoHeight) {
+    patch.height = Math.max(1, measureTextHeightMm(text, textProps, props.node.width))
+  }
+  // 文本与自动高度并入同一次更新并写入历史，撤销可完整回退本次编辑
+  store.updateNode(props.node.id, patch, { history: true })
 }
 
 /* ---------------- 右键菜单（条目引用命令注册表，扩展可整体替换命令行为） ---------------- */

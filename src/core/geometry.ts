@@ -46,6 +46,11 @@ export function rectContainsPoint(rect: Rect, point: Point): boolean {
     && point.y <= rect.y + rect.height
 }
 
+/** 角度归一化到 [-180, 180)，消除连续拖拽累积出的 735° 之类的脏值 */
+export function normalizeDegrees(deg: number): number {
+  return ((deg % 360) + 540) % 360 - 180
+}
+
 /** 旋转后元素在页面坐标系中的轴对齐包围盒（AABB） */
 export function rotatedAabb(rect: Rect, rotationDeg: number): Rect {
   const rad = (rotationDeg * Math.PI) / 180

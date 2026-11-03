@@ -90,6 +90,11 @@ export const qrcodeElement = defineElement({
       })
       return
     }
-    ctx.pdf.addImage(canvas, 'PNG', ctx.node.x, ctx.node.y, ctx.node.width, ctx.node.height)
+    // 码图恒为正方形，与 HTML 端 object-fit:contain 对齐：
+    // 在元素盒内等比取 min(宽, 高) 居中绘制，避免非正方形元素把码拉伸到不可扫
+    const sizeMm = Math.min(ctx.node.width, ctx.node.height)
+    const offsetX = ctx.node.x + (ctx.node.width - sizeMm) / 2
+    const offsetY = ctx.node.y + (ctx.node.height - sizeMm) / 2
+    ctx.pdf.addImage(canvas, 'PNG', offsetX, offsetY, sizeMm, sizeMm)
   },
 })

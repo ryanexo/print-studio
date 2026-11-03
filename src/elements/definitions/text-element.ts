@@ -3,6 +3,7 @@
  */
 
 import { defineElement } from '@/core/element-registry'
+import { isNoColor } from '@/core/render/color'
 import { escapeHtml, styleToString } from '@/core/render/html'
 import { FONT_FAMILIES } from '@/core/render/text-layout'
 import type { InspectorSection } from '@/core/types'
@@ -89,6 +90,10 @@ export const textElement = defineElement({
   },
   toPdf(ctx) {
     const props = ctx.props as unknown as TextProps
+    // 背景色与 HTML 端（buildTextStyle）同语义：无色跳过，有色先铺底再画文字
+    if (!isNoColor(props.background)) {
+      ctx.draw.rect(ctx.node.x, ctx.node.y, ctx.node.width, ctx.node.height, { fill: props.background })
+    }
     ctx.draw.text({
       text: props.text ?? '',
       x: ctx.node.x,

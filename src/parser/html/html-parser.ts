@@ -37,7 +37,7 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
       `<title>${title}</title>`,
       '<style>',
       `@page { size: ${round(firstPage.width)}mm ${round(firstPage.height)}mm; margin: 0; }`,
-      '*, *::before, *::after { box-sizing: border-box; }',
+      '*, *::before, *::after { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }',
       'html, body { margin: 0; padding: 0; background: #ffffff; }',
       '.print-page { position: relative; overflow: hidden; break-after: page; page-break-after: always; }',
       '.print-page:last-child { break-after: auto; page-break-after: auto; }',

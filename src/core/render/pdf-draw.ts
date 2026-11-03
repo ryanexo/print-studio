@@ -24,6 +24,9 @@ import {
 
 export const RASTER_PX_PER_MM = 300 / 25.4
 
+/** CSS 参考密度：浏览器中 1 CSS px = 1/96 in。foreignObject 内的 mm 尺寸按此换算为 px。 */
+export const CSS_PX_PER_MM = 96 / 25.4
+
 export interface PdfTextOptions {
   text: string
   /** 文本盒（mm），含内边距 */

@@ -144,9 +144,44 @@ function resolveDigits(raw: string | undefined, fallback: number): number {
   return Math.max(0, Math.min(20, Math.trunc(digits)))
 }
 
+/**
+ * 绑定值 → Date。date-only（yyyy-MM-dd）与无时区日期时间按**本地时区**解析：
+ * ECMAScript 会把 ISO date-only 当 UTC，再取本地 get*() 时 UTC 以西时区日期倒退一天。
+ * 另支持毫秒时间戳（number）与带时区后缀的原生解析。
+ */
+function parseBindingDate(value: unknown): Date | null {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return new Date(value)
+  }
+  const text = String(value ?? '').trim()
+  if (text === '') {
+    return null
+  }
+  const dateOnly = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(text)
+  if (dateOnly) {
+    return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
+  }
+  const dateTime = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text)
+  if (dateTime) {
+    return new Date(
+      Number(dateTime[1]),
+      Number(dateTime[2]) - 1,
+      Number(dateTime[3]),
+      Number(dateTime[4]),
+      Number(dateTime[5]),
+      dateTime[6] ? Number(dateTime[6]) : 0,
+    )
+  }
+  const parsed = new Date(text)
+  return Number.isNaN(parsed.getTime()) ? null : parsed
+}
+
 function formatDate(value: unknown, pattern: string): string {
-  const date = value instanceof Date ? value : new Date(String(value))
-  if (Number.isNaN(date.getTime())) {
+  const date = parseBindingDate(value)
+  if (!date) {
     return String(value ?? '')
   }
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -195,15 +230,36 @@ function applyFormatter(value: unknown, expression: ParsedExpression, warnings: 
 }
 
 export class WarningCollector {
-  private readonly items = new Set<string>()
+  private readonly items = new Map<string, string>()
+  /** scope() 压入的定位上下文栈（如元素标签），add 时自动附加前缀 */
+  private readonly sourceStack: string[] = []
 
   add(message: string): void {
-    this.items.add(message)
+    const source = this.sourceStack[this.sourceStack.length - 1]
+    const text = source ? `${source}：${message}` : message
+    this.items.set(`${source ?? ''}|${message}`, text)
+  }
+
+  /** 在定位上下文中执行 fn：期间产生的告警都带上 source 前缀（可嵌套） */
+  scope<T>(source: string, fn: () => T): T {
+    this.sourceStack.push(source)
+    try {
+      return fn()
+    }
+    finally {
+      this.sourceStack.pop()
+    }
   }
 
   list(): string[] {
-    return [...this.items]
+    return [...this.items.values()]
   }
+}
+
+/** 告警定位标签：优先图层名，退化为「类型#短id」 */
+export function elementWarningSource(node: Pick<ElementNode, 'type' | 'id' | 'name'>): string {
+  const name = node.name?.trim()
+  return name ? `元素「${name}」(${node.type})` : `元素 ${node.type}#${node.id.slice(0, 8)}`
 }
 
 /**
@@ -298,6 +354,11 @@ function guessColumnBind(title: string, item: unknown): string {
  * 2. 字符串属性内嵌 {{ }} 表达式替换（已由结构化绑定生成的 rows 跳过）。
  */
 export function resolveElementNode(node: ElementNode, context: DataContext, warnings: WarningCollector): ElementNode {
+  // 定位上下文内聚在此：任何调用方产生的绑定告警都自动带上元素标签
+  return warnings.scope(elementWarningSource(node), () => resolveElementNodeInner(node, context, warnings))
+}
+
+function resolveElementNodeInner(node: ElementNode, context: DataContext, warnings: WarningCollector): ElementNode {
   let props: Record<string, unknown> = node.props
 
   const rowsBinding = node.bindings?.rows

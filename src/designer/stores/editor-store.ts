@@ -80,6 +80,8 @@ export const useEditorStore = defineStore('editor', () => {
   const document = ref<PrintDocument>(loadInitialDocument())
   const activePageId = ref('')
   const selectionIds = ref<string[]>([])
+  /** 当前选中参考线 id（单条删除用，同 PS 选中参考线后按 Delete）；null = 未选中 */
+  const selectedGuideId = ref<string | null>(null)
   const hoverId = ref<string | null>(null)
   const editingId = ref<string | null>(null)
   /** 创建工具拖拽过程中的临时元素 */
@@ -168,7 +170,26 @@ export const useEditorStore = defineStore('editor', () => {
     })
   }
 
-  function pushHistory(): void {
+  /** 同键连续操作（方向键连按）在该窗口期内合并为一步 */
+  const HISTORY_COALESCE_MS = 800
+  let lastCoalesceKey: string | null = null
+  let lastCoalesceAt = 0
+
+  function pushHistory(options: { coalesce?: string } = {}): void {
+    const now = Date.now()
+    if (
+      options.coalesce !== undefined
+      && options.coalesce === lastCoalesceKey
+      && now - lastCoalesceAt < HISTORY_COALESCE_MS
+      && historyIndex.value === historyStack.length - 1
+    ) {
+      // 连续同键操作：替换栈顶快照而不是新增，撤销一次回到连按前
+      historyStack[historyIndex.value] = snapshot()
+      lastCoalesceAt = now
+      return
+    }
+    lastCoalesceKey = options.coalesce ?? null
+    lastCoalesceAt = now
     historyStack = historyStack.slice(0, historyIndex.value + 1)
     historyStack.push(snapshot())
     if (historyStack.length > HISTORY_LIMIT) {
@@ -380,6 +401,7 @@ export const useEditorStore = defineStore('editor', () => {
 
   function clearSelection(): void {
     selectionIds.value = []
+    selectedGuideId.value = null
   }
 
   function selectAll(): void {
@@ -389,6 +411,43 @@ export const useEditorStore = defineStore('editor', () => {
     }
     selectionIds.value = page.elements.filter(node => node.visible && !node.locked).map(node => node.id)
   }
+
+  /** 选中的参考线及其所在页；未选中或参考线已被删除 / 撤销时为 null */
+  const selectedGuide = computed<{ page: PageNode, guide: Guide } | null>(() => {
+    const id = selectedGuideId.value
+    if (!id) {
+      return null
+    }
+    for (const page of document.value.pages) {
+      const guide = page.guides.find(item => item.id === id)
+      if (guide) {
+        return { page, guide }
+      }
+    }
+    return null
+  })
+
+  /** 选中 / 取消选中参考线（传 null 取消）；参考线与元素选择互斥（同 PS：选中即清空元素选区） */
+  function selectGuide(guideId: string | null): void {
+    selectedGuideId.value = guideId
+    if (guideId) {
+      selectionIds.value = []
+      editingId.value = null
+    }
+  }
+
+  // 参考线选中与元素选择互斥：任何路径写入元素选区（框选实时赋值、粘贴、副本等）都取消参考线选中
+  watch(selectionIds, (ids) => {
+    if (ids.length > 0) {
+      selectedGuideId.value = null
+    }
+  })
+  // 选中的参考线被删除 / 清除 / 撤销后自动清空选中，保持 id 不悬空
+  watch(selectedGuide, (value) => {
+    if (selectedGuideId.value && !value) {
+      selectedGuideId.value = null
+    }
+  })
 
   /* ---------------- 元素增删改 ---------------- */
   function addElement(type: string, overrides: Partial<ElementNode> = {}, pageId?: string): ElementNode | null {
@@ -541,7 +600,8 @@ export const useEditorStore = defineStore('editor', () => {
       node.x = round(node.x + dx)
       node.y = round(node.y + dy)
     }
-    pushHistory()
+    // 同一选区的连按合并为一步历史，避免灌满撤销栈
+    pushHistory({ coalesce: `nudge:${nodes.map(node => node.id).join(',')}` })
   }
 
   /* ---------------- 层级操作 ---------------- */
@@ -983,6 +1043,8 @@ export const useEditorStore = defineStore('editor', () => {
     selectedNodes,
     selectionBounds,
     selectionGroup,
+    selectedGuideId,
+    selectedGuide,
     activePageGroups,
     pushHistory,
     undo,
@@ -999,6 +1061,7 @@ export const useEditorStore = defineStore('editor', () => {
     selectIds,
     clearSelection,
     selectAll,
+    selectGuide,
     addElement,
     commitDraft,
     updateNode,

@@ -6,18 +6,21 @@
       class="pointer-events-auto absolute"
       :class="store.settings.guidesLocked ? 'cursor-default' : (guide.orientation === 'horizontal' ? 'cursor-ns-resize' : 'cursor-ew-resize')"
       :style="guideStyle(guide)"
-      :title="store.settings.guidesLocked ? '参考线已锁定（视图 → 锁定参考线）' : '拖动移动参考线 · 双击精确位置 · 拖出页面删除'"
+      :title="store.settings.guidesLocked ? '参考线已锁定（视图 → 锁定参考线）' : '拖动移动参考线 · 点击选中按 Delete 删除 · 右键更多操作 · 双击精确位置 · 拖出页面删除'"
       @pointerdown="onGuidePointerDown($event, guide)"
       @dblclick="onGuideDblClick(guide)"
+      @contextmenu="onGuideContextMenu($event, guide)"
     >
-      <div class="absolute bg-cyan-400/80" :style="lineStyle(guide)"></div>
+      <div class="absolute" :class="store.selectedGuideId === guide.id ? 'bg-accent' : 'bg-cyan-400/80'" :style="lineStyle(guide)"></div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { Guide, PageNode } from '@/core/types'
+import type { ContextMenuItem } from '@/designer/ui/menu-types'
 import { beginGuideDrag } from '@/designer/interactions/guides'
+import { useEditorContext } from '@/designer/context/editor-context'
 import { useEditorStore } from '@/designer/stores/editor-store'
 
 const props = defineProps<{
@@ -26,20 +29,44 @@ const props = defineProps<{
 }>()
 
 const store = useEditorStore()
+const { commands } = useEditorContext()
 
 /** 抓手工具下参考线不拦截按下事件，让事件冒泡到舞台执行平移；锁定时不允许拖动 */
 function onGuidePointerDown(event: PointerEvent, guide: Guide): void {
   if (store.activeTool === 'hand' || store.settings.guidesLocked) {
     return
   }
+  if (event.button !== 0) {
+    return
+  }
   event.preventDefault()
   event.stopPropagation()
+  // 先选中（与元素选择互斥）再进入拖拽：点击不拖 = 仅选中，Delete 即可删除（同 PS）
+  store.selectGuide(guide.id)
   beginGuideDrag(event, props.page, guide)
 }
 
 /** 双击参考线 → 打开精确位置对话框（同 PS 双击精确移动） */
 function onGuideDblClick(guide: Guide): void {
   store.openDialog('guide', props.page.id, undefined, guide.id)
+}
+
+/** 右键参考线 → 单条操作菜单；锁定时不拦截，冒泡到页面级右键菜单 */
+function onGuideContextMenu(event: MouseEvent, guide: Guide): void {
+  if (store.settings.guidesLocked) {
+    return
+  }
+  event.preventDefault()
+  event.stopPropagation()
+  store.selectGuide(guide.id)
+  store.openContextMenu(event.clientX, event.clientY, [
+    { type: 'item', label: '编辑位置…', icon: 'sliders', action: () => execute('guide.edit', props.page.id, guide.id) },
+    { type: 'item', label: '删除参考线', icon: 'trash', danger: true, action: () => execute('guide.delete', props.page.id, guide.id) },
+  ])
+}
+
+function execute(id: string, ...args: unknown[]): void {
+  void commands.execute(id, ...args)
 }
 
 function guideStyle(guide: Guide): Record<string, string> {

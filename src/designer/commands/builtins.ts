@@ -125,8 +125,23 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       group: 'edit',
       order: 13,
       danger: true,
-      enabled: () => hasSelection() && !selectionLocked(ctx),
-      run: ctx_ => ctx_.store().removeSelection(),
+      // 选中参考线时同样可删（同 PS：选中参考线按 Delete），锁定参考线除外
+      enabled: () => {
+        const editor = store()
+        if (editor.selectedGuide) {
+          return !editor.settings.guidesLocked
+        }
+        return hasSelection() && !selectionLocked(ctx)
+      },
+      run: (ctx_) => {
+        const editor = ctx_.store()
+        // 参考线优先：参考线与元素选择互斥，二者不会同时存在
+        if (editor.selectedGuide) {
+          void ctx_.commands.execute('guide.delete')
+          return
+        }
+        editor.removeSelection()
+      },
     },
     {
       id: 'edit.selectAll',
@@ -271,6 +286,40 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       dividerBefore: true,
       enabled: () => store().document.pages.some(page => page.guides.length > 0),
       run: ctx_ => ctx_.store().clearGuides(),
+    },
+
+    /* ---------------- 参考线单条操作（右键菜单 / Delete 键，带参命令） ---------------- */
+    {
+      // 删除单条参考线：args = [pageId, guideId]；缺省时删除当前选中的参考线
+      //（edit.delete 在参考线选中时转发到这里，替换本命令即可整体改掉两条路径）
+      id: 'guide.delete',
+      title: '删除参考线',
+      icon: 'trash',
+      danger: true,
+      run: (ctx_, ...args) => {
+        const editor = ctx_.store()
+        const [pageId, guideId] = args as [string | undefined, string | undefined]
+        const selected = editor.selectedGuide
+        const target = pageId && guideId
+          ? { pageId, guideId }
+          : (selected ? { pageId: selected.page.id, guideId: selected.guide.id } : null)
+        if (!target) {
+          return
+        }
+        editor.removeGuide(target.pageId, target.guideId)
+        editor.selectGuide(null)
+        editor.pushHistory()
+      },
+    },
+    {
+      // 编辑单条参考线精确位置：args = [pageId, guideId]（同双击参考线）
+      id: 'guide.edit',
+      title: '编辑参考线位置…',
+      icon: 'sliders',
+      run: (ctx_, ...args) => {
+        const [pageId, guideId] = args as [string | undefined, string | undefined]
+        ctx_.store().openDialog('guide', pageId, undefined, guideId)
+      },
     },
 
     /* ---------------- 页面 ---------------- */

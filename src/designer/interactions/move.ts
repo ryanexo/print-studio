@@ -10,7 +10,7 @@ import { startPointerDrag, type DragSession } from '@/core/pointer-drag'
 import { round } from '@/core/units'
 import type { PageNode } from '@/core/types'
 import { useEditorStore } from '@/designer/stores/editor-store'
-import { computeSnap } from './snap'
+import { computeSnap, snapThresholdMm } from './snap'
 
 export function beginMoveDrag(event: PointerEvent, nodeId: string, page: PageNode): void {
   const store = useEditorStore()
@@ -39,7 +39,7 @@ export function beginMoveDrag(event: PointerEvent, nodeId: string, page: PageNod
   if (!startBounds) {
     return
   }
-  const thresholdMm = 4 / ((96 / 25.4) * store.zoom)
+  const thresholdMm = snapThresholdMm(store.zoom)
   const excludeIds = new Set(startNodes.map(node => node.id))
 
   startPointerDrag({

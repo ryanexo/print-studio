@@ -2,16 +2,18 @@
  * 缩放与旋转交互：
  *  - 单选：resizeRectByHandle 处理带旋转的缩放；旋转手柄围绕元素中心旋转
  *  - 多选：整体包围盒缩放，按锚点线性缩放每个成员（成员保持自身旋转角）
+ *  - 缩放吸附：被拖动的边吸附到元素边/中心、参考线、页面边/中心（轴对齐时）
  */
 
 import type { Point, Rect } from '@/core/geometry'
-import { resizeRectByHandle, scaleRectAboutAnchor, type HandleId } from '@/core/geometry'
+import { normalizeDegrees, resizeRectByHandle, scaleRectAboutAnchor, type HandleId } from '@/core/geometry'
 import { contentMmFromClient } from '@/designer/services/stage-service'
 import { startPointerDrag } from '@/core/pointer-drag'
 import { round } from '@/core/units'
 import type { PageNode } from '@/core/types'
 import { useEditorStore } from '@/designer/stores/editor-store'
 import type { DragSession } from '@/core/pointer-drag'
+import { computeEdgeSnap, snapThresholdMm, type SnapOptions } from './snap'
 
 function pagePointFromEvent(session: DragSession, layoutOffset: Point, zoom: number): Point {
   const content = contentMmFromClient(session.event.clientX, session.event.clientY, zoom)
@@ -21,6 +23,44 @@ function pagePointFromEvent(session: DragSession, layoutOffset: Point, zoom: num
 function pagePointFromClient(clientX: number, clientY: number, layoutOffset: Point, zoom: number): Point {
   const content = contentMmFromClient(clientX, clientY, zoom)
   return { x: content.x - layoutOffset.x, y: content.y - layoutOffset.y }
+}
+
+/**
+ * 把缩放吸附结果应用到手柄方向对应的"移动边"上：
+ * 只调整移动边一侧，保持对侧锚边固定，并夹紧最小尺寸。
+ */
+function applyEdgeSnapToRect(
+  next: Rect,
+  dirs: { u: number, v: number },
+  page: PageNode,
+  excludeIds: Set<string>,
+  options: SnapOptions,
+  minSize: number,
+): { rect: Rect, vLines: number[], hLines: number[] } {
+  const movingX = dirs.u === 1 ? next.x + next.width : dirs.u === -1 ? next.x : null
+  const movingY = dirs.v === 1 ? next.y + next.height : dirs.v === -1 ? next.y : null
+  const snap = computeEdgeSnap(movingX, movingY, page, excludeIds, options)
+
+  let rect = next
+  if (movingX !== null && snap.dx !== 0) {
+    const anchorX = dirs.u === 1 ? next.x : next.x + next.width
+    const edgeX = dirs.u === 1
+      ? Math.max(movingX + snap.dx, anchorX + minSize)
+      : Math.min(movingX + snap.dx, anchorX - minSize)
+    rect = { ...rect, x: dirs.u === 1 ? anchorX : edgeX, width: Math.abs(edgeX - anchorX) }
+  }
+  if (movingY !== null && snap.dy !== 0) {
+    const anchorY = dirs.v === 1 ? next.y : next.y + next.height
+    const edgeY = dirs.v === 1
+      ? Math.max(movingY + snap.dy, anchorY + minSize)
+      : Math.min(movingY + snap.dy, anchorY - minSize)
+    rect = { ...rect, y: dirs.v === 1 ? anchorY : edgeY, height: Math.abs(edgeY - anchorY) }
+  }
+  return {
+    rect: { x: round(rect.x), y: round(rect.y), width: round(rect.width), height: round(rect.height) },
+    vLines: snap.vLines,
+    hLines: snap.hLines,
+  }
 }
 
 export function beginResizeDrag(event: PointerEvent, handle: HandleId, page: PageNode): void {
@@ -41,6 +81,15 @@ export function beginResizeDrag(event: PointerEvent, handle: HandleId, page: Pag
   if (nodes.length === 1) {
     const node = nodes[0]
     const start: Rect = { x: node.x, y: node.y, width: node.width, height: node.height }
+    const excludeIds = new Set(store.selectedNodes.map(item => item.id))
+    const dirs = HANDLE_DIR_BY_ID[handle]
+    const snapOptions: SnapOptions = {
+      threshold: snapThresholdMm(zoom),
+      gridSize: store.settings.gridSize,
+      snapGrid: store.settings.snapToGrid,
+      snapGuides: store.settings.snapToGuides,
+      snapElements: store.settings.snapToElements,
+    }
     startPointerDrag({
       target,
       pointerId: event.pointerId,
@@ -50,13 +99,24 @@ export function beginResizeDrag(event: PointerEvent, handle: HandleId, page: Pag
       threshold: 1,
       onMove(session) {
         const mouse = pagePointFromEvent(session, layoutOffset, zoom)
-        const next = resizeRectByHandle(start, node.rotation, handle, mouse, session.startPoint, {
+        let next = resizeRectByHandle(start, node.rotation, handle, mouse, session.startPoint, {
           keepRatio: event.shiftKey,
           minSize: 1,
         })
+        let vLines: number[] = []
+        let hLines: number[] = []
+        if (node.rotation === 0) {
+          // 轴对齐元素：被拖动的边参与吸附；旋转元素的边缘是斜线，暂不吸附
+          const snapped = applyEdgeSnapToRect(next, dirs, page, excludeIds, snapOptions, 1)
+          next = snapped.rect
+          vLines = snapped.vLines
+          hLines = snapped.hLines
+        }
         store.updateNode(node.id, next)
+        store.snapLines = { pageId: page.id, h: hLines, v: vLines }
       },
       onEnd(_session, moved) {
+        store.snapLines = { pageId: '', h: [], v: [] }
         if (moved) {
           store.pushHistory()
         }
@@ -80,6 +140,14 @@ export function beginResizeDrag(event: PointerEvent, handle: HandleId, page: Pag
     x: dirs.u === 1 ? startBounds.x : (dirs.u === -1 ? startBounds.x + startBounds.width : startBounds.x + startBounds.width / 2),
     y: dirs.v === 1 ? startBounds.y : (dirs.v === -1 ? startBounds.y + startBounds.height : startBounds.y + startBounds.height / 2),
   }
+  const excludeIds = new Set(store.selectedNodes.map(item => item.id))
+  const snapOptions: SnapOptions = {
+    threshold: snapThresholdMm(zoom),
+    gridSize: store.settings.gridSize,
+    snapGrid: store.settings.snapToGrid,
+    snapGuides: store.settings.snapToGuides,
+    snapElements: store.settings.snapToElements,
+  }
 
   startPointerDrag({
     target,
@@ -90,15 +158,20 @@ export function beginResizeDrag(event: PointerEvent, handle: HandleId, page: Pag
     threshold: 1,
     onMove(session) {
       const mouse = pagePointFromEvent(session, layoutOffset, zoom)
-      const nextBounds = resizeRectByHandle(startBounds, 0, handle, mouse, session.startPoint, { minSize: 2 })
+      let nextBounds = resizeRectByHandle(startBounds, 0, handle, mouse, session.startPoint, { minSize: 2 })
+      // 包围盒恒为轴对齐：被拖动的边参与吸附，吸附后锚点仍保持不动
+      const snapped = applyEdgeSnapToRect(nextBounds, dirs, page, excludeIds, snapOptions, 2)
+      nextBounds = snapped.rect
       const sx = nextBounds.width / startBounds.width
       const sy = nextBounds.height / startBounds.height
       for (const box of startBoxes) {
         const scaled = scaleRectAboutAnchor(box.rect, anchor, sx, sy)
         store.updateNode(box.node.id, scaled)
       }
+      store.snapLines = { pageId: page.id, h: snapped.hLines, v: snapped.vLines }
     },
     onEnd(_session, moved) {
+      store.snapLines = { pageId: '', h: [], v: [] }
       if (moved) {
         store.pushHistory()
       }
@@ -139,7 +212,7 @@ export function beginRotateDrag(event: PointerEvent, nodeId: string, page: PageN
       if (event.shiftKey) {
         deg = Math.round(deg / 15) * 15
       }
-      store.updateNode(node.id, { rotation: round(deg, 1) })
+      store.updateNode(node.id, { rotation: round(normalizeDegrees(deg), 1) })
     },
     onEnd(_session, moved) {
       if (moved) {
