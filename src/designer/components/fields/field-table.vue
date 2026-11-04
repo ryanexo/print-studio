@@ -47,7 +47,7 @@
           type="button"
           class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:bg-panel-3 hover:text-danger"
           title="删除列"
-          @click="removeColumn(index); $emit('commit')"
+          @click="removeColumnAt(index)"
         >
           ×
         </button>
@@ -55,7 +55,7 @@
       <button
         type="button"
         class="self-start rounded-sm border border-dashed border-edge px-2 py-0.5 text-ink-dim hover:border-accent hover:text-ink"
-        @click="addColumn(); $emit('commit')"
+        @click="addNewColumn()"
       >
         + 添加列
       </button>
@@ -74,7 +74,9 @@
         :key="rowIndex"
         class="flex items-center gap-1"
       >
-        <span class="w-4 shrink-0 text-right text-[10px] text-ink-dim">{{ rowIndex + 1 }}</span>
+        <span class="w-4 shrink-0 text-right text-[10px] text-ink-dim">
+          {{ rowIndex + 1 }}
+        </span>
         <input
           v-for="colIndex in columnCount"
           :key="colIndex"
@@ -87,7 +89,7 @@
           type="button"
           class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:bg-panel-3 hover:text-danger"
           title="删除行"
-          @click="removeRow(rowIndex); $emit('commit')"
+          @click="removeRowAt(rowIndex)"
         >
           ×
         </button>
@@ -95,37 +97,48 @@
       <button
         type="button"
         class="self-start rounded-sm border border-dashed border-edge px-2 py-0.5 text-ink-dim hover:border-accent hover:text-ink"
-        @click="addRow(); $emit('commit')"
+        @click="addNewRow()"
       >
         + 添加行
       </button>
-      <p v-if="columnCount === 0" class="text-[10px] text-ink-dim">请先在"列定义"中添加列</p>
+      <p v-if="columnCount === 0" class="text-[10px] text-ink-dim">
+        请先在"列定义"中添加列
+      </p>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { TableColumn } from '@/elements/shared/table-style'
 import { computed } from 'vue'
+
+import type { TableColumn } from '@/elements/shared/table-style'
 
 const props = defineProps<{
   /** 元素的 props 对象（reactive），字段直接操作其中的 columns / rows */
   propsObject: Record<string, unknown>
-  tableMode: 'columns' | 'rows'
   /** 行数据是否已绑定数据源（显示占位提示） */
   rowsBound?: boolean
+  tableMode: 'columns' | 'rows'
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
   commit: []
 }>()
 
-const columns = computed(() => (props.propsObject.columns as TableColumn[] | undefined) ?? [])
-const rows = computed(() => (props.propsObject.rows as string[][] | undefined) ?? [])
+const columns = computed(
+  () => (props.propsObject.columns as TableColumn[] | undefined) ?? [],
+)
+const rows = computed(
+  () => (props.propsObject.rows as string[][] | undefined) ?? [],
+)
 const columnCount = computed(() => columns.value.length)
 
 function addColumn(): void {
-  columns.value.push({ title: `列 ${columns.value.length + 1}`, width: 1, align: 'left' })
+  columns.value.push({
+    align: 'left',
+    title: `列 ${columns.value.length + 1}`,
+    width: 1,
+  })
   for (const row of rows.value) {
     row.push('')
   }
@@ -145,5 +158,26 @@ function addRow(): void {
 
 function removeRow(index: number): void {
   rows.value.splice(index, 1)
+}
+
+/** 多语句交互统一收敛为单语句处理器（内联多语句与 prettier 格式化不兼容） */
+function addNewColumn(): void {
+  addColumn()
+  emit('commit')
+}
+
+function removeColumnAt(index: number): void {
+  removeColumn(index)
+  emit('commit')
+}
+
+function addNewRow(): void {
+  addRow()
+  emit('commit')
+}
+
+function removeRowAt(index: number): void {
+  removeRow(index)
+  emit('commit')
 }
 </script>

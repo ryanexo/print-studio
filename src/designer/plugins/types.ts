@@ -10,10 +10,10 @@ import type { EditorContext } from '@/designer/context/editor-context'
 export type PluginDisposer = () => void
 
 export interface DesignerPlugin {
-  /** 全局唯一名称，如 'my-company:autosync'；重复安装同一名称会被跳过 */
-  name: string
   /** 可选描述（调试 / 文档展示） */
   description?: string
+  /** 全局唯一名称，如 'my-company:autosync'；重复安装同一名称会被跳过 */
+  name: string
   /**
    * 安装钩子。可返回清理函数：
    * ```ts
@@ -24,5 +24,5 @@ export interface DesignerPlugin {
    * }
    * ```
    */
-  setup: (ctx: EditorContext) => void | PluginDisposer
+  setup: (ctx: EditorContext) => PluginDisposer | void
 }

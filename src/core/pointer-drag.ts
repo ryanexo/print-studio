@@ -4,35 +4,36 @@
  * 会话越过阈值真正开始拖动时广播 drag:start，结束时广播 drag:end（事件总线见 events.ts）。
  */
 
-import { getEventBus } from './events'
 import type { Point } from './geometry'
 
+import { getEventBus } from './events'
+
 export interface DragSession {
-  /** 本次拖拽起始的页面坐标（由调用方换算好传入） */
-  startPoint: Point
-  /** 最近一次 move 事件的位置 */
-  lastPoint: Point
   /** 原始 PointerEvent */
   event: PointerEvent
+  /** 最近一次 move 事件的位置 */
+  lastPoint: Point
+  /** 本次拖拽起始的页面坐标（由调用方换算好传入） */
+  startPoint: Point
 }
 
 export interface PointerDragOptions {
-  /** 触发拖拽的元素，将对其进行 setPointerCapture */
-  target: Element
+  onEnd?: (session: DragSession, moved: boolean) => void
+  onMove?: (session: DragSession) => void
   pointerId: number
-  /** 位置变化阈值（CSS px）：小于该值不触发 onMove，用于区分"点击"与"拖动" */
-  startPoint: Point
   /** 指针按下时的屏幕坐标，仅用于阈值判定；缺省时退回用 startPoint（毫米）比较 */
   startClient?: Point
+  /** 位置变化阈值（CSS px）：小于该值不触发 onMove，用于区分"点击"与"拖动" */
+  startPoint: Point
   /** 交互标识（move / resize / rotate / marquee / create / guide），随 drag 事件广播 */
   tag?: string
+  /** 触发拖拽的元素，将对其进行 setPointerCapture */
+  target: Element
   threshold?: number
-  onMove?: (session: DragSession) => void
-  onEnd?: (session: DragSession, moved: boolean) => void
 }
 
 export function startPointerDrag(options: PointerDragOptions): void {
-  const { target, pointerId, startPoint } = options
+  const { pointerId, startPoint, target } = options
   const threshold = options.threshold ?? 0
   let active = false
   const tag = options.tag ?? 'unknown'
@@ -41,15 +42,14 @@ export function startPointerDrag(options: PointerDragOptions): void {
 
   try {
     ;(target as HTMLElement).setPointerCapture?.(pointerId)
-  }
-  catch {
+  } catch {
     // 部分元素不支持 capture，window 监听仍然有效
   }
 
   const session: DragSession = {
-    startPoint: { ...startPoint },
-    lastPoint: { ...startPoint },
     event: null as unknown as PointerEvent,
+    lastPoint: { ...startPoint },
+    startPoint: { ...startPoint },
   }
 
   const onMove = (event: PointerEvent) => {
@@ -59,7 +59,10 @@ export function startPointerDrag(options: PointerDragOptions): void {
     session.event = event
     session.lastPoint = { x: event.clientX, y: event.clientY }
     if (!active) {
-      const dist = Math.hypot(session.lastPoint.x - thresholdOrigin.x, session.lastPoint.y - thresholdOrigin.y)
+      const dist = Math.hypot(
+        session.lastPoint.x - thresholdOrigin.x,
+        session.lastPoint.y - thresholdOrigin.y,
+      )
       if (dist < threshold) {
         return
       }
@@ -78,12 +81,11 @@ export function startPointerDrag(options: PointerDragOptions): void {
     window.removeEventListener('pointercancel', onUp)
     try {
       ;(target as HTMLElement).releasePointerCapture?.(pointerId)
-    }
-    catch {
+    } catch {
       // 忽略：capture 可能已随元素移除
     }
     if (active) {
-      bus.emit('drag:end', { tag, moved: active })
+      bus.emit('drag:end', { moved: active, tag })
     }
     options.onEnd?.(session, active)
   }

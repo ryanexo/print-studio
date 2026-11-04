@@ -3,20 +3,22 @@
  * PDF 端经 Canvas 光栅化，两端同参渲染，视觉一致。
  */
 
+import type { InspectorSection } from '@/core/types'
+
 import { defineElement } from '@/core/element-registry'
 import { renderBarcodeCanvas, renderBarcodeSvg } from '@/core/render/barcode'
 import { pxToMm } from '@/core/units'
-import type { InspectorSection } from '@/core/types'
+
 import BarcodePreview from '../previews/barcode-preview.vue'
 
 interface BarcodeProps {
-  value: string
-  format: string
-  displayValue: boolean
-  color: string
   background: string
+  color: string
+  displayValue: boolean
   fontSize: number
+  format: string
   margin: number
+  value: string
 }
 
 const formatOptions = [
@@ -34,50 +36,77 @@ const formatOptions = [
 
 const inspectorSections: InspectorSection[] = [
   {
-    title: '条形码',
     fields: [
-      { key: 'value', label: '编码内容', type: 'string', placeholder: '如 6901234567892，可绑定数据字段', bindable: true },
-      { key: 'format', label: '码制', type: 'select', options: formatOptions },
+      {
+        bindable: true,
+        key: 'value',
+        label: '编码内容',
+        placeholder: '如 6901234567892，可绑定数据字段',
+        type: 'string',
+      },
+      { key: 'format', label: '码制', options: formatOptions, type: 'select' },
       { key: 'displayValue', label: '显示数值', type: 'boolean' },
-      { key: 'fontSize', label: '数值字号', type: 'number', min: 4, max: 40, step: 0.5, unit: 'pt', showIf: props => props.displayValue !== false },
-      { key: 'margin', label: '静默区', type: 'number', min: 0, max: 5, step: 0.1, unit: 'mm' },
+      {
+        key: 'fontSize',
+        label: '数值字号',
+        max: 40,
+        min: 4,
+        showIf: (props) => props.displayValue !== false,
+        step: 0.5,
+        type: 'number',
+        unit: 'pt',
+      },
+      {
+        key: 'margin',
+        label: '静默区',
+        max: 5,
+        min: 0,
+        step: 0.1,
+        type: 'number',
+        unit: 'mm',
+      },
     ],
+    title: '条形码',
   },
   {
-    title: '颜色',
     fields: [
       { key: 'color', label: '条码颜色', type: 'color' },
-      { key: 'background', label: '背景色', type: 'color', help: '选择"无"表示透明背景' },
+      {
+        help: '选择"无"表示透明背景',
+        key: 'background',
+        label: '背景色',
+        type: 'color',
+      },
     ],
+    title: '颜色',
   },
 ]
 
 export const barcodeElement = defineElement({
-  type: 'barcode',
-  label: '条形码',
-  icon: 'barcode',
-  order: 60,
-  shortcut: 'b',
-  defaultSize: { width: 50, height: 18 },
   createProps: () => ({
-    value: '1234567890',
-    format: 'CODE128',
-    displayValue: true,
-    color: '#111111',
     background: 'transparent',
+    color: '#111111',
+    displayValue: true,
     fontSize: 9,
+    format: 'CODE128',
     margin: 0.5,
+    value: '1234567890',
   }),
+  defaultSize: { height: 18, width: 50 },
+  icon: 'barcode',
   inspectorSections,
+  label: '条形码',
+  order: 60,
   previewComponent: BarcodePreview,
+  shortcut: 'b',
   toHtml(ctx) {
     const props = ctx.props as unknown as BarcodeProps
     const rendered = renderBarcodeSvg(props.value ?? '', {
-      format: props.format ?? 'CODE128',
-      displayValue: props.displayValue !== false,
-      lineColor: props.color ?? '#111111',
       background: props.background ?? 'transparent',
+      displayValue: props.displayValue !== false,
       fontSize: props.fontSize ?? 9,
+      format: props.format ?? 'CODE128',
+      lineColor: props.color ?? '#111111',
       margin: props.margin ?? 0.5,
     })
     if (!rendered) {
@@ -86,26 +115,38 @@ export const barcodeElement = defineElement({
     // 包含缩放：保持纵横比居中放入元素框
     const naturalWidthMm = rendered.width / (96 / 25.4)
     const naturalHeightMm = rendered.height / (96 / 25.4)
-    const fit = Math.min(ctx.node.width / naturalWidthMm, ctx.node.height / naturalHeightMm)
+    const fit = Math.min(
+      ctx.node.width / naturalWidthMm,
+      ctx.node.height / naturalHeightMm,
+    )
     const widthMm = pxToMm(rendered.width) * fit
     const heightMm = pxToMm(rendered.height) * fit
     const svg = rendered.svg
       .replace(/width="[^"]*"/, `width="${widthMm.toFixed(2)}mm"`)
       .replace(/height="[^"]*"/, `height="${heightMm.toFixed(2)}mm"`)
       .replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')
-    const bg = !props.background || props.background === 'transparent' ? 'transparent' : props.background
+    const bg =
+      !props.background || props.background === 'transparent'
+        ? 'transparent'
+        : props.background
     return `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:${bg}">${svg}</div>`
   },
   toPdf(ctx) {
     const props = ctx.props as unknown as BarcodeProps
-    const rendered = renderBarcodeCanvas(props.value ?? '', {
-      format: props.format ?? 'CODE128',
-      displayValue: props.displayValue !== false,
-      lineColor: props.color ?? '#111111',
-      background: props.background ?? 'transparent',
-      fontSize: props.fontSize ?? 9,
-      margin: props.margin ?? 0.5,
-    }, ctx.node.width * (96 / 25.4), ctx.node.height * (96 / 25.4), 3)
+    const rendered = renderBarcodeCanvas(
+      props.value ?? '',
+      {
+        background: props.background ?? 'transparent',
+        displayValue: props.displayValue !== false,
+        fontSize: props.fontSize ?? 9,
+        format: props.format ?? 'CODE128',
+        lineColor: props.color ?? '#111111',
+        margin: props.margin ?? 0.5,
+      },
+      ctx.node.width * (96 / 25.4),
+      ctx.node.height * (96 / 25.4),
+      3,
+    )
     if (!rendered) {
       ctx.draw.rect(ctx.node.x, ctx.node.y, ctx.node.width, ctx.node.height, {
         fill: '#fff5f5',
@@ -114,6 +155,14 @@ export const barcodeElement = defineElement({
       })
       return
     }
-    ctx.pdf.addImage(rendered, 'PNG', ctx.node.x, ctx.node.y, ctx.node.width, ctx.node.height)
+    ctx.pdf.addImage(
+      rendered,
+      'PNG',
+      ctx.node.x,
+      ctx.node.y,
+      ctx.node.width,
+      ctx.node.height,
+    )
   },
+  type: 'barcode',
 })

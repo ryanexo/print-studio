@@ -3,98 +3,187 @@
  * 行高按元素高度平均分配，样式由 buildTableStyles 统一计算。
  */
 
+import type { InspectorSection } from '@/core/types'
+
 import { defineElement } from '@/core/element-registry'
 import { FONT_FAMILIES } from '@/core/render/text-layout'
-import type { InspectorSection } from '@/core/types'
+import { ptToMm } from '@/core/units'
+
+import type { TableColumn, TableProps } from '../shared/table-style'
+
 import TablePreview from '../previews/table-preview.vue'
-import { buildTableStyles, type TableColumn, type TableProps } from '../shared/table-style'
+import { buildTableStyles, TABLE_LINE_HEIGHT } from '../shared/table-style'
 
 const inspectorSections: InspectorSection[] = [
   {
-    title: '表格',
     fields: [
-      { key: 'columns', label: '列定义', type: 'table', tableMode: 'columns' },
-      { key: 'rows', label: '行数据', type: 'table', tableMode: 'rows', bindable: true, help: '绑定数组后行数据由打印输入生成，列通过"绑定字段"取值' },
+      { key: 'columns', label: '列定义', tableMode: 'columns', type: 'table' },
+      {
+        bindable: true,
+        help: '绑定数组后行数据由打印输入生成，列通过"绑定字段"取值',
+        key: 'rows',
+        label: '行数据',
+        tableMode: 'rows',
+        type: 'table',
+      },
     ],
+    title: '表格',
   },
   {
-    title: '表头',
     fields: [
       { key: 'headerVisible', label: '显示表头', type: 'boolean' },
-      { key: 'headerBackground', label: '表头背景', type: 'color', showIf: props => props.headerVisible !== false },
-      { key: 'headerColor', label: '表头文字色', type: 'color', showIf: props => props.headerVisible !== false },
+      {
+        key: 'headerBackground',
+        label: '表头背景',
+        showIf: (props) => props.headerVisible !== false,
+        type: 'color',
+      },
+      {
+        key: 'headerColor',
+        label: '表头文字色',
+        showIf: (props) => props.headerVisible !== false,
+        type: 'color',
+      },
     ],
+    title: '表头',
   },
   {
-    title: '样式',
     fields: [
-      { key: 'fontFamily', label: '字体', type: 'select', options: FONT_FAMILIES },
-      { key: 'fontSize', label: '字号', type: 'number', min: 4, max: 60, step: 0.5, unit: 'pt' },
+      {
+        key: 'fontFamily',
+        label: '字体',
+        options: FONT_FAMILIES,
+        type: 'select',
+      },
+      {
+        key: 'fontSize',
+        label: '字号',
+        max: 60,
+        min: 4,
+        step: 0.5,
+        type: 'number',
+        unit: 'pt',
+      },
       { key: 'color', label: '文字颜色', type: 'color' },
       { key: 'borderColor', label: '边框颜色', type: 'color' },
-      { key: 'borderWidth', label: '边框宽度', type: 'number', min: 0.1, max: 3, step: 0.05, unit: 'mm' },
-      { key: 'padding', label: '单元格内边距', type: 'number', min: 0, max: 10, step: 0.5, unit: 'mm' },
+      {
+        key: 'borderWidth',
+        label: '边框宽度',
+        max: 3,
+        min: 0.1,
+        step: 0.05,
+        type: 'number',
+        unit: 'mm',
+      },
+      {
+        key: 'padding',
+        label: '单元格内边距',
+        max: 10,
+        min: 0,
+        step: 0.5,
+        type: 'number',
+        unit: 'mm',
+      },
       { key: 'stripe', label: '隔行变色', type: 'boolean' },
-      { key: 'stripeColor', label: '斑马纹颜色', type: 'color', showIf: props => props.stripe === true },
+      {
+        key: 'stripeColor',
+        label: '斑马纹颜色',
+        showIf: (props) => props.stripe === true,
+        type: 'color',
+      },
     ],
+    title: '样式',
   },
 ]
 
 export const tableElement = defineElement({
-  type: 'table',
-  label: '表格',
-  icon: 'table',
-  order: 80,
-  shortcut: 'g',
-  defaultSize: { width: 120, height: 40 },
   createProps: () => ({
+    borderColor: '#999999',
+    borderWidth: 0.2,
+    color: '#222222',
     columns: [
-      { title: '名称', width: 2, align: 'left' },
-      { title: '数量', width: 1, align: 'center' },
-      { title: '备注', width: 1.5, align: 'left' },
+      { align: 'left', title: '名称', width: 2 },
+      { align: 'center', title: '数量', width: 1 },
+      { align: 'left', title: '备注', width: 1.5 },
     ] satisfies TableColumn[],
+    fontFamily: 'Microsoft YaHei',
+    fontSize: 9,
+    headerBackground: '#f0f0f0',
+    headerColor: '#111111',
+    headerVisible: true,
+    padding: 1.5,
     rows: [
       ['示例数据 1', '2', ''],
       ['示例数据 2', '1', ''],
     ],
-    headerVisible: true,
-    headerBackground: '#f0f0f0',
-    headerColor: '#111111',
-    color: '#222222',
-    borderColor: '#999999',
-    borderWidth: 0.2,
-    fontSize: 9,
-    fontFamily: 'Microsoft YaHei',
     stripe: false,
     stripeColor: '#f7f7f7',
-    padding: 1.5,
   }),
+  defaultSize: { height: 40, width: 120 },
+  /** 表格不能缩小到行内容以下：行数 × 单行最小高（行框 + 上下内边距 + 边框）+ 上下外边框；0.1mm 为像素舍入余量 */
+  getMinSize({ props }) {
+    const tableProps = props as unknown as TableProps
+    const rows = Array.isArray(tableProps.rows) ? tableProps.rows : []
+    const rowCount = rows.length + (tableProps.headerVisible === false ? 0 : 1)
+    const fontSizeMm = ptToMm(Math.max(2, tableProps.fontSize ?? 9))
+    const paddingMm = Math.max(0, tableProps.padding ?? 0)
+    const borderMm = Math.max(0.1, tableProps.borderWidth ?? 0.2)
+    const rowMinHeight =
+      fontSizeMm * TABLE_LINE_HEIGHT + paddingMm * 2 + borderMm
+    return {
+      height: Math.max(1, rowCount * rowMinHeight + borderMm * 2 + 0.1),
+      width: borderMm * 2,
+    }
+  },
+  icon: 'table',
   inspectorSections,
+  label: '表格',
+  order: 80,
   previewComponent: TablePreview,
+  shortcut: 'g',
   toHtml(ctx) {
     const props = ctx.props as unknown as TableProps
     const styles = buildTableStyles(props)
     const columns = Array.isArray(props.columns) ? props.columns : []
     const rows = Array.isArray(props.rows) ? props.rows : []
-    const totalWeight = columns.reduce((sum, column) => sum + (column.width > 0 ? column.width : 1), 0) || 1
-    const styleToString = (style: Record<string, string>) => Object.entries(style)
-      .map(([key, value]) => `${key.replace(/[A-Z]/g, ch => `-${ch.toLowerCase()}`)}: ${value}`)
-      .join('; ')
-    const escape = (value: unknown) => String(value ?? '')
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
+    const totalWeight =
+      columns.reduce(
+        (sum, column) => sum + (column.width > 0 ? column.width : 1),
+        0,
+      ) || 1
+    const styleToString = (style: Record<string, string>) =>
+      Object.entries(style)
+        .map(
+          ([key, value]) =>
+            `${key.replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`)}: ${value}`,
+        )
+        .join('; ')
+    const escape = (value: unknown) =>
+      String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
 
     const colgroup = `<colgroup>${columns
-      .map(column => `<col style="width:${(((column.width > 0 ? column.width : 1) / totalWeight) * 100).toFixed(3)}%" />`)
+      .map(
+        (column) =>
+          `<col style="width:${(((column.width > 0 ? column.width : 1) / totalWeight) * 100).toFixed(3)}%" />`,
+      )
       .join('')}</colgroup>`
 
-    const bodyRowPercent = rows.length > 0 ? 100 / (rows.length + (props.headerVisible ? 1 : 0)) : 100
-    const headerRow = props.headerVisible === false
-      ? ''
-      : `<thead><tr style="height:${(100 / (rows.length + 1)).toFixed(3)}%">${columns
-          .map(column => `<th style="${styleToString({ ...styles.headerCellStyle, textAlign: column.align })}">${escape(column.title)}</th>`)
-          .join('')}</tr></thead>`
+    const bodyRowPercent =
+      rows.length > 0
+        ? 100 / (rows.length + (props.headerVisible ? 1 : 0))
+        : 100
+    const headerRow =
+      props.headerVisible === false
+        ? ''
+        : `<thead><tr style="height:${(100 / (rows.length + 1)).toFixed(3)}%">${columns
+            .map(
+              (column) =>
+                `<th style="${styleToString({ ...styles.headerCellStyle, textAlign: column.align })}">${escape(column.title)}</th>`,
+            )
+            .join('')}</tr></thead>`
 
     const bodyRows = rows
       .map((row, rowIndex) => {
@@ -114,7 +203,11 @@ export const tableElement = defineElement({
     const props = ctx.props as unknown as TableProps
     const columns = Array.isArray(props.columns) ? props.columns : []
     const rows = Array.isArray(props.rows) ? props.rows : []
-    const totalWeight = columns.reduce((sum, column) => sum + (column.width > 0 ? column.width : 1), 0) || 1
+    const totalWeight =
+      columns.reduce(
+        (sum, column) => sum + (column.width > 0 ? column.width : 1),
+        0,
+      ) || 1
     const draw = ctx.draw
     const pdf = ctx.pdf
 
@@ -122,7 +215,8 @@ export const tableElement = defineElement({
     const columnXs: number[] = [ctx.node.x]
     let accX = ctx.node.x
     for (const column of columns) {
-      accX += (ctx.node.width * (column.width > 0 ? column.width : 1)) / totalWeight
+      accX +=
+        (ctx.node.width * (column.width > 0 ? column.width : 1)) / totalWeight
       columnXs.push(accX)
     }
     const rowCount = rows.length + (props.headerVisible ? 1 : 0)
@@ -132,23 +226,42 @@ export const tableElement = defineElement({
     let rowY = ctx.node.y
     for (let rowIndex = 0; rowIndex < rowCount; rowIndex++) {
       const isHeader = props.headerVisible && rowIndex === 0
-      const isStripe = props.stripe && !isHeader && (props.headerVisible ? rowIndex - 1 : rowIndex) % 2 === 1
-      const background = isHeader ? props.headerBackground : (isStripe ? props.stripeColor : 'transparent')
+      const isStripe =
+        props.stripe &&
+        !isHeader &&
+        (props.headerVisible ? rowIndex - 1 : rowIndex) % 2 === 1
+      const background = isHeader
+        ? props.headerBackground
+        : isStripe
+          ? props.stripeColor
+          : 'transparent'
       if (background && background !== 'transparent') {
-        draw.rect(ctx.node.x, rowY, ctx.node.width, rowHeight, { fill: background })
+        draw.rect(ctx.node.x, rowY, ctx.node.width, rowHeight, {
+          fill: background,
+        })
       }
       rowY += rowHeight
     }
 
     // 网格线
-    if (props.borderWidth > 0 && props.borderColor && props.borderColor !== 'transparent') {
+    if (
+      props.borderWidth > 0 &&
+      props.borderColor &&
+      props.borderColor !== 'transparent'
+    ) {
       for (let rowIndex = 0; rowIndex <= rowCount; rowIndex++) {
         const y = ctx.node.y + rowIndex * rowHeight
-        draw.line(ctx.node.x, y, ctx.node.x + ctx.node.width, y, { color: props.borderColor, widthMm: props.borderWidth })
+        draw.line(ctx.node.x, y, ctx.node.x + ctx.node.width, y, {
+          color: props.borderColor,
+          widthMm: props.borderWidth,
+        })
       }
       for (let colIndex = 0; colIndex <= columns.length; colIndex++) {
         const x = columnXs[colIndex]
-        draw.line(x, ctx.node.y, x, ctx.node.y + ctx.node.height, { color: props.borderColor, widthMm: props.borderWidth })
+        draw.line(x, ctx.node.y, x, ctx.node.y + ctx.node.height, {
+          color: props.borderColor,
+          widthMm: props.borderWidth,
+        })
       }
     }
 
@@ -157,30 +270,37 @@ export const tableElement = defineElement({
     const padding = props.padding ?? 1.5
     for (let rowIndex = 0; rowIndex < rowCount; rowIndex++) {
       const isHeader = props.headerVisible && rowIndex === 0
-      const sourceRow = isHeader ? null : rows[props.headerVisible ? rowIndex - 1 : rowIndex]
+      const sourceRow = isHeader
+        ? null
+        : rows[props.headerVisible ? rowIndex - 1 : rowIndex]
       for (let colIndex = 0; colIndex < columns.length; colIndex++) {
         const column = columns[colIndex]
-        const value = isHeader ? column.title : (sourceRow ? sourceRow[colIndex] : '')
+        const value = isHeader
+          ? column.title
+          : sourceRow
+            ? sourceRow[colIndex]
+            : ''
         if (value == null || value === '') {
           continue
         }
         draw.text({
-          text: String(value),
-          x: columnXs[colIndex],
-          y: ctx.node.y + rowIndex * rowHeight,
-          width: columnXs[colIndex + 1] - columnXs[colIndex],
-          height: rowHeight,
+          align: column.align,
+          color: isHeader ? props.headerColor : props.color,
           fontFamily: props.fontFamily,
           fontSizePt: props.fontSize,
           fontWeight: isHeader ? '700' : '400',
-          color: isHeader ? props.headerColor : props.color,
-          lineHeight: 1.25,
+          height: rowHeight,
           letterSpacingPt: 0,
-          align: column.align,
-          verticalAlign: 'middle',
+          lineHeight: 1.25,
           paddingMm: padding,
+          text: String(value),
+          verticalAlign: 'middle',
+          width: columnXs[colIndex + 1] - columnXs[colIndex],
+          x: columnXs[colIndex],
+          y: ctx.node.y + rowIndex * rowHeight,
         })
       }
     }
   },
+  type: 'table',
 })

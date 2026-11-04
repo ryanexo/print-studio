@@ -7,24 +7,26 @@
  */
 
 import type { Rect } from '@/core/geometry'
-import { rotatedAabb } from '@/core/geometry'
 import type { PageNode } from '@/core/types'
 
+import { rotatedAabb } from '@/core/geometry'
+import { round } from '@/core/units'
+
 export interface SnapOptions {
-  /** 吸附触发距离（mm），一般取 4px 换算 */
-  threshold: number
   gridSize: number
+  snapElements: boolean
   snapGrid: boolean
   snapGuides: boolean
-  snapElements: boolean
+  /** 吸附触发距离（mm），一般取 4px 换算 */
+  threshold: number
 }
 
 export interface SnapResult {
   dx: number
   dy: number
+  hLines: number[]
   /** 命中的竖直参考线（x 值），用于绘制吸附提示线 */
   vLines: number[]
-  hLines: number[]
 }
 
 /** 4 CSS px 换算为毫米的吸附触发阈值（随画布缩放变化） */
@@ -34,12 +36,16 @@ export function snapThresholdMm(zoom: number): number {
 
 /** 吸附目标线集合：v 为竖直线（x 值），h 为水平线（y 值） */
 interface SnapTargets {
-  v: number[]
   h: number[]
+  v: number[]
 }
 
 /** 收集吸附目标：页面边/中心 + 其他元素边/中心 + 参考线 */
-function collectTargets(page: PageNode, excludeIds: Set<string>, options: SnapOptions): SnapTargets {
+function collectTargets(
+  page: PageNode,
+  excludeIds: Set<string>,
+  options: SnapOptions,
+): SnapTargets {
   const v: number[] = [0, page.width / 2, page.width]
   const h: number[] = [0, page.height / 2, page.height]
 
@@ -48,7 +54,10 @@ function collectTargets(page: PageNode, excludeIds: Set<string>, options: SnapOp
       if (excludeIds.has(node.id) || !node.visible) {
         continue
       }
-      const aabb = rotatedAabb({ x: node.x, y: node.y, width: node.width, height: node.height }, node.rotation)
+      const aabb = rotatedAabb(
+        { height: node.height, width: node.width, x: node.x, y: node.y },
+        node.rotation,
+      )
       v.push(aabb.x, aabb.x + aabb.width / 2, aabb.x + aabb.width)
       h.push(aabb.y, aabb.y + aabb.height / 2, aabb.y + aabb.height)
     }
@@ -57,13 +66,12 @@ function collectTargets(page: PageNode, excludeIds: Set<string>, options: SnapOp
     for (const guide of page.guides) {
       if (guide.orientation === 'vertical') {
         v.push(guide.position)
-      }
-      else {
+      } else {
         h.push(guide.position)
       }
     }
   }
-  return { v, h }
+  return { h, v }
 }
 
 /** 在移动点与目标点中挑选阈值内最近的一条（无命中返回 null） */
@@ -71,8 +79,8 @@ function pickBest(
   points: number[],
   targets: number[],
   threshold: number,
-): { delta: number, dist: number, line: number } | null {
-  let best: { delta: number, dist: number, line: number } | null = null
+): null | { delta: number; dist: number; line: number } {
+  let best: null | { delta: number; dist: number; line: number } = null
   for (const point of points) {
     for (const target of targets) {
       const dist = Math.abs(target - point)
@@ -92,8 +100,13 @@ function gridDelta(position: number, options: SnapOptions): number {
   return Math.round(position / options.gridSize) * options.gridSize - position
 }
 
-export function computeSnap(bounds: Rect, page: PageNode, excludeIds: Set<string>, options: SnapOptions): SnapResult {
-  const { v: vTargets, h: hTargets } = collectTargets(page, excludeIds, options)
+export function computeSnap(
+  bounds: Rect,
+  page: PageNode,
+  excludeIds: Set<string>,
+  options: SnapOptions,
+): SnapResult {
+  const { h: hTargets, v: vTargets } = collectTargets(page, excludeIds, options)
 
   const bestV = pickBest(
     [bounds.x, bounds.x + bounds.width / 2, bounds.x + bounds.width],
@@ -119,14 +132,14 @@ export function computeSnap(bounds: Rect, page: PageNode, excludeIds: Set<string
     dy = gridDelta(bounds.y, options)
   }
 
-  return { dx, dy, vLines, hLines }
+  return { dx, dy, hLines, vLines }
 }
 
 export interface EdgeSnapResult {
   dx: number
   dy: number
-  vLines: number[]
   hLines: number[]
+  vLines: number[]
 }
 
 /**
@@ -135,24 +148,59 @@ export interface EdgeSnapResult {
  * 固定锚边与矩形中心不作为吸附源，避免拖动手柄时锚点漂移。
  */
 export function computeEdgeSnap(
-  movingX: number | null,
-  movingY: number | null,
+  movingX: null | number,
+  movingY: null | number,
   page: PageNode,
   excludeIds: Set<string>,
   options: SnapOptions,
 ): EdgeSnapResult {
-  const { v: vTargets, h: hTargets } = collectTargets(page, excludeIds, options)
+  const { h: hTargets, v: vTargets } = collectTargets(page, excludeIds, options)
 
-  const bestV = movingX === null ? null : pickBest([movingX], vTargets, options.threshold)
-  const bestH = movingY === null ? null : pickBest([movingY], hTargets, options.threshold)
+  const bestV =
+    movingX === null ? null : pickBest([movingX], vTargets, options.threshold)
+  const bestH =
+    movingY === null ? null : pickBest([movingY], hTargets, options.threshold)
 
-  const dx = bestV?.delta ?? (movingX === null ? 0 : gridDelta(movingX, options))
-  const dy = bestH?.delta ?? (movingY === null ? 0 : gridDelta(movingY, options))
+  const dx =
+    bestV?.delta ?? (movingX === null ? 0 : gridDelta(movingX, options))
+  const dy =
+    bestH?.delta ?? (movingY === null ? 0 : gridDelta(movingY, options))
 
   return {
     dx,
     dy,
-    vLines: bestV ? [bestV.line] : [],
     hLines: bestH ? [bestH.line] : [],
+    vLines: bestV ? [bestV.line] : [],
+  }
+}
+
+export interface PointSnapResult {
+  hLines: number[]
+  vLines: number[]
+  x: number
+  y: number
+}
+
+/**
+ * 点吸附：点驱动元素拖动顶点用。把单个点吸附到目标线（元素边/中心、
+ * 参考线、页面边/中心），未命中时回退网格。语义与 computeEdgeSnap 一致，
+ * 只是吸附源从"移动边"换成"移动点"。
+ */
+export function computePointSnap(
+  point: { x: number; y: number },
+  page: PageNode,
+  excludeIds: Set<string>,
+  options: SnapOptions,
+): PointSnapResult {
+  const { h: hTargets, v: vTargets } = collectTargets(page, excludeIds, options)
+
+  const bestV = pickBest([point.x], vTargets, options.threshold)
+  const bestH = pickBest([point.y], hTargets, options.threshold)
+
+  return {
+    hLines: bestH ? [bestH.line] : [],
+    vLines: bestV ? [bestV.line] : [],
+    x: round(point.x + (bestV?.delta ?? gridDelta(point.x, options))),
+    y: round(point.y + (bestH?.delta ?? gridDelta(point.y, options))),
   }
 }

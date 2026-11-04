@@ -1,32 +1,46 @@
 <template>
-  <footer class="flex h-7 shrink-0 items-center gap-4 border-t border-edge bg-panel px-3 text-[11px] text-ink-dim">
-    <!-- 光标位置（相对当前页面，mm） -->
-    <div class="flex items-center gap-2">
-      <span class="text-ink-dim/70">X</span>
-      <span class="w-14 tabular-nums">{{ cursorPage.x === null ? '—' : cursorPage.x.toFixed(1) }}</span>
-      <span class="text-ink-dim/70">Y</span>
-      <span class="w-14 tabular-nums">{{ cursorPage.y === null ? '—' : cursorPage.y.toFixed(1) }}</span>
-      <span class="text-ink-dim/60">mm</span>
+  <!-- 状态栏：左侧读数区宽度不足时裁剪（clip），右侧缩放控件始终可见 -->
+  <footer
+    class="flex h-7 shrink-0 flex-nowrap items-center border-t border-edge bg-panel pl-3 pr-2 text-[11px] text-ink-dim"
+  >
+    <div
+      class="flex min-w-0 flex-1 flex-nowrap items-center gap-4 overflow-hidden whitespace-nowrap"
+    >
+      <!-- 光标位置（相对当前页面，mm） -->
+      <div class="flex shrink-0 items-center gap-2">
+        <span class="text-ink-dim/70">X</span>
+        <span class="w-14 tabular-nums">
+          {{ cursorPage.x === null ? '—' : cursorPage.x.toFixed(1) }}
+        </span>
+        <span class="text-ink-dim/70">Y</span>
+        <span class="w-14 tabular-nums">
+          {{ cursorPage.y === null ? '—' : cursorPage.y.toFixed(1) }}
+        </span>
+        <span class="text-ink-dim/60">mm</span>
+      </div>
+
+      <div class="h-3.5 w-px shrink-0 bg-edge"></div>
+
+      <!-- 选区尺寸 -->
+      <div class="flex shrink-0 items-center gap-2" title="选区宽 × 高">
+        <span class="w-16 tabular-nums">{{ selectionLabel }}</span>
+      </div>
+
+      <div class="h-3.5 w-px shrink-0 bg-edge"></div>
+
+      <!-- 页面序号 -->
+      <div class="flex shrink-0 items-center gap-1">
+        <span>
+          页面 {{ activePageIndex + 1 }} / {{ store.document.pages.length }}
+        </span>
+      </div>
     </div>
-
-    <div class="h-3.5 w-px bg-edge"></div>
-
-    <!-- 选区尺寸 -->
-    <div class="flex items-center gap-2" title="选区宽 × 高">
-      <span class="w-16 tabular-nums">{{ selectionLabel }}</span>
-    </div>
-
-    <div class="h-3.5 w-px bg-edge"></div>
-
-    <!-- 页面序号 -->
-    <div class="flex items-center gap-1">
-      <span>页面 {{ activePageIndex + 1 }} / {{ store.document.pages.length }}</span>
-    </div>
-
-    <div class="flex-1"></div>
 
     <!-- 页面排列方式 -->
-    <label class="flex items-center gap-1.5" title="多页面的排列方式">
+    <label
+      class="ml-2 flex shrink-0 items-center gap-1.5"
+      title="多页面的排列方式"
+    >
       <span class="text-ink-dim/70">排列</span>
       <select v-model="store.settings.pageLayoutMode" class="layout-select">
         <option value="vertical">纵向</option>
@@ -35,39 +49,63 @@
       </select>
     </label>
 
-    <div class="h-3.5 w-px bg-edge"></div>
+    <div class="mx-2 h-3.5 w-px shrink-0 bg-edge"></div>
 
     <!-- 缩放控制 -->
-    <div class="flex items-center gap-1">
-      <button class="zoom-btn" title="缩小（Ctrl+-）" @click="zoomOut">−</button>
-      <button class="w-14 tabular-nums text-center hover:text-ink" title="重置为 100%" @click="store.setZoom(1)">
+    <div class="flex shrink-0 items-center gap-1">
+      <button class="zoom-btn" title="缩小（Ctrl+-）" @click="zoomOut">
+        −
+      </button>
+      <button
+        class="w-14 tabular-nums text-center hover:text-ink"
+        title="重置为 100%"
+        @click="store.setZoom(1)"
+      >
         {{ Math.round(store.zoom * 100) }}%
       </button>
       <button class="zoom-btn" title="放大（Ctrl+=）" @click="zoomIn">+</button>
-      <button class="zoom-btn px-1.5" title="适应窗口（Ctrl+0）" @click="$emit('fit')">适应</button>
-      <button class="zoom-btn px-1.5" title="实际大小（Ctrl+1）" @click="store.setZoom(1)">1:1</button>
+      <button
+        class="zoom-btn px-1.5"
+        title="适应窗口（Ctrl+0）"
+        @click="$emit('fit')"
+      >
+        适应
+      </button>
+      <button
+        class="zoom-btn px-1.5"
+        title="实际大小（Ctrl+1）"
+        @click="store.setZoom(1)"
+      >
+        1:1
+      </button>
     </div>
   </footer>
 </template>
 
 <script setup lang="ts">
-import { clamp } from '@/core/units'
-import { useEditorStore } from '@/designer/stores/editor-store'
 import { computed } from 'vue'
 
-const emit = defineEmits<{
+import { isPointNode } from '@/core/geometry'
+import { clamp } from '@/core/units'
+import { useEditorStore } from '@/designer/stores/editor-store'
+
+defineEmits<{
   fit: []
 }>()
 
 const store = useEditorStore()
 
 const activePageIndex = computed(() => {
-  return store.document.pages.findIndex(page => page.id === store.activePageId)
+  return store.document.pages.findIndex(
+    (page) => page.id === store.activePageId,
+  )
 })
 
-const cursorPage = computed<{ x: number | null, y: number | null }>(() => {
+const cursorPage = computed<{ x: null | number; y: null | number }>(() => {
   const cursor = store.cursorContent
-  const layout = store.pageLayouts.find(item => item.page.id === store.activePageId)
+  const layout = store.pageLayouts.find(
+    (item) => item.page.id === store.activePageId,
+  )
   if (!cursor || !layout) {
     return { x: null, y: null }
   }
@@ -81,6 +119,11 @@ const selectionLabel = computed(() => {
   }
   if (store.selectedNodes.length === 1) {
     const node = store.selectedNodes[0]
+    // 点驱动元素（线）：显示线长而非宽×高
+    if (isPointNode(node) && node.points && node.points.length >= 2) {
+      const [first, second] = node.points
+      return `L ${Math.hypot(second.x - first.x, second.y - first.y).toFixed(1)}`
+    }
     return `${node.width.toFixed(1)} × ${node.height.toFixed(1)}`
   }
   return `(${store.selectedNodes.length}) ${bounds.width.toFixed(0)} × ${bounds.height.toFixed(0)}`

@@ -1,5 +1,8 @@
 <template>
-  <div class="relative flex-1 overflow-hidden bg-canvas">
+  <div
+    class="relative flex-1 overflow-hidden"
+    :style="{ background: store.canvasBackground }"
+  >
     <ruler
       v-if="store.settings.showRulers"
       orientation="horizontal"
@@ -11,6 +14,54 @@
       class="absolute inset-y-0 left-0 z-20"
     />
 
+    <!-- 定位画布 split button：主按钮回到当前页，右侧箭头选择定位页面（同视图菜单「定位画布」） -->
+    <div
+      ref="locateGroupRef"
+      class="locate-group absolute bottom-3 right-3 z-20"
+    >
+      <button
+        type="button"
+        class="locate-btn"
+        title="定位到当前页"
+        @click="execute('view.centerPages')"
+      >
+        <icon name="locate" class="h-4 w-4" />
+      </button>
+      <div class="locate-divider"></div>
+      <button
+        type="button"
+        class="locate-btn"
+        title="选择定位页面"
+        @click="pageMenuOpen = !pageMenuOpen"
+      >
+        <icon name="chevron-down" class="h-3.5 w-3.5" />
+      </button>
+
+      <!-- 页面选择下拉：点击定位到指定页面 -->
+      <div v-if="pageMenuOpen" class="locate-menu">
+        <button
+          v-for="(layout, index) in store.pageLayouts"
+          :key="layout.page.id"
+          type="button"
+          class="locate-menu-item"
+          @click="locateToPage(layout.page)"
+        >
+          <span class="flex-1 truncate text-left">
+            {{ layout.page.name || `页面 ${index + 1}` }}（{{
+              layout.page.width
+            }}
+            × {{ layout.page.height }} mm）
+          </span>
+          <span
+            v-if="layout.page.id === store.activePageId"
+            class="text-[10px] text-accent"
+          >
+            ✓
+          </span>
+        </button>
+      </div>
+    </div>
+
     <div
       ref="scrollEl"
       class="absolute inset-0 overflow-auto"
@@ -20,6 +71,7 @@
       @pointerdown="onStagePointerDown"
       @pointermove="onStagePointerMove"
       @pointerleave="store.cursorContent = null"
+      @contextmenu="onStageContextMenu"
     >
       <div ref="contentEl" class="relative" :style="contentStyle">
         <page-view
@@ -36,26 +88,54 @@
 </template>
 
 <script setup lang="ts">
-import type { PageNode } from '@/core/types'
-import { clamp } from '@/core/units'
-import { PX_PER_MM } from '@/core/units'
-import { STAGE_PADDING_MM } from '@/designer/stores/editor-store'
-import { contentMmFromClient, registerStageController, registerStageElements } from '@/designer/services/stage-service'
-import { useEditorStore } from '@/designer/stores/editor-store'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+
+import type { PageNode } from '@/core/types'
+import type { ContextMenuItem } from '@/designer/ui/menu-types'
+
+import { clamp, PX_PER_MM } from '@/core/units'
+import { toMenuItem } from '@/designer/commands/menu-adapter'
+import { useEditorContext } from '@/designer/context/editor-context'
+import {
+  contentMmFromClient,
+  registerStageController,
+  registerStageElements,
+} from '@/designer/services/stage-service'
+import {
+  STAGE_PADDING_MM,
+  useEditorStore,
+} from '@/designer/stores/editor-store'
+import { CANVAS_BACKGROUND_PRESETS } from '@/designer/ui/canvas-background'
+import { divider } from '@/designer/ui/menu-types'
+
+import Icon from '../../ui/icon.vue'
 import PageView from './page-view.vue'
 import Ruler from './ruler.vue'
 
 const RULER_THICKNESS = 20
 
 const store = useEditorStore()
+const { commands } = useEditorContext()
 const scrollEl = ref<HTMLElement | null>(null)
 const contentEl = ref<HTMLElement | null>(null)
 const panning = ref(false)
+const locateGroupRef = ref<HTMLElement | null>(null)
+const pageMenuOpen = ref(false)
+
+/** 统一经命令注册表分发（与视图菜单同一条路径） */
+function execute(id: string, ...args: unknown[]): void {
+  void commands.execute(id, ...args)
+}
+
+/** 下拉选择定位页面 */
+function locateToPage(page: PageNode): void {
+  pageMenuOpen.value = false
+  execute('view.centerPages', page.id)
+}
 
 const contentStyle = computed(() => ({
-  width: `${store.contentSizeMm.width * store.pxPerMm}px`,
   height: `${store.contentSizeMm.height * store.pxPerMm}px`,
+  width: `${store.contentSizeMm.width * store.pxPerMm}px`,
 }))
 
 const rulerPaddingClass = computed(() => {
@@ -106,7 +186,8 @@ function onWheel(event: WheelEvent): void {
 
 /** 空格 / 抓手工具 / 中键拖拽平移（capture 语义：优先于元素交互） */
 function onStagePointerDown(event: PointerEvent): void {
-  const isPanGesture = store.spacePanning || store.activeTool === 'hand' || event.button === 1
+  const isPanGesture =
+    store.spacePanning || store.activeTool === 'hand' || event.button === 1
   if (!isPanGesture) {
     return
   }
@@ -136,7 +217,41 @@ function onStagePointerDown(event: PointerEvent): void {
 }
 
 function onStagePointerMove(event: PointerEvent): void {
-  store.cursorContent = contentMmFromClient(event.clientX, event.clientY, store.zoom)
+  store.cursorContent = contentMmFromClient(
+    event.clientX,
+    event.clientY,
+    store.zoom,
+  )
+}
+
+/* ---------------- 画布右键菜单（页面外虚无区域；条目引用命令注册表，扩展可整体替换命令行为） ---------------- */
+
+function onStageContextMenu(event: MouseEvent): void {
+  // 页面表面（含其内部参考线/元素）自带右键菜单（只 prevent 不 stop，事件会冒泡至此），虚无区域才归画布菜单
+  if (
+    event.target instanceof Element &&
+    event.target.closest('.page-surface')
+  ) {
+    return
+  }
+  event.preventDefault()
+  store.openContextMenu(event.clientX, event.clientY, canvasMenuItems())
+}
+
+/** 预设条目 + 自定义颜色入口（PS pasteboard 同款） */
+function canvasMenuItems(): ContextMenuItem[] {
+  const execute = (id: string, ...args: unknown[]) => {
+    void commands.execute(id, ...args)
+  }
+  const cmd = (id: string): ContextMenuItem =>
+    toMenuItem(commands.get(id)!, execute)
+  return [
+    ...CANVAS_BACKGROUND_PRESETS.map((preset) =>
+      cmd(`canvas.background.${preset.id}`),
+    ),
+    divider(),
+    cmd('canvas.background.custom'),
+  ]
 }
 
 function fitToViewport(): void {
@@ -151,16 +266,20 @@ function fitToViewport(): void {
   // 以“页面并集 + 四周 FIT 边距”为准（画布留白巨大，不能按整个画布适应）
   const fitWidth = (bounds.width + STAGE_PADDING_MM * 2) * PX_PER_MM
   const fitHeight = (bounds.height + STAGE_PADDING_MM * 2) * PX_PER_MM
-  const viewportWidth = el.clientWidth - (store.settings.showRulers ? RULER_THICKNESS : 0)
-  const viewportHeight = el.clientHeight - (store.settings.showRulers ? RULER_THICKNESS : 0)
+  const viewportWidth =
+    el.clientWidth - (store.settings.showRulers ? RULER_THICKNESS : 0)
+  const viewportHeight =
+    el.clientHeight - (store.settings.showRulers ? RULER_THICKNESS : 0)
   const scale = Math.min(viewportWidth / fitWidth, viewportHeight / fitHeight)
   store.setZoom(clamp(scale, 0.05, 4))
   // 缩放生效后把页面中心滚动到视口中心
   void nextTick(() => {
     const pad = store.settings.showRulers ? RULER_THICKNESS : 0
     const px = store.pxPerMm
-    el.scrollLeft = (bounds.x + bounds.width / 2) * px + pad - el.clientWidth / 2
-    el.scrollTop = (bounds.y + bounds.height / 2) * px + pad - el.clientHeight / 2
+    el.scrollLeft =
+      (bounds.x + bounds.width / 2) * px + pad - el.clientWidth / 2
+    el.scrollTop =
+      (bounds.y + bounds.height / 2) * px + pad - el.clientHeight / 2
   })
 }
 
@@ -168,31 +287,156 @@ function zoomReset(): void {
   store.setZoom(1)
 }
 
+/** 主视角：缩放不变，把指定页面（缺省为页面并集）中心滚到视口中心 */
+function centerPages(page?: PageNode): void {
+  const el = scrollEl.value
+  if (!el) {
+    return
+  }
+  const layout = page
+    ? store.pageLayouts.find((item) => item.page.id === page.id)
+    : null
+  const bounds = store.pagesBoundsMm
+  let centerX: number
+  let centerY: number
+  if (layout) {
+    centerX = layout.x + layout.page.width / 2
+    centerY = layout.y + layout.page.height / 2
+  } else if (bounds) {
+    centerX = bounds.x + bounds.width / 2
+    centerY = bounds.y + bounds.height / 2
+  } else {
+    return
+  }
+  const px = store.pxPerMm
+  const pad = store.settings.showRulers ? RULER_THICKNESS : 0
+  el.scrollTo({
+    behavior: 'smooth',
+    left: centerX * px + pad - el.clientWidth / 2,
+    top: centerY * px + pad - el.clientHeight / 2,
+  })
+}
+
+/** 点击下拉外部时关闭页面菜单（同 menu-bar 的全局点击语义） */
+function onGlobalClick(event: MouseEvent): void {
+  const root = locateGroupRef.value
+  if (root && event.target instanceof Node && root.contains(event.target)) {
+    return
+  }
+  pageMenuOpen.value = false
+}
+
+/** 下拉打开时 Esc 优先关闭（capture 拦截，避免触发全局“取消选择”命令） */
+function onGlobalKeyDown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && pageMenuOpen.value) {
+    event.stopPropagation()
+    event.preventDefault()
+    pageMenuOpen.value = false
+  }
+}
+
 onMounted(() => {
   registerStageElements(scrollEl.value, contentEl.value)
-  registerStageController({ fitToViewport, zoomReset, scrollToPage })
+  registerStageController({
+    centerPages,
+    fitToViewport,
+    scrollToPage,
+    zoomReset,
+  })
   const el = scrollEl.value
   if (el) {
-    store.viewportSize = { width: el.clientWidth, height: el.clientHeight }
+    store.viewportSize = { height: el.clientHeight, width: el.clientWidth }
   }
+  window.addEventListener('click', onGlobalClick)
+  window.addEventListener('keydown', onGlobalKeyDown, true)
 })
 
 onBeforeUnmount(() => {
   registerStageElements(null, null)
   registerStageController(null)
+  window.removeEventListener('click', onGlobalClick)
+  window.removeEventListener('keydown', onGlobalKeyDown, true)
 })
 
 /** 舞台能力经 stage-service 控制器插槽暴露给命令层 / 扩展（见 stage-service.ts） */
 function scrollToPage(page: PageNode): void {
-  const layout = store.pageLayouts.find(item => item.page.id === page.id)
+  const layout = store.pageLayouts.find((item) => item.page.id === page.id)
   const el = scrollEl.value
   if (!layout || !el) {
     return
   }
   el.scrollTo({
+    behavior: 'smooth',
     left: (layout.x - 10) * store.pxPerMm,
     top: (layout.y - 10) * store.pxPerMm,
-    behavior: 'smooth',
   })
 }
 </script>
+
+<style scoped>
+/* 定位 split button：主按钮（定位）+ 箭头（选择页面），一体外框 */
+.locate-group {
+  display: flex;
+  align-items: stretch;
+  border-radius: 3px;
+  border: 1px solid var(--color-edge);
+  background: color-mix(in oklab, var(--color-panel-2) 92%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+.locate-btn {
+  display: flex;
+  height: 28px;
+  width: 28px;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink-dim);
+}
+
+.locate-btn:hover {
+  background: var(--color-panel-3);
+  color: var(--color-ink);
+}
+
+.locate-divider {
+  width: 1px;
+  margin: 5px 0;
+  background: var(--color-edge);
+}
+
+/* 页面选择下拉：贴按钮上方右对齐 */
+.locate-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  min-width: 210px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px 0;
+  border-radius: 3px;
+  border: 1px solid var(--color-edge);
+  background: var(--color-panel-2);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+.locate-menu-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  text-align: left;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+.locate-menu-item:hover {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.locate-menu-item:hover .text-accent {
+  color: #fff;
+}
+</style>

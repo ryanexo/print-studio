@@ -23,8 +23,8 @@
 <script setup lang="ts">
 defineProps<{
   multiline?: boolean
-  rows?: number
   placeholder?: string
+  rows?: number
 }>()
 
 defineEmits<{

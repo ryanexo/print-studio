@@ -5,34 +5,46 @@
  * 只依赖这组结构，不依赖任何 UI 代码。
  */
 
+import type { Point } from './geometry'
+
 export type ElementId = string
 
-/** 元素节点，坐标与尺寸单位一律为毫米（mm），角度为度（deg） */
+/**
+ * 元素节点，坐标与尺寸单位一律为毫米（mm），角度为度（deg）。
+ *
+ * 几何以「定界框」或「点集」两种方式之一表达：
+ * - 普通元素：x/y/width/height + rotation（绕中心旋转）；
+ * - 点驱动元素（线 / 钢笔路径等，见 ElementDefinition.pointBased）：
+ *   points 为页面坐标顶点序列（真身），x/y/width/height 恒等于点集的
+ *   轴对齐包围盒，rotation 恒为 0（方向由点集自身表达）。
+ */
 export interface ElementNode {
-  id: ElementId
-  /** 元素类型，对应元素注册中心中的 definition.type */
-  type: string
-  /** 图层名称（图层面板显示） */
-  name: string
-  /** 元素左上角在页面内的 x 坐标（mm） */
-  x: number
-  y: number
-  width: number
-  height: number
-  /** 旋转角度，绕元素中心，顺时针为正 */
-  rotation: number
-  /** 不透明度 0 - 1 */
-  opacity: number
-  visible: boolean
-  locked: boolean
-  /** 类型专属属性，由元素定义（ElementDefinition）解释 */
-  props: Record<string, unknown>
   /**
    * 结构化数据绑定（键为 props 键名，值为绑定路径）。
    * 字符串类绑定通常直接写在 prop 值里（内嵌 {{ 路径 }} 表达式），
    * 此映射用于无法用字符串表达的结构：如表格 rows 绑定数组 { rows: 'items' }。
    */
   bindings?: Record<string, string>
+  height: number
+  id: ElementId
+  locked: boolean
+  /** 图层名称（图层面板显示） */
+  name: string
+  /** 不透明度 0 - 1 */
+  opacity: number
+  /** 点驱动元素的顶点序列（页面坐标 mm）；普通元素不设置 */
+  points?: Point[]
+  /** 类型专属属性，由元素定义（ElementDefinition）解释 */
+  props: Record<string, unknown>
+  /** 旋转角度，绕元素中心，顺时针为正；点驱动元素恒为 0 */
+  rotation: number
+  /** 元素类型，对应元素注册中心中的 definition.type */
+  type: string
+  visible: boolean
+  width: number
+  /** 元素左上角在页面内的 x 坐标（mm） */
+  x: number
+  y: number
 }
 
 export interface Guide {
@@ -44,25 +56,25 @@ export interface Guide {
 
 /** 单个打印页面 */
 export interface PageNode {
-  id: string
-  name: string
-  width: number
-  height: number
   background: string
   /** 元素数组，索引顺序即叠放顺序：索引 0 在最底层 */
   elements: ElementNode[]
   guides: Guide[]
+  height: number
+  id: string
+  name: string
+  width: number
 }
 
 /** 打印文档（设计器的输入与输出、解析器的输入） */
 export interface PrintDocument {
-  version: string
-  name: string
-  pages: PageNode[]
   /** 模板级数据源：定义数据从哪里来、结构是什么（渲染时由 input 注入真实数据） */
   dataSources?: DataSource[]
+  name: string
+  pages: PageNode[]
   /** 模板级循环区块：渲染时按绑定的数组展开为多副本 / 多页 */
   repeatGroups?: RepeatGroup[]
+  version: string
 }
 
 /* ------------------------------------------------------------------ */
@@ -71,28 +83,29 @@ export interface PrintDocument {
 /* 保证没有真实订单数据时设计器依然知道有哪些字段可供绑定。              */
 /* ------------------------------------------------------------------ */
 
-export type SchemaFieldType = 'string' | 'number' | 'boolean' | 'date' | 'object' | 'array'
+export type SchemaFieldType =
+  'array' | 'boolean' | 'date' | 'number' | 'object' | 'string'
 
 /** 数据源字段树节点：object / array 通过 children 描述下级结构 */
 export interface DataSourceField {
-  /** 字段名（取值键，绑定路径的最后一段） */
-  name: string
-  /** 显示名（字段树与绑定选择器展示，可省略） */
-  label?: string
-  type: SchemaFieldType
   /** object 子字段 / array 元素字段 */
   children?: DataSourceField[]
+  /** 显示名（字段树与绑定选择器展示，可省略） */
+  label?: string
+  /** 字段名（取值键，绑定路径的最后一段） */
+  name: string
+  type: SchemaFieldType
 }
 
 export interface DataSource {
+  description?: string
   /** 唯一根键，即绑定表达式的首段（input 的顶层键），如 data / customer / items */
   key: string
   label: string
-  description?: string
-  /** 结构声明（可独立于真实数据存在） */
-  schema: DataSourceField[]
   /** 示例数据：设计时数据预览与默认打印输入；结构须与 schema 对应 */
   sampleData?: unknown
+  /** 结构声明（可独立于真实数据存在） */
+  schema: DataSourceField[]
 }
 
 /**
@@ -101,42 +114,43 @@ export interface DataSource {
  * 超出页高自动分页——静态元素（标题 / 表头等非成员）在每个输出页上重复。
  */
 export interface RepeatGroup {
+  /** 绑定的数组路径，如 'items' */
+  collection: string
+  /** 网格列数 */
+  columns: number
+  /** 副本排布方向：纵向堆叠（每个明细一个区块）或网格（每个商品一张标签） */
+  direction: 'grid' | 'vertical'
+  /** 区块成员元素 id（同一页面上的扁平元素子集） */
+  elementIds: string[]
+  /** 网格列间距（mm） */
+  gapX: number
+  /** 副本垂直间距（mm） */
+  gapY: number
   id: string
   name: string
   /** 所属页面 id */
   pageId: string
-  /** 绑定的数组路径，如 'items' */
-  collection: string
-  /** 区块成员元素 id（同一页面上的扁平元素子集） */
-  elementIds: string[]
-  /** 副本排布方向：纵向堆叠（每个明细一个区块）或网格（每个商品一张标签） */
-  direction: 'vertical' | 'grid'
-  /** 副本垂直间距（mm） */
-  gapY: number
-  /** 网格列间距（mm） */
-  gapX: number
-  /** 网格列数 */
-  columns: number
 }
 
 export interface PageSize {
-  width: number
   height: number
+  width: number
 }
 
-export type HorizontalAlign = 'left' | 'center' | 'right'
-export type VerticalAlign = 'top' | 'middle' | 'bottom'
-export type DashStyle = 'solid' | 'dashed' | 'dotted'
+export type HorizontalAlign = 'center' | 'left' | 'right'
+export type VerticalAlign = 'bottom' | 'middle' | 'top'
+export type DashStyle = 'dashed' | 'dotted' | 'solid'
 
 /** 常用纸张预设，页面设置对话框使用；允许运行时扩展 */
-export const PAGE_PRESETS: { label: string, width: number, height: number }[] = [
-  { label: 'A4 纵向', width: 210, height: 297 },
-  { label: 'A4 横向', width: 297, height: 210 },
-  { label: 'A5 纵向', width: 148, height: 210 },
-  { label: 'Letter', width: 215.9, height: 279.4 },
-  { label: '热敏小票 80mm', width: 80, height: 200 },
-  { label: '热敏小票 58mm', width: 58, height: 160 },
-]
+export const PAGE_PRESETS: { height: number; label: string; width: number }[] =
+  [
+    { height: 297, label: 'A4 纵向', width: 210 },
+    { height: 210, label: 'A4 横向', width: 297 },
+    { height: 210, label: 'A5 纵向', width: 148 },
+    { height: 279.4, label: 'Letter', width: 215.9 },
+    { height: 200, label: '热敏小票 80mm', width: 80 },
+    { height: 160, label: '热敏小票 58mm', width: 58 },
+  ]
 
 /* ------------------------------------------------------------------ */
 /* 属性面板（Inspector）的 Schema 类型：控制栏完全由 Schema 驱动，       */
@@ -144,47 +158,47 @@ export const PAGE_PRESETS: { label: string, width: number, height: number }[] = 
 /* ------------------------------------------------------------------ */
 
 export type InspectorFieldType =
-  | 'number'
-  | 'string'
-  | 'textarea'
-  | 'select'
-  | 'color'
   | 'boolean'
+  | 'color'
   | 'image'
+  | 'number'
+  | 'select'
+  | 'string'
   | 'table'
+  | 'textarea'
 
 export interface InspectorFieldOption {
   label: string
-  value: string | number
+  value: number | string
 }
 
 export interface InspectorField {
+  /** 该字段支持数据绑定：属性面板显示"绑定"按钮 */
+  bindable?: boolean
+  /** 字段下方的灰色说明文字 */
+  help?: string
   /** 对应 props 上的键名 */
   key: string
   label: string
-  type: InspectorFieldType
+  max?: number
   /** number 字段的约束 */
   min?: number
-  max?: number
-  step?: number
-  /** 显示单位后缀 */
-  unit?: string
+  multiline?: boolean
   /** select 字段的选项 */
   options?: InspectorFieldOption[]
   /** string / textarea 的占位提示 */
   placeholder?: string
-  multiline?: boolean
-  /** table 字段：编辑列定义还是行数据 */
-  tableMode?: 'columns' | 'rows'
-  /** 该字段支持数据绑定：属性面板显示"绑定"按钮 */
-  bindable?: boolean
   /** 动态显隐：返回 false 时该字段不渲染 */
   showIf?: (props: Record<string, unknown>) => boolean
-  /** 字段下方的灰色说明文字 */
-  help?: string
+  step?: number
+  /** table 字段：编辑列定义还是行数据 */
+  tableMode?: 'columns' | 'rows'
+  type: InspectorFieldType
+  /** 显示单位后缀 */
+  unit?: string
 }
 
 export interface InspectorSection {
-  title: string
   fields: InspectorField[]
+  title: string
 }

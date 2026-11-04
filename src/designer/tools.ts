@@ -6,40 +6,52 @@
 import { elementRegistry } from '@/core/element-registry'
 
 export interface ToolItem {
+  elementType?: string
+  icon: string
   /** store.activeTool 的值：'select' | 'hand' | 'element:<type>' */
   id: string
+  kind: 'element' | 'hand' | 'select'
   label: string
-  icon: string
   shortcut?: string
-  kind: 'select' | 'hand' | 'element'
-  elementType?: string
 }
 
-let cache: ToolItem[] | null = null
+let cache: null | ToolItem[] = null
 
 export function buildToolList(): ToolItem[] {
   if (cache) {
     return cache
   }
   cache = [
-    { id: 'select', label: '选择 / 移动 (V)', icon: 'select', shortcut: 'v', kind: 'select' },
-    { id: 'hand', label: '抓手 / 平移 (H)', icon: 'hand', shortcut: 'h', kind: 'hand' },
-    ...elementRegistry.toolItems().map(item => ({
-      id: `element:${item.type}`,
-      label: `${item.label}${item.shortcut ? ` (${item.shortcut.toUpperCase()})` : ''}`,
-      icon: item.icon,
-      shortcut: item.shortcut,
-      kind: 'element' as const,
+    {
+      icon: 'select',
+      id: 'select',
+      kind: 'select',
+      label: '选择 / 移动 (V)',
+      shortcut: 'v',
+    },
+    {
+      icon: 'hand',
+      id: 'hand',
+      kind: 'hand',
+      label: '抓手 / 平移 (H)',
+      shortcut: 'h',
+    },
+    ...elementRegistry.toolItems().map((item) => ({
       elementType: item.type,
+      icon: item.icon,
+      id: `element:${item.type}`,
+      kind: 'element' as const,
+      label: `${item.label}${item.shortcut ? ` (${item.shortcut.toUpperCase()})` : ''}`,
+      shortcut: item.shortcut,
     })),
   ]
   return cache
 }
 
 export function findToolByShortcut(key: string): ToolItem | undefined {
-  return buildToolList().find(tool => tool.shortcut === key)
+  return buildToolList().find((tool) => tool.shortcut === key)
 }
 
 export function findToolById(id: string): ToolItem | undefined {
-  return buildToolList().find(tool => tool.id === id)
+  return buildToolList().find((tool) => tool.id === id)
 }

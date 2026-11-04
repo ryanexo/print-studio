@@ -6,46 +6,52 @@
  * 自动对应真实尺寸）。
  */
 
-import { ptToPx } from '@/core/units'
 import { isNoColor } from '@/core/render/color'
+import { ptToPx } from '@/core/units'
 
 export interface TextProps {
-  text: string
+  autoHeight: boolean
+  background: string
+  color: string
   fontFamily: string
   fontSize: number
-  fontWeight: string
   fontStyle: string
-  color: string
-  background: string
-  textAlign: 'left' | 'center' | 'right' | 'justify'
-  verticalAlign: 'top' | 'middle' | 'bottom'
-  lineHeight: number
+  fontWeight: string
   letterSpacing: number
-  textDecoration: 'none' | 'underline' | 'line-through'
+  lineHeight: number
   padding: number
-  autoHeight: boolean
+  text: string
+  textAlign: 'center' | 'justify' | 'left' | 'right'
+  textDecoration: 'line-through' | 'none' | 'underline'
+  verticalAlign: 'bottom' | 'middle' | 'top'
 }
 
-export function buildTextStyle(props: TextProps, pxPerMm = 96 / 25.4): Record<string, string> {
+export function buildTextStyle(
+  props: TextProps,
+  pxPerMm = 96 / 25.4,
+): Record<string, string> {
   const factor = pxPerMm / (96 / 25.4)
   const style: Record<string, string> = {
-    'boxSizing': 'border-box',
-    'width': '100%',
-    'height': '100%',
-    'overflow': 'hidden',
-    'display': 'flex',
-    'flexDirection': 'column',
-    'fontFamily': `"${props.fontFamily}", sans-serif`,
-    'fontSize': `${ptToPx(props.fontSize) * factor}px`,
-    'fontWeight': String(props.fontWeight || '400'),
-    'color': props.color,
-    'lineHeight': String(props.lineHeight > 0 ? props.lineHeight : 1.2),
-    'textAlign': props.textAlign,
-    'whiteSpace': 'pre-wrap',
-    'wordBreak': 'break-word',
-    'justifyContent': props.verticalAlign === 'middle'
-      ? 'center'
-      : (props.verticalAlign === 'bottom' ? 'flex-end' : 'flex-start'),
+    boxSizing: 'border-box',
+    color: props.color,
+    display: 'flex',
+    flexDirection: 'column',
+    fontFamily: `"${props.fontFamily}", sans-serif`,
+    fontSize: `${ptToPx(props.fontSize) * factor}px`,
+    fontWeight: String(props.fontWeight || '400'),
+    height: '100%',
+    justifyContent:
+      props.verticalAlign === 'middle'
+        ? 'center'
+        : props.verticalAlign === 'bottom'
+          ? 'flex-end'
+          : 'flex-start',
+    lineHeight: String(props.lineHeight > 0 ? props.lineHeight : 1.2),
+    overflow: 'hidden',
+    textAlign: props.textAlign,
+    whiteSpace: 'pre-wrap',
+    width: '100%',
+    wordBreak: 'break-word',
   }
   if (props.fontStyle === 'italic') {
     style.fontStyle = 'italic'
@@ -69,7 +75,12 @@ export function buildTextStyle(props: TextProps, pxPerMm = 96 / 25.4): Record<st
  * 测量文本自然高度（mm），用于 autoHeight：编辑提交后把元素高度
  * 调整为内容的实际渲染高度，HTML / PDF 端无需再关心自适应。
  */
-export function measureTextHeightMm(text: string, props: TextProps, widthMm: number, pxPerMm = 96 / 25.4): number {
+export function measureTextHeightMm(
+  text: string,
+  props: TextProps,
+  widthMm: number,
+  pxPerMm = 96 / 25.4,
+): number {
   const div = document.createElement('div')
   const style = buildTextStyle(props, pxPerMm)
   for (const [key, value] of Object.entries(style)) {

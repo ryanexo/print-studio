@@ -1,0 +1,97 @@
+/**
+ * 点驱动元素的顶点拖拽交互（线端点 / 未来钢笔锚点）：
+ * 拖动 node.points 中的某个顶点，Shift 约束到相对另一端的 45° 倍数方向，
+ * 三级点吸附（元素边/中心、参考线、网格）与提示线复用 snap 体系。
+ * 拖拽期间 transient 更新（不进历史），结束统一提交一次历史。
+ */
+
+import type { Point } from '@/core/geometry'
+import type { DragSession } from '@/core/pointer-drag'
+import type { PageNode } from '@/core/types'
+
+import { constrainPointToAngle, pointsNodePatch } from '@/core/geometry'
+import { startPointerDrag } from '@/core/pointer-drag'
+import { contentMmFromClient } from '@/designer/services/stage-service'
+import { useEditorStore } from '@/designer/stores/editor-store'
+
+import type { SnapOptions } from './snap'
+
+import { computePointSnap, snapThresholdMm } from './snap'
+
+export function beginPointDrag(
+  event: PointerEvent,
+  nodeId: string,
+  pointIndex: number,
+  page: PageNode,
+): void {
+  const store = useEditorStore()
+  const found = store.getNodeById(nodeId)
+  const startPoints = found?.node.points
+  if (!found || found.node.locked || !startPoints) {
+    return
+  }
+  const node = found.node
+  const target = event.currentTarget as HTMLElement
+  const layout = store.pageLayouts.find((item) => item.page.id === page.id)
+  if (!layout) {
+    return
+  }
+  const layoutOffset = { x: layout.x, y: layout.y }
+  const zoom = store.zoom
+  const startContent = contentMmFromClient(event.clientX, event.clientY, zoom)
+  const startSnapshot = startPoints.map((point) => ({ x: point.x, y: point.y }))
+  // 约束参照点：被拖顶点的相对端（两点线即另一端）
+  const anchor =
+    startSnapshot[pointIndex === 0 ? 1 : 0] ?? startSnapshot[pointIndex]
+  const excludeIds = new Set([nodeId])
+  const snapOptions: SnapOptions = {
+    gridSize: store.settings.gridSize,
+    snapElements: store.settings.snapToElements,
+    snapGrid: store.settings.snapToGrid,
+    snapGuides: store.settings.snapToGuides,
+    threshold: snapThresholdMm(zoom),
+  }
+
+  /** 由原始点集 + 顶点新位置生成点集（保持其余顶点不动） */
+  const withMovedPoint = (moved: Point): Point[] => {
+    return startSnapshot.map((point, index) =>
+      index === pointIndex ? moved : point,
+    )
+  }
+
+  startPointerDrag({
+    onEnd(_session, movedFlag) {
+      store.snapLines = { h: [], pageId: '', v: [] }
+      if (movedFlag) {
+        store.pushHistory()
+      }
+    },
+    onMove(session: DragSession) {
+      const current = contentMmFromClient(
+        session.event.clientX,
+        session.event.clientY,
+        zoom,
+      )
+      let moved = {
+        x: current.x - layoutOffset.x,
+        y: current.y - layoutOffset.y,
+      }
+      if (event.shiftKey && anchor) {
+        moved = constrainPointToAngle(anchor, moved, 45)
+      }
+      const snapped = computePointSnap(moved, page, excludeIds, snapOptions)
+      store.updateNode(nodeId, pointsNodePatch(node, withMovedPoint(snapped)))
+      store.snapLines = {
+        h: snapped.hLines,
+        pageId: page.id,
+        v: snapped.vLines,
+      }
+    },
+    pointerId: event.pointerId,
+    startClient: { x: event.clientX, y: event.clientY },
+    startPoint: startContent,
+    tag: 'point-drag',
+    target,
+    threshold: 1,
+  })
+}

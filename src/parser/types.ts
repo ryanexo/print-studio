@@ -16,6 +16,16 @@ export interface DocumentParser<TOutput, TOptions = Record<string, never>> {
 export class ParserRegistry {
   private parsers = new Map<string, DocumentParser<unknown, unknown>>()
 
+  get<TOutput = unknown, TOptions = Record<string, never>>(
+    id: string,
+  ): DocumentParser<TOutput, TOptions> | undefined {
+    return this.parsers.get(id) as DocumentParser<TOutput, TOptions> | undefined
+  }
+
+  list(): DocumentParser<unknown, unknown>[] {
+    return [...this.parsers.values()]
+  }
+
   register(parser: DocumentParser<unknown, unknown>): void {
     if (this.parsers.has(parser.id)) {
       throw new Error(`解析器 "${parser.id}" 已注册`)
@@ -25,13 +35,5 @@ export class ParserRegistry {
 
   unregister(id: string): boolean {
     return this.parsers.delete(id)
-  }
-
-  get<TOutput = unknown, TOptions = Record<string, never>>(id: string): DocumentParser<TOutput, TOptions> | undefined {
-    return this.parsers.get(id) as DocumentParser<TOutput, TOptions> | undefined
-  }
-
-  list(): DocumentParser<unknown, unknown>[] {
-    return [...this.parsers.values()]
   }
 }

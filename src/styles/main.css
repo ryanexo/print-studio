@@ -1,19 +1,30 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
+/* 设计器最小工作区：窗口小于该尺寸时界面停止收缩，改由窗口滚动条接管（Photoshop 行为） */
+:root {
+  --designer-min-width: 1024px;
+  --designer-min-height: 640px;
+}
+
+/* Photoshop 深色主题：纯中性灰阶 + Adobe 蓝 */
 @theme {
-  --color-app: #17171a;
-  --color-panel: #202024;
-  --color-panel-2: #26262b;
-  --color-panel-3: #2e2e35;
-  --color-edge: #34343b;
-  --color-edge-2: #454550;
-  --color-ink: #d6d6dc;
-  --color-ink-dim: #8f8f9a;
-  --color-accent: #4f7cff;
-  --color-accent-dim: #3a5cc7;
-  --color-accent-soft: color-mix(in oklab, var(--color-accent) 18%, transparent);
-  --color-canvas: #494950;
-  --color-danger: #ef4444;
+  --color-app: #1e1e1e;
+  --color-panel: #262626;
+  --color-panel-2: #2e2e2e;
+  --color-panel-3: #383838;
+  --color-edge: #3d3d3d;
+  --color-edge-2: #4d4d4d;
+  --color-ink: #d6d6d6;
+  --color-ink-dim: #969696;
+  --color-accent: #1473e6;
+  --color-accent-dim: #0d5cc4;
+  --color-accent-soft: color-mix(
+    in oklab,
+    var(--color-accent) 24%,
+    transparent
+  );
+  --color-canvas: #4d4d4d;
+  --color-danger: #e34850;
 }
 
 html,
@@ -24,13 +35,18 @@ body,
 
 body {
   margin: 0;
-  overflow: hidden;
+  /* 低于设计器最小尺寸时允许窗口滚动，而不是挤压界面 */
+  overflow: auto;
   background: var(--color-app);
   color: var(--color-ink);
   font-size: 12px;
   line-height: 1.4;
   font-family:
-    "Segoe UI", "PingFang SC", "Microsoft YaHei", -apple-system, system-ui,
+    'Segoe UI',
+    'PingFang SC',
+    'Microsoft YaHei',
+    -apple-system,
+    system-ui,
     sans-serif;
   user-select: none;
   -webkit-user-select: none;
@@ -43,29 +59,29 @@ textarea {
   font-family: inherit;
 }
 
-input[type="number"]::-webkit-outer-spin-button,
-input[type="number"]::-webkit-inner-spin-button {
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
 
-input[type="number"] {
+input[type='number'] {
   -moz-appearance: textfield;
   appearance: textfield;
 }
 
-input[type="color"] {
+input[type='color'] {
   padding: 0;
   border: none;
   background: transparent;
   cursor: pointer;
 }
 
-input[type="color"]::-webkit-color-swatch-wrapper {
+input[type='color']::-webkit-color-swatch-wrapper {
   padding: 0;
 }
 
-input[type="color"]::-webkit-color-swatch {
+input[type='color']::-webkit-color-swatch {
   border: none;
   border-radius: 2px;
 }
@@ -80,14 +96,14 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #454550;
+  background: #4d4d4d;
   border-radius: 5px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #55555f;
+  background: #5e5e5e;
   border: 2px solid transparent;
   background-clip: padding-box;
 }

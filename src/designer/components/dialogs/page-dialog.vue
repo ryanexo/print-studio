@@ -1,50 +1,33 @@
 <template>
   <teleport to="body">
-    <div v-if="store.activeDialog.name === 'page'" class="fixed inset-0 z-[1050] flex items-center justify-center bg-black/60" @pointerdown.self="store.closeDialog()">
-      <div class="w-[320px] rounded-lg border border-edge bg-panel shadow-2xl">
+    <div
+      v-if="store.activeDialog.name === 'page'"
+      class="fixed inset-0 z-[1050] flex items-center justify-center bg-black/60"
+      @pointerdown.self="store.closeDialog()"
+    >
+      <div
+        class="w-[320px] rounded-[3px] border border-edge bg-panel shadow-2xl"
+      >
         <div class="flex h-10 items-center border-b border-edge px-3">
-          <span class="text-[12px] text-ink">{{ editingPage ? '页面设置' : '添加页面' }}</span>
+          <span class="text-[12px] text-ink">
+            {{ editingPage ? '页面设置' : '添加页面' }}
+          </span>
           <div class="flex-1"></div>
-          <button class="text-ink-dim hover:text-ink" @click="store.closeDialog()">
+          <button
+            class="text-ink-dim hover:text-ink"
+            @click="store.closeDialog()"
+          >
             <icon name="close" class="h-4 w-4" />
           </button>
         </div>
 
-        <div class="flex flex-col gap-2.5 px-4 py-3">
-          <label class="flex items-center gap-2 text-[11px]">
-            <span class="w-14 text-right text-ink-dim">名称</span>
-            <input v-model="form.name" type="text" class="field-input" />
-          </label>
-          <label class="flex items-center gap-2 text-[11px]">
-            <span class="w-14 text-right text-ink-dim">预设</span>
-            <select v-model="presetValue" class="field-input">
-              <option value="">自定义</option>
-              <option v-for="preset in PAGE_PRESETS" :key="preset.label" :value="`${preset.width}x${preset.height}`">
-                {{ preset.label }}（{{ preset.width }} × {{ preset.height }} mm）
-              </option>
-            </select>
-          </label>
-          <label class="flex items-center gap-2 text-[11px]">
-            <span class="w-14 text-right text-ink-dim">宽度</span>
-            <input v-model.number="form.width" type="number" :min="10" :max="2000" step="1" class="field-input" />
-            <span class="text-ink-dim">mm</span>
-          </label>
-          <label class="flex items-center gap-2 text-[11px]">
-            <span class="w-14 text-right text-ink-dim">高度</span>
-            <input v-model.number="form.height" type="number" :min="10" :max="2000" step="1" class="field-input" />
-            <span class="text-ink-dim">mm</span>
-          </label>
-          <label class="flex items-center gap-2 text-[11px]">
-            <span class="w-14 text-right text-ink-dim">背景</span>
-            <field-color v-model="form.background" />
-          </label>
+        <!-- 表单区：s-form schema 驱动（TDesign 控件 + 设计器扩展控件），修改经「应用」写回 -->
+        <div class="px-4 py-3">
+          <s-form v-model="values" :schema="schema" :form-props="formProps" />
         </div>
 
         <div class="flex justify-end gap-2 border-t border-edge px-4 py-3">
-          <button class="dialog-btn" @click="store.closeDialog()">取消</button>
-          <button class="dialog-btn dialog-btn-primary" @click="apply">
-            {{ editingPage ? '应用' : '添加' }}
-          </button>
+          <button-group :actions="footerActions" @click="onFooterClick" />
         </div>
       </div>
     </div>
@@ -52,37 +35,126 @@
 </template>
 
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+
+import type {
+  ActionProps,
+  ButtonGroupClickContext,
+} from '@/components/button-group'
+import type { SFormSchema, SFormValues } from '@/components/s-form'
+
+import { ButtonGroup } from '@/components/button-group'
+import { SForm } from '@/components/s-form'
 import { PAGE_PRESETS } from '@/core/types'
 import { useEditorStore } from '@/designer/stores/editor-store'
-import { computed, reactive, watch } from 'vue'
-import FieldColor from '../fields/field-color.vue'
+
 import Icon from '../../ui/icon.vue'
 
 const store = useEditorStore()
 
-const form = reactive({
-  name: '',
-  width: 210,
-  height: 297,
+/**
+ * 表单值：preset 为派生字段（与宽高联动，见 syncPreset / onPresetChange），
+ * 其余字段「应用」时收敛写回文档。
+ */
+const values = ref<SFormValues>({
   background: '#ffffff',
+  height: 297,
+  name: '',
+  preset: '',
+  width: 210,
 })
+
+const formProps = {
+  colon: false,
+  labelAlign: 'right' as const,
+  labelWidth: 56,
+  requiredMark: false,
+  showErrorMessage: false,
+}
+
+function toCombo(width: unknown, height: unknown): string {
+  return `${Number(width) || 0}x${Number(height) || 0}`
+}
+
+/** 宽高变化后回推 preset 字段：命中预设显示预设，否则回到「自定义」 */
+function syncPreset(width: unknown, height: unknown): void {
+  const combo = `${width}x${height}`
+  values.value = {
+    ...values.value,
+    preset: PAGE_PRESETS.some(
+      (item) => toCombo(item.width, item.height) === combo,
+    )
+      ? combo
+      : '',
+  }
+}
+
+function onPresetChange(value: unknown): void {
+  const preset = PAGE_PRESETS.find(
+    (item) => toCombo(item.width, item.height) === value,
+  )
+  if (preset) {
+    values.value = {
+      ...values.value,
+      height: preset.height,
+      width: preset.width,
+    }
+  }
+}
+
+const schema: SFormSchema = [
+  { field: 'name', label: '名称', type: 'input' },
+  {
+    field: 'preset',
+    label: '预设',
+    props: {
+      onChange: onPresetChange,
+      options: [
+        { label: '自定义', value: '' },
+        ...PAGE_PRESETS.map((preset) => ({
+          label: `${preset.label}（${preset.width} × ${preset.height} mm）`,
+          value: toCombo(preset.width, preset.height),
+        })),
+      ],
+    },
+    type: 'select',
+  },
+  {
+    field: 'width',
+    label: '宽度',
+    props: {
+      max: 2000,
+      min: 10,
+      onChange: (value: unknown) =>
+        syncPreset(Number(value) || 210, values.value.height),
+      step: 1,
+      suffix: 'mm',
+      theme: 'normal',
+    },
+    type: 'inputNumber',
+  },
+  {
+    field: 'height',
+    label: '高度',
+    props: {
+      max: 2000,
+      min: 10,
+      onChange: (value: unknown) =>
+        syncPreset(values.value.width, Number(value) || 297),
+      step: 1,
+      suffix: 'mm',
+      theme: 'normal',
+    },
+    type: 'inputNumber',
+  },
+  { field: 'background', label: '背景', type: 'colorField' },
+]
 
 const editingPage = computed(() => {
   const pageId = store.activeDialog.pageId
-  return pageId ? store.document.pages.find(page => page.id === pageId) ?? null : null
-})
-
-const presetValue = computed({
-  get() {
-    return `${form.width}x${form.height}`
-  },
-  set(value) {
-    const preset = PAGE_PRESETS.find(item => `${item.width}x${item.height}` === value)
-    if (preset) {
-      form.width = preset.width
-      form.height = preset.height
-    }
-  },
+  return pageId
+    ? (store.document.pages.find((page) => page.id === pageId) ?? null)
+    : null
 })
 
 watch(
@@ -92,59 +164,57 @@ watch(
       return
     }
     const page = editingPage.value
-    form.name = page ? page.name : `页面 ${store.document.pages.length + 1}`
-    form.width = page ? page.width : 210
-    form.height = page ? page.height : 297
-    form.background = page ? page.background : '#ffffff'
+    const width = page ? page.width : 210
+    const height = page ? page.height : 297
+    values.value = {
+      background: page ? page.background : '#ffffff',
+      height,
+      name: page ? page.name : `页面 ${store.document.pages.length + 1}`,
+      preset: '',
+      width,
+    }
+    // 命中预设的宽高回显预设项
+    const preset = PAGE_PRESETS.find(
+      (item) => toCombo(item.width, item.height) === toCombo(width, height),
+    )
+    if (preset) {
+      values.value.preset = toCombo(preset.width, preset.height)
+    }
   },
   { immediate: true },
 )
 
-function apply(): void {
-  const width = Math.min(2000, Math.max(10, Number(form.width) || 210))
-  const height = Math.min(2000, Math.max(10, Number(form.height) || 297))
-  const name = form.name.trim() || '页面'
-  if (editingPage.value) {
-    store.updatePage(editingPage.value.id, { name, width, height, background: form.background || '#ffffff' })
+const footerActions = computed<ActionProps[]>(() => [
+  { id: 'cancel', text: '取消', theme: 'default', variant: 'outline' },
+  {
+    id: 'apply',
+    text: editingPage.value ? '应用' : '添加',
+    theme: 'primary',
+    variant: 'base',
+  },
+])
+
+function onFooterClick(context: ButtonGroupClickContext): void {
+  if (context.id === 'cancel') {
+    store.closeDialog()
+  } else if (context.id === 'apply') {
+    apply()
   }
-  else {
-    store.addPage(width, height, name)
+}
+
+function apply(): void {
+  const width = Math.min(2000, Math.max(10, Number(values.value.width) || 210))
+  const height = Math.min(
+    2000,
+    Math.max(10, Number(values.value.height) || 297),
+  )
+  const name = String(values.value.name ?? '').trim() || '页面'
+  const background = String(values.value.background || '#ffffff')
+  if (editingPage.value) {
+    store.updatePage(editingPage.value.id, { background, height, name, width })
+  } else {
+    store.addPage(width, height, name, { background })
   }
   store.closeDialog()
 }
 </script>
-
-<style scoped>
-.field-input {
-  width: 100%;
-  border-radius: 3px;
-  border: 1px solid var(--color-edge);
-  background: var(--color-panel-3);
-  padding: 4px 8px;
-  color: var(--color-ink);
-  outline: none;
-}
-
-.field-input:focus {
-  border-color: var(--color-accent);
-}
-
-.dialog-btn {
-  border-radius: 4px;
-  border: 1px solid var(--color-edge);
-  background: var(--color-panel-3);
-  padding: 4px 14px;
-  font-size: 12px;
-  color: var(--color-ink);
-}
-
-.dialog-btn:hover {
-  border-color: var(--color-accent);
-}
-
-.dialog-btn-primary {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: #fff;
-}
-</style>

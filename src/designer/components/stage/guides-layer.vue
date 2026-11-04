@@ -1,26 +1,45 @@
 <template>
-  <div v-if="store.settings.showGuides" class="pointer-events-none absolute inset-0 z-[850] overflow-hidden">
+  <div
+    v-if="store.settings.showGuides"
+    class="pointer-events-none absolute inset-0 z-[850] overflow-hidden"
+  >
     <div
       v-for="guide in page.guides"
       :key="guide.id"
       class="pointer-events-auto absolute"
-      :class="store.settings.guidesLocked ? 'cursor-default' : (guide.orientation === 'horizontal' ? 'cursor-ns-resize' : 'cursor-ew-resize')"
+      :class="
+        store.settings.guidesLocked
+          ? 'cursor-default'
+          : guide.orientation === 'horizontal'
+            ? 'cursor-ns-resize'
+            : 'cursor-ew-resize'
+      "
       :style="guideStyle(guide)"
-      :title="store.settings.guidesLocked ? '参考线已锁定（视图 → 锁定参考线）' : '拖动移动参考线 · 点击选中按 Delete 删除 · 右键更多操作 · 双击精确位置 · 拖出页面删除'"
+      :title="
+        store.settings.guidesLocked
+          ? '参考线已锁定（视图 → 锁定参考线）'
+          : '拖动移动参考线 · 点击选中按 Delete 删除 · 右键更多操作 · 双击精确位置 · 拖出页面删除'
+      "
       @pointerdown="onGuidePointerDown($event, guide)"
       @dblclick="onGuideDblClick(guide)"
       @contextmenu="onGuideContextMenu($event, guide)"
     >
-      <div class="absolute" :class="store.selectedGuideId === guide.id ? 'bg-accent' : 'bg-cyan-400/80'" :style="lineStyle(guide)"></div>
+      <div
+        class="absolute"
+        :class="
+          store.selectedGuideId === guide.id ? 'bg-accent' : 'bg-cyan-400/80'
+        "
+        :style="lineStyle(guide)"
+      ></div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { Guide, PageNode } from '@/core/types'
-import type { ContextMenuItem } from '@/designer/ui/menu-types'
-import { beginGuideDrag } from '@/designer/interactions/guides'
+
 import { useEditorContext } from '@/designer/context/editor-context'
+import { beginGuideDrag } from '@/designer/interactions/guides'
 import { useEditorStore } from '@/designer/stores/editor-store'
 
 const props = defineProps<{
@@ -60,8 +79,19 @@ function onGuideContextMenu(event: MouseEvent, guide: Guide): void {
   event.stopPropagation()
   store.selectGuide(guide.id)
   store.openContextMenu(event.clientX, event.clientY, [
-    { type: 'item', label: '编辑位置…', icon: 'sliders', action: () => execute('guide.edit', props.page.id, guide.id) },
-    { type: 'item', label: '删除参考线', icon: 'trash', danger: true, action: () => execute('guide.delete', props.page.id, guide.id) },
+    {
+      action: () => execute('guide.edit', props.page.id, guide.id),
+      icon: 'sliders',
+      label: '编辑位置…',
+      type: 'item',
+    },
+    {
+      action: () => execute('guide.delete', props.page.id, guide.id),
+      danger: true,
+      icon: 'trash',
+      label: '删除参考线',
+      type: 'item',
+    },
   ])
 }
 
@@ -72,16 +102,16 @@ function execute(id: string, ...args: unknown[]): void {
 function guideStyle(guide: Guide): Record<string, string> {
   if (guide.orientation === 'horizontal') {
     return {
+      height: '7px',
       left: '0',
       right: '0',
       top: `${guide.position * props.pxPerMm - 3}px`,
-      height: '7px',
     }
   }
   return {
-    top: '0',
     bottom: '0',
     left: `${guide.position * props.pxPerMm - 3}px`,
+    top: '0',
     width: '7px',
   }
 }
@@ -89,16 +119,16 @@ function guideStyle(guide: Guide): Record<string, string> {
 function lineStyle(guide: Guide): Record<string, string> {
   if (guide.orientation === 'horizontal') {
     return {
+      height: '1px',
       left: '0',
       right: '0',
       top: '3px',
-      height: '1px',
     }
   }
   return {
-    top: '0',
     bottom: '0',
     left: '3px',
+    top: '0',
     width: '1px',
   }
 }

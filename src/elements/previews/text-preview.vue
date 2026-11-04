@@ -3,9 +3,13 @@
 </template>
 
 <script setup lang="ts">
-import type { ElementNode } from '@/core/types'
 import { computed } from 'vue'
-import { buildTextStyle, type TextProps } from '../shared/text-style'
+
+import type { ElementNode } from '@/core/types'
+
+import type { TextProps } from '../shared/text-style'
+
+import { buildTextStyle } from '../shared/text-style'
 
 const props = defineProps<{
   node: ElementNode

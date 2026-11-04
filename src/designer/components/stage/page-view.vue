@@ -9,8 +9,8 @@
     }"
   >
     <div
-      class="absolute left-0 right-0 flex items-center justify-between px-0.5 text-[10px] text-ink-dim"
-      :style="{ top: `-16px` }"
+      class="absolute left-0 right-0 flex items-center justify-between px-0.5 text-ink-dim"
+      :style="{ top: `${labelTopPx}px`, fontSize: `${labelFontSizePx}px` }"
     >
       <span
         class="cursor-default"
@@ -19,12 +19,16 @@
       >
         {{ page.name }} · {{ round(page.width) }} × {{ round(page.height) }} mm
       </span>
-      <span class="opacity-0 transition-opacity group-hover/page:opacity-100"></span>
+      <span
+        class="opacity-0 transition-opacity group-hover/page:opacity-100"
+      ></span>
     </div>
 
     <div
       class="page-surface absolute inset-0 overflow-hidden shadow-[0_2px_18px_rgba(0,0,0,0.45)]"
-      :class="{ 'outline outline-1 outline-accent': store.activePageId === page.id }"
+      :class="{
+        'outline outline-1 outline-accent': store.activePageId === page.id,
+      }"
       :style="{ background: page.background || '#ffffff' }"
       @pointerdown="onSurfacePointerDown"
       @contextmenu.prevent="onSurfaceContextMenu"
@@ -64,13 +68,25 @@
           v-for="(x, index) in snapLinesHere.v"
           :key="`v-${index}`"
           class="pointer-events-none absolute z-[999]"
-          :style="{ left: `${x * pxPerMm}px`, top: 0, bottom: 0, width: '1px', background: '#f472b6' }"
+          :style="{
+            left: `${x * pxPerMm}px`,
+            top: 0,
+            bottom: 0,
+            width: '1px',
+            background: '#f472b6',
+          }"
         ></div>
         <div
           v-for="(y, index) in snapLinesHere.h"
           :key="`h-${index}`"
           class="pointer-events-none absolute z-[999]"
-          :style="{ top: `${y * pxPerMm}px`, left: 0, right: 0, height: '1px', background: '#f472b6' }"
+          :style="{
+            top: `${y * pxPerMm}px`,
+            left: 0,
+            right: 0,
+            height: '1px',
+            background: '#f472b6',
+          }"
         ></div>
       </template>
 
@@ -91,27 +107,36 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+
+import type { Point } from '@/core/geometry'
 import type { ElementNode, PageNode } from '@/core/types'
-import type { Point, Rect } from '@/core/geometry'
-import { rectContainsPoint, rotatedAabb, unionRects } from '@/core/geometry'
+
+import {
+  createChildContext,
+  createDataContext,
+  resolveElementNode,
+  resolvePath,
+  WarningCollector,
+} from '@/core/data-context'
+import { buildSampleInput } from '@/core/data-source'
+import { elementRegistry, hitTestNode } from '@/core/element-registry'
+import { imageToDataUrl } from '@/core/render/image'
+import { PX_PER_MM } from '@/core/units'
 import { beginCreateDrag } from '@/designer/interactions/create'
 import { beginMarqueeDrag } from '@/designer/interactions/marquee'
 import { beginMoveDrag } from '@/designer/interactions/move'
-import { elementRegistry } from '@/core/element-registry'
-import { createDataContext, createChildContext, resolveElementNode, resolvePath, WarningCollector } from '@/core/data-context'
-import { buildSampleInput } from '@/core/data-source'
-import { imageToDataUrl } from '@/core/render/image'
 import { useEditorStore } from '@/designer/stores/editor-store'
-import { computed } from 'vue'
+
 import ElementRenderer from './element-renderer.vue'
 import GuidesLayer from './guides-layer.vue'
 import RepeatOverlay from './repeat-overlay.vue'
 import SelectionOverlay from './selection-overlay.vue'
 
 const props = defineProps<{
-  page: PageNode
   offsetX: number
   offsetY: number
+  page: PageNode
   pxPerMm: number
 }>()
 
@@ -120,6 +145,20 @@ const store = useEditorStore()
 function round(value: number): number {
   return Math.round(value * 100) / 100
 }
+
+/** 页面标题基准尺寸（zoom = 1 时的 CSS 像素），随 pxPerMm 与画布同比例缩放 */
+const LABEL_FONT_BASE_PX = 10
+const LABEL_TOP_BASE_PX = 16
+
+/** 标题字号随缩放等比变化，避免低倍率时标签盖住上方页面、高倍率时相对页面过小 */
+const labelFontSizePx = computed(
+  () => (LABEL_FONT_BASE_PX * props.pxPerMm) / PX_PER_MM,
+)
+
+/** 标题与页面顶部的间距同比例缩放，保证任何倍率下都落在页面间隙内 */
+const labelTopPx = computed(
+  () => (-LABEL_TOP_BASE_PX * props.pxPerMm) / PX_PER_MM,
+)
 
 /**
  * 画布展示元素：开启「数据预览」时按示例数据解析绑定表达式后渲染。
@@ -134,10 +173,10 @@ const displayElements = computed<ElementNode[]>(() => {
   const context = createDataContext(input)
   const warnings = new WarningCollector()
   const groups = store.document.repeatGroups ?? []
-  const pageGroups = groups.filter(group => group.pageId === props.page.id)
+  const pageGroups = groups.filter((group) => group.pageId === props.page.id)
   const collectionCache = new Map<string, unknown[]>()
   return props.page.elements.map((node) => {
-    const group = pageGroups.find(item => item.elementIds.includes(node.id))
+    const group = pageGroups.find((item) => item.elementIds.includes(node.id))
     let renderContext = context
     if (group && group.collection) {
       let items = collectionCache.get(group.id)
@@ -147,7 +186,11 @@ const displayElements = computed<ElementNode[]>(() => {
         collectionCache.set(group.id, items)
       }
       if (items.length > 0) {
-        renderContext = createChildContext(context, { collectionPath: group.collection, item: items[0], index: 0 })
+        renderContext = createChildContext(context, {
+          collectionPath: group.collection,
+          index: 0,
+          item: items[0],
+        })
       }
     }
     return resolveElementNode(node, renderContext, warnings)
@@ -163,7 +206,9 @@ const snapLinesHere = computed(() => {
 })
 
 const marqueeHere = computed(() => {
-  return store.marquee && store.marquee.pageId === props.page.id ? store.marquee : null
+  return store.marquee && store.marquee.pageId === props.page.id
+    ? store.marquee
+    : null
 })
 
 const gridStyle = computed(() => {
@@ -191,14 +236,14 @@ function onSurfacePointerDown(event: PointerEvent): void {
     ? elementRegistry.get(store.activeTool.slice('element:'.length))
     : undefined
   if (toolDefinition) {
-    // 选区操作优先于任何工具：指针位于选择框内时只触发移动（缩放/旋转由选框手柄自行处理）
-    const bounds = pageSelectionBounds()
-    if (bounds && rectContainsPoint(bounds, pagePointFromEvent(event))) {
-      const target = pageSelectionNodes()[0]
-      if (target) {
-        beginMoveDrag(event, target.id, props.page)
-        return
-      }
+    // 选区操作优先于任何工具：指针位于选中元素本体上时只触发移动
+    // （缩放/旋转由选框手柄自行处理；线等点驱动元素按图形本体命中而非包围盒）
+    const target = pageSelectionNodes().find((node) =>
+      hitTestNode(node, pagePointFromEvent(event)),
+    )
+    if (target) {
+      beginMoveDrag(event, target.id, props.page)
+      return
     }
     beginCreateDrag(event, toolDefinition.type, props.page)
   }
@@ -206,16 +251,8 @@ function onSurfacePointerDown(event: PointerEvent): void {
 
 /** 当前页上被选中的可见元素 */
 function pageSelectionNodes(): ElementNode[] {
-  const ids = new Set(props.page.elements.map(node => node.id))
-  return store.selectedNodes.filter(node => node.visible && ids.has(node.id))
-}
-
-function pageSelectionBounds(): Rect | null {
-  const nodes = pageSelectionNodes()
-  if (nodes.length === 0) {
-    return null
-  }
-  return unionRects(nodes.map(node => rotatedAabb({ x: node.x, y: node.y, width: node.width, height: node.height }, node.rotation)))
+  const ids = new Set(props.page.elements.map((node) => node.id))
+  return store.selectedNodes.filter((node) => node.visible && ids.has(node.id))
 }
 
 /** 指针事件 → 页面毫米坐标 */
@@ -230,12 +267,40 @@ function pagePointFromEvent(event: PointerEvent): Point {
 function onSurfaceContextMenu(event: MouseEvent): void {
   store.setActivePage(props.page.id)
   store.openContextMenu(event.clientX, event.clientY, [
-    { type: 'item', label: '粘贴', icon: 'paste', disabled: store.clipboard.length === 0, action: () => store.pasteClipboard() },
-    { type: 'item', label: '全选', icon: 'select', action: () => store.selectAll() },
+    {
+      action: () => store.pasteClipboard(),
+      disabled: store.clipboard.length === 0,
+      icon: 'paste',
+      label: '粘贴',
+      type: 'item',
+    },
+    {
+      action: () => store.selectAll(),
+      icon: 'select',
+      label: '全选',
+      type: 'item',
+    },
     { type: 'divider' },
-    { type: 'item', label: '页面设置…', icon: 'sliders', action: () => store.openDialog('page', props.page.id) },
-    { type: 'item', label: '复制页面', icon: 'copy', action: () => store.copyPage(props.page.id) },
-    { type: 'item', label: '删除页面', icon: 'trash', danger: true, disabled: store.document.pages.length <= 1, action: () => store.removePage(props.page.id) },
+    {
+      action: () => store.openDialog('page', props.page.id),
+      icon: 'sliders',
+      label: '页面设置…',
+      type: 'item',
+    },
+    {
+      action: () => store.copyPage(props.page.id),
+      icon: 'copy',
+      label: '复制页面',
+      type: 'item',
+    },
+    {
+      action: () => store.removePage(props.page.id),
+      danger: true,
+      disabled: store.document.pages.length <= 1,
+      icon: 'trash',
+      label: '删除页面',
+      type: 'item',
+    },
   ])
 }
 
@@ -262,12 +327,16 @@ async function onImageDrop(event: DragEvent): Promise<void> {
   const rectBox = rect.getBoundingClientRect()
   const x = (event.clientX - rectBox.left) / props.pxPerMm
   const y = (event.clientY - rectBox.top) / props.pxPerMm
-  const node = store.addElement('image', {
-    x: Math.max(0, x - width / 2),
-    y: Math.max(0, y - height / 2),
-    width,
-    height: Math.min(height, props.page.height - 4),
-  }, props.page.id)
+  const node = store.addElement(
+    'image',
+    {
+      height: Math.min(height, props.page.height - 4),
+      width,
+      x: Math.max(0, x - width / 2),
+      y: Math.max(0, y - height / 2),
+    },
+    props.page.id,
+  )
   if (node && image) {
     store.updateProps(node.id, { src: dataUrl }, { history: false })
     store.pushHistory()
@@ -278,7 +347,9 @@ function imageSizeAspect(dataUrl: string): Promise<number> {
   return new Promise((resolve) => {
     const image = new Image()
     image.onload = () => {
-      resolve(image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 1)
+      resolve(
+        image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 1,
+      )
     }
     image.onerror = () => {
       resolve(1)

@@ -9,11 +9,17 @@
 
 import { GState, jsPDF } from 'jspdf'
 
+import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
+
 import { elementRegistry } from '@/core/element-registry'
 import { rotatedAabb } from '@/core/geometry'
-import { CSS_PX_PER_MM, PdfDraw, RASTER_PX_PER_MM } from '@/core/render/pdf-draw'
 import { styleToString } from '@/core/render/html'
-import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
+import {
+  CSS_PX_PER_MM,
+  PdfDraw,
+  RASTER_PX_PER_MM,
+} from '@/core/render/pdf-draw'
+
 import type { DocumentParser } from '../types'
 
 export interface PdfParseOptions {
@@ -25,55 +31,32 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
   readonly id = 'pdf'
   readonly label = 'PDF 文档'
 
-  async parse(document: PrintDocument, options: PdfParseOptions = {}): Promise<Blob> {
+  async parse(
+    document: PrintDocument,
+    options: PdfParseOptions = {},
+  ): Promise<Blob> {
     if (document.pages.length === 0) {
       throw new Error('文档没有任何页面，无法生成 PDF')
     }
     const rasterPxPerMm = options.rasterPxPerMm ?? RASTER_PX_PER_MM
     const first = document.pages[0]
     const pdf = new jsPDF({
-      unit: 'mm',
+      compress: true,
       format: [first.width, first.height],
       orientation: first.width > first.height ? 'landscape' : 'portrait',
-      compress: true,
+      unit: 'mm',
     })
 
     for (const [pageIndex, page] of document.pages.entries()) {
       if (pageIndex > 0) {
-        pdf.addPage([page.width, page.height], page.width > page.height ? 'landscape' : 'portrait')
+        pdf.addPage(
+          [page.width, page.height],
+          page.width > page.height ? 'landscape' : 'portrait',
+        )
       }
       await this.renderPage(pdf, page, document, rasterPxPerMm)
     }
     return pdf.output('blob')
-  }
-
-  private async renderPage(pdf: jsPDF, page: PageNode, document: PrintDocument, rasterPxPerMm: number): Promise<void> {
-    const draw = new PdfDraw(pdf)
-    if (page.background && page.background !== '#ffffff') {
-      draw.rect(0, 0, page.width, page.height, { fill: page.background })
-    }
-    for (const node of page.elements) {
-      if (!node.visible) {
-        continue
-      }
-      const definition = elementRegistry.get(node.type)
-      if (!definition) {
-        continue
-      }
-      pdf.setGState(new GState({ opacity: node.opacity >= 1 ? 1 : Math.max(0.02, node.opacity) }))
-      try {
-        if (Math.abs(node.rotation) > 0.01) {
-          await this.drawRotated(pdf, draw, node, page, document, rasterPxPerMm)
-        }
-        else {
-          await definition.toPdf({ node, props: node.props, page, document, pdf, draw })
-        }
-      }
-      catch (error) {
-        console.warn(`[pdf-parser] 元素 ${node.type}(${node.id}) 绘制失败`, error)
-      }
-      pdf.setGState(new GState({ opacity: 1 }))
-    }
   }
 
   /** 旋转元素：同一份 toHtml 输出 → SVG foreignObject → Canvas → PDF */
@@ -91,13 +74,18 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     }
     let inner: string
     try {
-      inner = definition.toHtml({ node, props: node.props, page, document })
-    }
-    catch (error) {
-      console.warn(`[pdf-parser] 旋转元素 ${node.type}(${node.id}) 光栅化失败`, error)
+      inner = definition.toHtml({ document, node, page, props: node.props })
+    } catch (error) {
+      console.warn(
+        `[pdf-parser] 旋转元素 ${node.type}(${node.id}) 光栅化失败`,
+        error,
+      )
       return
     }
-    const aabb = rotatedAabb({ x: node.x, y: node.y, width: node.width, height: node.height }, node.rotation)
+    const aabb = rotatedAabb(
+      { height: node.height, width: node.width, x: node.x, y: node.y },
+      node.rotation,
+    )
     // 参数 document（PrintDocument）遮蔽了全局 document，DOM 访问走 globalThis
     const canvas = globalThis.document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(aabb.width * rasterPxPerMm))
@@ -112,12 +100,12 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
 
     // 元素在包围盒内的相对位置（保持旋转中心一致）
     const shellStyle: Record<string, string> = {
-      'position': 'absolute',
-      'left': `${round(node.x - aabb.x)}mm`,
-      'top': `${round(node.y - aabb.y)}mm`,
-      'width': `${round(node.width)}mm`,
-      'height': `${round(node.height)}mm`,
-      'transform': `rotate(${round(node.rotation)}deg)`,
+      height: `${round(node.height)}mm`,
+      left: `${round(node.x - aabb.x)}mm`,
+      position: 'absolute',
+      top: `${round(node.y - aabb.y)}mm`,
+      transform: `rotate(${round(node.rotation)}deg)`,
+      width: `${round(node.width)}mm`,
     }
     const host = [
       `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${round(aabb.width)}mm;height:${round(aabb.height)}mm;">`,
@@ -141,12 +129,64 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       await loadSvgImage(image, svg)
       ctx.drawImage(image, 0, 0, aabb.width, aabb.height)
       pdf.addImage(canvas, 'PNG', aabb.x, aabb.y, aabb.width, aabb.height)
-    }
-    catch (error) {
+    } catch (error) {
       // foreignObject 内容含跨域图片等情况会污染画布或解码失败，
       // 退化为无旋转矢量绘制，保证至少内容可见
       console.warn('[pdf-parser] 旋转元素光栅化失败，退化为无旋转绘制', error)
-      await definition.toPdf({ node, props: node.props, page, document, pdf, draw })
+      await definition.toPdf({
+        document,
+        draw,
+        node,
+        page,
+        pdf,
+        props: node.props,
+      })
+    }
+  }
+
+  private async renderPage(
+    pdf: jsPDF,
+    page: PageNode,
+    document: PrintDocument,
+    rasterPxPerMm: number,
+  ): Promise<void> {
+    const draw = new PdfDraw(pdf)
+    if (page.background && page.background !== '#ffffff') {
+      draw.rect(0, 0, page.width, page.height, { fill: page.background })
+    }
+    for (const node of page.elements) {
+      if (!node.visible) {
+        continue
+      }
+      const definition = elementRegistry.get(node.type)
+      if (!definition) {
+        continue
+      }
+      pdf.setGState(
+        new GState({
+          opacity: node.opacity >= 1 ? 1 : Math.max(0.02, node.opacity),
+        }),
+      )
+      try {
+        if (Math.abs(node.rotation) > 0.01) {
+          await this.drawRotated(pdf, draw, node, page, document, rasterPxPerMm)
+        } else {
+          await definition.toPdf({
+            document,
+            draw,
+            node,
+            page,
+            pdf,
+            props: node.props,
+          })
+        }
+      } catch (error) {
+        console.warn(
+          `[pdf-parser] 元素 ${node.type}(${node.id}) 绘制失败`,
+          error,
+        )
+      }
+      pdf.setGState(new GState({ opacity: 1 }))
     }
   }
 }

@@ -6,8 +6,21 @@
  * 拖拽等连续操作期间以 transient 方式修改，结束后统一 pushHistory。
  */
 
+import { defineStore } from 'pinia'
+import { computed, reactive, ref, watch } from 'vue'
+
 import type { Point, Rect } from '@/core/geometry'
+import type {
+  DataSource,
+  ElementNode,
+  Guide,
+  PageNode,
+  PrintDocument,
+  RepeatGroup,
+} from '@/core/types'
+import type { CanvasBackgroundId } from '@/designer/ui/canvas-background'
 import type { ContextMenuItem } from '@/designer/ui/menu-types'
+
 import {
   cloneElement,
   createElement,
@@ -17,18 +30,13 @@ import {
   deserializeDocument,
   findElement,
 } from '@/core/document-model'
-import { rotatedAabb, unionRects } from '@/core/geometry'
+import { rotatedAabb, translateNodePatch, unionRects } from '@/core/geometry'
 import { clamp, round } from '@/core/units'
-import type {
-  DataSource,
-  ElementNode,
-  Guide,
-  PageNode,
-  PrintDocument,
-  RepeatGroup,
-} from '@/core/types'
-import { defineStore } from 'pinia'
-import { computed, reactive, ref, watch } from 'vue'
+import {
+  CANVAS_BACKGROUND_PRESETS,
+  FALLBACK_CANVAS_COLOR,
+  isCanvasBackgroundId,
+} from '@/designer/ui/canvas-background'
 
 const STORAGE_KEY = 'print-studio:document'
 const HISTORY_LIMIT = 100
@@ -40,36 +48,48 @@ export const STAGE_MARGIN_MM = 500
 
 export interface ToastItem {
   id: number
+  kind: 'error' | 'info' | 'success'
   text: string
-  kind: 'info' | 'success' | 'error'
 }
 
 export interface DialogState {
-  name: 'preview' | 'page' | 'datasource' | 'repeat' | 'element' | 'guide' | null
-  pageId?: string
   /** repeat 对话框：要编辑的循环区块 id（缺省 = 新建模式） */
   groupId?: string
   /** guide 对话框：要编辑的参考线 id（缺省 = 新建模式） */
   guideId?: string
+  name:
+    | 'canvas-color'
+    | 'datasource'
+    | 'element'
+    | 'guide'
+    | 'page'
+    | 'preview'
+    | 'repeat'
+    | null
+  pageId?: string
 }
 
-export type AlignMode = 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom'
+export type AlignMode =
+  'bottom' | 'hcenter' | 'left' | 'right' | 'top' | 'vcenter'
 
 /** 页面在舞台上的排列方式：纵向堆叠 / 横向一排 / 网格（自动换行） */
-export type PageLayoutMode = 'vertical' | 'horizontal' | 'grid'
+export type PageLayoutMode = 'grid' | 'horizontal' | 'vertical'
 
 function loadInitialDocument(): PrintDocument {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
-      const { document: doc, skippedTypes } = deserializeDocument(JSON.parse(raw))
+      const { document: doc, skippedTypes } = deserializeDocument(
+        JSON.parse(raw),
+      )
       if (skippedTypes.length > 0) {
-        console.warn(`[editor] 以下元素类型未注册，已跳过: ${skippedTypes.join(', ')}`)
+        console.warn(
+          `[editor] 以下元素类型未注册，已跳过: ${skippedTypes.join(', ')}`,
+        )
       }
       return doc
     }
-  }
-  catch (error) {
+  } catch (error) {
     console.warn('[editor] 自动保存的文档无法恢复，已重置', error)
   }
   return createSeedDocument()
@@ -81,9 +101,9 @@ export const useEditorStore = defineStore('editor', () => {
   const activePageId = ref('')
   const selectionIds = ref<string[]>([])
   /** 当前选中参考线 id（单条删除用，同 PS 选中参考线后按 Delete）；null = 未选中 */
-  const selectedGuideId = ref<string | null>(null)
-  const hoverId = ref<string | null>(null)
-  const editingId = ref<string | null>(null)
+  const selectedGuideId = ref<null | string>(null)
+  const hoverId = ref<null | string>(null)
+  const editingId = ref<null | string>(null)
   /** 创建工具拖拽过程中的临时元素 */
   const draftElement = ref<ElementNode | null>(null)
   const draftPageId = ref('')
@@ -92,33 +112,42 @@ export const useEditorStore = defineStore('editor', () => {
   const zoom = ref(1)
   const activeTool = ref('select')
   const spacePanning = ref(false)
-  const cursorContent = ref<Point | null>(null)
+  const cursorContent = ref<null | Point>(null)
   const scrollPos = ref({ left: 0, top: 0 })
-  const viewportSize = ref({ width: 0, height: 0 })
-  const marquee = ref<{ pageId: string, rect: Rect } | null>(null)
-  const snapLines = ref<{ pageId: string, h: number[], v: number[] }>({ pageId: '', h: [], v: [] })
+  const viewportSize = ref({ height: 0, width: 0 })
+  const marquee = ref<null | { pageId: string; rect: Rect }>(null)
+  const snapLines = ref<{ h: number[]; pageId: string; v: number[] }>({
+    h: [],
+    pageId: '',
+    v: [],
+  })
   const settings = reactive({
-    showRulers: true,
-    showGrid: false,
-    showGuides: true,
-    snapToGrid: false,
-    snapToGuides: true,
-    snapToElements: true,
+    gridSize: 5,
     /** 锁定全部参考线：禁止拖动 / 拖出新建（同 PS「锁定参考线」） */
     guidesLocked: false,
-    gridSize: 5,
-    /** 画布数据预览：开启后元素按示例数据解析渲染（绑定表达式替换为示例值） */
-    previewWithData: false,
     /** 多页面排列方式（见 PageLayoutMode） */
     pageLayoutMode: 'vertical' as PageLayoutMode,
+    /** 画布数据预览：开启后元素按示例数据解析渲染（绑定表达式替换为示例值） */
+    previewWithData: false,
+    showGrid: false,
+    showGuides: true,
+    showRulers: true,
+    snapToElements: true,
+    snapToGrid: false,
+    snapToGuides: true,
   })
 
   /* ---------------- UI 状态 ---------------- */
-  const contextMenu = ref<{ open: boolean, x: number, y: number, items: ContextMenuItem[] }>({
+  const contextMenu = ref<{
+    items: ContextMenuItem[]
+    open: boolean
+    x: number
+    y: number
+  }>({
+    items: [],
     open: false,
     x: 0,
     y: 0,
-    items: [],
   })
   const activeDialog = ref<DialogState>({ name: null })
   const toasts = ref<ToastItem[]>([])
@@ -132,9 +161,10 @@ export const useEditorStore = defineStore('editor', () => {
   function loadPanelWidth(): number {
     try {
       const value = Number(localStorage.getItem(PANEL_WIDTH_KEY))
-      return Number.isFinite(value) && value > 0 ? clamp(value, PANEL_WIDTH_MIN, PANEL_WIDTH_MAX) : PANEL_WIDTH_DEFAULT
-    }
-    catch {
+      return Number.isFinite(value) && value > 0
+        ? clamp(value, PANEL_WIDTH_MIN, PANEL_WIDTH_MAX)
+        : PANEL_WIDTH_DEFAULT
+    } catch {
       return PANEL_WIDTH_DEFAULT
     }
   }
@@ -142,11 +172,79 @@ export const useEditorStore = defineStore('editor', () => {
   const rightPanelWidth = ref(loadPanelWidth())
 
   function setRightPanelWidth(value: number): void {
-    rightPanelWidth.value = Math.round(clamp(value, PANEL_WIDTH_MIN, PANEL_WIDTH_MAX))
+    rightPanelWidth.value = Math.round(
+      clamp(value, PANEL_WIDTH_MIN, PANEL_WIDTH_MAX),
+    )
     try {
       localStorage.setItem(PANEL_WIDTH_KEY, String(rightPanelWidth.value))
+    } catch {
+      // 存储失败（隐私模式等）不影响使用
     }
-    catch {
+  }
+
+  /* ---------------- 画布背景（页面外虚无区域颜色，PS pasteboard 偏好；记忆在 localStorage，与文档无关） ---------------- */
+  const CANVAS_BG_KEY = 'print-studio:canvas-background'
+
+  interface CanvasBackgroundPreference {
+    customColor: string
+    preset: CanvasBackgroundId
+  }
+
+  function loadCanvasBackground(): CanvasBackgroundPreference {
+    try {
+      const raw = localStorage.getItem(CANVAS_BG_KEY)
+      if (raw) {
+        const data = JSON.parse(raw) as Partial<CanvasBackgroundPreference>
+        const color =
+          typeof data.customColor === 'string' && data.customColor.trim() !== ''
+            ? data.customColor.trim()
+            : FALLBACK_CANVAS_COLOR
+        if (isCanvasBackgroundId(data.preset)) {
+          return { customColor: color, preset: data.preset }
+        }
+      }
+    } catch {
+      // 存储损坏时回退默认预设
+    }
+    return { customColor: FALLBACK_CANVAS_COLOR, preset: 'default' }
+  }
+
+  const canvasPreference = ref<CanvasBackgroundPreference>(
+    loadCanvasBackground(),
+  )
+  const canvasBackgroundPreset = computed(() => canvasPreference.value.preset)
+  const customCanvasColor = computed(() => canvasPreference.value.customColor)
+
+  /** 解析后的最终 CSS 颜色值（预设查表；custom 用用户颜色） */
+  const canvasBackground = computed(() => {
+    if (canvasPreference.value.preset === 'custom') {
+      return canvasPreference.value.customColor
+    }
+    return (
+      CANVAS_BACKGROUND_PRESETS.find(
+        (preset) => preset.id === canvasPreference.value.preset,
+      )?.color ?? FALLBACK_CANVAS_COLOR
+    )
+  })
+
+  /** 切换画布背景预设（custom 需携带自定义颜色），并持久化偏好 */
+  function setCanvasBackground(
+    preset: CanvasBackgroundId,
+    customColor?: string,
+  ): void {
+    canvasPreference.value = {
+      customColor:
+        preset === 'custom'
+          ? (customColor ?? canvasPreference.value.customColor)
+          : canvasPreference.value.customColor,
+      preset,
+    }
+    try {
+      localStorage.setItem(
+        CANVAS_BG_KEY,
+        JSON.stringify(canvasPreference.value),
+      )
+    } catch {
       // 存储失败（隐私模式等）不影响使用
     }
   }
@@ -163,25 +261,25 @@ export const useEditorStore = defineStore('editor', () => {
 
   function snapshot(): string {
     return JSON.stringify({
+      dataSources: document.value.dataSources ?? [],
       name: document.value.name,
       pages: document.value.pages,
-      dataSources: document.value.dataSources ?? [],
       repeatGroups: document.value.repeatGroups ?? [],
     })
   }
 
   /** 同键连续操作（方向键连按）在该窗口期内合并为一步 */
   const HISTORY_COALESCE_MS = 800
-  let lastCoalesceKey: string | null = null
+  let lastCoalesceKey: null | string = null
   let lastCoalesceAt = 0
 
   function pushHistory(options: { coalesce?: string } = {}): void {
     const now = Date.now()
     if (
-      options.coalesce !== undefined
-      && options.coalesce === lastCoalesceKey
-      && now - lastCoalesceAt < HISTORY_COALESCE_MS
-      && historyIndex.value === historyStack.length - 1
+      options.coalesce !== undefined &&
+      options.coalesce === lastCoalesceKey &&
+      now - lastCoalesceAt < HISTORY_COALESCE_MS &&
+      historyIndex.value === historyStack.length - 1
     ) {
       // 连续同键操作：替换栈顶快照而不是新增，撤销一次回到连按前
       historyStack[historyIndex.value] = snapshot()
@@ -199,19 +297,24 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function applySnapshot(json: string): void {
-    const data = JSON.parse(json) as { name: string, pages: PageNode[], dataSources?: DataSource[], repeatGroups?: RepeatGroup[] }
+    const data = JSON.parse(json) as {
+      dataSources?: DataSource[]
+      name: string
+      pages: PageNode[]
+      repeatGroups?: RepeatGroup[]
+    }
     document.value = {
-      version: document.value.version,
+      dataSources: data.dataSources ?? [],
       name: data.name,
       pages: data.pages,
-      dataSources: data.dataSources ?? [],
       repeatGroups: data.repeatGroups ?? [],
+      version: document.value.version,
     }
     selectionIds.value = []
     hoverId.value = null
     editingId.value = null
     draftElement.value = null
-    if (!document.value.pages.some(page => page.id === activePageId.value)) {
+    if (!document.value.pages.some((page) => page.id === activePageId.value)) {
       activePageId.value = document.value.pages[0]?.id ?? ''
     }
   }
@@ -236,21 +339,28 @@ export const useEditorStore = defineStore('editor', () => {
   const pxPerMm = computed(() => (96 / 25.4) * zoom.value)
 
   const activePage = computed<PageNode>(() => {
-    return document.value.pages.find(page => page.id === activePageId.value) ?? document.value.pages[0]
+    return (
+      document.value.pages.find((page) => page.id === activePageId.value) ??
+      document.value.pages[0]
+    )
   })
 
   /** 每页在舞台内容空间中的布局（mm），按排列方式计算，同尺寸页面相互对齐居中 */
   const pageLayouts = computed(() => {
     const pages = document.value.pages
     const mode = settings.pageLayoutMode
-    const maxWidth = Math.max(...pages.map(page => page.width), 1)
-    const maxHeight = Math.max(...pages.map(page => page.height), 1)
+    const maxWidth = Math.max(...pages.map((page) => page.width), 1)
+    const maxHeight = Math.max(...pages.map((page) => page.height), 1)
 
     if (mode === 'horizontal') {
       // 横向一排：从左到右，纵向相对最高页居中（适合小页面并排查看）
       let x = STAGE_MARGIN_MM
       return pages.map((page) => {
-        const layout = { page, x, y: STAGE_MARGIN_MM + (maxHeight - page.height) / 2 }
+        const layout = {
+          page,
+          x,
+          y: STAGE_MARGIN_MM + (maxHeight - page.height) / 2,
+        }
         x += page.width + PAGE_GAP_MM
         return layout
       })
@@ -264,8 +374,14 @@ export const useEditorStore = defineStore('editor', () => {
         const row = Math.floor(index / columns)
         return {
           page,
-          x: STAGE_MARGIN_MM + column * (maxWidth + PAGE_GAP_MM) + (maxWidth - page.width) / 2,
-          y: STAGE_MARGIN_MM + row * (maxHeight + PAGE_GAP_MM) + (maxHeight - page.height) / 2,
+          x:
+            STAGE_MARGIN_MM +
+            column * (maxWidth + PAGE_GAP_MM) +
+            (maxWidth - page.width) / 2,
+          y:
+            STAGE_MARGIN_MM +
+            row * (maxHeight + PAGE_GAP_MM) +
+            (maxHeight - page.height) / 2,
         }
       })
     }
@@ -273,7 +389,11 @@ export const useEditorStore = defineStore('editor', () => {
     // 纵向堆叠（默认）
     let y = STAGE_MARGIN_MM
     return pages.map((page) => {
-      const layout = { page, x: STAGE_MARGIN_MM + (maxWidth - page.width) / 2, y }
+      const layout = {
+        page,
+        x: STAGE_MARGIN_MM + (maxWidth - page.width) / 2,
+        y,
+      }
       y += page.height + PAGE_GAP_MM
       return layout
     })
@@ -282,23 +402,34 @@ export const useEditorStore = defineStore('editor', () => {
   const contentSizeMm = computed(() => {
     const layouts = pageLayouts.value
     if (layouts.length === 0) {
-      return { width: STAGE_MARGIN_MM * 2, height: STAGE_MARGIN_MM * 2 }
+      return { height: STAGE_MARGIN_MM * 2, width: STAGE_MARGIN_MM * 2 }
     }
-    const rightEdge = Math.max(...layouts.map(layout => layout.x + layout.page.width))
-    const bottomEdge = Math.max(...layouts.map(layout => layout.y + layout.page.height))
+    const rightEdge = Math.max(
+      ...layouts.map((layout) => layout.x + layout.page.width),
+    )
+    const bottomEdge = Math.max(
+      ...layouts.map((layout) => layout.y + layout.page.height),
+    )
     return {
-      width: rightEdge + STAGE_MARGIN_MM,
       height: bottomEdge + STAGE_MARGIN_MM,
+      width: rightEdge + STAGE_MARGIN_MM,
     }
   })
 
   /** 全部页面的并集包围盒（内容空间 mm）——“适应窗口”等以页面为准，而非整个画布 */
-  const pagesBoundsMm = computed<Rect | null>(() => {
+  const pagesBoundsMm = computed<null | Rect>(() => {
     const layouts = pageLayouts.value
     if (layouts.length === 0) {
       return null
     }
-    return unionRects(layouts.map(layout => ({ x: layout.x, y: layout.y, width: layout.page.width, height: layout.page.height })))
+    return unionRects(
+      layouts.map((layout) => ({
+        height: layout.page.height,
+        width: layout.page.width,
+        x: layout.x,
+        y: layout.y,
+      })),
+    )
   })
 
   const selectedNodes = computed<ElementNode[]>(() => {
@@ -314,27 +445,37 @@ export const useEditorStore = defineStore('editor', () => {
   })
 
   /** 选中元素的联合包围盒（页面坐标系）；跨页选中时以第一个节点所在页为准 */
-  const selectionBounds = computed<Rect | null>(() => {
+  const selectionBounds = computed<null | Rect>(() => {
     const nodes = selectedNodes.value
     if (nodes.length === 0) {
       return null
     }
-    return unionRects(nodes.map(node => rotatedAabb({ x: node.x, y: node.y, width: node.width, height: node.height }, node.rotation)))
+    return unionRects(
+      nodes.map((node) =>
+        rotatedAabb(
+          { height: node.height, width: node.width, x: node.x, y: node.y },
+          node.rotation,
+        ),
+      ),
+    )
   })
 
   /* ---------------- 自动保存 ---------------- */
   let saveTimer: ReturnType<typeof setTimeout> | undefined
-  watch(document, () => {
-    clearTimeout(saveTimer)
-    saveTimer = setTimeout(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(document.value))
-      }
-      catch {
-        // 存储失败（空间不足等）不影响编辑
-      }
-    }, 600)
-  }, { deep: true })
+  watch(
+    document,
+    () => {
+      clearTimeout(saveTimer)
+      saveTimer = setTimeout(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(document.value))
+        } catch {
+          // 存储失败（空间不足等）不影响编辑
+        }
+      }, 600)
+    },
+    { deep: true },
+  )
 
   /* ---------------- 工具与视图 ---------------- */
   function setTool(tool: string): void {
@@ -350,22 +491,31 @@ export const useEditorStore = defineStore('editor', () => {
 
   function toast(text: string, kind: ToastItem['kind'] = 'info'): void {
     const id = Date.now() + Math.random()
-    toasts.value.push({ id, text, kind })
+    toasts.value.push({ id, kind, text })
     setTimeout(() => {
-      toasts.value = toasts.value.filter(item => item.id !== id)
+      toasts.value = toasts.value.filter((item) => item.id !== id)
     }, 3200)
   }
 
-  function openContextMenu(clientX: number, clientY: number, items: ContextMenuItem[]): void {
-    contextMenu.value = { open: true, x: clientX, y: clientY, items }
+  function openContextMenu(
+    clientX: number,
+    clientY: number,
+    items: ContextMenuItem[],
+  ): void {
+    contextMenu.value = { items, open: true, x: clientX, y: clientY }
   }
 
   function closeContextMenu(): void {
     contextMenu.value = { ...contextMenu.value, open: false }
   }
 
-  function openDialog(name: DialogState['name'], pageId?: string, groupId?: string, guideId?: string): void {
-    activeDialog.value = { name, pageId, groupId, guideId }
+  function openDialog(
+    name: DialogState['name'],
+    pageId?: string,
+    groupId?: string,
+    guideId?: string,
+  ): void {
+    activeDialog.value = { groupId, guideId, name, pageId }
   }
 
   function closeDialog(): void {
@@ -373,7 +523,9 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   /* ---------------- 查找 ---------------- */
-  function getNodeById(id: string): { page: PageNode, node: ElementNode, index: number } | null {
+  function getNodeById(
+    id: string,
+  ): null | { index: number; node: ElementNode; page: PageNode } {
     return findElement(document.value, id)
   }
 
@@ -384,14 +536,12 @@ export const useEditorStore = defineStore('editor', () => {
       for (const id of ids) {
         if (set.has(id)) {
           set.delete(id)
-        }
-        else {
+        } else {
           set.add(id)
         }
       }
       selectionIds.value = [...set]
-    }
-    else {
+    } else {
       selectionIds.value = [...ids]
     }
     if (selectionIds.value.length > 0) {
@@ -409,26 +559,30 @@ export const useEditorStore = defineStore('editor', () => {
     if (!page) {
       return
     }
-    selectionIds.value = page.elements.filter(node => node.visible && !node.locked).map(node => node.id)
+    selectionIds.value = page.elements
+      .filter((node) => node.visible && !node.locked)
+      .map((node) => node.id)
   }
 
   /** 选中的参考线及其所在页；未选中或参考线已被删除 / 撤销时为 null */
-  const selectedGuide = computed<{ page: PageNode, guide: Guide } | null>(() => {
-    const id = selectedGuideId.value
-    if (!id) {
-      return null
-    }
-    for (const page of document.value.pages) {
-      const guide = page.guides.find(item => item.id === id)
-      if (guide) {
-        return { page, guide }
+  const selectedGuide = computed<null | { guide: Guide; page: PageNode }>(
+    () => {
+      const id = selectedGuideId.value
+      if (!id) {
+        return null
       }
-    }
-    return null
-  })
+      for (const page of document.value.pages) {
+        const guide = page.guides.find((item) => item.id === id)
+        if (guide) {
+          return { guide, page }
+        }
+      }
+      return null
+    },
+  )
 
   /** 选中 / 取消选中参考线（传 null 取消）；参考线与元素选择互斥（同 PS：选中即清空元素选区） */
-  function selectGuide(guideId: string | null): void {
+  function selectGuide(guideId: null | string): void {
     selectedGuideId.value = guideId
     if (guideId) {
       selectionIds.value = []
@@ -450,16 +604,22 @@ export const useEditorStore = defineStore('editor', () => {
   })
 
   /* ---------------- 元素增删改 ---------------- */
-  function addElement(type: string, overrides: Partial<ElementNode> = {}, pageId?: string): ElementNode | null {
-    const page = (pageId ? document.value.pages.find(item => item.id === pageId) : activePage.value) ?? activePage.value
+  function addElement(
+    type: string,
+    overrides: Partial<ElementNode> = {},
+    pageId?: string,
+  ): ElementNode | null {
+    const page =
+      (pageId
+        ? document.value.pages.find((item) => item.id === pageId)
+        : activePage.value) ?? activePage.value
     if (!page) {
       return null
     }
     let node: ElementNode
     try {
       node = createElement(type, overrides)
-    }
-    catch {
+    } catch {
       return null
     }
     page.elements.push(node)
@@ -474,7 +634,9 @@ export const useEditorStore = defineStore('editor', () => {
       draftElement.value = null
       return null
     }
-    const page = document.value.pages.find(item => item.id === draftPageId.value)
+    const page = document.value.pages.find(
+      (item) => item.id === draftPageId.value,
+    )
     draftElement.value = null
     draftPageId.value = ''
     if (!page) {
@@ -486,7 +648,11 @@ export const useEditorStore = defineStore('editor', () => {
     return draft
   }
 
-  function updateNode(id: string, patch: Partial<ElementNode>, options: { history?: boolean } = {}): void {
+  function updateNode(
+    id: string,
+    patch: Partial<ElementNode>,
+    options: { history?: boolean } = {},
+  ): void {
     const found = getNodeById(id)
     if (!found || found.node.locked) {
       return
@@ -497,7 +663,11 @@ export const useEditorStore = defineStore('editor', () => {
     }
   }
 
-  function updateProps(id: string, patch: Record<string, unknown>, options: { history?: boolean } = {}): void {
+  function updateProps(
+    id: string,
+    patch: Record<string, unknown>,
+    options: { history?: boolean } = {},
+  ): void {
     const found = getNodeById(id)
     if (!found || found.node.locked) {
       return
@@ -514,24 +684,29 @@ export const useEditorStore = defineStore('editor', () => {
     }
     const idSet = new Set(ids)
     for (const page of document.value.pages) {
-      page.elements = page.elements.filter(node => !idSet.has(node.id))
+      page.elements = page.elements.filter((node) => !idSet.has(node.id))
     }
     // 从循环区块中剔除被删元素，区块成员为空时一并移除
     if (document.value.repeatGroups?.length) {
       document.value.repeatGroups = document.value.repeatGroups
-        .map(group => ({ ...group, elementIds: group.elementIds.filter(id => !idSet.has(id)) }))
-        .filter(group => group.elementIds.length > 0)
+        .map((group) => ({
+          ...group,
+          elementIds: group.elementIds.filter((id) => !idSet.has(id)),
+        }))
+        .filter((group) => group.elementIds.length > 0)
     }
-    selectionIds.value = selectionIds.value.filter(id => !idSet.has(id))
+    selectionIds.value = selectionIds.value.filter((id) => !idSet.has(id))
     editingId.value = null
     pushHistory()
   }
 
   function removeSelection(): void {
-    removeIds(selectionIds.value.filter((id) => {
-      const found = getNodeById(id)
-      return found ? !found.node.locked : false
-    }))
+    removeIds(
+      selectionIds.value.filter((id) => {
+        const found = getNodeById(id)
+        return found ? !found.node.locked : false
+      }),
+    )
   }
 
   function duplicateNodes(ids: string[]): void {
@@ -544,8 +719,7 @@ export const useEditorStore = defineStore('editor', () => {
       const clone = cloneElement(found.node)
       clone.id = createId('el')
       clone.name = `${found.node.name} 副本`
-      clone.x += 3
-      clone.y += 3
+      Object.assign(clone, translateNodePatch(clone, 3, 3))
       found.page.elements.push(clone)
       created.push(clone.id)
     }
@@ -556,11 +730,11 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function copySelection(): void {
-    const nodes = selectedNodes.value.filter(node => !node.locked)
+    const nodes = selectedNodes.value.filter((node) => !node.locked)
     if (nodes.length === 0) {
       return
     }
-    clipboard.value = nodes.map(node => cloneElement(node))
+    clipboard.value = nodes.map((node) => cloneElement(node))
     toast(`已复制 ${nodes.length} 个元素`)
   }
 
@@ -581,8 +755,8 @@ export const useEditorStore = defineStore('editor', () => {
     for (const source of clipboard.value) {
       const clone = cloneElement(source)
       clone.id = createId('el')
-      clone.x += 3
-      clone.y += 3
+      // translateNodePatch：点驱动元素（线）连带平移顶点
+      Object.assign(clone, translateNodePatch(clone, 3, 3))
       page.elements.push(clone)
       created.push(clone.id)
     }
@@ -592,16 +766,16 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function nudgeSelection(dx: number, dy: number): void {
-    const nodes = selectedNodes.value.filter(node => !node.locked)
+    const nodes = selectedNodes.value.filter((node) => !node.locked)
     if (nodes.length === 0) {
       return
     }
     for (const node of nodes) {
-      node.x = round(node.x + dx)
-      node.y = round(node.y + dy)
+      // translateNodePatch：点驱动元素（线）连带平移顶点
+      Object.assign(node, translateNodePatch(node, dx, dy))
     }
     // 同一选区的连按合并为一步历史，避免灌满撤销栈
-    pushHistory({ coalesce: `nudge:${nodes.map(node => node.id).join(',')}` })
+    pushHistory({ coalesce: `nudge:${nodes.map((node) => node.id).join(',')}` })
   }
 
   /* ---------------- 层级操作 ---------------- */
@@ -610,17 +784,23 @@ export const useEditorStore = defineStore('editor', () => {
    * 语义：先从显示序列移除该元素，再插入到目标位置（目标位置已按
    * 移除造成的偏移修正），最后反转写回 elements（索引 0 = 最底层）。
    */
-  function moveElementByDisplayIndex(pageId: string, nodeId: string, targetDisplayIndex: number): void {
-    const page = document.value.pages.find(item => item.id === pageId)
+  function moveElementByDisplayIndex(
+    pageId: string,
+    nodeId: string,
+    targetDisplayIndex: number,
+  ): void {
+    const page = document.value.pages.find((item) => item.id === pageId)
     if (!page) {
       return
     }
-    const fromElementsIndex = page.elements.findIndex(node => node.id === nodeId)
+    const fromElementsIndex = page.elements.findIndex(
+      (node) => node.id === nodeId,
+    )
     if (fromElementsIndex < 0) {
       return
     }
     const display = [...page.elements].reverse()
-    const fromDisplay = display.findIndex(node => node.id === nodeId)
+    const fromDisplay = display.findIndex((node) => node.id === nodeId)
     const [node] = display.splice(fromDisplay, 1)
     let insertAt = targetDisplayIndex
     if (fromDisplay < insertAt) {
@@ -642,37 +822,52 @@ export const useEditorStore = defineStore('editor', () => {
       if (!location) {
         continue
       }
-      const target = clamp(location.index + offset, 0, location.page.elements.length - 1)
+      const target = clamp(
+        location.index + offset,
+        0,
+        location.page.elements.length - 1,
+      )
       moveElementToSilent(location.page.id, node.id, target)
     }
     pushHistory()
   }
 
-  function sendSelectionTo(edge: 'front' | 'back'): void {
-    const found = selectedNodes.value[0] ? getNodeById(selectedNodes.value[0].id) : null
+  function sendSelectionTo(edge: 'back' | 'front'): void {
+    const found = selectedNodes.value[0]
+      ? getNodeById(selectedNodes.value[0].id)
+      : null
     if (!found) {
       return
     }
-    const ordered = edge === 'front'
-      ? [...selectedNodes.value].reverse()
-      : [...selectedNodes.value]
+    const ordered =
+      edge === 'front'
+        ? [...selectedNodes.value].reverse()
+        : [...selectedNodes.value]
     for (const node of ordered) {
       const location = getNodeById(node.id)
       if (!location) {
         continue
       }
-      moveElementToSilent(location.page.id, node.id, edge === 'front' ? location.page.elements.length - 1 : 0)
+      moveElementToSilent(
+        location.page.id,
+        node.id,
+        edge === 'front' ? location.page.elements.length - 1 : 0,
+      )
     }
     pushHistory()
   }
 
   /** 历史由调用方统一提交的内部移动。toIndex 为移动后元素在 elements 中的最终下标 */
-  function moveElementToSilent(pageId: string, nodeId: string, toIndex: number): void {
-    const page = document.value.pages.find(item => item.id === pageId)
+  function moveElementToSilent(
+    pageId: string,
+    nodeId: string,
+    toIndex: number,
+  ): void {
+    const page = document.value.pages.find((item) => item.id === pageId)
     if (!page) {
       return
     }
-    const from = page.elements.findIndex(node => node.id === nodeId)
+    const from = page.elements.findIndex((node) => node.id === nodeId)
     if (from < 0) {
       return
     }
@@ -680,14 +875,14 @@ export const useEditorStore = defineStore('editor', () => {
     page.elements.splice(clamp(toIndex, 0, page.elements.length), 0, node)
   }
 
-  function toggleNodeFlag(id: string, flag: 'visible' | 'locked'): void {
+  function toggleNodeFlag(id: string, flag: 'locked' | 'visible'): void {
     const found = getNodeById(id)
     if (!found) {
       return
     }
     found.node[flag] = !found.node[flag]
     if (flag === 'locked' && found.node.locked) {
-      selectionIds.value = selectionIds.value.filter(item => item !== id)
+      selectionIds.value = selectionIds.value.filter((item) => item !== id)
     }
     pushHistory()
   }
@@ -703,7 +898,7 @@ export const useEditorStore = defineStore('editor', () => {
 
   /* ---------------- 对齐与分布 ---------------- */
   function alignSelection(mode: AlignMode): void {
-    const nodes = selectedNodes.value.filter(node => !node.locked)
+    const nodes = selectedNodes.value.filter((node) => !node.locked)
     if (nodes.length === 0) {
       return
     }
@@ -711,7 +906,14 @@ export const useEditorStore = defineStore('editor', () => {
     if (!page) {
       return
     }
-    const bounds = unionRects(nodes.map(node => rotatedAabb({ x: node.x, y: node.y, width: node.width, height: node.height }, node.rotation)))
+    const bounds = unionRects(
+      nodes.map((node) =>
+        rotatedAabb(
+          { height: node.height, width: node.width, x: node.x, y: node.y },
+          node.rotation,
+        ),
+      ),
+    )
     if (!bounds) {
       return
     }
@@ -722,31 +924,50 @@ export const useEditorStore = defineStore('editor', () => {
     const targetBottom = usePage ? page.height : bounds.y + bounds.height
 
     for (const node of nodes) {
-      const aabb = rotatedAabb({ x: node.x, y: node.y, width: node.width, height: node.height }, node.rotation)
+      const aabb = rotatedAabb(
+        { height: node.height, width: node.width, x: node.x, y: node.y },
+        node.rotation,
+      )
+      // 平移量入补丁助手：点驱动元素（线）连带平移顶点
       if (mode === 'left') {
-        node.x = round(node.x + targetLeft - aabb.x)
-      }
-      else if (mode === 'hcenter') {
-        node.x = round(node.x + (targetLeft + targetRight) / 2 - (aabb.x + aabb.width / 2))
-      }
-      else if (mode === 'right') {
-        node.x = round(node.x + targetRight - (aabb.x + aabb.width))
-      }
-      else if (mode === 'top') {
-        node.y = round(node.y + targetTop - aabb.y)
-      }
-      else if (mode === 'vcenter') {
-        node.y = round(node.y + (targetTop + targetBottom) / 2 - (aabb.y + aabb.height / 2))
-      }
-      else if (mode === 'bottom') {
-        node.y = round(node.y + targetBottom - (aabb.y + aabb.height))
+        Object.assign(node, translateNodePatch(node, targetLeft - aabb.x, 0))
+      } else if (mode === 'hcenter') {
+        Object.assign(
+          node,
+          translateNodePatch(
+            node,
+            (targetLeft + targetRight) / 2 - (aabb.x + aabb.width / 2),
+            0,
+          ),
+        )
+      } else if (mode === 'right') {
+        Object.assign(
+          node,
+          translateNodePatch(node, targetRight - (aabb.x + aabb.width), 0),
+        )
+      } else if (mode === 'top') {
+        Object.assign(node, translateNodePatch(node, 0, targetTop - aabb.y))
+      } else if (mode === 'vcenter') {
+        Object.assign(
+          node,
+          translateNodePatch(
+            node,
+            0,
+            (targetTop + targetBottom) / 2 - (aabb.y + aabb.height / 2),
+          ),
+        )
+      } else if (mode === 'bottom') {
+        Object.assign(
+          node,
+          translateNodePatch(node, 0, targetBottom - (aabb.y + aabb.height)),
+        )
       }
     }
     pushHistory()
   }
 
   function distributeSelection(axis: 'h' | 'v'): void {
-    const nodes = selectedNodes.value.filter(node => !node.locked)
+    const nodes = selectedNodes.value.filter((node) => !node.locked)
     if (nodes.length < 3) {
       toast('至少选择 3 个元素才能分布')
       return
@@ -755,27 +976,50 @@ export const useEditorStore = defineStore('editor', () => {
     if (!page) {
       return
     }
-    const boxes = nodes.map(node => ({
+    const boxes = nodes.map((node) => ({
+      aabb: rotatedAabb(
+        { height: node.height, width: node.width, x: node.x, y: node.y },
+        node.rotation,
+      ),
       node,
-      aabb: rotatedAabb({ x: node.x, y: node.y, width: node.width, height: node.height }, node.rotation),
     }))
     const key = axis === 'h' ? 'x' : 'y'
     boxes.sort((a, b) => a.aabb[key] - b.aabb[key])
     const first = boxes[0]
     const last = boxes[boxes.length - 1]
-    const firstCenter = axis === 'h' ? first.aabb.x + first.aabb.width / 2 : first.aabb.y + first.aabb.height / 2
-    const lastCenter = axis === 'h' ? last.aabb.x + last.aabb.width / 2 : last.aabb.y + last.aabb.height / 2
+    const firstCenter =
+      axis === 'h'
+        ? first.aabb.x + first.aabb.width / 2
+        : first.aabb.y + first.aabb.height / 2
+    const lastCenter =
+      axis === 'h'
+        ? last.aabb.x + last.aabb.width / 2
+        : last.aabb.y + last.aabb.height / 2
     const step = (lastCenter - firstCenter) / (boxes.length - 1)
     for (const [index, box] of boxes.entries()) {
       if (index === 0 || index === boxes.length - 1) {
         continue
       }
       const targetCenter = firstCenter + step * index
+      // 平移量入补丁助手：点驱动元素（线）连带平移顶点
       if (axis === 'h') {
-        box.node.x = round(box.node.x + targetCenter - (box.aabb.x + box.aabb.width / 2))
-      }
-      else {
-        box.node.y = round(box.node.y + targetCenter - (box.aabb.y + box.aabb.height / 2))
+        Object.assign(
+          box.node,
+          translateNodePatch(
+            box.node,
+            targetCenter - (box.aabb.x + box.aabb.width / 2),
+            0,
+          ),
+        )
+      } else {
+        Object.assign(
+          box.node,
+          translateNodePatch(
+            box.node,
+            0,
+            targetCenter - (box.aabb.y + box.aabb.height / 2),
+          ),
+        )
       }
     }
     pushHistory()
@@ -786,27 +1030,45 @@ export const useEditorStore = defineStore('editor', () => {
     activePageId.value = id
   }
 
-  function addPage(width: number, height: number, name?: string): void {
-    const page = createPage(width, height, name ?? `页面 ${document.value.pages.length + 1}`)
+  function addPage(
+    width: number,
+    height: number,
+    name?: string,
+    overrides: Partial<
+      Pick<PageNode, 'background' | 'height' | 'name' | 'width'>
+    > = {},
+  ): void {
+    const page = createPage(
+      width,
+      height,
+      name ?? `页面 ${document.value.pages.length + 1}`,
+      overrides,
+    )
     document.value.pages.push(page)
     activePageId.value = page.id
     pushHistory()
   }
 
   function copyPage(pageId: string): void {
-    const index = document.value.pages.findIndex(page => page.id === pageId)
+    const index = document.value.pages.findIndex((page) => page.id === pageId)
     if (index < 0) {
       return
     }
     const source = document.value.pages[index]
     const clone: PageNode = {
+      background: source.background,
+      elements: source.elements.map((node) => ({
+        ...cloneElement(node),
+        id: createId('el'),
+      })),
+      guides: source.guides.map((guide) => ({
+        ...guide,
+        id: createId('guide'),
+      })),
+      height: source.height,
       id: createId('page'),
       name: `${source.name} 副本`,
       width: source.width,
-      height: source.height,
-      background: source.background,
-      elements: source.elements.map(node => ({ ...cloneElement(node), id: createId('el') })),
-      guides: source.guides.map(guide => ({ ...guide, id: createId('guide') })),
     }
     document.value.pages.splice(index + 1, 0, clone)
     activePageId.value = clone.id
@@ -818,7 +1080,7 @@ export const useEditorStore = defineStore('editor', () => {
       toast('至少保留一个页面')
       return
     }
-    const index = document.value.pages.findIndex(page => page.id === pageId)
+    const index = document.value.pages.findIndex((page) => page.id === pageId)
     if (index < 0) {
       return
     }
@@ -829,8 +1091,11 @@ export const useEditorStore = defineStore('editor', () => {
     pushHistory()
   }
 
-  function updatePage(pageId: string, patch: Partial<Pick<PageNode, 'name' | 'width' | 'height' | 'background'>>): void {
-    const page = document.value.pages.find(item => item.id === pageId)
+  function updatePage(
+    pageId: string,
+    patch: Partial<Pick<PageNode, 'background' | 'height' | 'name' | 'width'>>,
+  ): void {
+    const page = document.value.pages.find((item) => item.id === pageId)
     if (!page) {
       return
     }
@@ -839,25 +1104,33 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   /* ---------------- 参考线 ---------------- */
-  function addGuide(pageId: string, orientation: Guide['orientation'], position: number): Guide {
-    const page = document.value.pages.find(item => item.id === pageId)
-    const guide: Guide = { id: createId('guide'), orientation, position: round(position) }
+  function addGuide(
+    pageId: string,
+    orientation: Guide['orientation'],
+    position: number,
+  ): Guide {
+    const page = document.value.pages.find((item) => item.id === pageId)
+    const guide: Guide = {
+      id: createId('guide'),
+      orientation,
+      position: round(position),
+    }
     page?.guides.push(guide)
     return guide
   }
 
   function moveGuide(pageId: string, guideId: string, position: number): void {
-    const page = document.value.pages.find(item => item.id === pageId)
-    const guide = page?.guides.find(item => item.id === guideId)
+    const page = document.value.pages.find((item) => item.id === pageId)
+    const guide = page?.guides.find((item) => item.id === guideId)
     if (guide) {
       guide.position = round(position)
     }
   }
 
   function removeGuide(pageId: string, guideId: string): void {
-    const page = document.value.pages.find(item => item.id === pageId)
+    const page = document.value.pages.find((item) => item.id === pageId)
     if (page) {
-      page.guides = page.guides.filter(item => item.id !== guideId)
+      page.guides = page.guides.filter((item) => item.id !== guideId)
     }
   }
 
@@ -882,7 +1155,9 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function loadDocumentJson(json: string): void {
-    const { document: doc, skippedTypes } = deserializeDocument(JSON.parse(json))
+    const { document: doc, skippedTypes } = deserializeDocument(
+      JSON.parse(json),
+    )
     document.value = doc
     selectionIds.value = []
     activePageId.value = doc.pages[0].id
@@ -891,8 +1166,7 @@ export const useEditorStore = defineStore('editor', () => {
     pushHistory()
     if (skippedTypes.length > 0) {
       toast(`以下元素类型未注册，已跳过: ${skippedTypes.join(', ')}`, 'error')
-    }
-    else {
+    } else {
       toast(`已打开文档「${doc.name}」`, 'success')
     }
   }
@@ -906,12 +1180,12 @@ export const useEditorStore = defineStore('editor', () => {
   /* ---------------- 数据源 ---------------- */
   /** 新增或更新（按 key 匹配）数据源 */
   function upsertDataSource(source: DataSource): void {
-    const sources = document.value.dataSources ?? (document.value.dataSources = [])
-    const index = sources.findIndex(item => item.key === source.key)
+    const sources =
+      document.value.dataSources ?? (document.value.dataSources = [])
+    const index = sources.findIndex((item) => item.key === source.key)
     if (index >= 0) {
       sources.splice(index, 1, source)
-    }
-    else {
+    } else {
       sources.push(source)
     }
     pushHistory()
@@ -922,61 +1196,73 @@ export const useEditorStore = defineStore('editor', () => {
     if (!sources) {
       return
     }
-    document.value.dataSources = sources.filter(item => item.key !== key)
+    document.value.dataSources = sources.filter((item) => item.key !== key)
     pushHistory()
   }
 
   /* ---------------- 循环区块 ---------------- */
   function getGroupById(id: string): RepeatGroup | undefined {
-    return document.value.repeatGroups?.find(group => group.id === id)
+    return document.value.repeatGroups?.find((group) => group.id === id)
   }
 
   /** 元素所属的循环区块（一个元素最多属于一个区块） */
   function findGroupByElementId(elementId: string): RepeatGroup | undefined {
-    return document.value.repeatGroups?.find(group => group.elementIds.includes(elementId))
+    return document.value.repeatGroups?.find((group) =>
+      group.elementIds.includes(elementId),
+    )
   }
 
   /** 当前选中集合恰好构成某个区块的成员时返回该区块（属性面板显示区块设置） */
-  const selectionGroup = computed<RepeatGroup | null>(() => {
+  const selectionGroup = computed<null | RepeatGroup>(() => {
     if (selectionIds.value.length === 0) {
       return null
     }
     const groups = document.value.repeatGroups ?? []
-    return groups.find(group =>
-      group.elementIds.length === selectionIds.value.length
-      && group.elementIds.every(id => selectionIds.value.includes(id)),
-    ) ?? null
+    return (
+      groups.find(
+        (group) =>
+          group.elementIds.length === selectionIds.value.length &&
+          group.elementIds.every((id) => selectionIds.value.includes(id)),
+      ) ?? null
+    )
   })
 
   /** 当前页的循环区块（画布标识用） */
   const activePageGroups = computed<RepeatGroup[]>(() => {
     const groups = document.value.repeatGroups ?? []
-    return groups.filter(group => group.pageId === activePageId.value)
+    return groups.filter((group) => group.pageId === activePageId.value)
   })
 
-  function createRepeatGroup(pageId: string, elementIds: string[]): RepeatGroup | null {
-    const page = document.value.pages.find(item => item.id === pageId)
+  function createRepeatGroup(
+    pageId: string,
+    elementIds: string[],
+  ): null | RepeatGroup {
+    const page = document.value.pages.find((item) => item.id === pageId)
     if (!page || elementIds.length === 0) {
       return null
     }
     if (!document.value.repeatGroups) {
       document.value.repeatGroups = []
     }
-    const existing = elementIds.map(id => findGroupByElementId(id)).filter(Boolean) as RepeatGroup[]
+    const existing = elementIds
+      .map((id) => findGroupByElementId(id))
+      .filter(Boolean) as RepeatGroup[]
     if (existing.length > 0) {
-      toast(`选中的元素已属于区块「${[...new Set(existing.map(item => item.name))].join('、')}」，请先解除原区块`)
+      toast(
+        `选中的元素已属于区块「${[...new Set(existing.map((item) => item.name))].join('、')}」，请先解除原区块`,
+      )
       return null
     }
     const group: RepeatGroup = {
+      collection: '',
+      columns: 2,
+      direction: 'vertical',
+      elementIds: [...elementIds],
+      gapX: 2,
+      gapY: 2,
       id: createId('group'),
       name: `循环区块 ${document.value.repeatGroups.length + 1}`,
       pageId,
-      collection: '',
-      elementIds: [...elementIds],
-      direction: 'vertical',
-      gapY: 2,
-      gapX: 2,
-      columns: 2,
     }
     document.value.repeatGroups.push(group)
     selectionIds.value = [...elementIds]
@@ -984,7 +1270,10 @@ export const useEditorStore = defineStore('editor', () => {
     return group
   }
 
-  function updateRepeatGroup(id: string, patch: Partial<Omit<RepeatGroup, 'id' | 'pageId'>>): void {
+  function updateRepeatGroup(
+    id: string,
+    patch: Partial<Omit<RepeatGroup, 'id' | 'pageId'>>,
+  ): void {
     const group = getGroupById(id)
     if (!group) {
       return
@@ -999,7 +1288,9 @@ export const useEditorStore = defineStore('editor', () => {
     if (!group) {
       return
     }
-    document.value.repeatGroups = (document.value.repeatGroups ?? []).filter(item => item.id !== id)
+    document.value.repeatGroups = (document.value.repeatGroups ?? []).filter(
+      (item) => item.id !== id,
+    )
     if (deleteElements) {
       removeIds(group.elementIds)
       return
@@ -1012,92 +1303,96 @@ export const useEditorStore = defineStore('editor', () => {
   pushHistory()
 
   return {
-    document,
+    activeDialog,
+    activePage,
+    activePageGroups,
     activePageId,
-    selectionIds,
-    hoverId,
-    editingId,
+    activeTool,
+    addElement,
+    addGuide,
+    addPage,
+    alignSelection,
+    canRedo,
+    canUndo,
+    canvasBackground,
+    canvasBackgroundPreset,
+    clearGuides,
+    clearSelection,
+    clipboard,
+    closeContextMenu,
+    closeDialog,
+    commitDraft,
+    contentSizeMm,
+    contextMenu,
+    copyPage,
+    copySelection,
+    createRepeatGroup,
+    cursorContent,
+    customCanvasColor,
+    cutSelection,
+    distributeSelection,
+    document,
     draftElement,
     draftPageId,
-    zoom,
-    activeTool,
-    spacePanning,
-    cursorContent,
-    scrollPos,
-    viewportSize,
-    settings,
+    duplicateNodes,
+    editingId,
+    findGroupByElementId,
+    getGroupById,
+    getNodeById,
+    hoverId,
+    loadDocumentJson,
     marquee,
-    snapLines,
-    contextMenu,
-    activeDialog,
-    toasts,
-    rightPanelWidth,
-    clipboard,
-    canUndo,
-    canRedo,
-    pxPerMm,
-    activePage,
+    moveElementByDisplayIndex,
+    moveGuide,
+    newDocument,
+    nudgeSelection,
+    openContextMenu,
+    openDialog,
     pageLayouts,
-    contentSizeMm,
     pagesBoundsMm,
+    pasteClipboard,
+    pushHistory,
+    pxPerMm,
+    redo,
+    removeDataSource,
+    removeGuide,
+    removeIds,
+    removePage,
+    removeRepeatGroup,
+    removeSelection,
+    renameDocument,
+    renameElement,
+    reorderSelection,
+    rightPanelWidth,
+    scrollPos,
+    selectAll,
+    selectedGuide,
+    selectedGuideId,
     selectedNodes,
+    selectGuide,
+    selectIds,
     selectionBounds,
     selectionGroup,
-    selectedGuideId,
-    selectedGuide,
-    activePageGroups,
-    pushHistory,
-    undo,
-    redo,
+    selectionIds,
+    sendSelectionTo,
+    setActivePage,
+    setCanvasBackground,
+    setRightPanelWidth,
+    settings,
     setTool,
     setZoom,
+    snapLines,
+    spacePanning,
     toast,
-    openContextMenu,
-    closeContextMenu,
-    openDialog,
-    closeDialog,
-    setRightPanelWidth,
-    getNodeById,
-    selectIds,
-    clearSelection,
-    selectAll,
-    selectGuide,
-    addElement,
-    commitDraft,
-    updateNode,
-    updateProps,
-    removeIds,
-    removeSelection,
-    duplicateNodes,
-    copySelection,
-    cutSelection,
-    pasteClipboard,
-    nudgeSelection,
-    moveElementByDisplayIndex,
-    reorderSelection,
-    sendSelectionTo,
+    toasts,
     toggleNodeFlag,
-    renameElement,
-    alignSelection,
-    distributeSelection,
-    setActivePage,
-    addPage,
-    copyPage,
-    removePage,
+    undo,
+    updateNode,
     updatePage,
-    addGuide,
-    moveGuide,
-    removeGuide,
-    clearGuides,
-    newDocument,
-    loadDocumentJson,
-    renameDocument,
-    upsertDataSource,
-    removeDataSource,
-    getGroupById,
-    findGroupByElementId,
-    createRepeatGroup,
+    updateProps,
     updateRepeatGroup,
-    removeRepeatGroup,
+    upsertDataSource,
+    viewportSize,
+    zoom,
   }
 })

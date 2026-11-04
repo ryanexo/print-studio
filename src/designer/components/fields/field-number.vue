@@ -9,14 +9,16 @@
       :step="step ?? 1"
       @change="$emit('commit')"
     />
-    <span v-if="unit" class="shrink-0 text-[10px] text-ink-dim">{{ unit }}</span>
+    <span v-if="unit" class="shrink-0 text-[10px] text-ink-dim">
+      {{ unit }}
+    </span>
   </div>
 </template>
 
 <script setup lang="ts">
 defineProps<{
-  min?: number
   max?: number
+  min?: number
   step?: number
   unit?: string
 }>()

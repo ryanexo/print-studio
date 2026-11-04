@@ -5,26 +5,48 @@
  */
 
 import type { InspectorField, InspectorSection } from '@/core/types'
-import { dashArrayFor, dashArrayToCss } from '@/core/render/dash'
+
 import { isNoColor } from '@/core/render/color'
+import { dashArrayFor, dashArrayToCss } from '@/core/render/dash'
 
 export interface ShapeProps {
+  dash: string
   fill: string
   stroke: string
   strokeWidth: number
-  dash: string
 }
 
-export const shapeColorSections = (extra: InspectorField[] = []): InspectorSection[] => [
+export const shapeColorSections = (
+  extra: InspectorField[] = [],
+): InspectorSection[] => [
   {
-    title: '样式',
     fields: [
-      { key: 'fill', label: '填充', type: 'color', help: '选择"无"表示不填充' },
+      { help: '选择"无"表示不填充', key: 'fill', label: '填充', type: 'color' },
       { key: 'stroke', label: '边框', type: 'color' },
-      { key: 'strokeWidth', label: '边框宽度', type: 'number', min: 0, max: 10, step: 0.1, unit: 'mm', showIf: props => !isNoColor(props.stroke) },
-      { key: 'dash', label: '边框线型', type: 'select', options: [{ label: '实线', value: 'solid' }, { label: '虚线', value: 'dashed' }, { label: '点线', value: 'dotted' }], showIf: props => !isNoColor(props.stroke) },
+      {
+        key: 'strokeWidth',
+        label: '边框宽度',
+        max: 10,
+        min: 0,
+        showIf: (props) => !isNoColor(props.stroke),
+        step: 0.1,
+        type: 'number',
+        unit: 'mm',
+      },
+      {
+        key: 'dash',
+        label: '边框线型',
+        options: [
+          { label: '实线', value: 'solid' },
+          { label: '虚线', value: 'dashed' },
+          { label: '点线', value: 'dotted' },
+        ],
+        showIf: (props) => !isNoColor(props.stroke),
+        type: 'select',
+      },
       ...extra,
     ],
+    title: '样式',
   },
 ]
 

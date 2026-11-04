@@ -30,7 +30,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-const props = defineProps<{
+defineProps<{
   allowNone?: boolean
 }>()
 
@@ -47,7 +47,9 @@ const isNone = computed(() => {
 
 const swatchValue = computed(() => {
   const value = model.value
-  return typeof value === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(value) ? value : '#ffffff'
+  return typeof value === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(value)
+    ? value
+    : '#ffffff'
 })
 
 function setNone(): void {

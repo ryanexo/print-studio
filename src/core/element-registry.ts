@@ -12,53 +12,92 @@
 
 import type { jsPDF } from 'jspdf'
 import type { Component } from 'vue'
+
+import type { Point } from './geometry'
+import type { PdfDraw } from './render/pdf-draw'
 import type {
   ElementNode,
   InspectorSection,
   PageNode,
   PrintDocument,
 } from './types'
-import type { PdfDraw } from './render/pdf-draw'
+
+import { rectContainsPoint, rotatedAabb } from './geometry'
 
 export interface HtmlElementContext {
-  node: ElementNode
-  props: Record<string, unknown>
-  page: PageNode
   document: PrintDocument
+  node: ElementNode
+  page: PageNode
+  props: Record<string, unknown>
 }
 
 export interface PdfElementContext {
-  node: ElementNode
-  props: Record<string, unknown>
-  page: PageNode
   document: PrintDocument
-  /** jsPDF 实例，单位 mm，坐标原点为页面左上角；仅处理无旋转状态 */
-  pdf: jsPDF
   /** PDF 绘制助手（颜色 / 文本 / 图片等） */
   draw: PdfDraw
+  node: ElementNode
+  page: PageNode
+  /** jsPDF 实例，单位 mm，坐标原点为页面左上角；仅处理无旋转状态 */
+  pdf: jsPDF
+  props: Record<string, unknown>
+}
+
+export interface ElementMinSizeContext {
+  node: ElementNode
+  props: Record<string, unknown>
+}
+
+/**
+ * 点驱动图形能力（线 / 钢笔路径……）：声明后元素的几何真身是 node.points
+ * （页面坐标顶点序列），x/y/width/height 派生为点集包围盒，rotation 恒为 0。
+ * 设计器据此切换交互形态：创建工具走「起点 → 终点」、选择框显示顶点手柄、
+ * 命中测试按图形本体而非包围盒。
+ */
+export interface PointBasedCapability {
+  /** 由起点 / 终点生成初始点集（页面坐标 mm）；start === end 表示单击创建 */
+  createPoints: (start: Point, end: Point) => Point[]
+  /**
+   * 图形本体的命中测试（页面坐标 mm）：框选 / 点击选区判断使用。
+   * 缺省退化为点是否落在节点包围盒内。
+   */
+  hitTest?: (ctx: {
+    node: ElementNode
+    point: Point
+    points: Point[]
+  }) => boolean
+  /**
+   * 旧版定界框数据迁移为点集：仅历史文档（无 points 字段）加载时调用，
+   * 返回的点集会重新派生包围盒并把 rotation 归零。
+   */
+  migrateRect?: (node: ElementNode) => Point[]
 }
 
 export interface ElementDefinition {
-  /** 全局唯一类型标识 */
-  type: string
-  /** 显示名称（工具栏 / 图层面板 / 属性面板） */
-  label: string
-  /** 图标名称，见 designer/ui/icons.ts */
-  icon: string
-  /** 工具栏排序，越小越靠前 */
-  order: number
-  /** 主工具快捷键（无修饰键） */
-  shortcut?: string
-  /** 拖拽创建时的默认尺寸（mm） */
-  defaultSize: { width: number, height: number }
   /** 创建实例时的类型专属属性 */
   createProps: () => Record<string, unknown>
-  /** 属性面板 Schema */
-  inspectorSections: InspectorSection[]
-  /** 画布内的设计时预览组件 */
-  previewComponent: Component
+  /** 拖拽创建时的默认尺寸（mm） */
+  defaultSize: { height: number; width: number }
+  /**
+   * 元素的固有最小尺寸（mm）：画布缩放手柄 / 多选整体缩放的下限，
+   * 例如表格不能缩小到行内容高度以下。未提供时使用全局默认最小值。
+   */
+  getMinSize?: (ctx: ElementMinSizeContext) => { height: number; width: number }
+  /** 图标名称，见 designer/ui/icons.ts */
+  icon: string
   /** 双击是否进入画布内联编辑（文本类元素） */
   inlineEditable?: boolean
+  /** 属性面板 Schema */
+  inspectorSections: InspectorSection[]
+  /** 显示名称（工具栏 / 图层面板 / 属性面板） */
+  label: string
+  /** 工具栏排序，越小越靠前 */
+  order: number
+  /** 点驱动能力（见 PointBasedCapability）：未声明时元素为定界框几何 */
+  pointBased?: PointBasedCapability
+  /** 画布内的设计时预览组件 */
+  previewComponent: Component
+  /** 主工具快捷键（无修饰键） */
+  shortcut?: string
   /**
    * 输出该元素的 HTML 片段（元素内部内容，不含定位外壳）。
    * 必须是合法的 XHTML 片段（标签闭合、属性引号），因为 PDF 解析器
@@ -66,22 +105,13 @@ export interface ElementDefinition {
    */
   toHtml: (ctx: HtmlElementContext) => string
   /** 在 jsPDF 上绘制该元素（仅在无旋转时调用，旋转由解析器统一光栅化处理） */
-  toPdf: (ctx: PdfElementContext) => void | Promise<void>
+  toPdf: (ctx: PdfElementContext) => Promise<void> | void
+  /** 全局唯一类型标识 */
+  type: string
 }
 
 export class ElementRegistry {
   private definitions = new Map<string, ElementDefinition>()
-
-  register(definition: ElementDefinition): void {
-    if (this.definitions.has(definition.type)) {
-      throw new Error(`元素类型 "${definition.type}" 已注册`)
-    }
-    this.definitions.set(definition.type, definition)
-  }
-
-  unregister(type: string): boolean {
-    return this.definitions.delete(type)
-  }
 
   get(type: string): ElementDefinition | undefined {
     return this.definitions.get(type)
@@ -97,14 +127,30 @@ export class ElementRegistry {
     })
   }
 
+  register(definition: ElementDefinition): void {
+    if (this.definitions.has(definition.type)) {
+      throw new Error(`元素类型 "${definition.type}" 已注册`)
+    }
+    this.definitions.set(definition.type, definition)
+  }
+
   /** 生成工具栏用的元素工具项 */
-  toolItems(): { type: string, label: string, icon: string, shortcut?: string }[] {
-    return this.list().map(def => ({
-      type: def.type,
-      label: def.label,
+  toolItems(): {
+    icon: string
+    label: string
+    shortcut?: string
+    type: string
+  }[] {
+    return this.list().map((def) => ({
       icon: def.icon,
+      label: def.label,
       shortcut: def.shortcut,
+      type: def.type,
     }))
+  }
+
+  unregister(type: string): boolean {
+    return this.definitions.delete(type)
   }
 }
 
@@ -112,6 +158,26 @@ export class ElementRegistry {
 export const elementRegistry = new ElementRegistry()
 
 /** 定义元素的便捷函数，仅为类型推断服务 */
-export function defineElement(definition: ElementDefinition): ElementDefinition {
+export function defineElement(
+  definition: ElementDefinition,
+): ElementDefinition {
   return definition
+}
+
+/**
+ * 元素本体的命中测试（页面坐标 mm）：点驱动元素用其 pointBased.hitTest，
+ * 其余元素退化为旋转后包围盒包含。
+ */
+export function hitTestNode(node: ElementNode, point: Point): boolean {
+  const capability = elementRegistry.get(node.type)?.pointBased
+  if (capability?.hitTest && Array.isArray(node.points)) {
+    return capability.hitTest({ node, point, points: node.points })
+  }
+  return rectContainsPoint(
+    rotatedAabb(
+      { height: node.height, width: node.width, x: node.x, y: node.y },
+      node.rotation,
+    ),
+    point,
+  )
 }

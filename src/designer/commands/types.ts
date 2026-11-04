@@ -7,44 +7,37 @@
 import type { EditorContext } from '@/designer/context/editor-context'
 
 /** 菜单栏分组（顶部菜单顺序即此顺序） */
-export type CommandGroup = 'file' | 'edit' | 'view' | 'page' | 'data' | 'export'
+export type CommandGroup = 'data' | 'edit' | 'export' | 'file' | 'page' | 'view'
 
 export const COMMAND_GROUP_LABELS: Record<CommandGroup, string> = {
-  file: '文件',
-  edit: '编辑',
-  view: '视图',
-  page: '页面',
   data: '数据',
+  edit: '编辑',
   export: '导出',
+  file: '文件',
+  page: '页面',
+  view: '视图',
 }
 
 export interface CommandDefinition {
-  /** 命令 id，点分命名空间，如 'edit.undo'；同 id 重复注册 = 整条替换（可替换性） */
-  id: string
-  /** 默认标题（菜单 / 日志展示） */
-  title: string
-  /** 菜单展示标题；缺省用 title。用于随状态变化的条目（如 锁定/解锁） */
-  label?: () => string
-  /** 菜单图标名；可用函数随状态变化（如 lock/unlock） */
-  icon?: string | (() => string)
-  /**
-   * 规范化快捷键字符串（Ctrl/Shift/Alt + key），可多个。
-   * 声明后自动获得键盘触发能力，与菜单解耦。
-   */
-  shortcut?: string | string[]
-  /** 菜单分组；缺省 = 不进菜单（仅快捷键 / 编程调用，如工具切换、微移） */
-  group?: CommandGroup
-  /** 同组内菜单排序（小的在前） */
-  order?: number
-  /** 菜单中此条目前插入分隔线 */
-  dividerBefore?: boolean
-  danger?: boolean
-  /** 悬停帮助文案 */
-  help?: string
   /** 菜单勾选态（视图开关类命令） */
   checked?: () => boolean
+  danger?: boolean
+  /** 菜单中此条目前插入分隔线 */
+  dividerBefore?: boolean
   /** 菜单禁用态（返回 false 时菜单置灰；快捷键不受影响，与既有行为一致） */
   enabled?: () => boolean
+  /** 菜单分组；缺省 = 不进菜单（仅快捷键 / 编程调用，如工具切换、微移） */
+  group?: CommandGroup
+  /** 悬停帮助文案 */
+  help?: string
+  /** 菜单图标名；可用函数随状态变化（如 lock/unlock） */
+  icon?: (() => string) | string
+  /** 命令 id，点分命名空间，如 'edit.undo'；同 id 重复注册 = 整条替换（可替换性） */
+  id: string
+  /** 菜单展示标题；缺省用 title。用于随状态变化的条目（如 锁定/解锁） */
+  label?: () => string
+  /** 同组内菜单排序（小的在前） */
+  order?: number
   /**
    * 快捷键触发时是否阻止浏览器默认行为（缺省 true）。
    * 复制/剪切/粘贴、工具字母键、Esc 等需要放行默认行为的命令设为 false。
@@ -54,5 +47,12 @@ export interface CommandDefinition {
    * 执行体。ctx 提供事件总线 / 注册表 / 惰性 store 等全部能力；
    * args 为 execute() 透传的参数（如带参命令的 groupId、触发时的键盘事件）。
    */
-  run: (ctx: EditorContext, ...args: unknown[]) => void | Promise<void>
+  run: (ctx: EditorContext, ...args: unknown[]) => Promise<void> | void
+  /**
+   * 规范化快捷键字符串（Ctrl/Shift/Alt + key），可多个。
+   * 声明后自动获得键盘触发能力，与菜单解耦。
+   */
+  shortcut?: string | string[]
+  /** 默认标题（菜单 / 日志展示） */
+  title: string
 }

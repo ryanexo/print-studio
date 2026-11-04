@@ -1,6 +1,8 @@
 <template>
   <teleport to="body">
-    <div class="pointer-events-none fixed bottom-10 right-4 z-[1100] flex flex-col items-end gap-2">
+    <div
+      class="pointer-events-none fixed bottom-10 right-4 z-[1100] flex flex-col items-end gap-2"
+    >
       <transition-group
         enter-active-class="transition duration-200"
         enter-from-class="translate-y-2 opacity-0"
@@ -10,10 +12,14 @@
         <div
           v-for="item in store.toasts"
           :key="item.id"
-          class="rounded-md border px-3 py-2 text-[12px] shadow-lg backdrop-blur"
-          :class="item.kind === 'error'
-            ? 'border-danger/60 bg-danger/15 text-danger'
-            : (item.kind === 'success' ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300' : 'border-edge bg-panel-2/95 text-ink')"
+          class="rounded-[3px] border px-3 py-2 text-[12px] shadow-lg backdrop-blur"
+          :class="
+            item.kind === 'error'
+              ? 'border-danger/60 bg-danger/15 text-danger'
+              : item.kind === 'success'
+                ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
+                : 'border-edge bg-panel-2/95 text-ink'
+          "
         >
           {{ item.text }}
         </div>

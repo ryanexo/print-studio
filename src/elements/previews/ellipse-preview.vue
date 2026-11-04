@@ -18,11 +18,16 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import type { ElementNode } from '@/core/types'
+
 import { isNoColor } from '@/core/render/color'
 import { dashArrayFor } from '@/core/render/dash'
-import { computed } from 'vue'
-import { insetForStroke, strokeDashCss, type ShapeProps } from '../shared/shape-props'
+
+import type { ShapeProps } from '../shared/shape-props'
+
+import { insetForStroke, strokeDashCss } from '../shared/shape-props'
 
 const props = defineProps<{
   node: ElementNode
@@ -31,9 +36,15 @@ const props = defineProps<{
 
 const shape = computed(() => props.node.props as unknown as ShapeProps)
 const inset = computed(() => insetForStroke(shape.value))
-const fillColor = computed(() => (isNoColor(shape.value.fill) ? 'none' : shape.value.fill))
-const strokeColor = computed(() => (isNoColor(shape.value.stroke) ? 'none' : shape.value.stroke))
-const strokeWidth = computed(() => (strokeColor.value === 'none' ? 0 : (shape.value.strokeWidth ?? 0)))
+const fillColor = computed(() =>
+  isNoColor(shape.value.fill) ? 'none' : shape.value.fill,
+)
+const strokeColor = computed(() =>
+  isNoColor(shape.value.stroke) ? 'none' : shape.value.stroke,
+)
+const strokeWidth = computed(() =>
+  strokeColor.value === 'none' ? 0 : (shape.value.strokeWidth ?? 0),
+)
 const dashCss = computed(() => {
   const pattern = dashArrayFor(shape.value.dash)
   return pattern.length === 0 ? undefined : strokeDashCss(shape.value)

@@ -4,8 +4,12 @@
       class="fixed inset-0 z-[1060] flex items-center justify-center bg-black/50"
       @pointerdown.self="emit('close')"
     >
-      <div class="flex h-[520px] w-[720px] flex-col overflow-hidden rounded-lg border border-edge bg-panel shadow-2xl">
-        <div class="flex h-10 shrink-0 items-center gap-2 border-b border-edge px-3">
+      <div
+        class="flex h-[520px] w-[720px] flex-col overflow-hidden rounded-[3px] border border-edge bg-panel shadow-2xl"
+      >
+        <div
+          class="flex h-10 shrink-0 items-center gap-2 border-b border-edge px-3"
+        >
           <icon name="link" class="h-4 w-4 text-accent" />
           <span class="text-[12px] text-ink">{{ title ?? '数据绑定' }}</span>
           <div class="flex-1"></div>
@@ -16,24 +20,39 @@
 
         <div class="flex min-h-0 flex-1">
           <!-- 第一层：选择数据源 -->
-          <div class="flex w-[190px] shrink-0 flex-col border-r border-edge bg-panel-2">
-            <div class="px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide text-ink-dim">1 · 数据源</div>
+          <div
+            class="flex w-[190px] shrink-0 flex-col border-r border-edge bg-panel-2"
+          >
+            <div
+              class="px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide text-ink-dim"
+            >
+              1 · 数据源
+            </div>
             <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
               <button
                 v-for="source in sources"
                 :key="source.key"
                 type="button"
                 class="mb-1 flex w-full items-center gap-1.5 rounded-sm px-2 py-1.5 text-left text-[11px]"
-                :class="activeSource?.key === source.key ? 'bg-accent/15 text-accent' : 'text-ink hover:bg-panel-3'"
+                :class="
+                  activeSource?.key === source.key
+                    ? 'bg-accent/15 text-accent'
+                    : 'text-ink hover:bg-panel-3'
+                "
                 @click="activeSource = source"
               >
                 <icon name="database" class="h-3.5 w-3.5 shrink-0" />
                 <span class="min-w-0 flex-1">
                   <span class="block truncate">{{ source.label }}</span>
-                  <span class="block truncate text-[10px] text-ink-dim/70">{{ source.key }}</span>
+                  <span class="block truncate text-[10px] text-ink-dim/70">
+                    {{ source.key }}
+                  </span>
                 </span>
               </button>
-              <p v-if="sources.length === 0" class="px-2 py-3 text-[11px] leading-5 text-ink-dim">
+              <p
+                v-if="sources.length === 0"
+                class="px-2 py-3 text-[11px] leading-5 text-ink-dim"
+              >
                 暂无数据源。请先通过菜单「数据 → 数据源管理…」创建。
               </p>
             </div>
@@ -41,8 +60,17 @@
 
           <!-- 第二层：展开字段树 -->
           <div class="flex min-w-0 flex-1 flex-col">
-            <div class="flex items-center gap-2 px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide text-ink-dim">
-              <span>2 · {{ relativeTo ? `「${relativeTo}」元素字段（相对路径）` : '选择字段' }}</span>
+            <div
+              class="flex items-center gap-2 px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide text-ink-dim"
+            >
+              <span>
+                2 ·
+                {{
+                  relativeTo
+                    ? `「${relativeTo}」元素字段（相对路径）`
+                    : '选择字段'
+                }}
+              </span>
             </div>
             <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
               <field-tree
@@ -61,8 +89,13 @@
 
             <!-- 第三层：表达式预览 + 手动输入 -->
             <div class="shrink-0 border-t border-edge px-3 py-2">
-              <div class="mb-1 flex items-center gap-2 text-[10px] text-ink-dim">
-                <span>3 · 绑定表达式（可手动输入，支持格式化 number:2 / currency:¥ / date:yyyy-MM-dd）</span>
+              <div
+                class="mb-1 flex items-center gap-2 text-[10px] text-ink-dim"
+              >
+                <span>
+                  3 · 绑定表达式（可手动输入，支持格式化 number:2 / currency:¥ /
+                  date:yyyy-MM-dd）
+                </span>
               </div>
               <div class="flex items-center gap-2">
                 <input
@@ -73,16 +106,46 @@
                   spellcheck="false"
                 />
                 <template v-if="appendable">
-                  <button type="button" class="picker-btn" title="保留现有内容，把表达式追加到末尾" @click="submit('append')">
-                    <icon name="plus" class="mr-1 inline-block h-3 w-3 align-[-1px]" />追加
+                  <button
+                    type="button"
+                    class="picker-btn"
+                    title="保留现有内容，把表达式追加到末尾"
+                    @click="submit('append')"
+                  >
+                    <icon
+                      name="plus"
+                      class="mr-1 inline-block h-3 w-3 align-[-1px]"
+                    />
+                    追加
                   </button>
-                  <button type="button" class="picker-btn picker-btn-primary" title="用表达式覆盖现有内容" @click="submit('replace')">
-                    <icon name="swap" class="mr-1 inline-block h-3 w-3 align-[-1px]" />替换
+                  <button
+                    type="button"
+                    class="picker-btn picker-btn-primary"
+                    title="用表达式覆盖现有内容"
+                    @click="submit('replace')"
+                  >
+                    <icon
+                      name="swap"
+                      class="mr-1 inline-block h-3 w-3 align-[-1px]"
+                    />
+                    替换
                   </button>
                 </template>
-                <button v-else type="button" class="picker-btn picker-btn-primary" @click="submit('replace')">应用</button>
+                <button
+                  v-else
+                  type="button"
+                  class="picker-btn picker-btn-primary"
+                  @click="submit('replace')"
+                >
+                  应用
+                </button>
               </div>
-              <p v-if="rejectedHint" class="mt-1 text-[10px] leading-4 text-danger">{{ rejectedHint }}</p>
+              <p
+                v-if="rejectedHint"
+                class="mt-1 text-[10px] leading-4 text-danger"
+              >
+                {{ rejectedHint }}
+              </p>
               <!-- 替换二次确认：现有内容将被覆盖，须用户确认后才写入 -->
               <div
                 v-if="confirmingReplace"
@@ -90,10 +153,25 @@
               >
                 <icon name="swap" class="h-3.5 w-3.5 shrink-0 text-danger" />
                 <span class="min-w-0 flex-1 truncate text-[11px] text-ink">
-                  替换将覆盖现有内容：<span class="font-mono text-danger" :title="currentContent">{{ currentContentDisplay }}</span>
+                  替换将覆盖现有内容：
+                  <span class="font-mono text-danger" :title="currentContent">
+                    {{ currentContentDisplay }}
+                  </span>
                 </span>
-                <button type="button" class="picker-btn picker-btn-danger" @click="confirmReplace">确认替换</button>
-                <button type="button" class="picker-btn" @click="confirmingReplace = false">取消</button>
+                <button
+                  type="button"
+                  class="picker-btn picker-btn-danger"
+                  @click="confirmReplace"
+                >
+                  确认替换
+                </button>
+                <button
+                  type="button"
+                  class="picker-btn"
+                  @click="confirmingReplace = false"
+                >
+                  取消
+                </button>
               </div>
               <p class="mt-1 text-[10px] leading-4 text-ink-dim/70">
                 {{ modeHint }}
@@ -107,23 +185,25 @@
 </template>
 
 <script setup lang="ts">
-import type { DataSource, DataSourceField } from '@/core/types'
 import { computed, ref, watch } from 'vue'
+
+import type { DataSource, DataSourceField } from '@/core/types'
+
 import Icon from '../../ui/icon.vue'
 import FieldTree from './field-tree.vue'
 
 const props = defineProps<{
-  sources: DataSource[]
-  /** field：选择标量字段；collection：仅可选数组字段（表格行 / 循环区块集合） */
-  mode?: 'field' | 'collection'
-  /** 相对模式：以该数组路径的元素字段为树根，输出相对路径（表格列绑定用） */
-  relativeTo?: string
-  initialPath?: string
-  title?: string
   /** 追加模式：提供「追加 / 替换」两个动作（内容类属性绑定用）；缺省仅替换 */
   appendable?: boolean
   /** 被绑定属性的现有内容（追加模式下的确认提示用） */
   currentContent?: string
+  initialPath?: string
+  /** field：选择标量字段；collection：仅可选数组字段（表格行 / 循环区块集合） */
+  mode?: 'collection' | 'field'
+  /** 相对模式：以该数组路径的元素字段为树根，输出相对路径（表格列绑定用） */
+  relativeTo?: string
+  sources: DataSource[]
+  title?: string
 }>()
 
 const emit = defineEmits<{
@@ -140,7 +220,9 @@ const rejectedHint = ref('')
 const confirmingReplace = ref(false)
 
 /** 现有内容是否有实际值（非空白） */
-const hasContent = computed(() => Boolean(props.currentContent && props.currentContent.trim().length > 0))
+const hasContent = computed(() =>
+  Boolean(props.currentContent && props.currentContent.trim().length > 0),
+)
 
 /** 确认条里展示的现有内容（过长截断） */
 const currentContentDisplay = computed(() => {
@@ -155,7 +237,9 @@ watch(expression, () => {
 
 /** schema 树中是否含有数组字段（任意层级） */
 function containsArray(fields: DataSourceField[]): boolean {
-  return fields.some(field => field.type === 'array' || containsArray(field.children ?? []))
+  return fields.some(
+    (field) => field.type === 'array' || containsArray(field.children ?? []),
+  )
 }
 
 watch(
@@ -167,9 +251,10 @@ watch(
     }
     if (!sources.includes(activeSource.value as DataSource)) {
       // 集合模式优先落在含数组字段的数据源，避免打开即"全场不可点"
-      const preferred = props.mode === 'collection'
-        ? sources.find(source => containsArray(source.schema))
-        : undefined
+      const preferred =
+        props.mode === 'collection'
+          ? sources.find((source) => containsArray(source.schema))
+          : undefined
       activeSource.value = preferred ?? sources[0]
     }
   },
@@ -207,7 +292,9 @@ const treeFields = computed<DataSourceField[]>(() => {
 })
 
 /** 树根前缀 = 数据源键（相对模式下根为循环元素字段，无前缀） */
-const treePrefix = computed(() => (relativeFields.value ? '' : activeSource.value?.key ?? ''))
+const treePrefix = computed(() =>
+  relativeFields.value ? '' : (activeSource.value?.key ?? ''),
+)
 
 /** schema 根部仅一个数组字段 → 该数组即数据源本身（路径 = 数据源键，字段名不参与路径） */
 const isTransparentRoot = computed(() => {
@@ -289,12 +376,15 @@ function confirmReplace(): void {
   emit('apply', value, 'replace')
 }
 
-function findFieldByPath(fields: DataSourceField[], path: string): DataSourceField | undefined {
+function findFieldByPath(
+  fields: DataSourceField[],
+  path: string,
+): DataSourceField | undefined {
   const segments = path.split('.')
   let current = fields
   let found: DataSourceField | undefined
   for (const segment of segments) {
-    found = current.find(field => field.name === segment)
+    found = current.find((field) => field.name === segment)
     if (!found) {
       return undefined
     }

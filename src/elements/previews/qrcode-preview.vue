@@ -1,13 +1,21 @@
 <template>
-  <div class="flex h-full w-full items-center justify-center overflow-hidden" :style="{ background: bgColor }">
-    <canvas ref="canvasRef" :style="{ width: `${sizePx}px`, height: `${sizePx}px` }"></canvas>
+  <div
+    class="flex h-full w-full items-center justify-center overflow-hidden"
+    :style="{ background: bgColor }"
+  >
+    <canvas
+      ref="canvasRef"
+      :style="{ width: `${sizePx}px`, height: `${sizePx}px` }"
+    ></canvas>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { ElementNode } from '@/core/types'
-import { renderQrCanvas } from '@/core/render/qrcode'
 import { computed, onMounted, ref, watchEffect } from 'vue'
+
+import type { ElementNode } from '@/core/types'
+
+import { renderQrCanvas } from '@/core/render/qrcode'
 
 const props = defineProps<{
   node: ElementNode
@@ -15,21 +23,28 @@ const props = defineProps<{
 }>()
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
-const sizePx = computed(() => Math.max(8, Math.min(props.node.width, props.node.height) * props.pxPerMm))
-const bgColor = computed(() => String(props.node.props.background ?? 'transparent') || 'transparent')
+const sizePx = computed(() =>
+  Math.max(8, Math.min(props.node.width, props.node.height) * props.pxPerMm),
+)
+const bgColor = computed(
+  () => String(props.node.props.background ?? 'transparent') || 'transparent',
+)
 
 function render() {
   const canvas = canvasRef.value
   if (!canvas) {
     return
   }
-  const rendered = renderQrCanvas({
-    value: String(props.node.props.value ?? ''),
-    level: (props.node.props.level as 'L' | 'M' | 'Q' | 'H') ?? 'M',
-    color: String(props.node.props.color ?? '#111111'),
-    background: String(props.node.props.background ?? '#ffffff'),
-    margin: Number(props.node.props.margin ?? 1),
-  }, sizePx.value)
+  const rendered = renderQrCanvas(
+    {
+      background: String(props.node.props.background ?? '#ffffff'),
+      color: String(props.node.props.color ?? '#111111'),
+      level: (props.node.props.level as 'H' | 'L' | 'M' | 'Q') ?? 'M',
+      margin: Number(props.node.props.margin ?? 1),
+      value: String(props.node.props.value ?? ''),
+    },
+    sizePx.value,
+  )
   if (rendered) {
     canvas.width = rendered.width
     canvas.height = rendered.height

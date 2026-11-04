@@ -1,6 +1,8 @@
 <template>
   <div v-if="fieldVisible" class="flex items-start gap-2 py-0.5">
-    <label class="w-[68px] shrink-0 pt-1 text-right text-[11px] leading-5 text-ink-dim">
+    <label
+      class="w-[68px] shrink-0 pt-1 text-right text-[11px] leading-5 text-ink-dim"
+    >
       {{ field.label }}
     </label>
     <div class="flex min-w-0 flex-1 items-start gap-1">
@@ -57,10 +59,19 @@
           :rows-bound="Boolean(node.bindings?.rows)"
           @commit="$emit('commit')"
         />
-        <p v-if="bindingHint" class="mt-0.5 truncate font-mono text-[10px] leading-4 text-accent/90" :title="bindingHint">
+        <p
+          v-if="bindingHint"
+          class="mt-0.5 truncate font-mono text-[10px] leading-4 text-accent/90"
+          :title="bindingHint"
+        >
           {{ bindingHint }}
         </p>
-        <p v-if="field.help" class="mt-0.5 text-[10px] leading-4 text-ink-dim/70">{{ field.help }}</p>
+        <p
+          v-if="field.help"
+          class="mt-0.5 text-[10px] leading-4 text-ink-dim/70"
+        >
+          {{ field.help }}
+        </p>
       </div>
       <button
         v-if="field.bindable"
@@ -89,11 +100,20 @@
 </template>
 
 <script setup lang="ts">
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { containsExpression } from '@/core/data-context'
-import type { ElementNode, InspectorField } from '@/core/types'
-import { useEditorStore } from '@/designer/stores/editor-store'
 import { computed, ref } from 'vue'
+
+import type { ElementNode, InspectorField } from '@/core/types'
+
+import { containsExpression } from '@/core/data-context'
+import {
+  pointsAabb,
+  scalePointsAboutAnchor,
+  translatePoints,
+} from '@/core/geometry'
+import { round } from '@/core/units'
+import { useEditorStore } from '@/designer/stores/editor-store'
+
+import Icon from '../../ui/icon.vue'
 import BindingPicker from '../binding/binding-picker.vue'
 import FieldBoolean from '../fields/field-boolean.vue'
 import FieldColor from '../fields/field-color.vue'
@@ -102,7 +122,6 @@ import FieldNumber from '../fields/field-number.vue'
 import FieldSelect from '../fields/field-select.vue'
 import FieldString from '../fields/field-string.vue'
 import FieldTable from '../fields/field-table.vue'
-import Icon from '../../ui/icon.vue'
 
 const props = defineProps<{
   field: InspectorField
@@ -125,14 +144,20 @@ const fieldVisible = computed(() => {
 
 /** 表格行绑定存在 node.bindings.rows，其余绑定以内嵌表达式形式写在字符串属性里 */
 const isBound = computed(() => {
-  if (props.field.type === 'table' && (props.field.tableMode ?? 'rows') === 'rows') {
+  if (
+    props.field.type === 'table' &&
+    (props.field.tableMode ?? 'rows') === 'rows'
+  ) {
     return Boolean(props.node.bindings?.rows)
   }
   return containsExpression(props.node.props[props.field.key])
 })
 
 const currentBindingPath = computed(() => {
-  if (props.field.type === 'table' && (props.field.tableMode ?? 'rows') === 'rows') {
+  if (
+    props.field.type === 'table' &&
+    (props.field.tableMode ?? 'rows') === 'rows'
+  ) {
     return props.node.bindings?.rows ?? ''
   }
   const value = props.node.props[props.field.key]
@@ -146,7 +171,9 @@ const currentBindingPath = computed(() => {
 })
 
 /** 内容类属性（文本 / 编码内容）：绑定表达式可以追加到现有内容，而非覆盖 */
-const isContentField = computed(() => props.field.type === 'string' || props.field.type === 'textarea')
+const isContentField = computed(
+  () => props.field.type === 'string' || props.field.type === 'textarea',
+)
 
 const contentFieldValue = computed(() => {
   const value = props.node.props[props.field.key]
@@ -154,17 +181,28 @@ const contentFieldValue = computed(() => {
 })
 
 const bindingHint = computed(() => {
-  if (props.field.type === 'table' && (props.field.tableMode ?? 'rows') === 'rows') {
-    return props.node.bindings?.rows ? `行数据 ← ${props.node.bindings.rows}` : ''
+  if (
+    props.field.type === 'table' &&
+    (props.field.tableMode ?? 'rows') === 'rows'
+  ) {
+    return props.node.bindings?.rows
+      ? `行数据 ← ${props.node.bindings.rows}`
+      : ''
   }
   return isBound.value ? currentBindingPath.value : ''
 })
 
 /** 应用绑定：结构化写 bindings.rows；内容类属性按「追加 / 替换」写入 {{ 路径 }} 表达式 */
-function applyBinding(path: string, mode: 'append' | 'replace' = 'replace'): void {
+function applyBinding(
+  path: string,
+  mode: 'append' | 'replace' = 'replace',
+): void {
   pickerOpen.value = false
-  if (props.field.type === 'table' && (props.field.tableMode ?? 'rows') === 'rows') {
-    props.node.bindings = { ...(props.node.bindings ?? {}), rows: path }
+  if (
+    props.field.type === 'table' &&
+    (props.field.tableMode ?? 'rows') === 'rows'
+  ) {
+    props.node.bindings = { ...props.node.bindings, rows: path }
     emit('commit')
     return
   }
@@ -172,15 +210,60 @@ function applyBinding(path: string, mode: 'append' | 'replace' = 'replace'): voi
   const currentText = typeof current === 'string' ? current : ''
   if (mode === 'append' && currentText) {
     props.node.props[props.field.key] = `${currentText}{{ ${path} }}`
-  }
-  else {
+  } else {
     props.node.props[props.field.key] = `{{ ${path} }}`
   }
   emit('commit')
 }
 
-/** ElementNode 顶层公共字段（变换属性）直接读写节点，其余读写 props */
-const TRANSFORM_KEYS = new Set(['x', 'y', 'width', 'height', 'rotation', 'opacity', 'name'])
+/**
+ * ElementNode 顶层公共字段（变换属性）直接读写节点，其余读写 props。
+ * 点驱动元素（node.points）：x/y/width/height 是顶点的派生包围盒，
+ * 数值编辑经 translatePoints / scalePointsAboutAnchor 同步顶点，保持几何不变式。
+ */
+const TRANSFORM_KEYS = new Set([
+  'height',
+  'name',
+  'opacity',
+  'rotation',
+  'width',
+  'x',
+  'y',
+])
+
+/** 点驱动元素改包围盒几何时同步顶点：x/y 平移、宽高以左上角为锚缩放 */
+function applyTransformValue(key: string, value: number): void {
+  const node = props.node
+  if (!Array.isArray(node.points) || node.points.length === 0) {
+    ;(node as unknown as Record<string, unknown>)[key] = value
+    return
+  }
+  if (key === 'x' || key === 'y') {
+    const delta = key === 'x' ? value - node.x : value - node.y
+    node.points = translatePoints(
+      node.points,
+      key === 'x' ? delta : 0,
+      key === 'y' ? delta : 0,
+    )
+    const aabb = pointsAabb(node.points)
+    node.x = round(aabb.x)
+    node.y = round(aabb.y)
+    return
+  }
+  if (key === 'width' || key === 'height') {
+    const anchor = { x: node.x, y: node.y }
+    const sx = key === 'width' && node.width > 0 ? value / node.width : 1
+    const sy = key === 'height' && node.height > 0 ? value / node.height : 1
+    node.points = scalePointsAboutAnchor(node.points, anchor, sx, sy)
+    const aabb = pointsAabb(node.points)
+    node.x = round(aabb.x)
+    node.y = round(aabb.y)
+    node.width = round(aabb.width)
+    node.height = round(aabb.height)
+    return
+  }
+  ;(node as unknown as Record<string, unknown>)[key] = value
+}
 
 /**
  * 属性面板是 Schema 驱动的：字段类型在编译期未知，绑定值以 any 中转，
@@ -195,6 +278,10 @@ const boundValue = computed<any>({
   },
   set(value) {
     if (TRANSFORM_KEYS.has(props.field.key)) {
+      if (typeof value === 'number') {
+        applyTransformValue(props.field.key, value)
+        return
+      }
       ;(props.node as any)[props.field.key] = value
       return
     }

@@ -12,43 +12,47 @@
  * - getSelection() 显式暴露"当前选中元素"的全局读取门面（ids/nodes/bounds/primary）。
  */
 
-import { getEventBus, type DesignerEventMap, type TypedEventBus } from '@/core/events'
-import { elementRegistry } from '@/core/element-registry'
-import type { ElementNode } from '@/core/types'
-import type { Rect } from '@/core/geometry'
-import { parserRegistry } from '@/parser'
-import { CommandRegistry } from '@/designer/commands/command-registry'
-import type { EditorStore } from '@/designer/events/store-event-bindings'
-import { PluginManager } from '@/designer/plugins/plugin-manager'
-import { installBuiltinPlugins } from '@/designer/plugins/builtins'
-import { useEditorStore } from '@/designer/stores/editor-store'
 import type { App, InjectionKey } from 'vue'
+
 import { inject } from 'vue'
 
+import type { DesignerEventMap, TypedEventBus } from '@/core/events'
+import type { Rect } from '@/core/geometry'
+import type { ElementNode } from '@/core/types'
+import type { EditorStore } from '@/designer/events/store-event-bindings'
+
+import { elementRegistry } from '@/core/element-registry'
+import { getEventBus } from '@/core/events'
+import { CommandRegistry } from '@/designer/commands/command-registry'
+import { installBuiltinPlugins } from '@/designer/plugins/builtins'
+import { PluginManager } from '@/designer/plugins/plugin-manager'
+import { useEditorStore } from '@/designer/stores/editor-store'
+import { parserRegistry } from '@/parser'
+
 export interface SelectionSnapshot {
+  /** 选区联合包围盒（页面坐标系），无选中时为 null */
+  bounds: null | Rect
   ids: string[]
   nodes: ElementNode[]
-  /** 选区联合包围盒（页面坐标系），无选中时为 null */
-  bounds: Rect | null
   /** 主选中元素（多选时为第一个），无选中时为 null */
   primary: ElementNode | null
 }
 
 export interface EditorContext {
-  /** 全局事件总线（强类型，支持 '*' 通配） */
-  readonly events: TypedEventBus<DesignerEventMap>
   /** 命令注册表（快捷键 / 菜单 / 编程调用的统一分发层） */
   readonly commands: CommandRegistry
-  /** 插件管理器（插件式扩展的安装与卸载） */
-  readonly plugins: PluginManager
   /** 元素注册中心（复用既有单例） */
   readonly elements: typeof elementRegistry
-  /** 解析器注册中心（复用既有单例） */
-  readonly parsers: typeof parserRegistry
-  /** 惰性获取编辑器 store（state 的唯一权威来源） */
-  store(): EditorStore
+  /** 全局事件总线（强类型，支持 '*' 通配） */
+  readonly events: TypedEventBus<DesignerEventMap>
   /** 当前选中集快照（响应式数据的当前值，供扩展读取） */
   getSelection(): SelectionSnapshot
+  /** 解析器注册中心（复用既有单例） */
+  readonly parsers: typeof parserRegistry
+  /** 插件管理器（插件式扩展的安装与卸载） */
+  readonly plugins: PluginManager
+  /** 惰性获取编辑器 store（state 的唯一权威来源） */
+  store(): EditorStore
 }
 
 let singleton: EditorContext | null = null
@@ -63,22 +67,22 @@ export function getEditorContext(): EditorContext {
   const events = getEventBus()
   // 注册表 / 管理器经惰性 thunk 反向引用 ctx：run(ctx) 与 setup(ctx) 收到完整上下文
   const ctx: EditorContext = {
-    events,
     commands: new CommandRegistry(() => ctx, events),
-    plugins: new PluginManager(() => ctx, events),
     elements: elementRegistry,
-    parsers: parserRegistry,
-    store: () => useEditorStore(),
+    events,
     getSelection: () => {
       const editor = useEditorStore()
       const nodes = editor.selectedNodes
       return {
+        bounds: editor.selectionBounds,
         ids: [...editor.selectionIds],
         nodes,
-        bounds: editor.selectionBounds,
         primary: nodes[0] ?? null,
       }
     },
+    parsers: parserRegistry,
+    plugins: new PluginManager(() => ctx, events),
+    store: () => useEditorStore(),
   }
   singleton = ctx
   return ctx

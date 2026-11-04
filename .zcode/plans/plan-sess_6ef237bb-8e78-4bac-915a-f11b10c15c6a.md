@@ -43,7 +43,7 @@
 ## 文件清单
 
 | 文件 | 改动 |
-|---|---|
+| --- | --- |
 | `src/designer/components/bars/menu-bar.vue` | 修复关闭逻辑 + Esc |
 | `src/designer/stores/editor-store.ts` | `STAGE_MARGIN_MM`、`pagesBoundsMm`、`guidesLocked`、DialogState 扩展 |
 | `src/core/events.ts` | `DesignerSettings`/`DesignerDialogName`/`DesignerDialogState` 同步 |

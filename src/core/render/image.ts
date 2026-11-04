@@ -20,7 +20,7 @@ export function loadImageElement(src: string): Promise<HTMLImageElement> {
 }
 
 /** 判断 dataURL 的图片格式（jsPDF 只直接支持 PNG / JPEG） */
-export function dataUrlFormat(src: string): 'PNG' | 'JPEG' | null {
+export function dataUrlFormat(src: string): 'JPEG' | 'PNG' | null {
   const match = /^data:image\/(png|jpe?g)/i.exec(src)
   if (!match) {
     return null
@@ -33,7 +33,7 @@ export function dataUrlFormat(src: string): 'PNG' | 'JPEG' | null {
  * 其余（webp / svg / http）统一经 canvas 转为 JPEG（有透明通道则转 PNG）。
  * 失败返回 null，调用方绘制占位框。
  */
-export async function imageToDataUrl(src: string): Promise<string | null> {
+export async function imageToDataUrl(src: string): Promise<null | string> {
   if (/^data:image\/(png|jpe?g)/i.test(src)) {
     return src
   }
@@ -49,13 +49,16 @@ export async function imageToDataUrl(src: string): Promise<string | null> {
     ctx.drawImage(image, 0, 0)
     const hasAlpha = detectAlpha(ctx, canvas.width, canvas.height)
     return canvas.toDataURL(hasAlpha ? 'image/png' : 'image/jpeg', 0.92)
-  }
-  catch {
+  } catch {
     return null
   }
 }
 
-function detectAlpha(ctx: CanvasRenderingContext2D, width: number, height: number): boolean {
+function detectAlpha(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+): boolean {
   // 采样检测透明像素，避免大图全量扫描
   const step = Math.max(1, Math.floor(Math.min(width, height) / 64))
   const data = ctx.getImageData(0, 0, width, height).data
