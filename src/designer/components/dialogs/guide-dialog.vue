@@ -21,21 +21,46 @@
           </button>
         </div>
 
-        <!-- 表单区：s-form schema 驱动（方向 + 位置），修改经「应用」写回 -->
-        <div class="px-4 py-3">
-          <s-form
-            ref="formRef"
-            v-model="values"
-            :schema="schema"
-            :form-props="formProps"
-          />
+        <div class="flex flex-col gap-2.5 px-4 py-3">
+          <label class="flex items-center gap-2 text-[11px]">
+            <span class="w-14 text-right text-ink-dim">方向</span>
+            <select
+              v-model="form.orientation"
+              class="field-input"
+              :disabled="!!editingGuide"
+            >
+              <option value="horizontal">水平参考线</option>
+              <option value="vertical">垂直参考线</option>
+            </select>
+          </label>
+          <label
+            class="flex items-center gap-2 text-[11px]"
+            @keydown.enter="apply"
+          >
+            <span class="w-14 text-right text-ink-dim">位置</span>
+            <input
+              v-model.number="form.position"
+              type="number"
+              :min="0"
+              :max="maxExtent"
+              step="0.5"
+              class="field-input"
+              autofocus
+            />
+            <span class="text-ink-dim">mm</span>
+          </label>
           <span class="text-[10px] text-ink-dim/60">
-            距页面{{ positionHintSide }}边缘的距离（0 - {{ maxExtent }} mm）
+            距页面{{
+              form.orientation === 'horizontal' ? '上' : '左'
+            }}边缘的距离（0 - {{ maxExtent }} mm）
           </span>
         </div>
 
         <div class="flex justify-end gap-2 border-t border-edge px-4 py-3">
-          <button-group :actions="footerActions" @click="onFooterClick" />
+          <button class="dialog-btn" @click="store.closeDialog()">取消</button>
+          <button class="dialog-btn dialog-btn-primary" @click="apply">
+            {{ editingGuide ? '应用' : '添加' }}
+          </button>
         </div>
       </div>
     </div>
@@ -43,41 +68,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, reactive, watch } from 'vue'
 
-import type {
-  ActionProps,
-  ButtonGroupClickContext,
-} from '@/components/button-group'
-import type { SFormInstance, SFormSchema, SFormValues } from '@/components/s-form'
 import type { Guide } from '@/core/types'
 
-import { ButtonGroup } from '@/components/button-group'
-import { SForm } from '@/components/s-form'
 import { useEditorStore } from '@/designer/stores/editor-store'
 
 import Icon from '../../ui/icon.vue'
 
 const store = useEditorStore()
 
-/**
- * 表单值：orientation 决定位置上限（见 maxExtent），
- * position 经「应用」clamp 后写回文档。
- */
-const values = ref<SFormValues>({
-  orientation: 'horizontal',
+const form = reactive({
+  orientation: 'horizontal' as Guide['orientation'],
   position: 0,
 })
-
-const formProps = {
-  colon: false,
-  labelAlign: 'right' as const,
-  labelWidth: 56,
-  requiredMark: false,
-  showErrorMessage: false,
-}
-
-const formRef = ref<null | SFormInstance>(null)
 
 const editingGuide = computed(() => {
   const { guideId, pageId } = store.activeDialog
@@ -102,78 +106,27 @@ const maxExtent = computed(() => {
   if (!page) {
     return 0
   }
-  return values.value.orientation === 'horizontal' ? page.height : page.width
+  return form.orientation === 'horizontal' ? page.height : page.width
 })
-
-const positionHintSide = computed(() => {
-  return values.value.orientation === 'horizontal' ? '上' : '左'
-})
-
-/** schema 随编辑状态（方向锁定）与页面尺寸（位置上限）响应 */
-const schema = computed<SFormSchema>(() => [
-  {
-    field: 'orientation',
-    label: '方向',
-    props: {
-      disabled: Boolean(editingGuide.value),
-      options: [
-        { label: '水平参考线', value: 'horizontal' },
-        { label: '垂直参考线', value: 'vertical' },
-      ],
-    },
-    type: 'select',
-  },
-  {
-    field: 'position',
-    label: '位置',
-    props: {
-      max: maxExtent.value,
-      min: 0,
-      onEnter: apply,
-      step: 0.5,
-      suffix: 'mm',
-      theme: 'normal',
-    },
-    type: 'inputNumber',
-  },
-])
 
 watch(
   () => store.activeDialog.name,
-  async (name) => {
+  (name) => {
     if (name !== 'guide') {
       return
     }
     const guide = editingGuide.value
     if (guide) {
-      values.value = {
-        orientation: guide.orientation,
-        position: guide.position,
-      }
+      form.orientation = guide.orientation
+      form.position = guide.position
     } else {
+      form.orientation = 'horizontal'
       // 默认放在页面中部（0.5mm 对齐）
-      const page = targetPage.value
-      const extent = page ? page.height : 0
-      values.value = {
-        orientation: 'horizontal',
-        position: Math.round((extent / 2) * 2) / 2,
-      }
+      form.position = Math.round((maxExtent.value / 2) * 2) / 2
     }
-    await nextTick()
-    focusPositionInput()
   },
   { immediate: true },
 )
-
-/** 打开即聚焦位置输入框（对齐原原生 autofocus 体验） */
-function focusPositionInput(): void {
-  const positionInput = formRef.value?.getFieldRef('position') as
-    | undefined
-    | { focus?: () => void }
-  if (positionInput?.focus) {
-    positionInput.focus()
-  }
-}
 
 function apply(): void {
   const page = targetPage.value
@@ -181,37 +134,50 @@ function apply(): void {
     store.closeDialog()
     return
   }
-  const orientation = values.value.orientation as Guide['orientation']
-  const extent = orientation === 'horizontal' ? page.height : page.width
-  const position = Math.min(
-    extent,
-    Math.max(0, Number(values.value.position) || 0),
-  )
+  const extent = form.orientation === 'horizontal' ? page.height : page.width
+  const position = Math.min(extent, Math.max(0, Number(form.position) || 0))
   const guide = editingGuide.value
   if (guide) {
     store.moveGuide(page.id, guide.id, position)
   } else {
-    store.addGuide(page.id, orientation, position)
+    store.addGuide(page.id, form.orientation, position)
   }
   store.pushHistory()
   store.closeDialog()
 }
-
-const footerActions = computed<ActionProps[]>(() => [
-  { id: 'cancel', text: '取消', theme: 'default', variant: 'outline' },
-  {
-    id: 'apply',
-    text: editingGuide.value ? '应用' : '添加',
-    theme: 'primary',
-    variant: 'base',
-  },
-])
-
-function onFooterClick(context: ButtonGroupClickContext): void {
-  if (context.id === 'cancel') {
-    store.closeDialog()
-  } else if (context.id === 'apply') {
-    apply()
-  }
-}
 </script>
+
+<style scoped>
+.field-input {
+  width: 100%;
+  border-radius: 3px;
+  border: 1px solid var(--color-edge);
+  background: var(--color-panel-3);
+  padding: 4px 8px;
+  color: var(--color-ink);
+  outline: none;
+}
+
+.field-input:focus {
+  border-color: var(--color-accent);
+}
+
+.dialog-btn {
+  border-radius: 4px;
+  border: 1px solid var(--color-edge);
+  background: var(--color-panel-3);
+  padding: 4px 14px;
+  font-size: 12px;
+  color: var(--color-ink);
+}
+
+.dialog-btn:hover {
+  border-color: var(--color-accent);
+}
+
+.dialog-btn-primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #fff;
+}
+</style>
