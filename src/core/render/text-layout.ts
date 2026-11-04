@@ -23,23 +23,29 @@ export const FONT_FAMILIES = [
 const LATIN_ONLY = /^[\t\n\r\x20-\x7E\u00A0-\u00FF]*$/
 
 /** 需要系统字体（必然非拉丁内置字体）的字族 */
-const CJK_FAMILIES = new Set(['Microsoft YaHei', 'SimSun', 'SimHei', 'KaiTi', 'FangSong'])
+const CJK_FAMILIES = new Set([
+  'FangSong',
+  'KaiTi',
+  'Microsoft YaHei',
+  'SimHei',
+  'SimSun',
+])
 
 /** jsPDF 内置字体映射 */
 export const PDF_BUILTIN_FONT: Record<string, string> = {
-  'Arial': 'helvetica',
-  'sans-serif': 'helvetica',
-  'Times New Roman': 'times',
-  'serif': 'times',
+  Arial: 'helvetica',
   'Courier New': 'courier',
-  'monospace': 'courier',
+  monospace: 'courier',
+  'sans-serif': 'helvetica',
+  serif: 'times',
+  'Times New Roman': 'times',
 }
 
 export interface TextStyleLike {
   fontFamily: string
   fontSize: number
-  fontWeight: string | number
   fontStyle?: string
+  fontWeight: number | string
   letterSpacing?: number
 }
 
@@ -53,7 +59,10 @@ export function isCjkFamily(family: string): boolean {
 
 /** 构建 Canvas 测量用的 font 简写（sizePx 为 CSS 像素） */
 export function buildFontCss(style: TextStyleLike, sizePx: number): string {
-  const weight = typeof style.fontWeight === 'number' ? String(style.fontWeight) : (style.fontWeight || '400')
+  const weight =
+    typeof style.fontWeight === 'number'
+      ? String(style.fontWeight)
+      : style.fontWeight || '400'
   const fontStyle = style.fontStyle === 'italic' ? 'italic ' : ''
   return `${fontStyle}${weight} ${sizePx}px "${style.fontFamily}"`.trim()
 }
@@ -70,7 +79,11 @@ function getMeasureContext(): CanvasRenderingContext2D {
   return measureContext as CanvasRenderingContext2D
 }
 
-export function measureTextWidth(text: string, fontCss: string, letterSpacingPx: number): number {
+export function measureTextWidth(
+  text: string,
+  fontCss: string,
+  letterSpacingPx: number,
+): number {
   const ctx = getMeasureContext()
   ctx.font = fontCss
   const base = ctx.measureText(text).width
@@ -92,7 +105,8 @@ export function wrapTextLines(
 ): string[] {
   const ctx = getMeasureContext()
   ctx.font = fontCss
-  const widthOf = (value: string) => measureTextWidth(value, fontCss, letterSpacingPx)
+  const widthOf = (value: string) =>
+    measureTextWidth(value, fontCss, letterSpacingPx)
   const result: string[] = []
 
   for (const rawLine of text.split('\n')) {
@@ -110,14 +124,17 @@ export function wrapTextLines(
       const candidate = line + token
       if (widthOf(candidate) <= maxWidthPx || line === '') {
         // 单个超长 token 需要按字符硬拆
-        if (line === '' && widthOf(token) > maxWidthPx && token.trim().length > 1) {
+        if (
+          line === '' &&
+          widthOf(token) > maxWidthPx &&
+          token.trim().length > 1
+        ) {
           let piece = ''
           for (const ch of token) {
             if (widthOf(piece + ch) > maxWidthPx && piece !== '') {
               result.push(piece)
               piece = ch
-            }
-            else {
+            } else {
               piece += ch
             }
           }
@@ -125,8 +142,7 @@ export function wrapTextLines(
           continue
         }
         line = candidate
-      }
-      else {
+      } else {
         result.push(line.replace(/\s+$/, ''))
         line = token.replace(/^\s+/, '')
       }

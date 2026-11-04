@@ -13,8 +13,9 @@
 </template>
 
 <script setup lang="ts">
-import { ICON_PATHS } from './icons'
 import { computed } from 'vue'
+
+import { ICON_PATHS } from './icons'
 
 const props = defineProps<{
   name: string

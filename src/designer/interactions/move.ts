@@ -4,15 +4,26 @@
  */
 
 import type { Rect } from '@/core/geometry'
-import { rotatedAabb, unionRects } from '@/core/geometry'
-import { contentMmFromClient } from '@/designer/services/stage-service'
-import { startPointerDrag, type DragSession } from '@/core/pointer-drag'
-import { round } from '@/core/units'
+import type { DragSession } from '@/core/pointer-drag'
 import type { PageNode } from '@/core/types'
+
+import {
+  nodeGeometrySnapshot,
+  rotatedAabb,
+  translateNodePatch,
+  unionRects,
+} from '@/core/geometry'
+import { startPointerDrag } from '@/core/pointer-drag'
+import { contentMmFromClient } from '@/designer/services/stage-service'
 import { useEditorStore } from '@/designer/stores/editor-store'
+
 import { computeSnap, snapThresholdMm } from './snap'
 
-export function beginMoveDrag(event: PointerEvent, nodeId: string, page: PageNode): void {
+export function beginMoveDrag(
+  event: PointerEvent,
+  nodeId: string,
+  page: PageNode,
+): void {
   const store = useEditorStore()
   const additive = event.shiftKey
   const alreadySelected = store.selectionIds.includes(nodeId)
@@ -22,62 +33,80 @@ export function beginMoveDrag(event: PointerEvent, nodeId: string, page: PageNod
   }
 
   const target = event.currentTarget as HTMLElement
-  const startContent = contentMmFromClient(event.clientX, event.clientY, store.zoom)
+  const startContent = contentMmFromClient(
+    event.clientX,
+    event.clientY,
+    store.zoom,
+  )
   const startNodes = store.selectedNodes
-    .filter(node => !node.locked)
-    .map(node => ({ id: node.id, x: node.x, y: node.y }))
+    .filter((node) => !node.locked)
+    .map((node) => ({ geometry: nodeGeometrySnapshot(node), id: node.id }))
   if (startNodes.length === 0) {
     return
   }
-  const startBounds = unionRects(startNodes.map(node => {
-    const found = store.getNodeById(node.id)
-    if (!found) {
-      return { x: node.x, y: node.y, width: 0, height: 0 }
-    }
-    return rotatedAabb({ x: node.x, y: node.y, width: found.node.width, height: found.node.height }, found.node.rotation)
-  }))
+  const startBounds = unionRects(
+    startNodes.map((startNode) =>
+      rotatedAabb(
+        {
+          height: startNode.geometry.height,
+          width: startNode.geometry.width,
+          x: startNode.geometry.x,
+          y: startNode.geometry.y,
+        },
+        startNode.geometry.rotation,
+      ),
+    ),
+  )
   if (!startBounds) {
     return
   }
   const thresholdMm = snapThresholdMm(store.zoom)
-  const excludeIds = new Set(startNodes.map(node => node.id))
+  const excludeIds = new Set(startNodes.map((node) => node.id))
 
   startPointerDrag({
-    target,
-    pointerId: event.pointerId,
-    tag: 'move',
-    startPoint: startContent,
-    startClient: { x: event.clientX, y: event.clientY },
-    threshold: 2,
-    onMove(session: DragSession) {
-      const current = contentMmFromClient(session.event.clientX, session.event.clientY, store.zoom)
-      const rawDx = current.x - session.startPoint.x
-      const rawDy = current.y - session.startPoint.y
-      const bounds: Rect = {
-        x: startBounds.x + rawDx,
-        y: startBounds.y + rawDy,
-        width: startBounds.width,
-        height: startBounds.height,
-      }
-      const snap = computeSnap(bounds, page, excludeIds, {
-        threshold: thresholdMm,
-        gridSize: store.settings.gridSize,
-        snapGrid: store.settings.snapToGrid,
-        snapGuides: store.settings.snapToGuides,
-        snapElements: store.settings.snapToElements,
-      })
-      const dx = rawDx + snap.dx
-      const dy = rawDy + snap.dy
-      for (const startNode of startNodes) {
-        store.updateNode(startNode.id, { x: round(startNode.x + dx), y: round(startNode.y + dy) })
-      }
-      store.snapLines = { pageId: page.id, h: snap.hLines, v: snap.vLines }
-    },
     onEnd(_session, moved) {
-      store.snapLines = { pageId: '', h: [], v: [] }
+      store.snapLines = { h: [], pageId: '', v: [] }
       if (moved) {
         store.pushHistory()
       }
     },
+    onMove(session: DragSession) {
+      const current = contentMmFromClient(
+        session.event.clientX,
+        session.event.clientY,
+        store.zoom,
+      )
+      const rawDx = current.x - session.startPoint.x
+      const rawDy = current.y - session.startPoint.y
+      const bounds: Rect = {
+        height: startBounds.height,
+        width: startBounds.width,
+        x: startBounds.x + rawDx,
+        y: startBounds.y + rawDy,
+      }
+      const snap = computeSnap(bounds, page, excludeIds, {
+        gridSize: store.settings.gridSize,
+        snapElements: store.settings.snapToElements,
+        snapGrid: store.settings.snapToGrid,
+        snapGuides: store.settings.snapToGuides,
+        threshold: thresholdMm,
+      })
+      const dx = rawDx + snap.dx
+      const dy = rawDy + snap.dy
+      for (const startNode of startNodes) {
+        // translateNodePatch：点驱动元素连带平移顶点，普通元素平移定界框
+        store.updateNode(
+          startNode.id,
+          translateNodePatch(startNode.geometry, dx, dy),
+        )
+      }
+      store.snapLines = { h: snap.hLines, pageId: page.id, v: snap.vLines }
+    },
+    pointerId: event.pointerId,
+    startClient: { x: event.clientX, y: event.clientY },
+    startPoint: startContent,
+    tag: 'move',
+    target,
+    threshold: 2,
   })
 }

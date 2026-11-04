@@ -19,7 +19,9 @@ export function escapeMultiline(value: unknown): string {
   return escapeHtml(value).replaceAll('\n', '<br />')
 }
 
-export function styleToString(style: Record<string, string | number | undefined>): string {
+export function styleToString(
+  style: Record<string, number | string | undefined>,
+): string {
   const parts: string[] = []
   for (const [key, value] of Object.entries(style)) {
     if (value === undefined || value === null || value === '') {
@@ -34,7 +36,7 @@ export function styleToString(style: Record<string, string | number | undefined>
 }
 
 function kebabCase(key: string): string {
-  return key.replace(/[A-Z]/g, ch => `-${ch.toLowerCase()}`)
+  return key.replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`)
 }
 
 /** 数字转毫米字符串（保留两位小数，去掉多余 0） */

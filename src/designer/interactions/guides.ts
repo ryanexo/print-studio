@@ -3,21 +3,26 @@
  * （从标尺新建参考线由标尺组件调用同一拖拽函数。）
  */
 
-import { contentMmFromClient } from '@/designer/services/stage-service'
+import type { DragSession } from '@/core/pointer-drag'
+import type { Guide, PageNode } from '@/core/types'
+
 import { startPointerDrag } from '@/core/pointer-drag'
 import { clamp } from '@/core/units'
-import type { Guide, PageNode } from '@/core/types'
+import { contentMmFromClient } from '@/designer/services/stage-service'
 import { useEditorStore } from '@/designer/stores/editor-store'
-import type { DragSession } from '@/core/pointer-drag'
 
-export function beginGuideDrag(event: PointerEvent, page: PageNode, guide: Guide): void {
+export function beginGuideDrag(
+  event: PointerEvent,
+  page: PageNode,
+  guide: Guide,
+): void {
   const store = useEditorStore()
   // 参考线锁定时禁止拖动 / 拖出删除 / 拖出新建（标尺入口同样被守卫，见 ruler.vue）
   if (store.settings.guidesLocked) {
     return
   }
   const target = event.currentTarget as HTMLElement
-  const layout = store.pageLayouts.find(item => item.page.id === page.id)
+  const layout = store.pageLayouts.find((item) => item.page.id === page.id)
   if (!layout) {
     return
   }
@@ -27,30 +32,37 @@ export function beginGuideDrag(event: PointerEvent, page: PageNode, guide: Guide
   const pageExtent = isHorizontal ? page.height : page.width
 
   startPointerDrag({
-    target,
-    pointerId: event.pointerId,
-    tag: 'guide',
-    startPoint: contentMmFromClient(event.clientX, event.clientY, zoom),
-    startClient: { x: event.clientX, y: event.clientY },
-    threshold: 1,
-    onMove(session: DragSession) {
-      const current = contentMmFromClient(session.event.clientX, session.event.clientY, zoom)
-      let position = isHorizontal ? current.y - layoutOffset.y : current.x - layoutOffset.x
-      // 按住 Shift 时吸附到标尺刻度（以网格间距近似，同 PS 的 Shift 精确对齐）
-      if (session.event.shiftKey && store.settings.gridSize > 0) {
-        position = Math.round(position / store.settings.gridSize) * store.settings.gridSize
-      }
-      store.moveGuide(page.id, guide.id, position)
-    },
     onEnd() {
-      const moved = page.guides.find(item => item.id === guide.id)
+      const moved = page.guides.find((item) => item.id === guide.id)
       if (moved && (moved.position < 0 || moved.position > pageExtent)) {
         store.removeGuide(page.id, guide.id)
-      }
-      else if (moved) {
+      } else if (moved) {
         store.moveGuide(page.id, guide.id, clamp(moved.position, 0, pageExtent))
       }
       store.pushHistory()
     },
+    onMove(session: DragSession) {
+      const current = contentMmFromClient(
+        session.event.clientX,
+        session.event.clientY,
+        zoom,
+      )
+      let position = isHorizontal
+        ? current.y - layoutOffset.y
+        : current.x - layoutOffset.x
+      // 按住 Shift 时吸附到标尺刻度（以网格间距近似，同 PS 的 Shift 精确对齐）
+      if (session.event.shiftKey && store.settings.gridSize > 0) {
+        position =
+          Math.round(position / store.settings.gridSize) *
+          store.settings.gridSize
+      }
+      store.moveGuide(page.id, guide.id, position)
+    },
+    pointerId: event.pointerId,
+    startClient: { x: event.clientX, y: event.clientY },
+    startPoint: contentMmFromClient(event.clientX, event.clientY, zoom),
+    tag: 'guide',
+    target,
+    threshold: 1,
   })
 }

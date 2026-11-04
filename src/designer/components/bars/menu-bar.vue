@@ -1,67 +1,140 @@
 <template>
-  <div ref="rootRef" class="relative flex h-9 shrink-0 items-center gap-1 border-b border-edge bg-panel px-2">
-    <span class="mr-2 select-none text-[12px] font-semibold tracking-wide text-ink">Print Studio</span>
-    <div v-for="(menu, index) in menus" :key="menu.label" class="relative">
-      <button
-        class="rounded-sm px-2 py-1 text-[12px]"
-        :class="openIndex === index ? 'bg-panel-3 text-ink' : 'text-ink-dim hover:bg-panel-2 hover:text-ink'"
-        @click="toggleMenu(index)"
-        @mouseenter="hoverMenu(index)"
-      >
-        {{ menu.label }}
-      </button>
+  <div
+    ref="rootRef"
+    class="relative flex h-9 shrink-0 items-center gap-1 border-b border-edge bg-app px-2"
+  >
+    <span
+      class="mr-2 shrink-0 select-none text-[12px] font-semibold tracking-wide text-ink"
+    >
+      Print Studio
+    </span>
+    <!-- 菜单区：宽度不足时在此裁剪（clip），右侧文档名保持可见 -->
+    <div
+      class="flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-hidden"
+    >
       <div
-        v-if="openIndex === index"
-        class="absolute left-0 top-full z-50 mt-1 min-w-[190px] rounded-md border border-edge bg-panel-2 py-1 shadow-xl"
+        v-for="(menu, index) in menus"
+        :key="menu.label"
+        class="relative shrink-0"
       >
-        <template v-for="(item, itemIndex) in menu.items" :key="itemIndex">
-          <div v-if="item.type === 'divider'" class="my-1 h-px bg-edge"></div>
-          <button
-            v-else
-            class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px]"
-            :title="item.help"
-            :class="[
-              item.disabled ? 'cursor-default text-ink-dim/40' : (item.danger ? 'text-danger hover:bg-danger/10' : 'text-ink hover:bg-accent/20'),
-            ]"
-            :disabled="item.disabled"
-            @click="onItemClick(item)"
-          >
-            <icon v-if="item.icon" :name="item.icon" class="h-3.5 w-3.5 shrink-0" />
-            <span v-else class="h-3.5 w-3.5 shrink-0"></span>
-            <span class="flex-1">{{ item.label }}</span>
-            <span v-if="item.checked !== undefined" class="text-[10px] text-accent">{{ item.checked ? '✓' : '' }}</span>
-            <span v-else-if="item.shortcut" class="text-[10px] text-ink-dim/60">{{ item.shortcut }}</span>
-          </button>
-        </template>
+        <button
+          :ref="(el) => setMenuBtnEl(index, el)"
+          class="rounded-sm px-2 py-1 text-[12px]"
+          :class="
+            openIndex === index
+              ? 'bg-panel-3 text-ink'
+              : 'text-ink-dim hover:bg-panel-2 hover:text-ink'
+          "
+          @click="toggleMenu(index)"
+          @mouseenter="hoverMenu(index)"
+        >
+          {{ menu.label }}
+        </button>
+        <!-- fixed 定位：脱离外层 overflow-hidden 裁剪上下文，按按钮位置弹出 -->
+        <div
+          v-if="openIndex === index"
+          class="fixed z-50 min-w-[190px] rounded-[3px] border border-edge bg-panel-2 py-1 shadow-xl"
+          :style="menuStyle"
+        >
+          <template v-for="(item, itemIndex) in menu.items" :key="itemIndex">
+            <div v-if="item.type === 'divider'" class="my-1 h-px bg-edge"></div>
+            <button
+              v-else
+              class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px]"
+              :title="item.help"
+              :class="[
+                item.disabled
+                  ? 'cursor-default text-ink-dim/40'
+                  : item.danger
+                    ? 'text-danger hover:bg-danger hover:text-white'
+                    : 'text-ink hover:bg-accent hover:text-white',
+              ]"
+              :disabled="item.disabled"
+              @click="onItemClick(item)"
+            >
+              <icon
+                v-if="item.icon"
+                :name="item.icon"
+                class="h-3.5 w-3.5 shrink-0"
+              />
+              <span v-else class="h-3.5 w-3.5 shrink-0"></span>
+              <span class="flex-1">{{ item.label }}</span>
+              <span
+                v-if="item.checked !== undefined"
+                class="text-[10px] text-accent"
+              >
+                {{ item.checked ? '✓' : '' }}
+              </span>
+              <span
+                v-else-if="item.shortcut"
+                class="text-[10px] text-ink-dim/60"
+              >
+                {{ item.shortcut }}
+              </span>
+            </button>
+          </template>
+        </div>
       </div>
     </div>
 
-    <div class="flex-1"></div>
-    <span class="select-none text-[11px] text-ink-dim/60">{{ store.document.name }}</span>
+    <span class="shrink-0 select-none text-[11px] text-ink-dim/60">
+      {{ store.document.name }}
+    </span>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { ContextMenuItem, MenuItemAction } from '@/designer/ui/menu-types'
-import { useEditorStore } from '@/designer/stores/editor-store'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+
+import type { ContextMenuItem, MenuItemAction } from '@/designer/ui/menu-types'
+
+import { useEditorStore } from '@/designer/stores/editor-store'
+
 import Icon from '../../ui/icon.vue'
 
 defineProps<{
-  menus: { label: string, items: ContextMenuItem[] }[]
+  menus: { items: ContextMenuItem[]; label: string }[]
 }>()
 
 const store = useEditorStore()
 const rootRef = ref<HTMLElement | null>(null)
-const openIndex = ref<number | null>(null)
+const openIndex = ref<null | number>(null)
+const menuBtnEls = ref<HTMLElement[]>([])
+/** 下拉面板 fixed 定位：锚定触发按钮的视口坐标（按钮在 overflow-hidden 裁剪区内，下拉须脱离） */
+const menuStyle = ref<{ left: string; top: string }>({
+  left: '0px',
+  top: '0px',
+})
+
+function setMenuBtnEl(index: number, el: unknown): void {
+  menuBtnEls.value[index] = el as HTMLElement
+}
+
+function syncMenuStyle(index: number): void {
+  const el = menuBtnEls.value[index]
+  if (!el) {
+    return
+  }
+  const rect = el.getBoundingClientRect()
+  menuStyle.value = {
+    left: `${Math.round(rect.left)}px`,
+    top: `${Math.round(rect.bottom) + 4}px`,
+  }
+}
 
 function toggleMenu(index: number): void {
-  openIndex.value = openIndex.value === index ? null : index
+  if (openIndex.value === index) {
+    openIndex.value = null
+    return
+  }
+  openIndex.value = index
+  syncMenuStyle(index)
 }
 
 function hoverMenu(index: number): void {
-  if (openIndex.value !== null) {
+  if (openIndex.value !== null && openIndex.value !== index) {
     openIndex.value = index
+    syncMenuStyle(index)
   }
 }
 

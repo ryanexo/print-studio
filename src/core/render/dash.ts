@@ -6,9 +6,9 @@
 import type { DashStyle } from '../types'
 
 export const DASH_PATTERNS: Record<DashStyle, number[]> = {
-  solid: [],
   dashed: [3, 2],
   dotted: [0.4, 1.6],
+  solid: [],
 }
 
 export function dashArrayFor(style: unknown): number[] {
@@ -20,5 +20,5 @@ export function dashArrayToCss(pattern: number[]): string {
   if (pattern.length === 0) {
     return 'none'
   }
-  return pattern.map(v => `${v}mm`).join(' ')
+  return pattern.map((v) => `${v}mm`).join(' ')
 }

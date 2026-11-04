@@ -1,12 +1,25 @@
 <template>
-  <div class="flex min-h-[160px] flex-1 flex-col overflow-hidden border-t border-edge">
-    <div class="flex items-center justify-between border-b border-edge bg-panel px-3 py-1.5">
-      <span class="text-[10px] font-medium uppercase tracking-wider text-ink-dim">图层</span>
-      <span class="text-[10px] text-ink-dim/70">{{ store.activePage?.name }}</span>
+  <div
+    class="flex min-h-[160px] flex-1 flex-col overflow-hidden border-t border-edge"
+  >
+    <div
+      class="flex items-center justify-between border-b border-edge bg-panel px-3 py-1.5"
+    >
+      <span
+        class="text-[10px] font-medium uppercase tracking-wider text-ink-dim"
+      >
+        图层
+      </span>
+      <span class="text-[10px] text-ink-dim/70">
+        {{ store.activePage?.name }}
+      </span>
     </div>
 
     <!-- 选中图层的快速设置 -->
-    <div v-if="singleSelected" class="flex items-center gap-2 border-b border-edge px-3 py-1.5">
+    <div
+      v-if="singleSelected"
+      class="flex items-center gap-2 border-b border-edge px-3 py-1.5"
+    >
       <span class="shrink-0 text-[11px] text-ink-dim">图层设置</span>
       <input
         type="range"
@@ -16,10 +29,16 @@
         :value="singleSelected.opacity"
         class="h-1 min-w-0 flex-1 accent-[#4f7cff]"
         title="不透明度"
-        @input="singleSelected.opacity = Number(($event.target as HTMLInputElement).value)"
+        @input="
+          singleSelected.opacity = Number(
+            ($event.target as HTMLInputElement).value,
+          )
+        "
         @change="store.pushHistory()"
       />
-      <span class="w-8 shrink-0 text-right text-[10px] text-ink-dim">{{ Math.round(singleSelected.opacity * 100) }}%</span>
+      <span class="w-8 shrink-0 text-right text-[10px] text-ink-dim">
+        {{ Math.round(singleSelected.opacity * 100) }}%
+      </span>
       <button
         type="button"
         class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink"
@@ -30,13 +49,22 @@
       </button>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto" @dragover.prevent @drop="onDrop">
+    <div
+      class="min-h-0 flex-1 overflow-y-auto"
+      @dragover.prevent
+      @drop="onDrop"
+    >
       <div
         v-for="(row, displayIndex) in displayList"
         :key="row.node.id"
         draggable="true"
         class="group flex cursor-pointer items-center gap-1 border-b border-edge/40 px-2 py-1 text-[11px]"
-        :class="[...(store.selectionIds.includes(row.node.id) ? [] : ['hover:bg-panel-2']), ...rowClasses(row.node)]"
+        :class="[
+          ...(store.selectionIds.includes(row.node.id)
+            ? []
+            : ['hover:bg-panel-2']),
+          ...rowClasses(row.node),
+        ]"
         :style="dropIndicatorStyle(displayIndex)"
         @click="onRowClick($event, row.node)"
         @dblclick="startRename(row.node)"
@@ -47,11 +75,17 @@
       >
         <button
           class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:text-ink"
-          :class="{ 'text-ink': row.node.visible, 'text-ink-dim/40': !row.node.visible }"
+          :class="{
+            'text-ink': row.node.visible,
+            'text-ink-dim/40': !row.node.visible,
+          }"
           :title="row.node.visible ? '隐藏' : '显示'"
           @click.stop="store.toggleNodeFlag(row.node.id, 'visible')"
         >
-          <icon :name="row.node.visible ? 'eye' : 'eye-off'" class="mx-auto h-3.5 w-3.5" />
+          <icon
+            :name="row.node.visible ? 'eye' : 'eye-off'"
+            class="mx-auto h-3.5 w-3.5"
+          />
         </button>
         <button
           class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:text-ink"
@@ -59,9 +93,15 @@
           :title="row.node.locked ? '解锁' : '锁定'"
           @click.stop="store.toggleNodeFlag(row.node.id, 'locked')"
         >
-          <icon :name="row.node.locked ? 'lock' : 'unlock'" class="mx-auto h-3.5 w-3.5" />
+          <icon
+            :name="row.node.locked ? 'lock' : 'unlock'"
+            class="mx-auto h-3.5 w-3.5"
+          />
         </button>
-        <icon :name="definitionIcon(row.node.type)" class="h-3.5 w-3.5 shrink-0 text-ink-dim" />
+        <icon
+          :name="definitionIcon(row.node.type)"
+          class="h-3.5 w-3.5 shrink-0 text-ink-dim"
+        />
         <!-- 循环区块成员标记：点击选中整个区块 -->
         <button
           v-if="row.group"
@@ -82,13 +122,25 @@
           @blur="commitRename"
           @click.stop
         />
-        <span v-else class="min-w-0 flex-1 truncate" :class="{ 'italic text-ink-dim/60': !row.node.visible }">
+        <span
+          v-else
+          class="min-w-0 flex-1 truncate"
+          :class="{ 'italic text-ink-dim/60': !row.node.visible }"
+        >
           {{ row.node.name }}
         </span>
-        <span v-if="row.node.locked" class="shrink-0 text-[9px] text-ink-dim/60">锁定</span>
+        <span
+          v-if="row.node.locked"
+          class="shrink-0 text-[9px] text-ink-dim/60"
+        >
+          锁定
+        </span>
       </div>
 
-      <div v-if="displayList.length === 0" class="px-3 py-6 text-center text-[11px] text-ink-dim/60">
+      <div
+        v-if="displayList.length === 0"
+        class="px-3 py-6 text-center text-[11px] text-ink-dim/60"
+      >
         当前页面没有元素
       </div>
     </div>
@@ -96,22 +148,25 @@
 </template>
 
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+
 import type { ElementNode, RepeatGroup } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/ui/menu-types'
+
 import { elementRegistry } from '@/core/element-registry'
 import { toMenuItem } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { useEditorStore } from '@/designer/stores/editor-store'
-import { computed, ref } from 'vue'
+
 import Icon from '../../ui/icon.vue'
 
 const store = useEditorStore()
 const ctx = useEditorContext()
 
-const dragNodeId = ref<string | null>(null)
-const dragOverIndex = ref<number | null>(null)
+const dragNodeId = ref<null | string>(null)
+const dragOverIndex = ref<null | number>(null)
 const dragOverAfter = ref(false)
-const renamingId = ref<string | null>(null)
+const renamingId = ref<null | string>(null)
 const renameText = ref('')
 
 /** 元素 → 所属循环区块（图层面板成员标记用） */
@@ -132,7 +187,10 @@ const displayList = computed(() => {
     return []
   }
   return [...page.elements]
-    .map(node => ({ node, group: groupByElementId.value.get(node.id) ?? null }))
+    .map((node) => ({
+      group: groupByElementId.value.get(node.id) ?? null,
+      node,
+    }))
     .reverse()
 })
 
@@ -158,8 +216,7 @@ function rowClasses(node: ElementNode): string[] {
 function onRowClick(event: MouseEvent, node: ElementNode): void {
   if (event.ctrlKey || event.metaKey || event.shiftKey) {
     store.selectIds([node.id], true)
-  }
-  else {
+  } else {
     store.selectIds([node.id])
   }
 }
@@ -225,8 +282,18 @@ function onRowContextMenu(event: MouseEvent, node: ElementNode): void {
     store.selectIds([node.id])
   }
   store.openContextMenu(event.clientX, event.clientY, [
-    { type: 'item', label: '元素设置…', icon: 'sliders', action: () => store.openDialog('element') },
-    { type: 'item', label: '重命名', icon: 'rename', action: () => startRename(node) },
+    {
+      action: () => store.openDialog('element'),
+      icon: 'sliders',
+      label: '元素设置…',
+      type: 'item',
+    },
+    {
+      action: () => startRename(node),
+      icon: 'rename',
+      label: '重命名',
+      type: 'item',
+    },
     { type: 'divider' },
     // 层级条目引用命令注册表，与画布元素右键菜单保持同一份图标 / 快捷键 / 禁用逻辑
     cmd('element.bringFront'),
@@ -234,15 +301,33 @@ function onRowContextMenu(event: MouseEvent, node: ElementNode): void {
     cmd('element.sendBackward'),
     cmd('element.sendBack'),
     { type: 'divider' },
-    { type: 'item', label: node.locked ? '解锁' : '锁定', icon: node.locked ? 'unlock' : 'lock', action: () => store.toggleNodeFlag(node.id, 'locked') },
-    { type: 'item', label: node.visible ? '隐藏' : '显示', icon: node.visible ? 'eye-off' : 'eye', action: () => store.toggleNodeFlag(node.id, 'visible') },
-    { type: 'item', label: '删除', icon: 'trash', danger: true, action: () => store.removeIds([node.id]) },
+    {
+      action: () => store.toggleNodeFlag(node.id, 'locked'),
+      icon: node.locked ? 'unlock' : 'lock',
+      label: node.locked ? '解锁' : '锁定',
+      type: 'item',
+    },
+    {
+      action: () => store.toggleNodeFlag(node.id, 'visible'),
+      icon: node.visible ? 'eye-off' : 'eye',
+      label: node.visible ? '隐藏' : '显示',
+      type: 'item',
+    },
+    {
+      action: () => store.removeIds([node.id]),
+      danger: true,
+      icon: 'trash',
+      label: '删除',
+      type: 'item',
+    },
   ])
 }
 
 /** 命令 → 菜单条目：图标 / 快捷键 / 禁用态与画布右键菜单自动一致 */
 function cmd(id: string): ContextMenuItem {
-  const execute = (commandId: string) => { void ctx.commands.execute(commandId) }
+  const execute = (commandId: string) => {
+    void ctx.commands.execute(commandId)
+  }
   const command = ctx.commands.get(id)
   if (!command) {
     throw new Error(`未注册的命令: ${id}`)

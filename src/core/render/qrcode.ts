@@ -6,20 +6,26 @@
 import QRCode from 'qrcode'
 
 export interface QrCodeOptions {
-  value: string
-  level: 'L' | 'M' | 'Q' | 'H'
-  color: string
   background: string
+  color: string
+  level: 'H' | 'L' | 'M' | 'Q'
   /** 静默区（模块数） */
   margin: number
+  value: string
 }
 
-export function renderQrCanvas(options: QrCodeOptions, sizePx: number, scale = 3): HTMLCanvasElement | null {
+export function renderQrCanvas(
+  options: QrCodeOptions,
+  sizePx: number,
+  scale = 3,
+): HTMLCanvasElement | null {
   if (!options.value) {
     return null
   }
   try {
-    const qr = QRCode.create(options.value, { errorCorrectionLevel: options.level })
+    const qr = QRCode.create(options.value, {
+      errorCorrectionLevel: options.level,
+    })
     const modules = qr.modules.size
     const data = qr.modules.data
     const total = modules + options.margin * 2
@@ -45,8 +51,7 @@ export function renderQrCanvas(options: QrCodeOptions, sizePx: number, scale = 3
       }
     }
     return canvas
-  }
-  catch {
+  } catch {
     return null
   }
 }

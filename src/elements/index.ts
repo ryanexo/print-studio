@@ -4,6 +4,7 @@
  */
 
 import { elementRegistry } from '@/core/element-registry'
+
 import { barcodeElement } from './definitions/barcode-element'
 import { ellipseElement } from './definitions/ellipse-element'
 import { imageElement } from './definitions/image-element'

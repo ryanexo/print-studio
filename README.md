@@ -1,12 +1,10 @@
 # Print Studio · Web 打印组件
 
-一个浏览器端打印解决方案：Photoshop 风格的**可视化设计器** + 可整体替换的**解析器**（HTML / PDF）。
-设计器输出 JSON 文档，解析器把 JSON 转换为可直接 `window.print()` 的 HTML 或可直接下载的 PDF。
+一个浏览器端打印解决方案：Photoshop 风格的**可视化设计器** + 可整体替换的**解析器**（HTML / PDF）。设计器输出 JSON 文档，解析器把 JSON 转换为可直接 `window.print()` 的 HTML 或可直接下载的 PDF。
 
 技术栈：Vite + Vue 3 + TailwindCSS 4 + TypeScript（无 UI 组件库依赖，界面全部手写）。
 
-项目保持高度抽象，大量功能做到可替换、可插拔、可扩展，无写死的代码。
-**开发前必读 [AGENTS.md](AGENTS.md)**：分层依赖、事件 / 命令 / 插件系统的使用方式与硬约束。
+项目保持高度抽象，大量功能做到可替换、可插拔、可扩展，无写死的代码。 **开发前必读 [AGENTS.md](AGENTS.md)**：分层依赖、事件 / 命令 / 插件系统的使用方式与硬约束。
 
 ## 快速开始
 
@@ -55,8 +53,7 @@ src/
 
 ### 元素定义（ElementDefinition）
 
-一个元素 = 一份定义。注册后**自动获得**：工具栏按钮、快捷键、拖拽创建、画布预览、
-Schema 驱动的属性面板、图层面板、HTML 解析、PDF 解析、撤销重做、复制粘贴……
+一个元素 = 一份定义。注册后**自动获得**：工具栏按钮、快捷键、拖拽创建、画布预览、Schema 驱动的属性面板、图层面板、HTML 解析、PDF 解析、撤销重做、复制粘贴……
 
 ```ts
 // src/elements/index.ts 中登记即可
@@ -74,8 +71,21 @@ elementRegistry.register(defineElement({
 }))
 ```
 
-没有任何硬编码的 `if (type === 'text')` 分支 —— 工具栏、画布、面板、两个解析器
-全部遍历注册表工作。删除一个注册，该元素即从整个系统消失。
+没有任何硬编码的 `if (type === 'text')` 分支 —— 工具栏、画布、面板、两个解析器全部遍历注册表工作。删除一个注册，该元素即从整个系统消失。
+
+### 点驱动元素（pointBased）
+
+定界框元素由 `x/y/width/height + rotation` 表达几何；**点驱动元素**（线，以及后续的钢笔路径）的真身是顶点序列 `node.points`（页面坐标 mm），`x/y/width/height` 只是点集的派生包围盒，`rotation` 恒为 0。定义里声明 `pointBased` 能力即可接入整套交互——设计器没有任何 `if (type === 'line')` 分支：
+
+```ts
+pointBased: {
+  createPoints: (start, end) => [start, end],           // 创建工具：起点 → 终点两段式
+  hitTest: ({ points, node, point }) => ...,            // 图形本体命中（否则退化为包围盒）
+  migrateRect: (node) => ...,                           // 旧定界框数据自动迁移为点集
+}
+```
+
+选择框显示顶点手柄（可拖拽，Shift 约束 45°、三级点吸附）而非 8 向缩放 + 旋转手柄；移动 / nudge / 对齐 / 多选缩放 / 复制粘贴 / 循环区块展开经 `translateNodePatch` / `scaleNodePatch`（core/geometry.ts）自动连带平移、缩放顶点。新增多顶点元素（如钢笔路径）只需在 `createPoints` / `migrateRect` 里给出点集，交互与渲染管线全部复用。
 
 ### 解析器（DocumentParser）
 
@@ -87,21 +97,22 @@ export interface DocumentParser<TOutput, TOptions> {
 }
 ```
 
-- **HTML 解析器**：输出完整 HTML（`@page` 尺寸、mm 物理单位、分页 CSS、
-  屏幕预览样式与打印样式隔离），可直接交给 `window.print()` 或浏览器打开。
-- **PDF 解析器**：jsPDF（mm 坐标）。无旋转元素走矢量路径（纯拉丁文本用内置字体
-  保持矢量锐利，含中文的文本经离屏 Canvas 按 300dpi 光栅化保证字形正确）；
-  旋转元素统一把同一份 HTML 输出经 SVG foreignObject 光栅化，任何元素旋转后
-  都能正确输出。整体替换：实现接口后 `parserRegistry.register(...)`。
+- **HTML 解析器**：输出完整 HTML（`@page` 尺寸、mm 物理单位、分页 CSS、屏幕预览样式与打印样式隔离），可直接交给 `window.print()` 或浏览器打开。
+- **PDF 解析器**：jsPDF（mm 坐标）。无旋转元素走矢量路径（纯拉丁文本用内置字体保持矢量锐利，含中文的文本经离屏 Canvas 按 300dpi 光栅化保证字形正确）；旋转元素统一把同一份 HTML 输出经 SVG foreignObject 光栅化，任何元素旋转后都能正确输出。整体替换：实现接口后 `parserRegistry.register(...)`。
 
 ### 解析器独立使用（脱离设计器）
 
 ```ts
-import { parseToHtml, parseToPdfBlob, renderPrintTemplate, renderPrintTemplatePdf } from '@/parser'
+import {
+  parseToHtml,
+  parseToPdfBlob,
+  renderPrintTemplate,
+  renderPrintTemplatePdf,
+} from '@/parser'
 import type { PrintDocument } from '@/core/types'
 
-const html = await parseToHtml(doc)          // → 完整 HTML 字符串（原始模板直出）
-const blob = await parseToPdfBlob(doc)       // → PDF Blob
+const html = await parseToHtml(doc) // → 完整 HTML 字符串（原始模板直出）
+const blob = await parseToPdfBlob(doc) // → PDF Blob
 
 // 打印渲染主入口：注入真实数据（数据绑定 + 循环区块在此层解析）
 const input = {
@@ -109,8 +120,8 @@ const input = {
   customer: { name: '某某科技有限公司', phone: '13800000000' },
   items: [{ name: '商品 A', quantity: 2, amount: 100 }],
 }
-const { html, warnings } = await renderPrintTemplate(doc, input)       // → 注入数据后的 HTML
-const { blob } = await renderPrintTemplatePdf(doc, input)              // → 注入数据后的 PDF
+const { html, warnings } = await renderPrintTemplate(doc, input) // → 注入数据后的 HTML
+const { blob } = await renderPrintTemplatePdf(doc, input) // → 注入数据后的 PDF
 ```
 
 ## 数据源与数据绑定
@@ -123,38 +134,25 @@ const { blob } = await renderPrintTemplatePdf(doc, input)              // → �
 
 ### 数据源（Data Source，模板级）
 
-- 存于 `PrintDocument.dataSources`：`{ key, label, schema, sampleData? }`。
-  `key` 即打印输入 `input` 的顶层键；`schema` 是可独立维护的字段树 ——
-  **没有真实数据也能声明结构**，绑定选择器据此展示可选字段；
-  `sampleData` 用于画布「数据预览」与默认打印输入（缺省时按 schema 生成占位值）。
-- 菜单「数据 → 数据源管理」：手工维护字段树（支持嵌套 object / array），
-  或粘贴示例 JSON 一键「按示例生成结构」。
+- 存于 `PrintDocument.dataSources`：`{ key, label, schema, sampleData? }`。 `key` 即打印输入 `input` 的顶层键；`schema` 是可独立维护的字段树 —— **没有真实数据也能声明结构**，绑定选择器据此展示可选字段； `sampleData` 用于画布「数据预览」与默认打印输入（缺省时按 schema 生成占位值）。
+- 菜单「数据 → 数据源管理」：手工维护字段树（支持嵌套 object / array），或粘贴示例 JSON 一键「按示例生成结构」。
 
 ### 组件数据绑定（两层机制）
 
-1. **内嵌表达式**（字符串类属性）：文本内容、二维码 / 条形码编码值、图片地址等
-   直接写 `{{ 路径 | 格式化 }}`，如 `单号：{{ data.orderNo }}`、`{{ data.amount | currency:¥:2 }}`。
-   格式化器：`number:2`、`thousand`、`currency:¥:2`、`date:yyyy-MM-dd`、`upper` / `lower`。
-2. **结构化绑定**（`ElementNode.bindings`）：表格行绑定数组 `{ rows: 'items' }`，
-   每列通过 `columns[].bind` 声明相对取值字段（如 `name`），渲染时逐行生成行数据。
-   循环区块成员内的绑定使用相对路径（如 `{{ name }}`），逐项取当前元素值；`$index` 取当前序号。
+1. **内嵌表达式**（字符串类属性）：文本内容、二维码 / 条形码编码值、图片地址等直接写 `{{ 路径 | 格式化 }}`，如 `单号：{{ data.orderNo }}`、`{{ data.amount | currency:¥:2 }}`。格式化器：`number:2`、`thousand`、`currency:¥:2`、`date:yyyy-MM-dd`、`upper` / `lower`。
+2. **结构化绑定**（`ElementNode.bindings`）：表格行绑定数组 `{ rows: 'items' }`，每列通过 `columns[].bind` 声明相对取值字段（如 `name`），渲染时逐行生成行数据。循环区块成员内的绑定使用相对路径（如 `{{ name }}`），逐项取当前元素值；`$index` 取当前序号。
 
-路径解析顺序：`$index` → 循环栈（由内向外）→ 根数据。
-属性面板中带 🔗 按钮的字段即可绑定：点击打开三层选择器
-（选数据源 → 展开字段树 → 点字段自动生成表达式），表达式亦可手动输入；schema
-根部的数组字段为「透明根」，其绑定路径就是数据源键（如 `items`）。
+路径解析顺序：`$index` → 循环栈（由内向外）→ 根数据。属性面板中带 🔗 按钮的字段即可绑定：点击打开三层选择器（选数据源 → 展开字段树 → 点字段自动生成表达式），表达式亦可手动输入；schema 根部的数组字段为「透明根」，其绑定路径就是数据源键（如 `items`）。
 
 ### 循环区块（RepeatGroup，复杂布局的循环上下文）
 
 存于 `PrintDocument.repeatGroups`：一组扁平页面元素 + 绑定的数组路径。渲染时：
 
-- 数组每一项生成一份元素副本（首副本保持原位），按**纵向堆叠**（明细区块）或
-  **网格平铺**（每商品一张标签）排布，间距 / 列数可配；
+- 数组每一项生成一份元素副本（首副本保持原位），按**纵向堆叠**（明细区块）或 **网格平铺**（每商品一张标签）排布，间距 / 列数可配；
 - 副本超出页高**自动分页**——非成员的静态元素（标题 / 表头 / 页脚）在每个输出页上重复；
 - 成员内绑定在副本的循环上下文中解析：相对路径逐项取值，同一数组驱动多页打印。
 
-交互：多选元素 → 右键 / 菜单「数据 → 组合为循环区块…」绑定数组；画布显示区块
-虚线框与角标（点击角标选中成员）；顶部「数据预览」开关可按示例数据即时查看绑定效果。
+交互：多选元素 → 右键 / 菜单「数据 → 组合为循环区块…」绑定数组；画布显示区块虚线框与角标（点击角标选中成员）；顶部「数据预览」开关可按示例数据即时查看绑定效果。
 
 ## 设计器能力清单
 
@@ -199,15 +197,9 @@ EditorContext（src/designer/context/editor-context.ts）
    └─ getSelection()            ← 当前选中集门面（ids / nodes / bounds / primary）
 ```
 
-- **事件**：store 的状态与动作由 `store-event-bindings` 零侵入地翻译为事件
-  （`selection:changed`、`element:added`、`history:pushed`、`clipboard:*`、
-  `dialog:*`…）；拖拽经 `pointer-drag` 广播 `drag:start/end`；命令执行广播
-  `command:*`。未映射的 store action 自动获得泛化 `action:<函数名>` 事件。
-- **命令**：一切快捷键与菜单条目都是命令（`edit.undo`、`view.zoomFit`…）。
-  声明 `shortcut` 即获得按键，声明 `group/order` 即出现在顶部菜单；
-  同 id 重新注册可整条替换内置行为。
-- **插件**：实现 `DesignerPlugin` 并 `ctx.plugins.use(...)`，setup 内可监听
-  事件、注册命令、注册元素/解析器，返回清理函数即可被卸载（可插拔）。
+- **事件**：store 的状态与动作由 `store-event-bindings` 零侵入地翻译为事件（`selection:changed`、`element:added`、`history:pushed`、`clipboard:*`、 `dialog:*`…）；拖拽经 `pointer-drag` 广播 `drag:start/end`；命令执行广播 `command:*`。未映射的 store action 自动获得泛化 `action:<函数名>` 事件。
+- **命令**：一切快捷键与菜单条目都是命令（`edit.undo`、`view.zoomFit`…）。声明 `shortcut` 即获得按键，声明 `group/order` 即出现在顶部菜单；同 id 重新注册可整条替换内置行为。
+- **插件**：实现 `DesignerPlugin` 并 `ctx.plugins.use(...)`，setup 内可监听事件、注册命令、注册元素/解析器，返回清理函数即可被卸载（可插拔）。
 
 ```ts
 import type { DesignerPlugin } from '@/designer/plugins/types'
@@ -228,35 +220,31 @@ const myPlugin: DesignerPlugin = {
       group: 'edit',
       order: 30,
       dividerBefore: true,
-      run: () => { /* ... */ },
+      run: () => {
+        /* ... */
+      },
     })
     // 3. 读取全局状态（含当前选中元素）
-    ctx.getSelection()  // { ids, nodes, bounds, primary }
-    return off          // 返回清理函数 → ctx.plugins.dispose('my:align-pack') 可卸载
+    ctx.getSelection() // { ids, nodes, bounds, primary }
+    return off // 返回清理函数 → ctx.plugins.dispose('my:align-pack') 可卸载
   },
 }
 
-getEditorContext().plugins.use(myPlugin)   // 组件外 / 控制台安装
+getEditorContext().plugins.use(myPlugin) // 组件外 / 控制台安装
 // dev 模式控制台：window.__designer.events.on('*', console.log)
 ```
 
 ## 已知取舍
 
-- HTML 的 `@page size` 每个文档只支持一种（浏览器限制），以第一页尺寸为准；
-  多页尺寸不一致时后续页面按各自尺寸渲染。
-- PDF 中文文本为 300dpi 光栅（浏览器无法内嵌系统中文字体），英文/数字为矢量；
-  文本不可选中。如需可选中文字，可为 PDF 解析器扩展字体子集内嵌策略
-  （只需替换 `core/render/pdf-draw.ts` 的文本路径）。
+- HTML 的 `@page size` 每个文档只支持一种（浏览器限制），以第一页尺寸为准；多页尺寸不一致时后续页面按各自尺寸渲染。
+- PDF 中文文本为 300dpi 光栅（浏览器无法内嵌系统中文字体），英文/数字为矢量；文本不可选中。如需可选中文字，可为 PDF 解析器扩展字体子集内嵌策略（只需替换 `core/render/pdf-draw.ts` 的文本路径）。
 - 打印建议使用 Chrome / Edge。
 
 ## 扩展指南
 
-- **新元素**：仿照 `src/elements/definitions/rect-element.ts` 写一份定义并在
-  `src/elements/index.ts` 登记，工具栏 / 面板 / 解析器全部自动生效。
+- **新元素**：仿照 `src/elements/definitions/rect-element.ts` 写一份定义并在 `src/elements/index.ts` 登记，工具栏 / 面板 / 解析器全部自动生效。
 - **新解析器**（例如图片、打印机直连指令）：实现 `DocumentParser` 接口并注册。
-- **新命令 / 快捷键 / 菜单项**：注册命令（见上文「扩展架构」），
-  不必修改 designer-shell 或任何组件。
+- **新命令 / 快捷键 / 菜单项**：注册命令（见上文「扩展架构」），不必修改 designer-shell 或任何组件。
 - **响应编辑器事件**：`ctx.events.on(...)`（见 `core/events.ts` 的事件目录）。
 - **新纸张预设**：向 `core/types.ts` 的 `PAGE_PRESETS` 追加。
-- **新字体**：向 `core/render/text-layout.ts` 的 `FONT_FAMILIES` 追加（中文字体
-  会自动走 PDF 光栅路径）。
+- **新字体**：向 `core/render/text-layout.ts` 的 `FONT_FAMILIES` 追加（中文字体会自动走 PDF 光栅路径）。

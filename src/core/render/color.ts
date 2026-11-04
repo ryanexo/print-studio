@@ -3,27 +3,30 @@
  */
 
 export interface Rgb {
-  r: number
-  g: number
   b: number
+  g: number
+  r: number
 }
 
 /** 解析 #rgb / #rrggbb，无效返回 null（代表"无色/透明"） */
-export function parseHexColor(value: unknown): Rgb | null {
+export function parseHexColor(value: unknown): null | Rgb {
   if (typeof value !== 'string') {
     return null
   }
   let hex = value.trim().replace(/^#/, '')
   if (hex.length === 3) {
-    hex = hex.split('').map(ch => ch + ch).join('')
+    hex = hex
+      .split('')
+      .map((ch) => ch + ch)
+      .join('')
   }
   if (!/^[0-9a-fA-F]{6}$/.test(hex)) {
     return null
   }
   return {
-    r: parseInt(hex.slice(0, 2), 16),
-    g: parseInt(hex.slice(2, 4), 16),
     b: parseInt(hex.slice(4, 6), 16),
+    g: parseInt(hex.slice(2, 4), 16),
+    r: parseInt(hex.slice(0, 2), 16),
   }
 }
 
@@ -33,7 +36,9 @@ export function isNoColor(value: unknown): boolean {
     return true
   }
   const normalized = value.trim().toLowerCase()
-  return normalized === '' || normalized === 'transparent' || normalized === 'none'
+  return (
+    normalized === '' || normalized === 'transparent' || normalized === 'none'
+  )
 }
 
 export function rgbToCss(rgb: Rgb): string {

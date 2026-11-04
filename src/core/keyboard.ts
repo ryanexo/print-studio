@@ -4,11 +4,11 @@
  */
 
 export interface ShortcutCombo {
-  ctrl: boolean
-  shift: boolean
   alt: boolean
+  ctrl: boolean
   /** 归一化后的主键（小写；'+'/'Plus' 归一为 '='，'Esc'→'escape'，'Del'→'delete'） */
   key: string
+  shift: boolean
 }
 
 /** 归一化按键别名，保证 'Ctrl+=' 与 '+' 键、'Esc' 与 'Escape' 等写法等价 */
@@ -28,38 +28,58 @@ export function normalizeKey(key: string): string {
 
 /** 解析快捷键字符串，如 'Ctrl+Shift+Z' / 'Delete' / 'ArrowUp' */
 export function parseShortcut(shortcut: string): ShortcutCombo {
-  const parts = shortcut.split('+').map(part => part.trim()).filter(Boolean)
+  const parts = shortcut
+    .split('+')
+    .map((part) => part.trim())
+    .filter(Boolean)
   const key = normalizeKey(parts.pop() ?? '')
-  const combo: ShortcutCombo = { ctrl: false, shift: false, alt: false, key }
+  const combo: ShortcutCombo = { alt: false, ctrl: false, key, shift: false }
   for (const part of parts) {
     const lowered = part.toLowerCase()
-    if (lowered === 'ctrl' || lowered === 'cmd' || lowered === 'meta' || lowered === 'mod') {
+    if (
+      lowered === 'ctrl' ||
+      lowered === 'cmd' ||
+      lowered === 'meta' ||
+      lowered === 'mod'
+    ) {
       combo.ctrl = true
-    }
-    else if (lowered === 'shift') {
+    } else if (lowered === 'shift') {
       combo.shift = true
-    }
-    else if (lowered === 'alt' || lowered === 'option') {
+    } else if (lowered === 'alt' || lowered === 'option') {
       combo.alt = true
     }
   }
   return combo
 }
 
-const MODIFIER_KEYS = new Set(['ctrl', 'shift', 'alt', 'meta', 'command', 'control'])
+const MODIFIER_KEYS = new Set([
+  'alt',
+  'command',
+  'control',
+  'ctrl',
+  'meta',
+  'shift',
+])
 
 /**
  * 键盘事件是否匹配快捷键字符串。
  * Ctrl 与 Cmd 等价（跨平台）；主键经 normalizeKey 归一后比较。
  */
-export function matchesShortcut(event: KeyboardEvent, shortcut: string): boolean {
+export function matchesShortcut(
+  event: KeyboardEvent,
+  shortcut: string,
+): boolean {
   const combo = parseShortcut(shortcut)
   const eventKey = normalizeKey(event.key)
   if (MODIFIER_KEYS.has(eventKey)) {
     return false
   }
   const ctrl = event.ctrlKey || event.metaKey
-  if (combo.ctrl !== ctrl || combo.shift !== event.shiftKey || combo.alt !== event.altKey) {
+  if (
+    combo.ctrl !== ctrl ||
+    combo.shift !== event.shiftKey ||
+    combo.alt !== event.altKey
+  ) {
     return false
   }
   return combo.key === eventKey

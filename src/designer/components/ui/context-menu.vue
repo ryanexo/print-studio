@@ -3,7 +3,7 @@
     <div
       v-if="store.contextMenu.open"
       ref="menuRef"
-      class="fixed z-[1000] min-w-[180px] rounded-md border border-edge bg-panel-2 py-1 shadow-2xl"
+      class="fixed z-[1000] min-w-[180px] rounded-[3px] border border-edge bg-panel-2 py-1 shadow-2xl"
       :style="{ left: `${position.x}px`, top: `${position.y}px` }"
       @pointerdown.stop
       @contextmenu.prevent
@@ -13,14 +13,31 @@
         <button
           v-else
           class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px]"
-          :class="item.disabled
-            ? 'cursor-default text-ink-dim/40'
-            : (item.danger ? 'text-danger hover:bg-danger/10' : 'text-ink hover:bg-accent/20')"
+          :class="
+            item.disabled
+              ? 'cursor-default text-ink-dim/40'
+              : item.danger
+                ? 'text-danger hover:bg-danger/10'
+                : 'text-ink hover:bg-accent/20'
+          "
           @click="onItemClick(item)"
         >
-          <icon v-if="item.icon" :name="item.icon" class="h-3.5 w-3.5 shrink-0" />
+          <icon
+            v-if="item.icon"
+            :name="item.icon"
+            class="h-3.5 w-3.5 shrink-0"
+          />
           <span class="flex-1">{{ item.label }}</span>
-          <span v-if="item.shortcut" class="text-[10px] text-ink-dim/60">{{ item.shortcut }}</span>
+          <!-- 勾选态与顶栏菜单一致：声明了 checked 的条目右侧显示 ✓/空，否则显示快捷键 -->
+          <span
+            v-if="item.checked !== undefined"
+            class="text-[10px] text-accent"
+          >
+            {{ item.checked ? '✓' : '' }}
+          </span>
+          <span v-else-if="item.shortcut" class="text-[10px] text-ink-dim/60">
+            {{ item.shortcut }}
+          </span>
         </button>
       </template>
     </div>
@@ -28,9 +45,12 @@
 </template>
 
 <script setup lang="ts">
-import type { MenuItemAction } from '@/designer/ui/menu-types'
-import { useEditorStore } from '@/designer/stores/editor-store'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+
+import type { MenuItemAction } from '@/designer/ui/menu-types'
+
+import { useEditorStore } from '@/designer/stores/editor-store'
+
 import Icon from '../../ui/icon.vue'
 
 const store = useEditorStore()

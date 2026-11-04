@@ -1,0 +1,217 @@
+/* ============================================================
+ * TDesign token 覆盖层 —— 以设计器现有风格为唯一基准
+ * （12px 密集深色 Photoshop 风，画布见 main.css 的 @theme 色板）
+ *
+ * 规则：
+ * 1. 只通过 --td-* design token 调整 TDesign，不写组件级 CSS hack；
+ *    色彩一律从现有 --color-* 变量派生（color-mix），主题改动自动联动。
+ * 2. 必须在 tdesign-vue-next/es/style/index.css 之后引入（同优先级靠顺序取胜），
+ *    并配合 <html theme-mode="dark"> 作为未逐项钉死 token 的深色基线。
+ * 3. 选择器 :root + [theme-mode] 双保险：无论基线是亮是暗，本层恒生效。
+ *
+ * 基准换算（现有 → token）：
+ *   控件高度  field-input / dialog-btn ≈ 24px   → --td-comp-size-m
+ *   控件内边距 px-1.5 / px-2（6 / 8px）        → --td-comp-paddingLR-s / -m
+ *   表单行距  gap-2.5（10px）                  → --td-comp-margin-xxl（t-form__item margin-bottom）
+ *   控件字号  12px / 紧凑 11px                 → --td-font-size-body-medium / -small
+ *   圆角     3px（输入）/ 4px（按钮）           → --td-radius-default / -medium
+ * ============================================================ */
+
+:root,
+:root[theme-mode='light'],
+:root[theme-mode='dark'] {
+  /* ---------- 字体 ---------- */
+  --td-font-family:
+    'Segoe UI', 'PingFang SC', 'Microsoft YaHei', -apple-system, system-ui,
+    sans-serif;
+  /* 字号：全局 12px 基准；size-s 控件与 tips 用 11px（对话框现有紧凑字号）。
+     body-large 同时是输入框前后缀图标的字号基准（16px → 12px）。 */
+  --td-font-size-body-small: 11px;
+  --td-font-size-body-medium: 12px;
+  --td-font-size-body-large: 12px;
+  --td-line-height-body-small: 16px;
+  --td-line-height-body-medium: 18px;
+  --td-line-height-body-large: 18px;
+
+  /* ---------- 圆角 ---------- */
+  /* default 3px 与现状一致（显式声明为基准）；medium 供弹层等（6px → 4px，对齐现有按钮） */
+  --td-radius-small: 2px;
+  --td-radius-default: 3px;
+  --td-radius-medium: 4px;
+  --td-radius-large: 6px;
+
+  /* ---------- 密度：控件高度 ---------- */
+  /* medium=24px 对齐现有 field-input / dialog-btn；各档保持一档 2~4px 的递进 */
+  --td-comp-size-xs: 20px;
+  --td-comp-size-s: 22px;
+  --td-comp-size-m: 24px;
+  --td-comp-size-l: 28px;
+  --td-comp-size-xl: 32px;
+
+  /* ---------- 密度：水平内边距 ---------- */
+  /* s=6px(px-1.5)、m=8px(px-2)；l 供按钮（paddingLR-l -1px ≈ 14px，对齐 dialog-btn）；
+     xl 兼作 t-form label 与控件的右间距（16px → 8px，对齐现有 gap-2） */
+  --td-comp-paddingLR-s: 6px;
+  --td-comp-paddingLR-m: 8px;
+  --td-comp-paddingLR-l: 14px;
+  --td-comp-paddingLR-xl: 8px;
+
+  /* ---------- 密度：垂直节奏 ---------- */
+  /* xxl：t-form__item margin-bottom（默认 16px → 现有行距 10px）；
+     xxxl：t-form__label 的 line-height 基准（须与控件高度一致，保证右对齐 label 垂直居中） */
+  --td-comp-margin-xxl: 10px;
+  --td-comp-margin-xxxl: 24px;
+
+  /* ---------- 品牌色：Adobe 蓝 10 档色阶（从 --color-accent 动态派生） ---------- */
+  --td-brand-color-1: color-mix(
+    in oklab,
+    var(--color-accent) 14%,
+    var(--color-app)
+  );
+  --td-brand-color-2: color-mix(
+    in oklab,
+    var(--color-accent) 24%,
+    var(--color-app)
+  );
+  --td-brand-color-3: color-mix(
+    in oklab,
+    var(--color-accent) 34%,
+    var(--color-app)
+  );
+  --td-brand-color-4: color-mix(
+    in oklab,
+    var(--color-accent) 46%,
+    var(--color-app)
+  );
+  --td-brand-color-5: color-mix(
+    in oklab,
+    var(--color-accent) 58%,
+    var(--color-app)
+  );
+  --td-brand-color-6: color-mix(in oklab, var(--color-accent) 80%, #ffffff);
+  --td-brand-color-7: var(--color-accent);
+  --td-brand-color-8: color-mix(in oklab, var(--color-accent) 84%, #000000);
+  --td-brand-color-9: color-mix(in oklab, var(--color-accent) 68%, #000000);
+  --td-brand-color-10: color-mix(in oklab, var(--color-accent) 50%, #000000);
+  /* 语义品牌色（组件实际引用层） */
+  --td-brand-color: var(--color-accent);
+  --td-brand-color-hover: color-mix(in oklab, var(--color-accent) 85%, #ffffff);
+  /* 现有风格聚焦只有 border 变色、无光晕（输入框 focus 同此） */
+  --td-brand-color-focus: transparent;
+  --td-brand-color-active: var(--color-accent-dim);
+  --td-brand-color-disabled: color-mix(
+    in oklab,
+    var(--color-accent) 40%,
+    var(--color-panel-3)
+  );
+  /* 浅色底（选中项 / light 变体按钮），对齐现有 accent-soft */
+  --td-brand-color-light: var(--color-accent-soft);
+  --td-brand-color-light-hover: color-mix(
+    in oklab,
+    var(--color-accent) 32%,
+    transparent
+  );
+
+  /* ---------- 文字色 ---------- */
+  --td-text-color-primary: var(--color-ink);
+  --td-text-color-secondary: var(--color-ink-dim);
+  --td-text-color-placeholder: color-mix(
+    in oklab,
+    var(--color-ink-dim) 60%,
+    transparent
+  );
+  --td-text-color-disabled: color-mix(
+    in oklab,
+    var(--color-ink-dim) 40%,
+    transparent
+  );
+  --td-text-color-anti: #ffffff;
+  --td-text-color-brand: var(--color-accent);
+  --td-text-color-link: var(--color-accent);
+
+  /* ---------- 背景层级 → 现有灰阶 ---------- */
+  /* page < container(面板) < secondarycontainer < component(控件) */
+  --td-bg-color-page: var(--color-app);
+  --td-bg-color-container: var(--color-panel);
+  --td-bg-color-container-hover: var(--color-panel-2);
+  --td-bg-color-container-active: var(--color-panel-3);
+  --td-bg-color-container-select: var(--color-accent-soft);
+  --td-bg-color-secondarycontainer: var(--color-panel-2);
+  --td-bg-color-secondarycontainer-hover: var(--color-panel-3);
+  --td-bg-color-secondarycontainer-active: var(--color-edge);
+  /* 控件底色 = 现有 field-input 的 bg-panel-3 */
+  --td-bg-color-component: var(--color-panel-3);
+  --td-bg-color-component-hover: color-mix(
+    in oklab,
+    var(--color-panel-3) 86%,
+    #ffffff
+  );
+  --td-bg-color-component-active: var(--color-edge-2);
+  --td-bg-color-secondarycomponent: var(--color-edge);
+  --td-bg-color-secondarycomponent-hover: var(--color-edge-2);
+  --td-bg-color-secondarycomponent-active: color-mix(
+    in oklab,
+    var(--color-edge-2) 86%,
+    #ffffff
+  );
+  --td-bg-color-component-disabled: var(--color-panel-2);
+  --td-bg-color-specialcomponent: var(--color-panel-3);
+
+  /* ---------- 边框 → 现有 edge 灰阶 ---------- */
+  --td-border-level-1-color: var(--color-edge);
+  --td-component-stroke: var(--color-edge);
+  --td-border-level-2-color: var(--color-edge-2);
+  --td-component-border: var(--color-edge);
+
+  /* ---------- 危险色 → 现有 danger ---------- */
+  --td-error-color: var(--color-danger);
+  --td-error-color-hover: color-mix(in oklab, var(--color-danger) 85%, #ffffff);
+  --td-error-color-focus: color-mix(
+    in oklab,
+    var(--color-danger) 30%,
+    transparent
+  );
+  --td-error-color-active: color-mix(
+    in oklab,
+    var(--color-danger) 84%,
+    #000000
+  );
+  --td-error-color-disabled: color-mix(
+    in oklab,
+    var(--color-danger) 45%,
+    transparent
+  );
+  --td-error-color-light: color-mix(
+    in oklab,
+    var(--color-danger) 16%,
+    transparent
+  );
+  --td-error-color-light-hover: color-mix(
+    in oklab,
+    var(--color-danger) 24%,
+    transparent
+  );
+  /* warning / success 不逐项钉死，走 theme-mode="dark" 的官方深色色阶基线 */
+
+  /* ---------- 阴影（深色，弱化扩散） ---------- */
+  --td-shadow-1: 0 1px 6px rgba(0, 0, 0, 0.3), 0 2px 12px rgba(0, 0, 0, 0.25);
+  --td-shadow-2: 0 2px 8px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.35);
+  --td-shadow-3: 0 8px 32px rgba(0, 0, 0, 0.45);
+  --td-shadow-inset-top: inset 0 0.5px 0 var(--color-edge-2);
+  --td-shadow-inset-right: inset 0.5px 0 0 var(--color-edge-2);
+  --td-shadow-inset-bottom: inset 0 -0.5px 0 var(--color-edge-2);
+  --td-shadow-inset-left: inset -0.5px 0 0 var(--color-edge-2);
+  --td-table-shadow-color: rgba(0, 0, 0, 0.5);
+
+  /* ---------- 滚动条 → 现有 ::-webkit-scrollbar 配色 ---------- */
+  --td-scrollbar-color: var(--color-edge);
+  --td-scrollbar-hover-color: color-mix(
+    in oklab,
+    var(--color-edge-2) 86%,
+    #ffffff
+  );
+  --td-scroll-track-color: transparent;
+
+  /* ---------- 遮罩 ---------- */
+  --td-mask-active: rgba(0, 0, 0, 0.4);
+}

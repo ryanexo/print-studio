@@ -15,7 +15,11 @@ export function downloadBlob(filename: string, blob: Blob): void {
   }, 4000)
 }
 
-export function downloadText(filename: string, text: string, mime = 'application/json'): void {
+export function downloadText(
+  filename: string,
+  text: string,
+  mime = 'application/json',
+): void {
   downloadBlob(filename, new Blob([text], { type: `${mime};charset=utf-8` }))
 }
 

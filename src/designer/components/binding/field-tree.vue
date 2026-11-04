@@ -13,18 +13,27 @@
           class="flex h-4 w-4 shrink-0 items-center justify-center text-ink-dim hover:text-ink"
           @click.stop="toggle(node.path)"
         >
-          <icon :name="expanded.has(node.path) ? 'chevron-down' : 'chevron-right'" class="h-3 w-3" />
+          <icon
+            :name="expanded.has(node.path) ? 'chevron-down' : 'chevron-right'"
+            class="h-3 w-3"
+          />
         </button>
         <span v-else class="h-4 w-4 shrink-0"></span>
         <span class="min-w-0 flex-1 truncate text-ink">
           {{ node.field.label || node.field.name }}
-          <span v-if="node.field.label" class="ml-1 text-ink-dim/70">{{ node.field.name }}</span>
+          <span v-if="node.field.label" class="ml-1 text-ink-dim/70">
+            {{ node.field.name }}
+          </span>
         </span>
         <span
           v-if="node.field.type === 'array'"
           class="shrink-0 rounded-sm bg-accent/15 px-1 text-[9px] text-accent"
-        >数组</span>
-        <span v-else class="shrink-0 text-[9px] text-ink-dim/60">{{ TYPE_LABELS[node.field.type] }}</span>
+        >
+          数组
+        </span>
+        <span v-else class="shrink-0 text-[9px] text-ink-dim/60">
+          {{ TYPE_LABELS[node.field.type] }}
+        </span>
       </div>
       <field-tree
         v-if="node.field.children?.length && expanded.has(node.path)"
@@ -41,21 +50,22 @@
 </template>
 
 <script setup lang="ts">
-import type { DataSourceField, SchemaFieldType } from '@/core/types'
 import { computed, reactive } from 'vue'
+
+import type { DataSourceField, SchemaFieldType } from '@/core/types'
+
 import Icon from '../../ui/icon.vue'
 
-
 const props = defineProps<{
+  /** 数组子字段路径是否插入 [0]（绝对取值）；false = 相对路径（循环上下文内取值） */
+  arrayIndexing?: boolean
   fields: DataSourceField[]
   /** 路径前缀（父级路径），根级传空串 */
   pathPrefix?: string
-  /** 数组子字段路径是否插入 [0]（绝对取值）；false = 相对路径（循环上下文内取值） */
-  arrayIndexing?: boolean
-  /** 透明根数组：schema 根部仅有一个数组字段时，其绑定路径 = 数据源键本身 */
-  transparentRootArray?: boolean
   /** 当前选中的路径（高亮） */
   selected?: string
+  /** 透明根数组：schema 根部仅有一个数组字段时，其绑定路径 = 数据源键本身 */
+  transparentRootArray?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -63,12 +73,12 @@ const emit = defineEmits<{
 }>()
 
 const TYPE_LABELS: Record<SchemaFieldType, string> = {
-  string: '文本',
-  number: '数值',
+  array: '数组',
   boolean: '布尔',
   date: '日期',
+  number: '数值',
   object: '对象',
-  array: '数组',
+  string: '文本',
 }
 
 const expanded = reactive(new Set<string>())
@@ -80,9 +90,13 @@ interface TreeNode {
 
 const nodes = computed<TreeNode[]>(() => {
   const prefix = props.pathPrefix ?? ''
-  return props.fields.map(field => ({
+  return props.fields.map((field) => ({
     field,
-    path: isTransparentRoot(field) ? prefix : (prefix ? `${prefix}.${field.name}` : field.name),
+    path: isTransparentRoot(field)
+      ? prefix
+      : prefix
+        ? `${prefix}.${field.name}`
+        : field.name,
   }))
 })
 
@@ -94,8 +108,7 @@ function isTransparentRoot(field: DataSourceField): boolean {
 function toggle(path: string): void {
   if (expanded.has(path)) {
     expanded.delete(path)
-  }
-  else {
+  } else {
     expanded.add(path)
   }
 }

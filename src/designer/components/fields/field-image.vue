@@ -27,16 +27,22 @@
       :value="model ?? ''"
       class="w-full rounded-sm border border-edge bg-panel-3 px-1.5 py-1 text-ink outline-none focus:border-accent"
       placeholder="或粘贴图片 URL / dataURL"
-      @change="model = ($event.target as HTMLInputElement).value; $emit('commit')"
+      @change="applyUrl($event)"
     />
-    <input ref="fileRef" type="file" accept="image/*" class="hidden" @change="onFileChange" />
+    <input
+      ref="fileRef"
+      type="file"
+      accept="image/*"
+      class="hidden"
+      @change="onFileChange"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
 
-defineEmits<{
+const emit = defineEmits<{
   commit: []
 }>()
 
@@ -45,6 +51,12 @@ const fileRef = ref<HTMLInputElement | null>(null)
 
 function pickFile(): void {
   fileRef.value?.click()
+}
+
+/** 手输 URL 提交：写回模型并通知外层 */
+function applyUrl(event: Event): void {
+  model.value = (event.target as HTMLInputElement).value
+  emit('commit')
 }
 
 function onFileChange(event: Event): void {

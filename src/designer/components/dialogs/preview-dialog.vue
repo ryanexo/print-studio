@@ -1,27 +1,52 @@
 <template>
   <teleport to="body">
-    <div v-if="store.activeDialog.name === 'preview'" class="fixed inset-0 z-[1050] flex items-center justify-center bg-black/60" @pointerdown.self="store.closeDialog()">
-      <div class="flex h-[86vh] w-[86vw] flex-col overflow-hidden rounded-lg border border-edge bg-panel shadow-2xl">
-        <div class="flex h-10 shrink-0 items-center gap-2 border-b border-edge px-3">
+    <div
+      v-if="store.activeDialog.name === 'preview'"
+      class="fixed inset-0 z-[1050] flex items-center justify-center bg-black/60"
+      @pointerdown.self="store.closeDialog()"
+    >
+      <div
+        class="flex h-[86vh] w-[86vw] flex-col overflow-hidden rounded-[3px] border border-edge bg-panel shadow-2xl"
+      >
+        <div
+          class="flex h-10 shrink-0 items-center gap-2 border-b border-edge px-3"
+        >
           <icon name="eye" class="h-4 w-4 text-accent" />
           <span class="text-[12px] text-ink">打印预览（数据已注入）</span>
           <div class="flex-1"></div>
-          <button class="dialog-btn" :class="{ 'border-accent text-accent': dataPanelOpen }" @click="toggleDataPanel">
-            <icon name="database" class="mr-1 inline h-3 w-3" />打印数据
+          <button
+            class="dialog-btn"
+            :class="{ 'border-accent text-accent': dataPanelOpen }"
+            @click="toggleDataPanel"
+          >
+            <icon name="database" class="mr-1 inline h-3 w-3" />
+            打印数据
           </button>
-          <button class="dialog-btn" :disabled="loading" @click="printFrame">打印</button>
+          <button class="dialog-btn" :disabled="loading" @click="printFrame">
+            打印
+          </button>
           <button class="dialog-btn" @click="store.closeDialog()">关闭</button>
         </div>
 
-        <div v-if="warnings.length > 0" class="shrink-0 bg-accent/10 px-3 py-1.5 text-[11px] leading-5 text-accent">
-          {{ warnings.length }} 条绑定警告：{{ warnings[0] }}{{ warnings.length > 1 ? ` 等 ${warnings.length} 条` : '' }}
+        <div
+          v-if="warnings.length > 0"
+          class="shrink-0 bg-accent/10 px-3 py-1.5 text-[11px] leading-5 text-accent"
+        >
+          {{ warnings.length }} 条绑定警告：{{ warnings[0]
+          }}{{ warnings.length > 1 ? ` 等 ${warnings.length} 条` : '' }}
         </div>
 
         <div class="relative min-h-0 flex-1 bg-canvas">
-          <div v-if="loading" class="absolute inset-0 flex items-center justify-center text-[12px] text-ink-dim">
+          <div
+            v-if="loading"
+            class="absolute inset-0 flex items-center justify-center text-[12px] text-ink-dim"
+          >
             正在生成 HTML…
           </div>
-          <div v-else-if="error" class="absolute inset-0 flex items-center justify-center px-8 text-center text-[12px] text-danger">
+          <div
+            v-else-if="error"
+            class="absolute inset-0 flex items-center justify-center px-8 text-center text-[12px] text-danger"
+          >
             {{ error }}
           </div>
           <iframe
@@ -33,11 +58,20 @@
           ></iframe>
         </div>
 
-        <div v-if="dataPanelOpen" class="shrink-0 border-t border-edge px-3 py-2">
+        <div
+          v-if="dataPanelOpen"
+          class="shrink-0 border-t border-edge px-3 py-2"
+        >
           <div class="mb-1 flex items-center gap-2">
-            <span class="text-[11px] text-ink">打印数据（JSON，注入 input —— dataSources 的键即顶层键）</span>
-            <button class="dialog-btn" @click="resetToSample">恢复示例数据</button>
-            <p v-if="jsonError" class="text-[11px] text-danger">{{ jsonError }}</p>
+            <span class="text-[11px] text-ink">
+              打印数据（JSON，注入 input —— dataSources 的键即顶层键）
+            </span>
+            <button class="dialog-btn" @click="resetToSample">
+              恢复示例数据
+            </button>
+            <p v-if="jsonError" class="text-[11px] text-danger">
+              {{ jsonError }}
+            </p>
             <div class="flex-1"></div>
           </div>
           <textarea
@@ -52,10 +86,12 @@
 </template>
 
 <script setup lang="ts">
+import { nextTick, ref, watch } from 'vue'
+
 import { buildSampleInput } from '@/core/data-source'
 import { useDocumentActions } from '@/designer/services/document-actions'
 import { useEditorStore } from '@/designer/stores/editor-store'
-import { nextTick, ref, watch } from 'vue'
+
 import Icon from '../../ui/icon.vue'
 
 const store = useEditorStore()
@@ -100,7 +136,7 @@ watch(inputJson, (text) => {
   }, 700)
 })
 
-function safeParse(text: string): Record<string, unknown> | null {
+function safeParse(text: string): null | Record<string, unknown> {
   try {
     const parsed = JSON.parse(text) as unknown
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -109,8 +145,7 @@ function safeParse(text: string): Record<string, unknown> | null {
     }
     jsonError.value = ''
     return parsed as Record<string, unknown>
-  }
-  catch (err) {
+  } catch (err) {
     jsonError.value = `JSON 解析失败：${err instanceof Error ? err.message : '格式不正确'}`
     return null
   }
@@ -127,8 +162,7 @@ async function renderPreview(): Promise<void> {
     if (frameRef.value) {
       frameRef.value.srcdoc = html
     }
-  }
-  catch (err) {
+  } catch (err) {
     loading.value = false
     error.value = `HTML 解析失败：${err instanceof Error ? err.message : '未知错误'}`
   }

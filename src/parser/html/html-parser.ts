@@ -6,9 +6,11 @@
  * 浏览器打印引擎会按真实尺寸输出。
  */
 
+import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
+
 import { elementRegistry } from '@/core/element-registry'
 import { styleToString } from '@/core/render/html'
-import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
+
 import type { DocumentParser } from '../types'
 
 export interface HtmlParseOptions {
@@ -20,12 +22,17 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
   readonly id = 'html'
   readonly label = '网页打印（HTML）'
 
-  async parse(document: PrintDocument, options: HtmlParseOptions = {}): Promise<string> {
+  async parse(
+    document: PrintDocument,
+    options: HtmlParseOptions = {},
+  ): Promise<string> {
     if (document.pages.length === 0) {
       throw new Error('文档没有任何页面，无法生成 HTML')
     }
     const firstPage = document.pages[0]
-    const pagesHtml = document.pages.map(page => this.renderPage(page, document)).join('\n')
+    const pagesHtml = document.pages
+      .map((page) => this.renderPage(page, document))
+      .join('\n')
     const title = escapeText(options.title ?? document.name)
 
     // @page 仅支持一种尺寸，多页尺寸不一致时以第一页为准
@@ -54,38 +61,33 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     ].join('\n')
   }
 
-  private renderPage(page: PageNode, document: PrintDocument): string {
-    const elementsHtml = page.elements
-      .map((node, index) => this.renderElement(node, index, page, document))
-      .filter(html => html !== '')
-      .join('\n')
-    return [
-      `<section class="print-page" style="width:${round(page.width)}mm;height:${round(page.height)}mm;background:${page.background || '#ffffff'}">`,
-      elementsHtml,
-      '</section>',
-    ].join('\n')
-  }
-
-  private renderElement(node: ElementNode, index: number, page: PageNode, document: PrintDocument): string {
+  private renderElement(
+    node: ElementNode,
+    index: number,
+    page: PageNode,
+    document: PrintDocument,
+  ): string {
     const definition = elementRegistry.get(node.type)
     if (!definition || !node.visible) {
       return ''
     }
     let inner: string
     try {
-      inner = definition.toHtml({ node, props: node.props, page, document })
-    }
-    catch (error) {
-      console.warn(`[html-parser] 元素 ${node.type}(${node.id}) 渲染失败`, error)
+      inner = definition.toHtml({ document, node, page, props: node.props })
+    } catch (error) {
+      console.warn(
+        `[html-parser] 元素 ${node.type}(${node.id}) 渲染失败`,
+        error,
+      )
       return ''
     }
     const shellStyle: Record<string, string> = {
-      'position': 'absolute',
-      'left': `${round(node.x)}mm`,
-      'top': `${round(node.y)}mm`,
-      'width': `${round(node.width)}mm`,
-      'height': `${round(node.height)}mm`,
-      'zIndex': String(index + 1),
+      height: `${round(node.height)}mm`,
+      left: `${round(node.x)}mm`,
+      position: 'absolute',
+      top: `${round(node.y)}mm`,
+      width: `${round(node.width)}mm`,
+      zIndex: String(index + 1),
     }
     if (node.rotation) {
       shellStyle.transform = `rotate(${round(node.rotation)}deg)`
@@ -95,6 +97,18 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     }
     return `<div style="${styleToString(shellStyle)}">${inner}</div>`
   }
+
+  private renderPage(page: PageNode, document: PrintDocument): string {
+    const elementsHtml = page.elements
+      .map((node, index) => this.renderElement(node, index, page, document))
+      .filter((html) => html !== '')
+      .join('\n')
+    return [
+      `<section class="print-page" style="width:${round(page.width)}mm;height:${round(page.height)}mm;background:${page.background || '#ffffff'}">`,
+      elementsHtml,
+      '</section>',
+    ].join('\n')
+  }
 }
 
 function round(value: number): number {
@@ -102,5 +116,8 @@ function round(value: number): number {
 }
 
 function escapeText(value: string): string {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
 }

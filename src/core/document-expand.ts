@@ -10,14 +10,16 @@
  */
 
 import type { ElementNode, PageNode, PrintDocument, RepeatGroup } from './types'
-import { cloneElement, createId } from './document-model'
+
 import {
-  createDataContext,
   createChildContext,
+  createDataContext,
   resolveElementNode,
   resolvePath,
   WarningCollector,
 } from './data-context'
+import { cloneElement, createId } from './document-model'
+import { translateNodePatch } from './geometry'
 
 export interface ExpandResult {
   document: PrintDocument
@@ -25,7 +27,10 @@ export interface ExpandResult {
 }
 
 /** 展开模板：resolve 全部绑定 + 物化循环区块（可产生额外输出页） */
-export function expandDocument(template: PrintDocument, input: Record<string, unknown>): ExpandResult {
+export function expandDocument(
+  template: PrintDocument,
+  input: Record<string, unknown>,
+): ExpandResult {
   const warnings = new WarningCollector()
   const context = createDataContext(input)
   const groups = template.repeatGroups ?? []
@@ -35,9 +40,9 @@ export function expandDocument(template: PrintDocument, input: Record<string, un
   }
   return {
     document: {
-      version: template.version,
       name: template.name,
       pages,
+      version: template.version,
     },
     warnings: warnings.list(),
   }
@@ -54,27 +59,27 @@ function expandPage(
   context: ReturnType<typeof createDataContext>,
   warnings: WarningCollector,
 ): PageNode[] {
-  const pageGroups = groups.filter(group => group.pageId === page.id)
-  const memberIds = new Set(pageGroups.flatMap(group => group.elementIds))
+  const pageGroups = groups.filter((group) => group.pageId === page.id)
+  const memberIds = new Set(pageGroups.flatMap((group) => group.elementIds))
   const staticElements = page.elements
-    .filter(node => !memberIds.has(node.id))
-    .map(node => resolveElementNode(node, context, warnings))
+    .filter((node) => !memberIds.has(node.id))
+    .map((node) => resolveElementNode(node, context, warnings))
 
   const drafts: PageDraft[] = [{ elements: [...staticElements] }]
   // 排版游标：同一页的多个循环区块依序向下续排，互不重叠
-  const cursor = { draftIndex: 0, bottomY: 0 }
+  const cursor = { bottomY: 0, draftIndex: 0 }
   for (const group of pageGroups) {
     expandGroup(drafts, group, page, staticElements, context, warnings, cursor)
   }
 
   return drafts.map((draft, index) => ({
-    id: index === 0 ? page.id : createId('page'),
-    name: index === 0 ? page.name : `${page.name} · ${index + 1}`,
-    width: page.width,
-    height: page.height,
     background: page.background,
     elements: draft.elements,
     guides: index === 0 ? page.guides : [],
+    height: page.height,
+    id: index === 0 ? page.id : createId('page'),
+    name: index === 0 ? page.name : `${page.name} · ${index + 1}`,
+    width: page.width,
   }))
 }
 
@@ -92,24 +97,28 @@ function expandGroup(
   staticElements: ElementNode[],
   context: ReturnType<typeof createDataContext>,
   warnings: WarningCollector,
-  cursor: { draftIndex: number, bottomY: number },
+  cursor: { bottomY: number; draftIndex: number },
 ): void {
-  const prototypes = page.elements.filter(node => group.elementIds.includes(node.id))
+  const prototypes = page.elements.filter((node) =>
+    group.elementIds.includes(node.id),
+  )
   if (prototypes.length === 0) {
     return
   }
 
   const items = resolvePath(context, group.collection)
   if (!Array.isArray(items)) {
-    warnings.add(`循环区块「${group.name}」绑定失败: ${group.collection}（数据中不存在该数组，区块内容已隐藏）`)
+    warnings.add(
+      `循环区块「${group.name}」绑定失败: ${group.collection}（数据中不存在该数组，区块内容已隐藏）`,
+    )
     return
   }
 
   // 区块几何（以设计时原型为准，忽略旋转对布局步进的影响）
-  const minX = Math.min(...prototypes.map(node => node.x))
-  const minY = Math.min(...prototypes.map(node => node.y))
-  const maxX = Math.max(...prototypes.map(node => node.x + node.width))
-  const maxY = Math.max(...prototypes.map(node => node.y + node.height))
+  const minX = Math.min(...prototypes.map((node) => node.x))
+  const minY = Math.min(...prototypes.map((node) => node.y))
+  const maxX = Math.max(...prototypes.map((node) => node.x + node.width))
+  const maxY = Math.max(...prototypes.map((node) => node.y + node.height))
   const blockWidth = Math.max(1, maxX - minX)
   const blockHeight = Math.max(1, maxY - minY)
 
@@ -119,7 +128,9 @@ function expandGroup(
   let columns = 1
   if (isGrid) {
     const requested = Math.max(1, Math.trunc(group.columns || 1))
-    const available = Math.floor((page.width - minX + gapX) / (blockWidth + gapX))
+    const available = Math.floor(
+      (page.width - minX + gapX) / (blockWidth + gapX),
+    )
     columns = Math.max(1, Math.min(requested, available))
     if (columns < requested) {
       warnings.add(`循环区块「${group.name}」按页宽自动调整为 ${columns} 列`)
@@ -147,7 +158,7 @@ function expandGroup(
       }
       if (minY + dy + blockHeight > page.height) {
         // 仍然放不下 → 分页：新页从块顶重新排布，静态元素（表头等）随页重复
-        drafts.push({ elements: staticElements.map(node => ({ ...node })) })
+        drafts.push({ elements: staticElements.map((node) => ({ ...node })) })
         target = drafts[drafts.length - 1]
         cursor.draftIndex = drafts.length - 1
         baseOffsetY = 0
@@ -157,18 +168,21 @@ function expandGroup(
       }
     }
     const dx = isGrid ? col * (blockWidth + gapX) : 0
-    const child = createChildContext(context, { collectionPath: group.collection, item, index })
+    const child = createChildContext(context, {
+      collectionPath: group.collection,
+      index,
+      item,
+    })
     for (const prototype of prototypes) {
       const copy = cloneElement(prototype)
-      copy.x += dx
-      copy.y += dy
+      // translateNodePatch：点驱动元素（线）副本连带平移顶点
+      Object.assign(copy, translateNodePatch(copy, dx, dy))
       target.elements.push(resolveElementNode(copy, child, warnings))
     }
     cursor.bottomY = minY + dy + blockHeight
     if (isGrid) {
       col += 1
-    }
-    else {
+    } else {
       row += 1
     }
   }

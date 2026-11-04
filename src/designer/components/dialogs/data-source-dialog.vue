@@ -5,48 +5,80 @@
       class="fixed inset-0 z-[1050] flex items-center justify-center bg-black/60"
       @pointerdown.self="store.closeDialog()"
     >
-      <div class="flex h-[600px] w-[760px] flex-col overflow-hidden rounded-lg border border-edge bg-panel shadow-2xl">
-        <div class="flex h-10 shrink-0 items-center gap-2 border-b border-edge px-3">
+      <div
+        class="flex h-[600px] w-[760px] flex-col overflow-hidden rounded-[3px] border border-edge bg-panel shadow-2xl"
+      >
+        <div
+          class="flex h-10 shrink-0 items-center gap-2 border-b border-edge px-3"
+        >
           <icon name="database" class="h-4 w-4 text-accent" />
           <span class="text-[12px] text-ink">数据源管理</span>
-          <span class="text-[10px] text-ink-dim">模板级 · 定义数据结构与示例数据</span>
+          <span class="text-[10px] text-ink-dim">
+            模板级 · 定义数据结构与示例数据
+          </span>
           <div class="flex-1"></div>
-          <button class="text-ink-dim hover:text-ink" @click="store.closeDialog()">
+          <button
+            class="text-ink-dim hover:text-ink"
+            @click="store.closeDialog()"
+          >
             <icon name="close" class="h-4 w-4" />
           </button>
         </div>
 
         <div class="flex min-h-0 flex-1">
           <!-- 左：数据源列表 -->
-          <div class="flex w-[200px] shrink-0 flex-col border-r border-edge bg-panel-2">
+          <div
+            class="flex w-[200px] shrink-0 flex-col border-r border-edge bg-panel-2"
+          >
             <div class="min-h-0 flex-1 overflow-y-auto p-2">
               <button
                 v-for="source in sources"
                 :key="source.key"
                 type="button"
                 class="mb-1 flex w-full flex-col items-start rounded-sm px-2 py-1.5 text-left"
-                :class="editingKey === source.key ? 'bg-accent/15 text-accent' : 'text-ink hover:bg-panel-3'"
+                :class="
+                  editingKey === source.key
+                    ? 'bg-accent/15 text-accent'
+                    : 'text-ink hover:bg-panel-3'
+                "
                 @click="selectSource(source.key)"
               >
-                <span class="text-[11px]">{{ source.label || source.key }}</span>
+                <span class="text-[11px]">
+                  {{ source.label || source.key }}
+                </span>
                 <span class="text-[10px] text-ink-dim/70">
                   {{ source.key }}
-                  <span v-if="source.schema.some(field => field.type === 'array')" class="text-accent/80"> · 含数组</span>
+                  <span
+                    v-if="source.schema.some((field) => field.type === 'array')"
+                    class="text-accent/80"
+                  >
+                    · 含数组
+                  </span>
                 </span>
               </button>
-              <p v-if="sources.length === 0" class="px-2 py-3 text-[11px] leading-5 text-ink-dim">
+              <p
+                v-if="sources.length === 0"
+                class="px-2 py-3 text-[11px] leading-5 text-ink-dim"
+              >
                 还没有数据源，点击下方按钮创建。
               </p>
             </div>
             <div class="border-t border-edge p-2">
-              <button type="button" class="dialog-btn w-full" @click="createSource">
+              <button
+                type="button"
+                class="dialog-btn w-full"
+                @click="createSource"
+              >
                 + 新建数据源
               </button>
             </div>
           </div>
 
           <!-- 右：编辑表单 -->
-          <div class="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 py-3" v-if="draft">
+          <div
+            v-if="draft"
+            class="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 py-3"
+          >
             <div class="mb-3 flex items-center gap-3">
               <label class="flex items-center gap-1 text-[11px]">
                 <span class="w-[52px] text-right text-ink-dim">键名</span>
@@ -68,10 +100,14 @@
                 />
               </label>
             </div>
-            <p v-if="keyError" class="mb-2 text-[11px] text-danger">{{ keyError }}</p>
+            <p v-if="keyError" class="mb-2 text-[11px] text-danger">
+              {{ keyError }}
+            </p>
 
             <label class="mb-3 flex items-start gap-1 text-[11px]">
-              <span class="w-[52px] shrink-0 pt-1 text-right text-ink-dim">说明</span>
+              <span class="w-[52px] shrink-0 pt-1 text-right text-ink-dim">
+                说明
+              </span>
               <input
                 v-model="draft.description"
                 type="text"
@@ -80,15 +116,25 @@
               />
             </label>
 
-            <div class="mb-1 text-[11px] font-medium text-ink">数据结构（Schema）</div>
+            <div class="mb-1 text-[11px] font-medium text-ink">
+              数据结构（Schema）
+            </div>
             <p class="mb-2 text-[10px] leading-4 text-ink-dim/70">
-              手工维护字段树，或粘贴示例 JSON 后点「按示例生成结构」。绑定选择器读取此结构，即使没有真实数据也能选字段。
+              手工维护字段树，或粘贴示例 JSON
+              后点「按示例生成结构」。绑定选择器读取此结构，即使没有真实数据也能选字段。
             </p>
-            <schema-tree-editor :fields="draft.schema" @change="schemaDirty = true" />
+            <schema-tree-editor
+              :fields="draft.schema"
+              @change="schemaDirty = true"
+            />
 
             <div class="mb-1 mt-4 flex items-center gap-2">
-              <span class="text-[11px] font-medium text-ink">示例数据（JSON）</span>
-              <button type="button" class="dialog-btn" @click="inferFromSample">按示例生成结构</button>
+              <span class="text-[11px] font-medium text-ink">
+                示例数据（JSON）
+              </span>
+              <button type="button" class="dialog-btn" @click="inferFromSample">
+                按示例生成结构
+              </button>
               <div class="flex-1"></div>
             </div>
             <textarea
@@ -97,16 +143,32 @@
               placeholder='粘贴示例 JSON，如 {"orderNo": "SO2026...", "amount": 1280.5}'
               spellcheck="false"
             ></textarea>
-            <p v-if="sampleError" class="mt-1 text-[11px] text-danger">{{ sampleError }}</p>
+            <p v-if="sampleError" class="mt-1 text-[11px] text-danger">
+              {{ sampleError }}
+            </p>
 
             <div class="mt-4 flex items-center justify-end gap-2 pb-1">
-              <button type="button" class="dialog-btn dialog-btn-danger" :disabled="editingKey === null" @click="removeSource">
+              <button
+                type="button"
+                class="dialog-btn dialog-btn-danger"
+                :disabled="editingKey === null"
+                @click="removeSource"
+              >
                 删除
               </button>
-              <button type="button" class="dialog-btn dialog-btn-primary" @click="save">保存</button>
+              <button
+                type="button"
+                class="dialog-btn dialog-btn-primary"
+                @click="save"
+              >
+                保存
+              </button>
             </div>
           </div>
-          <div v-else class="flex min-w-0 flex-1 items-center justify-center text-[12px] text-ink-dim">
+          <div
+            v-else
+            class="flex min-w-0 flex-1 items-center justify-center text-[12px] text-ink-dim"
+          >
             选择或新建一个数据源开始编辑
           </div>
         </div>
@@ -116,17 +178,20 @@
 </template>
 
 <script setup lang="ts">
-import { inferSchemaFromValue, isValidSourceKey } from '@/core/data-source'
-import type { DataSource } from '@/core/types'
-import { useEditorStore } from '@/designer/stores/editor-store'
 import { computed, ref, watch } from 'vue'
+
+import type { DataSource } from '@/core/types'
+
+import { inferSchemaFromValue, isValidSourceKey } from '@/core/data-source'
+import { useEditorStore } from '@/designer/stores/editor-store'
+
 import Icon from '../../ui/icon.vue'
 import SchemaTreeEditor from '../binding/schema-tree-editor.vue'
 
 const store = useEditorStore()
 
 const sources = computed<DataSource[]>(() => store.document.dataSources ?? [])
-const editingKey = ref<string | null>(null)
+const editingKey = ref<null | string>(null)
 const draft = ref<DataSource | null>(null)
 const sampleJson = ref('')
 const sampleError = ref('')
@@ -140,7 +205,9 @@ const keyError = computed(() => {
   if (!isValidSourceKey(key)) {
     return '键名只能包含字母、数字、下划线，且以字母开头'
   }
-  const conflict = sources.value.find(source => source.key === key && source.key !== editingKey.value)
+  const conflict = sources.value.find(
+    (source) => source.key === key && source.key !== editingKey.value,
+  )
   if (conflict) {
     return `键名「${key}」已存在`
   }
@@ -165,13 +232,16 @@ watch(
 )
 
 function selectSource(key: string): void {
-  const source = sources.value.find(item => item.key === key)
+  const source = sources.value.find((item) => item.key === key)
   if (!source) {
     return
   }
   editingKey.value = key
   draft.value = JSON.parse(JSON.stringify(source)) as DataSource
-  sampleJson.value = source.sampleData === undefined ? '' : JSON.stringify(source.sampleData, null, 2)
+  sampleJson.value =
+    source.sampleData === undefined
+      ? ''
+      : JSON.stringify(source.sampleData, null, 2)
   sampleError.value = ''
   schemaDirty.value = false
 }
@@ -179,9 +249,9 @@ function selectSource(key: string): void {
 function createSource(): void {
   editingKey.value = null
   draft.value = {
+    description: '',
     key: '',
     label: '',
-    description: '',
     schema: [{ name: 'field1', type: 'string' }],
   }
   sampleJson.value = ''
@@ -204,8 +274,7 @@ function inferFromSample(): void {
     draft.value.schema = inferSchemaFromValue(parsed)
     schemaDirty.value = true
     store.toast('已按示例数据生成结构', 'success')
-  }
-  catch (error) {
+  } catch (error) {
     sampleError.value = `JSON 解析失败：${error instanceof Error ? error.message : '格式不正确'}`
   }
 }
@@ -223,18 +292,19 @@ function save(): void {
     try {
       sampleData = JSON.parse(text) as unknown
       sampleError.value = ''
-    }
-    catch {
+    } catch {
       sampleError.value = '示例数据不是合法 JSON，无法保存'
       return
     }
   }
   const source: DataSource = {
+    description: draft.value.description?.trim() || undefined,
     key: draft.value.key.trim(),
     label: draft.value.label.trim() || draft.value.key.trim(),
-    description: draft.value.description?.trim() || undefined,
-    schema: JSON.parse(JSON.stringify(draft.value.schema)) as DataSource['schema'],
     sampleData,
+    schema: JSON.parse(
+      JSON.stringify(draft.value.schema),
+    ) as DataSource['schema'],
   }
   store.upsertDataSource(source)
   editingKey.value = source.key

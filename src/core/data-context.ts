@@ -16,27 +16,32 @@ import type { ElementNode } from './types'
 export interface LoopFrame {
   /** 绑定的数组路径（如 'items'），便于诊断 */
   collectionPath: string
-  item: unknown
   index: number
+  item: unknown
 }
 
 export interface DataContext {
-  /** 打印输入根数据（renderPrintTemplate 的 input） */
-  root: Record<string, unknown>
   /** 循环帧栈，索引大者为内层 */
   loops: LoopFrame[]
+  /** 打印输入根数据（renderPrintTemplate 的 input） */
+  root: Record<string, unknown>
 }
 
 export function createDataContext(root: Record<string, unknown>): DataContext {
-  return { root, loops: [] }
+  return { loops: [], root }
 }
 
 /** 派生子上下文：循环区块为每个副本注入当前 item */
-export function createChildContext(parent: DataContext, frame: LoopFrame): DataContext {
-  return { root: parent.root, loops: [...parent.loops, frame] }
+export function createChildContext(
+  parent: DataContext,
+  frame: LoopFrame,
+): DataContext {
+  return { loops: [...parent.loops, frame], root: parent.root }
 }
 
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(
+  value: unknown,
+): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -48,7 +53,7 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
 export function splitPath(path: string): string[] {
   const segments: string[] = []
   const pattern = /([^[.\]]+)|\[(\d+)\]/g
-  let match: RegExpExecArray | null
+  let match: null | RegExpExecArray
   while ((match = pattern.exec(path)) !== null) {
     segments.push(match[1] ?? match[2])
   }
@@ -101,6 +106,17 @@ export function resolvePath(context: DataContext, path: string): unknown {
 type Formatter = (value: unknown, args: string[]) => string
 
 const FORMATTERS: Record<string, Formatter> = {
+  currency: (value, args) => {
+    const num = Number(value)
+    if (!Number.isFinite(num)) {
+      return String(value ?? '')
+    }
+    const symbol = args[0] !== undefined && args[0] !== '' ? args[0] : '¥'
+    const digits = resolveDigits(args[1], 2)
+    return symbol + FORMATTERS.thousand(num.toFixed(digits), [])
+  },
+  date: (value, args) => formatDate(value, args[0] ?? 'yyyy-MM-dd'),
+  lower: (value) => String(value ?? '').toLowerCase(),
   number: (value, args) => {
     const num = Number(value)
     if (!Number.isFinite(num)) {
@@ -113,24 +129,14 @@ const FORMATTERS: Record<string, Formatter> = {
     if (!Number.isFinite(num)) {
       return String(value ?? '')
     }
-    const digits = args[0] !== undefined && args[0] !== '' ? resolveDigits(args[0], -1) : -1
+    const digits =
+      args[0] !== undefined && args[0] !== '' ? resolveDigits(args[0], -1) : -1
     const fixed = digits >= 0 ? num.toFixed(digits) : String(num)
     const [int, frac] = fixed.split('.')
     const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
     return frac ? `${grouped}.${frac}` : grouped
   },
-  currency: (value, args) => {
-    const num = Number(value)
-    if (!Number.isFinite(num)) {
-      return String(value ?? '')
-    }
-    const symbol = args[0] !== undefined && args[0] !== '' ? args[0] : '¥'
-    const digits = resolveDigits(args[1], 2)
-    return symbol + FORMATTERS.thousand(num.toFixed(digits), [])
-  },
-  date: (value, args) => formatDate(value, args[0] ?? 'yyyy-MM-dd'),
-  upper: value => String(value ?? '').toUpperCase(),
-  lower: value => String(value ?? '').toLowerCase(),
+  upper: (value) => String(value ?? '').toUpperCase(),
 }
 
 function resolveDigits(raw: string | undefined, fallback: number): number {
@@ -162,9 +168,16 @@ function parseBindingDate(value: unknown): Date | null {
   }
   const dateOnly = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(text)
   if (dateOnly) {
-    return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
+    return new Date(
+      Number(dateOnly[1]),
+      Number(dateOnly[2]) - 1,
+      Number(dateOnly[3]),
+    )
   }
-  const dateTime = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text)
+  const dateTime =
+    /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(
+      text,
+    )
   if (dateTime) {
     return new Date(
       Number(dateTime[1]),
@@ -201,29 +214,35 @@ function formatDate(value: unknown, pattern: string): string {
 const EXPRESSION_PATTERN = /\{\{\s*([^{}]+?)\s*\}\}/g
 
 interface ParsedExpression {
-  path: string
-  formatter?: string
   args: string[]
+  formatter?: string
+  path: string
 }
 
 function parseExpression(raw: string): ParsedExpression {
   const [pathPart, ...pipeParts] = raw.split('|')
-  const parsed: ParsedExpression = { path: pathPart.trim(), args: [] }
+  const parsed: ParsedExpression = { args: [], path: pathPart.trim() }
   if (pipeParts.length > 0) {
     const segments = pipeParts.join('|').split(':')
     parsed.formatter = segments[0]?.trim() || undefined
-    parsed.args = segments.slice(1).map(arg => arg.trim())
+    parsed.args = segments.slice(1).map((arg) => arg.trim())
   }
   return parsed
 }
 
-function applyFormatter(value: unknown, expression: ParsedExpression, warnings: WarningCollector): unknown {
+function applyFormatter(
+  value: unknown,
+  expression: ParsedExpression,
+  warnings: WarningCollector,
+): unknown {
   if (!expression.formatter) {
     return value
   }
   const formatter = FORMATTERS[expression.formatter]
   if (!formatter) {
-    warnings.add(`未知格式化器「${expression.formatter}」（表达式 {{ ${expression.path} | ${expression.formatter} }} 按原值输出）`)
+    warnings.add(
+      `未知格式化器「${expression.formatter}」（表达式 {{ ${expression.path} | ${expression.formatter} }} 按原值输出）`,
+    )
     return value
   }
   return formatter(value, expression.args)
@@ -240,26 +259,29 @@ export class WarningCollector {
     this.items.set(`${source ?? ''}|${message}`, text)
   }
 
+  list(): string[] {
+    return [...this.items.values()]
+  }
+
   /** 在定位上下文中执行 fn：期间产生的告警都带上 source 前缀（可嵌套） */
   scope<T>(source: string, fn: () => T): T {
     this.sourceStack.push(source)
     try {
       return fn()
-    }
-    finally {
+    } finally {
       this.sourceStack.pop()
     }
-  }
-
-  list(): string[] {
-    return [...this.items.values()]
   }
 }
 
 /** 告警定位标签：优先图层名，退化为「类型#短id」 */
-export function elementWarningSource(node: Pick<ElementNode, 'type' | 'id' | 'name'>): string {
+export function elementWarningSource(
+  node: Pick<ElementNode, 'id' | 'name' | 'type'>,
+): string {
   const name = node.name?.trim()
-  return name ? `元素「${name}」(${node.type})` : `元素 ${node.type}#${node.id.slice(0, 8)}`
+  return name
+    ? `元素「${name}」(${node.type})`
+    : `元素 ${node.type}#${node.id.slice(0, 8)}`
 }
 
 /**
@@ -267,12 +289,19 @@ export function elementWarningSource(node: Pick<ElementNode, 'type' | 'id' | 'na
  * 整串恰为一个表达式时保留原生类型（无格式化器时），否则做字符串拼接。
  * 取值失败输出空串并记录告警。
  */
-export function resolveTemplateString(text: string, context: DataContext, warnings: WarningCollector): unknown {
+export function resolveTemplateString(
+  text: string,
+  context: DataContext,
+  warnings: WarningCollector,
+): unknown {
   const matches = [...text.matchAll(EXPRESSION_PATTERN)]
   if (matches.length === 0) {
     return text
   }
-  const isWhole = matches.length === 1 && matches[0][0] === text.trim() && text.trim() === text
+  const isWhole =
+    matches.length === 1 &&
+    matches[0][0] === text.trim() &&
+    text.trim() === text
   if (isWhole) {
     return resolveExpression(matches[0][1], context, warnings)
   }
@@ -289,11 +318,17 @@ export function resolveTemplateString(text: string, context: DataContext, warnin
   return result
 }
 
-function resolveExpression(raw: string, context: DataContext, warnings: WarningCollector): unknown {
+function resolveExpression(
+  raw: string,
+  context: DataContext,
+  warnings: WarningCollector,
+): unknown {
   const expression = parseExpression(raw)
   const value = resolvePath(context, expression.path)
   if (value === undefined) {
-    warnings.add(`绑定取值失败: {{ ${expression.path} }}（数据中不存在该路径，已输出为空）`)
+    warnings.add(
+      `绑定取值失败: {{ ${expression.path} }}（数据中不存在该路径，已输出为空）`,
+    )
     return undefined
   }
   return applyFormatter(value, expression, warnings)
@@ -318,12 +353,14 @@ function walkProps(
     return resolveTemplateString(value, context, warnings)
   }
   if (Array.isArray(value)) {
-    return value.map(item => walkProps(item, context, warnings, skipKeys))
+    return value.map((item) => walkProps(item, context, warnings, skipKeys))
   }
   if (isPlainObject(value)) {
     const result: Record<string, unknown> = {}
     for (const [key, item] of Object.entries(value)) {
-      result[key] = skipKeys.has(key) ? item : walkProps(item, context, warnings, skipKeys)
+      result[key] = skipKeys.has(key)
+        ? item
+        : walkProps(item, context, warnings, skipKeys)
     }
     return result
   }
@@ -353,12 +390,22 @@ function guessColumnBind(title: string, item: unknown): string {
  *    （未设置时按列标题猜测）逐行生成行数据；
  * 2. 字符串属性内嵌 {{ }} 表达式替换（已由结构化绑定生成的 rows 跳过）。
  */
-export function resolveElementNode(node: ElementNode, context: DataContext, warnings: WarningCollector): ElementNode {
+export function resolveElementNode(
+  node: ElementNode,
+  context: DataContext,
+  warnings: WarningCollector,
+): ElementNode {
   // 定位上下文内聚在此：任何调用方产生的绑定告警都自动带上元素标签
-  return warnings.scope(elementWarningSource(node), () => resolveElementNodeInner(node, context, warnings))
+  return warnings.scope(elementWarningSource(node), () =>
+    resolveElementNodeInner(node, context, warnings),
+  )
 }
 
-function resolveElementNodeInner(node: ElementNode, context: DataContext, warnings: WarningCollector): ElementNode {
+function resolveElementNodeInner(
+  node: ElementNode,
+  context: DataContext,
+  warnings: WarningCollector,
+): ElementNode {
   let props: Record<string, unknown> = node.props
 
   const rowsBinding = node.bindings?.rows
@@ -366,9 +413,13 @@ function resolveElementNodeInner(node: ElementNode, context: DataContext, warnin
     props = resolveTableRows(node, props, rowsBinding, context, warnings)
   }
 
-  const skipKeys = rowsBinding && node.type === 'table' ? new Set(['rows']) : new Set<string>()
+  const skipKeys =
+    rowsBinding && node.type === 'table' ? new Set(['rows']) : new Set<string>()
   const resolvedProps = walkProps(props, context, warnings, skipKeys)
-  return { ...node, props: isPlainObject(resolvedProps) ? resolvedProps : { ...props } }
+  return {
+    ...node,
+    props: isPlainObject(resolvedProps) ? resolvedProps : { ...props },
+  }
 }
 
 function resolveTableRows(
@@ -380,22 +431,33 @@ function resolveTableRows(
 ): Record<string, unknown> {
   const collection = resolvePath(context, rowsBinding)
   if (!Array.isArray(collection)) {
-    warnings.add(`表格行绑定失败: bindings.rows = ${rowsBinding}（数据中不存在该数组，保留设计时行数据）`)
+    warnings.add(
+      `表格行绑定失败: bindings.rows = ${rowsBinding}（数据中不存在该数组，保留设计时行数据）`,
+    )
     return props
   }
-  const columns = Array.isArray(props.columns) ? [...props.columns] as Record<string, unknown>[] : []
+  const columns = Array.isArray(props.columns)
+    ? ([...props.columns] as Record<string, unknown>[])
+    : []
   const rows = collection.map((item, index) => {
-    const child = createChildContext(context, { collectionPath: rowsBinding, item, index })
+    const child = createChildContext(context, {
+      collectionPath: rowsBinding,
+      index,
+      item,
+    })
     return columns.map((column) => {
-      const bind = typeof column.bind === 'string' && column.bind
-        ? column.bind
-        : guessColumnBind(String(column.title ?? ''), item)
+      const bind =
+        typeof column.bind === 'string' && column.bind
+          ? column.bind
+          : guessColumnBind(String(column.title ?? ''), item)
       if (!bind) {
         return ''
       }
       const value = resolvePath(child, bind)
       if (value === undefined) {
-        warnings.add(`表格列取值失败: ${rowsBinding}.${bind}（第 ${index + 1} 行，已输出为空）`)
+        warnings.add(
+          `表格列取值失败: ${rowsBinding}.${bind}（第 ${index + 1} 行，已输出为空）`,
+        )
         return ''
       }
       return value == null ? '' : String(value)

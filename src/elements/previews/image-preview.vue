@@ -13,14 +13,17 @@
       v-else
       class="flex h-full w-full items-center justify-center border border-dashed border-edge-2 bg-panel-2 text-center text-ink-dim"
     >
-      <span class="px-1 leading-tight">{{ src ? '图片加载失败' : '在右侧属性面板设置图片' }}</span>
+      <span class="px-1 leading-tight">
+        {{ src ? '图片加载失败' : '在右侧属性面板设置图片' }}
+      </span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { ElementNode } from '@/core/types'
 import { computed, ref, watch } from 'vue'
+
+import type { ElementNode } from '@/core/types'
 
 const props = defineProps<{
   node: ElementNode
@@ -28,8 +31,12 @@ const props = defineProps<{
 }>()
 
 const loadError = ref(false)
-const src = computed(() => (typeof props.node.props.src === 'string' ? props.node.props.src : ''))
-const fit = computed(() => (typeof props.node.props.fit === 'string' ? props.node.props.fit : 'contain'))
+const src = computed(() =>
+  typeof props.node.props.src === 'string' ? props.node.props.src : '',
+)
+const fit = computed(() =>
+  typeof props.node.props.fit === 'string' ? props.node.props.fit : 'contain',
+)
 const imgStyle = computed(() => ({
   objectFit: fit.value as 'contain' | 'cover' | 'fill',
 }))
