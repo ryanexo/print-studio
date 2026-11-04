@@ -35,54 +35,21 @@
           </button>
         </div>
 
-        <!-- 内容区：与侧栏同一套 Schema 驱动字段，修改即时写回文档 -->
+        <!-- 内容区：与侧栏同一套 Schema 驱动字段（s-form），修改即时写回文档 -->
         <div class="min-h-0 flex-1 overflow-y-auto">
           <section-title title="名称" />
           <div class="px-3 pb-2 pt-2">
-            <input
-              :value="node.name"
-              type="text"
-              class="field-input"
-              placeholder="元素名称（图层面板显示）"
-              @change="
-                store.renameElement(
-                  node.id,
-                  ($event.target as HTMLInputElement).value,
-                )
-              "
+            <inspector-form
+              :fields="nameFields"
+              :node="node"
+              @commit="store.pushHistory()"
             />
           </div>
 
           <section-title title="变换" />
           <div class="px-3 pb-2 pt-1">
-            <inspector-field-panel
-              :field="xField"
-              :node="node"
-              @commit="store.pushHistory()"
-            />
-            <inspector-field-panel
-              :field="yField"
-              :node="node"
-              @commit="store.pushHistory()"
-            />
-            <inspector-field-panel
-              :field="wField"
-              :node="node"
-              @commit="store.pushHistory()"
-            />
-            <inspector-field-panel
-              :field="hField"
-              :node="node"
-              @commit="store.pushHistory()"
-            />
-            <inspector-field-panel
-              v-if="!pointBased"
-              :field="rotationField"
-              :node="node"
-              @commit="store.pushHistory()"
-            />
-            <inspector-field-panel
-              :field="opacityField"
+            <inspector-form
+              :fields="transformFields"
               :node="node"
               @commit="store.pushHistory()"
             />
@@ -97,10 +64,8 @@
           >
             <section-title :title="section.title" />
             <div class="px-3 pb-2 pt-1">
-              <inspector-field-panel
-                v-for="field in section.fields"
-                :key="field.key"
-                :field="field"
+              <inspector-form
+                :fields="section.fields"
                 :node="node"
                 @commit="store.pushHistory()"
               />
@@ -136,11 +101,11 @@ import { useEditorStore } from '@/designer/stores/editor-store'
 
 import Icon from '../../ui/icon.vue'
 import SectionTitle from '../../ui/section-title.vue'
-import InspectorFieldPanel from '../panels/inspector-field.vue'
+import InspectorForm from '../panels/inspector-form.vue'
 
 /**
- * 元素弹窗设置：与右侧属性面板共用同一套 Schema 字段组件，
- * 面向喜欢在独立窗口集中调整单个元素属性 / 样式的场景。
+ * 元素弹窗设置：与右侧属性面板共用同一套 Schema 字段（inspector-form，
+ * s-form schema 驱动），面向喜欢在独立窗口集中调整单个元素属性 / 样式的场景。
  * 编辑直接写回选中节点（与侧栏一致），每项改动提交一条历史记录。
  */
 const store = useEditorStore()
@@ -156,7 +121,7 @@ const definition = computed(() => {
   return node.value ? elementRegistry.get(node.value.type) : undefined
 })
 
-/** 点驱动元素（线等）方向由顶点表达，无旋转概念 */
+/** 点驱动元素（线等）粗细由线宽表达：隐藏包围盒高度字段 */
 const pointBased = computed(() => {
   return Boolean(definition.value?.pointBased)
 })
@@ -177,9 +142,26 @@ function transformField(
   return { key, label, type: 'number', ...extra }
 }
 
+/** 名称属 ElementNode 公共字段（TRANSFORM_KEYS），随变换同一套读写路径 */
+const nameFields: InspectorField[] = [
+  {
+    key: 'name',
+    label: '名称',
+    placeholder: '元素名称（图层面板显示）',
+    type: 'string',
+  },
+]
+
 const xField = transformField('x', 'X', { step: 0.5, unit: 'mm' })
 const yField = transformField('y', 'Y', { step: 0.5, unit: 'mm' })
-const wField = transformField('width', '宽', { min: 1, step: 0.5, unit: 'mm' })
+/** 点驱动元素（线等）的宽度语义是线条长度，标签随之切换 */
+const wField = computed<InspectorField>(() =>
+  transformField('width', pointBased.value ? '长度' : '宽', {
+    min: 1,
+    step: 0.5,
+    unit: 'mm',
+  }),
+)
 const hField = transformField('height', '高', { min: 1, step: 0.5, unit: 'mm' })
 const rotationField = transformField('rotation', '旋转', { step: 1, unit: '°' })
 const opacityField = transformField('opacity', '不透明度', {
@@ -187,24 +169,20 @@ const opacityField = transformField('opacity', '不透明度', {
   min: 0,
   step: 0.05,
 })
+
+/** 变换字段集：与侧栏一致（点驱动隐藏高度，旋转恒可编辑） */
+const transformFields = computed<InspectorField[]>(() => {
+  const fields: InspectorField[] = [xField, yField, wField.value]
+  if (!pointBased.value) {
+    fields.push(hField)
+  }
+  fields.push(rotationField)
+  fields.push(opacityField)
+  return fields
+})
 </script>
 
 <style scoped>
-.field-input {
-  width: 100%;
-  border-radius: 3px;
-  border: 1px solid var(--color-edge);
-  background: var(--color-panel-3);
-  padding: 4px 8px;
-  font-size: 11px;
-  color: var(--color-ink);
-  outline: none;
-}
-
-.field-input:focus {
-  border-color: var(--color-accent);
-}
-
 .dialog-btn {
   border-radius: 4px;
   border: 1px solid var(--color-edge);

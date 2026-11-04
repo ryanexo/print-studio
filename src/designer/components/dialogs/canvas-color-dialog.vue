@@ -19,14 +19,9 @@
           </button>
         </div>
 
-        <div class="flex flex-col gap-2.5 px-4 py-3">
-          <label
-            class="flex items-center gap-2 text-[11px]"
-            @keydown.enter="apply"
-          >
-            <span class="w-14 shrink-0 text-right text-ink-dim">颜色</span>
-            <field-color v-model="form.color" />
-          </label>
+        <!-- 表单区：s-form schema 驱动（colorField 行内取色），修改实时反映到本地值 -->
+        <div class="px-4 py-3" @keydown.enter="apply">
+          <s-form v-model="values" :schema="schema" :form-props="formProps" />
           <span class="text-[10px] text-ink-dim/60">
             页面外虚无区域的背景色（同 PS
             pasteboard），确定后立即生效并跨会话记忆
@@ -34,10 +29,7 @@
         </div>
 
         <div class="flex justify-end gap-2 border-t border-edge px-4 py-3">
-          <button class="dialog-btn" @click="store.closeDialog()">取消</button>
-          <button class="dialog-btn dialog-btn-primary" @click="apply">
-            确定
-          </button>
+          <button-group :actions="footerActions" @click="onFooterClick" />
         </div>
       </div>
     </div>
@@ -45,19 +37,38 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
+import type {
+  ActionProps,
+  ButtonGroupClickContext,
+} from '@/components/button-group'
+import type { SFormSchema, SFormValues } from '@/components/s-form'
+
+import { ButtonGroup } from '@/components/button-group'
+import { SForm } from '@/components/s-form'
 import { useEditorStore } from '@/designer/stores/editor-store'
 import { FALLBACK_CANVAS_COLOR } from '@/designer/ui/canvas-background'
 
 import Icon from '../../ui/icon.vue'
-import FieldColor from '../fields/field-color.vue'
 
 const store = useEditorStore()
 
-const form = reactive({
+const values = ref<SFormValues>({
   color: FALLBACK_CANVAS_COLOR,
 })
+
+const formProps = {
+  colon: false,
+  labelAlign: 'right' as const,
+  labelWidth: 56,
+  requiredMark: false,
+  showErrorMessage: false,
+}
+
+const schema: SFormSchema = [
+  { field: 'color', label: '颜色', type: 'colorField' },
+]
 
 /** 打开时 seed 当前色：自定义预设用自定义色，固定预设取预设色（token 色回退兜底值），便于在当前色基础上微调 */
 watch(
@@ -67,17 +78,19 @@ watch(
       return
     }
     if (store.canvasBackgroundPreset === 'custom') {
-      form.color = store.customCanvasColor
+      values.value = { color: store.customCanvasColor }
       return
     }
     const color = store.canvasBackground
-    form.color = color.startsWith('var(') ? FALLBACK_CANVAS_COLOR : color
+    values.value = {
+      color: color.startsWith('var(') ? FALLBACK_CANVAS_COLOR : color,
+    }
   },
   { immediate: true },
 )
 
 function apply(): void {
-  const color = form.color.trim()
+  const color = String(values.value.color ?? '').trim()
   if (color === '') {
     store.closeDialog()
     return
@@ -85,25 +98,22 @@ function apply(): void {
   store.setCanvasBackground('custom', color)
   store.closeDialog()
 }
+
+const footerActions = computed<ActionProps[]>(() => [
+  { id: 'cancel', text: '取消', theme: 'default', variant: 'outline' },
+  {
+    id: 'confirm',
+    text: '确定',
+    theme: 'primary',
+    variant: 'base',
+  },
+])
+
+function onFooterClick(context: ButtonGroupClickContext): void {
+  if (context.id === 'cancel') {
+    store.closeDialog()
+  } else if (context.id === 'confirm') {
+    apply()
+  }
+}
 </script>
-
-<style scoped>
-.dialog-btn {
-  border-radius: 4px;
-  border: 1px solid var(--color-edge);
-  background: var(--color-panel-3);
-  padding: 4px 14px;
-  font-size: 12px;
-  color: var(--color-ink);
-}
-
-.dialog-btn:hover {
-  border-color: var(--color-accent);
-}
-
-.dialog-btn-primary {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: #fff;
-}
-</style>

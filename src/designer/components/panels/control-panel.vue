@@ -112,40 +112,11 @@
         </button>
       </section-title>
       <div class="px-3 pb-2">
-        <div class="flex flex-col">
-          <inspector-field-panel
-            :field="xField"
-            :node="firstSelected"
-            @commit="store.pushHistory()"
-          />
-          <inspector-field-panel
-            :field="yField"
-            :node="firstSelected"
-            @commit="store.pushHistory()"
-          />
-          <inspector-field-panel
-            :field="wField"
-            :node="firstSelected"
-            @commit="store.pushHistory()"
-          />
-          <inspector-field-panel
-            :field="hField"
-            :node="firstSelected"
-            @commit="store.pushHistory()"
-          />
-          <!-- 点驱动元素（线等）方向由顶点表达，无旋转概念 -->
-          <inspector-field-panel
-            v-if="!firstPointBased"
-            :field="rotationField"
-            :node="firstSelected"
-            @commit="store.pushHistory()"
-          />
-          <inspector-field-panel
-            :field="opacityField"
-            :node="firstSelected"
-            @commit="store.pushHistory()"
-          />
-        </div>
+        <inspector-form
+          :fields="transformFields"
+          :node="firstSelected"
+          @commit="store.pushHistory()"
+        />
         <p class="mt-1 text-[10px] text-ink-dim/70">
           坐标与尺寸单位：mm（相对页面）
         </p>
@@ -195,10 +166,8 @@
       >
         <section-title :title="section.title" />
         <div class="px-3 pb-2">
-          <inspector-field-panel
-            v-for="field in section.fields"
-            :key="field.key"
-            :field="field"
+          <inspector-form
+            :fields="section.fields"
             :node="firstSelected"
             @commit="store.pushHistory()"
           />
@@ -220,7 +189,7 @@ import AlignGrid from '../../ui/align-grid.vue'
 import IconButton from '../../ui/icon-button.vue'
 import Icon from '../../ui/icon.vue'
 import SectionTitle from '../../ui/section-title.vue'
-import InspectorFieldPanel from './inspector-field.vue'
+import InspectorForm from './inspector-form.vue'
 
 const store = useEditorStore()
 
@@ -238,7 +207,7 @@ const definition = computed(() => {
     : undefined
 })
 
-/** 首个选中元素是否为点驱动（线等）：决定变换面板是否显示旋转字段 */
+/** 首个选中元素是否为点驱动（线等）：决定变换面板是否隐藏包围盒高度字段 */
 const firstPointBased = computed(() => {
   return Boolean(definition.value?.pointBased)
 })
@@ -264,12 +233,33 @@ function transformField(
 
 const xField = transformField('x', 'X', { step: 0.5, unit: 'mm' })
 const yField = transformField('y', 'Y', { step: 0.5, unit: 'mm' })
-const wField = transformField('width', '宽', { min: 1, step: 0.5, unit: 'mm' })
+/** 点驱动元素（线等）的宽度语义是线条长度，标签随之切换 */
+const wField = computed<InspectorField>(() =>
+  transformField('width', firstPointBased.value ? '长度' : '宽', {
+    min: 1,
+    step: 0.5,
+    unit: 'mm',
+  }),
+)
 const hField = transformField('height', '高', { min: 1, step: 0.5, unit: 'mm' })
 const rotationField = transformField('rotation', '旋转', { step: 1, unit: '°' })
 const opacityField = transformField('opacity', '不透明度', {
   max: 1,
   min: 0,
   step: 0.05,
+})
+
+/**
+ * 变换字段集：点驱动元素（线等）粗细由线宽表达，包围盒高度易被误解为粗细，隐藏；
+ * 旋转恒可编辑（点驱动时即首末点方向角，写回同步顶点）
+ */
+const transformFields = computed<InspectorField[]>(() => {
+  const fields: InspectorField[] = [xField, yField, wField.value]
+  if (!firstPointBased.value) {
+    fields.push(hField)
+  }
+  fields.push(rotationField)
+  fields.push(opacityField)
+  return fields
 })
 </script>

@@ -19,6 +19,9 @@ interface LineProps {
   strokeWidth: number
 }
 
+/** svg 视口在线宽之外额外外扩的余量（mm）：抗锯齿边缘 + 虚线端帽绘制余量 */
+const LINE_VIEWPORT_MARGIN_MM = 0.5
+
 const inspectorSections: InspectorSection[] = [
   {
     fields: [
@@ -109,11 +112,23 @@ export const lineElement = defineElement({
         : ` stroke-dasharray="${dash.map((v) => `${v}mm`).join(' ')}"`
     const [first, second] = lineEndpoints(ctx.node)
     // 坐标 / 线宽直接用 mm 物理单位（相对包围盒原点），不用 viewBox：
-    // 水平线 / 竖直线的包围盒宽或高为 0，退化 viewBox 会破坏缩放计算；
-    // overflow:visible 让线宽溢出包围盒也能完整显示
+    // 水平线 / 竖直线的包围盒宽或高为 0，退化 viewBox 会破坏缩放计算。
+    // svg 视口必须显式为非零尺寸：0 尺寸 svg 浏览器不绘制溢出内容（即使
+    // overflow:visible），因此视口向外扩出半个线宽的 pad，坐标同步偏移。
+    // 0.5mm 额外余量：抗锯齿边缘 + 虚线端帽的绘制余量，避免贴边被裁。
+    const pad = props.strokeWidth / 2 + LINE_VIEWPORT_MARGIN_MM
+    const width = ctx.node.width + pad * 2
+    const height = ctx.node.height + pad * 2
+    const rel = (point: Point) => {
+      const x = roundAttr(point.x - ctx.node.x + pad)
+      const y = roundAttr(point.y - ctx.node.y + pad)
+      return { x, y }
+    }
+    const from = rel(first)
+    const to = rel(second)
     return [
-      `<svg xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;overflow:visible">`,
-      `<line x1="${roundAttr(first.x - ctx.node.x)}mm" y1="${roundAttr(first.y - ctx.node.y)}mm" x2="${roundAttr(second.x - ctx.node.x)}mm" y2="${roundAttr(second.y - ctx.node.y)}mm" stroke="${props.color}" stroke-width="${props.strokeWidth}mm"${dashAttr} />`,
+      `<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;left:-${roundAttr(pad)}mm;top:-${roundAttr(pad)}mm;width:${roundAttr(width)}mm;height:${roundAttr(height)}mm;overflow:visible">`,
+      `<line x1="${from.x}mm" y1="${from.y}mm" x2="${to.x}mm" y2="${to.y}mm" stroke="${props.color}" stroke-width="${props.strokeWidth}mm"${dashAttr} />`,
       '</svg>',
     ].join('')
   },

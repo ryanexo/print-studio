@@ -275,6 +275,102 @@ export function rotatePointAround(
   }
 }
 
+/** 点集绕自身包围盒中心整体旋转（deg，顺时针为正），点数不足时不旋转 */
+export function rotatePointsAroundAabbCenter(
+  points: Point[],
+  deltaDeg: number,
+): Point[] {
+  if (points.length === 0) {
+    return points
+  }
+  const aabb = pointsAabb(points)
+  const center = { x: aabb.x + aabb.width / 2, y: aabb.y + aabb.height / 2 }
+  return points.map((point) => rotatePointAround(point, center, deltaDeg))
+}
+
+/**
+ * 点集方向角：首末点连线的方向角（deg，-180 ~ 180，屏幕坐标系 y 向下，
+ * 与节点 rotation 同一约定——rotation 每转过 1° 方向角也增加 1°）。
+ */
+export function pointsDirectionDeg(points: Point[]): number {
+  if (points.length < 2) {
+    return 0
+  }
+  const first = points[0]
+  const last = points[points.length - 1]
+  const deg = (Math.atan2(last.y - first.y, last.x - first.x) * 180) / Math.PI
+  return normalizeDegrees(deg)
+}
+
+/** 点集首末点的直线距离（线条的「长度」：属性面板宽度字段对线条展示 / 编辑该值） */
+export function pointsSpanLength(points: Point[]): number {
+  if (points.length < 2) {
+    return 0
+  }
+  const first = points[0]
+  const last = points[points.length - 1]
+  return Math.hypot(last.x - first.x, last.y - first.y)
+}
+
+/* ---------------- 端点网格吸附：让派生几何值精确落在录入值上 ---------------- */
+/* 端点按 0.01mm 存储舍入，方向角 / 长度由舍入后的端点反推时会带上尾巴，      */
+/* 属性面板会出现 0.9976371791534575 之类的脏值。在末点的网格邻域内搜索最优    */
+/* 格点，把派生值残差压到半个格步以内，两位小数展示即与录入值一致。            */
+
+const ENDPOINT_GRID_MM = 0.01
+
+/**
+ * 在末点 0.01mm 网格九邻域内选出残差最小的格点（平手保持原地）。
+ * 残差由调用方闭包给出：角度类残差需先归一化差值再取绝对值，
+ * 否则 ±180° 两侧的线性差会变成 ≈360 的噪声。
+ */
+function snapEndpointByResidual(
+  first: Point,
+  last: Point,
+  residual: (candidate: Point) => number,
+): Point {
+  let best: Point = last
+  let bestResidual = residual(last)
+  for (let stepX = -1; stepX <= 1; stepX += 1) {
+    for (let stepY = -1; stepY <= 1; stepY += 1) {
+      const candidate = {
+        x: round(last.x + stepX * ENDPOINT_GRID_MM),
+        y: round(last.y + stepY * ENDPOINT_GRID_MM),
+      }
+      const candidateResidual = residual(candidate)
+      if (candidateResidual < bestResidual) {
+        best = candidate
+        bestResidual = candidateResidual
+      }
+    }
+  }
+  return best
+}
+
+/** 末点网格微调：使首末点方向角最接近 targetDeg（角度录入精确化） */
+export function snapSegmentAngle(
+  first: Point,
+  last: Point,
+  targetDeg: number,
+): Point {
+  const target = normalizeDegrees(targetDeg)
+  return snapEndpointByResidual(first, last, (candidate) => {
+    const derived = pointsDirectionDeg([first, candidate])
+    return Math.abs(normalizeDegrees(derived - target))
+  })
+}
+
+/** 末点网格微调：使首末点距离最接近 targetLength（长度录入精确化） */
+export function snapSegmentLength(
+  first: Point,
+  last: Point,
+  targetLength: number,
+): Point {
+  return snapEndpointByResidual(first, last, (candidate) =>
+    Math.abs(Math.hypot(candidate.x - first.x, candidate.y - first.y) - targetLength),
+  )
+}
+
 /**
  * 角度约束：把 moved 约束到相对 anchor 的 stepDeg 倍数方向上（Shift 画 45° 直线）。
  * 半径取两点的原始距离，方向按象限吸附到最近的约束角。
@@ -296,6 +392,27 @@ export function constrainPointToAngle(
     x: round(anchor.x + Math.cos(snapped) * distance),
     y: round(anchor.y + Math.sin(snapped) * distance),
   }
+}
+
+/**
+ * 轴对齐意图吸附：moved 落在 anchor 的水平/竖直容差带内时精确取齐，
+ * 消除手抖造成的毫米级倾斜（点驱动元素拖拽创建用）。
+ * 水平判定优先：线条以横向绘制为主，纵偏移在容差内即视为水平意图。
+ */
+export function alignPointToAxis(
+  anchor: Point,
+  moved: Point,
+  toleranceMm: number,
+): Point {
+  const dx = Math.abs(moved.x - anchor.x)
+  const dy = Math.abs(moved.y - anchor.y)
+  if (dy <= toleranceMm) {
+    return { x: moved.x, y: anchor.y }
+  }
+  if (dx <= toleranceMm) {
+    return { x: anchor.x, y: moved.y }
+  }
+  return moved
 }
 
 /** 点到线段的最短距离 */

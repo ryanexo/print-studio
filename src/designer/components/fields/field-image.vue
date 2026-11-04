@@ -22,12 +22,12 @@
       :src="model"
       class="h-16 w-full rounded-sm border border-edge bg-panel-3 object-contain"
     />
-    <input
-      type="text"
-      :value="model ?? ''"
-      class="w-full rounded-sm border border-edge bg-panel-3 px-1.5 py-1 text-ink outline-none focus:border-accent"
+    <t-input
+      v-model="model"
+      class="w-full"
       placeholder="或粘贴图片 URL / dataURL"
-      @change="applyUrl($event)"
+      size="small"
+      @blur="emit('commit')"
     />
     <input
       ref="fileRef"
@@ -40,6 +40,7 @@
 </template>
 
 <script setup lang="ts">
+import { Input as TInput } from 'tdesign-vue-next'
 import { ref } from 'vue'
 
 const emit = defineEmits<{
@@ -53,12 +54,6 @@ function pickFile(): void {
   fileRef.value?.click()
 }
 
-/** 手输 URL 提交：写回模型并通知外层 */
-function applyUrl(event: Event): void {
-  model.value = (event.target as HTMLInputElement).value
-  emit('commit')
-}
-
 function onFileChange(event: Event): void {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -68,6 +63,8 @@ function onFileChange(event: Event): void {
   const reader = new FileReader()
   reader.onload = () => {
     model.value = String(reader.result)
+    // 上传是明确的「编辑完成」动作：即时提交历史
+    emit('commit')
   }
   reader.readAsDataURL(file)
   input.value = ''

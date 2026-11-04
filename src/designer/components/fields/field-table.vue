@@ -111,13 +111,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import type { ElementNode } from '@/core/types'
 import type { TableColumn } from '@/elements/shared/table-style'
 
 const props = defineProps<{
-  /** 元素的 props 对象（reactive），字段直接操作其中的 columns / rows */
-  propsObject: Record<string, unknown>
-  /** 行数据是否已绑定数据源（显示占位提示） */
-  rowsBound?: boolean
+  /**
+   * 所属元素节点：直接读改 node.props 的 columns / rows（响应式读取下沉到本控件，
+   * schema 层只传 node 引用，避免表单因任意 props 写入而全量重挂）
+   */
+  node: ElementNode
   tableMode: 'columns' | 'rows'
 }>()
 
@@ -125,13 +127,19 @@ const emit = defineEmits<{
   commit: []
 }>()
 
+/** s-form 值绑定契约的占位：本控件经 node.props 直改 columns / rows，不产生值更新 */
+defineModel<unknown>()
+
 const columns = computed(
-  () => (props.propsObject.columns as TableColumn[] | undefined) ?? [],
+  () => (props.node.props.columns as TableColumn[] | undefined) ?? [],
 )
 const rows = computed(
-  () => (props.propsObject.rows as string[][] | undefined) ?? [],
+  () => (props.node.props.rows as string[][] | undefined) ?? [],
 )
 const columnCount = computed(() => columns.value.length)
+
+/** 行数据是否已绑定数据源（显示占位提示） */
+const rowsBound = computed(() => Boolean(props.node.bindings?.rows))
 
 function addColumn(): void {
   columns.value.push({

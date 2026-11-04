@@ -345,6 +345,8 @@ export function scrollFieldIntoView(
     return false
   }
   const el = container.querySelector(`[data-sform-field="${cssEscape(field)}"]`)
-  el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  if (el && typeof el.scrollIntoView === 'function') {
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }
   return el != null
 }

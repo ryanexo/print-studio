@@ -880,10 +880,9 @@ export const useEditorStore = defineStore('editor', () => {
     if (!found) {
       return
     }
+    // 锁定仅约束画布交互（移动 / 缩放等按 locked 过滤），不影响选中状态：
+    // 图层面板与选区展示均允许锁定元素保持选中
     found.node[flag] = !found.node[flag]
-    if (flag === 'locked' && found.node.locked) {
-      selectionIds.value = selectionIds.value.filter((item) => item !== id)
-    }
     pushHistory()
   }
 
