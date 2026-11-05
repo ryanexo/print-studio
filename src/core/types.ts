@@ -188,10 +188,7 @@ export interface InspectorField {
   options?: InspectorFieldOption[]
   /** string / textarea 的占位提示 */
   placeholder?: string
-  /**
-   * 动态显隐：入参为当前面板表单值（字段 key → 值，含 x/y 等变换键）；
-   * 返回 false 时该字段不渲染
-   */
+  /** 动态显隐：返回 false 时该字段不渲染 */
   showIf?: (props: Record<string, unknown>) => boolean
   step?: number
   /** table 字段：编辑列定义还是行数据 */
