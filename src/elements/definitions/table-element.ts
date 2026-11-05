@@ -1,9 +1,8 @@
+import type { InspectorSection } from '@/core/types'
 /**
  * 表格元素：列定义（标题 / 宽度权重 / 对齐）+ 行数据。
  * 行高按元素高度平均分配，样式由 buildTableStyles 统一计算。
  */
-
-import type { InspectorSection } from '@/core/types'
 
 import {
   createChildContext,
@@ -14,6 +13,7 @@ import { defineElement } from '@/core/element-registry'
 import { styleToString } from '@/core/render/html'
 import { FONT_FAMILIES } from '@/core/render/text-layout'
 import { ptToMm } from '@/core/units'
+import { trans } from '@/locales/runtime'
 
 import type { TableColumn, TableProps } from '../shared/table-style'
 
@@ -22,82 +22,143 @@ import { buildTableStyles, TABLE_LINE_HEIGHT } from '../shared/table-style'
 const inspectorSections: InspectorSection[] = [
   {
     fields: [
-      { key: 'columns', label: '列定义', tableMode: 'columns', type: 'table' },
+      {
+        key: 'columns',
+        get label() {
+          return trans('elements.tableElement.columnsLabel')
+        },
+        tableMode: 'columns',
+        type: 'table',
+      },
       {
         bindable: true,
-        help: '绑定数组后行数据由打印输入生成，列通过"绑定字段"取值',
+        get help() {
+          return trans('elements.tableElement.columnsBindingHint')
+        },
         key: 'rows',
-        label: '行数据',
+        get label() {
+          return trans('elements.tableElement.rowsLabel')
+        },
         tableMode: 'rows',
         type: 'table',
       },
     ],
-    title: '表格',
+    get title() {
+      return trans('elements.tableElement.tableSection')
+    },
   },
   {
     fields: [
-      { key: 'headerVisible', label: '显示表头', type: 'boolean' },
+      {
+        key: 'headerVisible',
+        get label() {
+          return trans('elements.tableElement.showHeaderLabel')
+        },
+        type: 'boolean',
+      },
       {
         key: 'headerBackground',
-        label: '表头背景',
+        get label() {
+          return trans('elements.tableElement.headerBackgroundLabel')
+        },
         showIf: (props) => props.headerVisible !== false,
         type: 'color',
       },
       {
         key: 'headerColor',
-        label: '表头文字色',
+        get label() {
+          return trans('elements.tableElement.headerTextColorLabel')
+        },
         showIf: (props) => props.headerVisible !== false,
         type: 'color',
       },
     ],
-    title: '表头',
+    get title() {
+      return trans('elements.tableElement.headerSection')
+    },
   },
   {
     fields: [
       {
         key: 'fontFamily',
-        label: '字体',
+        get label() {
+          return trans('elements.tableElement.fontFamilyLabel')
+        },
         options: FONT_FAMILIES,
         type: 'select',
       },
       {
         key: 'fontSize',
-        label: '字号',
+        get label() {
+          return trans('elements.tableElement.fontSizeLabel')
+        },
         max: 60,
         min: 4,
         step: 0.5,
         type: 'number',
-        unit: 'pt',
+        get unit() {
+          return trans('elements.tableElement.fontSizeUnit')
+        },
       },
-      { key: 'color', label: '文字颜色', type: 'color' },
-      { key: 'borderColor', label: '边框颜色', type: 'color' },
+      {
+        key: 'color',
+        get label() {
+          return trans('elements.tableElement.textColorLabel')
+        },
+        type: 'color',
+      },
+      {
+        key: 'borderColor',
+        get label() {
+          return trans('elements.tableElement.borderColorLabel')
+        },
+        type: 'color',
+      },
       {
         key: 'borderWidth',
-        label: '边框宽度',
+        get label() {
+          return trans('elements.tableElement.borderWidthLabel')
+        },
         max: 3,
         min: 0.1,
         step: 0.05,
         type: 'number',
-        unit: 'mm',
+        get unit() {
+          return trans('elements.tableElement.distanceUnit')
+        },
       },
       {
         key: 'padding',
-        label: '单元格内边距',
+        get label() {
+          return trans('elements.tableElement.cellPaddingLabel')
+        },
         max: 10,
         min: 0,
         step: 0.5,
         type: 'number',
-        unit: 'mm',
+        get unit() {
+          return trans('elements.tableElement.distanceUnit')
+        },
       },
-      { key: 'stripe', label: '隔行变色', type: 'boolean' },
+      {
+        key: 'stripe',
+        get label() {
+          return trans('elements.tableElement.stripedLabel')
+        },
+        type: 'boolean',
+      },
       {
         key: 'stripeColor',
-        label: '斑马纹颜色',
+        get label() {
+          return trans('elements.tableElement.stripeColorLabel')
+        },
         showIf: (props) => props.stripe === true,
         type: 'color',
       },
     ],
-    title: '样式',
+    get title() {
+      return trans('elements.tableElement.styleSection')
+    },
   },
 ]
 
@@ -108,9 +169,21 @@ export const tableElement = defineElement({
       borderWidth: 0.2,
       color: '#222222',
       columns: [
-        { align: 'left', title: '名称', width: 2 },
-        { align: 'center', title: '数量', width: 1 },
-        { align: 'left', title: '备注', width: 1.5 },
+        {
+          align: 'left',
+          title: trans('elements.tableElement.defaultNameColumn'),
+          width: 2,
+        },
+        {
+          align: 'center',
+          title: trans('elements.tableElement.defaultQuantityColumn'),
+          width: 1,
+        },
+        {
+          align: 'left',
+          title: trans('elements.tableElement.defaultNotesColumn'),
+          width: 1.5,
+        },
       ] satisfies TableColumn[],
       fontFamily: 'Microsoft YaHei',
       fontSize: 9,
@@ -119,8 +192,8 @@ export const tableElement = defineElement({
       headerVisible: true,
       padding: 1.5,
       rows: [
-        ['示例数据 1', '2', ''],
-        ['示例数据 2', '1', ''],
+        [trans('elements.tableElement.sampleFirstRow'), '2', ''],
+        [trans('elements.tableElement.sampleSecondRow'), '1', ''],
       ],
       stripe: false,
       stripeColor: '#f7f7f7',
@@ -144,7 +217,9 @@ export const tableElement = defineElement({
   },
   icon: 'table',
   inspectorSections,
-  label: '表格',
+  get label() {
+    return trans('elements.tableElement.tableSection')
+  },
   order: 80,
   resolveBindings({ context, node, warnings }) {
     const props = node.props
@@ -156,7 +231,9 @@ export const tableElement = defineElement({
     const collection = resolvePath(context, rowsBinding)
     if (!Array.isArray(collection)) {
       warnings.add(
-        `表格行绑定失败: bindings.rows = ${rowsBinding}（数据中不存在该数组，保留设计时行数据）`,
+        trans('elements.tableElement.rowsBindingFailed', {
+          bindingPath: rowsBinding,
+        }),
       )
       return { props, skipKeys }
     }
@@ -178,7 +255,11 @@ export const tableElement = defineElement({
         const value = resolvePath(child, bind)
         if (value === undefined) {
           warnings.add(
-            `表格列取值失败: ${rowsBinding}.${bind}（第 ${index + 1} 行，已输出为空）`,
+            trans('elements.tableElement.columnBindingFailed', {
+              bindingPath: rowsBinding,
+              columnPath: bind,
+              rowNumber: index + 1,
+            }),
           )
           return ''
         }

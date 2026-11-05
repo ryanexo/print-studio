@@ -4,6 +4,7 @@ import { describeError } from '@/core/errors'
 import DesignerShell from '@/designer/components/designer-shell.vue'
 import FallbackBlock from '@/designer/components/ui/fallback-block.vue'
 import { getErrorRuntime } from '@/designer/plugins/error-handling'
+import { trans } from '@/locales/runtime'
 
 const errors = getErrorRuntime()
 
@@ -23,8 +24,8 @@ function reload(): void {
       >
         <fallback-block
           :detail="describeError(error)"
-          retry-text="重新载入"
-          title="设计器遇到无法恢复的错误"
+          :retry-text="trans('app.app.reloadButton')"
+          :title="trans('app.app.fatalErrorTitle')"
           @retry="reload"
         />
         <button
@@ -32,7 +33,7 @@ function reload(): void {
           type="button"
           @click="reset"
         >
-          尝试重置界面（不刷新页面）
+          {{ trans('app.app.resetInterfaceButton') }}
         </button>
       </div>
     </template>

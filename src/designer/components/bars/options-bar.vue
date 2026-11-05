@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import { useEditorContext } from '@/designer/context/editor-context'
 import { findToolById } from '@/designer/tools'
+import { trans } from '@/locales/runtime'
 
 import AlignGrid from '../../ui/align-grid.vue'
 import IconButton from '../../ui/icon-button.vue'
@@ -48,34 +49,51 @@ const activeTool = computed(function () {
       class="flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-hidden whitespace-nowrap"
     >
       <template v-if="activeTool?.kind === 'select'">
-        <span class="shrink-0 text-[11px] text-ink-dim">对齐</span>
+        <span class="shrink-0 text-[11px] text-ink-dim">
+          {{ trans('designer.optionsBar.alignLabel') }}
+        </span>
         <align-grid class="!px-0 !pb-0" />
         <div class="h-5 w-px shrink-0 bg-edge"></div>
         <icon-button
           icon="dist-h"
-          label="水平分布"
+          :label="trans('designer.optionsBar.distributeHorizontallyLabel')"
           @click="execute('element.distribute.h')"
         />
         <icon-button
           icon="dist-v"
-          label="垂直分布"
+          :label="trans('designer.optionsBar.distributeVerticallyLabel')"
           @click="execute('element.distribute.v')"
         />
         <div class="h-5 w-px shrink-0 bg-edge"></div>
-        <check-toggle v-model="snapToGrid" label="吸附网格" />
-        <check-toggle v-model="snapToGuides" label="吸附参考线" />
-        <check-toggle v-model="snapToElements" label="吸附元素" />
-        <check-toggle v-model="guidesLocked" label="锁定参考线" />
+        <check-toggle
+          v-model="snapToGrid"
+          :label="trans('designer.optionsBar.snapToGridLabel')"
+        />
+        <check-toggle
+          v-model="snapToGuides"
+          :label="trans('designer.optionsBar.snapToGuidesLabel')"
+        />
+        <check-toggle
+          v-model="snapToElements"
+          :label="trans('designer.optionsBar.snapToElementsLabel')"
+        />
+        <check-toggle
+          v-model="guidesLocked"
+          :label="trans('designer.optionsBar.lockGuidesLabel')"
+        />
         <div class="h-5 w-px shrink-0 bg-edge"></div>
-        <check-toggle v-model="previewWithData" label="数据预览" />
+        <check-toggle
+          v-model="previewWithData"
+          :label="trans('designer.optionsBar.dataPreviewLabel')"
+        />
         <span class="text-[10px] text-ink-dim/60">
-          按数据源示例数据渲染绑定
+          {{ trans('designer.optionsBar.dataPreviewHint') }}
         </span>
         <div class="h-5 w-px shrink-0 bg-edge"></div>
         <label
           class="flex shrink-0 items-center gap-1 text-[11px] text-ink-dim"
         >
-          网格
+          {{ trans('designer.optionsBar.gridLabel') }}
           <input
             v-model.number="gridSize"
             type="number"
@@ -83,22 +101,24 @@ const activeTool = computed(function () {
             :max="50"
             class="w-12 rounded-sm border border-edge bg-panel-3 px-1 py-0.5 text-ink outline-none focus:border-accent"
           />
-          mm
+          {{ trans('designer.optionsBar.distanceUnit') }}
         </label>
       </template>
 
       <template v-else-if="activeTool?.kind === 'hand'">
         <span class="text-[11px] text-ink-dim">
-          抓手工具：拖拽平移画布 · Ctrl + 滚轮缩放 · Ctrl + 0 适应窗口
+          {{ trans('designer.optionsBar.panHint') }}
         </span>
       </template>
 
       <template v-else-if="activeTool?.kind === 'element'">
         <icon :name="activeTool.icon" class="h-4 w-4 shrink-0 text-accent" />
         <span class="text-[11px] text-ink-dim">
-          在页面上按下并拖拽绘制「{{
-            activeTool.label
-          }}」，单击放置默认尺寸，Esc 取消
+          {{
+            trans('designer.optionsBar.drawingHint', {
+              toolName: activeTool?.label ?? '',
+            })
+          }}
         </span>
       </template>
     </div>
@@ -106,7 +126,7 @@ const activeTool = computed(function () {
     <button
       class="option-btn ml-2 shrink-0"
       :class="{ 'opacity-40': !store.history.canUndo }"
-      title="撤销 (Ctrl+Z)"
+      :title="trans('designer.optionsBar.undoTitle')"
       :disabled="!store.history.canUndo"
       @click="execute('edit.undo')"
     >
@@ -115,7 +135,7 @@ const activeTool = computed(function () {
     <button
       class="option-btn shrink-0"
       :class="{ 'opacity-40': !store.history.canRedo }"
-      title="重做 (Ctrl+Shift+Z)"
+      :title="trans('designer.optionsBar.redoTitle')"
       :disabled="!store.history.canRedo"
       @click="execute('edit.redo')"
     >

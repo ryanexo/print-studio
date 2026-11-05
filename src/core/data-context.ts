@@ -1,3 +1,4 @@
+import { trans } from '@/locales/runtime'
 /**
  * 数据上下文（Data Context）：绑定表达式的解析与求值。
  *
@@ -242,7 +243,10 @@ function applyFormatter(
   const formatter = FORMATTERS[expression.formatter]
   if (!formatter) {
     warnings.add(
-      `未知格式化器「${expression.formatter}」（表达式 {{ ${expression.path} | ${expression.formatter} }} 按原值输出）`,
+      trans('core.dataContext.unknownFormatter', {
+        bindingPath: expression.path,
+        formatterName: expression.formatter,
+      }),
     )
     return value
   }
@@ -256,7 +260,9 @@ export class WarningCollector {
 
   add(message: string): void {
     const source = this.sourceStack[this.sourceStack.length - 1]
-    const text = source ? `${source}：${message}` : message
+    const text = source
+      ? trans('core.dataContext.scopedWarning', { message, source })
+      : message
     this.items.set(`${source ?? ''}|${message}`, text)
   }
 
@@ -281,8 +287,14 @@ export function elementWarningSource(
 ): string {
   const name = node.name?.trim()
   return name
-    ? `元素「${name}」(${node.type})`
-    : `元素 ${node.type}#${node.id.slice(0, 8)}`
+    ? trans('core.dataContext.namedElementDescription', {
+        elementName: name,
+        elementType: node.type,
+      })
+    : trans('core.dataContext.unnamedElementDescription', {
+        elementId: node.id.slice(0, 8),
+        elementType: node.type,
+      })
 }
 
 /**
@@ -328,7 +340,9 @@ function resolveExpression(
   const value = resolvePath(context, expression.path)
   if (value === undefined) {
     warnings.add(
-      `绑定取值失败: {{ ${expression.path} }}（数据中不存在该路径，已输出为空）`,
+      trans('core.dataContext.bindingPathMissing', {
+        bindingPath: expression.path,
+      }),
     )
     return undefined
   }

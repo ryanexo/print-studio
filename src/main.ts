@@ -1,7 +1,8 @@
 import { createPinia } from 'pinia'
-import { createApp } from 'vue'
+import { createApp, watchEffect } from 'vue'
 
 import { installDesigner } from '@/designer/context/editor-context'
+import { configureAppI18n, i18n, restoreLocale, trans } from '@/locales'
 
 import App from './app.vue'
 
@@ -18,5 +19,24 @@ document.documentElement.setAttribute('theme-mode', 'dark')
 const app = createApp(App)
 
 app.use(createPinia())
-installDesigner(app)
-app.mount('#app')
+const ctx = installDesigner(app)
+configureAppI18n({
+  onError: function (error) {
+    void ctx.errors.capture(error)
+  },
+  storage: {
+    get: function () {
+      return localStorage.getItem('print-studio.locale')
+    },
+    set: function (locale) {
+      localStorage.setItem('print-studio.locale', locale)
+    },
+  },
+})
+app.use(i18n)
+watchEffect(function () {
+  document.title = trans('app.app.browserTitle')
+})
+void restoreLocale().then(function () {
+  app.mount('#app')
+})

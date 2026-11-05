@@ -3,7 +3,9 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 import type { ContextMenuItem, MenuItemAction } from '@/designer/ui/menu-types'
 
+import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
 
@@ -20,6 +22,14 @@ const menuStyle = ref<{ left: string; top: string }>({
   left: '0px',
   top: '0px',
 })
+useKeyboardShortcuts([{ run: closeMenu, shortcut: 'Escape' }], {
+  enabled: () => openIndex.value !== null,
+  target: () => document,
+})
+
+function closeMenu(): void {
+  openIndex.value = null
+}
 
 function setMenuBtnEl(index: number, el: unknown): void {
   menuBtnEls.value[index] = el as HTMLElement
@@ -69,23 +79,12 @@ function onGlobalClick(event: MouseEvent): void {
   openIndex.value = null
 }
 
-/** 菜单打开时 Esc 优先关闭菜单（capture 阶段拦截，避免触发全局“取消选择”命令） */
-function onGlobalKeyDown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && openIndex.value !== null) {
-    event.stopPropagation()
-    event.preventDefault()
-    openIndex.value = null
-  }
-}
-
 onMounted(function () {
   window.addEventListener('click', onGlobalClick)
-  window.addEventListener('keydown', onGlobalKeyDown, true)
 })
 
 onBeforeUnmount(function () {
   window.removeEventListener('click', onGlobalClick)
-  window.removeEventListener('keydown', onGlobalKeyDown, true)
 })
 </script>
 
@@ -97,7 +96,7 @@ onBeforeUnmount(function () {
     <span
       class="mr-2 shrink-0 select-none text-[12px] font-semibold tracking-wide text-ink"
     >
-      Print Studio
+      {{ trans('designer.menuBar.brandName') }}
     </span>
     <!-- 菜单区：宽度不足时在此裁剪（clip），右侧文档名保持可见 -->
     <div
@@ -154,7 +153,9 @@ onBeforeUnmount(function () {
                 v-if="item.checked !== undefined"
                 class="text-[10px] text-accent"
               >
-                {{ item.checked ? '✓' : '' }}
+                {{
+                  item.checked ? trans('designer.menuBar.checkedIndicator') : ''
+                }}
               </span>
               <span
                 v-else-if="item.shortcut"

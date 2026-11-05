@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import type { DataSource, DataSourceField } from '@/core/types'
+
+import { BaseDialog } from '@/components/base-dialog'
+import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
 import FieldTree from './field-tree.vue'
@@ -26,10 +29,12 @@ const emit = defineEmits<{
 }>()
 
 const activeSource = ref<DataSource | null>(null)
+const visible = ref(true)
 const selectedPath = ref('')
 const expression = ref('')
 /** 点击了不可选字段时的提示（如集合模式下点了标量） */
-const rejectedHint = ref('')
+const rejectedHintKey = ref('')
+const rejectedField = ref<DataSourceField | null>(null)
 /** 替换有内容时的二次确认状态 */
 const confirmingReplace = ref(false)
 
@@ -125,47 +130,48 @@ const isTransparentRoot = computed(function () {
   return schema.length === 1 && schema[0].type === 'array'
 })
 
-const treeHint = computed(function () {
+const treeHintKey = computed(function () {
   if (props.sources.length === 0) {
-    return '暂无数据源'
+    return 'designer.bindingPicker.noSourcesHint'
   }
   if (relativeFields.value !== null && relativeFields.value.length === 0) {
-    return `「${props.relativeTo}」未声明元素字段，请在数据源管理中补充 schema`
+    return 'designer.bindingPicker.missingItemSchemaHint'
   }
   if (props.mode === 'collection') {
-    return '展开树找到「数组」字段并点击选择'
+    return 'designer.bindingPicker.selectArrayHint'
   }
-  return '展开树并点击要绑定的字段'
+  return 'designer.bindingPicker.selectFieldHint'
 })
 
-const modeHint = computed(function () {
+const modeHintKey = computed(function () {
   if (props.mode === 'collection') {
-    return '此选择器只接受数组字段，用作行数据 / 循环集合。'
+    return 'designer.bindingPicker.arrayOnlyHint'
   }
   if (props.relativeTo) {
-    return '输出相对路径，在循环上下文（表格行 / 循环区块）内逐行取值。'
+    return 'designer.bindingPicker.relativePathHint'
   }
   if (props.appendable) {
-    return '点击字段生成表达式后选择写入方式：「追加」拼到现有内容末尾，「替换」覆盖现有内容（需确认）。'
+    return 'designer.bindingPicker.appendOrReplaceHint'
   }
-  return '点击字段自动生成表达式；数组内字段将生成 items[0].name 形式的绝对引用。'
+  return 'designer.bindingPicker.absolutePathHint'
 })
 
 /** 字段树点击统一裁决：可选则生成表达式（集合模式点中数组直接应用），不可选给出原因 */
 function onSelect(path: string, field: DataSourceField): void {
-  rejectedHint.value = ''
+  rejectedHintKey.value = ''
+  rejectedField.value = field
   if (props.mode === 'collection') {
     if (field.type === 'array') {
       selectedPath.value = path
       expression.value = path
-      emit('apply', path, 'replace')
+      void applySelection(path, 'replace')
       return
     }
-    rejectedHint.value = `「${field.label || field.name}」不是数组字段——循环集合只能绑定「数组」，请点击带「数组」徽标的字段，或切换数据源`
+    rejectedHintKey.value = 'designer.bindingPicker.arrayRequiredMessage'
     return
   }
   if (field.type === 'object' || field.type === 'array') {
-    rejectedHint.value = `「${field.label || field.name}」是${field.type === 'array' ? '数组' : '对象'}——请展开后选择其下的具体字段（文本 / 数值 / 布尔 / 日期）`
+    rejectedHintKey.value = 'designer.bindingPicker.scalarRequiredMessage'
     return
   }
   selectedPath.value = path
@@ -176,14 +182,23 @@ function onSelect(path: string, field: DataSourceField): void {
 function submit(mode: 'append' | 'replace'): void {
   const value = expression.value.trim()
   if (!value) {
-    rejectedHint.value = '请先在上方选择字段或手动输入绑定表达式'
+    rejectedHintKey.value = 'designer.bindingPicker.expressionRequiredMessage'
     return
   }
   if (mode === 'replace' && hasContent.value) {
     confirmingReplace.value = true
     return
   }
-  emit('apply', value, mode)
+  void applySelection(value, mode)
+}
+
+async function applySelection(
+  path: string,
+  mode: 'append' | 'replace',
+): Promise<void> {
+  visible.value = false
+  await nextTick()
+  emit('apply', path, mode)
 }
 
 /** 确认条中的「确认替换」 */
@@ -193,7 +208,7 @@ function confirmReplace(): void {
   if (!value) {
     return
   }
-  emit('apply', value, 'replace')
+  void applySelection(value, 'replace')
 }
 
 function findFieldByPath(
@@ -217,215 +232,179 @@ function findFieldByPath(
 </script>
 
 <template>
-  <teleport to="body">
-    <div
-      class="fixed inset-0 z-[1060] flex items-center justify-center bg-black/50"
-      @pointerdown.self="emit('close')"
-    >
+  <base-dialog
+    :visible="visible"
+    :title="title ?? trans('designer.bindingPicker.dialogTitle')"
+    :width="720"
+    :height="520"
+    :z-index="2600"
+    :body-padding="false"
+    :footer="false"
+    @close="emit('close')"
+  >
+    <template #header>
+      <icon name="link" class="h-4 w-4 text-accent" />
+      <span class="text-[12px] text-ink">
+        {{ title ?? trans('designer.bindingPicker.dialogTitle') }}
+      </span>
+    </template>
+
+    <div class="flex min-h-0 flex-1">
+      <!-- 第一层：选择数据源 -->
       <div
-        class="flex h-[520px] w-[720px] flex-col overflow-hidden rounded-[3px] border border-edge bg-panel shadow-2xl"
+        class="flex w-[27%] max-w-[190px] shrink-0 flex-col border-r border-edge bg-panel-2"
       >
         <div
-          class="flex h-10 shrink-0 items-center gap-2 border-b border-edge px-3"
+          class="px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide text-ink-dim"
         >
-          <icon name="link" class="h-4 w-4 text-accent" />
-          <span class="text-[12px] text-ink">{{ title ?? '数据绑定' }}</span>
-          <div class="flex-1"></div>
-          <button class="text-ink-dim hover:text-ink" @click="emit('close')">
-            <icon name="close" class="h-4 w-4" />
+          {{ trans('designer.bindingPicker.sourceStepLabel') }}
+        </div>
+        <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+          <button
+            v-for="source in sources"
+            :key="source.key"
+            type="button"
+            class="mb-1 flex w-full items-center gap-1.5 rounded-sm px-2 py-1.5 text-left text-[11px]"
+            :class="
+              activeSource?.key === source.key
+                ? 'bg-accent/15 text-accent'
+                : 'text-ink hover:bg-panel-3'
+            "
+            @click="activeSource = source"
+          >
+            <icon name="database" class="h-3.5 w-3.5 shrink-0" />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate">{{ source.label }}</span>
+              <span class="block truncate text-[10px] text-ink-dim/70">
+                {{ source.key }}
+              </span>
+            </span>
           </button>
+          <p
+            v-if="sources.length === 0"
+            class="px-2 py-3 text-[11px] leading-5 text-ink-dim"
+          >
+            {{ trans('designer.bindingPicker.noSourcesMessage') }}
+          </p>
+        </div>
+      </div>
+
+      <!-- 第二层：展开字段树 -->
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto">
+        <div
+          class="flex shrink-0 items-center gap-2 px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide text-ink-dim"
+        >
+          <span>
+            {{
+              relativeTo
+                ? trans('designer.bindingPicker.relativeFieldsLabel', {
+                    collection: relativeTo,
+                  })
+                : trans('designer.bindingPicker.selectFieldLabel')
+            }}
+          </span>
+        </div>
+        <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
+          <field-tree
+            v-if="treeFields.length > 0"
+            :fields="treeFields"
+            :path-prefix="treePrefix"
+            :array-indexing="!relativeTo"
+            :transparent-root-array="isTransparentRoot"
+            :selected="selectedPath"
+            @select="onSelect"
+          />
+          <p v-else class="py-3 text-[11px] leading-5 text-ink-dim">
+            {{ trans(treeHintKey, { collection: relativeTo }) }}
+          </p>
         </div>
 
-        <div class="flex min-h-0 flex-1">
-          <!-- 第一层：选择数据源 -->
-          <div
-            class="flex w-[190px] shrink-0 flex-col border-r border-edge bg-panel-2"
-          >
-            <div
-              class="px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide text-ink-dim"
-            >
-              1 · 数据源
-            </div>
-            <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-              <button
-                v-for="source in sources"
-                :key="source.key"
-                type="button"
-                class="mb-1 flex w-full items-center gap-1.5 rounded-sm px-2 py-1.5 text-left text-[11px]"
-                :class="
-                  activeSource?.key === source.key
-                    ? 'bg-accent/15 text-accent'
-                    : 'text-ink hover:bg-panel-3'
-                "
-                @click="activeSource = source"
-              >
-                <icon name="database" class="h-3.5 w-3.5 shrink-0" />
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate">{{ source.label }}</span>
-                  <span class="block truncate text-[10px] text-ink-dim/70">
-                    {{ source.key }}
-                  </span>
-                </span>
-              </button>
-              <p
-                v-if="sources.length === 0"
-                class="px-2 py-3 text-[11px] leading-5 text-ink-dim"
-              >
-                暂无数据源。请先通过菜单「数据 → 数据源管理…」创建。
-              </p>
-            </div>
+        <!-- 第三层：表达式预览 + 手动输入 -->
+        <div class="shrink-0 border-t border-edge px-3 py-2">
+          <div class="mb-1 flex items-center gap-2 text-[10px] text-ink-dim">
+            <span>
+              {{ trans('designer.bindingPicker.expressionStepLabel') }}
+            </span>
           </div>
-
-          <!-- 第二层：展开字段树 -->
-          <div class="flex min-w-0 flex-1 flex-col">
-            <div
-              class="flex items-center gap-2 px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide text-ink-dim"
-            >
-              <span>
-                2 ·
-                {{
-                  relativeTo
-                    ? `「${relativeTo}」元素字段（相对路径）`
-                    : '选择字段'
-                }}
-              </span>
-            </div>
-            <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
-              <field-tree
-                v-if="treeFields.length > 0"
-                :fields="treeFields"
-                :path-prefix="treePrefix"
-                :array-indexing="!relativeTo"
-                :transparent-root-array="isTransparentRoot"
-                :selected="selectedPath"
-                @select="onSelect"
-              />
-              <p v-else class="py-3 text-[11px] leading-5 text-ink-dim">
-                {{ treeHint }}
-              </p>
-            </div>
-
-            <!-- 第三层：表达式预览 + 手动输入 -->
-            <div class="shrink-0 border-t border-edge px-3 py-2">
-              <div
-                class="mb-1 flex items-center gap-2 text-[10px] text-ink-dim"
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              v-model="expression"
+              type="text"
+              class="min-w-0 flex-1 rounded-sm border border-edge bg-panel-3 px-2 py-1 font-mono text-[11px] text-ink outline-none focus:border-accent"
+              :placeholder="trans('designer.bindingPicker.pathPlaceholder')"
+              spellcheck="false"
+            />
+            <template v-if="appendable">
+              <t-button
+                variant="outline"
+                :title="trans('designer.bindingPicker.appendTitle')"
+                @click="submit('append')"
               >
-                <span>
-                  3 · 绑定表达式（可手动输入，支持格式化 number:2 / currency:¥ /
-                  date:yyyy-MM-dd）
-                </span>
-              </div>
-              <div class="flex items-center gap-2">
-                <input
-                  v-model="expression"
-                  type="text"
-                  class="min-w-0 flex-1 rounded-sm border border-edge bg-panel-3 px-2 py-1 font-mono text-[11px] text-ink outline-none focus:border-accent"
-                  placeholder="如 data.orderNo 或 {{ data.amount | currency:¥:2 }} 中的路径"
-                  spellcheck="false"
+                <icon
+                  name="plus"
+                  class="mr-1 inline-block h-3 w-3 align-[-1px]"
                 />
-                <template v-if="appendable">
-                  <button
-                    type="button"
-                    class="picker-btn"
-                    title="保留现有内容，把表达式追加到末尾"
-                    @click="submit('append')"
-                  >
-                    <icon
-                      name="plus"
-                      class="mr-1 inline-block h-3 w-3 align-[-1px]"
-                    />
-                    追加
-                  </button>
-                  <button
-                    type="button"
-                    class="picker-btn picker-btn-primary"
-                    title="用表达式覆盖现有内容"
-                    @click="submit('replace')"
-                  >
-                    <icon
-                      name="swap"
-                      class="mr-1 inline-block h-3 w-3 align-[-1px]"
-                    />
-                    替换
-                  </button>
-                </template>
-                <button
-                  v-else
-                  type="button"
-                  class="picker-btn picker-btn-primary"
-                  @click="submit('replace')"
-                >
-                  应用
-                </button>
-              </div>
-              <p
-                v-if="rejectedHint"
-                class="mt-1 text-[10px] leading-4 text-danger"
+                {{ trans('designer.bindingPicker.appendButton') }}
+              </t-button>
+              <t-button
+                theme="primary"
+                :title="trans('designer.bindingPicker.replaceTitle')"
+                @click="submit('replace')"
               >
-                {{ rejectedHint }}
-              </p>
-              <!-- 替换二次确认：现有内容将被覆盖，须用户确认后才写入 -->
-              <div
-                v-if="confirmingReplace"
-                class="mt-1 flex items-center gap-2 rounded-sm border border-danger/40 bg-danger/10 px-2 py-1"
-              >
-                <icon name="swap" class="h-3.5 w-3.5 shrink-0 text-danger" />
-                <span class="min-w-0 flex-1 truncate text-[11px] text-ink">
-                  替换将覆盖现有内容：
-                  <span class="font-mono text-danger" :title="currentContent">
-                    {{ currentContentDisplay }}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  class="picker-btn picker-btn-danger"
-                  @click="confirmReplace"
-                >
-                  确认替换
-                </button>
-                <button
-                  type="button"
-                  class="picker-btn"
-                  @click="confirmingReplace = false"
-                >
-                  取消
-                </button>
-              </div>
-              <p class="mt-1 text-[10px] leading-4 text-ink-dim/70">
-                {{ modeHint }}
-              </p>
-            </div>
+                <icon
+                  name="swap"
+                  class="mr-1 inline-block h-3 w-3 align-[-1px]"
+                />
+                {{ trans('designer.bindingPicker.replaceButton') }}
+              </t-button>
+            </template>
+            <t-button v-else theme="primary" @click="submit('replace')">
+              {{ trans('designer.bindingPicker.applyButton') }}
+            </t-button>
           </div>
+          <p
+            v-if="rejectedHintKey"
+            class="mt-1 text-[10px] leading-4 text-danger"
+          >
+            {{
+              trans(rejectedHintKey, {
+                fieldName: rejectedField?.label || rejectedField?.name,
+                fieldType: trans(
+                  rejectedField?.type === 'array'
+                    ? 'designer.bindingPicker.arrayType'
+                    : 'designer.bindingPicker.objectType',
+                ),
+              })
+            }}
+          </p>
+          <!-- 替换二次确认：现有内容将被覆盖，须用户确认后才写入 -->
+          <div
+            v-if="confirmingReplace"
+            class="mt-1 flex items-center gap-2 rounded-sm border border-danger/40 bg-danger/10 px-2 py-1"
+          >
+            <icon name="swap" class="h-3.5 w-3.5 shrink-0 text-danger" />
+            <span
+              class="min-w-0 flex-1 truncate text-[11px] text-ink"
+              :title="currentContent"
+            >
+              {{
+                trans('designer.bindingPicker.replaceWarning', {
+                  content: currentContentDisplay,
+                })
+              }}
+            </span>
+            <t-button theme="danger" @click="confirmReplace">
+              {{ trans('designer.bindingPicker.confirmReplaceButton') }}
+            </t-button>
+            <t-button variant="outline" @click="confirmingReplace = false">
+              {{ trans('designer.bindingPicker.cancelButton') }}
+            </t-button>
+          </div>
+          <p class="mt-1 text-[10px] leading-4 text-ink-dim/70">
+            {{ trans(modeHintKey) }}
+          </p>
         </div>
       </div>
     </div>
-  </teleport>
+  </base-dialog>
 </template>
-
-<style scoped>
-.picker-btn {
-  border-radius: 4px;
-  border: 1px solid var(--color-edge);
-  background: var(--color-panel-3);
-  padding: 4px 14px;
-  font-size: 12px;
-  color: var(--color-ink);
-  white-space: nowrap;
-}
-
-.picker-btn:hover {
-  border-color: var(--color-accent);
-}
-
-.picker-btn-primary {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: #fff;
-}
-
-.picker-btn-danger {
-  background: var(--color-danger);
-  border-color: var(--color-danger);
-  color: #fff;
-}
-</style>

@@ -5,6 +5,7 @@ import type { PageNode, RepeatGroup } from '@/core/types'
 
 import { unionRects } from '@/core/geometry'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
 
@@ -86,13 +87,15 @@ function selectGroup(group: RepeatGroup): void {
           : 'bg-accent/85 text-white hover:bg-accent'
       "
       :style="badgeStyle(group)"
-      title="循环区块（点击选中成员）"
+      :title="trans('designer.repeatOverlay.selectMembersTitle')"
       @click.stop="selectGroup(group)"
     >
       <icon name="loop" class="h-3 w-3" />
       <span class="max-w-[160px] truncate">{{ group.name }}</span>
       <span class="max-w-[120px] truncate opacity-80">
-        {{ group.collection || '未绑定数组' }}
+        {{
+          group.collection || trans('designer.repeatOverlay.unboundCollection')
+        }}
       </span>
     </button>
   </template>

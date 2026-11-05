@@ -1,3 +1,4 @@
+import { trans } from '@/locales/runtime'
 /**
  * 文档展开：模板 + 打印输入 → 解析后的具体文档。
  *
@@ -113,7 +114,10 @@ function expandGroup(
   const items = resolvePath(context, group.collection)
   if (!Array.isArray(items)) {
     warnings.add(
-      `循环区块「${group.name}」绑定失败: ${group.collection}（数据中不存在该数组，区块内容已隐藏）`,
+      trans('core.documentExpand.repeatCollectionMissing', {
+        collection: group.collection,
+        groupName: group.name,
+      }),
     )
     return
   }
@@ -130,7 +134,12 @@ function expandGroup(
   const columns = getRepeatColumnCount(bounds, group, page.width)
   const requested = Math.max(1, Math.trunc(group.columns || 1))
   if (group.direction === 'grid' && columns < requested) {
-    warnings.add(`循环区块「${group.name}」按页宽自动调整为 ${columns} 列`)
+    warnings.add(
+      trans('core.documentExpand.repeatColumnsAdjusted', {
+        columnCount: columns,
+        groupName: group.name,
+      }),
+    )
   }
 
   const placements = layoutRepeatItems(bounds, group, page, items.length, {

@@ -1,11 +1,11 @@
+import type { InspectorSection } from '@/core/types'
 /**
  * 矩形元素：填充 / 描边 / 圆角 / 虚线。
  */
 
-import type { InspectorSection } from '@/core/types'
-
 import { defineElement } from '@/core/element-registry'
 import { dashArrayFor } from '@/core/render/dash'
+import { trans } from '@/locales/runtime'
 
 import type { ShapeProps } from '../shared/shape-props'
 
@@ -18,12 +18,16 @@ interface RectProps extends ShapeProps {
 const inspectorSections: InspectorSection[] = shapeColorSections([
   {
     key: 'radius',
-    label: '圆角半径',
+    get label() {
+      return trans('elements.rectElement.borderRadiusLabel')
+    },
     max: 50,
     min: 0,
     step: 0.5,
     type: 'number',
-    unit: 'mm',
+    get unit() {
+      return trans('elements.rectElement.distanceUnit')
+    },
   },
 ])
 
@@ -40,7 +44,9 @@ export const rectElement = defineElement({
   defaultSize: { height: 40, width: 60 },
   icon: 'rect',
   inspectorSections,
-  label: '矩形',
+  get label() {
+    return trans('elements.rectElement.displayName')
+  },
   order: 20,
   shortcut: 'r',
   toHtml(ctx) {

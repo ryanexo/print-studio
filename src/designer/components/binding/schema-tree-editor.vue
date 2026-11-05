@@ -4,6 +4,8 @@ import { computed } from 'vue'
 
 import type { DataSourceField, SchemaFieldType } from '@/core/types'
 
+import { trans } from '@/locales/runtime'
+
 const props = defineProps<{
   depth?: number
   /** 只读输入，编辑副本经 update:fields 提交 */
@@ -87,7 +89,7 @@ function addNewField(): void {
           v-model="field.name"
           type="text"
           class="min-w-0 w-[92px] rounded-sm border border-edge bg-panel-3 px-1 py-0.5 font-mono text-[11px] text-ink outline-none focus:border-accent"
-          placeholder="字段名"
+          :placeholder="trans('designer.schemaTreeEditor.fieldNamePlaceholder')"
           spellcheck="false"
           @change="commit"
         />
@@ -95,38 +97,56 @@ function addNewField(): void {
           v-model="field.label"
           type="text"
           class="min-w-0 w-[80px] rounded-sm border border-edge bg-panel-3 px-1 py-0.5 text-[11px] text-ink outline-none focus:border-accent"
-          placeholder="显示名(可选)"
+          :placeholder="
+            trans('designer.schemaTreeEditor.displayNamePlaceholder')
+          "
           @change="commit"
         />
         <select
           v-model="field.type"
           class="w-[64px] shrink-0 rounded-sm border border-edge bg-panel-3 px-0.5 py-0.5 text-[11px] text-ink outline-none focus:border-accent"
-          title="字段类型"
+          :title="trans('designer.schemaTreeEditor.fieldTypeTitle')"
           @change="changeFieldType(field)"
         >
-          <option value="string">文本</option>
-          <option value="number">数值</option>
-          <option value="boolean">布尔</option>
-          <option value="date">日期</option>
-          <option value="object">对象</option>
-          <option value="array">数组</option>
+          <option value="string">
+            {{ trans('designer.schemaTreeEditor.stringType') }}
+          </option>
+          <option value="number">
+            {{ trans('designer.schemaTreeEditor.numberType') }}
+          </option>
+          <option value="boolean">
+            {{ trans('designer.schemaTreeEditor.booleanType') }}
+          </option>
+          <option value="date">
+            {{ trans('designer.schemaTreeEditor.dateType') }}
+          </option>
+          <option value="object">
+            {{ trans('designer.schemaTreeEditor.objectType') }}
+          </option>
+          <option value="array">
+            {{ trans('designer.schemaTreeEditor.arrayType') }}
+          </option>
         </select>
         <button
           v-if="field.type === 'object' || field.type === 'array'"
           type="button"
           class="h-5 w-5 shrink-0 rounded-sm text-[11px] text-ink-dim hover:bg-panel-3 hover:text-accent"
-          :title="field.type === 'array' ? '添加元素字段' : '添加子字段'"
+          :title="
+            field.type === 'array'
+              ? trans('designer.schemaTreeEditor.addItemFieldTitle')
+              : trans('designer.schemaTreeEditor.addChildFieldTitle')
+          "
           @click="addChildField(field)"
         >
-          +
+          {{ trans('designer.schemaTreeEditor.addFieldSymbol') }}
         </button>
         <button
           type="button"
           class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:bg-panel-3 hover:text-danger"
-          title="删除字段"
+          :title="trans('designer.schemaTreeEditor.deleteFieldTitle')"
           @click="removeFieldAt(index)"
         >
-          ×
+          {{ trans('designer.schemaTreeEditor.deleteFieldSymbol') }}
         </button>
       </div>
       <schema-tree-editor
@@ -142,7 +162,7 @@ function addNewField(): void {
       :style="{ marginLeft: `${depth * 14}px` }"
       @click="addNewField()"
     >
-      + 添加字段
+      {{ trans('designer.schemaTreeEditor.addFieldButton') }}
     </button>
   </div>
 </template>

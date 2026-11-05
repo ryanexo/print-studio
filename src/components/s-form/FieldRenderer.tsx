@@ -2,6 +2,8 @@ import type { PropType } from 'vue'
 
 import { computed, defineComponent, h, inject, provide } from 'vue'
 
+import { trans } from '@/locales/runtime'
+
 import type { SFormItemBindingInput } from './adapter'
 import type { SFormContext } from './context'
 import type { SFormSchemaItem, SFormSlotConfig } from './types'
@@ -38,7 +40,12 @@ function resolveSlotConfig(
     if (typeof slotFn === 'function') {
       resolved[slotName] = slotFn as (...args: unknown[]) => unknown
     } else {
-      reportWarning(`字段 "${field}" 引用的插槽 "${value}" 在 SForm 上不存在`)
+      reportWarning(
+        trans('components.fieldRenderer.missingSlot', {
+          fieldName: field,
+          slotName: value,
+        }),
+      )
     }
   }
   return resolved
@@ -121,7 +128,9 @@ export default defineComponent({
         if (!reportedTypes.has(item.type)) {
           reportedTypes.add(item.type)
           reportError(
-            `组件类型 "${item.type}" 未注册，请先调用 registerSFormComponent 完成全局注册（并同步扩展 SFormComponentRegistry 类型）`,
+            trans('components.fieldRenderer.unregisteredComponent', {
+              componentType: item.type,
+            }),
           )
         }
         return null

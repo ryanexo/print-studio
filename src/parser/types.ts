@@ -1,9 +1,10 @@
+import type { PrintDocument } from '@/core/types'
 /**
  * 解析器抽象：任何解析器（HTML / PDF / 图片 / 未来的打印机直连协议……）
  * 都实现同一接口并注册到注册表，调用方按 id 取用，可整体替换。
  */
 
-import type { PrintDocument } from '@/core/types'
+import { trans } from '@/locales/runtime'
 
 export interface DocumentParser<TOutput, TOptions = Record<string, never>> {
   /** 注册表内的唯一标识 */
@@ -28,7 +29,9 @@ export class ParserRegistry {
 
   register(parser: DocumentParser<unknown, unknown>): void {
     if (this.parsers.has(parser.id)) {
-      throw new Error(`解析器 "${parser.id}" 已注册`)
+      throw new Error(
+        trans('parser.types.duplicateParser', { parserId: parser.id }),
+      )
     }
     this.parsers.set(parser.id, parser)
   }

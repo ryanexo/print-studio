@@ -10,6 +10,8 @@ import { validate as validateByRules } from 'tdesign-vue-next/es/form/utils/form
 import zhCnLocale from 'tdesign-vue-next/es/locale/zh_CN'
 import { h } from 'vue'
 
+import { trans } from '@/locales/runtime'
+
 import type {
   SFormFieldMessages,
   SFormValidateStatus,
@@ -136,7 +138,11 @@ function resolveCheckMessage(
       }
     }
   }
-  return { message: '该字段校验未通过', result: false, type: 'error' }
+  return {
+    message: trans('components.adapter.validationFailed'),
+    result: false,
+    type: 'error',
+  }
 }
 
 /**

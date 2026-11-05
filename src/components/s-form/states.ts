@@ -1,5 +1,7 @@
 import { reactive } from 'vue'
 
+import { trans } from '@/locales/runtime'
+
 import type { SFormAdapter } from './adapter'
 import type {
   SFormFieldMessages,
@@ -219,7 +221,12 @@ export function createSFormStateStore(
       if (runTokens.get(field) === token) {
         state.validating = false
       }
-      reportError(`字段 "${field}" 的校验规则执行异常：${String(error)}`)
+      reportError(
+        trans('components.states.validationRuleFailed', {
+          errorMessage: String(error),
+          fieldName: field,
+        }),
+      )
       return undefined
     } finally {
       if (runTokens.get(field) === token) {

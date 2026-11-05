@@ -1,29 +1,55 @@
+import type { InspectorSection } from '@/core/types'
 /**
  * 图片元素：src 支持 dataURL（推荐，可离线打印）或任意 URL。
  * PDF 端由解析器把 URL 转 dataURL（受 CORS 限制，失败时绘制占位）。
  */
 
-import type { InspectorSection } from '@/core/types'
-
 import { defineElement } from '@/core/element-registry'
 import { imageToDataUrl } from '@/core/render/image'
+import { trans } from '@/locales/runtime'
 
 const inspectorSections: InspectorSection[] = [
   {
     fields: [
-      { bindable: true, key: 'src', label: '图片来源', type: 'image' },
+      {
+        bindable: true,
+        key: 'src',
+        get label() {
+          return trans('elements.imageElement.sourceLabel')
+        },
+        type: 'image',
+      },
       {
         key: 'fit',
-        label: '填充方式',
+        get label() {
+          return trans('elements.imageElement.fitLabel')
+        },
         options: [
-          { label: '等比包含', value: 'contain' },
-          { label: '等比覆盖', value: 'cover' },
-          { label: '拉伸填满', value: 'fill' },
+          {
+            get label() {
+              return trans('elements.imageElement.containOption')
+            },
+            value: 'contain',
+          },
+          {
+            get label() {
+              return trans('elements.imageElement.coverOption')
+            },
+            value: 'cover',
+          },
+          {
+            get label() {
+              return trans('elements.imageElement.stretchOption')
+            },
+            value: 'fill',
+          },
         ],
         type: 'select',
       },
     ],
-    title: '图片',
+    get title() {
+      return trans('elements.imageElement.imageSection')
+    },
   },
 ]
 
@@ -37,7 +63,9 @@ export const imageElement = defineElement({
   defaultSize: { height: 50, width: 50 },
   icon: 'image',
   inspectorSections,
-  label: '图片',
+  get label() {
+    return trans('elements.imageElement.imageSection')
+  },
   order: 50,
   shortcut: 'i',
   toHtml(ctx) {

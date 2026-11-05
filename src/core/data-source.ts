@@ -1,3 +1,4 @@
+import { trans } from '@/locales/runtime'
 /**
  * 数据源辅助：结构（Schema）推断、示例输入构建。
  * 纯函数，不依赖 Vue / DOM。
@@ -19,7 +20,7 @@ export function inferSchemaFromValue(value: unknown): DataSourceField[] {
     return [
       {
         children: inferSchemaFromValue(value[0]),
-        label: '数组',
+        label: trans('core.dataSource.arrayType'),
         name: 'items',
         type: 'array',
       },
@@ -112,7 +113,10 @@ export function sampleFromField(field: DataSourceField): unknown {
     case 'object':
       return sampleFromFields(field.children ?? [])
     default:
-      return field.label || `示例${field.name}`
+      return (
+        field.label ||
+        trans('core.dataSource.sampleValue', { fieldName: field.name })
+      )
   }
 }
 

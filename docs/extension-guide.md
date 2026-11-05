@@ -26,7 +26,8 @@
 - 新增或修改行为使用 `ctx.commands.register(...)`；同 id 注册可替换内置命令。
 - 声明 `shortcut` 配置快捷键，使用 `group` / `order` 配置顶部菜单分组与顺序。
 - 禁止在组件中硬编码 keydown 分支，禁止菜单回调直接调用 store。
-- `designer-shell.vue` 只保留 typing / 空格守卫及命令分发。
+- `designer-shell.vue` 通过 `useCommandShortcuts` 接入快捷键；按键状态统一使用 VueUse `useMagicKeys`，输入 / 弹窗守卫、空格平移及命令分发集中在该 composable 中。
+- 按键匹配统一复用 `src/composables/use-keyboard-shortcuts.ts`，全局命令由 `useCommandShortcuts` 适配；弹窗、菜单、内联编辑等局部键盘交互声明作用域和回调，不自行监听键盘事件。局部交互不得穿透到全局命令；通用组件不得依赖设计器上下文。
 
 ## 事件
 
@@ -40,11 +41,11 @@
 ## 元素与解析器
 
 - 新元素复用 `ElementDefinition` 契约，参考 `elements/definitions/rect-element.ts`，在 `elements/index.ts` 注册。
-- 内置元素定义不导入 Vue 预览组件，设计器预览由 `designer/plugins/element-previews.ts` 装配，保证解析器无 Vue 运行时依赖。自定义纯解析元素可以省略 `previewComponent`。
+- 内置元素定义不导入 Vue 预览组件，设计器预览由 `designer/plugins/element-previews.ts` 装配，保证解析器可脱离设计器与 Vue 组件使用。自定义纯解析元素可以省略 `previewComponent`。
 - 预览组件只定义图形及几何命中区；锁定、草稿及工具模式下的交互权限由 `element-renderer.vue` 统一控制，覆盖子级显式声明的 `pointer-events`，各预览不得重复实现权限判断。
 - 元素专属结构化绑定通过 `ElementDefinition.resolveBindings` 声明，返回求值后的 `props` 与可选 `skipKeys`，避免通用表达式解析重复处理已生成的数据。
 - 元素差异通过定义及能力钩子表达，禁止添加 `if (type === 'xxx')` 分支。
-- 新解析器实现 `DocumentParser` 接口，并通过 `parserRegistry.register(...)` 注册。
+- 新解析器实现 `DocumentParser` 接口，并通过 `parserRegistry.register(...)` 注册。国际化统一复用 `src/locales/runtime.ts` 的全局 vue-i18n 实例；该依赖不要求挂载 Vue 应用。
 - 解析器只依赖核心契约与渲染能力，不依赖设计器或 Vue 组件。
 - 注册机制、能力说明和使用示例见 [README.md](../README.md)「架构：一切由注册表驱动」与「扩展架构」章节。
 

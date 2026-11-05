@@ -1,25 +1,55 @@
+import type { InspectorSection } from '@/core/types'
 /**
  * 文本元素定义。字号单位为磅（pt），内边距单位为毫米（mm）。
  */
-
-import type { InspectorSection } from '@/core/types'
 
 import { defineElement } from '@/core/element-registry'
 import { isNoColor } from '@/core/render/color'
 import { escapeHtml, styleToString } from '@/core/render/html'
 import { FONT_FAMILIES } from '@/core/render/text-layout'
+import { trans } from '@/locales/runtime'
 
 import type { TextProps } from '../shared/text-style'
 
 import { buildTextStyle } from '../shared/text-style'
 
 const weightOptions = [
-  { label: '细体 300', value: '300' },
-  { label: '常规 400', value: '400' },
-  { label: '中等 500', value: '500' },
-  { label: '半粗 600', value: '600' },
-  { label: '粗体 700', value: '700' },
-  { label: '特粗 900', value: '900' },
+  {
+    get label() {
+      return trans('elements.textElement.lightWeightOption')
+    },
+    value: '300',
+  },
+  {
+    get label() {
+      return trans('elements.textElement.normalWeightOption')
+    },
+    value: '400',
+  },
+  {
+    get label() {
+      return trans('elements.textElement.mediumWeightOption')
+    },
+    value: '500',
+  },
+  {
+    get label() {
+      return trans('elements.textElement.semiboldWeightOption')
+    },
+    value: '600',
+  },
+  {
+    get label() {
+      return trans('elements.textElement.boldWeightOption')
+    },
+    value: '700',
+  },
+  {
+    get label() {
+      return trans('elements.textElement.blackWeightOption')
+    },
+    value: '900',
+  },
 ]
 
 export const inspectorSections: InspectorSection[] = [
@@ -28,127 +58,239 @@ export const inspectorSections: InspectorSection[] = [
       {
         bindable: true,
         key: 'text',
-        label: '内容',
-        placeholder: '输入文本内容，支持换行，可内嵌 {{ 数据字段 }} 绑定',
+        get label() {
+          return trans('elements.textElement.contentLabel')
+        },
+        get placeholder() {
+          return trans('elements.textElement.contentPlaceholder')
+        },
         type: 'textarea',
       },
     ],
-    title: '文本',
+    get title() {
+      return trans('elements.textElement.textSection')
+    },
   },
   {
     fields: [
       {
         key: 'fontFamily',
-        label: '字体',
+        get label() {
+          return trans('elements.textElement.fontFamilyLabel')
+        },
         options: FONT_FAMILIES,
         type: 'select',
       },
       {
         key: 'fontSize',
-        label: '字号',
+        get label() {
+          return trans('elements.textElement.fontSizeLabel')
+        },
         max: 300,
         min: 4,
         step: 0.5,
         type: 'number',
-        unit: 'pt',
+        get unit() {
+          return trans('elements.textElement.fontSizeUnit')
+        },
       },
       {
         key: 'fontWeight',
-        label: '字重',
+        get label() {
+          return trans('elements.textElement.fontWeightLabel')
+        },
         options: weightOptions,
         type: 'select',
       },
       {
         key: 'fontStyle',
-        label: '斜体',
+        get label() {
+          return trans('elements.textElement.italicLabel')
+        },
         options: [
-          { label: '正常', value: 'normal' },
-          { label: '斜体', value: 'italic' },
+          {
+            get label() {
+              return trans('elements.textElement.normalStyleOption')
+            },
+            value: 'normal',
+          },
+          {
+            get label() {
+              return trans('elements.textElement.italicLabel')
+            },
+            value: 'italic',
+          },
         ],
         type: 'select',
       },
       {
         key: 'letterSpacing',
-        label: '字间距',
+        get label() {
+          return trans('elements.textElement.letterSpacingLabel')
+        },
         max: 50,
         min: -10,
         step: 0.5,
         type: 'number',
-        unit: 'pt',
+        get unit() {
+          return trans('elements.textElement.fontSizeUnit')
+        },
       },
       {
         key: 'lineHeight',
-        label: '行高倍数',
+        get label() {
+          return trans('elements.textElement.lineHeightLabel')
+        },
         max: 4,
         min: 0.8,
         step: 0.05,
         type: 'number',
       },
     ],
-    title: '字体',
+    get title() {
+      return trans('elements.textElement.fontFamilyLabel')
+    },
   },
   {
     fields: [
       {
         key: 'textAlign',
-        label: '水平对齐',
+        get label() {
+          return trans('elements.textElement.horizontalAlignLabel')
+        },
         options: [
-          { label: '左', value: 'left' },
-          { label: '居中', value: 'center' },
-          { label: '右', value: 'right' },
-          { label: '两端', value: 'justify' },
+          {
+            get label() {
+              return trans('elements.textElement.leftAlignOption')
+            },
+            value: 'left',
+          },
+          {
+            get label() {
+              return trans('elements.textElement.centerAlignOption')
+            },
+            value: 'center',
+          },
+          {
+            get label() {
+              return trans('elements.textElement.rightAlignOption')
+            },
+            value: 'right',
+          },
+          {
+            get label() {
+              return trans('elements.textElement.justifyAlignOption')
+            },
+            value: 'justify',
+          },
         ],
         type: 'select',
       },
       {
         key: 'verticalAlign',
-        label: '垂直对齐',
+        get label() {
+          return trans('elements.textElement.verticalAlignLabel')
+        },
         options: [
-          { label: '顶部', value: 'top' },
-          { label: '居中', value: 'middle' },
-          { label: '底部', value: 'bottom' },
+          {
+            get label() {
+              return trans('elements.textElement.topAlignOption')
+            },
+            value: 'top',
+          },
+          {
+            get label() {
+              return trans('elements.textElement.centerAlignOption')
+            },
+            value: 'middle',
+          },
+          {
+            get label() {
+              return trans('elements.textElement.bottomAlignOption')
+            },
+            value: 'bottom',
+          },
         ],
         type: 'select',
       },
-      { key: 'color', label: '文字颜色', type: 'color' },
       {
-        help: '选择"无"表示透明背景',
+        key: 'color',
+        get label() {
+          return trans('elements.textElement.textColorLabel')
+        },
+        type: 'color',
+      },
+      {
+        get help() {
+          return trans('elements.textElement.transparentBackgroundHint')
+        },
         key: 'background',
-        label: '背景色',
+        get label() {
+          return trans('elements.textElement.backgroundColorLabel')
+        },
         type: 'color',
       },
       {
         key: 'textDecoration',
-        label: '装饰线',
+        get label() {
+          return trans('elements.textElement.decorationLabel')
+        },
         options: [
-          { label: '无', value: 'none' },
-          { label: '下划线', value: 'underline' },
-          { label: '删除线', value: 'line-through' },
+          {
+            get label() {
+              return trans('elements.textElement.noDecorationOption')
+            },
+            value: 'none',
+          },
+          {
+            get label() {
+              return trans('elements.textElement.underlineOption')
+            },
+            value: 'underline',
+          },
+          {
+            get label() {
+              return trans('elements.textElement.strikethroughOption')
+            },
+            value: 'line-through',
+          },
         ],
         type: 'select',
       },
     ],
-    title: '对齐与颜色',
+    get title() {
+      return trans('elements.textElement.alignmentAndColorSection')
+    },
   },
   {
     fields: [
       {
         key: 'padding',
-        label: '内边距',
+        get label() {
+          return trans('elements.textElement.paddingLabel')
+        },
         max: 50,
         min: 0,
         step: 0.5,
         type: 'number',
-        unit: 'mm',
+        get unit() {
+          return trans('elements.textElement.distanceUnit')
+        },
       },
       {
-        help: '编辑文本后自动把元素高度调整为内容高度',
+        get help() {
+          return trans('elements.textElement.autoHeightHint')
+        },
         key: 'autoHeight',
-        label: '自动调整高度',
+        get label() {
+          return trans('elements.textElement.autoHeightLabel')
+        },
         type: 'boolean',
       },
     ],
-    title: '布局',
+    get title() {
+      return trans('elements.textElement.layoutSection')
+    },
   },
 ]
 
@@ -165,7 +307,7 @@ export const textElement = defineElement({
       letterSpacing: 0,
       lineHeight: 1.4,
       padding: 0,
-      text: '文本内容',
+      text: trans('elements.textElement.defaultContent'),
       textAlign: 'left',
       textDecoration: 'none',
       verticalAlign: 'top',
@@ -175,7 +317,9 @@ export const textElement = defineElement({
   icon: 'text',
   inlineEditable: true,
   inspectorSections,
-  label: '文本',
+  get label() {
+    return trans('elements.textElement.textSection')
+  },
   order: 10,
   shortcut: 't',
   toHtml(ctx) {

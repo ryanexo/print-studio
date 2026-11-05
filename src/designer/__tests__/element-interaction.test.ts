@@ -130,3 +130,55 @@ describe.each(['line', 'rect', 'text'])('%s canvas interaction', (type) => {
     expect(beginMoveDrag).toHaveBeenCalledOnce()
   })
 })
+
+describe('draft preview frame', () => {
+  it.each(['rect', 'text'])(
+    '%s draft shows dashed bounding frame while creating',
+    (type) => {
+      const { wrapper } = mountElement(type, true)
+      expect(wrapper.classes()).toContain('element-draft-frame')
+    },
+  )
+
+  it('point-based draft (line) shows its own shape without bounding frame', () => {
+    const { wrapper } = mountElement('line', true)
+    expect(wrapper.classes()).not.toContain('element-draft-frame')
+  })
+})
+
+describe('inline-edit tool interaction', () => {
+  it('text tool press on unselected text stays in drag mode', async () => {
+    const { store, wrapper } = mountElement('text')
+    store.view.setTool('element:text')
+    await nextTick()
+
+    wrapper.element.dispatchEvent(
+      new MouseEvent('pointerdown', { bubbles: true, button: 0 }),
+    )
+
+    // 工具在定界框上统一是拖动态：按下即移动，不进入编辑
+    expect(beginMoveDrag).toHaveBeenCalledOnce()
+    expect(store.selection.editingId).toBeNull()
+  })
+
+  it('text tool double-click on text enters inline edit', async () => {
+    const { store, wrapper } = mountElement('text')
+    store.view.setTool('element:text')
+    await nextTick()
+
+    await wrapper.trigger('dblclick')
+
+    expect(store.selection.editingId).not.toBeNull()
+  })
+
+  it('text tool double-click on rect does not enter inline edit', async () => {
+    const { store, wrapper } = mountElement('rect')
+    store.view.setTool('element:text')
+    await nextTick()
+
+    await wrapper.trigger('dblclick')
+
+    expect(store.selection.editingId).toBeNull()
+    expect(beginMoveDrag).not.toHaveBeenCalled()
+  })
+})

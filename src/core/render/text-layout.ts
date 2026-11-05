@@ -1,3 +1,4 @@
+import { trans } from '@/locales/runtime'
 /**
  * 文本排版：字体样式构建、测量、换行。
  *
@@ -7,16 +8,66 @@
  */
 
 export const FONT_FAMILIES = [
-  { label: '微软雅黑', value: 'Microsoft YaHei' },
-  { label: '宋体', value: 'SimSun' },
-  { label: '黑体', value: 'SimHei' },
-  { label: '楷体', value: 'KaiTi' },
-  { label: 'Arial', value: 'Arial' },
-  { label: 'Times New Roman', value: 'Times New Roman' },
-  { label: 'Courier New', value: 'Courier New' },
-  { label: 'sans-serif', value: 'sans-serif' },
-  { label: 'serif', value: 'serif' },
-  { label: 'monospace', value: 'monospace' },
+  {
+    get label() {
+      return trans('core.textLayout.microsoftYahei')
+    },
+    value: 'Microsoft YaHei',
+  },
+  {
+    get label() {
+      return trans('core.textLayout.simSun')
+    },
+    value: 'SimSun',
+  },
+  {
+    get label() {
+      return trans('core.textLayout.simHei')
+    },
+    value: 'SimHei',
+  },
+  {
+    get label() {
+      return trans('core.textLayout.kaiTi')
+    },
+    value: 'KaiTi',
+  },
+  {
+    get label() {
+      return trans('core.textLayout.arial')
+    },
+    value: 'Arial',
+  },
+  {
+    get label() {
+      return trans('core.textLayout.timesNewRoman')
+    },
+    value: 'Times New Roman',
+  },
+  {
+    get label() {
+      return trans('core.textLayout.courierNew')
+    },
+    value: 'Courier New',
+  },
+  {
+    get label() {
+      return trans('core.textLayout.sansSerif')
+    },
+    value: 'sans-serif',
+  },
+  {
+    get label() {
+      return trans('core.textLayout.serif')
+    },
+    value: 'serif',
+  },
+  {
+    get label() {
+      return trans('core.textLayout.monospace')
+    },
+    value: 'monospace',
+  },
 ]
 
 /** 仅含拉丁字符（含 Latin-1 扩充）的文本可走 jsPDF 内置字体（矢量） */

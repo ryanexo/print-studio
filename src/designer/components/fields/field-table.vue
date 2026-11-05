@@ -3,6 +3,8 @@ import { computed } from 'vue'
 
 import type { TableColumn } from '@/elements/shared/table-style'
 
+import { trans } from '@/locales/runtime'
+
 const props = defineProps<{
   /** 只读输入，编辑副本经 update:propsObject 提交 */
   propsObject: Record<string, unknown>
@@ -37,7 +39,9 @@ const columnCount = computed(function () {
 function addColumn(): void {
   columns.value.push({
     align: 'left',
-    title: `列 ${columns.value.length + 1}`,
+    title: trans('designer.fieldTable.defaultColumnTitle', {
+      columnNumber: columns.value.length + 1,
+    }),
     width: 1,
   })
   for (const row of rows.value) {
@@ -109,7 +113,7 @@ function removeRowAt(index: number): void {
           v-model="column.title"
           type="text"
           class="min-w-0 flex-1 rounded-sm border border-edge bg-panel-3 px-1 py-0.5 text-ink outline-none focus:border-accent"
-          placeholder="列标题"
+          :placeholder="trans('designer.fieldTable.columnTitlePlaceholder')"
           @change="commit"
         />
         <input
@@ -117,9 +121,9 @@ function removeRowAt(index: number): void {
           type="text"
           class="w-[64px] shrink-0 rounded-sm border border-edge bg-panel-3 px-1 py-0.5 font-mono text-ink outline-none focus:border-accent"
           :class="column.bind ? 'text-accent/90' : ''"
-          placeholder="绑定字段"
+          :placeholder="trans('designer.fieldTable.bindingPlaceholder')"
           spellcheck="false"
-          title="行数据绑定数组后的取值字段（相对路径，留空则按列标题匹配）"
+          :title="trans('designer.fieldTable.bindingTitle')"
           @change="commit"
         />
         <input
@@ -128,26 +132,32 @@ function removeRowAt(index: number): void {
           :min="0.2"
           :step="0.1"
           class="w-12 shrink-0 rounded-sm border border-edge bg-panel-3 px-1 py-0.5 text-ink outline-none focus:border-accent"
-          title="宽度权重"
+          :title="trans('designer.fieldTable.widthWeightTitle')"
           @change="commit"
         />
         <select
           v-model="column.align"
           class="w-14 shrink-0 rounded-sm border border-edge bg-panel-3 px-0.5 py-0.5 text-ink outline-none focus:border-accent"
-          title="对齐"
+          :title="trans('designer.fieldTable.alignTitle')"
           @change="commit"
         >
-          <option value="left">左</option>
-          <option value="center">中</option>
-          <option value="right">右</option>
+          <option value="left">
+            {{ trans('designer.fieldTable.leftAlignOption') }}
+          </option>
+          <option value="center">
+            {{ trans('designer.fieldTable.centerAlignOption') }}
+          </option>
+          <option value="right">
+            {{ trans('designer.fieldTable.rightAlignOption') }}
+          </option>
         </select>
         <button
           type="button"
           class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:bg-panel-3 hover:text-danger"
-          title="删除列"
+          :title="trans('designer.fieldTable.deleteColumnTitle')"
           @click="removeColumnAt(index)"
         >
-          ×
+          {{ trans('designer.fieldTable.deleteSymbol') }}
         </button>
       </div>
       <button
@@ -155,7 +165,7 @@ function removeRowAt(index: number): void {
         class="self-start rounded-sm border border-dashed border-edge px-2 py-0.5 text-ink-dim hover:border-accent hover:text-ink"
         @click="addNewColumn()"
       >
-        + 添加列
+        {{ trans('designer.fieldTable.addColumnButton') }}
       </button>
     </template>
 
@@ -165,7 +175,7 @@ function removeRowAt(index: number): void {
         v-if="rowsBound"
         class="rounded-sm bg-accent/10 px-1.5 py-1 text-[10px] leading-4 text-accent/90"
       >
-        行数据已绑定数据源，打印时按绑定生成；下方内容仅作设计时占位
+        {{ trans('designer.fieldTable.boundRowsHint') }}
       </p>
       <div
         v-for="(row, rowIndex) in rows"
@@ -186,10 +196,10 @@ function removeRowAt(index: number): void {
         <button
           type="button"
           class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:bg-panel-3 hover:text-danger"
-          title="删除行"
+          :title="trans('designer.fieldTable.deleteRowTitle')"
           @click="removeRowAt(rowIndex)"
         >
-          ×
+          {{ trans('designer.fieldTable.deleteSymbol') }}
         </button>
       </div>
       <button
@@ -197,10 +207,10 @@ function removeRowAt(index: number): void {
         class="self-start rounded-sm border border-dashed border-edge px-2 py-0.5 text-ink-dim hover:border-accent hover:text-ink"
         @click="addNewRow()"
       >
-        + 添加行
+        {{ trans('designer.fieldTable.addRowButton') }}
       </button>
       <p v-if="columnCount === 0" class="text-[10px] text-ink-dim">
-        请先在"列定义"中添加列
+        {{ trans('designer.fieldTable.noColumnsMessage') }}
       </p>
     </template>
   </div>

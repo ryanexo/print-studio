@@ -17,6 +17,7 @@ import {
 } from '@/core/geometry'
 import { round } from '@/core/units'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
 import BindingPicker from '../binding/binding-picker.vue'
@@ -83,18 +84,6 @@ const isContentField = computed(function () {
 const contentFieldValue = computed(function () {
   const value = props.node.props[props.field.key]
   return typeof value === 'string' ? value : ''
-})
-
-const bindingHint = computed(function () {
-  if (
-    props.field.type === 'table' &&
-    (props.field.tableMode ?? 'rows') === 'rows'
-  ) {
-    return props.node.bindings?.rows
-      ? `行数据 ← ${props.node.bindings.rows}`
-      : ''
-  }
-  return isBound.value ? currentBindingPath.value : ''
 })
 
 /** 应用绑定：结构化写 bindings.rows；内容类属性按「追加 / 替换」写入 {{ 路径 }} 表达式 */
@@ -324,11 +313,17 @@ const boundValue = computed<any>({
           @commit="$emit('commit')"
         />
         <p
-          v-if="bindingHint"
+          v-if="isBound && currentBindingPath"
           class="mt-0.5 truncate font-mono text-[10px] leading-4 text-accent/90"
-          :title="bindingHint"
+          :title="currentBindingPath"
         >
-          {{ bindingHint }}
+          {{
+            field.type === 'table' && (field.tableMode ?? 'rows') === 'rows'
+              ? trans('designer.inspectorField.rowBindingHint', {
+                  bindingPath: currentBindingPath,
+                })
+              : currentBindingPath
+          }}
         </p>
         <p
           v-if="field.help"
@@ -342,7 +337,13 @@ const boundValue = computed<any>({
         type="button"
         class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-sm hover:bg-panel-3"
         :class="isBound ? 'text-accent' : 'text-ink-dim hover:text-ink'"
-        :title="isBound ? `已绑定：${bindingHint}（点击修改）` : '绑定数据字段'"
+        :title="
+          isBound
+            ? trans('designer.inspectorField.boundFieldTitle', {
+                bindingPath: currentBindingPath,
+              })
+            : trans('designer.inspectorField.bindFieldTitle')
+        "
         @click="pickerOpen = true"
       >
         <icon name="link" class="h-3.5 w-3.5" />
@@ -355,7 +356,11 @@ const boundValue = computed<any>({
     :sources="store.dataSource.list"
     :mode="field.type === 'table' ? 'collection' : 'field'"
     :initial-path="currentBindingPath"
-    :title="`绑定${field.label}`"
+    :title="
+      trans('designer.inspectorField.bindingPickerTitle', {
+        fieldLabel: field.label,
+      })
+    "
     :appendable="isContentField"
     :current-content="contentFieldValue"
     @apply="applyBinding"

@@ -327,14 +327,21 @@ const ENDPOINT_GRID_MM = 0.01
  * 在末点 0.01mm 网格九邻域内选出残差最小的格点（平手保持原地）。
  * 残差由调用方闭包给出：角度类残差需先归一化差值再取绝对值，
  * 否则 ±180° 两侧的线性差会变成 ≈360 的噪声。
+ * keep 给出时优先在满足条件的格点中选择（如保持另一几何量的显示值不变），
+ * 邻域内无满足者时退回全局最小残差。
  */
 function snapEndpointByResidual(
   first: Point,
   last: Point,
   residual: (candidate: Point) => number,
+  keep?: (candidate: Point) => boolean,
 ): Point {
   let best: Point = last
   let bestResidual = residual(last)
+  // keep 子集以原点为种子（原点满足 keep 时），保持「平手不动」语义：
+  // 残差相等的邻域格点不得挤掉原末点
+  let kept: null | Point = keep && keep(last) ? last : null
+  let keptResidual = kept ? bestResidual : Infinity
   for (let stepX = -1; stepX <= 1; stepX += 1) {
     for (let stepY = -1; stepY <= 1; stepY += 1) {
       const candidate = {
@@ -346,9 +353,20 @@ function snapEndpointByResidual(
         best = candidate
         bestResidual = candidateResidual
       }
+      // keep 未提供时只走全局最优分支，kept 子集不得参与
+      if (!keep) {
+        continue
+      }
+      if (!keep(candidate)) {
+        continue
+      }
+      if (candidateResidual < keptResidual) {
+        kept = candidate
+        keptResidual = candidateResidual
+      }
     }
   }
-  return best
+  return kept ?? best
 }
 
 /** 末点网格微调：使首末点方向角最接近 targetDeg（角度录入精确化） */
@@ -356,12 +374,18 @@ export function snapSegmentAngle(
   first: Point,
   last: Point,
   targetDeg: number,
+  keep?: (candidate: Point) => boolean,
 ): Point {
   const target = normalizeDegrees(targetDeg)
-  return snapEndpointByResidual(first, last, (candidate) => {
-    const derived = pointsDirectionDeg([first, candidate])
-    return Math.abs(normalizeDegrees(derived - target))
-  })
+  return snapEndpointByResidual(
+    first,
+    last,
+    (candidate) => {
+      const derived = pointsDirectionDeg([first, candidate])
+      return Math.abs(normalizeDegrees(derived - target))
+    },
+    keep,
+  )
 }
 
 /** 末点网格微调：使首末点距离最接近 targetLength（长度录入精确化） */
@@ -369,11 +393,16 @@ export function snapSegmentLength(
   first: Point,
   last: Point,
   targetLength: number,
+  keep?: (candidate: Point) => boolean,
 ): Point {
-  return snapEndpointByResidual(first, last, (candidate) =>
-    Math.abs(
-      Math.hypot(candidate.x - first.x, candidate.y - first.y) - targetLength,
-    ),
+  return snapEndpointByResidual(
+    first,
+    last,
+    (candidate) =>
+      Math.abs(
+        Math.hypot(candidate.x - first.x, candidate.y - first.y) - targetLength,
+      ),
+    keep,
   )
 }
 
@@ -392,36 +421,50 @@ function polarEndpoint(
 
 /**
  * 数值录入：保持首点与方向不变，把末点放到目标长度处。
- * 属性面板「长度」字段编辑线条用：先按当前方向角落到理想格点，
- * 再吸附消除舍入残差，使派生长度两位小数与录入值一致。
+ * 属性面板「长度」字段编辑线条用：方向取当前显示角度（两位小数）作不变量，
+ * 避免上次端点舍入的残差滚进下次方向角造成累积漂移；吸附时优先保持
+ * 显示角度不变，使改长度不联动角度。
  */
 export function segmentEndpointAtLength(
   first: Point,
   last: Point,
   lengthMm: number,
 ): Point {
-  const angleDeg = pointsDirectionDeg([first, last])
+  const angleDeg = round(pointsDirectionDeg([first, last]))
   return snapSegmentLength(
     first,
     polarEndpoint(first, angleDeg, lengthMm),
     lengthMm,
+    (candidate) => {
+      return (
+        round(normalizeDegrees(pointsDirectionDeg([first, candidate])), 2) ===
+        round(normalizeDegrees(angleDeg), 2)
+      )
+    },
   )
 }
 
 /**
  * 数值录入：保持首点与长度不变，把末点转到目标方向角。
- * 属性面板「旋转」字段编辑线条用，吸附策略同上。
+ * 属性面板「旋转」字段编辑线条用：长度取当前显示长度（两位小数）作不变量，
+ * 吸附时优先保持显示长度不变，使改角度不联动长度，吸附策略同上。
  */
 export function segmentEndpointAtAngle(
   first: Point,
   last: Point,
   angleDeg: number,
 ): Point {
-  const lengthMm = pointsSpanLength([first, last])
+  const lengthMm = round(pointsSpanLength([first, last]))
   return snapSegmentAngle(
     first,
     polarEndpoint(first, angleDeg, lengthMm),
     angleDeg,
+    (candidate) => {
+      return (
+        round(Math.hypot(candidate.x - first.x, candidate.y - first.y), 2) ===
+        lengthMm
+      )
+    },
   )
 }
 

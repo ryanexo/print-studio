@@ -1,0 +1,8 @@
+{
+  "app": {
+    "browserTitle": "Print Studio · Web 打印设计器",
+    "reloadButton": "重新载入",
+    "fatalErrorTitle": "设计器遇到无法恢复的错误",
+    "resetInterfaceButton": "尝试重置界面（不刷新页面）"
+  }
+}

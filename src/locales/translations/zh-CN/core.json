@@ -1,0 +1,85 @@
+{
+  "dataContext": {
+    "unknownFormatter": "未知格式化器「{formatterName}」（表达式 {'{'}{'{'} {bindingPath} {'|'} {formatterName} {'}'}{'}'} 按原值输出）",
+    "scopedWarning": "{source}：{message}",
+    "namedElementDescription": "元素「{elementName}」({elementType})",
+    "unnamedElementDescription": "元素 {elementType}#{elementId}",
+    "bindingPathMissing": "绑定取值失败: {'{'}{'{'} {bindingPath} {'}'}{'}'}（数据中不存在该路径，已输出为空）"
+  },
+  "dataSource": {
+    "arrayType": "数组",
+    "sampleValue": "示例{fieldName}"
+  },
+  "documentExpand": {
+    "repeatCollectionMissing": "循环区块「{groupName}」绑定失败: {collection}（数据中不存在该数组，区块内容已隐藏）",
+    "repeatColumnsAdjusted": "循环区块「{groupName}」按页宽自动调整为 {columnCount} 列"
+  },
+  "documentModel": {
+    "defaultPageName": "页面",
+    "unregisteredElementType": "未注册的元素类型: {elementType}",
+    "initialPageName": "页面 1",
+    "sampleTitleName": "标题",
+    "sampleTitleContent": "出 库 单",
+    "sampleDividerName": "分隔线",
+    "sampleOrderInfoName": "单据信息",
+    "sampleOrderInfoContent": "单号：{'{'}{'{'} data.orderNo {'}'}{'}'}\n日期：{'{'}{'{'} data.date {'|'} date:yyyy-MM-dd {'}'}{'}'}\n客户：{'{'}{'{'} customer.name {'}'}{'}'}（{'{'}{'{'} customer.phone {'}'}{'}'}）",
+    "sampleTableName": "明细表格",
+    "sampleProductColumn": "货品名称",
+    "sampleQuantityColumn": "数量",
+    "sampleAmountColumn": "金额(元)",
+    "samplePaperProduct": "热敏打印纸 80×80",
+    "sampleRibbonProduct": "碳带",
+    "sampleScannerProduct": "扫码枪 HD-200",
+    "sampleQrCodeName": "单据二维码",
+    "sampleNotesName": "备注",
+    "sampleNotesContent": "备注：\n1. 收货时请当场验收；\n2. 如有问题请在三日内联系客服。",
+    "sampleFooterName": "页脚",
+    "sampleFooterContent": "第 1 页 · 由 Print Studio 生成",
+    "defaultDocumentName": "未命名模板",
+    "orderSourceDescription": "单据头字段：单号、日期、金额等",
+    "sampleOrderDescription": "采购订单",
+    "orderNumberField": "单号",
+    "orderDescriptionField": "摘要",
+    "orderAmountField": "合计金额",
+    "orderDateField": "单据日期",
+    "customerSourceDescription": "客户联系信息",
+    "customerSourceName": "客户信息",
+    "sampleCustomerName": "某某科技有限公司",
+    "customerNameField": "客户名称",
+    "customerPhoneField": "联系电话",
+    "itemsSourceDescription": "数组数据源：表格行绑定 / 循环区块都使用它",
+    "itemsSourceName": "明细列表",
+    "itemAmountField": "金额",
+    "itemsField": "明细项",
+    "invalidDocument": "打开失败：不是有效的模板文件",
+    "missingPages": "打开失败：文档缺少页面数据",
+    "numberedPageName": "页面 {pageNumber}",
+    "defaultRepeatGroupName": "循环区块"
+  },
+  "elementRegistry": {
+    "duplicateElementType": "元素类型 \"{elementType}\" 已注册"
+  },
+  "image": {
+    "loadFailed": "图片加载失败: {imageUrl}"
+  },
+  "textLayout": {
+    "microsoftYahei": "微软雅黑",
+    "simSun": "宋体",
+    "simHei": "黑体",
+    "kaiTi": "楷体",
+    "arial": "Arial",
+    "timesNewRoman": "Times New Roman",
+    "courierNew": "Courier New",
+    "sansSerif": "sans-serif",
+    "serif": "serif",
+    "monospace": "monospace"
+  },
+  "types": {
+    "a4Portrait": "A4 纵向",
+    "a4Landscape": "A4 横向",
+    "a5Portrait": "A5 纵向",
+    "receipt80mm": "热敏小票 80mm",
+    "receipt58mm": "热敏小票 58mm",
+    "letter": "Letter"
+  }
+}

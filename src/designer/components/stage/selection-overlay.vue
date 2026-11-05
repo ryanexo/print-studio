@@ -16,6 +16,7 @@ import {
   beginResizeDrag,
   beginRotateDrag,
 } from '@/designer/interactions/transform'
+import { trans } from '@/locales/runtime'
 
 const props = defineProps<{
   page: PageNode
@@ -175,7 +176,7 @@ function onRotateDown(event: PointerEvent): void {
           :key="index"
           class="pointer-events-auto absolute z-[998] h-2.5 w-2.5 border border-accent bg-white hover:bg-accent/20"
           :style="pointHandleStyle(point)"
-          title="拖拽端点（按住 Shift 约束 45°）"
+          :title="trans('designer.selectionOverlay.dragEndpointTitle')"
           @pointerdown.stop.prevent="onPointDown($event, index)"
         ></div>
       </template>
@@ -207,7 +208,7 @@ function onRotateDown(event: PointerEvent): void {
           <div
             class="pointer-events-auto absolute h-4 w-4 -translate-x-1/2 -translate-y-6 cursor-grab rounded-full border border-accent bg-white hover:bg-accent/20"
             :style="{ left: 0, top: 0 }"
-            title="拖拽旋转（按住 Shift 吸附 15°）"
+            :title="trans('designer.selectionOverlay.rotateTitle')"
             @pointerdown.stop.prevent="onRotateDown"
           ></div>
         </div>

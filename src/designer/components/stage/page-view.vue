@@ -19,6 +19,7 @@ import { useEditorContext } from '@/designer/context/editor-context'
 import { beginCreateDrag } from '@/designer/interactions/create'
 import { beginMarqueeDrag } from '@/designer/interactions/marquee'
 import { beginMoveDrag } from '@/designer/interactions/move'
+import { trans } from '@/locales/runtime'
 
 import ElementRenderer from './element-renderer.vue'
 import GuidesLayer from './guides-layer.vue'
@@ -170,7 +171,7 @@ function onSurfaceContextMenu(event: MouseEvent): void {
       },
       disabled: store.clipboard.isEmpty,
       icon: 'paste',
-      label: '粘贴',
+      label: trans('designer.pageView.pasteLabel'),
       type: 'item',
     },
     {
@@ -178,7 +179,7 @@ function onSurfaceContextMenu(event: MouseEvent): void {
         return commands.execute('edit.selectAll')
       },
       icon: 'select',
-      label: '全选',
+      label: trans('designer.pageView.selectAllLabel'),
       type: 'item',
     },
     { type: 'divider' },
@@ -187,7 +188,7 @@ function onSurfaceContextMenu(event: MouseEvent): void {
         return commands.execute('file.pageSetup', props.page.id)
       },
       icon: 'sliders',
-      label: '页面设置…',
+      label: trans('designer.pageView.pageSettingsLabel'),
       type: 'item',
     },
     {
@@ -195,7 +196,7 @@ function onSurfaceContextMenu(event: MouseEvent): void {
         return commands.execute('page.copy', props.page.id)
       },
       icon: 'copy',
-      label: '复制页面',
+      label: trans('designer.pageView.duplicatePageLabel'),
       type: 'item',
     },
     {
@@ -205,7 +206,7 @@ function onSurfaceContextMenu(event: MouseEvent): void {
       danger: true,
       disabled: !store.page.canRemove,
       icon: 'trash',
-      label: '删除页面',
+      label: trans('designer.pageView.deletePageLabel'),
       type: 'item',
     },
   ])
@@ -228,7 +229,11 @@ async function onImageDrop(event: DragEvent): Promise<void> {
       resolve(String(reader.result))
     }
     reader.onerror = function () {
-      reject(new Error(`图片文件读取失败: ${file.name}`))
+      reject(
+        new Error(
+          trans('designer.pageView.imageReadFailed', { fileName: file.name }),
+        ),
+      )
     }
     reader.readAsDataURL(file)
   })
@@ -288,7 +293,13 @@ function imageSizeAspect(dataUrl: string): Promise<number> {
         :class="{ 'text-accent': store.page.activeId === page.id }"
         @dblclick.stop="store.ui.openDialog('page', page.id)"
       >
-        {{ page.name }} · {{ round(page.width) }} × {{ round(page.height) }} mm
+        {{
+          trans('designer.pageView.pageSummary', {
+            pageName: page.name,
+            width: round(page.width),
+            height: round(page.height),
+          })
+        }}
       </span>
       <span
         class="opacity-0 transition-opacity group-hover/page:opacity-100"

@@ -1,21 +1,34 @@
+import type { EditorContext } from '@/designer/context/editor-context'
 /**
  * 命令层类型：命令是"可被命名的动作"——快捷键、菜单项、右键菜单、插件调用
  * 都指向同一条命令。扩展新增功能 = 注册一条命令，自动获得快捷键与菜单能力，
  * 无需修改任何现有组件。
  */
 
-import type { EditorContext } from '@/designer/context/editor-context'
+import { trans } from '@/locales/runtime'
 
 /** 菜单栏分组（顶部菜单顺序即此顺序） */
 export type CommandGroup = 'data' | 'edit' | 'export' | 'file' | 'page' | 'view'
 
 export const COMMAND_GROUP_LABELS: Record<CommandGroup, string> = {
-  data: '数据',
-  edit: '编辑',
-  export: '导出',
-  file: '文件',
-  page: '页面',
-  view: '视图',
+  get data() {
+    return trans('designer.types.data')
+  },
+  get edit() {
+    return trans('designer.types.edit')
+  },
+  get export() {
+    return trans('designer.types.export')
+  },
+  get file() {
+    return trans('designer.types.file')
+  },
+  get page() {
+    return trans('designer.types.page')
+  },
+  get view() {
+    return trans('designer.types.view')
+  },
 }
 
 export interface CommandDefinition {

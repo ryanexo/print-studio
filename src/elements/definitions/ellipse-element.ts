@@ -1,11 +1,11 @@
+import type { InspectorSection } from '@/core/types'
 /**
  * 椭圆元素：填充 / 描边 / 虚线。
  */
 
-import type { InspectorSection } from '@/core/types'
-
 import { defineElement } from '@/core/element-registry'
 import { dashArrayFor } from '@/core/render/dash'
+import { trans } from '@/locales/runtime'
 
 import type { ShapeProps } from '../shared/shape-props'
 
@@ -25,7 +25,9 @@ export const ellipseElement = defineElement({
   defaultSize: { height: 40, width: 40 },
   icon: 'ellipse',
   inspectorSections,
-  label: '圆形',
+  get label() {
+    return trans('elements.ellipseElement.displayName')
+  },
   order: 30,
   shortcut: 'e',
   toHtml(ctx) {

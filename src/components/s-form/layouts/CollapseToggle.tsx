@@ -4,6 +4,8 @@ import { ChevronDownIcon } from 'tdesign-icons-vue-next'
 import { Button as TButton } from 'tdesign-vue-next'
 import { defineComponent } from 'vue'
 
+import { trans } from '@/locales/runtime'
+
 /**
  * 内置布局共用的「展开/收起」切换按钮
  */
@@ -13,7 +15,7 @@ export default defineComponent({
   props: {
     collapsed: { required: true, type: Boolean },
     text: {
-      default: () => ['展开更多', '收起'],
+      default: undefined,
       type: Array as unknown as PropType<[string, string] | undefined>,
     },
   },
@@ -28,8 +30,10 @@ export default defineComponent({
         {{
           default: () => [
             props.collapsed
-              ? (props.text?.[0] ?? '展开更多')
-              : (props.text?.[1] ?? '收起'),
+              ? (props.text?.[0] ??
+                trans('components.collapseToggle.expandButton'))
+              : (props.text?.[1] ??
+                trans('components.collapseToggle.collapseButton')),
             <ChevronDownIcon
               style={{
                 marginLeft: '4px',

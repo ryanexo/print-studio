@@ -6,6 +6,7 @@ import type { PrintDocument } from '@/core/types'
 import { createSeedDocument, deserializeDocument } from '@/core/document-model'
 import { DesignerException } from '@/core/errors'
 import { getErrorRuntime } from '@/designer/plugins/error-handling'
+import { trans } from '@/locales/runtime'
 
 import type { createUiStore } from './ui-store'
 
@@ -20,7 +21,9 @@ function loadInitialDocument(): PrintDocument {
       )
       if (skippedTypes.length > 0) {
         console.warn(
-          `[editor] 以下元素类型未注册，已跳过: ${skippedTypes.join(', ')}`,
+          trans('designer.documentStore.skippedElementTypesDetail', {
+            elementTypes: skippedTypes.join(', '),
+          }),
         )
       }
       return doc
@@ -29,11 +32,11 @@ function loadInitialDocument(): PrintDocument {
     // 自动保存损坏：重置为种子文档，并经全局兜底告知用户。
     // capture 是微任务异步执行，toast 触发时 store 与 toast 管道均已就绪。
     const exception = new DesignerException(
-      '自动保存的文档无法恢复，已重置为空白模板',
+      trans('designer.documentStore.autoSaveRestoreFailed'),
       {
         cause: error,
         code: 'document.restore-failed',
-        detail: '[editor] 自动保存的文档无法恢复，已重置',
+        detail: trans('designer.documentStore.autoSaveRestoreFailedDetail'),
       },
     )
     void getErrorRuntime().capture(exception, { source: 'store.init' })
@@ -63,7 +66,7 @@ export function createDocumentStore(deps: {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(document.value))
           } catch (error) {
             const exception = new DesignerException(
-              '自动保存失败，请及时导出 JSON 保存文档',
+              trans('designer.documentStore.autoSaveFailed'),
               {
                 cause: error,
                 code: 'document.autosave-failed',
@@ -81,11 +84,13 @@ export function createDocumentStore(deps: {
     function newDocument(): void {
       document.value = createSeedDocument()
       document.value.pages[0].elements = []
-      document.value.pages[0].name = '页面 1'
+      document.value.pages[0].name = trans(
+        'designer.documentStore.initialPageName',
+      )
       deps.resetSession()
 
       deps.commitHistory()
-      toast('已新建空白文档')
+      toast(trans('designer.documentStore.documentCreatedMessage'))
     }
 
     function loadDocumentJson(json: string): void {
@@ -94,10 +99,13 @@ export function createDocumentStore(deps: {
         parsed = JSON.parse(json)
       } catch (error) {
         // JSON 语法错误发生在 deserializeDocument 之前，包装为领域异常统一提示
-        throw new DesignerException('打开失败：不是有效的模板文件', {
-          cause: error,
-          code: 'document.invalid',
-        })
+        throw new DesignerException(
+          trans('designer.documentStore.invalidDocumentMessage'),
+          {
+            cause: error,
+            code: 'document.invalid',
+          },
+        )
       }
       const { document: doc, skippedTypes } = deserializeDocument(parsed)
       document.value = doc
@@ -105,9 +113,19 @@ export function createDocumentStore(deps: {
 
       deps.resetHistory()
       if (skippedTypes.length > 0) {
-        toast(`以下元素类型未注册，已跳过: ${skippedTypes.join(', ')}`, 'error')
+        toast(
+          trans('designer.documentStore.skippedElementTypesMessage', {
+            elementTypes: skippedTypes.join(', '),
+          }),
+          'error',
+        )
       } else {
-        toast(`已打开文档「${doc.name}」`, 'success')
+        toast(
+          trans('designer.documentStore.documentOpenedMessage', {
+            documentName: doc.name,
+          }),
+          'success',
+        )
       }
     }
 

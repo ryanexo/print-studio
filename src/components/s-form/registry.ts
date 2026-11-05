@@ -1,5 +1,7 @@
 import type { Component } from 'vue'
 
+import { trans } from '@/locales/runtime'
+
 import { reportWarning } from './diagnostics'
 
 /**
@@ -51,13 +53,15 @@ export function registerSFormComponent(
       : !!definition.emits && 'update:modelValue' in definition.emits
     if (!hasModel || !hasUpdate) {
       reportWarning(
-        `组件 "${type}" 应声明 modelValue prop 和 update:modelValue emit`,
+        trans('components.registry.invalidModelContract', {
+          componentType: type,
+        }),
       )
     }
   }
   if (componentRegistry.has(type) && !options?.override) {
     reportWarning(
-      `组件类型 "${type}" 已注册并被覆盖；如确需覆盖请传 { override: true }`,
+      trans('components.registry.componentOverridden', { componentType: type }),
     )
   }
   componentRegistry.set(type, component)
@@ -90,7 +94,7 @@ export function registerSFormLayout(
 ): void {
   if (layoutRegistry.has(type) && !options?.override) {
     reportWarning(
-      `布局 "${type}" 已注册并被覆盖；如确需覆盖请传 { override: true }`,
+      trans('components.registry.layoutOverridden', { layoutType: type }),
     )
   }
   layoutRegistry.set(type, component)

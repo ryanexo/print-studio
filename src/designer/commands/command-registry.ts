@@ -1,20 +1,18 @@
+import { shallowRef } from 'vue'
 /**
  * 命令注册表：命令的唯一存放处。注册 / 注销 / 替换 / 查找 / 执行，
  * 并把生命周期广播为事件（command:* / commands:changed）。
  *
  * 设计要点：
  * - 同 id 重复注册 = 整条替换（可替换性：内置命令可被覆盖重写）；
- * - matchShortcut 把 KeyboardEvent 翻译成命令，设计器外壳不再硬编码按键；
  * - version 为 shallowRef：菜单 computed 依赖它，运行时注册的命令即时出现在菜单。
  */
-
-import { shallowRef } from 'vue'
 
 import type { DesignerEventMap, TypedEventBus } from '@/core/events'
 import type { EditorContext } from '@/designer/context/editor-context'
 
 import { getEventBus } from '@/core/events'
-import { matchesShortcut } from '@/core/keyboard'
+import { trans } from '@/locales/runtime'
 
 import type { CommandDefinition, CommandGroup } from './types'
 
@@ -53,7 +51,11 @@ export class CommandRegistry {
     const command = this.commands.get(id)
     if (!command) {
       this.bus.emit('command:unknown', { id })
-      console.warn(`[command] 未注册的命令: ${id}`)
+      console.warn(
+        trans('designer.commandRegistry.unregisteredCommand', {
+          commandId: id,
+        }),
+      )
       return false
     }
     this.bus.emit('command:before', { args, id })
@@ -63,7 +65,10 @@ export class CommandRegistry {
       return true
     } catch (error) {
       this.bus.emit('command:error', { error, id })
-      console.error(`[command] ${id} 执行失败`, error)
+      console.error(
+        trans('designer.commandRegistry.executionFailed', { commandId: id }),
+        error,
+      )
       return false
     }
   }
@@ -80,27 +85,11 @@ export class CommandRegistry {
     return [...this.commands.keys()]
   }
 
-  /** 全部命令（按 id 排序，稳定输出） */
+  /** 全部命令（注册顺序，快捷键冲突时先注册者优先） */
   list(): CommandDefinition[] {
     this.trackVersion()
 
-    return [...this.commands.values()].sort((a, b) => a.id.localeCompare(b.id))
-  }
-
-  /** 匹配触发键盘事件的命令（先注册者优先） */
-  matchShortcut(event: KeyboardEvent): CommandDefinition | undefined {
-    for (const command of this.commands.values()) {
-      let shortcuts: string[] = []
-      if (typeof command.shortcut === 'string') {
-        shortcuts = [command.shortcut]
-      } else if (Array.isArray(command.shortcut)) {
-        shortcuts = command.shortcut
-      }
-      if (shortcuts.some((shortcut) => matchesShortcut(event, shortcut))) {
-        return command
-      }
-    }
-    return undefined
+    return [...this.commands.values()]
   }
 
   /** 注册命令；同 id 已存在时整条替换 */

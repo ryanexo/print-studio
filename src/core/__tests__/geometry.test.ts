@@ -8,6 +8,7 @@ import {
   snapSegmentAngle,
   snapSegmentLength,
 } from '../geometry'
+import { round } from '../units'
 
 describe('pointsSpanLength', () => {
   it('计算首末点直线距离', () => {
@@ -161,5 +162,62 @@ describe('segmentEndpointAtAngle', () => {
     expect(pointsDirectionDeg([first, last])).toBeCloseTo(-90, 2)
     expect(Number(last.x.toFixed(2))).toBe(last.x)
     expect(Number(last.y.toFixed(2))).toBe(last.y)
+  })
+})
+
+describe('角度录入不联动长度', () => {
+  it('连续 1° 步进改角度：显示长度保持不变（无累积漂移）', () => {
+    let points = [
+      { x: 30, y: 40 },
+      { x: 110, y: 40 },
+    ]
+    const before = round(pointsSpanLength(points))
+    for (let angle = 1; angle <= 30; angle += 1) {
+      points = [points[0], segmentEndpointAtAngle(points[0], points[1], angle)]
+      expect(round(pointsSpanLength(points))).toBe(before)
+    }
+  })
+
+  it('键入中间角度再落到目标（4 → 45）：显示长度不变，角度两位小数精确', () => {
+    // 数字输入框逐键写入：中间值 4° 的端点舍入残差不得带进最终 45° 的长度
+    let points = [
+      { x: 30, y: 40 },
+      { x: 110, y: 40 },
+    ]
+    const before = round(pointsSpanLength(points))
+    for (const angle of [4, 45]) {
+      points = [points[0], segmentEndpointAtAngle(points[0], points[1], angle)]
+      expect(round(pointsSpanLength(points))).toBe(before)
+    }
+    expect(round(pointsDirectionDeg(points), 2)).toBe(45)
+  })
+
+  it('斜向线的角度编辑同样不改变显示长度', () => {
+    let points = [
+      { x: 44.9, y: -25.6 },
+      { x: 150.97, y: 80.47 },
+    ]
+    const before = round(pointsSpanLength(points))
+    for (const angle of [10, 95, 178, -45]) {
+      points = [points[0], segmentEndpointAtAngle(points[0], points[1], angle)]
+      expect(round(pointsSpanLength(points))).toBe(before)
+    }
+  })
+})
+
+describe('长度录入不联动角度', () => {
+  it('连续改长度：显示角度保持不变', () => {
+    let points = [
+      { x: 30, y: 40 },
+      { x: 110, y: 40 },
+    ]
+    for (const length of [100, 64.5, 120]) {
+      points = [
+        points[0],
+        segmentEndpointAtLength(points[0], points[1], length),
+      ]
+      expect(round(pointsDirectionDeg(points), 2)).toBe(0)
+      expect(round(pointsSpanLength(points))).toBe(length)
+    }
   })
 })
