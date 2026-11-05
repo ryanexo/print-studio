@@ -65,7 +65,7 @@ const schema = computed<SFormSchema>(function () {
       label: trans('designer.repeatDialog.collectionLabel'),
       props: {
         onOpen: function () {
-          return (pickerOpen.value = true)
+          setPickerOpen(true)
         },
       },
       type: 'collectionPicker',
@@ -135,6 +135,10 @@ const editingGroup = computed<null | RepeatGroup>(function () {
   return groupId ? (store.repeatGroup.find(groupId) ?? null) : null
 })
 
+function setPickerOpen(visible: boolean): void {
+  pickerOpen.value = visible
+}
+
 watch(
   function () {
     return store.ui.activeDialog.name
@@ -182,7 +186,7 @@ watch(
 
 function onCollectionApply(path: string): void {
   values.value = { ...values.value, collection: path }
-  pickerOpen.value = false
+  setPickerOpen(false)
 }
 
 function onUngroupClick(context: ButtonGroupClickContext): void {
@@ -337,6 +341,6 @@ function close(): void {
     :initial-path="String(values.collection ?? '')"
     :title="trans('designer.repeatDialog.collectionPickerTitle')"
     @apply="onCollectionApply"
-    @close="pickerOpen = false"
+    @close="setPickerOpen(false)"
   />
 </template>

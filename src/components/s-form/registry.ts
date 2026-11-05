@@ -1,5 +1,7 @@
 import type { Component } from 'vue'
 
+import { shallowReactive } from 'vue'
+
 import { trans } from '@/locales/runtime'
 
 import { reportWarning } from './diagnostics'
@@ -28,8 +30,8 @@ export interface RegisterSFormOptions {
   override?: boolean
 }
 
-const componentRegistry = new Map<string, Component>()
-const layoutRegistry = new Map<string, Component>()
+const componentRegistry = shallowReactive(new Map<string, Component>())
+const layoutRegistry = shallowReactive(new Map<string, Component>())
 
 export function registerSFormComponent(
   type: string,

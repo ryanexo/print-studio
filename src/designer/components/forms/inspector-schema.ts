@@ -1,13 +1,23 @@
-import type { SFormSchemaItem } from '@/components/s-form'
-import type { InspectorField } from '@/core/types'
+import { shallowReactive } from 'vue'
 
-type SimpleFieldType = Exclude<InspectorField['type'], 'table'>
-type ControlFactory = (
+import type { SFormSchemaItem } from '@/components/s-form'
+import type {
+  ElementNode,
+  InspectorField,
+  InspectorFieldType,
+} from '@/core/types'
+
+export type InspectorControlFactory = (
   field: InspectorField,
   commit: () => void,
+  node: ElementNode,
 ) => SFormSchemaItem
 
-const controls: Record<SimpleFieldType, ControlFactory> = {
+const controls = shallowReactive(
+  new Map<InspectorFieldType, InspectorControlFactory>(),
+)
+
+const builtinControls = {
   boolean(field, commit) {
     return { field: 'value', props: { onCommit: commit }, type: 'booleanField' }
   },
@@ -27,48 +37,78 @@ const controls: Record<SimpleFieldType, ControlFactory> = {
       props: {
         max: field.max,
         min: field.min,
-        onCommit: commit,
-        step: field.step,
-        unit: field.unit,
+        onBlur: commit,
+        step: field.step ?? 1,
+        suffix: field.unit,
+        theme: 'normal',
       },
-      type: 'numberField',
+      type: 'inputNumber',
     }
   },
   select(field, commit) {
     return {
       field: 'value',
-      props: { onCommit: commit, options: field.options ?? [] },
-      type: 'selectField',
+      props: { onChange: commit, options: field.options ?? [] },
+      type: 'select',
     }
   },
   string(field, commit) {
     return {
       field: 'value',
-      props: { onCommit: commit, placeholder: field.placeholder },
-      type: 'stringField',
+      props: { onBlur: commit, placeholder: field.placeholder },
+      type: 'input',
     }
   },
   textarea(field, commit) {
     return {
       field: 'value',
       props: {
-        multiline: true,
-        onCommit: commit,
+        autosize: { maxRows: 8, minRows: 3 },
+        onBlur: commit,
         placeholder: field.placeholder,
-        rows: 3,
+        spellcheck: false,
       },
-      type: 'stringField',
+      type: 'textarea',
     }
   },
+} satisfies Partial<Record<InspectorFieldType, InspectorControlFactory>>
+
+for (const [type, factory] of Object.entries(builtinControls)) {
+  controls.set(type as InspectorFieldType, factory)
+}
+
+export function registerInspectorControl(
+  type: InspectorFieldType,
+  factory: InspectorControlFactory,
+): () => void {
+  const previous = controls.get(type)
+  controls.set(type, factory)
+  return function () {
+    if (controls.get(type) !== factory) {
+      return
+    }
+    if (previous) {
+      controls.set(type, previous)
+    } else {
+      controls.delete(type)
+    }
+  }
 }
 
 export function createInspectorSchema(
   field: InspectorField,
   commit: () => void,
+  node: ElementNode,
 ): SFormSchemaItem[] {
-  if (field.type === 'table') {
-    return []
+  const factory = controls.get(field.type)
+  if (!factory) {
+    throw new Error(`Unregistered inspector control: ${field.type}`)
   }
 
-  return [controls[field.type](field, commit)]
+  const schema = factory(field, commit, node)
+  return [
+    Object.assign({}, schema, {
+      props: { ...field.controlProps, ...schema.props },
+    }),
+  ]
 }

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { cloneDeep } from 'es-toolkit'
-import { Button, Input } from 'tdesign-vue-next'
 import { computed } from 'vue'
 
 import type { DataSourceField, SchemaFieldType } from '@/core/types'
 
+import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+import Icon from '@/designer/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
-import FieldSelect from '../fields/field-select.vue'
 import DesignerField from '../forms/designer-field.vue'
 
 const props = defineProps<{
@@ -21,6 +21,7 @@ const emit = defineEmits<{
   'update:fields': [value: DataSourceField[]]
 }>()
 
+const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
 const depth = props.depth ?? 0
 const typeOptions = computed(function () {
   return ['string', 'number', 'boolean', 'date', 'object', 'array'].map(
@@ -103,9 +104,9 @@ function addNewField(): void {
         :label="trans('designer.schemaTreeEditor.fieldNamePlaceholder')"
         :label-width="96"
       >
-        <Input v-model="field.name" :spellcheck="false" @blur="commit" />
+        <t-input v-model="field.name" :spellcheck="false" @blur="commit" />
         <template #actions>
-          <Button
+          <t-button
             variant="text"
             theme="danger"
             shape="square"
@@ -113,24 +114,26 @@ function addNewField(): void {
             :aria-label="trans('designer.schemaTreeEditor.deleteFieldTitle')"
             @click="removeFieldAt(index)"
           >
-            {{ trans('designer.schemaTreeEditor.deleteFieldSymbol') }}
-          </Button>
+            <icon name="trash" class="h-3.5 w-3.5" />
+          </t-button>
         </template>
       </designer-field>
       <designer-field
         :label="trans('designer.schemaTreeEditor.displayNamePlaceholder')"
         :label-width="96"
       >
-        <Input v-model="field.label" @blur="commit" />
+        <t-input v-model="field.label" @blur="commit" />
       </designer-field>
       <designer-field
         :label="trans('designer.schemaTreeEditor.fieldTypeTitle')"
         :label-width="96"
       >
-        <field-select
+        <t-select
           v-model="field.type"
+          :popup-props="popupProps"
           :options="typeOptions"
-          @commit="changeFieldType(field)"
+          @popup-visible-change="onVisibleChange"
+          @change="changeFieldType(field)"
         />
       </designer-field>
       <div
@@ -143,18 +146,18 @@ function addNewField(): void {
           :depth="depth + 1"
           @change="commit"
         />
-        <Button variant="outline" @click="addChildField(field)">
+        <t-button variant="outline" @click="addChildField(field)">
           {{
             field.type === 'array'
               ? trans('designer.schemaTreeEditor.addItemFieldTitle')
               : trans('designer.schemaTreeEditor.addChildFieldTitle')
           }}
-        </Button>
+        </t-button>
       </div>
     </div>
-    <Button variant="outline" block @click="addNewField">
+    <t-button variant="outline" block @click="addNewField">
       {{ trans('designer.schemaTreeEditor.addFieldButton') }}
-    </Button>
+    </t-button>
   </div>
 </template>
 

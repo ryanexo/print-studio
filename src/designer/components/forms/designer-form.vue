@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 
 import { SForm } from '@/components/s-form'
@@ -6,12 +8,15 @@ import { SForm } from '@/components/s-form'
 import { designerFormProps } from './form-presentation'
 import './form-presentation.css'
 
-defineProps<{
+const props = defineProps<{
   formProps?: Record<string, unknown>
   schema: SFormSchema
 }>()
 
 const model = defineModel<SFormValues>({ required: true })
+const mergedFormProps = computed(function () {
+  return { ...designerFormProps, ...props.formProps }
+})
 </script>
 
 <template>
@@ -19,7 +24,7 @@ const model = defineModel<SFormValues>({ required: true })
     v-model="model"
     class="designer-form"
     :schema="schema"
-    :form-props="{ ...designerFormProps, ...formProps }"
+    :form-props="mergedFormProps"
   >
     <template v-for="(_, name) in $slots" #[name]="slotProps">
       <slot :name="name" v-bind="slotProps ?? {}" />

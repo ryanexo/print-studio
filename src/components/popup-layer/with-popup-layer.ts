@@ -1,9 +1,9 @@
 import type { PopupProps, PopupVisibleChangeContext } from 'tdesign-vue-next'
 import type { Component, PropType } from 'vue'
 
-import { defineComponent, h, inject, ref } from 'vue'
+import { defineComponent, h } from 'vue'
 
-import { useZIndex, ZIndexKey } from '@/composables/use-z-index'
+import { usePopupLayer } from './use-popup-layer'
 
 export function withPopupLayer(
   component: Component,
@@ -19,32 +19,26 @@ export function withPopupLayer(
       popupVisible: { default: undefined, type: Boolean },
     },
     setup(props, { attrs, emit, slots }) {
-      const manager = inject(ZIndexKey, null)
-      const visible = ref(
-        Boolean(attrs.defaultPopupVisible ?? props.popupProps?.defaultVisible),
+      const layer = usePopupLayer(
+        function () {
+          return {
+            ...props.popupProps,
+            defaultVisible: Boolean(
+              attrs.defaultPopupVisible ?? props.popupProps?.defaultVisible,
+            ),
+            onVisibleChange,
+          }
+        },
+        visibilityEvent,
+        function () {
+          return props.popupVisible
+        },
       )
-      const overlay = manager
-        ? useZIndex(
-            () => {
-              return (
-                props.popupVisible ??
-                props.popupProps?.visible ??
-                props.popupProps?.modelValue ??
-                visible.value
-              )
-            },
-            () => {
-              return { zIndex: props.popupProps?.zIndex }
-            },
-            manager,
-          )
-        : undefined
 
       function onVisibleChange(
         value: boolean,
         context: PopupVisibleChangeContext,
       ): void {
-        visible.value = value
         if (visibilityEvent === 'popup') {
           const handler = attrs.onPopupVisibleChange
           if (typeof handler === 'function') {
@@ -62,23 +56,21 @@ export function withPopupLayer(
           'onUpdate:modelValue': (value: unknown) => {
             emit('update:modelValue', value)
           },
-          popupProps: props.popupProps,
-          popupVisible: props.popupVisible,
+          popupProps: layer.popupProps.value,
+        }
+        // 仅在父组件真正绑定时透传 popupVisible：始终携带该 key（即使值为
+        // undefined）会让 TDesign 的 useDefaultValue 判定为受控模式，组件不再
+        // 维护内部开关状态，Select 选中选项后便不会收起。
+        if (props.popupVisible !== undefined) {
+          Object.assign(componentProps, {
+            popupVisible: props.popupVisible,
+          })
         }
 
-        if (overlay) {
-          componentProps.popupProps = {
-            ...props.popupProps,
-            zIndex: overlay.zIndex.value,
-          }
-
-          if (visibilityEvent === 'popup') {
-            Object.assign(componentProps, {
-              onPopupVisibleChange: onVisibleChange,
-            })
-          } else {
-            componentProps.popupProps.onVisibleChange = onVisibleChange
-          }
+        if (visibilityEvent === 'popup') {
+          Object.assign(componentProps, {
+            onPopupVisibleChange: layer.onVisibleChange,
+          })
         }
 
         return h(component, componentProps, slots)

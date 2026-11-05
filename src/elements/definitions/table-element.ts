@@ -1,4 +1,4 @@
-import type { InspectorSection } from '@/core/types'
+import type { InspectorSection, InspectorValueAccessor } from '@/core/types'
 /**
  * 表格元素：列定义（标题 / 宽度权重 / 对齐）+ 行数据。
  * 行高按元素高度平均分配，样式由 buildTableStyles 统一计算。
@@ -7,9 +7,11 @@ import type { InspectorSection } from '@/core/types'
 import {
   createChildContext,
   guessColumnBind,
+  isPlainObject,
   resolvePath,
 } from '@/core/data-context'
 import { defineElement } from '@/core/element-registry'
+import { propertyBinding } from '@/core/inspector'
 import { styleToString } from '@/core/render/html'
 import { FONT_FAMILIES } from '@/core/render/text-layout'
 import { ptToMm } from '@/core/units'
@@ -19,19 +21,41 @@ import type { TableColumn, TableProps } from '../shared/table-style'
 
 import { buildTableStyles, TABLE_LINE_HEIGHT } from '../shared/table-style'
 
+const tableValue: InspectorValueAccessor = {
+  get(node) {
+    return node.props
+  },
+  set(node, value) {
+    if (!isPlainObject(value)) {
+      throw new Error('Table properties must be an object')
+    }
+    return { props: { ...node.props, ...value } }
+  },
+}
+
 const inspectorSections: InspectorSection[] = [
   {
     fields: [
       {
+        controlProps: { tableMode: 'columns' },
         key: 'columns',
         get label() {
           return trans('elements.tableElement.columnsLabel')
         },
-        tableMode: 'columns',
+        stacked: true,
         type: 'table',
+        value: tableValue,
       },
       {
-        bindable: true,
+        binding: {
+          ...propertyBinding('collection'),
+          formatHint(path) {
+            return trans('designer.inspectorField.rowBindingHint', {
+              bindingPath: path,
+            })
+          },
+        },
+        controlProps: { tableMode: 'rows' },
         get help() {
           return trans('elements.tableElement.columnsBindingHint')
         },
@@ -39,8 +63,9 @@ const inspectorSections: InspectorSection[] = [
         get label() {
           return trans('elements.tableElement.rowsLabel')
         },
-        tableMode: 'rows',
+        stacked: true,
         type: 'table',
+        value: tableValue,
       },
     ],
     get title() {

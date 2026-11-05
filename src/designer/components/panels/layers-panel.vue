@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Input, Slider } from 'tdesign-vue-next'
 import { computed, ref, watch } from 'vue'
 
 import type { ElementNode } from '@/core/types'
@@ -7,7 +6,7 @@ import type { ContextMenuItem } from '@/designer/ui/menu-types'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { elementRegistry } from '@/core/element-registry'
-import { toMenuItem } from '@/designer/commands/menu-adapter'
+import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -39,14 +38,6 @@ useKeyboardShortcuts(
     isolate: true,
     target: renameInputRef,
   },
-)
-
-watch(
-  renamingId,
-  function (id) {
-    renameText.value = id ? (store.element.get(id)?.name ?? '') : ''
-  },
-  { flush: 'sync' },
 )
 
 /** 图层面板自上而下 = 顶层在前的显示序列 */
@@ -209,60 +200,44 @@ function onRowContextMenu(event: MouseEvent, node: ElementNode): void {
     store.selection.set([node.id])
   }
   store.ui.openContextMenu(event.clientX, event.clientY, [
-    cmd('element.openSettings'),
-    cmd('element.rename'),
+    ...menuCommands(['element.openSettings', 'element.rename']),
     { type: 'divider' },
     // 层级条目引用命令注册表，与画布元素右键菜单保持同一份图标 / 快捷键 / 禁用逻辑
-    cmd('element.bringFront'),
-    cmd('element.bringForward'),
-    cmd('element.sendBackward'),
-    cmd('element.sendBack'),
+    ...menuCommands([
+      'element.bringFront',
+      'element.bringForward',
+      'element.sendBackward',
+      'element.sendBack',
+    ]),
     { type: 'divider' },
-    {
-      action: function () {
-        return ctx.commands.execute('element.toggleLock', node.id)
-      },
-      icon: node.locked ? 'unlock' : 'lock',
-      label: node.locked
-        ? trans('designer.layersPanel.unlockLabel')
-        : trans('designer.layersPanel.lockLabel'),
-      type: 'item',
-    },
-    {
-      action: function () {
-        return ctx.commands.execute('element.toggleVisibility', node.id)
-      },
-      icon: node.visible ? 'eye-off' : 'eye',
-      label: node.visible
-        ? trans('designer.layersPanel.hideLabel')
-        : trans('designer.layersPanel.showLabel'),
-      type: 'item',
-    },
-    {
-      action: function () {
-        return ctx.commands.execute('edit.delete', node.id)
-      },
-      danger: true,
-      icon: 'trash',
-      label: trans('designer.layersPanel.deleteLabel'),
-      type: 'item',
-    },
+    ...commandMenuItems(
+      ctx.commands,
+      [
+        { args: [node.id], id: 'element.toggleLock' },
+        { args: [node.id], id: 'element.toggleVisibility' },
+        { args: [node.id], id: 'edit.delete' },
+      ],
+      execute,
+    ),
   ])
 }
 
 /** 命令 → 菜单条目：图标 / 快捷键 / 禁用态与画布右键菜单自动一致 */
-function cmd(id: string): ContextMenuItem {
-  function execute(commandId: string) {
-    void ctx.commands.execute(commandId)
-  }
-  const command = ctx.commands.get(id)
-  if (!command) {
-    throw new Error(
-      trans('designer.layersPanel.unregisteredCommand', { commandId: id }),
-    )
-  }
-  return toMenuItem(command, execute)
+function menuCommands(ids: string[]): ContextMenuItem[] {
+  return commandMenuItems(ctx.commands, ids, execute)
 }
+
+function execute(id: string, ...args: unknown[]): void {
+  void ctx.commands.execute(id, ...args)
+}
+
+watch(
+  renamingId,
+  function (id) {
+    renameText.value = id ? (store.element.get(id)?.name ?? '') : ''
+  },
+  { flush: 'sync' },
+)
 </script>
 
 <template>
@@ -287,7 +262,7 @@ function cmd(id: string): ContextMenuItem {
       <span class="shrink-0 text-[11px] text-ink-dim">
         {{ trans('designer.layersPanel.opacityLabel') }}
       </span>
-      <Slider
+      <t-slider
         :min="0"
         :max="1"
         :step="0.05"
@@ -301,16 +276,19 @@ function cmd(id: string): ContextMenuItem {
       <span class="w-8 shrink-0 text-right text-[10px] text-ink-dim">
         {{ quickOpacityText }}
       </span>
-      <button
+      <t-button
+        variant="text"
+        shape="square"
+        size="small"
         type="button"
         class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-ink-dim"
         :class="{ 'opacity-40': !quickOpacityEnabled }"
         :title="trans(elementSettingsTitleKey)"
         :disabled="!quickOpacityEnabled"
-        @click="store.ui.openDialog('element')"
+        @click="execute('element.openSettings')"
       >
         <icon name="sliders" class="h-3.5 w-3.5" />
-      </button>
+      </t-button>
     </div>
 
     <div
@@ -335,7 +313,10 @@ function cmd(id: string): ContextMenuItem {
         @dragover="onDragOver($event, displayIndex)"
         @contextmenu.prevent="onRowContextMenu($event, row.node)"
       >
-        <button
+        <t-button
+          variant="text"
+          shape="square"
+          size="small"
           class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:text-ink"
           :class="{
             'text-ink': row.node.visible,
@@ -352,8 +333,11 @@ function cmd(id: string): ContextMenuItem {
             :name="row.node.visible ? 'eye' : 'eye-off'"
             class="mx-auto h-3.5 w-3.5"
           />
-        </button>
-        <button
+        </t-button>
+        <t-button
+          variant="text"
+          shape="square"
+          size="small"
           class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:text-ink"
           :class="{ 'text-accent': row.node.locked }"
           :title="
@@ -367,14 +351,17 @@ function cmd(id: string): ContextMenuItem {
             :name="row.node.locked ? 'lock' : 'unlock'"
             class="mx-auto h-3.5 w-3.5"
           />
-        </button>
+        </t-button>
         <icon
           :name="definitionIcon(row.node.type)"
           class="h-3.5 w-3.5 shrink-0 text-ink-dim"
         />
         <!-- 循环区块成员标记：点击选中整个区块 -->
-        <button
+        <t-button
           v-if="row.group"
+          variant="text"
+          shape="square"
+          size="small"
           type="button"
           class="h-5 w-5 shrink-0 rounded-sm text-accent/85 hover:bg-panel-3"
           :title="
@@ -388,8 +375,8 @@ function cmd(id: string): ContextMenuItem {
           @click.stop="store.selection.set([...row.group.elementIds])"
         >
           <icon name="loop" class="mx-auto h-3.5 w-3.5" />
-        </button>
-        <Input
+        </t-button>
+        <t-input
           v-if="renamingId === row.node.id"
           :ref="setRenameInput"
           v-model="renameText"

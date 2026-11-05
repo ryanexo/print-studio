@@ -7,6 +7,7 @@ import type { StoreGeneric } from 'pinia'
 
 import { watch } from 'vue'
 
+import type { ElementRegistry } from '@/core/element-registry'
 import type { DesignerEventMap, TypedEventBus } from '@/core/events'
 import type { EditorStore } from '@/designer/stores/editor-store'
 import type { MutationOptions } from '@/designer/stores/types'
@@ -24,6 +25,15 @@ type ActionEventBindings<Domain> = {
     : never
 }
 type RuntimeActionBinding = (...args: unknown[]) => (result: unknown) => void
+
+export function bindElementRegistryEvents(
+  registry: ElementRegistry,
+  bus: EventBus,
+): () => void {
+  return registry.subscribe(function () {
+    bus.emit('elements:changed', {})
+  })
+}
 
 export function bindStoreEvents(
   store: EditorStore,

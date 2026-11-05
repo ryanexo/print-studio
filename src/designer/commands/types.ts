@@ -1,4 +1,5 @@
 import type { EditorContext } from '@/designer/context/editor-context'
+import type { ToolItem } from '@/designer/tools'
 /**
  * 命令层类型：命令是"可被命名的动作"——快捷键、菜单项、右键菜单、插件调用
  * 都指向同一条命令。扩展新增功能 = 注册一条命令，自动获得快捷键与菜单能力，
@@ -31,24 +32,32 @@ export const COMMAND_GROUP_LABELS: Record<CommandGroup, string> = {
   },
 }
 
+export interface CommandMenuEntry {
+  args?: unknown[]
+  help?: string
+  icon?: string
+  label?: string
+}
+
 export interface CommandDefinition {
   /** 菜单勾选态（视图开关类命令） */
-  checked?: () => boolean
+  checked?: (...args: unknown[]) => boolean
   danger?: boolean
   /** 菜单中此条目前插入分隔线 */
   dividerBefore?: boolean
   /** 菜单禁用态（返回 false 时菜单置灰；快捷键不受影响，与既有行为一致） */
-  enabled?: () => boolean
+  enabled?: (...args: unknown[]) => boolean
   /** 菜单分组；缺省 = 不进菜单（仅快捷键 / 编程调用，如工具切换、微移） */
   group?: CommandGroup
   /** 悬停帮助文案 */
   help?: string
   /** 菜单图标名；可用函数随状态变化（如 lock/unlock） */
-  icon?: (() => string) | string
+  icon?: ((...args: unknown[]) => string) | string
   /** 命令 id，点分命名空间，如 'edit.undo'；同 id 重复注册 = 整条替换（可替换性） */
   id: string
   /** 菜单展示标题；缺省用 title。用于随状态变化的条目（如 锁定/解锁） */
-  label?: () => string
+  label?: (...args: unknown[]) => string
+  menuItems?: () => CommandMenuEntry[]
   /** 同组内菜单排序（小的在前） */
   order?: number
   /**
@@ -68,4 +77,5 @@ export interface CommandDefinition {
   shortcut?: string | string[]
   /** 默认标题（菜单 / 日志展示） */
   title: string
+  tool?: ToolItem
 }

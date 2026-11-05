@@ -28,13 +28,14 @@ function reload(): void {
           :title="trans('app.app.fatalErrorTitle')"
           @retry="reload"
         />
-        <button
+        <t-button
+          variant="text"
           class="text-[12px] text-ink-dim underline-offset-2 hover:text-accent hover:underline"
           type="button"
           @click="reset"
         >
           {{ trans('app.app.resetInterfaceButton') }}
-        </button>
+        </t-button>
       </div>
     </template>
   </error-boundary>

@@ -27,12 +27,13 @@ const emit = defineEmits(['retry'])
     >
       {{ detail }}
     </div>
-    <button
+    <t-button
+      variant="text"
       class="mt-1 rounded border border-edge px-3 py-1 text-[12px] text-ink transition-colors hover:border-accent/70 hover:text-accent"
       type="button"
       @click="emit('retry')"
     >
       {{ retryText ?? trans('designer.fallbackBlock.retryButton') }}
-    </button>
+    </t-button>
   </div>
 </template>

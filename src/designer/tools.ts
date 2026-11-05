@@ -15,13 +15,8 @@ export interface ToolItem {
   shortcut?: string
 }
 
-let cache: null | ToolItem[] = null
-
-export function buildToolList(): ToolItem[] {
-  if (cache) {
-    return cache
-  }
-  cache = [
+export function buildToolList(registry = elementRegistry): ToolItem[] {
+  return [
     {
       icon: 'select',
       id: 'select',
@@ -40,7 +35,7 @@ export function buildToolList(): ToolItem[] {
       },
       shortcut: 'h',
     },
-    ...elementRegistry.toolItems().map((item) => {
+    ...registry.list().map((item) => {
       return {
         elementType: item.type,
         icon: item.icon,
@@ -59,11 +54,13 @@ export function buildToolList(): ToolItem[] {
       }
     }),
   ]
-  return cache
 }
 
-export function findToolById(id: string): ToolItem | undefined {
-  return buildToolList().find((tool) => tool.id === id)
+export function findToolById(
+  id: string,
+  registry = elementRegistry,
+): ToolItem | undefined {
+  return buildToolList(registry).find((tool) => tool.id === id)
 }
 
 /**
@@ -80,5 +77,5 @@ export function toolOwnsInlineEdit(
   if (previewWithData || activeTool !== `element:${nodeType}`) {
     return false
   }
-  return elementRegistry.get(nodeType)?.inlineEditable === true
+  return Boolean(elementRegistry.get(nodeType)?.inlineEditable)
 }

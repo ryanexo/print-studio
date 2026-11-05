@@ -11,7 +11,7 @@ import { trans } from '@/locales/runtime'
 
 import type { TextProps } from '../shared/text-style'
 
-import { buildTextStyle } from '../shared/text-style'
+import { buildTextStyle, measureTextHeightMm } from '../shared/text-style'
 
 const weightOptions = [
   {
@@ -56,7 +56,7 @@ export const inspectorSections: InspectorSection[] = [
   {
     fields: [
       {
-        bindable: true,
+        binding: { appendable: true },
         key: 'text',
         get label() {
           return trans('elements.textElement.contentLabel')
@@ -315,7 +315,24 @@ export const textElement = defineElement({
   },
   defaultSize: { height: 12, width: 80 },
   icon: 'text',
-  inlineEditable: true,
+  inlineEditable: {
+    read(node) {
+      return typeof node.props.text === 'string' ? node.props.text : ''
+    },
+    style(node, pxPerMm) {
+      return buildTextStyle(node.props as unknown as TextProps, pxPerMm)
+    },
+    write(node, text) {
+      const props = { ...node.props, text } as unknown as TextProps
+      if (props.autoHeight) {
+        return {
+          height: Math.max(1, measureTextHeightMm(text, props, node.width)),
+          props: { ...node.props, text },
+        }
+      }
+      return { props: { ...node.props, text } }
+    },
+  },
   inspectorSections,
   get label() {
     return trans('elements.textElement.textSection')

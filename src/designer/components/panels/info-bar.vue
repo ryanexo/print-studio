@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
 import { isPointNode, pointsSpanLength } from '@/core/geometry'
 import { clamp } from '@/core/units'
 import { useEditorContext } from '@/designer/context/editor-context'
+import Icon from '@/designer/ui/icon.vue'
 import { trans } from '@/locales/runtime'
-
-import FieldSelect from '../fields/field-select.vue'
 
 defineEmits<{
   fit: []
 }>()
 
+const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
 const store = useEditorContext().store()
 const { commands } = useEditorContext()
 const pageLayoutMode = computed({
@@ -68,6 +69,20 @@ const selectionSummary = computed(function () {
       width: bounds.width.toFixed(0),
     },
   }
+})
+
+const layoutOptions = computed(function () {
+  return [
+    {
+      label: trans('designer.infoBar.verticalLayoutOption'),
+      value: 'vertical',
+    },
+    {
+      label: trans('designer.infoBar.horizontalLayoutOption'),
+      value: 'horizontal',
+    },
+    { label: trans('designer.infoBar.gridLayoutOption'), value: 'grid' },
+  ]
 })
 
 function zoomIn(): void {
@@ -149,20 +164,12 @@ function zoomOut(): void {
       <span class="text-ink-dim/70">
         {{ trans('designer.infoBar.pageLayoutLabel') }}
       </span>
-      <field-select
+      <t-select
         v-model="pageLayoutMode"
+        :popup-props="popupProps"
         class="!w-20"
-        :options="[
-          {
-            label: trans('designer.infoBar.verticalLayoutOption'),
-            value: 'vertical',
-          },
-          {
-            label: trans('designer.infoBar.horizontalLayoutOption'),
-            value: 'horizontal',
-          },
-          { label: trans('designer.infoBar.gridLayoutOption'), value: 'grid' },
-        ]"
+        :options="layoutOptions"
+        @popup-visible-change="onVisibleChange"
       />
     </label>
 
@@ -170,14 +177,18 @@ function zoomOut(): void {
 
     <!-- 缩放控制 -->
     <div class="flex shrink-0 items-center gap-1">
-      <button
-        class="zoom-btn"
+      <t-button
+        size="small"
+        variant="outline"
+        shape="square"
         :title="trans('designer.infoBar.zoomOutTitle')"
         @click="zoomOut"
       >
-        {{ trans('designer.infoBar.zoomOutSymbol') }}
-      </button>
-      <button
+        <icon name="minus" class="h-3.5 w-3.5" />
+      </t-button>
+      <t-button
+        size="small"
+        variant="outline"
         class="w-14 tabular-nums text-center hover:text-ink"
         :title="trans('designer.infoBar.resetZoomTitle')"
         @click="store.view.setZoom(1)"
@@ -187,47 +198,32 @@ function zoomOut(): void {
             percent: Math.round(store.view.zoom * 100),
           })
         }}
-      </button>
-      <button
-        class="zoom-btn"
+      </t-button>
+      <t-button
+        size="small"
+        variant="outline"
+        shape="square"
         :title="trans('designer.infoBar.zoomInTitle')"
         @click="zoomIn"
       >
-        {{ trans('designer.infoBar.zoomInSymbol') }}
-      </button>
-      <button
-        class="zoom-btn px-1.5"
+        <icon name="plus" class="h-3.5 w-3.5" />
+      </t-button>
+      <t-button
+        size="small"
+        variant="outline"
         :title="trans('designer.infoBar.fitToWindowTitle')"
         @click="$emit('fit')"
       >
         {{ trans('designer.infoBar.fitToWindowButton') }}
-      </button>
-      <button
-        class="zoom-btn px-1.5"
+      </t-button>
+      <t-button
+        size="small"
+        variant="outline"
         :title="trans('designer.infoBar.actualSizeTitle')"
         @click="store.view.setZoom(1)"
       >
         {{ trans('designer.infoBar.actualSizeButton') }}
-      </button>
+      </t-button>
     </div>
   </footer>
 </template>
-
-<style scoped>
-.zoom-btn {
-  display: flex;
-  height: 20px;
-  min-width: 20px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 3px;
-  border: 1px solid var(--color-edge);
-  background: var(--color-panel-3);
-  padding: 0 4px;
-}
-
-.zoom-btn:hover {
-  border-color: var(--color-accent);
-  color: var(--color-ink);
-}
-</style>

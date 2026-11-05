@@ -13,23 +13,10 @@ import Icon from '../../ui/icon.vue'
 import DesignerForm from '../forms/designer-form.vue'
 import CheckToggle from './check-toggle.vue'
 
-const store = useEditorContext().store()
-const { commands } = useEditorContext()
-
-function execute(id: string): void {
-  void commands.execute(id)
-}
-
-function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
-  return computed({
-    get: function () {
-      return store.view.settings[key]
-    },
-    set: function (value: (typeof store.view.settings)[Key]) {
-      store.view.updateSettings({ [key]: value })
-    },
-  })
-}
+const toolFormProps = { labelWidth: 36 }
+const ctx = useEditorContext()
+const store = ctx.store()
+const { commands } = ctx
 
 const snapToGrid = settingModel('snapToGrid')
 const snapToGuides = settingModel('snapToGuides')
@@ -61,8 +48,24 @@ const gridSchema = computed<SFormSchema>(function () {
 })
 
 const activeTool = computed(function () {
-  return findToolById(store.view.activeTool)
+  const command = commands.get(`tool.use.${store.view.activeTool}`)
+  return command ? findToolById(store.view.activeTool, ctx.elements) : undefined
 })
+
+function execute(id: string): void {
+  void commands.execute(id)
+}
+
+function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
+  return computed({
+    get: function () {
+      return store.view.settings[key]
+    },
+    set: function (value: (typeof store.view.settings)[Key]) {
+      store.view.updateSettings({ [key]: value })
+    },
+  })
+}
 </script>
 
 <template>
@@ -119,7 +122,7 @@ const activeTool = computed(function () {
           v-model="gridValues"
           class="!w-36 shrink-0"
           :schema="gridSchema"
-          :form-props="{ labelWidth: 36 }"
+          :form-props="toolFormProps"
         />
       </template>
 

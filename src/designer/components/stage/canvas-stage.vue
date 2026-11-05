@@ -7,7 +7,7 @@ import type { ContextMenuItem } from '@/designer/ui/menu-types'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { startPointerDrag } from '@/core/pointer-drag'
 import { clamp, PX_PER_MM } from '@/core/units'
-import { toMenuItem } from '@/designer/commands/menu-adapter'
+import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
 import {
   contentMmFromClient,
@@ -66,12 +66,16 @@ function execute(id: string, ...args: unknown[]): void {
 
 /** 下拉选择定位页面 */
 function locateToPage(page: PageNode): void {
-  pageMenuOpen.value = false
+  setPageMenuOpen(false)
   execute('view.centerPages', page.id)
 }
 
+function setPageMenuOpen(visible: boolean): void {
+  pageMenuOpen.value = visible
+}
+
 function closePageMenu(): void {
-  pageMenuOpen.value = false
+  setPageMenuOpen(false)
 }
 
 function onScroll(): void {
@@ -166,15 +170,16 @@ function onStageContextMenu(event: MouseEvent): void {
 
 /** 预设条目 + 自定义颜色入口（PS pasteboard 同款） */
 function canvasMenuItems(): ContextMenuItem[] {
-  function cmd(id: string): ContextMenuItem {
-    return toMenuItem(commands.get(id)!, execute)
-  }
   return [
-    ...CANVAS_BACKGROUND_PRESETS.map(function (preset) {
-      return cmd(`canvas.background.${preset.id}`)
-    }),
+    ...commandMenuItems(
+      commands,
+      CANVAS_BACKGROUND_PRESETS.map(function (preset) {
+        return `canvas.background.${preset.id}`
+      }),
+      execute,
+    ),
     divider(),
-    cmd('canvas.background.custom'),
+    ...commandMenuItems(commands, ['canvas.background.custom'], execute),
   ]
 }
 
@@ -245,7 +250,7 @@ function onGlobalClick(event: MouseEvent): void {
   if (root && event.target instanceof Node && root.contains(event.target)) {
     return
   }
-  pageMenuOpen.value = false
+  setPageMenuOpen(false)
 }
 
 /** 舞台能力经 stage-service 控制器插槽暴露给命令层 / 扩展（见 stage-service.ts） */
@@ -322,7 +327,7 @@ onBeforeUnmount(function () {
         type="button"
         class="locate-btn"
         :title="trans('designer.canvasStage.selectPageTitle')"
-        @click="pageMenuOpen = !pageMenuOpen"
+        @click="setPageMenuOpen(!pageMenuOpen)"
       >
         <icon name="chevron-down" class="h-3.5 w-3.5" />
       </button>

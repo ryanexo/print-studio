@@ -2,27 +2,14 @@
 import { computed, ref } from 'vue'
 
 import type { SFormValues } from '@/components/s-form'
-import type { Point } from '@/core/geometry'
 import type { ElementNode, InspectorField } from '@/core/types'
 
-import { containsExpression } from '@/core/data-context'
-import {
-  isPointNode,
-  pointsDirectionDeg,
-  pointsNodePatch,
-  pointsSpanLength,
-  scalePointsAboutAnchor,
-  segmentEndpointAtAngle,
-  segmentEndpointAtLength,
-  translatePoints,
-} from '@/core/geometry'
-import { round } from '@/core/units'
+import { expressionBinding, readInspectorValue } from '@/core/inspector'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
 import BindingPicker from '../binding/binding-picker.vue'
-import FieldTable from '../fields/field-table.vue'
 import DesignerField from '../forms/designer-field.vue'
 import DesignerForm from '../forms/designer-form.vue'
 import { createInspectorSchema } from '../forms/inspector-schema'
@@ -36,102 +23,65 @@ const emit = defineEmits<{
   commit: []
 }>()
 
+const inspectorFormProps = { labelWidth: 0 }
 const store = useEditorContext().store()
 const pickerOpen = ref(false)
 
 const fieldVisible = computed(function () {
-  if (props.field.showIf) {
-    return props.field.showIf(props.node.props)
-  }
-  return true
+  return props.field.showIf?.(props.node.props) ?? true
 })
 
-/** 表格行绑定存在 node.bindings.rows，其余绑定以内嵌表达式形式写在字符串属性里 */
-const isBound = computed(function () {
-  if (
-    props.field.type === 'table' &&
-    (props.field.tableMode ?? 'rows') === 'rows'
-  ) {
-    return Boolean(props.node.bindings?.rows)
+const binding = computed(function () {
+  if (!props.field.binding && !props.field.bindable) {
+    return undefined
   }
-  return containsExpression(props.node.props[props.field.key])
+  return { appendable: false, ...expressionBinding, ...props.field.binding }
+})
+
+const isBound = computed(function () {
+  return binding.value?.isBound(props.node, props.field) ?? false
 })
 
 const currentBindingPath = computed(function () {
-  if (
-    props.field.type === 'table' &&
-    (props.field.tableMode ?? 'rows') === 'rows'
-  ) {
-    return props.node.bindings?.rows ?? ''
-  }
-  const value = props.node.props[props.field.key]
-  if (typeof value === 'string') {
-    const match = value.match(/\{\{\s*([^{}]+?)\s*\}\}/)
-    if (match) {
-      return match[1].split('|')[0].trim()
-    }
-  }
-  return ''
+  return binding.value?.read(props.node, props.field) ?? ''
 })
 
-/** 内容类属性（文本 / 编码内容）：绑定表达式可以追加到现有内容，而非覆盖 */
-const isContentField = computed(function () {
-  return props.field.type === 'string' || props.field.type === 'textarea'
+const bindingHint = computed(function () {
+  return (
+    binding.value?.formatHint?.(currentBindingPath.value) ??
+    currentBindingPath.value
+  )
 })
-
-const contentFieldValue = computed(function () {
-  const value = props.node.props[props.field.key]
-  return typeof value === 'string' ? value : ''
-})
-
-const TRANSFORM_KEYS = new Set([
-  'height',
-  'name',
-  'opacity',
-  'rotation',
-  'width',
-  'x',
-  'y',
-])
 
 const boundValue = computed<unknown>({
   get() {
-    const node = props.node
-    if (TRANSFORM_KEYS.has(props.field.key)) {
-      if (isPointNode(node)) {
-        // 点驱动元素：宽度字段读线长、旋转字段读首末点方向角
-        //（节点上的 width 是包围盒派生值、rotation 恒为 0，直接读会失真）
-        if (props.field.key === 'width') {
-          return round(pointsSpanLength(node.points))
-        }
-        if (props.field.key === 'rotation') {
-          return round(pointsDirectionDeg(node.points))
-        }
-      }
-      return node[props.field.key as keyof ElementNode]
-    }
-    return node.props[props.field.key]
+    return readInspectorValue(props.node, props.field)
   },
   set(value) {
-    if (TRANSFORM_KEYS.has(props.field.key)) {
-      if (typeof value === 'number') {
-        applyTransformValue(props.field.key, value)
-        return
-      }
+    if (props.field.value) {
       store.element.update(
         props.node.id,
-        { [props.field.key]: value },
-        { transient: true },
+        props.field.value.set(props.node, value),
+        {
+          transient: true,
+        },
       )
       return
     }
     store.element.updateProps(
       props.node.id,
       { [props.field.key]: value },
-      { transient: true },
+      {
+        transient: true,
+      },
     )
   },
 })
+
+const contentFieldValue = computed(function () {
+  return typeof boundValue.value === 'string' ? boundValue.value : ''
+})
+
 const fieldValues = computed<SFormValues>({
   get() {
     return { value: boundValue.value }
@@ -142,118 +92,29 @@ const fieldValues = computed<SFormValues>({
 })
 
 const schema = computed(function () {
-  return createInspectorSchema(props.field, commit)
+  return createInspectorSchema(props.field, commit, props.node)
 })
 
-/** 应用绑定：结构化写 bindings.rows；内容类属性按「追加 / 替换」写入 {{ 路径 }} 表达式 */
+function setPickerOpen(visible: boolean): void {
+  pickerOpen.value = visible
+}
+
 function applyBinding(
   path: string,
   mode: 'append' | 'replace' = 'replace',
 ): void {
-  pickerOpen.value = false
-  if (
-    props.field.type === 'table' &&
-    (props.field.tableMode ?? 'rows') === 'rows'
-  ) {
-    store.element.update(
-      props.node.id,
-      {
-        bindings: { ...props.node.bindings, rows: path },
-      },
-      { transient: true },
-    )
-    emit('commit')
+  const strategy = binding.value
+  if (!strategy) {
     return
   }
-  const current = props.node.props[props.field.key]
-  const currentText = typeof current === 'string' ? current : ''
-  if (mode === 'append' && currentText) {
-    store.element.updateProps(
-      props.node.id,
-      {
-        [props.field.key]: `${currentText}{{ ${path} }}`,
-      },
-      { transient: true },
-    )
-  } else {
-    store.element.updateProps(
-      props.node.id,
-      {
-        [props.field.key]: `{{ ${path} }}`,
-      },
-      { transient: true },
-    )
-  }
-  emit('commit')
-}
-
-/**
- * ElementNode 顶层公共字段（变换属性）直接读写节点，其余读写 props。
- * 点驱动元素（node.points）：x/y/width/height 是顶点的派生包围盒，
- * 数值编辑统一经 writePoints 同步顶点，保持几何不变式。
- */
-
-/** 点驱动元素统一写回：points 与派生包围盒、rotation 一起更新 */
-function writePoints(points: Point[]): void {
-  store.element.update(props.node.id, pointsNodePatch(props.node, points), {
-    transient: true,
-  })
-}
-
-function updateTableProps(value: Record<string, unknown>): void {
-  store.element.updateProps(props.node.id, value, { transient: true })
-}
-
-/** 替换点集末点（长度 / 旋转录入共用：首点与其余顶点保持不动） */
-function withLastPoint(points: Point[], last: Point): Point[] {
-  return [...points.slice(0, -1), last]
-}
-
-/**
- * 点驱动元素改包围盒几何时同步顶点：x/y 平移、高度以左上角为锚缩放；
- * 宽度字段编辑线长（首点与方向不动）、旋转字段编辑首末点方向角
- * （首点与长度不动）——包围盒宽高对线条是派生值，直接录入会造成歧义，
- * 字段伪装见 transform-fields.ts。
- */
-function applyTransformValue(key: string, value: number): void {
-  const node = props.node
-  if (!isPointNode(node)) {
-    store.element.update(node.id, { [key]: value }, { transient: true })
-    return
-  }
-  const points = node.points
-  if (key === 'x' || key === 'y') {
-    const delta = key === 'x' ? value - node.x : value - node.y
-    writePoints(
-      translatePoints(points, key === 'x' ? delta : 0, key === 'y' ? delta : 0),
-    )
-    return
-  }
-  if (key === 'width') {
-    writePoints(
-      withLastPoint(
-        points,
-        segmentEndpointAtLength(points[0], points[points.length - 1], value),
-      ),
-    )
-    return
-  }
-  if (key === 'rotation') {
-    writePoints(
-      withLastPoint(
-        points,
-        segmentEndpointAtAngle(points[0], points[points.length - 1], value),
-      ),
-    )
-    return
-  }
-  if (key === 'height') {
-    const anchor = { x: node.x, y: node.y }
-    const sy = node.height > 0 ? value / node.height : 1
-    writePoints(scalePointsAboutAnchor(points, anchor, 1, sy))
-    return
-  }
-  store.element.update(node.id, { [key]: value }, { transient: true })
+  setPickerOpen(false)
+  const bindingMode = strategy.appendable ? mode : 'replace'
+  store.element.update(
+    props.node.id,
+    strategy.write(props.node, props.field, path, bindingMode),
+    { transient: true },
+  )
+  commit()
 }
 
 function commit(): void {
@@ -266,32 +127,17 @@ function commit(): void {
     v-if="fieldVisible"
     :label="field.label"
     :help="field.help"
-    :stacked="field.type === 'table'"
+    :stacked="field.stacked"
   >
-    <field-table
-      v-if="field.type === 'table'"
-      :props-object="node.props"
-      :table-mode="field.tableMode ?? 'rows'"
-      :rows-bound="Boolean(node.bindings?.rows)"
-      @update:props-object="updateTableProps"
-      @commit="commit"
-    />
     <designer-form
-      v-else
       v-model="fieldValues"
       :schema="schema"
-      :form-props="{ labelWidth: 0 }"
+      :form-props="inspectorFormProps"
     />
     <p v-if="isBound && currentBindingPath" class="designer-field__hint">
-      {{
-        field.type === 'table' && (field.tableMode ?? 'rows') === 'rows'
-          ? trans('designer.inspectorField.rowBindingHint', {
-              bindingPath: currentBindingPath,
-            })
-          : currentBindingPath
-      }}
+      {{ bindingHint }}
     </p>
-    <template v-if="field.bindable" #actions>
+    <template v-if="binding" #actions>
       <t-button
         variant="text"
         shape="square"
@@ -304,7 +150,7 @@ function commit(): void {
               })
             : trans('designer.inspectorField.bindFieldTitle')
         "
-        @click="pickerOpen = true"
+        @click="setPickerOpen(true)"
       >
         <icon name="link" class="h-3.5 w-3.5" />
       </t-button>
@@ -312,18 +158,18 @@ function commit(): void {
   </designer-field>
 
   <binding-picker
-    v-if="pickerOpen"
+    v-if="pickerOpen && binding"
     :sources="store.dataSource.list"
-    :mode="field.type === 'table' ? 'collection' : 'field'"
+    :mode="binding.mode ?? 'field'"
     :initial-path="currentBindingPath"
     :title="
       trans('designer.inspectorField.bindingPickerTitle', {
         fieldLabel: field.label,
       })
     "
-    :appendable="isContentField"
+    :appendable="binding.appendable"
     :current-content="contentFieldValue"
     @apply="applyBinding"
-    @close="pickerOpen = false"
+    @close="setPickerOpen(false)"
   />
 </template>

@@ -18,20 +18,25 @@ const model = defineModel<string>()
 
 <template>
   <div class="flex flex-col gap-1">
-    <button
+    <t-button
+      variant="outline"
+      block
       type="button"
-      class="flex h-6 w-full min-w-0 items-center truncate rounded-sm border border-edge bg-panel-3 px-1.5 text-left text-[11px] text-ink outline-none focus:border-accent"
-      :class="model ? '' : 'text-danger'"
+      class="min-w-0 justify-start"
+      :theme="model ? 'default' : 'danger'"
+      :title="
+        model || trans('designer.collectionPickerField.unboundPlaceholder')
+      "
       @click="$emit('open')"
     >
       <template v-if="model">
         <icon name="link" class="mr-1 inline h-3 w-3 shrink-0 text-accent" />
-        {{ model }}
+        <span class="min-w-0 truncate">{{ model }}</span>
       </template>
       <template v-else>
         {{ trans('designer.collectionPickerField.unboundPlaceholder') }}
       </template>
-    </button>
+    </t-button>
     <p class="text-[10px] leading-4 text-ink-dim/70">
       {{ trans('designer.collectionPickerField.relativeBindingHint') }}
     </p>

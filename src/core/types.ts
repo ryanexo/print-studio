@@ -194,15 +194,37 @@ export const PAGE_PRESETS: { height: number; label: string; width: number }[] =
 /* 新元素只需声明字段即可获得完整的属性编辑能力，无需编写任何面板代码。   */
 /* ------------------------------------------------------------------ */
 
-export type InspectorFieldType =
-  | 'boolean'
-  | 'color'
-  | 'image'
-  | 'number'
-  | 'select'
-  | 'string'
-  | 'table'
-  | 'textarea'
+export interface InspectorFieldTypeRegistry {
+  boolean: true
+  color: true
+  image: true
+  number: true
+  select: true
+  string: true
+  table: true
+  textarea: true
+}
+
+export type InspectorFieldType = keyof InspectorFieldTypeRegistry
+
+export interface InspectorValueAccessor {
+  get: (node: ElementNode) => unknown
+  set: (node: ElementNode, value: unknown) => Partial<ElementNode>
+}
+
+export interface InspectorBinding {
+  appendable?: boolean
+  formatHint?: (path: string) => string
+  isBound?: (node: ElementNode, field: InspectorField) => boolean
+  mode?: 'collection' | 'field'
+  read?: (node: ElementNode, field: InspectorField) => string
+  write?: (
+    node: ElementNode,
+    field: InspectorField,
+    path: string,
+    mode: 'append' | 'replace',
+  ) => Partial<ElementNode>
+}
 
 export interface InspectorFieldOption {
   label: string
@@ -212,6 +234,8 @@ export interface InspectorFieldOption {
 export interface InspectorField {
   /** 该字段支持数据绑定：属性面板显示"绑定"按钮 */
   bindable?: boolean
+  binding?: InspectorBinding
+  controlProps?: Record<string, unknown>
   /** 字段下方的灰色说明文字 */
   help?: string
   /** 对应 props 上的键名 */
@@ -227,12 +251,12 @@ export interface InspectorField {
   placeholder?: string
   /** 动态显隐：返回 false 时该字段不渲染 */
   showIf?: (props: Record<string, unknown>) => boolean
+  stacked?: boolean
   step?: number
-  /** table 字段：编辑列定义还是行数据 */
-  tableMode?: 'columns' | 'rows'
   type: InspectorFieldType
   /** 显示单位后缀 */
   unit?: string
+  value?: InspectorValueAccessor
 }
 
 export interface InspectorSection {

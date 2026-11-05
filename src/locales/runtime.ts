@@ -21,6 +21,7 @@ export const defaultMessages = {
   elements,
   parser,
 }
+
 export const i18n = createI18n({
   fallbackLocale: DEFAULT_LOCALE,
   fallbackWarn: import.meta.env.DEV,
