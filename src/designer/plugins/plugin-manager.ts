@@ -3,10 +3,7 @@
  * 内置能力（事件绑定、内置命令）本身也以插件形式安装，架构自洽示范。
  */
 
-import type { DesignerEventMap, TypedEventBus } from '@/core/events'
 import type { EditorContext } from '@/designer/context/editor-context'
-
-import { getEventBus } from '@/core/events'
 
 import type { DesignerPlugin, PluginDisposer } from './types'
 
@@ -16,16 +13,11 @@ interface InstalledPlugin {
 }
 
 export class PluginManager {
-  private bus: TypedEventBus<DesignerEventMap>
   private getContext: () => EditorContext
   private installed = new Map<string, InstalledPlugin>()
 
-  constructor(
-    getContext: () => EditorContext,
-    bus: TypedEventBus<DesignerEventMap> = getEventBus(),
-  ) {
+  constructor(getContext: () => EditorContext) {
     this.getContext = getContext
-    this.bus = bus
   }
 
   /** 卸载插件：调用其清理函数并广播事件，返回是否确实存在 */
@@ -38,9 +30,13 @@ export class PluginManager {
     try {
       found.dispose?.()
     } catch (error) {
-      console.error(`[plugins] 插件 ${name} 清理失败`, error)
+      // 清理失败交全局兜底记录，不阻断其余插件卸载
+      void this.getContext().errors.capture(error, {
+        metadata: { pluginName: name },
+        source: 'plugin',
+      })
     }
-    this.bus.emit('plugin:disposed', { name })
+    this.getContext().store().plugin.remove(name)
     return true
   }
 
@@ -68,6 +64,6 @@ export class PluginManager {
     }
     const dispose = plugin.setup(this.getContext())
     this.installed.set(plugin.name, { dispose: dispose ?? undefined, plugin })
-    this.bus.emit('plugin:registered', { name: plugin.name })
+    this.getContext().store().plugin.add(plugin.name)
   }
 }

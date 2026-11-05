@@ -1,21 +1,10 @@
-<template>
-  <canvas
-    ref="canvasRef"
-    class="block bg-panel"
-    :class="
-      orientation === 'horizontal' ? 'h-[20px] w-full' : 'h-full w-[20px]'
-    "
-    @pointerdown="onPointerDown"
-  ></canvas>
-</template>
-
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 
 import { clamp } from '@/core/units'
+import { useEditorContext } from '@/designer/context/editor-context'
 import { beginGuideDrag } from '@/designer/interactions/guides'
 import { contentMmFromClient } from '@/designer/services/stage-service'
-import { useEditorStore } from '@/designer/stores/editor-store'
 
 const props = defineProps<{
   orientation: 'horizontal' | 'vertical'
@@ -23,7 +12,7 @@ const props = defineProps<{
 
 const RULER_THICKNESS = 20
 
-const store = useEditorStore()
+const store = useEditorContext().store()
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 let resizeObserver: null | ResizeObserver = null
 
@@ -52,8 +41,10 @@ function draw(): void {
   ctx.fillRect(0, 0, width, height)
 
   const horizontal = props.orientation === 'horizontal'
-  const pxPerMm = (96 / 25.4) * store.zoom
-  const scroll = horizontal ? store.scrollPos.left : store.scrollPos.top
+  const pxPerMm = (96 / 25.4) * store.view.zoom
+  const scroll = horizontal
+    ? store.view.scrollPos.left
+    : store.view.scrollPos.top
   const trackLength = horizontal ? width : height
   // 标尺厚度 = 滚动容器的内边距：内容原点（0mm）在标尺画布上位于
   // RULER_THICKNESS - scroll 处，刻度与光标都必须带上这段偏移才能对准真实坐标
@@ -61,7 +52,10 @@ function draw(): void {
 
   // 刻度步长：从常用阶梯中选出最小可见刻度；主刻度取其次级阶梯
   const ladder = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
-  const minor = ladder.find((step) => step * pxPerMm >= 7) ?? 2000
+  const minor =
+    ladder.find(function (step) {
+      return step * pxPerMm >= 7
+    }) ?? 2000
   const major = minor * 5 * pxPerMm >= 34 ? minor * 5 : minor * 10
 
   const startMm = (scroll - originOffset) / pxPerMm
@@ -108,7 +102,7 @@ function draw(): void {
   }
 
   // 光标指示线
-  const cursor = store.cursorContent
+  const cursor = store.view.cursorContent
   if (cursor) {
     const cursorMm = horizontal ? cursor.x : cursor.y
     const position = cursorMm * pxPerMm - scroll + originOffset
@@ -132,56 +126,75 @@ function onPointerDown(event: PointerEvent): void {
     return
   }
   // 参考线锁定时禁止拖出新建（同 PS「锁定参考线」）
-  if (store.settings.guidesLocked) {
+  if (store.view.settings.guidesLocked) {
     return
   }
-  const content = contentMmFromClient(event.clientX, event.clientY, store.zoom)
+  const content = contentMmFromClient(
+    event.clientX,
+    event.clientY,
+    store.view.zoom,
+  )
   const isHorizontal = props.orientation === 'horizontal'
   // 画布留白巨大，标尺按下的投影常落在页面范围之外（标尺固定在视口顶部而页面在滚动内容中）。
   // 因此沿标尺延伸方向选页：水平标尺看指针投影落在哪页的 x 范围、垂直标尺看 y 范围；
   // 都未命中时回退到当前活动页（同 PS：从标尺可拖出参考线到画布任意位置）。
   let layout =
-    store.pageLayouts.find((item) => {
+    store.view.pageLayouts.find(function (item) {
       return isHorizontal
         ? content.x >= item.x && content.x <= item.x + item.page.width
         : content.y >= item.y && content.y <= item.y + item.page.height
-    }) ?? store.pageLayouts.find((item) => item.page.id === store.activePageId)
+    }) ?? store.view.getLayout(store.page.activeId)
   if (!layout) {
     return
   }
   const extent = isHorizontal ? layout.page.height : layout.page.width
   const raw = isHorizontal ? content.y - layout.y : content.x - layout.x
   const position = clamp(raw, 0, extent)
-  const guide = store.addGuide(
+  const guide = store.guide.add(
     layout.page.id,
     isHorizontal ? 'horizontal' : 'vertical',
     position,
+    { transient: true },
   )
-  store.setActivePage(layout.page.id)
+  if (!guide) {
+    return
+  }
+  store.page.setActive(layout.page.id)
   beginGuideDrag(event, layout.page, guide)
 }
 
-onMounted(() => {
+onMounted(function () {
   const canvas = canvasRef.value
   if (canvas) {
-    resizeObserver = new ResizeObserver(() => {
+    resizeObserver = new ResizeObserver(function () {
       draw()
     })
     resizeObserver.observe(canvas)
   }
 })
 
-onBeforeUnmount(() => {
+onBeforeUnmount(function () {
   resizeObserver?.disconnect()
   resizeObserver = null
 })
 
-watchEffect(() => {
-  void store.scrollPos.left
-  void store.scrollPos.top
-  void store.zoom
-  void store.cursorContent?.x
-  void store.cursorContent?.y
+watchEffect(function () {
+  void store.view.scrollPos.left
+  void store.view.scrollPos.top
+  void store.view.zoom
+  void store.view.cursorContent?.x
+  void store.view.cursorContent?.y
   draw()
 })
 </script>
+
+<template>
+  <canvas
+    ref="canvasRef"
+    class="block bg-panel"
+    :class="
+      orientation === 'horizontal' ? 'h-[20px] w-full' : 'h-full w-[20px]'
+    "
+    @pointerdown="onPointerDown"
+  ></canvas>
+</template>

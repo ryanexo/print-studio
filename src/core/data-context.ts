@@ -12,6 +12,7 @@
 
 import type { ElementNode } from './types'
 
+import { elementRegistry } from './element-registry'
 /** 循环上下文帧：区块展开时注入当前数组元素 */
 export interface LoopFrame {
   /** 绑定的数组路径（如 'items'），便于诊断 */
@@ -368,7 +369,7 @@ function walkProps(
 }
 
 /** 列标题猜测绑定字段：标题与 item 键名一致（或忽略大小写一致）时自动回填 */
-function guessColumnBind(title: string, item: unknown): string {
+export function guessColumnBind(title: string, item: unknown): string {
   if (!isPlainObject(item)) {
     return ''
   }
@@ -386,9 +387,8 @@ function guessColumnBind(title: string, item: unknown): string {
 
 /**
  * 解析单个元素：返回属性已全部求值的元素副本（原节点不变）。
- * 1. 结构化绑定：table 的 bindings.rows ← 数组路径，按 columns[].bind
- *    （未设置时按列标题猜测）逐行生成行数据；
- * 2. 字符串属性内嵌 {{ }} 表达式替换（已由结构化绑定生成的 rows 跳过）。
+ * 1. 调用元素注册定义的结构化绑定能力；
+ * 2. 替换字符串属性内嵌表达式，跳过能力已求值的字段。
  */
 export function resolveElementNode(
   node: ElementNode,
@@ -406,62 +406,16 @@ function resolveElementNodeInner(
   context: DataContext,
   warnings: WarningCollector,
 ): ElementNode {
-  let props: Record<string, unknown> = node.props
-
-  const rowsBinding = node.bindings?.rows
-  if (rowsBinding && node.type === 'table') {
-    props = resolveTableRows(node, props, rowsBinding, context, warnings)
-  }
-
-  const skipKeys =
-    rowsBinding && node.type === 'table' ? new Set(['rows']) : new Set<string>()
+  const resolved = elementRegistry.get(node.type)?.resolveBindings?.({
+    context,
+    node,
+    warnings,
+  })
+  const props = resolved?.props ?? node.props
+  const skipKeys = resolved?.skipKeys ?? new Set<string>()
   const resolvedProps = walkProps(props, context, warnings, skipKeys)
   return {
     ...node,
     props: isPlainObject(resolvedProps) ? resolvedProps : { ...props },
   }
-}
-
-function resolveTableRows(
-  node: ElementNode,
-  props: Record<string, unknown>,
-  rowsBinding: string,
-  context: DataContext,
-  warnings: WarningCollector,
-): Record<string, unknown> {
-  const collection = resolvePath(context, rowsBinding)
-  if (!Array.isArray(collection)) {
-    warnings.add(
-      `表格行绑定失败: bindings.rows = ${rowsBinding}（数据中不存在该数组，保留设计时行数据）`,
-    )
-    return props
-  }
-  const columns = Array.isArray(props.columns)
-    ? ([...props.columns] as Record<string, unknown>[])
-    : []
-  const rows = collection.map((item, index) => {
-    const child = createChildContext(context, {
-      collectionPath: rowsBinding,
-      index,
-      item,
-    })
-    return columns.map((column) => {
-      const bind =
-        typeof column.bind === 'string' && column.bind
-          ? column.bind
-          : guessColumnBind(String(column.title ?? ''), item)
-      if (!bind) {
-        return ''
-      }
-      const value = resolvePath(child, bind)
-      if (value === undefined) {
-        warnings.add(
-          `表格列取值失败: ${rowsBinding}.${bind}（第 ${index + 1} 行，已输出为空）`,
-        )
-        return ''
-      }
-      return value == null ? '' : String(value)
-    })
-  })
-  return { ...props, rows }
 }

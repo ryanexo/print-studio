@@ -10,13 +10,13 @@ export function installVueErrors(app: App, runtime: ErrorRuntime): () => void {
   ) {
     const [error, instance, info] = parameters
 
-    const result = await runtime.capture(error, { source: 'vue', info })
+    const result = await runtime.capture(error, { info, source: 'vue' })
 
     if (!result.handled && previous) {
       try {
         await previous(error, instance, info)
       } catch (failure) {
-        void runtime.capture(failure, { source: 'vue.previous-handler', info })
+        void runtime.capture(failure, { info, source: 'vue.previous-handler' })
       }
     }
   }

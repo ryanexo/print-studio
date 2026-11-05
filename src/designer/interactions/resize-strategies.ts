@@ -1,0 +1,210 @@
+import type { HandleId, Point, Rect } from '@/core/geometry'
+import type { ElementNode, PageNode } from '@/core/types'
+
+import { elementRegistry } from '@/core/element-registry'
+import {
+  HANDLE_DIRS,
+  nodeGeometrySnapshot,
+  resizeRectByHandle,
+  scaleNodePatch,
+  unionRects,
+} from '@/core/geometry'
+import { round } from '@/core/units'
+
+import type { SnapOptions } from './snap'
+
+import { computeEdgeSnap } from './snap'
+
+interface ResizeOptions {
+  excludeIds: Set<string>
+  handle: HandleId
+  keepRatio: boolean
+  page: PageNode
+  snap: SnapOptions
+}
+
+interface ResizeResult {
+  hLines: number[]
+  patches: { id: string; patch: Partial<ElementNode> }[]
+  vLines: number[]
+}
+
+type ResizeStrategy = (mouse: Point, startPoint: Point) => ResizeResult
+
+const DEFAULT_MIN_SIZE = 1
+
+function minSizeOfNode(node: ElementNode): { height: number; width: number } {
+  const minimum = elementRegistry
+    .get(node.type)
+    ?.getMinSize?.({ node, props: node.props })
+
+  return {
+    height: Math.max(DEFAULT_MIN_SIZE, minimum?.height ?? DEFAULT_MIN_SIZE),
+    width: Math.max(DEFAULT_MIN_SIZE, minimum?.width ?? DEFAULT_MIN_SIZE),
+  }
+}
+
+function applyEdgeSnapToRect(
+  next: Rect,
+  options: ResizeOptions,
+  minimum: { height: number; width: number },
+): { hLines: number[]; rect: Rect; vLines: number[] } {
+  const directions = HANDLE_DIRS[options.handle]
+  let movingX: null | number = null
+  let movingY: null | number = null
+  if (directions.u !== 0) {
+    movingX = directions.u === 1 ? next.x + next.width : next.x
+  }
+  if (directions.v !== 0) {
+    movingY = directions.v === 1 ? next.y + next.height : next.y
+  }
+
+  const snap = computeEdgeSnap(
+    movingX,
+    movingY,
+    options.page,
+    options.excludeIds,
+    options.snap,
+  )
+  let rect = next
+  if (movingX !== null && snap.dx !== 0) {
+    const anchorX = directions.u === 1 ? next.x : next.x + next.width
+    const edgeX =
+      directions.u === 1
+        ? Math.max(movingX + snap.dx, anchorX + minimum.width)
+        : Math.min(movingX + snap.dx, anchorX - minimum.width)
+    rect = {
+      ...rect,
+      width: Math.abs(edgeX - anchorX),
+      x: directions.u === 1 ? anchorX : edgeX,
+    }
+  }
+
+  if (movingY !== null && snap.dy !== 0) {
+    const anchorY = directions.v === 1 ? next.y : next.y + next.height
+    const edgeY =
+      directions.v === 1
+        ? Math.max(movingY + snap.dy, anchorY + minimum.height)
+        : Math.min(movingY + snap.dy, anchorY - minimum.height)
+    rect = {
+      ...rect,
+      height: Math.abs(edgeY - anchorY),
+      y: directions.v === 1 ? anchorY : edgeY,
+    }
+  }
+
+  return {
+    hLines: snap.hLines,
+    rect: {
+      height: round(rect.height),
+      width: round(rect.width),
+      x: round(rect.x),
+      y: round(rect.y),
+    },
+    vLines: snap.vLines,
+  }
+}
+
+function createSingleResizeStrategy(
+  node: ElementNode,
+  options: ResizeOptions,
+): ResizeStrategy {
+  const start = nodeGeometrySnapshot(node)
+  const minimum = minSizeOfNode(node)
+
+  return function resizeSingle(mouse, startPoint) {
+    const next = resizeRectByHandle(
+      start,
+      node.rotation,
+      options.handle,
+      mouse,
+      startPoint,
+      {
+        keepRatio: options.keepRatio,
+        minHeight: minimum.height,
+        minWidth: minimum.width,
+      },
+    )
+    const snapped =
+      node.rotation === 0
+        ? applyEdgeSnapToRect(next, options, minimum)
+        : { hLines: [], rect: next, vLines: [] }
+
+    return {
+      hLines: snapped.hLines,
+      patches: [{ id: node.id, patch: snapped.rect }],
+      vLines: snapped.vLines,
+    }
+  }
+}
+
+function createGroupResizeStrategy(
+  nodes: ElementNode[],
+  options: ResizeOptions,
+): ResizeStrategy | undefined {
+  const snapshots = nodes.map((node) => {
+    return { geometry: nodeGeometrySnapshot(node), node }
+  })
+  const bounds = unionRects(snapshots.map((snapshot) => snapshot.geometry))
+  if (!bounds) {
+    return undefined
+  }
+
+  const directions = HANDLE_DIRS[options.handle]
+  const anchor: Point = {
+    x: bounds.x + ((1 - directions.u) / 2) * bounds.width,
+    y: bounds.y + ((1 - directions.v) / 2) * bounds.height,
+  }
+  const minimumScale = getMinimumGroupScale(nodes)
+
+  return function resizeGroup(mouse, startPoint) {
+    const next = resizeRectByHandle(
+      bounds,
+      0,
+      options.handle,
+      mouse,
+      startPoint,
+      { minSize: 2 },
+    )
+    const snapped = applyEdgeSnapToRect(next, options, { height: 2, width: 2 })
+    const scaleX = Math.max(snapped.rect.width / bounds.width, minimumScale.x)
+    const scaleY = Math.max(snapped.rect.height / bounds.height, minimumScale.y)
+
+    return {
+      hLines: snapped.hLines,
+      patches: snapshots.map(({ geometry, node }) => {
+        return {
+          id: node.id,
+          patch: scaleNodePatch(geometry, anchor, scaleX, scaleY),
+        }
+      }),
+      vLines: snapped.vLines,
+    }
+  }
+}
+
+function getMinimumGroupScale(nodes: ElementNode[]): Point {
+  let scaleX = 0
+  let scaleY = 0
+  for (const node of nodes) {
+    const minimum = minSizeOfNode(node)
+    scaleX = Math.max(scaleX, node.width > 0 ? minimum.width / node.width : 0)
+    scaleY = Math.max(
+      scaleY,
+      node.height > 0 ? minimum.height / node.height : 0,
+    )
+  }
+
+  return { x: scaleX, y: scaleY }
+}
+
+export function createResizeStrategy(
+  nodes: ElementNode[],
+  options: ResizeOptions,
+): ResizeStrategy | undefined {
+  if (nodes.length === 1) {
+    return createSingleResizeStrategy(nodes[0], options)
+  }
+
+  return createGroupResizeStrategy(nodes, options)
+}

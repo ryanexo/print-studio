@@ -25,30 +25,32 @@ export function beginPointDrag(
   page: PageNode,
 ): void {
   const store = useEditorStore()
-  const found = store.getNodeById(nodeId)
+  const found = store.element.find(nodeId)
   const startPoints = found?.node.points
   if (!found || found.node.locked || !startPoints) {
     return
   }
   const node = found.node
   const target = event.currentTarget as HTMLElement
-  const layout = store.pageLayouts.find((item) => item.page.id === page.id)
+  const layout = store.view.getLayout(page.id)
   if (!layout) {
     return
   }
   const layoutOffset = { x: layout.x, y: layout.y }
-  const zoom = store.zoom
+  const zoom = store.view.zoom
   const startContent = contentMmFromClient(event.clientX, event.clientY, zoom)
-  const startSnapshot = startPoints.map((point) => ({ x: point.x, y: point.y }))
+  const startSnapshot = startPoints.map((point) => {
+    return { x: point.x, y: point.y }
+  })
   // 约束参照点：被拖顶点的相对端（两点线即另一端）
   const anchor =
     startSnapshot[pointIndex === 0 ? 1 : 0] ?? startSnapshot[pointIndex]
   const excludeIds = new Set([nodeId])
   const snapOptions: SnapOptions = {
-    gridSize: store.settings.gridSize,
-    snapElements: store.settings.snapToElements,
-    snapGrid: store.settings.snapToGrid,
-    snapGuides: store.settings.snapToGuides,
+    gridSize: store.view.settings.gridSize,
+    snapElements: store.view.settings.snapToElements,
+    snapGrid: store.view.settings.snapToGrid,
+    snapGuides: store.view.settings.snapToGuides,
     threshold: snapThresholdMm(zoom),
   }
 
@@ -61,9 +63,9 @@ export function beginPointDrag(
 
   startPointerDrag({
     onEnd(_session, movedFlag) {
-      store.snapLines = { h: [], pageId: '', v: [] }
+      store.view.setSnapLines({ h: [], pageId: '', v: [] })
       if (movedFlag) {
-        store.pushHistory()
+        store.history.commit()
       }
     },
     onMove(session: DragSession) {
@@ -80,12 +82,16 @@ export function beginPointDrag(
         moved = constrainPointToAngle(anchor, moved, 45)
       }
       const snapped = computePointSnap(moved, page, excludeIds, snapOptions)
-      store.updateNode(nodeId, pointsNodePatch(node, withMovedPoint(snapped)))
-      store.snapLines = {
+      store.element.update(
+        nodeId,
+        pointsNodePatch(node, withMovedPoint(snapped)),
+        { transient: true },
+      )
+      store.view.setSnapLines({
         h: snapped.hLines,
         pageId: page.id,
         v: snapped.vLines,
-      }
+      })
     },
     pointerId: event.pointerId,
     startClient: { x: event.clientX, y: event.clientY },

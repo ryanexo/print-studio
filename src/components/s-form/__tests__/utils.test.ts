@@ -194,12 +194,14 @@ describe('executeRevealChain', () => {
       chain: [],
       field: 'name',
       getGroupHandle: () => undefined,
-      getRootHandle: () => ({
-        reveal(target: string): boolean {
-          rootCalls.push(target)
-          return true
-        },
-      }),
+      getRootHandle: () => {
+        return {
+          reveal(target: string): boolean {
+            rootCalls.push(target)
+            return true
+          },
+        }
+      },
     })
     expect(handled).toBe(true)
     expect(rootCalls).toEqual(['name'])
@@ -210,18 +212,22 @@ describe('executeRevealChain', () => {
     const handled = executeRevealChain({
       chain: ['outer', 'inner'],
       field: 'deep',
-      getGroupHandle: (groupId) => ({
-        reveal(target: string): boolean {
-          calls.push(`${groupId}:${target}`)
-          return true
-        },
-      }),
-      getRootHandle: () => ({
-        reveal(target: string): boolean {
-          calls.push(`root:${target}`)
-          return true
-        },
-      }),
+      getGroupHandle: (groupId) => {
+        return {
+          reveal(target: string): boolean {
+            calls.push(`${groupId}:${target}`)
+            return true
+          },
+        }
+      },
+      getRootHandle: () => {
+        return {
+          reveal(target: string): boolean {
+            calls.push(`root:${target}`)
+            return true
+          },
+        }
+      },
     })
     expect(handled).toBe(true)
     expect(calls).toEqual(['root:outer', 'outer:inner', 'inner:deep'])
@@ -253,11 +259,13 @@ describe('executeRevealChain', () => {
           },
         }
       },
-      getRootHandle: () => ({
-        reveal(): boolean {
-          return false
-        },
-      }),
+      getRootHandle: () => {
+        return {
+          reveal(): boolean {
+            return false
+          },
+        }
+      },
     })
     expect(handled).toBe(false)
     expect(calls).toEqual(['inner:deep'])

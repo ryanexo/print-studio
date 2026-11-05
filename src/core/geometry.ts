@@ -23,7 +23,7 @@ export const HANDLE_IDS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
 export type HandleId = (typeof HANDLE_IDS)[number]
 
 /** 每个缩放手柄在元素局部坐标系（u = 元素右方向, v = 元素下方向）中的方向分量 */
-const HANDLE_DIRS: Record<HandleId, { u: number; v: number }> = {
+export const HANDLE_DIRS: Record<HandleId, { u: number; v: number }> = {
   e: { u: 1, v: 0 },
   n: { u: 0, v: -1 },
   ne: { u: 1, v: -1 },
@@ -239,10 +239,12 @@ export function translatePoints(
   dx: number,
   dy: number,
 ): Point[] {
-  return points.map((point) => ({
-    x: round(point.x + dx),
-    y: round(point.y + dy),
-  }))
+  return points.map((point) => {
+    return {
+      x: round(point.x + dx),
+      y: round(point.y + dy),
+    }
+  })
 }
 
 /** 把点集关于锚点做线性缩放（多选整体缩放 / 定界框数值缩放共用） */
@@ -252,10 +254,12 @@ export function scalePointsAboutAnchor(
   sx: number,
   sy: number,
 ): Point[] {
-  return points.map((point) => ({
-    x: round(anchor.x + (point.x - anchor.x) * sx),
-    y: round(anchor.y + (point.y - anchor.y) * sy),
-  }))
+  return points.map((point) => {
+    return {
+      x: round(anchor.x + (point.x - anchor.x) * sx),
+      y: round(anchor.y + (point.y - anchor.y) * sy),
+    }
+  })
 }
 
 /** 点绕中心旋转（deg，顺时针为正） */
@@ -367,7 +371,57 @@ export function snapSegmentLength(
   targetLength: number,
 ): Point {
   return snapEndpointByResidual(first, last, (candidate) =>
-    Math.abs(Math.hypot(candidate.x - first.x, candidate.y - first.y) - targetLength),
+    Math.abs(
+      Math.hypot(candidate.x - first.x, candidate.y - first.y) - targetLength,
+    ),
+  )
+}
+
+/** 末点理想落点：首点沿方向角 radiusMm 处，舍入到 0.01mm 存储网格 */
+function polarEndpoint(
+  first: Point,
+  angleDeg: number,
+  radiusMm: number,
+): Point {
+  const rad = (angleDeg * Math.PI) / 180
+  return {
+    x: round(first.x + Math.cos(rad) * radiusMm),
+    y: round(first.y + Math.sin(rad) * radiusMm),
+  }
+}
+
+/**
+ * 数值录入：保持首点与方向不变，把末点放到目标长度处。
+ * 属性面板「长度」字段编辑线条用：先按当前方向角落到理想格点，
+ * 再吸附消除舍入残差，使派生长度两位小数与录入值一致。
+ */
+export function segmentEndpointAtLength(
+  first: Point,
+  last: Point,
+  lengthMm: number,
+): Point {
+  const angleDeg = pointsDirectionDeg([first, last])
+  return snapSegmentLength(
+    first,
+    polarEndpoint(first, angleDeg, lengthMm),
+    lengthMm,
+  )
+}
+
+/**
+ * 数值录入：保持首点与长度不变，把末点转到目标方向角。
+ * 属性面板「旋转」字段编辑线条用，吸附策略同上。
+ */
+export function segmentEndpointAtAngle(
+  first: Point,
+  last: Point,
+  angleDeg: number,
+): Point {
+  const lengthMm = pointsSpanLength([first, last])
+  return snapSegmentAngle(
+    first,
+    polarEndpoint(first, angleDeg, lengthMm),
+    angleDeg,
   )
 }
 
@@ -523,7 +577,11 @@ export function nodeGeometrySnapshot(node: NodeGeometry): NodeGeometry {
     x: node.x,
     y: node.y,
     ...(node.points
-      ? { points: node.points.map((point) => ({ x: point.x, y: point.y })) }
+      ? {
+          points: node.points.map((point) => {
+            return { x: point.x, y: point.y }
+          }),
+        }
       : {}),
   }
 }
@@ -543,7 +601,9 @@ export function pointsNodePatch(
   const aabb = pointsAabb(points)
   return {
     height: round(Math.max(aabb.height, 0)),
-    points: points.map((point) => ({ x: round(point.x), y: round(point.y) })),
+    points: points.map((point) => {
+      return { x: round(point.x), y: round(point.y) }
+    }),
     rotation: 0,
     width: round(Math.max(aabb.width, 0)),
     x: round(aabb.x),

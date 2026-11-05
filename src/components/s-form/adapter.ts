@@ -240,7 +240,7 @@ export const tdesignSFormAdapter: SFormAdapter = {
       },
     )
     return results
-      .filter((item) => item.result !== true)
+      .filter((item) => !item.result)
       .map((item) => resolveCheckMessage(item, context))
   },
 }

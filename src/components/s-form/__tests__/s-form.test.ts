@@ -220,6 +220,44 @@ describe('SForm modelValue 同步（受控语义）', () => {
       detail: { city: 'hz' },
     })
   })
+
+  it('schema 替换后补充嵌套默认值且保留已有字段值', async () => {
+    const wrapper = mountForm([
+      { defaultValue: 'initial', field: 'name', type: 'stubText' },
+    ])
+    const instance = getInstance(wrapper)
+    instance.setFieldValue('name', 'edited')
+
+    await wrapper.setProps({
+      schema: [
+        {
+          group: {
+            children: [
+              { defaultValue: 'replacement', field: 'name', type: 'stubText' },
+              { defaultValue: 'hz', field: 'detail.city', type: 'stubText' },
+            ],
+            layout: 'test-reveal',
+          },
+          id: 'details',
+        },
+      ],
+    })
+
+    expect(instance.getValues()).toEqual({
+      detail: { city: 'hz' },
+      name: 'edited',
+    })
+  })
+
+  it('自定义字段 id 不改变布局使用的字段路径', () => {
+    const wrapper = mountForm([
+      { field: 'name', id: 'custom-id', type: 'stubText' },
+    ])
+    getInstance(wrapper).revealField('name')
+
+    expect(revealCalls).toEqual(['name'])
+    expect(wrapper.find('[data-sform-field="name"]').exists()).toBe(true)
+  })
 })
 
 describe('SForm 隐藏字段值剔除（omitHiddenValues）', () => {

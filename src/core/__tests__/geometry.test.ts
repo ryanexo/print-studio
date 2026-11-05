@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import {
   pointsDirectionDeg,
   pointsSpanLength,
+  segmentEndpointAtAngle,
+  segmentEndpointAtLength,
   snapSegmentAngle,
   snapSegmentLength,
 } from '../geometry'
@@ -30,10 +32,7 @@ describe('snapSegmentAngle', () => {
       { x: 189.99, y: 35.98 },
       1,
     )
-    const derivedDeg = pointsDirectionDeg([
-      { x: 20.01, y: 33.02 },
-      snapped,
-    ])
+    const derivedDeg = pointsDirectionDeg([{ x: 20.01, y: 33.02 }, snapped])
     expect(derivedDeg).toBeCloseTo(1, 2)
   })
 
@@ -60,7 +59,9 @@ describe('snapSegmentAngle', () => {
     const last = { x: 55.55, y: 66.66 }
     const snapped = snapSegmentAngle({ x: 55.55, y: 66.66 }, last, 45)
     // 首末重合时任意方向都可通过一格微调达成，允许末点移动但不超过一个格步对角
-    expect(Math.hypot(snapped.x - last.x, snapped.y - last.y)).toBeLessThan(0.02)
+    expect(Math.hypot(snapped.x - last.x, snapped.y - last.y)).toBeLessThan(
+      0.02,
+    )
   })
 
   it('负坐标场景吸附方向正确', () => {
@@ -101,6 +102,64 @@ describe('snapSegmentLength', () => {
   it('零长度线不崩，末点至多移动一格', () => {
     const last = { x: 12.34, y: 56.78 }
     const snapped = snapSegmentLength({ x: 12.34, y: 56.78 }, last, 100)
-    expect(Math.hypot(snapped.x - last.x, snapped.y - last.y)).toBeLessThan(0.02)
+    expect(Math.hypot(snapped.x - last.x, snapped.y - last.y)).toBeLessThan(
+      0.02,
+    )
+  })
+})
+
+describe('segmentEndpointAtLength', () => {
+  it('水平线改长度：首点与 y 不动，长度两位小数精确', () => {
+    const first = { x: 20.01, y: 33.02 }
+    const last = segmentEndpointAtLength(first, { x: 120.01, y: 33.02 }, 150)
+    expect(last.y).toBe(first.y)
+    expect(pointsSpanLength([first, last])).toBeCloseTo(150, 2)
+    expect(Number(last.x.toFixed(2))).toBe(last.x)
+  })
+
+  it('斜线改长度保持方向角不变', () => {
+    const first = { x: 44.9, y: -25.6 }
+    const before = { x: 150.97, y: 80.47 }
+    const beforeDeg = pointsDirectionDeg([first, before])
+    const last = segmentEndpointAtLength(first, before, 150)
+    expect(pointsDirectionDeg([first, last])).toBeCloseTo(beforeDeg, 2)
+    expect(pointsSpanLength([first, last])).toBeCloseTo(150, 2)
+  })
+
+  it('零长度线（首末重合）按水平方向展开，不崩', () => {
+    const first = { x: 55.55, y: 66.66 }
+    const last = segmentEndpointAtLength(first, first, 100)
+    expect(pointsSpanLength([first, last])).toBeCloseTo(100, 2)
+    expect(last.y).toBe(first.y)
+  })
+})
+
+describe('segmentEndpointAtAngle', () => {
+  it('水平线改角度 45°：长度不变，方向角两位小数精确', () => {
+    const first = { x: 20, y: 34.5 }
+    const last = segmentEndpointAtAngle(first, { x: 170, y: 34.5 }, 45)
+    expect(pointsDirectionDeg([first, last])).toBeCloseTo(45, 2)
+    // 45° × 150mm 的精确落点不在 0.01mm 网格上（150/√2 为无理数），
+    // 吸附保证被编辑的角度精确，长度残差压在网格对角内
+    expect(Math.abs(pointsSpanLength([first, last]) - 150)).toBeLessThan(0.02)
+  })
+
+  it('±180° 分界：左向线保持长度改角度不跑偏', () => {
+    const first = { x: 110.01, y: 34.5 }
+    const last = segmentEndpointAtAngle(first, { x: -39.99, y: 34.52 }, 180)
+    const derivedDeg = pointsDirectionDeg([first, last])
+    expect(Math.abs(Math.abs(derivedDeg) - 180)).toBeLessThan(0.5)
+    expect(pointsSpanLength([first, last])).toBeCloseTo(
+      pointsSpanLength([first, { x: -39.99, y: 34.52 }]),
+      2,
+    )
+  })
+
+  it('负坐标场景：末点落在 0.01mm 网格上', () => {
+    const first = { x: -50.02, y: -30.01 }
+    const last = segmentEndpointAtAngle(first, { x: 49.98, y: -29.97 }, -90)
+    expect(pointsDirectionDeg([first, last])).toBeCloseTo(-90, 2)
+    expect(Number(last.x.toFixed(2))).toBe(last.x)
+    expect(Number(last.y.toFixed(2))).toBe(last.y)
   })
 })

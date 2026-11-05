@@ -9,7 +9,6 @@ import { dashArrayFor } from '@/core/render/dash'
 
 import type { ShapeProps } from '../shared/shape-props'
 
-import RectPreview from '../previews/rect-preview.vue'
 import { insetForStroke, shapeColorSections } from '../shared/shape-props'
 
 interface RectProps extends ShapeProps {
@@ -29,19 +28,20 @@ const inspectorSections: InspectorSection[] = shapeColorSections([
 ])
 
 export const rectElement = defineElement({
-  createProps: () => ({
-    dash: 'solid',
-    fill: 'transparent',
-    radius: 0,
-    stroke: '#333333',
-    strokeWidth: 0.4,
-  }),
+  createProps: () => {
+    return {
+      dash: 'solid',
+      fill: 'transparent',
+      radius: 0,
+      stroke: '#333333',
+      strokeWidth: 0.4,
+    }
+  },
   defaultSize: { height: 40, width: 60 },
   icon: 'rect',
   inspectorSections,
   label: '矩形',
   order: 20,
-  previewComponent: RectPreview,
   shortcut: 'r',
   toHtml(ctx) {
     const props = ctx.props as unknown as RectProps

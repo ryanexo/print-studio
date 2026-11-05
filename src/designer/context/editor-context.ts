@@ -16,15 +16,19 @@ import type { App, InjectionKey } from 'vue'
 
 import { inject } from 'vue'
 
+import type { ErrorRuntime } from '@/components/error-fallback/core'
 import type { DesignerEventMap, TypedEventBus } from '@/core/events'
 import type { Rect } from '@/core/geometry'
 import type { ElementNode } from '@/core/types'
-import type { EditorStore } from '@/designer/events/store-event-bindings'
+import type { EditorStore } from '@/designer/stores/editor-store'
 
+import { installBrowserErrors } from '@/components/error-fallback/browser'
+import { installVueErrors } from '@/components/error-fallback/vue'
 import { elementRegistry } from '@/core/element-registry'
 import { getEventBus } from '@/core/events'
 import { CommandRegistry } from '@/designer/commands/command-registry'
 import { installBuiltinPlugins } from '@/designer/plugins/builtins'
+import { getErrorRuntime } from '@/designer/plugins/error-handling'
 import { PluginManager } from '@/designer/plugins/plugin-manager'
 import { useEditorStore } from '@/designer/stores/editor-store'
 import { parserRegistry } from '@/parser'
@@ -43,6 +47,8 @@ export interface EditorContext {
   readonly commands: CommandRegistry
   /** 元素注册中心（复用既有单例） */
   readonly elements: typeof elementRegistry
+  /** 全局错误运行时（异常兜底唯一出口；展示规则见 plugins/error-handling） */
+  readonly errors: ErrorRuntime
   /** 全局事件总线（强类型，支持 '*' 通配） */
   readonly events: TypedEventBus<DesignerEventMap>
   /** 当前选中集快照（响应式数据的当前值，供扩展读取） */
@@ -69,19 +75,20 @@ export function getEditorContext(): EditorContext {
   const ctx: EditorContext = {
     commands: new CommandRegistry(() => ctx, events),
     elements: elementRegistry,
+    errors: getErrorRuntime(),
     events,
     getSelection: () => {
       const editor = useEditorStore()
-      const nodes = editor.selectedNodes
+      const nodes = editor.selection.nodes
       return {
-        bounds: editor.selectionBounds,
-        ids: [...editor.selectionIds],
+        bounds: editor.selection.bounds,
+        ids: [...editor.selection.ids],
         nodes,
-        primary: nodes[0] ?? null,
+        primary: editor.selection.primary,
       }
     },
     parsers: parserRegistry,
-    plugins: new PluginManager(() => ctx, events),
+    plugins: new PluginManager(() => ctx),
     store: () => useEditorStore(),
   }
   singleton = ctx
@@ -96,7 +103,11 @@ export function getEditorContext(): EditorContext {
 export function installDesigner(app: App): EditorContext {
   const ctx = getEditorContext()
   app.provide(EditorContextKey, ctx)
-  // 内置能力以插件形式安装（顺序：事件绑定 → 内置命令）
+  // 全局兜底装配：Vue 组件树错误 + 浏览器未捕获异常 / 未处理的 rejection
+  // 统一汇入错误运行时（展示策略由 errorHandlingPlugin 的规则决定）
+  installVueErrors(app, ctx.errors)
+  installBrowserErrors(ctx.errors)
+  // 内置能力以插件形式安装（顺序：错误兜底 → 事件绑定 → 内置命令 → …）
   installBuiltinPlugins(ctx)
   if (import.meta.env.DEV) {
     ;(window as unknown as Record<string, unknown>).__designer = ctx

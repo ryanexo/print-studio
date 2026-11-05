@@ -1,24 +1,11 @@
-<template>
-  <div class="grid shrink-0 grid-cols-6 gap-1 px-3 pb-2">
-    <icon-button
-      v-for="item in items"
-      :key="item.mode"
-      :icon="item.icon"
-      :label="item.label"
-      class="justify-self-center"
-      @click="store.alignSelection(item.mode)"
-    />
-  </div>
-</template>
-
 <script setup lang="ts">
-import type { AlignMode } from '@/designer/stores/editor-store'
+import type { AlignMode } from '@/designer/stores/types'
 
-import { useEditorStore } from '@/designer/stores/editor-store'
+import { useEditorContext } from '@/designer/context/editor-context'
 
 import IconButton from './icon-button.vue'
 
-const store = useEditorStore()
+const { commands } = useEditorContext()
 
 const items: { icon: string; label: string; mode: AlignMode }[] = [
   { icon: 'align-left', label: '左对齐', mode: 'left' },
@@ -29,3 +16,16 @@ const items: { icon: string; label: string; mode: AlignMode }[] = [
   { icon: 'align-bottom', label: '底对齐', mode: 'bottom' },
 ]
 </script>
+
+<template>
+  <div class="grid shrink-0 grid-cols-6 gap-1 px-3 pb-2">
+    <icon-button
+      v-for="item in items"
+      :key="item.mode"
+      :icon="item.icon"
+      :label="item.label"
+      class="justify-self-center"
+      @click="commands.execute(`element.align.${item.mode}`)"
+    />
+  </div>
+</template>

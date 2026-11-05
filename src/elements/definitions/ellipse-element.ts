@@ -9,24 +9,24 @@ import { dashArrayFor } from '@/core/render/dash'
 
 import type { ShapeProps } from '../shared/shape-props'
 
-import EllipsePreview from '../previews/ellipse-preview.vue'
 import { insetForStroke, shapeColorSections } from '../shared/shape-props'
 
 const inspectorSections: InspectorSection[] = shapeColorSections()
 
 export const ellipseElement = defineElement({
-  createProps: () => ({
-    dash: 'solid',
-    fill: 'transparent',
-    stroke: '#333333',
-    strokeWidth: 0.4,
-  }),
+  createProps: () => {
+    return {
+      dash: 'solid',
+      fill: 'transparent',
+      stroke: '#333333',
+      strokeWidth: 0.4,
+    }
+  },
   defaultSize: { height: 40, width: 40 },
   icon: 'ellipse',
   inspectorSections,
   label: '圆形',
   order: 30,
-  previewComponent: EllipsePreview,
   shortcut: 'e',
   toHtml(ctx) {
     const props = ctx.props as unknown as ShapeProps

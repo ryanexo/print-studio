@@ -11,7 +11,6 @@ import { FONT_FAMILIES } from '@/core/render/text-layout'
 
 import type { TextProps } from '../shared/text-style'
 
-import TextPreview from '../previews/text-preview.vue'
 import { buildTextStyle } from '../shared/text-style'
 
 const weightOptions = [
@@ -154,29 +153,30 @@ export const inspectorSections: InspectorSection[] = [
 ]
 
 export const textElement = defineElement({
-  createProps: () => ({
-    autoHeight: false,
-    background: 'transparent',
-    color: '#111111',
-    fontFamily: 'Microsoft YaHei',
-    fontSize: 12,
-    fontStyle: 'normal',
-    fontWeight: '400',
-    letterSpacing: 0,
-    lineHeight: 1.4,
-    padding: 0,
-    text: '文本内容',
-    textAlign: 'left',
-    textDecoration: 'none',
-    verticalAlign: 'top',
-  }),
+  createProps: () => {
+    return {
+      autoHeight: false,
+      background: 'transparent',
+      color: '#111111',
+      fontFamily: 'Microsoft YaHei',
+      fontSize: 12,
+      fontStyle: 'normal',
+      fontWeight: '400',
+      letterSpacing: 0,
+      lineHeight: 1.4,
+      padding: 0,
+      text: '文本内容',
+      textAlign: 'left',
+      textDecoration: 'none',
+      verticalAlign: 'top',
+    }
+  },
   defaultSize: { height: 12, width: 80 },
   icon: 'text',
   inlineEditable: true,
   inspectorSections,
   label: '文本',
   order: 10,
-  previewComponent: TextPreview,
   shortcut: 't',
   toHtml(ctx) {
     const props = ctx.props as unknown as TextProps

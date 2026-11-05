@@ -1,3 +1,71 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+import type { PageNode, RepeatGroup } from '@/core/types'
+
+import { unionRects } from '@/core/geometry'
+import { useEditorContext } from '@/designer/context/editor-context'
+
+import Icon from '../../ui/icon.vue'
+
+const props = defineProps<{
+  page: PageNode
+  pxPerMm: number
+}>()
+
+const store = useEditorContext().store()
+
+const pageGroups = computed<RepeatGroup[]>(function () {
+  return store.repeatGroup.getByPage(props.page.id)
+})
+
+function memberBounds(group: RepeatGroup) {
+  const members = store.repeatGroup.getMembers(group.id)
+  return unionRects(
+    members.map(function (node) {
+      return {
+        height: node.height,
+        width: node.width,
+        x: node.x,
+        y: node.y,
+      }
+    }),
+  )
+}
+
+function boundsStyle(group: RepeatGroup): Record<string, string> {
+  const bounds = memberBounds(group)
+  if (!bounds) {
+    return { display: 'none' }
+  }
+  return {
+    height: `${bounds.height * props.pxPerMm}px`,
+    left: `${bounds.x * props.pxPerMm}px`,
+    top: `${bounds.y * props.pxPerMm}px`,
+    width: `${bounds.width * props.pxPerMm}px`,
+  }
+}
+
+function badgeStyle(group: RepeatGroup): Record<string, string> {
+  const bounds = memberBounds(group)
+  if (!bounds) {
+    return { display: 'none' }
+  }
+  return {
+    left: `${bounds.x * props.pxPerMm}px`,
+    top: `${(bounds.y - 20 / props.pxPerMm) * props.pxPerMm}px`,
+  }
+}
+
+function isSelected(group: RepeatGroup): boolean {
+  return store.repeatGroup.selected?.id === group.id
+}
+
+function selectGroup(group: RepeatGroup): void {
+  store.selection.set([...group.elementIds])
+}
+</script>
+
 <template>
   <template v-for="group in pageGroups" :key="group.id">
     <!-- 区块包围盒（虚线框，不拦截元素交互） -->
@@ -29,73 +97,3 @@
     </button>
   </template>
 </template>
-
-<script setup lang="ts">
-import { computed } from 'vue'
-
-import type { PageNode, RepeatGroup } from '@/core/types'
-
-import { unionRects } from '@/core/geometry'
-import { useEditorStore } from '@/designer/stores/editor-store'
-
-import Icon from '../../ui/icon.vue'
-
-const props = defineProps<{
-  page: PageNode
-  pxPerMm: number
-}>()
-
-const store = useEditorStore()
-
-const pageGroups = computed<RepeatGroup[]>(() => {
-  return (store.document.repeatGroups ?? []).filter(
-    (group) => group.pageId === props.page.id,
-  )
-})
-
-function memberBounds(group: RepeatGroup) {
-  const members = props.page.elements.filter((node) =>
-    group.elementIds.includes(node.id),
-  )
-  return unionRects(
-    members.map((node) => ({
-      height: node.height,
-      width: node.width,
-      x: node.x,
-      y: node.y,
-    })),
-  )
-}
-
-function boundsStyle(group: RepeatGroup): Record<string, string> {
-  const bounds = memberBounds(group)
-  if (!bounds) {
-    return { display: 'none' }
-  }
-  return {
-    height: `${bounds.height * props.pxPerMm}px`,
-    left: `${bounds.x * props.pxPerMm}px`,
-    top: `${bounds.y * props.pxPerMm}px`,
-    width: `${bounds.width * props.pxPerMm}px`,
-  }
-}
-
-function badgeStyle(group: RepeatGroup): Record<string, string> {
-  const bounds = memberBounds(group)
-  if (!bounds) {
-    return { display: 'none' }
-  }
-  return {
-    left: `${bounds.x * props.pxPerMm}px`,
-    top: `${(bounds.y - 20 / props.pxPerMm) * props.pxPerMm}px`,
-  }
-}
-
-function isSelected(group: RepeatGroup): boolean {
-  return store.selectionGroup?.id === group.id
-}
-
-function selectGroup(group: RepeatGroup): void {
-  store.selectIds([...group.elementIds])
-}
-</script>

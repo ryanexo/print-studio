@@ -1,3 +1,11 @@
+<script setup lang="ts">
+defineProps<{
+  label: string
+}>()
+
+const model = defineModel<boolean>()
+</script>
+
 <template>
   <label
     class="flex cursor-pointer select-none items-center gap-1 text-[11px]"
@@ -28,11 +36,3 @@
     {{ label }}
   </label>
 </template>
-
-<script setup lang="ts">
-defineProps<{
-  label: string
-}>()
-
-const model = defineModel<boolean>()
-</script>

@@ -1,9 +1,139 @@
+<script setup lang="ts">
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+
+import { buildSampleInput } from '@/core/data-source'
+import { useEditorContext } from '@/designer/context/editor-context'
+import { useDocumentActions } from '@/designer/services/document-actions'
+
+import Icon from '../../ui/icon.vue'
+
+const ctx = useEditorContext()
+const store = ctx.store()
+const { renderPreviewHtml } = useDocumentActions(ctx)
+
+const frameRef = ref<HTMLIFrameElement | null>(null)
+const loading = ref(false)
+const error = ref('')
+const warnings = ref<string[]>([])
+const dataPanelOpen = ref(false)
+const inputJson = ref('')
+const jsonError = ref('')
+
+/** 当前文本对应的合法输入（解析失败时沿用上次成功值） */
+let parsedInput: Record<string, unknown> = {}
+let renderTimer: ReturnType<typeof setTimeout> | undefined
+let renderVersion = 0
+
+onBeforeUnmount(function () {
+  clearTimeout(renderTimer)
+  renderVersion += 1
+})
+
+watch(
+  function () {
+    return store.ui.activeDialog.name
+  },
+  async function (name) {
+    if (name !== 'preview') {
+      clearTimeout(renderTimer)
+      renderVersion += 1
+      return
+    }
+    inputJson.value = JSON.stringify(
+      buildSampleInput(store.document.data),
+      null,
+      2,
+    )
+    parsedInput = safeParse(inputJson.value) ?? {}
+    dataPanelOpen.value = false
+    await renderPreview()
+  },
+  { immediate: true },
+)
+
+/** 输入变化后自动重渲染（防抖，JSON 解析错误只提示不中断） */
+watch(inputJson, function (text) {
+  clearTimeout(renderTimer)
+  renderTimer = setTimeout(async function () {
+    if (store.ui.activeDialog.name !== 'preview') {
+      return
+    }
+    const parsed = safeParse(text)
+    if (!parsed) {
+      return
+    }
+    parsedInput = parsed
+    await renderPreview()
+  }, 700)
+})
+
+function safeParse(text: string): null | Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(text) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      jsonError.value = '打印数据必须是 JSON 对象（键 = 数据源键名）'
+      return null
+    }
+    jsonError.value = ''
+    return parsed as Record<string, unknown>
+  } catch (err) {
+    jsonError.value = `JSON 解析失败：${err instanceof Error ? err.message : '格式不正确'}`
+    return null
+  }
+}
+
+async function renderPreview(): Promise<void> {
+  const version = ++renderVersion
+  loading.value = true
+  error.value = ''
+  try {
+    const { html, warnings: items } = await renderPreviewHtml(parsedInput)
+    if (version !== renderVersion) {
+      return
+    }
+    warnings.value = items
+    loading.value = false
+    await nextTick()
+    if (version === renderVersion && frameRef.value) {
+      frameRef.value.srcdoc = html
+    }
+  } catch (err) {
+    if (version !== renderVersion) {
+      return
+    }
+    loading.value = false
+    error.value = `HTML 解析失败：${err instanceof Error ? err.message : '未知错误'}`
+    await ctx.errors.capture(err, { source: 'preview.render' })
+  }
+}
+
+function toggleDataPanel(): void {
+  dataPanelOpen.value = !dataPanelOpen.value
+}
+
+function resetToSample(): void {
+  inputJson.value = JSON.stringify(
+    buildSampleInput(store.document.data),
+    null,
+    2,
+  )
+}
+
+function printFrame(): void {
+  const target = frameRef.value?.contentWindow
+  if (target) {
+    target.focus()
+    target.print()
+  }
+}
+</script>
+
 <template>
   <teleport to="body">
     <div
-      v-if="store.activeDialog.name === 'preview'"
+      v-if="store.ui.activeDialog.name === 'preview'"
       class="fixed inset-0 z-[1050] flex items-center justify-center bg-black/60"
-      @pointerdown.self="store.closeDialog()"
+      @pointerdown.self="store.ui.closeDialog()"
     >
       <div
         class="flex h-[86vh] w-[86vw] flex-col overflow-hidden rounded-[3px] border border-edge bg-panel shadow-2xl"
@@ -25,7 +155,9 @@
           <button class="dialog-btn" :disabled="loading" @click="printFrame">
             打印
           </button>
-          <button class="dialog-btn" @click="store.closeDialog()">关闭</button>
+          <button class="dialog-btn" @click="store.ui.closeDialog()">
+            关闭
+          </button>
         </div>
 
         <div
@@ -84,106 +216,6 @@
     </div>
   </teleport>
 </template>
-
-<script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
-
-import { buildSampleInput } from '@/core/data-source'
-import { useDocumentActions } from '@/designer/services/document-actions'
-import { useEditorStore } from '@/designer/stores/editor-store'
-
-import Icon from '../../ui/icon.vue'
-
-const store = useEditorStore()
-const { renderPreviewHtml } = useDocumentActions()
-
-const frameRef = ref<HTMLIFrameElement | null>(null)
-const loading = ref(false)
-const error = ref('')
-const warnings = ref<string[]>([])
-const dataPanelOpen = ref(false)
-const inputJson = ref('')
-const jsonError = ref('')
-
-/** 当前文本对应的合法输入（解析失败时沿用上次成功值） */
-let parsedInput: Record<string, unknown> = {}
-let renderTimer: ReturnType<typeof setTimeout> | undefined
-
-watch(
-  () => store.activeDialog.name,
-  async (name) => {
-    if (name !== 'preview') {
-      return
-    }
-    inputJson.value = JSON.stringify(buildSampleInput(store.document), null, 2)
-    parsedInput = safeParse(inputJson.value) ?? {}
-    dataPanelOpen.value = false
-    await renderPreview()
-  },
-  { immediate: true },
-)
-
-/** 输入变化后自动重渲染（防抖，JSON 解析错误只提示不中断） */
-watch(inputJson, (text) => {
-  clearTimeout(renderTimer)
-  renderTimer = setTimeout(async () => {
-    const parsed = safeParse(text)
-    if (!parsed) {
-      return
-    }
-    parsedInput = parsed
-    await renderPreview()
-  }, 700)
-})
-
-function safeParse(text: string): null | Record<string, unknown> {
-  try {
-    const parsed = JSON.parse(text) as unknown
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      jsonError.value = '打印数据必须是 JSON 对象（键 = 数据源键名）'
-      return null
-    }
-    jsonError.value = ''
-    return parsed as Record<string, unknown>
-  } catch (err) {
-    jsonError.value = `JSON 解析失败：${err instanceof Error ? err.message : '格式不正确'}`
-    return null
-  }
-}
-
-async function renderPreview(): Promise<void> {
-  loading.value = true
-  error.value = ''
-  try {
-    const { html, warnings: items } = await renderPreviewHtml(parsedInput)
-    warnings.value = items
-    loading.value = false
-    await nextTick()
-    if (frameRef.value) {
-      frameRef.value.srcdoc = html
-    }
-  } catch (err) {
-    loading.value = false
-    error.value = `HTML 解析失败：${err instanceof Error ? err.message : '未知错误'}`
-  }
-}
-
-function toggleDataPanel(): void {
-  dataPanelOpen.value = !dataPanelOpen.value
-}
-
-function resetToSample(): void {
-  inputJson.value = JSON.stringify(buildSampleInput(store.document), null, 2)
-}
-
-function printFrame(): void {
-  const target = frameRef.value?.contentWindow
-  if (target) {
-    target.focus()
-    target.print()
-  }
-}
-</script>
 
 <style scoped>
 .dialog-btn {

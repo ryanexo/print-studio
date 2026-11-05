@@ -12,6 +12,8 @@ import type { DesignerPlugin } from '@/designer/plugins/types'
 import { installBuiltinCommands } from '@/designer/commands/builtins'
 import { bindStoreEvents } from '@/designer/events/store-event-bindings'
 import { builtinContextMenuGuardPlugin } from '@/designer/plugins/context-menu-guard'
+import { elementPreviewsPlugin } from '@/designer/plugins/element-previews'
+import { errorHandlingPlugin } from '@/designer/plugins/error-handling'
 import { tdesignFormsPlugin } from '@/designer/plugins/tdesign-forms'
 
 export const builtinEventsPlugin: DesignerPlugin = {
@@ -26,15 +28,17 @@ export const builtinCommandsPlugin: DesignerPlugin = {
     '注册全部内置命令（file.* / edit.* / view.* / page.* / data.* / export.* / element.* / tool.use.*）',
   name: 'builtin:commands',
   setup: (ctx) => {
-    installBuiltinCommands(ctx)
-    // 命令注册无清理必要：注册表随 context 生命周期存在
+    return installBuiltinCommands(ctx)
   },
 }
 
 /** main.ts 的 installDesigner() 调用：按依赖顺序安装内置插件 */
 export function installBuiltinPlugins(ctx: EditorContext): void {
+  // 错误兜底最先装：后续插件 setup / 命令注册期的异常即刻有出口
+  ctx.plugins.use(errorHandlingPlugin)
   ctx.plugins.use(builtinEventsPlugin)
   ctx.plugins.use(builtinCommandsPlugin)
+  ctx.plugins.use(elementPreviewsPlugin)
   ctx.plugins.use(tdesignFormsPlugin)
   ctx.plugins.use(builtinContextMenuGuardPlugin)
 }

@@ -1,0 +1,57 @@
+# 扩展指南
+
+本文件是 [AGENTS.md](../AGENTS.md) 的扩展细则，适用于整个项目。下述源码路径均相对于 `../src`。
+
+## 扩展入口
+
+- 修改前审视已有注册表、上下文和相似能力，优先复用或扩展现有机制。
+- 一组相关扩展打包为 `DesignerPlugin`，通过上下文访问事件、命令、状态及注册表。
+- 不得绕过事件、命令、插件系统另建直连。
+- 分层、状态与异常传播边界见 [architecture.md](architecture.md)。
+
+## 插件
+
+- 插件目录：`designer/plugins/`，实现 `DesignerPlugin`。
+- 使用 `ctx.plugins.use(...)` 安装插件。
+- 在 `setup(ctx)` 中注册相关能力，并返回清理函数。
+- 使用 `ctx.plugins.dispose(name)` 卸载插件；清理函数负责释放监听及其他插件持有的资源。
+- 读取全局状态使用 `ctx.store()`，读取选中元素使用 `ctx.getSelection()`。
+- store 按领域访问，如 `ctx.store().guide.add(...)`、`ctx.store().history.undo()`；文档模型从 `ctx.store().document.data` 读取。扩展不得直接实例化领域子 store。
+- 组件内获取上下文使用 `useEditorContext()`。
+
+## 命令、快捷键与菜单
+
+- 一切快捷键、菜单、右键菜单动作都是命令。
+- 命令目录：`designer/commands/`，内置命令见该目录的 `builtins.ts`。
+- 新增或修改行为使用 `ctx.commands.register(...)`；同 id 注册可替换内置命令。
+- 声明 `shortcut` 配置快捷键，使用 `group` / `order` 配置顶部菜单分组与顺序。
+- 禁止在组件中硬编码 keydown 分支，禁止菜单回调直接调用 store。
+- `designer-shell.vue` 只保留 typing / 空格守卫及命令分发。
+
+## 事件
+
+- 新增事件先在 `core/events.ts` 的 `DesignerEventMap` 中声明类型，命名为 `<域>:<动作>`。
+- store 派生事件在 `designer/events/store-event-bindings.ts` 扩展，不修改 store 发射事件。
+- 新增领域子 store 时在聚合入口装配，并纳入事件绑定层的子 store 订阅目录。泛化事件使用 `action:<子域>.<动作>`，如 `action:history.undo`；现有语义事件名称保持稳定。
+- 拖拽与命令事件分别由 `core/pointer-drag.ts`、`CommandRegistry` 发射，不得在组件中补发。
+- 使用 `ctx.events.on(...)` 监听事件，保存返回的解绑函数，并纳入插件清理函数。
+- 事件流验证：dev 控制台执行 `window.__designer.events.on('*', console.log)`。
+
+## 元素与解析器
+
+- 新元素复用 `ElementDefinition` 契约，参考 `elements/definitions/rect-element.ts`，在 `elements/index.ts` 注册。
+- 内置元素定义不导入 Vue 预览组件，设计器预览由 `designer/plugins/element-previews.ts` 装配，保证解析器无 Vue 运行时依赖。自定义纯解析元素可以省略 `previewComponent`。
+- 预览组件只定义图形及几何命中区；锁定、草稿及工具模式下的交互权限由 `element-renderer.vue` 统一控制，覆盖子级显式声明的 `pointer-events`，各预览不得重复实现权限判断。
+- 元素专属结构化绑定通过 `ElementDefinition.resolveBindings` 声明，返回求值后的 `props` 与可选 `skipKeys`，避免通用表达式解析重复处理已生成的数据。
+- 元素差异通过定义及能力钩子表达，禁止添加 `if (type === 'xxx')` 分支。
+- 新解析器实现 `DocumentParser` 接口，并通过 `parserRegistry.register(...)` 注册。
+- 解析器只依赖核心契约与渲染能力，不依赖设计器或 Vue 组件。
+- 注册机制、能力说明和使用示例见 [README.md](../README.md)「架构：一切由注册表驱动」与「扩展架构」章节。
+
+## 异常展示策略
+
+- 新增异常类型采用「新异常类 + 新展示规则」，不修改错误处理内核。
+- 异常类定义在 `core/errors.ts`，由 designer 注册展示策略。
+- 展示规则通过 `errorHandlingPlugin`（`designer/plugins/error-handling.ts`）统一生效。
+- 新增命令沿用 `command:error` 自动汇入机制；独立异步任务显式调用 `ctx.errors.capture(...)`。
+- 分类、预期分支及 `SilentException` 的使用遵循 [architecture.md](architecture.md)「异常处理」。

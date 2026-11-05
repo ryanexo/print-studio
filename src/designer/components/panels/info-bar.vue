@@ -1,3 +1,65 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+import { isPointNode, pointsSpanLength } from '@/core/geometry'
+import { clamp } from '@/core/units'
+import { useEditorContext } from '@/designer/context/editor-context'
+
+defineEmits<{
+  fit: []
+}>()
+
+const store = useEditorContext().store()
+const { commands } = useEditorContext()
+const pageLayoutMode = computed({
+  get: function () {
+    return store.view.settings.pageLayoutMode
+  },
+  set: function (value) {
+    void commands.execute(`view.pageLayout.${value}`)
+  },
+})
+
+const activePageIndex = computed(function () {
+  return store.page.activeIndex
+})
+
+const cursorPage = computed<{ x: null | number; y: null | number }>(
+  function () {
+    const cursor = store.view.cursorContent
+    const layout = store.view.getLayout(store.page.activeId)
+    if (!cursor || !layout) {
+      return { x: null, y: null }
+    }
+    return { x: cursor.x - layout.x, y: cursor.y - layout.y }
+  },
+)
+
+const selectionLabel = computed(function () {
+  const bounds = store.selection.bounds
+  if (!bounds || store.selection.nodes.length === 0) {
+    return '—'
+  }
+  if (store.selection.nodes.length === 1) {
+    const node = store.selection.nodes[0]
+    // 点驱动元素（线）：显示线长而非宽×高
+    if (isPointNode(node) && node.points && node.points.length >= 2) {
+      return `L ${pointsSpanLength(node.points).toFixed(1)}`
+    }
+    return `${node.width.toFixed(1)} × ${node.height.toFixed(1)}`
+  }
+  return `(${store.selection.nodes.length}) ${bounds.width.toFixed(0)} × ${bounds.height.toFixed(0)}`
+})
+
+function zoomIn(): void {
+  store.view.setZoom(clamp(store.view.zoom * 1.25, 0.05, 8))
+}
+
+function zoomOut(): void {
+  store.view.setZoom(clamp(store.view.zoom / 1.25, 0.05, 8))
+}
+</script>
+
 <template>
   <!-- 状态栏：左侧读数区宽度不足时裁剪（clip），右侧缩放控件始终可见 -->
   <footer
@@ -31,7 +93,8 @@
       <!-- 页面序号 -->
       <div class="flex shrink-0 items-center gap-1">
         <span>
-          页面 {{ activePageIndex + 1 }} / {{ store.document.pages.length }}
+          页面 {{ activePageIndex + 1 }} /
+          {{ store.document.data.pages.length }}
         </span>
       </div>
     </div>
@@ -42,7 +105,7 @@
       title="多页面的排列方式"
     >
       <span class="text-ink-dim/70">排列</span>
-      <select v-model="store.settings.pageLayoutMode" class="layout-select">
+      <select v-model="pageLayoutMode" class="layout-select">
         <option value="vertical">纵向</option>
         <option value="horizontal">横向</option>
         <option value="grid">网格</option>
@@ -59,9 +122,9 @@
       <button
         class="w-14 tabular-nums text-center hover:text-ink"
         title="重置为 100%"
-        @click="store.setZoom(1)"
+        @click="store.view.setZoom(1)"
       >
-        {{ Math.round(store.zoom * 100) }}%
+        {{ Math.round(store.view.zoom * 100) }}%
       </button>
       <button class="zoom-btn" title="放大（Ctrl+=）" @click="zoomIn">+</button>
       <button
@@ -74,68 +137,13 @@
       <button
         class="zoom-btn px-1.5"
         title="实际大小（Ctrl+1）"
-        @click="store.setZoom(1)"
+        @click="store.view.setZoom(1)"
       >
         1:1
       </button>
     </div>
   </footer>
 </template>
-
-<script setup lang="ts">
-import { computed } from 'vue'
-
-import { isPointNode, pointsSpanLength } from '@/core/geometry'
-import { clamp } from '@/core/units'
-import { useEditorStore } from '@/designer/stores/editor-store'
-
-defineEmits<{
-  fit: []
-}>()
-
-const store = useEditorStore()
-
-const activePageIndex = computed(() => {
-  return store.document.pages.findIndex(
-    (page) => page.id === store.activePageId,
-  )
-})
-
-const cursorPage = computed<{ x: null | number; y: null | number }>(() => {
-  const cursor = store.cursorContent
-  const layout = store.pageLayouts.find(
-    (item) => item.page.id === store.activePageId,
-  )
-  if (!cursor || !layout) {
-    return { x: null, y: null }
-  }
-  return { x: cursor.x - layout.x, y: cursor.y - layout.y }
-})
-
-const selectionLabel = computed(() => {
-  const bounds = store.selectionBounds
-  if (!bounds || store.selectedNodes.length === 0) {
-    return '—'
-  }
-  if (store.selectedNodes.length === 1) {
-    const node = store.selectedNodes[0]
-    // 点驱动元素（线）：显示线长而非宽×高
-    if (isPointNode(node) && node.points && node.points.length >= 2) {
-      return `L ${pointsSpanLength(node.points).toFixed(1)}`
-    }
-    return `${node.width.toFixed(1)} × ${node.height.toFixed(1)}`
-  }
-  return `(${store.selectedNodes.length}) ${bounds.width.toFixed(0)} × ${bounds.height.toFixed(0)}`
-})
-
-function zoomIn(): void {
-  store.setZoom(clamp(store.zoom * 1.25, 0.05, 8))
-}
-
-function zoomOut(): void {
-  store.setZoom(clamp(store.zoom / 1.25, 0.05, 8))
-}
-</script>
 
 <style scoped>
 .layout-select {

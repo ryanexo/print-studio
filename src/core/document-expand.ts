@@ -9,6 +9,7 @@
  * 输出仍是合法的 PrintDocument，因此现有 HTML / PDF 解析器无需感知数据绑定。
  */
 
+import type { RepeatLayoutCursor } from './repeat-layout'
 import type { ElementNode, PageNode, PrintDocument, RepeatGroup } from './types'
 
 import {
@@ -19,7 +20,8 @@ import {
   WarningCollector,
 } from './data-context'
 import { cloneElement, createId } from './document-model'
-import { translateNodePatch } from './geometry'
+import { translateNodePatch, unionRects } from './geometry'
+import { getRepeatColumnCount, layoutRepeatItems } from './repeat-layout'
 
 export interface ExpandResult {
   document: PrintDocument
@@ -72,15 +74,17 @@ function expandPage(
     expandGroup(drafts, group, page, staticElements, context, warnings, cursor)
   }
 
-  return drafts.map((draft, index) => ({
-    background: page.background,
-    elements: draft.elements,
-    guides: index === 0 ? page.guides : [],
-    height: page.height,
-    id: index === 0 ? page.id : createId('page'),
-    name: index === 0 ? page.name : `${page.name} · ${index + 1}`,
-    width: page.width,
-  }))
+  return drafts.map((draft, index) => {
+    return {
+      background: page.background,
+      elements: draft.elements,
+      guides: index === 0 ? page.guides : [],
+      height: page.height,
+      id: index === 0 ? page.id : createId('page'),
+      name: index === 0 ? page.name : `${page.name} · ${index + 1}`,
+      width: page.width,
+    }
+  })
 }
 
 /**
@@ -97,7 +101,7 @@ function expandGroup(
   staticElements: ElementNode[],
   context: ReturnType<typeof createDataContext>,
   warnings: WarningCollector,
-  cursor: { bottomY: number; draftIndex: number },
+  cursor: RepeatLayoutCursor,
 ): void {
   const prototypes = page.elements.filter((node) =>
     group.elementIds.includes(node.id),
@@ -114,77 +118,68 @@ function expandGroup(
     return
   }
 
-  // 区块几何（以设计时原型为准，忽略旋转对布局步进的影响）
-  const minX = Math.min(...prototypes.map((node) => node.x))
-  const minY = Math.min(...prototypes.map((node) => node.y))
-  const maxX = Math.max(...prototypes.map((node) => node.x + node.width))
-  const maxY = Math.max(...prototypes.map((node) => node.y + node.height))
-  const blockWidth = Math.max(1, maxX - minX)
-  const blockHeight = Math.max(1, maxY - minY)
-
-  const isGrid = group.direction === 'grid'
-  const gapX = Math.max(0, group.gapX)
-  const gapY = Math.max(0, group.gapY)
-  let columns = 1
-  if (isGrid) {
-    const requested = Math.max(1, Math.trunc(group.columns || 1))
-    const available = Math.floor(
-      (page.width - minX + gapX) / (blockWidth + gapX),
-    )
-    columns = Math.max(1, Math.min(requested, available))
-    if (columns < requested) {
-      warnings.add(`循环区块「${group.name}」按页宽自动调整为 ${columns} 列`)
-    }
+  const measured = unionRects(prototypes)
+  if (!measured) {
+    return
+  }
+  const bounds = {
+    ...measured,
+    height: Math.max(1, measured.height),
+    width: Math.max(1, measured.width),
+  }
+  const columns = getRepeatColumnCount(bounds, group, page.width)
+  const requested = Math.max(1, Math.trunc(group.columns || 1))
+  if (group.direction === 'grid' && columns < requested) {
+    warnings.add(`循环区块「${group.name}」按页宽自动调整为 ${columns} 列`)
   }
 
-  // 从排版游标续排：首个区块保持原型位置，后续区块从前序内容底部之下开始
-  let target = drafts[Math.min(cursor.draftIndex, drafts.length - 1)]
-  let baseOffsetY = Math.max(0, cursor.bottomY - minY)
-  let row = 0
-  let col = 0
-  for (const [index, item] of items.entries()) {
-    if (isGrid && col >= columns) {
-      col = 0
-      row += 1
+  const placements = layoutRepeatItems(bounds, group, page, items.length, {
+    ...cursor,
+    draftIndex: Math.min(cursor.draftIndex, drafts.length - 1),
+  })
+
+  let index = 0
+  for (const placement of placements) {
+    if (!drafts[placement.draftIndex]) {
+      drafts.push({
+        elements: staticElements.map((node) => {
+          return { ...node }
+        }),
+      })
     }
-    // 纵向：row 即副本序号；网格：col/row 组合定位
-    let dy = baseOffsetY + row * (blockHeight + gapY)
-    if (minY + dy + blockHeight > page.height) {
-      if (isGrid && col > 0) {
-        // 同一行放不下 → 先换行再试一次
-        col = 0
-        row += 1
-        dy = baseOffsetY + row * (blockHeight + gapY)
-      }
-      if (minY + dy + blockHeight > page.height) {
-        // 仍然放不下 → 分页：新页从块顶重新排布，静态元素（表头等）随页重复
-        drafts.push({ elements: staticElements.map((node) => ({ ...node })) })
-        target = drafts[drafts.length - 1]
-        cursor.draftIndex = drafts.length - 1
-        baseOffsetY = 0
-        row = 0
-        col = 0
-        dy = 0
-      }
-    }
-    const dx = isGrid ? col * (blockWidth + gapX) : 0
+
     const child = createChildContext(context, {
       collectionPath: group.collection,
       index,
-      item,
+      item: items[index],
     })
-    for (const prototype of prototypes) {
-      const copy = cloneElement(prototype)
-      // translateNodePatch：点驱动元素（线）副本连带平移顶点
-      Object.assign(copy, translateNodePatch(copy, dx, dy))
-      target.elements.push(resolveElementNode(copy, child, warnings))
-    }
-    cursor.bottomY = minY + dy + blockHeight
-    if (isGrid) {
-      col += 1
-    } else {
-      row += 1
-    }
+    drafts[placement.draftIndex].elements.push(
+      ...materializeGroup(
+        prototypes,
+        placement.offsetX,
+        placement.offsetY,
+        child,
+        warnings,
+      ),
+    )
+    cursor.bottomY = placement.bottomY
+    index += 1
   }
+
   cursor.draftIndex = drafts.length - 1
+}
+
+function materializeGroup(
+  prototypes: ElementNode[],
+  offsetX: number,
+  offsetY: number,
+  context: ReturnType<typeof createDataContext>,
+  warnings: WarningCollector,
+): ElementNode[] {
+  return prototypes.map((prototype) => {
+    const copy = cloneElement(prototype)
+    Object.assign(copy, translateNodePatch(copy, offsetX, offsetY))
+
+    return resolveElementNode(copy, context, warnings)
+  })
 }

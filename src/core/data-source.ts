@@ -27,15 +27,16 @@ export function inferSchemaFromValue(value: unknown): DataSourceField[] {
   }
   if (value && typeof value === 'object') {
     return Object.entries(value as Record<string, unknown>).map(
-      ([name, item]) => ({
-        children: Array.isArray(item)
-          ? inferSchemaFromValue(item)
-          : item && typeof item === 'object'
-            ? inferSchemaFromValue(item)
-            : undefined,
-        name,
-        type: describeValueType(item),
-      }),
+      ([name, item]) => {
+        return {
+          children:
+            item && typeof item === 'object'
+              ? inferSchemaFromValue(item)
+              : undefined,
+          name,
+          type: describeValueType(item),
+        }
+      },
     )
   }
   return [

@@ -1,9 +1,54 @@
+<script setup lang="ts">
+import { reactive, watch } from 'vue'
+
+import { useEditorContext } from '@/designer/context/editor-context'
+import { FALLBACK_CANVAS_COLOR } from '@/designer/ui/canvas-background'
+
+import Icon from '../../ui/icon.vue'
+import FieldColor from '../fields/field-color.vue'
+
+const store = useEditorContext().store()
+
+const form = reactive({
+  color: FALLBACK_CANVAS_COLOR,
+})
+
+/** 打开时 seed 当前色：自定义预设用自定义色，固定预设取预设色（token 色回退兜底值），便于在当前色基础上微调 */
+watch(
+  function () {
+    return store.ui.activeDialog.name
+  },
+  function (name) {
+    if (name !== 'canvas-color') {
+      return
+    }
+    if (store.view.canvasBackgroundPreset === 'custom') {
+      form.color = store.view.customCanvasColor
+      return
+    }
+    const color = store.view.canvasBackground
+    form.color = color.startsWith('var(') ? FALLBACK_CANVAS_COLOR : color
+  },
+  { immediate: true },
+)
+
+function apply(): void {
+  const color = form.color.trim()
+  if (color === '') {
+    store.ui.closeDialog()
+    return
+  }
+  store.view.setCanvasBackground('custom', color)
+  store.ui.closeDialog()
+}
+</script>
+
 <template>
   <teleport to="body">
     <div
-      v-if="store.activeDialog.name === 'canvas-color'"
+      v-if="store.ui.activeDialog.name === 'canvas-color'"
       class="fixed inset-0 z-[1050] flex items-center justify-center bg-black/60"
-      @pointerdown.self="store.closeDialog()"
+      @pointerdown.self="store.ui.closeDialog()"
     >
       <div
         class="w-[300px] rounded-[3px] border border-edge bg-panel shadow-2xl"
@@ -13,7 +58,7 @@
           <div class="flex-1"></div>
           <button
             class="text-ink-dim hover:text-ink"
-            @click="store.closeDialog()"
+            @click="store.ui.closeDialog()"
           >
             <icon name="close" class="h-4 w-4" />
           </button>
@@ -34,7 +79,9 @@
         </div>
 
         <div class="flex justify-end gap-2 border-t border-edge px-4 py-3">
-          <button class="dialog-btn" @click="store.closeDialog()">取消</button>
+          <button class="dialog-btn" @click="store.ui.closeDialog()">
+            取消
+          </button>
           <button class="dialog-btn dialog-btn-primary" @click="apply">
             确定
           </button>
@@ -43,49 +90,6 @@
     </div>
   </teleport>
 </template>
-
-<script setup lang="ts">
-import { reactive, watch } from 'vue'
-
-import { useEditorStore } from '@/designer/stores/editor-store'
-import { FALLBACK_CANVAS_COLOR } from '@/designer/ui/canvas-background'
-
-import Icon from '../../ui/icon.vue'
-import FieldColor from '../fields/field-color.vue'
-
-const store = useEditorStore()
-
-const form = reactive({
-  color: FALLBACK_CANVAS_COLOR,
-})
-
-/** 打开时 seed 当前色：自定义预设用自定义色，固定预设取预设色（token 色回退兜底值），便于在当前色基础上微调 */
-watch(
-  () => store.activeDialog.name,
-  (name) => {
-    if (name !== 'canvas-color') {
-      return
-    }
-    if (store.canvasBackgroundPreset === 'custom') {
-      form.color = store.customCanvasColor
-      return
-    }
-    const color = store.canvasBackground
-    form.color = color.startsWith('var(') ? FALLBACK_CANVAS_COLOR : color
-  },
-  { immediate: true },
-)
-
-function apply(): void {
-  const color = form.color.trim()
-  if (color === '') {
-    store.closeDialog()
-    return
-  }
-  store.setCanvasBackground('custom', color)
-  store.closeDialog()
-}
-</script>
 
 <style scoped>
 .dialog-btn {

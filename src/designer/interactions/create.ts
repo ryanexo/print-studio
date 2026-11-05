@@ -1,7 +1,7 @@
 /**
  * 创建工具交互：在页面上按下并拖拽 → 按框生成元素；
  * 单击（位移过小）→ 以默认尺寸在点击处创建。
- * 拖拽期间使用 store.draftElement 实时预览，结束时 commitDraft 转正。
+ * 拖拽期间使用 store.element.draftElement 实时预览，结束时 commitDraft 转正。
  *
  * 点驱动元素（ElementDefinition.pointBased）走「起点 → 终点」两段式：
  * 拖拽直接定义端点，单击生成默认长度的水平线。
@@ -38,12 +38,12 @@ export function beginCreateDrag(
     return
   }
   const target = event.currentTarget as HTMLElement
-  const layout = store.pageLayouts.find((item) => item.page.id === page.id)
+  const layout = store.view.getLayout(page.id)
   if (!layout) {
     return
   }
   const layoutOffset = { x: layout.x, y: layout.y }
-  const zoom = store.zoom
+  const zoom = store.view.zoom
   const start = contentMmFromClient(event.clientX, event.clientY, zoom)
   const startX = clamp(start.x - layoutOffset.x, 0, page.width)
   const startY = clamp(start.y - layoutOffset.y, 0, page.height)
@@ -53,14 +53,13 @@ export function beginCreateDrag(
   const pointCapability = definition.pointBased
   if (pointCapability) {
     const applyPointDraft = (points: Point[]) => {
-      if (!store.draftElement) {
-        store.draftElement = createElement(type)
-        store.draftPageId = page.id
+      if (!store.element.draftElement) {
+        store.element.setDraft(createElement(type), page.id)
       }
-      Object.assign(
-        store.draftElement,
-        pointsNodePatch(store.draftElement, points),
-      )
+      const draft = store.element.draftElement
+      if (draft) {
+        store.element.updateDraft(pointsNodePatch(draft, points))
+      }
     }
 
     startPointerDrag({
@@ -70,7 +69,7 @@ export function beginCreateDrag(
           const end = { x: startX + definition.defaultSize.width, y: startY }
           applyPointDraft(pointCapability.createPoints(startPoint, end))
         }
-        store.commitDraft()
+        store.element.commitDraft()
       },
       onMove(session: DragSession) {
         const current = contentMmFromClient(
@@ -102,7 +101,7 @@ export function beginCreateDrag(
 
   // ---- 定界框元素：矩形拖拽创建 ----
   const applyDraft = (x: number, y: number, width: number, height: number) => {
-    if (!store.draftElement) {
+    if (!store.element.draftElement) {
       const draft = createElement(type)
       Object.assign(draft, {
         height: round(Math.max(height, 1)),
@@ -110,11 +109,10 @@ export function beginCreateDrag(
         x: round(x),
         y: round(y),
       })
-      store.draftElement = draft
-      store.draftPageId = page.id
+      store.element.setDraft(draft, page.id)
       return
     }
-    Object.assign(store.draftElement, {
+    store.element.updateDraft({
       height: round(Math.max(height, 1)),
       width: round(Math.max(width, 1)),
       x: round(x),
@@ -124,7 +122,7 @@ export function beginCreateDrag(
 
   startPointerDrag({
     onEnd(_session, moved) {
-      if (!moved || !store.draftElement) {
+      if (!moved || !store.element.draftElement) {
         // 单击：默认尺寸，点击点为元素中心
         const width = definition.defaultSize.width
         const height = definition.defaultSize.height
@@ -135,7 +133,7 @@ export function beginCreateDrag(
           height,
         )
       }
-      store.commitDraft()
+      store.element.commitDraft()
     },
     onMove(session: DragSession) {
       const current = contentMmFromClient(

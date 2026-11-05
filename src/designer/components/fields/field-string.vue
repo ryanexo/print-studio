@@ -1,3 +1,17 @@
+<script setup lang="ts">
+defineProps<{
+  multiline?: boolean
+  placeholder?: string
+  rows?: number
+}>()
+
+defineEmits<{
+  commit: []
+}>()
+
+const model = defineModel<string>()
+</script>
+
 <template>
   <textarea
     v-if="multiline"
@@ -19,17 +33,3 @@
     @change="$emit('commit')"
   />
 </template>
-
-<script setup lang="ts">
-defineProps<{
-  multiline?: boolean
-  placeholder?: string
-  rows?: number
-}>()
-
-defineEmits<{
-  commit: []
-}>()
-
-const model = defineModel<string>()
-</script>

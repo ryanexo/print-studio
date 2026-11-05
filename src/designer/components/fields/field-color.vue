@@ -1,3 +1,35 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+defineProps<{
+  allowNone?: boolean
+}>()
+
+const emit = defineEmits<{
+  commit: []
+}>()
+
+const model = defineModel<string>()
+
+const isNone = computed(function () {
+  const value = model.value?.trim().toLowerCase()
+  return !value || value === 'transparent' || value === 'none'
+})
+
+const swatchValue = computed(function () {
+  const value = model.value
+  return typeof value === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(value)
+    ? value
+    : '#ffffff'
+})
+
+function setNone(): void {
+  model.value = 'transparent'
+  // 点「无颜色」是明确的编辑动作：与色板 / 文本输入一样提交历史
+  emit('commit')
+}
+</script>
+
 <template>
   <div class="flex items-center gap-1">
     <input
@@ -26,35 +58,3 @@
     </button>
   </div>
 </template>
-
-<script setup lang="ts">
-import { computed } from 'vue'
-
-defineProps<{
-  allowNone?: boolean
-}>()
-
-const emit = defineEmits<{
-  commit: []
-}>()
-
-const model = defineModel<string>()
-
-const isNone = computed(() => {
-  const value = model.value?.trim().toLowerCase()
-  return !value || value === 'transparent' || value === 'none'
-})
-
-const swatchValue = computed(() => {
-  const value = model.value
-  return typeof value === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(value)
-    ? value
-    : '#ffffff'
-})
-
-function setNone(): void {
-  model.value = 'transparent'
-  // 点「无颜色」是明确的编辑动作：与色板 / 文本输入一样提交历史
-  emit('commit')
-}
-</script>

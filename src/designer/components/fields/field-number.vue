@@ -1,3 +1,18 @@
+<script setup lang="ts">
+defineProps<{
+  max?: number
+  min?: number
+  step?: number
+  unit?: string
+}>()
+
+defineEmits<{
+  commit: []
+}>()
+
+const model = defineModel<number>()
+</script>
+
 <template>
   <div class="flex items-center gap-1">
     <input
@@ -14,18 +29,3 @@
     </span>
   </div>
 </template>
-
-<script setup lang="ts">
-defineProps<{
-  max?: number
-  min?: number
-  step?: number
-  unit?: string
-}>()
-
-defineEmits<{
-  commit: []
-}>()
-
-const model = defineModel<number>()
-</script>

@@ -1,7 +1,3 @@
-<template>
-  <div :style="styleObject">{{ text }}</div>
-</template>
-
 <script setup lang="ts">
 import { computed } from 'vue'
 
@@ -16,12 +12,16 @@ const props = defineProps<{
   pxPerMm: number
 }>()
 
-const text = computed(() => {
+const text = computed(function () {
   const value = props.node.props.text
   return typeof value === 'string' ? value : ''
 })
 
-const styleObject = computed(() => {
+const styleObject = computed(function () {
   return buildTextStyle(props.node.props as unknown as TextProps, props.pxPerMm)
 })
 </script>
+
+<template>
+  <div :style="styleObject">{{ text }}</div>
+</template>

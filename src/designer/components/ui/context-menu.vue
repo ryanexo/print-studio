@@ -1,14 +1,81 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+
+import type { MenuItemAction } from '@/designer/ui/menu-types'
+
+import { useEditorContext } from '@/designer/context/editor-context'
+
+import Icon from '../../ui/icon.vue'
+
+const store = useEditorContext().store()
+const VIEWPORT_MARGIN = 8
+const menuRef = ref<HTMLElement | null>(null)
+
+const position = computed(function () {
+  const menuWidth = 200
+  const menuHeight = store.ui.contextMenu.items.length * 30 + 10
+  let x = store.ui.contextMenu.x
+  let y = store.ui.contextMenu.y
+  if (x + menuWidth > window.innerWidth) {
+    x = window.innerWidth - menuWidth - VIEWPORT_MARGIN
+  }
+  if (y + menuHeight > window.innerHeight) {
+    y = window.innerHeight - menuHeight - VIEWPORT_MARGIN
+  }
+  return { x: Math.max(VIEWPORT_MARGIN, x), y: Math.max(VIEWPORT_MARGIN, y) }
+})
+
+function onItemClick(item: MenuItemAction): void {
+  if (item.disabled) {
+    return
+  }
+  store.ui.closeContextMenu()
+  item.action()
+}
+
+function onGlobalPointerDown(event: PointerEvent): void {
+  // 菜单内部的按下不关闭菜单。此监听是 capture 阶段，先于菜单的 @pointerdown.stop
+  // 执行，若不过滤，菜单项会在随后的 click 派发前随 v-if 一起被移除，点击永远无效
+  const menu = menuRef.value
+  if (menu && event.target instanceof Node && menu.contains(event.target)) {
+    return
+  }
+  if (store.ui.contextMenu.open) {
+    store.ui.closeContextMenu()
+  }
+}
+
+function onGlobalKeyDown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && store.ui.contextMenu.open) {
+    store.ui.closeContextMenu()
+  }
+}
+
+onMounted(function () {
+  window.addEventListener('pointerdown', onGlobalPointerDown, true)
+  window.addEventListener('keydown', onGlobalKeyDown)
+})
+
+onBeforeUnmount(function () {
+  window.removeEventListener('pointerdown', onGlobalPointerDown, true)
+  window.removeEventListener('keydown', onGlobalKeyDown)
+})
+</script>
+
 <template>
   <teleport to="body">
     <div
-      v-if="store.contextMenu.open"
+      v-if="store.ui.contextMenu.open"
       ref="menuRef"
       class="fixed z-[1000] min-w-[180px] rounded-[3px] border border-edge bg-panel-2 py-1 shadow-2xl"
       :style="{ left: `${position.x}px`, top: `${position.y}px` }"
       @pointerdown.stop
       @contextmenu.prevent
     >
-      <template v-for="(item, index) in store.contextMenu.items" :key="index">
+      <template
+        v-for="(item, index) in store.ui.contextMenu.items"
+        :key="index"
+      >
         <div v-if="item.type === 'divider'" class="my-1 h-px bg-edge"></div>
         <button
           v-else
@@ -43,67 +110,3 @@
     </div>
   </teleport>
 </template>
-
-<script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-
-import type { MenuItemAction } from '@/designer/ui/menu-types'
-
-import { useEditorStore } from '@/designer/stores/editor-store'
-
-import Icon from '../../ui/icon.vue'
-
-const store = useEditorStore()
-const VIEWPORT_MARGIN = 8
-const menuRef = ref<HTMLElement | null>(null)
-
-const position = computed(() => {
-  const menuWidth = 200
-  const menuHeight = store.contextMenu.items.length * 30 + 10
-  let x = store.contextMenu.x
-  let y = store.contextMenu.y
-  if (x + menuWidth > window.innerWidth) {
-    x = window.innerWidth - menuWidth - VIEWPORT_MARGIN
-  }
-  if (y + menuHeight > window.innerHeight) {
-    y = window.innerHeight - menuHeight - VIEWPORT_MARGIN
-  }
-  return { x: Math.max(VIEWPORT_MARGIN, x), y: Math.max(VIEWPORT_MARGIN, y) }
-})
-
-function onItemClick(item: MenuItemAction): void {
-  if (item.disabled) {
-    return
-  }
-  store.closeContextMenu()
-  item.action()
-}
-
-function onGlobalPointerDown(event: PointerEvent): void {
-  // 菜单内部的按下不关闭菜单。此监听是 capture 阶段，先于菜单的 @pointerdown.stop
-  // 执行，若不过滤，菜单项会在随后的 click 派发前随 v-if 一起被移除，点击永远无效
-  const menu = menuRef.value
-  if (menu && event.target instanceof Node && menu.contains(event.target)) {
-    return
-  }
-  if (store.contextMenu.open) {
-    store.closeContextMenu()
-  }
-}
-
-function onGlobalKeyDown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && store.contextMenu.open) {
-    store.closeContextMenu()
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('pointerdown', onGlobalPointerDown, true)
-  window.addEventListener('keydown', onGlobalKeyDown)
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('pointerdown', onGlobalPointerDown, true)
-  window.removeEventListener('keydown', onGlobalKeyDown)
-})
-</script>

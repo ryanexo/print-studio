@@ -343,10 +343,12 @@ export function createSFormStateStore(
       (field) => !config.isHidden(field),
     )
     const results = await Promise.all(
-      runnableFields.map(async (field) => ({
-        field,
-        messages: await runValidation(field, 'all', persist),
-      })),
+      runnableFields.map(async (field) => {
+        return {
+          field,
+          messages: await runValidation(field, 'all', persist),
+        }
+      }),
     )
 
     // 按 schema 顺序重建结果：异步完成顺序不定，首个错误字段的定位依赖此顺序

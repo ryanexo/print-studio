@@ -1,21 +1,21 @@
 import { silentExceptionRule } from './rules/silent-exception'
 
 export interface ErrorContext {
-  source: string
   info?: string
   metadata?: Readonly<Record<string, unknown>>
+  source: string
 }
 
 export interface ErrorEvent {
-  error: unknown
   context: ErrorContext
+  error: unknown
 }
 
 export interface ErrorDecision {
-  handled: boolean
-  report?: boolean
   code?: string
   data?: unknown
+  handled: boolean
+  report?: boolean
 }
 
 export interface ErrorResult extends ErrorDecision {
@@ -23,20 +23,20 @@ export interface ErrorResult extends ErrorDecision {
 }
 
 export interface ErrorRule {
-  match(event: ErrorEvent): boolean
   handle(event: ErrorEvent): ErrorDecision | Promise<ErrorDecision>
+  match(event: ErrorEvent): boolean
 }
 
 export interface ErrorRuntimeOptions {
-  rules?: readonly ErrorRule[]
   defaultRules?: boolean
-  report?(event: ErrorEvent, decision: ErrorDecision): void | Promise<void>
-  onFailure?(failure: unknown, event: ErrorEvent): void | Promise<void>
+  onFailure?(failure: unknown, event: ErrorEvent): Promise<void> | void
+  report?(event: ErrorEvent, decision: ErrorDecision): Promise<void> | void
+  rules?: readonly ErrorRule[]
 }
 
 export interface ErrorRuntime {
-  capture(error: unknown, context?: ErrorContext): Promise<ErrorResult>
   addRule(rule: ErrorRule, options?: { prepend?: boolean }): () => void
+  capture(error: unknown, context?: ErrorContext): Promise<ErrorResult>
 }
 
 export function createErrorRuntime(
@@ -100,7 +100,7 @@ export function createErrorRuntime(
     error: unknown,
     context: ErrorContext = { source: 'manual' },
   ): Promise<ErrorResult> {
-    const event: ErrorEvent = { error, context }
+    const event: ErrorEvent = { context, error }
     const isObject =
       (typeof error === 'object' && error !== null) ||
       typeof error === 'function'
@@ -147,5 +147,5 @@ export function createErrorRuntime(
     }
   }
 
-  return { capture, addRule }
+  return { addRule, capture }
 }

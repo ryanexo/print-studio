@@ -1,3 +1,83 @@
+<script setup lang="ts">
+import { computed, reactive } from 'vue'
+
+import type { DataSourceField, SchemaFieldType } from '@/core/types'
+
+import Icon from '../../ui/icon.vue'
+
+const props = defineProps<{
+  /** 数组子字段路径是否插入 [0]（绝对取值）；false = 相对路径（循环上下文内取值） */
+  arrayIndexing?: boolean
+  fields: DataSourceField[]
+  /** 路径前缀（父级路径），根级传空串 */
+  pathPrefix?: string
+  /** 当前选中的路径（高亮） */
+  selected?: string
+  /** 透明根数组：schema 根部仅有一个数组字段时，其绑定路径 = 数据源键本身 */
+  transparentRootArray?: boolean
+}>()
+
+const emit = defineEmits<{
+  select: [path: string, field: DataSourceField]
+}>()
+
+const TYPE_LABELS: Record<SchemaFieldType, string> = {
+  array: '数组',
+  boolean: '布尔',
+  date: '日期',
+  number: '数值',
+  object: '对象',
+  string: '文本',
+}
+
+const expanded = reactive(new Set<string>())
+
+interface TreeNode {
+  field: DataSourceField
+  path: string
+}
+
+const nodes = computed<TreeNode[]>(function () {
+  const prefix = props.pathPrefix ?? ''
+  return props.fields.map(function (field) {
+    let path = prefix
+    if (!isTransparentRoot(field)) {
+      path = prefix ? `${prefix}.${field.name}` : field.name
+    }
+    return { field, path }
+  })
+})
+
+/** 根部透明数组：路径即数据源键（input.items 直接就是数组） */
+function isTransparentRoot(field: DataSourceField): boolean {
+  return props.transparentRootArray === true && field.type === 'array'
+}
+
+function toggle(path: string): void {
+  if (expanded.has(path)) {
+    expanded.delete(path)
+  } else {
+    expanded.add(path)
+  }
+}
+
+/** 数组子字段的前缀：绝对模式插入 [0]，相对模式保持同级（用于列绑定 / 循环内取值） */
+function childPrefix(node: TreeNode): string {
+  if (node.field.type !== 'array') {
+    return node.path
+  }
+  return props.arrayIndexing === false ? '' : `${node.path}[0]`
+}
+
+/** 有子字段先展开/收起；点击始终上报，由父级（选择器）裁决是否可选并给出反馈 */
+function onClick(node: TreeNode): void {
+  if (node.field.children?.length) {
+    toggle(node.path)
+  }
+  emit('select', node.path, node.field)
+}
+</script>
+
 <template>
   <ul class="m-0 flex list-none flex-col gap-px p-0">
     <li v-for="node in nodes" :key="node.path">
@@ -48,84 +128,3 @@
     </li>
   </ul>
 </template>
-
-<script setup lang="ts">
-import { computed, reactive } from 'vue'
-
-import type { DataSourceField, SchemaFieldType } from '@/core/types'
-
-import Icon from '../../ui/icon.vue'
-
-const props = defineProps<{
-  /** 数组子字段路径是否插入 [0]（绝对取值）；false = 相对路径（循环上下文内取值） */
-  arrayIndexing?: boolean
-  fields: DataSourceField[]
-  /** 路径前缀（父级路径），根级传空串 */
-  pathPrefix?: string
-  /** 当前选中的路径（高亮） */
-  selected?: string
-  /** 透明根数组：schema 根部仅有一个数组字段时，其绑定路径 = 数据源键本身 */
-  transparentRootArray?: boolean
-}>()
-
-const emit = defineEmits<{
-  select: [path: string, field: DataSourceField]
-}>()
-
-const TYPE_LABELS: Record<SchemaFieldType, string> = {
-  array: '数组',
-  boolean: '布尔',
-  date: '日期',
-  number: '数值',
-  object: '对象',
-  string: '文本',
-}
-
-const expanded = reactive(new Set<string>())
-
-interface TreeNode {
-  field: DataSourceField
-  path: string
-}
-
-const nodes = computed<TreeNode[]>(() => {
-  const prefix = props.pathPrefix ?? ''
-  return props.fields.map((field) => ({
-    field,
-    path: isTransparentRoot(field)
-      ? prefix
-      : prefix
-        ? `${prefix}.${field.name}`
-        : field.name,
-  }))
-})
-
-/** 根部透明数组：路径即数据源键（input.items 直接就是数组） */
-function isTransparentRoot(field: DataSourceField): boolean {
-  return props.transparentRootArray === true && field.type === 'array'
-}
-
-function toggle(path: string): void {
-  if (expanded.has(path)) {
-    expanded.delete(path)
-  } else {
-    expanded.add(path)
-  }
-}
-
-/** 数组子字段的前缀：绝对模式插入 [0]，相对模式保持同级（用于列绑定 / 循环内取值） */
-function childPrefix(node: TreeNode): string {
-  if (node.field.type !== 'array') {
-    return node.path
-  }
-  return props.arrayIndexing === false ? '' : `${node.path}[0]`
-}
-
-/** 有子字段先展开/收起；点击始终上报，由父级（选择器）裁决是否可选并给出反馈 */
-function onClick(node: TreeNode): void {
-  if (node.field.children?.length) {
-    toggle(node.path)
-  }
-  emit('select', node.path, node.field)
-}
-</script>

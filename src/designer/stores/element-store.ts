@@ -1,0 +1,504 @@
+import { defineStore } from 'pinia'
+import { computed, ref, toRefs } from 'vue'
+
+import type { ElementNode, PageNode } from '@/core/types'
+
+import {
+  cloneElement,
+  createElement,
+  createId,
+  findElement,
+} from '@/core/document-model'
+import { rotatedAabb, translateNodePatch, unionRects } from '@/core/geometry'
+import { clamp } from '@/core/units'
+
+import type { createDocumentStore } from './document-store'
+import type { createHistoryStore } from './history-store'
+import type { createPageStore } from './page-store'
+import type { createSelectionStore } from './selection-store'
+import type { AlignMode, ElementQueryOptions, MutationOptions } from './types'
+import type { createUiStore } from './ui-store'
+
+export function createElementStore(deps: {
+  document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
+  history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
+  page: Pick<ReturnType<typeof createPageStore>, 'active' | 'get'>
+  selection: Pick<
+    ReturnType<typeof createSelectionStore>,
+    'ids' | 'nodes' | 'set' | 'setEditingId' | 'unlockedNodes'
+  >
+  ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
+}) {
+  return defineStore('editor-element', ({ action }) => {
+    const { data: document } = toRefs(deps.document)
+    const { active: activePage } = toRefs(deps.page)
+    const pushHistory = deps.history.commit
+    const { ids: selectionIds, nodes: selectedNodes } = toRefs(deps.selection)
+    const toast = deps.ui.toast
+
+    const draftElement = ref<ElementNode | null>(null)
+
+    const draftPageId = ref('')
+
+    function setDraft(node: ElementNode, pageId: string): void {
+      draftElement.value = node
+      draftPageId.value = pageId
+    }
+
+    function updateDraft(patch: Partial<ElementNode>): void {
+      if (draftElement.value) {
+        Object.assign(draftElement.value, patch)
+      }
+    }
+
+    const cancelDraft = action(function cancelDraft(): void {
+      draftElement.value = null
+      draftPageId.value = ''
+    }, 'cancelDraft')
+
+    function getNodeById(
+      id: string,
+    ): null | { index: number; node: ElementNode; page: PageNode } {
+      return findElement(document.value, id)
+    }
+
+    function getNode(id: string): ElementNode | undefined {
+      return getNodeById(id)?.node
+    }
+
+    function getMany(ids: string[]): ElementNode[] {
+      return ids
+        .map((id) => getNode(id))
+        .filter((node): node is ElementNode => node !== undefined)
+    }
+
+    function getByPage(
+      pageId: string,
+      options: ElementQueryOptions = {},
+    ): ElementNode[] {
+      const nodes = deps.page.get(pageId)?.elements ?? []
+      return nodes.filter((node) => {
+        return (
+          (options.visible === undefined || node.visible === options.visible) &&
+          (options.locked === undefined || node.locked === options.locked)
+        )
+      })
+    }
+
+    const addElement = action(function addElement(
+      type: string,
+      overrides: Partial<ElementNode> = {},
+      pageId?: string,
+    ): ElementNode | null {
+      const page =
+        (pageId ? deps.page.get(pageId) : activePage.value) ?? activePage.value
+      if (!page) {
+        return null
+      }
+      const node = createElement(type, overrides)
+      page.elements.push(node)
+      pushHistory()
+      return node
+    }, 'add')
+
+    const commitDraft = action(function commitDraft(): ElementNode | null {
+      const draft = draftElement.value
+      if (!draft || !draftPageId.value) {
+        draftElement.value = null
+        draftPageId.value = ''
+        return null
+      }
+      const page = deps.page.get(draftPageId.value)
+      draftElement.value = null
+      draftPageId.value = ''
+      if (!page) {
+        return null
+      }
+      page.elements.push(draft)
+      deps.selection.set([draft.id])
+      pushHistory()
+      return draft
+    }, 'commitDraft')
+
+    const updateNode = action(function updateNode(
+      id: string,
+      patch: Partial<ElementNode>,
+      options: MutationOptions = {},
+    ): void {
+      const found = getNodeById(id)
+      if (!found || found.node.locked) {
+        return
+      }
+      Object.assign(found.node, patch)
+      if (!options.transient) {
+        pushHistory()
+      }
+    }, 'update')
+
+    const updateProps = action(function updateProps(
+      id: string,
+      patch: Record<string, unknown>,
+      options: MutationOptions = {},
+    ): void {
+      const found = getNodeById(id)
+      if (!found || found.node.locked) {
+        return
+      }
+      found.node.props = { ...found.node.props, ...patch }
+      if (!options.transient) {
+        pushHistory()
+      }
+    }, 'updateProps')
+
+    const removeIds = action(function removeIds(ids: string[]): void {
+      if (ids.length === 0) {
+        return
+      }
+      const idSet = new Set(ids)
+      for (const page of document.value.pages) {
+        page.elements = page.elements.filter((node) => !idSet.has(node.id))
+      }
+      // 从循环区块中剔除被删元素，区块成员为空时一并移除
+      if (document.value.repeatGroups?.length) {
+        document.value.repeatGroups = document.value.repeatGroups
+          .map((group) => {
+            return {
+              ...group,
+              elementIds: group.elementIds.filter((id) => !idSet.has(id)),
+            }
+          })
+          .filter((group) => group.elementIds.length > 0)
+      }
+      deps.selection.set(selectionIds.value.filter((id) => !idSet.has(id)))
+      deps.selection.setEditingId(null)
+      pushHistory()
+    }, 'removeIds')
+
+    const removeSelection = action(function removeSelection(): void {
+      removeIds(
+        selectionIds.value.filter((id) => {
+          const found = getNodeById(id)
+          return found ? !found.node.locked : false
+        }),
+      )
+    }, 'removeSelected')
+
+    const duplicateNodes = action(function duplicateNodes(ids: string[]): void {
+      const created: string[] = []
+      for (const id of ids) {
+        const found = getNodeById(id)
+        if (!found) {
+          continue
+        }
+        const clone = cloneElement(found.node)
+        clone.id = createId('el')
+        clone.name = `${found.node.name} 副本`
+        Object.assign(clone, translateNodePatch(clone, 3, 3))
+        found.page.elements.push(clone)
+        created.push(clone.id)
+      }
+      if (created.length > 0) {
+        deps.selection.set(created)
+        pushHistory()
+      }
+    }, 'duplicate')
+
+    const nudgeSelection = action(function nudgeSelection(
+      dx: number,
+      dy: number,
+    ): void {
+      const nodes = deps.selection.unlockedNodes
+      if (nodes.length === 0) {
+        return
+      }
+      for (const node of nodes) {
+        // translateNodePatch：点驱动元素（线）连带平移顶点
+        Object.assign(node, translateNodePatch(node, dx, dy))
+      }
+      // 同一选区的连按合并为一步历史，避免灌满撤销栈
+      pushHistory({
+        coalesce: `nudge:${nodes.map((node) => node.id).join(',')}`,
+      })
+    }, 'nudge')
+
+    const moveElementByDisplayIndex = action(function moveElementByDisplayIndex(
+      pageId: string,
+      nodeId: string,
+      targetDisplayIndex: number,
+    ): void {
+      const page = deps.page.get(pageId)
+      if (!page) {
+        return
+      }
+      const fromElementsIndex = page.elements.findIndex(
+        (node) => node.id === nodeId,
+      )
+      if (fromElementsIndex < 0) {
+        return
+      }
+      const display = [...page.elements].reverse()
+      const fromDisplay = display.findIndex((node) => node.id === nodeId)
+      const [node] = display.splice(fromDisplay, 1)
+      let insertAt = targetDisplayIndex
+      if (fromDisplay < insertAt) {
+        insertAt -= 1
+      }
+      display.splice(clamp(insertAt, 0, display.length), 0, node)
+      page.elements = display.reverse()
+      pushHistory()
+    }, 'moveByDisplayIndex')
+
+    const reorderSelection = action(function reorderSelection(
+      offset: number,
+    ): void {
+      const first = selectedNodes.value[0]
+      const found = first ? getNodeById(first.id) : null
+      if (!found) {
+        return
+      }
+      for (const node of [...selectedNodes.value].reverse()) {
+        const location = getNodeById(node.id)
+        if (!location) {
+          continue
+        }
+        const target = clamp(
+          location.index + offset,
+          0,
+          location.page.elements.length - 1,
+        )
+        moveElementToSilent(location.page.id, node.id, target)
+      }
+      pushHistory()
+    }, 'reorder')
+
+    const sendSelectionTo = action(function sendSelectionTo(
+      edge: 'back' | 'front',
+    ): void {
+      const found = selectedNodes.value[0]
+        ? getNodeById(selectedNodes.value[0].id)
+        : null
+      if (!found) {
+        return
+      }
+      const ordered =
+        edge === 'front'
+          ? [...selectedNodes.value].reverse()
+          : [...selectedNodes.value]
+      for (const node of ordered) {
+        const location = getNodeById(node.id)
+        if (!location) {
+          continue
+        }
+        moveElementToSilent(
+          location.page.id,
+          node.id,
+          edge === 'front' ? location.page.elements.length - 1 : 0,
+        )
+      }
+      pushHistory()
+    }, 'sendTo')
+
+    function moveElementToSilent(
+      pageId: string,
+      nodeId: string,
+      toIndex: number,
+    ): void {
+      const page = deps.page.get(pageId)
+      if (!page) {
+        return
+      }
+      const from = page.elements.findIndex((node) => node.id === nodeId)
+      if (from < 0) {
+        return
+      }
+      const [node] = page.elements.splice(from, 1)
+      page.elements.splice(clamp(toIndex, 0, page.elements.length), 0, node)
+    }
+
+    const toggleNodeFlag = action(function toggleNodeFlag(
+      id: string,
+      flag: 'locked' | 'visible',
+    ): void {
+      const found = getNodeById(id)
+      if (!found) {
+        return
+      }
+      // 锁定仅约束画布交互（移动 / 缩放等按 locked 过滤），不影响选中状态：
+      // 图层面板与选区展示均允许锁定元素保持选中
+      found.node[flag] = !found.node[flag]
+      pushHistory()
+    }, 'toggleFlag')
+
+    const renameElement = action(function renameElement(
+      id: string,
+      name: string,
+    ): void {
+      const found = getNodeById(id)
+      if (!found || !name.trim()) {
+        return
+      }
+      found.node.name = name.trim()
+      pushHistory()
+    }, 'rename')
+
+    const alignSelection = action(function alignSelection(
+      mode: AlignMode,
+    ): void {
+      const nodes = deps.selection.unlockedNodes
+      if (nodes.length === 0) {
+        return
+      }
+      const page = getNodeById(nodes[0].id)?.page
+      if (!page) {
+        return
+      }
+      const bounds = unionRects(
+        nodes.map((node) =>
+          rotatedAabb(
+            { height: node.height, width: node.width, x: node.x, y: node.y },
+            node.rotation,
+          ),
+        ),
+      )
+      if (!bounds) {
+        return
+      }
+      const usePage = nodes.length === 1
+      const targetLeft = usePage ? 0 : bounds.x
+      const targetRight = usePage ? page.width : bounds.x + bounds.width
+      const targetTop = usePage ? 0 : bounds.y
+      const targetBottom = usePage ? page.height : bounds.y + bounds.height
+
+      for (const node of nodes) {
+        const aabb = rotatedAabb(
+          { height: node.height, width: node.width, x: node.x, y: node.y },
+          node.rotation,
+        )
+        // 平移量入补丁助手：点驱动元素（线）连带平移顶点
+        if (mode === 'left') {
+          Object.assign(node, translateNodePatch(node, targetLeft - aabb.x, 0))
+        } else if (mode === 'hcenter') {
+          Object.assign(
+            node,
+            translateNodePatch(
+              node,
+              (targetLeft + targetRight) / 2 - (aabb.x + aabb.width / 2),
+              0,
+            ),
+          )
+        } else if (mode === 'right') {
+          Object.assign(
+            node,
+            translateNodePatch(node, targetRight - (aabb.x + aabb.width), 0),
+          )
+        } else if (mode === 'top') {
+          Object.assign(node, translateNodePatch(node, 0, targetTop - aabb.y))
+        } else if (mode === 'vcenter') {
+          Object.assign(
+            node,
+            translateNodePatch(
+              node,
+              0,
+              (targetTop + targetBottom) / 2 - (aabb.y + aabb.height / 2),
+            ),
+          )
+        } else if (mode === 'bottom') {
+          Object.assign(
+            node,
+            translateNodePatch(node, 0, targetBottom - (aabb.y + aabb.height)),
+          )
+        }
+      }
+      pushHistory()
+    }, 'align')
+
+    const distributeSelection = action(function distributeSelection(
+      axis: 'h' | 'v',
+    ): void {
+      const nodes = deps.selection.unlockedNodes
+      if (nodes.length < 3) {
+        toast('至少选择 3 个元素才能分布')
+        return
+      }
+      const page = getNodeById(nodes[0].id)?.page
+      if (!page) {
+        return
+      }
+      const boxes = nodes.map((node) => {
+        return {
+          aabb: rotatedAabb(
+            { height: node.height, width: node.width, x: node.x, y: node.y },
+            node.rotation,
+          ),
+          node,
+        }
+      })
+      const key = axis === 'h' ? 'x' : 'y'
+      boxes.sort((a, b) => a.aabb[key] - b.aabb[key])
+      const first = boxes[0]
+      const last = boxes[boxes.length - 1]
+      const firstCenter =
+        axis === 'h'
+          ? first.aabb.x + first.aabb.width / 2
+          : first.aabb.y + first.aabb.height / 2
+      const lastCenter =
+        axis === 'h'
+          ? last.aabb.x + last.aabb.width / 2
+          : last.aabb.y + last.aabb.height / 2
+      const step = (lastCenter - firstCenter) / (boxes.length - 1)
+      for (const [index, box] of boxes.entries()) {
+        if (index === 0 || index === boxes.length - 1) {
+          continue
+        }
+        const targetCenter = firstCenter + step * index
+        // 平移量入补丁助手：点驱动元素（线）连带平移顶点
+        if (axis === 'h') {
+          Object.assign(
+            box.node,
+            translateNodePatch(
+              box.node,
+              targetCenter - (box.aabb.x + box.aabb.width / 2),
+              0,
+            ),
+          )
+        } else {
+          Object.assign(
+            box.node,
+            translateNodePatch(
+              box.node,
+              0,
+              targetCenter - (box.aabb.y + box.aabb.height / 2),
+            ),
+          )
+        }
+      }
+      pushHistory()
+    }, 'distribute')
+    return {
+      add: addElement,
+      align: alignSelection,
+      cancelDraft,
+      commitDraft,
+      distribute: distributeSelection,
+      draftElement,
+      draftPageId,
+      duplicate: duplicateNodes,
+      find: computed(() => getNodeById),
+      get: computed(() => getNode),
+      getByPage: computed(() => getByPage),
+      getMany: computed(() => getMany),
+      moveByDisplayIndex: moveElementByDisplayIndex,
+      nudge: nudgeSelection,
+      removeIds,
+      removeSelected: removeSelection,
+      rename: renameElement,
+      reorder: reorderSelection,
+      sendTo: sendSelectionTo,
+      setDraft,
+      toggleFlag: toggleNodeFlag,
+      update: updateNode,
+      updateDraft,
+      updateProps,
+    }
+  })()
+}

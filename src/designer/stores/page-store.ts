@@ -1,0 +1,142 @@
+import { defineStore } from 'pinia'
+import { computed, ref, toRefs } from 'vue'
+
+import type { PageNode } from '@/core/types'
+
+import { cloneElement, createId, createPage } from '@/core/document-model'
+
+import type { createDocumentStore } from './document-store'
+import type { createHistoryStore } from './history-store'
+import type { createUiStore } from './ui-store'
+
+export function createPageStore(deps: {
+  document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
+  history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
+  ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
+}) {
+  return defineStore('editor-page', () => {
+    const { data: document } = toRefs(deps.document)
+    const pushHistory = deps.history.commit
+    const toast = deps.ui.toast
+
+    const activePageId = ref('')
+
+    const list = computed(() => document.value.pages)
+    const canRemove = computed(() => list.value.length > 1)
+    const activeIndex = computed(() => getPageIndex(activePageId.value))
+
+    function getPage(id: string): PageNode | undefined {
+      return list.value.find((page) => page.id === id)
+    }
+
+    function getPageIndex(id: string): number {
+      return list.value.findIndex((page) => page.id === id)
+    }
+
+    const activePage = computed<PageNode>(() => {
+      return getPage(activePageId.value) ?? document.value.pages[0]
+    })
+
+    function setActivePage(id: string): void {
+      activePageId.value = id
+    }
+
+    function addPage(
+      width: number,
+      height: number,
+      name?: string,
+      overrides: Partial<
+        Pick<PageNode, 'background' | 'height' | 'name' | 'width'>
+      > = {},
+    ): void {
+      const page = createPage(
+        width,
+        height,
+        name ?? `页面 ${document.value.pages.length + 1}`,
+        overrides,
+      )
+      document.value.pages.push(page)
+      activePageId.value = page.id
+      pushHistory()
+    }
+
+    function copyPage(pageId: string): void {
+      const index = getPageIndex(pageId)
+      if (index < 0) {
+        return
+      }
+      const source = document.value.pages[index]
+      const clone: PageNode = {
+        background: source.background,
+        elements: source.elements.map((node) => {
+          return {
+            ...cloneElement(node),
+            id: createId('el'),
+          }
+        }),
+        guides: source.guides.map((guide) => {
+          return {
+            ...guide,
+            id: createId('guide'),
+          }
+        }),
+        height: source.height,
+        id: createId('page'),
+        name: `${source.name} 副本`,
+        width: source.width,
+      }
+      document.value.pages.splice(index + 1, 0, clone)
+      activePageId.value = clone.id
+      pushHistory()
+    }
+
+    function removePage(pageId: string): void {
+      if (!canRemove.value) {
+        toast('至少保留一个页面')
+        return
+      }
+      const index = getPageIndex(pageId)
+      if (index < 0) {
+        return
+      }
+      document.value.pages.splice(index, 1)
+      if (activePageId.value === pageId) {
+        activePageId.value = document.value.pages[Math.max(0, index - 1)].id
+      }
+      pushHistory()
+    }
+
+    function updatePage(
+      pageId: string,
+      patch: Partial<
+        Pick<PageNode, 'background' | 'height' | 'name' | 'width'>
+      >,
+    ): void {
+      const page = getPage(pageId)
+      if (!page) {
+        return
+      }
+      Object.assign(page, patch)
+      pushHistory()
+    }
+    return {
+      active: activePage,
+      activeId: activePageId,
+      activeIndex,
+      add: addPage,
+      canRemove,
+      copy: copyPage,
+      get: computed(() => getPage),
+      getIndex: computed(() => getPageIndex),
+      has: computed(() => {
+        return function has(id: string): boolean {
+          return getPage(id) !== undefined
+        }
+      }),
+      list,
+      remove: removePage,
+      setActive: setActivePage,
+      update: updatePage,
+    }
+  })()
+}

@@ -1,9 +1,85 @@
+<script setup lang="ts">
+import { computed, reactive, watch } from 'vue'
+
+import type { Guide } from '@/core/types'
+
+import { useEditorContext } from '@/designer/context/editor-context'
+
+import Icon from '../../ui/icon.vue'
+
+const store = useEditorContext().store()
+
+const form = reactive({
+  orientation: 'horizontal' as Guide['orientation'],
+  position: 0,
+})
+
+const editingGuide = computed(function () {
+  const { guideId, pageId } = store.ui.activeDialog
+  if (!guideId || !pageId) {
+    return null
+  }
+  return store.guide.get(pageId, guideId) ?? null
+})
+
+/** 目标页面（编辑模式取参考线所在页，新建模式取对话框指定的活动页） */
+const targetPage = computed(function () {
+  return store.page.get(store.ui.activeDialog.pageId ?? '') ?? store.page.active
+})
+
+const maxExtent = computed(function () {
+  const page = targetPage.value
+  if (!page) {
+    return 0
+  }
+  return form.orientation === 'horizontal' ? page.height : page.width
+})
+
+watch(
+  function () {
+    return store.ui.activeDialog.name
+  },
+  function (name) {
+    if (name !== 'guide') {
+      return
+    }
+    const guide = editingGuide.value
+    if (guide) {
+      form.orientation = guide.orientation
+      form.position = guide.position
+    } else {
+      form.orientation = 'horizontal'
+      // 默认放在页面中部（0.5mm 对齐）
+      form.position = Math.round((maxExtent.value / 2) * 2) / 2
+    }
+  },
+  { immediate: true },
+)
+
+function apply(): void {
+  const page = targetPage.value
+  if (!page) {
+    store.ui.closeDialog()
+    return
+  }
+  const extent = form.orientation === 'horizontal' ? page.height : page.width
+  const position = Math.min(extent, Math.max(0, Number(form.position) || 0))
+  const guide = editingGuide.value
+  if (guide) {
+    store.guide.move(page.id, guide.id, position)
+  } else {
+    store.guide.add(page.id, form.orientation, position)
+  }
+  store.ui.closeDialog()
+}
+</script>
+
 <template>
   <teleport to="body">
     <div
-      v-if="store.activeDialog.name === 'guide'"
+      v-if="store.ui.activeDialog.name === 'guide'"
       class="fixed inset-0 z-[1050] flex items-center justify-center bg-black/60"
-      @pointerdown.self="store.closeDialog()"
+      @pointerdown.self="store.ui.closeDialog()"
     >
       <div
         class="w-[300px] rounded-[3px] border border-edge bg-panel shadow-2xl"
@@ -15,7 +91,7 @@
           <div class="flex-1"></div>
           <button
             class="text-ink-dim hover:text-ink"
-            @click="store.closeDialog()"
+            @click="store.ui.closeDialog()"
           >
             <icon name="close" class="h-4 w-4" />
           </button>
@@ -57,7 +133,9 @@
         </div>
 
         <div class="flex justify-end gap-2 border-t border-edge px-4 py-3">
-          <button class="dialog-btn" @click="store.closeDialog()">取消</button>
+          <button class="dialog-btn" @click="store.ui.closeDialog()">
+            取消
+          </button>
           <button class="dialog-btn dialog-btn-primary" @click="apply">
             {{ editingGuide ? '应用' : '添加' }}
           </button>
@@ -66,86 +144,6 @@
     </div>
   </teleport>
 </template>
-
-<script setup lang="ts">
-import { computed, reactive, watch } from 'vue'
-
-import type { Guide } from '@/core/types'
-
-import { useEditorStore } from '@/designer/stores/editor-store'
-
-import Icon from '../../ui/icon.vue'
-
-const store = useEditorStore()
-
-const form = reactive({
-  orientation: 'horizontal' as Guide['orientation'],
-  position: 0,
-})
-
-const editingGuide = computed(() => {
-  const { guideId, pageId } = store.activeDialog
-  if (!guideId) {
-    return null
-  }
-  const page = store.document.pages.find((item) => item.id === pageId)
-  return page?.guides.find((item) => item.id === guideId) ?? null
-})
-
-/** 目标页面（编辑模式取参考线所在页，新建模式取对话框指定的活动页） */
-const targetPage = computed(() => {
-  return (
-    store.document.pages.find(
-      (item) => item.id === store.activeDialog.pageId,
-    ) ?? store.activePage
-  )
-})
-
-const maxExtent = computed(() => {
-  const page = targetPage.value
-  if (!page) {
-    return 0
-  }
-  return form.orientation === 'horizontal' ? page.height : page.width
-})
-
-watch(
-  () => store.activeDialog.name,
-  (name) => {
-    if (name !== 'guide') {
-      return
-    }
-    const guide = editingGuide.value
-    if (guide) {
-      form.orientation = guide.orientation
-      form.position = guide.position
-    } else {
-      form.orientation = 'horizontal'
-      // 默认放在页面中部（0.5mm 对齐）
-      form.position = Math.round((maxExtent.value / 2) * 2) / 2
-    }
-  },
-  { immediate: true },
-)
-
-function apply(): void {
-  const page = targetPage.value
-  if (!page) {
-    store.closeDialog()
-    return
-  }
-  const extent = form.orientation === 'horizontal' ? page.height : page.width
-  const position = Math.min(extent, Math.max(0, Number(form.position) || 0))
-  const guide = editingGuide.value
-  if (guide) {
-    store.moveGuide(page.id, guide.id, position)
-  } else {
-    store.addGuide(page.id, form.orientation, position)
-  }
-  store.pushHistory()
-  store.closeDialog()
-}
-</script>
 
 <style scoped>
 .field-input {
