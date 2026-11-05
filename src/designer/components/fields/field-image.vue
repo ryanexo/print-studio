@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
+import type { ActionProps } from '@/components/button-group'
+
+import { ButtonGroup } from '@/components/button-group'
 import { trans } from '@/locales/runtime'
 
 const emit = defineEmits<{
@@ -40,18 +43,30 @@ function clear(): void {
   model.value = ''
   emit('commit')
 }
+
+const uploadActions = computed<ActionProps[]>(function () {
+  return [
+    {
+      id: 'upload',
+      onClick: pickFile,
+      text: trans('designer.fieldImage.uploadButton'),
+      variant: 'outline',
+    },
+    {
+      id: 'clear',
+      onClick: clear,
+      text: trans('designer.fieldImage.clearButton'),
+      theme: 'danger',
+      variant: 'outline',
+      visible: Boolean(model.value),
+    },
+  ]
+})
 </script>
 
 <template>
   <div class="flex flex-col gap-1.5">
-    <div class="flex items-center gap-1">
-      <t-button variant="outline" @click="pickFile">
-        {{ trans('designer.fieldImage.uploadButton') }}
-      </t-button>
-      <t-button v-if="model" variant="outline" theme="danger" @click="clear">
-        {{ trans('designer.fieldImage.clearButton') }}
-      </t-button>
-    </div>
+    <button-group :actions="uploadActions" :gap="1" />
     <img
       v-if="model"
       :src="model"

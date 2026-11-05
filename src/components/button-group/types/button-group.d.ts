@@ -3,15 +3,17 @@ import type {
   DropdownOption,
   DropdownProps,
 } from 'tdesign-vue-next'
-import type { Slots } from 'vue'
+import type { HTMLAttributes, Slots } from 'vue'
 
 /**
- * 单个按钮配置：ButtonProps 透传 + 文案 / dropdown / 可见性扩展
+ * 单个按钮配置：ButtonProps 透传 + 文案 / dropdown / 可见性扩展；
+ * 额外放行 title / class / style / aria-label 等原生属性，
+ * 运行时经 attrs 透传到按钮根元素（id 由本组件接管，不在放行之列）
  */
-export interface ActionProps extends Omit<
-  ButtonProps,
-  'content' | 'default' | 'size'
-> {
+export interface ActionProps
+  extends
+    Omit<ButtonProps, 'content' | 'default' | 'size'>,
+    Pick<HTMLAttributes, 'aria-label' | 'class' | 'style' | 'title'> {
   /**
    * 按钮的 dropdown；传数组时等价于 `{ options }`，
    * 未显式指定 `trigger` 时默认为 `'click'`；
@@ -45,6 +47,11 @@ export interface ButtonGroupProps extends ButtonGroupEvents {
    */
   loading?: boolean
   size?: 'large' | 'medium' | 'small'
+  /**
+   * 是否允许按钮换行（默认 true，适合弹窗页脚等可压缩窄容器）；
+   * 工具条等必须单行的场景传 false，避免被挤压时折叠成上下布局
+   */
+  wrap?: boolean
 }
 
 export type ButtonGroupClickContext = {

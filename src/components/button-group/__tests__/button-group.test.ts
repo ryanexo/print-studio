@@ -300,6 +300,26 @@ describe('渲染规则', () => {
     expect(wrapper.find('button').attributes('id')).toBe('shown')
   })
 
+  it('默认 flex-wrap 允许换行（弹窗页脚场景）', () => {
+    const wrapper = mountGroup({
+      actions: [{ id: 'save', text: '保存' }],
+    })
+
+    expect(wrapper.find('.button-group').classes()).toContain('flex-wrap')
+  })
+
+  it('wrap=false 单行不换行（工具条场景）', () => {
+    const wrapper = mountGroup({
+      actions: [{ id: 'save', text: '保存' }],
+      wrap: false,
+    })
+
+    const classes = wrapper.find('.button-group').classes()
+
+    expect(classes).toContain('flex-nowrap')
+    expect(classes).not.toContain('flex-wrap')
+  })
+
   it('text 为空字符串时回退到 slots', () => {
     const wrapper = mountGroup({
       actions: [

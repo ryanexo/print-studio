@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, h, nextTick, ref, watch } from 'vue'
 
+import type {
+  ActionProps,
+  ButtonGroupClickContext,
+} from '@/components/button-group'
 import type { DataSource, DataSourceField } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
+import { ButtonGroup } from '@/components/button-group'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
@@ -220,6 +225,65 @@ function confirmReplace(): void {
   void applySelection(value, 'replace')
 }
 
+/** 表达式行动作：追加模式为「追加 / 替换」，否则仅「应用」 */
+const submitActions = computed<ActionProps[]>(function () {
+  if (!props.appendable) {
+    return [
+      {
+        id: 'replace',
+        text: trans('designer.bindingPicker.applyButton'),
+        theme: 'primary',
+      },
+    ]
+  }
+  return [
+    {
+      id: 'append',
+      slots: { icon: () => [h(Icon, { class: 'h-3 w-3', name: 'plus' })] },
+      text: trans('designer.bindingPicker.appendButton'),
+      title: trans('designer.bindingPicker.appendTitle'),
+      variant: 'outline',
+    },
+    {
+      id: 'replace',
+      slots: { icon: () => [h(Icon, { class: 'h-3 w-3', name: 'swap' })] },
+      text: trans('designer.bindingPicker.replaceButton'),
+      theme: 'primary',
+      title: trans('designer.bindingPicker.replaceTitle'),
+    },
+  ]
+})
+
+function onSubmitClick(context: ButtonGroupClickContext): void {
+  if (context.id === 'append' || context.id === 'replace') {
+    submit(context.id)
+  }
+}
+
+/** 替换二次确认条动作 */
+const confirmActions = computed<ActionProps[]>(function () {
+  return [
+    {
+      id: 'confirm-replace',
+      text: trans('designer.bindingPicker.confirmReplaceButton'),
+      theme: 'danger',
+    },
+    {
+      id: 'cancel-replace',
+      text: trans('designer.bindingPicker.cancelButton'),
+      variant: 'outline',
+    },
+  ]
+})
+
+function onConfirmClick(context: ButtonGroupClickContext): void {
+  if (context.id === 'confirm-replace') {
+    confirmReplace()
+  } else if (context.id === 'cancel-replace') {
+    setConfirmingReplace(false)
+  }
+}
+
 function findFieldByPath(
   fields: DataSourceField[],
   path: string,
@@ -340,33 +404,11 @@ function findFieldByPath(
                 :placeholder="trans('designer.bindingPicker.pathPlaceholder')"
                 :spellcheck="false"
               />
-              <template v-if="appendable">
-                <t-button
-                  variant="outline"
-                  :title="trans('designer.bindingPicker.appendTitle')"
-                  @click="submit('append')"
-                >
-                  <icon
-                    name="plus"
-                    class="mr-1 inline-block h-3 w-3 align-[-1px]"
-                  />
-                  {{ trans('designer.bindingPicker.appendButton') }}
-                </t-button>
-                <t-button
-                  theme="primary"
-                  :title="trans('designer.bindingPicker.replaceTitle')"
-                  @click="submit('replace')"
-                >
-                  <icon
-                    name="swap"
-                    class="mr-1 inline-block h-3 w-3 align-[-1px]"
-                  />
-                  {{ trans('designer.bindingPicker.replaceButton') }}
-                </t-button>
-              </template>
-              <t-button v-else theme="primary" @click="submit('replace')">
-                {{ trans('designer.bindingPicker.applyButton') }}
-              </t-button>
+              <button-group
+                class="shrink-0"
+                :actions="submitActions"
+                @click="onSubmitClick"
+              />
             </div>
             <p
               v-if="rejectedHintKey"
@@ -399,12 +441,7 @@ function findFieldByPath(
                   })
                 }}
               </span>
-              <t-button theme="danger" @click="confirmReplace">
-                {{ trans('designer.bindingPicker.confirmReplaceButton') }}
-              </t-button>
-              <t-button variant="outline" @click="setConfirmingReplace(false)">
-                {{ trans('designer.bindingPicker.cancelButton') }}
-              </t-button>
+              <button-group :actions="confirmActions" @click="onConfirmClick" />
             </div>
             <p class="mt-1 text-[10px] leading-4 text-ink-dim/70">
               {{ trans(modeHintKey) }}

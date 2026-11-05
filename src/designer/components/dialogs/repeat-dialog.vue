@@ -189,18 +189,6 @@ function onCollectionApply(path: string): void {
   setPickerOpen(false)
 }
 
-function onUngroupClick(context: ButtonGroupClickContext): void {
-  if (context.id !== 'ungroup') {
-    return
-  }
-  const id = meta.value.id
-  if (id) {
-    store.repeatGroup.remove(id)
-    store.ui.toast(trans('designer.repeatDialog.ungroupedMessage'), 'success')
-  }
-  store.ui.closeDialog()
-}
-
 function save(): void {
   if (!values.value.collection) {
     store.ui.toast(
@@ -239,7 +227,7 @@ function save(): void {
   store.ui.closeDialog()
 }
 
-const ungroupActions = computed<ActionProps[]>(function () {
+const footerActions = computed<ActionProps[]>(function () {
   return [
     {
       id: 'ungroup',
@@ -248,11 +236,6 @@ const ungroupActions = computed<ActionProps[]>(function () {
       variant: 'outline',
       visible: !isCreating.value,
     },
-  ]
-})
-
-const footerActions = computed<ActionProps[]>(function () {
-  return [
     {
       id: 'cancel',
       text: trans('designer.repeatDialog.cancelButton'),
@@ -269,7 +252,14 @@ const footerActions = computed<ActionProps[]>(function () {
 })
 
 function onFooterClick(context: ButtonGroupClickContext): void {
-  if (context.id === 'cancel') {
+  if (context.id === 'ungroup') {
+    const id = meta.value.id
+    if (id) {
+      store.repeatGroup.remove(id)
+      store.ui.toast(trans('designer.repeatDialog.ungroupedMessage'), 'success')
+    }
+    store.ui.closeDialog()
+  } else if (context.id === 'cancel') {
     store.ui.closeDialog()
   } else if (context.id === 'confirm') {
     save()
@@ -327,10 +317,7 @@ function close(): void {
       </p>
     </div>
     <template #footer>
-      <div class="flex w-full items-center justify-between gap-2">
-        <button-group :actions="ungroupActions" @click="onUngroupClick" />
-        <button-group :actions="footerActions" @click="onFooterClick" />
-      </div>
+      <button-group :actions="footerActions" @click="onFooterClick" />
     </template>
   </base-dialog>
 

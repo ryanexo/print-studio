@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, h } from 'vue'
 
+import type { ActionProps } from '@/components/button-group'
+
+import { ButtonGroup } from '@/components/button-group'
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
 import { isPointNode, pointsSpanLength } from '@/core/geometry'
 import { clamp } from '@/core/units'
@@ -8,7 +11,7 @@ import { useEditorContext } from '@/designer/context/editor-context'
 import Icon from '@/designer/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
-defineEmits<{
+const emit = defineEmits<{
   fit: []
 }>()
 
@@ -92,6 +95,57 @@ function zoomIn(): void {
 function zoomOut(): void {
   store.view.setZoom(clamp(store.view.zoom / 1.25, 0.05, 8))
 }
+
+function resetZoom(): void {
+  store.view.setZoom(1)
+}
+
+const zoomActions = computed<ActionProps[]>(function () {
+  return [
+    {
+      id: 'zoom-out',
+      onClick: zoomOut,
+      shape: 'square',
+      slots: { icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'minus' })] },
+      title: trans('designer.infoBar.zoomOutTitle'),
+      variant: 'outline',
+    },
+    {
+      class: 'w-14 tabular-nums text-center hover:text-ink',
+      id: 'zoom-reset',
+      onClick: resetZoom,
+      text: trans('designer.infoBar.zoomPercentage', {
+        percent: Math.round(store.view.zoom * 100),
+      }),
+      title: trans('designer.infoBar.resetZoomTitle'),
+      variant: 'outline',
+    },
+    {
+      id: 'zoom-in',
+      onClick: zoomIn,
+      shape: 'square',
+      slots: { icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'plus' })] },
+      title: trans('designer.infoBar.zoomInTitle'),
+      variant: 'outline',
+    },
+    {
+      id: 'zoom-fit',
+      onClick: function () {
+        emit('fit')
+      },
+      text: trans('designer.infoBar.fitToWindowButton'),
+      title: trans('designer.infoBar.fitToWindowTitle'),
+      variant: 'outline',
+    },
+    {
+      id: 'zoom-actual',
+      onClick: resetZoom,
+      text: trans('designer.infoBar.actualSizeButton'),
+      title: trans('designer.infoBar.actualSizeTitle'),
+      variant: 'outline',
+    },
+  ]
+})
 </script>
 
 <template>
@@ -176,54 +230,12 @@ function zoomOut(): void {
     <div class="mx-2 h-3.5 w-px shrink-0 bg-edge"></div>
 
     <!-- 缩放控制 -->
-    <div class="flex shrink-0 items-center gap-1">
-      <t-button
-        size="small"
-        variant="outline"
-        shape="square"
-        :title="trans('designer.infoBar.zoomOutTitle')"
-        @click="zoomOut"
-      >
-        <icon name="minus" class="h-3.5 w-3.5" />
-      </t-button>
-      <t-button
-        size="small"
-        variant="outline"
-        class="w-14 tabular-nums text-center hover:text-ink"
-        :title="trans('designer.infoBar.resetZoomTitle')"
-        @click="store.view.setZoom(1)"
-      >
-        {{
-          trans('designer.infoBar.zoomPercentage', {
-            percent: Math.round(store.view.zoom * 100),
-          })
-        }}
-      </t-button>
-      <t-button
-        size="small"
-        variant="outline"
-        shape="square"
-        :title="trans('designer.infoBar.zoomInTitle')"
-        @click="zoomIn"
-      >
-        <icon name="plus" class="h-3.5 w-3.5" />
-      </t-button>
-      <t-button
-        size="small"
-        variant="outline"
-        :title="trans('designer.infoBar.fitToWindowTitle')"
-        @click="$emit('fit')"
-      >
-        {{ trans('designer.infoBar.fitToWindowButton') }}
-      </t-button>
-      <t-button
-        size="small"
-        variant="outline"
-        :title="trans('designer.infoBar.actualSizeTitle')"
-        @click="store.view.setZoom(1)"
-      >
-        {{ trans('designer.infoBar.actualSizeButton') }}
-      </t-button>
-    </div>
+    <button-group
+      class="shrink-0"
+      :actions="zoomActions"
+      :gap="1"
+      :wrap="false"
+      size="small"
+    />
   </footer>
 </template>
