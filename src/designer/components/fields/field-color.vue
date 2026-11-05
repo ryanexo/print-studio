@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { Button, ColorPicker, Input } from 'tdesign-vue-next'
+import type { ColorPickerProps } from 'tdesign-vue-next'
+
 import { computed } from 'vue'
 
-import { withPopupLayer } from '@/components/popup-layer/with-popup-layer'
+import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+import Icon from '@/designer/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
 defineProps<{
   allowNone?: boolean
 }>()
 
-const PopupColorPicker = withPopupLayer(ColorPicker)
+const { popupProps } = usePopupLayer({ onVisibleChange: commitOnClose })
+const colorModes: ColorPickerProps['colorModes'] = ['monochrome']
 
 const emit = defineEmits<{
   blur: [value: unknown]
@@ -22,6 +25,10 @@ const swatchValue = computed(function () {
   const value = model.value
   return value || '#ffffff'
 })
+
+function setModel(value: unknown): void {
+  model.value = String(value)
+}
 
 function commitBlur(value: unknown): void {
   emit('blur', value)
@@ -43,16 +50,17 @@ function setNone(): void {
 
 <template>
   <div class="flex min-w-0 items-center gap-1">
-    <popup-color-picker
+    <t-color-picker
+      class="shrink-0"
       :model-value="swatchValue"
       :show-primary-color-preview="false"
       format="CSS"
-      :popup-props="{ onVisibleChange: commitOnClose }"
-      :color-modes="['monochrome']"
+      :popup-props="popupProps"
+      :color-modes="colorModes"
       enable-alpha
-      @update:model-value="model = String($event)"
+      @update:model-value="setModel"
     >
-      <Button
+      <t-button
         shape="square"
         variant="outline"
         :aria-label="trans('designer.canvasColorDialog.colorLabel')"
@@ -61,23 +69,26 @@ function setNone(): void {
           class="field-color__swatch"
           :style="{ backgroundColor: swatchValue }"
         ></span>
-      </Button>
-    </popup-color-picker>
-    <Input
+      </t-button>
+    </t-color-picker>
+    <t-input
+      class="min-w-0 flex-1"
       :model-value="model ?? ''"
       :aria-label="trans('designer.canvasColorDialog.colorLabel')"
-      @update:model-value="model = $event"
+      @update:model-value="setModel"
       @blur="commitBlur"
     />
-    <Button
+    <t-button
       v-if="allowNone"
+      class="shrink-0"
       variant="outline"
+      shape="square"
       :title="trans('designer.fieldColor.transparentTitle')"
       :aria-label="trans('designer.fieldColor.transparentTitle')"
       @click="setNone"
     >
-      {{ trans('designer.fieldColor.clearSymbol') }}
-    </Button>
+      <icon name="close" class="h-3.5 w-3.5" />
+    </t-button>
   </div>
 </template>
 <style scoped>

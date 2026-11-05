@@ -6,11 +6,11 @@ import type { ContextMenuItem } from '@/designer/ui/menu-types'
 
 import { ErrorBoundary } from '@/components/error-fallback'
 import { describeError } from '@/core/errors'
-import { toMenuItem } from '@/designer/commands/menu-adapter'
+import { toMenuItems } from '@/designer/commands/menu-adapter'
 import { COMMAND_GROUP_LABELS } from '@/designer/commands/types'
 import { useCommandShortcuts } from '@/designer/commands/use-command-shortcuts'
 import { useEditorContext } from '@/designer/context/editor-context'
-import { divider, menuItem } from '@/designer/ui/menu-types'
+import { divider } from '@/designer/ui/menu-types'
 import { trans } from '@/locales/runtime'
 
 import MenuBar from './bars/menu-bar.vue'
@@ -85,6 +85,10 @@ const menus = computed(function () {
 function buildMenuItems(group: CommandGroup): ContextMenuItem[] {
   const items: ContextMenuItem[] = []
   for (const command of commands.byGroup(group)) {
+    const entries = toMenuItems(command, execute)
+    if (entries.length === 0) {
+      continue
+    }
     if (
       command.dividerBefore &&
       items.length > 0 &&
@@ -92,30 +96,9 @@ function buildMenuItems(group: CommandGroup): ContextMenuItem[] {
     ) {
       items.push(divider())
     }
-    // 动态条目：循环区块列表插入在「删除当前页循环区块」之前
-    if (group === 'data' && command.id === 'data.removePageGroups') {
-      items.push(...repeatGroupMenuItems())
-    }
-    items.push(toMenuItem(command, execute))
+    items.push(...entries)
   }
   return items
-}
-
-/** 循环区块动态菜单：每个区块一个设置入口（带参命令） */
-function repeatGroupMenuItems(): ContextMenuItem[] {
-  return store.repeatGroup.list.map(function (group) {
-    return menuItem(
-      trans('designer.designerShell.repeatGroupSummary', {
-        collection:
-          group.collection || trans('designer.designerShell.unboundCollection'),
-        groupName: group.name,
-      }),
-      function () {
-        return execute('data.editRepeatGroup', group.id)
-      },
-      { icon: 'loop' },
-    )
-  })
 }
 
 onMounted(function () {

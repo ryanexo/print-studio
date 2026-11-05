@@ -25,6 +25,11 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
   const store = () => ctx.store()
   const actions = () => useDocumentActions(ctx)
   const hasSelection = () => !store().selection.isEmpty
+  function targetNode(...args: unknown[]) {
+    return typeof args[0] === 'string'
+      ? store().element.get(args[0])
+      : store().selection.primary
+  }
 
   const commands: CommandDefinition[] = [
     /* ---------------- 文件 ---------------- */
@@ -559,9 +564,23 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
     {
+      group: 'data',
       icon: 'loop',
       // 带参命令：动态菜单（循环区块列表）与右键菜单调用，execute('data.editRepeatGroup', groupId)
       id: 'data.editRepeatGroup',
+      menuItems: () =>
+        store().repeatGroup.list.map(function (group) {
+          return {
+            args: [group.id],
+            label: trans('designer.designerShell.repeatGroupSummary', {
+              collection:
+                group.collection ||
+                trans('designer.designerShell.unboundCollection'),
+              groupName: group.name,
+            }),
+          }
+        }),
+      order: 19,
       run: (ctx_, ...args) =>
         ctx_
           .store()
@@ -716,10 +735,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       enabled: hasSelection,
-      icon: () => (store().selection.primary?.locked ? 'unlock' : 'lock'),
+      icon: (...args) => (targetNode(...args)?.locked ? 'unlock' : 'lock'),
       id: 'element.toggleLock',
-      label: () =>
-        store().selection.primary?.locked
+      label: (...args) =>
+        targetNode(...args)?.locked
           ? trans('designer.builtins.unlockTitle')
           : trans('designer.builtins.lockTitle'),
       run: (ctx_, ...args) => {
@@ -736,8 +755,12 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       enabled: hasSelection,
-      icon: 'eye-off',
+      icon: (...args) => (targetNode(...args)?.visible ? 'eye-off' : 'eye'),
       id: 'element.toggleVisibility',
+      label: (...args) =>
+        targetNode(...args)?.visible
+          ? trans('designer.layersPanel.hideLabel')
+          : trans('designer.layersPanel.showLabel'),
       run: (ctx_, ...args) => {
         const editor = ctx_.store()
         const id =
@@ -827,15 +850,17 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
   ]
 
-  const definitions = [...commands, ...buildToolCommands(ctx)]
+  const definitions = [...commands]
   const previous = new Map(
     definitions.map((command) => {
       return [command.id, ctx.commands.get(command.id)]
     }),
   )
   ctx.commands.registerAll(definitions)
+  const disposeTools = installToolCommands(ctx)
 
   return () => {
+    disposeTools()
     for (const command of definitions) {
       if (ctx.commands.get(command.id) !== command) {
         continue
@@ -851,8 +876,8 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
 }
 
 /** 工具切换命令：从工具清单动态生成（tool.use.<id>），随元素注册表自动扩充 */
-function buildToolCommands(_ctx: EditorContext): CommandDefinition[] {
-  return buildToolList().map((tool) => {
+function buildToolCommands(ctx: EditorContext): CommandDefinition[] {
+  return buildToolList(ctx.elements).map((tool) => {
     return {
       id: `tool.use.${tool.id}`,
       preventDefault: false,
@@ -861,6 +886,60 @@ function buildToolCommands(_ctx: EditorContext): CommandDefinition[] {
       get title() {
         return trans('designer.builtins.useToolTitle', { toolName: tool.label })
       },
+      tool,
     }
   })
+}
+
+function installToolCommands(ctx: EditorContext): () => void {
+  const owned = new Map<
+    string,
+    { command: CommandDefinition; previous: CommandDefinition | undefined }
+  >()
+
+  function restore(id: string): void {
+    const entry = owned.get(id)
+    if (!entry) {
+      return
+    }
+    if (ctx.commands.get(id) === entry.command) {
+      if (entry.previous) {
+        ctx.commands.register(entry.previous)
+      } else {
+        ctx.commands.unregister(id)
+      }
+    }
+    owned.delete(id)
+  }
+
+  function sync(): void {
+    const tools = buildToolCommands(ctx)
+    const ids = new Set(tools.map((command) => command.id))
+    for (const id of owned.keys()) {
+      if (!ids.has(id)) {
+        if (owned.get(id)?.command.tool?.id === ctx.store().view.activeTool) {
+          ctx.store().view.setTool('select')
+        }
+        restore(id)
+      }
+    }
+    for (const command of tools) {
+      const entry = owned.get(command.id)
+      if (entry) {
+        continue
+      }
+      const previous = ctx.commands.get(command.id)
+      ctx.commands.register(command)
+      owned.set(command.id, { command, previous })
+    }
+  }
+
+  sync()
+  const unsubscribe = ctx.events.on('elements:changed', sync)
+  return () => {
+    unsubscribe()
+    for (const id of owned.keys()) {
+      restore(id)
+    }
+  }
 }

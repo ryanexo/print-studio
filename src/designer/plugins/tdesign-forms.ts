@@ -1,3 +1,5 @@
+import type { Component } from 'vue'
+
 import type { DeclareSFormComponent } from '@/components/s-form/types'
 /**
  * TDesign 表单扩展插件：把设计器专属控件注册进共享 s-form 注册表，
@@ -11,16 +13,16 @@ import type { DeclareSFormComponent } from '@/components/s-form/types'
 import type { DesignerPlugin } from '@/designer/plugins/types'
 
 import {
+  getSFormComponent,
   registerSFormComponent,
   unregisterSFormComponent,
 } from '@/components/s-form'
 import FieldBoolean from '@/designer/components/fields/field-boolean.vue'
 import FieldColor from '@/designer/components/fields/field-color.vue'
 import FieldImage from '@/designer/components/fields/field-image.vue'
-import FieldNumber from '@/designer/components/fields/field-number.vue'
-import FieldSelect from '@/designer/components/fields/field-select.vue'
-import FieldString from '@/designer/components/fields/field-string.vue'
 import CollectionPickerField from '@/designer/components/forms/collection-picker-field.vue'
+import { registerInspectorControl } from '@/designer/components/forms/inspector-schema'
+import TableInspectorControl from '@/designer/components/forms/table-inspector-control.vue'
 import { trans } from '@/locales/runtime'
 
 /* 类型层注册：与运行时 registerSFormComponent 成对，schema 获得精确 props 提示 */
@@ -28,9 +30,7 @@ declare module '@/components/s-form/types' {
   interface SFormComponentRegistry {
     booleanField: typeof FieldBoolean
     imageField: typeof FieldImage
-    numberField: typeof FieldNumber
-    selectField: typeof FieldSelect
-    stringField: typeof FieldString
+    tableField: typeof TableInspectorControl
   }
   interface SFormComponentRegistry extends DeclareSFormComponent<
     'colorField',
@@ -48,23 +48,44 @@ export const tdesignFormsPlugin: DesignerPlugin = {
   },
   name: 'builtin:tdesign-forms',
   setup: () => {
-    registerSFormComponent('booleanField', FieldBoolean, { override: true })
-    registerSFormComponent('imageField', FieldImage, { override: true })
-    registerSFormComponent('numberField', FieldNumber, { override: true })
-    registerSFormComponent('selectField', FieldSelect, { override: true })
-    registerSFormComponent('stringField', FieldString, { override: true })
-    registerSFormComponent('colorField', FieldColor, { override: true })
-    registerSFormComponent('collectionPicker', CollectionPickerField, {
-      override: true,
+    const components: [string, Component][] = [
+      ['booleanField', FieldBoolean],
+      ['imageField', FieldImage],
+      ['colorField', FieldColor],
+      ['collectionPicker', CollectionPickerField],
+      ['tableField', TableInspectorControl],
+    ]
+    const disposers = components.map(function ([type, component]) {
+      const previous = getSFormComponent(type)
+      registerSFormComponent(type, component, { override: true })
+      return function () {
+        if (getSFormComponent(type) !== component) {
+          return
+        }
+        if (previous) {
+          registerSFormComponent(type, previous, { override: true })
+        } else {
+          unregisterSFormComponent(type)
+        }
+      }
     })
+    disposers.push(
+      registerInspectorControl('table', function (field, commit, node) {
+        return {
+          field: 'value',
+          props: {
+            ...field.controlProps,
+            onCommit: commit,
+            rowsBound: Boolean(node.bindings?.[field.key]),
+          },
+          type: 'tableField',
+        }
+      }),
+    )
     return () => {
-      unregisterSFormComponent('booleanField')
-      unregisterSFormComponent('imageField')
-      unregisterSFormComponent('numberField')
-      unregisterSFormComponent('selectField')
-      unregisterSFormComponent('stringField')
-      unregisterSFormComponent('colorField')
-      unregisterSFormComponent('collectionPicker')
+      for (const dispose of disposers.reverse()) {
+        dispose()
+      }
     }
   },
 }

@@ -25,6 +25,7 @@
 - 禁止使用 `as any` 绕过契约类型。
 - 不得通过硬编码元素类型分支处理差异，使用已有注册机制和能力契约，见 [extension-guide.md](extension-guide.md)。
 - 异常分类、上抛和展示必须遵循 [architecture.md](architecture.md)「异常处理」，不得用局部捕获绕过统一处理。
+- 适当增加空行，保持代码的美观，增加代码可读性
 
 ## .vue 文件编码规范
 

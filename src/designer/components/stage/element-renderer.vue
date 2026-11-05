@@ -5,19 +5,14 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import type { ElementNode, PageNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/ui/menu-types'
-import type { TextProps } from '@/elements/shared/text-style'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
-import { elementRegistry } from '@/core/element-registry'
-import { toMenuItem } from '@/designer/commands/menu-adapter'
+import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { useElementDefinition } from '@/designer/context/use-element-definition'
 import { beginMoveDrag } from '@/designer/interactions/move'
 import { toolOwnsInlineEdit } from '@/designer/tools'
 import { divider } from '@/designer/ui/menu-types'
-import {
-  buildTextStyle,
-  measureTextHeightMm,
-} from '@/elements/shared/text-style'
 import { trans } from '@/locales/runtime'
 
 const props = defineProps<{
@@ -31,8 +26,8 @@ const props = defineProps<{
 const store = useEditorContext().store()
 const ctx = useEditorContext()
 
-const definition = computed(function () {
-  return elementRegistry.get(props.node.type)
+const definition = useElementDefinition(function () {
+  return props.node.type
 })
 const previewComponent = computed<Component | undefined>(function () {
   return definition.value?.previewComponent as Component | undefined
@@ -119,6 +114,25 @@ const wrapperClass = computed(function () {
   return classes
 })
 
+const editRef = ref<HTMLTextAreaElement | null>(null)
+const editText = ref('')
+let originalText = ''
+
+const editStyle = computed(function () {
+  return {
+    ...definition.value?.inlineEditable?.style?.(props.node, props.pxPerMm),
+    background: '#ffffff',
+  }
+})
+
+useKeyboardShortcuts(
+  [
+    { run: cancelEdit, shortcut: 'Escape' },
+    { run: commitEdit, shortcut: 'Ctrl+Enter' },
+  ],
+  { enabled: editing, isolate: true, target: editRef },
+)
+
 function onPointerDown(event: PointerEvent): void {
   if (!interactive.value || event.button !== 0 || editing.value) {
     return
@@ -182,24 +196,12 @@ function onPointerLeave(): void {
 
 /* ---------------- 内联文本编辑 ---------------- */
 
-const editRef = ref<HTMLTextAreaElement | null>(null)
-const editText = ref('')
-let originalText = ''
-useKeyboardShortcuts(
-  [
-    { run: cancelEdit, shortcut: 'Escape' },
-    { run: commitEdit, shortcut: 'Ctrl+Enter' },
-  ],
-  {
-    enabled: editing,
-    isolate: true,
-    target: editRef,
-  },
-)
-
 function startEdit(): void {
-  const value = props.node.props.text
-  originalText = typeof value === 'string' ? value : ''
+  const capability = definition.value?.inlineEditable
+  if (!capability) {
+    return
+  }
+  originalText = capability.read(props.node)
   editText.value = originalText
   store.selection.setEditingId(props.node.id)
   void nextTick(function () {
@@ -207,21 +209,6 @@ function startEdit(): void {
     editRef.value?.select()
   })
 }
-
-const editStyle = computed(function () {
-  const style = buildTextStyle(
-    props.node.props as unknown as TextProps,
-    props.pxPerMm,
-  )
-  style.background = '#ffffff'
-  return style
-})
-
-watch(editing, function (value) {
-  if (value) {
-    startEdit()
-  }
-})
 
 function cancelEdit(): void {
   editText.value = originalText
@@ -237,18 +224,10 @@ function commitEdit(): void {
   if (text === originalText) {
     return
   }
-  const textProps = props.node.props as unknown as TextProps
-  const patch: Partial<ElementNode> = {
-    props: { ...props.node.props, text },
+  const capability = definition.value?.inlineEditable
+  if (capability) {
+    store.element.update(props.node.id, capability.write(props.node, text))
   }
-  if (textProps.autoHeight) {
-    patch.height = Math.max(
-      1,
-      measureTextHeightMm(text, textProps, props.node.width),
-    )
-  }
-  // 文本与自动高度并入同一次更新并写入历史，撤销可完整回退本次编辑
-  store.element.update(props.node.id, patch)
 }
 
 /* ---------------- 右键菜单（条目引用命令注册表，扩展可整体替换命令行为） ---------------- */
@@ -257,26 +236,31 @@ function elementMenuItems(): ContextMenuItem[] {
   function execute(id: string, ...args: unknown[]) {
     void ctx.commands.execute(id, ...args)
   }
-  function cmd(id: string): ContextMenuItem {
-    const command = ctx.commands.get(id)!
-    return toMenuItem(command, execute)
-  }
   return [
-    cmd('element.openSettings'),
-    cmd('edit.copy'),
-    cmd('edit.cut'),
-    cmd('edit.delete'),
+    ...commandMenuItems(
+      ctx.commands,
+      ['element.openSettings', 'edit.copy', 'edit.cut', 'edit.delete'],
+      execute,
+    ),
     divider(),
     ...dataMenuItems(),
     divider(),
-    cmd('element.bringFront'),
-    cmd('element.bringForward'),
-    cmd('element.sendBackward'),
-    cmd('element.sendBack'),
+    ...commandMenuItems(
+      ctx.commands,
+      [
+        'element.bringFront',
+        'element.bringForward',
+        'element.sendBackward',
+        'element.sendBack',
+      ],
+      execute,
+    ),
     divider(),
-    cmd('element.toggleLock'),
-    cmd('element.toggleVisibility'),
-    cmd('edit.duplicate'),
+    ...commandMenuItems(
+      ctx.commands,
+      ['element.toggleLock', 'element.toggleVisibility', 'edit.duplicate'],
+      execute,
+    ),
   ]
 }
 
@@ -287,64 +271,54 @@ function dataMenuItems(): ContextMenuItem[] {
   }
   const exactGroup = store.repeatGroup.selected
   if (exactGroup) {
-    return [
-      {
-        action: function () {
-          return execute('data.editRepeatGroup', exactGroup.id)
+    return commandMenuItems(
+      ctx.commands,
+      [
+        {
+          args: [exactGroup.id],
+          id: 'data.editRepeatGroup',
+          label: trans('designer.elementRenderer.repeatGroupSettingsLabel', {
+            groupName: exactGroup.name,
+          }),
         },
-        icon: 'loop',
-        label: trans('designer.elementRenderer.repeatGroupSettingsLabel', {
-          groupName: exactGroup.name,
-        }),
-        type: 'item',
-      },
-      {
-        action: function () {
-          return execute('data.removeRepeatGroup', exactGroup.id)
+        {
+          args: [exactGroup.id],
+          id: 'data.removeRepeatGroup',
         },
-        icon: 'close',
-        label: trans('designer.elementRenderer.ungroupLabel'),
-        type: 'item',
-      },
-    ]
+      ],
+      execute,
+    )
   }
   // 选中了区块的部分成员：直接给出所属区块的设置 / 解除入口，
   // 避免"选中单个成员点组合却没反应"的困惑
   const memberGroup = store.repeatGroup.getByElements(store.selection.ids)[0]
   if (memberGroup) {
-    return [
-      {
-        action: function () {
-          return execute('data.editRepeatGroup', memberGroup.id)
+    return commandMenuItems(
+      ctx.commands,
+      [
+        {
+          args: [memberGroup.id],
+          id: 'data.editRepeatGroup',
+          label: trans('designer.elementRenderer.memberGroupSettingsLabel', {
+            groupName: memberGroup.name,
+          }),
         },
-        icon: 'loop',
-        label: trans('designer.elementRenderer.memberGroupSettingsLabel', {
-          groupName: memberGroup.name,
-        }),
-        type: 'item',
-      },
-      {
-        action: function () {
-          return execute('data.removeRepeatGroup', memberGroup.id)
+        {
+          args: [memberGroup.id],
+          id: 'data.removeRepeatGroup',
         },
-        icon: 'close',
-        label: trans('designer.elementRenderer.ungroupLabel'),
-        type: 'item',
-      },
-    ]
+      ],
+      execute,
+    )
   }
-  return [
-    {
-      action: function () {
-        return execute('data.createRepeat')
-      },
-      help: trans('designer.elementRenderer.createRepeatGroupHelp'),
-      icon: 'loop',
-      label: trans('designer.elementRenderer.createRepeatGroupLabel'),
-      type: 'item',
-    },
-  ]
+  return commandMenuItems(ctx.commands, ['data.createRepeat'], execute)
 }
+
+watch(editing, function (value) {
+  if (value) {
+    startEdit()
+  }
+})
 </script>
 
 <template>

@@ -4,8 +4,8 @@ import { computed, ref, watch } from 'vue'
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 import type { ElementNode } from '@/core/types'
 
-import { elementRegistry } from '@/core/element-registry'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { useElementDefinition } from '@/designer/context/use-element-definition'
 import { trans } from '@/locales/runtime'
 
 import AlignGrid from '../../ui/align-grid.vue'
@@ -16,6 +16,7 @@ import DesignerForm from '../forms/designer-form.vue'
 import InspectorFieldPanel from './inspector-field.vue'
 import { transformFieldsFor } from './transform-fields'
 
+const { commands } = useEditorContext()
 const store = useEditorContext().store()
 
 const nameValues = ref<SFormValues>({ name: '' })
@@ -34,18 +35,12 @@ const nameSchema = computed<SFormSchema>(function () {
   ]
 })
 
-function round(value: number): number {
-  return Math.round(value * 100) / 100
-}
-
 const firstSelected = computed<ElementNode | null>(function () {
   return store.selection.primary
 })
 
-const definition = computed(function () {
-  return firstSelected.value
-    ? elementRegistry.get(firstSelected.value.type)
-    : undefined
+const definition = useElementDefinition(function () {
+  return firstSelected.value?.type
 })
 
 /** 变换字段按元素几何形态选择：常规宽/高/旋转，点驱动长度/旋转 */
@@ -62,6 +57,11 @@ const inspectorGroup = computed(function () {
     ? (store.repeatGroup.findByElement(firstSelected.value.id) ?? null)
     : null
 })
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
 watch(
   function () {
     return store.document.data.name
@@ -148,9 +148,8 @@ watch(
               icon="loop"
               :label="trans('designer.controlPanel.groupSettingsLabel')"
               @click="
-                store.ui.openDialog(
-                  'repeat',
-                  undefined,
+                commands.execute(
+                  'data.editRepeatGroup',
                   store.repeatGroup.selected?.id,
                 )
               "
@@ -159,7 +158,10 @@ watch(
               icon="close"
               :label="trans('designer.controlPanel.ungroupLabel')"
               @click="
-                store.repeatGroup.remove(store.repeatGroup.selected?.id ?? '')
+                commands.execute(
+                  'data.removeRepeatGroup',
+                  store.repeatGroup.selected?.id ?? '',
+                )
               "
             />
           </div>
@@ -186,12 +188,12 @@ watch(
         <icon-button
           icon="dist-h"
           :label="trans('designer.controlPanel.distributeHorizontallyLabel')"
-          @click="store.element.distribute('h')"
+          @click="commands.execute('element.distribute.h')"
         />
         <icon-button
           icon="dist-v"
           :label="trans('designer.controlPanel.distributeVerticallyLabel')"
-          @click="store.element.distribute('v')"
+          @click="commands.execute('element.distribute.v')"
         />
       </div>
     </template>
@@ -199,15 +201,16 @@ watch(
     <!-- 单选：变换 + 类型专属属性（Schema 驱动） -->
     <template v-else>
       <section-title :title="trans('designer.controlPanel.transformSection')">
-        <button
+        <t-button
+          variant="text"
           type="button"
           class="flex items-center gap-1 rounded-sm px-1 py-0.5 text-[10px] normal-case tracking-normal text-accent hover:bg-panel-3"
           :title="trans('designer.controlPanel.elementSettingsTitle')"
-          @click="store.ui.openDialog('element')"
+          @click="commands.execute('element.openSettings')"
         >
           <icon name="sliders" class="h-3 w-3" />
           {{ trans('designer.controlPanel.elementSettingsButton') }}
-        </button>
+        </t-button>
       </section-title>
       <div class="px-3 pb-2">
         <div class="flex flex-col">
@@ -260,13 +263,15 @@ watch(
               icon="loop"
               :label="trans('designer.controlPanel.groupSettingsLabel')"
               @click="
-                store.ui.openDialog('repeat', undefined, inspectorGroup.id)
+                commands.execute('data.editRepeatGroup', inspectorGroup.id)
               "
             />
             <icon-button
               icon="close"
               :label="trans('designer.controlPanel.ungroupLabel')"
-              @click="store.repeatGroup.remove(inspectorGroup.id)"
+              @click="
+                commands.execute('data.removeRepeatGroup', inspectorGroup.id)
+              "
             />
           </div>
         </div>

@@ -111,33 +111,34 @@ export type DesignerEventMap = {
   /** 任意文档数据变更（页面 / 元素 / 数据源 / 循环区块，含拖拽中间态） */
   'document:changed': EmptyEvent
   'document:loaded': { skippedTypes?: string[] }
-
   'document:new': EmptyEvent
+
   'document:renamed': { name: string }
   'drag:end': { moved: boolean; tag: string }
   /** tag 标识交互种类：move / resize / rotate / marquee / create / guide */
   'drag:start': { tag: string }
   'editing:changed': { id: null | string }
-
   /* 元素 */
   'element:added': { node: ElementNode; pageId: string }
+
   'element:aligned': { mode: AlignMode }
   'element:distributed': { axis: 'h' | 'v' }
   'element:duplicated': { sourceIds: string[]; sourceNodes: ElementNode[] }
-
   'element:flags-changed': { id: string; locked: boolean; visible: boolean }
-  'element:nudged': { deltaX: number; deltaY: number }
 
+  'element:nudged': { deltaX: number; deltaY: number }
   'element:removed': { ids: string[]; nodes: ElementNode[] }
+
   'element:renamed': { id: string; name: string }
   'element:reordered': { nodeId?: string; pageId?: string }
-
   /** transient = 拖拽 / 输入等连续中间态（未入历史） */
   'element:updated': {
     node: ElementNode | null
     patch: Record<string, unknown>
     transient: boolean
   }
+
+  'elements:changed': EmptyEvent
   /* 参考线 */
   'guide:added': { guide: Guide; pageId: string }
   'guide:cleared': { pageId?: string }

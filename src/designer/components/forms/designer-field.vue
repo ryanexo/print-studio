@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { FormItem } from 'tdesign-vue-next'
-
 import { designerFormProps } from './form-presentation'
 import './form-presentation.css'
 
@@ -13,7 +11,7 @@ defineProps<{
 </script>
 
 <template>
-  <form-item
+  <t-form-item
     class="designer-field"
     :label="label"
     :label-width="
@@ -28,5 +26,5 @@ defineProps<{
         <slot name="actions" />
       </div>
     </div>
-  </form-item>
+  </t-form-item>
 </template>

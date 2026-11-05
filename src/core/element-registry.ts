@@ -18,6 +18,7 @@ import type { Point } from './geometry'
 import type { PdfDraw } from './render/pdf-draw'
 import type {
   ElementNode,
+  InspectorField,
   InspectorSection,
   PageNode,
   PrintDocument,
@@ -73,11 +74,27 @@ export interface PointBasedCapability {
   migrateRect?: (node: ElementNode) => Point[]
 }
 
+export interface InlineEditCapability {
+  read: (node: ElementNode) => string
+  style?: (node: ElementNode, pxPerMm: number) => Record<string, string>
+  write: (node: ElementNode, value: string) => Partial<ElementNode>
+}
+
+export interface FileDropCapability {
+  accepts: (file: File) => boolean
+  create: (context: {
+    file: File
+    page: PageNode
+    point: Point
+  }) => Partial<ElementNode> | Promise<Partial<ElementNode>>
+}
+
 export interface ElementDefinition {
   /** 创建实例时的类型专属属性 */
   createProps: () => Record<string, unknown>
   /** 拖拽创建时的默认尺寸（mm） */
   defaultSize: { height: number; width: number }
+  fileDrop?: FileDropCapability
   /**
    * 元素的固有最小尺寸（mm）：画布缩放手柄 / 多选整体缩放的下限，
    * 例如表格不能缩小到行内容高度以下。未提供时使用全局默认最小值。
@@ -86,7 +103,7 @@ export interface ElementDefinition {
   /** 图标名称，见 designer/ui/icons.ts */
   icon: string
   /** 双击是否进入画布内联编辑（文本类元素） */
-  inlineEditable?: boolean
+  inlineEditable?: InlineEditCapability
   /** 属性面板 Schema */
   inspectorSections: InspectorSection[]
   /** 显示名称（工具栏 / 图层面板 / 属性面板） */
@@ -112,12 +129,14 @@ export interface ElementDefinition {
   toHtml: (ctx: HtmlElementContext) => string
   /** 在 jsPDF 上绘制该元素（仅在无旋转时调用，旋转由解析器统一光栅化处理） */
   toPdf: (ctx: PdfElementContext) => Promise<void> | void
+  transformFields?: InspectorField[]
   /** 全局唯一类型标识 */
   type: string
 }
 
 export class ElementRegistry {
   private definitions = new Map<string, ElementDefinition>()
+  private listeners = new Set<() => void>()
 
   get(type: string): ElementDefinition | undefined {
     return this.definitions.get(type)
@@ -142,6 +161,14 @@ export class ElementRegistry {
       )
     }
     this.definitions.set(definition.type, definition)
+    this.notify()
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
   }
 
   /** 生成工具栏用的元素工具项 */
@@ -164,7 +191,17 @@ export class ElementRegistry {
   }
 
   unregister(type: string): boolean {
-    return this.definitions.delete(type)
+    const removed = this.definitions.delete(type)
+    if (removed) {
+      this.notify()
+    }
+    return removed
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) {
+      listener()
+    }
   }
 }
 

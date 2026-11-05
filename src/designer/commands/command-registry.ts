@@ -74,14 +74,17 @@ export class CommandRegistry {
   }
 
   get(id: string): CommandDefinition | undefined {
+    this.trackVersion()
     return this.commands.get(id)
   }
 
   has(id: string): boolean {
+    this.trackVersion()
     return this.commands.has(id)
   }
 
   ids(): string[] {
+    this.trackVersion()
     return [...this.commands.keys()]
   }
 

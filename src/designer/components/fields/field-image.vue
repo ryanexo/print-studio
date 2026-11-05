@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Button, Input } from 'tdesign-vue-next'
 import { ref } from 'vue'
 
 import { trans } from '@/locales/runtime'
@@ -46,19 +45,19 @@ function clear(): void {
 <template>
   <div class="flex flex-col gap-1.5">
     <div class="flex items-center gap-1">
-      <Button variant="outline" @click="pickFile">
+      <t-button variant="outline" @click="pickFile">
         {{ trans('designer.fieldImage.uploadButton') }}
-      </Button>
-      <Button v-if="model" variant="outline" theme="danger" @click="clear">
+      </t-button>
+      <t-button v-if="model" variant="outline" theme="danger" @click="clear">
         {{ trans('designer.fieldImage.clearButton') }}
-      </Button>
+      </t-button>
     </div>
     <img
       v-if="model"
       :src="model"
       class="h-16 w-full rounded-sm border border-edge bg-panel-3 object-contain"
     />
-    <Input
+    <t-input
       v-model="model"
       :placeholder="trans('designer.fieldImage.sourcePlaceholder')"
       @blur="commitBlur"

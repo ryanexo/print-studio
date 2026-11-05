@@ -8,6 +8,8 @@ import { defineElement } from '@/core/element-registry'
 import { imageToDataUrl } from '@/core/render/image'
 import { trans } from '@/locales/runtime'
 
+import { imageFileDrop } from '../shared/image-drop'
+
 const inspectorSections: InspectorSection[] = [
   {
     fields: [
@@ -61,6 +63,7 @@ export const imageElement = defineElement({
     }
   },
   defaultSize: { height: 50, width: 50 },
+  fileDrop: imageFileDrop,
   icon: 'image',
   inspectorSections,
   get label() {

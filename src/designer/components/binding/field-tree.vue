@@ -89,8 +89,11 @@ function onClick(node: TreeNode): void {
         :title="node.path"
         @click="onClick(node)"
       >
-        <button
+        <t-button
           v-if="node.field.children?.length"
+          variant="text"
+          shape="square"
+          size="small"
           type="button"
           class="flex h-4 w-4 shrink-0 items-center justify-center text-ink-dim hover:text-ink"
           @click.stop="toggle(node.path)"
@@ -99,7 +102,7 @@ function onClick(node: TreeNode): void {
             :name="expanded.has(node.path) ? 'chevron-down' : 'chevron-right'"
             class="h-3 w-3"
           />
-        </button>
+        </t-button>
         <span v-else class="h-4 w-4 shrink-0"></span>
         <span class="min-w-0 flex-1 truncate text-ink">
           {{ node.field.label || node.field.name }}

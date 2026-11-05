@@ -50,9 +50,17 @@ const currentContentDisplay = computed(function () {
   return value.length > 60 ? `${value.slice(0, 60)}…` : value
 })
 
+function setActiveSource(source: DataSource | null): void {
+  activeSource.value = source
+}
+
+function setConfirmingReplace(visible: boolean): void {
+  confirmingReplace.value = visible
+}
+
 watch(expression, function () {
   // 表达式变化（重新选择字段 / 手动编辑）时撤销待确认状态
-  confirmingReplace.value = false
+  setConfirmingReplace(false)
 })
 
 /** schema 树中是否含有数组字段（任意层级） */
@@ -68,7 +76,7 @@ watch(
   },
   function (sources) {
     if (sources.length === 0) {
-      activeSource.value = null
+      setActiveSource(null)
       return
     }
     if (!sources.includes(activeSource.value as DataSource)) {
@@ -79,7 +87,7 @@ watch(
               return containsArray(source.schema)
             })
           : undefined
-      activeSource.value = preferred ?? sources[0]
+      setActiveSource(preferred ?? sources[0])
     }
   },
   { immediate: true },
@@ -187,7 +195,7 @@ function submit(mode: 'append' | 'replace'): void {
     return
   }
   if (mode === 'replace' && hasContent.value) {
-    confirmingReplace.value = true
+    setConfirmingReplace(true)
     return
   }
   void applySelection(value, mode)
@@ -205,7 +213,7 @@ async function applySelection(
 /** 确认条中的「确认替换」 */
 function confirmReplace(): void {
   const value = expression.value.trim()
-  confirmingReplace.value = false
+  setConfirmingReplace(false)
   if (!value) {
     return
   }
@@ -270,7 +278,7 @@ function findFieldByPath(
                 ? 'bg-accent/15 text-accent'
                 : 'text-ink hover:bg-panel-3'
             "
-            @click="activeSource = source"
+            @click="setActiveSource(source)"
           >
             <icon name="database" class="h-3.5 w-3.5 shrink-0" />
             <span class="min-w-0 flex-1">
@@ -394,7 +402,7 @@ function findFieldByPath(
               <t-button theme="danger" @click="confirmReplace">
                 {{ trans('designer.bindingPicker.confirmReplaceButton') }}
               </t-button>
-              <t-button variant="outline" @click="confirmingReplace = false">
+              <t-button variant="outline" @click="setConfirmingReplace(false)">
                 {{ trans('designer.bindingPicker.cancelButton') }}
               </t-button>
             </div>

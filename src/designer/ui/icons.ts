@@ -72,6 +72,7 @@ export const ICON_PATHS: Record<string, string[]> = {
     'M18 3v4h-4',
     'M6 21v-4h4',
   ],
+  minus: ['M5 12h14'],
   paste: [
     'M9 4h6v3H9z',
     'M9 6H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2',

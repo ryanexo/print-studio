@@ -5,7 +5,8 @@
 
 import type { ContextMenuItem } from '@/designer/ui/menu-types'
 
-import type { CommandDefinition } from './types'
+import type { CommandRegistry } from './command-registry'
+import type { CommandDefinition, CommandMenuEntry } from './types'
 
 /** 取主快捷键（用于菜单右侧提示文案） */
 export function primaryShortcut(
@@ -23,16 +24,48 @@ export function primaryShortcut(
 export function toMenuItem(
   command: CommandDefinition,
   execute: (id: string, ...args: unknown[]) => void,
+  entry: CommandMenuEntry = {},
 ): ContextMenuItem {
   return {
-    action: () => execute(command.id),
-    checked: command.checked?.(),
+    action: () => execute(command.id, ...(entry.args ?? [])),
+    checked: command.checked?.(...(entry.args ?? [])),
     danger: command.danger,
-    disabled: command.enabled ? !command.enabled() : false,
-    help: command.help,
-    icon: typeof command.icon === 'function' ? command.icon() : command.icon,
-    label: command.label?.() ?? command.title,
+    disabled: command.enabled ? !command.enabled(...(entry.args ?? [])) : false,
+    help: entry.help ?? command.help,
+    icon:
+      entry.icon ??
+      (typeof command.icon === 'function'
+        ? command.icon(...(entry.args ?? []))
+        : command.icon),
+    label:
+      entry.label ?? command.label?.(...(entry.args ?? [])) ?? command.title,
     shortcut: primaryShortcut(command),
     type: 'item',
   }
+}
+
+export function toMenuItems(
+  command: CommandDefinition,
+  execute: (id: string, ...args: unknown[]) => void,
+): ContextMenuItem[] {
+  return (command.menuItems?.() ?? [{}]).map(function (entry) {
+    return toMenuItem(command, execute, entry)
+  })
+}
+
+export function commandMenuItems(
+  registry: CommandRegistry,
+  entries: ((CommandMenuEntry & { id: string }) | string)[],
+  execute: (id: string, ...args: unknown[]) => void,
+): ContextMenuItem[] {
+  return entries.flatMap(function (entry) {
+    const id = typeof entry === 'string' ? entry : entry.id
+    const command = registry.get(id)
+    if (!command) {
+      return []
+    }
+    return [
+      toMenuItem(command, execute, typeof entry === 'string' ? {} : entry),
+    ]
+  })
 }

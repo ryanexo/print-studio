@@ -14,6 +14,7 @@ import SchemaTreeEditor from '../binding/schema-tree-editor.vue'
 import DesignerField from '../forms/designer-field.vue'
 import DesignerForm from '../forms/designer-form.vue'
 
+const jsonAutosize = { maxRows: 16, minRows: 7 }
 const store = useEditorContext().store()
 
 const sources = computed<DataSource[]>(function () {
@@ -95,6 +96,10 @@ const sourceSchema = computed<SFormSchema>(function () {
   ]
 })
 
+function setSchemaDirty(dirty: boolean): void {
+  schemaDirty.value = dirty
+}
+
 watch(
   function () {
     return store.ui.activeDialog.name
@@ -126,7 +131,7 @@ function selectSource(key: string): void {
       ? ''
       : JSON.stringify(source.sampleData, null, 2)
   sampleErrorKey.value = ''
-  schemaDirty.value = false
+  setSchemaDirty(false)
 }
 
 function createSource(): void {
@@ -155,7 +160,7 @@ function inferFromSample(): void {
   try {
     const parsed = JSON.parse(text) as unknown
     draft.value.schema = inferSchemaFromValue(parsed)
-    schemaDirty.value = true
+    setSchemaDirty(true)
     store.ui.toast(
       trans('designer.dataSourceDialog.schemaGeneratedMessage'),
       'success',
@@ -300,7 +305,7 @@ function removeSource(): void {
         </p>
         <schema-tree-editor
           v-model:fields="draft.schema"
-          @change="schemaDirty = true"
+          @change="setSchemaDirty(true)"
         />
 
         <designer-field
@@ -319,7 +324,7 @@ function removeSource(): void {
         >
           <t-textarea
             v-model="sampleJson"
-            :autosize="{ minRows: 7, maxRows: 16 }"
+            :autosize="jsonAutosize"
             :placeholder="
               trans('designer.dataSourceDialog.sampleDataPlaceholder')
             "

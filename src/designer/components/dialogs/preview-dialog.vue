@@ -11,6 +11,7 @@ import Icon from '../../ui/icon.vue'
 import DesignerField from '../forms/designer-field.vue'
 
 const ctx = useEditorContext()
+const jsonAutosize = { maxRows: 14, minRows: 6 }
 const store = ctx.store()
 const { renderPreviewHtml } = useDocumentActions(ctx)
 
@@ -224,7 +225,7 @@ function printFrame(): void {
       >
         <t-textarea
           v-model="inputJson"
-          :autosize="{ minRows: 6, maxRows: 14 }"
+          :autosize="jsonAutosize"
           :spellcheck="false"
         />
         <template #actions>

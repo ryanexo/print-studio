@@ -13,12 +13,13 @@ import {
 } from '@/core/data-context'
 import { buildSampleInput } from '@/core/data-source'
 import { elementRegistry, hitTestNode } from '@/core/element-registry'
-import { imageToDataUrl } from '@/core/render/image'
 import { PX_PER_MM } from '@/core/units'
+import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { beginCreateDrag } from '@/designer/interactions/create'
 import { beginMarqueeDrag } from '@/designer/interactions/marquee'
 import { beginMoveDrag } from '@/designer/interactions/move'
+import { importElementFile } from '@/designer/services/element-drop'
 import { trans } from '@/locales/runtime'
 
 import ElementRenderer from './element-renderer.vue'
@@ -33,8 +34,9 @@ const props = defineProps<{
   pxPerMm: number
 }>()
 
-const store = useEditorContext().store()
-const { commands } = useEditorContext()
+const ctx = useEditorContext()
+const store = ctx.store()
+const { commands } = ctx
 
 function round(value: number): number {
   return Math.round(value * 100) / 100
@@ -165,57 +167,27 @@ function pagePointFromEvent(event: PointerEvent): Point {
 function onSurfaceContextMenu(event: MouseEvent): void {
   store.page.setActive(props.page.id)
   store.ui.openContextMenu(event.clientX, event.clientY, [
-    {
-      action: function () {
-        return commands.execute('edit.paste')
-      },
-      disabled: store.clipboard.isEmpty,
-      icon: 'paste',
-      label: trans('designer.pageView.pasteLabel'),
-      type: 'item',
-    },
-    {
-      action: function () {
-        return commands.execute('edit.selectAll')
-      },
-      icon: 'select',
-      label: trans('designer.pageView.selectAllLabel'),
-      type: 'item',
-    },
+    ...commandMenuItems(commands, ['edit.paste', 'edit.selectAll'], execute),
     { type: 'divider' },
-    {
-      action: function () {
-        return commands.execute('file.pageSetup', props.page.id)
-      },
-      icon: 'sliders',
-      label: trans('designer.pageView.pageSettingsLabel'),
-      type: 'item',
-    },
-    {
-      action: function () {
-        return commands.execute('page.copy', props.page.id)
-      },
-      icon: 'copy',
-      label: trans('designer.pageView.duplicatePageLabel'),
-      type: 'item',
-    },
-    {
-      action: function () {
-        return commands.execute('page.remove', props.page.id)
-      },
-      danger: true,
-      disabled: !store.page.canRemove,
-      icon: 'trash',
-      label: trans('designer.pageView.deletePageLabel'),
-      type: 'item',
-    },
+    ...commandMenuItems(
+      commands,
+      [
+        { args: [props.page.id], id: 'file.pageSetup' },
+        { args: [props.page.id], id: 'page.copy' },
+        { args: [props.page.id], id: 'page.remove' },
+      ],
+      execute,
+    ),
   ])
 }
 
-/** 拖入图片文件直接生成图片元素 */
-async function onImageDrop(event: DragEvent): Promise<void> {
+function execute(id: string, ...args: unknown[]): void {
+  void commands.execute(id, ...args)
+}
+
+async function onFileDrop(event: DragEvent): Promise<void> {
   const file = event.dataTransfer?.files?.[0]
-  if (!file || !file.type.startsWith('image/')) {
+  if (!file) {
     return
   }
   event.preventDefault()
@@ -223,54 +195,7 @@ async function onImageDrop(event: DragEvent): Promise<void> {
   const rectBox = surface.getBoundingClientRect()
   const x = (event.clientX - rectBox.left) / props.pxPerMm
   const y = (event.clientY - rectBox.top) / props.pxPerMm
-  const dataUrl = await new Promise<string>(function (resolve, reject) {
-    const reader = new FileReader()
-    reader.onload = function () {
-      resolve(String(reader.result))
-    }
-    reader.onerror = function () {
-      reject(
-        new Error(
-          trans('designer.pageView.imageReadFailed', { fileName: file.name }),
-        ),
-      )
-    }
-    reader.readAsDataURL(file)
-  })
-  const image = await imageToDataUrl(dataUrl)
-  const aspect = await imageSizeAspect(dataUrl)
-  const maxWidth = props.page.width * 0.6
-  const width = Math.min(maxWidth, props.page.width / 2)
-  const height = width / (aspect || 1)
-  const node = store.element.add(
-    'image',
-    {
-      height: Math.min(height, props.page.height - 4),
-      width,
-      x: Math.max(0, x - width / 2),
-      y: Math.max(0, y - height / 2),
-    },
-    props.page.id,
-  )
-  if (node && image) {
-    store.element.updateProps(node.id, { src: dataUrl }, { transient: true })
-    store.history.commit()
-  }
-}
-
-function imageSizeAspect(dataUrl: string): Promise<number> {
-  return new Promise(function (resolve) {
-    const image = new Image()
-    image.onload = function () {
-      resolve(
-        image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 1,
-      )
-    }
-    image.onerror = function () {
-      resolve(1)
-    }
-    image.src = dataUrl
-  })
+  await importElementFile(ctx, file, props.page, { x, y })
 }
 </script>
 
@@ -291,7 +216,7 @@ function imageSizeAspect(dataUrl: string): Promise<number> {
       <span
         class="cursor-default"
         :class="{ 'text-accent': store.page.activeId === page.id }"
-        @dblclick.stop="store.ui.openDialog('page', page.id)"
+        @dblclick.stop="execute('file.pageSetup', page.id)"
       >
         {{
           trans('designer.pageView.pageSummary', {
@@ -315,7 +240,7 @@ function imageSizeAspect(dataUrl: string): Promise<number> {
       @pointerdown="onSurfacePointerDown"
       @contextmenu.prevent="onSurfaceContextMenu"
       @dragover.prevent
-      @drop="onImageDrop"
+      @drop="onFileDrop"
     >
       <div
         v-if="store.view.settings.showGrid"

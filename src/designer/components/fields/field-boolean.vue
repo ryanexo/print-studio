@@ -1,36 +1,59 @@
 <script setup lang="ts">
-import { Switch } from 'tdesign-vue-next'
+import { ref } from 'vue'
 
+import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { trans } from '@/locales/runtime'
 
-defineProps<{
+const props = defineProps<{
   disabled?: boolean
   readonly?: boolean
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
   blur: [event: FocusEvent]
   commit: []
 }>()
 
 const model = defineModel<boolean>()
+const controlRef = ref<HTMLElement>()
+
+useKeyboardShortcuts([{ run: toggle, shortcut: ['Space', 'Enter'] }], {
+  enabled: function () {
+    return !props.disabled && !props.readonly
+  },
+  isolate: true,
+  target: controlRef,
+})
+
+function change(value: boolean | number | string): void {
+  model.value = Boolean(value)
+}
+
+function toggle(event: KeyboardEvent): void {
+  if (event.repeat) {
+    return
+  }
+  model.value = !model.value
+  emit('commit')
+}
 </script>
 
 <template>
-  <label class="field-boolean">
-    <input
-      v-model="model"
-      type="checkbox"
-      class="sr-only"
-      :disabled="disabled || readonly"
-      @change="$emit('commit')"
-      @blur="$emit('blur', $event)"
-    />
-    <Switch
+  <div ref="controlRef" class="field-boolean">
+    <t-switch
+      role="switch"
+      :tabindex="disabled || readonly ? -1 : 0"
+      :aria-checked="Boolean(model)"
       :model-value="model"
       :disabled="disabled || readonly"
-      class="pointer-events-none"
-      aria-hidden="true"
+      :aria-label="
+        model
+          ? trans('designer.fieldBoolean.enabledLabel')
+          : trans('designer.fieldBoolean.disabledLabel')
+      "
+      @update:model-value="change"
+      @change="$emit('commit')"
+      @blur="$emit('blur', $event)"
     />
     <span class="text-ink-dim">
       {{
@@ -39,7 +62,7 @@ const model = defineModel<boolean>()
           : trans('designer.fieldBoolean.disabledLabel')
       }}
     </span>
-  </label>
+  </div>
 </template>
 
 <style scoped>
@@ -48,7 +71,6 @@ const model = defineModel<boolean>()
   align-items: center;
   gap: 8px;
   min-height: var(--td-comp-size-m);
-  cursor: pointer;
 }
 .field-boolean:focus-within {
   outline: 1px solid var(--color-accent);

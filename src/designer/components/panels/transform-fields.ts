@@ -1,11 +1,15 @@
 import type { ElementDefinition } from '@/core/element-registry'
-import type { ElementNode, InspectorField } from '@/core/types'
+import type { TransformKey } from '@/core/element-transform'
+import type { InspectorField } from '@/core/types'
 
+import {
+  readTransformValue,
+  transformValuePatch,
+} from '@/core/element-transform'
 import { trans } from '@/locales/runtime'
 
-/** 变换属性（ElementNode 公共字段）伪装成 InspectorField */
 function transformField(
-  key: keyof ElementNode & string,
+  key: TransformKey,
   labelKey: string,
   extra: Partial<InspectorField> = {},
 ): InspectorField {
@@ -15,6 +19,14 @@ function transformField(
       return trans(labelKey)
     },
     type: 'number',
+    value: {
+      get(node) {
+        return readTransformValue(node, key)
+      },
+      set(node, value) {
+        return transformValuePatch(node, key, value)
+      },
+    },
     ...extra,
   }
 }
@@ -79,6 +91,9 @@ const lengthField = transformField(
 export function transformFieldsFor(
   definition: ElementDefinition | undefined,
 ): InspectorField[] {
+  if (definition?.transformFields) {
+    return definition.transformFields
+  }
   if (definition?.pointBased) {
     return [xField, yField, lengthField, rotationField, opacityField]
   }

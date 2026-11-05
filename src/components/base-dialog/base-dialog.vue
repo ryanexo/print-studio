@@ -2,7 +2,6 @@
 import type { DialogCloseContext } from 'tdesign-vue-next'
 
 import { CloseIcon } from 'tdesign-icons-vue-next'
-import { Dialog as TDialog } from 'tdesign-vue-next'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'

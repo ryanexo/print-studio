@@ -9,7 +9,10 @@ import type { EditorContext } from '@/designer/context/editor-context'
 import type { DesignerPlugin } from '@/designer/plugins/types'
 
 import { installBuiltinCommands } from '@/designer/commands/builtins'
-import { bindStoreEvents } from '@/designer/events/store-event-bindings'
+import {
+  bindElementRegistryEvents,
+  bindStoreEvents,
+} from '@/designer/events/store-event-bindings'
 import { builtinContextMenuGuardPlugin } from '@/designer/plugins/context-menu-guard'
 import { elementPreviewsPlugin } from '@/designer/plugins/element-previews'
 import { errorHandlingPlugin } from '@/designer/plugins/error-handling'
@@ -21,7 +24,17 @@ export const builtinEventsPlugin: DesignerPlugin = {
     return trans('designer.builtins.eventsPluginDescription')
   },
   name: 'builtin:events',
-  setup: (ctx) => bindStoreEvents(ctx.store(), ctx.events),
+  setup(ctx) {
+    const disposers = [
+      bindStoreEvents(ctx.store(), ctx.events),
+      bindElementRegistryEvents(ctx.elements, ctx.events),
+    ]
+    return () => {
+      for (const dispose of disposers.reverse()) {
+        dispose()
+      }
+    }
+  },
 }
 
 export const builtinCommandsPlugin: DesignerPlugin = {

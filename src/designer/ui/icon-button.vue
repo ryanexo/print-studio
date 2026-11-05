@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { Button } from 'tdesign-vue-next'
-
 import Icon from './icon.vue'
 
 defineProps<{
@@ -15,7 +13,7 @@ defineEmits<{
 </script>
 
 <template>
-  <Button
+  <t-button
     :variant="active ? 'base' : 'outline'"
     :theme="active ? 'primary' : 'default'"
     shape="square"
@@ -24,5 +22,5 @@ defineEmits<{
     @click="$emit('click')"
   >
     <icon :name="icon" class="h-4 w-4" />
-  </Button>
+  </t-button>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Guide, PageNode } from '@/core/types'
 
+import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { beginGuideDrag } from '@/designer/interactions/guides'
 import { trans } from '@/locales/runtime'
@@ -30,7 +31,7 @@ function onGuidePointerDown(event: PointerEvent, guide: Guide): void {
 
 /** 双击参考线 → 打开精确位置对话框（同 PS 双击精确移动） */
 function onGuideDblClick(guide: Guide): void {
-  store.ui.openDialog('guide', props.page.id, undefined, guide.id)
+  execute('guide.edit', props.page.id, guide.id)
 }
 
 /** 右键参考线 → 单条操作菜单；锁定时不拦截，冒泡到页面级右键菜单 */
@@ -41,25 +42,18 @@ function onGuideContextMenu(event: MouseEvent, guide: Guide): void {
   event.preventDefault()
   event.stopPropagation()
   store.selection.selectGuide(guide.id)
-  store.ui.openContextMenu(event.clientX, event.clientY, [
-    {
-      action: function () {
-        return execute('guide.edit', props.page.id, guide.id)
-      },
-      icon: 'sliders',
-      label: trans('designer.guidesLayer.editPositionLabel'),
-      type: 'item',
-    },
-    {
-      action: function () {
-        return execute('guide.delete', props.page.id, guide.id)
-      },
-      danger: true,
-      icon: 'trash',
-      label: trans('designer.guidesLayer.deleteGuideLabel'),
-      type: 'item',
-    },
-  ])
+  store.ui.openContextMenu(
+    event.clientX,
+    event.clientY,
+    commandMenuItems(
+      commands,
+      [
+        { args: [props.page.id, guide.id], id: 'guide.edit' },
+        { args: [props.page.id, guide.id], id: 'guide.delete' },
+      ],
+      execute,
+    ),
+  )
 }
 
 function execute(id: string, ...args: unknown[]): void {

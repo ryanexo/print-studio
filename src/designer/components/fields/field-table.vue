@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { Button, Input, InputNumber } from 'tdesign-vue-next'
 import { computed } from 'vue'
 
 import type { TableColumn } from '@/elements/shared/table-style'
 
+import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+import Icon from '@/designer/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
 import DesignerField from '../forms/designer-field.vue'
-import FieldSelect from './field-select.vue'
 
 const props = defineProps<{
   /** 只读输入，编辑副本经 update:propsObject 提交 */
@@ -22,6 +22,7 @@ const emit = defineEmits<{
   'update:propsObject': [value: Record<string, unknown>]
 }>()
 
+const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
 const columns = computed(function () {
   return ((props.propsObject.columns as TableColumn[] | undefined) ?? []).map(
     function (column) {
@@ -38,6 +39,23 @@ const rows = computed(function () {
 })
 const columnCount = computed(function () {
   return columns.value.length
+})
+
+const alignOptions = computed(function () {
+  return [
+    {
+      label: trans('designer.fieldTable.leftAlignOption'),
+      value: 'left',
+    },
+    {
+      label: trans('designer.fieldTable.centerAlignOption'),
+      value: 'center',
+    },
+    {
+      label: trans('designer.fieldTable.rightAlignOption'),
+      value: 'right',
+    },
+  ]
 })
 
 function addColumn(): void {
@@ -115,9 +133,9 @@ function removeRowAt(index: number): void {
         <designer-field
           :label="trans('designer.fieldTable.columnTitlePlaceholder')"
         >
-          <Input v-model="column.title" @blur="commit" />
+          <t-input v-model="column.title" @blur="commit" />
           <template #actions>
-            <Button
+            <t-button
               variant="text"
               theme="danger"
               shape="square"
@@ -125,18 +143,18 @@ function removeRowAt(index: number): void {
               :aria-label="trans('designer.fieldTable.deleteColumnTitle')"
               @click="removeColumnAt(index)"
             >
-              {{ trans('designer.fieldTable.deleteSymbol') }}
-            </Button>
+              <icon name="trash" class="h-3.5 w-3.5" />
+            </t-button>
           </template>
         </designer-field>
         <designer-field
           :label="trans('designer.fieldTable.bindingPlaceholder')"
           :help="trans('designer.fieldTable.bindingTitle')"
         >
-          <Input v-model="column.bind" :spellcheck="false" @blur="commit" />
+          <t-input v-model="column.bind" :spellcheck="false" @blur="commit" />
         </designer-field>
         <designer-field :label="trans('designer.fieldTable.widthWeightTitle')">
-          <input-number
+          <t-input-number
             v-model="column.width"
             theme="normal"
             :min="0.2"
@@ -145,29 +163,18 @@ function removeRowAt(index: number): void {
           />
         </designer-field>
         <designer-field :label="trans('designer.fieldTable.alignTitle')">
-          <field-select
+          <t-select
             v-model="column.align"
-            :options="[
-              {
-                label: trans('designer.fieldTable.leftAlignOption'),
-                value: 'left',
-              },
-              {
-                label: trans('designer.fieldTable.centerAlignOption'),
-                value: 'center',
-              },
-              {
-                label: trans('designer.fieldTable.rightAlignOption'),
-                value: 'right',
-              },
-            ]"
-            @commit="commit"
+            :popup-props="popupProps"
+            :options="alignOptions"
+            @popup-visible-change="onVisibleChange"
+            @change="commit"
           />
         </designer-field>
       </div>
-      <Button block variant="outline" @click="addNewColumn">
+      <t-button block variant="outline" @click="addNewColumn">
         {{ trans('designer.fieldTable.addColumnButton') }}
-      </Button>
+      </t-button>
     </template>
     <template v-else>
       <p v-if="rowsBound" class="field-table__hint">
@@ -180,7 +187,7 @@ function removeRowAt(index: number): void {
       >
         <div class="field-table__heading">
           <span>{{ rowIndex + 1 }}</span>
-          <Button
+          <t-button
             variant="text"
             theme="danger"
             shape="square"
@@ -188,20 +195,20 @@ function removeRowAt(index: number): void {
             :aria-label="trans('designer.fieldTable.deleteRowTitle')"
             @click="removeRowAt(rowIndex)"
           >
-            {{ trans('designer.fieldTable.deleteSymbol') }}
-          </Button>
+            <icon name="trash" class="h-3.5 w-3.5" />
+          </t-button>
         </div>
         <designer-field
           v-for="(column, colIndex) in columns"
           :key="colIndex"
           :label="column.title"
         >
-          <Input v-model="row[colIndex]" @blur="commit" />
+          <t-input v-model="row[colIndex]" @blur="commit" />
         </designer-field>
       </div>
-      <Button block variant="outline" @click="addNewRow">
+      <t-button block variant="outline" @click="addNewRow">
         {{ trans('designer.fieldTable.addRowButton') }}
-      </Button>
+      </t-button>
       <p v-if="columnCount === 0" class="field-table__hint">
         {{ trans('designer.fieldTable.noColumnsMessage') }}
       </p>

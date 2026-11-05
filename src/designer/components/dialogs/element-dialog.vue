@@ -5,8 +5,8 @@ import type { SFormSchema, SFormValues } from '@/components/s-form'
 import type { ElementNode } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
-import { elementRegistry } from '@/core/element-registry'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { useElementDefinition } from '@/designer/context/use-element-definition'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
@@ -51,8 +51,8 @@ const nameSchema = computed<SFormSchema>(function () {
   ]
 })
 
-const definition = computed(function () {
-  return node.value ? elementRegistry.get(node.value.type) : undefined
+const definition = useElementDefinition(function () {
+  return node.value?.type
 })
 
 /** 变换字段按元素几何形态选择：常规宽/高/旋转，点驱动长度/旋转 */
