@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, h } from 'vue'
 
+import type { ActionProps } from '@/components/button-group'
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 
+import { ButtonGroup } from '@/components/button-group'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { findToolById } from '@/designer/tools'
 import { trans } from '@/locales/runtime'
 
 import AlignGrid from '../../ui/align-grid.vue'
-import IconButton from '../../ui/icon-button.vue'
 import Icon from '../../ui/icon.vue'
 import DesignerForm from '../forms/designer-form.vue'
 import CheckToggle from './check-toggle.vue'
@@ -66,6 +67,61 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
     },
   })
 }
+
+/** 分布动作对：横向 / 纵向分布 */
+const distributeActions: ActionProps[] = [
+  {
+    'aria-label': trans('designer.optionsBar.distributeHorizontallyLabel'),
+    id: 'distribute-h',
+    onClick: function () {
+      execute('element.distribute.h')
+    },
+    shape: 'square',
+    slots: { icon: () => [h(Icon, { class: 'h-4 w-4', name: 'dist-h' })] },
+    title: trans('designer.optionsBar.distributeHorizontallyLabel'),
+    variant: 'outline',
+  },
+  {
+    'aria-label': trans('designer.optionsBar.distributeVerticallyLabel'),
+    id: 'distribute-v',
+    onClick: function () {
+      execute('element.distribute.v')
+    },
+    shape: 'square',
+    slots: { icon: () => [h(Icon, { class: 'h-4 w-4', name: 'dist-v' })] },
+    title: trans('designer.optionsBar.distributeVerticallyLabel'),
+    variant: 'outline',
+  },
+]
+
+const historyActions = computed<ActionProps[]>(function () {
+  return [
+    {
+      'aria-label': trans('designer.optionsBar.undoTitle'),
+      disabled: !store.history.canUndo,
+      id: 'undo',
+      onClick: function () {
+        execute('edit.undo')
+      },
+      shape: 'square',
+      slots: { icon: () => [h(Icon, { class: 'h-4 w-4', name: 'undo' })] },
+      title: trans('designer.optionsBar.undoTitle'),
+      variant: 'outline',
+    },
+    {
+      'aria-label': trans('designer.optionsBar.redoTitle'),
+      disabled: !store.history.canRedo,
+      id: 'redo',
+      onClick: function () {
+        execute('edit.redo')
+      },
+      shape: 'square',
+      slots: { icon: () => [h(Icon, { class: 'h-4 w-4', name: 'redo' })] },
+      title: trans('designer.optionsBar.redoTitle'),
+      variant: 'outline',
+    },
+  ]
+})
 </script>
 
 <template>
@@ -82,16 +138,7 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
         </span>
         <align-grid class="!px-0 !pb-0" />
         <div class="h-5 w-px shrink-0 bg-edge"></div>
-        <icon-button
-          icon="dist-h"
-          :label="trans('designer.optionsBar.distributeHorizontallyLabel')"
-          @click="execute('element.distribute.h')"
-        />
-        <icon-button
-          icon="dist-v"
-          :label="trans('designer.optionsBar.distributeVerticallyLabel')"
-          @click="execute('element.distribute.v')"
-        />
+        <button-group :actions="distributeActions" :wrap="false" />
         <div class="h-5 w-px shrink-0 bg-edge"></div>
         <check-toggle
           v-model="snapToGrid"
@@ -144,19 +191,10 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
       </template>
     </div>
 
-    <icon-button
-      icon="undo"
+    <button-group
       class="ml-2 shrink-0"
-      :label="trans('designer.optionsBar.undoTitle')"
-      :disabled="!store.history.canUndo"
-      @click="execute('edit.undo')"
-    />
-    <icon-button
-      icon="redo"
-      class="shrink-0"
-      :label="trans('designer.optionsBar.redoTitle')"
-      :disabled="!store.history.canRedo"
-      @click="execute('edit.redo')"
+      :actions="historyActions"
+      :wrap="false"
     />
   </div>
 </template>

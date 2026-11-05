@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
+import type {
+  ActionProps,
+  ButtonGroupClickContext,
+} from '@/components/button-group'
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 import type { DataSource } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
+import { ButtonGroup } from '@/components/button-group'
 import { inferSchemaFromValue, isValidSourceKey } from '@/core/data-source'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
@@ -218,6 +223,31 @@ function removeSource(): void {
   sampleJson.value = ''
   store.ui.toast(trans('designer.dataSourceDialog.sourceDeletedMessage'))
 }
+
+const footerActions = computed<ActionProps[]>(function () {
+  return [
+    {
+      disabled: editingKey.value === null,
+      id: 'remove',
+      text: trans('designer.dataSourceDialog.deleteButton'),
+      theme: 'danger',
+      variant: 'outline',
+    },
+    {
+      id: 'save',
+      text: trans('designer.dataSourceDialog.saveButton'),
+      theme: 'primary',
+    },
+  ]
+})
+
+function onFooterClick(context: ButtonGroupClickContext): void {
+  if (context.id === 'remove') {
+    removeSource()
+  } else if (context.id === 'save') {
+    save()
+  }
+}
 </script>
 
 <template>
@@ -337,18 +367,8 @@ function removeSource(): void {
           </template>
         </designer-field>
 
-        <div class="mt-4 flex items-center justify-end gap-2 pb-1">
-          <t-button
-            theme="danger"
-            variant="outline"
-            :disabled="editingKey === null"
-            @click="removeSource"
-          >
-            {{ trans('designer.dataSourceDialog.deleteButton') }}
-          </t-button>
-          <t-button theme="primary" @click="save">
-            {{ trans('designer.dataSourceDialog.saveButton') }}
-          </t-button>
+        <div class="mt-4 flex items-center justify-end pb-1">
+          <button-group :actions="footerActions" @click="onFooterClick" />
         </div>
       </div>
       <div

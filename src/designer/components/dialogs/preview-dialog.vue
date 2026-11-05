@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+
+import type {
+  ActionProps,
+  ButtonGroupClickContext,
+} from '@/components/button-group'
 
 import { BaseDialog } from '@/components/base-dialog'
+import { ButtonGroup } from '@/components/button-group'
 import { buildSampleInput } from '@/core/data-source'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { useDocumentActions } from '@/designer/services/document-actions'
@@ -132,6 +138,31 @@ function printFrame(): void {
     target.print()
   }
 }
+
+const headerActions = computed<ActionProps[]>(function () {
+  return [
+    {
+      id: 'toggle-data',
+      slots: { icon: () => [h(Icon, { class: 'h-3 w-3', name: 'database' })] },
+      text: trans('designer.previewDialog.printDataButton'),
+      theme: dataPanelOpen.value ? 'primary' : 'default',
+      variant: 'outline',
+    },
+    {
+      disabled: loading.value,
+      id: 'print',
+      text: trans('designer.previewDialog.printButton'),
+    },
+  ]
+})
+
+function onHeaderClick(context: ButtonGroupClickContext): void {
+  if (context.id === 'toggle-data') {
+    toggleDataPanel()
+  } else if (context.id === 'print') {
+    printFrame()
+  }
+}
 </script>
 
 <template>
@@ -151,17 +182,7 @@ function printFrame(): void {
       </span>
     </template>
     <template #header-actions>
-      <t-button
-        :theme="dataPanelOpen ? 'primary' : 'default'"
-        variant="outline"
-        @click="toggleDataPanel"
-      >
-        <icon name="database" class="mr-1 inline h-3 w-3" />
-        {{ trans('designer.previewDialog.printDataButton') }}
-      </t-button>
-      <t-button :disabled="loading" @click="printFrame">
-        {{ trans('designer.previewDialog.printButton') }}
-      </t-button>
+      <button-group :actions="headerActions" @click="onHeaderClick" />
     </template>
 
     <div

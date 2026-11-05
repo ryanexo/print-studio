@@ -169,6 +169,11 @@ const ButtonGroup = defineComponent({
       default: undefined,
       type: String as PropType<ButtonGroupProps['size']>,
     },
+    wrap: {
+      // 默认允许换行（弹窗页脚等窄容器）；工具条单行场景传 false
+      default: true,
+      type: Boolean as PropType<ButtonGroupProps['wrap']>,
+    },
   },
   setup(props, { emit }) {
     function createActionClickHandler(action: ActionProps) {
@@ -182,7 +187,11 @@ const ButtonGroup = defineComponent({
 
       return (
         <div
-          class="button-group flex flex-wrap"
+          class={[
+            'button-group',
+            'flex',
+            props.wrap ? 'flex-wrap' : 'flex-nowrap',
+          ]}
           role="group"
           style={{ columnGap: gapStyle, rowGap: gapStyle }}
         >
