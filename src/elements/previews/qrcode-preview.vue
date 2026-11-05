@@ -1,15 +1,3 @@
-<template>
-  <div
-    class="flex h-full w-full items-center justify-center overflow-hidden"
-    :style="{ background: bgColor }"
-  >
-    <canvas
-      ref="canvasRef"
-      :style="{ width: `${sizePx}px`, height: `${sizePx}px` }"
-    ></canvas>
-  </div>
-</template>
-
 <script setup lang="ts">
 import { computed, onMounted, ref, watchEffect } from 'vue'
 
@@ -23,12 +11,15 @@ const props = defineProps<{
 }>()
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
-const sizePx = computed(() =>
-  Math.max(8, Math.min(props.node.width, props.node.height) * props.pxPerMm),
-)
-const bgColor = computed(
-  () => String(props.node.props.background ?? 'transparent') || 'transparent',
-)
+const sizePx = computed(function () {
+  return Math.max(
+    8,
+    Math.min(props.node.width, props.node.height) * props.pxPerMm,
+  )
+})
+const bgColor = computed(function () {
+  return String(props.node.props.background ?? 'transparent') || 'transparent'
+})
 
 function render() {
   const canvas = canvasRef.value
@@ -54,7 +45,7 @@ function render() {
 }
 
 onMounted(render)
-watchEffect(() => {
+watchEffect(function () {
   void props.node.props.value
   void props.node.props.level
   void props.node.props.color
@@ -64,3 +55,15 @@ watchEffect(() => {
   render()
 })
 </script>
+
+<template>
+  <div
+    class="flex h-full w-full items-center justify-center overflow-hidden"
+    :style="{ background: bgColor }"
+  >
+    <canvas
+      ref="canvasRef"
+      :style="{ width: `${sizePx}px`, height: `${sizePx}px` }"
+    ></canvas>
+  </div>
+</template>

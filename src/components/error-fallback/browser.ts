@@ -3,9 +3,9 @@ import type { ErrorRuntime } from './core'
 import { isSilentException } from './exceptions/SilentException'
 
 export interface BrowserErrorOptions {
-  target?: Window
-  suppressDefault?: boolean
   captureResources?: boolean
+  suppressDefault?: boolean
+  target?: Window
 }
 
 export function installBrowserErrors(

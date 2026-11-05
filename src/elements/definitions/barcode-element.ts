@@ -9,8 +9,6 @@ import { defineElement } from '@/core/element-registry'
 import { renderBarcodeCanvas, renderBarcodeSvg } from '@/core/render/barcode'
 import { pxToMm } from '@/core/units'
 
-import BarcodePreview from '../previews/barcode-preview.vue'
-
 interface BarcodeProps {
   background: string
   color: string
@@ -83,21 +81,22 @@ const inspectorSections: InspectorSection[] = [
 ]
 
 export const barcodeElement = defineElement({
-  createProps: () => ({
-    background: 'transparent',
-    color: '#111111',
-    displayValue: true,
-    fontSize: 9,
-    format: 'CODE128',
-    margin: 0.5,
-    value: '1234567890',
-  }),
+  createProps: () => {
+    return {
+      background: 'transparent',
+      color: '#111111',
+      displayValue: true,
+      fontSize: 9,
+      format: 'CODE128',
+      margin: 0.5,
+      value: '1234567890',
+    }
+  },
   defaultSize: { height: 18, width: 50 },
   icon: 'barcode',
   inspectorSections,
   label: '条形码',
   order: 60,
-  previewComponent: BarcodePreview,
   shortcut: 'b',
   toHtml(ctx) {
     const props = ctx.props as unknown as BarcodeProps

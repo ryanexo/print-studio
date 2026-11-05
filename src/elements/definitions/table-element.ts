@@ -5,6 +5,11 @@
 
 import type { InspectorSection } from '@/core/types'
 
+import {
+  createChildContext,
+  guessColumnBind,
+  resolvePath,
+} from '@/core/data-context'
 import { defineElement } from '@/core/element-registry'
 import { styleToString } from '@/core/render/html'
 import { FONT_FAMILIES } from '@/core/render/text-layout'
@@ -12,7 +17,6 @@ import { ptToMm } from '@/core/units'
 
 import type { TableColumn, TableProps } from '../shared/table-style'
 
-import TablePreview from '../previews/table-preview.vue'
 import { buildTableStyles, TABLE_LINE_HEIGHT } from '../shared/table-style'
 
 const inspectorSections: InspectorSection[] = [
@@ -98,28 +102,30 @@ const inspectorSections: InspectorSection[] = [
 ]
 
 export const tableElement = defineElement({
-  createProps: () => ({
-    borderColor: '#999999',
-    borderWidth: 0.2,
-    color: '#222222',
-    columns: [
-      { align: 'left', title: '名称', width: 2 },
-      { align: 'center', title: '数量', width: 1 },
-      { align: 'left', title: '备注', width: 1.5 },
-    ] satisfies TableColumn[],
-    fontFamily: 'Microsoft YaHei',
-    fontSize: 9,
-    headerBackground: '#f0f0f0',
-    headerColor: '#111111',
-    headerVisible: true,
-    padding: 1.5,
-    rows: [
-      ['示例数据 1', '2', ''],
-      ['示例数据 2', '1', ''],
-    ],
-    stripe: false,
-    stripeColor: '#f7f7f7',
-  }),
+  createProps: () => {
+    return {
+      borderColor: '#999999',
+      borderWidth: 0.2,
+      color: '#222222',
+      columns: [
+        { align: 'left', title: '名称', width: 2 },
+        { align: 'center', title: '数量', width: 1 },
+        { align: 'left', title: '备注', width: 1.5 },
+      ] satisfies TableColumn[],
+      fontFamily: 'Microsoft YaHei',
+      fontSize: 9,
+      headerBackground: '#f0f0f0',
+      headerColor: '#111111',
+      headerVisible: true,
+      padding: 1.5,
+      rows: [
+        ['示例数据 1', '2', ''],
+        ['示例数据 2', '1', ''],
+      ],
+      stripe: false,
+      stripeColor: '#f7f7f7',
+    }
+  },
   defaultSize: { height: 40, width: 120 },
   /** 表格不能缩小到行内容以下：行数 × 单行最小高（行框 + 上下内边距 + 边框）+ 上下外边框；0.1mm 为像素舍入余量 */
   getMinSize({ props }) {
@@ -140,7 +146,47 @@ export const tableElement = defineElement({
   inspectorSections,
   label: '表格',
   order: 80,
-  previewComponent: TablePreview,
+  resolveBindings({ context, node, warnings }) {
+    const props = node.props
+    const rowsBinding = node.bindings?.rows
+    if (!rowsBinding) {
+      return { props }
+    }
+    const skipKeys = new Set(['rows'])
+    const collection = resolvePath(context, rowsBinding)
+    if (!Array.isArray(collection)) {
+      warnings.add(
+        `表格行绑定失败: bindings.rows = ${rowsBinding}（数据中不存在该数组，保留设计时行数据）`,
+      )
+      return { props, skipKeys }
+    }
+    const columns = Array.isArray(props.columns)
+      ? (props.columns as TableColumn[])
+      : []
+    const rows = collection.map((item, index) => {
+      const child = createChildContext(context, {
+        collectionPath: rowsBinding,
+        index,
+        item,
+      })
+      return columns.map((column) => {
+        const bind =
+          column.bind || guessColumnBind(String(column.title ?? ''), item)
+        if (!bind) {
+          return ''
+        }
+        const value = resolvePath(child, bind)
+        if (value === undefined) {
+          warnings.add(
+            `表格列取值失败: ${rowsBinding}.${bind}（第 ${index + 1} 行，已输出为空）`,
+          )
+          return ''
+        }
+        return value == null ? '' : String(value)
+      })
+    })
+    return { props: { ...props, rows }, skipKeys }
+  },
   shortcut: 'g',
   toHtml(ctx) {
     const props = ctx.props as unknown as TableProps
@@ -226,11 +272,12 @@ export const tableElement = defineElement({
         props.stripe &&
         !isHeader &&
         (props.headerVisible ? rowIndex - 1 : rowIndex) % 2 === 1
-      const background = isHeader
-        ? props.headerBackground
-        : isStripe
-          ? props.stripeColor
-          : 'transparent'
+      let background = 'transparent'
+      if (isHeader) {
+        background = props.headerBackground
+      } else if (isStripe) {
+        background = props.stripeColor
+      }
       if (background && background !== 'transparent') {
         draw.rect(ctx.node.x, rowY, ctx.node.width, rowHeight, {
           fill: background,
@@ -271,11 +318,12 @@ export const tableElement = defineElement({
         : rows[props.headerVisible ? rowIndex - 1 : rowIndex]
       for (let colIndex = 0; colIndex < columns.length; colIndex++) {
         const column = columns[colIndex]
-        const value = isHeader
-          ? column.title
-          : sourceRow
-            ? sourceRow[colIndex]
-            : ''
+        let value: null | string | undefined = ''
+        if (isHeader) {
+          value = column.title
+        } else if (sourceRow) {
+          value = sourceRow[colIndex]
+        }
         if (value == null || value === '') {
           continue
         }

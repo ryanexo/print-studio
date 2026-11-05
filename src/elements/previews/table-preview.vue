@@ -1,3 +1,62 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+import type { ElementNode } from '@/core/types'
+
+import type { TableColumn, TableProps } from '../shared/table-style'
+
+import { buildTableStyles } from '../shared/table-style'
+
+const props = defineProps<{
+  node: ElementNode
+  pxPerMm: number
+}>()
+
+const tableProps = computed(function () {
+  return props.node.props as unknown as TableProps
+})
+const styles = computed(function () {
+  return buildTableStyles(tableProps.value, props.pxPerMm)
+})
+const columns = computed(function () {
+  return Array.isArray(tableProps.value.columns) ? tableProps.value.columns : []
+})
+const rows = computed(function () {
+  return Array.isArray(tableProps.value.rows) ? tableProps.value.rows : []
+})
+const headerVisible = computed(function () {
+  return tableProps.value.headerVisible !== false
+})
+
+const totalWeight = computed(function () {
+  return (
+    columns.value.reduce(function (sum, column) {
+      return sum + (column.width > 0 ? column.width : 1)
+    }, 0) || 1
+  )
+})
+
+function columnPercent(column: TableColumn): number {
+  return ((column.width > 0 ? column.width : 1) / totalWeight.value) * 100
+}
+
+function headerStyle(column: TableColumn): Record<string, string> {
+  return { ...styles.value.headerCellStyle, textAlign: column.align }
+}
+
+function bodyStyle(
+  column: TableColumn,
+  rowIndex: number,
+): Record<string, string> {
+  return styles.value.bodyCellStyle(column, rowIndex)
+}
+
+function cellText(row: string[], colIndex: number): string {
+  const value = row[colIndex]
+  return value == null ? '' : String(value)
+}
+</script>
+
 <template>
   <!--
     裁剪容器：浏览器表格布局中边框每条至少占 1 CSS px，缩放越小 1px 折合的 mm
@@ -42,56 +101,3 @@
     </table>
   </div>
 </template>
-
-<script setup lang="ts">
-import { computed } from 'vue'
-
-import type { ElementNode } from '@/core/types'
-
-import type { TableColumn, TableProps } from '../shared/table-style'
-
-import { buildTableStyles } from '../shared/table-style'
-
-const props = defineProps<{
-  node: ElementNode
-  pxPerMm: number
-}>()
-
-const tableProps = computed(() => props.node.props as unknown as TableProps)
-const styles = computed(() => buildTableStyles(tableProps.value, props.pxPerMm))
-const columns = computed(() =>
-  Array.isArray(tableProps.value.columns) ? tableProps.value.columns : [],
-)
-const rows = computed(() =>
-  Array.isArray(tableProps.value.rows) ? tableProps.value.rows : [],
-)
-const headerVisible = computed(() => tableProps.value.headerVisible !== false)
-
-const totalWeight = computed(
-  () =>
-    columns.value.reduce(
-      (sum, column) => sum + (column.width > 0 ? column.width : 1),
-      0,
-    ) || 1,
-)
-
-function columnPercent(column: TableColumn): number {
-  return ((column.width > 0 ? column.width : 1) / totalWeight.value) * 100
-}
-
-function headerStyle(column: TableColumn): Record<string, string> {
-  return { ...styles.value.headerCellStyle, textAlign: column.align }
-}
-
-function bodyStyle(
-  column: TableColumn,
-  rowIndex: number,
-): Record<string, string> {
-  return styles.value.bodyCellStyle(column, rowIndex)
-}
-
-function cellText(row: string[], colIndex: number): string {
-  const value = row[colIndex]
-  return value == null ? '' : String(value)
-}
-</script>

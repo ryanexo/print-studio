@@ -8,8 +8,8 @@ export const ErrorBoundary = defineComponent({
   name: 'ErrorBoundary',
   props: {
     runtime: {
-      type: Object as PropType<ErrorRuntime>,
       required: true,
+      type: Object as PropType<ErrorRuntime>,
     },
   },
   setup(props, { slots }) {
@@ -21,7 +21,7 @@ export const ErrorBoundary = defineComponent({
 
     onErrorCaptured(function capture(error, _instance, info) {
       failure.value = { error }
-      void props.runtime.capture(error, { source: 'vue.boundary', info })
+      void props.runtime.capture(error, { info, source: 'vue.boundary' })
 
       return false
     })

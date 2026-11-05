@@ -1,3 +1,33 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+
+import type { ElementNode } from '@/core/types'
+
+const props = defineProps<{
+  node: ElementNode
+  pxPerMm: number
+}>()
+
+const loadError = ref(false)
+const src = computed(function () {
+  return typeof props.node.props.src === 'string' ? props.node.props.src : ''
+})
+const fit = computed(function () {
+  return typeof props.node.props.fit === 'string'
+    ? props.node.props.fit
+    : 'contain'
+})
+const imgStyle = computed(function () {
+  return {
+    objectFit: fit.value as 'contain' | 'cover' | 'fill',
+  }
+})
+
+watch(src, function () {
+  loadError.value = false
+})
+</script>
+
 <template>
   <div class="relative h-full w-full">
     <img
@@ -19,29 +49,3 @@
     </div>
   </div>
 </template>
-
-<script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-
-import type { ElementNode } from '@/core/types'
-
-const props = defineProps<{
-  node: ElementNode
-  pxPerMm: number
-}>()
-
-const loadError = ref(false)
-const src = computed(() =>
-  typeof props.node.props.src === 'string' ? props.node.props.src : '',
-)
-const fit = computed(() =>
-  typeof props.node.props.fit === 'string' ? props.node.props.fit : 'contain',
-)
-const imgStyle = computed(() => ({
-  objectFit: fit.value as 'contain' | 'cover' | 'fill',
-}))
-
-watch(src, () => {
-  loadError.value = false
-})
-</script>

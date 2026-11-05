@@ -81,7 +81,7 @@ export class PdfDraw {
     if (hasFill) {
       this.setFillColor(options.fill as string)
     }
-    const style = hasFill && hasStroke ? 'FD' : hasFill ? 'F' : 'S'
+    const style = shapeStyle(hasFill, hasStroke)
     this.pdf.ellipse(
       x + width / 2,
       y + height / 2,
@@ -149,7 +149,7 @@ export class PdfDraw {
     if (hasFill) {
       this.setFillColor(options.fill as string)
     }
-    const style = hasFill && hasStroke ? 'FD' : hasFill ? 'F' : 'S'
+    const style = shapeStyle(hasFill, hasStroke)
     const radius = Math.max(0, options.radiusMm ?? 0)
     if (radius > 0) {
       this.pdf.roundedRect(x, y, width, height, radius, radius, style)
@@ -266,12 +266,7 @@ export class PdfDraw {
       return
     }
     const widthMm = this.pdf.getTextWidth(line)
-    const startX =
-      align === 'left'
-        ? xPos
-        : align === 'center'
-          ? xPos - widthMm / 2
-          : xPos - widthMm
+    const startX = textStartX(align, xPos, widthMm)
     const y =
       decoration === 'underline'
         ? baselineY + ptToMm(fontSizePt * 0.12)
@@ -413,12 +408,7 @@ export class PdfDraw {
       if (decoration !== 'none') {
         const lineW =
           measureTextWidth(line, fontCss, letterSpacingPx) / PX_PER_MM
-        const startX =
-          options.align === 'left'
-            ? xPos
-            : options.align === 'center'
-              ? xPos - lineW / 2
-              : xPos - lineW
+        const startX = textStartX(options.align, xPos, lineW)
         const decoY =
           decoration === 'underline'
             ? baselineY + ptToMm(fontSizePt * 0.12)
@@ -483,4 +473,21 @@ function alignX(align: string, boxX: number, boxW: number): number {
     return boxX + boxW
   }
   return boxX
+}
+
+function shapeStyle(hasFill: boolean, hasStroke: boolean): 'F' | 'FD' | 'S' {
+  if (hasFill && hasStroke) {
+    return 'FD'
+  }
+  return hasFill ? 'F' : 'S'
+}
+
+function textStartX(align: string, position: number, width: number): number {
+  if (align === 'left') {
+    return position
+  }
+  if (align === 'center') {
+    return position - width / 2
+  }
+  return position - width
 }

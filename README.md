@@ -6,6 +6,8 @@
 
 项目保持高度抽象，大量功能做到可替换、可插拔、可扩展，无写死的代码。 **开发前必读 [AGENTS.md](AGENTS.md)**：分层依赖、事件 / 命令 / 插件系统的使用方式与硬约束。
 
+需求沟通与 vibe coding 使用 [术语目录](docs/glossary.md)，统一领域概念、界面文案与代码命名。
+
 ## 快速开始
 
 ```bash
@@ -72,6 +74,8 @@ elementRegistry.register(defineElement({
 ```
 
 没有任何硬编码的 `if (type === 'text')` 分支 —— 工具栏、画布、面板、两个解析器全部遍历注册表工作。删除一个注册，该元素即从整个系统消失。
+
+内置元素的纯定义不导入 Vue 组件，预览由设计器的 `elementPreviewsPlugin` 装配。需要独立解析的自定义元素也应分离预览注册，`previewComponent` 可以省略。结构化数据绑定通过定义的 `resolveBindings` 能力处理，核心管线只负责调度能力与通用表达式求值。
 
 ### 点驱动元素（pointBased）
 
@@ -193,11 +197,13 @@ EditorContext（src/designer/context/editor-context.ts）
    ├─ commands  CommandRegistry（快捷键 / 菜单 / 编程调用的统一命令层）
    ├─ plugins   PluginManager（插件安装与卸载，内置能力本身即插件）
    ├─ elements / parsers        ← 复用元素 / 解析器注册表
-   ├─ store()   惰性获取 Pinia 编辑器 store（状态唯一权威来源）
+   ├─ store()   惰性获取 Pinia 编辑器聚合 store（领域子 store 的统一入口）
    └─ getSelection()            ← 当前选中集门面（ids / nodes / bounds / primary）
 ```
 
-- **事件**：store 的状态与动作由 `store-event-bindings` 零侵入地翻译为事件（`selection:changed`、`element:added`、`history:pushed`、`clipboard:*`、 `dialog:*`…）；拖拽经 `pointer-drag` 广播 `drag:start/end`；命令执行广播 `command:*`。未映射的 store action 自动获得泛化 `action:<函数名>` 事件。
+- **状态**：`editor-store.ts` 负责装配 `document`、`page`、`element`、`selection`、`guide`、`history`、`clipboard`、`repeatGroup`、`dataSource`、`view`、`ui`、`plugin` 子 store。统一通过 `ctx.store()` 访问，例如 `store.guide.add(pageId, 'horizontal', 20)`、`store.history.undo()`。文档模型唯一存放于 `store.document.data`，所有文档修改共享同一历史栈；持久化编辑默认入历史，连续操作显式传入 `{ transient: true }`，完成后调用 `store.history.commit()`。
+- **语义查询**：状态始终公开，按需使用 `store.view.getLayout(pageId)`、`store.page.get(id)`、`store.element.getMany(ids)`、`store.selection.has(id)` / `getNodesOnPage(pageId, { visible: true })`、`store.repeatGroup.getByPage(pageId)` / `getByElements(ids)` / `getMembers(id)`、`store.guide.get(pageId, guideId)`、`store.dataSource.get(key)` 等领域 API。`selection.primary` 为文档顺序首个选中元素，`single` 仅在恰好选中一个时有值；`unlockedNodes` 只过滤锁定状态。查询保持响应性但不产生 action 事件，既有 `element.find`、`repeatGroup.find` / `findByElement` 也不再派发查询 action 事件；简单读取和展示映射可继续直接使用公开状态。
+- **事件**：各子 store 的状态与动作由 `store-event-bindings` 零侵入地翻译为事件（`selection:changed`、`element:added`、`history:pushed`、`clipboard:*`、 `dialog:*`…）；拖拽经 `pointer-drag` 广播 `drag:start/end`；命令执行广播 `command:*`。任意子 store action 自动获得泛化 `action:<子域>.<动作>` 事件，如 `action:guide.add`、`action:history.undo`。
 - **命令**：一切快捷键与菜单条目都是命令（`edit.undo`、`view.zoomFit`…）。声明 `shortcut` 即获得按键，声明 `group/order` 即出现在顶部菜单；同 id 重新注册可整条替换内置行为。
 - **插件**：实现 `DesignerPlugin` 并 `ctx.plugins.use(...)`，setup 内可监听事件、注册命令、注册元素/解析器，返回清理函数即可被卸载（可插拔）。
 

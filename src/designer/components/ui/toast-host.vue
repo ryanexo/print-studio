@@ -1,3 +1,9 @@
+<script setup lang="ts">
+import { useEditorContext } from '@/designer/context/editor-context'
+
+const store = useEditorContext().store()
+</script>
+
 <template>
   <teleport to="body">
     <div
@@ -10,7 +16,7 @@
         leave-to-class="opacity-0"
       >
         <div
-          v-for="item in store.toasts"
+          v-for="item in store.ui.toasts"
           :key="item.id"
           class="rounded-[3px] border px-3 py-2 text-[12px] shadow-lg backdrop-blur"
           :class="
@@ -27,9 +33,3 @@
     </div>
   </teleport>
 </template>
-
-<script setup lang="ts">
-import { useEditorStore } from '@/designer/stores/editor-store'
-
-const store = useEditorStore()
-</script>

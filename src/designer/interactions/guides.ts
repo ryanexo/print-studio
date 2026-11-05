@@ -18,28 +18,33 @@ export function beginGuideDrag(
 ): void {
   const store = useEditorStore()
   // 参考线锁定时禁止拖动 / 拖出删除 / 拖出新建（标尺入口同样被守卫，见 ruler.vue）
-  if (store.settings.guidesLocked) {
+  if (store.view.settings.guidesLocked) {
     return
   }
   const target = event.currentTarget as HTMLElement
-  const layout = store.pageLayouts.find((item) => item.page.id === page.id)
+  const layout = store.view.getLayout(page.id)
   if (!layout) {
     return
   }
   const layoutOffset = { x: layout.x, y: layout.y }
-  const zoom = store.zoom
+  const zoom = store.view.zoom
   const isHorizontal = guide.orientation === 'horizontal'
   const pageExtent = isHorizontal ? page.height : page.width
 
   startPointerDrag({
     onEnd() {
-      const moved = page.guides.find((item) => item.id === guide.id)
+      const moved = store.guide.get(page.id, guide.id)
       if (moved && (moved.position < 0 || moved.position > pageExtent)) {
-        store.removeGuide(page.id, guide.id)
+        store.guide.remove(page.id, guide.id, { transient: true })
       } else if (moved) {
-        store.moveGuide(page.id, guide.id, clamp(moved.position, 0, pageExtent))
+        store.guide.move(
+          page.id,
+          guide.id,
+          clamp(moved.position, 0, pageExtent),
+          { transient: true },
+        )
       }
-      store.pushHistory()
+      store.history.commit()
     },
     onMove(session: DragSession) {
       const current = contentMmFromClient(
@@ -51,12 +56,12 @@ export function beginGuideDrag(
         ? current.y - layoutOffset.y
         : current.x - layoutOffset.x
       // 按住 Shift 时吸附到标尺刻度（以网格间距近似，同 PS 的 Shift 精确对齐）
-      if (session.event.shiftKey && store.settings.gridSize > 0) {
+      if (session.event.shiftKey && store.view.settings.gridSize > 0) {
         position =
-          Math.round(position / store.settings.gridSize) *
-          store.settings.gridSize
+          Math.round(position / store.view.settings.gridSize) *
+          store.view.settings.gridSize
       }
-      store.moveGuide(page.id, guide.id, position)
+      store.guide.move(page.id, guide.id, position, { transient: true })
     },
     pointerId: event.pointerId,
     startClient: { x: event.clientX, y: event.clientY },

@@ -32,10 +32,12 @@ export interface PointerDragOptions {
   threshold?: number
 }
 
-export function startPointerDrag(options: PointerDragOptions): void {
+/** 返回幂等结束函数，供调用方在卸载或替换会话时释放监听。 */
+export function startPointerDrag(options: PointerDragOptions): () => void {
   const { pointerId, startPoint, target } = options
   const threshold = options.threshold ?? 0
   let active = false
+  let ended = false
   const tag = options.tag ?? 'unknown'
   const thresholdOrigin = options.startClient ?? startPoint
   const bus = getEventBus()
@@ -53,7 +55,7 @@ export function startPointerDrag(options: PointerDragOptions): void {
   }
 
   const onMove = (event: PointerEvent) => {
-    if (event.pointerId !== pointerId) {
+    if (ended || event.pointerId !== pointerId) {
       return
     }
     session.event = event
@@ -72,10 +74,12 @@ export function startPointerDrag(options: PointerDragOptions): void {
     options.onMove?.(session)
   }
 
-  const onUp = (event: PointerEvent) => {
-    if (event.pointerId !== pointerId) {
+  function finish(): void {
+    if (ended) {
       return
     }
+
+    ended = true
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
     window.removeEventListener('pointercancel', onUp)
@@ -90,7 +94,15 @@ export function startPointerDrag(options: PointerDragOptions): void {
     options.onEnd?.(session, active)
   }
 
+  function onUp(event: PointerEvent): void {
+    if (event.pointerId === pointerId) {
+      finish()
+    }
+  }
+
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
   window.addEventListener('pointercancel', onUp)
+
+  return finish
 }

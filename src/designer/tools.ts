@@ -8,7 +8,7 @@ import { elementRegistry } from '@/core/element-registry'
 export interface ToolItem {
   elementType?: string
   icon: string
-  /** store.activeTool 的值：'select' | 'hand' | 'element:<type>' */
+  /** store.view.activeTool 的值：'select' | 'hand' | 'element:<type>' */
   id: string
   kind: 'element' | 'hand' | 'select'
   label: string
@@ -36,14 +36,16 @@ export function buildToolList(): ToolItem[] {
       label: '抓手 / 平移 (H)',
       shortcut: 'h',
     },
-    ...elementRegistry.toolItems().map((item) => ({
-      elementType: item.type,
-      icon: item.icon,
-      id: `element:${item.type}`,
-      kind: 'element' as const,
-      label: `${item.label}${item.shortcut ? ` (${item.shortcut.toUpperCase()})` : ''}`,
-      shortcut: item.shortcut,
-    })),
+    ...elementRegistry.toolItems().map((item) => {
+      return {
+        elementType: item.type,
+        icon: item.icon,
+        id: `element:${item.type}`,
+        kind: 'element' as const,
+        label: `${item.label}${item.shortcut ? ` (${item.shortcut.toUpperCase()})` : ''}`,
+        shortcut: item.shortcut,
+      }
+    }),
   ]
   return cache
 }

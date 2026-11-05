@@ -143,7 +143,7 @@ export default defineComponent({
         ...userProps,
         disabled: Boolean(userProps.disabled) || context.disabled,
         modelValue: value.value,
-        'onBlur': (event: unknown) => {
+        onBlur: (event: unknown) => {
           if (typeof userBlur === 'function') {
             userBlur(event)
           }

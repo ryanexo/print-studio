@@ -1,3 +1,50 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+import type { ElementNode } from '@/core/types'
+
+import { elementRegistry } from '@/core/element-registry'
+import { useEditorContext } from '@/designer/context/editor-context'
+
+import AlignGrid from '../../ui/align-grid.vue'
+import IconButton from '../../ui/icon-button.vue'
+import Icon from '../../ui/icon.vue'
+import SectionTitle from '../../ui/section-title.vue'
+import InspectorFieldPanel from './inspector-field.vue'
+import { transformFieldsFor } from './transform-fields'
+
+const store = useEditorContext().store()
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
+const firstSelected = computed<ElementNode | null>(function () {
+  return store.selection.primary
+})
+
+const definition = computed(function () {
+  return firstSelected.value
+    ? elementRegistry.get(firstSelected.value.type)
+    : undefined
+})
+
+/** 变换字段按元素几何形态选择：常规宽/高/旋转，点驱动长度/旋转 */
+const transformFields = computed(function () {
+  return transformFieldsFor(definition.value)
+})
+
+/** 单选时的所属区块：选中集恰好构成区块，或该元素是某区块的成员 */
+const inspectorGroup = computed(function () {
+  if (store.repeatGroup.selected) {
+    return store.repeatGroup.selected
+  }
+  return firstSelected.value
+    ? (store.repeatGroup.findByElement(firstSelected.value.id) ?? null)
+    : null
+})
+</script>
+
 <template>
   <aside
     class="flex w-full shrink-0 flex-col overflow-y-auto border-l border-edge bg-panel"
@@ -11,27 +58,27 @@
             名称
           </label>
           <input
-            :value="store.document.name"
+            :value="store.document.data.name"
             type="text"
             class="w-full rounded-sm border border-edge bg-panel-3 px-1.5 py-1 text-ink outline-none focus:border-accent"
             @change="
-              store.renameDocument(($event.target as HTMLInputElement).value)
+              store.document.rename(($event.target as HTMLInputElement).value)
             "
           />
         </div>
         <div class="flex items-center gap-2 py-0.5 text-[11px]">
           <label class="w-[68px] shrink-0 text-right text-ink-dim">页面</label>
-          <span>{{ store.document.pages.length }} 页</span>
+          <span>{{ store.document.data.pages.length }} 页</span>
         </div>
         <div class="flex items-center gap-2 py-0.5 text-[11px]">
           <label class="w-[68px] shrink-0 text-right text-ink-dim">
             当前页
           </label>
           <span>
-            {{ store.activePage?.name }}（{{
-              round(store.activePage?.width ?? 0)
+            {{ store.page.active?.name }}（{{
+              round(store.page.active?.width ?? 0)
             }}
-            × {{ round(store.activePage?.height ?? 0) }} mm）
+            × {{ round(store.page.active?.height ?? 0) }} mm）
           </span>
         </div>
       </div>
@@ -45,18 +92,20 @@
     </template>
 
     <!-- 多选 -->
-    <template v-else-if="store.selectedNodes.length > 1">
+    <template v-else-if="store.selection.nodes.length > 1">
       <!-- 选中集恰好构成循环区块：优先显示区块管理 -->
-      <template v-if="store.selectionGroup">
+      <template v-if="store.repeatGroup.selected">
         <section-title title="循环区块" />
         <div class="px-3 pb-2">
           <div
             class="mb-1.5 rounded-sm bg-accent/10 px-2 py-1.5 text-[11px] leading-5 text-accent/90"
           >
-            <p class="truncate font-medium">{{ store.selectionGroup.name }}</p>
+            <p class="truncate font-medium">
+              {{ store.repeatGroup.selected.name }}
+            </p>
             <p class="truncate font-mono text-[10px] opacity-80">
-              ← {{ store.selectionGroup.collection || '未绑定数组' }}（{{
-                store.selectionGroup.elementIds.length
+              ← {{ store.repeatGroup.selected.collection || '未绑定数组' }}（{{
+                store.repeatGroup.selected.elementIds.length
               }}
               个成员）
             </p>
@@ -66,20 +115,26 @@
               icon="loop"
               label="区块设置"
               @click="
-                store.openDialog('repeat', undefined, store.selectionGroup?.id)
+                store.ui.openDialog(
+                  'repeat',
+                  undefined,
+                  store.repeatGroup.selected?.id,
+                )
               "
             />
             <icon-button
               icon="close"
               label="解除区块"
-              @click="store.removeRepeatGroup(store.selectionGroup?.id ?? '')"
+              @click="
+                store.repeatGroup.remove(store.repeatGroup.selected?.id ?? '')
+              "
             />
           </div>
         </div>
       </template>
       <section-title title="多选" />
       <div class="px-3 pb-2 text-[11px] text-ink-dim">
-        已选择 {{ store.selectedNodes.length }} 个元素，可整体移动 / 缩放
+        已选择 {{ store.selection.nodes.length }} 个元素，可整体移动 / 缩放
       </div>
       <section-title title="对齐（相对选区）" />
       <align-grid />
@@ -88,12 +143,12 @@
         <icon-button
           icon="dist-h"
           label="水平分布"
-          @click="store.distributeSelection('h')"
+          @click="store.element.distribute('h')"
         />
         <icon-button
           icon="dist-v"
           label="垂直分布"
-          @click="store.distributeSelection('v')"
+          @click="store.element.distribute('v')"
         />
       </div>
     </template>
@@ -105,7 +160,7 @@
           type="button"
           class="flex items-center gap-1 rounded-sm px-1 py-0.5 text-[10px] normal-case tracking-normal text-accent hover:bg-panel-3"
           title="在独立弹窗中集中设置该元素的属性与样式"
-          @click="store.openDialog('element')"
+          @click="store.ui.openDialog('element')"
         >
           <icon name="sliders" class="h-3 w-3" />
           弹窗设置
@@ -114,36 +169,11 @@
       <div class="px-3 pb-2">
         <div class="flex flex-col">
           <inspector-field-panel
-            :field="xField"
+            v-for="field in transformFields"
+            :key="field.key"
+            :field="field"
             :node="firstSelected"
-            @commit="store.pushHistory()"
-          />
-          <inspector-field-panel
-            :field="yField"
-            :node="firstSelected"
-            @commit="store.pushHistory()"
-          />
-          <inspector-field-panel
-            :field="wField"
-            :node="firstSelected"
-            @commit="store.pushHistory()"
-          />
-          <inspector-field-panel
-            :field="hField"
-            :node="firstSelected"
-            @commit="store.pushHistory()"
-          />
-          <!-- 点驱动元素（线等）方向由顶点表达，无旋转概念 -->
-          <inspector-field-panel
-            v-if="!firstPointBased"
-            :field="rotationField"
-            :node="firstSelected"
-            @commit="store.pushHistory()"
-          />
-          <inspector-field-panel
-            :field="opacityField"
-            :node="firstSelected"
-            @commit="store.pushHistory()"
+            @commit="store.history.commit()"
           />
         </div>
         <p class="mt-1 text-[10px] text-ink-dim/70">
@@ -164,7 +194,7 @@
             <p class="truncate font-medium">
               {{ inspectorGroup.name }}
               <span
-                v-if="!store.selectionGroup"
+                v-if="!store.repeatGroup.selected"
                 class="ml-1 font-normal opacity-70"
               >
                 （当前元素为成员之一）
@@ -178,12 +208,14 @@
             <icon-button
               icon="loop"
               label="区块设置"
-              @click="store.openDialog('repeat', undefined, inspectorGroup.id)"
+              @click="
+                store.ui.openDialog('repeat', undefined, inspectorGroup.id)
+              "
             />
             <icon-button
               icon="close"
               label="解除区块"
-              @click="store.removeRepeatGroup(inspectorGroup.id)"
+              @click="store.repeatGroup.remove(inspectorGroup.id)"
             />
           </div>
         </div>
@@ -200,76 +232,10 @@
             :key="field.key"
             :field="field"
             :node="firstSelected"
-            @commit="store.pushHistory()"
+            @commit="store.history.commit()"
           />
         </div>
       </template>
     </template>
   </aside>
 </template>
-
-<script setup lang="ts">
-import { computed } from 'vue'
-
-import type { ElementNode, InspectorField } from '@/core/types'
-
-import { elementRegistry } from '@/core/element-registry'
-import { useEditorStore } from '@/designer/stores/editor-store'
-
-import AlignGrid from '../../ui/align-grid.vue'
-import IconButton from '../../ui/icon-button.vue'
-import Icon from '../../ui/icon.vue'
-import SectionTitle from '../../ui/section-title.vue'
-import InspectorFieldPanel from './inspector-field.vue'
-
-const store = useEditorStore()
-
-function round(value: number): number {
-  return Math.round(value * 100) / 100
-}
-
-const firstSelected = computed<ElementNode | null>(
-  () => store.selectedNodes[0] ?? null,
-)
-
-const definition = computed(() => {
-  return firstSelected.value
-    ? elementRegistry.get(firstSelected.value.type)
-    : undefined
-})
-
-/** 首个选中元素是否为点驱动（线等）：决定变换面板是否显示旋转字段 */
-const firstPointBased = computed(() => {
-  return Boolean(definition.value?.pointBased)
-})
-
-/** 单选时的所属区块：选中集恰好构成区块，或该元素是某区块的成员 */
-const inspectorGroup = computed(() => {
-  if (store.selectionGroup) {
-    return store.selectionGroup
-  }
-  return firstSelected.value
-    ? (store.findGroupByElementId(firstSelected.value.id) ?? null)
-    : null
-})
-
-/** 变换属性（ElementNode 公共字段）伪装成 InspectorField，复用同一套字段编辑组件 */
-function transformField(
-  key: keyof ElementNode & string,
-  label: string,
-  extra: Partial<InspectorField> = {},
-): InspectorField {
-  return { key, label, type: 'number', ...extra }
-}
-
-const xField = transformField('x', 'X', { step: 0.5, unit: 'mm' })
-const yField = transformField('y', 'Y', { step: 0.5, unit: 'mm' })
-const wField = transformField('width', '宽', { min: 1, step: 0.5, unit: 'mm' })
-const hField = transformField('height', '高', { min: 1, step: 0.5, unit: 'mm' })
-const rotationField = transformField('rotation', '旋转', { step: 1, unit: '°' })
-const opacityField = transformField('opacity', '不透明度', {
-  max: 1,
-  min: 0,
-  step: 0.05,
-})
-</script>

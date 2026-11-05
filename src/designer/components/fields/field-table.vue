@@ -1,3 +1,101 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+import type { TableColumn } from '@/elements/shared/table-style'
+
+const props = defineProps<{
+  /** 只读输入，编辑副本经 update:propsObject 提交 */
+  propsObject: Record<string, unknown>
+  /** 行数据是否已绑定数据源（显示占位提示） */
+  rowsBound?: boolean
+  tableMode: 'columns' | 'rows'
+}>()
+
+const emit = defineEmits<{
+  commit: []
+  'update:propsObject': [value: Record<string, unknown>]
+}>()
+
+const columns = computed(function () {
+  return ((props.propsObject.columns as TableColumn[] | undefined) ?? []).map(
+    function (column) {
+      return { ...column }
+    },
+  )
+})
+const rows = computed(function () {
+  return ((props.propsObject.rows as string[][] | undefined) ?? []).map(
+    function (row) {
+      return [...row]
+    },
+  )
+})
+const columnCount = computed(function () {
+  return columns.value.length
+})
+
+function addColumn(): void {
+  columns.value.push({
+    align: 'left',
+    title: `列 ${columns.value.length + 1}`,
+    width: 1,
+  })
+  for (const row of rows.value) {
+    row.push('')
+  }
+}
+
+function removeColumn(index: number): void {
+  columns.value.splice(index, 1)
+  for (const row of rows.value) {
+    row.splice(index, 1)
+  }
+}
+
+function addRow(): void {
+  const width = Math.max(1, columnCount.value)
+  rows.value.push(
+    Array.from({ length: width }, function () {
+      return ''
+    }),
+  )
+}
+
+function removeRow(index: number): void {
+  rows.value.splice(index, 1)
+}
+
+function commit(): void {
+  emit('update:propsObject', {
+    ...props.propsObject,
+    columns: columns.value,
+    rows: rows.value,
+  })
+  emit('commit')
+}
+
+/** 多语句交互统一收敛为单语句处理器（内联多语句与 prettier 格式化不兼容） */
+function addNewColumn(): void {
+  addColumn()
+  commit()
+}
+
+function removeColumnAt(index: number): void {
+  removeColumn(index)
+  commit()
+}
+
+function addNewRow(): void {
+  addRow()
+  commit()
+}
+
+function removeRowAt(index: number): void {
+  removeRow(index)
+  commit()
+}
+</script>
+
 <template>
   <div class="flex flex-col gap-1">
     <!-- 列定义编辑：标题 / 绑定字段 / 宽度权重 / 对齐 -->
@@ -12,7 +110,7 @@
           type="text"
           class="min-w-0 flex-1 rounded-sm border border-edge bg-panel-3 px-1 py-0.5 text-ink outline-none focus:border-accent"
           placeholder="列标题"
-          @change="$emit('commit')"
+          @change="commit"
         />
         <input
           v-model="column.bind"
@@ -22,7 +120,7 @@
           placeholder="绑定字段"
           spellcheck="false"
           title="行数据绑定数组后的取值字段（相对路径，留空则按列标题匹配）"
-          @change="$emit('commit')"
+          @change="commit"
         />
         <input
           v-model.number="column.width"
@@ -31,13 +129,13 @@
           :step="0.1"
           class="w-12 shrink-0 rounded-sm border border-edge bg-panel-3 px-1 py-0.5 text-ink outline-none focus:border-accent"
           title="宽度权重"
-          @change="$emit('commit')"
+          @change="commit"
         />
         <select
           v-model="column.align"
           class="w-14 shrink-0 rounded-sm border border-edge bg-panel-3 px-0.5 py-0.5 text-ink outline-none focus:border-accent"
           title="对齐"
-          @change="$emit('commit')"
+          @change="commit"
         >
           <option value="left">左</option>
           <option value="center">中</option>
@@ -83,7 +181,7 @@
           v-model="row[colIndex - 1]"
           type="text"
           class="min-w-0 flex-1 rounded-sm border border-edge bg-panel-3 px-1 py-0.5 text-ink outline-none focus:border-accent"
-          @change="$emit('commit')"
+          @change="commit"
         />
         <button
           type="button"
@@ -107,77 +205,3 @@
     </template>
   </div>
 </template>
-
-<script setup lang="ts">
-import { computed } from 'vue'
-
-import type { TableColumn } from '@/elements/shared/table-style'
-
-const props = defineProps<{
-  /** 元素的 props 对象（reactive），字段直接操作其中的 columns / rows */
-  propsObject: Record<string, unknown>
-  /** 行数据是否已绑定数据源（显示占位提示） */
-  rowsBound?: boolean
-  tableMode: 'columns' | 'rows'
-}>()
-
-const emit = defineEmits<{
-  commit: []
-}>()
-
-const columns = computed(
-  () => (props.propsObject.columns as TableColumn[] | undefined) ?? [],
-)
-const rows = computed(
-  () => (props.propsObject.rows as string[][] | undefined) ?? [],
-)
-const columnCount = computed(() => columns.value.length)
-
-function addColumn(): void {
-  columns.value.push({
-    align: 'left',
-    title: `列 ${columns.value.length + 1}`,
-    width: 1,
-  })
-  for (const row of rows.value) {
-    row.push('')
-  }
-}
-
-function removeColumn(index: number): void {
-  columns.value.splice(index, 1)
-  for (const row of rows.value) {
-    row.splice(index, 1)
-  }
-}
-
-function addRow(): void {
-  const width = Math.max(1, columnCount.value)
-  rows.value.push(Array.from({ length: width }, () => ''))
-}
-
-function removeRow(index: number): void {
-  rows.value.splice(index, 1)
-}
-
-/** 多语句交互统一收敛为单语句处理器（内联多语句与 prettier 格式化不兼容） */
-function addNewColumn(): void {
-  addColumn()
-  emit('commit')
-}
-
-function removeColumnAt(index: number): void {
-  removeColumn(index)
-  emit('commit')
-}
-
-function addNewRow(): void {
-  addRow()
-  emit('commit')
-}
-
-function removeRowAt(index: number): void {
-  removeRow(index)
-  emit('commit')
-}
-</script>

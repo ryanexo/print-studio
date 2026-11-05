@@ -8,8 +8,6 @@ import type { InspectorSection } from '@/core/types'
 import { defineElement } from '@/core/element-registry'
 import { imageToDataUrl } from '@/core/render/image'
 
-import ImagePreview from '../previews/image-preview.vue'
-
 const inspectorSections: InspectorSection[] = [
   {
     fields: [
@@ -30,16 +28,17 @@ const inspectorSections: InspectorSection[] = [
 ]
 
 export const imageElement = defineElement({
-  createProps: () => ({
-    fit: 'contain',
-    src: '',
-  }),
+  createProps: () => {
+    return {
+      fit: 'contain',
+      src: '',
+    }
+  },
   defaultSize: { height: 50, width: 50 },
   icon: 'image',
   inspectorSections,
   label: '图片',
   order: 50,
-  previewComponent: ImagePreview,
   shortcut: 'i',
   toHtml(ctx) {
     const src = typeof ctx.props.src === 'string' ? ctx.props.src : ''

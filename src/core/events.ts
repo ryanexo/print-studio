@@ -23,7 +23,7 @@ import type {
 
 /* ---------------- 事件 payload 结构类型 ---------------- */
 
-/** 与 store.settings 结构一致（结构化兼容，避免 core 反向依赖 designer） */
+/** 与 store.view.settings 结构一致（结构化兼容，避免 core 反向依赖 designer） */
 export interface DesignerSettings {
   gridSize: number
   /** 锁定全部参考线：禁止拖动 / 拖出新建 */
@@ -66,7 +66,7 @@ export type AlignMode =
 /** `action:<name>` 泛化事件的 payload：任意 store action 的调用记录 */
 export interface StoreActionEvent {
   args: unknown[]
-  /** action 名称，如 'addElement' */
+  /** 带领域的 action 名称，如 'element.add' */
   name: string
   result: unknown
 }
@@ -78,10 +78,10 @@ export type EmptyEvent = Record<string, never>
 
 /**
  * 设计器全局事件目录。命名约定：`<域>:<动作>`。
- * store 未显式映射的 action 会自动发 `action:<函数名>`（见 StoreActionEvent）。
+ * 子 store 的 action 会自动发 `action:<子域>.<动作>`（见 StoreActionEvent）。
  */
 export type DesignerEventMap = {
-  /** 泛化兜底：任意 store action 自动触发，如 on('action:undo', …) */
+  /** 泛化兜底：任意 store action 自动触发，如 on('action:history.undo', …) */
   [key: `action:${string}`]: StoreActionEvent
 } & {
   /** 画布（页面外虚无区域）背景色变化：preset 为预设 id（'custom' 表示自定义），color 为最终 CSS 颜色值 */

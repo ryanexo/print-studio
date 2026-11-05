@@ -26,21 +26,21 @@ export function beginMoveDrag(
 ): void {
   const store = useEditorStore()
   const additive = event.shiftKey
-  const alreadySelected = store.selectionIds.includes(nodeId)
+  const alreadySelected = store.selection.has(nodeId)
 
   if (!alreadySelected) {
-    store.selectIds([nodeId], additive && store.selectionIds.length > 0)
+    store.selection.set([nodeId], additive && store.selection.ids.length > 0)
   }
 
   const target = event.currentTarget as HTMLElement
   const startContent = contentMmFromClient(
     event.clientX,
     event.clientY,
-    store.zoom,
+    store.view.zoom,
   )
-  const startNodes = store.selectedNodes
-    .filter((node) => !node.locked)
-    .map((node) => ({ geometry: nodeGeometrySnapshot(node), id: node.id }))
+  const startNodes = store.selection.unlockedNodes.map((node) => {
+    return { geometry: nodeGeometrySnapshot(node), id: node.id }
+  })
   if (startNodes.length === 0) {
     return
   }
@@ -60,21 +60,21 @@ export function beginMoveDrag(
   if (!startBounds) {
     return
   }
-  const thresholdMm = snapThresholdMm(store.zoom)
+  const thresholdMm = snapThresholdMm(store.view.zoom)
   const excludeIds = new Set(startNodes.map((node) => node.id))
 
   startPointerDrag({
     onEnd(_session, moved) {
-      store.snapLines = { h: [], pageId: '', v: [] }
+      store.view.setSnapLines({ h: [], pageId: '', v: [] })
       if (moved) {
-        store.pushHistory()
+        store.history.commit()
       }
     },
     onMove(session: DragSession) {
       const current = contentMmFromClient(
         session.event.clientX,
         session.event.clientY,
-        store.zoom,
+        store.view.zoom,
       )
       const rawDx = current.x - session.startPoint.x
       const rawDy = current.y - session.startPoint.y
@@ -85,22 +85,27 @@ export function beginMoveDrag(
         y: startBounds.y + rawDy,
       }
       const snap = computeSnap(bounds, page, excludeIds, {
-        gridSize: store.settings.gridSize,
-        snapElements: store.settings.snapToElements,
-        snapGrid: store.settings.snapToGrid,
-        snapGuides: store.settings.snapToGuides,
+        gridSize: store.view.settings.gridSize,
+        snapElements: store.view.settings.snapToElements,
+        snapGrid: store.view.settings.snapToGrid,
+        snapGuides: store.view.settings.snapToGuides,
         threshold: thresholdMm,
       })
       const dx = rawDx + snap.dx
       const dy = rawDy + snap.dy
       for (const startNode of startNodes) {
         // translateNodePatch：点驱动元素连带平移顶点，普通元素平移定界框
-        store.updateNode(
+        store.element.update(
           startNode.id,
           translateNodePatch(startNode.geometry, dx, dy),
+          { transient: true },
         )
       }
-      store.snapLines = { h: snap.hLines, pageId: page.id, v: snap.vLines }
+      store.view.setSnapLines({
+        h: snap.hLines,
+        pageId: page.id,
+        v: snap.vLines,
+      })
     },
     pointerId: event.pointerId,
     startClient: { x: event.clientX, y: event.clientY },

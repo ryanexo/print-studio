@@ -11,8 +11,6 @@ import { defineElement } from '@/core/element-registry'
 import { distancePointToSegment, rotatePointAround } from '@/core/geometry'
 import { dashArrayFor } from '@/core/render/dash'
 
-import LinePreview from '../previews/line-preview.vue'
-
 interface LineProps {
   color: string
   dash: string
@@ -62,11 +60,13 @@ export function lineEndpoints(node: ElementNode): [Point, Point] {
 }
 
 export const lineElement = defineElement({
-  createProps: () => ({
-    color: '#333333',
-    dash: 'solid',
-    strokeWidth: 0.4,
-  }),
+  createProps: () => {
+    return {
+      color: '#333333',
+      dash: 'solid',
+      strokeWidth: 0.4,
+    }
+  },
   defaultSize: { height: 1, width: 80 },
   icon: 'line',
   inspectorSections,
@@ -101,7 +101,6 @@ export const lineElement = defineElement({
       ]
     },
   },
-  previewComponent: LinePreview,
   shortcut: 'l',
   toHtml(ctx) {
     const props = ctx.props as unknown as LineProps

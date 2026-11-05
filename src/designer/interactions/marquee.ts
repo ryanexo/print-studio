@@ -21,16 +21,16 @@ export function beginMarqueeDrag(event: PointerEvent, page: PageNode): void {
   const store = useEditorStore()
   const additive = event.shiftKey
   if (!additive) {
-    store.clearSelection()
+    store.selection.clear()
   }
-  const baseline = additive ? [...store.selectionIds] : []
+  const baseline = additive ? [...store.selection.ids] : []
   const target = event.currentTarget as HTMLElement
-  const layout = store.pageLayouts.find((item) => item.page.id === page.id)
+  const layout = store.view.getLayout(page.id)
   if (!layout) {
     return
   }
   const layoutOffset = { x: layout.x, y: layout.y }
-  const zoom = store.zoom
+  const zoom = store.view.zoom
   const start = contentMmFromClient(event.clientX, event.clientY, zoom)
   const startPoint = {
     x: clamp(start.x - layoutOffset.x, 0, page.width),
@@ -38,18 +38,18 @@ export function beginMarqueeDrag(event: PointerEvent, page: PageNode): void {
   }
 
   const selectableIds = new Set(
-    page.elements
-      .filter((node) => node.visible && !node.locked)
+    store.element
+      .getByPage(page.id, { locked: false, visible: true })
       .map((node) => node.id),
   )
 
   startPointerDrag({
     onEnd(_session, moved) {
-      store.marquee = null
+      store.view.setMarquee(null)
       if (!moved && !additive) {
-        store.clearSelection()
+        store.selection.clear()
       }
-      store.setActivePage(page.id)
+      store.page.setActive(page.id)
     },
     onMove(session: DragSession) {
       const current = contentMmFromClient(
@@ -65,7 +65,7 @@ export function beginMarqueeDrag(event: PointerEvent, page: PageNode): void {
         x: Math.min(startPoint.x, cx),
         y: Math.min(startPoint.y, cy),
       }
-      store.marquee = { pageId: page.id, rect }
+      store.view.setMarquee({ pageId: page.id, rect })
       const hitIds = page.elements
         .filter((node) => {
           if (!selectableIds.has(node.id)) {
@@ -82,9 +82,9 @@ export function beginMarqueeDrag(event: PointerEvent, page: PageNode): void {
           return rectsIntersect(rect, aabb)
         })
         .map((node) => node.id)
-      store.selectionIds = additive
-        ? [...new Set([...baseline, ...hitIds])]
-        : hitIds
+      store.selection.set(
+        additive ? [...new Set([...baseline, ...hitIds])] : hitIds,
+      )
     },
     pointerId: event.pointerId,
     startClient: { x: event.clientX, y: event.clientY },

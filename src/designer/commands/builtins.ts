@@ -18,13 +18,13 @@ import { CANVAS_BACKGROUND_PRESETS } from '@/designer/ui/canvas-background'
 
 /** 选区谓词：与原菜单禁用逻辑一致 */
 function selectionLocked(ctx: EditorContext): boolean {
-  return ctx.store().selectedNodes.some((node) => node.locked)
+  return ctx.store().selection.hasLocked
 }
 
-export function installBuiltinCommands(ctx: EditorContext): void {
+export function installBuiltinCommands(ctx: EditorContext): () => void {
   const store = () => ctx.store()
-  const actions = () => useDocumentActions()
-  const hasSelection = () => store().selectedNodes.length > 0
+  const actions = () => useDocumentActions(ctx)
+  const hasSelection = () => !store().selection.isEmpty
 
   const commands: CommandDefinition[] = [
     /* ---------------- 文件 ---------------- */
@@ -33,7 +33,7 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       icon: 'file',
       id: 'file.new',
       order: 1,
-      run: (ctx_) => ctx_.store().newDocument(),
+      run: (ctx_) => ctx_.store().document.create(),
       title: '新建文档',
     },
     {
@@ -60,28 +60,34 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       icon: 'sliders',
       id: 'file.pageSetup',
       order: 10,
-      run: (ctx_) => ctx_.store().openDialog('page', ctx_.store().activePageId),
+      run: (ctx_, ...args) =>
+        ctx_
+          .store()
+          .ui.openDialog(
+            'page',
+            (args[0] as string | undefined) ?? ctx_.store().page.activeId,
+          ),
       title: '页面设置…',
     },
 
     /* ---------------- 编辑 ---------------- */
     {
-      enabled: () => store().canUndo,
+      enabled: () => store().history.canUndo,
       group: 'edit',
       icon: 'undo',
       id: 'edit.undo',
       order: 1,
-      run: (ctx_) => ctx_.store().undo(),
+      run: (ctx_) => ctx_.store().history.undo(),
       shortcut: 'Ctrl+Z',
       title: '撤销',
     },
     {
-      enabled: () => store().canRedo,
+      enabled: () => store().history.canRedo,
       group: 'edit',
       icon: 'redo',
       id: 'edit.redo',
       order: 2,
-      run: (ctx_) => ctx_.store().redo(),
+      run: (ctx_) => ctx_.store().history.redo(),
       shortcut: ['Ctrl+Shift+Z', 'Ctrl+Y'],
       title: '重做',
     },
@@ -93,7 +99,7 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       id: 'edit.copy',
       order: 10,
       preventDefault: false,
-      run: (ctx_) => ctx_.store().copySelection(),
+      run: (ctx_) => ctx_.store().clipboard.copy(),
       shortcut: 'Ctrl+C',
       title: '复制',
     },
@@ -104,18 +110,18 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       id: 'edit.cut',
       order: 11,
       preventDefault: false,
-      run: (ctx_) => ctx_.store().cutSelection(),
+      run: (ctx_) => ctx_.store().clipboard.cut(),
       shortcut: 'Ctrl+X',
       title: '剪切',
     },
     {
-      enabled: () => store().clipboard.length > 0,
+      enabled: () => !store().clipboard.isEmpty,
       group: 'edit',
       icon: 'paste',
       id: 'edit.paste',
       order: 12,
       preventDefault: false,
-      run: (ctx_) => ctx_.store().pasteClipboard(),
+      run: (ctx_) => ctx_.store().clipboard.paste(),
       shortcut: 'Ctrl+V',
       title: '粘贴',
     },
@@ -124,8 +130,8 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       // 选中参考线时同样可删（同 PS：选中参考线按 Delete），锁定参考线除外
       enabled: () => {
         const editor = store()
-        if (editor.selectedGuide) {
-          return !editor.settings.guidesLocked
+        if (editor.selection.selectedGuide) {
+          return !editor.view.settings.guidesLocked
         }
         return hasSelection() && !selectionLocked(ctx)
       },
@@ -133,14 +139,19 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       icon: 'trash',
       id: 'edit.delete',
       order: 13,
-      run: (ctx_) => {
+      run: (ctx_, ...args) => {
         const editor = ctx_.store()
+        const nodeId = args[0]
+        if (typeof nodeId === 'string') {
+          editor.element.removeIds([nodeId])
+          return
+        }
         // 参考线优先：参考线与元素选择互斥，二者不会同时存在
-        if (editor.selectedGuide) {
+        if (editor.selection.selectedGuide) {
           void ctx_.commands.execute('guide.delete')
           return
         }
-        editor.removeSelection()
+        editor.element.removeSelected()
       },
       shortcut: ['Delete', 'Backspace'],
       title: '删除',
@@ -149,7 +160,7 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       group: 'edit',
       id: 'edit.selectAll',
       order: 14,
-      run: (ctx_) => ctx_.store().selectAll(),
+      run: (ctx_) => ctx_.store().selection.all(),
       shortcut: 'Ctrl+A',
       title: '全选',
     },
@@ -158,14 +169,13 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       preventDefault: false,
       run: (ctx_) => {
         const editor = ctx_.store()
-        if (editor.activeTool !== 'select') {
-          editor.setTool('select')
+        if (editor.view.activeTool !== 'select') {
+          editor.view.setTool('select')
           return
         }
-        editor.draftElement = null
-        editor.draftPageId = ''
-        editor.editingId = null
-        editor.clearSelection()
+        editor.element.cancelDraft()
+        editor.selection.setEditingId(null)
+        editor.selection.clear()
       },
       shortcut: 'Escape',
       title: '取消 / 返回选择工具',
@@ -184,10 +194,10 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       icon: 'copy',
       id: 'edit.duplicate',
       label: () => {
-        const count = store().selectionIds.length
+        const count = store().selection.ids.length
         return count > 1 ? `复制 ${count} 个元素` : '创建副本'
       },
-      run: (ctx_) => ctx_.store().duplicateNodes(ctx_.store().selectionIds),
+      run: (ctx_) => ctx_.store().element.duplicate(ctx_.store().selection.ids),
       shortcut: 'Ctrl+D',
       title: '创建副本',
     },
@@ -198,7 +208,9 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       id: 'view.zoomIn',
       order: 1,
       run: (ctx_) =>
-        ctx_.store().setZoom(clamp(ctx_.store().zoom * 1.25, 0.05, 8)),
+        ctx_
+          .store()
+          .view.setZoom(clamp(ctx_.store().view.zoom * 1.25, 0.05, 8)),
       shortcut: 'Ctrl+=',
       title: '放大',
     },
@@ -207,7 +219,9 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       id: 'view.zoomOut',
       order: 2,
       run: (ctx_) =>
-        ctx_.store().setZoom(clamp(ctx_.store().zoom / 1.25, 0.05, 8)),
+        ctx_
+          .store()
+          .view.setZoom(clamp(ctx_.store().view.zoom / 1.25, 0.05, 8)),
       shortcut: 'Ctrl+-',
       title: '缩小',
     },
@@ -224,7 +238,7 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       group: 'view',
       id: 'view.zoomActual',
       order: 4,
-      run: (ctx_) => ctx_.store().setZoom(1),
+      run: (ctx_) => ctx_.store().view.setZoom(1),
       shortcut: 'Ctrl+1',
       title: '实际大小',
     },
@@ -238,8 +252,8 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       run: (ctx_, ...args) => {
         const pageId = args[0] as string | undefined
         const page = pageId
-          ? ctx_.store().document.pages.find((item) => item.id === pageId)
-          : ctx_.store().activePage
+          ? ctx_.store().page.get(pageId)
+          : ctx_.store().page.active
         if (page) {
           getStageController()?.centerPages(page)
         }
@@ -247,43 +261,51 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       title: '定位画布',
     },
     {
-      checked: () => store().settings.showRulers,
+      checked: () => store().view.settings.showRulers,
       dividerBefore: true,
       group: 'view',
       id: 'view.toggleRulers',
       order: 10,
       run: (ctx_) => {
-        ctx_.store().settings.showRulers = !ctx_.store().settings.showRulers
+        ctx_.store().view.updateSettings({
+          showRulers: !ctx_.store().view.settings.showRulers,
+        })
       },
       title: '显示标尺',
     },
     {
-      checked: () => store().settings.showGrid,
+      checked: () => store().view.settings.showGrid,
       group: 'view',
       id: 'view.toggleGrid',
       order: 11,
       run: (ctx_) => {
-        ctx_.store().settings.showGrid = !ctx_.store().settings.showGrid
+        ctx_.store().view.updateSettings({
+          showGrid: !ctx_.store().view.settings.showGrid,
+        })
       },
       title: '显示网格',
     },
     {
-      checked: () => store().settings.showGuides,
+      checked: () => store().view.settings.showGuides,
       group: 'view',
       id: 'view.toggleGuides',
       order: 12,
       run: (ctx_) => {
-        ctx_.store().settings.showGuides = !ctx_.store().settings.showGuides
+        ctx_.store().view.updateSettings({
+          showGuides: !ctx_.store().view.settings.showGuides,
+        })
       },
       title: '显示参考线',
     },
     {
-      checked: () => store().settings.guidesLocked,
+      checked: () => store().view.settings.guidesLocked,
       group: 'view',
       id: 'view.toggleGuidesLock',
       order: 13,
       run: (ctx_) => {
-        ctx_.store().settings.guidesLocked = !ctx_.store().settings.guidesLocked
+        ctx_.store().view.updateSettings({
+          guidesLocked: !ctx_.store().view.settings.guidesLocked,
+        })
       },
       shortcut: 'Ctrl+Alt+;',
       title: '锁定参考线',
@@ -293,7 +315,7 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       id: 'view.newGuide',
       order: 14,
       run: (ctx_) =>
-        ctx_.store().openDialog('guide', ctx_.store().activePageId),
+        ctx_.store().ui.openDialog('guide', ctx_.store().page.activeId),
       title: '新建参考线…',
     },
     ...(
@@ -302,44 +324,47 @@ export function installBuiltinCommands(ctx: EditorContext): void {
         ['horizontal', '页面排列：横向'],
         ['grid', '页面排列：网格'],
       ] as const
-    ).map(([mode, title], index) => ({
-      checked: () => store().settings.pageLayoutMode === mode,
-      dividerBefore: index === 0,
-      group: 'view' as const,
-      id: `view.pageLayout.${mode}`,
-      order: 15 + index,
-      run: (ctx_: EditorContext) => {
-        ctx_.store().settings.pageLayoutMode = mode
-      },
-      title,
-    })),
+    ).map(([mode, title], index) => {
+      return {
+        checked: () => store().view.settings.pageLayoutMode === mode,
+        dividerBefore: index === 0,
+        group: 'view' as const,
+        id: `view.pageLayout.${mode}`,
+        order: 15 + index,
+        run: (ctx_: EditorContext) => {
+          ctx_.store().view.updateSettings({ pageLayoutMode: mode })
+        },
+        title,
+      }
+    }),
     {
       dividerBefore: true,
-      enabled: () =>
-        store().document.pages.some((page) => page.guides.length > 0),
+      enabled: () => store().guide.hasAny,
       group: 'view',
       id: 'view.clearGuides',
       order: 20,
-      run: (ctx_) => ctx_.store().clearGuides(),
+      run: (ctx_) => ctx_.store().guide.clear(),
       title: '清除参考线',
     },
 
     /* ---------------- 画布背景（页面外虚无区域，PS pasteboard 同款；无 group = 只进右键菜单不进顶栏） ---------------- */
-    ...CANVAS_BACKGROUND_PRESETS.map((preset) => ({
-      checked: () => store().canvasBackgroundPreset === preset.id,
-      help: '画布背景色：页面外的虚无区域（同 PS pasteboard 右键菜单）',
-      id: `canvas.background.${preset.id}`,
-      run: (ctx_: EditorContext) => {
-        ctx_.store().setCanvasBackground(preset.id)
-      },
-      title: preset.label,
-    })),
+    ...CANVAS_BACKGROUND_PRESETS.map((preset) => {
+      return {
+        checked: () => store().view.canvasBackgroundPreset === preset.id,
+        help: '画布背景色：页面外的虚无区域（同 PS pasteboard 右键菜单）',
+        id: `canvas.background.${preset.id}`,
+        run: (ctx_: EditorContext) => {
+          ctx_.store().view.setCanvasBackground(preset.id)
+        },
+        title: preset.label,
+      }
+    }),
     {
-      checked: () => store().canvasBackgroundPreset === 'custom',
+      checked: () => store().view.canvasBackgroundPreset === 'custom',
       help: '打开自定义画布颜色对话框',
       // 自定义颜色：打开颜色对话框，确定后以 'custom' 预设生效
       id: 'canvas.background.custom',
-      run: (ctx_) => ctx_.store().openDialog('canvas-color'),
+      run: (ctx_) => ctx_.store().ui.openDialog('canvas-color'),
       title: '自定义颜色…',
     },
 
@@ -356,19 +381,18 @@ export function installBuiltinCommands(ctx: EditorContext): void {
           string | undefined,
           string | undefined,
         ]
-        const selected = editor.selectedGuide
-        const target =
-          pageId && guideId
-            ? { guideId, pageId }
-            : selected
-              ? { guideId: selected.guide.id, pageId: selected.page.id }
-              : null
+        const selected = editor.selection.selectedGuide
+        let target: null | { guideId: string; pageId: string } = null
+        if (pageId && guideId) {
+          target = { guideId, pageId }
+        } else if (selected) {
+          target = { guideId: selected.guide.id, pageId: selected.page.id }
+        }
         if (!target) {
           return
         }
-        editor.removeGuide(target.pageId, target.guideId)
-        editor.selectGuide(null)
-        editor.pushHistory()
+        editor.guide.remove(target.pageId, target.guideId)
+        editor.selection.selectGuide(null)
       },
       title: '删除参考线',
     },
@@ -381,7 +405,7 @@ export function installBuiltinCommands(ctx: EditorContext): void {
           string | undefined,
           string | undefined,
         ]
-        ctx_.store().openDialog('guide', pageId, undefined, guideId)
+        ctx_.store().ui.openDialog('guide', pageId, undefined, guideId)
       },
       title: '编辑参考线位置…',
     },
@@ -392,7 +416,7 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       icon: 'plus',
       id: 'page.add',
       order: 1,
-      run: (ctx_) => ctx_.store().openDialog('page'),
+      run: (ctx_) => ctx_.store().ui.openDialog('page'),
       title: '添加页面…',
     },
     {
@@ -400,25 +424,27 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       icon: 'copy',
       id: 'page.copy',
       order: 2,
-      run: (ctx_) => {
+      run: (ctx_, ...args) => {
         const editor = ctx_.store()
-        if (editor.activePageId) {
-          editor.copyPage(editor.activePageId)
+        const pageId = (args[0] as string | undefined) ?? editor.page.activeId
+        if (pageId) {
+          editor.page.copy(pageId)
         }
       },
       title: '复制当前页',
     },
     {
       danger: true,
-      enabled: () => store().document.pages.length > 1,
+      enabled: () => store().page.canRemove,
       group: 'page',
       icon: 'trash',
       id: 'page.remove',
       order: 3,
-      run: (ctx_) => {
+      run: (ctx_, ...args) => {
         const editor = ctx_.store()
-        if (editor.activePageId) {
-          editor.removePage(editor.activePageId)
+        const pageId = (args[0] as string | undefined) ?? editor.page.activeId
+        if (pageId) {
+          editor.page.remove(pageId)
         }
       },
       title: '删除当前页',
@@ -430,7 +456,7 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       icon: 'database',
       id: 'data.manage',
       order: 1,
-      run: (ctx_) => ctx_.store().openDialog('datasource'),
+      run: (ctx_) => ctx_.store().ui.openDialog('datasource'),
       title: '数据源管理…',
     },
     {
@@ -441,13 +467,13 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       order: 2,
       run: (ctx_) => {
         const editor = ctx_.store()
-        if (editor.selectedNodes.length === 0) {
-          editor.toast(
+        if (editor.selection.isEmpty) {
+          editor.ui.toast(
             '请先在画布选中要组合的元素（可 Ctrl 多选），再执行此操作',
           )
           return
         }
-        editor.openDialog('repeat')
+        editor.ui.openDialog('repeat')
       },
       title: '组合为循环区块…',
     },
@@ -458,36 +484,32 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       run: (ctx_, ...args) =>
         ctx_
           .store()
-          .openDialog('repeat', undefined, args[0] as string | undefined),
+          .ui.openDialog('repeat', undefined, args[0] as string | undefined),
       title: '循环区块设置…',
     },
     {
       icon: 'close',
       id: 'data.removeRepeatGroup',
-      run: (ctx_, ...args) => ctx_.store().removeRepeatGroup(args[0] as string),
+      run: (ctx_, ...args) =>
+        ctx_.store().repeatGroup.remove(args[0] as string),
       title: '解除循环区块',
     },
     {
       danger: true,
-      enabled: () =>
-        (store().document.repeatGroups ?? []).some(
-          (item) => item.pageId === store().activePageId,
-        ),
+      enabled: () => store().repeatGroup.activePageGroups.length > 0,
       group: 'data',
       icon: 'trash',
       id: 'data.removePageGroups',
       order: 20,
       run: (ctx_) => {
         const editor = ctx_.store()
-        const groups = (editor.document.repeatGroups ?? []).filter(
-          (item) => item.pageId === editor.activePageId,
-        )
+        const groups = editor.repeatGroup.activePageGroups
         if (groups.length === 0) {
-          editor.toast('当前页没有循环区块')
+          editor.ui.toast('当前页没有循环区块')
           return
         }
         for (const group of groups) {
-          editor.removeRepeatGroup(group.id)
+          editor.repeatGroup.remove(group.id)
         }
       },
       title: '删除当前页循环区块',
@@ -499,7 +521,7 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       icon: 'eye',
       id: 'export.preview',
       order: 1,
-      run: (ctx_) => ctx_.store().openDialog('preview'),
+      run: (ctx_) => ctx_.store().ui.openDialog('preview'),
       title: '打印预览…',
     },
     {
@@ -531,18 +553,18 @@ export function installBuiltinCommands(ctx: EditorContext): void {
 
     /* ---------------- 层级（右键菜单 + Ctrl+[ / ]） ---------------- */
     {
-      enabled: () => store().selectedNodes.length > 0,
+      enabled: hasSelection,
       help: '在独立弹窗中集中调整元素属性与样式',
       icon: 'sliders',
       id: 'element.openSettings',
-      run: (ctx_) => ctx_.store().openDialog('element'),
+      run: (ctx_) => ctx_.store().ui.openDialog('element'),
       title: '元素设置…',
     },
     {
       enabled: () => hasSelection() && !selectionLocked(ctx),
       icon: 'layer-up',
       id: 'element.bringForward',
-      run: (ctx_) => ctx_.store().reorderSelection(1),
+      run: (ctx_) => ctx_.store().element.reorder(1),
       shortcut: 'Ctrl+]',
       title: '上移一层',
     },
@@ -550,7 +572,7 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       enabled: () => hasSelection() && !selectionLocked(ctx),
       icon: 'layer-down',
       id: 'element.sendBackward',
-      run: (ctx_) => ctx_.store().reorderSelection(-1),
+      run: (ctx_) => ctx_.store().element.reorder(-1),
       shortcut: 'Ctrl+[',
       title: '下移一层',
     },
@@ -558,28 +580,42 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       enabled: () => hasSelection() && !selectionLocked(ctx),
       icon: 'front',
       id: 'element.bringFront',
-      run: (ctx_) => ctx_.store().sendSelectionTo('front'),
+      run: (ctx_) => ctx_.store().element.sendTo('front'),
       title: '置于顶层',
     },
     {
       enabled: () => hasSelection() && !selectionLocked(ctx),
       icon: 'back',
       id: 'element.sendBack',
-      run: (ctx_) => ctx_.store().sendSelectionTo('back'),
+      run: (ctx_) => ctx_.store().element.sendTo('back'),
       title: '置于底层',
     },
 
     /* ---------------- 元素旗标（右键菜单） ---------------- */
     {
       enabled: hasSelection,
-      icon: () => (store().selectedNodes[0]?.locked ? 'unlock' : 'lock'),
-      id: 'element.toggleLock',
-      label: () => (store().selectedNodes[0]?.locked ? '解锁' : '锁定'),
-      run: (ctx_) => {
-        const editor = ctx_.store()
-        const id = editor.selectedNodes[0]?.id
+      icon: 'rename',
+      id: 'element.rename',
+      run: (context, ...args) => {
+        const id =
+          (args[0] as string | undefined) ?? context.getSelection().primary?.id
         if (id) {
-          editor.toggleNodeFlag(id, 'locked')
+          context.store().selection.setRenamingId(id)
+        }
+      },
+      title: '重命名',
+    },
+    {
+      enabled: hasSelection,
+      icon: () => (store().selection.primary?.locked ? 'unlock' : 'lock'),
+      id: 'element.toggleLock',
+      label: () => (store().selection.primary?.locked ? '解锁' : '锁定'),
+      run: (ctx_, ...args) => {
+        const editor = ctx_.store()
+        const id =
+          (args[0] as string | undefined) ?? editor.selection.primary?.id
+        if (id) {
+          editor.element.toggleFlag(id, 'locked')
         }
       },
       title: '锁定 / 解锁',
@@ -588,11 +624,12 @@ export function installBuiltinCommands(ctx: EditorContext): void {
       enabled: hasSelection,
       icon: 'eye-off',
       id: 'element.toggleVisibility',
-      run: (ctx_) => {
+      run: (ctx_, ...args) => {
         const editor = ctx_.store()
-        const id = editor.selectedNodes[0]?.id
+        const id =
+          (args[0] as string | undefined) ?? editor.selection.primary?.id
         if (id) {
-          editor.toggleNodeFlag(id, 'visible')
+          editor.element.toggleFlag(id, 'visible')
         }
       },
       title: '隐藏',
@@ -608,22 +645,24 @@ export function installBuiltinCommands(ctx: EditorContext): void {
         ['vcenter', '垂直居中'],
         ['bottom', '底对齐'],
       ] as const
-    ).map(([mode, title]) => ({
-      enabled: hasSelection,
-      id: `element.align.${mode}`,
-      run: (ctx_: EditorContext) => ctx_.store().alignSelection(mode),
-      title: `对齐：${title}`,
-    })),
+    ).map(([mode, title]) => {
+      return {
+        enabled: hasSelection,
+        id: `element.align.${mode}`,
+        run: (ctx_: EditorContext) => ctx_.store().element.align(mode),
+        title: `对齐：${title}`,
+      }
+    }),
     {
       enabled: hasSelection,
       id: 'element.distribute.h',
-      run: (ctx_) => ctx_.store().distributeSelection('h'),
+      run: (ctx_) => ctx_.store().element.distribute('h'),
       title: '水平分布',
     },
     {
       enabled: hasSelection,
       id: 'element.distribute.v',
-      run: (ctx_) => ctx_.store().distributeSelection('v'),
+      run: (ctx_) => ctx_.store().element.distribute('v'),
       title: '垂直分布',
     },
 
@@ -637,12 +676,15 @@ export function installBuiltinCommands(ctx: EditorContext): void {
         }
         const step = event.shiftKey ? 5 : 1
         const key = event.key.toLowerCase()
-        const deltaX =
-          key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0
-        const deltaY =
-          key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0
+        const offsets: Record<string, { x: number; y: number }> = {
+          arrowdown: { x: 0, y: step },
+          arrowleft: { x: -step, y: 0 },
+          arrowright: { x: step, y: 0 },
+          arrowup: { x: 0, y: -step },
+        }
+        const { x: deltaX = 0, y: deltaY = 0 } = offsets[key] ?? {}
         if (deltaX !== 0 || deltaY !== 0) {
-          ctx_.store().nudgeSelection(deltaX, deltaY)
+          ctx_.store().element.nudge(deltaX, deltaY)
         }
       },
       shortcut: [
@@ -659,17 +701,38 @@ export function installBuiltinCommands(ctx: EditorContext): void {
     },
   ]
 
-  ctx.commands.registerAll(commands)
-  ctx.commands.registerAll(buildToolCommands(ctx))
+  const definitions = [...commands, ...buildToolCommands(ctx)]
+  const previous = new Map(
+    definitions.map((command) => {
+      return [command.id, ctx.commands.get(command.id)]
+    }),
+  )
+  ctx.commands.registerAll(definitions)
+
+  return () => {
+    for (const command of definitions) {
+      if (ctx.commands.get(command.id) !== command) {
+        continue
+      }
+      const original = previous.get(command.id)
+      if (original) {
+        ctx.commands.register(original)
+      } else {
+        ctx.commands.unregister(command.id)
+      }
+    }
+  }
 }
 
 /** 工具切换命令：从工具清单动态生成（tool.use.<id>），随元素注册表自动扩充 */
 function buildToolCommands(_ctx: EditorContext): CommandDefinition[] {
-  return buildToolList().map((tool) => ({
-    id: `tool.use.${tool.id}`,
-    preventDefault: false,
-    run: (ctx_) => ctx_.store().setTool(tool.id),
-    shortcut: tool.shortcut,
-    title: `使用工具：${tool.label}`,
-  }))
+  return buildToolList().map((tool) => {
+    return {
+      id: `tool.use.${tool.id}`,
+      preventDefault: false,
+      run: (ctx_) => ctx_.store().view.setTool(tool.id),
+      shortcut: tool.shortcut,
+      title: `使用工具：${tool.label}`,
+    }
+  })
 }

@@ -1,3 +1,17 @@
+<script setup lang="ts">
+import type { InspectorFieldOption } from '@/core/types'
+
+defineProps<{
+  options: InspectorFieldOption[]
+}>()
+
+defineEmits<{
+  commit: []
+}>()
+
+const model = defineModel<number | string>()
+</script>
+
 <template>
   <select
     v-model="model"
@@ -13,17 +27,3 @@
     </option>
   </select>
 </template>
-
-<script setup lang="ts">
-import type { InspectorFieldOption } from '@/core/types'
-
-defineProps<{
-  options: InspectorFieldOption[]
-}>()
-
-defineEmits<{
-  commit: []
-}>()
-
-const model = defineModel<number | string>()
-</script>

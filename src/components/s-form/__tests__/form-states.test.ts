@@ -131,11 +131,7 @@ const statesAdapter: SFormAdapter = {
     },
     setup(props, { slots }) {
       return () =>
-        h(
-          'div',
-          { 'data-sform-field': props.name },
-          slots.default?.(),
-        )
+        h('div', { 'data-sform-field': props.name }, slots.default?.())
     },
   }),
   itemBindings(input, props) {
@@ -184,7 +180,9 @@ function mountStatesForm(
   })
 }
 
-function getInstance(wrapper: ReturnType<typeof mountStatesForm>): SFormInstance {
+function getInstance(
+  wrapper: ReturnType<typeof mountStatesForm>,
+): SFormInstance {
   return wrapper.vm as unknown as SFormInstance
 }
 
@@ -540,13 +538,16 @@ describe('表单级 disabled / readonly', () => {
     expect(lastBinding().disabled).toBe(true)
 
     receivedBindings.length = 0
-    mountStatesForm([
-      {
-        field: 'name',
-        props: { disabled: false },
-        type: 'statesText',
-      },
-    ], { disabled: true })
+    mountStatesForm(
+      [
+        {
+          field: 'name',
+          props: { disabled: false },
+          type: 'statesText',
+        },
+      ],
+      { disabled: true },
+    )
     expect(lastBinding().disabled).toBe(true)
     expect(lastBinding().readonly).toBe(false)
   })
@@ -572,9 +573,8 @@ describe('表单级 disabled / readonly', () => {
 describe('lastEmitted 回流', () => {
   it('父组件原样回传 emit 快照时，内部值不被快照重新赋值（引用恒定）', async () => {
     let modelValue: SFormValues = {}
-    let applySetProps:
-      | ((value: SFormValues) => Promise<void>)
-      | undefined = undefined
+    let applySetProps: ((value: SFormValues) => Promise<void>) | undefined =
+      undefined
 
     const wrapper = mount(SForm, {
       props: {

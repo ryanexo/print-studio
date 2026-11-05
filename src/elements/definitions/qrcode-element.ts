@@ -8,8 +8,6 @@ import type { InspectorSection } from '@/core/types'
 import { defineElement } from '@/core/element-registry'
 import { qrCanvasToDataUrl, renderQrCanvas } from '@/core/render/qrcode'
 
-import QrcodePreview from '../previews/qrcode-preview.vue'
-
 interface QrCodeProps {
   background: string
   color: string
@@ -63,19 +61,20 @@ const inspectorSections: InspectorSection[] = [
 ]
 
 export const qrcodeElement = defineElement({
-  createProps: () => ({
-    background: '#ffffff',
-    color: '#111111',
-    level: 'M',
-    margin: 1,
-    value: 'https://example.com',
-  }),
+  createProps: () => {
+    return {
+      background: '#ffffff',
+      color: '#111111',
+      level: 'M',
+      margin: 1,
+      value: 'https://example.com',
+    }
+  },
   defaultSize: { height: 24, width: 24 },
   icon: 'qrcode',
   inspectorSections,
   label: '二维码',
   order: 70,
-  previewComponent: QrcodePreview,
   shortcut: 'q',
   toHtml(ctx) {
     const props = ctx.props as unknown as QrCodeProps

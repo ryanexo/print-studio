@@ -1,3 +1,221 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+
+import type { DataSource, DataSourceField } from '@/core/types'
+
+import Icon from '../../ui/icon.vue'
+import FieldTree from './field-tree.vue'
+
+const props = defineProps<{
+  /** 追加模式：提供「追加 / 替换」两个动作（内容类属性绑定用）；缺省仅替换 */
+  appendable?: boolean
+  /** 被绑定属性的现有内容（追加模式下的确认提示用） */
+  currentContent?: string
+  initialPath?: string
+  /** field：选择标量字段；collection：仅可选数组字段（表格行 / 循环区块集合） */
+  mode?: 'collection' | 'field'
+  /** 相对模式：以该数组路径的元素字段为树根，输出相对路径（表格列绑定用） */
+  relativeTo?: string
+  sources: DataSource[]
+  title?: string
+}>()
+
+const emit = defineEmits<{
+  apply: [path: string, mode?: 'append' | 'replace']
+  close: []
+}>()
+
+const activeSource = ref<DataSource | null>(null)
+const selectedPath = ref('')
+const expression = ref('')
+/** 点击了不可选字段时的提示（如集合模式下点了标量） */
+const rejectedHint = ref('')
+/** 替换有内容时的二次确认状态 */
+const confirmingReplace = ref(false)
+
+/** 现有内容是否有实际值（非空白） */
+const hasContent = computed(function () {
+  return Boolean(props.currentContent && props.currentContent.trim().length > 0)
+})
+
+/** 确认条里展示的现有内容（过长截断） */
+const currentContentDisplay = computed(function () {
+  const value = props.currentContent ?? ''
+  return value.length > 60 ? `${value.slice(0, 60)}…` : value
+})
+
+watch(expression, function () {
+  // 表达式变化（重新选择字段 / 手动编辑）时撤销待确认状态
+  confirmingReplace.value = false
+})
+
+/** schema 树中是否含有数组字段（任意层级） */
+function containsArray(fields: DataSourceField[]): boolean {
+  return fields.some(function (field) {
+    return field.type === 'array' || containsArray(field.children ?? [])
+  })
+}
+
+watch(
+  function () {
+    return props.sources
+  },
+  function (sources) {
+    if (sources.length === 0) {
+      activeSource.value = null
+      return
+    }
+    if (!sources.includes(activeSource.value as DataSource)) {
+      // 集合模式优先落在含数组字段的数据源，避免打开即"全场不可点"
+      const preferred =
+        props.mode === 'collection'
+          ? sources.find(function (source) {
+              return containsArray(source.schema)
+            })
+          : undefined
+      activeSource.value = preferred ?? sources[0]
+    }
+  },
+  { immediate: true },
+)
+
+watch(
+  function () {
+    return props.initialPath
+  },
+  function (path) {
+    expression.value = path ?? ''
+    selectedPath.value = ''
+  },
+  { immediate: true },
+)
+
+/** 相对模式：定位 relativeTo 指向的数组字段，取其元素字段作为树根 */
+const relativeFields = computed<DataSourceField[] | null>(function () {
+  if (!props.relativeTo) {
+    return null
+  }
+  for (const source of props.sources) {
+    const field = findFieldByPath(source.schema, props.relativeTo)
+    if (field?.type === 'array' && field.children?.length) {
+      return field.children
+    }
+  }
+  return []
+})
+
+const treeFields = computed<DataSourceField[]>(function () {
+  if (relativeFields.value) {
+    return relativeFields.value
+  }
+  return activeSource.value?.schema ?? []
+})
+
+/** 树根前缀 = 数据源键（相对模式下根为循环元素字段，无前缀） */
+const treePrefix = computed(function () {
+  return relativeFields.value ? '' : (activeSource.value?.key ?? '')
+})
+
+/** schema 根部仅一个数组字段 → 该数组即数据源本身（路径 = 数据源键，字段名不参与路径） */
+const isTransparentRoot = computed(function () {
+  if (relativeFields.value) {
+    return false
+  }
+  const schema = activeSource.value?.schema ?? []
+  return schema.length === 1 && schema[0].type === 'array'
+})
+
+const treeHint = computed(function () {
+  if (props.sources.length === 0) {
+    return '暂无数据源'
+  }
+  if (relativeFields.value !== null && relativeFields.value.length === 0) {
+    return `「${props.relativeTo}」未声明元素字段，请在数据源管理中补充 schema`
+  }
+  if (props.mode === 'collection') {
+    return '展开树找到「数组」字段并点击选择'
+  }
+  return '展开树并点击要绑定的字段'
+})
+
+const modeHint = computed(function () {
+  if (props.mode === 'collection') {
+    return '此选择器只接受数组字段，用作行数据 / 循环集合。'
+  }
+  if (props.relativeTo) {
+    return '输出相对路径，在循环上下文（表格行 / 循环区块）内逐行取值。'
+  }
+  if (props.appendable) {
+    return '点击字段生成表达式后选择写入方式：「追加」拼到现有内容末尾，「替换」覆盖现有内容（需确认）。'
+  }
+  return '点击字段自动生成表达式；数组内字段将生成 items[0].name 形式的绝对引用。'
+})
+
+/** 字段树点击统一裁决：可选则生成表达式（集合模式点中数组直接应用），不可选给出原因 */
+function onSelect(path: string, field: DataSourceField): void {
+  rejectedHint.value = ''
+  if (props.mode === 'collection') {
+    if (field.type === 'array') {
+      selectedPath.value = path
+      expression.value = path
+      emit('apply', path, 'replace')
+      return
+    }
+    rejectedHint.value = `「${field.label || field.name}」不是数组字段——循环集合只能绑定「数组」，请点击带「数组」徽标的字段，或切换数据源`
+    return
+  }
+  if (field.type === 'object' || field.type === 'array') {
+    rejectedHint.value = `「${field.label || field.name}」是${field.type === 'array' ? '数组' : '对象'}——请展开后选择其下的具体字段（文本 / 数值 / 布尔 / 日期）`
+    return
+  }
+  selectedPath.value = path
+  expression.value = path
+}
+
+/** 追加 / 替换统一入口：替换有内容时先进入二次确认，不直接写入 */
+function submit(mode: 'append' | 'replace'): void {
+  const value = expression.value.trim()
+  if (!value) {
+    rejectedHint.value = '请先在上方选择字段或手动输入绑定表达式'
+    return
+  }
+  if (mode === 'replace' && hasContent.value) {
+    confirmingReplace.value = true
+    return
+  }
+  emit('apply', value, mode)
+}
+
+/** 确认条中的「确认替换」 */
+function confirmReplace(): void {
+  const value = expression.value.trim()
+  confirmingReplace.value = false
+  if (!value) {
+    return
+  }
+  emit('apply', value, 'replace')
+}
+
+function findFieldByPath(
+  fields: DataSourceField[],
+  path: string,
+): DataSourceField | undefined {
+  const segments = path.split('.')
+  let current = fields
+  let found: DataSourceField | undefined
+  for (const segment of segments) {
+    found = current.find(function (field) {
+      return field.name === segment
+    })
+    if (!found) {
+      return undefined
+    }
+    current = found.children ?? []
+  }
+  return found
+}
+</script>
+
 <template>
   <teleport to="body">
     <div
@@ -183,216 +401,6 @@
     </div>
   </teleport>
 </template>
-
-<script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-
-import type { DataSource, DataSourceField } from '@/core/types'
-
-import Icon from '../../ui/icon.vue'
-import FieldTree from './field-tree.vue'
-
-const props = defineProps<{
-  /** 追加模式：提供「追加 / 替换」两个动作（内容类属性绑定用）；缺省仅替换 */
-  appendable?: boolean
-  /** 被绑定属性的现有内容（追加模式下的确认提示用） */
-  currentContent?: string
-  initialPath?: string
-  /** field：选择标量字段；collection：仅可选数组字段（表格行 / 循环区块集合） */
-  mode?: 'collection' | 'field'
-  /** 相对模式：以该数组路径的元素字段为树根，输出相对路径（表格列绑定用） */
-  relativeTo?: string
-  sources: DataSource[]
-  title?: string
-}>()
-
-const emit = defineEmits<{
-  apply: [path: string, mode?: 'append' | 'replace']
-  close: []
-}>()
-
-const activeSource = ref<DataSource | null>(null)
-const selectedPath = ref('')
-const expression = ref('')
-/** 点击了不可选字段时的提示（如集合模式下点了标量） */
-const rejectedHint = ref('')
-/** 替换有内容时的二次确认状态 */
-const confirmingReplace = ref(false)
-
-/** 现有内容是否有实际值（非空白） */
-const hasContent = computed(() =>
-  Boolean(props.currentContent && props.currentContent.trim().length > 0),
-)
-
-/** 确认条里展示的现有内容（过长截断） */
-const currentContentDisplay = computed(() => {
-  const value = props.currentContent ?? ''
-  return value.length > 60 ? `${value.slice(0, 60)}…` : value
-})
-
-watch(expression, () => {
-  // 表达式变化（重新选择字段 / 手动编辑）时撤销待确认状态
-  confirmingReplace.value = false
-})
-
-/** schema 树中是否含有数组字段（任意层级） */
-function containsArray(fields: DataSourceField[]): boolean {
-  return fields.some(
-    (field) => field.type === 'array' || containsArray(field.children ?? []),
-  )
-}
-
-watch(
-  () => props.sources,
-  (sources) => {
-    if (sources.length === 0) {
-      activeSource.value = null
-      return
-    }
-    if (!sources.includes(activeSource.value as DataSource)) {
-      // 集合模式优先落在含数组字段的数据源，避免打开即"全场不可点"
-      const preferred =
-        props.mode === 'collection'
-          ? sources.find((source) => containsArray(source.schema))
-          : undefined
-      activeSource.value = preferred ?? sources[0]
-    }
-  },
-  { immediate: true },
-)
-
-watch(
-  () => props.initialPath,
-  (path) => {
-    expression.value = path ?? ''
-    selectedPath.value = ''
-  },
-  { immediate: true },
-)
-
-/** 相对模式：定位 relativeTo 指向的数组字段，取其元素字段作为树根 */
-const relativeFields = computed<DataSourceField[] | null>(() => {
-  if (!props.relativeTo) {
-    return null
-  }
-  for (const source of props.sources) {
-    const field = findFieldByPath(source.schema, props.relativeTo)
-    if (field?.type === 'array' && field.children?.length) {
-      return field.children
-    }
-  }
-  return []
-})
-
-const treeFields = computed<DataSourceField[]>(() => {
-  if (relativeFields.value) {
-    return relativeFields.value
-  }
-  return activeSource.value?.schema ?? []
-})
-
-/** 树根前缀 = 数据源键（相对模式下根为循环元素字段，无前缀） */
-const treePrefix = computed(() =>
-  relativeFields.value ? '' : (activeSource.value?.key ?? ''),
-)
-
-/** schema 根部仅一个数组字段 → 该数组即数据源本身（路径 = 数据源键，字段名不参与路径） */
-const isTransparentRoot = computed(() => {
-  if (relativeFields.value) {
-    return false
-  }
-  const schema = activeSource.value?.schema ?? []
-  return schema.length === 1 && schema[0].type === 'array'
-})
-
-const treeHint = computed(() => {
-  if (props.sources.length === 0) {
-    return '暂无数据源'
-  }
-  if (relativeFields.value !== null && relativeFields.value.length === 0) {
-    return `「${props.relativeTo}」未声明元素字段，请在数据源管理中补充 schema`
-  }
-  if (props.mode === 'collection') {
-    return '展开树找到「数组」字段并点击选择'
-  }
-  return '展开树并点击要绑定的字段'
-})
-
-const modeHint = computed(() => {
-  if (props.mode === 'collection') {
-    return '此选择器只接受数组字段，用作行数据 / 循环集合。'
-  }
-  if (props.relativeTo) {
-    return '输出相对路径，在循环上下文（表格行 / 循环区块）内逐行取值。'
-  }
-  if (props.appendable) {
-    return '点击字段生成表达式后选择写入方式：「追加」拼到现有内容末尾，「替换」覆盖现有内容（需确认）。'
-  }
-  return '点击字段自动生成表达式；数组内字段将生成 items[0].name 形式的绝对引用。'
-})
-
-/** 字段树点击统一裁决：可选则生成表达式（集合模式点中数组直接应用），不可选给出原因 */
-function onSelect(path: string, field: DataSourceField): void {
-  rejectedHint.value = ''
-  if (props.mode === 'collection') {
-    if (field.type === 'array') {
-      selectedPath.value = path
-      expression.value = path
-      emit('apply', path, 'replace')
-      return
-    }
-    rejectedHint.value = `「${field.label || field.name}」不是数组字段——循环集合只能绑定「数组」，请点击带「数组」徽标的字段，或切换数据源`
-    return
-  }
-  if (field.type === 'object' || field.type === 'array') {
-    rejectedHint.value = `「${field.label || field.name}」是${field.type === 'array' ? '数组' : '对象'}——请展开后选择其下的具体字段（文本 / 数值 / 布尔 / 日期）`
-    return
-  }
-  selectedPath.value = path
-  expression.value = path
-}
-
-/** 追加 / 替换统一入口：替换有内容时先进入二次确认，不直接写入 */
-function submit(mode: 'append' | 'replace'): void {
-  const value = expression.value.trim()
-  if (!value) {
-    rejectedHint.value = '请先在上方选择字段或手动输入绑定表达式'
-    return
-  }
-  if (mode === 'replace' && hasContent.value) {
-    confirmingReplace.value = true
-    return
-  }
-  emit('apply', value, mode)
-}
-
-/** 确认条中的「确认替换」 */
-function confirmReplace(): void {
-  const value = expression.value.trim()
-  confirmingReplace.value = false
-  if (!value) {
-    return
-  }
-  emit('apply', value, 'replace')
-}
-
-function findFieldByPath(
-  fields: DataSourceField[],
-  path: string,
-): DataSourceField | undefined {
-  const segments = path.split('.')
-  let current = fields
-  let found: DataSourceField | undefined
-  for (const segment of segments) {
-    found = current.find((field) => field.name === segment)
-    if (!found) {
-      return undefined
-    }
-    current = found.children ?? []
-  }
-  return found
-}
-</script>
 
 <style scoped>
 .picker-btn {

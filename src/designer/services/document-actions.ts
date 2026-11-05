@@ -5,26 +5,28 @@
  * 数据绑定与循环区块，再交给 HTML / PDF 解析器。
  */
 
+import type { EditorContext } from '@/designer/context/editor-context'
+
 import { buildSampleInput } from '@/core/data-source'
-import { useEditorStore } from '@/designer/stores/editor-store'
+import { DesignerException } from '@/core/errors'
 import { renderPrintTemplate, renderPrintTemplatePdf } from '@/parser'
 
 import { downloadBlob, downloadText, printHtml } from './file-service'
 
-export function useDocumentActions() {
-  const store = useEditorStore()
+export function useDocumentActions(ctx: EditorContext) {
+  const store = ctx.store()
 
   /** 打印输入：调用方未提供时回退到数据源示例数据（无示例则按 schema 生成占位值） */
   function resolveInput(
     input?: Record<string, unknown>,
   ): Record<string, unknown> {
-    return input ?? buildSampleInput(store.document)
+    return input ?? buildSampleInput(store.document.data)
   }
 
   /** 绑定取值失败等告警统一提示（不打断流程） */
   function warnOnce(warnings: string[], action: string): void {
     if (warnings.length > 0) {
-      store.toast(
+      store.ui.toast(
         `${action}完成，但有 ${warnings.length} 条绑定警告（详见控制台）`,
       )
       console.warn(`[${action}] 绑定告警:\n${warnings.join('\n')}`)
@@ -32,11 +34,16 @@ export function useDocumentActions() {
   }
 
   function saveJson(): void {
-    const json = JSON.stringify(store.document, null, 2)
-    downloadText(`${store.document.name || '未命名模板'}.json`, json)
-    store.toast('已保存 JSON 文档', 'success')
+    const json = JSON.stringify(store.document.data, null, 2)
+    downloadText(`${store.document.data.name || '未命名模板'}.json`, json)
+    store.ui.toast('已保存 JSON 文档', 'success')
   }
 
+  /**
+   * 打开本地 JSON 文档：解析 / 校验失败直接上抛（loadDocumentJson →
+   * deserializeDocument 抛 DesignerException）。FileReader 回调中的异常
+   * 显式汇入当前上下文的错误运行时。
+   */
   function openJson(): void {
     const input = document.createElement('input')
     input.type = 'file'
@@ -49,13 +56,16 @@ export function useDocumentActions() {
       const reader = new FileReader()
       reader.onload = () => {
         try {
-          store.loadDocumentJson(String(reader.result))
+          store.document.loadJson(String(reader.result))
         } catch (error) {
-          store.toast(
-            `打开失败：${error instanceof Error ? error.message : '不是有效的文档'}`,
-            'error',
-          )
+          void ctx.errors.capture(error, { source: 'file.read' })
         }
+      }
+      reader.onerror = () => {
+        const error = new DesignerException(`文件「${file.name}」读取失败`, {
+          code: 'file.read-failed',
+        })
+        void ctx.errors.capture(error, { source: 'file.read' })
       }
       reader.readAsText(file)
     }
@@ -63,73 +73,52 @@ export function useDocumentActions() {
   }
 
   async function exportHtml(input?: Record<string, unknown>): Promise<void> {
-    try {
-      const { html, warnings } = await renderPrintTemplate(
-        store.document,
-        resolveInput(input),
-      )
-      downloadText(
-        `${store.document.name || '未命名模板'}.html`,
-        html,
-        'text/html',
-      )
-      warnOnce(warnings, '导出 HTML')
-      store.toast('已导出 HTML（可直接浏览器打开打印）', 'success')
-    } catch (error) {
-      store.toast(
-        `导出 HTML 失败：${error instanceof Error ? error.message : '未知错误'}`,
-        'error',
-      )
-    }
+    const { html, warnings } = await renderPrintTemplate(
+      store.document.data,
+      resolveInput(input),
+    )
+    downloadText(
+      `${store.document.data.name || '未命名模板'}.html`,
+      html,
+      'text/html',
+    )
+    warnOnce(warnings, '导出 HTML')
+    store.ui.toast('已导出 HTML（可直接浏览器打开打印）', 'success')
   }
 
   async function exportPdf(input?: Record<string, unknown>): Promise<void> {
-    try {
-      store.toast('正在生成 PDF…')
-      const { blob, warnings } = await renderPrintTemplatePdf(
-        store.document,
-        resolveInput(input),
-      )
-      downloadBlob(`${store.document.name || '未命名模板'}.pdf`, blob)
-      warnOnce(warnings, '导出 PDF')
-      store.toast('已导出 PDF', 'success')
-    } catch (error) {
-      store.toast(
-        `导出 PDF 失败：${error instanceof Error ? error.message : '未知错误'}`,
-        'error',
-      )
-    }
+    store.ui.toast('正在生成 PDF…')
+    const { blob, warnings } = await renderPrintTemplatePdf(
+      store.document.data,
+      resolveInput(input),
+    )
+    downloadBlob(`${store.document.data.name || '未命名模板'}.pdf`, blob)
+    warnOnce(warnings, '导出 PDF')
+    store.ui.toast('已导出 PDF', 'success')
   }
 
   async function printDocument(input?: Record<string, unknown>): Promise<void> {
-    try {
-      const { html, warnings } = await renderPrintTemplate(
-        store.document,
-        resolveInput(input),
-      )
-      warnOnce(warnings, '打印')
-      printHtml(html)
-    } catch (error) {
-      store.toast(
-        `打印失败：${error instanceof Error ? error.message : '未知错误'}`,
-        'error',
-      )
-    }
+    const { html, warnings } = await renderPrintTemplate(
+      store.document.data,
+      resolveInput(input),
+    )
+    warnOnce(warnings, '打印')
+    printHtml(html)
   }
 
   /** 预览渲染：返回 HTML 与展开告警，供预览对话框展示 */
   async function renderPreviewHtml(
     input?: Record<string, unknown>,
   ): Promise<{ html: string; warnings: string[] }> {
-    return renderPrintTemplate(store.document, resolveInput(input))
+    return renderPrintTemplate(store.document.data, resolveInput(input))
   }
 
   function clearActivePage(): void {
-    const page = store.activePage
+    const page = store.page.active
     if (!page || page.elements.length === 0) {
       return
     }
-    store.removeIds(page.elements.map((node) => node.id))
+    store.element.removeIds(page.elements.map((node) => node.id))
   }
 
   return {

@@ -1,0 +1,142 @@
+import type {
+  ErrorDecision,
+  ErrorEvent,
+  ErrorRule,
+  ErrorRuntime,
+} from '@/components/error-fallback/core'
+import type { EditorContext } from '@/designer/context/editor-context'
+import type { DesignerPlugin } from '@/designer/plugins/types'
+
+import { createErrorRuntime } from '@/components/error-fallback/core'
+import { isDesignerException } from '@/core/errors'
+
+/** 同文案提示的最小间隔（ms）：拖拽 / 渲染等高频路径防 toast 风暴 */
+const TOAST_THROTTLE_MS = 2000
+/** 意外错误的通用提示：使用者无感知细节，开发者看控制台堆栈 */
+const UNEXPECTED_ERROR_TEXT = '操作失败，详情请查看控制台'
+
+let runtimeSingleton: ErrorRuntime | null = null
+
+/** 全局错误运行时单例（Vue / 浏览器适配器、ErrorBoundary、store 初始化共用） */
+export function getErrorRuntime(): ErrorRuntime {
+  if (!runtimeSingleton) {
+    runtimeSingleton = createErrorRuntime({
+      report: reportCapturedError,
+    })
+  }
+  return runtimeSingleton
+}
+
+/**
+ * report 钩子：决策 report !== false 时必经。dev 下保留完整堆栈便于定位，
+ * prod 暂不输出（接上报 / 告警时只改此函数，宿主自行负责脱敏与采样）。
+ */
+function reportCapturedError(event: ErrorEvent, decision: ErrorDecision): void {
+  if (import.meta.env.DEV) {
+    console.error(`[error:${event.context.source}]`, event.error, decision.code)
+  }
+}
+
+/**
+ * 领域异常规则：DesignerException 携带 userMessage → 直接 toast 给使用者。
+ * 同文案 2s 内去重，防高频路径刷屏；report 关闭（细节已由 dev 的 console.warn 呈现）。
+ */
+function createToastErrorRule(ctx: EditorContext): ErrorRule {
+  const lastShownAt = new Map<string, number>()
+
+  function shouldShow(message: string, now: number): boolean {
+    const previous = lastShownAt.get(message)
+    if (previous !== undefined && now - previous < TOAST_THROTTLE_MS) {
+      return false
+    }
+    lastShownAt.set(message, now)
+    return true
+  }
+
+  return {
+    handle: async function handle(event: ErrorEvent) {
+      const exception = event.error
+      if (!isDesignerException(exception)) {
+        // match 已保证进入这里是领域异常；防御分支兜住类型收窄之外的未知形态
+        const skippedDecision: ErrorDecision = {
+          code: 'designer-toast-skipped',
+          handled: true,
+          report: false,
+        }
+        return skippedDecision
+      }
+      if (import.meta.env.DEV) {
+        console.warn(`[error:${event.context.source}]`, exception)
+      }
+      if (shouldShow(exception.userMessage, Date.now())) {
+        ctx.store().ui.toast(exception.userMessage, 'error')
+      }
+      const decision: ErrorDecision = {
+        code: 'designer-toast',
+        handled: true,
+        report: false,
+      }
+      return decision
+    },
+    match: function match(event: ErrorEvent) {
+      return isDesignerException(event.error)
+    },
+  }
+}
+
+/**
+ * 意外错误规则（兜底匹配一切）：编程错误无用户文案 → 限流通用提示，
+ * 堆栈细节交给 report（dev console.error）。注册顺序在领域规则之后。
+ */
+function createUnexpectedErrorRule(ctx: EditorContext): ErrorRule {
+  let lastShownAt = 0
+
+  return {
+    handle: async function handle(event: ErrorEvent) {
+      const now = Date.now()
+      if (now - lastShownAt >= TOAST_THROTTLE_MS) {
+        lastShownAt = now
+        ctx.store().ui.toast(UNEXPECTED_ERROR_TEXT, 'error')
+      }
+      const decision: ErrorDecision = {
+        code: 'unexpected-toast',
+        handled: true,
+      }
+      return decision
+    },
+    match: function match() {
+      return true
+    },
+  }
+}
+
+export const errorHandlingPlugin: DesignerPlugin = {
+  description:
+    '全局异常兜底：DesignerException 弹用户文案，意外错误限流提示；桥接 command:error 进 ErrorRuntime',
+  name: 'builtin:error-handling',
+  setup: function setup(ctx) {
+    const runtime = ctx.errors
+
+    // 规则顺序（runtime 内）：toast → SilentException（默认）→ 意外错误兜底。
+    // toast 前置保证领域文案优先命中；SilentException 保持在兜底之前，
+    // 避免「有意静默的中止」被当作意外错误弹提示。
+    const removeToastRule = runtime.addRule(createToastErrorRule(ctx), {
+      prepend: true,
+    })
+    const removeUnexpectedRule = runtime.addRule(createUnexpectedErrorRule(ctx))
+
+    // 命令层是异常收口：registry 捕获后广播 command:error，此处桥接进 runtime
+    const offCommandError = ctx.events.on('command:error', (payload) => {
+      void ctx.errors.capture(payload.error, {
+        metadata: { commandId: payload.id },
+        source: 'command',
+      })
+    })
+
+    return function dispose() {
+      removeToastRule()
+      removeUnexpectedRule()
+      offCommandError()
+    }
+  },
+}

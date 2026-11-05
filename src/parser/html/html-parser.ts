@@ -9,6 +9,7 @@
 import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
 
 import { elementRegistry } from '@/core/element-registry'
+import { DesignerException } from '@/core/errors'
 import { styleToString } from '@/core/render/html'
 
 import type { DocumentParser } from '../types'
@@ -27,7 +28,10 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     options: HtmlParseOptions = {},
   ): Promise<string> {
     if (document.pages.length === 0) {
-      throw new Error('文档没有任何页面，无法生成 HTML')
+      throw new DesignerException('导出失败：文档没有任何页面', {
+        code: 'parse.no-pages',
+        detail: '文档没有任何页面，无法生成 HTML',
+      })
     }
     const firstPage = document.pages[0]
     const pagesHtml = document.pages

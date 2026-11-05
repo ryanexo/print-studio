@@ -1,3 +1,44 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+import { useEditorContext } from '@/designer/context/editor-context'
+import { findToolById } from '@/designer/tools'
+
+import AlignGrid from '../../ui/align-grid.vue'
+import IconButton from '../../ui/icon-button.vue'
+import Icon from '../../ui/icon.vue'
+import CheckToggle from './check-toggle.vue'
+
+const store = useEditorContext().store()
+const { commands } = useEditorContext()
+
+function execute(id: string): void {
+  void commands.execute(id)
+}
+
+function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
+  return computed({
+    get: function () {
+      return store.view.settings[key]
+    },
+    set: function (value: (typeof store.view.settings)[Key]) {
+      store.view.updateSettings({ [key]: value })
+    },
+  })
+}
+
+const snapToGrid = settingModel('snapToGrid')
+const snapToGuides = settingModel('snapToGuides')
+const snapToElements = settingModel('snapToElements')
+const guidesLocked = settingModel('guidesLocked')
+const previewWithData = settingModel('previewWithData')
+const gridSize = settingModel('gridSize')
+
+const activeTool = computed(function () {
+  return findToolById(store.view.activeTool)
+})
+</script>
+
 <template>
   <!-- 选项栏：左侧控件区宽度不足时裁剪（clip），右侧撤销/重做始终可见 -->
   <div
@@ -13,32 +54,20 @@
         <icon-button
           icon="dist-h"
           label="水平分布"
-          @click="store.distributeSelection('h')"
+          @click="execute('element.distribute.h')"
         />
         <icon-button
           icon="dist-v"
           label="垂直分布"
-          @click="store.distributeSelection('v')"
+          @click="execute('element.distribute.v')"
         />
         <div class="h-5 w-px shrink-0 bg-edge"></div>
-        <check-toggle v-model="store.settings.snapToGrid" label="吸附网格" />
-        <check-toggle
-          v-model="store.settings.snapToGuides"
-          label="吸附参考线"
-        />
-        <check-toggle
-          v-model="store.settings.snapToElements"
-          label="吸附元素"
-        />
-        <check-toggle
-          v-model="store.settings.guidesLocked"
-          label="锁定参考线"
-        />
+        <check-toggle v-model="snapToGrid" label="吸附网格" />
+        <check-toggle v-model="snapToGuides" label="吸附参考线" />
+        <check-toggle v-model="snapToElements" label="吸附元素" />
+        <check-toggle v-model="guidesLocked" label="锁定参考线" />
         <div class="h-5 w-px shrink-0 bg-edge"></div>
-        <check-toggle
-          v-model="store.settings.previewWithData"
-          label="数据预览"
-        />
+        <check-toggle v-model="previewWithData" label="数据预览" />
         <span class="text-[10px] text-ink-dim/60">
           按数据源示例数据渲染绑定
         </span>
@@ -48,7 +77,7 @@
         >
           网格
           <input
-            v-model.number="store.settings.gridSize"
+            v-model.number="gridSize"
             type="number"
             :min="1"
             :max="50"
@@ -76,40 +105,24 @@
 
     <button
       class="option-btn ml-2 shrink-0"
-      :class="{ 'opacity-40': !store.canUndo }"
+      :class="{ 'opacity-40': !store.history.canUndo }"
       title="撤销 (Ctrl+Z)"
-      :disabled="!store.canUndo"
-      @click="store.undo()"
+      :disabled="!store.history.canUndo"
+      @click="execute('edit.undo')"
     >
       <icon name="undo" class="h-4 w-4" />
     </button>
     <button
       class="option-btn shrink-0"
-      :class="{ 'opacity-40': !store.canRedo }"
+      :class="{ 'opacity-40': !store.history.canRedo }"
       title="重做 (Ctrl+Shift+Z)"
-      :disabled="!store.canRedo"
-      @click="store.redo()"
+      :disabled="!store.history.canRedo"
+      @click="execute('edit.redo')"
     >
       <icon name="redo" class="h-4 w-4" />
     </button>
   </div>
 </template>
-
-<script setup lang="ts">
-import { computed } from 'vue'
-
-import { useEditorStore } from '@/designer/stores/editor-store'
-import { findToolById } from '@/designer/tools'
-
-import AlignGrid from '../../ui/align-grid.vue'
-import IconButton from '../../ui/icon-button.vue'
-import Icon from '../../ui/icon.vue'
-import CheckToggle from './check-toggle.vue'
-
-const store = useEditorStore()
-
-const activeTool = computed(() => findToolById(store.activeTool))
-</script>
 
 <style scoped>
 .option-btn {

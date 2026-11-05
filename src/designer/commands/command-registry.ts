@@ -90,12 +90,12 @@ export class CommandRegistry {
   /** 匹配触发键盘事件的命令（先注册者优先） */
   matchShortcut(event: KeyboardEvent): CommandDefinition | undefined {
     for (const command of this.commands.values()) {
-      const shortcuts =
-        command.shortcut === undefined
-          ? []
-          : Array.isArray(command.shortcut)
-            ? command.shortcut
-            : [command.shortcut]
+      let shortcuts: string[] = []
+      if (typeof command.shortcut === 'string') {
+        shortcuts = [command.shortcut]
+      } else if (Array.isArray(command.shortcut)) {
+        shortcuts = command.shortcut
+      }
       if (shortcuts.some((shortcut) => matchesShortcut(event, shortcut))) {
         return command
       }

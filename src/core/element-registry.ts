@@ -11,8 +11,8 @@
  */
 
 import type { jsPDF } from 'jspdf'
-import type { Component } from 'vue'
 
+import type { DataContext, WarningCollector } from './data-context'
 import type { Point } from './geometry'
 import type { PdfDraw } from './render/pdf-draw'
 import type {
@@ -95,7 +95,12 @@ export interface ElementDefinition {
   /** 点驱动能力（见 PointBasedCapability）：未声明时元素为定界框几何 */
   pointBased?: PointBasedCapability
   /** 画布内的设计时预览组件 */
-  previewComponent: Component
+  previewComponent?: unknown
+  resolveBindings?: (ctx: {
+    context: DataContext
+    node: ElementNode
+    warnings: WarningCollector
+  }) => { props: Record<string, unknown>; skipKeys?: ReadonlySet<string> }
   /** 主工具快捷键（无修饰键） */
   shortcut?: string
   /**
@@ -141,12 +146,14 @@ export class ElementRegistry {
     shortcut?: string
     type: string
   }[] {
-    return this.list().map((def) => ({
-      icon: def.icon,
-      label: def.label,
-      shortcut: def.shortcut,
-      type: def.type,
-    }))
+    return this.list().map((def) => {
+      return {
+        icon: def.icon,
+        label: def.label,
+        shortcut: def.shortcut,
+        type: def.type,
+      }
+    })
   }
 
   unregister(type: string): boolean {

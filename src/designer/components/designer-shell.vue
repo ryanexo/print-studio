@@ -1,64 +1,14 @@
-<template>
-  <!-- 最小工作区：窗口缩到阈值以下界面不再收缩，由窗口滚动条接管（overflow 恒为 clip） -->
-  <div
-    class="flex h-full flex-col overflow-hidden bg-app text-ink"
-    :style="{
-      minWidth: 'var(--designer-min-width)',
-      minHeight: 'var(--designer-min-height)',
-    }"
-  >
-    <menu-bar :menus="menus" />
-
-    <div class="flex min-h-0 flex-1 flex-nowrap">
-      <tool-bar />
-      <div class="flex min-w-0 flex-1 flex-col">
-        <options-bar />
-        <canvas-stage />
-      </div>
-      <div
-        class="relative flex shrink-0 flex-col"
-        :style="{ width: `${store.rightPanelWidth}px` }"
-      >
-        <control-panel class="min-h-0 flex-1" />
-        <layers-panel />
-        <!-- 面板宽度拖拽手柄：拖动调宽，双击复位 -->
-        <div
-          class="group absolute inset-y-0 left-0 z-20 flex w-1.5 cursor-col-resize items-center justify-center"
-          title="拖动调整面板宽度 · 双击复位"
-          @pointerdown="onPanelResizeDown"
-          @dblclick="store.setRightPanelWidth(264)"
-        >
-          <div
-            class="h-full w-px bg-transparent transition-colors group-hover:bg-accent/70"
-          ></div>
-        </div>
-      </div>
-    </div>
-
-    <info-bar @fit="fitToViewport" />
-
-    <context-menu />
-    <toast-host />
-    <preview-dialog />
-    <page-dialog />
-    <data-source-dialog />
-    <repeat-dialog />
-    <element-dialog />
-    <guide-dialog />
-    <canvas-color-dialog />
-  </div>
-</template>
-
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 
 import type { CommandGroup } from '@/designer/commands/types'
 import type { ContextMenuItem } from '@/designer/ui/menu-types'
 
+import { ErrorBoundary } from '@/components/error-fallback'
+import { describeError } from '@/core/errors'
 import { toMenuItem } from '@/designer/commands/menu-adapter'
 import { COMMAND_GROUP_LABELS } from '@/designer/commands/types'
 import { useEditorContext } from '@/designer/context/editor-context'
-import { useEditorStore } from '@/designer/stores/editor-store'
 import { divider, menuItem } from '@/designer/ui/menu-types'
 
 import MenuBar from './bars/menu-bar.vue'
@@ -76,10 +26,11 @@ import InfoBar from './panels/info-bar.vue'
 import LayersPanel from './panels/layers-panel.vue'
 import CanvasStage from './stage/canvas-stage.vue'
 import ContextMenu from './ui/context-menu.vue'
+import FallbackBlock from './ui/fallback-block.vue'
 import ToastHost from './ui/toast-host.vue'
 
-const store = useEditorStore()
-const { commands } = useEditorContext()
+const store = useEditorContext().store()
+const { commands, errors } = useEditorContext()
 
 function execute(id: string, ...args: unknown[]): void {
   void commands.execute(id, ...args)
@@ -94,12 +45,12 @@ function fitToViewport(): void {
 function onPanelResizeDown(event: PointerEvent): void {
   event.preventDefault()
   const startClientX = event.clientX
-  const startWidth = store.rightPanelWidth
+  const startWidth = store.ui.rightPanelWidth
 
-  const onMove = (moveEvent: PointerEvent) => {
-    store.setRightPanelWidth(startWidth + (startClientX - moveEvent.clientX))
+  function onMove(moveEvent: PointerEvent) {
+    store.ui.setRightPanelWidth(startWidth + (startClientX - moveEvent.clientX))
   }
-  const onUp = () => {
+  function onUp() {
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
   }
@@ -118,12 +69,14 @@ const MENU_GROUP_ORDER: CommandGroup[] = [
   'export',
 ]
 
-const menus = computed(() =>
-  MENU_GROUP_ORDER.map((group) => ({
-    items: buildMenuItems(group),
-    label: COMMAND_GROUP_LABELS[group],
-  })),
-)
+const menus = computed(function () {
+  return MENU_GROUP_ORDER.map(function (group) {
+    return {
+      items: buildMenuItems(group),
+      label: COMMAND_GROUP_LABELS[group],
+    }
+  })
+})
 
 function buildMenuItems(group: CommandGroup): ContextMenuItem[] {
   const items: ContextMenuItem[] = []
@@ -146,13 +99,15 @@ function buildMenuItems(group: CommandGroup): ContextMenuItem[] {
 
 /** 循环区块动态菜单：每个区块一个设置入口（带参命令） */
 function repeatGroupMenuItems(): ContextMenuItem[] {
-  return (store.document.repeatGroups ?? []).map((group) =>
-    menuItem(
+  return store.repeatGroup.list.map(function (group) {
+    return menuItem(
       `循环区块：${group.name}（${group.collection || '未绑定'}）`,
-      () => execute('data.editRepeatGroup', group.id),
+      function () {
+        return execute('data.editRepeatGroup', group.id)
+      },
       { icon: 'loop' },
-    ),
-  )
+    )
+  })
 }
 
 /* ---------------- 全局快捷键（由命令注册表匹配分发） ---------------- */
@@ -172,7 +127,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 function onKeyDown(event: KeyboardEvent): void {
   const typing = isTypingTarget(event.target)
   if (event.code === 'Space' && !typing) {
-    store.spacePanning = true
+    store.view.setSpacePanning(true)
     event.preventDefault()
     return
   }
@@ -192,21 +147,96 @@ function onKeyDown(event: KeyboardEvent): void {
 
 function onKeyUp(event: KeyboardEvent): void {
   if (event.code === 'Space') {
-    store.spacePanning = false
+    store.view.setSpacePanning(false)
   }
 }
 
-onMounted(() => {
+onMounted(function () {
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
   // 首帧布局完成后适应窗口
-  requestAnimationFrame(() => {
+  requestAnimationFrame(function () {
     fitToViewport()
   })
 })
 
-onBeforeUnmount(() => {
+onBeforeUnmount(function () {
   window.removeEventListener('keydown', onKeyDown)
   window.removeEventListener('keyup', onKeyUp)
 })
 </script>
+
+<template>
+  <!-- 最小工作区：窗口缩到阈值以下界面不再收缩，由窗口滚动条接管（overflow 恒为 clip） -->
+  <div
+    class="flex h-full flex-col overflow-hidden bg-app text-ink"
+    :style="{
+      minWidth: 'var(--designer-min-width)',
+      minHeight: 'var(--designer-min-height)',
+    }"
+  >
+    <menu-bar :menus="menus" />
+
+    <div class="flex min-h-0 flex-1 flex-nowrap">
+      <tool-bar />
+      <div class="flex min-w-0 flex-1 flex-col">
+        <options-bar />
+        <!-- 画布边界：渲染崩溃降级为提示块，不拖垮整个设计器 -->
+        <error-boundary :runtime="errors">
+          <canvas-stage />
+          <template #fallback="{ error, reset }">
+            <fallback-block
+              :detail="describeError(error)"
+              class="min-h-0 flex-1"
+              title="画布渲染失败"
+              @retry="reset"
+            />
+          </template>
+        </error-boundary>
+      </div>
+      <div
+        class="relative flex shrink-0 flex-col"
+        :style="{ width: `${store.ui.rightPanelWidth}px` }"
+      >
+        <!-- 面板边界：属性 / 图层面板崩溃只降级面板列，可重试恢复 -->
+        <error-boundary :runtime="errors">
+          <div class="flex min-h-0 flex-1 flex-col">
+            <control-panel class="min-h-0 flex-1" />
+            <layers-panel />
+          </div>
+          <template #fallback="{ error, reset }">
+            <fallback-block
+              :detail="describeError(error)"
+              class="min-h-0 flex-1"
+              title="面板渲染失败"
+              @retry="reset"
+            />
+          </template>
+        </error-boundary>
+        <!-- 面板宽度拖拽手柄：拖动调宽，双击复位 -->
+        <div
+          class="group absolute inset-y-0 left-0 z-20 flex w-1.5 cursor-col-resize items-center justify-center"
+          title="拖动调整面板宽度 · 双击复位"
+          @pointerdown="onPanelResizeDown"
+          @dblclick="store.ui.setRightPanelWidth(264)"
+        >
+          <div
+            class="h-full w-px bg-transparent transition-colors group-hover:bg-accent/70"
+          ></div>
+        </div>
+      </div>
+    </div>
+
+    <info-bar @fit="fitToViewport" />
+
+    <context-menu />
+    <toast-host />
+    <preview-dialog />
+    <page-dialog />
+    <data-source-dialog />
+    <repeat-dialog />
+    <element-dialog />
+    <guide-dialog />
+    <canvas-color-dialog />
+  </div>
+</template>

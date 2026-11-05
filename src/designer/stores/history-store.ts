@@ -1,0 +1,110 @@
+import { defineStore } from 'pinia'
+import { computed, ref, toRefs } from 'vue'
+
+import type { DataSource, PageNode, RepeatGroup } from '@/core/types'
+
+import type { createDocumentStore } from './document-store'
+
+const HISTORY_LIMIT = 100
+export function createHistoryStore(deps: {
+  document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
+  resetSession(): void
+}) {
+  return defineStore('editor-history', ({ action }) => {
+    const { data: document } = toRefs(deps.document)
+
+    const historyStack = ref<string[]>([])
+
+    const historyIndex = ref(-1)
+
+    const canUndo = computed(() => historyIndex.value > 0)
+
+    const canRedo = computed(
+      () => historyIndex.value < historyStack.value.length - 1,
+    )
+
+    function snapshot(): string {
+      return JSON.stringify({
+        dataSources: document.value.dataSources ?? [],
+        name: document.value.name,
+        pages: document.value.pages,
+        repeatGroups: document.value.repeatGroups ?? [],
+      })
+    }
+
+    const HISTORY_COALESCE_MS = 800
+
+    let lastCoalesceKey: null | string = null
+
+    let lastCoalesceAt = 0
+
+    const pushHistory = action(function pushHistory(
+      options: { coalesce?: string } = {},
+    ): void {
+      const now = Date.now()
+      if (
+        options.coalesce !== undefined &&
+        options.coalesce === lastCoalesceKey &&
+        now - lastCoalesceAt < HISTORY_COALESCE_MS &&
+        historyIndex.value === historyStack.value.length - 1
+      ) {
+        // 连续同键操作：替换栈顶快照而不是新增，撤销一次回到连按前
+        historyStack.value[historyIndex.value] = snapshot()
+        lastCoalesceAt = now
+        return
+      }
+      lastCoalesceKey = options.coalesce ?? null
+      lastCoalesceAt = now
+      historyStack.value = historyStack.value.slice(0, historyIndex.value + 1)
+      historyStack.value.push(snapshot())
+      if (historyStack.value.length > HISTORY_LIMIT) {
+        historyStack.value.shift()
+      }
+      historyIndex.value = historyStack.value.length - 1
+    }, 'commit')
+
+    function applySnapshot(json: string): void {
+      const data = JSON.parse(json) as {
+        dataSources?: DataSource[]
+        name: string
+        pages: PageNode[]
+        repeatGroups?: RepeatGroup[]
+      }
+      document.value = {
+        dataSources: data.dataSources ?? [],
+        name: data.name,
+        pages: data.pages,
+        repeatGroups: data.repeatGroups ?? [],
+        version: document.value.version,
+      }
+      deps.resetSession()
+    }
+
+    const undo = action(function undo(): void {
+      if (!canUndo.value) {
+        return
+      }
+      historyIndex.value -= 1
+      lastCoalesceKey = null
+      applySnapshot(historyStack.value[historyIndex.value])
+    }, 'undo')
+
+    const redo = action(function redo(): void {
+      if (!canRedo.value) {
+        return
+      }
+      historyIndex.value += 1
+      lastCoalesceKey = null
+      applySnapshot(historyStack.value[historyIndex.value])
+    }, 'redo')
+
+    function reset(): void {
+      historyStack.value = []
+      historyIndex.value = -1
+      lastCoalesceKey = null
+      lastCoalesceAt = 0
+      pushHistory()
+    }
+    return { canRedo, canUndo, commit: pushHistory, redo, reset, undo }
+  })()
+}

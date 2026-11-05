@@ -31,6 +31,12 @@ export function buildTextStyle(
   pxPerMm = 96 / 25.4,
 ): Record<string, string> {
   const factor = pxPerMm / (96 / 25.4)
+  let justifyContent = 'flex-start'
+  if (props.verticalAlign === 'middle') {
+    justifyContent = 'center'
+  } else if (props.verticalAlign === 'bottom') {
+    justifyContent = 'flex-end'
+  }
   const style: Record<string, string> = {
     boxSizing: 'border-box',
     color: props.color,
@@ -40,12 +46,7 @@ export function buildTextStyle(
     fontSize: `${ptToPx(props.fontSize) * factor}px`,
     fontWeight: String(props.fontWeight || '400'),
     height: '100%',
-    justifyContent:
-      props.verticalAlign === 'middle'
-        ? 'center'
-        : props.verticalAlign === 'bottom'
-          ? 'flex-end'
-          : 'flex-start',
+    justifyContent,
     lineHeight: String(props.lineHeight > 0 ? props.lineHeight : 1.2),
     overflow: 'hidden',
     textAlign: props.textAlign,

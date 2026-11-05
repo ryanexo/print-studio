@@ -6,6 +6,7 @@
 import type {
   DataSource,
   ElementNode,
+  Guide,
   PageNode,
   PrintDocument,
   RepeatGroup,
@@ -13,6 +14,7 @@ import type {
 
 import { normalizeDataSources } from './data-source'
 import { elementRegistry } from './element-registry'
+import { DesignerException } from './errors'
 import { pointsNodePatch } from './geometry'
 
 export const DOCUMENT_VERSION = '1.0'
@@ -95,7 +97,11 @@ export function cloneElement(node: ElementNode): ElementNode {
     props: JSON.parse(JSON.stringify(node.props)),
     // 点集必须深拷贝，否则副本与原件共享顶点引用，拖动一端会连带改另一份
     ...(node.points
-      ? { points: node.points.map((point) => ({ x: point.x, y: point.y })) }
+      ? {
+          points: node.points.map((point) => {
+            return { x: point.x, y: point.y }
+          }),
+        }
       : {}),
   }
 }
@@ -302,112 +308,21 @@ export function deserializeDocument(raw: unknown): {
   skippedTypes: string[]
 } {
   if (!raw || typeof raw !== 'object') {
-    throw new Error('不是有效的文档 JSON')
+    throw new DesignerException('打开失败：不是有效的模板文件', {
+      code: 'document.invalid',
+    })
   }
   const source = raw as Partial<PrintDocument>
   if (!Array.isArray(source.pages) || source.pages.length === 0) {
-    throw new Error('文档缺少页面数据')
+    throw new DesignerException('打开失败：文档缺少页面数据', {
+      code: 'document.no-pages',
+    })
   }
   const skippedTypes: string[] = []
-  const pages: PageNode[] = []
-  source.pages.forEach((rawPage, pageIndex) => {
-    const page: PageNode = {
-      background:
-        typeof rawPage?.background === 'string'
-          ? rawPage.background
-          : '#ffffff',
-      elements: [],
-      guides: [],
-      height: toFinite(rawPage?.height, 297),
-      id: typeof rawPage?.id === 'string' ? rawPage.id : createId('page'),
-      name:
-        typeof rawPage?.name === 'string'
-          ? rawPage.name
-          : `页面 ${pageIndex + 1}`,
-      width: toFinite(rawPage?.width, 210),
-    }
-    if (Array.isArray(rawPage?.guides)) {
-      for (const guide of rawPage.guides) {
-        if (
-          guide &&
-          typeof guide === 'object' &&
-          typeof guide.orientation === 'string'
-        ) {
-          page.guides.push({
-            id: typeof guide.id === 'string' ? guide.id : createId('guide'),
-            orientation:
-              guide.orientation === 'vertical' ? 'vertical' : 'horizontal',
-            position: toFinite(guide.position, 0),
-          })
-        }
-      }
-    }
-    if (Array.isArray(rawPage?.elements)) {
-      for (const rawNode of rawPage.elements) {
-        if (
-          !rawNode ||
-          typeof rawNode !== 'object' ||
-          typeof rawNode.type !== 'string'
-        ) {
-          continue
-        }
-        const definition = elementRegistry.get(rawNode.type)
-        if (!definition) {
-          if (!skippedTypes.includes(rawNode.type)) {
-            skippedTypes.push(rawNode.type)
-          }
-          continue
-        }
-        const base = createElement(rawNode.type)
-        const node: ElementNode = {
-          bindings:
-            rawNode.bindings && typeof rawNode.bindings === 'object'
-              ? Object.fromEntries(
-                  Object.entries(rawNode.bindings).filter(
-                    ([, value]) => typeof value === 'string',
-                  ),
-                )
-              : undefined,
-          height: toFinite(rawNode.height, definition.defaultSize.height),
-          id: typeof rawNode.id === 'string' ? rawNode.id : base.id,
-          locked: rawNode.locked === true,
-          name:
-            typeof rawNode.name === 'string' ? rawNode.name : definition.label,
-          opacity: toFinite(rawNode.opacity, 1),
-          props: {
-            ...base.props,
-            ...(rawNode.props && typeof rawNode.props === 'object'
-              ? rawNode.props
-              : {}),
-          },
-          rotation: toFinite(rawNode.rotation, 0),
-          type: rawNode.type,
-          visible: rawNode.visible !== false,
-          width: toFinite(rawNode.width, definition.defaultSize.width),
-          x: toFinite(rawNode.x, 0),
-          y: toFinite(rawNode.y, 0),
-        }
-        if (definition.pointBased) {
-          // 有点集则宽容校验（丢弃非有限坐标点），无点集按旧定界框迁移
-          const rawPoints = Array.isArray(rawNode.points) ? rawNode.points : []
-          const validPoints = rawPoints
-            .filter((item) => item && typeof item === 'object')
-            .map((item) => ({
-              x: toFinite((item as { x?: unknown }).x, 0),
-              y: toFinite((item as { y?: unknown }).y, 0),
-            }))
-          if (validPoints.length > 0) {
-            node.points = validPoints
-            Object.assign(node, pointsNodePatch(node, validPoints))
-          } else {
-            normalizeNodePoints(node, definition)
-          }
-        }
-        page.elements.push(node)
-      }
-    }
-    pages.push(page)
-  })
+  const pages = source.pages.map((rawPage, pageIndex) =>
+    deserializePage(rawPage, pageIndex, skippedTypes),
+  )
+
   return {
     document: {
       dataSources: normalizeDataSources(
@@ -425,6 +340,138 @@ export function deserializeDocument(raw: unknown): {
     },
     skippedTypes,
   }
+}
+
+function deserializePage(
+  raw: null | Partial<PageNode>,
+  index: number,
+  skippedTypes: string[],
+): PageNode {
+  const page: PageNode = {
+    background:
+      typeof raw?.background === 'string' ? raw.background : '#ffffff',
+    elements: [],
+    guides: deserializeGuides(raw?.guides),
+    height: toFinite(raw?.height, 297),
+    id: typeof raw?.id === 'string' ? raw.id : createId('page'),
+    name: typeof raw?.name === 'string' ? raw.name : `页面 ${index + 1}`,
+    width: toFinite(raw?.width, 210),
+  }
+
+  if (Array.isArray(raw?.elements)) {
+    for (const rawNode of raw.elements) {
+      const node = deserializeElement(rawNode, skippedTypes)
+      if (node) {
+        page.elements.push(node)
+      }
+    }
+  }
+
+  return page
+}
+
+function deserializeGuides(raw: unknown): Guide[] {
+  if (!Array.isArray(raw)) {
+    return []
+  }
+
+  const guides: Guide[] = []
+  for (const guide of raw) {
+    if (
+      guide &&
+      typeof guide === 'object' &&
+      typeof guide.orientation === 'string'
+    ) {
+      guides.push({
+        id: typeof guide.id === 'string' ? guide.id : createId('guide'),
+        orientation:
+          guide.orientation === 'vertical' ? 'vertical' : 'horizontal',
+        position: toFinite(guide.position, 0),
+      })
+    }
+  }
+
+  return guides
+}
+
+function deserializeElement(
+  raw: unknown,
+  skippedTypes: string[],
+): ElementNode | undefined {
+  if (
+    !raw ||
+    typeof raw !== 'object' ||
+    !('type' in raw) ||
+    typeof raw.type !== 'string'
+  ) {
+    return undefined
+  }
+
+  const definition = elementRegistry.get(raw.type)
+  if (!definition) {
+    if (!skippedTypes.includes(raw.type)) {
+      skippedTypes.push(raw.type)
+    }
+    return undefined
+  }
+
+  const source = raw as Partial<ElementNode>
+  const base = createElement(raw.type)
+  const node: ElementNode = {
+    bindings: deserializeBindings(source.bindings),
+    height: toFinite(source.height, definition.defaultSize.height),
+    id: typeof source.id === 'string' ? source.id : base.id,
+    locked: source.locked === true,
+    name: typeof source.name === 'string' ? source.name : definition.label,
+    opacity: toFinite(source.opacity, 1),
+    props: {
+      ...base.props,
+      ...(source.props && typeof source.props === 'object' ? source.props : {}),
+    },
+    rotation: toFinite(source.rotation, 0),
+    type: raw.type,
+    visible: source.visible !== false,
+    width: toFinite(source.width, definition.defaultSize.width),
+    x: toFinite(source.x, 0),
+    y: toFinite(source.y, 0),
+  }
+
+  if (definition.pointBased) {
+    restoreNodePoints(node, source.points)
+  }
+
+  return node
+}
+
+function deserializeBindings(raw: unknown): ElementNode['bindings'] {
+  if (!raw || typeof raw !== 'object') {
+    return undefined
+  }
+
+  return Object.fromEntries(
+    Object.entries(raw).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  )
+}
+
+function restoreNodePoints(node: ElementNode, raw: unknown): void {
+  const rawPoints = Array.isArray(raw) ? raw : []
+  const points = rawPoints
+    .filter((item) => item && typeof item === 'object')
+    .map((item) => {
+      return {
+        x: toFinite((item as { x?: unknown }).x, 0),
+        y: toFinite((item as { y?: unknown }).y, 0),
+      }
+    })
+
+  if (points.length === 0) {
+    normalizeNodePoints(node)
+    return
+  }
+
+  Object.assign(node, pointsNodePatch(node, points))
 }
 
 /** 宽容恢复循环区块：丢弃指向不存在元素 / 页面的区块 */

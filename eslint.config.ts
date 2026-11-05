@@ -139,9 +139,7 @@ export default defineConfig(
       '@typescript-eslint/no-explicit-any': 'off',
       'no-multiple-empty-lines': ['error', { max: 1, maxBOF: 0, maxEOF: 0 }],
       'vue/multi-word-component-names': 'off',
-      // 现存架构债：inspector-field / schema-tree-editor 直接改写 store 节点 props，
-      // 后续应改为经 store action 提交，先降级为警告保持可见
-      'vue/no-mutating-props': 'warn',
+      'vue/no-mutating-props': 'error',
       // TSX 中内联定义测试用组件是合法场景，单文件单组件约束只适用于 SFC
       'vue/one-component-per-file': 'off',
       // 与 perfectionist/sort-objects 对同一组件选项对象的排序互相冲突，让位给统一排序
@@ -168,4 +166,63 @@ export default defineConfig(
   },
 
   oxlint.configs['flat/recommended'],
+
+  {
+    files: ['src/**/*.{ts,tsx,vue}'],
+    rules: {
+      curly: ['error', 'all'],
+      'no-nested-ternary': 'error',
+      'no-restricted-syntax': [
+        'error',
+        {
+          message: 'Return objects explicitly inside a function body.',
+          selector: 'ArrowFunctionExpression > ObjectExpression.body',
+        },
+        {
+          message: 'Return objects explicitly inside a function body.',
+          selector:
+            'ArrowFunctionExpression > TSAsExpression.body > ObjectExpression.expression',
+        },
+        {
+          message: 'Do not bypass contracts with as any.',
+          selector: 'TSAsExpression[typeAnnotation.type="TSAnyKeyword"]',
+        },
+        {
+          message: 'Store the awaited result before accessing its members.',
+          selector: 'MemberExpression > AwaitExpression.object',
+        },
+      ],
+    },
+  },
+
+  {
+    files: ['src/**/*.vue'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              importNames: ['useEditorStore'],
+              message: 'Access the store through useEditorContext().store().',
+              name: '@/designer/stores/editor-store',
+            },
+          ],
+        },
+      ],
+      'vue/block-order': ['error', { order: ['script', 'template', 'style'] }],
+    },
+  },
+
+  {
+    files: ['src/core/**/*.ts', 'src/parser/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: ['**/designer/**', 'vue', '**/*.vue'],
+        },
+      ],
+    },
+  },
 )

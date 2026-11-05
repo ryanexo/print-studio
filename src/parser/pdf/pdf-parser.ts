@@ -12,6 +12,7 @@ import { GState, jsPDF } from 'jspdf'
 import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
 
 import { elementRegistry } from '@/core/element-registry'
+import { DesignerException } from '@/core/errors'
 import { rotatedAabb } from '@/core/geometry'
 import { styleToString } from '@/core/render/html'
 import {
@@ -36,7 +37,10 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     options: PdfParseOptions = {},
   ): Promise<Blob> {
     if (document.pages.length === 0) {
-      throw new Error('文档没有任何页面，无法生成 PDF')
+      throw new DesignerException('导出失败：文档没有任何页面', {
+        code: 'parse.no-pages',
+        detail: '文档没有任何页面，无法生成 PDF',
+      })
     }
     const rasterPxPerMm = options.rasterPxPerMm ?? RASTER_PX_PER_MM
     const first = document.pages[0]

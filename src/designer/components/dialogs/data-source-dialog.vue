@@ -1,9 +1,157 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+
+import type { DataSource } from '@/core/types'
+
+import { inferSchemaFromValue, isValidSourceKey } from '@/core/data-source'
+import { useEditorContext } from '@/designer/context/editor-context'
+
+import Icon from '../../ui/icon.vue'
+import SchemaTreeEditor from '../binding/schema-tree-editor.vue'
+
+const store = useEditorContext().store()
+
+const sources = computed<DataSource[]>(function () {
+  return store.dataSource.list
+})
+const editingKey = ref<null | string>(null)
+const draft = ref<DataSource | null>(null)
+const sampleJson = ref('')
+const sampleError = ref('')
+const schemaDirty = ref(false)
+
+const keyError = computed(function () {
+  const key = draft.value?.key?.trim() ?? ''
+  if (!key) {
+    return '键名不能为空'
+  }
+  if (!isValidSourceKey(key)) {
+    return '键名只能包含字母、数字、下划线，且以字母开头'
+  }
+  const conflict = key !== editingKey.value && store.dataSource.has(key)
+  if (conflict) {
+    return `键名「${key}」已存在`
+  }
+  return ''
+})
+
+watch(
+  function () {
+    return store.ui.activeDialog.name
+  },
+  function (name) {
+    if (name !== 'datasource') {
+      return
+    }
+    editingKey.value = null
+    draft.value = null
+    sampleJson.value = ''
+    sampleError.value = ''
+    if (sources.value.length > 0) {
+      selectSource(sources.value[0].key)
+    }
+  },
+  { immediate: true },
+)
+
+function selectSource(key: string): void {
+  const source = store.dataSource.get(key)
+  if (!source) {
+    return
+  }
+  editingKey.value = key
+  draft.value = JSON.parse(JSON.stringify(source)) as DataSource
+  sampleJson.value =
+    source.sampleData === undefined
+      ? ''
+      : JSON.stringify(source.sampleData, null, 2)
+  sampleError.value = ''
+  schemaDirty.value = false
+}
+
+function createSource(): void {
+  editingKey.value = null
+  draft.value = {
+    description: '',
+    key: '',
+    label: '',
+    schema: [{ name: 'field1', type: 'string' }],
+  }
+  sampleJson.value = ''
+  sampleError.value = ''
+}
+
+/** 示例 JSON → 推断 schema（数组 / 对象 / 标量均可） */
+function inferFromSample(): void {
+  if (!draft.value) {
+    return
+  }
+  sampleError.value = ''
+  const text = sampleJson.value.trim()
+  if (!text) {
+    sampleError.value = '示例数据为空'
+    return
+  }
+  try {
+    const parsed = JSON.parse(text) as unknown
+    draft.value.schema = inferSchemaFromValue(parsed)
+    schemaDirty.value = true
+    store.ui.toast('已按示例数据生成结构', 'success')
+  } catch (error) {
+    sampleError.value = `JSON 解析失败：${error instanceof Error ? error.message : '格式不正确'}`
+  }
+}
+
+function save(): void {
+  if (!draft.value) {
+    return
+  }
+  if (keyError.value) {
+    return
+  }
+  let sampleData: unknown
+  const text = sampleJson.value.trim()
+  if (text) {
+    try {
+      sampleData = JSON.parse(text) as unknown
+      sampleError.value = ''
+    } catch {
+      sampleError.value = '示例数据不是合法 JSON，无法保存'
+      return
+    }
+  }
+  const source: DataSource = {
+    description: draft.value.description?.trim() || undefined,
+    key: draft.value.key.trim(),
+    label: draft.value.label.trim() || draft.value.key.trim(),
+    sampleData,
+    schema: JSON.parse(
+      JSON.stringify(draft.value.schema),
+    ) as DataSource['schema'],
+  }
+  store.dataSource.upsert(source)
+  editingKey.value = source.key
+  store.ui.toast(`数据源「${source.label}」已保存`, 'success')
+}
+
+function removeSource(): void {
+  if (!draft.value || editingKey.value === null) {
+    return
+  }
+  store.dataSource.remove(editingKey.value)
+  editingKey.value = null
+  draft.value = null
+  sampleJson.value = ''
+  store.ui.toast('数据源已删除')
+}
+</script>
+
 <template>
   <teleport to="body">
     <div
-      v-if="store.activeDialog.name === 'datasource'"
+      v-if="store.ui.activeDialog.name === 'datasource'"
       class="fixed inset-0 z-[1050] flex items-center justify-center bg-black/60"
-      @pointerdown.self="store.closeDialog()"
+      @pointerdown.self="store.ui.closeDialog()"
     >
       <div
         class="flex h-[600px] w-[760px] flex-col overflow-hidden rounded-[3px] border border-edge bg-panel shadow-2xl"
@@ -19,7 +167,7 @@
           <div class="flex-1"></div>
           <button
             class="text-ink-dim hover:text-ink"
-            @click="store.closeDialog()"
+            @click="store.ui.closeDialog()"
           >
             <icon name="close" class="h-4 w-4" />
           </button>
@@ -124,7 +272,7 @@
               后点「按示例生成结构」。绑定选择器读取此结构，即使没有真实数据也能选字段。
             </p>
             <schema-tree-editor
-              :fields="draft.schema"
+              v-model:fields="draft.schema"
               @change="schemaDirty = true"
             />
 
@@ -176,152 +324,6 @@
     </div>
   </teleport>
 </template>
-
-<script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-
-import type { DataSource } from '@/core/types'
-
-import { inferSchemaFromValue, isValidSourceKey } from '@/core/data-source'
-import { useEditorStore } from '@/designer/stores/editor-store'
-
-import Icon from '../../ui/icon.vue'
-import SchemaTreeEditor from '../binding/schema-tree-editor.vue'
-
-const store = useEditorStore()
-
-const sources = computed<DataSource[]>(() => store.document.dataSources ?? [])
-const editingKey = ref<null | string>(null)
-const draft = ref<DataSource | null>(null)
-const sampleJson = ref('')
-const sampleError = ref('')
-const schemaDirty = ref(false)
-
-const keyError = computed(() => {
-  const key = draft.value?.key?.trim() ?? ''
-  if (!key) {
-    return '键名不能为空'
-  }
-  if (!isValidSourceKey(key)) {
-    return '键名只能包含字母、数字、下划线，且以字母开头'
-  }
-  const conflict = sources.value.find(
-    (source) => source.key === key && source.key !== editingKey.value,
-  )
-  if (conflict) {
-    return `键名「${key}」已存在`
-  }
-  return ''
-})
-
-watch(
-  () => store.activeDialog.name,
-  (name) => {
-    if (name !== 'datasource') {
-      return
-    }
-    editingKey.value = null
-    draft.value = null
-    sampleJson.value = ''
-    sampleError.value = ''
-    if (sources.value.length > 0) {
-      selectSource(sources.value[0].key)
-    }
-  },
-  { immediate: true },
-)
-
-function selectSource(key: string): void {
-  const source = sources.value.find((item) => item.key === key)
-  if (!source) {
-    return
-  }
-  editingKey.value = key
-  draft.value = JSON.parse(JSON.stringify(source)) as DataSource
-  sampleJson.value =
-    source.sampleData === undefined
-      ? ''
-      : JSON.stringify(source.sampleData, null, 2)
-  sampleError.value = ''
-  schemaDirty.value = false
-}
-
-function createSource(): void {
-  editingKey.value = null
-  draft.value = {
-    description: '',
-    key: '',
-    label: '',
-    schema: [{ name: 'field1', type: 'string' }],
-  }
-  sampleJson.value = ''
-  sampleError.value = ''
-}
-
-/** 示例 JSON → 推断 schema（数组 / 对象 / 标量均可） */
-function inferFromSample(): void {
-  if (!draft.value) {
-    return
-  }
-  sampleError.value = ''
-  const text = sampleJson.value.trim()
-  if (!text) {
-    sampleError.value = '示例数据为空'
-    return
-  }
-  try {
-    const parsed = JSON.parse(text) as unknown
-    draft.value.schema = inferSchemaFromValue(parsed)
-    schemaDirty.value = true
-    store.toast('已按示例数据生成结构', 'success')
-  } catch (error) {
-    sampleError.value = `JSON 解析失败：${error instanceof Error ? error.message : '格式不正确'}`
-  }
-}
-
-function save(): void {
-  if (!draft.value) {
-    return
-  }
-  if (keyError.value) {
-    return
-  }
-  let sampleData: unknown
-  const text = sampleJson.value.trim()
-  if (text) {
-    try {
-      sampleData = JSON.parse(text) as unknown
-      sampleError.value = ''
-    } catch {
-      sampleError.value = '示例数据不是合法 JSON，无法保存'
-      return
-    }
-  }
-  const source: DataSource = {
-    description: draft.value.description?.trim() || undefined,
-    key: draft.value.key.trim(),
-    label: draft.value.label.trim() || draft.value.key.trim(),
-    sampleData,
-    schema: JSON.parse(
-      JSON.stringify(draft.value.schema),
-    ) as DataSource['schema'],
-  }
-  store.upsertDataSource(source)
-  editingKey.value = source.key
-  store.toast(`数据源「${source.label}」已保存`, 'success')
-}
-
-function removeSource(): void {
-  if (!draft.value || editingKey.value === null) {
-    return
-  }
-  store.removeDataSource(editingKey.value)
-  editingKey.value = null
-  draft.value = null
-  sampleJson.value = ''
-  store.toast('数据源已删除')
-}
-</script>
 
 <style scoped>
 .dialog-btn {

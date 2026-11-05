@@ -1,3 +1,94 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+
+import type { ContextMenuItem, MenuItemAction } from '@/designer/ui/menu-types'
+
+import { useEditorContext } from '@/designer/context/editor-context'
+
+import Icon from '../../ui/icon.vue'
+
+defineProps<{
+  menus: { items: ContextMenuItem[]; label: string }[]
+}>()
+
+const store = useEditorContext().store()
+const rootRef = ref<HTMLElement | null>(null)
+const openIndex = ref<null | number>(null)
+const menuBtnEls = ref<HTMLElement[]>([])
+/** 下拉面板 fixed 定位：锚定触发按钮的视口坐标（按钮在 overflow-hidden 裁剪区内，下拉须脱离） */
+const menuStyle = ref<{ left: string; top: string }>({
+  left: '0px',
+  top: '0px',
+})
+
+function setMenuBtnEl(index: number, el: unknown): void {
+  menuBtnEls.value[index] = el as HTMLElement
+}
+
+function syncMenuStyle(index: number): void {
+  const el = menuBtnEls.value[index]
+  if (!el) {
+    return
+  }
+  const rect = el.getBoundingClientRect()
+  menuStyle.value = {
+    left: `${Math.round(rect.left)}px`,
+    top: `${Math.round(rect.bottom) + 4}px`,
+  }
+}
+
+function toggleMenu(index: number): void {
+  if (openIndex.value === index) {
+    openIndex.value = null
+    return
+  }
+  openIndex.value = index
+  syncMenuStyle(index)
+}
+
+function hoverMenu(index: number): void {
+  if (openIndex.value !== null && openIndex.value !== index) {
+    openIndex.value = index
+    syncMenuStyle(index)
+  }
+}
+
+function onItemClick(item: MenuItemAction): void {
+  if (item.disabled) {
+    return
+  }
+  openIndex.value = null
+  item.action()
+}
+
+function onGlobalClick(event: MouseEvent): void {
+  const root = rootRef.value
+  if (root && event.target instanceof Node && root.contains(event.target)) {
+    return
+  }
+  openIndex.value = null
+}
+
+/** 菜单打开时 Esc 优先关闭菜单（capture 阶段拦截，避免触发全局“取消选择”命令） */
+function onGlobalKeyDown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && openIndex.value !== null) {
+    event.stopPropagation()
+    event.preventDefault()
+    openIndex.value = null
+  }
+}
+
+onMounted(function () {
+  window.addEventListener('click', onGlobalClick)
+  window.addEventListener('keydown', onGlobalKeyDown, true)
+})
+
+onBeforeUnmount(function () {
+  window.removeEventListener('click', onGlobalClick)
+  window.removeEventListener('keydown', onGlobalKeyDown, true)
+})
+</script>
+
 <template>
   <div
     ref="rootRef"
@@ -78,98 +169,7 @@
     </div>
 
     <span class="shrink-0 select-none text-[11px] text-ink-dim/60">
-      {{ store.document.name }}
+      {{ store.document.data.name }}
     </span>
   </div>
 </template>
-
-<script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-
-import type { ContextMenuItem, MenuItemAction } from '@/designer/ui/menu-types'
-
-import { useEditorStore } from '@/designer/stores/editor-store'
-
-import Icon from '../../ui/icon.vue'
-
-defineProps<{
-  menus: { items: ContextMenuItem[]; label: string }[]
-}>()
-
-const store = useEditorStore()
-const rootRef = ref<HTMLElement | null>(null)
-const openIndex = ref<null | number>(null)
-const menuBtnEls = ref<HTMLElement[]>([])
-/** 下拉面板 fixed 定位：锚定触发按钮的视口坐标（按钮在 overflow-hidden 裁剪区内，下拉须脱离） */
-const menuStyle = ref<{ left: string; top: string }>({
-  left: '0px',
-  top: '0px',
-})
-
-function setMenuBtnEl(index: number, el: unknown): void {
-  menuBtnEls.value[index] = el as HTMLElement
-}
-
-function syncMenuStyle(index: number): void {
-  const el = menuBtnEls.value[index]
-  if (!el) {
-    return
-  }
-  const rect = el.getBoundingClientRect()
-  menuStyle.value = {
-    left: `${Math.round(rect.left)}px`,
-    top: `${Math.round(rect.bottom) + 4}px`,
-  }
-}
-
-function toggleMenu(index: number): void {
-  if (openIndex.value === index) {
-    openIndex.value = null
-    return
-  }
-  openIndex.value = index
-  syncMenuStyle(index)
-}
-
-function hoverMenu(index: number): void {
-  if (openIndex.value !== null && openIndex.value !== index) {
-    openIndex.value = index
-    syncMenuStyle(index)
-  }
-}
-
-function onItemClick(item: MenuItemAction): void {
-  if (item.disabled) {
-    return
-  }
-  openIndex.value = null
-  item.action()
-}
-
-function onGlobalClick(event: MouseEvent): void {
-  const root = rootRef.value
-  if (root && event.target instanceof Node && root.contains(event.target)) {
-    return
-  }
-  openIndex.value = null
-}
-
-/** 菜单打开时 Esc 优先关闭菜单（capture 阶段拦截，避免触发全局“取消选择”命令） */
-function onGlobalKeyDown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && openIndex.value !== null) {
-    event.stopPropagation()
-    event.preventDefault()
-    openIndex.value = null
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('click', onGlobalClick)
-  window.addEventListener('keydown', onGlobalKeyDown, true)
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('click', onGlobalClick)
-  window.removeEventListener('keydown', onGlobalKeyDown, true)
-})
-</script>
