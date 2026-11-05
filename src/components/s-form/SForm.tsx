@@ -11,6 +11,8 @@ import {
   ref,
 } from 'vue'
 
+import { trans } from '@/locales/runtime'
+
 import './builtin'
 import type {
   SFormLayoutConfig,
@@ -129,9 +131,7 @@ export default defineComponent({
       options?: SFormValidateOptions,
     ): Promise<SFormValidateResult> {
       if (!formRef.value) {
-        reportError(
-          'validate() 调用时表单尚未挂载，本次校验被跳过（请检查表单的渲染条件与调用时序）',
-        )
+        reportError(trans('components.sForm.validationBeforeMount'))
         return { fields: {}, valid: true }
       }
 

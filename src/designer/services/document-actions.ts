@@ -1,3 +1,4 @@
+import type { EditorContext } from '@/designer/context/editor-context'
 /**
  * 文档级动作：新建 / 打开 / 保存 JSON，导出 HTML / PDF，打印与预览。
  * 所有输出动作都通过解析器完成，设计器本身不产生任何输出格式。
@@ -5,10 +6,9 @@
  * 数据绑定与循环区块，再交给 HTML / PDF 解析器。
  */
 
-import type { EditorContext } from '@/designer/context/editor-context'
-
 import { buildSampleInput } from '@/core/data-source'
 import { DesignerException } from '@/core/errors'
+import { trans } from '@/locales/runtime'
 import { renderPrintTemplate, renderPrintTemplatePdf } from '@/parser'
 
 import { downloadBlob, downloadText, printHtml } from './file-service'
@@ -27,16 +27,30 @@ export function useDocumentActions(ctx: EditorContext) {
   function warnOnce(warnings: string[], action: string): void {
     if (warnings.length > 0) {
       store.ui.toast(
-        `${action}完成，但有 ${warnings.length} 条绑定警告（详见控制台）`,
+        trans('designer.documentActions.bindingWarningsMessage', {
+          actionName: action,
+          count: warnings.length,
+        }),
       )
-      console.warn(`[${action}] 绑定告警:\n${warnings.join('\n')}`)
+      console.warn(
+        trans('designer.documentActions.bindingWarningsDetail', {
+          actionName: action,
+          warnings: warnings.join('\n'),
+        }),
+      )
     }
   }
 
   function saveJson(): void {
     const json = JSON.stringify(store.document.data, null, 2)
-    downloadText(`${store.document.data.name || '未命名模板'}.json`, json)
-    store.ui.toast('已保存 JSON 文档', 'success')
+    downloadText(
+      `${store.document.data.name || trans('designer.documentActions.defaultFilename')}.json`,
+      json,
+    )
+    store.ui.toast(
+      trans('designer.documentActions.documentSavedMessage'),
+      'success',
+    )
   }
 
   /**
@@ -62,9 +76,14 @@ export function useDocumentActions(ctx: EditorContext) {
         }
       }
       reader.onerror = () => {
-        const error = new DesignerException(`文件「${file.name}」读取失败`, {
-          code: 'file.read-failed',
-        })
+        const error = new DesignerException(
+          trans('designer.documentActions.fileReadFailed', {
+            fileName: file.name,
+          }),
+          {
+            code: 'file.read-failed',
+          },
+        )
         void ctx.errors.capture(error, { source: 'file.read' })
       }
       reader.readAsText(file)
@@ -78,23 +97,32 @@ export function useDocumentActions(ctx: EditorContext) {
       resolveInput(input),
     )
     downloadText(
-      `${store.document.data.name || '未命名模板'}.html`,
+      `${store.document.data.name || trans('designer.documentActions.defaultFilename')}.html`,
       html,
       'text/html',
     )
-    warnOnce(warnings, '导出 HTML')
-    store.ui.toast('已导出 HTML（可直接浏览器打开打印）', 'success')
+    warnOnce(warnings, trans('designer.documentActions.exportHtmlAction'))
+    store.ui.toast(
+      trans('designer.documentActions.htmlExportedMessage'),
+      'success',
+    )
   }
 
   async function exportPdf(input?: Record<string, unknown>): Promise<void> {
-    store.ui.toast('正在生成 PDF…')
+    store.ui.toast(trans('designer.documentActions.generatingPdfMessage'))
     const { blob, warnings } = await renderPrintTemplatePdf(
       store.document.data,
       resolveInput(input),
     )
-    downloadBlob(`${store.document.data.name || '未命名模板'}.pdf`, blob)
-    warnOnce(warnings, '导出 PDF')
-    store.ui.toast('已导出 PDF', 'success')
+    downloadBlob(
+      `${store.document.data.name || trans('designer.documentActions.defaultFilename')}.pdf`,
+      blob,
+    )
+    warnOnce(warnings, trans('designer.documentActions.exportPdfAction'))
+    store.ui.toast(
+      trans('designer.documentActions.pdfExportedMessage'),
+      'success',
+    )
   }
 
   async function printDocument(input?: Record<string, unknown>): Promise<void> {
@@ -102,7 +130,7 @@ export function useDocumentActions(ctx: EditorContext) {
       store.document.data,
       resolveInput(input),
     )
-    warnOnce(warnings, '打印')
+    warnOnce(warnings, trans('designer.documentActions.printAction'))
     printHtml(html)
   }
 

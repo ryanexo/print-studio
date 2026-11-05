@@ -1,3 +1,4 @@
+import type { DesignerPlugin } from '@/designer/plugins/types'
 /**
  * 右键守卫插件：设计器整体屏蔽浏览器原生右键菜单。
  *
@@ -10,10 +11,12 @@
  * document 级监听才能一并覆盖。卸载时移除监听，保证可 dispose / 热替换。
  */
 
-import type { DesignerPlugin } from '@/designer/plugins/types'
+import { trans } from '@/locales/runtime'
 
 export const builtinContextMenuGuardPlugin: DesignerPlugin = {
-  description: '整体屏蔽浏览器原生右键菜单（自定义菜单入口不受影响）',
+  get description() {
+    return trans('designer.contextMenuGuard.pluginDescription')
+  },
   name: 'builtin:context-menu-guard',
   setup: () => {
     const onContextMenu = (event: MouseEvent): void => {

@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { isPointNode, pointsSpanLength } from '@/core/geometry'
 import { clamp } from '@/core/units'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { trans } from '@/locales/runtime'
 
 defineEmits<{
   fit: []
@@ -35,20 +36,36 @@ const cursorPage = computed<{ x: null | number; y: null | number }>(
   },
 )
 
-const selectionLabel = computed(function () {
+const selectionSummary = computed(function () {
   const bounds = store.selection.bounds
   if (!bounds || store.selection.nodes.length === 0) {
-    return '—'
+    return { key: 'designer.infoBar.unavailableValue', parameters: {} }
   }
   if (store.selection.nodes.length === 1) {
     const node = store.selection.nodes[0]
     // 点驱动元素（线）：显示线长而非宽×高
     if (isPointNode(node) && node.points && node.points.length >= 2) {
-      return `L ${pointsSpanLength(node.points).toFixed(1)}`
+      return {
+        key: 'designer.infoBar.lineLength',
+        parameters: { length: pointsSpanLength(node.points).toFixed(1) },
+      }
     }
-    return `${node.width.toFixed(1)} × ${node.height.toFixed(1)}`
+    return {
+      key: 'designer.infoBar.dimensions',
+      parameters: {
+        height: node.height.toFixed(1),
+        width: node.width.toFixed(1),
+      },
+    }
   }
-  return `(${store.selection.nodes.length}) ${bounds.width.toFixed(0)} × ${bounds.height.toFixed(0)}`
+  return {
+    key: 'designer.infoBar.selectionDimensions',
+    parameters: {
+      count: store.selection.nodes.length,
+      height: bounds.height.toFixed(0),
+      width: bounds.width.toFixed(0),
+    },
+  }
 })
 
 function zoomIn(): void {
@@ -70,22 +87,41 @@ function zoomOut(): void {
     >
       <!-- 光标位置（相对当前页面，mm） -->
       <div class="flex shrink-0 items-center gap-2">
-        <span class="text-ink-dim/70">X</span>
-        <span class="w-14 tabular-nums">
-          {{ cursorPage.x === null ? '—' : cursorPage.x.toFixed(1) }}
+        <span class="text-ink-dim/70">
+          {{ trans('designer.infoBar.xLabel') }}
         </span>
-        <span class="text-ink-dim/70">Y</span>
         <span class="w-14 tabular-nums">
-          {{ cursorPage.y === null ? '—' : cursorPage.y.toFixed(1) }}
+          {{
+            cursorPage.x === null
+              ? trans('designer.infoBar.unavailableValue')
+              : cursorPage.x.toFixed(1)
+          }}
         </span>
-        <span class="text-ink-dim/60">mm</span>
+        <span class="text-ink-dim/70">
+          {{ trans('designer.infoBar.yLabel') }}
+        </span>
+        <span class="w-14 tabular-nums">
+          {{
+            cursorPage.y === null
+              ? trans('designer.infoBar.unavailableValue')
+              : cursorPage.y.toFixed(1)
+          }}
+        </span>
+        <span class="text-ink-dim/60">
+          {{ trans('designer.infoBar.distanceUnit') }}
+        </span>
       </div>
 
       <div class="h-3.5 w-px shrink-0 bg-edge"></div>
 
       <!-- 选区尺寸 -->
-      <div class="flex shrink-0 items-center gap-2" title="选区宽 × 高">
-        <span class="w-16 tabular-nums">{{ selectionLabel }}</span>
+      <div
+        class="flex shrink-0 items-center gap-2"
+        :title="trans('designer.infoBar.selectionDimensionsTitle')"
+      >
+        <span class="w-16 tabular-nums">
+          {{ trans(selectionSummary.key, selectionSummary.parameters) }}
+        </span>
       </div>
 
       <div class="h-3.5 w-px shrink-0 bg-edge"></div>
@@ -93,8 +129,12 @@ function zoomOut(): void {
       <!-- 页面序号 -->
       <div class="flex shrink-0 items-center gap-1">
         <span>
-          页面 {{ activePageIndex + 1 }} /
-          {{ store.document.data.pages.length }}
+          {{
+            trans('designer.infoBar.pageProgress', {
+              pageNumber: activePageIndex + 1,
+              pageCount: store.document.data.pages.length,
+            })
+          }}
         </span>
       </div>
     </div>
@@ -102,13 +142,21 @@ function zoomOut(): void {
     <!-- 页面排列方式 -->
     <label
       class="ml-2 flex shrink-0 items-center gap-1.5"
-      title="多页面的排列方式"
+      :title="trans('designer.infoBar.pageLayoutTitle')"
     >
-      <span class="text-ink-dim/70">排列</span>
+      <span class="text-ink-dim/70">
+        {{ trans('designer.infoBar.pageLayoutLabel') }}
+      </span>
       <select v-model="pageLayoutMode" class="layout-select">
-        <option value="vertical">纵向</option>
-        <option value="horizontal">横向</option>
-        <option value="grid">网格</option>
+        <option value="vertical">
+          {{ trans('designer.infoBar.verticalLayoutOption') }}
+        </option>
+        <option value="horizontal">
+          {{ trans('designer.infoBar.horizontalLayoutOption') }}
+        </option>
+        <option value="grid">
+          {{ trans('designer.infoBar.gridLayoutOption') }}
+        </option>
       </select>
     </label>
 
@@ -116,30 +164,44 @@ function zoomOut(): void {
 
     <!-- 缩放控制 -->
     <div class="flex shrink-0 items-center gap-1">
-      <button class="zoom-btn" title="缩小（Ctrl+-）" @click="zoomOut">
-        −
+      <button
+        class="zoom-btn"
+        :title="trans('designer.infoBar.zoomOutTitle')"
+        @click="zoomOut"
+      >
+        {{ trans('designer.infoBar.zoomOutSymbol') }}
       </button>
       <button
         class="w-14 tabular-nums text-center hover:text-ink"
-        title="重置为 100%"
+        :title="trans('designer.infoBar.resetZoomTitle')"
         @click="store.view.setZoom(1)"
       >
-        {{ Math.round(store.view.zoom * 100) }}%
+        {{
+          trans('designer.infoBar.zoomPercentage', {
+            percent: Math.round(store.view.zoom * 100),
+          })
+        }}
       </button>
-      <button class="zoom-btn" title="放大（Ctrl+=）" @click="zoomIn">+</button>
+      <button
+        class="zoom-btn"
+        :title="trans('designer.infoBar.zoomInTitle')"
+        @click="zoomIn"
+      >
+        {{ trans('designer.infoBar.zoomInSymbol') }}
+      </button>
       <button
         class="zoom-btn px-1.5"
-        title="适应窗口（Ctrl+0）"
+        :title="trans('designer.infoBar.fitToWindowTitle')"
         @click="$emit('fit')"
       >
-        适应
+        {{ trans('designer.infoBar.fitToWindowButton') }}
       </button>
       <button
         class="zoom-btn px-1.5"
-        title="实际大小（Ctrl+1）"
+        :title="trans('designer.infoBar.actualSizeTitle')"
         @click="store.view.setZoom(1)"
       >
-        1:1
+        {{ trans('designer.infoBar.actualSizeButton') }}
       </button>
     </div>
   </footer>

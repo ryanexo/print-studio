@@ -1,3 +1,4 @@
+import { trans } from '@/locales/runtime'
 /**
  * 图片加载工具：设计器直接用 <img> 展示任意 URL；
  * PDF 解析器需要把图片转为 dataURL（http 图片尝试 fetch，失败返回 null）。
@@ -13,7 +14,7 @@ export function loadImageElement(src: string): Promise<HTMLImageElement> {
       resolve(image)
     }
     image.onerror = () => {
-      reject(new Error(`图片加载失败: ${src}`))
+      reject(new Error(trans('core.image.loadFailed', { imageUrl: src })))
     }
     image.src = src
   })

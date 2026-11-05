@@ -5,6 +5,7 @@ import type { ElementNode } from '@/core/types'
 
 import { elementRegistry } from '@/core/element-registry'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { trans } from '@/locales/runtime'
 
 import AlignGrid from '../../ui/align-grid.vue'
 import IconButton from '../../ui/icon-button.vue'
@@ -51,11 +52,11 @@ const inspectorGroup = computed(function () {
   >
     <!-- 未选中：文档信息 -->
     <template v-if="!firstSelected">
-      <section-title title="文档" />
+      <section-title :title="trans('designer.controlPanel.documentSection')" />
       <div class="px-3 pb-3">
         <div class="flex items-center gap-2 py-0.5">
           <label class="w-[68px] shrink-0 text-right text-[11px] text-ink-dim">
-            名称
+            {{ trans('designer.controlPanel.nameLabel') }}
           </label>
           <input
             :value="store.document.data.name"
@@ -67,27 +68,38 @@ const inspectorGroup = computed(function () {
           />
         </div>
         <div class="flex items-center gap-2 py-0.5 text-[11px]">
-          <label class="w-[68px] shrink-0 text-right text-ink-dim">页面</label>
-          <span>{{ store.document.data.pages.length }} 页</span>
+          <label class="w-[68px] shrink-0 text-right text-ink-dim">
+            {{ trans('designer.controlPanel.pagesLabel') }}
+          </label>
+          <span>
+            {{
+              trans('designer.controlPanel.pageCount', {
+                count: store.document.data.pages.length,
+              })
+            }}
+          </span>
         </div>
         <div class="flex items-center gap-2 py-0.5 text-[11px]">
           <label class="w-[68px] shrink-0 text-right text-ink-dim">
-            当前页
+            {{ trans('designer.controlPanel.currentPageLabel') }}
           </label>
           <span>
-            {{ store.page.active?.name }}（{{
-              round(store.page.active?.width ?? 0)
+            {{
+              trans('designer.controlPanel.pageSummary', {
+                height: round(store.page.active?.height ?? 0),
+                pageName: store.page.active?.name ?? '',
+                width: round(store.page.active?.width ?? 0),
+              })
             }}
-            × {{ round(store.page.active?.height ?? 0) }} mm）
           </span>
         </div>
       </div>
-      <section-title title="提示" />
+      <section-title :title="trans('designer.controlPanel.hintsSection')" />
       <div class="px-3 pb-4 text-[11px] leading-5 text-ink-dim">
-        <p>· 从左侧工具栏选择元素后在画布拖拽绘制</p>
-        <p>· 空格 / 抓手工具 (H) / 中键拖拽平移画布，Ctrl + 滚轮缩放</p>
-        <p>· 从标尺拖出参考线，拖出页面即删除</p>
-        <p>· 选中元素后此处显示其全部属性，也可用「弹窗设置」打开独立窗口</p>
+        <p>{{ trans('designer.controlPanel.drawElementHint') }}</p>
+        <p>{{ trans('designer.controlPanel.panAndZoomHint') }}</p>
+        <p>{{ trans('designer.controlPanel.guidesHint') }}</p>
+        <p>{{ trans('designer.controlPanel.elementPropertiesHint') }}</p>
       </div>
     </template>
 
@@ -95,7 +107,9 @@ const inspectorGroup = computed(function () {
     <template v-else-if="store.selection.nodes.length > 1">
       <!-- 选中集恰好构成循环区块：优先显示区块管理 -->
       <template v-if="store.repeatGroup.selected">
-        <section-title title="循环区块" />
+        <section-title
+          :title="trans('designer.controlPanel.repeatGroupSection')"
+        />
         <div class="px-3 pb-2">
           <div
             class="mb-1.5 rounded-sm bg-accent/10 px-2 py-1.5 text-[11px] leading-5 text-accent/90"
@@ -104,16 +118,20 @@ const inspectorGroup = computed(function () {
               {{ store.repeatGroup.selected.name }}
             </p>
             <p class="truncate font-mono text-[10px] opacity-80">
-              ← {{ store.repeatGroup.selected.collection || '未绑定数组' }}（{{
-                store.repeatGroup.selected.elementIds.length
+              {{
+                trans('designer.controlPanel.groupSummary', {
+                  collection:
+                    store.repeatGroup.selected?.collection ||
+                    trans('designer.controlPanel.unboundCollection'),
+                  count: store.repeatGroup.selected?.elementIds.length ?? 0,
+                })
               }}
-              个成员）
             </p>
           </div>
           <div class="flex gap-1 pb-1">
             <icon-button
               icon="loop"
-              label="区块设置"
+              :label="trans('designer.controlPanel.groupSettingsLabel')"
               @click="
                 store.ui.openDialog(
                   'repeat',
@@ -124,7 +142,7 @@ const inspectorGroup = computed(function () {
             />
             <icon-button
               icon="close"
-              label="解除区块"
+              :label="trans('designer.controlPanel.ungroupLabel')"
               @click="
                 store.repeatGroup.remove(store.repeatGroup.selected?.id ?? '')
               "
@@ -132,22 +150,32 @@ const inspectorGroup = computed(function () {
           </div>
         </div>
       </template>
-      <section-title title="多选" />
+      <section-title
+        :title="trans('designer.controlPanel.multiSelectionSection')"
+      />
       <div class="px-3 pb-2 text-[11px] text-ink-dim">
-        已选择 {{ store.selection.nodes.length }} 个元素，可整体移动 / 缩放
+        {{
+          trans('designer.controlPanel.selectionSummary', {
+            count: store.selection.nodes.length,
+          })
+        }}
       </div>
-      <section-title title="对齐（相对选区）" />
+      <section-title
+        :title="trans('designer.controlPanel.selectionAlignSection')"
+      />
       <align-grid />
-      <section-title title="分布" />
+      <section-title
+        :title="trans('designer.controlPanel.distributeSection')"
+      />
       <div class="flex gap-1 px-3 pb-3">
         <icon-button
           icon="dist-h"
-          label="水平分布"
+          :label="trans('designer.controlPanel.distributeHorizontallyLabel')"
           @click="store.element.distribute('h')"
         />
         <icon-button
           icon="dist-v"
-          label="垂直分布"
+          :label="trans('designer.controlPanel.distributeVerticallyLabel')"
           @click="store.element.distribute('v')"
         />
       </div>
@@ -155,15 +183,15 @@ const inspectorGroup = computed(function () {
 
     <!-- 单选：变换 + 类型专属属性（Schema 驱动） -->
     <template v-else>
-      <section-title title="变换">
+      <section-title :title="trans('designer.controlPanel.transformSection')">
         <button
           type="button"
           class="flex items-center gap-1 rounded-sm px-1 py-0.5 text-[10px] normal-case tracking-normal text-accent hover:bg-panel-3"
-          title="在独立弹窗中集中设置该元素的属性与样式"
+          :title="trans('designer.controlPanel.elementSettingsTitle')"
           @click="store.ui.openDialog('element')"
         >
           <icon name="sliders" class="h-3 w-3" />
-          弹窗设置
+          {{ trans('designer.controlPanel.elementSettingsButton') }}
         </button>
       </section-title>
       <div class="px-3 pb-2">
@@ -177,16 +205,18 @@ const inspectorGroup = computed(function () {
           />
         </div>
         <p class="mt-1 text-[10px] text-ink-dim/70">
-          坐标与尺寸单位：mm（相对页面）
+          {{ trans('designer.controlPanel.dimensionsHint') }}
         </p>
       </div>
 
-      <section-title title="对齐（相对页面）" />
+      <section-title :title="trans('designer.controlPanel.pageAlignSection')" />
       <align-grid class="pb-1" />
 
       <!-- 选中集构成区块，或单元素属于某区块：显示所属区块入口 -->
       <template v-if="inspectorGroup">
-        <section-title title="循环区块" />
+        <section-title
+          :title="trans('designer.controlPanel.repeatGroupSection')"
+        />
         <div class="px-3 pb-2">
           <div
             class="mb-1.5 rounded-sm bg-accent/10 px-2 py-1.5 text-[11px] leading-5 text-accent/90"
@@ -197,24 +227,30 @@ const inspectorGroup = computed(function () {
                 v-if="!store.repeatGroup.selected"
                 class="ml-1 font-normal opacity-70"
               >
-                （当前元素为成员之一）
+                {{ trans('designer.controlPanel.groupMemberHint') }}
               </span>
             </p>
             <p class="truncate font-mono text-[10px] opacity-80">
-              ← {{ inspectorGroup.collection || '未绑定数组' }}
+              {{
+                trans('designer.controlPanel.groupBinding', {
+                  collection:
+                    inspectorGroup.collection ||
+                    trans('designer.controlPanel.unboundCollection'),
+                })
+              }}
             </p>
           </div>
           <div class="flex gap-1">
             <icon-button
               icon="loop"
-              label="区块设置"
+              :label="trans('designer.controlPanel.groupSettingsLabel')"
               @click="
                 store.ui.openDialog('repeat', undefined, inspectorGroup.id)
               "
             />
             <icon-button
               icon="close"
-              label="解除区块"
+              :label="trans('designer.controlPanel.ungroupLabel')"
               @click="store.repeatGroup.remove(inspectorGroup.id)"
             />
           </div>

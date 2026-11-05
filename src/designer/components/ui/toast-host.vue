@@ -7,7 +7,7 @@ const store = useEditorContext().store()
 <template>
   <teleport to="body">
     <div
-      class="pointer-events-none fixed bottom-10 right-4 z-[1100] flex flex-col items-end gap-2"
+      class="pointer-events-none fixed bottom-10 right-4 z-[5000] flex flex-col items-end gap-2"
     >
       <transition-group
         enter-active-class="transition duration-200"

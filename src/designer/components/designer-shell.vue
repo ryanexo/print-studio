@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 
 import type { CommandGroup } from '@/designer/commands/types'
 import type { ContextMenuItem } from '@/designer/ui/menu-types'
@@ -8,8 +8,10 @@ import { ErrorBoundary } from '@/components/error-fallback'
 import { describeError } from '@/core/errors'
 import { toMenuItem } from '@/designer/commands/menu-adapter'
 import { COMMAND_GROUP_LABELS } from '@/designer/commands/types'
+import { useCommandShortcuts } from '@/designer/commands/use-command-shortcuts'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { divider, menuItem } from '@/designer/ui/menu-types'
+import { trans } from '@/locales/runtime'
 
 import MenuBar from './bars/menu-bar.vue'
 import OptionsBar from './bars/options-bar.vue'
@@ -29,8 +31,10 @@ import ContextMenu from './ui/context-menu.vue'
 import FallbackBlock from './ui/fallback-block.vue'
 import ToastHost from './ui/toast-host.vue'
 
-const store = useEditorContext().store()
-const { commands, errors } = useEditorContext()
+const ctx = useEditorContext()
+const store = ctx.store()
+const { commands, errors } = ctx
+useCommandShortcuts(ctx)
 
 function execute(id: string, ...args: unknown[]): void {
   void commands.execute(id, ...args)
@@ -101,7 +105,11 @@ function buildMenuItems(group: CommandGroup): ContextMenuItem[] {
 function repeatGroupMenuItems(): ContextMenuItem[] {
   return store.repeatGroup.list.map(function (group) {
     return menuItem(
-      `循环区块：${group.name}（${group.collection || '未绑定'}）`,
+      trans('designer.designerShell.repeatGroupSummary', {
+        collection:
+          group.collection || trans('designer.designerShell.unboundCollection'),
+        groupName: group.name,
+      }),
       function () {
         return execute('data.editRepeatGroup', group.id)
       },
@@ -110,59 +118,11 @@ function repeatGroupMenuItems(): ContextMenuItem[] {
   })
 }
 
-/* ---------------- 全局快捷键（由命令注册表匹配分发） ---------------- */
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false
-  }
-  return (
-    target.tagName === 'INPUT' ||
-    target.tagName === 'TEXTAREA' ||
-    target.tagName === 'SELECT' ||
-    target.isContentEditable
-  )
-}
-
-function onKeyDown(event: KeyboardEvent): void {
-  const typing = isTypingTarget(event.target)
-  if (event.code === 'Space' && !typing) {
-    store.view.setSpacePanning(true)
-    event.preventDefault()
-    return
-  }
-  if (typing) {
-    return
-  }
-
-  const command = commands.matchShortcut(event)
-  if (!command) {
-    return
-  }
-  if (command.preventDefault !== false) {
-    event.preventDefault()
-  }
-  execute(command.id, event)
-}
-
-function onKeyUp(event: KeyboardEvent): void {
-  if (event.code === 'Space') {
-    store.view.setSpacePanning(false)
-  }
-}
-
 onMounted(function () {
-  window.addEventListener('keydown', onKeyDown)
-  window.addEventListener('keyup', onKeyUp)
   // 首帧布局完成后适应窗口
   requestAnimationFrame(function () {
     fitToViewport()
   })
-})
-
-onBeforeUnmount(function () {
-  window.removeEventListener('keydown', onKeyDown)
-  window.removeEventListener('keyup', onKeyUp)
 })
 </script>
 
@@ -188,7 +148,7 @@ onBeforeUnmount(function () {
             <fallback-block
               :detail="describeError(error)"
               class="min-h-0 flex-1"
-              title="画布渲染失败"
+              :title="trans('designer.designerShell.canvasRenderFailed')"
               @retry="reset"
             />
           </template>
@@ -208,7 +168,7 @@ onBeforeUnmount(function () {
             <fallback-block
               :detail="describeError(error)"
               class="min-h-0 flex-1"
-              title="面板渲染失败"
+              :title="trans('designer.designerShell.panelRenderFailed')"
               @retry="reset"
             />
           </template>
@@ -216,7 +176,7 @@ onBeforeUnmount(function () {
         <!-- 面板宽度拖拽手柄：拖动调宽，双击复位 -->
         <div
           class="group absolute inset-y-0 left-0 z-20 flex w-1.5 cursor-col-resize items-center justify-center"
-          title="拖动调整面板宽度 · 双击复位"
+          :title="trans('designer.designerShell.resizePanelTitle')"
           @pointerdown="onPanelResizeDown"
           @dblclick="store.ui.setRightPanelWidth(264)"
         >

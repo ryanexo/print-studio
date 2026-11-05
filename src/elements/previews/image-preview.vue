@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 
 import type { ElementNode } from '@/core/types'
 
+import { trans } from '@/locales/runtime'
+
 const props = defineProps<{
   node: ElementNode
   pxPerMm: number
@@ -44,7 +46,11 @@ watch(src, function () {
       class="flex h-full w-full items-center justify-center border border-dashed border-edge-2 bg-panel-2 text-center text-ink-dim"
     >
       <span class="px-1 leading-tight">
-        {{ src ? '图片加载失败' : '在右侧属性面板设置图片' }}
+        {{
+          src
+            ? trans('elements.imagePreview.loadFailed')
+            : trans('elements.imagePreview.missingSourceHint')
+        }}
       </span>
     </div>
   </div>

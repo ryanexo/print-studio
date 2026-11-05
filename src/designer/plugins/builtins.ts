@@ -1,3 +1,4 @@
+import type { EditorContext } from '@/designer/context/editor-context'
 /**
  * 内置插件：把设计器的基础能力本身实现为插件——既完成默认安装，
  * 也示范了插件的完整用法（监听事件 / 注册命令 / 返回清理函数）。
@@ -5,8 +6,6 @@
  * - builtinEventsPlugin：把 store 状态与 action 翻译为全局事件（零侵入 store）
  * - builtinCommandsPlugin：注册全部内置命令（快捷键 / 菜单的唯一数据源）
  */
-
-import type { EditorContext } from '@/designer/context/editor-context'
 import type { DesignerPlugin } from '@/designer/plugins/types'
 
 import { installBuiltinCommands } from '@/designer/commands/builtins'
@@ -15,17 +14,20 @@ import { builtinContextMenuGuardPlugin } from '@/designer/plugins/context-menu-g
 import { elementPreviewsPlugin } from '@/designer/plugins/element-previews'
 import { errorHandlingPlugin } from '@/designer/plugins/error-handling'
 import { tdesignFormsPlugin } from '@/designer/plugins/tdesign-forms'
+import { trans } from '@/locales/runtime'
 
 export const builtinEventsPlugin: DesignerPlugin = {
-  description:
-    '把编辑器状态与动作翻译为全局事件（selection:changed / element:* / history:* …）',
+  get description() {
+    return trans('designer.builtins.eventsPluginDescription')
+  },
   name: 'builtin:events',
   setup: (ctx) => bindStoreEvents(ctx.store(), ctx.events),
 }
 
 export const builtinCommandsPlugin: DesignerPlugin = {
-  description:
-    '注册全部内置命令（file.* / edit.* / view.* / page.* / data.* / export.* / element.* / tool.use.*）',
+  get description() {
+    return trans('designer.builtins.commandsPluginDescription')
+  },
   name: 'builtin:commands',
   setup: (ctx) => {
     return installBuiltinCommands(ctx)

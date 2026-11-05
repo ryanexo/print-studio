@@ -2,18 +2,43 @@
 import type { AlignMode } from '@/designer/stores/types'
 
 import { useEditorContext } from '@/designer/context/editor-context'
+import { trans } from '@/locales/runtime'
 
 import IconButton from './icon-button.vue'
 
 const { commands } = useEditorContext()
 
-const items: { icon: string; label: string; mode: AlignMode }[] = [
-  { icon: 'align-left', label: '左对齐', mode: 'left' },
-  { icon: 'align-hcenter', label: '水平居中', mode: 'hcenter' },
-  { icon: 'align-right', label: '右对齐', mode: 'right' },
-  { icon: 'align-top', label: '顶对齐', mode: 'top' },
-  { icon: 'align-vcenter', label: '垂直居中', mode: 'vcenter' },
-  { icon: 'align-bottom', label: '底对齐', mode: 'bottom' },
+const items: { icon: string; labelKey: string; mode: AlignMode }[] = [
+  {
+    icon: 'align-left',
+    labelKey: 'designer.alignGrid.alignLeftLabel',
+    mode: 'left',
+  },
+  {
+    icon: 'align-hcenter',
+    labelKey: 'designer.alignGrid.alignCenterLabel',
+    mode: 'hcenter',
+  },
+  {
+    icon: 'align-right',
+    labelKey: 'designer.alignGrid.alignRightLabel',
+    mode: 'right',
+  },
+  {
+    icon: 'align-top',
+    labelKey: 'designer.alignGrid.alignTopLabel',
+    mode: 'top',
+  },
+  {
+    icon: 'align-vcenter',
+    labelKey: 'designer.alignGrid.alignMiddleLabel',
+    mode: 'vcenter',
+  },
+  {
+    icon: 'align-bottom',
+    labelKey: 'designer.alignGrid.alignBottomLabel',
+    mode: 'bottom',
+  },
 ]
 </script>
 
@@ -23,7 +48,7 @@ const items: { icon: string; label: string; mode: AlignMode }[] = [
       v-for="item in items"
       :key="item.mode"
       :icon="item.icon"
-      :label="item.label"
+      :label="trans(item.labelKey)"
       class="justify-self-center"
       @click="commands.execute(`element.align.${item.mode}`)"
     />

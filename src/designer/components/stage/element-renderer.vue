@@ -7,15 +7,18 @@ import type { ElementNode, PageNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/ui/menu-types'
 import type { TextProps } from '@/elements/shared/text-style'
 
+import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { elementRegistry } from '@/core/element-registry'
 import { toMenuItem } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { beginMoveDrag } from '@/designer/interactions/move'
+import { toolOwnsInlineEdit } from '@/designer/tools'
 import { divider } from '@/designer/ui/menu-types'
 import {
   buildTextStyle,
   measureTextHeightMm,
 } from '@/elements/shared/text-style'
+import { trans } from '@/locales/runtime'
 
 const props = defineProps<{
   index: number
@@ -47,7 +50,13 @@ const interactive = computed(function () {
   return (
     !props.node.locked &&
     !props.isDraft &&
-    (store.view.activeTool === 'select' || store.selection.has(props.node.id))
+    (store.view.activeTool === 'select' ||
+      store.selection.has(props.node.id) ||
+      toolOwnsInlineEdit(
+        store.view.activeTool,
+        props.node.type,
+        store.view.settings.previewWithData,
+      ))
   )
 })
 
@@ -81,6 +90,11 @@ const wrapperStyle = computed(function () {
 
 const wrapperClass = computed(function () {
   const classes: string[] = []
+  if (props.isDraft && !pointElement.value) {
+    // 拖拽创建预览：点驱动元素本体即轮廓（线自身可见），其余元素画虚线定界框，
+    // 空内容元素（新建文本）否则在拖动过程中完全不可见
+    classes.push('element-draft-frame')
+  }
   if (!interactive.value) {
     classes.push('element-interaction-disabled', 'pointer-events-none')
   } else if (pointElement.value) {
@@ -111,18 +125,29 @@ function onPointerDown(event: PointerEvent): void {
   if (store.view.activeTool === 'hand') {
     return
   }
+  // 工具在元素定界框上统一是拖动态（含文本工具下的文本元素）；
+  // 内联编辑只由双击进入，见 onDblClick
   event.stopPropagation()
   store.page.setActive(props.page.id)
   beginMoveDrag(event, props.node.id, props.page)
 }
 
 function onDblClick(): void {
-  // 非选择工具下双击不进入编辑（选区内单击/拖动始终是移动）；
+  // 仅双击进入内联编辑：选择工具或同类型创建工具（文本工具）下开放，
+  // 其余工具下选区内单击/拖动始终是移动；
   // 数据预览模式下展示的是解析后的副本，禁止内联编辑防止把示例值写回模板
-  if (!interactive.value || store.view.activeTool !== 'select') {
+  if (!interactive.value) {
     return
   }
+  const toolAllowsEdit =
+    store.view.activeTool === 'select' ||
+    toolOwnsInlineEdit(
+      store.view.activeTool,
+      props.node.type,
+      store.view.settings.previewWithData,
+    )
   if (
+    toolAllowsEdit &&
     definition.value?.inlineEditable &&
     !store.view.settings.previewWithData
   ) {
@@ -158,6 +183,17 @@ function onPointerLeave(): void {
 const editRef = ref<HTMLTextAreaElement | null>(null)
 const editText = ref('')
 let originalText = ''
+useKeyboardShortcuts(
+  [
+    { run: cancelEdit, shortcut: 'Escape' },
+    { run: commitEdit, shortcut: 'Ctrl+Enter' },
+  ],
+  {
+    enabled: editing,
+    isolate: true,
+    target: editRef,
+  },
+)
 
 function startEdit(): void {
   const value = props.node.props.text
@@ -185,13 +221,9 @@ watch(editing, function (value) {
   }
 })
 
-function onEditKeyDown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') {
-    editText.value = originalText
-    store.selection.setEditingId(null)
-  } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-    commitEdit()
-  }
+function cancelEdit(): void {
+  editText.value = originalText
+  store.selection.setEditingId(null)
 }
 
 function commitEdit(): void {
@@ -259,7 +291,9 @@ function dataMenuItems(): ContextMenuItem[] {
           return execute('data.editRepeatGroup', exactGroup.id)
         },
         icon: 'loop',
-        label: `循环区块设置…（${exactGroup.name}）`,
+        label: trans('designer.elementRenderer.repeatGroupSettingsLabel', {
+          groupName: exactGroup.name,
+        }),
         type: 'item',
       },
       {
@@ -267,7 +301,7 @@ function dataMenuItems(): ContextMenuItem[] {
           return execute('data.removeRepeatGroup', exactGroup.id)
         },
         icon: 'close',
-        label: '解除循环区块',
+        label: trans('designer.elementRenderer.ungroupLabel'),
         type: 'item',
       },
     ]
@@ -282,7 +316,9 @@ function dataMenuItems(): ContextMenuItem[] {
           return execute('data.editRepeatGroup', memberGroup.id)
         },
         icon: 'loop',
-        label: `所属循环区块设置…（${memberGroup.name}）`,
+        label: trans('designer.elementRenderer.memberGroupSettingsLabel', {
+          groupName: memberGroup.name,
+        }),
         type: 'item',
       },
       {
@@ -290,7 +326,7 @@ function dataMenuItems(): ContextMenuItem[] {
           return execute('data.removeRepeatGroup', memberGroup.id)
         },
         icon: 'close',
-        label: '解除循环区块',
+        label: trans('designer.elementRenderer.ungroupLabel'),
         type: 'item',
       },
     ]
@@ -300,9 +336,9 @@ function dataMenuItems(): ContextMenuItem[] {
       action: function () {
         return execute('data.createRepeat')
       },
-      help: '把选中元素定义为循环区块：打印时按绑定的数组逐项生成副本，可自动分页',
+      help: trans('designer.elementRenderer.createRepeatGroupHelp'),
       icon: 'loop',
-      label: '组合为循环区块…',
+      label: trans('designer.elementRenderer.createRepeatGroupLabel'),
       type: 'item',
     },
   ]
@@ -339,7 +375,6 @@ function dataMenuItems(): ContextMenuItem[] {
       spellcheck="false"
       @pointerdown.stop
       @dblclick.stop
-      @keydown.stop="onEditKeyDown"
       @blur="commitEdit"
     ></textarea>
   </div>
@@ -349,5 +384,10 @@ function dataMenuItems(): ContextMenuItem[] {
 .element-interaction-disabled,
 .element-interaction-disabled :deep(*) {
   pointer-events: none !important;
+}
+
+.element-draft-frame {
+  outline: 1px dashed var(--color-accent);
+  outline-offset: -1px;
 }
 </style>

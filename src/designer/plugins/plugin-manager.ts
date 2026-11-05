@@ -1,9 +1,10 @@
+import type { EditorContext } from '@/designer/context/editor-context'
 /**
  * 插件管理器：插件的安装 / 查询 / 卸载，生命周期事件广播。
  * 内置能力（事件绑定、内置命令）本身也以插件形式安装，架构自洽示范。
  */
 
-import type { EditorContext } from '@/designer/context/editor-context'
+import { trans } from '@/locales/runtime'
 
 import type { DesignerPlugin, PluginDisposer } from './types'
 
@@ -59,7 +60,11 @@ export class PluginManager {
   /** 安装插件；同名插件已存在时跳过（幂等） */
   use(plugin: DesignerPlugin): void {
     if (this.installed.has(plugin.name)) {
-      console.warn(`[plugins] 插件 ${plugin.name} 已安装，跳过重复安装`)
+      console.warn(
+        trans('designer.pluginManager.alreadyInstalledMessage', {
+          pluginName: plugin.name,
+        }),
+      )
       return
     }
     const dispose = plugin.setup(this.getContext())

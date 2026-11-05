@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { trans } from '@/locales/runtime'
+
 import Icon from '../../ui/icon.vue'
 
 /**
@@ -26,10 +28,12 @@ const model = defineModel<string>()
         <icon name="link" class="mr-1 inline h-3 w-3 shrink-0 text-accent" />
         {{ model }}
       </template>
-      <template v-else>未绑定 —— 点击选择数组字段</template>
+      <template v-else>
+        {{ trans('designer.collectionPickerField.unboundPlaceholder') }}
+      </template>
     </button>
     <p class="text-[10px] leading-4 text-ink-dim/70">
-      区块成员按数组逐项生成副本；成员内的绑定可用相对路径（如 name）逐项取值
+      {{ trans('designer.collectionPickerField.relativeBindingHint') }}
     </p>
   </div>
 </template>

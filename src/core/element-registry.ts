@@ -1,3 +1,4 @@
+import type { jsPDF } from 'jspdf'
 /**
  * 元素注册中心 —— 整个组件最核心的扩展点。
  *
@@ -10,7 +11,7 @@
  * 硬编码的 if-else 分支。
  */
 
-import type { jsPDF } from 'jspdf'
+import { trans } from '@/locales/runtime'
 
 import type { DataContext, WarningCollector } from './data-context'
 import type { Point } from './geometry'
@@ -134,7 +135,11 @@ export class ElementRegistry {
 
   register(definition: ElementDefinition): void {
     if (this.definitions.has(definition.type)) {
-      throw new Error(`元素类型 "${definition.type}" 已注册`)
+      throw new Error(
+        trans('core.elementRegistry.duplicateElementType', {
+          elementType: definition.type,
+        }),
+      )
     }
     this.definitions.set(definition.type, definition)
   }
@@ -149,7 +154,9 @@ export class ElementRegistry {
     return this.list().map((def) => {
       return {
         icon: def.icon,
-        label: def.label,
+        get label() {
+          return def.label
+        },
         shortcut: def.shortcut,
         type: def.type,
       }

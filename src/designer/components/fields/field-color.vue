@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { trans } from '@/locales/runtime'
+
 defineProps<{
   allowNone?: boolean
 }>()
@@ -36,7 +38,7 @@ function setNone(): void {
       type="color"
       class="h-6 w-7 shrink-0 rounded-sm"
       :value="swatchValue"
-      :title="isNone ? '当前无颜色' : model"
+      :title="isNone ? trans('designer.fieldColor.noColorLabel') : model"
       @input="model = ($event.target as HTMLInputElement).value"
       @change="$emit('commit')"
     />
@@ -51,10 +53,10 @@ function setNone(): void {
       v-if="allowNone"
       type="button"
       class="h-6 w-6 shrink-0 rounded-sm border border-edge bg-panel-3 text-[10px] text-ink-dim hover:border-accent hover:text-ink"
-      title="无颜色（透明）"
+      :title="trans('designer.fieldColor.transparentTitle')"
       @click="setNone"
     >
-      ×
+      {{ trans('designer.fieldColor.clearSymbol') }}
     </button>
   </div>
 </template>

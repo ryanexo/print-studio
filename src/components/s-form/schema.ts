@@ -1,3 +1,5 @@
+import { trans } from '@/locales/runtime'
+
 import type {
   SFormSchema,
   SFormSchemaItem,
@@ -39,7 +41,9 @@ export function checkSchemaIds(schema: SFormSchema): void {
   for (const node of walkSchema(schema)) {
     const id = resolveNodeId(node)
     if (seen.has(id)) {
-      reportError(`元素 id "${id}" 在 schema 中重复`)
+      reportError(
+        trans('components.schema.duplicateElementId', { elementId: id }),
+      )
     }
     seen.add(id)
   }

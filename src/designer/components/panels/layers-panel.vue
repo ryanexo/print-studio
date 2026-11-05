@@ -4,9 +4,11 @@ import { computed, ref, watch } from 'vue'
 import type { ElementNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/ui/menu-types'
 
+import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { elementRegistry } from '@/core/element-registry'
 import { toMenuItem } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
 
@@ -25,6 +27,18 @@ const renamingId = computed({
   },
 })
 const renameText = ref('')
+const renameInputRef = ref<HTMLInputElement | null>(null)
+useKeyboardShortcuts(
+  [
+    { run: commitRename, shortcut: 'Enter' },
+    { run: cancelRename, shortcut: 'Escape' },
+  ],
+  {
+    enabled: () => renamingId.value !== null,
+    isolate: true,
+    target: renameInputRef,
+  },
+)
 
 watch(
   renamingId,
@@ -78,11 +92,11 @@ const quickOpacityText = computed(function () {
 })
 
 /** 元素设置按钮提示：禁用时解释原因而非仅标灰 */
-const elementSettingsTitle = computed(function () {
+const elementSettingsTitleKey = computed(function () {
   if (quickOpacityEnabled.value) {
-    return '打开元素设置弹窗（属性 / 样式）'
+    return 'designer.layersPanel.elementSettingsTitle'
   }
-  return '选中单个元素后可打开元素设置'
+  return 'designer.layersPanel.selectElementForSettingsTitle'
 })
 
 function onQuickOpacityInput(event: Event): void {
@@ -124,6 +138,14 @@ function onRowClick(event: MouseEvent, node: ElementNode): void {
 function startRename(node: ElementNode): void {
   renamingId.value = node.id
   renameText.value = node.name
+}
+
+function setRenameInput(element: unknown): void {
+  renameInputRef.value = element instanceof HTMLInputElement ? element : null
+}
+
+function cancelRename(): void {
+  renamingId.value = null
 }
 
 function commitRename(): void {
@@ -196,7 +218,9 @@ function onRowContextMenu(event: MouseEvent, node: ElementNode): void {
         return ctx.commands.execute('element.toggleLock', node.id)
       },
       icon: node.locked ? 'unlock' : 'lock',
-      label: node.locked ? '解锁' : '锁定',
+      label: node.locked
+        ? trans('designer.layersPanel.unlockLabel')
+        : trans('designer.layersPanel.lockLabel'),
       type: 'item',
     },
     {
@@ -204,7 +228,9 @@ function onRowContextMenu(event: MouseEvent, node: ElementNode): void {
         return ctx.commands.execute('element.toggleVisibility', node.id)
       },
       icon: node.visible ? 'eye-off' : 'eye',
-      label: node.visible ? '隐藏' : '显示',
+      label: node.visible
+        ? trans('designer.layersPanel.hideLabel')
+        : trans('designer.layersPanel.showLabel'),
       type: 'item',
     },
     {
@@ -213,7 +239,7 @@ function onRowContextMenu(event: MouseEvent, node: ElementNode): void {
       },
       danger: true,
       icon: 'trash',
-      label: '删除',
+      label: trans('designer.layersPanel.deleteLabel'),
       type: 'item',
     },
   ])
@@ -226,7 +252,9 @@ function cmd(id: string): ContextMenuItem {
   }
   const command = ctx.commands.get(id)
   if (!command) {
-    throw new Error(`未注册的命令: ${id}`)
+    throw new Error(
+      trans('designer.layersPanel.unregisteredCommand', { commandId: id }),
+    )
   }
   return toMenuItem(command, execute)
 }
@@ -242,7 +270,7 @@ function cmd(id: string): ContextMenuItem {
       <span
         class="text-[10px] font-medium uppercase tracking-wider text-ink-dim"
       >
-        图层
+        {{ trans('designer.layersPanel.panelTitle') }}
       </span>
       <span class="text-[10px] text-ink-dim/70">
         {{ store.page.active?.name }}
@@ -251,7 +279,9 @@ function cmd(id: string): ContextMenuItem {
 
     <!-- 快速不透明度：整栏常驻，仅恰好选中一个元素时可用，避免隐藏 / 显示造成布局跳动 -->
     <div class="flex items-center gap-2 border-b border-edge px-3 py-1.5">
-      <span class="shrink-0 text-[11px] text-ink-dim">不透明度</span>
+      <span class="shrink-0 text-[11px] text-ink-dim">
+        {{ trans('designer.layersPanel.opacityLabel') }}
+      </span>
       <input
         type="range"
         min="0"
@@ -271,7 +301,7 @@ function cmd(id: string): ContextMenuItem {
         type="button"
         class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-ink-dim"
         :class="{ 'opacity-40': !quickOpacityEnabled }"
-        :title="elementSettingsTitle"
+        :title="trans(elementSettingsTitleKey)"
         :disabled="!quickOpacityEnabled"
         @click="store.ui.openDialog('element')"
       >
@@ -307,7 +337,11 @@ function cmd(id: string): ContextMenuItem {
             'text-ink': row.node.visible,
             'text-ink-dim/40': !row.node.visible,
           }"
-          :title="row.node.visible ? '隐藏' : '显示'"
+          :title="
+            row.node.visible
+              ? trans('designer.layersPanel.hideLabel')
+              : trans('designer.layersPanel.showLabel')
+          "
           @click.stop="store.element.toggleFlag(row.node.id, 'visible')"
         >
           <icon
@@ -318,7 +352,11 @@ function cmd(id: string): ContextMenuItem {
         <button
           class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:text-ink"
           :class="{ 'text-accent': row.node.locked }"
-          :title="row.node.locked ? '解锁' : '锁定'"
+          :title="
+            row.node.locked
+              ? trans('designer.layersPanel.unlockLabel')
+              : trans('designer.layersPanel.lockLabel')
+          "
           @click.stop="store.element.toggleFlag(row.node.id, 'locked')"
         >
           <icon
@@ -335,18 +373,24 @@ function cmd(id: string): ContextMenuItem {
           v-if="row.group"
           type="button"
           class="h-5 w-5 shrink-0 rounded-sm text-accent/85 hover:bg-panel-3"
-          :title="`循环区块：${row.group.name}（${row.group.collection || '未绑定数组'}）· 点击选中整个区块`"
+          :title="
+            trans('designer.layersPanel.repeatGroupTitle', {
+              groupName: row.group.name,
+              collection:
+                row.group.collection ||
+                trans('designer.layersPanel.unboundCollection'),
+            })
+          "
           @click.stop="store.selection.set([...row.group.elementIds])"
         >
           <icon name="loop" class="mx-auto h-3.5 w-3.5" />
         </button>
         <input
           v-if="renamingId === row.node.id"
+          :ref="setRenameInput"
           v-model="renameText"
           type="text"
           class="min-w-0 flex-1 rounded-sm border border-accent bg-panel-3 px-1 outline-none"
-          @keydown.enter="commitRename"
-          @keydown.escape="renamingId = null"
           @blur="commitRename"
           @click.stop
         />
@@ -361,7 +405,7 @@ function cmd(id: string): ContextMenuItem {
           v-if="row.node.locked"
           class="shrink-0 text-[9px] text-ink-dim/60"
         >
-          锁定
+          {{ trans('designer.layersPanel.lockLabel') }}
         </span>
       </div>
 
@@ -369,7 +413,7 @@ function cmd(id: string): ContextMenuItem {
         v-if="displayList.length === 0"
         class="px-3 py-6 text-center text-[11px] text-ink-dim/60"
       >
-        当前页面没有元素
+        {{ trans('designer.layersPanel.noElementsMessage') }}
       </div>
     </div>
   </div>

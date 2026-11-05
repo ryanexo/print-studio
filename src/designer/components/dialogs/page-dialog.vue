@@ -7,12 +7,12 @@ import type {
 } from '@/components/button-group'
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 
+import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
 import { SForm } from '@/components/s-form'
 import { PAGE_PRESETS } from '@/core/types'
 import { useEditorContext } from '@/designer/context/editor-context'
-
-import Icon from '../../ui/icon.vue'
+import { trans } from '@/locales/runtime'
 
 const store = useEditorContext().store()
 
@@ -66,57 +66,67 @@ function onPresetChange(value: unknown): void {
   }
 }
 
-const schema: SFormSchema = [
-  { field: 'name', label: '名称', type: 'input' },
-  {
-    field: 'preset',
-    label: '预设',
-    props: {
-      onChange: onPresetChange,
-      options: [
-        { label: '自定义', value: '' },
-        ...PAGE_PRESETS.map(function (preset) {
-          return {
-            label: `${preset.label}（${preset.width} × ${preset.height} mm）`,
-            value: toCombo(preset.width, preset.height),
-          }
-        }),
-      ],
+const schema = computed<SFormSchema>(function () {
+  return [
+    {
+      field: 'name',
+      label: trans('designer.pageDialog.nameLabel'),
+      type: 'input',
     },
-    type: 'select',
-  },
-  {
-    field: 'width',
-    label: '宽度',
-    props: {
-      max: 2000,
-      min: 10,
-      onChange: function (value: unknown) {
-        return syncPreset(Number(value) || 210, values.value.height)
+    {
+      field: 'preset',
+      label: trans('designer.pageDialog.presetLabel'),
+      props: {
+        onChange: onPresetChange,
+        options: [
+          { label: trans('designer.pageDialog.customPresetOption'), value: '' },
+          ...PAGE_PRESETS.map(function (preset) {
+            return {
+              label: `${preset.label}（${preset.width} × ${preset.height} mm）`,
+              value: toCombo(preset.width, preset.height),
+            }
+          }),
+        ],
       },
-      step: 1,
-      suffix: 'mm',
-      theme: 'normal',
+      type: 'select',
     },
-    type: 'inputNumber',
-  },
-  {
-    field: 'height',
-    label: '高度',
-    props: {
-      max: 2000,
-      min: 10,
-      onChange: function (value: unknown) {
-        return syncPreset(values.value.width, Number(value) || 297)
+    {
+      field: 'width',
+      label: trans('designer.pageDialog.widthLabel'),
+      props: {
+        max: 2000,
+        min: 10,
+        onChange: function (value: unknown) {
+          return syncPreset(Number(value) || 210, values.value.height)
+        },
+        step: 1,
+        suffix: trans('designer.pageDialog.distanceUnit'),
+        theme: 'normal',
       },
-      step: 1,
-      suffix: 'mm',
-      theme: 'normal',
+      type: 'inputNumber',
     },
-    type: 'inputNumber',
-  },
-  { field: 'background', label: '背景', type: 'colorField' },
-]
+    {
+      field: 'height',
+      label: trans('designer.pageDialog.heightLabel'),
+      props: {
+        max: 2000,
+        min: 10,
+        onChange: function (value: unknown) {
+          return syncPreset(values.value.width, Number(value) || 297)
+        },
+        step: 1,
+        suffix: trans('designer.pageDialog.distanceUnit'),
+        theme: 'normal',
+      },
+      type: 'inputNumber',
+    },
+    {
+      field: 'background',
+      label: trans('designer.pageDialog.backgroundLabel'),
+      type: 'colorField',
+    },
+  ]
+})
 
 const editingPage = computed(function () {
   const pageId = store.ui.activeDialog.pageId
@@ -137,7 +147,11 @@ watch(
     values.value = {
       background: page ? page.background : '#ffffff',
       height,
-      name: page ? page.name : `页面 ${store.document.data.pages.length + 1}`,
+      name: page
+        ? page.name
+        : trans('designer.pageDialog.numberedPageName', {
+            pageNumber: store.document.data.pages.length + 1,
+          }),
       preset: '',
       width,
     }
@@ -154,10 +168,17 @@ watch(
 
 const footerActions = computed<ActionProps[]>(function () {
   return [
-    { id: 'cancel', text: '取消', theme: 'default', variant: 'outline' },
+    {
+      id: 'cancel',
+      text: trans('designer.pageDialog.cancelButton'),
+      theme: 'default',
+      variant: 'outline',
+    },
     {
       id: 'apply',
-      text: editingPage.value ? '应用' : '添加',
+      text: editingPage.value
+        ? trans('designer.pageDialog.applyButton')
+        : trans('designer.pageDialog.addButton'),
       theme: 'primary',
       variant: 'base',
     },
@@ -178,7 +199,9 @@ function apply(): void {
     2000,
     Math.max(10, Number(values.value.height) || 297),
   )
-  const name = String(values.value.name ?? '').trim() || '页面'
+  const name =
+    String(values.value.name ?? '').trim() ||
+    trans('designer.pageDialog.defaultPageName')
   const background = String(values.value.background || '#ffffff')
   if (editingPage.value) {
     store.page.update(editingPage.value.id, { background, height, name, width })
@@ -190,37 +213,19 @@ function apply(): void {
 </script>
 
 <template>
-  <teleport to="body">
-    <div
-      v-if="store.ui.activeDialog.name === 'page'"
-      class="fixed inset-0 z-[1050] flex items-center justify-center bg-black/60"
-      @pointerdown.self="store.ui.closeDialog()"
-    >
-      <div
-        class="w-[320px] rounded-[3px] border border-edge bg-panel shadow-2xl"
-      >
-        <div class="flex h-10 items-center border-b border-edge px-3">
-          <span class="text-[12px] text-ink">
-            {{ editingPage ? '页面设置' : '添加页面' }}
-          </span>
-          <div class="flex-1"></div>
-          <button
-            class="text-ink-dim hover:text-ink"
-            @click="store.ui.closeDialog()"
-          >
-            <icon name="close" class="h-4 w-4" />
-          </button>
-        </div>
-
-        <!-- 表单区：s-form schema 驱动（TDesign 控件 + 设计器扩展控件），修改经「应用」写回 -->
-        <div class="px-4 py-3">
-          <s-form v-model="values" :schema="schema" :form-props="formProps" />
-        </div>
-
-        <div class="flex justify-end gap-2 border-t border-edge px-4 py-3">
-          <button-group :actions="footerActions" @click="onFooterClick" />
-        </div>
-      </div>
-    </div>
-  </teleport>
+  <base-dialog
+    :visible="store.ui.activeDialog.name === 'page'"
+    :title="
+      editingPage
+        ? trans('designer.pageDialog.editTitle')
+        : trans('designer.pageDialog.createTitle')
+    "
+    :width="320"
+    @close="store.ui.closeDialog()"
+  >
+    <s-form v-model="values" :schema="schema" :form-props="formProps" />
+    <template #footer>
+      <button-group :actions="footerActions" @click="onFooterClick" />
+    </template>
+  </base-dialog>
 </template>

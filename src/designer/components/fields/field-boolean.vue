@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { trans } from '@/locales/runtime'
+
 defineEmits<{
   commit: []
 }>()
@@ -24,6 +26,12 @@ const model = defineModel<boolean>()
         :style="{ left: model ? '14px' : '2px' }"
       ></span>
     </span>
-    <span class="text-ink-dim">{{ model ? '开' : '关' }}</span>
+    <span class="text-ink-dim">
+      {{
+        model
+          ? trans('designer.fieldBoolean.enabledLabel')
+          : trans('designer.fieldBoolean.disabledLabel')
+      }}
+    </span>
   </label>
 </template>

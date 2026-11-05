@@ -1,15 +1,15 @@
+import type { Point } from '@/core/geometry'
 /**
  * 线条元素：点驱动图形（ElementDefinition.pointBased）。
  * 线的真身是两个端点 node.points（页面坐标 mm），任意方向直接由端点表达，
  * x/y/width/height 只是端点的派生包围盒——不再依赖「水平线 + 旋转」。
  */
-
-import type { Point } from '@/core/geometry'
 import type { ElementNode, InspectorSection } from '@/core/types'
 
 import { defineElement } from '@/core/element-registry'
 import { distancePointToSegment, rotatePointAround } from '@/core/geometry'
 import { dashArrayFor } from '@/core/render/dash'
+import { trans } from '@/locales/runtime'
 
 interface LineProps {
   color: string
@@ -23,28 +23,57 @@ const LINE_VIEWPORT_MARGIN_MM = 0.5
 const inspectorSections: InspectorSection[] = [
   {
     fields: [
-      { key: 'color', label: '颜色', type: 'color' },
+      {
+        key: 'color',
+        get label() {
+          return trans('elements.lineElement.colorLabel')
+        },
+        type: 'color',
+      },
       {
         key: 'strokeWidth',
-        label: '线宽',
+        get label() {
+          return trans('elements.lineElement.strokeWidthLabel')
+        },
         max: 10,
         min: 0.1,
         step: 0.1,
         type: 'number',
-        unit: 'mm',
+        get unit() {
+          return trans('elements.lineElement.distanceUnit')
+        },
       },
       {
         key: 'dash',
-        label: '线型',
+        get label() {
+          return trans('elements.lineElement.strokeStyleLabel')
+        },
         options: [
-          { label: '实线', value: 'solid' },
-          { label: '虚线', value: 'dashed' },
-          { label: '点线', value: 'dotted' },
+          {
+            get label() {
+              return trans('elements.lineElement.solidOption')
+            },
+            value: 'solid',
+          },
+          {
+            get label() {
+              return trans('elements.lineElement.dashedOption')
+            },
+            value: 'dashed',
+          },
+          {
+            get label() {
+              return trans('elements.lineElement.dottedOption')
+            },
+            value: 'dotted',
+          },
         ],
         type: 'select',
       },
     ],
-    title: '线条',
+    get title() {
+      return trans('elements.lineElement.lineSection')
+    },
   },
 ]
 
@@ -70,7 +99,9 @@ export const lineElement = defineElement({
   defaultSize: { height: 1, width: 80 },
   icon: 'line',
   inspectorSections,
-  label: '线条',
+  get label() {
+    return trans('elements.lineElement.lineSection')
+  },
   order: 40,
   pointBased: {
     createPoints: (start, end) => [start, end],

@@ -9,11 +9,12 @@ import type { DesignerPlugin } from '@/designer/plugins/types'
 
 import { createErrorRuntime } from '@/components/error-fallback/core'
 import { isDesignerException } from '@/core/errors'
+import { trans } from '@/locales/runtime'
 
 /** 同文案提示的最小间隔（ms）：拖拽 / 渲染等高频路径防 toast 风暴 */
 const TOAST_THROTTLE_MS = 2000
 /** 意外错误的通用提示：使用者无感知细节，开发者看控制台堆栈 */
-const UNEXPECTED_ERROR_TEXT = '操作失败，详情请查看控制台'
+const UNEXPECTED_ERROR_KEY = 'designer.errorHandling.unexpectedErrorMessage'
 
 let runtimeSingleton: ErrorRuntime | null = null
 
@@ -96,7 +97,7 @@ function createUnexpectedErrorRule(ctx: EditorContext): ErrorRule {
       const now = Date.now()
       if (now - lastShownAt >= TOAST_THROTTLE_MS) {
         lastShownAt = now
-        ctx.store().ui.toast(UNEXPECTED_ERROR_TEXT, 'error')
+        ctx.store().ui.toast(trans(UNEXPECTED_ERROR_KEY), 'error')
       }
       const decision: ErrorDecision = {
         code: 'unexpected-toast',
@@ -111,8 +112,9 @@ function createUnexpectedErrorRule(ctx: EditorContext): ErrorRule {
 }
 
 export const errorHandlingPlugin: DesignerPlugin = {
-  description:
-    '全局异常兜底：DesignerException 弹用户文案，意外错误限流提示；桥接 command:error 进 ErrorRuntime',
+  get description() {
+    return trans('designer.errorHandling.pluginDescription')
+  },
   name: 'builtin:error-handling',
   setup: function setup(ctx) {
     const runtime = ctx.errors

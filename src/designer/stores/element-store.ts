@@ -11,6 +11,7 @@ import {
 } from '@/core/document-model'
 import { rotatedAabb, translateNodePatch, unionRects } from '@/core/geometry'
 import { clamp } from '@/core/units'
+import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
 import type { createHistoryStore } from './history-store'
@@ -192,7 +193,9 @@ export function createElementStore(deps: {
         }
         const clone = cloneElement(found.node)
         clone.id = createId('el')
-        clone.name = `${found.node.name} 副本`
+        clone.name = trans('designer.elementStore.duplicateName', {
+          elementName: found.node.name,
+        })
         Object.assign(clone, translateNodePatch(clone, 3, 3))
         found.page.elements.push(clone)
         created.push(clone.id)
@@ -417,7 +420,7 @@ export function createElementStore(deps: {
     ): void {
       const nodes = deps.selection.unlockedNodes
       if (nodes.length < 3) {
-        toast('至少选择 3 个元素才能分布')
+        toast(trans('designer.elementStore.insufficientDistributionSelection'))
         return
       }
       const page = getNodeById(nodes[0].id)?.page

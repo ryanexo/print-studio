@@ -1,3 +1,4 @@
+import type { PrintDocument } from '@/core/types'
 /**
  * 解析器入口：
  *  - 确保内置元素已注册（解析结果取决于元素注册表内容）
@@ -8,10 +9,9 @@
  * 或注册自定义 ElementDefinition 扩展元素类型 —— 解析器自动获得新元素能力。
  */
 
-import type { PrintDocument } from '@/core/types'
-
 import { expandDocument } from '@/core/document-expand'
 import { registerBuiltinElements } from '@/elements'
+import { trans } from '@/locales/runtime'
 
 import type { HtmlParseOptions } from './html/html-parser'
 import type { PdfParseOptions } from './pdf/pdf-parser'
@@ -39,7 +39,7 @@ export async function parseToHtml(
 ): Promise<string> {
   const parser = parserRegistry.get<string, HtmlParseOptions>('html')
   if (!parser) {
-    throw new Error('HTML 解析器未注册')
+    throw new Error(trans('parser.index.htmlParserNotRegistered'))
   }
   return parser.parse(document, options)
 }
@@ -51,7 +51,7 @@ export async function parseToPdfBlob(
 ): Promise<Blob> {
   const parser = parserRegistry.get<Blob, PdfParseOptions>('pdf')
   if (!parser) {
-    throw new Error('PDF 解析器未注册')
+    throw new Error(trans('parser.index.pdfParserNotRegistered'))
   }
   return parser.parse(document, options)
 }

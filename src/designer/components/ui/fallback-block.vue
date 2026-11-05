@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { trans } from '@/locales/runtime'
+
 defineProps({
   /** 错误摘要（describeError 的结果） */
   detail: { default: '', type: String },
   /** 恢复动作文案：面板级用「重试」（重挂载子树），根级用「重新载入」 */
-  retryText: { default: '重试', type: String },
+  retryText: { default: undefined, type: String },
   /** 降级标题 */
   title: { required: true, type: String },
 })
@@ -15,7 +17,9 @@ const emit = defineEmits(['retry'])
   <div
     class="flex h-full min-h-0 w-full flex-col items-center justify-center gap-3 p-6 text-center"
   >
-    <div class="text-[26px] leading-none text-danger/80">⚠</div>
+    <div class="text-[26px] leading-none text-danger/80">
+      {{ trans('designer.fallbackBlock.warningSymbol') }}
+    </div>
     <div class="text-[13px] font-medium text-ink">{{ title }}</div>
     <div
       v-if="detail"
@@ -28,7 +32,7 @@ const emit = defineEmits(['retry'])
       type="button"
       @click="emit('retry')"
     >
-      {{ retryText }}
+      {{ retryText ?? trans('designer.fallbackBlock.retryButton') }}
     </button>
   </div>
 </template>

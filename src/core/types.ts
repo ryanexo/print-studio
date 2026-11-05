@@ -1,3 +1,4 @@
+import { trans } from '@/locales/runtime'
 /**
  * 文档模型类型定义。
  *
@@ -144,12 +145,48 @@ export type DashStyle = 'dashed' | 'dotted' | 'solid'
 /** 常用纸张预设，页面设置对话框使用；允许运行时扩展 */
 export const PAGE_PRESETS: { height: number; label: string; width: number }[] =
   [
-    { height: 297, label: 'A4 纵向', width: 210 },
-    { height: 210, label: 'A4 横向', width: 297 },
-    { height: 210, label: 'A5 纵向', width: 148 },
-    { height: 279.4, label: 'Letter', width: 215.9 },
-    { height: 200, label: '热敏小票 80mm', width: 80 },
-    { height: 160, label: '热敏小票 58mm', width: 58 },
+    {
+      height: 297,
+      get label() {
+        return trans('core.types.a4Portrait')
+      },
+      width: 210,
+    },
+    {
+      height: 210,
+      get label() {
+        return trans('core.types.a4Landscape')
+      },
+      width: 297,
+    },
+    {
+      height: 210,
+      get label() {
+        return trans('core.types.a5Portrait')
+      },
+      width: 148,
+    },
+    {
+      height: 279.4,
+      get label() {
+        return trans('core.types.letter')
+      },
+      width: 215.9,
+    },
+    {
+      height: 200,
+      get label() {
+        return trans('core.types.receipt80mm')
+      },
+      width: 80,
+    },
+    {
+      height: 160,
+      get label() {
+        return trans('core.types.receipt58mm')
+      },
+      width: 58,
+    },
   ]
 
 /* ------------------------------------------------------------------ */

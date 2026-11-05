@@ -3,6 +3,8 @@ import { computed, reactive } from 'vue'
 
 import type { DataSourceField, SchemaFieldType } from '@/core/types'
 
+import { trans } from '@/locales/runtime'
+
 import Icon from '../../ui/icon.vue'
 
 const props = defineProps<{
@@ -21,13 +23,13 @@ const emit = defineEmits<{
   select: [path: string, field: DataSourceField]
 }>()
 
-const TYPE_LABELS: Record<SchemaFieldType, string> = {
-  array: '数组',
-  boolean: '布尔',
-  date: '日期',
-  number: '数值',
-  object: '对象',
-  string: '文本',
+const typeLabelKeys: Record<SchemaFieldType, string> = {
+  array: 'designer.fieldTree.array',
+  boolean: 'designer.fieldTree.boolean',
+  date: 'designer.fieldTree.date',
+  number: 'designer.fieldTree.number',
+  object: 'designer.fieldTree.object',
+  string: 'designer.fieldTree.string',
 }
 
 const expanded = reactive(new Set<string>())
@@ -109,10 +111,10 @@ function onClick(node: TreeNode): void {
           v-if="node.field.type === 'array'"
           class="shrink-0 rounded-sm bg-accent/15 px-1 text-[9px] text-accent"
         >
-          数组
+          {{ trans('designer.fieldTree.array') }}
         </span>
         <span v-else class="shrink-0 text-[9px] text-ink-dim/60">
-          {{ TYPE_LABELS[node.field.type] }}
+          {{ trans(typeLabelKeys[node.field.type]) }}
         </span>
       </div>
       <field-tree

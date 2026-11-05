@@ -4,6 +4,7 @@ import { computed, toRefs } from 'vue'
 import type { ElementNode, RepeatGroup } from '@/core/types'
 
 import { createId } from '@/core/document-model'
+import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
 import type { createElementStore } from './element-store'
@@ -110,7 +111,11 @@ export function createRepeatGroupStore(deps: {
       const existing = getByElements(elementIds)
       if (existing.length > 0) {
         toast(
-          `选中的元素已属于区块「${[...new Set(existing.map((item) => item.name))].join('、')}」，请先解除原区块`,
+          trans('designer.repeatGroupStore.membersAlreadyGroupedMessage', {
+            groupNames: [...new Set(existing.map((item) => item.name))].join(
+              '、',
+            ),
+          }),
         )
         return null
       }
@@ -122,7 +127,9 @@ export function createRepeatGroupStore(deps: {
         gapX: 2,
         gapY: 2,
         id: createId('group'),
-        name: `循环区块 ${document.value.repeatGroups.length + 1}`,
+        name: trans('designer.repeatGroupStore.numberedGroupName', {
+          groupNumber: document.value.repeatGroups.length + 1,
+        }),
         pageId,
       }
       document.value.repeatGroups.push(group)

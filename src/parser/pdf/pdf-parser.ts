@@ -1,3 +1,4 @@
+import { GState, jsPDF } from 'jspdf'
 /**
  * PDF 解析器：把打印文档绘制为 PDF（jsPDF，毫米坐标）。
  *
@@ -6,8 +7,6 @@
  * 经 SVG foreignObject 绘制到离屏 Canvas（默认 300dpi）再嵌入 PDF，
  * 因此任何元素类型旋转后都能正确输出，无需每种元素单独处理旋转。
  */
-
-import { GState, jsPDF } from 'jspdf'
 
 import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
 
@@ -20,6 +19,7 @@ import {
   PdfDraw,
   RASTER_PX_PER_MM,
 } from '@/core/render/pdf-draw'
+import { trans } from '@/locales/runtime'
 
 import type { DocumentParser } from '../types'
 
@@ -30,16 +30,18 @@ export interface PdfParseOptions {
 
 export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
   readonly id = 'pdf'
-  readonly label = 'PDF 文档'
+  get label(): string {
+    return trans('parser.pdfParser.displayName')
+  }
 
   async parse(
     document: PrintDocument,
     options: PdfParseOptions = {},
   ): Promise<Blob> {
     if (document.pages.length === 0) {
-      throw new DesignerException('导出失败：文档没有任何页面', {
+      throw new DesignerException(trans('parser.pdfParser.emptyDocument'), {
         code: 'parse.no-pages',
-        detail: '文档没有任何页面，无法生成 PDF',
+        detail: trans('parser.pdfParser.emptyDocumentDetail'),
       })
     }
     const rasterPxPerMm = options.rasterPxPerMm ?? RASTER_PX_PER_MM
@@ -81,7 +83,10 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       inner = definition.toHtml({ document, node, page, props: node.props })
     } catch (error) {
       console.warn(
-        `[pdf-parser] 旋转元素 ${node.type}(${node.id}) 光栅化失败`,
+        trans('parser.pdfParser.rotatedElementRasterizationFailed', {
+          elementId: node.id,
+          elementType: node.type,
+        }),
         error,
       )
       return
@@ -136,7 +141,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     } catch (error) {
       // foreignObject 内容含跨域图片等情况会污染画布或解码失败，
       // 退化为无旋转矢量绘制，保证至少内容可见
-      console.warn('[pdf-parser] 旋转元素光栅化失败，退化为无旋转绘制', error)
+      console.warn(trans('parser.pdfParser.unrotatedFallback'), error)
       await definition.toPdf({
         document,
         draw,
@@ -186,7 +191,10 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
         }
       } catch (error) {
         console.warn(
-          `[pdf-parser] 元素 ${node.type}(${node.id}) 绘制失败`,
+          trans('parser.pdfParser.elementDrawFailed', {
+            elementId: node.id,
+            elementType: node.type,
+          }),
           error,
         )
       }
@@ -201,7 +209,7 @@ function loadSvgImage(image: HTMLImageElement, svg: string): Promise<void> {
       resolve()
     }
     image.onerror = () => {
-      reject(new Error('SVG 光栅化图片解码失败'))
+      reject(new Error(trans('parser.pdfParser.svgImageDecodeFailed')))
     }
     image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
   })

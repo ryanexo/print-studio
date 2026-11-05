@@ -1,3 +1,4 @@
+import { trans } from '@/locales/runtime'
 /**
  * 文档模型的操作函数：创建、查找、克隆、序列化校验。
  * 保持纯函数，便于在任何环境（不依赖 Vue）中使用。
@@ -41,7 +42,7 @@ export function createPage(
     guides: [],
     height,
     id: createId('page'),
-    name: name ?? '页面',
+    name: name ?? trans('core.documentModel.defaultPageName'),
     width,
     ...overrides,
   }
@@ -53,7 +54,11 @@ export function createElement(
 ): ElementNode {
   const definition = elementRegistry.get(type)
   if (!definition) {
-    throw new Error(`未注册的元素类型: ${type}`)
+    throw new Error(
+      trans('core.documentModel.unregisteredElementType', {
+        elementType: type,
+      }),
+    )
   }
   const node: ElementNode = {
     height: definition.defaultSize.height,
@@ -121,17 +126,17 @@ export function findElement(
 
 /** 首次运行的示例文档：内置数据源与绑定演示，打开即看到数据驱动模板的完整用法 */
 export function createSeedDocument(): PrintDocument {
-  const page = createPage(210, 297, '页面 1')
+  const page = createPage(210, 297, trans('core.documentModel.initialPageName'))
   page.elements = [
     createElement('text', {
       height: 14,
-      name: '标题',
+      name: trans('core.documentModel.sampleTitleName'),
       props: {
         color: '#111111',
         fontFamily: 'Microsoft YaHei',
         fontSize: 22,
         fontWeight: '700',
-        text: '出 库 单',
+        text: trans('core.documentModel.sampleTitleContent'),
         textAlign: 'center',
         verticalAlign: 'middle',
       },
@@ -141,7 +146,7 @@ export function createSeedDocument(): PrintDocument {
     }),
     createElement('line', {
       height: 1,
-      name: '分隔线',
+      name: trans('core.documentModel.sampleDividerName'),
       props: { color: '#222222', dash: 'solid', strokeWidth: 0.5 },
       width: 170,
       x: 20,
@@ -149,13 +154,13 @@ export function createSeedDocument(): PrintDocument {
     }),
     createElement('text', {
       height: 12,
-      name: '单据信息',
+      name: trans('core.documentModel.sampleOrderInfoName'),
       props: {
         color: '#333333',
         fontFamily: 'Microsoft YaHei',
         fontSize: 10,
         lineHeight: 1.6,
-        text: '单号：{{ data.orderNo }}\n日期：{{ data.date | date:yyyy-MM-dd }}\n客户：{{ customer.name }}（{{ customer.phone }}）',
+        text: trans('core.documentModel.sampleOrderInfoContent'),
       },
       width: 170,
       x: 20,
@@ -164,15 +169,30 @@ export function createSeedDocument(): PrintDocument {
     createElement('table', {
       bindings: { rows: 'items' },
       height: 42,
-      name: '明细表格',
+      name: trans('core.documentModel.sampleTableName'),
       props: {
         borderColor: '#999999',
         borderWidth: 0.2,
         color: '#222222',
         columns: [
-          { align: 'left', bind: 'name', title: '货品名称', width: 2 },
-          { align: 'center', bind: 'quantity', title: '数量', width: 1 },
-          { align: 'right', bind: 'amount', title: '金额(元)', width: 1.2 },
+          {
+            align: 'left',
+            bind: 'name',
+            title: trans('core.documentModel.sampleProductColumn'),
+            width: 2,
+          },
+          {
+            align: 'center',
+            bind: 'quantity',
+            title: trans('core.documentModel.sampleQuantityColumn'),
+            width: 1,
+          },
+          {
+            align: 'right',
+            bind: 'amount',
+            title: trans('core.documentModel.sampleAmountColumn'),
+            width: 1.2,
+          },
         ],
         fontSize: 9,
         headerBackground: '#f0f0f0',
@@ -180,9 +200,9 @@ export function createSeedDocument(): PrintDocument {
         headerVisible: true,
         padding: 1.5,
         rows: [
-          ['热敏打印纸 80×80', '2', '100.00'],
-          ['碳带', '3', '200.00'],
-          ['扫码枪 HD-200', '1', '299.00'],
+          [trans('core.documentModel.samplePaperProduct'), '2', '100.00'],
+          [trans('core.documentModel.sampleRibbonProduct'), '3', '200.00'],
+          [trans('core.documentModel.sampleScannerProduct'), '1', '299.00'],
         ],
         stripe: true,
         stripeColor: '#f7f7f7',
@@ -193,7 +213,7 @@ export function createSeedDocument(): PrintDocument {
     }),
     createElement('qrcode', {
       height: 26,
-      name: '单据二维码',
+      name: trans('core.documentModel.sampleQrCodeName'),
       props: {
         background: '#ffffff',
         color: '#111111',
@@ -207,12 +227,12 @@ export function createSeedDocument(): PrintDocument {
     }),
     createElement('text', {
       height: 20,
-      name: '备注',
+      name: trans('core.documentModel.sampleNotesName'),
       props: {
         color: '#555555',
         fontSize: 9,
         lineHeight: 1.5,
-        text: '备注：\n1. 收货时请当场验收；\n2. 如有问题请在三日内联系客服。',
+        text: trans('core.documentModel.sampleNotesContent'),
       },
       width: 120,
       x: 20,
@@ -220,11 +240,11 @@ export function createSeedDocument(): PrintDocument {
     }),
     createElement('text', {
       height: 6,
-      name: '页脚',
+      name: trans('core.documentModel.sampleFooterName'),
       props: {
         color: '#999999',
         fontSize: 7.5,
-        text: '第 1 页 · 由 Print Studio 生成',
+        text: trans('core.documentModel.sampleFooterContent'),
         textAlign: 'center',
       },
       width: 170,
@@ -234,7 +254,7 @@ export function createSeedDocument(): PrintDocument {
   ]
   return {
     dataSources: createSeedDataSources(),
-    name: '未命名模板',
+    name: trans('core.documentModel.defaultDocumentName'),
     pages: [page],
     repeatGroups: [],
     version: DOCUMENT_VERSION,
@@ -245,52 +265,100 @@ export function createSeedDocument(): PrintDocument {
 function createSeedDataSources(): DataSource[] {
   return [
     {
-      description: '单据头字段：单号、日期、金额等',
+      description: trans('core.documentModel.orderSourceDescription'),
       key: 'data',
-      label: '单据信息',
+      label: trans('core.documentModel.sampleOrderInfoName'),
       sampleData: {
         amount: 1280.5,
         date: '2026-11-03',
-        description: '采购订单',
+        description: trans('core.documentModel.sampleOrderDescription'),
         orderNo: 'SO202611030001',
       },
       schema: [
-        { label: '单号', name: 'orderNo', type: 'string' },
-        { label: '摘要', name: 'description', type: 'string' },
-        { label: '合计金额', name: 'amount', type: 'number' },
-        { label: '单据日期', name: 'date', type: 'date' },
+        {
+          label: trans('core.documentModel.orderNumberField'),
+          name: 'orderNo',
+          type: 'string',
+        },
+        {
+          label: trans('core.documentModel.orderDescriptionField'),
+          name: 'description',
+          type: 'string',
+        },
+        {
+          label: trans('core.documentModel.orderAmountField'),
+          name: 'amount',
+          type: 'number',
+        },
+        {
+          label: trans('core.documentModel.orderDateField'),
+          name: 'date',
+          type: 'date',
+        },
       ],
     },
     {
-      description: '客户联系信息',
+      description: trans('core.documentModel.customerSourceDescription'),
       key: 'customer',
-      label: '客户信息',
+      label: trans('core.documentModel.customerSourceName'),
       sampleData: {
-        name: '某某科技有限公司',
+        name: trans('core.documentModel.sampleCustomerName'),
         phone: '13800000000',
       },
       schema: [
-        { label: '客户名称', name: 'name', type: 'string' },
-        { label: '联系电话', name: 'phone', type: 'string' },
+        {
+          label: trans('core.documentModel.customerNameField'),
+          name: 'name',
+          type: 'string',
+        },
+        {
+          label: trans('core.documentModel.customerPhoneField'),
+          name: 'phone',
+          type: 'string',
+        },
       ],
     },
     {
-      description: '数组数据源：表格行绑定 / 循环区块都使用它',
+      description: trans('core.documentModel.itemsSourceDescription'),
       key: 'items',
-      label: '明细列表',
+      label: trans('core.documentModel.itemsSourceName'),
       sampleData: [
-        { amount: 100, name: '热敏打印纸 80×80', quantity: 2 },
-        { amount: 200, name: '碳带', quantity: 3 },
-        { amount: 299, name: '扫码枪 HD-200', quantity: 1 },
+        {
+          amount: 100,
+          name: trans('core.documentModel.samplePaperProduct'),
+          quantity: 2,
+        },
+        {
+          amount: 200,
+          name: trans('core.documentModel.sampleRibbonProduct'),
+          quantity: 3,
+        },
+        {
+          amount: 299,
+          name: trans('core.documentModel.sampleScannerProduct'),
+          quantity: 1,
+        },
       ],
       schema: [
         {
           children: [
-            { label: '货品名称', name: 'name', type: 'string' },
-            { label: '数量', name: 'quantity', type: 'number' },
-            { label: '金额', name: 'amount', type: 'number' },
+            {
+              label: trans('core.documentModel.sampleProductColumn'),
+              name: 'name',
+              type: 'string',
+            },
+            {
+              label: trans('core.documentModel.sampleQuantityColumn'),
+              name: 'quantity',
+              type: 'number',
+            },
+            {
+              label: trans('core.documentModel.itemAmountField'),
+              name: 'amount',
+              type: 'number',
+            },
           ],
-          label: '明细项',
+          label: trans('core.documentModel.itemsField'),
           name: 'item',
           type: 'array',
         },
@@ -308,13 +376,13 @@ export function deserializeDocument(raw: unknown): {
   skippedTypes: string[]
 } {
   if (!raw || typeof raw !== 'object') {
-    throw new DesignerException('打开失败：不是有效的模板文件', {
+    throw new DesignerException(trans('core.documentModel.invalidDocument'), {
       code: 'document.invalid',
     })
   }
   const source = raw as Partial<PrintDocument>
   if (!Array.isArray(source.pages) || source.pages.length === 0) {
-    throw new DesignerException('打开失败：文档缺少页面数据', {
+    throw new DesignerException(trans('core.documentModel.missingPages'), {
       code: 'document.no-pages',
     })
   }
@@ -333,7 +401,7 @@ export function deserializeDocument(raw: unknown): {
       name:
         typeof source.name === 'string' && source.name
           ? source.name
-          : '未命名模板',
+          : trans('core.documentModel.defaultDocumentName'),
       pages,
       repeatGroups: deserializeRepeatGroups(source.repeatGroups, pages),
       version: DOCUMENT_VERSION,
@@ -354,7 +422,12 @@ function deserializePage(
     guides: deserializeGuides(raw?.guides),
     height: toFinite(raw?.height, 297),
     id: typeof raw?.id === 'string' ? raw.id : createId('page'),
-    name: typeof raw?.name === 'string' ? raw.name : `页面 ${index + 1}`,
+    name:
+      typeof raw?.name === 'string'
+        ? raw.name
+        : trans('core.documentModel.numberedPageName', {
+            pageNumber: index + 1,
+          }),
     width: toFinite(raw?.width, 210),
   }
 
@@ -517,7 +590,9 @@ function deserializeRepeatGroups(
       gapY: toFinite(group.gapY, 2),
       id: typeof group.id === 'string' ? group.id : createId('group'),
       name:
-        typeof group.name === 'string' && group.name ? group.name : '循环区块',
+        typeof group.name === 'string' && group.name
+          ? group.name
+          : trans('core.documentModel.defaultRepeatGroupName'),
       pageId: group.pageId as string,
     })
   }

@@ -1,0 +1,284 @@
+// @vitest-environment jsdom
+import { flushPromises, mount } from '@vue/test-utils'
+import { Dialog } from 'tdesign-vue-next'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
+
+import type { BaseDialogProps } from '../types'
+
+import { BaseDialog } from '../index'
+
+const disposers: (() => void)[] = []
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([
+    new DOMRect(0, 0, 100, 24),
+  ] as unknown as DOMRectList)
+})
+
+afterEach(() => {
+  for (const dispose of disposers.splice(0).reverse()) {
+    dispose()
+  }
+  document.body.innerHTML = ''
+  vi.restoreAllMocks()
+})
+
+async function mountDialog(props: Partial<BaseDialogProps> = {}) {
+  const wrapper = mount(BaseDialog, {
+    attachTo: document.body,
+    props: { title: 'Settings', visible: true, ...props },
+    slots: {
+      default: () => [
+        h('input', { autofocus: true }),
+        h('button', { class: 'content-action' }, 'Action'),
+      ],
+    },
+  })
+  disposers.push(() => wrapper.unmount())
+  await flushPromises()
+  return wrapper
+}
+
+describe('BaseDialog', () => {
+  it('locks scrolling for an initially visible dialog', async () => {
+    await mountDialog()
+    expect(
+      document.body.querySelector('style[data-id^="td_dialog"]'),
+    ).not.toBeNull()
+  })
+
+  it('opens lazily with consistent defaults and locks scrolling even when initially visible', async () => {
+    const wrapper = await mountDialog({ visible: false })
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+
+    await wrapper.setProps({ visible: true })
+    await flushPromises()
+
+    const dialog = wrapper.findComponent(Dialog)
+    expect(dialog.props()).toMatchObject({
+      closeOnEscKeydown: false,
+      closeOnOverlayClick: false,
+      confirmOnEnter: false,
+      destroyOnClose: true,
+      placement: 'center',
+      preventScrollThrough: true,
+      visible: true,
+      zIndex: 2500,
+    })
+    expect(
+      document.body.querySelector('style[data-id^="td_dialog"]'),
+    ).not.toBeNull()
+    expect(
+      document.querySelector('[role="dialog"]')?.getAttribute('aria-label'),
+    ).toBe('Settings')
+    expect(document.activeElement?.tagName).toBe('INPUT')
+  })
+
+  it('requests controlled closure once, preserving the native close source', async () => {
+    const wrapper = await mountDialog()
+    const button =
+      document.querySelector<HTMLButtonElement>('[aria-label="关闭"]')
+    button?.click()
+    await flushPromises()
+
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(wrapper.emitted('close')?.[0]?.[0]).toMatchObject({
+      trigger: 'close-btn',
+    })
+    expect(wrapper.emitted('update:visible')).toEqual([[false]])
+  })
+
+  it('does not auto-close on confirm, allowing validation and async work', async () => {
+    const wrapper = await mountDialog({ confirmLoading: true })
+    expect(wrapper.findComponent(Dialog).props('confirmLoading')).toBe(true)
+    await wrapper.setProps({ confirmLoading: false })
+    document.querySelector<HTMLButtonElement>('.t-dialog__confirm')?.click()
+    await flushPromises()
+
+    expect(wrapper.emitted('confirm')).toHaveLength(1)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.emitted('update:visible')).toBeUndefined()
+  })
+
+  it('handles Enter once and ignores composition, multiline input and loading', async () => {
+    const wrapper = await mountDialog({ confirmOnEnter: true })
+    const input = document.querySelector('input')
+    function pressEnter(options: KeyboardEventInit = {}, target = input) {
+      target?.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          code: 'Enter',
+          key: 'Enter',
+          ...options,
+        }),
+      )
+    }
+
+    pressEnter({ isComposing: true })
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+    pressEnter()
+    expect(wrapper.emitted('confirm')).toHaveLength(1)
+    await wrapper.setProps({ confirmLoading: true })
+    pressEnter()
+    expect(wrapper.emitted('confirm')).toHaveLength(1)
+    await wrapper.setProps({ confirmLoading: false })
+    const textarea = document.createElement('textarea')
+    document.querySelector('.base-dialog__content')?.append(textarea)
+    textarea.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        code: 'Enter',
+        key: 'Enter',
+      }),
+    )
+    expect(wrapper.emitted('confirm')).toHaveLength(1)
+    await wrapper.setProps({ confirmOnEnter: false })
+    pressEnter()
+    expect(wrapper.emitted('confirm')).toHaveLength(1)
+  })
+
+  it('does not close or leak Escape when closing by keyboard is disabled', async () => {
+    const wrapper = await mountDialog({ closeOnEscKeydown: false })
+    const onEscape = vi.fn()
+    window.addEventListener('keydown', onEscape)
+    disposers.push(() => window.removeEventListener('keydown', onEscape))
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        code: 'Escape',
+        key: 'Escape',
+      }),
+    )
+    await flushPromises()
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(onEscape).not.toHaveBeenCalled()
+  })
+
+  it('preserves content when destroyOnClose is disabled and restores focus on reopening', async () => {
+    const wrapper = await mountDialog({ destroyOnClose: false })
+    const input = document.querySelector<HTMLInputElement>('input')
+    if (!input) {
+      throw new Error('Missing dialog input')
+    }
+    input.value = 'Draft'
+
+    await wrapper.setProps({ visible: false })
+    await flushPromises()
+    await wrapper.setProps({ visible: true })
+    await flushPromises()
+
+    expect(document.querySelector('input')).toBe(input)
+    expect(input.value).toBe('Draft')
+    expect(document.activeElement).toBe(input)
+  })
+
+  it('traps Tab, isolates designer shortcuts, and restores focus on close', async () => {
+    const trigger = document.createElement('button')
+    document.body.append(trigger)
+    trigger.focus()
+    const wrapper = await mountDialog()
+    const first =
+      document.querySelector<HTMLButtonElement>('[aria-label="关闭"]')
+    const last = document.querySelector<HTMLButtonElement>('.t-dialog__confirm')
+    last?.focus()
+    last?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        key: 'Tab',
+      }),
+    )
+    expect(document.activeElement).toBe(first)
+    first?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        key: 'Tab',
+        shiftKey: true,
+      }),
+    )
+    expect(document.activeElement).toBe(last)
+
+    const onKeydown = vi.fn()
+    window.addEventListener('keydown', onKeydown)
+    disposers.push(() => window.removeEventListener('keydown', onKeydown))
+    last?.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'Delete' }),
+    )
+    expect(onKeydown).not.toHaveBeenCalled()
+
+    await wrapper.setProps({ visible: false })
+    await flushPromises()
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('only closes the top dialog on Escape and restores the parent focus on unmount', async () => {
+    const parent = await mountDialog()
+    const parentAction =
+      document.querySelector<HTMLButtonElement>('.content-action')
+    parentAction?.focus()
+    const child = await mountDialog({ title: 'Nested', zIndex: 2600 })
+
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        code: 'Escape',
+        key: 'Escape',
+      }),
+    )
+    await flushPromises()
+    expect(child.emitted('close')?.[0]?.[0]).toMatchObject({ trigger: 'esc' })
+    expect(parent.emitted('close')).toBeUndefined()
+
+    child.unmount()
+    disposers.pop()
+    expect(document.activeElement).toBe(parentAction)
+    parentAction?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        code: 'Escape',
+        key: 'Escape',
+      }),
+    )
+    await flushPromises()
+    expect(parent.emitted('close')?.[0]?.[0]).toMatchObject({ trigger: 'esc' })
+  })
+
+  it('supports custom header actions, footer, sizing and flush content', async () => {
+    const wrapper = mount(BaseDialog, {
+      attachTo: document.body,
+      props: {
+        bodyPadding: false,
+        height: 500,
+        title: 'Custom',
+        visible: true,
+        width: 720,
+      },
+      slots: {
+        default: 'Body',
+        footer: '<button>Save</button>',
+        header: '<strong>Custom title</strong>',
+        'header-actions': '<button>Print</button>',
+      },
+    })
+    disposers.push(() => wrapper.unmount())
+    await flushPromises()
+
+    expect(document.querySelector('.base-dialog-host--flush')).not.toBeNull()
+    expect(
+      document.querySelector('.base-dialog')?.getAttribute('style'),
+    ).toContain('height: 500px')
+    expect(document.querySelector('.base-dialog__heading')?.textContent).toBe(
+      'Custom title',
+    )
+    expect(
+      document.querySelector('.base-dialog__header-actions')?.textContent,
+    ).toBe('Print')
+    expect(document.querySelector('.t-dialog__footer')?.textContent).toBe(
+      'Save',
+    )
+    expect(document.querySelector('.t-dialog__confirm')).toBeNull()
+  })
+})

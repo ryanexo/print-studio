@@ -2,6 +2,8 @@ import type { VNodeChild } from 'vue'
 
 import { computed, h, nextTick, ref } from 'vue'
 
+import { trans } from '@/locales/runtime'
+
 import type {
   SFormGroupSchema,
   SFormLayoutConfig,
@@ -46,7 +48,9 @@ function resolveLayout(
   const component = getSFormLayout(normalized.type)
   if (!component) {
     reportError(
-      `布局 "${normalized.type}" 未注册，请先调用 registerSFormLayout 完成全局注册`,
+      trans('components.useFormLayout.unregisteredLayout', {
+        layoutType: normalized.type,
+      }),
     )
   }
   if (!('params' in normalized)) {

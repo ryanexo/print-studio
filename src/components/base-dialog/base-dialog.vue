@@ -1,0 +1,366 @@
+<script setup lang="ts">
+import type { DialogCloseContext } from 'tdesign-vue-next'
+
+import { CloseIcon } from 'tdesign-icons-vue-next'
+import { Dialog as TDialog } from 'tdesign-vue-next'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+
+import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
+import { trans } from '@/locales/runtime'
+
+import type { BaseDialogProps } from './types'
+
+defineOptions({ inheritAttrs: false })
+
+const props = withDefaults(defineProps<BaseDialogProps>(), {
+  bodyPadding: true,
+  closeOnEscKeydown: true,
+  closeOnOverlayClick: false,
+  confirmLoading: false,
+  confirmOnEnter: false,
+  destroyOnClose: true,
+  draggable: false,
+  footer: true,
+  width: 460,
+  zIndex: 2500,
+})
+const emit = defineEmits<{
+  cancel: [context: { e: MouseEvent }]
+  close: [context: DialogCloseContext]
+  closed: []
+  confirm: [context: { e: KeyboardEvent | MouseEvent }]
+  opened: []
+  'update:visible': [visible: boolean]
+}>()
+const contentRef = ref<HTMLElement>()
+const dialogVisible = ref(false)
+const dialogStyle = computed(function () {
+  const height = props.height
+  return {
+    height: typeof height === 'number' ? `${height}px` : (height ?? 'auto'),
+  }
+})
+let previousFocus: HTMLElement | null = null
+useKeyboardShortcuts(
+  [
+    { preventDefault: false, run: trapFocus, shortcut: ['Tab', 'Shift+Tab'] },
+    { run: closeFromKeyboard, shortcut: 'Escape' },
+    { preventDefault: false, run: confirmFromKeyboard, shortcut: 'Enter' },
+  ],
+  {
+    enabled: () => dialogVisible.value,
+    isolate: true,
+    target: getHost,
+  },
+)
+
+function getHost(): HTMLElement | null {
+  return contentRef.value?.closest<HTMLElement>('.base-dialog-host') ?? null
+}
+
+function getFocusable(host: HTMLElement): HTMLElement[] {
+  return Array.from(
+    host.querySelectorAll<HTMLElement>(
+      'button, [href], input, select, textarea, iframe, [tabindex]',
+    ),
+  ).filter(function (element) {
+    return (
+      element.tabIndex >= 0 &&
+      !element.matches(':disabled, [aria-disabled="true"]') &&
+      element.getClientRects().length > 0
+    )
+  })
+}
+
+async function focusDialog(): Promise<void> {
+  await nextTick()
+  const host = getHost()
+  if (!props.visible || !host || host.contains(document.activeElement)) {
+    return
+  }
+  const autofocus = host.querySelector<HTMLElement>('[autofocus]')
+  const target = autofocus ?? getFocusable(host)[0] ?? host
+  target.focus({ preventScroll: true })
+}
+
+function restoreFocus(): void {
+  const host = getHost()
+  if (
+    previousFocus?.isConnected &&
+    (!host ||
+      host.contains(document.activeElement) ||
+      document.activeElement === document.body)
+  ) {
+    previousFocus.focus({ preventScroll: true })
+  }
+  previousFocus = null
+}
+
+function closeFromKeyboard(event: KeyboardEvent): void {
+  if (props.closeOnEscKeydown) {
+    void onClose({ e: event, trigger: 'esc' })
+  }
+}
+
+function confirmFromKeyboard(event: KeyboardEvent): void {
+  if (!props.confirmOnEnter || props.confirmLoading) {
+    return
+  }
+  if (
+    event.target instanceof HTMLElement &&
+    event.target.closest(
+      'textarea, [contenteditable]:not([contenteditable="false"])',
+    )
+  ) {
+    return
+  }
+  event.preventDefault()
+  emit('confirm', { e: event })
+}
+
+function trapFocus(event: KeyboardEvent): void {
+  const host = getHost()
+  if (!host) {
+    return
+  }
+  const focusable = getFocusable(host)
+  const first = focusable[0] ?? host
+  const last = focusable[focusable.length - 1] ?? host
+  if (
+    event.shiftKey &&
+    (document.activeElement === first || document.activeElement === host)
+  ) {
+    event.preventDefault()
+    last.focus()
+  } else if (
+    !event.shiftKey &&
+    (document.activeElement === last || document.activeElement === host)
+  ) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
+function onMousedown(event: MouseEvent): void {
+  if (
+    event.target instanceof Element &&
+    !event.target.closest('.base-dialog')
+  ) {
+    event.preventDefault()
+  }
+}
+
+async function onClose(context: DialogCloseContext): Promise<void> {
+  dialogVisible.value = false
+  await nextTick()
+  emit('close', context)
+  emit('update:visible', false)
+}
+
+function onOpened(): void {
+  void focusDialog()
+  emit('opened')
+}
+
+watch(
+  function () {
+    return props.visible
+  },
+  async function (visible) {
+    if (visible) {
+      previousFocus =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null
+      await nextTick()
+      dialogVisible.value = props.visible
+    } else {
+      restoreFocus()
+      dialogVisible.value = false
+    }
+  },
+  { immediate: true },
+)
+
+watch(contentRef, focusDialog)
+
+onBeforeUnmount(restoreFocus)
+</script>
+
+<template>
+  <t-dialog
+    v-bind="$attrs"
+    class="base-dialog-host"
+    :class="{ 'base-dialog-host--flush': !bodyPadding }"
+    dialog-class-name="base-dialog"
+    :dialog-style="dialogStyle"
+    :visible="dialogVisible"
+    :lazy="true"
+    :width="width"
+    :z-index="zIndex"
+    :draggable="draggable"
+    :destroy-on-close="destroyOnClose"
+    :close-on-esc-keydown="false"
+    :close-on-overlay-click="closeOnOverlayClick"
+    :confirm-on-enter="false"
+    :confirm-loading="confirmLoading"
+    :confirm-btn="
+      confirmBtn === undefined
+        ? trans('components.baseDialog.confirmButton')
+        : confirmBtn
+    "
+    :cancel-btn="
+      cancelBtn === undefined
+        ? trans('components.baseDialog.cancelButton')
+        : cancelBtn
+    "
+    :footer="footer"
+    :prevent-scroll-through="true"
+    :show-overlay="true"
+    :show-in-attached-element="false"
+    attach="body"
+    mode="modal"
+    placement="center"
+    role="dialog"
+    aria-modal="true"
+    :aria-label="title"
+    tabindex="-1"
+    @mousedown="onMousedown"
+    @close="onClose"
+    @cancel="emit('cancel', $event)"
+    @confirm="emit('confirm', $event)"
+    @opened="onOpened"
+    @closed="emit('closed')"
+  >
+    <template #header>
+      <div class="base-dialog__heading">
+        <slot name="header">{{ title }}</slot>
+      </div>
+      <div
+        v-if="$slots['header-actions']"
+        class="base-dialog__header-actions"
+        @mousedown.stop
+      >
+        <slot name="header-actions" />
+      </div>
+    </template>
+    <template #close-btn>
+      <button
+        type="button"
+        class="base-dialog__close"
+        :aria-label="trans('components.baseDialog.closeLabel')"
+        :title="trans('components.baseDialog.closeLabel')"
+      >
+        <close-icon />
+      </button>
+    </template>
+    <div ref="contentRef" class="base-dialog__content">
+      <slot />
+    </div>
+    <template v-if="$slots.footer" #footer>
+      <slot name="footer" />
+    </template>
+  </t-dialog>
+</template>
+
+<style>
+.base-dialog-host {
+  --td-mask-active: rgb(0 0 0 / 60%);
+}
+
+.base-dialog-host .t-dialog__position {
+  padding: 16px;
+}
+
+.base-dialog-host .base-dialog {
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--td-radius-default);
+  box-shadow: var(--td-shadow-3);
+}
+
+.base-dialog-host .t-dialog__header {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--td-border-level-1-color);
+  font: var(--td-font-body-medium);
+}
+
+.base-dialog-host .t-dialog__header-content {
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.base-dialog__heading {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.base-dialog__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.base-dialog__close {
+  display: flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--td-radius-default);
+  background: transparent;
+  color: var(--td-text-color-secondary);
+  cursor: pointer;
+}
+
+.base-dialog__close:hover {
+  background: var(--td-bg-color-container-hover);
+  color: var(--td-text-color-primary);
+}
+
+.base-dialog__close:focus-visible {
+  outline: 1px solid var(--td-brand-color);
+}
+
+.base-dialog-host .t-dialog__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  color: var(--td-text-color-primary);
+}
+
+.base-dialog__content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 16px;
+}
+
+.base-dialog-host--flush .base-dialog__content {
+  padding: 0;
+}
+
+.base-dialog-host .t-dialog__footer {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  padding: 10px 16px;
+  border-top: 1px solid var(--td-border-level-1-color);
+}
+</style>

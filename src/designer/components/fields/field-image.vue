@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
+import { trans } from '@/locales/runtime'
+
 const emit = defineEmits<{
   commit: []
 }>()
@@ -47,7 +49,7 @@ function clear(): void {
         class="rounded-sm border border-edge bg-panel-3 px-2 py-1 text-ink hover:border-accent"
         @click="pickFile"
       >
-        上传图片
+        {{ trans('designer.fieldImage.uploadButton') }}
       </button>
       <button
         v-if="model"
@@ -55,7 +57,7 @@ function clear(): void {
         class="rounded-sm border border-edge bg-panel-3 px-2 py-1 text-ink-dim hover:border-danger hover:text-danger"
         @click="clear"
       >
-        清除
+        {{ trans('designer.fieldImage.clearButton') }}
       </button>
     </div>
     <img
@@ -67,7 +69,7 @@ function clear(): void {
       type="text"
       :value="model ?? ''"
       class="w-full rounded-sm border border-edge bg-panel-3 px-1.5 py-1 text-ink outline-none focus:border-accent"
-      placeholder="或粘贴图片 URL / dataURL"
+      :placeholder="trans('designer.fieldImage.sourcePlaceholder')"
       @change="applyUrl($event)"
     />
     <input

@@ -5,6 +5,7 @@ import type { ElementNode } from '@/core/types'
 
 import { cloneElement, createId } from '@/core/document-model'
 import { translateNodePatch } from '@/core/geometry'
+import { trans } from '@/locales/runtime'
 
 import type { createElementStore } from './element-store'
 import type { createHistoryStore } from './history-store'
@@ -37,7 +38,11 @@ export function createClipboardStore(deps: {
         return
       }
       clipboard.value = nodes.map((node) => cloneElement(node))
-      toast(`已复制 ${nodes.length} 个元素`)
+      toast(
+        trans('designer.clipboardStore.selectionCopiedMessage', {
+          count: nodes.length,
+        }),
+      )
     }, 'copy')
 
     const cutSelection = action(function cutSelection(): void {
@@ -64,7 +69,12 @@ export function createClipboardStore(deps: {
       }
       deps.selection.set(created)
       pushHistory()
-      toast(`已粘贴 ${created.length} 个元素`, 'success')
+      toast(
+        trans('designer.clipboardStore.selectionPastedMessage', {
+          count: created.length,
+        }),
+        'success',
+      )
     }, 'paste')
     return {
       copy: copySelection,

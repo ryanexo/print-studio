@@ -1,13 +1,14 @@
+import type { InspectorSection } from '@/core/types'
 /**
  * 条形码元素：值 + 码制 + 外观。HTML 端输出内联 SVG（矢量），
  * PDF 端经 Canvas 光栅化，两端同参渲染，视觉一致。
  */
 
-import type { InspectorSection } from '@/core/types'
-
 import { defineElement } from '@/core/element-registry'
 import { renderBarcodeCanvas, renderBarcodeSvg } from '@/core/render/barcode'
+import { escapeHtml } from '@/core/render/html'
 import { pxToMm } from '@/core/units'
+import { trans } from '@/locales/runtime'
 
 interface BarcodeProps {
   background: string
@@ -20,16 +21,66 @@ interface BarcodeProps {
 }
 
 const formatOptions = [
-  { label: 'CODE128（通用）', value: 'CODE128' },
-  { label: 'CODE39', value: 'CODE39' },
-  { label: 'EAN-13（商品码）', value: 'EAN13' },
-  { label: 'EAN-8', value: 'EAN8' },
-  { label: 'UPC', value: 'UPC' },
-  { label: 'ITF-14（物流码）', value: 'ITF14' },
-  { label: 'ITF', value: 'ITF' },
-  { label: 'MSI', value: 'MSI' },
-  { label: 'Pharmacode', value: 'pharmacode' },
-  { label: 'Codabar', value: 'codabar' },
+  {
+    get label() {
+      return trans('elements.barcodeElement.code128Format')
+    },
+    value: 'CODE128',
+  },
+  {
+    get label() {
+      return trans('elements.barcodeElement.code39Format')
+    },
+    value: 'CODE39',
+  },
+  {
+    get label() {
+      return trans('elements.barcodeElement.ean13Format')
+    },
+    value: 'EAN13',
+  },
+  {
+    get label() {
+      return trans('elements.barcodeElement.ean8Format')
+    },
+    value: 'EAN8',
+  },
+  {
+    get label() {
+      return trans('elements.barcodeElement.upcFormat')
+    },
+    value: 'UPC',
+  },
+  {
+    get label() {
+      return trans('elements.barcodeElement.itf14Format')
+    },
+    value: 'ITF14',
+  },
+  {
+    get label() {
+      return trans('elements.barcodeElement.itfFormat')
+    },
+    value: 'ITF',
+  },
+  {
+    get label() {
+      return trans('elements.barcodeElement.msiFormat')
+    },
+    value: 'MSI',
+  },
+  {
+    get label() {
+      return trans('elements.barcodeElement.pharmacodeFormat')
+    },
+    value: 'pharmacode',
+  },
+  {
+    get label() {
+      return trans('elements.barcodeElement.codabarFormat')
+    },
+    value: 'codabar',
+  },
 ]
 
 const inspectorSections: InspectorSection[] = [
@@ -38,45 +89,84 @@ const inspectorSections: InspectorSection[] = [
       {
         bindable: true,
         key: 'value',
-        label: '编码内容',
-        placeholder: '如 6901234567892，可绑定数据字段',
+        get label() {
+          return trans('elements.barcodeElement.contentLabel')
+        },
+        get placeholder() {
+          return trans('elements.barcodeElement.contentPlaceholder')
+        },
         type: 'string',
       },
-      { key: 'format', label: '码制', options: formatOptions, type: 'select' },
-      { key: 'displayValue', label: '显示数值', type: 'boolean' },
+      {
+        key: 'format',
+        get label() {
+          return trans('elements.barcodeElement.formatLabel')
+        },
+        options: formatOptions,
+        type: 'select',
+      },
+      {
+        key: 'displayValue',
+        get label() {
+          return trans('elements.barcodeElement.displayValueLabel')
+        },
+        type: 'boolean',
+      },
       {
         key: 'fontSize',
-        label: '数值字号',
+        get label() {
+          return trans('elements.barcodeElement.valueFontSizeLabel')
+        },
         max: 40,
         min: 4,
         showIf: (props) => props.displayValue !== false,
         step: 0.5,
         type: 'number',
-        unit: 'pt',
+        get unit() {
+          return trans('elements.barcodeElement.fontSizeUnit')
+        },
       },
       {
         key: 'margin',
-        label: '静默区',
+        get label() {
+          return trans('elements.barcodeElement.quietZoneLabel')
+        },
         max: 5,
         min: 0,
         step: 0.1,
         type: 'number',
-        unit: 'mm',
+        get unit() {
+          return trans('elements.barcodeElement.distanceUnit')
+        },
       },
     ],
-    title: '条形码',
+    get title() {
+      return trans('elements.barcodeElement.barcodeSection')
+    },
   },
   {
     fields: [
-      { key: 'color', label: '条码颜色', type: 'color' },
       {
-        help: '选择"无"表示透明背景',
+        key: 'color',
+        get label() {
+          return trans('elements.barcodeElement.barColorLabel')
+        },
+        type: 'color',
+      },
+      {
+        get help() {
+          return trans('elements.barcodeElement.transparentBackgroundHint')
+        },
         key: 'background',
-        label: '背景色',
+        get label() {
+          return trans('elements.barcodeElement.backgroundColorLabel')
+        },
         type: 'color',
       },
     ],
-    title: '颜色',
+    get title() {
+      return trans('elements.barcodeElement.colorSection')
+    },
   },
 ]
 
@@ -95,7 +185,9 @@ export const barcodeElement = defineElement({
   defaultSize: { height: 18, width: 50 },
   icon: 'barcode',
   inspectorSections,
-  label: '条形码',
+  get label() {
+    return trans('elements.barcodeElement.barcodeSection')
+  },
   order: 60,
   shortcut: 'b',
   toHtml(ctx) {
@@ -109,7 +201,7 @@ export const barcodeElement = defineElement({
       margin: props.margin ?? 0.5,
     })
     if (!rendered) {
-      return `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;border:0.2mm dashed #cc3333;color:#cc3333;font-size:8pt">无效条码</div>`
+      return `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;border:0.2mm dashed #cc3333;color:#cc3333;font-size:8pt">${escapeHtml(trans('elements.barcodeElement.invalidBarcode'))}</div>`
     }
     // 包含缩放：保持纵横比居中放入元素框
     const naturalWidthMm = rendered.width / (96 / 25.4)

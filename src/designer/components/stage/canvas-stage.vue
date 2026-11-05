@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { PageNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/ui/menu-types'
 
+import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { startPointerDrag } from '@/core/pointer-drag'
 import { clamp, PX_PER_MM } from '@/core/units'
 import { toMenuItem } from '@/designer/commands/menu-adapter'
@@ -16,6 +17,7 @@ import {
 import { STAGE_PADDING_MM } from '@/designer/stores/types'
 import { CANVAS_BACKGROUND_PRESETS } from '@/designer/ui/canvas-background'
 import { divider } from '@/designer/ui/menu-types'
+import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
 import PageView from './page-view.vue'
@@ -31,6 +33,10 @@ const panning = ref(false)
 const locateGroupRef = ref<HTMLElement | null>(null)
 const pageMenuOpen = ref(false)
 let stopPanning: (() => void) | undefined
+useKeyboardShortcuts([{ run: closePageMenu, shortcut: 'Escape' }], {
+  enabled: () => pageMenuOpen.value,
+  target: () => document,
+})
 
 const contentStyle = computed(function () {
   return {
@@ -62,6 +68,10 @@ function execute(id: string, ...args: unknown[]): void {
 function locateToPage(page: PageNode): void {
   pageMenuOpen.value = false
   execute('view.centerPages', page.id)
+}
+
+function closePageMenu(): void {
+  pageMenuOpen.value = false
 }
 
 function onScroll(): void {
@@ -238,15 +248,6 @@ function onGlobalClick(event: MouseEvent): void {
   pageMenuOpen.value = false
 }
 
-/** 下拉打开时 Esc 优先关闭（capture 拦截，避免触发全局“取消选择”命令） */
-function onGlobalKeyDown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && pageMenuOpen.value) {
-    event.stopPropagation()
-    event.preventDefault()
-    pageMenuOpen.value = false
-  }
-}
-
 /** 舞台能力经 stage-service 控制器插槽暴露给命令层 / 扩展（见 stage-service.ts） */
 function scrollToPage(page: PageNode): void {
   const layout = store.view.getLayout(page.id)
@@ -277,7 +278,6 @@ onMounted(function () {
     })
   }
   window.addEventListener('click', onGlobalClick)
-  window.addEventListener('keydown', onGlobalKeyDown, true)
 })
 
 onBeforeUnmount(function () {
@@ -285,7 +285,6 @@ onBeforeUnmount(function () {
   registerStageElements(null, null)
   registerStageController(null)
   window.removeEventListener('click', onGlobalClick)
-  window.removeEventListener('keydown', onGlobalKeyDown, true)
 })
 </script>
 
@@ -313,7 +312,7 @@ onBeforeUnmount(function () {
       <button
         type="button"
         class="locate-btn"
-        title="定位到当前页"
+        :title="trans('designer.canvasStage.locateCurrentPageTitle')"
         @click="execute('view.centerPages')"
       >
         <icon name="locate" class="h-4 w-4" />
@@ -322,7 +321,7 @@ onBeforeUnmount(function () {
       <button
         type="button"
         class="locate-btn"
-        title="选择定位页面"
+        :title="trans('designer.canvasStage.selectPageTitle')"
         @click="pageMenuOpen = !pageMenuOpen"
       >
         <icon name="chevron-down" class="h-3.5 w-3.5" />
@@ -338,16 +337,23 @@ onBeforeUnmount(function () {
           @click="locateToPage(layout.page)"
         >
           <span class="flex-1 truncate text-left">
-            {{ layout.page.name || `页面 ${index + 1}` }}（{{
-              layout.page.width
+            {{
+              trans('designer.canvasStage.pageSummary', {
+                pageName:
+                  layout.page.name ||
+                  trans('designer.canvasStage.numberedPageName', {
+                    pageNumber: index + 1,
+                  }),
+                width: layout.page.width,
+                height: layout.page.height,
+              })
             }}
-            × {{ layout.page.height }} mm）
           </span>
           <span
             v-if="layout.page.id === store.page.activeId"
             class="text-[10px] text-accent"
           >
-            ✓
+            {{ trans('designer.canvasStage.currentPageIndicator') }}
           </span>
         </button>
       </div>

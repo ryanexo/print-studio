@@ -11,6 +11,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
-    TInput: typeof import('tdesign-vue-next')['Input']
+    BaseDialog: typeof import('./src/components/base-dialog/base-dialog.vue')['default']
+    TButton: typeof import('tdesign-vue-next')['Button']
   }
 }

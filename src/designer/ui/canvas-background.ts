@@ -1,3 +1,4 @@
+import { trans } from '@/locales/runtime'
 /**
  * 画布（页面外虚无区域）背景预设：Photoshop pasteboard 同款右键菜单数据源。
  * 预设表是唯一数据源——命令注册（builtins 的 canvas.background.*）、store 解析色、
@@ -16,11 +17,41 @@ export interface CanvasBackgroundPreset {
 
 /** 固定预设；custom 不在表内（颜色来自用户输入，存于 store） */
 export const CANVAS_BACKGROUND_PRESETS: readonly CanvasBackgroundPreset[] = [
-  { color: 'var(--color-canvas)', id: 'default', label: '默认' },
-  { color: '#000000', id: 'black', label: '黑色' },
-  { color: '#333333', id: 'dark-gray', label: '深灰色' },
-  { color: '#5e5e5e', id: 'medium-gray', label: '中灰色' },
-  { color: '#a0a0a0', id: 'light-gray', label: '浅灰色' },
+  {
+    color: 'var(--color-canvas)',
+    id: 'default',
+    get label() {
+      return trans('designer.canvasBackground.defaultLabel')
+    },
+  },
+  {
+    color: '#000000',
+    id: 'black',
+    get label() {
+      return trans('designer.canvasBackground.blackLabel')
+    },
+  },
+  {
+    color: '#333333',
+    id: 'dark-gray',
+    get label() {
+      return trans('designer.canvasBackground.darkGrayLabel')
+    },
+  },
+  {
+    color: '#5e5e5e',
+    id: 'medium-gray',
+    get label() {
+      return trans('designer.canvasBackground.mediumGrayLabel')
+    },
+  },
+  {
+    color: '#a0a0a0',
+    id: 'light-gray',
+    get label() {
+      return trans('designer.canvasBackground.lightGrayLabel')
+    },
+  },
 ]
 
 /** 自定义颜色的兜底值（历史存储损坏 / 输入为空时使用） */

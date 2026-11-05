@@ -14,6 +14,7 @@
 - 变量、函数及参数必须语义明确，遵循社区通用命名规范。
 - 动作类函数的名称应表达执行的动作。
 - 条件类变量的名称应清晰表达判断含义。
+- CSS 自定义 Class 必须遵循 BEM。 
 
 ## 代码风格与类型
 
@@ -32,6 +33,12 @@
    - 业务逻辑、功能函数及回调处理函数必须使用 `function`。
 2. 文件区块顺序必须为 `<script>` `<template>` `<style>`
 3. `<script>` 代码布局必须按顺序排列： `let/const` > `function` > `provide` > `watch` > `生命周期函数`
+
+## 界面文案与国际化
+
+- 界面文案集中存放于 `src/locales/translations/<locale>/<namespace>.json`，key 使用三段点分小驼峰命名，如 `designer.pageDialog.confirmButton`。
+- 国际化在 `script` 使用时，必须保证响应性。
+- 全局仅创建一个 vue-i18n 实例，统一通过 `trans` 使用该实例。
 
 ## 逻辑
 

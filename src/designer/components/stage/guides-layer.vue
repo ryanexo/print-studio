@@ -3,6 +3,7 @@ import type { Guide, PageNode } from '@/core/types'
 
 import { useEditorContext } from '@/designer/context/editor-context'
 import { beginGuideDrag } from '@/designer/interactions/guides'
+import { trans } from '@/locales/runtime'
 
 const props = defineProps<{
   page: PageNode
@@ -46,7 +47,7 @@ function onGuideContextMenu(event: MouseEvent, guide: Guide): void {
         return execute('guide.edit', props.page.id, guide.id)
       },
       icon: 'sliders',
-      label: '编辑位置…',
+      label: trans('designer.guidesLayer.editPositionLabel'),
       type: 'item',
     },
     {
@@ -55,7 +56,7 @@ function onGuideContextMenu(event: MouseEvent, guide: Guide): void {
       },
       danger: true,
       icon: 'trash',
-      label: '删除参考线',
+      label: trans('designer.guidesLayer.deleteGuideLabel'),
       type: 'item',
     },
   ])
@@ -119,8 +120,8 @@ function lineStyle(guide: Guide): Record<string, string> {
       :style="guideStyle(guide)"
       :title="
         store.view.settings.guidesLocked
-          ? '参考线已锁定（视图 → 锁定参考线）'
-          : '拖动移动参考线 · 点击选中按 Delete 删除 · 右键更多操作 · 双击精确位置 · 拖出页面删除'
+          ? trans('designer.guidesLayer.lockedHint')
+          : trans('designer.guidesLayer.interactionHint')
       "
       @pointerdown="onGuidePointerDown($event, guide)"
       @dblclick="onGuideDblClick(guide)"

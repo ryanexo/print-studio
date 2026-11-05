@@ -3,9 +3,9 @@ import { computed, reactive, watch } from 'vue'
 
 import type { Guide } from '@/core/types'
 
+import { BaseDialog } from '@/components/base-dialog'
 import { useEditorContext } from '@/designer/context/editor-context'
-
-import Icon from '../../ui/icon.vue'
+import { trans } from '@/locales/runtime'
 
 const store = useEditorContext().store()
 
@@ -75,74 +75,72 @@ function apply(): void {
 </script>
 
 <template>
-  <teleport to="body">
-    <div
-      v-if="store.ui.activeDialog.name === 'guide'"
-      class="fixed inset-0 z-[1050] flex items-center justify-center bg-black/60"
-      @pointerdown.self="store.ui.closeDialog()"
-    >
-      <div
-        class="w-[300px] rounded-[3px] border border-edge bg-panel shadow-2xl"
-      >
-        <div class="flex h-10 items-center border-b border-edge px-3">
-          <span class="text-[12px] text-ink">
-            {{ editingGuide ? '参考线位置' : '新建参考线' }}
-          </span>
-          <div class="flex-1"></div>
-          <button
-            class="text-ink-dim hover:text-ink"
-            @click="store.ui.closeDialog()"
-          >
-            <icon name="close" class="h-4 w-4" />
-          </button>
-        </div>
-
-        <div class="flex flex-col gap-2.5 px-4 py-3">
-          <label class="flex items-center gap-2 text-[11px]">
-            <span class="w-14 text-right text-ink-dim">方向</span>
-            <select
-              v-model="form.orientation"
-              class="field-input"
-              :disabled="!!editingGuide"
-            >
-              <option value="horizontal">水平参考线</option>
-              <option value="vertical">垂直参考线</option>
-            </select>
-          </label>
-          <label
-            class="flex items-center gap-2 text-[11px]"
-            @keydown.enter="apply"
-          >
-            <span class="w-14 text-right text-ink-dim">位置</span>
-            <input
-              v-model.number="form.position"
-              type="number"
-              :min="0"
-              :max="maxExtent"
-              step="0.5"
-              class="field-input"
-              autofocus
-            />
-            <span class="text-ink-dim">mm</span>
-          </label>
-          <span class="text-[10px] text-ink-dim/60">
-            距页面{{
-              form.orientation === 'horizontal' ? '上' : '左'
-            }}边缘的距离（0 - {{ maxExtent }} mm）
-          </span>
-        </div>
-
-        <div class="flex justify-end gap-2 border-t border-edge px-4 py-3">
-          <button class="dialog-btn" @click="store.ui.closeDialog()">
-            取消
-          </button>
-          <button class="dialog-btn dialog-btn-primary" @click="apply">
-            {{ editingGuide ? '应用' : '添加' }}
-          </button>
-        </div>
-      </div>
+  <base-dialog
+    :visible="store.ui.activeDialog.name === 'guide'"
+    :title="
+      editingGuide
+        ? trans('designer.guideDialog.editTitle')
+        : trans('designer.guideDialog.createTitle')
+    "
+    :width="300"
+    :confirm-on-enter="true"
+    :confirm-btn="
+      editingGuide
+        ? trans('designer.guideDialog.applyButton')
+        : trans('designer.guideDialog.addButton')
+    "
+    @close="store.ui.closeDialog()"
+    @confirm="apply"
+  >
+    <div class="flex flex-col gap-2.5">
+      <label class="flex items-center gap-2 text-[11px]">
+        <span class="w-14 text-right text-ink-dim">
+          {{ trans('designer.guideDialog.orientationLabel') }}
+        </span>
+        <select
+          v-model="form.orientation"
+          class="field-input"
+          :disabled="!!editingGuide"
+        >
+          <option value="horizontal">
+            {{ trans('designer.guideDialog.horizontalOption') }}
+          </option>
+          <option value="vertical">
+            {{ trans('designer.guideDialog.verticalOption') }}
+          </option>
+        </select>
+      </label>
+      <label class="flex items-center gap-2 text-[11px]">
+        <span class="w-14 text-right text-ink-dim">
+          {{ trans('designer.guideDialog.positionLabel') }}
+        </span>
+        <input
+          v-model.number="form.position"
+          type="number"
+          :min="0"
+          :max="maxExtent"
+          step="0.5"
+          class="field-input"
+          autofocus
+        />
+        <span class="text-ink-dim">
+          {{ trans('designer.guideDialog.distanceUnit') }}
+        </span>
+      </label>
+      <span class="text-[10px] text-ink-dim/60">
+        {{
+          trans('designer.guideDialog.positionHint', {
+            edge: trans(
+              form.orientation === 'horizontal'
+                ? 'designer.guideDialog.topEdge'
+                : 'designer.guideDialog.leftEdge',
+            ),
+            maxExtent: maxExtent,
+          })
+        }}
+      </span>
     </div>
-  </teleport>
+  </base-dialog>
 </template>
 
 <style scoped>
@@ -158,24 +156,5 @@ function apply(): void {
 
 .field-input:focus {
   border-color: var(--color-accent);
-}
-
-.dialog-btn {
-  border-radius: 4px;
-  border: 1px solid var(--color-edge);
-  background: var(--color-panel-3);
-  padding: 4px 14px;
-  font-size: 12px;
-  color: var(--color-ink);
-}
-
-.dialog-btn:hover {
-  border-color: var(--color-accent);
-}
-
-.dialog-btn-primary {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: #fff;
 }
 </style>

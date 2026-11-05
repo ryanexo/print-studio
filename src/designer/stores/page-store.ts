@@ -4,6 +4,7 @@ import { computed, ref, toRefs } from 'vue'
 import type { PageNode } from '@/core/types'
 
 import { cloneElement, createId, createPage } from '@/core/document-model'
+import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
 import type { createHistoryStore } from './history-store'
@@ -52,7 +53,10 @@ export function createPageStore(deps: {
       const page = createPage(
         width,
         height,
-        name ?? `页面 ${document.value.pages.length + 1}`,
+        name ??
+          trans('designer.pageStore.numberedPageName', {
+            pageNumber: document.value.pages.length + 1,
+          }),
         overrides,
       )
       document.value.pages.push(page)
@@ -82,7 +86,9 @@ export function createPageStore(deps: {
         }),
         height: source.height,
         id: createId('page'),
-        name: `${source.name} 副本`,
+        name: trans('designer.pageStore.duplicatePageName', {
+          pageName: source.name,
+        }),
         width: source.width,
       }
       document.value.pages.splice(index + 1, 0, clone)
@@ -92,7 +98,7 @@ export function createPageStore(deps: {
 
     function removePage(pageId: string): void {
       if (!canRemove.value) {
-        toast('至少保留一个页面')
+        toast(trans('designer.pageStore.lastPageMessage'))
         return
       }
       const index = getPageIndex(pageId)

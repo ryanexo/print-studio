@@ -3,13 +3,19 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import type { MenuItemAction } from '@/designer/ui/menu-types'
 
+import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
 
 const store = useEditorContext().store()
 const VIEWPORT_MARGIN = 8
 const menuRef = ref<HTMLElement | null>(null)
+useKeyboardShortcuts([{ run: store.ui.closeContextMenu, shortcut: 'Escape' }], {
+  enabled: () => store.ui.contextMenu.open,
+  target: () => document,
+})
 
 const position = computed(function () {
   const menuWidth = 200
@@ -45,20 +51,12 @@ function onGlobalPointerDown(event: PointerEvent): void {
   }
 }
 
-function onGlobalKeyDown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && store.ui.contextMenu.open) {
-    store.ui.closeContextMenu()
-  }
-}
-
 onMounted(function () {
   window.addEventListener('pointerdown', onGlobalPointerDown, true)
-  window.addEventListener('keydown', onGlobalKeyDown)
 })
 
 onBeforeUnmount(function () {
   window.removeEventListener('pointerdown', onGlobalPointerDown, true)
-  window.removeEventListener('keydown', onGlobalKeyDown)
 })
 </script>
 
@@ -100,7 +98,9 @@ onBeforeUnmount(function () {
             v-if="item.checked !== undefined"
             class="text-[10px] text-accent"
           >
-            {{ item.checked ? '✓' : '' }}
+            {{
+              item.checked ? trans('designer.contextMenu.checkedIndicator') : ''
+            }}
           </span>
           <span v-else-if="item.shortcut" class="text-[10px] text-ink-dim/60">
             {{ item.shortcut }}

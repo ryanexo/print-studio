@@ -5,6 +5,7 @@ import type { BarcodeOptions } from '@/core/render/barcode'
 import type { ElementNode } from '@/core/types'
 
 import { renderBarcodeCanvas } from '@/core/render/barcode'
+import { trans } from '@/locales/runtime'
 
 const props = defineProps<{
   node: ElementNode
@@ -85,7 +86,7 @@ watchEffect(function () {
       v-if="invalid"
       class="absolute inset-0 flex items-center justify-center border border-dashed border-danger text-danger"
     >
-      无效条码
+      {{ trans('elements.barcodePreview.invalidBarcode') }}
     </div>
   </div>
 </template>

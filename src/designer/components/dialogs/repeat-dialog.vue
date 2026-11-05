@@ -8,9 +8,11 @@ import type {
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 import type { RepeatGroup } from '@/core/types'
 
+import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
 import { SForm } from '@/components/s-form'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
 import BindingPicker from '../binding/binding-picker.vue'
@@ -44,62 +46,85 @@ const formProps = {
   showErrorMessage: false,
 }
 
-const DIRECTION_OPTIONS = [
-  { label: '纵向堆叠（明细区块）', value: 'vertical' },
-  { label: '网格平铺（标签）', value: 'grid' },
-]
+const DIRECTION_OPTIONS = computed(function () {
+  return [
+    {
+      label: trans('designer.repeatDialog.verticalLayoutOption'),
+      value: 'vertical',
+    },
+    { label: trans('designer.repeatDialog.gridLayoutOption'), value: 'grid' },
+  ]
+})
 
 /** 网格方向才出现的字段：显隐随表单值联动（隐藏字段保留值、退出校验） */
 function gridOnly({ values }: { values: SFormValues }) {
   return values.direction !== 'grid'
 }
 
-const schema: SFormSchema = [
-  { field: 'name', label: '名称', type: 'input' },
-  {
-    field: 'collection',
-    label: '绑定数组',
-    props: {
-      onOpen: function () {
-        return (pickerOpen.value = true)
+const schema = computed<SFormSchema>(function () {
+  return [
+    {
+      field: 'name',
+      label: trans('designer.repeatDialog.nameLabel'),
+      type: 'input',
+    },
+    {
+      field: 'collection',
+      label: trans('designer.repeatDialog.collectionLabel'),
+      props: {
+        onOpen: function () {
+          return (pickerOpen.value = true)
+        },
       },
+      type: 'collectionPicker',
     },
-    type: 'collectionPicker',
-  },
-  {
-    field: 'direction',
-    label: '排布方向',
-    props: { options: DIRECTION_OPTIONS },
-    type: 'select',
-  },
-  {
-    field: 'gapY',
-    label: '垂直间距',
-    props: { max: 200, min: 0, step: 0.5, suffix: 'mm', theme: 'normal' },
-    type: 'inputNumber',
-  },
-  {
-    field: 'columns',
-    hidden: gridOnly,
-    label: '列数',
-    props: {
-      max: 20,
-      min: 1,
-      step: 1,
-      suffix: '列',
-      theme: 'normal',
-      tips: '超出页宽自动收敛',
+    {
+      field: 'direction',
+      label: trans('designer.repeatDialog.layoutLabel'),
+      props: { options: DIRECTION_OPTIONS.value },
+      type: 'select',
     },
-    type: 'inputNumber',
-  },
-  {
-    field: 'gapX',
-    hidden: gridOnly,
-    label: '列间距',
-    props: { max: 200, min: 0, step: 0.5, suffix: 'mm', theme: 'normal' },
-    type: 'inputNumber',
-  },
-]
+    {
+      field: 'gapY',
+      label: trans('designer.repeatDialog.verticalGapLabel'),
+      props: {
+        max: 200,
+        min: 0,
+        step: 0.5,
+        suffix: trans('designer.repeatDialog.distanceUnit'),
+        theme: 'normal',
+      },
+      type: 'inputNumber',
+    },
+    {
+      field: 'columns',
+      hidden: gridOnly,
+      label: trans('designer.repeatDialog.columnsLabel'),
+      props: {
+        max: 20,
+        min: 1,
+        step: 1,
+        suffix: trans('designer.repeatDialog.columnUnit'),
+        theme: 'normal',
+        tips: trans('designer.repeatDialog.columnsHint'),
+      },
+      type: 'inputNumber',
+    },
+    {
+      field: 'gapX',
+      hidden: gridOnly,
+      label: trans('designer.repeatDialog.columnGapLabel'),
+      props: {
+        max: 200,
+        min: 0,
+        step: 0.5,
+        suffix: trans('designer.repeatDialog.distanceUnit'),
+        theme: 'normal',
+      },
+      type: 'inputNumber',
+    },
+  ]
+})
 
 const isCreating = computed(function () {
   return meta.value.id === null
@@ -144,12 +169,17 @@ watch(
         direction: 'vertical',
         gapX: 2,
         gapY: 2,
-        name: `循环区块 ${store.repeatGroup.list.length + 1}`,
+        name: trans('designer.repeatDialog.numberedGroupName', {
+          groupNumber: store.repeatGroup.list.length + 1,
+        }),
       }
       meta.value = { elementIds: [...store.selection.ids], id: null }
     } else {
       ready.value = false
-      store.ui.toast('请先选中要组合的元素', 'error')
+      store.ui.toast(
+        trans('designer.repeatDialog.selectMembersMessage'),
+        'error',
+      )
       store.ui.closeDialog()
       return
     }
@@ -170,14 +200,17 @@ function onUngroupClick(context: ButtonGroupClickContext): void {
   const id = meta.value.id
   if (id) {
     store.repeatGroup.remove(id)
-    store.ui.toast('区块已解除（元素保留）', 'success')
+    store.ui.toast(trans('designer.repeatDialog.ungroupedMessage'), 'success')
   }
   store.ui.closeDialog()
 }
 
 function save(): void {
   if (!values.value.collection) {
-    store.ui.toast('请先绑定数组字段', 'error')
+    store.ui.toast(
+      trans('designer.repeatDialog.collectionRequiredMessage'),
+      'error',
+    )
     return
   }
   const patch = {
@@ -186,7 +219,9 @@ function save(): void {
     direction: values.value.direction as RepeatGroup['direction'],
     gapX: Math.max(0, Number(values.value.gapX) || 0),
     gapY: Math.max(0, Number(values.value.gapY) || 0),
-    name: String(values.value.name ?? '').trim() || '循环区块',
+    name:
+      String(values.value.name ?? '').trim() ||
+      trans('designer.repeatDialog.defaultGroupName'),
   }
   const id = meta.value.id
   if (id) {
@@ -201,7 +236,10 @@ function save(): void {
     }
     store.repeatGroup.update(group.id, patch)
   }
-  store.ui.toast(`循环区块「${patch.name}」已保存`, 'success')
+  store.ui.toast(
+    trans('designer.repeatDialog.groupSavedMessage', { groupName: patch.name }),
+    'success',
+  )
   store.ui.closeDialog()
 }
 
@@ -209,7 +247,7 @@ const ungroupActions = computed<ActionProps[]>(function () {
   return [
     {
       id: 'ungroup',
-      text: '解除区块',
+      text: trans('designer.repeatDialog.ungroupButton'),
       theme: 'danger',
       variant: 'outline',
       visible: !isCreating.value,
@@ -219,8 +257,18 @@ const ungroupActions = computed<ActionProps[]>(function () {
 
 const footerActions = computed<ActionProps[]>(function () {
   return [
-    { id: 'cancel', text: '取消', theme: 'default', variant: 'outline' },
-    { id: 'confirm', text: '确定', theme: 'primary', variant: 'base' },
+    {
+      id: 'cancel',
+      text: trans('designer.repeatDialog.cancelButton'),
+      theme: 'default',
+      variant: 'outline',
+    },
+    {
+      id: 'confirm',
+      text: trans('designer.repeatDialog.confirmButton'),
+      theme: 'primary',
+      variant: 'base',
+    },
   ]
 })
 
@@ -238,60 +286,64 @@ function close(): void {
 </script>
 
 <template>
-  <teleport to="body">
-    <div
-      v-if="store.ui.activeDialog.name === 'repeat'"
-      class="fixed inset-0 z-[1050] flex items-center justify-center bg-black/60"
-      @pointerdown.self="store.ui.closeDialog()"
-    >
-      <div
-        class="w-[430px] rounded-[3px] border border-edge bg-panel shadow-2xl"
+  <base-dialog
+    :visible="store.ui.activeDialog.name === 'repeat'"
+    :title="
+      isCreating
+        ? trans('designer.repeatDialog.createTitle')
+        : trans('designer.repeatDialog.editTitle')
+    "
+    :width="430"
+    @close="close"
+  >
+    <template #header>
+      <icon name="loop" class="h-4 w-4 text-accent" />
+      <span class="ml-1 text-[12px] text-ink">
+        {{
+          isCreating
+            ? trans('designer.repeatDialog.createTitle')
+            : trans('designer.repeatDialog.editTitle')
+        }}
+      </span>
+    </template>
+
+    <!-- 表单区：s-form schema 驱动；collectionPicker 为设计器扩展控件（插件注册） -->
+    <div v-if="ready" class="flex flex-col gap-2.5">
+      <s-form v-model="values" :schema="schema" :form-props="formProps" />
+
+      <p class="text-[10px] text-ink-dim">
+        {{
+          trans('designer.repeatDialog.memberCount', {
+            count: meta.elementIds.length,
+          })
+        }}
+      </p>
+
+      <p
+        v-if="conflictGroup"
+        class="rounded-sm bg-danger/10 px-2 py-1.5 text-[10px] leading-4 text-danger"
       >
-        <div class="flex h-10 items-center border-b border-edge px-3">
-          <icon name="loop" class="h-4 w-4 text-accent" />
-          <span class="ml-1 text-[12px] text-ink">
-            {{ isCreating ? '组合为循环区块' : '循环区块设置' }}
-          </span>
-          <div class="flex-1"></div>
-          <button class="text-ink-dim hover:text-ink" @click="close">
-            <icon name="close" class="h-4 w-4" />
-          </button>
-        </div>
-
-        <!-- 表单区：s-form schema 驱动；collectionPicker 为设计器扩展控件（插件注册） -->
-        <div v-if="ready" class="flex flex-col gap-2.5 px-4 py-3">
-          <s-form v-model="values" :schema="schema" :form-props="formProps" />
-
-          <p class="text-[10px] text-ink-dim">
-            成员元素：{{ meta.elementIds.length }} 个
-          </p>
-
-          <p
-            v-if="conflictGroup"
-            class="rounded-sm bg-danger/10 px-2 py-1.5 text-[10px] leading-4 text-danger"
-          >
-            选中的元素已属于区块「{{
-              conflictGroup.name
-            }}」，需先解除原区块才能重新组合
-          </p>
-
-          <div
-            class="flex items-center justify-between border-t border-edge pt-3"
-          >
-            <button-group :actions="ungroupActions" @click="onUngroupClick" />
-            <button-group :actions="footerActions" @click="onFooterClick" />
-          </div>
-        </div>
-      </div>
+        {{
+          trans('designer.repeatDialog.conflictHint', {
+            groupName: conflictGroup?.name ?? '',
+          })
+        }}
+      </p>
     </div>
-  </teleport>
+    <template #footer>
+      <div class="flex w-full items-center justify-between gap-2">
+        <button-group :actions="ungroupActions" @click="onUngroupClick" />
+        <button-group :actions="footerActions" @click="onFooterClick" />
+      </div>
+    </template>
+  </base-dialog>
 
   <binding-picker
     v-if="pickerOpen"
     :sources="store.dataSource.list"
     mode="collection"
     :initial-path="String(values.collection ?? '')"
-    title="选择循环集合（数组字段）"
+    :title="trans('designer.repeatDialog.collectionPickerTitle')"
     @apply="onCollectionApply"
     @close="pickerOpen = false"
   />

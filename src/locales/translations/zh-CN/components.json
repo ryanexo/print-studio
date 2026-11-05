@@ -1,0 +1,35 @@
+{
+  "baseDialog": {
+    "cancelButton": "取消",
+    "confirmButton": "确定",
+    "closeLabel": "关闭"
+  },
+  "adapter": {
+    "validationFailed": "该字段校验未通过"
+  },
+  "fieldRenderer": {
+    "missingSlot": "字段 \"{fieldName}\" 引用的插槽 \"{slotName}\" 在 SForm 上不存在",
+    "unregisteredComponent": "组件类型 \"{componentType}\" 未注册，请先调用 registerSFormComponent 完成全局注册（并同步扩展 SFormComponentRegistry 类型）"
+  },
+  "collapseToggle": {
+    "expandButton": "展开更多",
+    "collapseButton": "收起"
+  },
+  "registry": {
+    "invalidModelContract": "组件 \"{componentType}\" 应声明 modelValue prop 和 update:modelValue emit",
+    "componentOverridden": "组件类型 \"{componentType}\" 已注册并被覆盖；如确需覆盖请传 {'{'} override: true {'}'}",
+    "layoutOverridden": "布局 \"{layoutType}\" 已注册并被覆盖；如确需覆盖请传 {'{'} override: true {'}'}"
+  },
+  "schema": {
+    "duplicateElementId": "元素 id \"{elementId}\" 在 schema 中重复"
+  },
+  "sForm": {
+    "validationBeforeMount": "validate() 调用时表单尚未挂载，本次校验被跳过（请检查表单的渲染条件与调用时序）"
+  },
+  "states": {
+    "validationRuleFailed": "字段 \"{fieldName}\" 的校验规则执行异常：{errorMessage}"
+  },
+  "useFormLayout": {
+    "unregisteredLayout": "布局 \"{layoutType}\" 未注册，请先调用 registerSFormLayout 完成全局注册"
+  }
+}

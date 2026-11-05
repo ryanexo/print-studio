@@ -1,3 +1,4 @@
+import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
 /**
  * HTML 解析器：把打印文档转换为可直接用于 window.print() 的完整 HTML。
  *
@@ -6,11 +7,10 @@
  * 浏览器打印引擎会按真实尺寸输出。
  */
 
-import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
-
 import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
 import { styleToString } from '@/core/render/html'
+import { trans } from '@/locales/runtime'
 
 import type { DocumentParser } from '../types'
 
@@ -21,16 +21,18 @@ export interface HtmlParseOptions {
 
 export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
   readonly id = 'html'
-  readonly label = '网页打印（HTML）'
+  get label(): string {
+    return trans('parser.htmlParser.displayName')
+  }
 
   async parse(
     document: PrintDocument,
     options: HtmlParseOptions = {},
   ): Promise<string> {
     if (document.pages.length === 0) {
-      throw new DesignerException('导出失败：文档没有任何页面', {
+      throw new DesignerException(trans('parser.htmlParser.emptyDocument'), {
         code: 'parse.no-pages',
-        detail: '文档没有任何页面，无法生成 HTML',
+        detail: trans('parser.htmlParser.emptyDocumentDetail'),
       })
     }
     const firstPage = document.pages[0]
@@ -80,7 +82,10 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
       inner = definition.toHtml({ document, node, page, props: node.props })
     } catch (error) {
       console.warn(
-        `[html-parser] 元素 ${node.type}(${node.id}) 渲染失败`,
+        trans('parser.htmlParser.elementRenderFailed', {
+          elementId: node.id,
+          elementType: node.type,
+        }),
         error,
       )
       return ''
