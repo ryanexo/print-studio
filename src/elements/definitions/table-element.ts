@@ -68,6 +68,9 @@ const inspectorSections: InspectorSection[] = [
         value: tableValue,
       },
     ],
+    get tab() {
+      return trans('elements.tableElement.dataTab')
+    },
     get title() {
       return trans('elements.tableElement.tableSection')
     },
@@ -98,6 +101,9 @@ const inspectorSections: InspectorSection[] = [
         type: 'color',
       },
     ],
+    get tab() {
+      return trans('elements.tableElement.headerSection')
+    },
     get title() {
       return trans('elements.tableElement.headerSection')
     },
@@ -181,6 +187,9 @@ const inspectorSections: InspectorSection[] = [
         type: 'color',
       },
     ],
+    get tab() {
+      return trans('elements.tableElement.styleSection')
+    },
     get title() {
       return trans('elements.tableElement.styleSection')
     },

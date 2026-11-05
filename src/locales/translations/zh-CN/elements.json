@@ -72,6 +72,7 @@
     "columnsBindingHint": "绑定数组后行数据由打印输入生成，列通过\"绑定字段\"取值",
     "rowsLabel": "行数据",
     "tableSection": "表格",
+    "dataTab": "数据",
     "showHeaderLabel": "显示表头",
     "headerBackgroundLabel": "表头背景",
     "headerTextColorLabel": "表头文字色",

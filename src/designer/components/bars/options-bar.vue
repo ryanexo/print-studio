@@ -136,7 +136,7 @@ const historyActions = computed<ActionProps[]>(function () {
         <span class="shrink-0 text-[11px] text-ink-dim">
           {{ trans('designer.optionsBar.alignLabel') }}
         </span>
-        <align-grid class="!px-0 !pb-0" />
+        <align-grid />
         <div class="h-5 w-px shrink-0 bg-edge"></div>
         <button-group :actions="distributeActions" :wrap="false" />
         <div class="h-5 w-px shrink-0 bg-edge"></div>

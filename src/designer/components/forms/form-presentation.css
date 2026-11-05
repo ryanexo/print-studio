@@ -84,11 +84,3 @@
   align-items: center;
   min-height: var(--designer-field-height);
 }
-
-.designer-field__hint {
-  margin-top: 4px;
-  color: var(--color-accent);
-  font-size: 11px;
-  line-height: 18px;
-  overflow-wrap: anywhere;
-}

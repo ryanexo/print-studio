@@ -43,7 +43,8 @@ const items: { icon: string; labelKey: string; mode: AlignMode }[] = [
 </script>
 
 <template>
-  <div class="grid shrink-0 grid-cols-6 gap-1 px-3 pb-2">
+  <!-- 内边距由外层 form-block 内容容器统一提供 -->
+  <div class="grid shrink-0 grid-cols-6 gap-1">
     <icon-button
       v-for="item in items"
       :key="item.mode"

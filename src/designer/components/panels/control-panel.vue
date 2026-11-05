@@ -9,9 +9,10 @@ import { useElementDefinition } from '@/designer/context/use-element-definition'
 import { trans } from '@/locales/runtime'
 
 import AlignGrid from '../../ui/align-grid.vue'
+import FormBlock from '../../ui/form-block.vue'
+import HintText from '../../ui/hint-text.vue'
 import IconButton from '../../ui/icon-button.vue'
 import Icon from '../../ui/icon.vue'
-import SectionTitle from '../../ui/section-title.vue'
 import DesignerForm from '../forms/designer-form.vue'
 import InspectorFieldPanel from './inspector-field.vue'
 import { transformFieldsFor } from './transform-fields'
@@ -79,8 +80,7 @@ watch(
   >
     <!-- 未选中：文档信息 -->
     <template v-if="!firstSelected">
-      <section-title :title="trans('designer.controlPanel.documentSection')" />
-      <div class="px-3 pb-3">
+      <form-block :title="trans('designer.controlPanel.documentSection')">
         <designer-form v-model="nameValues" :schema="nameSchema" />
         <div class="flex items-center gap-2 py-0.5 text-[11px]">
           <label class="w-[68px] shrink-0 text-right text-ink-dim">
@@ -108,24 +108,30 @@ watch(
             }}
           </span>
         </div>
-      </div>
-      <section-title :title="trans('designer.controlPanel.hintsSection')" />
-      <div class="px-3 pb-4 text-[11px] leading-5 text-ink-dim">
-        <p>{{ trans('designer.controlPanel.drawElementHint') }}</p>
-        <p>{{ trans('designer.controlPanel.panAndZoomHint') }}</p>
-        <p>{{ trans('designer.controlPanel.guidesHint') }}</p>
-        <p>{{ trans('designer.controlPanel.elementPropertiesHint') }}</p>
-      </div>
+      </form-block>
+      <form-block :title="trans('designer.controlPanel.hintsSection')">
+        <div class="flex flex-col gap-1 pt-1">
+          <hint-text size="md">
+            {{ trans('designer.controlPanel.drawElementHint') }}
+          </hint-text>
+          <hint-text size="md">
+            {{ trans('designer.controlPanel.panAndZoomHint') }}
+          </hint-text>
+          <hint-text size="md">
+            {{ trans('designer.controlPanel.guidesHint') }}
+          </hint-text>
+          <hint-text size="md">
+            {{ trans('designer.controlPanel.elementPropertiesHint') }}
+          </hint-text>
+        </div>
+      </form-block>
     </template>
 
     <!-- 多选 -->
     <template v-else-if="store.selection.nodes.length > 1">
       <!-- 选中集恰好构成循环区块：优先显示区块管理 -->
       <template v-if="store.repeatGroup.selected">
-        <section-title
-          :title="trans('designer.controlPanel.repeatGroupSection')"
-        />
-        <div class="px-3 pb-2">
+        <form-block :title="trans('designer.controlPanel.repeatGroupSection')">
           <div
             class="mb-1.5 rounded-sm bg-accent/10 px-2 py-1.5 text-[11px] leading-5 text-accent/90"
           >
@@ -165,54 +171,51 @@ watch(
               "
             />
           </div>
-        </div>
+        </form-block>
       </template>
-      <section-title
-        :title="trans('designer.controlPanel.multiSelectionSection')"
-      />
-      <div class="px-3 pb-2 text-[11px] text-ink-dim">
-        {{
-          trans('designer.controlPanel.selectionSummary', {
-            count: store.selection.nodes.length,
-          })
-        }}
-      </div>
-      <section-title
-        :title="trans('designer.controlPanel.selectionAlignSection')"
-      />
-      <align-grid />
-      <section-title
-        :title="trans('designer.controlPanel.distributeSection')"
-      />
-      <div class="flex gap-1 px-3 pb-3">
-        <icon-button
-          icon="dist-h"
-          :label="trans('designer.controlPanel.distributeHorizontallyLabel')"
-          @click="commands.execute('element.distribute.h')"
-        />
-        <icon-button
-          icon="dist-v"
-          :label="trans('designer.controlPanel.distributeVerticallyLabel')"
-          @click="commands.execute('element.distribute.v')"
-        />
-      </div>
+      <form-block :title="trans('designer.controlPanel.multiSelectionSection')">
+        <hint-text size="md">
+          {{
+            trans('designer.controlPanel.selectionSummary', {
+              count: store.selection.nodes.length,
+            })
+          }}
+        </hint-text>
+      </form-block>
+      <form-block :title="trans('designer.controlPanel.selectionAlignSection')">
+        <align-grid />
+      </form-block>
+      <form-block :title="trans('designer.controlPanel.distributeSection')">
+        <div class="flex gap-1">
+          <icon-button
+            icon="dist-h"
+            :label="trans('designer.controlPanel.distributeHorizontallyLabel')"
+            @click="commands.execute('element.distribute.h')"
+          />
+          <icon-button
+            icon="dist-v"
+            :label="trans('designer.controlPanel.distributeVerticallyLabel')"
+            @click="commands.execute('element.distribute.v')"
+          />
+        </div>
+      </form-block>
     </template>
 
     <!-- 单选：变换 + 类型专属属性（Schema 驱动） -->
     <template v-else>
-      <section-title :title="trans('designer.controlPanel.transformSection')">
-        <t-button
-          variant="text"
-          type="button"
-          class="flex items-center gap-1 rounded-sm px-1 py-0.5 text-[10px] normal-case tracking-normal text-accent hover:bg-panel-3"
-          :title="trans('designer.controlPanel.elementSettingsTitle')"
-          @click="commands.execute('element.openSettings')"
-        >
-          <icon name="sliders" class="h-3 w-3" />
-          {{ trans('designer.controlPanel.elementSettingsButton') }}
-        </t-button>
-      </section-title>
-      <div class="px-3 pb-2">
+      <form-block :title="trans('designer.controlPanel.transformSection')">
+        <template #actions>
+          <t-button
+            variant="text"
+            type="button"
+            class="flex items-center gap-1 rounded-sm px-1 py-0.5 text-[10px] normal-case tracking-normal text-accent hover:bg-panel-3"
+            :title="trans('designer.controlPanel.elementSettingsTitle')"
+            @click="commands.execute('element.openSettings')"
+          >
+            <icon name="sliders" class="h-3 w-3" />
+            {{ trans('designer.controlPanel.elementSettingsButton') }}
+          </t-button>
+        </template>
         <div class="flex flex-col">
           <inspector-field-panel
             v-for="field in transformFields"
@@ -222,20 +225,19 @@ watch(
             @commit="store.history.commit()"
           />
         </div>
-        <p class="mt-1 text-[10px] text-ink-dim/70">
-          {{ trans('designer.controlPanel.dimensionsHint') }}
-        </p>
-      </div>
+        <hint-text
+          class="mt-1"
+          :text="trans('designer.controlPanel.dimensionsHint')"
+        />
+      </form-block>
 
-      <section-title :title="trans('designer.controlPanel.pageAlignSection')" />
-      <align-grid class="pb-1" />
+      <form-block :title="trans('designer.controlPanel.pageAlignSection')">
+        <align-grid />
+      </form-block>
 
       <!-- 选中集构成区块，或单元素属于某区块：显示所属区块入口 -->
       <template v-if="inspectorGroup">
-        <section-title
-          :title="trans('designer.controlPanel.repeatGroupSection')"
-        />
-        <div class="px-3 pb-2">
+        <form-block :title="trans('designer.controlPanel.repeatGroupSection')">
           <div
             class="mb-1.5 rounded-sm bg-accent/10 px-2 py-1.5 text-[11px] leading-5 text-accent/90"
           >
@@ -274,24 +276,22 @@ watch(
               "
             />
           </div>
-        </div>
+        </form-block>
       </template>
 
-      <template
+      <form-block
         v-for="section in definition?.inspectorSections ?? []"
         :key="section.title"
+        :title="section.title"
       >
-        <section-title :title="section.title" />
-        <div class="px-3 pb-2">
-          <inspector-field-panel
-            v-for="field in section.fields"
-            :key="field.key"
-            :field="field"
-            :node="firstSelected"
-            @commit="store.history.commit()"
-          />
-        </div>
-      </template>
+        <inspector-field-panel
+          v-for="field in section.fields"
+          :key="field.key"
+          :field="field"
+          :node="firstSelected"
+          @commit="store.history.commit()"
+        />
+      </form-block>
     </template>
   </aside>
 </template>

@@ -10,6 +10,7 @@ import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+import FormBlock from '../../ui/form-block.vue'
 import Icon from '../../ui/icon.vue'
 
 const store = useEditorContext().store()
@@ -244,167 +245,166 @@ watch(
   <div
     class="flex min-h-[160px] flex-1 flex-col overflow-hidden border-t border-edge"
   >
-    <div
-      class="flex items-center justify-between border-b border-edge bg-panel px-3 py-1.5"
+    <form-block
+      class="min-h-0 flex-1"
+      flush
+      :title="trans('designer.layersPanel.panelTitle')"
     >
-      <span
-        class="text-[10px] font-medium uppercase tracking-wider text-ink-dim"
-      >
-        {{ trans('designer.layersPanel.panelTitle') }}
-      </span>
-      <span class="text-[10px] text-ink-dim/70">
-        {{ store.page.active?.name }}
-      </span>
-    </div>
+      <template #actions>
+        <span class="text-[10px] text-ink-dim/70">
+          {{ store.page.active?.name }}
+        </span>
+      </template>
 
-    <!-- 快速不透明度：整栏常驻，仅恰好选中一个元素时可用，避免隐藏 / 显示造成布局跳动 -->
-    <div class="flex items-center gap-2 border-b border-edge px-3 py-1.5">
-      <span class="shrink-0 text-[11px] text-ink-dim">
-        {{ trans('designer.layersPanel.opacityLabel') }}
-      </span>
-      <t-slider
-        :min="0"
-        :max="1"
-        :step="0.05"
-        :value="quickOpacityValue"
-        :disabled="!quickOpacityEnabled"
-        class="min-w-0 flex-1"
-        :aria-label="trans('designer.layersPanel.opacityLabel')"
-        @change="onQuickOpacityInput"
-        @change-end="store.history.commit()"
-      />
-      <span class="w-8 shrink-0 text-right text-[10px] text-ink-dim">
-        {{ quickOpacityText }}
-      </span>
-      <t-button
-        variant="text"
-        shape="square"
-        size="small"
-        type="button"
-        class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-ink-dim"
-        :class="{ 'opacity-40': !quickOpacityEnabled }"
-        :title="trans(elementSettingsTitleKey)"
-        :disabled="!quickOpacityEnabled"
-        @click="execute('element.openSettings')"
-      >
-        <icon name="sliders" class="h-3.5 w-3.5" />
-      </t-button>
-    </div>
-
-    <div
-      class="min-h-0 flex-1 overflow-y-auto"
-      @dragover.prevent
-      @drop="onDrop"
-    >
-      <div
-        v-for="(row, displayIndex) in displayList"
-        :key="row.node.id"
-        draggable="true"
-        class="group flex cursor-pointer items-center gap-1 border-b border-edge/40 px-2 py-1 text-[11px]"
-        :class="[
-          ...(store.selection.has(row.node.id) ? [] : ['hover:bg-panel-2']),
-          ...rowClasses(row.node),
-        ]"
-        :style="dropIndicatorStyle(displayIndex)"
-        @click="onRowClick($event, row.node)"
-        @dblclick="startRename(row.node)"
-        @dragstart="onDragStart(row.node)"
-        @dragend="clearDragState"
-        @dragover="onDragOver($event, displayIndex)"
-        @contextmenu.prevent="onRowContextMenu($event, row.node)"
-      >
-        <t-button
-          variant="text"
-          shape="square"
-          size="small"
-          class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:text-ink"
-          :class="{
-            'text-ink': row.node.visible,
-            'text-ink-dim/40': !row.node.visible,
-          }"
-          :title="
-            row.node.visible
-              ? trans('designer.layersPanel.hideLabel')
-              : trans('designer.layersPanel.showLabel')
-          "
-          @click.stop="store.element.toggleFlag(row.node.id, 'visible')"
-        >
-          <icon
-            :name="row.node.visible ? 'eye' : 'eye-off'"
-            class="mx-auto h-3.5 w-3.5"
-          />
-        </t-button>
-        <t-button
-          variant="text"
-          shape="square"
-          size="small"
-          class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:text-ink"
-          :class="{ 'text-accent': row.node.locked }"
-          :title="
-            row.node.locked
-              ? trans('designer.layersPanel.unlockLabel')
-              : trans('designer.layersPanel.lockLabel')
-          "
-          @click.stop="store.element.toggleFlag(row.node.id, 'locked')"
-        >
-          <icon
-            :name="row.node.locked ? 'lock' : 'unlock'"
-            class="mx-auto h-3.5 w-3.5"
-          />
-        </t-button>
-        <icon
-          :name="definitionIcon(row.node.type)"
-          class="h-3.5 w-3.5 shrink-0 text-ink-dim"
+      <!-- 快速不透明度：整栏常驻，仅恰好选中一个元素时可用，避免隐藏 / 显示造成布局跳动 -->
+      <div class="flex items-center gap-2 border-b border-edge px-3 py-1.5">
+        <span class="shrink-0 text-[11px] text-ink-dim">
+          {{ trans('designer.layersPanel.opacityLabel') }}
+        </span>
+        <t-slider
+          :min="0"
+          :max="1"
+          :step="0.05"
+          :value="quickOpacityValue"
+          :disabled="!quickOpacityEnabled"
+          class="min-w-0 flex-1"
+          :aria-label="trans('designer.layersPanel.opacityLabel')"
+          @change="onQuickOpacityInput"
+          @change-end="store.history.commit()"
         />
-        <!-- 循环区块成员标记：点击选中整个区块 -->
+        <span class="w-8 shrink-0 text-right text-[10px] text-ink-dim">
+          {{ quickOpacityText }}
+        </span>
         <t-button
-          v-if="row.group"
           variant="text"
           shape="square"
           size="small"
           type="button"
-          class="h-5 w-5 shrink-0 rounded-sm text-accent/85 hover:bg-panel-3"
-          :title="
-            trans('designer.layersPanel.repeatGroupTitle', {
-              groupName: row.group.name,
-              collection:
-                row.group.collection ||
-                trans('designer.layersPanel.unboundCollection'),
-            })
-          "
-          @click.stop="store.selection.set([...row.group.elementIds])"
+          class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-ink-dim"
+          :class="{ 'opacity-40': !quickOpacityEnabled }"
+          :title="trans(elementSettingsTitleKey)"
+          :disabled="!quickOpacityEnabled"
+          @click="execute('element.openSettings')"
         >
-          <icon name="loop" class="mx-auto h-3.5 w-3.5" />
+          <icon name="sliders" class="h-3.5 w-3.5" />
         </t-button>
-        <t-input
-          v-if="renamingId === row.node.id"
-          :ref="setRenameInput"
-          v-model="renameText"
-          class="min-w-0 flex-1"
-          @blur="commitRename"
-          @click.stop
-        />
-        <span
-          v-else
-          class="min-w-0 flex-1 truncate"
-          :class="{ 'italic text-ink-dim/60': !row.node.visible }"
-        >
-          {{ row.node.name }}
-        </span>
-        <span
-          v-if="row.node.locked"
-          class="shrink-0 text-[9px] text-ink-dim/60"
-        >
-          {{ trans('designer.layersPanel.lockLabel') }}
-        </span>
       </div>
 
       <div
-        v-if="displayList.length === 0"
-        class="px-3 py-6 text-center text-[11px] text-ink-dim/60"
+        class="min-h-0 flex-1 overflow-y-auto"
+        @dragover.prevent
+        @drop="onDrop"
       >
-        {{ trans('designer.layersPanel.noElementsMessage') }}
+        <div
+          v-for="(row, displayIndex) in displayList"
+          :key="row.node.id"
+          draggable="true"
+          class="group flex cursor-pointer items-center gap-1 border-b border-edge/40 px-2 py-1 text-[11px]"
+          :class="[
+            ...(store.selection.has(row.node.id) ? [] : ['hover:bg-panel-2']),
+            ...rowClasses(row.node),
+          ]"
+          :style="dropIndicatorStyle(displayIndex)"
+          @click="onRowClick($event, row.node)"
+          @dblclick="startRename(row.node)"
+          @dragstart="onDragStart(row.node)"
+          @dragend="clearDragState"
+          @dragover="onDragOver($event, displayIndex)"
+          @contextmenu.prevent="onRowContextMenu($event, row.node)"
+        >
+          <t-button
+            variant="text"
+            shape="square"
+            size="small"
+            class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:text-ink"
+            :class="{
+              'text-ink': row.node.visible,
+              'text-ink-dim/40': !row.node.visible,
+            }"
+            :title="
+              row.node.visible
+                ? trans('designer.layersPanel.hideLabel')
+                : trans('designer.layersPanel.showLabel')
+            "
+            @click.stop="store.element.toggleFlag(row.node.id, 'visible')"
+          >
+            <icon
+              :name="row.node.visible ? 'eye' : 'eye-off'"
+              class="mx-auto h-3.5 w-3.5"
+            />
+          </t-button>
+          <t-button
+            variant="text"
+            shape="square"
+            size="small"
+            class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:text-ink"
+            :class="{ 'text-accent': row.node.locked }"
+            :title="
+              row.node.locked
+                ? trans('designer.layersPanel.unlockLabel')
+                : trans('designer.layersPanel.lockLabel')
+            "
+            @click.stop="store.element.toggleFlag(row.node.id, 'locked')"
+          >
+            <icon
+              :name="row.node.locked ? 'lock' : 'unlock'"
+              class="mx-auto h-3.5 w-3.5"
+            />
+          </t-button>
+          <icon
+            :name="definitionIcon(row.node.type)"
+            class="h-3.5 w-3.5 shrink-0 text-ink-dim"
+          />
+          <!-- 循环区块成员标记：点击选中整个区块 -->
+          <t-button
+            v-if="row.group"
+            variant="text"
+            shape="square"
+            size="small"
+            type="button"
+            class="h-5 w-5 shrink-0 rounded-sm text-accent/85 hover:bg-panel-3"
+            :title="
+              trans('designer.layersPanel.repeatGroupTitle', {
+                groupName: row.group.name,
+                collection:
+                  row.group.collection ||
+                  trans('designer.layersPanel.unboundCollection'),
+              })
+            "
+            @click.stop="store.selection.set([...row.group.elementIds])"
+          >
+            <icon name="loop" class="mx-auto h-3.5 w-3.5" />
+          </t-button>
+          <t-input
+            v-if="renamingId === row.node.id"
+            :ref="setRenameInput"
+            v-model="renameText"
+            class="min-w-0 flex-1"
+            @blur="commitRename"
+            @click.stop
+          />
+          <span
+            v-else
+            class="min-w-0 flex-1 truncate"
+            :class="{ 'italic text-ink-dim/60': !row.node.visible }"
+          >
+            {{ row.node.name }}
+          </span>
+          <span
+            v-if="row.node.locked"
+            class="shrink-0 text-[9px] text-ink-dim/60"
+          >
+            {{ trans('designer.layersPanel.lockLabel') }}
+          </span>
+        </div>
+
+        <div
+          v-if="displayList.length === 0"
+          class="px-3 py-6 text-center text-[11px] text-ink-dim/60"
+        >
+          {{ trans('designer.layersPanel.noElementsMessage') }}
+        </div>
       </div>
-    </div>
+    </form-block>
   </div>
 </template>
