@@ -15,34 +15,30 @@
       </span>
     </div>
 
-    <!-- 选中图层的快速设置 -->
-    <div
-      v-if="singleSelected"
-      class="flex items-center gap-2 border-b border-edge px-3 py-1.5"
-    >
-      <span class="shrink-0 text-[11px] text-ink-dim">图层设置</span>
+    <!-- 快速不透明度：整栏常驻，仅恰好选中一个元素时可用，避免隐藏 / 显示造成布局跳动 -->
+    <div class="flex items-center gap-2 border-b border-edge px-3 py-1.5">
+      <span class="shrink-0 text-[11px] text-ink-dim">不透明度</span>
       <input
         type="range"
         min="0"
         max="1"
         step="0.05"
-        :value="singleSelected.opacity"
-        class="h-1 min-w-0 flex-1 accent-[#4f7cff]"
-        title="不透明度"
-        @input="
-          singleSelected.opacity = Number(
-            ($event.target as HTMLInputElement).value,
-          )
-        "
+        :value="quickOpacityValue"
+        :disabled="!quickOpacityEnabled"
+        class="h-1 min-w-0 flex-1 accent-[#4f7cff] disabled:cursor-not-allowed"
+        :class="{ 'opacity-40': !quickOpacityEnabled }"
+        @input="onQuickOpacityInput"
         @change="store.pushHistory()"
       />
       <span class="w-8 shrink-0 text-right text-[10px] text-ink-dim">
-        {{ Math.round(singleSelected.opacity * 100) }}%
+        {{ quickOpacityText }}
       </span>
       <button
         type="button"
-        class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink"
-        title="打开元素设置弹窗（属性 / 样式）"
+        class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-ink-dim"
+        :class="{ 'opacity-40': !quickOpacityEnabled }"
+        :title="elementSettingsTitle"
+        :disabled="!quickOpacityEnabled"
         @click="store.openDialog('element')"
       >
         <icon name="sliders" class="h-3.5 w-3.5" />
@@ -197,6 +193,46 @@ const displayList = computed(() => {
 const singleSelected = computed<ElementNode | null>(() => {
   return store.selectedNodes.length === 1 ? store.selectedNodes[0] : null
 })
+
+/** 快速不透明度行：仅恰好选中一个元素时可用，无选中 / 多选一律禁用而非隐藏 */
+const quickOpacityEnabled = computed(() => {
+  return singleSelected.value !== null
+})
+
+/** 禁用时的滑杆占位值（仅用于展示，不写回任何节点） */
+const quickOpacityValue = computed(() => {
+  const node = singleSelected.value
+  if (!node) {
+    return 1
+  }
+  return node.opacity
+})
+
+/** 禁用时百分比显示占位符，避免暗示多个元素存在统一值 */
+const quickOpacityText = computed(() => {
+  const node = singleSelected.value
+  if (!node) {
+    return '—'
+  }
+  return `${Math.round(node.opacity * 100)}%`
+})
+
+/** 元素设置按钮提示：禁用时解释原因而非仅标灰 */
+const elementSettingsTitle = computed(() => {
+  if (quickOpacityEnabled.value) {
+    return '打开元素设置弹窗（属性 / 样式）'
+  }
+  return '选中单个元素后可打开元素设置'
+})
+
+function onQuickOpacityInput(event: Event): void {
+  const node = singleSelected.value
+  if (!node) {
+    return
+  }
+  const target = event.target as HTMLInputElement
+  node.opacity = Number(target.value)
+}
 
 function definitionIcon(type: string): string {
   return elementRegistry.get(type)?.icon ?? 'dots'

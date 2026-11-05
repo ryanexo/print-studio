@@ -26,7 +26,7 @@ export default defineConfig({
   plugins: [
     vue(),
     tailwindcss(),
-    vueDevTools(),
+    vueDevTools({ launchEditor: 'webstorm' }),
     AutoImport({
       resolvers: [
         TDesignResolver({

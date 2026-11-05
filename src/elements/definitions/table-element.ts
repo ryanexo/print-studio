@@ -6,6 +6,7 @@
 import type { InspectorSection } from '@/core/types'
 
 import { defineElement } from '@/core/element-registry'
+import { styleToString } from '@/core/render/html'
 import { FONT_FAMILIES } from '@/core/render/text-layout'
 import { ptToMm } from '@/core/units'
 
@@ -146,18 +147,13 @@ export const tableElement = defineElement({
     const styles = buildTableStyles(props)
     const columns = Array.isArray(props.columns) ? props.columns : []
     const rows = Array.isArray(props.rows) ? props.rows : []
+    // 样式必须经共享 styleToString 序列化：fontFamily 含双引号，未经转义
+    // 会提前终止 style 属性，丢掉 width/table-layout 等后续样式（打印变窄）
     const totalWeight =
       columns.reduce(
         (sum, column) => sum + (column.width > 0 ? column.width : 1),
         0,
       ) || 1
-    const styleToString = (style: Record<string, string>) =>
-      Object.entries(style)
-        .map(
-          ([key, value]) =>
-            `${key.replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`)}: ${value}`,
-        )
-        .join('; ')
     const escape = (value: unknown) =>
       String(value ?? '')
         .replaceAll('&', '&amp;')

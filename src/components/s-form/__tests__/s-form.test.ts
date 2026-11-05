@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /* 测试文件按场景定义多个桩组件（控件 / 布局 / adapter），属测试桩件的标准组织方式 */
 
 import type { PropType } from 'vue'
@@ -6,7 +7,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 
-import type { SFormAdapter, SFormValidateResult } from '../adapter'
+import type { SFormAdapter } from '../adapter'
 import type {
   DeclareSFormComponent,
   SFormControlProps,
@@ -89,11 +90,8 @@ const testAdapter: SFormAdapter = {
   form: defineComponent({
     name: 'StubForm',
     setup(_, { expose, slots }) {
-      function validate(): Promise<SFormValidateResult> {
-        return Promise.resolve(true)
-      }
       function clearValidate(): void {}
-      expose({ clearValidate, validate })
+      expose({ clearValidate })
       return () => h('form', { class: 'stub-form' }, slots.default?.())
     },
   }),
@@ -115,19 +113,15 @@ const testAdapter: SFormAdapter = {
         )
     },
   }),
-  getFirstErrorField() {
-    return undefined
-  },
-  itemBindings(field, label, rules, props) {
+  itemBindings(input, props) {
     return {
       ...props,
-      label: label ?? props.label,
-      name: field,
-      rules: rules ?? props.rules,
+      label: input.label ?? props.label,
+      name: input.field,
     }
   },
-  async validate() {
-    return true
+  async validateField() {
+    return []
   },
 }
 
@@ -336,7 +330,10 @@ describe('SForm 诊断报告', () => {
     const instance = getInstance(wrapper)
     wrapper.unmount()
 
-    await expect(instance.validate()).resolves.toBe(true)
+    await expect(instance.validate()).resolves.toEqual({
+      fields: {},
+      valid: true,
+    })
     expect(errorMessages.some((message) => message.includes('尚未挂载'))).toBe(
       true,
     )

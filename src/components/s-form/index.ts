@@ -5,7 +5,11 @@ export {
   setSFormAdapter,
   tdesignSFormAdapter,
 } from './adapter'
-export type { SFormAdapter, SFormValidateResult } from './adapter'
+export type {
+  SFormAdapter,
+  SFormItemBindingInput,
+  SFormRuleCheckResult,
+} from './adapter'
 export { SFormContextKey } from './context'
 export type { SFormContext } from './context'
 export {
@@ -16,6 +20,8 @@ export {
   setSFormDiagnostics,
 } from './diagnostics'
 export type { SFormDiagnostics } from './diagnostics'
+export { SFormFieldContextKey, useSFormFieldStatus } from './field-status'
+export type { SFormFieldStatus } from './field-status'
 export {
   BUILTIN_LAYOUT_TYPES,
   getSFormComponent,
@@ -30,6 +36,12 @@ export {
 } from './registry'
 export type { RegisterSFormOptions, SFormBuiltinLayoutType } from './registry'
 export { default as SForm } from './SForm'
+export { createSFormStateStore, resolveFieldStatus } from './states'
+export type {
+  SFormStateStore,
+  SFormStateStoreConfig,
+  SFormValidateTrigger,
+} from './states'
 export * from './types'
 export {
   buildAncestorGroups,

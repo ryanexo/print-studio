@@ -85,7 +85,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { isPointNode } from '@/core/geometry'
+import { isPointNode, pointsSpanLength } from '@/core/geometry'
 import { clamp } from '@/core/units'
 import { useEditorStore } from '@/designer/stores/editor-store'
 
@@ -121,8 +121,7 @@ const selectionLabel = computed(() => {
     const node = store.selectedNodes[0]
     // 点驱动元素（线）：显示线长而非宽×高
     if (isPointNode(node) && node.points && node.points.length >= 2) {
-      const [first, second] = node.points
-      return `L ${Math.hypot(second.x - first.x, second.y - first.y).toFixed(1)}`
+      return `L ${pointsSpanLength(node.points).toFixed(1)}`
     }
     return `${node.width.toFixed(1)} × ${node.height.toFixed(1)}`
   }

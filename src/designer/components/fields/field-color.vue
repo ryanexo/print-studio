@@ -8,12 +8,11 @@
       @input="model = ($event.target as HTMLInputElement).value"
       @change="$emit('commit')"
     />
-    <input
-      type="text"
-      :value="model ?? ''"
-      class="w-full min-w-0 rounded-sm border border-edge bg-panel-3 px-1.5 py-1 text-ink outline-none focus:border-accent"
-      @input="model = ($event.target as HTMLInputElement).value"
-      @change="$emit('commit')"
+    <t-input
+      v-model="model"
+      class="w-full min-w-0"
+      size="small"
+      @blur="$emit('commit')"
     />
     <button
       v-if="allowNone"
@@ -28,13 +27,14 @@
 </template>
 
 <script setup lang="ts">
+import { Input as TInput } from 'tdesign-vue-next'
 import { computed } from 'vue'
 
 defineProps<{
   allowNone?: boolean
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
   commit: []
 }>()
 
@@ -54,5 +54,6 @@ const swatchValue = computed(() => {
 
 function setNone(): void {
   model.value = 'transparent'
+  emit('commit')
 }
 </script>

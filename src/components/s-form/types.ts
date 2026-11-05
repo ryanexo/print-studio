@@ -12,8 +12,6 @@ import type {
 } from 'tdesign-vue-next'
 import type { VNodeChild } from 'vue'
 
-import type { SFormValidateResult } from './adapter'
-
 /**
  * 表单值对象（字段支持 dot-path 嵌套，如 'a.b'）
  */
@@ -31,6 +29,72 @@ export type SFormSlotConfig = Record<
  * 声明式显隐函数：随表单值变化重新计算
  */
 export type SFormHiddenResolver = (context: { values: SFormValues }) => boolean
+
+/* ------------------------------------------------------------------ */
+/* 表单状态（对齐 antd Form states）                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 字段校验状态：手动覆盖（schema status）与自动推导共用词表；
+ * validating 为校验异步执行期间的中间态
+ */
+export type SFormValidateStatus = 'error' | 'success' | 'validating' | 'warning'
+
+/**
+ * 单个字段的响应式校验状态：
+ * - touched：用户是否操作过（仅控件输入路径置位，程序化 setValues 不置）
+ * - validating：该字段的校验是否在异步执行中
+ * - errorMessages：错误消息（阻塞提交）
+ * - warningMessages：警告消息（不阻塞提交，对齐 antd warningOnly 语义）
+ */
+export interface SFormFieldState {
+  errorMessages: string[]
+  touched: boolean
+  validating: boolean
+  warningMessages: string[]
+}
+
+/**
+ * 字段的消息子集（validate 结果与 setFieldState 增量使用）
+ */
+export interface SFormFieldMessages {
+  errorMessages: string[]
+  warningMessages: string[]
+}
+
+/**
+ * setFieldState 的增量：传空数组即清除对应消息，传 touched 显式置位/复位
+ */
+export type SFormFieldStatePatch = Partial<
+  Pick<SFormFieldState, 'errorMessages' | 'touched' | 'warningMessages'>
+>
+
+/**
+ * validateFields 选项（对齐 antd validateFields config）：
+ * - fields：只校验指定字段
+ * - validateOnly：只算状态不落错误消息（UI 不展示）
+ * - dirty：只校验已 touched 的字段
+ */
+export interface SFormValidateOptions {
+  dirty?: boolean
+  fields?: string[]
+  validateOnly?: boolean
+}
+
+/**
+ * validate / validateFields 的结构化结果；
+ * submit 校验失败时以该结构 reject
+ */
+export interface SFormValidateResult {
+  /**
+   * 有错误消息的字段 → 消息映射（含 validateOnly 场景的临时结果）
+   */
+  fields: Record<string, SFormFieldMessages>
+  /**
+   * 是否通过（以 errorMessages 判定，warning 不阻塞）
+   */
+  valid: boolean
+}
 
 /* ------------------------------------------------------------------ */
 /* 组件注册表（类型层，声明合并扩展点，仿 vue-router RouteMeta）          */
@@ -301,6 +365,11 @@ export interface SFormSchemaItemBase {
    */
   defaultValue?: unknown
   /**
+   * 上游字段列表（值路径）：任一上游经用户输入变化后，本字段自动重新校验
+   * （对齐 antd Form.Item dependencies；不响应程序化 setValues）
+   */
+  dependencies?: string[]
+  /**
    * 字段名（值路径），支持 dot-path 访问嵌套值（如 'a.b'）；校验路径始终使用 field，与 id 无关
    */
   field: string
@@ -308,6 +377,10 @@ export interface SFormSchemaItemBase {
    * 类型判别（普通元素恒为缺省或 false，分组节点为 true，可直接 if (item.group) 判断）
    */
   group?: never
+  /**
+   * 帮助文案：恒展示于字段下方，与校验消息互不替代（完整 TNode 配置走 itemProps.help）
+   */
+  help?: string
   /**
    * 声明式显隐：布尔或函数（随表单值响应重算）。隐藏的元素不渲染、不参与校验，值保留
    */
@@ -333,9 +406,18 @@ export interface SFormSchemaItemBase {
    */
   layoutConfig?: SFormItemLayout
   /**
-   * TDesign 校验规则（透传至 t-form-item rules）
+   * 显示必填星号（对齐 antd Form.Item required）；不设置时由 rules 是否含 required 推导
+   */
+  required?: boolean
+  /**
+   * TDesign 校验规则：校验调度由 SForm 状态层驱动（change / blur 触发），格式与 TDesign FormRule 一致
    */
   rules?: Record<string, unknown>[]
+  /**
+   * 手动校验状态覆盖（对齐 antd validateStatus）；
+   * 不设置时由状态层自动推导：validating → error → warning
+   */
+  status?: SFormValidateStatus
 }
 
 /**
@@ -429,7 +511,12 @@ export interface SFormLayoutHandle {
 
 export interface SFormProps {
   /**
-   * 透传至 t-form（labelWidth、labelAlign、disabled、rules 等）
+   * 表单级禁用：级联到全部字段控件（含自定义控件，字段级无法压过表单级）；
+   * 未设置时回落 formProps.disabled；表单未禁用时字段可单独 disabled
+   */
+  disabled?: boolean
+  /**
+   * 透传至 t-form（labelWidth、labelAlign、showErrorMessage 等）
    */
   formProps?: Record<string, unknown>
   /**
@@ -450,6 +537,11 @@ export interface SFormProps {
    * 内部状态始终保留隐藏字段的值，字段重新显示时原值不丢失
    */
   omitHiddenValues?: boolean
+  /**
+   * 表单级只读：控件展示值但不可编辑（内置控件经 UI 库级联，自定义控件经上下文下发）；
+   * 未设置时回落 formProps.readonly
+   */
+  readonly?: boolean
   schema: SFormSchema
 }
 
@@ -459,22 +551,53 @@ export interface SFormProps {
 export interface SFormInstance {
   clearValidate(fields?: string[]): void
   /**
+   * 获取字段的错误消息（阻塞提交的那部分）；无错误返回空数组
+   */
+  getFieldError(field: string): string[]
+  /**
    * 获取字段对应的表单组件实例
    */
   getFieldRef(field: string): unknown
+  /**
+   * 批量获取字段错误消息映射；缺省收集全部有错误消息的字段
+   */
+  getFieldsError(fields?: string[]): Record<string, string[]>
+  /**
+   * 获取字段的完整响应式状态（touched / validating / 消息）
+   */
+  getFieldState(field: string): SFormFieldState
+  /**
+   * 获取字段的警告消息（不阻塞提交）；无警告返回空数组
+   */
+  getFieldWarnings(field: string): string[]
   /**
    * 获取当前值快照：与内部状态断开引用的深拷贝；
    * omitHiddenValues 开启时剔除隐藏字段值
    */
   getValues(): SFormValues
   /**
-   * 重置：恢复各字段 defaultValue、清空校验结果
+   * 批量 touched 检查：缺省收集全部已 touched 字段；
+   * allTouched 为 true 时要求列表内全部字段都被操作过才返回 true
+   */
+  isFieldsTouched(fields?: string[], allTouched?: boolean): boolean
+  /**
+   * 字段是否被用户操作过（仅控件输入路径置位）
+   */
+  isFieldTouched(field: string): boolean
+  /**
+   * 重置：恢复各字段 defaultValue、清空全部字段状态与校验结果
    */
   reset(): void
   /**
    * 手动定位到某个字段（委托当前布局 reveal，回退滚动定位）
    */
   revealField(field: string): void
+  /**
+   * 手动设置字段状态增量（对齐 antd setFields）：
+   * 程序化写入错误 / 警告 / touched，传空数组清除对应消息。
+   * 不触发校验
+   */
+  setFieldState(field: string, patch: SFormFieldStatePatch): void
   setFieldValue(field: string, value: unknown): void
   setValues(partial: SFormValues): void
   /**
@@ -482,8 +605,12 @@ export interface SFormInstance {
    */
   submit(): Promise<SFormValues>
   /**
-   * 校验；失败时自动定位到第一个错误字段（自定义布局可切 tab）。
-   * 表单未挂载时报告错误并跳过校验（返回 true）
+   * 校验（全部可见字段，change / blur 规则都执行）；失败时自动定位到第一个错误字段。
+   * 表单未挂载时报告错误并跳过校验（返回 valid: true）
    */
-  validate(): Promise<SFormValidateResult>
+  validate(options?: SFormValidateOptions): Promise<SFormValidateResult>
+  /**
+   * validate 的 antd 命名别名，语义完全一致
+   */
+  validateFields(options?: SFormValidateOptions): Promise<SFormValidateResult>
 }

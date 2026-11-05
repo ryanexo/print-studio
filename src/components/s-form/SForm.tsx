@@ -6,21 +6,25 @@ import {
   h,
   markRaw,
   nextTick,
+  onUnmounted,
   provide,
   reactive,
   ref,
+  toRaw,
   watch,
 } from 'vue'
 
 import './builtin'
-import type { SFormValidateResult } from './adapter'
 import type {
   SFormLayoutConfig,
   SFormLayoutHandle,
   SFormLayoutItem,
   SFormLayoutType,
   SFormSchema,
+  SFormSchemaItem,
   SFormSchemaNode,
+  SFormValidateOptions,
+  SFormValidateResult,
   SFormValues,
 } from './types'
 
@@ -29,6 +33,7 @@ import { SFormContextKey } from './context'
 import { reportError } from './diagnostics'
 import FieldRenderer from './FieldRenderer'
 import { getSFormLayout } from './registry'
+import { createSFormStateStore } from './states'
 import {
   buildAncestorGroups,
   cloneValues,
@@ -67,6 +72,7 @@ export default defineComponent({
   },
   name: 'SForm',
   props: {
+    disabled: { default: undefined, type: Boolean },
     formProps: {
       default: () => ({}),
       type: Object as PropType<Record<string, unknown>>,
@@ -77,6 +83,7 @@ export default defineComponent({
     },
     modelValue: { default: () => ({}), type: Object as PropType<SFormValues> },
     omitHiddenValues: { default: false, type: Boolean },
+    readonly: { default: undefined, type: Boolean },
     schema: { required: true, type: Array as PropType<SFormSchema> },
   },
   setup(props, { emit, expose, slots }) {
@@ -101,21 +108,39 @@ export default defineComponent({
       )
     }
 
+    /* ---------------- modelValue 回流（lastEmitted 断环） ---------------- */
+
+    /**
+     * 最近一次 emit 的快照引用；父组件原样回传时（v-model 直通场景）
+     * syncModelValue 直接早退，消除「emit → 父 ref 更新 → deep watch 回写」的每按键双级联
+     */
+    let lastEmitted: SFormValues | undefined = undefined
+
     function emitValues() {
-      emit('update:modelValue', snapshotValues())
+      const snapshot = snapshotValues()
+      lastEmitted = snapshot
+      emit('update:modelValue', snapshot)
     }
 
     function setFieldValue(field: string, value: unknown) {
       setByPath(values, field, value)
+      // 与 setValues 同语义：程序化写值清掉该路径的过期校验消息
+      clearMessagesByPath(field)
       emitValues()
     }
 
     /**
      * 受控语义：外部 modelValue 为唯一真值源，变化时整体对齐进内部——
-     * 含删除外部已不存在的顶层 key，支持父组件整体重置 / 回填
+     * 含删除外部已不存在的顶层 key，支持父组件整体重置 / 回填；
+     * 父组件对值对象的修改必须整体替换引用（不可原地改 emit 快照）。
+     * v-model 直通回传的是深代理包裹的同一快照（toRaw 同引用），直接早退
+     * 断开「emit → 父 ref 更新 → deep watch 回写」的每按键回环
      */
     function syncModelValue(incoming: SFormValues | undefined) {
       if (!incoming) {
+        return
+      }
+      if (toRaw(incoming) === lastEmitted) {
         return
       }
       for (const key of Object.keys(values)) {
@@ -182,15 +207,123 @@ export default defineComponent({
 
     watch(getSchema, checkSchema, { immediate: true })
 
+    /* ---------------- schema 索引（字段条目 + dependencies 倒排） ---------------- */
+
+    const schemaIndex = computed(() => {
+      const items = new Map<string, SFormSchemaItem>()
+      const dependents = new Map<string, Set<string>>()
+      function walk(nodes: SFormSchemaNode[]): void {
+        for (const node of nodes) {
+          if (isGroupSchemaNode(node)) {
+            walk(node.group.children)
+            continue
+          }
+          items.set(node.field, node)
+          for (const upstream of node.dependencies ?? []) {
+            let dependentSet = dependents.get(upstream)
+            if (!dependentSet) {
+              dependentSet = new Set()
+              dependents.set(upstream, dependentSet)
+            }
+            dependentSet.add(node.field)
+          }
+        }
+      }
+      walk(props.schema)
+      return { dependents, items }
+    })
+
+    /* ---------------- 表单状态层 ---------------- */
+
+    const stateStore = createSFormStateStore({
+      adapter,
+      getDependents(field) {
+        const dependentSet = schemaIndex.value.dependents.get(field)
+        if (!dependentSet) {
+          return []
+        }
+        return [...dependentSet]
+      },
+      getFields() {
+        return [...schemaIndex.value.items.keys()]
+      },
+      getItem(field) {
+        return schemaIndex.value.items.get(field)
+      },
+      getValue(field) {
+        return getByPath(values, field)
+      },
+      getValues() {
+        return values
+      },
+      isHidden(field) {
+        const item = schemaIndex.value.items.get(field)
+        if (!item) {
+          return true
+        }
+        return resolveHidden(item)
+      },
+    })
+
+    // 卸载后停止调度与在途校验，避免异步校验器继续写状态 / 触发副作用
+    onUnmounted(() => {
+      stateStore.dispose()
+    })
+
+    /**
+     * 程序化写值（antd setFieldsValue 语义）：不触发校验、不置 touched，
+     * 但清除所写字段路径（含子路径）的校验消息
+     */
+    function clearMessagesByPath(path: string): void {
+      for (const field of Object.keys(stateStore.fieldStates)) {
+        if (field === path || field.startsWith(`${path}.`)) {
+          clearSingleFieldMessages(field)
+        }
+      }
+    }
+
+    function clearSingleFieldMessages(field: string): void {
+      stateStore.setFieldState(field, {
+        errorMessages: [],
+        warningMessages: [],
+      })
+    }
+
     /* ---------------- 显隐（字段与分组统一按 id） ---------------- */
 
     function resolveHidden(node: SFormSchemaNode): boolean {
       const { hidden } = node
       if (typeof hidden === 'function') {
-        return !!hidden({ values })
+        return hidden({ values })
       }
       return !!hidden
     }
+
+    /* ---------------- 表单级状态（一等 disabled / readonly） ---------------- */
+
+    const formDisabled = computed(() => {
+      if (props.disabled !== undefined) {
+        return props.disabled
+      }
+      const fromFormProps = props.formProps.disabled
+      return Boolean(fromFormProps)
+    })
+
+    const formReadonly = computed(() => {
+      if (props.readonly !== undefined) {
+        return props.readonly
+      }
+      const fromFormProps = props.formProps.readonly
+      return Boolean(fromFormProps)
+    })
+
+    const showMessage = computed(() => {
+      const pinned = props.formProps.showErrorMessage
+      if (typeof pinned === 'boolean') {
+        return pinned
+      }
+      return true
+    })
 
     /* ---------------- 布局（递归：分组即嵌套布局实例） ---------------- */
 
@@ -301,37 +434,49 @@ export default defineComponent({
       }
     }
 
-    async function validate(): Promise<SFormValidateResult> {
+    /**
+     * 定位第一个含错误消息的字段（validate / submit 失败时自动触发）
+     */
+    function revealFirstErrorField(result: SFormValidateResult): void {
+      for (const [field, messages] of Object.entries(result.fields)) {
+        if (messages.errorMessages.length > 0) {
+          revealField(field)
+          return
+        }
+      }
+    }
+
+    async function validate(
+      options?: SFormValidateOptions,
+    ): Promise<SFormValidateResult> {
       if (!formRef.value) {
         reportError(
           'validate() 调用时表单尚未挂载，本次校验被跳过（请检查表单的渲染条件与调用时序）',
         )
-        return true
+        return { fields: {}, valid: true }
       }
-      const result = await adapter.validate(formRef.value)
-      if (result !== true) {
-        const field = adapter.getFirstErrorField(result)
-        if (field) {
-          revealField(field)
-        }
+      const result = await stateStore.validateFields(options)
+      if (!result.valid) {
+        revealFirstErrorField(result)
       }
       return result
     }
 
     async function submit(): Promise<SFormValues> {
       const result = await validate()
-      if (result === true) {
-        const snapshot = snapshotValues()
-        emit('submit', snapshot)
-        return snapshot
+      if (!result.valid) {
+        return Promise.reject(result)
       }
-      return Promise.reject(result)
+      const snapshot = snapshotValues()
+      emit('submit', snapshot)
+      return snapshot
     }
 
     function reset(): void {
       for (const key of Object.keys(values)) delete values[key]
       applyDefaults()
       emitValues()
+      stateStore.resetStates()
       if (formRef.value) {
         adapter.clearValidate(formRef.value)
       }
@@ -344,11 +489,13 @@ export default defineComponent({
     function setValues(partial: SFormValues): void {
       for (const [key, value] of Object.entries(partial)) {
         setByPath(values, key, value)
+        clearMessagesByPath(key)
       }
       emitValues()
     }
 
     function clearFormValidate(fields?: string[]) {
+      stateStore.clearFieldStates(fields)
       if (formRef.value) {
         adapter.clearValidate(formRef.value, fields)
       }
@@ -374,7 +521,20 @@ export default defineComponent({
         // adapter 内含组件定义，标记 raw 避免被深度代理
         adapter: markRaw(adapter),
         collectFieldRef,
+        disabled: formDisabled,
+        fieldStates: stateStore.fieldStates,
+        markFieldBlur: stateStore.markFieldBlur,
+        markFieldInput: stateStore.markFieldInput,
+        readonly: formReadonly,
+        requiredMarkPinned: computed(() => {
+          const pinned = props.formProps.requiredMark
+          if (typeof pinned === 'boolean') {
+            return pinned
+          }
+          return undefined
+        }),
         setFieldValue,
+        showMessage,
         slots,
         values,
       }),
@@ -382,19 +542,47 @@ export default defineComponent({
 
     expose({
       clearValidate: clearFormValidate,
+      getFieldError(field: string): string[] {
+        return [...stateStore.getFieldState(field).errorMessages]
+      },
       getFieldRef,
+      getFieldsError(fields?: string[]): Record<string, string[]> {
+        const targetFields =
+          fields ?? Object.keys(stateStore.fieldStates)
+        const errorMap: Record<string, string[]> = {}
+        for (const field of targetFields) {
+          const errors = stateStore.getFieldState(field).errorMessages
+          if (errors.length > 0) {
+            errorMap[field] = [...errors]
+          }
+        }
+        return errorMap
+      },
+      getFieldState: stateStore.getFieldState,
+      getFieldWarnings(field: string): string[] {
+        return [...stateStore.getFieldState(field).warningMessages]
+      },
       getValues,
+      isFieldsTouched: stateStore.isFieldsTouched,
+      isFieldTouched: stateStore.isFieldTouched,
       reset,
       revealField,
+      setFieldState: stateStore.setFieldState,
       setFieldValue,
       setValues,
       submit,
       validate,
+      validateFields: validate,
     })
 
     return () => {
       const { component: LayoutComponent, params: layoutParams } =
         rootLayout.value
+      const mergedFormProps = {
+        ...props.formProps,
+        disabled: formDisabled.value,
+        readonly: formReadonly.value,
+      }
       const layoutVNode = LayoutComponent
         ? h(LayoutComponent, {
             items: layoutItems.value,
@@ -406,7 +594,10 @@ export default defineComponent({
         : null
       return h(
         adapter.form,
-        { ref: formRef, ...adapter.formBindings(values, props.formProps) },
+        {
+          ref: formRef,
+          ...adapter.formBindings(values, mergedFormProps),
+        },
         { default: () => [layoutVNode, slots.default?.()] },
       )
     }

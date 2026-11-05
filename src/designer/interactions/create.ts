@@ -4,7 +4,9 @@
  * 拖拽期间使用 store.draftElement 实时预览，结束时 commitDraft 转正。
  *
  * 点驱动元素（ElementDefinition.pointBased）走「起点 → 终点」两段式：
- * 拖拽直接定义端点（Shift 约束 45° 倍数方向），单击生成默认长度的水平线。
+ * 拖拽直接定义端点，单击生成默认长度的水平线。
+ * 接近水平 / 竖直的拖动按 4px 容差精确取齐（与单击创建的水平线一致，
+ * 避免手抖产生 1mm 级倾斜）；Shift 仍为精确 45° 倍数约束。
  */
 
 import type { Point } from '@/core/geometry'
@@ -13,11 +15,17 @@ import type { PageNode } from '@/core/types'
 
 import { createElement } from '@/core/document-model'
 import { elementRegistry } from '@/core/element-registry'
-import { constrainPointToAngle, pointsNodePatch } from '@/core/geometry'
+import {
+  alignPointToAxis,
+  constrainPointToAngle,
+  pointsNodePatch,
+} from '@/core/geometry'
 import { startPointerDrag } from '@/core/pointer-drag'
 import { clamp, round } from '@/core/units'
 import { contentMmFromClient } from '@/designer/services/stage-service'
 import { useEditorStore } from '@/designer/stores/editor-store'
+
+import { snapThresholdMm } from './snap'
 
 export function beginCreateDrag(
   event: PointerEvent,
@@ -76,6 +84,9 @@ export function beginCreateDrag(
         }
         if (event.shiftKey) {
           end = constrainPointToAngle(startPoint, end, 45)
+        } else {
+          // 无 Shift 时按容差吸附水平 / 竖直意图，保证横向拖动生成与单击创建一致的水平线
+          end = alignPointToAxis(startPoint, end, snapThresholdMm(zoom))
         }
         applyPointDraft(pointCapability.createPoints(startPoint, end))
       },

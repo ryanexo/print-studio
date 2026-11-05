@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { DropdownOption } from 'tdesign-vue-next'
 import type { PropType } from 'vue'
 
