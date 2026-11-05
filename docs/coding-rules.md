@@ -33,6 +33,7 @@
    - 业务逻辑、功能函数及回调处理函数必须使用 `function`。
 2. 文件区块顺序必须为 `<script>` `<template>` `<style>`
 3. `<script>` 代码布局必须按顺序排列： `let/const` > `function` > `provide` > `watch` > `生命周期函数`
+4. 项目已配置按需自动导入，使用 TDesign 组件时，请使用 `<t-*>` 的格式，无需 import。
 
 ## 界面文案与国际化
 

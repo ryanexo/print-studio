@@ -175,7 +175,7 @@ onMounted(function () {
         </error-boundary>
         <!-- 面板宽度拖拽手柄：拖动调宽，双击复位 -->
         <div
-          class="group absolute inset-y-0 left-0 z-20 flex w-1.5 cursor-col-resize items-center justify-center"
+          class="group absolute inset-y-0 left-0 z-panel-handle flex w-1.5 cursor-col-resize items-center justify-center"
           :title="trans('designer.designerShell.resizePanelTitle')"
           @pointerdown="onPanelResizeDown"
           @dblclick="store.ui.setRightPanelWidth(264)"

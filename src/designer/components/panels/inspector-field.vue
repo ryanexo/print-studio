@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
+import type { SFormValues } from '@/components/s-form'
 import type { Point } from '@/core/geometry'
 import type { ElementNode, InspectorField } from '@/core/types'
 
@@ -21,13 +22,10 @@ import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
 import BindingPicker from '../binding/binding-picker.vue'
-import FieldBoolean from '../fields/field-boolean.vue'
-import FieldColor from '../fields/field-color.vue'
-import FieldImage from '../fields/field-image.vue'
-import FieldNumber from '../fields/field-number.vue'
-import FieldSelect from '../fields/field-select.vue'
-import FieldString from '../fields/field-string.vue'
 import FieldTable from '../fields/field-table.vue'
+import DesignerField from '../forms/designer-field.vue'
+import DesignerForm from '../forms/designer-form.vue'
+import { createInspectorSchema } from '../forms/inspector-schema'
 
 const props = defineProps<{
   field: InspectorField
@@ -86,6 +84,67 @@ const contentFieldValue = computed(function () {
   return typeof value === 'string' ? value : ''
 })
 
+const TRANSFORM_KEYS = new Set([
+  'height',
+  'name',
+  'opacity',
+  'rotation',
+  'width',
+  'x',
+  'y',
+])
+
+const boundValue = computed<unknown>({
+  get() {
+    const node = props.node
+    if (TRANSFORM_KEYS.has(props.field.key)) {
+      if (isPointNode(node)) {
+        // 点驱动元素：宽度字段读线长、旋转字段读首末点方向角
+        //（节点上的 width 是包围盒派生值、rotation 恒为 0，直接读会失真）
+        if (props.field.key === 'width') {
+          return round(pointsSpanLength(node.points))
+        }
+        if (props.field.key === 'rotation') {
+          return round(pointsDirectionDeg(node.points))
+        }
+      }
+      return node[props.field.key as keyof ElementNode]
+    }
+    return node.props[props.field.key]
+  },
+  set(value) {
+    if (TRANSFORM_KEYS.has(props.field.key)) {
+      if (typeof value === 'number') {
+        applyTransformValue(props.field.key, value)
+        return
+      }
+      store.element.update(
+        props.node.id,
+        { [props.field.key]: value },
+        { transient: true },
+      )
+      return
+    }
+    store.element.updateProps(
+      props.node.id,
+      { [props.field.key]: value },
+      { transient: true },
+    )
+  },
+})
+const fieldValues = computed<SFormValues>({
+  get() {
+    return { value: boundValue.value }
+  },
+  set(values) {
+    boundValue.value = values.value
+  },
+})
+
+const schema = computed(function () {
+  return createInspectorSchema(props.field, commit)
+})
+
 /** 应用绑定：结构化写 bindings.rows；内容类属性按「追加 / 替换」写入 {{ 路径 }} 表达式 */
 function applyBinding(
   path: string,
@@ -133,15 +192,6 @@ function applyBinding(
  * 点驱动元素（node.points）：x/y/width/height 是顶点的派生包围盒，
  * 数值编辑统一经 writePoints 同步顶点，保持几何不变式。
  */
-const TRANSFORM_KEYS = new Set([
-  'height',
-  'name',
-  'opacity',
-  'rotation',
-  'width',
-  'x',
-  'y',
-])
 
 /** 点驱动元素统一写回：points 与派生包围盒、rotation 一起更新 */
 function writePoints(points: Point[]): void {
@@ -206,137 +256,47 @@ function applyTransformValue(key: string, value: number): void {
   store.element.update(node.id, { [key]: value }, { transient: true })
 }
 
-/**
- * 属性面板是 Schema 驱动的：字段类型在编译期未知，绑定值以 any 中转，
- * 由各字段组件的 defineModel 声明承接具体类型。
- */
-const boundValue = computed<any>({
-  get() {
-    const node = props.node
-    if (TRANSFORM_KEYS.has(props.field.key)) {
-      if (isPointNode(node)) {
-        // 点驱动元素：宽度字段读线长、旋转字段读首末点方向角
-        //（节点上的 width 是包围盒派生值、rotation 恒为 0，直接读会失真）
-        if (props.field.key === 'width') {
-          return round(pointsSpanLength(node.points))
-        }
-        if (props.field.key === 'rotation') {
-          return round(pointsDirectionDeg(node.points))
-        }
-      }
-      return node[props.field.key as keyof ElementNode]
-    }
-    return node.props[props.field.key]
-  },
-  set(value) {
-    if (TRANSFORM_KEYS.has(props.field.key)) {
-      if (typeof value === 'number') {
-        applyTransformValue(props.field.key, value)
-        return
-      }
-      store.element.update(
-        props.node.id,
-        { [props.field.key]: value },
-        { transient: true },
-      )
-      return
-    }
-    store.element.updateProps(
-      props.node.id,
-      { [props.field.key]: value },
-      { transient: true },
-    )
-  },
-})
+function commit(): void {
+  emit('commit')
+}
 </script>
 
 <template>
-  <div v-if="fieldVisible" class="flex items-start gap-2 py-0.5">
-    <label
-      class="w-[68px] shrink-0 pt-1 text-right text-[11px] leading-5 text-ink-dim"
-    >
-      {{ field.label }}
-    </label>
-    <div class="flex min-w-0 flex-1 items-start gap-1">
-      <div class="min-w-0 flex-1">
-        <field-number
-          v-if="field.type === 'number'"
-          v-model="boundValue"
-          :min="field.min"
-          :max="field.max"
-          :step="field.step"
-          :unit="field.unit"
-          @commit="$emit('commit')"
-        />
-        <field-string
-          v-else-if="field.type === 'string'"
-          v-model="boundValue"
-          :placeholder="field.placeholder"
-          @commit="$emit('commit')"
-        />
-        <field-string
-          v-else-if="field.type === 'textarea'"
-          v-model="boundValue"
-          multiline
-          :rows="3"
-          :placeholder="field.placeholder"
-          @commit="$emit('commit')"
-        />
-        <field-select
-          v-else-if="field.type === 'select'"
-          v-model="boundValue"
-          :options="field.options ?? []"
-          @commit="$emit('commit')"
-        />
-        <field-color
-          v-else-if="field.type === 'color'"
-          v-model="boundValue"
-          allow-none
-          @commit="$emit('commit')"
-        />
-        <field-boolean
-          v-else-if="field.type === 'boolean'"
-          v-model="boundValue"
-          @commit="$emit('commit')"
-        />
-        <field-image
-          v-else-if="field.type === 'image'"
-          v-model="boundValue"
-          @commit="$emit('commit')"
-        />
-        <field-table
-          v-else-if="field.type === 'table'"
-          :props-object="node.props"
-          :table-mode="field.tableMode ?? 'rows'"
-          :rows-bound="Boolean(node.bindings?.rows)"
-          @update:props-object="updateTableProps"
-          @commit="$emit('commit')"
-        />
-        <p
-          v-if="isBound && currentBindingPath"
-          class="mt-0.5 truncate font-mono text-[10px] leading-4 text-accent/90"
-          :title="currentBindingPath"
-        >
-          {{
-            field.type === 'table' && (field.tableMode ?? 'rows') === 'rows'
-              ? trans('designer.inspectorField.rowBindingHint', {
-                  bindingPath: currentBindingPath,
-                })
-              : currentBindingPath
-          }}
-        </p>
-        <p
-          v-if="field.help"
-          class="mt-0.5 text-[10px] leading-4 text-ink-dim/70"
-        >
-          {{ field.help }}
-        </p>
-      </div>
-      <button
-        v-if="field.bindable"
-        type="button"
-        class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-sm hover:bg-panel-3"
-        :class="isBound ? 'text-accent' : 'text-ink-dim hover:text-ink'"
+  <designer-field
+    v-if="fieldVisible"
+    :label="field.label"
+    :help="field.help"
+    :stacked="field.type === 'table'"
+  >
+    <field-table
+      v-if="field.type === 'table'"
+      :props-object="node.props"
+      :table-mode="field.tableMode ?? 'rows'"
+      :rows-bound="Boolean(node.bindings?.rows)"
+      @update:props-object="updateTableProps"
+      @commit="commit"
+    />
+    <designer-form
+      v-else
+      v-model="fieldValues"
+      :schema="schema"
+      :form-props="{ labelWidth: 0 }"
+    />
+    <p v-if="isBound && currentBindingPath" class="designer-field__hint">
+      {{
+        field.type === 'table' && (field.tableMode ?? 'rows') === 'rows'
+          ? trans('designer.inspectorField.rowBindingHint', {
+              bindingPath: currentBindingPath,
+            })
+          : currentBindingPath
+      }}
+    </p>
+    <template v-if="field.bindable" #actions>
+      <t-button
+        variant="text"
+        shape="square"
+        :theme="isBound ? 'primary' : 'default'"
+        :aria-label="trans('designer.inspectorField.bindFieldTitle')"
         :title="
           isBound
             ? trans('designer.inspectorField.boundFieldTitle', {
@@ -347,9 +307,9 @@ const boundValue = computed<any>({
         @click="pickerOpen = true"
       >
         <icon name="link" class="h-3.5 w-3.5" />
-      </button>
-    </div>
-  </div>
+      </t-button>
+    </template>
+  </designer-field>
 
   <binding-picker
     v-if="pickerOpen"

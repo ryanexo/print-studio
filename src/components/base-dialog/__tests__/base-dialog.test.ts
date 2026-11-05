@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { flushPromises, mount } from '@vue/test-utils'
+import { config, flushPromises, mount } from '@vue/test-utils'
 import { Dialog } from 'tdesign-vue-next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { h } from 'vue'
+import { h, reactive } from 'vue'
+
+import { ZIndexKey } from '@/composables/use-z-index'
+import { createZIndexState, ZIndexManager } from '@/core/z-index'
 
 import type { BaseDialogProps } from '../types'
 
@@ -11,6 +14,10 @@ import { BaseDialog } from '../index'
 const disposers: (() => void)[] = []
 
 beforeEach(() => {
+  config.global.provide = {
+    ...config.global.provide,
+    [ZIndexKey]: new ZIndexManager(reactive(createZIndexState())),
+  }
   vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([
     new DOMRect(0, 0, 100, 24),
   ] as unknown as DOMRectList)
@@ -64,7 +71,7 @@ describe('BaseDialog', () => {
       placement: 'center',
       preventScrollThrough: true,
       visible: true,
-      zIndex: 2500,
+      zIndex: 2001,
     })
     expect(
       document.body.querySelector('style[data-id^="td_dialog"]'),
@@ -219,7 +226,10 @@ describe('BaseDialog', () => {
     const parentAction =
       document.querySelector<HTMLButtonElement>('.content-action')
     parentAction?.focus()
-    const child = await mountDialog({ title: 'Nested', zIndex: 2600 })
+    const child = await mountDialog({ title: 'Nested' })
+    expect(child.findComponent(Dialog).props('zIndex')).toBeGreaterThan(
+      parent.findComponent(Dialog).props('zIndex') ?? 0,
+    )
 
     document.activeElement?.dispatchEvent(
       new KeyboardEvent('keydown', {

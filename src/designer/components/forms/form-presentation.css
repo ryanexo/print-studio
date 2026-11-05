@@ -1,0 +1,94 @@
+.designer-form,
+.designer-field {
+  --designer-field-gap: 8px;
+  --designer-field-height: var(--td-comp-size-m);
+  min-width: 0;
+  width: 100%;
+}
+
+.designer-form .t-form__item,
+.designer-field.t-form__item {
+  display: flow-root;
+  margin-bottom: var(--designer-field-gap);
+  margin-right: 0;
+}
+
+.designer-form .t-form__label,
+.designer-field > .t-form__label {
+  padding-right: 8px;
+  color: var(--color-ink-dim);
+  font-size: 12px;
+  line-height: 18px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.designer-form .t-form__controls,
+.designer-field > .t-form__controls {
+  min-width: 0;
+  line-height: var(--designer-field-height);
+}
+
+.designer-form .t-form__controls-content,
+.designer-field > .t-form__controls > .t-form__controls-content {
+  min-width: 0;
+  min-height: var(--designer-field-height);
+}
+
+.designer-form .t-input-number,
+.designer-form .t-select__wrap,
+.designer-field .t-input-number,
+.designer-field .t-select__wrap {
+  width: 100%;
+  min-width: 0;
+}
+
+.designer-form .t-input__help,
+.designer-field .t-input__help,
+.designer-form .t-input__extra,
+.designer-field .t-input__extra {
+  font-size: 11px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.designer-form .t-input__extra,
+.designer-field .t-input__extra {
+  position: static;
+  white-space: normal;
+  overflow: visible;
+}
+
+.designer-field__body {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.designer-field__control {
+  flex: 1;
+  min-width: 0;
+}
+
+.designer-field__control > .designer-form .t-form__item {
+  margin-bottom: 0;
+}
+
+.designer-field__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--designer-field-height);
+}
+
+.designer-field__hint {
+  margin-top: 4px;
+  color: var(--color-accent);
+  font-size: 11px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}

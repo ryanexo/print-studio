@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import type { SFormSchema, SFormValues } from '@/components/s-form'
+
 import { useEditorContext } from '@/designer/context/editor-context'
 import { findToolById } from '@/designer/tools'
 import { trans } from '@/locales/runtime'
@@ -8,6 +10,7 @@ import { trans } from '@/locales/runtime'
 import AlignGrid from '../../ui/align-grid.vue'
 import IconButton from '../../ui/icon-button.vue'
 import Icon from '../../ui/icon.vue'
+import DesignerForm from '../forms/designer-form.vue'
 import CheckToggle from './check-toggle.vue'
 
 const store = useEditorContext().store()
@@ -33,7 +36,29 @@ const snapToGuides = settingModel('snapToGuides')
 const snapToElements = settingModel('snapToElements')
 const guidesLocked = settingModel('guidesLocked')
 const previewWithData = settingModel('previewWithData')
-const gridSize = settingModel('gridSize')
+const gridValues = computed<SFormValues>({
+  get() {
+    return { gridSize: store.view.settings.gridSize }
+  },
+  set(values) {
+    store.view.updateSettings({ gridSize: Number(values.gridSize) || 1 })
+  },
+})
+const gridSchema = computed<SFormSchema>(function () {
+  return [
+    {
+      field: 'gridSize',
+      label: trans('designer.optionsBar.gridLabel'),
+      props: {
+        max: 50,
+        min: 1,
+        suffix: trans('designer.optionsBar.distanceUnit'),
+        theme: 'normal',
+      },
+      type: 'inputNumber',
+    },
+  ]
+})
 
 const activeTool = computed(function () {
   return findToolById(store.view.activeTool)
@@ -46,7 +71,7 @@ const activeTool = computed(function () {
     class="flex h-10 shrink-0 flex-nowrap items-center border-b border-edge bg-panel pl-3 pr-2"
   >
     <div
-      class="flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-hidden whitespace-nowrap"
+      class="flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto whitespace-nowrap"
     >
       <template v-if="activeTool?.kind === 'select'">
         <span class="shrink-0 text-[11px] text-ink-dim">
@@ -90,19 +115,12 @@ const activeTool = computed(function () {
           {{ trans('designer.optionsBar.dataPreviewHint') }}
         </span>
         <div class="h-5 w-px shrink-0 bg-edge"></div>
-        <label
-          class="flex shrink-0 items-center gap-1 text-[11px] text-ink-dim"
-        >
-          {{ trans('designer.optionsBar.gridLabel') }}
-          <input
-            v-model.number="gridSize"
-            type="number"
-            :min="1"
-            :max="50"
-            class="w-12 rounded-sm border border-edge bg-panel-3 px-1 py-0.5 text-ink outline-none focus:border-accent"
-          />
-          {{ trans('designer.optionsBar.distanceUnit') }}
-        </label>
+        <designer-form
+          v-model="gridValues"
+          class="!w-36 shrink-0"
+          :schema="gridSchema"
+          :form-props="{ labelWidth: 36 }"
+        />
       </template>
 
       <template v-else-if="activeTool?.kind === 'hand'">
@@ -123,40 +141,19 @@ const activeTool = computed(function () {
       </template>
     </div>
 
-    <button
-      class="option-btn ml-2 shrink-0"
-      :class="{ 'opacity-40': !store.history.canUndo }"
-      :title="trans('designer.optionsBar.undoTitle')"
+    <icon-button
+      icon="undo"
+      class="ml-2 shrink-0"
+      :label="trans('designer.optionsBar.undoTitle')"
       :disabled="!store.history.canUndo"
       @click="execute('edit.undo')"
-    >
-      <icon name="undo" class="h-4 w-4" />
-    </button>
-    <button
-      class="option-btn shrink-0"
-      :class="{ 'opacity-40': !store.history.canRedo }"
-      :title="trans('designer.optionsBar.redoTitle')"
+    />
+    <icon-button
+      icon="redo"
+      class="shrink-0"
+      :label="trans('designer.optionsBar.redoTitle')"
       :disabled="!store.history.canRedo"
       @click="execute('edit.redo')"
-    >
-      <icon name="redo" class="h-4 w-4" />
-    </button>
+    />
   </div>
 </template>
-
-<style scoped>
-.option-btn {
-  display: flex;
-  height: 26px;
-  width: 26px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  color: var(--color-ink-dim);
-}
-
-.option-btn:hover:not(:disabled) {
-  background: var(--color-panel-3);
-  color: var(--color-ink);
-}
-</style>

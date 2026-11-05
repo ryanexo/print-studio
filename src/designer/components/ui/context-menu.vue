@@ -4,16 +4,18 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { MenuItemAction } from '@/designer/ui/menu-types'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
+import { useZIndex } from '@/composables/use-z-index'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
 
 const store = useEditorContext().store()
+const { isTop, zIndex } = useZIndex(() => store.ui.contextMenu.open)
 const VIEWPORT_MARGIN = 8
 const menuRef = ref<HTMLElement | null>(null)
 useKeyboardShortcuts([{ run: store.ui.closeContextMenu, shortcut: 'Escape' }], {
-  enabled: () => store.ui.contextMenu.open,
+  enabled: () => store.ui.contextMenu.open && isTop.value,
   target: () => document,
 })
 
@@ -65,8 +67,8 @@ onBeforeUnmount(function () {
     <div
       v-if="store.ui.contextMenu.open"
       ref="menuRef"
-      class="fixed z-[1000] min-w-[180px] rounded-[3px] border border-edge bg-panel-2 py-1 shadow-2xl"
-      :style="{ left: `${position.x}px`, top: `${position.y}px` }"
+      class="fixed min-w-[180px] rounded-[3px] border border-edge bg-panel-2 py-1 shadow-2xl"
+      :style="{ left: `${position.x}px`, top: `${position.y}px`, zIndex }"
       @pointerdown.stop
       @contextmenu.prevent
     >

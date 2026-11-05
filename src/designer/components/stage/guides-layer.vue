@@ -104,7 +104,7 @@ function lineStyle(guide: Guide): Record<string, string> {
 <template>
   <div
     v-if="store.view.settings.showGuides"
-    class="pointer-events-none absolute inset-0 z-[850] overflow-hidden"
+    class="pointer-events-none absolute inset-0 z-canvas-guide overflow-hidden"
   >
     <div
       v-for="guide in page.guides"

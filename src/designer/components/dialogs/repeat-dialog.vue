@@ -10,12 +10,12 @@ import type { RepeatGroup } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
-import { SForm } from '@/components/s-form'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
 import BindingPicker from '../binding/binding-picker.vue'
+import DesignerForm from '../forms/designer-form.vue'
 
 const store = useEditorContext().store()
 const pickerOpen = ref(false)
@@ -37,14 +37,6 @@ const meta = ref<{ elementIds: string[]; id: null | string }>({
   elementIds: [],
   id: null,
 })
-
-const formProps = {
-  colon: false,
-  labelAlign: 'right' as const,
-  labelWidth: 76,
-  requiredMark: false,
-  showErrorMessage: false,
-}
 
 const DIRECTION_OPTIONS = computed(function () {
   return [
@@ -309,7 +301,7 @@ function close(): void {
 
     <!-- 表单区：s-form schema 驱动；collectionPicker 为设计器扩展控件（插件注册） -->
     <div v-if="ready" class="flex flex-col gap-2.5">
-      <s-form v-model="values" :schema="schema" :form-props="formProps" />
+      <designer-form v-model="values" :schema="schema" />
 
       <p class="text-[10px] text-ink-dim">
         {{

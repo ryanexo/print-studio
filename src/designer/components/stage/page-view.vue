@@ -307,7 +307,7 @@ function imageSizeAspect(dataUrl: string): Promise<number> {
     </div>
 
     <div
-      class="page-surface absolute inset-0 overflow-hidden shadow-[0_2px_18px_rgba(0,0,0,0.45)]"
+      class="page-surface absolute inset-0 isolate overflow-hidden shadow-[0_2px_18px_rgba(0,0,0,0.45)]"
       :class="{
         'outline outline-1 outline-accent': store.page.activeId === page.id,
       }"
@@ -323,14 +323,16 @@ function imageSizeAspect(dataUrl: string): Promise<number> {
         :style="gridStyle"
       ></div>
 
-      <element-renderer
-        v-for="(node, index) in displayElements"
-        :key="node.id"
-        :node="node"
-        :index="index"
-        :page="page"
-        :px-per-mm="pxPerMm"
-      />
+      <div class="absolute inset-0 isolate z-canvas-content">
+        <element-renderer
+          v-for="(node, index) in displayElements"
+          :key="node.id"
+          :node="node"
+          :index="index"
+          :page="page"
+          :px-per-mm="pxPerMm"
+        />
+      </div>
 
       <element-renderer
         v-if="draftHere"
@@ -349,7 +351,7 @@ function imageSizeAspect(dataUrl: string): Promise<number> {
         <div
           v-for="(x, index) in snapLinesHere.v"
           :key="`v-${index}`"
-          class="pointer-events-none absolute z-[999]"
+          class="pointer-events-none absolute z-canvas-snap"
           :style="{
             left: `${x * pxPerMm}px`,
             top: 0,
@@ -361,7 +363,7 @@ function imageSizeAspect(dataUrl: string): Promise<number> {
         <div
           v-for="(y, index) in snapLinesHere.h"
           :key="`h-${index}`"
-          class="pointer-events-none absolute z-[999]"
+          class="pointer-events-none absolute z-canvas-snap"
           :style="{
             top: `${y * pxPerMm}px`,
             left: 0,
@@ -374,7 +376,7 @@ function imageSizeAspect(dataUrl: string): Promise<number> {
 
       <div
         v-if="marqueeHere"
-        class="pointer-events-none absolute z-[998] border border-accent bg-accent/10"
+        class="pointer-events-none absolute z-canvas-marquee border border-accent bg-accent/10"
         :style="{
           left: `${marqueeHere.rect.x * pxPerMm}px`,
           top: `${marqueeHere.rect.y * pxPerMm}px`,

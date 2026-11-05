@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 
+import type { SFormSchema, SFormValues } from '@/components/s-form'
 import type { ElementNode } from '@/core/types'
 
 import { elementRegistry } from '@/core/element-registry'
@@ -11,10 +12,27 @@ import AlignGrid from '../../ui/align-grid.vue'
 import IconButton from '../../ui/icon-button.vue'
 import Icon from '../../ui/icon.vue'
 import SectionTitle from '../../ui/section-title.vue'
+import DesignerForm from '../forms/designer-form.vue'
 import InspectorFieldPanel from './inspector-field.vue'
 import { transformFieldsFor } from './transform-fields'
 
 const store = useEditorContext().store()
+
+const nameValues = ref<SFormValues>({ name: '' })
+const nameSchema = computed<SFormSchema>(function () {
+  return [
+    {
+      field: 'name',
+      label: trans('designer.controlPanel.nameLabel'),
+      props: {
+        onBlur: function () {
+          store.document.rename(String(nameValues.value.name ?? ''))
+        },
+      },
+      type: 'input',
+    },
+  ]
+})
 
 function round(value: number): number {
   return Math.round(value * 100) / 100
@@ -44,6 +62,15 @@ const inspectorGroup = computed(function () {
     ? (store.repeatGroup.findByElement(firstSelected.value.id) ?? null)
     : null
 })
+watch(
+  function () {
+    return store.document.data.name
+  },
+  function (name) {
+    nameValues.value = { name }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -54,19 +81,7 @@ const inspectorGroup = computed(function () {
     <template v-if="!firstSelected">
       <section-title :title="trans('designer.controlPanel.documentSection')" />
       <div class="px-3 pb-3">
-        <div class="flex items-center gap-2 py-0.5">
-          <label class="w-[68px] shrink-0 text-right text-[11px] text-ink-dim">
-            {{ trans('designer.controlPanel.nameLabel') }}
-          </label>
-          <input
-            :value="store.document.data.name"
-            type="text"
-            class="w-full rounded-sm border border-edge bg-panel-3 px-1.5 py-1 text-ink outline-none focus:border-accent"
-            @change="
-              store.document.rename(($event.target as HTMLInputElement).value)
-            "
-          />
-        </div>
+        <designer-form v-model="nameValues" :schema="nameSchema" />
         <div class="flex items-center gap-2 py-0.5 text-[11px]">
           <label class="w-[68px] shrink-0 text-right text-ink-dim">
             {{ trans('designer.controlPanel.pagesLabel') }}

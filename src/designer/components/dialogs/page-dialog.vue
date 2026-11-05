@@ -9,10 +9,11 @@ import type { SFormSchema, SFormValues } from '@/components/s-form'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
-import { SForm } from '@/components/s-form'
 import { PAGE_PRESETS } from '@/core/types'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
+
+import DesignerForm from '../forms/designer-form.vue'
 
 const store = useEditorContext().store()
 
@@ -27,14 +28,6 @@ const values = ref<SFormValues>({
   preset: '',
   width: 210,
 })
-
-const formProps = {
-  colon: false,
-  labelAlign: 'right' as const,
-  labelWidth: 56,
-  requiredMark: false,
-  showErrorMessage: false,
-}
 
 function toCombo(width: unknown, height: unknown): string {
   return `${Number(width) || 0}x${Number(height) || 0}`
@@ -223,7 +216,7 @@ function apply(): void {
     :width="320"
     @close="store.ui.closeDialog()"
   >
-    <s-form v-model="values" :schema="schema" :form-props="formProps" />
+    <designer-form v-model="values" :schema="schema" />
     <template #footer>
       <button-group :actions="footerActions" @click="onFooterClick" />
     </template>

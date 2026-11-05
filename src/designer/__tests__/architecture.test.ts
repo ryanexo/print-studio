@@ -11,6 +11,7 @@ import FieldTable from '../components/fields/field-table.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
 import { getEditorContext } from '../context/editor-context'
 import { bindStoreEvents } from '../events/store-event-bindings'
+import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
 
 const ctx = getEditorContext()
 const disposers: (() => void)[] = []
@@ -18,6 +19,7 @@ const disposers: (() => void)[] = []
 beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
+  ctx.plugins.use(tdesignFormsPlugin)
 })
 
 afterEach(() => {
@@ -85,6 +87,7 @@ describe('editor architecture', () => {
     disposers.push(() => wrapper.unmount())
 
     await wrapper.find('input').setValue('Changed')
+    await wrapper.find('input').trigger('blur')
 
     expect(propsObject.columns[0].title).toBe('Original')
     const emitted = wrapper.emitted('update:propsObject')

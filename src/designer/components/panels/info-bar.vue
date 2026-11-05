@@ -6,6 +6,8 @@ import { clamp } from '@/core/units'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+import FieldSelect from '../fields/field-select.vue'
+
 defineEmits<{
   fit: []
 }>()
@@ -147,17 +149,21 @@ function zoomOut(): void {
       <span class="text-ink-dim/70">
         {{ trans('designer.infoBar.pageLayoutLabel') }}
       </span>
-      <select v-model="pageLayoutMode" class="layout-select">
-        <option value="vertical">
-          {{ trans('designer.infoBar.verticalLayoutOption') }}
-        </option>
-        <option value="horizontal">
-          {{ trans('designer.infoBar.horizontalLayoutOption') }}
-        </option>
-        <option value="grid">
-          {{ trans('designer.infoBar.gridLayoutOption') }}
-        </option>
-      </select>
+      <field-select
+        v-model="pageLayoutMode"
+        class="!w-20"
+        :options="[
+          {
+            label: trans('designer.infoBar.verticalLayoutOption'),
+            value: 'vertical',
+          },
+          {
+            label: trans('designer.infoBar.horizontalLayoutOption'),
+            value: 'horizontal',
+          },
+          { label: trans('designer.infoBar.gridLayoutOption'), value: 'grid' },
+        ]"
+      />
     </label>
 
     <div class="mx-2 h-3.5 w-px shrink-0 bg-edge"></div>
@@ -208,20 +214,6 @@ function zoomOut(): void {
 </template>
 
 <style scoped>
-.layout-select {
-  height: 20px;
-  border-radius: 3px;
-  border: 1px solid var(--color-edge);
-  background: var(--color-panel-3);
-  padding: 0 2px;
-  color: var(--color-ink);
-  outline: none;
-}
-
-.layout-select:focus {
-  border-color: var(--color-accent);
-}
-
 .zoom-btn {
   display: flex;
   height: 20px;

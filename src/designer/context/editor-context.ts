@@ -20,10 +20,12 @@ import type { ErrorRuntime } from '@/components/error-fallback/core'
 import type { DesignerEventMap, TypedEventBus } from '@/core/events'
 import type { Rect } from '@/core/geometry'
 import type { ElementNode } from '@/core/types'
+import type { ZIndexService } from '@/core/z-index'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { installBrowserErrors } from '@/components/error-fallback/browser'
 import { installVueErrors } from '@/components/error-fallback/vue'
+import { ZIndexKey } from '@/composables/use-z-index'
 import { elementRegistry } from '@/core/element-registry'
 import { getEventBus } from '@/core/events'
 import { CommandRegistry } from '@/designer/commands/command-registry'
@@ -59,6 +61,7 @@ export interface EditorContext {
   readonly plugins: PluginManager
   /** 惰性获取编辑器 store（state 的唯一权威来源） */
   store(): EditorStore
+  readonly zIndex: ZIndexService
 }
 
 let singleton: EditorContext | null = null
@@ -90,6 +93,9 @@ export function getEditorContext(): EditorContext {
     parsers: parserRegistry,
     plugins: new PluginManager(() => ctx),
     store: () => useEditorStore(),
+    get zIndex() {
+      return ctx.store().zIndex
+    },
   }
   singleton = ctx
   return ctx
@@ -103,6 +109,7 @@ export function getEditorContext(): EditorContext {
 export function installDesigner(app: App): EditorContext {
   const ctx = getEditorContext()
   app.provide(EditorContextKey, ctx)
+  app.provide(ZIndexKey, ctx.zIndex)
   // 全局兜底装配：Vue 组件树错误 + 浏览器未捕获异常 / 未处理的 rejection
   // 统一汇入错误运行时（展示策略由 errorHandlingPlugin 的规则决定）
   installVueErrors(app, ctx.errors)

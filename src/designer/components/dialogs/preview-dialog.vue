@@ -8,6 +8,7 @@ import { useDocumentActions } from '@/designer/services/document-actions'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
+import DesignerField from '../forms/designer-field.vue'
 
 const ctx = useEditorContext()
 const store = ctx.store()
@@ -208,29 +209,30 @@ function printFrame(): void {
       v-if="dataPanelOpen"
       class="max-h-[40%] shrink-0 overflow-auto border-t border-edge px-3 py-2"
     >
-      <div class="mb-1 flex items-center gap-2">
-        <span class="text-[11px] text-ink">
-          {{ trans('designer.previewDialog.printDataLabel') }}
-        </span>
-        <t-button variant="outline" @click="resetToSample">
-          {{ trans('designer.previewDialog.restoreSampleButton') }}
-        </t-button>
-        <p v-if="jsonErrorKey" class="text-[11px] text-danger">
-          {{
-            trans(jsonErrorKey, {
-              errorMessage:
-                jsonErrorDetail ||
-                trans('designer.previewDialog.invalidFormatMessage'),
-            })
-          }}
-        </p>
-        <div class="flex-1"></div>
-      </div>
-      <textarea
-        v-model="inputJson"
-        class="h-[130px] w-full resize-y rounded-sm border border-edge bg-panel-3 p-2 font-mono text-[11px] leading-5 text-ink outline-none focus:border-accent"
-        spellcheck="false"
-      ></textarea>
+      <designer-field
+        :label="trans('designer.previewDialog.printDataLabel')"
+        :validate-status="jsonErrorKey ? 'error' : undefined"
+        :tips="
+          jsonErrorKey
+            ? trans(jsonErrorKey, {
+                errorMessage:
+                  jsonErrorDetail ||
+                  trans('designer.previewDialog.invalidFormatMessage'),
+              })
+            : ''
+        "
+      >
+        <t-textarea
+          v-model="inputJson"
+          :autosize="{ minRows: 6, maxRows: 14 }"
+          :spellcheck="false"
+        />
+        <template #actions>
+          <t-button variant="outline" @click="resetToSample">
+            {{ trans('designer.previewDialog.restoreSampleButton') }}
+          </t-button>
+        </template>
+      </designer-field>
     </div>
   </base-dialog>
 </template>

@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
-import { mount } from '@vue/test-utils'
+import { config, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { Select } from 'tdesign-vue-next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, nextTick } from 'vue'
+import { computed, nextTick, reactive } from 'vue'
 
 import { BaseDialog } from '@/components/base-dialog'
+import { ZIndexKey } from '@/composables/use-z-index'
 import { createElement } from '@/core/document-model'
 import { elementRegistry } from '@/core/element-registry'
+import { createZIndexState, ZIndexManager } from '@/core/z-index'
 import { installBuiltinCommands } from '@/designer/commands/builtins'
 import { toMenuItem } from '@/designer/commands/menu-adapter'
 import BindingPicker from '@/designer/components/binding/binding-picker.vue'
@@ -25,6 +28,10 @@ import { defaultMessages, trans } from '../runtime'
 import { isTranslations, mergeTranslations } from '../utils'
 
 beforeEach(() => {
+  config.global.provide = {
+    ...config.global.provide,
+    [ZIndexKey]: new ZIndexManager(reactive(createZIndexState())),
+  }
   app.configureAppI18n({
     loaders: undefined,
     onError: undefined,
@@ -373,7 +380,8 @@ describe('locale runtime', () => {
       expect(wrapper.text()).toContain(
         `0 to ${page?.height} mm from the top edge`,
       )
-      await wrapper.get('select').setValue('vertical')
+      wrapper.getComponent(Select).vm.$emit('update:modelValue', 'vertical')
+      await nextTick()
       expect(wrapper.text()).toContain(
         `0 to ${page?.width} mm from the left edge`,
       )

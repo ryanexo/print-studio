@@ -71,7 +71,7 @@ function selectGroup(group: RepeatGroup): void {
   <template v-for="group in pageGroups" :key="group.id">
     <!-- 区块包围盒（虚线框，不拦截元素交互） -->
     <div
-      class="pointer-events-none absolute z-[800] rounded-sm border border-dashed"
+      class="pointer-events-none absolute z-canvas-repeat rounded-sm border border-dashed"
       :class="
         isSelected(group) ? 'border-accent bg-accent/5' : 'border-accent/40'
       "
@@ -80,7 +80,7 @@ function selectGroup(group: RepeatGroup): void {
     <!-- 角标：显示名称与绑定集合，点击选中区块成员 -->
     <button
       type="button"
-      class="absolute z-[801] flex h-[18px] items-center gap-1 rounded-sm px-1.5 text-[10px] shadow-sm"
+      class="absolute z-canvas-repeat-label flex h-[18px] items-center gap-1 rounded-sm px-1.5 text-[10px] shadow-sm"
       :class="
         isSelected(group)
           ? 'bg-accent text-white'

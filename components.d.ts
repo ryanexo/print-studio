@@ -13,5 +13,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     BaseDialog: typeof import('./src/components/base-dialog/base-dialog.vue')['default']
     TButton: typeof import('tdesign-vue-next')['Button']
+    TInput: typeof import('tdesign-vue-next')['Input']
+    TTextarea: typeof import('tdesign-vue-next')['Textarea']
   }
 }

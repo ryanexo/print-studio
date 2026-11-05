@@ -11,6 +11,8 @@ import {
   TimePicker,
 } from 'tdesign-vue-next'
 
+import { withPopupLayer } from '@/components/popup-layer/with-popup-layer'
+
 import FlexLayout from './layouts/FlexLayout'
 import GridLayout from './layouts/GridLayout'
 import { registerSFormComponents, registerSFormLayouts } from './registry'
@@ -21,15 +23,15 @@ import { registerSFormComponents, registerSFormLayouts } from './registry'
  */
 registerSFormComponents({
   checkbox: CheckboxGroup,
-  datePicker: DatePicker,
-  dateRangePicker: DateRangePicker,
+  datePicker: withPopupLayer(DatePicker),
+  dateRangePicker: withPopupLayer(DateRangePicker),
   input: Input,
   inputNumber: InputNumber,
   radioGroup: RadioGroup,
-  select: Select,
+  select: withPopupLayer(Select, 'popup'),
   switch: Switch,
   textarea: Textarea,
-  timePicker: TimePicker,
+  timePicker: withPopupLayer(TimePicker),
 })
 
 registerSFormLayouts({

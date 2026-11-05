@@ -158,7 +158,7 @@ function onRotateDown(event: PointerEvent): void {
     <!-- 点驱动元素（线等）：只画图形高亮 + 顶点手柄，没有定界框与旋转手柄 -->
     <template v-if="pointNode && pointPoints">
       <svg
-        class="pointer-events-none absolute z-[997] overflow-visible"
+        class="pointer-events-none absolute z-canvas-selection overflow-visible"
         :style="pointSvgStyle"
       >
         <line
@@ -174,7 +174,7 @@ function onRotateDown(event: PointerEvent): void {
         <div
           v-for="(point, index) in pointPoints"
           :key="index"
-          class="pointer-events-auto absolute z-[998] h-2.5 w-2.5 border border-accent bg-white hover:bg-accent/20"
+          class="pointer-events-auto absolute z-canvas-selection-handle h-2.5 w-2.5 border border-accent bg-white hover:bg-accent/20"
           :style="pointHandleStyle(point)"
           :title="trans('designer.selectionOverlay.dragEndpointTitle')"
           @pointerdown.stop.prevent="onPointDown($event, index)"
@@ -185,7 +185,7 @@ function onRotateDown(event: PointerEvent): void {
     <!-- 定界框元素：选框 + 缩放手柄 + 旋转手柄 -->
     <div
       v-else
-      class="pointer-events-none absolute z-[997]"
+      class="pointer-events-none absolute z-canvas-selection"
       :style="boxStyle(pageSelection[0])"
     >
       <div class="absolute inset-0 border border-accent"></div>
@@ -221,7 +221,7 @@ function onRotateDown(event: PointerEvent): void {
     <template v-for="node in pageSelection" :key="node.id">
       <svg
         v-if="isPointNode(node) && node.points"
-        class="pointer-events-none absolute z-[996] overflow-visible"
+        class="pointer-events-none absolute z-canvas-selection-member overflow-visible"
         :style="pointSvgStyle"
       >
         <line
@@ -236,12 +236,15 @@ function onRotateDown(event: PointerEvent): void {
       </svg>
       <div
         v-else
-        class="pointer-events-none absolute z-[996] border border-accent/50"
+        class="pointer-events-none absolute z-canvas-selection-member border border-accent/50"
         :style="boxStyle(node)"
       ></div>
     </template>
     <!-- 整体包围盒 + 角手柄（多选不支持旋转） -->
-    <div class="pointer-events-none absolute z-[997]" :style="multiBoxStyle">
+    <div
+      class="pointer-events-none absolute z-canvas-selection"
+      :style="multiBoxStyle"
+    >
       <div class="absolute inset-0 border border-dashed border-accent"></div>
       <div
         v-for="handleId in handActive ? [] : CORNER_HANDLES"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Input, Slider } from 'tdesign-vue-next'
 import { computed, ref, watch } from 'vue'
 
 import type { ElementNode } from '@/core/types'
@@ -99,17 +100,12 @@ const elementSettingsTitleKey = computed(function () {
   return 'designer.layersPanel.selectElementForSettingsTitle'
 })
 
-function onQuickOpacityInput(event: Event): void {
+function onQuickOpacityInput(value: number | number[]): void {
   const node = singleSelected.value
   if (!node) {
     return
   }
-  const target = event.target as HTMLInputElement
-  store.element.update(
-    node.id,
-    { opacity: Number(target.value) },
-    { transient: true },
-  )
+  store.element.update(node.id, { opacity: Number(value) }, { transient: true })
 }
 
 function definitionIcon(type: string): string {
@@ -141,7 +137,16 @@ function startRename(node: ElementNode): void {
 }
 
 function setRenameInput(element: unknown): void {
-  renameInputRef.value = element instanceof HTMLInputElement ? element : null
+  if (
+    element &&
+    typeof element === 'object' &&
+    '$el' in element &&
+    element.$el instanceof HTMLElement
+  ) {
+    renameInputRef.value = element.$el.querySelector('input')
+    return
+  }
+  renameInputRef.value = null
 }
 
 function cancelRename(): void {
@@ -282,17 +287,16 @@ function cmd(id: string): ContextMenuItem {
       <span class="shrink-0 text-[11px] text-ink-dim">
         {{ trans('designer.layersPanel.opacityLabel') }}
       </span>
-      <input
-        type="range"
-        min="0"
-        max="1"
-        step="0.05"
+      <Slider
+        :min="0"
+        :max="1"
+        :step="0.05"
         :value="quickOpacityValue"
         :disabled="!quickOpacityEnabled"
-        class="h-1 min-w-0 flex-1 accent-[#4f7cff] disabled:cursor-not-allowed"
-        :class="{ 'opacity-40': !quickOpacityEnabled }"
-        @input="onQuickOpacityInput"
-        @change="store.history.commit()"
+        class="min-w-0 flex-1"
+        :aria-label="trans('designer.layersPanel.opacityLabel')"
+        @change="onQuickOpacityInput"
+        @change-end="store.history.commit()"
       />
       <span class="w-8 shrink-0 text-right text-[10px] text-ink-dim">
         {{ quickOpacityText }}
@@ -385,12 +389,11 @@ function cmd(id: string): ContextMenuItem {
         >
           <icon name="loop" class="mx-auto h-3.5 w-3.5" />
         </button>
-        <input
+        <Input
           v-if="renamingId === row.node.id"
           :ref="setRenameInput"
           v-model="renameText"
-          type="text"
-          class="min-w-0 flex-1 rounded-sm border border-accent bg-panel-3 px-1 outline-none"
+          class="min-w-0 flex-1"
           @blur="commitRename"
           @click.stop
         />

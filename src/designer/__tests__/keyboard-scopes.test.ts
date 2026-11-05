@@ -6,6 +6,8 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 
+import { ZIndexKey } from '@/composables/use-z-index'
+
 import { useCommandShortcuts } from '../commands/use-command-shortcuts'
 import MenuBar from '../components/bars/menu-bar.vue'
 import LayersPanel from '../components/panels/layers-panel.vue'
@@ -47,7 +49,10 @@ async function mountScope(component: Component, props = {}) {
     }),
     {
       attachTo: document.body,
-      global: { stubs: { Icon: true, PageView: true, Ruler: true } },
+      global: {
+        provide: { [ZIndexKey]: ctx.zIndex },
+        stubs: { Icon: true, PageView: true, Ruler: true },
+      },
     },
   )
   disposers.push(() => wrapper.unmount())

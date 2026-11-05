@@ -296,18 +296,18 @@ onBeforeUnmount(function () {
     <ruler
       v-if="store.view.settings.showRulers"
       orientation="horizontal"
-      class="absolute inset-x-0 top-0 z-20"
+      class="absolute inset-x-0 top-0 z-canvas-tools"
     />
     <ruler
       v-if="store.view.settings.showRulers"
       orientation="vertical"
-      class="absolute inset-y-0 left-0 z-20"
+      class="absolute inset-y-0 left-0 z-canvas-tools"
     />
 
     <!-- 定位画布 split button：主按钮回到当前页，右侧箭头选择定位页面（同视图菜单「定位画布」） -->
     <div
       ref="locateGroupRef"
-      class="locate-group absolute bottom-3 right-3 z-20"
+      class="locate-group absolute bottom-3 right-3 z-canvas-tools"
     >
       <button
         type="button"
