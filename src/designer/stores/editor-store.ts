@@ -13,10 +13,12 @@ import { createRepeatGroupStore } from './repeat-group-store'
 import { createSelectionStore } from './selection-store'
 import { createUiStore } from './ui-store'
 import { createViewStore } from './view-store'
+import { createZIndexStore } from './z-index-store'
 
 export const useEditorStore = defineStore('editor', () => {
   const ui = createUiStore()
   const plugin = createPluginStore()
+  const zIndex = createZIndexStore()
   const document = createDocumentStore({
     commitHistory() {
       history.commit()
@@ -84,6 +86,7 @@ export const useEditorStore = defineStore('editor', () => {
     selection,
     ui,
     view,
+    zIndex,
   }
 
   onScopeDispose(() => {

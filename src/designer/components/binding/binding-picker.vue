@@ -7,6 +7,7 @@ import { BaseDialog } from '@/components/base-dialog'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
+import DesignerField from '../forms/designer-field.vue'
 import FieldTree from './field-tree.vue'
 
 const props = defineProps<{
@@ -237,7 +238,6 @@ function findFieldByPath(
     :title="title ?? trans('designer.bindingPicker.dialogTitle')"
     :width="720"
     :height="520"
-    :z-index="2600"
     :body-padding="false"
     :footer="false"
     @close="emit('close')"
@@ -321,88 +321,87 @@ function findFieldByPath(
 
         <!-- 第三层：表达式预览 + 手动输入 -->
         <div class="shrink-0 border-t border-edge px-3 py-2">
-          <div class="mb-1 flex items-center gap-2 text-[10px] text-ink-dim">
-            <span>
-              {{ trans('designer.bindingPicker.expressionStepLabel') }}
-            </span>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <input
-              v-model="expression"
-              type="text"
-              class="min-w-0 flex-1 rounded-sm border border-edge bg-panel-3 px-2 py-1 font-mono text-[11px] text-ink outline-none focus:border-accent"
-              :placeholder="trans('designer.bindingPicker.pathPlaceholder')"
-              spellcheck="false"
-            />
-            <template v-if="appendable">
-              <t-button
-                variant="outline"
-                :title="trans('designer.bindingPicker.appendTitle')"
-                @click="submit('append')"
-              >
-                <icon
-                  name="plus"
-                  class="mr-1 inline-block h-3 w-3 align-[-1px]"
-                />
-                {{ trans('designer.bindingPicker.appendButton') }}
-              </t-button>
-              <t-button
-                theme="primary"
-                :title="trans('designer.bindingPicker.replaceTitle')"
-                @click="submit('replace')"
-              >
-                <icon
-                  name="swap"
-                  class="mr-1 inline-block h-3 w-3 align-[-1px]"
-                />
-                {{ trans('designer.bindingPicker.replaceButton') }}
-              </t-button>
-            </template>
-            <t-button v-else theme="primary" @click="submit('replace')">
-              {{ trans('designer.bindingPicker.applyButton') }}
-            </t-button>
-          </div>
-          <p
-            v-if="rejectedHintKey"
-            class="mt-1 text-[10px] leading-4 text-danger"
+          <designer-field
+            :label="trans('designer.bindingPicker.expressionStepLabel')"
+            stacked
           >
-            {{
-              trans(rejectedHintKey, {
-                fieldName: rejectedField?.label || rejectedField?.name,
-                fieldType: trans(
-                  rejectedField?.type === 'array'
-                    ? 'designer.bindingPicker.arrayType'
-                    : 'designer.bindingPicker.objectType',
-                ),
-              })
-            }}
-          </p>
-          <!-- 替换二次确认：现有内容将被覆盖，须用户确认后才写入 -->
-          <div
-            v-if="confirmingReplace"
-            class="mt-1 flex items-center gap-2 rounded-sm border border-danger/40 bg-danger/10 px-2 py-1"
-          >
-            <icon name="swap" class="h-3.5 w-3.5 shrink-0 text-danger" />
-            <span
-              class="min-w-0 flex-1 truncate text-[11px] text-ink"
-              :title="currentContent"
+            <div class="flex flex-wrap items-center gap-2">
+              <t-input
+                v-model="expression"
+                class="min-w-0 flex-1"
+                :placeholder="trans('designer.bindingPicker.pathPlaceholder')"
+                :spellcheck="false"
+              />
+              <template v-if="appendable">
+                <t-button
+                  variant="outline"
+                  :title="trans('designer.bindingPicker.appendTitle')"
+                  @click="submit('append')"
+                >
+                  <icon
+                    name="plus"
+                    class="mr-1 inline-block h-3 w-3 align-[-1px]"
+                  />
+                  {{ trans('designer.bindingPicker.appendButton') }}
+                </t-button>
+                <t-button
+                  theme="primary"
+                  :title="trans('designer.bindingPicker.replaceTitle')"
+                  @click="submit('replace')"
+                >
+                  <icon
+                    name="swap"
+                    class="mr-1 inline-block h-3 w-3 align-[-1px]"
+                  />
+                  {{ trans('designer.bindingPicker.replaceButton') }}
+                </t-button>
+              </template>
+              <t-button v-else theme="primary" @click="submit('replace')">
+                {{ trans('designer.bindingPicker.applyButton') }}
+              </t-button>
+            </div>
+            <p
+              v-if="rejectedHintKey"
+              class="mt-1 text-[10px] leading-4 text-danger"
             >
               {{
-                trans('designer.bindingPicker.replaceWarning', {
-                  content: currentContentDisplay,
+                trans(rejectedHintKey, {
+                  fieldName: rejectedField?.label || rejectedField?.name,
+                  fieldType: trans(
+                    rejectedField?.type === 'array'
+                      ? 'designer.bindingPicker.arrayType'
+                      : 'designer.bindingPicker.objectType',
+                  ),
                 })
               }}
-            </span>
-            <t-button theme="danger" @click="confirmReplace">
-              {{ trans('designer.bindingPicker.confirmReplaceButton') }}
-            </t-button>
-            <t-button variant="outline" @click="confirmingReplace = false">
-              {{ trans('designer.bindingPicker.cancelButton') }}
-            </t-button>
-          </div>
-          <p class="mt-1 text-[10px] leading-4 text-ink-dim/70">
-            {{ trans(modeHintKey) }}
-          </p>
+            </p>
+            <!-- 替换二次确认：现有内容将被覆盖，须用户确认后才写入 -->
+            <div
+              v-if="confirmingReplace"
+              class="mt-1 flex items-center gap-2 rounded-sm border border-danger/40 bg-danger/10 px-2 py-1"
+            >
+              <icon name="swap" class="h-3.5 w-3.5 shrink-0 text-danger" />
+              <span
+                class="min-w-0 flex-1 truncate text-[11px] text-ink"
+                :title="currentContent"
+              >
+                {{
+                  trans('designer.bindingPicker.replaceWarning', {
+                    content: currentContentDisplay,
+                  })
+                }}
+              </span>
+              <t-button theme="danger" @click="confirmReplace">
+                {{ trans('designer.bindingPicker.confirmReplaceButton') }}
+              </t-button>
+              <t-button variant="outline" @click="confirmingReplace = false">
+                {{ trans('designer.bindingPicker.cancelButton') }}
+              </t-button>
+            </div>
+            <p class="mt-1 text-[10px] leading-4 text-ink-dim/70">
+              {{ trans(modeHintKey) }}
+            </p>
+          </designer-field>
         </div>
       </div>
     </div>

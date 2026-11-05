@@ -1,13 +1,18 @@
 <script setup lang="ts">
+import { useZIndex } from '@/composables/use-z-index'
 import { useEditorContext } from '@/designer/context/editor-context'
 
 const store = useEditorContext().store()
+const { zIndex } = useZIndex(() => store.ui.toasts.length > 0, {
+  interactive: false,
+})
 </script>
 
 <template>
   <teleport to="body">
     <div
-      class="pointer-events-none fixed bottom-10 right-4 z-[5000] flex flex-col items-end gap-2"
+      class="pointer-events-none fixed bottom-10 right-4 flex flex-col items-end gap-2"
+      :style="{ zIndex }"
     >
       <transition-group
         enter-active-class="transition duration-200"

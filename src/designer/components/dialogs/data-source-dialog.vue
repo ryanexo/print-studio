@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
+import type { SFormSchema, SFormValues } from '@/components/s-form'
 import type { DataSource } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
@@ -10,6 +11,8 @@ import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
 import SchemaTreeEditor from '../binding/schema-tree-editor.vue'
+import DesignerField from '../forms/designer-field.vue'
+import DesignerForm from '../forms/designer-form.vue'
 
 const store = useEditorContext().store()
 
@@ -36,6 +39,60 @@ const keyErrorKey = computed(function () {
     return 'designer.dataSourceDialog.duplicateKeyError'
   }
   return ''
+})
+
+const sourceValues = computed<SFormValues>({
+  get() {
+    return {
+      description: draft.value?.description,
+      key: draft.value?.key,
+      label: draft.value?.label,
+    }
+  },
+  set(values) {
+    if (!draft.value) {
+      return
+    }
+    draft.value.key = String(values.key ?? '')
+    draft.value.label = String(values.label ?? '')
+    draft.value.description = String(values.description ?? '')
+  },
+})
+
+const sourceSchema = computed<SFormSchema>(function () {
+  return [
+    {
+      field: 'key',
+      itemProps: {
+        tips: keyErrorKey.value
+          ? trans(keyErrorKey.value, { sourceKey: draft.value?.key.trim() })
+          : '',
+      },
+      label: trans('designer.dataSourceDialog.keyLabel'),
+      props: {
+        placeholder: trans('designer.dataSourceDialog.keyPlaceholder'),
+        spellcheck: false,
+      },
+      status: keyErrorKey.value ? 'error' : undefined,
+      type: 'input',
+    },
+    {
+      field: 'label',
+      label: trans('designer.dataSourceDialog.nameLabel'),
+      props: {
+        placeholder: trans('designer.dataSourceDialog.namePlaceholder'),
+      },
+      type: 'input',
+    },
+    {
+      field: 'description',
+      label: trans('designer.dataSourceDialog.descriptionLabel'),
+      props: {
+        placeholder: trans('designer.dataSourceDialog.descriptionPlaceholder'),
+      },
+      type: 'input',
+    },
+  ]
 })
 
 watch(
@@ -233,52 +290,7 @@ function removeSource(): void {
         v-if="draft"
         class="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 py-3"
       >
-        <div class="mb-3 flex flex-wrap items-center gap-3">
-          <label
-            class="flex min-w-0 flex-1 basis-[180px] items-center gap-1 text-[11px]"
-          >
-            <span class="w-[52px] text-right text-ink-dim">
-              {{ trans('designer.dataSourceDialog.keyLabel') }}
-            </span>
-            <input
-              v-model="draft.key"
-              type="text"
-              class="min-w-0 flex-1 rounded-sm border border-edge bg-panel-3 px-1.5 py-1 font-mono text-[11px] text-ink outline-none focus:border-accent"
-              :placeholder="trans('designer.dataSourceDialog.keyPlaceholder')"
-              spellcheck="false"
-            />
-          </label>
-          <label
-            class="flex min-w-0 flex-1 basis-[180px] items-center gap-1 text-[11px]"
-          >
-            <span class="w-[52px] text-right text-ink-dim">
-              {{ trans('designer.dataSourceDialog.nameLabel') }}
-            </span>
-            <input
-              v-model="draft.label"
-              type="text"
-              class="min-w-0 flex-1 rounded-sm border border-edge bg-panel-3 px-1.5 py-1 text-[11px] text-ink outline-none focus:border-accent"
-              :placeholder="trans('designer.dataSourceDialog.namePlaceholder')"
-            />
-          </label>
-        </div>
-        <p v-if="keyErrorKey" class="mb-2 text-[11px] text-danger">
-          {{ trans(keyErrorKey, { sourceKey: draft.key.trim() }) }}
-        </p>
-
-        <label class="mb-3 flex items-start gap-1 text-[11px]">
-          <span class="w-[52px] shrink-0 pt-1 text-right text-ink-dim">
-            {{ trans('designer.dataSourceDialog.descriptionLabel') }}
-          </span>
-          <input
-            v-model="draft.description"
-            type="text"
-            class="min-w-0 flex-1 rounded-sm border border-edge bg-panel-3 px-1.5 py-1 text-[11px] text-ink outline-none focus:border-accent"
-            :placeholder="
-              trans('designer.dataSourceDialog.descriptionPlaceholder')
-            "
-          />
-        </label>
+        <designer-form v-model="sourceValues" :schema="sourceSchema" />
 
         <div class="mb-1 text-[11px] font-medium text-ink">
           {{ trans('designer.dataSourceDialog.schemaLabel') }}
@@ -291,32 +303,34 @@ function removeSource(): void {
           @change="schemaDirty = true"
         />
 
-        <div class="mb-1 mt-4 flex items-center gap-2">
-          <span class="text-[11px] font-medium text-ink">
-            {{ trans('designer.dataSourceDialog.sampleDataLabel') }}
-          </span>
-          <t-button variant="outline" @click="inferFromSample">
-            {{ trans('designer.dataSourceDialog.generateSchemaButton') }}
-          </t-button>
-          <div class="flex-1"></div>
-        </div>
-        <textarea
-          v-model="sampleJson"
-          class="h-[150px] w-full resize-y rounded-sm border border-edge bg-panel-3 p-2 font-mono text-[11px] leading-5 text-ink outline-none focus:border-accent"
-          :placeholder="
-            trans('designer.dataSourceDialog.sampleDataPlaceholder')
+        <designer-field
+          class="mt-4"
+          :label="trans('designer.dataSourceDialog.sampleDataLabel')"
+          :validate-status="sampleErrorKey ? 'error' : undefined"
+          :tips="
+            sampleErrorKey
+              ? trans(sampleErrorKey, {
+                  errorMessage:
+                    sampleErrorDetail ||
+                    trans('designer.dataSourceDialog.invalidFormatMessage'),
+                })
+              : ''
           "
-          spellcheck="false"
-        ></textarea>
-        <p v-if="sampleErrorKey" class="mt-1 text-[11px] text-danger">
-          {{
-            trans(sampleErrorKey, {
-              errorMessage:
-                sampleErrorDetail ||
-                trans('designer.dataSourceDialog.invalidFormatMessage'),
-            })
-          }}
-        </p>
+        >
+          <t-textarea
+            v-model="sampleJson"
+            :autosize="{ minRows: 7, maxRows: 16 }"
+            :placeholder="
+              trans('designer.dataSourceDialog.sampleDataPlaceholder')
+            "
+            :spellcheck="false"
+          />
+          <template #actions>
+            <t-button variant="outline" @click="inferFromSample">
+              {{ trans('designer.dataSourceDialog.generateSchemaButton') }}
+            </t-button>
+          </template>
+        </designer-field>
 
         <div class="mt-4 flex items-center justify-end gap-2 pb-1">
           <t-button

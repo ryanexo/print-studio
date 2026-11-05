@@ -77,7 +77,9 @@ const wrapperStyle = computed(function () {
     left: `${props.node.x * props.pxPerMm}px`,
     top: `${props.node.y * props.pxPerMm}px`,
     width: `${props.node.width * props.pxPerMm}px`,
-    zIndex: String(props.isDraft ? 900 : props.index + 1),
+    zIndex: props.isDraft
+      ? 'var(--z-index-canvas-draft)'
+      : String(props.index + 1),
   }
   if (props.node.rotation) {
     style.transform = `rotate(${props.node.rotation}deg)`

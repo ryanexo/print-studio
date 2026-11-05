@@ -1,20 +1,33 @@
 <script setup lang="ts">
-import { reactive, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+
+import type { SFormSchema, SFormValues } from '@/components/s-form'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { FALLBACK_CANVAS_COLOR } from '@/designer/ui/canvas-background'
 import { trans } from '@/locales/runtime'
 
-import FieldColor from '../fields/field-color.vue'
+import DesignerForm from '../forms/designer-form.vue'
 
 const store = useEditorContext().store()
 
-const form = reactive({
+const form = ref<SFormValues>({
   color: FALLBACK_CANVAS_COLOR,
 })
 
 /** 打开时 seed 当前色：自定义预设用自定义色，固定预设取预设色（token 色回退兜底值），便于在当前色基础上微调 */
+const schema = computed<SFormSchema>(function () {
+  return [
+    {
+      field: 'color',
+      help: trans('designer.canvasColorDialog.backgroundHint'),
+      label: trans('designer.canvasColorDialog.colorLabel'),
+      type: 'colorField',
+    },
+  ]
+})
+
 watch(
   function () {
     return store.ui.activeDialog.name
@@ -24,17 +37,17 @@ watch(
       return
     }
     if (store.view.canvasBackgroundPreset === 'custom') {
-      form.color = store.view.customCanvasColor
+      form.value.color = store.view.customCanvasColor
       return
     }
     const color = store.view.canvasBackground
-    form.color = color.startsWith('var(') ? FALLBACK_CANVAS_COLOR : color
+    form.value.color = color.startsWith('var(') ? FALLBACK_CANVAS_COLOR : color
   },
   { immediate: true },
 )
 
 function apply(): void {
-  const color = form.color.trim()
+  const color = String(form.value.color ?? '').trim()
   if (color === '') {
     store.ui.closeDialog()
     return
@@ -53,16 +66,6 @@ function apply(): void {
     @close="store.ui.closeDialog()"
     @confirm="apply"
   >
-    <div class="flex flex-col gap-2.5">
-      <label class="flex items-center gap-2 text-[11px]">
-        <span class="w-14 shrink-0 text-right text-ink-dim">
-          {{ trans('designer.canvasColorDialog.colorLabel') }}
-        </span>
-        <field-color v-model="form.color" />
-      </label>
-      <span class="text-[10px] text-ink-dim/60">
-        {{ trans('designer.canvasColorDialog.backgroundHint') }}
-      </span>
-    </div>
+    <designer-form v-model="form" :schema="schema" />
   </base-dialog>
 </template>

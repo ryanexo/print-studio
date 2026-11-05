@@ -62,19 +62,19 @@ describe('page selection overlay', () => {
 
       store.selection.set([firstNode.id])
       await nextTick()
-      expect(firstOverlay.find('.z-\\[997\\]').exists()).toBe(true)
-      expect(secondOverlay.find('.z-\\[997\\]').exists()).toBe(false)
+      expect(firstOverlay.find('.z-canvas-selection').exists()).toBe(true)
+      expect(secondOverlay.find('.z-canvas-selection').exists()).toBe(false)
       expect(secondOverlay.find('.pointer-events-auto').exists()).toBe(false)
 
       store.selection.set([secondNode.id])
       await nextTick()
-      expect(firstOverlay.find('.z-\\[997\\]').exists()).toBe(false)
+      expect(firstOverlay.find('.z-canvas-selection').exists()).toBe(false)
       expect(firstOverlay.find('.pointer-events-auto').exists()).toBe(false)
-      expect(secondOverlay.find('.z-\\[997\\]').exists()).toBe(true)
+      expect(secondOverlay.find('.z-canvas-selection').exists()).toBe(true)
 
       store.element.update(secondNode.id, { visible: false })
       await nextTick()
-      expect(secondOverlay.find('.z-\\[997\\]').exists()).toBe(false)
+      expect(secondOverlay.find('.z-canvas-selection').exists()).toBe(false)
     },
   )
 
@@ -94,7 +94,9 @@ describe('page selection overlay', () => {
     expect(firstOverlay.find('.border-dashed').exists()).toBe(true)
     expect(firstOverlay.findAll('.pointer-events-auto')).toHaveLength(4)
     expect(secondOverlay.find('.border-dashed').exists()).toBe(false)
-    expect(secondOverlay.find('.z-\\[996\\]').exists()).toBe(false)
+    expect(secondOverlay.find('.z-canvas-selection-member').exists()).toBe(
+      false,
+    )
     expect(secondOverlay.find('.pointer-events-auto').exists()).toBe(false)
   })
 })

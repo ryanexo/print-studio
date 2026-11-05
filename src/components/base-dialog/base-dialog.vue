@@ -6,6 +6,7 @@ import { Dialog as TDialog } from 'tdesign-vue-next'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
+import { useZIndex } from '@/composables/use-z-index'
 import { trans } from '@/locales/runtime'
 
 import type { BaseDialogProps } from './types'
@@ -22,7 +23,6 @@ const props = withDefaults(defineProps<BaseDialogProps>(), {
   draggable: false,
   footer: true,
   width: 460,
-  zIndex: 2500,
 })
 const emit = defineEmits<{
   cancel: [context: { e: MouseEvent }]
@@ -34,6 +34,12 @@ const emit = defineEmits<{
 }>()
 const contentRef = ref<HTMLElement>()
 const dialogVisible = ref(false)
+const { isTop, zIndex: overlayZIndex } = useZIndex(
+  () => dialogVisible.value,
+  () => {
+    return { zIndex: props.zIndex }
+  },
+)
 const dialogStyle = computed(function () {
   const height = props.height
   return {
@@ -48,7 +54,7 @@ useKeyboardShortcuts(
     { preventDefault: false, run: confirmFromKeyboard, shortcut: 'Enter' },
   ],
   {
-    enabled: () => dialogVisible.value,
+    enabled: () => dialogVisible.value && isTop.value,
     isolate: true,
     target: getHost,
   },
@@ -75,7 +81,12 @@ function getFocusable(host: HTMLElement): HTMLElement[] {
 async function focusDialog(): Promise<void> {
   await nextTick()
   const host = getHost()
-  if (!props.visible || !host || host.contains(document.activeElement)) {
+  if (
+    !props.visible ||
+    !isTop.value ||
+    !host ||
+    host.contains(document.activeElement)
+  ) {
     return
   }
   const autofocus = host.querySelector<HTMLElement>('[autofocus]')
@@ -197,7 +208,7 @@ onBeforeUnmount(restoreFocus)
     :visible="dialogVisible"
     :lazy="true"
     :width="width"
-    :z-index="zIndex"
+    :z-index="overlayZIndex"
     :draggable="draggable"
     :destroy-on-close="destroyOnClose"
     :close-on-esc-keydown="false"

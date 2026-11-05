@@ -1,23 +1,24 @@
 <script setup lang="ts">
+import { Button, Input } from 'tdesign-vue-next'
 import { ref } from 'vue'
 
 import { trans } from '@/locales/runtime'
 
 const emit = defineEmits<{
+  blur: [value: unknown]
   commit: []
 }>()
 
 const model = defineModel<string>()
 const fileRef = ref<HTMLInputElement | null>(null)
 
-function pickFile(): void {
-  fileRef.value?.click()
+function commitBlur(value: unknown): void {
+  emit('blur', value)
+  emit('commit')
 }
 
-/** 手输 URL 提交：写回模型并通知外层 */
-function applyUrl(event: Event): void {
-  model.value = (event.target as HTMLInputElement).value
-  emit('commit')
+function pickFile(): void {
+  fileRef.value?.click()
 }
 
 function onFileChange(event: Event): void {
@@ -38,39 +39,29 @@ function onFileChange(event: Event): void {
 
 function clear(): void {
   model.value = ''
+  emit('commit')
 }
 </script>
 
 <template>
   <div class="flex flex-col gap-1.5">
     <div class="flex items-center gap-1">
-      <button
-        type="button"
-        class="rounded-sm border border-edge bg-panel-3 px-2 py-1 text-ink hover:border-accent"
-        @click="pickFile"
-      >
+      <Button variant="outline" @click="pickFile">
         {{ trans('designer.fieldImage.uploadButton') }}
-      </button>
-      <button
-        v-if="model"
-        type="button"
-        class="rounded-sm border border-edge bg-panel-3 px-2 py-1 text-ink-dim hover:border-danger hover:text-danger"
-        @click="clear"
-      >
+      </Button>
+      <Button v-if="model" variant="outline" theme="danger" @click="clear">
         {{ trans('designer.fieldImage.clearButton') }}
-      </button>
+      </Button>
     </div>
     <img
       v-if="model"
       :src="model"
       class="h-16 w-full rounded-sm border border-edge bg-panel-3 object-contain"
     />
-    <input
-      type="text"
-      :value="model ?? ''"
-      class="w-full rounded-sm border border-edge bg-panel-3 px-1.5 py-1 text-ink outline-none focus:border-accent"
+    <Input
+      v-model="model"
       :placeholder="trans('designer.fieldImage.sourcePlaceholder')"
-      @change="applyUrl($event)"
+      @blur="commitBlur"
     />
     <input
       ref="fileRef"

@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { Button } from 'tdesign-vue-next'
+
 import Icon from './icon.vue'
 
 defineProps<{
+  active?: boolean
   icon: string
   label: string
 }>()
@@ -12,12 +15,14 @@ defineEmits<{
 </script>
 
 <template>
-  <button
-    type="button"
+  <Button
+    :variant="active ? 'base' : 'outline'"
+    :theme="active ? 'primary' : 'default'"
+    shape="square"
     :title="label"
-    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border border-edge bg-panel-3 text-ink-dim hover:border-accent hover:text-ink"
+    :aria-label="label"
     @click="$emit('click')"
   >
     <icon :name="icon" class="h-4 w-4" />
-  </button>
+  </Button>
 </template>

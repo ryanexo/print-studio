@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { cloneDeep } from 'es-toolkit'
+import { Button, Input } from 'tdesign-vue-next'
 import { computed } from 'vue'
 
 import type { DataSourceField, SchemaFieldType } from '@/core/types'
 
 import { trans } from '@/locales/runtime'
+
+import FieldSelect from '../fields/field-select.vue'
+import DesignerField from '../forms/designer-field.vue'
 
 const props = defineProps<{
   depth?: number
@@ -18,6 +22,16 @@ const emit = defineEmits<{
 }>()
 
 const depth = props.depth ?? 0
+const typeOptions = computed(function () {
+  return ['string', 'number', 'boolean', 'date', 'object', 'array'].map(
+    function (type) {
+      return {
+        label: trans(`designer.schemaTreeEditor.${type}Type`),
+        value: type,
+      }
+    },
+  )
+})
 const fields = computed(function () {
   return cloneDeep(props.fields)
 })
@@ -79,90 +93,88 @@ function addNewField(): void {
 </script>
 
 <template>
-  <div class="flex flex-col gap-1">
-    <template v-for="(field, index) in fields" :key="index">
-      <div
-        class="flex items-center gap-1"
-        :style="{ paddingLeft: `${depth * 14}px` }"
+  <div class="schema-tree-editor">
+    <div
+      v-for="(field, index) in fields"
+      :key="index"
+      class="schema-tree-editor__entry"
+    >
+      <designer-field
+        :label="trans('designer.schemaTreeEditor.fieldNamePlaceholder')"
+        :label-width="96"
       >
-        <input
-          v-model="field.name"
-          type="text"
-          class="min-w-0 w-[92px] rounded-sm border border-edge bg-panel-3 px-1 py-0.5 font-mono text-[11px] text-ink outline-none focus:border-accent"
-          :placeholder="trans('designer.schemaTreeEditor.fieldNamePlaceholder')"
-          spellcheck="false"
-          @change="commit"
-        />
-        <input
-          v-model="field.label"
-          type="text"
-          class="min-w-0 w-[80px] rounded-sm border border-edge bg-panel-3 px-1 py-0.5 text-[11px] text-ink outline-none focus:border-accent"
-          :placeholder="
-            trans('designer.schemaTreeEditor.displayNamePlaceholder')
-          "
-          @change="commit"
-        />
-        <select
+        <Input v-model="field.name" :spellcheck="false" @blur="commit" />
+        <template #actions>
+          <Button
+            variant="text"
+            theme="danger"
+            shape="square"
+            :title="trans('designer.schemaTreeEditor.deleteFieldTitle')"
+            :aria-label="trans('designer.schemaTreeEditor.deleteFieldTitle')"
+            @click="removeFieldAt(index)"
+          >
+            {{ trans('designer.schemaTreeEditor.deleteFieldSymbol') }}
+          </Button>
+        </template>
+      </designer-field>
+      <designer-field
+        :label="trans('designer.schemaTreeEditor.displayNamePlaceholder')"
+        :label-width="96"
+      >
+        <Input v-model="field.label" @blur="commit" />
+      </designer-field>
+      <designer-field
+        :label="trans('designer.schemaTreeEditor.fieldTypeTitle')"
+        :label-width="96"
+      >
+        <field-select
           v-model="field.type"
-          class="w-[64px] shrink-0 rounded-sm border border-edge bg-panel-3 px-0.5 py-0.5 text-[11px] text-ink outline-none focus:border-accent"
-          :title="trans('designer.schemaTreeEditor.fieldTypeTitle')"
-          @change="changeFieldType(field)"
-        >
-          <option value="string">
-            {{ trans('designer.schemaTreeEditor.stringType') }}
-          </option>
-          <option value="number">
-            {{ trans('designer.schemaTreeEditor.numberType') }}
-          </option>
-          <option value="boolean">
-            {{ trans('designer.schemaTreeEditor.booleanType') }}
-          </option>
-          <option value="date">
-            {{ trans('designer.schemaTreeEditor.dateType') }}
-          </option>
-          <option value="object">
-            {{ trans('designer.schemaTreeEditor.objectType') }}
-          </option>
-          <option value="array">
-            {{ trans('designer.schemaTreeEditor.arrayType') }}
-          </option>
-        </select>
-        <button
-          v-if="field.type === 'object' || field.type === 'array'"
-          type="button"
-          class="h-5 w-5 shrink-0 rounded-sm text-[11px] text-ink-dim hover:bg-panel-3 hover:text-accent"
-          :title="
+          :options="typeOptions"
+          @commit="changeFieldType(field)"
+        />
+      </designer-field>
+      <div
+        v-if="field.type === 'object' || field.type === 'array'"
+        class="schema-tree-editor__children"
+      >
+        <schema-tree-editor
+          v-if="field.children?.length"
+          v-model:fields="field.children"
+          :depth="depth + 1"
+          @change="commit"
+        />
+        <Button variant="outline" @click="addChildField(field)">
+          {{
             field.type === 'array'
               ? trans('designer.schemaTreeEditor.addItemFieldTitle')
               : trans('designer.schemaTreeEditor.addChildFieldTitle')
-          "
-          @click="addChildField(field)"
-        >
-          {{ trans('designer.schemaTreeEditor.addFieldSymbol') }}
-        </button>
-        <button
-          type="button"
-          class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:bg-panel-3 hover:text-danger"
-          :title="trans('designer.schemaTreeEditor.deleteFieldTitle')"
-          @click="removeFieldAt(index)"
-        >
-          {{ trans('designer.schemaTreeEditor.deleteFieldSymbol') }}
-        </button>
+          }}
+        </Button>
       </div>
-      <schema-tree-editor
-        v-if="field.children?.length"
-        v-model:fields="field.children"
-        :depth="depth + 1"
-        @change="commit"
-      />
-    </template>
-    <button
-      type="button"
-      class="self-start rounded-sm border border-dashed border-edge px-2 py-0.5 text-[11px] text-ink-dim hover:border-accent hover:text-ink"
-      :style="{ marginLeft: `${depth * 14}px` }"
-      @click="addNewField()"
-    >
+    </div>
+    <Button variant="outline" block @click="addNewField">
       {{ trans('designer.schemaTreeEditor.addFieldButton') }}
-    </button>
+    </Button>
   </div>
 </template>
+
+<style scoped>
+.schema-tree-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.schema-tree-editor__entry {
+  padding: 8px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--td-radius-default);
+}
+.schema-tree-editor__children {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-left: 2px solid var(--color-edge-2);
+  padding-left: 8px;
+}
+</style>

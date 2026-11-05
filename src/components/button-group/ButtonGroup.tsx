@@ -5,6 +5,8 @@ import { omit } from 'es-toolkit'
 import { Button, Dropdown } from 'tdesign-vue-next'
 import { defineComponent } from 'vue'
 
+import { withPopupLayer } from '@/components/popup-layer/with-popup-layer'
+
 import type {
   ActionProps,
   ButtonGroupActionClickContext,
@@ -16,6 +18,7 @@ import type {
  * gap 单位的换算系数：1 单位 = 0.25rem（TDesign 4px 栅格）
  */
 const REM_PER_GAP_UNIT = 0.25
+const ManagedDropdown = withPopupLayer(Dropdown)
 
 /**
  * 从点击上下文构造组级 click 事件载荷；
@@ -130,7 +133,11 @@ const Action = defineComponent({
         return button
       }
 
-      return <Dropdown {...buildDropdownProps(dropdown)}>{button}</Dropdown>
+      return (
+        <ManagedDropdown {...buildDropdownProps(dropdown)}>
+          {button}
+        </ManagedDropdown>
+      )
     }
   },
 })

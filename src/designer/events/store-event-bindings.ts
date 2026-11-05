@@ -43,6 +43,7 @@ export function bindStoreEvents(
     selection: store.selection,
     ui: store.ui,
     view: store.view,
+    zIndex: store.zIndex,
   }
   const bindings = {
     clipboard: createClipboardBindings(store, bus),
@@ -57,6 +58,7 @@ export function bindStoreEvents(
     selection: {},
     ui: createUiBindings(store, bus),
     view: {},
+    zIndex: {},
   } satisfies {
     [Domain in keyof typeof domains]: ActionEventBindings<
       (typeof domains)[Domain]

@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { Button, Input, InputNumber } from 'tdesign-vue-next'
 import { computed } from 'vue'
 
 import type { TableColumn } from '@/elements/shared/table-style'
 
 import { trans } from '@/locales/runtime'
+
+import DesignerField from '../forms/designer-field.vue'
+import FieldSelect from './field-select.vue'
 
 const props = defineProps<{
   /** 只读输入，编辑副本经 update:propsObject 提交 */
@@ -101,117 +105,132 @@ function removeRowAt(index: number): void {
 </script>
 
 <template>
-  <div class="flex flex-col gap-1">
-    <!-- 列定义编辑：标题 / 绑定字段 / 宽度权重 / 对齐 -->
+  <div class="field-table">
     <template v-if="tableMode === 'columns'">
       <div
         v-for="(column, index) in columns"
         :key="index"
-        class="flex items-center gap-1"
+        class="field-table__entry"
       >
-        <input
-          v-model="column.title"
-          type="text"
-          class="min-w-0 flex-1 rounded-sm border border-edge bg-panel-3 px-1 py-0.5 text-ink outline-none focus:border-accent"
-          :placeholder="trans('designer.fieldTable.columnTitlePlaceholder')"
-          @change="commit"
-        />
-        <input
-          v-model="column.bind"
-          type="text"
-          class="w-[64px] shrink-0 rounded-sm border border-edge bg-panel-3 px-1 py-0.5 font-mono text-ink outline-none focus:border-accent"
-          :class="column.bind ? 'text-accent/90' : ''"
-          :placeholder="trans('designer.fieldTable.bindingPlaceholder')"
-          spellcheck="false"
-          :title="trans('designer.fieldTable.bindingTitle')"
-          @change="commit"
-        />
-        <input
-          v-model.number="column.width"
-          type="number"
-          :min="0.2"
-          :step="0.1"
-          class="w-12 shrink-0 rounded-sm border border-edge bg-panel-3 px-1 py-0.5 text-ink outline-none focus:border-accent"
-          :title="trans('designer.fieldTable.widthWeightTitle')"
-          @change="commit"
-        />
-        <select
-          v-model="column.align"
-          class="w-14 shrink-0 rounded-sm border border-edge bg-panel-3 px-0.5 py-0.5 text-ink outline-none focus:border-accent"
-          :title="trans('designer.fieldTable.alignTitle')"
-          @change="commit"
+        <designer-field
+          :label="trans('designer.fieldTable.columnTitlePlaceholder')"
         >
-          <option value="left">
-            {{ trans('designer.fieldTable.leftAlignOption') }}
-          </option>
-          <option value="center">
-            {{ trans('designer.fieldTable.centerAlignOption') }}
-          </option>
-          <option value="right">
-            {{ trans('designer.fieldTable.rightAlignOption') }}
-          </option>
-        </select>
-        <button
-          type="button"
-          class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:bg-panel-3 hover:text-danger"
-          :title="trans('designer.fieldTable.deleteColumnTitle')"
-          @click="removeColumnAt(index)"
+          <Input v-model="column.title" @blur="commit" />
+          <template #actions>
+            <Button
+              variant="text"
+              theme="danger"
+              shape="square"
+              :title="trans('designer.fieldTable.deleteColumnTitle')"
+              :aria-label="trans('designer.fieldTable.deleteColumnTitle')"
+              @click="removeColumnAt(index)"
+            >
+              {{ trans('designer.fieldTable.deleteSymbol') }}
+            </Button>
+          </template>
+        </designer-field>
+        <designer-field
+          :label="trans('designer.fieldTable.bindingPlaceholder')"
+          :help="trans('designer.fieldTable.bindingTitle')"
         >
-          {{ trans('designer.fieldTable.deleteSymbol') }}
-        </button>
+          <Input v-model="column.bind" :spellcheck="false" @blur="commit" />
+        </designer-field>
+        <designer-field :label="trans('designer.fieldTable.widthWeightTitle')">
+          <input-number
+            v-model="column.width"
+            theme="normal"
+            :min="0.2"
+            :step="0.1"
+            @blur="commit"
+          />
+        </designer-field>
+        <designer-field :label="trans('designer.fieldTable.alignTitle')">
+          <field-select
+            v-model="column.align"
+            :options="[
+              {
+                label: trans('designer.fieldTable.leftAlignOption'),
+                value: 'left',
+              },
+              {
+                label: trans('designer.fieldTable.centerAlignOption'),
+                value: 'center',
+              },
+              {
+                label: trans('designer.fieldTable.rightAlignOption'),
+                value: 'right',
+              },
+            ]"
+            @commit="commit"
+          />
+        </designer-field>
       </div>
-      <button
-        type="button"
-        class="self-start rounded-sm border border-dashed border-edge px-2 py-0.5 text-ink-dim hover:border-accent hover:text-ink"
-        @click="addNewColumn()"
-      >
+      <Button block variant="outline" @click="addNewColumn">
         {{ trans('designer.fieldTable.addColumnButton') }}
-      </button>
+      </Button>
     </template>
-
-    <!-- 行数据编辑：按列定义逐格输入 -->
     <template v-else>
-      <p
-        v-if="rowsBound"
-        class="rounded-sm bg-accent/10 px-1.5 py-1 text-[10px] leading-4 text-accent/90"
-      >
+      <p v-if="rowsBound" class="field-table__hint">
         {{ trans('designer.fieldTable.boundRowsHint') }}
       </p>
       <div
         v-for="(row, rowIndex) in rows"
         :key="rowIndex"
-        class="flex items-center gap-1"
+        class="field-table__entry"
       >
-        <span class="w-4 shrink-0 text-right text-[10px] text-ink-dim">
-          {{ rowIndex + 1 }}
-        </span>
-        <input
-          v-for="colIndex in columnCount"
+        <div class="field-table__heading">
+          <span>{{ rowIndex + 1 }}</span>
+          <Button
+            variant="text"
+            theme="danger"
+            shape="square"
+            :title="trans('designer.fieldTable.deleteRowTitle')"
+            :aria-label="trans('designer.fieldTable.deleteRowTitle')"
+            @click="removeRowAt(rowIndex)"
+          >
+            {{ trans('designer.fieldTable.deleteSymbol') }}
+          </Button>
+        </div>
+        <designer-field
+          v-for="(column, colIndex) in columns"
           :key="colIndex"
-          v-model="row[colIndex - 1]"
-          type="text"
-          class="min-w-0 flex-1 rounded-sm border border-edge bg-panel-3 px-1 py-0.5 text-ink outline-none focus:border-accent"
-          @change="commit"
-        />
-        <button
-          type="button"
-          class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:bg-panel-3 hover:text-danger"
-          :title="trans('designer.fieldTable.deleteRowTitle')"
-          @click="removeRowAt(rowIndex)"
+          :label="column.title"
         >
-          {{ trans('designer.fieldTable.deleteSymbol') }}
-        </button>
+          <Input v-model="row[colIndex]" @blur="commit" />
+        </designer-field>
       </div>
-      <button
-        type="button"
-        class="self-start rounded-sm border border-dashed border-edge px-2 py-0.5 text-ink-dim hover:border-accent hover:text-ink"
-        @click="addNewRow()"
-      >
+      <Button block variant="outline" @click="addNewRow">
         {{ trans('designer.fieldTable.addRowButton') }}
-      </button>
-      <p v-if="columnCount === 0" class="text-[10px] text-ink-dim">
+      </Button>
+      <p v-if="columnCount === 0" class="field-table__hint">
         {{ trans('designer.fieldTable.noColumnsMessage') }}
       </p>
     </template>
   </div>
 </template>
+
+<style scoped>
+.field-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.field-table__entry {
+  padding: 8px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--td-radius-default);
+}
+.field-table__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  color: var(--color-ink-dim);
+}
+.field-table__hint {
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--color-ink-dim);
+}
+</style>

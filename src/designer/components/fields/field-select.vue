@@ -1,5 +1,9 @@
 <script setup lang="ts">
+import { Select } from 'tdesign-vue-next'
+
 import type { InspectorFieldOption } from '@/core/types'
+
+import { withPopupLayer } from '@/components/popup-layer/with-popup-layer'
 
 defineProps<{
   options: InspectorFieldOption[]
@@ -9,21 +13,10 @@ defineEmits<{
   commit: []
 }>()
 
+const PopupSelect = withPopupLayer(Select, 'popup')
 const model = defineModel<number | string>()
 </script>
 
 <template>
-  <select
-    v-model="model"
-    class="w-full rounded-sm border border-edge bg-panel-3 px-1 py-1 text-ink outline-none focus:border-accent"
-    @change="$emit('commit')"
-  >
-    <option
-      v-for="option in options"
-      :key="String(option.value)"
-      :value="option.value"
-    >
-      {{ option.label }}
-    </option>
-  </select>
+  <popup-select v-model="model" :options="options" @change="$emit('commit')" />
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
+import type { SFormSchema, SFormValues } from '@/components/s-form'
 import type { ElementNode } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
@@ -10,14 +11,15 @@ import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
 import SectionTitle from '../../ui/section-title.vue'
-import InspectorFieldPanel from '../panels/inspector-field.vue'
-import { transformFieldsFor } from '../panels/transform-fields'
-
 /**
  * 元素弹窗设置：与右侧属性面板共用同一套 Schema 字段组件，
  * 面向喜欢在独立窗口集中调整单个元素属性 / 样式的场景。
  * 编辑直接写回选中节点（与侧栏一致），每项改动提交一条历史记录。
  */
+import DesignerForm from '../forms/designer-form.vue'
+import InspectorFieldPanel from '../panels/inspector-field.vue'
+import { transformFieldsFor } from '../panels/transform-fields'
+
 const store = useEditorContext().store()
 
 const node = computed<ElementNode | null>(function () {
@@ -25,6 +27,28 @@ const node = computed<ElementNode | null>(function () {
     return null
   }
   return store.selection.primary
+})
+
+const nameValues = ref<SFormValues>({ name: '' })
+const nameSchema = computed<SFormSchema>(function () {
+  return [
+    {
+      field: 'name',
+      label: trans('designer.elementDialog.nameLabel'),
+      props: {
+        onBlur: function () {
+          if (node.value) {
+            store.element.rename(
+              node.value.id,
+              String(nameValues.value.name ?? ''),
+            )
+          }
+        },
+        placeholder: trans('designer.elementDialog.namePlaceholder'),
+      },
+      type: 'input',
+    },
+  ]
 })
 
 const definition = computed(function () {
@@ -37,6 +61,16 @@ const transformFields = computed(function () {
 })
 
 // 选中元素被删除 / 取消选择时自动关闭，避免悬空编辑
+watch(
+  function () {
+    return node.value?.name
+  },
+  function (name) {
+    nameValues.value = { name: name ?? '' }
+  },
+  { immediate: true },
+)
+
 watch(node, function (value) {
   if (!value && store.ui.activeDialog.name === 'element') {
     store.ui.closeDialog()
@@ -70,20 +104,8 @@ watch(node, function (value) {
 
     <!-- 内容区：与侧栏同一套 Schema 驱动字段，修改即时写回文档 -->
     <div v-if="node" class="min-h-0 flex-1 overflow-y-auto">
-      <section-title :title="trans('designer.elementDialog.nameLabel')" />
       <div class="px-3 pb-2 pt-2">
-        <input
-          :value="node.name"
-          type="text"
-          class="field-input"
-          :placeholder="trans('designer.elementDialog.namePlaceholder')"
-          @change="
-            store.element.rename(
-              node.id,
-              ($event.target as HTMLInputElement).value,
-            )
-          "
-        />
+        <designer-form v-model="nameValues" :schema="nameSchema" />
       </div>
 
       <section-title
@@ -120,20 +142,3 @@ watch(node, function (value) {
     </div>
   </base-dialog>
 </template>
-
-<style scoped>
-.field-input {
-  width: 100%;
-  border-radius: 3px;
-  border: 1px solid var(--color-edge);
-  background: var(--color-panel-3);
-  padding: 4px 8px;
-  font-size: 11px;
-  color: var(--color-ink);
-  outline: none;
-}
-
-.field-input:focus {
-  border-color: var(--color-accent);
-}
-</style>

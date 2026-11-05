@@ -8,6 +8,19 @@
 
 /* Photoshop 深色主题：纯中性灰阶 + Adobe 蓝 */
 @theme {
+  --z-index-panel-heading: 1;
+  --z-index-panel-handle: 2;
+  --z-index-canvas-tools: 20;
+  --z-index-canvas-content: 1;
+  --z-index-canvas-repeat: 2;
+  --z-index-canvas-repeat-label: 3;
+  --z-index-canvas-guide: 4;
+  --z-index-canvas-draft: 5;
+  --z-index-canvas-selection-member: 6;
+  --z-index-canvas-selection: 7;
+  --z-index-canvas-selection-handle: 8;
+  --z-index-canvas-marquee: 8;
+  --z-index-canvas-snap: 9;
   --color-app: #1e1e1e;
   --color-panel: #262626;
   --color-panel-2: #2e2e2e;

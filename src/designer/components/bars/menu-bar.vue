@@ -4,6 +4,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import type { ContextMenuItem, MenuItemAction } from '@/designer/ui/menu-types'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
+import { useZIndex } from '@/composables/use-z-index'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -16,6 +17,7 @@ defineProps<{
 const store = useEditorContext().store()
 const rootRef = ref<HTMLElement | null>(null)
 const openIndex = ref<null | number>(null)
+const { isTop, zIndex } = useZIndex(() => openIndex.value !== null)
 const menuBtnEls = ref<HTMLElement[]>([])
 /** 下拉面板 fixed 定位：锚定触发按钮的视口坐标（按钮在 overflow-hidden 裁剪区内，下拉须脱离） */
 const menuStyle = ref<{ left: string; top: string }>({
@@ -23,7 +25,7 @@ const menuStyle = ref<{ left: string; top: string }>({
   top: '0px',
 })
 useKeyboardShortcuts([{ run: closeMenu, shortcut: 'Escape' }], {
-  enabled: () => openIndex.value !== null,
+  enabled: () => openIndex.value !== null && isTop.value,
   target: () => document,
 })
 
@@ -123,8 +125,8 @@ onBeforeUnmount(function () {
         <!-- fixed 定位：脱离外层 overflow-hidden 裁剪上下文，按按钮位置弹出 -->
         <div
           v-if="openIndex === index"
-          class="fixed z-50 min-w-[190px] rounded-[3px] border border-edge bg-panel-2 py-1 shadow-xl"
-          :style="menuStyle"
+          class="fixed min-w-[190px] rounded-[3px] border border-edge bg-panel-2 py-1 shadow-xl"
+          :style="{ ...menuStyle, zIndex }"
         >
           <template v-for="(item, itemIndex) in menu.items" :key="itemIndex">
             <div v-if="item.type === 'divider'" class="my-1 h-px bg-edge"></div>
