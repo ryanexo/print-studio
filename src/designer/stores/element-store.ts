@@ -12,6 +12,7 @@ import {
   findElementContainer,
   iterateElementContainers,
 } from '@/core/document-model'
+import { constrainElementSize } from '@/core/element-transform'
 import { rotatedAabb, translateNodePatch, unionRects } from '@/core/geometry'
 import { clamp } from '@/core/units'
 import { trans } from '@/locales/runtime'
@@ -50,13 +51,17 @@ export function createElementStore(deps: {
     const draftPageId = ref('')
 
     function setDraft(node: ElementNode, pageId: string): void {
+      Object.assign(node, constrainElementSize(node, { width: node.width }))
       draftElement.value = node
       draftPageId.value = pageId
     }
 
     function updateDraft(patch: Partial<ElementNode>): void {
       if (draftElement.value) {
-        Object.assign(draftElement.value, patch)
+        Object.assign(
+          draftElement.value,
+          constrainElementSize(draftElement.value, patch),
+        )
       }
     }
 
@@ -141,7 +146,7 @@ export function createElementStore(deps: {
         if (!found || found.node.locked) {
           return
         }
-        Object.assign(found.node, patch)
+        Object.assign(found.node, constrainElementSize(found.node, patch))
         // 属性变化后按元素声明的内容自适应尺寸（如表格 auto 行高）
         if ('props' in patch) {
           applyMeasureSize(found.node)

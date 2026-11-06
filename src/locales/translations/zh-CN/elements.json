@@ -60,7 +60,25 @@
     "backgroundColorLabel": "背景色",
     "colorSection": "颜色",
     "invalidContent": "无效内容",
-    "quartileCorrectionOption": "Q（25%）"
+    "quartileCorrectionOption": "Q（25%）",
+    "versionLabel": "码版本",
+    "versionHelp": "0 表示自动选择版本（推荐），1–40 为固定版本。容量随内容编码和纠错级别变化。",
+    "capacityHelp": "推荐码版本设为 0（自动）。固定版本容量不足时会自动提升；容量按实际编码校验，中文通常占用更多容量。",
+    "minimumVersionHelp": "当前内容在 {level} 纠错级别下至少需要版本 {version}。码版本可设为 0（自动，推荐）或 {version}–40；编辑内容或纠错级别时，容量不足的固定版本会自动提升。",
+    "boundCapacityHelp": "内容包含数据绑定，容量取决于实际数据。推荐码版本设为 0（自动）；固定版本需容纳绑定后的完整内容。",
+    "invalidVersion": "请输入整数版本：0（自动，推荐）或 1–40。",
+    "emptyContent": "请输入编码内容。",
+    "capacityExceeded": "内容已超出当前纠错级别下版本 40 的容量，请缩短内容或降低纠错级别。",
+    "versionTooSmall": "当前码版本容量不足，请改为 0（自动）或至少 {version}。",
+    "versionAdjusted": "码版本 {previousVersion} 的容量不足，已自动调整为支持当前内容的最低版本 {version}。",
+    "logoHelp": "建议使用 H 纠错级别，并保留足够码边距，以提高扫描成功率。",
+    "logoSizeLabel": "LOGO 大小",
+    "versionAutoOption": "自动",
+    "versionUnit": "版本",
+    "logoLabel": "LOGO",
+    "borderColorLabel": "外部边框颜色",
+    "borderWidthLabel": "外部边框宽度",
+    "borderUnit": "mm"
   },
   "rectElement": {
     "borderRadiusLabel": "圆角半径",
@@ -68,6 +86,7 @@
     "displayName": "矩形"
   },
   "tableElement": {
+    "backgroundLabel": "表格背景",
     "headerRowsLabel": "多级表头",
     "positionModeLabel": "分页定位",
     "positionFixedOption": "每页固定位置",

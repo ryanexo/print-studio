@@ -214,5 +214,10 @@ export function renderTableHtml(
     width: '100%',
   }
 
-  return `<div style="width:100%;height:100%;overflow:hidden"><table style="${styleToString(tableStyle)}">${colgroup}${sections.join('')}</table></div>`
+  const containerStyle = styleToString({
+    background: isVisibleColor(props.background)
+      ? props.background
+      : 'transparent',
+  })
+  return `<div style="width:100%;height:100%;overflow:hidden;${containerStyle}"><table style="${styleToString(tableStyle)}">${colgroup}${sections.join('')}</table></div>`
 }

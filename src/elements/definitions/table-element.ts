@@ -35,6 +35,7 @@ import {
 import { resolveTableMerges, sliceTableMerges } from '../shared/table-merges'
 import { renderTableHtml } from '../shared/table-render'
 import {
+  isVisibleColor,
   lineDashPatternMm,
   normalizeTableProps,
   resolveHeaderHeightMm,
@@ -321,7 +322,6 @@ const inspectorSections: InspectorSection[] = [
         get label() {
           return trans('elements.tableElement.headerBoldLabel')
         },
-        showIf: (props) => props.headerVisible !== false,
         options: [
           {
             get label() {
@@ -342,6 +342,7 @@ const inspectorSections: InspectorSection[] = [
             value: 'normal',
           },
         ],
+        showIf: (props) => props.headerVisible !== false,
         type: 'select',
         value: headerBoldValue,
       },
@@ -413,6 +414,13 @@ const inspectorSections: InspectorSection[] = [
   },
   {
     fields: [
+      {
+        key: 'background',
+        get label() {
+          return trans('elements.tableElement.backgroundLabel')
+        },
+        type: 'color',
+      },
       {
         controlProps: {},
         key: 'borders',
@@ -661,6 +669,7 @@ function summaryOf(props: Record<string, unknown>): TableSummary {
 export const tableElement = defineElement({
   createProps: () => {
     return normalizeTableProps({
+      background: '#ffffff',
       color: '#222222',
       columns: [
         {
@@ -860,6 +869,11 @@ export const tableElement = defineElement({
   },
   toPdf(ctx) {
     const props = asTableProps(ctx.props)
+    if (isVisibleColor(props.background)) {
+      ctx.draw.rect(ctx.node.x, ctx.node.y, ctx.node.width, ctx.node.height, {
+        fill: props.background,
+      })
+    }
     const columns = Array.isArray(props.columns) ? props.columns : []
     const allRows = Array.isArray(props.rows) ? props.rows : []
     const draw = ctx.draw

@@ -19,9 +19,27 @@ function createProps(): TableProps {
 }
 
 describe('table border sizing', () => {
+  it('renders a configurable opaque background across the table container', () => {
+    const props = createProps()
+    expect(props.background).toBe('#ffffff')
+    props.background = '#ffeecc'
+    const html = renderTableHtml(props, {
+      elementHeightMm: 30,
+      elementWidthMm: 120,
+    })
+    expect(html).toContain(
+      '<div style="width:100%;height:100%;overflow:hidden;background: #ffeecc">',
+    )
+    props.background = 'transparent'
+    expect(
+      renderTableHtml(props, { elementHeightMm: 30, elementWidthMm: 120 }),
+    ).toContain('background: transparent')
+  })
+
   it('reserves at least one CSS pixel for visible horizontal borders', () => {
     const props = createProps()
-    const contentHeight = ptToMm(props.fontSize) * TABLE_LINE_HEIGHT + props.padding * 2
+    const contentHeight =
+      ptToMm(props.fontSize) * TABLE_LINE_HEIGHT + props.padding * 2
 
     expect(resolveTableBorderHeightMm(props)).toBe(1 / PX_PER_MM)
     expect(resolveRowHeightMm(props)).toBeCloseTo(contentHeight + 1 / PX_PER_MM)
@@ -51,7 +69,10 @@ describe('table border sizing', () => {
   it('reserves collapsed perimeter borders in fixed-height HTML', () => {
     const props = createProps()
     props.heightMode = 'fixed'
-    const html = renderTableHtml(props, { elementHeightMm: 30, elementWidthMm: 120 })
+    const html = renderTableHtml(props, {
+      elementHeightMm: 30,
+      elementWidthMm: 120,
+    })
 
     expect(html).toContain('height: calc(100% - 1.000px)')
     expect(html).toContain('overflow:hidden')

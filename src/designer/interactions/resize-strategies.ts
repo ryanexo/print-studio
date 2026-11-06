@@ -2,6 +2,7 @@ import type { HandleId, Point, Rect } from '@/core/geometry'
 import type { ElementNode, PageNode } from '@/core/types'
 
 import { elementRegistry } from '@/core/element-registry'
+import { constrainElementSize } from '@/core/element-transform'
 import {
   HANDLE_DIRS,
   nodeGeometrySnapshot,
@@ -111,6 +112,7 @@ function createSingleResizeStrategy(
 ): ResizeStrategy {
   const start = nodeGeometrySnapshot(node)
   const minimum = minSizeOfNode(node)
+  const aspectRatio = elementRegistry.get(node.type)?.aspectRatio
 
   return function resizeSingle(mouse, startPoint) {
     const next = resizeRectByHandle(
@@ -120,6 +122,7 @@ function createSingleResizeStrategy(
       mouse,
       startPoint,
       {
+        aspectRatio,
         keepRatio: options.keepRatio,
         minHeight: minimum.height,
         minWidth: minimum.width,
@@ -129,6 +132,20 @@ function createSingleResizeStrategy(
       node.rotation === 0
         ? applyEdgeSnapToRect(next, options, minimum)
         : { hLines: [], rect: next, vLines: [] }
+    if (aspectRatio && node.rotation === 0) {
+      const directions = HANDLE_DIRS[options.handle]
+      snapped.rect = resizeRectByHandle(
+        start,
+        0,
+        options.handle,
+        {
+          x: startPoint.x + directions.u * (snapped.rect.width - start.width),
+          y: startPoint.y + directions.v * (snapped.rect.height - start.height),
+        },
+        startPoint,
+        { aspectRatio, minHeight: minimum.height, minWidth: minimum.width },
+      )
+    }
 
     return {
       hLines: snapped.hLines,
@@ -175,7 +192,10 @@ function createGroupResizeStrategy(
       patches: snapshots.map(({ geometry, node }) => {
         return {
           id: node.id,
-          patch: scaleNodePatch(geometry, anchor, scaleX, scaleY),
+          patch: constrainElementSize(
+            node,
+            scaleNodePatch(geometry, anchor, scaleX, scaleY),
+          ),
         }
       }),
       vLines: snapped.vLines,

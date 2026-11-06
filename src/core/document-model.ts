@@ -16,6 +16,7 @@ import type {
 
 import { normalizeDataSources } from './data-source'
 import { elementRegistry } from './element-registry'
+import { constrainElementSize } from './element-transform'
 import { DesignerException } from './errors'
 import { pointsNodePatch } from './geometry'
 
@@ -201,6 +202,11 @@ export function createElement(
   node.props = definition.normalizeProps?.(node.props) ?? node.props
   // 内容自适应尺寸（如表格 auto 高度模式）：创建即按内容修正
   applyMeasureSize(node, definition)
+  const size =
+    overrides.height !== undefined && overrides.width === undefined
+      ? { height: node.height }
+      : { width: node.width }
+  Object.assign(node, constrainElementSize(node, size))
   return node
 }
 
@@ -838,6 +844,7 @@ function deserializeElement(
   if (definition.pointBased) {
     restoreNodePoints(node, source.points)
   }
+  Object.assign(node, constrainElementSize(node, { width: node.width }))
 
   return node
 }

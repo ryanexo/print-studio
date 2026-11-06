@@ -112,6 +112,7 @@ export interface FileDropCapability {
 }
 
 export interface ElementDefinition {
+  aspectRatio?: number
   /** 创建实例时的类型专属属性 */
   createProps: () => Record<string, unknown>
   /** 拖拽创建时的默认尺寸（mm） */
@@ -135,7 +136,9 @@ export interface ElementDefinition {
    * 按返回值修正节点宽高（如表格 auto 高度模式跟随行数 / 字号变化）。
    * 返回空对象表示保持不变。
    */
-  measureSize?: (ctx: ElementMeasureContext) => Partial<Pick<ElementNode, 'height' | 'width'>>
+  measureSize?: (
+    ctx: ElementMeasureContext,
+  ) => Partial<Pick<ElementNode, 'height' | 'width'>>
   /**
    * 旧文档属性归一化：反序列化与创建实例时调用（幂等）。
    * 用于数据模型演进（如旧版边框字段迁移到新模型），元素自行声明迁移逻辑。
