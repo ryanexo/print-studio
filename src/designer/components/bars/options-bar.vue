@@ -32,7 +32,7 @@ const gridValues = computed<SFormValues>({
     store.view.updateSettings({ gridSize: Number(values.gridSize) || 1 })
   },
 })
-const gridSchema = computed<SFormSchema>(function () {
+const gridSchema = computed<SFormSchema>(() => {
   return [
     {
       field: 'gridSize',
@@ -48,7 +48,7 @@ const gridSchema = computed<SFormSchema>(function () {
   ]
 })
 
-const activeTool = computed(function () {
+const activeTool = computed(() => {
   const command = commands.get(`tool.use.${store.view.activeTool}`)
   return command ? findToolById(store.view.activeTool, ctx.elements) : undefined
 })
@@ -94,7 +94,7 @@ const distributeActions: ActionProps[] = [
   },
 ]
 
-const historyActions = computed<ActionProps[]>(function () {
+const historyActions = computed<ActionProps[]>(() => {
   return [
     {
       'aria-label': trans('designer.optionsBar.undoTitle'),

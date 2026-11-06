@@ -22,9 +22,9 @@ const props = defineProps<{
   width: number
 }>()
 const panel = useEditorContext().store().panel
-const groups = computed(function () {
-  return props.column.groups.filter(function (group) {
-    return group.panelIds.some(function (id) {
+const groups = computed(() => {
+  return props.column.groups.filter((group) => {
+    return group.panelIds.some((id) => {
       return Boolean(panel.definitions[id])
     })
   })
@@ -37,7 +37,7 @@ function startColumnDrag(event: PointerEvent): void {
 function resizeColumn(event: PointerEvent): void {
   const startX = event.clientX
   const startWidth = props.width
-  props.interactions.startResize(event, function (next) {
+  props.interactions.startResize(event, (next) => {
     panel.resizeColumn(
       props.column.id,
       startWidth + startX - next.clientX,
@@ -69,7 +69,7 @@ function resizeGroups(
   const totalHeight = previousRect.height + nextRect.height
   const startY = event.clientY
   const totalWeight = group.weight + next.weight
-  props.interactions.startResize(event, function (pointer) {
+  props.interactions.startResize(event, (pointer) => {
     const ratio = (previousRect.height + pointer.clientY - startY) / totalHeight
     panel.resizeGroups(props.column.id, group.id, next.id, ratio, totalWeight)
   })
@@ -80,7 +80,7 @@ function resizeFloating(event: PointerEvent): void {
   const startY = event.clientY
   const startWidth = props.column.width
   const startHeight = props.column.height
-  props.interactions.startResize(event, function (next) {
+  props.interactions.startResize(event, (next) => {
     panel.resizeFloating(
       props.column.id,
       startWidth + next.clientX - startX,

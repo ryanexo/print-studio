@@ -38,7 +38,7 @@ function syncPreset(width: unknown, height: unknown): void {
   const combo = `${width}x${height}`
   values.value = {
     ...values.value,
-    preset: PAGE_PRESETS.some(function (item) {
+    preset: PAGE_PRESETS.some((item) => {
       return toCombo(item.width, item.height) === combo
     })
       ? combo
@@ -47,7 +47,7 @@ function syncPreset(width: unknown, height: unknown): void {
 }
 
 function onPresetChange(value: unknown): void {
-  const preset = PAGE_PRESETS.find(function (item) {
+  const preset = PAGE_PRESETS.find((item) => {
     return toCombo(item.width, item.height) === value
   })
   if (preset) {
@@ -59,7 +59,7 @@ function onPresetChange(value: unknown): void {
   }
 }
 
-const schema = computed<SFormSchema>(function () {
+const schema = computed<SFormSchema>(() => {
   return [
     {
       field: 'name',
@@ -73,7 +73,7 @@ const schema = computed<SFormSchema>(function () {
         onChange: onPresetChange,
         options: [
           { label: trans('designer.pageDialog.customPresetOption'), value: '' },
-          ...PAGE_PRESETS.map(function (preset) {
+          ...PAGE_PRESETS.map((preset) => {
             return {
               label: `${preset.label}（${preset.width} × ${preset.height} mm）`,
               value: toCombo(preset.width, preset.height),
@@ -121,16 +121,19 @@ const schema = computed<SFormSchema>(function () {
   ]
 })
 
-const editingPage = computed(function () {
+const editingPage = computed(() => {
   const pageId = store.ui.activeDialog.pageId
-  return pageId ? (store.page.get(pageId) ?? null) : null
+  if (!pageId) {
+    return null
+  }
+  return store.scope.get(pageId) ?? null
 })
 
 watch(
-  function () {
+  () => {
     return store.ui.activeDialog.name
   },
-  function (name) {
+  (name) => {
     if (name !== 'page') {
       return
     }
@@ -149,7 +152,7 @@ watch(
       width,
     }
     // 命中预设的宽高回显预设项
-    const preset = PAGE_PRESETS.find(function (item) {
+    const preset = PAGE_PRESETS.find((item) => {
       return toCombo(item.width, item.height) === toCombo(width, height)
     })
     if (preset) {
@@ -159,7 +162,7 @@ watch(
   { immediate: true },
 )
 
-const footerActions = computed<ActionProps[]>(function () {
+const footerActions = computed<ActionProps[]>(() => {
   return [
     {
       id: 'cancel',
@@ -197,7 +200,12 @@ function apply(): void {
     trans('designer.pageDialog.defaultPageName')
   const background = String(values.value.background || '#ffffff')
   if (editingPage.value) {
-    store.page.update(editingPage.value.id, { background, height, name, width })
+    store.scope.updatePage(editingPage.value.id, {
+      background,
+      height,
+      name,
+      width,
+    })
   } else {
     store.page.add(width, height, name, { background })
   }

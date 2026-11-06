@@ -3,33 +3,27 @@ import { computed, toRefs } from 'vue'
 
 import type { Guide, PageNode } from '@/core/types'
 
-import {
-  createId,
-  findElementContainer, iterateElementContainers 
-} from '@/core/document-model'
+import { createId } from '@/core/document-model'
 import { round } from '@/core/units'
 
-import type { createDocumentStore } from './document-store'
 import type { createHistoryStore } from './history-store'
-import type { createPageStore } from './page-store'
+import type { createScopeStore } from './scope-store'
 import type { MutationOptions } from './types'
 
 export function createGuideStore(deps: {
-  document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
-  page: Pick<ReturnType<typeof createPageStore>, 'get'>
+  scope: Pick<ReturnType<typeof createScopeStore>, 'get' | 'pages'>
 }) {
   return defineStore('editor-guide', () => {
-    const { data: document } = toRefs(deps.document)
+    const { pages } = toRefs(deps.scope)
     const pushHistory = deps.history.commit
 
-    /** 容器统一解析：文档页面优先，其次页面模板容器（模板编辑态参考线全能力） */
     function getContainer(containerId: string): PageNode | undefined {
-      return findElementContainer(document.value, containerId)
+      return deps.scope.get(containerId)
     }
 
     const hasAny = computed(() =>
-      document.value.pages.some((page) => page.guides.length > 0),
+      pages.value.some((page) => page.guides.length > 0),
     )
 
     function getGuidesByPage(pageId: string): Guide[] {
@@ -41,7 +35,7 @@ export function createGuideStore(deps: {
     }
 
     function findGuide(id: string): null | { guide: Guide; page: PageNode } {
-      for (const page of iterateElementContainers(document.value)) {
+      for (const page of pages.value) {
         const guide = getGuide(page.id, id)
         if (guide) {
           return { guide, page }
@@ -102,7 +96,7 @@ export function createGuideStore(deps: {
     }
 
     function clearGuides(pageId?: string): void {
-      for (const page of document.value.pages) {
+      for (const page of pages.value) {
         if (!pageId || page.id === pageId) {
           page.guides = []
         }

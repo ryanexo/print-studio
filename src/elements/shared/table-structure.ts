@@ -7,7 +7,7 @@ export function tableHeaderRows(props: TableProps): string[][] {
     return props.headerRows
   }
   return [
-    props.columns.map(function (column) {
+    props.columns.map((column) => {
       return column.title
     }),
   ]
@@ -20,7 +20,7 @@ export function changeTableHeaderMode(
   if (custom) {
     return {
       headerMerges: [],
-      headerRows: tableHeaderRows(props).map(function (row) {
+      headerRows: tableHeaderRows(props).map((row) => {
         return [...row]
       }),
     }
@@ -34,7 +34,7 @@ export function remapTableMerges(
 ): null | TableCellMerge[] {
   const result: TableCellMerge[] = []
   for (const merge of merges) {
-    const positions = order.flatMap(function (oldIndex, newIndex) {
+    const positions = order.flatMap((oldIndex, newIndex) => {
       if (oldIndex >= merge.col && oldIndex < merge.col + merge.colspan) {
         return [newIndex]
       }
@@ -62,7 +62,7 @@ export function reindexTableColumns(
   if (!headerMerges || !merges) {
     return null
   }
-  const columns = order.map(function (index) {
+  const columns = order.map((index) => {
     const column = props.columns[index] ?? insertedColumn
     if (!column) {
       throw new Error('Missing column definition')
@@ -70,7 +70,7 @@ export function reindexTableColumns(
     return { ...column }
   })
   const summaryColumns: TableProps['summary']['columns'] = {}
-  order.forEach(function (oldIndex, newIndex) {
+  order.forEach((oldIndex, newIndex) => {
     const config = props.summary.columns[String(oldIndex)]
     if (config) {
       summaryColumns[String(newIndex)] = { ...config }
@@ -89,30 +89,30 @@ export function reindexTableColumns(
     cellOverrides,
     columns,
     headerMerges,
-    headerRows: props.headerRows?.map(function (row) {
-      return order.map(function (index) {
+    headerRows: props.headerRows?.map((row) => {
+      return order.map((index) => {
         return row[index] ?? ''
       })
     }),
     mergeRules: props.mergeRules
-      ?.map(function (rule) {
+      ?.map((rule) => {
         return {
           ...rule,
           columns: rule.columns
-            .map(function (index) {
+            .map((index) => {
               return order.indexOf(index)
             })
-            .filter(function (index) {
+            .filter((index) => {
               return index >= 0
             }),
         }
       })
-      .filter(function (rule) {
+      .filter((rule) => {
         return rule.columns.length > 0
       }),
     merges,
-    rows: props.rows.map(function (row) {
-      return order.map(function (index) {
+    rows: props.rows.map((row) => {
+      return order.map((index) => {
         return row[index] ?? ''
       })
     }),
@@ -187,7 +187,7 @@ export function resizeTableColumnPair(
     return columns
   }
   const width = Math.min(maximum, Math.max(minimum, widths[index] + deltaMm))
-  return columns.map(function (entry, columnIndex) {
+  return columns.map((entry, columnIndex) => {
     let resolvedWidth = widths[columnIndex]
     if (columnIndex === index) {
       resolvedWidth = width

@@ -20,7 +20,7 @@ export function withPopupLayer(
     },
     setup(props, { attrs, emit, slots }) {
       const layer = usePopupLayer(
-        function () {
+        () => {
           return {
             ...props.popupProps,
             defaultVisible: Boolean(
@@ -30,7 +30,7 @@ export function withPopupLayer(
           }
         },
         visibilityEvent,
-        function () {
+        () => {
           return props.popupVisible
         },
       )

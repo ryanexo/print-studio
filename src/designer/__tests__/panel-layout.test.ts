@@ -21,13 +21,13 @@ const content = defineComponent({
 let pinia: ReturnType<typeof createPinia>
 const disposers: (() => void)[] = []
 
-beforeEach(function () {
+beforeEach(() => {
   localStorage.clear()
   pinia = createPinia()
   setActivePinia(pinia)
 })
 
-afterEach(function () {
+afterEach(() => {
   for (const dispose of disposers.splice(0).reverse()) {
     dispose()
   }
@@ -59,8 +59,8 @@ function getColumn(): PanelColumn {
 }
 
 function allPanelIds(): string[] {
-  return useEditorStore().panel.layout.columns.flatMap(function (column) {
-    return column.groups.flatMap(function (group) {
+  return useEditorStore().panel.layout.columns.flatMap((column) => {
+    return column.groups.flatMap((group) => {
       return group.panelIds
     })
   })
@@ -82,8 +82,8 @@ function dispatchPointer(
   target.dispatchEvent(event)
 }
 
-describe('panel layout', function () {
-  it('registers arbitrary panels without duplicating placement and restores overrides', function () {
+describe('panel layout', () => {
+  it('registers arbitrary panels without duplicating placement and restores overrides', () => {
     const panel = registerPanels()
     expect(getColumn().groups).toHaveLength(3)
     const previous = panel.definitions.one
@@ -99,7 +99,7 @@ describe('panel layout', function () {
     expect(panel.definitions.one).toBe(previous)
   })
 
-  it('merges tabs, reorders them, splits a tab into a group and prunes empty sources', function () {
+  it('merges tabs, reorders them, splits a tab into a group and prunes empty sources', () => {
     const panel = registerPanels()
     const column = getColumn()
     const first = column.groups[0]
@@ -126,14 +126,14 @@ describe('panel layout', function () {
       { columnId: column.id, groupId: first.id, placement: 'bottom' },
     )
     expect(
-      column.groups.map(function (group) {
+      column.groups.map((group) => {
         return group.panelIds
       }),
     ).toEqual([['one'], ['two'], ['three']])
     expect(new Set(allPanelIds()).size).toBe(3)
   })
 
-  it('moves groups into independent columns and moves a whole column back into tabs', function () {
+  it('moves groups into independent columns and moves a whole column back into tabs', () => {
     const panel = registerPanels()
     const first = getColumn()
     panel.movePanels(
@@ -155,7 +155,7 @@ describe('panel layout', function () {
     expect(first.groups[0].panelIds).toEqual(['one', 'two'])
   })
 
-  it('floats and redocks whole columns, keeping tabs and sizing intact', function () {
+  it('floats and redocks whole columns, keeping tabs and sizing intact', () => {
     const panel = registerPanels()
     const column = getColumn()
     panel.resizeColumn(column.id, 360)
@@ -179,7 +179,7 @@ describe('panel layout', function () {
     expect(getColumn().collapsed).toBe(true)
   })
 
-  it('preserves active tabs while toggling popouts and resizing groups', function () {
+  it('preserves active tabs while toggling popouts and resizing groups', () => {
     const panel = registerPanels()
     const column = getColumn()
     const first = column.groups[0]
@@ -199,7 +199,7 @@ describe('panel layout', function () {
     expect(column.groups[1].weight).toBeCloseTo(1.4)
   })
 
-  it('persists layout independently of document history and restores it on startup', function () {
+  it('persists layout independently of document history and restores it on startup', () => {
     const panel = registerPanels()
     const column = getColumn()
     const before = JSON.stringify(useEditorStore().document.data)
@@ -216,7 +216,7 @@ describe('panel layout', function () {
     expect(allPanelIds()).toEqual(['one', 'two', 'three'])
   })
 
-  it('sanitizes corrupted sizes, duplicate panels and stale active tabs', function () {
+  it('sanitizes corrupted sizes, duplicate panels and stale active tabs', () => {
     localStorage.setItem(
       'print-studio:panel-layout',
       JSON.stringify({
@@ -248,10 +248,10 @@ describe('panel layout', function () {
       activeId: 'one',
       weight: 0.05,
     })
-    const objectIds = panel.layout.columns.flatMap(function (column) {
+    const objectIds = panel.layout.columns.flatMap((column) => {
       return [
         column.id,
-        ...column.groups.map(function (group) {
+        ...column.groups.map((group) => {
           return group.id
         }),
       ]
@@ -259,19 +259,19 @@ describe('panel layout', function () {
     expect(new Set(objectIds).size).toBe(objectIds.length)
   })
 
-  it('falls back from invalid storage and treats storage unavailability as optional', function () {
+  it('falls back from invalid storage and treats storage unavailability as optional', () => {
     localStorage.setItem('print-studio:panel-layout', '{broken')
     const panel = registerPanels()
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function () {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('Storage disabled')
     })
-    expect(function () {
+    expect(() => {
       panel.toggleColumn(getColumn().id)
     }).not.toThrow()
     expect(allPanelIds()).toEqual(['one', 'two', 'three'])
   })
 
-  it('ignores invalid and self drops, cancels drags, and resets through actions', function () {
+  it('ignores invalid and self drops, cancels drags, and resets through actions', () => {
     const panel = registerPanels()
     const column = getColumn()
     const before = JSON.stringify(panel.layout)
@@ -294,7 +294,7 @@ describe('panel layout', function () {
     expect(allPanelIds()).toEqual(['one', 'two', 'three'])
   })
 
-  it('publishes layout actions through the standard event binding without document history', function () {
+  it('publishes layout actions through the standard event binding without document history', () => {
     const panel = registerPanels()
     const ctx = getEditorContext()
     const listener = vi.fn()
@@ -315,13 +315,13 @@ describe('panel layout', function () {
     )
   })
 
-  it('cancels pointer drags and releases window listeners on cancellation and unmount', async function () {
+  it('cancels pointer drags and releases window listeners on cancellation and unmount', async () => {
     const panel = registerPanels()
     const originalElementFromPoint = document.elementFromPoint
-    document.elementFromPoint = vi.fn(function () {
+    document.elementFromPoint = vi.fn(() => {
       return document.body
     })
-    disposers.push(function () {
+    disposers.push(() => {
       document.elementFromPoint = originalElementFromPoint
     })
     const wrapper = mount(PanelDock, { attachTo: document.body })
@@ -350,17 +350,17 @@ describe('panel layout', function () {
     expect(panel.floatingColumns).toHaveLength(0)
   })
 
-  it('does not swallow the first intentional click after a completed pointer drag', async function () {
+  it('does not swallow the first intentional click after a completed pointer drag', async () => {
     const panel = registerPanels()
     const originalElementFromPoint = document.elementFromPoint
-    document.elementFromPoint = vi.fn(function () {
+    document.elementFromPoint = vi.fn(() => {
       return document.body
     })
-    disposers.push(function () {
+    disposers.push(() => {
       document.elementFromPoint = originalElementFromPoint
     })
     const wrapper = mount(PanelDock, { attachTo: document.body })
-    disposers.push(function () {
+    disposers.push(() => {
       wrapper.unmount()
     })
     dispatchPointer(
@@ -379,7 +379,7 @@ describe('panel layout', function () {
     expect(getColumn().collapsed).toBe(true)
   })
 
-  it('opens a collapsed panel, closes on outside click or Escape, and retains tab input state', async function () {
+  it('opens a collapsed panel, closes on outside click or Escape, and retains tab input state', async () => {
     const panel = registerPanels()
     const column = getColumn()
     panel.movePanels(
@@ -387,7 +387,7 @@ describe('panel layout', function () {
       { columnId: column.id, groupId: column.groups[0].id, placement: 'tab' },
     )
     const wrapper = mount(PanelDock, { attachTo: document.body })
-    disposers.push(function () {
+    disposers.push(() => {
       wrapper.unmount()
     })
     const inputs = wrapper.findAll('input')
@@ -403,15 +403,13 @@ describe('panel layout', function () {
       .get('.panel-group__surface--popout [data-dock-tab="two"]')
       .trigger('click')
     expect(panel.openGroupId).toBe(column.groups[0].id)
-    wrapper
-      .get('.panel-group__surface--popout input')
-      .element.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          bubbles: true,
-          code: 'Escape',
-          key: 'Escape',
-        }),
-      )
+    wrapper.get('.panel-group__surface--popout input').element.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        code: 'Escape',
+        key: 'Escape',
+      }),
+    )
     await nextTick()
     expect(panel.openGroupId).toBeNull()
     window.dispatchEvent(

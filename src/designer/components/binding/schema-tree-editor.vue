@@ -23,9 +23,9 @@ const emit = defineEmits<{
 
 const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
 const depth = props.depth ?? 0
-const typeOptions = computed(function () {
+const typeOptions = computed(() => {
   return ['string', 'number', 'boolean', 'date', 'object', 'array'].map(
-    function (type) {
+    (type) => {
       return {
         label: trans(`designer.schemaTreeEditor.${type}Type`),
         value: type,
@@ -33,7 +33,7 @@ const typeOptions = computed(function () {
     },
   )
 })
-const fields = computed(function () {
+const fields = computed(() => {
   return cloneDeep(props.fields)
 })
 

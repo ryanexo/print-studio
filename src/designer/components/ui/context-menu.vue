@@ -19,7 +19,7 @@ useKeyboardShortcuts([{ run: store.ui.closeContextMenu, shortcut: 'Escape' }], {
   target: () => document,
 })
 
-const position = computed(function () {
+const position = computed(() => {
   const menuWidth = 200
   const menuHeight = store.ui.contextMenu.items.length * 30 + 10
   let x = store.ui.contextMenu.x
@@ -53,11 +53,11 @@ function onGlobalPointerDown(event: PointerEvent): void {
   }
 }
 
-onMounted(function () {
+onMounted(() => {
   window.addEventListener('pointerdown', onGlobalPointerDown, true)
 })
 
-onBeforeUnmount(function () {
+onBeforeUnmount(() => {
   window.removeEventListener('pointerdown', onGlobalPointerDown, true)
 })
 </script>

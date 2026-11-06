@@ -9,6 +9,7 @@ import type { DataSource, DataSourceField } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
+import { documentVariableRegistry } from '@/core/document-variables'
 import { trans } from '@/locales/runtime'
 
 import HintText from '../../ui/hint-text.vue'
@@ -37,6 +38,15 @@ const emit = defineEmits<{
 
 const activeSource = ref<DataSource | null>(null)
 const visible = ref(true)
+const documentVariables = computed(() => {
+  return documentVariableRegistry.list().map((definition) => {
+    let expression = `$document.${definition.name}`
+    if (definition.type === 'date') {
+      expression += ' | date:yyyy-MM-dd HH:mm:ss'
+    }
+    return { expression, label: definition.label(), name: definition.name }
+  })
+})
 const selectedPath = ref('')
 const expression = ref('')
 /** 点击了不可选字段时的提示（如集合模式下点了标量） */
@@ -46,12 +56,12 @@ const rejectedField = ref<DataSourceField | null>(null)
 const confirmingReplace = ref(false)
 
 /** 现有内容是否有实际值（非空白） */
-const hasContent = computed(function () {
+const hasContent = computed(() => {
   return Boolean(props.currentContent && props.currentContent.trim().length > 0)
 })
 
 /** 确认条里展示的现有内容（过长截断） */
-const currentContentDisplay = computed(function () {
+const currentContentDisplay = computed(() => {
   const value = props.currentContent ?? ''
   return value.length > 60 ? `${value.slice(0, 60)}…` : value
 })
@@ -60,27 +70,32 @@ function setActiveSource(source: DataSource | null): void {
   activeSource.value = source
 }
 
+function selectDocumentVariable(value: string): void {
+  expression.value = value
+  selectedPath.value = ''
+}
+
 function setConfirmingReplace(visible: boolean): void {
   confirmingReplace.value = visible
 }
 
-watch(expression, function () {
+watch(expression, () => {
   // 表达式变化（重新选择字段 / 手动编辑）时撤销待确认状态
   setConfirmingReplace(false)
 })
 
 /** schema 树中是否含有数组字段（任意层级） */
 function containsArray(fields: DataSourceField[]): boolean {
-  return fields.some(function (field) {
+  return fields.some((field) => {
     return field.type === 'array' || containsArray(field.children ?? [])
   })
 }
 
 watch(
-  function () {
+  () => {
     return props.sources
   },
-  function (sources) {
+  (sources) => {
     if (sources.length === 0) {
       setActiveSource(null)
       return
@@ -89,7 +104,7 @@ watch(
       // 集合模式优先落在含数组字段的数据源，避免打开即"全场不可点"
       const preferred =
         props.mode === 'collection'
-          ? sources.find(function (source) {
+          ? sources.find((source) => {
               return containsArray(source.schema)
             })
           : undefined
@@ -100,10 +115,10 @@ watch(
 )
 
 watch(
-  function () {
+  () => {
     return props.initialPath
   },
-  function (path) {
+  (path) => {
     expression.value = path ?? ''
     selectedPath.value = ''
   },
@@ -111,7 +126,7 @@ watch(
 )
 
 /** 相对模式：定位 relativeTo 指向的数组字段（绑定路径，含数据源键），取其元素字段作为树根 */
-const relativeFields = computed<DataSourceField[] | null>(function () {
+const relativeFields = computed<DataSourceField[] | null>(() => {
   if (!props.relativeTo) {
     return null
   }
@@ -124,7 +139,7 @@ const relativeFields = computed<DataSourceField[] | null>(function () {
   return []
 })
 
-const treeFields = computed<DataSourceField[]>(function () {
+const treeFields = computed<DataSourceField[]>(() => {
   if (relativeFields.value) {
     return relativeFields.value
   }
@@ -132,12 +147,12 @@ const treeFields = computed<DataSourceField[]>(function () {
 })
 
 /** 树根前缀 = 数据源键（相对模式下根为循环元素字段，无前缀） */
-const treePrefix = computed(function () {
+const treePrefix = computed(() => {
   return relativeFields.value ? '' : (activeSource.value?.key ?? '')
 })
 
 /** schema 根部仅一个数组字段 → 该数组即数据源本身（路径 = 数据源键，字段名不参与路径） */
-const isTransparentRoot = computed(function () {
+const isTransparentRoot = computed(() => {
   if (relativeFields.value) {
     return false
   }
@@ -145,7 +160,7 @@ const isTransparentRoot = computed(function () {
   return schema.length === 1 && schema[0].type === 'array'
 })
 
-const treeHintKey = computed(function () {
+const treeHintKey = computed(() => {
   if (props.sources.length === 0) {
     return 'designer.bindingPicker.noSourcesHint'
   }
@@ -158,7 +173,7 @@ const treeHintKey = computed(function () {
   return 'designer.bindingPicker.selectFieldHint'
 })
 
-const modeHintKey = computed(function () {
+const modeHintKey = computed(() => {
   if (props.mode === 'collection') {
     return 'designer.bindingPicker.arrayOnlyHint'
   }
@@ -227,7 +242,7 @@ function confirmReplace(): void {
 }
 
 /** 表达式行动作：追加模式为「追加 / 替换」，否则仅「应用」 */
-const submitActions = computed<ActionProps[]>(function () {
+const submitActions = computed<ActionProps[]>(() => {
   if (!props.appendable) {
     return [
       {
@@ -262,7 +277,7 @@ function onSubmitClick(context: ButtonGroupClickContext): void {
 }
 
 /** 替换二次确认条动作 */
-const confirmActions = computed<ActionProps[]>(function () {
+const confirmActions = computed<ActionProps[]>(() => {
   return [
     {
       id: 'confirm-replace',
@@ -293,7 +308,7 @@ function findFieldByPath(
   let current = fields
   let found: DataSourceField | undefined
   for (const segment of segments) {
-    found = current.find(function (field) {
+    found = current.find((field) => {
       return field.name === segment
     })
     if (!found) {
@@ -350,6 +365,20 @@ function findArrayFieldByBindingPath(
           {{ trans('designer.bindingPicker.sourceStepLabel') }}
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+          <template v-if="mode !== 'collection' && !relativeTo">
+            <div class="px-2 py-2 text-[11px] text-ink-dim">
+              {{ trans('designer.documentVariables.sectionTitle') }}
+            </div>
+            <button
+              v-for="variable in documentVariables"
+              :key="variable.name"
+              type="button"
+              class="mb-1 block w-full rounded-sm px-2 py-1.5 text-left text-[11px] text-ink hover:bg-panel-3"
+              @click="selectDocumentVariable(variable.expression)"
+            >
+              {{ variable.label }}
+            </button>
+          </template>
           <button
             v-for="source in sources"
             :key="source.key"

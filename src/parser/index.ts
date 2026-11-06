@@ -11,6 +11,7 @@ import type { PrintDocument } from '@/core/types'
 
 import { expandDocument } from '@/core/document-expand'
 import { resolvePageTemplates } from '@/core/document-model'
+import { resolveDocumentVariables } from '@/core/document-variable-resolver'
 import { registerBuiltinElements } from '@/elements'
 import { trans } from '@/locales/runtime'
 
@@ -38,11 +39,18 @@ export async function parseToHtml(
   document: PrintDocument,
   options?: HtmlParseOptions,
 ): Promise<string> {
+  return getHtmlParser().parse(
+    resolveDocumentVariables(resolvePageTemplates(document)),
+    options,
+  )
+}
+
+function getHtmlParser(): DocumentParser<string, HtmlParseOptions> {
   const parser = parserRegistry.get<string, HtmlParseOptions>('html')
   if (!parser) {
     throw new Error(trans('parser.index.htmlParserNotRegistered'))
   }
-  return parser.parse(resolvePageTemplates(document), options)
+  return parser
 }
 
 /** 文档 → PDF Blob（可直接下载 / 上传 / 打印，不解析数据绑定） */
@@ -50,11 +58,18 @@ export async function parseToPdfBlob(
   document: PrintDocument,
   options?: PdfParseOptions,
 ): Promise<Blob> {
+  return getPdfParser().parse(
+    resolveDocumentVariables(resolvePageTemplates(document)),
+    options,
+  )
+}
+
+function getPdfParser(): DocumentParser<Blob, PdfParseOptions> {
   const parser = parserRegistry.get<Blob, PdfParseOptions>('pdf')
   if (!parser) {
     throw new Error(trans('parser.index.pdfParserNotRegistered'))
   }
-  return parser.parse(resolvePageTemplates(document), options)
+  return parser
 }
 
 /**
@@ -68,7 +83,7 @@ export async function renderPrintTemplate(
   options?: HtmlParseOptions,
 ): Promise<{ html: string; warnings: string[] }> {
   const { document, warnings } = expandDocument(template, input)
-  const html = await parseToHtml(document, options)
+  const html = await getHtmlParser().parse(document, options)
   return { html, warnings }
 }
 
@@ -79,6 +94,6 @@ export async function renderPrintTemplatePdf(
   options?: PdfParseOptions,
 ): Promise<{ blob: Blob; warnings: string[] }> {
   const { document, warnings } = expandDocument(template, input)
-  const blob = await parseToPdfBlob(document, options)
+  const blob = await getPdfParser().parse(document, options)
   return { blob, warnings }
 }

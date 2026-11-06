@@ -23,16 +23,22 @@ let disposeForms: (() => void) | void
 
 function mountStructure() {
   const node = ctx.store().element.add('table')
-  const field = tableElement.inspectorSections.flatMap(function (section) {
-    return section.fields
-  }).find(function (entry) {
-    return entry.key === 'columns'
-  })
+  const field = tableElement.inspectorSections
+    .flatMap((section) => {
+      return section.fields
+    })
+    .find((entry) => {
+      return entry.key === 'columns'
+    })
   if (!node || !field) {
     throw new Error('Missing table structure field')
   }
   const wrapper = mount(InspectorField, {
-    attrs: { onCommit: function () { ctx.store().history.commit() } },
+    attrs: {
+      onCommit: function () {
+        ctx.store().history.commit()
+      },
+    },
     global: { stubs: { BaseDialog: true } },
     props: { field, node },
   })
@@ -41,7 +47,7 @@ function mountStructure() {
 }
 
 function getButton(wrapper: Pick<VueWrapper, 'findAll'>, label: string) {
-  const button = wrapper.findAll('button').find(function (entry) {
+  const button = wrapper.findAll('button').find((entry) => {
     return entry.text() === label
   })
   if (!button) {
@@ -50,7 +56,7 @@ function getButton(wrapper: Pick<VueWrapper, 'findAll'>, label: string) {
   return button
 }
 
-beforeEach(function () {
+beforeEach(() => {
   localStorage.clear()
   pinia = createPinia()
   setActivePinia(pinia)
@@ -58,7 +64,7 @@ beforeEach(function () {
   disposeForms = tdesignFormsPlugin.setup(ctx)
 })
 
-afterEach(function () {
+afterEach(() => {
   for (const wrapper of wrappers) {
     wrapper.unmount()
   }
@@ -67,27 +73,35 @@ afterEach(function () {
   disposePinia(pinia)
 })
 
-describe('table settings', function () {
-  it('separates header editing, column settings and merge rules into titled sections', function () {
+describe('table settings', () => {
+  it('separates header editing, column settings and merge rules into titled sections', () => {
     const { editor } = mountStructure()
     const sections = editor.findAllComponents(FormBlock)
-    expect(sections.map(function (section) {
-      return section.props('title')
-    })).toEqual(['表头与预览', '列设置', '动态合并规则'])
+    expect(
+      sections.map((section) => {
+        return section.props('title')
+      }),
+    ).toEqual(['表头与预览', '列设置', '动态合并规则'])
     expect(sections[0].find('.table-structure__viewport').exists()).toBe(true)
     expect(sections[1].findComponent(FieldTable).exists()).toBe(true)
     expect(sections[1].find('.field-table__merge-rule').exists()).toBe(false)
-    expect(sections[2].get('.form-block__actions').text()).toContain('添加合并规则')
+    expect(sections[2].get('.form-block__actions').text()).toContain(
+      '添加合并规则',
+    )
   })
 
-  it('collapses existing rules with summaries and only expands one without editing the document', async function () {
+  it('collapses existing rules with summaries and only expands one without editing the document', async () => {
     const rulesEditor = mount(FieldTableMergeRules, {
       attachTo: document.body,
       props: {
         propsObject: {
           ...tableElement.createProps(),
           mergeRules: [
-            { columns: [0, 1], fields: ['orderId', 'customer'], type: 'fields' },
+            {
+              columns: [0, 1],
+              fields: ['orderId', 'customer'],
+              type: 'fields',
+            },
             { columns: [2], fields: [], type: 'fields' },
           ],
         },
@@ -100,10 +114,14 @@ describe('table settings', function () {
     expect(toggles[0].text()).toContain('规则 1')
     expect(toggles[0].text()).toContain('第 1, 2 列 · orderId, customer')
     expect(toggles[1].text()).toContain('第 3 列 · 按各列相同值')
-    expect(contents.every(function (content) {
-      return !content.isVisible()
-    })).toBe(true)
-    expect(toggles[0].attributes('aria-controls')).toBe(contents[0].attributes('id'))
+    expect(
+      contents.every((content) => {
+        return !content.isVisible()
+      }),
+    ).toBe(true)
+    expect(toggles[0].attributes('aria-controls')).toBe(
+      contents[0].attributes('id'),
+    )
 
     await toggles[0].trigger('click')
     expect(toggles[0].attributes('aria-expanded')).toBe('true')
@@ -117,7 +135,7 @@ describe('table settings', function () {
     expect(ctx.store().history.canUndo).toBe(false)
   })
 
-  it('opens newly added rules and keeps the correct rule open after deleting an earlier rule', async function () {
+  it('opens newly added rules and keeps the correct rule open after deleting an earlier rule', async () => {
     const { editor, node } = mountStructure()
     const rulesEditor = editor.getComponent(FieldTableMergeRules)
     await getButton(rulesEditor, '添加合并规则').trigger('click')
@@ -126,28 +144,40 @@ describe('table settings', function () {
     expect(rules[0].get('.field-table__merge-content').isVisible()).toBe(false)
     expect(rules[1].get('.field-table__merge-content').isVisible()).toBe(true)
 
-    const input = rules[1].get('input[placeholder="字段路径，多个字段用逗号分隔"]')
+    const input = rules[1].get(
+      'input[placeholder="字段路径，多个字段用逗号分隔"]',
+    )
     await input.setValue('customer')
     await input.trigger('blur')
-    expect(rules[1].get('.field-table__merge-summary').text()).toContain('customer')
+    expect(rules[1].get('.field-table__merge-summary').text()).toContain(
+      'customer',
+    )
     expect(rules[1].get('.field-table__merge-content').isVisible()).toBe(true)
 
     await rules[0].get('.field-table__merge-remove').trigger('click')
     rules = rulesEditor.findAll('.field-table__merge-rule')
     expect(rules).toHaveLength(1)
-    expect(rules[0].get('.field-table__merge-toggle').attributes('aria-expanded')).toBe('true')
+    expect(
+      rules[0].get('.field-table__merge-toggle').attributes('aria-expanded'),
+    ).toBe('true')
     expect(node.props.mergeRules).toMatchObject([{ fields: ['customer'] }])
     await rules[0].get('.field-table__merge-remove').trigger('click')
     expect(rulesEditor.findAll('.field-table__merge-rule')).toHaveLength(0)
     await getButton(rulesEditor, '添加合并规则').trigger('click')
-    expect(rulesEditor.get('.field-table__merge-content').isVisible()).toBe(true)
+    expect(rulesEditor.get('.field-table__merge-content').isVisible()).toBe(
+      true,
+    )
   })
 
-  it('edits headers independently of body rows and binding', async function () {
+  it('edits headers independently of body rows and binding', async () => {
     const node = ctx.store().element.add('table')
-    const field = tableElement.inspectorSections.flatMap(function (section) {
-      return section.fields
-    }).find(function (entry) { return entry.key === 'columns' })
+    const field = tableElement.inspectorSections
+      .flatMap((section) => {
+        return section.fields
+      })
+      .find((entry) => {
+        return entry.key === 'columns'
+      })
     if (!node || !field) {
       throw new Error('Missing table header field')
     }
@@ -158,7 +188,10 @@ describe('table settings', function () {
     editor.vm.$emit('update:modelValue', {
       ...editor.props('modelValue'),
       headerMerges: [{ col: 0, colspan: 2, row: 0, rowspan: 1 }],
-      headerRows: [['Group', '', 'Notes'], ['Name', 'Count', '']],
+      headerRows: [
+        ['Group', '', 'Notes'],
+        ['Name', 'Count', ''],
+      ],
     })
     await nextTick()
     expect(node.props.headerRows).toHaveLength(2)
@@ -166,25 +199,33 @@ describe('table settings', function () {
     expect(node.props.rows).toEqual(originalRows)
   })
 
-  it('groups structure and header styles under one tab with no duplicate header editor', function () {
+  it('groups structure and header styles under one tab with no duplicate header editor', () => {
     const sections = tableElement.inspectorSections
-    expect(sections.filter(function (section) {
-      return section.tab === '列与表头'
-    })).toHaveLength(2)
-    expect(sections.flatMap(function (section) {
-      return section.fields
-    }).some(function (field) {
-      return field.key === 'headerRows'
-    })).toBe(false)
+    expect(
+      sections.filter((section) => {
+        return section.tab === '列与表头'
+      }),
+    ).toHaveLength(2)
+    expect(
+      sections
+        .flatMap((section) => {
+          return section.fields
+        })
+        .some((field) => {
+          return field.key === 'headerRows'
+        }),
+    ).toBe(false)
   })
 
-  it('edits a single header through column titles without creating custom headers', async function () {
+  it('edits a single header through column titles without creating custom headers', async () => {
     const node = ctx.store().element.add('table')
-    const field = tableElement.inspectorSections.flatMap(function (section) {
-      return section.fields
-    }).find(function (entry) {
-      return entry.key === 'columns'
-    })
+    const field = tableElement.inspectorSections
+      .flatMap((section) => {
+        return section.fields
+      })
+      .find((entry) => {
+        return entry.key === 'columns'
+      })
     if (!node || !field) {
       throw new Error('Missing table structure field')
     }
@@ -198,7 +239,7 @@ describe('table settings', function () {
     expect(wrapper.find('input[placeholder="列标题"]').exists()).toBe(false)
   })
 
-  it('does not create undo steps when selecting headers without edits', async function () {
+  it('does not create undo steps when selecting headers without edits', async () => {
     const { editor } = mountStructure()
     ctx.store().history.reset()
     const input = editor.get('input[aria-label="表头第 1 行，第 1 列"]')
@@ -207,7 +248,7 @@ describe('table settings', function () {
     expect(ctx.store().history.canUndo).toBe(false)
   })
 
-  it('preserves inferred field bindings when a single header is renamed', async function () {
+  it('preserves inferred field bindings when a single header is renamed', async () => {
     const { editor, node } = mountStructure()
     ctx.store().dataSource.upsert({
       key: 'items',
@@ -221,11 +262,15 @@ describe('table settings', function () {
     const input = editor.get('input[aria-label="表头第 1 行，第 1 列"]')
     await input.setValue('产品')
     await input.trigger('blur')
-    expect(node.props.columns).toMatchObject([{ bind: '名称', title: '产品' }, {}, {}])
+    expect(node.props.columns).toMatchObject([
+      { bind: '名称', title: '产品' },
+      {},
+      {},
+    ])
     expect(editor.find('.table-structure__data').text()).toBe('Product A')
   })
 
-  it('switches modes with confirmation and supports undo without losing body data', async function () {
+  it('switches modes with confirmation and supports undo without losing body data', async () => {
     const { editor, node, wrapper } = mountStructure()
     const originalRows = structuredClone(toRaw(node.props.rows))
     ctx.store().history.reset()
@@ -242,8 +287,12 @@ describe('table settings', function () {
     confirmation.vm.$emit('close')
     await nextTick()
     expect(node.props.headerRows).toBeDefined()
-    expect((editor.get('input[value="custom"]').element as HTMLInputElement).checked).toBe(true)
-    expect((editor.get('input[value="single"]').element as HTMLInputElement).checked).toBe(false)
+    expect(
+      (editor.get('input[value="custom"]').element as HTMLInputElement).checked,
+    ).toBe(true)
+    expect(
+      (editor.get('input[value="single"]').element as HTMLInputElement).checked,
+    ).toBe(false)
     editor.getComponent({ name: 'TRadioGroup' }).vm.$emit('change', 'single')
     await nextTick()
     editor.getComponent({ name: 'BaseDialog' }).vm.$emit('confirm')
@@ -253,11 +302,14 @@ describe('table settings', function () {
     ctx.store().history.undo()
     await nextTick()
     const restored = ctx.store().selection.primary
-    expect(restored?.props.headerRows ?? ctx.store().element.find(node.id)?.node.props.headerRows).toEqual([['自定义标题', '数量', '备注']])
+    expect(
+      restored?.props.headerRows ??
+        ctx.store().element.find(node.id)?.node.props.headerRows,
+    ).toEqual([['自定义标题', '数量', '备注']])
     expect(wrapper.exists()).toBe(true)
   })
 
-  it('merges a selected range and restores hidden texts when split', async function () {
+  it('merges a selected range and restores hidden texts when split', async () => {
     const { editor, node } = mountStructure()
     ctx.store().element.updateProps(node.id, { headerRows: [['A', 'B', 'C']] })
     await nextTick()
@@ -265,7 +317,9 @@ describe('table settings', function () {
     await inputs[0].trigger('focus')
     await inputs[1].trigger('click', { shiftKey: true })
     await getButton(editor, '合并选区').trigger('click')
-    expect(node.props.headerMerges).toEqual([{ col: 0, colspan: 2, row: 0, rowspan: 1 }])
+    expect(node.props.headerMerges).toEqual([
+      { col: 0, colspan: 2, row: 0, rowspan: 1 },
+    ])
     expect(editor.findAll('.table-structure__header-input')).toHaveLength(2)
     expect(node.props.headerRows).toEqual([['A', 'B', 'C']])
     await getButton(editor, '拆分单元格').trigger('click')
@@ -273,7 +327,7 @@ describe('table settings', function () {
     expect(editor.findAll('.table-structure__header-input')).toHaveLength(3)
   })
 
-  it('blocks destructive column operations and preserves hidden header settings', async function () {
+  it('blocks destructive column operations and preserves hidden header settings', async () => {
     const { editor, node } = mountStructure()
     ctx.store().element.updateProps(node.id, {
       headerMerges: [{ col: 0, colspan: 2, row: 0, rowspan: 1 }],
@@ -285,7 +339,9 @@ describe('table settings', function () {
     expect(ctx.store().ui.toasts.at(-1)?.text).toContain('请先拆分')
     await editor.get('button[title="删除列"]').trigger('click')
     expect(node.props.columns).toHaveLength(3)
-    editor.getComponent({ name: 'TSwitch' }).vm.$emit('update:modelValue', false)
+    editor
+      .getComponent({ name: 'TSwitch' })
+      .vm.$emit('update:modelValue', false)
     await nextTick()
     expect(editor.find('.table-structure__header-input').exists()).toBe(false)
     expect(node.props.headerMerges).toHaveLength(1)
@@ -294,27 +350,33 @@ describe('table settings', function () {
     expect(editor.findAll('.table-structure__header-input')).toHaveLength(2)
   })
 
-  it('adds and deletes header rows without changing body data', async function () {
+  it('adds and deletes header rows without changing body data', async () => {
     const { editor, node } = mountStructure()
     ctx.store().element.updateProps(node.id, { headerRows: [['A', 'B', 'C']] })
     await nextTick()
     const originalRows = structuredClone(toRaw(node.props.rows))
     await getButton(editor, '添加表头行').trigger('click')
     expect(node.props.headerRows).toHaveLength(2)
-    await editor.get('input[aria-label="表头第 2 行，第 1 列"]').trigger('focus')
+    await editor
+      .get('input[aria-label="表头第 2 行，第 1 列"]')
+      .trigger('focus')
     await getButton(editor, '删除表头行').trigger('click')
     expect(node.props.headerRows).toEqual([['A', 'B', 'C']])
     expect(node.props.rows).toEqual(originalRows)
   })
 
-  it('allows typing comma-separated merge fields without dropping the delimiter', async function () {
+  it('allows typing comma-separated merge fields without dropping the delimiter', async () => {
     const propsObject = {
       ...tableElement.createProps(),
       mergeRules: [{ columns: [0], fields: ['group'], type: 'fields' }],
     }
-    const wrapper = mount(FieldTable, { props: { propsObject, tableMode: 'columns' } })
+    const wrapper = mount(FieldTable, {
+      props: { propsObject, tableMode: 'columns' },
+    })
     wrappers.push(wrapper)
-    const input = wrapper.get('input[placeholder="字段路径，多个字段用逗号分隔"]')
+    const input = wrapper.get(
+      'input[placeholder="字段路径，多个字段用逗号分隔"]',
+    )
     await input.setValue('group,')
     expect((input.element as HTMLInputElement).value).toBe('group,')
     await input.setValue('group,category')
@@ -325,7 +387,7 @@ describe('table settings', function () {
     })
   })
 
-  it('keeps merge guidance concise while retaining grouping and data-loss warnings', function () {
+  it('keeps merge guidance concise while retaining grouping and data-loss warnings', () => {
     const editor = mount(FieldTable, {
       props: {
         embedded: true,
@@ -347,7 +409,9 @@ describe('table settings', function () {
     expect(fields[1].text()).toContain('全部字段相同且非空时合并')
     expect(fields[1].text()).toContain('留空则各列按自身相同非空值合并')
     expect(rule.text()).toContain('相邻行的全部分组字段值相同且非空时')
-    expect(rule.text()).toContain('所选列会强制合并，即使内容不同也只显示首行值，不求和')
+    expect(rule.text()).toContain(
+      '所选列会强制合并，即使内容不同也只显示首行值，不求和',
+    )
     expect(rule.text()).not.toContain('示例：')
     expect(rule.findAll('.hint-text')).toHaveLength(1)
     expect(rule.text().length).toBeLessThan(200)
@@ -358,7 +422,7 @@ describe('table settings', function () {
     expect(rule.text()).not.toContain('已注册函数名')
   })
 
-  it('only adds configuration rules and separates removal from stacked fields', async function () {
+  it('only adds configuration rules and separates removal from stacked fields', async () => {
     const editor = mount(FieldTable, {
       props: {
         embedded: true,
@@ -376,23 +440,35 @@ describe('table settings', function () {
     const toolbar = rule.get('.field-table__merge-toolbar')
     expect(toolbar.text()).toContain('规则 1')
     expect(toolbar.findComponent({ name: 'TSelect' }).exists()).toBe(false)
-    expect(toolbar.get('button[aria-label="删除合并规则"]').classes()).toContain('t-button--icon-only')
-    expect(rule.get('.field-table__merge-fields').findAll('.designer-field')).toHaveLength(2)
-    expect(rule.findAll('.t-form__label').every(function (label) {
-      return label.classes().includes('t-form__label--top')
-    })).toBe(true)
+    expect(
+      toolbar.get('button[aria-label="删除合并规则"]').classes(),
+    ).toContain('t-button--icon-only')
+    expect(
+      rule.get('.field-table__merge-fields').findAll('.designer-field'),
+    ).toHaveLength(2)
+    expect(
+      rule.findAll('.t-form__label').every((label) => {
+        return label.classes().includes('t-form__label--top')
+      }),
+    ).toBe(true)
 
-    expect(rule.find('input[placeholder="字段路径，多个字段用逗号分隔"]').exists()).toBe(true)
-    expect(editor.props('propsObject').mergeRules).toMatchObject([{ columns: [0], type: 'fields' }])
+    expect(
+      rule.find('input[placeholder="字段路径，多个字段用逗号分隔"]').exists(),
+    ).toBe(true)
+    expect(editor.props('propsObject').mergeRules).toMatchObject([
+      { columns: [0], type: 'fields' },
+    ])
 
     await getButton(editor, '添加合并规则').trigger('click')
     expect(editor.findAll('.field-table__merge-rule')).toHaveLength(2)
     await editor.get('.field-table__merge-remove').trigger('click')
     expect(editor.findAll('.field-table__merge-rule')).toHaveLength(1)
-    expect(editor.props('propsObject').mergeRules).toMatchObject([{ columns: [0], type: 'fields' }])
+    expect(editor.props('propsObject').mergeRules).toMatchObject([
+      { columns: [0], type: 'fields' },
+    ])
   })
 
-  it('omits legacy custom rules from settings and subsequent updates', async function () {
+  it('omits legacy custom rules from settings and subsequent updates', async () => {
     const editor = mount(FieldTable, {
       props: {
         propsObject: {
@@ -408,20 +484,24 @@ describe('table settings', function () {
     })
     wrappers.push(editor)
     expect(editor.findAll('.field-table__merge-rule')).toHaveLength(1)
-    await editor.get('input[placeholder="字段路径，多个字段用逗号分隔"]').trigger('blur')
+    await editor
+      .get('input[placeholder="字段路径，多个字段用逗号分隔"]')
+      .trigger('blur')
     expect(editor.emitted('update:propsObject')?.[0][0]).toMatchObject({
       mergeRules: [{ columns: [2], fields: ['group'], type: 'fields' }],
     })
   })
 
-  it('remaps header cells and dynamic target columns after deleting a column', async function () {
+  it('remaps header cells and dynamic target columns after deleting a column', async () => {
     const propsObject = {
       ...tableElement.createProps(),
       headerMerges: [{ col: 1, colspan: 2, row: 0, rowspan: 1 }],
       headerRows: [['A', 'B', 'C']],
       mergeRules: [{ columns: [2], fields: ['group'], type: 'fields' }],
     }
-    const wrapper = mount(FieldTable, { props: { propsObject, tableMode: 'columns' } })
+    const wrapper = mount(FieldTable, {
+      props: { propsObject, tableMode: 'columns' },
+    })
     wrappers.push(wrapper)
     await wrapper.get('button[title="删除列"]').trigger('click')
     const updates = wrapper.emitted('update:propsObject') ?? []
@@ -432,7 +512,7 @@ describe('table settings', function () {
     })
   })
 
-  it('appends selected relative merge fields without duplicates or changing other rules', async function () {
+  it('appends selected relative merge fields without duplicates or changing other rules', async () => {
     const editor = mount(FieldTable, {
       global: { stubs: { BindingPicker: true } },
       props: {
@@ -471,16 +551,23 @@ describe('table settings', function () {
       await button.trigger('click')
       editor.getComponent({ name: 'binding-picker' }).vm.$emit('apply', path)
       await nextTick()
-      expect(editor.findComponent({ name: 'binding-picker' }).exists()).toBe(false)
+      expect(editor.findComponent({ name: 'binding-picker' }).exists()).toBe(
+        false,
+      )
     }
     expect(editor.props('propsObject').mergeRules).toMatchObject([
       { columns: [0], fields: ['group'] },
       { columns: [1], fields: ['category', 'group.id', 'region'] },
     ])
-    expect((rules[1].get('input[placeholder="字段路径，多个字段用逗号分隔"]').element as HTMLInputElement).value).toBe('category,group.id,region')
+    expect(
+      (
+        rules[1].get('input[placeholder="字段路径，多个字段用逗号分隔"]')
+          .element as HTMLInputElement
+      ).value,
+    ).toBe('category,group.id,region')
   })
 
-  it('disables merge field selection until table rows are bound', function () {
+  it('disables merge field selection until table rows are bound', () => {
     const editor = mount(FieldTable, {
       props: {
         propsObject: {
@@ -491,9 +578,13 @@ describe('table settings', function () {
       },
     })
     wrappers.push(editor)
-    const button = editor.get('.field-table__merge-rule button[aria-label="从数据源选取字段"]')
+    const button = editor.get(
+      '.field-table__merge-rule button[aria-label="从数据源选取字段"]',
+    )
     expect(button.attributes('disabled')).toBeDefined()
     expect(button.attributes('title')).toContain('绑定行数据源')
-    expect(editor.find('input[placeholder="字段路径，多个字段用逗号分隔"]').exists()).toBe(true)
+    expect(
+      editor.find('input[placeholder="字段路径，多个字段用逗号分隔"]').exists(),
+    ).toBe(true)
   })
 })

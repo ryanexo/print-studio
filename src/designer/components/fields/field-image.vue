@@ -44,7 +44,7 @@ function clear(): void {
   emit('commit')
 }
 
-const uploadActions = computed<ActionProps[]>(function () {
+const uploadActions = computed<ActionProps[]>(() => {
   return [
     {
       id: 'upload',

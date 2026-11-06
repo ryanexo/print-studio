@@ -6,10 +6,10 @@ import { describe, expect, it } from 'vitest'
 import Icon from '../ui/icon.vue'
 import { ICON_COMPONENTS } from '../ui/icons'
 
-describe('designer icons', function () {
+describe('designer icons', () => {
   it.each(Object.keys(ICON_COMPONENTS))(
     'renders %s as a local TDesign icon',
-    function (name) {
+    (name) => {
       const wrapper = mount(Icon, {
         attrs: { class: 'h-4 w-4', 'data-testid': 'designer-icon' },
         props: { name },
@@ -31,14 +31,14 @@ describe('designer icons', function () {
     },
   )
 
-  it('uses the imported component', function () {
+  it('uses the imported component', () => {
     const wrapper = mount(Icon, { props: { name: 'close' } })
 
     expect(wrapper.findComponent(CloseIcon).exists()).toBe(true)
     wrapper.unmount()
   })
 
-  it('updates the component when the icon name changes', async function () {
+  it('updates the component when the icon name changes', async () => {
     const wrapper = mount(Icon, { props: { name: 'lock' } })
 
     expect(wrapper.findComponent(LockOnIcon).exists()).toBe(true)
@@ -48,7 +48,7 @@ describe('designer icons', function () {
     wrapper.unmount()
   })
 
-  it('does not render an unknown icon', function () {
+  it('does not render an unknown icon', () => {
     const wrapper = mount(Icon, { props: { name: 'unknown-icon' } })
 
     expect(wrapper.find('svg').exists()).toBe(false)

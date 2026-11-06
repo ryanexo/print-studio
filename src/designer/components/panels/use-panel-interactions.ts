@@ -134,7 +134,7 @@ export function usePanelInteractions(store: EditorStore) {
     let started = false
     track(
       event,
-      function (next) {
+      (next) => {
         if (
           !started &&
           Math.hypot(next.clientX - startX, next.clientY - startY) < 5
@@ -152,7 +152,7 @@ export function usePanelInteractions(store: EditorStore) {
           resolveTarget(next.clientX, next.clientY),
         )
       },
-      function () {
+      () => {
         if (started) {
           suppressClick = true
           store.panel.finishDrag()
@@ -170,7 +170,7 @@ export function usePanelInteractions(store: EditorStore) {
       return
     }
     event.preventDefault()
-    track(event, move, function () {
+    track(event, move, () => {
       store.panel.persist()
     })
   }

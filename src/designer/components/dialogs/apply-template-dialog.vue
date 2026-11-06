@@ -14,7 +14,7 @@ import type { SFormSchema, SFormValues } from '@/components/s-form'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
-import { BLANK_TEMPLATE_ID } from '@/core/document-model'
+import { BLANK_TEMPLATE_ID, NO_TEMPLATE_ID } from '@/core/document-model'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -30,26 +30,35 @@ const values = ref<SFormValues>({
 
 /** 已进入覆盖确认态（仅在存在非默认模板页面时出现） */
 const confirmPending = ref(false)
-
 const pageCount = computed(() => store.page.list.length)
 
-const templateOptions = computed(function () {
-  return store.template.list.map(function (template) {
-    return { label: template.name, value: template.id }
+const selectedPages = computed(() => {
+  const range = pageRange()
+  return store.page.list.filter((_page, index) => {
+    return index >= range.from && index <= range.to
   })
 })
 
+const templateOptions = computed(() => {
+  return [
+    {
+      label: trans('designer.templateBanner.noTemplateLabel'),
+      value: NO_TEMPLATE_ID,
+    },
+    ...store.template.list.map((template) => {
+      return { label: template.name, value: template.id }
+    }),
+  ]
+})
+
 /** 范围内已应用非空白模板的页面数（覆盖确认的触发条件） */
-const overrideCount = computed(function () {
-  const range = pageRange()
-  let count = 0
-  for (let index = range.from; index <= range.to; index += 1) {
-    const page = store.page.list[index]
-    if (page && store.template.effectiveTemplate(page)) {
-      count += 1
-    }
-  }
-  return count
+const overrideCount = computed(() => {
+  return selectedPages.value.filter((page) => {
+    return (
+      store.template.effectiveTemplate(page) &&
+      page.templateId !== values.value.templateId
+    )
+  }).length
 })
 
 /** 起止页收敛为有效的 1-based 闭区间 */
@@ -64,7 +73,7 @@ function clampPage(value: number, max: number): number {
   return Math.min(max, Math.max(1, Math.trunc(value)))
 }
 
-const schema = computed<SFormSchema>(function () {
+const schema = computed<SFormSchema>(() => {
   return [
     {
       field: 'startPage',
@@ -88,10 +97,10 @@ const schema = computed<SFormSchema>(function () {
 })
 
 watch(
-  function () {
+  () => {
     return store.ui.activeDialog.name
   },
-  function (name) {
+  (name) => {
     if (name !== 'apply-template') {
       return
     }
@@ -115,13 +124,13 @@ watch(
 // 修改任意字段即退出覆盖确认态，避免带着过期意图确认
 watch(
   values,
-  function () {
+  () => {
     confirmPending.value = false
   },
   { deep: true },
 )
 
-const footerActions = computed<ActionProps[]>(function () {
+const footerActions = computed<ActionProps[]>(() => {
   const needConfirm = overrideCount.value > 0
   return [
     {
@@ -152,20 +161,19 @@ function onFooterClick(context: ButtonGroupClickContext): void {
 }
 
 function apply(): void {
-  const range = pageRange()
-  const count = range.to - range.from + 1
+  const count = selectedPages.value.length
+  if (count === 0) {
+    store.ui.toast(trans('designer.applyTemplateDialog.emptySelectionHint'))
+    return
+  }
   // 覆盖确认：第一击只进入确认态，第二击才真正应用
   if (overrideCount.value > 0 && !confirmPending.value) {
     confirmPending.value = true
     return
   }
-  const pageIds: string[] = []
-  for (let index = range.from; index <= range.to; index += 1) {
-    const page = store.page.list[index]
-    if (page) {
-      pageIds.push(page.id)
-    }
-  }
+  const pageIds = selectedPages.value.map((page) => {
+    return page.id
+  })
   store.template.applyToPages(pageIds, String(values.value.templateId))
   store.ui.toast(
     trans('designer.applyTemplateDialog.appliedMessage', { count }),

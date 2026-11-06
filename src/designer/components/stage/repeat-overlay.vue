@@ -16,14 +16,14 @@ const props = defineProps<{
 
 const store = useEditorContext().store()
 
-const pageGroups = computed<RepeatGroup[]>(function () {
+const pageGroups = computed<RepeatGroup[]>(() => {
   return store.repeatGroup.getByPage(props.page.id)
 })
 
 function memberBounds(group: RepeatGroup) {
   const members = store.repeatGroup.getMembers(group.id)
   return unionRects(
-    members.map(function (node) {
+    members.map((node) => {
       return {
         height: node.height,
         width: node.width,

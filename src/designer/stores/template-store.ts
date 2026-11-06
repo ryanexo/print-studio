@@ -7,8 +7,12 @@ import {
   BLANK_TEMPLATE_ID,
   cloneElement,
   createId,
+  createPage,
   createTemplate,
+  getTemplatePages,
+  NO_TEMPLATE_ID,
   resolveDocumentTemplate,
+  resolveTemplateInheritance,
 } from '@/core/document-model'
 import { DesignerException } from '@/core/errors'
 import { trans } from '@/locales/runtime'
@@ -19,7 +23,7 @@ import type { createPageStore } from './page-store'
 import type { createUiStore } from './ui-store'
 
 /**
- * 页面模板（作用同 InDesign 主页）：页面实时引用模板的元素 / 参考线 / 背景，
+ * 页面模板（作用同 InDesign 主页）：页面实时引用模板的元素 / 背景，
  * 编辑模板即统一所有应用页。模板内容容器复用 PageNode（约定 page.id === 模板 id），
  * 画布编辑模式下与文档页面共用同一套元素编辑能力。
  */
@@ -36,6 +40,7 @@ export function createTemplateStore(deps: {
 
     /** 画布编辑模式中的模板 id（null = 未在编辑模板） */
     const editingId = ref<null | string>(null)
+    const editingPageId = ref<null | string>(null)
 
     const list = computed(() => document.value.templates ?? [])
 
@@ -46,8 +51,17 @@ export function createTemplateStore(deps: {
     })
 
     /** 模板编辑画布容器（与文档页面同构，元素 / 参考线编辑全能力复用） */
+    const editingPages = computed(() => {
+      return editingTemplate.value
+        ? getTemplatePages(editingTemplate.value)
+        : []
+    })
     const editingPage = computed<null | PageNode>(() => {
-      return editingTemplate.value?.page ?? null
+      return (
+        editingPages.value.find((page) => page.id === editingPageId.value) ??
+        editingTemplate.value?.page ??
+        null
+      )
     })
 
     function getTemplate(id: string): PageTemplate | undefined {
@@ -56,14 +70,14 @@ export function createTemplateStore(deps: {
 
     /** 解析页面应用的模板：缺省解析到内置空白模板，悬空引用为 undefined */
     function resolveFor(
-      page: Pick<PageNode, 'templateId'>,
+      page: Partial<Pick<PageNode, 'id'>> & Pick<PageNode, 'templateId'>,
     ): PageTemplate | undefined {
       return resolveDocumentTemplate(document.value, page)
     }
 
     /** 页面实际生效的非空白模板（徽标展示 / 覆盖确认的判断依据） */
     function effectiveTemplate(
-      page: Pick<PageNode, 'templateId'>,
+      page: Partial<Pick<PageNode, 'id'>> & Pick<PageNode, 'templateId'>,
     ): PageTemplate | undefined {
       const template = resolveFor(page)
       return template?.builtin ? undefined : template
@@ -81,7 +95,13 @@ export function createTemplateStore(deps: {
     }
 
     function isContainer(containerId: string): boolean {
-      return list.value.some((template) => template.id === containerId)
+      return getByPage(containerId) !== undefined
+    }
+
+    function getByPage(pageId: string): PageTemplate | undefined {
+      return list.value.find((template) =>
+        getTemplatePages(template).some((page) => page.id === pageId),
+      )
     }
 
     function pushTemplate(template: PageTemplate): void {
@@ -137,27 +157,77 @@ export function createTemplateStore(deps: {
       if (!template || !name.trim()) {
         return
       }
-      template.name = name.trim()
-      template.page.name = template.name
+      setTemplateName(template, name.trim())
       pushHistory()
     }
 
     function updateTemplate(
       id: string,
-      patch: Partial<Pick<PageTemplate, 'background' | 'name'>>,
+      patch: Partial<
+        Pick<
+          PageTemplate,
+          | 'background'
+          | 'baseTemplateId'
+          | 'evenPages'
+          | 'facingPages'
+          | 'name'
+          | 'oddPages'
+        >
+      >,
     ): void {
       const template = getTemplate(id)
       if (!template) {
         return
       }
+      if (patch.baseTemplateId !== undefined) {
+        const candidate = {
+          ...template,
+          baseTemplateId: patch.baseTemplateId || undefined,
+        }
+        resolveTemplateInheritance(document.value, candidate)
+        template.baseTemplateId = candidate.baseTemplateId
+      }
       if (patch.background !== undefined) {
-        template.background = patch.background
+        template.background = patch.background || undefined
+      }
+      if (patch.facingPages !== undefined) {
+        template.facingPages = patch.facingPages
+        template.oddPages = true
+        template.evenPages = true
+        if (patch.facingPages && !template.evenPage) {
+          template.evenPage = createPage(
+            template.page.width,
+            template.page.height,
+            template.name,
+          )
+          template.evenPage.id = `${template.id}-even`
+        }
+      }
+      if (patch.oddPages !== undefined) {
+        template.oddPages = patch.oddPages
+      }
+      if (patch.evenPages !== undefined) {
+        template.evenPages = patch.evenPages
       }
       if (patch.name !== undefined) {
-        template.name = patch.name
-        template.page.name = patch.name
+        setTemplateName(template, patch.name)
+      }
+      if (
+        patch.facingPages !== undefined ||
+        patch.oddPages !== undefined ||
+        patch.evenPages !== undefined
+      ) {
+        syncAppliedPageDimensions(template.id)
       }
       pushHistory()
+    }
+
+    function setTemplateName(template: PageTemplate, name: string): void {
+      template.name = name
+      template.page.name = name
+      if (template.evenPage) {
+        template.evenPage.name = name
+      }
     }
 
     function removeTemplate(id: string): void {
@@ -179,23 +249,72 @@ export function createTemplateStore(deps: {
       }
       if (editingId.value === id) {
         editingId.value = null
+        editingPageId.value = null
       }
       document.value.templates = (document.value.templates ?? []).filter(
         (item) => item.id !== id,
       )
+      for (const item of list.value) {
+        if (item.baseTemplateId === id) {
+          item.baseTemplateId = undefined
+        }
+      }
       pushHistory()
     }
 
-    /** 批量应用模板：只写 templateId，元素 / 参考线 / 背景均实时引用生效 */
+    /** 将模板实际页面尺寸同步到所有引用页面，保证画布与模板外观一致。 */
+    function syncAppliedPageDimensions(
+      templateId?: string,
+      pageIds?: Set<string>,
+    ): void {
+      for (const page of document.value.pages) {
+        if (pageIds && !pageIds.has(page.id)) {
+          continue
+        }
+        if (
+          templateId &&
+          (page.templateId ?? BLANK_TEMPLATE_ID) !== templateId
+        ) {
+          continue
+        }
+        const resolved = resolveDocumentTemplate(document.value, page)
+        if (!resolved) {
+          continue
+        }
+        const templatePage = resolved.page
+        page.width = templatePage.width
+        page.height = templatePage.height
+      }
+    }
+
+    function syncPageDimensions(pageIds: string[]): void {
+      const facingPageIds = pageIds.filter((id) => {
+        const page = document.value.pages.find((page) => page.id === id)
+        return (
+          page && getTemplate(page.templateId ?? BLANK_TEMPLATE_ID)?.facingPages
+        )
+      })
+      syncAppliedPageDimensions(undefined, new Set(facingPageIds))
+    }
+
+    /** 批量应用模板：元素、背景与页面尺寸均实时同步。 */
     function applyToPages(pageIds: string[], templateId: string): void {
       const template = getTemplate(templateId)
-      if (!template || pageIds.length === 0) {
+      if (
+        (!template && templateId !== NO_TEMPLATE_ID) ||
+        pageIds.length === 0
+      ) {
         return
       }
       const idSet = new Set(pageIds)
       for (const page of document.value.pages) {
         if (idSet.has(page.id)) {
           page.templateId = templateId
+          const resolved = resolveDocumentTemplate(document.value, page)
+          if (resolved) {
+            page.width = resolved.page.width
+            page.height = resolved.page.height
+          }
         }
       }
       pushHistory()
@@ -206,30 +325,85 @@ export function createTemplateStore(deps: {
         return
       }
       editingId.value = id
+      editingPageId.value = getTemplate(id)?.page.id ?? null
+    }
+
+    function activatePage(pageId: string): void {
+      if (editingPages.value.some((page) => page.id === pageId)) {
+        editingPageId.value = pageId
+      }
+    }
+
+    function updatePage(
+      pageId: string,
+      patch: Partial<
+        Pick<PageNode, 'background' | 'height' | 'name' | 'width'>
+      >,
+    ): void {
+      const page = editingPages.value.find((item) => item.id === pageId)
+      if (!page) {
+        return
+      }
+      Object.assign(page, patch)
+      const template = editingTemplate.value
+      if (template) {
+        syncAppliedPageDimensions(template.id)
+      }
+      if (template && patch.name !== undefined) {
+        setTemplateName(template, patch.name)
+      }
+      pushHistory()
     }
 
     function exitEdit(): void {
       editingId.value = null
+      editingPageId.value = null
+    }
+
+    function detach(pageId: string): void {
+      const page = document.value.pages.find((item) => item.id === pageId)
+      if (!page) {
+        return
+      }
+      const template = resolveFor(page)
+      if (!template) {
+        return
+      }
+      const inherited = template.page.elements.map((node) => {
+        const copy = cloneElement(node)
+        copy.id = createId('el')
+        return copy
+      })
+      page.elements.unshift(...inherited)
+      page.background = template.background ?? page.background
+      page.templateId = NO_TEMPLATE_ID
+      pushHistory()
     }
 
     return {
+      activatePage,
       applyToPages,
       create: createTemplateAction,
       createFromPage,
+      detach,
       editingId,
       editingPage,
+      editingPages,
       editingTemplate,
       effectiveBackground: computed(() => effectiveBackground),
       effectiveTemplate: computed(() => effectiveTemplate),
       enterEdit,
       exitEdit,
       get: computed(() => getTemplate),
-      isContainer,
+      getByPage: computed(() => getByPage),
+      isContainer: computed(() => isContainer),
       list,
       remove: removeTemplate,
       rename: renameTemplate,
       resolveFor: computed(() => resolveFor),
+      syncPageDimensions,
       update: updateTemplate,
+      updatePage,
       usageCount: computed(() => usageCount),
     }
   })()

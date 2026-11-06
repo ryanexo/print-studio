@@ -54,8 +54,8 @@ const MENU_GROUP_ORDER: CommandGroup[] = [
   'export',
 ]
 
-const menus = computed(function () {
-  return MENU_GROUP_ORDER.map(function (group) {
+const menus = computed(() => {
+  return MENU_GROUP_ORDER.map((group) => {
     return {
       items: buildMenuItems(group),
       label: COMMAND_GROUP_LABELS[group],
@@ -82,9 +82,9 @@ function buildMenuItems(group: CommandGroup): ContextMenuItem[] {
   return items
 }
 
-onMounted(function () {
+onMounted(() => {
   // 首帧布局完成后适应窗口
-  requestAnimationFrame(function () {
+  requestAnimationFrame(() => {
     fitToViewport()
   })
 })

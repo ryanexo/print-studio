@@ -19,8 +19,8 @@ const store = ctx.store()
 /** 待确认删除的模板 id（两段式确认：再次点击确认才执行删除） */
 const removeConfirmId = ref<null | string>(null)
 
-const templateRows = computed(function () {
-  return store.template.list.map(function (template) {
+const templateRows = computed(() => {
+  return store.template.list.map((template) => {
     return {
       builtin: template.builtin === true,
       editing: store.template.editingId === template.id,
@@ -31,8 +31,8 @@ const templateRows = computed(function () {
   })
 })
 
-const pageRows = computed(function () {
-  return store.page.list.map(function (page, index) {
+const pageRows = computed(() => {
+  return store.page.list.map((page, index) => {
     const template = store.template.resolveFor(page)
     return {
       active: store.page.activeId === page.id,
@@ -42,7 +42,7 @@ const pageRows = computed(function () {
       sizeText: `${round(page.width)} × ${round(page.height)}`,
       templateName: template
         ? template.name
-        : trans('core.documentModel.blankTemplateName'),
+        : trans('designer.templateBanner.noTemplateLabel'),
       /** 应用的是非空白模板（徽标高亮，覆盖确认的判断口径一致） */
       usesCustomTemplate: store.template.effectiveTemplate(page) !== undefined,
     }
@@ -270,6 +270,15 @@ function removePage(pageId: string): void {
             :title="trans('designer.builtins.duplicatePageTitle')"
             :aria-label="trans('designer.builtins.duplicatePageTitle')"
             @click.stop="execute('page.copy', row.id)"
+          >
+            <icon name="copy" class="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
+            :title="trans('designer.templateBanner.detachTitle')"
+            :aria-label="trans('designer.templateBanner.detachTitle')"
+            @click.stop="execute('page.detachTemplate', row.id)"
           >
             <icon name="copy" class="h-3.5 w-3.5" />
           </button>

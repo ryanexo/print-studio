@@ -16,7 +16,10 @@ import { useInspectorLayout } from '@/designer/context/inspector-layout'
 import HintText from '@/designer/ui/hint-text.vue'
 import Icon from '@/designer/ui/icon.vue'
 import { reindexTableColumns } from '@/elements/shared/table-structure'
-import { normalizeTableMergeRules, normalizeTableProps } from '@/elements/shared/table-style'
+import {
+  normalizeTableMergeRules,
+  normalizeTableProps,
+} from '@/elements/shared/table-style'
 import { trans } from '@/locales/runtime'
 
 import BindingPicker from '../binding/binding-picker.vue'
@@ -65,26 +68,26 @@ const summary = ref<TableSummary>({
 function syncFromProps(): void {
   columnPatch.value = {}
   mergeRules.value = normalizeTableMergeRules(props.propsObject.mergeRules)
-  columns.value = ((props.propsObject.columns as TableColumn[] | undefined) ?? []).map(
-    function (column) {
-      return { ...column }
-    },
-  )
+  columns.value = (
+    (props.propsObject.columns as TableColumn[] | undefined) ?? []
+  ).map((column) => {
+    return { ...column }
+  })
   // 行数据矩形化：按列数补空 / 截断，保证网格显式占位与 v-model 不越界写
   const columnWidth = columns.value.length
   rows.value = ((props.propsObject.rows as string[][] | undefined) ?? []).map(
-    function (row) {
-      return Array.from({ length: columnWidth }, function (_, index) {
+    (row) => {
+      return Array.from({ length: columnWidth }, (_, index) => {
         const cell = row[index]
         return typeof cell === 'string' ? cell : ''
       })
     },
   )
-  merges.value = ((props.propsObject.merges as TableCellMerge[] | undefined) ?? []).map(
-    function (merge) {
-      return { ...merge }
-    },
-  )
+  merges.value = (
+    (props.propsObject.merges as TableCellMerge[] | undefined) ?? []
+  ).map((merge) => {
+    return { ...merge }
+  })
   const rawSummary = props.propsObject.summary
   if (isPlainObject(rawSummary)) {
     summary.value = {
@@ -100,10 +103,7 @@ function syncFromProps(): void {
 }
 
 syncFromProps()
-watch(
-  () => props.propsObject,
-  syncFromProps,
-)
+watch(() => props.propsObject, syncFromProps)
 
 function commit(): void {
   emit('update:propsObject', {
@@ -118,17 +118,17 @@ function commit(): void {
   emit('commit')
 }
 
-const columnCount = computed(function () {
+const columnCount = computed(() => {
   return columns.value.length
 })
 
 /** 行数据网格列模板：序号列 + 每列一个输入 + 操作列 */
-const sheetGridColumns = computed(function () {
+const sheetGridColumns = computed(() => {
   return `28px repeat(${Math.max(1, columnCount.value)}, minmax(0, 1fr)) 28px`
 })
 
 /** 行数据绑定的数组路径（如 data.items）；未绑定时列不可从数据源选取 */
-const rowsBinding = computed(function () {
+const rowsBinding = computed(() => {
   if (props.tableMode === 'headers') {
     return undefined
   }
@@ -139,7 +139,7 @@ const rowsBinding = computed(function () {
 /* 列定义模式                                                          */
 /* ------------------------------------------------------------------ */
 
-const alignOptions = computed(function () {
+const alignOptions = computed(() => {
   return [
     { label: trans('designer.fieldTable.leftAlignOption'), value: 'left' },
     { label: trans('designer.fieldTable.centerAlignOption'), value: 'center' },
@@ -147,7 +147,7 @@ const alignOptions = computed(function () {
   ]
 })
 
-const vAlignOptions = computed(function () {
+const vAlignOptions = computed(() => {
   return [
     { label: trans('designer.fieldTable.topAlignOption'), value: 'top' },
     { label: trans('designer.fieldTable.middleAlignOption'), value: 'middle' },
@@ -155,7 +155,7 @@ const vAlignOptions = computed(function () {
   ]
 })
 
-const widthModeOptions = computed(function () {
+const widthModeOptions = computed(() => {
   return [
     { label: trans('designer.fieldTable.widthWeightOption'), value: 'weight' },
     {
@@ -166,7 +166,7 @@ const widthModeOptions = computed(function () {
   ]
 })
 
-const formatTypeOptions = computed(function () {
+const formatTypeOptions = computed(() => {
   return [
     { label: trans('designer.fieldTable.formatNoneOption'), value: 'none' },
     { label: trans('designer.fieldTable.formatNumberOption'), value: 'number' },
@@ -190,7 +190,7 @@ const pickingColumnIndex = ref<null | number>(null)
 /** 展开高级设置的列索引；null 表示全部收起 */
 const expandedColumnIndex = ref<null | number>(null)
 
-const pickingColumnBind = computed(function () {
+const pickingColumnBind = computed(() => {
   if (pickingColumnIndex.value === null) {
     return ''
   }
@@ -207,19 +207,33 @@ function ensureColumnFormat(
 }
 
 function addColumn(): void {
-  applyColumnOrder([...columns.value.map(function (_, index) { return index }), -1], {
-    align: 'left',
-    title: trans('designer.fieldTable.defaultColumnTitle', {
-      columnNumber: columns.value.length + 1,
-    }),
-    width: 1,
-  })
+  applyColumnOrder(
+    [
+      ...columns.value.map((_, index) => {
+        return index
+      }),
+      -1,
+    ],
+    {
+      align: 'left',
+      title: trans('designer.fieldTable.defaultColumnTitle', {
+        columnNumber: columns.value.length + 1,
+      }),
+      width: 1,
+    },
+  )
 }
 
 function removeColumnAt(index: number): void {
-  applyColumnOrder(columns.value.map(function (_, columnIndex) { return columnIndex }).filter(function (columnIndex) {
-    return columnIndex !== index
-  }))
+  applyColumnOrder(
+    columns.value
+      .map((_, columnIndex) => {
+        return columnIndex
+      })
+      .filter((columnIndex) => {
+        return columnIndex !== index
+      }),
+  )
   if (expandedColumnIndex.value === index) {
     expandedColumnIndex.value = null
   }
@@ -239,7 +253,9 @@ function moveColumn(from: number, to: number): void {
   ) {
     return
   }
-  const order = columns.value.map(function (_, index) { return index })
+  const order = columns.value.map((_, index) => {
+    return index
+  })
   const [movedIndex] = order.splice(from, 1)
   order.splice(to, 0, movedIndex)
   applyColumnOrder(order)
@@ -388,7 +404,7 @@ function mergeRegionOverlaps(
 ): boolean {
   const colEnd = anchor.col + colspan
   const rowEnd = anchor.row + rowspan
-  return merges.value.some(function (merge, mergeIndex) {
+  return merges.value.some((merge, mergeIndex) => {
     if (mergeIndex === anchor.index) {
       return false
     }
@@ -401,7 +417,7 @@ function mergeRegionOverlaps(
   })
 }
 
-const canMergeRight = computed(function () {
+const canMergeRight = computed(() => {
   const anchor = selectedAnchor()
   return (
     anchor !== null &&
@@ -412,7 +428,7 @@ const canMergeRight = computed(function () {
   )
 })
 
-const canMergeDown = computed(function () {
+const canMergeDown = computed(() => {
   const anchor = selectedAnchor()
   return (
     anchor !== null &&
@@ -423,7 +439,7 @@ const canMergeDown = computed(function () {
   )
 })
 
-const canCancelMerge = computed(function () {
+const canCancelMerge = computed(() => {
   const anchor = selectedAnchor()
   return anchor !== null && anchor.index >= 0
 })
@@ -479,7 +495,7 @@ function cancelMerge(): void {
 }
 
 /** 合并覆盖集：渲染 sheet 时跳过非锚点单元格 */
-const coveredCells = computed(function () {
+const coveredCells = computed(() => {
   const set = new Set<string>()
   for (const merge of merges.value) {
     for (let r = merge.row; r < merge.row + merge.rowspan; r++) {
@@ -532,7 +548,7 @@ function mergedCellTitle(row: number, col: number): string | undefined {
 function addRow(): void {
   const width = Math.max(1, columnCount.value)
   rows.value.push(
-    Array.from({ length: width }, function () {
+    Array.from({ length: width }, () => {
       return ''
     }),
   )
@@ -543,10 +559,10 @@ function removeRowAt(index: number): void {
   // 锚点在被删行的合并整段移除，跨越被删行的收缩一行，其余按行平移；
   // 收缩后退化成单格（无跨度）的合并一并清理
   merges.value = merges.value
-    .filter(function (merge) {
+    .filter((merge) => {
       return merge.row !== index
     })
-    .map(function (merge) {
+    .map((merge) => {
       if (merge.row > index) {
         return { ...merge, row: merge.row - 1 }
       }
@@ -555,7 +571,7 @@ function removeRowAt(index: number): void {
       }
       return merge
     })
-    .filter(function (merge) {
+    .filter((merge) => {
       return merge.colspan > 1 || merge.rowspan > 1
     })
 }
@@ -574,7 +590,7 @@ function removeRowEntry(index: number): void {
 /* 汇总列配置模式                                                       */
 /* ------------------------------------------------------------------ */
 
-const summaryTypeOptions = computed(function () {
+const summaryTypeOptions = computed(() => {
   return [
     {
       label: trans('designer.fieldTable.summaryTypeNoneOption'),
@@ -591,9 +607,10 @@ const summaryTypeOptions = computed(function () {
   ]
 })
 
-function summaryEntry(
-  index: number,
-): { text?: string; type: 'none' | 'sum' | 'text' } {
+function summaryEntry(index: number): {
+  text?: string
+  type: 'none' | 'sum' | 'text'
+} {
   const key = String(index)
   if (!summary.value.columns[key]) {
     summary.value.columns[key] = { text: '', type: 'none' }
@@ -670,8 +687,7 @@ function setSummaryText(index: number, text: string): void {
             "
             :aria-label="trans('designer.fieldTable.expandColumnTitle')"
             @click="
-              expandedColumnIndex =
-                expandedColumnIndex === index ? null : index
+              expandedColumnIndex = expandedColumnIndex === index ? null : index
             "
           >
             <icon
@@ -749,7 +765,10 @@ function setSummaryText(index: number, text: string): void {
           </designer-field>
         </div>
         <!-- 高级设置：对齐 / 字体 / 颜色 / 格式化 / 空值 / 动态合并 / 宽度钳制 -->
-        <div v-if="expanded || expandedColumnIndex === index" class="field-table__advanced">
+        <div
+          v-if="expanded || expandedColumnIndex === index"
+          class="field-table__advanced"
+        >
           <designer-field :label="trans('designer.fieldTable.alignTitle')">
             <t-select
               v-model="column.align"
@@ -873,7 +892,9 @@ function setSummaryText(index: number, text: string): void {
                 v-if="column.format?.type === 'date'"
                 :model-value="column.format?.pattern ?? 'yyyy-MM-dd'"
                 :spellcheck="false"
-                :placeholder="trans('designer.fieldTable.formatPatternPlaceholder')"
+                :placeholder="
+                  trans('designer.fieldTable.formatPatternPlaceholder')
+                "
                 @update:model-value="
                   function (value: unknown) {
                     ensureColumnFormat(column).pattern = String(value)
@@ -1017,7 +1038,12 @@ function setSummaryText(index: number, text: string): void {
             :key="colIndex"
             :label="column.title"
           >
-            <t-input v-model="row[colIndex]" :title="mergedCellTitle(rowIndex, colIndex)" @focus="selectCell(rowIndex, colIndex)" @blur="commit" />
+            <t-input
+              v-model="row[colIndex]"
+              :title="mergedCellTitle(rowIndex, colIndex)"
+              @focus="selectCell(rowIndex, colIndex)"
+              @blur="commit"
+            />
           </designer-field>
         </div>
       </template>

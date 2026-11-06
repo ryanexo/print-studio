@@ -214,7 +214,7 @@
   "elementDialog": {
     "defaultTitle": "元素设置",
     "closeButton": "关闭",
-    "basicTab": "基础",
+    "basicTab": "元素属性",
     "nameSection": "基本信息",
     "nameLabel": "名称",
     "namePlaceholder": "元素名称（图层面板显示）",
@@ -488,7 +488,8 @@
     "rowBindingHint": "行数据 ← {bindingPath}",
     "bindFieldTitle": "绑定数据字段",
     "boundFieldTitle": "已绑定：{bindingPath}（点击修改）",
-    "bindingPickerTitle": "绑定{fieldLabel}"
+    "bindingPickerTitle": "绑定{fieldLabel}",
+    "bindingHint": "打印时将使用“{bindingPath}”的值"
   },
   "layersPanel": {
     "elementSettingsTitle": "打开元素设置弹窗（属性 / 样式）",
@@ -650,6 +651,7 @@
     "appliedTemplateTitle": "模板：{templateName}"
   },
   "applyTemplateDialog": {
+    "emptySelectionHint": "当前范围没有符合奇偶页条件的页面。",
     "dialogTitle": "应用模板",
     "startPageLabel": "起始页",
     "endPageLabel": "结束页",
@@ -661,7 +663,23 @@
     "appliedMessage": "已为 {count} 页应用模板",
     "overwriteArmedHint": "已进入确认状态：再次点击「确认覆盖」执行应用。"
   },
+  "documentVariables": {
+    "sectionTitle": "文档变量",
+    "pageNumber": "当前页码",
+    "pageCount": "总页数",
+    "now": "输出时间",
+    "documentName": "文档名称",
+    "pageName": "页面名称"
+  },
   "templateBanner": {
+    "resetBackgroundTitle": "清除模板背景，继承基础模板或页面背景",
+    "resetBackgroundLabel": "继承背景",
+    "baseTemplateLabel": "基于模板",
+    "noTemplateLabel": "无模板",
+    "detachTitle": "分离模板内容为页面元素",
+    "oddPages": "单数页",
+    "facingPages": "单双页控制",
+    "evenPages": "双数页",
     "editingLabel": "正在编辑模板",
     "nameLabel": "模板名称",
     "backgroundLabel": "背景",
@@ -685,6 +703,7 @@
     "expandTitle": "展开面板"
   },
   "templateStore": {
+    "circularInheritance": "模板不能循环继承，请选择其他基础模板。",
     "newTemplateName": "模板 {templateNumber}",
     "fromPageTemplateName": "{pageName} 模板",
     "createdFromPageMessage": "已从当前页创建模板",

@@ -13,17 +13,15 @@ const humanAttributes =
 const chinese = /\p{Script=Han}/u
 
 function sourceFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap(
-    function (entry) {
-      const filename = join(directory, entry.name)
-      if (entry.isDirectory()) {
-        return entry.name === '__tests__' ? [] : sourceFiles(filename)
-      }
-      return /\.(vue|tsx?)$/.test(filename) && !filename.endsWith('.d.ts')
-        ? [filename]
-        : []
-    },
-  )
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const filename = join(directory, entry.name)
+    if (entry.isDirectory()) {
+      return entry.name === '__tests__' ? [] : sourceFiles(filename)
+    }
+    return /\.(vue|tsx?)$/.test(filename) && !filename.endsWith('.d.ts')
+      ? [filename]
+      : []
+  })
 }
 
 function messageAt(key: string): unknown {
@@ -231,7 +229,7 @@ describe('copy contracts', () => {
               typeof message === 'string' &&
               parameters &&
               ts.isObjectLiteralExpression(parameters) &&
-              parameters.properties.every(function (property) {
+              parameters.properties.every((property) => {
                 return (
                   ts.isPropertyAssignment(property) ||
                   ts.isShorthandPropertyAssignment(property)
@@ -239,7 +237,7 @@ describe('copy contracts', () => {
               })
             ) {
               const parameterNames = parameters.properties
-                .filter(function (property) {
+                .filter((property) => {
                   return (
                     ts.isPropertyAssignment(property) ||
                     ts.isShorthandPropertyAssignment(property)
@@ -283,7 +281,7 @@ describe('copy contracts', () => {
         }
         if (ts.isFunctionExpression(node) || ts.isArrowFunction(node)) {
           if (ts.isBlock(node.body)) {
-            return node.body.statements.some(function (statement) {
+            return node.body.statements.some((statement) => {
               return (
                 ts.isReturnStatement(statement) &&
                 !!statement.expression &&
@@ -313,7 +311,7 @@ describe('copy contracts', () => {
               returned &&
               ts.isObjectLiteralExpression(returned) &&
               returned.properties.length > 0 &&
-              returned.properties.every(function (property) {
+              returned.properties.every((property) => {
                 return (
                   ts.isPropertyAssignment(property) &&
                   isTranslation(property.initializer)

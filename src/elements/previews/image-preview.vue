@@ -11,21 +11,21 @@ const props = defineProps<{
 }>()
 
 const loadError = ref(false)
-const src = computed(function () {
+const src = computed(() => {
   return typeof props.node.props.src === 'string' ? props.node.props.src : ''
 })
-const fit = computed(function () {
+const fit = computed(() => {
   return typeof props.node.props.fit === 'string'
     ? props.node.props.fit
     : 'contain'
 })
-const imgStyle = computed(function () {
+const imgStyle = computed(() => {
   return {
     objectFit: fit.value as 'contain' | 'cover' | 'fill',
   }
 })
 
-watch(src, function () {
+watch(src, () => {
   loadError.value = false
 })
 </script>

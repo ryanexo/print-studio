@@ -5,12 +5,12 @@ import { useEditorContext } from './editor-context'
 export function useElementDefinition(getType: () => string | undefined) {
   const ctx = useEditorContext()
   const revision = ref(0)
-  const unsubscribe = ctx.events.on('elements:changed', function () {
+  const unsubscribe = ctx.events.on('elements:changed', () => {
     revision.value += 1
   })
   onScopeDispose(unsubscribe)
 
-  return computed(function () {
+  return computed(() => {
     revision.value
     const type = getType()
     return type ? ctx.elements.get(type) : undefined

@@ -12,8 +12,12 @@ import {
   createPage,
   createTemplate,
   deserializeDocument,
+  findElement,
+  findElementContainer,
+  NO_TEMPLATE_ID,
   resolveDocumentTemplate,
   resolvePageTemplates,
+  resolveTemplateBase,
 } from '../document-model'
 
 beforeEach(() => {
@@ -82,6 +86,129 @@ describe('page templates deserialization', () => {
 })
 
 describe('resolvePageTemplates', () => {
+  it('keeps retained even-page content addressable when facing pages are disabled', () => {
+    const template = createTemplate('Template')
+    template.evenPage = createPage()
+    template.facingPages = false
+    const node = createElement('text')
+    template.evenPage.elements = [node]
+    const document = {
+      name: 'Doc',
+      pages: [],
+      templates: [template],
+      version: '1.0',
+    }
+    expect(findElementContainer(document, template.evenPage.id)).toBe(
+      template.evenPage,
+    )
+    expect(findElement(document, node.id)?.node).toBe(node)
+  })
+
+  it('honors base template parity in both preview and materialization', () => {
+    const base = createTemplate('Base')
+    base.oddPages = false
+    base.page.elements = [createElement('text')]
+    const child = createTemplate('Child')
+    child.baseTemplateId = base.id
+    const document = {
+      name: 'Doc',
+      pages: [],
+      templates: [base, child],
+      version: '1.0',
+    }
+    expect(resolveTemplateBase(document, child, 1)).toBeUndefined()
+    expect(resolveTemplateBase(document, child, 2)?.page.elements).toHaveLength(
+      1,
+    )
+  })
+
+  it('restores facing pages and resolves the matching side throughout inheritance', () => {
+    const base = createTemplate('Base')
+    base.facingPages = true
+    base.page.elements = [createElement('text', { props: { text: 'odd' } })]
+    base.evenPage = createPage()
+    base.evenPage.elements = [
+      createElement('text', { props: { text: 'even' } }),
+    ]
+    base.evenPage.guides = [
+      { id: 'base-guide', orientation: 'vertical', position: 12 },
+    ]
+    const child = createTemplate('Child')
+    child.baseTemplateId = base.id
+    child.facingPages = true
+    child.evenPage = createPage()
+    child.evenPage.elements = [
+      createElement('text', { props: { text: 'child-even' } }),
+    ]
+    const { document } = deserializeDocument({
+      pages: [
+        { templateId: child.id },
+        {
+          guides: [
+            { id: 'page-guide', orientation: 'horizontal', position: 30 },
+          ],
+          templateId: child.id,
+        },
+      ],
+      templates: [base, child],
+    })
+    const restored = document.templates?.find(
+      (template) => template.id === child.id,
+    )
+    expect(restored?.evenPage?.id).toBe(`${child.id}-even`)
+    const output = resolvePageTemplates(document)
+    expect(output.pages[0].elements.map((node) => node.props.text)).toEqual([
+      'odd',
+    ])
+    expect(output.pages[1].elements.map((node) => node.props.text)).toEqual([
+      'even',
+      'child-even',
+    ])
+    expect(output.pages[1].guides).toEqual(document.pages[1].guides)
+    expect(
+      resolveDocumentTemplate(document, document.pages[1])?.page.guides,
+    ).toEqual([])
+  })
+
+  it('inherits template content and lets the derived background override its base', () => {
+    const doc = buildDocument()
+    const base = doc.templates?.find((item) => item.id === 'tpl-header')
+    expect(base).toBeDefined()
+    const child = createTemplate('Child')
+    child.baseTemplateId = 'tpl-header'
+    child.background = '#123456'
+    child.page.elements = [createElement('text', { props: { text: 'Child' } })]
+    doc.templates?.push(child)
+    doc.pages[1].templateId = child.id
+    const output = resolvePageTemplates(doc)
+    expect(output.pages[1].elements.map((node) => node.props.text)).toEqual([
+      '页眉',
+      'Child',
+    ])
+    expect(output.pages[1].background).toBe('#123456')
+    expect(output.pages[1].guides).toEqual([])
+  })
+
+  it('rejects circular inheritance', () => {
+    const doc = buildDocument()
+    const child = createTemplate('Child')
+    child.baseTemplateId = child.id
+    doc.templates?.push(child)
+    doc.pages[1].templateId = child.id
+    expect(() => resolvePageTemplates(doc)).toThrow()
+  })
+
+  it('preserves an explicit none reference even when the default template has content', () => {
+    const blank = createBlankTemplate()
+    blank.page.elements = [createElement('text')]
+    const { document } = deserializeDocument({
+      pages: [{ templateId: NO_TEMPLATE_ID }],
+      templates: [blank],
+    })
+    expect(document.pages[0].templateId).toBe(NO_TEMPLATE_ID)
+    expect(resolvePageTemplates(document).pages[0].elements).toHaveLength(0)
+  })
+
   it('materializes template elements below page elements with live background', () => {
     const doc = buildDocument()
     const resolved = resolvePageTemplates(doc)
@@ -90,9 +217,8 @@ describe('resolvePageTemplates', () => {
     expect(applied.elements).toHaveLength(1)
     expect(applied.elements[0].props.text).toBe('页眉')
     expect(applied.elements[0].id).not.toBe('tpl-el')
-    // 背景实时取模板指定值；参考线合并
     expect(applied.background).toBe('#ffeecc')
-    expect(applied.guides.some((guide) => guide.position === 10)).toBe(true)
+    expect(applied.guides).toEqual(doc.pages[1].guides)
     // 物化输出剥离 templateId，保证管线重复调用幂等
     expect(applied.templateId).toBeUndefined()
     // 未应用非空白模板的页面保持原样（空白模板无内容时无感）

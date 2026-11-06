@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useElementSize } from '@vueuse/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { PageNode } from '@/core/types'
@@ -14,7 +15,7 @@ import {
   registerStageController,
   registerStageElements,
 } from '@/designer/services/stage-service'
-import { STAGE_MARGIN_MM, STAGE_PADDING_MM } from '@/designer/stores/types'
+import { STAGE_PADDING_MM } from '@/designer/stores/types'
 import { CANVAS_BACKGROUND_PRESETS } from '@/designer/ui/canvas-background'
 import { divider } from '@/designer/ui/menu-types'
 import { trans } from '@/locales/runtime'
@@ -22,6 +23,7 @@ import { trans } from '@/locales/runtime'
 import Icon from '../../ui/icon.vue'
 import PageView from './page-view.vue'
 import Ruler from './ruler.vue'
+import TemplateEditingBanner from './template-editing-banner.vue'
 
 const RULER_THICKNESS = 20
 
@@ -32,103 +34,30 @@ const contentEl = ref<HTMLElement | null>(null)
 const panning = ref(false)
 const locateGroupRef = ref<HTMLElement | null>(null)
 const pageMenuOpen = ref(false)
+const bannerRef = ref<HTMLElement | null>(null)
+const { height: bannerHeight } = useElementSize(bannerRef)
 let stopPanning: (() => void) | undefined
 useKeyboardShortcuts([{ run: closePageMenu, shortcut: 'Escape' }], {
   enabled: () => pageMenuOpen.value,
   target: () => document,
 })
 
-const contentStyle = computed(function () {
+const contentStyle = computed(() => {
   return {
     height: `${store.view.contentSizeMm.height * store.view.pxPerMm}px`,
     width: `${store.view.contentSizeMm.width * store.view.pxPerMm}px`,
   }
 })
 
-/* ---------------- 模板编辑模式：画布切换为单个模板画布 + 顶部横幅 ---------------- */
-
-// 布局唯一来源在 view-store（画布交互按同一布局换算毫米坐标）
-const editingLayout = computed(function () {
-  return store.view.templateEditingLayout
+const isTemplateEditing = computed(() => {
+  return store.template.editingTemplate !== undefined
 })
 
-/** 编辑态画布尺寸按模板画布计算，常规态沿用页面布局尺寸 */
-const activeContentStyle = computed(function () {
-  const layout = editingLayout.value
-  if (!layout) {
-    return contentStyle.value
-  }
-  return {
-    height: `${(layout.y + layout.page.height + STAGE_MARGIN_MM) * store.view.pxPerMm}px`,
-    width: `${(layout.x + layout.page.width + STAGE_MARGIN_MM) * store.view.pxPerMm}px`,
-  }
-})
-
-/** 编辑态以模板画布为适应范围，常规态为页面并集 */
-function activeBounds(): null | {
-  height: number
-  width: number
-  x: number
-  y: number
-} {
-  const layout = editingLayout.value
-  if (layout) {
-    return {
-      height: layout.page.height,
-      width: layout.page.width,
-      x: layout.x,
-      y: layout.y,
-    }
-  }
-  return store.view.pagesBoundsMm
-}
-
-const bannerName = ref('')
-
-watch(
-  function () {
-    return store.template.editingTemplate?.name ?? ''
-  },
-  function (name) {
-    bannerName.value = name
-  },
-  { immediate: true },
-)
-
-/** 横幅背景色回显：模板指定背景优先，未指定时显示容器画布底色 */
-const bannerBackground = computed(function () {
-  return (
-    store.template.editingTemplate?.background ??
-    store.template.editingPage?.background ??
-    '#ffffff'
-  )
-})
-
-function commitBannerRename(): void {
-  const id = store.template.editingId
-  if (id && bannerName.value.trim()) {
-    store.template.rename(id, bannerName.value)
-  }
-}
-
-function onBannerBackgroundInput(event: Event): void {
-  const id = store.template.editingId
-  if (id) {
-    store.template.update(id, {
-      background: (event.target as HTMLInputElement).value,
-    })
-  }
-}
-
-function exitTemplateEdit(): void {
-  store.template.exitEdit()
-}
-
-const rulerPaddingClass = computed(function () {
+const rulerPaddingClass = computed(() => {
   return store.view.settings.showRulers ? 'pt-[20px] pl-[20px]' : ''
 })
 
-const panningClass = computed(function () {
+const panningClass = computed(() => {
   if (panning.value) {
     return 'cursor-grabbing select-none'
   }
@@ -183,7 +112,7 @@ function onWheel(event: WheelEvent): void {
   const factor = Math.exp(-event.deltaY * 0.0018)
   const newZoom = clamp(store.view.zoom * factor, 0.05, 8)
   store.view.setZoom(newZoom)
-  void nextTick(function () {
+  void nextTick(() => {
     el.scrollLeft = contentX * PX_PER_MM * newZoom - viewportX
     el.scrollTop = contentY * PX_PER_MM * newZoom - viewportY
   })
@@ -252,7 +181,7 @@ function canvasMenuItems(): ContextMenuItem[] {
   return [
     ...commandMenuItems(
       commands,
-      CANVAS_BACKGROUND_PRESETS.map(function (preset) {
+      CANVAS_BACKGROUND_PRESETS.map((preset) => {
         return `canvas.background.${preset.id}`
       }),
       execute,
@@ -267,7 +196,7 @@ function fitToViewport(): void {
   if (!el) {
     return
   }
-  const bounds = activeBounds()
+  const bounds = store.view.pagesBoundsMm
   if (!bounds) {
     return
   }
@@ -277,17 +206,23 @@ function fitToViewport(): void {
   const viewportWidth =
     el.clientWidth - (store.view.settings.showRulers ? RULER_THICKNESS : 0)
   const viewportHeight =
-    el.clientHeight - (store.view.settings.showRulers ? RULER_THICKNESS : 0)
+    el.clientHeight -
+    (store.view.settings.showRulers ? RULER_THICKNESS : 0) -
+    (isTemplateEditing.value ? bannerHeight.value + 40 : 0)
   const scale = Math.min(viewportWidth / fitWidth, viewportHeight / fitHeight)
   store.view.setZoom(clamp(scale, 0.05, 4))
   // 缩放生效后把页面中心滚动到视口中心
-  void nextTick(function () {
+  void nextTick(() => {
     const pad = store.view.settings.showRulers ? RULER_THICKNESS : 0
     const px = store.view.pxPerMm
     el.scrollLeft =
       (bounds.x + bounds.width / 2) * px + pad - el.clientWidth / 2
     el.scrollTop =
-      (bounds.y + bounds.height / 2) * px + pad - el.clientHeight / 2
+      (bounds.y + bounds.height / 2) * px +
+      pad -
+      (el.clientHeight +
+        (isTemplateEditing.value ? bannerHeight.value + 40 : 0)) /
+        2
   })
 }
 
@@ -346,7 +281,20 @@ function scrollToPage(page: PageNode): void {
   })
 }
 
-onMounted(function () {
+watch(
+  () => {
+    return [
+      store.scope.id,
+      store.template.editingTemplate?.facingPages,
+      bannerHeight.value,
+    ]
+  },
+  () => {
+    void nextTick(fitToViewport)
+  },
+)
+
+onMounted(() => {
   registerStageElements(scrollEl.value, contentEl.value)
   registerStageController({
     centerPages,
@@ -364,7 +312,7 @@ onMounted(function () {
   window.addEventListener('click', onGlobalClick)
 })
 
-onBeforeUnmount(function () {
+onBeforeUnmount(() => {
   stopPanning?.()
   registerStageElements(null, null)
   registerStageController(null)
@@ -390,47 +338,16 @@ onBeforeUnmount(function () {
 
     <!-- 模板编辑横幅：命名 / 背景即时生效 + 退出编辑 -->
     <div
-      v-if="editingLayout"
-      class="absolute left-1/2 top-3 z-canvas-tools flex -translate-x-1/2 items-center gap-2 rounded border border-edge bg-panel-2 px-2.5 py-1 shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
+      v-if="isTemplateEditing"
+      ref="bannerRef"
+      class="absolute left-8 top-7 z-canvas-tools flex w-[480px] max-w-[calc(100%-44px)] flex-wrap items-center gap-x-3 gap-y-2 rounded border border-edge bg-panel-2 px-3 py-2 shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
     >
-      <icon name="template" class="h-4 w-4 text-accent" />
-      <span class="text-[11px] text-ink-dim">
-        {{ trans('designer.templateBanner.editingLabel') }}
-      </span>
-      <t-input
-        v-model="bannerName"
-        size="small"
-        class="w-36"
-        :aria-label="trans('designer.templateBanner.nameLabel')"
-        @blur="commitBannerRename"
-        @enter="commitBannerRename"
-      />
-      <label
-        class="flex items-center gap-1 text-[11px] text-ink-dim"
-        :title="trans('designer.templateBanner.backgroundHint')"
-      >
-        {{ trans('designer.templateBanner.backgroundLabel') }}
-        <input
-          type="color"
-          class="h-5 w-7 cursor-pointer border border-edge bg-transparent p-0"
-          :value="bannerBackground"
-          :aria-label="trans('designer.templateBanner.backgroundLabel')"
-          @input="onBannerBackgroundInput"
-        />
-      </label>
-      <t-button
-        size="small"
-        theme="primary"
-        variant="base"
-        @click="exitTemplateEdit"
-      >
-        {{ trans('designer.templateBanner.doneButton') }}
-      </t-button>
+      <template-editing-banner />
     </div>
 
     <!-- 定位画布 split button：主按钮回到当前页，右侧箭头选择定位页面（同视图菜单「定位画布」）；模板编辑态隐藏 -->
     <div
-      v-if="!editingLayout"
+      v-if="!isTemplateEditing"
       ref="locateGroupRef"
       class="locate-group absolute bottom-3 right-3 z-canvas-tools"
     >
@@ -495,26 +412,15 @@ onBeforeUnmount(function () {
       @pointerleave="store.view.setCursorContent(null)"
       @contextmenu="onStageContextMenu"
     >
-      <div ref="contentEl" class="relative" :style="activeContentStyle">
-        <!-- 模板编辑态：仅渲染模板画布（与文档页面共用同一 page-view 交互体系） -->
+      <div ref="contentEl" class="relative" :style="contentStyle">
         <page-view
-          v-if="editingLayout"
-          :key="editingLayout.page.id"
-          :page="editingLayout.page"
-          :offset-x="editingLayout.x"
-          :offset-y="editingLayout.y"
+          v-for="layout in store.view.pageLayouts"
+          :key="layout.page.id"
+          :page="layout.page"
+          :offset-x="layout.x"
+          :offset-y="layout.y"
           :px-per-mm="store.view.pxPerMm"
         />
-        <template v-else>
-          <page-view
-            v-for="layout in store.view.pageLayouts"
-            :key="layout.page.id"
-            :page="layout.page"
-            :offset-x="layout.x"
-            :offset-y="layout.y"
-            :px-per-mm="store.view.pxPerMm"
-          />
-        </template>
       </div>
     </div>
   </div>

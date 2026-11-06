@@ -12,12 +12,12 @@ const props = defineProps<{
   pxPerMm: number
 }>()
 
-const text = computed(function () {
+const text = computed(() => {
   const value = props.node.props.text
   return typeof value === 'string' ? value : ''
 })
 
-const styleObject = computed(function () {
+const styleObject = computed(() => {
   return buildTextStyle(props.node.props as unknown as TextProps, props.pxPerMm)
 })
 </script>

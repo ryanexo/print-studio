@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, nextTick } from 'vue'
+import { computed, nextTick, readonly } from 'vue'
 
 import type { DesignerEventMap } from '@/core/events'
 
-import { createElement } from '@/core/document-model'
+import { createElement, NO_TEMPLATE_ID } from '@/core/document-model'
 import { TypedEventBus } from '@/core/events'
 import { registerBuiltinElements } from '@/elements'
 
 import { bindStoreEvents } from '../events/store-event-bindings'
 import { useEditorStore } from '../stores/editor-store'
+import { PAGE_GAP_MM } from '../stores/types'
 
 let pinia: ReturnType<typeof createPinia>
 let disposeEvents: (() => void) | undefined
@@ -35,6 +36,221 @@ afterEach(() => {
 })
 
 describe('composed editor stores', () => {
+  it('updates page geometry through the active scope and keeps template names consistent', () => {
+    const store = useEditorStore()
+    const pageId = store.page.activeId
+    store.scope.updatePage(pageId, { width: 120 })
+    expect(store.page.active.width).toBe(120)
+    const template = store.template.create()
+    store.template.update(template.id, { facingPages: true })
+    store.template.enterEdit(template.id)
+    const evenPage = template.evenPage
+    if (!evenPage) {
+      throw new Error('Missing even page')
+    }
+    store.scope.updatePage(evenPage.id, { name: 'Renamed', width: 80 })
+    expect(template.name).toBe('Renamed')
+    expect(template.page.name).toBe('Renamed')
+    expect(evenPage.name).toBe('Renamed')
+    expect(evenPage.width).toBe(80)
+    store.scope.updatePage(pageId, { width: 999 })
+    expect(store.page.active.width).toBe(120)
+  })
+
+  it('synchronizes dimensions when a facing template changes parity', () => {
+    const store = useEditorStore()
+    const template = store.template.create()
+    store.template.update(template.id, { facingPages: true })
+    store.template.enterEdit(template.id)
+    store.template.updatePage(template.page.id, { width: 90 })
+    store.template.updatePage(template.evenPage?.id ?? '', { width: 180 })
+    store.template.exitEdit()
+    const firstId = store.page.activeId
+    store.template.applyToPages([firstId], template.id)
+    store.page.copy(firstId)
+    const secondId = store.page.activeId
+    expect(store.page.get(secondId)?.width).toBe(180)
+    store.page.remove(firstId)
+    expect(store.page.get(secondId)?.width).toBe(90)
+    store.history.undo()
+    expect(store.page.get(secondId)?.width).toBe(180)
+  })
+
+  it('separates facing template pages and preserves document layout preferences', () => {
+    const store = useEditorStore()
+    store.view.updateSettings({ pageLayoutMode: 'vertical' })
+    const template = store.template.create()
+    store.template.update(template.id, { facingPages: true })
+    store.template.enterEdit(template.id)
+
+    const [evenLayout, oddLayout] = store.view.pageLayouts
+    expect(evenLayout).toBeDefined()
+    expect(oddLayout).toBeDefined()
+    if (!evenLayout || !oddLayout) {
+      return
+    }
+
+    expect(oddLayout.x - evenLayout.x - evenLayout.page.width).toBe(PAGE_GAP_MM)
+    expect(oddLayout.y).toBe(evenLayout.y)
+    store.template.update(template.id, { facingPages: false })
+    expect(store.view.pageLayouts).toHaveLength(1)
+    store.template.exitEdit()
+    expect(store.view.settings.pageLayoutMode).toBe('vertical')
+    expect(store.view.pageLayouts.map((layout) => layout.page.id)).toEqual(
+      store.page.list.map((page) => page.id),
+    )
+  })
+
+  it('updates facing template content when pages are inserted or removed', () => {
+    const store = useEditorStore()
+    const firstPage = store.page.active
+    const template = store.template.create()
+    store.template.update(template.id, { facingPages: true })
+    template.page.elements = [createElement('text', { props: { text: 'odd' } })]
+    const evenPage = store.template.get(template.id)?.evenPage
+    expect(evenPage).toBeDefined()
+    if (!evenPage) {
+      return
+    }
+    evenPage.elements = [createElement('text', { props: { text: 'even' } })]
+    store.template.applyToPages([firstPage.id], template.id)
+    store.page.copy(firstPage.id)
+    const secondPage = store.page.active
+    const content = computed(() => {
+      const page = store.page.get(secondPage.id)
+      if (!page) {
+        return undefined
+      }
+      const resolved = store.template.resolveFor(readonly(page))
+      return resolved?.page.elements[0]?.props.text
+    })
+    expect(content.value).toBe('even')
+    store.page.remove(firstPage.id)
+    expect(content.value).toBe('odd')
+    store.history.undo()
+    expect(content.value).toBe('even')
+    store.page.copy(firstPage.id)
+    expect(content.value).toBe('odd')
+    store.history.undo()
+    expect(content.value).toBe('even')
+    store.history.redo()
+    expect(content.value).toBe('odd')
+  })
+
+  it('isolates guide queries and mutations to the current editing scope', () => {
+    const store = useEditorStore()
+    const documentPage = store.page.active
+    const documentGuide = store.guide.add(documentPage.id, 'vertical', 15)
+    const template = store.template.create()
+    store.template.update(template.id, { facingPages: true })
+    store.template.enterEdit(template.id)
+    expect(store.view.pageLayouts.map((layout) => layout.page.id)).toEqual([
+      template.evenPage?.id,
+      template.page.id,
+    ])
+    expect(store.view.getLayout(documentPage.id)).toBeUndefined()
+    expect(store.guide.hasAny).toBe(false)
+    expect(store.guide.getByPage(documentPage.id)).toEqual([])
+    expect(store.guide.find(documentGuide?.id ?? '')).toBeNull()
+    expect(store.guide.add(documentPage.id, 'horizontal', 20)).toBeNull()
+    store.guide.clear(documentPage.id)
+    expect(documentPage.guides).toHaveLength(1)
+    const templateGuide = store.guide.add(template.page.id, 'horizontal', 25)
+    store.selection.selectGuide(templateGuide?.id ?? null)
+    expect(store.guide.hasAny).toBe(true)
+    const other = store.template.create()
+    store.template.enterEdit(other.id)
+    expect(store.selection.selectedGuideId).toBeNull()
+    expect(store.guide.hasAny).toBe(false)
+    store.guide.clear()
+    expect(template.page.guides).toHaveLength(1)
+    store.template.enterEdit(template.id)
+    store.guide.clear()
+    expect(template.page.guides).toEqual([])
+    expect(documentPage.guides).toHaveLength(1)
+    store.history.undo()
+    expect(store.template.editingId).toBeNull()
+    expect(store.guide.getByPage(documentPage.id)).toHaveLength(1)
+    store.template.enterEdit(template.id)
+    expect(store.guide.getByPage(template.id)).toHaveLength(1)
+  })
+
+  it('edits both template pages independently and retains the hidden side', () => {
+    const store = useEditorStore()
+    const documentPageId = store.page.activeId
+    const template = store.template.create()
+    store.template.update(template.id, { facingPages: true })
+    store.template.enterEdit(template.id)
+    const evenPage = store.template.get(template.id)?.evenPage
+    expect(evenPage).toBeDefined()
+    if (!evenPage) {
+      return
+    }
+    store.scope.activate(evenPage.id)
+    expect(store.scope.active).toBe(evenPage)
+    expect(store.page.activeId).toBe(documentPageId)
+    const node = createElement('text', { props: { text: 'even' } })
+    evenPage.elements.push(node)
+    store.selection.all()
+    expect(store.selection.ids).toEqual([node.id])
+    store.guide.add(evenPage.id, 'vertical', 18)
+    store.template.update(template.id, { facingPages: false })
+    expect(store.scope.active?.id).toBe(template.page.id)
+    expect(store.selection.ids).toEqual([])
+    expect(store.view.pageLayouts).toHaveLength(1)
+    store.template.update(template.id, { facingPages: true })
+    expect(store.view.pageLayouts).toHaveLength(2)
+    expect(evenPage.elements).toEqual([node])
+    expect(store.guide.getByPage(evenPage.id)[0]?.position).toBe(18)
+    store.template.exitEdit()
+    expect(store.guide.getByPage(evenPage.id)).toEqual([])
+    expect(store.scope.active?.id).toBe(documentPageId)
+  })
+
+  it('detaches inherited template content once and restores the reference on undo', () => {
+    const store = useEditorStore()
+    const base = store.template.create()
+    base.page.elements = [createElement('text', { props: { text: 'Base' } })]
+    const child = store.template.create()
+    store.template.update(child.id, {
+      background: '#ffeecc',
+      baseTemplateId: base.id,
+      evenPages: true,
+      oddPages: true,
+    })
+    const page = store.page.active
+    expect(page).not.toBeNull()
+    if (!page) {
+      return
+    }
+    store.template.applyToPages([page.id], child.id)
+    const originalCount = page.elements.length
+    store.template.detach(page.id)
+    expect(page.elements).toHaveLength(originalCount + 1)
+    expect(page.elements[0].props.text).toBe('Base')
+    expect(page.elements[0].id).not.toBe(base.page.elements[0].id)
+    expect(page.templateId).toBe(NO_TEMPLATE_ID)
+    expect(page.background).toBe('#ffeecc')
+    store.template.detach(page.id)
+    expect(page.elements).toHaveLength(originalCount + 1)
+    store.history.undo()
+    expect(store.page.active?.templateId).toBe(child.id)
+    expect(store.page.active?.elements).toHaveLength(originalCount)
+  })
+
+  it('rejects inheritance cycles without mutating template state', () => {
+    const store = useEditorStore()
+    const base = store.template.create()
+    const child = store.template.create()
+    store.template.update(child.id, { baseTemplateId: base.id })
+    expect(() =>
+      store.template.update(base.id, { baseTemplateId: child.id }),
+    ).toThrow()
+    expect(base.baseTemplateId).toBeUndefined()
+    store.template.remove(base.id)
+    expect(child.baseTemplateId).toBeUndefined()
+  })
+
   it('keeps semantic queries reactive without hiding public state', () => {
     const store = useEditorStore()
     const pageId = store.page.activeId

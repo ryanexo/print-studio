@@ -64,7 +64,7 @@ export const tdesignFormsPlugin: DesignerPlugin = {
       ['tableBordersField', FieldTableBorders],
       ['tableDataPreview', FieldDataPreview],
     ]
-    const disposers = components.map(function ([type, component]) {
+    const disposers = components.map(([type, component]) => {
       const previous = getSFormComponent(type)
       registerSFormComponent(type, component, { override: true })
       return function () {
@@ -79,7 +79,7 @@ export const tdesignFormsPlugin: DesignerPlugin = {
       }
     })
     disposers.push(
-      registerInspectorControl('table', function (field, commit, node) {
+      registerInspectorControl('table', (field, commit, node) => {
         return {
           field: 'value',
           props: {
@@ -92,7 +92,7 @@ export const tdesignFormsPlugin: DesignerPlugin = {
           type: 'tableField',
         }
       }),
-      registerInspectorControl('tableBorders', function (field, commit) {
+      registerInspectorControl('tableBorders', (field, commit) => {
         return {
           field: 'value',
           props: {
@@ -102,7 +102,7 @@ export const tdesignFormsPlugin: DesignerPlugin = {
           type: 'tableBordersField',
         }
       }),
-      registerInspectorControl('tableDataPreview', function (field, _commit, node) {
+      registerInspectorControl('tableDataPreview', (field, _commit, node) => {
         return {
           field: 'value',
           props: {

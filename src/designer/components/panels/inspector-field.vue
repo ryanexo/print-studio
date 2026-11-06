@@ -32,26 +32,26 @@ const inspectorFormProps = { labelWidth: 0 }
 const store = useEditorContext().store()
 const pickerOpen = ref(false)
 
-const fieldVisible = computed(function () {
+const fieldVisible = computed(() => {
   return props.field.showIf?.(props.node.props) ?? true
 })
 
-const binding = computed(function () {
+const binding = computed(() => {
   if (!props.field.binding && !props.field.bindable) {
     return undefined
   }
   return { appendable: false, ...expressionBinding, ...props.field.binding }
 })
 
-const isBound = computed(function () {
+const isBound = computed(() => {
   return binding.value?.isBound(props.node, props.field) ?? false
 })
 
-const currentBindingPath = computed(function () {
+const currentBindingPath = computed(() => {
   return binding.value?.read(props.node, props.field) ?? ''
 })
 
-const bindingHint = computed(function () {
+const bindingHint = computed(() => {
   return (
     binding.value?.formatHint?.(currentBindingPath.value) ??
     currentBindingPath.value
@@ -84,7 +84,7 @@ const boundValue = computed<unknown>({
   },
 })
 
-const contentFieldValue = computed(function () {
+const contentFieldValue = computed(() => {
   return typeof boundValue.value === 'string' ? boundValue.value : ''
 })
 
@@ -97,7 +97,7 @@ const fieldValues = computed<SFormValues>({
   },
 })
 
-const schema = computed(function () {
+const schema = computed(() => {
   return createInspectorSchema(props.field, commit, props.node)
 })
 
@@ -165,7 +165,11 @@ function commit(): void {
       size="md"
       variant="accent"
     >
-      {{ bindingHint }}
+      {{
+        trans('designer.inspectorField.bindingHint', {
+          bindingPath: bindingHint,
+        })
+      }}
     </hint-text>
     <template v-if="binding && !field.stacked" #actions>
       <t-button

@@ -11,13 +11,13 @@ const props = defineProps<{
 }>()
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
-const sizePx = computed(function () {
+const sizePx = computed(() => {
   return Math.max(
     8,
     Math.min(props.node.width, props.node.height) * props.pxPerMm,
   )
 })
-const bgColor = computed(function () {
+const bgColor = computed(() => {
   return String(props.node.props.background ?? 'transparent') || 'transparent'
 })
 
@@ -45,7 +45,7 @@ function render() {
 }
 
 onMounted(render)
-watchEffect(function () {
+watchEffect(() => {
   void props.node.props.value
   void props.node.props.level
   void props.node.props.color

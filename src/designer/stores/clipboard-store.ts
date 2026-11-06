@@ -9,33 +9,30 @@ import { trans } from '@/locales/runtime'
 
 import type { createElementStore } from './element-store'
 import type { createHistoryStore } from './history-store'
-import type { createPageStore } from './page-store'
+import type { createScopeStore } from './scope-store'
 import type { createSelectionStore } from './selection-store'
-import type { createTemplateStore } from './template-store'
 import type { createUiStore } from './ui-store'
 
 export function createClipboardStore(deps: {
   element: Pick<ReturnType<typeof createElementStore>, 'removeSelected'>
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
-  page: Pick<ReturnType<typeof createPageStore>, 'active'>
+  scope: Pick<ReturnType<typeof createScopeStore>, 'active'>
   selection: Pick<
     ReturnType<typeof createSelectionStore>,
     'set' | 'unlockedNodes'
   >
-  template: Pick<ReturnType<typeof createTemplateStore>, 'editingPage'>
   ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
 }) {
   return defineStore('editor-clipboard', ({ action }) => {
     const { unlockedNodes: selectedNodes } = toRefs(deps.selection)
     const toast = deps.ui.toast
     const removeSelection = deps.element.removeSelected
-    const { active: activePage } = toRefs(deps.page)
-    const { editingPage: templateEditingPage } = toRefs(deps.template)
+    const { active: activePage } = toRefs(deps.scope)
     const pushHistory = deps.history.commit
 
     const clipboard = ref<ElementNode[]>([])
 
-    const copySelection = action(function copySelection(): void {
+    const copySelection = action((): void => {
       const nodes = selectedNodes.value
       if (nodes.length === 0) {
         return
@@ -48,17 +45,16 @@ export function createClipboardStore(deps: {
       )
     }, 'copy')
 
-    const cutSelection = action(function cutSelection(): void {
+    const cutSelection = action((): void => {
       copySelection()
       removeSelection()
     }, 'cut')
 
-    const pasteClipboard = action(function pasteClipboard(): void {
+    const pasteClipboard = action((): void => {
       if (clipboard.value.length === 0) {
         return
       }
-      // 粘贴目标容器：模板编辑态指向模板容器，否则为活动页
-      const page = templateEditingPage.value ?? activePage.value
+      const page = activePage.value
       if (!page) {
         return
       }

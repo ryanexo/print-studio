@@ -53,49 +53,49 @@ const selectionStart = ref<null | { col: number; row: number }>(null)
 const selectionEnd = ref<null | { col: number; row: number }>(null)
 const dragColumn = ref<null | number>(null)
 let stopDrag: (() => void) | undefined
-const tableProps = computed(function () {
+const tableProps = computed(() => {
   return normalizeTableProps(model.value) as unknown as TableProps
 })
-const isCustom = computed(function () {
+const isCustom = computed(() => {
   return Boolean(tableProps.value.headerRows?.length)
 })
-const headerRows = computed(function () {
+const headerRows = computed(() => {
   return tableHeaderRows(tableProps.value)
 })
-const headerMap = computed(function () {
+const headerMap = computed(() => {
   return computeMergeMap(
-    tableProps.value.columns.map(function (column) {
+    tableProps.value.columns.map((column) => {
       return { ...column, mergeSame: false }
     }),
     headerRows.value,
     tableProps.value.headerMerges,
   )
 })
-const modeOptions = computed(function () {
+const modeOptions = computed(() => {
   return [
     { label: trans('designer.tableStructure.singleHeader'), value: 'single' },
     { label: trans('designer.tableStructure.customHeader'), value: 'custom' },
   ]
 })
-const columnWidths = computed(function () {
+const columnWidths = computed(() => {
   return resolveColumnWidthsMm(tableProps.value, props.node?.width ?? 120)
 })
-const totalColumnWidth = computed(function () {
+const totalColumnWidth = computed(() => {
   return (
-    columnWidths.value.reduce(function (total, width) {
+    columnWidths.value.reduce((total, width) => {
       return total + width
     }, 0) || 1
   )
 })
-const minimumTableWidth = computed(function () {
+const minimumTableWidth = computed(() => {
   return Math.max(
     280,
-    ...columnWidths.value.map(function (width) {
+    ...columnWidths.value.map((width) => {
       return (80 * totalColumnWidth.value) / width
     }),
   )
 })
-const previewRows = computed(function () {
+const previewRows = computed(() => {
   let resolved = tableProps.value
   if (props.node && props.bindings?.rows) {
     const warnings = new WarningCollector()
@@ -120,13 +120,13 @@ const previewRows = computed(function () {
     },
   ).rows
 })
-const selectedColumnIndex = computed(function () {
+const selectedColumnIndex = computed(() => {
   return Math.min(
     selectedColumn.value,
     Math.max(0, tableProps.value.columns.length - 1),
   )
 })
-const headerSelection = computed(function () {
+const headerSelection = computed(() => {
   if (
     !selectionStart.value ||
     !selectionEnd.value ||
@@ -141,12 +141,12 @@ const headerSelection = computed(function () {
     tableProps.value.headerMerges ?? [],
   )
 })
-const canMergeSelection = computed(function () {
+const canMergeSelection = computed(() => {
   const selection = headerSelection.value
   if (!selection || (selection.colspan === 1 && selection.rowspan === 1)) {
     return false
   }
-  return !(tableProps.value.headerMerges ?? []).some(function (merge) {
+  return !(tableProps.value.headerMerges ?? []).some((merge) => {
     return (
       merge.col === selection.col &&
       merge.row === selection.row &&
@@ -155,7 +155,7 @@ const canMergeSelection = computed(function () {
     )
   })
 })
-const canSplitSelection = computed(function () {
+const canSplitSelection = computed(() => {
   return (tableProps.value.headerMerges ?? []).some(isMergeSelected)
 })
 
@@ -189,14 +189,14 @@ function setHeaderText(row: number, col: number, value: unknown): void {
   }
   headerEdited.value = true
   if (isCustom.value) {
-    const rows = headerRows.value.map(function (entry) {
+    const rows = headerRows.value.map((entry) => {
       return [...entry]
     })
     rows[row][col] = String(value)
     model.value = { ...model.value, headerRows: rows }
     return
   }
-  const columns = tableProps.value.columns.map(function (column, index) {
+  const columns = tableProps.value.columns.map((column, index) => {
     if (index === col) {
       let bind = column.bind
       if (!bind && props.bindings?.rows) {
@@ -318,7 +318,7 @@ function mergeSelection(): void {
   }
   updateProps({
     headerMerges: [
-      ...(tableProps.value.headerMerges ?? []).filter(function (merge) {
+      ...(tableProps.value.headerMerges ?? []).filter((merge) => {
         return !isMergeSelected(merge)
       }),
       { ...headerSelection.value },
@@ -328,11 +328,9 @@ function mergeSelection(): void {
 
 function splitSelection(): void {
   updateProps({
-    headerMerges: (tableProps.value.headerMerges ?? []).filter(
-      function (merge) {
-        return !isMergeSelected(merge)
-      },
-    ),
+    headerMerges: (tableProps.value.headerMerges ?? []).filter((merge) => {
+      return !isMergeSelected(merge)
+    }),
   })
 }
 
@@ -340,7 +338,7 @@ function addHeaderRow(): void {
   updateProps({
     headerRows: [
       ...headerRows.value,
-      tableProps.value.columns.map(function () {
+      tableProps.value.columns.map(() => {
         return ''
       }),
     ],
@@ -354,7 +352,7 @@ function removeHeaderRow(): void {
   }
   const merges = tableProps.value.headerMerges ?? []
   if (
-    merges.some(function (merge) {
+    merges.some((merge) => {
       return rowIndex >= merge.row && rowIndex < merge.row + merge.rowspan
     })
   ) {
@@ -362,13 +360,13 @@ function removeHeaderRow(): void {
     return
   }
   updateProps({
-    headerMerges: merges.map(function (merge) {
+    headerMerges: merges.map((merge) => {
       if (merge.row > rowIndex) {
         return { ...merge, row: merge.row - 1 }
       }
       return merge
     }),
-    headerRows: headerRows.value.filter(function (_, index) {
+    headerRows: headerRows.value.filter((_, index) => {
       return index !== rowIndex
     }),
   })
@@ -398,7 +396,7 @@ function applyColumnOrder(order: number[], inserted = false): boolean {
 function addColumn(): void {
   applyColumnOrder(
     [
-      ...tableProps.value.columns.map(function (_, index) {
+      ...tableProps.value.columns.map((_, index) => {
         return index
       }),
       -1,
@@ -411,17 +409,17 @@ function removeColumn(): void {
   const index = selectedColumnIndex.value
   applyColumnOrder(
     tableProps.value.columns
-      .map(function (_, colIndex) {
+      .map((_, colIndex) => {
         return colIndex
       })
-      .filter(function (colIndex) {
+      .filter((colIndex) => {
         return colIndex !== index
       }),
   )
 }
 
 function moveColumn(from: number, to: number): void {
-  const order = tableProps.value.columns.map(function (_, index) {
+  const order = tableProps.value.columns.map((_, index) => {
     return index
   })
   if (from === to || to < 0 || to >= order.length) {
@@ -452,7 +450,7 @@ function resizeColumn(event: PointerEvent, index: number): void {
   const table = target.closest('table')
   const renderedWidth = table?.getBoundingClientRect().width ?? 0
   const widths = [...columnWidths.value]
-  const widthMm = widths.reduce(function (sum, width) {
+  const widthMm = widths.reduce((sum, width) => {
     return sum + width
   }, 0)
   const columns = tableProps.value.columns
@@ -481,7 +479,7 @@ function resizeColumn(event: PointerEvent, index: number): void {
   })
 }
 
-onBeforeUnmount(function () {
+onBeforeUnmount(() => {
   stopDrag?.()
 })
 </script>

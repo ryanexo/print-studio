@@ -28,23 +28,23 @@ const mergeColumnInputs = ref<string[]>([])
 const mergeFieldInputs = ref<string[]>([])
 const expandedRuleIndex = ref<null | number>(null)
 const pickingMergeRuleIndex = ref<null | number>(null)
-const columns = computed(function () {
+const columns = computed(() => {
   return (props.propsObject.columns as TableColumn[] | undefined) ?? []
 })
-const rowsBinding = computed(function () {
+const rowsBinding = computed(() => {
   return props.bindings?.rows
 })
 
 function syncFromProps(): void {
   mergeRules.value = normalizeTableMergeRules(props.propsObject.mergeRules)
-  mergeColumnInputs.value = mergeRules.value.map(function (rule) {
+  mergeColumnInputs.value = mergeRules.value.map((rule) => {
     return rule.columns
-      .map(function (index) {
+      .map((index) => {
         return index + 1
       })
       .join(',')
   })
-  mergeFieldInputs.value = mergeRules.value.map(function (rule) {
+  mergeFieldInputs.value = mergeRules.value.map((rule) => {
     return (rule.fields ?? []).join(',')
   })
   if (
@@ -88,7 +88,7 @@ function toggleMergeRule(index: number): void {
 
 function ruleSummary(rule: TableMergeRule): string {
   const columnNumbers = rule.columns
-    .map(function (index) {
+    .map((index) => {
       return index + 1
     })
     .join(', ')
@@ -105,7 +105,7 @@ function ruleSummary(rule: TableMergeRule): string {
 function setMergeFields(rule: TableMergeRule, value: unknown): void {
   rule.fields = String(value)
     .split(',')
-    .map(function (entry) {
+    .map((entry) => {
       return entry.trim()
     })
     .filter(Boolean)
@@ -118,13 +118,13 @@ function applyMergeRuleInputs(index: number): void {
   }
   rule.columns = String(mergeColumnInputs.value[index])
     .split(',')
-    .filter(function (entry) {
+    .filter((entry) => {
       return entry.trim() !== ''
     })
-    .map(function (entry) {
+    .map((entry) => {
       return Number(entry.trim()) - 1
     })
-    .filter(function (columnIndex) {
+    .filter((columnIndex) => {
       return (
         Number.isInteger(columnIndex) &&
         columnIndex >= 0 &&

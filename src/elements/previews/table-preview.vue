@@ -17,7 +17,7 @@ const props = defineProps<{
  * 画布预览与打印 HTML 共用 renderTableHtml 输出（所见即所得）：
  * 边框模型、合并单元格、汇总行、三级样式继承只实现一份。
  */
-const html = computed(function () {
+const html = computed(() => {
   const tableProps = normalizeTableProps(
     props.node.props,
   ) as unknown as TableProps

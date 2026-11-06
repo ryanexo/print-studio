@@ -106,7 +106,7 @@ describe('inspector extension contracts', () => {
 
   it('registers a custom control and commits an accessor updating multiple properties', async () => {
     disposers.push(
-      registerInspectorControl('customContract', function (_field, commit) {
+      registerInspectorControl('customContract', (_field, commit) => {
         return { field: 'value', props: { onBlur: commit }, type: 'input' }
       }),
     )
@@ -290,7 +290,7 @@ describe('designer extension lifecycle', () => {
       run,
       title: 'Replacement',
     })
-    disposers.push(function () {
+    disposers.push(() => {
       if (original) {
         ctx.commands.register(original)
       }
@@ -394,7 +394,7 @@ describe('designer extension lifecycle', () => {
       },
     })
     registerSFormComponent('colorField', custom, { override: true })
-    disposers.push(function () {
+    disposers.push(() => {
       if (previous) {
         registerSFormComponent('colorField', previous, { override: true })
       }

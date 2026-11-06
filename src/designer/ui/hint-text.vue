@@ -25,7 +25,7 @@ const SIZE_CLASSES = {
   sm: 'text-[10px] leading-4',
 } as const
 
-const classes = computed(function () {
+const classes = computed(() => {
   return [SIZE_CLASSES[props.size], VARIANT_CLASSES[props.variant]]
 })
 </script>

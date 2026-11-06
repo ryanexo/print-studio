@@ -12,7 +12,7 @@ export function usePopupLayer(
 ) {
   const manager = inject(ZIndexKey, null)
   const visible = ref(Boolean(toValue(options).defaultVisible))
-  const popupVisible = computed(function () {
+  const popupVisible = computed(() => {
     return (
       toValue(controlledVisible) ??
       toValue(options).visible ??
@@ -23,13 +23,13 @@ export function usePopupLayer(
   const overlay = manager
     ? useZIndex(
         popupVisible,
-        function () {
+        () => {
           return { zIndex: toValue(options).zIndex }
         },
         manager,
       )
     : undefined
-  const popupProps = computed<PopupProps>(function () {
+  const popupProps = computed<PopupProps>(() => {
     const result: PopupProps = {
       ...toValue(options),
       ...(overlay ? { zIndex: overlay.zIndex.value } : {}),

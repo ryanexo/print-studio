@@ -15,22 +15,22 @@ const props = defineProps<{
   pxPerMm: number
 }>()
 
-const shape = computed(function () {
+const shape = computed(() => {
   return props.node.props as unknown as ShapeProps
 })
-const inset = computed(function () {
+const inset = computed(() => {
   return insetForStroke(shape.value)
 })
-const fillColor = computed(function () {
+const fillColor = computed(() => {
   return isNoColor(shape.value.fill) ? 'none' : shape.value.fill
 })
-const strokeColor = computed(function () {
+const strokeColor = computed(() => {
   return isNoColor(shape.value.stroke) ? 'none' : shape.value.stroke
 })
-const strokeWidth = computed(function () {
+const strokeWidth = computed(() => {
   return strokeColor.value === 'none' ? 0 : (shape.value.strokeWidth ?? 0)
 })
-const dashCss = computed(function () {
+const dashCss = computed(() => {
   const pattern = dashArrayFor(shape.value.dash)
   return pattern.length === 0 ? undefined : strokeDashCss(shape.value)
 })

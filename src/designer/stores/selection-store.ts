@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, toRefs, watch } from 'vue'
 
 import type { Rect } from '@/core/geometry'
-import type { ElementNode, PageNode } from '@/core/types'
+import type { ElementNode } from '@/core/types'
 
 import {
   findElementContainer,
@@ -12,25 +12,17 @@ import { rotatedAabb, unionRects } from '@/core/geometry'
 
 import type { createDocumentStore } from './document-store'
 import type { createGuideStore } from './guide-store'
-import type { createPageStore } from './page-store'
-import type { createTemplateStore } from './template-store'
+import type { createScopeStore } from './scope-store'
 import type { ElementQueryOptions } from './types'
 
 export function createSelectionStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   guide: Pick<ReturnType<typeof createGuideStore>, 'find'>
-  page: Pick<ReturnType<typeof createPageStore>, 'active' | 'get'>
-  template: Pick<ReturnType<typeof createTemplateStore>, 'editingPage'>
+  scope: Pick<ReturnType<typeof createScopeStore>, 'active'>
 }) {
   return defineStore('editor-selection', ({ action }) => {
     const { data: document } = toRefs(deps.document)
-    const { active: activePage } = toRefs(deps.page)
-    const { editingPage: templateEditingPage } = toRefs(deps.template)
-
-    /** 全选等"当前容器"语义：模板编辑态指向模板容器，否则为活动页 */
-    const activeContainer = computed<PageNode | undefined>(() => {
-      return templateEditingPage.value ?? activePage.value
-    })
+    const { active: activeContainer } = toRefs(deps.scope)
 
     const selectionIds = ref<string[]>([])
 
@@ -49,17 +41,15 @@ export function createSelectionStore(deps: {
 
     const editingId = ref<null | string>(null)
 
-    const setHoverId = action(function setHoverId(id: null | string): void {
+    const setHoverId = action((id: null | string): void => {
       hoverId.value = id
     }, 'setHoverId')
 
-    const setRenamingId = action(function setRenamingId(
-      id: null | string,
-    ): void {
+    const setRenamingId = action((id: null | string): void => {
       renamingId.value = id
     }, 'setRenamingId')
 
-    const setEditingId = action(function setEditingId(id: null | string): void {
+    const setEditingId = action((id: null | string): void => {
       editingId.value = id
     }, 'setEditingId')
 
@@ -119,10 +109,7 @@ export function createSelectionStore(deps: {
       )
     })
 
-    const selectIds = action(function selectIds(
-      ids: string[],
-      additive = false,
-    ): void {
+    const selectIds = action((ids: string[], additive = false): void => {
       if (additive) {
         const set = new Set(selectionIds.value)
         for (const id of ids) {
@@ -142,12 +129,12 @@ export function createSelectionStore(deps: {
       }
     }, 'set')
 
-    const clearSelection = action(function clearSelection(): void {
+    const clearSelection = action((): void => {
       selectionIds.value = []
       selectedGuideId.value = null
     }, 'clear')
 
-    const selectAll = action(function selectAll(): void {
+    const selectAll = action((): void => {
       const page = activeContainer.value
       if (!page) {
         return
@@ -162,9 +149,7 @@ export function createSelectionStore(deps: {
       return id ? deps.guide.find(id) : null
     })
 
-    const selectGuide = action(function selectGuide(
-      guideId: null | string,
-    ): void {
+    const selectGuide = action((guideId: null | string): void => {
       selectedGuideId.value = guideId
       if (guideId) {
         selectionIds.value = []

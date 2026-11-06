@@ -28,16 +28,16 @@ const props = defineProps<{
 
 const store = useEditorContext().store()
 
-const rowsBinding = computed(function () {
+const rowsBinding = computed(() => {
   return props.bindings?.rows
 })
 
-const columns = computed<TableColumn[]>(function () {
+const columns = computed<TableColumn[]>(() => {
   return Array.isArray(props.columns) ? (props.columns as TableColumn[]) : []
 })
 
 /** 用数据源示例数据解析绑定数组：设计阶段即可看到打印数据的样子 */
-const preview = computed(function () {
+const preview = computed(() => {
   const binding = rowsBinding.value
   if (!binding) {
     return null
@@ -64,7 +64,7 @@ function cellValue(item: unknown, index: number, bind?: string): string {
   return value == null ? '' : String(value)
 }
 
-const rowCount = computed(function () {
+const rowCount = computed(() => {
   const binding = rowsBinding.value
   if (!binding) {
     return 0

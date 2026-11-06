@@ -30,7 +30,7 @@ const emit = defineEmits<{
 const model = defineModel<unknown>()
 const layout = useInspectorLayout()
 
-const modeOptions = computed(function () {
+const modeOptions = computed(() => {
   return [
     { label: trans('designer.fieldBorders.modeAllOption'), value: 'all' },
     { label: trans('designer.fieldBorders.modeOuterOption'), value: 'outer' },
@@ -46,7 +46,7 @@ const modeOptions = computed(function () {
   ]
 })
 
-const lineStyleOptions = computed(function () {
+const lineStyleOptions = computed(() => {
   return [
     { label: trans('designer.fieldBorders.solidOption'), value: 'solid' },
     { label: trans('designer.fieldBorders.dashedOption'), value: 'dashed' },
@@ -56,13 +56,13 @@ const lineStyleOptions = computed(function () {
 
 const fallback = defaultTableBorderStyle()
 
-const single = computed<TableBorderStyle>(function () {
+const single = computed<TableBorderStyle>(() => {
   return isPlainObject(model.value)
     ? (model.value as unknown as TableBorderStyle)
     : { ...fallback }
 })
 
-const borders = computed<TableBorders>(function () {
+const borders = computed<TableBorders>(() => {
   if (!isPlainObject(model.value)) {
     return {
       inner: { ...fallback },
@@ -83,7 +83,7 @@ const borders = computed<TableBorders>(function () {
   }
 })
 
-const sideEntries = computed(function () {
+const sideEntries = computed(() => {
   return [
     {
       key: 'top' as const,

@@ -42,23 +42,23 @@ useKeyboardShortcuts(
 )
 
 /** 元素来源容器：模板编辑态指向模板容器，否则为活动页 */
-const sourceContainer = computed(function () {
-  return store.template.editingPage ?? store.page.active
+const sourceContainer = computed(() => {
+  return store.scope.active
 })
 
 /** 标题条右侧的容器名：模板编辑态显示模板名 */
-const sourceContainerName = computed(function () {
+const sourceContainerName = computed(() => {
   return sourceContainer.value?.name ?? ''
 })
 
 /** 图层面板自上而下 = 顶层在前的显示序列 */
-const displayList = computed(function () {
+const displayList = computed(() => {
   const page = sourceContainer.value
   if (!page) {
     return []
   }
   return [...page.elements]
-    .map(function (node) {
+    .map((node) => {
       return {
         group: store.repeatGroup.findByElement(node.id) ?? null,
         node,
@@ -67,17 +67,17 @@ const displayList = computed(function () {
     .reverse()
 })
 
-const singleSelected = computed<ElementNode | null>(function () {
+const singleSelected = computed<ElementNode | null>(() => {
   return store.selection.single
 })
 
 /** 快速不透明度行：仅恰好选中一个元素时可用，无选中 / 多选一律禁用而非隐藏 */
-const quickOpacityEnabled = computed(function () {
+const quickOpacityEnabled = computed(() => {
   return singleSelected.value !== null
 })
 
 /** 禁用时的滑杆占位值（仅用于展示，不写回任何节点） */
-const quickOpacityValue = computed(function () {
+const quickOpacityValue = computed(() => {
   const node = singleSelected.value
   if (!node) {
     return 1
@@ -86,7 +86,7 @@ const quickOpacityValue = computed(function () {
 })
 
 /** 禁用时百分比显示占位符，避免暗示多个元素存在统一值 */
-const quickOpacityText = computed(function () {
+const quickOpacityText = computed(() => {
   const node = singleSelected.value
   if (!node) {
     return '—'
@@ -95,7 +95,7 @@ const quickOpacityText = computed(function () {
 })
 
 /** 元素设置按钮提示：禁用时解释原因而非仅标灰 */
-const elementSettingsTitleKey = computed(function () {
+const elementSettingsTitleKey = computed(() => {
   if (quickOpacityEnabled.value) {
     return 'designer.layersPanel.elementSettingsTitle'
   }
@@ -189,7 +189,7 @@ function dropIndicatorStyle(displayIndex: number): Record<string, string> {
 
 function onDrop(): void {
   const nodeId = dragNodeId.value
-  const page = store.page.active
+  const page = store.scope.active
   if (!nodeId || !page || dragOverIndex.value === null) {
     clearDragState()
     return
@@ -244,7 +244,7 @@ function execute(id: string, ...args: unknown[]): void {
 
 watch(
   renamingId,
-  function (id) {
+  (id) => {
     renameText.value = id ? (store.element.get(id)?.name ?? '') : ''
   },
   { flush: 'sync' },

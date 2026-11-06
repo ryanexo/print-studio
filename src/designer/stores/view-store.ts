@@ -2,7 +2,6 @@ import { defineStore } from 'pinia'
 import { computed, reactive, ref, toRefs } from 'vue'
 
 import type { Point, Rect } from '@/core/geometry'
-import type { PageNode } from '@/core/types'
 import type { CanvasBackgroundId } from '@/designer/ui/canvas-background'
 
 import { unionRects } from '@/core/geometry'
@@ -13,21 +12,21 @@ import {
   isCanvasBackgroundId,
 } from '@/designer/ui/canvas-background'
 
-import type { createDocumentStore } from './document-store'
+import type { createScopeStore } from './scope-store'
 import type { createSelectionStore } from './selection-store'
-import type { createTemplateStore } from './template-store'
 import type { PageLayoutMode } from './types'
 
 import { PAGE_GAP_MM, STAGE_MARGIN_MM } from './types'
 
 export function createViewStore(deps: {
-  document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
+  scope: Pick<
+    ReturnType<typeof createScopeStore>,
+    'layoutMode' | 'pageGap' | 'pages'
+  >
   selection: Pick<ReturnType<typeof createSelectionStore>, 'setEditingId'>
-  template: Pick<ReturnType<typeof createTemplateStore>, 'editingPage'>
 }) {
   return defineStore('editor-view', () => {
-    const { data: document } = toRefs(deps.document)
-    const { editingPage: templateEditingPage } = toRefs(deps.template)
+    const { layoutMode, pageGap, pages: scopePages } = toRefs(deps.scope)
 
     const zoom = ref(1)
 
@@ -155,8 +154,8 @@ export function createViewStore(deps: {
     const pxPerMm = computed(() => (96 / 25.4) * zoom.value)
 
     const pageLayouts = computed(() => {
-      const pages = document.value.pages
-      const mode = settings.pageLayoutMode
+      const pages = scopePages.value
+      const mode = layoutMode.value ?? settings.pageLayoutMode
       const maxWidth = Math.max(...pages.map((page) => page.width), 1)
       const maxHeight = Math.max(...pages.map((page) => page.height), 1)
 
@@ -169,7 +168,7 @@ export function createViewStore(deps: {
             x,
             y: STAGE_MARGIN_MM + (maxHeight - page.height) / 2,
           }
-          x += page.width + PAGE_GAP_MM
+          x += page.width + (pageGap.value ?? PAGE_GAP_MM)
           return layout
         })
       }
@@ -213,30 +212,9 @@ export function createViewStore(deps: {
       )
     })
 
-    /**
-     * 模板编辑画布布局：单个模板容器置于舞台边距处（与画布渲染一致），
-     * 供 getLayout 兜底——画布交互（创建 / 移动 / 框选等）按布局换算毫米坐标。
-     */
-    const templateEditingLayout = computed<null | {
-      page: PageNode
-      x: number
-      y: number
-    }>(() => {
-      const page = templateEditingPage.value
-      if (!page) {
-        return null
-      }
-      return { page, x: STAGE_MARGIN_MM, y: STAGE_MARGIN_MM }
-    })
-
     const getLayout = computed(() => {
       return function getLayout(pageId: string) {
-        return (
-          layoutByPageId.value.get(pageId) ??
-          (templateEditingLayout.value?.page.id === pageId
-            ? templateEditingLayout.value
-            : undefined)
-        )
+        return layoutByPageId.value.get(pageId)
       }
     })
 
@@ -317,7 +295,6 @@ export function createViewStore(deps: {
       setZoom,
       snapLines,
       spacePanning,
-      templateEditingLayout,
       updateSettings,
       viewportSize,
       zoom,

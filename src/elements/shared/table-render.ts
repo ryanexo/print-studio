@@ -65,23 +65,30 @@ function resolveCellStyle(
       (isHeader ? props.headerAlign || column.align : column.align),
     background:
       override?.background ??
-      (isHeader ? props.headerBackground : column.background ?? ''),
-    bold: override?.bold ??
-      (isHeader ? props.headerBold ?? column.bold ?? true : column.bold ?? false),
+      (isHeader ? props.headerBackground : (column.background ?? '')),
+    bold:
+      override?.bold ??
+      (isHeader
+        ? (props.headerBold ?? column.bold ?? true)
+        : (column.bold ?? false)),
     color:
       override?.color ??
-      (isHeader ? props.headerColor : column.color ?? props.color),
+      (isHeader ? props.headerColor : (column.color ?? props.color)),
     fontFamily: isHeader
-      ? props.headerFontFamily ?? props.fontFamily
+      ? (props.headerFontFamily ?? props.fontFamily)
       : props.fontFamily,
     fontSizePt: isHeader
-      ? props.headerFontSize ?? props.fontSize
-      : column.fontSize ?? props.fontSize,
-    paddingMm: isHeader ? props.headerPaddingMm ?? props.padding : props.padding,
+      ? (props.headerFontSize ?? props.fontSize)
+      : (column.fontSize ?? props.fontSize),
+    paddingMm: isHeader
+      ? (props.headerPaddingMm ?? props.padding)
+      : props.padding,
     vAlign:
       override?.vAlign ??
-      (isHeader ? props.headerVAlign ?? 'middle' : column.vAlign ?? 'middle'),
-    wrap: isHeader ? props.headerWrap ?? true : column.wrap ?? true,
+      (isHeader
+        ? (props.headerVAlign ?? 'middle')
+        : (column.vAlign ?? 'middle')),
+    wrap: isHeader ? (props.headerWrap ?? true) : (column.wrap ?? true),
   }
 }
 
@@ -159,7 +166,7 @@ export function renderTableHtml(
     layout.widthMm > 0 ? layout.widthMm : Math.max(0.1, options.elementWidthMm)
 
   const colgroup = `<colgroup>${layout.colWidthsMm
-    .map(function (width) {
+    .map((width) => {
       return `<col style="width:${((width / totalWidthMm) * 100).toFixed(3)}%" />`
     })
     .join('')}</colgroup>`
@@ -171,13 +178,15 @@ export function renderTableHtml(
   for (const row of layout.rows) {
     if (row.kind !== currentKind) {
       if (currentKind !== null) {
-        sections.push(`<${sectionTag(currentKind)}>${rowsHtml}</${sectionTag(currentKind)}>`)
+        sections.push(
+          `<${sectionTag(currentKind)}>${rowsHtml}</${sectionTag(currentKind)}>`,
+        )
       }
       currentKind = row.kind
       rowsHtml = ''
     }
     const cells = row.cells
-      .map(function (cell) {
+      .map((cell) => {
         const style = cellStyleCss(props, cell, pxPerMm)
         const span =
           (cell.colSpan > 1 ? ` colspan="${cell.colSpan}"` : '') +
@@ -189,15 +198,18 @@ export function renderTableHtml(
     rowsHtml += `<tr style="height:${(row.heightMm * pxPerMm).toFixed(3)}px">${cells}</tr>`
   }
   if (currentKind !== null) {
-    sections.push(`<${sectionTag(currentKind)}>${rowsHtml}</${sectionTag(currentKind)}>`)
+    sections.push(
+      `<${sectionTag(currentKind)}>${rowsHtml}</${sectionTag(currentKind)}>`,
+    )
   }
 
   const tableStyle: Record<string, string> = {
     borderCollapse: 'collapse',
     // fixed 压缩模式撑满定界框；auto 模式按自然行高
-    height: props.heightMode === 'fixed'
-      ? `calc(100% - ${(resolveTableBorderHeightMm(props) * pxPerMm).toFixed(3)}px)`
-      : 'auto',
+    height:
+      props.heightMode === 'fixed'
+        ? `calc(100% - ${(resolveTableBorderHeightMm(props) * pxPerMm).toFixed(3)}px)`
+        : 'auto',
     tableLayout: 'fixed',
     width: '100%',
   }

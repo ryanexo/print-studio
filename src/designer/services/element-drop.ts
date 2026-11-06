@@ -8,7 +8,7 @@ export async function importElementFile(
   page: PageNode,
   point: Point,
 ): Promise<void> {
-  const definition = ctx.elements.list().find(function (candidate) {
+  const definition = ctx.elements.list().find((candidate) => {
     return candidate.fileDrop?.accepts(file)
   })
   if (!definition?.fileDrop) {
