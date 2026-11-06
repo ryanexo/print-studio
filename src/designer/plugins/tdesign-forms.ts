@@ -7,6 +7,9 @@ import type { DeclareSFormComponent } from '@/components/s-form/types'
  *
  * - colorField：行内取色（复用 inspector 的 field-color）
  * - collectionPicker：循环区块的集合绑定入口
+ * - tableField：表格元素结构化编辑（列定义 / 默认数据 / 汇总配置）
+ * - tableBordersField：表格边框组合编辑（模式 + 外框/内线/四边独立）
+ * - tableDataPreview：表格数据预览（只读）
  *
  * 卸载时注销注册项，保证插件可 dispose / 热替换。
  */
@@ -19,7 +22,9 @@ import {
 } from '@/components/s-form'
 import FieldBoolean from '@/designer/components/fields/field-boolean.vue'
 import FieldColor from '@/designer/components/fields/field-color.vue'
+import FieldDataPreview from '@/designer/components/fields/field-data-preview.vue'
 import FieldImage from '@/designer/components/fields/field-image.vue'
+import FieldTableBorders from '@/designer/components/fields/field-table-borders.vue'
 import CollectionPickerField from '@/designer/components/forms/collection-picker-field.vue'
 import { registerInspectorControl } from '@/designer/components/forms/inspector-schema'
 import TableInspectorControl from '@/designer/components/forms/table-inspector-control.vue'
@@ -30,6 +35,8 @@ declare module '@/components/s-form/types' {
   interface SFormComponentRegistry {
     booleanField: typeof FieldBoolean
     imageField: typeof FieldImage
+    tableBordersField: typeof FieldTableBorders
+    tableDataPreview: typeof FieldDataPreview
     tableField: typeof TableInspectorControl
   }
   interface SFormComponentRegistry extends DeclareSFormComponent<
@@ -54,6 +61,8 @@ export const tdesignFormsPlugin: DesignerPlugin = {
       ['colorField', FieldColor],
       ['collectionPicker', CollectionPickerField],
       ['tableField', TableInspectorControl],
+      ['tableBordersField', FieldTableBorders],
+      ['tableDataPreview', FieldDataPreview],
     ]
     const disposers = components.map(function ([type, component]) {
       const previous = getSFormComponent(type)
@@ -80,6 +89,28 @@ export const tdesignFormsPlugin: DesignerPlugin = {
             onCommit: commit,
           },
           type: 'tableField',
+        }
+      }),
+      registerInspectorControl('tableBorders', function (field, commit) {
+        return {
+          field: 'value',
+          props: {
+            ...field.controlProps,
+            onCommit: commit,
+          },
+          type: 'tableBordersField',
+        }
+      }),
+      registerInspectorControl('tableDataPreview', function (field, _commit, node) {
+        return {
+          field: 'value',
+          props: {
+            ...field.controlProps,
+            // 数据预览只读：示例数据按 bindings.rows 解析，列按 bind 展示
+            bindings: node.bindings ?? {},
+            columns: node.props.columns,
+          },
+          type: 'tableDataPreview',
         }
       }),
     )

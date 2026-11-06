@@ -6,6 +6,7 @@ import type { ElementNode, InspectorSection } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { provideInspectorLayout } from '@/designer/context/inspector-layout'
 import { useElementDefinition } from '@/designer/context/use-element-definition'
 import { trans } from '@/locales/runtime'
 
@@ -17,13 +18,19 @@ import Icon from '../../ui/icon.vue'
  * 元素弹窗设置：与右侧属性面板共用同一套 Schema 字段组件，
  * 面向喜欢在独立窗口集中调整单个元素属性 / 样式的场景。
  * 编辑直接写回选中节点（与侧栏一致），每项改动提交一条历史记录。
- * 区块声明 tab 时按 tab 分组为多页设置（数据驱动，无元素类型分支）。
+ * 区块声明 tab 时 tab 提升为顶层归类，名称 / 变换收入基础页（数据驱动，无元素类型分支）。
  */
 import DesignerForm from '../forms/designer-form.vue'
 import InspectorFieldPanel from '../panels/inspector-field.vue'
 import { transformFieldsFor } from '../panels/transform-fields'
 
+/** 基础 tab 的内部取值：区别于区块 tab 标题，避免同名冲突 */
+const BASIC_TAB_VALUE = '__basic__'
+
 const store = useEditorContext().store()
+
+// 弹窗为宽容器：复合属性控件（如表格）据此切换宽版布局
+provideInspectorLayout('wide')
 
 const node = computed<ElementNode | null>(function () {
   if (store.ui.activeDialog.name !== 'element') {
@@ -94,6 +101,14 @@ const flatSections = computed<InspectorSection[]>(function () {
   })
 })
 
+/** 声明 tab 后内容按页归类，放大弹窗避免拥挤；无 tab 时维持紧凑尺寸 */
+const dialogSize = computed(function () {
+  if (tabGroups.value.length === 0) {
+    return { height: 560, width: 460 }
+  }
+  return { height: 640, width: 720 }
+})
+
 // 选中元素被删除 / 取消选择时自动关闭，避免悬空编辑
 watch(
   function () {
@@ -116,8 +131,8 @@ watch(node, function (value) {
   <base-dialog
     :visible="store.ui.activeDialog.name === 'element' && !!node"
     :title="node?.name ?? trans('designer.elementDialog.defaultTitle')"
-    :width="460"
-    :height="560"
+    :width="dialogSize.width"
+    :height="dialogSize.height"
     :body-padding="false"
     :cancel-btn="null"
     :confirm-btn="trans('designer.elementDialog.closeButton')"
@@ -139,33 +154,93 @@ watch(node, function (value) {
 
     <!-- 内容区：与侧栏同一套 Schema 驱动字段，修改即时写回文档 -->
     <div v-if="node" class="flex min-h-0 flex-1 flex-col">
-      <div class="shrink-0 px-3 pb-2 pt-2">
-        <designer-form v-model="nameValues" :schema="nameSchema" />
-      </div>
+      <!-- 无 tab 声明：名称 / 变换 / 区块平铺，维持紧凑布局 -->
+      <template v-if="tabGroups.length === 0">
+        <div class="shrink-0 px-3 pb-2 pt-2">
+          <designer-form v-model="nameValues" :schema="nameSchema" />
+        </div>
 
-      <form-block
-        class="shrink-0"
-        :title="trans('designer.elementDialog.transformSection')"
-      >
-        <inspector-field-panel
-          v-for="field in transformFields"
-          :key="field.key"
-          :field="field"
-          :node="node"
-          @commit="store.history.commit()"
-        />
-        <hint-text
-          class="mt-1"
-          :text="trans('designer.elementDialog.dimensionsHint')"
-        />
-      </form-block>
+        <form-block
+          class="shrink-0"
+          :title="trans('designer.elementDialog.transformSection')"
+        >
+          <inspector-field-panel
+            v-for="field in transformFields"
+            :key="field.key"
+            :field="field"
+            :node="node"
+            @commit="store.history.commit()"
+          />
+          <hint-text
+            class="mt-1"
+            :text="trans('designer.elementDialog.dimensionsHint')"
+          />
+        </form-block>
 
-      <!-- 区块声明了 tab：按 tab 分组的多页设置，各页独立滚动；默认落在第一个 tab -->
+        <div
+          v-if="flatSections.length > 0"
+          class="min-h-0 flex-1 overflow-y-auto"
+        >
+          <form-block
+            v-for="section in flatSections"
+            :key="section.title"
+            :title="section.title"
+          >
+            <inspector-field-panel
+              v-for="field in section.fields"
+              :key="field.key"
+              :field="field"
+              :node="node"
+              @commit="store.history.commit()"
+            />
+          </form-block>
+        </div>
+      </template>
+
+      <!-- 区块声明了 tab：tab 作为顶层归类，名称 / 变换 / 未归 tab 区块收入基础页 -->
       <dialog-tabs
-        v-if="tabGroups.length > 0"
+        v-else
         class="min-h-0 flex-1"
-        :default-value="tabGroups[0]?.name"
+        :default-value="BASIC_TAB_VALUE"
       >
+        <t-tab-panel
+          :value="BASIC_TAB_VALUE"
+          :label="trans('designer.elementDialog.basicTab')"
+        >
+          <div class="h-full overflow-y-auto">
+            <div class="px-3 pb-2 pt-2">
+              <designer-form v-model="nameValues" :schema="nameSchema" />
+            </div>
+            <form-block
+              :title="trans('designer.elementDialog.transformSection')"
+            >
+              <inspector-field-panel
+                v-for="field in transformFields"
+                :key="field.key"
+                :field="field"
+                :node="node"
+                @commit="store.history.commit()"
+              />
+              <hint-text
+                class="mt-1"
+                :text="trans('designer.elementDialog.dimensionsHint')"
+              />
+            </form-block>
+            <form-block
+              v-for="section in flatSections"
+              :key="section.title"
+              :title="section.title"
+            >
+              <inspector-field-panel
+                v-for="field in section.fields"
+                :key="field.key"
+                :field="field"
+                :node="node"
+                @commit="store.history.commit()"
+              />
+            </form-block>
+          </div>
+        </t-tab-panel>
         <t-tab-panel
           v-for="group in tabGroups"
           :key="group.name"
@@ -185,26 +260,6 @@ watch(node, function (value) {
           </div>
         </t-tab-panel>
       </dialog-tabs>
-
-      <!-- 未声明 tab：维持平铺区块（sticky 分组头） -->
-      <div
-        v-if="flatSections.length > 0"
-        class="min-h-0 flex-1 overflow-y-auto"
-      >
-        <form-block
-          v-for="section in flatSections"
-          :key="section.title"
-          :title="section.title"
-        >
-          <inspector-field-panel
-            v-for="field in section.fields"
-            :key="field.key"
-            :field="field"
-            :node="node"
-            @commit="store.history.commit()"
-          />
-        </form-block>
-      </div>
     </div>
   </base-dialog>
 </template>

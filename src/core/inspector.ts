@@ -1,12 +1,59 @@
 import type { ElementNode, InspectorBinding, InspectorField } from './types'
 
-import { containsExpression } from './data-context'
+import { containsExpression, isPlainObject } from './data-context'
 
 export function readInspectorValue(
   node: ElementNode,
   field: InspectorField,
 ): unknown {
-  return field.value ? field.value.get(node) : node.props[field.key]
+  return field.value ? field.value.get(node) : getPropsPath(node.props, field.key)
+}
+
+/* ------------------------------------------------------------------ */
+/* 点路径属性读写：字段 key 支持 'a.b' 形式访问嵌套 props（如 pagination.crossPage） */
+/* ------------------------------------------------------------------ */
+
+export function getPropsPath(
+  props: Record<string, unknown>,
+  key: string,
+): unknown {
+  if (!key.includes('.')) {
+    return props[key]
+  }
+  let current: unknown = props
+  for (const segment of key.split('.')) {
+    if (!isPlainObject(current)) {
+      return undefined
+    }
+    current = current[segment]
+  }
+  return current
+}
+
+/**
+ * 点路径写入：返回以首段键为根的更新补丁（供 updateProps 浅合并使用），
+ * 中间层级不存在时自动补齐对象框架。
+ */
+export function writePropsPatch(
+  props: Record<string, unknown>,
+  key: string,
+  value: unknown,
+): Record<string, unknown> {
+  if (!key.includes('.')) {
+    return { [key]: value }
+  }
+  const segments = key.split('.')
+  const rootKey = segments[0]
+  const root = isPlainObject(props[rootKey]) ? { ...props[rootKey] } : {}
+  let current = root
+  for (let i = 1; i < segments.length - 1; i++) {
+    const segment = segments[i]
+    const next = isPlainObject(current[segment]) ? { ...current[segment] } : {}
+    current[segment] = next
+    current = next
+  }
+  current[segments[segments.length - 1]] = value
+  return { [rootKey]: root }
 }
 
 export const expressionBinding: Required<
@@ -31,23 +78,30 @@ export const expressionBinding: Required<
     if (field.value) {
       return field.value.set(node, value)
     }
-    return { props: { ...node.props, [field.key]: value } }
+    return { props: { ...node.props, ...writePropsPatch(node.props, field.key, value) } }
   },
 }
 
+/**
+ * 属性绑定策略：读写 node.bindings 中的路径。
+ * bindingKey 缺省取 field.key；当绑定目标与字段 key 不一致时显式指定
+ * （如表格「列定义」字段绑定的实际是 bindings.rows）。
+ */
 export function propertyBinding(
   mode: 'collection' | 'field',
+  bindingKey?: string,
 ): InspectorBinding {
   return {
     isBound(node, field) {
-      return Boolean(node.bindings?.[field.key])
+      return Boolean(node.bindings?.[bindingKey ?? field.key])
     },
     mode,
     read(node, field) {
-      return node.bindings?.[field.key] ?? ''
+      return node.bindings?.[bindingKey ?? field.key] ?? ''
     },
     write(node, field, path) {
-      return { bindings: { ...node.bindings, [field.key]: path } }
+      const key = bindingKey ?? field.key
+      return { bindings: { ...node.bindings, [key]: path } }
     },
   }
 }

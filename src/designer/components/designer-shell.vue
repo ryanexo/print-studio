@@ -16,6 +16,7 @@ import { trans } from '@/locales/runtime'
 import MenuBar from './bars/menu-bar.vue'
 import OptionsBar from './bars/options-bar.vue'
 import ToolBar from './bars/tool-bar.vue'
+import ApplyTemplateDialog from './dialogs/apply-template-dialog.vue'
 import CanvasColorDialog from './dialogs/canvas-color-dialog.vue'
 import DataSourceDialog from './dialogs/data-source-dialog.vue'
 import ElementDialog from './dialogs/element-dialog.vue'
@@ -23,16 +24,14 @@ import GuideDialog from './dialogs/guide-dialog.vue'
 import PageDialog from './dialogs/page-dialog.vue'
 import PreviewDialog from './dialogs/preview-dialog.vue'
 import RepeatDialog from './dialogs/repeat-dialog.vue'
-import ControlPanel from './panels/control-panel.vue'
 import InfoBar from './panels/info-bar.vue'
-import LayersPanel from './panels/layers-panel.vue'
+import PanelDock from './panels/panel-dock.vue'
 import CanvasStage from './stage/canvas-stage.vue'
 import ContextMenu from './ui/context-menu.vue'
 import FallbackBlock from './ui/fallback-block.vue'
 import ToastHost from './ui/toast-host.vue'
 
 const ctx = useEditorContext()
-const store = ctx.store()
 const { commands, errors } = ctx
 useCommandShortcuts(ctx)
 
@@ -42,24 +41,6 @@ function execute(id: string, ...args: unknown[]): void {
 
 function fitToViewport(): void {
   execute('view.zoomFit')
-}
-
-/* ---------------- 右侧面板宽度拖拽 ---------------- */
-
-function onPanelResizeDown(event: PointerEvent): void {
-  event.preventDefault()
-  const startClientX = event.clientX
-  const startWidth = store.ui.rightPanelWidth
-
-  function onMove(moveEvent: PointerEvent) {
-    store.ui.setRightPanelWidth(startWidth + (startClientX - moveEvent.clientX))
-  }
-  function onUp() {
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
-  }
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', onUp)
 }
 
 /* ---------------- 顶部菜单（由命令注册表驱动，扩展注册命令即自动入菜单） ---------------- */
@@ -137,37 +118,7 @@ onMounted(function () {
           </template>
         </error-boundary>
       </div>
-      <div
-        class="relative flex shrink-0 flex-col"
-        :style="{ width: `${store.ui.rightPanelWidth}px` }"
-      >
-        <!-- 面板边界：属性 / 图层面板崩溃只降级面板列，可重试恢复 -->
-        <error-boundary :runtime="errors">
-          <div class="flex min-h-0 flex-1 flex-col">
-            <control-panel class="min-h-0 flex-1" />
-            <layers-panel />
-          </div>
-          <template #fallback="{ error, reset }">
-            <fallback-block
-              :detail="describeError(error)"
-              class="min-h-0 flex-1"
-              :title="trans('designer.designerShell.panelRenderFailed')"
-              @retry="reset"
-            />
-          </template>
-        </error-boundary>
-        <!-- 面板宽度拖拽手柄：拖动调宽，双击复位 -->
-        <div
-          class="group absolute inset-y-0 left-0 z-panel-handle flex w-1.5 cursor-col-resize items-center justify-center"
-          :title="trans('designer.designerShell.resizePanelTitle')"
-          @pointerdown="onPanelResizeDown"
-          @dblclick="store.ui.setRightPanelWidth(264)"
-        >
-          <div
-            class="h-full w-px bg-transparent transition-colors group-hover:bg-accent/70"
-          ></div>
-        </div>
-      </div>
+      <panel-dock />
     </div>
 
     <info-bar @fit="fitToViewport" />
@@ -176,6 +127,7 @@ onMounted(function () {
     <toast-host />
     <preview-dialog />
     <page-dialog />
+    <apply-template-dialog />
     <data-source-dialog />
     <repeat-dialog />
     <element-dialog />

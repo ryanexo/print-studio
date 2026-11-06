@@ -2,23 +2,35 @@ import { defineStore } from 'pinia'
 import { computed, ref, toRefs, watch } from 'vue'
 
 import type { Rect } from '@/core/geometry'
-import type { ElementNode } from '@/core/types'
+import type { ElementNode, PageNode } from '@/core/types'
 
+import {
+  findElementContainer,
+  iterateElementContainers,
+} from '@/core/document-model'
 import { rotatedAabb, unionRects } from '@/core/geometry'
 
 import type { createDocumentStore } from './document-store'
 import type { createGuideStore } from './guide-store'
 import type { createPageStore } from './page-store'
+import type { createTemplateStore } from './template-store'
 import type { ElementQueryOptions } from './types'
 
 export function createSelectionStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   guide: Pick<ReturnType<typeof createGuideStore>, 'find'>
   page: Pick<ReturnType<typeof createPageStore>, 'active' | 'get'>
+  template: Pick<ReturnType<typeof createTemplateStore>, 'editingPage'>
 }) {
   return defineStore('editor-selection', ({ action }) => {
     const { data: document } = toRefs(deps.document)
     const { active: activePage } = toRefs(deps.page)
+    const { editingPage: templateEditingPage } = toRefs(deps.template)
+
+    /** 全选等"当前容器"语义：模板编辑态指向模板容器，否则为活动页 */
+    const activeContainer = computed<PageNode | undefined>(() => {
+      return templateEditingPage.value ?? activePage.value
+    })
 
     const selectionIds = ref<string[]>([])
 
@@ -53,7 +65,7 @@ export function createSelectionStore(deps: {
 
     const selectedNodes = computed<ElementNode[]>(() => {
       const nodes: ElementNode[] = []
-      for (const page of document.value.pages) {
+      for (const page of iterateElementContainers(document.value)) {
         for (const node of page.elements) {
           if (has.value(node.id)) {
             nodes.push(node)
@@ -79,7 +91,8 @@ export function createSelectionStore(deps: {
         pageId: string,
         options: ElementQueryOptions = {},
       ): ElementNode[] {
-        const nodes = deps.page.get(pageId)?.elements ?? []
+        const nodes =
+          findElementContainer(document.value, pageId)?.elements ?? []
         return nodes.filter((node) => {
           return (
             has.value(node.id) &&
@@ -135,7 +148,7 @@ export function createSelectionStore(deps: {
     }, 'clear')
 
     const selectAll = action(function selectAll(): void {
-      const page = activePage.value
+      const page = activeContainer.value
       if (!page) {
         return
       }

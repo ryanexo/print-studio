@@ -1,0 +1,330 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+import type { TableBorders, TableBorderStyle } from '@/elements/shared/table-style'
+
+import { isPlainObject } from '@/core/data-context'
+import { defaultTableBorderStyle } from '@/elements/shared/table-style'
+import { trans } from '@/locales/runtime'
+
+import FieldColor from './field-color.vue'
+
+/**
+ * 表格边框组合控件：full 模式编辑整个 TableBorders（模式 + 外框 + 内线 +
+ * 四边独立覆盖）；sideMode 模式编辑单个 TableBorderStyle（如表头底部边框）。
+ */
+defineProps<{
+  /** 单边模式：只编辑一个 TableBorderStyle 对象 */
+  sideMode?: string
+}>()
+
+const emit = defineEmits<{
+  commit: []
+}>()
+
+const model = defineModel<unknown>()
+
+const modeOptions = computed(function () {
+  return [
+    { label: trans('designer.fieldBorders.modeAllOption'), value: 'all' },
+    { label: trans('designer.fieldBorders.modeOuterOption'), value: 'outer' },
+    {
+      label: trans('designer.fieldBorders.modeHorizontalOption'),
+      value: 'horizontal',
+    },
+    {
+      label: trans('designer.fieldBorders.modeVerticalOption'),
+      value: 'vertical',
+    },
+    { label: trans('designer.fieldBorders.modeNoneOption'), value: 'none' },
+  ]
+})
+
+const lineStyleOptions = computed(function () {
+  return [
+    { label: trans('designer.fieldBorders.solidOption'), value: 'solid' },
+    { label: trans('designer.fieldBorders.dashedOption'), value: 'dashed' },
+    { label: trans('designer.fieldBorders.dottedOption'), value: 'dotted' },
+  ]
+})
+
+const fallback = defaultTableBorderStyle()
+
+const single = computed<TableBorderStyle>(function () {
+  return isPlainObject(model.value)
+    ? (model.value as unknown as TableBorderStyle)
+    : { ...fallback }
+})
+
+const borders = computed<TableBorders>(function () {
+  if (!isPlainObject(model.value)) {
+    return {
+      inner: { ...fallback },
+      mode: 'all',
+      outer: { ...fallback },
+    }
+  }
+  const raw = model.value as unknown as Partial<TableBorders>
+  return {
+    bottom: raw.bottom ? { ...raw.bottom } : undefined,
+    headerBottom: raw.headerBottom ? { ...raw.headerBottom } : undefined,
+    inner: raw.inner ?? { ...fallback },
+    left: raw.left ? { ...raw.left } : undefined,
+    mode: raw.mode ?? 'all',
+    outer: raw.outer ?? { ...fallback },
+    right: raw.right ? { ...raw.right } : undefined,
+    top: raw.top ? { ...raw.top } : undefined,
+  }
+})
+
+const sideEntries = computed(function () {
+  return [
+    { key: 'top' as const, label: trans('elements.tableElement.topAlignOption') },
+    {
+      key: 'bottom' as const,
+      label: trans('elements.tableElement.bottomAlignOption'),
+    },
+    { key: 'left' as const, label: trans('designer.fieldTable.leftAlignOption') },
+    {
+      key: 'right' as const,
+      label: trans('designer.fieldTable.rightAlignOption'),
+    },
+  ]
+})
+
+function commitModel(value: unknown): void {
+  model.value = value
+  emit('commit')
+}
+
+function updateSingle(patch: Partial<TableBorderStyle>): void {
+  commitModel({ ...single.value, ...patch })
+}
+
+function updateBorders(patch: Partial<TableBorders>): void {
+  commitModel({ ...borders.value, ...patch })
+}
+
+function updateSide(key: 'bottom' | 'left' | 'right' | 'top', patch: Partial<TableBorderStyle>): void {
+  const current = borders.value[key] ?? borders.value.outer
+  commitModel({ ...borders.value, [key]: { ...current, ...patch } })
+}
+</script>
+
+<template>
+  <!-- 单边模式（如表头底部边框）：仅 颜色 / 粗细 / 线型 -->
+  <div v-if="sideMode" class="field-borders field-borders--single">
+    <div class="field-borders__row">
+      <span class="field-borders__label">{{
+        trans('designer.fieldBorders.colorTitle')
+      }}</span>
+      <field-color
+        :model-value="single.color"
+        allow-none
+        @update:model-value="updateSingle({ color: String($event) })"
+        @commit="emit('commit')"
+      />
+    </div>
+    <div class="field-borders__row">
+      <span class="field-borders__label">{{
+        trans('designer.fieldBorders.widthTitle')
+      }}</span>
+      <t-input-number
+        :model-value="single.width"
+        theme="normal"
+        :min="0.05"
+        :max="3"
+        :step="0.05"
+        :suffix="trans('elements.tableElement.distanceUnit')"
+        @update:model-value="updateSingle({ width: Number($event) || 0.2 })"
+        @blur="emit('commit')"
+      />
+    </div>
+    <div class="field-borders__row">
+      <span class="field-borders__label">{{
+        trans('designer.fieldBorders.styleTitle')
+      }}</span>
+      <t-select
+        :model-value="single.style"
+        :options="lineStyleOptions"
+        @update:model-value="updateSingle({ style: String($event) as TableBorderStyle['style'] })"
+        @change="emit('commit')"
+      />
+    </div>
+  </div>
+
+  <!-- 完整模式：模式 + 外框 + 内线 + 四边独立 -->
+  <div v-else class="field-borders">
+    <div class="field-borders__row">
+      <span class="field-borders__label">{{
+        trans('designer.fieldBorders.modeTitle')
+      }}</span>
+      <t-select
+        :model-value="borders.mode"
+        :options="modeOptions"
+        @update:model-value="updateBorders({ mode: String($event) as TableBorders['mode'] })"
+        @change="emit('commit')"
+      />
+    </div>
+    <div class="field-borders__group">
+      <span class="field-borders__heading">{{
+        trans('designer.fieldBorders.outerSection')
+      }}</span>
+      <div class="field-borders__row">
+        <span class="field-borders__label">{{
+          trans('designer.fieldBorders.colorTitle')
+        }}</span>
+        <field-color
+          :model-value="borders.outer.color"
+          @update:model-value="updateBorders({ outer: { ...borders.outer, color: String($event) } })"
+          @commit="emit('commit')"
+        />
+      </div>
+      <div class="field-borders__row">
+        <span class="field-borders__label">{{
+          trans('designer.fieldBorders.widthTitle')
+        }}</span>
+        <t-input-number
+          :model-value="borders.outer.width"
+          theme="normal"
+          :min="0.05"
+          :max="3"
+          :step="0.05"
+          :suffix="trans('elements.tableElement.distanceUnit')"
+          @update:model-value="updateBorders({ outer: { ...borders.outer, width: Number($event) || 0.2 } })"
+          @blur="emit('commit')"
+        />
+      </div>
+      <div class="field-borders__row">
+        <span class="field-borders__label">{{
+          trans('designer.fieldBorders.styleTitle')
+        }}</span>
+        <t-select
+          :model-value="borders.outer.style"
+          :options="lineStyleOptions"
+          @update:model-value="updateBorders({ outer: { ...borders.outer, style: String($event) as TableBorderStyle['style'] } })"
+          @change="emit('commit')"
+        />
+      </div>
+    </div>
+    <div class="field-borders__group">
+      <span class="field-borders__heading">{{
+        trans('designer.fieldBorders.innerSection')
+      }}</span>
+      <div class="field-borders__row">
+        <span class="field-borders__label">{{
+          trans('designer.fieldBorders.colorTitle')
+        }}</span>
+        <field-color
+          :model-value="borders.inner.color"
+          allow-none
+          @update:model-value="updateBorders({ inner: { ...borders.inner, color: String($event) } })"
+          @commit="emit('commit')"
+        />
+      </div>
+      <div class="field-borders__row">
+        <span class="field-borders__label">{{
+          trans('designer.fieldBorders.widthTitle')
+        }}</span>
+        <t-input-number
+          :model-value="borders.inner.width"
+          theme="normal"
+          :min="0.05"
+          :max="3"
+          :step="0.05"
+          :suffix="trans('elements.tableElement.distanceUnit')"
+          @update:model-value="updateBorders({ inner: { ...borders.inner, width: Number($event) || 0.2 } })"
+          @blur="emit('commit')"
+        />
+      </div>
+      <div class="field-borders__row">
+        <span class="field-borders__label">{{
+          trans('designer.fieldBorders.styleTitle')
+        }}</span>
+        <t-select
+          :model-value="borders.inner.style"
+          :options="lineStyleOptions"
+          @update:model-value="updateBorders({ inner: { ...borders.inner, style: String($event) as TableBorderStyle['style'] } })"
+          @change="emit('commit')"
+        />
+      </div>
+    </div>
+    <div
+      v-for="side in sideEntries"
+      :key="side.key"
+      class="field-borders__group"
+    >
+      <span class="field-borders__heading">{{ side.label }}</span>
+      <div class="field-borders__row">
+        <span class="field-borders__label">{{
+          trans('designer.fieldBorders.colorTitle')
+        }}</span>
+        <field-color
+          :model-value="borders[side.key]?.color ?? borders.outer.color"
+          allow-none
+          @update:model-value="updateSide(side.key, { color: String($event) })"
+          @commit="emit('commit')"
+        />
+      </div>
+      <div class="field-borders__row">
+        <span class="field-borders__label">{{
+          trans('designer.fieldBorders.widthTitle')
+        }}</span>
+        <t-input-number
+          :model-value="borders[side.key]?.width ?? borders.outer.width"
+          theme="normal"
+          :min="0.05"
+          :max="3"
+          :step="0.05"
+          :suffix="trans('elements.tableElement.distanceUnit')"
+          @update:model-value="updateSide(side.key, { width: Number($event) || 0.2 })"
+          @blur="emit('commit')"
+        />
+      </div>
+      <div class="field-borders__row">
+        <span class="field-borders__label">{{
+          trans('designer.fieldBorders.styleTitle')
+        }}</span>
+        <t-select
+          :model-value="borders[side.key]?.style ?? borders.outer.style"
+          :options="lineStyleOptions"
+          @update:model-value="updateSide(side.key, { style: String($event) as TableBorderStyle['style'] })"
+          @change="emit('commit')"
+        />
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.field-borders {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.field-borders__row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.field-borders__label {
+  color: var(--color-ink-dim);
+  font-size: 11px;
+}
+.field-borders__group {
+  padding: 8px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--td-radius-default);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field-borders__heading {
+  color: var(--color-ink-dim);
+  font-size: 11px;
+  font-weight: 600;
+}
+</style>

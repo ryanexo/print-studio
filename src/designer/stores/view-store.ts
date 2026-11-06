@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, reactive, ref, toRefs } from 'vue'
 
 import type { Point, Rect } from '@/core/geometry'
+import type { PageNode } from '@/core/types'
 import type { CanvasBackgroundId } from '@/designer/ui/canvas-background'
 
 import { unionRects } from '@/core/geometry'
@@ -14,6 +15,7 @@ import {
 
 import type { createDocumentStore } from './document-store'
 import type { createSelectionStore } from './selection-store'
+import type { createTemplateStore } from './template-store'
 import type { PageLayoutMode } from './types'
 
 import { PAGE_GAP_MM, STAGE_MARGIN_MM } from './types'
@@ -21,9 +23,11 @@ import { PAGE_GAP_MM, STAGE_MARGIN_MM } from './types'
 export function createViewStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   selection: Pick<ReturnType<typeof createSelectionStore>, 'setEditingId'>
+  template: Pick<ReturnType<typeof createTemplateStore>, 'editingPage'>
 }) {
   return defineStore('editor-view', () => {
     const { data: document } = toRefs(deps.document)
+    const { editingPage: templateEditingPage } = toRefs(deps.template)
 
     const zoom = ref(1)
 
@@ -209,9 +213,30 @@ export function createViewStore(deps: {
       )
     })
 
+    /**
+     * 模板编辑画布布局：单个模板容器置于舞台边距处（与画布渲染一致），
+     * 供 getLayout 兜底——画布交互（创建 / 移动 / 框选等）按布局换算毫米坐标。
+     */
+    const templateEditingLayout = computed<null | {
+      page: PageNode
+      x: number
+      y: number
+    }>(() => {
+      const page = templateEditingPage.value
+      if (!page) {
+        return null
+      }
+      return { page, x: STAGE_MARGIN_MM, y: STAGE_MARGIN_MM }
+    })
+
     const getLayout = computed(() => {
       return function getLayout(pageId: string) {
-        return layoutByPageId.value.get(pageId)
+        return (
+          layoutByPageId.value.get(pageId) ??
+          (templateEditingLayout.value?.page.id === pageId
+            ? templateEditingLayout.value
+            : undefined)
+        )
       }
     })
 
@@ -292,6 +317,7 @@ export function createViewStore(deps: {
       setZoom,
       snapLines,
       spacePanning,
+      templateEditingLayout,
       updateSettings,
       viewportSize,
       zoom,

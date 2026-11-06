@@ -1,99 +1,397 @@
 /**
- * 表格样式构建：预览与 HTML 输出共用（pxPerMm 机制同 text-style）。
+ * 表格数据模型与样式求值：类型、默认值、旧文档归一化、行高公式。
+ * 纯函数，不依赖 Vue / DOM；画布预览、HTML / PDF 解析器共用。
+ *
+ * 三级样式优先级：单元格样式（cellOverrides / 汇总行样式）> 列样式 > 表格默认样式。
  */
 
+import { isPlainObject } from '@/core/data-context'
 import { isNoColor } from '@/core/render/color'
-import { ptToPx } from '@/core/units'
+import { ptToMm } from '@/core/units'
 
-export interface TableColumn {
-  align: 'center' | 'left' | 'right'
-  /** 数据绑定字段（相对绑定数组的当前元素，如 name）；行绑定未启用时忽略 */
-  bind?: string
-  title: string
-  /** 列宽权重，渲染时按比例分配元素宽度 */
+export type TableHAlign = 'center' | 'left' | 'right'
+export type TableVAlign = 'bottom' | 'middle' | 'top'
+export type TableLineStyle = 'dashed' | 'dotted' | 'solid'
+export type TableWidthMode = 'fixed' | 'percent' | 'weight'
+export type TableCellFormatType =
+  | 'currency'
+  | 'date'
+  | 'lower'
+  | 'none'
+  | 'number'
+  | 'thousand'
+  | 'upper'
+
+export interface TableBorderStyle {
+  color: string
+  style: TableLineStyle
   width: number
 }
 
+/**
+ * 边框模型：mode 决定内部分隔线画哪些（外框始终由 outer/四边覆盖决定）。
+ * headerBottom 用于表头底部独立加粗线（单据场景）。
+ */
+export interface TableBorders {
+  bottom?: TableBorderStyle
+  headerBottom?: TableBorderStyle
+  inner: TableBorderStyle
+  left?: TableBorderStyle
+  mode: 'all' | 'horizontal' | 'none' | 'outer' | 'vertical'
+  outer: TableBorderStyle
+  right?: TableBorderStyle
+  top?: TableBorderStyle
+}
+
+export interface TableCellFormat {
+  /** number/thousand/currency 的小数位；date 的 pattern 用 pattern 字段 */
+  digits?: number
+  /** date 格式化模式，如 yyyy-MM-dd、HH:mm */
+  pattern?: string
+  type: TableCellFormatType
+}
+
+/** 单元格级样式覆盖（第三级优先级）：静态默认数据单元格与汇总行 */
+export interface TableCellOverride {
+  align?: TableHAlign
+  background?: string
+  bold?: boolean
+  color?: string
+  vAlign?: TableVAlign
+}
+
+export interface TableColumn {
+  align: TableHAlign
+  /** 列级背景（覆盖表格默认，被单元格覆盖） */
+  background?: string
+  /** 数据绑定字段（相对绑定数组的当前元素，如 name）；行绑定未启用时忽略 */
+  bind?: string
+  bold?: boolean
+  color?: string
+  fontSize?: number
+  /** 单元格内容格式化（金额 / 日期 / 数字…） */
+  format?: TableCellFormat
+  maxWidthMm?: number
+  /** 纵向动态合并：相邻行取值相同时按列合并单元格 */
+  mergeSame?: boolean
+  minWidthMm?: number
+  /** 空值处理：该列取值为空时的替代文本；缺省回退表级 nullText */
+  nullText?: string
+  title: string
+  vAlign?: TableVAlign
+  /** 宽度值：weight 权重 / percent 百分比 / fixed 毫米，由 widthMode 决定 */
+  width: number
+  widthMode?: TableWidthMode
+  /** 自动换行；false 时单行显示、超出裁剪 */
+  wrap?: boolean
+}
+
+/** 静态手动合并（默认数据行）：锚点 + 跨度 */
+export interface TableCellMerge {
+  col: number
+  colspan: number
+  row: number
+  rowspan: number
+}
+
+/** 汇总行（合计行）：列级配置 sum 求和 / text 自定义文本 */
+export interface TableSummary {
+  /** key 为列索引字符串 */
+  columns: Record<string, { text?: string; type: 'none' | 'sum' | 'text' }>
+  enabled: boolean
+  position: 'bottom' | 'top'
+  /** eachPage：每页都显示（当页小计）；lastPage：仅最后一页（全量合计） */
+  scope: 'eachPage' | 'lastPage'
+  style?: TableCellOverride
+  /**
+   * 已求值的各列文本（按列序）。运行时派生：跨页切块时由 paginate 写入
+   * （lastPage 全量合计 / eachPage 当页小计），normalizeTableProps 会丢弃。
+   */
+  values?: string[]
+}
+
+export interface TablePagination {
+  /** 跨页策略：false 时超出部分裁剪不跨页 */
+  crossPage: boolean
+  /** 空白补行：数据不足时补空行到每页固定行数（出库单 / 送货单场景） */
+  fillEmptyRows: boolean
+  /** 跨页时下一页重复表头 */
+  repeatHeader: boolean
+  /** 每页固定行数（0 = 按可用高度自动）；兼作空白补行的补齐目标 */
+  rowsPerPage: number
+}
+
 export interface TableProps {
-  borderColor: string
-  borderWidth: number
+  /** 旧版整表边框：仅作旧文档迁移源，normalizeTableProps 后迁移进 borders */
+  borderColor?: string
+  borders: TableBorders
+  borderWidth?: number
+  /**
+   * 单元格样式覆盖（第三级优先级）：key 为静态默认数据行的 `${row}:${col}`。
+   * 绑定数据后行是动态的，覆盖仅对静态行有意义；本版本不提供自由编辑 UI。
+   */
+  cellOverrides?: Record<string, TableCellOverride>
   color: string
   columns: TableColumn[]
   fontFamily: string
   fontSize: number
+  /** 表头整体水平对齐；'' 或缺省时跟随各列 align */
+  headerAlign?: '' | TableHAlign
   headerBackground: string
+  headerBold?: boolean
   headerColor: string
+  headerFontFamily?: string
+  headerFontSize?: number
+  headerHeightMm?: number
+  headerHeightMode?: 'auto' | 'fixed'
+  headerPaddingMm?: number
+  headerVAlign?: TableVAlign
   headerVisible: boolean
+  headerWrap?: boolean
+  /** 表格高度：auto 按自然行高（支持跨页）；fixed 压缩行高填满定界框 */
+  heightMode: 'auto' | 'fixed'
+  merges?: TableCellMerge[]
+  /** 最小行高下限（mm），仅 auto 模式参与行高计算 */
+  minRowHeightMm?: number
+  /** 表级空值默认文本；列级 nullText 优先 */
+  nullText?: string
+  /** 单元格内边距（mm） */
   padding: number
+  pagination: TablePagination
   rows: string[][]
   stripe: boolean
   stripeColor: string
-}
-
-export interface TableStyleBundle {
-  bodyCellStyle: (
-    column: TableColumn,
-    rowIndex: number,
-  ) => Record<string, string>
-  bodyRowPercent: number
-  cellStyle: Record<string, string>
-  headerCellStyle: Record<string, string>
-  headerRowPercent: number
-  tableStyle: Record<string, string>
+  summary: TableSummary
 }
 
 /** 单元格行高倍数：预览与 PDF 输出一致，行最小高度据此可确定计算 */
 export const TABLE_LINE_HEIGHT = 1.25
 
-export function buildTableStyles(
-  props: TableProps,
-  pxPerMm = 96 / 25.4,
-): TableStyleBundle {
-  const factor = pxPerMm / (96 / 25.4)
-  const borderWidthPx = Math.max(0.1, props.borderWidth ?? 0.2) * pxPerMm
-  const paddingPx = Math.max(0, props.padding ?? 0) * pxPerMm
-  const cellStyle: Record<string, string> = {
-    border: `${borderWidthPx}px solid ${isNoColor(props.borderColor) ? 'transparent' : props.borderColor}`,
-    overflow: 'hidden',
-    padding: `${paddingPx}px`,
-    verticalAlign: 'middle',
-    wordBreak: 'break-word',
+export function defaultTableBorderStyle(
+  color = '#999999',
+  width = 0.2,
+): TableBorderStyle {
+  return { color, style: 'solid', width }
+}
+
+export function defaultTableBorders(
+  color = '#999999',
+  width = 0.2,
+): TableBorders {
+  return {
+    inner: defaultTableBorderStyle(color, width),
+    mode: 'all',
+    outer: defaultTableBorderStyle(color, width),
+  }
+}
+
+export function defaultTableSummary(): TableSummary {
+  return { columns: {}, enabled: false, position: 'bottom', scope: 'lastPage' }
+}
+
+export function defaultTablePagination(): TablePagination {
+  return {
+    crossPage: true,
+    fillEmptyRows: false,
+    repeatHeader: true,
+    rowsPerPage: 0,
+  }
+}
+
+function toBorderStyle(raw: unknown, fallback: TableBorderStyle): TableBorderStyle {
+  if (!isPlainObject(raw)) {
+    return { ...fallback }
   }
   return {
-    bodyCellStyle: (column, rowIndex) => {
-      const style: Record<string, string> = {
-        ...cellStyle,
-        textAlign: column.align,
-      }
-      if (props.stripe && rowIndex % 2 === 1 && !isNoColor(props.stripeColor)) {
-        style.background = props.stripeColor
-      }
-      return style
-    },
-    bodyRowPercent:
-      props.rows.length > 0
-        ? 100 / (props.rows.length + (props.headerVisible ? 1 : 0))
-        : 100,
-    cellStyle,
-    headerCellStyle: {
-      ...cellStyle,
-      background: isNoColor(props.headerBackground)
-        ? 'transparent'
-        : props.headerBackground,
-      color: props.headerColor,
-      fontWeight: '700',
-    },
-    headerRowPercent: props.headerVisible ? 100 / (props.rows.length + 1) : 0,
-    tableStyle: {
-      borderCollapse: 'collapse',
-      color: props.color,
-      fontFamily: `"${props.fontFamily}", sans-serif`,
-      fontSize: `${ptToPx(Math.max(2, props.fontSize ?? 9)) * factor}px`,
-      height: '100%',
-      // 显式行高：浏览器默认 line-height 随字体浮动，会导致表格最小高度不可预测
-      lineHeight: String(TABLE_LINE_HEIGHT),
-      tableLayout: 'fixed',
-      width: '100%',
-    },
+    color: typeof raw.color === 'string' ? raw.color : fallback.color,
+    style:
+      raw.style === 'dashed' || raw.style === 'dotted' ? raw.style : 'solid',
+    width: typeof raw.width === 'number' && raw.width > 0 ? raw.width : fallback.width,
   }
+}
+
+function toBorders(raw: unknown, legacyColor: unknown, legacyWidth: unknown): TableBorders {
+  const fallbackColor = typeof legacyColor === 'string' ? legacyColor : '#999999'
+  const fallbackWidth =
+    typeof legacyWidth === 'number' && legacyWidth > 0 ? legacyWidth : 0.2
+  const fallback = defaultTableBorderStyle(fallbackColor, fallbackWidth)
+  if (!isPlainObject(raw)) {
+    return defaultTableBorders(fallbackColor, fallbackWidth)
+  }
+  const source = raw as Partial<TableBorders>
+  const outer = toBorderStyle(source.outer, fallback)
+  const inner = toBorderStyle(source.inner, fallback)
+  return {
+    bottom: source.bottom ? toBorderStyle(source.bottom, outer) : undefined,
+    headerBottom: source.headerBottom
+      ? toBorderStyle(source.headerBottom, outer)
+      : undefined,
+    inner,
+    left: source.left ? toBorderStyle(source.left, outer) : undefined,
+    mode: (
+      ['all', 'horizontal', 'none', 'outer', 'vertical'] as const
+    ).includes(source.mode as TableBorders['mode'])
+      ? (source.mode as TableBorders['mode'])
+      : 'all',
+    outer,
+    right: source.right ? toBorderStyle(source.right, outer) : undefined,
+    top: source.top ? toBorderStyle(source.top, outer) : undefined,
+  }
+}
+
+function toSummary(raw: unknown): TableSummary {
+  if (!isPlainObject(raw)) {
+    return defaultTableSummary()
+  }
+  const source = raw as Partial<TableSummary>
+  const columns: TableSummary['columns'] = {}
+  if (isPlainObject(source.columns)) {
+    for (const [key, value] of Object.entries(source.columns)) {
+      if (!isPlainObject(value)) {
+        continue
+      }
+      columns[key] = {
+        text: typeof value.text === 'string' ? value.text : undefined,
+        type: value.type === 'sum' || value.type === 'text' ? value.type : 'none',
+      }
+    }
+  }
+  return {
+    columns,
+    enabled: source.enabled === true,
+    position: source.position === 'top' ? 'top' : 'bottom',
+    scope: source.scope === 'eachPage' ? 'eachPage' : 'lastPage',
+    style: isPlainObject(source.style) ? (source.style as TableCellOverride) : undefined,
+    // 分页块下发的派生汇总值必须原样穿过 normalize（渲染入口会再次归一化）
+    values: Array.isArray(source.values)
+      ? (source.values as string[]).map(function (value) {
+          return String(value)
+        })
+      : undefined,
+  }
+}
+
+/** 构造带派生值的汇总配置（跨页切块时使用，values 不落文档模型） */
+export function withSummaryValues(
+  summary: TableSummary,
+  values: string[],
+): TableSummary {
+  return { ...summary, values }
+}
+
+function toPagination(raw: unknown): TablePagination {
+  if (!isPlainObject(raw)) {
+    return defaultTablePagination()
+  }
+  const source = raw as Partial<TablePagination>
+  return {
+    crossPage: source.crossPage !== false,
+    fillEmptyRows: source.fillEmptyRows === true,
+    repeatHeader: source.repeatHeader !== false,
+    rowsPerPage:
+      typeof source.rowsPerPage === 'number' && source.rowsPerPage > 0
+        ? Math.trunc(source.rowsPerPage)
+        : 0,
+  }
+}
+
+/**
+ * 表格属性归一化：旧文档（无 borders/summary/pagination 等新键）补默认值，
+ * 旧 borderColor/borderWidth 迁移为边框模型。幂等，加载与渲染前均可调用。
+ * 旧文档 heightMode 缺省为 fixed（保持旧版压缩行高观感），新建元素默认 auto。
+ */
+export function normalizeTableProps(
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  const props: Record<string, unknown> = { ...raw }
+  props.borders = toBorders(props.borders, props.borderColor, props.borderWidth)
+  props.heightMode = props.heightMode === 'auto' ? 'auto' : 'fixed'
+  props.summary = toSummary(props.summary)
+  props.pagination = toPagination(props.pagination)
+  props.merges = Array.isArray(props.merges) ? props.merges : []
+  props.minRowHeightMm =
+    typeof props.minRowHeightMm === 'number' && props.minRowHeightMm >= 0
+      ? props.minRowHeightMm
+      : 0
+  if (typeof props.nullText !== 'string') {
+    props.nullText = ''
+  }
+  if (!Array.isArray(props.columns)) {
+    props.columns = []
+  }
+  props.columns = (props.columns as TableColumn[]).map(function (column) {
+    return {
+      ...column,
+      align:
+        column.align === 'center' || column.align === 'right'
+          ? column.align
+          : 'left',
+      title: column.title ?? '',
+      width:
+        typeof column.width === 'number' && column.width > 0 ? column.width : 1,
+    }
+  })
+  return props
+}
+
+/** 生效边框宽度（mm）：新边框模型的内线宽度，兼容旧 borderWidth 字段 */
+export function borderWidthOf(props: TableProps): number {
+  const width = props.borders?.inner?.width
+  if (typeof width === 'number' && width > 0) {
+    return width
+  }
+  return typeof props.borderWidth === 'number' && props.borderWidth > 0
+    ? props.borderWidth
+    : 0.2
+}
+
+/** 表体自然行高（mm）：字号 × 行高倍数 + 上下内边距 + 单行边框，不小于最小行高 */
+export function resolveRowHeightMm(props: TableProps): number {
+  const fontSize = Math.max(2, props.fontSize ?? 9)
+  const padding = Math.max(0, props.padding ?? 0)
+  const minRow = Math.max(0, props.minRowHeightMm ?? 0)
+  const natural = ptToMm(fontSize) * TABLE_LINE_HEIGHT + padding * 2 + borderWidthOf(props)
+  return Math.max(minRow, natural)
+}
+
+/** 表头高度（mm）：固定模式用 headerHeightMm，否则按表头字号/内边距的自然行高 */
+export function resolveHeaderHeightMm(props: TableProps): number {
+  if (props.headerVisible === false) {
+    return 0
+  }
+  if (props.headerHeightMode === 'fixed' && (props.headerHeightMm ?? 0) > 0) {
+    return props.headerHeightMm as number
+  }
+  const fontSize = Math.max(2, props.headerFontSize ?? props.fontSize ?? 9)
+  const padding = Math.max(0, props.headerPaddingMm ?? props.padding ?? 0)
+  return (
+    ptToMm(fontSize) * TABLE_LINE_HEIGHT + padding * 2 + borderWidthOf(props)
+  )
+}
+
+/** 表格自然总高度（mm）：表头 + 数据行 + 汇总行 */
+export function resolveTableNaturalHeightMm(
+  props: TableProps,
+  rowCount: number,
+): number {
+  const summaryHeight = props.summary?.enabled ? resolveRowHeightMm(props) : 0
+  return (
+    resolveHeaderHeightMm(props) + rowCount * resolveRowHeightMm(props) + summaryHeight
+  )
+}
+
+/** 边框线型 → PDF dash 模式（mm） */
+export function lineDashPatternMm(style: TableLineStyle): number[] {
+  if (style === 'dashed') {
+    return [1.6, 1]
+  }
+  if (style === 'dotted') {
+    return [0.4, 0.9]
+  }
+  return []
+}
+
+/** 颜色是否可见（非透明）：边框 / 背景绘制前的统一判断 */
+export function isVisibleColor(value: unknown): boolean {
+  return typeof value === 'string' && !isNoColor(value)
 }

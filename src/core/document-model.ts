@@ -9,6 +9,7 @@ import type {
   ElementNode,
   Guide,
   PageNode,
+  PageTemplate,
   PrintDocument,
   RepeatGroup,
 } from './types'
@@ -48,6 +49,38 @@ export function createPage(
   }
 }
 
+/** 内置空白模板 id：页面 templateId 缺省即应用它 */
+export const BLANK_TEMPLATE_ID = 'template-blank'
+
+/** 内置空白模板：不可删除；无背景（页面沿用自身背景）且初始无内容，可被编辑 */
+export function createBlankTemplate(): PageTemplate {
+  const template: PageTemplate = {
+    builtin: true,
+    id: BLANK_TEMPLATE_ID,
+    name: trans('core.documentModel.blankTemplateName'),
+    page: createPage(210, 297),
+  }
+  // 约定：模板容器 page.id === 模板 id（容器查找 / 画布编辑模式共用同一标识）
+  template.page.id = template.id
+  template.page.name = template.name
+  return template
+}
+
+/** 新建页面模板（容器画布尺寸取参考尺寸，缺省 A4 纵向） */
+export function createTemplate(
+  name?: string,
+  reference?: { height: number; width: number },
+): PageTemplate {
+  const template: PageTemplate = {
+    id: createId('template'),
+    name: name ?? trans('core.documentModel.defaultTemplateName'),
+    page: createPage(reference?.width ?? 210, reference?.height ?? 297),
+  }
+  template.page.id = template.id
+  template.page.name = template.name
+  return template
+}
+
 export function createElement(
   type: string,
   overrides: Partial<ElementNode> = {},
@@ -76,7 +109,29 @@ export function createElement(
     ...overrides,
   }
   // 点驱动元素缺点集时按旧定界框迁移（seed 文档 / 外部数据等所有创建路径统一兜底）
-  return normalizeNodePoints(node, definition)
+  normalizeNodePoints(node, definition)
+  // 属性归一化：数据模型演进时补默认值 / 迁移旧字段（幂等）
+  node.props = definition.normalizeProps?.(node.props) ?? node.props
+  // 内容自适应尺寸（如表格 auto 高度模式）：创建即按内容修正
+  applyMeasureSize(node, definition)
+  return node
+}
+
+/** 声明 measureSize 的元素按内容修正节点尺寸；未声明或返回空时保持不变 */
+export function applyMeasureSize(
+  node: ElementNode,
+  definition = elementRegistry.get(node.type),
+): void {
+  const size = definition?.measureSize?.({ node, props: node.props })
+  if (!size) {
+    return
+  }
+  if (typeof size.height === 'number') {
+    node.height = size.height
+  }
+  if (typeof size.width === 'number') {
+    node.width = size.width
+  }
 }
 
 /** 点驱动节点缺 points 时按定义的 migrateRect 补齐并同步包围盒；其余节点原样返回 */
@@ -115,13 +170,82 @@ export function findElement(
   doc: PrintDocument,
   id: string,
 ): null | { index: number; node: ElementNode; page: PageNode } {
-  for (const page of doc.pages) {
+  for (const page of iterateElementContainers(doc)) {
     const index = page.elements.findIndex((item) => item.id === id)
     if (index >= 0) {
       return { index, node: page.elements[index], page }
     }
   }
   return null
+}
+
+/** 元素容器集合：文档页面 + 页面模板容器（模板元素与页面元素共用同一套编辑能力） */
+export function iterateElementContainers(doc: PrintDocument): PageNode[] {
+  const containers = [...doc.pages]
+  for (const template of doc.templates ?? []) {
+    containers.push(template.page)
+  }
+  return containers
+}
+
+/** 按 id 查找元素容器：先文档页面，再页面模板容器 */
+export function findElementContainer(
+  doc: PrintDocument,
+  containerId: string,
+): PageNode | undefined {
+  const page = doc.pages.find((item) => item.id === containerId)
+  if (page) {
+    return page
+  }
+  return doc.templates?.find((template) => template.id === containerId)?.page
+}
+
+/** 解析页面应用的页面模板；无引用时解析到内置空白模板，悬空引用视为未应用 */
+export function resolveDocumentTemplate(
+  doc: PrintDocument,
+  page: Pick<PageNode, 'templateId'>,
+): PageTemplate | undefined {
+  const id = page.templateId ?? BLANK_TEMPLATE_ID
+  return doc.templates?.find((template) => template.id === id)
+}
+
+/**
+ * 物化页面模板：把每页引用的模板内容（元素 / 参考线 / 背景）合并进页面本身。
+ * 输出剥离 templateId 与 templates 字段（渲染就绪文档），因此对同一文档
+ * 重复调用是幂等的——展开与解析管线即使先后各调一次也不会叠加。
+ * 模板元素深拷贝并重新编号，渲染在页面元素下方（索引在前即叠放更底层）；
+ * 无可合并内容时原样返回页面引用。
+ */
+export function resolvePageTemplates(doc: PrintDocument): PrintDocument {
+  if (!doc.templates?.length) {
+    return doc
+  }
+  const pages = doc.pages.map(function (page) {
+    const template = resolveDocumentTemplate(doc, page)
+    const mergeable =
+      template !== undefined &&
+      (template.background !== undefined ||
+        template.page.elements.length > 0 ||
+        template.page.guides.length > 0)
+    if (!template || !mergeable) {
+      return page
+    }
+    const templateElements = template.page.elements.map(function (node) {
+      const clone = cloneElement(node)
+      clone.id = createId('el')
+      return clone
+    })
+    return {
+      background: template.background ?? page.background,
+      elements: [...templateElements, ...page.elements],
+      guides: [...page.guides, ...template.page.guides],
+      height: page.height,
+      id: page.id,
+      name: page.name,
+      width: page.width,
+    }
+  })
+  return { ...doc, pages, templates: undefined }
 }
 
 /** 首次运行的示例文档：内置数据源与绑定演示，打开即看到数据驱动模板的完整用法 */
@@ -168,11 +292,14 @@ export function createSeedDocument(): PrintDocument {
     }),
     createElement('table', {
       bindings: { rows: 'items' },
-      height: 42,
       name: trans('core.documentModel.sampleTableName'),
       props: {
-        borderColor: '#999999',
-        borderWidth: 0.2,
+        borders: {
+          headerBottom: { color: '#555555', style: 'solid', width: 0.4 },
+          inner: { color: '#999999', style: 'solid', width: 0.2 },
+          mode: 'all',
+          outer: { color: '#555555', style: 'solid', width: 0.3 },
+        },
         color: '#222222',
         columns: [
           {
@@ -190,6 +317,7 @@ export function createSeedDocument(): PrintDocument {
           {
             align: 'right',
             bind: 'amount',
+            format: { digits: 2, type: 'thousand' },
             title: trans('core.documentModel.sampleAmountColumn'),
             width: 1.2,
           },
@@ -198,14 +326,30 @@ export function createSeedDocument(): PrintDocument {
         headerBackground: '#f0f0f0',
         headerColor: '#111111',
         headerVisible: true,
+        heightMode: 'auto',
+        minRowHeightMm: 0,
+        nullText: '',
         padding: 1.5,
         rows: [
-          [trans('core.documentModel.samplePaperProduct'), '2', '100.00'],
-          [trans('core.documentModel.sampleRibbonProduct'), '3', '200.00'],
-          [trans('core.documentModel.sampleScannerProduct'), '1', '299.00'],
+          [trans('core.documentModel.samplePaperProduct'), '2', '100'],
+          [trans('core.documentModel.sampleRibbonProduct'), '3', '200'],
+          [trans('core.documentModel.sampleScannerProduct'), '1', '299'],
         ],
         stripe: true,
         stripeColor: '#f7f7f7',
+        summary: {
+          columns: {
+            0: {
+              text: trans('core.documentModel.sampleSummaryLabel'),
+              type: 'text',
+            },
+            2: { type: 'sum' },
+          },
+          enabled: true,
+          position: 'bottom',
+          scope: 'lastPage',
+          style: { bold: true },
+        },
       },
       width: 170,
       x: 20,
@@ -257,6 +401,7 @@ export function createSeedDocument(): PrintDocument {
     name: trans('core.documentModel.defaultDocumentName'),
     pages: [page],
     repeatGroups: [],
+    templates: [createBlankTemplate()],
     version: DOCUMENT_VERSION,
   }
 }
@@ -387,9 +532,19 @@ export function deserializeDocument(raw: unknown): {
     })
   }
   const skippedTypes: string[] = []
+  const templates = deserializeTemplates(source.templates, skippedTypes)
   const pages = source.pages.map((rawPage, pageIndex) =>
     deserializePage(rawPage, pageIndex, skippedTypes),
   )
+  // 页面 templateId 悬空（指向不存在的模板）时归位空白语义
+  for (const page of pages) {
+    if (
+      page.templateId &&
+      !templates.some((template) => template.id === page.templateId)
+    ) {
+      page.templateId = undefined
+    }
+  }
 
   return {
     document: {
@@ -404,6 +559,7 @@ export function deserializeDocument(raw: unknown): {
           : trans('core.documentModel.defaultDocumentName'),
       pages,
       repeatGroups: deserializeRepeatGroups(source.repeatGroups, pages),
+      templates,
       version: DOCUMENT_VERSION,
     },
     skippedTypes,
@@ -428,6 +584,8 @@ function deserializePage(
         : trans('core.documentModel.numberedPageName', {
             pageNumber: index + 1,
           }),
+    templateId:
+      typeof raw?.templateId === 'string' ? raw.templateId : undefined,
     width: toFinite(raw?.width, 210),
   }
 
@@ -441,6 +599,52 @@ function deserializePage(
   }
 
   return page
+}
+
+/** 宽容恢复页面模板集合：无效条目丢弃，强制保证内置空白模板存在 */
+function deserializeTemplates(
+  raw: unknown,
+  skippedTypes: string[],
+): PageTemplate[] {
+  const templates: PageTemplate[] = []
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') {
+        continue
+      }
+      const source = item as Partial<PageTemplate>
+      const id =
+        typeof source.id === 'string' && source.id
+          ? source.id
+          : createId('template')
+      const name =
+        typeof source.name === 'string' && source.name
+          ? source.name
+          : trans('core.documentModel.defaultTemplateName')
+      // 模板容器复用页面反序列化（元素 / 参考线宽容恢复），并强制对齐容器 id
+      const page = deserializePage(
+        source.page ?? null,
+        templates.length,
+        skippedTypes,
+      )
+      page.id = id
+      page.name = name
+      templates.push({
+        background:
+          typeof source.background === 'string' && source.background
+            ? source.background
+            : undefined,
+        builtin: source.builtin === true,
+        id,
+        name,
+        page,
+      })
+    }
+  }
+  if (!templates.some((template) => template.id === BLANK_TEMPLATE_ID)) {
+    templates.unshift(createBlankTemplate())
+  }
+  return templates
 }
 
 function deserializeGuides(raw: unknown): Guide[] {
@@ -497,7 +701,10 @@ function deserializeElement(
     locked: source.locked === true,
     name: typeof source.name === 'string' ? source.name : definition.label,
     opacity: toFinite(source.opacity, 1),
-    props: {
+    props: definition.normalizeProps?.({
+      ...base.props,
+      ...(source.props && typeof source.props === 'object' ? source.props : {}),
+    }) ?? {
       ...base.props,
       ...(source.props && typeof source.props === 'object' ? source.props : {}),
     },

@@ -10,6 +10,7 @@ import type { PrintDocument } from '@/core/types'
  */
 
 import { expandDocument } from '@/core/document-expand'
+import { resolvePageTemplates } from '@/core/document-model'
 import { registerBuiltinElements } from '@/elements'
 import { trans } from '@/locales/runtime'
 
@@ -41,7 +42,7 @@ export async function parseToHtml(
   if (!parser) {
     throw new Error(trans('parser.index.htmlParserNotRegistered'))
   }
-  return parser.parse(document, options)
+  return parser.parse(resolvePageTemplates(document), options)
 }
 
 /** 文档 → PDF Blob（可直接下载 / 上传 / 打印，不解析数据绑定） */
@@ -53,7 +54,7 @@ export async function parseToPdfBlob(
   if (!parser) {
     throw new Error(trans('parser.index.pdfParserNotRegistered'))
   }
-  return parser.parse(document, options)
+  return parser.parse(resolvePageTemplates(document), options)
 }
 
 /**

@@ -18,6 +18,7 @@ import type {
   ElementNode,
   Guide,
   PageNode,
+  PageTemplate,
   RepeatGroup,
 } from './types'
 
@@ -40,6 +41,7 @@ export interface DesignerSettings {
 }
 
 export type DesignerDialogName =
+  | 'apply-template'
   | 'canvas-color'
   | 'datasource'
   | 'element'
@@ -157,7 +159,9 @@ export type DesignerEventMap = {
   'page:removed': { pageId: string }
   'page:updated': {
     pageId: string
-    patch: Partial<Pick<PageNode, 'background' | 'height' | 'name' | 'width'>>
+    patch: Partial<
+      Pick<PageNode, 'background' | 'height' | 'name' | 'templateId' | 'width'>
+    >
   }
   'plugin:disposed': { name: string }
   'plugin:registered': { name: string }
@@ -171,6 +175,15 @@ export type DesignerEventMap = {
   /* 选择 / 悬停 / 内联编辑 */
   'selection:changed': { ids: string[]; nodes: ElementNode[] }
   'settings:changed': { settings: DesignerSettings }
+  /* 页面模板（主页） */
+  'template:added': { template: PageTemplate }
+  'template:applied': { pageIds: string[]; templateId: string }
+  'template:edit-changed': { templateId: null | string }
+  'template:removed': { id: string }
+  'template:updated': {
+    id: string
+    patch: Partial<Pick<PageTemplate, 'background' | 'name'>>
+  }
   'toast:shown': { kind: DesignerToastKind; text: string }
   /* 工具与视图 */
   'tool:changed': { tool: string }

@@ -89,6 +89,7 @@ export function createPageStore(deps: {
         name: trans('designer.pageStore.duplicatePageName', {
           pageName: source.name,
         }),
+        templateId: source.templateId,
         width: source.width,
       }
       document.value.pages.splice(index + 1, 0, clone)
@@ -115,7 +116,10 @@ export function createPageStore(deps: {
     function updatePage(
       pageId: string,
       patch: Partial<
-        Pick<PageNode, 'background' | 'height' | 'name' | 'width'>
+        Pick<
+          PageNode,
+          'background' | 'height' | 'name' | 'templateId' | 'width'
+        >
       >,
     ): void {
       const page = getPage(pageId)

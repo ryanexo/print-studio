@@ -20,7 +20,8 @@ import {
   resolvePath,
   WarningCollector,
 } from './data-context'
-import { cloneElement, createId } from './document-model'
+import { cloneElement, createId, resolvePageTemplates } from './document-model'
+import { elementRegistry } from './element-registry'
 import { translateNodePatch, unionRects } from './geometry'
 import { getRepeatColumnCount, layoutRepeatItems } from './repeat-layout'
 
@@ -29,16 +30,18 @@ export interface ExpandResult {
   warnings: string[]
 }
 
-/** 展开模板：resolve 全部绑定 + 物化循环区块（可产生额外输出页） */
+/** 展开模板：先物化页面模板，再 resolve 全部绑定 + 物化循环区块（可产生额外输出页） */
 export function expandDocument(
   template: PrintDocument,
   input: Record<string, unknown>,
 ): ExpandResult {
   const warnings = new WarningCollector()
   const context = createDataContext(input)
-  const groups = template.repeatGroups ?? []
+  // 页面模板（主页）先行物化：模板元素成为静态元素，延续页经静态元素复制自动携带
+  const resolved = resolvePageTemplates(template)
+  const groups = resolved.repeatGroups ?? []
   const pages: PageNode[] = []
-  for (const page of template.pages) {
+  for (const page of resolved.pages) {
     pages.push(...expandPage(page, groups, context, warnings))
   }
   return {
@@ -68,12 +71,49 @@ function expandPage(
     .filter((node) => !memberIds.has(node.id))
     .map((node) => resolveElementNode(node, context, warnings))
 
-  const drafts: PageDraft[] = [{ elements: [...staticElements] }]
+  // 可分页元素（如表格）先切块：块 0 留在本页（截断到可用高度），
+  // 其余块生成延续页——延续页复制其余静态元素（分页元素本体不重复，仅带对应块）。
+  const pageStatics: ElementNode[] = []
+  const carryStatics: ElementNode[] = []
+  const continuationChunks: ElementNode[] = []
+  for (const node of staticElements) {
+    const chunks = elementRegistry
+      .get(node.type)
+      ?.paginate?.({ node, page, props: node.props, warnings })
+    if (!chunks || chunks.length === 0) {
+      pageStatics.push(node)
+      carryStatics.push(node)
+      continue
+    }
+    chunks.forEach(function (chunk, index) {
+      const copy: ElementNode = {
+        ...node,
+        height: chunk.height,
+        props: chunk.props,
+      }
+      if (index === 0) {
+        pageStatics.push(copy)
+      } else {
+        continuationChunks.push(copy)
+      }
+    })
+  }
+
+  const drafts: PageDraft[] = [{ elements: [...pageStatics] }]
+  // 每个延续页 = 其余静态元素 + 对应延续块（同 x/y，与复制过来的页首静态元素对齐）
+  const continuationDrafts: PageDraft[] = continuationChunks.map(
+    function (chunk) {
+      return { elements: [...carryStatics, chunk] }
+    },
+  )
+
   // 排版游标：同一页的多个循环区块依序向下续排，互不重叠
   const cursor = { bottomY: 0, draftIndex: 0 }
   for (const group of pageGroups) {
-    expandGroup(drafts, group, page, staticElements, context, warnings, cursor)
+    expandGroup(drafts, group, page, pageStatics, context, warnings, cursor)
   }
+  // 表格延续页排在循环区块展开页之后（两者共存属少见场景，顺序从简）
+  drafts.push(...continuationDrafts)
 
   return drafts.map((draft, index) => {
     return {

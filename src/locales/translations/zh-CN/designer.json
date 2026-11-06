@@ -81,7 +81,8 @@
     "nudgeSelectionTitle": "微移选中元素",
     "useToolTitle": "使用工具：{toolName}",
     "eventsPluginDescription": "把编辑器状态与动作翻译为全局事件（selection:changed / element:* / history:* …）",
-    "commandsPluginDescription": "注册全部内置命令（file.* / edit.* / view.* / page.* / data.* / export.* / element.* / tool.use.*）"
+    "commandsPluginDescription": "注册全部内置命令（file.* / edit.* / view.* / page.* / data.* / export.* / element.* / tool.use.*）",
+    "applyTemplateTitle": "应用模板…"
   },
   "commandRegistry": {
     "unregisteredCommand": "[command] 未注册的命令: {commandId}",
@@ -213,6 +214,7 @@
   "elementDialog": {
     "defaultTitle": "元素设置",
     "closeButton": "关闭",
+    "basicTab": "基础",
     "nameLabel": "名称",
     "namePlaceholder": "元素名称（图层面板显示）",
     "transformSection": "变换",
@@ -307,12 +309,16 @@
   },
   "fieldTable": {
     "defaultColumnTitle": "列 {columnNumber}",
+    "columnTitleLabel": "列标题",
     "columnTitlePlaceholder": "列标题",
     "bindingPlaceholder": "绑定字段",
     "bindingTitle": "行数据绑定数组后的取值字段（相对路径，留空则按列标题匹配）",
     "pickBindingTitle": "为列选取绑定字段",
     "pickFieldButtonTitle": "从数据源选取字段",
-    "bindRowsFirstTitle": "先绑定行数据，再从数据源选取字段",
+    "bindRowsFirstTitle": "先点击区块右上角的链接图标绑定行数据源，再为列选取字段",
+    "indexColumnTitle": "序号",
+    "rowActionsColumnTitle": "操作",
+    "mergedCellTitle": "已合并 {rowspan} 行 × {colspan} 列",
     "widthWeightTitle": "宽度权重",
     "alignTitle": "对齐",
     "leftAlignOption": "左",
@@ -324,7 +330,72 @@
     "boundRowsHint": "行数据已绑定数据源，打印时按绑定生成；下方内容仅作设计时占位",
     "deleteRowTitle": "删除行",
     "addRowButton": "+ 添加行",
-    "noColumnsMessage": "请先在\"列定义\"中添加列"
+    "noColumnsMessage": "请先在\"列定义\"中添加列",
+    "advancedTitle": "更多设置",
+    "dragColumnTitle": "拖拽调整列顺序",
+    "widthModeTitle": "宽度模式",
+    "widthWeightOption": "权重",
+    "widthPercentOption": "百分比",
+    "widthFixedOption": "固定宽度",
+    "widthUnit": "%",
+    "minWidthTitle": "最小宽度",
+    "maxWidthTitle": "最大宽度",
+    "vAlignTitle": "垂直对齐",
+    "topAlignOption": "上",
+    "middleAlignOption": "中",
+    "bottomAlignOption": "下",
+    "fontSizeTitle": "字号",
+    "boldTitle": "加粗",
+    "textColorTitle": "文字颜色",
+    "backgroundTitle": "背景颜色",
+    "wrapTitle": "自动换行",
+    "formatTitle": "单元格格式",
+    "formatNoneOption": "无",
+    "formatNumberOption": "数字",
+    "formatThousandOption": "千分位",
+    "formatCurrencyOption": "金额",
+    "formatDateOption": "日期",
+    "formatUpperOption": "大写",
+    "formatLowerOption": "小写",
+    "formatDigitsTitle": "小数位",
+    "formatPatternTitle": "日期格式",
+    "formatPatternPlaceholder": "yyyy-MM-dd",
+    "nullTextTitle": "空值文本",
+    "mergeSameTitle": "相同值合并",
+    "mergeSameHelp": "绑定数据后，相邻行该列取值相同时自动纵向合并",
+    "expandColumnTitle": "展开列设置",
+    "collapseColumnTitle": "收起列设置",
+    "mergeRightTitle": "向右合并",
+    "mergeDownTitle": "向下合并",
+    "mergeCancelTitle": "取消合并",
+    "mergeSelectCellHint": "点选单元格后可合并；合并仅作用于设计时数据",
+    "summaryTypeTitle": "汇总方式",
+    "summaryTypeNoneOption": "无",
+    "summaryTypeSumOption": "求和",
+    "summaryTypeTextOption": "自定义文本",
+    "summaryTextTitle": "文本内容"
+  },
+  "fieldBorders": {
+    "modeTitle": "边框模式",
+    "modeAllOption": "全边框",
+    "modeOuterOption": "仅外框",
+    "modeHorizontalOption": "仅横线",
+    "modeVerticalOption": "仅竖线",
+    "modeNoneOption": "无边框",
+    "outerSection": "外边框",
+    "innerSection": "内部边框",
+    "colorTitle": "颜色",
+    "widthTitle": "粗细",
+    "styleTitle": "线型",
+    "solidOption": "实线",
+    "dashedOption": "虚线",
+    "dottedOption": "点线"
+  },
+  "fieldDataPreview": {
+    "unboundTitle": "先绑定数据源，再预览打印数据",
+    "emptyTitle": "示例数据为空：可在数据源管理中补充示例数据",
+    "rowsLabel": "共 {rowCount} 行（预览前 {previewCount} 行）",
+    "unboundColumnHint": "未绑定字段"
   },
   "collectionPickerField": {
     "unboundPlaceholder": "未绑定 —— 点击选择数组字段",
@@ -359,7 +430,8 @@
     "elementSettingsButton": "弹窗设置",
     "dimensionsHint": "坐标与尺寸单位：mm（相对页面）",
     "pageAlignSection": "对齐（相对页面）",
-    "groupMemberHint": "（当前元素为成员之一）"
+    "groupMemberHint": "（当前元素为成员之一）",
+    "panelTitle": "属性"
   },
   "infoBar": {
     "lineLength": "L {length}",
@@ -385,7 +457,8 @@
     "fitToWindowTitle": "适应窗口（Ctrl+0）",
     "fitToWindowButton": "适应",
     "actualSizeTitle": "实际大小（Ctrl+1）",
-    "actualSizeButton": "1:1"
+    "actualSizeButton": "1:1",
+    "templateEditing": "正在编辑模板：{templateName}"
   },
   "inspectorField": {
     "rowBindingHint": "行数据 ← {bindingPath}",
@@ -445,7 +518,8 @@
     "duplicatePageLabel": "复制页面",
     "deletePageLabel": "删除页面",
     "imageReadFailed": "图片文件读取失败: {fileName}",
-    "pageSummary": "{pageName} · {width} × {height} mm"
+    "pageSummary": "{pageName} · {width} × {height} mm",
+    "templateEditingBadge": "模板编辑中"
   },
   "repeatOverlay": {
     "selectMembersTitle": "循环区块（点击选中成员）",
@@ -535,5 +609,61 @@
     "darkGrayLabel": "深灰色",
     "mediumGrayLabel": "中灰色",
     "lightGrayLabel": "浅灰色"
+  },
+  "pagesPanel": {
+    "panelTitle": "页面",
+    "templatesSection": "模板",
+    "pagesSection": "页面列表",
+    "addTemplateTitle": "新建模板",
+    "addTemplateFromPageTitle": "从当前页新建模板",
+    "editTemplateTitle": "编辑模板",
+    "applyRangeTitle": "应用范围…",
+    "removeTemplateTitle": "删除模板",
+    "confirmRemoveLabel": "确认删除",
+    "builtinBadge": "默认",
+    "usageCount": "{count} 页使用",
+    "applyTemplateTitle": "应用模板…",
+    "appliedTemplateTitle": "模板：{templateName}"
+  },
+  "applyTemplateDialog": {
+    "dialogTitle": "应用模板",
+    "startPageLabel": "起始页",
+    "endPageLabel": "结束页",
+    "templateLabel": "模板",
+    "cancelButton": "取消",
+    "applyButton": "应用",
+    "confirmOverwriteButton": "确认覆盖 {count} 页",
+    "overwriteWarning": "范围内 {count} 页已使用非默认模板，应用后将改用新模板。",
+    "appliedMessage": "已为 {count} 页应用模板",
+    "overwriteArmedHint": "已进入确认状态：再次点击「确认覆盖」执行应用。"
+  },
+  "templateBanner": {
+    "editingLabel": "正在编辑模板",
+    "nameLabel": "模板名称",
+    "backgroundLabel": "背景",
+    "backgroundHint": "模板背景实时作用于所有应用页；留空（未设置）时页面沿用自身背景",
+    "doneButton": "完成"
+  },
+  "panelDock": {
+    "resetTitle": "重置面板布局",
+    "closeTitle": "收起浮出面板",
+    "collapseColumnTitle": "折叠面板栏",
+    "expandColumnTitle": "展开面板栏",
+    "moveColumnTitle": "拖动面板栏",
+    "moveGroupTitle": "拖动面板组",
+    "resizeGroupTitle": "调整面板组高度",
+    "resizeFloatingTitle": "调整悬浮面板尺寸"
+  },
+  "panelFrame": {
+    "dockTitle": "吸附到面板列",
+    "floatTitle": "悬浮",
+    "collapseTitle": "折叠面板",
+    "expandTitle": "展开面板"
+  },
+  "templateStore": {
+    "newTemplateName": "模板 {templateNumber}",
+    "fromPageTemplateName": "{pageName} 模板",
+    "createdFromPageMessage": "已从当前页创建模板",
+    "builtinRemoveDenied": "内置空白模板不可删除"
   }
 }

@@ -4,10 +4,13 @@ import { computed, ref, toRefs } from 'vue'
 import type { ElementNode, PageNode } from '@/core/types'
 
 import {
+  applyMeasureSize,
   cloneElement,
   createElement,
   createId,
   findElement,
+  findElementContainer,
+  iterateElementContainers,
 } from '@/core/document-model'
 import { rotatedAabb, translateNodePatch, unionRects } from '@/core/geometry'
 import { clamp } from '@/core/units'
@@ -17,25 +20,39 @@ import type { createDocumentStore } from './document-store'
 import type { createHistoryStore } from './history-store'
 import type { createPageStore } from './page-store'
 import type { createSelectionStore } from './selection-store'
+import type { createTemplateStore } from './template-store'
 import type { AlignMode, ElementQueryOptions, MutationOptions } from './types'
 import type { createUiStore } from './ui-store'
 
 export function createElementStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
-  page: Pick<ReturnType<typeof createPageStore>, 'active' | 'get'>
+  page: Pick<ReturnType<typeof createPageStore>, 'active'>
   selection: Pick<
     ReturnType<typeof createSelectionStore>,
     'ids' | 'nodes' | 'set' | 'setEditingId' | 'unlockedNodes'
   >
+  /** 模板编辑模式下元素操作指向模板容器（缺省仍为活动页） */
+  template: Pick<ReturnType<typeof createTemplateStore>, 'editingPage'>
   ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
 }) {
   return defineStore('editor-element', ({ action }) => {
     const { data: document } = toRefs(deps.document)
     const { active: activePage } = toRefs(deps.page)
+    const { editingPage: templateEditingPage } = toRefs(deps.template)
     const pushHistory = deps.history.commit
     const { ids: selectionIds, nodes: selectedNodes } = toRefs(deps.selection)
     const toast = deps.ui.toast
+
+    /** 当前写入目标容器：模板编辑态指向模板容器，否则为活动页 */
+    const targetContainer = computed<PageNode | undefined>(() => {
+      return templateEditingPage.value ?? activePage.value
+    })
+
+    /** 容器统一解析：文档页面优先，其次页面模板容器 */
+    function getContainer(containerId: string): PageNode | undefined {
+      return findElementContainer(document.value, containerId)
+    }
 
     const draftElement = ref<ElementNode | null>(null)
 
@@ -77,7 +94,7 @@ export function createElementStore(deps: {
       pageId: string,
       options: ElementQueryOptions = {},
     ): ElementNode[] {
-      const nodes = deps.page.get(pageId)?.elements ?? []
+      const nodes = getContainer(pageId)?.elements ?? []
       return nodes.filter((node) => {
         return (
           (options.visible === undefined || node.visible === options.visible) &&
@@ -91,8 +108,7 @@ export function createElementStore(deps: {
       overrides: Partial<ElementNode> = {},
       pageId?: string,
     ): ElementNode | null {
-      const page =
-        (pageId ? deps.page.get(pageId) : activePage.value) ?? activePage.value
+      const page = pageId ? getContainer(pageId) : targetContainer.value
       if (!page) {
         return null
       }
@@ -109,7 +125,7 @@ export function createElementStore(deps: {
         draftPageId.value = ''
         return null
       }
-      const page = deps.page.get(draftPageId.value)
+      const page = getContainer(draftPageId.value)
       draftElement.value = null
       draftPageId.value = ''
       if (!page) {
@@ -131,6 +147,10 @@ export function createElementStore(deps: {
         return
       }
       Object.assign(found.node, patch)
+      // 属性变化后按元素声明的内容自适应尺寸（如表格 auto 行高）
+      if ('props' in patch) {
+        applyMeasureSize(found.node)
+      }
       if (!options.transient) {
         pushHistory()
       }
@@ -146,6 +166,7 @@ export function createElementStore(deps: {
         return
       }
       found.node.props = { ...found.node.props, ...patch }
+      applyMeasureSize(found.node)
       if (!options.transient) {
         pushHistory()
       }
@@ -156,7 +177,7 @@ export function createElementStore(deps: {
         return
       }
       const idSet = new Set(ids)
-      for (const page of document.value.pages) {
+      for (const page of iterateElementContainers(document.value)) {
         page.elements = page.elements.filter((node) => !idSet.has(node.id))
       }
       // 从循环区块中剔除被删元素，区块成员为空时一并移除
@@ -229,7 +250,7 @@ export function createElementStore(deps: {
       nodeId: string,
       targetDisplayIndex: number,
     ): void {
-      const page = deps.page.get(pageId)
+      const page = getContainer(pageId)
       if (!page) {
         return
       }
@@ -306,7 +327,7 @@ export function createElementStore(deps: {
       nodeId: string,
       toIndex: number,
     ): void {
-      const page = deps.page.get(pageId)
+      const page = getContainer(pageId)
       if (!page) {
         return
       }

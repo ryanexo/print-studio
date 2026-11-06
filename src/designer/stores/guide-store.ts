@@ -3,7 +3,10 @@ import { computed, toRefs } from 'vue'
 
 import type { Guide, PageNode } from '@/core/types'
 
-import { createId } from '@/core/document-model'
+import {
+  createId,
+  findElementContainer, iterateElementContainers 
+} from '@/core/document-model'
 import { round } from '@/core/units'
 
 import type { createDocumentStore } from './document-store'
@@ -20,12 +23,17 @@ export function createGuideStore(deps: {
     const { data: document } = toRefs(deps.document)
     const pushHistory = deps.history.commit
 
+    /** 容器统一解析：文档页面优先，其次页面模板容器（模板编辑态参考线全能力） */
+    function getContainer(containerId: string): PageNode | undefined {
+      return findElementContainer(document.value, containerId)
+    }
+
     const hasAny = computed(() =>
       document.value.pages.some((page) => page.guides.length > 0),
     )
 
     function getGuidesByPage(pageId: string): Guide[] {
-      return deps.page.get(pageId)?.guides ?? []
+      return getContainer(pageId)?.guides ?? []
     }
 
     function getGuide(pageId: string, guideId: string): Guide | undefined {
@@ -33,7 +41,7 @@ export function createGuideStore(deps: {
     }
 
     function findGuide(id: string): null | { guide: Guide; page: PageNode } {
-      for (const page of document.value.pages) {
+      for (const page of iterateElementContainers(document.value)) {
         const guide = getGuide(page.id, id)
         if (guide) {
           return { guide, page }
@@ -48,7 +56,7 @@ export function createGuideStore(deps: {
       position: number,
       options: MutationOptions = {},
     ): Guide | null {
-      const page = deps.page.get(pageId)
+      const page = getContainer(pageId)
       if (!page) {
         return null
       }
@@ -84,7 +92,7 @@ export function createGuideStore(deps: {
       guideId: string,
       options: MutationOptions = {},
     ): void {
-      const page = deps.page.get(pageId)
+      const page = getContainer(pageId)
       if (page) {
         page.guides = page.guides.filter((item) => item.id !== guideId)
         if (!options.transient) {
