@@ -55,6 +55,60 @@ afterEach(() => {
 })
 
 describe('composed editor stores', () => {
+  it('renames data sources atomically while preserving order and rejecting conflicts', () => {
+    const store = useEditorStore()
+    store.document.data.dataSources = []
+    const source = { key: 'orders', label: 'Orders', schema: [] }
+    const otherSource = { key: 'customer', label: 'Customer', schema: [] }
+    store.dataSource.upsert(source)
+    store.dataSource.upsert(otherSource)
+    const bus = new TypedEventBus<DesignerEventMap>()
+    const onEvent = vi.fn()
+    bus.on('*', onEvent)
+    disposeEvents = bindStoreEvents(store, bus)
+    const renamedSource = { ...source, key: 'invoices' }
+    store.dataSource.upsert(renamedSource, source.key)
+    expect(store.dataSource.list).toEqual([renamedSource, otherSource])
+    expect(
+      onEvent.mock.calls.filter(([name]) => name === 'history:pushed'),
+    ).toHaveLength(1)
+    expect(onEvent).toHaveBeenCalledWith('datasource:upserted', {
+      source: renamedSource,
+    })
+    expect(onEvent).toHaveBeenCalledWith(
+      'action:dataSource.upsert',
+      expect.objectContaining({ args: [renamedSource, source.key] }),
+    )
+    expect(onEvent).not.toHaveBeenCalledWith(
+      'datasource:removed',
+      expect.anything(),
+    )
+
+    store.history.undo()
+    expect(store.dataSource.list).toEqual([source, otherSource])
+    store.history.redo()
+    expect(store.dataSource.list).toEqual([renamedSource, otherSource])
+
+    onEvent.mockClear()
+    expect(() => {
+      store.dataSource.upsert(
+        { ...renamedSource, key: otherSource.key },
+        renamedSource.key,
+      )
+    }).toThrow()
+    expect(store.dataSource.list).toEqual([renamedSource, otherSource])
+    expect(() => {
+      store.dataSource.upsert(
+        { ...renamedSource, key: 'missingTarget' },
+        'missing',
+      )
+    }).toThrow()
+    expect(store.dataSource.list).toEqual([renamedSource, otherSource])
+    expect(onEvent).not.toHaveBeenCalled()
+    store.history.undo()
+    expect(store.dataSource.list).toEqual([source, otherSource])
+  })
+
   it('updates page geometry through the active scope and keeps template names consistent', () => {
     const store = useEditorStore()
     const pageId = store.page.activeId

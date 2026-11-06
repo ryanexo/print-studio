@@ -1,8 +1,11 @@
-import { trans } from '@/locales/runtime'
 /**
  * 文档模型的操作函数：创建、查找、克隆、序列化校验。
  * 保持纯函数，便于在任何环境（不依赖 Vue）中使用。
  */
+
+import { v7 as uuidv7 } from 'uuid'
+
+import { trans } from '@/locales/runtime'
 
 import type {
   DataSource,
@@ -22,12 +25,8 @@ import { pointsNodePatch } from './geometry'
 
 export const DOCUMENT_VERSION = '1.0'
 
-let idCounter = 0
-
 export function createId(prefix = 'id'): string {
-  idCounter += 1
-  const random = Math.random().toString(36).slice(2, 8)
-  return `${prefix}-${Date.now().toString(36)}-${idCounter.toString(36)}-${random}`
+  return `${prefix}-${uuidv7()}`
 }
 
 export function createPage(

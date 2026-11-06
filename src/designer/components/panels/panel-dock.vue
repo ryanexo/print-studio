@@ -88,6 +88,10 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
           v-for="column in panel.floatingColumns"
           :key="column.id"
           class="panel-dock__floating"
+          :class="{
+            'panel-dock__floating--dragging':
+              panel.drag?.columnId === column.id,
+          }"
           :style="floatingStyle(column)"
           :column="column"
           :collapsed="column.collapsed"
@@ -98,6 +102,10 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
       <div
         v-if="interactions.preview.value"
         class="panel-dock__preview"
+        :class="{
+          'panel-dock__preview--insertion':
+            interactions.preview.value.insertion,
+        }"
         :style="{
           left: `${interactions.preview.value.left}px`,
           top: `${interactions.preview.value.top}px`,
@@ -111,6 +119,8 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
 
 <style scoped>
 .panel-dock {
+  position: relative;
+  z-index: var(--z-index-panel-dock);
   display: flex;
   flex-shrink: 0;
   min-height: 0;
@@ -127,6 +137,13 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
   position: absolute;
   pointer-events: auto;
 }
+.panel-dock__floating--dragging {
+  z-index: 1;
+  pointer-events: none;
+}
+.panel-dock__floating--dragging :deep(*) {
+  pointer-events: none !important;
+}
 .panel-dock__preview {
   position: fixed;
   z-index: calc(var(--z-index-panel-float) + 3);
@@ -134,5 +151,9 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
   background: var(--color-accent-soft);
   outline: 2px solid var(--color-accent);
   outline-offset: -2px;
+}
+.panel-dock__preview--insertion {
+  background: var(--color-accent);
+  outline: none;
 }
 </style>

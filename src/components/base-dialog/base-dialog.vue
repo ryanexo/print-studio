@@ -19,7 +19,7 @@ const props = withDefaults(defineProps<BaseDialogProps>(), {
   confirmLoading: false,
   confirmOnEnter: false,
   destroyOnClose: true,
-  draggable: false,
+  draggable: true,
   footer: true,
   width: 460,
 })

@@ -3,6 +3,7 @@ import type { Component } from 'vue'
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowReactive } from 'vue'
 
+import { createId } from '@/core/document-model'
 import { clamp } from '@/core/units'
 
 import type {
@@ -33,7 +34,7 @@ const STORAGE_KEY = 'print-studio:panel-layout'
 function createGroup(panelIds: string[]): PanelGroup {
   return {
     activeId: panelIds[0] ?? '',
-    id: crypto.randomUUID(),
+    id: createId('panel-group'),
     panelIds,
     weight: 1,
   }
@@ -45,7 +46,7 @@ function createColumn(groups: PanelGroup[]): PanelColumn {
     floating: false,
     groups,
     height: 480,
-    id: crypto.randomUUID(),
+    id: createId('panel-column'),
     railWidth: PANEL_RAIL_DEFAULT,
     width: PANEL_WIDTH_DEFAULT,
     x: 80,
@@ -225,6 +226,7 @@ export function createPanelStore() {
     const layout = ref<PanelLayout>(loadLayout())
     const openGroupId = ref<null | string>(null)
     const drag = ref<null | PanelDragState>(null)
+    const dragLayout = ref<null | PanelLayout>(null)
     const dockedColumns = computed(() => {
       return layout.value.columns.filter((column) => {
         return !column.floating
@@ -242,8 +244,27 @@ export function createPanelStore() {
         })
       }
     })
+    const isWholeColumnDrag = computed(() => {
+      return function (
+        source: Pick<PanelDragState, 'columnId' | 'groupId' | 'panelId'>,
+      ): boolean {
+        const column = findColumn.value(source.columnId)
+        if (!column) {
+          return false
+        }
+        return (
+          !source.groupId ||
+          (column.groups.length === 1 &&
+            column.groups[0].id === source.groupId &&
+            (!source.panelId || column.groups[0].panelIds.length === 1))
+        )
+      }
+    })
 
     function persist(): void {
+      if (dragLayout.value) {
+        return
+      }
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(layout.value))
       } catch {
@@ -381,8 +402,61 @@ export function createPanelStore() {
       )
     }
 
-    function beginDrag(state: Omit<PanelDragState, 'target'>): void {
+    function beginDrag(
+      state: Omit<PanelDragState, 'target'>,
+      bounds?: Pick<PanelColumn, 'collapsed' | 'height' | 'width' | 'x' | 'y'>,
+    ): void {
+      cancelDrag()
+      const column = findColumn.value(state.columnId)
+      if (!column) {
+        return
+      }
       closePopout()
+      if (bounds) {
+        dragLayout.value = {
+          columns: layout.value.columns.map((entry) => {
+            return {
+              ...entry,
+              groups: entry.groups.map((group) => {
+                return { ...group, panelIds: [...group.panelIds] }
+              }),
+            }
+          }),
+          version: 1,
+        }
+        let floating = column
+        if (!isWholeColumnDrag.value(state)) {
+          movePanels(state, { placement: 'float', x: bounds.x, y: bounds.y })
+          const moved = floatingColumns.value.at(-1)
+          if (!moved) {
+            cancelDrag()
+            return
+          }
+          floating = moved
+          floating.width = bounds.width
+          floating.height = bounds.height
+        } else {
+          if (!column.floating) {
+            column.height = bounds.height
+          }
+          column.collapsed = bounds.collapsed
+          if (column.collapsed) {
+            column.railWidth = bounds.width
+          } else {
+            column.width = bounds.width
+          }
+        }
+        floating.floating = true
+        floating.x = bounds.x
+        floating.y = bounds.y
+        drag.value = {
+          columnId: floating.id,
+          target: null,
+          x: state.x,
+          y: state.y,
+        }
+        return
+      }
       drag.value = { ...state, target: null }
     }
 
@@ -396,7 +470,20 @@ export function createPanelStore() {
       }
     }
 
+    function moveDrag(x: number, y: number): void {
+      const column = findColumn.value(drag.value?.columnId ?? '')
+      if (!dragLayout.value || !column) {
+        return
+      }
+      column.x = x
+      column.y = y
+    }
+
     function cancelDrag(): void {
+      if (dragLayout.value) {
+        layout.value = dragLayout.value
+        dragLayout.value = null
+      }
       drag.value = null
     }
 
@@ -417,6 +504,28 @@ export function createPanelStore() {
           (target.columnId && !targetColumn) ||
           (target.groupId && !targetGroup)
         ) {
+          return
+        }
+        if (
+          sourceColumn.floating &&
+          !source.groupId &&
+          !source.panelId &&
+          target.placement === 'float'
+        ) {
+          const width = sourceColumn.collapsed
+            ? sourceColumn.railWidth
+            : sourceColumn.width
+          sourceColumn.x = clamp(
+            target.x ?? sourceColumn.x,
+            0,
+            Math.max(0, window.innerWidth - width),
+          )
+          sourceColumn.y = clamp(
+            target.y ?? sourceColumn.y,
+            0,
+            Math.max(0, window.innerHeight - 180),
+          )
+          persist()
           return
         }
         const groups = sourceColumn.groups.filter((group) => {
@@ -491,10 +600,13 @@ export function createPanelStore() {
 
     function finishDrag(): void {
       const state = drag.value
-      if (state?.target) {
-        movePanels(state, state.target)
+      if (!state?.target) {
+        cancelDrag()
+        return
       }
-      cancelDrag()
+      dragLayout.value = null
+      movePanels(state, state.target)
+      drag.value = null
     }
 
     function resetLayout(): void {
@@ -522,10 +634,13 @@ export function createPanelStore() {
       definitions,
       dockedColumns,
       drag,
+      dragLayout,
       findColumn,
       finishDrag,
       floatingColumns,
+      isWholeColumnDrag,
       layout,
+      moveDrag,
       movePanels,
       openGroupId,
       persist,

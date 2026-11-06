@@ -10,6 +10,7 @@
 @theme {
   --z-index-panel-heading: 1;
   --z-index-panel-handle: 2;
+  --z-index-panel-dock: 30;
   /* 悬浮面板：脱离右栏后盖过画布与工具条，低于对话框层 */
   --z-index-panel-float: 40;
   --z-index-canvas-tools: 20;

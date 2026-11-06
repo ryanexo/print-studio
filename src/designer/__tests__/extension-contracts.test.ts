@@ -267,7 +267,7 @@ describe('designer extension lifecycle', () => {
     const command = ctx.commands.get('tool.use.element:contract-runtime')
     expect(command?.shortcut).toBe('z')
     expect(
-      wrapper.find('button[aria-label="Custom runtime tool (Z)"]').exists(),
+      wrapper.find('button[aria-label="Custom runtime tool（Z）"]').exists(),
     ).toBe(true)
     await ctx.commands.execute('tool.use.element:contract-runtime')
     expect(ctx.store().view.activeTool).toBe('element:contract-runtime')
@@ -275,7 +275,7 @@ describe('designer extension lifecycle', () => {
     await nextTick()
     expect(ctx.commands.has('tool.use.element:contract-runtime')).toBe(false)
     expect(
-      wrapper.find('button[aria-label="Custom runtime tool (Z)"]').exists(),
+      wrapper.find('button[aria-label="Custom runtime tool（Z）"]').exists(),
     ).toBe(false)
   })
 
@@ -296,7 +296,7 @@ describe('designer extension lifecycle', () => {
       }
     })
     await nextTick()
-    await wrapper.get('button[aria-label="矩形 (R)"]').trigger('click')
+    await wrapper.get('button[aria-label="矩形（R）"]').trigger('click')
     expect(run).toHaveBeenCalledOnce()
   })
 

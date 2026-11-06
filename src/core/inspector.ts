@@ -6,7 +6,9 @@ export function readInspectorValue(
   node: ElementNode,
   field: InspectorField,
 ): unknown {
-  return field.value ? field.value.get(node) : getPropsPath(node.props, field.key)
+  return field.value
+    ? field.value.get(node)
+    : getPropsPath(node.props, field.key)
 }
 
 /* ------------------------------------------------------------------ */
@@ -57,28 +59,50 @@ export function writePropsPatch(
 }
 
 export const expressionBinding: Required<
-  Pick<InspectorBinding, 'isBound' | 'read' | 'write'>
+  Pick<InspectorBinding, 'isBound' | 'read' | 'readPaths' | 'write'>
 > = {
   isBound(node, field) {
     return containsExpression(readInspectorValue(node, field))
   },
   read(node, field) {
+    return expressionBinding.readPaths(node, field)[0] ?? ''
+  },
+  readPaths(node, field) {
     const value = readInspectorValue(node, field)
     if (typeof value !== 'string') {
-      return ''
+      return []
     }
-    const match = value.match(/\{\{\s*([^{}]+?)\s*\}\}/)
-    return match ? match[1].split('|')[0].trim() : ''
+    const paths = [...value.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)].map(
+      (match) => {
+        return match[1].split('|')[0].trim()
+      },
+    )
+    return [...new Set(paths)]
   },
-  write(node, field, path, mode) {
+  write(node, field, path, mode, selection) {
     const current = readInspectorValue(node, field)
-    const prefix =
-      mode === 'append' && typeof current === 'string' ? current : ''
-    const value = `${prefix}{{ ${path} }}`
+    const content = typeof current === 'string' ? current : ''
+    let value = `{{ ${path} }}`
+    if (mode === 'append') {
+      const start = Math.max(
+        0,
+        Math.min(selection?.start ?? content.length, content.length),
+      )
+      const end = Math.max(
+        start,
+        Math.min(selection?.end ?? start, content.length),
+      )
+      value = `${content.slice(0, start)}${value}${content.slice(end)}`
+    }
     if (field.value) {
       return field.value.set(node, value)
     }
-    return { props: { ...node.props, ...writePropsPatch(node.props, field.key, value) } }
+    return {
+      props: {
+        ...node.props,
+        ...writePropsPatch(node.props, field.key, value),
+      },
+    }
   },
 }
 

@@ -241,7 +241,7 @@ function onHeaderClick(context: ButtonGroupClickContext): void {
                   jsonErrorDetail ||
                   trans('designer.previewDialog.invalidFormatMessage'),
               })
-            : ''
+            : trans('designer.previewDialog.printDataHint')
         "
       >
         <t-textarea

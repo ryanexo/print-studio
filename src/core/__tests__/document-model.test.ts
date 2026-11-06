@@ -1,12 +1,32 @@
+import { validate, version } from 'uuid'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { registerBuiltinElements } from '@/elements'
 
-import { deserializeDocument } from '../document-model'
+import { createId, deserializeDocument } from '../document-model'
 import { DesignerException } from '../errors'
 
 beforeEach(() => {
   registerBuiltinElements()
+})
+
+describe('document IDs', () => {
+  it('uses UUID v7 while preserving default and custom prefixes', () => {
+    for (const prefix of ['id', 'page', 'panel-group', 'panel-column']) {
+      const id = prefix === 'id' ? createId() : createId(prefix)
+      expect(id.startsWith(`${prefix}-`)).toBe(true)
+      const uuid = id.slice(prefix.length + 1)
+      expect(validate(uuid)).toBe(true)
+      expect(version(uuid)).toBe(7)
+    }
+  })
+
+  it('creates unique IDs during rapid consecutive calls', () => {
+    const ids = Array.from({ length: 1000 }, () => {
+      return createId()
+    })
+    expect(new Set(ids).size).toBe(ids.length)
+  })
 })
 
 describe('document deserialization', () => {

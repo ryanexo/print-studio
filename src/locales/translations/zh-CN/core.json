@@ -1,17 +1,17 @@
 {
   "dataContext": {
-    "unknownFormatter": "未知格式化器「{formatterName}」（表达式 {'{'}{'{'} {bindingPath} {'|'} {formatterName} {'}'}{'}'} 按原值输出）",
+    "unknownFormatter": "不支持格式「{formatterName}」，字段「{bindingPath}」已按原值输出。",
     "scopedWarning": "{source}：{message}",
     "namedElementDescription": "元素「{elementName}」({elementType})",
     "unnamedElementDescription": "元素 {elementType}#{elementId}",
-    "bindingPathMissing": "绑定取值失败: {'{'}{'{'} {bindingPath} {'}'}{'}'}（数据中不存在该路径，已输出为空）"
+    "bindingPathMissing": "未找到字段「{bindingPath}」，已输出为空。"
   },
   "dataSource": {
     "arrayType": "数组",
     "sampleValue": "示例{fieldName}"
   },
   "documentExpand": {
-    "repeatCollectionMissing": "循环区块「{groupName}」绑定失败: {collection}（数据中不存在该数组，区块内容已隐藏）",
+    "repeatCollectionMissing": "循环区块「{groupName}」未找到数组「{collection}」，已隐藏区块内容。",
     "repeatColumnsAdjusted": "循环区块「{groupName}」按页宽自动调整为 {columnCount} 列"
   },
   "documentModel": {
@@ -26,7 +26,7 @@
     "sampleTableName": "明细表格",
     "sampleProductColumn": "货品名称",
     "sampleQuantityColumn": "数量",
-    "sampleAmountColumn": "金额(元)",
+    "sampleAmountColumn": "金额（元）",
     "samplePaperProduct": "热敏打印纸 80×80",
     "sampleRibbonProduct": "碳带",
     "sampleScannerProduct": "扫码枪 HD-200",
@@ -37,7 +37,7 @@
     "sampleFooterContent": "第 1 页 · 由 Print Studio 生成",
     "sampleSummaryLabel": "合计",
     "defaultDocumentName": "未命名模板",
-    "orderSourceDescription": "单据头字段：单号、日期、金额等",
+    "orderSourceDescription": "单号、日期、金额等单据信息",
     "sampleOrderDescription": "采购订单",
     "orderNumberField": "单号",
     "orderDescriptionField": "摘要",
@@ -48,12 +48,12 @@
     "sampleCustomerName": "某某科技有限公司",
     "customerNameField": "客户名称",
     "customerPhoneField": "联系电话",
-    "itemsSourceDescription": "数组数据源：表格行绑定 / 循环区块都使用它",
+    "itemsSourceDescription": "用于表格行数据和循环区块的明细数组",
     "itemsSourceName": "明细列表",
     "itemAmountField": "金额",
     "itemsField": "明细项",
-    "invalidDocument": "打开失败：不是有效的模板文件",
-    "missingPages": "打开失败：文档缺少页面数据",
+    "invalidDocument": "无法打开文件，请选择有效的文档 JSON 文件。",
+    "missingPages": "无法打开文档：缺少页面数据。",
     "numberedPageName": "页面 {pageNumber}",
     "defaultRepeatGroupName": "循环区块",
     "blankTemplateName": "空白模板",
@@ -63,7 +63,7 @@
     "duplicateElementType": "元素类型 \"{elementType}\" 已注册"
   },
   "image": {
-    "loadFailed": "图片加载失败: {imageUrl}"
+    "loadFailed": "图片加载失败：{imageUrl}"
   },
   "textLayout": {
     "microsoftYahei": "微软雅黑",

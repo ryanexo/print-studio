@@ -33,6 +33,7 @@ afterEach(() => {
   }
   disposePinia(pinia)
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 function registerPanels() {
@@ -83,6 +84,44 @@ function dispatchPointer(
 }
 
 describe('panel layout', () => {
+  it('creates and restores layout without crypto.randomUUID', () => {
+    vi.stubGlobal('crypto', {
+      getRandomValues: crypto.getRandomValues.bind(crypto),
+    })
+    const panel = registerPanels()
+    const column = getColumn()
+    panel.movePanels(
+      { columnId: column.id, groupId: column.groups[0].id, panelId: 'one' },
+      { placement: 'after' },
+    )
+    const objectIds = panel.layout.columns.flatMap((entry) => {
+      return [
+        entry.id,
+        ...entry.groups.map((group) => {
+          return group.id
+        }),
+      ]
+    })
+    expect(
+      objectIds.every((id) => {
+        return id.length > 0
+      }),
+    ).toBe(true)
+    expect(new Set(objectIds).size).toBe(objectIds.length)
+    const saved = JSON.stringify(panel.layout)
+
+    disposePinia(pinia)
+    pinia = createPinia()
+    setActivePinia(pinia)
+    const restored = registerPanels()
+    expect(JSON.stringify(restored.layout)).toBe(saved)
+    expect(allPanelIds().sort()).toEqual(['one', 'three', 'two'])
+
+    restored.resetLayout()
+    expect(restored.layout.columns).toHaveLength(1)
+    expect(allPanelIds()).toEqual(['one', 'two', 'three'])
+  })
+
   it('registers arbitrary panels without duplicating placement and restores overrides', () => {
     const panel = registerPanels()
     expect(getColumn().groups).toHaveLength(3)
@@ -335,6 +374,7 @@ describe('panel layout', () => {
     await nextTick()
     expect(panel.drag?.target?.placement).toBe('float')
     dispatchPointer(window, 'pointercancel')
+    await nextTick()
     expect(panel.drag).toBeNull()
     expect(panel.floatingColumns).toHaveLength(0)
     dispatchPointer(
@@ -349,6 +389,166 @@ describe('panel layout', () => {
     dispatchPointer(window, 'pointerup', 200, 200)
     expect(panel.floatingColumns).toHaveLength(0)
   })
+
+  it.each(['tab', 'group', 'column'] as const)(
+    'moves real %s contents during dragging without saving the temporary layout',
+    async (source) => {
+      const panel = registerPanels()
+      panel.persist()
+      const saved = localStorage.getItem('print-studio:panel-layout')
+      const before = JSON.stringify(panel.layout)
+      const wrapper = mount(PanelDock, { attachTo: document.body })
+      disposers.push(() => wrapper.unmount())
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 280, 300),
+      )
+      const originalElementFromPoint = document.elementFromPoint
+      document.elementFromPoint = vi.fn(() => document.body)
+      disposers.push(() => {
+        document.elementFromPoint = originalElementFromPoint
+      })
+      const selectors = {
+        column: '.panel-column__grip',
+        group: '.panel-group__grip',
+        tab: '[data-dock-tab="one"]',
+      }
+      dispatchPointer(
+        wrapper.get(selectors[source]).element,
+        'pointerdown',
+        50,
+        20,
+      )
+      dispatchPointer(window, 'pointermove', 200, 120)
+      await nextTick()
+
+      const floating = document.querySelector<HTMLElement>(
+        '.panel-dock__floating--dragging',
+      )
+      expect(floating).not.toBeNull()
+      expect(floating?.querySelectorAll('input')).toHaveLength(
+        source === 'column' ? 3 : 1,
+      )
+      expect(floating?.style.left).toBe('150px')
+      expect(floating?.style.top).toBe(source === 'column' ? '100px' : '82px')
+      expect(document.querySelector('.panel-dock__preview')).toBeNull()
+      expect(panel.floatingColumns).toHaveLength(1)
+      expect(localStorage.getItem('print-studio:panel-layout')).toBe(saved)
+
+      dispatchPointer(window, 'pointermove', 250, 150)
+      await nextTick()
+      expect(floating?.style.left).toBe('200px')
+      expect(floating?.style.top).toBe(source === 'column' ? '130px' : '112px')
+      dispatchPointer(window, 'pointercancel')
+      await nextTick()
+      expect(JSON.stringify(panel.layout)).toBe(before)
+      expect(localStorage.getItem('print-studio:panel-layout')).toBe(saved)
+      expect(
+        document.querySelector('.panel-dock__floating--dragging'),
+      ).toBeNull()
+    },
+  )
+
+  it.each(['column', 'group', 'tab'] as const)(
+    'moves an existing floating panel by its %s without jumping or remounting its contents',
+    async (source) => {
+      const panel = registerPanels()
+      const initial = getColumn()
+      panel.movePanels(
+        { columnId: initial.id, groupId: initial.groups[0].id },
+        { placement: 'float', x: 120, y: 90 },
+      )
+      const column = panel.floatingColumns[0]
+      const wrapper = mount(PanelDock, { attachTo: document.body })
+      disposers.push(() => wrapper.unmount())
+      const floating = document.querySelector<HTMLElement>(
+        '.panel-dock__floating',
+      )
+      const selectors = {
+        column: '.panel-column__grip',
+        group: '.panel-group__grip',
+        tab: '[data-dock-tab="one"]',
+      }
+      const handle = floating?.querySelector(selectors[source])
+      const input = floating?.querySelector('input')
+      if (!floating || !handle || !input) {
+        throw new Error('Missing floating panel')
+      }
+      input.value = 'retained'
+      vi.spyOn(floating, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(120, 90, 280, 480),
+      )
+      const originalElementFromPoint = document.elementFromPoint
+      document.elementFromPoint = vi.fn(() => document.body)
+      disposers.push(() => {
+        document.elementFromPoint = originalElementFromPoint
+      })
+      dispatchPointer(handle, 'pointerdown', 220, 100)
+      dispatchPointer(window, 'pointermove', 270, 150)
+      await nextTick()
+      expect(floating.style.left).toBe('170px')
+      expect(floating.style.top).toBe('140px')
+      expect(floating.querySelector('input')).toBe(input)
+      expect(input.value).toBe('retained')
+      expect(document.querySelector('.panel-dock__preview')).toBeNull()
+      dispatchPointer(window, 'pointerup', 270, 150)
+      await nextTick()
+      expect(panel.floatingColumns[0].id).toBe(column.id)
+      expect(floating.querySelector('input')).toBe(input)
+      expect(
+        JSON.parse(localStorage.getItem('print-studio:panel-layout') ?? '{}'),
+      ).toMatchObject({
+        columns: expect.arrayContaining([
+          expect.objectContaining({ id: column.id, x: 170, y: 140 }),
+        ]),
+      })
+    },
+  )
+
+  it.each(['Escape', 'blur'] as const)(
+    'restores floating positions and saved layout when cancelled by %s',
+    async (reason) => {
+      const panel = registerPanels()
+      panel.movePanels(
+        { columnId: getColumn().id },
+        { placement: 'float', x: 120, y: 90 },
+      )
+      const saved = localStorage.getItem('print-studio:panel-layout')
+      const before = JSON.stringify(panel.layout)
+      const wrapper = mount(PanelDock, { attachTo: document.body })
+      disposers.push(() => wrapper.unmount())
+      const handle = document.querySelector(
+        '.panel-dock__floating .panel-column__grip',
+      )
+      if (!handle) {
+        throw new Error('Missing floating handle')
+      }
+      const originalElementFromPoint = document.elementFromPoint
+      document.elementFromPoint = vi.fn(() => document.body)
+      disposers.push(() => {
+        document.elementFromPoint = originalElementFromPoint
+      })
+      dispatchPointer(handle, 'pointerdown', 130, 100)
+      dispatchPointer(window, 'pointermove', 230, 200)
+      await nextTick()
+      expect(panel.drag).not.toBeNull()
+      if (reason === 'Escape') {
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }),
+        )
+        window.dispatchEvent(
+          new KeyboardEvent('keyup', { code: 'Escape', key: 'Escape' }),
+        )
+      } else {
+        window.dispatchEvent(new Event('blur'))
+      }
+      await nextTick()
+      expect(panel.drag).toBeNull()
+      expect(JSON.stringify(panel.layout)).toBe(before)
+      expect(localStorage.getItem('print-studio:panel-layout')).toBe(saved)
+      dispatchPointer(window, 'pointerup', 230, 200)
+      expect(JSON.stringify(panel.layout)).toBe(before)
+    },
+  )
 
   it('does not swallow the first intentional click after a completed pointer drag', async () => {
     const panel = registerPanels()
@@ -378,6 +578,123 @@ describe('panel layout', () => {
     await toggle.trigger('click')
     expect(getColumn().collapsed).toBe(true)
   })
+
+  it('shows solid insertion lines for group edges and tab reordering, but an area for merging', async () => {
+    const panel = registerPanels()
+    const wrapper = mount(PanelDock, { attachTo: document.body })
+    disposers.push(() => wrapper.unmount())
+    const originalElementFromPoint = document.elementFromPoint
+    const targetGroup = wrapper.findAll('[data-dock-group]')[1]
+    const targetColumn = wrapper.get('[data-dock-column]')
+    const targetTab = targetGroup.get('[data-dock-tab]')
+    const targetContent = targetGroup.get('[data-panel-surface] input')
+    const groupRect = new DOMRect(700, 200, 280, 300)
+    vi.spyOn(targetColumn.element, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(700, 0, 280, 800),
+    )
+    vi.spyOn(targetGroup.element, 'getBoundingClientRect').mockReturnValue(
+      groupRect,
+    )
+    vi.spyOn(targetTab.element, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(700, 200, 70, 30),
+    )
+    document.elementFromPoint = vi.fn(() => targetContent.element)
+    disposers.push(() => {
+      document.elementFromPoint = originalElementFromPoint
+    })
+    dispatchPointer(
+      wrapper.get('[data-dock-tab="one"]').element,
+      'pointerdown',
+      800,
+      100,
+    )
+
+    for (const [clientY, top, placement] of [
+      [240, '200px', 'top'],
+      [490, '496px', 'bottom'],
+    ] as const) {
+      dispatchPointer(window, 'pointermove', 800, clientY)
+      await nextTick()
+      const preview = document.querySelector<HTMLElement>(
+        '.panel-dock__preview',
+      )
+      expect(panel.drag?.target?.placement).toBe(placement)
+      expect(preview?.classList).toContain('panel-dock__preview--insertion')
+      expect(preview?.style.height).toBe('4px')
+      expect(preview?.style.top).toBe(top)
+      expect(preview?.style.width).toBe('280px')
+    }
+
+    dispatchPointer(window, 'pointermove', 800, 350)
+    await nextTick()
+    expect(panel.drag?.target?.placement).toBe('tab')
+    expect(document.querySelector('.panel-dock__preview--insertion')).toBeNull()
+
+    document.elementFromPoint = vi.fn(() => targetTab.element)
+    dispatchPointer(window, 'pointermove', 750, 210)
+    await nextTick()
+    const preview = document.querySelector<HTMLElement>('.panel-dock__preview')
+    expect(preview?.classList).toContain('panel-dock__preview--insertion')
+    expect(preview?.style.width).toBe('4px')
+    expect(preview?.style.height).toBe('30px')
+    expect(preview?.style.left).toBe('700px')
+    dispatchPointer(window, 'pointercancel')
+  })
+
+  it.each(['tab', 'header', 'grip'] as const)(
+    'inserts a panel above the first group when dropped on its %s top edge',
+    async (target) => {
+      const panel = registerPanels()
+      const wrapper = mount(PanelDock, { attachTo: document.body })
+      disposers.push(() => wrapper.unmount())
+      const column = getColumn()
+      const targetGroup = wrapper.findAll('[data-dock-group]')[0]
+      const selectors = {
+        grip: '.panel-group__grip',
+        header: '.panel-group__header',
+        tab: '[data-dock-tab]',
+      }
+      const hit = targetGroup.get(selectors[target]).element
+      const originalElementFromPoint = document.elementFromPoint
+      document.elementFromPoint = vi.fn(() => hit)
+      disposers.push(() => {
+        document.elementFromPoint = originalElementFromPoint
+      })
+      vi.spyOn(
+        wrapper.get('[data-dock-column]').element,
+        'getBoundingClientRect',
+      ).mockReturnValue(new DOMRect(700, 0, 280, 800))
+      vi.spyOn(targetGroup.element, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(700, 18, 280, 250),
+      )
+
+      dispatchPointer(
+        wrapper.get('[data-dock-tab="three"]').element,
+        'pointerdown',
+        750,
+        600,
+      )
+      dispatchPointer(window, 'pointermove', 750, 22)
+      await nextTick()
+      expect(panel.drag?.target).toMatchObject({
+        columnId: column.id,
+        groupId: column.groups[0].id,
+        placement: 'top',
+      })
+      const preview = document.querySelector<HTMLElement>(
+        '.panel-dock__preview--insertion',
+      )
+      expect(preview?.style.top).toBe('18px')
+      expect(preview?.style.height).toBe('4px')
+      expect(preview?.style.width).toBe('280px')
+
+      dispatchPointer(window, 'pointerup', 750, 22)
+      await nextTick()
+      expect(allPanelIds()).toEqual(['three', 'one', 'two'])
+      expect(panel.drag).toBeNull()
+      expect(document.querySelector('.panel-dock__preview')).toBeNull()
+    },
+  )
 
   it('opens a collapsed panel, closes on outside click or Escape, and retains tab input state', async () => {
     const panel = registerPanels()
