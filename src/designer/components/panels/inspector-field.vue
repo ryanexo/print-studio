@@ -8,6 +8,7 @@ import { expressionBinding, readInspectorValue } from '@/core/inspector'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+import HintText from '../../ui/hint-text.vue'
 import Icon from '../../ui/icon.vue'
 import BindingPicker from '../binding/binding-picker.vue'
 import DesignerField from '../forms/designer-field.vue'
@@ -134,9 +135,14 @@ function commit(): void {
       :schema="schema"
       :form-props="inspectorFormProps"
     />
-    <p v-if="isBound && currentBindingPath" class="designer-field__hint">
+    <hint-text
+      v-if="isBound && currentBindingPath"
+      class="mt-1"
+      size="md"
+      variant="accent"
+    >
       {{ bindingHint }}
-    </p>
+    </hint-text>
     <template v-if="binding" #actions>
       <t-button
         variant="text"

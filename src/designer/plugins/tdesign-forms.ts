@@ -75,8 +75,9 @@ export const tdesignFormsPlugin: DesignerPlugin = {
           field: 'value',
           props: {
             ...field.controlProps,
+            // 节点级数据绑定整体下发，控件自行取用（列绑定相对 bindings.rows 解析）
+            bindings: node.bindings ?? {},
             onCommit: commit,
-            rowsBound: Boolean(node.bindings?.[field.key]),
           },
           type: 'tableField',
         }

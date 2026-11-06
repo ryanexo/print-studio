@@ -14,6 +14,9 @@ import { inferSchemaFromValue, isValidSourceKey } from '@/core/data-source'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+import DialogTabs from '../../ui/dialog-tabs.vue'
+import FormBlock from '../../ui/form-block.vue'
+import HintText from '../../ui/hint-text.vue'
 import Icon from '../../ui/icon.vue'
 import SchemaTreeEditor from '../binding/schema-tree-editor.vue'
 import DesignerField from '../forms/designer-field.vue'
@@ -22,9 +25,13 @@ import DesignerForm from '../forms/designer-form.vue'
 const jsonAutosize = { maxRows: 16, minRows: 7 }
 const store = useEditorContext().store()
 
+/** 右侧编辑区 tab：基础信息 / 数据结构 / 示例数据 */
+type DataSourceTab = 'basic' | 'sample' | 'schema'
+
 const sources = computed<DataSource[]>(function () {
   return store.dataSource.list
 })
+const activeTab = ref<DataSourceTab>('basic')
 const editingKey = ref<null | string>(null)
 const draft = ref<DataSource | null>(null)
 const sampleJson = ref('')
@@ -129,6 +136,7 @@ function selectSource(key: string): void {
   if (!source) {
     return
   }
+  activeTab.value = 'basic'
   editingKey.value = key
   draft.value = JSON.parse(JSON.stringify(source)) as DataSource
   sampleJson.value =
@@ -140,6 +148,7 @@ function selectSource(key: string): void {
 }
 
 function createSource(): void {
+  activeTab.value = 'basic'
   editingKey.value = null
   draft.value = {
     description: '',
@@ -166,6 +175,8 @@ function inferFromSample(): void {
     const parsed = JSON.parse(text) as unknown
     draft.value.schema = inferSchemaFromValue(parsed)
     setSchemaDirty(true)
+    // 引导流：生成成功后跳到数据结构 tab 检查 / 微调
+    activeTab.value = 'schema'
     store.ui.toast(
       trans('designer.dataSourceDialog.schemaGeneratedMessage'),
       'success',
@@ -257,7 +268,6 @@ function onFooterClick(context: ButtonGroupClickContext): void {
     :width="760"
     :height="600"
     :body-padding="false"
-    :footer="false"
     @close="store.ui.closeDialog()"
   >
     <template #header>
@@ -301,12 +311,9 @@ function onFooterClick(context: ButtonGroupClickContext): void {
               </span>
             </span>
           </button>
-          <p
-            v-if="sources.length === 0"
-            class="px-2 py-3 text-[11px] leading-5 text-ink-dim"
-          >
+          <hint-text v-if="sources.length === 0" class="px-2 py-3" size="md">
             {{ trans('designer.dataSourceDialog.noSourcesMessage') }}
-          </p>
+          </hint-text>
         </div>
         <div class="border-t border-edge p-2">
           <t-button
@@ -320,57 +327,67 @@ function onFooterClick(context: ButtonGroupClickContext): void {
         </div>
       </div>
 
-      <!-- 右：编辑表单 -->
-      <div
-        v-if="draft"
-        class="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 py-3"
-      >
-        <designer-form v-model="sourceValues" :schema="sourceSchema" />
-
-        <div class="mb-1 text-[11px] font-medium text-ink">
-          {{ trans('designer.dataSourceDialog.schemaLabel') }}
-        </div>
-        <p class="mb-2 text-[10px] leading-4 text-ink-dim/70">
-          {{ trans('designer.dataSourceDialog.schemaHint') }}
-        </p>
-        <schema-tree-editor
-          v-model:fields="draft.schema"
-          @change="setSchemaDirty(true)"
-        />
-
-        <designer-field
-          class="mt-4"
-          :label="trans('designer.dataSourceDialog.sampleDataLabel')"
-          :validate-status="sampleErrorKey ? 'error' : undefined"
-          :tips="
-            sampleErrorKey
-              ? trans(sampleErrorKey, {
-                  errorMessage:
-                    sampleErrorDetail ||
-                    trans('designer.dataSourceDialog.invalidFormatMessage'),
-                })
-              : ''
-          "
+      <!-- 右：tab 编辑区（基础信息 / 数据结构 / 示例数据），各面板独立滚动 -->
+      <dialog-tabs v-if="draft" v-model="activeTab" class="min-w-0 flex-1">
+        <t-tab-panel
+          value="basic"
+          :label="trans('designer.dataSourceDialog.basicInfoTab')"
         >
-          <t-textarea
-            v-model="sampleJson"
-            :autosize="jsonAutosize"
-            :placeholder="
-              trans('designer.dataSourceDialog.sampleDataPlaceholder')
-            "
-            :spellcheck="false"
-          />
-          <template #actions>
-            <t-button variant="outline" @click="inferFromSample">
-              {{ trans('designer.dataSourceDialog.generateSchemaButton') }}
-            </t-button>
-          </template>
-        </designer-field>
-
-        <div class="mt-4 flex items-center justify-end pb-1">
-          <button-group :actions="footerActions" @click="onFooterClick" />
-        </div>
-      </div>
+          <div class="h-full overflow-y-auto px-3 py-3">
+            <designer-form v-model="sourceValues" :schema="sourceSchema" />
+          </div>
+        </t-tab-panel>
+        <t-tab-panel
+          value="schema"
+          :label="trans('designer.dataSourceDialog.schemaTab')"
+        >
+          <div class="h-full overflow-y-auto">
+            <form-block
+              :hint="trans('designer.dataSourceDialog.schemaHint')"
+              :title="trans('designer.dataSourceDialog.schemaLabel')"
+            >
+              <schema-tree-editor
+                v-model:fields="draft.schema"
+                @change="setSchemaDirty(true)"
+              />
+            </form-block>
+          </div>
+        </t-tab-panel>
+        <t-tab-panel
+          value="sample"
+          :label="trans('designer.dataSourceDialog.sampleTab')"
+        >
+          <div class="h-full overflow-y-auto px-3 py-3">
+            <designer-field
+              :label="trans('designer.dataSourceDialog.sampleDataLabel')"
+              :validate-status="sampleErrorKey ? 'error' : undefined"
+              :tips="
+                sampleErrorKey
+                  ? trans(sampleErrorKey, {
+                      errorMessage:
+                        sampleErrorDetail ||
+                        trans('designer.dataSourceDialog.invalidFormatMessage'),
+                    })
+                  : ''
+              "
+            >
+              <t-textarea
+                v-model="sampleJson"
+                :autosize="jsonAutosize"
+                :placeholder="
+                  trans('designer.dataSourceDialog.sampleDataPlaceholder')
+                "
+                :spellcheck="false"
+              />
+              <template #actions>
+                <t-button variant="outline" @click="inferFromSample">
+                  {{ trans('designer.dataSourceDialog.generateSchemaButton') }}
+                </t-button>
+              </template>
+            </designer-field>
+          </div>
+        </t-tab-panel>
+      </dialog-tabs>
       <div
         v-else
         class="flex min-w-0 flex-1 items-center justify-center text-[12px] text-ink-dim"
@@ -378,5 +395,10 @@ function onFooterClick(context: ButtonGroupClickContext): void {
         {{ trans('designer.dataSourceDialog.noSelectionMessage') }}
       </div>
     </div>
+
+    <!-- 保存 / 删除常驻底部，不随内容滚动 -->
+    <template #footer>
+      <button-group :actions="footerActions" @click="onFooterClick" />
+    </template>
   </base-dialog>
 </template>

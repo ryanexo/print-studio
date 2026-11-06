@@ -11,6 +11,7 @@ import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
 import { trans } from '@/locales/runtime'
 
+import HintText from '../../ui/hint-text.vue'
 import Icon from '../../ui/icon.vue'
 import DesignerField from '../forms/designer-field.vue'
 import FieldTree from './field-tree.vue'
@@ -109,15 +110,15 @@ watch(
   { immediate: true },
 )
 
-/** 相对模式：定位 relativeTo 指向的数组字段，取其元素字段作为树根 */
+/** 相对模式：定位 relativeTo 指向的数组字段（绑定路径，含数据源键），取其元素字段作为树根 */
 const relativeFields = computed<DataSourceField[] | null>(function () {
   if (!props.relativeTo) {
     return null
   }
   for (const source of props.sources) {
-    const field = findFieldByPath(source.schema, props.relativeTo)
-    if (field?.type === 'array' && field.children?.length) {
-      return field.children
+    const field = findArrayFieldByBindingPath(source, props.relativeTo)
+    if (field) {
+      return field.children ?? []
     }
   }
   return []
@@ -302,6 +303,23 @@ function findFieldByPath(
   }
   return found
 }
+
+/** 按绑定路径定位数据源内的数组字段：路径以数据源键开头；透明根数组的绑定路径即数据源键 */
+function findArrayFieldByBindingPath(
+  source: DataSource,
+  path: string,
+): DataSourceField | undefined {
+  if (path === source.key) {
+    const root = source.schema
+    return root.length === 1 && root[0].type === 'array' ? root[0] : undefined
+  }
+  const prefix = `${source.key}.`
+  if (!path.startsWith(prefix)) {
+    return undefined
+  }
+  const field = findFieldByPath(source.schema, path.slice(prefix.length))
+  return field?.type === 'array' ? field : undefined
+}
 </script>
 
 <template>
@@ -352,12 +370,9 @@ function findFieldByPath(
               </span>
             </span>
           </button>
-          <p
-            v-if="sources.length === 0"
-            class="px-2 py-3 text-[11px] leading-5 text-ink-dim"
-          >
+          <hint-text v-if="sources.length === 0" class="px-2 py-3" size="md">
             {{ trans('designer.bindingPicker.noSourcesMessage') }}
-          </p>
+          </hint-text>
         </div>
       </div>
 
@@ -386,9 +401,9 @@ function findFieldByPath(
             :selected="selectedPath"
             @select="onSelect"
           />
-          <p v-else class="py-3 text-[11px] leading-5 text-ink-dim">
+          <hint-text v-else class="py-3" size="md">
             {{ trans(treeHintKey, { collection: relativeTo }) }}
-          </p>
+          </hint-text>
         </div>
 
         <!-- 第三层：表达式预览 + 手动输入 -->
@@ -410,10 +425,7 @@ function findFieldByPath(
                 @click="onSubmitClick"
               />
             </div>
-            <p
-              v-if="rejectedHintKey"
-              class="mt-1 text-[10px] leading-4 text-danger"
-            >
+            <hint-text v-if="rejectedHintKey" class="mt-1" variant="danger">
               {{
                 trans(rejectedHintKey, {
                   fieldName: rejectedField?.label || rejectedField?.name,
@@ -424,7 +436,7 @@ function findFieldByPath(
                   ),
                 })
               }}
-            </p>
+            </hint-text>
             <!-- 替换二次确认：现有内容将被覆盖，须用户确认后才写入 -->
             <div
               v-if="confirmingReplace"
@@ -443,9 +455,7 @@ function findFieldByPath(
               </span>
               <button-group :actions="confirmActions" @click="onConfirmClick" />
             </div>
-            <p class="mt-1 text-[10px] leading-4 text-ink-dim/70">
-              {{ trans(modeHintKey) }}
-            </p>
+            <hint-text class="mt-1" :text="trans(modeHintKey)" />
           </designer-field>
         </div>
       </div>
