@@ -21,7 +21,7 @@ const emit = defineEmits<{
 
 const model = defineModel<string>()
 
-const swatchValue = computed(function () {
+const swatchValue = computed(() => {
   const value = model.value
   return value || '#ffffff'
 })

@@ -39,7 +39,7 @@ const meta = ref<{ elementIds: string[]; id: null | string }>({
   id: null,
 })
 
-const DIRECTION_OPTIONS = computed(function () {
+const DIRECTION_OPTIONS = computed(() => {
   return [
     {
       label: trans('designer.repeatDialog.verticalLayoutOption'),
@@ -54,7 +54,7 @@ function gridOnly({ values }: { values: SFormValues }) {
   return values.direction !== 'grid'
 }
 
-const schema = computed<SFormSchema>(function () {
+const schema = computed<SFormSchema>(() => {
   return [
     {
       field: 'name',
@@ -119,19 +119,19 @@ const schema = computed<SFormSchema>(function () {
   ]
 })
 
-const isCreating = computed(function () {
+const isCreating = computed(() => {
   return meta.value.id === null
 })
 
 /** 创建模式下，选中元素已属于其他区块时的防重复提示 */
-const conflictGroup = computed<null | RepeatGroup>(function () {
+const conflictGroup = computed<null | RepeatGroup>(() => {
   if (!isCreating.value) {
     return null
   }
   return store.repeatGroup.getByElements(meta.value.elementIds)[0] ?? null
 })
 
-const editingGroup = computed<null | RepeatGroup>(function () {
+const editingGroup = computed<null | RepeatGroup>(() => {
   const groupId = store.ui.activeDialog.groupId
   return groupId ? (store.repeatGroup.find(groupId) ?? null) : null
 })
@@ -141,10 +141,10 @@ function setPickerOpen(visible: boolean): void {
 }
 
 watch(
-  function () {
+  () => {
     return store.ui.activeDialog.name
   },
-  function (name) {
+  (name) => {
     if (name !== 'repeat') {
       return
     }
@@ -228,7 +228,7 @@ function save(): void {
   store.ui.closeDialog()
 }
 
-const footerActions = computed<ActionProps[]>(function () {
+const footerActions = computed<ActionProps[]>(() => {
   return [
     {
       id: 'ungroup',

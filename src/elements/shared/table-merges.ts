@@ -11,9 +11,15 @@ export function resolveTableMerges(props: TableProps): TableCellMerge[] {
 
   function add(merge: TableCellMerge): void {
     const { col, colspan, row, rowspan } = merge
-    if (![row, col, rowspan, colspan].every(Number.isInteger) ||
-        row < 0 || col < 0 || rowspan < 1 || colspan < 1 ||
-        row >= rows.length || col >= props.columns.length) {
+    if (
+      ![row, col, rowspan, colspan].every(Number.isInteger) ||
+      row < 0 ||
+      col < 0 ||
+      rowspan < 1 ||
+      colspan < 1 ||
+      row >= rows.length ||
+      col >= props.columns.length
+    ) {
       return
     }
     const endRow = Math.min(rows.length, row + rowspan)
@@ -38,9 +44,12 @@ export function resolveTableMerges(props: TableProps): TableCellMerge[] {
 
   function fieldValue(rowIndex: number, field: string): unknown {
     if (props.sourceRows) {
-      return resolvePath(createDataContext({ item: props.sourceRows[rowIndex] }), `item.${field}`)
+      return resolvePath(
+        createDataContext({ item: props.sourceRows[rowIndex] }),
+        `item.${field}`,
+      )
     }
-    const columnIndex = props.columns.findIndex(function (column) {
+    const columnIndex = props.columns.findIndex((column) => {
       return column.bind === field || column.title === field
     })
     const index = columnIndex >= 0 ? columnIndex : Number(field)
@@ -54,9 +63,13 @@ export function resolveTableMerges(props: TableProps): TableCellMerge[] {
     return result
   }
   const rules: TableMergeRule[] = normalizeTableMergeRules(props.mergeRules)
-  props.columns.forEach(function (column, col) {
+  props.columns.forEach((column, col) => {
     if (column.mergeSame) {
-      rules.push({ columns: [col], fields: props.sourceRows && column.bind ? [column.bind] : [], type: 'fields' })
+      rules.push({
+        columns: [col],
+        fields: props.sourceRows && column.bind ? [column.bind] : [],
+        type: 'fields',
+      })
     }
   })
   for (const rule of rules) {
@@ -64,7 +77,7 @@ export function resolveTableMerges(props: TableProps): TableCellMerge[] {
       let start = 0
       function values(rowIndex: number): unknown[] {
         if (rule.fields?.length) {
-          return rule.fields.map(function (field) {
+          return rule.fields.map((field) => {
             return fieldValue(rowIndex, field)
           })
         }
@@ -73,10 +86,18 @@ export function resolveTableMerges(props: TableProps): TableCellMerge[] {
       for (let end = 1; end <= rows.length; end++) {
         const previous = values(end - 1)
         const current = end < rows.length ? values(end) : []
-        const equal = !occupied.has(`${end - 1}:${col}`) && !occupied.has(`${end}:${col}`) &&
-          previous.length === current.length && previous.every(function (value, index) {
-          return value !== '' && value !== null && value !== undefined && Object.is(value, current[index])
-        })
+        const equal =
+          !occupied.has(`${end - 1}:${col}`) &&
+          !occupied.has(`${end}:${col}`) &&
+          previous.length === current.length &&
+          previous.every((value, index) => {
+            return (
+              value !== '' &&
+              value !== null &&
+              value !== undefined &&
+              Object.is(value, current[index])
+            )
+          })
         if (!equal) {
           add({ col, colspan: 1, row: start, rowspan: end - start })
           start = end
@@ -87,8 +108,12 @@ export function resolveTableMerges(props: TableProps): TableCellMerge[] {
   return result
 }
 
-export function sliceTableMerges(merges: TableCellMerge[], start: number, count: number): TableCellMerge[] {
-  return merges.flatMap(function (merge) {
+export function sliceTableMerges(
+  merges: TableCellMerge[],
+  start: number,
+  count: number,
+): TableCellMerge[] {
+  return merges.flatMap((merge) => {
     const first = Math.max(start, merge.row)
     const last = Math.min(start + count, merge.row + merge.rowspan)
     if (last <= first) {

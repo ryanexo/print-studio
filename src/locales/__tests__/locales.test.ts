@@ -66,7 +66,7 @@ describe('locale runtime', () => {
             app.i18n.global.t(
               fullKey,
               Object.fromEntries(
-                [...message.matchAll(/\{([a-z]\w*)\}/g)].map(function (match) {
+                [...message.matchAll(/\{([a-z]\w*)\}/g)].map((match) => {
                   return [match[1], match[1]]
                 }),
               ),
@@ -110,11 +110,11 @@ describe('locale runtime', () => {
 
   it('deduplicates concurrent loading and lets the most recent selection win', async () => {
     let finishEnglish: ((messages: typeof defaultMessages) => void) | undefined
-    const loader = vi.fn(async function (locale: string) {
+    const loader = vi.fn(async (locale: string) => {
       if (locale === 'zh-CN') {
         return defaultMessages
       }
-      return new Promise<typeof defaultMessages>(function (resolve) {
+      return new Promise<typeof defaultMessages>((resolve) => {
         finishEnglish = resolve
       })
     })
@@ -266,7 +266,7 @@ describe('locale runtime', () => {
   })
 
   it('does not mark fallback messages as loaded custom default messages', async () => {
-    const loader = vi.fn(async function (locale: string) {
+    const loader = vi.fn(async (locale: string) => {
       if (locale !== 'zh-CN') {
         throw new Error('offline')
       }
@@ -302,7 +302,7 @@ describe('locale runtime', () => {
     app.configureAppI18n({
       loaders: [
         () =>
-          new Promise<Translations>(function (resolve) {
+          new Promise<Translations>((resolve) => {
             finishPrevious = resolve
           }),
       ],

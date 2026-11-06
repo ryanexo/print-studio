@@ -17,7 +17,7 @@ const form = ref<SFormValues>({
   position: 0,
 })
 
-const editingGuide = computed(function () {
+const editingGuide = computed(() => {
   const { guideId, pageId } = store.ui.activeDialog
   if (!guideId || !pageId) {
     return null
@@ -26,11 +26,12 @@ const editingGuide = computed(function () {
 })
 
 /** 目标页面（编辑模式取参考线所在页，新建模式取对话框指定的活动页） */
-const targetPage = computed(function () {
-  return store.page.get(store.ui.activeDialog.pageId ?? '') ?? store.page.active
+const targetPage = computed(() => {
+  const pageId = store.ui.activeDialog.pageId
+  return pageId ? store.scope.get(pageId) : store.scope.active
 })
 
-const maxExtent = computed(function () {
+const maxExtent = computed(() => {
   const page = targetPage.value
   if (!page) {
     return 0
@@ -38,7 +39,7 @@ const maxExtent = computed(function () {
   return form.value.orientation === 'horizontal' ? page.height : page.width
 })
 
-const schema = computed<SFormSchema>(function () {
+const schema = computed<SFormSchema>(() => {
   return [
     {
       field: 'orientation',
@@ -82,10 +83,10 @@ const schema = computed<SFormSchema>(function () {
 })
 
 watch(
-  function () {
+  () => {
     return store.ui.activeDialog.name
   },
-  function (name) {
+  (name) => {
     if (name !== 'guide') {
       return
     }

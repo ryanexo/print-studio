@@ -44,9 +44,7 @@ export function createHistoryStore(deps: {
 
     let lastCoalesceAt = 0
 
-    const pushHistory = action(function pushHistory(
-      options: { coalesce?: string } = {},
-    ): void {
+    const pushHistory = action((options: { coalesce?: string } = {}): void => {
       const now = Date.now()
       if (
         options.coalesce !== undefined &&
@@ -88,7 +86,7 @@ export function createHistoryStore(deps: {
       deps.resetSession()
     }
 
-    const undo = action(function undo(): void {
+    const undo = action((): void => {
       if (!canUndo.value) {
         return
       }
@@ -97,7 +95,7 @@ export function createHistoryStore(deps: {
       applySnapshot(historyStack.value[historyIndex.value])
     }, 'undo')
 
-    const redo = action(function redo(): void {
+    const redo = action((): void => {
       if (!canRedo.value) {
         return
       }

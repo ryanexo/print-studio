@@ -35,16 +35,16 @@ let parsedInput: Record<string, unknown> = {}
 let renderTimer: ReturnType<typeof setTimeout> | undefined
 let renderVersion = 0
 
-onBeforeUnmount(function () {
+onBeforeUnmount(() => {
   clearTimeout(renderTimer)
   renderVersion += 1
 })
 
 watch(
-  function () {
+  () => {
     return store.ui.activeDialog.name
   },
-  async function (name) {
+  async (name) => {
     if (name !== 'preview') {
       clearTimeout(renderTimer)
       renderVersion += 1
@@ -63,9 +63,9 @@ watch(
 )
 
 /** 输入变化后自动重渲染（防抖，JSON 解析错误只提示不中断） */
-watch(inputJson, function (text) {
+watch(inputJson, (text) => {
   clearTimeout(renderTimer)
-  renderTimer = setTimeout(async function () {
+  renderTimer = setTimeout(async () => {
     if (store.ui.activeDialog.name !== 'preview') {
       return
     }
@@ -139,7 +139,7 @@ function printFrame(): void {
   }
 }
 
-const headerActions = computed<ActionProps[]>(function () {
+const headerActions = computed<ActionProps[]>(() => {
   return [
     {
       id: 'toggle-data',

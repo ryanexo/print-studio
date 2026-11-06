@@ -23,6 +23,7 @@ export interface LoopFrame {
 }
 
 export interface DataContext {
+  deferExpression?: (path: string, raw: string) => string | undefined
   /** 循环帧栈，索引大者为内层 */
   loops: LoopFrame[]
   /** 打印输入根数据（renderPrintTemplate 的 input） */
@@ -38,13 +39,17 @@ export function createChildContext(
   parent: DataContext,
   frame: LoopFrame,
 ): DataContext {
-  return { loops: [...parent.loops, frame], root: parent.root }
+  return { ...parent, loops: [...parent.loops, frame] }
 }
 
 export function isPlainObject(
   value: unknown,
 ): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
 }
 
 /* ------------------------------------------------------------------ */
@@ -106,6 +111,12 @@ export function resolvePath(context: DataContext, path: string): unknown {
 /* ------------------------------------------------------------------ */
 
 type Formatter = (value: unknown, args: string[]) => string
+
+const FORMATTER_ARGUMENT_PARSERS: Partial<
+  Record<string, (raw: string) => string[]>
+> = {
+  date: (raw) => [raw.trim()],
+}
 
 const FORMATTERS: Record<string, Formatter> = {
   currency: (value, args) => {
@@ -241,9 +252,13 @@ function parseExpression(raw: string): ParsedExpression {
   const [pathPart, ...pipeParts] = raw.split('|')
   const parsed: ParsedExpression = { args: [], path: pathPart.trim() }
   if (pipeParts.length > 0) {
-    const segments = pipeParts.join('|').split(':')
-    parsed.formatter = segments[0]?.trim() || undefined
-    parsed.args = segments.slice(1).map((arg) => arg.trim())
+    const [name, ...args] = pipeParts.join('|').split(':')
+    parsed.formatter = name?.trim() || undefined
+    const parseArgs = FORMATTER_ARGUMENT_PARSERS[parsed.formatter ?? '']
+    parsed.args =
+      parseArgs && args.length > 0
+        ? parseArgs(args.join(':'))
+        : args.map((arg) => arg.trim())
   }
   return parsed
 }
@@ -322,6 +337,7 @@ export function resolveTemplateString(
   text: string,
   context: DataContext,
   warnings: WarningCollector,
+  shouldResolve: (path: string) => boolean = () => true,
 ): unknown {
   const matches = [...text.matchAll(EXPRESSION_PATTERN)]
   if (matches.length === 0) {
@@ -332,6 +348,9 @@ export function resolveTemplateString(
     matches[0][0] === text.trim() &&
     text.trim() === text
   if (isWhole) {
+    if (!shouldResolve(parseExpression(matches[0][1]).path)) {
+      return text
+    }
     return resolveExpression(matches[0][1], context, warnings)
   }
   let result = ''
@@ -339,7 +358,9 @@ export function resolveTemplateString(
   for (const match of matches) {
     const start = match.index ?? 0
     result += text.slice(cursor, start)
-    const value = resolveExpression(match[1], context, warnings)
+    const value = shouldResolve(parseExpression(match[1]).path)
+      ? resolveExpression(match[1], context, warnings)
+      : match[0]
     result += value == null ? '' : String(value)
     cursor = start + match[0].length
   }
@@ -353,6 +374,10 @@ function resolveExpression(
   warnings: WarningCollector,
 ): unknown {
   const expression = parseExpression(raw)
+  const deferred = context.deferExpression?.(expression.path, raw)
+  if (deferred !== undefined) {
+    return deferred
+  }
   const value = resolvePath(context, expression.path)
   if (value === undefined) {
     warnings.add(
@@ -374,24 +399,23 @@ export function containsExpression(text: unknown): boolean {
 /* 属性树解析                                                          */
 /* ------------------------------------------------------------------ */
 
-function walkProps(
+export function mapBindingProps(
   value: unknown,
-  context: DataContext,
-  warnings: WarningCollector,
-  skipKeys: ReadonlySet<string>,
+  resolveString: (text: string) => unknown,
+  skipKeys: ReadonlySet<string> = new Set<string>(),
 ): unknown {
   if (typeof value === 'string') {
-    return resolveTemplateString(value, context, warnings)
+    return resolveString(value)
   }
   if (Array.isArray(value)) {
-    return value.map((item) => walkProps(item, context, warnings, skipKeys))
+    return value.map((item) => mapBindingProps(item, resolveString, skipKeys))
   }
   if (isPlainObject(value)) {
     const result: Record<string, unknown> = {}
     for (const [key, item] of Object.entries(value)) {
       result[key] = skipKeys.has(key)
         ? item
-        : walkProps(item, context, warnings, skipKeys)
+        : mapBindingProps(item, resolveString, skipKeys)
     }
     return result
   }
@@ -443,7 +467,11 @@ function resolveElementNodeInner(
   })
   const props = resolved?.props ?? node.props
   const skipKeys = resolved?.skipKeys ?? new Set<string>()
-  const resolvedProps = walkProps(props, context, warnings, skipKeys)
+  const resolvedProps = mapBindingProps(
+    props,
+    (text) => resolveTemplateString(text, context, warnings),
+    skipKeys,
+  )
   const resolvedNode: ElementNode = {
     ...node,
     props: isPlainObject(resolvedProps) ? resolvedProps : { ...props },

@@ -48,7 +48,7 @@ export function createErrorRuntime(
     initialRules.push(silentExceptionRule)
   }
 
-  const rules = initialRules.map(function createEntry(rule) {
+  const rules = initialRules.map((rule) => {
     return { rule }
   })
   const pending = new WeakMap<object, Promise<ErrorResult>>()
@@ -112,17 +112,17 @@ export function createErrorRuntime(
     const existing = pending.get(error)
 
     if (existing) {
-      return existing.then(function duplicate(result) {
+      return existing.then((result) => {
         return { ...result, duplicate: true }
       })
     }
 
-    const task = Promise.resolve().then(function processDeferred() {
+    const task = Promise.resolve().then(() => {
       return process(event)
     })
     pending.set(error, task)
 
-    void task.then(function release() {
+    void task.then(() => {
       pending.delete(error)
     })
 

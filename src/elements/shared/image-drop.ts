@@ -9,7 +9,7 @@ export const imageFileDrop: FileDropCapability = {
     return file.type.startsWith('image/')
   },
   async create({ file, page, point }) {
-    const dataUrl = await new Promise<string>(function (resolve, reject) {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader()
       reader.onload = function () {
         resolve(String(reader.result))

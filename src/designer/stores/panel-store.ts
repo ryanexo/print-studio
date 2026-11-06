@@ -95,9 +95,7 @@ function restoreLayout(value: unknown): PanelLayout {
       ) {
         continue
       }
-      const ids = groupEntry.panelIds.filter(function (
-        id: unknown,
-      ): id is string {
+      const ids = groupEntry.panelIds.filter((id: unknown): id is string => {
         if (typeof id !== 'string' || !id || panelIds.has(id)) {
           return false
         }
@@ -160,7 +158,7 @@ function removePanels(
 ): void {
   for (const group of groups) {
     if (group !== except) {
-      group.panelIds = group.panelIds.filter(function (id) {
+      group.panelIds = group.panelIds.filter((id) => {
         return !ids.includes(id)
       })
     }
@@ -173,7 +171,7 @@ function mergeTabs(
   target: PanelGroup,
   beforeId?: string,
 ): void {
-  const ordered = target.panelIds.filter(function (id) {
+  const ordered = target.panelIds.filter((id) => {
     return !ids.includes(id)
   })
   const index = beforeId ? ordered.indexOf(beforeId) : -1
@@ -185,7 +183,7 @@ function mergeTabs(
 
 function compactLayout(layout: PanelLayout): void {
   for (const column of layout.columns) {
-    column.groups = column.groups.filter(function (group) {
+    column.groups = column.groups.filter((group) => {
       return group.panelIds.length > 0
     })
     for (const group of column.groups) {
@@ -194,7 +192,7 @@ function compactLayout(layout: PanelLayout): void {
       }
     }
   }
-  layout.columns = layout.columns.filter(function (column) {
+  layout.columns = layout.columns.filter((column) => {
     return column.groups.length > 0
   })
 }
@@ -222,24 +220,24 @@ function createMovedColumn(
 }
 
 export function createPanelStore() {
-  return defineStore('editor-panel', function ({ action }) {
+  return defineStore('editor-panel', ({ action }) => {
     const definitions = shallowReactive<Record<string, PanelDefinition>>({})
     const layout = ref<PanelLayout>(loadLayout())
     const openGroupId = ref<null | string>(null)
     const drag = ref<null | PanelDragState>(null)
-    const dockedColumns = computed(function () {
-      return layout.value.columns.filter(function (column) {
+    const dockedColumns = computed(() => {
+      return layout.value.columns.filter((column) => {
         return !column.floating
       })
     })
-    const floatingColumns = computed(function () {
-      return layout.value.columns.filter(function (column) {
+    const floatingColumns = computed(() => {
+      return layout.value.columns.filter((column) => {
         return column.floating
       })
     })
-    const findColumn = computed(function () {
+    const findColumn = computed(() => {
       return function (id: string) {
-        return layout.value.columns.find(function (column) {
+        return layout.value.columns.find((column) => {
           return column.id === id
         })
       }
@@ -260,8 +258,8 @@ export function createPanelStore() {
         component: markRaw(definition.component),
       }
       definitions[definition.id] = registered
-      const exists = layout.value.columns.some(function (column) {
-        return column.groups.some(function (group) {
+      const exists = layout.value.columns.some((column) => {
+        return column.groups.some((group) => {
           return group.panelIds.includes(definition.id)
         })
       })
@@ -287,7 +285,7 @@ export function createPanelStore() {
 
     function activate(groupId: string, panelId: string, popout = false): void {
       for (const column of layout.value.columns) {
-        const group = column.groups.find(function (entry) {
+        const group = column.groups.find((entry) => {
           return entry.id === groupId
         })
         if (group?.panelIds.includes(panelId)) {
@@ -324,7 +322,7 @@ export function createPanelStore() {
       if (!column?.floating || layout.value.columns.at(-1) === column) {
         return
       }
-      layout.value.columns = layout.value.columns.filter(function (entry) {
+      layout.value.columns = layout.value.columns.filter((entry) => {
         return entry.id !== id
       })
       layout.value.columns.push(column)
@@ -357,10 +355,10 @@ export function createPanelStore() {
       total: number,
     ): void {
       const column = findColumn.value(columnId)
-      const group = column?.groups.find(function (entry) {
+      const group = column?.groups.find((entry) => {
         return entry.id === groupId
       })
-      const next = column?.groups.find(function (entry) {
+      const next = column?.groups.find((entry) => {
         return entry.id === nextId
       })
       if (!group || !next) {
@@ -402,91 +400,94 @@ export function createPanelStore() {
       drag.value = null
     }
 
-    const movePanels = action(function movePanels(
-      source: Omit<PanelDragState, 'target' | 'x' | 'y'>,
-      target: PanelDropTarget,
-    ): void {
-      const sourceColumn = findColumn.value(source.columnId)
-      const targetColumn = target.columnId
-        ? findColumn.value(target.columnId)
-        : undefined
-      const targetGroup = targetColumn?.groups.find(function (group) {
-        return group.id === target.groupId
-      })
-      if (
-        !sourceColumn ||
-        (target.columnId && !targetColumn) ||
-        (target.groupId && !targetGroup)
-      ) {
-        return
-      }
-      const groups = sourceColumn.groups.filter(function (group) {
-        return !source.groupId || group.id === source.groupId
-      })
-      const ids = groups.flatMap(function (group) {
-        return group.panelIds.filter(function (id) {
-          return !source.panelId || id === source.panelId
+    const movePanels = action(
+      (
+        source: Omit<PanelDragState, 'target' | 'x' | 'y'>,
+        target: PanelDropTarget,
+      ): void => {
+        const sourceColumn = findColumn.value(source.columnId)
+        const targetColumn = target.columnId
+          ? findColumn.value(target.columnId)
+          : undefined
+        const targetGroup = targetColumn?.groups.find((group) => {
+          return group.id === target.groupId
         })
-      })
-      if (
-        !ids.length ||
-        (targetGroup && groups.includes(targetGroup) && !source.panelId)
-      ) {
-        return
-      }
-      if (
-        target.placement === 'tab' &&
-        targetGroup?.panelIds.includes(source.panelId ?? '') &&
-        source.panelId === target.panelId
-      ) {
-        return
-      }
-      if (
-        sourceColumn === targetColumn &&
-        !source.groupId &&
-        (target.placement === 'left' || target.placement === 'right')
-      ) {
-        return
-      }
-      if (target.placement === 'tab' && targetGroup) {
-        mergeTabs(groups, ids, targetGroup, target.panelId)
-      } else {
-        const movedGroups = source.panelId
-          ? [createGroup(ids)]
-          : groups.map(function (group) {
-              return { ...group, panelIds: [...group.panelIds] }
-            })
-        removePanels(groups, ids)
         if (
-          (target.placement === 'top' || target.placement === 'bottom') &&
-          targetColumn &&
-          targetGroup
+          !sourceColumn ||
+          (target.columnId && !targetColumn) ||
+          (target.groupId && !targetGroup)
         ) {
-          const index = targetColumn.groups.indexOf(targetGroup)
-          targetColumn.groups.splice(
-            index + (target.placement === 'bottom' ? 1 : 0),
-            0,
-            ...movedGroups,
-          )
-        } else {
-          const column = createMovedColumn(
-            sourceColumn,
-            movedGroups,
-            target,
-            !source.groupId && !source.panelId,
-          )
-          const index = targetColumn
-            ? layout.value.columns.indexOf(targetColumn)
-            : layout.value.columns.length
-          const after =
-            target.placement === 'right' || target.placement === 'after'
-          layout.value.columns.splice(index + (after ? 1 : 0), 0, column)
+          return
         }
-      }
-      compactLayout(layout.value)
-      closePopout()
-      persist()
-    }, 'movePanels')
+        const groups = sourceColumn.groups.filter((group) => {
+          return !source.groupId || group.id === source.groupId
+        })
+        const ids = groups.flatMap((group) => {
+          return group.panelIds.filter((id) => {
+            return !source.panelId || id === source.panelId
+          })
+        })
+        if (
+          !ids.length ||
+          (targetGroup && groups.includes(targetGroup) && !source.panelId)
+        ) {
+          return
+        }
+        if (
+          target.placement === 'tab' &&
+          targetGroup?.panelIds.includes(source.panelId ?? '') &&
+          source.panelId === target.panelId
+        ) {
+          return
+        }
+        if (
+          sourceColumn === targetColumn &&
+          !source.groupId &&
+          (target.placement === 'left' || target.placement === 'right')
+        ) {
+          return
+        }
+        if (target.placement === 'tab' && targetGroup) {
+          mergeTabs(groups, ids, targetGroup, target.panelId)
+        } else {
+          const movedGroups = source.panelId
+            ? [createGroup(ids)]
+            : groups.map((group) => {
+                return { ...group, panelIds: [...group.panelIds] }
+              })
+          removePanels(groups, ids)
+          if (
+            (target.placement === 'top' || target.placement === 'bottom') &&
+            targetColumn &&
+            targetGroup
+          ) {
+            const index = targetColumn.groups.indexOf(targetGroup)
+            targetColumn.groups.splice(
+              index + (target.placement === 'bottom' ? 1 : 0),
+              0,
+              ...movedGroups,
+            )
+          } else {
+            const column = createMovedColumn(
+              sourceColumn,
+              movedGroups,
+              target,
+              !source.groupId && !source.panelId,
+            )
+            const index = targetColumn
+              ? layout.value.columns.indexOf(targetColumn)
+              : layout.value.columns.length
+            const after =
+              target.placement === 'right' || target.placement === 'after'
+            layout.value.columns.splice(index + (after ? 1 : 0), 0, column)
+          }
+        }
+        compactLayout(layout.value)
+        closePopout()
+        persist()
+      },
+      'movePanels',
+    )
 
     function finishDrag(): void {
       const state = drag.value
@@ -502,7 +503,7 @@ export function createPanelStore() {
       if (ids.length) {
         layout.value.columns.push(
           createColumn(
-            ids.map(function (id) {
+            ids.map((id) => {
               return createGroup([id])
             }),
           ),

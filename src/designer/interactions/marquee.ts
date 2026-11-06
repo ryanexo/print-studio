@@ -49,7 +49,7 @@ export function beginMarqueeDrag(event: PointerEvent, page: PageNode): void {
       if (!moved && !additive) {
         store.selection.clear()
       }
-      store.page.setActive(page.id)
+      store.scope.activate(page.id)
     },
     onMove(session: DragSession) {
       const current = contentMmFromClient(

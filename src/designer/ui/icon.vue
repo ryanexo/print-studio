@@ -7,7 +7,7 @@ const props = defineProps<{
   name: string
 }>()
 
-const iconComponent = computed(function () {
+const iconComponent = computed(() => {
   return ICON_COMPONENTS[props.name]
 })
 </script>

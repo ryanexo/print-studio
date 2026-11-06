@@ -71,7 +71,7 @@ function load(locale: string): Promise<LocaleLoadResult> {
   }
 
   const task = Promise.allSettled(
-    loaders.map(async function (loader) {
+    loaders.map(async (loader) => {
       const messages = await loader(locale)
       if (!isTranslations(messages)) {
         throw new Error(`Invalid translations: ${locale}`)
@@ -79,7 +79,7 @@ function load(locale: string): Promise<LocaleLoadResult> {
       return messages
     }),
   )
-    .then(function (results) {
+    .then((results) => {
       const sources: Translations[] = []
       const failures: unknown[] = []
       for (const result of results) {
@@ -102,7 +102,7 @@ function load(locale: string): Promise<LocaleLoadResult> {
       }
       return { failures, messages }
     })
-    .finally(function () {
+    .finally(() => {
       if (pending.get(locale) === task) {
         pending.delete(locale)
       }

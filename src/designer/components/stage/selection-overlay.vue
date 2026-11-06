@@ -28,21 +28,21 @@ const HANDLES = HANDLE_IDS
 const CORNER_HANDLES: HandleId[] = ['nw', 'ne', 'se', 'sw']
 
 /** 抓手工具下隐藏操作手柄，把按下事件让给画布平移 */
-const handActive = computed(function () {
+const handActive = computed(() => {
   return store.view.activeTool === 'hand'
 })
 
-const pageSelection = computed<ElementNode[]>(function () {
+const pageSelection = computed<ElementNode[]>(() => {
   return store.selection.getNodesOnPage(props.page.id, { visible: true })
 })
 
 /** 单选且为点驱动元素时的节点与顶点快照 */
-const pointNode = computed<ElementNode | null>(function () {
+const pointNode = computed<ElementNode | null>(() => {
   const node = pageSelection.value[0]
   return node && isPointNode(node) ? node : null
 })
 
-const pointPoints = computed<null | Point[]>(function () {
+const pointPoints = computed<null | Point[]>(() => {
   return pointNode.value?.points ?? null
 })
 
@@ -57,7 +57,7 @@ function pointHandleStyle(point: Point): Record<string, string> {
 }
 
 /** 高亮线 SVG：铺满整个页面 surface，线按页面像素坐标绘制（避免退化包围盒的 viewBox 问题） */
-const pointSvgStyle = computed<Record<string, string>>(function () {
+const pointSvgStyle = computed<Record<string, string>>(() => {
   return {
     height: `${props.page.height * props.pxPerMm}px`,
     left: '0px',
@@ -73,18 +73,18 @@ function onPointDown(event: PointerEvent, index: number): void {
   }
 }
 
-const multiBounds = computed(function () {
+const multiBounds = computed(() => {
   if (pageSelection.value.length < 2) {
     return null
   }
   return unionRects(
-    pageSelection.value.map(function (node) {
+    pageSelection.value.map((node) => {
       return nodeAabb(node)
     }),
   )
 })
 
-const multiBoxStyle = computed(function () {
+const multiBoxStyle = computed(() => {
   const bounds = multiBounds.value
   if (!bounds) {
     return {}

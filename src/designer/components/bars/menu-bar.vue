@@ -81,11 +81,11 @@ function onGlobalClick(event: MouseEvent): void {
   openIndex.value = null
 }
 
-onMounted(function () {
+onMounted(() => {
   window.addEventListener('click', onGlobalClick)
 })
 
-onBeforeUnmount(function () {
+onBeforeUnmount(() => {
   window.removeEventListener('click', onGlobalClick)
 })
 </script>

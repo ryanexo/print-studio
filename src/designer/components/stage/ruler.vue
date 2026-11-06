@@ -53,7 +53,7 @@ function draw(): void {
   // 刻度步长：从常用阶梯中选出最小可见刻度；主刻度取其次级阶梯
   const ladder = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
   const minor =
-    ladder.find(function (step) {
+    ladder.find((step) => {
       return step * pxPerMm >= 7
     }) ?? 2000
   const major = minor * 5 * pxPerMm >= 34 ? minor * 5 : minor * 10
@@ -139,11 +139,11 @@ function onPointerDown(event: PointerEvent): void {
   // 因此沿标尺延伸方向选页：水平标尺看指针投影落在哪页的 x 范围、垂直标尺看 y 范围；
   // 都未命中时回退到当前活动页（同 PS：从标尺可拖出参考线到画布任意位置）。
   let layout =
-    store.view.pageLayouts.find(function (item) {
+    store.view.pageLayouts.find((item) => {
       return isHorizontal
         ? content.x >= item.x && content.x <= item.x + item.page.width
         : content.y >= item.y && content.y <= item.y + item.page.height
-    }) ?? store.view.getLayout(store.page.activeId)
+    }) ?? store.view.getLayout(store.scope.active?.id ?? '')
   if (!layout) {
     return
   }
@@ -159,26 +159,26 @@ function onPointerDown(event: PointerEvent): void {
   if (!guide) {
     return
   }
-  store.page.setActive(layout.page.id)
+  store.scope.activate(layout.page.id)
   beginGuideDrag(event, layout.page, guide)
 }
 
-onMounted(function () {
+onMounted(() => {
   const canvas = canvasRef.value
   if (canvas) {
-    resizeObserver = new ResizeObserver(function () {
+    resizeObserver = new ResizeObserver(() => {
       draw()
     })
     resizeObserver.observe(canvas)
   }
 })
 
-onBeforeUnmount(function () {
+onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   resizeObserver = null
 })
 
-watchEffect(function () {
+watchEffect(() => {
   void store.view.scrollPos.left
   void store.view.scrollPos.top
   void store.view.zoom

@@ -34,9 +34,9 @@ configureAppI18n({
   },
 })
 app.use(i18n)
-watchEffect(function () {
+watchEffect(() => {
   document.title = trans('app.app.browserTitle')
 })
-void restoreLocale().then(function () {
+void restoreLocale().then(() => {
   app.mount('#app')
 })

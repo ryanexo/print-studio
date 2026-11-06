@@ -51,6 +51,7 @@ export function createPage(
 
 /** 内置空白模板 id：页面 templateId 缺省即应用它 */
 export const BLANK_TEMPLATE_ID = 'template-blank'
+export const NO_TEMPLATE_ID = 'template-none'
 
 /** 内置空白模板：不可删除；无背景（页面沿用自身背景）且初始无内容，可被编辑 */
 export function createBlankTemplate(): PageTemplate {
@@ -64,6 +65,92 @@ export function createBlankTemplate(): PageTemplate {
   template.page.id = template.id
   template.page.name = template.name
   return template
+}
+
+export function resolveTemplateInheritance(
+  doc: PrintDocument,
+  template: PageTemplate,
+  pageNumber = 0,
+  visited = new Set<string>(),
+): PageTemplate {
+  const chain: PageTemplate[] = []
+  let ancestor: PageTemplate | undefined = template
+  while (ancestor) {
+    if (visited.has(ancestor.id)) {
+      throw new DesignerException(
+        trans('designer.templateStore.circularInheritance'),
+      )
+    }
+    visited.add(ancestor.id)
+    chain.push(ancestor)
+    const baseTemplateId: string | undefined = ancestor.baseTemplateId
+    ancestor = doc.templates?.find((item) => item.id === baseTemplateId)
+  }
+  const page = getTemplatePage(template, pageNumber)
+  const disabledIndex = chain.findIndex(
+    (item, index) => index > 0 && !isTemplateEnabled(item, pageNumber),
+  )
+  const enabledChain = disabledIndex < 0 ? chain : chain.slice(0, disabledIndex)
+  if (enabledChain.length === 1) {
+    return { ...template, page }
+  }
+  return {
+    ...template,
+    background: enabledChain.find((item) => item.background !== undefined)
+      ?.background,
+    page: {
+      ...page,
+      elements: enabledChain
+        .reverse()
+        .flatMap((item) => getTemplatePage(item, pageNumber).elements),
+    },
+  }
+}
+
+function isTemplateEnabled(
+  template: PageTemplate,
+  pageNumber: number,
+): boolean {
+  return (
+    pageNumber <= 0 ||
+    (pageNumber % 2 === 0 ? template.evenPages : template.oddPages) !== false
+  )
+}
+
+export function resolveTemplateBase(
+  doc: PrintDocument,
+  template: PageTemplate,
+  pageNumber = 0,
+): PageTemplate | undefined {
+  const base = doc.templates?.find(
+    (item) => item.id === template.baseTemplateId,
+  )
+  if (!base || !isTemplateEnabled(base, pageNumber)) {
+    return undefined
+  }
+  return resolveTemplateInheritance(doc, base, pageNumber)
+}
+
+export function getTemplatePages(template: PageTemplate): PageNode[] {
+  if (template.facingPages && template.evenPage) {
+    return [template.evenPage, template.page]
+  }
+  return [template.page]
+}
+
+export function getTemplatePage(
+  template: PageTemplate,
+  pageNumber: number,
+): PageNode {
+  if (
+    pageNumber > 0 &&
+    pageNumber % 2 === 0 &&
+    template.facingPages &&
+    template.evenPage
+  ) {
+    return template.evenPage
+  }
+  return template.page
 }
 
 /** 新建页面模板（容器画布尺寸取参考尺寸，缺省 A4 纵向） */
@@ -184,6 +271,9 @@ export function iterateElementContainers(doc: PrintDocument): PageNode[] {
   const containers = [...doc.pages]
   for (const template of doc.templates ?? []) {
     containers.push(template.page)
+    if (template.evenPage) {
+      containers.push(template.evenPage)
+    }
   }
   return containers
 }
@@ -193,52 +283,58 @@ export function findElementContainer(
   doc: PrintDocument,
   containerId: string,
 ): PageNode | undefined {
-  const page = doc.pages.find((item) => item.id === containerId)
-  if (page) {
-    return page
-  }
-  return doc.templates?.find((template) => template.id === containerId)?.page
+  return iterateElementContainers(doc).find((page) => page.id === containerId)
 }
 
 /** 解析页面应用的页面模板；无引用时解析到内置空白模板，悬空引用视为未应用 */
 export function resolveDocumentTemplate(
   doc: PrintDocument,
-  page: Pick<PageNode, 'templateId'>,
+  page: Partial<Pick<PageNode, 'id'>> & Pick<PageNode, 'templateId'>,
+  pageNumber = doc.pages.findIndex((item) => item.id === page.id) + 1,
 ): PageTemplate | undefined {
   const id = page.templateId ?? BLANK_TEMPLATE_ID
-  return doc.templates?.find((template) => template.id === id)
+  const template = doc.templates?.find((item) => item.id === id)
+  if (
+    id === NO_TEMPLATE_ID ||
+    !template ||
+    !isTemplateEnabled(template, pageNumber)
+  ) {
+    return undefined
+  }
+  return resolveTemplateInheritance(doc, template, pageNumber)
 }
 
 /**
- * 物化页面模板：把每页引用的模板内容（元素 / 参考线 / 背景）合并进页面本身。
+ * 物化页面模板：把每页引用的模板内容（元素 / 背景）合并进页面本身。
  * 输出剥离 templateId 与 templates 字段（渲染就绪文档），因此对同一文档
  * 重复调用是幂等的——展开与解析管线即使先后各调一次也不会叠加。
  * 模板元素深拷贝并重新编号，渲染在页面元素下方（索引在前即叠放更底层）；
  * 无可合并内容时原样返回页面引用。
  */
-export function resolvePageTemplates(doc: PrintDocument): PrintDocument {
+export function resolvePageTemplates(
+  doc: PrintDocument,
+  resolveElement: (node: ElementNode) => ElementNode = (node) => node,
+): PrintDocument {
   if (!doc.templates?.length) {
     return doc
   }
-  const pages = doc.pages.map(function (page) {
-    const template = resolveDocumentTemplate(doc, page)
+  const pages = doc.pages.map((page, index) => {
+    const template = resolveDocumentTemplate(doc, page, index + 1)
     const mergeable =
       template !== undefined &&
-      (template.background !== undefined ||
-        template.page.elements.length > 0 ||
-        template.page.guides.length > 0)
+      (template.background !== undefined || template.page.elements.length > 0)
     if (!template || !mergeable) {
       return page
     }
-    const templateElements = template.page.elements.map(function (node) {
+    const templateElements = template.page.elements.map((node) => {
       const clone = cloneElement(node)
       clone.id = createId('el')
-      return clone
+      return resolveElement(clone)
     })
     return {
       background: template.background ?? page.background,
       elements: [...templateElements, ...page.elements],
-      guides: [...page.guides, ...template.page.guides],
+      guides: page.guides,
       height: page.height,
       id: page.id,
       name: page.name,
@@ -540,6 +636,7 @@ export function deserializeDocument(raw: unknown): {
   for (const page of pages) {
     if (
       page.templateId &&
+      page.templateId !== NO_TEMPLATE_ID &&
       !templates.some((template) => template.id === page.templateId)
     ) {
       page.templateId = undefined
@@ -629,14 +726,36 @@ function deserializeTemplates(
       )
       page.id = id
       page.name = name
+      let evenPage: PageNode | undefined
+      if (source.evenPage || source.facingPages) {
+        evenPage = deserializePage(
+          source.evenPage ?? null,
+          templates.length,
+          skippedTypes,
+        )
+        evenPage.id = `${id}-even`
+        evenPage.name = name
+        if (!source.evenPage) {
+          evenPage.width = page.width
+          evenPage.height = page.height
+        }
+      }
       templates.push({
         background:
           typeof source.background === 'string' && source.background
             ? source.background
             : undefined,
+        baseTemplateId:
+          typeof source.baseTemplateId === 'string'
+            ? source.baseTemplateId
+            : undefined,
         builtin: source.builtin === true,
+        evenPage,
+        evenPages: source.evenPages !== false,
+        facingPages: source.facingPages === true,
         id,
         name,
+        oddPages: source.oddPages !== false,
         page,
       })
     }

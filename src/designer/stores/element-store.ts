@@ -18,36 +18,27 @@ import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
 import type { createHistoryStore } from './history-store'
-import type { createPageStore } from './page-store'
+import type { createScopeStore } from './scope-store'
 import type { createSelectionStore } from './selection-store'
-import type { createTemplateStore } from './template-store'
 import type { AlignMode, ElementQueryOptions, MutationOptions } from './types'
 import type { createUiStore } from './ui-store'
 
 export function createElementStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
-  page: Pick<ReturnType<typeof createPageStore>, 'active'>
+  scope: Pick<ReturnType<typeof createScopeStore>, 'active'>
   selection: Pick<
     ReturnType<typeof createSelectionStore>,
     'ids' | 'nodes' | 'set' | 'setEditingId' | 'unlockedNodes'
   >
-  /** 模板编辑模式下元素操作指向模板容器（缺省仍为活动页） */
-  template: Pick<ReturnType<typeof createTemplateStore>, 'editingPage'>
   ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
 }) {
   return defineStore('editor-element', ({ action }) => {
     const { data: document } = toRefs(deps.document)
-    const { active: activePage } = toRefs(deps.page)
-    const { editingPage: templateEditingPage } = toRefs(deps.template)
+    const { active: targetContainer } = toRefs(deps.scope)
     const pushHistory = deps.history.commit
     const { ids: selectionIds, nodes: selectedNodes } = toRefs(deps.selection)
     const toast = deps.ui.toast
-
-    /** 当前写入目标容器：模板编辑态指向模板容器，否则为活动页 */
-    const targetContainer = computed<PageNode | undefined>(() => {
-      return templateEditingPage.value ?? activePage.value
-    })
 
     /** 容器统一解析：文档页面优先，其次页面模板容器 */
     function getContainer(containerId: string): PageNode | undefined {
@@ -69,7 +60,7 @@ export function createElementStore(deps: {
       }
     }
 
-    const cancelDraft = action(function cancelDraft(): void {
+    const cancelDraft = action((): void => {
       draftElement.value = null
       draftPageId.value = ''
     }, 'cancelDraft')
@@ -103,22 +94,25 @@ export function createElementStore(deps: {
       })
     }
 
-    const addElement = action(function addElement(
-      type: string,
-      overrides: Partial<ElementNode> = {},
-      pageId?: string,
-    ): ElementNode | null {
-      const page = pageId ? getContainer(pageId) : targetContainer.value
-      if (!page) {
-        return null
-      }
-      const node = createElement(type, overrides)
-      page.elements.push(node)
-      pushHistory()
-      return node
-    }, 'add')
+    const addElement = action(
+      (
+        type: string,
+        overrides: Partial<ElementNode> = {},
+        pageId?: string,
+      ): ElementNode | null => {
+        const page = pageId ? getContainer(pageId) : targetContainer.value
+        if (!page) {
+          return null
+        }
+        const node = createElement(type, overrides)
+        page.elements.push(node)
+        pushHistory()
+        return node
+      },
+      'add',
+    )
 
-    const commitDraft = action(function commitDraft(): ElementNode | null {
+    const commitDraft = action((): ElementNode | null => {
       const draft = draftElement.value
       if (!draft || !draftPageId.value) {
         draftElement.value = null
@@ -137,42 +131,48 @@ export function createElementStore(deps: {
       return draft
     }, 'commitDraft')
 
-    const updateNode = action(function updateNode(
-      id: string,
-      patch: Partial<ElementNode>,
-      options: MutationOptions = {},
-    ): void {
-      const found = getNodeById(id)
-      if (!found || found.node.locked) {
-        return
-      }
-      Object.assign(found.node, patch)
-      // 属性变化后按元素声明的内容自适应尺寸（如表格 auto 行高）
-      if ('props' in patch) {
+    const updateNode = action(
+      (
+        id: string,
+        patch: Partial<ElementNode>,
+        options: MutationOptions = {},
+      ): void => {
+        const found = getNodeById(id)
+        if (!found || found.node.locked) {
+          return
+        }
+        Object.assign(found.node, patch)
+        // 属性变化后按元素声明的内容自适应尺寸（如表格 auto 行高）
+        if ('props' in patch) {
+          applyMeasureSize(found.node)
+        }
+        if (!options.transient) {
+          pushHistory()
+        }
+      },
+      'update',
+    )
+
+    const updateProps = action(
+      (
+        id: string,
+        patch: Record<string, unknown>,
+        options: MutationOptions = {},
+      ): void => {
+        const found = getNodeById(id)
+        if (!found || found.node.locked) {
+          return
+        }
+        found.node.props = { ...found.node.props, ...patch }
         applyMeasureSize(found.node)
-      }
-      if (!options.transient) {
-        pushHistory()
-      }
-    }, 'update')
+        if (!options.transient) {
+          pushHistory()
+        }
+      },
+      'updateProps',
+    )
 
-    const updateProps = action(function updateProps(
-      id: string,
-      patch: Record<string, unknown>,
-      options: MutationOptions = {},
-    ): void {
-      const found = getNodeById(id)
-      if (!found || found.node.locked) {
-        return
-      }
-      found.node.props = { ...found.node.props, ...patch }
-      applyMeasureSize(found.node)
-      if (!options.transient) {
-        pushHistory()
-      }
-    }, 'updateProps')
-
-    const removeIds = action(function removeIds(ids: string[]): void {
+    const removeIds = action((ids: string[]): void => {
       if (ids.length === 0) {
         return
       }
@@ -196,7 +196,7 @@ export function createElementStore(deps: {
       pushHistory()
     }, 'removeIds')
 
-    const removeSelection = action(function removeSelection(): void {
+    const removeSelection = action((): void => {
       removeIds(
         selectionIds.value.filter((id) => {
           const found = getNodeById(id)
@@ -205,7 +205,7 @@ export function createElementStore(deps: {
       )
     }, 'removeSelected')
 
-    const duplicateNodes = action(function duplicateNodes(ids: string[]): void {
+    const duplicateNodes = action((ids: string[]): void => {
       const created: string[] = []
       for (const id of ids) {
         const found = getNodeById(id)
@@ -227,10 +227,7 @@ export function createElementStore(deps: {
       }
     }, 'duplicate')
 
-    const nudgeSelection = action(function nudgeSelection(
-      dx: number,
-      dy: number,
-    ): void {
+    const nudgeSelection = action((dx: number, dy: number): void => {
       const nodes = deps.selection.unlockedNodes
       if (nodes.length === 0) {
         return
@@ -245,36 +242,33 @@ export function createElementStore(deps: {
       })
     }, 'nudge')
 
-    const moveElementByDisplayIndex = action(function moveElementByDisplayIndex(
-      pageId: string,
-      nodeId: string,
-      targetDisplayIndex: number,
-    ): void {
-      const page = getContainer(pageId)
-      if (!page) {
-        return
-      }
-      const fromElementsIndex = page.elements.findIndex(
-        (node) => node.id === nodeId,
-      )
-      if (fromElementsIndex < 0) {
-        return
-      }
-      const display = [...page.elements].reverse()
-      const fromDisplay = display.findIndex((node) => node.id === nodeId)
-      const [node] = display.splice(fromDisplay, 1)
-      let insertAt = targetDisplayIndex
-      if (fromDisplay < insertAt) {
-        insertAt -= 1
-      }
-      display.splice(clamp(insertAt, 0, display.length), 0, node)
-      page.elements = display.reverse()
-      pushHistory()
-    }, 'moveByDisplayIndex')
+    const moveElementByDisplayIndex = action(
+      (pageId: string, nodeId: string, targetDisplayIndex: number): void => {
+        const page = getContainer(pageId)
+        if (!page) {
+          return
+        }
+        const fromElementsIndex = page.elements.findIndex(
+          (node) => node.id === nodeId,
+        )
+        if (fromElementsIndex < 0) {
+          return
+        }
+        const display = [...page.elements].reverse()
+        const fromDisplay = display.findIndex((node) => node.id === nodeId)
+        const [node] = display.splice(fromDisplay, 1)
+        let insertAt = targetDisplayIndex
+        if (fromDisplay < insertAt) {
+          insertAt -= 1
+        }
+        display.splice(clamp(insertAt, 0, display.length), 0, node)
+        page.elements = display.reverse()
+        pushHistory()
+      },
+      'moveByDisplayIndex',
+    )
 
-    const reorderSelection = action(function reorderSelection(
-      offset: number,
-    ): void {
+    const reorderSelection = action((offset: number): void => {
       const first = selectedNodes.value[0]
       const found = first ? getNodeById(first.id) : null
       if (!found) {
@@ -295,9 +289,7 @@ export function createElementStore(deps: {
       pushHistory()
     }, 'reorder')
 
-    const sendSelectionTo = action(function sendSelectionTo(
-      edge: 'back' | 'front',
-    ): void {
+    const sendSelectionTo = action((edge: 'back' | 'front'): void => {
       const found = selectedNodes.value[0]
         ? getNodeById(selectedNodes.value[0].id)
         : null
@@ -339,24 +331,21 @@ export function createElementStore(deps: {
       page.elements.splice(clamp(toIndex, 0, page.elements.length), 0, node)
     }
 
-    const toggleNodeFlag = action(function toggleNodeFlag(
-      id: string,
-      flag: 'locked' | 'visible',
-    ): void {
-      const found = getNodeById(id)
-      if (!found) {
-        return
-      }
-      // 锁定仅约束画布交互（移动 / 缩放等按 locked 过滤），不影响选中状态：
-      // 图层面板与选区展示均允许锁定元素保持选中
-      found.node[flag] = !found.node[flag]
-      pushHistory()
-    }, 'toggleFlag')
+    const toggleNodeFlag = action(
+      (id: string, flag: 'locked' | 'visible'): void => {
+        const found = getNodeById(id)
+        if (!found) {
+          return
+        }
+        // 锁定仅约束画布交互（移动 / 缩放等按 locked 过滤），不影响选中状态：
+        // 图层面板与选区展示均允许锁定元素保持选中
+        found.node[flag] = !found.node[flag]
+        pushHistory()
+      },
+      'toggleFlag',
+    )
 
-    const renameElement = action(function renameElement(
-      id: string,
-      name: string,
-    ): void {
+    const renameElement = action((id: string, name: string): void => {
       const found = getNodeById(id)
       if (!found || !name.trim()) {
         return
@@ -365,9 +354,7 @@ export function createElementStore(deps: {
       pushHistory()
     }, 'rename')
 
-    const alignSelection = action(function alignSelection(
-      mode: AlignMode,
-    ): void {
+    const alignSelection = action((mode: AlignMode): void => {
       const nodes = deps.selection.unlockedNodes
       if (nodes.length === 0) {
         return
@@ -436,9 +423,7 @@ export function createElementStore(deps: {
       pushHistory()
     }, 'align')
 
-    const distributeSelection = action(function distributeSelection(
-      axis: 'h' | 'v',
-    ): void {
+    const distributeSelection = action((axis: 'h' | 'v'): void => {
       const nodes = deps.selection.unlockedNodes
       if (nodes.length < 3) {
         toast(trans('designer.elementStore.insufficientDistributionSelection'))

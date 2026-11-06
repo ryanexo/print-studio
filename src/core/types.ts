@@ -77,10 +77,15 @@ export interface PageNode {
 export interface PageTemplate {
   /** 模板背景色（实时作用于所有应用页）；缺省 = 页面沿用自身背景 */
   background?: string
+  baseTemplateId?: string
   /** 内置空白模板：不可删除，页面缺省应用 */
   builtin?: boolean
+  evenPage?: PageNode
+  evenPages?: boolean
+  facingPages?: boolean
   id: string
   name: string
+  oddPages?: boolean
   /** 模板内容容器：复用 PageNode 以复用元素编辑与反序列化能力（约定 page.id === 模板 id） */
   page: PageNode
 }

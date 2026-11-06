@@ -1,3 +1,5 @@
+import type { PageNode } from '@/core/types'
+
 export const PAGE_GAP_MM = 15
 
 export const STAGE_PADDING_MM = 40
@@ -92,4 +94,22 @@ export interface MutationOptions {
 export interface ElementQueryOptions {
   locked?: boolean
   visible?: boolean
+}
+
+export type EditingPagePatch = Partial<
+  Pick<PageNode, 'background' | 'height' | 'name' | 'width'>
+>
+
+export interface EditingScope {
+  activeId: string
+  id: string
+  layoutMode?: PageLayoutMode
+  pageGap?: number
+  pages: PageNode[]
+}
+
+export interface EditingScopeProvider {
+  activate: (pageId: string) => void
+  resolve: () => EditingScope | undefined
+  updatePage: (pageId: string, patch: EditingPagePatch) => void
 }

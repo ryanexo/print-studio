@@ -39,9 +39,9 @@ interface TreeNode {
   path: string
 }
 
-const nodes = computed<TreeNode[]>(function () {
+const nodes = computed<TreeNode[]>(() => {
   const prefix = props.pathPrefix ?? ''
-  return props.fields.map(function (field) {
+  return props.fields.map((field) => {
     let path = prefix
     if (!isTransparentRoot(field)) {
       path = prefix ? `${prefix}.${field.name}` : field.name

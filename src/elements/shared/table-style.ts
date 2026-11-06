@@ -14,13 +14,7 @@ export type TableVAlign = 'bottom' | 'middle' | 'top'
 export type TableLineStyle = 'dashed' | 'dotted' | 'solid'
 export type TableWidthMode = 'fixed' | 'percent' | 'weight'
 export type TableCellFormatType =
-  | 'currency'
-  | 'date'
-  | 'lower'
-  | 'none'
-  | 'number'
-  | 'thousand'
-  | 'upper'
+  'currency' | 'date' | 'lower' | 'none' | 'number' | 'thousand' | 'upper'
 
 export interface TableBorderStyle {
   color: string
@@ -212,7 +206,10 @@ export function defaultTablePagination(): TablePagination {
   }
 }
 
-function toBorderStyle(raw: unknown, fallback: TableBorderStyle): TableBorderStyle {
+function toBorderStyle(
+  raw: unknown,
+  fallback: TableBorderStyle,
+): TableBorderStyle {
   if (!isPlainObject(raw)) {
     return { ...fallback }
   }
@@ -220,12 +217,20 @@ function toBorderStyle(raw: unknown, fallback: TableBorderStyle): TableBorderSty
     color: typeof raw.color === 'string' ? raw.color : fallback.color,
     style:
       raw.style === 'dashed' || raw.style === 'dotted' ? raw.style : 'solid',
-    width: typeof raw.width === 'number' && raw.width > 0 ? raw.width : fallback.width,
+    width:
+      typeof raw.width === 'number' && raw.width > 0
+        ? raw.width
+        : fallback.width,
   }
 }
 
-function toBorders(raw: unknown, legacyColor: unknown, legacyWidth: unknown): TableBorders {
-  const fallbackColor = typeof legacyColor === 'string' ? legacyColor : '#999999'
+function toBorders(
+  raw: unknown,
+  legacyColor: unknown,
+  legacyWidth: unknown,
+): TableBorders {
+  const fallbackColor =
+    typeof legacyColor === 'string' ? legacyColor : '#999999'
   const fallbackWidth =
     typeof legacyWidth === 'number' && legacyWidth > 0 ? legacyWidth : 0.2
   const fallback = defaultTableBorderStyle(fallbackColor, fallbackWidth)
@@ -266,7 +271,8 @@ function toSummary(raw: unknown): TableSummary {
       }
       columns[key] = {
         text: typeof value.text === 'string' ? value.text : undefined,
-        type: value.type === 'sum' || value.type === 'text' ? value.type : 'none',
+        type:
+          value.type === 'sum' || value.type === 'text' ? value.type : 'none',
       }
     }
   }
@@ -275,10 +281,12 @@ function toSummary(raw: unknown): TableSummary {
     enabled: source.enabled === true,
     position: source.position === 'top' ? 'top' : 'bottom',
     scope: source.scope === 'eachPage' ? 'eachPage' : 'lastPage',
-    style: isPlainObject(source.style) ? (source.style as TableCellOverride) : undefined,
+    style: isPlainObject(source.style)
+      ? (source.style as TableCellOverride)
+      : undefined,
     // 分页块下发的派生汇总值必须原样穿过 normalize（渲染入口会再次归一化）
     values: Array.isArray(source.values)
-      ? (source.values as string[]).map(function (value) {
+      ? (source.values as string[]).map((value) => {
           return String(value)
         })
       : undefined,
@@ -314,21 +322,29 @@ export function normalizeTableMergeRules(raw: unknown): TableMergeRule[] {
   if (!Array.isArray(raw)) {
     return []
   }
-  return raw.flatMap(function (rule): TableMergeRule[] {
-    if (!isPlainObject(rule) || rule.type !== 'fields' || !Array.isArray(rule.columns)) {
+  return raw.flatMap((rule): TableMergeRule[] => {
+    if (
+      !isPlainObject(rule) ||
+      rule.type !== 'fields' ||
+      !Array.isArray(rule.columns)
+    ) {
       return []
     }
-    return [{
-      columns: rule.columns.filter(function (index): index is number {
-        return typeof index === 'number' && Number.isInteger(index) && index >= 0
-      }),
-      fields: Array.isArray(rule.fields)
-        ? rule.fields.filter(function (field): field is string {
-            return typeof field === 'string'
-          })
-        : [],
-      type: 'fields',
-    }]
+    return [
+      {
+        columns: rule.columns.filter((index): index is number => {
+          return (
+            typeof index === 'number' && Number.isInteger(index) && index >= 0
+          )
+        }),
+        fields: Array.isArray(rule.fields)
+          ? rule.fields.filter((field): field is string => {
+              return typeof field === 'string'
+            })
+          : [],
+        type: 'fields',
+      },
+    ]
   })
 }
 
@@ -357,7 +373,7 @@ export function normalizeTableProps(
   if (!Array.isArray(props.columns)) {
     props.columns = []
   }
-  props.columns = (props.columns as TableColumn[]).map(function (column) {
+  props.columns = (props.columns as TableColumn[]).map((column) => {
     return {
       ...column,
       align:
@@ -393,7 +409,7 @@ export function resolveTableBorderHeightMm(props: TableProps): number {
     borders.bottom,
     borders.headerBottom,
   ]
-  return styles.reduce(function (height, style) {
+  return styles.reduce((height, style) => {
     if (!style || style.width <= 0 || !isVisibleColor(style.color)) {
       return height
     }
@@ -406,7 +422,10 @@ export function resolveRowHeightMm(props: TableProps): number {
   const fontSize = Math.max(2, props.fontSize ?? 9)
   const padding = Math.max(0, props.padding ?? 0)
   const minRow = Math.max(0, props.minRowHeightMm ?? 0)
-  const natural = ptToMm(fontSize) * TABLE_LINE_HEIGHT + padding * 2 + resolveTableBorderHeightMm(props)
+  const natural =
+    ptToMm(fontSize) * TABLE_LINE_HEIGHT +
+    padding * 2 +
+    resolveTableBorderHeightMm(props)
   return Math.max(minRow, natural)
 }
 
@@ -416,13 +435,19 @@ export function resolveHeaderHeightMm(props: TableProps): number {
     return 0
   }
   if (props.headerHeightMode === 'fixed' && (props.headerHeightMm ?? 0) > 0) {
-    return (props.headerHeightMm as number) * Math.max(1, props.headerRows?.length ?? 0)
+    return (
+      (props.headerHeightMm as number) *
+      Math.max(1, props.headerRows?.length ?? 0)
+    )
   }
   const fontSize = Math.max(2, props.headerFontSize ?? props.fontSize ?? 9)
   const padding = Math.max(0, props.headerPaddingMm ?? props.padding ?? 0)
   return (
-    ptToMm(fontSize) * TABLE_LINE_HEIGHT + padding * 2 + resolveTableBorderHeightMm(props)
-  ) * Math.max(1, props.headerRows?.length ?? 0)
+    (ptToMm(fontSize) * TABLE_LINE_HEIGHT +
+      padding * 2 +
+      resolveTableBorderHeightMm(props)) *
+    Math.max(1, props.headerRows?.length ?? 0)
+  )
 }
 
 /** 表格自然总高度（mm）：表头 + 数据行 + 汇总行 + 折叠外框两端的半条边框 */
@@ -433,7 +458,10 @@ export function resolveTableNaturalHeightMm(
   const summaryHeight = props.summary?.enabled ? resolveRowHeightMm(props) : 0
   const borderHeight = resolveTableBorderHeightMm(props)
   return (
-    resolveHeaderHeightMm(props) + rowCount * resolveRowHeightMm(props) + summaryHeight + borderHeight
+    resolveHeaderHeightMm(props) +
+    rowCount * resolveRowHeightMm(props) +
+    summaryHeight +
+    borderHeight
   )
 }
 

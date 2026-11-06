@@ -39,7 +39,7 @@ const { isTop, zIndex: overlayZIndex } = useZIndex(
     return { zIndex: props.zIndex }
   },
 )
-const dialogStyle = computed(function () {
+const dialogStyle = computed(() => {
   const height = props.height
   return {
     height: typeof height === 'number' ? `${height}px` : (height ?? 'auto'),
@@ -68,7 +68,7 @@ function getFocusable(host: HTMLElement): HTMLElement[] {
     host.querySelectorAll<HTMLElement>(
       'button, [href], input, select, textarea, iframe, [tabindex]',
     ),
-  ).filter(function (element) {
+  ).filter((element) => {
     return (
       element.tabIndex >= 0 &&
       !element.matches(':disabled, [aria-disabled="true"]') &&
@@ -173,10 +173,10 @@ function onOpened(): void {
 }
 
 watch(
-  function () {
+  () => {
     return props.visible
   },
-  async function (visible) {
+  async (visible) => {
     if (visible) {
       previousFocus =
         document.activeElement instanceof HTMLElement

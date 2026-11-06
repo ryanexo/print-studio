@@ -16,28 +16,28 @@ const props = defineProps<{
   selected?: boolean
 }>()
 
-const strokeWidth = computed(function () {
+const strokeWidth = computed(() => {
   return Math.max(0.1, Number(props.node.props.strokeWidth) || 0.3)
 })
-const strokeWidthPx = computed(function () {
+const strokeWidthPx = computed(() => {
   return strokeWidth.value * props.pxPerMm
 })
-const strokeColor = computed(function () {
+const strokeColor = computed(() => {
   return String(props.node.props.color ?? '#333333')
 })
-const dashCss = computed(function () {
+const dashCss = computed(() => {
   const pattern = dashArrayFor(props.node.props.dash)
   return pattern.length === 0
     ? undefined
     : pattern
-        .map(function (v) {
+        .map((v) => {
           return `${v * props.pxPerMm}`
         })
         .join(' ')
 })
 
 /** 命中区宽度：约 6 CSS px，且不小于线宽（细线也可轻松点中） */
-const hitWidthPx = computed(function () {
+const hitWidthPx = computed(() => {
   return Math.max(strokeWidthPx.value, 6)
 })
 
@@ -45,11 +45,11 @@ const hitWidthPx = computed(function () {
  * svg 视口向四周扩出的边距：完整容纳描边与命中区的一半再加余量，
  * 保证包围盒宽或高为 0 时视口仍有非零尺寸（0 尺寸 svg 不绘制溢出内容）。
  */
-const viewportPadPx = computed(function () {
+const viewportPadPx = computed(() => {
   return Math.max(hitWidthPx.value, strokeWidthPx.value) / 2 + 1
 })
 
-const svgStyle = computed<CSSProperties>(function () {
+const svgStyle = computed<CSSProperties>(() => {
   const pad = viewportPadPx.value
   const width = props.node.width * props.pxPerMm + pad * 2
   const height = props.node.height * props.pxPerMm + pad * 2
@@ -71,10 +71,10 @@ function linePoint(point: Point): { x: number; y: number } {
   }
 }
 
-const points = computed<Point[]>(function () {
+const points = computed<Point[]>(() => {
   return props.node.points ?? []
 })
-const first = computed<Point>(function () {
+const first = computed<Point>(() => {
   return (
     points.value[0] ?? {
       x: props.node.x,
@@ -82,7 +82,7 @@ const first = computed<Point>(function () {
     }
   )
 })
-const second = computed<Point>(function () {
+const second = computed<Point>(() => {
   return (
     points.value[1] ?? {
       x: props.node.x + props.node.width,

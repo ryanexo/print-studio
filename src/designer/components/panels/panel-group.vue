@@ -26,23 +26,23 @@ const ctx = useEditorContext()
 const panel = ctx.store().panel
 const root = ref<HTMLElement | null>(null)
 const { height: viewportHeight, width: viewportWidth } = useWindowSize()
-const panels = computed(function () {
-  return props.group.panelIds.flatMap(function (id) {
+const panels = computed(() => {
+  return props.group.panelIds.flatMap((id) => {
     const definition = panel.definitions[id]
     return definition ? [definition] : []
   })
 })
-const activeId = computed(function () {
-  return panels.value.some(function (definition) {
+const activeId = computed(() => {
+  return panels.value.some((definition) => {
     return definition.id === props.group.activeId
   })
     ? props.group.activeId
     : panels.value[0]?.id
 })
-const isOpen = computed(function () {
+const isOpen = computed(() => {
   return props.collapsed && panel.openGroupId === props.group.id
 })
-const popoutStyle = computed(function () {
+const popoutStyle = computed(() => {
   if (!isOpen.value || !root.value) {
     return {}
   }
@@ -86,7 +86,7 @@ useKeyboardShortcuts(
 )
 
 function navigateTabs(event: KeyboardEvent): void {
-  const current = panels.value.findIndex(function (definition) {
+  const current = panels.value.findIndex((definition) => {
     return definition.id === activeId.value
   })
   let next = current
@@ -110,7 +110,7 @@ function navigateTabs(event: KeyboardEvent): void {
   )
   const buttons =
     root.value?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-  const button = Array.from(buttons ?? []).find(function (element) {
+  const button = Array.from(buttons ?? []).find((element) => {
     return (
       element.dataset.dockTab === definition.id && element.offsetParent !== null
     )

@@ -17,7 +17,7 @@ const form = ref<SFormValues>({
 })
 
 /** 打开时 seed 当前色：自定义预设用自定义色，固定预设取预设色（token 色回退兜底值），便于在当前色基础上微调 */
-const schema = computed<SFormSchema>(function () {
+const schema = computed<SFormSchema>(() => {
   return [
     {
       field: 'color',
@@ -29,10 +29,10 @@ const schema = computed<SFormSchema>(function () {
 })
 
 watch(
-  function () {
+  () => {
     return store.ui.activeDialog.name
   },
-  function (name) {
+  (name) => {
     if (name !== 'canvas-color') {
       return
     }

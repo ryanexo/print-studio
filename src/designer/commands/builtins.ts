@@ -45,6 +45,28 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       group: 'file',
+      icon: 'sliders',
+      id: 'template.pageSetup',
+      order: 11,
+      run: (ctx_, ...args) => {
+        const pageId =
+          (args[0] as string | undefined) ??
+          ctx_.store().template.editingPage?.id
+        const template = ctx_.store().template.getByPage(pageId ?? '')
+        if (pageId && template) {
+          if (ctx_.store().template.editingId !== template.id) {
+            ctx_.store().template.enterEdit(template.id)
+          }
+          ctx_.store().scope.activate(pageId)
+          ctx_.store().ui.openDialog('page', pageId)
+        }
+      },
+      get title() {
+        return trans('designer.builtins.pageSettingsTitle')
+      },
+    },
+    {
+      group: 'file',
       icon: 'upload',
       id: 'file.open',
       order: 2,
@@ -372,7 +394,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       id: 'view.newGuide',
       order: 14,
       run: (ctx_) =>
-        ctx_.store().ui.openDialog('guide', ctx_.store().page.activeId),
+        ctx_.store().ui.openDialog('guide', ctx_.store().scope.active?.id),
       get title() {
         return trans('designer.builtins.addGuideTitle')
       },
@@ -546,6 +568,23 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
 
+    {
+      group: 'page',
+      id: 'page.detachTemplate',
+      order: 5,
+      run: (context, ...args) => {
+        const editor = context.store()
+        const pageId =
+          typeof args[0] === 'string' ? args[0] : editor.page.activeId
+        if (pageId) {
+          editor.template.detach(pageId)
+        }
+      },
+      get title() {
+        return trans('designer.templateBanner.detachTitle')
+      },
+    },
+
     /* ---------------- 数据 ---------------- */
     {
       group: 'data',
@@ -584,7 +623,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       // 带参命令：动态菜单（循环区块列表）与右键菜单调用，execute('data.editRepeatGroup', groupId)
       id: 'data.editRepeatGroup',
       menuItems: () =>
-        store().repeatGroup.list.map(function (group) {
+        store().repeatGroup.list.map((group) => {
           return {
             args: [group.id],
             label: trans('designer.designerShell.repeatGroupSummary', {

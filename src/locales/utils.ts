@@ -41,7 +41,7 @@ export function mergeTranslations(sources: Translations[]): Translations {
 }
 
 export function hasTranslationMessages(messages: Translations): boolean {
-  return Object.values(messages).some(function (message) {
+  return Object.values(messages).some((message) => {
     return typeof message === 'string' || hasTranslationMessages(message)
   })
 }

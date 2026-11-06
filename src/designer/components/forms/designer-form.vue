@@ -14,7 +14,7 @@ const props = defineProps<{
 }>()
 
 const model = defineModel<SFormValues>({ required: true })
-const mergedFormProps = computed(function () {
+const mergedFormProps = computed(() => {
   return { ...designerFormProps, ...props.formProps }
 })
 </script>

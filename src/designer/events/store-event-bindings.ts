@@ -30,7 +30,7 @@ export function bindElementRegistryEvents(
   registry: ElementRegistry,
   bus: EventBus,
 ): () => void {
-  return registry.subscribe(function () {
+  return registry.subscribe(() => {
     bus.emit('elements:changed', {})
   })
 }
@@ -51,6 +51,7 @@ export function bindStoreEvents(
     panel: store.panel,
     plugin: store.plugin,
     repeatGroup: store.repeatGroup,
+    scope: store.scope,
     selection: store.selection,
     template: store.template,
     ui: store.ui,
@@ -68,6 +69,7 @@ export function bindStoreEvents(
     panel: {},
     plugin: createPluginBindings(bus),
     repeatGroup: createRepeatGroupBindings(bus),
+    scope: {},
     selection: {},
     template: createTemplateBindings(bus),
     ui: createUiBindings(store, bus),

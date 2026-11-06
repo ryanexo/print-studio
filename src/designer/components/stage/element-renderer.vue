@@ -21,30 +21,32 @@ const props = defineProps<{
   node: ElementNode
   page: PageNode
   pxPerMm: number
+  readOnly?: boolean
 }>()
 
 const store = useEditorContext().store()
 const ctx = useEditorContext()
 
-const definition = useElementDefinition(function () {
+const definition = useElementDefinition(() => {
   return props.node.type
 })
-const previewComponent = computed<Component | undefined>(function () {
+const previewComponent = computed<Component | undefined>(() => {
   return definition.value?.previewComponent as Component | undefined
 })
-const editing = computed(function () {
+const editing = computed(() => {
   return store.selection.editingId === props.node.id
 })
 
 /** 点驱动元素（线等）：本体是顶点图形而非包围盒，外壳放行指针，命中由预览的图形描边承接 */
-const pointElement = computed(function () {
+const pointElement = computed(() => {
   return Array.isArray(props.node.points) && props.node.points.length > 0
 })
 
-const interactive = computed(function () {
+const interactive = computed(() => {
   return (
     !props.node.locked &&
     !props.isDraft &&
+    !props.readOnly &&
     (store.view.activeTool === 'select' ||
       store.selection.has(props.node.id) ||
       toolOwnsInlineEdit(
@@ -55,18 +57,18 @@ const interactive = computed(function () {
   )
 })
 
-const hovered = computed(function () {
+const hovered = computed(() => {
   return (
     interactive.value &&
     store.selection.hoverId === props.node.id &&
     store.view.activeTool === 'select'
   )
 })
-const selected = computed(function () {
+const selected = computed(() => {
   return store.selection.has(props.node.id)
 })
 
-const wrapperStyle = computed(function () {
+const wrapperStyle = computed(() => {
   const style: Record<string, string> = {
     height: `${props.node.height * props.pxPerMm}px`,
     left: `${props.node.x * props.pxPerMm}px`,
@@ -85,7 +87,7 @@ const wrapperStyle = computed(function () {
   return style
 })
 
-const wrapperClass = computed(function () {
+const wrapperClass = computed(() => {
   const classes: string[] = []
   if (props.isDraft && !pointElement.value) {
     // 拖拽创建预览：点驱动元素本体即轮廓（线自身可见），其余元素画虚线定界框，
@@ -118,7 +120,7 @@ const editRef = ref<HTMLTextAreaElement | null>(null)
 const editText = ref('')
 let originalText = ''
 
-const editStyle = computed(function () {
+const editStyle = computed(() => {
   return {
     ...definition.value?.inlineEditable?.style?.(props.node, props.pxPerMm),
     background: '#ffffff',
@@ -144,7 +146,7 @@ function onPointerDown(event: PointerEvent): void {
   // 工具在元素定界框上统一是拖动态（含文本工具下的文本元素）；
   // 内联编辑只由双击进入，见 onDblClick
   event.stopPropagation()
-  store.page.setActive(props.page.id)
+  store.scope.activate(props.page.id)
   beginMoveDrag(event, props.node.id, props.page)
 }
 
@@ -178,7 +180,7 @@ function onContextMenu(event: MouseEvent): void {
   if (!store.selection.has(props.node.id)) {
     store.selection.set([props.node.id])
   }
-  store.page.setActive(props.page.id)
+  store.scope.activate(props.page.id)
   store.ui.openContextMenu(event.clientX, event.clientY, elementMenuItems())
 }
 
@@ -204,7 +206,7 @@ function startEdit(): void {
   originalText = capability.read(props.node)
   editText.value = originalText
   store.selection.setEditingId(props.node.id)
-  void nextTick(function () {
+  void nextTick(() => {
     editRef.value?.focus()
     editRef.value?.select()
   })
@@ -314,7 +316,7 @@ function dataMenuItems(): ContextMenuItem[] {
   return commandMenuItems(ctx.commands, ['data.createRepeat'], execute)
 }
 
-watch(editing, function (value) {
+watch(editing, (value) => {
   if (value) {
     startEdit()
   }

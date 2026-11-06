@@ -48,7 +48,7 @@ export function toMenuItems(
   command: CommandDefinition,
   execute: (id: string, ...args: unknown[]) => void,
 ): ContextMenuItem[] {
-  return (command.menuItems?.() ?? [{}]).map(function (entry) {
+  return (command.menuItems?.() ?? [{}]).map((entry) => {
     return toMenuItem(command, execute, entry)
   })
 }
@@ -58,7 +58,7 @@ export function commandMenuItems(
   entries: ((CommandMenuEntry & { id: string }) | string)[],
   execute: (id: string, ...args: unknown[]) => void,
 ): ContextMenuItem[] {
-  return entries.flatMap(function (entry) {
+  return entries.flatMap((entry) => {
     const id = typeof entry === 'string' ? entry : entry.id
     const command = registry.get(id)
     if (!command) {

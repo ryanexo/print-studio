@@ -27,22 +27,20 @@ const pageLayoutMode = computed({
   },
 })
 
-const activePageIndex = computed(function () {
+const activePageIndex = computed(() => {
   return store.page.activeIndex
 })
 
-const cursorPage = computed<{ x: null | number; y: null | number }>(
-  function () {
-    const cursor = store.view.cursorContent
-    const layout = store.view.getLayout(store.page.activeId)
-    if (!cursor || !layout) {
-      return { x: null, y: null }
-    }
-    return { x: cursor.x - layout.x, y: cursor.y - layout.y }
-  },
-)
+const cursorPage = computed<{ x: null | number; y: null | number }>(() => {
+  const cursor = store.view.cursorContent
+  const layout = store.view.getLayout(store.page.activeId)
+  if (!cursor || !layout) {
+    return { x: null, y: null }
+  }
+  return { x: cursor.x - layout.x, y: cursor.y - layout.y }
+})
 
-const selectionSummary = computed(function () {
+const selectionSummary = computed(() => {
   const bounds = store.selection.bounds
   if (!bounds || store.selection.nodes.length === 0) {
     return { key: 'designer.infoBar.unavailableValue', parameters: {} }
@@ -74,7 +72,7 @@ const selectionSummary = computed(function () {
   }
 })
 
-const layoutOptions = computed(function () {
+const layoutOptions = computed(() => {
   return [
     {
       label: trans('designer.infoBar.verticalLayoutOption'),
@@ -100,7 +98,7 @@ function resetZoom(): void {
   store.view.setZoom(1)
 }
 
-const zoomActions = computed<ActionProps[]>(function () {
+const zoomActions = computed<ActionProps[]>(() => {
   return [
     {
       id: 'zoom-out',

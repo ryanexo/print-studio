@@ -10,18 +10,18 @@ import FormBlock from '../ui/form-block.vue'
 
 let pinia: ReturnType<typeof createPinia>
 
-beforeEach(function () {
+beforeEach(() => {
   localStorage.clear()
   pinia = createPinia()
   setActivePinia(pinia)
 })
 
-afterEach(function () {
+afterEach(() => {
   disposePinia(pinia)
 })
 
-describe('form block', function () {
-  it('groups all actions separately from the title and scrolling content', function () {
+describe('form block', () => {
+  it('groups all actions separately from the title and scrolling content', () => {
     const wrapper = mount(FormBlock, {
       props: { hint: 'Section hint', title: 'Section title' },
       slots: {
@@ -51,7 +51,7 @@ describe('form block', function () {
     wrapper.unmount()
   })
 
-  it('omits an empty action container and preserves flush content layout', function () {
+  it('omits an empty action container and preserves flush content layout', () => {
     const wrapper = mount(FormBlock, {
       props: { flush: true, title: 'Section title' },
       slots: { default: '<div data-content />' },
@@ -65,7 +65,7 @@ describe('form block', function () {
     wrapper.unmount()
   })
 
-  it('keeps page sections in normal flow and groups working template actions', async function () {
+  it('keeps page sections in normal flow and groups working template actions', async () => {
     const store = getEditorContext().store()
     store.document.create()
     const wrapper = mount(PagesPanel)

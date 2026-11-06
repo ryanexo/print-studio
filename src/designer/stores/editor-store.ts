@@ -11,6 +11,7 @@ import { createPageStore } from './page-store'
 import { createPanelStore } from './panel-store'
 import { createPluginStore } from './plugin-store'
 import { createRepeatGroupStore } from './repeat-group-store'
+import { createScopeStore } from './scope-store'
 import { createSelectionStore } from './selection-store'
 import { createTemplateStore } from './template-store'
 import { createUiStore } from './ui-store'
@@ -42,23 +43,45 @@ export const useEditorStore = defineStore('editor', () => {
   })
   const page = createPageStore({ document, history, ui })
   const template = createTemplateStore({ document, history, page, ui })
-  const guide = createGuideStore({ document, history, page })
-  const selection = createSelectionStore({ document, guide, page, template })
-  const view = createViewStore({ document, selection, template })
+  const scope = createScopeStore([
+    {
+      activate: template.activatePage,
+      resolve() {
+        if (!template.editingTemplate) {
+          return undefined
+        }
+        return {
+          activeId: template.editingPage?.id ?? '',
+          id: template.editingTemplate.id,
+          layoutMode: 'horizontal',
+          pages: template.editingPages,
+        }
+      },
+      updatePage: template.updatePage,
+    },
+    {
+      activate: page.setActive,
+      resolve() {
+        return { activeId: page.activeId, id: 'document', pages: page.list }
+      },
+      updatePage: page.update,
+    },
+  ])
+  const guide = createGuideStore({ history, scope })
+  const selection = createSelectionStore({ document, guide, scope })
+  const view = createViewStore({ scope, selection })
   const element = createElementStore({
     document,
     history,
-    page,
+    scope,
     selection,
-    template,
     ui,
   })
   const clipboard = createClipboardStore({
     element,
     history,
-    page,
+    scope,
     selection,
-    template,
     ui,
   })
   const dataSource = createDataSourceStore({ document, history })
@@ -85,10 +108,28 @@ export const useEditorStore = defineStore('editor', () => {
 
   // 进出模板编辑清空选区：模板元素仅在编辑态可选中（页面选区不泄漏进模板画布）
   watch(
-    () => template.editingId,
+    () => [scope.id, ...scope.pages.map((page) => page.id)],
     () => {
-      selection.set([])
+      selection.reset()
+      element.cancelDraft()
+      view.setMarquee(null)
+      view.setSnapLines({ h: [], pageId: '', v: [] })
     },
+    { flush: 'sync' },
+  )
+
+  watch(
+    () => document.data.pages.map((page) => page.id),
+    (ids, previousIds) => {
+      const moved = ids.filter((id, index) => {
+        const previousIndex = previousIds.indexOf(id)
+        return previousIndex !== index
+      })
+      if (moved.length > 0) {
+        template.syncPageDimensions(moved)
+      }
+    },
+    { flush: 'sync' },
   )
 
   page.setActive(document.data.pages[0]?.id ?? '')
@@ -105,6 +146,7 @@ export const useEditorStore = defineStore('editor', () => {
     panel,
     plugin,
     repeatGroup,
+    scope,
     selection,
     template,
     ui,

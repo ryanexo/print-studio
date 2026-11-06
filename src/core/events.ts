@@ -182,7 +182,17 @@ export type DesignerEventMap = {
   'template:removed': { id: string }
   'template:updated': {
     id: string
-    patch: Partial<Pick<PageTemplate, 'background' | 'name'>>
+    patch: Partial<
+      Pick<
+        PageTemplate,
+        | 'background'
+        | 'baseTemplateId'
+        | 'evenPages'
+        | 'facingPages'
+        | 'name'
+        | 'oddPages'
+      >
+    >
   }
   'toast:shown': { kind: DesignerToastKind; text: string }
   /* 工具与视图 */

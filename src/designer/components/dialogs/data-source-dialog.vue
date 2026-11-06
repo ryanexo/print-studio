@@ -28,7 +28,7 @@ const store = useEditorContext().store()
 /** 右侧编辑区 tab：基础信息 / 数据结构 / 示例数据 */
 type DataSourceTab = 'basic' | 'sample' | 'schema'
 
-const sources = computed<DataSource[]>(function () {
+const sources = computed<DataSource[]>(() => {
   return store.dataSource.list
 })
 const activeTab = ref<DataSourceTab>('basic')
@@ -39,7 +39,7 @@ const sampleErrorKey = ref('')
 const sampleErrorDetail = ref('')
 const schemaDirty = ref(false)
 
-const keyErrorKey = computed(function () {
+const keyErrorKey = computed(() => {
   const key = draft.value?.key?.trim() ?? ''
   if (!key) {
     return 'designer.dataSourceDialog.keyRequiredError'
@@ -72,7 +72,7 @@ const sourceValues = computed<SFormValues>({
   },
 })
 
-const sourceSchema = computed<SFormSchema>(function () {
+const sourceSchema = computed<SFormSchema>(() => {
   return [
     {
       field: 'key',
@@ -113,10 +113,10 @@ function setSchemaDirty(dirty: boolean): void {
 }
 
 watch(
-  function () {
+  () => {
     return store.ui.activeDialog.name
   },
-  function (name) {
+  (name) => {
     if (name !== 'datasource') {
       return
     }
@@ -235,7 +235,7 @@ function removeSource(): void {
   store.ui.toast(trans('designer.dataSourceDialog.sourceDeletedMessage'))
 }
 
-const footerActions = computed<ActionProps[]>(function () {
+const footerActions = computed<ActionProps[]>(() => {
   return [
     {
       disabled: editingKey.value === null,

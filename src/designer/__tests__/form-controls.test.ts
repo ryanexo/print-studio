@@ -46,10 +46,10 @@ describe('designer form controls', () => {
     const store = ctx.store()
     const node = store.element.add('table')
     const field = tableElement.inspectorSections
-      ?.flatMap(function (section) {
+      ?.flatMap((section) => {
         return section.fields
       })
-      .find(function (candidate) {
+      .find((candidate) => {
         return candidate.key === 'columns'
       })
     if (!node || !field) {
@@ -62,7 +62,7 @@ describe('designer form controls', () => {
     wrappers.push(wrapper)
 
     expect(
-      wrapper.findAll('.designer-field__actions').every(function (actions) {
+      wrapper.findAll('.designer-field__actions').every((actions) => {
         return actions.element.closest('.field-table') !== null
       }),
     ).toBe(true)
@@ -89,7 +89,7 @@ describe('designer form controls', () => {
     wrappers.push(wrapper)
     const sections = wrapper.findAllComponents(FormBlock)
     expect(
-      sections.map(function (section) {
+      sections.map((section) => {
         return section.props('title')
       }),
     ).toEqual(['外边框', '内部边框', '顶部', '底部', '左', '右'])
@@ -113,7 +113,7 @@ describe('designer form controls', () => {
       }
       const original = node.props.text
       store.history.reset()
-      const commit = vi.fn(function () {
+      const commit = vi.fn(() => {
         store.history.commit()
       })
       const wrapper = mount(InspectorField, {
@@ -147,7 +147,7 @@ describe('designer form controls', () => {
     }
     const original = node.props.fontSize
     store.history.reset()
-    const commit = vi.fn(function () {
+    const commit = vi.fn(() => {
       store.history.commit()
     })
     const wrapper = mount(InspectorField, {
@@ -187,7 +187,7 @@ describe('designer form controls', () => {
     }
     const original = node.props.textAlign
     store.history.reset()
-    const commit = vi.fn(function () {
+    const commit = vi.fn(() => {
       store.history.commit()
     })
     const wrapper = mount(InspectorField, {

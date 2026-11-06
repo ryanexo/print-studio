@@ -15,14 +15,14 @@ const props = defineProps<{
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const invalid = ref(false)
 
-const widthPx = computed(function () {
+const widthPx = computed(() => {
   return Math.max(8, props.node.width * props.pxPerMm)
 })
-const heightPx = computed(function () {
+const heightPx = computed(() => {
   return Math.max(8, props.node.height * props.pxPerMm)
 })
 
-const options = computed<BarcodeOptions>(function () {
+const options = computed<BarcodeOptions>(() => {
   return {
     background: String(props.node.props.background ?? 'transparent'),
     displayValue: props.node.props.displayValue !== false,
@@ -33,7 +33,7 @@ const options = computed<BarcodeOptions>(function () {
   }
 })
 
-const background = computed(function () {
+const background = computed(() => {
   const value = options.value.background
   return !value || value === 'transparent' ? 'transparent' : value
 })
@@ -63,7 +63,7 @@ function render() {
 }
 
 onMounted(render)
-watchEffect(function () {
+watchEffect(() => {
   void props.node.props.value
   void options.value
   void widthPx.value

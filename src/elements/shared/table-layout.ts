@@ -41,7 +41,7 @@ export function resolveColumnWidthsMm(
   elementWidthMm: number,
 ): number[] {
   const columns = Array.isArray(props.columns) ? props.columns : []
-  const resolved = columns.map(function (column) {
+  const resolved = columns.map((column) => {
     const width = column.width > 0 ? column.width : 1
     if (column.widthMode === 'fixed') {
       return width
@@ -51,17 +51,17 @@ export function resolveColumnWidthsMm(
     }
     return null
   })
-  const fixedSum = resolved.reduce(function (sum: number, width) {
+  const fixedSum = resolved.reduce((sum: number, width) => {
     return sum + (width ?? 0)
   }, 0)
   const remaining = Math.max(0, elementWidthMm - fixedSum)
   const weightTotal =
-    columns.reduce(function (sum: number, column, index) {
+    columns.reduce((sum: number, column, index) => {
       return sum + (resolved[index] === null ? positiveWidth(column) : 0)
     }, 0) || 1
-  return columns.map(function (column, index) {
+  return columns.map((column, index) => {
     const self = resolved[index]
-    const base = self ?? (remaining * (positiveWidth(column) / weightTotal))
+    const base = self ?? remaining * (positiveWidth(column) / weightTotal)
     let width = base
     if ((column.minWidthMm ?? 0) > 0) {
       width = Math.max(width, column.minWidthMm as number)
@@ -70,7 +70,8 @@ export function resolveColumnWidthsMm(
       width = Math.min(width, column.maxWidthMm as number)
     }
     return Math.max(0.1, width)
-  })}
+  })
+}
 
 /* ------------------------------------------------------------------ */
 /* 合并                                                                */
@@ -104,7 +105,10 @@ export function computeMergeMap(
   const covered = new Set<string>()
   const resolved = resolveTableMerges({ columns, merges, rows } as TableProps)
   for (const merge of resolved) {
-    spans.set(mergeKey(merge.row, merge.col), { colspan: merge.colspan, rowspan: merge.rowspan })
+    spans.set(mergeKey(merge.row, merge.col), {
+      colspan: merge.colspan,
+      rowspan: merge.rowspan,
+    })
     for (let row = merge.row; row < merge.row + merge.rowspan; row++) {
       for (let col = merge.col; col < merge.col + merge.colspan; col++) {
         if (row !== merge.row || col !== merge.col) {
@@ -151,7 +155,12 @@ function parseNumeric(value: unknown): number {
 
 function formatTotal(total: number, column: TableColumn | undefined): string {
   const format = column?.format
-  if (format && (format.type === 'currency' || format.type === 'number' || format.type === 'thousand')) {
+  if (
+    format &&
+    (format.type === 'currency' ||
+      format.type === 'number' ||
+      format.type === 'thousand')
+  ) {
     const args: string[] = []
     if (format.type === 'currency' && format.digits !== undefined) {
       args.push('¥', String(format.digits))
@@ -170,13 +179,13 @@ export function resolveSummaryValues(
 ): string[] {
   const columns = Array.isArray(props.columns) ? props.columns : []
   const config = props.summary?.columns ?? {}
-  const hasConfig = Object.values(config).some(function (entry) {
+  const hasConfig = Object.values(config).some((entry) => {
     return entry.type !== 'none'
   })
-  return columns.map(function (column, col) {
+  return columns.map((column, col) => {
     const entry = config[String(col)]
     if (entry?.type === 'sum') {
-      const total = rows.reduce(function (sum, row) {
+      const total = rows.reduce((sum, row) => {
         return sum + parseNumeric(row[col])
       }, 0)
       return formatTotal(total, column)
@@ -252,7 +261,9 @@ function vLine(props: TableProps): null | TableBorderStyle {
   return mode === 'all' || mode === 'vertical' ? props.borders.inner : null
 }
 
-function edgeStyle(style: null | TableBorderStyle | undefined): null | TableBorderStyle {
+function edgeStyle(
+  style: null | TableBorderStyle | undefined,
+): null | TableBorderStyle {
   return style ?? null
 }
 
@@ -263,7 +274,8 @@ export function buildTableLayout(
 ): TableLayout {
   const columns = Array.isArray(props.columns) ? props.columns : []
   const rows = options.rows ?? (Array.isArray(props.rows) ? props.rows : [])
-  const showHeader = (options.showHeader ?? props.headerVisible !== false) && columns.length > 0
+  const showHeader =
+    (options.showHeader ?? props.headerVisible !== false) && columns.length > 0
   const showSummary = options.showSummary ?? props.summary?.enabled === true
   const summaryTop = showSummary && props.summary?.position === 'top'
   const summaryBottom = showSummary && !summaryTop
@@ -273,9 +285,13 @@ export function buildTableLayout(
   const headerHeightMm = showHeader ? resolveHeaderHeightMm(props) : 0
   const summaryHeightMm = showSummary ? resolveRowHeightMm(props) : 0
   const rowHeightMm = resolveRowHeightMm(props)
-  const headerRows = props.headerRows?.length ? props.headerRows : [columns.map(function (column) {
-    return column.title
-  })]
+  const headerRows = props.headerRows?.length
+    ? props.headerRows
+    : [
+        columns.map((column) => {
+          return column.title
+        }),
+      ]
   const headerCount = showHeader ? headerRows.length : 0
 
   // 数据行高：auto 按自然行高；fixed 压缩行高填满定界框（旧版观感）
@@ -284,7 +300,10 @@ export function buildTableLayout(
       ? rows.length * rowHeightMm
       : Math.max(
           0,
-          options.elementHeightMm - headerHeightMm - summaryHeightMm - resolveTableBorderHeightMm(props),
+          options.elementHeightMm -
+            headerHeightMm -
+            summaryHeightMm -
+            resolveTableBorderHeightMm(props),
         )
   const bodyRowHeightMm =
     rows.length > 0 ? bodyHeightMm / rows.length : bodyHeightMm
@@ -302,7 +321,7 @@ export function buildTableLayout(
     rowHeights.push(summaryHeightMm)
     sourceIndexes.push(-1)
   }
-  rows.forEach(function (_, index) {
+  rows.forEach((_, index) => {
     rowKinds.push('body')
     rowHeights.push(Math.max(0.5, bodyRowHeightMm))
     sourceIndexes.push(index + (props.rowOffset ?? 0))
@@ -314,23 +333,27 @@ export function buildTableLayout(
   }
 
   const mergeMap = computeMergeMap(
-    columns.map(function (column) { return { ...column, mergeSame: false } }),
+    columns.map((column) => {
+      return { ...column, mergeSame: false }
+    }),
     rows,
     resolveTableMerges({ ...props, rows }),
   )
   const headerMap = computeMergeMap(
-    columns.map(function (column) { return { ...column, mergeSame: false } }),
+    columns.map((column) => {
+      return { ...column, mergeSame: false }
+    }),
     headerRows,
     props.headerMerges,
   )
   // 汇总值：分页块携带派生值（末页全量合计 / 每页小计），否则按当前行集求值
   const summaryValues = showSummary
-    ? props.summary?.values ?? resolveSummaryValues(props, rows)
+    ? (props.summary?.values ?? resolveSummaryValues(props, rows))
     : []
   const rowCount = rowKinds.length
   const colCount = columns.length
 
-  const gridRows: TableLayoutRow[] = rowKinds.map(function (kind, row) {
+  const gridRows: TableLayoutRow[] = rowKinds.map((kind, row) => {
     const cells: TableLayoutCell[] = []
     for (let col = 0; col < colCount; col++) {
       const column = columns[col]
@@ -345,7 +368,8 @@ export function buildTableLayout(
       const colSpan = span?.colspan ?? 1
       const rowEnd = row + rowSpan - 1
       const colEnd = col + colSpan - 1
-      const isCovered = (kind === 'body' && mergeMap.covered.has(mergeKey(bodyIndex, col))) ||
+      const isCovered =
+        (kind === 'body' && mergeMap.covered.has(mergeKey(bodyIndex, col))) ||
         (kind === 'header' && headerMap.covered.has(mergeKey(row, col)))
       if (isCovered) {
         continue
@@ -368,7 +392,16 @@ export function buildTableLayout(
         col,
         colSpan,
         column,
-        edges: resolveCellEdges(props, rowKinds, row, rowEnd, col, colEnd, rowCount, colCount),
+        edges: resolveCellEdges(
+          props,
+          rowKinds,
+          row,
+          rowEnd,
+          col,
+          colEnd,
+          rowCount,
+          colCount,
+        ),
         kind,
         override,
         row,
@@ -386,10 +419,13 @@ export function buildTableLayout(
   })
 
   return {
-    colWidthsMm: colWidths.map(function (width) {
+    colWidthsMm: colWidths.map((width) => {
       return round(width, 3)
     }),
-    heightMm: round(rowHeights.reduce((sum, height) => sum + height, 0), 3),
+    heightMm: round(
+      rowHeights.reduce((sum, height) => sum + height, 0),
+      3,
+    ),
     rows: gridRows,
     widthMm: round(widthMm, 3),
   }
@@ -425,12 +461,9 @@ function resolveCellEdges(
   } else {
     bottom = hLine(props)
   }
-  const left =
-    col === 0 ? edgeStyle(borders.left ?? outer) : vLine(props)
+  const left = col === 0 ? edgeStyle(borders.left ?? outer) : vLine(props)
   const right =
-    colEnd === colCount - 1
-      ? edgeStyle(borders.right ?? outer)
-      : vLine(props)
+    colEnd === colCount - 1 ? edgeStyle(borders.right ?? outer) : vLine(props)
   return { bottom, left, right, top }
 }
 
@@ -447,8 +480,8 @@ export interface TableChunk {
 }
 
 function blankRows(count: number, colCount: number): string[][] {
-  return Array.from({ length: Math.max(0, count) }, function () {
-    return Array.from({ length: colCount }, function () {
+  return Array.from({ length: Math.max(0, count) }, () => {
+    return Array.from({ length: colCount }, () => {
       return ''
     })
   })
@@ -474,7 +507,10 @@ export function splitTableChunks(
   const headerHeightMm = resolveHeaderHeightMm(props)
   const summaryHeightMm = summaryEnabled ? rowHeightMm : 0
   const borderHeightMm = resolveTableBorderHeightMm(props)
-  const configuredRows = Math.max(0, Math.trunc(props.pagination?.rowsPerPage ?? 0))
+  const configuredRows = Math.max(
+    0,
+    Math.trunc(props.pagination?.rowsPerPage ?? 0),
+  )
   const buildChunk = function (
     slice: string[][],
     isFirst: boolean,
@@ -486,18 +522,20 @@ export function splitTableChunks(
       configuredRows > 0 && props.pagination?.fillEmptyRows === true
         ? capacity - slice.length
         : 0
-    const padded = fill > 0
-      ? [...slice, ...blankRows(fill, columns.length)]
-      : slice
+    const padded =
+      fill > 0 ? [...slice, ...blankRows(fill, columns.length)] : slice
     const showHeader =
-      props.headerVisible !== false && (isFirst || props.pagination?.repeatHeader !== false)
+      props.headerVisible !== false &&
+      (isFirst || props.pagination?.repeatHeader !== false)
     const showSummary =
-      summaryEnabled &&
-      (props.summary?.scope === 'eachPage' || isLast)
+      summaryEnabled && (props.summary?.scope === 'eachPage' || isLast)
     const chunkHeaderHeightMm = showHeader ? headerHeightMm : 0
     return {
       heightMm: round(
-        chunkHeaderHeightMm + padded.length * rowHeightMm + (showSummary ? summaryHeightMm : 0) + borderHeightMm,
+        chunkHeaderHeightMm +
+          padded.length * rowHeightMm +
+          (showSummary ? summaryHeightMm : 0) +
+          borderHeightMm,
         3,
       ),
       rows: padded,
@@ -513,27 +551,61 @@ export function splitTableChunks(
     const isFirst = chunks.length === 0
     const height = isFirst ? availableHeightMm : continuationHeightMm
     const firstDataChunk = start === 0
-    const showHeader = props.headerVisible !== false && (firstDataChunk || props.pagination?.repeatHeader !== false)
+    const showHeader =
+      props.headerVisible !== false &&
+      (firstDataChunk || props.pagination?.repeatHeader !== false)
     const reserved = (showHeader ? headerHeightMm : 0) + borderHeightMm
-    const reserveSummary = summaryEnabled && (props.summary.scope === 'eachPage' ||
-      (rows.length - start) * rowHeightMm + reserved + summaryHeightMm <= height)
-    const heightCapacity = Math.floor((height - reserved - (reserveSummary ? summaryHeightMm : 0) + 0.000001) / rowHeightMm)
+    const reserveSummary =
+      summaryEnabled &&
+      (props.summary.scope === 'eachPage' ||
+        (rows.length - start) * rowHeightMm + reserved + summaryHeightMm <=
+          height)
+    const heightCapacity = Math.floor(
+      (height - reserved - (reserveSummary ? summaryHeightMm : 0) + 0.000001) /
+        rowHeightMm,
+    )
     if (heightCapacity < 1 && rows.length > start) {
       if (isFirst && continuationHeightMm > availableHeightMm) {
-        chunks.push({ heightMm: 0, rows: [], showHeader: false, showSummary: false, startRow: 0 })
+        chunks.push({
+          heightMm: 0,
+          rows: [],
+          showHeader: false,
+          showSummary: false,
+          startRow: 0,
+        })
         continue
       }
       throw new DesignerException(trans('elements.tableElement.pageTooSmall'))
     }
-    let capacity = Math.max(0, configuredRows > 0 ? Math.min(configuredRows, heightCapacity) : heightCapacity)
-    if (summaryEnabled && props.summary.scope === 'lastPage' && rows.length - start <= capacity &&
-        !reserveSummary && capacity > 1) {
+    let capacity = Math.max(
+      0,
+      configuredRows > 0
+        ? Math.min(configuredRows, heightCapacity)
+        : heightCapacity,
+    )
+    if (
+      summaryEnabled &&
+      props.summary.scope === 'lastPage' &&
+      rows.length - start <= capacity &&
+      !reserveSummary &&
+      capacity > 1
+    ) {
       capacity = Math.min(capacity - 1, rows.length - start - 1)
     }
     const end = Math.min(rows.length, start + capacity)
-    const isLast = end >= rows.length && (!summaryEnabled || props.summary.scope === 'eachPage' ||
-      (end - start) * rowHeightMm + reserved + summaryHeightMm <= height + 0.000001)
-    const chunk = buildChunk(rows.slice(start, end), firstDataChunk, isLast, start, capacity)
+    const isLast =
+      end >= rows.length &&
+      (!summaryEnabled ||
+        props.summary.scope === 'eachPage' ||
+        (end - start) * rowHeightMm + reserved + summaryHeightMm <=
+          height + 0.000001)
+    const chunk = buildChunk(
+      rows.slice(start, end),
+      firstDataChunk,
+      isLast,
+      start,
+      capacity,
+    )
     if (chunk.heightMm > height + 0.001) {
       throw new DesignerException(trans('elements.tableElement.pageTooSmall'))
     }

@@ -34,7 +34,7 @@
 
 1. 严格区分 `const` 和 `function`：
    - 组件配置属性允许使用 `const`，即使属性值是函数，例如表格的 `footerMethod`，由于是一项配置，也允许使用 `const footerMethod`。
-   - 业务逻辑、功能函数及回调处理函数必须使用 `function`。
+   - 业务逻辑、功能函数及独立的回调处理函数必须使用 `function`，如果函数类型的参数，应当使用箭头函数。
 2. 文件区块顺序必须为 `<script>` `<template>` `<style>`
 3. `<script>` 代码布局必须按顺序排列： `let/const` > `function` > `provide` > `watch` > `生命周期函数`
 4. 项目已配置按需自动导入，使用 TDesign 组件时，请使用 `<t-*>` 的格式，无需 import。

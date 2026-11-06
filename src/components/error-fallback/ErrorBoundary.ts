@@ -19,7 +19,7 @@ export const ErrorBoundary = defineComponent({
       failure.value = undefined
     }
 
-    onErrorCaptured(function capture(error, _instance, info) {
+    onErrorCaptured((error, _instance, info) => {
       failure.value = { error }
       void props.runtime.capture(error, { info, source: 'vue.boundary' })
 

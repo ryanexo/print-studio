@@ -17,8 +17,8 @@ function createProps(): TableProps {
   return tableElement.createProps() as unknown as TableProps
 }
 
-describe('table header modes', function () {
-  it('initializes a custom header without changing its appearance or mutating titles', function () {
+describe('table header modes', () => {
+  it('initializes a custom header without changing its appearance or mutating titles', () => {
     const props = createProps()
     const rows = tableHeaderRows(props)
     const patch = changeTableHeaderMode(props, true)
@@ -27,7 +27,7 @@ describe('table header modes', function () {
     expect(props.headerRows).toBeUndefined()
   })
 
-  it('recognizes existing custom rows and restores title-based headers explicitly', function () {
+  it('recognizes existing custom rows and restores title-based headers explicitly', () => {
     const props = createProps()
     props.headerRows = [
       ['Group', '', 'Notes'],
@@ -36,7 +36,7 @@ describe('table header modes', function () {
     expect(tableHeaderRows(props)).toBe(props.headerRows)
     const restored = { ...props, ...changeTableHeaderMode(props, false) }
     expect(tableHeaderRows(restored)).toEqual([
-      props.columns.map(function (column) {
+      props.columns.map((column) => {
         return column.title
       }),
     ])
@@ -44,21 +44,21 @@ describe('table header modes', function () {
   })
 })
 
-describe('safe column reordering', function () {
+describe('safe column reordering', () => {
   const merges = [{ col: 0, colspan: 2, row: 0, rowspan: 1 }]
 
-  it('rejects splitting or reversing a merged header', function () {
+  it('rejects splitting or reversing a merged header', () => {
     expect(remapTableMerges(merges, [0, 2, 1])).toBeNull()
     expect(remapTableMerges(merges, [1, 0, 2])).toBeNull()
   })
 
-  it('preserves a contiguous merge when other columns move', function () {
+  it('preserves a contiguous merge when other columns move', () => {
     expect(remapTableMerges(merges, [2, 0, 1])).toEqual([
       { col: 1, colspan: 2, row: 0, rowspan: 1 },
     ])
   })
 
-  it('remaps data, headers, rules, overrides and summaries together without mutating the document', function () {
+  it('remaps data, headers, rules, overrides and summaries together without mutating the document', () => {
     const props = createProps()
     props.headerRows = [['A', 'B', 'C']]
     props.mergeRules = [{ columns: [0, 2], fields: ['group'], type: 'fields' }]
@@ -82,22 +82,22 @@ describe('safe column reordering', function () {
     expect(props.headerRows).toEqual([['A', 'B', 'C']])
   })
 
-  it('blocks deleting merged columns but allows deleting an unrelated column', function () {
+  it('blocks deleting merged columns but allows deleting an unrelated column', () => {
     const props = createProps()
     props.headerMerges = merges
     expect(reindexTableColumns(props, [1, 2])).toBeNull()
     expect(reindexTableColumns(props, [0, 1])?.headerMerges).toEqual(merges)
   })
 
-  it('also protects merged data cells from unsafe reordering', function () {
+  it('also protects merged data cells from unsafe reordering', () => {
     const props = createProps()
     props.merges = merges
     expect(reindexTableColumns(props, [0, 2, 1])).toBeNull()
   })
 })
 
-describe('header range selection', function () {
-  it('expands the range to include complete intersecting merges', function () {
+describe('header range selection', () => {
+  it('expands the range to include complete intersecting merges', () => {
     const range = tableHeaderSelection({ col: 1, row: 1 }, { col: 2, row: 1 }, [
       { col: 0, colspan: 2, row: 0, rowspan: 2 },
     ])
@@ -105,19 +105,19 @@ describe('header range selection', function () {
   })
 })
 
-describe('column resize', function () {
-  it('preserves total width and clamps both adjacent columns', function () {
+describe('column resize', () => {
+  it('preserves total width and clamps both adjacent columns', () => {
     const props = createProps()
     props.columns[0].maxWidthMm = 55
     props.columns[1].minWidthMm = 20
     const result = resizeTableColumnPair(props.columns, [40, 30, 50], 0, 100)
     expect(
-      result.map(function (column) {
+      result.map((column) => {
         return column.width
       }),
     ).toEqual([50, 20, 50])
     expect(
-      result.every(function (column) {
+      result.every((column) => {
         return column.widthMode === 'fixed'
       }),
     ).toBe(true)
@@ -125,8 +125,8 @@ describe('column resize', function () {
   })
 })
 
-describe('header style inheritance', function () {
-  it('lets an explicit header weight override the column while leaving body weight unchanged', function () {
+describe('header style inheritance', () => {
+  it('lets an explicit header weight override the column while leaving body weight unchanged', () => {
     const props = createProps()
     props.headerBold = false
     props.columns[0].bold = true

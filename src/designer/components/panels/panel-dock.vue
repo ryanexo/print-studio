@@ -14,13 +14,13 @@ import { usePanelInteractions } from './use-panel-interactions'
 const panel = useEditorContext().store().panel
 const interactions = usePanelInteractions(useEditorContext().store())
 const { height: viewportHeight, width: viewportWidth } = useWindowSize()
-const presentations = computed(function () {
+const presentations = computed(() => {
   let remaining = Math.max(36, viewportWidth.value - 460)
   return [...panel.dockedColumns]
     .reverse()
-    .map(function (column) {
-      const visible = column.groups.some(function (group) {
-        return group.panelIds.some(function (id) {
+    .map((column) => {
+      const visible = column.groups.some((group) => {
+        return group.panelIds.some((id) => {
           return Boolean(panel.definitions[id])
         })
       })

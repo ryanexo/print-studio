@@ -20,7 +20,7 @@ export function createLocalLocaleLoader(): LocaleLoader {
     const messages = await Promise.all(
       Object.entries(files)
         .filter(([filename]) => filename.startsWith(prefix))
-        .map(async function ([filename, load]) {
+        .map(async ([filename, load]) => {
           const result = await load()
           if (!isTranslations(result.default)) {
             throw new Error(`Invalid translations: ${filename}`)

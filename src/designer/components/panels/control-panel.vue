@@ -22,7 +22,7 @@ const { commands } = useEditorContext()
 const store = useEditorContext().store()
 
 const nameValues = ref<SFormValues>({ name: '' })
-const nameSchema = computed<SFormSchema>(function () {
+const nameSchema = computed<SFormSchema>(() => {
   return [
     {
       field: 'name',
@@ -37,21 +37,21 @@ const nameSchema = computed<SFormSchema>(function () {
   ]
 })
 
-const firstSelected = computed<ElementNode | null>(function () {
+const firstSelected = computed<ElementNode | null>(() => {
   return store.selection.primary
 })
 
-const definition = useElementDefinition(function () {
+const definition = useElementDefinition(() => {
   return firstSelected.value?.type
 })
 
 /** 变换字段按元素几何形态选择：常规宽/高/旋转，点驱动长度/旋转 */
-const transformFields = computed(function () {
+const transformFields = computed(() => {
   return transformFieldsFor(definition.value)
 })
 
 /** 单选时的所属区块：选中集恰好构成区块，或该元素是某区块的成员 */
-const inspectorGroup = computed(function () {
+const inspectorGroup = computed(() => {
   if (store.repeatGroup.selected) {
     return store.repeatGroup.selected
   }
@@ -65,10 +65,10 @@ function round(value: number): number {
 }
 
 watch(
-  function () {
+  () => {
     return store.document.data.name
   },
-  function (name) {
+  (name) => {
     nameValues.value = { name }
   },
   { immediate: true },
@@ -219,11 +219,14 @@ watch(
             <t-button
               variant="text"
               type="button"
-              class="flex items-center gap-1 rounded-sm px-1 py-0.5 text-[10px] normal-case tracking-normal text-accent hover:bg-panel-3"
+              size="small"
+              theme="primary"
               :title="trans('designer.controlPanel.elementSettingsTitle')"
               @click="commands.execute('element.openSettings')"
             >
-              <icon name="sliders" class="h-3 w-3" />
+              <template #icon>
+                <icon name="sliders" />
+              </template>
               {{ trans('designer.controlPanel.elementSettingsButton') }}
             </t-button>
           </template>

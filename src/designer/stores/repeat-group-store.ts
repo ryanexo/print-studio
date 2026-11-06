@@ -97,76 +97,79 @@ export function createRepeatGroupStore(deps: {
       return getByPage(activePageId.value)
     })
 
-    const createRepeatGroup = action(function createRepeatGroup(
-      pageId: string,
-      elementIds: string[],
-    ): null | RepeatGroup {
-      const page = deps.page.get(pageId)
-      if (!page || elementIds.length === 0) {
-        return null
-      }
-      if (!document.value.repeatGroups) {
-        document.value.repeatGroups = []
-      }
-      const existing = getByElements(elementIds)
-      if (existing.length > 0) {
-        toast(
-          trans('designer.repeatGroupStore.membersAlreadyGroupedMessage', {
-            groupNames: [...new Set(existing.map((item) => item.name))].join(
-              '、',
-            ),
+    const createRepeatGroup = action(
+      (pageId: string, elementIds: string[]): null | RepeatGroup => {
+        const page = deps.page.get(pageId)
+        if (!page || elementIds.length === 0) {
+          return null
+        }
+        if (!document.value.repeatGroups) {
+          document.value.repeatGroups = []
+        }
+        const existing = getByElements(elementIds)
+        if (existing.length > 0) {
+          toast(
+            trans('designer.repeatGroupStore.membersAlreadyGroupedMessage', {
+              groupNames: [...new Set(existing.map((item) => item.name))].join(
+                '、',
+              ),
+            }),
+          )
+          return null
+        }
+        const group: RepeatGroup = {
+          collection: '',
+          columns: 2,
+          direction: 'vertical',
+          elementIds: [...elementIds],
+          gapX: 2,
+          gapY: 2,
+          id: createId('group'),
+          name: trans('designer.repeatGroupStore.numberedGroupName', {
+            groupNumber: document.value.repeatGroups.length + 1,
           }),
-        )
-        return null
-      }
-      const group: RepeatGroup = {
-        collection: '',
-        columns: 2,
-        direction: 'vertical',
-        elementIds: [...elementIds],
-        gapX: 2,
-        gapY: 2,
-        id: createId('group'),
-        name: trans('designer.repeatGroupStore.numberedGroupName', {
-          groupNumber: document.value.repeatGroups.length + 1,
-        }),
-        pageId,
-      }
-      document.value.repeatGroups.push(group)
-      deps.selection.set(elementIds)
-      pushHistory()
-      return group
-    }, 'create')
+          pageId,
+        }
+        document.value.repeatGroups.push(group)
+        deps.selection.set(elementIds)
+        pushHistory()
+        return group
+      },
+      'create',
+    )
 
-    const updateRepeatGroup = action(function updateRepeatGroup(
-      id: string,
-      patch: Partial<Omit<RepeatGroup, 'id' | 'pageId'>>,
-    ): void {
-      const group = getGroupById(id)
-      if (!group) {
-        return
-      }
-      Object.assign(group, patch)
-      pushHistory()
-    }, 'update')
+    const updateRepeatGroup = action(
+      (
+        id: string,
+        patch: Partial<Omit<RepeatGroup, 'id' | 'pageId'>>,
+      ): void => {
+        const group = getGroupById(id)
+        if (!group) {
+          return
+        }
+        Object.assign(group, patch)
+        pushHistory()
+      },
+      'update',
+    )
 
-    const removeRepeatGroup = action(function removeRepeatGroup(
-      id: string,
-      deleteElements = false,
-    ): void {
-      const group = getGroupById(id)
-      if (!group) {
-        return
-      }
-      document.value.repeatGroups = (document.value.repeatGroups ?? []).filter(
-        (item) => item.id !== id,
-      )
-      if (deleteElements) {
-        removeIds(group.elementIds)
-        return
-      }
-      pushHistory()
-    }, 'remove')
+    const removeRepeatGroup = action(
+      (id: string, deleteElements = false): void => {
+        const group = getGroupById(id)
+        if (!group) {
+          return
+        }
+        document.value.repeatGroups = (
+          document.value.repeatGroups ?? []
+        ).filter((item) => item.id !== id)
+        if (deleteElements) {
+          removeIds(group.elementIds)
+          return
+        }
+        pushHistory()
+      },
+      'remove',
+    )
     return {
       activePageGroups,
       create: createRepeatGroup,

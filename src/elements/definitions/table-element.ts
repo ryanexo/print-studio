@@ -1,8 +1,5 @@
 import type { ElementPaginateChunk } from '@/core/element-registry'
-import type {
-  InspectorSection,
-  InspectorValueAccessor,
-} from '@/core/types'
+import type { InspectorSection, InspectorValueAccessor } from '@/core/types'
 /**
  * 表格元素：数据来源（行绑定 → 列字段）+ 列定义 + 表头 + 样式继承 + 打印排版。
  *
@@ -23,7 +20,12 @@ import { FONT_FAMILIES } from '@/core/render/text-layout'
 import { round } from '@/core/units'
 import { trans } from '@/locales/runtime'
 
-import type { TableColumn, TablePagination, TableProps, TableSummary } from '../shared/table-style'
+import type {
+  TableColumn,
+  TablePagination,
+  TableProps,
+  TableSummary,
+} from '../shared/table-style'
 
 import {
   buildTableLayout,
@@ -109,8 +111,14 @@ function alignHOptions(): { label: string; value: string }[] {
 function vAlignOptions(): { label: string; value: string }[] {
   return [
     { label: trans('elements.tableElement.topAlignOption'), value: 'top' },
-    { label: trans('elements.tableElement.middleAlignOption'), value: 'middle' },
-    { label: trans('elements.tableElement.bottomAlignOption'), value: 'bottom' },
+    {
+      label: trans('elements.tableElement.middleAlignOption'),
+      value: 'middle',
+    },
+    {
+      label: trans('elements.tableElement.bottomAlignOption'),
+      value: 'bottom',
+    },
   ]
 }
 
@@ -315,9 +323,24 @@ const inspectorSections: InspectorSection[] = [
         },
         showIf: (props) => props.headerVisible !== false,
         options: [
-          { get label() { return trans('elements.tableElement.headerFollowColumnOption') }, value: 'inherit' },
-          { get label() { return trans('elements.tableElement.headerBoldLabel') }, value: 'bold' },
-          { get label() { return trans('elements.tableElement.headerNormalOption') }, value: 'normal' },
+          {
+            get label() {
+              return trans('elements.tableElement.headerFollowColumnOption')
+            },
+            value: 'inherit',
+          },
+          {
+            get label() {
+              return trans('elements.tableElement.headerBoldLabel')
+            },
+            value: 'bold',
+          },
+          {
+            get label() {
+              return trans('elements.tableElement.headerNormalOption')
+            },
+            value: 'normal',
+          },
         ],
         type: 'select',
         value: headerBoldValue,
@@ -486,12 +509,25 @@ const inspectorSections: InspectorSection[] = [
       },
       {
         key: 'pagination.positionMode',
-        get label() { return trans('elements.tableElement.positionModeLabel') },
+        get label() {
+          return trans('elements.tableElement.positionModeLabel')
+        },
         options: [
-          { get label() { return trans('elements.tableElement.positionFixedOption') }, value: 'fixed' },
-          { get label() { return trans('elements.tableElement.positionFlowOption') }, value: 'flow' },
+          {
+            get label() {
+              return trans('elements.tableElement.positionFixedOption')
+            },
+            value: 'fixed',
+          },
+          {
+            get label() {
+              return trans('elements.tableElement.positionFlowOption')
+            },
+            value: 'flow',
+          },
         ],
-        showIf: (props) => props.heightMode === 'auto' && paginationOf(props).crossPage,
+        showIf: (props) =>
+          props.heightMode === 'auto' && paginationOf(props).crossPage,
         type: 'select',
       },
       {
@@ -662,14 +698,18 @@ export const tableElement = defineElement({
     })
   },
   defaultSize: { height: 40, width: 120 },
-  /** 表格不能缩小到内容以下：表头 + 行 + 汇总的自然高度 + 边框余量 */
+  /**
+   * 表格不能缩小到内容以下：表头 + 行 + 汇总的自然高度。
+   * 最小高度必须与内容自然高度严格相等（不加安全余量）：auto 模式下表格按
+   * 内容渲染，余量会变成拖到最小时定界框底部永远贴不住表格的空白。
+   */
   getMinSize({ props }) {
     const tableProps = asTableProps(props)
     const rowCount = Array.isArray(tableProps.rows) ? tableProps.rows.length : 0
     return {
       height: Math.max(
         1,
-        resolveTableNaturalHeightMm(tableProps, Math.max(1, rowCount)) + 0.2,
+        resolveTableNaturalHeightMm(tableProps, Math.max(1, rowCount)),
       ),
       width: (tableProps.borders?.outer?.width ?? 0.2) * 2,
     }
@@ -696,17 +736,28 @@ export const tableElement = defineElement({
   paginate({ node, page, props }) {
     const tableProps = asTableProps(props)
     const availableHeightMm = Math.max(1, page.height - node.y)
-    const continuationY = tableProps.pagination.positionMode === 'flow' ? 0 : node.y
-    const chunks = splitTableChunks(tableProps, availableHeightMm, Math.max(1, page.height - continuationY))
+    const continuationY =
+      tableProps.pagination.positionMode === 'flow' ? 0 : node.y
+    const chunks = splitTableChunks(
+      tableProps,
+      availableHeightMm,
+      Math.max(1, page.height - continuationY),
+    )
     if (!chunks || chunks.length === 0) {
       return null
     }
     const allRows = Array.isArray(tableProps.rows) ? tableProps.rows : []
     const merges = resolveTableMerges(tableProps)
-    const results: ElementPaginateChunk[] = chunks.map(function (chunk, index) {
-      const chunkRows = chunk.rows.map(function (row) { return [...row] })
+    const results: ElementPaginateChunk[] = chunks.map((chunk, index) => {
+      const chunkRows = chunk.rows.map((row) => {
+        return [...row]
+      })
       for (const merge of merges) {
-        if (merge.row < chunk.startRow && merge.row + merge.rowspan > chunk.startRow && chunkRows.length > 0) {
+        if (
+          merge.row < chunk.startRow &&
+          merge.row + merge.rowspan > chunk.startRow &&
+          chunkRows.length > 0
+        ) {
           chunkRows[0][merge.col] = allRows[merge.row]?.[merge.col] ?? ''
         }
       }
@@ -722,7 +773,11 @@ export const tableElement = defineElement({
         props: {
           ...tableProps,
           headerVisible: chunk.showHeader,
-          resolvedMerges: sliceTableMerges(merges, chunk.startRow, chunk.rows.length),
+          resolvedMerges: sliceTableMerges(
+            merges,
+            chunk.startRow,
+            chunk.rows.length,
+          ),
           rowOffset: chunk.startRow,
           rows: chunkRows,
           sourceRows: undefined,
@@ -814,7 +869,8 @@ export const tableElement = defineElement({
     if (props.heightMode === 'auto' && props.pagination.crossPage === false) {
       const rowHeightMm = resolveRowHeightMm(props)
       const available =
-        ctx.node.height - resolveHeaderHeightMm(props) -
+        ctx.node.height -
+        resolveHeaderHeightMm(props) -
         (props.summary.enabled ? rowHeightMm : 0)
       rows = allRows.slice(0, Math.max(0, Math.floor(available / rowHeightMm)))
     }
@@ -869,8 +925,7 @@ export const tableElement = defineElement({
         const overrideBackground = cell.override?.background
         const columnBackground =
           row.kind === 'body' ? cell.column.background : undefined
-        background =
-          overrideBackground ?? columnBackground ?? background ?? ''
+        background = overrideBackground ?? columnBackground ?? background ?? ''
         if (background && background !== 'transparent') {
           const rect = regionRect(cell)
           draw.rect(rect.x, rect.y, rect.width, rect.height, {
@@ -889,7 +944,11 @@ export const tableElement = defineElement({
         const rowEnd = cell.row + cell.rowSpan
         const drawEdge = function (
           key: string,
-          style: null | { color: string; style: 'dashed' | 'dotted' | 'solid'; width: number },
+          style: null | {
+            color: string
+            style: 'dashed' | 'dotted' | 'solid'
+            width: number
+          },
           x1: number,
           y1: number,
           x2: number,
@@ -953,23 +1012,31 @@ export const tableElement = defineElement({
         }
         const rect = regionRect(cell)
         const resolved = {
-          align: cell.override?.align ?? (isHeader ? (props.headerAlign || cell.column.align) : cell.column.align),
-          bold: cell.override?.bold ??
-            (isHeader ? props.headerBold ?? cell.column.bold ?? true : cell.column.bold ?? false),
-          color: cell.override?.color ??
+          align:
+            cell.override?.align ??
             (isHeader
-              ? props.headerColor
-              : cell.column.color ?? props.color),
+              ? props.headerAlign || cell.column.align
+              : cell.column.align),
+          bold:
+            cell.override?.bold ??
+            (isHeader
+              ? (props.headerBold ?? cell.column.bold ?? true)
+              : (cell.column.bold ?? false)),
+          color:
+            cell.override?.color ??
+            (isHeader ? props.headerColor : (cell.column.color ?? props.color)),
           fontFamily: isHeader
-            ? props.headerFontFamily ?? props.fontFamily
+            ? (props.headerFontFamily ?? props.fontFamily)
             : props.fontFamily,
           fontSizePt: isHeader
-            ? props.headerFontSize ?? props.fontSize
-            : cell.column.fontSize ?? props.fontSize,
-          paddingMm: isHeader ? props.headerPaddingMm ?? padding : padding,
+            ? (props.headerFontSize ?? props.fontSize)
+            : (cell.column.fontSize ?? props.fontSize),
+          paddingMm: isHeader ? (props.headerPaddingMm ?? padding) : padding,
           verticalAlign:
             cell.override?.vAlign ??
-            (isHeader ? props.headerVAlign ?? 'middle' : cell.column.vAlign ?? 'middle'),
+            (isHeader
+              ? (props.headerVAlign ?? 'middle')
+              : (cell.column.vAlign ?? 'middle')),
         }
         draw.text({
           align: resolved.align as 'center' | 'left' | 'right',

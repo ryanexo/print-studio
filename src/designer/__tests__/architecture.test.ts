@@ -31,6 +31,20 @@ afterEach(() => {
 })
 
 describe('editor architecture', () => {
+  it('opens template page settings from the document scope without adding pages', async () => {
+    const store = ctx.store()
+    const template = store.template.create()
+    const count = store.page.list.length
+    disposers.push(installBuiltinCommands(ctx))
+    await ctx.commands.execute('template.pageSetup', template.id)
+    expect(store.template.editingId).toBe(template.id)
+    expect(store.scope.active?.id).toBe(template.page.id)
+    expect(store.ui.activeDialog.pageId).toBe(template.page.id)
+    store.scope.updatePage(template.page.id, { width: 111 })
+    expect(template.page.width).toBe(111)
+    expect(store.page.list).toHaveLength(count)
+  })
+
   it('keeps row-targeted commands scoped when multiple elements are selected', async () => {
     const store = ctx.store()
     const first = store.element.add('text')

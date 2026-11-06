@@ -6,12 +6,19 @@ import type { ElementNode, PageNode } from '@/core/types'
 
 import {
   createChildContext,
-  createDataContext,
   resolveElementNode,
   resolvePath,
   WarningCollector,
 } from '@/core/data-context'
 import { buildSampleInput } from '@/core/data-source'
+import {
+  resolveTemplateBase,
+  resolveTemplateInheritance,
+} from '@/core/document-model'
+import {
+  createDocumentDataContext,
+  resolveDocumentVariableNode,
+} from '@/core/document-variable-resolver'
 import { elementRegistry, hitTestNode } from '@/core/element-registry'
 import { PX_PER_MM } from '@/core/units'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
@@ -38,21 +45,23 @@ const ctx = useEditorContext()
 const store = ctx.store()
 const { commands } = ctx
 
-function round(value: number): number {
-  return Math.round(value * 100) / 100
-}
-
 /** 页面标题基准尺寸（zoom = 1 时的 CSS 像素），随 pxPerMm 与画布同比例缩放 */
 const LABEL_FONT_BASE_PX = 10
 const LABEL_TOP_BASE_PX = 16
 
 /** 标题字号随缩放等比变化，避免低倍率时标签盖住上方页面、高倍率时相对页面过小 */
-const labelFontSizePx = computed(function () {
+const labelFontSizePx = computed(() => {
+  if (isTemplateEditing.value) {
+    return 11
+  }
   return (LABEL_FONT_BASE_PX * props.pxPerMm) / PX_PER_MM
 })
 
 /** 标题与页面顶部的间距同比例缩放，保证任何倍率下都落在页面间隙内 */
-const labelTopPx = computed(function () {
+const labelTopPx = computed(() => {
+  if (isTemplateEditing.value) {
+    return -24
+  }
   return (-LABEL_TOP_BASE_PX * props.pxPerMm) / PX_PER_MM
 })
 
@@ -61,17 +70,17 @@ const labelTopPx = computed(function () {
  * 节点 id 保持不变，交互（移动 / 选择 / 属性面板）仍作用于真实节点；
  * 循环区块成员在画布上只示意首副本（copy #0 注入 items[0] 上下文）。
  */
-const displayElements = computed<ElementNode[]>(function () {
+const displayElements = computed<ElementNode[]>(() => {
   if (!store.view.settings.previewWithData) {
-    return props.page.elements
+    return props.page.elements.map(resolveCanvasVariables)
   }
   const input = buildSampleInput(store.document.data)
-  const context = createDataContext(input)
+  const context = createDocumentDataContext(input, canvasVariables.value)
   const warnings = new WarningCollector()
   const pageGroups = store.repeatGroup.getByPage(props.page.id)
   const collectionCache = new Map<string, unknown[]>()
-  return props.page.elements.map(function (node) {
-    const group = pageGroups.find(function (item) {
+  return props.page.elements.map((node) => {
+    const group = pageGroups.find((item) => {
       return item.elementIds.includes(node.id)
     })
     let renderContext = context
@@ -95,38 +104,63 @@ const displayElements = computed<ElementNode[]>(function () {
 })
 
 /** 模板编辑画布自身不再叠加模板内容（画布渲染的就是模板） */
-const isTemplateEditing = computed(function () {
+const isTemplateEditing = computed(() => {
   return store.template.editingId !== null
+})
+
+const templatePageNumber = computed(() => {
+  return props.page.id === store.template.editingTemplate?.evenPage?.id ? 2 : 1
+})
+
+const pageLabel = computed(() => {
+  if (store.template.editingTemplate?.facingPages) {
+    const side = templatePageNumber.value === 2 ? 'evenPages' : 'oddPages'
+    return `${props.page.name} · ${trans(`designer.templateBanner.${side}`)}`
+  }
+  return props.page.name
 })
 
 /**
  * 模板垫层：页面引用的模板元素实时渲染在页面元素下方（InDesign 主页语义），
  * pointer-events 关闭故不可选中；数据预览开启时与页面元素同管线解析绑定。
  */
-const templateUnderlay = computed<ElementNode[]>(function () {
+const templateUnderlay = computed<ElementNode[]>(() => {
+  let template = store.template.resolveFor(props.page)
   if (isTemplateEditing.value) {
-    return []
+    const editingTemplate = store.template.editingTemplate
+    template = editingTemplate
+      ? resolveTemplateBase(
+          store.document.data,
+          editingTemplate,
+          templatePageNumber.value,
+        )
+      : undefined
   }
-  const template = store.template.resolveFor(props.page)
   if (!template || template.page.elements.length === 0) {
     return []
   }
   if (!store.view.settings.previewWithData) {
-    return template.page.elements
+    return template.page.elements.map(resolveCanvasVariables)
   }
   const input = buildSampleInput(store.document.data)
-  const context = createDataContext(input)
+  const context = createDocumentDataContext(input, canvasVariables.value)
   const warnings = new WarningCollector()
-  return template.page.elements.map(function (node) {
+  return template.page.elements.map((node) => {
     return resolveElementNode(node, context, warnings)
   })
 })
 
 /** 页面有效背景：模板指定背景实时生效；模板编辑画布显示自身（模板）背景 */
-const surfaceBackground = computed(function () {
+const surfaceBackground = computed(() => {
   if (isTemplateEditing.value) {
     return (
-      store.template.editingTemplate?.background ??
+      (store.template.editingTemplate
+        ? resolveTemplateInheritance(
+            store.document.data,
+            store.template.editingTemplate,
+            templatePageNumber.value,
+          ).background
+        : undefined) ??
       props.page.background ??
       '#ffffff'
     )
@@ -134,33 +168,29 @@ const surfaceBackground = computed(function () {
   return store.template.effectiveBackground(props.page) || '#ffffff'
 })
 
-/** 激活高亮：模板容器在编辑态视为激活，文档页面沿用 activeId */
-const isActivePage = computed(function () {
-  if (store.template.isContainer(props.page.id)) {
-    return store.template.editingId === props.page.id
-  }
-  return store.page.activeId === props.page.id
+const isActivePage = computed(() => {
+  return store.scope.active?.id === props.page.id
 })
 
-const draftHere = computed<ElementNode | null>(function () {
+const draftHere = computed<ElementNode | null>(() => {
   return store.element.draftPageId === props.page.id
     ? store.element.draftElement
     : null
 })
 
-const snapLinesHere = computed(function () {
+const snapLinesHere = computed(() => {
   return store.view.snapLines.pageId === props.page.id
     ? store.view.snapLines
     : null
 })
 
-const marqueeHere = computed(function () {
+const marqueeHere = computed(() => {
   return store.view.marquee && store.view.marquee.pageId === props.page.id
     ? store.view.marquee
     : null
 })
 
-const gridStyle = computed(function () {
+const gridStyle = computed(() => {
   const sizePx = store.view.settings.gridSize * props.pxPerMm
   return {
     backgroundImage: `linear-gradient(to right, rgba(120, 120, 255, 0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(120, 120, 255, 0.16) 1px, transparent 1px)`,
@@ -168,14 +198,38 @@ const gridStyle = computed(function () {
   }
 })
 
+const canvasVariables = computed(() => {
+  if (isTemplateEditing.value) {
+    return undefined
+  }
+  return {
+    documentName: store.document.data.name,
+    now: new Date(),
+    pageCount: store.page.list.length,
+    pageName: props.page.name,
+    pageNumber:
+      store.page.list.findIndex((page) => {
+        return page.id === props.page.id
+      }) + 1,
+  }
+})
+
+function resolveCanvasVariables(node: ElementNode): ElementNode {
+  const variables = canvasVariables.value
+  return variables
+    ? resolveDocumentVariableNode(node, variables, new WarningCollector())
+    : node
+}
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
 function onSurfacePointerDown(event: PointerEvent): void {
   if (event.button === 1 || store.view.spacePanning) {
     return
   }
-  // 模板容器不参与文档页面激活（其激活态即模板编辑态本身）
-  if (!store.template.isContainer(props.page.id)) {
-    store.page.setActive(props.page.id)
-  }
+  store.scope.activate(props.page.id)
   store.ui.closeContextMenu()
   if (event.button !== 0) {
     return
@@ -190,7 +244,7 @@ function onSurfacePointerDown(event: PointerEvent): void {
   if (toolDefinition) {
     // 选区操作优先于任何工具：指针位于选中元素本体上时只触发移动
     // （缩放/旋转由选框手柄自行处理；线等点驱动元素按图形本体命中而非包围盒）
-    const target = pageSelectionNodes().find(function (node) {
+    const target = pageSelectionNodes().find((node) => {
       return hitTestNode(node, pagePointFromEvent(event))
     })
     if (target) {
@@ -216,10 +270,17 @@ function pagePointFromEvent(event: PointerEvent): Point {
 }
 
 function onSurfaceContextMenu(event: MouseEvent): void {
+  store.scope.activate(props.page.id)
   if (store.template.isContainer(props.page.id)) {
     // 模板编辑画布：仅编辑类条目（页面设置 / 复制 / 删除不适用）
     store.ui.openContextMenu(event.clientX, event.clientY, [
       ...commandMenuItems(commands, ['edit.paste', 'edit.selectAll'], execute),
+      { type: 'divider' },
+      ...commandMenuItems(
+        commands,
+        [{ args: [props.page.id], id: 'template.pageSetup' }],
+        execute,
+      ),
     ])
     return
   }
@@ -269,28 +330,34 @@ async function onFileDrop(event: DragEvent): Promise<void> {
     }"
   >
     <div
-      class="absolute left-0 right-0 flex items-center justify-between px-0.5 text-ink-dim"
+      class="absolute left-0 right-0 flex items-center justify-between gap-2 px-0.5 text-ink-dim"
       :style="{ top: `${labelTopPx}px`, fontSize: `${labelFontSizePx}px` }"
     >
       <span
-        class="cursor-default"
+        class="min-w-0 cursor-default truncate"
         :class="{ 'text-accent': isActivePage }"
-        @dblclick.stop="execute('file.pageSetup', page.id)"
+        :title="pageLabel"
+        @dblclick.stop="
+          execute(
+            isTemplateEditing ? 'template.pageSetup' : 'file.pageSetup',
+            page.id,
+          )
+        "
       >
         {{
           trans('designer.pageView.pageSummary', {
-            pageName: page.name,
+            pageName: pageLabel,
             width: round(page.width),
             height: round(page.height),
           })
         }}
       </span>
-      <span v-if="isTemplateEditing" class="text-accent">
+      <span
+        v-if="isTemplateEditing"
+        class="shrink-0 whitespace-nowrap text-accent"
+      >
         {{ trans('designer.pageView.templateEditingBadge') }}
       </span>
-      <span
-        class="opacity-0 transition-opacity group-hover/page:opacity-100"
-      ></span>
     </div>
 
     <div
@@ -318,6 +385,7 @@ async function onFileDrop(event: DragEvent): Promise<void> {
         <element-renderer
           v-for="(node, index) in templateUnderlay"
           :key="`template-${node.id}`"
+          read-only
           :node="node"
           :index="index"
           :page="page"
