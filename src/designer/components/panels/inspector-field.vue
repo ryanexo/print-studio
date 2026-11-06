@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import type { SFormValues } from '@/components/s-form'
 import type { ElementNode, InspectorField } from '@/core/types'
@@ -31,6 +31,11 @@ const emit = defineEmits<{
 const inspectorFormProps = { labelWidth: 0 }
 const store = useEditorContext().store()
 const pickerOpen = ref(false)
+const changeNotice = ref('')
+const noticeRevision = ref(0)
+const feedback = computed(() => {
+  return props.field.feedback?.(props.node)
+})
 
 const fieldVisible = computed(() => {
   return props.field.showIf?.(props.node.props) ?? true
@@ -98,7 +103,12 @@ const fieldValues = computed<SFormValues>({
 })
 
 const schema = computed(() => {
-  return createInspectorSchema(props.field, commit, props.node)
+  return createInspectorSchema(props.field, commit, props.node).map((item) => {
+    return {
+      ...item,
+      status: feedback.value?.error ? ('error' as const) : item.status,
+    }
+  })
 })
 
 function setPickerOpen(visible: boolean): void {
@@ -126,13 +136,39 @@ function applyBinding(
 function commit(): void {
   emit('commit')
 }
+
+watch(
+  () => {
+    return { field: props.field, id: props.node.id, props: props.node.props }
+  },
+  (current, previous) => {
+    if (current.id !== previous.id || current.field !== previous.field) {
+      changeNotice.value = ''
+      return
+    }
+    const previousNode = {
+      ...props.node,
+      props: previous.props,
+    }
+    const changeFeedback = props.field.feedback?.(props.node, previousNode)
+    if (changeFeedback?.info) {
+      changeNotice.value = changeFeedback.info
+      noticeRevision.value += 1
+    } else if (
+      changeFeedback?.error ||
+      readInspectorValue(previousNode, props.field) !== boundValue.value
+    ) {
+      changeNotice.value = ''
+    }
+  },
+)
 </script>
 
 <template>
   <designer-field
     v-if="fieldVisible"
     :label="field.label"
-    :help="field.help"
+    :help="feedback?.help ?? field.help"
     :stacked="field.stacked"
   >
     <div v-if="binding && field.stacked" class="inspector-field__binding">
@@ -154,10 +190,34 @@ function commit(): void {
         :text="bindingHint"
       />
     </div>
-    <designer-form
-      v-model="fieldValues"
-      :schema="schema"
-      :form-props="inspectorFormProps"
+    <div class="inspector-field__input">
+      <designer-form
+        v-model="fieldValues"
+        :schema="schema"
+        :form-props="inspectorFormProps"
+      />
+      <span
+        v-if="changeNotice"
+        :key="noticeRevision"
+        class="inspector-field__highlight"
+        aria-hidden="true"
+      ></span>
+    </div>
+    <hint-text
+      v-if="changeNotice && !feedback?.error"
+      class="mt-1 rounded-sm border border-accent/40 bg-accent/10 px-2 py-1 font-medium"
+      role="status"
+      size="md"
+      variant="accent"
+      :text="changeNotice"
+    />
+    <hint-text
+      v-if="feedback?.error"
+      class="mt-1 rounded-sm border border-danger/40 bg-danger/10 px-2 py-1 font-medium"
+      role="alert"
+      size="md"
+      variant="danger"
+      :text="feedback.error"
     />
     <hint-text
       v-if="!field.stacked && isBound && currentBindingPath"
@@ -209,6 +269,35 @@ function commit(): void {
 </template>
 
 <style scoped>
+.inspector-field__input {
+  position: relative;
+}
+.inspector-field__input :deep(.t-form__item) {
+  margin-bottom: 0;
+}
+.inspector-field__highlight {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--td-radius-default);
+  pointer-events: none;
+  animation: inspector-field-highlight 700ms ease-out 1;
+}
+@keyframes inspector-field-highlight {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+    background: transparent;
+  }
+  35% {
+    box-shadow: 0 0 0 2px var(--color-accent);
+    background: var(--color-accent-soft);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inspector-field__highlight {
+    animation: none;
+  }
+}
 .inspector-field__binding {
   display: flex;
   flex-wrap: wrap;

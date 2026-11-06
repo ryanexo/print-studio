@@ -123,6 +123,7 @@ export interface TablePagination {
 }
 
 export interface TableProps {
+  background: string
   /** 旧版整表边框：仅作旧文档迁移源，normalizeTableProps 后迁移进 borders */
   borderColor?: string
   borders: TableBorders
@@ -358,6 +359,8 @@ export function normalizeTableProps(
 ): Record<string, unknown> {
   const props: Record<string, unknown> = { ...raw }
   props.borders = toBorders(props.borders, props.borderColor, props.borderWidth)
+  props.background =
+    typeof props.background === 'string' ? props.background : '#ffffff'
   props.heightMode = props.heightMode === 'auto' ? 'auto' : 'fixed'
   props.summary = toSummary(props.summary)
   props.pagination = toPagination(props.pagination)

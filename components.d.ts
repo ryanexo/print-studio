@@ -26,5 +26,6 @@ declare module 'vue' {
     TTabPanel: typeof import('tdesign-vue-next')['TabPanel']
     TTabs: typeof import('tdesign-vue-next')['Tabs']
     TTextarea: typeof import('tdesign-vue-next')['Textarea']
+    TTree: typeof import('tdesign-vue-next')['Tree']
   }
 }

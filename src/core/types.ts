@@ -265,6 +265,10 @@ export interface InspectorField {
   bindable?: boolean
   binding?: InspectorBinding
   controlProps?: Record<string, unknown>
+  feedback?: (
+    node: ElementNode,
+    previousNode?: ElementNode,
+  ) => { error?: string; help?: string; info?: string }
   /** 字段下方的灰色说明文字 */
   help?: string
   /** 对应 props 上的键名 */

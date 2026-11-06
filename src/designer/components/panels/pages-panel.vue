@@ -16,8 +16,11 @@ import PanelFrame from '../../ui/panel-frame.vue'
 const ctx = useEditorContext()
 const store = ctx.store()
 
-/** 待确认删除的模板 id（两段式确认：再次点击确认才执行删除） */
-const removeConfirmId = ref<null | string>(null)
+const pendingRemoval = computed(() => {
+  const id = pendingRemovalId.value
+  return id ? store.template.list.find((template) => template.id === id) : null
+})
+const pendingRemovalId = ref<null | string>(null)
 
 const templateRows = computed(() => {
   return store.template.list.map((template) => {
@@ -81,16 +84,15 @@ function applyTemplateRange(id: string): void {
 }
 
 function requestRemoveTemplate(id: string): void {
-  if (removeConfirmId.value === id) {
-    removeConfirmId.value = null
-    store.template.remove(id)
-    return
-  }
-  removeConfirmId.value = id
+  pendingRemovalId.value = id
 }
 
-function cancelRemoveTemplate(): void {
-  removeConfirmId.value = null
+function removeTemplate(): void {
+  if (!pendingRemovalId.value) {
+    return
+  }
+  store.template.remove(pendingRemovalId.value)
+  pendingRemovalId.value = null
 }
 
 function applyTemplateToPage(pageId: string): void {
@@ -157,52 +159,34 @@ function removePage(pageId: string): void {
           <span class="shrink-0 text-[10px] text-ink-dim/80">
             {{ trans('designer.pagesPanel.usageCount', { count: row.usage }) }}
           </span>
-          <template v-if="removeConfirmId === row.id">
-            <button
-              type="button"
-              class="shrink-0 rounded-sm px-1 py-px text-[10px] text-danger hover:bg-danger/15"
-              @click="requestRemoveTemplate(row.id)"
-            >
-              {{ trans('designer.pagesPanel.confirmRemoveLabel') }}
-            </button>
-            <button
-              type="button"
-              class="shrink-0 rounded-sm px-1 py-px text-[10px] text-ink-dim hover:bg-panel-3"
-              @click="cancelRemoveTemplate"
-            >
-              <icon name="close" class="h-3 w-3" />
-            </button>
-          </template>
-          <template v-else>
-            <button
-              type="button"
-              class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
-              :title="trans('designer.pagesPanel.editTemplateTitle')"
-              :aria-label="trans('designer.pagesPanel.editTemplateTitle')"
-              @click="editTemplate(row.id)"
-            >
-              <icon name="rename" class="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
-              :title="trans('designer.pagesPanel.applyRangeTitle')"
-              :aria-label="trans('designer.pagesPanel.applyRangeTitle')"
-              @click="applyTemplateRange(row.id)"
-            >
-              <icon name="swap" class="h-3.5 w-3.5" />
-            </button>
-            <button
-              v-if="!row.builtin"
-              type="button"
-              class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-danger group-hover:opacity-100"
-              :title="trans('designer.pagesPanel.removeTemplateTitle')"
-              :aria-label="trans('designer.pagesPanel.removeTemplateTitle')"
-              @click="requestRemoveTemplate(row.id)"
-            >
-              <icon name="trash" class="h-3.5 w-3.5" />
-            </button>
-          </template>
+          <button
+            type="button"
+            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
+            :title="trans('designer.pagesPanel.editTemplateTitle')"
+            :aria-label="trans('designer.pagesPanel.editTemplateTitle')"
+            @click="editTemplate(row.id)"
+          >
+            <icon name="rename" class="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
+            :title="trans('designer.pagesPanel.applyRangeTitle')"
+            :aria-label="trans('designer.pagesPanel.applyRangeTitle')"
+            @click="applyTemplateRange(row.id)"
+          >
+            <icon name="swap" class="h-3.5 w-3.5" />
+          </button>
+          <button
+            v-if="!row.builtin"
+            type="button"
+            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-danger group-hover:opacity-100"
+            :title="trans('designer.pagesPanel.removeTemplateTitle')"
+            :aria-label="trans('designer.pagesPanel.removeTemplateTitle')"
+            @click="requestRemoveTemplate(row.id)"
+          >
+            <icon name="trash" class="h-3.5 w-3.5" />
+          </button>
         </div>
       </form-block>
 
@@ -296,4 +280,23 @@ function removePage(pageId: string): void {
       </form-block>
     </div>
   </panel-frame>
+  <base-dialog
+    v-if="pendingRemoval"
+    :visible="true"
+    :title="trans('designer.pagesPanel.removeConfirmTitle')"
+    :width="380"
+    :confirm-btn="{
+      content: trans('designer.pagesPanel.confirmRemoveLabel'),
+      theme: 'danger',
+    }"
+    @confirm="removeTemplate"
+    @close="pendingRemovalId = null"
+    @cancel="pendingRemovalId = null"
+  >
+    {{
+      trans('designer.pagesPanel.removeConfirmMessage', {
+        templateName: pendingRemoval.name,
+      })
+    }}
+  </base-dialog>
 </template>

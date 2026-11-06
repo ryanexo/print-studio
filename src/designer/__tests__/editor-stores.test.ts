@@ -27,6 +27,25 @@ beforeEach(() => {
   store.history.reset()
 })
 
+it('keeps QR codes square across size updates, drafts and undo', () => {
+  const store = useEditorStore()
+  const node = store.element.add('qrcode', { height: 10, width: 30 })
+  expect(node).toMatchObject({ height: 30, width: 30 })
+  if (!node) {
+    throw new Error('Missing QR code')
+  }
+  store.element.update(node.id, { height: 40 })
+  expect(node).toMatchObject({ height: 40, width: 40 })
+  store.element.update(node.id, { width: 50 })
+  expect(node).toMatchObject({ height: 50, width: 50 })
+  store.history.undo()
+  expect(store.element.get(node.id)).toMatchObject({ height: 40, width: 40 })
+  const draft = createElement('qrcode')
+  store.element.setDraft(draft, store.page.activeId)
+  store.element.updateDraft({ height: 12, width: 18 })
+  expect(store.element.draftElement).toMatchObject({ height: 18, width: 18 })
+})
+
 afterEach(() => {
   disposeEvents?.()
   disposeEvents = undefined

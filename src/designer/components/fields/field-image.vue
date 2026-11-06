@@ -65,18 +65,22 @@ const uploadActions = computed<ActionProps[]>(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-1.5">
-    <button-group :actions="uploadActions" :gap="1" />
-    <img
+  <div class="flex flex-col gap-2">
+    <div class="field-image__source">
+      <t-input
+        v-model="model"
+        class="min-w-0 flex-1"
+        :placeholder="trans('designer.fieldImage.sourcePlaceholder')"
+        @blur="commitBlur"
+      />
+      <button-group class="shrink-0" :actions="uploadActions" :gap="1" />
+    </div>
+    <div
       v-if="model"
-      :src="model"
-      class="h-16 w-full rounded-sm border border-edge bg-panel-3 object-contain"
-    />
-    <t-input
-      v-model="model"
-      :placeholder="trans('designer.fieldImage.sourcePlaceholder')"
-      @blur="commitBlur"
-    />
+      class="flex h-20 items-center justify-center rounded-sm border border-edge bg-panel-3 p-1"
+    >
+      <img :src="model" class="h-full w-full object-contain" />
+    </div>
     <input
       ref="fileRef"
       type="file"
@@ -86,3 +90,17 @@ const uploadActions = computed<ActionProps[]>(() => {
     />
   </div>
 </template>
+
+<style scoped>
+.field-image__source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.field-image__source > .t-input__wrap {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+</style>

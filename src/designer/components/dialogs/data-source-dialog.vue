@@ -37,7 +37,20 @@ const draft = ref<DataSource | null>(null)
 const sampleJson = ref('')
 const sampleErrorKey = ref('')
 const sampleErrorDetail = ref('')
-const schemaDirty = ref(false)
+const keyTouched = ref(false)
+const savedDraft = ref('')
+const pendingRemoval = ref<DataSource | null>(null)
+const draftSnapshot = computed(() => {
+  return JSON.stringify([draft.value, sampleJson.value])
+})
+const statusKey = computed(() => {
+  if (editingKey.value === null) {
+    return 'designer.dataSourceDialog.newDraftHint'
+  }
+  return draftSnapshot.value === savedDraft.value
+    ? 'designer.dataSourceDialog.savedHint'
+    : 'designer.dataSourceDialog.unsavedHint'
+})
 
 const keyErrorKey = computed(() => {
   const key = draft.value?.key?.trim() ?? ''
@@ -77,16 +90,20 @@ const sourceSchema = computed<SFormSchema>(() => {
     {
       field: 'key',
       itemProps: {
-        tips: keyErrorKey.value
-          ? trans(keyErrorKey.value, { sourceKey: draft.value?.key.trim() })
-          : '',
+        tips:
+          keyTouched.value && keyErrorKey.value
+            ? trans(keyErrorKey.value, { sourceKey: draft.value?.key.trim() })
+            : '',
       },
       label: trans('designer.dataSourceDialog.keyLabel'),
       props: {
+        onBlur: () => {
+          keyTouched.value = true
+        },
         placeholder: trans('designer.dataSourceDialog.keyPlaceholder'),
         spellcheck: false,
       },
-      status: keyErrorKey.value ? 'error' : undefined,
+      status: keyTouched.value && keyErrorKey.value ? 'error' : undefined,
       type: 'input',
     },
     {
@@ -108,29 +125,6 @@ const sourceSchema = computed<SFormSchema>(() => {
   ]
 })
 
-function setSchemaDirty(dirty: boolean): void {
-  schemaDirty.value = dirty
-}
-
-watch(
-  () => {
-    return store.ui.activeDialog.name
-  },
-  (name) => {
-    if (name !== 'datasource') {
-      return
-    }
-    editingKey.value = null
-    draft.value = null
-    sampleJson.value = ''
-    sampleErrorKey.value = ''
-    if (sources.value.length > 0) {
-      selectSource(sources.value[0].key)
-    }
-  },
-  { immediate: true },
-)
-
 function selectSource(key: string): void {
   const source = store.dataSource.get(key)
   if (!source) {
@@ -144,7 +138,9 @@ function selectSource(key: string): void {
       ? ''
       : JSON.stringify(source.sampleData, null, 2)
   sampleErrorKey.value = ''
-  setSchemaDirty(false)
+  sampleErrorDetail.value = ''
+  keyTouched.value = false
+  savedDraft.value = draftSnapshot.value
 }
 
 function createSource(): void {
@@ -158,6 +154,9 @@ function createSource(): void {
   }
   sampleJson.value = ''
   sampleErrorKey.value = ''
+  sampleErrorDetail.value = ''
+  keyTouched.value = false
+  savedDraft.value = ''
 }
 
 /** 示例 JSON → 推断 schema（数组 / 对象 / 标量均可） */
@@ -174,7 +173,6 @@ function inferFromSample(): void {
   try {
     const parsed = JSON.parse(text) as unknown
     draft.value.schema = inferSchemaFromValue(parsed)
-    setSchemaDirty(true)
     // 引导流：生成成功后跳到数据结构 tab 检查 / 微调
     activeTab.value = 'schema'
     store.ui.toast(
@@ -191,7 +189,9 @@ function save(): void {
   if (!draft.value) {
     return
   }
+  keyTouched.value = true
   if (keyErrorKey.value) {
+    activeTab.value = 'basic'
     return
   }
   let sampleData: unknown
@@ -202,6 +202,8 @@ function save(): void {
       sampleErrorKey.value = ''
     } catch {
       sampleErrorKey.value = 'designer.dataSourceDialog.invalidSampleMessage'
+      sampleErrorDetail.value = ''
+      activeTab.value = 'sample'
       return
     }
   }
@@ -214,25 +216,40 @@ function save(): void {
       JSON.stringify(draft.value.schema),
     ) as DataSource['schema'],
   }
+  const isCreating = editingKey.value === null
   store.dataSource.upsert(source)
   editingKey.value = source.key
+  draft.value = JSON.parse(JSON.stringify(source)) as DataSource
+  savedDraft.value = draftSnapshot.value
   store.ui.toast(
-    trans('designer.dataSourceDialog.sourceSavedMessage', {
-      sourceName: source.label,
-    }),
+    trans(
+      isCreating
+        ? 'designer.dataSourceDialog.sourceCreatedMessage'
+        : 'designer.dataSourceDialog.sourceSavedMessage',
+      {
+        sourceName: source.label,
+      },
+    ),
     'success',
   )
 }
 
 function removeSource(): void {
-  if (!draft.value || editingKey.value === null) {
+  if (!pendingRemoval.value) {
     return
   }
-  store.dataSource.remove(editingKey.value)
+  store.dataSource.remove(pendingRemoval.value.key)
+  pendingRemoval.value = null
   editingKey.value = null
   draft.value = null
   sampleJson.value = ''
-  store.ui.toast(trans('designer.dataSourceDialog.sourceDeletedMessage'))
+  if (sources.value.length > 0) {
+    selectSource(sources.value[0].key)
+  }
+  store.ui.toast(
+    trans('designer.dataSourceDialog.sourceDeletedMessage'),
+    'success',
+  )
 }
 
 const footerActions = computed<ActionProps[]>(() => {
@@ -245,8 +262,13 @@ const footerActions = computed<ActionProps[]>(() => {
       variant: 'outline',
     },
     {
+      disabled: !draft.value,
       id: 'save',
-      text: trans('designer.dataSourceDialog.saveButton'),
+      text: trans(
+        editingKey.value === null
+          ? 'designer.dataSourceDialog.createButton'
+          : 'designer.dataSourceDialog.saveButton',
+      ),
       theme: 'primary',
     },
   ]
@@ -254,11 +276,31 @@ const footerActions = computed<ActionProps[]>(() => {
 
 function onFooterClick(context: ButtonGroupClickContext): void {
   if (context.id === 'remove') {
-    removeSource()
+    pendingRemoval.value = store.dataSource.get(editingKey.value ?? '') ?? null
   } else if (context.id === 'save') {
     save()
   }
 }
+
+watch(
+  () => {
+    return store.ui.activeDialog.name
+  },
+  (name) => {
+    pendingRemoval.value = null
+    if (name !== 'datasource') {
+      return
+    }
+    editingKey.value = null
+    draft.value = null
+    sampleJson.value = ''
+    sampleErrorKey.value = ''
+    if (sources.value.length > 0) {
+      selectSource(sources.value[0].key)
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -328,66 +370,75 @@ function onFooterClick(context: ButtonGroupClickContext): void {
       </div>
 
       <!-- 右：tab 编辑区（基础信息 / 数据结构 / 示例数据），各面板独立滚动 -->
-      <dialog-tabs v-if="draft" v-model="activeTab" class="min-w-0 flex-1">
-        <t-tab-panel
-          value="basic"
-          :label="trans('designer.dataSourceDialog.basicInfoTab')"
+      <div v-if="draft" class="flex min-w-0 flex-1 flex-col">
+        <div
+          role="status"
+          class="border-b border-edge px-3 py-2 text-[12px] text-accent"
         >
-          <div class="h-full overflow-y-auto px-3 py-3">
-            <designer-form v-model="sourceValues" :schema="sourceSchema" />
-          </div>
-        </t-tab-panel>
-        <t-tab-panel
-          value="schema"
-          :label="trans('designer.dataSourceDialog.schemaTab')"
-        >
-          <div class="h-full overflow-y-auto">
-            <form-block
-              :hint="trans('designer.dataSourceDialog.schemaHint')"
-              :title="trans('designer.dataSourceDialog.schemaLabel')"
-            >
-              <schema-tree-editor
-                v-model:fields="draft.schema"
-                @change="setSchemaDirty(true)"
-              />
-            </form-block>
-          </div>
-        </t-tab-panel>
-        <t-tab-panel
-          value="sample"
-          :label="trans('designer.dataSourceDialog.sampleTab')"
-        >
-          <div class="h-full overflow-y-auto px-3 py-3">
-            <designer-field
-              :label="trans('designer.dataSourceDialog.sampleDataLabel')"
-              :validate-status="sampleErrorKey ? 'error' : undefined"
-              :tips="
-                sampleErrorKey
-                  ? trans(sampleErrorKey, {
-                      errorMessage:
-                        sampleErrorDetail ||
-                        trans('designer.dataSourceDialog.invalidFormatMessage'),
-                    })
-                  : ''
-              "
-            >
-              <t-textarea
-                v-model="sampleJson"
-                :autosize="jsonAutosize"
-                :placeholder="
-                  trans('designer.dataSourceDialog.sampleDataPlaceholder')
+          {{ trans(statusKey) }}
+        </div>
+        <dialog-tabs v-model="activeTab" class="min-h-0 flex-1">
+          <t-tab-panel
+            value="basic"
+            :label="trans('designer.dataSourceDialog.basicInfoTab')"
+          >
+            <div class="h-full overflow-y-auto px-3 py-3">
+              <designer-form v-model="sourceValues" :schema="sourceSchema" />
+            </div>
+          </t-tab-panel>
+          <t-tab-panel
+            value="schema"
+            :label="trans('designer.dataSourceDialog.schemaTab')"
+          >
+            <div class="h-full overflow-y-auto">
+              <form-block
+                :hint="trans('designer.dataSourceDialog.schemaHint')"
+                :title="trans('designer.dataSourceDialog.schemaLabel')"
+              >
+                <schema-tree-editor v-model:fields="draft.schema" />
+              </form-block>
+            </div>
+          </t-tab-panel>
+          <t-tab-panel
+            value="sample"
+            :label="trans('designer.dataSourceDialog.sampleTab')"
+          >
+            <div class="h-full overflow-y-auto px-3 py-3">
+              <designer-field
+                :label="trans('designer.dataSourceDialog.sampleDataLabel')"
+                :validate-status="sampleErrorKey ? 'error' : undefined"
+                :tips="
+                  sampleErrorKey
+                    ? trans(sampleErrorKey, {
+                        errorMessage:
+                          sampleErrorDetail ||
+                          trans(
+                            'designer.dataSourceDialog.invalidFormatMessage',
+                          ),
+                      })
+                    : ''
                 "
-                :spellcheck="false"
-              />
-              <template #actions>
-                <t-button variant="outline" @click="inferFromSample">
-                  {{ trans('designer.dataSourceDialog.generateSchemaButton') }}
-                </t-button>
-              </template>
-            </designer-field>
-          </div>
-        </t-tab-panel>
-      </dialog-tabs>
+              >
+                <t-textarea
+                  v-model="sampleJson"
+                  :autosize="jsonAutosize"
+                  :placeholder="
+                    trans('designer.dataSourceDialog.sampleDataPlaceholder')
+                  "
+                  :spellcheck="false"
+                />
+                <template #actions>
+                  <t-button variant="outline" @click="inferFromSample">
+                    {{
+                      trans('designer.dataSourceDialog.generateSchemaButton')
+                    }}
+                  </t-button>
+                </template>
+              </designer-field>
+            </div>
+          </t-tab-panel>
+        </dialog-tabs>
+      </div>
       <div
         v-else
         class="flex min-w-0 flex-1 items-center justify-center text-[12px] text-ink-dim"
@@ -400,5 +451,24 @@ function onFooterClick(context: ButtonGroupClickContext): void {
     <template #footer>
       <button-group :actions="footerActions" @click="onFooterClick" />
     </template>
+  </base-dialog>
+  <base-dialog
+    v-if="pendingRemoval"
+    :visible="true"
+    :title="trans('designer.dataSourceDialog.deleteConfirmTitle')"
+    :width="380"
+    :confirm-btn="{
+      content: trans('designer.dataSourceDialog.deleteButton'),
+      theme: 'danger',
+    }"
+    @confirm="removeSource"
+    @close="pendingRemoval = null"
+    @cancel="pendingRemoval = null"
+  >
+    {{
+      trans('designer.dataSourceDialog.deleteConfirmMessage', {
+        sourceName: pendingRemoval.label || pendingRemoval.key,
+      })
+    }}
   </base-dialog>
 </template>

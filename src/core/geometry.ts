@@ -105,6 +105,7 @@ export function resizeRectByHandle(
   mouse: Point,
   startMouse: Point,
   options: {
+    aspectRatio?: number
     keepRatio?: boolean
     minHeight?: number
     minSize?: number
@@ -134,11 +135,11 @@ export function resizeRectByHandle(
     height = Math.max(minHeight, start.height + dirs.v * dv)
   }
 
-  if (keepRatio && dirs.u !== 0 && dirs.v !== 0) {
-    const ratio = start.width / start.height
+  if (options.aspectRatio || (keepRatio && dirs.u !== 0 && dirs.v !== 0)) {
+    const ratio = options.aspectRatio ?? start.width / start.height
     const scaleX = width / start.width
     const scaleY = height / start.height
-    if (scaleX >= scaleY) {
+    if (dirs.v === 0 || (dirs.u !== 0 && scaleX >= scaleY)) {
       height = Math.max(minHeight, width / ratio)
     } else {
       width = Math.max(minWidth, height * ratio)

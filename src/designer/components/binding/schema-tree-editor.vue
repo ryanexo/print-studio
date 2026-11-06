@@ -8,11 +8,13 @@ import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
 import Icon from '@/designer/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
-import DesignerField from '../forms/designer-field.vue'
+interface SchemaTreeNode {
+  children?: SchemaTreeNode[]
+  field: DataSourceField
+  value: string
+}
 
 const props = defineProps<{
-  depth?: number
-  /** 只读输入，编辑副本经 update:fields 提交 */
   fields: DataSourceField[]
 }>()
 
@@ -22,7 +24,6 @@ const emit = defineEmits<{
 }>()
 
 const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
-const depth = props.depth ?? 0
 const typeOptions = computed(() => {
   return ['string', 'number', 'boolean', 'date', 'object', 'array'].map(
     (type) => {
@@ -33,127 +34,193 @@ const typeOptions = computed(() => {
     },
   )
 })
-const fields = computed(() => {
-  return cloneDeep(props.fields)
+const nodes = computed(() => {
+  return buildNodes(props.fields)
 })
 
-function commit(): void {
-  emit('update:fields', fields.value)
-  emit('change')
-}
-
-function addField(): void {
-  fields.value.push({ name: `field${fields.value.length + 1}`, type: 'string' })
-}
-
-function remove(index: number): void {
-  fields.value.splice(index, 1)
-}
-
-function addChild(field: DataSourceField): void {
-  if (!field.children) {
-    field.children = []
-  }
-  field.children.push({
-    name: `field${field.children.length + 1}`,
-    type: 'string',
+function buildNodes(fields: DataSourceField[], prefix = ''): SchemaTreeNode[] {
+  return fields.map((field, index) => {
+    const value = prefix ? `${prefix}.${index}` : String(index)
+    return {
+      children: field.children?.length
+        ? buildNodes(field.children, value)
+        : undefined,
+      field,
+      value,
+    }
   })
 }
 
-/** 切为 object / array 时补 children；切走时清掉，避免残留非法结构 */
-function onTypeChange(field: DataSourceField): void {
-  const nested = field.type === 'object' || field.type === 'array'
-  if (nested && !field.children) {
-    field.children = [{ name: 'name', type: 'string' as SchemaFieldType }]
+function commit(fields: DataSourceField[]): void {
+  emit('update:fields', fields)
+  emit('change')
+}
+
+function editField(
+  path: string,
+  update: (
+    field: DataSourceField,
+    siblings: DataSourceField[],
+    index: number,
+  ) => void,
+): void {
+  const fields = cloneDeep(props.fields)
+  const indices = path.split('.').map(Number)
+  let siblings = fields
+  for (const [depth, index] of indices.entries()) {
+    const field = siblings[index]
+    if (!field) {
+      return
+    }
+    if (depth === indices.length - 1) {
+      update(field, siblings, index)
+    } else {
+      siblings = field.children ?? []
+    }
   }
-  if (!nested && field.children) {
-    delete field.children
+  commit(fields)
+}
+
+function updateText(
+  path: string,
+  property: 'label' | 'name',
+  value: string,
+): void {
+  editField(path, (field) => {
+    field[property] = value
+  })
+}
+
+function changeFieldType(path: string, type: SchemaFieldType): void {
+  editField(path, (field) => {
+    field.type = type
+    if (type === 'object' || type === 'array') {
+      field.children ??= [{ name: 'name', type: 'string' }]
+    } else {
+      delete field.children
+    }
+  })
+}
+
+function appendField(fields: DataSourceField[]): void {
+  let suffix = fields.length + 1
+  while (fields.some((field) => field.name === `field${suffix}`)) {
+    suffix += 1
   }
+  fields.push({ name: `field${suffix}`, type: 'string' })
 }
 
-/** 多语句交互统一收敛为单语句处理器（内联多语句与 prettier 格式化不兼容） */
-function changeFieldType(field: DataSourceField): void {
-  onTypeChange(field)
-  commit()
+function addChildField(path: string): void {
+  editField(path, (field) => {
+    field.children ??= []
+    appendField(field.children)
+  })
 }
 
-function addChildField(field: DataSourceField): void {
-  addChild(field)
-  commit()
-}
-
-function removeFieldAt(index: number): void {
-  remove(index)
-  commit()
+function removeField(path: string): void {
+  editField(path, (_field, siblings, index) => {
+    siblings.splice(index, 1)
+  })
 }
 
 function addNewField(): void {
-  addField()
-  commit()
+  const fields = cloneDeep(props.fields)
+  appendField(fields)
+  commit(fields)
 }
 </script>
 
 <template>
   <div class="schema-tree-editor">
-    <div
-      v-for="(field, index) in fields"
-      :key="index"
-      class="schema-tree-editor__entry"
-    >
-      <designer-field
-        :label="trans('designer.schemaTreeEditor.fieldNamePlaceholder')"
-        :label-width="96"
+    <div class="schema-tree-editor__scroll">
+      <t-tree
+        :data="nodes"
+        :expand-on-click-node="false"
+        :transition="false"
+        expand-all
+        line
       >
-        <t-input v-model="field.name" :spellcheck="false" @blur="commit" />
-        <template #actions>
-          <t-button
-            variant="text"
-            theme="danger"
-            shape="square"
-            :title="trans('designer.schemaTreeEditor.deleteFieldTitle')"
-            :aria-label="trans('designer.schemaTreeEditor.deleteFieldTitle')"
-            @click="removeFieldAt(index)"
-          >
-            <icon name="trash" class="h-3.5 w-3.5" />
-          </t-button>
+        <template #label="{ node }">
+          <div class="schema-tree-editor__node" @click.stop>
+            <t-input
+              :model-value="node.data.field.name"
+              :aria-label="
+                trans('designer.schemaTreeEditor.fieldNamePlaceholder')
+              "
+              :placeholder="
+                trans('designer.schemaTreeEditor.fieldNamePlaceholder')
+              "
+              :spellcheck="false"
+              @change="
+                (value: string) => updateText(String(node.value), 'name', value)
+              "
+            />
+            <t-input
+              :model-value="node.data.field.label"
+              :aria-label="
+                trans('designer.schemaTreeEditor.displayNamePlaceholder')
+              "
+              :placeholder="
+                trans('designer.schemaTreeEditor.displayNamePlaceholder')
+              "
+              @change="
+                (value: string) =>
+                  updateText(String(node.value), 'label', value)
+              "
+            />
+            <t-select
+              :model-value="node.data.field.type"
+              :aria-label="trans('designer.schemaTreeEditor.fieldTypeTitle')"
+              :popup-props="popupProps"
+              :options="typeOptions"
+              @popup-visible-change="onVisibleChange"
+              @change="
+                (value: unknown) =>
+                  changeFieldType(String(node.value), value as SchemaFieldType)
+              "
+            />
+          </div>
         </template>
-      </designer-field>
-      <designer-field
-        :label="trans('designer.schemaTreeEditor.displayNamePlaceholder')"
-        :label-width="96"
-      >
-        <t-input v-model="field.label" @blur="commit" />
-      </designer-field>
-      <designer-field
-        :label="trans('designer.schemaTreeEditor.fieldTypeTitle')"
-        :label-width="96"
-      >
-        <t-select
-          v-model="field.type"
-          :popup-props="popupProps"
-          :options="typeOptions"
-          @popup-visible-change="onVisibleChange"
-          @change="changeFieldType(field)"
-        />
-      </designer-field>
-      <div
-        v-if="field.type === 'object' || field.type === 'array'"
-        class="schema-tree-editor__children"
-      >
-        <schema-tree-editor
-          v-if="field.children?.length"
-          v-model:fields="field.children"
-          :depth="depth + 1"
-          @change="commit"
-        />
-        <t-button variant="outline" @click="addChildField(field)">
-          {{
-            field.type === 'array'
-              ? trans('designer.schemaTreeEditor.addItemFieldTitle')
-              : trans('designer.schemaTreeEditor.addChildFieldTitle')
-          }}
-        </t-button>
-      </div>
+        <template #operations="{ node }">
+          <div class="schema-tree-editor__actions" @click.stop>
+            <t-button
+              v-if="
+                node.data.field.type === 'object' ||
+                node.data.field.type === 'array'
+              "
+              variant="text"
+              shape="square"
+              :title="
+                trans(
+                  node.data.field.type === 'array'
+                    ? 'designer.schemaTreeEditor.addItemFieldTitle'
+                    : 'designer.schemaTreeEditor.addChildFieldTitle',
+                )
+              "
+              :aria-label="
+                trans(
+                  node.data.field.type === 'array'
+                    ? 'designer.schemaTreeEditor.addItemFieldTitle'
+                    : 'designer.schemaTreeEditor.addChildFieldTitle',
+                )
+              "
+              @click="addChildField(String(node.value))"
+            >
+              <icon name="plus" class="h-3.5 w-3.5" />
+            </t-button>
+            <t-button
+              variant="text"
+              theme="danger"
+              shape="square"
+              :title="trans('designer.schemaTreeEditor.deleteFieldTitle')"
+              :aria-label="trans('designer.schemaTreeEditor.deleteFieldTitle')"
+              @click="removeField(String(node.value))"
+            >
+              <icon name="trash" class="h-3.5 w-3.5" />
+            </t-button>
+          </div>
+        </template>
+      </t-tree>
     </div>
     <t-button variant="outline" block @click="addNewField">
       {{ trans('designer.schemaTreeEditor.addFieldButton') }}
@@ -168,16 +235,29 @@ function addNewField(): void {
   gap: 8px;
   min-width: 0;
 }
-.schema-tree-editor__entry {
-  padding: 8px;
-  border: 1px solid var(--color-edge);
-  border-radius: var(--td-radius-default);
+.schema-tree-editor__scroll {
+  overflow-x: auto;
 }
-.schema-tree-editor__children {
+.schema-tree-editor__node {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(90px, 1fr) 90px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+}
+.schema-tree-editor__actions {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  border-left: 2px solid var(--color-edge-2);
-  padding-left: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  width: 64px;
+  margin-left: 6px;
+}
+.schema-tree-editor :deep(.t-tree__label) {
+  flex: 1;
+  min-width: 0;
+}
+.schema-tree-editor :deep(.t-tree__item) {
+  height: auto;
+  min-height: 36px;
 }
 </style>

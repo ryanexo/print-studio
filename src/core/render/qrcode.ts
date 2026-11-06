@@ -12,6 +12,7 @@ export interface QrCodeOptions {
   /** 静默区（模块数） */
   margin: number
   value: string
+  version?: number
 }
 
 export function renderQrCanvas(
@@ -25,6 +26,8 @@ export function renderQrCanvas(
   try {
     const qr = QRCode.create(options.value, {
       errorCorrectionLevel: options.level,
+      version:
+        options.version && options.version > 0 ? options.version : undefined,
     })
     const modules = qr.modules.size
     const data = qr.modules.data

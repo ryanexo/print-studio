@@ -1,5 +1,6 @@
 import type { ElementNode } from './types'
 
+import { elementRegistry } from './element-registry'
 import {
   isPointNode,
   pointsDirectionDeg,
@@ -14,6 +15,23 @@ import { round } from './units'
 
 export type TransformKey =
   'height' | 'opacity' | 'rotation' | 'width' | 'x' | 'y'
+
+export function constrainElementSize(
+  node: ElementNode,
+  patch: Partial<ElementNode>,
+): Partial<ElementNode> {
+  const ratio = elementRegistry.get(node.type)?.aspectRatio
+  if (!ratio || ratio <= 0) {
+    return patch
+  }
+  if (typeof patch.width === 'number') {
+    return { ...patch, height: round(patch.width / ratio) }
+  }
+  if (typeof patch.height === 'number') {
+    return { ...patch, width: round(patch.height * ratio) }
+  }
+  return patch
+}
 
 export function readTransformValue(
   node: ElementNode,
@@ -45,7 +63,7 @@ export function transformValuePatch(
     return translateNodePatch(node, 0, value - node.y)
   }
   if (!isPointNode(node)) {
-    return { [key]: value }
+    return constrainElementSize(node, { [key]: value })
   }
   const points = node.points
   const first = points[0]
