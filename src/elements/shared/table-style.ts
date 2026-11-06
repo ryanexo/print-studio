@@ -7,7 +7,7 @@
 
 import { isPlainObject } from '@/core/data-context'
 import { isNoColor } from '@/core/render/color'
-import { ptToMm } from '@/core/units'
+import { ptToMm, PX_PER_MM } from '@/core/units'
 
 export type TableHAlign = 'center' | 'left' | 'right'
 export type TableVAlign = 'bottom' | 'middle' | 'top'
@@ -94,6 +94,12 @@ export interface TableCellMerge {
   rowspan: number
 }
 
+export interface TableMergeRule {
+  columns: number[]
+  fields?: string[]
+  type: 'fields'
+}
+
 /** 汇总行（合计行）：列级配置 sum 求和 / text 自定义文本 */
 export interface TableSummary {
   /** key 为列索引字符串 */
@@ -115,6 +121,7 @@ export interface TablePagination {
   crossPage: boolean
   /** 空白补行：数据不足时补空行到每页固定行数（出库单 / 送货单场景） */
   fillEmptyRows: boolean
+  positionMode?: 'fixed' | 'flow'
   /** 跨页时下一页重复表头 */
   repeatHeader: boolean
   /** 每页固定行数（0 = 按可用高度自动）；兼作空白补行的补齐目标 */
@@ -144,12 +151,15 @@ export interface TableProps {
   headerFontSize?: number
   headerHeightMm?: number
   headerHeightMode?: 'auto' | 'fixed'
+  headerMerges?: TableCellMerge[]
   headerPaddingMm?: number
+  headerRows?: string[][]
   headerVAlign?: TableVAlign
   headerVisible: boolean
   headerWrap?: boolean
   /** 表格高度：auto 按自然行高（支持跨页）；fixed 压缩行高填满定界框 */
   heightMode: 'auto' | 'fixed'
+  mergeRules?: TableMergeRule[]
   merges?: TableCellMerge[]
   /** 最小行高下限（mm），仅 auto 模式参与行高计算 */
   minRowHeightMm?: number
@@ -158,7 +168,10 @@ export interface TableProps {
   /** 单元格内边距（mm） */
   padding: number
   pagination: TablePagination
+  resolvedMerges?: TableCellMerge[]
+  rowOffset?: number
   rows: string[][]
+  sourceRows?: unknown[]
   stripe: boolean
   stripeColor: string
   summary: TableSummary
@@ -193,6 +206,7 @@ export function defaultTablePagination(): TablePagination {
   return {
     crossPage: true,
     fillEmptyRows: false,
+    positionMode: 'fixed',
     repeatHeader: true,
     rowsPerPage: 0,
   }
@@ -287,12 +301,35 @@ function toPagination(raw: unknown): TablePagination {
   return {
     crossPage: source.crossPage !== false,
     fillEmptyRows: source.fillEmptyRows === true,
+    positionMode: source.positionMode === 'flow' ? 'flow' : 'fixed',
     repeatHeader: source.repeatHeader !== false,
     rowsPerPage:
       typeof source.rowsPerPage === 'number' && source.rowsPerPage > 0
         ? Math.trunc(source.rowsPerPage)
         : 0,
   }
+}
+
+export function normalizeTableMergeRules(raw: unknown): TableMergeRule[] {
+  if (!Array.isArray(raw)) {
+    return []
+  }
+  return raw.flatMap(function (rule): TableMergeRule[] {
+    if (!isPlainObject(rule) || rule.type !== 'fields' || !Array.isArray(rule.columns)) {
+      return []
+    }
+    return [{
+      columns: rule.columns.filter(function (index): index is number {
+        return typeof index === 'number' && Number.isInteger(index) && index >= 0
+      }),
+      fields: Array.isArray(rule.fields)
+        ? rule.fields.filter(function (field): field is string {
+            return typeof field === 'string'
+          })
+        : [],
+      type: 'fields',
+    }]
+  })
 }
 
 /**
@@ -309,6 +346,7 @@ export function normalizeTableProps(
   props.summary = toSummary(props.summary)
   props.pagination = toPagination(props.pagination)
   props.merges = Array.isArray(props.merges) ? props.merges : []
+  props.mergeRules = normalizeTableMergeRules(props.mergeRules)
   props.minRowHeightMm =
     typeof props.minRowHeightMm === 'number' && props.minRowHeightMm >= 0
       ? props.minRowHeightMm
@@ -345,12 +383,30 @@ export function borderWidthOf(props: TableProps): number {
     : 0.2
 }
 
+/** 浏览器可见边框至少占 1 CSS px，高度计算不能只使用亚像素毫米线宽。 */
+export function resolveTableBorderHeightMm(props: TableProps): number {
+  const borders = props.borders
+  const styles = [
+    borders.inner,
+    borders.outer,
+    borders.top,
+    borders.bottom,
+    borders.headerBottom,
+  ]
+  return styles.reduce(function (height, style) {
+    if (!style || style.width <= 0 || !isVisibleColor(style.color)) {
+      return height
+    }
+    return Math.max(height, style.width, 1 / PX_PER_MM)
+  }, 0)
+}
+
 /** 表体自然行高（mm）：字号 × 行高倍数 + 上下内边距 + 单行边框，不小于最小行高 */
 export function resolveRowHeightMm(props: TableProps): number {
   const fontSize = Math.max(2, props.fontSize ?? 9)
   const padding = Math.max(0, props.padding ?? 0)
   const minRow = Math.max(0, props.minRowHeightMm ?? 0)
-  const natural = ptToMm(fontSize) * TABLE_LINE_HEIGHT + padding * 2 + borderWidthOf(props)
+  const natural = ptToMm(fontSize) * TABLE_LINE_HEIGHT + padding * 2 + resolveTableBorderHeightMm(props)
   return Math.max(minRow, natural)
 }
 
@@ -360,23 +416,24 @@ export function resolveHeaderHeightMm(props: TableProps): number {
     return 0
   }
   if (props.headerHeightMode === 'fixed' && (props.headerHeightMm ?? 0) > 0) {
-    return props.headerHeightMm as number
+    return (props.headerHeightMm as number) * Math.max(1, props.headerRows?.length ?? 0)
   }
   const fontSize = Math.max(2, props.headerFontSize ?? props.fontSize ?? 9)
   const padding = Math.max(0, props.headerPaddingMm ?? props.padding ?? 0)
   return (
-    ptToMm(fontSize) * TABLE_LINE_HEIGHT + padding * 2 + borderWidthOf(props)
-  )
+    ptToMm(fontSize) * TABLE_LINE_HEIGHT + padding * 2 + resolveTableBorderHeightMm(props)
+  ) * Math.max(1, props.headerRows?.length ?? 0)
 }
 
-/** 表格自然总高度（mm）：表头 + 数据行 + 汇总行 */
+/** 表格自然总高度（mm）：表头 + 数据行 + 汇总行 + 折叠外框两端的半条边框 */
 export function resolveTableNaturalHeightMm(
   props: TableProps,
   rowCount: number,
 ): number {
   const summaryHeight = props.summary?.enabled ? resolveRowHeightMm(props) : 0
+  const borderHeight = resolveTableBorderHeightMm(props)
   return (
-    resolveHeaderHeightMm(props) + rowCount * resolveRowHeightMm(props) + summaryHeight
+    resolveHeaderHeightMm(props) + rowCount * resolveRowHeightMm(props) + summaryHeight + borderHeight
   )
 }
 

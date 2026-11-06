@@ -27,10 +27,10 @@ import type { TableColumn, TablePagination, TableProps, TableSummary } from '../
 
 import {
   buildTableLayout,
-  resolveCellText,
   resolveSummaryValues,
   splitTableChunks,
 } from '../shared/table-layout'
+import { resolveTableMerges, sliceTableMerges } from '../shared/table-merges'
 import { renderTableHtml } from '../shared/table-render'
 import {
   lineDashPatternMm,
@@ -79,6 +79,22 @@ const summaryValue: InspectorValueAccessor = {
       throw new Error('Table properties must be an object')
     }
     return mergeTableProps(node, value)
+  },
+}
+
+const headerBoldValue: InspectorValueAccessor = {
+  get(node) {
+    if (node.props.headerBold === undefined) {
+      return 'inherit'
+    }
+    return node.props.headerBold ? 'bold' : 'normal'
+  },
+  set(node, value) {
+    let headerBold: boolean | undefined
+    if (value !== 'inherit') {
+      headerBold = value === 'bold'
+    }
+    return { props: { ...node.props, headerBold } }
   },
 }
 
@@ -212,7 +228,7 @@ const inspectorSections: InspectorSection[] = [
             })
           },
         },
-        controlProps: { tableMode: 'columns' },
+        controlProps: { tableMode: 'structure' },
         key: 'columns',
         get label() {
           return trans('elements.tableElement.columnsLabel')
@@ -231,13 +247,6 @@ const inspectorSections: InspectorSection[] = [
   },
   {
     fields: [
-      {
-        key: 'headerVisible',
-        get label() {
-          return trans('elements.tableElement.showHeaderLabel')
-        },
-        type: 'boolean',
-      },
       {
         key: 'headerHeightMode',
         get label() {
@@ -305,7 +314,13 @@ const inspectorSections: InspectorSection[] = [
           return trans('elements.tableElement.headerBoldLabel')
         },
         showIf: (props) => props.headerVisible !== false,
-        type: 'boolean',
+        options: [
+          { get label() { return trans('elements.tableElement.headerFollowColumnOption') }, value: 'inherit' },
+          { get label() { return trans('elements.tableElement.headerBoldLabel') }, value: 'bold' },
+          { get label() { return trans('elements.tableElement.headerNormalOption') }, value: 'normal' },
+        ],
+        type: 'select',
+        value: headerBoldValue,
       },
       {
         key: 'headerColor',
@@ -367,7 +382,7 @@ const inspectorSections: InspectorSection[] = [
       },
     ],
     get tab() {
-      return trans('elements.tableElement.headerTab')
+      return trans('elements.tableElement.columnsTab')
     },
     get title() {
       return trans('elements.tableElement.headerTab')
@@ -468,6 +483,16 @@ const inspectorSections: InspectorSection[] = [
         showIf: (props) =>
           props.heightMode === 'auto' && paginationOf(props).crossPage,
         type: 'boolean',
+      },
+      {
+        key: 'pagination.positionMode',
+        get label() { return trans('elements.tableElement.positionModeLabel') },
+        options: [
+          { get label() { return trans('elements.tableElement.positionFixedOption') }, value: 'fixed' },
+          { get label() { return trans('elements.tableElement.positionFlowOption') }, value: 'flow' },
+        ],
+        showIf: (props) => props.heightMode === 'auto' && paginationOf(props).crossPage,
+        type: 'select',
       },
       {
         help: trans('elements.tableElement.rowsPerPageHint'),
@@ -671,12 +696,20 @@ export const tableElement = defineElement({
   paginate({ node, page, props }) {
     const tableProps = asTableProps(props)
     const availableHeightMm = Math.max(1, page.height - node.y)
-    const chunks = splitTableChunks(tableProps, availableHeightMm)
+    const continuationY = tableProps.pagination.positionMode === 'flow' ? 0 : node.y
+    const chunks = splitTableChunks(tableProps, availableHeightMm, Math.max(1, page.height - continuationY))
     if (!chunks || chunks.length === 0) {
       return null
     }
     const allRows = Array.isArray(tableProps.rows) ? tableProps.rows : []
-    const results: ElementPaginateChunk[] = chunks.map(function (chunk) {
+    const merges = resolveTableMerges(tableProps)
+    const results: ElementPaginateChunk[] = chunks.map(function (chunk, index) {
+      const chunkRows = chunk.rows.map(function (row) { return [...row] })
+      for (const merge of merges) {
+        if (merge.row < chunk.startRow && merge.row + merge.rowspan > chunk.startRow && chunkRows.length > 0) {
+          chunkRows[0][merge.col] = allRows[merge.row]?.[merge.col] ?? ''
+        }
+      }
       // 汇总语义：末页 = 全量合计；每页 = 当页小计。值随块下发，渲染期不再重算
       const summaryValues = chunk.showSummary
         ? resolveSummaryValues(
@@ -689,12 +722,16 @@ export const tableElement = defineElement({
         props: {
           ...tableProps,
           headerVisible: chunk.showHeader,
-          rows: chunk.rows,
+          resolvedMerges: sliceTableMerges(merges, chunk.startRow, chunk.rows.length),
+          rowOffset: chunk.startRow,
+          rows: chunkRows,
+          sourceRows: undefined,
           summary: withSummaryValues(
             { ...tableProps.summary, enabled: chunk.showSummary },
             summaryValues ?? [],
           ),
         },
+        y: index === 0 ? node.y : continuationY,
       }
     })
     return results
@@ -708,7 +745,7 @@ export const tableElement = defineElement({
       warnings.add(trans('elements.tableElement.rowsUnboundWarning'))
       return { props: node.props }
     }
-    const skipKeys = new Set(['rows'])
+    const skipKeys = new Set(['mergeRules', 'rows', 'sourceRows'])
     const collection = resolvePath(context, rowsBinding)
     if (!Array.isArray(collection)) {
       warnings.add(
@@ -742,7 +779,7 @@ export const tableElement = defineElement({
           )
           return ''
         }
-        return resolveCellText(value, column, props as unknown as TableProps)
+        return value == null ? '' : String(value)
       })
     })
     // 固定高度不参与跨页：解析行明显超出定界框时提示切换自动高度
@@ -754,7 +791,7 @@ export const tableElement = defineElement({
     ) {
       warnings.add(trans('elements.tableElement.fixedHeightWarning'))
     }
-    return { props: { ...props, rows }, skipKeys }
+    return { props: { ...props, rows, sourceRows: collection }, skipKeys }
   },
   shortcut: 'g',
   toHtml(ctx) {
@@ -917,10 +954,8 @@ export const tableElement = defineElement({
         const rect = regionRect(cell)
         const resolved = {
           align: cell.override?.align ?? (isHeader ? (props.headerAlign || cell.column.align) : cell.column.align),
-          bold:
-            cell.override?.bold ??
-            cell.column.bold ??
-            (isHeader && (props.headerBold ?? true)),
+          bold: cell.override?.bold ??
+            (isHeader ? props.headerBold ?? cell.column.bold ?? true : cell.column.bold ?? false),
           color: cell.override?.color ??
             (isHeader
               ? props.headerColor

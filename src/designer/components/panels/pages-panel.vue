@@ -107,11 +107,8 @@ function removePage(pageId: string): void {
     panel-id="pages"
     :title="trans('designer.pagesPanel.panelTitle')"
   >
-    <div class="flex flex-col pb-2">
-      <form-block
-        class="sticky top-0 z-panel-heading"
-        :title="trans('designer.pagesPanel.templatesSection')"
-      >
+    <div class="flex shrink-0 flex-col pb-2">
+      <form-block :title="trans('designer.pagesPanel.templatesSection')">
         <template #actions>
           <button
             type="button"
@@ -209,10 +206,7 @@ function removePage(pageId: string): void {
         </div>
       </form-block>
 
-      <form-block
-        class="sticky top-7 z-panel-heading"
-        :title="trans('designer.pagesPanel.pagesSection')"
-      >
+      <form-block :title="trans('designer.pagesPanel.pagesSection')">
         <template #actions>
           <button
             type="button"

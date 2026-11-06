@@ -68,6 +68,7 @@ export interface ElementPaginateChunk {
   height: number
   /** 该块的属性片段（如切片后的 rows），展开时写回节点 props */
   props: Record<string, unknown>
+  y?: number
 }
 
 /**

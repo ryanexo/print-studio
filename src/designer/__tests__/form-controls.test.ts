@@ -7,12 +7,17 @@ import { Select } from 'tdesign-vue-next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
+import { tableElement } from '@/elements/definitions/table-element'
+
 import FieldBoolean from '../components/fields/field-boolean.vue'
 import FieldImage from '../components/fields/field-image.vue'
+import FieldTableBorders from '../components/fields/field-table-borders.vue'
 import FieldTable from '../components/fields/field-table.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
 import { getEditorContext } from '../context/editor-context'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
+import FormBlock from '../ui/form-block.vue'
+import HintText from '../ui/hint-text.vue'
 
 const ctx = getEditorContext()
 const wrappers: VueWrapper[] = []
@@ -37,6 +42,67 @@ afterEach(() => {
 })
 
 describe('designer form controls', () => {
+  it('places stacked binding actions above the full-width column editor', async () => {
+    const store = ctx.store()
+    const node = store.element.add('table')
+    const field = tableElement.inspectorSections
+      ?.flatMap(function (section) {
+        return section.fields
+      })
+      .find(function (candidate) {
+        return candidate.key === 'columns'
+      })
+    if (!node || !field) {
+      throw new Error('Missing table column field')
+    }
+    const wrapper = mount(InspectorField, {
+      global: { stubs: { BindingPicker: true } },
+      props: { field, node },
+    })
+    wrappers.push(wrapper)
+
+    expect(
+      wrapper.findAll('.designer-field__actions').every(function (actions) {
+        return actions.element.closest('.field-table') !== null
+      }),
+    ).toBe(true)
+    const toolbar = wrapper.get('.inspector-field__binding')
+    expect(toolbar.get('button').text()).toBe('绑定数据字段')
+    expect(toolbar.findComponent(FieldTable).exists()).toBe(false)
+    expect(wrapper.findComponent(FieldTable).exists()).toBe(true)
+
+    await toolbar.get('button').trigger('click')
+    const picker = wrapper.getComponent({ name: 'binding-picker' })
+    expect(picker.props('mode')).toBe('collection')
+    picker.vm.$emit('apply', 'data.items')
+    await nextTick()
+    expect(node.bindings?.rows).toBe('data.items')
+    expect(toolbar.getComponent(HintText).text()).toContain('data.items')
+    expect(wrapper.findComponent({ name: 'binding-picker' }).exists()).toBe(
+      false,
+    )
+    expect(wrapper.emitted('commit')).toHaveLength(1)
+  })
+
+  it('uses section headers for border groups and keeps single-side controls compact', () => {
+    const wrapper = mount(FieldTableBorders)
+    wrappers.push(wrapper)
+    const sections = wrapper.findAllComponents(FormBlock)
+    expect(
+      sections.map(function (section) {
+        return section.props('title')
+      }),
+    ).toEqual(['外边框', '内部边框', '顶部', '底部', '左', '右'])
+    expect(wrapper.findAll('.field-borders__label')).toHaveLength(19)
+
+    const single = mount(FieldTableBorders, {
+      props: { sideMode: 'headerBottom' },
+    })
+    wrappers.push(single)
+    expect(single.findComponent(FormBlock).exists()).toBe(false)
+    expect(single.findAll('.field-borders__row')).toHaveLength(3)
+  })
+
   it.each(['string', 'textarea'] as const)(
     'previews %s edits and commits one undoable change on blur',
     async (type) => {

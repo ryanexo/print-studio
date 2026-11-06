@@ -5,6 +5,7 @@
  */
 
 import { formatValue } from '@/core/data-context'
+import { DesignerException } from '@/core/errors'
 import { round } from '@/core/units'
 import { trans } from '@/locales/runtime'
 
@@ -16,9 +17,11 @@ import type {
   TableProps,
 } from './table-style'
 
+import { resolveTableMerges } from './table-merges'
 import {
   resolveHeaderHeightMm,
   resolveRowHeightMm,
+  resolveTableBorderHeightMm,
 } from './table-style'
 
 /* ------------------------------------------------------------------ */
@@ -90,8 +93,7 @@ export function mergeKey(row: number, col: number): string {
 }
 
 /**
- * 合并地图：静态手动合并（props.merges）+ 动态按值合并（列开启 mergeSame 时，
- * 相邻行同值纵向合并；空值不参与合并）。动态合并跳过静态合并已覆盖的区域。
+ * 合并地图由统一规则求值结果生成。
  */
 export function computeMergeMap(
   columns: TableColumn[],
@@ -100,76 +102,17 @@ export function computeMergeMap(
 ): TableMergeMap {
   const spans = new Map<string, TableMergeSpan>()
   const covered = new Set<string>()
-  const colCount = Math.max(1, columns.length)
-  const rowCount = rows.length
-
-  function addSpan(
-    row: number,
-    col: number,
-    colspan: number,
-    rowspan: number,
-  ): void {
-    const colSpan = Math.max(1, Math.trunc(colspan))
-    const rowSpan = Math.max(1, Math.trunc(rowspan))
-    if (row < 0 || col < 0 || row >= rowCount || col >= colCount) {
-      return
-    }
-    const endCol = Math.min(colCount, col + colSpan)
-    const endRow = Math.min(rowCount, row + rowSpan)
-    if (endCol - col <= 1 && endRow - row <= 1) {
-      return
-    }
-    spans.set(mergeKey(row, col), {
-      colspan: endCol - col,
-      rowspan: endRow - row,
-    })
-    for (let r = row; r < endRow; r++) {
-      for (let c = col; c < endCol; c++) {
-        if (r !== row || c !== col) {
-          covered.add(mergeKey(r, c))
+  const resolved = resolveTableMerges({ columns, merges, rows } as TableProps)
+  for (const merge of resolved) {
+    spans.set(mergeKey(merge.row, merge.col), { colspan: merge.colspan, rowspan: merge.rowspan })
+    for (let row = merge.row; row < merge.row + merge.rowspan; row++) {
+      for (let col = merge.col; col < merge.col + merge.colspan; col++) {
+        if (row !== merge.row || col !== merge.col) {
+          covered.add(mergeKey(row, col))
         }
       }
     }
   }
-
-  for (const merge of Array.isArray(merges) ? merges : []) {
-    addSpan(merge.row, merge.col, merge.colspan, merge.rowspan)
-  }
-
-  columns.forEach(function (column, col) {
-    if (!column.mergeSame || col >= colCount) {
-      return
-    }
-    let runStart = 0
-    const closeRun = function (startRow: number, endExclusive: number): void {
-      const length = endExclusive - startRow
-      if (length <= 1) {
-        return
-      }
-      // 静态合并覆盖的行不参与动态合并
-      for (let r = startRow; r < endExclusive; r++) {
-        if (covered.has(mergeKey(r, col))) {
-          return
-        }
-      }
-      addSpan(startRow, col, 1, length)
-    }
-    for (let row = 1; row < rowCount; row++) {
-      const previous = rows[row - 1][col] ?? ''
-      const current = rows[row][col] ?? ''
-      const mergeable =
-        previous !== '' &&
-        current !== '' &&
-        previous === current &&
-        !covered.has(mergeKey(row, col)) &&
-        !covered.has(mergeKey(row - 1, col))
-      if (!mergeable) {
-        closeRun(runStart, row)
-        runStart = row
-      }
-    }
-    closeRun(runStart, rowCount)
-  })
 
   return { covered, spans }
 }
@@ -330,21 +273,28 @@ export function buildTableLayout(
   const headerHeightMm = showHeader ? resolveHeaderHeightMm(props) : 0
   const summaryHeightMm = showSummary ? resolveRowHeightMm(props) : 0
   const rowHeightMm = resolveRowHeightMm(props)
+  const headerRows = props.headerRows?.length ? props.headerRows : [columns.map(function (column) {
+    return column.title
+  })]
+  const headerCount = showHeader ? headerRows.length : 0
 
   // 数据行高：auto 按自然行高；fixed 压缩行高填满定界框（旧版观感）
   const bodyHeightMm =
     props.heightMode === 'auto'
       ? rows.length * rowHeightMm
-      : Math.max(0, options.elementHeightMm - headerHeightMm - summaryHeightMm)
+      : Math.max(
+          0,
+          options.elementHeightMm - headerHeightMm - summaryHeightMm - resolveTableBorderHeightMm(props),
+        )
   const bodyRowHeightMm =
     rows.length > 0 ? bodyHeightMm / rows.length : bodyHeightMm
 
   const rowKinds: TableRowKind[] = []
   const rowHeights: number[] = []
   const sourceIndexes: number[] = []
-  if (showHeader) {
+  for (let headerIndex = 0; headerIndex < headerCount; headerIndex++) {
     rowKinds.push('header')
-    rowHeights.push(headerHeightMm)
+    rowHeights.push(headerHeightMm / headerCount)
     sourceIndexes.push(-1)
   }
   if (summaryTop) {
@@ -355,7 +305,7 @@ export function buildTableLayout(
   rows.forEach(function (_, index) {
     rowKinds.push('body')
     rowHeights.push(Math.max(0.5, bodyRowHeightMm))
-    sourceIndexes.push(index)
+    sourceIndexes.push(index + (props.rowOffset ?? 0))
   })
   if (summaryBottom) {
     rowKinds.push('summary')
@@ -363,7 +313,16 @@ export function buildTableLayout(
     sourceIndexes.push(-1)
   }
 
-  const mergeMap = computeMergeMap(columns, rows, props.merges)
+  const mergeMap = computeMergeMap(
+    columns.map(function (column) { return { ...column, mergeSame: false } }),
+    rows,
+    resolveTableMerges({ ...props, rows }),
+  )
+  const headerMap = computeMergeMap(
+    columns.map(function (column) { return { ...column, mergeSame: false } }),
+    headerRows,
+    props.headerMerges,
+  )
   // 汇总值：分页块携带派生值（末页全量合计 / 每页小计），否则按当前行集求值
   const summaryValues = showSummary
     ? props.summary?.values ?? resolveSummaryValues(props, rows)
@@ -375,19 +334,25 @@ export function buildTableLayout(
     const cells: TableLayoutCell[] = []
     for (let col = 0; col < colCount; col++) {
       const column = columns[col]
-      const span = kind === 'body' ? mergeMap.spans.get(mergeKey(row - (showHeader ? 1 : 0) - (summaryTop ? 1 : 0), col)) : undefined
-      const bodyIndex = row - (showHeader ? 1 : 0) - (summaryTop ? 1 : 0)
+      const bodyIndex = row - headerCount - (summaryTop ? 1 : 0)
+      let span: TableMergeSpan | undefined
+      if (kind === 'body') {
+        span = mergeMap.spans.get(mergeKey(bodyIndex, col))
+      } else if (kind === 'header') {
+        span = headerMap.spans.get(mergeKey(row, col))
+      }
       const rowSpan = span?.rowspan ?? 1
       const colSpan = span?.colspan ?? 1
       const rowEnd = row + rowSpan - 1
       const colEnd = col + colSpan - 1
-      const isCovered = kind === 'body' && mergeMap.covered.has(mergeKey(bodyIndex, col))
+      const isCovered = (kind === 'body' && mergeMap.covered.has(mergeKey(bodyIndex, col))) ||
+        (kind === 'header' && headerMap.covered.has(mergeKey(row, col)))
       if (isCovered) {
         continue
       }
       let text: string
       if (kind === 'header') {
-        text = column.title ?? ''
+        text = headerRows[row]?.[col] ?? ''
       } else if (kind === 'summary') {
         text = summaryValues[col] ?? ''
       } else {
@@ -447,7 +412,7 @@ function resolveCellEdges(
   let top: null | TableBorderStyle
   if (row === 0) {
     top = edgeStyle(borders.top ?? outer)
-  } else if (rowKinds[row - 1] === 'header') {
+  } else if (rowKinds[row - 1] === 'header' && rowKinds[row] !== 'header') {
     top = edgeStyle(headerBottom ?? hLine(props))
   } else {
     top = hLine(props)
@@ -455,7 +420,7 @@ function resolveCellEdges(
   let bottom: null | TableBorderStyle
   if (rowEnd === rowCount - 1) {
     bottom = edgeStyle(borders.bottom ?? outer)
-  } else if (bottomRow === 'header') {
+  } else if (bottomRow === 'header' && rowKinds[rowEnd + 1] !== 'header') {
     bottom = edgeStyle(headerBottom ?? hLine(props))
   } else {
     bottom = hLine(props)
@@ -478,6 +443,7 @@ export interface TableChunk {
   rows: string[][]
   showHeader: boolean
   showSummary: boolean
+  startRow: number
 }
 
 function blankRows(count: number, colCount: number): string[][] {
@@ -496,6 +462,7 @@ function blankRows(count: number, colCount: number): string[][] {
 export function splitTableChunks(
   props: TableProps,
   availableHeightMm: number,
+  continuationHeightMm = availableHeightMm,
 ): null | TableChunk[] {
   if (props.heightMode !== 'auto' || props.pagination?.crossPage === false) {
     return null
@@ -506,23 +473,18 @@ export function splitTableChunks(
   const rowHeightMm = resolveRowHeightMm(props)
   const headerHeightMm = resolveHeaderHeightMm(props)
   const summaryHeightMm = summaryEnabled ? rowHeightMm : 0
+  const borderHeightMm = resolveTableBorderHeightMm(props)
   const configuredRows = Math.max(0, Math.trunc(props.pagination?.rowsPerPage ?? 0))
-  const capacity =
-    configuredRows > 0
-      ? configuredRows
-      : Math.max(
-          1,
-          Math.floor((availableHeightMm - headerHeightMm - summaryHeightMm) / rowHeightMm),
-        )
-
   const buildChunk = function (
     slice: string[][],
     isFirst: boolean,
     isLast: boolean,
+    startRow: number,
+    capacity: number,
   ): TableChunk {
     const fill =
       configuredRows > 0 && props.pagination?.fillEmptyRows === true
-        ? configuredRows - slice.length
+        ? capacity - slice.length
         : 0
     const padded = fill > 0
       ? [...slice, ...blankRows(fill, columns.length)]
@@ -535,31 +497,58 @@ export function splitTableChunks(
     const chunkHeaderHeightMm = showHeader ? headerHeightMm : 0
     return {
       heightMm: round(
-        chunkHeaderHeightMm + padded.length * rowHeightMm + (showSummary ? summaryHeightMm : 0),
+        chunkHeaderHeightMm + padded.length * rowHeightMm + (showSummary ? summaryHeightMm : 0) + borderHeightMm,
         3,
       ),
       rows: padded,
       showHeader,
       showSummary,
+      startRow,
     }
-  }
-
-  if (rows.length <= capacity) {
-    const fill =
-      configuredRows > 0 && props.pagination?.fillEmptyRows === true
-        ? capacity - rows.length
-        : 0
-    if (fill <= 0) {
-      return null
-    }
-    return [buildChunk(rows, true, true)]
   }
 
   const chunks: TableChunk[] = []
-  for (let start = 0; start < rows.length; start += capacity) {
-    chunks.push(
-      buildChunk(rows.slice(start, start + capacity), start === 0, start + capacity >= rows.length),
-    )
+  let start = 0
+  do {
+    const isFirst = chunks.length === 0
+    const height = isFirst ? availableHeightMm : continuationHeightMm
+    const firstDataChunk = start === 0
+    const showHeader = props.headerVisible !== false && (firstDataChunk || props.pagination?.repeatHeader !== false)
+    const reserved = (showHeader ? headerHeightMm : 0) + borderHeightMm
+    const reserveSummary = summaryEnabled && (props.summary.scope === 'eachPage' ||
+      (rows.length - start) * rowHeightMm + reserved + summaryHeightMm <= height)
+    const heightCapacity = Math.floor((height - reserved - (reserveSummary ? summaryHeightMm : 0) + 0.000001) / rowHeightMm)
+    if (heightCapacity < 1 && rows.length > start) {
+      if (isFirst && continuationHeightMm > availableHeightMm) {
+        chunks.push({ heightMm: 0, rows: [], showHeader: false, showSummary: false, startRow: 0 })
+        continue
+      }
+      throw new DesignerException(trans('elements.tableElement.pageTooSmall'))
+    }
+    let capacity = Math.max(0, configuredRows > 0 ? Math.min(configuredRows, heightCapacity) : heightCapacity)
+    if (summaryEnabled && props.summary.scope === 'lastPage' && rows.length - start <= capacity &&
+        !reserveSummary && capacity > 1) {
+      capacity = Math.min(capacity - 1, rows.length - start - 1)
+    }
+    const end = Math.min(rows.length, start + capacity)
+    const isLast = end >= rows.length && (!summaryEnabled || props.summary.scope === 'eachPage' ||
+      (end - start) * rowHeightMm + reserved + summaryHeightMm <= height + 0.000001)
+    const chunk = buildChunk(rows.slice(start, end), firstDataChunk, isLast, start, capacity)
+    if (chunk.heightMm > height + 0.001) {
+      throw new DesignerException(trans('elements.tableElement.pageTooSmall'))
+    }
+    chunks.push(chunk)
+    start = end
+    if (start >= rows.length && !isLast) {
+      const summaryChunk = buildChunk([], false, true, start, 0)
+      if (summaryChunk.heightMm > continuationHeightMm + 0.001) {
+        throw new DesignerException(trans('elements.tableElement.pageTooSmall'))
+      }
+      chunks.push(summaryChunk)
+    }
+  } while (start < rows.length)
+  if (chunks.length === 1 && chunks[0].rows.length === rows.length) {
+    return null
   }
   return chunks
 }

@@ -4,6 +4,8 @@ import { computed, ref, watch } from 'vue'
 import type {
   TableCellMerge,
   TableColumn,
+  TableMergeRule,
+  TableProps,
   TableSummary,
 } from '@/elements/shared/table-style'
 
@@ -13,18 +15,25 @@ import { useEditorContext } from '@/designer/context/editor-context'
 import { useInspectorLayout } from '@/designer/context/inspector-layout'
 import HintText from '@/designer/ui/hint-text.vue'
 import Icon from '@/designer/ui/icon.vue'
+import { reindexTableColumns } from '@/elements/shared/table-structure'
+import { normalizeTableMergeRules, normalizeTableProps } from '@/elements/shared/table-style'
 import { trans } from '@/locales/runtime'
 
 import BindingPicker from '../binding/binding-picker.vue'
 import DesignerField from '../forms/designer-field.vue'
 import FieldColor from './field-color.vue'
+import FieldTableMergeRules from './field-table-merge-rules.vue'
 
 const props = defineProps<{
   /** 节点数据绑定：bindings.rows 为行数据数组路径，列绑定字段相对其解析 */
   bindings?: Record<string, string>
+  columnIndex?: number
+  embedded?: boolean
+  expanded?: boolean
+  showMergeRules?: boolean
   /** 只读输入，编辑副本经 update:propsObject 提交 */
   propsObject: Record<string, unknown>
-  tableMode: 'columns' | 'rows' | 'summary'
+  tableMode: 'columns' | 'headers' | 'rows' | 'summary'
 }>()
 
 const emit = defineEmits<{
@@ -44,6 +53,8 @@ const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
 const columns = ref<TableColumn[]>([])
 const rows = ref<string[][]>([])
 const merges = ref<TableCellMerge[]>([])
+const mergeRules = ref<TableMergeRule[]>([])
+const columnPatch = ref<Record<string, unknown>>({})
 const summary = ref<TableSummary>({
   columns: {},
   enabled: false,
@@ -52,6 +63,8 @@ const summary = ref<TableSummary>({
 })
 
 function syncFromProps(): void {
+  columnPatch.value = {}
+  mergeRules.value = normalizeTableMergeRules(props.propsObject.mergeRules)
   columns.value = ((props.propsObject.columns as TableColumn[] | undefined) ?? []).map(
     function (column) {
       return { ...column }
@@ -95,7 +108,9 @@ watch(
 function commit(): void {
   emit('update:propsObject', {
     ...props.propsObject,
+    ...columnPatch.value,
     columns: columns.value,
+    mergeRules: mergeRules.value,
     merges: merges.value,
     rows: rows.value,
     summary: summary.value,
@@ -114,6 +129,9 @@ const sheetGridColumns = computed(function () {
 
 /** 行数据绑定的数组路径（如 data.items）；未绑定时列不可从数据源选取 */
 const rowsBinding = computed(function () {
+  if (props.tableMode === 'headers') {
+    return undefined
+  }
   return props.bindings?.rows
 })
 
@@ -189,41 +207,19 @@ function ensureColumnFormat(
 }
 
 function addColumn(): void {
-  columns.value.push({
+  applyColumnOrder([...columns.value.map(function (_, index) { return index }), -1], {
     align: 'left',
     title: trans('designer.fieldTable.defaultColumnTitle', {
       columnNumber: columns.value.length + 1,
     }),
     width: 1,
   })
-  for (const row of rows.value) {
-    row.push('')
-  }
 }
 
 function removeColumnAt(index: number): void {
-  columns.value.splice(index, 1)
-  for (const row of rows.value) {
-    row.splice(index, 1)
-  }
-  // 锚点在被删列的合并整段移除，跨越被删列的收缩一格，其余按列平移；
-  // 收缩后退化成单格（无跨度）的合并一并清理
-  merges.value = merges.value
-    .filter(function (merge) {
-      return merge.col !== index
-    })
-    .map(function (merge) {
-      if (merge.col > index) {
-        return { ...merge, col: merge.col - 1 }
-      }
-      if (merge.col + merge.colspan > index) {
-        return { ...merge, colspan: merge.colspan - 1 }
-      }
-      return merge
-    })
-    .filter(function (merge) {
-      return merge.colspan > 1 || merge.rowspan > 1
-    })
+  applyColumnOrder(columns.value.map(function (_, columnIndex) { return columnIndex }).filter(function (columnIndex) {
+    return columnIndex !== index
+  }))
   if (expandedColumnIndex.value === index) {
     expandedColumnIndex.value = null
   }
@@ -243,24 +239,33 @@ function moveColumn(from: number, to: number): void {
   ) {
     return
   }
-  const [moved] = columns.value.splice(from, 1)
-  columns.value.splice(to, 0, moved)
-  for (const row of rows.value) {
-    const [cell] = row.splice(from, 1)
-    row.splice(to, 0, cell)
+  const order = columns.value.map(function (_, index) { return index })
+  const [movedIndex] = order.splice(from, 1)
+  order.splice(to, 0, movedIndex)
+  applyColumnOrder(order)
+}
+
+function applyColumnOrder(order: number[], insertedColumn?: TableColumn): void {
+  const source = normalizeTableProps({
+    ...props.propsObject,
+    ...columnPatch.value,
+    columns: columns.value,
+    rows: rows.value,
+    merges: merges.value,
+    mergeRules: mergeRules.value,
+    summary: summary.value,
+  }) as unknown as TableProps
+  const result = reindexTableColumns(source, order, insertedColumn)
+  if (!result) {
+    store.ui.toast(trans('designer.tableStructure.mergeProtected'))
+    return
   }
-  // 移动列上的合并锚点跟随平移，中间列的合并随之让位
-  const low = Math.min(from, to)
-  const high = Math.max(from, to)
-  merges.value = merges.value.map(function (merge) {
-    let col = merge.col
-    if (col === from) {
-      col = to
-    } else if (col >= low && col <= high) {
-      col = from < to ? col - 1 : col + 1
-    }
-    return { ...merge, col }
-  })
+  columnPatch.value = { ...result }
+  columns.value = result.columns
+  rows.value = result.rows
+  merges.value = result.merges ?? []
+  mergeRules.value = result.mergeRules ?? []
+  summary.value = result.summary
 }
 
 function onColumnDragStart(index: number): void {
@@ -615,11 +620,12 @@ function setSummaryText(index: number, text: string): void {
     <!-- ============================== 列定义 ============================== -->
     <template v-if="tableMode === 'columns'">
       <hint-text
-        v-if="!rowsBinding"
+        v-if="!rowsBinding && !embedded"
         :text="trans('designer.fieldTable.bindRowsFirstTitle')"
       />
       <div
         v-for="(column, index) in columns"
+        v-show="columnIndex === undefined || columnIndex === index"
         :key="index"
         class="field-table__entry field-table__entry--sortable"
         :class="{
@@ -628,20 +634,22 @@ function setSummaryText(index: number, text: string): void {
             dragOverColumnIndex === index && dragColumnIndex !== index,
           'field-table__entry--dragging': dragColumnIndex === index,
         }"
-        draggable="true"
+        :draggable="!embedded"
         @dragstart="onColumnDragStart(index)"
         @dragover="onColumnDragOver($event, index)"
         @drop="onColumnDrop(index)"
         @dragend="onColumnDragEnd"
       >
         <span
+          v-if="!embedded"
           class="field-table__grip"
           :title="trans('designer.fieldTable.dragColumnTitle')"
         >
           <icon name="drag" class="h-3.5 w-3.5" />
         </span>
-        <div class="field-table__entry-head">
+        <div v-if="!embedded" class="field-table__entry-head">
           <designer-field
+            v-if="!embedded"
             :label="trans('designer.fieldTable.columnTitleLabel')"
             class="min-w-0 flex-1"
           >
@@ -652,6 +660,7 @@ function setSummaryText(index: number, text: string): void {
             />
           </designer-field>
           <t-button
+            v-if="!embedded"
             variant="text"
             shape="square"
             :title="
@@ -673,6 +682,7 @@ function setSummaryText(index: number, text: string): void {
             />
           </t-button>
           <t-button
+            v-if="!embedded"
             variant="text"
             theme="danger"
             shape="square"
@@ -739,7 +749,7 @@ function setSummaryText(index: number, text: string): void {
           </designer-field>
         </div>
         <!-- 高级设置：对齐 / 字体 / 颜色 / 格式化 / 空值 / 动态合并 / 宽度钳制 -->
-        <div v-if="expandedColumnIndex === index" class="field-table__advanced">
+        <div v-if="expanded || expandedColumnIndex === index" class="field-table__advanced">
           <designer-field :label="trans('designer.fieldTable.alignTitle')">
             <t-select
               v-model="column.align"
@@ -933,19 +943,26 @@ function setSummaryText(index: number, text: string): void {
           </designer-field>
         </div>
       </div>
-      <t-button block variant="outline" @click="addNewColumn">
+      <t-button v-if="!embedded" block variant="outline" @click="addNewColumn">
         {{ trans('designer.fieldTable.addColumnButton') }}
       </t-button>
+      <field-table-merge-rules
+        v-if="!embedded || showMergeRules"
+        :props-object="propsObject"
+        :bindings="bindings"
+        @update:props-object="emit('update:propsObject', $event)"
+        @commit="emit('commit')"
+      />
     </template>
 
     <!-- ============================== 默认数据 ============================== -->
-    <template v-else-if="tableMode === 'rows'">
+    <template v-else-if="tableMode === 'rows' || tableMode === 'headers'">
       <hint-text
         v-if="rowsBinding"
         :text="trans('designer.fieldTable.boundRowsHint')"
       />
       <!-- 合并工具条：作用于设计时数据行 -->
-      <div v-if="layout === 'wide'" class="field-table__merge-bar">
+      <div class="field-table__merge-bar">
         <t-button
           variant="outline"
           size="small"
@@ -1000,7 +1017,7 @@ function setSummaryText(index: number, text: string): void {
             :key="colIndex"
             :label="column.title"
           >
-            <t-input v-model="row[colIndex]" @blur="commit" />
+            <t-input v-model="row[colIndex]" :title="mergedCellTitle(rowIndex, colIndex)" @focus="selectCell(rowIndex, colIndex)" @blur="commit" />
           </designer-field>
         </div>
       </template>

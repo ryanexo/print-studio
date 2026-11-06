@@ -156,9 +156,12 @@ watch(node, function (value) {
     <div v-if="node" class="flex min-h-0 flex-1 flex-col">
       <!-- 无 tab 声明：名称 / 变换 / 区块平铺，维持紧凑布局 -->
       <template v-if="tabGroups.length === 0">
-        <div class="shrink-0 px-3 pb-2 pt-2">
+        <form-block
+          class="shrink-0"
+          :title="trans('designer.elementDialog.nameSection')"
+        >
           <designer-form v-model="nameValues" :schema="nameSchema" />
-        </div>
+        </form-block>
 
         <form-block
           class="shrink-0"
@@ -208,9 +211,9 @@ watch(node, function (value) {
           :label="trans('designer.elementDialog.basicTab')"
         >
           <div class="h-full overflow-y-auto">
-            <div class="px-3 pb-2 pt-2">
+            <form-block :title="trans('designer.elementDialog.nameSection')">
               <designer-form v-model="nameValues" :schema="nameSchema" />
-            </div>
+            </form-block>
             <form-block
               :title="trans('designer.elementDialog.transformSection')"
             >
@@ -248,7 +251,10 @@ watch(node, function (value) {
           :label="group.name"
         >
           <div class="h-full overflow-y-auto px-3 pb-3 pt-2">
-            <template v-for="section in group.sections" :key="section.title">
+            <template v-for="(section, sectionIndex) in group.sections" :key="section.title">
+              <div v-if="group.sections.length > 1 && sectionIndex > 0" class="mb-3 mt-4 border-t border-edge pt-3 text-[12px] font-medium text-ink">
+                {{ section.title }}
+              </div>
               <inspector-field-panel
                 v-for="field in section.fields"
                 :key="field.key"

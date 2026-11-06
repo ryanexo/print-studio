@@ -19,18 +19,64 @@ withDefaults(
 </script>
 
 <template>
-  <div class="form-block flex min-w-0 flex-col">
-    <div
-      class="sticky top-0 z-panel-heading flex items-center justify-between border-b border-edge bg-panel px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-ink-dim"
-    >
-      <span>{{ title }}</span>
+  <div class="form-block">
+    <div class="form-block__header">
+      <span class="form-block__title" :title="title">{{ title }}</span>
       <!-- 右侧操作区（可选）：标题行内嵌的小按钮等 -->
-      <slot name="actions" />
+      <div v-if="$slots.actions" class="form-block__actions">
+        <slot name="actions" />
+      </div>
     </div>
     <hint-text v-if="hint" class="px-3 pt-1.5" :text="hint" />
     <!-- flush：纵向整栏布局并铺满剩余空间，供内部自带滚动的面板使用 -->
-    <div :class="flush ? 'flex min-h-0 flex-1 flex-col' : 'px-3 pb-2'">
+    <div
+      class="form-block__content"
+      :class="flush ? 'flex min-h-0 flex-1 flex-col' : 'px-3 py-2'"
+    >
       <slot />
     </div>
   </div>
 </template>
+
+<style scoped>
+.form-block {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  min-width: 0;
+}
+.form-block__header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-index-panel-heading);
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--color-edge-2);
+  border-bottom: 1px solid var(--color-edge);
+  background: var(--color-panel-3);
+  color: var(--color-ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+.form-block__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.form-block__content {
+  position: relative;
+  z-index: 0;
+}
+.form-block__actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+</style>

@@ -90,6 +90,7 @@ function expandPage(
         ...node,
         height: chunk.height,
         props: chunk.props,
+        y: chunk.y ?? node.y,
       }
       if (index === 0) {
         pageStatics.push(copy)
