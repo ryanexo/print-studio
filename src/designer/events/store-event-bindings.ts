@@ -48,9 +48,11 @@ export function bindStoreEvents(
     guide: store.guide,
     history: store.history,
     page: store.page,
+    panel: store.panel,
     plugin: store.plugin,
     repeatGroup: store.repeatGroup,
     selection: store.selection,
+    template: store.template,
     ui: store.ui,
     view: store.view,
     zIndex: store.zIndex,
@@ -63,9 +65,11 @@ export function bindStoreEvents(
     guide: createGuideBindings(bus),
     history: createHistoryBindings(store, bus),
     page: createPageBindings(store, bus),
+    panel: {},
     plugin: createPluginBindings(bus),
     repeatGroup: createRepeatGroupBindings(bus),
     selection: {},
+    template: createTemplateBindings(bus),
     ui: createUiBindings(store, bus),
     view: {},
     zIndex: {},
@@ -128,6 +132,12 @@ function bindStateEvents(store: EditorStore, bus: EventBus): (() => void)[] {
       () => store.selection.editingId,
       (id) => {
         bus.emit('editing:changed', { id })
+      },
+    ),
+    watch(
+      () => store.template.editingId,
+      (templateId) => {
+        bus.emit('template:edit-changed', { templateId })
       },
     ),
     watch(
@@ -218,9 +228,13 @@ function createElementBindings(
       }
     },
     align: (mode) => () => bus.emit('element:aligned', { mode }),
-    commitDraft: () => (node) => {
-      if (node) {
-        bus.emit('element:added', { node, pageId: store.page.activeId })
+    commitDraft: () => {
+      // 映射在动作前捕获：draftPageId 尚未被 commitDraft 清空（模板编辑态为容器 id）
+      const pageId = store.element.draftPageId || store.page.activeId
+      return (node) => {
+        if (node) {
+          bus.emit('element:added', { node, pageId })
+        }
       }
     },
     distribute: (axis) => () => bus.emit('element:distributed', { axis }),
@@ -354,6 +368,30 @@ function createRepeatGroupBindings(
       }),
     update: (id, patch) => () =>
       bus.emit('repeat-group:updated', { id, patch: patch ?? {} }),
+  }
+}
+
+function createTemplateBindings(
+  bus: EventBus,
+): ActionEventBindings<EditorStore['template']> {
+  return {
+    applyToPages: (pageIds, templateId) => () =>
+      bus.emit('template:applied', { pageIds: [...pageIds], templateId }),
+    create: () => (template) => {
+      if (template) {
+        bus.emit('template:added', { template })
+      }
+    },
+    createFromPage: () => (template) => {
+      if (template) {
+        bus.emit('template:added', { template })
+      }
+    },
+    remove: (id) => () => bus.emit('template:removed', { id }),
+    rename: (id, name) => () =>
+      bus.emit('template:updated', { id, patch: { name } }),
+    update: (id, patch) => () =>
+      bus.emit('template:updated', { id, patch: patch ?? {} }),
   }
 }
 

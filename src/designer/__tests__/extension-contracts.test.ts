@@ -221,7 +221,10 @@ describe('inspector extension contracts', () => {
 
   it('uses the registered table control for synchronized column and row editing', async () => {
     const node = addNode('table')
-    const field = tableElement.inspectorSections[0].fields[0]
+    // 面板重构后列定义字段位于"列定义"分组，按键名定位避免依赖分组顺序
+    const field = tableElement.inspectorSections
+      .flatMap((section) => section.fields)
+      .find((item) => item.key === 'columns') as InspectorField
     const originalColumns = (node.props.columns as unknown[]).length
     const originalRows = structuredClone(
       JSON.parse(JSON.stringify(node.props.rows)),

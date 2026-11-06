@@ -94,6 +94,54 @@ const displayElements = computed<ElementNode[]>(function () {
   })
 })
 
+/** 模板编辑画布自身不再叠加模板内容（画布渲染的就是模板） */
+const isTemplateEditing = computed(function () {
+  return store.template.editingId !== null
+})
+
+/**
+ * 模板垫层：页面引用的模板元素实时渲染在页面元素下方（InDesign 主页语义），
+ * pointer-events 关闭故不可选中；数据预览开启时与页面元素同管线解析绑定。
+ */
+const templateUnderlay = computed<ElementNode[]>(function () {
+  if (isTemplateEditing.value) {
+    return []
+  }
+  const template = store.template.resolveFor(props.page)
+  if (!template || template.page.elements.length === 0) {
+    return []
+  }
+  if (!store.view.settings.previewWithData) {
+    return template.page.elements
+  }
+  const input = buildSampleInput(store.document.data)
+  const context = createDataContext(input)
+  const warnings = new WarningCollector()
+  return template.page.elements.map(function (node) {
+    return resolveElementNode(node, context, warnings)
+  })
+})
+
+/** 页面有效背景：模板指定背景实时生效；模板编辑画布显示自身（模板）背景 */
+const surfaceBackground = computed(function () {
+  if (isTemplateEditing.value) {
+    return (
+      store.template.editingTemplate?.background ??
+      props.page.background ??
+      '#ffffff'
+    )
+  }
+  return store.template.effectiveBackground(props.page) || '#ffffff'
+})
+
+/** 激活高亮：模板容器在编辑态视为激活，文档页面沿用 activeId */
+const isActivePage = computed(function () {
+  if (store.template.isContainer(props.page.id)) {
+    return store.template.editingId === props.page.id
+  }
+  return store.page.activeId === props.page.id
+})
+
 const draftHere = computed<ElementNode | null>(function () {
   return store.element.draftPageId === props.page.id
     ? store.element.draftElement
@@ -124,7 +172,10 @@ function onSurfacePointerDown(event: PointerEvent): void {
   if (event.button === 1 || store.view.spacePanning) {
     return
   }
-  store.page.setActive(props.page.id)
+  // 模板容器不参与文档页面激活（其激活态即模板编辑态本身）
+  if (!store.template.isContainer(props.page.id)) {
+    store.page.setActive(props.page.id)
+  }
   store.ui.closeContextMenu()
   if (event.button !== 0) {
     return
@@ -165,6 +216,13 @@ function pagePointFromEvent(event: PointerEvent): Point {
 }
 
 function onSurfaceContextMenu(event: MouseEvent): void {
+  if (store.template.isContainer(props.page.id)) {
+    // 模板编辑画布：仅编辑类条目（页面设置 / 复制 / 删除不适用）
+    store.ui.openContextMenu(event.clientX, event.clientY, [
+      ...commandMenuItems(commands, ['edit.paste', 'edit.selectAll'], execute),
+    ])
+    return
+  }
   store.page.setActive(props.page.id)
   store.ui.openContextMenu(event.clientX, event.clientY, [
     ...commandMenuItems(commands, ['edit.paste', 'edit.selectAll'], execute),
@@ -173,6 +231,7 @@ function onSurfaceContextMenu(event: MouseEvent): void {
       commands,
       [
         { args: [props.page.id], id: 'file.pageSetup' },
+        { args: [props.page.id], id: 'page.applyTemplate' },
         { args: [props.page.id], id: 'page.copy' },
         { args: [props.page.id], id: 'page.remove' },
       ],
@@ -215,7 +274,7 @@ async function onFileDrop(event: DragEvent): Promise<void> {
     >
       <span
         class="cursor-default"
-        :class="{ 'text-accent': store.page.activeId === page.id }"
+        :class="{ 'text-accent': isActivePage }"
         @dblclick.stop="execute('file.pageSetup', page.id)"
       >
         {{
@@ -226,6 +285,9 @@ async function onFileDrop(event: DragEvent): Promise<void> {
           })
         }}
       </span>
+      <span v-if="isTemplateEditing" class="text-accent">
+        {{ trans('designer.pageView.templateEditingBadge') }}
+      </span>
       <span
         class="opacity-0 transition-opacity group-hover/page:opacity-100"
       ></span>
@@ -234,9 +296,9 @@ async function onFileDrop(event: DragEvent): Promise<void> {
     <div
       class="page-surface absolute inset-0 isolate overflow-hidden shadow-[0_2px_18px_rgba(0,0,0,0.45)]"
       :class="{
-        'outline outline-1 outline-accent': store.page.activeId === page.id,
+        'outline outline-1 outline-accent': isActivePage,
       }"
-      :style="{ background: page.background || '#ffffff' }"
+      :style="{ background: surfaceBackground }"
       @pointerdown="onSurfacePointerDown"
       @contextmenu.prevent="onSurfaceContextMenu"
       @dragover.prevent
@@ -247,6 +309,21 @@ async function onFileDrop(event: DragEvent): Promise<void> {
         class="pointer-events-none absolute inset-0"
         :style="gridStyle"
       ></div>
+
+      <!-- 模板垫层：实时引用的模板元素，渲染在页面元素下方且不可交互 -->
+      <div
+        v-if="templateUnderlay.length > 0"
+        class="pointer-events-none absolute inset-0 isolate"
+      >
+        <element-renderer
+          v-for="(node, index) in templateUnderlay"
+          :key="`template-${node.id}`"
+          :node="node"
+          :index="index"
+          :page="page"
+          :px-per-mm="pxPerMm"
+        />
+      </div>
 
       <div class="absolute inset-0 isolate z-canvas-content">
         <element-renderer

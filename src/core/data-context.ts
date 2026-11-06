@@ -153,6 +153,22 @@ function resolveDigits(raw: string | undefined, fallback: number): number {
 }
 
 /**
+ * 按名称应用格式化器（number / thousand / currency / date / upper / lower）。
+ * 供表格列格式化等无法走内嵌表达式的场景复用；未知格式化器原样返回字符串。
+ */
+export function formatValue(
+  value: unknown,
+  formatter: string,
+  args: string[] = [],
+): string {
+  const fn = FORMATTERS[formatter]
+  if (!fn) {
+    return String(value ?? '')
+  }
+  return fn(value, args)
+}
+
+/**
  * 绑定值 → Date。date-only（yyyy-MM-dd）与无时区日期时间按**本地时区**解析：
  * ECMAScript 会把 ISO date-only 当 UTC，再取本地 get*() 时 UTC 以西时区日期倒退一天。
  * 另支持毫秒时间戳（number）与带时区后缀的原生解析。
@@ -428,8 +444,18 @@ function resolveElementNodeInner(
   const props = resolved?.props ?? node.props
   const skipKeys = resolved?.skipKeys ?? new Set<string>()
   const resolvedProps = walkProps(props, context, warnings, skipKeys)
-  return {
+  const resolvedNode: ElementNode = {
     ...node,
     props: isPlainObject(resolvedProps) ? resolvedProps : { ...props },
   }
+  // 绑定求值会改变内容量（如表格行由数据源生成），
+  // 声明 measureSize 的元素在此按解析后的内容修正节点尺寸，
+  // 保证渲染盒与真实内容一致（单页放得下时不被定界框裁剪）
+  const size = elementRegistry
+    .get(node.type)
+    ?.measureSize?.({ node: resolvedNode, props: resolvedNode.props })
+  if (!size) {
+    return resolvedNode
+  }
+  return { ...resolvedNode, ...size }
 }

@@ -530,6 +530,21 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         return trans('designer.builtins.deletePageTitle')
       },
     },
+    {
+      group: 'page',
+      icon: 'template',
+      id: 'page.applyTemplate',
+      order: 4,
+      run: (ctx_, ...args) => {
+        const editor = ctx_.store()
+        // 预设目标页：显式传入或当前活动页（对话框据此填起止页）
+        const pageId = (args[0] as string | undefined) ?? editor.page.activeId
+        ctx_.store().ui.openDialog('apply-template', pageId)
+      },
+      get title() {
+        return trans('designer.builtins.applyTemplateTitle')
+      },
+    },
 
     /* ---------------- 数据 ---------------- */
     {

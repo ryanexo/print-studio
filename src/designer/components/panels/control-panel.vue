@@ -13,6 +13,7 @@ import FormBlock from '../../ui/form-block.vue'
 import HintText from '../../ui/hint-text.vue'
 import IconButton from '../../ui/icon-button.vue'
 import Icon from '../../ui/icon.vue'
+import PanelFrame from '../../ui/panel-frame.vue'
 import DesignerForm from '../forms/designer-form.vue'
 import InspectorFieldPanel from './inspector-field.vue'
 import { transformFieldsFor } from './transform-fields'
@@ -75,223 +76,236 @@ watch(
 </script>
 
 <template>
-  <aside
-    class="flex w-full shrink-0 flex-col overflow-y-auto border-l border-edge bg-panel"
+  <panel-frame
+    panel-id="control"
+    :title="trans('designer.controlPanel.panelTitle')"
   >
-    <!-- 未选中：文档信息 -->
-    <template v-if="!firstSelected">
-      <form-block :title="trans('designer.controlPanel.documentSection')">
-        <designer-form v-model="nameValues" :schema="nameSchema" />
-        <div class="flex items-center gap-2 py-0.5 text-[11px]">
-          <label class="w-[68px] shrink-0 text-right text-ink-dim">
-            {{ trans('designer.controlPanel.pagesLabel') }}
-          </label>
-          <span>
-            {{
-              trans('designer.controlPanel.pageCount', {
-                count: store.document.data.pages.length,
-              })
-            }}
-          </span>
-        </div>
-        <div class="flex items-center gap-2 py-0.5 text-[11px]">
-          <label class="w-[68px] shrink-0 text-right text-ink-dim">
-            {{ trans('designer.controlPanel.currentPageLabel') }}
-          </label>
-          <span>
-            {{
-              trans('designer.controlPanel.pageSummary', {
-                height: round(store.page.active?.height ?? 0),
-                pageName: store.page.active?.name ?? '',
-                width: round(store.page.active?.width ?? 0),
-              })
-            }}
-          </span>
-        </div>
-      </form-block>
-      <form-block :title="trans('designer.controlPanel.hintsSection')">
-        <div class="flex flex-col gap-1 pt-1">
-          <hint-text size="md">
-            {{ trans('designer.controlPanel.drawElementHint') }}
-          </hint-text>
-          <hint-text size="md">
-            {{ trans('designer.controlPanel.panAndZoomHint') }}
-          </hint-text>
-          <hint-text size="md">
-            {{ trans('designer.controlPanel.guidesHint') }}
-          </hint-text>
-          <hint-text size="md">
-            {{ trans('designer.controlPanel.elementPropertiesHint') }}
-          </hint-text>
-        </div>
-      </form-block>
-    </template>
-
-    <!-- 多选 -->
-    <template v-else-if="store.selection.nodes.length > 1">
-      <!-- 选中集恰好构成循环区块：优先显示区块管理 -->
-      <template v-if="store.repeatGroup.selected">
-        <form-block :title="trans('designer.controlPanel.repeatGroupSection')">
-          <div
-            class="mb-1.5 rounded-sm bg-accent/10 px-2 py-1.5 text-[11px] leading-5 text-accent/90"
-          >
-            <p class="truncate font-medium">
-              {{ store.repeatGroup.selected.name }}
-            </p>
-            <p class="truncate font-mono text-[10px] opacity-80">
+    <aside class="flex w-full flex-col overflow-y-auto bg-panel pb-2">
+      <!-- 未选中：文档信息 -->
+      <template v-if="!firstSelected">
+        <form-block :title="trans('designer.controlPanel.documentSection')">
+          <designer-form v-model="nameValues" :schema="nameSchema" />
+          <div class="flex items-center gap-2 py-0.5 text-[11px]">
+            <label class="w-[68px] shrink-0 text-right text-ink-dim">
+              {{ trans('designer.controlPanel.pagesLabel') }}
+            </label>
+            <span>
               {{
-                trans('designer.controlPanel.groupSummary', {
-                  collection:
-                    store.repeatGroup.selected?.collection ||
-                    trans('designer.controlPanel.unboundCollection'),
-                  count: store.repeatGroup.selected?.elementIds.length ?? 0,
+                trans('designer.controlPanel.pageCount', {
+                  count: store.document.data.pages.length,
                 })
               }}
-            </p>
+            </span>
           </div>
-          <div class="flex gap-1 pb-1">
+          <div class="flex items-center gap-2 py-0.5 text-[11px]">
+            <label class="w-[68px] shrink-0 text-right text-ink-dim">
+              {{ trans('designer.controlPanel.currentPageLabel') }}
+            </label>
+            <span>
+              {{
+                trans('designer.controlPanel.pageSummary', {
+                  height: round(store.page.active?.height ?? 0),
+                  pageName: store.page.active?.name ?? '',
+                  width: round(store.page.active?.width ?? 0),
+                })
+              }}
+            </span>
+          </div>
+        </form-block>
+        <form-block :title="trans('designer.controlPanel.hintsSection')">
+          <div class="flex flex-col gap-1 pt-1">
+            <hint-text size="md">
+              {{ trans('designer.controlPanel.drawElementHint') }}
+            </hint-text>
+            <hint-text size="md">
+              {{ trans('designer.controlPanel.panAndZoomHint') }}
+            </hint-text>
+            <hint-text size="md">
+              {{ trans('designer.controlPanel.guidesHint') }}
+            </hint-text>
+            <hint-text size="md">
+              {{ trans('designer.controlPanel.elementPropertiesHint') }}
+            </hint-text>
+          </div>
+        </form-block>
+      </template>
+
+      <!-- 多选 -->
+      <template v-else-if="store.selection.nodes.length > 1">
+        <!-- 选中集恰好构成循环区块：优先显示区块管理 -->
+        <template v-if="store.repeatGroup.selected">
+          <form-block
+            :title="trans('designer.controlPanel.repeatGroupSection')"
+          >
+            <div
+              class="mb-1.5 rounded-sm bg-accent/10 px-2 py-1.5 text-[11px] leading-5 text-accent/90"
+            >
+              <p class="truncate font-medium">
+                {{ store.repeatGroup.selected.name }}
+              </p>
+              <p class="truncate font-mono text-[10px] opacity-80">
+                {{
+                  trans('designer.controlPanel.groupSummary', {
+                    collection:
+                      store.repeatGroup.selected?.collection ||
+                      trans('designer.controlPanel.unboundCollection'),
+                    count: store.repeatGroup.selected?.elementIds.length ?? 0,
+                  })
+                }}
+              </p>
+            </div>
+            <div class="flex gap-1 pb-1">
+              <icon-button
+                icon="loop"
+                :label="trans('designer.controlPanel.groupSettingsLabel')"
+                @click="
+                  commands.execute(
+                    'data.editRepeatGroup',
+                    store.repeatGroup.selected?.id,
+                  )
+                "
+              />
+              <icon-button
+                icon="close"
+                :label="trans('designer.controlPanel.ungroupLabel')"
+                @click="
+                  commands.execute(
+                    'data.removeRepeatGroup',
+                    store.repeatGroup.selected?.id ?? '',
+                  )
+                "
+              />
+            </div>
+          </form-block>
+        </template>
+        <form-block
+          :title="trans('designer.controlPanel.multiSelectionSection')"
+        >
+          <hint-text size="md">
+            {{
+              trans('designer.controlPanel.selectionSummary', {
+                count: store.selection.nodes.length,
+              })
+            }}
+          </hint-text>
+        </form-block>
+        <form-block
+          :title="trans('designer.controlPanel.selectionAlignSection')"
+        >
+          <align-grid />
+        </form-block>
+        <form-block :title="trans('designer.controlPanel.distributeSection')">
+          <div class="flex gap-1">
             <icon-button
-              icon="loop"
-              :label="trans('designer.controlPanel.groupSettingsLabel')"
-              @click="
-                commands.execute(
-                  'data.editRepeatGroup',
-                  store.repeatGroup.selected?.id,
-                )
+              icon="dist-h"
+              :label="
+                trans('designer.controlPanel.distributeHorizontallyLabel')
               "
+              @click="commands.execute('element.distribute.h')"
             />
             <icon-button
-              icon="close"
-              :label="trans('designer.controlPanel.ungroupLabel')"
-              @click="
-                commands.execute(
-                  'data.removeRepeatGroup',
-                  store.repeatGroup.selected?.id ?? '',
-                )
-              "
+              icon="dist-v"
+              :label="trans('designer.controlPanel.distributeVerticallyLabel')"
+              @click="commands.execute('element.distribute.v')"
             />
           </div>
         </form-block>
       </template>
-      <form-block :title="trans('designer.controlPanel.multiSelectionSection')">
-        <hint-text size="md">
-          {{
-            trans('designer.controlPanel.selectionSummary', {
-              count: store.selection.nodes.length,
-            })
-          }}
-        </hint-text>
-      </form-block>
-      <form-block :title="trans('designer.controlPanel.selectionAlignSection')">
-        <align-grid />
-      </form-block>
-      <form-block :title="trans('designer.controlPanel.distributeSection')">
-        <div class="flex gap-1">
-          <icon-button
-            icon="dist-h"
-            :label="trans('designer.controlPanel.distributeHorizontallyLabel')"
-            @click="commands.execute('element.distribute.h')"
-          />
-          <icon-button
-            icon="dist-v"
-            :label="trans('designer.controlPanel.distributeVerticallyLabel')"
-            @click="commands.execute('element.distribute.v')"
-          />
-        </div>
-      </form-block>
-    </template>
 
-    <!-- 单选：变换 + 类型专属属性（Schema 驱动） -->
-    <template v-else>
-      <form-block :title="trans('designer.controlPanel.transformSection')">
-        <template #actions>
-          <t-button
-            variant="text"
-            type="button"
-            class="flex items-center gap-1 rounded-sm px-1 py-0.5 text-[10px] normal-case tracking-normal text-accent hover:bg-panel-3"
-            :title="trans('designer.controlPanel.elementSettingsTitle')"
-            @click="commands.execute('element.openSettings')"
+      <!-- 单选：变换 + 类型专属属性（Schema 驱动） -->
+      <template v-else>
+        <form-block :title="trans('designer.controlPanel.transformSection')">
+          <template #actions>
+            <t-button
+              variant="text"
+              type="button"
+              class="flex items-center gap-1 rounded-sm px-1 py-0.5 text-[10px] normal-case tracking-normal text-accent hover:bg-panel-3"
+              :title="trans('designer.controlPanel.elementSettingsTitle')"
+              @click="commands.execute('element.openSettings')"
+            >
+              <icon name="sliders" class="h-3 w-3" />
+              {{ trans('designer.controlPanel.elementSettingsButton') }}
+            </t-button>
+          </template>
+          <div class="flex flex-col">
+            <inspector-field-panel
+              v-for="field in transformFields"
+              :key="field.key"
+              :field="field"
+              :node="firstSelected"
+              @commit="store.history.commit()"
+            />
+          </div>
+          <hint-text
+            class="mt-1"
+            :text="trans('designer.controlPanel.dimensionsHint')"
+          />
+        </form-block>
+
+        <form-block :title="trans('designer.controlPanel.pageAlignSection')">
+          <align-grid />
+        </form-block>
+
+        <!-- 选中集构成区块，或单元素属于某区块：显示所属区块入口 -->
+        <template v-if="inspectorGroup">
+          <form-block
+            :title="trans('designer.controlPanel.repeatGroupSection')"
           >
-            <icon name="sliders" class="h-3 w-3" />
-            {{ trans('designer.controlPanel.elementSettingsButton') }}
-          </t-button>
+            <div
+              class="mb-1.5 rounded-sm bg-accent/10 px-2 py-1.5 text-[11px] leading-5 text-accent/90"
+            >
+              <p class="truncate font-medium">
+                {{ inspectorGroup.name }}
+                <span
+                  v-if="!store.repeatGroup.selected"
+                  class="ml-1 font-normal opacity-70"
+                >
+                  {{ trans('designer.controlPanel.groupMemberHint') }}
+                </span>
+              </p>
+              <p class="truncate font-mono text-[10px] opacity-80">
+                {{
+                  trans('designer.controlPanel.groupBinding', {
+                    collection:
+                      inspectorGroup.collection ||
+                      trans('designer.controlPanel.unboundCollection'),
+                  })
+                }}
+              </p>
+            </div>
+            <div class="flex gap-1">
+              <icon-button
+                icon="loop"
+                :label="trans('designer.controlPanel.groupSettingsLabel')"
+                @click="
+                  commands.execute('data.editRepeatGroup', inspectorGroup.id)
+                "
+              />
+              <icon-button
+                icon="close"
+                :label="trans('designer.controlPanel.ungroupLabel')"
+                @click="
+                  commands.execute('data.removeRepeatGroup', inspectorGroup.id)
+                "
+              />
+            </div>
+          </form-block>
         </template>
-        <div class="flex flex-col">
+
+        <form-block
+          v-for="section in definition?.inspectorSections ?? []"
+          :key="section.title"
+          :title="section.title"
+        >
           <inspector-field-panel
-            v-for="field in transformFields"
+            v-for="field in section.fields"
             :key="field.key"
             :field="field"
             :node="firstSelected"
             @commit="store.history.commit()"
           />
-        </div>
-        <hint-text
-          class="mt-1"
-          :text="trans('designer.controlPanel.dimensionsHint')"
-        />
-      </form-block>
-
-      <form-block :title="trans('designer.controlPanel.pageAlignSection')">
-        <align-grid />
-      </form-block>
-
-      <!-- 选中集构成区块，或单元素属于某区块：显示所属区块入口 -->
-      <template v-if="inspectorGroup">
-        <form-block :title="trans('designer.controlPanel.repeatGroupSection')">
-          <div
-            class="mb-1.5 rounded-sm bg-accent/10 px-2 py-1.5 text-[11px] leading-5 text-accent/90"
-          >
-            <p class="truncate font-medium">
-              {{ inspectorGroup.name }}
-              <span
-                v-if="!store.repeatGroup.selected"
-                class="ml-1 font-normal opacity-70"
-              >
-                {{ trans('designer.controlPanel.groupMemberHint') }}
-              </span>
-            </p>
-            <p class="truncate font-mono text-[10px] opacity-80">
-              {{
-                trans('designer.controlPanel.groupBinding', {
-                  collection:
-                    inspectorGroup.collection ||
-                    trans('designer.controlPanel.unboundCollection'),
-                })
-              }}
-            </p>
-          </div>
-          <div class="flex gap-1">
-            <icon-button
-              icon="loop"
-              :label="trans('designer.controlPanel.groupSettingsLabel')"
-              @click="
-                commands.execute('data.editRepeatGroup', inspectorGroup.id)
-              "
-            />
-            <icon-button
-              icon="close"
-              :label="trans('designer.controlPanel.ungroupLabel')"
-              @click="
-                commands.execute('data.removeRepeatGroup', inspectorGroup.id)
-              "
-            />
-          </div>
         </form-block>
       </template>
-
-      <form-block
-        v-for="section in definition?.inspectorSections ?? []"
-        :key="section.title"
-        :title="section.title"
-      >
-        <inspector-field-panel
-          v-for="field in section.fields"
-          :key="field.key"
-          :field="field"
-          :node="firstSelected"
-          @commit="store.history.commit()"
-        />
-      </form-block>
-    </template>
-  </aside>
+    </aside>
+  </panel-frame>
 </template>

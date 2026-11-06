@@ -1,7 +1,12 @@
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
-import type { DataSource, PageNode, RepeatGroup } from '@/core/types'
+import type {
+  DataSource,
+  PageNode,
+  PageTemplate,
+  RepeatGroup,
+} from '@/core/types'
 
 import type { createDocumentStore } from './document-store'
 
@@ -29,6 +34,7 @@ export function createHistoryStore(deps: {
         name: document.value.name,
         pages: document.value.pages,
         repeatGroups: document.value.repeatGroups ?? [],
+        templates: document.value.templates ?? [],
       })
     }
 
@@ -69,12 +75,14 @@ export function createHistoryStore(deps: {
         name: string
         pages: PageNode[]
         repeatGroups?: RepeatGroup[]
+        templates?: PageTemplate[]
       }
       document.value = {
         dataSources: data.dataSources ?? [],
         name: data.name,
         pages: data.pages,
         repeatGroups: data.repeatGroups ?? [],
+        templates: data.templates ?? [],
         version: document.value.version,
       }
       deps.resetSession()

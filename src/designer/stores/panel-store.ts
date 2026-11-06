@@ -1,0 +1,540 @@
+import type { Component } from 'vue'
+
+import { defineStore } from 'pinia'
+import { computed, markRaw, ref, shallowReactive } from 'vue'
+
+import { clamp } from '@/core/units'
+
+import type {
+  PanelColumn,
+  PanelDragState,
+  PanelDropTarget,
+  PanelGroup,
+  PanelLayout,
+} from './types'
+
+import {
+  PANEL_RAIL_DEFAULT,
+  PANEL_RAIL_MIN,
+  PANEL_WIDTH_DEFAULT,
+  PANEL_WIDTH_MAX,
+  PANEL_WIDTH_MIN,
+} from './types'
+
+export interface PanelDefinition {
+  component: Component
+  icon: string
+  id: string
+  title: () => string
+}
+
+const STORAGE_KEY = 'print-studio:panel-layout'
+
+function createGroup(panelIds: string[]): PanelGroup {
+  return {
+    activeId: panelIds[0] ?? '',
+    id: crypto.randomUUID(),
+    panelIds,
+    weight: 1,
+  }
+}
+
+function createColumn(groups: PanelGroup[]): PanelColumn {
+  return {
+    collapsed: false,
+    floating: false,
+    groups,
+    height: 480,
+    id: crypto.randomUUID(),
+    railWidth: PANEL_RAIL_DEFAULT,
+    width: PANEL_WIDTH_DEFAULT,
+    x: 80,
+    y: 100,
+  }
+}
+
+function finiteSize(
+  value: unknown,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? clamp(value, min, max)
+    : fallback
+}
+
+function restoreLayout(value: unknown): PanelLayout {
+  const fallback: PanelLayout = { columns: [], version: 1 }
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('version' in value) ||
+    value.version !== 1 ||
+    !('columns' in value) ||
+    !Array.isArray(value.columns)
+  ) {
+    return fallback
+  }
+  const panelIds = new Set<string>()
+  const objectIds = new Set<string>()
+  for (const entry of value.columns) {
+    if (!entry || typeof entry !== 'object' || !Array.isArray(entry.groups)) {
+      continue
+    }
+    const column = createColumn([])
+    if (typeof entry.id === 'string' && !objectIds.has(entry.id)) {
+      column.id = entry.id
+    }
+    objectIds.add(column.id)
+    for (const groupEntry of entry.groups) {
+      if (
+        !groupEntry ||
+        typeof groupEntry !== 'object' ||
+        !Array.isArray(groupEntry.panelIds)
+      ) {
+        continue
+      }
+      const ids = groupEntry.panelIds.filter(function (
+        id: unknown,
+      ): id is string {
+        if (typeof id !== 'string' || !id || panelIds.has(id)) {
+          return false
+        }
+        panelIds.add(id)
+        return true
+      })
+      if (!ids.length) {
+        continue
+      }
+      const group = createGroup(ids)
+      if (typeof groupEntry.id === 'string' && !objectIds.has(groupEntry.id)) {
+        group.id = groupEntry.id
+      }
+      objectIds.add(group.id)
+      group.activeId = ids.includes(groupEntry.activeId)
+        ? groupEntry.activeId
+        : ids[0]
+      group.weight = finiteSize(groupEntry.weight, 1, 0.05, 100)
+      column.groups.push(group)
+    }
+    if (!column.groups.length) {
+      continue
+    }
+    column.collapsed = entry.collapsed === true
+    column.floating = entry.floating === true
+    column.width = finiteSize(
+      entry.width,
+      PANEL_WIDTH_DEFAULT,
+      PANEL_WIDTH_MIN,
+      PANEL_WIDTH_MAX,
+    )
+    column.railWidth = finiteSize(
+      entry.railWidth,
+      PANEL_RAIL_DEFAULT,
+      PANEL_RAIL_MIN,
+      180,
+    )
+    column.height = finiteSize(entry.height, 480, 180, 1600)
+    column.x = finiteSize(entry.x, 80, 0, 10000)
+    column.y = finiteSize(entry.y, 100, 0, 10000)
+    fallback.columns.push(column)
+  }
+  return fallback
+}
+
+function loadLayout(): PanelLayout {
+  try {
+    return restoreLayout(
+      JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'),
+    )
+  } catch {
+    return { columns: [], version: 1 }
+  }
+}
+
+function removePanels(
+  groups: PanelGroup[],
+  ids: string[],
+  except?: PanelGroup,
+): void {
+  for (const group of groups) {
+    if (group !== except) {
+      group.panelIds = group.panelIds.filter(function (id) {
+        return !ids.includes(id)
+      })
+    }
+  }
+}
+
+function mergeTabs(
+  groups: PanelGroup[],
+  ids: string[],
+  target: PanelGroup,
+  beforeId?: string,
+): void {
+  const ordered = target.panelIds.filter(function (id) {
+    return !ids.includes(id)
+  })
+  const index = beforeId ? ordered.indexOf(beforeId) : -1
+  ordered.splice(index < 0 ? ordered.length : index, 0, ...ids)
+  removePanels(groups, ids, target)
+  target.panelIds = ordered
+  target.activeId = ids[0]
+}
+
+function compactLayout(layout: PanelLayout): void {
+  for (const column of layout.columns) {
+    column.groups = column.groups.filter(function (group) {
+      return group.panelIds.length > 0
+    })
+    for (const group of column.groups) {
+      if (!group.panelIds.includes(group.activeId)) {
+        group.activeId = group.panelIds[0]
+      }
+    }
+  }
+  layout.columns = layout.columns.filter(function (column) {
+    return column.groups.length > 0
+  })
+}
+
+function createMovedColumn(
+  source: PanelColumn,
+  groups: PanelGroup[],
+  target: PanelDropTarget,
+  preserveState: boolean,
+): PanelColumn {
+  const column = createColumn(groups)
+  column.width = source.width
+  if (preserveState) {
+    column.collapsed = source.collapsed
+    column.railWidth = source.railWidth
+    column.height = source.height
+  }
+  if (target.placement === 'float') {
+    column.floating = true
+    const width = column.collapsed ? column.railWidth : column.width
+    column.x = clamp(target.x ?? 80, 0, Math.max(0, window.innerWidth - width))
+    column.y = clamp(target.y ?? 100, 0, Math.max(0, window.innerHeight - 180))
+  }
+  return column
+}
+
+export function createPanelStore() {
+  return defineStore('editor-panel', function ({ action }) {
+    const definitions = shallowReactive<Record<string, PanelDefinition>>({})
+    const layout = ref<PanelLayout>(loadLayout())
+    const openGroupId = ref<null | string>(null)
+    const drag = ref<null | PanelDragState>(null)
+    const dockedColumns = computed(function () {
+      return layout.value.columns.filter(function (column) {
+        return !column.floating
+      })
+    })
+    const floatingColumns = computed(function () {
+      return layout.value.columns.filter(function (column) {
+        return column.floating
+      })
+    })
+    const findColumn = computed(function () {
+      return function (id: string) {
+        return layout.value.columns.find(function (column) {
+          return column.id === id
+        })
+      }
+    })
+
+    function persist(): void {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(layout.value))
+      } catch {
+        return
+      }
+    }
+
+    function register(definition: PanelDefinition): () => void {
+      const previous = definitions[definition.id]
+      const registered = {
+        ...definition,
+        component: markRaw(definition.component),
+      }
+      definitions[definition.id] = registered
+      const exists = layout.value.columns.some(function (column) {
+        return column.groups.some(function (group) {
+          return group.panelIds.includes(definition.id)
+        })
+      })
+      if (!exists) {
+        let column = dockedColumns.value[0]
+        if (!column) {
+          column = createColumn([])
+          layout.value.columns.push(column)
+        }
+        column.groups.push(createGroup([definition.id]))
+      }
+      return function () {
+        if (definitions[definition.id] !== registered) {
+          return
+        }
+        if (previous) {
+          definitions[definition.id] = previous
+        } else {
+          delete definitions[definition.id]
+        }
+      }
+    }
+
+    function activate(groupId: string, panelId: string, popout = false): void {
+      for (const column of layout.value.columns) {
+        const group = column.groups.find(function (entry) {
+          return entry.id === groupId
+        })
+        if (group?.panelIds.includes(panelId)) {
+          const wasActive =
+            group.activeId === panelId && openGroupId.value === groupId
+          group.activeId = panelId
+          if (popout) {
+            openGroupId.value = wasActive ? null : groupId
+          } else if (openGroupId.value !== groupId) {
+            closePopout()
+          }
+          persist()
+          return
+        }
+      }
+    }
+
+    function closePopout(): void {
+      openGroupId.value = null
+    }
+
+    function toggleColumn(id: string): void {
+      const column = findColumn.value(id)
+      if (!column) {
+        return
+      }
+      column.collapsed = !column.collapsed
+      closePopout()
+      persist()
+    }
+
+    function bringToFront(id: string): void {
+      const column = findColumn.value(id)
+      if (!column?.floating || layout.value.columns.at(-1) === column) {
+        return
+      }
+      layout.value.columns = layout.value.columns.filter(function (entry) {
+        return entry.id !== id
+      })
+      layout.value.columns.push(column)
+      persist()
+    }
+
+    function resizeColumn(
+      id: string,
+      width: number,
+      collapsed?: boolean,
+    ): void {
+      const column = findColumn.value(id)
+      if (!column) {
+        return
+      }
+      if (collapsed ?? column.collapsed) {
+        column.railWidth = Math.round(clamp(width, PANEL_RAIL_MIN, 180))
+      } else {
+        column.width = Math.round(
+          clamp(width, PANEL_WIDTH_MIN, PANEL_WIDTH_MAX),
+        )
+      }
+    }
+
+    function resizeGroups(
+      columnId: string,
+      groupId: string,
+      nextId: string,
+      ratio: number,
+      total: number,
+    ): void {
+      const column = findColumn.value(columnId)
+      const group = column?.groups.find(function (entry) {
+        return entry.id === groupId
+      })
+      const next = column?.groups.find(function (entry) {
+        return entry.id === nextId
+      })
+      if (!group || !next) {
+        return
+      }
+      group.weight = total * clamp(ratio, 0.1, 0.9)
+      next.weight = total - group.weight
+    }
+
+    function resizeFloating(id: string, width: number, height: number): void {
+      const column = findColumn.value(id)
+      if (!column) {
+        return
+      }
+      column.width = clamp(width, PANEL_WIDTH_MIN, PANEL_WIDTH_MAX)
+      column.height = clamp(
+        height,
+        180,
+        Math.max(180, window.innerHeight - column.y - 12),
+      )
+    }
+
+    function beginDrag(state: Omit<PanelDragState, 'target'>): void {
+      closePopout()
+      drag.value = { ...state, target: null }
+    }
+
+    function updateDrag(
+      x: number,
+      y: number,
+      target: null | PanelDropTarget,
+    ): void {
+      if (drag.value) {
+        drag.value = { ...drag.value, target, x, y }
+      }
+    }
+
+    function cancelDrag(): void {
+      drag.value = null
+    }
+
+    const movePanels = action(function movePanels(
+      source: Omit<PanelDragState, 'target' | 'x' | 'y'>,
+      target: PanelDropTarget,
+    ): void {
+      const sourceColumn = findColumn.value(source.columnId)
+      const targetColumn = target.columnId
+        ? findColumn.value(target.columnId)
+        : undefined
+      const targetGroup = targetColumn?.groups.find(function (group) {
+        return group.id === target.groupId
+      })
+      if (
+        !sourceColumn ||
+        (target.columnId && !targetColumn) ||
+        (target.groupId && !targetGroup)
+      ) {
+        return
+      }
+      const groups = sourceColumn.groups.filter(function (group) {
+        return !source.groupId || group.id === source.groupId
+      })
+      const ids = groups.flatMap(function (group) {
+        return group.panelIds.filter(function (id) {
+          return !source.panelId || id === source.panelId
+        })
+      })
+      if (
+        !ids.length ||
+        (targetGroup && groups.includes(targetGroup) && !source.panelId)
+      ) {
+        return
+      }
+      if (
+        target.placement === 'tab' &&
+        targetGroup?.panelIds.includes(source.panelId ?? '') &&
+        source.panelId === target.panelId
+      ) {
+        return
+      }
+      if (
+        sourceColumn === targetColumn &&
+        !source.groupId &&
+        (target.placement === 'left' || target.placement === 'right')
+      ) {
+        return
+      }
+      if (target.placement === 'tab' && targetGroup) {
+        mergeTabs(groups, ids, targetGroup, target.panelId)
+      } else {
+        const movedGroups = source.panelId
+          ? [createGroup(ids)]
+          : groups.map(function (group) {
+              return { ...group, panelIds: [...group.panelIds] }
+            })
+        removePanels(groups, ids)
+        if (
+          (target.placement === 'top' || target.placement === 'bottom') &&
+          targetColumn &&
+          targetGroup
+        ) {
+          const index = targetColumn.groups.indexOf(targetGroup)
+          targetColumn.groups.splice(
+            index + (target.placement === 'bottom' ? 1 : 0),
+            0,
+            ...movedGroups,
+          )
+        } else {
+          const column = createMovedColumn(
+            sourceColumn,
+            movedGroups,
+            target,
+            !source.groupId && !source.panelId,
+          )
+          const index = targetColumn
+            ? layout.value.columns.indexOf(targetColumn)
+            : layout.value.columns.length
+          const after =
+            target.placement === 'right' || target.placement === 'after'
+          layout.value.columns.splice(index + (after ? 1 : 0), 0, column)
+        }
+      }
+      compactLayout(layout.value)
+      closePopout()
+      persist()
+    }, 'movePanels')
+
+    function finishDrag(): void {
+      const state = drag.value
+      if (state?.target) {
+        movePanels(state, state.target)
+      }
+      cancelDrag()
+    }
+
+    function resetLayout(): void {
+      layout.value = { columns: [], version: 1 }
+      const ids = Object.keys(definitions)
+      if (ids.length) {
+        layout.value.columns.push(
+          createColumn(
+            ids.map(function (id) {
+              return createGroup([id])
+            }),
+          ),
+        )
+      }
+      closePopout()
+      persist()
+    }
+
+    return {
+      activate,
+      beginDrag,
+      bringToFront,
+      cancelDrag,
+      closePopout,
+      definitions,
+      dockedColumns,
+      drag,
+      findColumn,
+      finishDrag,
+      floatingColumns,
+      layout,
+      movePanels,
+      openGroupId,
+      persist,
+      register,
+      resetLayout,
+      resizeColumn,
+      resizeFloating,
+      resizeGroups,
+      toggleColumn,
+      updateDrag,
+    }
+  })()
+}

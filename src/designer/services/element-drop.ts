@@ -17,9 +17,12 @@ export async function importElementFile(
   const store = ctx.store()
   const document = store.document.data
   const patch = await definition.fileDrop.create({ file, page, point })
+  // 目标容器：文档页面或页面模板容器（模板编辑态拖入图片落到模板上）
+  const containerExists =
+    store.page.has(page.id) || store.template.isContainer(page.id)
   if (
     store.document.data !== document ||
-    !store.page.has(page.id) ||
+    !containerExists ||
     ctx.elements.get(definition.type) !== definition
   ) {
     return

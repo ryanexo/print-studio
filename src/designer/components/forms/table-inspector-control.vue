@@ -5,7 +5,7 @@ withDefaults(
   defineProps<{
     /** 节点数据绑定（表格控件据此派生行绑定状态与相对绑定根路径） */
     bindings?: Record<string, string>
-    tableMode?: 'columns' | 'rows'
+    tableMode?: 'columns' | 'rows' | 'summary'
   }>(),
   { bindings: undefined, tableMode: 'rows' },
 )

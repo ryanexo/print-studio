@@ -35,6 +35,7 @@
     "sampleNotesContent": "备注：\n1. 收货时请当场验收；\n2. 如有问题请在三日内联系客服。",
     "sampleFooterName": "页脚",
     "sampleFooterContent": "第 1 页 · 由 Print Studio 生成",
+    "sampleSummaryLabel": "合计",
     "defaultDocumentName": "未命名模板",
     "orderSourceDescription": "单据头字段：单号、日期、金额等",
     "sampleOrderDescription": "采购订单",
@@ -54,7 +55,9 @@
     "invalidDocument": "打开失败：不是有效的模板文件",
     "missingPages": "打开失败：文档缺少页面数据",
     "numberedPageName": "页面 {pageNumber}",
-    "defaultRepeatGroupName": "循环区块"
+    "defaultRepeatGroupName": "循环区块",
+    "blankTemplateName": "空白模板",
+    "defaultTemplateName": "未命名模板"
   },
   "elementRegistry": {
     "duplicateElementType": "元素类型 \"{elementType}\" 已注册"

@@ -30,6 +30,14 @@ export const ICON_PATHS: Record<string, string[]> = {
   'dist-v': ['M3 4h18', 'M3 20h18', 'M7 9h10v6H7z'],
   dots: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
   download: ['M12 4v10', 'M8 10l4 4 4-4', 'M4 19h16'],
+  drag: [
+    'M9 5h.01',
+    'M15 5h.01',
+    'M9 12h.01',
+    'M15 12h.01',
+    'M9 19h.01',
+    'M15 19h.01',
+  ],
   ellipse: ['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z'],
   eye: [
     'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z',
@@ -73,6 +81,10 @@ export const ICON_PATHS: Record<string, string[]> = {
     'M6 21v-4h4',
   ],
   minus: ['M5 12h14'],
+  /* 面板吸附：窗口收回停靠位（箭头向内） */
+  'panel-dock': ['M4 5h16v14H4z', 'M4 9h16', 'M12 17v-4', 'M10 15l2-2 2 2'],
+  /* 面板悬浮：窗口脱离停靠位（箭头向上弹出） */
+  'panel-float': ['M4 8h16v11H4z', 'M4 12h16', 'M12 5v4', 'M10 7l2-2 2 2'],
   paste: [
     'M9 4h6v3H9z',
     'M9 6H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2',
@@ -96,6 +108,8 @@ export const ICON_PATHS: Record<string, string[]> = {
   sliders: ['M4 8h10', 'M18 8h2', 'M16 6v4', 'M4 16h4', 'M12 16h8', 'M8 14v4'],
   swap: ['M4 8h13', 'M14 4l4 4-4 4', 'M20 16H7', 'M10 12l-4 4 4 4'],
   table: ['M4 5h16v14H4z', 'M4 10h16', 'M4 15h16', 'M10 5v14'],
+  /* 页面模板（主页）：叠放页面 + 页眉标记线 */
+  template: ['M8 4h12v12', 'M4 8h12v12H4z', 'M7 12h6', 'M7 15h6'],
   text: ['M6 5h12', 'M12 5v14'],
   trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13', 'M10 11v5', 'M14 11v5'],
   undo: ['M4 10h11a5 5 0 0 1 0 10h-3', 'M4 10l4-4', 'M4 10l4 4'],

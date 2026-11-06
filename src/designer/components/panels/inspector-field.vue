@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 import type { SFormValues } from '@/components/s-form'
 import type { ElementNode, InspectorField } from '@/core/types'
 
-import { expressionBinding, readInspectorValue } from '@/core/inspector'
+import { expressionBinding, readInspectorValue, writePropsPatch } from '@/core/inspector'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -69,9 +69,10 @@ const boundValue = computed<unknown>({
       )
       return
     }
+    // 点路径 key（a.b）拆为首段根键补丁，updateProps 浅合并后写回嵌套层级
     store.element.updateProps(
       props.node.id,
-      { [props.field.key]: value },
+      writePropsPatch(props.node.props, props.field.key, value),
       {
         transient: true,
       },

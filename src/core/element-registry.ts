@@ -49,6 +49,27 @@ export interface ElementMinSizeContext {
   props: Record<string, unknown>
 }
 
+/** 内容自适应尺寸上下文：声明 measureSize 的元素在属性变化后按内容修正节点尺寸 */
+export interface ElementMeasureContext {
+  node: ElementNode
+  props: Record<string, unknown>
+}
+
+/** 打印跨页上下文：文档展开时对声明 paginate 的元素按可用页高切块 */
+export interface ElementPaginateContext {
+  node: ElementNode
+  page: Pick<PageNode, 'height' | 'width'>
+  props: Record<string, unknown>
+  warnings: WarningCollector
+}
+
+export interface ElementPaginateChunk {
+  /** 该块高度（mm），展开时写回节点 height */
+  height: number
+  /** 该块的属性片段（如切片后的 rows），展开时写回节点 props */
+  props: Record<string, unknown>
+}
+
 /**
  * 点驱动图形能力（线 / 钢笔路径……）：声明后元素的几何真身是 node.points
  * （页面坐标顶点序列），x/y/width/height 派生为点集包围盒，rotation 恒为 0。
@@ -108,8 +129,24 @@ export interface ElementDefinition {
   inspectorSections: InspectorSection[]
   /** 显示名称（工具栏 / 图层面板 / 属性面板） */
   label: string
+  /**
+   * 内容自适应尺寸：声明后创建元素、属性更新与文档展开（绑定求值后）
+   * 按返回值修正节点宽高（如表格 auto 高度模式跟随行数 / 字号变化）。
+   * 返回空对象表示保持不变。
+   */
+  measureSize?: (ctx: ElementMeasureContext) => Partial<Pick<ElementNode, 'height' | 'width'>>
+  /**
+   * 旧文档属性归一化：反序列化与创建实例时调用（幂等）。
+   * 用于数据模型演进（如旧版边框字段迁移到新模型），元素自行声明迁移逻辑。
+   */
+  normalizeProps?: (props: Record<string, unknown>) => Record<string, unknown>
   /** 工具栏排序，越小越靠前 */
   order: number
+  /**
+   * 打印跨页能力：文档展开阶段按可用页高把元素切成多块，块 0 留在原页，
+   * 其余块生成延续页（静态元素随每页复制）。返回 null 表示不分页。
+   */
+  paginate?: (ctx: ElementPaginateContext) => ElementPaginateChunk[] | null
   /** 点驱动能力（见 PointBasedCapability）：未声明时元素为定界框几何 */
   pointBased?: PointBasedCapability
   /** 画布内的设计时预览组件 */

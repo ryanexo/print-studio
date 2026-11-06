@@ -11,11 +11,14 @@ export interface ToastItem {
 }
 
 export interface DialogState {
+  /** apply-template 对话框：预设的模板 id（从模板行"应用范围"进入时携带） */
+  applyTemplateTemplateId?: string
   /** repeat 对话框：要编辑的循环区块 id（缺省 = 新建模式） */
   groupId?: string
   /** guide 对话框：要编辑的参考线 id（缺省 = 新建模式） */
   guideId?: string
   name:
+    | 'apply-template'
     | 'canvas-color'
     | 'datasource'
     | 'element'
@@ -24,7 +27,57 @@ export interface DialogState {
     | 'preview'
     | 'repeat'
     | null
+  /** apply-template 对话框：预设的目标页 id（范围起止均指向该页） */
   pageId?: string
+}
+
+export const PANEL_WIDTH_DEFAULT = 280
+export const PANEL_WIDTH_MIN = 240
+export const PANEL_WIDTH_MAX = 560
+export const PANEL_RAIL_MIN = 36
+export const PANEL_RAIL_DEFAULT = 112
+
+export interface PanelGroup {
+  activeId: string
+  id: string
+  panelIds: string[]
+  weight: number
+}
+
+export interface PanelColumn {
+  collapsed: boolean
+  floating: boolean
+  groups: PanelGroup[]
+  height: number
+  id: string
+  railWidth: number
+  width: number
+  x: number
+  y: number
+}
+
+export interface PanelLayout {
+  columns: PanelColumn[]
+  version: 1
+}
+
+export interface PanelDropTarget {
+  columnId?: string
+  groupId?: string
+  panelId?: string
+  placement:
+    'after' | 'before' | 'bottom' | 'float' | 'left' | 'right' | 'tab' | 'top'
+  x?: number
+  y?: number
+}
+
+export interface PanelDragState {
+  columnId: string
+  groupId?: string
+  panelId?: string
+  target: null | PanelDropTarget
+  x: number
+  y: number
 }
 
 export type AlignMode =

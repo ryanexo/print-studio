@@ -64,7 +64,25 @@ export interface PageNode {
   height: number
   id: string
   name: string
+  /** 页面模板（PageTemplate，作用同 InDesign 主页）id；缺省 = 内置空白模板 */
+  templateId?: string
   width: number
+}
+
+/**
+ * 页面模板：一组可被多个页面实时引用的页面内容（元素 / 参考线 / 背景），
+ * 用于统一页眉页脚、背景等跨页面内容——与"文档即打印模板"（renderPrintTemplate）
+ * 的 Template 概念不同，本类型只描述页面级母版。
+ */
+export interface PageTemplate {
+  /** 模板背景色（实时作用于所有应用页）；缺省 = 页面沿用自身背景 */
+  background?: string
+  /** 内置空白模板：不可删除，页面缺省应用 */
+  builtin?: boolean
+  id: string
+  name: string
+  /** 模板内容容器：复用 PageNode 以复用元素编辑与反序列化能力（约定 page.id === 模板 id） */
+  page: PageNode
 }
 
 /** 打印文档（设计器的输入与输出、解析器的输入） */
@@ -75,6 +93,8 @@ export interface PrintDocument {
   pages: PageNode[]
   /** 模板级循环区块：渲染时按绑定的数组展开为多副本 / 多页 */
   repeatGroups?: RepeatGroup[]
+  /** 页面模板集合（含内置空白模板）；渲染时被页面实时引用 */
+  templates?: PageTemplate[]
   version: string
 }
 
@@ -202,6 +222,10 @@ export interface InspectorFieldTypeRegistry {
   select: true
   string: true
   table: true
+  /** 表格边框组合控件（模式 + 外框/内线/四边独立，支持单边模式） */
+  tableBorders: true
+  /** 表格数据预览（只读，按 bindings.rows 解析示例数据） */
+  tableDataPreview: true
   textarea: true
 }
 

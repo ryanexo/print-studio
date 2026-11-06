@@ -11,6 +11,7 @@ import type { createElementStore } from './element-store'
 import type { createHistoryStore } from './history-store'
 import type { createPageStore } from './page-store'
 import type { createSelectionStore } from './selection-store'
+import type { createTemplateStore } from './template-store'
 import type { createUiStore } from './ui-store'
 
 export function createClipboardStore(deps: {
@@ -21,6 +22,7 @@ export function createClipboardStore(deps: {
     ReturnType<typeof createSelectionStore>,
     'set' | 'unlockedNodes'
   >
+  template: Pick<ReturnType<typeof createTemplateStore>, 'editingPage'>
   ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
 }) {
   return defineStore('editor-clipboard', ({ action }) => {
@@ -28,6 +30,7 @@ export function createClipboardStore(deps: {
     const toast = deps.ui.toast
     const removeSelection = deps.element.removeSelected
     const { active: activePage } = toRefs(deps.page)
+    const { editingPage: templateEditingPage } = toRefs(deps.template)
     const pushHistory = deps.history.commit
 
     const clipboard = ref<ElementNode[]>([])
@@ -54,7 +57,8 @@ export function createClipboardStore(deps: {
       if (clipboard.value.length === 0) {
         return
       }
-      const page = activePage.value
+      // 粘贴目标容器：模板编辑态指向模板容器，否则为活动页
+      const page = templateEditingPage.value ?? activePage.value
       if (!page) {
         return
       }

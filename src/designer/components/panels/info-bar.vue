@@ -197,9 +197,19 @@ const zoomActions = computed<ActionProps[]>(function () {
 
       <div class="h-3.5 w-px shrink-0 bg-edge"></div>
 
-      <!-- 页面序号 -->
+      <!-- 页面序号 / 模板编辑态标识 -->
       <div class="flex shrink-0 items-center gap-1">
-        <span>
+        <template v-if="store.template.editingTemplate">
+          <icon name="template" class="h-3.5 w-3.5 text-accent" />
+          <span class="text-accent">
+            {{
+              trans('designer.infoBar.templateEditing', {
+                templateName: store.template.editingTemplate.name,
+              })
+            }}
+          </span>
+        </template>
+        <span v-else>
           {{
             trans('designer.infoBar.pageProgress', {
               pageNumber: activePageIndex + 1,
