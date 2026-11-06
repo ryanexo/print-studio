@@ -1,0 +1,190 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { createDataContext, resolveElementNode, WarningCollector } from '@/core/data-context'
+import { expandDocument } from '@/core/document-expand'
+import { createElement, createPage, deserializeDocument } from '@/core/document-model'
+import { registerBuiltinElements } from '@/elements'
+
+import type { TableProps } from '../shared/table-style'
+
+import { tableElement } from '../definitions/table-element'
+import { buildTableLayout, splitTableChunks } from '../shared/table-layout'
+import { resolveTableMerges } from '../shared/table-merges'
+import { renderTableHtml } from '../shared/table-render'
+import { normalizeTableMergeRules, normalizeTableProps, resolveTableNaturalHeightMm } from '../shared/table-style'
+
+function createProps(): TableProps {
+  return tableElement.createProps() as unknown as TableProps
+}
+
+beforeEach(registerBuiltinElements)
+
+describe('table merge rules', function () {
+  it('groups consecutive source records by composite fields, not formatted display values', function () {
+    const props = createProps()
+    props.rows = [['same'], ['same'], ['same'], ['same']]
+    props.sourceRows = [
+      { amount: 1.01, group: { id: 'A' } },
+      { amount: 1.01, group: { id: 'A' } },
+      { amount: 1.02, group: { id: 'A' } },
+      { amount: 1.02, group: { id: 'B' } },
+    ]
+    props.mergeRules = [{ columns: [0, 1], fields: ['group.id', 'amount'], type: 'fields' }]
+    expect(resolveTableMerges(props)).toEqual([
+      { col: 0, colspan: 1, row: 0, rowspan: 2 },
+      { col: 1, colspan: 1, row: 0, rowspan: 2 },
+    ])
+  })
+
+  it('does not merge null values or overwrite manually merged anchors', function () {
+    const props = createProps()
+    props.rows = [['A', 'A'], ['A', 'A'], ['', 'A'], ['', 'A']]
+    props.columns[0].mergeSame = true
+    props.columns[1].mergeSame = true
+    props.merges = [{ col: 0, colspan: 2, row: 0, rowspan: 1 }]
+    expect(resolveTableMerges(props)).toEqual([
+      { col: 0, colspan: 2, row: 0, rowspan: 1 },
+      { col: 1, colspan: 1, row: 1, rowspan: 3 },
+    ])
+  })
+
+  it('discards legacy custom rules without merging their target columns', function () {
+    const props = createProps()
+    props.rows = [['A', 'B', 'C'], ['A', 'B', 'C']]
+    const raw = {
+      ...props,
+      mergeRules: [
+        { columns: [0], type: 'custom' },
+        { columns: [1], handler: 'missing', type: 'custom' },
+        { columns: [2], fields: [], type: 'fields' },
+      ],
+    }
+    const expected = [{ col: 2, colspan: 1, row: 0, rowspan: 2 }]
+    expect(resolveTableMerges(raw as unknown as TableProps)).toEqual(expected)
+    const normalized = normalizeTableProps(raw)
+    expect(normalized.mergeRules).toEqual([{ columns: [2], fields: [], type: 'fields' }])
+    expect(normalizeTableProps(normalized)).toEqual(normalized)
+    expect(renderTableHtml(raw as unknown as TableProps, { elementHeightMm: 40, elementWidthMm: 120 })).toContain('rowspan="2"')
+
+    const node = createElement('table', { props: { ...props } })
+    node.props = raw
+    const page = createPage(210, 297, 'Page')
+    page.elements = [node]
+    const { document } = deserializeDocument(JSON.parse(JSON.stringify({
+      name: 'Saved legacy rules', pages: [page], version: '1.0',
+    })))
+    const restored = document.pages[0].elements[0]
+    expect(restored.props.mergeRules).toEqual(normalized.mergeRules)
+    expect(resolveTableMerges(restored.props as unknown as TableProps)).toEqual(expected)
+    expect(expandDocument(document, {}).document.pages).toHaveLength(1)
+  })
+
+  it('normalizes configuration rules without retaining executable metadata', function () {
+    expect(normalizeTableMergeRules([
+      null,
+      { columns: [0], type: 'unknown' },
+      { type: 'fields' },
+      { columns: [0, -1, 1.5, '1'], fields: ['group', null], handler: 'old', options: {}, type: 'fields' },
+    ])).toEqual([{ columns: [0], fields: ['group'], type: 'fields' }])
+    expect(normalizeTableMergeRules(undefined)).toEqual([])
+    expect(normalizeTableMergeRules({})).toEqual([])
+  })
+
+  it('keeps raw bound records and formats values only once', function () {
+    const props = createProps()
+    props.columns[0].bind = 'value'
+    props.columns[0].format = { digits: 0, type: 'number' }
+    props.columns[0].mergeSame = true
+    const node = createElement('table', { bindings: { rows: 'items' }, props: { ...props } })
+    const resolved = resolveElementNode(node, createDataContext({ items: [{ value: 1.01 }, { value: 1.02 }] }), new WarningCollector())
+    const layout = buildTableLayout(resolved.props as unknown as TableProps, { elementHeightMm: 40, elementWidthMm: 120 })
+    expect(layout.rows[1].cells[0].text).toBe('1')
+    expect(layout.rows[1].cells[0].rowSpan).toBe(1)
+  })
+})
+
+describe('table pagination and headers', function () {
+  it('moves the first data chunk to the next page when only the continuation has room', function () {
+    const props = createProps()
+    props.rows = [['A'], ['B']]
+    const height = resolveTableNaturalHeightMm(props, 2)
+    const chunks = splitTableChunks(props, 1, height)
+    expect(chunks).toHaveLength(2)
+    expect(chunks?.[0].heightMm).toBe(0)
+    expect(chunks?.[1].showHeader).toBe(true)
+    expect(chunks?.[1].rows).toHaveLength(2)
+    expect(function () { splitTableChunks(props, 1, 1) }).toThrow()
+  })
+
+  it('keeps the last-page summary within physical bounds without losing data', function () {
+    const props = createProps()
+    props.summary.enabled = true
+    props.rows = Array.from({ length: 4 }, function (_, index) { return [String(index)] })
+    const height = resolveTableNaturalHeightMm({ ...props, summary: { ...props.summary, enabled: false } }, 2)
+    const chunks = splitTableChunks(props, height) ?? []
+    expect(chunks.flatMap(function (chunk) { return chunk.rows })).toEqual(props.rows)
+    expect(chunks.filter(function (chunk) { return chunk.showSummary })).toHaveLength(1)
+    expect(chunks[chunks.length - 1].showSummary).toBe(true)
+    expect(chunks.every(function (chunk) { return chunk.heightMm <= height + 0.001 })).toBe(true)
+  })
+  it.each(['fixed', 'flow'] as const)('positions %s continuations and clips global merge ranges to each page', function (mode) {
+    const props = createProps()
+    props.minRowHeightMm = 10
+    props.headerVisible = false
+    props.rows = Array.from({ length: 8 }, function (_, index) { return [`row-${index}`, 'x', ''] })
+    props.pagination.positionMode = mode
+    props.merges = [{ col: 0, colspan: 2, row: 0, rowspan: 7 }]
+    props.cellOverrides = { '3:2': { bold: true } }
+    const node = createElement('table', { props: { ...props }, x: 4, y: 20 })
+    const page = createPage(100, 55, 'Page')
+    page.elements = [node]
+    const original = JSON.stringify(page)
+    const result = expandDocument({ name: 'Test', pages: [page], version: '1.0' }, {})
+    const nodes = result.document.pages.map(function (entry) { return entry.elements[0] })
+    expect(nodes.map(function (entry) { return entry.y })).toEqual(mode === 'flow' ? [20, 0] : [20, 20, 20])
+    for (const entry of nodes) {
+      expect(entry.y + entry.height).toBeLessThanOrEqual(55.001)
+      const layout = buildTableLayout(entry.props as unknown as TableProps, { elementHeightMm: entry.height, elementWidthMm: entry.width })
+      expect(layout.rows[0].cells[0].text).toBe('row-0')
+      expect(layout.rows[0].cells[0].rowSpan).toBeLessThanOrEqual(layout.rows.length)
+    }
+    expect(JSON.stringify(page)).toBe(original)
+  })
+
+  it('builds and repeats multiple header rows with horizontal and vertical spans', function () {
+    const props = createProps()
+    props.headerRows = [['Group', '', 'Notes'], ['Name', 'Count', '']]
+    props.headerMerges = [
+      { col: 0, colspan: 2, row: 0, rowspan: 1 },
+      { col: 2, colspan: 1, row: 0, rowspan: 2 },
+    ]
+    props.pagination.rowsPerPage = 1
+    const layout = buildTableLayout(props, { elementHeightMm: 60, elementWidthMm: 120 })
+    expect(layout.rows.slice(0, 2).map(function (row) { return row.cells.length })).toEqual([2, 2])
+    expect(layout.rows[0].cells[0].colSpan).toBe(2)
+    expect(layout.rows[0].cells[1].rowSpan).toBe(2)
+    const html = renderTableHtml(props, { elementHeightMm: 60, elementWidthMm: 120 })
+    expect(html).toContain('colspan="2"')
+    expect(html).toContain('rowspan="2"')
+    expect(splitTableChunks(props, 100)?.every(function (chunk) { return chunk.showHeader })).toBe(true)
+    expect(resolveTableNaturalHeightMm(props, props.rows.length)).toBeGreaterThan(layout.heightMm)
+  })
+
+  it('uses the extra continuation capacity when headers are not repeated', function () {
+    const props = createProps()
+    props.pagination.repeatHeader = false
+    props.rows = Array.from({ length: 5 }, function () { return ['A'] })
+    const height = resolveTableNaturalHeightMm(props, 2)
+    const chunks = splitTableChunks(props, height)
+    expect(chunks?.map(function (chunk) { return chunk.rows.length })).toEqual([2, 3])
+    expect(chunks?.map(function (chunk) { return chunk.showHeader })).toEqual([true, false])
+  })
+
+  it('caps requested fixed rows by the physical height', function () {
+    const props = createProps()
+    props.pagination.rowsPerPage = 100
+    props.rows = Array.from({ length: 5 }, function () { return ['A'] })
+    const height = resolveTableNaturalHeightMm(props, 2)
+    expect(splitTableChunks(props, height)?.map(function (chunk) { return chunk.rows.length })).toEqual([2, 2, 1])
+  })
+})

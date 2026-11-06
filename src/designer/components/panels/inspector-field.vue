@@ -4,7 +4,11 @@ import { computed, ref } from 'vue'
 import type { SFormValues } from '@/components/s-form'
 import type { ElementNode, InspectorField } from '@/core/types'
 
-import { expressionBinding, readInspectorValue, writePropsPatch } from '@/core/inspector'
+import {
+  expressionBinding,
+  readInspectorValue,
+  writePropsPatch,
+} from '@/core/inspector'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -131,20 +135,39 @@ function commit(): void {
     :help="field.help"
     :stacked="field.stacked"
   >
+    <div v-if="binding && field.stacked" class="inspector-field__binding">
+      <t-button
+        variant="outline"
+        theme="primary"
+        :title="trans('designer.inspectorField.bindFieldTitle')"
+        @click="setPickerOpen(true)"
+      >
+        <template #icon>
+          <icon name="link" class="h-3.5 w-3.5" />
+        </template>
+        {{ trans('designer.inspectorField.bindFieldTitle') }}
+      </t-button>
+      <hint-text
+        v-if="isBound && currentBindingPath"
+        size="md"
+        variant="accent"
+        :text="bindingHint"
+      />
+    </div>
     <designer-form
       v-model="fieldValues"
       :schema="schema"
       :form-props="inspectorFormProps"
     />
     <hint-text
-      v-if="isBound && currentBindingPath"
+      v-if="!field.stacked && isBound && currentBindingPath"
       class="mt-1"
       size="md"
       variant="accent"
     >
       {{ bindingHint }}
     </hint-text>
-    <template v-if="binding" #actions>
+    <template v-if="binding && !field.stacked" #actions>
       <t-button
         variant="text"
         shape="square"
@@ -180,3 +203,19 @@ function commit(): void {
     @close="setPickerOpen(false)"
   />
 </template>
+
+<style scoped>
+.inspector-field__binding {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+}
+.inspector-field__binding > .t-button {
+  flex-shrink: 0;
+}
+.inspector-field__binding > .hint-text {
+  min-width: 0;
+}
+</style>

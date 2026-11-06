@@ -31,4 +31,5 @@ export function registerBuiltinElements(): void {
   elementRegistry.register(tableElement)
 }
 
+export type { TableMergeRule } from './shared/table-style'
 export { elementRegistry } from '@/core/element-registry'

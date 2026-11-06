@@ -55,10 +55,11 @@ function cellValue(item: unknown, index: number, bind?: string): string {
   if (!bind) {
     return ''
   }
-  const child = createChildContext(
-    createDataContext({}),
-    { collectionPath: rowsBinding.value ?? '', index, item },
-  )
+  const child = createChildContext(createDataContext({}), {
+    collectionPath: rowsBinding.value ?? '',
+    index,
+    item,
+  })
   const value = resolvePath(child, bind)
   return value == null ? '' : String(value)
 }
@@ -76,7 +77,10 @@ const rowCount = computed(function () {
 
 <template>
   <div class="field-data-preview">
-    <hint-text v-if="!rowsBinding" :text="trans('designer.fieldDataPreview.unboundTitle')" />
+    <hint-text
+      v-if="!rowsBinding"
+      :text="trans('designer.fieldDataPreview.unboundTitle')"
+    />
     <hint-text
       v-else-if="!preview || preview.length === 0"
       :text="trans('designer.fieldDataPreview.emptyTitle')"
@@ -90,7 +94,10 @@ const rowCount = computed(function () {
             class="field-data-preview__cell"
             :title="column.title"
           >
-            {{ column.title || trans('designer.fieldDataPreview.unboundColumnHint') }}
+            {{
+              column.title ||
+              trans('designer.fieldDataPreview.unboundColumnHint')
+            }}
           </span>
         </div>
         <div
@@ -108,12 +115,14 @@ const rowCount = computed(function () {
           </span>
         </div>
       </div>
-      <span class="field-data-preview__count">{{
-        trans('designer.fieldDataPreview.rowsLabel', {
-          previewCount: preview.length,
-          rowCount,
-        })
-      }}</span>
+      <hint-text
+        :text="
+          trans('designer.fieldDataPreview.rowsLabel', {
+            previewCount: preview.length,
+            rowCount,
+          })
+        "
+      />
     </template>
   </div>
 </template>
@@ -125,6 +134,7 @@ const rowCount = computed(function () {
   gap: 4px;
   width: 100%;
   min-width: 0;
+  min-height: 64px;
 }
 .field-data-preview__table {
   border: 1px solid var(--color-edge);
@@ -133,8 +143,10 @@ const rowCount = computed(function () {
 }
 .field-data-preview__row {
   display: grid;
+  align-items: center;
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   min-width: 0;
+  min-height: 24px;
 }
 .field-data-preview__row + .field-data-preview__row {
   border-top: 1px solid var(--color-edge);
@@ -150,9 +162,5 @@ const rowCount = computed(function () {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.field-data-preview__count {
-  color: var(--color-ink-dim);
-  font-size: 11px;
 }
 </style>

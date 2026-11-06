@@ -221,7 +221,6 @@ describe('inspector extension contracts', () => {
 
   it('uses the registered table control for synchronized column and row editing', async () => {
     const node = addNode('table')
-    // 面板重构后列定义字段位于"列定义"分组，按键名定位避免依赖分组顺序
     const field = tableElement.inspectorSections
       .flatMap((section) => section.fields)
       .find((item) => item.key === 'columns') as InspectorField
@@ -231,7 +230,7 @@ describe('inspector extension contracts', () => {
     )
     ctx.store().history.reset()
     const wrapper = mountField(node, field)
-    await wrapper.get('button.t-size-full-width').trigger('click')
+    await wrapper.get('button[title="添加列"]').trigger('click')
     expect(node.props.columns).toHaveLength(originalColumns + 1)
     expect((node.props.rows as string[][])[0]).toHaveLength(originalColumns + 1)
     ctx.store().history.undo()

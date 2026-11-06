@@ -80,7 +80,7 @@ watch(
     panel-id="control"
     :title="trans('designer.controlPanel.panelTitle')"
   >
-    <aside class="flex w-full flex-col overflow-y-auto bg-panel pb-2">
+    <aside class="flex w-full shrink-0 flex-col bg-panel pb-2">
       <!-- 未选中：文档信息 -->
       <template v-if="!firstSelected">
         <form-block :title="trans('designer.controlPanel.documentSection')">

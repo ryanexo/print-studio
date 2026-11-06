@@ -18,7 +18,7 @@ import type {
 import type { TableBorderStyle, TableProps } from './table-style'
 
 import { buildTableLayout } from './table-layout'
-import { isVisibleColor } from './table-style'
+import { isVisibleColor, resolveTableBorderHeightMm } from './table-style'
 
 function escapeHtml(value: unknown): string {
   return String(value ?? '')
@@ -66,7 +66,8 @@ function resolveCellStyle(
     background:
       override?.background ??
       (isHeader ? props.headerBackground : column.background ?? ''),
-    bold: override?.bold ?? column.bold ?? (isHeader && (props.headerBold ?? true)),
+    bold: override?.bold ??
+      (isHeader ? props.headerBold ?? column.bold ?? true : column.bold ?? false),
     color:
       override?.color ??
       (isHeader ? props.headerColor : column.color ?? props.color),
@@ -194,7 +195,9 @@ export function renderTableHtml(
   const tableStyle: Record<string, string> = {
     borderCollapse: 'collapse',
     // fixed 压缩模式撑满定界框；auto 模式按自然行高
-    height: props.heightMode === 'fixed' ? '100%' : 'auto',
+    height: props.heightMode === 'fixed'
+      ? `calc(100% - ${(resolveTableBorderHeightMm(props) * pxPerMm).toFixed(3)}px)`
+      : 'auto',
     tableLayout: 'fixed',
     width: '100%',
   }

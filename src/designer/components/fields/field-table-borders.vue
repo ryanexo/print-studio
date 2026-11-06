@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { TableBorders, TableBorderStyle } from '@/elements/shared/table-style'
+import type {
+  TableBorders,
+  TableBorderStyle,
+} from '@/elements/shared/table-style'
 
 import { isPlainObject } from '@/core/data-context'
+import { useInspectorLayout } from '@/designer/context/inspector-layout'
+import FormBlock from '@/designer/ui/form-block.vue'
 import { defaultTableBorderStyle } from '@/elements/shared/table-style'
 import { trans } from '@/locales/runtime'
 
@@ -23,6 +28,7 @@ const emit = defineEmits<{
 }>()
 
 const model = defineModel<unknown>()
+const layout = useInspectorLayout()
 
 const modeOptions = computed(function () {
   return [
@@ -79,12 +85,18 @@ const borders = computed<TableBorders>(function () {
 
 const sideEntries = computed(function () {
   return [
-    { key: 'top' as const, label: trans('elements.tableElement.topAlignOption') },
+    {
+      key: 'top' as const,
+      label: trans('elements.tableElement.topAlignOption'),
+    },
     {
       key: 'bottom' as const,
       label: trans('elements.tableElement.bottomAlignOption'),
     },
-    { key: 'left' as const, label: trans('designer.fieldTable.leftAlignOption') },
+    {
+      key: 'left' as const,
+      label: trans('designer.fieldTable.leftAlignOption'),
+    },
     {
       key: 'right' as const,
       label: trans('designer.fieldTable.rightAlignOption'),
@@ -105,7 +117,10 @@ function updateBorders(patch: Partial<TableBorders>): void {
   commitModel({ ...borders.value, ...patch })
 }
 
-function updateSide(key: 'bottom' | 'left' | 'right' | 'top', patch: Partial<TableBorderStyle>): void {
+function updateSide(
+  key: 'bottom' | 'left' | 'right' | 'top',
+  patch: Partial<TableBorderStyle>,
+): void {
   const current = borders.value[key] ?? borders.value.outer
   commitModel({ ...borders.value, [key]: { ...current, ...patch } })
 }
@@ -115,9 +130,9 @@ function updateSide(key: 'bottom' | 'left' | 'right' | 'top', patch: Partial<Tab
   <!-- 单边模式（如表头底部边框）：仅 颜色 / 粗细 / 线型 -->
   <div v-if="sideMode" class="field-borders field-borders--single">
     <div class="field-borders__row">
-      <span class="field-borders__label">{{
-        trans('designer.fieldBorders.colorTitle')
-      }}</span>
+      <span class="field-borders__label">
+        {{ trans('designer.fieldBorders.colorTitle') }}
+      </span>
       <field-color
         :model-value="single.color"
         allow-none
@@ -126,9 +141,9 @@ function updateSide(key: 'bottom' | 'left' | 'right' | 'top', patch: Partial<Tab
       />
     </div>
     <div class="field-borders__row">
-      <span class="field-borders__label">{{
-        trans('designer.fieldBorders.widthTitle')
-      }}</span>
+      <span class="field-borders__label">
+        {{ trans('designer.fieldBorders.widthTitle') }}
+      </span>
       <t-input-number
         :model-value="single.width"
         theme="normal"
@@ -141,49 +156,61 @@ function updateSide(key: 'bottom' | 'left' | 'right' | 'top', patch: Partial<Tab
       />
     </div>
     <div class="field-borders__row">
-      <span class="field-borders__label">{{
-        trans('designer.fieldBorders.styleTitle')
-      }}</span>
+      <span class="field-borders__label">
+        {{ trans('designer.fieldBorders.styleTitle') }}
+      </span>
       <t-select
         :model-value="single.style"
         :options="lineStyleOptions"
-        @update:model-value="updateSingle({ style: String($event) as TableBorderStyle['style'] })"
+        @update:model-value="
+          updateSingle({ style: String($event) as TableBorderStyle['style'] })
+        "
         @change="emit('commit')"
       />
     </div>
   </div>
 
   <!-- 完整模式：模式 + 外框 + 内线 + 四边独立 -->
-  <div v-else class="field-borders">
+  <div
+    v-else
+    class="field-borders"
+    :class="{ 'field-borders--wide': layout === 'wide' }"
+  >
     <div class="field-borders__row">
-      <span class="field-borders__label">{{
-        trans('designer.fieldBorders.modeTitle')
-      }}</span>
+      <span class="field-borders__label">
+        {{ trans('designer.fieldBorders.modeTitle') }}
+      </span>
       <t-select
         :model-value="borders.mode"
         :options="modeOptions"
-        @update:model-value="updateBorders({ mode: String($event) as TableBorders['mode'] })"
+        @update:model-value="
+          updateBorders({ mode: String($event) as TableBorders['mode'] })
+        "
         @change="emit('commit')"
       />
     </div>
-    <div class="field-borders__group">
-      <span class="field-borders__heading">{{
-        trans('designer.fieldBorders.outerSection')
-      }}</span>
+    <form-block
+      class="field-borders__group"
+      :title="trans('designer.fieldBorders.outerSection')"
+    >
       <div class="field-borders__row">
-        <span class="field-borders__label">{{
-          trans('designer.fieldBorders.colorTitle')
-        }}</span>
+        <span class="field-borders__label">
+          {{ trans('designer.fieldBorders.colorTitle') }}
+        </span>
         <field-color
           :model-value="borders.outer.color"
-          @update:model-value="updateBorders({ outer: { ...borders.outer, color: String($event) } })"
+          @update:model-value="
+            updateBorders({
+              outer: { ...borders.outer, color: String($event) },
+            })
+          "
           @commit="emit('commit')"
         />
       </div>
       <div class="field-borders__row">
-        <span class="field-borders__label">{{
-          trans('designer.fieldBorders.widthTitle')
-        }}</span>
+        <span class="field-borders__label">
+          {{ trans('designer.fieldBorders.widthTitle') }}
+        </span>
         <t-input-number
           :model-value="borders.outer.width"
           theme="normal"
@@ -191,41 +218,56 @@ function updateSide(key: 'bottom' | 'left' | 'right' | 'top', patch: Partial<Tab
           :max="3"
           :step="0.05"
           :suffix="trans('elements.tableElement.distanceUnit')"
-          @update:model-value="updateBorders({ outer: { ...borders.outer, width: Number($event) || 0.2 } })"
+          @update:model-value="
+            updateBorders({
+              outer: { ...borders.outer, width: Number($event) || 0.2 },
+            })
+          "
           @blur="emit('commit')"
         />
       </div>
       <div class="field-borders__row">
-        <span class="field-borders__label">{{
-          trans('designer.fieldBorders.styleTitle')
-        }}</span>
+        <span class="field-borders__label">
+          {{ trans('designer.fieldBorders.styleTitle') }}
+        </span>
         <t-select
           :model-value="borders.outer.style"
           :options="lineStyleOptions"
-          @update:model-value="updateBorders({ outer: { ...borders.outer, style: String($event) as TableBorderStyle['style'] } })"
+          @update:model-value="
+            updateBorders({
+              outer: {
+                ...borders.outer,
+                style: String($event) as TableBorderStyle['style'],
+              },
+            })
+          "
           @change="emit('commit')"
         />
       </div>
-    </div>
-    <div class="field-borders__group">
-      <span class="field-borders__heading">{{
-        trans('designer.fieldBorders.innerSection')
-      }}</span>
+    </form-block>
+    <form-block
+      class="field-borders__group"
+      :title="trans('designer.fieldBorders.innerSection')"
+    >
       <div class="field-borders__row">
-        <span class="field-borders__label">{{
-          trans('designer.fieldBorders.colorTitle')
-        }}</span>
+        <span class="field-borders__label">
+          {{ trans('designer.fieldBorders.colorTitle') }}
+        </span>
         <field-color
           :model-value="borders.inner.color"
           allow-none
-          @update:model-value="updateBorders({ inner: { ...borders.inner, color: String($event) } })"
+          @update:model-value="
+            updateBorders({
+              inner: { ...borders.inner, color: String($event) },
+            })
+          "
           @commit="emit('commit')"
         />
       </div>
       <div class="field-borders__row">
-        <span class="field-borders__label">{{
-          trans('designer.fieldBorders.widthTitle')
-        }}</span>
+        <span class="field-borders__label">
+          {{ trans('designer.fieldBorders.widthTitle') }}
+        </span>
         <t-input-number
           :model-value="borders.inner.width"
           theme="normal"
@@ -233,32 +275,43 @@ function updateSide(key: 'bottom' | 'left' | 'right' | 'top', patch: Partial<Tab
           :max="3"
           :step="0.05"
           :suffix="trans('elements.tableElement.distanceUnit')"
-          @update:model-value="updateBorders({ inner: { ...borders.inner, width: Number($event) || 0.2 } })"
+          @update:model-value="
+            updateBorders({
+              inner: { ...borders.inner, width: Number($event) || 0.2 },
+            })
+          "
           @blur="emit('commit')"
         />
       </div>
       <div class="field-borders__row">
-        <span class="field-borders__label">{{
-          trans('designer.fieldBorders.styleTitle')
-        }}</span>
+        <span class="field-borders__label">
+          {{ trans('designer.fieldBorders.styleTitle') }}
+        </span>
         <t-select
           :model-value="borders.inner.style"
           :options="lineStyleOptions"
-          @update:model-value="updateBorders({ inner: { ...borders.inner, style: String($event) as TableBorderStyle['style'] } })"
+          @update:model-value="
+            updateBorders({
+              inner: {
+                ...borders.inner,
+                style: String($event) as TableBorderStyle['style'],
+              },
+            })
+          "
           @change="emit('commit')"
         />
       </div>
-    </div>
-    <div
+    </form-block>
+    <form-block
       v-for="side in sideEntries"
       :key="side.key"
       class="field-borders__group"
+      :title="side.label"
     >
-      <span class="field-borders__heading">{{ side.label }}</span>
       <div class="field-borders__row">
-        <span class="field-borders__label">{{
-          trans('designer.fieldBorders.colorTitle')
-        }}</span>
+        <span class="field-borders__label">
+          {{ trans('designer.fieldBorders.colorTitle') }}
+        </span>
         <field-color
           :model-value="borders[side.key]?.color ?? borders.outer.color"
           allow-none
@@ -267,9 +320,9 @@ function updateSide(key: 'bottom' | 'left' | 'right' | 'top', patch: Partial<Tab
         />
       </div>
       <div class="field-borders__row">
-        <span class="field-borders__label">{{
-          trans('designer.fieldBorders.widthTitle')
-        }}</span>
+        <span class="field-borders__label">
+          {{ trans('designer.fieldBorders.widthTitle') }}
+        </span>
         <t-input-number
           :model-value="borders[side.key]?.width ?? borders.outer.width"
           theme="normal"
@@ -277,22 +330,28 @@ function updateSide(key: 'bottom' | 'left' | 'right' | 'top', patch: Partial<Tab
           :max="3"
           :step="0.05"
           :suffix="trans('elements.tableElement.distanceUnit')"
-          @update:model-value="updateSide(side.key, { width: Number($event) || 0.2 })"
+          @update:model-value="
+            updateSide(side.key, { width: Number($event) || 0.2 })
+          "
           @blur="emit('commit')"
         />
       </div>
       <div class="field-borders__row">
-        <span class="field-borders__label">{{
-          trans('designer.fieldBorders.styleTitle')
-        }}</span>
+        <span class="field-borders__label">
+          {{ trans('designer.fieldBorders.styleTitle') }}
+        </span>
         <t-select
           :model-value="borders[side.key]?.style ?? borders.outer.style"
           :options="lineStyleOptions"
-          @update:model-value="updateSide(side.key, { style: String($event) as TableBorderStyle['style'] })"
+          @update:model-value="
+            updateSide(side.key, {
+              style: String($event) as TableBorderStyle['style'],
+            })
+          "
           @change="emit('commit')"
         />
       </div>
-    </div>
+    </form-block>
   </div>
 </template>
 
@@ -315,16 +374,20 @@ function updateSide(key: 'bottom' | 'left' | 'right' | 'top', patch: Partial<Tab
   font-size: 11px;
 }
 .field-borders__group {
-  padding: 8px;
-  border: 1px solid var(--color-edge);
-  border-radius: var(--td-radius-default);
+  min-width: 0;
+}
+.field-borders__group :deep(.form-block__content) {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.field-borders__heading {
-  color: var(--color-ink-dim);
-  font-size: 11px;
-  font-weight: 600;
+.field-borders--wide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.field-borders--wide > .field-borders__row {
+  grid-column: 1 / -1;
 }
 </style>
