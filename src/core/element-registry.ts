@@ -58,7 +58,7 @@ export interface ElementMeasureContext {
 /** 打印跨页上下文：文档展开时对声明 paginate 的元素按可用页高切块 */
 export interface ElementPaginateContext {
   node: ElementNode
-  page: Pick<PageNode, 'height' | 'width'>
+  page: Pick<PageNode, 'height' | 'margins' | 'width'>
   props: Record<string, unknown>
   warnings: WarningCollector
 }

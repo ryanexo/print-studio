@@ -20,6 +20,7 @@ import {
   resolveDocumentVariableNode,
 } from '@/core/document-variable-resolver'
 import { elementRegistry, hitTestNode } from '@/core/element-registry'
+import { getPageContentRect } from '@/core/page-layout'
 import { PX_PER_MM } from '@/core/units'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
@@ -211,6 +212,16 @@ const canvasVariables = computed(() => {
       store.page.list.findIndex((page) => {
         return page.id === props.page.id
       }) + 1,
+  }
+})
+
+const marginStyle = computed(() => {
+  const rect = getPageContentRect(props.page)
+  return {
+    height: `${rect.height * props.pxPerMm}px`,
+    left: `${rect.x * props.pxPerMm}px`,
+    top: `${rect.y * props.pxPerMm}px`,
+    width: `${rect.width * props.pxPerMm}px`,
   }
 })
 
@@ -414,6 +425,12 @@ async function onFileDrop(event: DragEvent): Promise<void> {
       />
 
       <guides-layer :page="page" :px-per-mm="pxPerMm" />
+
+      <div
+        v-if="store.view.settings.showMargins && page.margins"
+        class="page-view__margins pointer-events-none absolute z-canvas-guide border border-dashed border-accent/60"
+        :style="marginStyle"
+      ></div>
 
       <repeat-overlay :page="page" :px-per-mm="pxPerMm" />
 

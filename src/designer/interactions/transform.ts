@@ -62,6 +62,7 @@ export function beginResizeDrag(
       snapElements: store.view.settings.snapToElements,
       snapGrid: store.view.settings.snapToGrid,
       snapGuides: store.view.settings.snapToGuides,
+      snapMargins: store.view.settings.snapToMargins,
       threshold: snapThresholdMm(zoom),
     },
   })

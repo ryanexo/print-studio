@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
-import type { PageNode, PageTemplate } from '@/core/types'
+import type { PageNode, PageTemplate, PrintDocument } from '@/core/types'
 
 import {
   BLANK_TEMPLATE_ID,
@@ -15,11 +15,13 @@ import {
   resolveTemplateInheritance,
 } from '@/core/document-model'
 import { DesignerException } from '@/core/errors'
+import { getPageContentRect } from '@/core/page-layout'
 import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
 import type { createHistoryStore } from './history-store'
 import type { createPageStore } from './page-store'
+import type { EditingPagePatch } from './types'
 import type { createUiStore } from './ui-store'
 
 /**
@@ -267,7 +269,26 @@ export function createTemplateStore(deps: {
       templateId?: string,
       pageIds?: Set<string>,
     ): void {
-      for (const page of document.value.pages) {
+      const updates = resolveAppliedPageDimensions(
+        document.value,
+        templateId,
+        pageIds,
+      )
+      for (const { dimensions, page } of updates) {
+        Object.assign(page, dimensions)
+      }
+    }
+
+    function resolveAppliedPageDimensions(
+      source: PrintDocument,
+      templateId?: string,
+      pageIds?: Set<string>,
+    ): { dimensions: Pick<PageNode, 'height' | 'width'>; page: PageNode }[] {
+      const updates: {
+        dimensions: Pick<PageNode, 'height' | 'width'>
+        page: PageNode
+      }[] = []
+      for (const page of source.pages) {
         if (pageIds && !pageIds.has(page.id)) {
           continue
         }
@@ -277,14 +298,18 @@ export function createTemplateStore(deps: {
         ) {
           continue
         }
-        const resolved = resolveDocumentTemplate(document.value, page)
+        const resolved = resolveDocumentTemplate(source, page)
         if (!resolved) {
           continue
         }
-        const templatePage = resolved.page
-        page.width = templatePage.width
-        page.height = templatePage.height
+        const dimensions = {
+          height: resolved.page.height,
+          width: resolved.page.width,
+        }
+        getPageContentRect({ ...page, ...dimensions })
+        updates.push({ dimensions, page })
       }
+      return updates
     }
 
     function syncPageDimensions(pageIds: string[]): void {
@@ -307,6 +332,13 @@ export function createTemplateStore(deps: {
         return
       }
       const idSet = new Set(pageIds)
+      const candidate = {
+        ...document.value,
+        pages: document.value.pages.map((page) => {
+          return idSet.has(page.id) ? { ...page, templateId } : page
+        }),
+      }
+      resolveAppliedPageDimensions(candidate, undefined, idSet)
       for (const page of document.value.pages) {
         if (idSet.has(page.id)) {
           page.templateId = templateId
@@ -334,18 +366,36 @@ export function createTemplateStore(deps: {
       }
     }
 
-    function updatePage(
-      pageId: string,
-      patch: Partial<
-        Pick<PageNode, 'background' | 'height' | 'name' | 'width'>
-      >,
-    ): void {
+    function updatePage(pageId: string, patch: EditingPagePatch): void {
       const page = editingPages.value.find((item) => item.id === pageId)
       if (!page) {
         return
       }
-      Object.assign(page, patch)
       const template = editingTemplate.value
+      getPageContentRect({ ...page, ...patch })
+      if (template) {
+        const candidate = {
+          ...document.value,
+          templates: list.value.map((item) => {
+            if (item.id !== template.id) {
+              return item
+            }
+            return {
+              ...item,
+              evenPage:
+                item.evenPage?.id === pageId
+                  ? { ...item.evenPage, ...patch }
+                  : item.evenPage,
+              page:
+                item.page.id === pageId
+                  ? { ...item.page, ...patch }
+                  : item.page,
+            }
+          }),
+        }
+        resolveAppliedPageDimensions(candidate, template.id)
+      }
+      Object.assign(page, patch)
       if (template) {
         syncAppliedPageDimensions(template.id)
       }

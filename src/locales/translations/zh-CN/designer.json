@@ -32,6 +32,7 @@
     "showRulersTitle": "显示标尺",
     "showGridTitle": "显示网格",
     "showGuidesTitle": "显示参考线",
+    "showMarginsTitle": "显示页边距",
     "lockGuidesTitle": "锁定参考线",
     "addGuideTitle": "新建参考线…",
     "verticalPageLayoutTitle": "页面排列：纵向",
@@ -98,6 +99,7 @@
     "distributeVerticallyLabel": "垂直分布",
     "snapToGridLabel": "吸附网格",
     "snapToGuidesLabel": "吸附参考线",
+    "snapToMarginsLabel": "吸附页边距",
     "snapToElementsLabel": "吸附元素",
     "lockGuidesLabel": "锁定参考线",
     "dataPreviewLabel": "数据预览",
@@ -267,6 +269,10 @@
     "leftEdge": "左"
   },
   "pageDialog": {
+    "marginTopLabel": "上页边距",
+    "marginRightLabel": "右页边距",
+    "marginBottomLabel": "下页边距",
+    "marginLeftLabel": "左页边距",
     "nameLabel": "名称",
     "presetLabel": "预设",
     "customPresetOption": "自定义",
@@ -320,6 +326,9 @@
     "restoreSampleButton": "恢复示例数据"
   },
   "repeatDialog": {
+    "positionModeLabel": "续页位置",
+    "fixedPositionOption": "保持原位置",
+    "flowPositionOption": "从上页边距续排",
     "verticalLayoutOption": "纵向排列",
     "gridLayoutOption": "网格排列",
     "nameLabel": "名称",

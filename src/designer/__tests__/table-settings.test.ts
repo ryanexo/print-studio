@@ -74,6 +74,67 @@ afterEach(() => {
 })
 
 describe('table settings', () => {
+  it('separates pagination from summary configuration under the print tab', () => {
+    const sections = tableElement.inspectorSections.filter((section) => {
+      return section.tab === '打印排版'
+    })
+    expect(
+      sections.map((section) => {
+        return section.title
+      }),
+    ).toEqual(['打印排版', '汇总列配置'])
+    expect(
+      sections[0].fields.every((field) => {
+        return field.key.startsWith('pagination.')
+      }),
+    ).toBe(true)
+    expect(sections[1].fields[0].key).toBe('summary.enabled')
+    const summaryField = sections[1].fields.find((field) => {
+      return field.key === 'summary'
+    })
+    expect(summaryField?.label).toBe('')
+    expect(summaryField?.showIf?.({ summary: { enabled: false } })).toBe(false)
+    expect(summaryField?.showIf?.({ summary: { enabled: true } })).toBe(true)
+  })
+
+  it('groups each summary column with stacked fields and conditional text input', async () => {
+    const editor = mount(FieldTable, {
+      props: {
+        propsObject: {
+          ...tableElement.createProps(),
+          summary: {
+            columns: { '0': { text: '合计', type: 'text' } },
+            enabled: true,
+          },
+        },
+        tableMode: 'summary',
+      },
+    })
+    wrappers.push(editor)
+    const columns = editor.findAll('.field-table__summary-column')
+    expect(columns).toHaveLength(3)
+    expect(columns[0].get('.field-table__summary-title').text()).toBe('名称')
+    expect(columns[0].get('.field-table__summary-fields').text()).toContain(
+      '汇总方式',
+    )
+    expect(columns[0].findAll('.designer-field')).toHaveLength(2)
+    expect(columns[1].findAll('.designer-field')).toHaveLength(1)
+    expect(
+      editor.findAll('.t-form__label').every((label) => {
+        return label.classes().includes('t-form__label--top')
+      }),
+    ).toBe(true)
+
+    columns[0]
+      .getComponent({ name: 'TSelect' })
+      .vm.$emit('update:modelValue', 'sum')
+    await nextTick()
+    expect(columns[0].findAll('.designer-field')).toHaveLength(1)
+    expect(editor.emitted('update:propsObject')?.[0][0]).toMatchObject({
+      summary: { columns: { '0': { type: 'sum' } } },
+    })
+  })
+
   it('isolates nested column formats until the edit is submitted', async () => {
     const propsObject = {
       ...tableElement.createProps(),

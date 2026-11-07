@@ -24,6 +24,7 @@ import { cloneElement, createId, resolvePageTemplates } from './document-model'
 import { createDocumentBindingSession } from './document-variable-resolver'
 import { elementRegistry } from './element-registry'
 import { translateNodePatch, unionRects } from './geometry'
+import { getPageContentRect, resolvePageMargins } from './page-layout'
 import { getRepeatColumnCount, layoutRepeatItems } from './repeat-layout'
 
 export interface ExpandResult {
@@ -70,6 +71,7 @@ function expandPage(
   context: ReturnType<typeof createDataContext>,
   warnings: WarningCollector,
 ): PageNode[] {
+  getPageContentRect(page)
   const pageGroups = groups.filter((group) => group.pageId === page.id)
   const memberIds = new Set(pageGroups.flatMap((group) => group.elementIds))
   const staticElements = page.elements
@@ -126,6 +128,7 @@ function expandPage(
       guides: index === 0 ? page.guides : [],
       height: page.height,
       id: index === 0 ? page.id : createId('page'),
+      margins: page.margins ? resolvePageMargins(page.margins) : undefined,
       name: index === 0 ? page.name : `${page.name} · ${index + 1}`,
       templateId: page.templateId,
       width: page.width,
@@ -176,7 +179,7 @@ function expandGroup(
     height: Math.max(1, measured.height),
     width: Math.max(1, measured.width),
   }
-  const columns = getRepeatColumnCount(bounds, group, page.width)
+  const columns = getRepeatColumnCount(bounds, group, page)
   const requested = Math.max(1, Math.trunc(group.columns || 1))
   if (group.direction === 'grid' && columns < requested) {
     warnings.add(

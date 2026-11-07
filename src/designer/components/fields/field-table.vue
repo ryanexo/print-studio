@@ -745,45 +745,52 @@ function setSummaryText(index: number, text: string): void {
     </template>
 
     <!-- ============================== 汇总列配置 ============================== -->
-    <template v-else>
+    <div v-else class="field-table__summary">
       <div
         v-for="(column, index) in columns"
         :key="index"
-        class="field-table__entry"
+        class="field-table__summary-column"
       >
-        <designer-field
-          :label="
+        <div class="field-table__summary-title">
+          {{
             column.title || trans('designer.fieldTable.columnTitlePlaceholder')
-          "
-        >
-          <t-select
-            :model-value="summary.columns[String(index)]?.type ?? 'none'"
-            :popup-props="popupProps"
-            :options="summaryTypeOptions"
-            @popup-visible-change="onVisibleChange"
-            @update:model-value="
-              function (value: unknown) {
-                setSummaryType(index, String(value))
-              }
-            "
-          />
-        </designer-field>
-        <designer-field
-          v-if="summary.columns[String(index)]?.type === 'text'"
-          :label="trans('designer.fieldTable.summaryTextTitle')"
-        >
-          <t-input
-            :model-value="summary.columns[String(index)]?.text ?? ''"
-            @update:model-value="
-              function (value: unknown) {
-                setSummaryText(index, String(value))
-              }
-            "
-            @blur="commit"
-          />
-        </designer-field>
+          }}
+        </div>
+        <div class="field-table__summary-fields">
+          <designer-field
+            stacked
+            :label="trans('designer.fieldTable.summaryTypeTitle')"
+          >
+            <t-select
+              :model-value="summary.columns[String(index)]?.type ?? 'none'"
+              :popup-props="popupProps"
+              :options="summaryTypeOptions"
+              @popup-visible-change="onVisibleChange"
+              @update:model-value="
+                function (value: unknown) {
+                  setSummaryType(index, String(value))
+                }
+              "
+            />
+          </designer-field>
+          <designer-field
+            v-if="summary.columns[String(index)]?.type === 'text'"
+            stacked
+            :label="trans('designer.fieldTable.summaryTextTitle')"
+          >
+            <t-input
+              :model-value="summary.columns[String(index)]?.text ?? ''"
+              @update:model-value="
+                function (value: unknown) {
+                  setSummaryText(index, String(value))
+                }
+              "
+              @blur="commit"
+            />
+          </designer-field>
+        </div>
       </div>
-    </template>
+    </div>
 
     <!-- 列绑定选择器：以行数据绑定的数组为根，输出元素字段相对路径 -->
     <binding-picker
@@ -876,6 +883,37 @@ function setSummaryText(index: number, text: string): void {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+.field-table__summary {
+  min-width: 0;
+  container: table-summary / inline-size;
+}
+.field-table__summary-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-edge);
+}
+.field-table__summary-title {
+  color: var(--color-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.field-table__summary-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px 16px;
+}
+.field-table__summary-fields > .designer-field {
+  min-width: 0;
+  margin-bottom: 0;
+}
+@container table-summary (min-width: 480px) {
+  .field-table__summary-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .field-table__heading {
   display: flex;

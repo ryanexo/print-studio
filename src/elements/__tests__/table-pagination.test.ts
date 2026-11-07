@@ -159,6 +159,77 @@ describe('table merge rules', () => {
 })
 
 describe('table pagination and headers', () => {
+  it('preserves a fixed continuation position inside the top margin', () => {
+    const props = createProps()
+    props.headerVisible = false
+    props.minRowHeightMm = 10
+    props.rows = Array.from({ length: 8 }, () => ['A'])
+    props.pagination.positionMode = 'fixed'
+    const page = createPage(100, 55, 'Page', {
+      margins: { bottom: 10, left: 0, right: 0, top: 25 },
+    })
+    page.elements = [createElement('table', { props: { ...props }, y: 5 })]
+    const result = expandDocument(
+      { name: 'Test', pages: [page], version: '1.0' },
+      {},
+    )
+    expect(result.document.pages.length).toBeGreaterThan(1)
+    expect(
+      result.document.pages.every((entry) => entry.elements[0].y === 5),
+    ).toBe(true)
+  })
+
+  it.each(['fixed', 'flow'] as const)(
+    'reserves bottom margins and uses %s continuation origins',
+    (mode) => {
+      const props = createProps()
+      props.headerVisible = false
+      props.minRowHeightMm = 10
+      props.rows = Array.from({ length: 8 }, (_, index) => [String(index)])
+      props.pagination.positionMode = mode
+      const node = createElement('table', { props: { ...props }, x: 5, y: 20 })
+      const margins = { bottom: 10, left: 5, right: 5, top: 5 }
+      const page = createPage(100, 55, 'Page', { margins })
+      page.elements = [node]
+      const original = JSON.stringify(page)
+      const result = expandDocument(
+        { name: 'Test', pages: [page], version: '1.0' },
+        {},
+      )
+      const nodes = result.document.pages.map((entry) => entry.elements[0])
+      expect(nodes.map((entry) => entry.y)).toEqual(
+        mode === 'flow' ? [20, 5, 5] : [20, 20, 20, 20],
+      )
+      expect(nodes.flatMap((entry) => entry.props.rows)).toEqual(props.rows)
+      for (const entry of nodes) {
+        expect(entry.y + entry.height).toBeLessThanOrEqual(45.001)
+      }
+      expect(
+        result.document.pages.every(
+          (entry) => JSON.stringify(entry.margins) === JSON.stringify(margins),
+        ),
+      ).toBe(true)
+      expect(JSON.stringify(page)).toBe(original)
+    },
+  )
+
+  it('moves first table data to the top margin when the first page has no capacity', () => {
+    const props = createProps()
+    props.pagination.positionMode = 'flow'
+    props.rows = [['A']]
+    const page = createPage(100, 55, 'Page', {
+      margins: { bottom: 10, left: 0, right: 0, top: 5 },
+    })
+    page.elements = [createElement('table', { props: { ...props }, y: 45 })]
+    const result = expandDocument(
+      { name: 'Test', pages: [page], version: '1.0' },
+      {},
+    )
+    expect(result.document.pages).toHaveLength(2)
+    expect(result.document.pages[0].elements[0].height).toBe(0)
+    expect(result.document.pages[1].elements[0].y).toBe(5)
+  })
+
   it('moves the first data chunk to the next page when only the continuation has room', () => {
     const props = createProps()
     props.rows = [['A'], ['B']]

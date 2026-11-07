@@ -14,6 +14,11 @@
     "repeatCollectionMissing": "循环区块「{groupName}」未找到数组「{collection}」，已隐藏区块内容。",
     "repeatColumnsAdjusted": "循环区块「{groupName}」按页宽自动调整为 {columnCount} 列"
   },
+  "pageLayout": {
+    "invalidMargins": "页边距必须为大于或等于 0 的有限数值。",
+    "emptyContent": "页边距必须为页面保留正数宽度和高度的正文区域。",
+    "repeatTooLarge": "循环区块「{groupName}」无法在正文区域内完成排布，请调整区块位置、尺寸、续页位置或页边距。"
+  },
   "documentModel": {
     "defaultPageName": "页面",
     "unregisteredElementType": "未注册的元素类型: {elementType}",

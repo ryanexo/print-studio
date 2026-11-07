@@ -99,7 +99,7 @@ export interface ElementQueryOptions {
 }
 
 export type EditingPagePatch = Partial<
-  Pick<PageNode, 'background' | 'height' | 'name' | 'width'>
+  Pick<PageNode, 'background' | 'height' | 'margins' | 'name' | 'width'>
 >
 
 export interface EditingScope {

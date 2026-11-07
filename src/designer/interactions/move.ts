@@ -89,6 +89,7 @@ export function beginMoveDrag(
         snapElements: store.view.settings.snapToElements,
         snapGrid: store.view.settings.snapToGrid,
         snapGuides: store.view.settings.snapToGuides,
+        snapMargins: store.view.settings.snapToMargins,
         threshold: thresholdMm,
       })
       const dx = rawDx + snap.dx

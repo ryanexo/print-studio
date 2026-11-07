@@ -9,6 +9,8 @@ import type { SFormSchema, SFormValues } from '@/components/s-form'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
+import { DesignerException } from '@/core/errors'
+import { getPageContentRect, resolvePageMargins } from '@/core/page-layout'
 import { PAGE_PRESETS } from '@/core/types'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
@@ -24,6 +26,10 @@ const store = useEditorContext().store()
 const values = ref<SFormValues>({
   background: '#ffffff',
   height: 297,
+  marginBottom: 0,
+  marginLeft: 0,
+  marginRight: 0,
+  marginTop: 0,
   name: '',
   preset: '',
   width: 210,
@@ -88,6 +94,24 @@ const schema = computed<SFormSchema>(() => {
       label: trans('designer.pageDialog.backgroundLabel'),
       type: 'colorField',
     },
+    ...(['top', 'right', 'bottom', 'left'] as const).map(
+      (side): SFormSchema[number] => {
+        return {
+          field: `margin${side[0].toUpperCase()}${side.slice(1)}`,
+          hidden: store.template.editingId !== null,
+          label: trans(
+            `designer.pageDialog.margin${side[0].toUpperCase()}${side.slice(1)}Label`,
+          ),
+          props: {
+            min: 0,
+            step: 0.5,
+            suffix: trans('designer.pageDialog.distanceUnit'),
+            theme: 'normal',
+          },
+          type: 'inputNumber' as const,
+        }
+      },
+    ),
   ]
 })
 
@@ -166,15 +190,34 @@ function apply(): void {
     String(values.value.name ?? '').trim() ||
     trans('designer.pageDialog.defaultPageName')
   const background = String(values.value.background || '#ffffff')
+  const margins = {
+    bottom: Number(values.value.marginBottom ?? 0),
+    left: Number(values.value.marginLeft ?? 0),
+    right: Number(values.value.marginRight ?? 0),
+    top: Number(values.value.marginTop ?? 0),
+  }
+  try {
+    getPageContentRect({ height, margins, width })
+  } catch (error) {
+    if (!(error instanceof DesignerException)) {
+      throw error
+    }
+    store.ui.toast(error.message, 'error')
+    return
+  }
+  const patch = { background, height, name, width }
   if (editingPage.value) {
+    if (store.template.editingId !== null) {
+      store.scope.updatePage(editingPage.value.id, patch)
+      store.ui.closeDialog()
+      return
+    }
     store.scope.updatePage(editingPage.value.id, {
-      background,
-      height,
-      name,
-      width,
+      ...patch,
+      margins,
     })
   } else {
-    store.page.add(width, height, name, { background })
+    store.page.add(width, height, name, { background, margins })
   }
   store.ui.closeDialog()
 }
@@ -190,9 +233,14 @@ watch(
     const page = editingPage.value
     const width = page ? page.width : 210
     const height = page ? page.height : 297
+    const margins = resolvePageMargins(page?.margins)
     values.value = {
       background: page ? page.background : '#ffffff',
       height,
+      marginBottom: margins.bottom,
+      marginLeft: margins.left,
+      marginRight: margins.right,
+      marginTop: margins.top,
       name: page
         ? page.name
         : trans('designer.pageDialog.numberedPageName', {

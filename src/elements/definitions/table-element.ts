@@ -16,6 +16,7 @@ import {
 } from '@/core/data-context'
 import { defineElement } from '@/core/element-registry'
 import { propertyBinding } from '@/core/inspector'
+import { getPageContentRect } from '@/core/page-layout'
 import { FONT_FAMILIES } from '@/core/render/text-layout'
 import { round } from '@/core/units'
 import { trans } from '@/locales/runtime'
@@ -566,6 +567,17 @@ const inspectorSections: InspectorSection[] = [
           paginationOf(props).rowsPerPage > 0,
         type: 'boolean',
       },
+    ],
+    get tab() {
+      return trans('elements.tableElement.printTab')
+    },
+    get title() {
+      return trans('elements.tableElement.printTab')
+    },
+  },
+  {
+    advanced: true,
+    fields: [
       {
         key: 'summary.enabled',
         get label() {
@@ -636,9 +648,7 @@ const inspectorSections: InspectorSection[] = [
       {
         controlProps: { tableMode: 'summary' },
         key: 'summary',
-        get label() {
-          return trans('elements.tableElement.summaryColumnsLabel')
-        },
+        label: '',
         showIf: (props) => summaryOf(props).enabled,
         stacked: true,
         type: 'table',
@@ -649,7 +659,7 @@ const inspectorSections: InspectorSection[] = [
       return trans('elements.tableElement.printTab')
     },
     get title() {
-      return trans('elements.tableElement.printTab')
+      return trans('elements.tableElement.summaryColumnsLabel')
     },
   },
 ]
@@ -745,13 +755,15 @@ export const tableElement = defineElement({
   /** 打印跨页：按可用页高切块，块 0 留原页、其余块由文档展开生成延续页 */
   paginate({ node, page, props }) {
     const tableProps = asTableProps(props)
-    const availableHeightMm = Math.max(1, page.height - node.y)
+    const contentRect = getPageContentRect(page)
+    const contentBottom = contentRect.y + contentRect.height
+    const availableHeightMm = Math.max(0, contentBottom - node.y)
     const continuationY =
-      tableProps.pagination.positionMode === 'flow' ? 0 : node.y
+      tableProps.pagination.positionMode === 'flow' ? contentRect.y : node.y
     const chunks = splitTableChunks(
       tableProps,
       availableHeightMm,
-      Math.max(1, page.height - continuationY),
+      Math.max(0, contentBottom - continuationY),
     )
     if (!chunks || chunks.length === 0) {
       return null

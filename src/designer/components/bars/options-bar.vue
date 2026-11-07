@@ -21,6 +21,7 @@ const { commands } = ctx
 
 const snapToGrid = settingModel('snapToGrid')
 const snapToGuides = settingModel('snapToGuides')
+const snapToMargins = settingModel('snapToMargins')
 const snapToElements = settingModel('snapToElements')
 const guidesLocked = settingModel('guidesLocked')
 const previewWithData = settingModel('previewWithData')
@@ -151,6 +152,10 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
         <check-toggle
           v-model="snapToElements"
           :label="trans('designer.optionsBar.snapToElementsLabel')"
+        />
+        <check-toggle
+          v-model="snapToMargins"
+          :label="trans('designer.optionsBar.snapToMarginsLabel')"
         />
         <check-toggle
           v-model="guidesLocked"
