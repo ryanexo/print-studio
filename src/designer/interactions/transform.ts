@@ -5,13 +5,14 @@
 import type { HandleId, Point } from '@/core/geometry'
 import type { DragSession } from '@/core/pointer-drag'
 import type { PageNode } from '@/core/types'
+import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { normalizeDegrees } from '@/core/geometry'
 import { startPointerDrag } from '@/core/pointer-drag'
 import { round } from '@/core/units'
 import { contentMmFromClient } from '@/designer/services/stage-service'
-import { useEditorStore } from '@/designer/stores/editor-store'
 
+import { createGeometryUpdater } from './geometry-update'
 import { createResizeStrategy } from './resize-strategies'
 import { snapThresholdMm } from './snap'
 
@@ -39,11 +40,11 @@ function pagePointFromClient(
 }
 
 export function beginResizeDrag(
+  store: EditorStore,
   event: PointerEvent,
   handle: HandleId,
   page: PageNode,
 ): void {
-  const store = useEditorStore()
   const nodes = store.selection.unlockedNodes
   const layout = store.view.getLayout(page.id)
   if (nodes.length === 0 || !layout) {
@@ -69,6 +70,7 @@ export function beginResizeDrag(
   if (!resize) {
     return
   }
+  const updateGeometry = createGeometryUpdater(store, page)
 
   startPointerDrag({
     onEnd(_session, moved) {
@@ -80,13 +82,14 @@ export function beginResizeDrag(
     onMove(session) {
       const mouse = pagePointFromEvent(session, layoutOffset, zoom)
       const result = resize(mouse, session.startPoint)
-      for (const { id, patch } of result.patches) {
-        store.element.update(id, patch, { transient: true })
-      }
+      const corrections = updateGeometry(result.patches)
+      const corrected = corrections.some((entry) =>
+        result.patches.some((patch) => patch.id === entry.id),
+      )
       store.view.setSnapLines({
-        h: result.hLines,
+        h: corrected ? [] : result.hLines,
         pageId: page.id,
-        v: result.vLines,
+        v: corrected ? [] : result.vLines,
       })
     },
     pointerId: event.pointerId,
@@ -104,11 +107,11 @@ export function beginResizeDrag(
 }
 
 export function beginRotateDrag(
+  store: EditorStore,
   event: PointerEvent,
   nodeId: string,
   page: PageNode,
 ): void {
-  const store = useEditorStore()
   const found = store.element.find(nodeId)
   if (!found || found.node.locked) {
     return
@@ -137,6 +140,7 @@ export function beginRotateDrag(
     startMouse.x - center.x,
   )
   const startRotation = node.rotation
+  const updateGeometry = createGeometryUpdater(store, page)
 
   startPointerDrag({
     onEnd(_session, moved) {
@@ -151,11 +155,12 @@ export function beginRotateDrag(
       if (event.shiftKey) {
         degrees = Math.round(degrees / 15) * 15
       }
-      store.element.update(
-        node.id,
-        { rotation: round(normalizeDegrees(degrees), 1) },
-        { transient: true },
-      )
+      updateGeometry([
+        {
+          id: node.id,
+          patch: { rotation: round(normalizeDegrees(degrees), 1) },
+        },
+      ])
     },
     pointerId: event.pointerId,
     startClient: { x: event.clientX, y: event.clientY },

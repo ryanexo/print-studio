@@ -5,6 +5,7 @@
 
 import type { DragSession } from '@/core/pointer-drag'
 import type { PageNode } from '@/core/types'
+import type { EditorStore } from '@/designer/stores/editor-store'
 
 import {
   isPointNode,
@@ -15,10 +16,12 @@ import {
 import { startPointerDrag } from '@/core/pointer-drag'
 import { clamp } from '@/core/units'
 import { contentMmFromClient } from '@/designer/services/stage-service'
-import { useEditorStore } from '@/designer/stores/editor-store'
 
-export function beginMarqueeDrag(event: PointerEvent, page: PageNode): void {
-  const store = useEditorStore()
+export function beginMarqueeDrag(
+  store: EditorStore,
+  event: PointerEvent,
+  page: PageNode,
+): void {
   const additive = event.shiftKey
   if (!additive) {
     store.selection.clear()

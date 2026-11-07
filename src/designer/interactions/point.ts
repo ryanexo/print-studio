@@ -8,23 +8,24 @@
 import type { Point } from '@/core/geometry'
 import type { DragSession } from '@/core/pointer-drag'
 import type { PageNode } from '@/core/types'
+import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { constrainPointToAngle, pointsNodePatch } from '@/core/geometry'
 import { startPointerDrag } from '@/core/pointer-drag'
 import { contentMmFromClient } from '@/designer/services/stage-service'
-import { useEditorStore } from '@/designer/stores/editor-store'
 
 import type { SnapOptions } from './snap'
 
+import { createGeometryUpdater } from './geometry-update'
 import { computePointSnap, snapThresholdMm } from './snap'
 
 export function beginPointDrag(
+  store: EditorStore,
   event: PointerEvent,
   nodeId: string,
   pointIndex: number,
   page: PageNode,
 ): void {
-  const store = useEditorStore()
   const found = store.element.find(nodeId)
   const startPoints = found?.node.points
   if (!found || found.node.locked || !startPoints) {
@@ -42,6 +43,7 @@ export function beginPointDrag(
   const startSnapshot = startPoints.map((point) => {
     return { x: point.x, y: point.y }
   })
+  const updateGeometry = createGeometryUpdater(store, page)
   // 约束参照点：被拖顶点的相对端（两点线即另一端）
   const anchor =
     startSnapshot[pointIndex === 0 ? 1 : 0] ?? startSnapshot[pointIndex]
@@ -83,15 +85,14 @@ export function beginPointDrag(
         moved = constrainPointToAngle(anchor, moved, 45)
       }
       const snapped = computePointSnap(moved, page, excludeIds, snapOptions)
-      store.element.update(
-        nodeId,
-        pointsNodePatch(node, withMovedPoint(snapped)),
-        { transient: true },
-      )
+      const corrections = updateGeometry([
+        { id: nodeId, patch: pointsNodePatch(node, withMovedPoint(snapped)) },
+      ])
+      const corrected = corrections.some((entry) => entry.id === nodeId)
       store.view.setSnapLines({
-        h: snapped.hLines,
+        h: corrected ? [] : snapped.hLines,
         pageId: page.id,
-        v: snapped.vLines,
+        v: corrected ? [] : snapped.vLines,
       })
     },
     pointerId: event.pointerId,

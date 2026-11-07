@@ -488,4 +488,71 @@ describe('designer form controls', () => {
     expect(wrapper.emitted('update:modelValue')).toEqual([['']])
     expect(wrapper.emitted('commit')).toHaveLength(1)
   })
+
+  it('reports image read failures through the error runtime without editing or committing', async () => {
+    const cause = new DOMException('Read failed', 'NotReadableError')
+    const reader = {
+      error: cause,
+      onerror: undefined as (() => void) | undefined,
+      onload: undefined as (() => void) | undefined,
+      readAsDataURL: vi.fn(),
+      result: null,
+    }
+    vi.stubGlobal(
+      'FileReader',
+      class {
+        constructor() {
+          return reader
+        }
+      },
+    )
+    disposeErrors = errorHandlingPlugin.setup(ctx)
+    const capture = vi.spyOn(ctx.errors, 'capture')
+    const toast = vi.spyOn(ctx.store().ui, 'toast')
+    const wrapper = mount(FieldImage, { props: { modelValue: 'original.png' } })
+    wrappers.push(wrapper)
+    const file = new File(['image'], 'broken.png', { type: 'image/png' })
+    const input = wrapper.get('input[type="file"]')
+    Object.defineProperty(input.element, 'files', { value: [file] })
+
+    await input.trigger('change')
+    expect(reader.readAsDataURL).toHaveBeenCalledExactlyOnceWith(file)
+    expect(reader.onerror).toBeTypeOf('function')
+    reader.onerror?.()
+    await flushPromises()
+
+    expect(capture).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        cause,
+        name: 'DesignerException',
+        userMessage: expect.stringContaining(file.name),
+      }),
+      { source: 'image.read' },
+    )
+    expect(toast).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining(file.name),
+      'error',
+    )
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(wrapper.emitted('commit')).toBeUndefined()
+  })
+
+  it('commits a successfully read image once', async () => {
+    const wrapper = mount(FieldImage, { props: { modelValue: '' } })
+    wrappers.push(wrapper)
+    const file = new File(['image'], 'image.png', { type: 'image/png' })
+    const input = wrapper.get('input[type="file"]')
+    Object.defineProperty(input.element, 'files', { value: [file] })
+    const loaded = new Promise<void>((resolve) => {
+      wrapper.setProps({ onCommit: resolve })
+    })
+
+    await input.trigger('change')
+    await loaded
+
+    expect(wrapper.emitted('update:modelValue')).toEqual([
+      ['data:image/png;base64,aW1hZ2U='],
+    ])
+    expect(wrapper.emitted('commit')).toHaveLength(1)
+  })
 })

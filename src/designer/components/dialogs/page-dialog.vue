@@ -15,12 +15,14 @@ import { PAGE_PRESETS } from '@/core/types'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+import HintText from '../../ui/hint-text.vue'
 import Icon from '../../ui/icon.vue'
 import DesignerField from '../forms/designer-field.vue'
 import DesignerForm from '../forms/designer-form.vue'
 
 const ctx = useEditorContext()
 const store = ctx.store()
+const validationRequested = ref(false)
 
 /**
  * 表单值：preset 为派生字段（与宽高联动，见 syncPreset / onPresetChange），
@@ -140,6 +142,38 @@ const inheritedTemplate = computed(() => {
   )
 })
 
+const pageLayout = computed(() => {
+  const template = inheritedTemplate.value
+  return {
+    height:
+      template?.page.height ??
+      Math.min(2000, Math.max(10, Number(values.value.height) || 297)),
+    margins: template
+      ? template.page.margins
+      : {
+          bottom: Number(values.value.marginBottom ?? 0),
+          left: Number(values.value.marginLeft ?? 0),
+          right: Number(values.value.marginRight ?? 0),
+          top: Number(values.value.marginTop ?? 0),
+        },
+    width:
+      template?.page.width ??
+      Math.min(2000, Math.max(10, Number(values.value.width) || 210)),
+  }
+})
+
+const layoutError = computed(() => {
+  try {
+    getPageContentRect(pageLayout.value)
+    return ''
+  } catch (error) {
+    if (!(error instanceof DesignerException)) {
+      throw error
+    }
+    return error.userMessage
+  }
+})
+
 const footerActions = computed<ActionProps[]>(() => {
   return [
     {
@@ -214,34 +248,16 @@ function editTemplate(): void {
 }
 
 function apply(): void {
-  const template = inheritedTemplate.value
-  const width =
-    template?.page.width ??
-    Math.min(2000, Math.max(10, Number(values.value.width) || 210))
-  const height =
-    template?.page.height ??
-    Math.min(2000, Math.max(10, Number(values.value.height) || 297))
+  validationRequested.value = true
+  if (layoutError.value) {
+    return
+  }
+
+  const { height, margins, width } = pageLayout.value
   const name =
     String(values.value.name ?? '').trim() ||
     trans('designer.pageDialog.defaultPageName')
   const background = String(values.value.background || '#ffffff')
-  const margins = template
-    ? template.page.margins
-    : {
-        bottom: Number(values.value.marginBottom ?? 0),
-        left: Number(values.value.marginLeft ?? 0),
-        right: Number(values.value.marginRight ?? 0),
-        top: Number(values.value.marginTop ?? 0),
-      }
-  try {
-    getPageContentRect({ height, margins, width })
-  } catch (error) {
-    if (!(error instanceof DesignerException)) {
-      throw error
-    }
-    store.ui.toast(error.message, 'error')
-    return
-  }
   const patch = { background, height, margins, name, width }
   if (editingPage.value) {
     if (store.scope.get(editingPage.value.id)) {
@@ -263,6 +279,7 @@ watch(
     if (name !== 'page') {
       return
     }
+    validationRequested.value = false
     const page = editingPage.value
     const layout = inheritedTemplate.value?.page ?? page
     const width = layout ? layout.width : 210
@@ -322,6 +339,13 @@ watch(
       </t-button>
     </designer-field>
     <designer-form v-model="values" :schema="schema" />
+    <hint-text
+      v-if="validationRequested && layoutError"
+      class="page-dialog__validation mt-2"
+      role="alert"
+      variant="danger"
+      :text="layoutError"
+    />
     <template #footer>
       <button-group :actions="footerActions" @click="onFooterClick" />
     </template>

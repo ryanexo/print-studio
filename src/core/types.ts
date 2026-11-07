@@ -48,6 +48,11 @@ export interface ElementNode {
   y: number
 }
 
+export interface ElementLayoutPatch {
+  id: ElementId
+  patch: Partial<ElementNode>
+}
+
 export interface Guide {
   id: string
   orientation: 'horizontal' | 'vertical'

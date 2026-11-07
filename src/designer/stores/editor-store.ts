@@ -9,6 +9,7 @@ import { createElementStore } from './element-store'
 import { createFollowBlockStore } from './follow-block-store'
 import { createGuideStore } from './guide-store'
 import { createHistoryStore } from './history-store'
+import { createLayoutStore } from './layout-store'
 import { createPageStore } from './page-store'
 import { createPanelStore } from './panel-store'
 import { createPluginStore } from './plugin-store'
@@ -41,11 +42,15 @@ export const useEditorStore = defineStore('editor', () => {
     ui,
   })
   const history = createHistoryStore({
+    applyLayout() {
+      layout.apply()
+    },
     document,
     resetSession() {
       resetSession(false)
     },
   })
+  const layout = createLayoutStore({ document })
   const page = createPageStore({ document, history, ui })
   const template = createTemplateStore({ document, history, page, ui })
   const scope = createScopeStore([
@@ -78,6 +83,7 @@ export const useEditorStore = defineStore('editor', () => {
   const element = createElementStore({
     document,
     history,
+    layout,
     scope,
     selection,
     ui,
@@ -156,6 +162,7 @@ export const useEditorStore = defineStore('editor', () => {
     followBlock,
     guide,
     history,
+    layout,
     page,
     panel,
     plugin,

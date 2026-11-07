@@ -13,6 +13,7 @@ import type { createDocumentStore } from './document-store'
 
 const HISTORY_LIMIT = 100
 export function createHistoryStore(deps: {
+  applyLayout(): void
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   resetSession(): void
 }) {
@@ -47,6 +48,11 @@ export function createHistoryStore(deps: {
     let lastCoalesceAt = 0
 
     const pushHistory = action((options: { coalesce?: string } = {}): void => {
+      deps.applyLayout()
+      const nextSnapshot = snapshot()
+      if (historyStack.value[historyIndex.value] === nextSnapshot) {
+        return
+      }
       const now = Date.now()
       if (
         options.coalesce !== undefined &&
@@ -55,14 +61,14 @@ export function createHistoryStore(deps: {
         historyIndex.value === historyStack.value.length - 1
       ) {
         // 连续同键操作：替换栈顶快照而不是新增，撤销一次回到连按前
-        historyStack.value[historyIndex.value] = snapshot()
+        historyStack.value[historyIndex.value] = nextSnapshot
         lastCoalesceAt = now
         return
       }
       lastCoalesceKey = options.coalesce ?? null
       lastCoalesceAt = now
       historyStack.value = historyStack.value.slice(0, historyIndex.value + 1)
-      historyStack.value.push(snapshot())
+      historyStack.value.push(nextSnapshot)
       if (historyStack.value.length > HISTORY_LIMIT) {
         historyStack.value.shift()
       }
@@ -87,6 +93,7 @@ export function createHistoryStore(deps: {
         templates: data.templates ?? [],
         version: document.value.version,
       }
+      deps.applyLayout()
       deps.resetSession()
     }
 

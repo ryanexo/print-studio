@@ -12,6 +12,7 @@
 import type { Point } from '@/core/geometry'
 import type { DragSession } from '@/core/pointer-drag'
 import type { PageNode } from '@/core/types'
+import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { createElement } from '@/core/document-model'
 import { elementRegistry } from '@/core/element-registry'
@@ -23,16 +24,15 @@ import {
 import { startPointerDrag } from '@/core/pointer-drag'
 import { clamp, round } from '@/core/units'
 import { contentMmFromClient } from '@/designer/services/stage-service'
-import { useEditorStore } from '@/designer/stores/editor-store'
 
 import { snapThresholdMm } from './snap'
 
 export function beginCreateDrag(
+  store: EditorStore,
   event: PointerEvent,
   type: string,
   page: PageNode,
 ): void {
-  const store = useEditorStore()
   const definition = elementRegistry.get(type)
   if (!definition) {
     return
