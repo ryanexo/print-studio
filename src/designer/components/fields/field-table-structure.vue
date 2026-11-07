@@ -38,7 +38,8 @@ const props = defineProps<{
 }>()
 const model = defineModel<Record<string, unknown>>({ required: true })
 const emit = defineEmits<{ commit: [] }>()
-const store = useEditorContext().store()
+const ctx = useEditorContext()
+const store = ctx.store()
 const headerModeGroup = useId()
 const selectedColumn = ref(0)
 const advancedColumn = ref(false)
@@ -86,6 +87,7 @@ const previewRows = computed(() => {
   if (props.node && props.bindings?.rows) {
     const warnings = new WarningCollector()
     const context = createDataContext(buildSampleInput(store.document.data))
+    context.elements = ctx.elements
     const node = resolveElementNode(
       { ...props.node, props: model.value },
       context,

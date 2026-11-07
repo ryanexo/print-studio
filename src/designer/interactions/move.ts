@@ -15,7 +15,7 @@ import {
   unionRects,
 } from '@/core/geometry'
 import { startPointerDrag } from '@/core/pointer-drag'
-import { contentMmFromClient } from '@/designer/services/stage-service'
+import { getStageService } from '@/designer/services/stage-service'
 
 import { createGeometryUpdater } from './geometry-update'
 import { computeSnap, snapThresholdMm } from './snap'
@@ -34,7 +34,7 @@ export function beginMoveDrag(
   }
 
   const target = event.currentTarget as HTMLElement
-  const startContent = contentMmFromClient(
+  const startContent = getStageService(store).contentMmFromClient(
     event.clientX,
     event.clientY,
     store.view.zoom,
@@ -73,7 +73,7 @@ export function beginMoveDrag(
       }
     },
     onMove(session: DragSession) {
-      const current = contentMmFromClient(
+      const current = getStageService(store).contentMmFromClient(
         session.event.clientX,
         session.event.clientY,
         store.view.zoom,

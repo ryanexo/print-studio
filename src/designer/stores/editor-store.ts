@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import { onScopeDispose, watch } from 'vue'
 
+import type { DocumentStoreOptions } from './document-store'
+
 import { createClipboardStore } from './clipboard-store'
 import { createConfigStore } from './config-store'
 import { createDataSourceStore } from './data-source-store'
@@ -22,167 +24,181 @@ import { createUiStore } from './ui-store'
 import { createViewStore } from './view-store'
 import { createZIndexStore } from './z-index-store'
 
-export const useEditorStore = defineStore('editor', () => {
-  const config = createConfigStore()
-  const rendering = createRenderingStore({ config })
-  const ui = createUiStore()
-  const panel = createPanelStore()
-  const plugin = createPluginStore()
-  const zIndex = createZIndexStore()
-  const document = createDocumentStore({
-    commitHistory() {
-      history.commit()
-    },
-    resetHistory() {
-      history.reset()
-    },
-    resetSession() {
-      resetSession(true)
-    },
-    ui,
-  })
-  const history = createHistoryStore({
-    applyLayout() {
-      layout.apply()
-    },
-    document,
-    resetSession() {
-      resetSession(false)
-    },
-  })
-  const layout = createLayoutStore({ document })
-  const page = createPageStore({ document, history, ui })
-  const template = createTemplateStore({ document, history, page, ui })
-  const scope = createScopeStore([
-    {
-      activate: template.activatePage,
-      resolve() {
-        if (!template.editingTemplate) {
-          return undefined
-        }
-        return {
-          activeId: template.editingPage?.id ?? '',
-          id: template.editingTemplate.id,
-          layoutMode: 'horizontal',
-          pages: template.editingPages,
-        }
+export function defineEditorStore(options: DocumentStoreOptions = {}) {
+  return defineStore('editor', () => {
+    const config = createConfigStore()
+    const rendering = createRenderingStore({
+      config,
+      elements: options.elements,
+      parsers: options.parsers,
+    })
+    const ui = createUiStore()
+    const panel = createPanelStore(options.persistPreferences)
+    const plugin = createPluginStore()
+    const zIndex = createZIndexStore()
+    const document = createDocumentStore({
+      ...options,
+      commitHistory() {
+        history.commit()
       },
-      updatePage: template.updatePage,
-    },
-    {
-      activate: page.setActive,
-      resolve() {
-        return { activeId: page.activeId, id: 'document', pages: page.list }
+      resetHistory() {
+        history.reset()
       },
-      updatePage: page.update,
-    },
-  ])
-  const guide = createGuideStore({ history, scope })
-  const selection = createSelectionStore({ document, guide, scope })
-  const view = createViewStore({ scope, selection })
-  const element = createElementStore({
-    document,
-    history,
-    layout,
-    scope,
-    selection,
-    ui,
-  })
-  const clipboard = createClipboardStore({
-    document,
-    element,
-    history,
-    scope,
-    selection,
-    ui,
-  })
-  const dataSource = createDataSourceStore({ document, history })
-  const followBlock = createFollowBlockStore({
-    document,
-    history,
-    selection,
-    ui,
-  })
-  const repeatGroup = createRepeatGroupStore({
-    document,
-    element,
-    history,
-    page,
-    selection,
-    ui,
-  })
+      resetSession() {
+        resetSession(true)
+      },
+      ui,
+    })
+    const history = createHistoryStore({
+      applyLayout() {
+        layout.apply()
+      },
+      document,
+      resetSession() {
+        resetSession(false)
+      },
+    })
+    const layout = createLayoutStore({ document })
+    const page = createPageStore({ document, history, ui })
+    const template = createTemplateStore({ document, history, page, ui })
+    const scope = createScopeStore([
+      {
+        activate: template.activatePage,
+        resolve() {
+          if (!template.editingTemplate) {
+            return undefined
+          }
+          return {
+            activeId: template.editingPage?.id ?? '',
+            id: template.editingTemplate.id,
+            layoutMode: 'horizontal',
+            pages: template.editingPages,
+          }
+        },
+        updatePage: template.updatePage,
+      },
+      {
+        activate: page.setActive,
+        resolve() {
+          return { activeId: page.activeId, id: 'document', pages: page.list }
+        },
+        updatePage: page.update,
+      },
+    ])
+    const guide = createGuideStore({ history, scope })
+    const selection = createSelectionStore({ document, guide, scope })
+    const view = createViewStore({
+      persistPreferences: options.persistPreferences,
+      scope,
+      selection,
+    })
+    const element = createElementStore({
+      document,
+      elements: options.elements,
+      history,
+      layout,
+      scope,
+      selection,
+      ui,
+    })
+    const clipboard = createClipboardStore({
+      document,
+      element,
+      history,
+      scope,
+      selection,
+      ui,
+    })
+    const dataSource = createDataSourceStore({ document, history })
+    const followBlock = createFollowBlockStore({
+      document,
+      history,
+      selection,
+      ui,
+    })
+    const repeatGroup = createRepeatGroupStore({
+      document,
+      element,
+      history,
+      page,
+      selection,
+      ui,
+    })
 
-  function resetSession(activateFirstPage: boolean): void {
-    selection.reset()
-    element.cancelDraft()
-    template.exitEdit()
-    view.setMarquee(null)
-    view.setSnapLines({ h: [], pageId: '', v: [] })
-    const activeExists = page.has(page.activeId)
-    if (activateFirstPage || !activeExists) {
-      page.setActive(document.data.pages[0]?.id ?? '')
-    }
-  }
-
-  // 进出模板编辑清空选区：模板元素仅在编辑态可选中（页面选区不泄漏进模板画布）
-  watch(
-    () => [scope.id, ...scope.pages.map((page) => page.id)],
-    () => {
+    function resetSession(activateFirstPage: boolean): void {
       selection.reset()
       element.cancelDraft()
+      template.exitEdit()
       view.setMarquee(null)
       view.setSnapLines({ h: [], pageId: '', v: [] })
-    },
-    { flush: 'sync' },
-  )
-
-  watch(
-    () => document.data.pages.map((page) => page.id),
-    (ids, previousIds) => {
-      const moved = ids.filter((id, index) => {
-        const previousIndex = previousIds.indexOf(id)
-        return previousIndex !== index
-      })
-      if (moved.length > 0) {
-        template.syncPageDimensions(moved)
+      const activeExists = page.has(page.activeId)
+      if (activateFirstPage || !activeExists) {
+        page.setActive(document.data.pages[0]?.id ?? '')
       }
-    },
-    { flush: 'sync' },
-  )
-
-  page.setActive(document.data.pages[0]?.id ?? '')
-  history.commit()
-
-  const domains = {
-    clipboard,
-    config,
-    dataSource,
-    document,
-    element,
-    followBlock,
-    guide,
-    history,
-    layout,
-    page,
-    panel,
-    plugin,
-    rendering,
-    repeatGroup,
-    scope,
-    selection,
-    template,
-    ui,
-    view,
-    zIndex,
-  }
-
-  onScopeDispose(() => {
-    for (const child of Object.values(domains)) {
-      child.$dispose()
     }
-  })
 
-  return domains
-})
+    // 进出模板编辑清空选区：模板元素仅在编辑态可选中（页面选区不泄漏进模板画布）
+    watch(
+      () => [scope.id, ...scope.pages.map((page) => page.id)],
+      () => {
+        selection.reset()
+        element.cancelDraft()
+        view.setMarquee(null)
+        view.setSnapLines({ h: [], pageId: '', v: [] })
+      },
+      { flush: 'sync' },
+    )
+
+    watch(
+      () => document.data.pages.map((page) => page.id),
+      (ids, previousIds) => {
+        const moved = ids.filter((id, index) => {
+          const previousIndex = previousIds.indexOf(id)
+          return previousIndex !== index
+        })
+        if (moved.length > 0) {
+          template.syncPageDimensions(moved)
+        }
+      },
+      { flush: 'sync' },
+    )
+
+    page.setActive(document.data.pages[0]?.id ?? '')
+    history.commit()
+
+    const domains = {
+      clipboard,
+      config,
+      dataSource,
+      document,
+      element,
+      followBlock,
+      guide,
+      history,
+      layout,
+      page,
+      panel,
+      plugin,
+      rendering,
+      repeatGroup,
+      scope,
+      selection,
+      template,
+      ui,
+      view,
+      zIndex,
+    }
+
+    onScopeDispose(() => {
+      for (const child of Object.values(domains)) {
+        child.$dispose()
+      }
+    })
+
+    return domains
+  })
+}
+
+export const useEditorStore = defineEditorStore()
 
 export type EditorStore = ReturnType<typeof useEditorStore>

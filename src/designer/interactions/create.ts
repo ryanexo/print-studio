@@ -15,7 +15,6 @@ import type { PageNode } from '@/core/types'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { createElement } from '@/core/document-model'
-import { elementRegistry } from '@/core/element-registry'
 import {
   alignPointToAxis,
   constrainPointToAngle,
@@ -23,7 +22,8 @@ import {
 } from '@/core/geometry'
 import { startPointerDrag } from '@/core/pointer-drag'
 import { clamp, round } from '@/core/units'
-import { contentMmFromClient } from '@/designer/services/stage-service'
+import { getEditorElements } from '@/designer/services/editor-resources'
+import { getStageService } from '@/designer/services/stage-service'
 
 import { snapThresholdMm } from './snap'
 
@@ -33,7 +33,8 @@ export function beginCreateDrag(
   type: string,
   page: PageNode,
 ): void {
-  const definition = elementRegistry.get(type)
+  const elements = getEditorElements(store)
+  const definition = elements.get(type)
   if (!definition) {
     return
   }
@@ -44,7 +45,11 @@ export function beginCreateDrag(
   }
   const layoutOffset = { x: layout.x, y: layout.y }
   const zoom = store.view.zoom
-  const start = contentMmFromClient(event.clientX, event.clientY, zoom)
+  const start = getStageService(store).contentMmFromClient(
+    event.clientX,
+    event.clientY,
+    zoom,
+  )
   const startX = clamp(start.x - layoutOffset.x, 0, page.width)
   const startY = clamp(start.y - layoutOffset.y, 0, page.height)
   const startPoint: Point = { x: startX, y: startY }
@@ -54,7 +59,7 @@ export function beginCreateDrag(
   if (pointCapability) {
     const applyPointDraft = (points: Point[]) => {
       if (!store.element.draftElement) {
-        store.element.setDraft(createElement(type), page.id)
+        store.element.setDraft(createElement(type, {}, elements), page.id)
       }
       const draft = store.element.draftElement
       if (draft) {
@@ -72,7 +77,7 @@ export function beginCreateDrag(
         store.element.commitDraft()
       },
       onMove(session: DragSession) {
-        const current = contentMmFromClient(
+        const current = getStageService(store).contentMmFromClient(
           session.event.clientX,
           session.event.clientY,
           zoom,
@@ -102,7 +107,7 @@ export function beginCreateDrag(
   // ---- 定界框元素：矩形拖拽创建 ----
   const applyDraft = (x: number, y: number, width: number, height: number) => {
     if (!store.element.draftElement) {
-      const draft = createElement(type)
+      const draft = createElement(type, {}, elements)
       Object.assign(draft, {
         height: round(Math.max(height, 1)),
         width: round(Math.max(width, 1)),
@@ -124,7 +129,7 @@ export function beginCreateDrag(
     onEnd(_session, moved) {
       if (!moved || !store.element.draftElement) {
         // 单击：默认尺寸，点击点为元素中心
-        const draft = createElement(type)
+        const draft = createElement(type, {}, elements)
         draft.x = round(
           clamp(
             startX - draft.width / 2,
@@ -144,7 +149,7 @@ export function beginCreateDrag(
       store.element.commitDraft()
     },
     onMove(session: DragSession) {
-      const current = contentMmFromClient(
+      const current = getStageService(store).contentMmFromClient(
         session.event.clientX,
         session.event.clientY,
         zoom,

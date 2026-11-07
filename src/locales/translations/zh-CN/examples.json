@@ -1,0 +1,17 @@
+{
+  "embedded": {
+    "pageTitle": "后台模板管理",
+    "integrationHint": "示例中的内存读写可以替换为后台接口。设计器与打印运行时分别加载。",
+    "openDesigner": "设计模板",
+    "closeDesigner": "关闭设计器",
+    "loadedStatus": "模板已从后台加载",
+    "savedStatus": "模板已保存，再次打开会恢复此次保存的内容",
+    "outputStatus": "输出完成",
+    "dirtyStatus": "存在未保存修改",
+    "cleanStatus": "所有修改已保存",
+    "htmlAction": "导出 HTML",
+    "pdfAction": "导出 PDF",
+    "previewAction": "打印预览",
+    "printAction": "打印"
+  }
+}

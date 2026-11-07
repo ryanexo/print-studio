@@ -220,10 +220,12 @@ function createMovedColumn(
   return column
 }
 
-export function createPanelStore() {
+export function createPanelStore(persistPreferences = true) {
   return defineStore('editor-panel', ({ action }) => {
     const definitions = shallowReactive<Record<string, PanelDefinition>>({})
-    const layout = ref<PanelLayout>(loadLayout())
+    const layout = ref<PanelLayout>(
+      persistPreferences ? loadLayout() : { columns: [], version: 1 },
+    )
     const openGroupId = ref<null | string>(null)
     const drag = ref<null | PanelDragState>(null)
     const dragLayout = ref<null | PanelLayout>(null)
@@ -262,7 +264,7 @@ export function createPanelStore() {
     })
 
     function persist(): void {
-      if (dragLayout.value) {
+      if (!persistPreferences || dragLayout.value) {
         return
       }
       try {

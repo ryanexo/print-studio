@@ -19,7 +19,7 @@ import {
   createDocumentDataContext,
   resolveDocumentVariableNode,
 } from '@/core/document-variable-resolver'
-import { elementRegistry, hitTestNode } from '@/core/element-registry'
+import { hitTestNode } from '@/core/element-registry'
 import { getPageContentRect } from '@/core/page-layout'
 import { resolvePageBackground } from '@/core/render/color'
 import { PX_PER_MM } from '@/core/units'
@@ -79,6 +79,7 @@ const displayElements = computed<ElementNode[]>(() => {
   }
   const input = buildSampleInput(store.document.data)
   const context = createDocumentDataContext(input, canvasVariables.value)
+  context.elements = ctx.elements
   const warnings = new WarningCollector()
   const pageGroups = store.repeatGroup.getByPage(props.page.id)
   const collectionCache = new Map<string, unknown[]>()
@@ -147,6 +148,7 @@ const templateUnderlay = computed<ElementNode[]>(() => {
   }
   const input = buildSampleInput(store.document.data)
   const context = createDocumentDataContext(input, canvasVariables.value)
+  context.elements = ctx.elements
   const warnings = new WarningCollector()
   return template.page.elements.map((node) => {
     return resolveElementNode(node, context, warnings)
@@ -252,13 +254,13 @@ function onSurfacePointerDown(event: PointerEvent): void {
     return
   }
   const toolDefinition = store.view.activeTool.startsWith('element:')
-    ? elementRegistry.get(store.view.activeTool.slice('element:'.length))
+    ? ctx.elements.get(store.view.activeTool.slice('element:'.length))
     : undefined
   if (toolDefinition) {
     // 选区操作优先于任何工具：指针位于选中元素本体上时只触发移动
     // （缩放/旋转由选框手柄自行处理；线等点驱动元素按图形本体命中而非包围盒）
     const target = pageSelectionNodes().find((node) => {
-      return hitTestNode(node, pagePointFromEvent(event))
+      return hitTestNode(node, pagePointFromEvent(event), ctx.elements)
     })
     if (target) {
       beginMoveDrag(store, event, target.id, props.page)

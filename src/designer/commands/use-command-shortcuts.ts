@@ -29,6 +29,10 @@ export function useCommandShortcuts(ctx: EditorContext): void {
 
   function canDispatch(event: KeyboardEvent): boolean {
     const target = event.target
+    const root = ctx.root?.()
+    if (root && (!(target instanceof Node) || !root.contains(target))) {
+      return false
+    }
     return !(
       (target instanceof HTMLElement &&
         (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) ||
@@ -36,7 +40,7 @@ export function useCommandShortcuts(ctx: EditorContext): void {
           target.closest('[contenteditable]:not([contenteditable="false"])') !==
             null)) ||
       Array.from(
-        document.querySelectorAll<HTMLElement>('.base-dialog-host'),
+        (root ?? document).querySelectorAll<HTMLElement>('.base-dialog-host'),
       ).some((dialog) => dialog.getClientRects().length > 0)
     )
   }

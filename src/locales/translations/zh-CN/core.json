@@ -77,6 +77,11 @@
   "frame": {
     "loadTimeout": "打印资源加载超时，请检查网络后重试。"
   },
+  "output": {
+    "previewTitle": "打印预览",
+    "closePreview": "关闭打印预览",
+    "windowUnavailable": "无法访问打印窗口"
+  },
   "image": {
     "loadFailedHint": "图片加载失败",
     "loadFailed": "图片加载失败：{imageUrl}"

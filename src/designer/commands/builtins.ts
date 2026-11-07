@@ -13,7 +13,7 @@ import type { EditorContext } from '@/designer/context/editor-context'
 
 import { clamp } from '@/core/units'
 import { useDocumentActions } from '@/designer/services/document-actions'
-import { getStageController } from '@/designer/services/stage-service'
+import { getStageService } from '@/designer/services/stage-service'
 import { buildToolList } from '@/designer/tools'
 import { CANVAS_BACKGROUND_PRESETS } from '@/designer/ui/canvas-background'
 import { trans } from '@/locales/runtime'
@@ -84,7 +84,11 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       run: () => actions().saveJson(),
       shortcut: 'Ctrl+S',
       get title() {
-        return trans('designer.builtins.saveDocumentTitle')
+        return trans(
+          store().document.hasSaveHandler
+            ? 'designer.builtins.saveTemplateTitle'
+            : 'designer.builtins.saveDocumentTitle',
+        )
       },
     },
     {
@@ -297,7 +301,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       icon: 'fit',
       id: 'view.zoomFit',
       order: 3,
-      run: () => getStageController()?.fitToViewport(),
+      run: () => getStageService(store()).getStageController()?.fitToViewport(),
       shortcut: 'Ctrl+0',
       get title() {
         return trans('designer.builtins.fitToWindowTitle')
@@ -329,7 +333,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
           ? ctx_.store().page.get(pageId)
           : ctx_.store().page.active
         if (page) {
-          getStageController()?.centerPages(page)
+          getStageService(store()).getStageController()?.centerPages(page)
         }
       },
       get title() {
@@ -1063,28 +1067,12 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
   ]
 
-  const definitions = [...commands]
-  const previous = new Map(
-    definitions.map((command) => {
-      return [command.id, ctx.commands.get(command.id)]
-    }),
-  )
-  ctx.commands.registerAll(definitions)
+  const disposeCommands = ctx.commands.registerScoped(commands)
   const disposeTools = installToolCommands(ctx)
 
   return () => {
     disposeTools()
-    for (const command of definitions) {
-      if (ctx.commands.get(command.id) !== command) {
-        continue
-      }
-      const original = previous.get(command.id)
-      if (original) {
-        ctx.commands.register(original)
-      } else {
-        ctx.commands.unregister(command.id)
-      }
-    }
+    disposeCommands()
   }
 }
 

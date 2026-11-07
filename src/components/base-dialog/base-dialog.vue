@@ -2,8 +2,9 @@
 import type { DialogCloseContext } from 'tdesign-vue-next'
 
 import { CheckIcon, CloseIcon } from 'tdesign-icons-vue-next'
-import { computed, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, h, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
+import { PopupContainerKey } from '@/components/popup-layer/container'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useZIndex } from '@/composables/use-z-index'
 import { trans } from '@/locales/runtime'
@@ -32,6 +33,7 @@ const emit = defineEmits<{
   'update:visible': [visible: boolean]
 }>()
 const contentRef = ref<HTMLElement>()
+const popupContainer = inject(PopupContainerKey, undefined)
 const dialogVisible = ref(false)
 const { isTop, zIndex: overlayZIndex } = useZIndex(
   () => dialogVisible.value,
@@ -248,7 +250,7 @@ onBeforeUnmount(restoreFocus)
     :prevent-scroll-through="true"
     :show-overlay="true"
     :show-in-attached-element="false"
-    attach="body"
+    :attach="popupContainer ?? 'body'"
     mode="modal"
     placement="center"
     role="dialog"

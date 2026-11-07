@@ -15,7 +15,7 @@ import type {
 
 import { resolveElementNode } from './data-context'
 import { cloneElement } from './document-model'
-import { elementRegistry } from './element-registry'
+import { resolveElementRegistry } from './element-registry'
 import { DesignerException } from './errors'
 import { layoutTargetKey } from './follow-block'
 import { getLayoutBounds } from './follow-layout'
@@ -61,7 +61,7 @@ export function expandFlowPage(options: FlowExpandContext): ElementNode[][] {
   const isFlowElement = (node: ElementNode): boolean => {
     return (
       targetedIds.has(node.id) ||
-      Boolean(elementRegistry.get(node.type)?.paginate)
+      Boolean(resolveElementRegistry(context).get(node.type)?.paginate)
     )
   }
   const repeated = resolved.filter((node) => !isFlowElement(node))
@@ -186,13 +186,15 @@ function placeFollowBlock(
   const elements = members.map((node) => {
     const copy = cloneElement(node)
     Object.assign(copy, translateNodePatch(copy, 0, top - bounds.y))
-    const chunks = elementRegistry.get(copy.type)?.paginate?.({
-      getPage: () => getPage(draftIndex),
-      node: copy,
-      page: getPage(draftIndex),
-      props: copy.props,
-      warnings,
-    })
+    const chunks = resolveElementRegistry(context)
+      .get(copy.type)
+      ?.paginate?.({
+        getPage: () => getPage(draftIndex),
+        node: copy,
+        page: getPage(draftIndex),
+        props: copy.props,
+        warnings,
+      })
     if (chunks && chunks.length > 1) {
       throwFlowLayoutError(block.name)
     }
@@ -214,7 +216,9 @@ function* placeFlowElement(
 ): Generator<MaterializedPlacement> {
   const { getPage, warnings } = options
   const node = cloneElement(source)
-  const paginate = elementRegistry.get(node.type)?.paginate
+  const paginate = resolveElementRegistry(options.context).get(
+    node.type,
+  )?.paginate
   const draftIndex = cursor.draftIndex
   Object.assign(
     node,

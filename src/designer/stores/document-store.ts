@@ -1,7 +1,11 @@
+import { cloneDeep } from 'es-toolkit'
 import { defineStore } from 'pinia'
-import { onScopeDispose, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 
+import type { ErrorRuntime } from '@/components/error-fallback/core'
+import type { ElementRegistry } from '@/core/element-registry'
 import type { PrintDocument } from '@/core/types'
+import type { ParserRegistry } from '@/parser/types'
 
 import { createSeedDocument, deserializeDocument } from '@/core/document-model'
 import { DesignerException } from '@/core/errors'
@@ -12,12 +16,40 @@ import type { createUiStore } from './ui-store'
 
 const STORAGE_KEY = 'print-studio:document'
 
-function loadInitialDocument(): PrintDocument {
+export interface DocumentStorage {
+  get(): null | string
+  set(document: string): void
+}
+
+export interface DocumentStoreOptions {
+  createDocument?: () => PrintDocument
+  elements?: ElementRegistry
+  errors?: ErrorRuntime
+  initialDocument?: PrintDocument
+  onSave?: (document: PrintDocument) => Promise<void>
+  parsers?: ParserRegistry
+  persistPreferences?: boolean
+  storage?: DocumentStorage | false
+}
+
+function loadInitialDocument(options: DocumentStoreOptions): PrintDocument {
+  if (options.initialDocument) {
+    return deserializeDocument(
+      cloneDeep(options.initialDocument),
+      options.elements,
+    ).document
+  }
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    let raw: null | string = null
+    if (options.storage) {
+      raw = options.storage.get()
+    } else if (options.storage !== false) {
+      raw = localStorage.getItem(STORAGE_KEY)
+    }
     if (raw) {
       const { document: doc, skippedTypes } = deserializeDocument(
         JSON.parse(raw),
+        options.elements,
       )
       if (skippedTypes.length > 0) {
         console.warn(
@@ -39,31 +71,49 @@ function loadInitialDocument(): PrintDocument {
         detail: trans('designer.documentStore.autoSaveRestoreFailedDetail'),
       },
     )
-    void getErrorRuntime().capture(exception, { source: 'store.init' })
+    void (options.errors ?? getErrorRuntime()).capture(exception, {
+      source: 'store.init',
+    })
   }
-  return createSeedDocument()
+  return options.createDocument?.() ?? createSeedDocument()
 }
 
-export function createDocumentStore(deps: {
-  commitHistory(): void
-  resetHistory(): void
-  resetSession(): void
-  ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
-}) {
+export function createDocumentStore(
+  deps: DocumentStoreOptions & {
+    commitHistory(): void
+    resetHistory(): void
+    resetSession(): void
+    ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
+  },
+) {
   return defineStore('editor-document', () => {
     const toast = deps.ui.toast
 
-    const document = ref<PrintDocument>(loadInitialDocument())
+    const document = ref<PrintDocument>(loadInitialDocument(deps))
+    const savedSnapshot = ref(JSON.stringify(document.value))
+    const saving = ref(false)
+    const dirty = computed(
+      () => JSON.stringify(document.value) !== savedSnapshot.value,
+    )
+    let savePromise: Promise<void> | undefined
+    let documentGeneration = 0
 
     let saveTimer: ReturnType<typeof setTimeout> | undefined
 
     watch(
       document,
       () => {
+        if (deps.storage === false) {
+          return
+        }
         clearTimeout(saveTimer)
         saveTimer = setTimeout(() => {
           try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(document.value))
+            if (deps.storage) {
+              deps.storage.set(JSON.stringify(document.value))
+            } else {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(document.value))
+            }
           } catch (error) {
             const exception = new DesignerException(
               trans('designer.documentStore.autoSaveFailed'),
@@ -72,7 +122,7 @@ export function createDocumentStore(deps: {
                 code: 'document.autosave-failed',
               },
             )
-            void getErrorRuntime().capture(exception, {
+            void (deps.errors ?? getErrorRuntime()).capture(exception, {
               source: 'store.autosave',
             })
           }
@@ -82,7 +132,8 @@ export function createDocumentStore(deps: {
     )
 
     function newDocument(): void {
-      document.value = createSeedDocument()
+      documentGeneration += 1
+      document.value = deps.createDocument?.() ?? createSeedDocument()
       document.value.pages[0].elements = []
       document.value.pages[0].name = trans(
         'designer.documentStore.initialPageName',
@@ -107,8 +158,13 @@ export function createDocumentStore(deps: {
           },
         )
       }
-      const { document: doc, skippedTypes } = deserializeDocument(parsed)
+      const { document: doc, skippedTypes } = deserializeDocument(
+        parsed,
+        deps.elements,
+      )
+      documentGeneration += 1
       document.value = doc
+      savedSnapshot.value = JSON.stringify(doc)
       deps.resetSession()
 
       deps.resetHistory()
@@ -136,12 +192,53 @@ export function createDocumentStore(deps: {
       }
     }
 
+    function loadDocument(value: PrintDocument): void {
+      loadDocumentJson(JSON.stringify(value))
+    }
+
+    /** 导出文档快照（深拷贝）：宿主边界读取与保存流程共用，避免外部持有内部响应式引用 */
+    function getDocument(): PrintDocument {
+      return cloneDeep(document.value)
+    }
+
+    function save(): Promise<void> {
+      if (savePromise) {
+        return savePromise
+      }
+      const onSave = deps.onSave
+      if (!onSave) {
+        throw new Error('No template save handler configured')
+      }
+      const snapshot = getDocument()
+      const serialized = JSON.stringify(snapshot)
+      const generation = documentGeneration
+      saving.value = true
+      savePromise = Promise.resolve()
+        .then(() => onSave(snapshot))
+        .then(() => {
+          if (generation === documentGeneration) {
+            savedSnapshot.value = serialized
+          }
+        })
+        .finally(() => {
+          saving.value = false
+          savePromise = undefined
+        })
+      return savePromise
+    }
+
     onScopeDispose(() => clearTimeout(saveTimer))
     return {
       create: newDocument,
       data: document,
+      dirty,
+      getDocument,
+      hasSaveHandler: Boolean(deps.onSave),
+      load: loadDocument,
       loadJson: loadDocumentJson,
       rename: renameDocument,
+      save,
+      saving,
     }
   })()
 }

@@ -7,6 +7,7 @@ import { v7 as uuidv7 } from 'uuid'
 
 import { trans } from '@/locales/runtime'
 
+import type { ElementRegistry } from './element-registry'
 import type { PageLayout } from './page-layout'
 import type {
   DataSource,
@@ -186,8 +187,9 @@ export function createTemplate(
 export function createElement(
   type: string,
   overrides: Partial<ElementNode> = {},
+  elements: ElementRegistry = elementRegistry,
 ): ElementNode {
-  const definition = elementRegistry.get(type)
+  const definition = elements.get(type)
   if (!definition) {
     throw new Error(
       trans('core.documentModel.unregisteredElementType', {
@@ -220,7 +222,7 @@ export function createElement(
     overrides.height !== undefined && overrides.width === undefined
       ? { height: node.height }
       : { width: node.width }
-  Object.assign(node, constrainElementSize(node, size))
+  Object.assign(node, constrainElementSize(node, size, elements))
   return node
 }
 
@@ -645,7 +647,10 @@ function createSeedDataSources(): DataSource[] {
  * 反序列化外部 JSON：宽容校验 + 字段补全 + 剔除未注册的元素类型。
  * 返回 { document, skippedTypes }，调用方据此提示用户。
  */
-export function deserializeDocument(raw: unknown): {
+export function deserializeDocument(
+  raw: unknown,
+  elements: ElementRegistry = elementRegistry,
+): {
   document: PrintDocument
   skippedTypes: string[]
 } {
@@ -663,7 +668,11 @@ export function deserializeDocument(raw: unknown): {
   const skippedTypes: string[] = []
   const hasLegacyPages =
     !Array.isArray(source.templates) || source.templates.length === 0
-  const templates = deserializeTemplates(source.templates, skippedTypes)
+  const templates = deserializeTemplates(
+    source.templates,
+    skippedTypes,
+    elements,
+  )
   const templateDocument: PrintDocument = {
     name: '',
     pages: source.pages,
@@ -697,7 +706,7 @@ export function deserializeDocument(raw: unknown): {
           ...resolvePageLayout(template.page),
         }
       : normalizedPage
-    return deserializePage(page, pageIndex, skippedTypes)
+    return deserializePage(page, pageIndex, skippedTypes, elements)
   })
 
   const document: PrintDocument = {
@@ -759,6 +768,7 @@ function deserializePage(
   raw: null | Partial<PageNode>,
   index: number,
   skippedTypes: string[],
+  elements: ElementRegistry,
 ): PageNode {
   const page: PageNode = {
     background:
@@ -784,7 +794,7 @@ function deserializePage(
 
   if (Array.isArray(raw?.elements)) {
     for (const rawNode of raw.elements) {
-      const node = deserializeElement(rawNode, skippedTypes)
+      const node = deserializeElement(rawNode, skippedTypes, elements)
       if (node) {
         page.elements.push(node)
       }
@@ -798,6 +808,7 @@ function deserializePage(
 function deserializeTemplates(
   raw: unknown,
   skippedTypes: string[],
+  elements: ElementRegistry,
 ): PageTemplate[] {
   const templates: PageTemplate[] = []
   if (Array.isArray(raw)) {
@@ -819,6 +830,7 @@ function deserializeTemplates(
         source.page ?? null,
         templates.length,
         skippedTypes,
+        elements,
       )
       page.id = id
       page.name = name
@@ -828,6 +840,7 @@ function deserializeTemplates(
           source.evenPage ?? null,
           templates.length,
           skippedTypes,
+          elements,
         )
         evenPage.id = `${id}-even`
         evenPage.name = name
@@ -888,6 +901,7 @@ function deserializeGuides(raw: unknown): Guide[] {
 function deserializeElement(
   raw: unknown,
   skippedTypes: string[],
+  elements: ElementRegistry,
 ): ElementNode | undefined {
   if (
     !raw ||
@@ -898,7 +912,7 @@ function deserializeElement(
     return undefined
   }
 
-  const definition = elementRegistry.get(raw.type)
+  const definition = elements.get(raw.type)
   if (!definition) {
     if (!skippedTypes.includes(raw.type)) {
       skippedTypes.push(raw.type)
@@ -907,7 +921,7 @@ function deserializeElement(
   }
 
   const source = raw as Partial<ElementNode>
-  const base = createElement(raw.type)
+  const base = createElement(raw.type, {}, elements)
   const node: ElementNode = {
     bindings: deserializeBindings(source.bindings),
     height: toFinite(source.height, definition.defaultSize.height),
@@ -933,7 +947,10 @@ function deserializeElement(
   if (definition.pointBased) {
     restoreNodePoints(node, source.points)
   }
-  Object.assign(node, constrainElementSize(node, { width: node.width }))
+  Object.assign(
+    node,
+    constrainElementSize(node, { width: node.width }, elements),
+  )
 
   return node
 }

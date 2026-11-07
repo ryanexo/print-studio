@@ -21,8 +21,12 @@ vi.mock('@/core/pointer-drag', () => {
 
 vi.mock('../services/stage-service', () => {
   return {
-    contentMmFromClient(x: number, y: number) {
-      return { x, y }
+    getStageService() {
+      return {
+        contentMmFromClient(clientX: number, clientY: number) {
+          return { x: clientX, y: clientY }
+        },
+      }
     },
   }
 })

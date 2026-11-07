@@ -12,7 +12,7 @@ import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { constrainPointToAngle, pointsNodePatch } from '@/core/geometry'
 import { startPointerDrag } from '@/core/pointer-drag'
-import { contentMmFromClient } from '@/designer/services/stage-service'
+import { getStageService } from '@/designer/services/stage-service'
 
 import type { SnapOptions } from './snap'
 
@@ -39,7 +39,11 @@ export function beginPointDrag(
   }
   const layoutOffset = { x: layout.x, y: layout.y }
   const zoom = store.view.zoom
-  const startContent = contentMmFromClient(event.clientX, event.clientY, zoom)
+  const startContent = getStageService(store).contentMmFromClient(
+    event.clientX,
+    event.clientY,
+    zoom,
+  )
   const startSnapshot = startPoints.map((point) => {
     return { x: point.x, y: point.y }
   })
@@ -72,7 +76,7 @@ export function beginPointDrag(
       }
     },
     onMove(session: DragSession) {
-      const current = contentMmFromClient(
+      const current = getStageService(store).contentMmFromClient(
         session.event.clientX,
         session.event.clientY,
         zoom,

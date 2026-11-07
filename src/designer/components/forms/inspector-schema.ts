@@ -1,6 +1,7 @@
 import { shallowReactive } from 'vue'
 
 import type { SFormSchemaItem } from '@/components/s-form'
+import type { ElementRegistry } from '@/core/element-registry'
 import type {
   ElementNode,
   InspectorField,
@@ -14,6 +15,7 @@ export type InspectorControlFactory = (
   field: InspectorField,
   commit: () => void,
   node: ElementNode,
+  elements?: ElementRegistry,
 ) => SFormSchemaItem
 
 const controls = shallowReactive(
@@ -24,8 +26,8 @@ const builtinControls = {
   boolean(field, commit) {
     return { field: 'value', props: { onCommit: commit }, type: 'booleanField' }
   },
-  color(field, commit, node) {
-    const defaults = elementRegistry.get(node.type)?.createProps() ?? {}
+  color(field, commit, node, elements = elementRegistry) {
+    const defaults = elements.get(node.type)?.createProps() ?? {}
     const resetValue = readInspectorValue({ ...node, props: defaults }, field)
 
     return {
@@ -109,13 +111,14 @@ export function createInspectorSchema(
   field: InspectorField,
   commit: () => void,
   node: ElementNode,
+  elements: ElementRegistry = elementRegistry,
 ): SFormSchemaItem[] {
   const factory = controls.get(field.type)
   if (!factory) {
     throw new Error(`Unregistered inspector control: ${field.type}`)
   }
 
-  const schema = factory(field, commit, node)
+  const schema = factory(field, commit, node, elements)
   return [
     Object.assign({}, schema, {
       props: { ...field.controlProps, ...schema.props },

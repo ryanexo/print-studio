@@ -16,7 +16,9 @@ export default defineConfig(
 
   globalIgnores([
     '**/dist/**',
+    '**/dist-example/**',
     '**/dist-ssr/**',
+    '**/lib/**',
     '**/coverage/**',
     '**/auto-imports.d.ts',
     '**/components.d.ts',

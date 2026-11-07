@@ -35,6 +35,22 @@ import FallbackBlock from './ui/fallback-block.vue'
 import ToastHost from './ui/toast-host.vue'
 
 const ctx = useEditorContext()
+const props = withDefaults(
+  defineProps<{
+    infoBar?: boolean
+    menuBar?: boolean
+    optionsBar?: boolean
+    panels?: boolean
+    toolBar?: boolean
+  }>(),
+  {
+    infoBar: true,
+    menuBar: true,
+    optionsBar: true,
+    panels: true,
+    toolBar: true,
+  },
+)
 const { commands, errors } = ctx
 useCommandShortcuts(ctx)
 
@@ -111,12 +127,12 @@ onMounted(() => {
       minHeight: 'var(--designer-min-height)',
     }"
   >
-    <menu-bar :menus="menus" />
+    <menu-bar v-if="props.menuBar" :menus="menus" />
 
     <div class="flex min-h-0 flex-1 flex-nowrap">
-      <tool-bar />
+      <tool-bar v-if="props.toolBar" />
       <div class="flex min-w-0 flex-1 flex-col">
-        <options-bar />
+        <options-bar v-if="props.optionsBar" />
         <!-- 画布边界：渲染崩溃降级为提示块，不拖垮整个设计器 -->
         <error-boundary :runtime="errors">
           <canvas-stage />
@@ -130,10 +146,10 @@ onMounted(() => {
           </template>
         </error-boundary>
       </div>
-      <panel-dock />
+      <panel-dock v-if="props.panels" />
     </div>
 
-    <info-bar @fit="fitToViewport" />
+    <info-bar v-if="props.infoBar" @fit="fitToViewport" />
 
     <context-menu />
     <toast-host />

@@ -9,7 +9,7 @@ import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { startPointerDrag } from '@/core/pointer-drag'
 import { clamp } from '@/core/units'
-import { contentMmFromClient } from '@/designer/services/stage-service'
+import { getStageService } from '@/designer/services/stage-service'
 
 export function beginGuideDrag(
   store: EditorStore,
@@ -47,7 +47,7 @@ export function beginGuideDrag(
       store.history.commit()
     },
     onMove(session: DragSession) {
-      const current = contentMmFromClient(
+      const current = getStageService(store).contentMmFromClient(
         session.event.clientX,
         session.event.clientY,
         zoom,
@@ -65,7 +65,11 @@ export function beginGuideDrag(
     },
     pointerId: event.pointerId,
     startClient: { x: event.clientX, y: event.clientY },
-    startPoint: contentMmFromClient(event.clientX, event.clientY, zoom),
+    startPoint: getStageService(store).contentMmFromClient(
+      event.clientX,
+      event.clientY,
+      zoom,
+    ),
     tag: 'guide',
     target,
     threshold: 1,

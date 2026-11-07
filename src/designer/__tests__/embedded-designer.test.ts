@@ -1,0 +1,160 @@
+import { createPinia, disposePinia, setActivePinia } from 'pinia'
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+
+import { getSFormComponent } from '@/components/s-form'
+import { createPage } from '@/core/document-model'
+import { createEditorContext } from '@/designer/context/editor-context'
+import { createPresetsPlugin } from '@/designer/presets'
+import { getStageService } from '@/designer/services/stage-service'
+
+const contexts: ReturnType<typeof createEditorContext>[] = []
+
+afterEach(() => {
+  for (const ctx of contexts.splice(0)) {
+    ctx.dispose?.()
+  }
+  vi.restoreAllMocks()
+})
+
+function createContext(
+  options: Parameters<typeof createEditorContext>[0] = {},
+) {
+  const ctx = createEditorContext({
+    initialDocument: {
+      name: 'Saved template',
+      pages: [createPage()],
+      version: '1.0',
+    },
+    ...options,
+  })
+  contexts.push(ctx)
+  return ctx
+}
+
+describe('embedded designer', () => {
+  it('isolates documents, history, events and stage services from other instances and the host Pinia', () => {
+    const host = createPinia()
+    setActivePinia(host)
+    const first = createContext()
+    const second = createContext()
+    const listener = vi.fn()
+    second.events.on('document:changed', listener)
+    first.store().element.add('rect')
+    expect(first.store().page.active?.elements).toHaveLength(1)
+    expect(second.store().page.active?.elements).toHaveLength(0)
+    expect(second.store().history.canUndo).toBe(false)
+    expect(listener).not.toHaveBeenCalled()
+    expect(getStageService(first.store())).not.toBe(
+      getStageService(second.store()),
+    )
+    first.dispose?.()
+    expect(getSFormComponent('colorField')).toBeDefined()
+    second.store().element.add('text')
+    expect(second.store().page.active?.elements).toHaveLength(1)
+    disposePinia(host)
+  })
+
+  it('saves an immutable snapshot and retains edits made while saving', async () => {
+    let finish!: () => void
+    const save = vi.fn(
+      (_document: import('@/core/types').PrintDocument) =>
+        new Promise<void>((resolve) => {
+          finish = resolve
+        }),
+    )
+    const ctx = createContext({ onSave: save })
+    const store = ctx.store()
+    store.document.rename('First edit')
+    const pending = store.document.save()
+    const duplicate = store.document.save()
+    await Promise.resolve()
+    store.document.rename('Second edit')
+    finish()
+    await Promise.all([pending, duplicate])
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(save.mock.calls[0][0]).toMatchObject({ name: 'First edit' })
+    expect(store.document.dirty).toBe(true)
+    expect(store.document.saving).toBe(false)
+  })
+
+  it('keeps unsaved state after a failed save and resets history when loading', async () => {
+    const ctx = createContext({
+      onSave: async () => {
+        throw new Error('offline')
+      },
+    })
+    const store = ctx.store()
+    store.document.rename('Changed')
+    await expect(store.document.save()).rejects.toThrow('offline')
+    expect(store.document.dirty).toBe(true)
+    store.document.load({
+      name: 'Reloaded',
+      pages: [createPage()],
+      version: '1.0',
+    })
+    expect(store.document.dirty).toBe(false)
+    expect(store.history.canUndo).toBe(false)
+    const snapshot = store.document.getDocument()
+    snapshot.pages[0].name = 'Outside change'
+    expect(store.page.active?.name).not.toBe('Outside change')
+  })
+
+  it('does not restore or autosave to the host localStorage by default', async () => {
+    const get = vi.spyOn(Storage.prototype, 'getItem')
+    const set = vi.spyOn(Storage.prototype, 'setItem')
+    const ctx = createContext()
+    ctx.store().document.rename('Changed')
+    await nextTick()
+    expect(get).not.toHaveBeenCalled()
+    expect(set).not.toHaveBeenCalled()
+  })
+
+  it('preserves saved data sources until a preset is explicitly selected', async () => {
+    const ctx = createContext()
+    const preset = { key: 'order', label: 'Orders', schema: [] }
+    ctx.plugins.use(createPresetsPlugin({ dataSources: [preset] }))
+    expect(ctx.store().dataSource.get('order')).toBeUndefined()
+    await ctx.commands.execute('preset.datasource.order')
+    expect(ctx.store().dataSource.get('order')).toMatchObject(preset)
+    const source = ctx.store().dataSource.get('order')
+    if (!source) {
+      throw new Error('Preset data source was not imported')
+    }
+    ctx.store().dataSource.upsert({ ...source, label: 'Saved definition' })
+    await ctx.commands.execute('preset.datasource.order')
+    expect(ctx.store().dataSource.get('order')?.label).toBe('Saved definition')
+  })
+
+  it('restores replaced preset commands and preserves later overrides on disposal', () => {
+    const ctx = createContext()
+    const original = {
+      id: 'preset.datasource.order',
+      run: vi.fn(),
+      title: 'Original',
+    }
+    const override = {
+      id: 'preset.datasource.customer',
+      run: vi.fn(),
+      title: 'Override',
+    }
+    ctx.commands.register(original)
+    ctx.plugins.use(
+      createPresetsPlugin({
+        dataSources: [
+          { key: 'order', label: 'Orders', schema: [] },
+          { key: 'customer', label: 'Customers', schema: [] },
+          { key: 'items', label: 'Items', schema: [] },
+        ],
+      }),
+    )
+    ctx.commands.register(override)
+
+    ctx.plugins.dispose('host:presets')
+
+    expect(ctx.commands.get(original.id)).toBe(original)
+    expect(ctx.commands.get(override.id)).toBe(override)
+    expect(ctx.commands.has('preset.datasource.items')).toBe(false)
+  })
+})

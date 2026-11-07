@@ -54,12 +54,27 @@ declare module '@/components/s-form/types' {
   > {}
 }
 
+let installations = 0
+let disposeShared: (() => void) | undefined
+
+function releaseShared(): void {
+  installations -= 1
+  if (installations === 0) {
+    disposeShared?.()
+    disposeShared = undefined
+  }
+}
+
 export const tdesignFormsPlugin: DesignerPlugin = {
   get description() {
     return trans('designer.tdesignForms.pluginDescription')
   },
   name: 'builtin:tdesign-forms',
   setup: () => {
+    installations += 1
+    if (installations > 1) {
+      return releaseShared
+    }
     const components: [string, Component][] = [
       ['booleanField', FieldBoolean],
       ['imageField', FieldImage],
@@ -120,10 +135,11 @@ export const tdesignFormsPlugin: DesignerPlugin = {
         }
       }),
     )
-    return () => {
+    disposeShared = () => {
       for (const dispose of disposers.reverse()) {
         dispose()
       }
     }
+    return releaseShared
   },
 }

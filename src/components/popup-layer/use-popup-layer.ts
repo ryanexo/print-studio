@@ -5,12 +5,15 @@ import { computed, inject, ref, toValue } from 'vue'
 
 import { useZIndex, ZIndexKey } from '@/composables/use-z-index'
 
+import { PopupContainerKey } from './container'
+
 export function usePopupLayer(
   options: MaybeRefOrGetter<PopupProps> = {},
   visibilityEvent: 'popup' | 'popupProps' = 'popupProps',
   controlledVisible?: MaybeRefOrGetter<boolean | undefined>,
 ) {
   const manager = inject(ZIndexKey, null)
+  const container = inject(PopupContainerKey, undefined)
   const visible = ref(Boolean(toValue(options).defaultVisible))
   const popupVisible = computed(() => {
     return (
@@ -31,6 +34,7 @@ export function usePopupLayer(
     : undefined
   const popupProps = computed<PopupProps>(() => {
     const result: PopupProps = {
+      ...(container ? { attach: () => container() ?? document.body } : {}),
       ...toValue(options),
       ...(overlay ? { zIndex: overlay.zIndex.value } : {}),
     }

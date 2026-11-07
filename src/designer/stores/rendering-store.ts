@@ -2,6 +2,7 @@ import { cloneDeep } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { onScopeDispose, ref, watch } from 'vue'
 
+import type { ElementRegistry } from '@/core/element-registry'
 import type { PrintDocument } from '@/core/types'
 import type {
   HtmlParseOptions,
@@ -9,6 +10,7 @@ import type {
   RenderExecutionOptions,
 } from '@/parser'
 import type { RenderExecution } from '@/parser/render-runtime'
+import type { ParserRegistry } from '@/parser/types'
 
 import { createRenderRuntime } from '@/parser'
 
@@ -16,11 +18,15 @@ import type { createConfigStore } from './config-store'
 
 export function createRenderingStore(deps: {
   config: Pick<ReturnType<typeof createConfigStore>, 'data'>
+  elements?: ElementRegistry
+  parsers?: ParserRegistry
 }) {
   return defineStore('editor-rendering', () => {
     const lastExecution = ref<null | RenderExecution>(null)
     const runtime = createRenderRuntime({
       config: () => deps.config.data.rendering,
+      elements: deps.elements,
+      parsers: deps.parsers,
       snapshot: cloneDeep,
     })
 
