@@ -1,8 +1,10 @@
 import { cloneDeep } from 'es-toolkit'
 
+import type { EntityReference } from '@/studio-types'
+
 import type { EditorContext } from '../context/editor-context'
 
-export type EntityReference = string | { readonly id: string }
+export type { EntityReference } from '@/studio-types'
 
 export function requireResult<Result>(result: Result | undefined): Result {
   if (result === undefined) {

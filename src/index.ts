@@ -23,5 +23,6 @@ export type {
   BrowserOutputOptions,
   PreviewHandle,
 } from './runtime/browser-output'
-export { createPrintStudio } from './runtime/print-studio'
-export type { PrintStudio, PrintStudioOptions } from './runtime/print-studio'
+export { createPrintStudio } from './studio'
+export type * from './studio-types'
+export type { DesignStudio as PrintStudio } from './studio-types'

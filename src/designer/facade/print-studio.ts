@@ -1,12 +1,8 @@
 import { cloneDeep } from 'es-toolkit'
-import {
-  getCurrentScope,
-  hasInjectionContext,
-  inject,
-  onScopeDispose,
-} from 'vue'
+import { markRaw } from 'vue'
 
 import type { FollowBlock, PageTemplate, RepeatGroup } from '@/core/types'
+import type { DesignStudio, PrintStudioOptions } from '@/studio-types'
 
 import {
   createBlankTemplate,
@@ -16,13 +12,10 @@ import {
 import { trans } from '@/locales/runtime'
 
 import type { EditorContext } from '../context/editor-context'
-import type { DesignerPlugin } from '../plugins/types'
 import type { EntityReference } from './entities'
 
-import {
-  createEditorContext,
-  EditorContextKey,
-} from '../context/editor-context'
+import { createEditorRuntime } from '../context/editor-runtime'
+import { bindStudioContext, unbindStudioContext } from './bindings'
 import { createEditingFacade } from './editing'
 import { createElementsFacade } from './elements'
 import {
@@ -34,23 +27,14 @@ import {
 import { createOutputFacade } from './output'
 import { createPagesFacade } from './pages'
 
-export type UsePrintStudioOptions = NonNullable<
-  Parameters<typeof createEditorContext>[0]
-> & {
-  context?: EditorContext
-  defaultElementType?: string
-  plugins?: DesignerPlugin[]
-}
-
-export function usePrintStudio(options: UsePrintStudioOptions = {}) {
-  const inherited = hasInjectionContext()
-    ? inject(EditorContextKey, null)
-    : null
-  const ownsContext = !options.context && !inherited
+export function createStudioFacade(
+  options: PrintStudioOptions = {},
+  context?: EditorContext,
+): DesignStudio {
+  const ownsContext = !context
   const ctx =
-    options.context ??
-    inherited ??
-    createEditorContext({
+    context ??
+    createEditorRuntime({
       createDocument: () => {
         return {
           name: trans('core.documentModel.defaultDocumentName'),
@@ -179,25 +163,13 @@ export function usePrintStudio(options: UsePrintStudioOptions = {}) {
 
   function dispose() {
     access.dispose()
+    unbindStudioContext(studio)
     if (ownsContext) {
       ctx.dispose?.()
     }
   }
 
-  try {
-    for (const plugin of options.plugins ?? []) {
-      ctx.plugins.use(plugin)
-    }
-  } catch (error) {
-    dispose()
-    throw error
-  }
-  if (getCurrentScope()) {
-    onScopeDispose(dispose)
-  }
-
-  return {
-    context: ctx,
+  const studio: DesignStudio = {
     dataSource: {
       get: (reference: string | { key: string }) =>
         cloneDeep(
@@ -257,9 +229,7 @@ export function usePrintStudio(options: UsePrintStudioOptions = {}) {
         access.run('document.save', () => access.store().document.save()),
     },
     errors: ctx.errors,
-    events: ctx.events,
-    execute: (id: string, ...args: unknown[]) =>
-      access.run('command', () => ctx.commands.execute(id, ...args)),
+    events: { on: ctx.events.on.bind(ctx.events) },
     followBlock: {
       create(
         options: Partial<Pick<FollowBlock, 'gap' | 'id' | 'name'>> &
@@ -367,6 +337,6 @@ export function usePrintStudio(options: UsePrintStudioOptions = {}) {
     ...createOutputFacade(access, ctx),
     ...createEditingFacade(access),
   }
+  bindStudioContext(studio, ctx)
+  return markRaw(studio)
 }
-
-export type DesignStudio = ReturnType<typeof usePrintStudio>

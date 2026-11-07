@@ -5,7 +5,8 @@ import type { PrintDocument } from '@/core/types'
 
 import { createElement, createPage } from '@/core/document-model'
 import { elementRegistry } from '@/core/element-registry'
-import { createPrintStudio } from '@/index'
+
+import { createPrintStudio } from '../print-studio'
 
 const instances: ReturnType<typeof createPrintStudio>[] = []
 

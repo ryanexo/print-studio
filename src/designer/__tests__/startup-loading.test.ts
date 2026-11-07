@@ -2,7 +2,9 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { getStudioContext } from '@/designer/facade/bindings'
 import PrintDesigner from '@/designer/print-designer.vue'
+import { createPrintStudio } from '@/index'
 
 vi.mock('@/designer/components/designer-shell.vue', () => {
   return { default: { template: '<div data-workspace />' } }
@@ -39,6 +41,37 @@ function mountDesigner(
 }
 
 describe('embedded startup loading', () => {
+  it('shares a public studio with the designer and preserves its ownership on unmount', async () => {
+    const studio = createPrintStudio()
+    try {
+      const page = studio.page.active
+      if (!page) {
+        throw new Error('Missing initial page')
+      }
+      const element = page.elements.add({
+        props: { text: 'Shared' },
+        type: 'text',
+      })
+      const wrapper = mountDesigner({ studio })
+      await vi.advanceTimersByTimeAsync(1300)
+      const context = getStudioContext(studio)
+      expect(wrapper.vm.context).toBe(context)
+      expect(wrapper.emitted('ready')?.[0]?.[0]).toBe(context)
+      expect(context.store().element.get(element.id)?.props.text).toBe('Shared')
+      context
+        .store()
+        .element.updateProps(element.id, { text: 'Edited in designer' })
+      expect(element.data?.props.text).toBe('Edited in designer')
+      studio.history.undo()
+      expect(element.data?.props.text).toBe('Shared')
+      wrapper.unmount()
+      studio.document.rename('Still active')
+      expect(studio.document.data.name).toBe('Still active')
+    } finally {
+      studio.dispose()
+    }
+  })
+
   it('shows progress without index.html and waits for initialization before ready', async () => {
     const setup = vi.fn()
     const wrapper = mountDesigner({

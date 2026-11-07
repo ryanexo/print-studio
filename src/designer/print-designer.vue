@@ -16,6 +16,7 @@ import type { PrintDocument } from '@/core/types'
 import type { DesignerPlugin } from '@/designer/plugins/types'
 import type { DocumentStorage } from '@/designer/stores/document-store'
 import type { RegistryOptions } from '@/runtime/registries'
+import type { DesignStudio } from '@/studio-types'
 
 import { PopupContainerKey } from '@/components/popup-layer/container'
 import { ZIndexKey } from '@/composables/use-z-index'
@@ -35,6 +36,8 @@ import { trans } from '@/locales/runtime'
 import type { EditorContext } from './context/editor-context'
 import type { DesignerPresets } from './presets'
 
+import { getStudioContext } from './facade/bindings'
+import { installBuiltinPlugins } from './plugins/builtins'
 import { createPresetsPlugin } from './presets'
 import { createStartupLoading } from './startup-loading'
 
@@ -49,6 +52,7 @@ const props = defineProps<{
   rendering?: RuntimeConfigOptions['rendering']
   settings?: Partial<DesignerSettings>
   storage?: DocumentStorage | false
+  studio?: DesignStudio
   ui?: {
     infoBar?: boolean
     menuBar?: boolean
@@ -66,7 +70,7 @@ const emit = defineEmits<{
 const root = ref<HTMLElement>()
 const isInitialized = ref(false)
 const ctx =
-  props.context ??
+  (props.studio ? getStudioContext(props.studio) : props.context) ??
   createEditorContext({
     createDocument: createInitialDocument,
     elements: props.elements,
@@ -85,6 +89,7 @@ const offCommandError = ctx.events.on('command:error', ({ error }) =>
 )
 
 function initializeDesigner(): void {
+  installBuiltinPlugins(ctx)
   if (props.settings) {
     store.view.updateSettings(props.settings)
   }
@@ -214,7 +219,7 @@ onBeforeUnmount(() => {
   loading?.dispose()
   offCommandError()
   disposeDragScope?.()
-  if (props.context) {
+  if (props.context || props.studio) {
     ctx.root = undefined
   } else {
     ctx.dispose?.()

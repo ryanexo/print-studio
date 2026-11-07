@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 
 import { createEditorContext } from '../context/editor-context'
-import { usePrintStudio } from '../facade/print-studio'
+import { getStudioContext } from '../facade/bindings'
+import { usePrintStudio } from '../facade/use-print-studio'
 
 const studios: ReturnType<typeof usePrintStudio>[] = []
 
@@ -72,7 +73,7 @@ describe('design studio facade', () => {
     expect(page.data?.width).toBe(120)
     expect(template.page.elements.list).toHaveLength(1)
     expect(template.evenPage?.elements.list).toHaveLength(1)
-    expect(ps.context.store().template.editingId).toBeNull()
+    expect(getStudioContext(ps).store().template.editingId).toBeNull()
     expect(() => ps.page.create({ id: 'master' })).toThrow('already exists')
     ps.template.remove(template)
     expect(page.data?.templateId).toBeUndefined()
@@ -123,7 +124,7 @@ describe('design studio facade', () => {
     const html = await ps.toHTML()
     expect(html.html).toContain('Facade output')
     expect(JSON.parse(ps.export.json()).pages).toHaveLength(2)
-    const output = ps.context.output
+    const output = getStudioContext(ps).output
     if (!output) {
       throw new Error('Missing browser output')
     }
