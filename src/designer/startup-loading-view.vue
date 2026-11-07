@@ -31,6 +31,7 @@ function reload(): void {
     <t-progress
       v-if="!hasFailed"
       class="startup-loading__progress"
+      color="var(--td-brand-color)"
       :percentage="percentage"
       :label="false"
       :stroke-width="4"

@@ -8,16 +8,9 @@ import { setupAppI18n } from '@/locales/setup'
 
 import App from './app.vue'
 
-import 'tdesign-vue-next/es/style/index.css'
-
-import './styles/tdesign-theme.css'
-import './styles/main.css'
-
 export async function createApp(
   showStage: (stage: StartupStage) => Promise<void>,
 ): Promise<void> {
-  document.documentElement.setAttribute('theme-mode', 'dark')
-
   const app = createVueApp(App)
   app.use(createPinia())
 
