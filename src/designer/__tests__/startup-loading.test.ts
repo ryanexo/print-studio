@@ -1,0 +1,142 @@
+// @vitest-environment jsdom
+import { mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import PrintDesigner from '@/designer/print-designer.vue'
+
+vi.mock('@/designer/components/designer-shell.vue', () => {
+  return { default: { template: '<div data-workspace />' } }
+})
+
+const wrappers: ReturnType<typeof mount<typeof PrintDesigner>>[] = []
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    return setTimeout(() => callback(performance.now()), 16)
+  })
+  vi.stubGlobal('matchMedia', () => {
+    return { matches: true }
+  })
+})
+
+afterEach(() => {
+  for (const wrapper of wrappers.splice(0)) {
+    wrapper.unmount()
+  }
+  vi.clearAllTimers()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function mountDesigner(
+  props: InstanceType<typeof PrintDesigner>['$props'] = {},
+) {
+  const wrapper = mount(PrintDesigner, { props })
+  wrappers.push(wrapper)
+  return wrapper
+}
+
+describe('embedded startup loading', () => {
+  it('shows progress without index.html and waits for initialization before ready', async () => {
+    const setup = vi.fn()
+    const wrapper = mountDesigner({
+      plugins: [{ name: 'test:startup', setup }],
+    })
+
+    expect(wrapper.find('.startup-loading').exists()).toBe(true)
+    expect(wrapper.find('progress').element.value).toBe(60)
+    expect(wrapper.find('[data-workspace]').exists()).toBe(false)
+    expect(setup).not.toHaveBeenCalled()
+    expect(wrapper.emitted('ready')).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(50)
+
+    expect(setup).toHaveBeenCalledOnce()
+    expect(wrapper.find('[data-workspace]').exists()).toBe(true)
+    expect(wrapper.find('progress').element.value).toBe(100)
+    expect(wrapper.emitted('ready')).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(1200)
+
+    expect(wrapper.find('.startup-loading').exists()).toBe(false)
+    expect(wrapper.emitted('ready')).toHaveLength(1)
+  })
+
+  it('isolates concurrent instances and cancels startup when unmounted', async () => {
+    const setup = vi.fn()
+    const first = mountDesigner({ plugins: [{ name: 'test:cancel', setup }] })
+    const second = mountDesigner()
+
+    first.unmount()
+    await vi.advanceTimersByTimeAsync(1300)
+
+    expect(setup).not.toHaveBeenCalled()
+    expect(first.emitted('ready')).toBeUndefined()
+    expect(second.emitted('ready')).toHaveLength(1)
+    expect(second.find('.startup-loading').exists()).toBe(false)
+    expect(document.querySelector('.startup-loading')).toBeNull()
+  })
+
+  it('reports initialization failures through the instance error runtime', async () => {
+    const error = new Error('Plugin failed')
+    const wrapper = mountDesigner({
+      plugins: [
+        {
+          name: 'test:failure',
+          setup: () => {
+            throw error
+          },
+        },
+      ],
+    })
+    const capture = vi
+      .spyOn(wrapper.vm.context.errors, 'capture')
+      .mockResolvedValue({ duplicate: false, handled: true })
+
+    await vi.advanceTimersByTimeAsync(1300)
+
+    expect(capture).toHaveBeenCalledWith(error, { source: 'designer.startup' })
+    expect(wrapper.emitted('error')).toEqual([[error]])
+    expect(wrapper.emitted('ready')).toBeUndefined()
+    expect(wrapper.find('progress').attributes('hidden')).toBeDefined()
+    expect(wrapper.find('button').attributes('hidden')).toBeUndefined()
+  })
+
+  it('cancels an in-flight fade without emitting ready after unmount', async () => {
+    let rejectAnimation: (error: Error) => void = () => {}
+    const cancel = vi.fn(() =>
+      rejectAnimation(new Error('Animation cancelled')),
+    )
+    vi.stubGlobal('matchMedia', () => {
+      return { matches: false }
+    })
+    const animate = vi.fn(() => {
+      return {
+        cancel,
+        finished: new Promise<void>((_resolve, reject) => {
+          rejectAnimation = reject
+        }),
+      }
+    })
+    Object.defineProperty(HTMLElement.prototype, 'animate', {
+      configurable: true,
+      value: animate,
+    })
+    const wrapper = mountDesigner()
+
+    try {
+      await vi.advanceTimersByTimeAsync(1300)
+      expect(animate).toHaveBeenCalledOnce()
+
+      wrapper.unmount()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(cancel).toHaveBeenCalledOnce()
+      expect(wrapper.emitted('ready')).toBeUndefined()
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate')
+    }
+  })
+})
