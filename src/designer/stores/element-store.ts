@@ -156,6 +156,15 @@ export function createElementStore(deps: {
       return true
     }
 
+    function isPositionPatch(patch: Partial<ElementNode>): boolean {
+      return (
+        patch.y !== undefined &&
+        patch.height === undefined &&
+        patch.width === undefined &&
+        patch.rotation === undefined
+      )
+    }
+
     const updateMany = action(
       (
         patches: ElementLayoutPatch[],
@@ -168,10 +177,15 @@ export function createElementStore(deps: {
             Object.assign(node, geometry)
           }
         }
+
+        const movedElementIds: string[] = []
         for (const { id, patch } of patches) {
-          applyNodePatch(id, patch)
+          if (applyNodePatch(id, patch) && isPositionPatch(patch)) {
+            movedElementIds.push(id)
+          }
         }
-        const layoutPatches = deps.layout.apply()
+
+        const layoutPatches = deps.layout.apply(movedElementIds)
         if (!options.transient) {
           pushHistory()
         }
@@ -189,7 +203,7 @@ export function createElementStore(deps: {
         if (!applyNodePatch(id, patch)) {
           return
         }
-        deps.layout.apply()
+        deps.layout.apply(isPositionPatch(patch) ? [id] : [])
         if (!options.transient) {
           pushHistory()
         }
@@ -303,6 +317,7 @@ export function createElementStore(deps: {
         // translateNodePatch：点驱动元素（线）连带平移顶点
         Object.assign(node, translateNodePatch(node, dx, dy))
       }
+      deps.layout.apply(dy === 0 ? [] : nodes.map((node) => node.id))
       // 同一选区的连按合并为一步历史，避免灌满撤销栈
       pushHistory({
         coalesce: `nudge:${nodes.map((node) => node.id).join(',')}`,
@@ -487,6 +502,11 @@ export function createElementStore(deps: {
           )
         }
       }
+      deps.layout.apply(
+        ['bottom', 'top', 'vcenter'].includes(mode)
+          ? nodes.map((node) => node.id)
+          : [],
+      )
       pushHistory()
     }, 'align')
 
@@ -548,6 +568,9 @@ export function createElementStore(deps: {
           )
         }
       }
+      deps.layout.apply(
+        axis === 'v' ? boxes.slice(1, -1).map(({ node }) => node.id) : [],
+      )
       pushHistory()
     }, 'distribute')
     return {

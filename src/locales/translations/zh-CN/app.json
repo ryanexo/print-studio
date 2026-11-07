@@ -1,4 +1,14 @@
 {
+  "startup": {
+    "productName": "Print Studio",
+    "hint": "首次加载可能需要一点时间，请稍候",
+    "modules": "正在加载界面与渲染模块",
+    "designer": "正在初始化设计器与扩展",
+    "locale": "正在加载语言设置",
+    "workspace": "正在准备画布与工作区",
+    "ready": "加载完成，即将进入设计器",
+    "failed": "加载失败，请检查网络后重新加载"
+  },
   "app": {
     "browserTitle": "Print Studio · Web 打印设计器",
     "reloadButton": "重新加载",

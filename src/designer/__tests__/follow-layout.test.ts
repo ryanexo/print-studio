@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ElementNode, FollowBlock, PrintDocument } from '@/core/types'
 
+import { expandDocument } from '@/core/document-expand'
 import { computeFollowLayout, getLayoutBounds } from '@/core/follow-layout'
 import { translateNodePatch } from '@/core/geometry'
 import { registerBuiltinElements } from '@/elements'
@@ -103,25 +104,31 @@ describe('canvas follow layout', () => {
     expect(store.element.get(footer.id)?.y).toBe(48)
   })
 
-  it('ignores vertical movement of a single-member block without adding history or invalidating redo', () => {
-    const { footer, store } = createFixture()
+  it('updates the gap when moving a follower and restores both position and gap through history', () => {
+    const { block, footer, source, store } = createFixture()
     store.history.reset()
     store.element.update(footer.id, { y: 100 })
-    expect(footer.y).toBe(23)
-    expect(store.history.canUndo).toBe(false)
-    store.element.update(footer.id, { x: 30 })
+    expect(footer.y).toBe(100)
+    expect(block.gap).toBe(80)
+    expectGap(block, [source])
     store.history.undo()
-    store.element.update(footer.id, { y: -30 })
-    expect(store.history.canRedo).toBe(true)
+    expect(store.element.get(footer.id)?.y).toBe(23)
+    expect(store.followBlock.find(block.id)?.gap).toBe(3)
     store.history.redo()
-    expect(store.element.get(footer.id)?.x).toBe(30)
+    expect(store.element.get(footer.id)?.y).toBe(100)
+    expect(store.followBlock.find(block.id)?.gap).toBe(80)
+    store.element.update(footer.id, { y: -30 })
+    expect(store.element.get(footer.id)?.y).toBe(20)
+    expect(store.followBlock.find(block.id)?.gap).toBe(0)
   })
 
-  it('keeps gap during keyboard moves, align and distribute actions', () => {
+  it('synchronizes gap during keyboard moves, align and distribute actions', () => {
     const { block, footer, source, store } = createFixture()
     store.selection.set([footer.id])
     store.element.nudge(4, 20)
     expect(footer.x).toBe(14)
+    expect(footer.y).toBe(43)
+    expect(block.gap).toBe(23)
     expectGap(block, [source])
     store.element.align('bottom')
     expectGap(block, [source])
@@ -129,6 +136,46 @@ describe('canvas follow layout', () => {
     store.selection.set([source.id, footer.id, other.id])
     store.element.distribute('v')
     expectGap(block, [source])
+  })
+
+  it('keeps financial signatures and a QR code beside each other after moving and expanding a table', () => {
+    const store = ctx.store()
+    const table = required(store.element.add('table', { x: 10, y: 10 }))
+    const signature = required(store.element.add('text', { x: 10, y: 100 }))
+    const code = required(
+      store.element.add('qrcode', { height: 20, width: 20, x: 150, y: 130 }),
+    )
+    const target = { id: table.id, kind: 'element' as const }
+    const signatureBlock = required(
+      store.followBlock.create(store.page.activeId, [signature.id], target, 3),
+    )
+    const codeBlock = required(
+      store.followBlock.create(store.page.activeId, [code.id], target, 15),
+    )
+    const updateGeometry = createGeometryUpdater(store, store.page.active)
+    for (const offset of [8, 4, 4, 0]) {
+      updateGeometry([{ id: code.id, patch: { y: signature.y + offset } }])
+      expect(code.y).toBeCloseTo(signature.y + offset)
+      expect(codeBlock.gap).toBeCloseTo(signatureBlock.gap + offset)
+    }
+    store.history.commit()
+    store.element.updateProps(table.id, {
+      heightMode: 'auto',
+      rows: Array.from({ length: 12 }, () => ['Item', '1', '2']),
+    })
+    expect(code.y).toBeCloseTo(signature.y)
+    expect(code.x).toBe(150)
+    expectGap(signatureBlock, [table])
+    expectGap(codeBlock, [table])
+    const output = expandDocument(store.document.data, {}).document
+    const printedSignature = required(
+      output.pages[0].elements.find((node) => node.id === signature.id),
+    )
+    const printedCode = required(
+      output.pages[0].elements.find((node) => node.id === code.id),
+    )
+    expect(printedCode.y).toBeCloseTo(printedSignature.y)
+    expect(printedCode.x).toBe(150)
   })
 
   it('propagates through reversed chains and keeps independent followers independent', () => {
@@ -197,48 +244,51 @@ describe('canvas follow layout', () => {
     }
   })
 
-  it('updates through pointer move frames before release and commits a drag only once', () => {
-    const { block, footer, source, store } = createFixture()
-    const content = document.createElement('div')
-    registerStageElements(content, content)
-    const commit = vi.spyOn(store.history, 'commit')
-    store.view.setZoom(1)
-    store.view.settings.snapToElements = false
-    store.view.settings.snapToGuides = false
-    store.view.settings.snapToMargins = false
-    const pointerDown = new MouseEvent('pointerdown', {
-      clientX: 100,
-      clientY: 100,
-    })
-    Object.defineProperties(pointerDown, {
-      currentTarget: { value: content },
-      pointerId: { value: 1 },
-    })
-    beginMoveDrag(
-      store,
-      pointerDown as PointerEvent,
-      source.id,
-      store.page.active,
-    )
-    for (const clientY of [120, 140, 160]) {
-      const pointerMove = new MouseEvent('pointermove', {
+  it.each(['target', 'follower'])(
+    'updates through pointer move frames when dragging a %s and commits only once',
+    (dragged) => {
+      const { block, footer, source, store } = createFixture()
+      const content = document.createElement('div')
+      registerStageElements(content, content)
+      const commit = vi.spyOn(store.history, 'commit')
+      store.view.setZoom(1)
+      store.view.settings.snapToElements = false
+      store.view.settings.snapToGuides = false
+      store.view.settings.snapToMargins = false
+      const pointerDown = new MouseEvent('pointerdown', {
         clientX: 100,
-        clientY,
+        clientY: 100,
       })
-      Object.defineProperty(pointerMove, 'pointerId', { value: 1 })
-      window.dispatchEvent(pointerMove)
-      expectGap(block, [source])
-      expect(footer.y).toBeGreaterThan(23)
-      expect(commit).not.toHaveBeenCalled()
-    }
-    const pointerUp = new MouseEvent('pointerup')
-    Object.defineProperty(pointerUp, 'pointerId', { value: 1 })
-    window.dispatchEvent(pointerUp)
-    expect(commit).toHaveBeenCalledTimes(1)
-    store.history.undo()
-    expect(store.element.get(source.id)?.y).toBe(10)
-    expect(store.element.get(footer.id)?.y).toBe(23)
-  })
+      Object.defineProperties(pointerDown, {
+        currentTarget: { value: content },
+        pointerId: { value: 1 },
+      })
+      beginMoveDrag(
+        store,
+        pointerDown as PointerEvent,
+        dragged === 'target' ? source.id : footer.id,
+        store.page.active,
+      )
+      for (const clientY of [120, 140, 160]) {
+        const pointerMove = new MouseEvent('pointermove', {
+          clientX: 100,
+          clientY,
+        })
+        Object.defineProperty(pointerMove, 'pointerId', { value: 1 })
+        window.dispatchEvent(pointerMove)
+        expectGap(block, [source])
+        expect(footer.y).toBeGreaterThan(23)
+        expect(commit).not.toHaveBeenCalled()
+      }
+      const pointerUp = new MouseEvent('pointerup')
+      Object.defineProperty(pointerUp, 'pointerId', { value: 1 })
+      window.dispatchEvent(pointerUp)
+      expect(commit).toHaveBeenCalledTimes(1)
+      store.history.undo()
+      expect(store.element.get(source.id)?.y).toBe(10)
+      expect(store.element.get(footer.id)?.y).toBe(23)
+    },
+  )
 
   it('preserves internal editing without accumulating corrections over drag frames', () => {
     const { block, footer, source, store } = createFixture()
@@ -257,10 +307,11 @@ describe('canvas follow layout', () => {
     const initialY = footer.y
     const initialSecondY = second.y
     const updateGeometry = createGeometryUpdater(store, store.page.active)
-    for (const offset of [-2, -4, -4, -2, 0]) {
+    for (const offset of [2, 4, 4, 2, 0]) {
       updateGeometry([{ id: footer.id, patch: { y: initialY + offset } }])
       expectGap(multi, [source])
-      expect(second.y).toBe(initialSecondY - offset)
+      expect(footer.y).toBe(initialY + offset)
+      expect(second.y).toBe(initialSecondY)
     }
     expect(second.y).toBe(initialSecondY)
     store.history.reset()
@@ -269,9 +320,13 @@ describe('canvas follow layout', () => {
       { id: second.id, patch: { y: initialSecondY + 5 } },
     ])
     store.history.commit()
-    expect(footer.y).toBe(initialY)
-    expect(second.y).toBe(initialSecondY)
-    expect(store.history.canUndo).toBe(false)
+    expect(footer.y).toBe(initialY + 5)
+    expect(second.y).toBe(initialSecondY + 5)
+    expect(multi.gap).toBe(8)
+    store.history.undo()
+    expect(store.element.get(footer.id)?.y).toBe(initialY)
+    expect(store.element.get(second.id)?.y).toBe(initialSecondY)
+    expect(store.followBlock.find(multi.id)?.gap).toBe(3)
   })
 
   it('preserves point geometry and follows rotated bounds even for locked members', () => {
@@ -393,7 +448,8 @@ describe('canvas follow layout', () => {
     expect(store.element.get(footer.id)?.y).toBe(23)
     expect(store.history.canUndo).toBe(false)
     store.element.update(footer.id, { y: 99 })
-    expect(store.history.canUndo).toBe(false)
+    expect(store.element.get(footer.id)?.y).toBe(99)
+    expect(store.history.canUndo).toBe(true)
   })
 
   it('publishes dependent updates before the history snapshot and supports unregistering the rule', () => {

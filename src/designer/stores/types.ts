@@ -1,6 +1,9 @@
 import type { ElementLayoutPatch, PageNode, PrintDocument } from '@/core/types'
 
-export type LayoutRule = (document: PrintDocument) => ElementLayoutPatch[]
+export type LayoutRule = (
+  document: PrintDocument,
+  movedElementIds: readonly string[],
+) => ElementLayoutPatch[]
 
 export const PAGE_GAP_MM = 15
 

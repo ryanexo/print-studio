@@ -5,6 +5,7 @@ import type { FollowBlock, LayoutTarget } from '@/core/types'
 
 import { createId } from '@/core/document-model'
 import { getFollowBlockIssue, pruneFollowBlocks } from '@/core/follow-block'
+import { computeFollowGapUpdates } from '@/core/follow-layout'
 import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
@@ -39,6 +40,18 @@ export function createFollowBlockStore(deps: {
       return [...blocks]
     })
     const selected = computed(() => getByElements.value(deps.selection.ids)[0])
+
+    function syncGaps(movedElementIds: readonly string[]): void {
+      for (const { gap, id } of computeFollowGapUpdates(
+        deps.document.data,
+        movedElementIds,
+      )) {
+        const block = find.value(id)
+        if (block) {
+          block.gap = gap
+        }
+      }
+    }
 
     function save(block: FollowBlock): boolean {
       const existing = find.value(block.id)
@@ -117,6 +130,7 @@ export function createFollowBlockStore(deps: {
       list,
       remove,
       selected,
+      syncGaps,
       update,
     }
   })()
