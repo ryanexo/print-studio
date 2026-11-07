@@ -11,6 +11,7 @@ import {
   createId,
   createPage,
   createTemplate,
+  findElementContainer,
   getTemplatePages,
   NO_TEMPLATE_ID,
   resolveDocumentTemplate,
@@ -131,16 +132,30 @@ export function createTemplateStore(deps: {
       return template
     }
 
-    function createTemplateAction(): PageTemplate {
+    function createTemplateAction(
+      options: Partial<Pick<PageTemplate, 'id' | 'name'>> = {},
+    ): PageTemplate {
+      if (
+        options.id &&
+        (getTemplate(options.id) ||
+          findElementContainer(document.value, options.id))
+      ) {
+        throw new Error(`Template already exists: ${options.id}`)
+      }
       const reference = deps.page.active
       const template = createTemplate(
-        trans('designer.templateStore.newTemplateName', {
-          templateNumber: list.value.length,
-        }),
+        options.name ??
+          trans('designer.templateStore.newTemplateName', {
+            templateNumber: list.value.length,
+          }),
         reference
           ? { height: reference.height, width: reference.width }
           : undefined,
       )
+      if (options.id !== undefined) {
+        template.id = options.id
+        template.page.id = options.id
+      }
       pushTemplate(template)
       return template
     }
@@ -384,11 +399,13 @@ export function createTemplateStore(deps: {
     }
 
     function updatePage(pageId: string, patch: EditingPagePatch): void {
-      const page = editingPages.value.find((item) => item.id === pageId)
+      const template = getByPage(pageId)
+      const page = template
+        ? getTemplatePages(template).find((item) => item.id === pageId)
+        : undefined
       if (!page) {
         return
       }
-      const template = editingTemplate.value
       const layout = resolvePageLayout({ ...page, ...patch })
       if (template) {
         const candidate = {

@@ -29,19 +29,13 @@ import { createElement, createPage, DOCUMENT_VERSION } from 'print-studio/core'
 
 const studio = createPrintStudio()
 const page = createPage(210, 297, '订单')
-page.elements.push(
-  createElement(
-    'text',
-    {
-      x: 15,
-      y: 20,
-      width: 120,
-      height: 12,
-      props: { text: '订单号：{{ order.number }}' },
-    },
-    studio.elements,
-  ),
+const title = createElement(
+  'text',
+  { x: 15, y: 20, width: 120, height: 12 },
+  studio.elements,
 )
+title.props.text = '订单号：{{ order.number }}'
+page.elements.push(title)
 
 const template: PrintDocument = {
   version: DOCUMENT_VERSION,
@@ -81,4 +75,4 @@ setTimeout(() => URL.revokeObjectURL(url), 1000)
 
 ## 下一步
 
-查看[打印运行时](./runtime)了解取消、预览、超时与资源释放；查看 [Vue 设计器](./designer)接入模板编辑与保存。
+查看[完整订单设计示例](./recipe)，从空文档完成页眉页脚、动态明细、签收区域和标签排版。按功能查阅[设计操作 API](./design-api)、[内置元素属性](./elements)与[布局组合](./layout)；查看[打印运行时](./runtime)了解取消、预览、超时与资源释放；查看 [Vue 设计器](./designer)接入模板编辑与保存。

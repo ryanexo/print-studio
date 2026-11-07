@@ -1,8 +1,13 @@
 {
   "extends": "../../tsconfig.json",
-  "include": ["../../dist/lib/**/*.d.ts"],
+  "include": ["../../dist/lib/**/*.d.ts", "./examples/**/*.ts"],
   "exclude": [],
   "compilerOptions": {
-    "types": []
+    "types": [],
+    "paths": {
+      "print-studio": ["dist/lib/index.d.ts"],
+      "print-studio/core": ["dist/lib/core/index.d.ts"],
+      "print-studio/vue": ["dist/lib/vue.d.ts"]
+    }
   }
 }

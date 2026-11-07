@@ -36,6 +36,53 @@ const studio = createPrintStudio({
 
 `print()` 成功返回表示已调用浏览器打印，不代表用户确认了打印，也不提供打印机是否完成的状态。iframe 在 `afterprint` 后清理，事件缺失时有 60 秒兜底清理。
 
+### TypeScript 调用契约
+
+```ts
+import type {
+  BrowserOutputOptions,
+  HtmlParseOptions,
+  PdfParseOptions,
+  PrintDocument,
+  PrintStudio,
+  RenderExecutionOptions,
+} from 'print-studio'
+
+type HtmlResult = Awaited<ReturnType<PrintStudio['toHTML']>>
+type PdfResult = Awaited<ReturnType<PrintStudio['toPDF']>>
+type PreviewResult = Awaited<ReturnType<PrintStudio['preview']>>
+type PrintResult = Awaited<ReturnType<PrintStudio['print']>>
+type RenderExecution = HtmlResult['execution']
+
+type OutputAPI = {
+  toHTML(
+    template: PrintDocument,
+    data: Record<string, unknown>,
+    options?: HtmlParseOptions,
+    execution?: RenderExecutionOptions,
+  ): Promise<HtmlResult>
+  toPDF(
+    template: PrintDocument,
+    data: Record<string, unknown>,
+    options?: PdfParseOptions,
+    execution?: RenderExecutionOptions,
+  ): Promise<PdfResult>
+  preview(
+    template: PrintDocument,
+    data: Record<string, unknown>,
+    options?: BrowserOutputOptions,
+  ): Promise<PreviewResult>
+  print(
+    template: PrintDocument,
+    data: Record<string, unknown>,
+    options?: BrowserOutputOptions,
+  ): Promise<PrintResult>
+  dispose(): void
+}
+```
+
+这些结果别名由公开签名推导，不需要从内部路径导入；`HtmlResult` 为 `{ html: string; warnings: string[]; execution: RenderExecution }`，`PdfResult` 把 `html` 替换为 `blob: Blob`；`PreviewResult` 为 `{ element: HTMLIFrameElement; close(): void; warnings: string[] }`，`PrintResult` 为 `{ warnings: string[] }`。
+
 ### 解析选项
 
 | 类型 | 字段 | 默认值与范围 |
@@ -94,3 +141,20 @@ handle.close()
 ## 访问注册表与错误运行时
 
 实例公开 `studio.elements`、`studio.parsers`、`studio.errors`。自定义解析器直接调用 `parse()` 时，不会自动经过 `toHTML` / `toPDF` 的数据展开、克隆、取消调度及错误捕获。详情见[扩展指南](./extensions)和[异常处理](./errors)。
+
+## 使用设计器实例的注册表输出
+
+已持有 `EditorContext` 时，可直接使用同实例的渲染服务，避免遗漏设计器注册的自定义元素或解析器：
+
+```ts
+const store = ctx.store()
+const snapshot = store.document.getDocument()
+const input: Record<string, unknown> = { order: { number: 'SO-2026-001' } }
+const html = await store.rendering.html(snapshot, input, { title: '订单' })
+const pdf = await store.rendering.pdf(snapshot, input)
+console.log(html.html, pdf.blob, html.warnings, pdf.warnings)
+```
+
+签名为 `rendering.html(document: PrintDocument, input?: Record<string, unknown>, options?: HtmlParseOptions, execution?: RenderExecutionOptions): Promise<HtmlResult>`，`rendering.pdf` 对应 `PdfParseOptions` / `PdfResult`。`rendering.lastExecution: RenderExecution | null` 保存最近一次执行信息。
+
+打印模板应显式传入业务输入（无数据时 `{}`）；省略 `input` 只解析页面模板与文档变量，不展开业务绑定、循环区块或动态分页。服务与上下文一起销毁；直接调用的异常由宿主边界汇入 `ctx.errors`。`createPrintStudio()` 的输出方法已自动捕获异常，可用于独立打印模块；自定义定义需在该实例中再次注册。

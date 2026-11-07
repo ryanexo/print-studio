@@ -7,6 +7,7 @@ import {
   cloneElement,
   createId,
   createPage,
+  findElementContainer,
   resolveDocumentPageLayout,
 } from '@/core/document-model'
 import { pruneFollowBlocks } from '@/core/follow-block'
@@ -58,9 +59,21 @@ export function createPageStore(deps: {
       height: number,
       name?: string,
       overrides: Partial<
-        Pick<PageNode, 'background' | 'height' | 'margins' | 'name' | 'width'>
+        Pick<
+          PageNode,
+          | 'background'
+          | 'height'
+          | 'id'
+          | 'margins'
+          | 'name'
+          | 'templateId'
+          | 'width'
+        >
       > = {},
-    ): void {
+    ): PageNode {
+      if (overrides.id && findElementContainer(document.value, overrides.id)) {
+        throw new Error(`Page already exists: ${overrides.id}`)
+      }
       const layout = resolveDocumentPageLayout(
         document.value,
         { height, width, ...overrides },
@@ -78,6 +91,7 @@ export function createPageStore(deps: {
       document.value.pages.push(page)
       activePageId.value = page.id
       pushHistory()
+      return page
     }
 
     function copyPage(pageId: string): void {

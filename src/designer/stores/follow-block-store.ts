@@ -88,11 +88,15 @@ export function createFollowBlockStore(deps: {
       target: LayoutTarget,
       gap = 2,
       name = trans('designer.followBlock.defaultName'),
+      id = createId('follow'),
     ): FollowBlock | undefined {
+      if (find.value(id)) {
+        throw new Error(`Follow block already exists: ${id}`)
+      }
       const block: FollowBlock = {
         elementIds: [...elementIds],
         gap,
-        id: createId('follow'),
+        id,
         name,
         pageId,
         target: { ...target },
