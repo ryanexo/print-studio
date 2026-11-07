@@ -225,7 +225,7 @@ function save(): void {
     trans('designer.repeatDialog.groupSavedMessage', { groupName: patch.name }),
     'success',
   )
-  store.ui.closeDialog()
+  close()
 }
 
 const footerActions = computed<ActionProps[]>(() => {
@@ -259,15 +259,19 @@ function onFooterClick(context: ButtonGroupClickContext): void {
       store.repeatGroup.remove(id)
       store.ui.toast(trans('designer.repeatDialog.ungroupedMessage'), 'success')
     }
-    store.ui.closeDialog()
+    close()
   } else if (context.id === 'cancel') {
-    store.ui.closeDialog()
+    close()
   } else if (context.id === 'confirm') {
     save()
   }
 }
 
 function close(): void {
+  if (store.ui.activeDialog.returnDialog === 'repeat-manager') {
+    store.ui.openDialog('repeat-manager')
+    return
+  }
   store.ui.closeDialog()
 }
 </script>

@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 import type { ElementNode } from '@/core/types'
 
+import { getPanelInspectorSections } from '@/core/inspector'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { useElementDefinition } from '@/designer/context/use-element-definition'
 import { trans } from '@/locales/runtime'
@@ -43,6 +44,16 @@ const firstSelected = computed<ElementNode | null>(() => {
 
 const definition = useElementDefinition(() => {
   return firstSelected.value?.type
+})
+
+const sections = computed(() => {
+  if (!firstSelected.value) {
+    return []
+  }
+  return getPanelInspectorSections(
+    definition.value?.inspectorSections ?? [],
+    firstSelected.value,
+  )
 })
 
 /** 变换字段按元素几何形态选择：常规宽/高/旋转，点驱动长度/旋转 */
@@ -296,7 +307,7 @@ watch(
         </template>
 
         <form-block
-          v-for="section in definition?.inspectorSections ?? []"
+          v-for="section in sections"
           :key="section.title"
           :title="section.title"
         >

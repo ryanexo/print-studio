@@ -1,6 +1,32 @@
-import type { ElementNode, InspectorBinding, InspectorField } from './types'
+import type {
+  ElementNode,
+  InspectorBinding,
+  InspectorField,
+  InspectorSection,
+} from './types'
 
 import { containsExpression, isPlainObject } from './data-context'
+
+export function getPanelInspectorSections(
+  sections: InspectorSection[],
+  node: ElementNode,
+): InspectorSection[] {
+  return sections
+    .map((section) => {
+      return {
+        ...section,
+        fields: section.fields.filter((field) => {
+          return (
+            !(field.advanced ?? section.advanced ?? false) &&
+            (field.showIf?.(node.props) ?? true)
+          )
+        }),
+      }
+    })
+    .filter((section) => {
+      return section.fields.length > 0
+    })
+}
 
 export function readInspectorValue(
   node: ElementNode,

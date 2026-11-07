@@ -326,6 +326,25 @@
     "conflictHint": "选中的元素已属于循环区块「{groupName}」，请先解除原循环区块。",
     "collectionPickerTitle": "选择数组字段"
   },
+  "repeatManager": {
+    "dialogTitle": "循环区块管理",
+    "searchPlaceholder": "搜索名称或绑定数组",
+    "allPagesLabel": "全部页面",
+    "nameLabel": "名称 / 绑定数组",
+    "pageLabel": "所属页面",
+    "membersLabel": "成员数",
+    "actionsLabel": "操作",
+    "emptyMessage": "文档中没有循环区块",
+    "noResultsMessage": "没有匹配的循环区块",
+    "unboundLabel": "未绑定数组",
+    "countLabel": "共 {count} 个循环区块",
+    "locateLabel": "定位到画布",
+    "editLabel": "设置",
+    "ungroupLabel": "解除循环区块",
+    "ungroupTitle": "解除循环区块",
+    "ungroupMessage": "确定解除循环区块「{groupName}」吗？成员元素将保留。",
+    "closeButton": "关闭"
+  },
   "fieldBoolean": {
     "enabledLabel": "开",
     "disabledLabel": "关"

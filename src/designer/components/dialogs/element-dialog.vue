@@ -166,17 +166,12 @@ watch(node, (value) => {
           :value="group.name"
           :label="group.name"
         >
-          <div class="h-full overflow-y-auto px-3 pb-3 pt-2">
-            <template
-              v-for="(section, sectionIndex) in group.sections"
+          <div class="h-full overflow-y-auto">
+            <form-block
+              v-for="section in group.sections"
               :key="section.title"
+              :title="section.title"
             >
-              <div
-                v-if="group.sections.length > 1 && sectionIndex > 0"
-                class="mb-3 mt-4 border-t border-edge pt-3 text-[12px] font-medium text-ink"
-              >
-                {{ section.title }}
-              </div>
               <inspector-field-panel
                 v-for="field in section.fields"
                 :key="field.key"
@@ -184,7 +179,7 @@ watch(node, (value) => {
                 :node="node"
                 @commit="store.history.commit()"
               />
-            </template>
+            </form-block>
           </div>
         </t-tab-panel>
       </dialog-tabs>

@@ -268,6 +268,7 @@ export interface InspectorFieldOption {
 }
 
 export interface InspectorField {
+  advanced?: boolean
   /** 该字段支持数据绑定：属性面板显示"绑定"按钮 */
   bindable?: boolean
   binding?: InspectorBinding
@@ -300,6 +301,7 @@ export interface InspectorField {
 }
 
 export interface InspectorSection {
+  advanced?: boolean
   fields: InspectorField[]
   /** 所属设置 tab 标题：声明后弹窗设置按 tab 分组渲染（属性面板保持平铺，不受影响） */
   tab?: string

@@ -28,9 +28,11 @@ export interface DialogState {
     | 'page'
     | 'preview'
     | 'repeat'
+    | 'repeat-manager'
     | null
   /** apply-template 对话框：预设的目标页 id（范围起止均指向该页） */
   pageId?: string
+  returnDialog?: 'repeat-manager'
 }
 
 export const PANEL_WIDTH_DEFAULT = 280

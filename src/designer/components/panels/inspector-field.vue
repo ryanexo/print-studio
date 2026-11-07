@@ -47,6 +47,13 @@ const fieldVisible = computed(() => {
   return props.field.showIf?.(props.node.props) ?? true
 })
 
+const stacked = computed(() => {
+  return (
+    props.field.stacked ??
+    props.field.type === 'textarea'
+  )
+})
+
 const binding = computed(() => {
   if (!props.field.binding && !props.field.bindable) {
     return undefined
@@ -226,9 +233,9 @@ watch(
     v-if="fieldVisible"
     :label="field.label"
     :help="feedback?.help ?? field.help"
-    :stacked="field.stacked"
+    :stacked="stacked"
   >
-    <div v-if="binding && field.stacked" class="inspector-field__binding">
+    <div v-if="binding && stacked" class="inspector-field__binding">
       <t-button
         variant="outline"
         theme="primary"
@@ -281,7 +288,7 @@ watch(
       :text="feedback.error"
     />
     <hint-text
-      v-if="!field.stacked && isBound && currentBindingPath"
+      v-if="!stacked && isBound && currentBindingPath"
       class="mt-1"
       size="md"
       variant="accent"
@@ -292,7 +299,7 @@ watch(
         })
       }}
     </hint-text>
-    <template v-if="binding && !field.stacked" #actions>
+    <template v-if="binding && !stacked" #actions>
       <t-button
         variant="text"
         shape="square"

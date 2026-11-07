@@ -113,6 +113,7 @@ const inspectorSections: InspectorSection[] = [
         type: 'boolean',
       },
       {
+        advanced: true,
         key: 'fontSize',
         get label() {
           return trans('elements.barcodeElement.valueFontSizeLabel')
@@ -127,6 +128,7 @@ const inspectorSections: InspectorSection[] = [
         },
       },
       {
+        advanced: true,
         key: 'margin',
         get label() {
           return trans('elements.barcodeElement.quietZoneLabel')

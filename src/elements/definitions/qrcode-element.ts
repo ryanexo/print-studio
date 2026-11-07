@@ -75,6 +75,7 @@ const inspectorSections: InspectorSection[] = [
         },
       },
       {
+        advanced: true,
         key: 'level',
         get label() {
           return trans('elements.qrcodeElement.correctionLevelLabel')
@@ -91,6 +92,7 @@ const inspectorSections: InspectorSection[] = [
         },
       },
       {
+        advanced: true,
         feedback: getQrCodeFeedback,
         get help() {
           return trans('elements.qrcodeElement.versionHelp')
@@ -108,6 +110,7 @@ const inspectorSections: InspectorSection[] = [
         },
       },
       {
+        advanced: true,
         key: 'margin',
         get label() {
           return trans('elements.qrcodeElement.quietZoneLabel')
@@ -128,6 +131,7 @@ const inspectorSections: InspectorSection[] = [
   {
     fields: [
       {
+        advanced: true,
         bindable: true,
         get help() {
           return trans('elements.qrcodeElement.logoHelp')
@@ -139,6 +143,7 @@ const inspectorSections: InspectorSection[] = [
         type: 'image',
       },
       {
+        advanced: true,
         key: 'logoSize',
         get label() {
           return trans('elements.qrcodeElement.logoSizeLabel')
@@ -150,6 +155,7 @@ const inspectorSections: InspectorSection[] = [
         unit: '%',
       },
       {
+        advanced: true,
         key: 'borderColor',
         get label() {
           return trans('elements.qrcodeElement.borderColorLabel')
@@ -157,6 +163,7 @@ const inspectorSections: InspectorSection[] = [
         type: 'color',
       },
       {
+        advanced: true,
         key: 'borderWidth',
         get label() {
           return trans('elements.qrcodeElement.borderWidthLabel')

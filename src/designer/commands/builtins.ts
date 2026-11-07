@@ -1,3 +1,5 @@
+import { nextTick } from 'vue'
+
 import type { CommandDefinition } from '@/designer/commands/types'
 /**
  * 内置命令全集：与既有快捷键 / 菜单行为逐条对应（1:1 迁移）。
@@ -620,27 +622,50 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     {
       group: 'data',
       icon: 'loop',
-      // 带参命令：动态菜单（循环区块列表）与右键菜单调用，execute('data.editRepeatGroup', groupId)
+      id: 'data.manageRepeatGroups',
+      order: 3,
+      run: (context) => context.store().ui.openDialog('repeat-manager'),
+      get title() {
+        return trans('designer.repeatManager.dialogTitle')
+      },
+    },
+    {
+      icon: 'loop',
       id: 'data.editRepeatGroup',
-      menuItems: () =>
-        store().repeatGroup.list.map((group) => {
-          return {
-            args: [group.id],
-            label: trans('designer.designerShell.repeatGroupSummary', {
-              collection:
-                group.collection ||
-                trans('designer.designerShell.unboundCollection'),
-              groupName: group.name,
-            }),
-          }
-        }),
-      order: 19,
-      run: (ctx_, ...args) =>
-        ctx_
-          .store()
-          .ui.openDialog('repeat', undefined, args[0] as string | undefined),
+      run: (context, ...args) => {
+        const editor = context.store()
+        const groupId = typeof args[0] === 'string' ? args[0] : ''
+        if (!editor.repeatGroup.find(groupId)) {
+          return
+        }
+        editor.ui.openDialog('repeat', undefined, groupId, undefined, {
+          returnDialog:
+            args[1] === 'repeat-manager' ? 'repeat-manager' : undefined,
+        })
+      },
       get title() {
         return trans('designer.builtins.repeatGroupSettingsTitle')
+      },
+    },
+    {
+      icon: 'locate',
+      id: 'data.locateRepeatGroup',
+      run: async (context, ...args) => {
+        const editor = context.store()
+        const groupId = typeof args[0] === 'string' ? args[0] : ''
+        const group = editor.repeatGroup.find(groupId)
+        if (!group || !editor.page.get(group.pageId)) {
+          return
+        }
+        editor.template.exitEdit()
+        editor.scope.activate(group.pageId)
+        editor.selection.set([...group.elementIds])
+        editor.ui.closeDialog()
+        await nextTick()
+        await context.commands.execute('view.centerPages', group.pageId)
+      },
+      get title() {
+        return trans('designer.repeatManager.locateLabel')
       },
     },
     {

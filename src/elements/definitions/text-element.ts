@@ -124,6 +124,7 @@ export const inspectorSections: InspectorSection[] = [
         type: 'select',
       },
       {
+        advanced: true,
         key: 'letterSpacing',
         get label() {
           return trans('elements.textElement.letterSpacingLabel')
@@ -137,6 +138,7 @@ export const inspectorSections: InspectorSection[] = [
         },
       },
       {
+        advanced: true,
         key: 'lineHeight',
         get label() {
           return trans('elements.textElement.lineHeightLabel')
@@ -231,6 +233,7 @@ export const inspectorSections: InspectorSection[] = [
         type: 'color',
       },
       {
+        advanced: true,
         key: 'textDecoration',
         get label() {
           return trans('elements.textElement.decorationLabel')
@@ -263,6 +266,7 @@ export const inspectorSections: InspectorSection[] = [
     },
   },
   {
+    advanced: true,
     fields: [
       {
         key: 'padding',

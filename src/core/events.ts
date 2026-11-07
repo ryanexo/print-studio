@@ -49,6 +49,7 @@ export type DesignerDialogName =
   | 'page'
   | 'preview'
   | 'repeat'
+  | 'repeat-manager'
   | null
 
 export interface DesignerDialogState {
@@ -58,6 +59,7 @@ export interface DesignerDialogState {
   guideId?: string
   name: DesignerDialogName
   pageId?: string
+  returnDialog?: 'repeat-manager'
 }
 
 export type DesignerToastKind = 'error' | 'info' | 'success'
