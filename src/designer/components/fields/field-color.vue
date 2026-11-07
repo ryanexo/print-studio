@@ -4,18 +4,26 @@ import type { ColorPickerProps } from 'tdesign-vue-next'
 import { computed } from 'vue'
 
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+import { DesignerException } from '@/core/errors'
+import { useEditorContext } from '@/designer/context/editor-context'
 import Icon from '@/designer/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
-defineProps<{
-  allowNone?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    allowNone?: boolean
+    resetValue?: string
+  }>(),
+  {
+    resetValue: '',
+  },
+)
 
+const ctx = useEditorContext()
 const { popupProps } = usePopupLayer({ onVisibleChange: commitOnClose })
 const colorModes: ColorPickerProps['colorModes'] = ['monochrome']
 
 const emit = defineEmits<{
-  blur: [value: unknown]
   commit: []
 }>()
 
@@ -30,8 +38,23 @@ function setModel(value: unknown): void {
   model.value = String(value)
 }
 
-function commitBlur(value: unknown): void {
-  emit('blur', value)
+async function copyColor(): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(model.value || swatchValue.value)
+  } catch (cause) {
+    await ctx.errors.capture(
+      new DesignerException(trans('designer.fieldColor.copyFailedMessage'), {
+        cause,
+      }),
+      { source: 'color.copy' },
+    )
+    return
+  }
+  ctx.store().ui.toast(trans('designer.fieldColor.copiedTitle'))
+}
+
+function resetColor(): void {
+  model.value = props.resetValue
   emit('commit')
 }
 
@@ -43,7 +66,6 @@ function commitOnClose(visible: boolean): void {
 
 function setNone(): void {
   model.value = 'transparent'
-  // 点「无颜色」是明确的编辑动作：与色板 / 文本输入一样提交历史
   emit('commit')
 }
 </script>
@@ -69,17 +91,31 @@ function setNone(): void {
           <span
             class="field-color__fill"
             :style="{ backgroundColor: swatchValue }"
-          />
+          ></span>
         </span>
       </t-button>
     </t-color-picker>
-    <t-input
-      class="min-w-0 flex-1"
-      :model-value="model ?? ''"
-      :aria-label="trans('designer.canvasColorDialog.colorLabel')"
-      @update:model-value="setModel"
-      @blur="commitBlur"
-    />
+    <t-button
+      class="shrink-0"
+      variant="outline"
+      shape="square"
+      :title="trans('designer.fieldColor.copyTitle')"
+      :aria-label="trans('designer.fieldColor.copyTitle')"
+      :disabled="!model"
+      @click="copyColor"
+    >
+      <icon name="copy" class="h-3.5 w-3.5" />
+    </t-button>
+    <t-button
+      class="shrink-0"
+      variant="outline"
+      shape="square"
+      :title="trans('designer.fieldColor.resetTitle')"
+      :aria-label="trans('designer.fieldColor.resetTitle')"
+      @click="resetColor"
+    >
+      <icon name="undo" class="h-3.5 w-3.5" />
+    </t-button>
     <t-button
       v-if="allowNone"
       class="shrink-0"

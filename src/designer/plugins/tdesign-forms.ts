@@ -41,7 +41,12 @@ declare module '@/components/s-form/types' {
   }
   interface SFormComponentRegistry extends DeclareSFormComponent<
     'colorField',
-    { allowNone?: boolean; modelValue?: string; onCommit?: () => void }
+    {
+      allowNone?: boolean
+      modelValue?: string
+      onCommit?: () => void
+      resetValue?: string
+    }
   > {}
   interface SFormComponentRegistry extends DeclareSFormComponent<
     'collectionPicker',

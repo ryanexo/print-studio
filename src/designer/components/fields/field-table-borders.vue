@@ -135,6 +135,7 @@ function updateSide(
       </span>
       <field-color
         :model-value="single.color"
+        :reset-value="fallback.color"
         allow-none
         @update:model-value="updateSingle({ color: String($event) })"
         @commit="emit('commit')"
@@ -199,6 +200,7 @@ function updateSide(
         </span>
         <field-color
           :model-value="borders.outer.color"
+          :reset-value="fallback.color"
           @update:model-value="
             updateBorders({
               outer: { ...borders.outer, color: String($event) },
@@ -255,6 +257,7 @@ function updateSide(
         </span>
         <field-color
           :model-value="borders.inner.color"
+          :reset-value="fallback.color"
           allow-none
           @update:model-value="
             updateBorders({
@@ -314,6 +317,7 @@ function updateSide(
         </span>
         <field-color
           :model-value="borders[side.key]?.color ?? borders.outer.color"
+          :reset-value="borders.outer.color"
           allow-none
           @update:model-value="updateSide(side.key, { color: String($event) })"
           @commit="emit('commit')"

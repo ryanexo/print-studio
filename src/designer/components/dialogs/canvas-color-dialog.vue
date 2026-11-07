@@ -23,6 +23,7 @@ const schema = computed<SFormSchema>(() => {
       field: 'color',
       help: trans('designer.canvasColorDialog.backgroundHint'),
       label: trans('designer.canvasColorDialog.colorLabel'),
+      props: { resetValue: FALLBACK_CANVAS_COLOR },
       type: 'colorField',
     },
   ]

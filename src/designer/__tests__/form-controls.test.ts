@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import type { VueWrapper } from '@vue/test-utils'
 
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
-import { Select } from 'tdesign-vue-next'
+import { ColorPicker, Select } from 'tdesign-vue-next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { h, nextTick } from 'vue'
 
+import { ErrorBoundary } from '@/components/error-fallback'
 import { tableElement } from '@/elements/definitions/table-element'
 
 import FieldBoolean from '../components/fields/field-boolean.vue'
@@ -16,6 +17,7 @@ import FieldTableBorders from '../components/fields/field-table-borders.vue'
 import FieldTable from '../components/fields/field-table.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
 import { getEditorContext } from '../context/editor-context'
+import { errorHandlingPlugin } from '../plugins/error-handling'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
 import FormBlock from '../ui/form-block.vue'
 import HintText from '../ui/hint-text.vue'
@@ -24,6 +26,7 @@ const ctx = getEditorContext()
 const wrappers: VueWrapper[] = []
 let pinia: ReturnType<typeof createPinia>
 let disposeForms: (() => void) | void
+let disposeErrors: (() => void) | void
 
 beforeEach(() => {
   localStorage.clear()
@@ -38,8 +41,11 @@ afterEach(() => {
     wrapper.unmount()
   }
   disposeForms?.()
+  disposeErrors?.()
+  disposeErrors = undefined
   disposePinia(pinia)
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('designer form controls', () => {
@@ -66,6 +72,147 @@ describe('designer form controls', () => {
     await wrapper.get('button[aria-label="无颜色（透明）"]').trigger('click')
     expect(wrapper.emitted('update:modelValue')).toEqual([['transparent']])
     expect(wrapper.emitted('commit')).toHaveLength(1)
+  })
+
+  it('only edits colors inside the picker and commits when it closes', async () => {
+    const wrapper = mount(FieldColor, {
+      props: { modelValue: '#ff0000' },
+    })
+    wrappers.push(wrapper)
+
+    expect(wrapper.find('input').exists()).toBe(false)
+    const picker = wrapper.getComponent(ColorPicker)
+    picker.vm.$emit('update:modelValue', '#00ff00')
+    expect(wrapper.emitted('update:modelValue')).toEqual([['#00ff00']])
+    expect(wrapper.emitted('commit')).toBeUndefined()
+    picker
+      .props('popupProps')
+      ?.onVisibleChange?.(false, { trigger: 'trigger-element-click' })
+    await nextTick()
+    expect(wrapper.emitted('commit')).toHaveLength(1)
+  })
+
+  it.each(['#123456', 'rgba(0, 128, 255, 0.5)', 'transparent'])(
+    'copies %s without editing or committing the color',
+    async (color) => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      vi.stubGlobal('navigator', { clipboard: { writeText } })
+      const wrapper = mount(FieldColor, { props: { modelValue: color } })
+      wrappers.push(wrapper)
+
+      await wrapper.get('button[aria-label="复制颜色"]').trigger('click')
+      await flushPromises()
+      expect(writeText).toHaveBeenCalledExactlyOnceWith(color)
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+      expect(wrapper.emitted('commit')).toBeUndefined()
+    },
+  )
+
+  it.each([
+    { modelValue: '#ff0000', resetValue: '#222222' },
+    { modelValue: 'transparent', resetValue: '#ffffff' },
+    { modelValue: '#ff0000', resetValue: '' },
+  ])('resets $modelValue to $resetValue in one edit', async (props) => {
+    const wrapper = mount(FieldColor, { props })
+    wrappers.push(wrapper)
+
+    await wrapper.get('button[aria-label="重置颜色"]').trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toEqual([[props.resetValue]])
+    expect(wrapper.emitted('commit')).toHaveLength(1)
+  })
+
+  it.each(['denied', 'unavailable', 'synchronous'] as const)(
+    'reports %s clipboard failures without replacing the designer',
+    async (failure) => {
+      const cause = new Error('Clipboard denied')
+      const writeText = vi.fn().mockRejectedValue(cause)
+      if (failure === 'synchronous') {
+        writeText.mockImplementation(() => {
+          throw cause
+        })
+      }
+      vi.stubGlobal('navigator', {
+        clipboard: failure === 'unavailable' ? undefined : { writeText },
+      })
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      disposeErrors = errorHandlingPlugin.setup(ctx)
+      const capture = vi.spyOn(ctx.errors, 'capture')
+      const toast = vi.spyOn(ctx.store().ui, 'toast')
+      const errorHandler = vi.fn()
+      const wrapper = mount(ErrorBoundary, {
+        global: { config: { errorHandler } },
+        props: { runtime: ctx.errors },
+        slots: {
+          default: () => h(FieldColor, { modelValue: '#123456' }),
+          fallback: () => h('div', '设计器暂时无法使用'),
+        },
+      })
+      wrappers.push(wrapper)
+
+      await wrapper.get('button[aria-label="复制颜色"]').trigger('click')
+      await flushPromises()
+      expect(capture).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          cause: failure === 'unavailable' ? expect.any(TypeError) : cause,
+          name: 'DesignerException',
+          userMessage: '颜色复制失败，请检查剪贴板权限',
+        }),
+        { source: 'color.copy' },
+      )
+      expect(errorHandler).not.toHaveBeenCalled()
+      expect(toast).toHaveBeenCalledExactlyOnceWith(
+        '颜色复制失败，请检查剪贴板权限',
+        'error',
+      )
+      expect(wrapper.text()).not.toContain('设计器暂时无法使用')
+      const field = wrapper.getComponent(FieldColor)
+      expect(field.emitted('update:modelValue')).toBeUndefined()
+      expect(field.emitted('commit')).toBeUndefined()
+
+      vi.stubGlobal('navigator', {
+        clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+      })
+      await wrapper.get('button[aria-label="复制颜色"]').trigger('click')
+      await flushPromises()
+      expect(toast).toHaveBeenCalledTimes(2)
+      await wrapper.get('button[aria-label="重置颜色"]').trigger('click')
+      expect(field.emitted('commit')).toHaveLength(1)
+    },
+  )
+
+  it('disables copying an empty color', () => {
+    const wrapper = mount(FieldColor, { props: { modelValue: '' } })
+    wrappers.push(wrapper)
+
+    expect(
+      wrapper.get('button[aria-label="复制颜色"]').attributes('disabled'),
+    ).toBeDefined()
+  })
+
+  it('resets an inspector color to its registered default and supports undo', async () => {
+    const store = ctx.store()
+    const node = store.element.add('text')
+    if (!node) {
+      throw new Error('Missing text element')
+    }
+    const defaultColor = node.props.color
+    store.element.updateProps(node.id, { color: '#ff0000' })
+    store.history.reset()
+    const wrapper = mount(InspectorField, {
+      props: {
+        field: { key: 'color', label: '颜色', type: 'color' },
+        node,
+        onCommit: function () {
+          store.history.commit()
+        },
+      },
+    })
+    wrappers.push(wrapper)
+
+    await wrapper.get('button[aria-label="重置颜色"]').trigger('click')
+    expect(node.props.color).toBe(defaultColor)
+    store.history.undo()
+    expect(store.element.get(node.id)?.props.color).toBe('#ff0000')
   })
 
   it('places stacked binding actions above the full-width column editor', async () => {

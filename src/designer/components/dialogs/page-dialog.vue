@@ -98,6 +98,7 @@ const schema = computed<SFormSchema>(() => {
     {
       field: 'background',
       label: trans('designer.pageDialog.backgroundLabel'),
+      props: { resetValue: '#ffffff' },
       type: 'colorField',
     },
     ...(['top', 'right', 'bottom', 'left'] as const).map(
