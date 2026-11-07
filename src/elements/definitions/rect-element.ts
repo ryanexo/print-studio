@@ -78,4 +78,5 @@ export const rectElement = defineElement({
     })
   },
   type: 'rect',
+  worker: { canExpand: () => true, html: true },
 })

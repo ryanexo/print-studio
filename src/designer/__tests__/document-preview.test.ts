@@ -88,7 +88,10 @@ describe('document preview lifecycle', () => {
     expect(preview.inputJson.value).toBe('{\n  "amount": 7\n}')
     preview.refreshPreview()
     await flushPromises()
-    expect(render).toHaveBeenLastCalledWith({ amount: 7 })
+    expect(render).toHaveBeenLastCalledWith(
+      { amount: 7 },
+      { signal: expect.any(AbortSignal) },
+    )
     preview.printFrame()
     expect(print).toHaveBeenCalledOnce()
     preview.inputJson.value = '{'
@@ -111,7 +114,10 @@ describe('document preview lifecycle', () => {
     preview.inputJson.value = '{"amount":2}'
     await vi.advanceTimersByTimeAsync(700)
     expect(render).toHaveBeenCalledTimes(2)
-    expect(render).toHaveBeenLastCalledWith({ amount: 2 })
+    expect(render).toHaveBeenLastCalledWith(
+      { amount: 2 },
+      { signal: expect.any(AbortSignal) },
+    )
 
     preview.inputJson.value = '[]'
     await vi.advanceTimersByTimeAsync(700)

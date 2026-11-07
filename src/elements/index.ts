@@ -16,19 +16,25 @@ import { textElement } from './definitions/text-element'
 
 let registered = false
 
+export const builtinElements = [
+  textElement,
+  rectElement,
+  ellipseElement,
+  lineElement,
+  imageElement,
+  barcodeElement,
+  qrcodeElement,
+  tableElement,
+]
+
 export function registerBuiltinElements(): void {
   if (registered) {
     return
   }
   registered = true
-  elementRegistry.register(textElement)
-  elementRegistry.register(rectElement)
-  elementRegistry.register(ellipseElement)
-  elementRegistry.register(lineElement)
-  elementRegistry.register(imageElement)
-  elementRegistry.register(barcodeElement)
-  elementRegistry.register(qrcodeElement)
-  elementRegistry.register(tableElement)
+  for (const definition of builtinElements) {
+    elementRegistry.register(definition)
+  }
 }
 
 export type { TableMergeRule } from './shared/table-style'

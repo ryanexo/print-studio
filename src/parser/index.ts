@@ -9,40 +9,28 @@ import type { PrintDocument } from '@/core/types'
  * 或注册自定义 ElementDefinition 扩展元素类型 —— 解析器自动获得新元素能力。
  */
 
-import { expandDocument } from '@/core/document-expand'
-import { resolvePageTemplates } from '@/core/document-model'
-import { resolveDocumentVariables } from '@/core/document-variable-resolver'
-import { registerBuiltinElements } from '@/elements'
 import { trans } from '@/locales/runtime'
 
 import type { HtmlParseOptions } from './html/html-parser'
 import type { PdfParseOptions } from './pdf/pdf-parser'
 import type { DocumentParser } from './types'
 
-import { HtmlParser } from './html/html-parser'
-import { PdfParser } from './pdf/pdf-parser'
-import { ParserRegistry } from './types'
+import { prepareDocument } from './prepare-document'
+import { parserRegistry } from './registry'
 
 export type { DocumentParser, HtmlParseOptions, PdfParseOptions }
+export { parserRegistry } from './registry'
+export { createRenderRuntime } from './render-runtime'
+export type { RenderExecutionOptions, RenderRuntime } from './render-runtime'
 export { buildSampleInput } from '@/core/data-source'
 export { expandDocument } from '@/core/document-expand'
-
-registerBuiltinElements()
-
-export const parserRegistry = new ParserRegistry()
-
-parserRegistry.register(new HtmlParser())
-parserRegistry.register(new PdfParser())
 
 /** 文档 → 可直接 window.print() 的完整 HTML 字符串（不解析数据绑定，原始模板直出） */
 export async function parseToHtml(
   document: PrintDocument,
   options?: HtmlParseOptions,
 ): Promise<string> {
-  return getHtmlParser().parse(
-    resolveDocumentVariables(resolvePageTemplates(document)),
-    options,
-  )
+  return getHtmlParser().parse(prepareDocument(document).document, options)
 }
 
 function getHtmlParser(): DocumentParser<string, HtmlParseOptions> {
@@ -58,10 +46,7 @@ export async function parseToPdfBlob(
   document: PrintDocument,
   options?: PdfParseOptions,
 ): Promise<Blob> {
-  return getPdfParser().parse(
-    resolveDocumentVariables(resolvePageTemplates(document)),
-    options,
-  )
+  return getPdfParser().parse(prepareDocument(document).document, options)
 }
 
 function getPdfParser(): DocumentParser<Blob, PdfParseOptions> {
@@ -82,7 +67,7 @@ export async function renderPrintTemplate(
   input: Record<string, unknown>,
   options?: HtmlParseOptions,
 ): Promise<{ html: string; warnings: string[] }> {
-  const { document, warnings } = expandDocument(template, input)
+  const { document, warnings } = prepareDocument(template, input)
   const html = await getHtmlParser().parse(document, options)
   return { html, warnings }
 }
@@ -93,7 +78,7 @@ export async function renderPrintTemplatePdf(
   input: Record<string, unknown>,
   options?: PdfParseOptions,
 ): Promise<{ blob: Blob; warnings: string[] }> {
-  const { document, warnings } = expandDocument(template, input)
+  const { document, warnings } = prepareDocument(template, input)
   const blob = await getPdfParser().parse(document, options)
   return { blob, warnings }
 }

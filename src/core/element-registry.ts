@@ -175,6 +175,10 @@ export interface ElementDefinition {
   transformFields?: InspectorField[]
   /** 全局唯一类型标识 */
   type: string
+  worker?: {
+    canExpand: (node: ElementNode) => boolean
+    html: boolean
+  }
 }
 
 export class ElementRegistry {

@@ -19,6 +19,7 @@ import { inject } from 'vue'
 import type { ErrorRuntime } from '@/components/error-fallback/core'
 import type { DesignerEventMap, TypedEventBus } from '@/core/events'
 import type { Rect } from '@/core/geometry'
+import type { RuntimeConfigOptions } from '@/core/runtime-config'
 import type { ElementNode } from '@/core/types'
 import type { ZIndexService } from '@/core/z-index'
 import type { EditorStore } from '@/designer/stores/editor-store'
@@ -106,8 +107,12 @@ export function getEditorContext(): EditorContext {
  * （事件绑定 + 内置命令），并在 dev 模式挂 window.__designer 供控制台调试与
  * 扩展开发。在 main.ts 的 app.use(pinia) 之后调用。
  */
-export function installDesigner(app: App): EditorContext {
+export function installDesigner(
+  app: App,
+  options: RuntimeConfigOptions = {},
+): EditorContext {
   const ctx = getEditorContext()
+  ctx.store().config.configure(options)
   app.provide(EditorContextKey, ctx)
   app.provide(ZIndexKey, ctx.zIndex)
   // 全局兜底装配：Vue 组件树错误 + 浏览器未捕获异常 / 未处理的 rejection
