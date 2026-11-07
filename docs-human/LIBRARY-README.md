@@ -170,7 +170,7 @@ onBeforeUnmount(() => studio.dispose())
       <button @click="closeDesigner">关闭</button>
       <span v-if="dirty">存在未保存修改</span>
     </header>
-    <PrintDesigner
+    <print-designer
       ref="designer"
       :initial-document="template"
       :on-save="saveTemplate"
@@ -236,7 +236,7 @@ const presets: DesignerPresets = {
 }
 ```
 
-通过 `<PrintDesigner :presets="presets" />` 传入：
+通过 `<print-designer :presets="presets" />` 传入：
 
 - 未传 `initialDocument` 时，新文档自动带入预设数据源。
 - 加载已保存文档时，不覆盖文档中的数据源；预设数据源以「数据」菜单命令提供，选择后仅导入尚不存在的 key。
@@ -455,11 +455,11 @@ pnpm install
 pnpm build:lib
 ```
 
-`lib/` 是完整包根目录，包含 `package.json`、本 README、入口 JS、类型声明、样式及 Worker 等资源。`pnpm build` 同样生成完整包，并额外构建独立演示应用。
+`../lib` 是完整包根目录，包含 `package.json`、本 README、入口 JS、类型声明、样式及 Worker 等资源。`pnpm build` 同样生成完整包，并额外构建独立演示应用。
 
-生成的清单从仓库根 `package.json` 继承包名、版本、依赖及发布元信息，将 `./lib/` 入口改为当前目录路径，移除开发依赖、开发脚本、private 和源码仓库的 files 限制。不要手改 `lib/package.json`，下次构建会重建。
+生成的清单从仓库根 `../package.json` 继承包名、版本、依赖及发布元信息，将 `./lib/` 入口改为当前目录路径，移除开发依赖、开发脚本、private 和源码仓库的 files 限制。不要手改 `lib/package.json`，下次构建会重建。
 
-本 README 的维护源文件为仓库中的 `docs/lib-README.md`，每次库构建自动复制到 `lib/README.md`。
+本 README 的维护源文件为仓库中的 `LIBRARY-README.md`，每次库构建自动复制到 `lib/README.md`。
 
 检查与打包：
 

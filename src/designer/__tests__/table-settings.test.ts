@@ -33,7 +33,9 @@ function mountStructure() {
   if (!node || !field) {
     throw new Error('Missing table structure field')
   }
+  // attachTo：jsdom 31 对断开文档的元素返回空计算样式，isVisible 依赖计算样式
   const wrapper = mount(InspectorField, {
+    attachTo: document.body,
     attrs: {
       onCommit: function () {
         ctx.store().history.commit()

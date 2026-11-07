@@ -15,6 +15,12 @@ import type { MutationOptions } from '@/designer/stores/types'
 import { getEventBus } from '@/core/events'
 
 type EventBus = TypedEventBus<DesignerEventMap>
+/**
+ * 仅依赖 $onAction 的结构化子 store 类型。
+ * pinia 4 下嵌套 store 经 UnwrapRef 展开后不再满足 StoreGeneric（_p.state 被解包），
+ * 但 $onAction 签名保持不变，故按实际所需能力收窄类型。
+ */
+type ActionEmitter = Pick<StoreGeneric, '$onAction'>
 type ActionEventBindings<Domain> = {
   [
     Name in keyof Domain as Domain[Name] extends (...args: never[]) => unknown
@@ -116,7 +122,7 @@ export function bindStoreEvents(
 
 function bindActionEvents(
   domain: string,
-  child: StoreGeneric,
+  child: ActionEmitter,
   bindings: Record<string, RuntimeActionBinding>,
   bus: EventBus,
 ): () => void {

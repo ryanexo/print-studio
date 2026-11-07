@@ -2,43 +2,27 @@ import type { Plugin } from 'vite'
 
 import { readFileSync } from 'node:fs'
 
+import { createLibManifest } from './lib-manifest.ts'
+
 export function packagePlugin(): Plugin {
   return {
     generateBundle() {
-      const manifest = JSON.parse(
+      const { version } = JSON.parse(
         readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
       )
-      const {
-        devDependencies: _devDependencies,
-        files: _files,
-        private: _private,
-        scripts: _scripts,
-        ...metadata
-      } = manifest
-      const exports = JSON.parse(
-        JSON.stringify(metadata.exports).replaceAll('./lib/', './'),
-      )
+
+      if (typeof version !== 'string' || version.trim() === '') {
+        throw new Error('Root package.json must declare a library version')
+      }
+
       this.emitFile({
         fileName: 'package.json',
-        source: `${JSON.stringify(
-          {
-            ...metadata,
-            exports,
-            main: metadata.main.replace('./lib/', './'),
-            module: metadata.module.replace('./lib/', './'),
-            types: metadata.types.replace('./lib/', './'),
-          },
-          null,
-          2,
-        )}\n`,
+        source: `${JSON.stringify(createLibManifest(version), null, 2)}\n`,
         type: 'asset',
       })
       this.emitFile({
         fileName: 'README.md',
-        source: readFileSync(
-          new URL('../docs/lib-README.md', import.meta.url),
-          'utf8',
-        ),
+        source: readFileSync(new URL('../README.md', import.meta.url), 'utf8'),
         type: 'asset',
       })
     },
