@@ -376,7 +376,7 @@ async function onFileDrop(event: DragEvent): Promise<void> {
     </div>
 
     <div
-      class="page-surface absolute inset-0 isolate overflow-hidden shadow-[0_2px_18px_rgba(0,0,0,0.45)]"
+      class="page-surface absolute inset-0 isolate shadow-[0_2px_18px_rgba(0,0,0,0.45)]"
       :class="{
         'outline outline-1 outline-accent': isActivePage,
       }"
@@ -386,96 +386,100 @@ async function onFileDrop(event: DragEvent): Promise<void> {
       @dragover.prevent
       @drop="onFileDrop"
     >
-      <div
-        v-if="store.view.settings.showGrid"
-        class="pointer-events-none absolute inset-0"
-        :style="gridStyle"
-      ></div>
+      <selection-overlay layer="move" :page="page" :px-per-mm="pxPerMm" />
 
-      <!-- 模板垫层：实时引用的模板元素，渲染在页面元素下方且不可交互 -->
-      <div
-        v-if="templateUnderlay.length > 0"
-        class="pointer-events-none absolute inset-0 isolate"
-      >
+      <div class="page-view__content absolute inset-0 overflow-hidden">
+        <div
+          v-if="store.view.settings.showGrid"
+          class="pointer-events-none absolute inset-0"
+          :style="gridStyle"
+        ></div>
+
+        <!-- 模板垫层：实时引用的模板元素，渲染在页面元素下方且不可交互 -->
+        <div
+          v-if="templateUnderlay.length > 0"
+          class="pointer-events-none absolute inset-0 isolate"
+        >
+          <element-renderer
+            v-for="(node, index) in templateUnderlay"
+            :key="`template-${node.id}`"
+            read-only
+            :node="node"
+            :index="index"
+            :page="page"
+            :px-per-mm="pxPerMm"
+          />
+        </div>
+
+        <div class="absolute inset-0 isolate z-canvas-content">
+          <element-renderer
+            v-for="(node, index) in displayElements"
+            :key="node.id"
+            :node="node"
+            :index="index"
+            :page="page"
+            :px-per-mm="pxPerMm"
+          />
+        </div>
+
         <element-renderer
-          v-for="(node, index) in templateUnderlay"
-          :key="`template-${node.id}`"
-          read-only
-          :node="node"
-          :index="index"
+          v-if="draftHere"
+          :node="draftHere"
+          :index="-1"
           :page="page"
           :px-per-mm="pxPerMm"
+          is-draft
         />
-      </div>
 
-      <div class="absolute inset-0 isolate z-canvas-content">
-        <element-renderer
-          v-for="(node, index) in displayElements"
-          :key="node.id"
-          :node="node"
-          :index="index"
-          :page="page"
-          :px-per-mm="pxPerMm"
-        />
-      </div>
+        <guides-layer :page="page" :px-per-mm="pxPerMm" />
 
-      <element-renderer
-        v-if="draftHere"
-        :node="draftHere"
-        :index="-1"
-        :page="page"
-        :px-per-mm="pxPerMm"
-        is-draft
-      />
-
-      <guides-layer :page="page" :px-per-mm="pxPerMm" />
-
-      <div
-        v-if="store.view.settings.showMargins && page.margins"
-        class="page-view__margins pointer-events-none absolute z-canvas-guide border border-dashed border-accent/60"
-        :style="marginStyle"
-      ></div>
-
-      <repeat-overlay :page="page" :px-per-mm="pxPerMm" />
-      <follow-overlay :page="page" :px-per-mm="pxPerMm" />
-
-      <template v-if="snapLinesHere">
         <div
-          v-for="(x, index) in snapLinesHere.v"
-          :key="`v-${index}`"
-          class="pointer-events-none absolute z-canvas-snap"
+          v-if="store.view.settings.showMargins && page.margins"
+          class="page-view__margins pointer-events-none absolute z-canvas-guide border border-dashed border-accent/60"
+          :style="marginStyle"
+        ></div>
+
+        <repeat-overlay :page="page" :px-per-mm="pxPerMm" />
+        <follow-overlay :page="page" :px-per-mm="pxPerMm" />
+
+        <template v-if="snapLinesHere">
+          <div
+            v-for="(x, index) in snapLinesHere.v"
+            :key="`v-${index}`"
+            class="pointer-events-none absolute z-canvas-snap"
+            :style="{
+              left: `${x * pxPerMm}px`,
+              top: 0,
+              bottom: 0,
+              width: '1px',
+              background: '#f472b6',
+            }"
+          ></div>
+          <div
+            v-for="(y, index) in snapLinesHere.h"
+            :key="`h-${index}`"
+            class="pointer-events-none absolute z-canvas-snap"
+            :style="{
+              top: `${y * pxPerMm}px`,
+              left: 0,
+              right: 0,
+              height: '1px',
+              background: '#f472b6',
+            }"
+          ></div>
+        </template>
+
+        <div
+          v-if="marqueeHere"
+          class="pointer-events-none absolute z-canvas-marquee border border-accent bg-accent/10"
           :style="{
-            left: `${x * pxPerMm}px`,
-            top: 0,
-            bottom: 0,
-            width: '1px',
-            background: '#f472b6',
+            left: `${marqueeHere.rect.x * pxPerMm}px`,
+            top: `${marqueeHere.rect.y * pxPerMm}px`,
+            width: `${marqueeHere.rect.width * pxPerMm}px`,
+            height: `${marqueeHere.rect.height * pxPerMm}px`,
           }"
         ></div>
-        <div
-          v-for="(y, index) in snapLinesHere.h"
-          :key="`h-${index}`"
-          class="pointer-events-none absolute z-canvas-snap"
-          :style="{
-            top: `${y * pxPerMm}px`,
-            left: 0,
-            right: 0,
-            height: '1px',
-            background: '#f472b6',
-          }"
-        ></div>
-      </template>
-
-      <div
-        v-if="marqueeHere"
-        class="pointer-events-none absolute z-canvas-marquee border border-accent bg-accent/10"
-        :style="{
-          left: `${marqueeHere.rect.x * pxPerMm}px`,
-          top: `${marqueeHere.rect.y * pxPerMm}px`,
-          width: `${marqueeHere.rect.width * pxPerMm}px`,
-          height: `${marqueeHere.rect.height * pxPerMm}px`,
-        }"
-      ></div>
+      </div>
 
       <selection-overlay :page="page" :px-per-mm="pxPerMm" />
     </div>

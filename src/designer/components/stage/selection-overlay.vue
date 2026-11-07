@@ -11,6 +11,7 @@ import {
   unionRects,
 } from '@/core/geometry'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { beginMoveDrag } from '@/designer/interactions/move'
 import { beginPointDrag } from '@/designer/interactions/point'
 import {
   beginResizeDrag,
@@ -19,6 +20,7 @@ import {
 import { trans } from '@/locales/runtime'
 
 const props = defineProps<{
+  layer?: 'controls' | 'move'
   page: PageNode
   pxPerMm: number
 }>()
@@ -34,6 +36,12 @@ const handActive = computed(() => {
 
 const pageSelection = computed<ElementNode[]>(() => {
   return store.selection.getNodesOnPage(props.page.id, { visible: true })
+})
+
+const moveTarget = computed(() => {
+  return pageSelection.value.find((node) => {
+    return !node.locked
+  })
 })
 
 /** 单选且为点驱动元素时的节点与顶点快照 */
@@ -111,6 +119,21 @@ function onPointDown(event: PointerEvent, index: number): void {
   }
 }
 
+function onMoveDown(event: PointerEvent): void {
+  if (event.button !== 0 || handActive.value || store.view.spacePanning) {
+    return
+  }
+  const node = moveTarget.value
+  if (!node) {
+    return
+  }
+
+  event.stopPropagation()
+  event.preventDefault()
+  store.scope.activate(props.page.id)
+  beginMoveDrag(store, event, node.id, props.page)
+}
+
 function nodeAabb(node: ElementNode) {
   return rotatedAabb(
     { height: node.height, width: node.width, x: node.x, y: node.y },
@@ -154,7 +177,20 @@ function onRotateDown(event: PointerEvent): void {
 </script>
 
 <template>
-  <template v-if="pageSelection.length === 1 && pageSelection[0]">
+  <template v-if="layer === 'move'">
+    <div
+      v-if="
+        moveTarget &&
+        !handActive &&
+        !store.view.spacePanning &&
+        (pageSelection.length > 1 || !pointNode)
+      "
+      class="selection-overlay__move absolute -z-1 cursor-move"
+      :style="pageSelection.length > 1 ? multiBoxStyle : boxStyle(moveTarget)"
+      @pointerdown="onMoveDown"
+    ></div>
+  </template>
+  <template v-else-if="pageSelection.length === 1 && pageSelection[0]">
     <!-- 点驱动元素（线等）：只画图形高亮 + 顶点手柄，没有定界框与旋转手柄 -->
     <template v-if="pointNode && pointPoints">
       <svg
@@ -168,6 +204,9 @@ function onRotateDown(event: PointerEvent): void {
           :y2="pointPoints[1].y * pxPerMm"
           stroke="var(--color-accent)"
           stroke-width="1.5"
+          class="cursor-move"
+          :pointer-events="pointNode.locked || handActive ? 'none' : 'stroke'"
+          @pointerdown="onMoveDown"
         />
       </svg>
       <template v-if="!pointNode.locked && store.view.activeTool !== 'hand'">
@@ -188,7 +227,19 @@ function onRotateDown(event: PointerEvent): void {
       class="pointer-events-none absolute z-canvas-selection"
       :style="boxStyle(pageSelection[0])"
     >
-      <div class="absolute inset-0 border border-accent"></div>
+      <svg class="absolute inset-0 h-full w-full overflow-visible">
+        <rect
+          width="100%"
+          height="100%"
+          fill="none"
+          stroke="var(--color-accent)"
+          class="cursor-move"
+          :pointer-events="
+            pageSelection[0].locked || handActive ? 'none' : 'stroke'
+          "
+          @pointerdown="onMoveDown"
+        />
+      </svg>
       <!-- 抓手工具下手柄让位给画布平移，仅保留选中框 -->
       <template
         v-if="!pageSelection[0].locked && store.view.activeTool !== 'hand'"
@@ -245,7 +296,18 @@ function onRotateDown(event: PointerEvent): void {
       class="pointer-events-none absolute z-canvas-selection"
       :style="multiBoxStyle"
     >
-      <div class="absolute inset-0 border border-dashed border-accent"></div>
+      <svg class="absolute inset-0 h-full w-full overflow-visible">
+        <rect
+          width="100%"
+          height="100%"
+          fill="none"
+          stroke="var(--color-accent)"
+          stroke-dasharray="4 3"
+          class="cursor-move"
+          :pointer-events="handActive ? 'none' : 'stroke'"
+          @pointerdown="onMoveDown"
+        />
+      </svg>
       <div
         v-for="handleId in handActive ? [] : CORNER_HANDLES"
         :key="handleId"
