@@ -65,6 +65,18 @@ function hoverMenu(index: number): void {
   }
 }
 
+function menuItemClass(item: MenuItemAction): string {
+  if (item.disabled) {
+    return 'cursor-not-allowed text-ink-dim/40'
+  }
+
+  if (item.danger) {
+    return 'text-danger hover:bg-danger hover:text-white'
+  }
+
+  return 'text-ink hover:bg-accent hover:text-white'
+}
+
 function onItemClick(item: MenuItemAction): void {
   if (item.disabled) {
     return
@@ -135,13 +147,7 @@ onBeforeUnmount(() => {
               v-else
               class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px]"
               :title="item.help"
-              :class="[
-                item.disabled
-                  ? 'cursor-not-allowed text-ink-dim/40'
-                  : item.danger
-                    ? 'text-danger hover:bg-danger hover:text-white'
-                    : 'text-ink hover:bg-accent hover:text-white',
-              ]"
+              :class="menuItemClass(item)"
               :disabled="item.disabled"
               @click="onItemClick(item)"
             >

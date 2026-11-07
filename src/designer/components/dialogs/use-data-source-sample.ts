@@ -22,6 +22,7 @@ export function useDataSourceSample(options: {
         return trans('designer.dataSourceDialog.previewInvalidHint')
       }
     }
+
     return JSON.stringify(
       { [options.sourceKey().trim() || 'data']: value },
       null,
@@ -37,16 +38,19 @@ export function useDataSourceSample(options: {
 
   function resetSample(value?: unknown): void {
     sampleJson.value = value === undefined ? '' : JSON.stringify(value, null, 2)
+
     clearSampleFeedback()
   }
 
   function parseSample(): null | { value: unknown } {
     clearSampleFeedback()
+
     const text = sampleJson.value.trim()
     if (!text) {
       sampleErrorKey.value = 'designer.dataSourceDialog.emptySampleMessage'
       return null
     }
+
     try {
       return { value: JSON.parse(text) as unknown }
     } catch (error) {
@@ -61,9 +65,11 @@ export function useDataSourceSample(options: {
     if (!parsed) {
       return
     }
+
     if (format) {
       sampleJson.value = JSON.stringify(parsed.value, null, 2)
     }
+
     sampleFeedback.value = 'designer.dataSourceDialog.sampleValidHint'
   }
 

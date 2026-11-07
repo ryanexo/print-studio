@@ -254,7 +254,6 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       group: 'edit',
       icon: 'copy',
       id: 'edit.duplicate',
-      order: 13,
       label: () => {
         const count = store().selection.ids.length
         return count > 1
@@ -263,6 +262,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
             })
           : trans('designer.builtins.duplicateTitle')
       },
+      order: 13,
       run: (ctx_) => ctx_.store().element.duplicate(ctx_.store().selection.ids),
       shortcut: 'Ctrl+D',
       get title() {
