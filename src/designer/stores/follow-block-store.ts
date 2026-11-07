@@ -1,0 +1,123 @@
+import { defineStore } from 'pinia'
+import { computed } from 'vue'
+
+import type { FollowBlock, LayoutTarget } from '@/core/types'
+
+import { createId } from '@/core/document-model'
+import { getFollowBlockIssue, pruneFollowBlocks } from '@/core/follow-block'
+import { trans } from '@/locales/runtime'
+
+import type { createDocumentStore } from './document-store'
+import type { createHistoryStore } from './history-store'
+import type { createSelectionStore } from './selection-store'
+import type { createUiStore } from './ui-store'
+
+export function createFollowBlockStore(deps: {
+  document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
+  history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
+  selection: Pick<ReturnType<typeof createSelectionStore>, 'ids'>
+  ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
+}) {
+  return defineStore('editor-followBlock', () => {
+    const list = computed(() => deps.document.data.followBlocks ?? [])
+    const find = computed(
+      () => (id: string) => list.value.find((block) => block.id === id),
+    )
+    const getByPage = computed(
+      () => (pageId: string) =>
+        list.value.filter((block) => block.pageId === pageId),
+    )
+    const getByElements = computed(() => (elementIds: string[]) => {
+      const blocks = new Set<FollowBlock>()
+      for (const id of elementIds) {
+        for (const block of list.value) {
+          if (block.elementIds.includes(id)) {
+            blocks.add(block)
+          }
+        }
+      }
+      return [...blocks]
+    })
+    const selected = computed(() => getByElements.value(deps.selection.ids)[0])
+
+    function save(block: FollowBlock): boolean {
+      const existing = find.value(block.id)
+      const candidate = {
+        ...deps.document.data,
+        followBlocks: [
+          ...list.value.filter((entry) => entry.id !== block.id),
+          block,
+        ],
+      }
+      for (const entry of candidate.followBlocks) {
+        const issue = getFollowBlockIssue(candidate, entry)
+        if (issue) {
+          deps.ui.toast(trans(`core.followBlock.${issue}`), 'error')
+          return false
+        }
+      }
+
+      if (existing) {
+        Object.assign(existing, JSON.parse(JSON.stringify(block)))
+      } else {
+        deps.document.data.followBlocks = [
+          ...list.value,
+          JSON.parse(JSON.stringify(block)),
+        ]
+      }
+      deps.history.commit()
+      return true
+    }
+
+    function create(
+      pageId: string,
+      elementIds: string[],
+      target: LayoutTarget,
+      gap = 2,
+      name = trans('designer.followBlock.defaultName'),
+    ): FollowBlock | undefined {
+      const block: FollowBlock = {
+        elementIds: [...elementIds],
+        gap,
+        id: createId('follow'),
+        name,
+        pageId,
+        target: { ...target },
+      }
+      return save(block) ? find.value(block.id) : undefined
+    }
+
+    function update(
+      id: string,
+      patch: Pick<FollowBlock, 'gap' | 'name' | 'target'>,
+    ): boolean {
+      const block = find.value(id)
+      if (!block) {
+        return false
+      }
+      return save({ ...block, ...patch })
+    }
+
+    function remove(id: string): void {
+      if (!find.value(id)) {
+        return
+      }
+      deps.document.data.followBlocks = list.value.filter(
+        (block) => block.id !== id,
+      )
+      pruneFollowBlocks(deps.document.data)
+      deps.history.commit()
+    }
+
+    return {
+      create,
+      find,
+      getByElements,
+      getByPage,
+      list,
+      remove,
+      selected,
+      update,
+    }
+  })()
+}

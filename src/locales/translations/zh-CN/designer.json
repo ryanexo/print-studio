@@ -1,4 +1,15 @@
 {
+  "followBlock": {
+    "defaultName": "跟随区块",
+    "createTitle": "设置跟随",
+    "settingsTitle": "跟随设置",
+    "removeTitle": "解除跟随",
+    "nameLabel": "名称",
+    "targetLabel": "跟随目标",
+    "gapLabel": "跟随间距",
+    "targetRequired": "请选择有效的跟随目标。",
+    "repeatTarget": "循环区块"
+  },
   "types": {
     "data": "数据",
     "edit": "编辑",

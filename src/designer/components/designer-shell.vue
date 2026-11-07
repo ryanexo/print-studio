@@ -20,6 +20,7 @@ import ApplyTemplateDialog from './dialogs/apply-template-dialog.vue'
 import CanvasColorDialog from './dialogs/canvas-color-dialog.vue'
 import DataSourceDialog from './dialogs/data-source-dialog.vue'
 import ElementDialog from './dialogs/element-dialog.vue'
+import FollowDialog from './dialogs/follow-dialog.vue'
 import GuideDialog from './dialogs/guide-dialog.vue'
 import PageDialog from './dialogs/page-dialog.vue'
 import PreviewDialog from './dialogs/preview-dialog.vue'
@@ -140,6 +141,7 @@ onMounted(() => {
     <apply-template-dialog />
     <data-source-dialog />
     <repeat-dialog />
+    <follow-dialog />
     <repeat-manager-dialog />
     <element-dialog />
     <guide-dialog />

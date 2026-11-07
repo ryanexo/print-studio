@@ -1,12 +1,18 @@
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
+import type { LayoutReferences } from '@/core/layout-references'
 import type { ElementNode } from '@/core/types'
 
 import { cloneElement, createId } from '@/core/document-model'
 import { translateNodePatch } from '@/core/geometry'
+import {
+  captureLayoutReferences,
+  copyLayoutReferences,
+} from '@/core/layout-references'
 import { trans } from '@/locales/runtime'
 
+import type { createDocumentStore } from './document-store'
 import type { createElementStore } from './element-store'
 import type { createHistoryStore } from './history-store'
 import type { createScopeStore } from './scope-store'
@@ -14,6 +20,7 @@ import type { createSelectionStore } from './selection-store'
 import type { createUiStore } from './ui-store'
 
 export function createClipboardStore(deps: {
+  document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   element: Pick<ReturnType<typeof createElementStore>, 'removeSelected'>
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
   scope: Pick<ReturnType<typeof createScopeStore>, 'active'>
@@ -31,6 +38,10 @@ export function createClipboardStore(deps: {
     const pushHistory = deps.history.commit
 
     const clipboard = ref<ElementNode[]>([])
+    const references = ref<LayoutReferences>({
+      followBlocks: [],
+      repeatGroups: [],
+    })
 
     const copySelection = action((): void => {
       const nodes = selectedNodes.value
@@ -38,6 +49,10 @@ export function createClipboardStore(deps: {
         return
       }
       clipboard.value = nodes.map((node) => cloneElement(node))
+      references.value = captureLayoutReferences(
+        deps.document.data,
+        nodes.map((node) => node.id),
+      )
       toast(
         trans('designer.clipboardStore.selectionCopiedMessage', {
           count: nodes.length,
@@ -59,6 +74,7 @@ export function createClipboardStore(deps: {
         return
       }
       const created: string[] = []
+      const mapping = new Map<string, string>()
       for (const source of clipboard.value) {
         const clone = cloneElement(source)
         clone.id = createId('el')
@@ -66,6 +82,16 @@ export function createClipboardStore(deps: {
         Object.assign(clone, translateNodePatch(clone, 3, 3))
         page.elements.push(clone)
         created.push(clone.id)
+        mapping.set(source.id, clone.id)
+      }
+      if (deps.document.data.pages.some((entry) => entry.id === page.id)) {
+        copyLayoutReferences(
+          deps.document.data,
+          references.value,
+          mapping,
+          page.id,
+          createId,
+        )
       }
       deps.selection.set(created)
       pushHistory()

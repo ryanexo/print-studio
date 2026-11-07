@@ -1,0 +1,198 @@
+<script setup lang="ts">
+import { computed, h, ref, watch } from 'vue'
+
+import type {
+  ActionProps,
+  ButtonGroupClickContext,
+} from '@/components/button-group'
+import type { SFormSchema, SFormValues } from '@/components/s-form'
+import type { FollowBlock, LayoutTarget } from '@/core/types'
+
+import { BaseDialog } from '@/components/base-dialog'
+import { ButtonGroup } from '@/components/button-group'
+import { getFollowBlockIssue, layoutTargetKey } from '@/core/follow-block'
+import { useEditorContext } from '@/designer/context/editor-context'
+import { trans } from '@/locales/runtime'
+
+import Icon from '../../ui/icon.vue'
+import DesignerForm from '../forms/designer-form.vue'
+
+const ctx = useEditorContext()
+const store = ctx.store()
+const values = ref<SFormValues>({ gap: 2, name: '', target: '' })
+const meta = ref({ elementIds: [] as string[], id: '', pageId: '' })
+const targets = computed(() => {
+  const document = store.document.data
+  const page = store.page.get(meta.value.pageId)
+  const members = new Set([
+    ...(document.repeatGroups ?? []).flatMap((group) => group.elementIds),
+    ...(document.followBlocks ?? []).flatMap((block) => block.elementIds),
+    ...meta.value.elementIds,
+  ])
+  const candidates: { label: string; target: LayoutTarget }[] = [
+    ...(page?.elements ?? [])
+      .filter((node) => !members.has(node.id))
+      .map((node) => {
+        return {
+          label: node.name,
+          target: { id: node.id, kind: 'element' as const },
+        }
+      }),
+    ...store.repeatGroup.getByPage(meta.value.pageId).map((group) => {
+      return {
+        label: `${trans('designer.followBlock.repeatTarget')} · ${group.name}`,
+        target: { id: group.id, kind: 'repeatGroup' as const },
+      }
+    }),
+    ...store.followBlock.getByPage(meta.value.pageId).map((block) => {
+      return {
+        label: `${trans('designer.followBlock.defaultName')} · ${block.name}`,
+        target: { id: block.id, kind: 'followBlock' as const },
+      }
+    }),
+  ]
+  return candidates.filter((candidate) => {
+    const block: FollowBlock = {
+      ...meta.value,
+      gap: 2,
+      id: meta.value.id || '__candidate__',
+      name: '',
+      target: candidate.target,
+    }
+    return !getFollowBlockIssue(document, block)
+  })
+})
+const schema = computed<SFormSchema>(() => {
+  return [
+    {
+      field: 'name',
+      label: trans('designer.followBlock.nameLabel'),
+      type: 'input',
+    },
+    {
+      field: 'target',
+      label: trans('designer.followBlock.targetLabel'),
+      props: {
+        options: targets.value.map((entry) => {
+          return { label: entry.label, value: layoutTargetKey(entry.target) }
+        }),
+      },
+      type: 'select',
+    },
+    {
+      field: 'gap',
+      label: trans('designer.followBlock.gapLabel'),
+      props: { min: 0, step: 0.5, suffix: 'mm', theme: 'normal' },
+      type: 'inputNumber',
+    },
+  ]
+})
+const footerActions = computed<ActionProps[]>(() => {
+  return [
+    {
+      id: 'remove',
+      slots: { icon: () => [h(Icon, { name: 'unlink' })] },
+      text: trans('designer.followBlock.removeTitle'),
+      theme: 'danger',
+      variant: 'outline',
+      visible: Boolean(meta.value.id),
+    },
+    {
+      id: 'cancel',
+      slots: { icon: () => [h(Icon, { name: 'close' })] },
+      text: trans('designer.repeatDialog.cancelButton'),
+      theme: 'default',
+      variant: 'outline',
+    },
+    {
+      id: 'confirm',
+      slots: { icon: () => [h(Icon, { name: 'check' })] },
+      text: trans('designer.repeatDialog.confirmButton'),
+      theme: 'primary',
+    },
+  ]
+})
+
+function close(): void {
+  store.ui.closeDialog()
+}
+
+function onFooterClick(event: ButtonGroupClickContext): void {
+  if (event.id === 'cancel') {
+    close()
+    return
+  }
+  if (event.id === 'remove') {
+    void ctx.commands.execute('data.removeFollow', meta.value.id)
+    close()
+    return
+  }
+  const candidate = targets.value.find(
+    (entry) => layoutTargetKey(entry.target) === values.value.target,
+  )
+  if (!candidate) {
+    store.ui.toast(trans('designer.followBlock.targetRequired'), 'error')
+    return
+  }
+  const patch = {
+    gap: Math.max(0, Number(values.value.gap) || 0),
+    name:
+      String(values.value.name ?? '').trim() ||
+      trans('designer.followBlock.defaultName'),
+    target: candidate.target,
+  }
+  const saved = meta.value.id
+    ? store.followBlock.update(meta.value.id, patch)
+    : store.followBlock.create(
+        meta.value.pageId,
+        meta.value.elementIds,
+        patch.target,
+        patch.gap,
+        patch.name,
+      )
+  if (saved) {
+    close()
+  }
+}
+
+watch(
+  () => [store.ui.activeDialog.name, store.ui.activeDialog.groupId],
+  () => {
+    if (store.ui.activeDialog.name !== 'follow') {
+      return
+    }
+    const block = store.followBlock.find(store.ui.activeDialog.groupId ?? '')
+    meta.value = block
+      ? {
+          elementIds: [...block.elementIds],
+          id: block.id,
+          pageId: block.pageId,
+        }
+      : {
+          elementIds: [...store.selection.ids],
+          id: '',
+          pageId: store.scope.active.id,
+        }
+    values.value = {
+      gap: block?.gap ?? 2,
+      name: block?.name ?? trans('designer.followBlock.defaultName'),
+      target: block ? layoutTargetKey(block.target) : '',
+    }
+  },
+  { immediate: true },
+)
+</script>
+
+<template>
+  <base-dialog
+    :visible="store.ui.activeDialog.name === 'follow'"
+    :title="trans('designer.followBlock.settingsTitle')"
+    :width="430"
+    @close="close"
+  >
+    <designer-form v-model="values" :schema="schema" />
+    <template #footer>
+      <button-group :actions="footerActions" @click="onFooterClick" />
+    </template>
+  </base-dialog>
+</template>

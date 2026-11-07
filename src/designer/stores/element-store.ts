@@ -13,7 +13,12 @@ import {
   iterateElementContainers,
 } from '@/core/document-model'
 import { constrainElementSize } from '@/core/element-transform'
+import { pruneFollowBlocks } from '@/core/follow-block'
 import { rotatedAabb, translateNodePatch, unionRects } from '@/core/geometry'
+import {
+  captureLayoutReferences,
+  copyLayoutReferences,
+} from '@/core/layout-references'
 import { clamp } from '@/core/units'
 import { trans } from '@/locales/runtime'
 
@@ -197,6 +202,7 @@ export function createElementStore(deps: {
           .filter((group) => group.elementIds.length > 0)
       }
       deps.selection.set(selectionIds.value.filter((id) => !idSet.has(id)))
+      pruneFollowBlocks(document.value)
       deps.selection.setEditingId(null)
       pushHistory()
     }, 'removeIds')
@@ -211,7 +217,9 @@ export function createElementStore(deps: {
     }, 'removeSelected')
 
     const duplicateNodes = action((ids: string[]): void => {
+      const references = captureLayoutReferences(document.value, ids)
       const created: string[] = []
+      const mappings = new Map<string, Map<string, string>>()
       for (const id of ids) {
         const found = getNodeById(id)
         if (!found) {
@@ -224,9 +232,28 @@ export function createElementStore(deps: {
         })
         Object.assign(clone, translateNodePatch(clone, 3, 3))
         found.page.elements.push(clone)
+        const mapping = mappings.get(found.page.id) ?? new Map<string, string>()
+        mapping.set(id, clone.id)
+        mappings.set(found.page.id, mapping)
         created.push(clone.id)
       }
       if (created.length > 0) {
+        for (const [pageId, mapping] of mappings) {
+          copyLayoutReferences(
+            document.value,
+            {
+              followBlocks: references.followBlocks.filter(
+                (block) => block.pageId === pageId,
+              ),
+              repeatGroups: references.repeatGroups.filter(
+                (group) => group.pageId === pageId,
+              ),
+            },
+            mapping,
+            pageId,
+            createId,
+          )
+        }
         deps.selection.set(created)
         pushHistory()
       }

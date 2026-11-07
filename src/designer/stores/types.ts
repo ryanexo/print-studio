@@ -24,6 +24,7 @@ export interface DialogState {
     | 'canvas-color'
     | 'datasource'
     | 'element'
+    | 'follow'
     | 'guide'
     | 'page'
     | 'preview'
