@@ -392,6 +392,10 @@
     "disabledLabel": "关"
   },
   "fieldColor": {
+    "copyTitle": "复制颜色",
+    "copiedTitle": "已复制颜色",
+    "copyFailedMessage": "颜色复制失败，请检查剪贴板权限",
+    "resetTitle": "重置颜色",
     "noColorLabel": "当前无颜色",
     "transparentTitle": "无颜色（透明）",
     "clearSymbol": "×"

@@ -7,6 +7,9 @@ import type {
   InspectorFieldType,
 } from '@/core/types'
 
+import { elementRegistry } from '@/core/element-registry'
+import { readInspectorValue } from '@/core/inspector'
+
 export type InspectorControlFactory = (
   field: InspectorField,
   commit: () => void,
@@ -21,10 +24,17 @@ const builtinControls = {
   boolean(field, commit) {
     return { field: 'value', props: { onCommit: commit }, type: 'booleanField' }
   },
-  color(field, commit) {
+  color(field, commit, node) {
+    const defaults = elementRegistry.get(node.type)?.createProps() ?? {}
+    const resetValue = readInspectorValue({ ...node, props: defaults }, field)
+
     return {
       field: 'value',
-      props: { allowNone: true, onCommit: commit },
+      props: {
+        allowNone: true,
+        onCommit: commit,
+        resetValue: String(resetValue ?? ''),
+      },
       type: 'colorField',
     }
   },
