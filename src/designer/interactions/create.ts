@@ -124,14 +124,22 @@ export function beginCreateDrag(
     onEnd(_session, moved) {
       if (!moved || !store.element.draftElement) {
         // 单击：默认尺寸，点击点为元素中心
-        const width = definition.defaultSize.width
-        const height = definition.defaultSize.height
-        applyDraft(
-          clamp(startX - width / 2, 0, Math.max(0, page.width - width)),
-          clamp(startY - height / 2, 0, Math.max(0, page.height - height)),
-          width,
-          height,
+        const draft = createElement(type)
+        draft.x = round(
+          clamp(
+            startX - draft.width / 2,
+            0,
+            Math.max(0, page.width - draft.width),
+          ),
         )
+        draft.y = round(
+          clamp(
+            startY - draft.height / 2,
+            0,
+            Math.max(0, page.height - draft.height),
+          ),
+        )
+        store.element.setDraft(draft, page.id)
       }
       store.element.commitDraft()
     },

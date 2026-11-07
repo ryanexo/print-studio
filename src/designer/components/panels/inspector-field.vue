@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 
 import type { SFormValues } from '@/components/s-form'
-import type { ElementNode, InspectorField } from '@/core/types'
+import type {
+  ElementNode,
+  InspectorField,
+  InspectorTextSelection,
+} from '@/core/types'
 
 import {
   expressionBinding,
@@ -31,6 +35,8 @@ const emit = defineEmits<{
 const inspectorFormProps = { labelWidth: 0 }
 const store = useEditorContext().store()
 const pickerOpen = ref(false)
+const textInput = shallowRef<HTMLInputElement | HTMLTextAreaElement>()
+const textSelection = ref<InspectorTextSelection>()
 const changeNotice = ref('')
 const noticeRevision = ref(0)
 const feedback = computed(() => {
@@ -45,7 +51,14 @@ const binding = computed(() => {
   if (!props.field.binding && !props.field.bindable) {
     return undefined
   }
-  return { appendable: false, ...expressionBinding, ...props.field.binding }
+  return {
+    appendable: false,
+    ...expressionBinding,
+    ...props.field.binding,
+    readPaths: props.field.binding?.read
+      ? props.field.binding.readPaths
+      : (props.field.binding?.readPaths ?? expressionBinding.readPaths),
+  }
 })
 
 const isBound = computed(() => {
@@ -57,10 +70,15 @@ const currentBindingPath = computed(() => {
 })
 
 const bindingHint = computed(() => {
-  return (
-    binding.value?.formatHint?.(currentBindingPath.value) ??
-    currentBindingPath.value
-  )
+  const strategy = binding.value
+  const paths = strategy?.readPaths?.(props.node, props.field) ?? [
+    currentBindingPath.value,
+  ]
+  return paths
+    .map((path) => {
+      return strategy?.formatHint?.(path) ?? path
+    })
+    .join('、')
 })
 
 const boundValue = computed<unknown>({
@@ -112,7 +130,29 @@ const schema = computed(() => {
 })
 
 function setPickerOpen(visible: boolean): void {
+  if (visible && textInput.value) {
+    captureTextSelection({ target: textInput.value })
+  }
   pickerOpen.value = visible
+}
+
+function captureTextSelection(event: { target: EventTarget | null }): void {
+  const target = event.target
+  if (
+    !(
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement
+    ) ||
+    target.selectionStart === null ||
+    target.selectionEnd === null
+  ) {
+    return
+  }
+  textInput.value = target
+  textSelection.value = {
+    end: target.selectionEnd,
+    start: target.selectionStart,
+  }
 }
 
 function applyBinding(
@@ -125,12 +165,27 @@ function applyBinding(
   }
   setPickerOpen(false)
   const bindingMode = strategy.appendable ? mode : 'replace'
+  const previousLength = contentFieldValue.value.length
+  const selection = textSelection.value
   store.element.update(
     props.node.id,
-    strategy.write(props.node, props.field, path, bindingMode),
+    strategy.write(props.node, props.field, path, bindingMode, selection),
     { transient: true },
   )
   commit()
+  if (bindingMode === 'append' && textInput.value) {
+    const position =
+      (selection?.end ?? previousLength) +
+      contentFieldValue.value.length -
+      previousLength
+    void nextTick(() => {
+      textInput.value?.focus()
+      textInput.value?.setSelectionRange(position, position)
+      if (textInput.value) {
+        captureTextSelection({ target: textInput.value })
+      }
+    })
+  }
 }
 
 function commit(): void {
@@ -144,6 +199,8 @@ watch(
   (current, previous) => {
     if (current.id !== previous.id || current.field !== previous.field) {
       changeNotice.value = ''
+      textInput.value = undefined
+      textSelection.value = undefined
       return
     }
     const previousNode = {
@@ -190,7 +247,11 @@ watch(
         :text="bindingHint"
       />
     </div>
-    <div class="inspector-field__input">
+    <div
+      class="inspector-field__input"
+      @focusout="captureTextSelection"
+      @select="captureTextSelection"
+    >
       <designer-form
         v-model="fieldValues"
         :schema="schema"

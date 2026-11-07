@@ -5,7 +5,7 @@
     "closeLabel": "关闭"
   },
   "adapter": {
-    "validationFailed": "该字段校验未通过"
+    "validationFailed": "请检查输入内容"
   },
   "fieldRenderer": {
     "missingSlot": "字段 \"{fieldName}\" 引用的插槽 \"{slotName}\" 在 SForm 上不存在",

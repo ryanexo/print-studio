@@ -3,6 +3,9 @@ import { computed, toRefs } from 'vue'
 
 import type { DataSource } from '@/core/types'
 
+import { DesignerException } from '@/core/errors'
+import { trans } from '@/locales/runtime'
+
 import type { createDocumentStore } from './document-store'
 import type { createHistoryStore } from './history-store'
 
@@ -20,10 +23,25 @@ export function createDataSourceStore(deps: {
       return list.value.find((source) => source.key === key)
     }
 
-    function upsertDataSource(source: DataSource): void {
+    function upsertDataSource(
+      source: DataSource,
+      originalKey = source.key,
+    ): void {
       const sources =
         document.value.dataSources ?? (document.value.dataSources = [])
-      const index = sources.findIndex((item) => item.key === source.key)
+      const index = sources.findIndex((item) => item.key === originalKey)
+      if (originalKey !== source.key) {
+        if (sources.some((item) => item.key === source.key)) {
+          throw new DesignerException(
+            trans('designer.dataSourceDialog.duplicateKeyError', {
+              sourceKey: source.key,
+            }),
+          )
+        }
+        if (index < 0) {
+          throw new Error(`Data source not found: ${originalKey}`)
+        }
+      }
       if (index >= 0) {
         sources.splice(index, 1, source)
       } else {

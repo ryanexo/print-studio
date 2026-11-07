@@ -241,17 +241,24 @@ export interface InspectorValueAccessor {
   set: (node: ElementNode, value: unknown) => Partial<ElementNode>
 }
 
+export interface InspectorTextSelection {
+  end: number
+  start: number
+}
+
 export interface InspectorBinding {
   appendable?: boolean
   formatHint?: (path: string) => string
   isBound?: (node: ElementNode, field: InspectorField) => boolean
   mode?: 'collection' | 'field'
   read?: (node: ElementNode, field: InspectorField) => string
+  readPaths?: (node: ElementNode, field: InspectorField) => string[]
   write?: (
     node: ElementNode,
     field: InspectorField,
     path: string,
     mode: 'append' | 'replace',
+    selection?: InspectorTextSelection,
   ) => Partial<ElementNode>
 }
 

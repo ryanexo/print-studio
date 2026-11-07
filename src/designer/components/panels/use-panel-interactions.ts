@@ -7,6 +7,7 @@ import type { PanelDragState, PanelDropTarget } from '@/designer/stores/types'
 export function usePanelInteractions(store: EditorStore) {
   const preview = ref<null | {
     height: number
+    insertion: boolean
     left: number
     top: number
     width: number
@@ -56,8 +57,17 @@ export function usePanelInteractions(store: EditorStore) {
     window.addEventListener('blur', onCancel)
   }
 
-  function resolveTarget(x: number, y: number): PanelDropTarget {
-    const element = document.elementFromPoint(x, y)
+  function resolveTarget(
+    x: number,
+    y: number,
+    left: number,
+    top: number,
+  ): PanelDropTarget {
+    const hit = document.elementFromPoint(x, y)
+    const isDraggedColumn =
+      hit?.closest<HTMLElement>('[data-dock-column]')?.dataset.dockColumn ===
+      store.panel.drag?.columnId
+    const element = isDraggedColumn ? null : hit
     const column = element?.closest<HTMLElement>('[data-dock-column]')
     const group = element?.closest<HTMLElement>('[data-dock-group]')
     const tab = element?.closest<HTMLElement>('[data-dock-tab]')
@@ -69,6 +79,7 @@ export function usePanelInteractions(store: EditorStore) {
         const placement = x < rect.left + rect.width / 2 ? 'left' : 'right'
         preview.value = {
           height: rect.height,
+          insertion: true,
           left: placement === 'left' ? rect.left : rect.right - 4,
           top: rect.top,
           width: 4,
@@ -76,25 +87,47 @@ export function usePanelInteractions(store: EditorStore) {
         return { columnId, placement }
       }
       const groupRect = group.getBoundingClientRect()
+      const topDistance = y - groupRect.top
+      const topDropZone = Math.min(42, groupRect.height / 2)
+      const isTopEdge =
+        !column.classList.contains('panel-column--collapsed') &&
+        topDistance < Math.min(8, topDropZone)
       let placement: PanelDropTarget['placement'] = 'tab'
-      if (!tab && !header && y - groupRect.top < 42) {
+      if (isTopEdge || (!tab && !header && topDistance < topDropZone)) {
         placement = 'top'
       } else if (!tab && groupRect.bottom - y < 42) {
         placement = 'bottom'
       }
       let top = groupRect.top
       let height = groupRect.height
+      let left = groupRect.left
+      let width = groupRect.width
+      let insertion = false
       if (placement === 'top') {
-        height = Math.min(60, height / 2)
+        height = 4
+        insertion = true
       } else if (placement === 'bottom') {
-        height = Math.min(60, height / 2)
+        height = 4
         top = groupRect.bottom - height
+        insertion = true
+      } else if (tab) {
+        const tabRect = tab.getBoundingClientRect()
+        left = tabRect.left
+        top = tabRect.top
+        width = 4
+        height = tabRect.height
+        if (column.classList.contains('panel-column--collapsed')) {
+          width = tabRect.width
+          height = 4
+        }
+        insertion = true
       }
       preview.value = {
         height,
-        left: groupRect.left,
+        insertion,
+        left,
         top,
-        width: groupRect.width,
+        width,
       }
       return {
         columnId,
@@ -108,17 +141,14 @@ export function usePanelInteractions(store: EditorStore) {
     if (dockRect && x >= dockRect.right - 30) {
       preview.value = {
         height: dockRect.height,
+        insertion: true,
         left: dockRect.right - 4,
         top: dockRect.top,
         width: 4,
       }
       return { placement: 'after' }
     }
-    const width =
-      store.panel.findColumn(store.panel.drag?.columnId ?? '')?.width ?? 280
-    const left = Math.max(0, Math.min(x - 30, window.innerWidth - width))
-    const top = Math.max(0, Math.min(y - 12, window.innerHeight - 180))
-    preview.value = { height: 180, left, top, width }
+    preview.value = null
     return { placement: 'float', x: left, y: top }
   }
 
@@ -131,6 +161,31 @@ export function usePanelInteractions(store: EditorStore) {
     }
     const startX = event.clientX
     const startY = event.clientY
+    const handle = event.currentTarget as HTMLElement
+    const column = handle.closest<HTMLElement>('[data-dock-column]')
+    const group = handle.closest<HTMLElement>('[data-dock-group]')
+    const surface = handle.closest<HTMLElement>('[data-panel-surface]')
+    const sourceColumn = store.panel.findColumn(source.columnId)
+    if (!sourceColumn) {
+      return
+    }
+    const wholeColumn = store.panel.isWholeColumnDrag(source)
+    const origin = wholeColumn ? column : (surface ?? group)
+    const rect = origin?.getBoundingClientRect()
+    if (!rect) {
+      return
+    }
+    const collapsed = column?.classList.contains('panel-column--collapsed')
+    const width = !wholeColumn && collapsed ? sourceColumn.width : rect.width
+    let height = rect.height
+    let headerOffset = 0
+    if (!wholeColumn) {
+      headerOffset = 18
+      height = collapsed ? 480 : rect.height + headerOffset
+    }
+    const offsetX = Math.min(startX - rect.left, width)
+    const offsetY = startY - rect.top + headerOffset
+    event.preventDefault()
     let started = false
     track(
       event,
@@ -143,13 +198,31 @@ export function usePanelInteractions(store: EditorStore) {
         }
         if (!started) {
           started = true
-          store.panel.beginDrag({ ...source, x: startX, y: startY })
+          store.panel.beginDrag(
+            { ...source, x: startX, y: startY },
+            {
+              collapsed: Boolean(collapsed),
+              height,
+              width,
+              x: rect.left,
+              y: rect.top,
+            },
+          )
         }
         next.preventDefault()
+        const left = Math.max(
+          0,
+          Math.min(next.clientX - offsetX, window.innerWidth - width),
+        )
+        const top = Math.max(
+          0,
+          Math.min(next.clientY - offsetY, window.innerHeight - 180),
+        )
+        store.panel.moveDrag(left, top)
         store.panel.updateDrag(
           next.clientX,
           next.clientY,
-          resolveTarget(next.clientX, next.clientY),
+          resolveTarget(next.clientX, next.clientY, left, top),
         )
       },
       () => {

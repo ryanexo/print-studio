@@ -40,6 +40,9 @@ const sampleErrorDetail = ref('')
 const keyTouched = ref(false)
 const savedDraft = ref('')
 const pendingRemoval = ref<DataSource | null>(null)
+const editingSource = computed(() => {
+  return store.dataSource.get(editingKey.value ?? '')
+})
 const draftSnapshot = computed(() => {
   return JSON.stringify([draft.value, sampleJson.value])
 })
@@ -217,7 +220,7 @@ function save(): void {
     ) as DataSource['schema'],
   }
   const isCreating = editingKey.value === null
-  store.dataSource.upsert(source)
+  store.dataSource.upsert(source, editingKey.value ?? source.key)
   editingKey.value = source.key
   draft.value = JSON.parse(JSON.stringify(source)) as DataSource
   savedDraft.value = draftSnapshot.value
@@ -255,14 +258,15 @@ function removeSource(): void {
 const footerActions = computed<ActionProps[]>(() => {
   return [
     {
-      disabled: editingKey.value === null,
-      id: 'remove',
-      text: trans('designer.dataSourceDialog.deleteButton'),
-      theme: 'danger',
+      id: 'close',
+      text: trans('designer.dataSourceDialog.closeButton'),
+      theme: 'default',
       variant: 'outline',
     },
     {
-      disabled: !draft.value,
+      disabled:
+        !draft.value ||
+        (editingKey.value !== null && draftSnapshot.value === savedDraft.value),
       id: 'save',
       text: trans(
         editingKey.value === null
@@ -275,8 +279,8 @@ const footerActions = computed<ActionProps[]>(() => {
 })
 
 function onFooterClick(context: ButtonGroupClickContext): void {
-  if (context.id === 'remove') {
-    pendingRemoval.value = store.dataSource.get(editingKey.value ?? '') ?? null
+  if (context.id === 'close') {
+    store.ui.closeDialog()
   } else if (context.id === 'save') {
     save()
   }
@@ -371,6 +375,36 @@ watch(
 
       <!-- 右：tab 编辑区（基础信息 / 数据结构 / 示例数据），各面板独立滚动 -->
       <div v-if="draft" class="flex min-w-0 flex-1 flex-col">
+        <div class="flex items-center gap-2 border-b border-edge px-3 py-2">
+          <span class="min-w-0 flex-1 truncate text-[12px] text-ink">
+            {{
+              editingSource
+                ? editingSource.label || editingSource.key
+                : trans('designer.dataSourceDialog.createSourceTitle')
+            }}
+          </span>
+          <t-button
+            v-if="editingSource"
+            theme="danger"
+            variant="text"
+            shape="square"
+            :aria-label="
+              trans('designer.dataSourceDialog.deleteSourceLabel', {
+                sourceName: editingSource.label || editingSource.key,
+              })
+            "
+            :title="
+              trans('designer.dataSourceDialog.deleteSourceLabel', {
+                sourceName: editingSource.label || editingSource.key,
+              })
+            "
+            @click="pendingRemoval = editingSource"
+          >
+            <template #icon>
+              <icon name="trash" class="h-3.5 w-3.5" />
+            </template>
+          </t-button>
+        </div>
         <div
           role="status"
           class="border-b border-edge px-3 py-2 text-[12px] text-accent"
@@ -447,7 +481,6 @@ watch(
       </div>
     </div>
 
-    <!-- 保存 / 删除常驻底部，不随内容滚动 -->
     <template #footer>
       <button-group :actions="footerActions" @click="onFooterClick" />
     </template>

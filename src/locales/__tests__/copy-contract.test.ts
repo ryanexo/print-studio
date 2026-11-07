@@ -69,6 +69,43 @@ function templateExpressions(content: string): string[] {
 }
 
 describe('copy contracts', () => {
+  it('keeps product copy free of em-dash sentence separators', () => {
+    const violations: string[] = []
+
+    function verify(messages: Record<string, unknown>, prefix = ''): void {
+      for (const [key, value] of Object.entries(messages)) {
+        const fullKey = prefix ? `${prefix}.${key}` : key
+        if (typeof value === 'string') {
+          if (value.length > 1 && value.includes('\u2014')) {
+            violations.push(fullKey)
+          }
+        } else {
+          verify(value as Record<string, unknown>, fullKey)
+        }
+      }
+    }
+
+    verify(defaultMessages)
+    expect(violations).toEqual([])
+  })
+
+  it('separates the print data label from its supporting hint', () => {
+    expect(messageAt('designer.previewDialog.printDataLabel')).toBe(
+      '打印数据（JSON）',
+    )
+    expect(messageAt('designer.previewDialog.printDataHint')).toBe(
+      '顶层键名需与数据源键名一致，修改后自动更新预览。',
+    )
+
+    const previewDialog = readFileSync(
+      join(sourceRoot, 'designer/components/dialogs/preview-dialog.vue'),
+      'utf8',
+    )
+    expect(previewDialog).toContain(
+      "trans('designer.previewDialog.printDataHint')",
+    )
+  })
+
   it('uses semantic message keys instead of generic numbered names', () => {
     const violations: string[] = []
     const genericKey =
