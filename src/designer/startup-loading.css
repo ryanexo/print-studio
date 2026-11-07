@@ -49,28 +49,8 @@
 }
 
 .startup-loading__progress {
-  display: block;
   width: 100%;
-  height: 4px;
   margin: 12px 0 16px;
-  border: 0;
-  border-radius: 4px;
-  overflow: hidden;
-  background: #383838;
-  accent-color: #1473e6;
-}
-
-.startup-loading__progress::-webkit-progress-bar {
-  background: #383838;
-}
-
-.startup-loading__progress::-webkit-progress-value {
-  background: #1473e6;
-  transition: width 180ms ease;
-}
-
-.startup-loading__progress::-moz-progress-bar {
-  background: #1473e6;
 }
 
 .startup-loading__hint {
@@ -89,12 +69,8 @@
   cursor: pointer;
 }
 
-.startup-loading [hidden] {
-  display: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .startup-loading__progress::-webkit-progress-value {
+  .startup-loading__progress .t-progress__inner {
     transition: none;
   }
 }
