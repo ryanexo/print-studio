@@ -1,0 +1,104 @@
+.startup-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2147483647;
+  display: grid;
+  place-items: center;
+  background: #1e1e1e;
+  color: #d6d6d6;
+  font:
+    14px/1.6 'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+}
+
+.startup-loading__content {
+  width: min(400px, calc(100% - 48px));
+}
+
+.startup-loading__mark {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #3d3d3d;
+  border-radius: 12px;
+  color: #65aaff;
+  background: #262626;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.startup-loading__title {
+  margin: 20px 0 28px;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.5px;
+}
+
+.startup-loading__status {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 23px;
+}
+
+.startup-loading__percentage {
+  color: #65aaff;
+  font-variant-numeric: tabular-nums;
+}
+
+.startup-loading__progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin: 12px 0 16px;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #383838;
+  accent-color: #1473e6;
+}
+
+.startup-loading__progress::-webkit-progress-bar {
+  background: #383838;
+}
+
+.startup-loading__progress::-webkit-progress-value {
+  background: #1473e6;
+  transition: width 180ms ease;
+}
+
+.startup-loading__progress::-moz-progress-bar {
+  background: #1473e6;
+}
+
+.startup-loading__hint {
+  color: #969696;
+  font-size: 12px;
+}
+
+.startup-loading__retry {
+  margin-top: 16px;
+  padding: 6px 16px;
+  border: 1px solid #4d4d4d;
+  border-radius: 4px;
+  background: #262626;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.startup-loading [hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .startup-loading__progress::-webkit-progress-value {
+    transition: none;
+  }
+}
+
+.startup-loading--fullscreen {
+  position: fixed;
+}

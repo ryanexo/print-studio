@@ -1,6 +1,8 @@
 import { createPinia } from 'pinia'
 import { createApp as createVueApp, nextTick } from 'vue'
 
+import type { StartupStage } from '@/designer/startup-loading'
+
 import { installDesigner } from '@/designer/context/editor-context'
 import { setupAppI18n } from '@/locales/setup'
 
@@ -10,9 +12,6 @@ import 'tdesign-vue-next/es/style/index.css'
 
 import './styles/tdesign-theme.css'
 import './styles/main.css'
-
-export type StartupStage =
-  'designer' | 'locale' | 'modules' | 'ready' | 'workspace'
 
 export async function createApp(
   showStage: (stage: StartupStage) => Promise<void>,

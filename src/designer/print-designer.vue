@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { cloneDeep } from 'es-toolkit'
 import {
+  nextTick,
   onBeforeUnmount,
   onErrorCaptured,
   onMounted,
@@ -34,6 +35,7 @@ import { trans } from '@/locales/runtime'
 import type { DesignerPresets } from './presets'
 
 import { createPresetsPlugin } from './presets'
+import { createStartupLoading } from './startup-loading'
 
 const props = defineProps<{
   elements?: RegistryOptions['elements']
@@ -60,6 +62,7 @@ const emit = defineEmits<{
   ready: [context: ReturnType<typeof createEditorContext>]
 }>()
 const root = ref<HTMLElement>()
+const isInitialized = ref(false)
 const ctx = createEditorContext({
   createDocument: createInitialDocument,
   elements: props.elements,
@@ -71,6 +74,8 @@ const ctx = createEditorContext({
 })
 const store = ctx.store()
 let disposeDragScope: (() => void) | undefined
+let loading: ReturnType<typeof createStartupLoading> | undefined
+let isDisposed = false
 const offCommandError = ctx.events.on('command:error', ({ error }) =>
   emit('error', error),
 )
@@ -92,6 +97,50 @@ function initializeDesigner(): void {
 
 async function saveDocument(document: PrintDocument): Promise<void> {
   await props.onSave?.(document)
+}
+
+async function startDesigner(): Promise<void> {
+  if (!root.value) {
+    return
+  }
+
+  try {
+    loading = createStartupLoading(root.value)
+    await loading.showStage('designer')
+
+    if (isDisposed) {
+      return
+    }
+
+    initializeDesigner()
+    await loading.showStage('workspace')
+
+    if (isDisposed) {
+      return
+    }
+
+    isInitialized.value = true
+    await nextTick()
+
+    if (isDisposed) {
+      return
+    }
+
+    await loading.showStage('ready')
+    await loading.dismiss()
+
+    if (!isDisposed) {
+      emit('ready', ctx)
+    }
+  } catch (error) {
+    if (isDisposed) {
+      return
+    }
+
+    loading?.fail()
+    await ctx.errors.capture(error, { source: 'designer.startup' })
+    emit('error', error)
+  }
 }
 
 function createInitialDocument(): PrintDocument {
@@ -126,7 +175,6 @@ function isDirty(): boolean {
   return store.document.dirty
 }
 
-initializeDesigner()
 defineExpose({ context: ctx, getDocument, isDirty, loadDocument, save })
 
 provide(EditorContextKey, ctx)
@@ -154,9 +202,12 @@ onMounted(() => {
   if (root.value) {
     disposeDragScope = registerDragScope(root.value, ctx.events)
   }
-  emit('ready', ctx)
+
+  void startDesigner()
 })
 onBeforeUnmount(() => {
+  isDisposed = true
+  loading?.dispose()
   offCommandError()
   disposeDragScope?.()
   ctx.dispose?.()
@@ -165,6 +216,14 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="root" class="print-studio" theme-mode="dark" tabindex="-1">
-    <designer-shell v-bind="props.ui" />
+    <designer-shell v-if="isInitialized" v-bind="props.ui" />
   </div>
 </template>
+
+<style scoped>
+.print-studio {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+}
+</style>
