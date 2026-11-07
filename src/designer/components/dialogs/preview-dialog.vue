@@ -381,15 +381,21 @@ watch(
                 )
               }}
             </span>
-            <progress
+            <t-progress
               v-if="resourceProgress.total > 0"
               class="preview-dialog__resource-progress"
-              :value="resourceProgress.loaded"
-              :max="resourceProgress.total"
+              :percentage="
+                (resourceProgress.loaded / resourceProgress.total) * 100
+              "
+              :label="false"
+              role="progressbar"
+              :aria-valuenow="resourceProgress.loaded"
+              :aria-valuemin="0"
+              :aria-valuemax="resourceProgress.total"
               :aria-label="
                 trans('designer.previewDialog.loadingResourcesMessage')
               "
-            ></progress>
+            />
           </span>
           <span v-else>
             {{ trans('designer.previewDialog.generatingHtmlMessage') }}
@@ -731,10 +737,8 @@ watch(
   overflow-wrap: anywhere;
 }
 .preview-dialog__resource-progress {
-  display: block;
   width: 100%;
   margin-top: 8px;
-  accent-color: var(--td-brand-color);
 }
 .preview-dialog__message--error {
   color: var(--td-error-color);

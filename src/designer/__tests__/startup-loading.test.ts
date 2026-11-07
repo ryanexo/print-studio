@@ -46,7 +46,7 @@ describe('embedded startup loading', () => {
     })
 
     expect(wrapper.find('.startup-loading').exists()).toBe(true)
-    expect(wrapper.find('progress').element.value).toBe(60)
+    expect(wrapper.find('.t-progress').attributes('aria-valuenow')).toBe('60')
     expect(wrapper.find('[data-workspace]').exists()).toBe(false)
     expect(setup).not.toHaveBeenCalled()
     expect(wrapper.emitted('ready')).toBeUndefined()
@@ -55,7 +55,7 @@ describe('embedded startup loading', () => {
 
     expect(setup).toHaveBeenCalledOnce()
     expect(wrapper.find('[data-workspace]').exists()).toBe(true)
-    expect(wrapper.find('progress').element.value).toBe(100)
+    expect(wrapper.find('.t-progress').attributes('aria-valuenow')).toBe('100')
     expect(wrapper.emitted('ready')).toBeUndefined()
 
     await vi.advanceTimersByTimeAsync(1200)
@@ -100,8 +100,8 @@ describe('embedded startup loading', () => {
     expect(capture).toHaveBeenCalledWith(error, { source: 'designer.startup' })
     expect(wrapper.emitted('error')).toEqual([[error]])
     expect(wrapper.emitted('ready')).toBeUndefined()
-    expect(wrapper.find('progress').attributes('hidden')).toBeDefined()
-    expect(wrapper.find('button').attributes('hidden')).toBeUndefined()
+    expect(wrapper.find('.t-progress').exists()).toBe(false)
+    expect(wrapper.find('.startup-loading__retry').exists()).toBe(true)
   })
 
   it('cancels an in-flight fade without emitting ready after unmount', async () => {
