@@ -93,7 +93,7 @@ function createUnexpectedErrorRule(ctx: EditorContext): ErrorRule {
   let lastShownAt = 0
 
   return {
-    handle: async function handle(event: ErrorEvent) {
+    handle: async function handle() {
       const now = Date.now()
       if (now - lastShownAt >= TOAST_THROTTLE_MS) {
         lastShownAt = now

@@ -17,6 +17,7 @@ import type {
 } from './table-layout'
 import type { TableBorderStyle, TableProps } from './table-style'
 
+import { resolveTableCellStyle } from './table-cell-style'
 import { buildTableLayout } from './table-layout'
 import { isVisibleColor, resolveTableBorderHeightMm } from './table-style'
 
@@ -38,66 +39,12 @@ function borderCss(
   return `${Math.max(0.1, style.width) * pxPerMm}px ${style.style} ${style.color}`
 }
 
-interface ResolvedCellStyle {
-  align: string
-  background: string
-  bold: boolean
-  color: string
-  fontFamily: string
-  fontSizePt: number
-  paddingMm: number
-  vAlign: string
-  wrap: boolean
-}
-
-/** 三级样式求值：单元格覆盖 > 列样式 > 表格默认（表头另有一组独立默认） */
-function resolveCellStyle(
-  props: TableProps,
-  cell: TableLayoutCell,
-): ResolvedCellStyle {
-  const kind = cell.kind
-  const column = cell.column
-  const override = cell.override
-  const isHeader = kind === 'header'
-  return {
-    align:
-      override?.align ??
-      (isHeader ? props.headerAlign || column.align : column.align),
-    background:
-      override?.background ??
-      (isHeader ? props.headerBackground : (column.background ?? '')),
-    bold:
-      override?.bold ??
-      (isHeader
-        ? (props.headerBold ?? column.bold ?? true)
-        : (column.bold ?? false)),
-    color:
-      override?.color ??
-      (isHeader ? props.headerColor : (column.color ?? props.color)),
-    fontFamily: isHeader
-      ? (props.headerFontFamily ?? props.fontFamily)
-      : props.fontFamily,
-    fontSizePt: isHeader
-      ? (props.headerFontSize ?? props.fontSize)
-      : (column.fontSize ?? props.fontSize),
-    paddingMm: isHeader
-      ? (props.headerPaddingMm ?? props.padding)
-      : props.padding,
-    vAlign:
-      override?.vAlign ??
-      (isHeader
-        ? (props.headerVAlign ?? 'middle')
-        : (column.vAlign ?? 'middle')),
-    wrap: isHeader ? (props.headerWrap ?? true) : (column.wrap ?? true),
-  }
-}
-
 function cellStyleCss(
   props: TableProps,
   cell: TableLayoutCell,
   pxPerMm: number,
 ): Record<string, string> {
-  const resolved = resolveCellStyle(props, cell)
+  const resolved = resolveTableCellStyle(props, cell)
   const style: Record<string, string> = {
     borderBottom: borderCss('bottom', cell.edges.bottom, pxPerMm),
     borderLeft: borderCss('left', cell.edges.left, pxPerMm),
@@ -114,9 +61,8 @@ function cellStyleCss(
     textAlign: resolved.align,
     verticalAlign: resolved.vAlign,
   }
-  const background = stripeBackground(props, cell) ?? resolved.background
-  if (isVisibleColor(background)) {
-    style.background = background
+  if (isVisibleColor(resolved.background)) {
+    style.background = resolved.background
   }
   if (resolved.wrap) {
     style.wordBreak = 'break-word'
@@ -124,24 +70,6 @@ function cellStyleCss(
     style.whiteSpace = 'nowrap'
   }
   return style
-}
-
-/** 斑马纹：仅 body 奇数数据行生效（无单元格/列背景时才显示） */
-function stripeBackground(
-  props: TableProps,
-  cell: TableLayoutCell,
-): null | string {
-  if (
-    cell.kind !== 'body' ||
-    !props.stripe ||
-    !isVisibleColor(props.stripeColor)
-  ) {
-    return null
-  }
-  if (cell.sourceRowIndex % 2 !== 1) {
-    return null
-  }
-  return props.stripeColor
 }
 
 function sectionTag(kind: TableRowKind): 'tbody' | 'tfoot' | 'thead' {

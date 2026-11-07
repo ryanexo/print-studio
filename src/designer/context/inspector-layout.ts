@@ -8,9 +8,8 @@ import { inject, provide } from 'vue'
  */
 export type InspectorLayout = 'panel' | 'wide'
 
-const inspectorLayoutKey: InjectionKey<InspectorLayout> = Symbol(
-  'inspector-layout',
-)
+const inspectorLayoutKey: InjectionKey<InspectorLayout> =
+  Symbol('inspector-layout')
 
 export function provideInspectorLayout(layout: InspectorLayout): void {
   provide(inspectorLayoutKey, layout)

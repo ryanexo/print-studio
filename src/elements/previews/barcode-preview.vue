@@ -61,8 +61,6 @@ function render() {
     invalid.value = true
   }
 }
-
-onMounted(render)
 watchEffect(() => {
   void props.node.props.value
   void options.value
@@ -70,6 +68,8 @@ watchEffect(() => {
   void heightPx.value
   render()
 })
+
+onMounted(render)
 </script>
 
 <template>

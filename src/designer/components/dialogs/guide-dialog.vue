@@ -82,27 +82,6 @@ const schema = computed<SFormSchema>(() => {
   ]
 })
 
-watch(
-  () => {
-    return store.ui.activeDialog.name
-  },
-  (name) => {
-    if (name !== 'guide') {
-      return
-    }
-    const guide = editingGuide.value
-    if (guide) {
-      form.value.orientation = guide.orientation
-      form.value.position = guide.position
-    } else {
-      form.value.orientation = 'horizontal'
-      // 默认放在页面中部（0.5mm 对齐）
-      form.value.position = Math.round((maxExtent.value / 2) * 2) / 2
-    }
-  },
-  { immediate: true },
-)
-
 function apply(): void {
   const page = targetPage.value
   if (!page) {
@@ -127,6 +106,27 @@ function apply(): void {
   }
   store.ui.closeDialog()
 }
+
+watch(
+  () => {
+    return store.ui.activeDialog.name
+  },
+  (name) => {
+    if (name !== 'guide') {
+      return
+    }
+    const guide = editingGuide.value
+    if (guide) {
+      form.value.orientation = guide.orientation
+      form.value.position = guide.position
+    } else {
+      form.value.orientation = 'horizontal'
+      // 默认放在页面中部（0.5mm 对齐）
+      form.value.position = Math.round((maxExtent.value / 2) * 2) / 2
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>

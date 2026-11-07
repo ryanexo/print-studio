@@ -36,14 +36,6 @@ const ctx = useEditorContext()
 const { commands, errors } = ctx
 useCommandShortcuts(ctx)
 
-function execute(id: string, ...args: unknown[]): void {
-  void commands.execute(id, ...args)
-}
-
-function fitToViewport(): void {
-  execute('view.zoomFit')
-}
-
 /* ---------------- 顶部菜单（由命令注册表驱动，扩展注册命令即自动入菜单） ---------------- */
 
 const MENU_GROUP_ORDER: CommandGroup[] = [
@@ -63,6 +55,14 @@ const menus = computed(() => {
     }
   })
 })
+
+function execute(id: string, ...args: unknown[]): void {
+  void commands.execute(id, ...args)
+}
+
+function fitToViewport(): void {
+  execute('view.zoomFit')
+}
 
 function buildMenuItems(group: CommandGroup): ContextMenuItem[] {
   const items: ContextMenuItem[] = []

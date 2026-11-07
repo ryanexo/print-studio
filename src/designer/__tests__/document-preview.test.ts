@@ -1,0 +1,184 @@
+// @vitest-environment jsdom
+import type { VueWrapper } from '@vue/test-utils'
+
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, disposePinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
+
+import { useDocumentPreview } from '../components/dialogs/use-document-preview'
+import { getEditorContext } from '../context/editor-context'
+import { useEditorStore } from '../stores/editor-store'
+
+const { render } = vi.hoisted(() => {
+  return { render: vi.fn() }
+})
+
+vi.mock('@/designer/services/document-actions', () => {
+  return {
+    useDocumentActions() {
+      return { renderPreviewHtml: render }
+    },
+  }
+})
+
+let pinia: ReturnType<typeof createPinia>
+const wrappers: VueWrapper[] = []
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  localStorage.clear()
+  pinia = createPinia()
+  setActivePinia(pinia)
+  useEditorStore().document.create()
+  render.mockReset()
+  render.mockResolvedValue({ html: '<p>sample</p>', warnings: [] })
+})
+
+afterEach(() => {
+  wrappers.splice(0).forEach((wrapper) => wrapper.unmount())
+  disposePinia(pinia)
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+function mountPreview() {
+  let preview!: ReturnType<typeof useDocumentPreview>
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        preview = useDocumentPreview(getEditorContext())
+        return () => h('iframe', { ref: preview.frameRef })
+      },
+    }),
+    { attachTo: document.body },
+  )
+  wrappers.push(wrapper)
+  return { preview, wrapper }
+}
+
+function pendingRender() {
+  let resolve!: (value: { html: string; warnings: string[] }) => void
+  const promise = new Promise<{ html: string; warnings: string[] }>(
+    (settle) => {
+      resolve = settle
+    },
+  )
+  return { promise, resolve }
+}
+
+describe('document preview lifecycle', () => {
+  it('blocks printing pending or invalid input and supports format and refresh', async () => {
+    useEditorStore().ui.openDialog('preview')
+    const { preview, wrapper } = mountPreview()
+    await flushPromises()
+    expect(preview.inputPending.value).toBe(false)
+    const frame = wrapper.get('iframe').element as HTMLIFrameElement
+    const target = frame.contentWindow
+    if (!target) {
+      throw new Error('Missing frame window')
+    }
+    const print = vi.spyOn(target, 'print').mockImplementation(() => {})
+    vi.spyOn(target, 'focus').mockImplementation(() => {})
+    preview.inputJson.value = '{"amount":7}'
+    expect(preview.inputPending.value).toBe(true)
+    preview.printFrame()
+    expect(print).not.toHaveBeenCalled()
+    preview.formatInput()
+    expect(preview.inputJson.value).toBe('{\n  "amount": 7\n}')
+    preview.refreshPreview()
+    await flushPromises()
+    expect(render).toHaveBeenLastCalledWith({ amount: 7 })
+    preview.printFrame()
+    expect(print).toHaveBeenCalledOnce()
+    preview.inputJson.value = '{'
+    await vi.advanceTimersByTimeAsync(700)
+    preview.printFrame()
+    expect(print).toHaveBeenCalledOnce()
+  })
+
+  it('renders once on open and debounces valid object input', async () => {
+    useEditorStore().ui.openDialog('preview')
+    const { preview, wrapper } = mountPreview()
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(700)
+    expect(render).toHaveBeenCalledTimes(1)
+    expect((wrapper.get('iframe').element as HTMLIFrameElement).srcdoc).toBe(
+      '<p>sample</p>',
+    )
+
+    preview.inputJson.value = '{"amount":1}'
+    preview.inputJson.value = '{"amount":2}'
+    await vi.advanceTimersByTimeAsync(700)
+    expect(render).toHaveBeenCalledTimes(2)
+    expect(render).toHaveBeenLastCalledWith({ amount: 2 })
+
+    preview.inputJson.value = '[]'
+    await vi.advanceTimersByTimeAsync(700)
+    expect(preview.jsonErrorKey.value).toContain('objectRequired')
+    preview.inputJson.value = '{'
+    await vi.advanceTimersByTimeAsync(700)
+    expect(preview.jsonErrorKey.value).toContain('jsonParseFailed')
+    expect(preview.jsonErrorDetail.value).not.toBe('')
+    expect(render).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['close', 'unmount'] as const)(
+    'cancels pending work on %s',
+    async (reason) => {
+      useEditorStore().ui.openDialog('preview')
+      const { preview, wrapper } = mountPreview()
+      await flushPromises()
+      preview.inputJson.value = '{"amount":3}'
+      if (reason === 'close') {
+        useEditorStore().ui.closeDialog()
+      } else {
+        wrapper.unmount()
+      }
+      await vi.advanceTimersByTimeAsync(700)
+      expect(render).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('ignores stale async results and closed-dialog results', async () => {
+    const pending = pendingRender()
+    render.mockReturnValueOnce(pending.promise)
+    useEditorStore().ui.openDialog('preview')
+    const { preview, wrapper } = mountPreview()
+    preview.inputJson.value = '{"amount":4}'
+    await vi.advanceTimersByTimeAsync(700)
+    pending.resolve({ html: '<p>stale</p>', warnings: ['stale'] })
+    await flushPromises()
+    expect((wrapper.get('iframe').element as HTMLIFrameElement).srcdoc).toBe(
+      '<p>sample</p>',
+    )
+    expect(preview.warnings.value).toEqual([])
+
+    const closing = pendingRender()
+    render.mockReturnValueOnce(closing.promise)
+    preview.inputJson.value = '{"amount":5}'
+    await vi.advanceTimersByTimeAsync(700)
+    useEditorStore().ui.closeDialog()
+    await flushPromises()
+    closing.resolve({ html: '<p>closed</p>', warnings: ['closed'] })
+    await flushPromises()
+    expect((wrapper.get('iframe').element as HTMLIFrameElement).srcdoc).toBe(
+      '<p>sample</p>',
+    )
+    expect(preview.loading.value).toBe(false)
+  })
+
+  it('reports rendering failures through the context error runtime', async () => {
+    const failure = new Error('render failed')
+    const capture = vi
+      .spyOn(getEditorContext().errors, 'capture')
+      .mockResolvedValue({ duplicate: false, handled: true })
+    render.mockRejectedValueOnce(failure)
+    useEditorStore().ui.openDialog('preview')
+    const { preview } = mountPreview()
+    await flushPromises()
+    expect(preview.renderError.value).toEqual({ detail: 'render failed' })
+    expect(preview.loading.value).toBe(false)
+    expect(capture).toHaveBeenCalledWith(failure, { source: 'preview.render' })
+  })
+})

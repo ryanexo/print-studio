@@ -22,11 +22,11 @@ import SchemaTreeEditor from '../binding/schema-tree-editor.vue'
 import DesignerField from '../forms/designer-field.vue'
 import DesignerForm from '../forms/designer-form.vue'
 
-const jsonAutosize = { maxRows: 16, minRows: 7 }
-const store = useEditorContext().store()
-
 /** 右侧编辑区 tab：基础信息 / 数据结构 / 示例数据 */
 type DataSourceTab = 'basic' | 'sample' | 'schema'
+
+const jsonAutosize = { maxRows: 16, minRows: 7 }
+const store = useEditorContext().store()
 
 const sources = computed<DataSource[]>(() => {
   return store.dataSource.list
@@ -124,6 +124,29 @@ const sourceSchema = computed<SFormSchema>(() => {
         placeholder: trans('designer.dataSourceDialog.descriptionPlaceholder'),
       },
       type: 'input',
+    },
+  ]
+})
+
+const footerActions = computed<ActionProps[]>(() => {
+  return [
+    {
+      id: 'close',
+      text: trans('designer.dataSourceDialog.closeButton'),
+      theme: 'default',
+      variant: 'outline',
+    },
+    {
+      disabled:
+        !draft.value ||
+        (editingKey.value !== null && draftSnapshot.value === savedDraft.value),
+      id: 'save',
+      text: trans(
+        editingKey.value === null
+          ? 'designer.dataSourceDialog.createButton'
+          : 'designer.dataSourceDialog.saveButton',
+      ),
+      theme: 'primary',
     },
   ]
 })
@@ -254,29 +277,6 @@ function removeSource(): void {
     'success',
   )
 }
-
-const footerActions = computed<ActionProps[]>(() => {
-  return [
-    {
-      id: 'close',
-      text: trans('designer.dataSourceDialog.closeButton'),
-      theme: 'default',
-      variant: 'outline',
-    },
-    {
-      disabled:
-        !draft.value ||
-        (editingKey.value !== null && draftSnapshot.value === savedDraft.value),
-      id: 'save',
-      text: trans(
-        editingKey.value === null
-          ? 'designer.dataSourceDialog.createButton'
-          : 'designer.dataSourceDialog.saveButton',
-      ),
-      theme: 'primary',
-    },
-  ]
-})
 
 function onFooterClick(context: ButtonGroupClickContext): void {
   if (context.id === 'close') {

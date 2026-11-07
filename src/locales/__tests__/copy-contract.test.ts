@@ -69,14 +69,17 @@ function templateExpressions(content: string): string[] {
 }
 
 describe('copy contracts', () => {
-  it('keeps product copy free of em-dash sentence separators', () => {
+  it('keeps product copy free of arrows and em-dash sentence separators', () => {
     const violations: string[] = []
 
     function verify(messages: Record<string, unknown>, prefix = ''): void {
       for (const [key, value] of Object.entries(messages)) {
         const fullKey = prefix ? `${prefix}.${key}` : key
         if (typeof value === 'string') {
-          if (value.length > 1 && value.includes('\u2014')) {
+          if (
+            /[\u2190\u2192]/.test(value) ||
+            (value.length > 1 && value.includes('\u2014'))
+          ) {
             violations.push(fullKey)
           }
         } else {
@@ -87,6 +90,17 @@ describe('copy contracts', () => {
 
     verify(defaultMessages)
     expect(violations).toEqual([])
+  })
+
+  it.each([
+    ['designer.controlPanel.groupBinding', '绑定数组：{collection}'],
+    [
+      'designer.controlPanel.groupSummary',
+      '绑定数组：{collection}（{count} 个成员元素）',
+    ],
+    ['designer.inspectorField.rowBindingHint', '行数据绑定：{bindingPath}'],
+  ])('describes the binding relationship in %s', (key, expected) => {
+    expect(messageAt(key)).toBe(expected)
   })
 
   it('separates the print data label from its supporting hint', () => {

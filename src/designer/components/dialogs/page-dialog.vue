@@ -29,36 +29,6 @@ const values = ref<SFormValues>({
   width: 210,
 })
 
-function toCombo(width: unknown, height: unknown): string {
-  return `${Number(width) || 0}x${Number(height) || 0}`
-}
-
-/** 宽高变化后回推 preset 字段：命中预设显示预设，否则回到「自定义」 */
-function syncPreset(width: unknown, height: unknown): void {
-  const combo = `${width}x${height}`
-  values.value = {
-    ...values.value,
-    preset: PAGE_PRESETS.some((item) => {
-      return toCombo(item.width, item.height) === combo
-    })
-      ? combo
-      : '',
-  }
-}
-
-function onPresetChange(value: unknown): void {
-  const preset = PAGE_PRESETS.find((item) => {
-    return toCombo(item.width, item.height) === value
-  })
-  if (preset) {
-    values.value = {
-      ...values.value,
-      height: preset.height,
-      width: preset.width,
-    }
-  }
-}
-
 const schema = computed<SFormSchema>(() => {
   return [
     {
@@ -129,6 +99,86 @@ const editingPage = computed(() => {
   return store.scope.get(pageId) ?? null
 })
 
+const footerActions = computed<ActionProps[]>(() => {
+  return [
+    {
+      id: 'cancel',
+      text: trans('designer.pageDialog.cancelButton'),
+      theme: 'default',
+      variant: 'outline',
+    },
+    {
+      id: 'apply',
+      text: editingPage.value
+        ? trans('designer.pageDialog.applyButton')
+        : trans('designer.pageDialog.addButton'),
+      theme: 'primary',
+      variant: 'base',
+    },
+  ]
+})
+
+function toCombo(width: unknown, height: unknown): string {
+  return `${Number(width) || 0}x${Number(height) || 0}`
+}
+
+/** 宽高变化后回推 preset 字段：命中预设显示预设，否则回到「自定义」 */
+function syncPreset(width: unknown, height: unknown): void {
+  const combo = `${width}x${height}`
+  values.value = {
+    ...values.value,
+    preset: PAGE_PRESETS.some((item) => {
+      return toCombo(item.width, item.height) === combo
+    })
+      ? combo
+      : '',
+  }
+}
+
+function onPresetChange(value: unknown): void {
+  const preset = PAGE_PRESETS.find((item) => {
+    return toCombo(item.width, item.height) === value
+  })
+  if (preset) {
+    values.value = {
+      ...values.value,
+      height: preset.height,
+      width: preset.width,
+    }
+  }
+}
+
+function onFooterClick(context: ButtonGroupClickContext): void {
+  if (context.id === 'cancel') {
+    store.ui.closeDialog()
+  } else if (context.id === 'apply') {
+    apply()
+  }
+}
+
+function apply(): void {
+  const width = Math.min(2000, Math.max(10, Number(values.value.width) || 210))
+  const height = Math.min(
+    2000,
+    Math.max(10, Number(values.value.height) || 297),
+  )
+  const name =
+    String(values.value.name ?? '').trim() ||
+    trans('designer.pageDialog.defaultPageName')
+  const background = String(values.value.background || '#ffffff')
+  if (editingPage.value) {
+    store.scope.updatePage(editingPage.value.id, {
+      background,
+      height,
+      name,
+      width,
+    })
+  } else {
+    store.page.add(width, height, name, { background })
+  }
+  store.ui.closeDialog()
+}
+
 watch(
   () => {
     return store.ui.activeDialog.name
@@ -161,56 +211,6 @@ watch(
   },
   { immediate: true },
 )
-
-const footerActions = computed<ActionProps[]>(() => {
-  return [
-    {
-      id: 'cancel',
-      text: trans('designer.pageDialog.cancelButton'),
-      theme: 'default',
-      variant: 'outline',
-    },
-    {
-      id: 'apply',
-      text: editingPage.value
-        ? trans('designer.pageDialog.applyButton')
-        : trans('designer.pageDialog.addButton'),
-      theme: 'primary',
-      variant: 'base',
-    },
-  ]
-})
-
-function onFooterClick(context: ButtonGroupClickContext): void {
-  if (context.id === 'cancel') {
-    store.ui.closeDialog()
-  } else if (context.id === 'apply') {
-    apply()
-  }
-}
-
-function apply(): void {
-  const width = Math.min(2000, Math.max(10, Number(values.value.width) || 210))
-  const height = Math.min(
-    2000,
-    Math.max(10, Number(values.value.height) || 297),
-  )
-  const name =
-    String(values.value.name ?? '').trim() ||
-    trans('designer.pageDialog.defaultPageName')
-  const background = String(values.value.background || '#ffffff')
-  if (editingPage.value) {
-    store.scope.updatePage(editingPage.value.id, {
-      background,
-      height,
-      name,
-      width,
-    })
-  } else {
-    store.page.add(width, height, name, { background })
-  }
-  store.ui.closeDialog()
-}
 </script>
 
 <template>

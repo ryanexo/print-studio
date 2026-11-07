@@ -51,8 +51,6 @@ function render() {
     canvas.height = 0
   }
 }
-
-onMounted(render)
 watchEffect(() => {
   void props.node.props.value
   void props.node.props.level
@@ -63,6 +61,8 @@ watchEffect(() => {
   void sizePx.value
   render()
 })
+
+onMounted(render)
 </script>
 
 <template>

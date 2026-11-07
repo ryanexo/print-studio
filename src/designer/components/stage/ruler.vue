@@ -163,6 +163,15 @@ function onPointerDown(event: PointerEvent): void {
   beginGuideDrag(event, layout.page, guide)
 }
 
+watchEffect(() => {
+  void store.view.scrollPos.left
+  void store.view.scrollPos.top
+  void store.view.zoom
+  void store.view.cursorContent?.x
+  void store.view.cursorContent?.y
+  draw()
+})
+
 onMounted(() => {
   const canvas = canvasRef.value
   if (canvas) {
@@ -176,15 +185,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   resizeObserver = null
-})
-
-watchEffect(() => {
-  void store.view.scrollPos.left
-  void store.view.scrollPos.top
-  void store.view.zoom
-  void store.view.cursorContent?.x
-  void store.view.cursorContent?.y
-  draw()
 })
 </script>
 

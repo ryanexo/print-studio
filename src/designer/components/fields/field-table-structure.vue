@@ -1,19 +1,16 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 
 import type { ElementNode } from '@/core/types'
-import type { TableCellMerge, TableProps } from '@/elements/shared/table-style'
+import type { TableProps } from '@/elements/shared/table-style'
 
 import { BaseDialog } from '@/components/base-dialog'
 import {
   createDataContext,
-  guessColumnBind,
   resolveElementNode,
-  resolvePath,
   WarningCollector,
 } from '@/core/data-context'
 import { buildSampleInput } from '@/core/data-source'
-import { startPointerDrag } from '@/core/pointer-drag'
 import { useEditorContext } from '@/designer/context/editor-context'
 import FormBlock from '@/designer/ui/form-block.vue'
 import Icon from '@/designer/ui/icon.vue'
@@ -22,13 +19,7 @@ import {
   computeMergeMap,
   resolveColumnWidthsMm,
 } from '@/elements/shared/table-layout'
-import {
-  changeTableHeaderMode,
-  reindexTableColumns,
-  resizeTableColumnPair,
-  tableHeaderRows,
-  tableHeaderSelection,
-} from '@/elements/shared/table-structure'
+import { tableHeaderRows } from '@/elements/shared/table-structure'
 import { normalizeTableProps } from '@/elements/shared/table-style'
 import { trans } from '@/locales/runtime'
 
@@ -36,6 +27,10 @@ import DesignerField from '../forms/designer-field.vue'
 import FieldBoolean from './field-boolean.vue'
 import FieldTableMergeRules from './field-table-merge-rules.vue'
 import FieldTable from './field-table.vue'
+import { useTableColumnResize } from './use-table-column-resize'
+import { useTableColumns } from './use-table-columns'
+import { useTableHeaderSelection } from './use-table-header-selection'
+import { useTableHeaders } from './use-table-headers'
 
 const props = defineProps<{
   bindings?: Record<string, string>
@@ -47,17 +42,8 @@ const store = useEditorContext().store()
 const headerModeGroup = useId()
 const selectedColumn = ref(0)
 const advancedColumn = ref(false)
-const confirmSingle = ref(false)
-const headerEdited = ref(false)
-const selectionStart = ref<null | { col: number; row: number }>(null)
-const selectionEnd = ref<null | { col: number; row: number }>(null)
-const dragColumn = ref<null | number>(null)
-let stopDrag: (() => void) | undefined
 const tableProps = computed(() => {
   return normalizeTableProps(model.value) as unknown as TableProps
-})
-const isCustom = computed(() => {
-  return Boolean(tableProps.value.headerRows?.length)
 })
 const headerRows = computed(() => {
   return tableHeaderRows(tableProps.value)
@@ -126,102 +112,105 @@ const selectedColumnIndex = computed(() => {
     Math.max(0, tableProps.value.columns.length - 1),
   )
 })
-const headerSelection = computed(() => {
-  if (
-    !selectionStart.value ||
-    !selectionEnd.value ||
-    selectionEnd.value.row >= headerRows.value.length ||
-    selectionEnd.value.col >= tableProps.value.columns.length
-  ) {
-    return null
-  }
-  return tableHeaderSelection(
-    selectionStart.value,
-    selectionEnd.value,
-    tableProps.value.headerMerges ?? [],
-  )
+const columnCount = computed(() => tableProps.value.columns.length)
+const headerMerges = computed(() => tableProps.value.headerMerges ?? [])
+const {
+  begin: beginHeaderSelection,
+  clear: clearHeaderSelection,
+  contains: isHeaderSelected,
+  focus: focusHeader,
+  select: selectHeader,
+  selection: headerSelection,
+} = useTableHeaderSelection({
+  columnCount,
+  merges: headerMerges,
+  onColumnSelect: setSelectedColumn,
+  rows: headerRows,
 })
-const canMergeSelection = computed(() => {
-  const selection = headerSelection.value
-  if (!selection || (selection.colspan === 1 && selection.rowspan === 1)) {
-    return false
-  }
-  return !(tableProps.value.headerMerges ?? []).some((merge) => {
-    return (
-      merge.col === selection.col &&
-      merge.row === selection.row &&
-      merge.colspan === selection.colspan &&
-      merge.rowspan === selection.rowspan
-    )
-  })
+const {
+  addRow: addHeaderRow,
+  canMerge: canMergeSelection,
+  canSplit: canSplitSelection,
+  changeMode,
+  commitText: commitHeaderText,
+  confirmSingle,
+  confirmSingleHeader,
+  isCustom,
+  mergeSelection,
+  removeRow: removeHeaderRow,
+  setText: setHeaderText,
+  splitSelection,
+} = useTableHeaders({
+  clearSelection: clearHeaderSelection,
+  commit,
+  getInput: () => buildSampleInput(store.document.data),
+  getRowsBinding: () => props.bindings?.rows,
+  onBlocked: showMergeProtected,
+  selection: headerSelection,
+  table: tableProps,
+  write: updateProps,
 })
-const canSplitSelection = computed(() => {
-  return (tableProps.value.headerMerges ?? []).some(isMergeSelected)
+const {
+  addColumn: insertColumn,
+  dragColumnIndex: dragColumn,
+  moveColumn: reorderColumn,
+  onColumnDrop: dropColumn,
+  removeColumn: deleteColumn,
+} = useTableColumns({
+  createColumn(number) {
+    return {
+      align: 'left',
+      title: trans('designer.fieldTable.defaultColumnTitle', {
+        columnNumber: number,
+      }),
+      width: 1,
+    }
+  },
+  getProps: () => tableProps.value,
+  onBlocked: showMergeProtected,
+  write(value) {
+    updateProps({ ...value })
+    clearHeaderSelection()
+    commit()
+  },
+})
+const { resizeColumn } = useTableColumnResize({
+  commit,
+  onColumnSelect: setSelectedColumn,
+  table: tableProps,
+  widths: columnWidths,
+  write: updateProps,
 })
 
 function updateProps(patch: Record<string, unknown>): void {
   model.value = { ...model.value, ...patch }
-  emit('commit')
 }
 
-function changeMode(value: unknown): void {
-  const custom = value === 'custom'
-  if (custom === isCustom.value) {
-    return
-  }
-  if (!custom) {
-    confirmSingle.value = true
-    return
-  }
-  updateProps(changeTableHeaderMode(tableProps.value, true))
-  clearHeaderSelection()
+function showMergeProtected(): void {
+  store.ui.toast(trans('designer.tableStructure.mergeProtected'))
 }
 
-function confirmSingleHeader(): void {
-  updateProps(changeTableHeaderMode(tableProps.value, false))
-  confirmSingle.value = false
-  clearHeaderSelection()
+function setSelectedColumn(index: number): void {
+  selectedColumn.value = index
 }
 
-function setHeaderText(row: number, col: number, value: unknown): void {
-  if ((headerRows.value[row]?.[col] ?? '') === String(value)) {
-    return
+function addColumn(): void {
+  if (insertColumn()) {
+    selectedColumn.value = tableProps.value.columns.length - 1
   }
-  headerEdited.value = true
-  if (isCustom.value) {
-    const rows = headerRows.value.map((entry) => {
-      return [...entry]
-    })
-    rows[row][col] = String(value)
-    model.value = { ...model.value, headerRows: rows }
-    return
+}
+
+function removeColumn(): void {
+  deleteColumn(selectedColumnIndex.value)
+}
+
+function moveColumn(from: number, to: number): void {
+  if (reorderColumn(from, to)) {
+    selectedColumn.value = to
   }
-  const columns = tableProps.value.columns.map((column, index) => {
-    if (index === col) {
-      let bind = column.bind
-      if (!bind && props.bindings?.rows) {
-        const context = createDataContext(buildSampleInput(store.document.data))
-        const collection = resolvePath(context, props.bindings.rows)
-        if (Array.isArray(collection) && collection.length > 0) {
-          bind = guessColumnBind(column.title, collection[0]) || undefined
-        }
-      }
-      return { ...column, bind, title: String(value) }
-    }
-    return column
-  })
-  model.value = { ...model.value, columns }
 }
 
 function commit(): void {
-  emit('commit')
-}
-
-function commitHeaderText(): void {
-  if (!headerEdited.value) {
-    return
-  }
-  headerEdited.value = false
   emit('commit')
 }
 
@@ -242,246 +231,6 @@ function selectColumn(index: number): void {
   selectedColumn.value = index
   clearHeaderSelection()
 }
-
-function clearHeaderSelection(): void {
-  selectionStart.value = null
-  selectionEnd.value = null
-}
-
-function selectHeader(row: number, col: number, extend = false): void {
-  selectedColumn.value = col
-  if (!extend || !selectionStart.value) {
-    selectionStart.value = { col, row }
-  }
-  selectionEnd.value = { col, row }
-}
-
-function focusHeader(row: number, col: number): void {
-  if (!isHeaderSelected(row, col)) {
-    selectHeader(row, col)
-  }
-}
-
-function beginHeaderSelection(
-  event: PointerEvent,
-  row: number,
-  col: number,
-): void {
-  if (event.button !== 0) {
-    return
-  }
-  stopDrag?.()
-  selectHeader(row, col, event.shiftKey)
-  const target = event.currentTarget as HTMLElement
-  stopDrag = startPointerDrag({
-    onMove(session) {
-      const element = document.elementFromPoint(
-        session.lastPoint.x,
-        session.lastPoint.y,
-      )
-      const cell = element?.closest<HTMLElement>('[data-header-row]')
-      if (!cell || !target.closest('table')?.contains(cell)) {
-        return
-      }
-      selectHeader(
-        Number(cell.dataset.headerRow),
-        Number(cell.dataset.headerCol),
-        true,
-      )
-    },
-    pointerId: event.pointerId,
-    startPoint: { x: event.clientX, y: event.clientY },
-    tag: 'table-header-selection',
-    target,
-    threshold: 4,
-  })
-}
-
-function isHeaderSelected(row: number, col: number): boolean {
-  const selection = headerSelection.value
-  return (
-    selection !== null &&
-    row >= selection.row &&
-    row < selection.row + selection.rowspan &&
-    col >= selection.col &&
-    col < selection.col + selection.colspan
-  )
-}
-
-function isMergeSelected(merge: TableCellMerge): boolean {
-  return isHeaderSelected(merge.row, merge.col)
-}
-
-function mergeSelection(): void {
-  if (!isCustom.value || !headerSelection.value || !canMergeSelection.value) {
-    return
-  }
-  updateProps({
-    headerMerges: [
-      ...(tableProps.value.headerMerges ?? []).filter((merge) => {
-        return !isMergeSelected(merge)
-      }),
-      { ...headerSelection.value },
-    ],
-  })
-}
-
-function splitSelection(): void {
-  updateProps({
-    headerMerges: (tableProps.value.headerMerges ?? []).filter((merge) => {
-      return !isMergeSelected(merge)
-    }),
-  })
-}
-
-function addHeaderRow(): void {
-  updateProps({
-    headerRows: [
-      ...headerRows.value,
-      tableProps.value.columns.map(() => {
-        return ''
-      }),
-    ],
-  })
-}
-
-function removeHeaderRow(): void {
-  const rowIndex = headerSelection.value?.row
-  if (rowIndex === undefined || headerRows.value.length <= 1) {
-    return
-  }
-  const merges = tableProps.value.headerMerges ?? []
-  if (
-    merges.some((merge) => {
-      return rowIndex >= merge.row && rowIndex < merge.row + merge.rowspan
-    })
-  ) {
-    store.ui.toast(trans('designer.tableStructure.mergeProtected'))
-    return
-  }
-  updateProps({
-    headerMerges: merges.map((merge) => {
-      if (merge.row > rowIndex) {
-        return { ...merge, row: merge.row - 1 }
-      }
-      return merge
-    }),
-    headerRows: headerRows.value.filter((_, index) => {
-      return index !== rowIndex
-    }),
-  })
-  clearHeaderSelection()
-}
-
-function applyColumnOrder(order: number[], inserted = false): boolean {
-  const result = reindexTableColumns(tableProps.value, order, {
-    align: 'left',
-    title: trans('designer.fieldTable.defaultColumnTitle', {
-      columnNumber: order.length,
-    }),
-    width: 1,
-  })
-  if (!result) {
-    store.ui.toast(trans('designer.tableStructure.mergeProtected'))
-    return false
-  }
-  updateProps({ ...result })
-  clearHeaderSelection()
-  if (inserted) {
-    selectedColumn.value = order.length - 1
-  }
-  return true
-}
-
-function addColumn(): void {
-  applyColumnOrder(
-    [
-      ...tableProps.value.columns.map((_, index) => {
-        return index
-      }),
-      -1,
-    ],
-    true,
-  )
-}
-
-function removeColumn(): void {
-  const index = selectedColumnIndex.value
-  applyColumnOrder(
-    tableProps.value.columns
-      .map((_, colIndex) => {
-        return colIndex
-      })
-      .filter((colIndex) => {
-        return colIndex !== index
-      }),
-  )
-}
-
-function moveColumn(from: number, to: number): void {
-  const order = tableProps.value.columns.map((_, index) => {
-    return index
-  })
-  if (from === to || to < 0 || to >= order.length) {
-    return
-  }
-  const [moved] = order.splice(from, 1)
-  order.splice(to, 0, moved)
-  if (applyColumnOrder(order)) {
-    selectedColumn.value = to
-  }
-}
-
-function dropColumn(index: number): void {
-  if (dragColumn.value !== null) {
-    moveColumn(dragColumn.value, index)
-  }
-  dragColumn.value = null
-}
-
-function resizeColumn(event: PointerEvent, index: number): void {
-  if (event.button !== 0) {
-    return
-  }
-  event.preventDefault()
-  stopDrag?.()
-  selectedColumn.value = index
-  const target = event.currentTarget as HTMLElement
-  const table = target.closest('table')
-  const renderedWidth = table?.getBoundingClientRect().width ?? 0
-  const widths = [...columnWidths.value]
-  const widthMm = widths.reduce((sum, width) => {
-    return sum + width
-  }, 0)
-  const columns = tableProps.value.columns
-  if (renderedWidth <= 0) {
-    return
-  }
-  stopDrag = startPointerDrag({
-    onEnd(_, moved) {
-      if (moved) {
-        emit('commit')
-      }
-    },
-    onMove(session) {
-      const deltaMm =
-        ((session.lastPoint.x - session.startPoint.x) * widthMm) / renderedWidth
-      model.value = {
-        ...model.value,
-        columns: resizeTableColumnPair(columns, widths, index, deltaMm),
-      }
-    },
-    pointerId: event.pointerId,
-    startPoint: { x: event.clientX, y: event.clientY },
-    tag: 'table-column-resize',
-    target,
-    threshold: 2,
-  })
-}
-
-onBeforeUnmount(() => {
-  stopDrag?.()
-})
 </script>
 
 <template>

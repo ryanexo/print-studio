@@ -28,6 +28,16 @@ const schema = computed<SFormSchema>(() => {
   ]
 })
 
+function apply(): void {
+  const color = String(form.value.color ?? '').trim()
+  if (color === '') {
+    store.ui.closeDialog()
+    return
+  }
+  store.view.setCanvasBackground('custom', color)
+  store.ui.closeDialog()
+}
+
 watch(
   () => {
     return store.ui.activeDialog.name
@@ -45,16 +55,6 @@ watch(
   },
   { immediate: true },
 )
-
-function apply(): void {
-  const color = String(form.value.color ?? '').trim()
-  if (color === '') {
-    store.ui.closeDialog()
-    return
-  }
-  store.view.setCanvasBackground('custom', color)
-  store.ui.closeDialog()
-}
 </script>
 
 <template>

@@ -57,6 +57,10 @@ const inspectorSections: InspectorSection[] = [
     fields: [
       {
         binding: { appendable: true },
+        feedback(node) {
+          const { error, help } = getQrCodeFeedback(node)
+          return { error, help }
+        },
         key: 'value',
         get label() {
           return trans('elements.qrcodeElement.contentLabel')

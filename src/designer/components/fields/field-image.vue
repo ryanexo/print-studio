@@ -14,6 +14,25 @@ const emit = defineEmits<{
 const model = defineModel<string>()
 const fileRef = ref<HTMLInputElement | null>(null)
 
+const uploadActions = computed<ActionProps[]>(() => {
+  return [
+    {
+      id: 'upload',
+      onClick: pickFile,
+      text: trans('designer.fieldImage.uploadButton'),
+      variant: 'outline',
+    },
+    {
+      id: 'clear',
+      onClick: clear,
+      text: trans('designer.fieldImage.clearButton'),
+      theme: 'danger',
+      variant: 'outline',
+      visible: Boolean(model.value),
+    },
+  ]
+})
+
 function commitBlur(value: unknown): void {
   emit('blur', value)
   emit('commit')
@@ -43,25 +62,6 @@ function clear(): void {
   model.value = ''
   emit('commit')
 }
-
-const uploadActions = computed<ActionProps[]>(() => {
-  return [
-    {
-      id: 'upload',
-      onClick: pickFile,
-      text: trans('designer.fieldImage.uploadButton'),
-      variant: 'outline',
-    },
-    {
-      id: 'clear',
-      onClick: clear,
-      text: trans('designer.fieldImage.clearButton'),
-      theme: 'danger',
-      variant: 'outline',
-      visible: Boolean(model.value),
-    },
-  ]
-})
 </script>
 
 <template>

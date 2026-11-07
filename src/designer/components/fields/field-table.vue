@@ -1,31 +1,22 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 
-import type {
-  TableCellMerge,
-  TableColumn,
-  TableMergeRule,
-  TableProps,
-  TableSummary,
-} from '@/elements/shared/table-style'
+import type { TableColumn } from '@/elements/shared/table-style'
 
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
-import { isPlainObject } from '@/core/data-context'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { useInspectorLayout } from '@/designer/context/inspector-layout'
 import HintText from '@/designer/ui/hint-text.vue'
 import Icon from '@/designer/ui/icon.vue'
-import { reindexTableColumns } from '@/elements/shared/table-structure'
-import {
-  normalizeTableMergeRules,
-  normalizeTableProps,
-} from '@/elements/shared/table-style'
 import { trans } from '@/locales/runtime'
 
 import BindingPicker from '../binding/binding-picker.vue'
 import DesignerField from '../forms/designer-field.vue'
 import FieldColor from './field-color.vue'
 import FieldTableMergeRules from './field-table-merge-rules.vue'
+import { useTableCells } from './use-table-cells'
+import { useTableColumns } from './use-table-columns'
+import { useTableDraft } from './use-table-draft'
 
 const props = defineProps<{
   /** 节点数据绑定：bindings.rows 为行数据数组路径，列绑定字段相对其解析 */
@@ -33,9 +24,9 @@ const props = defineProps<{
   columnIndex?: number
   embedded?: boolean
   expanded?: boolean
-  showMergeRules?: boolean
   /** 只读输入，编辑副本经 update:propsObject 提交 */
   propsObject: Record<string, unknown>
+  showMergeRules?: boolean
   tableMode: 'columns' | 'headers' | 'rows' | 'summary'
 }>()
 
@@ -48,79 +39,51 @@ const store = useEditorContext().store()
 /** 属性区展示形态：弹窗宽容器用表格式行编辑，侧栏窄容器用逐行卡片 */
 const layout = useInspectorLayout()
 const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
-
-/* ------------------------------------------------------------------ */
-/* 本地编辑副本：ref 保证拖拽等连续编辑可响应，propsObject 变化时回同步   */
-/* ------------------------------------------------------------------ */
-
-const columns = ref<TableColumn[]>([])
-const rows = ref<string[][]>([])
-const merges = ref<TableCellMerge[]>([])
-const mergeRules = ref<TableMergeRule[]>([])
-const columnPatch = ref<Record<string, unknown>>({})
-const summary = ref<TableSummary>({
-  columns: {},
-  enabled: false,
-  position: 'bottom',
-  scope: 'lastPage',
-})
-
-function syncFromProps(): void {
-  columnPatch.value = {}
-  mergeRules.value = normalizeTableMergeRules(props.propsObject.mergeRules)
-  columns.value = (
-    (props.propsObject.columns as TableColumn[] | undefined) ?? []
-  ).map((column) => {
-    return { ...column }
-  })
-  // 行数据矩形化：按列数补空 / 截断，保证网格显式占位与 v-model 不越界写
-  const columnWidth = columns.value.length
-  rows.value = ((props.propsObject.rows as string[][] | undefined) ?? []).map(
-    (row) => {
-      return Array.from({ length: columnWidth }, (_, index) => {
-        const cell = row[index]
-        return typeof cell === 'string' ? cell : ''
-      })
-    },
-  )
-  merges.value = (
-    (props.propsObject.merges as TableCellMerge[] | undefined) ?? []
-  ).map((merge) => {
-    return { ...merge }
-  })
-  const rawSummary = props.propsObject.summary
-  if (isPlainObject(rawSummary)) {
-    summary.value = {
-      columns: { ...(rawSummary.columns as TableSummary['columns']) },
-      enabled: rawSummary.enabled === true,
-      position: rawSummary.position === 'top' ? 'top' : 'bottom',
-      scope: rawSummary.scope === 'eachPage' ? 'eachPage' : 'lastPage',
-      style: isPlainObject(rawSummary.style)
-        ? { ...rawSummary.style }
-        : undefined,
+const { columnCount, columns, commit, draft, merges, replace, rows, summary } =
+  useTableDraft(() => props.propsObject, submitDraft)
+const {
+  addColumn: addNewColumn,
+  dragColumnIndex,
+  dragOverColumnIndex,
+  onColumnDragEnd,
+  onColumnDragOver,
+  onColumnDragStart,
+  onColumnDrop,
+  removeColumn,
+} = useTableColumns({
+  createColumn(number) {
+    return {
+      align: 'left',
+      title: trans('designer.fieldTable.defaultColumnTitle', {
+        columnNumber: number,
+      }),
+      width: 1,
     }
-  }
-}
-
-syncFromProps()
-watch(() => props.propsObject, syncFromProps)
-
-function commit(): void {
-  emit('update:propsObject', {
-    ...props.propsObject,
-    ...columnPatch.value,
-    columns: columns.value,
-    mergeRules: mergeRules.value,
-    merges: merges.value,
-    rows: rows.value,
-    summary: summary.value,
-  })
-  emit('commit')
-}
-
-const columnCount = computed(() => {
-  return columns.value.length
+  },
+  getProps: () => draft.value,
+  onBlocked() {
+    store.ui.toast(trans('designer.tableStructure.mergeProtected'))
+  },
+  write(value) {
+    replace(value)
+    commit()
+  },
 })
+const {
+  addNewRow,
+  canCancelMerge,
+  cancelMerge,
+  canMergeDown,
+  canMergeRight,
+  coveredCells,
+  mergedCellTitle,
+  mergeDown,
+  mergeRight,
+  removeRowEntry,
+  selectCell,
+  selectedCell,
+  sheetCellStyle,
+} = useTableCells({ columnCount, commit, merges, rows })
 
 /** 行数据网格列模板：序号列 + 每列一个输入 + 操作列 */
 const sheetGridColumns = computed(() => {
@@ -197,6 +160,27 @@ const pickingColumnBind = computed(() => {
   return columns.value[pickingColumnIndex.value]?.bind ?? ''
 })
 
+/* ------------------------------------------------------------------ */
+/* 汇总列配置模式                                                       */
+/* ------------------------------------------------------------------ */
+
+const summaryTypeOptions = computed(() => {
+  return [
+    {
+      label: trans('designer.fieldTable.summaryTypeNoneOption'),
+      value: 'none',
+    },
+    {
+      label: trans('designer.fieldTable.summaryTypeSumOption'),
+      value: 'sum',
+    },
+    {
+      label: trans('designer.fieldTable.summaryTypeTextOption'),
+      value: 'text',
+    },
+  ]
+})
+
 function ensureColumnFormat(
   column: TableColumn,
 ): NonNullable<TableColumn['format']> {
@@ -206,115 +190,15 @@ function ensureColumnFormat(
   return column.format
 }
 
-function addColumn(): void {
-  applyColumnOrder(
-    [
-      ...columns.value.map((_, index) => {
-        return index
-      }),
-      -1,
-    ],
-    {
-      align: 'left',
-      title: trans('designer.fieldTable.defaultColumnTitle', {
-        columnNumber: columns.value.length + 1,
-      }),
-      width: 1,
-    },
-  )
-}
-
-function removeColumnAt(index: number): void {
-  applyColumnOrder(
-    columns.value
-      .map((_, columnIndex) => {
-        return columnIndex
-      })
-      .filter((columnIndex) => {
-        return columnIndex !== index
-      }),
-  )
-  if (expandedColumnIndex.value === index) {
-    expandedColumnIndex.value = null
-  }
-}
-
-/** 列拖拽排序（HTML5 DnD，同图层面板交互） */
-const dragColumnIndex = ref<null | number>(null)
-const dragOverColumnIndex = ref<null | number>(null)
-
-function moveColumn(from: number, to: number): void {
-  if (
-    from === to ||
-    from < 0 ||
-    to < 0 ||
-    from >= columnCount.value ||
-    to >= columnCount.value
-  ) {
-    return
-  }
-  const order = columns.value.map((_, index) => {
-    return index
-  })
-  const [movedIndex] = order.splice(from, 1)
-  order.splice(to, 0, movedIndex)
-  applyColumnOrder(order)
-}
-
-function applyColumnOrder(order: number[], insertedColumn?: TableColumn): void {
-  const source = normalizeTableProps({
-    ...props.propsObject,
-    ...columnPatch.value,
-    columns: columns.value,
-    rows: rows.value,
-    merges: merges.value,
-    mergeRules: mergeRules.value,
-    summary: summary.value,
-  }) as unknown as TableProps
-  const result = reindexTableColumns(source, order, insertedColumn)
-  if (!result) {
-    store.ui.toast(trans('designer.tableStructure.mergeProtected'))
-    return
-  }
-  columnPatch.value = { ...result }
-  columns.value = result.columns
-  rows.value = result.rows
-  merges.value = result.merges ?? []
-  mergeRules.value = result.mergeRules ?? []
-  summary.value = result.summary
-}
-
-function onColumnDragStart(index: number): void {
-  dragColumnIndex.value = index
-}
-
-function onColumnDragOver(event: DragEvent, index: number): void {
-  event.preventDefault()
-  dragOverColumnIndex.value = index
-}
-
-function onColumnDrop(index: number): void {
-  if (dragColumnIndex.value !== null) {
-    moveColumn(dragColumnIndex.value, index)
-    commit()
-  }
-  dragColumnIndex.value = null
-  dragOverColumnIndex.value = null
-}
-
-function onColumnDragEnd(): void {
-  dragColumnIndex.value = null
-  dragOverColumnIndex.value = null
-}
-
-function addNewColumn(): void {
-  addColumn()
-  commit()
+function submitDraft(value: Record<string, unknown>): void {
+  emit('update:propsObject', value)
+  emit('commit')
 }
 
 function removeColumnEntry(index: number): void {
-  removeColumnAt(index)
-  commit()
+  if (removeColumn(index) && expandedColumnIndex.value === index) {
+    expandedColumnIndex.value = null
+  }
 }
 
 function openColumnBinding(index: number): void {
@@ -339,273 +223,6 @@ function applyColumnBinding(path: string): void {
   column.bind = path
   commit()
 }
-
-/* ------------------------------------------------------------------ */
-/* 默认数据模式（含静态合并编辑）                                        */
-/* ------------------------------------------------------------------ */
-
-const selectedCell = ref<null | { col: number; row: number }>(null)
-
-function selectCell(row: number, col: number): void {
-  selectedCell.value = { col, row }
-}
-
-/** 选中单元格所在合并区域的锚点与跨度（无合并时即自身，index = -1） */
-function selectedAnchor(): null | {
-  col: number
-  colspan: number
-  index: number
-  row: number
-  rowspan: number
-} {
-  const cell = selectedCell.value
-  if (!cell) {
-    return null
-  }
-  for (let index = 0; index < merges.value.length; index++) {
-    const merge = merges.value[index]
-    const colEnd = merge.col + merge.colspan
-    const rowEnd = merge.row + merge.rowspan
-    if (
-      cell.col >= merge.col &&
-      cell.col < colEnd &&
-      cell.row >= merge.row &&
-      cell.row < rowEnd
-    ) {
-      return {
-        col: merge.col,
-        colspan: merge.colspan,
-        index,
-        row: merge.row,
-        rowspan: merge.rowspan,
-      }
-    }
-  }
-  return {
-    col: cell.col,
-    colspan: 1,
-    index: -1,
-    row: cell.row,
-    rowspan: 1,
-  }
-}
-
-/** 候选合并区域（锚点扩展后）是否与其他合并相交（锚点自身所在合并除外） */
-function mergeRegionOverlaps(
-  anchor: {
-    col: number
-    colspan: number
-    index: number
-    row: number
-    rowspan: number
-  },
-  colspan: number,
-  rowspan: number,
-): boolean {
-  const colEnd = anchor.col + colspan
-  const rowEnd = anchor.row + rowspan
-  return merges.value.some((merge, mergeIndex) => {
-    if (mergeIndex === anchor.index) {
-      return false
-    }
-    return (
-      anchor.col < merge.col + merge.colspan &&
-      colEnd > merge.col &&
-      anchor.row < merge.row + merge.rowspan &&
-      rowEnd > merge.row
-    )
-  })
-}
-
-const canMergeRight = computed(() => {
-  const anchor = selectedAnchor()
-  return (
-    anchor !== null &&
-    columnCount.value > 0 &&
-    rows.value.length > 0 &&
-    anchor.col + anchor.colspan < columnCount.value &&
-    !mergeRegionOverlaps(anchor, anchor.colspan + 1, anchor.rowspan)
-  )
-})
-
-const canMergeDown = computed(() => {
-  const anchor = selectedAnchor()
-  return (
-    anchor !== null &&
-    columnCount.value > 0 &&
-    rows.value.length > 0 &&
-    anchor.row + anchor.rowspan < rows.value.length &&
-    !mergeRegionOverlaps(anchor, anchor.colspan, anchor.rowspan + 1)
-  )
-})
-
-const canCancelMerge = computed(() => {
-  const anchor = selectedAnchor()
-  return anchor !== null && anchor.index >= 0
-})
-
-function applyMergeSpan(
-  anchor: {
-    col: number
-    colspan: number
-    index: number
-    row: number
-    rowspan: number
-  },
-  colspan: number,
-  rowspan: number,
-): void {
-  const entry: TableCellMerge = {
-    col: anchor.col,
-    colspan,
-    row: anchor.row,
-    rowspan,
-  }
-  if (anchor.index >= 0) {
-    merges.value.splice(anchor.index, 1, entry)
-  } else {
-    merges.value.push(entry)
-  }
-  commit()
-}
-
-function mergeRight(): void {
-  const anchor = selectedAnchor()
-  if (!anchor || !canMergeRight.value) {
-    return
-  }
-  applyMergeSpan(anchor, anchor.colspan + 1, anchor.rowspan)
-}
-
-function mergeDown(): void {
-  const anchor = selectedAnchor()
-  if (!anchor || !canMergeDown.value) {
-    return
-  }
-  applyMergeSpan(anchor, anchor.colspan, anchor.rowspan + 1)
-}
-
-function cancelMerge(): void {
-  const anchor = selectedAnchor()
-  if (!anchor || anchor.index < 0) {
-    return
-  }
-  merges.value.splice(anchor.index, 1)
-  commit()
-}
-
-/** 合并覆盖集：渲染 sheet 时跳过非锚点单元格 */
-const coveredCells = computed(() => {
-  const set = new Set<string>()
-  for (const merge of merges.value) {
-    for (let r = merge.row; r < merge.row + merge.rowspan; r++) {
-      for (let c = merge.col; c < merge.col + merge.colspan; c++) {
-        if (r !== merge.row || c !== merge.col) {
-          set.add(`${r}:${c}`)
-        }
-      }
-    }
-  }
-  return set
-})
-
-function mergeAt(row: number, col: number): null | TableCellMerge {
-  for (const merge of merges.value) {
-    if (merge.row === row && merge.col === col) {
-      return merge
-    }
-  }
-  return null
-}
-
-/** 网格显式占位：普通单元格占一格，合并锚点按跨度跨行跨列 */
-function sheetCellStyle(row: number, col: number): Record<string, string> {
-  const merge = mergeAt(row, col)
-  if (merge) {
-    return {
-      gridColumn: `${col + 2} / span ${merge.colspan}`,
-      gridRow: `${row + 2} / span ${merge.rowspan}`,
-    }
-  }
-  return {
-    gridColumn: String(col + 2),
-    gridRow: String(row + 2),
-  }
-}
-
-/** 合并锚点悬浮说明：告知当前合并的实际跨度 */
-function mergedCellTitle(row: number, col: number): string | undefined {
-  const merge = mergeAt(row, col)
-  if (!merge) {
-    return undefined
-  }
-  return trans('designer.fieldTable.mergedCellTitle', {
-    colspan: merge.colspan,
-    rowspan: merge.rowspan,
-  })
-}
-
-function addRow(): void {
-  const width = Math.max(1, columnCount.value)
-  rows.value.push(
-    Array.from({ length: width }, () => {
-      return ''
-    }),
-  )
-}
-
-function removeRowAt(index: number): void {
-  rows.value.splice(index, 1)
-  // 锚点在被删行的合并整段移除，跨越被删行的收缩一行，其余按行平移；
-  // 收缩后退化成单格（无跨度）的合并一并清理
-  merges.value = merges.value
-    .filter((merge) => {
-      return merge.row !== index
-    })
-    .map((merge) => {
-      if (merge.row > index) {
-        return { ...merge, row: merge.row - 1 }
-      }
-      if (merge.row + merge.rowspan > index) {
-        return { ...merge, rowspan: merge.rowspan - 1 }
-      }
-      return merge
-    })
-    .filter((merge) => {
-      return merge.colspan > 1 || merge.rowspan > 1
-    })
-}
-
-function addNewRow(): void {
-  addRow()
-  commit()
-}
-
-function removeRowEntry(index: number): void {
-  removeRowAt(index)
-  commit()
-}
-
-/* ------------------------------------------------------------------ */
-/* 汇总列配置模式                                                       */
-/* ------------------------------------------------------------------ */
-
-const summaryTypeOptions = computed(() => {
-  return [
-    {
-      label: trans('designer.fieldTable.summaryTypeNoneOption'),
-      value: 'none',
-    },
-    {
-      label: trans('designer.fieldTable.summaryTypeSumOption'),
-      value: 'sum',
-    },
-    {
-      label: trans('designer.fieldTable.summaryTypeTextOption'),
-      value: 'text',
-    },
-  ]
-})
 
 function summaryEntry(index: number): {
   text?: string
@@ -1093,8 +710,9 @@ function setSummaryText(index: number, text: string): void {
                 'field-table__sheet-cell--active':
                   selectedCell?.row === rowIndex &&
                   selectedCell?.col === colIndex,
-                'field-table__sheet-cell--merged':
-                  mergeAt(rowIndex, colIndex) !== null,
+                'field-table__sheet-cell--merged': Boolean(
+                  mergedCellTitle(rowIndex, colIndex),
+                ),
               }"
               :style="sheetCellStyle(rowIndex, colIndex)"
               :title="mergedCellTitle(rowIndex, colIndex)"

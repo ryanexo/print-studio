@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+import type { PdfElementContext } from '@/core/element-registry'
 
 import { ptToMm, PX_PER_MM } from '@/core/units'
 
@@ -19,6 +21,53 @@ function createProps(): TableProps {
 }
 
 describe('table border sizing', () => {
+  it.each([
+    [undefined, undefined, '#eeeeee'],
+    ['#00ff00', undefined, '#00ff00'],
+    ['#00ff00', '#ff0000', '#ff0000'],
+    ['#00ff00', 'transparent', undefined],
+  ])(
+    'shares background precedence across HTML and PDF',
+    (columnBackground, cellBackground, expected) => {
+      const props = createProps()
+      props.background = 'transparent'
+      props.headerVisible = false
+      props.stripe = true
+      props.stripeColor = '#eeeeee'
+      props.columns = [
+        {
+          align: 'left',
+          background: columnBackground,
+          title: 'Value',
+          width: 1,
+        },
+      ]
+      props.rows = [[''], ['']]
+      props.cellOverrides = { '1:0': { background: cellBackground } }
+      const html = renderTableHtml(props, {
+        elementHeightMm: 30,
+        elementWidthMm: 120,
+      })
+      const bodyCells = [...html.matchAll(/<td[^>]*style="([^"]*)"/g)]
+      const background = bodyCells[1][1].match(
+        /(?:^|; )background: ([^;]*)/,
+      )?.[1]
+      const rect = vi.fn()
+      tableElement.toPdf({
+        draw: { line: vi.fn(), rect, text: vi.fn() },
+        node: { height: 30, width: 120, x: 0, y: 0 },
+        props,
+      } as unknown as PdfElementContext)
+      expect(background).toBe(expected)
+      const fills = rect.mock.calls.map((call) => call[4].fill)
+      if (expected) {
+        expect(fills.at(-1)).toBe(expected)
+      } else {
+        expect(fills).toEqual(['#00ff00'])
+      }
+    },
+  )
+
   it('renders a configurable opaque background across the table container', () => {
     const props = createProps()
     expect(props.background).toBe('#ffffff')

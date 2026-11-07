@@ -105,7 +105,9 @@ describe('keyboard scopes', () => {
       } else if (kind === 'context') {
         ctx.store().ui.openContextMenu(10, 10, [])
       } else {
-        await wrapper.find('.locate-btn:last-of-type').trigger('click')
+        await wrapper
+          .find('.canvas-locator__button:last-of-type')
+          .trigger('click')
       }
       await nextTick()
 

@@ -49,11 +49,6 @@ const DIRECTION_OPTIONS = computed(() => {
   ]
 })
 
-/** 网格方向才出现的字段：显隐随表单值联动（隐藏字段保留值、退出校验） */
-function gridOnly({ values }: { values: SFormValues }) {
-  return values.direction !== 'grid'
-}
-
 const schema = computed<SFormSchema>(() => {
   return [
     {
@@ -136,8 +131,103 @@ const editingGroup = computed<null | RepeatGroup>(() => {
   return groupId ? (store.repeatGroup.find(groupId) ?? null) : null
 })
 
+const footerActions = computed<ActionProps[]>(() => {
+  return [
+    {
+      id: 'ungroup',
+      text: trans('designer.repeatDialog.ungroupButton'),
+      theme: 'danger',
+      variant: 'outline',
+      visible: !isCreating.value,
+    },
+    {
+      id: 'cancel',
+      text: trans('designer.repeatDialog.cancelButton'),
+      theme: 'default',
+      variant: 'outline',
+    },
+    {
+      id: 'confirm',
+      text: trans('designer.repeatDialog.confirmButton'),
+      theme: 'primary',
+      variant: 'base',
+    },
+  ]
+})
+
+/** 网格方向才出现的字段：显隐随表单值联动（隐藏字段保留值、退出校验） */
+function gridOnly({ values }: { values: SFormValues }) {
+  return values.direction !== 'grid'
+}
+
 function setPickerOpen(visible: boolean): void {
   pickerOpen.value = visible
+}
+
+function onCollectionApply(path: string): void {
+  values.value = { ...values.value, collection: path }
+  setPickerOpen(false)
+}
+
+function save(): void {
+  if (!values.value.collection) {
+    store.ui.toast(
+      trans('designer.repeatDialog.collectionRequiredMessage'),
+      'error',
+    )
+    return
+  }
+  const patch = {
+    collection: String(values.value.collection ?? '').trim(),
+    columns: Math.max(1, Math.trunc(Number(values.value.columns) || 1)),
+    direction: values.value.direction as RepeatGroup['direction'],
+    gapX: Math.max(0, Number(values.value.gapX) || 0),
+    gapY: Math.max(0, Number(values.value.gapY) || 0),
+    name:
+      String(values.value.name ?? '').trim() ||
+      trans('designer.repeatDialog.defaultGroupName'),
+  }
+  const id = meta.value.id
+  if (id) {
+    store.repeatGroup.update(id, patch)
+  } else {
+    const group = store.repeatGroup.create(
+      store.page.activeId,
+      meta.value.elementIds,
+    )
+    if (!group) {
+      return
+    }
+    store.repeatGroup.update(group.id, patch)
+  }
+  store.ui.toast(
+    trans('designer.repeatDialog.groupSavedMessage', { groupName: patch.name }),
+    'success',
+  )
+  close()
+}
+
+function onFooterClick(context: ButtonGroupClickContext): void {
+  if (context.id === 'ungroup') {
+    const id = meta.value.id
+    if (id) {
+      store.repeatGroup.remove(id)
+      store.ui.toast(trans('designer.repeatDialog.ungroupedMessage'), 'success')
+    }
+    close()
+  } else if (context.id === 'cancel') {
+    close()
+  } else if (context.id === 'confirm') {
+    save()
+  }
+}
+
+function close(): void {
+  if (store.ui.activeDialog.returnDialog === 'repeat-manager') {
+    store.ui.openDialog('repeat-manager')
+    return
+  }
+  store.ui.closeDialog()
 }
 
 watch(
@@ -184,96 +274,6 @@ watch(
   },
   { immediate: true },
 )
-
-function onCollectionApply(path: string): void {
-  values.value = { ...values.value, collection: path }
-  setPickerOpen(false)
-}
-
-function save(): void {
-  if (!values.value.collection) {
-    store.ui.toast(
-      trans('designer.repeatDialog.collectionRequiredMessage'),
-      'error',
-    )
-    return
-  }
-  const patch = {
-    collection: String(values.value.collection ?? '').trim(),
-    columns: Math.max(1, Math.trunc(Number(values.value.columns) || 1)),
-    direction: values.value.direction as RepeatGroup['direction'],
-    gapX: Math.max(0, Number(values.value.gapX) || 0),
-    gapY: Math.max(0, Number(values.value.gapY) || 0),
-    name:
-      String(values.value.name ?? '').trim() ||
-      trans('designer.repeatDialog.defaultGroupName'),
-  }
-  const id = meta.value.id
-  if (id) {
-    store.repeatGroup.update(id, patch)
-  } else {
-    const group = store.repeatGroup.create(
-      store.page.activeId,
-      meta.value.elementIds,
-    )
-    if (!group) {
-      return
-    }
-    store.repeatGroup.update(group.id, patch)
-  }
-  store.ui.toast(
-    trans('designer.repeatDialog.groupSavedMessage', { groupName: patch.name }),
-    'success',
-  )
-  close()
-}
-
-const footerActions = computed<ActionProps[]>(() => {
-  return [
-    {
-      id: 'ungroup',
-      text: trans('designer.repeatDialog.ungroupButton'),
-      theme: 'danger',
-      variant: 'outline',
-      visible: !isCreating.value,
-    },
-    {
-      id: 'cancel',
-      text: trans('designer.repeatDialog.cancelButton'),
-      theme: 'default',
-      variant: 'outline',
-    },
-    {
-      id: 'confirm',
-      text: trans('designer.repeatDialog.confirmButton'),
-      theme: 'primary',
-      variant: 'base',
-    },
-  ]
-})
-
-function onFooterClick(context: ButtonGroupClickContext): void {
-  if (context.id === 'ungroup') {
-    const id = meta.value.id
-    if (id) {
-      store.repeatGroup.remove(id)
-      store.ui.toast(trans('designer.repeatDialog.ungroupedMessage'), 'success')
-    }
-    close()
-  } else if (context.id === 'cancel') {
-    close()
-  } else if (context.id === 'confirm') {
-    save()
-  }
-}
-
-function close(): void {
-  if (store.ui.activeDialog.returnDialog === 'repeat-manager') {
-    store.ui.openDialog('repeat-manager')
-    return
-  }
-  store.ui.closeDialog()
-}
 </script>
 
 <template>

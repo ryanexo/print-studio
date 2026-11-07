@@ -7,6 +7,11 @@ import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
 
+interface TreeNode {
+  field: DataSourceField
+  path: string
+}
+
 const props = defineProps<{
   /** 数组子字段路径是否插入 [0]（绝对取值）；false = 相对路径（循环上下文内取值） */
   arrayIndexing?: boolean
@@ -34,11 +39,6 @@ const typeLabelKeys: Record<SchemaFieldType, string> = {
 }
 
 const expanded = reactive(new Set<string>())
-
-interface TreeNode {
-  field: DataSourceField
-  path: string
-}
 
 const nodes = computed<TreeNode[]>(() => {
   const prefix = props.pathPrefix ?? ''

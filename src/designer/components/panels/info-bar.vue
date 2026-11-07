@@ -86,18 +86,6 @@ const layoutOptions = computed(() => {
   ]
 })
 
-function zoomIn(): void {
-  store.view.setZoom(clamp(store.view.zoom * 1.25, 0.05, 8))
-}
-
-function zoomOut(): void {
-  store.view.setZoom(clamp(store.view.zoom / 1.25, 0.05, 8))
-}
-
-function resetZoom(): void {
-  store.view.setZoom(1)
-}
-
 const zoomActions = computed<ActionProps[]>(() => {
   return [
     {
@@ -144,6 +132,18 @@ const zoomActions = computed<ActionProps[]>(() => {
     },
   ]
 })
+
+function zoomIn(): void {
+  store.view.setZoom(clamp(store.view.zoom * 1.25, 0.05, 8))
+}
+
+function zoomOut(): void {
+  store.view.setZoom(clamp(store.view.zoom / 1.25, 0.05, 8))
+}
+
+function resetZoom(): void {
+  store.view.setZoom(1)
+}
 </script>
 
 <template>

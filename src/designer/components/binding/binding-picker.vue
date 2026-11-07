@@ -1,22 +1,15 @@
 <script setup lang="ts">
-import { computed, h, nextTick, ref, watch } from 'vue'
+import { computed, h } from 'vue'
 
 import type {
   ActionProps,
   ButtonGroupClickContext,
 } from '@/components/button-group'
-import type { DataSource, DataSourceField } from '@/core/types'
+import type { DataSource } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
-import {
-  createDataContext,
-  resolvePath,
-  resolveTemplateString,
-  WarningCollector,
-} from '@/core/data-context'
 import { documentVariableRegistry } from '@/core/document-variables'
-import { createSamplePreview } from '@/designer/services/sample-preview'
 import { trans } from '@/locales/runtime'
 
 import HintText from '../../ui/hint-text.vue'
@@ -24,6 +17,10 @@ import Icon from '../../ui/icon.vue'
 import DesignerField from '../forms/designer-field.vue'
 import { bindingPresets } from './binding-presets'
 import FieldTree from './field-tree.vue'
+import { useBindingExpression } from './use-binding-expression'
+import { useBindingPreview } from './use-binding-preview'
+import { useBindingSources } from './use-binding-sources'
+import { useBindingSubmission } from './use-binding-submission'
 
 const props = defineProps<{
   /** 追加模式：提供「追加 / 替换」两个动作（内容类属性绑定用）；缺省仅替换 */
@@ -43,9 +40,55 @@ const emit = defineEmits<{
   apply: [path: string, mode?: 'append' | 'replace']
   close: []
 }>()
-
-const activeSource = ref<DataSource | null>(null)
-const visible = ref(true)
+const {
+  activeSource,
+  availableSources,
+  isTransparentRoot,
+  relativeFields,
+  search,
+  setActiveSource,
+  treeFields,
+  treePrefix,
+} = useBindingSources(props)
+const {
+  allowsFormatting,
+  canSubmit,
+  expression,
+  initializeSelection,
+  onSelect,
+  presetKey,
+  rejectedField,
+  rejectedHintKey,
+  selectedField,
+  selectedPath,
+  selectPreset,
+  unsupportedFormat,
+} = useBindingExpression(props, setActiveSource)
+const { previewMessageKey, previewValue, sampleValue } = useBindingPreview({
+  expression,
+  getRelativeTo: () => props.relativeTo,
+  getSources: () => props.sources,
+  selectedField,
+  selectedPath,
+  unsupportedFormat,
+})
+const {
+  confirmingReplace,
+  confirmReplace,
+  setConfirmingReplace,
+  submit,
+  visible,
+} = useBindingSubmission({
+  canSubmit,
+  expression,
+  getContent: () => props.currentContent,
+  onApply(path, mode) {
+    emit('apply', path, mode)
+  },
+  onInvalid() {
+    rejectedHintKey.value = 'designer.bindingPicker.expressionRequiredMessage'
+  },
+})
 const documentVariables = computed(() => {
   return documentVariableRegistry.list().map((definition) => {
     let expression = `$document.${definition.name}`
@@ -54,14 +97,6 @@ const documentVariables = computed(() => {
     }
     return { expression, label: definition.label(), name: definition.name }
   })
-})
-const selectedPath = ref('')
-const presetKey = ref('original')
-const search = ref('')
-const selectedField = ref<DataSourceField | null>(null)
-const unsupportedFormat = ref(false)
-const allowsFormatting = computed(() => {
-  return props.mode !== 'collection' && !props.relativeTo
 })
 const presetOptions = computed(() => {
   return bindingPresets.map((preset) => {
@@ -72,71 +107,6 @@ const presetOptions = computed(() => {
       value: preset.key,
     }
   })
-})
-const expression = computed(() => {
-  const preset = bindingPresets.find((option) => {
-    return option.key === presetKey.value
-  })
-  if (allowsFormatting.value && preset?.expression && selectedPath.value) {
-    return `${selectedPath.value} | ${preset.expression}`
-  }
-  return selectedPath.value
-})
-const sampleValue = computed(() => {
-  const root = Object.fromEntries(
-    props.sources.map((source) => {
-      return [source.key, source.sampleData]
-    }),
-  )
-  const context = createDataContext(root)
-  if (props.relativeTo) {
-    const collection = resolvePath(context, props.relativeTo)
-    if (!Array.isArray(collection) || collection.length === 0) {
-      return undefined
-    }
-    context.loops.push({
-      collectionPath: props.relativeTo,
-      index: 0,
-      item: collection[0],
-    })
-  }
-  return resolvePath(context, selectedPath.value)
-})
-const previewValue = computed(() => {
-  if (!selectedField.value) {
-    return null
-  }
-  const suffix = expression.value.slice(selectedPath.value.length)
-  return createSamplePreview(sampleValue.value, {
-    expectedType: selectedField.value.type,
-    format:
-      suffix && !unsupportedFormat.value
-        ? (value) => {
-            return resolveTemplateString(
-              `{{ value${suffix} }}`,
-              createDataContext({ value }),
-              new WarningCollector(),
-            )
-          }
-        : undefined,
-  })
-})
-const previewMessageKey = computed(() => {
-  const preview = previewValue.value
-  if (!preview || preview.kind === 'text') {
-    return null
-  }
-  if (preview.kind === 'array') {
-    return preview.count === 0
-      ? 'designer.samplePreview.emptyArray'
-      : 'designer.samplePreview.array'
-  }
-  return `designer.samplePreview.${preview.kind}`
-})
-const canSubmit = computed(() => {
-  return Boolean(
-    selectedPath.value && selectedField.value && !unsupportedFormat.value,
-  )
 })
 const selectedFieldLabel = computed(() => {
   const variable = documentVariableRegistry.list().find((definition) => {
@@ -149,64 +119,11 @@ const selectedFieldLabel = computed(() => {
     trans('designer.bindingPicker.notSelected')
   )
 })
-/** 点击了不可选字段时的提示（如集合模式下点了标量） */
-const rejectedHintKey = ref('')
-const rejectedField = ref<DataSourceField | null>(null)
-/** 替换有内容时的二次确认状态 */
-const confirmingReplace = ref(false)
-
-/** 现有内容是否有实际值（非空白） */
-const hasContent = computed(() => {
-  return Boolean(props.currentContent && props.currentContent.trim().length > 0)
-})
 
 /** 确认条里展示的现有内容（过长截断） */
 const currentContentDisplay = computed(() => {
   const value = props.currentContent ?? ''
   return value.length > 60 ? `${value.slice(0, 60)}…` : value
-})
-const availableSources = computed(() => {
-  if (!props.relativeTo) {
-    return props.sources
-  }
-  return props.sources.filter((source) => {
-    return Boolean(findArrayFieldByBindingPath(source, props.relativeTo ?? ''))
-  })
-})
-
-/** 相对模式：定位 relativeTo 指向的数组字段（绑定路径，含数据源键），取其元素字段作为树根 */
-const relativeFields = computed<DataSourceField[] | null>(() => {
-  if (!props.relativeTo) {
-    return null
-  }
-  for (const source of props.sources) {
-    const field = findArrayFieldByBindingPath(source, props.relativeTo)
-    if (field) {
-      return field.children ?? []
-    }
-  }
-  return []
-})
-
-const treeFields = computed<DataSourceField[]>(() => {
-  if (relativeFields.value) {
-    return relativeFields.value
-  }
-  return activeSource.value?.schema ?? []
-})
-
-/** 树根前缀 = 数据源键（相对模式下根为循环元素字段，无前缀） */
-const treePrefix = computed(() => {
-  return relativeFields.value ? '' : (activeSource.value?.key ?? '')
-})
-
-/** schema 根部仅一个数组字段 → 该数组即数据源本身（路径 = 数据源键，字段名不参与路径） */
-const isTransparentRoot = computed(() => {
-  if (relativeFields.value) {
-    return false
-  }
-  const schema = activeSource.value?.schema ?? []
-  return schema.length === 1 && schema[0].type === 'array'
 })
 
 const treeHintKey = computed(() => {
@@ -268,150 +185,8 @@ const confirmActions = computed<ActionProps[]>(() => {
   ]
 })
 
-function setActiveSource(source: DataSource | null): void {
-  activeSource.value = source
-  search.value = ''
-}
-
 function selectDocumentVariable(value: string): void {
   initializeSelection(value)
-}
-
-function setConfirmingReplace(visible: boolean): void {
-  confirmingReplace.value = visible
-}
-
-function containsArray(fields: DataSourceField[]): boolean {
-  return fields.some((field) => {
-    return field.type === 'array' || containsArray(field.children ?? [])
-  })
-}
-
-function onSelect(path: string, field: DataSourceField): void {
-  rejectedHintKey.value = ''
-  rejectedField.value = field
-  if (props.mode === 'collection') {
-    if (field.type === 'array') {
-      selectedPath.value = path
-      selectedField.value = field
-      unsupportedFormat.value = false
-      return
-    }
-    rejectedHintKey.value = 'designer.bindingPicker.arrayRequiredMessage'
-    return
-  }
-  if (field.type === 'object' || field.type === 'array') {
-    rejectedHintKey.value = 'designer.bindingPicker.scalarRequiredMessage'
-    return
-  }
-  selectedPath.value = path
-  selectedField.value = field
-  presetKey.value = 'original'
-  unsupportedFormat.value = false
-  setConfirmingReplace(false)
-}
-
-function initializeSelection(value: string): void {
-  rejectedHintKey.value = ''
-  setConfirmingReplace(false)
-  const normalized = value.trim().replace(/^\{\{\s*|\s*\}\}$/g, '')
-  const [path = '', ...formatParts] = normalized.split('|')
-  selectedPath.value = path.trim()
-  const format = formatParts.join('|').trim()
-  const preset = bindingPresets.find((option) => {
-    return option.expression === format
-  })
-  presetKey.value = preset?.key ?? 'original'
-  unsupportedFormat.value =
-    !preset || (!allowsFormatting.value && Boolean(format))
-  selectedField.value = null
-  const variable = documentVariableRegistry.list().find((definition) => {
-    return `$document.${definition.name}` === selectedPath.value
-  })
-  if (variable && allowsFormatting.value) {
-    selectedField.value = {
-      label: variable.label(),
-      name: variable.name,
-      type: variable.type,
-    }
-    return
-  }
-  for (const source of props.sources) {
-    const prefix = `${source.key}.`
-    let field: DataSourceField | undefined
-    if (props.relativeTo) {
-      const collection = findArrayFieldByBindingPath(source, props.relativeTo)
-      field = findFieldByPath(collection?.children ?? [], selectedPath.value)
-    } else if (selectedPath.value === source.key) {
-      field = findArrayFieldByBindingPath(source, source.key)
-    } else if (selectedPath.value.startsWith(`${source.key}[0].`)) {
-      const collection = findArrayFieldByBindingPath(source, source.key)
-      field = findFieldByPath(
-        collection?.children ?? [],
-        selectedPath.value.slice(source.key.length + 4).replaceAll('[0]', ''),
-      )
-    } else if (selectedPath.value.startsWith(prefix)) {
-      field = findFieldByPath(
-        source.schema,
-        selectedPath.value.slice(prefix.length).replaceAll('[0]', ''),
-      )
-    }
-    if (field) {
-      const valid =
-        props.mode === 'collection'
-          ? field.type === 'array'
-          : field.type !== 'array' && field.type !== 'object'
-      selectedField.value = valid ? field : null
-      setActiveSource(source)
-      return
-    }
-  }
-}
-
-function selectPreset(value: unknown): void {
-  if (
-    !bindingPresets.some((preset) => {
-      return preset.key === value
-    })
-  ) {
-    return
-  }
-  presetKey.value = String(value)
-  unsupportedFormat.value = false
-  setConfirmingReplace(false)
-}
-
-/** 追加 / 替换统一入口：替换有内容时先进入二次确认，不直接写入 */
-function submit(mode: 'append' | 'replace'): void {
-  const value = expression.value.trim()
-  if (!canSubmit.value) {
-    rejectedHintKey.value = 'designer.bindingPicker.expressionRequiredMessage'
-    return
-  }
-  if (mode === 'replace' && hasContent.value) {
-    setConfirmingReplace(true)
-    return
-  }
-  void applySelection(value, mode)
-}
-
-async function applySelection(
-  path: string,
-  mode: 'append' | 'replace',
-): Promise<void> {
-  visible.value = false
-  await nextTick()
-  emit('apply', path, mode)
-}
-
-/** 确认条中的「确认替换」 */
-function confirmReplace(): void {
-  const value = expression.value.trim()
-  setConfirmingReplace(false)
-  if (!canSubmit.value) {
-    return
-  }
-  void applySelection(value, 'replace')
 }
 
 function onSubmitClick(context: ButtonGroupClickContext): void {
@@ -427,74 +202,6 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
     setConfirmingReplace(false)
   }
 }
-
-function findFieldByPath(
-  fields: DataSourceField[],
-  path: string,
-): DataSourceField | undefined {
-  const segments = path.split('.')
-  let current = fields
-  let found: DataSourceField | undefined
-  for (const segment of segments) {
-    found = current.find((field) => {
-      return field.name === segment
-    })
-    if (!found) {
-      return undefined
-    }
-    current = found.children ?? []
-  }
-  return found
-}
-
-/** 按绑定路径定位数据源内的数组字段：路径以数据源键开头；透明根数组的绑定路径即数据源键 */
-function findArrayFieldByBindingPath(
-  source: DataSource,
-  path: string,
-): DataSourceField | undefined {
-  if (path === source.key) {
-    const root = source.schema
-    return root.length === 1 && root[0].type === 'array' ? root[0] : undefined
-  }
-  const prefix = `${source.key}.`
-  if (!path.startsWith(prefix)) {
-    return undefined
-  }
-  const field = findFieldByPath(source.schema, path.slice(prefix.length))
-  return field?.type === 'array' ? field : undefined
-}
-
-watch(
-  () => {
-    return availableSources.value
-  },
-  (sources) => {
-    if (sources.length === 0) {
-      setActiveSource(null)
-      return
-    }
-    if (!sources.includes(activeSource.value as DataSource)) {
-      const preferred =
-        props.mode === 'collection'
-          ? sources.find((source) => {
-              return containsArray(source.schema)
-            })
-          : undefined
-      setActiveSource(preferred ?? sources[0])
-    }
-  },
-  { immediate: true },
-)
-
-watch(
-  () => {
-    return props.initialPath
-  },
-  (path) => {
-    initializeSelection(path ?? '')
-  },
-  { immediate: true },
-)
 </script>
 
 <template>

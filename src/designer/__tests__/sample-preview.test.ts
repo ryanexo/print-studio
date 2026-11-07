@@ -55,7 +55,8 @@ describe('sample preview', () => {
   })
 
   it('only reads array length, even for huge or cyclic collections', () => {
-    const collection = new Array(10_000_000)
+    const collection: unknown[] = []
+    collection.length = 10_000_000
     Object.defineProperty(collection, 0, {
       get(): never {
         throw new Error('Must not read items')
