@@ -160,7 +160,7 @@ function onPointerDown(event: PointerEvent): void {
     return
   }
   store.scope.activate(layout.page.id)
-  beginGuideDrag(event, layout.page, guide)
+  beginGuideDrag(store, event, layout.page, guide)
 }
 
 watchEffect(() => {

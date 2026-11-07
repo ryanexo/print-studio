@@ -4,6 +4,8 @@ import { computed, h, ref } from 'vue'
 import type { ActionProps } from '@/components/button-group'
 
 import { ButtonGroup } from '@/components/button-group'
+import { DesignerException } from '@/core/errors'
+import { useEditorContext } from '@/designer/context/editor-context'
 import Icon from '@/designer/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
@@ -13,6 +15,7 @@ const emit = defineEmits<{
 }>()
 
 const model = defineModel<string>()
+const ctx = useEditorContext()
 const fileRef = ref<HTMLInputElement | null>(null)
 
 const uploadActions = computed<ActionProps[]>(() => {
@@ -58,6 +61,15 @@ function onFileChange(event: Event): void {
     model.value = String(reader.result)
     // 上传是明确的「编辑完成」动作：与手输 URL 一样提交历史
     emit('commit')
+  }
+  reader.onerror = () => {
+    void ctx.errors.capture(
+      new DesignerException(
+        trans('designer.pageView.imageReadFailed', { fileName: file.name }),
+        { cause: reader.error },
+      ),
+      { source: 'image.read' },
+    )
   }
   reader.readAsDataURL(file)
   input.value = ''

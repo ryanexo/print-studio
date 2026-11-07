@@ -28,9 +28,6 @@ const BASIC_TAB_VALUE = '__basic__'
 
 const store = useEditorContext().store()
 
-// 弹窗为宽容器：复合属性控件（如表格）据此切换宽版布局
-provideInspectorLayout('wide')
-
 const node = computed<ElementNode | null>(() => {
   if (store.ui.activeDialog.name !== 'element') {
     return null
@@ -88,6 +85,9 @@ const tabGroups = computed(() => {
   }
   return groups
 })
+
+// 弹窗为宽容器：复合属性控件（如表格）据此切换宽版布局
+provideInspectorLayout('wide')
 
 // 选中元素被删除 / 取消选择时自动关闭，避免悬空编辑
 watch(

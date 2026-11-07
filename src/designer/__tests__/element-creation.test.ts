@@ -39,7 +39,7 @@ function clickCreate(type: string, x: number, y: number): void {
     currentTarget: document.createElement('div'),
     pointerId: 1,
   } as unknown as PointerEvent
-  beginCreateDrag(event, type, page)
+  beginCreateDrag(store, event, type, page)
   const release = new MouseEvent('pointerup')
   Object.defineProperty(release, 'pointerId', { value: 1 })
   window.dispatchEvent(release)

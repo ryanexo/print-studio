@@ -6,6 +6,7 @@
 import type { Rect } from '@/core/geometry'
 import type { DragSession } from '@/core/pointer-drag'
 import type { PageNode } from '@/core/types'
+import type { EditorStore } from '@/designer/stores/editor-store'
 
 import {
   nodeGeometrySnapshot,
@@ -15,16 +16,16 @@ import {
 } from '@/core/geometry'
 import { startPointerDrag } from '@/core/pointer-drag'
 import { contentMmFromClient } from '@/designer/services/stage-service'
-import { useEditorStore } from '@/designer/stores/editor-store'
 
+import { createGeometryUpdater } from './geometry-update'
 import { computeSnap, snapThresholdMm } from './snap'
 
 export function beginMoveDrag(
+  store: EditorStore,
   event: PointerEvent,
   nodeId: string,
   page: PageNode,
 ): void {
-  const store = useEditorStore()
   const additive = event.shiftKey
   const alreadySelected = store.selection.has(nodeId)
 
@@ -62,6 +63,7 @@ export function beginMoveDrag(
   }
   const thresholdMm = snapThresholdMm(store.view.zoom)
   const excludeIds = new Set(startNodes.map((node) => node.id))
+  const updateGeometry = createGeometryUpdater(store, page)
 
   startPointerDrag({
     onEnd(_session, moved) {
@@ -94,18 +96,31 @@ export function beginMoveDrag(
       })
       const dx = rawDx + snap.dx
       const dy = rawDy + snap.dy
-      for (const startNode of startNodes) {
-        // translateNodePatch：点驱动元素连带平移顶点，普通元素平移定界框
-        store.element.update(
-          startNode.id,
-          translateNodePatch(startNode.geometry, dx, dy),
-          { transient: true },
-        )
-      }
+      updateGeometry(
+        startNodes.map((startNode) => {
+          return {
+            id: startNode.id,
+            patch: translateNodePatch(startNode.geometry, dx, dy),
+          }
+        }),
+      )
+      const effectiveBounds = unionRects(
+        store.selection.unlockedNodes.map((node) =>
+          rotatedAabb(node, node.rotation),
+        ),
+      )
       store.view.setSnapLines({
-        h: snap.hLines,
+        h:
+          effectiveBounds &&
+          Math.abs(effectiveBounds.y - (bounds.y + snap.dy)) < 0.02
+            ? snap.hLines
+            : [],
         pageId: page.id,
-        v: snap.vLines,
+        v:
+          effectiveBounds &&
+          Math.abs(effectiveBounds.x - (bounds.x + snap.dx)) < 0.02
+            ? snap.vLines
+            : [],
       })
     },
     pointerId: event.pointerId,

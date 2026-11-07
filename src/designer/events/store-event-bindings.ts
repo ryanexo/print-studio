@@ -49,6 +49,7 @@ export function bindStoreEvents(
     followBlock: store.followBlock,
     guide: store.guide,
     history: store.history,
+    layout: store.layout,
     page: store.page,
     panel: store.panel,
     plugin: store.plugin,
@@ -70,6 +71,17 @@ export function bindStoreEvents(
     followBlock: {},
     guide: createGuideBindings(bus),
     history: createHistoryBindings(store, bus),
+    layout: {
+      apply: () => (patches) => {
+        for (const { id, patch } of patches) {
+          bus.emit('element:updated', {
+            node: store.element.get(id) ?? null,
+            patch,
+            transient: true,
+          })
+        }
+      },
+    },
     page: createPageBindings(store, bus),
     panel: {},
     plugin: createPluginBindings(bus),
@@ -273,6 +285,11 @@ function createElementBindings(
       }
     },
     update: emitUpdated,
+    updateMany: (patches, options) => () => {
+      for (const { id, patch } of patches) {
+        emitUpdated(id, patch, options)()
+      }
+    },
     updateProps: emitUpdated,
   }
 }

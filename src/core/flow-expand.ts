@@ -1,7 +1,6 @@
 import { trans } from '@/locales/runtime'
 
 import type { DataContext, WarningCollector } from './data-context'
-import type { Rect } from './geometry'
 import type { PageLayout } from './page-layout'
 import type { MaterializedPlacement } from './repeat-expand'
 import type { RepeatLayoutCursor } from './repeat-layout'
@@ -19,7 +18,8 @@ import { cloneElement } from './document-model'
 import { elementRegistry } from './element-registry'
 import { DesignerException } from './errors'
 import { layoutTargetKey } from './follow-block'
-import { rotatedAabb, translateNodePatch, unionRects } from './geometry'
+import { getLayoutBounds } from './follow-layout'
+import { translateNodePatch } from './geometry'
 import { getPageContentRect } from './page-layout'
 import { expandRepeatGroup } from './repeat-expand'
 
@@ -37,9 +37,7 @@ interface FlowRoot {
   y: number
 }
 
-export function getLayoutBounds(nodes: ElementNode[]): null | Rect {
-  return unionRects(nodes.map((node) => rotatedAabb(node, node.rotation)))
-}
+export { getLayoutBounds } from './follow-layout'
 
 export function expandFlowPage(options: FlowExpandContext): ElementNode[][] {
   const { context, document, page, warnings } = options

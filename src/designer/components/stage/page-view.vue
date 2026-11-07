@@ -248,7 +248,7 @@ function onSurfacePointerDown(event: PointerEvent): void {
     return
   }
   if (store.view.activeTool === 'select') {
-    beginMarqueeDrag(event, props.page)
+    beginMarqueeDrag(store, event, props.page)
     return
   }
   const toolDefinition = store.view.activeTool.startsWith('element:')
@@ -261,10 +261,10 @@ function onSurfacePointerDown(event: PointerEvent): void {
       return hitTestNode(node, pagePointFromEvent(event))
     })
     if (target) {
-      beginMoveDrag(event, target.id, props.page)
+      beginMoveDrag(store, event, target.id, props.page)
       return
     }
-    beginCreateDrag(event, toolDefinition.type, props.page)
+    beginCreateDrag(store, event, toolDefinition.type, props.page)
   }
 }
 

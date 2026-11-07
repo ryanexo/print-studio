@@ -27,7 +27,7 @@ function onGuidePointerDown(event: PointerEvent, guide: Guide): void {
   store.scope.activate(props.page.id)
   // 先选中（与元素选择互斥）再进入拖拽：点击不拖 = 仅选中，Delete 即可删除（同 PS）
   store.selection.selectGuide(guide.id)
-  beginGuideDrag(event, props.page, guide)
+  beginGuideDrag(store, event, props.page, guide)
 }
 
 /** 双击参考线 → 打开精确位置对话框（同 PS 双击精确移动） */

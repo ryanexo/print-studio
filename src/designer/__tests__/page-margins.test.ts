@@ -13,6 +13,7 @@ import {
   NO_TEMPLATE_ID,
 } from '@/core/document-model'
 import { registerBuiltinElements } from '@/elements'
+import { trans } from '@/locales/runtime'
 
 import { installBuiltinCommands } from '../commands/builtins'
 import PageDialog from '../components/dialogs/page-dialog.vue'
@@ -340,6 +341,8 @@ describe('page margin editing', () => {
     const wrapper = mountDialog()
     const form = wrapper.getComponent(DesignerForm)
     const onEvent = vi.fn()
+    const capture = vi.spyOn(ctx.errors, 'capture')
+    const toast = vi.spyOn(store.ui, 'toast')
     disposers.push(ctx.events.on('*', onEvent))
     const values = {
       ...form.props('modelValue'),
@@ -354,9 +357,14 @@ describe('page margin editing', () => {
     await nextTick()
     expect(store.ui.activeDialog.name).toBe('page')
     expect(page.margins).toBeUndefined()
-    expect(store.ui.toasts.at(-1)?.kind).toBe('error')
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      trans('core.pageLayout.emptyContent'),
+    )
+    expect(toast).not.toHaveBeenCalled()
+    expect(capture).not.toHaveBeenCalled()
     form.vm.$emit('update:modelValue', values)
     await nextTick()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     wrapper.getComponent(ButtonGroup).vm.$emit('click', { id: 'apply' })
     await nextTick()
     expect(page.margins).toEqual(margins)

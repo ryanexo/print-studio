@@ -16,6 +16,7 @@ import {
 import { builtinContextMenuGuardPlugin } from '@/designer/plugins/context-menu-guard'
 import { elementPreviewsPlugin } from '@/designer/plugins/element-previews'
 import { errorHandlingPlugin } from '@/designer/plugins/error-handling'
+import { followLayoutPlugin } from '@/designer/plugins/follow-layout'
 import { panelsPlugin } from '@/designer/plugins/panels'
 import { tdesignFormsPlugin } from '@/designer/plugins/tdesign-forms'
 import { trans } from '@/locales/runtime'
@@ -53,6 +54,7 @@ export function installBuiltinPlugins(ctx: EditorContext): void {
   // 错误兜底最先装：后续插件 setup / 命令注册期的异常即刻有出口
   ctx.plugins.use(errorHandlingPlugin)
   ctx.plugins.use(builtinEventsPlugin)
+  ctx.plugins.use(followLayoutPlugin)
   ctx.plugins.use(builtinCommandsPlugin)
   ctx.plugins.use(panelsPlugin)
   ctx.plugins.use(elementPreviewsPlugin)

@@ -215,6 +215,24 @@ export default defineConfig(
   },
 
   {
+    files: ['src/designer/interactions/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/stores/editor-store'],
+              importNames: ['useEditorStore'],
+              message: 'Inject the caller store into interactions.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
     files: ['src/core/**/*.ts', 'src/parser/**/*.ts'],
     rules: {
       'no-restricted-imports': [

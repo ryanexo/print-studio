@@ -5,18 +5,18 @@
 
 import type { DragSession } from '@/core/pointer-drag'
 import type { Guide, PageNode } from '@/core/types'
+import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { startPointerDrag } from '@/core/pointer-drag'
 import { clamp } from '@/core/units'
 import { contentMmFromClient } from '@/designer/services/stage-service'
-import { useEditorStore } from '@/designer/stores/editor-store'
 
 export function beginGuideDrag(
+  store: EditorStore,
   event: PointerEvent,
   page: PageNode,
   guide: Guide,
 ): void {
-  const store = useEditorStore()
   // 参考线锁定时禁止拖动 / 拖出删除 / 拖出新建（标尺入口同样被守卫，见 ruler.vue）
   if (store.view.settings.guidesLocked) {
     return

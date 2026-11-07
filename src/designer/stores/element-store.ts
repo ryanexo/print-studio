@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
-import type { ElementNode, PageNode } from '@/core/types'
+import type { NodeGeometry } from '@/core/geometry'
+import type { ElementLayoutPatch, ElementNode, PageNode } from '@/core/types'
 
 import {
   applyMeasureSize,
@@ -24,6 +25,7 @@ import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
 import type { createHistoryStore } from './history-store'
+import type { createLayoutStore } from './layout-store'
 import type { createScopeStore } from './scope-store'
 import type { createSelectionStore } from './selection-store'
 import type { AlignMode, ElementQueryOptions, MutationOptions } from './types'
@@ -32,6 +34,7 @@ import type { createUiStore } from './ui-store'
 export function createElementStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
+  layout: Pick<ReturnType<typeof createLayoutStore>, 'apply'>
   scope: Pick<ReturnType<typeof createScopeStore>, 'active'>
   selection: Pick<
     ReturnType<typeof createSelectionStore>,
@@ -141,21 +144,52 @@ export function createElementStore(deps: {
       return draft
     }, 'commitDraft')
 
+    function applyNodePatch(id: string, patch: Partial<ElementNode>): boolean {
+      const found = getNodeById(id)
+      if (!found || found.node.locked) {
+        return false
+      }
+      Object.assign(found.node, constrainElementSize(found.node, patch))
+      if ('props' in patch) {
+        applyMeasureSize(found.node)
+      }
+      return true
+    }
+
+    const updateMany = action(
+      (
+        patches: ElementLayoutPatch[],
+        options: MutationOptions = {},
+        baseline: { geometry: NodeGeometry; id: string }[] = [],
+      ): ElementLayoutPatch[] => {
+        for (const { geometry, id } of baseline) {
+          const node = getNode(id)
+          if (node) {
+            Object.assign(node, geometry)
+          }
+        }
+        for (const { id, patch } of patches) {
+          applyNodePatch(id, patch)
+        }
+        const layoutPatches = deps.layout.apply()
+        if (!options.transient) {
+          pushHistory()
+        }
+        return layoutPatches
+      },
+      'updateMany',
+    )
+
     const updateNode = action(
       (
         id: string,
         patch: Partial<ElementNode>,
         options: MutationOptions = {},
       ): void => {
-        const found = getNodeById(id)
-        if (!found || found.node.locked) {
+        if (!applyNodePatch(id, patch)) {
           return
         }
-        Object.assign(found.node, constrainElementSize(found.node, patch))
-        // 属性变化后按元素声明的内容自适应尺寸（如表格 auto 行高）
-        if ('props' in patch) {
-          applyMeasureSize(found.node)
-        }
+        deps.layout.apply()
         if (!options.transient) {
           pushHistory()
         }
@@ -175,6 +209,7 @@ export function createElementStore(deps: {
         }
         found.node.props = { ...found.node.props, ...patch }
         applyMeasureSize(found.node)
+        deps.layout.apply()
         if (!options.transient) {
           pushHistory()
         }
@@ -539,6 +574,7 @@ export function createElementStore(deps: {
       toggleFlag: toggleNodeFlag,
       update: updateNode,
       updateDraft,
+      updateMany,
       updateProps,
     }
   })()

@@ -107,7 +107,7 @@ function pointHandleStyle(point: Point): Record<string, string> {
 function onPointDown(event: PointerEvent, index: number): void {
   const node = pointNode.value
   if (node) {
-    beginPointDrag(event, node.id, index, props.page)
+    beginPointDrag(store, event, node.id, index, props.page)
   }
 }
 
@@ -142,13 +142,13 @@ function handleStyle(handleId: HandleId): Record<string, string> {
 }
 
 function onResizeDown(event: PointerEvent, handleId: HandleId): void {
-  beginResizeDrag(event, handleId, props.page)
+  beginResizeDrag(store, event, handleId, props.page)
 }
 
 function onRotateDown(event: PointerEvent): void {
   const node = pageSelection.value[0]
   if (node) {
-    beginRotateDrag(event, node.id, props.page)
+    beginRotateDrag(store, event, node.id, props.page)
   }
 }
 </script>

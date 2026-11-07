@@ -147,7 +147,7 @@ function onPointerDown(event: PointerEvent): void {
   // 内联编辑只由双击进入，见 onDblClick
   event.stopPropagation()
   store.scope.activate(props.page.id)
-  beginMoveDrag(event, props.node.id, props.page)
+  beginMoveDrag(store, event, props.node.id, props.page)
 }
 
 function onDblClick(): void {
