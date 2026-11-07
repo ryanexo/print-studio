@@ -4,7 +4,7 @@ import { onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 import { clamp } from '@/core/units'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { beginGuideDrag } from '@/designer/interactions/guides'
-import { contentMmFromClient } from '@/designer/services/stage-service'
+import { getStageService } from '@/designer/services/stage-service'
 
 const props = defineProps<{
   orientation: 'horizontal' | 'vertical'
@@ -129,7 +129,7 @@ function onPointerDown(event: PointerEvent): void {
   if (store.view.settings.guidesLocked) {
     return
   }
-  const content = contentMmFromClient(
+  const content = getStageService(store).contentMmFromClient(
     event.clientX,
     event.clientY,
     store.view.zoom,

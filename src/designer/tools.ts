@@ -73,9 +73,10 @@ export function toolOwnsInlineEdit(
   activeTool: string,
   nodeType: string,
   previewWithData: boolean,
+  registry = elementRegistry,
 ): boolean {
   if (previewWithData || activeTool !== `element:${nodeType}`) {
     return false
   }
-  return Boolean(elementRegistry.get(nodeType)?.inlineEditable)
+  return Boolean(registry.get(nodeType)?.inlineEditable)
 }

@@ -1,4 +1,6 @@
 dist/
+dist-example/
+lib/
 pnpm-lock.yaml
 package-lock.json
 auto-imports.d.ts

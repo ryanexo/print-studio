@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import type { PrintDocument } from '@/core/types'
+
+import { createElement, createPage } from '@/core/document-model'
+import { elementRegistry } from '@/core/element-registry'
+import { createPrintStudio } from '@/index'
+
+const instances: ReturnType<typeof createPrintStudio>[] = []
+
+afterEach(() => {
+  for (const instance of instances.splice(0)) {
+    instance.dispose()
+  }
+})
+
+function fixture(): PrintDocument {
+  const page = createPage()
+  page.elements.push(
+    createElement('text', { props: { text: '{{ order.number }}' } }),
+  )
+  return { name: 'Order', pages: [page], version: '1.0' }
+}
+
+describe('print studio runtime', () => {
+  it('renders actual input without changing the saved template', async () => {
+    const studio = createPrintStudio()
+    instances.push(studio)
+    const template = fixture()
+    const snapshot = JSON.stringify(template)
+    const result = await studio.toHTML(template, {
+      order: { number: 'SO-123' },
+    })
+    expect(result.html).toContain('SO-123')
+    expect(result.warnings).toEqual([])
+    expect(JSON.stringify(template)).toBe(snapshot)
+  })
+
+  it('isolates custom element rendering and bindings between instances', async () => {
+    const text = elementRegistry.get('text')
+    if (!text) {
+      throw new Error('Text element missing')
+    }
+    const first = createPrintStudio({
+      elements: [
+        {
+          ...text,
+          resolveBindings() {
+            return { props: { text: 'first' } }
+          },
+          toHtml: ({ props }) => String(props.text),
+          type: 'host',
+        },
+      ],
+    })
+    const second = createPrintStudio({
+      elements: [
+        {
+          ...text,
+          toHtml: () => 'second',
+          type: 'host',
+        },
+      ],
+    })
+    instances.push(first, second)
+    const template = fixture()
+    template.pages[0].elements[0].type = 'host'
+    const results = await Promise.all([
+      first.toHTML(template, {}),
+      second.toHTML(template, {}),
+    ])
+    expect(results[0].html).toContain('first')
+    expect(results[1].html).toContain('second')
+    expect(elementRegistry.get('host')).toBeUndefined()
+  })
+
+  it('reports failures through the configured error runtime and rejects', async () => {
+    const failure = new Error('renderer failed')
+    const capture = vi
+      .fn()
+      .mockResolvedValue({ duplicate: false, handled: true })
+    const studio = createPrintStudio({
+      errors: { addRule: () => () => {}, capture },
+      parsers: [
+        {
+          id: 'html',
+          label: 'host',
+          parse: async () => {
+            throw failure
+          },
+        },
+      ],
+    })
+    instances.push(studio)
+    await expect(studio.toHTML(fixture(), {})).rejects.toBe(failure)
+    expect(capture).toHaveBeenCalledWith(failure, { source: 'runtime.html' })
+    studio.dispose()
+    studio.dispose()
+    await expect(studio.toHTML(fixture(), {})).rejects.toThrow('disposed')
+  })
+})

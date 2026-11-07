@@ -5,9 +5,9 @@ import type { ElementNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/ui/menu-types'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
-import { elementRegistry } from '@/core/element-registry'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { getEditorElements } from '@/designer/services/editor-resources'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../../ui/icon.vue'
@@ -111,7 +111,7 @@ function onQuickOpacityInput(value: number | number[]): void {
 }
 
 function definitionIcon(type: string): string {
-  return elementRegistry.get(type)?.icon ?? 'dots'
+  return getEditorElements(store).get(type)?.icon ?? 'dots'
 }
 
 function rowClasses(node: ElementNode): string[] {

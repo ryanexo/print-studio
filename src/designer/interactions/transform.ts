@@ -10,7 +10,8 @@ import type { EditorStore } from '@/designer/stores/editor-store'
 import { normalizeDegrees } from '@/core/geometry'
 import { startPointerDrag } from '@/core/pointer-drag'
 import { round } from '@/core/units'
-import { contentMmFromClient } from '@/designer/services/stage-service'
+import { getEditorElements } from '@/designer/services/editor-resources'
+import { getStageService } from '@/designer/services/stage-service'
 
 import { createGeometryUpdater } from './geometry-update'
 import { createResizeStrategy } from './resize-strategies'
@@ -18,10 +19,12 @@ import { snapThresholdMm } from './snap'
 
 function pagePointFromEvent(
   session: DragSession,
+  store: EditorStore,
   layoutOffset: Point,
   zoom: number,
 ): Point {
   return pagePointFromClient(
+    store,
     session.event.clientX,
     session.event.clientY,
     layoutOffset,
@@ -30,12 +33,17 @@ function pagePointFromEvent(
 }
 
 function pagePointFromClient(
+  store: EditorStore,
   clientX: number,
   clientY: number,
   layoutOffset: Point,
   zoom: number,
 ): Point {
-  const content = contentMmFromClient(clientX, clientY, zoom)
+  const content = getStageService(store).contentMmFromClient(
+    clientX,
+    clientY,
+    zoom,
+  )
   return { x: content.x - layoutOffset.x, y: content.y - layoutOffset.y }
 }
 
@@ -54,6 +62,7 @@ export function beginResizeDrag(
   const zoom = store.view.zoom
   const layoutOffset = { x: layout.x, y: layout.y }
   const resize = createResizeStrategy(nodes, {
+    elements: getEditorElements(store),
     excludeIds: new Set(store.selection.ids),
     handle,
     keepRatio: event.shiftKey,
@@ -80,7 +89,7 @@ export function beginResizeDrag(
       }
     },
     onMove(session) {
-      const mouse = pagePointFromEvent(session, layoutOffset, zoom)
+      const mouse = pagePointFromEvent(session, store, layoutOffset, zoom)
       const result = resize(mouse, session.startPoint)
       const corrections = updateGeometry(result.patches)
       const corrected = corrections.some((entry) =>
@@ -95,6 +104,7 @@ export function beginResizeDrag(
     pointerId: event.pointerId,
     startClient: { x: event.clientX, y: event.clientY },
     startPoint: pagePointFromClient(
+      store,
       event.clientX,
       event.clientY,
       layoutOffset,
@@ -126,6 +136,7 @@ export function beginRotateDrag(
   const layoutOffset = { x: layout.x, y: layout.y }
   const zoom = store.view.zoom
   const startMouse = pagePointFromClient(
+    store,
     event.clientX,
     event.clientY,
     layoutOffset,
@@ -149,7 +160,7 @@ export function beginRotateDrag(
       }
     },
     onMove(session) {
-      const mouse = pagePointFromEvent(session, layoutOffset, zoom)
+      const mouse = pagePointFromEvent(session, store, layoutOffset, zoom)
       const angle = Math.atan2(mouse.y - center.y, mouse.x - center.x)
       let degrees = startRotation + ((angle - startAngle) * 180) / Math.PI
       if (event.shiftKey) {

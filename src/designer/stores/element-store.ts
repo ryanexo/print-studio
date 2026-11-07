@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
+import type { ElementRegistry } from '@/core/element-registry'
 import type { NodeGeometry } from '@/core/geometry'
 import type { ElementLayoutPatch, ElementNode, PageNode } from '@/core/types'
 
@@ -13,6 +14,7 @@ import {
   findElementContainer,
   iterateElementContainers,
 } from '@/core/document-model'
+import { elementRegistry } from '@/core/element-registry'
 import { constrainElementSize } from '@/core/element-transform'
 import { pruneFollowBlocks } from '@/core/follow-block'
 import { rotatedAabb, translateNodePatch, unionRects } from '@/core/geometry'
@@ -33,6 +35,7 @@ import type { createUiStore } from './ui-store'
 
 export function createElementStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
+  elements?: ElementRegistry
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
   layout: Pick<ReturnType<typeof createLayoutStore>, 'apply'>
   scope: Pick<ReturnType<typeof createScopeStore>, 'active'>
@@ -42,6 +45,7 @@ export function createElementStore(deps: {
   >
   ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
 }) {
+  const elements = deps.elements ?? elementRegistry
   return defineStore('editor-element', ({ action }) => {
     const { data: document } = toRefs(deps.document)
     const { active: targetContainer } = toRefs(deps.scope)
@@ -59,7 +63,10 @@ export function createElementStore(deps: {
     const draftPageId = ref('')
 
     function setDraft(node: ElementNode, pageId: string): void {
-      Object.assign(node, constrainElementSize(node, { width: node.width }))
+      Object.assign(
+        node,
+        constrainElementSize(node, { width: node.width }, elements),
+      )
       draftElement.value = node
       draftPageId.value = pageId
     }
@@ -68,7 +75,7 @@ export function createElementStore(deps: {
       if (draftElement.value) {
         Object.assign(
           draftElement.value,
-          constrainElementSize(draftElement.value, patch),
+          constrainElementSize(draftElement.value, patch, elements),
         )
       }
     }
@@ -117,7 +124,7 @@ export function createElementStore(deps: {
         if (!page) {
           return null
         }
-        const node = createElement(type, overrides)
+        const node = createElement(type, overrides, elements)
         page.elements.push(node)
         pushHistory()
         return node
@@ -149,9 +156,12 @@ export function createElementStore(deps: {
       if (!found || found.node.locked) {
         return false
       }
-      Object.assign(found.node, constrainElementSize(found.node, patch))
+      Object.assign(
+        found.node,
+        constrainElementSize(found.node, patch, elements),
+      )
       if ('props' in patch) {
-        applyMeasureSize(found.node)
+        applyMeasureSize(found.node, elements.get(found.node.type))
       }
       return true
     }
@@ -222,7 +232,7 @@ export function createElementStore(deps: {
           return
         }
         found.node.props = { ...found.node.props, ...patch }
-        applyMeasureSize(found.node)
+        applyMeasureSize(found.node, elements.get(found.node.type))
         deps.layout.apply()
         if (!options.transient) {
           pushHistory()

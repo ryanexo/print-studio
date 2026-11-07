@@ -262,12 +262,23 @@ export function defineElement(
   return definition
 }
 
+/** 解析上下文绑定的元素注册表；未绑定时回退全局单例 */
+export function resolveElementRegistry(context?: {
+  elements?: ElementRegistry
+}): ElementRegistry {
+  return context?.elements ?? elementRegistry
+}
+
 /**
  * 元素本体的命中测试（页面坐标 mm）：点驱动元素用其 pointBased.hitTest，
  * 其余元素退化为旋转后包围盒包含。
  */
-export function hitTestNode(node: ElementNode, point: Point): boolean {
-  const capability = elementRegistry.get(node.type)?.pointBased
+export function hitTestNode(
+  node: ElementNode,
+  point: Point,
+  elements: ElementRegistry = elementRegistry,
+): boolean {
+  const capability = elements.get(node.type)?.pointBased
   if (capability?.hitTest && Array.isArray(node.points)) {
     return capability.hitTest({ node, point, points: node.points })
   }

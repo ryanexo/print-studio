@@ -53,6 +53,7 @@ const interactive = computed(() => {
         store.view.activeTool,
         props.node.type,
         store.view.settings.previewWithData,
+        ctx.elements,
       ))
   )
 })
@@ -163,6 +164,7 @@ function onDblClick(): void {
       store.view.activeTool,
       props.node.type,
       store.view.settings.previewWithData,
+      ctx.elements,
     )
   if (
     toolAllowsEdit &&

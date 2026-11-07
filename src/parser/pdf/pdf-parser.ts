@@ -8,6 +8,7 @@ import { GState, jsPDF } from 'jspdf'
  * 因此任何元素类型旋转后都能正确输出，无需每种元素单独处理旋转。
  */
 
+import type { ElementRegistry } from '@/core/element-registry'
 import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
 
 import { elementRegistry } from '@/core/element-registry'
@@ -31,9 +32,11 @@ export interface PdfParseOptions {
 
 export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
   readonly id = 'pdf'
+
   get label(): string {
     return trans('parser.pdfParser.displayName')
   }
+  constructor(private elements: ElementRegistry = elementRegistry) {}
 
   async parse(
     document: PrintDocument,
@@ -75,7 +78,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     document: PrintDocument,
     rasterPxPerMm: number,
   ): Promise<void> {
-    const definition = elementRegistry.get(node.type)
+    const definition = this.elements.get(node.type)
     if (!definition) {
       return
     }
@@ -169,7 +172,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       if (!node.visible) {
         continue
       }
-      const definition = elementRegistry.get(node.type)
+      const definition = this.elements.get(node.type)
       if (!definition) {
         continue
       }

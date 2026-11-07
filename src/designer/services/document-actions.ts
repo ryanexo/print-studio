@@ -41,7 +41,11 @@ export function useDocumentActions(ctx: EditorContext) {
     }
   }
 
-  function saveJson(): void {
+  async function saveJson(): Promise<void> {
+    if (store.document.hasSaveHandler) {
+      await store.document.save()
+      return
+    }
     const json = JSON.stringify(store.document.data, null, 2)
     downloadText(
       `${store.document.data.name || trans('designer.documentActions.defaultFilename')}.json`,
@@ -131,7 +135,11 @@ export function useDocumentActions(ctx: EditorContext) {
       resolveInput(input),
     )
     warnOnce(warnings, trans('designer.documentActions.printAction'))
-    await printHtml(html)
+    if (ctx.output) {
+      await ctx.output.print(html)
+    } else {
+      await printHtml(html)
+    }
   }
 
   /** 预览渲染：返回 HTML 与展开告警，供预览对话框展示 */

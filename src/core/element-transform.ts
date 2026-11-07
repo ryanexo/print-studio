@@ -1,3 +1,4 @@
+import type { ElementRegistry } from './element-registry'
 import type { ElementNode } from './types'
 
 import { elementRegistry } from './element-registry'
@@ -19,8 +20,9 @@ export type TransformKey =
 export function constrainElementSize(
   node: ElementNode,
   patch: Partial<ElementNode>,
+  elements: ElementRegistry = elementRegistry,
 ): Partial<ElementNode> {
-  const ratio = elementRegistry.get(node.type)?.aspectRatio
+  const ratio = elements.get(node.type)?.aspectRatio
   if (!ratio || ratio <= 0) {
     return patch
   }

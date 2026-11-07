@@ -4,9 +4,29 @@
  * 会话越过阈值真正开始拖动时广播 drag:start，结束时广播 drag:end（事件总线见 events.ts）。
  */
 
+import type { DesignerEventMap, TypedEventBus } from './events'
 import type { Point } from './geometry'
 
 import { getEventBus } from './events'
+
+const scopes = new WeakMap<
+  Element,
+  { events: TypedEventBus<DesignerEventMap>; handles: Set<PointerDragHandle> }
+>()
+
+export function registerDragScope(
+  root: Element,
+  events: TypedEventBus<DesignerEventMap>,
+): () => void {
+  const scope = { events, handles: new Set<PointerDragHandle>() }
+  scopes.set(root, scope)
+  return () => {
+    for (const handle of scope.handles) {
+      handle.cancel()
+    }
+    scopes.delete(root)
+  }
+}
 
 export interface DragSession {
   /** 原始 PointerEvent */
@@ -49,7 +69,13 @@ export function startPointerDrag(
   let ended = false
   const tag = options.tag ?? 'unknown'
   const thresholdOrigin = options.startClient ?? startPoint
-  const bus = getEventBus()
+  let ancestor: Element | null = target
+  let scope: ReturnType<typeof scopes.get>
+  while (ancestor && !scope) {
+    scope = scopes.get(ancestor)
+    ancestor = ancestor.parentElement
+  }
+  const bus = scope?.events ?? getEventBus()
 
   try {
     ;(target as HTMLElement).setPointerCapture?.(pointerId)
@@ -89,6 +115,7 @@ export function startPointerDrag(
     }
 
     ended = true
+    scope?.handles.delete(handle)
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
     window.removeEventListener('pointercancel', onCancel)
@@ -131,5 +158,7 @@ export function startPointerDrag(
     window.addEventListener('blur', cancel)
   }
 
-  return Object.assign(() => finish(), { cancel })
+  const handle: PointerDragHandle = Object.assign(() => finish(), { cancel })
+  scope?.handles.add(handle)
+  return handle
 }

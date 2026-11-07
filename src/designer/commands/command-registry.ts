@@ -109,6 +109,31 @@ export class CommandRegistry {
     this.touch()
   }
 
+  /** 安装一组命令，卸载时只恢复仍由本次安装持有的定义 */
+  registerScoped(definitions: CommandDefinition[]): () => void {
+    const previous = new Map(
+      definitions.map((command) => {
+        return [command.id, this.get(command.id)]
+      }),
+    )
+    this.registerAll(definitions)
+
+    return () => {
+      for (const command of definitions) {
+        if (this.get(command.id) !== command) {
+          continue
+        }
+
+        const original = previous.get(command.id)
+        if (original) {
+          this.register(original)
+        } else {
+          this.unregister(command.id)
+        }
+      }
+    }
+  }
+
   /** 注销命令（插件 dispose 时使用），返回是否确实存在过 */
   unregister(id: string): boolean {
     const removed = this.commands.delete(id)

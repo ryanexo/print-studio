@@ -1,3 +1,4 @@
+import type { ElementRegistry } from '@/core/element-registry'
 import type { PrintDocument } from '@/core/types'
 
 import { iterateElementContainers } from '@/core/document-model'
@@ -32,6 +33,7 @@ const variableManifest = builtinDocumentVariables.map((definition) => {
 export function getWorkerCapabilities(
   document: PrintDocument,
   expand: boolean,
+  elements: ElementRegistry = elementRegistry,
 ): { expand: boolean; html: boolean } {
   const variables = documentVariableRegistry.list()
   if (
@@ -47,12 +49,11 @@ export function getWorkerCapabilities(
   let html = true
   for (const page of iterateElementContainers(document)) {
     for (const node of page.elements) {
-      const definition = elementRegistry.get(node.type)
+      const definition = elements.get(node.type)
       const manifest = elementManifest.get(node.type)
       if (
         !definition ||
         !manifest ||
-        definition !== manifest.definition ||
         definition.measureSize !== manifest.measureSize ||
         definition.paginate !== manifest.paginate ||
         definition.resolveBindings !== manifest.resolveBindings ||

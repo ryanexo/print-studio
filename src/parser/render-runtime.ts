@@ -1,13 +1,18 @@
+import type { ElementRegistry } from '@/core/element-registry'
 import type { RuntimeConfig } from '@/core/runtime-config'
 import type { PrintDocument } from '@/core/types'
 
+import { elementRegistry } from '@/core/element-registry'
 import { createRuntimeConfig } from '@/core/runtime-config'
 import { trans } from '@/locales/runtime'
 
 import type { HtmlParseOptions } from './html/html-parser'
 import type { PdfParseOptions } from './pdf/pdf-parser'
+import type { DocumentParser, ParserRegistry } from './types'
 import type { RenderWorkerFactory } from './worker-client'
 
+import { HtmlParser } from './html/html-parser'
+import { PdfParser } from './pdf/pdf-parser'
 import { prepareDocument } from './prepare-document'
 import { builtinHtmlParser, builtinPdfParser, parserRegistry } from './registry'
 import { getWorkerCapabilities } from './worker-capabilities'
@@ -26,12 +31,36 @@ export interface RenderExecution {
 export interface RenderRuntimeOptions {
   config?: () => RuntimeConfig['rendering']
   createWorker?: RenderWorkerFactory
+  elements?: ElementRegistry
+  parsers?: ParserRegistry
   snapshot?: <Value>(value: Value) => Value
 }
 
+/** 判定解析器是否为内置实现：仅内置实现可分发到 worker / hybrid 后端 */
+function isBuiltinParser(
+  format: 'html' | 'pdf',
+  parser: DocumentParser<
+    Blob | string,
+    HtmlParseOptions | PdfParseOptions | undefined
+  >,
+): boolean {
+  return (
+    parser === (format === 'html' ? builtinHtmlParser : builtinPdfParser) ||
+    (format === 'html' &&
+      parser instanceof HtmlParser &&
+      parser.parse === HtmlParser.prototype.parse) ||
+    (format === 'pdf' &&
+      parser instanceof PdfParser &&
+      parser.parse === PdfParser.prototype.parse)
+  )
+}
+
 export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
+  const elements = options.elements ?? elementRegistry
+  const parsers = options.parsers ?? parserRegistry
   const worker = new RenderWorkerClient(options.createWorker)
   const snapshot = options.snapshot ?? structuredClone
+  let generation = 0
 
   function resolveExecutionPlan(
     format: 'html' | 'pdf',
@@ -52,7 +81,7 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
       return { backend: 'main', reason: 'custom-parser' }
     }
 
-    const capabilities = getWorkerCapabilities(document, hasInput)
+    const capabilities = getWorkerCapabilities(document, hasInput, elements)
     if (!capabilities.expand) {
       return { backend: 'main', reason: 'element-capability' }
     }
@@ -69,12 +98,11 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     parseOptions: HtmlParseOptions | PdfParseOptions | undefined,
     execution: RenderExecutionOptions,
   ) {
+    const startedGeneration = generation
     execution.signal?.throwIfAborted()
     const started = performance.now()
     const config = options.config?.() ?? createRuntimeConfig().rendering
-    const parser = parserRegistry.get<Blob | string, typeof parseOptions>(
-      format,
-    )
+    const parser = parsers.get<Blob | string, typeof parseOptions>(format)
     if (!parser) {
       const key =
         format === 'html'
@@ -89,7 +117,7 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
         document,
         input !== undefined,
         config,
-        parser === (format === 'html' ? builtinHtmlParser : builtinPdfParser),
+        isBuiltinParser(format, parser),
       ),
       durationMs: 0,
     }
@@ -124,13 +152,16 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     }
 
     if (output === undefined) {
-      prepared ??= prepareDocument(document, input)
+      prepared ??= prepareDocument(document, input, elements)
       execution.signal?.throwIfAborted()
       output = await parser.parse(prepared.document, parseOptions)
       warnings = prepared.warnings
     }
 
     execution.signal?.throwIfAborted()
+    if (generation !== startedGeneration) {
+      throw new DOMException('Render runtime was disposed', 'AbortError')
+    }
     resultExecution.durationMs = performance.now() - started
     return { execution: resultExecution, output, warnings }
   }
@@ -183,7 +214,12 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     }
   }
 
-  return { dispose: () => worker.dispose(), html, pdf }
+  function dispose(): void {
+    generation += 1
+    worker.dispose()
+  }
+
+  return { dispose, html, pdf }
 }
 
 export type RenderRuntime = ReturnType<typeof createRenderRuntime>

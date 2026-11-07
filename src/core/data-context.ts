@@ -11,9 +11,10 @@ import { trans } from '@/locales/runtime'
  * 纯函数，不依赖 Vue / DOM；展开与渲染管线（document-expand、解析器）共用。
  */
 
+import type { ElementRegistry } from './element-registry'
 import type { ElementNode } from './types'
 
-import { elementRegistry } from './element-registry'
+import { resolveElementRegistry } from './element-registry'
 /** 循环上下文帧：区块展开时注入当前数组元素 */
 export interface LoopFrame {
   /** 绑定的数组路径（如 'items'），便于诊断 */
@@ -24,6 +25,7 @@ export interface LoopFrame {
 
 export interface DataContext {
   deferExpression?: (path: string, raw: string) => string | undefined
+  elements?: ElementRegistry
   /** 循环帧栈，索引大者为内层 */
   loops: LoopFrame[]
   /** 打印输入根数据（renderPrintTemplate 的 input） */
@@ -460,7 +462,8 @@ function resolveElementNodeInner(
   context: DataContext,
   warnings: WarningCollector,
 ): ElementNode {
-  const resolved = elementRegistry.get(node.type)?.resolveBindings?.({
+  const registry = resolveElementRegistry(context)
+  const resolved = registry.get(node.type)?.resolveBindings?.({
     context,
     node,
     warnings,
@@ -479,7 +482,7 @@ function resolveElementNodeInner(
   // 绑定求值会改变内容量（如表格行由数据源生成），
   // 声明 measureSize 的元素在此按解析后的内容修正节点尺寸，
   // 保证渲染盒与真实内容一致（单页放得下时不被定界框裁剪）
-  const size = elementRegistry
+  const size = registry
     .get(node.type)
     ?.measureSize?.({ node: resolvedNode, props: resolvedNode.props })
   if (!size) {

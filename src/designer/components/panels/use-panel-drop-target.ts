@@ -2,7 +2,7 @@ import { ref } from 'vue'
 
 import type { PanelDropTarget } from '@/designer/stores/types'
 
-interface DropPreview {
+export interface DropPreview {
   height: number
   insertion: boolean
   left: number

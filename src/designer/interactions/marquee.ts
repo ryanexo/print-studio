@@ -15,7 +15,7 @@ import {
 } from '@/core/geometry'
 import { startPointerDrag } from '@/core/pointer-drag'
 import { clamp } from '@/core/units'
-import { contentMmFromClient } from '@/designer/services/stage-service'
+import { getStageService } from '@/designer/services/stage-service'
 
 export function beginMarqueeDrag(
   store: EditorStore,
@@ -34,7 +34,11 @@ export function beginMarqueeDrag(
   }
   const layoutOffset = { x: layout.x, y: layout.y }
   const zoom = store.view.zoom
-  const start = contentMmFromClient(event.clientX, event.clientY, zoom)
+  const start = getStageService(store).contentMmFromClient(
+    event.clientX,
+    event.clientY,
+    zoom,
+  )
   const startPoint = {
     x: clamp(start.x - layoutOffset.x, 0, page.width),
     y: clamp(start.y - layoutOffset.y, 0, page.height),
@@ -55,7 +59,7 @@ export function beginMarqueeDrag(
       store.scope.activate(page.id)
     },
     onMove(session: DragSession) {
-      const current = contentMmFromClient(
+      const current = getStageService(store).contentMmFromClient(
         session.event.clientX,
         session.event.clientY,
         zoom,

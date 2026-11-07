@@ -1,4 +1,4 @@
-import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
+import type { ElementRegistry } from '@/core/element-registry'
 /**
  * HTML 解析器：把打印文档转换为可直接用于 window.print() 的完整 HTML。
  *
@@ -6,6 +6,7 @@ import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
  * 内部内容由元素定义的 toHtml 提供；尺寸全部使用 mm / pt 物理单位，
  * 浏览器打印引擎会按真实尺寸输出。
  */
+import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
 
 import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
@@ -22,9 +23,11 @@ export interface HtmlParseOptions {
 
 export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
   readonly id = 'html'
+
   get label(): string {
     return trans('parser.htmlParser.displayName')
   }
+  constructor(private elements: ElementRegistry = elementRegistry) {}
 
   async parse(
     document: PrintDocument,
@@ -74,7 +77,7 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     page: PageNode,
     document: PrintDocument,
   ): string {
-    const definition = elementRegistry.get(node.type)
+    const definition = this.elements.get(node.type)
     if (!definition || !node.visible) {
       return ''
     }

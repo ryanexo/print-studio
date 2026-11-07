@@ -12,6 +12,7 @@
 import type {
   ElementDefinition,
   ElementPaginateContext,
+  ElementRegistry,
 } from './element-registry'
 import type { PageLayout } from './page-layout'
 import type { RepeatLayoutCursor } from './repeat-layout'
@@ -28,7 +29,7 @@ import {
   resolvePageTemplates,
 } from './document-model'
 import { createDocumentBindingSession } from './document-variable-resolver'
-import { elementRegistry } from './element-registry'
+import { elementRegistry, resolveElementRegistry } from './element-registry'
 import { expandFlowPage } from './flow-expand'
 import { validateFollowBlocks } from './follow-block'
 import { unionRects } from './geometry'
@@ -43,11 +44,13 @@ export interface ExpandResult {
 export function expandDocument(
   template: PrintDocument,
   input: Record<string, unknown>,
+  elements: ElementRegistry = elementRegistry,
 ): ExpandResult {
   validateFollowBlocks(template)
   const warnings = new WarningCollector()
   const bindings = createDocumentBindingSession(input)
   const context = bindings.context
+  context.elements = elements
   const groups = template.repeatGroups ?? []
   const pages: PageNode[] = []
   for (const page of template.pages) {
@@ -133,7 +136,13 @@ function expandPage(
       getPage,
     )
   }
-  paginateStaticElements(drafts, staticElements, getPage, warnings)
+  paginateStaticElements(
+    drafts,
+    staticElements,
+    getPage,
+    warnings,
+    resolveElementRegistry(context),
+  )
 
   return drafts.map((draft, index) => {
     return {
@@ -153,11 +162,12 @@ function paginateStaticElements(
   staticElements: ElementNode[],
   getPage: (draftIndex: number) => PageLayout,
   warnings: WarningCollector,
+  elements: ElementRegistry,
 ): void {
   const carryStatics: ElementNode[] = []
   const continuationChunks: ElementNode[] = []
   for (const node of staticElements) {
-    const paginate = elementRegistry.get(node.type)?.paginate
+    const paginate = elements.get(node.type)?.paginate
     if (!paginate) {
       carryStatics.push(node)
       continue

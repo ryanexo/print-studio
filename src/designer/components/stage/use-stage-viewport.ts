@@ -1,17 +1,13 @@
 import type { Ref } from 'vue'
 
+import { useResizeObserver } from '@vueuse/core'
 import { nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 
 import type { PageNode } from '@/core/types'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { clamp, PX_PER_MM } from '@/core/units'
-import {
-  contentMmFromClient,
-  registerStageController,
-  registerStageElements,
-  scrollToContentPoint,
-} from '@/designer/services/stage-service'
+import { getStageService } from '@/designer/services/stage-service'
 import { STAGE_PADDING_MM } from '@/designer/stores/types'
 
 const RULER_THICKNESS = 20
@@ -25,6 +21,15 @@ export function useStageViewport(options: {
 }) {
   const { bannerHeight, contentEl, isTemplateEditing, scrollEl, store } =
     options
+
+  useResizeObserver(scrollEl, () => {
+    if (scrollEl.value) {
+      store.view.setViewportSize({
+        height: scrollEl.value.clientHeight,
+        width: scrollEl.value.clientWidth,
+      })
+    }
+  })
 
   function rulerPadding(): number {
     return store.view.settings.showRulers ? RULER_THICKNESS : 0
@@ -66,7 +71,14 @@ export function useStageViewport(options: {
       8,
     )
     store.view.setZoom(zoom)
-    void nextTick(() => scrollToContentPoint(point, viewportX, viewportY, zoom))
+    void nextTick(() =>
+      getStageService(store).scrollToContentPoint(
+        point,
+        viewportX,
+        viewportY,
+        zoom,
+      ),
+    )
   }
 
   function fitToViewport(): void {
@@ -134,7 +146,11 @@ export function useStageViewport(options: {
 
   function onStagePointerMove(event: PointerEvent): void {
     store.view.setCursorContent(
-      contentMmFromClient(event.clientX, event.clientY, store.view.zoom),
+      getStageService(store).contentMmFromClient(
+        event.clientX,
+        event.clientY,
+        store.view.zoom,
+      ),
     )
   }
 
@@ -150,8 +166,11 @@ export function useStageViewport(options: {
   )
 
   onMounted(() => {
-    registerStageElements(scrollEl.value, contentEl.value)
-    registerStageController({
+    getStageService(store).registerStageElements(
+      scrollEl.value,
+      contentEl.value,
+    )
+    getStageService(store).registerStageController({
       centerPages,
       fitToViewport,
       scrollToPage,
@@ -166,8 +185,8 @@ export function useStageViewport(options: {
     }
   })
   onBeforeUnmount(() => {
-    registerStageElements(null, null)
-    registerStageController(null)
+    getStageService(store).registerStageElements(null, null)
+    getStageService(store).registerStageController(null)
   })
 
   return { onScroll, onStagePointerMove, onWheel }

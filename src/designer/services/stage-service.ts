@@ -15,19 +15,73 @@ import type { PageNode } from '@/core/types'
 
 import { PX_PER_MM } from '@/core/units'
 
-const scrollElRef = shallowRef<HTMLElement | null>(null)
-const contentElRef = shallowRef<HTMLElement | null>(null)
+export function createStageService() {
+  const scrollElRef = shallowRef<HTMLElement | null>(null)
+  const contentElRef = shallowRef<HTMLElement | null>(null)
+  const controllerRef = shallowRef<null | StageController>(null)
 
-export function registerStageElements(
-  scrollEl: HTMLElement | null,
-  contentEl: HTMLElement | null,
-): void {
-  scrollElRef.value = scrollEl
-  contentElRef.value = contentEl
-}
+  function registerStageElements(
+    scrollEl: HTMLElement | null,
+    contentEl: HTMLElement | null,
+  ): void {
+    scrollElRef.value = scrollEl
+    contentElRef.value = contentEl
+  }
 
-export function getScrollElement(): HTMLElement | null {
-  return scrollElRef.value
+  function getScrollElement(): HTMLElement | null {
+    return scrollElRef.value
+  }
+
+  function registerStageController(controller: null | StageController): void {
+    controllerRef.value = controller
+  }
+
+  function getStageController(): null | StageController {
+    return controllerRef.value
+  }
+
+  /** 屏幕坐标 → 内容空间毫米（内容空间原点 = 内容容器左上角） */
+  function contentMmFromClient(
+    clientX: number,
+    clientY: number,
+    zoom: number,
+  ): Point {
+    const contentEl = contentElRef.value
+    if (!contentEl) {
+      return { x: 0, y: 0 }
+    }
+    const rect = contentEl.getBoundingClientRect()
+    const scale = PX_PER_MM * zoom
+    return {
+      x: (clientX - rect.left) / scale,
+      y: (clientY - rect.top) / scale,
+    }
+  }
+
+  /** 把内容空间中的某个毫米点滚动到视口内的指定屏幕位置 */
+  function scrollToContentPoint(
+    pointMm: Point,
+    viewportX: number,
+    viewportY: number,
+    zoom: number,
+  ): void {
+    const scrollEl = scrollElRef.value
+    if (!scrollEl) {
+      return
+    }
+    const scale = PX_PER_MM * zoom
+    scrollEl.scrollLeft = pointMm.x * scale - viewportX
+    scrollEl.scrollTop = pointMm.y * scale - viewportY
+  }
+
+  return {
+    contentMmFromClient,
+    getScrollElement,
+    getStageController,
+    registerStageController,
+    registerStageElements,
+    scrollToContentPoint,
+  }
 }
 
 /** 舞台能力接口：由实际渲染舞台的组件（默认 canvas-stage）注册 */
@@ -42,48 +96,28 @@ export interface StageController {
   zoomReset(): void
 }
 
-const controllerRef = shallowRef<null | StageController>(null)
+const services = new WeakMap<object, ReturnType<typeof createStageService>>()
+const defaultService = createStageService()
 
-export function registerStageController(
-  controller: null | StageController,
-): void {
-  controllerRef.value = controller
-}
-
-export function getStageController(): null | StageController {
-  return controllerRef.value
-}
-
-/** 屏幕坐标 → 内容空间毫米（内容空间原点 = 内容容器左上角） */
-export function contentMmFromClient(
-  clientX: number,
-  clientY: number,
-  zoom: number,
-): Point {
-  const contentEl = contentElRef.value
-  if (!contentEl) {
-    return { x: 0, y: 0 }
+export function getStageService(
+  owner?: object,
+): ReturnType<typeof createStageService> {
+  if (!owner) {
+    return defaultService
   }
-  const rect = contentEl.getBoundingClientRect()
-  const scale = PX_PER_MM * zoom
-  return {
-    x: (clientX - rect.left) / scale,
-    y: (clientY - rect.top) / scale,
-  }
+  const service = services.get(owner)
+  return service ?? defaultService
 }
 
-/** 把内容空间中的某个毫米点滚动到视口内的指定屏幕位置 */
-export function scrollToContentPoint(
-  pointMm: Point,
-  viewportX: number,
-  viewportY: number,
-  zoom: number,
-): void {
-  const scrollEl = scrollElRef.value
-  if (!scrollEl) {
-    return
-  }
-  const scale = PX_PER_MM * zoom
-  scrollEl.scrollLeft = pointMm.x * scale - viewportX
-  scrollEl.scrollTop = pointMm.y * scale - viewportY
+export function bindStageService(owner: object): void {
+  services.set(owner, createStageService())
 }
+
+export const {
+  contentMmFromClient,
+  getScrollElement,
+  getStageController,
+  registerStageController,
+  registerStageElements,
+  scrollToContentPoint,
+} = defaultService

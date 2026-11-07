@@ -19,6 +19,7 @@ import type { PageLayoutMode } from './types'
 import { PAGE_GAP_MM, STAGE_MARGIN_MM } from './types'
 
 export function createViewStore(deps: {
+  persistPreferences?: boolean
   scope: Pick<
     ReturnType<typeof createScopeStore>,
     'layoutMode' | 'pageGap' | 'pages'
@@ -95,7 +96,10 @@ export function createViewStore(deps: {
 
     function loadCanvasBackground(): CanvasBackgroundPreference {
       try {
-        const raw = localStorage.getItem(CANVAS_BG_KEY)
+        const raw =
+          deps.persistPreferences === false
+            ? null
+            : localStorage.getItem(CANVAS_BG_KEY)
         if (raw) {
           const data = JSON.parse(raw) as Partial<CanvasBackgroundPreference>
           const color =
@@ -142,6 +146,9 @@ export function createViewStore(deps: {
             ? (customColor ?? canvasPreference.value.customColor)
             : canvasPreference.value.customColor,
         preset,
+      }
+      if (deps.persistPreferences === false) {
+        return
       }
       try {
         localStorage.setItem(

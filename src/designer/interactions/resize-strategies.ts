@@ -1,3 +1,4 @@
+import type { ElementRegistry } from '@/core/element-registry'
 import type { HandleId, Point, Rect } from '@/core/geometry'
 import type { ElementNode, PageNode } from '@/core/types'
 
@@ -17,6 +18,7 @@ import type { SnapOptions } from './snap'
 import { computeEdgeSnap } from './snap'
 
 interface ResizeOptions {
+  elements?: ElementRegistry
   excludeIds: Set<string>
   handle: HandleId
   keepRatio: boolean
@@ -34,8 +36,11 @@ type ResizeStrategy = (mouse: Point, startPoint: Point) => ResizeResult
 
 const DEFAULT_MIN_SIZE = 1
 
-function minSizeOfNode(node: ElementNode): { height: number; width: number } {
-  const minimum = elementRegistry
+function minSizeOfNode(
+  node: ElementNode,
+  elements = elementRegistry,
+): { height: number; width: number } {
+  const minimum = elements
     .get(node.type)
     ?.getMinSize?.({ node, props: node.props })
 
@@ -111,8 +116,10 @@ function createSingleResizeStrategy(
   options: ResizeOptions,
 ): ResizeStrategy {
   const start = nodeGeometrySnapshot(node)
-  const minimum = minSizeOfNode(node)
-  const aspectRatio = elementRegistry.get(node.type)?.aspectRatio
+  const minimum = minSizeOfNode(node, options.elements)
+  const aspectRatio = (options.elements ?? elementRegistry).get(
+    node.type,
+  )?.aspectRatio
 
   return function resizeSingle(mouse, startPoint) {
     const next = resizeRectByHandle(
@@ -172,7 +179,7 @@ function createGroupResizeStrategy(
     x: bounds.x + ((1 - directions.u) / 2) * bounds.width,
     y: bounds.y + ((1 - directions.v) / 2) * bounds.height,
   }
-  const minimumScale = getMinimumGroupScale(nodes)
+  const minimumScale = getMinimumGroupScale(nodes, options.elements)
 
   return function resizeGroup(mouse, startPoint) {
     const next = resizeRectByHandle(
@@ -195,6 +202,7 @@ function createGroupResizeStrategy(
           patch: constrainElementSize(
             node,
             scaleNodePatch(geometry, anchor, scaleX, scaleY),
+            options.elements,
           ),
         }
       }),
@@ -203,11 +211,14 @@ function createGroupResizeStrategy(
   }
 }
 
-function getMinimumGroupScale(nodes: ElementNode[]): Point {
+function getMinimumGroupScale(
+  nodes: ElementNode[],
+  elements = elementRegistry,
+): Point {
   let scaleX = 0
   let scaleY = 0
   for (const node of nodes) {
-    const minimum = minSizeOfNode(node)
+    const minimum = minSizeOfNode(node, elements)
     scaleX = Math.max(scaleX, node.width > 0 ? minimum.width / node.width : 0)
     scaleY = Math.max(
       scaleY,

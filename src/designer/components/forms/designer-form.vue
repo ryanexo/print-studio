@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import type { ComputedRef, Slots } from 'vue'
+
+import { computed, useSlots } from 'vue'
 
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 
@@ -14,6 +16,10 @@ const props = defineProps<{
 }>()
 
 const model = defineModel<SFormValues>({ required: true })
+const slots: Slots = useSlots()
+const slotNames: ComputedRef<string[]> = computed((): string[] =>
+  Object.keys(slots),
+)
 const mergedFormProps = computed(() => {
   return { ...designerFormProps, ...props.formProps }
 })
@@ -26,7 +32,7 @@ const mergedFormProps = computed(() => {
     :schema="schema"
     :form-props="mergedFormProps"
   >
-    <template v-for="(_, name) in $slots" #[name]="slotProps">
+    <template v-for="name in slotNames" #[name]="slotProps">
       <slot :name="name" v-bind="slotProps ?? {}" />
     </template>
   </s-form>

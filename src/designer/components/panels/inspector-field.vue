@@ -33,7 +33,8 @@ const emit = defineEmits<{
 }>()
 
 const inspectorFormProps = { labelWidth: 0 }
-const store = useEditorContext().store()
+const ctx = useEditorContext()
+const store = ctx.store()
 const pickerOpen = ref(false)
 const textInput = shallowRef<HTMLInputElement | HTMLTextAreaElement>()
 const textSelection = ref<InspectorTextSelection>()
@@ -125,7 +126,12 @@ const fieldValues = computed<SFormValues>({
 })
 
 const schema = computed(() => {
-  return createInspectorSchema(props.field, commit, props.node).map((item) => {
+  return createInspectorSchema(
+    props.field,
+    commit,
+    props.node,
+    ctx.elements,
+  ).map((item) => {
     return {
       ...item,
       status: feedback.value?.error ? ('error' as const) : item.status,

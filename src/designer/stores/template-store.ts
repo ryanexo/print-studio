@@ -1,3 +1,4 @@
+import { cloneDeep } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
@@ -114,6 +115,20 @@ export function createTemplateStore(deps: {
       }
       document.value.templates.push(template)
       pushHistory()
+    }
+
+    function importTemplate(source: PageTemplate): PageTemplate {
+      const existing = getTemplate(source.id)
+      if (existing) {
+        return existing
+      }
+      const template = cloneDeep(source)
+      resolveTemplateInheritance(
+        { ...document.value, templates: [...list.value, template] },
+        template,
+      )
+      pushTemplate(template)
+      return template
     }
 
     function createTemplateAction(): PageTemplate {
@@ -448,6 +463,7 @@ export function createTemplateStore(deps: {
       exitEdit,
       get: computed(() => getTemplate),
       getByPage: computed(() => getByPage),
+      import: importTemplate,
       isContainer: computed(() => isContainer),
       list,
       remove: removeTemplate,

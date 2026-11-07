@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { useEventListener, useWindowSize } from '@vueuse/core'
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 
 import type { PanelColumn } from '@/designer/stores/types'
 
+import { PopupContainerKey } from '@/components/popup-layer/container'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { PANEL_RAIL_MIN } from '@/designer/stores/types'
@@ -12,6 +13,7 @@ import PanelColumnView from './panel-column.vue'
 import { usePanelInteractions } from './use-panel-interactions'
 
 const panel = useEditorContext().store().panel
+const popupContainer = inject(PopupContainerKey, undefined)
 const interactions = usePanelInteractions(useEditorContext().store())
 const { height: viewportHeight, width: viewportWidth } = useWindowSize()
 const presentations = computed(() => {
@@ -82,7 +84,7 @@ function closeTransient(): void {
       :width="presentation.width"
       :interactions="interactions"
     />
-    <teleport to="body">
+    <teleport :to="popupContainer?.() ?? 'body'">
       <div class="panel-dock__floating-layer">
         <panel-column-view
           v-for="column in panel.floatingColumns"

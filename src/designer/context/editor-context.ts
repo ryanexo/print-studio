@@ -14,7 +14,13 @@
 
 import type { App, InjectionKey } from 'vue'
 
-import { inject } from 'vue'
+import {
+  createPinia,
+  disposePinia,
+  getActivePinia,
+  setActivePinia,
+} from 'pinia'
+import { hasInjectionContext, inject } from 'vue'
 
 import type { ErrorRuntime } from '@/components/error-fallback/core'
 import type { DesignerEventMap, TypedEventBus } from '@/core/events'
@@ -22,19 +28,29 @@ import type { Rect } from '@/core/geometry'
 import type { RuntimeConfigOptions } from '@/core/runtime-config'
 import type { ElementNode } from '@/core/types'
 import type { ZIndexService } from '@/core/z-index'
+import type { DocumentStoreOptions } from '@/designer/stores/document-store'
 import type { EditorStore } from '@/designer/stores/editor-store'
+import type { RegistryOptions } from '@/runtime/registries'
 
 import { installBrowserErrors } from '@/components/error-fallback/browser'
+import { createErrorRuntime } from '@/components/error-fallback/core'
 import { installVueErrors } from '@/components/error-fallback/vue'
 import { ZIndexKey } from '@/composables/use-z-index'
 import { elementRegistry } from '@/core/element-registry'
-import { getEventBus } from '@/core/events'
+import { TypedEventBus as EventBus, getEventBus } from '@/core/events'
 import { CommandRegistry } from '@/designer/commands/command-registry'
 import { installBuiltinPlugins } from '@/designer/plugins/builtins'
 import { getErrorRuntime } from '@/designer/plugins/error-handling'
 import { PluginManager } from '@/designer/plugins/plugin-manager'
-import { useEditorStore } from '@/designer/stores/editor-store'
+import { bindEditorElements } from '@/designer/services/editor-resources'
+import { bindStageService } from '@/designer/services/stage-service'
+import {
+  defineEditorStore,
+  useEditorStore,
+} from '@/designer/stores/editor-store'
 import { parserRegistry } from '@/parser'
+import { createBrowserOutput } from '@/runtime/browser-output'
+import { createRegistries } from '@/runtime/registries'
 
 export interface SelectionSnapshot {
   /** 选区联合包围盒（页面坐标系），无选中时为 null */
@@ -48,6 +64,7 @@ export interface SelectionSnapshot {
 export interface EditorContext {
   /** 命令注册表（快捷键 / 菜单 / 编程调用的统一分发层） */
   readonly commands: CommandRegistry
+  dispose?(): void
   /** 元素注册中心（复用既有单例） */
   readonly elements: typeof elementRegistry
   /** 全局错误运行时（异常兜底唯一出口；展示规则见 plugins/error-handling） */
@@ -56,10 +73,12 @@ export interface EditorContext {
   readonly events: TypedEventBus<DesignerEventMap>
   /** 当前选中集快照（响应式数据的当前值，供扩展读取） */
   getSelection(): SelectionSnapshot
+  output?: ReturnType<typeof createBrowserOutput>
   /** 解析器注册中心（复用既有单例） */
   readonly parsers: typeof parserRegistry
   /** 插件管理器（插件式扩展的安装与卸载） */
   readonly plugins: PluginManager
+  root?: () => HTMLElement | undefined
   /** 惰性获取编辑器 store（state 的唯一权威来源） */
   store(): EditorStore
   readonly zIndex: ZIndexService
@@ -67,7 +86,80 @@ export interface EditorContext {
 
 let singleton: EditorContext | null = null
 
-const EditorContextKey: InjectionKey<EditorContext> = Symbol('editor-context')
+export const EditorContextKey: InjectionKey<EditorContext> =
+  Symbol('editor-context')
+
+export function createEditorContext(
+  options: Omit<DocumentStoreOptions, 'elements' | 'parsers'> &
+    RegistryOptions &
+    RuntimeConfigOptions = {},
+): EditorContext {
+  // 创建 store 会把编辑器私有 pinia 置为活动实例：组件语境（可 inject）无现场
+  // 可恢复，置回 undefined 即可；模块语境则保存并在 finally 中恢复原现场。
+  const previousPinia = hasInjectionContext() ? undefined : getActivePinia()
+  const pinia = createPinia()
+  const events = new EventBus<DesignerEventMap>()
+  const errors = options.errors ?? createErrorRuntime()
+  const output = createBrowserOutput()
+  const registries = createRegistries(options)
+  const useStore = defineEditorStore({
+    ...options,
+    ...registries,
+    errors,
+    persistPreferences: options.persistPreferences ?? false,
+    storage: options.storage ?? false,
+  })
+  const store = useStore(pinia)
+  bindEditorElements(store, registries.elements)
+  bindStageService(store)
+  store.config.configure(options)
+  let disposed = false
+  const ctx: EditorContext = {
+    commands: new CommandRegistry(() => ctx, events),
+    dispose() {
+      if (disposed) {
+        return
+      }
+      ctx.plugins.disposeAll()
+      output.dispose()
+      events.offAll()
+      disposePinia(pinia)
+      disposed = true
+    },
+    elements: registries.elements,
+    errors,
+    events,
+    getSelection() {
+      return {
+        bounds: store.selection.bounds,
+        ids: [...store.selection.ids],
+        nodes: store.selection.nodes,
+        primary: store.selection.primary,
+      }
+    },
+    output,
+    parsers: registries.parsers,
+    plugins: new PluginManager(() => ctx),
+    store() {
+      if (disposed) {
+        throw new Error('Designer has been disposed')
+      }
+      return store
+    },
+    get zIndex() {
+      return store.zIndex
+    },
+  }
+  try {
+    installBuiltinPlugins(ctx)
+  } catch (error) {
+    ctx.dispose?.()
+    throw error
+  } finally {
+    setActivePinia(previousPinia)
+  }
+  return ctx
+}
 
 /** 取全局 context 单例（不存在则创建；插件安装见 installDesigner / installBuiltinPlugins） */
 export function getEditorContext(): EditorContext {

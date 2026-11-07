@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import type { MenuItemAction } from '@/designer/ui/menu-types'
 
+import { PopupContainerKey } from '@/components/popup-layer/container'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useZIndex } from '@/composables/use-z-index'
 import { useEditorContext } from '@/designer/context/editor-context'
@@ -11,6 +12,7 @@ import { trans } from '@/locales/runtime'
 import Icon from '../../ui/icon.vue'
 
 const store = useEditorContext().store()
+const popupContainer = inject(PopupContainerKey, undefined)
 const { isTop, zIndex } = useZIndex(() => store.ui.contextMenu.open)
 const VIEWPORT_MARGIN = 8
 const menuRef = ref<HTMLElement | null>(null)
@@ -32,6 +34,16 @@ const position = computed(() => {
   }
   return { x: Math.max(VIEWPORT_MARGIN, x), y: Math.max(VIEWPORT_MARGIN, y) }
 })
+
+function menuItemClass(item: MenuItemAction): string {
+  if (item.disabled) {
+    return 'cursor-default text-ink-dim/40'
+  }
+  if (item.danger) {
+    return 'text-danger hover:bg-danger/10'
+  }
+  return 'text-ink hover:bg-accent/20'
+}
 
 function onItemClick(item: MenuItemAction): void {
   if (item.disabled) {
@@ -63,7 +75,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <teleport to="body">
+  <teleport :to="popupContainer?.() ?? 'body'">
     <div
       v-if="store.ui.contextMenu.open"
       ref="menuRef"
@@ -80,13 +92,7 @@ onBeforeUnmount(() => {
         <button
           v-else
           class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px]"
-          :class="
-            item.disabled
-              ? 'cursor-default text-ink-dim/40'
-              : item.danger
-                ? 'text-danger hover:bg-danger/10'
-                : 'text-ink hover:bg-accent/20'
-          "
+          :class="menuItemClass(item)"
           @click="onItemClick(item)"
         >
           <icon :name="item.icon ?? 'dots'" class="h-3.5 w-3.5 shrink-0" />
