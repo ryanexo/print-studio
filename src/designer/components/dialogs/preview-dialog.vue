@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, ref, watch } from 'vue'
+import { computed, h, nextTick, ref, watch } from 'vue'
 
 import type {
   ActionProps,
@@ -32,6 +32,7 @@ const {
   refreshPreview,
   renderError,
   resetToSample,
+  resourceProgress,
   warnings,
 } = useDocumentPreview(ctx)
 const {
@@ -79,6 +80,9 @@ const statusKey = computed(() => {
     return 'designer.previewDialog.errorStatus'
   }
   if (busy.value || !ready.value) {
+    if (resourceProgress.value) {
+      return 'designer.previewDialog.loadingResourcesMessage'
+    }
     return 'designer.previewDialog.generatingHtmlMessage'
   }
   return 'designer.previewDialog.readyStatus'
@@ -105,9 +109,12 @@ function onZoomChange(event: Event): void {
   }
 }
 
-watch(loading, (value) => {
+watch(loading, async (value) => {
   if (value) {
     ready.value = false
+  } else if (!renderError.value && store.ui.activeDialog.name === 'preview') {
+    await nextTick()
+    onFrameLoad()
   }
 })
 
@@ -361,11 +368,32 @@ watch(
           :title="trans('designer.previewDialog.dialogTitle')"
           class="preview-dialog__frame"
           sandbox="allow-same-origin allow-modals"
-          @load="onFrameLoad"
         ></iframe>
         <div v-if="loading" class="preview-dialog__message" role="status">
           <icon name="loop" class="preview-dialog__spinner" />
-          {{ trans('designer.previewDialog.generatingHtmlMessage') }}
+          <span v-if="resourceProgress">
+            {{ trans('designer.previewDialog.loadingResourcesMessage') }}
+            <span v-if="resourceProgress.total > 0">
+              {{
+                trans(
+                  'designer.previewDialog.imageProgressMessage',
+                  resourceProgress,
+                )
+              }}
+            </span>
+            <progress
+              v-if="resourceProgress.total > 0"
+              class="preview-dialog__resource-progress"
+              :value="resourceProgress.loaded"
+              :max="resourceProgress.total"
+              :aria-label="
+                trans('designer.previewDialog.loadingResourcesMessage')
+              "
+            ></progress>
+          </span>
+          <span v-else>
+            {{ trans('designer.previewDialog.generatingHtmlMessage') }}
+          </span>
         </div>
         <div
           v-else-if="renderError"
@@ -701,6 +729,12 @@ watch(
   font-size: 12px;
   text-align: center;
   overflow-wrap: anywhere;
+}
+.preview-dialog__resource-progress {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  accent-color: var(--td-brand-color);
 }
 .preview-dialog__message--error {
   color: var(--td-error-color);

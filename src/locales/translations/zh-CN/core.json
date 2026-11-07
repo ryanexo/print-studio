@@ -74,7 +74,11 @@
   "elementRegistry": {
     "duplicateElementType": "元素类型 \"{elementType}\" 已注册"
   },
+  "frame": {
+    "loadTimeout": "打印资源加载超时，请检查网络后重试。"
+  },
   "image": {
+    "loadFailedHint": "图片加载失败",
     "loadFailed": "图片加载失败：{imageUrl}"
   },
   "textLayout": {
