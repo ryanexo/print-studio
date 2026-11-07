@@ -10,12 +10,12 @@
 
 ## 规则目录
 
-以下文档均为本项目开发约束，修改前必须阅读，适用于整个项目：
+Agent 开发约束集中存放于 `.agents/`，`docs/` 用于项目使用指南与 API 文档。以下文档修改前必须阅读，适用于整个项目：
 
-- [architecture.md](docs/architecture.md)：分层与依赖、状态管理、事件机制、异常处理架构。
-- [coding-rules.md](docs/coding-rules.md)：语法、命名、代码风格与类型约束。
-- [extension-guide.md](docs/extension-guide.md)：插件、命令、事件、元素、解析器及异常展示策略的扩展方式。
-- [glossary.md](docs/glossary.md)：标准术语、界面命名、代码映射及易混概念，需求描述与实现统一遵循。
+- [architecture.md](.agents/architecture.md)：分层与依赖、状态管理、事件机制、异常处理架构。
+- [coding-rules.md](.agents/coding-rules.md)：语法、命名、代码风格与类型约束。
+- [extension-guide.md](.agents/extension-guide.md)：插件、命令、事件、元素、解析器及异常展示策略的扩展方式。
+- [glossary.md](.agents/glossary.md)：标准术语、界面命名、代码映射及易混概念，需求描述与实现统一遵循。
 
 架构背景和能力说明见 [README.md](README.md)「扩展架构」章节；约束细则以以上规则文档为准。
 

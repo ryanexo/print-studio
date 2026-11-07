@@ -1,9 +1,12 @@
 node_modules
 dist
-lib
+/lib
 dist-example
 *.tgz
 *.local
 .DS_Store
 
 *.zip
+docs/lib/api/
+docs/lib/.vitepress/cache/
+docs/lib/.vitepress/dist/
