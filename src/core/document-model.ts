@@ -7,6 +7,7 @@ import { v7 as uuidv7 } from 'uuid'
 
 import { trans } from '@/locales/runtime'
 
+import type { PageLayout } from './page-layout'
 import type {
   DataSource,
   ElementNode,
@@ -22,7 +23,11 @@ import { elementRegistry } from './element-registry'
 import { constrainElementSize } from './element-transform'
 import { DesignerException } from './errors'
 import { pointsNodePatch } from './geometry'
-import { getPageContentRect, resolvePageMargins } from './page-layout'
+import {
+  getPageContentRect,
+  resolvePageLayout,
+  resolvePageMargins,
+} from './page-layout'
 
 export const DOCUMENT_VERSION = '1.0'
 
@@ -162,12 +167,14 @@ export function getTemplatePage(
 /** 新建页面模板（容器画布尺寸取参考尺寸，缺省 A4 纵向） */
 export function createTemplate(
   name?: string,
-  reference?: { height: number; width: number },
+  reference?: PageLayout,
 ): PageTemplate {
   const template: PageTemplate = {
     id: createId('template'),
     name: name ?? trans('core.documentModel.defaultTemplateName'),
-    page: createPage(reference?.width ?? 210, reference?.height ?? 297),
+    page: createPage(reference?.width ?? 210, reference?.height ?? 297, name, {
+      margins: reference?.margins,
+    }),
   }
   template.page.id = template.id
   template.page.name = template.name
@@ -315,6 +322,15 @@ export function resolveDocumentTemplate(
   return resolveTemplateInheritance(doc, template, pageNumber)
 }
 
+export function resolveDocumentPageLayout(
+  doc: PrintDocument,
+  page: PageLayout & Partial<Pick<PageNode, 'id' | 'templateId'>>,
+  pageNumber?: number,
+): PageLayout {
+  const template = resolveDocumentTemplate(doc, page, pageNumber)
+  return resolvePageLayout(template?.page ?? page)
+}
+
 /**
  * 物化页面模板：把每页引用的模板内容（元素 / 背景）合并进页面本身。
  * 输出剥离 templateId 与 templates 字段（渲染就绪文档），因此对同一文档
@@ -333,7 +349,12 @@ export function resolvePageTemplates(
     const template = resolveDocumentTemplate(doc, page, index + 1)
     const mergeable =
       template !== undefined &&
-      (template.background !== undefined || template.page.elements.length > 0)
+      (template.background !== undefined ||
+        template.page.elements.length > 0 ||
+        template.page.margins !== undefined ||
+        page.margins !== undefined ||
+        page.width !== template.page.width ||
+        page.height !== template.page.height)
     if (!template || !mergeable) {
       return page
     }
@@ -343,14 +364,12 @@ export function resolvePageTemplates(
       return resolveElement(clone)
     })
     return {
+      ...resolvePageLayout(template.page),
       background: template.background ?? page.background,
       elements: [...templateElements, ...page.elements],
       guides: page.guides,
-      height: page.height,
       id: page.id,
-      margins: page.margins ? resolvePageMargins(page.margins) : undefined,
       name: page.name,
-      width: page.width,
     }
   })
   return { ...doc, pages, templates: undefined }
@@ -640,20 +659,44 @@ export function deserializeDocument(raw: unknown): {
     })
   }
   const skippedTypes: string[] = []
+  const hasLegacyPages =
+    !Array.isArray(source.templates) || source.templates.length === 0
   const templates = deserializeTemplates(source.templates, skippedTypes)
-  const pages = source.pages.map((rawPage, pageIndex) =>
-    deserializePage(rawPage, pageIndex, skippedTypes),
-  )
-  // 页面 templateId 悬空（指向不存在的模板）时归位空白语义
-  for (const page of pages) {
-    if (
-      page.templateId &&
-      page.templateId !== NO_TEMPLATE_ID &&
-      !templates.some((template) => template.id === page.templateId)
-    ) {
-      page.templateId = undefined
-    }
+  const templateDocument: PrintDocument = {
+    name: '',
+    pages: source.pages,
+    templates,
+    version: DOCUMENT_VERSION,
   }
+  const pages = source.pages.map((rawPage, pageIndex) => {
+    const templateId = rawPage?.templateId
+    const hasMissingTemplate =
+      templateId &&
+      templateId !== NO_TEMPLATE_ID &&
+      !templates.some((template) => template.id === templateId)
+    let normalizedPage = hasMissingTemplate
+      ? { ...rawPage, templateId: undefined }
+      : rawPage
+    if (
+      hasLegacyPages &&
+      (normalizedPage?.templateId === undefined ||
+        normalizedPage.templateId === BLANK_TEMPLATE_ID)
+    ) {
+      normalizedPage = { ...normalizedPage, templateId: NO_TEMPLATE_ID }
+    }
+    const template = resolveDocumentTemplate(
+      templateDocument,
+      normalizedPage ?? {},
+      pageIndex + 1,
+    )
+    const page = template
+      ? {
+          ...normalizedPage,
+          ...resolvePageLayout(template.page),
+        }
+      : normalizedPage
+    return deserializePage(page, pageIndex, skippedTypes)
+  })
 
   return {
     document: {
@@ -752,8 +795,7 @@ function deserializeTemplates(
         evenPage.id = `${id}-even`
         evenPage.name = name
         if (!source.evenPage) {
-          evenPage.width = page.width
-          evenPage.height = page.height
+          Object.assign(evenPage, resolvePageLayout(page))
         }
       }
       templates.push({

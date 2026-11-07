@@ -7,6 +7,17 @@ import { DesignerException } from './errors'
 
 export type PageLayout = Pick<PageNode, 'height' | 'margins' | 'width'>
 
+export function resolvePageLayout(page: PageLayout): PageLayout {
+  getPageContentRect(page)
+
+  return {
+    height: page.height,
+    margins:
+      page.margins === undefined ? undefined : resolvePageMargins(page.margins),
+    width: page.width,
+  }
+}
+
 export function resolvePageMargins(margins?: PageMargins): PageMargins {
   if (margins === undefined) {
     return { bottom: 0, left: 0, right: 0, top: 0 }

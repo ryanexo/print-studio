@@ -175,7 +175,7 @@ function removePage(pageId: string): void {
             :aria-label="trans('designer.pagesPanel.applyRangeTitle')"
             @click="applyTemplateRange(row.id)"
           >
-            <icon name="swap" class="h-3.5 w-3.5" />
+            <icon name="apply-template" class="h-3.5 w-3.5" />
           </button>
           <button
             v-if="!row.builtin"
@@ -246,7 +246,7 @@ function removePage(pageId: string): void {
             :aria-label="trans('designer.pagesPanel.applyTemplateTitle')"
             @click.stop="applyTemplateToPage(row.id)"
           >
-            <icon name="swap" class="h-3.5 w-3.5" />
+            <icon name="apply-template" class="h-3.5 w-3.5" />
           </button>
           <button
             type="button"

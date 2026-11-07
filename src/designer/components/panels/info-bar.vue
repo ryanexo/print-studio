@@ -97,9 +97,10 @@ const zoomActions = computed<ActionProps[]>(() => {
       variant: 'outline',
     },
     {
-      class: 'w-14 tabular-nums text-center hover:text-ink',
+      class: 'min-w-20 tabular-nums text-center hover:text-ink',
       id: 'zoom-reset',
       onClick: resetZoom,
+      slots: { icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'zoom' })] },
       text: trans('designer.infoBar.zoomPercentage', {
         percent: Math.round(store.view.zoom * 100),
       }),
@@ -119,6 +120,7 @@ const zoomActions = computed<ActionProps[]>(() => {
       onClick: function () {
         emit('fit')
       },
+      slots: { icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'fit' })] },
       text: trans('designer.infoBar.fitToWindowButton'),
       title: trans('designer.infoBar.fitToWindowTitle'),
       variant: 'outline',
@@ -126,6 +128,7 @@ const zoomActions = computed<ActionProps[]>(() => {
     {
       id: 'zoom-actual',
       onClick: resetZoom,
+      slots: { icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'zoom' })] },
       text: trans('designer.infoBar.actualSizeButton'),
       title: trans('designer.infoBar.actualSizeTitle'),
       variant: 'outline',

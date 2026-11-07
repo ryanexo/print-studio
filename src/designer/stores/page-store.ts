@@ -3,8 +3,13 @@ import { computed, ref, toRefs } from 'vue'
 
 import type { PageNode } from '@/core/types'
 
-import { cloneElement, createId, createPage } from '@/core/document-model'
-import { getPageContentRect, resolvePageMargins } from '@/core/page-layout'
+import {
+  cloneElement,
+  createId,
+  createPage,
+  resolveDocumentPageLayout,
+} from '@/core/document-model'
+import { resolvePageLayout } from '@/core/page-layout'
 import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
@@ -51,6 +56,11 @@ export function createPageStore(deps: {
         Pick<PageNode, 'background' | 'height' | 'margins' | 'name' | 'width'>
       > = {},
     ): void {
+      const layout = resolveDocumentPageLayout(
+        document.value,
+        { height, width, ...overrides },
+        document.value.pages.length + 1,
+      )
       const page = createPage(
         width,
         height,
@@ -58,7 +68,7 @@ export function createPageStore(deps: {
           trans('designer.pageStore.numberedPageName', {
             pageNumber: document.value.pages.length + 1,
           }),
-        overrides,
+        { ...overrides, ...layout },
       )
       document.value.pages.push(page)
       activePageId.value = page.id
@@ -72,6 +82,7 @@ export function createPageStore(deps: {
       }
       const source = document.value.pages[index]
       const clone: PageNode = {
+        ...resolvePageLayout(source),
         background: source.background,
         elements: source.elements.map((node) => {
           return {
@@ -85,16 +96,11 @@ export function createPageStore(deps: {
             id: createId('guide'),
           }
         }),
-        height: source.height,
         id: createId('page'),
-        margins: source.margins
-          ? resolvePageMargins(source.margins)
-          : undefined,
         name: trans('designer.pageStore.duplicatePageName', {
           pageName: source.name,
         }),
         templateId: source.templateId,
-        width: source.width,
       }
       document.value.pages.splice(index + 1, 0, clone)
       activePageId.value = clone.id
@@ -130,11 +136,10 @@ export function createPageStore(deps: {
       if (!page) {
         return
       }
-      getPageContentRect({ ...page, ...patch })
-      Object.assign(page, patch)
-      if (page.margins !== undefined) {
-        page.margins = resolvePageMargins(page.margins)
-      }
+      const candidate = { ...page, ...patch }
+      const layout = resolveDocumentPageLayout(document.value, candidate)
+
+      Object.assign(page, candidate, layout)
       pushHistory()
     }
     return {

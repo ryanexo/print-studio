@@ -337,6 +337,7 @@ watch(
               ></iframe>
             </span>
             <span>
+              <icon name="file" class="inline-block h-3.5 w-3.5 align-middle" />
               {{
                 trans('designer.previewDialog.pageLabel', { number: index + 1 })
               }}
@@ -382,6 +383,7 @@ watch(
             }}
           </span>
           <t-button variant="outline" @click="refreshPreview">
+            <template #icon><icon name="loop" class="h-3.5 w-3.5" /></template>
             {{ trans('designer.previewDialog.refreshPreview') }}
           </t-button>
         </div>
@@ -426,9 +428,15 @@ watch(
           </designer-field>
           <div class="preview-dialog__data-actions">
             <t-button variant="outline" @click="formatInput">
+              <template #icon>
+                <icon name="sliders" class="h-3.5 w-3.5" />
+              </template>
               {{ trans('designer.previewDialog.formatJson') }}
             </t-button>
             <t-button variant="text" @click="resetToSample">
+              <template #icon>
+                <icon name="undo" class="h-3.5 w-3.5" />
+              </template>
               {{ trans('designer.previewDialog.restoreSampleButton') }}
             </t-button>
           </div>

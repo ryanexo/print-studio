@@ -9,6 +9,7 @@ import { expandDocument } from '@/core/document-expand'
 import {
   createElement,
   createPage,
+  createTemplate,
   deserializeDocument,
 } from '@/core/document-model'
 import { registerBuiltinElements } from '@/elements'
@@ -159,6 +160,116 @@ describe('table merge rules', () => {
 })
 
 describe('table pagination and headers', () => {
+  it('keeps paginated static content on repeat pages and uses final continuation page numbers', () => {
+    const props = createProps()
+    props.headerVisible = false
+    props.minRowHeightMm = 10
+    props.rows = Array.from({ length: 12 }, (_, index) => [String(index)])
+    props.pagination.positionMode = 'flow'
+    const template = createTemplate('Facing', { height: 60, width: 100 })
+    template.facingPages = true
+    template.evenPage = createPage(100, 40, 'Even', {
+      margins: { bottom: 10, left: 0, right: 0, top: 10 },
+    })
+    const page = createPage()
+    page.templateId = template.id
+    const table = createElement('table', {
+      props: { ...props },
+      width: 30,
+      x: 5,
+      y: 10,
+    })
+    const member = createElement('rect', {
+      height: 20,
+      width: 10,
+      x: 60,
+      y: 10,
+    })
+    page.elements = [table, member]
+    const result = expandDocument(
+      {
+        name: 'Combined',
+        pages: [page],
+        repeatGroups: [
+          {
+            collection: 'items',
+            columns: 1,
+            direction: 'vertical',
+            elementIds: [member.id],
+            gapX: 0,
+            gapY: 0,
+            id: 'group',
+            name: 'Group',
+            pageId: page.id,
+          },
+        ],
+        templates: [template],
+        version: '1.0',
+      },
+      { items: [{}, {}, {}] },
+    )
+    expect(result.document.pages[1].elements[0].props.rows).toBeDefined()
+    const tableNodes = result.document.pages.map((output) => output.elements[0])
+    expect(
+      [tableNodes[0], ...tableNodes.slice(2)].flatMap(
+        (node) => node.props.rows,
+      ),
+    ).toEqual(props.rows)
+    for (const output of result.document.pages) {
+      const node = output.elements[0]
+      expect(node.y + node.height).toBeLessThanOrEqual(
+        output.height - (output.margins?.bottom ?? 0) + 0.001,
+      )
+    }
+  })
+
+  it.each(['fixed', 'flow'] as const)(
+    'uses each facing output layout for %s table continuations',
+    (positionMode) => {
+      const props = createProps()
+      props.headerVisible = false
+      props.minRowHeightMm = 10
+      props.rows = Array.from({ length: 12 }, (_, index) => [String(index)])
+      props.pagination.positionMode = positionMode
+      const template = createTemplate('Facing', { height: 60, width: 100 })
+      template.facingPages = true
+      template.evenPage = createPage(100, 50, 'Even', {
+        margins: { bottom: 10, left: 0, right: 0, top: 15 },
+      })
+      const page = createPage()
+      page.templateId = template.id
+      page.elements = [
+        createElement('table', { props: { ...props }, x: 5, y: 10 }),
+      ]
+      const document = {
+        name: 'Facing',
+        pages: [page],
+        templates: [template],
+        version: '1.0',
+      }
+      const original = JSON.stringify(document)
+      const result = expandDocument(document, {})
+      expect(result.document.pages.length).toBeGreaterThan(2)
+      expect(
+        result.document.pages.flatMap(
+          (output) => output.elements[0].props.rows,
+        ),
+      ).toEqual(props.rows)
+      for (const [index, output] of result.document.pages.entries()) {
+        const node = output.elements[0]
+        expect(node.y + node.height).toBeLessThanOrEqual(
+          output.height - (output.margins?.bottom ?? 0) + 0.001,
+        )
+        if (index > 0) {
+          expect(node.y).toBe(
+            positionMode === 'flow' ? (output.margins?.top ?? 0) : 10,
+          )
+        }
+      }
+      expect(JSON.stringify(document)).toBe(original)
+    },
+  )
+
   it('preserves a fixed continuation position inside the top margin', () => {
     const props = createProps()
     props.headerVisible = false

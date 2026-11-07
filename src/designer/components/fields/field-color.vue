@@ -65,10 +65,12 @@ function setNone(): void {
         variant="outline"
         :aria-label="trans('designer.canvasColorDialog.colorLabel')"
       >
-        <span
-          class="field-color__swatch"
-          :style="{ backgroundColor: swatchValue }"
-        ></span>
+        <span class="field-color__swatch" aria-hidden="true">
+          <span
+            class="field-color__fill"
+            :style="{ backgroundColor: swatchValue }"
+          />
+        </span>
       </t-button>
     </t-color-picker>
     <t-input
@@ -93,9 +95,18 @@ function setNone(): void {
 </template>
 <style scoped>
 .field-color__swatch {
-  width: 14px;
-  height: 14px;
+  display: block;
+  width: 20px;
+  height: 20px;
+  overflow: hidden;
   border: 1px solid var(--color-edge-2);
   border-radius: var(--td-radius-small);
+  background: repeating-conic-gradient(#fff 0% 25%, #ccc 0% 50%) 0 0 / 8px 8px;
+}
+
+.field-color__fill {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 </style>

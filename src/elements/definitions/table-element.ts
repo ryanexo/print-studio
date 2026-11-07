@@ -753,17 +753,26 @@ export const tableElement = defineElement({
   normalizeProps: (props) => normalizeTableProps(props),
   order: 80,
   /** 打印跨页：按可用页高切块，块 0 留原页、其余块由文档展开生成延续页 */
-  paginate({ node, page, props }) {
+  paginate({ getPage, node, page, props }) {
     const tableProps = asTableProps(props)
-    const contentRect = getPageContentRect(page)
-    const contentBottom = contentRect.y + contentRect.height
-    const availableHeightMm = Math.max(0, contentBottom - node.y)
-    const continuationY =
-      tableProps.pagination.positionMode === 'flow' ? contentRect.y : node.y
+    const getChunkY = (chunkIndex: number): number => {
+      if (chunkIndex === 0 || tableProps.pagination.positionMode !== 'flow') {
+        return node.y
+      }
+      return getPageContentRect(getPage?.(chunkIndex) ?? page).y
+    }
+    const getAvailableHeight = (chunkIndex: number): number => {
+      const contentRect = getPageContentRect(getPage?.(chunkIndex) ?? page)
+      return Math.max(
+        0,
+        contentRect.y + contentRect.height - getChunkY(chunkIndex),
+      )
+    }
     const chunks = splitTableChunks(
       tableProps,
-      availableHeightMm,
-      Math.max(0, contentBottom - continuationY),
+      getAvailableHeight(0),
+      getAvailableHeight(1),
+      getAvailableHeight,
     )
     if (!chunks || chunks.length === 0) {
       return null
@@ -808,7 +817,7 @@ export const tableElement = defineElement({
             summaryValues ?? [],
           ),
         },
-        y: index === 0 ? node.y : continuationY,
+        y: getChunkY(index),
       }
     })
     return results

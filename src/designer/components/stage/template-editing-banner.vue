@@ -108,6 +108,7 @@ watch(
       variant="base"
       @click="store.template.exitEdit()"
     >
+      <template #icon><icon name="check" class="h-3.5 w-3.5" /></template>
       {{ trans('designer.templateBanner.doneButton') }}
     </t-button>
   </div>
@@ -131,6 +132,7 @@ watch(
       :title="trans('designer.templateBanner.resetBackgroundTitle')"
       @click="resetBackground"
     >
+      <template #icon><icon name="undo" class="h-3.5 w-3.5" /></template>
       {{ trans('designer.templateBanner.resetBackgroundLabel') }}
     </t-button>
     <t-checkbox

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, h, ref, watch } from 'vue'
 
 import type {
   ActionProps,
@@ -153,6 +153,9 @@ const footerActions = computed<ActionProps[]>(() => {
   return [
     {
       id: 'ungroup',
+      slots: {
+        icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'unlink' })],
+      },
       text: trans('designer.repeatDialog.ungroupButton'),
       theme: 'danger',
       variant: 'outline',
@@ -160,12 +163,14 @@ const footerActions = computed<ActionProps[]>(() => {
     },
     {
       id: 'cancel',
+      slots: { icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'close' })] },
       text: trans('designer.repeatDialog.cancelButton'),
       theme: 'default',
       variant: 'outline',
     },
     {
       id: 'confirm',
+      slots: { icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'check' })] },
       text: trans('designer.repeatDialog.confirmButton'),
       theme: 'primary',
       variant: 'base',

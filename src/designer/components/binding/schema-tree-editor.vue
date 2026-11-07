@@ -223,6 +223,7 @@ function addNewField(): void {
       </t-tree>
     </div>
     <t-button variant="outline" block @click="addNewField">
+      <template #icon><icon name="plus" class="h-3.5 w-3.5" /></template>
       {{ trans('designer.schemaTreeEditor.addFieldButton') }}
     </t-button>
   </div>

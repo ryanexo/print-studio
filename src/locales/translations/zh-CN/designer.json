@@ -269,6 +269,8 @@
     "leftEdge": "左"
   },
   "pageDialog": {
+    "inheritedLayoutMessage": "页面尺寸和页边距继承自模板「{templateName}」，请在模板中修改。",
+    "editTemplateButton": "修改模板设置",
     "marginTopLabel": "上页边距",
     "marginRightLabel": "右页边距",
     "marginBottomLabel": "下页边距",

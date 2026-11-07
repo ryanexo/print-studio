@@ -7,7 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 
 import { ButtonGroup } from '@/components/button-group'
-import { createElement } from '@/core/document-model'
+import {
+  BLANK_TEMPLATE_ID,
+  createElement,
+  NO_TEMPLATE_ID,
+} from '@/core/document-model'
 import { registerBuiltinElements } from '@/elements'
 
 import { installBuiltinCommands } from '../commands/builtins'
@@ -40,6 +44,7 @@ beforeEach(() => {
   setActivePinia(pinia)
   registerBuiltinElements()
   ctx.store().document.create()
+  ctx.store().template.applyToPages([ctx.store().page.activeId], NO_TEMPLATE_ID)
   ctx.store().history.reset()
   disposers.push(installBuiltinCommands(ctx))
   disposers.push(bindStoreEvents(ctx.store(), ctx.events))
@@ -98,6 +103,7 @@ describe('page margin editing', () => {
     expect(() => store.page.update(page.id, { width: 30 })).toThrow()
     expect(JSON.stringify(store.document.data)).toBe(original)
     const template = store.template.create()
+    template.page.margins = margins
     template.page.width = 30
     expect(() => store.template.applyToPages([page.id], template.id)).toThrow()
     expect(page.templateId).not.toBe(template.id)
@@ -110,6 +116,189 @@ describe('page margin editing', () => {
     expect(template.page.width).toBe(210)
     expect(page.width).toBe(210)
     expect(page.margins).toEqual(margins)
+  })
+
+  it('inherits template margins live and prevents page actions from overriding layout', () => {
+    const store = ctx.store()
+    const page = store.page.active
+    const template = store.template.create()
+    store.template.enterEdit(template.id)
+    store.scope.updatePage(template.page.id, { margins })
+    store.template.exitEdit()
+    store.template.applyToPages([page.id], template.id)
+    expect(page.margins).toEqual(margins)
+    expect(page.margins).not.toBe(template.page.margins)
+    store.page.update(page.id, {
+      height: 10,
+      margins: { ...margins, left: 1000 },
+      name: 'Renamed',
+      width: 10,
+    })
+    expect(page).toMatchObject({
+      height: 297,
+      margins,
+      name: 'Renamed',
+      width: 210,
+    })
+    store.template.enterEdit(template.id)
+    store.scope.updatePage(template.page.id, {
+      margins: { ...margins, top: 35 },
+    })
+    expect(page.margins?.top).toBe(35)
+    store.history.undo()
+    expect(store.page.active.margins).toEqual(margins)
+    store.history.redo()
+    expect(store.page.active.margins?.top).toBe(35)
+    store.document.loadJson(JSON.stringify(store.document.data))
+    expect(store.page.active.margins?.top).toBe(35)
+    store.template.detach(page.id)
+    store.page.update(page.id, { margins })
+    expect(store.page.active.margins).toEqual(margins)
+  })
+
+  it('supports default and facing template margins and independent margins after removing templates', () => {
+    const store = ctx.store()
+    const page = store.page.active
+    store.template.enterEdit(BLANK_TEMPLATE_ID)
+    store.scope.updatePage(BLANK_TEMPLATE_ID, { margins })
+    store.template.exitEdit()
+    store.template.applyToPages([page.id], BLANK_TEMPLATE_ID)
+    expect(page.margins).toEqual(margins)
+    const template = store.template.createFromPage()
+    if (!template) {
+      throw new Error('Missing template')
+    }
+    expect(template.page.margins).toEqual(margins)
+    expect(template.page.margins).not.toBe(page.margins)
+    store.template.update(template.id, { facingPages: true })
+    const templateEvenPage = template.evenPage
+    if (!templateEvenPage) {
+      throw new Error('Missing even template page')
+    }
+    expect(templateEvenPage.margins).toEqual(margins)
+    store.page.copy(page.id)
+    const evenPage = store.page.active
+    store.template.applyToPages([page.id, evenPage.id], template.id)
+    store.template.enterEdit(template.id)
+    store.scope.updatePage(templateEvenPage.id, {
+      margins: { ...margins, left: 40 },
+    })
+    expect(page.margins?.left).toBe(10)
+    expect(evenPage.margins?.left).toBe(40)
+    store.template.exitEdit()
+    store.template.applyToPages([evenPage.id], NO_TEMPLATE_ID)
+    store.page.update(evenPage.id, { margins: { ...margins, top: 60 } })
+    expect(evenPage.margins?.top).toBe(60)
+  })
+
+  it('keeps inherited fields visible and disabled, and opens the correct template settings', async () => {
+    const store = ctx.store()
+    const page = store.page.active
+    const template = store.template.create()
+    store.template.update(template.id, { facingPages: true })
+    const templateEvenPage = template.evenPage
+    if (!templateEvenPage) {
+      throw new Error('Missing even template page')
+    }
+    store.template.enterEdit(template.id)
+    store.scope.updatePage(templateEvenPage.id, {
+      margins: { ...margins, left: 40 },
+    })
+    store.template.exitEdit()
+    store.page.copy(page.id)
+    store.template.applyToPages([store.page.activeId], template.id)
+    await ctx.commands.execute('file.pageSetup')
+    const wrapper = mountDialog()
+    const form = wrapper.getComponent(DesignerForm)
+    expect(wrapper.text()).toContain(template.name)
+    const inheritance = wrapper.get('.page-dialog__inheritance')
+    expect(inheritance.classes()).toContain('designer-field')
+    expect(inheritance.get('.t-form__label--right').text()).toBe('模板')
+    expect(inheritance.get('.t-input__help').text()).toContain(template.name)
+    expect(inheritance.get('.designer-field__control button').text()).toBe(
+      '修改模板设置',
+    )
+    expect(form.props('modelValue')).toMatchObject({ marginLeft: 40 })
+    const schema = form.props('schema')
+    for (const field of [
+      'preset',
+      'width',
+      'height',
+      'marginTop',
+      'marginRight',
+      'marginBottom',
+      'marginLeft',
+    ]) {
+      expect(
+        schema.find((item) => 'field' in item && item.field === field),
+      ).toMatchObject({
+        props: { disabled: true },
+      })
+    }
+    form.vm.$emit('update:modelValue', {
+      ...form.props('modelValue'),
+      marginLeft: 999,
+    })
+    await nextTick()
+    wrapper.getComponent(ButtonGroup).vm.$emit('click', { id: 'apply' })
+    expect(store.page.active.margins?.left).toBe(40)
+    await ctx.commands.execute('file.pageSetup')
+    await nextTick()
+    const editButton = wrapper
+      .findAllComponents({ name: 'TButton' })
+      .find((button) => button.text().includes('修改模板设置'))
+    expect(editButton).toBeDefined()
+    if (!editButton) {
+      throw new Error('Missing template settings button')
+    }
+    await editButton.trigger('click')
+    await nextTick()
+    expect(store.template.editingPage?.id).toBe(templateEvenPage.id)
+    expect(store.ui.activeDialog.pageId).toBe(templateEvenPage.id)
+    expect(wrapper.find('.page-dialog__inheritance').exists()).toBe(false)
+    expect(form.props('modelValue')).toMatchObject({ marginLeft: 40 })
+    expect(
+      form
+        .props('schema')
+        .find((item) => 'field' in item && item.field === 'marginLeft'),
+    ).toMatchObject({
+      props: { disabled: false },
+    })
+    form.vm.$emit('update:modelValue', {
+      ...form.props('modelValue'),
+      marginLeft: 45,
+    })
+    await nextTick()
+    wrapper.getComponent(ButtonGroup).vm.$emit('click', { id: 'apply' })
+    expect(template.evenPage?.margins?.left).toBe(45)
+    expect(store.page.active.margins?.left).toBe(45)
+  })
+
+  it('uses the correct default template side for newly added pages', async () => {
+    const store = ctx.store()
+    const template = store.template.get(BLANK_TEMPLATE_ID)
+    if (!template) {
+      throw new Error('Missing default template')
+    }
+    store.template.update(template.id, { facingPages: true })
+    const evenPage = template.evenPage
+    if (!evenPage) {
+      throw new Error('Missing even template page')
+    }
+    store.template.enterEdit(template.id)
+    store.scope.updatePage(template.page.id, { margins })
+    store.scope.updatePage(evenPage.id, { margins: { ...margins, left: 40 } })
+    store.template.exitEdit()
+    store.ui.openDialog('page')
+    const wrapper = mountDialog()
+    expect(
+      wrapper.getComponent(DesignerForm).props('modelValue'),
+    ).toMatchObject({
+      marginLeft: 40,
+    })
+    wrapper.getComponent(ButtonGroup).vm.$emit('click', { id: 'apply' })
+    await nextTick()
+    expect(store.page.active.margins?.left).toBe(40)
   })
 
   it('saves the page dialog through actions, emits events and keeps invalid forms open', async () => {

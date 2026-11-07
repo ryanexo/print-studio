@@ -46,10 +46,19 @@ const MENU_GROUP_ORDER: CommandGroup[] = [
   'data',
   'export',
 ]
+const MENU_GROUP_ICONS: Record<CommandGroup, string> = {
+  data: 'database',
+  edit: 'rename',
+  export: 'download',
+  file: 'file',
+  page: 'layers',
+  view: 'eye',
+}
 
 const menus = computed(() => {
   return MENU_GROUP_ORDER.map((group) => {
     return {
+      icon: MENU_GROUP_ICONS[group],
       items: buildMenuItems(group),
       label: COMMAND_GROUP_LABELS[group],
     }

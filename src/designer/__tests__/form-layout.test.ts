@@ -1,0 +1,55 @@
+// @vitest-environment jsdom
+import { mount } from '@vue/test-utils'
+import { readFileSync } from 'node:fs'
+import { FormItem, Input, Switch } from 'tdesign-vue-next'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { h } from 'vue'
+
+import DesignerField from '../components/forms/designer-field.vue'
+
+const presentationCss = readFileSync(
+  'src/designer/components/forms/form-presentation.css',
+  'utf8',
+)
+let style: HTMLStyleElement
+
+beforeEach(() => {
+  style = document.createElement('style')
+  style.textContent = presentationCss
+  document.head.append(style)
+})
+
+afterEach(() => {
+  style.remove()
+})
+
+describe('shared designer field layout', () => {
+  it.each([false, true])(
+    'centers controls without inline baselines when stacked is %s',
+    (stacked) => {
+      const wrapper = mount(DesignerField, {
+        attachTo: document.body,
+        global: { components: { TFormItem: FormItem } },
+        props: { help: 'Field help', label: 'Field', stacked },
+        slots: {
+          actions: () => h('button', 'Action'),
+          default: () => [h(Switch), h(Input), h('div', 'Feedback')],
+        },
+      })
+
+      const control = wrapper.get('.designer-field__control')
+      const layout = getComputedStyle(control.element)
+      expect(layout.display).toBe('grid')
+      expect(layout.alignItems).toBe('center')
+      expect(layout.minHeight).toBe('var(--designer-field-height)')
+      expect(
+        getComputedStyle(wrapper.get('.t-switch').element).justifySelf,
+      ).toBe('start')
+      expect(control.element.children).toHaveLength(3)
+      expect(control.text()).toBe('Feedback')
+      expect(wrapper.get('.designer-field__actions').text()).toBe('Action')
+      expect(wrapper.get('.t-input__help').text()).toBe('Field help')
+      wrapper.unmount()
+    },
+  )
+})

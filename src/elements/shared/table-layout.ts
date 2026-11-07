@@ -496,6 +496,7 @@ export function splitTableChunks(
   props: TableProps,
   availableHeightMm: number,
   continuationHeightMm = availableHeightMm,
+  getAvailableHeight?: (chunkIndex: number) => number,
 ): null | TableChunk[] {
   if (props.heightMode !== 'auto' || props.pagination?.crossPage === false) {
     return null
@@ -549,7 +550,9 @@ export function splitTableChunks(
   let start = 0
   do {
     const isFirst = chunks.length === 0
-    const height = isFirst ? availableHeightMm : continuationHeightMm
+    const height =
+      getAvailableHeight?.(chunks.length) ??
+      (isFirst ? availableHeightMm : continuationHeightMm)
     const firstDataChunk = start === 0
     const showHeader =
       props.headerVisible !== false &&
@@ -565,7 +568,8 @@ export function splitTableChunks(
         rowHeightMm,
     )
     if (heightCapacity < 1 && rows.length > start) {
-      if (isFirst && continuationHeightMm > availableHeightMm) {
+      const nextHeight = getAvailableHeight?.(1) ?? continuationHeightMm
+      if (isFirst && nextHeight > height) {
         chunks.push({
           heightMm: 0,
           rows: [],
@@ -613,7 +617,9 @@ export function splitTableChunks(
     start = end
     if (start >= rows.length && !isLast) {
       const summaryChunk = buildChunk([], false, true, start, 0)
-      if (summaryChunk.heightMm > continuationHeightMm + 0.001) {
+      const summaryHeight =
+        getAvailableHeight?.(chunks.length) ?? continuationHeightMm
+      if (summaryChunk.heightMm > summaryHeight + 0.001) {
         throw new DesignerException(trans('elements.tableElement.pageTooSmall'))
       }
       chunks.push(summaryChunk)

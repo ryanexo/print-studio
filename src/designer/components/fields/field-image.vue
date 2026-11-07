@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, h, ref } from 'vue'
 
 import type { ActionProps } from '@/components/button-group'
 
 import { ButtonGroup } from '@/components/button-group'
+import Icon from '@/designer/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
 const emit = defineEmits<{
@@ -19,12 +20,16 @@ const uploadActions = computed<ActionProps[]>(() => {
     {
       id: 'upload',
       onClick: pickFile,
+      slots: {
+        icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'upload' })],
+      },
       text: trans('designer.fieldImage.uploadButton'),
       variant: 'outline',
     },
     {
       id: 'clear',
       onClick: clear,
+      slots: { icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'clear' })] },
       text: trans('designer.fieldImage.clearButton'),
       theme: 'danger',
       variant: 'outline',

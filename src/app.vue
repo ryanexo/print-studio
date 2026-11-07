@@ -4,6 +4,7 @@ import { describeError } from '@/core/errors'
 import DesignerShell from '@/designer/components/designer-shell.vue'
 import FallbackBlock from '@/designer/components/ui/fallback-block.vue'
 import { getErrorRuntime } from '@/designer/plugins/error-handling'
+import Icon from '@/designer/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
 const errors = getErrorRuntime()
@@ -34,6 +35,7 @@ function reload(): void {
           type="button"
           @click="reset"
         >
+          <template #icon><icon name="loop" class="h-3.5 w-3.5" /></template>
           {{ trans('app.app.resetInterfaceButton') }}
         </t-button>
       </div>

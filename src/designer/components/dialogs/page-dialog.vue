@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, h, ref, watch } from 'vue'
 
 import type {
   ActionProps,
@@ -15,9 +15,12 @@ import { PAGE_PRESETS } from '@/core/types'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+import Icon from '../../ui/icon.vue'
+import DesignerField from '../forms/designer-field.vue'
 import DesignerForm from '../forms/designer-form.vue'
 
-const store = useEditorContext().store()
+const ctx = useEditorContext()
+const store = ctx.store()
 
 /**
  * 表单值：preset 为派生字段（与宽高联动，见 syncPreset / onPresetChange），
@@ -46,6 +49,7 @@ const schema = computed<SFormSchema>(() => {
       field: 'preset',
       label: trans('designer.pageDialog.presetLabel'),
       props: {
+        disabled: inheritedTemplate.value !== undefined,
         onChange: onPresetChange,
         options: [
           { label: trans('designer.pageDialog.customPresetOption'), value: '' },
@@ -63,6 +67,7 @@ const schema = computed<SFormSchema>(() => {
       field: 'width',
       label: trans('designer.pageDialog.widthLabel'),
       props: {
+        disabled: inheritedTemplate.value !== undefined,
         max: 2000,
         min: 10,
         onChange: function (value: unknown) {
@@ -78,6 +83,7 @@ const schema = computed<SFormSchema>(() => {
       field: 'height',
       label: trans('designer.pageDialog.heightLabel'),
       props: {
+        disabled: inheritedTemplate.value !== undefined,
         max: 2000,
         min: 10,
         onChange: function (value: unknown) {
@@ -98,11 +104,11 @@ const schema = computed<SFormSchema>(() => {
       (side): SFormSchema[number] => {
         return {
           field: `margin${side[0].toUpperCase()}${side.slice(1)}`,
-          hidden: store.template.editingId !== null,
           label: trans(
             `designer.pageDialog.margin${side[0].toUpperCase()}${side.slice(1)}Label`,
           ),
           props: {
+            disabled: inheritedTemplate.value !== undefined,
             min: 0,
             step: 0.5,
             suffix: trans('designer.pageDialog.distanceUnit'),
@@ -120,19 +126,38 @@ const editingPage = computed(() => {
   if (!pageId) {
     return null
   }
-  return store.scope.get(pageId) ?? null
+  return store.scope.get(pageId) ?? store.page.get(pageId) ?? null
+})
+
+const inheritedTemplate = computed(() => {
+  if (editingPage.value && store.template.isContainer(editingPage.value.id)) {
+    return undefined
+  }
+  return store.template.resolveFor(
+    editingPage.value ?? { templateId: undefined },
+    editingPage.value ? undefined : store.document.data.pages.length + 1,
+  )
 })
 
 const footerActions = computed<ActionProps[]>(() => {
   return [
     {
       id: 'cancel',
+      slots: { icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'close' })] },
       text: trans('designer.pageDialog.cancelButton'),
       theme: 'default',
       variant: 'outline',
     },
     {
       id: 'apply',
+      slots: {
+        icon: () => [
+          h(Icon, {
+            class: 'h-3.5 w-3.5',
+            name: editingPage.value ? 'check' : 'plus',
+          }),
+        ],
+      },
       text: editingPage.value
         ? trans('designer.pageDialog.applyButton')
         : trans('designer.pageDialog.addButton'),
@@ -180,22 +205,33 @@ function onFooterClick(context: ButtonGroupClickContext): void {
   }
 }
 
+function editTemplate(): void {
+  const template = inheritedTemplate.value
+  if (template) {
+    void ctx.commands.execute('template.pageSetup', template.page.id)
+  }
+}
+
 function apply(): void {
-  const width = Math.min(2000, Math.max(10, Number(values.value.width) || 210))
-  const height = Math.min(
-    2000,
-    Math.max(10, Number(values.value.height) || 297),
-  )
+  const template = inheritedTemplate.value
+  const width =
+    template?.page.width ??
+    Math.min(2000, Math.max(10, Number(values.value.width) || 210))
+  const height =
+    template?.page.height ??
+    Math.min(2000, Math.max(10, Number(values.value.height) || 297))
   const name =
     String(values.value.name ?? '').trim() ||
     trans('designer.pageDialog.defaultPageName')
   const background = String(values.value.background || '#ffffff')
-  const margins = {
-    bottom: Number(values.value.marginBottom ?? 0),
-    left: Number(values.value.marginLeft ?? 0),
-    right: Number(values.value.marginRight ?? 0),
-    top: Number(values.value.marginTop ?? 0),
-  }
+  const margins = template
+    ? template.page.margins
+    : {
+        bottom: Number(values.value.marginBottom ?? 0),
+        left: Number(values.value.marginLeft ?? 0),
+        right: Number(values.value.marginRight ?? 0),
+        top: Number(values.value.marginTop ?? 0),
+      }
   try {
     getPageContentRect({ height, margins, width })
   } catch (error) {
@@ -205,17 +241,13 @@ function apply(): void {
     store.ui.toast(error.message, 'error')
     return
   }
-  const patch = { background, height, name, width }
+  const patch = { background, height, margins, name, width }
   if (editingPage.value) {
-    if (store.template.editingId !== null) {
+    if (store.scope.get(editingPage.value.id)) {
       store.scope.updatePage(editingPage.value.id, patch)
-      store.ui.closeDialog()
-      return
+    } else {
+      store.page.update(editingPage.value.id, patch)
     }
-    store.scope.updatePage(editingPage.value.id, {
-      ...patch,
-      margins,
-    })
   } else {
     store.page.add(width, height, name, { background, margins })
   }
@@ -224,16 +256,17 @@ function apply(): void {
 
 watch(
   () => {
-    return store.ui.activeDialog.name
+    return [store.ui.activeDialog.name, store.ui.activeDialog.pageId]
   },
-  (name) => {
+  ([name]) => {
     if (name !== 'page') {
       return
     }
     const page = editingPage.value
-    const width = page ? page.width : 210
-    const height = page ? page.height : 297
-    const margins = resolvePageMargins(page?.margins)
+    const layout = inheritedTemplate.value?.page ?? page
+    const width = layout ? layout.width : 210
+    const height = layout ? layout.height : 297
+    const margins = resolvePageMargins(layout?.margins)
     values.value = {
       background: page ? page.background : '#ffffff',
       height,
@@ -272,6 +305,21 @@ watch(
     :width="320"
     @close="store.ui.closeDialog()"
   >
+    <designer-field
+      v-if="inheritedTemplate"
+      class="page-dialog__inheritance"
+      :label="trans('designer.applyTemplateDialog.templateLabel')"
+      :help="
+        trans('designer.pageDialog.inheritedLayoutMessage', {
+          templateName: inheritedTemplate.name,
+        })
+      "
+    >
+      <t-button variant="outline" theme="primary" @click="editTemplate">
+        <template #icon><icon name="template" class="h-3.5 w-3.5" /></template>
+        {{ trans('designer.pageDialog.editTemplateButton') }}
+      </t-button>
+    </designer-field>
     <designer-form v-model="values" :schema="schema" />
     <template #footer>
       <button-group :actions="footerActions" @click="onFooterClick" />

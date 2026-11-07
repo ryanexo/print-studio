@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { DialogCloseContext } from 'tdesign-vue-next'
 
-import { CloseIcon } from 'tdesign-icons-vue-next'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { CheckIcon, CloseIcon } from 'tdesign-icons-vue-next'
+import { computed, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useZIndex } from '@/composables/use-z-index'
@@ -45,6 +45,20 @@ const dialogStyle = computed(() => {
     height: typeof height === 'number' ? `${height}px` : (height ?? 'auto'),
   }
 })
+const confirmButton = computed(() => {
+  return resolveButton(
+    props.confirmBtn,
+    trans('components.baseDialog.confirmButton'),
+    CheckIcon,
+  )
+})
+const cancelButton = computed(() => {
+  return resolveButton(
+    props.cancelBtn,
+    trans('components.baseDialog.cancelButton'),
+    CloseIcon,
+  )
+})
 let previousFocus: HTMLElement | null = null
 useKeyboardShortcuts(
   [
@@ -58,6 +72,20 @@ useKeyboardShortcuts(
     target: getHost,
   },
 )
+
+function resolveButton(
+  button: BaseDialogProps['confirmBtn'],
+  content: string,
+  icon: typeof CheckIcon,
+): BaseDialogProps['confirmBtn'] {
+  if (button === null || typeof button === 'function') {
+    return button
+  }
+  if (typeof button === 'object') {
+    return { icon: () => h(icon), ...button }
+  }
+  return { content: button ?? content, icon: () => h(icon) }
+}
 
 function getHost(): HTMLElement | null {
   return contentRef.value?.closest<HTMLElement>('.base-dialog-host') ?? null
@@ -214,16 +242,8 @@ onBeforeUnmount(restoreFocus)
     :close-on-overlay-click="closeOnOverlayClick"
     :confirm-on-enter="false"
     :confirm-loading="confirmLoading"
-    :confirm-btn="
-      confirmBtn === undefined
-        ? trans('components.baseDialog.confirmButton')
-        : confirmBtn
-    "
-    :cancel-btn="
-      cancelBtn === undefined
-        ? trans('components.baseDialog.cancelButton')
-        : cancelBtn
-    "
+    :confirm-btn="confirmButton"
+    :cancel-btn="cancelButton"
     :footer="footer"
     :prevent-scroll-through="true"
     :show-overlay="true"

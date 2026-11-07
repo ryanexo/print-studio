@@ -208,6 +208,7 @@ function dockGroup(): void {
             @pointerdown.stop="startTabDrag($event, definition.id)"
             @click="panel.activate(group.id, definition.id)"
           >
+            <icon :name="definition.icon" class="h-3.5 w-3.5 shrink-0" />
             {{ definition.title() }}
           </button>
         </div>
@@ -337,6 +338,9 @@ function dockGroup(): void {
   align-self: stretch;
 }
 .panel-group__tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex-shrink: 0;
   padding: 0 10px;
   border-right: 1px solid var(--color-edge);

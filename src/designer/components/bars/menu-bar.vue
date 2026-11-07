@@ -11,7 +11,7 @@ import { trans } from '@/locales/runtime'
 import Icon from '../../ui/icon.vue'
 
 defineProps<{
-  menus: { items: ContextMenuItem[]; label: string }[]
+  menus: { icon?: string; items: ContextMenuItem[]; label: string }[]
 }>()
 
 const store = useEditorContext().store()
@@ -111,7 +111,7 @@ onBeforeUnmount(() => {
       >
         <button
           :ref="(el) => setMenuBtnEl(index, el)"
-          class="rounded-sm px-2 py-1 text-[12px]"
+          class="flex items-center gap-1.5 rounded-sm px-2 py-1 text-[12px]"
           :class="
             openIndex === index
               ? 'bg-panel-3 text-ink'
@@ -120,6 +120,7 @@ onBeforeUnmount(() => {
           @click="toggleMenu(index)"
           @mouseenter="hoverMenu(index)"
         >
+          <icon :name="menu.icon ?? 'dots'" class="h-3.5 w-3.5 shrink-0" />
           {{ menu.label }}
         </button>
         <!-- fixed 定位：脱离外层 overflow-hidden 裁剪上下文，按按钮位置弹出 -->
@@ -144,12 +145,7 @@ onBeforeUnmount(() => {
               :disabled="item.disabled"
               @click="onItemClick(item)"
             >
-              <icon
-                v-if="item.icon"
-                :name="item.icon"
-                class="h-3.5 w-3.5 shrink-0"
-              />
-              <span v-else class="h-3.5 w-3.5 shrink-0"></span>
+              <icon :name="item.icon ?? 'dots'" class="h-3.5 w-3.5 shrink-0" />
               <span class="flex-1">{{ item.label }}</span>
               <span
                 v-if="item.checked !== undefined"

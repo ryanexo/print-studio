@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { trans } from '@/locales/runtime'
 
+import Icon from '../../ui/icon.vue'
+
 defineProps({
   /** 错误摘要（describeError 的结果） */
   detail: { default: '', type: String },
@@ -33,6 +35,7 @@ const emit = defineEmits(['retry'])
       type="button"
       @click="emit('retry')"
     >
+      <template #icon><icon name="loop" class="h-3.5 w-3.5" /></template>
       {{ retryText ?? trans('designer.fallbackBlock.retryButton') }}
     </t-button>
   </div>

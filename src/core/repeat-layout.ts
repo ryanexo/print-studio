@@ -45,25 +45,18 @@ export function* layoutRepeatItems(
   page: PageLayout,
   itemCount: number,
   cursor: RepeatLayoutCursor,
+  getPage: (draftIndex: number) => PageLayout = () => page,
 ): Generator<RepeatPlacement> {
   if (itemCount === 0) {
     return
   }
 
-  const contentRect = getPageContentRect(page)
-  const bottom = contentRect.y + contentRect.height
-  const right = contentRect.x + contentRect.width
-  const continuationY = group.positionMode === 'flow' ? contentRect.y : bounds.y
-  if (
-    bounds.width > contentRect.width ||
-    bounds.x + bounds.width > right + 0.000001
-  ) {
-    throwRepeatLayoutError(group)
-  }
-  const columns = getRepeatColumnCount(bounds, group, page)
+  let draftIndex = cursor.draftIndex
+  let layout = getPage(draftIndex)
+  let contentRect = getPageContentRect(layout)
+  let columns = getRepeatColumnCount(bounds, group, layout)
   const stepX = bounds.width + Math.max(0, group.gapX)
   const stepY = bounds.height + Math.max(0, group.gapY)
-  let draftIndex = cursor.draftIndex
   let baseOffsetY = Math.max(0, cursor.bottomY - bounds.y)
   let row = 0
   let column = 0
@@ -75,15 +68,29 @@ export function* layoutRepeatItems(
     }
 
     let offsetY = baseOffsetY + row * stepY
-    if (bounds.y + offsetY + bounds.height > bottom + 0.000001) {
-      if (continuationY + bounds.height > bottom + 0.000001) {
-        throwRepeatLayoutError(group)
-      }
+    if (
+      bounds.y + offsetY + bounds.height >
+      contentRect.y + contentRect.height + 0.000001
+    ) {
       draftIndex += 1
+      layout = getPage(draftIndex)
+      contentRect = getPageContentRect(layout)
+      columns = getRepeatColumnCount(bounds, group, layout)
+      const continuationY =
+        group.positionMode === 'flow' ? contentRect.y : bounds.y
       baseOffsetY = continuationY - bounds.y
       row = 0
       column = 0
       offsetY = baseOffsetY
+    }
+
+    if (
+      bounds.width > contentRect.width ||
+      bounds.x + bounds.width > contentRect.x + contentRect.width + 0.000001 ||
+      bounds.y + offsetY + bounds.height >
+        contentRect.y + contentRect.height + 0.000001
+    ) {
+      throwRepeatLayoutError(group)
     }
 
     yield {

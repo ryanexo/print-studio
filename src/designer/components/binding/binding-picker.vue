@@ -145,6 +145,7 @@ const submitActions = computed<ActionProps[]>(() => {
       {
         disabled: !canSubmit.value,
         id: 'replace',
+        slots: { icon: () => [h(Icon, { class: 'h-3 w-3', name: 'check' })] },
         text: trans('designer.bindingPicker.applyButton'),
         theme: 'primary',
       },
@@ -174,11 +175,13 @@ const confirmActions = computed<ActionProps[]>(() => {
   return [
     {
       id: 'confirm-replace',
+      slots: { icon: () => [h(Icon, { class: 'h-3 w-3', name: 'swap' })] },
       text: trans('designer.bindingPicker.confirmReplaceButton'),
       theme: 'danger',
     },
     {
       id: 'cancel-replace',
+      slots: { icon: () => [h(Icon, { class: 'h-3 w-3', name: 'close' })] },
       text: trans('designer.bindingPicker.cancelButton'),
       variant: 'outline',
     },

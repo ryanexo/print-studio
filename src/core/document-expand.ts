@@ -10,6 +10,11 @@ import { trans } from '@/locales/runtime'
  * 输出仍是合法的 PrintDocument，因此现有 HTML / PDF 解析器无需感知数据绑定。
  */
 
+import type {
+  ElementDefinition,
+  ElementPaginateContext,
+} from './element-registry'
+import type { PageLayout } from './page-layout'
 import type { RepeatLayoutCursor } from './repeat-layout'
 import type { ElementNode, PageNode, PrintDocument, RepeatGroup } from './types'
 
@@ -20,11 +25,16 @@ import {
   resolvePath,
   WarningCollector,
 } from './data-context'
-import { cloneElement, createId, resolvePageTemplates } from './document-model'
+import {
+  cloneElement,
+  createId,
+  resolveDocumentPageLayout,
+  resolvePageTemplates,
+} from './document-model'
 import { createDocumentBindingSession } from './document-variable-resolver'
 import { elementRegistry } from './element-registry'
 import { translateNodePatch, unionRects } from './geometry'
-import { getPageContentRect, resolvePageMargins } from './page-layout'
+import { getPageContentRect } from './page-layout'
 import { getRepeatColumnCount, layoutRepeatItems } from './repeat-layout'
 
 export interface ExpandResult {
@@ -42,7 +52,15 @@ export function expandDocument(
   const groups = template.repeatGroups ?? []
   const pages: PageNode[] = []
   for (const page of template.pages) {
-    pages.push(...expandPage(page, groups, context, warnings))
+    const firstPageNumber = pages.length + 1
+    const getPage = (draftIndex: number): PageLayout => {
+      return resolveDocumentPageLayout(
+        template,
+        page,
+        firstPageNumber + draftIndex,
+      )
+    }
+    pages.push(...expandPage(page, groups, context, warnings, getPage))
   }
   const materialized = resolvePageTemplates({ ...template, pages }, (node) =>
     resolveElementNode(node, context, warnings),
@@ -70,25 +88,72 @@ function expandPage(
   groups: RepeatGroup[],
   context: ReturnType<typeof createDataContext>,
   warnings: WarningCollector,
+  getPage: (draftIndex: number) => PageLayout,
 ): PageNode[] {
-  getPageContentRect(page)
+  getPageContentRect(getPage(0))
   const pageGroups = groups.filter((group) => group.pageId === page.id)
   const memberIds = new Set(pageGroups.flatMap((group) => group.elementIds))
   const staticElements = page.elements
     .filter((node) => !memberIds.has(node.id))
     .map((node) => resolveElementNode(node, context, warnings))
 
-  // 可分页元素（如表格）先切块：块 0 留在本页（截断到可用高度），
-  // 其余块生成延续页——延续页复制其余静态元素（分页元素本体不重复，仅带对应块）。
-  const pageStatics: ElementNode[] = []
+  const drafts: PageDraft[] = [{ elements: [...staticElements] }]
+  const cursor = { bottomY: 0, draftIndex: 0 }
+  for (const group of pageGroups) {
+    expandGroup(
+      drafts,
+      group,
+      page,
+      staticElements,
+      context,
+      warnings,
+      cursor,
+      getPage,
+    )
+  }
+  paginateStaticElements(drafts, staticElements, getPage, warnings)
+
+  return drafts.map((draft, index) => {
+    return {
+      ...getPage(index),
+      background: page.background,
+      elements: draft.elements,
+      guides: index === 0 ? page.guides : [],
+      id: index === 0 ? page.id : createId('page'),
+      name: index === 0 ? page.name : `${page.name} · ${index + 1}`,
+      templateId: page.templateId,
+    }
+  })
+}
+
+function paginateStaticElements(
+  drafts: PageDraft[],
+  staticElements: ElementNode[],
+  getPage: (draftIndex: number) => PageLayout,
+  warnings: WarningCollector,
+): void {
   const carryStatics: ElementNode[] = []
   const continuationChunks: ElementNode[] = []
   for (const node of staticElements) {
-    const chunks = elementRegistry
-      .get(node.type)
-      ?.paginate?.({ node, page, props: node.props, warnings })
+    const paginate = elementRegistry.get(node.type)?.paginate
+    if (!paginate) {
+      carryStatics.push(node)
+      continue
+    }
+    const continuationStart = drafts.length + continuationChunks.length
+    const getChunkPage = (chunkIndex: number): PageLayout => {
+      return getPage(chunkIndex === 0 ? 0 : continuationStart + chunkIndex - 1)
+    }
+    const context: ElementPaginateContext = {
+      getPage: getChunkPage,
+      node,
+      page: getPage(0),
+      props: node.props,
+      warnings,
+    }
+    paginateRepeatedStaticElement(drafts, paginate, context, getPage)
+    const chunks = paginate(context)
     if (!chunks || chunks.length === 0) {
-      pageStatics.push(node)
       carryStatics.push(node)
       continue
     }
@@ -100,40 +165,58 @@ function expandPage(
         y: chunk.y ?? node.y,
       }
       if (index === 0) {
-        pageStatics.push(copy)
+        const nodeIndex = drafts[0].elements.findIndex(
+          (entry) => entry.id === node.id,
+        )
+        drafts[0].elements.splice(nodeIndex, 1, copy)
       } else {
         continuationChunks.push(copy)
       }
     })
   }
 
-  const drafts: PageDraft[] = [{ elements: [...pageStatics] }]
   // 每个延续页 = 其余静态元素 + 对应延续块（同 x/y，与复制过来的页首静态元素对齐）
   const continuationDrafts: PageDraft[] = continuationChunks.map((chunk) => {
     return { elements: [...carryStatics, chunk] }
   })
 
-  // 排版游标：同一页的多个循环区块依序向下续排，互不重叠
-  const cursor = { bottomY: 0, draftIndex: 0 }
-  for (const group of pageGroups) {
-    expandGroup(drafts, group, page, pageStatics, context, warnings, cursor)
-  }
   // 表格延续页排在循环区块展开页之后（两者共存属少见场景，顺序从简）
   drafts.push(...continuationDrafts)
+}
 
-  return drafts.map((draft, index) => {
-    return {
-      background: page.background,
-      elements: draft.elements,
-      guides: index === 0 ? page.guides : [],
-      height: page.height,
-      id: index === 0 ? page.id : createId('page'),
-      margins: page.margins ? resolvePageMargins(page.margins) : undefined,
-      name: index === 0 ? page.name : `${page.name} · ${index + 1}`,
-      templateId: page.templateId,
-      width: page.width,
+function paginateRepeatedStaticElement(
+  drafts: PageDraft[],
+  paginate: NonNullable<ElementDefinition['paginate']>,
+  context: ElementPaginateContext,
+  getPage: (draftIndex: number) => PageLayout,
+): void {
+  for (let draftIndex = 1; draftIndex < drafts.length; draftIndex++) {
+    const repeatedNode = drafts[draftIndex].elements.find(
+      (entry) => entry.id === context.node.id,
+    )
+    if (!repeatedNode) {
+      continue
     }
-  })
+
+    const chunks = paginate({
+      ...context,
+      getPage(chunkIndex) {
+        if (chunkIndex === 0) {
+          return getPage(draftIndex)
+        }
+        return context.getPage?.(chunkIndex) ?? context.page
+      },
+      page: getPage(draftIndex),
+    })
+    const firstChunk = chunks?.[0]
+    if (firstChunk) {
+      Object.assign(repeatedNode, {
+        height: firstChunk.height,
+        props: firstChunk.props,
+        y: firstChunk.y ?? context.node.y,
+      })
+    }
+  }
 }
 
 /**
@@ -151,6 +234,7 @@ function expandGroup(
   context: ReturnType<typeof createDataContext>,
   warnings: WarningCollector,
   cursor: RepeatLayoutCursor,
+  getPage: (draftIndex: number) => PageLayout,
 ): void {
   const prototypes = page.elements.filter((node) =>
     group.elementIds.includes(node.id),
@@ -179,7 +263,8 @@ function expandGroup(
     height: Math.max(1, measured.height),
     width: Math.max(1, measured.width),
   }
-  const columns = getRepeatColumnCount(bounds, group, page)
+  const layout = getPage(cursor.draftIndex)
+  const columns = getRepeatColumnCount(bounds, group, layout)
   const requested = Math.max(1, Math.trunc(group.columns || 1))
   if (group.direction === 'grid' && columns < requested) {
     warnings.add(
@@ -190,10 +275,17 @@ function expandGroup(
     )
   }
 
-  const placements = layoutRepeatItems(bounds, group, page, items.length, {
-    ...cursor,
-    draftIndex: Math.min(cursor.draftIndex, drafts.length - 1),
-  })
+  const placements = layoutRepeatItems(
+    bounds,
+    group,
+    layout,
+    items.length,
+    {
+      ...cursor,
+      draftIndex: Math.min(cursor.draftIndex, drafts.length - 1),
+    },
+    getPage,
+  )
 
   let index = 0
   for (const placement of placements) {
