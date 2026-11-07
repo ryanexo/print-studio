@@ -271,6 +271,9 @@ function selectColumn(index: number): void {
           </t-button>
           <template v-if="isCustom && tableProps.headerVisible !== false">
             <t-button variant="outline" size="small" @click="addHeaderRow">
+              <template #icon>
+                <icon name="plus" class="h-3.5 w-3.5" />
+              </template>
               {{ trans('designer.tableStructure.addHeaderRow') }}
             </t-button>
             <t-button
@@ -279,6 +282,9 @@ function selectColumn(index: number): void {
               :disabled="!headerSelection || headerRows.length <= 1"
               @click="removeHeaderRow"
             >
+              <template #icon>
+                <icon name="minus" class="h-3.5 w-3.5" />
+              </template>
               {{ trans('designer.tableStructure.removeHeaderRow') }}
             </t-button>
             <t-button
@@ -287,6 +293,9 @@ function selectColumn(index: number): void {
               :disabled="!canMergeSelection"
               @click="mergeSelection"
             >
+              <template #icon>
+                <icon name="merge" class="h-3.5 w-3.5" />
+              </template>
               {{ trans('designer.tableStructure.mergeSelection') }}
             </t-button>
             <t-button
@@ -295,6 +304,9 @@ function selectColumn(index: number): void {
               :disabled="!canSplitSelection"
               @click="splitSelection"
             >
+              <template #icon>
+                <icon name="split" class="h-3.5 w-3.5" />
+              </template>
               {{ trans('designer.tableStructure.splitSelection') }}
             </t-button>
           </template>
@@ -409,6 +421,7 @@ function selectColumn(index: number): void {
                     :aria-label="columnLabel(cell.col)"
                     @click="selectColumn(cell.col)"
                   >
+                    <icon name="table" class="h-3.5 w-3.5 shrink-0" />
                     {{ cell.text || '\u00a0' }}
                   </button>
                 </td>

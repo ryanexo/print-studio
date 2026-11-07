@@ -89,11 +89,7 @@ onBeforeUnmount(() => {
           "
           @click="onItemClick(item)"
         >
-          <icon
-            v-if="item.icon"
-            :name="item.icon"
-            class="h-3.5 w-3.5 shrink-0"
-          />
+          <icon :name="item.icon ?? 'dots'" class="h-3.5 w-3.5 shrink-0" />
           <span class="flex-1">{{ item.label }}</span>
           <!-- 勾选态与顶栏菜单一致：声明了 checked 的条目右侧显示 ✓/空，否则显示快捷键 -->
           <span

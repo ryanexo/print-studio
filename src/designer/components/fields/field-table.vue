@@ -582,6 +582,7 @@ function setSummaryText(index: number, text: string): void {
         </div>
       </div>
       <t-button v-if="!embedded" block variant="outline" @click="addNewColumn">
+        <template #icon><icon name="plus" class="h-3.5 w-3.5" /></template>
         {{ trans('designer.fieldTable.addColumnButton') }}
       </t-button>
       <field-table-merge-rules
@@ -607,6 +608,7 @@ function setSummaryText(index: number, text: string): void {
           :disabled="!canMergeRight"
           @click="mergeRight"
         >
+          <template #icon><icon name="merge" class="h-3.5 w-3.5" /></template>
           {{ trans('designer.fieldTable.mergeRightTitle') }}
         </t-button>
         <t-button
@@ -615,6 +617,9 @@ function setSummaryText(index: number, text: string): void {
           :disabled="!canMergeDown"
           @click="mergeDown"
         >
+          <template #icon>
+            <icon name="merge" class="h-3.5 w-3.5 rotate-90" />
+          </template>
           {{ trans('designer.fieldTable.mergeDownTitle') }}
         </t-button>
         <t-button
@@ -623,6 +628,7 @@ function setSummaryText(index: number, text: string): void {
           :disabled="!canCancelMerge"
           @click="cancelMerge"
         >
+          <template #icon><icon name="split" class="h-3.5 w-3.5" /></template>
           {{ trans('designer.fieldTable.mergeCancelTitle') }}
         </t-button>
         <hint-text
@@ -736,6 +742,7 @@ function setSummaryText(index: number, text: string): void {
         </template>
       </div>
       <t-button block variant="outline" @click="addNewRow">
+        <template #icon><icon name="plus" class="h-3.5 w-3.5" /></template>
         {{ trans('designer.fieldTable.addRowButton') }}
       </t-button>
       <hint-text

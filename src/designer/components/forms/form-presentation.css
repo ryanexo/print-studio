@@ -82,8 +82,15 @@
 }
 
 .designer-field__control {
+  display: grid;
   flex: 1;
+  align-items: center;
+  min-height: var(--designer-field-height);
   min-width: 0;
+}
+
+.designer-field__control > .t-switch {
+  justify-self: start;
 }
 
 .designer-field__control > .designer-form .t-form__item {

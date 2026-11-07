@@ -112,6 +112,7 @@ describe('composed editor stores', () => {
   it('updates page geometry through the active scope and keeps template names consistent', () => {
     const store = useEditorStore()
     const pageId = store.page.activeId
+    store.template.applyToPages([pageId], NO_TEMPLATE_ID)
     store.scope.updatePage(pageId, { width: 120 })
     expect(store.page.active.width).toBe(120)
     const template = store.template.create()
@@ -327,6 +328,7 @@ describe('composed editor stores', () => {
   it('keeps semantic queries reactive without hiding public state', () => {
     const store = useEditorStore()
     const pageId = store.page.activeId
+    store.template.applyToPages([pageId], NO_TEMPLATE_ID)
     const getLayout = store.view.getLayout
     const getPage = store.page.get
     const width = computed(() => getPage(pageId)?.width)
@@ -341,6 +343,11 @@ describe('composed editor stores', () => {
     expect(getLayout('missing')).toBeUndefined()
     const initialX = layoutX.value
     store.page.add(400, 300)
+    store.page.update(store.page.activeId, {
+      height: 300,
+      templateId: NO_TEMPLATE_ID,
+      width: 400,
+    })
     expect(store.page.canRemove).toBe(true)
     expect(store.page.activeIndex).toBe(1)
     expect(layoutX.value).not.toBe(initialX)

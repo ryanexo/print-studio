@@ -10,6 +10,7 @@ import { nextTick } from 'vue'
 import { tableElement } from '@/elements/definitions/table-element'
 
 import FieldBoolean from '../components/fields/field-boolean.vue'
+import FieldColor from '../components/fields/field-color.vue'
 import FieldImage from '../components/fields/field-image.vue'
 import FieldTableBorders from '../components/fields/field-table-borders.vue'
 import FieldTable from '../components/fields/field-table.vue'
@@ -42,6 +43,31 @@ afterEach(() => {
 })
 
 describe('designer form controls', () => {
+  it('previews the current color without an icon covering the swatch', async () => {
+    const wrapper = mount(FieldColor, {
+      props: { allowNone: true, modelValue: '#ff0000' },
+    })
+    wrappers.push(wrapper)
+
+    const swatch = wrapper.get('.field-color__swatch')
+    const fill = wrapper.get('.field-color__fill')
+    expect(swatch.find('svg').exists()).toBe(false)
+    expect(fill.attributes('style')).toContain(
+      'background-color: rgb(255, 0, 0)',
+    )
+
+    await wrapper.setProps({ modelValue: 'rgba(0, 128, 255, 0.5)' })
+    expect(fill.attributes('style')).toContain('rgba(0, 128, 255, 0.5)')
+
+    await wrapper.setProps({ modelValue: 'transparent' })
+    expect(fill.attributes('style')).toContain('background-color: transparent')
+
+    await wrapper.setProps({ modelValue: '#ff0000' })
+    await wrapper.get('button[aria-label="无颜色（透明）"]').trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toEqual([['transparent']])
+    expect(wrapper.emitted('commit')).toHaveLength(1)
+  })
+
   it('places stacked binding actions above the full-width column editor', async () => {
     const store = ctx.store()
     const node = store.element.add('table')

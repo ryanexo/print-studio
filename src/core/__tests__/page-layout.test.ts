@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerBuiltinElements } from '@/elements'
 import { renderPrintTemplate, renderPrintTemplatePdf } from '@/parser'
 
+import { expandDocument } from '../document-expand'
 import {
   createElement,
   createPage,
   createTemplate,
   deserializeDocument,
+  NO_TEMPLATE_ID,
   resolvePageTemplates,
 } from '../document-model'
 import { elementRegistry } from '../element-registry'
@@ -24,6 +26,147 @@ afterEach(() => {
 })
 
 describe('page content area', () => {
+  it.each([undefined, []])(
+    'preserves independent legacy page layouts without stored templates: %s',
+    (templates) => {
+      const page = createPage(100, 150, 'Legacy', { margins })
+      const { document } = deserializeDocument({
+        pages: [page, createPage(80, 120)],
+        templates,
+      })
+      expect(document.pages[0]).toMatchObject({
+        height: 150,
+        margins,
+        templateId: NO_TEMPLATE_ID,
+        width: 100,
+      })
+      expect(document.pages[1]).toMatchObject({ height: 120, width: 80 })
+      const restored = deserializeDocument(
+        JSON.parse(JSON.stringify(document)),
+      ).document
+      expect(resolvePageTemplates(restored).pages).toEqual(document.pages)
+      expect(expandDocument(restored, {}).document.pages[0]).toMatchObject({
+        height: 150,
+        margins,
+        width: 100,
+      })
+    },
+  )
+
+  it.each(['fixed', 'flow'] as const)(
+    'uses each facing output layout for %s repeat pagination',
+    (positionMode) => {
+      const template = createTemplate('Facing', {
+        height: 100,
+        width: 100,
+      })
+      template.facingPages = true
+      template.evenPage = createPage(80, 80, 'Even', {
+        margins: { bottom: 40, left: 10, right: 10, top: 10 },
+      })
+      const page = createPage(210, 297)
+      page.templateId = template.id
+      const member = createElement('rect', {
+        height: 20,
+        width: 20,
+        x: 10,
+        y: 10,
+      })
+      page.elements = [member]
+      const document = {
+        name: 'Facing document',
+        pages: [page],
+        repeatGroups: [
+          {
+            collection: 'items',
+            columns: 1,
+            direction: 'vertical' as const,
+            elementIds: [member.id],
+            gapX: 0,
+            gapY: 0,
+            id: 'group',
+            name: 'Group',
+            pageId: page.id,
+            positionMode,
+          },
+        ],
+        templates: [template],
+        version: '1.0',
+      }
+      const original = JSON.stringify(document)
+      const result = expandDocument(document, {
+        items: Array.from({ length: 8 }, () => {
+          return {}
+        }),
+      })
+      expect(
+        result.document.pages.map((output) => output.elements.length),
+      ).toEqual([4, 1, 3])
+      for (const output of result.document.pages) {
+        const content = getPageContentRect(output)
+        for (const node of output.elements) {
+          expect(node.y + node.height).toBeLessThanOrEqual(
+            content.y + content.height,
+          )
+        }
+      }
+      expect(JSON.stringify(document)).toBe(original)
+    },
+  )
+
+  it('recalculates grid columns and later source page parity after expansion', () => {
+    const template = createTemplate('Facing', { height: 60, width: 100 })
+    template.facingPages = true
+    template.evenPage = createPage(50, 60, 'Even')
+    const page = createPage()
+    const member = createElement('rect', {
+      height: 20,
+      width: 20,
+      x: 10,
+      y: 10,
+    })
+    page.templateId = template.id
+    page.elements = [member]
+    const nextPage = createPage()
+    nextPage.templateId = template.id
+    const document = {
+      name: 'Grid',
+      pages: [page, nextPage],
+      repeatGroups: [
+        {
+          collection: 'items',
+          columns: 4,
+          direction: 'grid' as const,
+          elementIds: [member.id],
+          gapX: 0,
+          gapY: 0,
+          id: 'grid',
+          name: 'Grid',
+          pageId: page.id,
+        },
+      ],
+      templates: [template],
+      version: '1.0',
+    }
+    const result = expandDocument(document, {
+      items: Array.from({ length: 12 }, () => {
+        return {}
+      }),
+    })
+    expect(result.document.pages.map((output) => output.width)).toEqual([
+      100, 50, 100,
+    ])
+    expect(
+      result.document.pages.map((output) => output.elements.length),
+    ).toEqual([8, 4, 0])
+    expect(result.document.pages[2].id).toBe(nextPage.id)
+    for (const output of result.document.pages) {
+      for (const node of output.elements) {
+        expect(node.x + node.width).toBeLessThanOrEqual(output.width)
+      }
+    }
+  })
+
   it('keeps HTML and PDF on the same expanded coordinates without printing margin guides', async () => {
     const page = createPage(100, 100, 'Page', {
       margins: { bottom: 10, left: 10, right: 10, top: 10 },
@@ -111,12 +254,14 @@ describe('page content area', () => {
     expect(() =>
       deserializeDocument({
         name: 'Invalid',
-        pages: [{ ...page, margins: { top: '10' } }],
+        pages: [
+          { ...page, margins: { top: '10' }, templateId: NO_TEMPLATE_ID },
+        ],
       }),
     ).toThrow()
   })
 
-  it('round-trips margins without inheriting them from page templates', () => {
+  it('round-trips inherited margins without allowing page overrides', () => {
     const page = createPage(210, 297, 'Page', { margins })
     const template = createTemplate()
     template.background = '#eeeeee'
@@ -129,13 +274,76 @@ describe('page content area', () => {
       version: '1.0',
     }
     const restored = deserializeDocument(JSON.parse(JSON.stringify(document)))
-    expect(restored.document.pages[0].margins).toEqual(margins)
+    expect(restored.document.pages[0].margins).toEqual(template.page.margins)
     expect(resolvePageTemplates(restored.document).pages[0].margins).toEqual(
-      margins,
+      template.page.margins,
     )
     expect(page.margins).not.toBe(margins)
     expect(resolvePageTemplates(document).pages[0].margins).not.toBe(
       page.margins,
     )
+  })
+
+  it('inherits layout-only templates and clears stale margins when the template has none', () => {
+    const template = createTemplate('Layout', {
+      height: 100,
+      margins,
+      width: 100,
+    })
+    const page = createPage(210, 297, 'Page', {
+      margins: { ...margins, top: 60 },
+    })
+    page.templateId = template.id
+    const document = {
+      name: 'Document',
+      pages: [page],
+      templates: [template],
+      version: '1.0',
+    }
+    const resolved = resolvePageTemplates(document)
+    expect(resolved.pages[0]).toMatchObject({
+      height: 100,
+      margins,
+      width: 100,
+    })
+    expect(resolved.pages[0].margins).not.toBe(template.page.margins)
+    expect(resolvePageTemplates(resolved)).toBe(resolved)
+    template.page.margins = undefined
+    expect(resolvePageTemplates(document).pages[0].margins).toBeUndefined()
+    page.templateId = NO_TEMPLATE_ID
+    expect(resolvePageTemplates(document).pages[0].margins?.top).toBe(60)
+  })
+
+  it('normalizes imported page overrides before validation while preserving template-free pages', () => {
+    const template = createTemplate('Layout', {
+      height: 100,
+      margins,
+      width: 100,
+    })
+    const inheritedPage = {
+      ...createPage(),
+      margins: { ...margins, left: 1000 },
+      templateId: template.id,
+      width: 10,
+    }
+    const independentPage = {
+      ...createPage(210, 297, 'Independent', { margins }),
+      templateId: NO_TEMPLATE_ID,
+    }
+    const { document } = deserializeDocument({
+      pages: [inheritedPage, independentPage],
+      templates: [template],
+    })
+    expect(document.pages[0]).toMatchObject({
+      height: 100,
+      margins,
+      width: 100,
+    })
+    expect(document.pages[1]).toMatchObject({
+      height: 297,
+      margins,
+      width: 210,
+    })
+    expect(document.pages[0].margins).not.toBe(template.page.margins)
   })
 })

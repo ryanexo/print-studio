@@ -15,6 +15,7 @@ import { trans } from '@/locales/runtime'
 
 import type { DataContext, WarningCollector } from './data-context'
 import type { Point } from './geometry'
+import type { PageLayout } from './page-layout'
 import type { PdfDraw } from './render/pdf-draw'
 import type {
   ElementNode,
@@ -57,8 +58,9 @@ export interface ElementMeasureContext {
 
 /** 打印跨页上下文：文档展开时对声明 paginate 的元素按可用页高切块 */
 export interface ElementPaginateContext {
+  getPage?: (chunkIndex: number) => PageLayout
   node: ElementNode
-  page: Pick<PageNode, 'height' | 'margins' | 'width'>
+  page: PageLayout
   props: Record<string, unknown>
   warnings: WarningCollector
 }

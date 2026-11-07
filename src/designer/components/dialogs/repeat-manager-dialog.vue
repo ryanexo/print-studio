@@ -195,6 +195,7 @@ watch(
         }}
       </span>
       <t-button variant="outline" @click="store.ui.closeDialog()">
+        <template #icon><icon name="close" class="h-3.5 w-3.5" /></template>
         {{ trans('designer.repeatManager.closeButton') }}
       </t-button>
     </template>

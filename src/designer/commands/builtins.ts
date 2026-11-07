@@ -98,7 +98,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
           .store()
           .ui.openDialog(
             'page',
-            (args[0] as string | undefined) ?? ctx_.store().page.activeId,
+            (args[0] as string | undefined) ?? ctx_.store().scope.active.id,
           ),
       get title() {
         return trans('designer.builtins.pageSettingsTitle')
@@ -205,6 +205,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       group: 'edit',
+      icon: 'select-all',
       id: 'edit.selectAll',
       order: 14,
       run: (ctx_) => ctx_.store().selection.all(),
@@ -235,6 +236,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       danger: true,
       dividerBefore: true,
       group: 'edit',
+      icon: 'clear',
       id: 'edit.clearPage',
       order: 20,
       run: () => actions().clearActivePage(),
@@ -264,6 +266,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     /* ---------------- 视图 ---------------- */
     {
       group: 'view',
+      icon: 'zoom',
       id: 'view.zoomIn',
       order: 1,
       run: (ctx_) =>
@@ -277,6 +280,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       group: 'view',
+      icon: 'zoom-out',
       id: 'view.zoomOut',
       order: 2,
       run: (ctx_) =>
@@ -301,6 +305,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       group: 'view',
+      icon: 'zoom',
       id: 'view.zoomActual',
       order: 4,
       run: (ctx_) => ctx_.store().view.setZoom(1),
@@ -335,6 +340,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       checked: () => store().view.settings.showRulers,
       dividerBefore: true,
       group: 'view',
+      icon: 'ruler',
       id: 'view.toggleRulers',
       order: 10,
       run: (ctx_) => {
@@ -349,6 +355,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     {
       checked: () => store().view.settings.showGrid,
       group: 'view',
+      icon: 'grid',
       id: 'view.toggleGrid',
       order: 11,
       run: (ctx_) => {
@@ -363,6 +370,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     {
       checked: () => store().view.settings.showGuides,
       group: 'view',
+      icon: 'line',
       id: 'view.toggleGuides',
       order: 12,
       run: (ctx_) => {
@@ -377,6 +385,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     {
       checked: () => store().view.settings.guidesLocked,
       group: 'view',
+      icon: 'lock',
       id: 'view.toggleGuidesLock',
       order: 13,
       run: (ctx_) => {
@@ -391,6 +400,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       group: 'view',
+      icon: 'plus',
       id: 'view.newGuide',
       order: 14,
       run: (ctx_) =>
@@ -402,6 +412,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     {
       checked: () => store().view.settings.showMargins,
       group: 'view',
+      icon: 'rect',
       id: 'view.toggleMargins',
       order: 18,
       run: (ctx_) => {
@@ -415,15 +426,16 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     ...(
       [
-        ['vertical', 'designer.builtins.verticalPageLayoutTitle'],
-        ['horizontal', 'designer.builtins.horizontalPageLayoutTitle'],
-        ['grid', 'designer.builtins.gridPageLayoutTitle'],
+        ['vertical', 'designer.builtins.verticalPageLayoutTitle', 'dist-v'],
+        ['horizontal', 'designer.builtins.horizontalPageLayoutTitle', 'dist-h'],
+        ['grid', 'designer.builtins.gridPageLayoutTitle', 'grid'],
       ] as const
-    ).map(([mode, title], index) => {
+    ).map(([mode, title, icon], index) => {
       return {
         checked: () => store().view.settings.pageLayoutMode === mode,
         dividerBefore: index === 0,
         group: 'view' as const,
+        icon,
         id: `view.pageLayout.${mode}`,
         order: 15 + index,
         run: (ctx_: EditorContext) => {
@@ -438,6 +450,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       dividerBefore: true,
       enabled: () => store().guide.hasAny,
       group: 'view',
+      icon: 'clear',
       id: 'view.clearGuides',
       order: 20,
       run: (ctx_) => ctx_.store().guide.clear(),
@@ -453,6 +466,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         get help() {
           return trans('designer.builtins.canvasBackgroundHelp')
         },
+        icon: 'palette',
         id: `canvas.background.${preset.id}`,
         run: (ctx_: EditorContext) => {
           ctx_.store().view.setCanvasBackground(preset.id)
@@ -468,6 +482,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         return trans('designer.builtins.customCanvasColorHelp')
       },
       // 自定义颜色：打开颜色对话框，确定后以 'custom' 预设生效
+      icon: 'palette',
       id: 'canvas.background.custom',
       run: (ctx_) => ctx_.store().ui.openDialog('canvas-color'),
       get title() {
@@ -568,7 +583,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       group: 'page',
-      icon: 'template',
+      icon: 'apply-template',
       id: 'page.applyTemplate',
       order: 4,
       run: (ctx_, ...args) => {
@@ -584,6 +599,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
 
     {
       group: 'page',
+      icon: 'unlink',
       id: 'page.detachTemplate',
       order: 5,
       run: (context, ...args) => {

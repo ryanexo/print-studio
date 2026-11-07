@@ -48,6 +48,40 @@ async function mountDialog(props: Partial<BaseDialogProps> = {}) {
 }
 
 describe('BaseDialog', () => {
+  it('adds icons to the default footer buttons', async () => {
+    await mountDialog()
+    expect(document.querySelector('.t-dialog__confirm svg')).not.toBeNull()
+    expect(document.querySelector('.t-dialog__cancel svg')).not.toBeNull()
+  })
+
+  it('adds icons while preserving custom footer labels and button props', async () => {
+    await mountDialog({
+      cancelBtn: 'Back',
+      confirmBtn: { content: 'Delete', theme: 'danger' },
+    })
+    const confirm = document.querySelector('.t-dialog__confirm')
+    const cancel = document.querySelector('.t-dialog__cancel')
+    expect(confirm?.textContent).toContain('Delete')
+    expect(confirm?.classList.contains('t-button--theme-danger')).toBe(true)
+    expect(confirm?.querySelector('svg')).not.toBeNull()
+    expect(cancel?.textContent).toContain('Back')
+    expect(cancel?.querySelector('svg')).not.toBeNull()
+  })
+
+  it('preserves explicit icons and hidden footer buttons', async () => {
+    await mountDialog({
+      cancelBtn: null,
+      confirmBtn: {
+        content: 'Save',
+        icon: () => h('svg', { 'data-testid': 'custom-confirm-icon' }),
+      },
+    })
+    expect(document.querySelector('.t-dialog__cancel')).toBeNull()
+    expect(
+      document.querySelector('[data-testid="custom-confirm-icon"]'),
+    ).not.toBeNull()
+  })
+
   it('locks scrolling for an initially visible dialog', async () => {
     await mountDialog()
     expect(

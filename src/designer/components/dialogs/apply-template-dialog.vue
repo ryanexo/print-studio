@@ -4,7 +4,7 @@
  * 范围内存在已应用非空白模板的页面时切换为危险色「确认覆盖」二次确认步；
  * 修改任意字段会退出确认态。执行 template.applyToPages（单条历史记录）。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, h, ref, watch } from 'vue'
 
 import type {
   ActionProps,
@@ -18,6 +18,7 @@ import { BLANK_TEMPLATE_ID, NO_TEMPLATE_ID } from '@/core/document-model'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+import Icon from '../../ui/icon.vue'
 import DesignerForm from '../forms/designer-form.vue'
 
 const store = useEditorContext().store()
@@ -89,12 +90,14 @@ const footerActions = computed<ActionProps[]>(() => {
   return [
     {
       id: 'cancel',
+      slots: { icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'close' })] },
       text: trans('designer.applyTemplateDialog.cancelButton'),
       theme: 'default',
       variant: 'outline',
     },
     {
       id: 'apply',
+      slots: { icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'check' })] },
       text: needConfirm
         ? trans('designer.applyTemplateDialog.confirmOverwriteButton', {
             count: overrideCount.value,

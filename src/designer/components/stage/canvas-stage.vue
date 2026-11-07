@@ -164,6 +164,7 @@ function canvasMenuItems(): ContextMenuItem[] {
           class="canvas-locator__item"
           @click="locateToPage(layout.page)"
         >
+          <icon name="locate" class="h-3.5 w-3.5 shrink-0" />
           <span class="flex-1 truncate text-left">
             {{
               trans('designer.canvasStage.pageSummary', {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, h, ref, watch } from 'vue'
 
 import type {
   ActionProps,
@@ -132,6 +132,7 @@ const footerActions = computed<ActionProps[]>(() => {
   return [
     {
       id: 'close',
+      slots: { icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'close' })] },
       text: trans('designer.dataSourceDialog.closeButton'),
       theme: 'default',
       variant: 'outline',
@@ -141,6 +142,14 @@ const footerActions = computed<ActionProps[]>(() => {
         !draft.value ||
         (editingKey.value !== null && draftSnapshot.value === savedDraft.value),
       id: 'save',
+      slots: {
+        icon: () => [
+          h(Icon, {
+            class: 'h-3.5 w-3.5',
+            name: editingKey.value === null ? 'plus' : 'check',
+          }),
+        ],
+      },
       text: trans(
         editingKey.value === null
           ? 'designer.dataSourceDialog.createButton'
@@ -344,7 +353,8 @@ watch(
             "
             @click="selectSource(source.key)"
           >
-            <span class="text-[11px]">
+            <span class="flex items-center gap-1.5 text-[11px]">
+              <icon name="database" class="h-3.5 w-3.5 shrink-0" />
               {{ source.label || source.key }}
             </span>
             <span class="text-[10px] text-ink-dim/70">
@@ -368,6 +378,7 @@ watch(
             :title="trans('designer.dataSourceDialog.createSourceTitle')"
             @click="createSource"
           >
+            <template #icon><icon name="plus" class="h-3.5 w-3.5" /></template>
             {{ trans('designer.dataSourceDialog.createSourceButton') }}
           </t-button>
         </div>
@@ -463,6 +474,9 @@ watch(
                 />
                 <template #actions>
                   <t-button variant="outline" @click="inferFromSample">
+                    <template #icon>
+                      <icon name="table" class="h-3.5 w-3.5" />
+                    </template>
                     {{
                       trans('designer.dataSourceDialog.generateSchemaButton')
                     }}

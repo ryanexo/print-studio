@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
+import type { PageLayout } from '@/core/page-layout'
 import type { PageNode, PageTemplate, PrintDocument } from '@/core/types'
 
 import {
@@ -15,7 +16,7 @@ import {
   resolveTemplateInheritance,
 } from '@/core/document-model'
 import { DesignerException } from '@/core/errors'
-import { getPageContentRect } from '@/core/page-layout'
+import { resolvePageLayout } from '@/core/page-layout'
 import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
@@ -73,8 +74,9 @@ export function createTemplateStore(deps: {
     /** 解析页面应用的模板：缺省解析到内置空白模板，悬空引用为 undefined */
     function resolveFor(
       page: Partial<Pick<PageNode, 'id'>> & Pick<PageNode, 'templateId'>,
+      pageNumber?: number,
     ): PageTemplate | undefined {
-      return resolveDocumentTemplate(document.value, page)
+      return resolveDocumentTemplate(document.value, page, pageNumber)
     }
 
     /** 页面实际生效的非空白模板（徽标展示 / 覆盖确认的判断依据） */
@@ -138,7 +140,7 @@ export function createTemplateStore(deps: {
         trans('designer.templateStore.fromPageTemplateName', {
           pageName: source.name,
         }),
-        { height: source.height, width: source.width },
+        source,
       )
       template.background = source.background
       template.page.elements = source.elements.map((node) => {
@@ -201,6 +203,7 @@ export function createTemplateStore(deps: {
             template.page.width,
             template.page.height,
             template.name,
+            { margins: template.page.margins },
           )
           template.evenPage.id = `${template.id}-even`
         }
@@ -261,6 +264,7 @@ export function createTemplateStore(deps: {
           item.baseTemplateId = undefined
         }
       }
+      syncAppliedPageDimensions(BLANK_TEMPLATE_ID)
       pushHistory()
     }
 
@@ -283,9 +287,12 @@ export function createTemplateStore(deps: {
       source: PrintDocument,
       templateId?: string,
       pageIds?: Set<string>,
-    ): { dimensions: Pick<PageNode, 'height' | 'width'>; page: PageNode }[] {
+    ): {
+      dimensions: PageLayout
+      page: PageNode
+    }[] {
       const updates: {
-        dimensions: Pick<PageNode, 'height' | 'width'>
+        dimensions: PageLayout
         page: PageNode
       }[] = []
       for (const page of source.pages) {
@@ -302,11 +309,7 @@ export function createTemplateStore(deps: {
         if (!resolved) {
           continue
         }
-        const dimensions = {
-          height: resolved.page.height,
-          width: resolved.page.width,
-        }
-        getPageContentRect({ ...page, ...dimensions })
+        const dimensions = resolvePageLayout(resolved.page)
         updates.push({ dimensions, page })
       }
       return updates
@@ -344,8 +347,7 @@ export function createTemplateStore(deps: {
           page.templateId = templateId
           const resolved = resolveDocumentTemplate(document.value, page)
           if (resolved) {
-            page.width = resolved.page.width
-            page.height = resolved.page.height
+            Object.assign(page, resolvePageLayout(resolved.page))
           }
         }
       }
@@ -372,7 +374,7 @@ export function createTemplateStore(deps: {
         return
       }
       const template = editingTemplate.value
-      getPageContentRect({ ...page, ...patch })
+      const layout = resolvePageLayout({ ...page, ...patch })
       if (template) {
         const candidate = {
           ...document.value,
@@ -395,7 +397,7 @@ export function createTemplateStore(deps: {
         }
         resolveAppliedPageDimensions(candidate, template.id)
       }
-      Object.assign(page, patch)
+      Object.assign(page, patch, layout)
       if (template) {
         syncAppliedPageDimensions(template.id)
       }
