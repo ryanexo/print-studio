@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.json",
+  "include": ["../../dist/lib/**/*.d.ts"],
+  "exclude": [],
+  "compilerOptions": {
+    "types": []
+  }
+}

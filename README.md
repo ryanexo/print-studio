@@ -6,6 +6,7 @@
 
 ## 阅读导航
 
+- [lib 模式 API 文档](docs/lib/index.md)：VitePress 接入指南与自动生成的公开 API 参考；运行 `pnpm docs:dev` 本地阅读，`pnpm docs:build` 构建静态站点。
 - [启动、构建与部署](#启动构建与部署)
 - [技术栈与项目结构](#技术栈与项目结构)
 - [架构：一切由注册表驱动](#架构一切由注册表驱动)
@@ -90,8 +91,9 @@ pnpm preview
 
 ```text
 .
+├── .agents/                     Agent 架构、编码、扩展与术语约束
 ├── build/                       构建共享配置、包元数据与 CSS 作用域插件
-├── docs/                        架构、编码、扩展与术语约束等
+├── docs/                        项目使用指南与 API 文档（docs/lib/ 为 VitePress 站点）
 ├── examples/embedded/           宿主嵌入、保存与独立输出示例
 ├── scripts/                     浏览器交互与国际化验证脚本
 ├── src/
@@ -568,7 +570,7 @@ interface DocumentParser<TOutput, TOptions = Record<string, never>> {
 
 ## 开发规范与验证
 
-先阅读 [AGENTS.md](AGENTS.md)、[架构约束](docs/architecture.md)、[编码规则](docs/coding-rules.md)、[扩展指南](docs/extension-guide.md) 和 [术语目录](docs/glossary.md)。README 说明实现，约束细则以这些文件为准。
+先阅读 [AGENTS.md](AGENTS.md)、[架构约束](.agents/architecture.md)、[编码规则](.agents/coding-rules.md)、[扩展指南](.agents/extension-guide.md) 和 [术语目录](.agents/glossary.md)。README 说明实现，约束细则以这些文件为准。
 
 - 修改前检查架构、相似能力和扩展点，以最小合理改动复用机制。
 - 保持核心/解析器依赖边界，元素差异通过能力契约实现。
