@@ -48,6 +48,7 @@ export type DesignerDialogName =
   | 'datasource'
   | 'element'
   | 'follow'
+  | 'follow-manager'
   | 'guide'
   | 'page'
   | 'preview'
@@ -62,7 +63,7 @@ export interface DesignerDialogState {
   guideId?: string
   name: DesignerDialogName
   pageId?: string
-  returnDialog?: 'repeat-manager'
+  returnDialog?: 'follow-manager' | 'repeat-manager'
 }
 
 export type DesignerToastKind = 'error' | 'info' | 'success'

@@ -8,6 +8,7 @@ import { registerBuiltinElements } from '@/elements'
 
 import { installBuiltinCommands } from '../commands/builtins'
 import FollowDialog from '../components/dialogs/follow-dialog.vue'
+import FollowManagerDialog from '../components/dialogs/follow-manager-dialog.vue'
 import DesignerForm from '../components/forms/designer-form.vue'
 import { getEditorContext } from '../context/editor-context'
 import { bindStoreEvents } from '../events/store-event-bindings'
@@ -64,6 +65,66 @@ function required<Value>(value: null | undefined | Value): Value {
 }
 
 describe('follow block editor', () => {
+  it('manages relationships without requiring a selected member and retains filters after editing', async () => {
+    const { block, store } = createFixture()
+    store.selection.clear()
+    const menuIds = ctx.commands.byGroup('data').map((command) => command.id)
+    expect(menuIds).toContain('data.manageFollowBlocks')
+    expect(menuIds).not.toContain('data.createFollow')
+    expect(menuIds).not.toContain('data.editFollow')
+    expect(menuIds).not.toContain('data.removeFollow')
+    await ctx.commands.execute('data.manageFollowBlocks')
+    const dialogStub = defineComponent({
+      props: { visible: Boolean },
+      setup(props, { slots }) {
+        return () => {
+          return props.visible
+            ? h('section', [slots.default?.(), slots.footer?.()])
+            : null
+        }
+      },
+    })
+    const manager = mount(FollowManagerDialog, {
+      global: { stubs: { BaseDialog: dialogStub } },
+    })
+    const settings = mount(FollowDialog, {
+      global: { stubs: { BaseDialog: dialogStub } },
+    })
+    disposers.push(
+      () => manager.unmount(),
+      () => settings.unmount(),
+    )
+    const relationshipCell = required(manager.find('tbody tr').findAll('td')[1])
+    expect(relationshipCell.text()).toContain('被跟随的目标元素Source')
+    expect(relationshipCell.text()).toContain('跟随它的元素Footer')
+    expect(relationshipCell.text()).toContain(`所属跟随区块：${block.name}`)
+    expect(manager.text()).toContain('Footer')
+    expect(manager.text()).toContain('2 mm')
+    await manager.get('input').setValue('Source')
+    await manager.get('button[aria-label="编辑跟随关系"]').trigger('click')
+    await flushPromises()
+    expect(store.ui.activeDialog).toMatchObject({
+      groupId: block.id,
+      name: 'follow',
+      returnDialog: 'follow-manager',
+    })
+    const cancel = required(
+      settings.findAll('button').find((button) => button.text() === '取消'),
+    )
+    await cancel.trigger('click')
+    await flushPromises()
+    expect(store.ui.activeDialog.name).toBe('follow-manager')
+    expect(manager.get('input').element.value).toBe('Source')
+    await manager.get('button[aria-label="解除跟随"]').trigger('click')
+    expect(store.followBlock.find(block.id)).toBeDefined()
+    manager.findAllComponents(dialogStub)[1].vm.$emit('confirm')
+    await flushPromises()
+    expect(store.followBlock.find(block.id)).toBeUndefined()
+    expect(store.element.get(block.elementIds[0])).toBeDefined()
+    store.history.undo()
+    expect(store.followBlock.find(block.id)).toBeDefined()
+  })
+
   it('creates atomically and supports undo and redo', () => {
     const { block, store } = createFixture()
     store.history.undo()

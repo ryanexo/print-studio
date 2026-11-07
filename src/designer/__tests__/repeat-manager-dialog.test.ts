@@ -85,6 +85,33 @@ function mountDialog(component = RepeatManagerDialog): VueWrapper {
 }
 
 describe('repeat group manager', () => {
+  it('moves bulk removal into the manager and confirms removal of the active page only', async () => {
+    const store = ctx.store()
+    const firstGroup = addGroup('第一页区块')
+    store.page.add(210, 297, '第二页')
+    const secondGroup = addGroup('第二页区块')
+    expect(
+      ctx.commands.byGroup('data').map((command) => command.id),
+    ).not.toContain('data.removePageGroups')
+    await ctx.commands.execute('data.manageRepeatGroups')
+    const wrapper = mountDialog()
+    const remove = wrapper
+      .findAll('button')
+      .find((button) => button.text() === '删除当前页所有循环区块')
+    expect(remove).toBeDefined()
+    await remove?.trigger('click')
+    expect(store.repeatGroup.find(secondGroup.id)).toBeDefined()
+    const confirmation = wrapper
+      .findAllComponents(dialogStub)
+      .find((dialog) => dialog.props('title') === '删除当前页所有循环区块')
+    expect(confirmation?.text()).toContain('第二页')
+    confirmation?.vm.$emit('confirm')
+    await flushPromises()
+    expect(store.repeatGroup.find(secondGroup.id)).toBeUndefined()
+    expect(store.repeatGroup.find(firstGroup.id)).toBeDefined()
+    expect(store.element.get(secondGroup.elementIds[0])).toBeDefined()
+  })
+
   it('keeps the data menu fixed as groups grow and retains targeted settings', async () => {
     const menuBefore = ctx.commands.byGroup('data').flatMap((command) => {
       return toMenuItems(command, () => {})

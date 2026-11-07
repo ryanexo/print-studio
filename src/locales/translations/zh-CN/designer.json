@@ -1,14 +1,33 @@
 {
   "followBlock": {
     "defaultName": "跟随区块",
-    "createTitle": "设置跟随",
-    "settingsTitle": "跟随设置",
+    "createTitle": "为选中元素新建跟随",
+    "settingsTitle": "编辑跟随关系",
     "removeTitle": "解除跟随",
     "nameLabel": "名称",
     "targetLabel": "跟随目标",
     "gapLabel": "跟随间距",
     "targetRequired": "请选择有效的跟随目标。",
     "repeatTarget": "循环区块"
+  },
+  "followManager": {
+    "dialogTitle": "跟随管理",
+    "searchLabel": "搜索跟随关系",
+    "searchPlaceholder": "搜索名称、成员或跟随目标",
+    "nameLabel": "跟随区块 / 成员元素",
+    "targetLabel": "跟随目标",
+    "blockLabel": "跟随区块",
+    "targetRoleLabel": "被跟随的目标",
+    "followerRoleLabel": "跟随它的元素",
+    "blockNameLabel": "所属跟随区块：{name}",
+    "gapLabel": "间距",
+    "elementTarget": "元素",
+    "missingTarget": "目标不存在",
+    "createHint": "先在画布选中要跟随的元素，再新建跟随。区块排在目标下方，并保持指定间距。",
+    "emptyMessage": "文档中没有跟随关系",
+    "noResultsMessage": "没有匹配的跟随关系",
+    "countLabel": "共 {count} 个跟随关系",
+    "removeMessage": "确定解除「{name}」的跟随关系吗？依赖此区块的下游跟随关系也会解除，成员元素将保留。"
   },
   "types": {
     "data": "数据",
@@ -369,6 +388,7 @@
     "collectionPickerTitle": "选择数组字段"
   },
   "repeatManager": {
+    "removePageMessage": "确定删除当前页「{pageName}」的全部 {count} 个循环区块吗？成员元素将保留，相关跟随关系也会解除。",
     "dialogTitle": "循环区块管理",
     "searchPlaceholder": "搜索名称或绑定数组",
     "allPagesLabel": "全部页面",

@@ -406,6 +406,7 @@ watch(
         </div>
         <div class="preview-dialog__data-content">
           <designer-field
+            class="preview-dialog__data-field"
             stacked
             :label="trans('designer.previewDialog.printDataLabel')"
             :validate-status="jsonErrorKey ? 'error' : undefined"
@@ -422,7 +423,7 @@ watch(
             <t-textarea
               v-model="inputJson"
               class="preview-dialog__json"
-              :autosize="{ minRows: 14, maxRows: 28 }"
+              :autosize="false"
               :spellcheck="false"
             />
           </designer-field>
@@ -719,16 +720,47 @@ watch(
   background: var(--td-bg-color-container);
 }
 .preview-dialog__data-content {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
   padding: 14px;
-  overflow: auto;
+  overflow: hidden;
+}
+.preview-dialog__data-field,
+.preview-dialog__data-field :deep(.t-form__controls),
+.preview-dialog__data-field :deep(.t-form__controls-content),
+.preview-dialog__data-field :deep(.designer-field__body),
+.preview-dialog__data-field :deep(.designer-field__control) {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  align-items: stretch;
+}
+.preview-dialog__data-field {
+  margin-bottom: 0;
+}
+.preview-dialog__data-field :deep(.t-form__label),
+.preview-dialog__data-field :deep(.t-input__extra) {
+  flex-shrink: 0;
+}
+.preview-dialog__json {
+  flex: 1;
+  min-height: 0;
 }
 .preview-dialog__json :deep(textarea) {
+  height: 100%;
+  min-height: 0;
+  resize: none;
+  overflow-y: auto;
   font-family: Consolas, monospace;
   font-size: 12px;
   line-height: 1.7;
 }
 .preview-dialog__data-actions {
   display: flex;
+  flex-shrink: 0;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;

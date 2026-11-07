@@ -12,6 +12,7 @@ const store = ctx.store()
 const search = ref('')
 const pageId = ref('')
 const pendingRemovalId = ref<null | string>(null)
+const removingPage = ref(false)
 const pageOptions = computed(() => {
   return [
     { label: trans('designer.repeatManager.allPagesLabel'), value: '' },
@@ -45,10 +46,16 @@ function removeGroup(): void {
   pendingRemovalId.value = null
 }
 
+function removePageGroups(): void {
+  execute('data.removePageGroups')
+  removingPage.value = false
+}
+
 watch(
   () => store.ui.activeDialog.name,
   (name, previousName) => {
     pendingRemovalId.value = null
+    removingPage.value = false
     if (name === 'repeat-manager' && previousName !== 'repeat') {
       search.value = ''
       pageId.value = ''
@@ -85,7 +92,7 @@ watch(
         </div>
       </div>
       <div class="min-h-0 flex-1 overflow-auto">
-        <table class="w-full table-fixed text-left text-[12px]">
+        <table class="block-manager w-full table-fixed text-left text-[12px]">
           <thead class="sticky top-0 z-10 bg-panel-2 text-ink-dim">
             <tr>
               <th class="px-3 py-2 font-normal">
@@ -194,6 +201,14 @@ watch(
           trans('designer.repeatManager.countLabel', { count: groups.length })
         }}
       </span>
+      <t-button
+        theme="danger"
+        variant="outline"
+        :disabled="store.repeatGroup.activePageGroups.length === 0"
+        @click="removingPage = true"
+      >
+        {{ trans('designer.builtins.deletePageRepeatGroupsTitle') }}
+      </t-button>
       <t-button variant="outline" @click="store.ui.closeDialog()">
         <template #icon><icon name="close" class="h-3.5 w-3.5" /></template>
         {{ trans('designer.repeatManager.closeButton') }}
@@ -219,4 +234,25 @@ watch(
       })
     }}
   </base-dialog>
+  <base-dialog
+    :visible="removingPage"
+    :title="trans('designer.builtins.deletePageRepeatGroupsTitle')"
+    :width="420"
+    :confirm-btn="{
+      content: trans('designer.builtins.deletePageRepeatGroupsTitle'),
+      theme: 'danger',
+    }"
+    @confirm="removePageGroups"
+    @cancel="removingPage = false"
+    @close="removingPage = false"
+  >
+    {{
+      trans('designer.repeatManager.removePageMessage', {
+        pageName: store.page.get(store.page.activeId)?.name,
+        count: store.repeatGroup.activePageGroups.length,
+      })
+    }}
+  </base-dialog>
 </template>
+
+<style scoped src="./block-manager.css"></style>

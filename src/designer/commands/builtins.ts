@@ -630,11 +630,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
           editor.followBlock.getByElements(editor.selection.ids).length === 0
         )
       },
-      group: 'data',
       icon: 'link',
       id: 'data.createFollow',
       order: 4,
-      run: (context) => {
+      run: (context, ...args) => {
         const editor = context.store()
         if (
           editor.template.editingId ||
@@ -643,7 +642,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         ) {
           return
         }
-        editor.ui.openDialog('follow')
+        editor.ui.openDialog('follow', undefined, undefined, undefined, {
+          returnDialog:
+            args[0] === 'follow-manager' ? 'follow-manager' : undefined,
+        })
       },
       get title() {
         return trans('designer.followBlock.createTitle')
@@ -652,7 +654,6 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     {
       enabled: () =>
         Boolean(store().followBlock.selected) && !store().template.editingId,
-      group: 'data',
       icon: 'link',
       id: 'data.editFollow',
       order: 5,
@@ -663,7 +664,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
             ? args[0]
             : editor.followBlock.selected?.id
         if (id && editor.followBlock.find(id)) {
-          editor.ui.openDialog('follow', undefined, id)
+          editor.ui.openDialog('follow', undefined, id, undefined, {
+            returnDialog:
+              args[1] === 'follow-manager' ? 'follow-manager' : undefined,
+          })
         }
       },
       get title() {
@@ -673,7 +677,6 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     {
       enabled: () =>
         Boolean(store().followBlock.selected) && !store().template.editingId,
-      group: 'data',
       icon: 'unlink',
       id: 'data.removeFollow',
       order: 6,
@@ -693,6 +696,36 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       group: 'data',
+      icon: 'link',
+      id: 'data.manageFollowBlocks',
+      order: 4,
+      run: (context) => context.store().ui.openDialog('follow-manager'),
+      get title() {
+        return trans('designer.followManager.dialogTitle')
+      },
+    },
+    {
+      icon: 'locate',
+      id: 'data.locateFollow',
+      run: async (context, ...args) => {
+        const editor = context.store()
+        const block = editor.followBlock.find(String(args[0] ?? ''))
+        if (!block || !editor.page.get(block.pageId)) {
+          return
+        }
+        editor.template.exitEdit()
+        editor.scope.activate(block.pageId)
+        editor.selection.set([...block.elementIds])
+        editor.ui.closeDialog()
+        await nextTick()
+        await context.commands.execute('view.centerPages', block.pageId)
+      },
+      get title() {
+        return trans('designer.repeatManager.locateLabel')
+      },
+    },
+    {
+      group: 'data',
       icon: 'database',
       id: 'data.manage',
       order: 1,
@@ -703,7 +736,6 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       enabled: hasSelection,
-      group: 'data',
       get help() {
         return trans('designer.builtins.createRepeatGroupHelp')
       },
@@ -783,7 +815,6 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     {
       danger: true,
       enabled: () => store().repeatGroup.activePageGroups.length > 0,
-      group: 'data',
       icon: 'trash',
       id: 'data.removePageGroups',
       order: 20,

@@ -114,6 +114,10 @@ const footerActions = computed<ActionProps[]>(() => {
 })
 
 function close(): void {
+  if (store.ui.activeDialog.returnDialog === 'follow-manager') {
+    store.ui.openDialog('follow-manager')
+    return
+  }
   store.ui.closeDialog()
 }
 
@@ -186,7 +190,13 @@ watch(
 <template>
   <base-dialog
     :visible="store.ui.activeDialog.name === 'follow'"
-    :title="trans('designer.followBlock.settingsTitle')"
+    :title="
+      trans(
+        meta.id
+          ? 'designer.followBlock.settingsTitle'
+          : 'designer.followBlock.createTitle',
+      )
+    "
     :width="430"
     @close="close"
   >
