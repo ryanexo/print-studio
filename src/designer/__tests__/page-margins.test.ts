@@ -73,6 +73,38 @@ function mountDialog(): VueWrapper {
 }
 
 describe('page margin editing', () => {
+  it('renders translucent page and inherited template backgrounds on white paper', async () => {
+    const store = ctx.store()
+    store.page.update(store.page.activeId, {
+      background: 'rgba(255, 5, 5, 0.31)',
+    })
+    const wrapper = mount(PageView, {
+      global: {
+        stubs: {
+          ElementRenderer: true,
+          GuidesLayer: true,
+          RepeatOverlay: true,
+          SelectionOverlay: true,
+        },
+      },
+      props: { offsetX: 0, offsetY: 0, page: store.page.active, pxPerMm: 2 },
+    })
+    wrappers.push(wrapper)
+    const surface = wrapper.get('.page-surface').element as HTMLElement
+    expect(surface.style.background).toBe('rgb(255, 178, 178)')
+    expect(store.page.active.background).toBe('rgba(255, 5, 5, 0.31)')
+
+    const template = store.template.create()
+    store.template.update(template.id, { background: 'rgba(0, 0, 255, 0.5)' })
+    store.template.applyToPages([store.page.activeId], template.id)
+    await nextTick()
+    expect(surface.style.background).toBe('rgb(128, 128, 255)')
+
+    store.template.enterEdit(template.id)
+    await wrapper.setProps({ page: template.page })
+    expect(surface.style.background).toBe('rgb(128, 128, 255)')
+  })
+
   it('copies margins independently, preserves geometry and supports undo, redo and reload', () => {
     const store = ctx.store()
     const page = store.page.active

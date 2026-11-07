@@ -9,6 +9,7 @@ import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
 
 import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
+import { resolvePageBackground } from '@/core/render/color'
 import { styleToString } from '@/core/render/html'
 import { trans } from '@/locales/runtime'
 
@@ -113,7 +114,7 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
       .filter((html) => html !== '')
       .join('\n')
     return [
-      `<section class="print-page" style="width:${round(page.width)}mm;height:${round(page.height)}mm;background:${page.background || '#ffffff'}">`,
+      `<section class="print-page" style="width:${round(page.width)}mm;height:${round(page.height)}mm;background:${resolvePageBackground(page.background)}">`,
       elementsHtml,
       '</section>',
     ].join('\n')

@@ -44,3 +44,56 @@ export function isNoColor(value: unknown): boolean {
 export function rgbToCss(rgb: Rgb): string {
   return `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`
 }
+
+export function resolvePageBackground(value: string | undefined): string {
+  if (value === undefined || isNoColor(value)) {
+    return '#ffffff'
+  }
+
+  const normalized = value.trim()
+  const hex = normalized.match(/^#([\da-f]{4}|[\da-f]{8})$/i)?.[1]
+  let rgb: null | Rgb = parseHexColor(normalized)
+  let alpha = 1
+
+  if (hex) {
+    const expanded =
+      hex.length === 4
+        ? [...hex].map((character) => character + character).join('')
+        : hex
+    rgb = parseHexColor(expanded.slice(0, 6))
+    alpha = parseInt(expanded.slice(6), 16) / 255
+  } else {
+    const functional = normalized.match(/^rgba?\(([^)]+)\)$/i)
+    if (functional) {
+      const channels = functional[1].trim().split(/[\s,/]+/)
+      if (
+        channels.length < 3 ||
+        channels.length > 4 ||
+        channels.some((channel) => !/^[+-]?(?:\d*\.?\d+)%?$/.test(channel))
+      ) {
+        return normalized
+      }
+
+      const [red, green, blue] = channels.slice(0, 3).map((channel) => {
+        const scale = channel.endsWith('%') ? 255 / 100 : 1
+        return Math.max(0, Math.min(255, Number.parseFloat(channel) * scale))
+      })
+      rgb = { b: blue, g: green, r: red }
+      if (channels[3] !== undefined) {
+        const scale = channels[3].endsWith('%') ? 1 / 100 : 1
+        alpha = Math.max(0, Math.min(1, Number.parseFloat(channels[3]) * scale))
+      }
+    }
+  }
+
+  if (!rgb) {
+    return normalized
+  }
+
+  const channels = [rgb.r, rgb.g, rgb.b].map((channel) => {
+    return Math.round(channel * alpha + 255 * (1 - alpha))
+      .toString(16)
+      .padStart(2, '0')
+  })
+  return `#${channels.join('')}`
+}
