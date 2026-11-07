@@ -6,7 +6,16 @@ export const followLayoutPlugin: DesignerPlugin = {
   name: 'builtin:follow-layout',
   setup(ctx) {
     const store = ctx.store()
-    const unregister = store.layout.register('follow', computeFollowLayout)
+    const unregister = store.layout.register(
+      'follow',
+      (document, movedElementIds) => {
+        if (movedElementIds.length > 0) {
+          store.followBlock.syncGaps(movedElementIds)
+        }
+
+        return computeFollowLayout(document)
+      },
+    )
     store.layout.apply()
     if (!store.history.canUndo && !store.history.canRedo) {
       store.history.reset()

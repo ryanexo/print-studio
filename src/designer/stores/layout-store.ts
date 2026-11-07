@@ -29,10 +29,12 @@ export function createLayoutStore(deps: {
       }
     }
 
-    function apply(): ElementLayoutPatch[] {
+    function apply(
+      movedElementIds: readonly string[] = [],
+    ): ElementLayoutPatch[] {
       const patches: ElementLayoutPatch[] = []
       for (const rule of rules.values()) {
-        for (const entry of rule(deps.document.data)) {
+        for (const entry of rule(deps.document.data, movedElementIds)) {
           const found = findElement(deps.document.data, entry.id)
           if (!found) {
             continue

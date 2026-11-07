@@ -16,11 +16,28 @@ export function getLayoutBounds(nodes: ElementNode[]): null | Rect {
 export function computeFollowLayout(
   document: PrintDocument,
 ): ElementLayoutPatch[] {
-  if (!document.followBlocks?.length) {
-    return []
-  }
-  validateFollowBlocks(document)
+  return resolveFollowLayout(document).patches
+}
+
+export function computeFollowGapUpdates(
+  document: PrintDocument,
+  movedElementIds: readonly string[],
+): { gap: number; id: string }[] {
+  return resolveFollowLayout(document, new Set(movedElementIds)).gaps
+}
+
+function resolveFollowLayout(
+  document: PrintDocument,
+  movedElementIds = new Set<string>(),
+): { gaps: { gap: number; id: string }[]; patches: ElementLayoutPatch[] } {
+  const gaps: { gap: number; id: string }[] = []
   const patches: ElementLayoutPatch[] = []
+
+  if (!document.followBlocks?.length) {
+    return { gaps, patches }
+  }
+
+  validateFollowBlocks(document)
 
   for (const page of document.pages) {
     const blocks = (document.followBlocks ?? []).filter(
@@ -65,8 +82,16 @@ export function computeFollowLayout(
       if (!targetBounds || !bounds) {
         return
       }
-      const offsetY =
-        targetBounds.y + targetBounds.height + block.gap - bounds.y
+
+      let gap = block.gap
+      if (block.elementIds.some((id) => movedElementIds.has(id))) {
+        gap = Math.max(0, bounds.y - targetBounds.y - targetBounds.height)
+        if (gap !== block.gap) {
+          gaps.push({ gap, id: block.id })
+        }
+      }
+
+      const offsetY = targetBounds.y + targetBounds.height + gap - bounds.y
       for (const id of block.elementIds) {
         const node = nodes.get(id)
         if (!node) {
@@ -86,5 +111,5 @@ export function computeFollowLayout(
     }
   }
 
-  return patches
+  return { gaps, patches }
 }
