@@ -137,7 +137,7 @@ onBeforeUnmount(() => {
               :title="item.help"
               :class="[
                 item.disabled
-                  ? 'cursor-default text-ink-dim/40'
+                  ? 'cursor-not-allowed text-ink-dim/40'
                   : item.danger
                     ? 'text-danger hover:bg-danger hover:text-white'
                     : 'text-ink hover:bg-accent hover:text-white',

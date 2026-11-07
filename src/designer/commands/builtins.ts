@@ -93,7 +93,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       dividerBefore: true,
-      group: 'file',
+      group: 'page',
       icon: 'sliders',
       id: 'file.pageSetup',
       order: 10,
@@ -187,7 +187,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       group: 'edit',
       icon: 'trash',
       id: 'edit.delete',
-      order: 13,
+      order: 14,
       run: (ctx_, ...args) => {
         const editor = ctx_.store()
         const nodeId = args[0]
@@ -208,10 +208,11 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
     {
+      dividerBefore: true,
       group: 'edit',
       icon: 'select-all',
       id: 'edit.selectAll',
-      order: 14,
+      order: 20,
       run: (ctx_) => ctx_.store().selection.all(),
       shortcut: 'Ctrl+A',
       get title() {
@@ -239,10 +240,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     {
       danger: true,
       dividerBefore: true,
-      group: 'edit',
+      group: 'page',
       icon: 'clear',
       id: 'edit.clearPage',
-      order: 20,
+      order: 40,
       run: () => actions().clearActivePage(),
       get title() {
         return trans('designer.builtins.clearPageTitle')
@@ -250,8 +251,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       enabled: () => hasSelection() && !selectionLocked(ctx),
+      group: 'edit',
       icon: 'copy',
       id: 'edit.duplicate',
+      order: 13,
       label: () => {
         const count = store().selection.ids.length
         return count > 1
@@ -373,10 +376,11 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       checked: () => store().view.settings.showGuides,
+      dividerBefore: true,
       group: 'view',
       icon: 'line',
       id: 'view.toggleGuides',
-      order: 12,
+      order: 20,
       run: (ctx_) => {
         ctx_.store().view.updateSettings({
           showGuides: !ctx_.store().view.settings.showGuides,
@@ -391,7 +395,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       group: 'view',
       icon: 'lock',
       id: 'view.toggleGuidesLock',
-      order: 13,
+      order: 21,
       run: (ctx_) => {
         ctx_.store().view.updateSettings({
           guidesLocked: !ctx_.store().view.settings.guidesLocked,
@@ -406,7 +410,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       group: 'view',
       icon: 'plus',
       id: 'view.newGuide',
-      order: 14,
+      order: 22,
       run: (ctx_) =>
         ctx_.store().ui.openDialog('guide', ctx_.store().scope.active?.id),
       get title() {
@@ -418,7 +422,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       group: 'view',
       icon: 'rect',
       id: 'view.toggleMargins',
-      order: 18,
+      order: 12,
       run: (ctx_) => {
         ctx_.store().view.updateSettings({
           showMargins: !ctx_.store().view.settings.showMargins,
@@ -441,7 +445,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         group: 'view' as const,
         icon,
         id: `view.pageLayout.${mode}`,
-        order: 15 + index,
+        order: 30 + index,
         run: (ctx_: EditorContext) => {
           ctx_.store().view.updateSettings({ pageLayoutMode: mode })
         },
@@ -451,12 +455,11 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       }
     }),
     {
-      dividerBefore: true,
       enabled: () => store().guide.hasAny,
       group: 'view',
       icon: 'clear',
       id: 'view.clearGuides',
-      order: 20,
+      order: 23,
       run: (ctx_) => ctx_.store().guide.clear(),
       get title() {
         return trans('designer.builtins.clearGuidesTitle')
@@ -586,10 +589,11 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
     {
+      dividerBefore: true,
       group: 'page',
       icon: 'apply-template',
       id: 'page.applyTemplate',
-      order: 4,
+      order: 20,
       run: (ctx_, ...args) => {
         const editor = ctx_.store()
         // 预设目标页：显式传入或当前活动页（对话框据此填起止页）
@@ -605,7 +609,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       group: 'page',
       icon: 'unlink',
       id: 'page.detachTemplate',
-      order: 5,
+      order: 21,
       run: (context, ...args) => {
         const editor = context.store()
         const pageId =
@@ -699,10 +703,11 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
     {
-      group: 'data',
+      dividerBefore: true,
+      group: 'layout',
       icon: 'link',
       id: 'data.manageFollowBlocks',
-      order: 4,
+      order: 40,
       run: (context) => context.store().ui.openDialog('follow-manager'),
       get title() {
         return trans('designer.followManager.dialogTitle')
@@ -759,6 +764,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
     {
+      dividerBefore: true,
       group: 'data',
       icon: 'loop',
       id: 'data.manageRepeatGroups',
@@ -840,20 +846,21 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
 
     /* ---------------- 导出 ---------------- */
     {
-      group: 'export',
+      dividerBefore: true,
+      group: 'file',
       icon: 'eye',
       id: 'export.preview',
-      order: 1,
+      order: 20,
       run: (ctx_) => ctx_.store().ui.openDialog('preview'),
       get title() {
         return trans('designer.builtins.printPreviewTitle')
       },
     },
     {
-      group: 'export',
+      group: 'file',
       icon: 'printer',
       id: 'export.print',
-      order: 2,
+      order: 21,
       run: () => actions().printDocument(),
       shortcut: 'Ctrl+P',
       get title() {
@@ -861,7 +868,6 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
     {
-      dividerBefore: true,
       group: 'export',
       icon: 'download',
       id: 'export.html',
@@ -896,9 +902,12 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
     {
+      dividerBefore: true,
       enabled: () => hasSelection() && !selectionLocked(ctx),
+      group: 'layout',
       icon: 'layer-up',
       id: 'element.bringForward',
+      order: 20,
       run: (ctx_) => ctx_.store().element.reorder(1),
       shortcut: 'Ctrl+]',
       get title() {
@@ -907,8 +916,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       enabled: () => hasSelection() && !selectionLocked(ctx),
+      group: 'layout',
       icon: 'layer-down',
       id: 'element.sendBackward',
+      order: 21,
       run: (ctx_) => ctx_.store().element.reorder(-1),
       shortcut: 'Ctrl+[',
       get title() {
@@ -917,8 +928,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       enabled: () => hasSelection() && !selectionLocked(ctx),
+      group: 'layout',
       icon: 'front',
       id: 'element.bringFront',
+      order: 22,
       run: (ctx_) => ctx_.store().element.sendTo('front'),
       get title() {
         return trans('designer.builtins.bringToFrontTitle')
@@ -926,8 +939,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       enabled: () => hasSelection() && !selectionLocked(ctx),
+      group: 'layout',
       icon: 'back',
       id: 'element.sendBack',
+      order: 23,
       run: (ctx_) => ctx_.store().element.sendTo('back'),
       get title() {
         return trans('designer.builtins.sendToBackTitle')
@@ -1001,10 +1016,13 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         ['vcenter', 'designer.builtins.alignMiddleTitle'],
         ['bottom', 'designer.builtins.alignBottomTitle'],
       ] as const
-    ).map(([mode, title]) => {
+    ).map(([mode, title], index) => {
       return {
         enabled: hasSelection,
+        group: 'layout' as const,
+        icon: `align-${mode}`,
         id: `element.align.${mode}`,
+        order: 1 + index,
         run: (ctx_: EditorContext) => ctx_.store().element.align(mode),
         get title() {
           return trans('designer.builtins.alignElementsTitle', {
@@ -1014,8 +1032,12 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       }
     }),
     {
+      dividerBefore: true,
       enabled: hasSelection,
+      group: 'layout',
+      icon: 'dist-h',
       id: 'element.distribute.h',
+      order: 10,
       run: (ctx_) => ctx_.store().element.distribute('h'),
       get title() {
         return trans('designer.builtins.distributeHorizontallyTitle')
@@ -1023,7 +1045,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
     {
       enabled: hasSelection,
+      group: 'layout',
+      icon: 'dist-v',
       id: 'element.distribute.v',
+      order: 11,
       run: (ctx_) => ctx_.store().element.distribute('v'),
       get title() {
         return trans('designer.builtins.distributeVerticallyTitle')

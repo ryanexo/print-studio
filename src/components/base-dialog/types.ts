@@ -1,6 +1,7 @@
-import type { DialogProps } from 'tdesign-vue-next'
+import type { DialogCloseContext, DialogProps } from 'tdesign-vue-next'
 
 export interface BaseDialogProps {
+  beforeClose?: (context: DialogCloseContext) => boolean
   bodyPadding?: boolean
   cancelBtn?: DialogProps['cancelBtn']
   closeOnEscKeydown?: boolean

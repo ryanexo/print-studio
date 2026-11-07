@@ -142,6 +142,44 @@ describe('BaseDialog', () => {
     expect(wrapper.emitted('update:visible')).toBeUndefined()
   })
 
+  it('lets the close guard retain visibility and content for both close button and Escape', async () => {
+    const beforeClose = vi.fn(() => false)
+    const wrapper = await mountDialog({ beforeClose })
+    const input = document.querySelector<HTMLInputElement>('input')
+    if (!input) {
+      throw new Error('Missing dialog input')
+    }
+    input.value = 'Unsaved draft'
+    document.querySelector<HTMLButtonElement>('[aria-label="关闭"]')?.click()
+    await flushPromises()
+    expect(beforeClose).toHaveBeenLastCalledWith(
+      expect.objectContaining({ trigger: 'close-btn' }),
+    )
+    expect(wrapper.findComponent(Dialog).props('visible')).toBe(true)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(document.querySelector('input')).toBe(input)
+    expect(input.value).toBe('Unsaved draft')
+
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        code: 'Escape',
+        key: 'Escape',
+      }),
+    )
+    await flushPromises()
+    expect(beforeClose).toHaveBeenLastCalledWith(
+      expect.objectContaining({ trigger: 'esc' }),
+    )
+    expect(wrapper.findComponent(Dialog).props('visible')).toBe(true)
+
+    beforeClose.mockReturnValue(true)
+    document.querySelector<HTMLButtonElement>('[aria-label="关闭"]')?.click()
+    await flushPromises()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(wrapper.emitted('update:visible')).toEqual([[false]])
+  })
+
   it('handles Enter once and ignores composition, multiline input and loading', async () => {
     const wrapper = await mountDialog({ confirmOnEnter: true })
     const input = document.querySelector('input')

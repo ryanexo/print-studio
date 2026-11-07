@@ -37,6 +37,7 @@ export const panelsPlugin: DesignerPlugin = {
     ]
     const previous = ctx.commands.get('view.resetPanels')
     const command = {
+      dividerBefore: true,
       group: 'view' as const,
       icon: 'panel-dock',
       id: 'view.resetPanels',

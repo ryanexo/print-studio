@@ -191,6 +191,9 @@ function onMousedown(event: MouseEvent): void {
 }
 
 async function onClose(context: DialogCloseContext): Promise<void> {
+  if (props.beforeClose && !props.beforeClose(context)) {
+    return
+  }
   dialogVisible.value = false
   await nextTick()
   emit('close', context)

@@ -11,13 +11,22 @@ export function getPanelInspectorSections(
   sections: InspectorSection[],
   node: ElementNode,
 ): InspectorSection[] {
+  return getVisibleInspectorSections(sections, node, { includeAdvanced: false })
+}
+
+export function getVisibleInspectorSections(
+  sections: InspectorSection[],
+  node: ElementNode,
+  options: { includeAdvanced?: boolean } = {},
+): InspectorSection[] {
   return sections
     .map((section) => {
       return {
         ...section,
         fields: section.fields.filter((field) => {
           return (
-            !(field.advanced ?? section.advanced ?? false) &&
+            (options.includeAdvanced !== false ||
+              !(field.advanced ?? section.advanced ?? false)) &&
             (field.showIf?.(node.props) ?? true)
           )
         }),
