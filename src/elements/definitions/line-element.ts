@@ -172,6 +172,7 @@ export const lineElement = defineElement({
     })
   },
   type: 'line',
+  worker: { canExpand: () => true, html: true },
 })
 
 /** 输出属性保留两位小数，避免浮点尾巴进入 HTML 字符串 */

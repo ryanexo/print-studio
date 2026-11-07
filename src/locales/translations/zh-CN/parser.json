@@ -19,6 +19,12 @@
     "elementDrawFailed": "[pdf-parser] 元素 {elementType}({elementId}) 绘制失败",
     "svgImageDecodeFailed": "SVG 光栅化图片解码失败"
   },
+  "worker": {
+    "cancelled": "渲染任务已取消",
+    "timeout": "后台渲染超时，请重试或关闭 Worker 后重试",
+    "failed": "后台渲染进程异常，请重试",
+    "messageFailed": "后台渲染结果读取失败"
+  },
   "types": {
     "duplicateParser": "解析器 \"{parserId}\" 已注册"
   }

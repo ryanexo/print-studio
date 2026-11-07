@@ -150,6 +150,7 @@ export const imageElement = defineElement({
     )
   },
   type: 'image',
+  worker: { canExpand: () => true, html: true },
 })
 
 function decode(

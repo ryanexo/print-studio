@@ -389,4 +389,8 @@ export const textElement = defineElement({
     })
   },
   type: 'text',
+  worker: {
+    canExpand: (node) => !node.props.autoHeight,
+    html: true,
+  },
 })

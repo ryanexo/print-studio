@@ -19,7 +19,7 @@ document.documentElement.setAttribute('theme-mode', 'dark')
 const app = createApp(App)
 
 app.use(createPinia())
-const ctx = installDesigner(app)
+const ctx = installDesigner(app, { rendering: { worker: true } })
 configureAppI18n({
   onError: function (error) {
     void ctx.errors.capture(error)

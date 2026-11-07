@@ -1,4 +1,5 @@
 import type { EditorContext } from '@/designer/context/editor-context'
+import type { RenderExecutionOptions } from '@/parser'
 /**
  * 文档级动作：新建 / 打开 / 保存 JSON，导出 HTML / PDF，打印与预览。
  * 所有输出动作都通过解析器完成，设计器本身不产生任何输出格式。
@@ -9,7 +10,6 @@ import type { EditorContext } from '@/designer/context/editor-context'
 import { buildSampleInput } from '@/core/data-source'
 import { DesignerException } from '@/core/errors'
 import { trans } from '@/locales/runtime'
-import { renderPrintTemplate, renderPrintTemplatePdf } from '@/parser'
 
 import { downloadBlob, downloadText, printHtml } from './file-service'
 
@@ -92,7 +92,7 @@ export function useDocumentActions(ctx: EditorContext) {
   }
 
   async function exportHtml(input?: Record<string, unknown>): Promise<void> {
-    const { html, warnings } = await renderPrintTemplate(
+    const { html, warnings } = await store.rendering.html(
       store.document.data,
       resolveInput(input),
     )
@@ -110,7 +110,7 @@ export function useDocumentActions(ctx: EditorContext) {
 
   async function exportPdf(input?: Record<string, unknown>): Promise<void> {
     store.ui.toast(trans('designer.documentActions.generatingPdfMessage'))
-    const { blob, warnings } = await renderPrintTemplatePdf(
+    const { blob, warnings } = await store.rendering.pdf(
       store.document.data,
       resolveInput(input),
     )
@@ -126,7 +126,7 @@ export function useDocumentActions(ctx: EditorContext) {
   }
 
   async function printDocument(input?: Record<string, unknown>): Promise<void> {
-    const { html, warnings } = await renderPrintTemplate(
+    const { html, warnings } = await store.rendering.html(
       store.document.data,
       resolveInput(input),
     )
@@ -137,8 +137,14 @@ export function useDocumentActions(ctx: EditorContext) {
   /** 预览渲染：返回 HTML 与展开告警，供预览对话框展示 */
   async function renderPreviewHtml(
     input?: Record<string, unknown>,
+    execution?: RenderExecutionOptions,
   ): Promise<{ html: string; warnings: string[] }> {
-    return renderPrintTemplate(store.document.data, resolveInput(input))
+    return store.rendering.html(
+      store.document.data,
+      resolveInput(input),
+      undefined,
+      execution,
+    )
   }
 
   function clearActivePage(): void {

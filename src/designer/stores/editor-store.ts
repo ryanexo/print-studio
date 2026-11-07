@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { onScopeDispose, watch } from 'vue'
 
 import { createClipboardStore } from './clipboard-store'
+import { createConfigStore } from './config-store'
 import { createDataSourceStore } from './data-source-store'
 import { createDocumentStore } from './document-store'
 import { createElementStore } from './element-store'
@@ -11,6 +12,7 @@ import { createHistoryStore } from './history-store'
 import { createPageStore } from './page-store'
 import { createPanelStore } from './panel-store'
 import { createPluginStore } from './plugin-store'
+import { createRenderingStore } from './rendering-store'
 import { createRepeatGroupStore } from './repeat-group-store'
 import { createScopeStore } from './scope-store'
 import { createSelectionStore } from './selection-store'
@@ -20,6 +22,8 @@ import { createViewStore } from './view-store'
 import { createZIndexStore } from './z-index-store'
 
 export const useEditorStore = defineStore('editor', () => {
+  const config = createConfigStore()
+  const rendering = createRenderingStore({ config })
   const ui = createUiStore()
   const panel = createPanelStore()
   const plugin = createPluginStore()
@@ -145,6 +149,7 @@ export const useEditorStore = defineStore('editor', () => {
 
   const domains = {
     clipboard,
+    config,
     dataSource,
     document,
     element,
@@ -154,6 +159,7 @@ export const useEditorStore = defineStore('editor', () => {
     page,
     panel,
     plugin,
+    rendering,
     repeatGroup,
     scope,
     selection,

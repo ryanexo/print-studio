@@ -42,6 +42,7 @@ export function bindStoreEvents(
   const stopWatches = bindStateEvents(store, bus)
   const domains = {
     clipboard: store.clipboard,
+    config: store.config,
     dataSource: store.dataSource,
     document: store.document,
     element: store.element,
@@ -51,6 +52,7 @@ export function bindStoreEvents(
     page: store.page,
     panel: store.panel,
     plugin: store.plugin,
+    rendering: store.rendering,
     repeatGroup: store.repeatGroup,
     scope: store.scope,
     selection: store.selection,
@@ -61,6 +63,7 @@ export function bindStoreEvents(
   }
   const bindings = {
     clipboard: createClipboardBindings(store, bus),
+    config: {},
     dataSource: createDataSourceBindings(bus),
     document: createDocumentBindings(bus),
     element: createElementBindings(store, bus),
@@ -70,6 +73,7 @@ export function bindStoreEvents(
     page: createPageBindings(store, bus),
     panel: {},
     plugin: createPluginBindings(bus),
+    rendering: {},
     repeatGroup: createRepeatGroupBindings(bus),
     scope: {},
     selection: {},

@@ -258,4 +258,5 @@ export const barcodeElement = defineElement({
     )
   },
   type: 'barcode',
+  worker: { canExpand: () => true, html: false },
 })

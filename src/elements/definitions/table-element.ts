@@ -893,4 +893,5 @@ export const tableElement = defineElement({
     renderTablePdf(ctx, asTableProps(ctx.props))
   },
   type: 'table',
+  worker: { canExpand: () => true, html: true },
 })

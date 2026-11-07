@@ -54,33 +54,39 @@ class DocumentVariableRegistry {
 
 export const documentVariableRegistry = new DocumentVariableRegistry()
 
-documentVariableRegistry.register({
-  label: () => trans('designer.documentVariables.pageNumber'),
-  name: 'pageNumber',
-  resolve: (context) => context.pageNumber,
-  type: 'number',
-})
-documentVariableRegistry.register({
-  label: () => trans('designer.documentVariables.pageCount'),
-  name: 'pageCount',
-  resolve: (context) => context.pageCount,
-  type: 'number',
-})
-documentVariableRegistry.register({
-  label: () => trans('designer.documentVariables.now'),
-  name: 'now',
-  resolve: (context) => context.now,
-  type: 'date',
-})
-documentVariableRegistry.register({
-  label: () => trans('designer.documentVariables.documentName'),
-  name: 'documentName',
-  resolve: (context) => context.documentName,
-  type: 'string',
-})
-documentVariableRegistry.register({
-  label: () => trans('designer.documentVariables.pageName'),
-  name: 'pageName',
-  resolve: (context) => context.pageName,
-  type: 'string',
-})
+export const builtinDocumentVariables: readonly DocumentVariableDefinition[] = [
+  {
+    label: () => trans('designer.documentVariables.pageNumber'),
+    name: 'pageNumber',
+    resolve: (context) => context.pageNumber,
+    type: 'number',
+  },
+  {
+    label: () => trans('designer.documentVariables.pageCount'),
+    name: 'pageCount',
+    resolve: (context) => context.pageCount,
+    type: 'number',
+  },
+  {
+    label: () => trans('designer.documentVariables.now'),
+    name: 'now',
+    resolve: (context) => context.now,
+    type: 'date',
+  },
+  {
+    label: () => trans('designer.documentVariables.documentName'),
+    name: 'documentName',
+    resolve: (context) => context.documentName,
+    type: 'string',
+  },
+  {
+    label: () => trans('designer.documentVariables.pageName'),
+    name: 'pageName',
+    resolve: (context) => context.pageName,
+    type: 'string',
+  },
+]
+
+for (const definition of builtinDocumentVariables) {
+  documentVariableRegistry.register(definition)
+}
