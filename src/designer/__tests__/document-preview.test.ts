@@ -10,8 +10,8 @@ import { useDocumentPreview } from '../components/dialogs/use-document-preview'
 import { getEditorContext } from '../context/editor-context'
 import { useEditorStore } from '../stores/editor-store'
 
-const { render } = vi.hoisted(() => {
-  return { render: vi.fn() }
+const { loadFrame, render } = vi.hoisted(() => {
+  return { loadFrame: vi.fn(), render: vi.fn() }
 })
 
 vi.mock('@/designer/services/document-actions', () => {
@@ -19,6 +19,12 @@ vi.mock('@/designer/services/document-actions', () => {
     useDocumentActions() {
       return { renderPreviewHtml: render }
     },
+  }
+})
+
+vi.mock('@/core/render/frame', () => {
+  return {
+    loadFrameHtml: loadFrame,
   }
 })
 
@@ -32,6 +38,12 @@ beforeEach(() => {
   setActivePinia(pinia)
   useEditorStore().document.create()
   render.mockReset()
+  loadFrame.mockReset()
+  loadFrame.mockImplementation(
+    async (frame: HTMLIFrameElement, html: string) => {
+      frame.srcdoc = html
+    },
+  )
   render.mockResolvedValue({ html: '<p>sample</p>', warnings: [] })
 })
 
@@ -68,6 +80,79 @@ function pendingRender() {
 }
 
 describe('document preview lifecycle', () => {
+  it('keeps progress visible and printing blocked until resources are ready', async () => {
+    let complete!: () => void
+    loadFrame.mockImplementationOnce((_frame, _html, options) => {
+      options.onProgress({ loaded: 1, total: 3 })
+      return new Promise<void>((resolve) => {
+        complete = resolve
+      })
+    })
+    useEditorStore().ui.openDialog('preview')
+    const { preview, wrapper } = mountPreview()
+    await flushPromises()
+    const target = (wrapper.get('iframe').element as HTMLIFrameElement)
+      .contentWindow
+    if (!target) {
+      throw new Error('Missing preview window')
+    }
+    const print = vi.spyOn(target, 'print').mockImplementation(() => {})
+    vi.spyOn(target, 'focus').mockImplementation(() => {})
+    expect(preview.loading.value).toBe(true)
+    expect(preview.resourceProgress.value).toEqual({ loaded: 1, total: 3 })
+    preview.printFrame()
+    expect(print).not.toHaveBeenCalled()
+    complete()
+    await flushPromises()
+    expect(preview.loading.value).toBe(false)
+    preview.printFrame()
+    expect(print).toHaveBeenCalledOnce()
+  })
+
+  it('shows resource warnings while keeping the preview printable', async () => {
+    render.mockResolvedValueOnce({
+      html: '<p>sample</p>',
+      warnings: ['binding warning'],
+    })
+    loadFrame.mockImplementationOnce(async (_frame, _html, options) => {
+      options.onWarning('图片加载失败：broken.png')
+    })
+    const capture = vi.spyOn(getEditorContext().errors, 'capture')
+    useEditorStore().ui.openDialog('preview')
+    const { preview, wrapper } = mountPreview()
+    await flushPromises()
+    expect(preview.loading.value).toBe(false)
+    expect(preview.renderError.value).toBeNull()
+    expect(preview.warnings.value).toEqual([
+      'binding warning',
+      '图片加载失败：broken.png',
+    ])
+    expect(capture).not.toHaveBeenCalled()
+    const target = (wrapper.get('iframe').element as HTMLIFrameElement)
+      .contentWindow
+    if (!target) {
+      throw new Error('Missing preview window')
+    }
+    const print = vi.spyOn(target, 'print').mockImplementation(() => {})
+    vi.spyOn(target, 'focus').mockImplementation(() => {})
+    preview.printFrame()
+    expect(print).toHaveBeenCalledOnce()
+  })
+
+  it('reports fatal frame failures and blocks printing', async () => {
+    const failure = new Error('frame unavailable')
+    const capture = vi
+      .spyOn(getEditorContext().errors, 'capture')
+      .mockResolvedValue({ duplicate: false, handled: true })
+    loadFrame.mockRejectedValueOnce(failure)
+    useEditorStore().ui.openDialog('preview')
+    const { preview } = mountPreview()
+    await flushPromises()
+    expect(preview.loading.value).toBe(false)
+    expect(preview.renderError.value).toEqual({ detail: 'frame unavailable' })
+    expect(capture).toHaveBeenCalledWith(failure, { source: 'preview.render' })
+  })
+
   it('blocks printing pending or invalid input and supports format and refresh', async () => {
     useEditorStore().ui.openDialog('preview')
     const { preview, wrapper } = mountPreview()

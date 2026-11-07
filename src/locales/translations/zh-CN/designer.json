@@ -337,7 +337,7 @@
     "refreshPreview": "刷新预览",
     "closeData": "收起打印数据",
     "formatJson": "格式化",
-    "warningCount": "{count} 条数据绑定告警",
+    "warningCount": "{count} 条预览告警",
     "totalPages": "共 {count} 页",
     "readyStatus": "预览已就绪",
     "errorStatus": "预览未就绪",
@@ -353,6 +353,8 @@
     "singleWarningSummary": "发现 {count} 条数据绑定警告：{warning}",
     "multipleWarningsSummary": "发现 {count} 条数据绑定警告。第 1 条：{warning}",
     "generatingHtmlMessage": "正在生成预览…",
+    "loadingResourcesMessage": "正在加载图片与字体…",
+    "imageProgressMessage": "图片已加载 {loaded}/{total}",
     "printDataLabel": "打印数据（JSON）",
     "printDataHint": "顶层键名需与数据源键名一致，修改后自动更新预览。",
     "restoreSampleButton": "恢复示例数据"

@@ -2,7 +2,10 @@ import type { Ref } from 'vue'
 
 import { nextTick, onBeforeUnmount, ref } from 'vue'
 
+import type { FrameResourceProgress } from '@/core/render/frame'
 import type { RenderExecutionOptions } from '@/parser'
+
+import { loadFrameHtml } from '@/core/render/frame'
 
 export function usePreviewRenderer(options: {
   capture: (error: unknown) => unknown
@@ -13,6 +16,7 @@ export function usePreviewRenderer(options: {
   ) => Promise<{ html: string; warnings: string[] }>
 }) {
   const loading = ref(false)
+  const resourceProgress = ref<FrameResourceProgress | null>(null)
   const renderError = ref<null | { detail: string }>(null)
   const warnings = ref<string[]>([])
   let version = 0
@@ -23,6 +27,7 @@ export function usePreviewRenderer(options: {
     controller?.abort()
     controller = undefined
     loading.value = false
+    resourceProgress.value = null
   }
 
   async function renderPreview(input: Record<string, unknown>): Promise<void> {
@@ -30,6 +35,7 @@ export function usePreviewRenderer(options: {
     controller = new AbortController()
     const current = ++version
     loading.value = true
+    resourceProgress.value = null
     renderError.value = null
     warnings.value = []
     try {
@@ -40,10 +46,24 @@ export function usePreviewRenderer(options: {
         return
       }
       warnings.value = result.warnings
-      loading.value = false
       await nextTick()
       if (current === version && options.frame.value) {
-        options.frame.value.srcdoc = result.html
+        await loadFrameHtml(options.frame.value, result.html, {
+          onProgress(progress) {
+            if (current === version) {
+              resourceProgress.value = progress
+            }
+          },
+          onWarning(message) {
+            if (current === version) {
+              warnings.value.push(message)
+            }
+          },
+          signal: controller.signal,
+        })
+      }
+      if (current === version) {
+        loading.value = false
       }
     } catch (error) {
       if (current !== version) {
@@ -59,5 +79,12 @@ export function usePreviewRenderer(options: {
 
   onBeforeUnmount(invalidate)
 
-  return { invalidate, loading, renderError, renderPreview, warnings }
+  return {
+    invalidate,
+    loading,
+    renderError,
+    renderPreview,
+    resourceProgress,
+    warnings,
+  }
 }

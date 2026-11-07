@@ -131,7 +131,7 @@ export function useDocumentActions(ctx: EditorContext) {
       resolveInput(input),
     )
     warnOnce(warnings, trans('designer.documentActions.printAction'))
-    printHtml(html)
+    await printHtml(html)
   }
 
   /** 预览渲染：返回 HTML 与展开告警，供预览对话框展示 */

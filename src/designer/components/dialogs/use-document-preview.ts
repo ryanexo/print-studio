@@ -123,6 +123,7 @@ export function useDocumentPreview(ctx: EditorContext) {
     refreshPreview,
     renderError: renderer.renderError,
     resetToSample,
+    resourceProgress: renderer.resourceProgress,
     warnings: renderer.warnings,
   }
 }

@@ -2,6 +2,8 @@
  * 文件与打印输出服务：下载、通过隐藏 iframe 调用浏览器打印。
  */
 
+import { loadFrameHtml } from '@/core/render/frame'
+
 export function downloadBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
@@ -24,7 +26,7 @@ export function downloadText(
 }
 
 /** 用隐藏 iframe 加载 HTML 并唤起系统打印对话框 */
-export function printHtml(html: string): void {
+export async function printHtml(html: string): Promise<void> {
   const existing = document.getElementById('print-studio-print-frame')
   existing?.remove()
   const iframe = document.createElement('iframe')
@@ -36,16 +38,20 @@ export function printHtml(html: string): void {
   iframe.style.height = '0'
   iframe.style.border = '0'
   iframe.style.visibility = 'hidden'
-  iframe.srcdoc = html
-  iframe.onload = () => {
+  document.body.appendChild(iframe)
+  try {
+    await loadFrameHtml(iframe, html)
     const window = iframe.contentWindow
     if (window) {
       window.focus()
       window.print()
     }
+  } catch (error) {
+    iframe.remove()
+    throw error
+  } finally {
     setTimeout(() => {
       iframe.remove()
     }, 60000)
   }
-  document.body.appendChild(iframe)
 }

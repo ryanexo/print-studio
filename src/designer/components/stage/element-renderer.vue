@@ -379,7 +379,12 @@ watch(editing, (value) => {
   pointer-events: none !important;
 }
 
-.element-draft-frame {
+.element-draft-frame::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: '';
+  pointer-events: none;
   outline: 1px dashed var(--color-accent);
   outline-offset: -1px;
 }
