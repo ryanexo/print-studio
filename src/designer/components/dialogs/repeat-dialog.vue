@@ -33,6 +33,7 @@ const values = ref<SFormValues>({
   gapX: 2,
   gapY: 2,
   name: '',
+  positionMode: 'fixed',
 })
 const meta = ref<{ elementIds: string[]; id: null | string }>({
   elementIds: [],
@@ -70,6 +71,23 @@ const schema = computed<SFormSchema>(() => {
       field: 'direction',
       label: trans('designer.repeatDialog.layoutLabel'),
       props: { options: DIRECTION_OPTIONS.value },
+      type: 'select',
+    },
+    {
+      field: 'positionMode',
+      label: trans('designer.repeatDialog.positionModeLabel'),
+      props: {
+        options: [
+          {
+            label: trans('designer.repeatDialog.fixedPositionOption'),
+            value: 'fixed',
+          },
+          {
+            label: trans('designer.repeatDialog.flowPositionOption'),
+            value: 'flow',
+          },
+        ],
+      },
       type: 'select',
     },
     {
@@ -186,6 +204,10 @@ function save(): void {
     name:
       String(values.value.name ?? '').trim() ||
       trans('designer.repeatDialog.defaultGroupName'),
+    positionMode:
+      values.value.positionMode === 'flow'
+        ? ('flow' as const)
+        : ('fixed' as const),
   }
   const id = meta.value.id
   if (id) {
@@ -247,6 +269,7 @@ watch(
         gapX: group.gapX,
         gapY: group.gapY,
         name: group.name,
+        positionMode: group.positionMode ?? 'fixed',
       }
       meta.value = { elementIds: [...group.elementIds], id: group.id }
     } else if (store.selection.ids.length > 0 && store.page.active) {
@@ -259,6 +282,7 @@ watch(
         name: trans('designer.repeatDialog.numberedGroupName', {
           groupNumber: store.repeatGroup.list.length + 1,
         }),
+        positionMode: 'fixed',
       }
       meta.value = { elementIds: [...store.selection.ids], id: null }
     } else {

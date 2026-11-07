@@ -399,6 +399,20 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         return trans('designer.builtins.addGuideTitle')
       },
     },
+    {
+      checked: () => store().view.settings.showMargins,
+      group: 'view',
+      id: 'view.toggleMargins',
+      order: 18,
+      run: (ctx_) => {
+        ctx_.store().view.updateSettings({
+          showMargins: !ctx_.store().view.settings.showMargins,
+        })
+      },
+      get title() {
+        return trans('designer.builtins.showMarginsTitle')
+      },
+    },
     ...(
       [
         ['vertical', 'designer.builtins.verticalPageLayoutTitle'],

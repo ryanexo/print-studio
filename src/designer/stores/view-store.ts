@@ -58,10 +58,12 @@ export function createViewStore(deps: {
       previewWithData: false,
       showGrid: false,
       showGuides: true,
+      showMargins: true,
       showRulers: true,
       snapToElements: true,
       snapToGrid: false,
       snapToGuides: true,
+      snapToMargins: true,
     })
 
     function updateSettings(patch: Partial<typeof settings>): void {

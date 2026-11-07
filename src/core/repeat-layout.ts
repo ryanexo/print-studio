@@ -1,5 +1,11 @@
+import { trans } from '@/locales/runtime'
+
 import type { Rect } from './geometry'
-import type { PageNode, RepeatGroup } from './types'
+import type { PageLayout } from './page-layout'
+import type { RepeatGroup } from './types'
+
+import { DesignerException } from './errors'
+import { getPageContentRect } from './page-layout'
 
 export interface RepeatLayoutCursor {
   bottomY: number
@@ -16,16 +22,18 @@ export interface RepeatPlacement {
 export function getRepeatColumnCount(
   bounds: Rect,
   group: RepeatGroup,
-  pageWidth: number,
+  page: PageLayout,
 ): number {
   if (group.direction !== 'grid') {
     return 1
   }
 
   const gapX = Math.max(0, group.gapX)
+  const contentRect = getPageContentRect(page)
   const requested = Math.max(1, Math.trunc(group.columns || 1))
   const available = Math.floor(
-    (pageWidth - bounds.x + gapX) / (bounds.width + gapX),
+    (contentRect.x + contentRect.width - bounds.x + gapX) /
+      (bounds.width + gapX),
   )
 
   return Math.max(1, Math.min(requested, available))
@@ -34,11 +42,25 @@ export function getRepeatColumnCount(
 export function* layoutRepeatItems(
   bounds: Rect,
   group: RepeatGroup,
-  page: Pick<PageNode, 'height' | 'width'>,
+  page: PageLayout,
   itemCount: number,
   cursor: RepeatLayoutCursor,
 ): Generator<RepeatPlacement> {
-  const columns = getRepeatColumnCount(bounds, group, page.width)
+  if (itemCount === 0) {
+    return
+  }
+
+  const contentRect = getPageContentRect(page)
+  const bottom = contentRect.y + contentRect.height
+  const right = contentRect.x + contentRect.width
+  const continuationY = group.positionMode === 'flow' ? contentRect.y : bounds.y
+  if (
+    bounds.width > contentRect.width ||
+    bounds.x + bounds.width > right + 0.000001
+  ) {
+    throwRepeatLayoutError(group)
+  }
+  const columns = getRepeatColumnCount(bounds, group, page)
   const stepX = bounds.width + Math.max(0, group.gapX)
   const stepY = bounds.height + Math.max(0, group.gapY)
   let draftIndex = cursor.draftIndex
@@ -53,12 +75,15 @@ export function* layoutRepeatItems(
     }
 
     let offsetY = baseOffsetY + row * stepY
-    if (bounds.y + offsetY + bounds.height > page.height) {
+    if (bounds.y + offsetY + bounds.height > bottom + 0.000001) {
+      if (continuationY + bounds.height > bottom + 0.000001) {
+        throwRepeatLayoutError(group)
+      }
       draftIndex += 1
-      baseOffsetY = 0
+      baseOffsetY = continuationY - bounds.y
       row = 0
       column = 0
-      offsetY = 0
+      offsetY = baseOffsetY
     }
 
     yield {
@@ -70,4 +95,11 @@ export function* layoutRepeatItems(
 
     column += 1
   }
+}
+
+function throwRepeatLayoutError(group: RepeatGroup): never {
+  throw new DesignerException(
+    trans('core.pageLayout.repeatTooLarge', { groupName: group.name }),
+    { code: 'repeat.content-too-small' },
+  )
 }

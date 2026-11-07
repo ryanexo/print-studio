@@ -22,6 +22,7 @@ import { elementRegistry } from './element-registry'
 import { constrainElementSize } from './element-transform'
 import { DesignerException } from './errors'
 import { pointsNodePatch } from './geometry'
+import { getPageContentRect, resolvePageMargins } from './page-layout'
 
 export const DOCUMENT_VERSION = '1.0'
 
@@ -34,10 +35,10 @@ export function createPage(
   height = 297,
   name?: string,
   overrides: Partial<
-    Pick<PageNode, 'background' | 'height' | 'name' | 'width'>
+    Pick<PageNode, 'background' | 'height' | 'margins' | 'name' | 'width'>
   > = {},
 ): PageNode {
-  return {
+  const page: PageNode = {
     background: '#ffffff',
     elements: [],
     guides: [],
@@ -47,6 +48,11 @@ export function createPage(
     width,
     ...overrides,
   }
+  getPageContentRect(page)
+  if (page.margins !== undefined) {
+    page.margins = resolvePageMargins(page.margins)
+  }
+  return page
 }
 
 /** 内置空白模板 id：页面 templateId 缺省即应用它 */
@@ -342,6 +348,7 @@ export function resolvePageTemplates(
       guides: page.guides,
       height: page.height,
       id: page.id,
+      margins: page.margins ? resolvePageMargins(page.margins) : undefined,
       name: page.name,
       width: page.width,
     }
@@ -680,6 +687,8 @@ function deserializePage(
     guides: deserializeGuides(raw?.guides),
     height: toFinite(raw?.height, 297),
     id: typeof raw?.id === 'string' ? raw.id : createId('page'),
+    margins:
+      raw?.margins === undefined ? undefined : resolvePageMargins(raw.margins),
     name:
       typeof raw?.name === 'string'
         ? raw.name
@@ -690,6 +699,8 @@ function deserializePage(
       typeof raw?.templateId === 'string' ? raw.templateId : undefined,
     width: toFinite(raw?.width, 210),
   }
+
+  getPageContentRect(page)
 
   if (Array.isArray(raw?.elements)) {
     for (const rawNode of raw.elements) {
@@ -926,6 +937,7 @@ function deserializeRepeatGroups(
           ? group.name
           : trans('core.documentModel.defaultRepeatGroupName'),
       pageId: group.pageId as string,
+      positionMode: group.positionMode === 'flow' ? 'flow' : 'fixed',
     })
   }
   return result

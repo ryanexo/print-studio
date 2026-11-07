@@ -10,6 +10,7 @@ import type { Rect } from '@/core/geometry'
 import type { PageNode } from '@/core/types'
 
 import { rotatedAabb } from '@/core/geometry'
+import { getPageContentRect } from '@/core/page-layout'
 import { round } from '@/core/units'
 
 export interface SnapOptions {
@@ -17,6 +18,7 @@ export interface SnapOptions {
   snapElements: boolean
   snapGrid: boolean
   snapGuides: boolean
+  snapMargins?: boolean
   /** 吸附触发距离（mm），一般取 4px 换算 */
   threshold: number
 }
@@ -48,6 +50,12 @@ function collectTargets(
 ): SnapTargets {
   const v: number[] = [0, page.width / 2, page.width]
   const h: number[] = [0, page.height / 2, page.height]
+
+  if (options.snapMargins) {
+    const contentRect = getPageContentRect(page)
+    v.push(contentRect.x, contentRect.x + contentRect.width)
+    h.push(contentRect.y, contentRect.y + contentRect.height)
+  }
 
   if (options.snapElements) {
     for (const node of page.elements) {

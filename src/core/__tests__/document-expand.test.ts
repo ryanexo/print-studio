@@ -59,6 +59,86 @@ function createNodes(): ElementNode[] {
 }
 
 describe('document expansion', () => {
+  it('does not push a fixed-position repeat group out of the top margin', () => {
+    const template = createTemplate(createNodes(), [{}])
+    template.pages[0].margins = { bottom: 10, left: 0, right: 0, top: 20 }
+    const result = expandDocument(template, {
+      items: [{ name: 'A' }, { name: 'B' }],
+      title: 'Header',
+    })
+    expect(result.document.pages.map((page) => page.elements[1].y)).toEqual([
+      10, 10,
+    ])
+  })
+
+  it.each(['fixed', 'flow'] as const)(
+    'uses margins with %s repeat continuations',
+    (positionMode) => {
+      const template = createTemplate(createNodes(), [{ positionMode }])
+      template.pages[0].margins = { bottom: 10, left: 5, right: 10, top: 5 }
+      const original = JSON.stringify(template)
+      const result = expandDocument(template, {
+        items: [{ name: 'A' }, { name: 'B' }, { name: 'C' }],
+        title: 'Header',
+      })
+      expect(result.document.pages).toHaveLength(
+        positionMode === 'flow' ? 2 : 3,
+      )
+      expect(result.document.pages.map((page) => page.elements[1].y)).toEqual(
+        positionMode === 'flow' ? [10, 5] : [10, 10, 10],
+      )
+      for (const page of result.document.pages) {
+        expect(page.margins).toEqual(template.pages[0].margins)
+        expect(page.margins).not.toBe(template.pages[0].margins)
+        expect(
+          page.elements[1].y + page.elements[1].height,
+        ).toBeLessThanOrEqual(50)
+        expect(page.elements[0].y).toBe(0)
+      }
+      expect(JSON.stringify(template)).toBe(original)
+    },
+  )
+
+  it('reduces grid columns at the right margin', () => {
+    const template = createTemplate(createNodes(), [
+      { columns: 4, direction: 'grid' },
+    ])
+    template.pages[0].margins = { bottom: 0, left: 5, right: 20, top: 5 }
+    const result = expandDocument(template, {
+      items: [{ name: 'A' }, { name: 'B' }],
+      title: 'Header',
+    })
+    expect(result.warnings[0]).toContain('1')
+    expect(
+      result.document.pages[0].elements.slice(1).map((node) => node.x),
+    ).toEqual([5, 5])
+  })
+
+  it('moves the first flowing copy to a continuation when the first page is full', () => {
+    const nodes = createNodes()
+    nodes[1].y = 45
+    const template = createTemplate(nodes, [{ positionMode: 'flow' }])
+    template.pages[0].margins = { bottom: 10, left: 5, right: 5, top: 5 }
+    const result = expandDocument(template, {
+      items: [{ name: 'A' }],
+      title: 'Header',
+    })
+    expect(result.document.pages[0].elements).toHaveLength(1)
+    expect(result.document.pages[1].elements[1].y).toBe(5)
+  })
+
+  it('rejects repeat items that cannot fit instead of generating overflowing pages', () => {
+    const nodes = createNodes()
+    nodes[1].height = 55
+    const template = createTemplate(nodes, [{ positionMode: 'flow' }])
+    template.pages[0].margins = { bottom: 10, left: 5, right: 5, top: 5 }
+    expect(() => expandDocument(template, { items: [{}] })).toThrow('正文区域')
+    nodes[1].height = 20
+    nodes[1].width = 100
+    expect(() => expandDocument(template, { items: [{}] })).toThrow('正文区域')
+    expect(() => expandDocument(template, { items: [] })).not.toThrow()
+  })
+
   it('paginates vertical copies, repeats static content and preserves the template', () => {
     const template = createTemplate(createNodes(), [{}])
     const original = JSON.stringify(template)

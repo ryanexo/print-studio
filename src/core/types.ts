@@ -55,6 +55,13 @@ export interface Guide {
   position: number
 }
 
+export interface PageMargins {
+  bottom: number
+  left: number
+  right: number
+  top: number
+}
+
 /** 单个打印页面 */
 export interface PageNode {
   background: string
@@ -63,6 +70,7 @@ export interface PageNode {
   guides: Guide[]
   height: number
   id: string
+  margins?: PageMargins
   name: string
   /** 页面模板（PageTemplate，作用同 InDesign 主页）id；缺省 = 内置空白模板 */
   templateId?: string
@@ -156,6 +164,7 @@ export interface RepeatGroup {
   name: string
   /** 所属页面 id */
   pageId: string
+  positionMode?: 'fixed' | 'flow'
 }
 
 export interface PageSize {

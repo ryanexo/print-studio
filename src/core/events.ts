@@ -34,10 +34,12 @@ export interface DesignerSettings {
   previewWithData: boolean
   showGrid: boolean
   showGuides: boolean
+  showMargins: boolean
   showRulers: boolean
   snapToElements: boolean
   snapToGrid: boolean
   snapToGuides: boolean
+  snapToMargins: boolean
 }
 
 export type DesignerDialogName =
@@ -162,7 +164,10 @@ export type DesignerEventMap = {
   'page:updated': {
     pageId: string
     patch: Partial<
-      Pick<PageNode, 'background' | 'height' | 'name' | 'templateId' | 'width'>
+      Pick<
+        PageNode,
+        'background' | 'height' | 'margins' | 'name' | 'templateId' | 'width'
+      >
     >
   }
   'plugin:disposed': { name: string }

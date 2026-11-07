@@ -4,6 +4,7 @@ import { computed, ref, toRefs } from 'vue'
 import type { PageNode } from '@/core/types'
 
 import { cloneElement, createId, createPage } from '@/core/document-model'
+import { getPageContentRect, resolvePageMargins } from '@/core/page-layout'
 import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
@@ -47,7 +48,7 @@ export function createPageStore(deps: {
       height: number,
       name?: string,
       overrides: Partial<
-        Pick<PageNode, 'background' | 'height' | 'name' | 'width'>
+        Pick<PageNode, 'background' | 'height' | 'margins' | 'name' | 'width'>
       > = {},
     ): void {
       const page = createPage(
@@ -86,6 +87,9 @@ export function createPageStore(deps: {
         }),
         height: source.height,
         id: createId('page'),
+        margins: source.margins
+          ? resolvePageMargins(source.margins)
+          : undefined,
         name: trans('designer.pageStore.duplicatePageName', {
           pageName: source.name,
         }),
@@ -118,7 +122,7 @@ export function createPageStore(deps: {
       patch: Partial<
         Pick<
           PageNode,
-          'background' | 'height' | 'name' | 'templateId' | 'width'
+          'background' | 'height' | 'margins' | 'name' | 'templateId' | 'width'
         >
       >,
     ): void {
@@ -126,7 +130,11 @@ export function createPageStore(deps: {
       if (!page) {
         return
       }
+      getPageContentRect({ ...page, ...patch })
       Object.assign(page, patch)
+      if (page.margins !== undefined) {
+        page.margins = resolvePageMargins(page.margins)
+      }
       pushHistory()
     }
     return {
