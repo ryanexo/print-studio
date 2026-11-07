@@ -4,8 +4,8 @@ import { computed, ref, watch } from 'vue'
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 
 import { BaseDialog } from '@/components/base-dialog'
+import { FALLBACK_CANVAS_COLOR } from '@/designer/config/canvas-background'
 import { useEditorContext } from '@/designer/context/editor-context'
-import { FALLBACK_CANVAS_COLOR } from '@/designer/ui/canvas-background'
 import { trans } from '@/locales/runtime'
 
 import DesignerForm from '../forms/designer-form.vue'

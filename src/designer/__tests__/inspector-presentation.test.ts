@@ -14,8 +14,8 @@ import ElementDialog from '../components/dialogs/element-dialog.vue'
 import DesignerField from '../components/forms/designer-field.vue'
 import ControlPanel from '../components/panels/control-panel.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
+import FormBlock from '../components/ui/form-block.vue'
 import { useEditorStore } from '../stores/editor-store'
-import FormBlock from '../ui/form-block.vue'
 
 let pinia: ReturnType<typeof createPinia>
 

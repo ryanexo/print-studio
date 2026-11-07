@@ -7,7 +7,7 @@ import { BaseDialog } from '@/components/base-dialog'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
-import Icon from '../../ui/icon.vue'
+import Icon from '../ui/icon.vue'
 
 const ctx = useEditorContext()
 const store = ctx.store()

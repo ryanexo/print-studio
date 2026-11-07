@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 
-import type { TableColumn, TableMergeRule } from '@/elements/shared/table-style'
+import type { TableColumn, TableMergeRule } from '@/elements/table/table-style'
 
+import FormBlock from '@/designer/components/ui/form-block.vue'
+import HintText from '@/designer/components/ui/hint-text.vue'
+import Icon from '@/designer/components/ui/icon.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
-import FormBlock from '@/designer/ui/form-block.vue'
-import HintText from '@/designer/ui/hint-text.vue'
-import Icon from '@/designer/ui/icon.vue'
-import { normalizeTableMergeRules } from '@/elements/shared/table-style'
+import { normalizeTableMergeRules } from '@/elements/table/table-style'
 import { trans } from '@/locales/runtime'
 
 import BindingPicker from '../binding/binding-picker.vue'

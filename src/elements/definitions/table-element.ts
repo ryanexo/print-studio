@@ -26,17 +26,17 @@ import type {
   TablePagination,
   TableProps,
   TableSummary,
-} from '../shared/table-style'
+} from '../table/table-style'
 
-import { resolveSummaryValues, splitTableChunks } from '../shared/table-layout'
-import { resolveTableMerges, sliceTableMerges } from '../shared/table-merges'
-import { renderTablePdf } from '../shared/table-pdf-render'
-import { renderTableHtml } from '../shared/table-render'
+import { resolveSummaryValues, splitTableChunks } from '../table/table-layout'
+import { resolveTableMerges, sliceTableMerges } from '../table/table-merges'
+import { renderTablePdf } from '../table/table-pdf-render'
+import { renderTableHtml } from '../table/table-render'
 import {
   normalizeTableProps,
   resolveTableNaturalHeightMm,
   withSummaryValues,
-} from '../shared/table-style'
+} from '../table/table-style'
 
 /** 编辑提交：清掉跨页派生的汇总缓存值，渲染时按最新行集重算 */
 function mergeTableProps(

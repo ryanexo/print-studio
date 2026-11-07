@@ -12,9 +12,9 @@ import FieldTableMergeRules from '../components/fields/field-table-merge-rules.v
 import FieldTableStructure from '../components/fields/field-table-structure.vue'
 import FieldTable from '../components/fields/field-table.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
+import FormBlock from '../components/ui/form-block.vue'
 import { getEditorContext } from '../context/editor-context'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
-import FormBlock from '../ui/form-block.vue'
 
 const ctx = getEditorContext()
 const wrappers: VueWrapper[] = []

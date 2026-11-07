@@ -3,10 +3,10 @@ import { computed } from 'vue'
 
 import type { ElementNode } from '@/core/types'
 
-import type { TableProps } from '../shared/table-style'
+import type { TableProps } from '../../../elements/table/table-style'
 
-import { renderTableHtml } from '../shared/table-render'
-import { normalizeTableProps } from '../shared/table-style'
+import { renderTableHtml } from '../../../elements/table/table-render'
+import { normalizeTableProps } from '../../../elements/table/table-style'
 
 const props = defineProps<{
   node: ElementNode

@@ -25,7 +25,7 @@ const runtime = createRenderRuntime({
   createWorker: () => {
     workerCount += 1
     return new Worker(
-      new URL('../../parser/render.worker.ts', import.meta.url),
+      new URL('../../parser/worker/render.worker.ts', import.meta.url),
       {
         type: 'module',
       },

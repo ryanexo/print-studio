@@ -7,7 +7,7 @@ import { getLayoutBounds } from '@/core/flow-expand'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
-import Icon from '../../ui/icon.vue'
+import Icon from '../ui/icon.vue'
 
 const props = defineProps<{ page: PageNode; pxPerMm: number }>()
 const ctx = useEditorContext()

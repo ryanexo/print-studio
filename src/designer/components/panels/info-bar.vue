@@ -7,8 +7,8 @@ import { ButtonGroup } from '@/components/button-group'
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
 import { isPointNode, pointsSpanLength } from '@/core/geometry'
 import { clamp } from '@/core/units'
+import Icon from '@/designer/components/ui/icon.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
-import Icon from '@/designer/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
 const emit = defineEmits<{

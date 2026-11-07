@@ -5,8 +5,8 @@ import { computed } from 'vue'
 
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
 import { DesignerException } from '@/core/errors'
+import Icon from '@/designer/components/ui/icon.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
-import Icon from '@/designer/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
 const props = withDefaults(

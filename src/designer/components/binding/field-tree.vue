@@ -5,7 +5,7 @@ import type { DataSourceField, SchemaFieldType } from '@/core/types'
 
 import { trans } from '@/locales/runtime'
 
-import Icon from '../../ui/icon.vue'
+import Icon from '../ui/icon.vue'
 
 interface TreeNode {
   field: DataSourceField

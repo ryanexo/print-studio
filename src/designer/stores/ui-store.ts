@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { onScopeDispose, ref } from 'vue'
 
-import type { ContextMenuItem } from '@/designer/ui/menu-types'
+import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
 import type { DialogState, ToastItem } from './types'
 

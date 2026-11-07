@@ -4,17 +4,17 @@ import type { PdfElementContext } from '@/core/element-registry'
 
 import { ptToMm, PX_PER_MM } from '@/core/units'
 
-import type { TableProps } from '../shared/table-style'
+import type { TableProps } from '../table/table-style'
 
 import { tableElement } from '../definitions/table-element'
-import { splitTableChunks } from '../shared/table-layout'
-import { renderTableHtml } from '../shared/table-render'
+import { splitTableChunks } from '../table/table-layout'
+import { renderTableHtml } from '../table/table-render'
 import {
   resolveRowHeightMm,
   resolveTableBorderHeightMm,
   resolveTableNaturalHeightMm,
   TABLE_LINE_HEIGHT,
-} from '../shared/table-style'
+} from '../table/table-style'
 
 function createProps(): TableProps {
   return tableElement.createProps() as unknown as TableProps

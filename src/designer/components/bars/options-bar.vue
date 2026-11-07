@@ -9,9 +9,9 @@ import { useEditorContext } from '@/designer/context/editor-context'
 import { findToolById } from '@/designer/tools'
 import { trans } from '@/locales/runtime'
 
-import AlignGrid from '../../ui/align-grid.vue'
-import Icon from '../../ui/icon.vue'
 import DesignerForm from '../forms/designer-form.vue'
+import AlignGrid from '../ui/align-grid.vue'
+import Icon from '../ui/icon.vue'
 import CheckToggle from './check-toggle.vue'
 
 const toolFormProps = { labelWidth: 36 }

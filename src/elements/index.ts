@@ -37,5 +37,5 @@ export function registerBuiltinElements(): void {
   }
 }
 
-export type { TableMergeRule } from './shared/table-style'
+export type { TableMergeRule } from './table/table-style'
 export { elementRegistry } from '@/core/element-registry'

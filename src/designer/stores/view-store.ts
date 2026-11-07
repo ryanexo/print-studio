@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, reactive, ref, toRefs } from 'vue'
 
 import type { Point, Rect } from '@/core/geometry'
-import type { CanvasBackgroundId } from '@/designer/ui/canvas-background'
+import type { CanvasBackgroundId } from '@/designer/config/canvas-background'
 
 import { unionRects } from '@/core/geometry'
 import { clamp, round } from '@/core/units'
@@ -10,7 +10,7 @@ import {
   CANVAS_BACKGROUND_PRESETS,
   FALLBACK_CANVAS_COLOR,
   isCanvasBackgroundId,
-} from '@/designer/ui/canvas-background'
+} from '@/designer/config/canvas-background'
 
 import type { createScopeStore } from './scope-store'
 import type { createSelectionStore } from './selection-store'

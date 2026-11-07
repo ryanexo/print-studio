@@ -5,8 +5,8 @@ import type { ActionProps } from '@/components/button-group'
 
 import { ButtonGroup } from '@/components/button-group'
 import { DesignerException } from '@/core/errors'
+import Icon from '@/designer/components/ui/icon.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
-import Icon from '@/designer/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
 const emit = defineEmits<{

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { trans } from '@/locales/runtime'
 
-import Icon from '../../ui/icon.vue'
+import Icon from './icon.vue'
 
 defineProps({
   /** 错误摘要（describeError 的结果） */

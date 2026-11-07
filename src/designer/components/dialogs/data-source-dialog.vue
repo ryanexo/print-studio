@@ -18,14 +18,14 @@ import {
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
-import DialogTabs from '../../ui/dialog-tabs.vue'
-import FormBlock from '../../ui/form-block.vue'
-import HintText from '../../ui/hint-text.vue'
-import Icon from '../../ui/icon.vue'
 import FieldTree from '../binding/field-tree.vue'
 import SchemaTreeEditor from '../binding/schema-tree-editor.vue'
 import DesignerField from '../forms/designer-field.vue'
 import DesignerForm from '../forms/designer-form.vue'
+import DialogTabs from '../ui/dialog-tabs.vue'
+import FormBlock from '../ui/form-block.vue'
+import HintText from '../ui/hint-text.vue'
+import Icon from '../ui/icon.vue'
 import { useDataSourceSample } from './use-data-source-sample'
 
 type DataSourceTab = 'basic' | 'preview' | 'sample' | 'schema'

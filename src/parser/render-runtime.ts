@@ -9,14 +9,14 @@ import { trans } from '@/locales/runtime'
 import type { HtmlParseOptions } from './html/html-parser'
 import type { PdfParseOptions } from './pdf/pdf-parser'
 import type { DocumentParser, ParserRegistry } from './types'
-import type { RenderWorkerFactory } from './worker-client'
+import type { RenderWorkerFactory } from './worker/worker-client'
 
 import { HtmlParser } from './html/html-parser'
 import { PdfParser } from './pdf/pdf-parser'
 import { prepareDocument } from './prepare-document'
 import { builtinHtmlParser, builtinPdfParser, parserRegistry } from './registry'
-import { getWorkerCapabilities } from './worker-capabilities'
-import { RenderWorkerClient } from './worker-client'
+import { getWorkerCapabilities } from './worker/worker-capabilities'
+import { RenderWorkerClient } from './worker/worker-client'
 
 export interface RenderExecutionOptions {
   signal?: AbortSignal

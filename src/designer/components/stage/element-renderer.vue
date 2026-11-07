@@ -4,15 +4,15 @@ import type { Component } from 'vue'
 import { computed, nextTick, ref, watch } from 'vue'
 
 import type { ElementNode, PageNode } from '@/core/types'
-import type { ContextMenuItem } from '@/designer/ui/menu-types'
+import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
+import { divider } from '@/designer/commands/menu-types'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { useElementDefinition } from '@/designer/context/use-element-definition'
 import { beginMoveDrag } from '@/designer/interactions/move'
 import { toolOwnsInlineEdit } from '@/designer/tools'
-import { divider } from '@/designer/ui/menu-types'
 import { trans } from '@/locales/runtime'
 
 const props = defineProps<{

@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 
 import type { ElementNode } from '@/core/types'
-import type { ContextMenuItem } from '@/designer/ui/menu-types'
+import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
@@ -10,8 +10,8 @@ import { useEditorContext } from '@/designer/context/editor-context'
 import { getEditorElements } from '@/designer/services/editor-resources'
 import { trans } from '@/locales/runtime'
 
-import Icon from '../../ui/icon.vue'
-import PanelFrame from '../../ui/panel-frame.vue'
+import Icon from '../ui/icon.vue'
+import PanelFrame from '../ui/panel-frame.vue'
 
 const store = useEditorContext().store()
 const ctx = useEditorContext()

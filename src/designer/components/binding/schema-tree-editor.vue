@@ -5,7 +5,7 @@ import { computed } from 'vue'
 import type { DataSourceField, SchemaFieldType } from '@/core/types'
 
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
-import Icon from '@/designer/ui/icon.vue'
+import Icon from '@/designer/components/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
 interface SchemaTreeNode {

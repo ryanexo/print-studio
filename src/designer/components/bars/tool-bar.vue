@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { buildToolList } from '@/designer/tools'
 
-import ToolIcon from '../../ui/tool-icon.vue'
+import ToolIcon from '../ui/tool-icon.vue'
 
 const ctx = useEditorContext()
 const store = ctx.store()

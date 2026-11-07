@@ -16,11 +16,11 @@ import FieldImage from '../components/fields/field-image.vue'
 import FieldTableBorders from '../components/fields/field-table-borders.vue'
 import FieldTable from '../components/fields/field-table.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
+import FormBlock from '../components/ui/form-block.vue'
+import HintText from '../components/ui/hint-text.vue'
 import { getEditorContext } from '../context/editor-context'
 import { errorHandlingPlugin } from '../plugins/error-handling'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
-import FormBlock from '../ui/form-block.vue'
-import HintText from '../ui/hint-text.vue'
 
 const ctx = getEditorContext()
 const wrappers: VueWrapper[] = []

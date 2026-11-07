@@ -11,8 +11,8 @@ import { ButtonGroup } from '@/components/button-group'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
-import Icon from '../../ui/icon.vue'
 import DesignerField from '../forms/designer-field.vue'
+import Icon from '../ui/icon.vue'
 import { useDocumentPreview } from './use-document-preview'
 import { usePreviewViewport } from './use-preview-viewport'
 

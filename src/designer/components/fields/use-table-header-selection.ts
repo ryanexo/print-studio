@@ -2,10 +2,10 @@ import type { Ref } from 'vue'
 
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
-import type { TableCellMerge } from '@/elements/shared/table-style'
+import type { TableCellMerge } from '@/elements/table/table-style'
 
 import { startPointerDrag } from '@/core/pointer-drag'
-import { tableHeaderSelection } from '@/elements/shared/table-structure'
+import { tableHeaderSelection } from '@/elements/table/table-structure'
 
 export function useTableHeaderSelection(options: {
   columnCount: Ref<number>

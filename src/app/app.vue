@@ -3,8 +3,8 @@ import { ErrorBoundary } from '@/components/error-fallback'
 import { describeError } from '@/core/errors'
 import DesignerShell from '@/designer/components/designer-shell.vue'
 import FallbackBlock from '@/designer/components/ui/fallback-block.vue'
+import Icon from '@/designer/components/ui/icon.vue'
 import { getErrorRuntime } from '@/designer/plugins/error-handling'
-import Icon from '@/designer/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
 const errors = getErrorRuntime()

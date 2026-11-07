@@ -2,9 +2,9 @@ import type { Ref } from 'vue'
 
 import { computed, ref, watch } from 'vue'
 
-import type { TableCellMerge } from '@/elements/shared/table-style'
+import type { TableCellMerge } from '@/elements/table/table-style'
 
-import { computeMergeMap, mergeKey } from '@/elements/shared/table-layout'
+import { computeMergeMap, mergeKey } from '@/elements/table/table-layout'
 import { trans } from '@/locales/runtime'
 
 interface CellAnchor extends TableCellMerge {

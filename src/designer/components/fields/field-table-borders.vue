@@ -4,12 +4,12 @@ import { computed } from 'vue'
 import type {
   TableBorders,
   TableBorderStyle,
-} from '@/elements/shared/table-style'
+} from '@/elements/table/table-style'
 
 import { isPlainObject } from '@/core/data-context'
+import FormBlock from '@/designer/components/ui/form-block.vue'
 import { useInspectorLayout } from '@/designer/context/inspector-layout'
-import FormBlock from '@/designer/ui/form-block.vue'
-import { defaultTableBorderStyle } from '@/elements/shared/table-style'
+import { defaultTableBorderStyle } from '@/elements/table/table-style'
 import { trans } from '@/locales/runtime'
 
 import FieldColor from './field-color.vue'

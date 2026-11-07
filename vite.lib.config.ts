@@ -35,12 +35,7 @@ export default mergeConfig(
             throw new Error('Library declaration generation failed')
           }
         },
-        exclude: [
-          'src/**/__tests__/**',
-          'src/main.ts',
-          'src/bootstrap.ts',
-          'src/app.vue',
-        ],
+        exclude: ['src/**/__tests__/**', 'src/app/**'],
         include: ['src'],
       }),
       scopedCssPlugin(),

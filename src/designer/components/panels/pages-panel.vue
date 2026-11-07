@@ -9,9 +9,9 @@ import { computed, ref } from 'vue'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
-import FormBlock from '../../ui/form-block.vue'
-import Icon from '../../ui/icon.vue'
-import PanelFrame from '../../ui/panel-frame.vue'
+import FormBlock from '../ui/form-block.vue'
+import Icon from '../ui/icon.vue'
+import PanelFrame from '../ui/panel-frame.vue'
 
 const ctx = useEditorContext()
 const store = ctx.store()
