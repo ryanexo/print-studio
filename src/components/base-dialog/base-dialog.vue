@@ -214,6 +214,11 @@ watch(
           : null
       await nextTick()
       dialogVisible.value = props.visible
+      await nextTick()
+      // destroyOnClose=false 时内容保留，重开不触发 contentRef 变更，需显式恢复焦点
+      if (contentRef.value) {
+        void focusDialog()
+      }
     } else {
       restoreFocus()
       dialogVisible.value = false

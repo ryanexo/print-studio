@@ -15,7 +15,9 @@ let style: HTMLStyleElement
 
 beforeEach(() => {
   style = document.createElement('style')
-  style.textContent = presentationCss
+  // jsdom 31 起按规范解析 var()，未定义的 TDesign 令牌会使 min-height 回退 auto，
+  // 故测试环境注入真实应用中由 TDesign 提供的令牌值
+  style.textContent = `${presentationCss}\n:root { --td-comp-size-m: 32px; }`
   document.head.append(style)
 })
 
@@ -41,7 +43,7 @@ describe('shared designer field layout', () => {
       const layout = getComputedStyle(control.element)
       expect(layout.display).toBe('grid')
       expect(layout.alignItems).toBe('center')
-      expect(layout.minHeight).toBe('var(--designer-field-height)')
+      expect(layout.minHeight).toBe('32px')
       expect(
         getComputedStyle(wrapper.get('.t-switch').element).justifySelf,
       ).toBe('start')
