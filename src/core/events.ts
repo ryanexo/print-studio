@@ -47,6 +47,7 @@ export type DesignerDialogName =
   | 'canvas-color'
   | 'datasource'
   | 'element'
+  | 'follow'
   | 'guide'
   | 'page'
   | 'preview'

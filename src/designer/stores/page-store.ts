@@ -9,6 +9,11 @@ import {
   createPage,
   resolveDocumentPageLayout,
 } from '@/core/document-model'
+import { pruneFollowBlocks } from '@/core/follow-block'
+import {
+  captureLayoutReferences,
+  copyLayoutReferences,
+} from '@/core/layout-references'
 import { resolvePageLayout } from '@/core/page-layout'
 import { trans } from '@/locales/runtime'
 
@@ -81,6 +86,10 @@ export function createPageStore(deps: {
         return
       }
       const source = document.value.pages[index]
+      const references = captureLayoutReferences(
+        document.value,
+        source.elements.map((node) => node.id),
+      )
       const clone: PageNode = {
         ...resolvePageLayout(source),
         background: source.background,
@@ -103,6 +112,18 @@ export function createPageStore(deps: {
         templateId: source.templateId,
       }
       document.value.pages.splice(index + 1, 0, clone)
+      copyLayoutReferences(
+        document.value,
+        references,
+        new Map(
+          source.elements.map((node, nodeIndex) => [
+            node.id,
+            clone.elements[nodeIndex].id,
+          ]),
+        ),
+        clone.id,
+        createId,
+      )
       activePageId.value = clone.id
       pushHistory()
     }
@@ -117,6 +138,10 @@ export function createPageStore(deps: {
         return
       }
       document.value.pages.splice(index, 1)
+      document.value.repeatGroups = document.value.repeatGroups?.filter(
+        (group) => group.pageId !== pageId,
+      )
+      pruneFollowBlocks(document.value)
       if (activePageId.value === pageId) {
         activePageId.value = document.value.pages[Math.max(0, index - 1)].id
       }

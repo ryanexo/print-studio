@@ -102,6 +102,7 @@ export interface PageTemplate {
 export interface PrintDocument {
   /** 模板级数据源：定义数据从哪里来、结构是什么（渲染时由 input 注入真实数据） */
   dataSources?: DataSource[]
+  followBlocks?: FollowBlock[]
   name: string
   pages: PageNode[]
   /** 模板级循环区块：渲染时按绑定的数组展开为多副本 / 多页 */
@@ -109,6 +110,20 @@ export interface PrintDocument {
   /** 页面模板集合（含内置空白模板）；渲染时被页面实时引用 */
   templates?: PageTemplate[]
   version: string
+}
+
+export type LayoutTarget =
+  | { id: string; kind: 'element' }
+  | { id: string; kind: 'followBlock' }
+  | { id: string; kind: 'repeatGroup' }
+
+export interface FollowBlock {
+  elementIds: string[]
+  gap: number
+  id: string
+  name: string
+  pageId: string
+  target: LayoutTarget
 }
 
 /* ------------------------------------------------------------------ */

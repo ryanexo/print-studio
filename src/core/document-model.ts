@@ -11,6 +11,7 @@ import type { PageLayout } from './page-layout'
 import type {
   DataSource,
   ElementNode,
+  FollowBlock,
   Guide,
   PageNode,
   PageTemplate,
@@ -22,6 +23,7 @@ import { normalizeDataSources } from './data-source'
 import { elementRegistry } from './element-registry'
 import { constrainElementSize } from './element-transform'
 import { DesignerException } from './errors'
+import { pruneFollowBlocks } from './follow-block'
 import { pointsNodePatch } from './geometry'
 import {
   getPageContentRect,
@@ -698,24 +700,59 @@ export function deserializeDocument(raw: unknown): {
     return deserializePage(page, pageIndex, skippedTypes)
   })
 
-  return {
-    document: {
-      dataSources: normalizeDataSources(
-        Array.isArray(source.dataSources)
-          ? (source.dataSources as DataSource[])
-          : [],
-      ),
-      name:
-        typeof source.name === 'string' && source.name
-          ? source.name
-          : trans('core.documentModel.defaultDocumentName'),
-      pages,
-      repeatGroups: deserializeRepeatGroups(source.repeatGroups, pages),
-      templates,
-      version: DOCUMENT_VERSION,
-    },
-    skippedTypes,
+  const document: PrintDocument = {
+    dataSources: normalizeDataSources(
+      Array.isArray(source.dataSources)
+        ? (source.dataSources as DataSource[])
+        : [],
+    ),
+    followBlocks: deserializeFollowBlocks(source.followBlocks),
+    name:
+      typeof source.name === 'string' && source.name
+        ? source.name
+        : trans('core.documentModel.defaultDocumentName'),
+    pages,
+    repeatGroups: deserializeRepeatGroups(source.repeatGroups, pages),
+    templates,
+    version: DOCUMENT_VERSION,
   }
+  pruneFollowBlocks(document)
+  return { document, skippedTypes }
+}
+
+function deserializeFollowBlocks(raw: unknown): FollowBlock[] {
+  if (!Array.isArray(raw)) {
+    return []
+  }
+  const blocks: FollowBlock[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') {
+      continue
+    }
+    const block = item as Partial<FollowBlock>
+    const target = block.target
+    if (
+      typeof block.id !== 'string' ||
+      typeof block.pageId !== 'string' ||
+      !Array.isArray(block.elementIds) ||
+      !target ||
+      typeof target.id !== 'string' ||
+      !['element', 'followBlock', 'repeatGroup'].includes(target.kind)
+    ) {
+      continue
+    }
+    blocks.push({
+      elementIds: [
+        ...new Set(block.elementIds.filter((id) => typeof id === 'string')),
+      ],
+      gap: Math.max(0, toFinite(block.gap, 2)),
+      id: block.id,
+      name: typeof block.name === 'string' ? block.name : '',
+      pageId: block.pageId,
+      target: { id: target.id, kind: target.kind },
+    })
+  }
+  return blocks
 }
 
 function deserializePage(

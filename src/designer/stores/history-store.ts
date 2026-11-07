@@ -3,6 +3,7 @@ import { computed, ref, toRefs } from 'vue'
 
 import type {
   DataSource,
+  FollowBlock,
   PageNode,
   PageTemplate,
   RepeatGroup,
@@ -31,6 +32,7 @@ export function createHistoryStore(deps: {
     function snapshot(): string {
       return JSON.stringify({
         dataSources: document.value.dataSources ?? [],
+        followBlocks: document.value.followBlocks ?? [],
         name: document.value.name,
         pages: document.value.pages,
         repeatGroups: document.value.repeatGroups ?? [],
@@ -70,6 +72,7 @@ export function createHistoryStore(deps: {
     function applySnapshot(json: string): void {
       const data = JSON.parse(json) as {
         dataSources?: DataSource[]
+        followBlocks?: FollowBlock[]
         name: string
         pages: PageNode[]
         repeatGroups?: RepeatGroup[]
@@ -77,6 +80,7 @@ export function createHistoryStore(deps: {
       }
       document.value = {
         dataSources: data.dataSources ?? [],
+        followBlocks: data.followBlocks ?? [],
         name: data.name,
         pages: data.pages,
         repeatGroups: data.repeatGroups ?? [],

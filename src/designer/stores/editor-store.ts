@@ -5,6 +5,7 @@ import { createClipboardStore } from './clipboard-store'
 import { createDataSourceStore } from './data-source-store'
 import { createDocumentStore } from './document-store'
 import { createElementStore } from './element-store'
+import { createFollowBlockStore } from './follow-block-store'
 import { createGuideStore } from './guide-store'
 import { createHistoryStore } from './history-store'
 import { createPageStore } from './page-store'
@@ -78,6 +79,7 @@ export const useEditorStore = defineStore('editor', () => {
     ui,
   })
   const clipboard = createClipboardStore({
+    document,
     element,
     history,
     scope,
@@ -85,6 +87,12 @@ export const useEditorStore = defineStore('editor', () => {
     ui,
   })
   const dataSource = createDataSourceStore({ document, history })
+  const followBlock = createFollowBlockStore({
+    document,
+    history,
+    selection,
+    ui,
+  })
   const repeatGroup = createRepeatGroupStore({
     document,
     element,
@@ -140,6 +148,7 @@ export const useEditorStore = defineStore('editor', () => {
     dataSource,
     document,
     element,
+    followBlock,
     guide,
     history,
     page,

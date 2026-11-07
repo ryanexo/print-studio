@@ -31,6 +31,7 @@ import { importElementFile } from '@/designer/services/element-drop'
 import { trans } from '@/locales/runtime'
 
 import ElementRenderer from './element-renderer.vue'
+import FollowOverlay from './follow-overlay.vue'
 import GuidesLayer from './guides-layer.vue'
 import RepeatOverlay from './repeat-overlay.vue'
 import SelectionOverlay from './selection-overlay.vue'
@@ -433,6 +434,7 @@ async function onFileDrop(event: DragEvent): Promise<void> {
       ></div>
 
       <repeat-overlay :page="page" :px-per-mm="pxPerMm" />
+      <follow-overlay :page="page" :px-per-mm="pxPerMm" />
 
       <template v-if="snapLinesHere">
         <div

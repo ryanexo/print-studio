@@ -4,6 +4,7 @@ import { computed, toRefs } from 'vue'
 import type { ElementNode, RepeatGroup } from '@/core/types'
 
 import { createId } from '@/core/document-model'
+import { pruneFollowBlocks } from '@/core/follow-block'
 import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
@@ -103,6 +104,14 @@ export function createRepeatGroupStore(deps: {
         if (!page || elementIds.length === 0) {
           return null
         }
+        if (
+          document.value.followBlocks?.some((block) =>
+            block.elementIds.some((id) => elementIds.includes(id)),
+          )
+        ) {
+          toast(trans('core.followBlock.memberConflict'))
+          return null
+        }
         if (!document.value.repeatGroups) {
           document.value.repeatGroups = []
         }
@@ -131,6 +140,7 @@ export function createRepeatGroupStore(deps: {
           pageId,
         }
         document.value.repeatGroups.push(group)
+        pruneFollowBlocks(document.value)
         deps.selection.set(elementIds)
         pushHistory()
         return group
@@ -147,7 +157,18 @@ export function createRepeatGroupStore(deps: {
         if (!group) {
           return
         }
+        if (
+          patch.elementIds?.some((id) =>
+            document.value.followBlocks?.some((block) =>
+              block.elementIds.includes(id),
+            ),
+          )
+        ) {
+          toast(trans('core.followBlock.memberConflict'))
+          return
+        }
         Object.assign(group, patch)
+        pruneFollowBlocks(document.value)
         pushHistory()
       },
       'update',
@@ -162,6 +183,7 @@ export function createRepeatGroupStore(deps: {
         document.value.repeatGroups = (
           document.value.repeatGroups ?? []
         ).filter((item) => item.id !== id)
+        pruneFollowBlocks(document.value)
         if (deleteElements) {
           removeIds(group.elementIds)
           return

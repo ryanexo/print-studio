@@ -617,6 +617,81 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
 
     /* ---------------- 数据 ---------------- */
     {
+      enabled: () => {
+        const editor = store()
+        return (
+          !editor.template.editingId &&
+          hasSelection() &&
+          !selectionLocked(ctx) &&
+          editor.selection.nodes.every((node) =>
+            editor.scope.active.elements.some((entry) => entry.id === node.id),
+          ) &&
+          editor.repeatGroup.getByElements(editor.selection.ids).length === 0 &&
+          editor.followBlock.getByElements(editor.selection.ids).length === 0
+        )
+      },
+      group: 'data',
+      icon: 'link',
+      id: 'data.createFollow',
+      order: 4,
+      run: (context) => {
+        const editor = context.store()
+        if (
+          editor.template.editingId ||
+          editor.selection.isEmpty ||
+          editor.selection.hasLocked
+        ) {
+          return
+        }
+        editor.ui.openDialog('follow')
+      },
+      get title() {
+        return trans('designer.followBlock.createTitle')
+      },
+    },
+    {
+      enabled: () =>
+        Boolean(store().followBlock.selected) && !store().template.editingId,
+      group: 'data',
+      icon: 'link',
+      id: 'data.editFollow',
+      order: 5,
+      run: (context, ...args) => {
+        const editor = context.store()
+        const id =
+          typeof args[0] === 'string'
+            ? args[0]
+            : editor.followBlock.selected?.id
+        if (id && editor.followBlock.find(id)) {
+          editor.ui.openDialog('follow', undefined, id)
+        }
+      },
+      get title() {
+        return trans('designer.followBlock.settingsTitle')
+      },
+    },
+    {
+      enabled: () =>
+        Boolean(store().followBlock.selected) && !store().template.editingId,
+      group: 'data',
+      icon: 'unlink',
+      id: 'data.removeFollow',
+      order: 6,
+      run: (context, ...args) => {
+        const editor = context.store()
+        const id =
+          typeof args[0] === 'string'
+            ? args[0]
+            : editor.followBlock.selected?.id
+        if (id) {
+          editor.followBlock.remove(id)
+        }
+      },
+      get title() {
+        return trans('designer.followBlock.removeTitle')
+      },
+    },
+    {
       group: 'data',
       icon: 'database',
       id: 'data.manage',

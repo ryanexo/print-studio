@@ -341,6 +341,18 @@ export const textElement = defineElement({
   get label() {
     return trans('elements.textElement.textSection')
   },
+  measureSize({ node, props }) {
+    const textProps = props as unknown as TextProps
+    if (!textProps.autoHeight) {
+      return {}
+    }
+    return {
+      height: Math.max(
+        1,
+        measureTextHeightMm(textProps.text ?? '', textProps, node.width),
+      ),
+    }
+  },
   order: 10,
   shortcut: 't',
   toHtml(ctx) {

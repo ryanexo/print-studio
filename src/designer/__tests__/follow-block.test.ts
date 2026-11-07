@@ -1,0 +1,254 @@
+// @vitest-environment jsdom
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, disposePinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, nextTick } from 'vue'
+
+import { registerBuiltinElements } from '@/elements'
+
+import { installBuiltinCommands } from '../commands/builtins'
+import FollowDialog from '../components/dialogs/follow-dialog.vue'
+import DesignerForm from '../components/forms/designer-form.vue'
+import { getEditorContext } from '../context/editor-context'
+import { bindStoreEvents } from '../events/store-event-bindings'
+import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
+
+const ctx = getEditorContext()
+const disposers: (() => void)[] = []
+let pinia: ReturnType<typeof createPinia>
+
+beforeEach(() => {
+  localStorage.clear()
+  pinia = createPinia()
+  setActivePinia(pinia)
+  registerBuiltinElements()
+  ctx.store().document.create()
+  disposers.push(installBuiltinCommands(ctx))
+  const disposeForms = tdesignFormsPlugin.setup(ctx)
+  if (disposeForms) {
+    disposers.push(disposeForms)
+  }
+})
+
+afterEach(() => {
+  disposers
+    .splice(0)
+    .reverse()
+    .forEach((dispose) => dispose())
+  disposePinia(pinia)
+  vi.restoreAllMocks()
+})
+
+function createFixture() {
+  const store = ctx.store()
+  const source = required(
+    store.element.add('rect', { name: 'Source', x: 10, y: 10 }),
+  )
+  const footer = required(
+    store.element.add('text', { name: 'Footer', x: 10, y: 50 }),
+  )
+  const block = required(
+    store.followBlock.create(store.page.activeId, [footer.id], {
+      id: source.id,
+      kind: 'element',
+    }),
+  )
+  return { block, footer, source, store }
+}
+
+function required<Value>(value: null | undefined | Value): Value {
+  if (value === undefined || value === null) {
+    throw new Error('Missing test fixture')
+  }
+  return value
+}
+
+describe('follow block editor', () => {
+  it('creates atomically and supports undo and redo', () => {
+    const { block, store } = createFixture()
+    store.history.undo()
+    expect(store.followBlock.list).toEqual([])
+    store.history.redo()
+    expect(store.followBlock.find(block.id)).toEqual(block)
+  })
+
+  it('rejects shared membership and cycles without adding history', () => {
+    const { block, footer, source, store } = createFixture()
+    expect(
+      store.followBlock.create(store.page.activeId, [footer.id], {
+        id: source.id,
+        kind: 'element',
+      }),
+    ).toBeUndefined()
+    expect(
+      store.repeatGroup.create(store.page.activeId, [footer.id]),
+    ).toBeNull()
+    expect(
+      store.followBlock.update(block.id, {
+        gap: 2,
+        name: 'Cycle',
+        target: { id: block.id, kind: 'followBlock' },
+      }),
+    ).toBe(false)
+    expect(store.followBlock.find(block.id)?.target.id).toBe(source.id)
+  })
+
+  it('removes dangling chains together with targets and restores everything on undo', () => {
+    const { block, footer, source, store } = createFixture()
+    const signature = required(store.element.add('text'))
+    store.followBlock.create(store.page.activeId, [signature.id], {
+      id: block.id,
+      kind: 'followBlock',
+    })
+    store.element.removeIds([source.id])
+    expect(store.followBlock.list).toEqual([])
+    expect(store.element.get(footer.id)).toBeDefined()
+    expect(store.element.get(signature.id)).toBeDefined()
+    store.history.undo()
+    expect(store.followBlock.list).toHaveLength(2)
+  })
+
+  it('rejects membership changes that invalidate existing targets without committing history', () => {
+    const { block, source, store } = createFixture()
+    const anchor = required(store.element.add('rect'))
+    const original = JSON.stringify(store.document.data)
+    const commit = vi.spyOn(store.history, 'commit')
+
+    const created = store.followBlock.create(store.page.activeId, [source.id], {
+      id: anchor.id,
+      kind: 'element',
+    })
+
+    expect(created).toBeUndefined()
+    expect(JSON.stringify(store.document.data)).toBe(original)
+    expect(store.followBlock.find(block.id)).toBe(block)
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('copies full relationships but does not attach a partial duplicate to its original target', () => {
+    const { block, footer, source, store } = createFixture()
+    store.element.duplicate([footer.id])
+    expect(store.followBlock.list).toHaveLength(1)
+    store.element.duplicate([footer.id, source.id])
+    expect(store.followBlock.list).toHaveLength(2)
+    const copy = required(
+      store.followBlock.list.find((entry) => entry.id !== block.id),
+    )
+    expect(copy.elementIds).not.toContain(footer.id)
+    expect(copy.target.id).not.toBe(source.id)
+    expect(store.element.get(copy.target.id)).toBeDefined()
+  })
+
+  it('preserves complete repeat and follow references when copying or pasting a page selection', () => {
+    const { block, footer, source, store } = createFixture()
+    store.followBlock.remove(block.id)
+    const group = required(
+      store.repeatGroup.create(store.page.activeId, [source.id]),
+    )
+    store.repeatGroup.update(group.id, { collection: 'items' })
+    store.followBlock.create(store.page.activeId, [footer.id], {
+      id: group.id,
+      kind: 'repeatGroup',
+    })
+    store.selection.set([source.id, footer.id])
+    store.clipboard.copy()
+    store.page.add(210, 297)
+    store.clipboard.paste()
+    const pasted = store.followBlock.getByPage(store.page.activeId)[0]
+    expect(pasted.target.kind).toBe('repeatGroup')
+    expect(pasted.target.id).not.toBe(group.id)
+    expect(store.repeatGroup.find(pasted.target.id)?.pageId).toBe(
+      store.page.activeId,
+    )
+    store.page.copy(store.page.activeId)
+    expect(store.followBlock.getByPage(store.page.activeId)).toHaveLength(1)
+    const copied = store.followBlock.getByPage(store.page.activeId)[0]
+    expect(copied.target.id).not.toBe(pasted.target.id)
+    store.page.remove(store.page.activeId)
+    expect(store.followBlock.list.some((entry) => entry.id === copied.id)).toBe(
+      false,
+    )
+  })
+
+  it('routes creation and removal through commands and observable store actions', async () => {
+    const { block, footer, store } = createFixture()
+    disposers.push(bindStoreEvents(store, ctx.events))
+    const onEvent = vi.fn()
+    disposers.push(ctx.events.on('*', onEvent))
+    store.selection.set([footer.id])
+    await ctx.commands.execute('data.editFollow', block.id)
+    expect(store.ui.activeDialog).toMatchObject({
+      groupId: block.id,
+      name: 'follow',
+    })
+    await ctx.commands.execute('data.removeFollow', block.id)
+    expect(onEvent).toHaveBeenCalledWith(
+      'action:followBlock.remove',
+      expect.objectContaining({ args: [block.id] }),
+    )
+    expect(onEvent).toHaveBeenCalledWith('command:after', {
+      args: [block.id],
+      id: 'data.removeFollow',
+    })
+  })
+
+  it('edits only on confirmation and filters illegal targets', async () => {
+    const { block, store } = createFixture()
+    await ctx.commands.execute('data.editFollow', block.id)
+    const wrapper = mount(FollowDialog, {
+      global: {
+        stubs: {
+          BaseDialog: defineComponent({
+            setup(_props, { slots }) {
+              return () => h('section', [slots.default?.(), slots.footer?.()])
+            },
+          }),
+        },
+      },
+    })
+    disposers.push(() => wrapper.unmount())
+    const form = wrapper.getComponent(DesignerForm)
+    const targetField = form
+      .props('schema')
+      .find((field) => 'field' in field && field.field === 'target')
+    if (!targetField || !('field' in targetField)) {
+      throw new Error('Missing target field')
+    }
+    const options =
+      targetField.props && 'options' in targetField.props
+        ? targetField.props.options
+        : []
+    expect(options).not.toContainEqual(
+      expect.objectContaining({ value: `followBlock:${block.id}` }),
+    )
+    form.vm.$emit('update:modelValue', {
+      gap: 7,
+      name: 'Changed',
+      target: `element:${block.target.id}`,
+    })
+    await nextTick()
+    expect(block.gap).toBe(2)
+    const confirm = required(
+      wrapper.findAll('button').find((button) => button.text() === '确定'),
+    )
+    await confirm.trigger('click')
+    await flushPromises()
+    expect(store.followBlock.find(block.id)).toMatchObject({
+      gap: 7,
+      name: 'Changed',
+    })
+    expect(store.ui.activeDialog.name).toBeNull()
+  })
+
+  it('detaches follow references when their target becomes a repeat member', () => {
+    const { footer, source, store } = createFixture()
+    const group = required(
+      store.repeatGroup.create(store.page.activeId, [source.id]),
+    )
+    expect(store.followBlock.list).toEqual([])
+    expect(store.element.get(footer.id)).toBeDefined()
+    store.history.undo()
+    expect(store.followBlock.list).toHaveLength(1)
+    expect(store.repeatGroup.find(group.id)).toBeUndefined()
+  })
+})

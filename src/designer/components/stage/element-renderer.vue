@@ -271,6 +271,17 @@ function dataMenuItems(): ContextMenuItem[] {
   function execute(id: string, ...args: unknown[]) {
     void ctx.commands.execute(id, ...args)
   }
+  const follow = store.followBlock.selected
+  if (follow) {
+    return commandMenuItems(
+      ctx.commands,
+      [
+        { args: [follow.id], id: 'data.editFollow' },
+        { args: [follow.id], id: 'data.removeFollow' },
+      ],
+      execute,
+    )
+  }
   const exactGroup = store.repeatGroup.selected
   if (exactGroup) {
     return commandMenuItems(
@@ -313,7 +324,11 @@ function dataMenuItems(): ContextMenuItem[] {
       execute,
     )
   }
-  return commandMenuItems(ctx.commands, ['data.createRepeat'], execute)
+  return commandMenuItems(
+    ctx.commands,
+    ['data.createRepeat', 'data.createFollow'],
+    execute,
+  )
 }
 
 watch(editing, (value) => {

@@ -1,4 +1,3 @@
-import { trans } from '@/locales/runtime'
 /**
  * 文档展开：模板 + 打印输入 → 解析后的具体文档。
  *
@@ -19,23 +18,22 @@ import type { RepeatLayoutCursor } from './repeat-layout'
 import type { ElementNode, PageNode, PrintDocument, RepeatGroup } from './types'
 
 import {
-  createChildContext,
   createDataContext,
   resolveElementNode,
-  resolvePath,
   WarningCollector,
 } from './data-context'
 import {
-  cloneElement,
   createId,
   resolveDocumentPageLayout,
   resolvePageTemplates,
 } from './document-model'
 import { createDocumentBindingSession } from './document-variable-resolver'
 import { elementRegistry } from './element-registry'
-import { translateNodePatch, unionRects } from './geometry'
+import { expandFlowPage } from './flow-expand'
+import { validateFollowBlocks } from './follow-block'
+import { unionRects } from './geometry'
 import { getPageContentRect } from './page-layout'
-import { getRepeatColumnCount, layoutRepeatItems } from './repeat-layout'
+import { expandRepeatGroup } from './repeat-expand'
 
 export interface ExpandResult {
   document: PrintDocument
@@ -46,6 +44,7 @@ export function expandDocument(
   template: PrintDocument,
   input: Record<string, unknown>,
 ): ExpandResult {
+  validateFollowBlocks(template)
   const warnings = new WarningCollector()
   const bindings = createDocumentBindingSession(input)
   const context = bindings.context
@@ -60,7 +59,30 @@ export function expandDocument(
         firstPageNumber + draftIndex,
       )
     }
-    pages.push(...expandPage(page, groups, context, warnings, getPage))
+    if (template.followBlocks?.some((block) => block.pageId === page.id)) {
+      const drafts = expandFlowPage({
+        context,
+        document: template,
+        getPage,
+        page,
+        warnings,
+      })
+      pages.push(
+        ...drafts.map((elements, index) => {
+          return {
+            ...getPage(index),
+            background: page.background,
+            elements,
+            guides: index === 0 ? page.guides : [],
+            id: index === 0 ? page.id : createId('page'),
+            name: index === 0 ? page.name : `${page.name} · ${index + 1}`,
+            templateId: page.templateId,
+          }
+        }),
+      )
+    } else {
+      pages.push(...expandPage(page, groups, context, warnings, getPage))
+    }
   }
   const materialized = resolvePageTemplates({ ...template, pages }, (node) =>
     resolveElementNode(node, context, warnings),
@@ -243,51 +265,23 @@ function expandGroup(
     return
   }
 
-  const items = resolvePath(context, group.collection)
-  if (!Array.isArray(items)) {
-    warnings.add(
-      trans('core.documentExpand.repeatCollectionMissing', {
-        collection: group.collection,
-        groupName: group.name,
-      }),
-    )
-    return
-  }
-
   const measured = unionRects(prototypes)
   if (!measured) {
     return
   }
-  const bounds = {
-    ...measured,
-    height: Math.max(1, measured.height),
-    width: Math.max(1, measured.width),
-  }
-  const layout = getPage(cursor.draftIndex)
-  const columns = getRepeatColumnCount(bounds, group, layout)
-  const requested = Math.max(1, Math.trunc(group.columns || 1))
-  if (group.direction === 'grid' && columns < requested) {
-    warnings.add(
-      trans('core.documentExpand.repeatColumnsAdjusted', {
-        columnCount: columns,
-        groupName: group.name,
-      }),
-    )
-  }
-
-  const placements = layoutRepeatItems(
-    bounds,
-    group,
-    layout,
-    items.length,
-    {
+  const placements = expandRepeatGroup({
+    bounds: measured,
+    context,
+    cursor: {
       ...cursor,
       draftIndex: Math.min(cursor.draftIndex, drafts.length - 1),
     },
     getPage,
-  )
+    group,
+    prototypes,
+    warnings,
+  })
 
-  let index = 0
   for (const placement of placements) {
     if (!drafts[placement.draftIndex]) {
       drafts.push({
@@ -297,38 +291,9 @@ function expandGroup(
       })
     }
 
-    const child = createChildContext(context, {
-      collectionPath: group.collection,
-      index,
-      item: items[index],
-    })
-    drafts[placement.draftIndex].elements.push(
-      ...materializeGroup(
-        prototypes,
-        placement.offsetX,
-        placement.offsetY,
-        child,
-        warnings,
-      ),
-    )
+    drafts[placement.draftIndex].elements.push(...placement.elements)
     cursor.bottomY = placement.bottomY
-    index += 1
   }
 
   cursor.draftIndex = drafts.length - 1
-}
-
-function materializeGroup(
-  prototypes: ElementNode[],
-  offsetX: number,
-  offsetY: number,
-  context: ReturnType<typeof createDataContext>,
-  warnings: WarningCollector,
-): ElementNode[] {
-  return prototypes.map((prototype) => {
-    const copy = cloneElement(prototype)
-    Object.assign(copy, translateNodePatch(copy, offsetX, offsetY))
-
-    return resolveElementNode(copy, context, warnings)
-  })
 }
