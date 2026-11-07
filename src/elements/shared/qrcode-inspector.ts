@@ -39,7 +39,10 @@ function getMinimumVersion(props: Record<string, unknown>): number | undefined {
   }
 }
 
-export function getQrCodeFeedback(node: ElementNode, previousNode?: ElementNode): {
+export function getQrCodeFeedback(
+  node: ElementNode,
+  previousNode?: ElementNode,
+): {
   error?: string
   help: string
   info?: string

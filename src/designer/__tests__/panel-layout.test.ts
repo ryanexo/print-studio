@@ -356,6 +356,8 @@ describe('panel layout', () => {
 
   it('cancels pointer drags and releases window listeners on cancellation and unmount', async () => {
     const panel = registerPanels()
+    const listener = vi.fn()
+    disposers.push(getEditorContext().events.on('*', listener))
     const originalElementFromPoint = document.elementFromPoint
     document.elementFromPoint = vi.fn(() => {
       return document.body
@@ -388,6 +390,18 @@ describe('panel layout', () => {
     expect(panel.drag).toBeNull()
     dispatchPointer(window, 'pointerup', 200, 200)
     expect(panel.floatingColumns).toHaveLength(0)
+    expect(
+      listener.mock.calls.filter(([name]) => name === 'drag:start'),
+    ).toEqual([
+      ['drag:start', { tag: 'panel-drag' }],
+      ['drag:start', { tag: 'panel-drag' }],
+    ])
+    expect(listener.mock.calls.filter(([name]) => name === 'drag:end')).toEqual(
+      [
+        ['drag:end', { moved: true, tag: 'panel-drag' }],
+        ['drag:end', { moved: true, tag: 'panel-drag' }],
+      ],
+    )
   })
 
   it.each(['tab', 'group', 'column'] as const)(

@@ -48,10 +48,7 @@ const fieldVisible = computed(() => {
 })
 
 const stacked = computed(() => {
-  return (
-    props.field.stacked ??
-    props.field.type === 'textarea'
-  )
+  return props.field.stacked ?? props.field.type === 'textarea'
 })
 
 const binding = computed(() => {

@@ -46,10 +46,8 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
     {
-      group: 'file',
       icon: 'sliders',
       id: 'template.pageSetup',
-      order: 11,
       run: (ctx_, ...args) => {
         const pageId =
           (args[0] as string | undefined) ??

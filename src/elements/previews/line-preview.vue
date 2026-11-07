@@ -62,15 +62,6 @@ const svgStyle = computed<CSSProperties>(() => {
   }
 })
 
-/** 包围盒相对坐标 → svg 视口坐标（视口已扩出 pad） */
-function linePoint(point: Point): { x: number; y: number } {
-  const pad = viewportPadPx.value
-  return {
-    x: (point.x - props.node.x) * props.pxPerMm + pad,
-    y: (point.y - props.node.y) * props.pxPerMm + pad,
-  }
-}
-
 const points = computed<Point[]>(() => {
   return props.node.points ?? []
 })
@@ -90,6 +81,15 @@ const second = computed<Point>(() => {
     }
   )
 })
+
+/** 包围盒相对坐标 → svg 视口坐标（视口已扩出 pad） */
+function linePoint(point: Point): { x: number; y: number } {
+  const pad = viewportPadPx.value
+  return {
+    x: (point.x - props.node.x) * props.pxPerMm + pad,
+    y: (point.y - props.node.y) * props.pxPerMm + pad,
+  }
+}
 </script>
 
 <template>

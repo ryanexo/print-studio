@@ -46,16 +46,6 @@ const pointPoints = computed<null | Point[]>(() => {
   return pointNode.value?.points ?? null
 })
 
-/** 顶点手柄样式：直接按页面坐标定位（手柄脱离包围盒文档流，锚在页面 surface 上） */
-function pointHandleStyle(point: Point): Record<string, string> {
-  return {
-    cursor: 'move',
-    left: `${point.x * props.pxPerMm}px`,
-    top: `${point.y * props.pxPerMm}px`,
-    transform: 'translate(-50%, -50%)',
-  }
-}
-
 /** 高亮线 SVG：铺满整个页面 surface，线按页面像素坐标绘制（避免退化包围盒的 viewBox 问题） */
 const pointSvgStyle = computed<Record<string, string>>(() => {
   return {
@@ -65,13 +55,6 @@ const pointSvgStyle = computed<Record<string, string>>(() => {
     width: `${props.page.width * props.pxPerMm}px`,
   }
 })
-
-function onPointDown(event: PointerEvent, index: number): void {
-  const node = pointNode.value
-  if (node) {
-    beginPointDrag(event, node.id, index, props.page)
-  }
-}
 
 const multiBounds = computed(() => {
   if (pageSelection.value.length < 2) {
@@ -97,6 +80,37 @@ const multiBoxStyle = computed(() => {
   }
 })
 
+const HANDLE_POSITIONS: Record<
+  HandleId,
+  { cursor: string; left: string; top: string }
+> = {
+  e: { cursor: 'ew-resize', left: '100%', top: '50%' },
+  n: { cursor: 'ns-resize', left: '50%', top: '0%' },
+  ne: { cursor: 'nesw-resize', left: '100%', top: '0%' },
+  nw: { cursor: 'nwse-resize', left: '0%', top: '0%' },
+  s: { cursor: 'ns-resize', left: '50%', top: '100%' },
+  se: { cursor: 'nwse-resize', left: '100%', top: '100%' },
+  sw: { cursor: 'nesw-resize', left: '0%', top: '100%' },
+  w: { cursor: 'ew-resize', left: '0%', top: '50%' },
+}
+
+/** 顶点手柄样式：直接按页面坐标定位（手柄脱离包围盒文档流，锚在页面 surface 上） */
+function pointHandleStyle(point: Point): Record<string, string> {
+  return {
+    cursor: 'move',
+    left: `${point.x * props.pxPerMm}px`,
+    top: `${point.y * props.pxPerMm}px`,
+    transform: 'translate(-50%, -50%)',
+  }
+}
+
+function onPointDown(event: PointerEvent, index: number): void {
+  const node = pointNode.value
+  if (node) {
+    beginPointDrag(event, node.id, index, props.page)
+  }
+}
+
 function nodeAabb(node: ElementNode) {
   return rotatedAabb(
     { height: node.height, width: node.width, x: node.x, y: node.y },
@@ -115,20 +129,6 @@ function boxStyle(node: ElementNode): Record<string, string> {
     style.transform = `rotate(${node.rotation}deg)`
   }
   return style
-}
-
-const HANDLE_POSITIONS: Record<
-  HandleId,
-  { cursor: string; left: string; top: string }
-> = {
-  e: { cursor: 'ew-resize', left: '100%', top: '50%' },
-  n: { cursor: 'ns-resize', left: '50%', top: '0%' },
-  ne: { cursor: 'nesw-resize', left: '100%', top: '0%' },
-  nw: { cursor: 'nwse-resize', left: '0%', top: '0%' },
-  s: { cursor: 'ns-resize', left: '50%', top: '100%' },
-  se: { cursor: 'nwse-resize', left: '100%', top: '100%' },
-  sw: { cursor: 'nesw-resize', left: '0%', top: '100%' },
-  w: { cursor: 'ew-resize', left: '0%', top: '50%' },
 }
 
 function handleStyle(handleId: HandleId): Record<string, string> {

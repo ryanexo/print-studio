@@ -38,9 +38,9 @@ describe('QR code inspector capacity validation', () => {
     const node = createElement('qrcode')
     for (const version of [0, 10]) {
       node.props = { ...node.props, version }
-      expect(setQrCodeContent(node, 'value', 'a'.repeat(15)).props?.version).toBe(
-        version,
-      )
+      expect(
+        setQrCodeContent(node, 'value', 'a'.repeat(15)).props?.version,
+      ).toBe(version)
     }
     node.props.version = 1
     for (const value of ['', '{{ order.code }}', 'a'.repeat(5000)]) {

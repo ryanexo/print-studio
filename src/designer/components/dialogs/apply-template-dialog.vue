@@ -61,18 +61,6 @@ const overrideCount = computed(() => {
   }).length
 })
 
-/** 起止页收敛为有效的 1-based 闭区间 */
-function pageRange(): { from: number; to: number } {
-  const max = Math.max(1, pageCount.value)
-  const start = clampPage(Number(values.value.startPage) || 1, max)
-  const end = clampPage(Number(values.value.endPage) || 1, max)
-  return { from: Math.min(start, end) - 1, to: Math.max(start, end) - 1 }
-}
-
-function clampPage(value: number, max: number): number {
-  return Math.min(max, Math.max(1, Math.trunc(value)))
-}
-
 const schema = computed<SFormSchema>(() => {
   return [
     {
@@ -95,6 +83,70 @@ const schema = computed<SFormSchema>(() => {
     },
   ]
 })
+
+const footerActions = computed<ActionProps[]>(() => {
+  const needConfirm = overrideCount.value > 0
+  return [
+    {
+      id: 'cancel',
+      text: trans('designer.applyTemplateDialog.cancelButton'),
+      theme: 'default',
+      variant: 'outline',
+    },
+    {
+      id: 'apply',
+      text: needConfirm
+        ? trans('designer.applyTemplateDialog.confirmOverwriteButton', {
+            count: overrideCount.value,
+          })
+        : trans('designer.applyTemplateDialog.applyButton'),
+      theme: needConfirm ? 'danger' : 'primary',
+      variant: 'base',
+    },
+  ]
+})
+
+/** 起止页收敛为有效的 1-based 闭区间 */
+function pageRange(): { from: number; to: number } {
+  const max = Math.max(1, pageCount.value)
+  const start = clampPage(Number(values.value.startPage) || 1, max)
+  const end = clampPage(Number(values.value.endPage) || 1, max)
+  return { from: Math.min(start, end) - 1, to: Math.max(start, end) - 1 }
+}
+
+function clampPage(value: number, max: number): number {
+  return Math.min(max, Math.max(1, Math.trunc(value)))
+}
+
+function onFooterClick(context: ButtonGroupClickContext): void {
+  if (context.id === 'cancel') {
+    store.ui.closeDialog()
+  } else if (context.id === 'apply') {
+    apply()
+  }
+}
+
+function apply(): void {
+  const count = selectedPages.value.length
+  if (count === 0) {
+    store.ui.toast(trans('designer.applyTemplateDialog.emptySelectionHint'))
+    return
+  }
+  // 覆盖确认：第一击只进入确认态，第二击才真正应用
+  if (overrideCount.value > 0 && !confirmPending.value) {
+    confirmPending.value = true
+    return
+  }
+  const pageIds = selectedPages.value.map((page) => {
+    return page.id
+  })
+  store.template.applyToPages(pageIds, String(values.value.templateId))
+  store.ui.toast(
+    trans('designer.applyTemplateDialog.appliedMessage', { count }),
+    'success',
+  )
+  store.ui.closeDialog()
+}
 
 watch(
   () => {
@@ -129,58 +181,6 @@ watch(
   },
   { deep: true },
 )
-
-const footerActions = computed<ActionProps[]>(() => {
-  const needConfirm = overrideCount.value > 0
-  return [
-    {
-      id: 'cancel',
-      text: trans('designer.applyTemplateDialog.cancelButton'),
-      theme: 'default',
-      variant: 'outline',
-    },
-    {
-      id: 'apply',
-      text: needConfirm
-        ? trans('designer.applyTemplateDialog.confirmOverwriteButton', {
-            count: overrideCount.value,
-          })
-        : trans('designer.applyTemplateDialog.applyButton'),
-      theme: needConfirm ? 'danger' : 'primary',
-      variant: 'base',
-    },
-  ]
-})
-
-function onFooterClick(context: ButtonGroupClickContext): void {
-  if (context.id === 'cancel') {
-    store.ui.closeDialog()
-  } else if (context.id === 'apply') {
-    apply()
-  }
-}
-
-function apply(): void {
-  const count = selectedPages.value.length
-  if (count === 0) {
-    store.ui.toast(trans('designer.applyTemplateDialog.emptySelectionHint'))
-    return
-  }
-  // 覆盖确认：第一击只进入确认态，第二击才真正应用
-  if (overrideCount.value > 0 && !confirmPending.value) {
-    confirmPending.value = true
-    return
-  }
-  const pageIds = selectedPages.value.map((page) => {
-    return page.id
-  })
-  store.template.applyToPages(pageIds, String(values.value.templateId))
-  store.ui.toast(
-    trans('designer.applyTemplateDialog.appliedMessage', { count }),
-    'success',
-  )
-  store.ui.closeDialog()
-}
 </script>
 
 <template>

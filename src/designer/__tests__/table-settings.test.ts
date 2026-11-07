@@ -74,6 +74,73 @@ afterEach(() => {
 })
 
 describe('table settings', () => {
+  it('isolates nested column formats until the edit is submitted', async () => {
+    const propsObject = {
+      ...tableElement.createProps(),
+      columns: [
+        {
+          align: 'left',
+          format: { digits: 2, type: 'number' },
+          title: 'Amount',
+          width: 1,
+        },
+      ],
+    }
+    const editor = mount(FieldTable, {
+      props: { expanded: true, propsObject, tableMode: 'columns' },
+    })
+    wrappers.push(editor)
+    const input = editor.get('input[placeholder="小数位"]')
+    await input.setValue('4')
+    expect(propsObject.columns[0].format.digits).toBe(2)
+    expect(editor.emitted('update:propsObject')).toBeUndefined()
+    await input.trigger('blur')
+    expect(editor.emitted('update:propsObject')?.[0][0]).toMatchObject({
+      columns: [{ format: { digits: 4 } }],
+    })
+  })
+
+  it('isolates summary entries and resets missing summary state when switching tables', async () => {
+    const propsObject = {
+      ...tableElement.createProps(),
+      summary: {
+        columns: { '0': { text: 'Original', type: 'text' } },
+        enabled: true,
+        position: 'bottom',
+        scope: 'lastPage',
+      },
+    }
+    const editor = mount(FieldTable, {
+      props: { propsObject, tableMode: 'summary' },
+    })
+    wrappers.push(editor)
+    const input = editor
+      .findAllComponents({ name: 'TInput' })
+      .find((candidate) => {
+        return candidate.props('modelValue') === 'Original'
+      })
+    if (!input) {
+      throw new Error('Missing summary text input')
+    }
+    input.vm.$emit('update:modelValue', 'Changed')
+    await nextTick()
+    expect(propsObject.summary.columns['0'].text).toBe('Original')
+    expect(editor.emitted('update:propsObject')).toBeUndefined()
+    input.vm.$emit('blur')
+    await nextTick()
+    expect(editor.emitted('update:propsObject')?.[0][0]).toMatchObject({
+      summary: { columns: { '0': { text: 'Changed' } } },
+    })
+    await editor.setProps({
+      propsObject: { columns: [{ title: 'Other', width: 1 }], rows: [] },
+    })
+    expect(
+      editor.findAllComponents({ name: 'TInput' }).some((candidate) => {
+        return candidate.props('modelValue') === 'Changed'
+      }),
+    ).toBe(false)
+  })
+
   it('separates header editing, column settings and merge rules into titled sections', () => {
     const { editor } = mountStructure()
     const sections = editor.findAllComponents(FormBlock)

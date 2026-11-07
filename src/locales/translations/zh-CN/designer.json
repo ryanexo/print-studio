@@ -47,7 +47,7 @@
     "duplicatePageTitle": "复制当前页",
     "deletePageTitle": "删除当前页",
     "dataSourcesTitle": "数据源管理…",
-    "createRepeatGroupHelp": "把选中元素定义为循环区块，打印时按数组逐项生成副本",
+    "createRepeatGroupHelp": "将选中元素组合为循环区块，打印时按绑定数组的各项数据重复生成元素",
     "selectRepeatMembersHint": "请先选中要组合为循环区块的元素",
     "createRepeatGroupTitle": "组合为循环区块…",
     "repeatGroupSettingsTitle": "循环区块设置…",
@@ -80,7 +80,7 @@
     "distributeVerticallyTitle": "垂直分布",
     "nudgeSelectionTitle": "微移选中元素",
     "useToolTitle": "使用工具：{toolName}",
-    "eventsPluginDescription": "把编辑器状态与动作翻译为全局事件（selection:changed / element:* / history:* …）",
+    "eventsPluginDescription": "根据编辑器状态与动作派发全局事件（selection:changed / element:* / history:* 等）",
     "commandsPluginDescription": "注册全部内置命令（file.* / edit.* / view.* / page.* / data.* / export.* / element.* / tool.use.*）",
     "applyTemplateTitle": "应用模板…"
   },
@@ -104,7 +104,7 @@
     "dataPreviewHint": "使用示例数据预览绑定效果",
     "gridLabel": "网格",
     "distanceUnit": "mm",
-    "panHint": "抓手工具：拖拽平移画布 · Ctrl + 滚轮缩放 · Ctrl + 0 适应窗口",
+    "panHint": "拖动以平移画布；按住 Ctrl 并滚动滚轮以缩放；按 Ctrl + 0 适应窗口。",
     "drawingHint": "拖动绘制{toolName}，或单击添加默认尺寸的元素。按 Esc 取消。",
     "undoTitle": "撤销（Ctrl+Z）",
     "redoTitle": "重做（Ctrl+Shift+Z）"
@@ -115,9 +115,9 @@
     "selectArrayHint": "请选择数组字段",
     "selectFieldHint": "请选择要绑定的字段",
     "arrayOnlyHint": "请选择数组字段作为表格行数据或循环区块的数据来源。",
-    "relativePathHint": "使用相对路径，从当前表格行或循环区块中取值。",
+    "relativePathHint": "使用相对路径，从当前表格行或循环区块的数据项中取值。",
     "appendOrReplaceHint": "追加会保留现有内容，替换会覆盖现有内容。",
-    "absolutePathHint": "选择字段后生成绑定表达式。数组内字段默认取第 1 项。",
+    "absolutePathHint": "选择字段后生成绑定表达式。数组内字段默认使用第 1 项的值。",
     "arrayRequiredMessage": "「{fieldName}」不是数组字段，请选择数组字段或切换数据源。",
     "arrayType": "数组",
     "objectType": "对象",
@@ -153,7 +153,7 @@
     "pathPlaceholder": "例如：data.orderNo",
     "appendTitle": "将表达式插入光标处",
     "appendButton": "追加",
-    "replaceTitle": "用表达式覆盖现有内容",
+    "replaceTitle": "使用表达式替换现有内容",
     "replaceButton": "替换",
     "applyButton": "应用",
     "replaceWarning": "替换将覆盖现有内容：{content}",
@@ -191,7 +191,7 @@
     "repeatGroupSummary": "循环区块：{groupName}（{collection}）",
     "canvasRenderFailed": "画布渲染失败",
     "panelRenderFailed": "面板渲染失败",
-    "resizePanelTitle": "拖动调整面板宽度 · 双击复位"
+    "resizePanelTitle": "拖动调整面板宽度，双击恢复默认宽度"
   },
   "canvasColorDialog": {
     "dialogTitle": "自定义画布颜色",
@@ -232,7 +232,7 @@
     "descriptionLabel": "说明",
     "descriptionPlaceholder": "数据用途说明（可选）",
     "schemaLabel": "数据结构",
-    "schemaHint": "添加字段，或根据示例数据生成结构。定义后即可选择字段进行数据绑定。",
+    "schemaHint": "手动添加字段，或根据示例数据生成数据结构。已定义的字段可用于数据绑定。",
     "sampleDataLabel": "示例数据（JSON）",
     "generateSchemaButton": "生成数据结构",
     "sampleDataPlaceholder": "粘贴示例 JSON，如 {'{'}\"orderNo\": \"SO2026...\", \"amount\": 1280.5{'}'}",
@@ -250,7 +250,7 @@
     "nameLabel": "名称",
     "namePlaceholder": "在图层面板中显示的名称",
     "transformSection": "变换",
-    "dimensionsHint": "位置相对页面左上角，位置与尺寸单位为 mm"
+    "dimensionsHint": "位置以页面左上角为原点，位置与尺寸的单位均为 mm。"
   },
   "guideDialog": {
     "editTitle": "参考线位置",
@@ -283,6 +283,26 @@
     "createTitle": "添加页面"
   },
   "previewDialog": {
+    "pagesLabel": "页面",
+    "pageCountSuffix": "/ {count}",
+    "pageDimensions": "{width} × {height} mm",
+    "pageLabel": "第 {number} 页",
+    "previousPage": "上一页",
+    "nextPage": "下一页",
+    "goToPage": "跳转到页面",
+    "zoomLabel": "预览缩放",
+    "fitPage": "适应整页",
+    "fitWidth": "适应宽度",
+    "layoutLabel": "浏览方式",
+    "singlePage": "单页浏览",
+    "continuousPages": "连续浏览",
+    "refreshPreview": "刷新预览",
+    "closeData": "收起打印数据",
+    "formatJson": "格式化",
+    "warningCount": "{count} 条数据绑定告警",
+    "totalPages": "共 {count} 页",
+    "readyStatus": "预览已就绪",
+    "errorStatus": "预览未就绪",
     "objectRequiredMessage": "请输入 JSON 对象，顶层键名需与数据源键名一致。",
     "invalidFormatMessage": "格式不正确",
     "jsonParseFailedMessage": "JSON 解析失败：{errorMessage}",
@@ -293,7 +313,7 @@
     "printDataButton": "打印数据",
     "printButton": "打印",
     "singleWarningSummary": "发现 {count} 条数据绑定警告：{warning}",
-    "multipleWarningsSummary": "发现 {count} 条数据绑定警告。首条：{warning}",
+    "multipleWarningsSummary": "发现 {count} 条数据绑定警告。第 1 条：{warning}",
     "generatingHtmlMessage": "正在生成预览…",
     "printDataLabel": "打印数据（JSON）",
     "printDataHint": "顶层键名需与数据源键名一致，修改后自动更新预览。",
@@ -372,7 +392,7 @@
     "resizeColumn": "调整相邻列宽（mm）",
     "moveLeft": "向左移动列",
     "moveRight": "向右移动列",
-    "mergeProtected": "此操作会破坏合并结构，请先拆分相关单元格。",
+    "mergeProtected": "此操作与现有单元格合并范围冲突，请先拆分相关单元格。",
     "singleHeader": "单行表头",
     "customHeader": "自定义表头",
     "columnLabel": "第 {number} 列",
@@ -380,14 +400,14 @@
     "headerCell": "表头第 {row} 行，第 {column} 列",
     "switchTitle": "切换为单行表头",
     "switchConfirm": "恢复单行表头",
-    "switchWarning": "将恢复各列默认标题，并移除自定义表头文字与合并。此操作可撤销。"
+    "switchWarning": "将恢复各列默认标题，清除自定义表头文本，并拆分已合并的表头单元格。此操作可撤销。"
   },
   "fieldTable": {
     "defaultColumnTitle": "列 {columnNumber}",
     "columnTitleLabel": "列标题",
     "columnTitlePlaceholder": "列标题",
     "bindingPlaceholder": "绑定字段",
-    "bindingTitle": "行数据绑定数组后的取值字段（相对路径，留空则按列标题匹配）",
+    "bindingTitle": "当前行的取值字段，使用相对路径；留空时按列标题匹配字段",
     "pickBindingTitle": "为列选取绑定字段",
     "pickFieldButtonTitle": "从数据源选取字段",
     "bindRowsFirstTitle": "请先绑定行数据源，再选择列字段",
@@ -402,12 +422,12 @@
     "deleteColumnTitle": "删除列",
     "deleteSymbol": "×",
     "addColumnButton": "+ 添加列",
-    "boundRowsHint": "行数据已绑定数据源，打印时按绑定生成；下方内容仅作设计时占位",
+    "boundRowsHint": "打印时根据绑定数组生成数据行，下方内容仅用于设计时占位。",
     "deleteRowTitle": "删除行",
     "addRowButton": "+ 添加行",
     "noColumnsMessage": "请先在「列与表头」中添加列",
     "advancedTitle": "更多设置",
-    "dragColumnTitle": "拖拽调整列顺序",
+    "dragColumnTitle": "拖动调整列顺序",
     "widthModeTitle": "宽度模式",
     "widthWeightOption": "权重",
     "widthPercentOption": "百分比",
@@ -443,7 +463,7 @@
     "mergeRightTitle": "向右合并",
     "mergeDownTitle": "向下合并",
     "mergeCancelTitle": "取消合并",
-    "mergeSelectCellHint": "点选单元格后可设置固定范围合并",
+    "mergeSelectCellHint": "选择单元格后可设置固定的合并范围",
     "summaryTypeTitle": "汇总方式",
     "summaryTypeNoneOption": "无",
     "summaryTypeSumOption": "求和",
@@ -480,14 +500,14 @@
     "null": "null",
     "emptyString": "空字符串",
     "unsupported": "不支持预览的数据类型",
-    "truncated": "已截断，共 {length} 字符",
+    "truncated": "仅显示部分内容，完整内容共 {length} 个字符",
     "formattingSkipped": "数据过大或类型不适用，已跳过预览格式化",
     "typeMismatch": "示例数据的实际类型与字段声明不匹配",
-    "firstItem": "取第 1 项示例"
+    "firstItem": "第 1 项示例数据"
   },
   "collectionPickerField": {
     "unboundPlaceholder": "选择数组字段",
-    "relativeBindingHint": "循环区块按数组逐项重复，成员元素可使用 name 等相对路径取值。"
+    "relativeBindingHint": "循环区块按数组的各项数据重复生成元素，成员元素可使用 name 等相对路径读取当前项的字段值。"
   },
   "controlPanel": {
     "documentSection": "文档",
@@ -498,13 +518,13 @@
     "pageSummary": "{pageName}（{width} × {height} mm）",
     "hintsSection": "提示",
     "drawElementHint": "选择工具后，在页面上拖动绘制元素。",
-    "panAndZoomHint": "按住空格拖动可平移画布，Ctrl + 滚轮可缩放。",
-    "guidesHint": "从标尺拖出参考线，拖出页面可删除。",
+    "panAndZoomHint": "按住空格键并拖动以平移画布，按住 Ctrl 并滚动滚轮以缩放画布。",
+    "guidesHint": "从标尺拖动可创建参考线，将参考线拖至页面外可删除。",
     "elementPropertiesHint": "选中元素后可编辑属性，也可打开「元素设置」。",
     "repeatGroupSection": "循环区块",
-    "groupBinding": "← {collection}",
+    "groupBinding": "绑定数组：{collection}",
     "unboundCollection": "未绑定数组",
-    "groupSummary": "← {collection}（{count} 个成员）",
+    "groupSummary": "绑定数组：{collection}（{count} 个成员元素）",
     "groupSettingsLabel": "循环区块设置",
     "ungroupLabel": "解除循环区块",
     "multiSelectionSection": "多选",
@@ -516,7 +536,7 @@
     "transformSection": "变换",
     "elementSettingsTitle": "编辑元素属性与样式",
     "elementSettingsButton": "元素设置",
-    "dimensionsHint": "位置相对页面左上角，位置与尺寸单位为 mm",
+    "dimensionsHint": "位置以页面左上角为原点，位置与尺寸的单位均为 mm。",
     "pageAlignSection": "对齐（相对页面）",
     "groupMemberHint": "当前元素属于此循环区块",
     "panelTitle": "属性"
@@ -549,11 +569,11 @@
     "templateEditing": "正在编辑模板：{templateName}"
   },
   "inspectorField": {
-    "rowBindingHint": "行数据 ← {bindingPath}",
+    "rowBindingHint": "行数据绑定：{bindingPath}",
     "bindFieldTitle": "绑定数据字段",
-    "boundFieldTitle": "已绑定：{bindingPath}（点击修改）",
+    "boundFieldTitle": "已绑定字段：{bindingPath}，单击修改绑定",
     "bindingPickerTitle": "绑定{fieldLabel}",
-    "bindingHint": "打印时将使用“{bindingPath}”的值"
+    "bindingHint": "打印时使用字段「{bindingPath}」的值"
   },
   "layersPanel": {
     "elementSettingsTitle": "元素设置",
@@ -591,14 +611,14 @@
     "repeatGroupSettingsLabel": "循环区块设置…（{groupName}）",
     "ungroupLabel": "解除循环区块",
     "memberGroupSettingsLabel": "所属循环区块设置…（{groupName}）",
-    "createRepeatGroupHelp": "把选中元素定义为循环区块：打印时按绑定的数组逐项生成副本，可自动分页",
+    "createRepeatGroupHelp": "将选中元素组合为循环区块，打印时按绑定数组的各项数据重复生成元素，并支持自动分页",
     "createRepeatGroupLabel": "组合为循环区块…"
   },
   "guidesLayer": {
     "editPositionLabel": "编辑位置…",
     "deleteGuideLabel": "删除参考线",
     "lockedHint": "参考线已锁定，可在「视图」菜单中解锁。",
-    "interactionHint": "拖动调整位置，双击输入精确位置，拖出页面可删除。"
+    "interactionHint": "拖动调整参考线位置，双击输入精确位置，将参考线拖至页面外可删除。"
   },
   "pageView": {
     "pasteLabel": "粘贴",
@@ -611,12 +631,12 @@
     "templateEditingBadge": "模板编辑中"
   },
   "repeatOverlay": {
-    "selectMembersTitle": "循环区块（点击选中成员）",
+    "selectMembersTitle": "单击选中循环区块的所有成员元素",
     "unboundCollection": "未绑定数组"
   },
   "selectionOverlay": {
-    "dragEndpointTitle": "拖拽端点（按住 Shift 约束 45°）",
-    "rotateTitle": "拖拽旋转（按住 Shift 吸附 15°）"
+    "dragEndpointTitle": "拖动调整端点，按住 Shift 将方向限制为 45° 的整数倍",
+    "rotateTitle": "拖动旋转元素，按住 Shift 以 15° 为步长旋转"
   },
   "contextMenu": {
     "checkedIndicator": "✓"
@@ -630,16 +650,16 @@
   },
   "errorHandling": {
     "unexpectedErrorMessage": "操作失败，详情请查看控制台",
-    "pluginDescription": "全局异常兜底：DesignerException 弹用户文案，意外错误限流提示；桥接 command:error 进 ErrorRuntime"
+    "pluginDescription": "统一处理全局异常：展示领域异常信息，限制意外错误的提示频率，并将 command:error 汇入 ErrorRuntime"
   },
   "pluginManager": {
     "alreadyInstalledMessage": "[plugins] 插件 {pluginName} 已安装，跳过重复安装"
   },
   "tdesignForms": {
-    "pluginDescription": "向 s-form 注册设计器扩展控件（行内取色 / 循环集合选择）"
+    "pluginDescription": "向 s-form 注册设计器扩展控件（行内颜色选择 / 循环区块数组选择）"
   },
   "documentActions": {
-    "bindingWarningsMessage": "{actionName}完成，但有 {count} 条绑定警告（详见控制台）",
+    "bindingWarningsMessage": "{actionName}已完成，存在 {count} 条数据绑定警告，详情请查看控制台",
     "bindingWarningsDetail": "[{actionName}] 绑定告警:\n{warnings}",
     "defaultFilename": "未命名模板",
     "documentSavedMessage": "已保存 JSON 文档",
@@ -668,7 +688,7 @@
   },
   "elementStore": {
     "duplicateName": "{elementName} 副本",
-    "insufficientDistributionSelection": "至少选择 3 个元素才能分布"
+    "insufficientDistributionSelection": "分布操作需要至少选择 3 个元素"
   },
   "pageStore": {
     "numberedPageName": "页面 {pageNumber}",
@@ -727,7 +747,7 @@
     "confirmOverwriteButton": "确认覆盖 {count} 页",
     "overwriteWarning": "范围内 {count} 页已使用非默认模板，应用后将改用新模板。",
     "appliedMessage": "已为 {count} 页应用模板",
-    "overwriteArmedHint": "请再次确认，覆盖后将替换这些页面使用的模板。"
+    "overwriteArmedHint": "请确认替换所选范围内页面使用的模板。"
   },
   "documentVariables": {
     "sectionTitle": "文档变量",

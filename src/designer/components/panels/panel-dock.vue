@@ -43,6 +43,11 @@ useKeyboardShortcuts([{ run: closeTransient, shortcut: 'Escape' }], {
   },
 })
 
+useEventListener(window, 'pointerdown', closeOnOutside, { capture: true })
+useEventListener(window, 'blur', closeTransient)
+useEventListener(window, 'resize', panel.closePopout)
+useEventListener(window, 'click', interactions.captureClick, { capture: true })
+
 function floatingStyle(column: PanelColumn): Record<string, string> {
   const width = column.collapsed ? column.railWidth : column.width
   return {
@@ -65,11 +70,6 @@ function closeTransient(): void {
   interactions.cancel()
   panel.closePopout()
 }
-
-useEventListener(window, 'pointerdown', closeOnOutside, { capture: true })
-useEventListener(window, 'blur', closeTransient)
-useEventListener(window, 'resize', panel.closePopout)
-useEventListener(window, 'click', interactions.captureClick, { capture: true })
 </script>
 
 <template>

@@ -51,6 +51,16 @@ const preview = computed(() => {
   return collection.slice(0, PREVIEW_ROW_LIMIT)
 })
 
+const rowCount = computed(() => {
+  const binding = rowsBinding.value
+  if (!binding) {
+    return 0
+  }
+  const input = buildSampleInput(store.document.data)
+  const collection = resolvePath(createDataContext(input), binding)
+  return Array.isArray(collection) ? collection.length : 0
+})
+
 function cellValue(item: unknown, index: number, bind?: string): string {
   if (!bind) {
     return ''
@@ -63,16 +73,6 @@ function cellValue(item: unknown, index: number, bind?: string): string {
   const value = resolvePath(child, bind)
   return value == null ? '' : String(value)
 }
-
-const rowCount = computed(() => {
-  const binding = rowsBinding.value
-  if (!binding) {
-    return 0
-  }
-  const input = buildSampleInput(store.document.data)
-  const collection = resolvePath(createDataContext(input), binding)
-  return Array.isArray(collection) ? collection.length : 0
-})
 </script>
 
 <template>

@@ -11,7 +11,7 @@ export function useElementDefinition(getType: () => string | undefined) {
   onScopeDispose(unsubscribe)
 
   return computed(() => {
-    revision.value
+    void revision.value
     const type = getType()
     return type ? ctx.elements.get(type) : undefined
   })

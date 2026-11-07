@@ -1,0 +1,83 @@
+// @vitest-environment jsdom
+import { mount } from '@vue/test-utils'
+import { createPinia, disposePinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
+
+import { ZIndexKey } from '@/composables/use-z-index'
+
+import { installBuiltinCommands } from '../commands/builtins'
+import LayersPanel from '../components/panels/layers-panel.vue'
+import { getEditorContext } from '../context/editor-context'
+
+const ctx = getEditorContext()
+const disposers: (() => void)[] = []
+let pinia: ReturnType<typeof createPinia>
+
+beforeEach(() => {
+  localStorage.clear()
+  pinia = createPinia()
+  setActivePinia(pinia)
+  ctx.store().document.create()
+  disposers.push(installBuiltinCommands(ctx))
+})
+
+afterEach(() => {
+  for (const dispose of disposers.splice(0).reverse()) {
+    dispose()
+  }
+  disposePinia(pinia)
+  document.body.replaceChildren()
+})
+
+describe('file menu and layer renaming regressions', () => {
+  it('only exposes the document page setup in the file menu', () => {
+    const pageSetup = ctx.commands.get('file.pageSetup')
+    expect(pageSetup).toBeDefined()
+    expect(
+      ctx.commands.byGroup('file').filter((command) => {
+        return command.title === pageSetup?.title
+      }),
+    ).toEqual([pageSetup])
+    expect(ctx.commands.has('template.pageSetup')).toBe(true)
+  })
+
+  it.each(['doubleClick', 'command'] as const)(
+    'focuses renaming started by %s and commits on blur',
+    async (trigger) => {
+      const store = ctx.store()
+      const node = store.element.add('text')
+      if (!node) {
+        throw new Error('Missing text element')
+      }
+      store.selection.set([node.id])
+      const wrapper = mount(LayersPanel, {
+        attachTo: document.body,
+        global: {
+          provide: { [ZIndexKey]: ctx.zIndex },
+          stubs: { Icon: true },
+        },
+      })
+      disposers.push(() => wrapper.unmount())
+
+      if (trigger === 'doubleClick') {
+        await wrapper.get('[draggable="true"]').trigger('dblclick')
+      } else {
+        await ctx.commands.execute('element.rename')
+      }
+      await nextTick()
+
+      const input = wrapper.get('input[type="text"]')
+      expect(document.activeElement).toBe(input.element)
+      await input.setValue('Renamed layer')
+      const outsideButton = document.createElement('button')
+      document.body.append(outsideButton)
+      outsideButton.focus()
+      await nextTick()
+
+      expect(node.name).toBe('Renamed layer')
+      expect(store.selection.renamingId).toBeNull()
+      expect(wrapper.find('input[type="text"]').exists()).toBe(false)
+    },
+  )
+})

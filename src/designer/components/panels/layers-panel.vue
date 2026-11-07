@@ -145,7 +145,12 @@ function setRenameInput(element: unknown): void {
     '$el' in element &&
     element.$el instanceof HTMLElement
   ) {
-    renameInputRef.value = element.$el.querySelector('input')
+    const input = element.$el.querySelector('input')
+    if (input !== renameInputRef.value) {
+      renameInputRef.value = input
+      input?.focus()
+      input?.select()
+    }
     return
   }
   renameInputRef.value = null

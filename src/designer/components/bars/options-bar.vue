@@ -53,21 +53,6 @@ const activeTool = computed(() => {
   return command ? findToolById(store.view.activeTool, ctx.elements) : undefined
 })
 
-function execute(id: string): void {
-  void commands.execute(id)
-}
-
-function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
-  return computed({
-    get: function () {
-      return store.view.settings[key]
-    },
-    set: function (value: (typeof store.view.settings)[Key]) {
-      store.view.updateSettings({ [key]: value })
-    },
-  })
-}
-
 /** 分布动作对：横向 / 纵向分布 */
 const distributeActions: ActionProps[] = [
   {
@@ -122,6 +107,21 @@ const historyActions = computed<ActionProps[]>(() => {
     },
   ]
 })
+
+function execute(id: string): void {
+  void commands.execute(id)
+}
+
+function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
+  return computed({
+    get: function () {
+      return store.view.settings[key]
+    },
+    set: function (value: (typeof store.view.settings)[Key]) {
+      store.view.updateSettings({ [key]: value })
+    },
+  })
+}
 </script>
 
 <template>

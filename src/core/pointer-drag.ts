@@ -18,6 +18,8 @@ export interface DragSession {
 }
 
 export interface PointerDragOptions {
+  cancelOnBlur?: boolean
+  onCancel?: (session: DragSession, moved: boolean) => void
   onEnd?: (session: DragSession, moved: boolean) => void
   onMove?: (session: DragSession) => void
   pointerId: number
@@ -32,8 +34,15 @@ export interface PointerDragOptions {
   threshold?: number
 }
 
+export interface PointerDragHandle {
+  (): void
+  cancel(): void
+}
+
 /** 返回幂等结束函数，供调用方在卸载或替换会话时释放监听。 */
-export function startPointerDrag(options: PointerDragOptions): () => void {
+export function startPointerDrag(
+  options: PointerDragOptions,
+): PointerDragHandle {
   const { pointerId, startPoint, target } = options
   const threshold = options.threshold ?? 0
   let active = false
@@ -74,7 +83,7 @@ export function startPointerDrag(options: PointerDragOptions): () => void {
     options.onMove?.(session)
   }
 
-  function finish(): void {
+  function finish(cancelled = false): void {
     if (ended) {
       return
     }
@@ -82,7 +91,8 @@ export function startPointerDrag(options: PointerDragOptions): () => void {
     ended = true
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
-    window.removeEventListener('pointercancel', onUp)
+    window.removeEventListener('pointercancel', onCancel)
+    window.removeEventListener('blur', cancel)
     try {
       ;(target as HTMLElement).releasePointerCapture?.(pointerId)
     } catch {
@@ -91,7 +101,11 @@ export function startPointerDrag(options: PointerDragOptions): () => void {
     if (active) {
       bus.emit('drag:end', { moved: active, tag })
     }
-    options.onEnd?.(session, active)
+    if (cancelled && options.onCancel) {
+      options.onCancel(session, active)
+    } else {
+      options.onEnd?.(session, active)
+    }
   }
 
   function onUp(event: PointerEvent): void {
@@ -100,9 +114,22 @@ export function startPointerDrag(options: PointerDragOptions): () => void {
     }
   }
 
+  function cancel(): void {
+    finish(true)
+  }
+
+  function onCancel(event: PointerEvent): void {
+    if (event.pointerId === pointerId) {
+      cancel()
+    }
+  }
+
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
-  window.addEventListener('pointercancel', onUp)
+  window.addEventListener('pointercancel', onCancel)
+  if (options.cancelOnBlur) {
+    window.addEventListener('blur', cancel)
+  }
 
-  return finish
+  return Object.assign(() => finish(), { cancel })
 }

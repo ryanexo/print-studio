@@ -1,23 +1,24 @@
 import { useEventListener } from '@vueuse/core'
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount } from 'vue'
 
 import type { EditorStore } from '@/designer/stores/editor-store'
-import type { PanelDragState, PanelDropTarget } from '@/designer/stores/types'
+import type { PanelDragState } from '@/designer/stores/types'
+
+import { startPointerDrag } from '@/core/pointer-drag'
+
+import { usePanelDropTarget } from './use-panel-drop-target'
 
 export function usePanelInteractions(store: EditorStore) {
-  const preview = ref<null | {
-    height: number
-    insertion: boolean
-    left: number
-    top: number
-    width: number
-  }>(null)
+  const { preview, resolveTarget } = usePanelDropTarget(
+    () => store.panel.drag?.columnId,
+  )
   let cleanup: (() => void) | null = null
   let suppressClick = false
 
   function cancel(): void {
-    cleanup?.()
+    const dispose = cleanup
     cleanup = null
+    dispose?.()
     preview.value = null
     store.panel.cancelDrag()
   }
@@ -26,130 +27,31 @@ export function usePanelInteractions(store: EditorStore) {
     event: PointerEvent,
     move: (event: PointerEvent) => void,
     finish: () => void,
+    threshold = 0,
+    tag = 'panel-resize',
   ): void {
-    cleanup?.()
-    const pointerId = event.pointerId
-    function onMove(next: PointerEvent): void {
-      if (next.pointerId === pointerId) {
-        move(next)
-      }
-    }
-    function onUp(next: PointerEvent): void {
-      if (next.pointerId === pointerId) {
-        cleanup?.()
+    cancel()
+    const handle = startPointerDrag({
+      cancelOnBlur: true,
+      onCancel() {
+        cleanup = null
+        preview.value = null
+        store.panel.cancelDrag()
+      },
+      onEnd() {
         cleanup = null
         finish()
-      }
-    }
-    function onCancel(): void {
-      cancel()
-    }
-    function dispose(): void {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', onCancel)
-      window.removeEventListener('blur', onCancel)
-    }
-    cleanup = dispose
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onCancel)
-    window.addEventListener('blur', onCancel)
-  }
-
-  function resolveTarget(
-    x: number,
-    y: number,
-    left: number,
-    top: number,
-  ): PanelDropTarget {
-    const hit = document.elementFromPoint(x, y)
-    const isDraggedColumn =
-      hit?.closest<HTMLElement>('[data-dock-column]')?.dataset.dockColumn ===
-      store.panel.drag?.columnId
-    const element = isDraggedColumn ? null : hit
-    const column = element?.closest<HTMLElement>('[data-dock-column]')
-    const group = element?.closest<HTMLElement>('[data-dock-group]')
-    const tab = element?.closest<HTMLElement>('[data-dock-tab]')
-    const header = element?.closest<HTMLElement>('.panel-group__header')
-    if (column) {
-      const rect = column.getBoundingClientRect()
-      const columnId = column.dataset.dockColumn
-      if (x - rect.left < 18 || rect.right - x < 18 || !group) {
-        const placement = x < rect.left + rect.width / 2 ? 'left' : 'right'
-        preview.value = {
-          height: rect.height,
-          insertion: true,
-          left: placement === 'left' ? rect.left : rect.right - 4,
-          top: rect.top,
-          width: 4,
-        }
-        return { columnId, placement }
-      }
-      const groupRect = group.getBoundingClientRect()
-      const topDistance = y - groupRect.top
-      const topDropZone = Math.min(42, groupRect.height / 2)
-      const isTopEdge =
-        !column.classList.contains('panel-column--collapsed') &&
-        topDistance < Math.min(8, topDropZone)
-      let placement: PanelDropTarget['placement'] = 'tab'
-      if (isTopEdge || (!tab && !header && topDistance < topDropZone)) {
-        placement = 'top'
-      } else if (!tab && groupRect.bottom - y < 42) {
-        placement = 'bottom'
-      }
-      let top = groupRect.top
-      let height = groupRect.height
-      let left = groupRect.left
-      let width = groupRect.width
-      let insertion = false
-      if (placement === 'top') {
-        height = 4
-        insertion = true
-      } else if (placement === 'bottom') {
-        height = 4
-        top = groupRect.bottom - height
-        insertion = true
-      } else if (tab) {
-        const tabRect = tab.getBoundingClientRect()
-        left = tabRect.left
-        top = tabRect.top
-        width = 4
-        height = tabRect.height
-        if (column.classList.contains('panel-column--collapsed')) {
-          width = tabRect.width
-          height = 4
-        }
-        insertion = true
-      }
-      preview.value = {
-        height,
-        insertion,
-        left,
-        top,
-        width,
-      }
-      return {
-        columnId,
-        groupId: group.dataset.dockGroup,
-        panelId: tab?.dataset.dockTab,
-        placement,
-      }
-    }
-    const workspace = element?.closest<HTMLElement>('[data-panel-workspace]')
-    const dockRect = workspace?.getBoundingClientRect()
-    if (dockRect && x >= dockRect.right - 30) {
-      preview.value = {
-        height: dockRect.height,
-        insertion: true,
-        left: dockRect.right - 4,
-        top: dockRect.top,
-        width: 4,
-      }
-      return { placement: 'after' }
-    }
-    preview.value = null
-    return { placement: 'float', x: left, y: top }
+      },
+      onMove(session) {
+        move(session.event)
+      },
+      pointerId: event.pointerId,
+      startPoint: { x: event.clientX, y: event.clientY },
+      tag,
+      target: event.currentTarget as HTMLElement,
+      threshold,
+    })
+    cleanup = handle.cancel
   }
 
   function startDrag(
@@ -190,12 +92,6 @@ export function usePanelInteractions(store: EditorStore) {
     track(
       event,
       (next) => {
-        if (
-          !started &&
-          Math.hypot(next.clientX - startX, next.clientY - startY) < 5
-        ) {
-          return
-        }
         if (!started) {
           started = true
           store.panel.beginDrag(
@@ -232,6 +128,8 @@ export function usePanelInteractions(store: EditorStore) {
         }
         preview.value = null
       },
+      5,
+      'panel-drag',
     )
   }
 

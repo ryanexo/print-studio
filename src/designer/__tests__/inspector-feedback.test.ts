@@ -31,7 +31,11 @@ describe('inspector field feedback', () => {
   it('raises the version atomically and highlights it in both inspector views', async () => {
     const store = useEditorStore()
     const created = store.element.add('qrcode', {
-      props: { ...qrcodeElement.createProps(), value: 'a'.repeat(14), version: 1 },
+      props: {
+        ...qrcodeElement.createProps(),
+        value: 'a'.repeat(14),
+        version: 1,
+      },
     })
     const node = store.element.get(created?.id ?? '')
     if (!node) {
@@ -102,9 +106,11 @@ describe('inspector field feedback', () => {
   it('updates capacity errors immediately when related properties change', async () => {
     const node = reactive(createElement('qrcode'))
     node.props = { ...node.props, value: 'a'.repeat(14), version: 1 }
-    const field = qrcodeElement.inspectorSections?.[0].fields.find((candidate) => {
-      return candidate.key === 'value'
-    })
+    const field = qrcodeElement.inspectorSections?.[0].fields.find(
+      (candidate) => {
+        return candidate.key === 'value'
+      },
+    )
     if (!field) {
       throw new Error('Missing QR content field')
     }
@@ -124,7 +130,11 @@ describe('inspector field feedback', () => {
     const alert = wrapper.get('[role="alert"]')
     expect(alert.text()).toContain('至少 2')
     expect(alert.classes()).toEqual(
-      expect.arrayContaining(['text-danger', 'bg-danger/10', 'border-danger/40']),
+      expect.arrayContaining([
+        'text-danger',
+        'bg-danger/10',
+        'border-danger/40',
+      ]),
     )
 
     node.props.version = 0

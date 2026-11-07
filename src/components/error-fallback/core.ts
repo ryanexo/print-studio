@@ -68,7 +68,7 @@ export function createErrorRuntime(
   async function process(event: ErrorEvent): Promise<ErrorResult> {
     let decision: ErrorDecision = { handled: false }
 
-    for (const entry of [...rules]) {
+    for (const entry of rules.slice()) {
       try {
         if (entry.rule.match(event)) {
           decision = await entry.rule.handle(event)

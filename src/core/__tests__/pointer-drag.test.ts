@@ -24,6 +24,40 @@ function dispatchPointer(
 }
 
 describe('pointer drag lifecycle', () => {
+  it.each(['pointercancel', 'blur', 'dispose'])(
+    'separates cancellation from completion for %s',
+    (reason) => {
+      const onCancel = vi.fn()
+      const onEnd = vi.fn()
+      const onMove = vi.fn()
+      const handle = startPointerDrag({
+        cancelOnBlur: true,
+        onCancel,
+        onEnd,
+        onMove,
+        pointerId: 1,
+        startPoint: { x: 0, y: 0 },
+        target: document.createElement('div'),
+      })
+      disposers.push(handle)
+      dispatchPointer('pointermove', 1, 10, 20)
+      dispatchPointer('pointercancel', 2)
+      expect(onCancel).not.toHaveBeenCalled()
+      if (reason === 'dispose') {
+        handle.cancel()
+      } else if (reason === 'blur') {
+        window.dispatchEvent(new Event('blur'))
+      } else {
+        dispatchPointer('pointercancel', 1)
+      }
+      dispatchPointer('pointermove', 1, 20, 30)
+      dispatchPointer('pointerup', 1)
+      expect(onCancel).toHaveBeenCalledExactlyOnceWith(expect.any(Object), true)
+      expect(onEnd).not.toHaveBeenCalled()
+      expect(onMove).toHaveBeenCalledTimes(1)
+    },
+  )
+
   it('filters pointer ids, applies the threshold and emits one start/end pair', () => {
     const onEvent = vi.fn()
     const onMove = vi.fn()
