@@ -135,6 +135,7 @@ function headerAlignOptions(): { label: string; value: string }[] {
 
 const inspectorSections: InspectorSection[] = [
   {
+    advanced: true,
     fields: [
       {
         help: trans('elements.tableElement.heightModeHint'),
@@ -177,6 +178,7 @@ const inspectorSections: InspectorSection[] = [
     },
   },
   {
+    advanced: true,
     fields: [
       {
         binding: {
@@ -225,6 +227,7 @@ const inspectorSections: InspectorSection[] = [
     },
   },
   {
+    advanced: true,
     fields: [
       {
         // 绑定目标与字段 key 不同：列定义绑定的实际是 bindings.rows，
@@ -255,6 +258,7 @@ const inspectorSections: InspectorSection[] = [
     },
   },
   {
+    advanced: true,
     fields: [
       {
         key: 'headerHeightMode',
@@ -422,6 +426,7 @@ const inspectorSections: InspectorSection[] = [
         type: 'color',
       },
       {
+        advanced: true,
         controlProps: {},
         key: 'borders',
         get label() {
@@ -459,6 +464,7 @@ const inspectorSections: InspectorSection[] = [
         type: 'color',
       },
       {
+        advanced: true,
         key: 'padding',
         get label() {
           return trans('elements.tableElement.cellPaddingLabel')
@@ -472,6 +478,7 @@ const inspectorSections: InspectorSection[] = [
         },
       },
       {
+        advanced: true,
         key: 'stripe',
         get label() {
           return trans('elements.tableElement.stripedLabel')
@@ -479,6 +486,7 @@ const inspectorSections: InspectorSection[] = [
         type: 'boolean',
       },
       {
+        advanced: true,
         key: 'stripeColor',
         get label() {
           return trans('elements.tableElement.stripeColorLabel')
@@ -495,6 +503,7 @@ const inspectorSections: InspectorSection[] = [
     },
   },
   {
+    advanced: true,
     fields: [
       {
         get help() {

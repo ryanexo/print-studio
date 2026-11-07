@@ -24,6 +24,7 @@ import GuideDialog from './dialogs/guide-dialog.vue'
 import PageDialog from './dialogs/page-dialog.vue'
 import PreviewDialog from './dialogs/preview-dialog.vue'
 import RepeatDialog from './dialogs/repeat-dialog.vue'
+import RepeatManagerDialog from './dialogs/repeat-manager-dialog.vue'
 import InfoBar from './panels/info-bar.vue'
 import PanelDock from './panels/panel-dock.vue'
 import CanvasStage from './stage/canvas-stage.vue'
@@ -130,6 +131,7 @@ onMounted(() => {
     <apply-template-dialog />
     <data-source-dialog />
     <repeat-dialog />
+    <repeat-manager-dialog />
     <element-dialog />
     <guide-dialog />
     <canvas-color-dialog />

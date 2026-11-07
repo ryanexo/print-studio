@@ -33,8 +33,20 @@
 
 .designer-form .t-form__controls-content,
 .designer-field > .t-form__controls > .t-form__controls-content {
+  width: 100%;
   min-width: 0;
   min-height: var(--designer-field-height);
+}
+
+.designer-form .t-form__label--top,
+.designer-field > .t-form__label--top {
+  min-height: 0;
+  padding: 0 0 6px;
+}
+
+.designer-form .t-form__controls-content > :first-child {
+  width: 100%;
+  min-width: 0;
 }
 
 .designer-form .t-input-number,
