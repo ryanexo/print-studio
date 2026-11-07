@@ -6,9 +6,12 @@ import { nextTick } from 'vue'
 
 import type { PageNode } from '@/core/types'
 
+import { translateNodePatch } from '@/core/geometry'
 import { registerBuiltinElements } from '@/elements'
 
+import PageView from '../components/stage/page-view.vue'
 import SelectionOverlay from '../components/stage/selection-overlay.vue'
+import { getStageService } from '../services/stage-service'
 import { useEditorStore } from '../stores/editor-store'
 
 let pinia: ReturnType<typeof createPinia>
@@ -30,9 +33,9 @@ afterEach(() => {
   disposePinia(pinia)
 })
 
-function mountOverlay(page: PageNode) {
+function mountOverlay(page: PageNode, layer: 'controls' | 'move' = 'controls') {
   const wrapper = mount(SelectionOverlay, {
-    props: { page, pxPerMm: 4 },
+    props: { layer, page, pxPerMm: 4 },
   })
   disposers.push(() => wrapper.unmount())
   return wrapper
@@ -91,12 +94,129 @@ describe('page selection overlay', () => {
     store.selection.set([firstNode.id, secondNode.id])
     await nextTick()
 
-    expect(firstOverlay.find('.border-dashed').exists()).toBe(true)
+    expect(firstOverlay.find('[stroke-dasharray]').exists()).toBe(true)
     expect(firstOverlay.findAll('.pointer-events-auto')).toHaveLength(4)
-    expect(secondOverlay.find('.border-dashed').exists()).toBe(false)
+    expect(secondOverlay.find('[stroke-dasharray]').exists()).toBe(false)
     expect(secondOverlay.find('.z-canvas-selection-member').exists()).toBe(
       false,
     )
     expect(secondOverlay.find('.pointer-events-auto').exists()).toBe(false)
   })
+
+  it('clips page content without clipping selection outlines or handles', async () => {
+    const store = useEditorStore()
+    const page = store.page.active
+    const node = addElement('rect', page.id)
+    store.element.update(node.id, { x: -50, y: -40 })
+    store.selection.set([node.id])
+    const wrapper = mount(PageView, {
+      props: { offsetX: 0, offsetY: 0, page, pxPerMm: 4 },
+    })
+    disposers.push(() => wrapper.unmount())
+    await nextTick()
+
+    const surface = wrapper.get('.page-surface')
+    const content = wrapper.get('.page-view__content')
+    const selection = wrapper.get('.z-canvas-selection')
+    expect(surface.classes()).not.toContain('overflow-hidden')
+    expect(content.classes()).toContain('overflow-hidden')
+    expect(content.findComponent(SelectionOverlay).exists()).toBe(false)
+    const moveArea = wrapper.get('.selection-overlay__move')
+    expect(moveArea.element.parentElement).toBe(surface.element)
+    expect(moveArea.classes()).toContain('-z-1')
+    expect(selection.element.parentElement).toBe(surface.element)
+    expect(selection.attributes('style')).toContain('left: -200px')
+    expect(wrapper.findAll('.pointer-events-auto')).toHaveLength(9)
+  })
+
+  it.each([
+    ['single', 'outline'],
+    ['multiple', 'outline'],
+    ['point', 'outline'],
+    ['single', 'center'],
+    ['multiple', 'center'],
+  ])(
+    'moves an off-page %s selection back through its %s',
+    async (mode, target) => {
+      const store = useEditorStore()
+      const page = store.page.active
+      const node = addElement(mode === 'point' ? 'line' : 'rect', page.id)
+      const selectedIds = [node.id]
+      if (mode === 'multiple') {
+        selectedIds.push(addElement('rect', page.id).id)
+      }
+      store.selection.set(selectedIds)
+      store.element.update(
+        node.id,
+        translateNodePatch(node, -50 - node.x, -40 - node.y),
+      )
+      store.view.updateSettings({
+        snapToElements: false,
+        snapToGrid: false,
+        snapToGuides: false,
+        snapToMargins: false,
+      })
+      const content = document.createElement('div')
+      const service = getStageService(store)
+      service.registerStageElements(null, content)
+      disposers.push(() => service.registerStageElements(null, null))
+      const wrapper = mountOverlay(
+        page,
+        target === 'center' ? 'move' : 'controls',
+      )
+      const moveArea = wrapper.get(
+        target === 'center'
+          ? '.selection-overlay__move'
+          : '.z-canvas-selection svg rect, .z-canvas-selection line',
+      )
+      const initialX = store.element.get(node.id)?.x ?? 0
+      const initialY = store.element.get(node.id)?.y ?? 0
+      moveArea.element.dispatchEvent(
+        new MouseEvent('pointerdown', {
+          bubbles: true,
+          button: 0,
+          clientX: 0,
+          clientY: 0,
+        }),
+      )
+      window.dispatchEvent(
+        new MouseEvent('pointermove', { clientX: 240, clientY: 200 }),
+      )
+      window.dispatchEvent(new MouseEvent('pointerup'))
+      await nextTick()
+
+      expect(store.element.get(node.id)?.x).toBeGreaterThan(initialX)
+      expect(store.element.get(node.id)?.y).toBeGreaterThan(initialY)
+      expect(store.selection.ids).toEqual(selectedIds)
+      store.history.undo()
+      expect(store.element.get(node.id)?.x).toBe(initialX)
+      expect(store.element.get(node.id)?.y).toBe(initialY)
+    },
+  )
+
+  it.each(['locked', 'hidden', 'hand', 'space', 'point'])(
+    'does not add a rectangular move area for %s selections',
+    async (reason) => {
+      const store = useEditorStore()
+      const page = store.page.active
+      const node = addElement(reason === 'point' ? 'line' : 'rect', page.id)
+      store.selection.set([node.id])
+      const wrapper = mountOverlay(page, 'move')
+      if (reason === 'locked') {
+        store.element.update(node.id, { locked: true })
+      }
+      if (reason === 'hidden') {
+        store.element.update(node.id, { visible: false })
+      }
+      if (reason === 'hand') {
+        store.view.setTool('hand')
+      }
+      if (reason === 'space') {
+        store.view.setSpacePanning(true)
+      }
+      await nextTick()
+
+      expect(wrapper.find('.selection-overlay__move').exists()).toBe(false)
+    },
+  )
 })
