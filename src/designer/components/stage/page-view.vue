@@ -21,6 +21,7 @@ import {
 } from '@/core/document-variable-resolver'
 import { elementRegistry, hitTestNode } from '@/core/element-registry'
 import { getPageContentRect } from '@/core/page-layout'
+import { resolvePageBackground } from '@/core/render/color'
 import { PX_PER_MM } from '@/core/units'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
@@ -377,7 +378,7 @@ async function onFileDrop(event: DragEvent): Promise<void> {
       :class="{
         'outline outline-1 outline-accent': isActivePage,
       }"
-      :style="{ background: surfaceBackground }"
+      :style="{ background: resolvePageBackground(surfaceBackground) }"
       @pointerdown="onSurfacePointerDown"
       @contextmenu.prevent="onSurfaceContextMenu"
       @dragover.prevent

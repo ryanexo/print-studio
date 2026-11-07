@@ -13,6 +13,7 @@ import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
 import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
 import { rotatedAabb } from '@/core/geometry'
+import { resolvePageBackground } from '@/core/render/color'
 import { styleToString } from '@/core/render/html'
 import {
   CSS_PX_PER_MM,
@@ -160,8 +161,9 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     rasterPxPerMm: number,
   ): Promise<void> {
     const draw = new PdfDraw(pdf)
-    if (page.background && page.background !== '#ffffff') {
-      draw.rect(0, 0, page.width, page.height, { fill: page.background })
+    const background = resolvePageBackground(page.background)
+    if (background !== '#ffffff') {
+      draw.rect(0, 0, page.width, page.height, { fill: background })
     }
     for (const node of page.elements) {
       if (!node.visible) {

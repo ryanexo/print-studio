@@ -1,0 +1,72 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { HtmlParser } from '@/parser/html/html-parser'
+import { PdfParser } from '@/parser/pdf/pdf-parser'
+
+import { createPage, deserializeDocument } from '../document-model'
+import { resolvePageBackground } from '../render/color'
+import { PdfDraw } from '../render/pdf-draw'
+
+describe('page background rendering', () => {
+  it.each([
+    ['rgba(255, 5, 5, 0.31)', '#ffb2b2'],
+    ['rgb(255, 5, 5)', '#ff0505'],
+    ['rgb(100% 0% 0% / 50%)', '#ff8080'],
+    ['rgba(255, 5, 5, 0)', '#ffffff'],
+    ['rgba(255, 5, 5, 1)', '#ff0505'],
+    ['#ff000080', '#ff7f7f'],
+    ['#f008', '#ff7777'],
+    ['#123', '#112233'],
+    ['#123456', '#123456'],
+    ['transparent', '#ffffff'],
+    ['none', '#ffffff'],
+    ['', '#ffffff'],
+    [undefined, '#ffffff'],
+  ])('composites %s onto white paper as %s', (value, expected) => {
+    expect(resolvePageBackground(value)).toBe(expected)
+  })
+
+  it('uses the same opaque background in HTML and PDF without changing document data', async () => {
+    const page = createPage(30, 40, 'Color', {
+      background: 'rgba(255, 5, 5, 0.31)',
+    })
+    const { document } = deserializeDocument({ pages: [page] })
+    const original = JSON.stringify(document)
+    const rect = vi.spyOn(PdfDraw.prototype, 'rect')
+    try {
+      const html = await new HtmlParser().parse(document)
+      expect(html).toContain('background:#ffb2b2')
+      expect(html).not.toContain('rgba(255, 5, 5, 0.31)')
+
+      const pdf = await new PdfParser().parse(document)
+      expect(pdf.size).toBeGreaterThan(0)
+      expect(rect).toHaveBeenCalledWith(0, 0, 30, 40, { fill: '#ffb2b2' })
+      expect(JSON.stringify(document)).toBe(original)
+    } finally {
+      rect.mockRestore()
+    }
+  })
+
+  it('does not leak fill colors between pages with different alpha values', async () => {
+    const { document } = deserializeDocument({
+      pages: [
+        createPage(30, 40, 'First', { background: '#0000ff' }),
+        createPage(30, 40, 'Second', { background: 'rgba(255, 5, 5, 0.31)' }),
+      ],
+    })
+    const fills: string[] = []
+    const original = PdfDraw.prototype.rect
+    const rect = vi
+      .spyOn(PdfDraw.prototype, 'rect')
+      .mockImplementation(function (this: PdfDraw, ...args) {
+        original.apply(this, args)
+        fills.push(this.pdf.getFillColor())
+      })
+    try {
+      await new PdfParser().parse(document)
+      expect(fills).toEqual(['#0000ff', '#ffb2b2'])
+    } finally {
+      rect.mockRestore()
+    }
+  })
+})
