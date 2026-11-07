@@ -76,24 +76,35 @@ afterEach(() => {
 })
 
 describe('table settings', () => {
-  it('separates pagination from summary configuration under the print tab', () => {
+  it('keeps every summary setting in the summary tab', () => {
     const sections = tableElement.inspectorSections.filter((section) => {
-      return section.tab === '打印排版'
+      return section.tab === '汇总行'
     })
+    expect(sections.map((section) => section.title)).toEqual([
+      '汇总列配置',
+      '汇总行排版',
+      '汇总行样式',
+    ])
+    const summaryFields = sections.flatMap((section) => section.fields)
+    expect(summaryFields.map((field) => field.key)).toEqual([
+      'summary.enabled',
+      'summary',
+      'summary.position',
+      'summary.scope',
+      'summary.style.bold',
+      'summary.style.color',
+      'summary.style.background',
+    ])
     expect(
-      sections.map((section) => {
-        return section.title
-      }),
-    ).toEqual(['打印排版', '汇总列配置'])
-    expect(
-      sections[0].fields.every((field) => {
-        return field.key.startsWith('pagination.')
-      }),
-    ).toBe(true)
-    expect(sections[1].fields[0].key).toBe('summary.enabled')
-    const summaryField = sections[1].fields.find((field) => {
-      return field.key === 'summary'
-    })
+      tableElement.inspectorSections
+        .filter((section) => section.tab !== '汇总行')
+        .flatMap((section) => section.fields)
+        .some(
+          (field) =>
+            field.key === 'summary' || field.key.startsWith('summary.'),
+        ),
+    ).toBe(false)
+    const summaryField = summaryFields.find((field) => field.key === 'summary')
     expect(summaryField?.label).toBe('')
     expect(summaryField?.showIf?.({ summary: { enabled: false } })).toBe(false)
     expect(summaryField?.showIf?.({ summary: { enabled: true } })).toBe(true)
@@ -329,13 +340,51 @@ describe('table settings', () => {
     expect(node.props.rows).toEqual(originalRows)
   })
 
-  it('groups structure and header styles under one tab with no duplicate header editor', () => {
+  it('keeps header structure, height, styles and pagination in the same tab', () => {
     const sections = tableElement.inspectorSections
     expect(
       sections.filter((section) => {
         return section.tab === '列与表头'
       }),
-    ).toHaveLength(2)
+    ).toHaveLength(4)
+    const headerHeight = sections.find((section) => {
+      return section.title === '表头高度'
+    })
+    expect(headerHeight?.tab).toBe('列与表头')
+    expect(headerHeight?.fields.map((field) => field.key)).toEqual([
+      'headerHeightMode',
+      'headerHeightMm',
+    ])
+    const headerStyle = sections.find((section) => {
+      return section.title === '表头样式'
+    })
+    expect(headerStyle?.tab).toBe('列与表头')
+    expect(
+      headerStyle?.fields.every((field) => {
+        return (
+          field.key !== 'headerHeightMode' && field.key !== 'headerHeightMm'
+        )
+      }),
+    ).toBe(true)
+    const headerPagination = sections.find((section) => {
+      return section.title === '表头分页'
+    })
+    expect(headerPagination?.tab).toBe('列与表头')
+    expect(headerPagination?.fields.map((field) => field.key)).toEqual([
+      'pagination.repeatHeader',
+    ])
+    expect(
+      sections
+        .filter((section) => section.tab !== '列与表头')
+        .flatMap((section) => section.fields)
+        .some((field) => {
+          return (
+            field.key.startsWith('header') ||
+            field.key === 'borders.headerBottom' ||
+            field.key === 'pagination.repeatHeader'
+          )
+        }),
+    ).toBe(false)
     expect(
       sections
         .flatMap((section) => {

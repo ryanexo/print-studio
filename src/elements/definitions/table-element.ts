@@ -194,6 +194,17 @@ const inspectorSections: InspectorSection[] = [
         type: 'table',
         value: tableValue,
       },
+    ],
+    get tab() {
+      return trans('elements.tableElement.dataTab')
+    },
+    get title() {
+      return trans('elements.tableElement.dataSection')
+    },
+  },
+  {
+    advanced: true,
+    fields: [
       {
         controlProps: {},
         key: 'dataPreview',
@@ -203,6 +214,17 @@ const inspectorSections: InspectorSection[] = [
         stacked: true,
         type: 'tableDataPreview',
       },
+    ],
+    get tab() {
+      return trans('elements.tableElement.dataTab')
+    },
+    get title() {
+      return trans('elements.tableElement.dataPreviewLabel')
+    },
+  },
+  {
+    advanced: true,
+    fields: [
       {
         key: 'nullText',
         get label() {
@@ -216,7 +238,7 @@ const inspectorSections: InspectorSection[] = [
       return trans('elements.tableElement.dataTab')
     },
     get title() {
-      return trans('elements.tableElement.dataSection')
+      return trans('elements.tableElement.emptyValueSection')
     },
   },
   {
@@ -283,6 +305,17 @@ const inspectorSections: InspectorSection[] = [
           return trans('elements.tableElement.distanceUnit')
         },
       },
+    ],
+    get tab() {
+      return trans('elements.tableElement.columnsTab')
+    },
+    get title() {
+      return trans('elements.tableElement.headerHeightSection')
+    },
+  },
+  {
+    advanced: true,
+    fields: [
       {
         key: 'headerBackground',
         get label() {
@@ -410,6 +443,28 @@ const inspectorSections: InspectorSection[] = [
     },
   },
   {
+    advanced: true,
+    fields: [
+      {
+        key: 'pagination.repeatHeader',
+        get label() {
+          return trans('elements.tableElement.repeatHeaderLabel')
+        },
+        showIf: (props) =>
+          props.headerVisible !== false &&
+          props.heightMode === 'auto' &&
+          paginationOf(props).crossPage,
+        type: 'boolean',
+      },
+    ],
+    get tab() {
+      return trans('elements.tableElement.columnsTab')
+    },
+    get title() {
+      return trans('elements.tableElement.headerPaginationSection')
+    },
+  },
+  {
     fields: [
       {
         key: 'background',
@@ -428,6 +483,16 @@ const inspectorSections: InspectorSection[] = [
         stacked: true,
         type: 'tableBorders',
       },
+    ],
+    get tab() {
+      return trans('elements.tableElement.basicTab')
+    },
+    get title() {
+      return trans('elements.tableElement.appearanceSection')
+    },
+  },
+  {
+    fields: [
       {
         key: 'fontFamily',
         get label() {
@@ -456,6 +521,17 @@ const inspectorSections: InspectorSection[] = [
         },
         type: 'color',
       },
+    ],
+    get tab() {
+      return trans('elements.tableElement.basicTab')
+    },
+    get title() {
+      return trans('elements.tableElement.textStyleSection')
+    },
+  },
+  {
+    advanced: true,
+    fields: [
       {
         advanced: true,
         key: 'padding',
@@ -470,6 +546,17 @@ const inspectorSections: InspectorSection[] = [
           return trans('elements.tableElement.distanceUnit')
         },
       },
+    ],
+    get tab() {
+      return trans('elements.tableElement.basicTab')
+    },
+    get title() {
+      return trans('elements.tableElement.cellStyleSection')
+    },
+  },
+  {
+    advanced: true,
+    fields: [
       {
         advanced: true,
         key: 'stripe',
@@ -489,10 +576,10 @@ const inspectorSections: InspectorSection[] = [
       },
     ],
     get tab() {
-      return trans('elements.tableElement.styleTab')
+      return trans('elements.tableElement.dataTab')
     },
     get title() {
-      return trans('elements.tableElement.styleTab')
+      return trans('elements.tableElement.stripedLabel')
     },
   },
   {
@@ -506,15 +593,6 @@ const inspectorSections: InspectorSection[] = [
         get label() {
           return trans('elements.tableElement.crossPageLabel')
         },
-        type: 'boolean',
-      },
-      {
-        key: 'pagination.repeatHeader',
-        get label() {
-          return trans('elements.tableElement.repeatHeaderLabel')
-        },
-        showIf: (props) =>
-          props.heightMode === 'auto' && paginationOf(props).crossPage,
         type: 'boolean',
       },
       {
@@ -586,6 +664,26 @@ const inspectorSections: InspectorSection[] = [
         type: 'boolean',
       },
       {
+        controlProps: { tableMode: 'summary' },
+        key: 'summary',
+        label: '',
+        showIf: (props) => summaryOf(props).enabled,
+        stacked: true,
+        type: 'table',
+        value: summaryValue,
+      },
+    ],
+    get tab() {
+      return trans('elements.tableElement.summaryTab')
+    },
+    get title() {
+      return trans('elements.tableElement.summaryColumnsLabel')
+    },
+  },
+  {
+    advanced: true,
+    fields: [
+      {
         key: 'summary.position',
         get label() {
           return trans('elements.tableElement.summaryPositionLabel')
@@ -621,6 +719,17 @@ const inspectorSections: InspectorSection[] = [
         showIf: (props) => summaryOf(props).enabled,
         type: 'select',
       },
+    ],
+    get tab() {
+      return trans('elements.tableElement.summaryTab')
+    },
+    get title() {
+      return trans('elements.tableElement.summaryLayoutSection')
+    },
+  },
+  {
+    advanced: true,
+    fields: [
       {
         key: 'summary.style.bold',
         get label() {
@@ -645,21 +754,12 @@ const inspectorSections: InspectorSection[] = [
         showIf: (props) => summaryOf(props).enabled,
         type: 'color',
       },
-      {
-        controlProps: { tableMode: 'summary' },
-        key: 'summary',
-        label: '',
-        showIf: (props) => summaryOf(props).enabled,
-        stacked: true,
-        type: 'table',
-        value: summaryValue,
-      },
     ],
     get tab() {
-      return trans('elements.tableElement.printTab')
+      return trans('elements.tableElement.summaryTab')
     },
     get title() {
-      return trans('elements.tableElement.summaryColumnsLabel')
+      return trans('elements.tableElement.summaryStyleSection')
     },
   },
 ]

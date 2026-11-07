@@ -89,11 +89,11 @@ describe('file menu and layer renaming regressions', () => {
     expect(document.body.querySelector('button svg')).not.toBeNull()
   })
 
-  it('only exposes the document page setup in the file menu', () => {
+  it('only exposes the document page setup in the page menu', () => {
     const pageSetup = ctx.commands.get('file.pageSetup')
     expect(pageSetup).toBeDefined()
     expect(
-      ctx.commands.byGroup('file').filter((command) => {
+      ctx.commands.byGroup('page').filter((command) => {
         return command.title === pageSetup?.title
       }),
     ).toEqual([pageSetup])

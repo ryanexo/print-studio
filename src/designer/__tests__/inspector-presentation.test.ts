@@ -2,6 +2,7 @@
 import { shallowMount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 
 import type { InspectorSection } from '@/core/types'
 
@@ -14,6 +15,7 @@ import DesignerField from '../components/forms/designer-field.vue'
 import ControlPanel from '../components/panels/control-panel.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
 import { useEditorStore } from '../stores/editor-store'
+import FormBlock from '../ui/form-block.vue'
 
 let pinia: ReturnType<typeof createPinia>
 
@@ -100,7 +102,9 @@ describe('inspector presentation', () => {
           return field.props('field').key
         })
       for (const field of originalFields) {
-        expect(dialogKeys).toContain(field.key)
+        expect(dialogKeys.includes(field.key)).toBe(
+          field.showIf?.(node.props) ?? true,
+        )
       }
       dialog.unmount()
     },
@@ -133,6 +137,71 @@ describe('inspector presentation', () => {
       { ...sections[0], fields: [sections[0].fields[1]] },
     ])
     expect(sections[0].fields).toHaveLength(2)
+  })
+
+  it('hides empty section titles and restores settings when summary and header switches change', async () => {
+    const store = useEditorStore()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table element')
+    }
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+    const dialog = shallowMount(ElementDialog, {
+      global: { renderStubDefaultSlot: true },
+    })
+    function sectionTitles(): string[] {
+      return dialog.findAllComponents(FormBlock).map((section) => {
+        return section.props('title')
+      })
+    }
+
+    try {
+      expect(sectionTitles()).toContain('汇总列配置')
+      expect(sectionTitles()).not.toContain('汇总行排版')
+      expect(sectionTitles()).not.toContain('汇总行样式')
+      store.element.updateProps(node.id, {
+        pagination: { crossPage: true },
+        summary: { enabled: true, style: { color: '#ff0000' } },
+      })
+      await nextTick()
+      expect(sectionTitles()).toContain('汇总行排版')
+      expect(sectionTitles()).toContain('汇总行样式')
+      expect(sectionTitles()).toContain('表头高度')
+      expect(sectionTitles()).toContain('表头样式')
+      expect(sectionTitles()).toContain('表头分页')
+
+      store.element.updateProps(node.id, {
+        headerVisible: false,
+        summary: {
+          ...(node.props.summary as Record<string, unknown>),
+          enabled: false,
+        },
+      })
+      await nextTick()
+      expect(sectionTitles()).toContain('汇总列配置')
+      expect(sectionTitles()).not.toContain('汇总行排版')
+      expect(sectionTitles()).not.toContain('汇总行样式')
+      expect(sectionTitles()).not.toContain('表头高度')
+      expect(sectionTitles()).not.toContain('表头样式')
+      expect(sectionTitles()).not.toContain('表头分页')
+
+      store.element.updateProps(node.id, {
+        headerVisible: true,
+        pagination: { crossPage: false },
+        summary: {
+          ...(node.props.summary as Record<string, unknown>),
+          enabled: true,
+        },
+      })
+      await nextTick()
+      expect(sectionTitles()).toContain('汇总行样式')
+      expect(sectionTitles()).toContain('表头样式')
+      expect(sectionTitles()).not.toContain('表头分页')
+      expect(node.props.summary).toMatchObject({ style: { color: '#ff0000' } })
+    } finally {
+      dialog.unmount()
+    }
   })
 
   it('gives textarea controls full width in both views', () => {

@@ -349,7 +349,7 @@ async function onFileDrop(event: DragEvent): Promise<void> {
       :style="{ top: `${labelTopPx}px`, fontSize: `${labelFontSizePx}px` }"
     >
       <span
-        class="min-w-0 cursor-default truncate"
+        class="min-w-0 cursor-pointer truncate"
         :class="{ 'text-accent': isActivePage }"
         :title="pageLabel"
         @dblclick.stop="

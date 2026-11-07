@@ -37,7 +37,7 @@ const position = computed(() => {
 
 function menuItemClass(item: MenuItemAction): string {
   if (item.disabled) {
-    return 'cursor-default text-ink-dim/40'
+    return 'cursor-not-allowed text-ink-dim/40'
   }
   if (item.danger) {
     return 'text-danger hover:bg-danger/10'
@@ -93,6 +93,7 @@ onBeforeUnmount(() => {
           v-else
           class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px]"
           :class="menuItemClass(item)"
+          :disabled="item.disabled"
           @click="onItemClick(item)"
         >
           <icon :name="item.icon ?? 'dots'" class="h-3.5 w-3.5 shrink-0" />

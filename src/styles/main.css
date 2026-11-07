@@ -1,5 +1,36 @@
 @import 'tailwindcss';
 
+@layer base {
+  :where(
+    button,
+    a[href],
+    select,
+    summary,
+    input[type='button'],
+    input[type='submit'],
+    input[type='reset'],
+    input[type='checkbox'],
+    input[type='radio'],
+    input[type='file'],
+    [role='button'],
+    [role='tab'],
+    [role='menuitem'],
+    [role='menuitemcheckbox'],
+    [role='menuitemradio'],
+    [role='option'],
+    [role='switch']
+  ):not(:disabled, [aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  :where(button, input, select, textarea, [role]):is(
+    :disabled,
+    [aria-disabled='true']
+  ) {
+    cursor: not-allowed;
+  }
+}
+
 /* 设计器最小工作区：窗口小于该尺寸时界面停止收缩，改由窗口滚动条接管（Photoshop 行为） */
 :root {
   --designer-min-width: 1024px;

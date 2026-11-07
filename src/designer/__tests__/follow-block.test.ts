@@ -68,7 +68,7 @@ describe('follow block editor', () => {
   it('manages relationships without requiring a selected member and retains filters after editing', async () => {
     const { block, store } = createFixture()
     store.selection.clear()
-    const menuIds = ctx.commands.byGroup('data').map((command) => command.id)
+    const menuIds = ctx.commands.byGroup('layout').map((command) => command.id)
     expect(menuIds).toContain('data.manageFollowBlocks')
     expect(menuIds).not.toContain('data.createFollow')
     expect(menuIds).not.toContain('data.editFollow')

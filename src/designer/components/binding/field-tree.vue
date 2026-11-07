@@ -15,6 +15,7 @@ interface TreeNode {
 const props = defineProps<{
   /** 数组子字段路径是否插入 [0]（绝对取值）；false = 相对路径（循环上下文内取值） */
   arrayIndexing?: boolean
+  compact?: boolean
   fields: DataSourceField[]
   /** 路径前缀（父级路径），根级传空串 */
   pathPrefix?: string
@@ -118,7 +119,10 @@ watch(
       <button
         type="button"
         class="field-tree__row"
-        :class="{ 'bg-accent/15 text-accent': selected === node.path }"
+        :class="{
+          'bg-accent/15 text-accent': selected === node.path,
+          'field-tree__row--compact': compact,
+        }"
         :title="node.path"
         :aria-pressed="selected === node.path"
         :aria-expanded="
@@ -142,7 +146,7 @@ watch(
           />
         </span>
         <span v-else class="h-4 w-4 shrink-0"></span>
-        <span class="min-w-0 flex-1 truncate text-ink">
+        <span class="field-tree__label min-w-0 flex-1 truncate text-ink">
           {{ node.field.label || node.field.name }}
           <span class="field-tree__path">
             {{ node.path }}
@@ -166,6 +170,7 @@ watch(
         :fields="node.field.children"
         :path-prefix="childPrefix(node)"
         :array-indexing="arrayIndexing"
+        :compact="compact"
         :transparent-root-array="false"
         :selected="selected"
         :search="matchesSearch({ ...node.field, children: [] }) ? '' : search"
@@ -194,6 +199,19 @@ watch(
 }
 .field-tree__row:hover {
   background: var(--color-panel-3);
+}
+.field-tree__row--compact {
+  min-height: 28px;
+  padding: 4px 6px;
+}
+.field-tree__row--compact .field-tree__label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.field-tree__row--compact .field-tree__path {
+  min-width: 0;
+  margin-top: 0;
 }
 .field-tree__row:focus-visible {
   outline: 1px solid var(--color-accent);

@@ -59,9 +59,10 @@ useCommandShortcuts(ctx)
 const MENU_GROUP_ORDER: CommandGroup[] = [
   'file',
   'edit',
-  'view',
   'page',
+  'layout',
   'data',
+  'view',
   'export',
 ]
 const MENU_GROUP_ICONS: Record<CommandGroup, string> = {
@@ -69,6 +70,7 @@ const MENU_GROUP_ICONS: Record<CommandGroup, string> = {
   edit: 'rename',
   export: 'download',
   file: 'file',
+  layout: 'align-left',
   page: 'layers',
   view: 'eye',
 }
