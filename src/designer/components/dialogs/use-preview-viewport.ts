@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
-import { clamp } from '@/core/units'
+import { clamp, mmToPx } from '@/core/units'
 
 interface PreviewPage {
   height: number
@@ -20,7 +20,7 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
   const ready = ref(false)
   const activePage = computed(() => pages.value[currentPage.value - 1])
   let elements: HTMLElement[] = []
-  let disposeScroll: (() => void) | undefined
+  let disposeListeners: (() => void) | undefined
 
   function updateScreen(): void {
     const document = frame.value?.contentDocument
@@ -31,10 +31,11 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
     const page = activePage.value
     const viewport = document.documentElement
     if (page && fitMode.value !== 'manual') {
-      const widthScale =
-        (viewport.clientWidth - 64) / ((page.width * 96) / 25.4)
-      const heightScale =
-        (viewport.clientHeight - 64) / ((page.height * 96) / 25.4)
+      const visiblePages = layout.value === 'continuous' ? pages.value : [page]
+      const width = Math.max(...visiblePages.map((item) => item.width))
+      const height = Math.max(...visiblePages.map((item) => item.height))
+      const widthScale = (viewport.clientWidth - 64) / mmToPx(width)
+      const heightScale = (viewport.clientHeight - 64) / mmToPx(height)
       const scale =
         fitMode.value === 'width'
           ? widthScale
@@ -63,10 +64,43 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
     elements[currentPage.value - 1]?.scrollIntoView?.({ block: 'start' })
   }
 
-  function setZoom(value: number): void {
+  function setZoom(value: number, anchor?: { x: number; y: number }): void {
+    const element = anchor
+      ? elements.find(
+          (item) =>
+            !item.classList.contains('preview-hidden') &&
+            item.getBoundingClientRect().bottom > anchor.y,
+        ) || elements[currentPage.value - 1]
+      : undefined
+    const previousRect = element?.getBoundingClientRect()
+    const previousZoom = zoom.value
     fitMode.value = 'manual'
     zoom.value = clamp(value, 0.1, 3)
-    selectPage(currentPage.value)
+    if (anchor && element && previousRect) {
+      updateScreen()
+      const rect = element.getBoundingClientRect()
+      const ratio = zoom.value / previousZoom
+      frame.value?.contentWindow?.scrollBy(
+        rect.left + (anchor.x - previousRect.left) * ratio - anchor.x,
+        rect.top + (anchor.y - previousRect.top) * ratio - anchor.y,
+      )
+    } else {
+      selectPage(currentPage.value)
+    }
+  }
+
+  function onWheel(event: WheelEvent): void {
+    if (!(event.ctrlKey || event.metaKey)) {
+      return
+    }
+    event.preventDefault()
+    if (!ready.value) {
+      return
+    }
+    setZoom(zoom.value * Math.exp(-event.deltaY * 0.0018), {
+      x: event.clientX,
+      y: event.clientY,
+    })
   }
 
   function setFitMode(value: 'page' | 'width'): void {
@@ -88,13 +122,12 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
     )
     if (index >= 0 && currentPage.value !== index + 1) {
       currentPage.value = index + 1
-      updateScreen()
     }
   }
 
   function reset(): void {
-    disposeScroll?.()
-    disposeScroll = undefined
+    disposeListeners?.()
+    disposeListeners = undefined
     elements = []
     pages.value = []
     ready.value = false
@@ -108,7 +141,7 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
       return
     }
 
-    disposeScroll?.()
+    disposeListeners?.()
     elements = Array.from(document.querySelectorAll<HTMLElement>('.print-page'))
     const styles = Array.from(document.querySelectorAll('style'))
       .map((style) => style.outerHTML)
@@ -134,7 +167,7 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
     ready.value = elements.length > 0
     const style = document.createElement('style')
     style.textContent = `@media screen {
-      html { background: #e6e8eb; }
+      html { background: #e6e8eb; overflow-anchor: none; }
       body { background: transparent; padding: 32px; width: max-content; min-width: 100%; }
       .print-page { zoom: var(--preview-zoom, 1); margin: 0 auto 24px; box-shadow: 0 2px 10px #00000020; }
       .print-page:last-child { margin-bottom: 0; }
@@ -144,7 +177,11 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
     updateScreen()
     selectPage(currentPage.value)
     target.addEventListener('scroll', syncCurrentPage, { passive: true })
-    disposeScroll = () => target.removeEventListener('scroll', syncCurrentPage)
+    target.addEventListener('wheel', onWheel, { passive: false })
+    disposeListeners = () => {
+      target.removeEventListener('scroll', syncCurrentPage)
+      target.removeEventListener('wheel', onWheel)
+    }
   }
 
   useResizeObserver(frame, updateScreen)
