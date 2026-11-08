@@ -319,6 +319,7 @@ watch(
       <div
         v-for="(row, displayIndex) in displayList"
         :key="row.node.id"
+        :data-layer-id="row.node.id"
         draggable="true"
         class="group flex cursor-pointer items-center gap-1 border-b border-edge/40 px-2 py-1 text-[11px]"
         :class="[

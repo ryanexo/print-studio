@@ -9,6 +9,7 @@ import type {
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useZIndex } from '@/composables/use-z-index'
+import { shouldKeepMenuOpen } from '@/designer/commands/menu-interaction'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -85,6 +86,10 @@ function onItemClick(item: MenuItemAction): void {
 }
 
 function onGlobalClick(event: MouseEvent): void {
+  if (shouldKeepMenuOpen(event)) {
+    return
+  }
+
   const eventPath = event.composedPath()
   if (menuGroupEls.value.some((element) => eventPath.includes(element))) {
     return
@@ -121,6 +126,7 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
       >
         <button
           :ref="(el) => setMenuBtnEl(index, el)"
+          :data-menu-label="menu.label"
           class="flex items-center gap-1.5 rounded-sm px-2 py-1 text-[12px]"
           :class="
             openIndex === index
@@ -143,6 +149,7 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
             <div v-if="item.type === 'divider'" class="my-1 h-px bg-edge"></div>
             <button
               v-else
+              :data-command="item.commandId"
               class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px]"
               :title="item.help"
               :class="menuItemClass(item)"

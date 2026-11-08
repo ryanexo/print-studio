@@ -239,6 +239,7 @@ onBeforeUnmount(restoreFocus)
   <t-dialog
     v-bind="$attrs"
     class="base-dialog-host"
+    :data-dialog-active="dialogVisible"
     :class="{ 'base-dialog-host--flush': !bodyPadding }"
     dialog-class-name="base-dialog"
     :dialog-style="dialogStyle"

@@ -377,6 +377,7 @@ async function onFileDrop(event: DragEvent): Promise<void> {
 
     <div
       class="page-surface absolute inset-0 isolate shadow-[0_2px_18px_rgba(0,0,0,0.45)]"
+      :data-page-surface="page.id"
       :class="{
         'outline outline-1 outline-accent': isActivePage,
       }"

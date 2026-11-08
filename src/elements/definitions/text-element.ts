@@ -392,7 +392,7 @@ export const textElement = defineElement({
       letterSpacingPt: props.letterSpacing ?? 0,
       lineHeight: props.lineHeight,
       paddingMm: props.padding ?? 0,
-      text: props.text ?? '',
+      text: String(props.text ?? ''),
       textDecoration: props.textDecoration,
       verticalAlign: props.verticalAlign,
       width: ctx.node.width,

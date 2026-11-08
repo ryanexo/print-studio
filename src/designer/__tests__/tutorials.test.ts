@@ -9,10 +9,18 @@ import { expandDocument } from '@/core/document-expand'
 import { createBlankTemplate, createPage } from '@/core/document-model'
 import { TypedEventBus } from '@/core/events'
 import { registerBuiltinElements } from '@/elements'
+import { i18n } from '@/locales/runtime'
 
+import { createEditorRuntime } from '../context/editor-runtime'
 import { bindStoreEvents } from '../events/store-event-bindings'
+import { tutorialsPlugin } from '../plugins/tutorials'
 import { defineEditorStore } from '../stores/editor-store'
 import { builtinTutorials, tutorialSteps } from '../tutorials/builtins'
+import {
+  performTutorialOperation,
+  resolveTutorialTarget,
+} from '../tutorials/playback'
+import { buildTutorialOperations } from '../tutorials/screenplay'
 
 let pinia: ReturnType<typeof createPinia>
 
@@ -43,6 +51,116 @@ function createStore(options: Parameters<typeof defineEditorStore>[0] = {}) {
 }
 
 describe('task tutorials', () => {
+  it('updates playback instructions when the locale changes without resetting progress', () => {
+    const ctx = createEditorRuntime()
+    ctx.plugins.use(tutorialsPlugin)
+    const tutorial = ctx.store().tutorial
+    const locale = i18n.global.locale.value
+    const englishMessages = i18n.global.getLocaleMessage('en')
+    try {
+      i18n.global.setLocaleMessage('en', {
+        designer: {
+          tutorialPlayback: {
+            clickTitle: 'Click the highlighted control',
+            inspectTitle: 'Inspect this interface',
+          },
+        },
+      })
+      tutorial.open()
+      ctx.commands.invoke('tutorial.start', 'delivery')
+      tutorial.next()
+      i18n.global.locale.value = 'en'
+      expect(tutorial.current).toBe(1)
+      expect(tutorial.operation?.title).toBe('Click the highlighted control')
+    } finally {
+      i18n.global.locale.value = locale
+      i18n.global.setLocaleMessage('en', englishMessages)
+      ctx.dispose?.()
+    }
+  })
+
+  it('advances detailed instructions without generating hidden document content', () => {
+    const store = createStore()
+    const operations = buildTutorialOperations(builtinTutorials[0])
+    store.tutorial.open()
+    store.tutorial.start('delivery', operations)
+    const before = store.document.getDocument()
+    for (let index = 0; index < 20; index += 1) {
+      store.tutorial.next()
+    }
+    expect(store.document.getDocument()).toEqual(before)
+    expect(store.tutorial.current).toBe(20)
+    expect(
+      operations.filter((operation) => operation.action === 'draw').length,
+    ).toBeGreaterThan(10)
+    expect(
+      operations.some((operation) =>
+        operation.target.selector.includes('data-context-menu'),
+      ),
+    ).toBe(true)
+    expect(
+      operations.some((operation) =>
+        operation.target.selector.includes('data-inspector-key'),
+      ),
+    ).toBe(true)
+    store.tutorial.finish(false)
+  })
+
+  it('resolves active nested dialogs and excludes closing dialogs and SVG icons', () => {
+    const ctx = createEditorRuntime()
+    const root = document.createElement('div')
+    root.innerHTML =
+      '<div class="base-dialog-host" data-dialog-active="true"><div class="base-dialog"><input id="name"><svg id="close"></svg><button id="close"></button></div></div><div class="base-dialog-host" data-dialog-active="false"><div class="base-dialog"><input id="name"></div></div>'
+    document.body.append(root)
+    const visible = vi
+      .spyOn(HTMLElement.prototype, 'getClientRects')
+      .mockReturnValue([new DOMRect(0, 0, 20, 20)] as unknown as DOMRectList)
+    expect(
+      resolveTutorialTarget(ctx, root, { selector: '$dialog #name' }),
+    ).toBe(root.querySelector('input'))
+    expect(
+      resolveTutorialTarget(ctx, root, { selector: '$dialog #close' }),
+    ).toBe(root.querySelector('button'))
+    visible.mockRestore()
+    root.remove()
+    ctx.dispose?.()
+  })
+
+  it('cancels a pending operation before changing user content', async () => {
+    const ctx = createEditorRuntime()
+    const root = document.createElement('div')
+    const input = document.createElement('input')
+    input.value = 'original'
+    input.scrollIntoView = vi.fn()
+    root.append(input)
+    document.body.append(root)
+    const visible = vi
+      .spyOn(HTMLElement.prototype, 'getClientRects')
+      .mockReturnValue([new DOMRect(0, 0, 20, 20)] as unknown as DOMRectList)
+    const controller = new AbortController()
+    const pending = performTutorialOperation(
+      ctx,
+      root,
+      {
+        action: 'input',
+        body: '',
+        id: 'input',
+        target: { selector: 'input' },
+        title: '',
+        value: 'changed',
+      },
+      controller.signal,
+    )
+    await nextTick()
+    controller.abort()
+    await vi.advanceTimersByTimeAsync(1000)
+    await pending
+    expect(input.value).toBe('original')
+    visible.mockRestore()
+    root.remove()
+    ctx.dispose?.()
+  })
+
   it('publishes tutorial actions and generated layout operations through the shared event bus', () => {
     const store = createStore()
     const events = new TypedEventBus<DesignerEventMap>()

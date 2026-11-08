@@ -1,3 +1,4 @@
+import type { EditorContext } from '../context/editor-context'
 import type { createDataSourceStore } from '../stores/data-source-store'
 import type { createDocumentStore } from '../stores/document-store'
 import type { createElementStore } from '../stores/element-store'
@@ -38,3 +39,22 @@ export interface TutorialStep {
   id: string
   target: 'canvas' | 'menu'
 }
+
+export interface TutorialTarget {
+  selector: string
+  text?: string
+}
+
+export interface TutorialOperation {
+  action: 'click' | 'command' | 'contextmenu' | 'draw' | 'input' | 'inspect'
+  args?: (context: EditorContext) => unknown[]
+  body: string
+  command?: string
+  drawing?: { height: number; width: number; x: number; y: number }
+  id: string
+  target: TutorialTarget
+  title: string
+  value?: string
+}
+
+export type TutorialScript = (() => TutorialOperation[]) | TutorialOperation[]

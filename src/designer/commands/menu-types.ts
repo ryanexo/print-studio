@@ -5,6 +5,7 @@
 export interface MenuItemAction {
   action: () => void
   checked?: boolean
+  commandId?: string
   danger?: boolean
   disabled?: boolean
   /** 悬停提示：解释该菜单项的作用（帮助不熟悉的概念，如循环区块） */

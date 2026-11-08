@@ -190,6 +190,7 @@ function canvasMenuItems(): ContextMenuItem[] {
 
     <div
       ref="scrollEl"
+      data-tutorial-control="canvas-background"
       class="absolute inset-0 overflow-auto"
       :class="[panningClass, rulerPaddingClass]"
       @scroll="onScroll"

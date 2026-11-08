@@ -170,6 +170,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
             class="flex h-5 w-5 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink"
             :title="trans('designer.pagesPanel.addTemplateTitle')"
             :aria-label="trans('designer.pagesPanel.addTemplateTitle')"
+            data-tutorial="new-template"
             @click="newTemplate"
           >
             <icon name="plus" class="h-3.5 w-3.5" />
@@ -179,6 +180,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
         <div
           v-for="row in templateRows"
           :key="row.id"
+          :data-template-id="row.id"
           class="group flex items-center gap-1.5 border-b border-edge/40 px-2 py-1 text-[11px] hover:bg-panel-2"
           :class="{ 'bg-accent-soft': row.editing }"
           @contextmenu.stop.prevent="onTemplateContextMenu($event, row.id)"
@@ -251,6 +253,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
         <div
           v-for="row in pageRows"
           :key="row.id"
+          :data-page-row="row.id"
           class="group flex cursor-pointer items-center gap-1.5 border-b border-edge/40 px-2 py-1 text-[11px]"
           :class="row.active ? 'bg-accent-soft' : 'hover:bg-panel-2'"
           @click="activatePage(row.id)"

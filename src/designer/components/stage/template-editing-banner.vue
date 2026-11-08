@@ -90,19 +90,26 @@ watch(
     <div class="min-w-0 flex-1">
       <t-input
         v-model="name"
+        data-tutorial-control="template-name"
         size="small"
         :aria-label="trans('designer.templateBanner.nameLabel')"
         @blur="rename"
         @enter="rename"
       />
     </div>
-    <t-button size="small" variant="outline" @click="openPageSettings">
+    <t-button
+      data-tutorial-control="template-settings"
+      size="small"
+      variant="outline"
+      @click="openPageSettings"
+    >
       <template #icon>
         <icon name="sliders" class="h-3.5 w-3.5" />
       </template>
       {{ trans('designer.pageView.pageSettingsLabel') }}
     </t-button>
     <t-button
+      data-tutorial-control="template-done"
       size="small"
       theme="primary"
       variant="base"
@@ -136,6 +143,7 @@ watch(
       {{ trans('designer.templateBanner.resetBackgroundLabel') }}
     </t-button>
     <t-checkbox
+      data-tutorial-control="facing-pages"
       :checked="store.template.editingTemplate?.facingPages === true"
       @change="updateFacingPages(Boolean($event))"
     >

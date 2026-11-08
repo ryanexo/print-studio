@@ -10,6 +10,7 @@ import { i18n, trans } from '@/locales/runtime'
 
 import { installBuiltinCommands } from '../commands/builtins'
 import { commandMenuItems, toMenuItems } from '../commands/menu-adapter'
+import { MENU_KEEP_OPEN_CLASS } from '../commands/menu-interaction'
 import MenuBar from '../components/bars/menu-bar.vue'
 import LayersPanel from '../components/panels/layers-panel.vue'
 import PagesPanel from '../components/panels/pages-panel.vue'
@@ -61,6 +62,15 @@ describe('file menu and layer renaming regressions', () => {
     expect(wrapper.find('.fixed').exists()).toBe(true)
     await wrapper.get('.fixed').trigger('click')
     expect(wrapper.find('.fixed').exists()).toBe(true)
+    const playbackControl = document.createElement('div')
+    playbackControl.className = MENU_KEEP_OPEN_CLASS
+    const playbackButton = document.createElement('button')
+    playbackControl.append(playbackButton)
+    document.body.append(playbackControl)
+    playbackButton.click()
+    await nextTick()
+    expect(wrapper.find('.fixed').exists()).toBe(true)
+    playbackControl.remove()
     await trigger.trigger('click')
     expect(wrapper.find('.fixed').exists()).toBe(false)
 

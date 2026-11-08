@@ -18,10 +18,12 @@ export const builtinTutorials: TutorialDefinition[] = [
 ]
 
 export function createTutorialDocument(): PrintDocument {
+  const page = createPage()
+  page.templateId = NO_TEMPLATE_ID
   return {
     dataSources: [],
     name: trans('designer.tutorial.practiceName'),
-    pages: [createPage()],
+    pages: [page],
     templates: [createBlankTemplate()],
     version: DOCUMENT_VERSION,
   }

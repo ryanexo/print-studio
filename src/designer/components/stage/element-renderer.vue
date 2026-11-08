@@ -343,6 +343,7 @@ watch(editing, (value) => {
 <template>
   <div
     v-if="node.visible"
+    :data-element-id="node.id"
     class="absolute"
     :style="wrapperStyle"
     :class="wrapperClass"

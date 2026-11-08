@@ -24,6 +24,7 @@ const tools = computed(() => {
     <button
       v-for="{ command, tool } in tools"
       :key="command.id"
+      :data-tutorial="`tool-${tool.id}`"
       type="button"
       class="tool-bar__tool"
       :class="{ 'tool-bar__tool--active': store.view.activeTool === tool.id }"

@@ -29,6 +29,7 @@ export function toMenuItem(
   return {
     action: () => execute(command.id, ...(entry.args ?? [])),
     checked: command.checked?.(...(entry.args ?? [])),
+    commandId: command.id,
     danger: command.danger,
     disabled: command.enabled ? !command.enabled(...(entry.args ?? [])) : false,
     help: entry.help ?? command.help,
