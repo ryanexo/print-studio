@@ -90,8 +90,9 @@ async function findTarget(
   root: HTMLElement,
   operation: TutorialOperation,
   signal: AbortSignal,
+  attempts = 60,
 ): Promise<HTMLElement | undefined> {
-  for (let attempt = 0; attempt < 60; attempt += 1) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     if (signal.aborted) {
       return undefined
     }
@@ -129,7 +130,7 @@ async function fillTutorialInput(
       { code: 'tutorial.input-unavailable' },
     )
   }
-  input.focus()
+  setTutorialFocus(input, true)
   const prototype =
     input instanceof HTMLTextAreaElement
       ? HTMLTextAreaElement.prototype
@@ -139,7 +140,34 @@ async function fillTutorialInput(
   input.dispatchEvent(new Event('input', { bubbles: true }))
   input.dispatchEvent(new Event('change', { bubbles: true }))
   await nextTick()
-  input.blur()
+  setTutorialFocus(input, false)
+}
+
+/**
+ * 演示输入必须与真实输入产生相同的焦点事件：不少字段在 blur 时才提交。
+ * 页面未获得系统焦点（如窗口在后台、预览窗格）时，原生 focus() / blur() 不派发焦点事件，
+ * 此时补发等价事件，保证「输入 → 失焦提交」链路完整。
+ */
+function setTutorialFocus(
+  input: HTMLInputElement | HTMLTextAreaElement,
+  focused: boolean,
+): void {
+  const [type, bubbling] = focused ? ['focus', 'focusin'] : ['blur', 'focusout']
+  let dispatched = false
+  const mark = (): void => {
+    dispatched = true
+  }
+  input.addEventListener(type, mark, { once: true })
+  if (focused) {
+    input.focus()
+  } else {
+    input.blur()
+  }
+  input.removeEventListener(type, mark)
+  if (!dispatched) {
+    input.dispatchEvent(new FocusEvent(type))
+    input.dispatchEvent(new FocusEvent(bubbling, { bubbles: true }))
+  }
 }
 
 function clickTutorialControl(element: HTMLElement): void {
@@ -160,18 +188,59 @@ function clickTutorialControl(element: HTMLElement): void {
   }
 }
 
+export interface TutorialPerformOptions {
+  /** 恢复重放：不等待演示节奏，目标限时查找 */
+  replay?: boolean
+}
+
+function elementExists(ctx: EditorContext, id: string): boolean {
+  return ctx.store().element.find(id) !== null
+}
+
+/**
+ * 演示绘制必须与真实绘制（`element.commitDraft`）产生相同的界面结果：元素落入页面并成为选中项。
+ * 后续操作（右键菜单、元素设置等）依赖选中态才能交互；仅创建不选中时，
+ * 非内联编辑类元素在创建工具下不可交互，右键菜单不会出现。
+ * 恢复重放时元素已存在则不重复创建，但仍恢复选中态。
+ */
+async function drawTutorialElement(
+  ctx: EditorContext,
+  operation: TutorialOperation,
+): Promise<void> {
+  const { elementId } = operation
+  if (operation.command && !(elementId && elementExists(ctx, elementId))) {
+    await ctx.commands.execute(
+      operation.command,
+      ...(operation.args?.(ctx) ?? []),
+    )
+  }
+  if (elementId && elementExists(ctx, elementId)) {
+    await ctx.commands.execute('selection.set', [elementId])
+  }
+}
+
 export async function performTutorialOperation(
   ctx: EditorContext,
   root: HTMLElement,
   operation: TutorialOperation,
   signal: AbortSignal,
+  options: TutorialPerformOptions = {},
 ): Promise<void> {
-  const element = await findTarget(ctx, root, operation, signal)
+  const replay = options.replay === true
+  const pause = (duration: number) =>
+    replay ? Promise.resolve() : waitForTutorialDelay(duration, signal)
+  const element = await findTarget(
+    ctx,
+    root,
+    operation,
+    signal,
+    replay ? 20 : 60,
+  )
   if (!element || signal.aborted) {
     return
   }
 
-  await waitForTutorialDelay(350, signal)
+  await pause(350)
   if (signal.aborted) {
     return
   }
@@ -191,10 +260,12 @@ export async function performTutorialOperation(
     )
   } else if (operation.action === 'click') {
     clickTutorialControl(element)
-  } else if (operation.action === 'command' || operation.action === 'draw') {
-    if (operation.action === 'draw') {
-      await waitForTutorialDelay(650, signal)
+  } else if (operation.action === 'draw') {
+    await pause(650)
+    if (!signal.aborted) {
+      await drawTutorialElement(ctx, operation)
     }
+  } else if (operation.action === 'command') {
     if (!signal.aborted && operation.command) {
       await ctx.commands.execute(
         operation.command,
@@ -203,5 +274,89 @@ export async function performTutorialOperation(
     }
   }
   await nextTick()
-  await waitForTutorialDelay(300, signal)
+  await pause(300)
+}
+
+/**
+ * 流程恢复：用户关闭弹窗、删除元素等破坏了当前操作所需的界面或数据上下文时，
+ * 先关闭残留界面，再按分组重放前置操作，使目标重新出现。
+ * - 当前操作引用的教程元素若由其他分组生成，先重放该生成分组（已存在的元素不会重复创建）；
+ * - 随后重放当前分组中位于当前操作之前的全部操作。
+ * 每个分组都从稳定状态开始，且提交类操作位于分组末尾，因此重放不会重复提交。
+ */
+export async function restoreTutorialContext(
+  ctx: EditorContext,
+  root: HTMLElement,
+  operations: TutorialOperation[],
+  index: number,
+  signal: AbortSignal,
+): Promise<void> {
+  const current = operations[index]
+  if (!current) {
+    return
+  }
+  const ui = ctx.store().ui
+  async function replayRange(from: number, to: number): Promise<void> {
+    for (let cursor = from; cursor < to && !signal.aborted; cursor += 1) {
+      const operation = operations[cursor]
+      if (operation.action !== 'inspect') {
+        await performTutorialOperation(ctx, root, operation, signal, {
+          replay: true,
+        })
+      }
+    }
+  }
+
+  async function closeTransientUi(): Promise<void> {
+    ui.closeDialog()
+    ui.closeContextMenu()
+    await nextTick()
+  }
+
+  async function restoreRequiredContext(): Promise<void> {
+    if (
+      current.requires !== 'template-edit' ||
+      ctx.store().template.editingTemplate
+    ) {
+      return
+    }
+
+    for (const [position, operation] of operations.entries()) {
+      if (operation.provides === current.requires) {
+        await replayRange(position, position + 1)
+      }
+    }
+    await closeTransientUi()
+  }
+
+  const groupStart = operations.findIndex(
+    (operation) => operation.group === current.group,
+  )
+  const referencedElementId = /data-element-id="([^"]+)"/.exec(
+    current.target.selector,
+  )?.[1]
+  const producerIndex = referencedElementId
+    ? operations.findIndex(
+        (operation) => operation.elementId === referencedElementId,
+      )
+    : -1
+
+  await closeTransientUi()
+  await restoreRequiredContext()
+  if (
+    referencedElementId &&
+    producerIndex >= 0 &&
+    producerIndex < groupStart &&
+    !elementExists(ctx, referencedElementId)
+  ) {
+    const producerGroup = operations[producerIndex].group
+    const start = operations.findIndex((item) => item.group === producerGroup)
+    let end = start
+    while (operations[end + 1]?.group === producerGroup) {
+      end += 1
+    }
+    await replayRange(start, end + 1)
+    await closeTransientUi()
+  }
+  await replayRange(groupStart, index)
 }

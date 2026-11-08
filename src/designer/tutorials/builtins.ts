@@ -12,7 +12,7 @@ import { trans } from '@/locales/runtime'
 import type { TutorialDefinition, TutorialEditor, TutorialStep } from './types'
 
 export const builtinTutorials: TutorialDefinition[] = [
-  { height: 297, id: 'delivery', itemCount: 28, width: 210 },
+  { height: 297, id: 'delivery', itemCount: 40, width: 210 },
   { height: 148, id: 'purchase', itemCount: 20, width: 210 },
   { height: 210, id: 'expense', itemCount: 22, width: 148 },
 ]
@@ -192,55 +192,50 @@ function createDataAndHeader(
     41,
     course.width - 30,
   )
-  addText(
-    editor,
-    page.id,
-    label(course, 'columns'),
-    18,
-    50,
-    course.width - 36,
-    {
-      props: { background: '#dbeafe', fontWeight: '700' },
-    },
-  )
 }
 
-function createRepeatingDetails(
+export const TUTORIAL_TABLE_ID = 'tutorial-details'
+const TABLE_TOP = 50
+const TABLE_HEIGHT = 22
+const TABLE_FOLLOW_GAP = 5
+
+export const tutorialTableColumns = [
+  { align: 'left', bind: 'name', key: 'columnName' },
+  { align: 'center', bind: 'quantity', key: 'columnQuantity' },
+  { align: 'right', bind: 'amount', key: 'columnAmount' },
+] as const
+
+function createDetailsTable(
   editor: TutorialEditor,
   course: TutorialDefinition,
 ): void {
   const page = editor.document.data.pages[0]
-  const width = course.width - 36
-  const columns = [
-    { text: '{{ name }}', width: width * 0.5, x: 18 },
-    { text: '{{ quantity }}', width: width * 0.2, x: 18 + width * 0.5 },
+  const table = editor.element.add(
+    'table',
     {
-      text: '{{ amount | currency }}',
-      width: width * 0.3,
-      x: 18 + width * 0.7,
-    },
-  ]
-  const members = columns.map((column) => {
-    return addText(editor, page.id, column.text, column.x, 60, column.width, {
-      props: { background: '#f8fafc' },
-    })
-  })
-  const group = editor.repeatGroup.create(
-    page.id,
-    members.map((node) => node.id),
-    {
-      collection: 'bill.items',
-      columns: 1,
-      direction: 'vertical',
-      gapY: 2,
-      id: 'tutorial-details',
+      bindings: { rows: 'bill.items' },
+      height: TABLE_HEIGHT,
+      id: TUTORIAL_TABLE_ID,
       name: label(course, 'detailsName'),
-      positionMode: 'fixed',
+      width: course.width - 36,
+      x: 18,
+      y: TABLE_TOP,
     },
+    page.id,
   )
-  if (!group) {
-    throw new Error('Tutorial repeat group could not be created')
+  if (!table) {
+    throw new Error(`Tutorial page missing: ${page.id}`)
   }
+  editor.element.updateProps(table.id, {
+    columns: tutorialTableColumns.map((column, index) => {
+      return {
+        align: column.align,
+        bind: column.bind,
+        title: label(course, column.key),
+        width: index === 0 ? 2 : 1,
+      }
+    }),
+  })
 }
 
 function createFollowingSummary(
@@ -255,7 +250,7 @@ function createFollowingSummary(
       amount: '{{ bill.total | currency }}',
     }),
     18,
-    73,
+    TABLE_TOP + TABLE_HEIGHT + TABLE_FOLLOW_GAP,
     course.width - 36,
     {
       props: { fontWeight: '700', textAlign: 'right' },
@@ -266,14 +261,14 @@ function createFollowingSummary(
     page.id,
     label(course, 'signature'),
     18,
-    84,
+    TABLE_TOP + TABLE_HEIGHT + TABLE_FOLLOW_GAP + 11,
     course.width - 36,
   )
   const follow = editor.followBlock.create(
     page.id,
     [total.id, signature.id],
-    { id: 'tutorial-details', kind: 'repeatGroup' },
-    5,
+    { id: TUTORIAL_TABLE_ID, kind: 'element' },
+    TABLE_FOLLOW_GAP,
     trans('designer.tutorial.documentSummary'),
   )
   if (!follow) {
@@ -347,7 +342,7 @@ export const tutorialSteps: TutorialStep[] = [
   { apply: setPageLayout, id: 'page', target: 'canvas' },
   { apply: createPageTemplate, id: 'template', target: 'canvas' },
   { apply: createDataAndHeader, id: 'data', target: 'canvas' },
-  { apply: createRepeatingDetails, id: 'repeat', target: 'canvas' },
+  { apply: createDetailsTable, id: 'table', target: 'canvas' },
   { apply: createFollowingSummary, id: 'follow', target: 'canvas' },
   { apply: createSecondPage, id: 'pages', target: 'canvas' },
   { apply: enableDataPreview, id: 'preview', target: 'canvas' },
