@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 
-import type { MenuItemAction } from '@/designer/ui/menu-types'
+import type { MenuItemAction } from '@/designer/commands/menu-types'
 
 import { PopupContainerKey } from '@/components/popup-layer/container'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
@@ -9,7 +9,7 @@ import { useZIndex } from '@/composables/use-z-index'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
-import Icon from '../../ui/icon.vue'
+import Icon from './icon.vue'
 
 const store = useEditorContext().store()
 const popupContainer = inject(PopupContainerKey, undefined)

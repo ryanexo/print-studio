@@ -1,13 +1,13 @@
 import type { Component } from 'vue'
 
-import BarcodePreview from '@/elements/previews/barcode-preview.vue'
-import EllipsePreview from '@/elements/previews/ellipse-preview.vue'
-import ImagePreview from '@/elements/previews/image-preview.vue'
-import LinePreview from '@/elements/previews/line-preview.vue'
-import QrcodePreview from '@/elements/previews/qrcode-preview.vue'
-import RectPreview from '@/elements/previews/rect-preview.vue'
-import TablePreview from '@/elements/previews/table-preview.vue'
-import TextPreview from '@/elements/previews/text-preview.vue'
+import BarcodePreview from '@/designer/components/previews/barcode-preview.vue'
+import EllipsePreview from '@/designer/components/previews/ellipse-preview.vue'
+import ImagePreview from '@/designer/components/previews/image-preview.vue'
+import LinePreview from '@/designer/components/previews/line-preview.vue'
+import QrcodePreview from '@/designer/components/previews/qrcode-preview.vue'
+import RectPreview from '@/designer/components/previews/rect-preview.vue'
+import TablePreview from '@/designer/components/previews/table-preview.vue'
+import TextPreview from '@/designer/components/previews/text-preview.vue'
 
 import type { DesignerPlugin } from './types'
 

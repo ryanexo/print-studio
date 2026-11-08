@@ -18,8 +18,8 @@ import { BLANK_TEMPLATE_ID, NO_TEMPLATE_ID } from '@/core/document-model'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
-import Icon from '../../ui/icon.vue'
 import DesignerForm from '../forms/designer-form.vue'
+import Icon from '../ui/icon.vue'
 
 const store = useEditorContext().store()
 

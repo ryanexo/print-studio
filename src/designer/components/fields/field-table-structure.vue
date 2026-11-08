@@ -2,7 +2,7 @@
 import { computed, ref, useId } from 'vue'
 
 import type { ElementNode } from '@/core/types'
-import type { TableProps } from '@/elements/shared/table-style'
+import type { TableProps } from '@/elements/table/table-style'
 
 import { BaseDialog } from '@/components/base-dialog'
 import {
@@ -11,16 +11,16 @@ import {
   WarningCollector,
 } from '@/core/data-context'
 import { buildSampleInput } from '@/core/data-source'
+import FormBlock from '@/designer/components/ui/form-block.vue'
+import Icon from '@/designer/components/ui/icon.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
-import FormBlock from '@/designer/ui/form-block.vue'
-import Icon from '@/designer/ui/icon.vue'
 import {
   buildTableLayout,
   computeMergeMap,
   resolveColumnWidthsMm,
-} from '@/elements/shared/table-layout'
-import { tableHeaderRows } from '@/elements/shared/table-structure'
-import { normalizeTableProps } from '@/elements/shared/table-style'
+} from '@/elements/table/table-layout'
+import { tableHeaderRows } from '@/elements/table/table-structure'
+import { normalizeTableProps } from '@/elements/table/table-style'
 import { trans } from '@/locales/runtime'
 
 import DesignerField from '../forms/designer-field.vue'

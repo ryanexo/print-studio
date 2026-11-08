@@ -14,17 +14,17 @@ import {
 } from '@/core/document-model'
 import { registerBuiltinElements } from '@/elements'
 
-import type { TableProps } from '../shared/table-style'
+import type { TableProps } from '../table/table-style'
 
 import { tableElement } from '../definitions/table-element'
-import { buildTableLayout, splitTableChunks } from '../shared/table-layout'
-import { resolveTableMerges } from '../shared/table-merges'
-import { renderTableHtml } from '../shared/table-render'
+import { buildTableLayout, splitTableChunks } from '../table/table-layout'
+import { resolveTableMerges } from '../table/table-merges'
+import { renderTableHtml } from '../table/table-render'
 import {
   normalizeTableMergeRules,
   normalizeTableProps,
   resolveTableNaturalHeightMm,
-} from '../shared/table-style'
+} from '../table/table-style'
 
 function createProps(): TableProps {
   return tableElement.createProps() as unknown as TableProps

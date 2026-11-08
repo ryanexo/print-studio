@@ -6,8 +6,8 @@ import type {
   RenderWorkerResponse,
 } from './worker-protocol'
 
-import { HtmlParser } from './html/html-parser'
-import { prepareDocument } from './prepare-document'
+import { HtmlParser } from '../html/html-parser'
+import { prepareDocument } from '../prepare-document'
 import { serializeRenderError } from './worker-protocol'
 
 registerBuiltinElements()

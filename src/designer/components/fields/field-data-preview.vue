@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 
 import type { ElementNode } from '@/core/types'
-import type { TableColumn } from '@/elements/shared/table-style'
+import type { TableColumn } from '@/elements/table/table-style'
 
 import {
   createChildContext,
@@ -10,8 +10,8 @@ import {
   resolvePath,
 } from '@/core/data-context'
 import { buildSampleInput } from '@/core/data-source'
+import HintText from '@/designer/components/ui/hint-text.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
-import HintText from '@/designer/ui/hint-text.vue'
 import { trans } from '@/locales/runtime'
 
 /** 数据预览行数上限：面板内示意前几行即可 */

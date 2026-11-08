@@ -11,8 +11,8 @@ import { commandMenuItems, toMenuItems } from '../commands/menu-adapter'
 import MenuBar from '../components/bars/menu-bar.vue'
 import LayersPanel from '../components/panels/layers-panel.vue'
 import ContextMenu from '../components/ui/context-menu.vue'
+import { ICON_COMPONENTS } from '../components/ui/icons'
 import { getEditorContext } from '../context/editor-context'
-import { ICON_COMPONENTS } from '../ui/icons'
 
 const ctx = getEditorContext()
 const disposers: (() => void)[] = []

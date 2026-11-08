@@ -13,14 +13,17 @@ import { DEFAULT_LOCALE, i18n } from '@/locales/runtime'
 import type {
   RenderWorkerRequest,
   RenderWorkerResponse,
-} from '../worker-protocol'
+} from '../worker/worker-protocol'
 
 import { renderPrintTemplate } from '../index'
 import { builtinHtmlParser, parserRegistry } from '../registry'
 import { createRenderRuntime } from '../render-runtime'
-import { getWorkerCapabilities } from '../worker-capabilities'
-import { handleRenderWorkerRequest } from '../worker-handler'
-import { restoreRenderError, serializeRenderError } from '../worker-protocol'
+import { getWorkerCapabilities } from '../worker/worker-capabilities'
+import { handleRenderWorkerRequest } from '../worker/worker-handler'
+import {
+  restoreRenderError,
+  serializeRenderError,
+} from '../worker/worker-protocol'
 
 class TestWorker {
   automatic = true

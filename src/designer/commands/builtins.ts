@@ -12,10 +12,10 @@ import type { CommandDefinition } from '@/designer/commands/types'
 import type { EditorContext } from '@/designer/context/editor-context'
 
 import { clamp } from '@/core/units'
+import { CANVAS_BACKGROUND_PRESETS } from '@/designer/config/canvas-background'
 import { useDocumentActions } from '@/designer/services/document-actions'
 import { getStageService } from '@/designer/services/stage-service'
 import { buildToolList } from '@/designer/tools'
-import { CANVAS_BACKGROUND_PRESETS } from '@/designer/ui/canvas-background'
 import { trans } from '@/locales/runtime'
 
 /** 选区谓词：与原菜单禁用逻辑一致 */

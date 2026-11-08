@@ -3,7 +3,7 @@ import type { Translations } from '@/locales/types'
 
 import { DesignerException } from '@/core/errors'
 
-import type { HtmlParseOptions } from './html/html-parser'
+import type { HtmlParseOptions } from '../html/html-parser'
 
 export interface RenderWorkerRequest {
   id: number

@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 
+import type { ContextMenuItem } from '@/designer/commands/menu-types'
 import type { CommandGroup } from '@/designer/commands/types'
-import type { ContextMenuItem } from '@/designer/ui/menu-types'
 
 import { ErrorBoundary } from '@/components/error-fallback'
 import { describeError } from '@/core/errors'
 import { toMenuItems } from '@/designer/commands/menu-adapter'
+import { divider } from '@/designer/commands/menu-types'
 import { COMMAND_GROUP_LABELS } from '@/designer/commands/types'
 import { useCommandShortcuts } from '@/designer/commands/use-command-shortcuts'
 import { useEditorContext } from '@/designer/context/editor-context'
-import { divider } from '@/designer/ui/menu-types'
 import { trans } from '@/locales/runtime'
 
 import MenuBar from './bars/menu-bar.vue'

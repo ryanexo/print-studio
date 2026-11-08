@@ -3,7 +3,7 @@
  * 菜单只认识 ContextMenuItem，命令注册表是唯一的数据源，二者经此桥接。
  */
 
-import type { ContextMenuItem } from '@/designer/ui/menu-types'
+import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
 import type { CommandRegistry } from './command-registry'
 import type { CommandDefinition, CommandMenuEntry } from './types'

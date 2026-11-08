@@ -1,7 +1,7 @@
 import { createPinia } from 'pinia'
 import { createApp as createVueApp, nextTick } from 'vue'
 
-import type { StartupStage } from '@/designer/startup-loading'
+import type { StartupStage } from '@/designer/components/startup/startup-loading'
 
 import { installDesigner } from '@/designer/context/editor-context'
 import { setupAppI18n } from '@/locales/setup'

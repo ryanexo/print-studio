@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 
 import { computed, ref } from 'vue'
 
-import type { TableCellMerge, TableProps } from '@/elements/shared/table-style'
+import type { TableCellMerge, TableProps } from '@/elements/table/table-style'
 
 import {
   createDataContext,
@@ -12,7 +12,7 @@ import {
 import {
   changeTableHeaderMode,
   tableHeaderRows,
-} from '@/elements/shared/table-structure'
+} from '@/elements/table/table-structure'
 
 export function useTableHeaders(options: {
   clearSelection: () => void

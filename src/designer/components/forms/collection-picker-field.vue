@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { trans } from '@/locales/runtime'
 
-import Icon from '../../ui/icon.vue'
+import Icon from '../ui/icon.vue'
 
 /**
  * s-form 扩展控件：循环区块的集合绑定入口。

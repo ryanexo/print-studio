@@ -16,12 +16,12 @@ import {
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
-import HintText from '../../ui/hint-text.vue'
-import Icon from '../../ui/icon.vue'
 import BindingPicker from '../binding/binding-picker.vue'
 import DesignerField from '../forms/designer-field.vue'
 import DesignerForm from '../forms/designer-form.vue'
 import { createInspectorSchema } from '../forms/inspector-schema'
+import HintText from '../ui/hint-text.vue'
+import Icon from '../ui/icon.vue'
 
 const props = defineProps<{
   field: InspectorField

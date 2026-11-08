@@ -125,7 +125,7 @@ export interface ElementDefinition {
    * 例如表格不能缩小到行内容高度以下。未提供时使用全局默认最小值。
    */
   getMinSize?: (ctx: ElementMinSizeContext) => { height: number; width: number }
-  /** 图标名称，见 designer/ui/icons.ts */
+  /** 图标名称，见 designer/components/ui/icons.ts */
   icon: string
   /** 双击是否进入画布内联编辑（文本类元素） */
   inlineEditable?: InlineEditCapability

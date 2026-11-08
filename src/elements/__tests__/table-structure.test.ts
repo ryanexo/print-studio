@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import type { TableProps } from '../shared/table-style'
+import type { TableProps } from '../table/table-style'
 
 import { tableElement } from '../definitions/table-element'
-import { renderTableHtml } from '../shared/table-render'
+import { renderTableHtml } from '../table/table-render'
 import {
   changeTableHeaderMode,
   reindexTableColumns,
@@ -11,7 +11,7 @@ import {
   resizeTableColumnPair,
   tableHeaderRows,
   tableHeaderSelection,
-} from '../shared/table-structure'
+} from '../table/table-structure'
 
 function createProps(): TableProps {
   return tableElement.createProps() as unknown as TableProps

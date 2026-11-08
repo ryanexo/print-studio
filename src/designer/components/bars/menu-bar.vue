@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-import type { ContextMenuItem, MenuItemAction } from '@/designer/ui/menu-types'
+import type {
+  ContextMenuItem,
+  MenuItemAction,
+} from '@/designer/commands/menu-types'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useZIndex } from '@/composables/use-z-index'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
-import Icon from '../../ui/icon.vue'
+import Icon from '../ui/icon.vue'
 
 defineProps<{
   menus: { icon?: string; items: ContextMenuItem[]; label: string }[]

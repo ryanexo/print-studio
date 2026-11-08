@@ -3,12 +3,12 @@ import { computed } from 'vue'
 
 import type { PanelColumn, PanelGroup } from '@/designer/stores/types'
 
+import Icon from '@/designer/components/ui/icon.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
 import {
   PANEL_RAIL_DEFAULT,
   PANEL_WIDTH_DEFAULT,
 } from '@/designer/stores/types'
-import Icon from '@/designer/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
 import type { PanelInteractions } from './use-panel-interactions'

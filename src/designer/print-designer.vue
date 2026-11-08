@@ -36,10 +36,10 @@ import { trans } from '@/locales/runtime'
 import type { EditorContext } from './context/editor-context'
 import type { DesignerPresets } from './presets'
 
+import { createStartupLoading } from './components/startup/startup-loading'
 import { getStudioContext } from './facade/bindings'
 import { installBuiltinPlugins } from './plugins/builtins'
 import { createPresetsPlugin } from './presets'
-import { createStartupLoading } from './startup-loading'
 
 const props = defineProps<{
   context?: EditorContext

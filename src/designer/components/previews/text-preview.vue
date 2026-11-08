@@ -3,9 +3,9 @@ import { computed } from 'vue'
 
 import type { ElementNode } from '@/core/types'
 
-import type { TextProps } from '../shared/text-style'
+import type { TextProps } from '../../../elements/shared/text-style'
 
-import { buildTextStyle } from '../shared/text-style'
+import { buildTextStyle } from '../../../elements/shared/text-style'
 
 const props = defineProps<{
   node: ElementNode

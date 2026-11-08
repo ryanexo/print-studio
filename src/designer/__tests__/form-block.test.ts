@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { h } from 'vue'
 
 import PagesPanel from '../components/panels/pages-panel.vue'
+import FormBlock from '../components/ui/form-block.vue'
 import { getEditorContext } from '../context/editor-context'
-import FormBlock from '../ui/form-block.vue'
 
 let pinia: ReturnType<typeof createPinia>
 

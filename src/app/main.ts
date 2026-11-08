@@ -1,9 +1,9 @@
-import { createStartupLoading } from './designer/startup-loading'
+import { createStartupLoading } from '../designer/components/startup/startup-loading'
 
 import 'tdesign-vue-next/es/style/index.css'
 
-import './styles/tdesign-theme.css'
-import './styles/main.css'
+import '../styles/tdesign-theme.css'
+import '../styles/main.css'
 
 async function start(): Promise<void> {
   document.documentElement.setAttribute('theme-mode', 'dark')

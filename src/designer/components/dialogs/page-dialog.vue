@@ -15,10 +15,10 @@ import { PAGE_PRESETS } from '@/core/types'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
-import HintText from '../../ui/hint-text.vue'
-import Icon from '../../ui/icon.vue'
 import DesignerField from '../forms/designer-field.vue'
 import DesignerForm from '../forms/designer-form.vue'
+import HintText from '../ui/hint-text.vue'
+import Icon from '../ui/icon.vue'
 
 const ctx = useEditorContext()
 const store = ctx.store()

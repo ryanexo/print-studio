@@ -11,10 +11,6 @@ import { provideInspectorLayout } from '@/designer/context/inspector-layout'
 import { useElementDefinition } from '@/designer/context/use-element-definition'
 import { trans } from '@/locales/runtime'
 
-import DialogTabs from '../../ui/dialog-tabs.vue'
-import FormBlock from '../../ui/form-block.vue'
-import HintText from '../../ui/hint-text.vue'
-import Icon from '../../ui/icon.vue'
 /**
  * 元素弹窗设置：与右侧属性面板共用同一套 Schema 字段组件，
  * 面向喜欢在独立窗口集中调整单个元素属性 / 样式的场景。
@@ -23,6 +19,10 @@ import Icon from '../../ui/icon.vue'
 import DesignerForm from '../forms/designer-form.vue'
 import InspectorFieldPanel from '../panels/inspector-field.vue'
 import { transformFieldsFor } from '../panels/transform-fields'
+import DialogTabs from '../ui/dialog-tabs.vue'
+import FormBlock from '../ui/form-block.vue'
+import HintText from '../ui/hint-text.vue'
+import Icon from '../ui/icon.vue'
 
 /** 基础 tab 的内部取值：区别于区块 tab 标题，避免同名冲突 */
 const BASIC_TAB_VALUE = '__basic__'
