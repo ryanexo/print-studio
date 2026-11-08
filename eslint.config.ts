@@ -213,6 +213,21 @@ export default defineConfig(
         },
       ],
       'vue/block-order': ['error', { order: ['script', 'template', 'style'] }],
+      'vue/no-restricted-syntax': [
+        'error',
+        {
+          message:
+            'Component event payloads are not necessarily DOM events. Handle the typed payload explicitly or put DOM modifiers on a native wrapper. Only t-button click is verified to pass a MouseEvent.',
+          selector:
+            'VElement[name=/^[A-Z]|-/]:not([name="t-button"]) > VStartTag > VAttribute[directive=true][key.name.name="on"] > VDirectiveKey > VIdentifier.modifiers:not([name="once"])',
+        },
+        {
+          message:
+            'Only t-button click is verified to pass a MouseEvent. Handle other component event payloads explicitly.',
+          selector:
+            'VElement[name="t-button"] > VStartTag > VAttribute[directive=true][key.name.name="on"] > VDirectiveKey:not([argument.name="click"]) > VIdentifier.modifiers:not([name="once"])',
+        },
+      ],
     },
   },
 
