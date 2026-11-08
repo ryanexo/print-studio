@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useEventListener } from '@vueuse/core'
+import { ref } from 'vue'
 
 import type {
   ContextMenuItem,
@@ -18,7 +19,7 @@ defineProps<{
 }>()
 
 const store = useEditorContext().store()
-const rootRef = ref<HTMLElement | null>(null)
+const menuGroupEls = ref<HTMLElement[]>([])
 const openIndex = ref<null | number>(null)
 const { isTop, zIndex } = useZIndex(() => openIndex.value !== null)
 const menuBtnEls = ref<HTMLElement[]>([])
@@ -27,11 +28,6 @@ const menuStyle = ref<{ left: string; top: string }>({
   left: '0px',
   top: '0px',
 })
-useKeyboardShortcuts([{ run: closeMenu, shortcut: 'Escape' }], {
-  enabled: () => openIndex.value !== null && isTop.value,
-  target: () => document,
-})
-
 function closeMenu(): void {
   openIndex.value = null
 }
@@ -89,25 +85,23 @@ function onItemClick(item: MenuItemAction): void {
 }
 
 function onGlobalClick(event: MouseEvent): void {
-  const root = rootRef.value
-  if (root && event.target instanceof Node && root.contains(event.target)) {
+  const eventPath = event.composedPath()
+  if (menuGroupEls.value.some((element) => eventPath.includes(element))) {
     return
   }
-  openIndex.value = null
+
+  closeMenu()
 }
 
-onMounted(() => {
-  window.addEventListener('click', onGlobalClick)
+useKeyboardShortcuts([{ run: closeMenu, shortcut: 'Escape' }], {
+  enabled: () => openIndex.value !== null && isTop.value,
+  target: () => document,
 })
-
-onBeforeUnmount(() => {
-  window.removeEventListener('click', onGlobalClick)
-})
+useEventListener(window, 'click', onGlobalClick, { capture: true })
 </script>
 
 <template>
   <div
-    ref="rootRef"
     class="relative flex h-9 shrink-0 items-center gap-1 border-b border-edge bg-app px-2"
   >
     <span
@@ -122,6 +116,7 @@ onBeforeUnmount(() => {
       <div
         v-for="(menu, index) in menus"
         :key="menu.label"
+        ref="menuGroupEls"
         class="relative shrink-0"
       >
         <button

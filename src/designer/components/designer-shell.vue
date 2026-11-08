@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core'
 import { computed, onMounted } from 'vue'
 
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
@@ -52,7 +53,6 @@ const props = withDefaults(
   },
 )
 const { commands, errors } = ctx
-useCommandShortcuts(ctx)
 
 /* ---------------- 顶部菜单（由命令注册表驱动，扩展注册命令即自动入菜单） ---------------- */
 
@@ -85,6 +85,12 @@ const menus = computed(() => {
   })
 })
 
+function preventBrowserZoom(event: WheelEvent): void {
+  if (event.ctrlKey || event.metaKey) {
+    event.preventDefault()
+  }
+}
+
 function execute(id: string, ...args: unknown[]): void {
   void commands.dispatch(id, ...args)
 }
@@ -111,6 +117,12 @@ function buildMenuItems(group: CommandGroup): ContextMenuItem[] {
   }
   return items
 }
+
+useCommandShortcuts(ctx)
+useEventListener(window, 'wheel', preventBrowserZoom, {
+  capture: true,
+  passive: false,
+})
 
 onMounted(() => {
   // 首帧布局完成后适应窗口
