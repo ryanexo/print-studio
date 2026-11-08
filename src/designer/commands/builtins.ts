@@ -318,7 +318,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       icon: 'zoom',
       id: 'view.zoomActual',
       order: 4,
-      run: (ctx_) => ctx_.store().view.setZoom(1),
+      run: () => getStageService(store()).getStageController()?.zoomReset(),
       shortcut: 'Ctrl+1',
       get title() {
         return trans('designer.builtins.actualSizeTitle')
