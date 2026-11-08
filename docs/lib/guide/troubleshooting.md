@@ -1,0 +1,45 @@
+# 常见问题
+
+## 应该使用 create 还是 use？
+
+Vue 页面内的工作区优先使用 `usePrintStudio`；业务模块需要管理存活时间时用 `createPrintStudio`。二者返回相同业务 API，但上下文选择和清理不同，见[入口对比](./introduction)。已有模板只需输出时用 `createPrintRenderer`。
+
+## 安装时找不到 print-studio 包
+
+确认包源已经发布该包。仓库可执行 `pnpm build:lib`，然后在宿主安装 `dist/lib` 的绝对路径，见[安装说明](./getting-started#安装库)。
+
+## 设计器空白或高度为零
+
+确认已导入 `print-studio/style.css`，容器有明确高度，grid/flex 子项允许收缩，并检查启动错误。先使用[快速开始](./getting-started)的布局。默认 Vite 模板的居中和宽度样式可按业务布局移除。
+
+## 按钮修改了文档，但画布没变化
+
+确认按钮和 `<PrintDesigner :studio="studio" />` 使用同一实例。兄弟组件分别调用 `usePrintStudio()` 通常会创建各自的工作区。不要修改 `element.data.props` 或 `document.data` 快照来编辑状态，应使用 facade 方法。
+
+## usePrintStudio 的 onSave 或 initialDocument 没生效
+
+检查是否复用了显式或祖先注入的上下文。复用时不重新应用创建选项，配置应放在上下文创建处。替换文档使用 `studio.document.load/loadJson`，见[选项规则](./use-print-studio#上下文选择与选项)。
+
+## 保存失败，或者刷新后内容丢失
+
+`document.save()` 必须配置 `onSave`。`storage` 仅管理本地草稿，默认关闭；`export.json()` 只返回字符串。快速开始是手动保存再手动恢复，服务器保存示例需要替换接口。浏览器存储也可能失败，应接入统一错误处理。
+
+## 绑定仍显示表达式或输出为空
+
+画布默认显示表达式；设计时预览使用 `sampleData` 与 `settings.previewWithData`。实际输出把数据传给 `studio.preview(input)` 等方法，确认字段路径匹配。
+
+字符串表达式用双花括号，表格 `bindings.rows` 和循环 `collection` 用裸路径。省略输入会使用示例数据；显式 `{}` 表示空输入，不自动合并示例。检查 `warnings`，见[文档与业务数据](./document)。
+
+## PDF、字体、图片或分页与预期不同
+
+输出需要浏览器 DOM / Canvas 和可读取的字体、图片。确认资源已加载、远程图片允许跨域读取，必要时等待 `document.fonts.ready`。PDF 与浏览器打印走不同输出路径，需要分别验证。打印对话框的纸张、缩放、边距和背景选项也影响结果。
+
+表格自动分页需启用 `heightMode: 'auto'` 与 `pagination.crossPage`；长文本自适应高度不等于任意长文本自动拆页，见[元素配置](./elements)和[布局](./layout)。
+
+## 输出成功是否代表已经打印？
+
+`print()` 返回表示调用流程完成，无法确认用户是否取消或设备是否出纸。不要仅据此更新“已打印”业务状态，也不要在刚返回时立即销毁工作区，见[输出指南](./runtime)。
+
+## 返回了 disposed 错误
+
+实例或借用上下文已被销毁。`usePrintStudio()` 在 Vue 作用域内获取的 facade 随作用域释放，不要继续在模块中持有并使用。跨路由保留工作区用业务模块创建的 `createPrintStudio()`，由持有方最终清理；加载另一份文档后重新查询句柄。
