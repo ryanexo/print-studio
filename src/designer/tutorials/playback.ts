@@ -60,6 +60,7 @@ export function resolveTutorialTarget(
 function isVisible(element: HTMLElement): boolean {
   return (
     element instanceof HTMLElement &&
+    !element.closest('.base-dialog-host[data-dialog-active="false"]') &&
     element.getClientRects().length > 0 &&
     getComputedStyle(element).visibility !== 'hidden'
   )

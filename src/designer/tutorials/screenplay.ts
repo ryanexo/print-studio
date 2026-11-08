@@ -123,15 +123,10 @@ export function buildTutorialOperations(
       trans('designer.tutorialPlayback.rightClickTitle'),
       explanation,
     )
-    inspect(
-      { selector: '[data-context-menu]' },
-      trans('designer.tutorialPlayback.contextMenuHint'),
-    )
   }
 
   function pageSettings(even = false): void {
     click({ selector: '[data-tutorial-control="template-settings"]' })
-    inspect(dialog(), trans('designer.tutorialPlayback.pageSettingsHint'))
     field('width', course.width, 'designer.pageDialog.widthLabel')
     field('height', course.height, 'designer.pageDialog.heightLabel')
     field('marginTop', 30, 'designer.pageDialog.marginTopLabel')
@@ -188,17 +183,6 @@ export function buildTutorialOperations(
       trans('designer.tutorialPlayback.elementMenuHint'),
     )
     click(commandTarget('element.openSettings'))
-    inspect(dialog(), trans('designer.tutorialPlayback.elementSettingsHint'))
-    field('name', content, 'designer.elementDialog.nameLabel')
-    for (const key of ['x', 'y', 'width', 'height'] as const) {
-      inspect(
-        dialog(`[data-inspector-key="${key}"]`),
-        trans('designer.tutorialPlayback.geometryHint', {
-          field: key,
-          setting: drawing[key],
-        }),
-      )
-    }
     const contentSection = definition?.inspectorSections?.find((section) =>
       section.fields.some((entry) => entry.key === 'text'),
     )
@@ -225,20 +209,6 @@ export function buildTutorialOperations(
       fontSize,
       trans('elements.textElement.fontSizeLabel'),
     )
-    if (id === 'tutorial-title-odd' && definition?.inspectorSections) {
-      for (const section of definition.inspectorSections) {
-        tab(section.tab ?? section.title)
-        for (const setting of section.fields) {
-          inspect(
-            dialog(`[data-inspector-key="${setting.key}"]`),
-            trans('designer.tutorialPlayback.inspectorSettingHint', {
-              detail: setting.help ?? '',
-              field: setting.label,
-            }),
-          )
-        }
-      }
-    }
     closeDialog()
   }
 
@@ -248,18 +218,9 @@ export function buildTutorialOperations(
   )
   click(menu('page'), trans('designer.tutorialPlayback.pageMenuHint'))
   click(commandTarget('file.pageSetup'))
-  inspect(dialog(), trans('designer.tutorialPlayback.pageSettingsHint'))
   field('name', label('title'), 'designer.pageDialog.nameLabel')
-  inspect(
-    dialog('[data-sform-field="preset"]'),
-    trans('designer.tutorialPlayback.paperPresetHint'),
-  )
   field('width', course.width, 'designer.pageDialog.widthLabel')
   field('height', course.height, 'designer.pageDialog.heightLabel')
-  inspect(
-    dialog('[data-sform-field="background"]'),
-    trans('designer.tutorialPlayback.pageBackgroundHint'),
-  )
   for (const [side, value] of [
     ['Top', 30],
     ['Right', 12],
@@ -269,28 +230,6 @@ export function buildTutorialOperations(
     field(`margin${side}`, value, `designer.pageDialog.margin${side}Label`)
   }
   click(dialog('#apply'), trans('designer.tutorialPlayback.confirmHint'))
-  context(
-    { selector: '$pageRow' },
-    trans('designer.tutorialPlayback.pageRowMenuHint'),
-  )
-  click(commandTarget('file.pageSetup'))
-  inspect(dialog(), trans('designer.tutorialPlayback.reviewLayoutHint'))
-  closeDialog()
-  context(
-    { selector: '$page' },
-    trans('designer.tutorialPlayback.pageSurfaceMenuHint'),
-  )
-  click(commandTarget('file.pageSetup'))
-  closeDialog()
-  context(
-    { selector: '[data-tutorial-control="canvas-background"]' },
-    trans('designer.tutorialPlayback.canvasMenuHint'),
-  )
-  click(commandTarget('canvas.background.default'))
-  click(menu('page'))
-  click(commandTarget('page.add'))
-  inspect(dialog(), trans('designer.tutorialPlayback.addPageHint'))
-  closeDialog()
 
   click(
     { selector: '[data-tutorial="new-template"]' },
@@ -305,10 +244,6 @@ export function buildTutorialOperations(
     { selector: '[data-tutorial-control="template-name"] input' },
     label('templateName'),
     trans('designer.templateBanner.nameLabel'),
-  )
-  inspect(
-    { selector: '[data-tutorial-control="facing-pages"]' },
-    trans('designer.tutorialPlayback.facingHint'),
   )
   click({ selector: '[data-tutorial-control="facing-pages"]' })
   pageSettings()
@@ -350,7 +285,6 @@ export function buildTutorialOperations(
     trans('designer.tutorialPlayback.templateMenuHint'),
   )
   click(commandTarget('template.applyRange'))
-  inspect(dialog(), trans('designer.tutorialPlayback.applyTemplateHint'))
   field('startPage', 1, 'designer.applyTemplateDialog.startPageLabel')
   field('endPage', 1, 'designer.applyTemplateDialog.endPageLabel')
   click(dialog('#apply'))
@@ -363,11 +297,6 @@ export function buildTutorialOperations(
   })
   field('key', 'bill', 'designer.dataSourceDialog.keyLabel')
   field('label', label('title'), 'designer.dataSourceDialog.nameLabel')
-  field(
-    'description',
-    trans('designer.tutorialPlayback.sourceDescription'),
-    'designer.dataSourceDialog.descriptionLabel',
-  )
   tab(trans('designer.dataSourceDialog.sampleTab'))
   const items = Array.from({ length: course.itemCount }, (_item, index) => {
     return {
@@ -398,12 +327,7 @@ export function buildTutorialOperations(
     },
     trans('designer.tutorialPlayback.inferSchemaHint'),
   )
-  inspect(dialog(), trans('designer.tutorialPlayback.replaceSchemaHint'))
   click(dialog('.t-dialog__footer .t-button--theme-primary'))
-  tab(trans('designer.dataSourceDialog.schemaTab'))
-  inspect(dialog(), trans('designer.tutorialPlayback.schemaHint'))
-  tab(trans('designer.dataSourceDialog.previewTab'))
-  inspect(dialog(), trans('designer.tutorialPlayback.dataPreviewHint'))
   click(dialog('#save'))
   click(dialog('#close'))
 
@@ -466,7 +390,6 @@ export function buildTutorialOperations(
     trans('designer.tutorialPlayback.repeatMenuHint'),
   )
   click(commandTarget('data.createRepeat'))
-  inspect(dialog(), trans('designer.tutorialPlayback.repeatSettingsHint'))
   field('name', label('detailsName'), 'designer.repeatDialog.nameLabel')
   click(dialog('[data-sform-field="collection"] button'))
   click(
@@ -474,30 +397,6 @@ export function buildTutorialOperations(
     trans('designer.tutorialPlayback.collectionHint'),
   )
   click(dialog('#replace'))
-  inspect(
-    dialog('[data-sform-field="direction"]'),
-    trans('designer.tutorialPlayback.repeatDirectionHint'),
-  )
-  option(
-    dialog('[data-sform-field="direction"] .t-select'),
-    trans('designer.repeatDialog.gridLayoutOption'),
-  )
-  inspect(
-    dialog('[data-sform-field="columns"]'),
-    trans('designer.repeatDialog.columnsHint'),
-  )
-  inspect(
-    dialog('[data-sform-field="gapX"]'),
-    trans('designer.tutorialPlayback.gridGapHint'),
-  )
-  option(
-    dialog('[data-sform-field="direction"] .t-select'),
-    trans('designer.repeatDialog.verticalLayoutOption'),
-  )
-  inspect(
-    dialog('[data-sform-field="positionMode"]'),
-    trans('designer.tutorialPlayback.repeatPositionHint'),
-  )
   option(
     dialog('[data-sform-field="positionMode"] .t-select'),
     trans('designer.repeatDialog.flowPositionOption'),
@@ -534,7 +433,6 @@ export function buildTutorialOperations(
     trans('designer.tutorialPlayback.followMenuHint'),
   )
   click(commandTarget('data.createFollow'))
-  inspect(dialog(), trans('designer.tutorialPlayback.followSettingsHint'))
   field(
     'name',
     trans('designer.tutorial.documentSummary'),
@@ -546,30 +444,9 @@ export function buildTutorialOperations(
   )
   field('gap', 5, 'designer.followBlock.gapLabel')
   click(dialog('#confirm'))
-  context(
-    { selector: '[data-layer-id="tutorial-signature"]' },
-    trans('designer.tutorialPlayback.layerMenuHint'),
-  )
-  click(commandTarget('element.openSettings'))
-  inspect(dialog(), trans('designer.tutorialPlayback.layerSettingsHint'))
-  closeDialog()
-
-  click(menu('view'))
-  click(commandTarget('view.newGuide'))
-  inspect(dialog(), trans('designer.tutorialPlayback.guideSettingsHint'))
-  field('position', 30, 'designer.guideDialog.positionLabel')
-  click(dialog('.t-dialog__footer .t-button--theme-primary'))
-  context(
-    { selector: '[data-guide-id]' },
-    trans('designer.tutorialPlayback.guideMenuHint'),
-  )
-  click(commandTarget('guide.edit'))
-  inspect(dialog(), trans('designer.tutorialPlayback.guideSettingsHint'))
-  closeDialog()
   click(menu('page'))
   click(commandTarget('page.add'))
   field('name', label('attachmentTitle'), 'designer.pageDialog.nameLabel')
-  inspect(dialog(), trans('designer.tutorialPlayback.inheritedLayoutHint'))
   click(dialog('#apply'))
   context(
     { selector: '$templateRow' },
@@ -599,14 +476,6 @@ export function buildTutorialOperations(
     label('attachmentBody'),
   )
   textElement('tutorial-attachment-signature', { y: 105 }, label('signature'))
-  click(menu('data'))
-  click(commandTarget('data.manageRepeatGroups'))
-  inspect(dialog(), trans('designer.tutorialPlayback.repeatManagerHint'))
-  closeDialog()
-  click(menu('layout'))
-  click(commandTarget('data.manageFollowBlocks'))
-  inspect(dialog(), trans('designer.tutorialPlayback.followManagerHint'))
-  closeDialog()
   click(menu('file'))
   click(commandTarget('export.preview'))
   inspect(dialog(), trans('designer.tutorialPlayback.printPreviewHint'))

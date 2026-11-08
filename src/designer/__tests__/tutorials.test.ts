@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import { mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 
 import type { DesignerEventMap } from '@/core/events'
 
@@ -21,6 +22,7 @@ import {
   resolveTutorialTarget,
 } from '../tutorials/playback'
 import { buildTutorialOperations } from '../tutorials/screenplay'
+import { useTutorialPlayback } from '../tutorials/use-tutorial-playback'
 
 let pinia: ReturnType<typeof createPinia>
 
@@ -51,6 +53,75 @@ function createStore(options: Parameters<typeof defineEditorStore>[0] = {}) {
 }
 
 describe('task tutorials', () => {
+  it('hides focus for collapsed and closing targets and clears it between steps', async () => {
+    const ctx = createEditorRuntime()
+    ctx.plugins.use(tutorialsPlugin)
+    const root = document.createElement('div')
+    root.innerHTML =
+      '<div class="base-dialog-host" data-dialog-active="true"><button></button></div>'
+    document.body.append(root)
+    const button = root.querySelector('button')
+    if (!button) {
+      throw new Error('Missing tutorial target')
+    }
+
+    button.scrollIntoView = vi.fn()
+    const visible = vi
+      .spyOn(button, 'getClientRects')
+      .mockReturnValue([
+        new DOMRect(120, 80, 100, 30),
+      ] as unknown as DOMRectList)
+    const bounds = vi
+      .spyOn(button, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(120, 80, 100, 30))
+    const tutorial = ctx.store().tutorial
+    const operations = buildTutorialOperations(builtinTutorials[0])
+      .slice(0, 2)
+      .map((operation) => {
+        return { ...operation, target: { selector: 'button' } }
+      })
+    tutorial.open()
+    tutorial.start('delivery', operations)
+    let playback: ReturnType<typeof useTutorialPlayback> | undefined
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          playback = useTutorialPlayback(ctx, () => root)
+          return () => null
+        },
+      }),
+    )
+    try {
+      await vi.advanceTimersByTimeAsync(20)
+      expect(playback?.target.value).toBe(button)
+      expect(playback?.ringStyle.value.left).toBe('120px')
+
+      bounds.mockReturnValue(new DOMRect())
+      await vi.advanceTimersByTimeAsync(20)
+      expect(playback?.target.value).toBeUndefined()
+      bounds.mockReturnValue(new DOMRect(120, 80, 100, 30))
+      await vi.advanceTimersByTimeAsync(20)
+      expect(playback?.target.value).toBe(button)
+
+      root.firstElementChild?.setAttribute('data-dialog-active', 'false')
+      await vi.advanceTimersByTimeAsync(20)
+      expect(playback?.target.value).toBeUndefined()
+      root.firstElementChild?.setAttribute('data-dialog-active', 'true')
+      await vi.advanceTimersByTimeAsync(20)
+
+      tutorial.next()
+      expect(playback?.target.value).toBeUndefined()
+      await vi.advanceTimersByTimeAsync(20)
+      expect(playback?.target.value).toBe(button)
+    } finally {
+      wrapper.unmount()
+      visible.mockRestore()
+      bounds.mockRestore()
+      root.remove()
+      ctx.dispose?.()
+    }
+  })
+
   it('updates playback instructions when the locale changes without resetting progress', () => {
     const ctx = createEditorRuntime()
     ctx.plugins.use(tutorialsPlugin)
@@ -94,10 +165,27 @@ describe('task tutorials', () => {
       operations.filter((operation) => operation.action === 'draw').length,
     ).toBeGreaterThan(10)
     expect(
-      operations.some((operation) =>
-        operation.target.selector.includes('data-context-menu'),
-      ),
+      operations.some((operation) => operation.action === 'contextmenu'),
     ).toBe(true)
+    expect(
+      operations.some((operation) =>
+        operation.target.selector.includes('canvas-background'),
+      ),
+    ).toBe(false)
+    expect(
+      operations.some((operation) =>
+        [
+          'view.newGuide',
+          'data.manageRepeatGroups',
+          'data.manageFollowBlocks',
+        ].some((command) => operation.target.selector.includes(command)),
+      ),
+    ).toBe(false)
+    expect(
+      operations.filter((operation) =>
+        operation.target.selector.includes('file.pageSetup'),
+      ),
+    ).toHaveLength(1)
     expect(
       operations.some((operation) =>
         operation.target.selector.includes('data-inspector-key'),
@@ -121,6 +209,11 @@ describe('task tutorials', () => {
     expect(
       resolveTutorialTarget(ctx, root, { selector: '$dialog #close' }),
     ).toBe(root.querySelector('button'))
+    expect(
+      resolveTutorialTarget(ctx, root, {
+        selector: '.base-dialog-host[data-dialog-active="false"] input',
+      }),
+    ).toBeUndefined()
     visible.mockRestore()
     root.remove()
     ctx.dispose?.()
