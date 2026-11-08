@@ -17,8 +17,10 @@ function createDomainCommand<Args extends unknown[], Result>(
   id: string,
   title: () => string,
   resolve: (store: EditorStore) => (...args: Args) => Result,
+  options: Pick<CommandDefinition, 'danger' | 'icon'> = {},
 ): CommandDefinition {
   return {
+    ...options,
     id,
     run: (ctx, ...args) => resolve(ctx.store())(...(args as Args)),
     get title() {
@@ -125,13 +127,15 @@ export function installDomainCommands(
     ),
     createDomainCommand(
       'template.remove',
-      templateTitle,
+      () => trans('designer.pagesPanel.removeTemplateTitle'),
       (store) => store.template.remove,
+      { danger: true, icon: 'trash' },
     ),
     createDomainCommand(
       'template.enterEdit',
-      templateTitle,
+      () => trans('designer.pagesPanel.editTemplateTitle'),
       (store) => store.template.enterEdit,
+      { icon: 'rename' },
     ),
     createDomainCommand(
       'template.exitEdit',
@@ -150,12 +154,13 @@ export function installDomainCommands(
     ),
     createDomainCommand(
       'template.applyRange',
-      templateTitle,
+      () => trans('designer.pagesPanel.applyRangeTitle'),
       (store) => (id: string) => {
         store.ui.openDialog('apply-template', undefined, undefined, undefined, {
           applyTemplateTemplateId: id,
         })
       },
+      { icon: 'apply-template' },
     ),
     createDomainCommand(
       'dataSource.upsert',

@@ -2,15 +2,17 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { h, nextTick } from 'vue'
+import { computed, h, nextTick } from 'vue'
 
 import { ErrorBoundary } from '@/components/error-fallback'
 import { ZIndexKey } from '@/composables/use-z-index'
+import { i18n, trans } from '@/locales/runtime'
 
 import { installBuiltinCommands } from '../commands/builtins'
 import { commandMenuItems, toMenuItems } from '../commands/menu-adapter'
 import MenuBar from '../components/bars/menu-bar.vue'
 import LayersPanel from '../components/panels/layers-panel.vue'
+import PagesPanel from '../components/panels/pages-panel.vue'
 import ContextMenu from '../components/ui/context-menu.vue'
 import { ICON_COMPONENTS } from '../components/ui/icons'
 import { getEditorContext } from '../context/editor-context'
@@ -100,6 +102,145 @@ describe('file menu and layer renaming regressions', () => {
       }),
     ).toEqual([pageSetup])
     expect(ctx.commands.has('template.pageSetup')).toBe(true)
+  })
+
+  it('targets the right-clicked page without changing the active page', async () => {
+    const store = ctx.store()
+    const firstPage = store.page.active
+    const secondPage = store.page.add(firstPage.width, firstPage.height)
+    store.page.setActive(firstPage.id)
+    const wrapper = mount(PagesPanel)
+    disposers.push(() => wrapper.unmount())
+    const row = wrapper.findAll('.group').find((item) => {
+      return item.text().includes(secondPage.name)
+    })
+    if (!row) {
+      throw new Error('Missing page row')
+    }
+    await row.trigger('contextmenu', { clientX: 42, clientY: 64 })
+
+    expect(store.page.activeId).toBe(firstPage.id)
+    expect(store.ui.contextMenu).toMatchObject({ open: true, x: 42, y: 64 })
+    const setup = store.ui.contextMenu.items[0]
+    expect(setup?.type).toBe('item')
+    if (setup?.type === 'item') {
+      setup.action()
+    }
+    await flushPromises()
+    expect(store.ui.activeDialog.pageId).toBe(secondPage.id)
+
+    const dispatch = vi.spyOn(ctx.commands, 'dispatch')
+    const copy = store.ui.contextMenu.items[2]
+    if (copy?.type === 'item') {
+      copy.action()
+    }
+    expect(dispatch).toHaveBeenCalledWith('page.copy', secondPage.id)
+  })
+
+  it('updates template command menu labels when the locale changes', () => {
+    const originalLocale = i18n.global.locale.value
+    const testLocale = 'template-menu-test'
+    i18n.global.setLocaleMessage(testLocale, {
+      designer: {
+        pagesPanel: {
+          applyRangeTitle: 'Apply range',
+          editTemplateTitle: 'Edit template',
+          removeTemplateTitle: 'Remove template',
+        },
+      },
+    })
+    disposers.push(() => {
+      i18n.global.locale.value = originalLocale
+      i18n.global.setLocaleMessage(testLocale, {})
+    })
+    const items = computed(() => {
+      return commandMenuItems(
+        ctx.commands,
+        ['template.enterEdit', 'template.applyRange', 'template.remove'],
+        () => {},
+      )
+    })
+    expect(items.value[0]).toMatchObject({
+      label: trans('designer.pagesPanel.editTemplateTitle'),
+    })
+
+    i18n.global.locale.value = testLocale
+
+    expect(
+      items.value.map((item) => {
+        return item.type === 'item' ? item.label : ''
+      }),
+    ).toEqual(['Edit template', 'Apply range', 'Remove template'])
+  })
+
+  it('disables deleting the last page and preserves its icon action', async () => {
+    const wrapper = mount(PagesPanel)
+    disposers.push(() => wrapper.unmount())
+    await wrapper.get('.group.cursor-pointer').trigger('contextmenu')
+    const removal = ctx.store().ui.contextMenu.items.at(-1)
+    expect(removal).toMatchObject({
+      danger: true,
+      disabled: true,
+      type: 'item',
+    })
+    expect(
+      wrapper
+        .get(
+          `button[aria-label="${trans('designer.builtins.deletePageTitle')}"]`,
+        )
+        .attributes('disabled'),
+    ).toBeDefined()
+  })
+
+  it('keeps template removal behind confirmation and omits it for builtin templates', async () => {
+    const store = ctx.store()
+    const template = store.template.create()
+    const wrapper = mount(PagesPanel, {
+      global: { stubs: { BaseDialog: true } },
+    })
+    disposers.push(() => wrapper.unmount())
+    const rows = wrapper.findAll('.group')
+    await wrapper.get('.group').trigger('contextmenu')
+    expect(store.ui.contextMenu.items).toHaveLength(2)
+
+    const row = rows.find((item) => item.text().includes(template.name))
+    if (!row) {
+      throw new Error('Missing template row')
+    }
+    await row.trigger('contextmenu')
+    expect(
+      store.ui.contextMenu.items.map((item) => {
+        return item.type === 'item' ? item.label : ''
+      }),
+    ).toEqual([
+      trans('designer.pagesPanel.editTemplateTitle'),
+      trans('designer.pagesPanel.applyRangeTitle'),
+      trans('designer.pagesPanel.removeTemplateTitle'),
+    ])
+    const removal = store.ui.contextMenu.items.at(-1)
+    expect(removal).toMatchObject({ danger: true, icon: 'trash' })
+    if (removal?.type === 'item') {
+      removal.action()
+    }
+    await nextTick()
+    expect(store.template.list.some((item) => item.id === template.id)).toBe(
+      true,
+    )
+    const dialog = wrapper.getComponent({ name: 'BaseDialog' })
+    dialog.vm.$emit('cancel')
+    await nextTick()
+    expect(store.template.list.some((item) => item.id === template.id)).toBe(
+      true,
+    )
+
+    if (removal?.type === 'item') {
+      removal.action()
+    }
+    await nextTick()
+    wrapper.getComponent({ name: 'BaseDialog' }).vm.$emit('confirm')
+    expect(store.template.list.some((item) => item.id === template.id)).toBe(
+      false,
+    )
   })
 
   it.each(['doubleClick', 'command'] as const)(
