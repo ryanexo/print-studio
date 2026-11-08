@@ -23,6 +23,9 @@ export function createHistoryStore(deps: {
     const historyStack = ref<string[]>([])
 
     const historyIndex = ref(-1)
+    const temporarySession = ref<null | { index: number; stack: string[] }>(
+      null,
+    )
 
     const canUndo = computed(() => historyIndex.value > 0)
 
@@ -122,6 +125,43 @@ export function createHistoryStore(deps: {
       lastCoalesceAt = 0
       pushHistory()
     }
-    return { canRedo, canUndo, commit: pushHistory, redo, reset, undo }
+
+    function beginTemporary(): void {
+      if (temporarySession.value) {
+        throw new Error('History session is busy')
+      }
+
+      temporarySession.value = {
+        index: historyIndex.value,
+        stack: [...historyStack.value],
+      }
+    }
+
+    function finishTemporary(keep: boolean): void {
+      const session = temporarySession.value
+      if (!session) {
+        return
+      }
+
+      historyStack.value = session.stack
+      historyIndex.value = session.index
+      temporarySession.value = null
+      lastCoalesceKey = null
+      lastCoalesceAt = 0
+      if (keep) {
+        pushHistory()
+      }
+    }
+
+    return {
+      beginTemporary,
+      canRedo,
+      canUndo,
+      commit: pushHistory,
+      finishTemporary,
+      redo,
+      reset,
+      undo,
+    }
   })()
 }

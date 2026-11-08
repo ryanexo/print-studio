@@ -37,6 +37,16 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
   }
 
   const commands: CommandDefinition[] = [
+    {
+      group: 'help',
+      icon: 'help',
+      id: 'help.tutorials',
+      order: 1,
+      run: (ctx_) => ctx_.store().tutorial.open(),
+      get title() {
+        return trans('designer.tutorial.menuItem')
+      },
+    },
     /* ---------------- 文件 ---------------- */
     {
       group: 'file',

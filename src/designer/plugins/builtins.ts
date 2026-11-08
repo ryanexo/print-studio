@@ -17,6 +17,7 @@ import { tdesignFormsPlugin } from '@/designer/plugins/tdesign-forms'
 import { trans } from '@/locales/runtime'
 
 import { installDomainPlugins } from './domain-builtins'
+import { tutorialsPlugin } from './tutorials'
 
 export { builtinEventsPlugin } from './domain-builtins'
 
@@ -42,6 +43,7 @@ export function installBuiltinPlugins(
   installDomainPlugins(ctx)
   for (const plugin of [
     builtinCommandsPlugin,
+    tutorialsPlugin,
     panelsPlugin,
     elementPreviewsPlugin,
     tdesignFormsPlugin,

@@ -90,6 +90,10 @@ export function createDocumentStore(
     const document = ref<PrintDocument>(loadInitialDocument(deps))
     const savedSnapshot = ref(JSON.stringify(document.value))
     const saving = ref(false)
+    const temporarySession = ref<null | {
+      document: PrintDocument
+      savedSnapshot: string
+    }>(null)
     const dirty = computed(
       () => JSON.stringify(document.value) !== savedSnapshot.value,
     )
@@ -99,12 +103,16 @@ export function createDocumentStore(
     let saveTimer: ReturnType<typeof setTimeout> | undefined
 
     watch(
-      document,
+      [document, temporarySession],
       () => {
+        clearTimeout(saveTimer)
+        if (temporarySession.value) {
+          return
+        }
         if (deps.storage === false) {
           return
         }
-        clearTimeout(saveTimer)
+
         saveTimer = setTimeout(() => {
           try {
             if (deps.storage) {
@@ -199,7 +207,42 @@ export function createDocumentStore(
       return cloneDeep(document.value)
     }
 
+    function beginTemporary(value: PrintDocument): void {
+      if (temporarySession.value || saving.value) {
+        throw new Error('Document session is busy')
+      }
+
+      clearTimeout(saveTimer)
+      temporarySession.value = {
+        document: getDocument(),
+        savedSnapshot: savedSnapshot.value,
+      }
+      documentGeneration += 1
+      document.value = cloneDeep(value)
+      deps.resetSession()
+      deps.resetHistory()
+    }
+
+    function finishTemporary(keep: boolean): void {
+      const session = temporarySession.value
+      if (!session) {
+        return
+      }
+
+      documentGeneration += 1
+      if (!keep) {
+        document.value = session.document
+      }
+      savedSnapshot.value = session.savedSnapshot
+      temporarySession.value = null
+      deps.resetSession()
+    }
+
     function save(): Promise<void> {
+      if (temporarySession.value) {
+        toast(trans('designer.documentStore.saveAfterTemporarySession'))
+        return Promise.resolve()
+      }
       if (savePromise) {
         return savePromise
       }
@@ -227,9 +270,11 @@ export function createDocumentStore(
 
     onScopeDispose(() => clearTimeout(saveTimer))
     return {
+      beginTemporary,
       create: newDocument,
       data: document,
       dirty,
+      finishTemporary,
       getDocument,
       hasSaveHandler: Boolean(deps.onSave),
       load: loadDocument,

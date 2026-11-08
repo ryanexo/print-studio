@@ -10,7 +10,7 @@ import { trans } from '@/locales/runtime'
 
 /** 菜单栏分组（顶部菜单顺序即此顺序） */
 export type CommandGroup =
-  'data' | 'edit' | 'export' | 'file' | 'layout' | 'page' | 'view'
+  'data' | 'edit' | 'export' | 'file' | 'help' | 'layout' | 'page' | 'view'
 
 export const COMMAND_GROUP_LABELS: Record<CommandGroup, string> = {
   get data() {
@@ -24,6 +24,9 @@ export const COMMAND_GROUP_LABELS: Record<CommandGroup, string> = {
   },
   get file() {
     return trans('designer.types.file')
+  },
+  get help() {
+    return trans('designer.types.help')
   },
   get layout() {
     return trans('designer.types.layout')
