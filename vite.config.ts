@@ -14,6 +14,7 @@ export default mergeConfig(
         output: {
           codeSplitting: {
             groups: [
+              { name: 'vue', test: /node_modules[\\/](@vue|vue)[\\/]/ },
               {
                 name: 'tdesign',
                 test: /node_modules[\\/](tdesign-vue-next|tdesign-icons-vue-next)/,

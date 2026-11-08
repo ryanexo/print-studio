@@ -7,11 +7,12 @@
  *  - 纯拉丁文本 + 非中文字族 → jsPDF 内置字体（矢量，可选中，打印锐利）
  *  - 含中文 / 中文字族 → 离屏 Canvas 光栅化（300dpi），保证中文字形正确
  * 两种路径共用同一套测量与换行逻辑（core/render/text-layout），排版一致。
+ *
+ * jspdf 保持懒加载：jsPDF 实例与 GState 构造器由调用方在
+ * `loadJspdf()` 完成后注入，模块静态图不包含 jspdf。
  */
 
-import type { jsPDF } from 'jspdf'
-
-import { GState } from 'jspdf'
+import type { GState, jsPDF } from 'jspdf'
 
 import { ptToMm, ptToPx, PX_PER_MM } from '../units'
 import { isNoColor, parseHexColor } from './color'
@@ -58,7 +59,10 @@ export interface PdfShapeOptions {
 }
 
 export class PdfDraw {
-  constructor(public pdf: jsPDF) {}
+  constructor(
+    public pdf: jsPDF,
+    private readonly gStateCtor: typeof GState,
+  ) {}
 
   ellipse(
     x: number,
@@ -160,7 +164,7 @@ export class PdfDraw {
   }
 
   resetElementOpacity(): void {
-    this.pdf.setGState(new GState({ opacity: 1 }))
+    this.pdf.setGState(new this.gStateCtor({ opacity: 1 }))
   }
 
   setDash(patternMm: number[]): void {
@@ -173,7 +177,7 @@ export class PdfDraw {
 
   setElementOpacity(value: number): void {
     this.pdf.setGState(
-      new GState({ opacity: Math.max(0.02, Math.min(1, value)) }),
+      new this.gStateCtor({ opacity: Math.max(0.02, Math.min(1, value)) }),
     )
   }
 

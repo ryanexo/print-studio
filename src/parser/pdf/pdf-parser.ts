@@ -1,4 +1,4 @@
-import { GState, jsPDF } from 'jspdf'
+import type { jsPDF } from 'jspdf'
 /**
  * PDF 解析器：把打印文档绘制为 PDF（jsPDF，毫米坐标）。
  *
@@ -6,6 +6,8 @@ import { GState, jsPDF } from 'jspdf'
  * 旋转元素统一走光栅化路径：把该元素的 HTML（同一份 toHtml 输出）
  * 经 SVG foreignObject 绘制到离屏 Canvas（默认 300dpi）再嵌入 PDF，
  * 因此任何元素类型旋转后都能正确输出，无需每种元素单独处理旋转。
+ *
+ * jspdf 通过 loadJspdf 懒加载，parse 时才拉取，不进入首屏 chunk。
  */
 
 import type { ElementRegistry } from '@/core/element-registry'
@@ -16,6 +18,7 @@ import { DesignerException } from '@/core/errors'
 import { rotatedAabb } from '@/core/geometry'
 import { resolvePageBackground } from '@/core/render/color'
 import { styleToString } from '@/core/render/html'
+import { loadJspdf } from '@/core/render/jspdf-loader'
 import {
   CSS_PX_PER_MM,
   PdfDraw,
@@ -50,12 +53,14 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     }
     const rasterPxPerMm = options.rasterPxPerMm ?? RASTER_PX_PER_MM
     const first = document.pages[0]
-    const pdf = new jsPDF({
+    const jspdf = await loadJspdf()
+    const pdf = new jspdf.jsPDF({
       compress: true,
       format: [first.width, first.height],
       orientation: first.width > first.height ? 'landscape' : 'portrait',
       unit: 'mm',
     })
+    const draw = new PdfDraw(pdf, jspdf.GState)
 
     for (const [pageIndex, page] of document.pages.entries()) {
       if (pageIndex > 0) {
@@ -64,7 +69,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
           page.width > page.height ? 'landscape' : 'portrait',
         )
       }
-      await this.renderPage(pdf, page, document, rasterPxPerMm)
+      await this.renderPage(pdf, draw, page, document, rasterPxPerMm)
     }
     return pdf.output('blob')
   }
@@ -163,11 +168,11 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
 
   private async renderPage(
     pdf: jsPDF,
+    draw: PdfDraw,
     page: PageNode,
     document: PrintDocument,
     rasterPxPerMm: number,
   ): Promise<void> {
-    const draw = new PdfDraw(pdf)
     const background = resolvePageBackground(page.background)
     if (background !== '#ffffff') {
       draw.rect(0, 0, page.width, page.height, { fill: background })
@@ -184,11 +189,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
           }),
         )
       }
-      pdf.setGState(
-        new GState({
-          opacity: node.opacity >= 1 ? 1 : Math.max(0.02, node.opacity),
-        }),
-      )
+      draw.setElementOpacity(node.opacity)
       try {
         if (Math.abs(node.rotation) > 0.01) {
           await this.drawRotated(pdf, node, page, document, rasterPxPerMm)
@@ -211,7 +212,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
           { cause: error, code: 'render.pdf-element-failed' },
         )
       }
-      pdf.setGState(new GState({ opacity: 1 }))
+      draw.resetElementOpacity()
     }
   }
 }
