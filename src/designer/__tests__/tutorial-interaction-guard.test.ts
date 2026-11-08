@@ -28,6 +28,7 @@ function createScene(action: TutorialOperation['action']) {
       <div id="header"></div>
     </div>
     <div class="tutorial-guide__transport"><button id="pause"></button></div>
+    <div class="tutorial-guide__popup"><button id="demonstrate"></button></div>
   `
   const element = (id: string) => document.getElementById(id) as HTMLElement
   const state = (
@@ -190,6 +191,9 @@ describe('tutorial interaction guard', () => {
       expect(dispatch(element('pause'), new MouseEvent('click'), current)).toBe(
         true,
       )
+      expect(
+        dispatch(element('demonstrate'), new MouseEvent('click'), current),
+      ).toBe(true)
     }
   })
 
@@ -203,6 +207,9 @@ describe('tutorial interaction guard', () => {
     expect(dispatch(element('pause'), new MouseEvent('click'), current)).toBe(
       true,
     )
+    expect(
+      dispatch(element('demonstrate'), new MouseEvent('click'), current),
+    ).toBe(true)
   })
 
   it('blocks everything outside the tutorial surface when no target is resolved', () => {

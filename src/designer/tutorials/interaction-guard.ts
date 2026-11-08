@@ -1,7 +1,8 @@
 import type { TutorialOperation } from './types'
 
 /** 教程自身的操作区域（播放面板与引导气泡），任何时候都可交互 */
-const TUTORIAL_SURFACE_SELECTOR = '.tutorial-guide__transport, .t-guide__popup'
+const TUTORIAL_SURFACE_SELECTOR =
+  '.tutorial-guide__transport, .tutorial-guide__popup'
 
 const POINTER_EVENTS = new Set([
   'auxclick',

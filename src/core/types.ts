@@ -37,6 +37,11 @@ export interface ElementNode {
   points?: Point[]
   /** 类型专属属性，由元素定义（ElementDefinition）解释 */
   props: Record<string, unknown>
+  /**
+   * 文档因自动流式布局（表格分页 / 循环区块 / 跟随）展开为多页时，
+   * 是否在每个输出页重复显示；默认 false（只出现在所属页面）。可分页元素忽略该标记
+   */
+  repeatOnEveryPage?: boolean
   /** 旋转角度，绕元素中心，顺时针为正；点驱动元素恒为 0 */
   rotation: number
   /** 元素类型，对应元素注册中心中的 definition.type */

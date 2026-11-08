@@ -1,5 +1,3 @@
-import { trans } from '@/locales/runtime'
-
 import type { DataContext, WarningCollector } from './data-context'
 import type { PageLayout } from './page-layout'
 import type { MaterializedPlacement } from './repeat-expand'
@@ -16,10 +14,10 @@ import type {
 import { resolveElementNode } from './data-context'
 import { cloneElement } from './document-model'
 import { resolveElementRegistry } from './element-registry'
-import { DesignerException } from './errors'
 import { layoutTargetKey } from './follow-block'
 import { getLayoutBounds } from './follow-layout'
 import { translateNodePatch } from './geometry'
+import { createAvoidingPageResolver } from './page-avoidance'
 import { getPageContentRect } from './page-layout'
 import { expandRepeatGroup } from './repeat-expand'
 
@@ -29,6 +27,11 @@ interface FlowExpandContext {
   getPage: (draftIndex: number) => PageLayout
   page: PageNode
   warnings: WarningCollector
+}
+
+/** 流式布局内部上下文：附带需要被流式内容避让的每页重复元素 */
+interface FlowLayoutContext extends FlowExpandContext {
+  obstacles: ElementNode[]
 }
 
 interface FlowRoot {
@@ -64,8 +67,12 @@ export function expandFlowPage(options: FlowExpandContext): ElementNode[][] {
       Boolean(resolveElementRegistry(context).get(node.type)?.paginate)
     )
   }
-  const repeated = resolved.filter((node) => !isFlowElement(node))
-  const roots = createFlowRoots(options, groups, resolved.filter(isFlowElement))
+  const staticElements = resolved.filter((node) => !isFlowElement(node))
+  const everyPageElements = staticElements.filter(
+    (node) => node.repeatOnEveryPage === true,
+  )
+  const layout: FlowLayoutContext = { ...options, obstacles: everyPageElements }
+  const roots = createFlowRoots(layout, groups, resolved.filter(isFlowElement))
   const drafts: ElementNode[][] = [[]]
   let cursor: RepeatLayoutCursor = { bottomY: 0, draftIndex: 0 }
 
@@ -88,7 +95,7 @@ export function expandFlowPage(options: FlowExpandContext): ElementNode[][] {
       if (layoutTargetKey(block.target) !== layoutTargetKey(target)) {
         continue
       }
-      const placement = placeFollowBlock(options, block, position)
+      const placement = placeFollowBlock(layout, block, position)
       if (placement) {
         append(placement)
         complete({ id: block.id, kind: 'followBlock' }, placement)
@@ -106,8 +113,14 @@ export function expandFlowPage(options: FlowExpandContext): ElementNode[][] {
   }
 
   const order = new Map(page.elements.map((node, index) => [node.id, index]))
-  return drafts.map((nodes) => {
-    return [...repeated.map((node) => cloneElement(node)), ...nodes].sort(
+  return drafts.map((nodes, index) => {
+    // 仅声明"每页显示"的元素出现在每个输出页，其余静态元素只留在所属页面（首个输出页）
+    const pageStaticElements = index === 0 ? staticElements : everyPageElements
+
+    return [
+      ...pageStaticElements.map((node) => cloneElement(node)),
+      ...nodes,
+    ].sort(
       (first, second) =>
         (order.get(first.id) ?? 0) - (order.get(second.id) ?? 0),
     )
@@ -115,7 +128,7 @@ export function expandFlowPage(options: FlowExpandContext): ElementNode[][] {
 }
 
 function createFlowRoots(
-  options: FlowExpandContext,
+  options: FlowLayoutContext,
   groups: RepeatGroup[],
   nodes: ElementNode[],
 ): FlowRoot[] {
@@ -134,7 +147,11 @@ function createFlowRoots(
           bounds,
           context: options.context,
           cursor,
-          getPage: options.getPage,
+          getPage: createAvoidingPageResolver(
+            options.getPage,
+            options.obstacles,
+            bounds,
+          ),
           group,
           prototypes,
           warnings: options.warnings,
@@ -154,11 +171,11 @@ function createFlowRoots(
 }
 
 function placeFollowBlock(
-  options: FlowExpandContext,
+  options: FlowLayoutContext,
   block: FollowBlock,
   target: RepeatLayoutCursor,
 ): MaterializedPlacement | undefined {
-  const { context, getPage, page, warnings } = options
+  const { context, page, warnings } = options
   const members = page.elements
     .filter((node) => block.elementIds.includes(node.id))
     .map((node) => resolveElementNode(node, context, warnings))
@@ -166,6 +183,11 @@ function placeFollowBlock(
   if (!bounds) {
     return
   }
+  const getPage = createAvoidingPageResolver(
+    options.getPage,
+    options.obstacles,
+    bounds,
+  )
 
   let draftIndex = target.draftIndex
   let content = getPageContentRect(getPage(draftIndex))
@@ -175,13 +197,7 @@ function placeFollowBlock(
     content = getPageContentRect(getPage(draftIndex))
     top = content.y
   }
-  if (
-    bounds.x < content.x - 0.000001 ||
-    bounds.x + bounds.width > content.x + content.width + 0.000001 ||
-    top + bounds.height > content.y + content.height + 0.000001
-  ) {
-    throwFlowLayoutError(block.name)
-  }
+  // 流式布局只沿纵向参考正文边界；横向沿用原始位置，放不下时允许溢出，不阻断渲染
 
   const elements = members.map((node) => {
     const copy = cloneElement(node)
@@ -195,10 +211,8 @@ function placeFollowBlock(
         props: copy.props,
         warnings,
       })
-    if (chunks && chunks.length > 1) {
-      throwFlowLayoutError(block.name)
-    }
-    if (chunks?.[0]) {
+    // 成员无法在单页内完整容纳时保持原样溢出，不再分块
+    if (chunks?.length === 1) {
       Object.assign(copy, {
         height: chunks[0].height,
         props: chunks[0].props,
@@ -210,12 +224,17 @@ function placeFollowBlock(
 }
 
 function* placeFlowElement(
-  options: FlowExpandContext,
+  options: FlowLayoutContext,
   source: ElementNode,
   cursor: RepeatLayoutCursor,
 ): Generator<MaterializedPlacement> {
-  const { getPage, warnings } = options
+  const { warnings } = options
   const node = cloneElement(source)
+  const getPage = createAvoidingPageResolver(
+    options.getPage,
+    options.obstacles,
+    { width: node.width, x: node.x, y: node.y },
+  )
   const paginate = resolveElementRegistry(options.context).get(
     node.type,
   )?.paginate
@@ -270,14 +289,5 @@ function placeWholeElement(
     Object.assign(node, translateNodePatch(node, 0, content.y - bounds.y))
     bounds = getLayoutBounds([node]) ?? bounds
   }
-  if (bounds.y + bounds.height > content.y + content.height + 0.000001) {
-    throwFlowLayoutError(node.name)
-  }
   return { bottomY: bounds.y + bounds.height, draftIndex, elements: [node] }
-}
-
-function throwFlowLayoutError(name: string): never {
-  throw new DesignerException(trans('core.followBlock.tooLarge', { name }), {
-    code: 'follow.content-too-small',
-  })
 }

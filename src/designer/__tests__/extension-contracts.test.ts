@@ -245,8 +245,11 @@ describe('inspector extension contracts', () => {
       { key: 'pathLength', label: 'Path length', type: 'number' },
     ]
     expect(
-      transformFieldsFor({ ...rectElement, transformFields: fields }),
-    ).toBe(fields)
+      transformFieldsFor({ ...rectElement, transformFields: fields }).slice(
+        0,
+        fields.length,
+      ),
+    ).toEqual(fields)
   })
 })
 

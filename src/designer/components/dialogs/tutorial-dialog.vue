@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import type { GuideStep } from 'tdesign-vue-next'
-
-import { computed, h, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 
 import { BaseDialog } from '@/components/base-dialog'
+import { PopupContainerKey } from '@/components/popup-layer/container'
 import { MENU_KEEP_OPEN_CLASS } from '@/designer/commands/menu-interaction'
 import { useEditorContext } from '@/designer/context/editor-context'
 import {
@@ -21,29 +20,43 @@ const playback = useTutorialPlayback(
   ctx,
   () => host.value?.closest<HTMLElement>('[data-designer-shell]') ?? undefined,
 )
-const steps = computed<GuideStep[]>(() =>
-  tutorial.operations.map((step) => {
-    return {
-      body: () =>
-        h('div', { class: 'tutorial-guide__body' }, [h('p', step.body)]),
-      element: () => playback.target.value!,
-      mode: 'popup',
-      placement: 'bottom-right',
-      showOverlay: false,
-      stepOverlayClass: MENU_KEEP_OPEN_CLASS,
-      title: step.title,
-    }
-  }),
-)
+const popupContainer = inject(PopupContainerKey, undefined)
+const POPUP_WIDTH = 320
+const POPUP_HEIGHT = 168
+const POPUP_GAP = 14
+const POPUP_MARGIN = 8
+/** 引导气泡：优先置于目标下方，空间不足时翻到上方，并限制在设计器容器内 */
+const popupStyle = computed(() => {
+  const targetStyle = playback.ringStyle.value
+  const left = Number.parseFloat(targetStyle.left)
+  const top = Number.parseFloat(targetStyle.top)
+  const height = Number.parseFloat(targetStyle.height)
+  const { height: containerHeight, width: containerWidth } =
+    playback.container.value
+  const maxLeft = Math.max(
+    POPUP_MARGIN,
+    containerWidth - POPUP_WIDTH - POPUP_MARGIN,
+  )
+  const style: Record<string, string> = {
+    left: `${Math.min(Math.max(POPUP_MARGIN, left), maxLeft)}px`,
+    width: `${POPUP_WIDTH}px`,
+  }
+  const belowTop = top + height + POPUP_GAP
+
+  if (
+    belowTop + POPUP_HEIGHT <= containerHeight - POPUP_MARGIN ||
+    top < POPUP_HEIGHT
+  ) {
+    style.top = `${Math.min(belowTop, Math.max(POPUP_MARGIN, containerHeight - POPUP_HEIGHT - POPUP_MARGIN))}px`
+  } else {
+    style.bottom = `${Math.max(POPUP_MARGIN, containerHeight - top + POPUP_GAP)}px`
+  }
+
+  return style
+})
 
 function dispatch(id: string, ...args: unknown[]): void {
   void ctx.commands.dispatch(id, ...args)
-}
-
-function advance(current: number): void {
-  if (current > tutorial.current) {
-    void playback.demonstrate()
-  }
 }
 
 function exit(): void {
@@ -92,28 +105,31 @@ function changeSpeed(event: Event): void {
         </button>
       </div>
     </base-dialog>
-    <t-guide
-      v-if="tutorial.phase === 'running' && playback.target.value"
-      :key="tutorial.current"
-      :current="tutorial.current"
-      :steps="steps"
-      :hide-prev="true"
-      :next-button-props="{
-        content: trans('designer.tutorialPlayback.demonstrate'),
-        disabled: tutorial.executing,
-      }"
-      :finish-button-props="{
-        content: trans('designer.tutorialPlayback.demonstrate'),
-        disabled: tutorial.executing,
-      }"
-      :skip-button-props="{ content: trans('designer.tutorial.exit') }"
-      :z-index="20001"
-      @change="advance"
-      @finish="playback.demonstrate()"
-      @skip="exit"
-    />
-    <teleport to="body">
-      <template v-if="tutorial.phase === 'running'">
+    <teleport :to="popupContainer?.() ?? 'body'">
+      <div v-if="tutorial.phase === 'running'" class="tutorial-guide__layer">
+        <div
+          v-if="playback.target.value && tutorial.operation"
+          :key="`popup-${tutorial.current}`"
+          class="tutorial-guide__popup"
+          :class="MENU_KEEP_OPEN_CLASS"
+          :style="popupStyle"
+          role="dialog"
+        >
+          <strong class="tutorial-guide__popup-title">
+            {{ tutorial.operation.title }}
+          </strong>
+          <p class="tutorial-guide__body">{{ tutorial.operation.body }}</p>
+          <div class="tutorial-guide__popup-actions">
+            <button @click="exit">{{ trans('designer.tutorial.exit') }}</button>
+            <button
+              class="tutorial-guide__primary"
+              :disabled="tutorial.executing"
+              @click="playback.demonstrate()"
+            >
+              {{ trans('designer.tutorialPlayback.demonstrate') }}
+            </button>
+          </div>
+        </div>
         <div
           v-if="playback.target.value"
           :key="tutorial.current"
@@ -210,7 +226,7 @@ function changeSpeed(event: Event): void {
           </select>
           <button @click="exit">{{ trans('designer.tutorial.exit') }}</button>
         </div>
-      </template>
+      </div>
     </teleport>
     <base-dialog
       :visible="tutorial.phase === 'finish'"
@@ -228,14 +244,47 @@ function changeSpeed(event: Event): void {
 </template>
 
 <style>
-body:has(.tutorial-guide__transport) .t-guide__reference,
-body:has(.tutorial-guide__transport) .t-guide__highlight,
-body:has(.tutorial-guide__transport) .t-guide__overlay {
+.tutorial-guide__layer {
+  position: absolute;
+  inset: 0;
+  z-index: 20000;
+  overflow: hidden;
   pointer-events: none;
 }
-
-body:has(.tutorial-guide__transport) .t-guide__highlight {
-  display: none;
+.tutorial-guide__popup {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-edge);
+  border-radius: 8px;
+  box-shadow: 0 4px 24px #0003;
+  background: var(--color-panel);
+  color: var(--color-ink);
+  font-size: 13px;
+  pointer-events: auto;
+}
+.tutorial-guide__popup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.tutorial-guide__popup-actions button {
+  padding: 6px 12px;
+  border: 1px solid var(--color-edge);
+  border-radius: 4px;
+  background: var(--color-panel-2);
+  cursor: pointer;
+}
+.tutorial-guide__popup-actions .tutorial-guide__primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: white;
+}
+.tutorial-guide__popup-actions button:disabled {
+  opacity: 0.5;
+  cursor: wait;
 }
 
 .tutorial-guide__intro {
@@ -264,12 +313,11 @@ body:has(.tutorial-guide__transport) .t-guide__highlight {
   color: var(--color-ink-dim);
 }
 .tutorial-guide__body {
-  max-width: 440px;
+  margin: 0;
   line-height: 1.8;
 }
 .tutorial-guide__focus {
-  position: fixed;
-  z-index: 20000;
+  position: absolute;
   pointer-events: none;
 }
 .tutorial-guide__focus::before {
@@ -307,8 +355,7 @@ body:has(.tutorial-guide__transport) .t-guide__highlight {
   font-size: 12px;
 }
 .tutorial-guide__drawing {
-  position: fixed;
-  z-index: 20000;
+  position: absolute;
   pointer-events: none;
   border: 2px dashed #2563eb;
   background: #2563eb12;
@@ -323,15 +370,15 @@ body:has(.tutorial-guide__transport) .t-guide__highlight {
   animation: tutorial-guide-drag 650ms ease-in-out forwards;
 }
 .tutorial-guide__transport {
-  position: fixed;
-  z-index: 20002;
+  position: absolute;
+  pointer-events: auto;
   bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 12px;
-  max-width: calc(100vw - 32px);
+  max-width: calc(100% - 32px);
   padding: 10px 16px;
   border: 1px solid var(--color-edge);
   border-radius: 10px;

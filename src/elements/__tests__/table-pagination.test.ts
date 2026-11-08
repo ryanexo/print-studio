@@ -160,7 +160,7 @@ describe('table merge rules', () => {
 })
 
 describe('table pagination and headers', () => {
-  it('keeps paginated static content on repeat pages and uses final continuation page numbers', () => {
+  it('paginates a table alongside a repeat group without copying it onto group pages', () => {
     const props = createProps()
     props.headerVisible = false
     props.minRowHeightMm = 10
@@ -208,18 +208,16 @@ describe('table pagination and headers', () => {
       },
       { items: [{}, {}, {}] },
     )
-    expect(result.document.pages[1].elements[0].props.rows).toBeDefined()
-    const tableNodes = result.document.pages.map((output) => output.elements[0])
-    expect(
-      [tableNodes[0], ...tableNodes.slice(2)].flatMap(
-        (node) => node.props.rows,
-      ),
-    ).toEqual(props.rows)
+    const tableNodes = result.document.pages.flatMap((output) => {
+      return output.elements.filter((node) => node.type === 'table')
+    })
+    expect(tableNodes.flatMap((node) => node.props.rows)).toEqual(props.rows)
     for (const output of result.document.pages) {
-      const node = output.elements[0]
-      expect(node.y + node.height).toBeLessThanOrEqual(
-        output.height - (output.margins?.bottom ?? 0) + 0.001,
-      )
+      for (const node of output.elements) {
+        expect(node.y + node.height).toBeLessThanOrEqual(
+          output.height - (output.margins?.bottom ?? 0) + 0.001,
+        )
+      }
     }
   })
 
@@ -352,7 +350,7 @@ describe('table pagination and headers', () => {
     expect(chunks?.[1].rows).toHaveLength(2)
     expect(() => {
       splitTableChunks(props, 1, 1)
-    }).toThrow()
+    }).not.toThrow()
   })
 
   it('keeps the last-page summary within physical bounds without losing data', () => {

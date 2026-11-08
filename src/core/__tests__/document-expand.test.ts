@@ -46,6 +46,7 @@ function createNodes(): ElementNode[] {
     createElement('text', {
       height: 5,
       props: { text: '{{ title }}' },
+      repeatOnEveryPage: true,
       y: 0,
     }),
     createElement('text', {
@@ -127,15 +128,18 @@ describe('document expansion', () => {
     expect(result.document.pages[1].elements[1].y).toBe(5)
   })
 
-  it('rejects repeat items that cannot fit instead of generating overflowing pages', () => {
+  it('renders oversized repeat items by overflowing instead of throwing', () => {
     const nodes = createNodes()
     nodes[1].height = 55
     const template = createTemplate(nodes, [{ positionMode: 'flow' }])
     template.pages[0].margins = { bottom: 10, left: 5, right: 5, top: 5 }
-    expect(() => expandDocument(template, { items: [{}] })).toThrow('正文区域')
+    expect(() => expandDocument(template, { items: [{}] })).not.toThrow()
     nodes[1].height = 20
     nodes[1].width = 100
-    expect(() => expandDocument(template, { items: [{}] })).toThrow('正文区域')
+    const result = expandDocument(template, { items: [{}] })
+    expect(result.document.pages[0].elements.some((node) => node.x === 5)).toBe(
+      true,
+    )
     expect(() => expandDocument(template, { items: [] })).not.toThrow()
   })
 
@@ -170,6 +174,39 @@ describe('document expansion', () => {
     expect(result.document.pages[0].guides).toEqual(template.pages[0].guides)
     expect(result.document.pages[1].guides).toEqual([])
     expect(JSON.stringify(template)).toBe(original)
+  })
+
+  it('keeps ordinary static elements on their own page only', () => {
+    const nodes = createNodes()
+    delete nodes[0].repeatOnEveryPage
+    const template = createTemplate(nodes, [{}])
+    const result = expandDocument(template, {
+      items: [{ name: 'A' }, { name: 'B' }, { name: 'C' }],
+      title: 'Header',
+    })
+
+    expect(
+      result.document.pages.map((page) =>
+        page.elements.map((node) => node.props.text),
+      ),
+    ).toEqual([['Header', 'A:0', 'B:1'], ['C:2']])
+  })
+
+  it('makes flowing continuations avoid every-page elements', () => {
+    const nodes = createNodes()
+    nodes[0].height = 8
+    const template = createTemplate(nodes, [{ positionMode: 'flow' }])
+    const result = expandDocument(template, {
+      items: [{ name: 'A' }, { name: 'B' }, { name: 'C' }],
+      title: 'Header',
+    })
+    const continuation = result.document.pages[1].elements
+
+    expect(continuation.map((node) => node.props.text)).toEqual([
+      'Header',
+      'C:2',
+    ])
+    expect(continuation[1].y).toBeGreaterThanOrEqual(8)
   })
 
   it('limits grid columns by page width and paginates complete rows', () => {

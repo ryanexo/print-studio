@@ -5,7 +5,6 @@
  */
 
 import { formatValue } from '@/core/data-context'
-import { DesignerException } from '@/core/errors'
 import { round } from '@/core/units'
 import { trans } from '@/locales/runtime'
 
@@ -579,13 +578,12 @@ export function splitTableChunks(
         })
         continue
       }
-      throw new DesignerException(trans('elements.tableElement.pageTooSmall'))
     }
+    // 页面高度不足时至少保证每页一行，允许溢出而不阻断渲染
+    const fitCapacity = Math.max(1, heightCapacity)
     let capacity = Math.max(
       0,
-      configuredRows > 0
-        ? Math.min(configuredRows, heightCapacity)
-        : heightCapacity,
+      configuredRows > 0 ? Math.min(configuredRows, fitCapacity) : fitCapacity,
     )
     if (
       summaryEnabled &&
@@ -610,18 +608,10 @@ export function splitTableChunks(
       start,
       capacity,
     )
-    if (chunk.heightMm > height + 0.001) {
-      throw new DesignerException(trans('elements.tableElement.pageTooSmall'))
-    }
     chunks.push(chunk)
     start = end
     if (start >= rows.length && !isLast) {
       const summaryChunk = buildChunk([], false, true, start, 0)
-      const summaryHeight =
-        getAvailableHeight?.(chunks.length) ?? continuationHeightMm
-      if (summaryChunk.heightMm > summaryHeight + 0.001) {
-        throw new DesignerException(trans('elements.tableElement.pageTooSmall'))
-      }
       chunks.push(summaryChunk)
     }
   } while (start < rows.length)
