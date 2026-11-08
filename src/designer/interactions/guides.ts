@@ -7,9 +7,10 @@ import type { DragSession } from '@/core/pointer-drag'
 import type { Guide, PageNode } from '@/core/types'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
-import { startPointerDrag } from '@/core/pointer-drag'
 import { clamp } from '@/core/units'
 import { getStageService } from '@/designer/services/stage-service'
+
+import { startStagePointerDrag } from './pointer-drag'
 
 export function beginGuideDrag(
   store: EditorStore,
@@ -31,7 +32,7 @@ export function beginGuideDrag(
   const isHorizontal = guide.orientation === 'horizontal'
   const pageExtent = isHorizontal ? page.height : page.width
 
-  startPointerDrag({
+  startStagePointerDrag(store, {
     onEnd() {
       const moved = store.guide.get(page.id, guide.id)
       if (moved && (moved.position < 0 || moved.position > pageExtent)) {
@@ -50,7 +51,7 @@ export function beginGuideDrag(
       const current = getStageService(store).contentMmFromClient(
         session.event.clientX,
         session.event.clientY,
-        zoom,
+        store.view.zoom,
       )
       let position = isHorizontal
         ? current.y - layoutOffset.y

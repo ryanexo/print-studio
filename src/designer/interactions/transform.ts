@@ -8,12 +8,12 @@ import type { PageNode } from '@/core/types'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { normalizeDegrees } from '@/core/geometry'
-import { startPointerDrag } from '@/core/pointer-drag'
 import { round } from '@/core/units'
 import { getEditorElements } from '@/designer/services/editor-resources'
 import { getStageService } from '@/designer/services/stage-service'
 
 import { createGeometryUpdater } from './geometry-update'
+import { startStagePointerDrag } from './pointer-drag'
 import { createResizeStrategy } from './resize-strategies'
 import { snapThresholdMm } from './snap'
 
@@ -73,7 +73,9 @@ export function beginResizeDrag(
       snapGrid: store.view.settings.snapToGrid,
       snapGuides: store.view.settings.snapToGuides,
       snapMargins: store.view.settings.snapToMargins,
-      threshold: snapThresholdMm(zoom),
+      get threshold() {
+        return snapThresholdMm(store.view.zoom)
+      },
     },
   })
   if (!resize) {
@@ -81,7 +83,7 @@ export function beginResizeDrag(
   }
   const updateGeometry = createGeometryUpdater(store, page)
 
-  startPointerDrag({
+  startStagePointerDrag(store, {
     onEnd(_session, moved) {
       store.view.setSnapLines({ h: [], pageId: '', v: [] })
       if (moved) {
@@ -89,7 +91,12 @@ export function beginResizeDrag(
       }
     },
     onMove(session) {
-      const mouse = pagePointFromEvent(session, store, layoutOffset, zoom)
+      const mouse = pagePointFromEvent(
+        session,
+        store,
+        layoutOffset,
+        store.view.zoom,
+      )
       const result = resize(mouse, session.startPoint)
       const corrections = updateGeometry(result.patches)
       const corrected = corrections.some((entry) =>
@@ -153,14 +160,19 @@ export function beginRotateDrag(
   const startRotation = node.rotation
   const updateGeometry = createGeometryUpdater(store, page)
 
-  startPointerDrag({
+  startStagePointerDrag(store, {
     onEnd(_session, moved) {
       if (moved) {
         store.history.commit()
       }
     },
     onMove(session) {
-      const mouse = pagePointFromEvent(session, store, layoutOffset, zoom)
+      const mouse = pagePointFromEvent(
+        session,
+        store,
+        layoutOffset,
+        store.view.zoom,
+      )
       const angle = Math.atan2(mouse.y - center.y, mouse.x - center.x)
       let degrees = startRotation + ((angle - startAngle) * 180) / Math.PI
       if (event.shiftKey) {

@@ -20,12 +20,49 @@ import {
   constrainPointToAngle,
   pointsNodePatch,
 } from '@/core/geometry'
-import { startPointerDrag } from '@/core/pointer-drag'
 import { clamp, round } from '@/core/units'
 import { getEditorElements } from '@/designer/services/editor-resources'
 import { getStageService } from '@/designer/services/stage-service'
 
-import { snapThresholdMm } from './snap'
+import { startStagePointerDrag } from './pointer-drag'
+import { computePointSnap, snapThresholdMm } from './snap'
+
+function createCreationSnap(store: EditorStore, page: PageNode) {
+  const excludeIds = new Set<string>()
+
+  function snapPoint(point: Point) {
+    return computePointSnap(point, page, excludeIds, {
+      gridSize: store.view.settings.gridSize,
+      snapElements: store.view.settings.snapToElements,
+      snapGrid: store.view.settings.snapToGrid,
+      snapGuides: store.view.settings.snapToGuides,
+      snapMargins: store.view.settings.snapToMargins,
+      threshold: snapThresholdMm(store.view.zoom),
+    })
+  }
+
+  function snapEnd(point: Point): Point {
+    const snapped = snapPoint(point)
+    const end = {
+      x: clamp(snapped.x, 0, page.width),
+      y: clamp(snapped.y, 0, page.height),
+    }
+
+    store.view.setSnapLines({
+      h: end.y === snapped.y ? snapped.hLines : [],
+      pageId: page.id,
+      v: end.x === snapped.x ? snapped.vLines : [],
+    })
+
+    return end
+  }
+
+  function clearSnapLines(): void {
+    store.view.setSnapLines({ h: [], pageId: '', v: [] })
+  }
+
+  return { clearSnapLines, snapEnd, snapPoint }
+}
 
 export function beginCreateDrag(
   store: EditorStore,
@@ -50,9 +87,19 @@ export function beginCreateDrag(
     event.clientY,
     zoom,
   )
-  const startX = clamp(start.x - layoutOffset.x, 0, page.width)
-  const startY = clamp(start.y - layoutOffset.y, 0, page.height)
+  const { clearSnapLines, snapEnd, snapPoint } = createCreationSnap(store, page)
+  const snappedStart = snapPoint({
+    x: clamp(start.x - layoutOffset.x, 0, page.width),
+    y: clamp(start.y - layoutOffset.y, 0, page.height),
+  })
+  const startX = clamp(snappedStart.x, 0, page.width)
+  const startY = clamp(snappedStart.y, 0, page.height)
   const startPoint: Point = { x: startX, y: startY }
+
+  function cancelCreation(): void {
+    clearSnapLines()
+    store.element.cancelDraft()
+  }
 
   // ---- 点驱动元素：两点式创建 ----
   const pointCapability = definition.pointBased
@@ -67,8 +114,10 @@ export function beginCreateDrag(
       }
     }
 
-    startPointerDrag({
+    startStagePointerDrag(store, {
+      onCancel: cancelCreation,
       onEnd(_session, moved) {
+        clearSnapLines()
         if (!moved) {
           if (!store.view.settings.clickToCreate) {
             return
@@ -84,18 +133,28 @@ export function beginCreateDrag(
         const current = getStageService(store).contentMmFromClient(
           session.event.clientX,
           session.event.clientY,
-          zoom,
+          store.view.zoom,
         )
         let end: Point = {
           x: clamp(current.x - layoutOffset.x, 0, page.width),
           y: clamp(current.y - layoutOffset.y, 0, page.height),
         }
-        if (event.shiftKey) {
+        end = snapEnd(end)
+        if (session.event.shiftKey) {
           end = constrainPointToAngle(startPoint, end, 45)
         } else {
           // 无 Shift 时按容差吸附水平 / 竖直意图，保证横向拖动生成与单击创建一致的水平线
-          end = alignPointToAxis(startPoint, end, snapThresholdMm(zoom))
+          end = alignPointToAxis(
+            startPoint,
+            end,
+            snapThresholdMm(store.view.zoom),
+          )
         }
+        store.view.setSnapLines({
+          h: store.view.snapLines.h.filter((position) => position === end.y),
+          pageId: page.id,
+          v: store.view.snapLines.v.filter((position) => position === end.x),
+        })
         applyPointDraft(pointCapability.createPoints(startPoint, end))
       },
       pointerId: event.pointerId,
@@ -129,8 +188,10 @@ export function beginCreateDrag(
     })
   }
 
-  startPointerDrag({
+  startStagePointerDrag(store, {
+    onCancel: cancelCreation,
     onEnd(_session, moved) {
+      clearSnapLines()
       if (!moved) {
         if (!store.view.settings.clickToCreate) {
           return
@@ -160,15 +221,17 @@ export function beginCreateDrag(
       const current = getStageService(store).contentMmFromClient(
         session.event.clientX,
         session.event.clientY,
-        zoom,
+        store.view.zoom,
       )
-      const cx = clamp(current.x - layoutOffset.x, 0, page.width)
-      const cy = clamp(current.y - layoutOffset.y, 0, page.height)
+      const end = snapEnd({
+        x: clamp(current.x - layoutOffset.x, 0, page.width),
+        y: clamp(current.y - layoutOffset.y, 0, page.height),
+      })
       applyDraft(
-        Math.min(startX, cx),
-        Math.min(startY, cy),
-        Math.abs(cx - startX),
-        Math.abs(cy - startY),
+        Math.min(startX, end.x),
+        Math.min(startY, end.y),
+        Math.abs(end.x - startX),
+        Math.abs(end.y - startY),
       )
     },
     pointerId: event.pointerId,
