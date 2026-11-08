@@ -6,6 +6,7 @@ import type { MenuItemAction } from '@/designer/commands/menu-types'
 import { PopupContainerKey } from '@/components/popup-layer/container'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useZIndex } from '@/composables/use-z-index'
+import { shouldKeepMenuOpen } from '@/designer/commands/menu-interaction'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -54,6 +55,10 @@ function onItemClick(item: MenuItemAction): void {
 }
 
 function onGlobalPointerDown(event: PointerEvent): void {
+  if (shouldKeepMenuOpen(event)) {
+    return
+  }
+
   // 菜单内部的按下不关闭菜单。此监听是 capture 阶段，先于菜单的 @pointerdown.stop
   // 执行，若不过滤，菜单项会在随后的 click 派发前随 v-if 一起被移除，点击永远无效
   const menu = menuRef.value
@@ -79,6 +84,7 @@ onBeforeUnmount(() => {
     <div
       v-if="store.ui.contextMenu.open"
       ref="menuRef"
+      data-context-menu
       class="fixed min-w-[180px] rounded-[3px] border border-edge bg-panel-2 py-1 shadow-2xl"
       :style="{ left: `${position.x}px`, top: `${position.y}px`, zIndex }"
       @pointerdown.stop
@@ -91,6 +97,7 @@ onBeforeUnmount(() => {
         <div v-if="item.type === 'divider'" class="my-1 h-px bg-edge"></div>
         <button
           v-else
+          :data-command="item.commandId"
           class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px]"
           :class="menuItemClass(item)"
           :disabled="item.disabled"

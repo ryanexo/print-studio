@@ -105,6 +105,7 @@ function lineStyle(guide: Guide): Record<string, string> {
     <div
       v-for="guide in page.guides"
       :key="guide.id"
+      :data-guide-id="guide.id"
       class="pointer-events-auto absolute"
       :class="
         store.view.settings.guidesLocked

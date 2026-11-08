@@ -2,6 +2,9 @@ import { trans } from '@/locales/runtime'
 
 import type { DesignerPlugin } from './types'
 
+import { builtinTutorials } from '../tutorials/builtins'
+import { buildTutorialOperations } from '../tutorials/screenplay'
+
 export const tutorialsPlugin: DesignerPlugin = {
   name: 'builtin:tutorials',
   setup(ctx) {
@@ -10,11 +13,31 @@ export const tutorialsPlugin: DesignerPlugin = {
         id: 'tutorial.start',
         run: (_ctx, id) => {
           if (typeof id === 'string') {
-            ctx.store().tutorial.start(id)
+            const course = builtinTutorials.find((entry) => entry.id === id)
+            if (course) {
+              ctx
+                .store()
+                .tutorial.start(id, () =>
+                  buildTutorialOperations(course, ctx.elements.get('text')),
+                )
+            }
           }
         },
         get title() {
           return trans('designer.tutorial.start')
+        },
+      },
+      {
+        id: 'tutorial.activateEvenPage',
+        run: () => {
+          const store = ctx.store()
+          const page = store.template.editingTemplate?.evenPage
+          if (page) {
+            store.scope.activate(page.id)
+          }
+        },
+        get title() {
+          return trans('designer.tutorialPlayback.switchPageTitle')
         },
       },
       {

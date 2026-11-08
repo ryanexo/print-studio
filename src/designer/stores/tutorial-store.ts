@@ -1,8 +1,8 @@
 import { cloneDeep } from 'es-toolkit'
 import { defineStore } from 'pinia'
-import { computed, onScopeDispose, ref } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 
-import type { TutorialEditor } from '../tutorials/types'
+import type { TutorialEditor, TutorialScript } from '../tutorials/types'
 import type { createUiStore } from './ui-store'
 import type { createViewStore } from './view-store'
 
@@ -27,6 +27,15 @@ export function createTutorialStore(
     const phase = ref<'finish' | 'idle' | 'list' | 'running'>('idle')
     const courseId = ref<null | string>(null)
     const current = ref(0)
+    const scriptSource = shallowRef<TutorialScript>([])
+    const operations = computed(() => {
+      const script = scriptSource.value
+      return typeof script === 'function' ? script() : script
+    })
+    const playing = ref(false)
+    const executing = ref(false)
+    const interval = ref(1200)
+    const operation = computed(() => operations.value[current.value])
     const previousSettings = ref<null | typeof deps.view.settings>(null)
     const course = computed(() =>
       builtinTutorials.find((item) => item.id === courseId.value),
@@ -45,7 +54,7 @@ export function createTutorialStore(
       }
     }
 
-    function start(id: string): void {
+    function start(id: string, script: TutorialScript = []): void {
       const selected = builtinTutorials.find((item) => item.id === id)
       if (!selected || phase.value !== 'list') {
         return
@@ -58,6 +67,9 @@ export function createTutorialStore(
       previousSettings.value = cloneDeep(deps.view.settings)
       courseId.value = id
       current.value = 0
+      scriptSource.value = script
+      playing.value = false
+      executing.value = false
       phase.value = 'running'
       deps.document.rename(tutorialCourseLabel(id, 'title'))
       deps.ui.closeDialog()
@@ -70,6 +82,14 @@ export function createTutorialStore(
       }
 
       const nextIndex = current.value + 1
+      if (operations.value.length > 0) {
+        if (nextIndex >= operations.value.length) {
+          requestFinish()
+        } else {
+          current.value = nextIndex
+        }
+        return
+      }
       const step = tutorialSteps[nextIndex]
       if (!step) {
         requestFinish()
@@ -82,6 +102,7 @@ export function createTutorialStore(
 
     function requestFinish(): void {
       if (phase.value === 'running') {
+        playing.value = false
         deps.ui.closeDialog()
         phase.value = 'finish'
       }
@@ -98,8 +119,23 @@ export function createTutorialStore(
         deps.view.updateSettings(previousSettings.value)
       }
       previousSettings.value = null
+      playing.value = false
+      executing.value = false
+      scriptSource.value = []
       courseId.value = null
       phase.value = 'idle'
+    }
+
+    function setPlaying(value: boolean): void {
+      playing.value = value && phase.value === 'running'
+    }
+
+    function setExecuting(value: boolean): void {
+      executing.value = value
+    }
+
+    function setInterval(value: number): void {
+      interval.value = Math.max(200, value)
     }
 
     onScopeDispose(() => finish(false))
@@ -109,11 +145,19 @@ export function createTutorialStore(
       course,
       courseId,
       current,
+      executing,
       finish,
+      interval,
       next,
       open,
+      operation,
+      operations,
       phase,
+      playing,
       requestFinish,
+      setExecuting,
+      setInterval,
+      setPlaying,
       start,
     }
   })()

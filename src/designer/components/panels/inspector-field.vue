@@ -234,6 +234,7 @@ watch(
 <template>
   <designer-field
     v-if="fieldVisible"
+    :data-inspector-key="field.key"
     :label="field.label"
     :help="feedback?.help ?? field.help"
     :stacked="stacked"
