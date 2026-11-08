@@ -20,12 +20,12 @@ import { createBrowserOutput } from './browser-output'
 import { createDocumentOutput } from './document-output'
 import { createRegistries } from './registries'
 
-export interface PrintStudioOptions
+export interface PrintRendererOptions
   extends RegistryOptions, RuntimeConfigOptions {
   errors?: ErrorRuntime
 }
 
-export function createPrintStudio(options: PrintStudioOptions = {}) {
+export function createPrintRenderer(options: PrintRendererOptions = {}) {
   const config = createRuntimeConfig(options)
   const errors = options.errors ?? createErrorRuntime()
   const registries = createRegistries(options)
@@ -38,7 +38,7 @@ export function createPrintStudio(options: PrintStudioOptions = {}) {
   let disposed = false
   const output = createDocumentOutput(runtime, browser, () => {
     if (disposed) {
-      throw new Error('Print studio has been disposed')
+      throw new Error('Print renderer has been disposed')
     }
   })
 
@@ -47,7 +47,7 @@ export function createPrintStudio(options: PrintStudioOptions = {}) {
     operation: () => Promise<Result>,
   ): Promise<Result> {
     if (disposed) {
-      throw new Error('Print studio has been disposed')
+      throw new Error('Print renderer has been disposed')
     }
     try {
       return await operation()
@@ -121,4 +121,4 @@ export function createPrintStudio(options: PrintStudioOptions = {}) {
   return { dispose, errors, ...registries, preview, print, toHTML, toPDF }
 }
 
-export type PrintStudio = ReturnType<typeof createPrintStudio>
+export type PrintRenderer = ReturnType<typeof createPrintRenderer>

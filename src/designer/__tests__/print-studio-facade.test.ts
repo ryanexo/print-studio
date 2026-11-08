@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
+import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick } from 'vue'
+import { defineComponent, effectScope, h, nextTick, provide } from 'vue'
 
 import { createEditorContext } from '../context/editor-context'
+import { EditorContextKey } from '../context/editor-runtime'
 import { getStudioContext } from '../facade/bindings'
+import { createStudioFacade } from '../facade/print-studio'
 import { usePrintStudio } from '../facade/use-print-studio'
 
 const studios: ReturnType<typeof usePrintStudio>[] = []
@@ -22,6 +25,57 @@ afterEach(() => {
 })
 
 describe('design studio facade', () => {
+  it('wraps an existing context without taking ownership', () => {
+    const context = createEditorContext()
+    const disposeContext = vi.spyOn(context, 'dispose')
+    const studio = createStudioFacade(context)
+    studios.push(studio)
+    try {
+      studio.document.rename('Shared context')
+      expect(context.store().document.data.name).toBe('Shared context')
+      studio.dispose()
+      studio.dispose()
+      expect(disposeContext).not.toHaveBeenCalled()
+      expect(() => studio.document.data).toThrow('disposed')
+      expect(() => context.store()).not.toThrow()
+    } finally {
+      context.dispose?.()
+    }
+  })
+
+  it('uses the injected context and only releases its facade on unmount', () => {
+    const context = createEditorContext()
+    const disposeContext = vi.spyOn(context, 'dispose')
+    let studio: ReturnType<typeof usePrintStudio> | undefined
+    const Child = defineComponent({
+      setup() {
+        studio = usePrintStudio()
+        return () => h('div')
+      },
+    })
+    const Parent = defineComponent({
+      setup() {
+        provide(EditorContextKey, context)
+        return () => h(Child)
+      },
+    })
+    const wrapper = mount(Parent)
+    try {
+      expect(studio).toBeDefined()
+      studio?.document.rename('Injected context')
+      expect(context.store().document.data.name).toBe('Injected context')
+      wrapper.unmount()
+      expect(() => studio?.document.data).toThrow('disposed')
+      expect(disposeContext).not.toHaveBeenCalled()
+      expect(() => context.store()).not.toThrow()
+    } finally {
+      if (wrapper.exists()) {
+        wrapper.unmount()
+      }
+      context.dispose?.()
+    }
+  })
+
   it('supports the requested object API and id references without leaking state', () => {
     const ps = createStudio()
     const page = ps.page.create({ id: 'default' })
@@ -155,7 +209,15 @@ describe('design studio facade', () => {
     context.dispose?.()
     const scope = effectScope()
     const scoped = scope.run(() => createStudio())
+    if (!scoped) {
+      throw new Error('Missing scoped studio')
+    }
+    const ownedContext = getStudioContext(scoped)
+    const disposeOwnedContext = vi.spyOn(ownedContext, 'dispose')
     scope.stop()
-    expect(() => scoped?.document.data).toThrow('disposed')
+    expect(() => scoped.document.data).toThrow('disposed')
+    expect(() => ownedContext.store()).toThrow('disposed')
+    scoped.dispose()
+    expect(disposeOwnedContext).toHaveBeenCalledOnce()
   })
 })
