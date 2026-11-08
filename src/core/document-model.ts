@@ -936,6 +936,7 @@ function deserializeElement(
       ...base.props,
       ...(source.props && typeof source.props === 'object' ? source.props : {}),
     },
+    repeatOnEveryPage: source.repeatOnEveryPage === true ? true : undefined,
     rotation: toFinite(source.rotation, 0),
     type: raw.type,
     visible: source.visible !== false,

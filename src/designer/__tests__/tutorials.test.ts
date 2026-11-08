@@ -57,6 +57,9 @@ describe('task tutorials', () => {
     const ctx = createEditorRuntime()
     ctx.plugins.use(tutorialsPlugin)
     const root = document.createElement('div')
+    const rootBounds = vi
+      .spyOn(root, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(40, 30, 800, 600))
     root.innerHTML =
       '<div class="base-dialog-host" data-dialog-active="true"><button></button></div>'
     document.body.append(root)
@@ -94,7 +97,9 @@ describe('task tutorials', () => {
     try {
       await vi.advanceTimersByTimeAsync(20)
       expect(playback?.target.value).toBe(button)
-      expect(playback?.ringStyle.value.left).toBe('120px')
+      expect(playback?.ringStyle.value.left).toBe('80px')
+      expect(playback?.ringStyle.value.top).toBe('50px')
+      expect(playback?.container.value).toEqual({ height: 600, width: 800 })
 
       bounds.mockReturnValue(new DOMRect())
       await vi.advanceTimersByTimeAsync(20)
@@ -117,6 +122,7 @@ describe('task tutorials', () => {
       wrapper.unmount()
       visible.mockRestore()
       bounds.mockRestore()
+      rootBounds.mockRestore()
       root.remove()
       ctx.dispose?.()
     }

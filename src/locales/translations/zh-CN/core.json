@@ -3,8 +3,7 @@
     "invalidMembers": "跟随区块必须引用同一页面上的有效元素。",
     "memberConflict": "元素不能同时属于循环区块或多个跟随区块。",
     "invalidTarget": "跟随目标不存在、跨页面或属于其他区块，请重新选择目标。",
-    "cycle": "跟随关系不能形成循环。",
-    "tooLarge": "跟随内容「{name}」无法在正文区域内完整排布，请调整尺寸、位置或页边距。"
+    "cycle": "跟随关系不能形成循环。"
   },
   "dataContext": {
     "unknownFormatter": "不支持格式「{formatterName}」，字段「{bindingPath}」已按原值输出。",
@@ -23,8 +22,7 @@
   },
   "pageLayout": {
     "invalidMargins": "页边距必须为大于或等于 0 的有限数值。",
-    "emptyContent": "页边距必须为页面保留正数宽度和高度的正文区域。",
-    "repeatTooLarge": "循环区块「{groupName}」无法在正文区域内完成排布，请调整区块位置、尺寸、续页位置或页边距。"
+    "emptyContent": "页边距必须为页面保留正数宽度和高度的正文区域。"
   },
   "documentModel": {
     "defaultPageName": "页面",

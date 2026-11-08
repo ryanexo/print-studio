@@ -192,14 +192,24 @@ describe('follow blocks', () => {
     ).toBeCloseTo(fragment.y + fragment.height + 2)
   })
 
-  it('rejects cycles and oversized blocks', () => {
-    const { block, document, footer } = fixture()
+  it('rejects cycles', () => {
+    const { block, document } = fixture()
     block.target = { id: block.id, kind: 'followBlock' }
     expect(getFollowBlockIssue(document, block)).toBe('cycle')
     expect(() => expandDocument(document, {})).toThrow()
+  })
+
+  it('renders oversized or wider-than-body follow blocks without throwing', () => {
+    const { block, document, footer } = fixture()
     block.target = { id: 'repeat', kind: 'repeatGroup' }
     footer.height = 120
-    expect(() => expandDocument(document, { items: [] })).toThrow('正文区域')
+    footer.x = 0
+    footer.width = 500
+    const output = expandDocument(document, { items: [] }).document
+    const placed = output.pages
+      .flatMap((page) => page.elements)
+      .find((node) => node.id === footer.id)
+    expect(placed).toMatchObject({ width: 500, x: 0 })
   })
 
   it.each(['disabled', 'empty'] as const)(

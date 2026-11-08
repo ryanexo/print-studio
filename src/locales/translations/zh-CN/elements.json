@@ -107,7 +107,6 @@
     "mergeFieldsOption": "字段组合",
     "mergeAddLabel": "添加合并规则",
     "mergeRemoveLabel": "删除合并规则",
-    "pageTooSmall": "页面可用高度不足以容纳表头、数据行或汇总行，请调整表格位置、行高或页面尺寸",
     "columnsLabel": "列与表头",
     "columnsBindingHint": "绑定数组后，表格按打印数据生成，各列从绑定字段取值。",
     "rowsLabel": "默认数据",

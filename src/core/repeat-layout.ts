@@ -1,10 +1,7 @@
-import { trans } from '@/locales/runtime'
-
 import type { Rect } from './geometry'
 import type { PageLayout } from './page-layout'
 import type { RepeatGroup } from './types'
 
-import { DesignerException } from './errors'
 import { getPageContentRect } from './page-layout'
 
 export interface RepeatLayoutCursor {
@@ -70,7 +67,8 @@ export function* layoutRepeatItems(
     let offsetY = baseOffsetY + row * stepY
     if (
       bounds.y + offsetY + bounds.height >
-      contentRect.y + contentRect.height + 0.000001
+        contentRect.y + contentRect.height + 0.000001 &&
+      (index > 0 || bounds.y + offsetY > contentRect.y + 0.000001)
     ) {
       draftIndex += 1
       layout = getPage(draftIndex)
@@ -84,15 +82,6 @@ export function* layoutRepeatItems(
       offsetY = baseOffsetY
     }
 
-    if (
-      bounds.width > contentRect.width ||
-      bounds.x + bounds.width > contentRect.x + contentRect.width + 0.000001 ||
-      bounds.y + offsetY + bounds.height >
-        contentRect.y + contentRect.height + 0.000001
-    ) {
-      throwRepeatLayoutError(group)
-    }
-
     yield {
       bottomY: bounds.y + offsetY + bounds.height,
       draftIndex,
@@ -102,11 +91,4 @@ export function* layoutRepeatItems(
 
     column += 1
   }
-}
-
-function throwRepeatLayoutError(group: RepeatGroup): never {
-  throw new DesignerException(
-    trans('core.pageLayout.repeatTooLarge', { groupName: group.name }),
-    { code: 'repeat.content-too-small' },
-  )
 }
