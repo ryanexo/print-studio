@@ -39,6 +39,59 @@ afterEach(() => {
 })
 
 describe('file menu and layer renaming regressions', () => {
+  it('closes menus on blank menu bar areas and outside clicks even when propagation is stopped', async () => {
+    const action = vi.fn()
+    const wrapper = mount(MenuBar, {
+      attachTo: document.body,
+      global: { provide: { [ZIndexKey]: ctx.zIndex } },
+      props: {
+        menus: [
+          {
+            items: [{ action, label: 'Action', type: 'item' }],
+            label: 'First',
+          },
+          { items: [], label: 'Second' },
+        ],
+      },
+    })
+    disposers.push(() => wrapper.unmount())
+    const trigger = wrapper.get('button')
+    const secondTrigger = wrapper.findAll('button')[1]
+    await trigger.trigger('click')
+    expect(wrapper.find('.fixed').exists()).toBe(true)
+    await wrapper.get('.fixed').trigger('click')
+    expect(wrapper.find('.fixed').exists()).toBe(true)
+    await trigger.trigger('click')
+    expect(wrapper.find('.fixed').exists()).toBe(false)
+
+    for (const target of [
+      wrapper.element,
+      ...wrapper.findAll('span').map((span) => span.element),
+      document.body,
+    ]) {
+      await trigger.trigger('click')
+      target.addEventListener(
+        'click',
+        (event: Event) => event.stopPropagation(),
+        {
+          once: true,
+        },
+      )
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await nextTick()
+      expect(wrapper.find('.fixed').exists()).toBe(false)
+    }
+
+    await trigger.trigger('click')
+    await wrapper.get('.fixed button').trigger('click')
+    expect(action).toHaveBeenCalledOnce()
+    expect(wrapper.find('.fixed').exists()).toBe(false)
+    await trigger.trigger('click')
+    await secondTrigger.trigger('mouseenter')
+    expect(wrapper.find('.fixed').exists()).toBe(true)
+    expect(wrapper.find('.fixed button').exists()).toBe(false)
+  })
+
   it('provides registered icons for all builtin menu entries', () => {
     const commands = ctx.commands.list().filter((command) => {
       return (
