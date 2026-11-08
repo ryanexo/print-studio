@@ -1,7 +1,7 @@
 {
   "followBlock": {
     "defaultName": "跟随区块",
-    "createTitle": "为选中元素新建跟随",
+    "createTitle": "新建跟随",
     "settingsTitle": "编辑跟随关系",
     "removeTitle": "解除跟随",
     "nameLabel": "名称",
@@ -139,7 +139,9 @@
     "gridLabel": "网格",
     "distanceUnit": "mm",
     "panHint": "拖动以平移画布；按住 Ctrl 并滚动滚轮以缩放；按 Ctrl + 0 适应窗口。",
-    "drawingHint": "拖动绘制{toolName}，或单击添加默认尺寸的元素。按 Esc 取消。",
+    "drawingHint": "拖动绘制{toolName}。按 Esc 取消。",
+    "continuousPlacementLabel": "连续放置",
+    "continuousPlacementHint": "单击连续放置默认尺寸的{toolName}，也可拖动绘制。按 Esc 退出。",
     "undoTitle": "撤销（Ctrl+Z）",
     "redoTitle": "重做（Ctrl+Shift+Z）"
   },

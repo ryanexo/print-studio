@@ -25,6 +25,7 @@ const snapToMargins = settingModel('snapToMargins')
 const snapToElements = settingModel('snapToElements')
 const guidesLocked = settingModel('guidesLocked')
 const previewWithData = settingModel('previewWithData')
+const clickToCreate = settingModel('clickToCreate')
 const gridValues = computed<SFormValues>({
   get() {
     return { gridSize: store.view.settings.gridSize }
@@ -186,11 +187,18 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
 
       <template v-else-if="activeTool?.kind === 'element'">
         <icon :name="activeTool.icon" class="h-4 w-4 shrink-0 text-accent" />
+        <check-toggle
+          v-model="clickToCreate"
+          :label="trans('designer.optionsBar.continuousPlacementLabel')"
+        />
         <span class="text-[11px] text-ink-dim">
           {{
-            trans('designer.optionsBar.drawingHint', {
-              toolName: activeTool?.label ?? '',
-            })
+            trans(
+              clickToCreate
+                ? 'designer.optionsBar.continuousPlacementHint'
+                : 'designer.optionsBar.drawingHint',
+              { toolName: activeTool?.label ?? '' },
+            )
           }}
         </span>
       </template>
