@@ -137,6 +137,7 @@ function closeTransient(): void {
 }
 .panel-dock__floating {
   position: absolute;
+  isolation: isolate;
   pointer-events: auto;
 }
 .panel-dock__floating--dragging {

@@ -35,6 +35,32 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
     await frame.locator('.tutorial-guide__course').first().click()
     await expect(frame.locator('.tutorial-guide__transport')).toBeVisible()
     await expect(frame.locator('.t-guide__popup')).toBeVisible()
+    const tutorialPopup = frame.locator('.tutorial-guide__popup')
+    await expect(tutorialPopup.locator('.t-guide__title')).toHaveCSS(
+      'font-size',
+      '13px',
+    )
+    await expect(tutorialPopup.locator('.tutorial-guide__body')).toHaveCSS(
+      'font-size',
+      '13px',
+    )
+    await expect(tutorialPopup.locator('.t-guide__next')).toHaveCSS(
+      'font-size',
+      '13px',
+    )
+    await expect(tutorialPopup.locator('.t-guide__next')).toHaveCSS(
+      'height',
+      '32px',
+    )
+    await expect(tutorialPopup.locator('.t-guide__skip')).toHaveCSS(
+      'height',
+      '32px',
+    )
+    await page.screenshot({
+      animations: 'disabled',
+      fullPage: true,
+      path: `test-results/designer-frame-tutorial-${mode}.png`,
+    })
     await expect(
       frame.locator('.tutorial-guide__transport button').first(),
     ).not.toHaveCSS('background-color', 'rgb(255, 0, 0)')
