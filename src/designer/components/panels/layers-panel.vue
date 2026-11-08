@@ -167,6 +167,10 @@ function commitRename(): void {
   renamingId.value = null
 }
 
+function onRenameClick(context: { e: MouseEvent }): void {
+  context.e.stopPropagation()
+}
+
 /* ---------------- 拖拽排序 ---------------- */
 
 function onDragStart(node: ElementNode): void {
@@ -393,7 +397,7 @@ watch(
           v-model="renameText"
           class="min-w-0 flex-1"
           @blur="commitRename"
-          @click.stop
+          @click="onRenameClick"
         />
         <span
           v-else

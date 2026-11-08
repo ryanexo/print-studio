@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { nextTick } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { h, nextTick } from 'vue'
 
+import { ErrorBoundary } from '@/components/error-fallback'
 import { ZIndexKey } from '@/composables/use-z-index'
 
 import { installBuiltinCommands } from '../commands/builtins'
@@ -32,6 +33,7 @@ afterEach(() => {
   }
   disposePinia(pinia)
   document.body.replaceChildren()
+  vi.restoreAllMocks()
 })
 
 describe('file menu and layer renaming regressions', () => {
@@ -108,12 +110,20 @@ describe('file menu and layer renaming regressions', () => {
       if (!node) {
         throw new Error('Missing text element')
       }
+      const originalName = node.name
       store.selection.set([node.id])
-      const wrapper = mount(LayersPanel, {
+      store.history.reset()
+      const capture = vi.spyOn(ctx.errors, 'capture')
+      const wrapper = mount(ErrorBoundary, {
         attachTo: document.body,
         global: {
           provide: { [ZIndexKey]: ctx.zIndex },
           stubs: { Icon: true },
+        },
+        props: { runtime: ctx.errors },
+        slots: {
+          default: () => h(LayersPanel),
+          fallback: () => h('div', 'Panel failed'),
         },
       })
       disposers.push(() => wrapper.unmount())
@@ -127,7 +137,15 @@ describe('file menu and layer renaming regressions', () => {
 
       const input = wrapper.get('input[type="text"]')
       expect(document.activeElement).toBe(input.element)
+      const select = vi.spyOn(store.selection, 'set')
+      await input.trigger('click')
       await input.setValue('Renamed layer')
+      await input.trigger('click', { ctrlKey: true })
+      await flushPromises()
+      expect(capture).not.toHaveBeenCalled()
+      expect(select).not.toHaveBeenCalled()
+      expect(store.selection.renamingId).toBe(node.id)
+      expect(store.history.canUndo).toBe(false)
       const outsideButton = document.createElement('button')
       document.body.append(outsideButton)
       outsideButton.focus()
@@ -136,6 +154,9 @@ describe('file menu and layer renaming regressions', () => {
       expect(node.name).toBe('Renamed layer')
       expect(store.selection.renamingId).toBeNull()
       expect(wrapper.find('input[type="text"]').exists()).toBe(false)
+      expect(capture).not.toHaveBeenCalled()
+      store.history.undo()
+      expect(store.element.get(node.id)?.name).toBe(originalName)
     },
   )
 })
