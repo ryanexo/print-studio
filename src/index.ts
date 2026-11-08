@@ -5,6 +5,11 @@ export type {
   ErrorRuntime,
 } from './components/error-fallback/core'
 export type {
+  FontRequest,
+  PrintFont,
+  RenderResources,
+} from './core/render/fonts'
+export type {
   DataSource,
   DataSourceField,
   ElementNode,

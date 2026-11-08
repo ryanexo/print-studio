@@ -1,6 +1,8 @@
 import { DesignerException } from '@/core/errors'
 import { trans } from '@/locales/runtime'
 
+import { copyLoadedFonts } from './fonts'
+
 export interface FrameResourceProgress {
   loaded: number
   total: number
@@ -66,6 +68,7 @@ export function loadFrameHtml(
       }
       checking = true
       try {
+        copyLoadedFonts(document)
         reportProgress()
         await Promise.all(
           Array.from(document.images).map(async (image) => {
@@ -82,7 +85,20 @@ export function loadFrameHtml(
             }
           }),
         )
-        await document.fonts?.ready
+        if (document.fonts) {
+          document.body.getBoundingClientRect()
+          await document.fonts.ready
+          document.fonts.forEach?.((font) => {
+            if (font.status === 'error') {
+              throw new DesignerException(
+                trans('core.font.loadFailed', { font: font.family }),
+                {
+                  code: 'render.font-load-failed',
+                },
+              )
+            }
+          })
+        }
         finish()
       } catch (error) {
         finish(error)

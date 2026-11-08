@@ -17,7 +17,8 @@ import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
 import { rotatedAabb } from '@/core/geometry'
 import { resolvePageBackground } from '@/core/render/color'
-import { styleToString } from '@/core/render/html'
+import { escapeHtml, styleToString } from '@/core/render/html'
+import { imageToDataUrl, loadImageElement } from '@/core/render/image'
 import { loadJspdf } from '@/core/render/jspdf-loader'
 import {
   CSS_PX_PER_MM,
@@ -29,8 +30,32 @@ import { trans } from '@/locales/runtime'
 import type { DocumentParser } from '../types'
 
 export interface PdfParseOptions {
+  fontCss?: string
   /** 光栅化密度（每毫米像素），默认 300dpi */
   rasterPxPerMm?: number
+  signal?: AbortSignal
+}
+
+async function embedHtmlImages(
+  html: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const fragment = new DOMParser().parseFromString(
+    `<div xmlns="http://www.w3.org/1999/xhtml">${html}</div>`,
+    'application/xhtml+xml',
+  )
+  for (const image of Array.from(fragment.querySelectorAll('img'))) {
+    const source = image.getAttribute('src') ?? ''
+    const embedded = await imageToDataUrl(source, signal)
+    if (!embedded) {
+      throw new DesignerException(
+        trans('core.image.loadFailed', { imageUrl: source }),
+        { code: 'render.image-load-failed' },
+      )
+    }
+    image.setAttribute('src', embedded)
+  }
+  return new XMLSerializer().serializeToString(fragment.documentElement)
 }
 
 export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
@@ -52,6 +77,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       })
     }
     const rasterPxPerMm = options.rasterPxPerMm ?? RASTER_PX_PER_MM
+    options.signal?.throwIfAborted()
     const first = document.pages[0]
     const jspdf = await loadJspdf()
     const pdf = new jspdf.jsPDF({
@@ -63,13 +89,14 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     const draw = new PdfDraw(pdf, jspdf.GState)
 
     for (const [pageIndex, page] of document.pages.entries()) {
+      options.signal?.throwIfAborted()
       if (pageIndex > 0) {
         pdf.addPage(
           [page.width, page.height],
           page.width > page.height ? 'landscape' : 'portrait',
         )
       }
-      await this.renderPage(pdf, draw, page, document, rasterPxPerMm)
+      await this.renderPage(pdf, draw, page, document, rasterPxPerMm, options)
     }
     return pdf.output('blob')
   }
@@ -81,6 +108,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     page: PageNode,
     document: PrintDocument,
     rasterPxPerMm: number,
+    options: PdfParseOptions,
   ): Promise<void> {
     const definition = this.elements.get(node.type)
     if (!definition) {
@@ -102,6 +130,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
         { cause: error, code: 'render.pdf-rotated-element-failed' },
       )
     }
+    inner = await embedHtmlImages(inner, options.signal)
     const aabb = rotatedAabb(
       { height: node.height, width: node.width, x: node.x, y: node.y },
       node.rotation,
@@ -135,6 +164,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     }
     const host = [
       `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${round(aabb.width)}mm;height:${round(aabb.height)}mm;">`,
+      `<style>${escapeHtml(options.fontCss ?? '')}</style>`,
       `<div style="${styleToString(shellStyle)}">${inner}</div>`,
       '</div>',
     ].join('')
@@ -149,10 +179,11 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       '</svg>',
     ].join('')
 
-    const image = new Image()
-    image.crossOrigin = 'anonymous'
     try {
-      await loadSvgImage(image, svg)
+      const image = await loadImageElement(
+        `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+        options.signal,
+      )
       ctx.drawImage(image, 0, 0, aabb.width, aabb.height)
       pdf.addImage(canvas, 'PNG', aabb.x, aabb.y, aabb.width, aabb.height)
     } catch (error) {
@@ -172,12 +203,14 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     page: PageNode,
     document: PrintDocument,
     rasterPxPerMm: number,
+    options: PdfParseOptions,
   ): Promise<void> {
     const background = resolvePageBackground(page.background)
     if (background !== '#ffffff') {
       draw.rect(0, 0, page.width, page.height, { fill: background })
     }
     for (const node of page.elements) {
+      options.signal?.throwIfAborted()
       if (!node.visible) {
         continue
       }
@@ -192,7 +225,14 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       draw.setElementOpacity(node.opacity)
       try {
         if (Math.abs(node.rotation) > 0.01) {
-          await this.drawRotated(pdf, node, page, document, rasterPxPerMm)
+          await this.drawRotated(
+            pdf,
+            node,
+            page,
+            document,
+            rasterPxPerMm,
+            options,
+          )
         } else {
           await definition.toPdf({
             document,
@@ -201,6 +241,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
             page,
             pdf,
             props: node.props,
+            signal: options.signal,
           })
         }
       } catch (error) {
@@ -215,18 +256,6 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       draw.resetElementOpacity()
     }
   }
-}
-
-function loadSvgImage(image: HTMLImageElement, svg: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    image.onload = () => {
-      resolve()
-    }
-    image.onerror = () => {
-      reject(new Error(trans('parser.pdfParser.svgImageDecodeFailed')))
-    }
-    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-  })
 }
 
 function round(value: number): number {

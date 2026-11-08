@@ -17,6 +17,8 @@ import { trans } from '@/locales/runtime'
 import type { DocumentParser } from '../types'
 
 export interface HtmlParseOptions {
+  fontCss?: string
+  signal?: AbortSignal
   /** 生成的 <title> */
   title?: string
 }
@@ -53,6 +55,7 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
       '<meta charset="UTF-8" />',
       `<title>${title}</title>`,
       '<style>',
+      (options.fontCss ?? '').replaceAll('<', '\\3c '),
       `@page { size: ${round(firstPage.width)}mm ${round(firstPage.height)}mm; margin: 0; }`,
       '*, *::before, *::after { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }',
       'html, body { margin: 0; padding: 0; background: #ffffff; }',

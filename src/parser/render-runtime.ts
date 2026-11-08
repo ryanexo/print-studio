@@ -1,8 +1,11 @@
 import type { ElementRegistry } from '@/core/element-registry'
+import type { ResourceExecutionOptions } from '@/core/render/resource-task'
 import type { RuntimeConfig } from '@/core/runtime-config'
 import type { PrintDocument } from '@/core/types'
 
 import { elementRegistry } from '@/core/element-registry'
+import { DesignerException } from '@/core/errors'
+import { runResourceTask } from '@/core/render/resource-task'
 import { createRuntimeConfig } from '@/core/runtime-config'
 import { trans } from '@/locales/runtime'
 
@@ -14,13 +17,12 @@ import type { RenderWorkerFactory } from './worker/worker-client'
 import { HtmlParser } from './html/html-parser'
 import { PdfParser } from './pdf/pdf-parser'
 import { prepareDocument } from './prepare-document'
+import { prepareResources } from './prepare-resources'
 import { builtinHtmlParser, builtinPdfParser, parserRegistry } from './registry'
 import { getWorkerCapabilities } from './worker/worker-capabilities'
 import { RenderWorkerClient } from './worker/worker-client'
 
-export interface RenderExecutionOptions {
-  signal?: AbortSignal
-}
+export interface RenderExecutionOptions extends ResourceExecutionOptions {}
 
 export interface RenderExecution {
   backend: 'hybrid' | 'main' | 'worker'
@@ -60,6 +62,7 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
   const parsers = options.parsers ?? parserRegistry
   const worker = new RenderWorkerClient(options.createWorker)
   const snapshot = options.snapshot ?? structuredClone
+  const pending = new Set<AbortController>()
   let generation = 0
 
   function resolveExecutionPlan(
@@ -154,7 +157,10 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     if (output === undefined) {
       prepared ??= prepareDocument(document, input, elements)
       execution.signal?.throwIfAborted()
-      output = await parser.parse(prepared.document, parseOptions)
+      output = await parser.parse(prepared.document, {
+        ...parseOptions,
+        signal: execution.signal,
+      })
       warnings = prepared.warnings
     }
 
@@ -172,7 +178,7 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     parseOptions?: HtmlParseOptions,
     execution: RenderExecutionOptions = {},
   ) {
-    const result = await execute(
+    const result = await runExecution(
       'html',
       document,
       input,
@@ -196,7 +202,7 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     parseOptions?: PdfParseOptions,
     execution: RenderExecutionOptions = {},
   ) {
-    const result = await execute(
+    const result = await runExecution(
       'pdf',
       document,
       input,
@@ -216,7 +222,66 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
 
   function dispose(): void {
     generation += 1
+    for (const controller of pending) {
+      controller.abort(
+        new DesignerException(trans('parser.worker.cancelled'), {
+          code: 'render.cancelled',
+        }),
+      )
+    }
     worker.dispose()
+  }
+
+  async function runExecution(
+    format: 'html' | 'pdf',
+    document: PrintDocument,
+    input: Record<string, unknown> | undefined,
+    parseOptions: HtmlParseOptions | PdfParseOptions | undefined,
+    execution: RenderExecutionOptions,
+  ) {
+    const controller = new AbortController()
+    const abort = () => controller.abort(execution.signal?.reason)
+    execution.signal?.throwIfAborted()
+    execution.signal?.addEventListener('abort', abort, { once: true })
+    pending.add(controller)
+    try {
+      return await runResourceTask(
+        async (signal) => {
+          const config = options.config?.() ?? createRuntimeConfig().rendering
+          const preparation = prepareResources(
+            document,
+            input,
+            elements,
+            config.fonts,
+            signal,
+          )
+          if (!preparation) {
+            return execute(format, document, input, parseOptions, {
+              ...execution,
+              signal,
+            })
+          }
+
+          const fonts = await preparation
+          try {
+            signal.throwIfAborted()
+            return await execute(
+              format,
+              document,
+              input,
+              { ...parseOptions, fontCss: fonts.css },
+              { ...execution, signal },
+            )
+          } finally {
+            fonts.dispose()
+          }
+        },
+        { ...execution, signal: controller.signal },
+      )
+    } finally {
+      pending.delete(controller)
+      execution.signal?.removeEventListener('abort', abort)
+    }
   }
 
   return { dispose, html, pdf }

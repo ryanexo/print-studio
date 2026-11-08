@@ -16,6 +16,7 @@ import { trans } from '@/locales/runtime'
 import type { DataContext, WarningCollector } from './data-context'
 import type { Point } from './geometry'
 import type { PageLayout } from './page-layout'
+import type { RenderResources } from './render/fonts'
 import type { PdfDraw } from './render/pdf-draw'
 import type {
   ElementNode,
@@ -43,6 +44,7 @@ export interface PdfElementContext {
   /** jsPDF 实例，单位 mm，坐标原点为页面左上角；仅处理无旋转状态 */
   pdf: jsPDF
   props: Record<string, unknown>
+  signal?: AbortSignal
 }
 
 export interface ElementMinSizeContext {
@@ -125,6 +127,7 @@ export interface ElementDefinition {
    * 例如表格不能缩小到行内容高度以下。未提供时使用全局默认最小值。
    */
   getMinSize?: (ctx: ElementMinSizeContext) => { height: number; width: number }
+  getResources?: (ctx: ElementMeasureContext) => RenderResources
   /** 图标名称，见 designer/components/ui/icons.ts */
   icon: string
   /** 双击是否进入画布内联编辑（文本类元素） */

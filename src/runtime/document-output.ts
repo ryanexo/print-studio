@@ -6,6 +6,8 @@ import type {
 } from '@/parser'
 import type { HtmlResult, PdfResult } from '@/studio-types'
 
+import { runResourceTask } from '@/core/render/resource-task'
+
 import type {
   BrowserOutputOptions,
   createBrowserOutput,
@@ -41,6 +43,7 @@ export function createDocumentOutput(
     }
     const result = await rendering.html(document, input, undefined, {
       signal: options?.signal,
+      timeoutMs: options?.timeoutMs,
     })
     ensureActive()
     return { browser, result }
@@ -52,26 +55,32 @@ export function createDocumentOutput(
       input?: Record<string, unknown>,
       options?: BrowserOutputOptions,
     ) {
-      const { browser, result } = await renderBrowserOutput(
-        document,
-        input,
-        options,
-      )
-      const handle = await browser.preview(result.html, options)
-      return { ...handle, warnings: [...result.warnings, ...handle.warnings] }
+      return runResourceTask(async (signal) => {
+        const execution = { ...options, signal }
+        const { browser, result } = await renderBrowserOutput(
+          document,
+          input,
+          execution,
+        )
+        const handle = await browser.preview(result.html, execution)
+        return { ...handle, warnings: [...result.warnings, ...handle.warnings] }
+      }, options)
     },
     async print(
       document: PrintDocument,
       input?: Record<string, unknown>,
       options?: BrowserOutputOptions,
     ) {
-      const { browser, result } = await renderBrowserOutput(
-        document,
-        input,
-        options,
-      )
-      const warnings = await browser.print(result.html, options)
-      return { warnings: [...result.warnings, ...warnings] }
+      return runResourceTask(async (signal) => {
+        const execution = { ...options, signal }
+        const { browser, result } = await renderBrowserOutput(
+          document,
+          input,
+          execution,
+        )
+        const warnings = await browser.print(result.html, execution)
+        return { warnings: [...result.warnings, ...warnings] }
+      }, options)
     },
     toHTML: rendering.html,
     toPDF: rendering.pdf,
