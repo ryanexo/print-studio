@@ -150,6 +150,8 @@ const studio: DesignStudio = createPrintStudio(options)
 | `errors.addRule(rule, options?)` | 返回移除函数 |
 | `errors.capture(error, context?)` | `Promise<ErrorResult>`，外部异步失败入口 |
 
+全部事件的 payload、触发时机、泛化 action 通知与订阅清理见[事件订阅与完整事件目录](./extensions)。
+
 ## 导出、预览与打印
 
 | 调用 | 返回 |
