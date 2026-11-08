@@ -22,7 +22,7 @@ studio.document.loadJson(json)
 
 `storage` 用于本地草稿自动恢复和保存，`get()` 同步返回 JSON 或 `null`，`set()` 同步写入 JSON；草稿写入有约 600ms 延迟。它不能替代服务器保存。`storage: false` 关闭草稿；按租户和模板划分 key，避免业务文档互相覆盖。
 
-`load/loadJson` 替换当前文档并重置历史和保存基准；`create` 新建文档，可通过历史撤销。`initialDocument` 提供首次文档；`createDocument` 可提供新建文档工厂，返回已有 `PrintDocument` 快照即可。
+`load/loadJson` 替换当前文档并重置历史和保存基准；`create` 新建文档，可通过历史撤销。`initialDocument` 提供首次文档；`createDocument` 提供文档工厂，应每次返回新的有效文档。当前 `create` 会清空工厂返回值中首个页面的元素并重置该页名称；恢复完整预制模板应使用 `load`。初始化优先级与工厂边界见 [createPrintStudio](./create-print-studio#选项)。
 
 ## Demo：数据源的创建、配置、查询、重命名与删除
 

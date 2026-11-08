@@ -1,8 +1,8 @@
-# facade API 速查
+# 工作区 API 速查
 
-本页覆盖 `createPrintStudio()` 返回的完整 facade。`PrintStudio` 与 `DesignStudio` 均可作为其类型，从 `print-studio` 导入。下文 `Ref` 表示 ID 字符串或带只读 `id` 的对象，创建返回的句柄可直接作为引用。
+本页覆盖 `createPrintStudio()` 和 `usePrintStudio()` 返回的共用工作区 API。`PrintStudio` 与 `DesignStudio` 均可作为其类型，从 `print-studio` 导入。下文 `Ref` 表示 ID 字符串或带只读 `id` 的对象，创建返回的句柄可直接作为引用。
 
-## 创建选项
+## 创建与获取工作区
 
 ```ts
 import { createPrintStudio } from 'print-studio'
@@ -16,18 +16,7 @@ const options: PrintStudioOptions = {
 const studio: DesignStudio = createPrintStudio(options)
 ```
 
-| 选项 | 类型与用途 |
-| --- | --- |
-| `initialDocument` | `PrintDocument`，初次加载的文档 |
-| `createDocument` | `() => PrintDocument`，新建文档工厂 |
-| `defaultElementType` | 字符串，`elements.add()` 默认类型，缺省 `text` |
-| `onSave` | `(document: PrintDocument) => Promise<void>`，业务保存回调 |
-| `storage` | `false` 或 `{ get(): string \| null; set(json: string): void }`，本地草稿策略；默认关闭 |
-| `errors` | `ErrorRuntime`，统一错误处理对象 |
-| `rendering` | `{ worker?: boolean; workerTimeoutMs?: number }`，输出执行配置 |
-| `elements` / `parsers` | 可选的扩展能力配置；本指南以默认元素与 HTML / PDF 输出为例 |
-
-`createPrintStudio` 创建并拥有编辑运行时；`dispose()` 同时释放 facade 和运行时。Vue 使用 `usePrintStudio(options)`，在当前作用域自动清理；复用已有上下文时仅释放 facade，运行时选项不重新应用。详见[上下文复用与资源所有权](./designer#上下文复用与资源所有权)。
+创建选项、默认值和手动清理见 [createPrintStudio](./create-print-studio)。Vue 的额外 `context` 选项、复用规则和自动清理见 [usePrintStudio](./use-print-studio)。组件参数与事件见 [PrintDesigner](./designer#组件-props)。
 
 `print-studio/runtime` 的 `createPrintRenderer` 是独立的纯输出入口，选项、类型与调用参数见[纯输出 API](./renderer#api-速查)。
 

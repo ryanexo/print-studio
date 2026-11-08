@@ -1,68 +1,66 @@
 # 安装与快速开始
 
-## 安装
+本页从新的 Vue 3 项目开始，完成“看到设计器 → 编辑文本 → 保存与恢复模板 → 注入数据预览 → 打印”。不需要后端接口。入口区别见[简介与入口选择](./introduction)。
+
+## 创建 Vue 项目
+
+准备当前 Vite 支持的 Node.js 和 pnpm，在终端运行：
+
+```bash
+pnpm create vite print-demo --template vue-ts
+cd print-demo
+pnpm install
+```
+
+已有 Vue 3.5+ 项目可跳过本步。以下使用组合式 API 和 `<script setup>`。
+
+## 安装库
 
 在可获取 `print-studio` 包的项目中安装库与 Vue 3.5：
 
 ```bash
-pnpm add print-studio vue
+pnpm add print-studio vue@^3.5.0
 ```
 
-仓库内可执行 `pnpm build:lib`，然后在业务项目通过 `pnpm add /绝对路径/dist/lib` 安装本地产物。库提供 ESM，示例面向浏览器环境。
+仓库源码不代表已经发布 npm 包。若包源中没有此包，在 Print Studio 仓库执行 `pnpm install`、`pnpm build:lib`，再回到业务项目安装本地产物，路径替换为实际绝对路径：
 
-## Demo：第一份客户通知单
-
-```ts
-import { createPrintStudio } from 'print-studio'
-
-const studio = createPrintStudio({ storage: false })
-studio.document.rename('客户通知单')
-const page = studio.page.active ?? studio.page.create()
-page.update({ width: 210, height: 297, name: '通知单' })
-const message = page.elements.add({
-  type: 'text',
-  x: 20,
-  y: 30,
-  width: 170,
-  height: 20,
-  props: { text: '尊敬的 {{ customer.name }}，您的订单已发货。', fontSize: 14 },
-})
-page.elements.updateProps(message, { autoHeight: true })
-const result = await studio.export.html({ customer: { name: '张女士' } })
-console.log(result.html, result.warnings)
-const json = studio.export.json()
-studio.dispose()
+```bash
+pnpm add "C:/path/to/ryan-printer/dist/lib" vue@^3.5.0
 ```
 
-创建实例后已有默认页面和内置空白页面模板。`page.create()` 会新增页面；希望从现有空白页开始时使用 `page.active`。每个独立任务持有自己的实例，完成后 `dispose()`。
+两种安装方式任选一种。库提供 ESM，示例面向浏览器环境。无需自行给工作区安装 Pinia 插件。
 
-## Demo：加载已有打印模板再打印
+## 编写第一个设计器页面
 
-```ts
-import { createPrintStudio } from 'print-studio'
+将 `src/App.vue` 替换为以下完整文件：
 
-const response = await fetch('/api/print-templates/invoice')
-if (!response.ok) {
-  throw new Error(`模板读取失败：${response.status}`)
-}
-const json = await response.text()
-const studio = createPrintStudio({ storage: false })
-studio.document.loadJson(json)
-const result = await studio.print({ order: { number: 'SO-001' }, items: [] })
-console.log(result.warnings)
+若使用刚创建的 Vite 模板，删除 `src/main.ts` 中模板自带的 `import './style.css'`，避免演示页的居中与宽度样式影响设计器布局。保留下面示例中的库样式导入。
+
+<<< ../examples/quick-start.vue
+
+`usePrintStudio()` 在页面 setup 作用域中创建工作区，传给 `PrintDesigner` 后，代码和界面操作同一份文档。页面卸载时自动清理实例。设计器需要明确高度，样式导入一次。
+
+示例将模板保存在 localStorage 中。`storage: false` 关闭自动草稿，点击“保存模板”才调用 `onSave`。页面每次打开先创建初始文本，点击“恢复模板”加载上次手动保存的内容。服务器保存见[文档与数据](./document)。
+
+## 运行并验证
+
+```bash
+pnpm dev
 ```
 
-打印通常从用户点击按钮触发。打印实例应保留到打印交互结束或宿主页面卸载时再销毁；调用结果不能证明纸张实际打印成功。
+打开终端显示的地址，应看到设计器和顶部业务按钮。
 
-## 选择入口
+1. 在画布选中文本，通过属性面板修改文案或字号，应显示“未保存”。
+2. 点击“保存模板”，状态变为“模板已保存”；刷新页面后点击“恢复模板”，应看到保存的内容。
+3. 点击“预览”，输出应显示“您好，张女士”。关闭预览回到设计器。
+4. 点击“打印”，浏览器应打开打印交互；调用返回不代表设备出纸成功。
 
-| 入口 | 使用方式 |
-| --- | --- |
-| `print-studio` | `createPrintStudio(options)` 创建编辑运行时并返回完整 facade；`DesignStudio`（别名 `PrintStudio`）、`PrintStudioOptions` 从这里导入 |
-| `print-studio/runtime` | `createPrintRenderer(options)` 创建纯输出实例；类型为 `PrintRenderer`、`PrintRendererOptions`，见[纯输出指南](./renderer) |
-| `print-studio/vue` | `usePrintStudio(options)` 优先复用上下文，否则创建实例；在当前 Vue 作用域自动清理 facade；`PrintDesigner` 接入可视化编辑 |
-| `print-studio/style.css` | 挂载可视化设计器时导入一次 |
+画布默认显示绑定表达式。设计时数据预览需配置数据源 `sampleData` 并启用 `settings.previewWithData`，见[文档与业务数据](./document)。
 
-`createPrintStudio()` 总是创建独立编辑运行时，由返回实例的 `dispose()` 释放。`usePrintStudio()` 的上下文选择与所有权见 [Vue 设计器](./designer#上下文复用与资源所有权)。
+继续学习[页面与编辑操作](./design-api)、[文档与业务数据](./document)和[输出与打印](./runtime)。Vue 获取规则见 [usePrintStudio](./use-print-studio)，组件配置见 [PrintDesigner](./designer)。遇到问题可查[常见问题](./troubleshooting)。
 
-继续阅读[文档与业务数据](./document)，或直接运行[完整订单 demo](./recipe)。
+## 另一条路径：只用代码设计
+
+无需可视化设计器时，从[用代码设计第一份文档](./code-first)开始，使用 [createPrintStudio](./create-print-studio) 创建并管理独立工作区。
+
+已有模板，只需注入数据输出时使用[纯输出实例](./renderer)。综合练习见[完整订单示例](./recipe)。
