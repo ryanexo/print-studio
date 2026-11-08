@@ -11,9 +11,19 @@ pnpm docs:dev
 pnpm docs:build
 ```
 
-`docs:api` 构建库并对 `docs/lib/examples` 中的 TS / Vue 示例进行类型检查。示例从 `print-studio`、`print-studio/vue`、`print-studio/core`、`print-studio/runtime` 公共入口导入，对照当前构建产物验证。
+`docs:api` 构建库并对 `docs/lib/examples` 中的 TS / Vue 示例进行类型检查。示例从 `print-studio`、`print-studio/vue`、`print-studio/designer`、`print-studio/core`、`print-studio/runtime` 公共入口导入，对照当前构建产物验证。
 
-`docs:build` 先执行上述检查，再构建 VitePress 站点。产物为 `docs/lib/.vitepress/dist/`；部署子路径时设置 `DOCS_BASE` 后重新构建。`pnpm build` 用于验证项目与库构建。
+`docs:build` 先执行上述检查，再构建示例容器和 VitePress 站点。产物为 `dist/docs/`；部署子路径时设置 `DOCS_BASE` 后重新构建。`pnpm build` 包含项目、库与文档站构建。
+
+## 示例容器与浏览器检查
+
+`docs:playground` 使用构建后的 `dist/lib` 公共入口，将独立 Vue 应用生成到 `docs/lib/public/playground/`，由文档站复制到输出目录。生成文件已忽略，不提交。`docs:dev` 和 `docs:build` 都先准备容器；修改示例源码后需重新执行 `pnpm docs:playground`。
+
+文档通过 `ExampleFrame` 引用容器，使用 `withBase` 适配站点子路径；容器自己的资源使用相对路径。仅切换页面不把设计器样式引入文档主题，重置通过重建 iframe 释放旧运行环境。新增运行示例先注册到 `playground/main.ts`，复用 `examples` 中的源码。
+
+执行 `pnpm docs:test` 验证已构建文档站，首次安装浏览器执行 `pnpm exec playwright install chromium`。测试覆盖及人工边界见[浏览器验收](./browser-acceptance)。版本信息维护见[版本与迁移](./compatibility)。
+
+教学截图来自实际浏览器，执行 `node tests/docs/capture-screenshots.mjs` 从端口 4174 的文档预览刷新截图，再重新构建文档。可传入完整的示例地址作为第一个参数。截图需检查启动遮罩已经消失、字体与图片完成加载，不能用占位图代替运行结果。
 
 ## 内容与验证边界
 

@@ -7,6 +7,11 @@ export default defineConfig({
   base: process.env.DOCS_BASE ?? '/',
   outDir: '../../dist/docs',
   srcExclude: ['**/AGENTS.md', 'api/**', 'examples/**'],
+  vite: {
+    optimizeDeps: {
+      entries: [],
+    },
+  },
   themeConfig: {
     nav: [
       { text: '指南', link: '/guide/introduction' },
@@ -21,6 +26,7 @@ export default defineConfig({
           { text: '简介与入口选择', link: '/guide/introduction' },
           { text: '安装与快速开始', link: '/guide/getting-started' },
           { text: '用代码设计第一份文档', link: '/guide/code-first' },
+          { text: '示例练习', link: '/guide/playground' },
         ],
       },
       {
@@ -41,6 +47,7 @@ export default defineConfig({
           { text: '纯输出实例与迁移', link: '/guide/renderer' },
           { text: '页面模板与区块布局', link: '/guide/layout' },
           { text: '插件与自定义元素', link: '/guide/customization' },
+          { text: '属性、分页与面板扩展', link: '/guide/extension-contracts' },
           { text: '完整订单设计示例', link: '/guide/recipe' },
         ],
       },
@@ -51,6 +58,7 @@ export default defineConfig({
           { text: 'usePrintStudio()', link: '/guide/use-print-studio' },
           { text: '工作区 API', link: '/guide/api' },
           { text: 'PrintDesigner 组件', link: '/guide/designer#组件-props' },
+          { text: 'mountPrintDesigner()', link: '/guide/designer#命令式挂载' },
           { text: 'createPrintRenderer()', link: '/guide/renderer#api-速查' },
         ],
       },
@@ -58,6 +66,9 @@ export default defineConfig({
         text: '帮助',
         items: [
           { text: '常见问题', link: '/guide/troubleshooting' },
+          { text: '设计器区域与操作', link: '/guide/designer-tour' },
+          { text: '版本与迁移', link: '/guide/compatibility' },
+          { text: '浏览器验收', link: '/guide/browser-acceptance' },
           { text: '文档评估与改进方向', link: '/guide/documentation-review' },
           { text: '文档站维护', link: '/guide/maintenance' },
         ],

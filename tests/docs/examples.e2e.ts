@@ -1,0 +1,198 @@
+import type { Download } from '@playwright/test'
+
+import { expect, test } from '@playwright/test'
+
+async function readDownload(download: Download) {
+  const stream = await download.createReadStream()
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) {
+    chunks.push(Buffer.from(chunk))
+  }
+  return Buffer.concat(chunks)
+}
+
+test('首例可保存恢复，且页面卸载后可以重新创建', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/playground/index.html')
+  await expect(
+    page.getByRole('button', { exact: true, name: '保存模板' }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('您好，{{ customer.name }}', { exact: true }).first(),
+  ).toBeVisible()
+  await page.getByRole('button', { exact: true, name: '保存模板' }).click()
+  await expect(page.getByText('模板已保存', { exact: true })).toBeVisible()
+  const savedName = await page.evaluate(() => {
+    const saved = JSON.parse(
+      localStorage.getItem('print-demo:notice') ?? 'null',
+    )
+    const originalName = saved.name
+    saved.name = '浏览器恢复验收'
+    localStorage.setItem('print-demo:notice', JSON.stringify(saved))
+    return originalName
+  })
+  expect(savedName).toBe('客户通知单')
+  await page.getByRole('button', { exact: true, name: '恢复模板' }).click()
+  await expect(page.getByText('模板已恢复', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText('浏览器恢复验收', { exact: true }).first(),
+  ).toBeVisible()
+  await page.reload()
+  await expect(
+    page.getByText('客户通知单', { exact: true }).first(),
+  ).toBeVisible()
+  await page.getByRole('button', { exact: true, name: '恢复模板' }).click()
+  await expect(
+    page.getByText('浏览器恢复验收', { exact: true }).first(),
+  ).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+for (const scenario of [
+  { id: 'empty', minimumPages: 1, text: '张女士' },
+  { id: 'long', minimumPages: 1, text: '明细结束标记' },
+  { id: 'pages', minimumPages: 2, text: '商品-45' },
+]) {
+  test(`输出实际结果：${scenario.id}`, async ({ page }) => {
+    await page.goto('/playground/index.html?example=output')
+    await page.getByLabel('数据场景').selectOption(scenario.id)
+    await page.getByRole('button', { name: '运行 HTML' }).click()
+    await expect(page.getByRole('status')).toContainText('运行完成；告警 0 条')
+    const result = page.frameLocator('iframe[title="HTML 输出结果"]')
+    await expect(result.locator('body')).toContainText(scenario.text)
+    await expect(result.locator('body')).not.toContainText('undefined')
+    const pages = result.locator('.print-page')
+    await expect(pages.first()).toHaveAttribute(
+      'style',
+      /width:100mm;height:120mm/,
+    )
+    await expect(result.locator('body')).not.toContainText('NaN')
+    const image = result.locator('img').first()
+    await expect
+      .poll(() =>
+        image.evaluate(
+          (element: HTMLImageElement) =>
+            element.complete && element.naturalWidth > 0,
+        ),
+      )
+      .toBe(true)
+    await result.locator('body').evaluate(async () => {
+      await document.fonts.ready
+    })
+    await expect(result.locator('th').first()).toHaveCSS(
+      'font-family',
+      /Microsoft YaHei/,
+    )
+    expect(await pages.count()).toBeGreaterThanOrEqual(scenario.minimumPages)
+    if (scenario.id === 'pages') {
+      await expect(result.locator('body')).toContainText('商品-1')
+      await expect(result.getByText('商品-45', { exact: true })).toHaveCount(1)
+    }
+    if (scenario.id === 'long') {
+      await expect(result.locator('body')).toContainText(
+        '需要换行的客户名称'.repeat(12),
+      )
+    }
+  })
+}
+
+test('预览可关闭并重新打开，PDF 下载包含实际文件', async ({ page }) => {
+  await page.goto('/playground/index.html?example=output')
+  const container = page.getByTestId('preview-container')
+  await page.getByRole('button', { exact: true, name: '打开预览' }).click()
+  await expect(container.locator('iframe')).toHaveCount(1)
+  await page.getByRole('button', { exact: true, name: '关闭预览' }).click()
+  await expect(container.locator('iframe')).toHaveCount(0)
+  await page.getByRole('button', { exact: true, name: '打开预览' }).click()
+  await expect(container.locator('iframe')).toHaveCount(1)
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { exact: true, name: '导出 PDF' }).click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe('output-case.pdf')
+  const pdf = await readDownload(download)
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+  expect(pdf.length).toBeGreaterThan(1000)
+  expect(pdf.toString('latin1')).toContain('/Subtype /Image')
+  await expect(page.getByRole('status')).toContainText('PDF 已生成；告警 0 条')
+})
+
+test('自定义属性、布局面板和分页输出', async ({ page }) => {
+  await page.goto('/playground/index.html?example=extension')
+  await expect(
+    page.getByText('当前选中 1 个元素', { exact: true }),
+  ).toBeVisible()
+  await page.locator('.startup-loading').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: '运行色带 HTML' }).click()
+  const result = page.frameLocator('iframe[title="色带 HTML 输出"]')
+  await expect(result.locator('.print-page')).toHaveCount(2)
+  const rowCount = result.locator('div[style*="border-bottom"]')
+  await expect(rowCount).toHaveCount(12)
+  const firstPageBands = result
+    .locator('.print-page')
+    .first()
+    .locator('div[style*="border-bottom"]')
+  await expect(firstPageBands).toHaveCount(9)
+  await expect(result.locator('.print-page').first()).toHaveAttribute(
+    'style',
+    /width:100mm;height:120mm/,
+  )
+  const rowsInput = page
+    .locator('.designer-field')
+    .filter({ has: page.getByText('色带数量', { exact: true }) })
+    .getByRole('textbox')
+  await rowsInput.fill('25')
+  await rowsInput.press('Tab')
+  await page.getByRole('button', { name: '运行色带 HTML' }).click()
+  await expect(result.locator('.print-page')).toHaveCount(3)
+  await expect(result.locator('div[style*="border-bottom"]')).toHaveCount(25)
+  const yInput = page
+    .locator('.designer-field')
+    .filter({ has: page.getByText('Y', { exact: true }) })
+    .getByRole('textbox')
+  await yInput.fill('0')
+  await yInput.press('Tab')
+  await expect(yInput).toHaveValue('10')
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: '导出色带 PDF' }).click()
+  const download = await downloading
+  const pdf = await readDownload(download)
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+  expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(3)
+})
+
+test('无效打印数据可修正后重新运行', async ({ page }) => {
+  await page.goto('/playground/index.html?example=output')
+  const input = page.getByRole('textbox', { name: '打印数据（JSON）' })
+  await input.fill('[]')
+  await page.getByRole('button', { name: '运行 HTML' }).click()
+  await expect(page.getByRole('status')).toContainText(
+    '打印数据必须是 JSON 对象',
+  )
+  await expect(page.getByRole('button', { name: '运行 HTML' })).toBeEnabled()
+  await page.getByLabel('数据场景').selectOption('pages')
+  await page.getByRole('button', { name: '运行 HTML' }).click()
+  await expect(page.getByRole('status')).toContainText('运行完成')
+})
+
+test('文档容器可重置，导航离开后移除运行容器', async ({ page }) => {
+  await page.goto('/guide/playground')
+  const demo = page.frameLocator('iframe[title="设计器首例"]')
+  await expect(
+    demo.getByRole('button', { exact: true, name: '保存模板' }),
+  ).toBeVisible()
+  await demo.getByRole('button', { exact: true, name: '保存模板' }).click()
+  await expect(demo.getByText('模板已保存', { exact: true })).toBeVisible()
+  await page
+    .getByRole('button', { exact: true, name: '重置运行状态' })
+    .first()
+    .click()
+  await expect(
+    demo.getByText('可以编辑、保存或预览', { exact: false }),
+  ).toBeVisible()
+  await page
+    .getByRole('link', { exact: true, name: '安装与快速开始' })
+    .first()
+    .click()
+  await expect(page.locator('iframe')).toHaveCount(0)
+})

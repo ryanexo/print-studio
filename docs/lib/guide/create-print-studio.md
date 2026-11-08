@@ -45,7 +45,7 @@ import type { DesignStudio, PrintStudioOptions } from 'print-studio'
 
 返回的 `studio` 可立即编辑文档和生成输出，无需挂载 `PrintDesigner`。完整业务方法见[工作区 API](./api)。
 
-工厂只创建工作区；需要界面时将同一个实例传给 `PrintDesigner`：
+工厂只创建工作区；需要界面时将同一个实例传给 `PrintDesigner`，非 Vue 宿主则使用 `mountPrintDesigner(container, { studio })`，见[命令式挂载](./designer#命令式挂载)：
 
 ```vue
 <PrintDesigner :studio="studio" />

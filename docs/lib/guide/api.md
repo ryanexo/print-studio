@@ -147,8 +147,11 @@ const studio: DesignStudio = createPrintStudio(options)
 | `history.undo()` / `history.redo()` | 撤销 / 重做 |
 | `events.on(name, handler)` | 返回解绑函数 |
 | `events.on('*', handler)` | handler 接收 `(type, payload)`，返回解绑函数 |
+| `state.getSnapshot()` | 返回只读 `StudioSnapshot`，包含页面、历史、dirty 和选区状态 |
+| `state.subscribe(listener)` | 状态变化时同步通知，返回解绑函数 |
 | `errors.addRule(rule, options?)` | 返回移除函数 |
 | `errors.capture(error, context?)` | `Promise<ErrorResult>`，外部异步失败入口 |
+| `errors.subscribe(listener)` | 观察错误事件，返回解绑函数 |
 
 全部事件的 payload、触发时机、泛化 action 通知与订阅清理见[事件订阅与完整事件目录](./extensions)。
 

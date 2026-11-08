@@ -3,7 +3,10 @@
   "include": [
     "../../dist/lib/**/*.d.ts",
     "./examples/**/*.ts",
-    "./examples/**/*.vue"
+    "./examples/**/*.vue",
+    "./playground/**/*.ts",
+    "./playground/**/*.vue",
+    "./.vitepress/components/**/*.vue"
   ],
   "exclude": [],
   "compilerOptions": {
@@ -11,6 +14,7 @@
     "paths": {
       "print-studio": ["dist/lib/index.d.ts"],
       "print-studio/core": ["dist/lib/core/index.d.ts"],
+      "print-studio/designer": ["dist/lib/designer.d.ts"],
       "print-studio/runtime": ["dist/lib/runtime/print-renderer.d.ts"],
       "print-studio/vue": ["dist/lib/vue.d.ts"]
     }

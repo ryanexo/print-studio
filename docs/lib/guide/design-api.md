@@ -57,7 +57,7 @@ for (const copy of copies) {
 title.remove()
 ```
 
-`add()` 未给 `type` 时使用实例的 `defaultElementType`（默认 `text`）。新增时自动补齐元素默认属性。`updateProps` 合并顶层属性键；嵌套对象和数组应提交完整的新值。`update({ props })` 应视为替换整组属性，部分样式修改优先使用 `updateProps`。元素类型和 ID 不能通过 `update` 修改。
+`add()` 未给 `type` 时使用实例的 `defaultElementType`（默认 `text`）。未提供 `props` 时采用元素默认属性；显式传入 `props` 会替换整组属性，归一化钩子不保证补齐所有默认样式。仅调整部分属性时先 `add`，再 `updateProps`，完整示例见[打印数据练习](./playground#第二课-修改打印数据并观察输出)。`updateProps` 合并顶层属性键；嵌套对象和数组应提交完整的新值。`update({ props })` 同样替换整组属性。元素类型和 ID 不能通过 `update` 修改。
 
 `locked` 控制编辑锁定，`visible: false` 隐藏元素并使其不参与可见输出。使用实体方法操作时不需要先选中元素；`edit` 操作面向当前选区。
 

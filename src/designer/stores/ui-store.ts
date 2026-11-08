@@ -22,10 +22,10 @@ export function createUiStore() {
     const activeDialog = ref<DialogState>({ name: null })
 
     const toasts = ref<ToastItem[]>([])
-    const toastTimers = new Set<ReturnType<typeof setTimeout>>()
+    const toastTimers = new Map<number, ReturnType<typeof setTimeout>>()
 
     onScopeDispose(() => {
-      for (const timer of toastTimers) {
+      for (const timer of toastTimers.values()) {
         clearTimeout(timer)
       }
       toastTimers.clear()
@@ -34,11 +34,33 @@ export function createUiStore() {
     function toast(text: string, kind: ToastItem['kind'] = 'info'): void {
       const id = Date.now() + Math.random()
       toasts.value.push({ id, kind, text })
-      const timer = setTimeout(() => {
-        toasts.value = toasts.value.filter((item) => item.id !== id)
-        toastTimers.delete(timer)
-      }, 3200)
-      toastTimers.add(timer)
+      resumeToast(id)
+    }
+
+    function pauseToast(id: number): void {
+      clearTimeout(toastTimers.get(id))
+      toastTimers.delete(id)
+    }
+
+    function dismissToast(id: number): void {
+      pauseToast(id)
+      toasts.value = toasts.value.filter((item) => item.id !== id)
+    }
+
+    function resumeToast(id: number): void {
+      pauseToast(id)
+      const item = toasts.value.find((candidate) => candidate.id === id)
+      if (!item) {
+        return
+      }
+
+      const timer = setTimeout(
+        () => {
+          dismissToast(id)
+        },
+        item.kind === 'error' ? 8000 : 5000,
+      )
+      toastTimers.set(id, timer)
     }
 
     function openContextMenu(
@@ -71,8 +93,11 @@ export function createUiStore() {
       closeContextMenu,
       closeDialog,
       contextMenu,
+      dismissToast,
       openContextMenu,
       openDialog,
+      pauseToast,
+      resumeToast,
       toast,
       toasts,
     }

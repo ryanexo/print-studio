@@ -55,6 +55,53 @@ afterEach(() => {
 })
 
 describe('composed editor stores', () => {
+  it('expires all feedback and lets readers pause both messages and notifications', () => {
+    const store = useEditorStore()
+    store.ui.toast('Saved', 'success')
+    store.ui.toast('Failed', 'error')
+    const saved = store.ui.toasts.find((item) => item.text === 'Saved')
+    const failed = store.ui.toasts.find((item) => item.text === 'Failed')
+    if (!saved || !failed) {
+      throw new Error('Missing feedback')
+    }
+
+    vi.advanceTimersByTime(4000)
+    expect(store.ui.toasts).toContainEqual(saved)
+    store.ui.pauseToast(saved.id)
+    store.ui.pauseToast(failed.id)
+    vi.advanceTimersByTime(10000)
+    expect(store.ui.toasts).toContainEqual(saved)
+    expect(store.ui.toasts).toContainEqual(failed)
+
+    store.ui.resumeToast(saved.id)
+    store.ui.resumeToast(failed.id)
+    vi.advanceTimersByTime(5000)
+    expect(store.ui.toasts).not.toContainEqual(saved)
+    expect(store.ui.toasts).toContainEqual(failed)
+    vi.advanceTimersByTime(3000)
+    expect(store.ui.toasts).not.toContainEqual(failed)
+    store.$dispose()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('automatically removes untouched feedback and cancels timers on manual dismissal', () => {
+    const store = useEditorStore()
+    store.ui.toast('Failed', 'error')
+    store.ui.toast('Saved', 'success')
+    store.ui.toast('Information')
+    vi.advanceTimersByTime(5000)
+    expect(store.ui.toasts.map((item) => item.text)).toEqual(['Failed'])
+    vi.advanceTimersByTime(3000)
+    expect(store.ui.toasts).toEqual([])
+
+    store.ui.toast('Dismissed', 'error')
+    const item = store.ui.toasts[0]
+    store.ui.dismissToast(item.id)
+    expect(store.ui.toasts).toEqual([])
+    store.$dispose()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('renames data sources atomically while preserving order and rejecting conflicts', () => {
     const store = useEditorStore()
     store.document.data.dataSources = []

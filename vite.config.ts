@@ -7,6 +7,9 @@ export default mergeConfig(
   createSharedConfig(true),
   defineConfig({
     base: './',
+    optimizeDeps: {
+      entries: ['index.html'],
+    },
     build: {
       chunkSizeWarningLimit: 800,
       outDir: 'dist/web',

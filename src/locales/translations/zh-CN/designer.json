@@ -1,4 +1,7 @@
 {
+  "toastHost": {
+    "errorTitle": "操作未完成"
+  },
   "followBlock": {
     "defaultName": "跟随区块",
     "createTitle": "新建跟随",

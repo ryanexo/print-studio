@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "vite",
     "docs:api": "pnpm build:lib && vue-tsc -p docs/lib/tsconfig.json --noEmit",
-    "docs:dev": "pnpm docs:api && vitepress dev docs/lib",
-    "docs:build": "pnpm docs:api && vitepress build docs/lib",
+    "docs:dev": "pnpm docs:api && pnpm docs:playground && vitepress dev docs/lib",
+    "docs:build": "pnpm docs:api && pnpm docs:playground && vitepress build docs/lib",
+    "docs:playground": "vite build --config docs/lib/playground/vite.config.mts",
+    "docs:test": "playwright test --config tests/docs/playwright.config.ts",
     "docs:preview": "vitepress preview docs/lib",
     "typecheck": "vue-tsc --noEmit",
     "build": "pnpm typecheck && vite build && vite build --config vite.lib.config.ts && pnpm docs:build",
@@ -36,6 +38,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tdesign-vue-next/auto-import-resolver": "^0.1.8",
     "@types/jsbarcode": "^3.11.4",
