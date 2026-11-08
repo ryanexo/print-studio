@@ -1,4 +1,5 @@
 import type { PrintDocument } from '@/core/types'
+
 /**
  * 解析器入口：
  *  - 确保内置元素已注册（解析结果取决于元素注册表内容）
@@ -8,15 +9,11 @@ import type { PrintDocument } from '@/core/types'
  * 外部系统接入：实现 DocumentParser 接口后 parserRegistry.register 即可，
  * 或注册自定义 ElementDefinition 扩展元素类型 —— 解析器自动获得新元素能力。
  */
-
-import { trans } from '@/locales/runtime'
-
 import type { HtmlParseOptions } from './html/html-parser'
 import type { PdfParseOptions } from './pdf/pdf-parser'
 import type { DocumentParser } from './types'
 
-import { prepareDocument } from './prepare-document'
-import { parserRegistry } from './registry'
+import { createRenderRuntime } from './render-runtime'
 
 export type { DocumentParser, HtmlParseOptions, PdfParseOptions }
 export { parserRegistry } from './registry'
@@ -30,15 +27,13 @@ export async function parseToHtml(
   document: PrintDocument,
   options?: HtmlParseOptions,
 ): Promise<string> {
-  return getHtmlParser().parse(prepareDocument(document).document, options)
-}
-
-function getHtmlParser(): DocumentParser<string, HtmlParseOptions> {
-  const parser = parserRegistry.get<string, HtmlParseOptions>('html')
-  if (!parser) {
-    throw new Error(trans('parser.index.htmlParserNotRegistered'))
+  const runtime = createRenderRuntime()
+  try {
+    const result = await runtime.html(document, undefined, options)
+    return result.html
+  } finally {
+    runtime.dispose()
   }
-  return parser
 }
 
 /** 文档 → PDF Blob（可直接下载 / 上传 / 打印，不解析数据绑定） */
@@ -46,15 +41,13 @@ export async function parseToPdfBlob(
   document: PrintDocument,
   options?: PdfParseOptions,
 ): Promise<Blob> {
-  return getPdfParser().parse(prepareDocument(document).document, options)
-}
-
-function getPdfParser(): DocumentParser<Blob, PdfParseOptions> {
-  const parser = parserRegistry.get<Blob, PdfParseOptions>('pdf')
-  if (!parser) {
-    throw new Error(trans('parser.index.pdfParserNotRegistered'))
+  const runtime = createRenderRuntime()
+  try {
+    const result = await runtime.pdf(document, undefined, options)
+    return result.blob
+  } finally {
+    runtime.dispose()
   }
-  return parser
 }
 
 /**
@@ -67,9 +60,13 @@ export async function renderPrintTemplate(
   input: Record<string, unknown>,
   options?: HtmlParseOptions,
 ): Promise<{ html: string; warnings: string[] }> {
-  const { document, warnings } = prepareDocument(template, input)
-  const html = await getHtmlParser().parse(document, options)
-  return { html, warnings }
+  const runtime = createRenderRuntime()
+  try {
+    const { html, warnings } = await runtime.html(template, input, options)
+    return { html, warnings }
+  } finally {
+    runtime.dispose()
+  }
 }
 
 /** 打印渲染主入口（PDF）：模板 + 打印输入 → PDF Blob */
@@ -78,7 +75,11 @@ export async function renderPrintTemplatePdf(
   input: Record<string, unknown>,
   options?: PdfParseOptions,
 ): Promise<{ blob: Blob; warnings: string[] }> {
-  const { document, warnings } = prepareDocument(template, input)
-  const blob = await getPdfParser().parse(document, options)
-  return { blob, warnings }
+  const runtime = createRenderRuntime()
+  try {
+    const { blob, warnings } = await runtime.pdf(template, input, options)
+    return { blob, warnings }
+  } finally {
+    runtime.dispose()
+  }
 }

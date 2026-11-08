@@ -318,6 +318,18 @@ export const textElement = defineElement({
     }
   },
   defaultSize: { height: 12, width: 80 },
+  getResources({ props }) {
+    return {
+      fonts: [
+        {
+          family: String(props.fontFamily ?? 'sans-serif'),
+          style: String(props.fontStyle || 'normal'),
+          text: String(props.text ?? ''),
+          weight: String(props.fontWeight || '400'),
+        },
+      ],
+    }
+  },
   icon: 'text',
   inlineEditable: {
     read(node) {

@@ -5,7 +5,7 @@ import type { InspectorSection } from '@/core/types'
  */
 
 import { defineElement } from '@/core/element-registry'
-import { imageToDataUrl } from '@/core/render/image'
+import { imageToDataUrl, loadImageElement } from '@/core/render/image'
 import { trans } from '@/locales/runtime'
 
 import { imageFileDrop } from '../shared/image-drop'
@@ -83,7 +83,7 @@ export const imageElement = defineElement({
   async toPdf(ctx) {
     const src = typeof ctx.props.src === 'string' ? ctx.props.src : ''
     const fit = typeof ctx.props.fit === 'string' ? ctx.props.fit : 'contain'
-    const dataUrl = await imageToDataUrl(src)
+    const dataUrl = await imageToDataUrl(src, ctx.signal)
     if (!dataUrl) {
       ctx.draw.rect(ctx.node.x, ctx.node.y, ctx.node.width, ctx.node.height, {
         fill: '#f3f3f3',
@@ -104,7 +104,7 @@ export const imageElement = defineElement({
       )
       return
     }
-    const image = await decode(dataUrl)
+    const image = await decode(dataUrl, ctx.signal)
     if (!image) {
       ctx.draw.image(
         dataUrl,
@@ -153,17 +153,15 @@ export const imageElement = defineElement({
   worker: { canExpand: () => true, html: true },
 })
 
-function decode(
+async function decode(
   dataUrl: string,
+  signal?: AbortSignal,
 ): Promise<null | { height: number; width: number }> {
-  return new Promise((resolve) => {
-    const image = new Image()
-    image.onload = () => {
-      resolve({ height: image.naturalHeight, width: image.naturalWidth })
-    }
-    image.onerror = () => {
-      resolve(null)
-    }
-    image.src = dataUrl
-  })
+  try {
+    const image = await loadImageElement(dataUrl, signal)
+    return { height: image.naturalHeight, width: image.naturalWidth }
+  } catch {
+    signal?.throwIfAborted()
+    return null
+  }
 }

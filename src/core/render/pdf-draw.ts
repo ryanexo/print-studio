@@ -59,10 +59,22 @@ export interface PdfShapeOptions {
 }
 
 export class PdfDraw {
+  private readonly webFonts = new Set<string>()
+
   constructor(
     public pdf: jsPDF,
     private readonly gStateCtor: typeof GState,
-  ) {}
+  ) {
+    if (typeof document !== 'undefined') {
+      document.fonts?.forEach((face) => {
+        if (face.status === 'loaded') {
+          this.webFonts.add(
+            face.family.replace(/^["']|["']$/g, '').toLowerCase(),
+          )
+        }
+      })
+    }
+  }
 
   ellipse(
     x: number,
@@ -225,7 +237,11 @@ export class PdfDraw {
     const lineHeight = options.lineHeight > 0 ? options.lineHeight : 1.2
     const maxWidthPx = boxW * PX_PER_MM
 
-    const useNative = isLatinOnly(text) && !isCjkFamily(options.fontFamily)
+    const useNative =
+      isLatinOnly(text) &&
+      !isCjkFamily(options.fontFamily) &&
+      options.fontFamily in PDF_BUILTIN_FONT &&
+      !this.webFonts.has(options.fontFamily.toLowerCase())
     if (useNative) {
       this.drawTextNative(
         options,

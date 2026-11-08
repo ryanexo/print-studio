@@ -110,6 +110,25 @@ describe('frame resource readiness', () => {
     expect(test.content.images).toHaveLength(0)
   })
 
+  it('rejects failed font faces even when the font ready promise resolves', async () => {
+    const test = fixture()
+    test.content.body.replaceChildren()
+    Object.defineProperty(test.content, 'fonts', {
+      value: {
+        forEach(callback: (face: { family: string; status: string }) => void) {
+          callback({ family: 'Receipt', status: 'error' })
+        },
+        ready: Promise.resolve(),
+      },
+    })
+    const pending = loadFrameHtml(test.frame, '<p>Receipt</p>')
+    test.navigate()
+    test.frame.dispatchEvent(new Event('load'))
+    await expect(pending).rejects.toMatchObject({
+      code: 'render.font-load-failed',
+    })
+  })
+
   it('degrades decode failures without blocking rendering', async () => {
     const test = fixture()
     test.decode.mockRejectedValueOnce(new Error('decode failed'))

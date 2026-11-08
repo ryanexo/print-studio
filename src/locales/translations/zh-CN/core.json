@@ -74,6 +74,9 @@
   "elementRegistry": {
     "duplicateElementType": "元素类型 \"{elementType}\" 已注册"
   },
+  "font": {
+    "loadFailed": "字体加载失败：{font}"
+  },
   "frame": {
     "loadTimeout": "打印资源加载超时，请检查网络后重试。"
   },

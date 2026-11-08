@@ -1,5 +1,8 @@
+import type { PrintFont } from './render/fonts'
+
 export interface RuntimeConfig {
   rendering: {
+    fonts?: PrintFont[]
     worker: boolean
     workerTimeoutMs: number
   }
@@ -26,6 +29,17 @@ export function createRuntimeConfig(
     config.rendering.workerTimeoutMs <= 0
   ) {
     throw new Error('Invalid rendering configuration')
+  }
+
+  if (config.rendering.fonts) {
+    for (const font of config.rendering.fonts) {
+      if (!font.family?.trim() || !font.url?.trim()) {
+        throw new Error('Font family and URL are required')
+      }
+    }
+    config.rendering.fonts = config.rendering.fonts.map((font) => {
+      return { ...font }
+    })
   }
 
   return config

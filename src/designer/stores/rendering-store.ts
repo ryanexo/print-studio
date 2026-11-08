@@ -36,7 +36,12 @@ export function createRenderingStore(deps: {
       options?: HtmlParseOptions,
       execution?: RenderExecutionOptions,
     ) {
-      const result = await runtime.html(document, input, options, execution)
+      const result = await runtime.html(
+        cloneDeep(document),
+        input === undefined ? undefined : cloneDeep(input),
+        options,
+        execution,
+      )
       lastExecution.value = result.execution
       return result
     }
@@ -47,7 +52,12 @@ export function createRenderingStore(deps: {
       options?: PdfParseOptions,
       execution?: RenderExecutionOptions,
     ) {
-      const result = await runtime.pdf(document, input, options, execution)
+      const result = await runtime.pdf(
+        cloneDeep(document),
+        input === undefined ? undefined : cloneDeep(input),
+        options,
+        execution,
+      )
       lastExecution.value = result.execution
       return result
     }

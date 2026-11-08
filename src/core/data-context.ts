@@ -451,13 +451,25 @@ export function resolveElementNode(
   context: DataContext,
   warnings: WarningCollector,
 ): ElementNode {
-  // 定位上下文内聚在此：任何调用方产生的绑定告警都自动带上元素标签
+  const resolvedNode = resolveElementBindings(node, context, warnings)
+  const size = resolveElementRegistry(context)
+    .get(node.type)
+    ?.measureSize?.({ node: resolvedNode, props: resolvedNode.props })
+
+  return size ? { ...resolvedNode, ...size } : resolvedNode
+}
+
+export function resolveElementBindings(
+  node: ElementNode,
+  context: DataContext,
+  warnings: WarningCollector,
+): ElementNode {
   return warnings.scope(elementWarningSource(node), () =>
-    resolveElementNodeInner(node, context, warnings),
+    resolveElementBindingsInner(node, context, warnings),
   )
 }
 
-function resolveElementNodeInner(
+function resolveElementBindingsInner(
   node: ElementNode,
   context: DataContext,
   warnings: WarningCollector,
@@ -475,18 +487,8 @@ function resolveElementNodeInner(
     (text) => resolveTemplateString(text, context, warnings),
     skipKeys,
   )
-  const resolvedNode: ElementNode = {
+  return {
     ...node,
     props: isPlainObject(resolvedProps) ? resolvedProps : { ...props },
   }
-  // 绑定求值会改变内容量（如表格行由数据源生成），
-  // 声明 measureSize 的元素在此按解析后的内容修正节点尺寸，
-  // 保证渲染盒与真实内容一致（单页放得下时不被定界框裁剪）
-  const size = registry
-    .get(node.type)
-    ?.measureSize?.({ node: resolvedNode, props: resolvedNode.props })
-  if (!size) {
-    return resolvedNode
-  }
-  return { ...resolvedNode, ...size }
 }

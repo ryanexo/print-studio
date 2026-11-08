@@ -28,7 +28,12 @@ import type {
   TableSummary,
 } from '../table/table-style'
 
-import { resolveSummaryValues, splitTableChunks } from '../table/table-layout'
+import { resolveTableCellStyle } from '../table/table-cell-style'
+import {
+  buildTableLayout,
+  resolveSummaryValues,
+  splitTableChunks,
+} from '../table/table-layout'
 import { resolveTableMerges, sliceTableMerges } from '../table/table-merges'
 import { renderTablePdf } from '../table/table-pdf-render'
 import { renderTableHtml } from '../table/table-render'
@@ -832,6 +837,25 @@ export const tableElement = defineElement({
         resolveTableNaturalHeightMm(tableProps, Math.max(1, rowCount)),
       ),
       width: (tableProps.borders?.outer?.width ?? 0.2) * 2,
+    }
+  },
+  getResources({ node, props }) {
+    const tableProps = asTableProps(props)
+    const layout = buildTableLayout(tableProps, {
+      elementHeightMm: node.height,
+      elementWidthMm: node.width,
+    })
+    return {
+      fonts: layout.rows
+        .flatMap((row) => row.cells)
+        .map((cell) => {
+          const style = resolveTableCellStyle(tableProps, cell)
+          return {
+            family: style.fontFamily,
+            text: cell.text,
+            weight: style.bold ? '700' : '400',
+          }
+        }),
     }
   },
   icon: 'table',

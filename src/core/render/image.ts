@@ -4,16 +4,36 @@ import { trans } from '@/locales/runtime'
  * PDF 解析器需要把图片转为 dataURL（http 图片尝试 fetch，失败返回 null）。
  */
 
-export function loadImageElement(src: string): Promise<HTMLImageElement> {
+export function loadImageElement(
+  src: string,
+  signal?: AbortSignal,
+): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
+    signal?.throwIfAborted()
     const image = new Image()
+
+    function cleanup(): void {
+      image.onload = null
+      image.onerror = null
+      signal?.removeEventListener('abort', abort)
+    }
+
+    function abort(): void {
+      cleanup()
+      image.removeAttribute('src')
+      reject(signal?.reason)
+    }
+
+    signal?.addEventListener('abort', abort, { once: true })
     if (/^https?:\/\//i.test(src)) {
       image.crossOrigin = 'anonymous'
     }
     image.onload = () => {
+      cleanup()
       resolve(image)
     }
     image.onerror = () => {
+      cleanup()
       reject(new Error(trans('core.image.loadFailed', { imageUrl: src })))
     }
     image.src = src
@@ -34,12 +54,16 @@ export function dataUrlFormat(src: string): 'JPEG' | 'PNG' | null {
  * 其余（webp / svg / http）统一经 canvas 转为 JPEG（有透明通道则转 PNG）。
  * 失败返回 null，调用方绘制占位框。
  */
-export async function imageToDataUrl(src: string): Promise<null | string> {
+export async function imageToDataUrl(
+  src: string,
+  signal?: AbortSignal,
+): Promise<null | string> {
+  signal?.throwIfAborted()
   if (/^data:image\/(png|jpe?g)/i.test(src)) {
     return src
   }
   try {
-    const image = await loadImageElement(src)
+    const image = await loadImageElement(src, signal)
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, image.naturalWidth)
     canvas.height = Math.max(1, image.naturalHeight)
@@ -51,6 +75,7 @@ export async function imageToDataUrl(src: string): Promise<null | string> {
     const hasAlpha = detectAlpha(ctx, canvas.width, canvas.height)
     return canvas.toDataURL(hasAlpha ? 'image/png' : 'image/jpeg', 0.92)
   } catch {
+    signal?.throwIfAborted()
     return null
   }
 }
