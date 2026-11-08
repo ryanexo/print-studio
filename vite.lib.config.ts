@@ -1,6 +1,7 @@
 import { defineConfig, mergeConfig } from 'vite'
 import dts from 'vite-plugin-dts'
 
+import { designerFramePlugin } from './build/designer-frame-plugin.ts'
 import { isLibExternal } from './build/lib-manifest.ts'
 import { packagePlugin } from './build/package-plugin.ts'
 import { scopedCssPlugin } from './build/scoped-css-plugin.ts'
@@ -18,6 +19,7 @@ export default mergeConfig(
           designer: 'src/designer.ts',
           index: 'src/index.ts',
           runtime: 'src/runtime/print-renderer.ts',
+          styles: 'src/styles/lib.ts',
           vue: 'src/vue.ts',
         },
         formats: ['es'],
@@ -29,6 +31,7 @@ export default mergeConfig(
     },
     define: { 'process.env.NODE_ENV': JSON.stringify('production') },
     plugins: [
+      designerFramePlugin(),
       packagePlugin(),
       dts({
         afterDiagnostic(diagnostics) {

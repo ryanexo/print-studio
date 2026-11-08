@@ -1,12 +1,40 @@
 // @vitest-environment jsdom
+import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { MountedPrintDesigner } from '@/designer/types'
 import type { DesignStudio } from '@/studio-types'
 
 import { getStudioContext } from '@/designer/facade/bindings'
+import PrintDesignerFrame from '@/designer/frame/print-designer-frame.vue'
 import { mountPrintDesigner } from '@/designer/mount-print-designer'
 import { createErrorRuntime, createPrintStudio } from '@/index'
+
+vi.mock('virtual:print-studio-frame', () => {
+  return { default: { css: '', script: '' } }
+})
+
+vi.mock('@/designer/frame/host', async () => {
+  const { mountDesignerView } = await import('@/designer/frame/view')
+  return {
+    createDesignerFrame(
+      container: HTMLElement,
+      props: Parameters<typeof mountDesignerView>[1],
+    ) {
+      const frame = document.createElement('iframe')
+      container.append(frame)
+      const owner = frame.contentDocument
+      if (!owner) {
+        throw new Error('Missing iframe document')
+      }
+      const unmount = mountDesignerView(owner.body, props)
+      return () => {
+        unmount()
+        frame.remove()
+      }
+    },
+  }
+})
 
 vi.mock('@/designer/components/designer-shell.vue', () => {
   return { default: { template: '<div data-workspace />' } }
@@ -80,7 +108,11 @@ describe('framework independent designer mounting', () => {
     )
     await vi.advanceTimersByTimeAsync(1300)
     await designer.ready
-    expect(container.querySelector('[data-workspace]')).not.toBeNull()
+    expect(
+      container
+        .querySelector('iframe')
+        ?.contentDocument?.querySelector('[data-workspace]'),
+    ).not.toBeNull()
     studio.document.rename('Edited')
     await vi.advanceTimersByTimeAsync(0)
     expect(dirtyChange).toHaveBeenCalledWith(true)
@@ -101,7 +133,11 @@ describe('framework independent designer mounting', () => {
     const remounted = mountDesigner({ studio }, container)
     await vi.advanceTimersByTimeAsync(1300)
     await remounted.ready
-    expect(container.querySelector('[data-workspace]')).not.toBeNull()
+    expect(
+      container
+        .querySelector('iframe')
+        ?.contentDocument?.querySelector('[data-workspace]'),
+    ).not.toBeNull()
   })
 
   it('rejects duplicate containers and duplicate studio views without disturbing the first view', async () => {
@@ -112,7 +148,11 @@ describe('framework independent designer mounting', () => {
     expect(() => mountDesigner({ studio })).toThrow('already mounted')
     await vi.advanceTimersByTimeAsync(1300)
     await first.ready
-    expect(container.querySelector('[data-workspace]')).not.toBeNull()
+    expect(
+      container
+        .querySelector('iframe')
+        ?.contentDocument?.querySelector('[data-workspace]'),
+    ).not.toBeNull()
   })
 
   it('cancels pending readiness and destroys an internally owned studio', async () => {
@@ -285,5 +325,56 @@ describe('framework independent subscriptions', () => {
     offFailing()
     await errors.capture(new Error('another error'))
     expect(listener).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Vue iframe designer mounting', () => {
+  it('uses the latest save callback without recreating the owned context', async () => {
+    const originalSave = vi.fn()
+    const updatedSave = vi.fn()
+    const wrapper = mount(PrintDesignerFrame, {
+      attachTo: createContainer(),
+      props: { onSave: originalSave },
+    })
+
+    try {
+      const context = wrapper.vm.context
+      context.store().document.rename('Updated callback')
+      await wrapper.setProps({ onSave: updatedSave })
+      await wrapper.vm.save()
+
+      expect(wrapper.vm.context).toBe(context)
+      expect(originalSave).not.toHaveBeenCalled()
+      expect(updatedSave).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ name: 'Updated callback' }),
+      )
+      expect(wrapper.vm.isDirty()).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('shares the supplied studio and releases the frame without disposing its document', async () => {
+    const studio = createStudio()
+    const ready = vi.fn()
+    const wrapper = mount(PrintDesignerFrame, {
+      attachTo: createContainer(),
+      props: { onReady: ready, studio },
+    })
+    try {
+      await vi.advanceTimersByTimeAsync(1300)
+      expect(ready).toHaveBeenCalledWith(getStudioContext(studio))
+      const frame = wrapper.get('iframe').element as HTMLIFrameElement
+      expect(getStudioContext(studio).root?.()?.ownerDocument).toBe(
+        frame.contentDocument,
+      )
+      studio.document.rename('Shared iframe document')
+      expect(wrapper.vm.getDocument().name).toBe('Shared iframe document')
+      expect(wrapper.vm.isDirty()).toBe(true)
+    } finally {
+      wrapper.unmount()
+    }
+    expect(getStudioContext(studio).root).toBeUndefined()
+    expect(studio.document.data.name).toBe('Shared iframe document')
   })
 })

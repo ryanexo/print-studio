@@ -15,11 +15,12 @@ test('首例可保存恢复，且页面卸载后可以重新创建', async ({ pa
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/playground/index.html')
+  const designer = page.frameLocator('iframe.print-studio-frame')
   await expect(
     page.getByRole('button', { exact: true, name: '保存模板' }),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 20000 })
   await expect(
-    page.getByText('您好，{{ customer.name }}', { exact: true }).first(),
+    designer.getByText('您好，{{ customer.name }}', { exact: true }).first(),
   ).toBeVisible()
   await page.getByRole('button', { exact: true, name: '保存模板' }).click()
   await expect(page.getByText('模板已保存', { exact: true })).toBeVisible()
@@ -36,15 +37,15 @@ test('首例可保存恢复，且页面卸载后可以重新创建', async ({ pa
   await page.getByRole('button', { exact: true, name: '恢复模板' }).click()
   await expect(page.getByText('模板已恢复', { exact: true })).toBeVisible()
   await expect(
-    page.getByText('浏览器恢复验收', { exact: true }).first(),
+    designer.getByText('浏览器恢复验收', { exact: true }).first(),
   ).toBeVisible()
   await page.reload()
   await expect(
-    page.getByText('客户通知单', { exact: true }).first(),
+    designer.getByText('客户通知单', { exact: true }).first(),
   ).toBeVisible()
   await page.getByRole('button', { exact: true, name: '恢复模板' }).click()
   await expect(
-    page.getByText('浏览器恢复验收', { exact: true }).first(),
+    designer.getByText('浏览器恢复验收', { exact: true }).first(),
   ).toBeVisible()
   expect(errors).toEqual([])
 })
@@ -119,10 +120,11 @@ test('预览可关闭并重新打开，PDF 下载包含实际文件', async ({ p
 
 test('自定义属性、布局面板和分页输出', async ({ page }) => {
   await page.goto('/playground/index.html?example=extension')
+  const designer = page.frameLocator('iframe.print-studio-frame')
   await expect(
-    page.getByText('当前选中 1 个元素', { exact: true }),
-  ).toBeVisible()
-  await page.locator('.startup-loading').waitFor({ state: 'detached' })
+    designer.getByText('当前选中 1 个元素', { exact: true }),
+  ).toBeVisible({ timeout: 20000 })
+  await designer.locator('.startup-loading').waitFor({ state: 'detached' })
   await page.getByRole('button', { name: '运行色带 HTML' }).click()
   const result = page.frameLocator('iframe[title="色带 HTML 输出"]')
   await expect(result.locator('.print-page')).toHaveCount(2)
@@ -137,18 +139,18 @@ test('自定义属性、布局面板和分页输出', async ({ page }) => {
     'style',
     /width:100mm;height:120mm/,
   )
-  const rowsInput = page
+  const rowsInput = designer
     .locator('.designer-field')
-    .filter({ has: page.getByText('色带数量', { exact: true }) })
+    .filter({ has: designer.getByText('色带数量', { exact: true }) })
     .getByRole('textbox')
   await rowsInput.fill('25')
   await rowsInput.press('Tab')
   await page.getByRole('button', { name: '运行色带 HTML' }).click()
   await expect(result.locator('.print-page')).toHaveCount(3)
   await expect(result.locator('div[style*="border-bottom"]')).toHaveCount(25)
-  const yInput = page
+  const yInput = designer
     .locator('.designer-field')
-    .filter({ has: page.getByText('Y', { exact: true }) })
+    .filter({ has: designer.getByText('Y', { exact: true }) })
     .getByRole('textbox')
   await yInput.fill('0')
   await yInput.press('Tab')
@@ -180,7 +182,7 @@ test('文档容器可重置，导航离开后移除运行容器', async ({ page 
   const demo = page.frameLocator('iframe[title="设计器首例"]')
   await expect(
     demo.getByRole('button', { exact: true, name: '保存模板' }),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 20000 })
   await demo.getByRole('button', { exact: true, name: '保存模板' }).click()
   await expect(demo.getByText('模板已保存', { exact: true })).toBeVisible()
   await page

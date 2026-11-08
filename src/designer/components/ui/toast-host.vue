@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { CloseIcon } from 'tdesign-icons-vue-next'
-import { computed, inject } from 'vue'
+import { computed } from 'vue'
 
-import { PopupContainerKey } from '@/components/popup-layer/container'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
 const ctx = useEditorContext()
 const store = ctx.store()
 const zIndex = computed(() => ctx.zIndex.currentZIndex + 1)
-const popupContainer = inject(PopupContainerKey, undefined)
 
 function resumeToast(id: number, event: Event): void {
   const target = event.currentTarget
@@ -25,7 +23,7 @@ function resumeToast(id: number, event: Event): void {
 </script>
 
 <template>
-  <teleport :to="popupContainer?.() ?? 'body'">
+  <teleport to="body">
     <div
       v-show="store.ui.toasts.length > 0"
       class="designer-feedback"
@@ -94,7 +92,7 @@ function resumeToast(id: number, event: Event): void {
 
 <style scoped>
 .designer-feedback {
-  position: absolute;
+  position: fixed;
   inset: 0;
   display: flex;
   justify-content: center;

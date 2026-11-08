@@ -28,7 +28,7 @@ function createScene(action: TutorialOperation['action']) {
       <div id="header"></div>
     </div>
     <div class="tutorial-guide__transport"><button id="pause"></button></div>
-    <div class="tutorial-guide__popup"><button id="demonstrate"></button></div>
+    <div class="t-guide__popup"><button id="demonstrate"></button></div>
   `
   const element = (id: string) => document.getElementById(id) as HTMLElement
   const state = (
