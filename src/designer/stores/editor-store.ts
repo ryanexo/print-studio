@@ -1,5 +1,8 @@
 import { defineStore } from 'pinia'
-import { onScopeDispose, watch } from 'vue'
+import { onScopeDispose, ref, watch } from 'vue'
+
+import { createTutorialDocument } from '@/designer/tutorials/builtins'
+import { trans } from '@/locales/runtime'
 
 import type { DocumentStoreOptions } from './document-store'
 
@@ -20,6 +23,7 @@ import { createRepeatGroupStore } from './repeat-group-store'
 import { createScopeStore } from './scope-store'
 import { createSelectionStore } from './selection-store'
 import { createTemplateStore } from './template-store'
+import { createTutorialStore } from './tutorial-store'
 import { createUiStore } from './ui-store'
 import { createViewStore } from './view-store'
 import { createZIndexStore } from './z-index-store'
@@ -125,6 +129,61 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       ui,
     })
 
+    const tutorialSession = ref<null | ReturnType<
+      typeof captureTutorialSession
+    >>(null)
+    const tutorial = createTutorialStore({
+      beginSession() {
+        if (document.saving) {
+          ui.toast(trans('designer.tutorial.waitForSave'))
+          return false
+        }
+        tutorialSession.value = captureTutorialSession()
+        history.beginTemporary()
+        document.beginTemporary(createTutorialDocument())
+        view.setTool('select')
+        return true
+      },
+      dataSource,
+      document,
+      element,
+      finishSession(keep) {
+        document.finishTemporary(keep)
+        history.finishTemporary(keep)
+        const session = tutorialSession.value
+        if (!keep && session) {
+          page.setActive(session.pageId)
+          if (session.templateId) {
+            template.enterEdit(session.templateId)
+            scope.activate(session.scopePageId)
+          }
+          selection.set(session.selectionIds)
+          view.setTool(session.tool)
+          view.setZoom(session.zoom)
+          view.setScrollPos(session.scroll)
+        }
+        tutorialSession.value = null
+      },
+      followBlock,
+      page,
+      repeatGroup,
+      template,
+      ui,
+      view,
+    })
+
+    function captureTutorialSession() {
+      return {
+        pageId: page.activeId,
+        scopePageId: scope.active.id,
+        scroll: { ...view.scrollPos },
+        selectionIds: [...selection.ids],
+        templateId: template.editingId,
+        tool: view.activeTool,
+        zoom: view.zoom,
+      }
+    }
+
     function resetSession(activateFirstPage: boolean): void {
       selection.reset()
       element.cancelDraft()
@@ -184,6 +243,7 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       scope,
       selection,
       template,
+      tutorial,
       ui,
       view,
       zIndex,

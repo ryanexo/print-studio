@@ -28,6 +28,7 @@ import PageDialog from './dialogs/page-dialog.vue'
 import PreviewDialog from './dialogs/preview-dialog.vue'
 import RepeatDialog from './dialogs/repeat-dialog.vue'
 import RepeatManagerDialog from './dialogs/repeat-manager-dialog.vue'
+import TutorialDialog from './dialogs/tutorial-dialog.vue'
 import InfoBar from './panels/info-bar.vue'
 import PanelDock from './panels/panel-dock.vue'
 import CanvasStage from './stage/canvas-stage.vue'
@@ -64,12 +65,14 @@ const MENU_GROUP_ORDER: CommandGroup[] = [
   'data',
   'view',
   'export',
+  'help',
 ]
 const MENU_GROUP_ICONS: Record<CommandGroup, string> = {
   data: 'database',
   edit: 'rename',
   export: 'download',
   file: 'file',
+  help: 'help',
   layout: 'align-left',
   page: 'layers',
   view: 'eye',
@@ -135,13 +138,14 @@ onMounted(() => {
 <template>
   <!-- 最小工作区：窗口缩到阈值以下界面不再收缩，由窗口滚动条接管（overflow 恒为 clip） -->
   <div
+    data-designer-shell
     class="flex h-full flex-col overflow-hidden bg-app text-ink"
     :style="{
       minWidth: 'var(--designer-min-width)',
       minHeight: 'var(--designer-min-height)',
     }"
   >
-    <menu-bar v-if="props.menuBar" :menus="menus" />
+    <menu-bar v-if="props.menuBar" data-tutorial="menu" :menus="menus" />
 
     <div class="flex min-h-0 flex-1 flex-nowrap">
       <tool-bar v-if="props.toolBar" />
@@ -149,7 +153,7 @@ onMounted(() => {
         <options-bar v-if="props.optionsBar" />
         <!-- 画布边界：渲染崩溃降级为提示块，不拖垮整个设计器 -->
         <error-boundary :runtime="errors">
-          <canvas-stage />
+          <canvas-stage data-tutorial="canvas" />
           <template #fallback="{ error, reset }">
             <fallback-block
               :detail="describeError(error)"
@@ -178,5 +182,6 @@ onMounted(() => {
     <element-dialog />
     <guide-dialog />
     <canvas-color-dialog />
+    <tutorial-dialog />
   </div>
 </template>
