@@ -1,78 +1,65 @@
 # 安装与快速开始
 
-## 构建与安装库包
+## 安装
 
-本仓库根包是私有开发包，实际可发布包由 `vite.lib.config.ts` 生成到 `dist/lib/`。在仓库中执行：
-
-```bash
-pnpm install --frozen-lockfile
-pnpm build:lib
-npm pack ./dist/lib
-```
-
-将生成的 `print-studio-0.1.0.tgz`（版本以根 `package.json` 为准）安装到宿主项目：
+在可获取 `print-studio` 包的项目中安装库与 Vue 3.5：
 
 ```bash
-pnpm add ./print-studio-0.1.0.tgz vue@^3.5.0
+pnpm add print-studio vue
 ```
 
-已发布到业务使用的 npm registry 后，可直接安装相应版本的 `print-studio`。库提供 ESM、类型声明、CSS 及 Worker 资源，使用 Vite 等支持这些资源的构建工具接入，保留完整库产物。
+仓库内可执行 `pnpm build:lib`，然后在业务项目通过 `pnpm add /绝对路径/dist/lib` 安装本地产物。库提供 ESM，示例面向浏览器环境。
 
-## 从零生成 HTML
-
-在浏览器应用中调用：
+## Demo：第一份客户通知单
 
 ```ts
-import type { PrintDocument } from 'print-studio'
 import { createPrintStudio } from 'print-studio'
-import { createElement, createPage, DOCUMENT_VERSION } from 'print-studio/core'
 
-const studio = createPrintStudio()
-const page = createPage(210, 297, '订单')
-const title = createElement(
-  'text',
-  { x: 15, y: 20, width: 120, height: 12 },
-  studio.elements,
-)
-title.props.text = '订单号：{{ order.number }}'
-page.elements.push(title)
-
-const template: PrintDocument = {
-  version: DOCUMENT_VERSION,
-  name: '订单模板',
-  pages: [page],
-}
-
-try {
-  const result = await studio.toHTML(template, {
-    order: { number: 'SO-2026-001' },
-  })
-  console.log(result.html, result.warnings, result.execution)
-} finally {
-  studio.dispose()
-}
+const studio = createPrintStudio({ storage: false })
+studio.document.rename('客户通知单')
+const page = studio.page.active ?? studio.page.create()
+page.update({ width: 210, height: 297, name: '通知单' })
+const message = page.elements.add({
+  type: 'text',
+  x: 20,
+  y: 30,
+  width: 170,
+  height: 20,
+  props: { text: '尊敬的 {{ customer.name }}，您的订单已发货。', fontSize: 14 },
+})
+page.elements.updateProps(message, { autoHeight: true })
+const result = await studio.export.html({ customer: { name: '张女士' } })
+console.log(result.html, result.warnings)
+const json = studio.export.json()
+studio.dispose()
 ```
 
-`createPrintStudio()` 为每个实例装配内置元素与 HTML / PDF 解析器。`createElement` 的第三个参数使用该实例的 `elements`，确保创建与渲染使用同一注册表；`core` 导出的全局注册表本身不会自动装配内置元素。
+创建实例后已有默认页面和内置空白页面模板。`page.create()` 会新增页面；希望从现有空白页开始时使用 `page.active`。每个独立任务持有自己的实例，完成后 `dispose()`。
 
-## 生成 PDF
-
-在同一运行时的生命周期内，使用 `toPDF`：
+## Demo：加载已有打印模板再打印
 
 ```ts
-const result = await studio.toPDF(template, {
-  order: { number: 'SO-2026-001' },
-})
-const url = URL.createObjectURL(result.blob)
-const link = document.createElement('a')
-link.href = url
-link.download = '订单.pdf'
-link.click()
-setTimeout(() => URL.revokeObjectURL(url), 1000)
+import { createPrintStudio } from 'print-studio'
+
+const response = await fetch('/api/print-templates/invoice')
+if (!response.ok) {
+  throw new Error(`模板读取失败：${response.status}`)
+}
+const json = await response.text()
+const studio = createPrintStudio({ storage: false })
+studio.document.loadJson(json)
+const result = await studio.print({ order: { number: 'SO-001' }, items: [] })
+console.log(result.warnings)
 ```
 
-该片段延续前例中的文档与实例，应在 `studio.dispose()` 前执行。PDF 返回 `Blob`，可下载或上传；调用浏览器打印请使用 `studio.print()`。
+打印通常从用户点击按钮触发。打印实例应保留到打印交互结束或宿主页面卸载时再销毁；调用结果不能证明纸张实际打印成功。
 
-## 下一步
+## 选择入口
 
-查看[完整订单设计示例](./recipe)，从空文档完成页眉页脚、动态明细、签收区域和标签排版。按功能查阅[设计操作 API](./design-api)、[内置元素属性](./elements)与[布局组合](./layout)；查看[打印运行时](./runtime)了解取消、预览、超时与资源释放；查看 [Vue 设计器](./designer)接入模板编辑与保存。
+| 入口 | 使用方式 |
+| --- | --- |
+| `print-studio` | `createPrintStudio(options)` 创建完整 facade；公共参数类型也从这里导入 |
+| `print-studio/vue` | `usePrintStudio(options)` 随 Vue 作用域清理；`PrintDesigner` 接入可视化编辑 |
+| `print-studio/style.css` | 挂载可视化设计器时导入一次 |
+
+继续阅读[文档与业务数据](./document)，或直接运行[完整订单 demo](./recipe)。

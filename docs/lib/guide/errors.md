@@ -1,59 +1,88 @@
-# 异常处理与输出边界
+# 错误、告警与生命周期
 
-## 统一异常处理
-
-`createPrintStudio` 的输出方法捕获运行失败后先调用 `studio.errors.capture(error, { source })`，再重新抛出原异常，调用方可以在业务边界处理失败。`source` 分别为 `runtime.html`、`runtime.pdf`、`runtime.preview`、`runtime.print`。
+## Demo：统一错误提示与记录
 
 ```ts
 import { createErrorRuntime, createPrintStudio } from 'print-studio'
 
 const errors = createErrorRuntime({
-  report(event, decision) {
-    console.error(event.context.source, event.error, decision)
+  report(event) {
+    console.error('打印任务失败', event.context.source, event.error)
   },
 })
-
-const studio = createPrintStudio({ errors })
+const removeRule = errors.addRule(
+  {
+    match() {
+      return true
+    },
+    handle(event) {
+      const message =
+        event.error instanceof Error ? event.error.message : String(event.error)
+      console.log('在业务页面展示：', message)
+      return { handled: true }
+    },
+  },
+  { prepend: true },
+)
+const studio = createPrintStudio({ errors, storage: false })
+try {
+  studio.document.loadJson('{invalid json')
+} catch {
+  console.log('导入未完成，允许用户重新选择文件')
+}
+removeRule()
+studio.dispose()
 ```
 
-`report` 用于接入宿主日志系统。`createErrorRuntime` 默认包含静默异常规则；没有匹配规则也没有自定义 `report` 时使用控制台记录。独立打印运行时不自动提供设计器的弹窗或 toast 展示。
+facade 操作失败会进入 `studio.errors`，同步操作仍抛错，异步操作仍拒绝 Promise。业务调用方应接住失败以恢复按钮、表单或任务状态，不必再次重复上报同一次 facade 失败。错误规则首个匹配生效；`addRule` 返回移除函数。
 
-| API | 含义 |
-| --- | --- |
-| `errors.capture(error, context?)` | 返回 `Promise<ErrorResult>`，`context` 未传时来源为 `manual` |
-| `errors.addRule(rule, { prepend? }?)` | 添加策略，返回移除函数；`prepend` 可提高优先级 |
-| `ErrorRule.match(event)` | 是否匹配该错误 |
-| `ErrorRule.handle(event)` | 返回 `{ handled, report?, code?, data? }`，支持 Promise |
+`createErrorRuntime` 可配置 `rules/defaultRules/report/onFailure`。规则返回 `handled`（是否已处理）、可选 `report: false`（不记录）、`code/data`（业务附加信息）。`onFailure` 处理错误规则或记录回调自身失败。
 
-按规则顺序采用第一个匹配的处理结果。`report: false` 关闭该结果上报；`handled` 表示已处理。结果含 `duplicate`，同一错误对象在处理中的重复捕获会复用任务，该机制不是永久去重。
-
-`ErrorEvent`、`ErrorRule`、`ErrorRuntime` 可从主入口导入。其他关联类型可从函数签名推导，未从入口按名称导出的类型不可通过内部路径导入。
-
-## 设计器错误
-
-设计器插件内将独立异步任务的失败汇入上下文：
+## 外部异步任务错误
 
 ```ts
-await ctx.errors.capture(error, { source: 'business.load-template' })
+async function loadFromServer() {
+  let json: string
+  try {
+    const response = await fetch('/api/print-templates/invoice')
+    if (!response.ok) {
+      throw new Error(`读取失败：${response.status}`)
+    }
+    json = await response.text()
+  } catch (error) {
+    await studio.errors.capture(error, { source: 'business.loadTemplate' })
+    return
+  }
+  studio.document.loadJson(json)
+}
 ```
 
-契约违反抛出 `Error`；需要用户知道的领域失败使用 `DesignerException`（从 `print-studio/core` 导入）。未选中、用户取消等预期分支使用守卫或就地提示。
+仅对 facade 之外的失败显式 `capture`。上例 `loadJson` 失败仍由 facade 处理并向调用方抛出。用户取消导出可以通过自己的 `AbortSignal` 判断并恢复界面。
 
-命令异常经 `command:error` 自动汇入，`commands.execute()` 返回 `false`；组件暴露的 `save()` 捕获展示后仍会拒绝。不要假设所有公开方法具有相同的错误返回方式。
+## 告警不等于异常
 
-## 输出告警与限制
+```ts
+const result = await studio.toHTML({ items: [] })
+if (result.warnings.length > 0) {
+  console.log('请确认以下输出提示：', result.warnings)
+}
+```
 
-| 场景 | 实际边界 |
-| --- | --- |
-| 绑定数据缺失 | 检查顶层键、数组路径与返回的 `warnings` |
-| 元素缺失或输出降级 | 隐藏或未知类型可能跳过，单元素失败可局部降级；也要检查控制台 |
-| 混合纸张尺寸 | PDF 为各页设置尺寸；HTML 的全局 `@page size` 使用第一页尺寸 |
-| 中文 PDF | 部分文字经 Canvas 光栅化，不保证所有文字可选择 |
-| 旋转 PDF | 使用 XHTML / SVG foreignObject / Canvas 路径，跨域资源或解码失败可能降级 |
-| `rasterPxPerMm` | 影响旋转元素路径，不统一控制所有文本的光栅密度 |
-| 图片与字体 | 必须允许浏览器访问资源；预览等待解码及字体就绪，资源超时会失败 |
-| 服务端调用 | 不能把整个运行时视为无 DOM 的 SSR / Node 打印引擎 |
-| 浏览器打印 | 需要用户与系统打印对话框交互，不提供静默打印或打印机完成状态 |
-| Worker | 开启配置后仍可能因自定义解析器、元素能力或环境限制回退 |
+绑定缺失或资源问题可能产生告警而仍返回结果；不要仅以 Promise 成功作为输出完整的判断。区块创建返回 `undefined` 是另一种预期失败形式，应检查返回值后再使用。
 
-关闭预览时使用 `handle.close()`，宿主页面或业务模块销毁时调用 `studio.dispose()`。组件挂载的设计器由组件自动销毁；自行创建的编辑器上下文需要调用 `ctx.dispose?.()`。
+## 清理资源
+
+```ts
+const off = studio.events.on('document:changed', () => {
+  console.log(studio.document.dirty)
+})
+const preview = await studio.preview()
+
+function closeWorkspace() {
+  off()
+  preview.close()
+  studio.dispose()
+}
+```
+
+非 Vue 实例由持有方销毁；Vue 组件作用域中的 `usePrintStudio()` 自动清理。关闭预览、取消待完成的预览/导出请求后再释放工作区；销毁后的句柄与 facade 不再用于读取或修改。纯导出任务可以在 `try/finally` 中销毁，浏览器打印则保留实例到打印交互结束或页面退出。
