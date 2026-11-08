@@ -5,6 +5,7 @@ export default defineConfig({
   title: 'Print Studio',
   description: '从零学习打印模板设计、数据绑定、Vue 集成与业务打印',
   base: process.env.DOCS_BASE ?? '/',
+  outDir: '../../dist/docs',
   srcExclude: ['**/AGENTS.md', 'api/**', 'examples/**'],
   themeConfig: {
     nav: [

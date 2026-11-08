@@ -16,7 +16,6 @@ export default defineConfig(
 
   globalIgnores([
     '**/dist/**',
-    '**/dist-example/**',
     '**/dist-ssr/**',
     '**/lib/**',
     '**/coverage/**',

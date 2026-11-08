@@ -43,8 +43,6 @@ pnpm dev
 | `pnpm preview` | 使用 Vite 预览 Web 构建结果 |
 | `pnpm pack:lib` | 构建组件库后执行 `npm pack ./lib` |
 | `pnpm publish:lib` | 构建组件库后执行 `npm publish ./lib`，会实际发布 |
-| `pnpm dev:embedded` | 启动基于包导出的嵌入示例，监听 `127.0.0.1:5190` |
-| `pnpm build:embedded` | 构建嵌入示例到 `dist-example/` |
 | `pnpm test` | 执行 `vitest run` |
 | `pnpm lint` / `pnpm lint:oxlint` | ESLint / Oxlint 检查 |
 | `pnpm format:check` / `pnpm format` | Prettier 检查 / 写入格式化结果 |
@@ -94,7 +92,6 @@ pnpm preview
 ├── .agents/                     Agent 架构、编码、扩展与术语约束
 ├── build/                       构建共享配置、包元数据与 CSS 作用域插件
 ├── docs/                        项目使用指南与 API 文档（docs/lib/ 为 VitePress 站点）
-├── examples/embedded/           宿主嵌入、保存与独立输出示例
 ├── scripts/                     浏览器交互与国际化验证脚本
 ├── src/
 │   ├── main.ts                  启动加载状态、延迟加载 bootstrap 与失败重试
@@ -391,8 +388,6 @@ async function saveDocument(document: PrintDocument): Promise<void> {
 事件为 `ready(context)`、`dirty-change(boolean)`、`error(error)`；`error` 覆盖组件捕获、命令错误及暴露保存方法的失败，不是所有 `ctx.errors` 的统一订阅接口。组件 ref 暴露 `context/getDocument/loadDocument/save/isDirty`。
 
 props 包括 `initialDocument/onSave/storage/settings/elements/parsers/plugins/presets/rendering/ui/zIndex`。`initialDocument` 引用变化会加载文档；插件、注册表等配置在创建时装配，并非所有 props 都被动态监听。运行时调整通过 `ready` 上下文 action 或重建组件完成。
-
-完整示例见 `examples/embedded/main.ts`，包括异步加载、打开/关闭、脏状态、保存快照、预设和独立输出。
 
 ### 源码层直接调用解析器
 
