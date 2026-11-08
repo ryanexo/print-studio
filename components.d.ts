@@ -19,6 +19,8 @@ declare module 'vue' {
     TFormItem: typeof import('tdesign-vue-next')['FormItem']
     TInput: typeof import('tdesign-vue-next')['Input']
     TInputNumber: typeof import('tdesign-vue-next')['InputNumber']
+    TMessage: typeof import('tdesign-vue-next')['Message']
+    TNotification: typeof import('tdesign-vue-next')['Notification']
     TProgress: typeof import('tdesign-vue-next')['Progress']
     TRadioGroup: typeof import('tdesign-vue-next')['RadioGroup']
     TSelect: typeof import('tdesign-vue-next')['Select']

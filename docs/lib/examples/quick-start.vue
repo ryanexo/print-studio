@@ -17,14 +17,14 @@ const input = { customer: { name: '张女士' } }
 const page = studio.page.active ?? studio.page.create()
 
 studio.document.rename('客户通知单')
-page.elements.add({
+const notice = page.elements.add({
   type: 'text',
   x: 20,
   y: 30,
   width: 170,
   height: 20,
-  props: { text: '您好，{{ customer.name }}', fontSize: 16 },
 })
+page.elements.updateProps(notice, { text: '您好，{{ customer.name }}', fontSize: 16 })
 
 async function runTask(operation: () => Promise<void> | void) {
   busy.value = true

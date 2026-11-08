@@ -1,5 +1,7 @@
 # Print Studio：从模板设计到业务打印
 
+直接运行[示例练习](./guide/playground)，或先看[设计器区域与操作](./guide/designer-tour)。当前版本与验证范围见[版本与迁移](./guide/compatibility)。
+
 通过可视化设计器或代码制作打印模板，注入业务数据，生成 HTML / PDF 并预览、打印。从零接入推荐先读[简介与入口选择](./guide/introduction)，再运行[快速开始](./guide/getting-started)。
 
 Vue 页面通常使用 `usePrintStudio()` 获取工作区；由业务模块持有或通过代码设计时使用 `createPrintStudio()` 创建独立工作区。二者返回相同的业务操作入口，分别提供[工厂文档](./guide/create-print-studio)和[组合式函数文档](./guide/use-print-studio)。已有模板只需输出时使用 [createPrintRenderer](./guide/renderer)。
@@ -26,6 +28,7 @@ Vue 页面通常使用 `usePrintStudio()` 获取工作区；由业务模块持�
 | JSON / HTML / PDF、文件导入、预览、打印、批量输出 | [导入导出与打印](./guide/runtime) |
 | 已有模板直接输出，无需编辑工作区 | [纯输出实例与迁移](./guide/renderer) |
 | 在 Vue 中接入设计器和业务按钮 | [Vue 接入](./guide/designer) |
+| 在非 Vue 宿主挂载设计器、读取状态并管理卸载 | [命令式挂载](./guide/designer#命令式挂载) |
 | 添加菜单、快捷键、自定义元素与输出能力 | [插件与自定义元素](./guide/customization) |
 | 监听业务变化、接入错误提示、清理资源 | [事件](./guide/extensions)、[错误与生命周期](./guide/errors) |
 | 从零制作含明细、签字区和标签的订单 | [完整订单 demo](./guide/recipe) |

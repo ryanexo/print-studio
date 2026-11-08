@@ -46,6 +46,17 @@ facade 操作失败会进入 `studio.errors`，同步操作仍抛错，异步操
 
 `createErrorRuntime` 可配置 `rules/defaultRules/report/onFailure`。规则返回 `handled`（是否已处理）、可选 `report: false`（不记录）、`code/data`（业务附加信息）。`onFailure` 处理错误规则或记录回调自身失败。
 
+需要观察所有进入错误运行时的失败时，可以订阅 `studio.errors`：
+
+```ts
+const offErrors = studio.errors.subscribe((event) => {
+  console.error(event.context.source, event.error)
+})
+offErrors()
+```
+
+`subscribe(listener: (event: ErrorEvent) => void)` 返回解绑函数，不回放历史错误，也不改变错误是否已处理；展示仍由 `addRule` 配置。监听器在规则处理前收到事件，包含 `error` 和 `context`；监听器自身抛出的错误会交给 `onFailure`，不会阻止其他监听器或规则执行。相同错误对象仍按错误运行时规则去重，仅通知一次。自定义注入的 `ErrorRuntime` 也必须实现 `subscribe`。
+
 创建实例期间的配置或初始化失败直接从工厂抛出，尚无可用实例时由创建方处理。`createPrintRenderer` 的输出操作同样先捕获再拒绝 Promise，见[纯输出指南](./renderer)。
 
 ## 命令：执行与界面分发
@@ -123,5 +134,7 @@ function closeWorkspace() {
 ```
 
 `createPrintStudio()` 创建的实例由持有方销毁，即使它在 Vue `setup` 中创建也需安排清理。当前 Vue 作用域中的 `usePrintStudio()` 自动释放 facade；仅当它创建了运行时才一并释放运行时，复用的外部或注入上下文由原持有方销毁，见[所有权说明](./designer#上下文复用与资源所有权)。`createPrintRenderer()` 同样由持有方手动销毁。
+
+命令式挂载通过 `unmount()` 清理视图，是否同时销毁工作区取决于是否传入外部 `studio`，见[命令式挂载](./designer#命令式挂载)。`studio.state.subscribe` 随 facade 销毁自动解绑；`studio.errors.subscribe` 的解绑函数由订阅方持有并清理，尤其是共享外部错误运行时时。
 
 关闭预览、取消待完成的预览/导出请求后再释放工作区；销毁后的句柄与 facade 不再用于读取或修改。纯导出任务可以在 `try/finally` 中销毁，浏览器打印则保留实例到打印交互结束或页面退出。

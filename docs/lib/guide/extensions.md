@@ -2,6 +2,8 @@
 
 `createPrintStudio()` 与 `usePrintStudio()` 返回的工作区通过 `studio.events.on` 订阅事件。独立创建的实例各有事件总线；复用同一个编辑器上下文的工作区共享事件。纯输出实例 `createPrintRenderer()` 不提供事件接口。
 
+如果只需要刷新外部 UI 的核心状态，不必从多个事件自行合并字段，直接使用 `studio.state.getSnapshot()` 与 `studio.state.subscribe(listener)`；该 API 也适用于命令式挂载的设计器。事件总线仍适合需要动作 payload 和完整事件目录的场景。
+
 ## 订阅 API
 
 | 调用 | 回调参数 | 返回值 |
@@ -51,6 +53,7 @@ function stopListening() {
 | 元素 | `element:added/removed/updated/renamed/flags-changed/reordered`、`elements:changed` |
 | 排版 | `element:aligned/distributed/nudged/duplicated` |
 | 选区和历史 | `selection:changed`、`history:changed/pushed` |
+| 核心 UI 状态 | `state:changed`；通常使用 `studio.state.subscribe` |
 | 剪贴板 | `clipboard:copied/cut/pasted` |
 | 数据源 | `datasource:upserted/removed` |
 | 页面模板 | `template:added/applied/removed/updated` |
@@ -80,8 +83,9 @@ off()
 
 - 动作事件：store action 成功返回后，先派发该动作映射的语义事件，再派发 `action:<子域>.<动作>`；异步 action 等待成功完成。内部组合 action 会产生自己的通知，一次 facade 调用可能对应多个事件。动作成功返回也可能只是守卫提前退出，不能仅凭通知认定数据变化。
 - 状态事件：`document:changed`、`selection:changed`、`hover:changed`、`editing:changed`、`template:edit-changed`、`tool:changed`、`zoom:changed`、`settings:changed`、`canvas:background-changed` 由 Vue `watch` 派生，默认批处理，可能在同步 API 返回后触发。同一轮多次修改不保证逐次通知；需要等待时使用 Vue 的 `await nextTick()`。
+- `state:changed` 是例外：使用同步 watch，在当前页面 ID、撤销 / 重做可用性、dirty 或选区 ID 变化时发出 `{}`；一次操作可能多次触发。通过 `studio.state.getSnapshot()` 读取不可变快照，不需等待 `nextTick()`。
 - 总线派发时，同名监听器同步运行，然后运行通配监听器。总线不等待异步回调，也不隔离回调抛出的异常。回调应保持轻量；独立异步失败使用 `studio.errors.capture` 汇入[统一错误处理](./errors)。
-- `document:changed` 深度观察整个文档，含连续拖拽、输入中间态、加载和历史恢复；它不是历史提交通知、保存成功或 dirty 状态变化通知。保存后 dirty 可以改变而文档数据不变，保存按钮应读取响应式 `studio.document.dirty` 或使用组件的 `dirty-change`。
+- `document:changed` 深度观察整个文档，含连续拖拽、输入中间态、加载和历史恢复；它不是历史提交通知、保存成功或 dirty 状态变化通知。保存后 dirty 可以改变而文档数据不变，保存按钮应使用 `studio.state.subscribe`、响应式 `studio.document.dirty` 或组件的 `dirty-change`。
 - 撤销、重做和加载恢复整体状态，不会逐个重放所有元素、页面或区块操作事件。维护完整文档镜像时监听 `document:changed` 并读取 `studio.document.data`，不要仅靠增删事件拼接状态。
 - payload 可能含内部响应式模型引用，不保证是深拷贝快照。只读使用；需长期保存时通过工作区查询快照，修改仍通过 facade 方法。
 
@@ -97,6 +101,12 @@ off()
 | `document:loaded` | `{ skippedTypes?: string[] }` | `document.loadJson` 成功后；当前绑定层传入 `{}`，不可依赖此字段取得跳过的元素类型 |
 | `document:new` | `{}` | 新建文档动作完成后 |
 | `document:renamed` | `{ name: string }` | 重命名动作完成后；`name` 为动作入参，最终名称应查询文档 |
+
+### 核心 UI 状态
+
+| 事件 | payload | 触发时机与说明 |
+| --- | --- | --- |
+| `state:changed` | `{}` | 当前页面 ID、历史可用性、dirty 或选区 ID 变化时同步通知；使用 `studio.state.getSnapshot()` 读取当前快照，详见[状态订阅](./designer#在-vue-中响应状态) |
 
 ### 页面
 
@@ -250,9 +260,12 @@ off()
 泛化通知适合诊断和观察没有专用语义事件的动作。它不是事务提交日志，内部组合调用可能先后产生多个 action 事件，外层失败时已发生的内部通知不会撤回。`action:failed` 与 `command:error` 可能描述同一次失败，统一错误展示仍使用 `studio.errors`，不要重复弹出提示。输出 API 的异步失败不保证产生 action 或 command 事件，应处理其返回的 Promise。
 
 ```ts
-const offAction = studio.events.on('action:guide.add', ({ name, args, result }) => {
-  console.log(name, args, result)
-})
+const offAction = studio.events.on(
+  'action:guide.add',
+  ({ name, args, result }) => {
+    console.log(name, args, result)
+  },
+)
 const offFailure = studio.events.on('action:failed', ({ name, error }) => {
   console.log('动作失败：', name, error)
 })

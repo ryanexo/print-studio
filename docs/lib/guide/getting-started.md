@@ -1,5 +1,7 @@
 # 安装与快速开始
 
+希望先看到运行结果，可直接打开[示例练习](./playground)；界面区域见[设计器区域与操作](./designer-tour)。
+
 本页从新的 Vue 3 项目开始，完成“看到设计器 → 编辑文本 → 保存与恢复模板 → 注入数据预览 → 打印”。不需要后端接口。入口区别见[简介与入口选择](./introduction)。
 
 ## 创建 Vue 项目
@@ -16,19 +18,21 @@ pnpm install
 
 ## 安装库
 
-在可获取 `print-studio` 包的项目中安装库与 Vue 3.5：
+在可获取 `print-studio` 包的项目中安装库；Vue 已作为库的运行时依赖自动安装，Vue 宿主使用兼容的 3.5+ 版本：
 
 ```bash
-pnpm add print-studio vue@^3.5.0
+pnpm add print-studio
 ```
 
 仓库源码不代表已经发布 npm 包。若包源中没有此包，在 Print Studio 仓库执行 `pnpm install`、`pnpm build:lib`，再回到业务项目安装本地产物，路径替换为实际绝对路径：
 
 ```bash
-pnpm add "C:/path/to/ryan-printer/dist/lib" vue@^3.5.0
+pnpm add "C:/path/to/ryan-printer/dist/lib"
 ```
 
 两种安装方式任选一种。库提供 ESM，示例面向浏览器环境。无需自行给工作区安装 Pinia 插件。
+
+非 Vue 宿主可直接使用[命令式挂载](./designer#命令式挂载)，无需先创建 Vue 项目。
 
 ## 编写第一个设计器页面
 

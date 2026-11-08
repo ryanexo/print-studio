@@ -2,13 +2,14 @@
 
 Print Studio 用于制作可编辑的打印模板，再注入业务数据生成 HTML、PDF，或调用浏览器预览和打印。你可以通过 Vue 设计器编辑，也可以完全通过代码创建页面和元素。
 
-本指南假设你了解 JavaScript / TypeScript；接入可视化设计器还需要 Vue 3 的组件与组合式 API 基础。
+本指南假设你了解 JavaScript / TypeScript；组件接入需要 Vue 3 的组件与组合式 API 基础，其他浏览器宿主可使用命令式挂载。
 
 ## 先选择你要完成的任务
 
 | 你的任务 | 推荐入口 | 下一步 |
 | --- | --- | --- |
 | 在 Vue 页面中放一个设计器，页面关闭时释放工作区 | `usePrintStudio()` + `PrintDesigner` | [快速开始](./getting-started) |
+| 在非 Vue 代码中挂载设计器并自行控制生命周期 | `mountPrintDesigner()` | [Vue 设计器](./designer#命令式挂载) |
 | 业务服务持有工作区、跨组件或路由保留编辑状态 | `createPrintStudio()`，按需传给 `PrintDesigner` | [独立工作区 API](./create-print-studio) |
 | 用代码创建或修改打印模板，不挂设计器 | `createPrintStudio()` | [代码设计第一份文档](./code-first) |
 | 已有模板，只需注入数据输出 | `createPrintRenderer()` | [纯输出实例](./renderer) |
@@ -48,12 +49,13 @@ Print Studio 用于制作可编辑的打印模板，再注入业务数据生成 
 
 ## 运行环境和包入口
 
-当前库提供 ESM，Vue peer dependency 为 `^3.5.0`。即使通过代码操作工作区，业务项目仍需安装 Vue；无需自行给该工作区安装 Pinia。纯输出入口不创建编辑 store，但输出仍依赖浏览器 DOM / Canvas、字体和图片资源。这里的示例不承诺 Node.js / SSR 服务端直接渲染。
+当前库提供 ESM，Vue `^3.5.0` 已作为发布包的运行时依赖自动安装；非 Vue 宿主无需自行编写 Vue 组件或安装 Pinia 插件，已有 Vue 项目应使用兼容版本。纯输出入口不创建编辑 store，但输出仍依赖浏览器 DOM / Canvas、字体和图片资源。这里的示例不承诺 Node.js / SSR 服务端直接渲染。
 
 | 入口                     | 职责                                           |
 | ------------------------ | ---------------------------------------------- |
 | `print-studio`           | 编辑工作区工厂、文档与 facade 类型、错误运行时 |
 | `print-studio/vue`       | Vue 组合式函数、设计器组件、上下文和插件类型   |
+| `print-studio/designer`  | 命令式挂载设计器及其类型                       |
 | `print-studio/runtime`   | 已有模板的纯输出运行时                         |
 | `print-studio/core`      | 文档反序列化、元素定义及核心类型等扩展契约     |
 | `print-studio/style.css` | 可视化设计器样式，在宿主导入一次               |
