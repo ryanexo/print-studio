@@ -7,7 +7,6 @@ import type {
   SFormValues,
 } from './types'
 
-import { reportError } from './diagnostics'
 import { isGroupSchemaNode } from './utils'
 
 export function resolveNodeId(node: SFormSchemaNode): string {
@@ -41,7 +40,7 @@ export function checkSchemaIds(schema: SFormSchema): void {
   for (const node of walkSchema(schema)) {
     const id = resolveNodeId(node)
     if (seen.has(id)) {
-      reportError(
+      throw new Error(
         trans('components.schema.duplicateElementId', { elementId: id }),
       )
     }

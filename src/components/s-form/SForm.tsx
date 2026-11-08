@@ -26,7 +26,6 @@ import type {
 
 import { getSFormAdapter } from './adapter'
 import { SFormContextKey } from './context'
-import { reportError } from './diagnostics'
 import { buildSchemaIndex } from './schema'
 import { createSFormStateStore } from './states'
 import { useFormLayout } from './use-form-layout'
@@ -131,8 +130,7 @@ export default defineComponent({
       options?: SFormValidateOptions,
     ): Promise<SFormValidateResult> {
       if (!formRef.value) {
-        reportError(trans('components.sForm.validationBeforeMount'))
-        return { fields: {}, valid: true }
+        throw new Error(trans('components.sForm.validationBeforeMount'))
       }
 
       const result = await stateStore.validateFields(options)

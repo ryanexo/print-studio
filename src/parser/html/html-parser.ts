@@ -78,21 +78,27 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     document: PrintDocument,
   ): string {
     const definition = this.elements.get(node.type)
-    if (!definition || !node.visible) {
+    if (!node.visible) {
       return ''
+    }
+    if (!definition) {
+      throw new Error(
+        trans('core.documentModel.unregisteredElementType', {
+          elementType: node.type,
+        }),
+      )
     }
     let inner: string
     try {
       inner = definition.toHtml({ document, node, page, props: node.props })
     } catch (error) {
-      console.warn(
+      throw new DesignerException(
         trans('parser.htmlParser.elementRenderFailed', {
           elementId: node.id,
           elementType: node.type,
         }),
-        error,
+        { cause: error, code: 'render.html-element-failed' },
       )
-      return ''
     }
     const shellStyle: Record<string, string> = {
       height: `${round(node.height)}mm`,

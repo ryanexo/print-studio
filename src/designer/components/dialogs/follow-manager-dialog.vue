@@ -81,12 +81,12 @@ function resolveTarget(block: FollowBlock) {
 }
 
 function execute(id: string, ...args: unknown[]): void {
-  void ctx.commands.execute(id, ...args)
+  void ctx.commands.dispatch(id, ...args)
 }
 
-function removeBlock(): void {
+async function removeBlock(): Promise<void> {
   if (pendingRemoval.value) {
-    execute('data.removeFollow', pendingRemoval.value.id)
+    await ctx.commands.execute('data.removeFollow', pendingRemoval.value.id)
   }
   pendingRemovalId.value = null
 }

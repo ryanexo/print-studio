@@ -9,15 +9,10 @@ import type { SFormContext } from './context'
 import type { SFormSchemaItem, SFormSlotConfig } from './types'
 
 import { SFormContextKey } from './context'
-import { reportError, reportWarning } from './diagnostics'
+import { reportWarning } from './diagnostics'
 import { SFormFieldContextKey } from './field-status'
 import { getSFormComponent } from './registry'
 import { resolveFieldStatus } from './states'
-
-/**
- * 已报告过的未注册类型（去重，避免渲染帧内重复刷屏）
- */
-const reportedTypes = new Set<string>()
 
 /**
  * 把插槽配置（字符串引用 / 渲染函数）解析为可传给组件的 slots 对象
@@ -124,16 +119,11 @@ export default defineComponent({
       const { item } = props
       const control = component.value
       if (!control) {
-        // 字段会静默消失，属于数据正确性问题，全环境报告
-        if (!reportedTypes.has(item.type)) {
-          reportedTypes.add(item.type)
-          reportError(
-            trans('components.fieldRenderer.unregisteredComponent', {
-              componentType: item.type,
-            }),
-          )
-        }
-        return null
+        throw new Error(
+          trans('components.fieldRenderer.unregisteredComponent', {
+            componentType: item.type,
+          }),
+        )
       }
 
       const itemProps = item.itemProps ?? {}

@@ -2,7 +2,7 @@
 import type { DropdownOption } from 'tdesign-vue-next'
 import type { PropType } from 'vue'
 
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
@@ -168,6 +168,32 @@ describe('组级状态合并', () => {
 })
 
 describe('事件模型', () => {
+  it('propagates async action failures to Vue and stops the group click', async () => {
+    const failure = new Error('Action failed')
+    const errorHandler = vi.fn()
+    const wrapper = mount(ButtonGroup, {
+      global: {
+        config: { errorHandler },
+        stubs: { TButton: TButtonStub, TDropdown: TDropdownStub },
+      },
+      props: {
+        actions: [
+          {
+            id: 'save',
+            onClick: async () => {
+              throw failure
+            },
+            text: 'Save',
+          },
+        ],
+      },
+    })
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+    expect(errorHandler.mock.calls[0]?.[0]).toBe(failure)
+    expect(wrapper.emitted('click')).toBeUndefined()
+    wrapper.unmount()
+  })
   it('普通按钮点击触发 action.onClick 并冒泡为携带 id 的组级 click', async () => {
     const onSaveClick = vi.fn()
     const wrapper = mountGroup({

@@ -59,7 +59,7 @@ function onGuideContextMenu(event: MouseEvent, guide: Guide): void {
 }
 
 function execute(id: string, ...args: unknown[]): void {
-  void commands.execute(id, ...args)
+  void commands.dispatch(id, ...args)
 }
 
 function guideStyle(guide: Guide): Record<string, string> {

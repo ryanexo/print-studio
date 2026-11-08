@@ -73,16 +73,16 @@ const Action = defineComponent({
 
         // 菜单项（含子菜单）点击统一冒泡为组级 click；
         // 对象形式传入的原始 onClick 仍需优先执行
-        onClick(dropdownItem, context) {
-          baseProps.onClick?.(dropdownItem, context)
+        async onClick(dropdownItem, context) {
+          await baseProps.onClick?.(dropdownItem, context)
 
           emit('click', { e: context.e, value: dropdownItem.value })
         },
       }
     }
 
-    function handleClick(event: MouseEvent) {
-      props.action.onClick?.(event)
+    async function handleClick(event: MouseEvent) {
+      await props.action.onClick?.(event)
 
       emit('click', { e: event })
     }

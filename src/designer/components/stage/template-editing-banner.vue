@@ -30,7 +30,7 @@ const baseTemplateOptions = computed(() => {
 })
 
 function openPageSettings(): void {
-  void ctx.commands.execute('template.pageSetup')
+  void ctx.commands.dispatch('template.pageSetup')
 }
 
 function rename(): void {

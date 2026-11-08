@@ -57,7 +57,7 @@ function round(value: number): number {
 }
 
 function execute(id: string, ...args: unknown[]): void {
-  void ctx.commands.execute(id, ...args)
+  void ctx.commands.dispatch(id, ...args)
 }
 
 function activatePage(pageId: string): void {

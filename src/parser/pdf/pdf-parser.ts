@@ -72,7 +72,6 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
   /** 旋转元素：同一份 toHtml 输出 → SVG foreignObject → Canvas → PDF */
   private async drawRotated(
     pdf: jsPDF,
-    draw: PdfDraw,
     node: ElementNode,
     page: PageNode,
     document: PrintDocument,
@@ -80,20 +79,23 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
   ): Promise<void> {
     const definition = this.elements.get(node.type)
     if (!definition) {
-      return
+      throw new Error(
+        trans('core.documentModel.unregisteredElementType', {
+          elementType: node.type,
+        }),
+      )
     }
     let inner: string
     try {
       inner = definition.toHtml({ document, node, page, props: node.props })
     } catch (error) {
-      console.warn(
+      throw new DesignerException(
         trans('parser.pdfParser.rotatedElementRasterizationFailed', {
           elementId: node.id,
           elementType: node.type,
         }),
-        error,
+        { cause: error, code: 'render.pdf-rotated-element-failed' },
       )
-      return
     }
     const aabb = rotatedAabb(
       { height: node.height, width: node.width, x: node.x, y: node.y },
@@ -105,7 +107,13 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     canvas.height = Math.max(1, Math.round(aabb.height * rasterPxPerMm))
     const ctx = canvas.getContext('2d')
     if (!ctx) {
-      return
+      throw new DesignerException(
+        trans('parser.pdfParser.rotatedElementRasterizationFailed', {
+          elementId: node.id,
+          elementType: node.type,
+        }),
+        { code: 'render.pdf-rotated-element-failed' },
+      )
     }
     ctx.scale(rasterPxPerMm, rasterPxPerMm)
     // 透明度由 renderPage 的页面级 GState 统一施加一次，canvas 保持不透明，
@@ -143,17 +151,13 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       ctx.drawImage(image, 0, 0, aabb.width, aabb.height)
       pdf.addImage(canvas, 'PNG', aabb.x, aabb.y, aabb.width, aabb.height)
     } catch (error) {
-      // foreignObject 内容含跨域图片等情况会污染画布或解码失败，
-      // 退化为无旋转矢量绘制，保证至少内容可见
-      console.warn(trans('parser.pdfParser.unrotatedFallback'), error)
-      await definition.toPdf({
-        document,
-        draw,
-        node,
-        page,
-        pdf,
-        props: node.props,
-      })
+      throw new DesignerException(
+        trans('parser.pdfParser.rotatedElementRasterizationFailed', {
+          elementId: node.id,
+          elementType: node.type,
+        }),
+        { cause: error, code: 'render.pdf-rotated-element-failed' },
+      )
     }
   }
 
@@ -174,7 +178,11 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       }
       const definition = this.elements.get(node.type)
       if (!definition) {
-        continue
+        throw new Error(
+          trans('core.documentModel.unregisteredElementType', {
+            elementType: node.type,
+          }),
+        )
       }
       pdf.setGState(
         new GState({
@@ -183,7 +191,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       )
       try {
         if (Math.abs(node.rotation) > 0.01) {
-          await this.drawRotated(pdf, draw, node, page, document, rasterPxPerMm)
+          await this.drawRotated(pdf, node, page, document, rasterPxPerMm)
         } else {
           await definition.toPdf({
             document,
@@ -195,12 +203,12 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
           })
         }
       } catch (error) {
-        console.warn(
+        throw new DesignerException(
           trans('parser.pdfParser.elementDrawFailed', {
             elementId: node.id,
             elementType: node.type,
           }),
-          error,
+          { cause: error, code: 'render.pdf-element-failed' },
         )
       }
       pdf.setGState(new GState({ opacity: 1 }))

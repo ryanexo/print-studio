@@ -28,7 +28,7 @@ const blocks = computed(() => {
 })
 
 function edit(id: string): void {
-  void ctx.commands.execute('data.editFollow', id)
+  void ctx.commands.dispatch('data.editFollow', id)
 }
 </script>
 

@@ -188,7 +188,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       icon: 'trash',
       id: 'edit.delete',
       order: 14,
-      run: (ctx_, ...args) => {
+      run: async (ctx_, ...args) => {
         const editor = ctx_.store()
         const nodeId = args[0]
         if (typeof nodeId === 'string') {
@@ -197,7 +197,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         }
         // 参考线优先：参考线与元素选择互斥，二者不会同时存在
         if (editor.selection.selectedGuide) {
-          void ctx_.commands.execute('guide.delete')
+          await ctx_.commands.execute('guide.delete')
           return
         }
         editor.element.removeSelected()

@@ -243,7 +243,7 @@ function onFooterClick(context: ButtonGroupClickContext): void {
 function editTemplate(): void {
   const template = inheritedTemplate.value
   if (template) {
-    void ctx.commands.execute('template.pageSetup', template.page.id)
+    void ctx.commands.dispatch('template.pageSetup', template.page.id)
   }
 }
 

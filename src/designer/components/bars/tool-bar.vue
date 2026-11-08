@@ -30,7 +30,7 @@ const tools = computed(() => {
       :title="tool.label"
       :aria-label="tool.label"
       :aria-pressed="store.view.activeTool === tool.id"
-      @click="commands.execute(command.id)"
+      @click="commands.dispatch(command.id)"
     >
       <tool-icon :name="tool.icon" class="tool-bar__icon" />
     </button>

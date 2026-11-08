@@ -1,6 +1,4 @@
-import { reactive } from 'vue'
-
-import { trans } from '@/locales/runtime'
+import { ErrorCodes, getCurrentInstance, handleError, reactive } from 'vue'
 
 import type { SFormAdapter } from './adapter'
 import type {
@@ -13,8 +11,6 @@ import type {
   SFormValidateStatus,
   SFormValues,
 } from './types'
-
-import { reportError } from './diagnostics'
 
 /**
  * 校验触发时机（与 TDesign ValidateTrigger 对齐）；
@@ -126,6 +122,7 @@ function isTriggerMatched(
 export function createSFormStateStore(
   config: SFormStateStoreConfig,
 ): SFormStateStore {
+  const instance = getCurrentInstance()
   const fieldStates = reactive<Record<string, SFormFieldState>>({})
   const pendingTriggers = new Map<string, Set<SFormValidateTrigger>>()
   const runTokens = new Map<string, number>()
@@ -216,18 +213,6 @@ export function createSFormStateStore(
         state.warningMessages = messages.warningMessages
       }
       return messages
-    } catch (error) {
-      // 校验器自身抛错属于业务代码问题，全环境报告且不吞状态
-      if (runTokens.get(field) === token) {
-        state.validating = false
-      }
-      reportError(
-        trans('components.states.validationRuleFailed', {
-          errorMessage: String(error),
-          fieldName: field,
-        }),
-      )
-      return undefined
     } finally {
       if (runTokens.get(field) === token) {
         state.validating = false
@@ -256,7 +241,9 @@ export function createSFormStateStore(
     if (config.isHidden(field)) {
       return
     }
-    void runValidation(field, trigger)
+    void runValidation(field, trigger).catch((error: unknown) => {
+      handleError(error, instance, ErrorCodes.NATIVE_EVENT_HANDLER)
+    })
   }
 
   function scheduleField(field: string, trigger: 'blur' | 'change'): void {
