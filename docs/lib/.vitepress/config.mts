@@ -3,39 +3,34 @@ import { defineConfig } from 'vitepress'
 export default defineConfig({
   lang: 'zh-CN',
   title: 'Print Studio',
-  description: 'Print Studio lib 模式接入指南与公开 API 参考',
+  description: '通过 Print Studio facade 完成设计、数据绑定、预览与打印',
   base: process.env.DOCS_BASE ?? '/',
-  srcExclude: ['**/AGENTS.md'],
+  srcExclude: ['**/AGENTS.md', 'api/**', 'examples/**'],
   themeConfig: {
     nav: [
       { text: '接入指南', link: '/guide/getting-started' },
-      { text: 'API 参考', link: '/api/' },
+      { text: 'facade API', link: '/guide/api' },
     ],
     sidebar: [
       {
         text: 'lib 模式',
         items: [
-          { text: '概览与公开入口', link: '/' },
+          { text: '能力导航', link: '/' },
           { text: '安装与快速开始', link: '/guide/getting-started' },
-          { text: '打印运行时', link: '/guide/runtime' },
+          { text: '导入导出、预览与打印', link: '/guide/runtime' },
           { text: 'Vue 设计器', link: '/guide/designer' },
           { text: '设计操作 API', link: '/guide/design-api' },
           { text: '内置元素与表格配置', link: '/guide/elements' },
-          { text: '文档模型与数据绑定', link: '/guide/document' },
+          { text: '文档与业务数据', link: '/guide/document' },
           { text: '页面模板与区块布局', link: '/guide/layout' },
           { text: '完整订单设计示例', link: '/guide/recipe' },
-          { text: '插件与注册表扩展', link: '/guide/extensions' },
+          { text: '事件订阅', link: '/guide/extensions' },
           { text: '异常处理与输出边界', link: '/guide/errors' },
         ],
       },
       {
-        text: 'API 参考（由类型声明生成）',
-        items: [
-          { text: '全部公开 API', link: '/api/' },
-          { text: 'print-studio', link: '/api/index/' },
-          { text: 'print-studio/core', link: '/api/core/' },
-          { text: 'print-studio/vue', link: '/api/vue/' },
-        ],
+        text: 'facade API',
+        items: [{ text: '完整调用速查', link: '/guide/api' }],
       },
     ],
     search: { provider: 'local' },
