@@ -1,17 +1,11 @@
 const externalDependencies = {
   pinia: '^4.1.0',
   'tdesign-icons-vue-next': '^0.4.12',
+  vue: '^3.5.0',
   'vue-i18n': '^11.4.18',
 }
 
-const peerDependencies = {
-  vue: '^3.5.0',
-}
-
-const externalPackages = Object.keys({
-  ...externalDependencies,
-  ...peerDependencies,
-})
+const externalPackages = Object.keys(externalDependencies)
 
 export function isLibExternal(id: string): boolean {
   return externalPackages.some((name) => {
@@ -37,6 +31,7 @@ export function createLibManifest(version: string) {
     exports: {
       '.': createLibExport('./index.js', './index.d.ts'),
       './core': createLibExport('./core.js', './core/index.d.ts'),
+      './designer': createLibExport('./designer.js', './designer.d.ts'),
       './runtime': createLibExport(
         './runtime.js',
         './runtime/print-renderer.d.ts',
@@ -48,7 +43,6 @@ export function createLibManifest(version: string) {
     main: './index.js',
     module: './index.js',
     name: 'print-studio',
-    peerDependencies,
     sideEffects: true,
     type: 'module',
     types: './index.d.ts',

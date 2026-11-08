@@ -192,6 +192,7 @@ export type DesignerEventMap = {
   /* 选择 / 悬停 / 内联编辑 */
   'selection:changed': { ids: string[]; nodes: ElementNode[] }
   'settings:changed': { settings: DesignerSettings }
+  'state:changed': EmptyEvent
   /* 页面模板（主页） */
   'template:added': { template: PageTemplate }
   'template:applied': { pageIds: string[]; templateId: string }

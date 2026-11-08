@@ -136,6 +136,14 @@ export interface PdfResult {
   warnings: string[]
 }
 
+export interface StudioSnapshot {
+  readonly activePageId: string | undefined
+  readonly canRedo: boolean
+  readonly canUndo: boolean
+  readonly dirty: boolean
+  readonly selectionIds: readonly string[]
+}
+
 export interface DesignStudio {
   readonly dataSource: {
     get(reference: string | { key: string }): DataSource | undefined
@@ -216,6 +224,10 @@ export interface DesignStudio {
     readonly ids: string[]
     readonly nodes: ElementNode[]
     set(references: EntityReference[]): void
+  }
+  readonly state: {
+    getSnapshot(): StudioSnapshot
+    subscribe(listener: () => void): () => void
   }
   readonly template: {
     apply(reference: EntityReference, pages: EntityReference[]): void

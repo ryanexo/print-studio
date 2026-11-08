@@ -1,0 +1,289 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { MountedPrintDesigner } from '@/designer/types'
+import type { DesignStudio } from '@/studio-types'
+
+import { getStudioContext } from '@/designer/facade/bindings'
+import { mountPrintDesigner } from '@/designer/mount-print-designer'
+import { createErrorRuntime, createPrintStudio } from '@/index'
+
+vi.mock('@/designer/components/designer-shell.vue', () => {
+  return { default: { template: '<div data-workspace />' } }
+})
+
+const designers: MountedPrintDesigner[] = []
+const studios: DesignStudio[] = []
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    return setTimeout(() => callback(performance.now()), 16)
+  })
+  vi.stubGlobal('matchMedia', () => {
+    return { matches: true }
+  })
+})
+
+afterEach(() => {
+  for (const designer of designers.splice(0)) {
+    designer.unmount()
+  }
+  for (const studio of studios.splice(0)) {
+    studio.dispose()
+  }
+  document.body.replaceChildren()
+  vi.clearAllTimers()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function createStudio() {
+  const studio = createPrintStudio()
+  studios.push(studio)
+  return studio
+}
+
+function createContainer() {
+  const container = document.createElement('div')
+  document.body.append(container)
+  return container
+}
+
+function mountDesigner(
+  options: Parameters<typeof mountPrintDesigner>[1] = {},
+  container = createContainer(),
+) {
+  const designer = mountPrintDesigner(container, options)
+  designers.push(designer)
+  return designer
+}
+
+describe('framework independent designer mounting', () => {
+  it('mounts into an owned child and releases UI plugins while retaining external document and history', async () => {
+    const studio = createStudio()
+    const ctx = getStudioContext(studio)
+    const originalPlugins = ctx.plugins.list()
+    const retained = document.createElement('span')
+    const container = createContainer()
+    container.append(retained)
+    const cleanup = vi.fn()
+    const dirtyChange = vi.fn()
+    const designer = mountDesigner(
+      {
+        onDirtyChange: dirtyChange,
+        plugins: [{ name: 'test:mounted', setup: () => cleanup }],
+        studio,
+      },
+      container,
+    )
+    await vi.advanceTimersByTimeAsync(1300)
+    await designer.ready
+    expect(container.querySelector('[data-workspace]')).not.toBeNull()
+    studio.document.rename('Edited')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(dirtyChange).toHaveBeenCalledWith(true)
+    designer.unmount()
+    designer.unmount()
+    expect(cleanup).toHaveBeenCalledOnce()
+    expect(ctx.plugins.list()).toEqual(originalPlugins)
+    expect(ctx.root).toBeUndefined()
+    expect([...container.children]).toEqual([retained])
+    studio.history.undo()
+    expect(studio.document.data.name).not.toBe('Edited')
+    const event = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+    })
+    document.body.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(false)
+    const remounted = mountDesigner({ studio }, container)
+    await vi.advanceTimersByTimeAsync(1300)
+    await remounted.ready
+    expect(container.querySelector('[data-workspace]')).not.toBeNull()
+  })
+
+  it('rejects duplicate containers and duplicate studio views without disturbing the first view', async () => {
+    const studio = createStudio()
+    const container = createContainer()
+    const first = mountDesigner({ studio }, container)
+    expect(() => mountDesigner({}, container)).toThrow('already mounted')
+    expect(() => mountDesigner({ studio })).toThrow('already mounted')
+    await vi.advanceTimersByTimeAsync(1300)
+    await first.ready
+    expect(container.querySelector('[data-workspace]')).not.toBeNull()
+  })
+
+  it('cancels pending readiness and destroys an internally owned studio', async () => {
+    const setup = vi.fn()
+    const designer = mountDesigner({
+      plugins: [{ name: 'test:cancel', setup }],
+    })
+    const cancelled = expect(designer.ready).rejects.toMatchObject({
+      name: 'AbortError',
+    })
+    designer.unmount()
+    await cancelled
+    await vi.advanceTimersByTimeAsync(1300)
+    expect(setup).not.toHaveBeenCalled()
+    expect(() => designer.studio.document.data).toThrow('disposed')
+  })
+
+  it('unmounts before the external studio is disposed, including during startup', async () => {
+    const studio = createStudio()
+    const container = createContainer()
+    const designer = mountDesigner({ studio }, container)
+    const cancelled = expect(designer.ready).rejects.toMatchObject({
+      name: 'AbortError',
+    })
+    studio.dispose()
+    await cancelled
+    await vi.advanceTimersByTimeAsync(1300)
+    expect(container.children).toHaveLength(0)
+    expect(() => studio.document.data).toThrow('disposed')
+  })
+
+  it.each(['studio', 'context'])(
+    'unmounts a ready designer when its %s is disposed',
+    async (target) => {
+      const studio = createStudio()
+      const context = getStudioContext(studio)
+      const container = createContainer()
+      const cleanup = vi.fn()
+      const designer = mountDesigner(
+        {
+          plugins: [{ name: 'test:dispose', setup: () => cleanup }],
+          studio,
+        },
+        container,
+      )
+      await vi.advanceTimersByTimeAsync(1300)
+      await designer.ready
+      if (target === 'studio') {
+        studio.dispose()
+      } else {
+        context.dispose?.()
+      }
+      expect(container.children).toHaveLength(0)
+      expect(cleanup).toHaveBeenCalledOnce()
+      expect(context.root).toBeUndefined()
+      designer.unmount()
+    },
+  )
+
+  it('rejects failed startup, reports errors once and cleans partially installed plugins', async () => {
+    const error = new Error('startup failed')
+    const onError = vi.fn()
+    const cleanup = vi.fn()
+    const studio = createStudio()
+    const ctx = getStudioContext(studio)
+    const originalPlugins = ctx.plugins.list()
+    const designer = mountDesigner({
+      onError,
+      plugins: [
+        { name: 'test:first', setup: () => cleanup },
+        {
+          name: 'test:failure',
+          setup: () => {
+            throw error
+          },
+        },
+      ],
+      studio,
+    })
+    const failed = expect(designer.ready).rejects.toBe(error)
+    await vi.advanceTimersByTimeAsync(1300)
+    await failed
+    await studio.errors.capture(error)
+    expect(onError).toHaveBeenCalledExactlyOnceWith(error)
+    designer.unmount()
+    expect(cleanup).toHaveBeenCalledOnce()
+    expect(ctx.plugins.list()).toEqual(originalPlugins)
+  })
+
+  it('preserves preinstalled and subsequently replaced plugins', async () => {
+    const studio = createStudio()
+    const ctx = getStudioContext(studio)
+    const retained = vi.fn()
+    const original = vi.fn()
+    const replacement = vi.fn()
+    ctx.plugins.use({ name: 'test:retained', setup: () => retained })
+    const designer = mountDesigner({
+      plugins: [
+        { name: 'test:retained', setup: vi.fn() },
+        { name: 'test:replaced', setup: () => original },
+      ],
+      studio,
+    })
+    await vi.advanceTimersByTimeAsync(1300)
+    await designer.ready
+    ctx.plugins.dispose('test:replaced')
+    ctx.plugins.use({ name: 'test:replaced', setup: () => replacement })
+    designer.unmount()
+    expect(retained).not.toHaveBeenCalled()
+    expect(original).toHaveBeenCalledOnce()
+    expect(replacement).not.toHaveBeenCalled()
+  })
+})
+
+describe('framework independent subscriptions', () => {
+  it('provides stable immutable snapshots, synchronous notifications and unsubscribe', () => {
+    const studio = createStudio()
+    const initial = studio.state.getSnapshot()
+    const snapshots: ReturnType<typeof studio.state.getSnapshot>[] = []
+    const off = studio.state.subscribe(() => {
+      snapshots.push(studio.state.getSnapshot())
+    })
+    expect(studio.state.getSnapshot()).toBe(initial)
+    studio.document.rename('Changed')
+    expect(studio.state.getSnapshot()).toMatchObject({
+      canUndo: true,
+      dirty: true,
+    })
+    expect(snapshots.at(-1)).toBe(studio.state.getSnapshot())
+    const element = studio.page.active?.elements.add({ type: 'text' })
+    if (!element) {
+      throw new Error('Missing element')
+    }
+    studio.selection.set([element])
+    expect(studio.state.getSnapshot().selectionIds).toEqual([element.id])
+    expect(initial.selectionIds).toEqual([])
+    expect(Object.isFrozen(studio.state.getSnapshot())).toBe(true)
+    expect(Object.isFrozen(studio.state.getSnapshot().selectionIds)).toBe(true)
+    off()
+    const count = snapshots.length
+    studio.selection.clear()
+    expect(snapshots).toHaveLength(count)
+  })
+
+  it('observes errors once before rules and isolates failing observers', async () => {
+    const failure = vi.fn()
+    const rule = vi.fn(() => {
+      return { handled: true }
+    })
+    const errors = createErrorRuntime({
+      onFailure: failure,
+      rules: [{ handle: rule, match: () => true }],
+    })
+    const observerFailure = new Error('observer failed')
+    const offFailing = errors.subscribe(() => {
+      throw observerFailure
+    })
+    const listener = vi.fn()
+    const off = errors.subscribe(listener)
+    const error = new Error('operation failed')
+    await errors.capture(error)
+    await errors.capture(error)
+    expect(listener).toHaveBeenCalledOnce()
+    expect(failure).toHaveBeenCalledWith(
+      observerFailure,
+      expect.objectContaining({ error }),
+    )
+    expect(rule).toHaveBeenCalledOnce()
+    off()
+    offFailing()
+    await errors.capture(new Error('another error'))
+    expect(listener).toHaveBeenCalledOnce()
+  })
+})

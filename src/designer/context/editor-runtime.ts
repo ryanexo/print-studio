@@ -29,6 +29,8 @@ import { createRegistries } from '@/runtime/registries'
 
 import type { EditorContext } from './editor-context'
 
+import { disposeEditorView } from './editor-view'
+
 export const EditorContextKey: InjectionKey<EditorContext> =
   Symbol('editor-context')
 
@@ -71,6 +73,7 @@ export function createEditorRuntime(
         if (disposed) {
           return
         }
+        disposeEditorView(context)
         context.plugins.disposeAll()
         output.dispose()
         events.offAll()
