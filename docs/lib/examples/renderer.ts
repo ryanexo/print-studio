@@ -1,4 +1,5 @@
 import { createErrorRuntime } from 'print-studio'
+import type { PrintFont } from 'print-studio'
 import { deserializeDocument } from 'print-studio/core'
 import { createPrintRenderer } from 'print-studio/runtime'
 import type { PrintRenderer, PrintRendererOptions } from 'print-studio/runtime'
@@ -6,6 +7,7 @@ import type { PrintRenderer, PrintRendererOptions } from 'print-studio/runtime'
 export async function renderTemplate(
   source: unknown,
   input: Record<string, unknown>,
+  fonts: PrintFont[] = [],
 ) {
   const options: PrintRendererOptions = {
     errors: createErrorRuntime({
@@ -13,7 +15,7 @@ export async function renderTemplate(
         console.error('输出失败', event.context.source, event.error)
       },
     }),
-    rendering: { worker: false, workerTimeoutMs: 60000 },
+    rendering: { fonts, worker: false, workerTimeoutMs: 60000 },
   }
   const renderer: PrintRenderer = createPrintRenderer(options)
 

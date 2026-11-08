@@ -168,7 +168,7 @@ const studio: DesignStudio = createPrintStudio(options)
 | `print(input?, options?)` | `Promise<{ warnings: string[] }>` |
 | `dispose()` | 释放实例资源 |
 
-`input` 为 `Record<string, unknown>`，省略时取示例数据。`execution` 为 `{ signal?: AbortSignal }`；浏览器预览与打印选项为 `{ container?: HTMLElement; signal?: AbortSignal; timeoutMs?: number }`。
+`input` 为 `Record<string, unknown>`，省略时取示例数据。`execution` 为 `{ signal?: AbortSignal; timeoutMs?: number }`；浏览器预览与打印选项为 `{ container?: HTMLElement; signal?: AbortSignal; timeoutMs?: number }`。`timeoutMs` 默认 60000ms，必须为有限正数；覆盖字体准备与渲染，预览和打印还包含 iframe 资源就绪等待。同步计算阶段无法被立即中断。`workerTimeoutMs` 单独控制 Worker 请求等待，不能替代本次输出超时。
 
 `HtmlResult` 含 `html/warnings/execution`，`PdfResult` 含 `blob/warnings/execution`；`PreviewHandle` 含 `element: HTMLIFrameElement`、`warnings: string[]` 与 `close()`。`execution` 含 `durationMs`、`backend`（`main/worker/hybrid`）及可选 `reason`（`disabled/unavailable/custom-parser/element-capability`），用于诊断。
 

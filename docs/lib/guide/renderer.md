@@ -43,7 +43,7 @@ import type { PrintRenderer, PrintRendererOptions } from 'print-studio/runtime'
 | `errors` | 可选 `ErrorRuntime`；默认创建独立错误运行时，业务提示通过规则接入 |
 | `elements` | 可选 `ElementDefinition[]`，补充或覆盖同类型内置元素 |
 | `parsers` | 可选 `DocumentParser<unknown, unknown>[]`，补充或覆盖同 ID 解析器 |
-| `rendering` | 可选 `{ worker?: boolean; workerTimeoutMs?: number }`，默认 `false` / `60000` |
+| `rendering` | 可选 `{ fonts?: PrintFont[]; worker?: boolean; workerTimeoutMs?: number }`；字体默认不配置，Worker 默认 `false` / `60000` |
 
 | 调用 / 属性 | 参数与结果 |
 | --- | --- |
@@ -56,6 +56,25 @@ import type { PrintRenderer, PrintRendererOptions } from 'print-studio/runtime'
 | `dispose()` | 释放渲染与浏览器输出资源，可重复调用 |
 
 `template` 为 `PrintDocument`，`input` 为 `Record<string, unknown>`，两者必填。输出结果、`execution` 取消信号、浏览器选项与[设计实例输出](./runtime)相同。纯输出实例不提供 `document/page/export/events` 等编辑 API，也不能传给 `PrintDesigner`。
+
+`execution` 支持 `{ signal?: AbortSignal; timeoutMs?: number }`，例如 `renderer.toPDF(template, input, undefined, { timeoutMs: 30000 })`。超时默认 60000ms，覆盖字体准备与渲染；预览、打印的 `options.timeoutMs` 还覆盖 iframe 资源就绪等待。销毁实例会取消待完成的输出任务。
+
+### 自定义字体
+
+上面的 `renderTemplate` 示例接受可选的第三个参数 `fonts`：
+
+```ts
+import type { PrintFont } from 'print-studio'
+import { renderTemplate } from './renderer'
+
+const fonts: PrintFont[] = [
+  { family: 'Receipt', url: '/fonts/receipt-regular.woff2', weight: '400' },
+  { family: 'Receipt', url: '/fonts/receipt-bold.woff2', weight: '700' },
+]
+const result = await renderTemplate(template, input, fonts)
+```
+
+将字体文件放到宿主可访问的地址，并将模板中文本或表格的 `fontFamily` 设为 `Receipt`；相应的粗体需有匹配字重。直接创建实例时使用 `createPrintRenderer({ rendering: { fonts } })`。运行时在布局测量前加载本次使用的字体，无需先挂载设计器或手动等待 `document.fonts.ready`。跨域与嵌入限制见[输出字体与资源准备](./runtime#输出字体与资源准备)。
 
 ## 预览、打印与清理
 

@@ -36,7 +36,9 @@ Vue 页面内的工作区优先使用 `usePrintStudio`；业务模块需要管�
 
 ## PDF、字体、图片或分页与预期不同
 
-输出需要浏览器 DOM / Canvas 和可读取的字体、图片。确认资源已加载、远程图片允许跨域读取，必要时等待 `document.fonts.ready`。PDF 与浏览器打印走不同输出路径，需要分别验证。打印对话框的纸张、缩放、边距和背景选项也影响结果。
+输出需要浏览器 DOM / Canvas 和可读取的字体、图片。输出 API 会在布局前等待字体，预览和打印还会等待 iframe 的字体、图片就绪。检查元素的字族、字重与 `rendering.fonts` 或 `@font-face` 是否匹配，字体文件和远程图片是否允许跨域读取、是否满足 CSP。跨域样式表无法读取时，改用 `rendering.fonts` 显式提供字体 URL，见[输出字体](./runtime#输出字体与资源准备)。
+
+字体失败会以 `render.font-load-failed` 拒绝输出；资源任务超时为 `render.resource-timeout`，通过输出的 `execution.timeoutMs` 或预览、打印的 `options.timeoutMs` 调整，默认 60000ms。仅增大 `workerTimeoutMs` 不会改变整体资源任务超时。PDF 与浏览器打印走不同输出路径，需要分别验证；打印对话框的纸张、缩放、边距和背景选项也影响结果。
 
 表格自动分页需启用 `heightMode: 'auto'` 与 `pagination.crossPage`；长文本自适应高度不等于任意长文本自动拆页，见[元素配置](./elements)和[布局](./layout)。
 

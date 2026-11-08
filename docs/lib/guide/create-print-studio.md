@@ -29,11 +29,13 @@ import type { DesignStudio, PrintStudioOptions } from 'print-studio'
 | `onSave` | `(document: PrintDocument) => Promise<void>` | 无；`document.save()` 调用它，成功后更新保存基准 |
 | `storage` | `false` 或 `DocumentStorage` | `false`；启用后同步读取草稿，修改后约 600ms 延迟写入 |
 | `errors` | `ErrorRuntime` | 创建独立错误运行时；详见[错误处理](./errors) |
-| `rendering` | `{ worker?: boolean; workerTimeoutMs?: number }` | `worker: false`、`workerTimeoutMs: 60000`；超时必须是有限正数 |
+| `rendering` | `{ fonts?: PrintFont[]; worker?: boolean; workerTimeoutMs?: number }` | 字体默认不配置；`worker: false`、`workerTimeoutMs: 60000`；Worker 超时必须是有限正数 |
 | `elements` | `ElementDefinition[]` | 可选；追加自定义元素，同 `type` 覆盖内置定义 |
 | `parsers` | `DocumentParser<unknown, unknown>[]` | 可选；追加解析器，同 `id` 覆盖内置定义 |
 
 `PrintDocument`、`DocumentStorage`、`PrintStudioOptions` 可从根入口导入；`ElementDefinition` 从 `print-studio/core` 导入，`DocumentParser` 从根入口导入。
+
+`PrintFont` 从根入口导入，包含必填的 `family/url` 和可选的 `style/weight` 字符串。`rendering.fonts` 为输出提供字体源，不会自动修改元素的 `fontFamily`，也不替代设计器画布的字体 CSS。字体配置与加载规则见[输出字体](./runtime#输出字体与资源准备)。
 
 初始文档按 `initialDocument` → 配置的 `storage` 草稿 → `createDocument()` 顺序选择。草稿缺失或读取失败时回退到文档工厂，恢复失败会汇入错误运行时。`initialDocument` 优先时不会读取草稿。
 

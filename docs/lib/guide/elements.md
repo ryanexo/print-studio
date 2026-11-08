@@ -34,7 +34,7 @@ page.elements.updateProps(text, {
 })
 ```
 
-`textAlign` 支持 `left/center/right/justify`，`verticalAlign` 支持 `top/middle/bottom`，装饰为 `none/underline/line-through`。长文本启用 `autoHeight`，后续元素通过跟随区块排列。字体由业务页面加载，输出前可等待 `document.fonts.ready`。
+`textAlign` 支持 `left/center/right/justify`，`verticalAlign` 支持 `top/middle/bottom`，装饰为 `none/underline/line-through`。长文本启用 `autoHeight`，后续元素通过跟随区块排列。业务字体通过 `rendering.fonts` 或宿主可读取的 `@font-face` 提供，输出会在布局测量前等待实际使用的字体，见[输出字体](./runtime#输出字体与资源准备)。
 
 ## 矩形与圆形
 
