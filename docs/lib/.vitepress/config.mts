@@ -18,6 +18,7 @@ export default defineConfig({
           { text: '能力导航', link: '/' },
           { text: '安装与快速开始', link: '/guide/getting-started' },
           { text: '导入导出、预览与打印', link: '/guide/runtime' },
+          { text: '纯输出实例与迁移', link: '/guide/renderer' },
           { text: 'Vue 设计器', link: '/guide/designer' },
           { text: '设计操作 API', link: '/guide/design-api' },
           { text: '内置元素与表格配置', link: '/guide/elements' },

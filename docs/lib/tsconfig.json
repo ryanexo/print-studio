@@ -10,6 +10,8 @@
     "types": [],
     "paths": {
       "print-studio": ["dist/lib/index.d.ts"],
+      "print-studio/core": ["dist/lib/core/index.d.ts"],
+      "print-studio/runtime": ["dist/lib/runtime/print-renderer.d.ts"],
       "print-studio/vue": ["dist/lib/vue.d.ts"]
     }
   }

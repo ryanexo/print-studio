@@ -1,6 +1,6 @@
 # 导入导出、预览与打印
 
-所有输出使用实例当前文档。`toHTML(input)` 和 `toPDF(input)` 的第一个参数是业务数据；载入打印模板使用 `document.load/loadJson`。
+本页使用 `createPrintStudio()` 返回的设计实例，所有输出使用实例当前文档。`toHTML(input)` 和 `toPDF(input)` 的第一个参数是业务数据；载入打印模板使用 `document.load/loadJson`。若不需要编辑文档，使用[纯输出实例](./renderer)，其第一个参数是模板，第二个参数才是数据。
 
 ## Demo：文件导入、JSON / HTML / PDF 下载
 
