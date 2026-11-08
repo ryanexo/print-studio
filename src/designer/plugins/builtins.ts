@@ -9,35 +9,16 @@ import type { EditorContext } from '@/designer/context/editor-context'
 import type { DesignerPlugin } from '@/designer/plugins/types'
 
 import { installBuiltinCommands } from '@/designer/commands/builtins'
-import {
-  bindElementRegistryEvents,
-  bindStoreEvents,
-} from '@/designer/events/store-event-bindings'
 import { builtinContextMenuGuardPlugin } from '@/designer/plugins/context-menu-guard'
 import { elementPreviewsPlugin } from '@/designer/plugins/element-previews'
 import { errorHandlingPlugin } from '@/designer/plugins/error-handling'
-import { followLayoutPlugin } from '@/designer/plugins/follow-layout'
 import { panelsPlugin } from '@/designer/plugins/panels'
 import { tdesignFormsPlugin } from '@/designer/plugins/tdesign-forms'
 import { trans } from '@/locales/runtime'
 
-export const builtinEventsPlugin: DesignerPlugin = {
-  get description() {
-    return trans('designer.builtins.eventsPluginDescription')
-  },
-  name: 'builtin:events',
-  setup(ctx) {
-    const disposers = [
-      bindStoreEvents(ctx.store(), ctx.events),
-      bindElementRegistryEvents(ctx.elements, ctx.events),
-    ]
-    return () => {
-      for (const dispose of disposers.reverse()) {
-        dispose()
-      }
-    }
-  },
-}
+import { installDomainPlugins } from './domain-builtins'
+
+export { builtinEventsPlugin } from './domain-builtins'
 
 export const builtinCommandsPlugin: DesignerPlugin = {
   get description() {
@@ -52,12 +33,19 @@ export const builtinCommandsPlugin: DesignerPlugin = {
 /** main.ts 的 installDesigner() 调用：按依赖顺序安装内置插件 */
 export function installBuiltinPlugins(ctx: EditorContext): void {
   // 错误兜底最先装：后续插件 setup / 命令注册期的异常即刻有出口
-  ctx.plugins.use(errorHandlingPlugin)
-  ctx.plugins.use(builtinEventsPlugin)
-  ctx.plugins.use(followLayoutPlugin)
-  ctx.plugins.use(builtinCommandsPlugin)
-  ctx.plugins.use(panelsPlugin)
-  ctx.plugins.use(elementPreviewsPlugin)
-  ctx.plugins.use(tdesignFormsPlugin)
-  ctx.plugins.use(builtinContextMenuGuardPlugin)
+  if (!ctx.plugins.has(errorHandlingPlugin.name)) {
+    ctx.plugins.use(errorHandlingPlugin)
+  }
+  installDomainPlugins(ctx)
+  for (const plugin of [
+    builtinCommandsPlugin,
+    panelsPlugin,
+    elementPreviewsPlugin,
+    tdesignFormsPlugin,
+    builtinContextMenuGuardPlugin,
+  ]) {
+    if (!ctx.plugins.has(plugin.name)) {
+      ctx.plugins.use(plugin)
+    }
+  }
 }

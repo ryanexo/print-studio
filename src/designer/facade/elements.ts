@@ -1,14 +1,17 @@
 import { cloneDeep } from 'es-toolkit'
 
 import type { ElementNode } from '@/core/types'
+import type {
+  ElementOptions,
+  ElementPatch,
+  MutationOptions,
+} from '@/studio-types'
 
-import type { MutationOptions } from '../stores/types'
 import type { EntityReference, FacadeAccess } from './entities'
 
 import { createEntityCollection, entityId, requireResult } from './entities'
 
-export type ElementOptions = Partial<ElementNode>
-export type ElementPatch = Partial<Omit<ElementNode, 'id' | 'type'>>
+export type { ElementOptions, ElementPatch } from '@/studio-types'
 
 export function createElementsFacade(
   access: FacadeAccess,

@@ -17,6 +17,7 @@ import type { BrowserOutputOptions } from './browser-output'
 import type { RegistryOptions } from './registries'
 
 import { createBrowserOutput } from './browser-output'
+import { createDocumentOutput } from './document-output'
 import { createRegistries } from './registries'
 
 export interface PrintStudioOptions
@@ -35,6 +36,11 @@ export function createPrintStudio(options: PrintStudioOptions = {}) {
   })
   const browser = createBrowserOutput()
   let disposed = false
+  const output = createDocumentOutput(runtime, browser, () => {
+    if (disposed) {
+      throw new Error('Print studio has been disposed')
+    }
+  })
 
   async function execute<Result>(
     source: string,
@@ -58,7 +64,7 @@ export function createPrintStudio(options: PrintStudioOptions = {}) {
     execution?: RenderExecutionOptions,
   ) {
     return execute('runtime.html', () =>
-      runtime.html(
+      output.toHTML(
         cloneDeep(template),
         cloneDeep(data),
         parseOptions,
@@ -74,7 +80,7 @@ export function createPrintStudio(options: PrintStudioOptions = {}) {
     execution?: RenderExecutionOptions,
   ) {
     return execute('runtime.pdf', () =>
-      runtime.pdf(
+      output.toPDF(
         cloneDeep(template),
         cloneDeep(data),
         parseOptions,
@@ -88,16 +94,9 @@ export function createPrintStudio(options: PrintStudioOptions = {}) {
     data: Record<string, unknown>,
     outputOptions?: BrowserOutputOptions,
   ) {
-    return execute('runtime.preview', async () => {
-      const result = await runtime.html(
-        cloneDeep(template),
-        cloneDeep(data),
-        undefined,
-        { signal: outputOptions?.signal },
-      )
-      const handle = await browser.preview(result.html, outputOptions)
-      return { ...handle, warnings: [...result.warnings, ...handle.warnings] }
-    })
+    return execute('runtime.preview', () =>
+      output.preview(cloneDeep(template), cloneDeep(data), outputOptions),
+    )
   }
 
   function print(
@@ -105,16 +104,9 @@ export function createPrintStudio(options: PrintStudioOptions = {}) {
     data: Record<string, unknown>,
     outputOptions?: BrowserOutputOptions,
   ) {
-    return execute('runtime.print', async () => {
-      const result = await runtime.html(
-        cloneDeep(template),
-        cloneDeep(data),
-        undefined,
-        { signal: outputOptions?.signal },
-      )
-      const warnings = await browser.print(result.html, outputOptions)
-      return { warnings: [...result.warnings, ...warnings] }
-    })
+    return execute('runtime.print', () =>
+      output.print(cloneDeep(template), cloneDeep(data), outputOptions),
+    )
   }
 
   function dispose(): void {

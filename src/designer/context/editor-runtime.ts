@@ -1,0 +1,116 @@
+import type { InjectionKey } from 'vue'
+
+import {
+  createPinia,
+  disposePinia,
+  getActivePinia,
+  setActivePinia,
+} from 'pinia'
+import { hasInjectionContext } from 'vue'
+
+import type { DesignerEventMap } from '@/core/events'
+import type { RuntimeConfigOptions } from '@/core/runtime-config'
+import type { DocumentStoreOptions } from '@/designer/stores/document-store'
+import type { RegistryOptions } from '@/runtime/registries'
+
+import { createErrorRuntime } from '@/components/error-fallback/core'
+import { TypedEventBus } from '@/core/events'
+import { CommandRegistry } from '@/designer/commands/command-registry'
+import { installDomainPlugins } from '@/designer/plugins/domain-builtins'
+import { PluginManager } from '@/designer/plugins/plugin-manager'
+import { bindEditorElements } from '@/designer/services/editor-resources'
+import { bindStageService } from '@/designer/services/stage-service'
+import { defineEditorStore } from '@/designer/stores/editor-store'
+import { createBrowserOutput } from '@/runtime/browser-output'
+import { createRegistries } from '@/runtime/registries'
+
+import type { EditorContext } from './editor-context'
+
+export const EditorContextKey: InjectionKey<EditorContext> =
+  Symbol('editor-context')
+
+export type EditorRuntimeOptions = Omit<
+  DocumentStoreOptions,
+  'elements' | 'parsers'
+> &
+  RegistryOptions &
+  RuntimeConfigOptions
+
+export function createEditorRuntime(
+  options: EditorRuntimeOptions = {},
+  install?: (ctx: EditorContext) => void,
+): EditorContext {
+  const previousPinia = hasInjectionContext() ? undefined : getActivePinia()
+  const pinia = createPinia()
+  const events = new TypedEventBus<DesignerEventMap>()
+  const errors = options.errors ?? createErrorRuntime()
+  const output = createBrowserOutput()
+  let ctx: EditorContext | undefined
+
+  try {
+    const registries = createRegistries(options)
+    const useStore = defineEditorStore({
+      ...options,
+      ...registries,
+      errors,
+      persistPreferences: options.persistPreferences ?? false,
+      storage: options.storage ?? false,
+    })
+    const store = useStore(pinia)
+    bindEditorElements(store, registries.elements)
+    bindStageService(store)
+    store.config.configure(options)
+    let disposed = false
+    const context: EditorContext = {
+      commands: new CommandRegistry(() => context, events),
+      dispose() {
+        if (disposed) {
+          return
+        }
+        context.plugins.disposeAll()
+        output.dispose()
+        events.offAll()
+        disposePinia(pinia)
+        disposed = true
+      },
+      elements: registries.elements,
+      errors,
+      events,
+      getSelection() {
+        return {
+          bounds: store.selection.bounds,
+          ids: [...store.selection.ids],
+          nodes: store.selection.nodes,
+          primary: store.selection.primary,
+        }
+      },
+      output,
+      parsers: registries.parsers,
+      plugins: new PluginManager(() => context),
+      store() {
+        if (disposed) {
+          throw new Error('Designer has been disposed')
+        }
+        return store
+      },
+      get zIndex() {
+        return store.zIndex
+      },
+    }
+    ctx = context
+    installDomainPlugins(context)
+    install?.(context)
+    return context
+  } catch (error) {
+    if (ctx) {
+      ctx.dispose?.()
+    } else {
+      output.dispose()
+      events.offAll()
+      disposePinia(pinia)
+    }
+    throw error
+  } finally {
+    setActivePinia(previousPinia)
+  }
+}

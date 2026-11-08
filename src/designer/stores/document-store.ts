@@ -6,6 +6,7 @@ import type { ErrorRuntime } from '@/components/error-fallback/core'
 import type { ElementRegistry } from '@/core/element-registry'
 import type { PrintDocument } from '@/core/types'
 import type { ParserRegistry } from '@/parser/types'
+import type { DocumentStorage } from '@/studio-types'
 
 import { createSeedDocument, deserializeDocument } from '@/core/document-model'
 import { DesignerException } from '@/core/errors'
@@ -16,10 +17,7 @@ import type { createUiStore } from './ui-store'
 
 const STORAGE_KEY = 'print-studio:document'
 
-export interface DocumentStorage {
-  get(): null | string
-  set(document: string): void
-}
+export type { DocumentStorage } from '@/studio-types'
 
 export interface DocumentStoreOptions {
   createDocument?: () => PrintDocument

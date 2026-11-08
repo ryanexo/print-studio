@@ -1,6 +1,7 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { AlignMode } from '../stores/types'
+import type { AlignMode } from '@/core/events'
+
 import type { EntityReference, FacadeAccess } from './entities'
 
 import { entityId } from './entities'
