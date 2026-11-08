@@ -16,6 +16,7 @@ export function buildTutorialOperations(
   definition?: ElementDefinition,
 ): TutorialOperation[] {
   const operations: TutorialOperation[] = []
+  const defaultFontSize = definition?.createProps().fontSize
   const label = (key: string) => tutorialCourseLabel(course.id, key)
   const menu = (group: string): TutorialTarget => {
     return {
@@ -125,17 +126,6 @@ export function buildTutorialOperations(
     )
   }
 
-  function pageSettings(even = false): void {
-    click({ selector: '[data-tutorial-control="template-settings"]' })
-    field('width', course.width, 'designer.pageDialog.widthLabel')
-    field('height', course.height, 'designer.pageDialog.heightLabel')
-    field('marginTop', 30, 'designer.pageDialog.marginTopLabel')
-    field('marginBottom', 18, 'designer.pageDialog.marginBottomLabel')
-    field('marginLeft', even ? 12 : 18, 'designer.pageDialog.marginLeftLabel')
-    field('marginRight', even ? 18 : 12, 'designer.pageDialog.marginRightLabel')
-    click(dialog('#apply'), trans('designer.tutorialPlayback.confirmHint'))
-  }
-
   function textElement(
     id: string,
     node: Partial<ElementNode>,
@@ -167,17 +157,6 @@ export function buildTutorialOperations(
         drawing,
       },
     )
-    click(
-      { selector: '[data-tutorial="tool-select"]' },
-      trans('designer.tutorialPlayback.selectionToolHint'),
-    )
-    add(
-      'command',
-      { selector: `[data-element-id="${id}"]` },
-      trans('designer.tutorialPlayback.selectTitle'),
-      trans('designer.tutorialPlayback.selectElementHint'),
-      { args: () => [[id]], command: 'selection.set' },
-    )
     context(
       { selector: `[data-element-id="${id}"]` },
       trans('designer.tutorialPlayback.elementMenuHint'),
@@ -199,16 +178,20 @@ export function buildTutorialOperations(
       content,
       trans('elements.textElement.contentLabel'),
     )
-    tab(
-      typographySection?.tab ??
-        typographySection?.title ??
-        trans('elements.textElement.fontFamilyLabel'),
-    )
-    input(
-      dialog('[data-inspector-key="fontSize"] input'),
-      fontSize,
-      trans('elements.textElement.fontSizeLabel'),
-    )
+
+    if (fontSize !== defaultFontSize) {
+      tab(
+        typographySection?.tab ??
+          typographySection?.title ??
+          trans('elements.textElement.fontFamilyLabel'),
+      )
+      input(
+        dialog('[data-inspector-key="fontSize"] input'),
+        fontSize,
+        trans('elements.textElement.fontSizeLabel'),
+      )
+    }
+
     closeDialog()
   }
 
@@ -246,38 +229,11 @@ export function buildTutorialOperations(
     trans('designer.templateBanner.nameLabel'),
   )
   click({ selector: '[data-tutorial-control="facing-pages"]' })
-  pageSettings()
   textElement(
     'tutorial-title-odd',
     { height: 12, width: course.width - 30, x: 18, y: 9 },
     label('title'),
     20,
-  )
-  textElement(
-    'tutorial-footer-odd',
-    { height: 6, width: course.width - 30, x: 18, y: course.height - 13 },
-    trans('designer.tutorial.documentFooter'),
-    8,
-  )
-  add(
-    'command',
-    { selector: '$evenPage' },
-    trans('designer.tutorialPlayback.switchPageTitle'),
-    trans('designer.tutorialPlayback.evenPageHint'),
-    { command: 'tutorial.activateEvenPage' },
-  )
-  pageSettings(true)
-  textElement(
-    'tutorial-title-even',
-    { height: 12, width: course.width - 30, x: 12, y: 9 },
-    label('title'),
-    20,
-  )
-  textElement(
-    'tutorial-footer-even',
-    { height: 6, width: course.width - 30, x: 12, y: course.height - 13 },
-    trans('designer.tutorial.documentFooter'),
-    8,
   )
   click({ selector: '[data-tutorial-control="template-done"]' })
   context(
@@ -339,11 +295,6 @@ export function buildTutorialOperations(
       number: '{{ bill.number }}',
     }),
   )
-  textElement(
-    'tutorial-partner',
-    { y: 41 },
-    `${label('partnerLabel')}：{{ bill.partner }}`,
-  )
   textElement('tutorial-columns', { y: 50 }, label('columns'))
   const width = course.width - 36
   const columns = [
@@ -373,18 +324,16 @@ export function buildTutorialOperations(
       column.content,
     )
   }
-  for (const [index, column] of columns.entries()) {
-    add(
-      'command',
-      { selector: `[data-element-id="${column.id}"]` },
-      trans('designer.tutorialPlayback.selectTitle'),
-      trans('designer.tutorialPlayback.multiSelectHint'),
-      {
-        args: () => [columns.slice(0, index + 1).map((entry) => entry.id)],
-        command: 'selection.set',
-      },
-    )
-  }
+  add(
+    'command',
+    { selector: '[data-element-id="tutorial-item-name"]' },
+    trans('designer.tutorialPlayback.selectTitle'),
+    trans('designer.tutorialPlayback.multiSelectHint'),
+    {
+      args: () => [columns.map((entry) => entry.id)],
+      command: 'selection.set',
+    },
+  )
   context(
     { selector: '[data-element-id="tutorial-item-name"]' },
     trans('designer.tutorialPlayback.repeatMenuHint'),
@@ -411,23 +360,16 @@ export function buildTutorialOperations(
     }),
   )
   textElement('tutorial-signature', { y: 84 }, label('signature'))
-  for (const [index, id] of [
-    'tutorial-total',
-    'tutorial-signature',
-  ].entries()) {
-    add(
-      'command',
-      { selector: `[data-element-id="${id}"]` },
-      trans('designer.tutorialPlayback.selectTitle'),
-      trans('designer.tutorialPlayback.followSelectHint'),
-      {
-        args: () => [
-          ['tutorial-total', 'tutorial-signature'].slice(0, index + 1),
-        ],
-        command: 'selection.set',
-      },
-    )
-  }
+  add(
+    'command',
+    { selector: '[data-element-id="tutorial-total"]' },
+    trans('designer.tutorialPlayback.selectTitle'),
+    trans('designer.tutorialPlayback.followSelectHint'),
+    {
+      args: () => [['tutorial-total', 'tutorial-signature']],
+      command: 'selection.set',
+    },
+  )
   context(
     { selector: '[data-element-id="tutorial-total"]' },
     trans('designer.tutorialPlayback.followMenuHint'),
@@ -463,19 +405,10 @@ export function buildTutorialOperations(
     16,
   )
   textElement(
-    'tutorial-attachment-number',
-    { y: 49 },
-    trans('designer.tutorial.documentNumber', {
-      date: '{{ bill.date }}',
-      number: '{{ bill.number }}',
-    }),
-  )
-  textElement(
     'tutorial-attachment-body',
     { height: 40, y: 61 },
     label('attachmentBody'),
   )
-  textElement('tutorial-attachment-signature', { y: 105 }, label('signature'))
   click(menu('file'))
   click(commandTarget('export.preview'))
   inspect(dialog(), trans('designer.tutorialPlayback.printPreviewHint'))

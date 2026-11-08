@@ -163,7 +163,7 @@ describe('task tutorials', () => {
     expect(store.tutorial.current).toBe(20)
     expect(
       operations.filter((operation) => operation.action === 'draw').length,
-    ).toBeGreaterThan(10)
+    ).toBeGreaterThan(5)
     expect(
       operations.some((operation) => operation.action === 'contextmenu'),
     ).toBe(true)
@@ -192,6 +192,77 @@ describe('task tutorials', () => {
       ),
     ).toBe(true)
     store.tutorial.finish(false)
+  })
+
+  it('switches to the owning dialog tab before editing any inspector field in every tutorial', () => {
+    const ctx = createEditorRuntime()
+
+    try {
+      const definition = ctx.elements.get('text')
+      const sections = definition?.inspectorSections ?? []
+
+      expect(definition).toBeDefined()
+
+      for (const course of builtinTutorials) {
+        const operations = buildTutorialOperations(course, definition)
+        let activeTab = '__basic__'
+
+        for (const operation of operations) {
+          const selector = operation.target.selector
+
+          if (selector === '$dialog .t-tabs__nav-item') {
+            activeTab = operation.target.text ?? activeTab
+          } else if (operation.action === 'contextmenu') {
+            activeTab = '__basic__'
+          }
+
+          const key = /data-inspector-key="(\w+)"/.exec(selector)?.[1]
+
+          if (!key) {
+            continue
+          }
+
+          const section = sections.find((entry) =>
+            entry.fields.some((field) => field.key === key),
+          )
+
+          expect(section).toBeDefined()
+          expect(
+            activeTab,
+            `${course.id}: ${operation.id} edits "${key}" without opening its tab`,
+          ).toBe(section?.tab ?? section?.title)
+        }
+      }
+    } finally {
+      ctx.dispose?.()
+    }
+  })
+
+  it('sets the tutorial font size when it differs from the registered default', () => {
+    const ctx = createEditorRuntime()
+
+    try {
+      const definition = ctx.elements.get('text')
+
+      expect(definition?.createProps().fontSize).toBe(12)
+
+      for (const course of builtinTutorials) {
+        const operations = buildTutorialOperations(course, definition)
+        const drawings = operations.filter(
+          (operation) => operation.action === 'draw',
+        )
+        const fontSizeInputs = operations.filter((operation) =>
+          operation.target.selector.includes('data-inspector-key="fontSize"'),
+        )
+
+        expect(fontSizeInputs).toHaveLength(drawings.length)
+        expect(
+          fontSizeInputs.some((operation) => operation.value === '10'),
+        ).toBe(true)
+      }
+    } finally {
+      ctx.dispose?.()
+    }
   })
 
   it('resolves active nested dialogs and excludes closing dialogs and SVG icons', () => {
