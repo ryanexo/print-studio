@@ -118,6 +118,8 @@ if (result.warnings.length > 0) {
 
 HTML 元素渲染失败、PDF 元素绘制失败和旋转元素栅格化失败会抛出 `DesignerException`，保留 `cause` 及错误码（如 `render.html-element-failed`、`render.pdf-element-failed`）；不会跳过失败元素后返回成功，也不再把旋转 PDF 元素降级为无旋转输出。可见元素类型未注册属于契约错误，直接抛出普通 `Error`。这些失败应走统一错误处理，不能仅检查 `warnings`。
 
+字体加载或嵌入失败同样拒绝输出，错误码为 `render.font-load-failed`；资源任务超时为 `render.resource-timeout`，运行时销毁取消待完成渲染为 `render.cancelled`。调用方主动取消时通过自己的 `AbortSignal` 判断，不依赖统一错误码。预览、打印中的图片失败可显示占位并产生告警，字体失败则阻止继续输出。超时与字体配置见[输出指南](./runtime)。
+
 ## 清理资源
 
 ```ts

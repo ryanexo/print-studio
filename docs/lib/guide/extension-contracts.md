@@ -40,6 +40,25 @@ import ExampleFrame from '../.vitepress/components/example-frame.vue'
 
 `toPdf` 使用 `ctx.draw` 绘制，坐标与尺寸为 mm；`ctx.pdf` 为 jsPDF。这里绘制等高矩形，HTML 与 PDF 都保留 1mm 白色间隔。无旋转时调用 PDF 钩子，旋转元素由解析器通过 HTML 光栅化。中文、业务字体、图片和旋转应另做视觉验收；不要在元素中重复处理外壳变换。
 
+### 自定义元素的字体资源
+
+自定义元素包含文本时，通过 `ElementDefinition.getResources({ node, props })` 声明字体请求。运行时在绑定求值后、测量和分页前调用该钩子；不要等到 `toHtml/toPdf` 才加载字体。钩子应保持同步、无副作用，返回根入口导出的 `RenderResources`，其中 `fonts` 为 `FontRequest[]`：
+
+```ts
+getResources({ props }) {
+  return {
+    fonts: [{
+      family: String(props.fontFamily || 'Microsoft YaHei'),
+      text: String(props.text ?? ''),
+      weight: String(props.fontWeight || '400'),
+      style: String(props.fontStyle || 'normal'),
+    }],
+  }
+},
+```
+
+将该方法加入元素定义；`family/text` 必填，`weight/style` 可选。声明实际渲染文本和相应样式，字体文件通过实例的 `rendering.fonts` 或宿主 `@font-face` 提供。内置文本、表格已实现该契约。自定义 `toPdf` 需要异步读取资源时，使用 `ctx.signal` 响应取消并让失败向上抛出，沿用统一错误出口。
+
 ## 第二步：面板与布局规则
 
 创建 `src/business-panel.ts`：

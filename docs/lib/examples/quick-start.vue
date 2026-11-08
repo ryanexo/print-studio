@@ -66,7 +66,6 @@ async function preview() {
 
 async function print() {
   await runTask(async () => {
-    await document.fonts.ready
     const result = await studio.print(input)
     status.value = `已调用浏览器打印，告警 ${result.warnings.length} 条；请确认打印结果`
   })
