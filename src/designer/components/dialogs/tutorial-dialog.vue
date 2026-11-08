@@ -10,7 +10,6 @@ import {
   builtinTutorials,
   tutorialCourseLabel,
 } from '@/designer/tutorials/builtins'
-import { resolveTutorialTarget } from '@/designer/tutorials/playback'
 import { useTutorialPlayback } from '@/designer/tutorials/use-tutorial-playback'
 import { trans } from '@/locales/runtime'
 
@@ -27,14 +26,7 @@ const steps = computed<GuideStep[]>(() =>
     return {
       body: () =>
         h('div', { class: 'tutorial-guide__body' }, [h('p', step.body)]),
-      element: () => {
-        const root = host.value?.closest<HTMLElement>('[data-designer-shell]')
-        return (
-          (root && resolveTutorialTarget(ctx, root, step.target)) ??
-          host.value ??
-          document.body
-        )
-      },
+      element: () => playback.target.value!,
       mode: 'popup',
       placement: 'bottom-right',
       showOverlay: false,
@@ -102,6 +94,7 @@ function changeSpeed(event: Event): void {
     </base-dialog>
     <t-guide
       v-if="tutorial.phase === 'running' && playback.target.value"
+      :key="tutorial.current"
       :current="tutorial.current"
       :steps="steps"
       :hide-prev="true"
@@ -240,6 +233,11 @@ body:has(.tutorial-guide__transport) .t-guide__highlight,
 body:has(.tutorial-guide__transport) .t-guide__overlay {
   pointer-events: none;
 }
+
+body:has(.tutorial-guide__transport) .t-guide__highlight {
+  display: none;
+}
+
 .tutorial-guide__intro {
   margin-bottom: 16px;
   color: var(--color-ink-dim);
@@ -273,9 +271,14 @@ body:has(.tutorial-guide__transport) .t-guide__overlay {
   position: fixed;
   z-index: 20000;
   pointer-events: none;
-  outline: 2px solid #2563eb;
-  outline-offset: 4px;
-  border-radius: 5px;
+}
+.tutorial-guide__focus::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  box-sizing: border-box;
+  border: 2px solid #2563eb;
+  border-radius: var(--td-radius-default);
 }
 .tutorial-guide__pulse {
   position: absolute;

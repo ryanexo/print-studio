@@ -51,23 +51,28 @@ export function useTutorialPlayback(
       target.value = undefined
       return
     }
+
     attachListeners(root.ownerDocument)
     const element = resolveTutorialTarget(ctx, root, operation.target)
+    const bounds = element?.getBoundingClientRect()
+    if (!element || !bounds || bounds.width <= 0 || bounds.height <= 0) {
+      target.value = undefined
+      return
+    }
+
     if (target.value !== element) {
       target.value = element
-      element?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      element.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }
-    if (element) {
-      const bounds = element.getBoundingClientRect()
-      const next = {
-        height: bounds.height,
-        left: bounds.left,
-        top: bounds.top,
-        width: bounds.width,
-      }
-      if (JSON.stringify(next) !== JSON.stringify(rectangle.value)) {
-        rectangle.value = next
-      }
+
+    const nextRectangle = {
+      height: bounds.height,
+      left: bounds.left,
+      top: bounds.top,
+      width: bounds.width,
+    }
+    if (JSON.stringify(nextRectangle) !== JSON.stringify(rectangle.value)) {
+      rectangle.value = nextRectangle
     }
   }
 
@@ -193,6 +198,13 @@ export function useTutorialPlayback(
   }
 
   useRafFn(updateTarget)
+  watch(
+    () => tutorial.current,
+    () => {
+      target.value = undefined
+    },
+    { flush: 'sync' },
+  )
   watch(
     () => tutorial.playing,
     (playing) => {

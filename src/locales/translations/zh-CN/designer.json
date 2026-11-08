@@ -1,7 +1,7 @@
 {
   "tutorialPlayback": {
     "detailedSteps": "逐项操作演示",
-    "demonstrate": "演示这一步",
+    "demonstrate": "知道了，下一步",
     "transportLabel": "教程播放控制",
     "progress": "{current} / {total}",
     "play": "自动演示",
@@ -19,7 +19,7 @@
       "inspect": "查看此处设置"
     },
     "clickTitle": "左键单击高亮位置",
-    "clickHint": "单击动画圆圈指示的控件。也可以点击「演示这一步」，观看相同的操作。",
+    "clickHint": "单击动画圆圈指示的控件。也可以点击「知道了，下一步」，再看一遍相同的操作。",
     "rightClickTitle": "右键打开菜单",
     "inspectTitle": "认识当前界面",
     "inputTitle": "设置{field}",
