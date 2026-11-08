@@ -18,7 +18,10 @@ import { TypedEventBus } from '@/core/events'
 import { CommandRegistry } from '@/designer/commands/command-registry'
 import { installDomainPlugins } from '@/designer/plugins/domain-builtins'
 import { PluginManager } from '@/designer/plugins/plugin-manager'
-import { bindEditorElements } from '@/designer/services/editor-resources'
+import {
+  bindEditorElements,
+  bindEditorErrors,
+} from '@/designer/services/editor-resources'
 import { bindStageService } from '@/designer/services/stage-service'
 import { defineEditorStore } from '@/designer/stores/editor-store'
 import { createBrowserOutput } from '@/runtime/browser-output'
@@ -58,6 +61,7 @@ export function createEditorRuntime(
     })
     const store = useStore(pinia)
     bindEditorElements(store, registries.elements)
+    bindEditorErrors(store, errors)
     bindStageService(store)
     store.config.configure(options)
     let disposed = false

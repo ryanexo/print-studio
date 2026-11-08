@@ -14,10 +14,10 @@ import {
   translateNodePatch,
   unionRects,
 } from '@/core/geometry'
-import { startPointerDrag } from '@/core/pointer-drag'
 import { getStageService } from '@/designer/services/stage-service'
 
 import { createGeometryUpdater } from './geometry-update'
+import { startStagePointerDrag } from './pointer-drag'
 import { computeSnap, snapThresholdMm } from './snap'
 
 export function beginMoveDrag(
@@ -61,11 +61,10 @@ export function beginMoveDrag(
   if (!startBounds) {
     return
   }
-  const thresholdMm = snapThresholdMm(store.view.zoom)
   const excludeIds = new Set(startNodes.map((node) => node.id))
   const updateGeometry = createGeometryUpdater(store, page)
 
-  startPointerDrag({
+  startStagePointerDrag(store, {
     onEnd(_session, moved) {
       store.view.setSnapLines({ h: [], pageId: '', v: [] })
       if (moved) {
@@ -92,7 +91,7 @@ export function beginMoveDrag(
         snapGrid: store.view.settings.snapToGrid,
         snapGuides: store.view.settings.snapToGuides,
         snapMargins: store.view.settings.snapToMargins,
-        threshold: thresholdMm,
+        threshold: snapThresholdMm(store.view.zoom),
       })
       const dx = rawDx + snap.dx
       const dy = rawDy + snap.dy

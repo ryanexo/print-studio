@@ -11,12 +11,12 @@ import type { PageNode } from '@/core/types'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { constrainPointToAngle, pointsNodePatch } from '@/core/geometry'
-import { startPointerDrag } from '@/core/pointer-drag'
 import { getStageService } from '@/designer/services/stage-service'
 
 import type { SnapOptions } from './snap'
 
 import { createGeometryUpdater } from './geometry-update'
+import { startStagePointerDrag } from './pointer-drag'
 import { computePointSnap, snapThresholdMm } from './snap'
 
 export function beginPointDrag(
@@ -58,7 +58,9 @@ export function beginPointDrag(
     snapGrid: store.view.settings.snapToGrid,
     snapGuides: store.view.settings.snapToGuides,
     snapMargins: store.view.settings.snapToMargins,
-    threshold: snapThresholdMm(zoom),
+    get threshold() {
+      return snapThresholdMm(store.view.zoom)
+    },
   }
 
   /** 由原始点集 + 顶点新位置生成点集（保持其余顶点不动） */
@@ -68,7 +70,7 @@ export function beginPointDrag(
     )
   }
 
-  startPointerDrag({
+  startStagePointerDrag(store, {
     onEnd(_session, movedFlag) {
       store.view.setSnapLines({ h: [], pageId: '', v: [] })
       if (movedFlag) {
@@ -79,7 +81,7 @@ export function beginPointDrag(
       const current = getStageService(store).contentMmFromClient(
         session.event.clientX,
         session.event.clientY,
-        zoom,
+        store.view.zoom,
       )
       let moved = {
         x: current.x - layoutOffset.x,

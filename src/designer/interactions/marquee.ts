@@ -13,9 +13,10 @@ import {
   rectsIntersect,
   rotatedAabb,
 } from '@/core/geometry'
-import { startPointerDrag } from '@/core/pointer-drag'
 import { clamp } from '@/core/units'
 import { getStageService } from '@/designer/services/stage-service'
+
+import { startStagePointerDrag } from './pointer-drag'
 
 export function beginMarqueeDrag(
   store: EditorStore,
@@ -50,7 +51,7 @@ export function beginMarqueeDrag(
       .map((node) => node.id),
   )
 
-  startPointerDrag({
+  startStagePointerDrag(store, {
     onEnd(_session, moved) {
       store.view.setMarquee(null)
       if (!moved && !additive) {
@@ -62,7 +63,7 @@ export function beginMarqueeDrag(
       const current = getStageService(store).contentMmFromClient(
         session.event.clientX,
         session.event.clientY,
-        zoom,
+        store.view.zoom,
       )
       const cx = clamp(current.x - layoutOffset.x, 0, page.width)
       const cy = clamp(current.y - layoutOffset.y, 0, page.height)

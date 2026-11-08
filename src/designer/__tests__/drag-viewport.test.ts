@@ -1,0 +1,283 @@
+// @vitest-environment jsdom
+import { createPinia, disposePinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+
+import { createErrorRuntime } from '@/components/error-fallback/core'
+import { PX_PER_MM } from '@/core/units'
+import { registerBuiltinElements } from '@/elements'
+
+import { beginCreateDrag } from '../interactions/create'
+import { beginGuideDrag } from '../interactions/guides'
+import { beginMarqueeDrag } from '../interactions/marquee'
+import { beginMoveDrag } from '../interactions/move'
+import { beginPointDrag } from '../interactions/point'
+import { startStagePointerDrag } from '../interactions/pointer-drag'
+import { beginResizeDrag, beginRotateDrag } from '../interactions/transform'
+import { bindEditorErrors } from '../services/editor-resources'
+import { getStageService } from '../services/stage-service'
+import { useEditorStore } from '../stores/editor-store'
+
+let pinia: ReturnType<typeof createPinia>
+let store: ReturnType<typeof useEditorStore>
+let target: HTMLElement
+let origin: { x: number; y: number }
+
+beforeEach(() => {
+  localStorage.clear()
+  pinia = createPinia()
+  setActivePinia(pinia)
+  registerBuiltinElements()
+  store = useEditorStore()
+  store.document.create()
+  store.view.setZoom(1)
+  store.view.updateSettings({
+    snapToElements: false,
+    snapToGrid: false,
+    snapToGuides: false,
+    snapToMargins: false,
+  })
+  target = document.createElement('div')
+  origin = { x: 100, y: 50 }
+  target.getBoundingClientRect = () => {
+    return { left: origin.x, top: origin.y } as DOMRect
+  }
+  getStageService(store).registerStageElements(target, target)
+})
+
+afterEach(() => {
+  dispatchPointer('pointerup', 0, 0)
+  getStageService(store).registerStageElements(null, null)
+  disposePinia(pinia)
+})
+
+function pointerEvent(type: string, x: number, y: number, shiftKey = false) {
+  const layout = requireValue(store.view.getLayout(store.page.active.id))
+  const event = new MouseEvent(type, {
+    clientX: origin.x + (layout.x + x) * store.view.pxPerMm,
+    clientY: origin.y + (layout.y + y) * store.view.pxPerMm,
+    shiftKey,
+  })
+  Object.defineProperty(event, 'pointerId', { value: 1 })
+  Object.defineProperty(event, 'currentTarget', { value: target })
+  return event as PointerEvent
+}
+
+function dispatchPointer(type: string, x: number, y: number, shiftKey = false) {
+  window.dispatchEvent(pointerEvent(type, x, y, shiftKey))
+}
+
+function requireValue<Value>(value: null | undefined | Value): Value {
+  if (value === null || value === undefined) {
+    throw new Error('Missing drag fixture')
+  }
+  return value
+}
+
+describe('creation snapping', () => {
+  it.each(['rect', 'line'])(
+    'snaps %s anchors and endpoints to elements',
+    (type) => {
+      store.view.updateSettings({ snapToElements: true })
+      store.element.add('rect', { height: 30, width: 40, x: 20, y: 20 })
+      beginCreateDrag(
+        store,
+        pointerEvent('pointerdown', 20.3, 80),
+        type,
+        store.page.active,
+      )
+      dispatchPointer('pointermove', 59.7, 50.3)
+
+      const draft = requireValue(store.element.draftElement)
+      expect(draft.x).toBe(20)
+      expect(draft.y).toBe(50)
+      expect(draft.width).toBe(40)
+      expect(store.view.snapLines).toEqual({
+        h: [50],
+        pageId: store.page.active.id,
+        v: [60],
+      })
+      if (type === 'line') {
+        expect(draft.points).toEqual([
+          { x: 20, y: 80 },
+          { x: 60, y: 50 },
+        ])
+      }
+      dispatchPointer('pointerup', 60, 50)
+      expect(store.view.snapLines).toEqual({ h: [], pageId: '', v: [] })
+      expect(store.element.draftElement).toBeNull()
+    },
+  )
+
+  it('reads Shift during the gesture and hides lines invalidated by angle constraints', () => {
+    store.view.updateSettings({ snapToElements: true })
+    store.element.add('rect', { height: 20, width: 40, x: 20, y: 20 })
+    beginCreateDrag(
+      store,
+      pointerEvent('pointerdown', 80, 90),
+      'line',
+      store.page.active,
+    )
+    dispatchPointer('pointermove', 59.8, 40.2, true)
+    const points = requireValue(requireValue(store.element.draftElement).points)
+    expect(points[1].x).toBeCloseTo(points[0].x)
+    expect(store.view.snapLines.v).toEqual([])
+  })
+
+  it('cancels creation without committing a draft or retaining snap hints', async () => {
+    const page = store.page.active
+    store.view.updateSettings({ snapToElements: true })
+    store.element.add('rect', { height: 30, width: 40, x: 20, y: 20 })
+    beginCreateDrag(store, pointerEvent('pointerdown', 10, 80), 'line', page)
+    dispatchPointer('pointermove', 59.7, 50.3)
+    expect(store.view.snapLines.v).toEqual([60])
+    dispatchPointer('pointercancel', 60, 50)
+    store.view.setZoom(2)
+    await nextTick()
+    await nextTick()
+    expect(page.elements).toHaveLength(1)
+    expect(store.element.draftElement).toBeNull()
+    expect(store.view.snapLines).toEqual({ h: [], pageId: '', v: [] })
+  })
+})
+
+describe('dragging across viewport changes', () => {
+  it('routes viewport callback errors to the owning editor runtime', async () => {
+    const errors = createErrorRuntime({ report: vi.fn() })
+    const capture = vi.spyOn(errors, 'capture')
+    const failure = new Error('Viewport refresh failed')
+    const onMove = vi.fn()
+    bindEditorErrors(store, errors)
+    const drag = startStagePointerDrag(store, {
+      onMove,
+      pointerId: 1,
+      startPoint: { x: 0, y: 0 },
+      tag: 'test',
+      target,
+    })
+
+    dispatchPointer('pointermove', 10, 15)
+    onMove.mockImplementation(() => {
+      throw failure
+    })
+    store.view.setZoom(2)
+    await nextTick()
+    await nextTick()
+
+    expect(capture).toHaveBeenCalledExactlyOnceWith(failure, {
+      metadata: { tag: 'test' },
+      source: 'drag.viewport',
+    })
+    drag()
+  })
+
+  it.each(['move', 'point', 'resize', 'rotate', 'guide'])(
+    'preserves %s geometry when zooming around its current endpoint',
+    async (interaction) => {
+      const page = store.page.active
+      const node = requireValue(
+        store.element.add(interaction === 'point' ? 'line' : 'rect', {
+          height: 20,
+          width: 30,
+          x: 10,
+          y: 15,
+        }),
+      )
+      store.selection.set([node.id])
+      const event = pointerEvent('pointerdown', 40, 35)
+      switch (interaction) {
+        case 'guide': {
+          const guide = requireValue(store.guide.add(page.id, 'horizontal', 35))
+          beginGuideDrag(store, event, page, guide)
+          break
+        }
+        case 'move':
+          beginMoveDrag(store, event, node.id, page)
+          break
+        case 'point':
+          beginPointDrag(store, event, node.id, 1, page)
+          break
+        case 'resize':
+          beginResizeDrag(store, event, 'se', page)
+          break
+        case 'rotate':
+          beginRotateDrag(store, event, node.id, page)
+          break
+      }
+      dispatchPointer('pointermove', 55, 65)
+      const geometry = JSON.stringify(store.document.data)
+      const layout = requireValue(store.view.getLayout(page.id))
+      store.view.setZoom(2)
+      origin = {
+        x: origin.x - (layout.x + 55) * PX_PER_MM,
+        y: origin.y - (layout.y + 65) * PX_PER_MM,
+      }
+      await nextTick()
+      await nextTick()
+      expect(JSON.stringify(store.document.data)).toBe(geometry)
+      dispatchPointer('pointermove', 60, 75)
+      expect(JSON.stringify(store.document.data)).not.toBe(geometry)
+      dispatchPointer('pointerup', 60, 75)
+    },
+  )
+
+  it.each(['rect', 'line', 'marquee'])(
+    'keeps the %s anchor fixed and refreshes the endpoint without another pointermove',
+    async (type) => {
+      const page = store.page.active
+      const begin = pointerEvent('pointerdown', 10, 15)
+      if (type === 'marquee') {
+        store.element.add('rect', { height: 5, width: 5, x: 30, y: 35 })
+        beginMarqueeDrag(store, begin, page)
+      } else {
+        beginCreateDrag(store, begin, type, page)
+      }
+      dispatchPointer('pointermove', 50, 60)
+      const layout = requireValue(store.view.getLayout(page.id))
+      store.view.setZoom(2)
+      origin = {
+        x: origin.x - (layout.x + 50) * PX_PER_MM,
+        y: origin.y - (layout.y + 60) * PX_PER_MM,
+      }
+      await nextTick()
+      await nextTick()
+
+      const rect =
+        type === 'marquee'
+          ? requireValue(store.view.marquee).rect
+          : requireValue(store.element.draftElement)
+      expect(rect.x).toBeCloseTo(10)
+      expect(rect.y).toBeCloseTo(15)
+      expect(rect.width).toBeCloseTo(40)
+      expect(rect.height).toBeCloseTo(45)
+
+      origin = {
+        x: origin.x - 20 * store.view.pxPerMm,
+        y: origin.y - 10 * store.view.pxPerMm,
+      }
+      store.view.setScrollPos({
+        left: 20 * store.view.pxPerMm,
+        top: 10 * store.view.pxPerMm,
+      })
+      await nextTick()
+      await nextTick()
+      const scrolled =
+        type === 'marquee'
+          ? requireValue(store.view.marquee).rect
+          : requireValue(store.element.draftElement)
+      expect(scrolled.width).toBeCloseTo(60)
+      expect(scrolled.height).toBeCloseTo(55)
+      dispatchPointer('pointerup', 70, 70)
+      store.view.setZoom(1)
+      await nextTick()
+      await nextTick()
+      expect(store.element.draftElement).toBeNull()
+      expect(store.view.marquee).toBeNull()
+      if (type === 'marquee') {
+        expect(store.selection.ids).toHaveLength(1)
+      } else {
+        expect(requireValue(page.elements.at(-1)).width).toBeCloseTo(60)
+      }
+    },
+  )
+})
