@@ -71,4 +71,18 @@ export class PluginManager {
     this.installed.set(plugin.name, { dispose: dispose ?? undefined, plugin })
     this.getContext().store().plugin.add(plugin.name)
   }
+
+  useScoped(plugin: DesignerPlugin): PluginDisposer {
+    if (this.installed.has(plugin.name)) {
+      return () => {}
+    }
+
+    this.use(plugin)
+    const installed = this.installed.get(plugin.name)
+    return () => {
+      if (this.installed.get(plugin.name) === installed) {
+        this.dispose(plugin.name)
+      }
+    }
+  }
 }

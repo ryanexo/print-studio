@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { cloneDeep } from 'es-toolkit'
 import {
   nextTick,
   onBeforeUnmount,
@@ -10,60 +9,29 @@ import {
   watch,
 } from 'vue'
 
-import type { DesignerSettings } from '@/core/events'
-import type { RuntimeConfigOptions } from '@/core/runtime-config'
 import type { PrintDocument } from '@/core/types'
 import type { DesignerPlugin } from '@/designer/plugins/types'
-import type { DocumentStorage } from '@/designer/stores/document-store'
-import type { RegistryOptions } from '@/runtime/registries'
-import type { DesignStudio } from '@/studio-types'
+import type { PrintDesignerProps } from '@/designer/types'
 
 import { PopupContainerKey } from '@/components/popup-layer/container'
 import { ZIndexKey } from '@/composables/use-z-index'
-import {
-  createBlankTemplate,
-  createPage,
-  DOCUMENT_VERSION,
-} from '@/core/document-model'
 import { registerDragScope } from '@/core/pointer-drag'
 import DesignerShell from '@/designer/components/designer-shell.vue'
 import {
   createEditorContext,
   EditorContextKey,
 } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
-import type { EditorContext } from './context/editor-context'
-import type { DesignerPresets } from './presets'
 
 import { createStartupLoading } from './components/startup/startup-loading'
-import { getStudioContext } from './facade/bindings'
+import { bindEditorView } from './context/editor-view'
+import { getStudioContext, onStudioDispose } from './facade/bindings'
 import { installBuiltinPlugins } from './plugins/builtins'
-import { createPresetsPlugin } from './presets'
+import { createPresetDocument, createPresetsPlugin } from './presets'
 
-const props = defineProps<{
-  context?: EditorContext
-  elements?: RegistryOptions['elements']
-  initialDocument?: PrintDocument
-  onSave?: (document: PrintDocument) => Promise<void>
-  parsers?: RegistryOptions['parsers']
-  plugins?: DesignerPlugin[]
-  presets?: DesignerPresets
-  rendering?: RuntimeConfigOptions['rendering']
-  settings?: Partial<DesignerSettings>
-  storage?: DocumentStorage | false
-  studio?: DesignStudio
-  ui?: {
-    infoBar?: boolean
-    menuBar?: boolean
-    optionsBar?: boolean
-    panels?: boolean
-    toolBar?: boolean
-  }
-  zIndex?: number
-}>()
+const props = defineProps<PrintDesignerProps>()
 const emit = defineEmits<{
   'dirty-change': [dirty: boolean]
+  dispose: []
   error: [error: unknown]
   ready: [context: ReturnType<typeof createEditorContext>]
 }>()
@@ -84,12 +52,21 @@ const store = ctx.store()
 let disposeDragScope: (() => void) | undefined
 let loading: ReturnType<typeof createStartupLoading> | undefined
 let isDisposed = false
+const pluginDisposers: (() => void)[] = []
+const releaseView = bindEditorView(ctx, {
+  dispose: disposeDesigner,
+  root: () => root.value,
+})
+const offStudioDispose = props.studio
+  ? onStudioDispose(props.studio, disposeDesigner)
+  : undefined
 const offCommandError = ctx.events.on('command:error', ({ error }) =>
   emit('error', error),
 )
 
 function initializeDesigner(): void {
-  installBuiltinPlugins(ctx)
+  installBuiltinPlugins(ctx, usePlugin)
+
   if (props.settings) {
     store.view.updateSettings(props.settings)
   }
@@ -97,10 +74,38 @@ function initializeDesigner(): void {
     store.zIndex.configure(props.zIndex)
   }
 
-  ctx.root = () => root.value
-  ctx.plugins.use(createPresetsPlugin(props.presets ?? {}))
+  usePlugin(createPresetsPlugin(props.presets ?? {}))
   for (const plugin of props.plugins ?? []) {
-    ctx.plugins.use(plugin)
+    usePlugin(plugin)
+  }
+}
+
+function usePlugin(plugin: DesignerPlugin): void {
+  pluginDisposers.push(ctx.plugins.useScoped(plugin))
+}
+
+function disposeDesigner(): void {
+  if (isDisposed) {
+    return
+  }
+
+  isDisposed = true
+  isInitialized.value = false
+  emit('dispose')
+  loading?.dispose()
+  offCommandError()
+  offStudioDispose?.()
+  disposeDragScope?.()
+
+  for (const dispose of pluginDisposers.reverse()) {
+    dispose()
+  }
+
+  pluginDisposers.length = 0
+  releaseView()
+
+  if (!props.context && !props.studio) {
+    ctx.dispose?.()
   }
 }
 
@@ -153,13 +158,7 @@ async function startDesigner(): Promise<void> {
 }
 
 function createInitialDocument(): PrintDocument {
-  return {
-    dataSources: cloneDeep(props.presets?.dataSources ?? []),
-    name: trans('core.documentModel.defaultDocumentName'),
-    pages: [createPage()],
-    templates: [createBlankTemplate()],
-    version: DOCUMENT_VERSION,
-  }
+  return createPresetDocument(props.presets)
 }
 
 function getDocument(): PrintDocument {
@@ -215,15 +214,7 @@ onMounted(() => {
   void startDesigner()
 })
 onBeforeUnmount(() => {
-  isDisposed = true
-  loading?.dispose()
-  offCommandError()
-  disposeDragScope?.()
-  if (props.context || props.studio) {
-    ctx.root = undefined
-  } else {
-    ctx.dispose?.()
-  }
+  disposeDesigner()
 })
 </script>
 

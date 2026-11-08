@@ -18,6 +18,7 @@ import {
 } from './entities'
 import { createOutputFacade } from './output'
 import { createPagesFacade } from './pages'
+import { createStateFacade } from './state'
 
 export function createStudioFacade(
   ctx: EditorContext,
@@ -26,6 +27,7 @@ export function createStudioFacade(
 ): DesignStudio {
   let disposed = false
   const access = createFacadeAccess(ctx)
+  const stateFacade = createStateFacade(ctx, access)
   const defaultElementType = options.defaultElementType ?? 'text'
   const page = createPagesFacade(access, defaultElementType)
   const templates = createEntityCollection<
@@ -146,6 +148,7 @@ export function createStudioFacade(
       return
     }
     disposed = true
+    stateFacade.dispose()
     access.dispose()
     unbindStudioContext(studio)
     onDispose?.()
@@ -281,6 +284,7 @@ export function createStudioFacade(
       },
       update: repeatGroups.update,
     },
+    state: stateFacade.state,
     template: {
       apply(reference: EntityReference, pages: EntityReference[]) {
         access.run('template.apply', () =>

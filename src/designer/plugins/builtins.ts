@@ -31,10 +31,13 @@ export const builtinCommandsPlugin: DesignerPlugin = {
 }
 
 /** main.ts 的 installDesigner() 调用：按依赖顺序安装内置插件 */
-export function installBuiltinPlugins(ctx: EditorContext): void {
+export function installBuiltinPlugins(
+  ctx: EditorContext,
+  use: (plugin: DesignerPlugin) => void = (plugin) => ctx.plugins.use(plugin),
+): void {
   // 错误兜底最先装：后续插件 setup / 命令注册期的异常即刻有出口
   if (!ctx.plugins.has(errorHandlingPlugin.name)) {
-    ctx.plugins.use(errorHandlingPlugin)
+    use(errorHandlingPlugin)
   }
   installDomainPlugins(ctx)
   for (const plugin of [
@@ -45,7 +48,7 @@ export function installBuiltinPlugins(ctx: EditorContext): void {
     builtinContextMenuGuardPlugin,
   ]) {
     if (!ctx.plugins.has(plugin.name)) {
-      ctx.plugins.use(plugin)
+      use(plugin)
     }
   }
 }

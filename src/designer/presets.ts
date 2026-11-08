@@ -1,6 +1,13 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { DataSource, PageTemplate } from '@/core/types'
+import type { DataSource, PageTemplate, PrintDocument } from '@/core/types'
+
+import {
+  createBlankTemplate,
+  createPage,
+  DOCUMENT_VERSION,
+} from '@/core/document-model'
+import { trans } from '@/locales/runtime'
 
 import type { CommandDefinition } from './commands/types'
 import type { DesignerPlugin } from './plugins/types'
@@ -8,6 +15,18 @@ import type { DesignerPlugin } from './plugins/types'
 export interface DesignerPresets {
   dataSources?: DataSource[]
   pageTemplates?: PageTemplate[]
+}
+
+export function createPresetDocument(
+  presets: DesignerPresets = {},
+): PrintDocument {
+  return {
+    dataSources: cloneDeep(presets.dataSources ?? []),
+    name: trans('core.documentModel.defaultDocumentName'),
+    pages: [createPage()],
+    templates: [createBlankTemplate()],
+    version: DOCUMENT_VERSION,
+  }
 }
 
 export function createPresetsPlugin(presets: DesignerPresets): DesignerPlugin {

@@ -176,6 +176,17 @@ function bindActionEvents(
 function bindStateEvents(store: EditorStore, bus: EventBus): (() => void)[] {
   return [
     watch(
+      () => [
+        store.page.active?.id,
+        store.history.canRedo,
+        store.history.canUndo,
+        store.document.dirty,
+        ...store.selection.ids,
+      ],
+      () => bus.emit('state:changed', {}),
+      { flush: 'sync' },
+    ),
+    watch(
       () => [...store.selection.ids],
       (ids) => {
         bus.emit('selection:changed', { ids, nodes: store.selection.nodes })

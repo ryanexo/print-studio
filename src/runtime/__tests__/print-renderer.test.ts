@@ -82,7 +82,7 @@ describe('print renderer runtime', () => {
       .fn()
       .mockResolvedValue({ duplicate: false, handled: true })
     const studio = createPrintRenderer({
-      errors: { addRule: () => () => {}, capture },
+      errors: { addRule: () => () => {}, capture, subscribe: () => () => {} },
       parsers: [
         {
           id: 'html',

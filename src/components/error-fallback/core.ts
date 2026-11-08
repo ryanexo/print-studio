@@ -37,6 +37,7 @@ export interface ErrorRuntimeOptions {
 export interface ErrorRuntime {
   addRule(rule: ErrorRule, options?: { prepend?: boolean }): () => void
   capture(error: unknown, context?: ErrorContext): Promise<ErrorResult>
+  subscribe(listener: (event: ErrorEvent) => void): () => void
 }
 
 export function createErrorRuntime(
@@ -52,6 +53,7 @@ export function createErrorRuntime(
     return { rule }
   })
   const captured = new WeakMap<object, Promise<ErrorResult>>()
+  const listeners = new Set<(event: ErrorEvent) => void>()
 
   async function notifyFailure(failure: unknown, event: ErrorEvent) {
     try {
@@ -66,6 +68,14 @@ export function createErrorRuntime(
   }
 
   async function process(event: ErrorEvent): Promise<ErrorResult> {
+    for (const listener of [...listeners]) {
+      try {
+        listener(event)
+      } catch (failure) {
+        await notifyFailure(failure, event)
+      }
+    }
+
     let decision: ErrorDecision = { handled: false }
 
     for (const entry of rules.slice()) {
@@ -143,5 +153,13 @@ export function createErrorRuntime(
     }
   }
 
-  return { addRule, capture }
+  function subscribe(listener: (event: ErrorEvent) => void): () => void {
+    listeners.add(listener)
+
+    return () => {
+      listeners.delete(listener)
+    }
+  }
+
+  return { addRule, capture, subscribe }
 }
