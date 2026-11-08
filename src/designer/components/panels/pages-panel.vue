@@ -6,6 +6,7 @@
  */
 import { computed, ref } from 'vue'
 
+import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -100,6 +101,51 @@ function applyTemplateToPage(pageId: string): void {
 function removePage(pageId: string): void {
   execute('page.remove', pageId)
 }
+
+function onPageContextMenu(event: MouseEvent, pageId: string): void {
+  const items = commandMenuItems(
+    ctx.commands,
+    [
+      'file.pageSetup',
+      'page.applyTemplate',
+      'page.copy',
+      'page.detachTemplate',
+      'page.remove',
+    ].map((id) => {
+      return { args: [pageId], id }
+    }),
+    execute,
+  )
+  store.ui.openContextMenu(event.clientX, event.clientY, items)
+}
+
+function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
+  const template = store.template.list.find((item) => item.id === templateId)
+  if (!template) {
+    return
+  }
+
+  const commandIds = ['template.enterEdit', 'template.applyRange']
+  if (!template.builtin) {
+    commandIds.push('template.remove')
+  }
+
+  const items = commandMenuItems(
+    ctx.commands,
+    commandIds.map((id) => {
+      return { args: [templateId], id }
+    }),
+    (id, ...args) => {
+      if (id === 'template.remove') {
+        requestRemoveTemplate(templateId)
+        return
+      }
+
+      execute(id, ...args)
+    },
+  )
+  store.ui.openContextMenu(event.clientX, event.clientY, items)
+}
 </script>
 
 <template>
@@ -135,6 +181,7 @@ function removePage(pageId: string): void {
           :key="row.id"
           class="group flex items-center gap-1.5 border-b border-edge/40 px-2 py-1 text-[11px] hover:bg-panel-2"
           :class="{ 'bg-accent-soft': row.editing }"
+          @contextmenu.stop.prevent="onTemplateContextMenu($event, row.id)"
         >
           <icon
             name="template"
@@ -208,6 +255,7 @@ function removePage(pageId: string): void {
           :class="row.active ? 'bg-accent-soft' : 'hover:bg-panel-2'"
           @click="activatePage(row.id)"
           @dblclick="execute('file.pageSetup', row.id)"
+          @contextmenu.stop.prevent="onPageContextMenu($event, row.id)"
         >
           <span class="w-4 shrink-0 text-right text-[10px] text-ink-dim/70">
             {{ row.index + 1 }}
