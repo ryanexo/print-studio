@@ -58,8 +58,11 @@ console.log(result.warnings)
 
 | 入口 | 使用方式 |
 | --- | --- |
-| `print-studio` | `createPrintStudio(options)` 创建完整 facade；公共参数类型也从这里导入 |
-| `print-studio/vue` | `usePrintStudio(options)` 随 Vue 作用域清理；`PrintDesigner` 接入可视化编辑 |
+| `print-studio` | `createPrintStudio(options)` 创建编辑运行时并返回完整 facade；`DesignStudio`（别名 `PrintStudio`）、`PrintStudioOptions` 从这里导入 |
+| `print-studio/runtime` | `createPrintRenderer(options)` 创建纯输出实例；类型为 `PrintRenderer`、`PrintRendererOptions`，见[纯输出指南](./renderer) |
+| `print-studio/vue` | `usePrintStudio(options)` 优先复用上下文，否则创建实例；在当前 Vue 作用域自动清理 facade；`PrintDesigner` 接入可视化编辑 |
 | `print-studio/style.css` | 挂载可视化设计器时导入一次 |
+
+`createPrintStudio()` 总是创建独立编辑运行时，由返回实例的 `dispose()` 释放。`usePrintStudio()` 的上下文选择与所有权见 [Vue 设计器](./designer#上下文复用与资源所有权)。
 
 继续阅读[文档与业务数据](./document)，或直接运行[完整订单 demo](./recipe)。

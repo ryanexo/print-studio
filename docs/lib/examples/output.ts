@@ -33,7 +33,13 @@ export async function importFile(
   studio: DesignStudio,
   file: File,
 ): Promise<void> {
-  const json = await file.text()
+  let json: string
+  try {
+    json = await file.text()
+  } catch (error) {
+    await studio.errors.capture(error, { source: 'business.readTemplateFile' })
+    throw error
+  }
   studio.document.loadJson(json)
 }
 

@@ -1,0 +1,83 @@
+# 纯输出实例与迁移
+
+业务已有 `PrintDocument`，只需注入数据生成 HTML、PDF、预览或打印时，从 `print-studio/runtime` 导入 `createPrintRenderer`。它创建输出运行时、元素与解析器注册表、浏览器输出资源，不创建编辑工作区，也不持有可编辑文档。
+
+需要在代码中编辑模板或接入 `PrintDesigner` 时，使用根入口的 `createPrintStudio`，见[快速开始](./getting-started)。
+
+## Demo：已有模板生成 HTML 与 PDF
+
+<<< ../examples/renderer.ts
+
+将文件保存为 `renderer.ts`，由业务代码提供模板与输入：
+
+```ts
+import { renderTemplate } from './renderer'
+
+const response = await fetch('/api/print-templates/invoice')
+if (!response.ok) {
+  throw new Error(`模板读取失败：${response.status}`)
+}
+const json = await response.text()
+const template: unknown = JSON.parse(json)
+const result = await renderTemplate(template, {
+  order: { number: 'SO-001' },
+  items: [],
+})
+console.log(result.html.html, result.pdf.blob, result.pdf.warnings)
+console.log('导入时跳过的未注册类型：', result.skippedTypes)
+```
+
+示例先用当前实例的 `renderer.elements` 反序列化外部对象，再把得到的 `PrintDocument` 传给输出 API。`deserializeDocument` 接收对象而非 JSON 字符串，返回 `{ document, skippedTypes }`；它会剔除未注册类型，宿主应检查并提示 `skippedTypes`。反序列化和网络读取属于输出 API 之外的操作，失败由调用方捕获并按需上报。
+
+每次输出显式传入模板与数据，实例对输入创建快照后渲染；没有业务数据时也应显式传入 `{}`，不会自动用数据源示例替代该对象。输出失败进入 `renderer.errors` 后继续拒绝 Promise，示例中的 `finally` 负责释放资源，调用方仍需接住失败并恢复业务界面。
+
+## API 速查
+
+```ts
+import { createPrintRenderer } from 'print-studio/runtime'
+import type { PrintRenderer, PrintRendererOptions } from 'print-studio/runtime'
+```
+
+| 创建选项 | 用途 |
+| --- | --- |
+| `errors` | 可选 `ErrorRuntime`；默认创建独立错误运行时，业务提示通过规则接入 |
+| `elements` | 可选 `ElementDefinition[]`，补充或覆盖同类型内置元素 |
+| `parsers` | 可选 `DocumentParser<unknown, unknown>[]`，补充或覆盖同 ID 解析器 |
+| `rendering` | 可选 `{ worker?: boolean; workerTimeoutMs?: number }`，默认 `false` / `60000` |
+
+| 调用 / 属性 | 参数与结果 |
+| --- | --- |
+| `toHTML(template, input, options?, execution?)` | `Promise<HtmlResult>`；options 为 `{ title?: string }` |
+| `toPDF(template, input, options?, execution?)` | `Promise<PdfResult>`；options 为 `{ rasterPxPerMm?: number }` |
+| `preview(template, input, options?)` | `Promise<PreviewHandle>` |
+| `print(template, input, options?)` | `Promise<{ warnings: string[] }>` |
+| `errors` | 统一错误运行时 |
+| `elements` / `parsers` | 当前实例的元素 / 解析器注册表 |
+| `dispose()` | 释放渲染与浏览器输出资源，可重复调用 |
+
+`template` 为 `PrintDocument`，`input` 为 `Record<string, unknown>`，两者必填。输出结果、`execution` 取消信号、浏览器选项与[设计实例输出](./runtime)相同。纯输出实例不提供 `document/page/export/events` 等编辑 API，也不能传给 `PrintDesigner`。
+
+## 预览、打印与清理
+
+```ts
+const preview = await renderer.preview(template, input, { container })
+console.log(preview.warnings)
+preview.close()
+
+const result = await renderer.print(template, input, { timeoutMs: 30000 })
+console.log(result.warnings)
+```
+
+这里的 `renderer` 由 `createPrintRenderer()` 创建，`container` 是有明确高度的宿主元素。不传容器时显示全屏预览。预览关闭或打印任务结束后，由持有方调用 `renderer.dispose()`；不要在 `print()` 刚返回时立即释放实例。打印成功返回不代表用户确认或设备出纸。浏览器 DOM / Canvas、字体及图片资源的要求与设计实例相同。
+
+## 从旧 runtime 入口迁移
+
+最近的入口调整只重命名 `print-studio/runtime` 的纯输出 API：
+
+| 原导出               | 当前导出               |
+| -------------------- | ---------------------- |
+| `createPrintStudio`  | `createPrintRenderer`  |
+| `PrintStudioOptions` | `PrintRendererOptions` |
+| `PrintStudio`        | `PrintRenderer`        |
+
+更新导入与工厂调用名称后，继续按 `renderer.toHTML(template, input)` 等签名调用。根入口 `print-studio` 的 `createPrintStudio`、`PrintStudioOptions` 和 `PrintStudio` 保持设计实例语义，其输出签名为 `studio.toHTML(input)`，不能互换参数。

@@ -27,7 +27,9 @@ const studio: DesignStudio = createPrintStudio(options)
 | `rendering` | `{ worker?: boolean; workerTimeoutMs?: number }`，输出执行配置 |
 | `elements` / `parsers` | 可选的扩展能力配置；本指南以默认元素与 HTML / PDF 输出为例 |
 
-选项在创建时生效。Vue 使用 `usePrintStudio(options)`，在组件作用域自动清理；将实例传给 `PrintDesigner` 接入界面。
+`createPrintStudio` 创建并拥有编辑运行时；`dispose()` 同时释放 facade 和运行时。Vue 使用 `usePrintStudio(options)`，在当前作用域自动清理；复用已有上下文时仅释放 facade，运行时选项不重新应用。详见[上下文复用与资源所有权](./designer#上下文复用与资源所有权)。
+
+`print-studio/runtime` 的 `createPrintRenderer` 是独立的纯输出入口，选项、类型与调用参数见[纯输出 API](./renderer#api-速查)。
 
 ## 通用实体句柄
 

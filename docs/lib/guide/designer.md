@@ -4,7 +4,7 @@
 
 <<< ../examples/designer.vue
 
-将文件作为 Vue 页面使用。通过 `usePrintStudio` 创建 facade，再传给 `<PrintDesigner :studio="studio" />`。按钮和界面编辑同一份文档；在组件作用域内创建的 facade 随作用域销毁。无需等待界面 ready 才调用文档或页面 API。
+将文件作为 Vue 页面使用。通过 `usePrintStudio` 获取 facade，再传给 `<PrintDesigner :studio="studio" />`。按钮和界面编辑同一份文档；在组件作用域内获取的 facade 随作用域销毁。无需等待界面 ready 才调用文档或页面 API。
 
 设计器必须有明确高度，样式在宿主入口或该页面导入一次。`dirty-change` 可更新“未保存”状态。示例的网络保存地址需替换。
 
@@ -22,6 +22,24 @@ studio.document.loadJson(json)
 ```
 
 如需在路由之间保留实例，可在业务模块中 `createPrintStudio()`，传给当前页面的 `PrintDesigner`，在业务工作区最终关闭时 `dispose()`。不要复用已经销毁的实例。同一实例不要同时挂载多个编辑器。
+
+## 上下文复用与资源所有权
+
+`usePrintStudio(options)` 依次选择显式 `options.context`、组件树注入的编辑器上下文；都不存在时调用 `createPrintStudio(options)`。复用上下文时只包装已有状态，不重新创建运行时，也不接管上下文的销毁。
+
+| 获取方式 | `studio.dispose()` 的清理范围 |
+| --- | --- |
+| `createPrintStudio(options)` | facade 及其创建的编辑运行时 |
+| `usePrintStudio(options)`，无可复用上下文 | facade 及其创建的编辑运行时 |
+| `usePrintStudio({ context })` 或复用注入上下文 | 仅当前 facade；上下文由原持有方释放 |
+
+复用上下文时，`initialDocument/onSave/storage/rendering/elements/parsers` 等运行时选项不会重新应用，应在创建上下文时配置；`defaultElementType` 仍可配置当前 facade。`usePrintStudio` 仅在存在当前 Vue 作用域时注册自动清理，在作用域外调用仍需手动 `dispose()`。直接在 `setup` 中调用 `createPrintStudio()` 也需要持有方安排清理。
+
+### Demo：显式复用外部上下文
+
+<<< ../examples/context.ts
+
+`createSharedWorkspace()` 在业务模块中创建工作区，再把返回的 `studio` 传给 `PrintDesigner`。工作区最终关闭时调用返回的 `dispose()`，先释放 facade，再释放外部上下文。复用组件树注入上下文时遵循相同所有权规则。
 
 ## Demo：裁剪界面、设置设计时数据预览
 
