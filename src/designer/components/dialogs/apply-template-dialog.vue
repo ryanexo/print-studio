@@ -21,7 +21,8 @@ import { trans } from '@/locales/runtime'
 import DesignerForm from '../forms/designer-form.vue'
 import Icon from '../ui/icon.vue'
 
-const store = useEditorContext().store()
+const ctx = useEditorContext()
+const store = ctx.store()
 
 const values = ref<SFormValues>({
   endPage: 1,
@@ -143,7 +144,11 @@ function apply(): void {
   const pageIds = selectedPages.value.map((page) => {
     return page.id
   })
-  store.template.applyToPages(pageIds, String(values.value.templateId))
+  ctx.commands.invoke(
+    'template.apply',
+    pageIds,
+    String(values.value.templateId),
+  )
   store.ui.toast(
     trans('designer.applyTemplateDialog.appliedMessage', { count }),
     'success',

@@ -6,6 +6,7 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
+import { installDomainCommands } from '../commands/domain-commands'
 import { useDocumentPreview } from '../components/dialogs/use-document-preview'
 import { getEditorContext } from '../context/editor-context'
 import { useEditorStore } from '../stores/editor-store'
@@ -29,6 +30,7 @@ vi.mock('@/core/render/frame', () => {
 })
 
 let pinia: ReturnType<typeof createPinia>
+let disposeCommands: () => void
 const wrappers: VueWrapper[] = []
 
 beforeEach(() => {
@@ -36,6 +38,7 @@ beforeEach(() => {
   localStorage.clear()
   pinia = createPinia()
   setActivePinia(pinia)
+  disposeCommands = installDomainCommands(getEditorContext())
   useEditorStore().document.create()
   render.mockReset()
   loadFrame.mockReset()
@@ -49,6 +52,7 @@ beforeEach(() => {
 
 afterEach(() => {
   wrappers.splice(0).forEach((wrapper) => wrapper.unmount())
+  disposeCommands()
   disposePinia(pinia)
   vi.restoreAllMocks()
   vi.useRealTimers()
@@ -80,6 +84,24 @@ function pendingRender() {
 }
 
 describe('document preview lifecycle', () => {
+  it('honors a print command replacement installed before mounting the preview', async () => {
+    const ctx = getEditorContext()
+    const replacement = vi.fn()
+    ctx.commands.register({
+      id: 'preview.print',
+      run: replacement,
+      title: 'Print',
+    })
+    useEditorStore().ui.openDialog('preview')
+    const { preview, wrapper } = mountPreview()
+    await flushPromises()
+    preview.printFrame()
+    expect(replacement).toHaveBeenCalledWith(
+      ctx,
+      (wrapper.get('iframe').element as HTMLIFrameElement).contentWindow,
+    )
+  })
+
   it('keeps progress visible and printing blocked until resources are ready', async () => {
     let complete!: () => void
     loadFrame.mockImplementationOnce((_frame, _html, options) => {

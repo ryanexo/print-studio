@@ -19,8 +19,8 @@ export function createPagesFacade(
     'page',
     {
       list: () => access.store().page.list,
-      remove: (id) => access.store().page.remove(id),
-      update: (id, patch) => access.store().page.update(id, patch),
+      remove: (id) => access.command('page.remove', id),
+      update: (id, patch) => access.command('page.update', id, patch),
     },
   )
 
@@ -46,14 +46,13 @@ export function createPagesFacade(
     },
     create(options: PageOptions = {}) {
       return access.run('page.create', () => {
-        const page = access
-          .store()
-          .page.add(
-            options.width ?? 210,
-            options.height ?? 297,
-            options.name,
-            cloneDeep(options),
-          )
+        const page = access.command<PageNode>(
+          'page.create',
+          options.width ?? 210,
+          options.height ?? 297,
+          options.name,
+          cloneDeep(options),
+        )
         return requireResult(get(page))
       })
     },
@@ -62,7 +61,7 @@ export function createPagesFacade(
         if (!get(reference)) {
           return undefined
         }
-        access.store().page.copy(entityId(reference))
+        access.command('page.copy', entityId(reference))
         return get(access.store().page.activeId)
       })
     },
@@ -74,8 +73,7 @@ export function createPagesFacade(
     setActive(reference: EntityReference) {
       access.run('page.setActive', () => {
         if (get(reference)) {
-          access.store().template.exitEdit()
-          access.store().page.setActive(entityId(reference))
+          access.command('page.activate', entityId(reference))
         }
       })
     },

@@ -104,7 +104,10 @@ describe('composed editor stores', () => {
       )
     }).toThrow()
     expect(store.dataSource.list).toEqual([renamedSource, otherSource])
-    expect(onEvent).not.toHaveBeenCalled()
+    expect(onEvent.mock.calls.map(([name]) => name)).toEqual([
+      'action:failed',
+      'action:failed',
+    ])
     store.history.undo()
     expect(store.dataSource.list).toEqual([source, otherSource])
   })

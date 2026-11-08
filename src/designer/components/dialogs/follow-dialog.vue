@@ -146,8 +146,9 @@ async function onFooterClick(event: ButtonGroupClickContext): Promise<void> {
     target: candidate.target,
   }
   const saved = meta.value.id
-    ? store.followBlock.update(meta.value.id, patch)
-    : store.followBlock.create(
+    ? ctx.commands.invoke('followBlock.update', meta.value.id, patch)
+    : ctx.commands.invoke(
+        'followBlock.create',
         meta.value.pageId,
         meta.value.elementIds,
         patch.target,

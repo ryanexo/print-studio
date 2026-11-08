@@ -36,8 +36,8 @@ export function createElementsFacade(
     'element',
     {
       list: () => access.store().element.getByPage(pageId),
-      remove: (id) => access.store().element.removeIds([id]),
-      update: (id, patch) => access.store().element.update(id, patch),
+      remove: (id) => access.command('element.removeIds', [id]),
+      update: (id, patch) => access.command('element.update', id, patch),
     },
   )
 
@@ -47,7 +47,8 @@ export function createElementsFacade(
       if (options.id && store.element.get(options.id)) {
         throw new Error(`Element already exists: ${options.id}`)
       }
-      const node = store.element.add(
+      const node = access.command<ElementNode | null>(
+        'element.add',
         options.type ?? defaultElementType,
         cloneDeep(options),
         pageId,
@@ -64,7 +65,8 @@ export function createElementsFacade(
     clear() {
       access.run('element.clear', () => {
         const store = access.store()
-        store.element.removeIds(
+        access.command(
+          'element.removeIds',
           store.element.getByPage(pageId).map((node) => node.id),
         )
       })
@@ -72,7 +74,7 @@ export function createElementsFacade(
     duplicate(reference: EntityReference) {
       return access.run('element.duplicate', () => {
         const store = access.store()
-        store.element.duplicate([requireMember(reference)])
+        access.command('element.duplicate', [requireMember(reference)])
         return store.selection.ids.map((id) => collection.get(id))
       })
     },
@@ -82,24 +84,26 @@ export function createElementsFacade(
     },
     move(reference: EntityReference, displayIndex: number) {
       access.run('element.move', () => {
-        access
-          .store()
-          .element.moveByDisplayIndex(
-            pageId,
-            requireMember(reference),
-            displayIndex,
-          )
+        access.command(
+          'element.moveByDisplayIndex',
+          pageId,
+          requireMember(reference),
+          displayIndex,
+        )
       })
     },
     remove: collection.remove,
     rename(reference: EntityReference, name: string) {
       access.run('element.rename', () => {
-        access.store().element.rename(requireMember(reference), name)
+        access.command('element.setName', requireMember(reference), name)
       })
     },
     toggleFlag(reference: EntityReference, flag: 'locked' | 'visible') {
       access.run('element.toggleFlag', () => {
-        access.store().element.toggleFlag(requireMember(reference), flag)
+        access.command(
+          flag === 'locked' ? 'element.toggleLock' : 'element.toggleVisibility',
+          requireMember(reference),
+        )
       })
     },
     update(
@@ -108,9 +112,12 @@ export function createElementsFacade(
       options?: MutationOptions,
     ) {
       access.run('element.update', () => {
-        access
-          .store()
-          .element.update(requireMember(reference), cloneDeep(patch), options)
+        access.command(
+          'element.update',
+          requireMember(reference),
+          cloneDeep(patch),
+          options,
+        )
       })
     },
     updateProps(
@@ -119,13 +126,12 @@ export function createElementsFacade(
       options?: MutationOptions,
     ) {
       access.run('element.updateProps', () => {
-        access
-          .store()
-          .element.updateProps(
-            requireMember(reference),
-            cloneDeep(patch),
-            options,
-          )
+        access.command(
+          'element.updateProps',
+          requireMember(reference),
+          cloneDeep(patch),
+          options,
+        )
       })
     },
   }

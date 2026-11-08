@@ -1,0 +1,386 @@
+import type { EditorContext } from '@/designer/context/editor-context'
+import type { EditorStore } from '@/designer/stores/editor-store'
+import type {
+  HtmlParseOptions,
+  PdfParseOptions,
+  RenderExecutionOptions,
+} from '@/parser'
+import type { BrowserOutputOptions } from '@/runtime/browser-output'
+
+import { buildSampleInput } from '@/core/data-source'
+import { trans } from '@/locales/runtime'
+import { createDocumentOutput } from '@/runtime/document-output'
+
+import type { CommandDefinition } from './types'
+
+function createDomainCommand<Args extends unknown[], Result>(
+  id: string,
+  title: () => string,
+  resolve: (store: EditorStore) => (...args: Args) => Result,
+): CommandDefinition {
+  return {
+    id,
+    run: (ctx, ...args) => resolve(ctx.store())(...(args as Args)),
+    get title() {
+      return title()
+    },
+  }
+}
+
+export function installDomainCommands(
+  ctx: EditorContext,
+  registerMissingOnly = false,
+): () => void {
+  const pageTitle = () => trans('designer.builtins.pageSettingsTitle')
+  const elementTitle = () => trans('designer.builtins.renameTitle')
+  const templateTitle = () => trans('designer.pagesPanel.templatesSection')
+  const dataTitle = () => trans('designer.types.data')
+  const editTitle = () => trans('designer.types.edit')
+  const commands = [
+    createDomainCommand(
+      'preview.print',
+      () => trans('designer.builtins.printTitle'),
+      () => (target: Pick<Window, 'focus' | 'print'>) => {
+        target.focus()
+        target.print()
+      },
+    ),
+    createDomainCommand(
+      'file.new',
+      editTitle,
+      (store) => store.document.create,
+    ),
+    createDomainCommand(
+      'document.load',
+      editTitle,
+      (store) => store.document.load,
+    ),
+    createDomainCommand(
+      'document.loadJson',
+      editTitle,
+      (store) => store.document.loadJson,
+    ),
+    createDomainCommand(
+      'document.rename',
+      editTitle,
+      (store) => store.document.rename,
+    ),
+    createDomainCommand(
+      'document.save',
+      editTitle,
+      (store) => store.document.save,
+    ),
+    createDomainCommand(
+      'history.commit',
+      editTitle,
+      (store) => store.history.commit,
+    ),
+    createDomainCommand(
+      'output.json',
+      editTitle,
+      (store) => () => JSON.stringify(store.document.getDocument(), null, 2),
+    ),
+    createDomainCommand('page.create', pageTitle, (store) => store.page.add),
+    createDomainCommand('page.update', pageTitle, (store) => store.page.update),
+    createDomainCommand('page.activate', pageTitle, (store) => (id: string) => {
+      store.template.exitEdit()
+      store.page.setActive(id)
+    }),
+    createDomainCommand('page.copy', pageTitle, (store) => store.page.copy),
+    createDomainCommand('page.remove', pageTitle, (store) => store.page.remove),
+    createDomainCommand(
+      'scope.updatePage',
+      pageTitle,
+      (store) => store.scope.updatePage,
+    ),
+    createDomainCommand(
+      'template.create',
+      templateTitle,
+      (store) => store.template.create,
+    ),
+    createDomainCommand(
+      'template.createFromPage',
+      templateTitle,
+      (store) => store.template.createFromPage,
+    ),
+    createDomainCommand(
+      'template.import',
+      templateTitle,
+      (store) => store.template.import,
+    ),
+    createDomainCommand(
+      'template.update',
+      templateTitle,
+      (store) => store.template.update,
+    ),
+    createDomainCommand(
+      'template.updatePage',
+      pageTitle,
+      (store) => store.template.updatePage,
+    ),
+    createDomainCommand(
+      'template.rename',
+      templateTitle,
+      (store) => store.template.rename,
+    ),
+    createDomainCommand(
+      'template.remove',
+      templateTitle,
+      (store) => store.template.remove,
+    ),
+    createDomainCommand(
+      'template.enterEdit',
+      templateTitle,
+      (store) => store.template.enterEdit,
+    ),
+    createDomainCommand(
+      'template.exitEdit',
+      templateTitle,
+      (store) => store.template.exitEdit,
+    ),
+    createDomainCommand(
+      'template.detach',
+      templateTitle,
+      (store) => store.template.detach,
+    ),
+    createDomainCommand(
+      'template.apply',
+      templateTitle,
+      (store) => store.template.applyToPages,
+    ),
+    createDomainCommand(
+      'template.applyRange',
+      templateTitle,
+      (store) => (id: string) => {
+        store.ui.openDialog('apply-template', undefined, undefined, undefined, {
+          applyTemplateTemplateId: id,
+        })
+      },
+    ),
+    createDomainCommand(
+      'dataSource.upsert',
+      dataTitle,
+      (store) => store.dataSource.upsert,
+    ),
+    createDomainCommand(
+      'dataSource.remove',
+      dataTitle,
+      (store) => store.dataSource.remove,
+    ),
+    createDomainCommand(
+      'followBlock.create',
+      dataTitle,
+      (store) => store.followBlock.create,
+    ),
+    createDomainCommand(
+      'followBlock.update',
+      dataTitle,
+      (store) => store.followBlock.update,
+    ),
+    createDomainCommand(
+      'followBlock.remove',
+      dataTitle,
+      (store) => store.followBlock.remove,
+    ),
+    createDomainCommand(
+      'repeatGroup.create',
+      dataTitle,
+      (store) => store.repeatGroup.create,
+    ),
+    createDomainCommand(
+      'repeatGroup.update',
+      dataTitle,
+      (store) => store.repeatGroup.update,
+    ),
+    createDomainCommand(
+      'repeatGroup.remove',
+      dataTitle,
+      (store) => store.repeatGroup.remove,
+    ),
+    createDomainCommand('guide.create', pageTitle, (store) => store.guide.add),
+    createDomainCommand('guide.move', pageTitle, (store) => store.guide.move),
+    createDomainCommand(
+      'element.add',
+      elementTitle,
+      (store) => store.element.add,
+    ),
+    createDomainCommand(
+      'element.update',
+      elementTitle,
+      (store) => store.element.update,
+    ),
+    createDomainCommand(
+      'element.updateProps',
+      elementTitle,
+      (store) => store.element.updateProps,
+    ),
+    createDomainCommand(
+      'element.setName',
+      elementTitle,
+      (store) => store.element.rename,
+    ),
+    createDomainCommand(
+      'element.moveByDisplayIndex',
+      elementTitle,
+      (store) => store.element.moveByDisplayIndex,
+    ),
+    createDomainCommand(
+      'element.removeIds',
+      elementTitle,
+      (store) => store.element.removeIds,
+    ),
+    createDomainCommand(
+      'element.duplicate',
+      elementTitle,
+      (store) => store.element.duplicate,
+    ),
+    createDomainCommand(
+      'element.reorder',
+      elementTitle,
+      (store) => store.element.reorder,
+    ),
+    createDomainCommand(
+      'element.sendTo',
+      elementTitle,
+      (store) => store.element.sendTo,
+    ),
+    createDomainCommand(
+      'element.align',
+      elementTitle,
+      (store) => store.element.align,
+    ),
+    createDomainCommand(
+      'element.distribute',
+      elementTitle,
+      (store) => store.element.distribute,
+    ),
+    createDomainCommand(
+      'element.nudge',
+      elementTitle,
+      (store) => store.element.nudge,
+    ),
+    createDomainCommand(
+      'element.toggleLock',
+      elementTitle,
+      (store) =>
+        (id: string | undefined = store.selection.primary?.id) => {
+          if (id) {
+            store.element.toggleFlag(id, 'locked')
+          }
+        },
+    ),
+    createDomainCommand(
+      'element.toggleVisibility',
+      elementTitle,
+      (store) =>
+        (id: string | undefined = store.selection.primary?.id) => {
+          if (id) {
+            store.element.toggleFlag(id, 'visible')
+          }
+        },
+    ),
+    createDomainCommand(
+      'edit.copy',
+      editTitle,
+      (store) => store.clipboard.copy,
+    ),
+    createDomainCommand('edit.cut', editTitle, (store) => store.clipboard.cut),
+    createDomainCommand(
+      'edit.paste',
+      editTitle,
+      (store) => store.clipboard.paste,
+    ),
+    createDomainCommand(
+      'edit.delete',
+      editTitle,
+      (store) => store.element.removeSelected,
+    ),
+    createDomainCommand(
+      'edit.duplicate',
+      editTitle,
+      (store) => () => store.element.duplicate([...store.selection.ids]),
+    ),
+    createDomainCommand(
+      'edit.selectAll',
+      editTitle,
+      (store) => store.selection.all,
+    ),
+    createDomainCommand('edit.undo', editTitle, (store) => store.history.undo),
+    createDomainCommand('edit.redo', editTitle, (store) => store.history.redo),
+    createDomainCommand(
+      'selection.set',
+      editTitle,
+      (store) => store.selection.set,
+    ),
+    createDomainCommand(
+      'selection.clear',
+      editTitle,
+      (store) => store.selection.clear,
+    ),
+    createDomainCommand(
+      'canvas.setBackground',
+      pageTitle,
+      (store) => store.view.setCanvasBackground,
+    ),
+    createDomainCommand(
+      'output.html',
+      dataTitle,
+      (store) =>
+        (
+          input?: Record<string, unknown>,
+          options?: HtmlParseOptions,
+          execution?: RenderExecutionOptions,
+        ) =>
+          store.rendering.html(
+            store.document.data,
+            input ?? buildSampleInput(store.document.data),
+            options,
+            execution,
+          ),
+    ),
+    createDomainCommand(
+      'output.pdf',
+      dataTitle,
+      (store) =>
+        (
+          input?: Record<string, unknown>,
+          options?: PdfParseOptions,
+          execution?: RenderExecutionOptions,
+        ) =>
+          store.rendering.pdf(
+            store.document.data,
+            input ?? buildSampleInput(store.document.data),
+            options,
+            execution,
+          ),
+    ),
+    ...(['preview', 'print'] as const).map((operation) => {
+      return createDomainCommand(
+        `output.${operation}`,
+        dataTitle,
+        (store) =>
+          (input?: Record<string, unknown>, options?: BrowserOutputOptions) => {
+            const output = createDocumentOutput(
+              store.rendering,
+              ctx.output,
+              () => {
+                ctx.store()
+              },
+            )
+
+            return output[operation](
+              store.document.data,
+              input ?? buildSampleInput(store.document.data),
+              options,
+            )
+          },
+      )
+    }),
+  ]
+
+  return ctx.commands.registerScoped(
+    registerMissingOnly
+      ? commands.filter((command) => !ctx.commands.has(command.id))
+      : commands,
+  )
+}

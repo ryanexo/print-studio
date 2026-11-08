@@ -1,6 +1,7 @@
 import type { EditorContext } from '../context/editor-context'
 import type { DesignerPlugin } from './types'
 
+import { installDomainCommands } from '../commands/domain-commands'
 import {
   bindElementRegistryEvents,
   bindStoreEvents,
@@ -23,9 +24,18 @@ export const builtinEventsPlugin: DesignerPlugin = {
 }
 
 export function installDomainPlugins(ctx: EditorContext): void {
-  for (const plugin of [builtinEventsPlugin, followLayoutPlugin]) {
+  for (const plugin of [
+    builtinEventsPlugin,
+    domainCommandsPlugin,
+    followLayoutPlugin,
+  ]) {
     if (!ctx.plugins.has(plugin.name)) {
       ctx.plugins.use(plugin)
     }
   }
+}
+
+export const domainCommandsPlugin: DesignerPlugin = {
+  name: 'builtin:domain-commands',
+  setup: installDomainCommands,
 }

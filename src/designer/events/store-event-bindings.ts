@@ -9,6 +9,7 @@ import { watch } from 'vue'
 
 import type { ElementRegistry } from '@/core/element-registry'
 import type { DesignerEventMap, TypedEventBus } from '@/core/events'
+import type { FollowBlock, RepeatGroup } from '@/core/types'
 import type { EditorStore } from '@/designer/stores/editor-store'
 import type { MutationOptions } from '@/designer/stores/types'
 
@@ -46,6 +47,7 @@ export function bindStoreEvents(
   bus: EventBus = getEventBus(),
 ): () => void {
   const stopWatches = bindStateEvents(store, bus)
+  const captureRemovedBlocks = createBlockRemovalCapture(store, bus)
   const domains = {
     clipboard: store.clipboard,
     config: store.config,
@@ -73,8 +75,8 @@ export function bindStoreEvents(
     config: {},
     dataSource: createDataSourceBindings(bus),
     document: createDocumentBindings(bus),
-    element: createElementBindings(store, bus),
-    followBlock: {},
+    element: createElementBindings(store, bus, captureRemovedBlocks),
+    followBlock: createFollowBlockBindings(store, bus, captureRemovedBlocks),
     guide: createGuideBindings(bus),
     history: createHistoryBindings(store, bus),
     layout: {
@@ -88,11 +90,11 @@ export function bindStoreEvents(
         }
       },
     },
-    page: createPageBindings(store, bus),
+    page: createPageBindings(store, bus, captureRemovedBlocks),
     panel: {},
     plugin: createPluginBindings(bus),
     rendering: {},
-    repeatGroup: createRepeatGroupBindings(bus),
+    repeatGroup: createRepeatGroupBindings(bus, captureRemovedBlocks),
     scope: {},
     selection: {},
     template: createTemplateBindings(bus),
@@ -120,18 +122,49 @@ export function bindStoreEvents(
   }
 }
 
+function createBlockRemovalCapture(store: EditorStore, bus: EventBus) {
+  const emittedGroups = new WeakSet<RepeatGroup>()
+  const emittedBlocks = new WeakSet<FollowBlock>()
+
+  return (deleteElements = false) => {
+    const groups = [...store.repeatGroup.list]
+    const blocks = [...store.followBlock.list]
+
+    return () => {
+      for (const group of groups) {
+        if (!store.repeatGroup.find(group.id) && !emittedGroups.has(group)) {
+          emittedGroups.add(group)
+          bus.emit('repeat-group:removed', { deleteElements, id: group.id })
+        }
+      }
+      for (const block of blocks) {
+        if (!store.followBlock.find(block.id) && !emittedBlocks.has(block)) {
+          emittedBlocks.add(block)
+          bus.emit('follow-block:removed', { id: block.id })
+        }
+      }
+    }
+  }
+}
+
+type BlockRemovalCapture = ReturnType<typeof createBlockRemovalCapture>
+
 function bindActionEvents(
   domain: string,
   child: ActionEmitter,
   bindings: Record<string, RuntimeActionBinding>,
   bus: EventBus,
 ): () => void {
-  return child.$onAction(({ after, args, name: actionName }) => {
+  return child.$onAction(({ after, args, name: actionName, onError }) => {
     const prepareEvent = Object.hasOwn(bindings, actionName)
       ? bindings[actionName]
       : undefined
     const emitSemanticEvent = prepareEvent?.(...args)
     const name = `${domain}.${actionName}`
+
+    onError((error) => {
+      bus.emit('action:failed', { args, error, name, result: undefined })
+    })
 
     after((result) => {
       emitSemanticEvent?.(result)
@@ -226,6 +259,7 @@ function createClipboardBindings(
 function createElementBindings(
   store: EditorStore,
   bus: EventBus,
+  captureRemovedBlocks: BlockRemovalCapture,
 ): ActionEventBindings<EditorStore['element']> {
   function emitUpdated(
     id: string,
@@ -275,7 +309,12 @@ function createElementBindings(
       bus.emit('element:nudged', { deltaX, deltaY }),
     removeIds(ids) {
       const nodes = store.element.getMany(ids)
-      return () => bus.emit('element:removed', { ids, nodes })
+      const emitRemovedBlocks = captureRemovedBlocks()
+
+      return () => {
+        bus.emit('element:removed', { ids, nodes })
+        emitRemovedBlocks()
+      }
     },
     rename: (id, name) => () => bus.emit('element:renamed', { id, name }),
     reorder: emitReordered,
@@ -343,12 +382,31 @@ function createHistoryBindings(
 function createPageBindings(
   store: EditorStore,
   bus: EventBus,
+  captureRemovedBlocks: BlockRemovalCapture,
 ): ActionEventBindings<EditorStore['page']> {
   return {
     add: () => () => bus.emit('page:added', { pageId: store.page.activeId }),
     copy: (sourcePageId) => () =>
       bus.emit('page:copied', { newPageId: store.page.activeId, sourcePageId }),
-    remove: (pageId) => () => bus.emit('page:removed', { pageId }),
+    remove(pageId) {
+      const page = store.page.get(pageId)
+      const nodes = [...(page?.elements ?? [])]
+      const emitRemovedBlocks = captureRemovedBlocks(true)
+
+      return () => {
+        if (!page || store.page.get(pageId)) {
+          return
+        }
+        if (nodes.length > 0) {
+          bus.emit('element:removed', {
+            ids: nodes.map((node) => node.id),
+            nodes,
+          })
+        }
+        emitRemovedBlocks()
+        bus.emit('page:removed', { pageId })
+      }
+    },
     setActive: (pageId) => () => bus.emit('page:activated', { pageId }),
     update: (pageId, patch) => () =>
       bus.emit('page:updated', { pageId, patch: patch ?? {} }),
@@ -385,6 +443,7 @@ function createPluginBindings(
 
 function createRepeatGroupBindings(
   bus: EventBus,
+  captureRemovedBlocks: BlockRemovalCapture,
 ): ActionEventBindings<EditorStore['repeatGroup']> {
   return {
     create: () => (group) => {
@@ -392,13 +451,46 @@ function createRepeatGroupBindings(
         bus.emit('repeat-group:created', { group })
       }
     },
-    remove: (id, deleteElements) => () =>
-      bus.emit('repeat-group:removed', {
-        deleteElements: Boolean(deleteElements),
-        id,
-      }),
+    remove: (_id, deleteElements) =>
+      captureRemovedBlocks(Boolean(deleteElements)),
     update: (id, patch) => () =>
       bus.emit('repeat-group:updated', { id, patch: patch ?? {} }),
+  }
+}
+
+function createFollowBlockBindings(
+  store: EditorStore,
+  bus: EventBus,
+  captureRemovedBlocks: BlockRemovalCapture,
+): ActionEventBindings<EditorStore['followBlock']> {
+  return {
+    create: () => (block) => {
+      if (block) {
+        bus.emit('follow-block:created', { block })
+      }
+    },
+    remove: () => captureRemovedBlocks(),
+    syncGaps() {
+      const gaps = new Map(
+        store.followBlock.list.map((block) => [block.id, block.gap]),
+      )
+
+      return () => {
+        for (const block of store.followBlock.list) {
+          if (gaps.has(block.id) && gaps.get(block.id) !== block.gap) {
+            bus.emit('follow-block:updated', {
+              id: block.id,
+              patch: { gap: block.gap },
+            })
+          }
+        }
+      }
+    },
+    update: (id, patch) => (saved) => {
+      if (saved) {
+        bus.emit('follow-block:updated', { id, patch })
+      }
+    },
   }
 }
 

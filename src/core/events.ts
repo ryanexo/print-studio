@@ -16,6 +16,7 @@ import mitt from 'mitt'
 import type {
   DataSource,
   ElementNode,
+  FollowBlock,
   Guide,
   PageNode,
   PageTemplate,
@@ -90,16 +91,18 @@ export type EmptyEvent = Record<string, never>
  * 子 store 的 action 会自动发 `action:<子域>.<动作>`（见 StoreActionEvent）。
  */
 export type DesignerEventMap = {
-  /** 泛化兜底：任意 store action 自动触发，如 on('action:history.undo', …) */
-  [key: `action:${string}`]: StoreActionEvent
-} & {
+  'action:failed': {
+    args: unknown[]
+    error: unknown
+    name: string
+    result: undefined
+  }
   /** 画布（页面外虚无区域）背景色变化：preset 为预设 id（'custom' 表示自定义），color 为最终 CSS 颜色值 */
   'canvas:background-changed': { color: string; preset: string }
   /* 剪贴板 */
   'clipboard:copied': { nodes: ElementNode[] }
   'clipboard:cut': { nodes: ElementNode[] }
   'clipboard:pasted': { nodes: ElementNode[] }
-
   'command:after': { args: unknown[]; id: string }
   /* 命令 / 插件（系统层） */
   'command:before': { args: unknown[]; id: string }
@@ -109,6 +112,7 @@ export type DesignerEventMap = {
   /** 命令注册表内容变化（注册 / 注销 / 替换），菜单与快捷键索引据此重建 */
   'commands:changed': EmptyEvent
   'context-menu:closed': EmptyEvent
+
   'context-menu:opened': { x: number; y: number }
   'datasource:removed': { key: string }
   /* 数据 */
@@ -121,24 +125,23 @@ export type DesignerEventMap = {
   'document:changed': EmptyEvent
   'document:loaded': { skippedTypes?: string[] }
   'document:new': EmptyEvent
-
   'document:renamed': { name: string }
   'drag:end': { moved: boolean; tag: string }
   /** tag 标识交互种类：move / resize / rotate / marquee / create / guide */
   'drag:start': { tag: string }
+
   'editing:changed': { id: null | string }
   /* 元素 */
   'element:added': { node: ElementNode; pageId: string }
-
   'element:aligned': { mode: AlignMode }
   'element:distributed': { axis: 'h' | 'v' }
   'element:duplicated': { sourceIds: string[]; sourceNodes: ElementNode[] }
-  'element:flags-changed': { id: string; locked: boolean; visible: boolean }
 
+  'element:flags-changed': { id: string; locked: boolean; visible: boolean }
   'element:nudged': { deltaX: number; deltaY: number }
   'element:removed': { ids: string[]; nodes: ElementNode[] }
-
   'element:renamed': { id: string; name: string }
+
   'element:reordered': { nodeId?: string; pageId?: string }
   /** transient = 拖拽 / 输入等连续中间态（未入历史） */
   'element:updated': {
@@ -148,6 +151,10 @@ export type DesignerEventMap = {
   }
 
   'elements:changed': EmptyEvent
+  'follow-block:created': { block: FollowBlock }
+  'follow-block:removed': { id: string }
+
+  'follow-block:updated': { id: string; patch: Partial<FollowBlock> }
   /* 参考线 */
   'guide:added': { guide: Guide; pageId: string }
   'guide:cleared': { pageId?: string }
@@ -208,6 +215,9 @@ export type DesignerEventMap = {
   /* 工具与视图 */
   'tool:changed': { tool: string }
   'zoom:changed': { zoom: number }
+} & {
+  /** 泛化兜底：任意 store action 自动触发，如 on('action:history.undo', …) */
+  [key: `action:${string}`]: StoreActionEvent
 }
 
 /* ---------------- 类型化事件总线 ---------------- */

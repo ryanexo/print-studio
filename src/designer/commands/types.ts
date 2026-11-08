@@ -73,7 +73,7 @@ export interface CommandDefinition {
    * 执行体。ctx 提供事件总线 / 注册表 / 惰性 store 等全部能力；
    * args 为 execute() 透传的参数（如带参命令的 groupId、触发时的键盘事件）。
    */
-  run: (ctx: EditorContext, ...args: unknown[]) => Promise<void> | void
+  run: (ctx: EditorContext, ...args: unknown[]) => unknown
   /**
    * 规范化快捷键字符串（Ctrl/Shift/Alt + key），可多个。
    * 声明后自动获得键盘触发能力，与菜单解耦。

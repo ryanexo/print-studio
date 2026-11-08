@@ -48,8 +48,7 @@ export function useDocumentPreview(ctx: EditorContext) {
     }
     const target = frameRef.value?.contentWindow
     if (target) {
-      target.focus()
-      target.print()
+      void ctx.commands.dispatch('preview.print', target)
     }
   }
 

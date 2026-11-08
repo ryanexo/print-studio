@@ -19,6 +19,7 @@ export function entityId(reference: EntityReference): string {
 
 export function createFacadeAccess(ctx: EditorContext) {
   let disposed = false
+  let operationDepth = 0
 
   function store() {
     if (disposed) {
@@ -29,9 +30,11 @@ export function createFacadeAccess(ctx: EditorContext) {
 
   function run<Result>(source: string, operation: () => Result): Result {
     store()
+    const outermost = operationDepth === 0
+    operationDepth += 1
     try {
       const result = operation()
-      if (result instanceof Promise) {
+      if (outermost && result instanceof Promise) {
         return result.catch(async (error: unknown) => {
           await ctx.errors.capture(error, { source: `studio.${source}` })
           throw error
@@ -39,12 +42,19 @@ export function createFacadeAccess(ctx: EditorContext) {
       }
       return result
     } catch (error) {
-      void ctx.errors.capture(error, { source: `studio.${source}` })
+      if (outermost) {
+        void ctx.errors.capture(error, { source: `studio.${source}` })
+      }
       throw error
+    } finally {
+      operationDepth -= 1
     }
   }
 
   return {
+    command<Result = void>(id: string, ...args: unknown[]): Result {
+      return run(id, () => ctx.commands.invoke(id, ...args)) as Result
+    },
     dispose() {
       disposed = true
     },

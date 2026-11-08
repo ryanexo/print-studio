@@ -36,14 +36,14 @@ function openPageSettings(): void {
 function rename(): void {
   const id = store.template.editingId
   if (id && name.value.trim()) {
-    store.template.rename(id, name.value)
+    ctx.commands.invoke('template.rename', id, name.value)
   }
 }
 
 function updateBackground(event: Event): void {
   const id = store.template.editingId
   if (id) {
-    store.template.update(id, {
+    ctx.commands.invoke('template.update', id, {
       background: (event.target as HTMLInputElement).value,
     })
   }
@@ -52,21 +52,21 @@ function updateBackground(event: Event): void {
 function resetBackground(): void {
   const id = store.template.editingId
   if (id) {
-    store.template.update(id, { background: '' })
+    ctx.commands.invoke('template.update', id, { background: '' })
   }
 }
 
 function updateFacingPages(value: boolean): void {
   const id = store.template.editingId
   if (id) {
-    store.template.update(id, { facingPages: value })
+    ctx.commands.invoke('template.update', id, { facingPages: value })
   }
 }
 
 function updateBaseTemplate(value: unknown): void {
   const id = store.template.editingId
   if (id && typeof value === 'string') {
-    store.template.update(id, { baseTemplateId: value })
+    ctx.commands.invoke('template.update', id, { baseTemplateId: value })
   }
 }
 
@@ -106,7 +106,7 @@ watch(
       size="small"
       theme="primary"
       variant="base"
-      @click="store.template.exitEdit()"
+      @click="ctx.commands.dispatch('template.exitEdit')"
     >
       <template #icon><icon name="check" class="h-3.5 w-3.5" /></template>
       {{ trans('designer.templateBanner.doneButton') }}

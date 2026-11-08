@@ -61,26 +61,24 @@ function execute(id: string, ...args: unknown[]): void {
 }
 
 function activatePage(pageId: string): void {
-  store.page.setActive(pageId)
+  execute('page.activate', pageId)
 }
 
 function newTemplate(): void {
-  store.template.create()
+  execute('template.create')
 }
 
 function newTemplateFromPage(): void {
-  store.template.createFromPage()
+  execute('template.createFromPage')
 }
 
 function editTemplate(id: string): void {
-  store.template.enterEdit(id)
+  execute('template.enterEdit', id)
 }
 
 /** 应用范围：打开批量应用对话框并预设该模板（范围默认全页） */
 function applyTemplateRange(id: string): void {
-  store.ui.openDialog('apply-template', undefined, undefined, undefined, {
-    applyTemplateTemplateId: id,
-  })
+  execute('template.applyRange', id)
 }
 
 function requestRemoveTemplate(id: string): void {
@@ -91,7 +89,7 @@ function removeTemplate(): void {
   if (!pendingRemovalId.value) {
     return
   }
-  store.template.remove(pendingRemovalId.value)
+  ctx.commands.invoke('template.remove', pendingRemovalId.value)
   pendingRemovalId.value = null
 }
 

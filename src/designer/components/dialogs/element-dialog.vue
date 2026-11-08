@@ -27,7 +27,8 @@ import Icon from '../ui/icon.vue'
 /** 基础 tab 的内部取值：区别于区块 tab 标题，避免同名冲突 */
 const BASIC_TAB_VALUE = '__basic__'
 
-const store = useEditorContext().store()
+const ctx = useEditorContext()
+const store = ctx.store()
 
 const node = computed<ElementNode | null>(() => {
   if (store.ui.activeDialog.name !== 'element') {
@@ -45,7 +46,8 @@ const nameSchema = computed<SFormSchema>(() => {
       props: {
         onBlur: function () {
           if (node.value) {
-            store.element.rename(
+            ctx.commands.invoke(
+              'element.setName',
               node.value.id,
               String(nameValues.value.name ?? ''),
             )

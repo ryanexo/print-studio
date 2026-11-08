@@ -59,24 +59,8 @@ export class CommandRegistry {
    * 执行异常广播 command:error 后继续上抛。
    */
   async execute(id: string, ...args: unknown[]): Promise<boolean> {
-    const command = this.commands.get(id)
-    try {
-      if (!command) {
-        this.bus.emit('command:unknown', { id })
-        throw new Error(
-          trans('designer.commandRegistry.unregisteredCommand', {
-            commandId: id,
-          }),
-        )
-      }
-      this.bus.emit('command:before', { args, id })
-      await command.run(this.getContext(), ...args)
-      this.bus.emit('command:after', { args, id })
-      return true
-    } catch (error) {
-      this.bus.emit('command:error', { error, id })
-      throw error
-    }
+    await this.invoke(id, ...args)
+    return true
   }
 
   get(id: string): CommandDefinition | undefined {
@@ -92,6 +76,43 @@ export class CommandRegistry {
   ids(): string[] {
     this.trackVersion()
     return [...this.commands.keys()]
+  }
+
+  invoke(id: string, ...args: unknown[]): unknown {
+    const command = this.commands.get(id)
+
+    try {
+      if (!command) {
+        this.bus.emit('command:unknown', { id })
+        throw new Error(
+          trans('designer.commandRegistry.unregisteredCommand', {
+            commandId: id,
+          }),
+        )
+      }
+
+      this.bus.emit('command:before', { args, id })
+      const result = command.run(this.getContext(), ...args)
+
+      if (result instanceof Promise) {
+        return result.then(
+          (value) => {
+            this.bus.emit('command:after', { args, id })
+            return value
+          },
+          (error: unknown) => {
+            this.bus.emit('command:error', { error, id })
+            throw error
+          },
+        )
+      }
+
+      this.bus.emit('command:after', { args, id })
+      return result
+    } catch (error) {
+      this.bus.emit('command:error', { error, id })
+      throw error
+    }
   }
 
   /** 全部命令（注册顺序，快捷键冲突时先注册者优先） */

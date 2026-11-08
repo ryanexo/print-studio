@@ -31,7 +31,8 @@ import { useDataSourceSample } from './use-data-source-sample'
 type DataSourceTab = 'basic' | 'preview' | 'sample' | 'schema'
 
 const jsonAutosize = { maxRows: 12, minRows: 6 }
-const store = useEditorContext().store()
+const ctx = useEditorContext()
+const store = ctx.store()
 
 const sources = computed<DataSource[]>(() => {
   return store.dataSource.list
@@ -364,7 +365,11 @@ function save(): boolean {
     ) as DataSource['schema'],
   }
   const isCreating = editingKey.value === null
-  store.dataSource.upsert(source, editingKey.value ?? source.key)
+  ctx.commands.invoke(
+    'dataSource.upsert',
+    source,
+    editingKey.value ?? source.key,
+  )
   editingKey.value = source.key
   draft.value = JSON.parse(JSON.stringify(source)) as DataSource
   savedDraft.value = draftSnapshot.value
@@ -386,7 +391,7 @@ function removeSource(): void {
   if (!pendingRemoval.value) {
     return
   }
-  store.dataSource.remove(pendingRemoval.value.key)
+  ctx.commands.invoke('dataSource.remove', pendingRemoval.value.key)
   pendingRemoval.value = null
   editingKey.value = null
   draft.value = null

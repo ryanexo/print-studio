@@ -6,7 +6,6 @@ import type { ActionProps } from '@/components/button-group'
 import { ButtonGroup } from '@/components/button-group'
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
 import { isPointNode, pointsSpanLength } from '@/core/geometry'
-import { clamp } from '@/core/units'
 import Icon from '@/designer/components/ui/icon.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
@@ -137,15 +136,15 @@ const zoomActions = computed<ActionProps[]>(() => {
 })
 
 function zoomIn(): void {
-  store.view.setZoom(clamp(store.view.zoom * 1.25, 0.05, 8))
+  void commands.dispatch('view.zoomIn')
 }
 
 function zoomOut(): void {
-  store.view.setZoom(clamp(store.view.zoom / 1.25, 0.05, 8))
+  void commands.dispatch('view.zoomOut')
 }
 
 function resetZoom(): void {
-  store.view.setZoom(1)
+  void commands.dispatch('view.zoomActual')
 }
 </script>
 
