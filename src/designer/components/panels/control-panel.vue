@@ -30,7 +30,10 @@ const nameSchema = computed<SFormSchema>(() => {
       label: trans('designer.controlPanel.nameLabel'),
       props: {
         onBlur: function () {
-          store.document.rename(String(nameValues.value.name ?? ''))
+          commands.invoke(
+            'document.rename',
+            String(nameValues.value.name ?? ''),
+          )
         },
       },
       type: 'input',

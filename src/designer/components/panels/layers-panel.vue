@@ -162,7 +162,7 @@ function cancelRename(): void {
 
 function commitRename(): void {
   if (renamingId.value && renameText.value.trim()) {
-    store.element.rename(renamingId.value, renameText.value)
+    ctx.commands.invoke('element.setName', renamingId.value, renameText.value)
   }
   renamingId.value = null
 }
@@ -205,7 +205,12 @@ function onDrop(): void {
   }
   // 插入位置：目标行上边缘之前 / 下边缘之后（移除自身造成的偏移由 store 内部修正）
   const targetDisplayIndex = dragOverIndex.value + (dragOverAfter.value ? 1 : 0)
-  store.element.moveByDisplayIndex(page.id, nodeId, targetDisplayIndex)
+  ctx.commands.invoke(
+    'element.moveByDisplayIndex',
+    page.id,
+    nodeId,
+    targetDisplayIndex,
+  )
   clearDragState()
 }
 
@@ -342,7 +347,7 @@ watch(
               ? trans('designer.layersPanel.hideLabel')
               : trans('designer.layersPanel.showLabel')
           "
-          @click.stop="store.element.toggleFlag(row.node.id, 'visible')"
+          @click.stop="execute('element.toggleVisibility', row.node.id)"
         >
           <icon
             :name="row.node.visible ? 'eye' : 'eye-off'"
@@ -360,7 +365,7 @@ watch(
               ? trans('designer.layersPanel.unlockLabel')
               : trans('designer.layersPanel.lockLabel')
           "
-          @click.stop="store.element.toggleFlag(row.node.id, 'locked')"
+          @click.stop="execute('element.toggleLock', row.node.id)"
         >
           <icon
             :name="row.node.locked ? 'lock' : 'unlock'"

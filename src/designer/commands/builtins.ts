@@ -18,12 +18,15 @@ import { getStageService } from '@/designer/services/stage-service'
 import { buildToolList } from '@/designer/tools'
 import { trans } from '@/locales/runtime'
 
+import { installDomainCommands } from './domain-commands'
+
 /** 选区谓词：与原菜单禁用逻辑一致 */
 function selectionLocked(ctx: EditorContext): boolean {
   return ctx.store().selection.hasLocked
 }
 
 export function installBuiltinCommands(ctx: EditorContext): () => void {
+  const disposeDomains = installDomainCommands(ctx, true)
   const store = () => ctx.store()
   const actions = () => useDocumentActions(ctx)
   const hasSelection = () => !store().selection.isEmpty
@@ -615,7 +618,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         const pageId =
           typeof args[0] === 'string' ? args[0] : editor.page.activeId
         if (pageId) {
-          editor.template.detach(pageId)
+          context.commands.invoke('template.detach', pageId)
         }
       },
       get title() {
@@ -695,7 +698,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
             ? args[0]
             : editor.followBlock.selected?.id
         if (id) {
-          editor.followBlock.remove(id)
+          context.commands.invoke('followBlock.remove', id)
         }
       },
       get title() {
@@ -817,7 +820,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       icon: 'close',
       id: 'data.removeRepeatGroup',
       run: (ctx_, ...args) =>
-        ctx_.store().repeatGroup.remove(args[0] as string),
+        ctx_.commands.invoke('repeatGroup.remove', args[0]),
       get title() {
         return trans('designer.builtins.ungroupRepeatGroupTitle')
       },
@@ -836,7 +839,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
           return
         }
         for (const group of groups) {
-          editor.repeatGroup.remove(group.id)
+          ctx_.commands.invoke('repeatGroup.remove', group.id)
         }
       },
       get title() {
@@ -908,7 +911,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       icon: 'layer-up',
       id: 'element.bringForward',
       order: 20,
-      run: (ctx_) => ctx_.store().element.reorder(1),
+      run: (ctx_) => ctx_.commands.invoke('element.reorder', 1),
       shortcut: 'Ctrl+]',
       get title() {
         return trans('designer.builtins.bringForwardTitle')
@@ -920,7 +923,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       icon: 'layer-down',
       id: 'element.sendBackward',
       order: 21,
-      run: (ctx_) => ctx_.store().element.reorder(-1),
+      run: (ctx_) => ctx_.commands.invoke('element.reorder', -1),
       shortcut: 'Ctrl+[',
       get title() {
         return trans('designer.builtins.sendBackwardTitle')
@@ -932,7 +935,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       icon: 'front',
       id: 'element.bringFront',
       order: 22,
-      run: (ctx_) => ctx_.store().element.sendTo('front'),
+      run: (ctx_) => ctx_.commands.invoke('element.sendTo', 'front'),
       get title() {
         return trans('designer.builtins.bringToFrontTitle')
       },
@@ -943,7 +946,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       icon: 'back',
       id: 'element.sendBack',
       order: 23,
-      run: (ctx_) => ctx_.store().element.sendTo('back'),
+      run: (ctx_) => ctx_.commands.invoke('element.sendTo', 'back'),
       get title() {
         return trans('designer.builtins.sendToBackTitle')
       },
@@ -1023,7 +1026,8 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         icon: `align-${mode}`,
         id: `element.align.${mode}`,
         order: 1 + index,
-        run: (ctx_: EditorContext) => ctx_.store().element.align(mode),
+        run: (ctx_: EditorContext) =>
+          ctx_.commands.invoke('element.align', mode),
         get title() {
           return trans('designer.builtins.alignElementsTitle', {
             alignment: trans(title),
@@ -1038,7 +1042,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       icon: 'dist-h',
       id: 'element.distribute.h',
       order: 10,
-      run: (ctx_) => ctx_.store().element.distribute('h'),
+      run: (ctx_) => ctx_.commands.invoke('element.distribute', 'h'),
       get title() {
         return trans('designer.builtins.distributeHorizontallyTitle')
       },
@@ -1049,7 +1053,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       icon: 'dist-v',
       id: 'element.distribute.v',
       order: 11,
-      run: (ctx_) => ctx_.store().element.distribute('v'),
+      run: (ctx_) => ctx_.commands.invoke('element.distribute', 'v'),
       get title() {
         return trans('designer.builtins.distributeVerticallyTitle')
       },
@@ -1060,6 +1064,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       id: 'element.nudge',
       run: (ctx_, ...args) => {
         const event = args[0]
+        if (typeof event === 'number' && typeof args[1] === 'number') {
+          ctx_.store().element.nudge(event, args[1])
+          return
+        }
         if (!(event instanceof KeyboardEvent)) {
           return
         }
@@ -1098,6 +1106,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
   return () => {
     disposeTools()
     disposeCommands()
+    disposeDomains()
   }
 }
 

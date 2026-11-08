@@ -33,6 +33,7 @@ describe('public print studio facade', () => {
     const context = getStudioContext(studio)
     expect(context.plugins.list()).toEqual([
       'builtin:events',
+      'builtin:domain-commands',
       'builtin:follow-layout',
     ])
     expect(context.commands.get('file.print')).toBeUndefined()

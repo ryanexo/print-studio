@@ -8,6 +8,7 @@ import { defineComponent, h, nextTick } from 'vue'
 
 import type { DataSourceField } from '@/core/types'
 
+import { installDomainCommands } from '../commands/domain-commands'
 import SchemaTreeEditor from '../components/binding/schema-tree-editor.vue'
 import DataSourceDialog from '../components/dialogs/data-source-dialog.vue'
 import DesignerForm from '../components/forms/designer-form.vue'
@@ -31,6 +32,7 @@ const dialogStub = defineComponent({
 })
 let pinia: ReturnType<typeof createPinia>
 let disposeForms: (() => void) | void
+let disposeCommands: () => void
 
 beforeEach(() => {
   localStorage.clear()
@@ -39,11 +41,13 @@ beforeEach(() => {
   ctx.store().document.create()
   ctx.store().document.data.dataSources = []
   disposeForms = tdesignFormsPlugin.setup(ctx)
+  disposeCommands = installDomainCommands(ctx)
 })
 
 afterEach(() => {
   wrappers.splice(0).forEach((wrapper) => wrapper.unmount())
   disposeForms?.()
+  disposeCommands()
   disposePinia(pinia)
 })
 

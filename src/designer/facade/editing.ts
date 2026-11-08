@@ -9,40 +9,23 @@ import { entityId } from './entities'
 export function createEditingFacade(access: FacadeAccess) {
   return {
     edit: {
-      align: (mode: AlignMode) =>
-        access.run('edit.align', () => access.store().element.align(mode)),
-      copy: () =>
-        access.run('edit.copy', () => access.store().clipboard.copy()),
-      cut: () => access.run('edit.cut', () => access.store().clipboard.cut()),
-      delete: () =>
-        access.run('edit.delete', () =>
-          access.store().element.removeSelected(),
-        ),
+      align: (mode: AlignMode) => access.command('element.align', mode),
+      copy: () => access.command('edit.copy'),
+      cut: () => access.command('edit.cut'),
+      delete: () => access.command('edit.delete'),
       distribute: (axis: 'h' | 'v') =>
-        access.run('edit.distribute', () =>
-          access.store().element.distribute(axis),
-        ),
-      duplicate: () =>
-        access.run('edit.duplicate', () => {
-          const store = access.store()
-          store.element.duplicate([...store.selection.ids])
-        }),
+        access.command('element.distribute', axis),
+      duplicate: () => access.command('edit.duplicate'),
       nudge: (dx: number, dy: number) =>
-        access.run('edit.nudge', () => access.store().element.nudge(dx, dy)),
-      paste: () =>
-        access.run('edit.paste', () => access.store().clipboard.paste()),
-      reorder: (offset: number) =>
-        access.run('edit.reorder', () =>
-          access.store().element.reorder(offset),
-        ),
+        access.command('element.nudge', dx, dy),
+      paste: () => access.command('edit.paste'),
+      reorder: (offset: number) => access.command('element.reorder', offset),
       sendTo: (edge: 'back' | 'front') =>
-        access.run('edit.sendTo', () => access.store().element.sendTo(edge)),
+        access.command('element.sendTo', edge),
     },
     selection: {
-      all: () =>
-        access.run('selection.all', () => access.store().selection.all()),
-      clear: () =>
-        access.run('selection.clear', () => access.store().selection.clear()),
+      all: () => access.command('edit.selectAll'),
+      clear: () => access.command('selection.clear'),
       get ids() {
         return [...access.store().selection.ids]
       },
@@ -50,9 +33,7 @@ export function createEditingFacade(access: FacadeAccess) {
         return cloneDeep(access.store().selection.nodes)
       },
       set: (references: EntityReference[]) =>
-        access.run('selection.set', () =>
-          access.store().selection.set(references.map(entityId)),
-        ),
+        access.command('selection.set', references.map(entityId)),
     },
   }
 }

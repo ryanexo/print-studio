@@ -8,6 +8,7 @@ import { defineComponent, h, nextTick } from 'vue'
 
 import { ZIndexKey } from '@/composables/use-z-index'
 
+import { installDomainCommands } from '../commands/domain-commands'
 import { useCommandShortcuts } from '../commands/use-command-shortcuts'
 import MenuBar from '../components/bars/menu-bar.vue'
 import LayersPanel from '../components/panels/layers-panel.vue'
@@ -25,6 +26,7 @@ beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
   ctx.store().document.create()
+  disposers.push(installDomainCommands(ctx))
 })
 
 afterEach(() => {

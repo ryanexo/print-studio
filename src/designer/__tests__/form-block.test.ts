@@ -4,20 +4,24 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { h } from 'vue'
 
+import { installDomainCommands } from '../commands/domain-commands'
 import PagesPanel from '../components/panels/pages-panel.vue'
 import FormBlock from '../components/ui/form-block.vue'
 import { getEditorContext } from '../context/editor-context'
 
 let pinia: ReturnType<typeof createPinia>
+let disposeCommands: () => void
 
 beforeEach(() => {
   localStorage.clear()
   pinia = createPinia()
   setActivePinia(pinia)
+  disposeCommands = installDomainCommands(getEditorContext())
 })
 
 afterEach(() => {
   disposePinia(pinia)
+  disposeCommands()
 })
 
 describe('form block', () => {

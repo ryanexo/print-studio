@@ -33,21 +33,21 @@ export function createStudioFacade(
     Parameters<ReturnType<EditorContext['store']>['template']['update']>[1]
   >(access, 'template', {
     list: () => access.store().template.list,
-    remove: (id) => access.store().template.remove(id),
-    update: (id, patch) => access.store().template.update(id, patch),
+    remove: (id) => access.command('template.remove', id),
+    update: (id, patch) => access.command('template.update', id, patch),
   })
   const repeatGroups = createEntityCollection<
     RepeatGroup,
     Partial<Omit<RepeatGroup, 'id' | 'pageId'>>
   >(access, 'repeatGroup', {
     list: () => access.store().repeatGroup.list,
-    remove: (id) => access.store().repeatGroup.remove(id),
+    remove: (id) => access.command('repeatGroup.remove', id),
     update: (id, patch) => {
       if (patch.elementIds) {
         const group = requireResult(access.store().repeatGroup.find(id))
         validateRepeatMembers(group.pageId, patch.elementIds, id)
       }
-      access.store().repeatGroup.update(id, patch)
+      access.command('repeatGroup.update', id, patch)
     },
   })
 
@@ -82,10 +82,10 @@ export function createStudioFacade(
     Partial<Pick<FollowBlock, 'gap' | 'name' | 'target'>>
   >(access, 'followBlock', {
     list: () => access.store().followBlock.list,
-    remove: (id) => access.store().followBlock.remove(id),
+    remove: (id) => access.command('followBlock.remove', id),
     update: (id, patch) => {
       const block = requireResult(access.store().followBlock.find(id))
-      access.store().followBlock.update(id, { ...block, ...patch })
+      access.command('followBlock.update', id, { ...block, ...patch })
     },
   })
 
@@ -114,7 +114,7 @@ export function createStudioFacade(
         >[1],
       ) {
         access.run('template.updatePage', () =>
-          access.store().template.updatePage(id, cloneDeep(patch)),
+          access.command('template.updatePage', id, cloneDeep(patch)),
         )
       },
     }
@@ -166,11 +166,10 @@ export function createStudioFacade(
       },
       remove: (reference: string | { key: string }) =>
         access.run('dataSource.remove', () =>
-          access
-            .store()
-            .dataSource.remove(
-              typeof reference === 'string' ? reference : reference.key,
-            ),
+          access.command(
+            'dataSource.remove',
+            typeof reference === 'string' ? reference : reference.key,
+          ),
         ),
       upsert: (
         ...args: Parameters<
@@ -178,13 +177,12 @@ export function createStudioFacade(
         >
       ) =>
         access.run('dataSource.upsert', () =>
-          access.store().dataSource.upsert(...cloneDeep(args)),
+          access.command('dataSource.upsert', ...cloneDeep(args)),
         ),
     },
     dispose,
     document: {
-      create: () =>
-        access.run('document.create', () => access.store().document.create()),
+      create: () => access.command('file.new'),
       get data() {
         return access.store().document.getDocument()
       },
@@ -197,18 +195,20 @@ export function createStudioFacade(
         >
       ) =>
         access.run('document.load', () =>
-          access.store().document.load(...args),
+          access.command('document.load', ...args),
         ),
       loadJson: (json: string) =>
         access.run('document.loadJson', () =>
-          access.store().document.loadJson(json),
+          access.command('document.loadJson', json),
         ),
       rename: (name: string) =>
         access.run('document.rename', () =>
-          access.store().document.rename(name),
+          access.command('document.rename', name),
         ),
       save: () =>
-        access.run('document.save', () => access.store().document.save()),
+        access.command<
+          ReturnType<ReturnType<EditorContext['store']>['document']['save']>
+        >('document.save'),
     },
     errors: ctx.errors,
     events: { on: ctx.events.on.bind(ctx.events) },
@@ -218,16 +218,15 @@ export function createStudioFacade(
           Pick<FollowBlock, 'elementIds' | 'pageId' | 'target'>,
       ) {
         return access.run('followBlock.create', () => {
-          const block = access
-            .store()
-            .followBlock.create(
-              options.pageId,
-              [...options.elementIds],
-              cloneDeep(options.target),
-              options.gap,
-              options.name,
-              options.id,
-            )
+          const block = access.command<FollowBlock | undefined>(
+            'followBlock.create',
+            options.pageId,
+            [...options.elementIds],
+            cloneDeep(options.target),
+            options.gap,
+            options.name,
+            options.id,
+          )
           return block ? followBlocks.get(block) : undefined
         })
       },
@@ -245,12 +244,9 @@ export function createStudioFacade(
       get canUndo() {
         return access.store().history.canUndo
       },
-      commit: () =>
-        access.run('history.commit', () => access.store().history.commit()),
-      redo: () =>
-        access.run('history.redo', () => access.store().history.redo()),
-      undo: () =>
-        access.run('history.undo', () => access.store().history.undo()),
+      commit: () => access.command('history.commit'),
+      redo: () => access.command('edit.redo'),
+      undo: () => access.command('edit.undo'),
     },
     page,
     repeatGroup: {
@@ -261,9 +257,12 @@ export function createStudioFacade(
         return access.run('repeatGroup.create', () => {
           const { elementIds, pageId, ...patch } = options
           validateRepeatMembers(pageId, elementIds)
-          const group = access
-            .store()
-            .repeatGroup.create(pageId, [...elementIds], cloneDeep(patch))
+          const group = access.command<null | RepeatGroup>(
+            'repeatGroup.create',
+            pageId,
+            [...elementIds],
+            cloneDeep(patch),
+          )
           return group ? repeatGroups.get(group) : undefined
         })
       },
@@ -273,9 +272,11 @@ export function createStudioFacade(
       },
       remove(reference: EntityReference, deleteElements = false) {
         access.run('repeatGroup.remove', () =>
-          access
-            .store()
-            .repeatGroup.remove(entityId(reference), deleteElements),
+          access.command(
+            'repeatGroup.remove',
+            entityId(reference),
+            deleteElements,
+          ),
         )
       },
       update: repeatGroups.update,
@@ -283,9 +284,11 @@ export function createStudioFacade(
     template: {
       apply(reference: EntityReference, pages: EntityReference[]) {
         access.run('template.apply', () =>
-          access
-            .store()
-            .template.applyToPages(pages.map(entityId), entityId(reference)),
+          access.command(
+            'template.apply',
+            pages.map(entityId),
+            entityId(reference),
+          ),
         )
       },
       create(
@@ -294,18 +297,26 @@ export function createStudioFacade(
         >[0],
       ) {
         return access.run('template.create', () =>
-          requireResult(getTemplate(access.store().template.create(options))),
+          requireResult(
+            getTemplate(
+              access.command<PageTemplate>('template.create', options),
+            ),
+          ),
         )
       },
       detach(reference: EntityReference) {
         access.run('template.detach', () =>
-          access.store().template.detach(entityId(reference)),
+          access.command('template.detach', entityId(reference)),
         )
       },
       get: getTemplate,
       import(source: PageTemplate) {
         return access.run('template.import', () =>
-          requireResult(getTemplate(access.store().template.import(source))),
+          requireResult(
+            getTemplate(
+              access.command<PageTemplate>('template.import', source),
+            ),
+          ),
         )
       },
       get list() {
@@ -316,7 +327,7 @@ export function createStudioFacade(
       remove: templates.remove,
       update: templates.update,
     },
-    ...createOutputFacade(access, ctx),
+    ...createOutputFacade(access),
     ...createEditingFacade(access),
   }
   bindStudioContext(studio, ctx)

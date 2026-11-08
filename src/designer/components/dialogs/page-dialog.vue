@@ -261,12 +261,15 @@ function apply(): void {
   const patch = { background, height, margins, name, width }
   if (editingPage.value) {
     if (store.scope.get(editingPage.value.id)) {
-      store.scope.updatePage(editingPage.value.id, patch)
+      ctx.commands.invoke('scope.updatePage', editingPage.value.id, patch)
     } else {
-      store.page.update(editingPage.value.id, patch)
+      ctx.commands.invoke('page.update', editingPage.value.id, patch)
     }
   } else {
-    store.page.add(width, height, name, { background, margins })
+    ctx.commands.invoke('page.create', width, height, name, {
+      background,
+      margins,
+    })
   }
   store.ui.closeDialog()
 }

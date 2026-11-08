@@ -18,7 +18,8 @@ import DesignerForm from '../forms/designer-form.vue'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
 
-const store = useEditorContext().store()
+const ctx = useEditorContext()
+const store = ctx.store()
 const pickerOpen = ref(false)
 const ready = ref(false)
 
@@ -216,16 +217,17 @@ function save(): void {
   }
   const id = meta.value.id
   if (id) {
-    store.repeatGroup.update(id, patch)
+    ctx.commands.invoke('repeatGroup.update', id, patch)
   } else {
-    const group = store.repeatGroup.create(
+    const group = ctx.commands.invoke(
+      'repeatGroup.create',
       store.page.activeId,
       meta.value.elementIds,
-    )
+      patch,
+    ) as RepeatGroup | undefined
     if (!group) {
       return
     }
-    store.repeatGroup.update(group.id, patch)
   }
   store.ui.toast(
     trans('designer.repeatDialog.groupSavedMessage', { groupName: patch.name }),
@@ -238,7 +240,7 @@ function onFooterClick(context: ButtonGroupClickContext): void {
   if (context.id === 'ungroup') {
     const id = meta.value.id
     if (id) {
-      store.repeatGroup.remove(id)
+      ctx.commands.invoke('repeatGroup.remove', id)
       store.ui.toast(trans('designer.repeatDialog.ungroupedMessage'), 'success')
     }
     close()

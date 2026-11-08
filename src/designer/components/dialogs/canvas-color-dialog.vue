@@ -10,7 +10,8 @@ import { trans } from '@/locales/runtime'
 
 import DesignerForm from '../forms/designer-form.vue'
 
-const store = useEditorContext().store()
+const ctx = useEditorContext()
+const store = ctx.store()
 
 const form = ref<SFormValues>({
   color: FALLBACK_CANVAS_COLOR,
@@ -35,7 +36,7 @@ function apply(): void {
     store.ui.closeDialog()
     return
   }
-  store.view.setCanvasBackground('custom', color)
+  ctx.commands.invoke('canvas.setBackground', 'custom', color)
   store.ui.closeDialog()
 }
 

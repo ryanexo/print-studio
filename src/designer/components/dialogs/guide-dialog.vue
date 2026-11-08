@@ -10,7 +10,8 @@ import { trans } from '@/locales/runtime'
 
 import DesignerForm from '../forms/designer-form.vue'
 
-const store = useEditorContext().store()
+const ctx = useEditorContext()
+const store = ctx.store()
 
 const form = ref<SFormValues>({
   orientation: 'horizontal' as Guide['orientation'],
@@ -96,9 +97,10 @@ function apply(): void {
   )
   const guide = editingGuide.value
   if (guide) {
-    store.guide.move(page.id, guide.id, position)
+    ctx.commands.invoke('guide.move', page.id, guide.id, position)
   } else {
-    store.guide.add(
+    ctx.commands.invoke(
+      'guide.create',
       page.id,
       form.value.orientation as Guide['orientation'],
       position,
