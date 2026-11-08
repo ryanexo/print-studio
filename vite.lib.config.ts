@@ -16,7 +16,7 @@ export default mergeConfig(
         entry: {
           core: 'src/core/index.ts',
           index: 'src/index.ts',
-          runtime: 'src/runtime/print-studio.ts',
+          runtime: 'src/runtime/print-renderer.ts',
           vue: 'src/vue.ts',
         },
         formats: ['es'],

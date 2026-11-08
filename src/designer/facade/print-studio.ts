@@ -4,17 +4,9 @@ import { markRaw } from 'vue'
 import type { FollowBlock, PageTemplate, RepeatGroup } from '@/core/types'
 import type { DesignStudio, PrintStudioOptions } from '@/studio-types'
 
-import {
-  createBlankTemplate,
-  createPage,
-  DOCUMENT_VERSION,
-} from '@/core/document-model'
-import { trans } from '@/locales/runtime'
-
 import type { EditorContext } from '../context/editor-context'
 import type { EntityReference } from './entities'
 
-import { createEditorRuntime } from '../context/editor-runtime'
 import { bindStudioContext, unbindStudioContext } from './bindings'
 import { createEditingFacade } from './editing'
 import { createElementsFacade } from './elements'
@@ -28,23 +20,11 @@ import { createOutputFacade } from './output'
 import { createPagesFacade } from './pages'
 
 export function createStudioFacade(
-  options: PrintStudioOptions = {},
-  context?: EditorContext,
+  ctx: EditorContext,
+  options: Pick<PrintStudioOptions, 'defaultElementType'> = {},
+  onDispose?: () => void,
 ): DesignStudio {
-  const ownsContext = !context
-  const ctx =
-    context ??
-    createEditorRuntime({
-      createDocument: () => {
-        return {
-          name: trans('core.documentModel.defaultDocumentName'),
-          pages: [createPage()],
-          templates: [createBlankTemplate()],
-          version: DOCUMENT_VERSION,
-        }
-      },
-      ...options,
-    })
+  let disposed = false
   const access = createFacadeAccess(ctx)
   const defaultElementType = options.defaultElementType ?? 'text'
   const page = createPagesFacade(access, defaultElementType)
@@ -162,11 +142,13 @@ export function createStudioFacade(
   }
 
   function dispose() {
+    if (disposed) {
+      return
+    }
+    disposed = true
     access.dispose()
     unbindStudioContext(studio)
-    if (ownsContext) {
-      ctx.dispose?.()
-    }
+    onDispose?.()
   }
 
   const studio: DesignStudio = {

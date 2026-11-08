@@ -6,9 +6,9 @@ import type { PrintDocument } from '@/core/types'
 import { createElement, createPage } from '@/core/document-model'
 import { elementRegistry } from '@/core/element-registry'
 
-import { createPrintStudio } from '../print-studio'
+import { createPrintRenderer } from '../print-renderer'
 
-const instances: ReturnType<typeof createPrintStudio>[] = []
+const instances: ReturnType<typeof createPrintRenderer>[] = []
 
 afterEach(() => {
   for (const instance of instances.splice(0)) {
@@ -24,9 +24,9 @@ function fixture(): PrintDocument {
   return { name: 'Order', pages: [page], version: '1.0' }
 }
 
-describe('print studio runtime', () => {
+describe('print renderer runtime', () => {
   it('renders actual input without changing the saved template', async () => {
-    const studio = createPrintStudio()
+    const studio = createPrintRenderer()
     instances.push(studio)
     const template = fixture()
     const snapshot = JSON.stringify(template)
@@ -43,7 +43,7 @@ describe('print studio runtime', () => {
     if (!text) {
       throw new Error('Text element missing')
     }
-    const first = createPrintStudio({
+    const first = createPrintRenderer({
       elements: [
         {
           ...text,
@@ -55,7 +55,7 @@ describe('print studio runtime', () => {
         },
       ],
     })
-    const second = createPrintStudio({
+    const second = createPrintRenderer({
       elements: [
         {
           ...text,
@@ -81,7 +81,7 @@ describe('print studio runtime', () => {
     const capture = vi
       .fn()
       .mockResolvedValue({ duplicate: false, handled: true })
-    const studio = createPrintStudio({
+    const studio = createPrintRenderer({
       errors: { addRule: () => () => {}, capture },
       parsers: [
         {

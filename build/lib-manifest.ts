@@ -39,7 +39,7 @@ export function createLibManifest(version: string) {
       './core': createLibExport('./core.js', './core/index.d.ts'),
       './runtime': createLibExport(
         './runtime.js',
-        './runtime/print-studio.d.ts',
+        './runtime/print-renderer.d.ts',
       ),
       './style.css': './style.css',
       './vue': createLibExport('./vue.js', './vue.d.ts'),

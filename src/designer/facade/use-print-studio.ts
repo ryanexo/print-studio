@@ -7,6 +7,8 @@ import {
 
 import type { DesignStudio, PrintStudioOptions } from '@/studio-types'
 
+import { createPrintStudio } from '@/studio'
+
 import type { EditorContext } from '../context/editor-context'
 
 import { EditorContextKey } from '../context/editor-runtime'
@@ -22,10 +24,10 @@ export function usePrintStudio(
   const inherited = hasInjectionContext()
     ? inject(EditorContextKey, null)
     : null
-  const studio = createStudioFacade(
-    options,
-    options.context ?? inherited ?? undefined,
-  )
+  const context = options.context ?? inherited
+  const studio = context
+    ? createStudioFacade(context, options)
+    : createPrintStudio(options)
   if (getCurrentScope()) {
     onScopeDispose(studio.dispose)
   }
