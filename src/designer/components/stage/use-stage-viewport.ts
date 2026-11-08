@@ -109,9 +109,13 @@ export function useStageViewport(options: {
 
   function zoomReset(): void {
     store.view.setZoom(1)
+    void nextTick(() => centerPages(store.page.active, 'instant'))
   }
 
-  function centerPages(page?: PageNode): void {
+  function centerPages(
+    page?: PageNode,
+    behavior: ScrollBehavior = 'smooth',
+  ): void {
     const element = scrollEl.value
     const layout = page ? store.view.getLayout(page.id) : null
     const bounds = layout
@@ -121,7 +125,7 @@ export function useStageViewport(options: {
       return
     }
     element.scrollTo({
-      behavior: 'smooth',
+      behavior,
       left:
         (bounds.x + bounds.width / 2) * store.view.pxPerMm +
         rulerPadding() -
