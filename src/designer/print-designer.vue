@@ -32,12 +32,14 @@ import {
 } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+import type { EditorContext } from './context/editor-context'
 import type { DesignerPresets } from './presets'
 
 import { createPresetsPlugin } from './presets'
 import { createStartupLoading } from './startup-loading'
 
 const props = defineProps<{
+  context?: EditorContext
   elements?: RegistryOptions['elements']
   initialDocument?: PrintDocument
   onSave?: (document: PrintDocument) => Promise<void>
@@ -63,15 +65,17 @@ const emit = defineEmits<{
 }>()
 const root = ref<HTMLElement>()
 const isInitialized = ref(false)
-const ctx = createEditorContext({
-  createDocument: createInitialDocument,
-  elements: props.elements,
-  initialDocument: props.initialDocument,
-  onSave: props.onSave ? saveDocument : undefined,
-  parsers: props.parsers,
-  rendering: props.rendering,
-  storage: props.storage ?? false,
-})
+const ctx =
+  props.context ??
+  createEditorContext({
+    createDocument: createInitialDocument,
+    elements: props.elements,
+    initialDocument: props.initialDocument,
+    onSave: props.onSave ? saveDocument : undefined,
+    parsers: props.parsers,
+    rendering: props.rendering,
+    storage: props.storage ?? false,
+  })
 const store = ctx.store()
 let disposeDragScope: (() => void) | undefined
 let loading: ReturnType<typeof createStartupLoading> | undefined
@@ -210,7 +214,11 @@ onBeforeUnmount(() => {
   loading?.dispose()
   offCommandError()
   disposeDragScope?.()
-  ctx.dispose?.()
+  if (props.context) {
+    ctx.root = undefined
+  } else {
+    ctx.dispose?.()
+  }
 })
 </script>
 

@@ -99,7 +99,14 @@ export function createRepeatGroupStore(deps: {
     })
 
     const createRepeatGroup = action(
-      (pageId: string, elementIds: string[]): null | RepeatGroup => {
+      (
+        pageId: string,
+        elementIds: string[],
+        options: Partial<Omit<RepeatGroup, 'elementIds' | 'pageId'>> = {},
+      ): null | RepeatGroup => {
+        if (options.id && getGroupById(options.id)) {
+          throw new Error(`Repeat group already exists: ${options.id}`)
+        }
         const page = deps.page.get(pageId)
         if (!page || elementIds.length === 0) {
           return null
@@ -138,6 +145,7 @@ export function createRepeatGroupStore(deps: {
             groupNumber: document.value.repeatGroups.length + 1,
           }),
           pageId,
+          ...options,
         }
         document.value.repeatGroups.push(group)
         pruneFollowBlocks(document.value)

@@ -136,3 +136,28 @@ ctx.dispose?.()
 工厂创建私有 store，安装内置插件，但不挂载设计器界面。选项包含 `initialDocument`、`createDocument`、`onSave`、`storage`、`errors`、`persistPreferences`、`elements`、`parsers` 和 `rendering`，完整签名见 API 参考。默认关闭文档存储与界面偏好持久化。
 
 `ctx.store()` 是聚合状态入口；修改使用 `ctx.store().element.update(...)`、`ctx.store().history.undo()` 等命名空间 action。读取选中元素使用 `ctx.getSelection()`。通过组件 `ready` 得到的上下文随组件卸载销毁；自行创建的上下文由调用方释放。
+
+## 用组件上下文执行设计操作
+
+```ts
+import type { EditorContext } from 'print-studio/vue'
+
+function handleReady(ctx: EditorContext): void {
+  const store = ctx.store()
+  const node = store.element.add(
+    'text',
+    {
+      x: 10,
+      y: 10,
+      width: 100,
+      height: 12,
+    },
+    store.page.activeId,
+  )
+  if (node) {
+    store.element.updateProps(node.id, { text: '通过 API 创建的标题' })
+  }
+}
+```
+
+通过 `<PrintDesigner @ready="handleReady" />` 绑定上面的函数。后续业务按钮应持有此上下文并调用相同的 action；需要在组件卸载时清理业务监听。页面配置、元素修改、组合布局、JSON 导入导出及所有参数和返回值见[设计操作 API](./design-api)、[内置元素](./elements)及[布局 API](./layout)。
