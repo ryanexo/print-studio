@@ -26,6 +26,7 @@ import type {
 
 /** 与 store.view.settings 结构一致（结构化兼容，避免 core 反向依赖 designer） */
 export interface DesignerSettings {
+  clickToCreate: boolean
   gridSize: number
   /** 锁定全部参考线：禁止拖动 / 拖出新建 */
   guidesLocked: boolean

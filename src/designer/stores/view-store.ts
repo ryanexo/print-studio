@@ -50,6 +50,7 @@ export function createViewStore(deps: {
     })
 
     const settings = reactive({
+      clickToCreate: false,
       gridSize: 5,
       /** 锁定全部参考线：禁止拖动 / 拖出新建（同 PS「锁定参考线」） */
       guidesLocked: false,

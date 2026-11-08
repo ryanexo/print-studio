@@ -1,10 +1,10 @@
 /**
  * 创建工具交互：在页面上按下并拖拽 → 按框生成元素；
- * 单击（位移过小）→ 以默认尺寸在点击处创建。
+ * 开启连续放置后，单击（位移过小）→ 以默认尺寸在点击处创建。
  * 拖拽期间使用 store.element.draftElement 实时预览，结束时 commitDraft 转正。
  *
  * 点驱动元素（ElementDefinition.pointBased）走「起点 → 终点」两段式：
- * 拖拽直接定义端点，单击生成默认长度的水平线。
+ * 拖拽直接定义端点，开启连续放置后单击生成默认长度的水平线。
  * 接近水平 / 竖直的拖动按 4px 容差精确取齐（与单击创建的水平线一致，
  * 避免手抖产生 1mm 级倾斜）；Shift 仍为精确 45° 倍数约束。
  */
@@ -70,6 +70,10 @@ export function beginCreateDrag(
     startPointerDrag({
       onEnd(_session, moved) {
         if (!moved) {
+          if (!store.view.settings.clickToCreate) {
+            return
+          }
+
           // 单击：默认长度的水平线，起点为点击处
           const end = { x: startX + definition.defaultSize.width, y: startY }
           applyPointDraft(pointCapability.createPoints(startPoint, end))
@@ -127,7 +131,11 @@ export function beginCreateDrag(
 
   startPointerDrag({
     onEnd(_session, moved) {
-      if (!moved || !store.element.draftElement) {
+      if (!moved) {
+        if (!store.view.settings.clickToCreate) {
+          return
+        }
+
         // 单击：默认尺寸，点击点为元素中心
         const draft = createElement(type, {}, elements)
         draft.x = round(
