@@ -1,13 +1,23 @@
 import { useRafFn } from '@vueuse/core'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
+import { DesignerException } from '@/core/errors'
+import { trans } from '@/locales/runtime'
+
 import type { EditorContext } from '../context/editor-context'
 
 import {
+  isTutorialInteractionAllowed,
+  TUTORIAL_GUARDED_EVENTS,
+} from './interaction-guard'
+import {
   performTutorialOperation,
   resolveTutorialTarget,
+  restoreTutorialContext,
   waitForTutorialDelay,
 } from './playback'
+
+const OBSERVED_EVENTS = ['click', 'contextmenu', 'change']
 
 export function useTutorialPlayback(
   ctx: EditorContext,
@@ -18,7 +28,10 @@ export function useTutorialPlayback(
   const rectangle = ref({ height: 0, left: 0, top: 0, width: 0 })
   let controller = new AbortController()
   let playGeneration = 0
-  let attachedDocument: Document | undefined
+  let attachedWindow: undefined | Window
+  let missingSince = 0
+  let unavailableReported = false
+  let recoveries = { attempts: 0, index: -1 }
   const ringStyle = computed(() => {
     return {
       height: `${rectangle.value.height}px`,
@@ -57,8 +70,11 @@ export function useTutorialPlayback(
     const bounds = element?.getBoundingClientRect()
     if (!element || !bounds || bounds.width <= 0 || bounds.height <= 0) {
       target.value = undefined
+      watchMissingTarget()
       return
     }
+    missingSince = 0
+    unavailableReported = false
 
     if (target.value !== element) {
       target.value = element
@@ -73,6 +89,68 @@ export function useTutorialPlayback(
     }
     if (JSON.stringify(nextRectangle) !== JSON.stringify(rectangle.value)) {
       rectangle.value = nextRectangle
+    }
+  }
+
+  /**
+   * 兜底看门狗：目标持续缺失（弹窗被关、元素被删、菜单被收起等）时，
+   * 自动恢复当前操作所需的界面上下文，保证教程流程永不中断。
+   */
+  function watchMissingTarget(): void {
+    if (tutorial.executing || tutorial.phase !== 'running') {
+      missingSince = 0
+      return
+    }
+    const now = performance.now()
+    if (!missingSince) {
+      missingSince = now
+      return
+    }
+    if (now - missingSince > 1200) {
+      missingSince = 0
+      void recover().catch(capturePlaybackError)
+    }
+  }
+
+  async function recover(): Promise<void> {
+    const root = getRoot()
+    if (!root || tutorial.executing || tutorial.phase !== 'running') {
+      return
+    }
+    const index = tutorial.current
+    if (recoveries.index !== index) {
+      recoveries = { attempts: 0, index }
+    }
+    recoveries.attempts += 1
+    if (recoveries.attempts > 3) {
+      if (!unavailableReported) {
+        unavailableReported = true
+        const operation = tutorial.operation
+        await capturePlaybackError(
+          new DesignerException(
+            trans('designer.tutorialPlayback.targetUnavailable', {
+              action: operation?.title ?? '',
+            }),
+            { code: 'tutorial.target-unavailable' },
+          ),
+        )
+      }
+      return
+    }
+    const signal = controller.signal
+    tutorial.setExecuting(true)
+    try {
+      await restoreTutorialContext(
+        ctx,
+        root,
+        tutorial.operations,
+        index,
+        signal,
+      )
+    } finally {
+      if (!signal.aborted) {
+        tutorial.setExecuting(false)
+      }
     }
   }
 
@@ -91,7 +169,24 @@ export function useTutorialPlayback(
     const current = tutorial.current
     const signal = controller.signal
     try {
-      await performTutorialOperation(ctx, root, operation, signal)
+      try {
+        await performTutorialOperation(ctx, root, operation, signal)
+      } catch (error) {
+        if (
+          !(error instanceof DesignerException) ||
+          error.code !== 'tutorial.target-unavailable'
+        ) {
+          throw error
+        }
+        await restoreTutorialContext(
+          ctx,
+          root,
+          tutorial.operations,
+          tutorial.current,
+          signal,
+        )
+        await performTutorialOperation(ctx, root, operation, signal)
+      }
       if (
         !signal.aborted &&
         tutorial.phase === 'running' &&
@@ -134,6 +229,29 @@ export function useTutorialPlayback(
 
   function togglePlaying(): void {
     tutorial.setPlaying(!tutorial.playing)
+  }
+
+  /**
+   * 教程播放期间的唯一交互闸门：只放行当前操作的预期输入，其余一律拦截。
+   * 自动演示产生的合成事件不受限；演示期间真实用户输入同样被拦截。
+   */
+  function guardInteraction(event: Event): void {
+    if (tutorial.phase !== 'running') {
+      return
+    }
+    if (tutorial.executing && !event.isTrusted) {
+      return
+    }
+
+    const allowed = isTutorialInteractionAllowed(event, {
+      executing: tutorial.executing,
+      operation: tutorial.operation,
+      target: target.value,
+    })
+    if (!allowed) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
   }
 
   function observeAction(event: Event): void {
@@ -179,22 +297,33 @@ export function useTutorialPlayback(
     await ctx.errors.capture(error, { source: 'tutorial.playback' })
   }
 
+  /** 监听挂在 window 捕获阶段，先于应用内任何 document / 元素监听器；闸门先于观察者注册 */
   function attachListeners(owner: Document): void {
-    if (attachedDocument === owner) {
+    const view = owner.defaultView
+    if (!view || attachedWindow === view) {
       return
     }
     detachListeners()
-    attachedDocument = owner
-    for (const event of ['click', 'contextmenu', 'change']) {
-      owner.addEventListener(event, observeAction, true)
+    attachedWindow = view
+    for (const event of TUTORIAL_GUARDED_EVENTS) {
+      view.addEventListener(event, guardInteraction, {
+        capture: true,
+        passive: false,
+      })
+    }
+    for (const event of OBSERVED_EVENTS) {
+      view.addEventListener(event, observeAction, true)
     }
   }
 
   function detachListeners(): void {
-    for (const event of ['click', 'contextmenu', 'change']) {
-      attachedDocument?.removeEventListener(event, observeAction, true)
+    for (const event of TUTORIAL_GUARDED_EVENTS) {
+      attachedWindow?.removeEventListener(event, guardInteraction, true)
     }
-    attachedDocument = undefined
+    for (const event of OBSERVED_EVENTS) {
+      attachedWindow?.removeEventListener(event, observeAction, true)
+    }
+    attachedWindow = undefined
   }
 
   useRafFn(updateTarget)

@@ -194,12 +194,37 @@ describe('task tutorials', () => {
     store.tutorial.finish(false)
   })
 
+  it('discards elements outside the script when a step ends', () => {
+    const store = createStore()
+    const operations = buildTutorialOperations(builtinTutorials[0])
+    store.tutorial.open()
+    store.tutorial.start('delivery', operations)
+    const expected = operations.find((operation) => operation.elementId)
+    const pageId = store.document.getDocument().pages[0].id
+    const stray = store.element.add('text', { height: 10, width: 10 })
+    const kept = store.element.add(
+      'text',
+      { height: 8, id: expected?.elementId, width: 20 },
+      pageId,
+    )
+    expect(stray).toBeDefined()
+    store.tutorial.next()
+    const ids = store.document
+      .getDocument()
+      .pages[0].elements.map((node) => node.id)
+    expect(ids).toEqual([kept?.id])
+    store.tutorial.finish(false)
+  })
+
   it('switches to the owning dialog tab before editing any inspector field in every tutorial', () => {
     const ctx = createEditorRuntime()
 
     try {
       const definition = ctx.elements.get('text')
-      const sections = definition?.inspectorSections ?? []
+      const sections = [
+        ...(definition?.inspectorSections ?? []),
+        ...(ctx.elements.get('table')?.inspectorSections ?? []),
+      ]
 
       expect(definition).toBeDefined()
 
@@ -251,11 +276,16 @@ describe('task tutorials', () => {
         const drawings = operations.filter(
           (operation) => operation.action === 'draw',
         )
+        const textDrawCount = operations.filter(
+          (operation) =>
+            operation.target.selector === '[data-tutorial="tool-element:text"]',
+        ).length
         const fontSizeInputs = operations.filter((operation) =>
           operation.target.selector.includes('data-inspector-key="fontSize"'),
         )
 
-        expect(fontSizeInputs).toHaveLength(drawings.length)
+        expect(drawings.length).toBe(textDrawCount + 1)
+        expect(fontSizeInputs).toHaveLength(textDrawCount)
         expect(
           fontSizeInputs.some((operation) => operation.value === '10'),
         ).toBe(true)
@@ -325,6 +355,92 @@ describe('task tutorials', () => {
     ctx.dispose?.()
   })
 
+  it('selects drawn elements like a real draw so non-inline elements accept the following context menu', async () => {
+    const ctx = createEditorRuntime()
+    const root = document.createElement('div')
+    const surface = document.createElement('div')
+    surface.dataset.pageSurface = ctx.store().scope.active.id
+    surface.scrollIntoView = vi.fn()
+    root.append(surface)
+    document.body.append(root)
+    const visible = vi
+      .spyOn(HTMLElement.prototype, 'getClientRects')
+      .mockReturnValue([new DOMRect(0, 0, 20, 20)] as unknown as DOMRectList)
+    const draw = buildTutorialOperations(builtinTutorials[0]).find(
+      (operation) =>
+        operation.action === 'draw' &&
+        !ctx.elements.get(String((operation.args?.(ctx) ?? [])[0]))
+          ?.inlineEditable,
+    )
+    if (!draw?.elementId) {
+      throw new Error('Missing non-inline tutorial draw operation')
+    }
+
+    const signal = new AbortController().signal
+    const first = performTutorialOperation(ctx, root, draw, signal)
+    await vi.runAllTimersAsync()
+    await first
+    expect(ctx.store().selection.ids).toEqual([draw.elementId])
+
+    ctx.store().selection.clear()
+    const replay = performTutorialOperation(ctx, root, draw, signal, {
+      replay: true,
+    })
+    await vi.runAllTimersAsync()
+    await replay
+    expect(ctx.store().selection.ids).toEqual([draw.elementId])
+    expect(
+      ctx
+        .store()
+        .scope.active.elements.filter((node) => node.id === draw.elementId),
+    ).toHaveLength(1)
+    visible.mockRestore()
+    root.remove()
+    ctx.dispose?.()
+  })
+
+  it('fires blur commits for demonstrated input even when the page has no system focus', async () => {
+    const ctx = createEditorRuntime()
+    const root = document.createElement('div')
+    const input = document.createElement('input')
+    input.scrollIntoView = vi.fn()
+    root.append(input)
+    document.body.append(root)
+    const visible = vi
+      .spyOn(HTMLElement.prototype, 'getClientRects')
+      .mockReturnValue([new DOMRect(0, 0, 20, 20)] as unknown as DOMRectList)
+    const focus = vi
+      .spyOn(HTMLElement.prototype, 'focus')
+      .mockImplementation(() => undefined)
+    const blur = vi
+      .spyOn(HTMLElement.prototype, 'blur')
+      .mockImplementation(() => undefined)
+    const committed: string[] = []
+    input.addEventListener('blur', () => committed.push(input.value))
+
+    const pending = performTutorialOperation(
+      ctx,
+      root,
+      {
+        action: 'input',
+        body: '',
+        id: 'input',
+        target: { selector: 'input' },
+        title: '',
+        value: 'name',
+      },
+      new AbortController().signal,
+    )
+    await vi.runAllTimersAsync()
+    await pending
+    expect(committed).toEqual(['name'])
+    focus.mockRestore()
+    blur.mockRestore()
+    visible.mockRestore()
+    root.remove()
+    ctx.dispose?.()
+  })
+
   it('publishes tutorial actions and generated layout operations through the shared event bus', () => {
     const store = createStore()
     const events = new TypedEventBus<DesignerEventMap>()
@@ -342,7 +458,6 @@ describe('task tutorials', () => {
         'action:tutorial.next',
         'template:added',
         'template:applied',
-        'repeat-group:created',
         'follow-block:created',
         'page:added',
       ]),
@@ -376,32 +491,42 @@ describe('task tutorials', () => {
         facingPages: true,
         page: { margins: { left: 18, right: 12 } },
       })
-      expect(template.repeatGroups).toHaveLength(1)
+      expect(template.repeatGroups ?? []).toHaveLength(0)
       expect(template.followBlocks).toHaveLength(1)
       const result = expandDocument(template, {
         bill: template.dataSources?.[0]?.sampleData,
       })
       expect(result.warnings).toEqual([])
       expect(result.document.pages.length).toBeGreaterThan(2)
+      const tables = result.document.pages.flatMap((page) =>
+        page.elements.filter((node) => node.type === 'table'),
+      )
+      expect(tables.length).toBeGreaterThan(1)
+      expect(
+        tables.flatMap((node) => node.props.rows as string[][]),
+      ).toHaveLength(course.itemCount)
+      expect(
+        result.document.pages.some((page) =>
+          page.elements.some(
+            (node) => node.type === 'text' && node.props.text === '{{ name }}',
+          ),
+        ),
+      ).toBe(false)
       const texts = result.document.pages.flatMap((page) =>
-        page.elements.map((node) => String(node.props.text ?? '')),
+        page.elements
+          .filter((node) => node.type === 'text')
+          .map((node) => String(node.props.text ?? '')),
       )
       expect(texts.some((text) => text.includes('{{'))).toBe(false)
       expect(texts.filter((text) => text.includes('金额合计'))).toHaveLength(1)
-      const summaryPage = result.document.pages.find((page) =>
+      const summaryIndex = result.document.pages.findIndex((page) =>
         page.elements.some((node) =>
           String(node.props.text).includes('金额合计'),
         ),
       )
-      expect(summaryPage).toBeDefined()
-      const summaryIndex = result.document.pages.findIndex(
-        (page) => page === summaryPage,
-      )
-      const lastDetailIndex = result.document.pages.findIndex((page) =>
-        page.elements.some((node) =>
-          String(node.props.text).endsWith(` ${course.itemCount}`),
-        ),
-      )
+      const lastDetailIndex = result.document.pages
+        .map((page) => page.elements.some((node) => node.type === 'table'))
+        .lastIndexOf(true)
       expect(lastDetailIndex).toBeGreaterThanOrEqual(0)
       expect(summaryIndex).toBeGreaterThanOrEqual(lastDetailIndex)
       expect(summaryIndex - lastDetailIndex).toBeLessThanOrEqual(1)

@@ -4,17 +4,18 @@ import type { createDocumentStore } from '../stores/document-store'
 import type { createElementStore } from '../stores/element-store'
 import type { createFollowBlockStore } from '../stores/follow-block-store'
 import type { createPageStore } from '../stores/page-store'
-import type { createRepeatGroupStore } from '../stores/repeat-group-store'
 import type { createTemplateStore } from '../stores/template-store'
 import type { createViewStore } from '../stores/view-store'
 
 export interface TutorialEditor {
   dataSource: Pick<ReturnType<typeof createDataSourceStore>, 'upsert'>
   document: Pick<ReturnType<typeof createDocumentStore>, 'data' | 'rename'>
-  element: Pick<ReturnType<typeof createElementStore>, 'add'>
+  element: Pick<
+    ReturnType<typeof createElementStore>,
+    'add' | 'removeIds' | 'updateProps'
+  >
   followBlock: Pick<ReturnType<typeof createFollowBlockStore>, 'create'>
   page: Pick<ReturnType<typeof createPageStore>, 'add' | 'setActive' | 'update'>
-  repeatGroup: Pick<ReturnType<typeof createRepeatGroupStore>, 'create'>
   template: Pick<
     ReturnType<typeof createTemplateStore>,
     | 'applyToPages'
@@ -45,13 +46,23 @@ export interface TutorialTarget {
   text?: string
 }
 
+export type TutorialContextKey = 'template-edit'
+
 export interface TutorialOperation {
   action: 'click' | 'command' | 'contextmenu' | 'draw' | 'input' | 'inspect'
   args?: (context: EditorContext) => unknown[]
   body: string
   command?: string
   drawing?: { height: number; width: number; x: number; y: number }
+  /** 该操作产出的教程元素 id；脚本中未声明的元素视为用户误绘，步骤结束时自动清理 */
+  elementId?: string
+  /** 流程分组：同组操作共享一段界面上下文，目标丢失时从组首重放以恢复 */
+  group?: number
   id: string
+  /** 本操作建立的界面状态；与 requires 配对，用于状态丢失时重建 */
+  provides?: TutorialContextKey
+  /** 本操作依赖的持续性界面状态（如模板编辑模式），丢失时先重建再重放分组 */
+  requires?: TutorialContextKey
   target: TutorialTarget
   title: string
   value?: string

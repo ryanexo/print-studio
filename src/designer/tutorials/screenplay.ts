@@ -9,13 +9,19 @@ import type {
   TutorialTarget,
 } from './types'
 
-import { tutorialCourseLabel } from './builtins'
+import {
+  TUTORIAL_TABLE_ID,
+  tutorialCourseLabel,
+  tutorialTableColumns,
+} from './builtins'
 
 export function buildTutorialOperations(
   course: TutorialDefinition,
   definition?: ElementDefinition,
 ): TutorialOperation[] {
   const operations: TutorialOperation[] = []
+  let group = 0
+  let requires: TutorialOperation['requires']
   const defaultFontSize = definition?.createProps().fontSize
   const label = (key: string) => tutorialCourseLabel(course.id, key)
   const menu = (group: string): TutorialTarget => {
@@ -31,6 +37,11 @@ export function buildTutorialOperations(
     return { selector: `$dialog ${selector}`.trim() }
   }
 
+  /** 开启新的流程分组；每组必须从稳定状态（所有弹窗已关闭）开始 */
+  function begin(): void {
+    group += 1
+  }
+
   function add(
     action: TutorialOperation['action'],
     target: TutorialTarget,
@@ -41,9 +52,11 @@ export function buildTutorialOperations(
     operations.push({
       action,
       body,
+      group,
       id: `operation-${operations.length}`,
       target,
       title,
+      ...(requires ? { requires } : {}),
       ...extra,
     })
   }
@@ -132,6 +145,7 @@ export function buildTutorialOperations(
     content: string,
     fontSize = 10,
   ): void {
+    begin()
     const drawing = {
       height: node.height ?? 8,
       width: node.width ?? course.width - 36,
@@ -155,6 +169,7 @@ export function buildTutorialOperations(
         ],
         command: 'element.add',
         drawing,
+        elementId: id,
       },
     )
     context(
@@ -195,10 +210,82 @@ export function buildTutorialOperations(
     closeDialog()
   }
 
+  function tableElement(): void {
+    begin()
+    const drawing = {
+      height: 22,
+      width: course.width - 36,
+      x: 18,
+      y: 50,
+    }
+    click(
+      { selector: '[data-tutorial="tool-element:table"]' },
+      trans('designer.tutorialPlayback.tableToolHint'),
+    )
+    add(
+      'draw',
+      { selector: '$page' },
+      trans('designer.tutorialPlayback.drawTableTitle'),
+      trans('designer.tutorialPlayback.tableDrawHint'),
+      {
+        args: (ctx) => [
+          'table',
+          { ...drawing, id: TUTORIAL_TABLE_ID, name: label('detailsName') },
+          ctx.store().scope.active.id,
+        ],
+        command: 'element.add',
+        drawing,
+        elementId: TUTORIAL_TABLE_ID,
+      },
+    )
+    context(
+      { selector: `[data-element-id="${TUTORIAL_TABLE_ID}"]` },
+      trans('designer.tutorialPlayback.elementMenuHint'),
+    )
+    click(commandTarget('element.openSettings'))
+    tab(trans('elements.tableElement.dataTab'))
+    click(
+      dialog('[data-inspector-key="rows"] .inspector-field__binding button'),
+      trans('designer.tutorialPlayback.tableDataTabHint'),
+    )
+    click(
+      { selector: '$dialog button[title="bill.items"]' },
+      trans('designer.tutorialPlayback.collectionHint'),
+    )
+    click(dialog('#replace'))
+    tab(trans('elements.tableElement.columnsTab'))
+    tutorialTableColumns.forEach((column, index) => {
+      input(
+        dialog(`[data-header-row="0"][data-header-col="${index}"] input`),
+        label(column.key),
+        trans('designer.tableStructure.headerCell', {
+          column: index + 1,
+          row: 1,
+        }),
+      )
+      click(
+        {
+          selector: `$dialog .table-structure__column:nth-child(${index + 1}) .table-structure__column-button`,
+        },
+        trans('designer.tutorialPlayback.tableColumnSelectHint', {
+          column: index + 1,
+        }),
+      )
+      input(
+        dialog('.field-table__entry-body input'),
+        column.bind,
+        trans('designer.fieldTable.bindingPlaceholder'),
+      )
+    })
+    closeDialog()
+  }
+
+  begin()
   inspect(
     { selector: '[data-tutorial="menu"]' },
     trans('designer.tutorialPlayback.welcomeHint'),
   )
+  begin()
   click(menu('page'), trans('designer.tutorialPlayback.pageMenuHint'))
   click(commandTarget('file.pageSetup'))
   field('name', label('title'), 'designer.pageDialog.nameLabel')
@@ -214,15 +301,21 @@ export function buildTutorialOperations(
   }
   click(dialog('#apply'), trans('designer.tutorialPlayback.confirmHint'))
 
+  begin()
   click(
     { selector: '[data-tutorial="new-template"]' },
     trans('designer.tutorialPlayback.newTemplateHint'),
   )
+  begin()
   context(
     { selector: '$templateRow' },
     trans('designer.tutorialPlayback.templateMenuHint'),
   )
   click(commandTarget('template.enterEdit'))
+  for (const entry of operations.slice(-2)) {
+    entry.provides = 'template-edit'
+  }
+  requires = 'template-edit'
   input(
     { selector: '[data-tutorial-control="template-name"] input' },
     label('templateName'),
@@ -235,7 +328,10 @@ export function buildTutorialOperations(
     label('title'),
     20,
   )
+  begin()
   click({ selector: '[data-tutorial-control="template-done"]' })
+  requires = undefined
+  begin()
   context(
     { selector: '$templateRow' },
     trans('designer.tutorialPlayback.templateMenuHint'),
@@ -245,6 +341,7 @@ export function buildTutorialOperations(
   field('endPage', 1, 'designer.applyTemplateDialog.endPageLabel')
   click(dialog('#apply'))
 
+  begin()
   click(menu('data'))
   click(commandTarget('data.manage'))
   click({
@@ -295,71 +392,16 @@ export function buildTutorialOperations(
       number: '{{ bill.number }}',
     }),
   )
-  textElement('tutorial-columns', { y: 50 }, label('columns'))
-  const width = course.width - 36
-  const columns = [
-    {
-      content: '{{ name }}',
-      id: 'tutorial-item-name',
-      width: width * 0.5,
-      x: 18,
-    },
-    {
-      content: '{{ quantity }}',
-      id: 'tutorial-item-quantity',
-      width: width * 0.2,
-      x: 18 + width * 0.5,
-    },
-    {
-      content: '{{ amount | currency }}',
-      id: 'tutorial-item-amount',
-      width: width * 0.3,
-      x: 18 + width * 0.7,
-    },
-  ]
-  for (const column of columns) {
-    textElement(
-      column.id,
-      { width: column.width, x: column.x, y: 60 },
-      column.content,
-    )
-  }
-  add(
-    'command',
-    { selector: '[data-element-id="tutorial-item-name"]' },
-    trans('designer.tutorialPlayback.selectTitle'),
-    trans('designer.tutorialPlayback.multiSelectHint'),
-    {
-      args: () => [columns.map((entry) => entry.id)],
-      command: 'selection.set',
-    },
-  )
-  context(
-    { selector: '[data-element-id="tutorial-item-name"]' },
-    trans('designer.tutorialPlayback.repeatMenuHint'),
-  )
-  click(commandTarget('data.createRepeat'))
-  field('name', label('detailsName'), 'designer.repeatDialog.nameLabel')
-  click(dialog('[data-sform-field="collection"] button'))
-  click(
-    { selector: '$dialog button[title="bill.items"]' },
-    trans('designer.tutorialPlayback.collectionHint'),
-  )
-  click(dialog('#replace'))
-  option(
-    dialog('[data-sform-field="positionMode"] .t-select'),
-    trans('designer.repeatDialog.flowPositionOption'),
-  )
-  field('gapY', 2, 'designer.repeatDialog.verticalGapLabel')
-  click(dialog('#confirm'))
+  tableElement()
   textElement(
     'tutorial-total',
-    { y: 73 },
+    { y: 77 },
     trans('designer.tutorial.documentTotal', {
       amount: '{{ bill.total | currency }}',
     }),
   )
-  textElement('tutorial-signature', { y: 84 }, label('signature'))
+  textElement('tutorial-signature', { y: 88 }, label('signature'))
+  begin()
   add(
     'command',
     { selector: '[data-element-id="tutorial-total"]' },
@@ -380,16 +422,15 @@ export function buildTutorialOperations(
     trans('designer.tutorial.documentSummary'),
     'designer.followBlock.nameLabel',
   )
-  option(
-    dialog('[data-sform-field="target"] .t-select'),
-    `${trans('designer.followBlock.repeatTarget')} · ${label('detailsName')}`,
-  )
+  option(dialog('[data-sform-field="target"] .t-select'), label('detailsName'))
   field('gap', 5, 'designer.followBlock.gapLabel')
   click(dialog('#confirm'))
+  begin()
   click(menu('page'))
   click(commandTarget('page.add'))
   field('name', label('attachmentTitle'), 'designer.pageDialog.nameLabel')
   click(dialog('#apply'))
+  begin()
   context(
     { selector: '$templateRow' },
     trans('designer.tutorialPlayback.templateMenuHint'),
@@ -409,10 +450,12 @@ export function buildTutorialOperations(
     { height: 40, y: 61 },
     label('attachmentBody'),
   )
+  begin()
   click(menu('file'))
   click(commandTarget('export.preview'))
   inspect(dialog(), trans('designer.tutorialPlayback.printPreviewHint'))
   closeDialog()
+  begin()
   inspect(
     { selector: '[data-tutorial="canvas"]' },
     trans('designer.tutorialPlayback.completeHint'),

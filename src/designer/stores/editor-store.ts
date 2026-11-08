@@ -166,7 +166,6 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       },
       followBlock,
       page,
-      repeatGroup,
       template,
       ui,
       view,
