@@ -18,7 +18,7 @@ export function useCommandShortcuts(ctx: EditorContext): void {
         return {
           preventDefault: command.preventDefault,
           run: (event: KeyboardEvent) => {
-            void ctx.commands.execute(command.id, event)
+            void ctx.commands.dispatch(command.id, event)
           },
           shortcut: command.shortcut ?? [],
         }

@@ -15,7 +15,6 @@ import type {
   SFormValidateResult,
 } from './types'
 
-import { reportError } from './diagnostics'
 import FieldRenderer from './FieldRenderer'
 import { getSFormLayout } from './registry'
 import { resolveNodeId } from './schema'
@@ -47,7 +46,7 @@ function resolveLayout(
   const normalized = normalizeLayoutConfig(config)
   const component = getSFormLayout(normalized.type)
   if (!component) {
-    reportError(
+    throw new Error(
       trans('components.useFormLayout.unregisteredLayout', {
         layoutType: normalized.type,
       }),

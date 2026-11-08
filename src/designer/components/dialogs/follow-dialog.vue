@@ -121,13 +121,13 @@ function close(): void {
   store.ui.closeDialog()
 }
 
-function onFooterClick(event: ButtonGroupClickContext): void {
+async function onFooterClick(event: ButtonGroupClickContext): Promise<void> {
   if (event.id === 'cancel') {
     close()
     return
   }
   if (event.id === 'remove') {
-    void ctx.commands.execute('data.removeFollow', meta.value.id)
+    await ctx.commands.execute('data.removeFollow', meta.value.id)
     close()
     return
   }

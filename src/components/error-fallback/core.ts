@@ -51,7 +51,7 @@ export function createErrorRuntime(
   const rules = initialRules.map((rule) => {
     return { rule }
   })
-  const pending = new WeakMap<object, Promise<ErrorResult>>()
+  const captured = new WeakMap<object, Promise<ErrorResult>>()
 
   async function notifyFailure(failure: unknown, event: ErrorEvent) {
     try {
@@ -109,7 +109,7 @@ export function createErrorRuntime(
       return process(event)
     }
 
-    const existing = pending.get(error)
+    const existing = captured.get(error)
 
     if (existing) {
       return existing.then((result) => {
@@ -120,11 +120,7 @@ export function createErrorRuntime(
     const task = Promise.resolve().then(() => {
       return process(event)
     })
-    pending.set(error, task)
-
-    void task.then(() => {
-      pending.delete(error)
-    })
+    captured.set(error, task)
 
     return task
   }

@@ -43,33 +43,39 @@ export class CommandRegistry {
       )
   }
 
+  async dispatch(id: string, ...args: unknown[]): Promise<void> {
+    try {
+      await this.execute(id, ...args)
+    } catch (error) {
+      await this.getContext().errors.capture(error, {
+        metadata: { commandId: id },
+        source: 'command',
+      })
+    }
+  }
+
   /**
-   * 执行命令。返回是否成功找到并执行（未命中不抛错，发 command:unknown 事件）。
-   * 执行异常被捕获并广播 command:error，不打断调用方。
+   * 执行命令，未命中时发 command:unknown 并抛错。
+   * 执行异常广播 command:error 后继续上抛。
    */
   async execute(id: string, ...args: unknown[]): Promise<boolean> {
     const command = this.commands.get(id)
-    if (!command) {
-      this.bus.emit('command:unknown', { id })
-      console.warn(
-        trans('designer.commandRegistry.unregisteredCommand', {
-          commandId: id,
-        }),
-      )
-      return false
-    }
-    this.bus.emit('command:before', { args, id })
     try {
+      if (!command) {
+        this.bus.emit('command:unknown', { id })
+        throw new Error(
+          trans('designer.commandRegistry.unregisteredCommand', {
+            commandId: id,
+          }),
+        )
+      }
+      this.bus.emit('command:before', { args, id })
       await command.run(this.getContext(), ...args)
       this.bus.emit('command:after', { args, id })
       return true
     } catch (error) {
       this.bus.emit('command:error', { error, id })
-      console.error(
-        trans('designer.commandRegistry.executionFailed', { commandId: id }),
-        error,
-      )
-      return false
+      throw error
     }
   }
 

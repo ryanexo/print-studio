@@ -51,7 +51,7 @@ const items: { icon: string; labelKey: string; mode: AlignMode }[] = [
       :icon="item.icon"
       :label="trans(item.labelKey)"
       class="justify-self-center"
-      @click="commands.execute(`element.align.${item.mode}`)"
+      @click="commands.dispatch(`element.align.${item.mode}`)"
     />
   </div>
 </template>

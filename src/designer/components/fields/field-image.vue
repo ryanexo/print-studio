@@ -6,7 +6,7 @@ import type { ActionProps } from '@/components/button-group'
 import { ButtonGroup } from '@/components/button-group'
 import { DesignerException } from '@/core/errors'
 import Icon from '@/designer/components/ui/icon.vue'
-import { useEditorContext } from '@/designer/context/editor-context'
+import { readFile } from '@/designer/services/file-reader'
 import { trans } from '@/locales/runtime'
 
 const emit = defineEmits<{
@@ -15,7 +15,6 @@ const emit = defineEmits<{
 }>()
 
 const model = defineModel<string>()
-const ctx = useEditorContext()
 const fileRef = ref<HTMLInputElement | null>(null)
 
 const uploadActions = computed<ActionProps[]>(() => {
@@ -50,29 +49,24 @@ function pickFile(): void {
   fileRef.value?.click()
 }
 
-function onFileChange(event: Event): void {
+async function onFileChange(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) {
     return
   }
-  const reader = new FileReader()
-  reader.onload = function () {
-    model.value = String(reader.result)
-    // 上传是明确的「编辑完成」动作：与手输 URL 一样提交历史
-    emit('commit')
-  }
-  reader.onerror = () => {
-    void ctx.errors.capture(
-      new DesignerException(
-        trans('designer.pageView.imageReadFailed', { fileName: file.name }),
-        { cause: reader.error },
-      ),
-      { source: 'image.read' },
+  input.value = ''
+  let result: string
+  try {
+    result = await readFile(file, 'dataUrl')
+  } catch (cause) {
+    throw new DesignerException(
+      trans('designer.pageView.imageReadFailed', { fileName: file.name }),
+      { cause, code: 'image.read-failed' },
     )
   }
-  reader.readAsDataURL(file)
-  input.value = ''
+  model.value = result
+  emit('commit')
 }
 
 function clear(): void {

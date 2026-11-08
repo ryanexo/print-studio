@@ -42,13 +42,13 @@ async function copyColor(): Promise<void> {
   try {
     await navigator.clipboard.writeText(model.value || swatchValue.value)
   } catch (cause) {
-    await ctx.errors.capture(
-      new DesignerException(trans('designer.fieldColor.copyFailedMessage'), {
+    throw new DesignerException(
+      trans('designer.fieldColor.copyFailedMessage'),
+      {
         cause,
-      }),
-      { source: 'color.copy' },
+        code: 'color.copy-failed',
+      },
     )
-    return
   }
   ctx.store().ui.toast(trans('designer.fieldColor.copiedTitle'))
 }

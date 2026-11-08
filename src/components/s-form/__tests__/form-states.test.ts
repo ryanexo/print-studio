@@ -5,7 +5,7 @@
 import type { PropType } from 'vue'
 
 import { mount } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
 import type {
@@ -384,6 +384,42 @@ describe('字段状态（touched / 实时校验）', () => {
 /* ---------------- validateFields 选项 ---------------- */
 
 describe('validateFields 选项', () => {
+  it('forwards scheduled validator failures to the Vue boundary', async () => {
+    const failure = new Error('Scheduled validator failed')
+    const errorHandler = vi.fn()
+    validateFieldImpl = async () => {
+      throw failure
+    }
+    const wrapper = mount(SForm, {
+      global: { config: { errorHandler } },
+      props: {
+        modelValue: {},
+        schema: [
+          { field: 'name', rules: [{ required: true }], type: 'statesText' },
+        ],
+      },
+    })
+    await wrapper.find('input.states-text').setValue('typed')
+    await flushPromises()
+    expect(errorHandler.mock.calls[0]?.[0]).toBe(failure)
+    expect(getInstance(wrapper).getFieldState('name').validating).toBe(false)
+    wrapper.unmount()
+  })
+  it('rejects validation and submission when a validator throws', async () => {
+    const failure = new Error('Validator failed')
+    validateFieldImpl = async () => {
+      throw failure
+    }
+    const wrapper = mountStatesForm([
+      { field: 'name', rules: [{ required: true }], type: 'statesText' },
+    ])
+    const instance = getInstance(wrapper)
+    await expect(instance.validate()).rejects.toBe(failure)
+    await expect(instance.submit()).rejects.toBe(failure)
+    expect(instance.getFieldState('name').validating).toBe(false)
+    expect(wrapper.emitted('submit')).toBeUndefined()
+    wrapper.unmount()
+  })
   const doubleRequiredSchema: SFormSchema = [
     {
       field: 'first',

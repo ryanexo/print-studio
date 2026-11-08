@@ -244,7 +244,7 @@ function menuCommands(ids: string[]): ContextMenuItem[] {
 }
 
 function execute(id: string, ...args: unknown[]): void {
-  void ctx.commands.execute(id, ...args)
+  void ctx.commands.dispatch(id, ...args)
 }
 
 watch(

@@ -317,7 +317,7 @@ function onSurfaceContextMenu(event: MouseEvent): void {
 }
 
 function execute(id: string, ...args: unknown[]): void {
-  void commands.execute(id, ...args)
+  void commands.dispatch(id, ...args)
 }
 
 async function onFileDrop(event: DragEvent): Promise<void> {

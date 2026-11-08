@@ -157,7 +157,7 @@ describe('designer form controls', () => {
           name: 'DesignerException',
           userMessage: '颜色复制失败，请检查剪贴板权限',
         }),
-        { source: 'color.copy' },
+        { info: 'native event handler', source: 'vue.boundary' },
       )
       expect(errorHandler).not.toHaveBeenCalled()
       expect(toast).toHaveBeenCalledExactlyOnceWith(
@@ -509,7 +509,13 @@ describe('designer form controls', () => {
     disposeErrors = errorHandlingPlugin.setup(ctx)
     const capture = vi.spyOn(ctx.errors, 'capture')
     const toast = vi.spyOn(ctx.store().ui, 'toast')
-    const wrapper = mount(FieldImage, { props: { modelValue: 'original.png' } })
+    const errorHandler = vi.fn((error: unknown) => {
+      void ctx.errors.capture(error, { source: 'vue' })
+    })
+    const wrapper = mount(FieldImage, {
+      global: { config: { errorHandler } },
+      props: { modelValue: 'original.png' },
+    })
     wrappers.push(wrapper)
     const file = new File(['image'], 'broken.png', { type: 'image/png' })
     const input = wrapper.get('input[type="file"]')
@@ -527,7 +533,7 @@ describe('designer form controls', () => {
         name: 'DesignerException',
         userMessage: expect.stringContaining(file.name),
       }),
-      { source: 'image.read' },
+      { source: 'vue' },
     )
     expect(toast).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining(file.name),

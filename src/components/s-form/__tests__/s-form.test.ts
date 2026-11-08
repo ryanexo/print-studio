@@ -344,37 +344,31 @@ describe('SForm 诊断报告', () => {
     setSFormAdapter(testAdapter)
   })
 
-  it('schema 中重复 field 触发错误报告', () => {
-    mountForm([
-      { field: 'dup', type: 'stubText' },
-      { field: 'dup', type: 'stubText' },
-    ])
-    expect(errorMessages.some((message) => message.includes('重复'))).toBe(true)
+  it('schema 中重复 field 抛出契约错误', () => {
+    expect(() =>
+      mountForm([
+        { field: 'dup', type: 'stubText' },
+        { field: 'dup', type: 'stubText' },
+      ]),
+    ).toThrow('重复')
   })
 
-  it('未注册的组件类型触发错误报告且字段不渲染', () => {
-    const wrapper = mountForm([
-      { field: 'ok', type: 'stubText' },
-      { field: 'ghost', type: 'nope' } as unknown as SFormSchemaNode,
-    ])
-
-    expect(errorMessages.some((message) => message.includes('nope'))).toBe(true)
-    expect(wrapper.find('[data-sform-field="ghost"]').exists()).toBe(false)
-    expect(wrapper.find('[data-sform-field="ok"]').exists()).toBe(true)
+  it('未注册的组件类型抛出契约错误', () => {
+    expect(() =>
+      mountForm([
+        { field: 'ok', type: 'stubText' },
+        { field: 'ghost', type: 'nope' } as unknown as SFormSchemaNode,
+      ]),
+    ).toThrow('nope')
   })
 
-  it('表单卸载后 validate 报告错误并跳过校验', async () => {
+  it('表单卸载后 validate 和 submit 拒绝继续执行', async () => {
     const wrapper = mountForm([{ field: 'name', type: 'stubText' }])
     const instance = getInstance(wrapper)
     wrapper.unmount()
 
-    await expect(instance.validate()).resolves.toEqual({
-      fields: {},
-      valid: true,
-    })
-    expect(errorMessages.some((message) => message.includes('尚未挂载'))).toBe(
-      true,
-    )
+    await expect(instance.validate()).rejects.toThrow('尚未挂载')
+    await expect(instance.submit()).rejects.toThrow('尚未挂载')
   })
 })
 

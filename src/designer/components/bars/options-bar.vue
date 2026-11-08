@@ -110,7 +110,7 @@ const historyActions = computed<ActionProps[]>(() => {
 })
 
 function execute(id: string): void {
-  void commands.execute(id)
+  void commands.dispatch(id)
 }
 
 function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {

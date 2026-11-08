@@ -59,7 +59,7 @@ onClickOutside(locateGroupRef, closePageMenu)
 
 /** 统一经命令注册表分发（与视图菜单同一条路径） */
 function execute(id: string, ...args: unknown[]): void {
-  void commands.execute(id, ...args)
+  void commands.dispatch(id, ...args)
 }
 
 /** 下拉选择定位页面 */

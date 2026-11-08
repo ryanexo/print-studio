@@ -86,7 +86,7 @@ const menus = computed(() => {
 })
 
 function execute(id: string, ...args: unknown[]): void {
-  void commands.execute(id, ...args)
+  void commands.dispatch(id, ...args)
 }
 
 function fitToViewport(): void {

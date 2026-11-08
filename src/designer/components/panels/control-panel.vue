@@ -170,7 +170,7 @@ watch(
                 icon="loop"
                 :label="trans('designer.controlPanel.groupSettingsLabel')"
                 @click="
-                  commands.execute(
+                  commands.dispatch(
                     'data.editRepeatGroup',
                     store.repeatGroup.selected?.id,
                   )
@@ -180,7 +180,7 @@ watch(
                 icon="close"
                 :label="trans('designer.controlPanel.ungroupLabel')"
                 @click="
-                  commands.execute(
+                  commands.dispatch(
                     'data.removeRepeatGroup',
                     store.repeatGroup.selected?.id ?? '',
                   )
@@ -212,12 +212,12 @@ watch(
               :label="
                 trans('designer.controlPanel.distributeHorizontallyLabel')
               "
-              @click="commands.execute('element.distribute.h')"
+              @click="commands.dispatch('element.distribute.h')"
             />
             <icon-button
               icon="dist-v"
               :label="trans('designer.controlPanel.distributeVerticallyLabel')"
-              @click="commands.execute('element.distribute.v')"
+              @click="commands.dispatch('element.distribute.v')"
             />
           </div>
         </form-block>
@@ -233,7 +233,7 @@ watch(
               size="small"
               theme="primary"
               :title="trans('designer.controlPanel.elementSettingsTitle')"
-              @click="commands.execute('element.openSettings')"
+              @click="commands.dispatch('element.openSettings')"
             >
               <template #icon>
                 <icon name="sliders" />
@@ -292,14 +292,14 @@ watch(
                 icon="loop"
                 :label="trans('designer.controlPanel.groupSettingsLabel')"
                 @click="
-                  commands.execute('data.editRepeatGroup', inspectorGroup.id)
+                  commands.dispatch('data.editRepeatGroup', inspectorGroup.id)
                 "
               />
               <icon-button
                 icon="close"
                 :label="trans('designer.controlPanel.ungroupLabel')"
                 @click="
-                  commands.execute('data.removeRepeatGroup', inspectorGroup.id)
+                  commands.dispatch('data.removeRepeatGroup', inspectorGroup.id)
                 "
               />
             </div>

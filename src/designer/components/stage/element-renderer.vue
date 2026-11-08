@@ -238,7 +238,7 @@ function commitEdit(): void {
 
 function elementMenuItems(): ContextMenuItem[] {
   function execute(id: string, ...args: unknown[]) {
-    void ctx.commands.execute(id, ...args)
+    void ctx.commands.dispatch(id, ...args)
   }
   return [
     ...commandMenuItems(
@@ -271,7 +271,7 @@ function elementMenuItems(): ContextMenuItem[] {
 /** 数据绑定相关菜单：循环区块的创建 / 设置 / 解除（带参命令） */
 function dataMenuItems(): ContextMenuItem[] {
   function execute(id: string, ...args: unknown[]) {
-    void ctx.commands.execute(id, ...args)
+    void ctx.commands.dispatch(id, ...args)
   }
   const follow = store.followBlock.selected
   if (follow) {

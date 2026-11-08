@@ -36,18 +36,21 @@ const pendingRemoval = computed(() => {
 })
 
 function execute(id: string, ...args: unknown[]): void {
-  void ctx.commands.execute(id, ...args)
+  void ctx.commands.dispatch(id, ...args)
 }
 
-function removeGroup(): void {
+async function removeGroup(): Promise<void> {
   if (pendingRemoval.value) {
-    execute('data.removeRepeatGroup', pendingRemoval.value.id)
+    await ctx.commands.execute(
+      'data.removeRepeatGroup',
+      pendingRemoval.value.id,
+    )
   }
   pendingRemovalId.value = null
 }
 
-function removePageGroups(): void {
-  execute('data.removePageGroups')
+async function removePageGroups(): Promise<void> {
+  await ctx.commands.execute('data.removePageGroups')
   removingPage.value = false
 }
 

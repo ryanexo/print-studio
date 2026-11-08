@@ -11,6 +11,7 @@ import { buildSampleInput } from '@/core/data-source'
 import { DesignerException } from '@/core/errors'
 import { trans } from '@/locales/runtime'
 
+import { pickFile, readFile } from './file-reader'
 import { downloadBlob, downloadText, printHtml } from './file-service'
 
 export function useDocumentActions(ctx: EditorContext) {
@@ -57,42 +58,23 @@ export function useDocumentActions(ctx: EditorContext) {
     )
   }
 
-  /**
-   * 打开本地 JSON 文档：解析 / 校验失败直接上抛（loadDocumentJson →
-   * deserializeDocument 抛 DesignerException）。FileReader 回调中的异常
-   * 显式汇入当前上下文的错误运行时。
-   */
-  function openJson(): void {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = '.json,application/json'
-    input.onchange = () => {
-      const file = input.files?.[0]
-      if (!file) {
-        return
-      }
-      const reader = new FileReader()
-      reader.onload = () => {
-        try {
-          store.document.loadJson(String(reader.result))
-        } catch (error) {
-          void ctx.errors.capture(error, { source: 'file.read' })
-        }
-      }
-      reader.onerror = () => {
-        const error = new DesignerException(
-          trans('designer.documentActions.fileReadFailed', {
-            fileName: file.name,
-          }),
-          {
-            code: 'file.read-failed',
-          },
-        )
-        void ctx.errors.capture(error, { source: 'file.read' })
-      }
-      reader.readAsText(file)
+  async function openJson(): Promise<void> {
+    const file = await pickFile('.json,application/json')
+    if (!file) {
+      return
     }
-    input.click()
+    let json: string
+    try {
+      json = await readFile(file, 'text')
+    } catch (cause) {
+      throw new DesignerException(
+        trans('designer.documentActions.fileReadFailed', {
+          fileName: file.name,
+        }),
+        { cause, code: 'file.read-failed' },
+      )
+    }
+    store.document.loadJson(json)
   }
 
   async function exportHtml(input?: Record<string, unknown>): Promise<void> {

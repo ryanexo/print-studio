@@ -23,7 +23,7 @@ const pageLayoutMode = computed({
     return store.view.settings.pageLayoutMode
   },
   set: function (value) {
-    void commands.execute(`view.pageLayout.${value}`)
+    void commands.dispatch(`view.pageLayout.${value}`)
   },
 })
 
