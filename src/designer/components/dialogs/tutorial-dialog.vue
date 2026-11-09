@@ -35,6 +35,7 @@ const steps = computed<GuideStep[]>(() => {
       element: () => target,
       mode: 'popup',
       placement: 'bottom-right',
+      popupProps: { overlayInnerClassName: 'tutorial-guide__popup' },
       showOverlay: false,
       stepOverlayClass: MENU_KEEP_OPEN_CLASS,
       title: step.title,
@@ -107,12 +108,17 @@ function changeSpeed(event: Event): void {
       :next-button-props="{
         content: trans('designer.tutorialPlayback.demonstrate'),
         disabled: tutorial.executing,
+        size: 'medium',
       }"
       :finish-button-props="{
         content: trans('designer.tutorialPlayback.demonstrate'),
         disabled: tutorial.executing,
+        size: 'medium',
       }"
-      :skip-button-props="{ content: trans('designer.tutorial.exit') }"
+      :skip-button-props="{
+        content: trans('designer.tutorial.exit'),
+        size: 'medium',
+      }"
       :z-index="20001"
       @change="advance"
       @finish="playback.demonstrate()"
@@ -242,6 +248,13 @@ body:has(.tutorial-guide__transport) .t-guide__overlay {
 
 body:has(.tutorial-guide__transport) .t-guide__highlight {
   display: none;
+}
+
+.tutorial-guide__popup {
+  --td-font-title-small: 13px / 22px var(--td-font-family);
+  --td-font-body-small: 13px / 20px var(--td-font-family);
+  --td-font-body-medium: 13px / 20px var(--td-font-family);
+  --td-comp-size-m: 32px;
 }
 
 .tutorial-guide__intro {

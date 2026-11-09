@@ -3,10 +3,12 @@ import { mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
+import { parse } from 'vue/compiler-sfc'
 
 import type { PanelColumn } from '../stores/types'
 
 import PanelDock from '../components/panels/panel-dock.vue'
+import panelDockSource from '../components/panels/panel-dock.vue?raw'
 import { getEditorContext } from '../context/editor-context'
 import { bindStoreEvents } from '../events/store-event-bindings'
 import { useEditorStore } from '../stores/editor-store'
@@ -84,6 +86,72 @@ function dispatchPointer(
 }
 
 describe('panel layout', () => {
+  it('isolates floating panel contents and preserves focus-based stacking order', async () => {
+    const panel = registerPanels()
+    const column = getColumn()
+
+    for (const panelId of ['one', 'two']) {
+      const group = column.groups.find((entry) => {
+        return entry.panelIds.includes(panelId)
+      })
+
+      if (!group) {
+        throw new Error('Missing panel group')
+      }
+
+      panel.movePanels(
+        { columnId: column.id, groupId: group.id },
+        { placement: 'float', x: 120, y: 90 },
+      )
+    }
+
+    const { descriptor } = parse(panelDockSource)
+    const scopedStyle = descriptor.styles.find((style) => {
+      return style.scoped
+    })
+
+    if (!scopedStyle) {
+      throw new Error('Missing panel dock scoped style')
+    }
+
+    const style = document.createElement('style')
+    style.textContent = scopedStyle.content
+    document.head.append(style)
+    disposers.push(() => {
+      style.remove()
+    })
+
+    const wrapper = mount(PanelDock, { attachTo: document.body })
+    disposers.push(() => {
+      wrapper.unmount()
+    })
+
+    const floatingPanels = Array.from(
+      document.querySelectorAll<HTMLElement>('.panel-dock__floating'),
+    )
+    expect(floatingPanels).toHaveLength(2)
+
+    for (const floatingPanel of floatingPanels) {
+      expect(getComputedStyle(floatingPanel).isolation).toBe('isolate')
+    }
+
+    expect(
+      floatingPanels[1].querySelector('[data-dock-tab="two"]'),
+    ).not.toBeNull()
+
+    const input = floatingPanels[0].querySelector('input')
+    if (!input) {
+      throw new Error('Missing floating panel input')
+    }
+
+    dispatchPointer(input, 'pointerdown')
+    await nextTick()
+
+    expect(
+      Array.from(document.querySelectorAll('.panel-dock__floating')),
+    ).toEqual([floatingPanels[1], floatingPanels[0]])
+  })
+
   it('creates and restores layout without crypto.randomUUID', () => {
     vi.stubGlobal('crypto', {
       getRandomValues: crypto.getRandomValues.bind(crypto),
