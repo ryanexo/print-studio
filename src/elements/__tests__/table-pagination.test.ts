@@ -160,6 +160,46 @@ describe('table merge rules', () => {
 })
 
 describe('table pagination and headers', () => {
+  it('inherits missing facing-page margins when flowing a table across pages', () => {
+    const props = createProps()
+    props.headerVisible = false
+    props.minRowHeightMm = 10
+    props.rows = Array.from({ length: 18 }, (_, index) => [String(index)])
+    props.pagination.positionMode = 'flow'
+    const margins = { bottom: 12, left: 15, right: 15, top: 20 }
+    const template = createTemplate('Facing', {
+      height: 80,
+      margins,
+      width: 100,
+    })
+    template.facingPages = true
+    template.evenPage = createPage(100, 80, 'Even')
+    const page = createPage(100, 80)
+    page.templateId = template.id
+    page.elements = [createElement('table', { props: { ...props }, y: 30 })]
+    const document = {
+      name: 'Test',
+      pages: [page],
+      templates: [template],
+      version: '1.0',
+    }
+    const original = JSON.stringify(document)
+    const expanded = expandDocument(document, {}).document
+    expect(expanded.pages.length).toBeGreaterThan(2)
+    expect(expanded.pages[0].elements[0].y).toBe(30)
+    for (const output of expanded.pages.slice(1)) {
+      expect(output.margins).toEqual(margins)
+      expect(output.elements[0].y).toBe(20)
+      expect(
+        output.elements[0].y + output.elements[0].height,
+      ).toBeLessThanOrEqual(68.001)
+    }
+    expect(
+      expanded.pages.flatMap((output) => output.elements[0].props.rows),
+    ).toEqual(props.rows)
+    expect(JSON.stringify(document)).toBe(original)
+  })
+
   it('paginates a table alongside a repeat group without copying it onto group pages', () => {
     const props = createProps()
     props.headerVisible = false

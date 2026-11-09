@@ -1,21 +1,24 @@
 // @vitest-environment jsdom
 import type { Component } from 'vue'
 
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 
 import { ZIndexKey } from '@/composables/use-z-index'
 
+import { installBuiltinCommands } from '../commands/builtins'
 import { installDomainCommands } from '../commands/domain-commands'
 import { useCommandShortcuts } from '../commands/use-command-shortcuts'
 import MenuBar from '../components/bars/menu-bar.vue'
+import ElementDialog from '../components/dialogs/element-dialog.vue'
 import LayersPanel from '../components/panels/layers-panel.vue'
 import CanvasStage from '../components/stage/canvas-stage.vue'
 import ElementRenderer from '../components/stage/element-renderer.vue'
 import ContextMenu from '../components/ui/context-menu.vue'
 import { getEditorContext } from '../context/editor-context'
+import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
 
 const ctx = getEditorContext()
 const disposers: (() => void)[] = []
@@ -79,6 +82,45 @@ function pressKey(
 }
 
 describe('keyboard scopes', () => {
+  it('commits a focused rotation edit on Escape before the next undo', async () => {
+    disposers.push(installBuiltinCommands(ctx))
+    const disposeForms = tdesignFormsPlugin.setup(ctx)
+    if (disposeForms) {
+      disposers.push(disposeForms)
+    }
+    const store = ctx.store()
+    const node = store.element.add('rect')
+    if (!node) {
+      throw new Error('Missing rectangle')
+    }
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+    await mountScope(ElementDialog)
+    await flushPromises()
+    const input = document.querySelector<HTMLInputElement>(
+      '[data-inspector-key="rotation"] input',
+    )
+    if (!input) {
+      throw new Error('Missing rotation input')
+    }
+    input.focus()
+    input.value = '5'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    expect(store.element.get(node.id)?.rotation).toBe(5)
+    pressKey(input, 'Escape')
+    await flushPromises()
+    expect(store.ui.activeDialog.name).toBeNull()
+    pressKey(document.body, 'z', { ctrlKey: true })
+    await nextTick()
+    expect(store.element.get(node.id)?.rotation).toBe(0)
+    store.history.redo()
+    expect(store.element.get(node.id)?.rotation).toBe(5)
+    store.history.undo()
+    store.history.undo()
+    expect(store.element.get(node.id)).toBeUndefined()
+  })
+
   it.each(['menu', 'context', 'page'] as const)(
     'closes the %s menu before dispatching the global Escape command',
     async (kind) => {

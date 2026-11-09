@@ -391,6 +391,42 @@ describe('data source dialog', () => {
 })
 
 describe('schema tree editor', () => {
+  it.each(['字段名', '显示名称（可选）'])(
+    'retains the focused %s input through consecutive nested field edits',
+    async (placeholder) => {
+      const wrapper = mount(SchemaTreeEditor, {
+        attachTo: document.body,
+        props: {
+          fields: [
+            {
+              children: [{ label: '', name: '', type: 'string' }],
+              name: 'customer',
+              type: 'object',
+            },
+          ],
+          'onUpdate:fields': (fields: DataSourceField[]) => {
+            void wrapper.setProps({ fields })
+          },
+        },
+      })
+      wrappers.push(wrapper)
+      const input = wrapper.findAll(`input[placeholder="${placeholder}"]`)[1]
+      const element = input.element as HTMLInputElement
+      element.focus()
+      for (const value of ['a', 'ab', 'abc']) {
+        await input.setValue(value)
+        await nextTick()
+        expect(document.activeElement).toBe(element)
+        expect(
+          wrapper.findAll(`input[placeholder="${placeholder}"]`)[1].element,
+        ).toBe(element)
+        expect(element.value).toBe(value)
+      }
+      const property = placeholder === '字段名' ? 'name' : 'label'
+      expect(wrapper.props('fields')[0].children?.[0][property]).toBe('abc')
+    },
+  )
+
   it('edits nested fields without mutating props and preserves edits across operations', async () => {
     const fields: DataSourceField[] = [
       {

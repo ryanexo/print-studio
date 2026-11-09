@@ -26,6 +26,75 @@ afterEach(() => {
 })
 
 describe('page content area', () => {
+  it.each(['fixed', 'flow'] as const)(
+    'inherits facing margins for %s repeat pagination without changing the source',
+    (positionMode) => {
+      const inheritedMargins = { bottom: 10, left: 10, right: 10, top: 20 }
+      const template = createTemplate('Facing', {
+        height: 80,
+        margins: inheritedMargins,
+        width: 100,
+      })
+      template.facingPages = true
+      template.evenPage = createPage(80, 70)
+      const page = createPage()
+      page.templateId = template.id
+      const member = createElement('rect', {
+        height: 20,
+        width: 20,
+        x: 10,
+        y: 20,
+      })
+      page.elements = [member]
+      const document = {
+        name: 'Facing document',
+        pages: [page],
+        repeatGroups: [
+          {
+            collection: 'items',
+            columns: 1,
+            direction: 'vertical' as const,
+            elementIds: [member.id],
+            gapX: 0,
+            gapY: 0,
+            id: 'group',
+            name: 'Group',
+            pageId: page.id,
+            positionMode,
+          },
+        ],
+        templates: [template],
+        version: '1.0',
+      }
+      const original = JSON.stringify(document)
+
+      const result = expandDocument(document, {
+        items: Array.from({ length: 7 }, () => {
+          return {}
+        }),
+      })
+
+      expect(result.warnings).toEqual([])
+      expect(result.document.pages.map((output) => output.height)).toEqual([
+        80, 70, 80, 70,
+      ])
+      expect(
+        result.document.pages.map((output) => output.elements.length),
+      ).toEqual([2, 2, 2, 1])
+      for (const output of result.document.pages) {
+        expect(output.margins).toEqual(inheritedMargins)
+        const content = getPageContentRect(output)
+        for (const node of output.elements) {
+          expect(node.y).toBeGreaterThanOrEqual(content.y)
+          expect(node.y + node.height).toBeLessThanOrEqual(
+            content.y + content.height,
+          )
+        }
+      }
+      expect(JSON.stringify(document)).toBe(original)
+    },
+  )
+
   it.each([undefined, []])(
     'preserves independent legacy page layouts without stored templates: %s',
     (templates) => {

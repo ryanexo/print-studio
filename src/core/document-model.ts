@@ -162,9 +162,19 @@ export function getTemplatePage(
     template.facingPages &&
     template.evenPage
   ) {
-    return template.evenPage
+    return inheritPageMargins(template.evenPage, template.page)
   }
   return template.page
+}
+
+function inheritPageMargins(page: PageNode, reference: PageLayout): PageNode {
+  if (page.margins !== undefined || reference.margins === undefined) {
+    return page
+  }
+
+  const layout = resolvePageLayout({ ...page, margins: reference.margins })
+
+  return { ...page, ...layout }
 }
 
 /** 新建页面模板（容器画布尺寸取参考尺寸，缺省 A4 纵向） */
@@ -846,6 +856,8 @@ function deserializeTemplates(
         evenPage.name = name
         if (!source.evenPage) {
           Object.assign(evenPage, resolvePageLayout(page))
+        } else {
+          evenPage = inheritPageMargins(evenPage, page)
         }
       }
       templates.push({
