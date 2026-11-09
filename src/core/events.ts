@@ -57,6 +57,7 @@ export type DesignerDialogName =
   | 'preview'
   | 'repeat'
   | 'repeat-manager'
+  | 'template-library'
   | null
 
 export interface DesignerDialogState {

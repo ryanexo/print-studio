@@ -59,6 +59,7 @@ export interface DialogState {
     | 'preview'
     | 'repeat'
     | 'repeat-manager'
+    | 'template-library'
     | null
   /** apply-template 对话框：预设的目标页 id（范围起止均指向该页） */
   pageId?: string

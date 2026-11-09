@@ -34,6 +34,7 @@ import { installBuiltinPlugins } from '@/designer/plugins/builtins'
 import { getErrorRuntime } from '@/designer/plugins/error-handling'
 import { PluginManager } from '@/designer/plugins/plugin-manager'
 import { useEditorStore } from '@/designer/stores/editor-store'
+import { TemplateLibraryRegistry } from '@/designer/template-library/registry'
 import { parserRegistry } from '@/parser'
 import { createBrowserOutput } from '@/runtime/browser-output'
 
@@ -72,6 +73,8 @@ export interface EditorContext {
   root?: () => HTMLElement | undefined
   /** 惰性获取编辑器 store（state 的唯一权威来源） */
   store(): EditorStore
+  /** 模板库注册表（文件 > 模板库的来源聚合，可注册远程来源） */
+  readonly templateLibrary: TemplateLibraryRegistry
   readonly zIndex: ZIndexService
 }
 
@@ -108,6 +111,7 @@ export function getEditorContext(): EditorContext {
     parsers: parserRegistry,
     plugins: new PluginManager(() => ctx),
     store: () => useEditorStore(),
+    templateLibrary: new TemplateLibraryRegistry(),
     get zIndex() {
       return ctx.store().zIndex
     },

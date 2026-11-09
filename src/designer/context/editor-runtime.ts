@@ -24,6 +24,7 @@ import {
 } from '@/designer/services/editor-resources'
 import { bindStageService } from '@/designer/services/stage-service'
 import { defineEditorStore } from '@/designer/stores/editor-store'
+import { TemplateLibraryRegistry } from '@/designer/template-library/registry'
 import { createBrowserOutput } from '@/runtime/browser-output'
 import { createRegistries } from '@/runtime/registries'
 
@@ -100,6 +101,7 @@ export function createEditorRuntime(
         }
         return store
       },
+      templateLibrary: new TemplateLibraryRegistry(),
       get zIndex() {
         return store.zIndex
       },
