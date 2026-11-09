@@ -12,6 +12,7 @@ import { trans } from '@/locales/runtime'
 
 import BindingPicker from '../binding/binding-picker.vue'
 import DesignerField from '../forms/designer-field.vue'
+import VariableTextField from '../variable-text/variable-text-field.vue'
 import FieldColor from './field-color.vue'
 import FieldTableMergeRules from './field-table-merge-rules.vue'
 import { useTableCells } from './use-table-cells'
@@ -287,10 +288,10 @@ function setSummaryText(index: number, text: string): void {
             :label="trans('designer.fieldTable.columnTitleLabel')"
             class="min-w-0 flex-1"
           >
-            <t-input
+            <variable-text-field
               v-model="column.title"
               :placeholder="trans('designer.fieldTable.columnTitlePlaceholder')"
-              @blur="commit"
+              @commit="commit"
             />
           </designer-field>
           <t-button
@@ -661,11 +662,11 @@ function setSummaryText(index: number, text: string): void {
             :key="colIndex"
             :label="column.title"
           >
-            <t-input
+            <variable-text-field
               v-model="row[colIndex]"
               :title="mergedCellTitle(rowIndex, colIndex)"
               @focus="selectCell(rowIndex, colIndex)"
-              @blur="commit"
+              @commit="commit"
             />
           </designer-field>
         </div>
@@ -708,7 +709,7 @@ function setSummaryText(index: number, text: string): void {
             v-for="(column, colIndex) in columns"
             :key="`cell-${rowIndex}-${colIndex}`"
           >
-            <t-input
+            <variable-text-field
               v-if="!coveredCells.has(`${rowIndex}:${colIndex}`)"
               v-model="row[colIndex]"
               class="field-table__sheet-cell"
@@ -723,7 +724,7 @@ function setSummaryText(index: number, text: string): void {
               :style="sheetCellStyle(rowIndex, colIndex)"
               :title="mergedCellTitle(rowIndex, colIndex)"
               @focus="selectCell(rowIndex, colIndex)"
-              @blur="commit"
+              @commit="commit"
             />
           </template>
           <t-button
@@ -785,14 +786,14 @@ function setSummaryText(index: number, text: string): void {
             stacked
             :label="trans('designer.fieldTable.summaryTextTitle')"
           >
-            <t-input
+            <variable-text-field
               :model-value="summary.columns[String(index)]?.text ?? ''"
               @update:model-value="
                 function (value: unknown) {
                   setSummaryText(index, String(value))
                 }
               "
-              @blur="commit"
+              @commit="commit"
             />
           </designer-field>
         </div>
@@ -958,11 +959,13 @@ function setSummaryText(index: number, text: string): void {
   font-size: 11px;
   text-align: center;
 }
-.field-table__sheet-cell.field-table__sheet-cell--active :deep(input) {
+.field-table__sheet-cell.field-table__sheet-cell--active
+  :deep(.variable-text__editor) {
   border-color: var(--td-brand-color);
 }
 /* 合并锚点：浅色底标识合并区域，配合悬浮提示说明跨度 */
-.field-table__sheet-cell.field-table__sheet-cell--merged :deep(input) {
+.field-table__sheet-cell.field-table__sheet-cell--merged
+  :deep(.variable-text__editor) {
   background-color: var(--td-brand-color-1);
 }
 .field-table__sheet-delete {

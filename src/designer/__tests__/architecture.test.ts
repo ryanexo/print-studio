@@ -9,6 +9,7 @@ import { createElement } from '@/core/document-model'
 import { installBuiltinCommands } from '../commands/builtins'
 import FieldTable from '../components/fields/field-table.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
+import VariableTextField from '../components/variable-text/variable-text-field.vue'
 import { getEditorContext } from '../context/editor-context'
 import { bindStoreEvents } from '../events/store-event-bindings'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
@@ -100,8 +101,10 @@ describe('editor architecture', () => {
     })
     disposers.push(() => wrapper.unmount())
 
-    await wrapper.find('input').setValue('Changed')
-    await wrapper.find('input').trigger('blur')
+    const titleField = wrapper.findComponent(VariableTextField)
+    titleField.vm.$emit('update:modelValue', 'Changed')
+    titleField.vm.$emit('commit')
+    await nextTick()
 
     expect(propsObject.columns[0].title).toBe('Original')
     const emitted = wrapper.emitted('update:propsObject')

@@ -13,6 +13,7 @@ import FieldTableStructure from '../components/fields/field-table-structure.vue'
 import FieldTable from '../components/fields/field-table.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
 import FormBlock from '../components/ui/form-block.vue'
+import VariableTextField from '../components/variable-text/variable-text-field.vue'
 import { getEditorContext } from '../context/editor-context'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
 
@@ -189,7 +190,7 @@ describe('table settings', () => {
     })
     wrappers.push(editor)
     const input = editor
-      .findAllComponents({ name: 'TInput' })
+      .findAllComponents(VariableTextField)
       .find((candidate) => {
         return candidate.props('modelValue') === 'Original'
       })
@@ -200,7 +201,7 @@ describe('table settings', () => {
     await nextTick()
     expect(propsObject.summary.columns['0'].text).toBe('Original')
     expect(editor.emitted('update:propsObject')).toBeUndefined()
-    input.vm.$emit('blur')
+    input.vm.$emit('commit')
     await nextTick()
     expect(editor.emitted('update:propsObject')?.[0][0]).toMatchObject({
       summary: { columns: { '0': { text: 'Changed' } } },
@@ -209,7 +210,7 @@ describe('table settings', () => {
       propsObject: { columns: [{ title: 'Other', width: 1 }], rows: [] },
     })
     expect(
-      editor.findAllComponents({ name: 'TInput' }).some((candidate) => {
+      editor.findAllComponents(VariableTextField).some((candidate) => {
         return candidate.props('modelValue') === 'Changed'
       }),
     ).toBe(false)

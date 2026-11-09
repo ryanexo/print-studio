@@ -242,15 +242,15 @@ function formatDate(value: unknown, pattern: string): string {
 /* 内嵌表达式 `{{ 路径 | 格式:参数 }}`                                  */
 /* ------------------------------------------------------------------ */
 
-const EXPRESSION_PATTERN = /\{\{\s*([^{}]+?)\s*\}\}/g
+export const EXPRESSION_PATTERN = /\{\{\s*([^{}]+?)\s*\}\}/g
 
-interface ParsedExpression {
+export interface ParsedExpression {
   args: string[]
   formatter?: string
   path: string
 }
 
-function parseExpression(raw: string): ParsedExpression {
+export function parseExpression(raw: string): ParsedExpression {
   const [pathPart, ...pipeParts] = raw.split('|')
   const parsed: ParsedExpression = { args: [], path: pathPart.trim() }
   if (pipeParts.length > 0) {

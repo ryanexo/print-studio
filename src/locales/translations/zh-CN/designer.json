@@ -1050,5 +1050,32 @@
     "fromPageTemplateName": "{pageName} 模板",
     "createdFromPageMessage": "已从当前页创建模板",
     "builtinRemoveDenied": "内置空白模板不可删除"
+  },
+  "variableText": {
+    "done": "完成",
+    "formatterLabel": "格式化",
+    "incompatibleFormatter": "当前格式不适用于该字段类型，请重新选择。",
+    "insertVariable": "插入变量",
+    "originalFormat": "原始值",
+    "pickerTitle": "插入变量",
+    "removeVariable": "移除变量",
+    "reselectFormatter": "请选择格式"
+  },
+  "formatters": {
+    "currency": "金额",
+    "date": "日期时间",
+    "digitsParam": "小数位数",
+    "lower": "英文小写",
+    "number": "精度",
+    "patternParam": "格式",
+    "symbolParam": "货币符号",
+    "thousand": "千分位",
+    "upper": "英文大写",
+    "datePatternDate": "日期 · 2026-11-07",
+    "datePatternDateTime": "日期时间 · 2026-11-07 14:30:00",
+    "datePatternShortDateTime": "日期时间 · 2026-11-07 14:30",
+    "datePatternShortTime": "时间 · 14:30",
+    "datePatternSlashDate": "日期 · 2026/11/07",
+    "datePatternTime": "时间 · 14:30:00"
   }
 }
