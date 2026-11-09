@@ -76,7 +76,7 @@ export function createBuiltinTemplateProvider(
     list() {
       return [
         {
-          category: 'basic',
+          category: trans('designer.templateLibrary.categoryBasic'),
           description: trans('designer.templateLibrary.welcomeDescription'),
           id: 'builtin.welcome',
           load: () => createWelcomeDocument(elements),
