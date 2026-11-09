@@ -1,15 +1,13 @@
 import { defineConfig, mergeConfig } from 'vite'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
+import { designerFramePlugin } from './build/designer-frame-plugin.ts'
 import { createSharedConfig } from './build/shared-config.ts'
 
 export default mergeConfig(
   createSharedConfig(true),
   defineConfig({
     base: './',
-    optimizeDeps: {
-      entries: ['index.html'],
-    },
     build: {
       chunkSizeWarningLimit: 800,
       outDir: 'dist/web',
@@ -28,7 +26,10 @@ export default mergeConfig(
         },
       },
     },
-    plugins: [vueDevTools({ launchEditor: 'webstorm' })],
+    optimizeDeps: {
+      entries: ['index.html'],
+    },
+    plugins: [designerFramePlugin(), vueDevTools({ launchEditor: 'webstorm' })],
     server: {
       host: true,
       port: 5188,

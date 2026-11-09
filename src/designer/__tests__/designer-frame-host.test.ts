@@ -1,0 +1,95 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import type { DesignerFrameBridge } from '@/designer/frame/host'
+import type { DesignerFrameProps } from '@/designer/frame/view'
+
+import { createDesignerFrame } from '@/designer/frame/host'
+
+vi.mock('virtual:print-studio-frame', () => {
+  return { default: { css: '', script: '' } }
+})
+
+afterEach(() => {
+  document.body.replaceChildren()
+  vi.restoreAllMocks()
+})
+
+function mountFrame(disposeView = vi.fn()) {
+  const props: DesignerFrameProps = {
+    onDispose: vi.fn(),
+    onError: vi.fn(),
+    onReady: vi.fn(),
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const append = container.append.bind(container)
+
+  vi.spyOn(container, 'append').mockImplementation((...nodes) => {
+    append(...nodes)
+    const owner = container.querySelector('iframe')?.contentDocument
+
+    if (!owner) {
+      throw new Error('Missing iframe document')
+    }
+
+    const write = owner.write.bind(owner)
+    vi.spyOn(owner, 'write').mockImplementation((...content) => {
+      write(...content)
+      const bridge = Reflect.get(
+        owner.defaultView ?? {},
+        '__PRINT_STUDIO_FRAME__',
+      ) as DesignerFrameBridge
+      bridge.start(() => disposeView)
+    })
+  })
+
+  const dispose = createDesignerFrame(container, props)
+  const frame = container.querySelector('iframe')
+  const view = frame?.contentWindow
+
+  if (!frame || !view) {
+    throw new Error('Missing designer iframe')
+  }
+
+  return { container, dispose, disposeView, props, view }
+}
+
+describe('designer iframe lifecycle', () => {
+  it('forwards errors through the supplied handler and removes listeners on disposal', () => {
+    const { container, dispose, disposeView, props, view } = mountFrame()
+    const error = new Error('frame failed')
+    const rejection = new Error('frame task failed')
+    view.dispatchEvent(new ErrorEvent('error', { error }))
+    view.dispatchEvent(
+      Object.assign(new Event('unhandledrejection'), { reason: rejection }),
+    )
+    expect(props.onError).toHaveBeenNthCalledWith(1, error)
+    expect(props.onError).toHaveBeenNthCalledWith(2, rejection)
+
+    dispose()
+    dispose()
+    expect(disposeView).toHaveBeenCalledOnce()
+    expect(container.children).toHaveLength(0)
+
+    view.dispatchEvent(new ErrorEvent('error', { error }))
+    view.dispatchEvent(
+      Object.assign(new Event('unhandledrejection'), { reason: rejection }),
+    )
+    expect(props.onError).toHaveBeenCalledTimes(2)
+  })
+
+  it('removes the iframe even when view cleanup fails', () => {
+    const error = new Error('cleanup failed')
+    const { container, dispose, disposeView } = mountFrame(
+      vi.fn(() => {
+        throw error
+      }),
+    )
+
+    expect(dispose).toThrow(error)
+    expect(container.children).toHaveLength(0)
+    expect(dispose).not.toThrow()
+    expect(disposeView).toHaveBeenCalledOnce()
+  })
+})

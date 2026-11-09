@@ -1,12 +1,10 @@
-import { createApp, h } from 'vue'
-
 import { createPrintStudio } from '@/studio'
 
 import type { MountedPrintDesigner, MountPrintDesignerOptions } from './types'
 
-import { getStudioContext } from './facade/bindings'
+import { getStudioContext, onStudioDispose } from './facade/bindings'
+import { createDesignerFrame } from './frame/host'
 import { createPresetDocument } from './presets'
-import PrintDesigner from './print-designer.vue'
 
 const containers = new WeakMap<HTMLElement, MountedPrintDesigner>()
 
@@ -31,10 +29,8 @@ export function mountPrintDesigner(
       createDocument:
         options.createDocument ?? (() => createPresetDocument(options.presets)),
     })
-  const mountNode = document.createElement('div')
-  mountNode.style.height = '100%'
   let isUnmounted = false
-  let isMounted = false
+  let disposeFrame: (() => void) | undefined
   let isReady = false
   let resolveReady: () => void
   let rejectReady: (error: unknown) => void
@@ -47,23 +43,9 @@ export function mountPrintDesigner(
       options.onError?.(event.error)
     }
   })
-  const app = createApp({
-    render() {
-      return h(PrintDesigner, {
-        'onDirty-change': options.onDirtyChange,
-        onDispose: unmount,
-        onError: failStartup,
-        onReady: finishStartup,
-        plugins: options.plugins,
-        presets: options.presets,
-        settings: options.settings,
-        studio,
-        ui: options.ui,
-        zIndex: options.zIndex,
-      })
-    },
-  })
   const designer: MountedPrintDesigner = { ready, studio, unmount }
+  const offDispose = onStudioDispose(studio, unmount)
+  const context = getStudioContext(studio)
 
   function finishStartup(): void {
     if (!isUnmounted) {
@@ -76,6 +58,7 @@ export function mountPrintDesigner(
     if (!isReady) {
       rejectReady(error)
     }
+    void studio.errors.capture(error, { source: 'designer.mount' })
   }
 
   function unmount(): void {
@@ -84,31 +67,34 @@ export function mountPrintDesigner(
     }
     isUnmounted = true
     offError()
+    offDispose()
     if (!isReady) {
       rejectReady(
         new DOMException('Designer unmounted before ready', 'AbortError'),
       )
     }
-    if (isMounted) {
-      app.unmount()
-    }
-    mountNode.remove()
+    disposeFrame?.()
     containers.delete(container)
     if (!options.studio) {
       studio.dispose()
     }
   }
 
-  app.config.errorHandler = (error) => {
-    failStartup(error)
-    void studio.errors.capture(error, { source: 'designer.mount' })
-  }
   void ready.catch(() => {})
   containers.set(container, designer)
-  container.append(mountNode)
   try {
-    app.mount(mountNode)
-    isMounted = true
+    disposeFrame = createDesignerFrame(container, {
+      context,
+      'onDirty-change': options.onDirtyChange,
+      onDispose: unmount,
+      onError: failStartup,
+      onReady: finishStartup,
+      plugins: options.plugins,
+      presets: options.presets,
+      settings: options.settings,
+      ui: options.ui,
+      zIndex: options.zIndex,
+    })
     return designer
   } catch (error) {
     unmount()

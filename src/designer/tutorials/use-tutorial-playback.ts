@@ -26,8 +26,6 @@ export function useTutorialPlayback(
   const tutorial = ctx.store().tutorial
   const target = ref<HTMLElement>()
   const rectangle = ref({ height: 0, left: 0, top: 0, width: 0 })
-  /** 设计器根容器尺寸：教程浮层限制在该范围内（lib 模式可嵌入非全屏容器） */
-  const container = ref({ height: 0, width: 0 })
   let controller = new AbortController()
   let playGeneration = 0
   let attachedWindow: undefined | Window
@@ -83,16 +81,10 @@ export function useTutorialPlayback(
       element.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }
 
-    // 坐标换算为相对设计器根容器，浮层以容器为定位参照而非视口
-    const origin = root.getBoundingClientRect()
-    const nextContainer = { height: origin.height, width: origin.width }
-    if (JSON.stringify(nextContainer) !== JSON.stringify(container.value)) {
-      container.value = nextContainer
-    }
     const nextRectangle = {
       height: bounds.height,
-      left: bounds.left - origin.left,
-      top: bounds.top - origin.top,
+      left: bounds.left,
+      top: bounds.top,
       width: bounds.width,
     }
     if (JSON.stringify(nextRectangle) !== JSON.stringify(rectangle.value)) {
@@ -371,7 +363,6 @@ export function useTutorialPlayback(
   })
 
   return {
-    container,
     demonstrate,
     drawingStyle,
     ringStyle,

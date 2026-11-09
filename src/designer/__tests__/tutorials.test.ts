@@ -97,9 +97,8 @@ describe('task tutorials', () => {
     try {
       await vi.advanceTimersByTimeAsync(20)
       expect(playback?.target.value).toBe(button)
-      expect(playback?.ringStyle.value.left).toBe('80px')
-      expect(playback?.ringStyle.value.top).toBe('50px')
-      expect(playback?.container.value).toEqual({ height: 600, width: 800 })
+      expect(playback?.ringStyle.value.left).toBe('120px')
+      expect(playback?.ringStyle.value.top).toBe('80px')
 
       bounds.mockReturnValue(new DOMRect())
       await vi.advanceTimersByTimeAsync(20)
