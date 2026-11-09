@@ -47,12 +47,12 @@
 - 元素差异通过定义及能力钩子表达，禁止添加 `if (type === 'xxx')` 分支。
 - 新解析器实现 `DocumentParser` 接口，并通过 `parserRegistry.register(...)` 注册。国际化统一复用 `src/locales/runtime.ts` 的全局 vue-i18n 实例；该依赖不要求挂载 Vue 应用。
 - 解析器只依赖核心契约与渲染能力，不依赖设计器或 Vue 组件。
-- 注册机制、能力说明和使用示例见 [README.md](../README.md)「架构：一切由注册表驱动」与「扩展架构」章节。
+- 注册机制、能力说明和使用示例见 [README.md](../README.md)「项目架构」章节与官方文档「插件与自定义元素」章节。
 
 ## 异常展示策略
 
 - 新增异常类型采用「新异常类 + 新展示规则」，不修改错误处理内核。
-- 异常类定义在 `core/errors.ts`，由 designer 注册展示策略。
+- 领域异常类定义在 `core/errors.ts`，`SilentException` 定义在 `components/error-fallback/exceptions/`；由 designer 注册展示策略。
 - 展示规则通过 `errorHandlingPlugin`（`designer/plugins/error-handling.ts`）统一生效。
 - 新增命令沿用 `command:error` 自动汇入机制；独立异步任务显式调用 `ctx.errors.capture(...)`。
 - 分类、预期分支及 `SilentException` 的使用遵循 [architecture.md](architecture.md)「异常处理」。
