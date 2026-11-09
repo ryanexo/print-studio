@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import type { GuideStep } from 'tdesign-vue-next'
+import type { PopupInstanceFunctions, PopupProps } from 'tdesign-vue-next'
 
-import { computed, h, ref } from 'vue'
+import { useElementBounding, useWindowSize } from '@vueuse/core'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { MENU_KEEP_OPEN_CLASS } from '@/designer/commands/menu-interaction'
@@ -17,49 +18,97 @@ const ctx = useEditorContext()
 const store = ctx.store()
 const tutorial = store.tutorial
 const host = ref<HTMLElement>()
+const popup = ref<PopupInstanceFunctions>()
+const transport = ref<HTMLElement>()
+const transportBounds = useElementBounding(transport)
+const viewport = useWindowSize()
 const playback = useTutorialPlayback(
   ctx,
   () => host.value?.closest<HTMLElement>('[data-designer-shell]') ?? undefined,
 )
-const steps = computed<GuideStep[]>(() => {
-  const target = playback.target.value
-
-  if (!target) {
-    return []
+const popupOptions = computed(() => {
+  const padding = {
+    bottom: transport.value
+      ? viewport.height.value - transportBounds.top.value + 12
+      : 12,
+    left: 12,
+    right: 12,
+    top: 12,
   }
-
-  return tutorial.operations.map((step) => {
+  return {
+    modifiers: [
+      { name: 'flip', options: { padding } },
+      {
+        name: 'preventOverflow',
+        options: { altAxis: true, padding, tether: false },
+      },
+    ],
+    strategy: 'fixed',
+  }
+})
+const stepOptions = computed(() => {
+  return tutorial.operations.map((step, index) => {
     return {
-      body: () =>
-        h('div', { class: 'tutorial-guide__body' }, [h('p', step.body)]),
-      element: () => target,
-      mode: 'popup',
-      placement: 'bottom-right',
-      popupProps: { overlayInnerClassName: 'tutorial-guide__popup' },
-      showOverlay: false,
-      stepOverlayClass: MENU_KEEP_OPEN_CLASS,
-      title: step.title,
+      label: trans('designer.tutorialPlayback.stepOption', {
+        description: step.body,
+        number: index + 1,
+        title: step.title,
+      }),
+      value: index,
     }
   })
 })
+const speedOptions = computed(() => {
+  return [
+    { label: trans('designer.tutorialPlayback.slow'), value: 2400 },
+    { label: trans('designer.tutorialPlayback.normal'), value: 1200 },
+    { label: trans('designer.tutorialPlayback.fast'), value: 200 },
+  ]
+})
+const selectPopupProps: PopupProps = {
+  attach: '.tutorial-guide__transport',
+  zIndex: 20004,
+}
+const stepPopupProps: PopupProps = {
+  ...selectPopupProps,
+  overlayInnerClassName: 'tutorial-guide__step-options',
+  overlayInnerStyle: {
+    maxWidth: 'calc(100vw - 48px)',
+    width: '360px',
+  },
+}
 
 function dispatch(id: string, ...args: unknown[]): void {
   void ctx.commands.dispatch(id, ...args)
-}
-
-function advance(current: number): void {
-  if (current > tutorial.current) {
-    void playback.demonstrate()
-  }
 }
 
 function exit(): void {
   dispatch('tutorial.exit')
 }
 
-function changeSpeed(event: Event): void {
-  tutorial.setInterval(Number((event.target as HTMLSelectElement).value))
+function changeSpeed(value: unknown): void {
+  if (typeof value === 'number') {
+    tutorial.setInterval(value)
+  }
 }
+
+function changeStep(value: unknown): void {
+  if (typeof value === 'number') {
+    void playback.seek(value)
+  }
+}
+
+watch(
+  [playback.ringStyle, popupOptions, () => playback.target.value],
+  async () => {
+    await nextTick()
+    void popup.value?.getPopper?.()?.setOptions({
+      modifiers: popupOptions.value.modifiers,
+    })
+    popup.value?.update?.()
+  },
+  { flush: 'post' },
+)
 </script>
 
 <template>
@@ -99,33 +148,75 @@ function changeSpeed(event: Event): void {
         </button>
       </div>
     </base-dialog>
-    <t-guide
-      v-if="tutorial.phase === 'running' && playback.target.value"
+    <t-popup
+      v-if="
+        tutorial.phase === 'running' &&
+        tutorial.transition !== 'seeking' &&
+        playback.target.value
+      "
       :key="tutorial.current"
-      :current="tutorial.current"
-      :steps="steps"
-      :hide-prev="true"
-      :next-button-props="{
-        content: trans('designer.tutorialPlayback.demonstrate'),
-        disabled: tutorial.executing,
-        size: 'medium',
-      }"
-      :finish-button-props="{
-        content: trans('designer.tutorialPlayback.demonstrate'),
-        disabled: tutorial.executing,
-        size: 'medium',
-      }"
-      :skip-button-props="{
-        content: trans('designer.tutorial.exit'),
-        size: 'medium',
-      }"
-      :z-index="20001"
-      @change="advance"
-      @finish="playback.demonstrate()"
-      @skip="exit"
-    />
+      ref="popup"
+      :visible="true"
+      trigger-element=".tutorial-guide__focus"
+      placement="bottom-left"
+      :overlay-class-name="['tutorial-guide__popup', MENU_KEEP_OPEN_CLASS]"
+      :popper-options="popupOptions"
+      :z-index="20003"
+    >
+      <template #content>
+        <div
+          class="tutorial-guide__content"
+          @keydown.stop
+          @keypress.stop
+          @keyup.stop
+        >
+          <strong>{{ tutorial.operation?.title }}</strong>
+          <p>{{ tutorial.operation?.body }}</p>
+          <div class="tutorial-guide__actions">
+            <t-button variant="text" @click="exit">
+              {{ trans('designer.tutorial.exit') }}
+            </t-button>
+            <t-button
+              variant="outline"
+              :aria-pressed="tutorial.playing"
+              :loading="tutorial.transition === 'stopping'"
+              :disabled="tutorial.transition !== 'idle'"
+              @click="playback.togglePlaying()"
+            >
+              {{
+                trans(
+                  tutorial.playing
+                    ? 'designer.tutorialPlayback.pause'
+                    : 'designer.tutorialPlayback.play',
+                )
+              }}
+            </t-button>
+            <t-button
+              variant="outline"
+              :disabled="
+                tutorial.current === 0 || tutorial.transition !== 'idle'
+              "
+              @click="playback.previous()"
+            >
+              {{ trans('designer.tutorialPlayback.previous') }}
+            </t-button>
+            <t-button
+              :loading="tutorial.executing || tutorial.transition !== 'idle'"
+              @click="playback.demonstrate()"
+            >
+              {{ trans('designer.tutorialPlayback.demonstrate') }}
+            </t-button>
+          </div>
+        </div>
+      </template>
+    </t-popup>
     <teleport to="body">
       <template v-if="tutorial.phase === 'running'">
+        <div
+          class="tutorial-guide__shield"
+          :class="MENU_KEEP_OPEN_CLASS"
+          aria-hidden="true"
+        ></div>
         <div
           v-if="playback.target.value"
           :key="tutorial.current"
@@ -143,7 +234,7 @@ function changeSpeed(event: Event): void {
           <span class="tutorial-guide__gesture">
             {{
               trans(
-                `designer.tutorialPlayback.gesture.${tutorial.operation?.action}`,
+                `designer.tutorialPlayback.${tutorial.operation?.action}Gesture`,
               )
             }}
           </span>
@@ -170,10 +261,15 @@ function changeSpeed(event: Event): void {
           </svg>
         </div>
         <div
+          ref="transport"
           class="tutorial-guide__transport"
           :class="MENU_KEEP_OPEN_CLASS"
           role="region"
+          :aria-busy="tutorial.executing || tutorial.transition !== 'idle'"
           :aria-label="trans('designer.tutorialPlayback.transportLabel')"
+          @keydown.stop
+          @keypress.stop
+          @keyup.stop
         >
           <strong>
             {{
@@ -190,7 +286,25 @@ function changeSpeed(event: Event): void {
               })
             }}
           </span>
-          <button @click="playback.togglePlaying()">
+          <t-loading :loading="tutorial.transition === 'seeking'" size="small">
+            <t-select
+              class="tutorial-guide__step-select"
+              :value="tutorial.current"
+              :options="stepOptions"
+              :popup-props="stepPopupProps"
+              :disabled="tutorial.transition === 'seeking'"
+              :aria-label="trans('designer.tutorialPlayback.jumpToStep')"
+              @focus="playback.pause()"
+              @change="changeStep"
+            />
+          </t-loading>
+          <t-button
+            variant="outline"
+            :aria-pressed="tutorial.playing"
+            :loading="tutorial.transition === 'stopping'"
+            :disabled="tutorial.transition === 'seeking'"
+            @click="playback.togglePlaying()"
+          >
             {{
               trans(
                 tutorial.playing
@@ -198,28 +312,29 @@ function changeSpeed(event: Event): void {
                   : 'designer.tutorialPlayback.play',
               )
             }}
-          </button>
-          <button
-            :disabled="tutorial.executing"
+          </t-button>
+          <t-button
+            variant="outline"
+            :disabled="tutorial.current === 0 || tutorial.transition !== 'idle'"
+            @click="playback.previous()"
+          >
+            {{ trans('designer.tutorialPlayback.previous') }}
+          </t-button>
+          <t-button
+            variant="outline"
+            :loading="tutorial.executing || tutorial.transition !== 'idle'"
             @click="playback.demonstrate()"
           >
             {{ trans('designer.tutorialPlayback.demonstrate') }}
-          </button>
-          <select
+          </t-button>
+          <t-select
+            class="tutorial-guide__speed-select"
             :value="tutorial.interval"
+            :options="speedOptions"
+            :popup-props="selectPopupProps"
             :aria-label="trans('designer.tutorialPlayback.speed')"
             @change="changeSpeed"
-          >
-            <option :value="2400">
-              {{ trans('designer.tutorialPlayback.slow') }}
-            </option>
-            <option :value="1200">
-              {{ trans('designer.tutorialPlayback.normal') }}
-            </option>
-            <option :value="200">
-              {{ trans('designer.tutorialPlayback.fast') }}
-            </option>
-          </select>
+          />
           <button @click="exit">{{ trans('designer.tutorial.exit') }}</button>
         </div>
       </template>
@@ -240,21 +355,20 @@ function changeSpeed(event: Event): void {
 </template>
 
 <style>
-body:has(.tutorial-guide__transport) .t-guide__reference,
-body:has(.tutorial-guide__transport) .t-guide__highlight,
-body:has(.tutorial-guide__transport) .t-guide__overlay {
-  pointer-events: none;
-}
-
-body:has(.tutorial-guide__transport) .t-guide__highlight {
-  display: none;
-}
-
 .tutorial-guide__popup {
   --td-font-title-small: 13px / 22px var(--td-font-family);
   --td-font-body-small: 13px / 20px var(--td-font-family);
   --td-font-body-medium: 13px / 20px var(--td-font-family);
   --td-comp-size-m: 32px;
+}
+
+.tutorial-guide__step-options .t-select-option {
+  height: auto;
+  min-height: var(--td-comp-size-m);
+}
+.tutorial-guide__step-options .t-select-option > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .tutorial-guide__intro {
@@ -282,9 +396,29 @@ body:has(.tutorial-guide__transport) .t-guide__highlight {
 .tutorial-guide__course small {
   color: var(--color-ink-dim);
 }
-.tutorial-guide__body {
-  max-width: 440px;
+.tutorial-guide__content {
+  width: 440px;
+  max-width: calc(100vw - 48px);
+  padding: 12px;
+  font-size: 13px;
   line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.tutorial-guide__content p {
+  margin: 8px 0 16px;
+}
+.tutorial-guide__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.tutorial-guide__shield {
+  position: fixed;
+  inset: 0;
+  z-index: 19999;
+  touch-action: none;
 }
 .tutorial-guide__focus {
   position: fixed;
@@ -348,19 +482,31 @@ body:has(.tutorial-guide__transport) .t-guide__highlight {
   left: 50%;
   transform: translateX(-50%);
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 12px;
+  width: max-content;
   max-width: calc(100vw - 32px);
   padding: 10px 16px;
   border: 1px solid var(--color-edge);
-  border-radius: 10px;
+  border-radius: 8px;
   box-shadow: 0 4px 24px #0003;
   background: var(--color-panel);
   color: var(--color-ink);
   font-size: 12px;
 }
-.tutorial-guide__transport button,
-.tutorial-guide__transport select {
+.tutorial-guide__transport .tutorial-guide__step-select {
+  width: 220px;
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.tutorial-guide__transport .tutorial-guide__speed-select {
+  width: 100px;
+  flex-shrink: 0;
+}
+.tutorial-guide__transport button {
   flex-shrink: 0;
   padding: 6px 10px;
   border: 1px solid var(--color-edge);

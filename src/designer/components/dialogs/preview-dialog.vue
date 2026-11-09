@@ -132,6 +132,7 @@ watch(
 
 <template>
   <base-dialog
+    :key="store.ui.restoreRevision"
     :visible="store.ui.activeDialog.name === 'preview'"
     :title="trans('designer.previewDialog.dialogTitle')"
     width="94vw"

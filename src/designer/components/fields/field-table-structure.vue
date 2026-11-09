@@ -13,6 +13,7 @@ import {
 import { buildSampleInput } from '@/core/data-source'
 import FormBlock from '@/designer/components/ui/form-block.vue'
 import Icon from '@/designer/components/ui/icon.vue'
+import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import {
   buildTableLayout,
@@ -233,6 +234,10 @@ function selectColumn(index: number): void {
   selectedColumn.value = index
   clearHeaderSelection()
 }
+
+useRestoredUiState('column', (column) => {
+  selectedColumn.value = column ?? 0
+})
 </script>
 
 <template>

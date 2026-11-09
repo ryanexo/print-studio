@@ -201,28 +201,24 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
     await expect(page.locator('.t-dialog__mask')).toHaveCount(0)
     await frame.locator('.tutorial-guide__course').first().click()
     await expect(frame.locator('.tutorial-guide__transport')).toBeVisible()
-    await expect(frame.locator('.t-guide__popup')).toBeVisible()
     const tutorialPopup = frame.locator('.tutorial-guide__popup')
-    await expect(tutorialPopup.locator('.t-guide__title')).toHaveCSS(
-      'font-size',
-      '13px',
-    )
-    await expect(tutorialPopup.locator('.tutorial-guide__body')).toHaveCSS(
-      'font-size',
-      '13px',
-    )
-    await expect(tutorialPopup.locator('.t-guide__next')).toHaveCSS(
-      'font-size',
-      '13px',
-    )
-    await expect(tutorialPopup.locator('.t-guide__next')).toHaveCSS(
-      'height',
-      '32px',
-    )
-    await expect(tutorialPopup.locator('.t-guide__skip')).toHaveCSS(
-      'height',
-      '32px',
-    )
+    await expect(tutorialPopup).toBeVisible()
+    await tutorialPopup.locator('button[aria-pressed]').click()
+    await expect(
+      tutorialPopup.locator('.tutorial-guide__content > strong'),
+    ).toHaveCSS('font-size', '13px')
+    await expect(
+      tutorialPopup.locator('.tutorial-guide__content > p'),
+    ).toHaveCSS('font-size', '13px')
+    const next = tutorialPopup.getByRole('button', {
+      exact: true,
+      name: '知道了，下一步',
+    })
+    await expect(next).toHaveCSS('font-size', '13px')
+    await expect(next).toHaveCSS('height', '32px')
+    await expect(
+      tutorialPopup.getByRole('button', { name: '退出教程' }),
+    ).toHaveCSS('height', '32px')
     await page.screenshot({
       animations: 'disabled',
       fullPage: true,

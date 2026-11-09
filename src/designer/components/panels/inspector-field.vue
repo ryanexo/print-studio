@@ -14,6 +14,7 @@ import {
   usesVariableText,
   writePropsPatch,
 } from '@/core/inspector'
+import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -37,6 +38,7 @@ const inspectorFormProps = { labelWidth: 0 }
 const ctx = useEditorContext()
 const store = ctx.store()
 const pickerOpen = ref(false)
+const restoredBindingPath = ref<string>()
 const textInput = shallowRef<HTMLInputElement | HTMLTextAreaElement>()
 const textSelection = ref<InspectorTextSelection>()
 const changeNotice = ref('')
@@ -207,6 +209,15 @@ function commit(): void {
   emit('commit')
 }
 
+useRestoredUiState('binding', (state) => {
+  const matches =
+    state?.nodeId === props.node.id &&
+    state.field === props.field.key &&
+    store.ui.activeDialog.name === 'element'
+  restoredBindingPath.value = matches ? state.path : undefined
+  pickerOpen.value = matches
+})
+
 watch(
   () => {
     return { field: props.field, id: props.node.id, props: props.node.props }
@@ -332,7 +343,7 @@ watch(
     v-if="pickerOpen && binding"
     :sources="store.dataSource.list"
     :mode="binding.mode ?? 'field'"
-    :initial-path="currentBindingPath"
+    :initial-path="restoredBindingPath ?? currentBindingPath"
     :title="
       trans('designer.inspectorField.bindingPickerTitle', {
         fieldLabel: field.label,

@@ -57,6 +57,192 @@ function createStore(options: Parameters<typeof defineEditorStore>[0] = {}) {
 }
 
 describe('task tutorials', () => {
+  it('seeks using the selected restoration without demonstrating preceding operations', async () => {
+    const ctx = createEditorRuntime()
+    const root = document.createElement('div')
+    const restore = vi.fn(() => {
+      ctx.store().document.rename('Restored directly')
+    })
+    const preceding = vi.fn()
+    ctx.commands.register({
+      id: 'test.preceding',
+      run: preceding,
+      title: 'Preceding operation',
+    })
+    const operations = buildTutorialOperations(builtinTutorials[0]).slice(0, 3)
+    operations[0] = {
+      ...operations[0],
+      action: 'command',
+      command: 'test.preceding',
+    }
+    operations[2] = { ...operations[2], restore }
+    let playback: ReturnType<typeof useTutorialPlayback> | undefined
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          playback = useTutorialPlayback(ctx, () => root)
+          return () => null
+        },
+      }),
+    )
+    const store = ctx.store()
+    const original = store.document.getDocument()
+    try {
+      store.tutorial.open()
+      store.tutorial.start('delivery', operations)
+      await playback?.seek(2)
+      expect(preceding).not.toHaveBeenCalled()
+      expect(restore).toHaveBeenCalledOnce()
+      expect(store.document.data.name).toBe('Restored directly')
+      expect(store.tutorial.current).toBe(2)
+      expect(store.tutorial.playing).toBe(false)
+      expect(store.tutorial.executing).toBe(false)
+      expect(store.tutorial.transition).toBe('idle')
+      store.tutorial.finish(false)
+      expect(store.document.getDocument()).toEqual(original)
+    } finally {
+      wrapper.unmount()
+      ctx.dispose?.()
+    }
+  })
+
+  it.each(['pause', 'seek'])(
+    'waits for an in-flight command before completing %s and prevents stale playback',
+    async (action) => {
+      const ctx = createEditorRuntime()
+      const root = document.createElement('div')
+      root.innerHTML = '<button></button>'
+      document.body.append(root)
+      const button = root.querySelector('button')
+      if (!button) {
+        throw new Error('Missing tutorial target')
+      }
+      button.scrollIntoView = vi.fn()
+      const visible = vi
+        .spyOn(button, 'getClientRects')
+        .mockReturnValue([new DOMRect(0, 0, 20, 20)] as unknown as DOMRectList)
+      const bounds = vi
+        .spyOn(button, 'getBoundingClientRect')
+        .mockReturnValue(new DOMRect(0, 0, 20, 20))
+      let completeCommand: () => void = () => {
+        throw new Error('Command has not started')
+      }
+      const commandCompletion = new Promise<void>((resolve) => {
+        completeCommand = resolve
+      })
+      const command = vi.fn(async () => {
+        if (command.mock.calls.length === 1) {
+          await commandCompletion
+          ctx.store().document.rename('Old command completed')
+        }
+      })
+      ctx.commands.register({
+        id: 'test.pendingTutorialCommand',
+        run: command,
+        title: 'Pending tutorial command',
+      })
+      const operations = buildTutorialOperations(builtinTutorials[0])
+        .slice(0, 3)
+        .map((operation, index) => {
+          return {
+            ...operation,
+            action: index === 0 ? ('command' as const) : ('inspect' as const),
+            command: index === 0 ? 'test.pendingTutorialCommand' : undefined,
+            restore: undefined,
+            target: { selector: 'button' },
+          }
+        })
+      const tutorial = ctx.store().tutorial
+      let playback: ReturnType<typeof useTutorialPlayback> | undefined
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            playback = useTutorialPlayback(ctx, () => root)
+            return () => null
+          },
+        }),
+      )
+      const capture = vi.spyOn(ctx.errors, 'capture')
+      try {
+        tutorial.open()
+        tutorial.setInterval(200)
+        tutorial.start('delivery', operations)
+        await vi.advanceTimersByTimeAsync(600)
+        expect(command).toHaveBeenCalledOnce()
+        expect(tutorial.executing).toBe(true)
+        const seek = vi.spyOn(tutorial, 'seek')
+        const pending =
+          action === 'seek' ? playback?.seek(2) : playback?.pause()
+        expect(tutorial.playing).toBe(false)
+        expect(tutorial.transition).toBe(
+          action === 'seek' ? 'seeking' : 'stopping',
+        )
+        expect(tutorial.executing).toBe(true)
+        expect(seek).not.toHaveBeenCalled()
+        playback?.togglePlaying()
+        if (action === 'seek') {
+          await playback?.seek(1)
+        }
+        expect(tutorial.playing).toBe(false)
+        expect(tutorial.current).toBe(0)
+
+        completeCommand()
+        await vi.advanceTimersByTimeAsync(1500)
+        await pending
+        expect(tutorial.transition).toBe('idle')
+        expect(tutorial.executing).toBe(false)
+        expect(tutorial.current).toBe(action === 'seek' ? 2 : 1)
+        if (action === 'seek') {
+          expect(seek).toHaveBeenCalledOnce()
+          expect(ctx.store().document.data.name).not.toBe(
+            'Old command completed',
+          )
+          expect(command).toHaveBeenCalledTimes(2)
+        }
+        await vi.advanceTimersByTimeAsync(2000)
+        expect(tutorial.current).toBe(action === 'seek' ? 2 : 1)
+        expect(capture).not.toHaveBeenCalled()
+      } finally {
+        wrapper.unmount()
+        visible.mockRestore()
+        bounds.mockRestore()
+        root.remove()
+        ctx.dispose?.()
+      }
+    },
+  )
+
+  it('starts detailed tutorials automatically and seeks within the original temporary session', () => {
+    const store = createStore()
+    const original = store.document.getDocument()
+    const originalHistory = store.history.canUndo
+    const operations = buildTutorialOperations(builtinTutorials[0])
+    store.tutorial.open()
+    store.tutorial.start('delivery', operations)
+    expect(store.tutorial.playing).toBe(true)
+
+    store.element.add('text', { id: 'previous-tutorial-element' })
+    store.tutorial.seek(30)
+    expect(store.tutorial.current).toBe(30)
+    expect(store.tutorial.playing).toBe(false)
+    expect(store.element.find('previous-tutorial-element')).toBeNull()
+
+    for (const index of [-1, operations.length, 1.5, Number.NaN]) {
+      store.tutorial.seek(index)
+      expect(store.tutorial.current).toBe(30)
+    }
+    store.tutorial.setExecuting(true)
+    store.tutorial.seek(0)
+    expect(store.tutorial.current).toBe(30)
+    store.tutorial.setExecuting(false)
+    store.tutorial.seek(0)
+    expect(store.tutorial.current).toBe(0)
+
+    store.tutorial.finish(false)
+    expect(store.document.getDocument()).toEqual(original)
+    expect(store.history.canUndo).toBe(originalHistory)
+  })
+
   it.each(builtinTutorials)(
     'fills every text operation using the real variable editor ($id)',
     async (course) => {
@@ -135,7 +321,7 @@ describe('task tutorials', () => {
     },
   )
 
-  it('observes manual rich text input as expressions, not rendered chip labels', async () => {
+  it('does not advance from manual input even when rich text matches the demonstration', async () => {
     const ctx = createEditorRuntime()
     const root = document.createElement('div')
     document.body.append(root)
@@ -191,7 +377,7 @@ describe('task tutorials', () => {
       await wrapper.setProps({ modelValue: operations[0].value })
       await editor.trigger('input')
       await vi.advanceTimersByTimeAsync(400)
-      expect(ctx.store().tutorial.current).toBe(1)
+      expect(ctx.store().tutorial.current).toBe(0)
     } finally {
       playback.unmount()
       wrapper.unmount()
@@ -347,7 +533,7 @@ describe('task tutorials', () => {
     store.tutorial.finish(false)
   })
 
-  it('discards elements outside the script when a step ends', () => {
+  it('advances the script without changing the document outside the demonstrated operation', () => {
     const store = createStore()
     const operations = buildTutorialOperations(builtinTutorials[0])
     store.tutorial.open()
@@ -365,7 +551,7 @@ describe('task tutorials', () => {
     const ids = store.document
       .getDocument()
       .pages[0].elements.map((node) => node.id)
-    expect(ids).toEqual([kept?.id])
+    expect(ids).toEqual([stray?.id, kept?.id])
     store.tutorial.finish(false)
   })
 

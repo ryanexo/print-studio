@@ -10,12 +10,13 @@ import type {
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useZIndex } from '@/composables/use-z-index'
 import { shouldKeepMenuOpen } from '@/designer/commands/menu-interaction'
+import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../ui/icon.vue'
 
-defineProps<{
+const props = defineProps<{
   menus: { icon?: string; items: ContextMenuItem[]; label: string }[]
 }>()
 
@@ -97,6 +98,14 @@ function onGlobalClick(event: MouseEvent): void {
 
   closeMenu()
 }
+
+useRestoredUiState('menu', (label) => {
+  const index = props.menus.findIndex((menu) => menu.label === label)
+  openIndex.value = index < 0 ? null : index
+  if (index >= 0) {
+    syncMenuStyle(index)
+  }
+})
 
 useKeyboardShortcuts([{ run: closeMenu, shortcut: 'Escape' }], {
   enabled: () => openIndex.value !== null && isTop.value,
