@@ -13,7 +13,7 @@
 | 菜单、快捷键、组合命令 | `DesignerPlugin.setup(ctx)` 注册命令 |
 | 新元素或替换已有类型 | 工作区创建时传入 `elements` |
 | 替换 HTML / PDF 解析器或添加格式 | 创建时传入 `parsers`，或操作目标上下文的注册表 |
-| 业务错误展示 | `studio.errors.addRule`，见[错误指南](./errors) |
+| 业务错误展示 | `studio.errors.addRule`，见[错误与告警](./errors) |
 
 ## 创建扩展文件
 
@@ -68,7 +68,7 @@ import { brandBlock } from './customization'
 const renderer = createPrintRenderer({ elements: [brandBlock] })
 ```
 
-自定义元素必须在加载包含该类型的文档前注册。反序列化可能跳过未注册类型，详见[纯输出指南](./renderer)。如果自定义元素带 Vue 预览组件，纯输出侧使用不含组件的定义。
+自定义元素必须在加载包含该类型的文档前注册。反序列化可能跳过未注册类型，详见[纯输出渲染](./renderer)。如果自定义元素带 Vue 预览组件，纯输出侧使用不含组件的定义。
 
 ## 自定义解析器的边界
 

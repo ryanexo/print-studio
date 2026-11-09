@@ -35,19 +35,19 @@ import type { DesignStudio, PrintStudioOptions } from 'print-studio'
 
 `PrintDocument`、`DocumentStorage`、`PrintStudioOptions` 可从根入口导入；`ElementDefinition` 从 `print-studio/core` 导入，`DocumentParser` 从根入口导入。
 
-`PrintFont` 从根入口导入，包含必填的 `family/url` 和可选的 `style/weight` 字符串。`rendering.fonts` 为输出提供字体源，不会自动修改元素的 `fontFamily`，也不替代设计器画布的字体 CSS。字体配置与加载规则见[输出字体](./runtime#输出字体与资源准备)。
+`PrintFont` 从根入口导入，包含必填的 `family/url` 和可选的 `style/weight` 字符串。`rendering.fonts` 为输出提供字体源，不会自动修改元素的 `fontFamily`，也不替代设计器画布的字体 CSS。字体配置与加载规则见[字体与资源准备](./integration-export#字体与资源准备)。
 
 初始文档按 `initialDocument` → 配置的 `storage` 草稿 → `createDocument()` 顺序选择。草稿缺失或读取失败时回退到文档工厂，恢复失败会汇入错误运行时。`initialDocument` 优先时不会读取草稿。
 
 `createDocument` 应每次返回新的有效文档，并包含至少一个页面。当前 `document.create()` 会清空工厂返回值中首个页面的元素并重置该页名称；需要完整恢复预制模板时使用 `document.load()`，不要将工厂当成加载模板的替代品。
 
-`storage` 是本地草稿策略，`onSave` 是显式业务保存，两者分别配置。`storage: false` 不会禁用 `onSave`；导出 JSON 不会清除 `dirty`。完整示例见[文档与业务数据](./document)。
+`storage` 是本地草稿策略，`onSave` 是显式业务保存，两者分别配置。`storage: false` 不会禁用 `onSave`；导出 JSON 不会清除 `dirty`。完整示例见[文档操作](./document)。
 
 ## 返回值
 
 返回的 `studio` 可立即编辑文档和生成输出，无需挂载 `PrintDesigner`。完整业务方法见[工作区 API](./api)。
 
-工厂只创建工作区；需要界面时将同一个实例传给 `PrintDesigner`，非 Vue 宿主则使用 `mountPrintDesigner(container, { studio })`，见[命令式挂载](./designer#命令式挂载)：
+工厂只创建工作区；需要界面时将同一个实例传给 `PrintDesigner`，非 Vue 宿主则使用 `mountPrintDesigner(container, { studio })`，见 [mountPrintDesigner()](./mount-print-designer)：
 
 ```vue
 <PrintDesigner :studio="studio" />

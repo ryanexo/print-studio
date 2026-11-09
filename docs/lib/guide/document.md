@@ -1,4 +1,32 @@
-# 文档与业务数据
+# 文档操作
+
+打印文档（`PrintDocument`）是保存页面、元素、数据源与循环配置的 JSON 模型。本页覆盖文档的创建、保存、加载与恢复；数据源与绑定见[数据源与数据绑定](./data-binding)，初始化选项见[初始化工作区](./integration-studio)。
+
+以下片段默认已获得 `studio`（`createPrintStudio({ storage: false })` 或 `usePrintStudio({ storage: false })`）。
+
+## Demo：代码创建一份文档
+
+不打开设计器也可以用代码搭建文档并输出。以下示例完成「改名 → 建页 → 添加文本 → 注入数据输出 → 导出 JSON」：
+
+<<< ../examples/code-first.ts
+
+在浏览器中调用 `createNoticeHtml()`，返回的 `html` 包含注入的客户名，`warnings` 提供输出告警，`json` 是可再次加载的模板。逐段理解：
+
+1. `document.rename` 设置文档名，`page.active` 取当前页（没有则创建）。
+2. `page.update` 调整页面尺寸与名称；`page.elements.add` 添加文本元素，属性写在 `props`。
+3. `toHTML(input)` 注入本次打印数据；`export.json()` 序列化可编辑模板。
+4. `finally` 中 `dispose()` 释放工作区——纯导出任务结束时不再需要实例。
+
+句柄对象的 `update(patch)` 可继续修改元素：
+
+```ts
+const page = studio.page.active ?? studio.page.create()
+const notice = page.elements.add({ type: 'text', x: 20, y: 30, width: 170, height: 20 })
+notice.update({ y: 40 })
+page.elements.updateProps(notice, { text: '新文案', fontSize: 16 })
+```
+
+从已保存的模板继续编辑时，用 `document.loadJson(json)` 加载后再查询句柄。元素的完整操作见[页面与元素](./design-api)。
 
 ## Demo：新建、保存、恢复打印模板
 
@@ -24,101 +52,8 @@ studio.document.loadJson(json)
 
 `load/loadJson` 替换当前文档并重置历史和保存基准；`create` 新建文档，可通过历史撤销。`initialDocument` 提供首次文档；`createDocument` 提供文档工厂，应每次返回新的有效文档。当前 `create` 会清空工厂返回值中首个页面的元素并重置该页名称；恢复完整预制模板应使用 `load`。初始化优先级与工厂边界见 [createPrintStudio](./create-print-studio#选项)。
 
-## Demo：数据源的创建、配置、查询、重命名与删除
+## 预期结果
 
-```ts
-studio.dataSource.upsert({
-  key: 'order',
-  label: '订单',
-  description: '打印输入中的 order 对象',
-  schema: [
-    { name: 'number', type: 'string' },
-    { name: 'amount', type: 'number' },
-    {
-      name: 'customer',
-      type: 'object',
-      children: [{ name: 'name', type: 'string' }],
-    },
-  ],
-  sampleData: { number: 'SO-001', amount: 1280, customer: { name: '张女士' } },
-})
-const source = studio.dataSource.get('order')
-if (source) {
-  studio.dataSource.upsert({ ...source, label: '销售订单' })
-}
-console.log(studio.dataSource.list)
-```
-
-`upsert` 同 key 更新，否则新增。数组根数据的结构声明可参考[订单 demo](./recipe)。字段类型为 `string/number/boolean/date/object/array`，`children` 描述对象字段或数组项字段。
-
-```ts
-const source = studio.dataSource.get({ key: 'order' })
-if (source) {
-  studio.dataSource.upsert({ ...source, key: 'salesOrder' }, 'order')
-}
-studio.dataSource.remove('salesOrder')
-```
-
-重命名 key 或删除数据源后，检查并更新引用它的元素表达式、表格绑定与循环 `collection`。数据源描述数据结构与示例，不会主动请求业务接口。
-
-## Demo：字符串绑定、结构化绑定与解绑
-
-```ts
-const page = studio.page.active ?? studio.page.create()
-const text = page.elements.add({
-  type: 'text',
-  x: 10,
-  y: 20,
-  width: 180,
-  height: 30,
-  props: {
-    text: '订单：{{ order.number }}\n客户：{{ order.customer.name }}\n金额：{{ order.amount | currency:¥:2 }}',
-    autoHeight: true,
-  },
-})
-const table = page.elements.add({
-  type: 'table',
-  x: 10,
-  y: 60,
-  width: 180,
-  bindings: { rows: 'items' },
-  props: {
-    columns: [{ title: '商品', bind: 'name', width: 1, align: 'left' }],
-    rows: [],
-  },
-})
-page.elements.updateProps(text, { text: '固定说明，不使用业务绑定' })
-page.elements.update(table, { bindings: {} })
-page.elements.updateProps(table, { rows: [['纸张'], ['墨盒']] })
-```
-
-表达式写在字符串属性里，路径可用 `order.customer.name`、`items[0].name`。结构化数组绑定使用裸路径 `items`，不加双花括号。表格列 `bind` 相对于每行对象；循环成员内可直接使用 `name`、`quantity`，`$index` 是从 0 开始的当前循环序号。
-
-## 格式化与文档变量
-
-::: v-pre
-
-| 表达式                                     | 用途                  |
-| ------------------------------------------ | --------------------- |
-| `{{ order.amount \| number:2 }}`           | 固定两位小数          |
-| `{{ order.amount \| thousand:2 }}`         | 千分位与两位小数      |
-| `{{ order.amount \| currency:¥:2 }}`       | 货币                  |
-| `{{ order.date \| date:yyyy-MM-dd }}`      | 日期                  |
-| `{{ order.code \| upper }}` / `lower`      | 大小写                |
-| `{{ $document.documentName }}`             | 文档名                |
-| `{{ $document.pageNumber }}` / `pageCount` | 最终输出页码 / 总页数 |
-
-:::
-
-## 示例数据和真实数据
-
-```ts
-const sample = await studio.export.html()
-const real = await studio.export.html({
-  order: { number: 'SO-002', amount: 98, customer: { name: '李先生' } },
-  items: [{ name: '纸张' }],
-})
-console.log(sample.warnings, real.warnings)
-```
-
-省略 `input` 时使用数据源示例数据。显式传入的对象是本次完整输入，不与示例数据自动合并；`{}` 表示空输入。输出只注入本次业务数据，不将展开后的明细写回模板。
+- 修改文档后 `dirty` 为 `true`，`save()` 成功后回到 `false`；`onSave` 抛错时保持 `true` 并进入错误运行时。
+- `load/loadJson` 后历史与选区重置，此前查询的句柄失效，需重新查询。
+- JSON 保留数据源、循环与跟随配置；HTML / PDF 不能作为模板加载。

@@ -19,6 +19,14 @@ export default defineConfig({
         replacement: fileURLToPath(new URL('core.js', libraryRoot)),
       },
       {
+        find: 'print-studio/designer',
+        replacement: fileURLToPath(new URL('designer.js', libraryRoot)),
+      },
+      {
+        find: 'print-studio/runtime',
+        replacement: fileURLToPath(new URL('runtime.js', libraryRoot)),
+      },
+      {
         find: 'print-studio/vue',
         replacement: fileURLToPath(new URL('vue.js', libraryRoot)),
       },

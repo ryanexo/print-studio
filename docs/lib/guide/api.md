@@ -1,6 +1,6 @@
-# 工作区 API 速查
+# DesignStudio 实例
 
-本页覆盖 `createPrintStudio()` 和 `usePrintStudio()` 返回的共用工作区 API。`PrintStudio` 与 `DesignStudio` 均可作为其类型，从 `print-studio` 导入。下文 `Ref` 表示 ID 字符串或带只读 `id` 的对象，创建返回的句柄可直接作为引用。
+本页速查 `createPrintStudio()` 和 `usePrintStudio()` 返回的共用工作区 API。接入步骤见[接入总览](./integration)。`PrintStudio` 与 `DesignStudio` 均可作为其类型，从 `print-studio` 导入。下文 `Ref` 表示 ID 字符串或带只读 `id` 的对象，创建返回的句柄可直接作为引用。
 
 ## 创建与获取工作区
 
@@ -16,9 +16,9 @@ const options: PrintStudioOptions = {
 const studio: DesignStudio = createPrintStudio(options)
 ```
 
-创建选项、默认值和手动清理见 [createPrintStudio](./create-print-studio)。Vue 的额外 `context` 选项、复用规则和自动清理见 [usePrintStudio](./use-print-studio)。组件参数与事件见 [PrintDesigner](./designer#组件-props)。
+创建选项、默认值和手动清理见 [createPrintStudio](./create-print-studio)。Vue 的额外 `context` 选项、复用规则和自动清理见 [usePrintStudio](./use-print-studio)。组件参数与事件见 [PrintDesigner](./print-designer#props)。
 
-`print-studio/runtime` 的 `createPrintRenderer` 是独立的纯输出入口，选项、类型与调用参数见[纯输出 API](./renderer#api-速查)。
+`print-studio/runtime` 的 `createPrintRenderer` 是独立的纯输出入口，选项、类型与调用参数见 [createPrintRenderer()](./renderer#createprintrenderer)。
 
 ## 通用实体句柄
 
@@ -114,7 +114,7 @@ const studio: DesignStudio = createPrintStudio(options)
 | `dataSource.upsert(source, originalKey?)` | 创建、更新或重命名 |
 | `dataSource.remove(keyOrObject)` | 按 key 删除 |
 
-`DataSource` 为 `{ key, label, schema, sampleData?, description? }`，字段树见[文档与数据](./document)。
+`DataSource` 为 `{ key, label, schema, sampleData?, description? }`，字段树见[数据源与数据绑定](./data-binding)。
 
 ## 循环区块
 
@@ -153,7 +153,7 @@ const studio: DesignStudio = createPrintStudio(options)
 | `errors.capture(error, context?)` | `Promise<ErrorResult>`，外部异步失败入口 |
 | `errors.subscribe(listener)` | 观察错误事件，返回解绑函数 |
 
-全部事件的 payload、触发时机、泛化 action 通知与订阅清理见[事件订阅与完整事件目录](./extensions)。
+全部事件的 payload、触发时机、泛化 action 通知与订阅清理见[事件](./extensions#完整事件目录)。
 
 ## 导出、预览与打印
 
@@ -172,4 +172,4 @@ const studio: DesignStudio = createPrintStudio(options)
 
 `HtmlResult` 含 `html/warnings/execution`，`PdfResult` 含 `blob/warnings/execution`；`PreviewHandle` 含 `element: HTMLIFrameElement`、`warnings: string[]` 与 `close()`。`execution` 含 `durationMs`、`backend`（`main/worker/hybrid`）及可选 `reason`（`disabled/unavailable/custom-parser/element-capability`），用于诊断。
 
-[输出指南](./runtime)提供下载、取消与批量调用代码。
+[导出文件](./integration-export)提供下载、取消与批量调用代码。

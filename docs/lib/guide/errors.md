@@ -1,4 +1,6 @@
-# 错误、告警与生命周期
+# 错误与告警
+
+本页覆盖统一错误处理、命令执行语义、外部异步任务的错误上报、告警与异常的区别，以及实例销毁前的资源清理。`studio.errors` 是全局错误出口：领域异常在此展示与记录，业务调用方负责接住 Promise 失败并恢复界面。
 
 ## Demo：统一错误提示与记录
 
@@ -57,7 +59,7 @@ offErrors()
 
 `subscribe(listener: (event: ErrorEvent) => void)` 返回解绑函数，不回放历史错误，也不改变错误是否已处理；展示仍由 `addRule` 配置。监听器在规则处理前收到事件，包含 `error` 和 `context`；监听器自身抛出的错误会交给 `onFailure`，不会阻止其他监听器或规则执行。相同错误对象仍按错误运行时规则去重，仅通知一次。自定义注入的 `ErrorRuntime` 也必须实现 `subscribe`。
 
-创建实例期间的配置或初始化失败直接从工厂抛出，尚无可用实例时由创建方处理。`createPrintRenderer` 的输出操作同样先捕获再拒绝 Promise，见[纯输出指南](./renderer)。
+创建实例期间的配置或初始化失败直接从工厂抛出，尚无可用实例时由创建方处理。`createPrintRenderer` 的输出操作同样先捕获再拒绝 Promise，见[纯输出渲染](./renderer)。
 
 ## 命令：执行与界面分发
 
@@ -118,7 +120,7 @@ if (result.warnings.length > 0) {
 
 HTML 元素渲染失败、PDF 元素绘制失败和旋转元素栅格化失败会抛出 `DesignerException`，保留 `cause` 及错误码（如 `render.html-element-failed`、`render.pdf-element-failed`）；不会跳过失败元素后返回成功，也不再把旋转 PDF 元素降级为无旋转输出。可见元素类型未注册属于契约错误，直接抛出普通 `Error`。这些失败应走统一错误处理，不能仅检查 `warnings`。
 
-字体加载或嵌入失败同样拒绝输出，错误码为 `render.font-load-failed`；资源任务超时为 `render.resource-timeout`，运行时销毁取消待完成渲染为 `render.cancelled`。调用方主动取消时通过自己的 `AbortSignal` 判断，不依赖统一错误码。预览、打印中的图片失败可显示占位并产生告警，字体失败则阻止继续输出。超时与字体配置见[输出指南](./runtime)。
+字体加载或嵌入失败同样拒绝输出，错误码为 `render.font-load-failed`；资源任务超时为 `render.resource-timeout`，运行时销毁取消待完成渲染为 `render.cancelled`。调用方主动取消时通过自己的 `AbortSignal` 判断，不依赖统一错误码。预览、打印中的图片失败可显示占位并产生告警，字体失败则阻止继续输出。超时与字体配置见[导出文件](./integration-export)。
 
 ## 清理资源
 
@@ -135,8 +137,8 @@ function closeWorkspace() {
 }
 ```
 
-`createPrintStudio()` 创建的实例由持有方销毁，即使它在 Vue `setup` 中创建也需安排清理。当前 Vue 作用域中的 `usePrintStudio()` 自动释放 facade；仅当它创建了运行时才一并释放运行时，复用的外部或注入上下文由原持有方销毁，见[所有权说明](./designer#上下文复用与资源所有权)。`createPrintRenderer()` 同样由持有方手动销毁。
+`createPrintStudio()` 创建的实例由持有方销毁，即使它在 Vue `setup` 中创建也需安排清理。当前 Vue 作用域中的 `usePrintStudio()` 自动释放 facade；仅当它创建了运行时才一并释放运行时，复用的外部或注入上下文由原持有方销毁，见[设计器状态与上下文](./designer-state#资源所有权)。`createPrintRenderer()` 同样由持有方手动销毁。
 
-命令式挂载通过 `unmount()` 清理视图，是否同时销毁工作区取决于是否传入外部 `studio`，见[命令式挂载](./designer#命令式挂载)。`studio.state.subscribe` 随 facade 销毁自动解绑；`studio.errors.subscribe` 的解绑函数由订阅方持有并清理，尤其是共享外部错误运行时时。
+命令式挂载通过 `unmount()` 清理视图，是否同时销毁工作区取决于是否传入外部 `studio`，见[mountPrintDesigner()](./mount-print-designer#所有权与清理)。`studio.state.subscribe` 随 facade 销毁自动解绑；`studio.errors.subscribe` 的解绑函数由订阅方持有并清理，尤其是共享外部错误运行时时。
 
 关闭预览、取消待完成的预览/导出请求后再释放工作区；销毁后的句柄与 facade 不再用于读取或修改。纯导出任务可以在 `try/finally` 中销毁，浏览器打印则保留实例到打印交互结束或页面退出。

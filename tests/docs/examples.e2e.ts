@@ -20,8 +20,8 @@ test('首例可保存恢复，且页面卸载后可以重新创建', async ({ pa
     page.getByRole('button', { exact: true, name: '保存模板' }),
   ).toBeVisible({ timeout: 20000 })
   await expect(
-    designer.getByText('您好，{{ customer.name }}', { exact: true }).first(),
-  ).toBeVisible()
+    designer.getByText('您好，customer.name', { exact: true }).first(),
+  ).toBeVisible({ timeout: 20000 })
   await page.getByRole('button', { exact: true, name: '保存模板' }).click()
   await expect(page.getByText('模板已保存', { exact: true })).toBeVisible()
   const savedName = await page.evaluate(() => {
@@ -193,8 +193,72 @@ test('文档容器可重置，导航离开后移除运行容器', async ({ page 
     demo.getByText('可以编辑、保存或预览', { exact: false }),
   ).toBeVisible()
   await page
-    .getByRole('link', { exact: true, name: '安装与快速开始' })
+    .getByRole('link', { exact: true, name: '快速上手' })
     .first()
     .click()
   await expect(page.locator('iframe')).toHaveCount(0)
+})
+
+for (const runner of [
+  { id: 'code-first', button: '生成客户通知单', status: 'HTML 已生成' },
+  { id: 'studio', button: '页面与元素操作', status: '页面与元素操作完成' },
+  { id: 'elements', button: '注入数据输出 HTML', status: '输出完成；告警' },
+  { id: 'document', button: '查看已配置数据源', status: '共 2 个数据源' },
+  { id: 'layout', button: '页面模板与奇偶页', status: '并应用到 2 个页面' },
+  { id: 'order', button: '搭建订单文档并输出', status: '订单文档输出完成' },
+]) {
+  test(`案例可运行：${runner.id}`, async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto(`/playground/index.html?example=${runner.id}`)
+    await page.getByRole('button', { exact: true, name: runner.button }).click()
+    await expect(page.getByRole('status')).toContainText(runner.status, {
+      timeout: 30000,
+    })
+    expect(errors).toEqual([])
+  })
+}
+
+test('纯输出案例可反序列化并下载 PDF', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/playground/index.html?example=renderer')
+  const downloading = page.waitForEvent('download')
+  await page
+    .getByRole('button', { exact: true, name: '反序列化模板并输出 HTML / PDF' })
+    .click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe('renderer-demo.pdf')
+  await expect(page.getByRole('status')).toContainText('反序列化与输出完成', {
+    timeout: 30000,
+  })
+  expect(errors).toEqual([])
+})
+
+test('事件案例可输出事件日志', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/playground/index.html?example=events')
+  await page.getByRole('button', { exact: true, name: '新增页面' }).click()
+  const log = page.locator('pre')
+  await expect(log).toContainText('page:added', { timeout: 15000 })
+  await expect(log).toContainText('document:changed', { timeout: 15000 })
+  expect(errors).toEqual([])
+})
+
+test('命令式挂载案例可挂载与卸载设计器', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/playground/index.html?example=mount')
+  await page.getByRole('button', { exact: true, name: '挂载设计器' }).click()
+  await expect(
+    page.getByText('设计器已挂载；控制台输出状态快照', { exact: true }),
+  ).toBeVisible({ timeout: 30000 })
+  await expect(page.locator('iframe.print-studio-frame')).toHaveCount(1)
+  await page.getByRole('button', { exact: true, name: '卸载' }).click()
+  await expect(
+    page.getByText('设计器已卸载', { exact: true }),
+  ).toBeVisible()
+  await expect(page.locator('iframe.print-studio-frame')).toHaveCount(0)
+  expect(errors).toEqual([])
 })

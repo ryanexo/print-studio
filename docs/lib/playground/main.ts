@@ -7,6 +7,15 @@ const examples = {
   extension: defineAsyncComponent(
     () => import('../examples/advanced-designer.vue'),
   ),
+  'code-first': defineAsyncComponent(() => import('./code-first.vue')),
+  studio: defineAsyncComponent(() => import('./studio-cases.vue')),
+  elements: defineAsyncComponent(() => import('./elements.vue')),
+  document: defineAsyncComponent(() => import('./document.vue')),
+  layout: defineAsyncComponent(() => import('./layout.vue')),
+  order: defineAsyncComponent(() => import('./order.vue')),
+  renderer: defineAsyncComponent(() => import('./renderer.vue')),
+  events: defineAsyncComponent(() => import('./events.vue')),
+  mount: defineAsyncComponent(() => import('./mount.vue')),
 }
 const requested = new URLSearchParams(location.search).get('example')
 const example =
