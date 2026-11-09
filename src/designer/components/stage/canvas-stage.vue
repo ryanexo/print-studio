@@ -13,6 +13,7 @@ import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../ui/icon.vue'
+import GuidesDragLayer from './guides-drag-layer.vue'
 import PageView from './page-view.vue'
 import Ruler from './ruler.vue'
 import TemplateEditingBanner from './template-editing-banner.vue'
@@ -209,6 +210,8 @@ function canvasMenuItems(): ContextMenuItem[] {
           :offset-y="layout.y"
           :px-per-mm="store.view.pxPerMm"
         />
+        <!-- 拖拽中的参考线横跨整个画布（同 PS），不随单个页面裁剪 -->
+        <guides-drag-layer />
       </div>
     </div>
   </div>

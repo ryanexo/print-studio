@@ -188,6 +188,7 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       element.cancelDraft()
       template.exitEdit()
       view.setMarquee(null)
+      view.setDraggingGuide(null)
       view.setSnapLines({ h: [], pageId: '', v: [] })
       const activeExists = page.has(page.activeId)
       if (activateFirstPage || !activeExists) {
@@ -202,6 +203,7 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
         selection.reset()
         element.cancelDraft()
         view.setMarquee(null)
+        view.setDraggingGuide(null)
         view.setSnapLines({ h: [], pageId: '', v: [] })
       },
       { flush: 'sync' },

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 
-import { clamp } from '@/core/units'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { beginGuideDrag } from '@/designer/interactions/guides'
 import { getStageService } from '@/designer/services/stage-service'
@@ -138,7 +137,7 @@ function onPointerDown(event: PointerEvent): void {
   // 画布留白巨大，标尺按下的投影常落在页面范围之外（标尺固定在视口顶部而页面在滚动内容中）。
   // 因此沿标尺延伸方向选页：水平标尺看指针投影落在哪页的 x 范围、垂直标尺看 y 范围；
   // 都未命中时回退到当前活动页（同 PS：从标尺可拖出参考线到画布任意位置）。
-  let layout =
+  const layout =
     store.view.pageLayouts.find((item) => {
       return isHorizontal
         ? content.x >= item.x && content.x <= item.x + item.page.width
@@ -147,9 +146,9 @@ function onPointerDown(event: PointerEvent): void {
   if (!layout) {
     return
   }
-  const extent = isHorizontal ? layout.page.height : layout.page.width
-  const raw = isHorizontal ? content.y - layout.y : content.x - layout.x
-  const position = clamp(raw, 0, extent)
+  const position = isHorizontal ? content.y - layout.y : content.x - layout.x
+
+  // 保留页面外的起始位置，松手时由拖拽交互判断是否保留参考线。
   const guide = store.guide.add(
     layout.page.id,
     isHorizontal ? 'horizontal' : 'vertical',
@@ -160,7 +159,7 @@ function onPointerDown(event: PointerEvent): void {
     return
   }
   store.scope.activate(layout.page.id)
-  beginGuideDrag(store, event, layout.page, guide)
+  beginGuideDrag(store, event, layout.page, guide, { discardIfUnmoved: true })
 }
 
 watchEffect(() => {

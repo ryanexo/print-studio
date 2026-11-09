@@ -12,11 +12,17 @@ import { getStageService } from '@/designer/services/stage-service'
 
 import { startStagePointerDrag } from './pointer-drag'
 
+export interface BeginGuideDragOptions {
+  /** 未越过拖动阈值时丢弃从标尺新建的参考线。 */
+  discardIfUnmoved?: boolean
+}
+
 export function beginGuideDrag(
   store: EditorStore,
   event: PointerEvent,
   page: PageNode,
   guide: Guide,
+  options: BeginGuideDragOptions = {},
 ): void {
   // 参考线锁定时禁止拖动 / 拖出删除 / 拖出新建（标尺入口同样被守卫，见 ruler.vue）
   if (store.view.settings.guidesLocked) {
@@ -32,8 +38,19 @@ export function beginGuideDrag(
   const isHorizontal = guide.orientation === 'horizontal'
   const pageExtent = isHorizontal ? page.height : page.width
 
+  // 拖拽期间由画布级图层呈现，避免页面裁剪参考线。
+  store.view.setDraggingGuide({ guideId: guide.id, pageId: page.id })
+
   startStagePointerDrag(store, {
-    onEnd() {
+    onEnd(_session, dragged) {
+      store.view.setDraggingGuide(null)
+
+      if (options.discardIfUnmoved && !dragged) {
+        // 纯点击未拖动：草稿直接丢弃，文档无变化，不产生历史
+        store.guide.remove(page.id, guide.id, { transient: true })
+        return
+      }
+
       const moved = store.guide.get(page.id, guide.id)
       if (moved && (moved.position < 0 || moved.position > pageExtent)) {
         store.guide.remove(page.id, guide.id, { transient: true })

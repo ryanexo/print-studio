@@ -118,6 +118,11 @@ export type AlignMode =
 
 export type PageLayoutMode = 'grid' | 'horizontal' | 'vertical'
 
+export interface GuideDragState {
+  guideId: string
+  pageId: string
+}
+
 export interface MutationOptions {
   transient?: boolean
 }
