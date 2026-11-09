@@ -1,0 +1,185 @@
+// @vitest-environment jsdom
+import type { VueWrapper } from '@vue/test-utils'
+
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, disposePinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
+
+import TemplateLibraryDialog from '../components/dialogs/template-library-dialog.vue'
+import { getEditorContext } from '../context/editor-context'
+import { templateLibraryPlugin } from '../plugins/template-library'
+
+const { loadFrame } = vi.hoisted(() => {
+  return { loadFrame: vi.fn() }
+})
+
+vi.mock('@/core/render/frame', () => {
+  return {
+    loadFrameHtml: loadFrame,
+  }
+})
+
+const ctx = getEditorContext()
+const wrappers: VueWrapper[] = []
+const dialogStub = defineComponent({
+  props: { title: { required: true, type: String }, visible: Boolean },
+  setup(props, { slots }) {
+    return () => {
+      return props.visible
+        ? h('section', { 'aria-label': props.title }, [
+            slots.default?.(),
+            h('footer', slots.footer?.()),
+          ])
+        : null
+    }
+  },
+})
+let pinia: ReturnType<typeof createPinia>
+let toast: ReturnType<typeof vi.spyOn>
+let disposePlugin: (() => void) | void
+
+beforeEach(() => {
+  localStorage.clear()
+  pinia = createPinia()
+  setActivePinia(pinia)
+  ctx.store().document.create()
+  disposePlugin = templateLibraryPlugin.setup(ctx)
+  loadFrame.mockReset()
+  loadFrame.mockResolvedValue(undefined)
+  vi.spyOn(ctx.store().rendering, 'html').mockResolvedValue({
+    execution: { backend: 'main', durationMs: 1 },
+    html: '<p>preview</p>',
+    warnings: [],
+  })
+  toast = vi.spyOn(ctx.store().ui, 'toast')
+})
+
+afterEach(() => {
+  wrappers.splice(0).forEach((wrapper) => wrapper.unmount())
+  disposePlugin?.()
+  disposePinia(pinia)
+  vi.restoreAllMocks()
+})
+
+async function mountDialog(): Promise<VueWrapper> {
+  ctx.store().ui.openDialog('template-library')
+  const wrapper = mount(TemplateLibraryDialog, {
+    global: { stubs: { BaseDialog: dialogStub } },
+  })
+  wrappers.push(wrapper)
+  await flushPromises()
+  return wrapper
+}
+
+async function clickButton(wrapper: VueWrapper, text: string): Promise<void> {
+  const button = wrapper.findAll('button').find((candidate) => {
+    return candidate.text() === text
+  })
+  if (!button) {
+    throw new Error(`Missing button: ${text}`)
+  }
+  await button.trigger('click')
+  await flushPromises()
+}
+
+function hasCard(wrapper: VueWrapper, name: string): boolean {
+  return wrapper
+    .findAll('button')
+    .some((candidate) => candidate.text().includes(name))
+}
+
+async function clickCard(wrapper: VueWrapper, name: string): Promise<void> {
+  const card = wrapper.findAll('button').find((candidate) => {
+    return candidate.text().includes(name)
+  })
+  if (!card) {
+    throw new Error(`Missing template card: ${name}`)
+  }
+  await card.trigger('click')
+  await flushPromises()
+}
+
+describe('template library dialog', () => {
+  it('renders provider sections with entries and a summary line', async () => {
+    const wrapper = await mountDialog()
+
+    expect(wrapper.text()).toContain('内置模板')
+    expect(wrapper.text()).toContain('欢迎模板（横向 A4）')
+    expect(wrapper.text()).toContain('基础')
+    expect(wrapper.text()).toContain('共 1 个模板 · 1 个来源')
+  })
+
+  it('filters entries by keyword and restores them after clearing', async () => {
+    const wrapper = await mountDialog()
+
+    await wrapper.find('input').setValue('报价')
+    await flushPromises()
+    expect(wrapper.text()).toContain('没有匹配「报价」的模板')
+    expect(hasCard(wrapper, '欢迎模板')).toBe(false)
+
+    await clickButton(wrapper, '清除筛选')
+    expect(hasCard(wrapper, '欢迎模板（横向 A4）')).toBe(true)
+  })
+
+  it('shows a retryable failure block for broken providers without hiding others', async () => {
+    const disposeProvider = ctx.templateLibrary.register({
+      id: 'broken',
+      list() {
+        throw new Error('provider offline')
+      },
+      title: () => '损坏来源',
+    })
+
+    try {
+      const wrapper = await mountDialog()
+      expect(wrapper.text()).toContain('「损坏来源」加载失败')
+      expect(wrapper.text()).toContain('重试')
+      expect(hasCard(wrapper, '欢迎模板（横向 A4）')).toBe(true)
+    } finally {
+      disposeProvider()
+    }
+  })
+
+  it('applies the selected template with a two-step confirm for unsaved changes', async () => {
+    const wrapper = await mountDialog()
+    ctx.store().document.rename('未保存的修改')
+    expect(ctx.store().document.dirty).toBe(true)
+
+    const applyButton = () => {
+      return wrapper.find('#apply')
+    }
+    // 未选中时应用按钮禁用
+    expect(applyButton().attributes('disabled')).toBeDefined()
+
+    const card = wrapper
+      .findAll('button')
+      .find((candidate) => candidate.text().includes('欢迎模板'))
+    expect(card).toBeDefined()
+    await clickCard(wrapper, '欢迎模板（横向 A4）')
+
+    // 选中后元信息与预览渲染到位
+    expect(wrapper.text()).toContain('1 页')
+    expect(wrapper.text()).toContain('297 × 210 mm')
+    expect(loadFrame).toHaveBeenCalled()
+    expect(applyButton().attributes('disabled')).toBeUndefined()
+
+    // 脏文档第一击进入确认态，第二击才真正替换文档
+    await applyButton().trigger('click')
+    expect(wrapper.text()).toContain('确认替换文档')
+    expect(wrapper.text()).toContain('将替换当前未保存的文档，请再次确认。')
+    expect(ctx.store().ui.activeDialog.name).toBe('template-library')
+
+    await applyButton().trigger('click')
+    await flushPromises()
+    expect(ctx.store().document.data.pages[0]).toMatchObject({
+      height: 210,
+      width: 297,
+    })
+    expect(ctx.store().ui.activeDialog.name).toBeNull()
+    expect(toast).toHaveBeenCalledWith(
+      '已应用模板「欢迎模板（横向 A4）」',
+      'success',
+    )
+  })
+})
