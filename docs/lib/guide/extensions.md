@@ -1,4 +1,12 @@
-# 事件订阅与完整事件目录
+<script setup>
+import ExampleFrame from '../.vitepress/components/example-frame.vue'
+</script>
+
+# 事件
+
+工作区通过 `studio.events.on` 订阅文档、页面、元素、历史等事件，用于刷新业务 UI、同步保存按钮状态或诊断调用。只需要核心状态快照时优先使用 `state` API，见[设计器状态与上下文](./designer-state)。
+
+<ExampleFrame example="events" title="事件日志练习" />
 
 `createPrintStudio()` 与 `usePrintStudio()` 返回的工作区通过 `studio.events.on` 订阅事件。独立创建的实例各有事件总线；复用同一个编辑器上下文的工作区共享事件。纯输出实例 `createPrintRenderer()` 不提供事件接口。
 
@@ -11,7 +19,7 @@
 | `studio.events.on(name, handler)` | 对应事件的 payload，类型由名称推导 | `() => void`，取消本次订阅 |
 | `studio.events.on('*', handler)` | `(type, payload)`，收到所有事件 | `() => void`，取消本次通配订阅 |
 
-只有 `'*'` 表示通配，不支持 `'element:*'` 等前缀匹配。facade 只公开 `on`，没有 `emit/off/once/offAll`；单次监听可在回调中调用返回的解绑函数。插件的 `ctx.events` 提供底层总线接口，订阅同样需要在插件卸载时清理，见[插件指南](./customization)。
+只有 `'*'` 表示通配，不支持 `'element:*'` 等前缀匹配。facade 只公开 `on`，没有 `emit/off/once/offAll`；单次监听可在回调中调用返回的解绑函数。插件的 `ctx.events` 提供底层总线接口，订阅同样需要在插件卸载时清理，见[插件与自定义元素](./customization)。
 
 订阅不会立即回放当前值或历史事件。首次展示数据先读取工作区状态，再监听后续变化；创建实例时已完成的初始化不会在订阅后补发。
 
@@ -106,7 +114,7 @@ off()
 
 | 事件 | payload | 触发时机与说明 |
 | --- | --- | --- |
-| `state:changed` | `{}` | 当前页面 ID、历史可用性、dirty 或选区 ID 变化时同步通知；使用 `studio.state.getSnapshot()` 读取当前快照，详见[状态订阅](./designer#在-vue-中响应状态) |
+| `state:changed` | `{}` | 当前页面 ID、历史可用性、dirty 或选区 ID 变化时同步通知；使用 `studio.state.getSnapshot()` 读取当前快照，详见[状态订阅](./designer-state#在-vue-中响应状态) |
 
 ### 页面
 
@@ -181,7 +189,7 @@ off()
 | `repeat-group:updated` | `{ id: string; patch: Partial<Omit<RepeatGroup, 'id' \| 'pageId'>> }` | 更新循环区块动作完成后 |
 | `repeat-group:removed` | `{ deleteElements: boolean; id: string }` | 检测到循环区块被删除后，含删除元素或页面引起的清理；`deleteElements` 为本次清理的删除元素策略 |
 | `follow-block:created` | `{ block: FollowBlock }` | 成功创建跟随区块后 |
-| `follow-block:updated` | `{ id: string; patch: Partial<FollowBlock> }` | 成功更新跟随区块后；`syncGaps` 检测到间距改变也会逐项通知 |
+| `follow-block:updated` | `{ id: string; patch: Partial<FollowBlock> }` | 成功更新跟随区块后；`syncGaps` 检测到间距改变、界面加入成员也会逐项通知（后者携带 `patch.elementIds`） |
 | `follow-block:removed` | `{ id: string }` | 检测到跟随区块被删除后，含关联对象移除引起的清理 |
 
 整体加载和历史恢复仍以 `document:changed` 为准。区块概念与配置见[页面模板与区块布局](./layout)。
@@ -230,7 +238,7 @@ off()
 | `context-menu:closed` | `{}` | 关闭右键菜单动作完成后 |
 | `toast:shown` | `{ kind: 'error' \| 'info' \| 'success'; text: string }` | 提示动作完成后，未指定种类时为 `info`；不等同于所有错误通知 |
 
-`DesignerDialogState` 包含 `name`，以及可选的 `groupId/guideId/pageId` 与 `returnDialog`。`name` 可为 `'apply-template'/'canvas-color'/'datasource'/'element'/'follow'/'follow-manager'/'guide'/'page'/'preview'/'repeat'/'repeat-manager'` 或 `null`；`returnDialog` 可为 `'follow-manager'` 或 `'repeat-manager'`。字段按具体对话框使用，不保证每个对话框都有页面或区块 ID。
+`DesignerDialogState` 包含 `name`，以及可选的 `groupId/guideId/pageId` 与 `returnDialog`。`name` 可为 `'apply-template'/'canvas-color'/'datasource'/'element'/'follow'/'follow-join'/'follow-manager'/'guide'/'page'/'preview'/'repeat'/'repeat-manager'` 或 `null`；`returnDialog` 可为 `'follow-manager'` 或 `'repeat-manager'`。字段按具体对话框使用，不保证每个对话框都有页面或区块 ID。
 
 ### 命令、注册表与插件
 
@@ -286,6 +294,6 @@ offFailure()
 
 ## 与 PrintDesigner 组件事件的区别
 
-`<PrintDesigner>` 的 Vue 事件为 `ready(context)`、`dirty-change(boolean)` 与 `error(error)`，通过 `@ready/@dirty-change/@error` 监听，不属于 `DesignerEventMap`，不能写成 `studio.events.on('ready', ...)`。时机与覆盖范围见[组件事件与 ref](./designer#组件事件与-ref)。
+`<PrintDesigner>` 的 Vue 事件为 `ready(context)`、`dirty-change(boolean)` 与 `error(error)`，通过 `@ready/@dirty-change/@error` 监听，不属于 `DesignerEventMap`，不能写成 `studio.events.on('ready', ...)`。时机与覆盖范围见[组件事件](./print-designer#事件)。
 
-工作区没有专用的 `document:saved`、导出完成或打印完成事件。保存和输出的后续操作应等待对应 API 的 Promise；浏览器打印返回与交互结束的区别见[输出指南](./runtime)。
+工作区没有专用的 `document:saved`、导出完成或打印完成事件。保存和输出的后续操作应等待对应 API 的 Promise；浏览器打印返回与交互结束的区别见[预览与打印](./integration-print#结果语义)。

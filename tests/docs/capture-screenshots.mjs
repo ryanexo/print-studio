@@ -8,13 +8,14 @@ try {
     viewport: { height: 1000, width: 1440 },
   })
   await page.goto(exampleUrl)
-  await page
-    .getByText('您好，{{ customer.name }}', { exact: true })
+  const designer = page.frameLocator('iframe.print-studio-frame')
+  await designer
+    .getByText('您好，customer.name', { exact: true })
     .first()
     .waitFor()
-  await page.locator('.startup-loading').waitFor({ state: 'detached' })
-  await page
-    .getByText('您好，{{ customer.name }}', { exact: true })
+  await designer.locator('.startup-loading').waitFor({ state: 'detached' })
+  await designer
+    .getByText('您好，customer.name', { exact: true })
     .first()
     .click()
   await page.evaluate(async () => {

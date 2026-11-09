@@ -1,8 +1,15 @@
-# 纯输出实例与迁移
+<script setup>
+import ExampleFrame from '../.vitepress/components/example-frame.vue'
+</script>
+
+# 纯输出渲染
+
+已有模板 JSON，只需注入数据生成 HTML、PDF、预览或打印时，使用 `createPrintRenderer` 创建纯输出实例；它不创建编辑工作区，也不持有可编辑文档，适合输出服务、批量打印等场景。
+
+<ExampleFrame example="renderer" title="纯输出渲染练习" />
 
 业务已有 `PrintDocument`，只需注入数据生成 HTML、PDF、预览或打印时，从 `print-studio/runtime` 导入 `createPrintRenderer`。它创建输出运行时、元素与解析器注册表、浏览器输出资源，不创建编辑工作区，也不持有可编辑文档。
 
-需要在代码中编辑模板或接入 `PrintDesigner` 时，使用根入口的 `createPrintStudio`，见[快速开始](./getting-started)。
 
 ## Demo：已有模板生成 HTML 与 PDF
 
@@ -31,7 +38,7 @@ console.log('导入时跳过的未注册类型：', result.skippedTypes)
 
 每次输出显式传入模板与数据，实例对输入创建快照后渲染；没有业务数据时也应显式传入 `{}`，不会自动用数据源示例替代该对象。输出失败进入 `renderer.errors` 后继续拒绝 Promise，示例中的 `finally` 负责释放资源，调用方仍需接住失败并恢复业务界面。
 
-## API 速查
+## createPrintRenderer()
 
 ```ts
 import { createPrintRenderer } from 'print-studio/runtime'
@@ -55,7 +62,7 @@ import type { PrintRenderer, PrintRendererOptions } from 'print-studio/runtime'
 | `elements` / `parsers` | 当前实例的元素 / 解析器注册表 |
 | `dispose()` | 释放渲染与浏览器输出资源，可重复调用 |
 
-`template` 为 `PrintDocument`，`input` 为 `Record<string, unknown>`，两者必填。输出结果、`execution` 取消信号、浏览器选项与[设计实例输出](./runtime)相同。纯输出实例不提供 `document/page/export/events` 等编辑 API，也不能传给 `PrintDesigner`。
+`template` 为 `PrintDocument`，`input` 为 `Record<string, unknown>`，两者必填。输出结果、`execution` 取消信号、浏览器选项与[导出文件](./integration-export)相同。纯输出实例不提供 `document/page/export/events` 等编辑 API，也不能传给 `PrintDesigner`。
 
 `execution` 支持 `{ signal?: AbortSignal; timeoutMs?: number }`，例如 `renderer.toPDF(template, input, undefined, { timeoutMs: 30000 })`。超时默认 60000ms，覆盖字体准备与渲染；预览、打印的 `options.timeoutMs` 还覆盖 iframe 资源就绪等待。销毁实例会取消待完成的输出任务。
 
@@ -74,7 +81,7 @@ const fonts: PrintFont[] = [
 const result = await renderTemplate(template, input, fonts)
 ```
 
-将字体文件放到宿主可访问的地址，并将模板中文本或表格的 `fontFamily` 设为 `Receipt`；相应的粗体需有匹配字重。直接创建实例时使用 `createPrintRenderer({ rendering: { fonts } })`。运行时在布局测量前加载本次使用的字体，无需先挂载设计器或手动等待 `document.fonts.ready`。跨域与嵌入限制见[输出字体与资源准备](./runtime#输出字体与资源准备)。
+将字体文件放到宿主可访问的地址，并将模板中文本或表格的 `fontFamily` 设为 `Receipt`；相应的粗体需有匹配字重。直接创建实例时使用 `createPrintRenderer({ rendering: { fonts } })`。运行时在布局测量前加载本次使用的字体，无需先挂载设计器或手动等待 `document.fonts.ready`。跨域与嵌入限制见[字体与资源准备](./integration-export#字体与资源准备)。
 
 ## 预览、打印与清理
 

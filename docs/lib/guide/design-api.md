@@ -1,4 +1,12 @@
-# 页面与编辑操作
+<script setup>
+import ExampleFrame from '../.vitepress/components/example-frame.vue'
+</script>
+
+# 页面与元素
+
+页面承载元素，元素是可编辑对象。本页覆盖页面与元素的创建、查询、更新、删除，选区与批量排版，以及连续输入与撤销的提交方式。各元素类型的属性配置见[内置元素](./elements)。
+
+<ExampleFrame example="studio" title="页面与元素操作练习" />
 
 以下片段默认已通过 `createPrintStudio({ storage: false })` 获得 `studio`。完整可复制示例见本页末尾。
 
@@ -57,7 +65,7 @@ for (const copy of copies) {
 title.remove()
 ```
 
-`add()` 未给 `type` 时使用实例的 `defaultElementType`（默认 `text`）。未提供 `props` 时采用元素默认属性；显式传入 `props` 会替换整组属性，归一化钩子不保证补齐所有默认样式。仅调整部分属性时先 `add`，再 `updateProps`，完整示例见[打印数据练习](./playground#第二课-修改打印数据并观察输出)。`updateProps` 合并顶层属性键；嵌套对象和数组应提交完整的新值。`update({ props })` 同样替换整组属性。元素类型和 ID 不能通过 `update` 修改。
+`add()` 未给 `type` 时使用实例的 `defaultElementType`（默认 `text`）。未提供 `props` 时采用元素默认属性；显式传入 `props` 会替换整组属性，归一化钩子不保证补齐所有默认样式。仅调整部分属性时先 `add`，再 `updateProps`，运行示例见本页顶部的 Playground。`updateProps` 合并顶层属性键；嵌套对象和数组应提交完整的新值。`update({ props })` 同样替换整组属性。元素类型和 ID 不能通过 `update` 修改。
 
 `locked` 控制编辑锁定，`visible: false` 隐藏元素并使其不参与可见输出。使用实体方法操作时不需要先选中元素；`edit` 操作面向当前选区。
 

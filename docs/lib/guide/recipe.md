@@ -1,4 +1,12 @@
-# 完整订单 demo
+<script setup>
+import ExampleFrame from '../.vitepress/components/example-frame.vue'
+</script>
+
+# 完整示例：订单
+
+本例把前面各章能力串成一个订单打印场景：数据源声明、页面模板页眉页脚、跨页表格汇总、签字跟随区块、标签循环网格，以及 JSON 保存与 HTML / PDF 输出。
+
+<ExampleFrame example="order" title="完整订单练习" />
 
 本例从 facade 创建打印模板，覆盖：A4 订单页、公共页眉页脚、业务数据源、跨页商品明细、末尾签字跟随、商品标签网格，以及 JSON 保存与 HTML / PDF 输出。
 
@@ -35,7 +43,7 @@ const preview = await studio.preview(orderInput)
 preview.close()
 ```
 
-在 Vue `setup` 中创建该实例，并传给 `<PrintDesigner :studio="studio" />`，参见[Vue 接入](./designer)。事件处理函数内打开预览更适合实际页面。
+在 Vue `setup` 中创建该实例，并传给 `<PrintDesigner :studio="studio" />`，参见[挂载设计器](./integration-mount)。事件处理函数内打开预览更适合实际页面。
 
 ## Demo：修改模板后导出再恢复
 
@@ -47,4 +55,4 @@ const page = studio.page.active
 console.log(page?.data, studio.template.list, studio.repeatGroup.list)
 ```
 
-加载后重新从 facade 查询句柄。服务端保存使用 `onSave` 和 `document.save()`；本地下载可复用[输出 demo](./runtime)中的 `downloadBlob`。
+加载后重新从 facade 查询句柄。服务端保存使用 `onSave` 和 `document.save()`；本地下载可复用[导出文件](./integration-export)中的 `downloadBlob` 实现。

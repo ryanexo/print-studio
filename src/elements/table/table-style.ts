@@ -361,6 +361,21 @@ export function normalizeTableProps(
   props.borders = toBorders(props.borders, props.borderColor, props.borderWidth)
   props.background =
     typeof props.background === 'string' ? props.background : '#ffffff'
+  // 显式传入的 props 会整体替换 createProps 结果，排版字段在此统一回填默认值，
+  // 保证样式解析与字体收集（getResources）不会遇到 undefined。
+  if (typeof props.fontFamily !== 'string' || props.fontFamily === '') {
+    props.fontFamily = 'Microsoft YaHei'
+  }
+  props.color =
+    typeof props.color === 'string' && props.color !== ''
+      ? props.color
+      : '#222222'
+  props.fontSize =
+    typeof props.fontSize === 'number' && props.fontSize > 0
+      ? props.fontSize
+      : 9
+  props.padding =
+    typeof props.padding === 'number' && props.padding >= 0 ? props.padding : 1.5
   props.heightMode = props.heightMode === 'auto' ? 'auto' : 'fixed'
   props.summary = toSummary(props.summary)
   props.pagination = toPagination(props.pagination)
@@ -375,6 +390,9 @@ export function normalizeTableProps(
   }
   if (!Array.isArray(props.columns)) {
     props.columns = []
+  }
+  if (!Array.isArray(props.rows)) {
+    props.rows = []
   }
   props.columns = (props.columns as TableColumn[]).map((column) => {
     return {

@@ -1,4 +1,12 @@
-# 页面模板、循环区块与跟随
+<script setup>
+import ExampleFrame from '../.vitepress/components/example-frame.vue'
+</script>
+
+# 页面模板与布局
+
+页面模板让多个页面共用页眉、页脚与背景；循环区块把一组元素按数据重复排布；跟随区块让内容跟在动态内容之后。三者是处理页眉页脚、明细列表、标签网格与签字区的核心布局能力。
+
+<ExampleFrame example="layout" title="页面模板与循环标签练习" />
 
 ## Demo：创建页眉页脚、继承与奇偶页
 
@@ -143,7 +151,7 @@ block.update({ gap: 10 })
 
 成员必须是同一普通页面上的不同元素，不能为空；元素不能同时属于多个循环区块，也不能同时作为循环与跟随成员。跟随目标必须在同页，不能形成环。目标若属于另一区块，应引用该区块，不能引用它内部的元素。
 
-循环区块可用 `update({ elementIds })` 替换成员。跟随区块只支持修改 `name/gap/target`；更换成员需删除原区块再创建。创建区块可能返回 `undefined`，必须检查；无效跟随更新可能保留原配置，需要时重新读取 `data` 确认。
+循环区块可用 `update({ elementIds })` 替换成员。跟随区块的 facade 更新只支持 `name/gap/target`；更换成员需删除原区块再创建。设计器界面提供「加入已有跟随组」命令，可把同页元素加入现有跟随区块（支持撤销、重做，并触发 `follow-block:updated`），facade 不提供该方法。创建区块可能返回 `undefined`，必须检查；无效跟随更新可能保留原配置，需要时重新读取 `data` 确认。
 
 ```ts
 studio.repeatGroup.remove(repeat)
