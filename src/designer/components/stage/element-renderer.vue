@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import type { ElementNode, PageNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
@@ -14,6 +14,8 @@ import { useElementDefinition } from '@/designer/context/use-element-definition'
 import { beginMoveDrag } from '@/designer/interactions/move'
 import { toolOwnsInlineEdit } from '@/designer/tools'
 import { trans } from '@/locales/runtime'
+
+import InlineTextEditor from './inline-text-editor.vue'
 
 const props = defineProps<{
   index: number
@@ -117,7 +119,7 @@ const wrapperClass = computed(() => {
   return classes
 })
 
-const editRef = ref<HTMLTextAreaElement | null>(null)
+const editHostRef = ref<HTMLElement>()
 const editText = ref('')
 let originalText = ''
 
@@ -133,7 +135,7 @@ useKeyboardShortcuts(
     { run: cancelEdit, shortcut: 'Escape' },
     { run: commitEdit, shortcut: 'Ctrl+Enter' },
   ],
-  { enabled: editing, isolate: true, target: editRef },
+  { enabled: editing, isolate: true, target: editHostRef },
 )
 
 function onPointerDown(event: PointerEvent): void {
@@ -208,10 +210,6 @@ function startEdit(): void {
   originalText = capability.read(props.node)
   editText.value = originalText
   store.selection.setEditingId(props.node.id)
-  void nextTick(() => {
-    editRef.value?.focus()
-    editRef.value?.select()
-  })
 }
 
 function cancelEdit(): void {
@@ -355,24 +353,27 @@ watch(editing, (value) => {
   >
     <component
       :is="previewComponent"
-      v-if="previewComponent"
+      v-if="previewComponent && !editing"
       :node="node"
       :px-per-mm="pxPerMm"
       :hovered="hovered"
       :selected="selected"
     />
 
-    <textarea
+    <div
       v-if="editing"
-      ref="editRef"
-      v-model="editText"
-      class="absolute inset-0 resize-none overflow-hidden border border-dashed border-accent outline-none"
-      :style="editStyle"
-      spellcheck="false"
+      ref="editHostRef"
+      class="absolute inset-0"
       @pointerdown.stop
       @dblclick.stop
-      @blur="commitEdit"
-    ></textarea>
+    >
+      <inline-text-editor
+        v-model="editText"
+        :variable-text="definition?.inlineEditable?.variableText"
+        :style="editStyle"
+        @leave="commitEdit"
+      />
+    </div>
   </div>
 </template>
 

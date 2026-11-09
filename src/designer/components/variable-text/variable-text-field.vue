@@ -8,24 +8,21 @@ import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import {
   parseBindingVariable,
-  resolveBindingVariableField,
   serializeBindingVariable,
 } from '@/core/binding-expression'
-import {
-  bindingFormatterRegistry,
-  isFormatterCompatible,
-} from '@/core/binding-formatters'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { i18n, trans } from '@/locales/runtime'
 
 import BindingPicker from '../binding/binding-picker.vue'
 import Icon from '../ui/icon.vue'
+import { useVariableTextBindings } from './use-variable-text-bindings'
 import { useVariableTextEditor } from './use-variable-text-editor'
 import VariableFormatterEditor from './variable-formatter-editor.vue'
 
 const props = defineProps<{
   ariaLabel?: string
   disabled?: boolean
+  inline?: boolean
   multiline?: boolean
   placeholder?: string
   readonly?: boolean
@@ -38,9 +35,11 @@ const emit = defineEmits<{
   blur: [event: FocusEvent]
   commit: []
   focus: [event: FocusEvent]
+  leave: []
 }>()
 
 const model = defineModel<string>()
+const bindings = useVariableTextBindings(() => props.relativeTo)
 const store = useEditorContext().store()
 const editorRef = ref<HTMLElement>()
 const wrapperRef = ref<HTMLElement>()
@@ -60,14 +59,11 @@ const editingField = computed(() => {
   if (!variable) {
     return undefined
   }
-  return resolveBindingVariableField(
-    variable.path,
-    store.dataSource.list,
-    props.relativeTo,
-  )
+  return bindings.resolveField(variable.path)
 })
 const editor = useVariableTextEditor({
-  describe: describeVariable,
+  describe: bindings.describe,
+  editable: () => editable.value,
   getValue: () => model.value ?? '',
   multiline: () => Boolean(props.multiline),
   root: editorRef,
@@ -75,34 +71,6 @@ const editor = useVariableTextEditor({
     model.value = value
   },
 })
-
-function describeVariable(variable: BindingVariable) {
-  const field = resolveBindingVariableField(
-    variable.path,
-    store.dataSource.list,
-    props.relativeTo,
-  )
-  const formatter = variable.formatter
-    ? bindingFormatterRegistry.get(variable.formatter)
-    : undefined
-  const labels = [field?.label ?? variable.path]
-  if (variable.formatter) {
-    labels.push(formatter?.label() ?? variable.formatter)
-  }
-
-  const isInvalid =
-    !field ||
-    Boolean(
-      variable.formatter &&
-      !isFormatterCompatible(variable.formatter, field.type),
-    )
-
-  return {
-    invalid: isInvalid,
-    label: labels.join(' · '),
-    title: serializeBindingVariable(variable),
-  }
-}
 
 function openFormatterEditor(chip: HTMLElement): void {
   const wrapper = wrapperRef.value
@@ -132,6 +100,27 @@ function closeFormatterEditor(): void {
   editingChip.value = null
   editingVariable.value = null
   emit('commit')
+  checkFocusOutside()
+}
+
+function checkFocusOutside(): void {
+  void nextTick(() => {
+    if (
+      editable.value &&
+      wrapperRef.value?.isConnected &&
+      !pickerOpen.value &&
+      !editingChip.value &&
+      !wrapperRef.value?.contains(document.activeElement)
+    ) {
+      emit('leave')
+    }
+  })
+}
+
+function onOutsideClick(): void {
+  if (editable.value && !pickerOpen.value) {
+    emit('leave')
+  }
 }
 
 function onEditorClick(event: MouseEvent): void {
@@ -152,6 +141,10 @@ function onEditorClick(event: MouseEvent): void {
 }
 
 function onEditorInput(event: Event): void {
+  if (!editable.value) {
+    return
+  }
+
   if (event instanceof InputEvent && event.isComposing) {
     model.value = editor.serialize()
     return
@@ -197,8 +190,13 @@ function keepEditorFocus(event: Event): void {
 }
 
 function openPicker(): void {
-  closeFormatterEditor()
   pickerOpen.value = true
+  closeFormatterEditor()
+}
+
+function closePicker(): void {
+  pickerOpen.value = false
+  editor.focus()
 }
 
 function insertVariable(path: string): void {
@@ -236,6 +234,12 @@ onClickOutside(formatterRef, closeFormatterEditor, {
   ignore: [editorRef, '.t-popup'],
 })
 
+onClickOutside(wrapperRef, onOutsideClick, {
+  ignore: [formatterRef, '.t-popup'],
+})
+
+defineExpose({ focus: editor.focus, select: editor.select })
+
 watch(() => model.value, editor.syncFromValue)
 watch(
   () => [store.dataSource.list, props.relativeTo, i18n.global.locale.value],
@@ -254,8 +258,10 @@ onMounted(editor.syncFromValue)
     class="variable-text"
     :class="{
       'variable-text--disabled': disabled,
+      'variable-text--inline': inline,
       'variable-text--multiline': multiline,
     }"
+    @focusout="checkFocusOutside"
   >
     <div
       ref="editorRef"
@@ -325,10 +331,12 @@ onMounted(editor.syncFromValue)
       :relative-to="relativeTo"
       :title="trans('designer.variableText.pickerTitle')"
       @apply="insertVariable"
-      @close="pickerOpen = false"
+      @close="closePicker"
     />
   </div>
 </template>
+
+<style src="./variable-text-chip.css"></style>
 
 <style scoped>
 .variable-text {
@@ -375,27 +383,28 @@ onMounted(editor.syncFromValue)
   cursor: not-allowed;
 }
 .variable-text__editor :deep(.variable-text__chip) {
-  display: inline-block;
-  max-width: 100%;
-  margin: 0 1px;
-  padding: 0 6px;
-  border: 1px solid var(--color-accent);
-  border-radius: 3px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-  font-size: 11px;
-  line-height: 18px;
-  vertical-align: baseline;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   user-select: all;
   cursor: pointer;
 }
-.variable-text__editor :deep(.variable-text__chip--invalid) {
-  border-color: var(--color-danger);
+.variable-text--inline .variable-text__editor {
+  flex: 0 1 auto;
+  min-height: 1lh;
+  max-height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
   background: transparent;
-  color: var(--color-danger);
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  box-shadow: none;
+}
+.variable-text--inline .variable-text__editor[aria-readonly='true'] {
+  overflow: hidden;
+}
+.variable-text--inline .variable-text__insert {
+  top: auto;
+  bottom: 0;
 }
 .variable-text__insert {
   position: absolute;

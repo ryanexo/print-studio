@@ -103,6 +103,7 @@ export interface PointBasedCapability {
 export interface InlineEditCapability {
   read: (node: ElementNode) => string
   style?: (node: ElementNode, pxPerMm: number) => Record<string, string>
+  variableText?: boolean
   write: (node: ElementNode, value: string) => Partial<ElementNode>
 }
 
@@ -160,6 +161,7 @@ export interface ElementDefinition {
   pointBased?: PointBasedCapability
   /** 画布内的设计时预览组件 */
   previewComponent?: unknown
+  previewExpressionKeys?: readonly string[]
   resolveBindings?: (ctx: {
     context: DataContext
     node: ElementNode

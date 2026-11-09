@@ -231,8 +231,15 @@ const marginStyle = computed(() => {
 
 function resolveCanvasVariables(node: ElementNode): ElementNode {
   const variables = canvasVariables.value
+  const skipKeys = new Set(ctx.elements.get(node.type)?.previewExpressionKeys)
+
   return variables
-    ? resolveDocumentVariableNode(node, variables, new WarningCollector())
+    ? resolveDocumentVariableNode(
+        node,
+        variables,
+        new WarningCollector(),
+        skipKeys,
+      )
     : node
 }
 

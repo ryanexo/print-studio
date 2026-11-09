@@ -49,11 +49,12 @@ function mapNodeStrings(
   node: ElementNode,
   resolveString: (text: string) => unknown,
   warnings: WarningCollector,
+  skipKeys?: ReadonlySet<string>,
 ): ElementNode {
   return warnings.scope(elementWarningSource(node), () => {
     return {
       ...node,
-      props: mapBindingProps(node.props, resolveString) as Record<
+      props: mapBindingProps(node.props, resolveString, skipKeys) as Record<
         string,
         unknown
       >,
@@ -65,6 +66,7 @@ export function resolveDocumentVariableNode(
   node: ElementNode,
   variables: DocumentVariableContext,
   warnings: WarningCollector,
+  skipKeys?: ReadonlySet<string>,
 ): ElementNode {
   const context = createVariableContext(variables)
   return mapNodeStrings(
@@ -72,6 +74,7 @@ export function resolveDocumentVariableNode(
     (text) =>
       resolveTemplateString(text, context, warnings, isDocumentVariablePath),
     warnings,
+    skipKeys,
   )
 }
 

@@ -1,5 +1,62 @@
 import { expect, test } from '@playwright/test'
 
+test('commits canvas variable text through the shared history and event flow', async ({
+  page,
+}) => {
+  const eventMessages: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'log') {
+      eventMessages.push(message.text())
+    }
+  })
+  await page.goto('/')
+  await expect(page.locator('[data-designer-shell]')).toBeVisible()
+  const nodeId = await page.evaluate(() => {
+    const target = window as unknown as {
+      __designer: import('../src/designer/context/editor-context').EditorContext
+    }
+    const ctx = target.__designer
+    ctx.events.on('*', console.log)
+    const node = ctx.store().element.add('text')
+    if (!node) {
+      throw new Error('Missing text element')
+    }
+    ctx.store().element.updateProps(node.id, {
+      text: '{{ $document.pageNumber }}',
+    })
+    ctx.store().history.reset()
+    return node.id
+  })
+  const element = page.locator(`[data-element-id="${nodeId}"]`)
+  await expect(element.locator('.variable-text-preview')).toContainText(
+    '当前页码',
+  )
+  await element.dblclick()
+  const editor = element.locator('.variable-text__editor')
+  await expect(editor).toBeFocused()
+  await editor.fill('Updated {{ $document.pageCount }}')
+  await editor.press('Control+Enter')
+  await expect(editor).toHaveCount(0)
+  await expect(element.locator('.variable-text-preview')).toContainText(
+    'Updated',
+  )
+  await page.evaluate(() => {
+    const target = window as unknown as {
+      __designer: import('../src/designer/context/editor-context').EditorContext
+    }
+    target.__designer.store().history.undo()
+  })
+  await expect(element.locator('.variable-text-preview')).toHaveText('当前页码')
+  expect(
+    eventMessages.some((message) =>
+      message.startsWith('action:element.update'),
+    ),
+  ).toBe(true)
+  expect(
+    eventMessages.some((message) => message.startsWith('action:history.undo')),
+  ).toBe(true)
+})
+
 for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
   test(`isolates tutorial completion, feedback, styles and host input (${mode})`, async ({
     page,
