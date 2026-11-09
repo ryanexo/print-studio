@@ -430,7 +430,7 @@ watch(
   position: absolute;
   inset: -6px;
   box-sizing: border-box;
-  border: 2px solid #2563eb;
+  border: 2px solid var(--color-accent);
   border-radius: var(--td-radius-default);
 }
 .tutorial-guide__pulse {
@@ -439,14 +439,14 @@ watch(
   top: 50%;
   width: 32px;
   height: 32px;
-  border: 3px solid #2563eb;
+  border: 3px solid var(--color-accent);
   border-radius: 50%;
-  background: #2563eb26;
+  background: color-mix(in oklab, var(--color-accent) 15%, transparent);
   animation: tutorial-guide-pulse 1.4s ease-out infinite;
 }
 .tutorial-guide__pulse--right {
-  border-color: #ea580c;
-  background: #ea580c26;
+  border-color: var(--color-danger);
+  background: color-mix(in oklab, var(--color-danger) 15%, transparent);
 }
 .tutorial-guide__gesture {
   position: absolute;
@@ -454,8 +454,8 @@ watch(
   bottom: calc(100% + 8px);
   padding: 3px 8px;
   border-radius: 4px;
-  background: #1d4ed8;
-  color: white;
+  background: var(--color-accent);
+  color: var(--td-text-color-anti);
   white-space: nowrap;
   font-size: 12px;
 }
@@ -463,14 +463,14 @@ watch(
   position: fixed;
   z-index: 20000;
   pointer-events: none;
-  border: 2px dashed #2563eb;
-  background: #2563eb12;
+  border: 2px dashed var(--color-accent);
+  background: color-mix(in oklab, var(--color-accent) 7%, transparent);
 }
 .tutorial-guide__cursor {
   position: absolute;
   left: 0;
   top: 0;
-  color: #2563eb;
+  color: var(--color-accent);
 }
 .tutorial-guide__drawing--active .tutorial-guide__cursor {
   animation: tutorial-guide-drag 650ms ease-in-out forwards;
