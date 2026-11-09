@@ -44,15 +44,7 @@ const nameSchema = computed<SFormSchema>(() => {
       field: 'name',
       label: trans('designer.elementDialog.nameLabel'),
       props: {
-        onBlur: function () {
-          if (node.value) {
-            ctx.commands.invoke(
-              'element.setName',
-              node.value.id,
-              String(nameValues.value.name ?? ''),
-            )
-          }
-        },
+        onBlur: commitName,
         placeholder: trans('designer.elementDialog.namePlaceholder'),
       },
       type: 'input',
@@ -95,6 +87,22 @@ const tabGroups = computed(() => {
   return groups
 })
 
+function commitName(): void {
+  if (node.value) {
+    ctx.commands.invoke(
+      'element.setName',
+      node.value.id,
+      String(nameValues.value.name ?? ''),
+    )
+  }
+}
+
+function closeDialog(): void {
+  commitName()
+  store.history.commit()
+  store.ui.closeDialog()
+}
+
 // 弹窗为宽容器：复合属性控件（如表格）据此切换宽版布局
 provideInspectorLayout('wide')
 
@@ -125,8 +133,8 @@ watch(node, (value) => {
     :body-padding="false"
     :cancel-btn="null"
     :confirm-btn="trans('designer.elementDialog.closeButton')"
-    @close="store.ui.closeDialog()"
-    @confirm="store.ui.closeDialog()"
+    @close="closeDialog"
+    @confirm="closeDialog"
   >
     <template #header>
       <icon :name="definition?.icon ?? 'dots'" class="h-4 w-4 text-accent" />

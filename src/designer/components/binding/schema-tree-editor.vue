@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cloneDeep } from 'es-toolkit'
+import { cloneDeep, isEqual } from 'es-toolkit'
 import { computed } from 'vue'
 
 import type { DataSourceField, SchemaFieldType } from '@/core/types'
@@ -10,7 +10,6 @@ import { trans } from '@/locales/runtime'
 
 interface SchemaTreeNode {
   children?: SchemaTreeNode[]
-  field: DataSourceField
   value: string
 }
 
@@ -34,8 +33,24 @@ const typeOptions = computed(() => {
     },
   )
 })
-const nodes = computed(() => {
-  return buildNodes(props.fields)
+const fieldsByPath = computed(() => {
+  const fields = new Map<string, DataSourceField>()
+
+  function collect(siblings: DataSourceField[], prefix = ''): void {
+    siblings.forEach((field, index) => {
+      const path = prefix ? `${prefix}.${index}` : String(index)
+      fields.set(path, field)
+      collect(field.children ?? [], path)
+    })
+  }
+
+  collect(props.fields)
+  return fields
+})
+const nodes = computed<SchemaTreeNode[]>((previous) => {
+  const next = buildNodes(props.fields)
+  // TDesign reloads tree items when data changes; text edits must retain them.
+  return previous && isEqual(previous, next) ? previous : next
 })
 
 function buildNodes(fields: DataSourceField[], prefix = ''): SchemaTreeNode[] {
@@ -45,7 +60,6 @@ function buildNodes(fields: DataSourceField[], prefix = ''): SchemaTreeNode[] {
       children: field.children?.length
         ? buildNodes(field.children, value)
         : undefined,
-      field,
       value,
     }
   })
@@ -143,7 +157,7 @@ function addNewField(): void {
         <template #label="{ node }">
           <div class="schema-tree-editor__node" @click.stop>
             <t-input
-              :model-value="node.data.field.name"
+              :model-value="fieldsByPath.get(String(node.value))?.name"
               :aria-label="
                 trans('designer.schemaTreeEditor.fieldNamePlaceholder')
               "
@@ -156,7 +170,7 @@ function addNewField(): void {
               "
             />
             <t-input
-              :model-value="node.data.field.label"
+              :model-value="fieldsByPath.get(String(node.value))?.label"
               :aria-label="
                 trans('designer.schemaTreeEditor.displayNamePlaceholder')
               "
@@ -169,7 +183,7 @@ function addNewField(): void {
               "
             />
             <t-select
-              :model-value="node.data.field.type"
+              :model-value="fieldsByPath.get(String(node.value))?.type"
               :aria-label="trans('designer.schemaTreeEditor.fieldTypeTitle')"
               :popup-props="popupProps"
               :options="typeOptions"
@@ -185,21 +199,21 @@ function addNewField(): void {
           <div class="schema-tree-editor__actions" @click.stop>
             <t-button
               v-if="
-                node.data.field.type === 'object' ||
-                node.data.field.type === 'array'
+                fieldsByPath.get(String(node.value))?.type === 'object' ||
+                fieldsByPath.get(String(node.value))?.type === 'array'
               "
               variant="text"
               shape="square"
               :title="
                 trans(
-                  node.data.field.type === 'array'
+                  fieldsByPath.get(String(node.value))?.type === 'array'
                     ? 'designer.schemaTreeEditor.addItemFieldTitle'
                     : 'designer.schemaTreeEditor.addChildFieldTitle',
                 )
               "
               :aria-label="
                 trans(
-                  node.data.field.type === 'array'
+                  fieldsByPath.get(String(node.value))?.type === 'array'
                     ? 'designer.schemaTreeEditor.addItemFieldTitle'
                     : 'designer.schemaTreeEditor.addChildFieldTitle',
                 )

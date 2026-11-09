@@ -14,6 +14,7 @@ import {
   deserializeDocument,
   findElement,
   findElementContainer,
+  getTemplatePage,
   NO_TEMPLATE_ID,
   resolveDocumentTemplate,
   resolvePageTemplates,
@@ -52,6 +53,51 @@ function buildDocument(): PrintDocument {
 }
 
 describe('page templates deserialization', () => {
+  it('restores missing facing margins and preserves explicit zero margins', () => {
+    const margins = { bottom: 12, left: 15, right: 15, top: 18 }
+    const zeroMargins = { bottom: 0, left: 0, right: 0, top: 0 }
+    const template = createTemplate('Facing', {
+      height: 148,
+      margins,
+      width: 210,
+    })
+    template.facingPages = true
+    template.evenPage = createPage(210, 148)
+    const source = { pages: [createPage()], templates: [template] }
+    const { document: restoredDocument } = deserializeDocument(source)
+    const restored = restoredDocument.templates?.find(
+      (item) => item.id === template.id,
+    )
+    expect(restored?.evenPage?.margins).toEqual(margins)
+    expect(restored?.evenPage?.margins).not.toBe(restored?.page.margins)
+    expect(template.evenPage.margins).toBeUndefined()
+    template.evenPage.margins = zeroMargins
+    const { document: explicitDocument } = deserializeDocument(source)
+    const explicit = explicitDocument.templates?.find(
+      (item) => item.id === template.id,
+    )
+    expect(explicit?.evenPage?.margins).toEqual(zeroMargins)
+  })
+
+  it('rejects inherited margins that leave no content area on the even page', () => {
+    const template = createTemplate('Facing', {
+      height: 100,
+      margins: { bottom: 20, left: 10, right: 10, top: 20 },
+      width: 100,
+    })
+    template.facingPages = true
+    template.evenPage = createPage(100, 40)
+
+    expect(() => getTemplatePage(template, 2)).toThrow()
+    expect(() =>
+      deserializeDocument({
+        pages: [createPage()],
+        templates: [template],
+      }),
+    ).toThrow()
+    expect(template.evenPage.margins).toBeUndefined()
+  })
+
   it('always keeps a builtin blank template after deserialization', () => {
     const { document } = deserializeDocument({ pages: [{ id: 'p1' }] })
     const blank = document.templates?.find(
@@ -86,6 +132,35 @@ describe('page templates deserialization', () => {
 })
 
 describe('resolvePageTemplates', () => {
+  it('inherits only missing even-page margins while retaining independent page geometry and content', () => {
+    const margins = { bottom: 12, left: 15, right: 10, top: 18 }
+    const template = createTemplate('Facing', {
+      height: 148,
+      margins,
+      width: 210,
+    })
+    template.facingPages = true
+    const evenPage = createPage(100, 80)
+    evenPage.elements = [createElement('rect')]
+    template.evenPage = evenPage
+
+    const resolved = getTemplatePage(template, 2)
+    expect(resolved).toEqual({ ...evenPage, margins })
+    expect(resolved.margins).not.toBe(template.page.margins)
+    expect(resolved.elements).toBe(evenPage.elements)
+    expect(evenPage.margins).toBeUndefined()
+    expect(getTemplatePage(template, 1)).toBe(template.page)
+    expect(getTemplatePage(template, 0)).toBe(template.page)
+
+    const zeroMargins = { bottom: 0, left: 0, right: 0, top: 0 }
+    evenPage.margins = zeroMargins
+    expect(getTemplatePage(template, 2)).toBe(evenPage)
+    expect(getTemplatePage(template, 2).margins).toEqual(zeroMargins)
+
+    template.facingPages = false
+    expect(getTemplatePage(template, 2)).toBe(template.page)
+  })
+
   it('keeps retained even-page content addressable when facing pages are disabled', () => {
     const template = createTemplate('Template')
     template.evenPage = createPage()
