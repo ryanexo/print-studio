@@ -15,6 +15,7 @@ import { i18n } from '@/locales/runtime'
 import VariableFormatterEditor from '../components/variable-text/variable-formatter-editor.vue'
 import VariableTextField from '../components/variable-text/variable-text-field.vue'
 import { getEditorContext } from '../context/editor-context'
+import { getTextInput } from '../services/text-input'
 
 const ctx = getEditorContext()
 const wrappers: VueWrapper[] = []
@@ -59,6 +60,41 @@ function mountFormatterEditor(
 }
 
 describe('variable text field', () => {
+  it('replaces the complete value including chips, multiline text and empty input', async () => {
+    const wrapper = mountField('Old {{ $document.pageNumber }}', {
+      multiline: true,
+    })
+    const element = wrapper.get('.variable-text__editor').element as HTMLElement
+    const control = getTextInput(element)
+    const value = 'New\n{{ $document.pageCount }}'
+
+    expect(control?.multiline()).toBe(true)
+    control?.write(value)
+    await nextTick()
+    expect(control?.read()).toBe(value)
+    expect(wrapper.get('.variable-text__chip').text()).toBe('总页数')
+    control?.write('')
+    await nextTick()
+    expect(control?.read()).toBe('')
+    expect(wrapper.findAll('.variable-text__chip')).toHaveLength(0)
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([''])
+  })
+
+  it.each(['readonly', 'disabled'])(
+    'does not write to a %s text control',
+    (mode) => {
+      const source = 'Original {{ $document.pageNumber }}'
+      const wrapper = mountField(source, { [mode]: true })
+      const element = wrapper.get('.variable-text__editor')
+        .element as HTMLElement
+      const control = getTextInput(element)
+      expect(control?.editable()).toBe(false)
+      control?.write('Changed')
+      expect(control?.read()).toBe(source)
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    },
+  )
+
   it.each(['readonly', 'disabled'])(
     'does not mutate %s content through clipboard events',
     async (mode) => {

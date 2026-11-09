@@ -1,5 +1,115 @@
 import { expect, test } from '@playwright/test'
 
+test('finalizes a freely drawn table before publishing its creation event', async ({
+  page,
+}) => {
+  const eventMessages: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'log') {
+      eventMessages.push(message.text())
+    }
+  })
+  await page.goto('/')
+  await expect(page.locator('[data-designer-shell]')).toBeVisible()
+  await expect(
+    page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
+  ).toBeHidden()
+  await page.evaluate(() => {
+    const target = window as unknown as {
+      __designer: import('../src/designer/context/editor-context').EditorContext
+      addedTableHeight?: number
+    }
+    const ctx = target.__designer
+    ctx.events.on('*', console.log)
+    ctx.events.on('element:added', ({ node }) => {
+      target.addedTableHeight = node.height
+    })
+    const store = ctx.store()
+    store.document.create()
+    store.view.updateSettings({
+      snapToElements: false,
+      snapToGrid: false,
+      snapToGuides: false,
+      snapToMargins: false,
+    })
+    store.view.setTool('element:table')
+    store.history.reset()
+  })
+
+  const surface = page.locator('[data-page-surface]').first()
+  await surface.scrollIntoViewIfNeeded()
+  const bounds = await surface.boundingBox()
+  if (!bounds) {
+    throw new Error('Missing page surface bounds')
+  }
+  const start = {
+    x: Math.max(bounds.x, 320) + 100,
+    y: Math.max(bounds.y, 130) + 150,
+  }
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(start.x - 60, start.y - 15, { steps: 5 })
+  const draft = await page.evaluate(() => {
+    const target = window as unknown as {
+      __designer: import('../src/designer/context/editor-context').EditorContext
+    }
+    const store = target.__designer.store()
+    return {
+      node: store.element.draftElement,
+      pageCount: store.page.active?.elements.length,
+    }
+  })
+  if (!draft.node) {
+    throw new Error('Missing table draft')
+  }
+  expect(draft.pageCount).toBe(0)
+  expect(draft.node.height).toBeLessThan(10)
+  const bottom = draft.node.y + draft.node.height
+  await page.mouse.up()
+
+  const result = await page.evaluate(() => {
+    const target = window as unknown as {
+      __designer: import('../src/designer/context/editor-context').EditorContext
+      addedTableHeight?: number
+    }
+    const ctx = target.__designer
+    const store = ctx.store()
+    const node = store.page.active?.elements[0]
+    if (!node) {
+      throw new Error('Missing created table')
+    }
+    const minimum = ctx.elements.get(node.type)?.getMinSize?.({
+      node,
+      props: node.props,
+    })
+    if (!minimum) {
+      throw new Error('Missing table minimum size')
+    }
+    return {
+      addedHeight: target.addedTableHeight,
+      minimum,
+      node,
+      selection: store.selection.ids,
+    }
+  })
+  expect(result.node.height).toBeCloseTo(result.minimum.height, 2)
+  expect(result.node.height).toBeGreaterThan(draft.node.height)
+  expect(result.node.y + result.node.height).toBeCloseTo(bottom, 2)
+  expect(result.node.x).toBe(draft.node.x)
+  expect(result.addedHeight).toBe(result.node.height)
+  expect(result.selection).toEqual([result.node.id])
+  for (const event of [
+    'drag:start',
+    'drag:end',
+    'element:added',
+    'action:element.commitDraft',
+  ]) {
+    expect(eventMessages.some((message) => message.startsWith(event))).toBe(
+      true,
+    )
+  }
+})
+
 test('commits canvas variable text through the shared history and event flow', async ({
   page,
 }) => {

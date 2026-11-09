@@ -2,7 +2,10 @@
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import type { Point } from '@/core/geometry'
+
 import { createElement } from '@/core/document-model'
+import { getElementMinSize } from '@/core/element-transform'
 import { PX_PER_MM, round } from '@/core/units'
 import { registerBuiltinElements } from '@/elements'
 
@@ -30,7 +33,8 @@ function simulateElementCreation(
   type: string,
   x: number,
   y: number,
-  dragDistance = 0,
+  dragDistance: number | Point = 0,
+  options: { beforeRelease?: () => void; cancel?: boolean } = {},
 ): void {
   const store = useEditorStore()
   const page = getPage()
@@ -46,16 +50,21 @@ function simulateElementCreation(
   } as unknown as PointerEvent
   beginCreateDrag(store, event, type, page)
 
-  if (dragDistance > 0) {
+  const delta =
+    typeof dragDistance === 'number'
+      ? { x: dragDistance, y: dragDistance }
+      : dragDistance
+  if (delta.x !== 0 || delta.y !== 0) {
     const move = new MouseEvent('pointermove', {
-      clientX: event.clientX + dragDistance,
-      clientY: event.clientY + dragDistance,
+      clientX: event.clientX + delta.x,
+      clientY: event.clientY + delta.y,
     })
     Object.defineProperty(move, 'pointerId', { value: 1 })
     window.dispatchEvent(move)
   }
 
-  const release = new MouseEvent('pointerup')
+  options.beforeRelease?.()
+  const release = new MouseEvent(options.cancel ? 'pointercancel' : 'pointerup')
   Object.defineProperty(release, 'pointerId', { value: 1 })
   window.dispatchEvent(release)
 }
@@ -149,6 +158,137 @@ describe('click element creation', () => {
       height: expected.height,
       x: round(page.width - expected.width),
       y: round(page.height - expected.height),
+    })
+  })
+})
+
+describe('drag creation size constraints', () => {
+  beforeEach(() => {
+    const store = useEditorStore()
+    store.view.updateSettings({
+      snapToElements: false,
+      snapToGrid: false,
+      snapToGuides: false,
+      snapToMargins: false,
+    })
+    store.history.reset()
+  })
+
+  it.each([
+    { x: 40, y: 15 },
+    { x: -40, y: 15 },
+    { x: 40, y: -15 },
+    { x: -40, y: -15 },
+  ])(
+    'keeps a small table draft free and anchors its final bounds for %o',
+    (delta) => {
+      const store = useEditorStore()
+      const minimum = getElementMinSize(createElement('table'))
+      const width = round(Math.abs(delta.x) / PX_PER_MM)
+      const height = round(minimum.height)
+
+      simulateElementCreation('table', 100, 100, delta, {
+        beforeRelease() {
+          expect(store.element.draftElement).toMatchObject({
+            height: round(Math.abs(delta.y) / PX_PER_MM),
+            width,
+          })
+          expect(getPage().elements).toHaveLength(0)
+          expect(store.history.canUndo).toBe(false)
+        },
+      })
+
+      const node = getPage().elements[0]
+      expect(node).toMatchObject({
+        height,
+        width,
+        x: delta.x < 0 ? round(100 - width) : 100,
+        y: delta.y < 0 ? round(100 - height) : 100,
+      })
+      expect(store.selection.ids).toEqual([node.id])
+      expect(store.element.draftElement).toBeNull()
+      expect(store.element.draftPageId).toBe('')
+      store.history.undo()
+      expect(getPage().elements).toHaveLength(0)
+      expect(store.history.canUndo).toBe(false)
+      store.history.redo()
+      expect(getPage().elements[0]).toEqual(node)
+    },
+  )
+
+  it('preserves a table drawn taller than its natural height', () => {
+    simulateElementCreation('table', 100, 100, { x: 120, y: -180 })
+
+    expect(getPage().elements[0]).toMatchObject({
+      height: round(180 / PX_PER_MM),
+      width: round(120 / PX_PER_MM),
+      x: 100,
+      y: round(100 - 180 / PX_PER_MM),
+    })
+  })
+
+  it('anchors a near-horizontal upward draw to the pointer starting position', () => {
+    simulateElementCreation('table', 100, 100, { x: 40, y: -0.5 })
+
+    const node = getPage().elements[0]
+    expect(node.y + node.height).toBeCloseTo(100, 2)
+    expect(node.height).toBeCloseTo(
+      getElementMinSize(createElement('table')).height,
+      2,
+    )
+  })
+
+  it('discards a cancelled undersized table without recording history', () => {
+    const store = useEditorStore()
+    simulateElementCreation('table', 100, 100, 15, { cancel: true })
+
+    expect(getPage().elements).toHaveLength(0)
+    expect(store.element.draftElement).toBeNull()
+    expect(store.element.draftPageId).toBe('')
+    expect(store.history.canUndo).toBe(false)
+  })
+
+  it.each([
+    { height: 1, pointCount: undefined, type: 'rect' },
+    { height: round(40 / PX_PER_MM), pointCount: undefined, type: 'qrcode' },
+    { height: 0, pointCount: 2, type: 'line' },
+  ])(
+    'preserves the existing $type geometry when committing',
+    ({ height, pointCount, type }) => {
+      const store = useEditorStore()
+      simulateElementCreation(
+        type,
+        100,
+        100,
+        { x: 40, y: 0 },
+        {
+          beforeRelease() {
+            expect(store.element.draftElement).not.toBeNull()
+          },
+        },
+      )
+
+      const node = getPage().elements[0]
+      expect(node.width).toBeCloseTo(40 / PX_PER_MM, 2)
+      expect(node.x).toBe(100)
+      expect(node.y).toBe(100)
+      expect(node.height).toBe(height)
+      expect(node.points?.length).toBe(pointCount)
+    },
+  )
+
+  it('enforces the same minimum when a draft is committed directly', () => {
+    const store = useEditorStore()
+    const draft = createElement('table', { x: 10, y: 20 })
+    const minimum = getElementMinSize(draft)
+    draft.height = 1
+    store.element.setDraft(draft, getPage().id)
+    const node = store.element.commitDraft()
+
+    expect(node).toMatchObject({
+      height: round(minimum.height),
+      x: 10,
+      y: 20,
     })
   })
 })

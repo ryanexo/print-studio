@@ -181,6 +181,15 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
     options.setValue(serialize())
   }
 
+  function replaceText(value: string): void {
+    if (!options.editable()) {
+      return
+    }
+
+    render(value)
+    commitChange()
+  }
+
   function isInsideRoot(node: Node | null): boolean {
     const root = getRoot()
     return Boolean(root && node && root.contains(node))
@@ -410,6 +419,7 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
     refreshChips,
     removeAdjacentChip,
     removeChip,
+    replaceText,
     select,
     serialize,
     syncFromValue,

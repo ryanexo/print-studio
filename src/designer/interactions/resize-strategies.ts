@@ -3,7 +3,10 @@ import type { HandleId, Point, Rect } from '@/core/geometry'
 import type { ElementNode, PageNode } from '@/core/types'
 
 import { elementRegistry } from '@/core/element-registry'
-import { constrainElementSize } from '@/core/element-transform'
+import {
+  constrainElementSize,
+  getElementMinSize,
+} from '@/core/element-transform'
 import {
   HANDLE_DIRS,
   nodeGeometrySnapshot,
@@ -33,22 +36,6 @@ interface ResizeResult {
 }
 
 type ResizeStrategy = (mouse: Point, startPoint: Point) => ResizeResult
-
-const DEFAULT_MIN_SIZE = 1
-
-function minSizeOfNode(
-  node: ElementNode,
-  elements = elementRegistry,
-): { height: number; width: number } {
-  const minimum = elements
-    .get(node.type)
-    ?.getMinSize?.({ node, props: node.props })
-
-  return {
-    height: Math.max(DEFAULT_MIN_SIZE, minimum?.height ?? DEFAULT_MIN_SIZE),
-    width: Math.max(DEFAULT_MIN_SIZE, minimum?.width ?? DEFAULT_MIN_SIZE),
-  }
-}
 
 function applyEdgeSnapToRect(
   next: Rect,
@@ -116,7 +103,7 @@ function createSingleResizeStrategy(
   options: ResizeOptions,
 ): ResizeStrategy {
   const start = nodeGeometrySnapshot(node)
-  const minimum = minSizeOfNode(node, options.elements)
+  const minimum = getElementMinSize(node, options.elements)
   const aspectRatio = (options.elements ?? elementRegistry).get(
     node.type,
   )?.aspectRatio
@@ -218,7 +205,7 @@ function getMinimumGroupScale(
   let scaleX = 0
   let scaleY = 0
   for (const node of nodes) {
-    const minimum = minSizeOfNode(node, elements)
+    const minimum = getElementMinSize(node, elements)
     scaleX = Math.max(scaleX, node.width > 0 ? minimum.width / node.width : 0)
     scaleY = Math.max(
       scaleY,

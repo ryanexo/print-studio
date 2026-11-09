@@ -6,15 +6,19 @@ import { defineComponent, nextTick } from 'vue'
 
 import type { DesignerEventMap } from '@/core/events'
 
+import { ZIndexKey } from '@/composables/use-z-index'
 import { expandDocument } from '@/core/document-expand'
 import { createBlankTemplate, createPage } from '@/core/document-model'
 import { TypedEventBus } from '@/core/events'
 import { registerBuiltinElements } from '@/elements'
 import { i18n } from '@/locales/runtime'
 
+import VariableTextField from '../components/variable-text/variable-text-field.vue'
+import { EditorContextKey } from '../context/editor-context'
 import { createEditorRuntime } from '../context/editor-runtime'
 import { bindStoreEvents } from '../events/store-event-bindings'
 import { tutorialsPlugin } from '../plugins/tutorials'
+import { getTextInput } from '../services/text-input'
 import { defineEditorStore } from '../stores/editor-store'
 import { builtinTutorials, tutorialSteps } from '../tutorials/builtins'
 import {
@@ -53,6 +57,150 @@ function createStore(options: Parameters<typeof defineEditorStore>[0] = {}) {
 }
 
 describe('task tutorials', () => {
+  it.each(builtinTutorials)(
+    'fills every text operation using the real variable editor ($id)',
+    async (course) => {
+      const ctx = createEditorRuntime()
+      const root = document.createElement('div')
+      root.innerHTML =
+        '<div class="base-dialog-host" data-dialog-active="true"><div class="base-dialog"><div data-inspector-key="text"></div></div></div>'
+      document.body.append(root)
+      const visible = vi
+        .spyOn(HTMLElement.prototype, 'getClientRects')
+        .mockReturnValue([new DOMRect(0, 0, 20, 20)] as unknown as DOMRectList)
+      const scroll = vi.fn()
+      const wrapper = mount(VariableTextField, {
+        attachTo: root.querySelector('[data-inspector-key="text"]') as Element,
+        global: {
+          provide: {
+            [EditorContextKey]: ctx,
+            [ZIndexKey]: ctx.zIndex,
+          },
+        },
+        props: {
+          modelValue: 'Original {{ $document.pageNumber }}',
+          multiline: true,
+        },
+      })
+      const editor = wrapper.get('.variable-text__editor')
+        .element as HTMLElement
+      editor.scrollIntoView = scroll
+      const blur = vi.fn()
+      editor.addEventListener('blur', blur)
+
+      try {
+        const operations = buildTutorialOperations(
+          course,
+          ctx.elements.get('text'),
+        ).filter(
+          (operation) =>
+            operation.action === 'input' &&
+            operation.target.selector.includes('data-inspector-key="text"'),
+        )
+        expect(operations.length).toBeGreaterThan(5)
+        for (const operation of operations) {
+          expect(resolveTutorialTarget(ctx, root, operation.target)).toBe(
+            editor,
+          )
+          await performTutorialOperation(
+            ctx,
+            root,
+            operation,
+            new AbortController().signal,
+            { replay: true },
+          )
+          expect(getTextInput(editor)?.read()).toBe(operation.value)
+          expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([
+            operation.value,
+          ])
+          if (operation.value?.includes('{{')) {
+            expect(
+              wrapper.findAll('.variable-text__chip').length,
+            ).toBeGreaterThan(0)
+          }
+        }
+        expect(blur).toHaveBeenCalledTimes(operations.length)
+        const control = getTextInput(editor)
+        wrapper.unmount()
+        expect(control).toBeDefined()
+        expect(getTextInput(editor)).toBeUndefined()
+      } finally {
+        if (wrapper.exists()) {
+          wrapper.unmount()
+        }
+        visible.mockRestore()
+        root.remove()
+        ctx.dispose?.()
+      }
+    },
+  )
+
+  it('observes manual rich text input as expressions, not rendered chip labels', async () => {
+    const ctx = createEditorRuntime()
+    const root = document.createElement('div')
+    document.body.append(root)
+    const visible = vi
+      .spyOn(HTMLElement.prototype, 'getClientRects')
+      .mockReturnValue([new DOMRect(0, 0, 20, 20)] as unknown as DOMRectList)
+    const operations = buildTutorialOperations(builtinTutorials[0])
+      .slice(0, 2)
+      .map((operation, index) => {
+        return {
+          ...operation,
+          action: index === 0 ? ('input' as const) : ('inspect' as const),
+          target: { input: true, selector: '.variable-text' },
+          value: 'Page {{ $document.pageNumber }}',
+        }
+      })
+    ctx.plugins.use(tutorialsPlugin)
+    ctx.store().tutorial.open()
+    ctx.store().tutorial.start('delivery', operations)
+    const playback = mount(
+      defineComponent({
+        setup() {
+          useTutorialPlayback(ctx, () => root)
+          return () => null
+        },
+      }),
+    )
+    const wrapper = mount(VariableTextField, {
+      attachTo: root,
+      global: {
+        provide: { [EditorContextKey]: ctx, [ZIndexKey]: ctx.zIndex },
+      },
+      props: { modelValue: '', multiline: true },
+    })
+    const editor = wrapper.get('.variable-text__editor')
+    const editorElement = editor.element as HTMLElement
+    editorElement.scrollIntoView = vi.fn()
+    vi.spyOn(editorElement, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 20, 20),
+    )
+
+    try {
+      await vi.advanceTimersByTimeAsync(20)
+      await wrapper.setProps({ modelValue: operations[0].value })
+      expect(editor.text()).toContain('当前页码')
+      await editor.trigger('input')
+      await vi.advanceTimersByTimeAsync(200)
+      editorElement.textContent = 'Not finished'
+      await editor.trigger('input')
+      await vi.advanceTimersByTimeAsync(200)
+      expect(ctx.store().tutorial.current).toBe(0)
+      await wrapper.setProps({ modelValue: 'Different' })
+      await wrapper.setProps({ modelValue: operations[0].value })
+      await editor.trigger('input')
+      await vi.advanceTimersByTimeAsync(400)
+      expect(ctx.store().tutorial.current).toBe(1)
+    } finally {
+      playback.unmount()
+      wrapper.unmount()
+      visible.mockRestore()
+      root.remove()
+      ctx.dispose?.()
+    }
+  })
+
   it('hides focus for collapsed and closing targets and clears it between steps', async () => {
     const ctx = createEditorRuntime()
     ctx.plugins.use(tutorialsPlugin)

@@ -215,7 +215,7 @@ export function beginCreateDrag(
         )
         store.element.setDraft(draft, page.id)
       }
-      store.element.commitDraft()
+      store.element.commitDraft(moved ? startPoint : undefined)
     },
     onMove(session: DragSession) {
       const current = getStageService(store).contentMmFromClient(

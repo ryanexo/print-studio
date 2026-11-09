@@ -17,6 +17,20 @@ import { round } from './units'
 export type TransformKey =
   'height' | 'opacity' | 'rotation' | 'width' | 'x' | 'y'
 
+export function getElementMinSize(
+  node: ElementNode,
+  elements: ElementRegistry = elementRegistry,
+): { height: number; width: number } {
+  const minimum = elements
+    .get(node.type)
+    ?.getMinSize?.({ node, props: node.props })
+
+  return {
+    height: Math.max(1, minimum?.height ?? 1),
+    width: Math.max(1, minimum?.width ?? 1),
+  }
+}
+
 export function constrainElementSize(
   node: ElementNode,
   patch: Partial<ElementNode>,
