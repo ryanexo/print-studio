@@ -1,0 +1,53 @@
+name: Deploy Docs
+
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - 'tests/**'
+      - 'test-results/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同一时刻只保留一次部署，新提交会取消进行中的旧部署
+concurrency:
+  group: deploy-docs
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 构建文档站
+        run: pnpm docs:build
+        env:
+          # 站点部署在 https://ryanexo.github.io/print-studio.github.io/ 子路径下
+          DOCS_BASE: /print-studio.github.io/
+
+      - name: 跨仓库部署到 print-studio.github.io
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          # PAGES_TOKEN 为本仓库 Actions Secret，存放对 print-studio.github.io 有
+          # Contents 读写权限的 Personal Access Token（GITHUB_TOKEN 无法跨仓库）
+          personal_token: ${{ secrets.PAGES_TOKEN }}
+          external_repository: ryanexo/print-studio.github.io
+          publish_branch: gh-pages
+          publish_dir: dist/docs
+          # 每次部署重置为单提交，避免部署分支历史无限增长
+          force_orphan: true

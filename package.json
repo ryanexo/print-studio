@@ -16,6 +16,7 @@
     "build:web": "pnpm typecheck && vite build",
     "build:lib": "pnpm typecheck && vite build --config vite.lib.config.ts",
     "publish:lib": "pnpm build:lib && npm publish ./dist/lib",
+    "publish:docs": "gh workflow run deploy-docs.yml --ref master && gh run watch --exit-status",
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "eslint .",
