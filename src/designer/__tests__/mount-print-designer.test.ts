@@ -328,6 +328,118 @@ describe('framework independent subscriptions', () => {
   })
 })
 
+describe('studio unified mounting', () => {
+  async function mountAndWait(
+    studio: DesignStudio,
+    options: Parameters<DesignStudio['mount']>[0],
+  ) {
+    const mounting = studio.mount(options)
+    await vi.advanceTimersByTimeAsync(1300)
+    await mounting
+  }
+
+  function assertWorkspace(container: HTMLElement) {
+    expect(
+      container
+        .querySelector('iframe')
+        ?.contentDocument?.querySelector('[data-workspace]'),
+    ).not.toBeNull()
+  }
+
+  it('mounts by element or selector, awaits readiness and unmounts without losing state', async () => {
+    const studio = createStudio()
+    const container = createContainer()
+    container.id = 'unified-mount-target'
+    await mountAndWait(studio, { el: container })
+    assertWorkspace(container)
+    studio.document.rename('Unified')
+    studio.unmount()
+    studio.unmount()
+    expect(container.children).toHaveLength(0)
+    expect(studio.document.data.name).toBe('Unified')
+    await mountAndWait(studio, { el: '#unified-mount-target' })
+    assertWorkspace(container)
+    studio.unmount()
+    expect(container.children).toHaveLength(0)
+  })
+
+  it('rejects concurrent mounts and accepts remount after unmount', async () => {
+    const studio = createStudio()
+    const container = createContainer()
+    await mountAndWait(studio, { el: container })
+    await expect(studio.mount({ el: container })).rejects.toThrow(
+      'already mounted',
+    )
+    assertWorkspace(container)
+    studio.unmount()
+    await mountAndWait(studio, { el: container })
+    assertWorkspace(container)
+    studio.unmount()
+    expect(container.children).toHaveLength(0)
+  })
+
+  it('cancels a pending mount when unmount is called before readiness', async () => {
+    const studio = createStudio()
+    const container = createContainer()
+    const mounting = studio.mount({ el: container })
+    studio.unmount()
+    await expect(mounting).rejects.toMatchObject({ name: 'AbortError' })
+    expect(container.children).toHaveLength(0)
+    await mountAndWait(studio, { el: container })
+    assertWorkspace(container)
+    studio.unmount()
+  })
+
+  it('rejects a missing mount target and keeps the studio usable', async () => {
+    const studio = createStudio()
+    await expect(studio.mount({ el: '#missing-target' })).rejects.toThrow(
+      'not found',
+    )
+    const container = createContainer()
+    await mountAndWait(studio, { el: container })
+    assertWorkspace(container)
+    studio.unmount()
+    expect(container.children).toHaveLength(0)
+  })
+
+  it('rejects and cleans up when the view fails to start, then allows remount', async () => {
+    const studio = createStudio()
+    const container = createContainer()
+    const error = new Error('startup failed')
+    const mounting = studio.mount({
+      el: container,
+      plugins: [
+        {
+          name: 'test:unified-failure',
+          setup: () => {
+            throw error
+          },
+        },
+      ],
+    })
+    const failure = expect(mounting).rejects.toBe(error)
+    await vi.advanceTimersByTimeAsync(1300)
+    await failure
+    expect(container.children).toHaveLength(0)
+    await mountAndWait(studio, { el: container })
+    assertWorkspace(container)
+    studio.unmount()
+    expect(container.children).toHaveLength(0)
+  })
+
+  it('unmounts the mounted view when the studio is disposed', async () => {
+    const studio = createStudio()
+    const container = createContainer()
+    await mountAndWait(studio, { el: container })
+    assertWorkspace(container)
+    studio.dispose()
+    expect(container.children).toHaveLength(0)
+    await expect(studio.mount({ el: container })).rejects.toThrow(
+      'Print studio has been disposed',
+    )
+  })
+})
+
 describe('Vue iframe designer mounting', () => {
   it('uses the latest save callback without recreating the owned context', async () => {
     const originalSave = vi.fn()

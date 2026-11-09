@@ -1,6 +1,6 @@
 # PrintDesigner 组件
 
-`PrintDesigner` 是连接工作区的 Vue 可视化设计器组件，从 `print-studio/vue` 导入。接入方式与界面配置见[挂载设计器](./integration-mount)；非 Vue 宿主使用 [mountPrintDesigner()](./mount-print-designer)。
+`PrintDesigner` 是连接工作区的 Vue 可视化设计器组件，从 `print-studio/vue` 导入。接入方式与界面配置见[挂载设计器](./integration-mount)；非 Vue 宿主使用 [studio.mount({ el })](./mount-print-designer)。
 
 ```ts
 import { PrintDesigner, usePrintStudio } from 'print-studio/vue'
@@ -11,7 +11,6 @@ import { PrintDesigner, usePrintStudio } from 'print-studio/vue'
 ```vue
 <script setup lang="ts">
 import { PrintDesigner, usePrintStudio } from 'print-studio/vue'
-import 'print-studio/style.css'
 
 const studio = usePrintStudio({ storage: false })
 </script>
@@ -21,7 +20,7 @@ const studio = usePrintStudio({ storage: false })
 </template>
 ```
 
-宿主容器必须有明确高度；样式导入一次。推荐显式传入 `studio`，业务按钮与设计器即可共用一份文档，不必通过 `ready` 事件获取上下文。
+宿主容器必须有明确高度；库样式无需导入。推荐显式传入 `studio`，业务按钮与设计器即可共用一份文档，不必通过 `ready` 事件获取上下文。
 
 ## Props
 

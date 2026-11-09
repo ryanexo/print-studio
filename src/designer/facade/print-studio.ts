@@ -5,9 +5,14 @@ import type { FollowBlock, PageTemplate, RepeatGroup } from '@/core/types'
 import type { DesignStudio, PrintStudioOptions } from '@/studio-types'
 
 import type { EditorContext } from '../context/editor-context'
+import type { MountedPrintDesigner, StudioMountOptions } from '../types'
 import type { EntityReference } from './entities'
 
-import { bindStudioContext, unbindStudioContext } from './bindings'
+import {
+  bindStudioContext,
+  getStudioContext,
+  unbindStudioContext,
+} from './bindings'
 import { createEditingFacade } from './editing'
 import { createElementsFacade } from './elements'
 import {
@@ -26,6 +31,9 @@ export function createStudioFacade(
   onDispose?: () => void,
 ): DesignStudio {
   let disposed = false
+  let mountedDesigner: MountedPrintDesigner | undefined
+  let mountPending = false
+  let mountCancelled = false
   const access = createFacadeAccess(ctx)
   const stateFacade = createStateFacade(ctx, access)
   const defaultElementType = options.defaultElementType ?? 'text'
@@ -148,10 +156,76 @@ export function createStudioFacade(
       return
     }
     disposed = true
+    unmountDesigner()
     stateFacade.dispose()
     access.dispose()
     unbindStudioContext(studio)
     onDispose?.()
+  }
+
+  function unmountDesigner(target = mountedDesigner): void {
+    if (!target && mountPending) {
+      // 视图尚未创建（挂载实现仍在异步加载），记录取消意图，由挂载流程消费
+      mountCancelled = true
+      return
+    }
+
+    target?.unmount()
+
+    if (mountedDesigner === target) {
+      mountedDesigner = undefined
+    }
+  }
+
+  /** 统一挂载入口：视图运行时延迟加载，纯输出用法不进入设计器加载图 */
+  async function mountDesigner(options: StudioMountOptions): Promise<void> {
+    if (disposed) {
+      throw new Error('Print studio has been disposed')
+    }
+
+    if (mountPending || getStudioContext(studio).root) {
+      throw new Error('A designer is already mounted for this studio')
+    }
+
+    const target = resolveMountTarget(options.el)
+    mountPending = true
+
+    try {
+      const { mountPrintDesigner } = await import('../mount-print-designer')
+
+      if (disposed) {
+        throw new Error('Print studio has been disposed')
+      }
+
+      if (mountCancelled) {
+        throw new DOMException('Designer unmounted before ready', 'AbortError')
+      }
+
+      const mounted = mountPrintDesigner(target, { ...options, studio })
+      mountedDesigner = mounted
+      await mounted.ready
+      mountPending = false
+    } catch (error) {
+      mountPending = false
+      mountCancelled = false
+      unmountDesigner()
+      throw error
+    }
+  }
+
+  function resolveMountTarget(el: HTMLElement | string): HTMLElement {
+    if (typeof document === 'undefined') {
+      throw new Error('A designer requires an HTML container in a browser')
+    }
+
+    const target =
+      typeof el === 'string' ? document.querySelector<HTMLElement>(el) : el
+
+    if (!(target instanceof HTMLElement)) {
+      throw new Error(`Designer mount target not found: ${el}`)
+    }
+
+    return target
   }
 
   const studio: DesignStudio = {
@@ -251,6 +325,7 @@ export function createStudioFacade(
       redo: () => access.command('edit.redo'),
       undo: () => access.command('edit.undo'),
     },
+    mount: (options) => mountDesigner(options),
     page,
     repeatGroup: {
       create(
@@ -331,6 +406,7 @@ export function createStudioFacade(
       remove: templates.remove,
       update: templates.update,
     },
+    unmount: () => unmountDesigner(),
     ...createOutputFacade(access),
     ...createEditingFacade(access),
   }

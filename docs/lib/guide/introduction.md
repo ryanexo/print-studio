@@ -9,7 +9,7 @@ Print Studio 用于制作可编辑的打印模板，再注入业务数据生成 
 | 你的任务 | 推荐入口 | 下一步 |
 | --- | --- | --- |
 | 在 Vue 页面中放一个设计器，页面关闭时释放工作区 | `usePrintStudio()` + `PrintDesigner` | [快速上手](./getting-started) |
-| 在非 Vue 代码中挂载设计器并自行控制生命周期 | `mountPrintDesigner()` | [挂载设计器](./integration-mount) |
+| 在非 Vue 代码中挂载设计器并自行控制生命周期 | `createPrintStudio()` + `studio.mount({ el })` | [挂载设计器](./integration-mount) |
 | 业务服务持有工作区、跨组件或路由保留编辑状态 | `createPrintStudio()`，按需传给 `PrintDesigner` | [createPrintStudio()](./create-print-studio) |
 | 用代码创建或修改打印模板，不挂设计器 | `createPrintStudio()` | [文档操作](./document) |
 | 已有模板，只需注入数据输出 | `createPrintRenderer()` | [纯输出渲染](./renderer) |

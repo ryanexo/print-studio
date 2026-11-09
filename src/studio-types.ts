@@ -10,6 +10,7 @@ import type {
   PrintDocument,
   RepeatGroup,
 } from './core/types'
+import type { StudioMountOptions } from './designer/types'
 import type {
   HtmlParseOptions,
   PdfParseOptions,
@@ -21,6 +22,8 @@ import type {
   PreviewHandle,
 } from './runtime/browser-output'
 import type { RegistryOptions } from './runtime/registries'
+
+export type { StudioMountOptions }
 
 export interface DocumentStorage {
   get(): null | string
@@ -193,6 +196,8 @@ export interface DesignStudio {
     redo(): void
     undo(): void
   }
+  /** 把可视化设计器挂载到容器；resolve 即界面与插件就绪。一个工作区同时只挂载一个设计器 */
+  mount(options: StudioMountOptions): Promise<void>
   readonly page: {
     readonly active: PageHandle | undefined
     create(options?: PageOptions): PageHandle
@@ -249,4 +254,6 @@ export interface DesignStudio {
     options?: PdfParseOptions,
     execution?: RenderExecutionOptions,
   ): Promise<PdfResult>
+  /** 移除已挂载的设计器视图，工作区与文档保留；可重复调用 */
+  unmount(): void
 }

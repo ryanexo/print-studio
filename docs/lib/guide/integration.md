@@ -22,11 +22,7 @@ pnpm add print-studio
 pnpm add "C:/path/to/print-studio/dist/lib"
 ```
 
-两种安装方式任选一种。样式在宿主导入一次：
-
-```ts
-import 'print-studio/style.css'
-```
+两种安装方式任选一种。样式无需手动导入：设计器界面渲染在库自管的隔离 iframe 中，样式随界面内联加载，不会污染宿主页面。
 
 ## 包入口
 
@@ -37,19 +33,19 @@ import 'print-studio/style.css'
 | `print-studio/designer` | 命令式挂载 `mountPrintDesigner` 及其类型 |
 | `print-studio/runtime` | 已有模板的纯输出运行时 `createPrintRenderer` |
 | `print-studio/core` | 文档反序列化、元素定义、核心类型等扩展契约 |
-| `print-studio/style.css` | 设计器与输出样式，宿主导入一次 |
+| `print-studio/style.css` | 兼容保留的作用域样式导出；当前接入无需导入 |
 
 ## 接入流程
 
 完整接入按以下顺序执行，方括号内是每步使用的核心 API：
 
 1. **初始化工作区** [`createPrintStudio()` / `usePrintStudio()`]：创建编辑工作区，配置初始文档、保存与草稿策略。
-2. **挂载设计器** [`PrintDesigner` / `mountPrintDesigner()`]：把可视化设计器接入页面，代码与界面编辑同一份文档。
+2. **挂载设计器** [`PrintDesigner` / `studio.mount({ el })`]：把可视化设计器接入页面，代码与界面编辑同一份文档。
 3. **编辑与保存** [`studio.document.*` / `studio.page.*` / `studio.elements.*`]：用户在界面编辑，或业务代码直接修改；通过 `onSave`、`storage` 或 `export.json()` 持久化打印模板。
 4. **加载指定模板** [`studio.document.loadJson()` / `initialDocument`]：把业务服务保存的模板 JSON 加载回工作区。
 5. **预览 / 打印** [`studio.preview()` / `studio.print()`]：注入本次打印数据，调用浏览器预览或打印。
 6. **导出文件** [`studio.toHTML()` / `studio.toPDF()`]：生成 HTML、PDF Blob 交给宿主下载或上传。
-7. **销毁** [`studio.dispose()` / `unmount()`]：随页面或路由释放资源。
+7. **销毁** [`studio.unmount()` / `studio.dispose()`]：随页面或路由释放资源。
 
 ```text
 宿主项目
@@ -57,7 +53,7 @@ import 'print-studio/style.css'
   ├─ createPrintStudio(options) ──→ studio（编辑工作区）
   │                                    │
   ├─ <PrintDesigner :studio> 或      │ 同一份文档
-  │    mountPrintDesigner(el, { studio }) ──→ 可视化编辑
+  │    studio.mount({ el }) ──→ 可视化编辑
   │                                    │
   ├─ studio.document.loadJson(json) ──→ 加载业务模板
   │                                    │
@@ -75,23 +71,22 @@ import 'print-studio/style.css'
 
 | 环节 | 前置条件 | 调用 | 结果 |
 | --- | --- | --- | --- |
-| 初始化 | 已安装并导入样式 | `createPrintStudio(options)` | 返回 `DesignStudio` 工作区 |
-| 挂载 | 工作区已创建；容器有明确高度 | `<PrintDesigner :studio>` 或 `mountPrintDesigner(el, { studio })` | 界面与代码操作同一份文档 |
+| 初始化 | 已安装 | `createPrintStudio(options)` | 返回 `DesignStudio` 工作区 |
+| 挂载 | 工作区已创建；容器有明确高度 | `<PrintDesigner :studio>` 或 `studio.mount({ el })` | 界面与代码操作同一份文档 |
 | 编辑保存 | 界面或代码产生修改 | `studio.document.save()`、`studio.export.json()` | 模板 JSON 持久化到服务器或本地 |
 | 加载模板 | 业务接口返回模板 JSON | `studio.document.loadJson(json)` | 工作区切换到该模板，历史重置 |
 | 预览打印 | 模板已就绪；有打印数据 | `studio.preview(input)`、`studio.print(input)` | 打开预览句柄或调起系统打印 |
 | 导出 | 同上 | `studio.toHTML(input)`、`studio.toPDF(input)` | HTML 字符串 / PDF Blob 与告警 |
-| 销毁 | 不再使用工作区 | `studio.dispose()`、挂载句柄 `unmount()` | 释放运行时、监听与待完成任务 |
+| 销毁 | 不再使用工作区 | `studio.unmount()` 卸载视图、`studio.dispose()` 释放运行时 | 释放运行时、监听与待完成任务 |
 
 ## 最小接入示例
 
-以下 Vue 组件串起全部环节，可直接作为接入骨架（网络地址需替换）：
+以下 Vue 组件串起全部环节，可直接作为接入骨架（网络地址需替换）。非 Vue 宿主把 `usePrintStudio` 换成 `createPrintStudio`、`<PrintDesigner :studio>` 换成 `await studio.mount({ el: '#designer' })` 即可，其余调用完全一致：
 
 ```vue
 <script setup lang="ts">
 import { onScopeDispose, ref } from 'vue'
 import { PrintDesigner, usePrintStudio } from 'print-studio/vue'
-import 'print-studio/style.css'
 
 const status = ref('未加载模板')
 const studio = usePrintStudio({

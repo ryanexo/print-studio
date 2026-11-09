@@ -10,11 +10,11 @@ Vue 页面内的工作区优先使用 `usePrintStudio`；业务模块需要管�
 
 ## 设计器空白或高度为零
 
-确认已导入 `print-studio/style.css`，容器有明确高度，grid/flex 子项允许收缩，并检查启动错误。先使用[快速开始](./getting-started)的布局。默认 Vite 模板的居中和宽度样式可按业务布局移除。
+确认容器有明确高度，grid/flex 子项允许收缩，并检查启动错误。先使用[快速开始](./getting-started)的布局。默认 Vite 模板的居中和宽度样式可按业务布局移除。
 
 ## 命令式挂载提示 already mounted 或 ready 被拒绝
 
-同一个容器或工作区同时只能挂载一个设计器，先调用旧句柄的 `unmount()` 再重新挂载。`ready` 在启动失败时拒绝，初始化完成前卸载会产生 `AbortError`；宿主应处理拒绝并清理句柄。外部 `studio` 在卸载后可以复用，自行创建的内部工作区随卸载销毁，见 [mountPrintDesigner()](./mount-print-designer)。
+同一个容器或工作区同时只能挂载一个设计器，先调用 `studio.unmount()` 或旧句柄的 `unmount()` 再重新挂载。`mount()` / `ready` 在启动失败时拒绝，初始化完成前卸载会产生 `AbortError`；宿主应处理拒绝并清理。外部 `studio` 在卸载后可以复用，自行创建的内部工作区随卸载销毁，见 [studio.mount() 与 mountPrintDesigner()](./mount-print-designer)。
 
 ## 按钮修改了文档，但画布没变化
 

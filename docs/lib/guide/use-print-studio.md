@@ -18,7 +18,6 @@ import type { DesignStudio, UsePrintStudioOptions } from 'print-studio/vue'
 ```vue
 <script setup lang="ts">
 import { PrintDesigner, usePrintStudio } from 'print-studio/vue'
-import 'print-studio/style.css'
 
 const studio = usePrintStudio({ storage: false })
 </script>

@@ -5,4 +5,5 @@ export type {
   DesignerOptions,
   MountedPrintDesigner,
   MountPrintDesignerOptions,
+  StudioMountOptions,
 } from './designer/types'

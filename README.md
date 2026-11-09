@@ -316,8 +316,10 @@ Worker 不会序列化注册表函数，`worker-capabilities.ts` 与内置清单
 | --- | --- |
 | `print-studio` | `createPrintStudio`、公共文档类型、`trans`、错误运行时与输出选项类型 |
 | `print-studio/vue` | `PrintDesigner/createEditorContext`、上下文/插件/预设/存储类型 |
+| `print-studio/designer` | 命令式挂载 `mountPrintDesigner` 及挂载选项类型 |
+| `print-studio/runtime` | 纯输出运行时 `createPrintRenderer` |
 | `print-studio/core` | 元素/页面/模板工厂、反序列化、元素注册表/定义、领域异常与模型类型 |
-| `print-studio/style.css` | 构建后的设计器样式，嵌入项目显式导入 |
+| `print-studio/style.css` | 兼容保留的作用域样式导出；设计器样式由库自管，无需显式导入 |
 
 只有这些路径声明在 `package.json.exports`。下文 `@/…` 是仓库源码入口，不是发布包的深层导入 API。例如 `@/parser` 的便捷函数没有直接从包主入口导出。仅导入 `core` 不自动装配全部内置元素，应显式注册或使用运行时的注册表。
 
@@ -362,7 +364,6 @@ studio.dispose()
 <script setup lang="ts">
 import type { PrintDocument } from 'print-studio'
 import { PrintDesigner } from 'print-studio/vue'
-import 'print-studio/style.css'
 
 const props = defineProps<{ document: PrintDocument }>()
 const emit = defineEmits<{ save: [document: PrintDocument] }>()
@@ -388,6 +389,23 @@ async function saveDocument(document: PrintDocument): Promise<void> {
 事件为 `ready(context)`、`dirty-change(boolean)`、`error(error)`；`error` 覆盖组件捕获、命令错误及暴露保存方法的失败，不是所有 `ctx.errors` 的统一订阅接口。组件 ref 暴露 `context/getDocument/loadDocument/save/isDirty`。
 
 props 包括 `initialDocument/onSave/storage/settings/elements/parsers/plugins/presets/rendering/ui/zIndex`。`initialDocument` 引用变化会加载文档；插件、注册表等配置在创建时装配，并非所有 props 都被动态监听。运行时调整通过 `ready` 上下文 action 或重建组件完成。
+
+### 嵌入非 Vue 页面
+
+非 Vue 宿主使用与 Vue `createApp().mount()` 同构的实例 API：
+
+```ts
+import { createPrintStudio } from 'print-studio'
+
+const ps = createPrintStudio({ storage: false })
+
+await ps.mount({ el: '#designer' }) // 容器选择器或 HTMLElement
+ps.document.rename('订单模板')
+ps.unmount() // 卸载界面，工作区保留，可再次 mount
+ps.dispose() // 页面退出时释放工作区
+```
+
+`mount()` resolve 即界面就绪；失败或就绪前卸载时 reject，由调用方清理。界面配置（`ui/settings/zIndex/plugins/presets`）与回调（`onDirtyChange/onError`）作为 `mount` 选项传入；工作区创建选项仍在 `createPrintStudio` 配置。
 
 ### 源码层直接调用解析器
 

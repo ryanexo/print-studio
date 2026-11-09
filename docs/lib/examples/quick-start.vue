@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
 import { PrintDesigner, usePrintStudio } from 'print-studio/vue'
-import 'print-studio/style.css'
+import { computed, ref } from 'vue'
 
 const storageKey = 'print-demo:notice'
 const status = ref('可以编辑、保存或预览')
 const busy = ref(false)
 const studio = usePrintStudio({
-  storage: false,
   async onSave(document) {
     localStorage.setItem(storageKey, JSON.stringify(document))
   },
+  storage: false,
 })
 const dirty = computed(() => studio.document.dirty)
 const input = { customer: { name: '张女士' } }
@@ -18,13 +17,16 @@ const page = studio.page.active ?? studio.page.create()
 
 studio.document.rename('客户通知单')
 const notice = page.elements.add({
+  height: 20,
   type: 'text',
+  width: 170,
   x: 20,
   y: 30,
-  width: 170,
-  height: 20,
 })
-page.elements.updateProps(notice, { text: '您好，{{ customer.name }}', fontSize: 16 })
+page.elements.updateProps(notice, {
+  fontSize: 16,
+  text: '您好，{{ customer.name }}',
+})
 
 async function runTask(operation: () => Promise<void> | void) {
   busy.value = true
