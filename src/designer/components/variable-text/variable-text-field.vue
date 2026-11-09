@@ -314,6 +314,7 @@ onBeforeUnmount(() => {
       v-if="editable"
       class="variable-text__insert"
       variant="text"
+      theme="primary"
       shape="square"
       size="small"
       :title="trans('designer.variableText.insertVariable')"

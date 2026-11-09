@@ -99,9 +99,11 @@
   /* 现有风格聚焦只有 border 变色、无光晕（输入框 focus 同此） */
   --td-brand-color-focus: transparent;
   --td-brand-color-active: var(--color-accent-dim);
+  /* 禁用态主题色：accent 占比需足够高，避免在亮 accent 下显得浑暗难辨；
+     同时保留灰底掺入（降低饱和）并保证其上白字对比 ≥ 6:1 */
   --td-brand-color-disabled: color-mix(
     in oklab,
-    var(--color-accent) 40%,
+    var(--color-accent) 60%,
     var(--color-panel-3)
   );
   /* 浅色底（选中项 / light 变体按钮），对齐现有 accent-soft */
@@ -122,7 +124,7 @@
   );
   --td-text-color-disabled: color-mix(
     in oklab,
-    var(--color-ink-dim) 40%,
+    var(--color-ink-dim) 50%,
     transparent
   );
   --td-text-color-anti: #ffffff;
