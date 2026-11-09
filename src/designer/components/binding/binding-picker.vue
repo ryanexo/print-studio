@@ -15,7 +15,6 @@ import { trans } from '@/locales/runtime'
 import DesignerField from '../forms/designer-field.vue'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
-import { bindingPresets } from './binding-presets'
 import FieldTree from './field-tree.vue'
 import { useBindingExpression } from './use-binding-expression'
 import { useBindingPreview } from './use-binding-preview'
@@ -52,6 +51,7 @@ const {
 } = useBindingSources(props)
 const {
   allowsFormatting,
+  availablePresets,
   canSubmit,
   expression,
   initializeSelection,
@@ -99,7 +99,7 @@ const documentVariables = computed(() => {
   })
 })
 const presetOptions = computed(() => {
-  return bindingPresets.map((preset) => {
+  return availablePresets.value.map((preset) => {
     return {
       label: trans(
         `designer.bindingPicker.preset${preset.key[0].toUpperCase()}${preset.key.slice(1)}`,

@@ -11,6 +11,7 @@ import type {
 import {
   expressionBinding,
   readInspectorValue,
+  usesVariableText,
   writePropsPatch,
 } from '@/core/inspector'
 import { useEditorContext } from '@/designer/context/editor-context'
@@ -53,6 +54,10 @@ const stacked = computed(() => {
 })
 
 const binding = computed(() => {
+  if (usesVariableText(props.field)) {
+    return undefined
+  }
+
   if (!props.field.binding && !props.field.bindable) {
     return undefined
   }

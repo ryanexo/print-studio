@@ -93,6 +93,17 @@ export function writePropsPatch(
   return { [rootKey]: root }
 }
 
+/**
+ * 文本类字段声明了可追加的表达式绑定时，使用变量文本输入：
+ * 变量以原子节点内嵌于文本，替代整体「绑定」按钮。
+ */
+export function usesVariableText(field: InspectorField): boolean {
+  return (
+    (field.type === 'string' || field.type === 'textarea') &&
+    Boolean(field.binding?.appendable)
+  )
+}
+
 export const expressionBinding: Required<
   Pick<InspectorBinding, 'isBound' | 'read' | 'readPaths' | 'write'>
 > = {

@@ -10,6 +10,7 @@ import type { DeclareSFormComponent } from '@/components/s-form/types'
  * - tableField：表格元素结构化编辑（列定义 / 默认数据 / 汇总配置）
  * - tableBordersField：表格边框组合编辑（模式 + 外框/内线/四边独立）
  * - tableDataPreview：表格数据预览（只读）
+ * - variableTextField：支持内嵌变量（原子节点）与格式化修饰符的文本输入
  *
  * 卸载时注销注册项，保证插件可 dispose / 热替换。
  */
@@ -28,6 +29,7 @@ import FieldTableBorders from '@/designer/components/fields/field-table-borders.
 import CollectionPickerField from '@/designer/components/forms/collection-picker-field.vue'
 import { registerInspectorControl } from '@/designer/components/forms/inspector-schema'
 import TableInspectorControl from '@/designer/components/forms/table-inspector-control.vue'
+import VariableTextField from '@/designer/components/variable-text/variable-text-field.vue'
 import { trans } from '@/locales/runtime'
 
 /* 类型层注册：与运行时 registerSFormComponent 成对，schema 获得精确 props 提示 */
@@ -38,6 +40,7 @@ declare module '@/components/s-form/types' {
     tableBordersField: typeof FieldTableBorders
     tableDataPreview: typeof FieldDataPreview
     tableField: typeof TableInspectorControl
+    variableTextField: typeof VariableTextField
   }
   interface SFormComponentRegistry extends DeclareSFormComponent<
     'colorField',
@@ -83,6 +86,7 @@ export const tdesignFormsPlugin: DesignerPlugin = {
       ['tableField', TableInspectorControl],
       ['tableBordersField', FieldTableBorders],
       ['tableDataPreview', FieldDataPreview],
+      ['variableTextField', VariableTextField],
     ]
     const disposers = components.map(([type, component]) => {
       const previous = getSFormComponent(type)

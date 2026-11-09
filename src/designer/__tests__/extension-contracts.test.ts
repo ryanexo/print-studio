@@ -188,8 +188,8 @@ describe('inspector extension contracts', () => {
       label: 'Caption',
       type: 'textarea',
     })
-    await wrapper.get('button').trigger('click')
-    wrapper.getComponent(BindingPicker).vm.$emit('apply', 'order.id', 'append')
+    await wrapper.get('.variable-text__insert').trigger('click')
+    wrapper.getComponent(BindingPicker).vm.$emit('apply', 'order.id')
     await nextTick()
     expect(node.props.caption).toBe('Prefix {{ order.id }}')
   })
@@ -211,8 +211,8 @@ describe('inspector extension contracts', () => {
       },
     })
     const original = node.name
-    await wrapper.get('button').trigger('click')
-    wrapper.getComponent(BindingPicker).vm.$emit('apply', 'order.id', 'append')
+    await wrapper.get('.variable-text__insert').trigger('click')
+    wrapper.getComponent(BindingPicker).vm.$emit('apply', 'order.id')
     await nextTick()
     expect(node.name).toBe(`${original}{{ order.id }}`)
     expect(node.props.virtual).toBeUndefined()

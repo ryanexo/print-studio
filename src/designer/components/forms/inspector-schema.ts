@@ -9,7 +9,7 @@ import type {
 } from '@/core/types'
 
 import { elementRegistry } from '@/core/element-registry'
-import { readInspectorValue } from '@/core/inspector'
+import { readInspectorValue, usesVariableText } from '@/core/inspector'
 
 export type InspectorControlFactory = (
   field: InspectorField,
@@ -21,6 +21,22 @@ export type InspectorControlFactory = (
 const controls = shallowReactive(
   new Map<InspectorFieldType, InspectorControlFactory>(),
 )
+
+function createVariableTextControl(
+  field: InspectorField,
+  commit: () => void,
+  multiline: boolean,
+): SFormSchemaItem {
+  return {
+    field: 'value',
+    props: {
+      multiline,
+      onCommit: commit,
+      placeholder: field.placeholder,
+    },
+    type: 'variableTextField',
+  }
+}
 
 const builtinControls = {
   boolean(field, commit) {
@@ -65,6 +81,10 @@ const builtinControls = {
     }
   },
   string(field, commit) {
+    if (usesVariableText(field)) {
+      return createVariableTextControl(field, commit, false)
+    }
+
     return {
       field: 'value',
       props: { onBlur: commit, placeholder: field.placeholder },
@@ -72,6 +92,10 @@ const builtinControls = {
     }
   },
   textarea(field, commit) {
+    if (usesVariableText(field)) {
+      return createVariableTextControl(field, commit, true)
+    }
+
     return {
       field: 'value',
       props: {

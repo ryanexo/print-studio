@@ -5,7 +5,7 @@ import type { DataSource, DataSourceField } from '@/core/types'
 import { findBindingField } from '@/core/data-source-path'
 import { documentVariableRegistry } from '@/core/document-variables'
 
-import { bindingPresets } from './binding-presets'
+import { bindingPresets, listPresetsForType } from './binding-presets'
 
 export function useBindingExpression(
   options: {
@@ -31,6 +31,10 @@ export function useBindingExpression(
       ? `${selectedPath.value} | ${preset.expression}`
       : selectedPath.value
   })
+  /** 仅提供与所选字段类型兼容的格式预设 */
+  const availablePresets = computed(() =>
+    listPresetsForType(selectedField.value?.type),
+  )
   const canSubmit = computed(() =>
     Boolean(
       selectedPath.value && selectedField.value && !unsupportedFormat.value,
@@ -67,9 +71,11 @@ export function useBindingExpression(
     const format = formats.join('|').trim()
     const preset = bindingPresets.find((entry) => entry.expression === format)
     presetKey.value = preset?.key ?? 'original'
-    unsupportedFormat.value =
-      !preset || (!allowsFormatting.value && Boolean(format))
     selectedField.value = resolveField()
+    unsupportedFormat.value =
+      !preset ||
+      (!allowsFormatting.value && Boolean(format)) ||
+      !availablePresets.value.includes(preset)
   }
 
   function resolveField(): DataSourceField | null {
@@ -96,7 +102,7 @@ export function useBindingExpression(
   }
 
   function selectPreset(value: unknown): void {
-    if (bindingPresets.some((preset) => preset.key === value)) {
+    if (availablePresets.value.some((preset) => preset.key === value)) {
       presetKey.value = String(value)
       unsupportedFormat.value = false
     }
@@ -118,6 +124,7 @@ export function useBindingExpression(
 
   return {
     allowsFormatting,
+    availablePresets,
     canSubmit,
     expression,
     initializeSelection,

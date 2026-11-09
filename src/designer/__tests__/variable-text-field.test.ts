@@ -1,0 +1,203 @@
+// @vitest-environment jsdom
+import type { VueWrapper } from '@vue/test-utils'
+
+import { mount } from '@vue/test-utils'
+import { createPinia, disposePinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
+
+import type { BindingVariable } from '@/core/binding-expression'
+import type { SchemaFieldType } from '@/core/types'
+
+import { ZIndexKey } from '@/composables/use-z-index'
+import { i18n } from '@/locales/runtime'
+
+import VariableFormatterEditor from '../components/variable-text/variable-formatter-editor.vue'
+import VariableTextField from '../components/variable-text/variable-text-field.vue'
+import { getEditorContext } from '../context/editor-context'
+
+const ctx = getEditorContext()
+const wrappers: VueWrapper[] = []
+let pinia: ReturnType<typeof createPinia>
+
+beforeEach(() => {
+  pinia = createPinia()
+  setActivePinia(pinia)
+})
+
+afterEach(() => {
+  for (const wrapper of wrappers.splice(0)) {
+    wrapper.unmount()
+  }
+  disposePinia(pinia)
+})
+
+function mountField(modelValue: string, props: Record<string, unknown> = {}) {
+  const wrapper = mount(VariableTextField, {
+    attachTo: document.body,
+    global: { provide: { [ZIndexKey]: ctx.zIndex } },
+    props: { modelValue, ...props },
+  })
+  wrappers.push(wrapper)
+  return wrapper
+}
+
+function mountFormatterEditor(
+  variable: BindingVariable,
+  type?: SchemaFieldType,
+) {
+  const wrapper = mount(VariableFormatterEditor, {
+    attachTo: document.body,
+    global: { provide: { [ZIndexKey]: ctx.zIndex } },
+    props: {
+      field: type ? { label: 'Field', type } : undefined,
+      variable,
+    },
+  })
+  wrappers.push(wrapper)
+  return wrapper
+}
+
+describe('variable text field', () => {
+  it('renders variables as non-editable atomic chips and keeps the string model', () => {
+    const wrapper = mountField('A {{ $document.pageNumber }} B')
+    const chip = wrapper.get('.variable-text__chip')
+
+    expect(chip.attributes('contenteditable')).toBe('false')
+    expect(chip.attributes('data-expression')).toBe(
+      '{{ $document.pageNumber }}',
+    )
+    expect(chip.text()).toBe('当前页码')
+  })
+
+  it('refreshes variable labels when the locale changes', async () => {
+    const wrapper = mountField('{{ $document.pageNumber }}')
+    const previousLocale = i18n.global.locale.value
+    const previousMessages = i18n.global.getLocaleMessage('en')
+    i18n.global.setLocaleMessage('en', {
+      designer: { documentVariables: { pageNumber: 'Page number' } },
+    })
+
+    try {
+      i18n.global.locale.value = 'en'
+      await nextTick()
+
+      expect(wrapper.get('.variable-text__chip').text()).toBe('Page number')
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    } finally {
+      i18n.global.locale.value = previousLocale
+      i18n.global.setLocaleMessage('en', previousMessages)
+      await nextTick()
+    }
+  })
+
+  it('removes a whole chip with one Backspace and never edits its characters', async () => {
+    const wrapper = mountField('A{{ $document.pageNumber }}B')
+    const editor = wrapper.get('.variable-text__editor')
+    const trailing = editor.element.lastChild as Text
+    const range = document.createRange()
+    range.setStart(trailing, 0)
+    range.collapse(true)
+    document.getSelection()?.removeAllRanges()
+    document.getSelection()?.addRange(range)
+
+    await nextTick()
+    await editor.trigger('keydown', { code: 'Backspace', key: 'Backspace' })
+    await nextTick()
+
+    expect(wrapper.find('.variable-text__chip').exists()).toBe(false)
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['AB'])
+  })
+
+  it('restores pasted expressions as chips and strips newlines in single-line mode', async () => {
+    const wrapper = mountField('')
+    const editor = wrapper.get('.variable-text__editor')
+    const clipboardData = {
+      getData: () => 'x\n{{ $document.pageCount }}',
+    }
+
+    await editor.trigger('paste', { clipboardData })
+
+    expect(wrapper.findAll('.variable-text__chip')).toHaveLength(1)
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([
+      'x {{ $document.pageCount }}',
+    ])
+  })
+
+  it('updates the chip expression when its formatter changes', async () => {
+    const wrapper = mountField('{{ $document.now }}')
+    await wrapper.get('.variable-text__chip').trigger('click')
+    const formatter = wrapper.getComponent(VariableFormatterEditor)
+
+    formatter.vm.$emit('update:variable', {
+      args: ['HH:mm'],
+      formatter: 'date',
+      path: '$document.now',
+    })
+    await nextTick()
+
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([
+      '{{ $document.now | date:HH:mm }}',
+    ])
+    expect(wrapper.get('.variable-text__chip').text()).toBe(
+      '输出时间 · 日期时间',
+    )
+  })
+})
+
+describe('variable formatter editor', () => {
+  function optionValues(wrapper: VueWrapper): string[] {
+    const options = wrapper.getComponent({ name: 'TSelect' }).props('options')
+    return (options as { value: string }[]).map((option) => option.value)
+  }
+
+  it.each<[SchemaFieldType, string[]]>([
+    ['number', ['', 'number', 'thousand', 'currency']],
+    ['string', ['', 'upper', 'lower']],
+    ['date', ['', 'date']],
+    ['boolean', ['']],
+  ])('only lists formatters compatible with %s fields', (type, expected) => {
+    const wrapper = mountFormatterEditor(
+      { args: [], path: 'order.value' },
+      type,
+    )
+
+    expect(optionValues(wrapper)).toEqual(expected)
+  })
+
+  it('selects a formatter with default parameters and exposes its parameters', async () => {
+    const wrapper = mountFormatterEditor(
+      { args: [], path: 'order.total' },
+      'number',
+    )
+
+    wrapper.getComponent({ name: 'TSelect' }).vm.$emit('change', 'currency')
+    await nextTick()
+
+    expect(wrapper.emitted('update:variable')?.[0]).toEqual([
+      { args: ['¥', '2'], formatter: 'currency', path: 'order.total' },
+    ])
+
+    await wrapper.setProps({
+      variable: {
+        args: ['¥', '2'],
+        formatter: 'currency',
+        path: 'order.total',
+      },
+    })
+    expect(wrapper.findAllComponents({ name: 'TInputNumber' })).toHaveLength(1)
+    expect(wrapper.findAllComponents({ name: 'TSelect' })).toHaveLength(2)
+  })
+
+  it('flags an incompatible existing formatter without offering it', () => {
+    const wrapper = mountFormatterEditor(
+      { args: [], formatter: 'upper', path: 'order.total' },
+      'number',
+    )
+
+    expect(wrapper.text()).toContain('当前格式不适用于该字段类型')
+    expect(wrapper.getComponent({ name: 'TSelect' }).props('modelValue')).toBe(
+      undefined,
+    )
+  })
+})
