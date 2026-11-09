@@ -1,5 +1,7 @@
 import type { TutorialOperation } from './types'
 
+import { getTextInput } from '../services/text-input'
+
 /** 教程自身的操作区域（播放面板与引导气泡），任何时候都可交互 */
 const TUTORIAL_SURFACE_SELECTOR = '.tutorial-guide__transport, .t-guide__popup'
 
@@ -79,8 +81,15 @@ function isAllowedKeyboardEvent(event: Event, target: Node): boolean {
       return false
     }
 
-    const isTextarea = target instanceof HTMLTextAreaElement
-    if (event.key === 'Enter' && !isTextarea) {
+    const element =
+      target instanceof HTMLElement ? target : target.parentElement
+    const input = element?.closest<HTMLElement>(
+      'input, textarea, [role="textbox"]',
+    )
+    if (
+      event.key === 'Enter' &&
+      (!input || !getTextInput(input)?.multiline())
+    ) {
       return false
     }
   }

@@ -6,6 +6,7 @@ import { trans } from '@/locales/runtime'
 
 import type { EditorContext } from '../context/editor-context'
 
+import { resolveTextInput } from '../services/text-input'
 import {
   isTutorialInteractionAllowed,
   TUTORIAL_GUARDED_EVENTS,
@@ -17,7 +18,7 @@ import {
   waitForTutorialDelay,
 } from './playback'
 
-const OBSERVED_EVENTS = ['click', 'contextmenu', 'change']
+const OBSERVED_EVENTS = ['click', 'contextmenu', 'input', 'change']
 
 export function useTutorialPlayback(
   ctx: EditorContext,
@@ -272,8 +273,8 @@ export function useTutorialPlayback(
       operation.action === 'contextmenu' && event.type === 'contextmenu'
     const matchesInput =
       operation.action === 'input' &&
-      event.type === 'change' &&
-      (event.target as HTMLInputElement).value === operation.value
+      (event.type === 'input' || event.type === 'change') &&
+      resolveTextInput(element)?.read() === operation.value
     if (!matchesClick && !matchesContext && !matchesInput) {
       return
     }
@@ -284,7 +285,9 @@ export function useTutorialPlayback(
         if (
           !signal.aborted &&
           tutorial.phase === 'running' &&
-          tutorial.current === current
+          tutorial.current === current &&
+          (!matchesInput ||
+            resolveTextInput(element)?.read() === operation.value)
         ) {
           tutorial.next()
         }

@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
 import type { ElementRegistry } from '@/core/element-registry'
-import type { NodeGeometry } from '@/core/geometry'
+import type { NodeGeometry, Point } from '@/core/geometry'
 import type { ElementLayoutPatch, ElementNode, PageNode } from '@/core/types'
 
 import {
@@ -15,14 +15,17 @@ import {
   iterateElementContainers,
 } from '@/core/document-model'
 import { elementRegistry } from '@/core/element-registry'
-import { constrainElementSize } from '@/core/element-transform'
+import {
+  constrainElementSize,
+  getElementMinSize,
+} from '@/core/element-transform'
 import { pruneFollowBlocks } from '@/core/follow-block'
 import { rotatedAabb, translateNodePatch, unionRects } from '@/core/geometry'
 import {
   captureLayoutReferences,
   copyLayoutReferences,
 } from '@/core/layout-references'
-import { clamp } from '@/core/units'
+import { clamp, round } from '@/core/units'
 import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
@@ -132,7 +135,7 @@ export function createElementStore(deps: {
       'add',
     )
 
-    const commitDraft = action((): ElementNode | null => {
+    const commitDraft = action((anchor?: Point): ElementNode | null => {
       const draft = draftElement.value
       if (!draft || !draftPageId.value) {
         draftElement.value = null
@@ -145,6 +148,23 @@ export function createElementStore(deps: {
       if (!page) {
         return null
       }
+
+      if (!elements.get(draft.type)?.pointBased) {
+        const minimum = getElementMinSize(draft, elements)
+        const width = round(Math.max(draft.width, minimum.width))
+        const height = round(Math.max(draft.height, minimum.height))
+
+        // Reverse drawing keeps the starting edge fixed when the draft grows.
+        if (anchor && width > draft.width && draft.x < round(anchor.x)) {
+          draft.x = round(anchor.x - width)
+        }
+        if (anchor && height > draft.height && draft.y < round(anchor.y)) {
+          draft.y = round(anchor.y - height)
+        }
+        draft.width = width
+        draft.height = height
+      }
+
       page.elements.push(draft)
       deps.selection.set([draft.id])
       pushHistory()

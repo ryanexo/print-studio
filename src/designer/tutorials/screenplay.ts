@@ -85,7 +85,7 @@ export function buildTutorialOperations(
   function input(target: TutorialTarget, value: unknown, field: string): void {
     add(
       'input',
-      target,
+      { ...target, input: true },
       trans('designer.tutorialPlayback.inputTitle', { field }),
       trans('designer.tutorialPlayback.inputHint', {
         field,
@@ -96,13 +96,7 @@ export function buildTutorialOperations(
   }
 
   function field(key: string, value: unknown, labelKey: string): void {
-    input(
-      dialog(
-        `[data-sform-field="${key}"] input, [data-sform-field="${key}"] textarea`,
-      ),
-      value,
-      trans(labelKey),
-    )
+    input(dialog(`[data-sform-field="${key}"]`), value, trans(labelKey))
   }
 
   function option(target: TutorialTarget, text: string): void {
@@ -189,7 +183,7 @@ export function buildTutorialOperations(
         trans('elements.textElement.textSection'),
     )
     input(
-      dialog('[data-inspector-key="text"] textarea'),
+      dialog('[data-inspector-key="text"]'),
       content,
       trans('elements.textElement.contentLabel'),
     )
@@ -201,7 +195,7 @@ export function buildTutorialOperations(
           trans('elements.textElement.fontFamilyLabel'),
       )
       input(
-        dialog('[data-inspector-key="fontSize"] input'),
+        dialog('[data-inspector-key="fontSize"]'),
         fontSize,
         trans('elements.textElement.fontSizeLabel'),
       )
@@ -256,7 +250,7 @@ export function buildTutorialOperations(
     tab(trans('elements.tableElement.columnsTab'))
     tutorialTableColumns.forEach((column, index) => {
       input(
-        dialog(`[data-header-row="0"][data-header-col="${index}"] input`),
+        dialog(`[data-header-row="0"][data-header-col="${index}"]`),
         label(column.key),
         trans('designer.tableStructure.headerCell', {
           column: index + 1,

@@ -6,6 +6,8 @@ import { trans } from '@/locales/runtime'
 import type { EditorContext } from '../context/editor-context'
 import type { TutorialOperation, TutorialTarget } from './types'
 
+import { resolveTextInput } from '../services/text-input'
+
 export function resolveTutorialTarget(
   ctx: EditorContext,
   root: HTMLElement,
@@ -50,7 +52,10 @@ export function resolveTutorialTarget(
   if (container === root && root.matches(selector)) {
     elements.unshift(root)
   }
-  return elements.find(
+  const targets = target.input
+    ? elements.flatMap((element) => resolveTextInput(element)?.element ?? [])
+    : elements
+  return targets.find(
     (element) =>
       isVisible(element) &&
       (!target.text || element.textContent?.trim() === target.text),
@@ -115,28 +120,17 @@ async function fillTutorialInput(
   element: HTMLElement,
   value = '',
 ): Promise<void> {
-  const input = element.matches('input, textarea')
-    ? element
-    : element.querySelector('input, textarea')
-  if (
-    !(
-      input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement
-    ) ||
-    input.disabled ||
-    input.readOnly
-  ) {
+  const control = resolveTextInput(element)
+  if (!control || !control.editable()) {
     throw new DesignerException(
       trans('designer.tutorialPlayback.inputUnavailable'),
       { code: 'tutorial.input-unavailable' },
     )
   }
+
+  const input = control.element
   setTutorialFocus(input, true)
-  const prototype =
-    input instanceof HTMLTextAreaElement
-      ? HTMLTextAreaElement.prototype
-      : HTMLInputElement.prototype
-  const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set
-  setter?.call(input, value)
+  control.write(value)
   input.dispatchEvent(new Event('input', { bubbles: true }))
   input.dispatchEvent(new Event('change', { bubbles: true }))
   await nextTick()
@@ -148,10 +142,7 @@ async function fillTutorialInput(
  * 页面未获得系统焦点（如窗口在后台、预览窗格）时，原生 focus() / blur() 不派发焦点事件，
  * 此时补发等价事件，保证「输入 → 失焦提交」链路完整。
  */
-function setTutorialFocus(
-  input: HTMLInputElement | HTMLTextAreaElement,
-  focused: boolean,
-): void {
+function setTutorialFocus(input: HTMLElement, focused: boolean): void {
   const [type, bubbling] = focused ? ['focus', 'focusin'] : ['blur', 'focusout']
   let dispatched = false
   const mark = (): void => {

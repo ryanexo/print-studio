@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { TutorialInteractionState } from '../tutorials/interaction-guard'
 import type { TutorialOperation } from '../tutorials/types'
 
+import { registerTextInput } from '../services/text-input'
 import { isTutorialInteractionAllowed } from '../tutorials/interaction-guard'
 
 function createOperation(
@@ -57,6 +58,46 @@ function dispatch(
 }
 
 describe('tutorial interaction guard', () => {
+  it.each([false, true])(
+    'honors the rich text multiline capability (%s) even when typing beside a chip',
+    (multiline) => {
+      const { element, state } = createScene('input')
+      const editor = element('header')
+      editor.setAttribute('role', 'textbox')
+      editor.innerHTML = '<span contenteditable="false">Page</span>'
+      const stop = registerTextInput({
+        editable: () => true,
+        element: editor,
+        multiline: () => multiline,
+        read: () => '{{ $document.pageNumber }}',
+        write() {},
+      })
+      const child = editor.firstElementChild as HTMLElement
+      const current = state('header')
+      try {
+        expect(
+          dispatch(
+            child,
+            new KeyboardEvent('keydown', { key: 'Enter' }),
+            current,
+          ),
+        ).toBe(multiline)
+        expect(
+          dispatch(
+            child,
+            new KeyboardEvent('keydown', { key: 'Tab' }),
+            current,
+          ),
+        ).toBe(false)
+        expect(dispatch(child, new InputEvent('beforeinput'), current)).toBe(
+          true,
+        )
+      } finally {
+        stop()
+      }
+    },
+  )
+
   it('allows only the highlighted control for click operations', () => {
     const { element, state } = createScene('click')
     const current = state('close')

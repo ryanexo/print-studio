@@ -42,6 +42,7 @@ export interface TutorialStep {
 }
 
 export interface TutorialTarget {
+  input?: boolean
   selector: string
   text?: string
 }

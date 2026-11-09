@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { onClickOutside } from '@vueuse/core'
-import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 
 import type { BindingVariable } from '@/core/binding-expression'
 
@@ -11,6 +19,7 @@ import {
   serializeBindingVariable,
 } from '@/core/binding-expression'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { registerTextInput } from '@/designer/services/text-input'
 import { i18n, trans } from '@/locales/runtime'
 
 import BindingPicker from '../binding/binding-picker.vue'
@@ -71,6 +80,7 @@ const editor = useVariableTextEditor({
     model.value = value
   },
 })
+let unregisterTextInput: (() => void) | undefined
 
 function openFormatterEditor(chip: HTMLElement): void {
   const wrapper = wrapperRef.value
@@ -249,7 +259,22 @@ watch(
   { deep: true },
 )
 
-onMounted(editor.syncFromValue)
+onMounted(() => {
+  editor.syncFromValue()
+
+  if (editorRef.value) {
+    unregisterTextInput = registerTextInput({
+      editable: () => editable.value,
+      element: editorRef.value,
+      multiline: () => Boolean(props.multiline),
+      read: editor.serialize,
+      write: editor.replaceText,
+    })
+  }
+})
+onBeforeUnmount(() => {
+  unregisterTextInput?.()
+})
 </script>
 
 <template>
