@@ -37,16 +37,16 @@ jobs:
       - name: 构建文档站
         run: pnpm docs:build
         env:
-          # 站点部署在 https://ryanexo.github.io/print-studio.github.io/ 子路径下
-          DOCS_BASE: /print-studio.github.io/
+          # 站点部署在根地址 https://print-studio-docs.github.io/（组织主站，无子路径）
+          DOCS_BASE: /
 
-      - name: 跨仓库部署到 print-studio.github.io
+      - name: 跨仓库部署到 print-studio-docs.github.io
         uses: peaceiris/actions-gh-pages@v4
         with:
-          # PAGES_TOKEN 为本仓库 Actions Secret，存放对 print-studio.github.io 有
-          # Contents 读写权限的 Personal Access Token（GITHUB_TOKEN 无法跨仓库）
+          # PAGES_TOKEN 为本仓库 Actions Secret，存放对 print-studio-docs/print-studio-docs.github.io
+          # 有 Contents 读写权限的 Personal Access Token（GITHUB_TOKEN 无法跨仓库）
           personal_token: ${{ secrets.PAGES_TOKEN }}
-          external_repository: ryanexo/print-studio.github.io
+          external_repository: print-studio-docs/print-studio-docs.github.io
           publish_branch: gh-pages
           publish_dir: dist/docs
           # 每次部署重置为单提交，避免部署分支历史无限增长
