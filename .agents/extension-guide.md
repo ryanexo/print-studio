@@ -29,6 +29,15 @@
 - `designer-shell.vue` 通过 `useCommandShortcuts` 接入快捷键；按键状态统一使用 VueUse `useMagicKeys`，输入 / 弹窗守卫、空格平移及命令分发集中在该 composable 中。
 - 按键匹配统一复用 `src/composables/use-keyboard-shortcuts.ts`，全局命令由 `useCommandShortcuts` 适配；弹窗、菜单、内联编辑等局部键盘交互声明作用域和回调，不自行监听键盘事件。局部交互不得穿透到全局命令；通用组件不得依赖设计器上下文。
 
+## 模板库
+
+- 「文件 > 模板库」由 `designer/plugins/template-library.ts` 注册命令 `file.templateLibrary`（打开对话框）与 `templateLibrary.apply`（加载并替换当前文档）；同 id 注册可替换行为。
+- 模板按来源（`TemplateLibraryProvider`）聚合，契约见 `designer/template-library/types.ts`；通过 `ctx.templateLibrary.register(provider)` 注册，返回注销函数，纳入插件清理函数。同 id 后注册者覆盖前者。
+- 条目 `TemplateLibraryEntry` 列表阶段只含元信息，文档在 `load()` 时惰性加载；加载失败抛 `DesignerException`。单个来源失败不影响其他来源，错误经 `ctx.errors.capture(...)` 统一上报。
+- 远程来源使用 `createRemoteTemplateProvider({ id, title, manifestUrl, headers?, fetcher? })`，清单格式为 `{ templates: [{ id, name, description?, category?, document? | url? }] }`；`url` 相对清单地址解析，`fetcher` 可注入鉴权或代理。
+- 内置模板在 `designer/template-library/builtin-templates.ts` 中以内置来源提供，日期等动态内容使用文档变量（如 `$document.now`），不硬编码。
+- 模板库界面文案位于 `designer.templateLibrary.*`。
+
 ## 事件
 
 - 新增事件先在 `core/events.ts` 的 `DesignerEventMap` 中声明类型，命名为 `<域>:<动作>`。

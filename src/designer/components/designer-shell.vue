@@ -28,6 +28,7 @@ import PageDialog from './dialogs/page-dialog.vue'
 import PreviewDialog from './dialogs/preview-dialog.vue'
 import RepeatDialog from './dialogs/repeat-dialog.vue'
 import RepeatManagerDialog from './dialogs/repeat-manager-dialog.vue'
+import TemplateLibraryDialog from './dialogs/template-library-dialog.vue'
 import TutorialDialog from './dialogs/tutorial-dialog.vue'
 import InfoBar from './panels/info-bar.vue'
 import PanelDock from './panels/panel-dock.vue'
@@ -182,6 +183,7 @@ onMounted(() => {
     <element-dialog />
     <guide-dialog />
     <canvas-color-dialog />
+    <template-library-dialog />
     <tutorial-dialog />
   </div>
 </template>
