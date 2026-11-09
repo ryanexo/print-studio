@@ -1,4 +1,26 @@
-import type { ElementLayoutPatch, PageNode, PrintDocument } from '@/core/types'
+import type {
+  DataSource,
+  ElementLayoutPatch,
+  PageNode,
+  PrintDocument,
+} from '@/core/types'
+
+export interface UiRestoreState {
+  binding?: { field: string; nodeId: string; path: string }
+  column?: number
+  dataSource?: {
+    draft: DataSource
+    replacement: boolean
+    sampleJson: string
+    saved: boolean
+    tab: 'basic' | 'sample' | 'schema'
+  }
+  dialog?: DialogState
+  menu?: string
+  select?: string
+  tab?: string
+  values?: Record<string, unknown>
+}
 
 export type LayoutRule = (
   document: PrintDocument,

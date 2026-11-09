@@ -11,6 +11,7 @@ import type { FollowBlock, LayoutTarget } from '@/core/types'
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
 import { getFollowBlockIssue, layoutTargetKey } from '@/core/follow-block'
+import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -21,6 +22,7 @@ const ctx = useEditorContext()
 const store = ctx.store()
 const values = ref<SFormValues>({ gap: 2, name: '', target: '' })
 const meta = ref({ elementIds: [] as string[], id: '', pageId: '' })
+const targetPopupVisible = ref(false)
 const targets = computed(() => {
   const document = store.document.data
   const page = store.page.get(meta.value.pageId)
@@ -73,9 +75,13 @@ const schema = computed<SFormSchema>(() => {
       field: 'target',
       label: trans('designer.followBlock.targetLabel'),
       props: {
+        onPopupVisibleChange: (visible: boolean) => {
+          targetPopupVisible.value = visible
+        },
         options: targets.value.map((entry) => {
           return { label: entry.label, value: layoutTargetKey(entry.target) }
         }),
+        popupVisible: targetPopupVisible.value,
       },
       type: 'select',
     },
@@ -160,6 +166,16 @@ async function onFooterClick(event: ButtonGroupClickContext): Promise<void> {
   }
 }
 
+useRestoredUiState('values', (restored) => {
+  if (restored && store.ui.activeDialog.name === 'follow') {
+    values.value = { ...values.value, ...restored }
+  }
+})
+useRestoredUiState('select', (field) => {
+  targetPopupVisible.value =
+    store.ui.activeDialog.name === 'follow' && field === 'target'
+})
+
 watch(
   () => [store.ui.activeDialog.name, store.ui.activeDialog.groupId],
   () => {
@@ -190,6 +206,7 @@ watch(
 
 <template>
   <base-dialog
+    :key="store.ui.restoreRevision"
     :visible="store.ui.activeDialog.name === 'follow'"
     :title="
       trans(

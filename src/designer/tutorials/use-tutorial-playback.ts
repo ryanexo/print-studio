@@ -1,24 +1,18 @@
 import { useRafFn } from '@vueuse/core'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { DesignerException } from '@/core/errors'
 import { trans } from '@/locales/runtime'
 
 import type { EditorContext } from '../context/editor-context'
 
-import { resolveTextInput } from '../services/text-input'
-import {
-  isTutorialInteractionAllowed,
-  TUTORIAL_GUARDED_EVENTS,
-} from './interaction-guard'
 import {
   performTutorialOperation,
   resolveTutorialTarget,
   restoreTutorialContext,
   waitForTutorialDelay,
 } from './playback'
-
-const OBSERVED_EVENTS = ['click', 'contextmenu', 'input', 'change']
+import { useTutorialInteractionGuard } from './use-tutorial-interaction-guard'
 
 export function useTutorialPlayback(
   ctx: EditorContext,
@@ -29,7 +23,7 @@ export function useTutorialPlayback(
   const rectangle = ref({ height: 0, left: 0, top: 0, width: 0 })
   let controller = new AbortController()
   let playGeneration = 0
-  let attachedWindow: undefined | Window
+  let activeOperation: Promise<void> | undefined
   let missingSince = 0
   let unavailableReported = false
   let recoveries = { attempts: 0, index: -1 }
@@ -66,9 +60,8 @@ export function useTutorialPlayback(
       return
     }
 
-    attachListeners(root.ownerDocument)
     const element = resolveTutorialTarget(ctx, root, operation.target)
-    const bounds = element?.getBoundingClientRect()
+    let bounds = element?.getBoundingClientRect()
     if (!element || !bounds || bounds.width <= 0 || bounds.height <= 0) {
       target.value = undefined
       watchMissingTarget()
@@ -80,6 +73,7 @@ export function useTutorialPlayback(
     if (target.value !== element) {
       target.value = element
       element.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      bounds = element.getBoundingClientRect()
     }
 
     const nextRectangle = {
@@ -94,11 +88,15 @@ export function useTutorialPlayback(
   }
 
   /**
-   * 兜底看门狗：目标持续缺失（弹窗被关、元素被删、菜单被收起等）时，
+   * 兜底看门狗：界面更新导致目标持续缺失时，
    * 自动恢复当前操作所需的界面上下文，保证教程流程永不中断。
    */
   function watchMissingTarget(): void {
-    if (tutorial.executing || tutorial.phase !== 'running') {
+    if (
+      tutorial.executing ||
+      tutorial.transition !== 'idle' ||
+      tutorial.phase !== 'running'
+    ) {
       missingSince = 0
       return
     }
@@ -115,7 +113,12 @@ export function useTutorialPlayback(
 
   async function recover(): Promise<void> {
     const root = getRoot()
-    if (!root || tutorial.executing || tutorial.phase !== 'running') {
+    if (
+      !root ||
+      tutorial.executing ||
+      tutorial.transition !== 'idle' ||
+      tutorial.phase !== 'running'
+    ) {
       return
     }
     const index = tutorial.current
@@ -138,9 +141,12 @@ export function useTutorialPlayback(
       }
       return
     }
-    const signal = controller.signal
-    tutorial.setExecuting(true)
-    try {
+    await runOperation(async (signal) => {
+      const operation = tutorial.operations[index]
+      if (operation.restore) {
+        await restoreCurrentOperation(signal)
+        return
+      }
       await restoreTutorialContext(
         ctx,
         root,
@@ -148,11 +154,46 @@ export function useTutorialPlayback(
         index,
         signal,
       )
-    } finally {
-      if (!signal.aborted) {
-        tutorial.setExecuting(false)
-      }
+    })
+  }
+
+  async function restoreCurrentOperation(signal: AbortSignal): Promise<void> {
+    const operation = tutorial.operation
+    if (!operation?.restore || signal.aborted) {
+      return
     }
+    const wasPlaying = tutorial.playing
+    tutorial.setExecuting(false)
+    tutorial.seek(tutorial.current, true)
+    tutorial.setExecuting(true)
+    await nextTick()
+    if (signal.aborted || tutorial.phase !== 'running') {
+      return
+    }
+    operation.restore(ctx)
+    await nextTick()
+    tutorial.setPlaying(wasPlaying)
+  }
+
+  function runOperation(
+    operation: (signal: AbortSignal) => Promise<void>,
+  ): Promise<void> {
+    const signal = controller.signal
+    tutorial.setExecuting(true)
+    const pending = operation(signal)
+      .catch(async (error: unknown) => {
+        if (!signal.aborted) {
+          await capturePlaybackError(error)
+        }
+      })
+      .finally(() => {
+        if (activeOperation === pending) {
+          activeOperation = undefined
+          tutorial.setExecuting(false)
+        }
+      })
+    activeOperation = pending
+    return pending
   }
 
   async function demonstrate(): Promise<void> {
@@ -162,30 +203,34 @@ export function useTutorialPlayback(
       !root ||
       !operation ||
       tutorial.executing ||
+      tutorial.transition !== 'idle' ||
       tutorial.phase !== 'running'
     ) {
       return
     }
-    tutorial.setExecuting(true)
     const current = tutorial.current
-    const signal = controller.signal
-    try {
+    await runOperation(async (signal) => {
       try {
         await performTutorialOperation(ctx, root, operation, signal)
       } catch (error) {
         if (
+          signal.aborted ||
           !(error instanceof DesignerException) ||
           error.code !== 'tutorial.target-unavailable'
         ) {
           throw error
         }
-        await restoreTutorialContext(
-          ctx,
-          root,
-          tutorial.operations,
-          tutorial.current,
-          signal,
-        )
+        if (operation.restore) {
+          await restoreCurrentOperation(signal)
+        } else {
+          await restoreTutorialContext(
+            ctx,
+            root,
+            tutorial.operations,
+            tutorial.current,
+            signal,
+          )
+        }
         await performTutorialOperation(ctx, root, operation, signal)
       }
       if (
@@ -195,16 +240,7 @@ export function useTutorialPlayback(
       ) {
         tutorial.next()
       }
-    } catch (error) {
-      if (!signal.aborted) {
-        tutorial.setPlaying(false)
-        await ctx.errors.capture(error, { source: 'tutorial.playback' })
-      }
-    } finally {
-      if (!signal.aborted) {
-        tutorial.setExecuting(false)
-      }
-    }
+    })
   }
 
   async function play(): Promise<void> {
@@ -228,71 +264,97 @@ export function useTutorialPlayback(
     }
   }
 
-  function togglePlaying(): void {
-    tutorial.setPlaying(!tutorial.playing)
-  }
-
-  /**
-   * 教程播放期间的唯一交互闸门：只放行当前操作的预期输入，其余一律拦截。
-   * 自动演示产生的合成事件不受限；演示期间真实用户输入同样被拦截。
-   */
-  function guardInteraction(event: Event): void {
-    if (tutorial.phase !== 'running') {
-      return
-    }
-    if (tutorial.executing && !event.isTrusted) {
-      return
-    }
-
-    const allowed = isTutorialInteractionAllowed(event, {
-      executing: tutorial.executing,
-      operation: tutorial.operation,
-      target: target.value,
-    })
-    if (!allowed) {
-      event.preventDefault()
-      event.stopImmediatePropagation()
+  function finishTransition(expected: typeof tutorial.transition): void {
+    if (tutorial.transition === expected) {
+      tutorial.setTransition('idle')
     }
   }
 
-  function observeAction(event: Event): void {
-    const element = target.value
-    const operation = tutorial.operation
+  async function seek(index: number): Promise<void> {
+    const root = getRoot()
     if (
-      !element ||
-      !operation ||
-      tutorial.executing ||
+      !root ||
+      tutorial.transition === 'seeking' ||
       tutorial.phase !== 'running' ||
-      !(event.target instanceof Node) ||
-      !element.contains(event.target)
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= tutorial.operations.length ||
+      index === tutorial.current
     ) {
       return
     }
-    const matchesClick = operation.action === 'click' && event.type === 'click'
-    const matchesContext =
-      operation.action === 'contextmenu' && event.type === 'contextmenu'
-    const matchesInput =
-      operation.action === 'input' &&
-      (event.type === 'input' || event.type === 'change') &&
-      resolveTextInput(element)?.read() === operation.value
-    if (!matchesClick && !matchesContext && !matchesInput) {
-      return
-    }
-    const current = tutorial.current
+
+    tutorial.setTransition('seeking')
+    tutorial.setPlaying(false)
+    playGeneration += 1
     const signal = controller.signal
-    void waitForTutorialDelay(350, signal)
-      .then(() => {
-        if (
-          !signal.aborted &&
-          tutorial.phase === 'running' &&
-          tutorial.current === current &&
-          (!matchesInput ||
-            resolveTextInput(element)?.read() === operation.value)
-        ) {
-          tutorial.next()
+    controller.abort()
+    try {
+      // 先等旧任务退出，避免未完成的命令在重建文档后继续修改界面。
+      await activeOperation
+      if (controller.signal !== signal || tutorial.phase !== 'running') {
+        return
+      }
+      controller = new AbortController()
+      tutorial.seek(index)
+      if (tutorial.phase !== 'running') {
+        return
+      }
+      await runOperation(async (replaySignal) => {
+        await nextTick()
+        if (replaySignal.aborted || tutorial.phase !== 'running') {
+          return
+        }
+        const selected = tutorial.operation
+        if (selected?.restore) {
+          selected.restore(ctx)
+          await nextTick()
+          return
+        }
+        for (const operation of tutorial.operations.slice(0, index)) {
+          if (replaySignal.aborted) {
+            return
+          }
+          if (operation.action !== 'inspect') {
+            await performTutorialOperation(ctx, root, operation, replaySignal, {
+              replay: true,
+            })
+            await waitForTutorialDelay(350, replaySignal)
+          }
         }
       })
-      .catch(capturePlaybackError)
+    } catch (error) {
+      await capturePlaybackError(error)
+    } finally {
+      finishTransition('seeking')
+    }
+  }
+
+  async function pause(): Promise<void> {
+    tutorial.setPlaying(false)
+    playGeneration += 1
+    if (!activeOperation || tutorial.transition !== 'idle') {
+      return
+    }
+
+    tutorial.setTransition('stopping')
+    try {
+      await activeOperation
+    } finally {
+      finishTransition('stopping')
+    }
+  }
+
+  function togglePlaying(): void {
+    if (tutorial.playing) {
+      void pause().catch(capturePlaybackError)
+    } else if (tutorial.transition === 'idle') {
+      tutorial.setPlaying(true)
+    }
+  }
+
+  async function previous(): Promise<void> {
+    await seek(tutorial.current - 1)
   }
 
   async function capturePlaybackError(error: unknown): Promise<void> {
@@ -300,35 +362,7 @@ export function useTutorialPlayback(
     await ctx.errors.capture(error, { source: 'tutorial.playback' })
   }
 
-  /** 监听挂在 window 捕获阶段，先于应用内任何 document / 元素监听器；闸门先于观察者注册 */
-  function attachListeners(owner: Document): void {
-    const view = owner.defaultView
-    if (!view || attachedWindow === view) {
-      return
-    }
-    detachListeners()
-    attachedWindow = view
-    for (const event of TUTORIAL_GUARDED_EVENTS) {
-      view.addEventListener(event, guardInteraction, {
-        capture: true,
-        passive: false,
-      })
-    }
-    for (const event of OBSERVED_EVENTS) {
-      view.addEventListener(event, observeAction, true)
-    }
-  }
-
-  function detachListeners(): void {
-    for (const event of TUTORIAL_GUARDED_EVENTS) {
-      attachedWindow?.removeEventListener(event, guardInteraction, true)
-    }
-    for (const event of OBSERVED_EVENTS) {
-      attachedWindow?.removeEventListener(event, observeAction, true)
-    }
-    attachedWindow = undefined
-  }
-
+  useTutorialInteractionGuard(ctx, getRoot)
   useRafFn(updateTarget)
   watch(
     () => tutorial.current,
@@ -346,6 +380,7 @@ export function useTutorialPlayback(
         playGeneration += 1
       }
     },
+    { immediate: true },
   )
   watch(
     () => tutorial.phase,
@@ -355,6 +390,7 @@ export function useTutorialPlayback(
       playGeneration += 1
       if (phase !== 'running') {
         tutorial.setPlaying(false)
+        tutorial.setTransition('idle')
       }
     },
     { flush: 'sync' },
@@ -362,13 +398,15 @@ export function useTutorialPlayback(
   onBeforeUnmount(() => {
     controller.abort()
     tutorial.setPlaying(false)
-    detachListeners()
   })
 
   return {
     demonstrate,
     drawingStyle,
+    pause,
+    previous,
     ringStyle,
+    seek,
     target,
     togglePlaying,
   }

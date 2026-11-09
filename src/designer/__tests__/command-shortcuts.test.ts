@@ -71,6 +71,21 @@ function register(
 }
 
 describe('command shortcuts', () => {
+  it('blocks designer shortcuts during tutorial playback and restores them after exit', () => {
+    const run = register('r')
+    const tutorial = ctx.store().tutorial
+    tutorial.open()
+    tutorial.start('delivery')
+    dispatchKey('r', 'KeyR')
+    dispatchKey(' ', 'Space')
+    expect(run).not.toHaveBeenCalled()
+    expect(ctx.store().view.spacePanning).toBe(false)
+    tutorial.finish(false)
+    releaseKeys()
+    dispatchKey('r', 'KeyR')
+    expect(run).toHaveBeenCalledOnce()
+  })
+
   it('supports dynamic registration, replacement, removal and first-registered priority', () => {
     const first = register('r', 'test.z')
     const second = register('r', 'test.a')

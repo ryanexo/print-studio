@@ -12,6 +12,7 @@ import { ButtonGroup } from '@/components/button-group'
 import { DesignerException } from '@/core/errors'
 import { getPageContentRect, resolvePageMargins } from '@/core/page-layout'
 import { PAGE_PRESETS } from '@/core/types'
+import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -274,6 +275,13 @@ function apply(): void {
   store.ui.closeDialog()
 }
 
+useRestoredUiState('values', (restored) => {
+  if (restored && store.ui.activeDialog.name === 'page') {
+    values.value = { ...values.value, ...restored }
+    syncPreset(values.value.width, values.value.height)
+  }
+})
+
 watch(
   () => {
     return [store.ui.activeDialog.name, store.ui.activeDialog.pageId]
@@ -317,6 +325,7 @@ watch(
 
 <template>
   <base-dialog
+    :key="store.ui.restoreRevision"
     :visible="store.ui.activeDialog.name === 'page'"
     :title="
       editingPage

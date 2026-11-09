@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cloneDeep } from 'es-toolkit'
 import { computed, h, ref, watch } from 'vue'
 
 import type {
@@ -15,6 +16,7 @@ import {
   containsCollection,
   transparentSourceRoot,
 } from '@/core/data-source-path'
+import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -318,17 +320,30 @@ function inferFromSample(): void {
     return
   }
   const schema = inferSchemaFromValue(parsed.value)
-  requestReplacement(() => {
-    if (!draft.value) {
-      return
-    }
-    draft.value.schema = schema
-    activeTab.value = 'schema'
-    store.ui.toast(
-      trans('designer.dataSourceDialog.schemaGeneratedMessage'),
-      'success',
-    )
-  }, draft.value.schema.length > 0)
+  requestReplacement(
+    () => applyInferredSchema(schema),
+    draft.value.schema.length > 0,
+  )
+}
+
+function applyInferredSchema(schema: DataSource['schema']): void {
+  if (!draft.value) {
+    return
+  }
+
+  draft.value.schema = schema
+  activeTab.value = 'schema'
+  store.ui.toast(
+    trans('designer.dataSourceDialog.schemaGeneratedMessage'),
+    'success',
+  )
+}
+
+function applySchemaFromSample(): void {
+  const parsed = parseSample()
+  if (parsed) {
+    applyInferredSchema(inferSchemaFromValue(parsed.value))
+  }
 }
 
 function generateSample(): void {
@@ -413,6 +428,22 @@ function onFooterClick(context: ButtonGroupClickContext): void {
   }
 }
 
+useRestoredUiState('dataSource', (state) => {
+  if (!state || store.ui.activeDialog.name !== 'datasource') {
+    return
+  }
+
+  createSource()
+  draft.value = cloneDeep(state.draft)
+  sampleJson.value = state.sampleJson
+  activeTab.value = state.tab
+  if (state.saved) {
+    editingKey.value = state.draft.key
+    savedDraft.value = draftSnapshot.value
+  }
+  pendingReplacement.value = state.replacement ? applySchemaFromSample : null
+})
+
 watch(
   () => {
     return store.ui.activeDialog.name
@@ -440,6 +471,7 @@ watch(
 
 <template>
   <base-dialog
+    :key="store.ui.restoreRevision"
     :visible="store.ui.activeDialog.name === 'datasource'"
     :title="trans('designer.dataSourceDialog.dialogTitle')"
     :width="960"

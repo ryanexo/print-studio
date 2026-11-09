@@ -2,8 +2,6 @@ import { cloneDeep } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 
-import { iterateElementContainers } from '@/core/document-model'
-
 import type { TutorialEditor, TutorialScript } from '../tutorials/types'
 import type { createUiStore } from './ui-store'
 import type { createViewStore } from './view-store'
@@ -36,6 +34,7 @@ export function createTutorialStore(
     })
     const playing = ref(false)
     const executing = ref(false)
+    const transition = ref<'idle' | 'seeking' | 'stopping'>('idle')
     const interval = ref(1200)
     const operation = computed(() => operations.value[current.value])
     const previousSettings = ref<null | typeof deps.view.settings>(null)
@@ -70,32 +69,13 @@ export function createTutorialStore(
       courseId.value = id
       current.value = 0
       scriptSource.value = script
-      playing.value = false
+      playing.value = operations.value.length > 0
       executing.value = false
+      transition.value = 'idle'
       phase.value = 'running'
       deps.document.rename(tutorialCourseLabel(id, 'title'))
       deps.ui.closeDialog()
       deps.view.updateSettings({ previewWithData: false, showMargins: true })
-    }
-
-    /**
-     * 清理用户自由探索时误绘的元素：只保留脚本中声明过的教程元素，
-     * 使文档始终严格按预期数据演进。
-     */
-    function discardStrayElements(): void {
-      if (operations.value.length === 0) {
-        return
-      }
-      const expectedElementIds = new Set(
-        operations.value.flatMap((item) => item.elementId ?? []),
-      )
-      const strayElementIds = iterateElementContainers(deps.document.data)
-        .flatMap((page) => page.elements)
-        .filter((node) => !expectedElementIds.has(node.id))
-        .map((node) => node.id)
-      if (strayElementIds.length > 0) {
-        deps.element.removeIds(strayElementIds)
-      }
     }
 
     function next(): void {
@@ -103,7 +83,6 @@ export function createTutorialStore(
         return
       }
 
-      discardStrayElements()
       const nextIndex = current.value + 1
       if (operations.value.length > 0) {
         if (nextIndex >= operations.value.length) {
@@ -131,6 +110,31 @@ export function createTutorialStore(
       }
     }
 
+    function seek(index: number, restoreCurrent = false): void {
+      if (
+        phase.value !== 'running' ||
+        !courseId.value ||
+        executing.value ||
+        !Number.isInteger(index) ||
+        index < 0 ||
+        index >= operations.value.length ||
+        (index === current.value && !restoreCurrent)
+      ) {
+        return
+      }
+
+      playing.value = false
+      deps.ui.closeDialog()
+      deps.finishSession(false)
+      if (!deps.beginSession()) {
+        finish(false)
+        return
+      }
+      deps.document.rename(tutorialCourseLabel(courseId.value, 'title'))
+      deps.view.updateSettings({ previewWithData: false, showMargins: true })
+      current.value = index
+    }
+
     function finish(keep: boolean): void {
       if (phase.value !== 'running' && phase.value !== 'finish') {
         return
@@ -147,14 +151,20 @@ export function createTutorialStore(
       scriptSource.value = []
       courseId.value = null
       phase.value = 'idle'
+      transition.value = 'idle'
     }
 
     function setPlaying(value: boolean): void {
-      playing.value = value && phase.value === 'running'
+      playing.value =
+        value && phase.value === 'running' && transition.value === 'idle'
     }
 
     function setExecuting(value: boolean): void {
       executing.value = value
+    }
+
+    function setTransition(value: typeof transition.value): void {
+      transition.value = value
     }
 
     function setInterval(value: number): void {
@@ -178,10 +188,13 @@ export function createTutorialStore(
       phase,
       playing,
       requestFinish,
+      seek,
       setExecuting,
       setInterval,
       setPlaying,
+      setTransition,
       start,
+      transition,
     }
   })()
 }

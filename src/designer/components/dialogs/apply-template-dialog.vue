@@ -15,6 +15,7 @@ import type { SFormSchema, SFormValues } from '@/components/s-form'
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
 import { BLANK_TEMPLATE_ID, NO_TEMPLATE_ID } from '@/core/document-model'
+import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -156,6 +157,12 @@ function apply(): void {
   store.ui.closeDialog()
 }
 
+useRestoredUiState('values', (restored) => {
+  if (restored && store.ui.activeDialog.name === 'apply-template') {
+    values.value = { ...values.value, ...restored }
+  }
+})
+
 watch(
   () => {
     return store.ui.activeDialog.name
@@ -193,6 +200,7 @@ watch(
 
 <template>
   <base-dialog
+    :key="store.ui.restoreRevision"
     :visible="store.ui.activeDialog.name === 'apply-template'"
     :title="trans('designer.applyTemplateDialog.dialogTitle')"
     :width="320"

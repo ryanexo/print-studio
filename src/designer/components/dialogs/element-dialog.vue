@@ -6,6 +6,7 @@ import type { ElementNode, InspectorSection } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { getVisibleInspectorSections } from '@/core/inspector'
+import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { provideInspectorLayout } from '@/designer/context/inspector-layout'
 import { useElementDefinition } from '@/designer/context/use-element-definition'
@@ -38,6 +39,7 @@ const node = computed<ElementNode | null>(() => {
 })
 
 const nameValues = ref<SFormValues>({ name: '' })
+const activeTab = ref(BASIC_TAB_VALUE)
 const nameSchema = computed<SFormSchema>(() => {
   return [
     {
@@ -106,7 +108,10 @@ function closeDialog(): void {
 // 弹窗为宽容器：复合属性控件（如表格）据此切换宽版布局
 provideInspectorLayout('wide')
 
-// 选中元素被删除 / 取消选择时自动关闭，避免悬空编辑
+useRestoredUiState('tab', (tab) => {
+  activeTab.value = tab ?? BASIC_TAB_VALUE
+})
+
 watch(
   () => {
     return node.value?.name
@@ -117,6 +122,7 @@ watch(
   { immediate: true },
 )
 
+// 选中元素被删除 / 取消选择时自动关闭，避免悬空编辑
 watch(node, (value) => {
   if (!value && store.ui.activeDialog.name === 'element') {
     store.ui.closeDialog()
@@ -126,6 +132,7 @@ watch(node, (value) => {
 
 <template>
   <base-dialog
+    :key="store.ui.restoreRevision"
     :visible="store.ui.activeDialog.name === 'element' && !!node"
     :title="node?.name ?? trans('designer.elementDialog.defaultTitle')"
     :width="720"
@@ -151,7 +158,7 @@ watch(node, (value) => {
 
     <!-- 内容区：与侧栏同一套 Schema 驱动字段，修改即时写回文档 -->
     <div v-if="node" class="flex min-h-0 flex-1 flex-col">
-      <dialog-tabs class="min-h-0 flex-1" :default-value="BASIC_TAB_VALUE">
+      <dialog-tabs v-model="activeTab" class="min-h-0 flex-1">
         <t-tab-panel
           :value="BASIC_TAB_VALUE"
           :label="trans('designer.elementDialog.basicTab')"

@@ -10,10 +10,7 @@ import type { createViewStore } from '../stores/view-store'
 export interface TutorialEditor {
   dataSource: Pick<ReturnType<typeof createDataSourceStore>, 'upsert'>
   document: Pick<ReturnType<typeof createDocumentStore>, 'data' | 'rename'>
-  element: Pick<
-    ReturnType<typeof createElementStore>,
-    'add' | 'removeIds' | 'updateProps'
-  >
+  element: Pick<ReturnType<typeof createElementStore>, 'add' | 'updateProps'>
   followBlock: Pick<ReturnType<typeof createFollowBlockStore>, 'create'>
   page: Pick<ReturnType<typeof createPageStore>, 'add' | 'setActive' | 'update'>
   template: Pick<
@@ -55,7 +52,7 @@ export interface TutorialOperation {
   body: string
   command?: string
   drawing?: { height: number; width: number; x: number; y: number }
-  /** 该操作产出的教程元素 id；脚本中未声明的元素视为用户误绘，步骤结束时自动清理 */
+  /** 该操作产出的教程元素 id，用于恢复选区并避免重放时重复创建。 */
   elementId?: string
   /** 流程分组：同组操作共享一段界面上下文，目标丢失时从组首重放以恢复 */
   group?: number
@@ -64,6 +61,7 @@ export interface TutorialOperation {
   provides?: TutorialContextKey
   /** 本操作依赖的持续性界面状态（如模板编辑模式），丢失时先重建再重放分组 */
   requires?: TutorialContextKey
+  restore?: (context: EditorContext) => void
   target: TutorialTarget
   title: string
   value?: string

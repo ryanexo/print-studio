@@ -28,6 +28,10 @@ export function useCommandShortcuts(ctx: EditorContext): void {
   const { space } = useKeyboardShortcuts(shortcuts, { filter: canDispatch })
 
   function canDispatch(event: KeyboardEvent): boolean {
+    if (store.tutorial.phase === 'running') {
+      return false
+    }
+
     const target = event.target
     const root = ctx.root?.()
     if (root && (!(target instanceof Node) || !root.contains(target))) {

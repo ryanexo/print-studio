@@ -3,7 +3,7 @@ import { onScopeDispose, ref } from 'vue'
 
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
-import type { DialogState, ToastItem } from './types'
+import type { DialogState, ToastItem, UiRestoreState } from './types'
 
 export function createUiStore() {
   return defineStore('editor-ui', () => {
@@ -20,9 +20,16 @@ export function createUiStore() {
     })
 
     const activeDialog = ref<DialogState>({ name: null })
+    const restoredState = ref<UiRestoreState>({})
+    const restoreRevision = ref(0)
 
     const toasts = ref<ToastItem[]>([])
     const toastTimers = new Map<number, ReturnType<typeof setTimeout>>()
+
+    function restoreState(state: UiRestoreState): void {
+      restoreRevision.value += 1
+      restoredState.value = state
+    }
 
     onScopeDispose(() => {
       for (const timer of toastTimers.values()) {
@@ -87,6 +94,7 @@ export function createUiStore() {
 
     function closeDialog(): void {
       activeDialog.value = { name: null }
+      restoredState.value = {}
     }
     return {
       activeDialog,
@@ -97,6 +105,9 @@ export function createUiStore() {
       openContextMenu,
       openDialog,
       pauseToast,
+      restoredState,
+      restoreRevision,
+      restoreState,
       resumeToast,
       toast,
       toasts,
