@@ -56,7 +56,7 @@
 | 领域操作失败，如文档无效、解析或导出失败，用户需要知道结果 | `throw new DesignerException(userMessage)` |
 | 预期分支，如未选中、用户取消、表单校验失败 | 守卫 + `store.ui.toast` 或就地提示，不抛异常 |
 
-异常类定义在 `core/errors.ts`，展示策略由 designer 注册，核心层不得依赖展示实现。
+领域异常类定义在 `core/errors.ts`，`SilentException` 定义在 `components/error-fallback/exceptions/`；展示策略由 designer 注册，核心层不得依赖展示实现。
 
 ### 传播与展示
 
