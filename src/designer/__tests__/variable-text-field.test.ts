@@ -59,6 +59,42 @@ function mountFormatterEditor(
 }
 
 describe('variable text field', () => {
+  it.each(['readonly', 'disabled'])(
+    'does not mutate %s content through clipboard events',
+    async (mode) => {
+      const source = 'A {{ $document.pageNumber }}'
+      const wrapper = mountField(source, { [mode]: true })
+      const editor = wrapper.get('.variable-text__editor')
+      const range = document.createRange()
+      range.selectNodeContents(editor.element)
+      document.getSelection()?.removeAllRanges()
+      document.getSelection()?.addRange(range)
+      const clipboardData = {
+        getData: () => '{{ $document.pageCount }}',
+        setData: () => {},
+      }
+
+      await editor.trigger('cut', { clipboardData })
+      await editor.trigger('paste', { clipboardData })
+
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+      expect(wrapper.get('.variable-text__chip').text()).toBe('当前页码')
+    },
+  )
+
+  it('leaves when clicking a non-focusable surface outside the focused editor', async () => {
+    const wrapper = mountField('Draft')
+    const editor = wrapper.get('.variable-text__editor')
+    ;(editor.element as HTMLElement).focus()
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    document.body.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, detail: 1 }),
+    )
+    await nextTick()
+
+    expect(wrapper.emitted('leave')).toHaveLength(1)
+  })
+
   it('renders variables as non-editable atomic chips and keeps the string model', () => {
     const wrapper = mountField('A {{ $document.pageNumber }} B')
     const chip = wrapper.get('.variable-text__chip')

@@ -338,6 +338,7 @@ export const textElement = defineElement({
     style(node, pxPerMm) {
       return buildTextStyle(node.props as unknown as TextProps, pxPerMm)
     },
+    variableText: true,
     write(node, text) {
       const props = { ...node.props, text } as unknown as TextProps
       if (props.autoHeight) {
@@ -366,6 +367,7 @@ export const textElement = defineElement({
     }
   },
   order: 10,
+  previewExpressionKeys: ['text'],
   shortcut: 't',
   toHtml(ctx) {
     const props = ctx.props as unknown as TextProps

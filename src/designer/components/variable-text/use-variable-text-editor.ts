@@ -20,6 +20,7 @@ export interface VariableChipLabel {
 
 interface VariableTextEditorOptions {
   describe: (variable: BindingVariable) => VariableChipLabel
+  editable: () => boolean
   getValue: () => string
   multiline: () => boolean
   root: Ref<HTMLElement | undefined>
@@ -172,6 +173,10 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
   }
 
   function commitChange(): void {
+    if (!options.editable()) {
+      return
+    }
+
     normalizeStructure()
     options.setValue(serialize())
   }
@@ -248,6 +253,21 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
       selection?.removeAllRanges()
       selection?.addRange(range)
     }
+  }
+
+  function select(): void {
+    focus()
+    const root = getRoot()
+    if (!root) {
+      return
+    }
+
+    const range = document.createRange()
+    range.selectNodeContents(root)
+    const selection = document.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+    saveSelection()
   }
 
   /** 在光标处插入文本；文本中的变量表达式会被还原为原子节点 */
@@ -350,6 +370,11 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
   }
 
   function onCut(event: ClipboardEvent): void {
+    if (!options.editable()) {
+      onCopy(event)
+      return
+    }
+
     const text = serializeSelection()
     if (!text) {
       return
@@ -362,6 +387,10 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
 
   function onPaste(event: ClipboardEvent): void {
     event.preventDefault()
+    if (!options.editable()) {
+      return
+    }
+
     const text = event.clipboardData?.getData('text/plain') ?? ''
     if (text) {
       insertNodes(createNodes(text))
@@ -381,6 +410,7 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
     refreshChips,
     removeAdjacentChip,
     removeChip,
+    select,
     serialize,
     syncFromValue,
     updateChip,

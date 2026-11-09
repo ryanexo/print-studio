@@ -157,7 +157,7 @@ describe('keyboard scopes', () => {
     expect(node.name).toBe('Committed')
   })
 
-  it('preserves textarea newlines, commits Ctrl/Cmd+Enter and cancels Escape', async () => {
+  it('preserves rich text newlines, commits Ctrl/Cmd+Enter and cancels Escape', async () => {
     const store = ctx.store()
     const node = store.element.add('text')
     const page = store.page.active
@@ -174,9 +174,16 @@ describe('keyboard scopes', () => {
     store.selection.setEditingId(node.id)
     await nextTick()
     await nextTick()
-    const input = wrapper.find('textarea')
-    await input.setValue('Draft')
-    expect(pressKey(input.element, 'Enter').defaultPrevented).toBe(false)
+    const input = wrapper.get('.variable-text__editor')
+    input.element.textContent = 'Draft'
+    await input.trigger('input')
+    const range = document.createRange()
+    range.selectNodeContents(input.element)
+    range.collapse(false)
+    document.getSelection()?.removeAllRanges()
+    document.getSelection()?.addRange(range)
+    expect(pressKey(input.element, 'Enter').defaultPrevented).toBe(true)
+    expect(input.element.textContent).toBe('Draft\n')
     pressKey(input.element, 'Escape')
     expect(node.props.text).toBe(originalText)
     expect(store.selection.editingId).toBeNull()
@@ -186,11 +193,54 @@ describe('keyboard scopes', () => {
       store.selection.setEditingId(node.id)
       await nextTick()
       await nextTick()
-      const reopened = wrapper.find('textarea')
-      await reopened.setValue(modifier)
+      const reopened = wrapper.get('.variable-text__editor')
+      reopened.element.textContent = modifier
+      await reopened.trigger('input')
       pressKey(reopened.element, 'Enter', { [modifier]: true })
       expect(node.props.text).toBe(modifier)
       expect(store.selection.editingId).toBeNull()
     }
+  })
+
+  it('uses atomic variables on double click and keeps formatter edits in one undo step', async () => {
+    const store = ctx.store()
+    const node = store.element.add('text')
+    const page = store.page.active
+    if (!node || !page) {
+      throw new Error('Missing text element or page')
+    }
+    const originalText = 'Page {{ $document.pageNumber }}'
+    store.element.updateProps(node.id, { text: originalText })
+    store.history.reset()
+    const wrapper = await mountScope(ElementRenderer, {
+      index: 0,
+      node,
+      page,
+      pxPerMm: 4,
+    })
+    await wrapper.get('[data-element-id]').trigger('dblclick')
+    await nextTick()
+    const chip = wrapper.get('.variable-text__chip')
+    expect(chip.attributes('contenteditable')).toBe('false')
+    expect(chip.text()).toBe('当前页码')
+    await chip.trigger('click')
+    await wrapper.get('.variable-text__editor').trigger('blur')
+    await nextTick()
+    expect(store.selection.editingId).toBe(node.id)
+    wrapper
+      .getComponent({ name: 'VariableFormatterEditor' })
+      .vm.$emit('update:variable', {
+        args: ['2'],
+        formatter: 'number',
+        path: '$document.pageNumber',
+      })
+    await nextTick()
+    expect(node.props.text).toBe(originalText)
+    pressKey(wrapper.get('.variable-text__editor').element, 'Enter', {
+      ctrlKey: true,
+    })
+    expect(node.props.text).toBe('Page {{ $document.pageNumber | number:2 }}')
+    store.history.undo()
+    expect(store.element.get(node.id)?.props.text).toBe(originalText)
   })
 })

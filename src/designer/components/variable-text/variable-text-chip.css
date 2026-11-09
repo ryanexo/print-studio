@@ -1,0 +1,17 @@
+.variable-text__chip {
+  display: inline;
+  margin: 0 1px;
+  padding: 0.1em 0.35em;
+  border-radius: 3px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.9em;
+  vertical-align: baseline;
+  white-space: nowrap;
+  box-decoration-break: clone;
+}
+
+.variable-text__chip--invalid {
+  color: var(--color-danger);
+}
