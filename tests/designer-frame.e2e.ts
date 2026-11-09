@@ -1,5 +1,93 @@
 import { expect, test } from '@playwright/test'
 
+test('joins follow members through commands with observable events and undo', async ({
+  page,
+}) => {
+  const eventMessages: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'log') {
+      eventMessages.push(message.text())
+    }
+  })
+  await page.goto('/')
+  await expect(page.locator('[data-designer-shell]')).toBeVisible()
+  await expect(
+    page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
+  ).toBeHidden()
+  await page.evaluate(() => {
+    const target = window as unknown as {
+      __designer: import('../src/designer/context/editor-context').EditorContext
+      stopFollowEvents?: () => void
+    }
+    const ctx = target.__designer
+    target.stopFollowEvents = ctx.events.on('*', console.log)
+    const store = ctx.store()
+    store.document.create()
+    const source = store.element.add('rect', { height: 10, y: 10 })
+    const footer = store.element.add('rect', { height: 5, y: 40 })
+    const free = store.element.add('rect', {
+      height: 5,
+      name: 'New member',
+      y: 80,
+    })
+    if (!source || !footer || !free) {
+      throw new Error('Missing follow fixture')
+    }
+    store.followBlock.create(
+      store.page.activeId,
+      [footer.id],
+      { id: source.id, kind: 'element' },
+      3,
+      'Existing group',
+    )
+    store.selection.set([footer.id, free.id])
+    ctx.commands.invoke('data.editFollow')
+    if (store.ui.activeDialog.name !== null) {
+      throw new Error('Mixed selection must not edit an existing group')
+    }
+    ctx.commands.invoke('data.joinFollow')
+  })
+  await expect(page.getByText('加入已有跟随组', { exact: true })).toBeVisible()
+  await page.getByRole('button', { exact: true, name: '确定' }).click()
+  const result = await page.evaluate(() => {
+    const target = window as unknown as {
+      __designer: import('../src/designer/context/editor-context').EditorContext
+      stopFollowEvents?: () => void
+    }
+    const store = target.__designer.store()
+    const block = store.followBlock.list[0]
+    const added = store.page.active.elements.find(
+      (node) => node.name === 'New member',
+    )
+    if (!block || !added) {
+      throw new Error('Missing joined members')
+    }
+    const members = [...block.elementIds]
+    store.history.undo()
+    const undoMembers = [...store.followBlock.list[0].elementIds]
+    store.history.redo()
+    target.stopFollowEvents?.()
+    delete target.stopFollowEvents
+    return {
+      members,
+      newId: added.id,
+      redoMembers: store.followBlock.list[0].elementIds,
+      undoMembers,
+    }
+  })
+  expect(result.members).toContain(result.newId)
+  expect(result.undoMembers).not.toContain(result.newId)
+  expect(result.redoMembers).toEqual(result.members)
+  expect(
+    eventMessages.some((message) =>
+      message.includes('action:followBlock.addMembers'),
+    ),
+  ).toBe(true)
+  expect(
+    eventMessages.some((message) => message.includes('follow-block:updated')),
+  ).toBe(true)
+})
+
 test('finalizes a freely drawn table before publishing its creation event', async ({
   page,
 }) => {

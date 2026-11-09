@@ -477,6 +477,15 @@ function createFollowBlockBindings(
   captureRemovedBlocks: BlockRemovalCapture,
 ): ActionEventBindings<EditorStore['followBlock']> {
   return {
+    addMembers: (id) => (saved) => {
+      const block = store.followBlock.find(id)
+      if (saved && block) {
+        bus.emit('follow-block:updated', {
+          id,
+          patch: { elementIds: [...block.elementIds] },
+        })
+      }
+    },
     create: () => (block) => {
       if (block) {
         bus.emit('follow-block:created', { block })

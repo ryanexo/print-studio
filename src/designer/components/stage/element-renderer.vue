@@ -326,7 +326,7 @@ function dataMenuItems(): ContextMenuItem[] {
   }
   return commandMenuItems(
     ctx.commands,
-    ['data.createRepeat', 'data.createFollow'],
+    ['data.createRepeat', 'data.createFollow', 'data.joinFollow'],
     execute,
   )
 }

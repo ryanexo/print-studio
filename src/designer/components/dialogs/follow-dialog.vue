@@ -23,6 +23,20 @@ const store = ctx.store()
 const values = ref<SFormValues>({ gap: 2, name: '', target: '' })
 const meta = ref({ elementIds: [] as string[], id: '', pageId: '' })
 const targetPopupVisible = ref(false)
+const isJoining = computed(() => store.ui.activeDialog.name === 'follow-join')
+const joinableBlocks = computed(() =>
+  store.followBlock.getJoinable(meta.value.elementIds),
+)
+const title = computed(() => {
+  if (isJoining.value) {
+    return trans('designer.followBlock.joinTitle')
+  }
+  return trans(
+    meta.value.id
+      ? 'designer.followBlock.settingsTitle'
+      : 'designer.followBlock.createTitle',
+  )
+})
 const targets = computed(() => {
   const document = store.document.data
   const page = store.page.get(meta.value.pageId)
@@ -65,6 +79,20 @@ const targets = computed(() => {
   })
 })
 const schema = computed<SFormSchema>(() => {
+  if (isJoining.value) {
+    return [
+      {
+        field: 'group',
+        label: trans('designer.followBlock.joinGroupLabel'),
+        props: {
+          options: joinableBlocks.value.map((block) => {
+            return { label: block.name, value: block.id }
+          }),
+        },
+        type: 'select',
+      },
+    ]
+  }
   return [
     {
       field: 'name',
@@ -127,6 +155,40 @@ function close(): void {
   store.ui.closeDialog()
 }
 
+function joinSelectedElements(): void {
+  const block = joinableBlocks.value.find(
+    (entry) => entry.id === values.value.group,
+  )
+  if (!block) {
+    store.ui.toast(trans('designer.followBlock.joinGroupRequired'), 'error')
+    return
+  }
+
+  const saved = ctx.commands.invoke(
+    'followBlock.addMembers',
+    block.id,
+    meta.value.elementIds,
+  )
+  if (saved) {
+    close()
+  }
+}
+
+function getPreferredJoinBlockId(): string {
+  const candidates = joinableBlocks.value
+  const selectedBlocks = store.followBlock.getByElements(meta.value.elementIds)
+  const preferred = candidates.find((entry) =>
+    selectedBlocks.some((selected) => selected.id === entry.id),
+  )
+  if (preferred) {
+    return preferred.id
+  }
+  if (candidates.length === 1) {
+    return candidates[0]?.id ?? ''
+  }
+  return ''
+}
+
 async function onFooterClick(event: ButtonGroupClickContext): Promise<void> {
   if (event.id === 'cancel') {
     close()
@@ -135,6 +197,10 @@ async function onFooterClick(event: ButtonGroupClickContext): Promise<void> {
   if (event.id === 'remove') {
     await ctx.commands.execute('data.removeFollow', meta.value.id)
     close()
+    return
+  }
+  if (isJoining.value) {
+    joinSelectedElements()
     return
   }
   const candidate = targets.value.find(
@@ -167,7 +233,10 @@ async function onFooterClick(event: ButtonGroupClickContext): Promise<void> {
 }
 
 useRestoredUiState('values', (restored) => {
-  if (restored && store.ui.activeDialog.name === 'follow') {
+  if (
+    restored &&
+    (store.ui.activeDialog.name === 'follow' || isJoining.value)
+  ) {
     values.value = { ...values.value, ...restored }
   }
 })
@@ -179,7 +248,7 @@ useRestoredUiState('select', (field) => {
 watch(
   () => [store.ui.activeDialog.name, store.ui.activeDialog.groupId],
   () => {
-    if (store.ui.activeDialog.name !== 'follow') {
+    if (store.ui.activeDialog.name !== 'follow' && !isJoining.value) {
       return
     }
     const block = store.followBlock.find(store.ui.activeDialog.groupId ?? '')
@@ -199,6 +268,9 @@ watch(
       name: block?.name ?? trans('designer.followBlock.defaultName'),
       target: block ? layoutTargetKey(block.target) : '',
     }
+    if (isJoining.value) {
+      values.value = { group: getPreferredJoinBlockId() }
+    }
   },
   { immediate: true },
 )
@@ -207,14 +279,8 @@ watch(
 <template>
   <base-dialog
     :key="store.ui.restoreRevision"
-    :visible="store.ui.activeDialog.name === 'follow'"
-    :title="
-      trans(
-        meta.id
-          ? 'designer.followBlock.settingsTitle'
-          : 'designer.followBlock.createTitle',
-      )
-    "
+    :visible="store.ui.activeDialog.name === 'follow' || isJoining"
+    :title="title"
     :width="430"
     @close="close"
   >
