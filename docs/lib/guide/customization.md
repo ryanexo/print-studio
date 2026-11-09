@@ -1,5 +1,9 @@
 # 插件与自定义元素
 
+<script setup>
+import ExampleFrame from '../.vitepress/components/example-frame.vue'
+</script>
+
 需要属性字段、自定义分页、PDF 绘制、业务面板和布局规则的完整示例，继续阅读[属性、分页与面板扩展](./extension-contracts)。
 
 本页面向已经跑通[快速开始](./getting-started)的包使用者。扩展从公共入口和实例配置接入，不需要导入仓库内部的 `@/designer/...`。
@@ -45,7 +49,9 @@ page.elements.add({ type: brandBlock.type, x: 20, y: 60 })
 <PrintDesigner :studio="studio" :plugins="plugins" />
 ```
 
-保留页面已有的 `onSave` 等选项。设计器就绪后，编辑菜单会增加“业务向左对齐”，选中元素后可执行。色块可用于验证预览和 PDF 输出。
+保留页面已有的 `onSave` 等选项。设计器就绪后，编辑菜单会增加“业务向左对齐”，选中元素后可执行。色块可用于验证预览和 PDF 输出：
+
+<ExampleFrame example="customization" title="插件与自定义元素演示" />
 
 该定义未提供 Vue `previewComponent`，只演示注册和输出，不提供色块专属的画布预览。需要在设计器内完整编辑的新元素，还应提供预览组件和 `inspectorSections` 属性字段。纯输出实例不需要 Vue 预览组件。
 

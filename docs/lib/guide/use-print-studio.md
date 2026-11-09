@@ -1,5 +1,9 @@
 # usePrintStudio()
 
+<script setup>
+import ExampleFrame from '../.vitepress/components/example-frame.vue'
+</script>
+
 在 Vue 中获取编辑工作区的业务操作入口。优先复用已有上下文，没有可复用上下文时创建独立工作区，并在当前 Vue 作用域销毁时自动释放本次 facade。
 
 ## 导入与签名
@@ -29,7 +33,9 @@ const studio = usePrintStudio({ storage: false })
 </template>
 ```
 
-普通宿主页面没有祖先提供编辑器上下文，因此这里会创建工作区。组件卸载时自动销毁，不需要再注册 `studio.dispose()`。添加文本、保存、预览和打印的完整页面见[快速开始](./getting-started)。
+普通宿主页面没有祖先提供编辑器上下文，因此这里会创建工作区。组件卸载时自动销毁，不需要再注册 `studio.dispose()`。添加文本、保存、预览和打印的完整页面见[快速开始](./getting-started)：
+
+<ExampleFrame example="state" title="usePrintStudio 演示" />
 
 ## 上下文选择与选项
 

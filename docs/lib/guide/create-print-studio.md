@@ -1,5 +1,9 @@
 # createPrintStudio()
 
+<script setup>
+import ExampleFrame from '../.vitepress/components/example-frame.vue'
+</script>
+
 创建一个独立编辑工作区，返回 `DesignStudio`。适合代码设计模板、业务模块持有工作区，以及跨组件或路由保留编辑状态。
 
 ## 导入与签名
@@ -18,6 +22,8 @@ import type { DesignStudio, PrintStudioOptions } from 'print-studio'
 <<< ../examples/code-first.ts
 
 在浏览器中调用 `createNoticeHtml()`，结果的 `html` 包含注入的客户名，`warnings` 提供输出告警。纯 HTML / PDF 生成任务结束后使用 `finally` 释放工作区。
+
+<ExampleFrame example="code-first" title="createPrintStudio 演示" />
 
 ## 选项
 

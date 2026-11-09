@@ -1,6 +1,14 @@
 # 初始化工作区
 
+<script setup>
+import ExampleFrame from '../.vitepress/components/example-frame.vue'
+</script>
+
 一切编辑与输出的起点是工作区（`DesignStudio`）。本页讲如何创建它、每个初始化选项的作用，以及保存与草稿策略的配置方式。API 签名细节见 [createPrintStudio()](./create-print-studio) 与 [usePrintStudio()](./use-print-studio)。
+
+演练场中的「设计器首例」配置了 `onSave` 与手动保存/恢复，可对照体验本页的保存策略：
+
+<ExampleFrame example="workspace" title="初始化与保存演示" />
 
 ## 选择创建方式
 

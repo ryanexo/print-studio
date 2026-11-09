@@ -54,46 +54,29 @@ onScopeDispose(() => {
 </script>
 
 <template>
-  <main class="events-demo">
-    <div class="events-demo__actions">
-      <button type="button" @click="addPage">新增页面</button>
-      <button type="button" @click="addText">添加文本</button>
-      <button type="button" @click="undo">撤销</button>
-      <button type="button" @click="clearLogs">清空日志</button>
+  <main class="events-demo pg-page">
+    <div class="pg-toolbar">
+      <button class="pg-button" type="button" @click="addPage">新增页面</button>
+      <button class="pg-button" type="button" @click="addText">添加文本</button>
+      <button class="pg-button" type="button" @click="undo">撤销</button>
+      <span class="pg-toolbar__spacer" />
+      <button class="pg-button pg-button--ghost" type="button" @click="clearLogs">
+        清空日志
+      </button>
     </div>
-    <p role="status">页面、文本与撤销操作会触发下方事件日志</p>
-    <pre class="events-demo__log">{{ logs.join('\n') }}</pre>
+    <p class="pg-status" role="status">
+      <span class="pg-status__dot" />
+      页面、文本与撤销操作会触发下方事件日志
+    </p>
+    <pre class="pg-log pg-log--fill events-demo__log">{{
+      logs.join('\n')
+    }}</pre>
   </main>
 </template>
 
 <style scoped>
-.events-demo {
-  font: 14px system-ui;
-  padding: 12px;
-}
-
-.events-demo__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.events-demo__actions button {
-  border: 1px solid #d0d3d9;
-  border-radius: 6px;
-  background: #fff;
-  padding: 6px 14px;
-  cursor: pointer;
-}
-
-.events-demo__log {
-  max-height: 420px;
-  overflow: auto;
-  border: 1px solid #d0d3d9;
-  border-radius: 6px;
-  padding: 10px;
-  font-family: monospace;
-  font-size: 12px;
-  white-space: pre-wrap;
+.events-demo__log:empty::after {
+  content: '等待事件…';
+  color: var(--pg-text-tertiary);
 }
 </style>

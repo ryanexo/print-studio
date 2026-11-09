@@ -37,9 +37,9 @@ import ExampleFrame from '../.vitepress/components/example-frame.vue'
 
 | 案例 | 入口 | 对应指南 |
 | --- | --- | --- |
-| 设计器首例 | `?example=workspace` | [快速上手](./getting-started) |
+| 设计器首例 | `?example=workspace` | [快速上手](./getting-started)、[初始化工作区](./integration-studio) |
 | 打印数据与分页 | `?example=output` | [预览与打印](./integration-print)、[导出文件](./integration-export) |
-| 生成客户通知单 | `?example=code-first` | [文档操作](./document) |
+| 生成客户通知单 | `?example=code-first` | [文档操作](./document)、[createPrintStudio()](./create-print-studio) |
 | 页面与元素操作 | `?example=studio` | [页面与元素](./design-api) |
 | 内置元素一览 | `?example=elements` | [内置元素](./elements) |
 | 数据源与绑定 | `?example=document` | [数据源与数据绑定](./data-binding) |
@@ -47,7 +47,10 @@ import ExampleFrame from '../.vitepress/components/example-frame.vue'
 | 完整订单 | `?example=order` | [完整示例：订单](./recipe) |
 | 纯输出渲染 | `?example=renderer` | [纯输出渲染](./renderer) |
 | 事件日志 | `?example=events` | [事件](./extensions) |
-| 命令式挂载 | `?example=mount` | [挂载设计器](./integration-mount) |
+| 命令式挂载 | `?example=mount` | [挂载设计器](./integration-mount)、[studio.mount() 与 mountPrintDesigner()](./mount-print-designer) |
 | 分页色带与业务面板 | `?example=extension` | [属性、分页与面板扩展](./extension-contracts) |
+| 插件与自定义元素 | `?example=customization` | [插件与自定义元素](./customization) |
+| 设计器状态 | `?example=state` | [设计器状态与上下文](./designer-state)、[usePrintStudio()](./use-print-studio) |
+| 错误与告警 | `?example=errors` | [错误与告警](./errors) |
 
 此练习编辑的是打印数据，完整 TS / Vue 源码需在本地项目编辑。验收步骤见[浏览器验收](./browser-acceptance)。

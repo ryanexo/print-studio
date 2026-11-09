@@ -1,5 +1,9 @@
 # 文档操作
 
+<script setup>
+import ExampleFrame from '../.vitepress/components/example-frame.vue'
+</script>
+
 打印文档（`PrintDocument`）是保存页面、元素、数据源与循环配置的 JSON 模型。本页覆盖文档的创建、保存、加载与恢复；数据源与绑定见[数据源与数据绑定](./data-binding)，初始化选项见[初始化工作区](./integration-studio)。
 
 以下片段默认已获得 `studio`（`createPrintStudio({ storage: false })` 或 `usePrintStudio({ storage: false })`）。
@@ -10,7 +14,11 @@
 
 <<< ../examples/code-first.ts
 
-在浏览器中调用 `createNoticeHtml()`，返回的 `html` 包含注入的客户名，`warnings` 提供输出告警，`json` 是可再次加载的模板。逐段理解：
+在浏览器中调用 `createNoticeHtml()`，返回的 `html` 包含注入的客户名，`warnings` 提供输出告警，`json` 是可再次加载的模板：
+
+<ExampleFrame example="code-first" title="代码创建文档演示" />
+
+逐段理解：
 
 1. `document.rename` 设置文档名，`page.active` 取当前页（没有则创建）。
 2. `page.update` 调整页面尺寸与名称；`page.elements.add` 添加文本元素，属性写在 `props`。

@@ -1,6 +1,14 @@
 # 快速上手
 
+<script setup>
+import ExampleFrame from '../.vitepress/components/example-frame.vue'
+</script>
+
 从新的 Vue 3 项目开始，完成「看到设计器 → 编辑文本 → 保存与恢复模板 → 注入数据预览 → 打印」。不需要后端接口。想先在线体验可打开[示例练习](./playground)；界面区域见[设计器界面导览](./designer-tour)。非 Vue 宿主使用 [studio.mount({ el })](./mount-print-designer)，无需先创建 Vue 项目。
+
+下面的演练场运行的就是本页最终文件，可直接编辑感受流程：
+
+<ExampleFrame example="workspace" title="快速上手演示" />
 
 ## 创建 Vue 项目
 

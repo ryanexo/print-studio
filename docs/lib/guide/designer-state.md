@@ -1,5 +1,9 @@
 # 设计器状态与上下文
 
+<script setup>
+import ExampleFrame from '../.vitepress/components/example-frame.vue'
+</script>
+
 本页讲两类集成需求：业务代码如何**响应**设计器状态（选中、脏标记、撤销栈），以及如何在多个组件或路由间**共享**同一个编辑上下文。挂载方式本身见[挂载设计器](./integration-mount)。
 
 ## 在 Vue 中响应状态
@@ -14,7 +18,9 @@ const canUndo = computed(() => studio.history.canUndo)
 const dirty = computed(() => studio.document.dirty)
 ```
 
-状态需要实时更新时使用 getter、`computed` 或事件；避免把 `const dirty = studio.document.dirty` 当作持续更新的订阅。文档内容变化订阅使用 `document:changed` 事件，见[事件](./extensions)。
+状态需要实时更新时使用 getter、`computed` 或事件；避免把 `const dirty = studio.document.dirty` 当作持续更新的订阅。文档内容变化订阅使用 `document:changed` 事件，见[事件](./extensions)。右侧状态面板在操作设计器时实时刷新：
+
+<ExampleFrame example="state" title="设计器状态实时面板" />
 
 ## 快照与订阅（非 Vue 宿主）
 

@@ -19,7 +19,7 @@ pnpm docs:build
 
 `docs:playground` 使用构建后的 `dist/lib` 公共入口，将独立 Vue 应用生成到 `docs/lib/public/playground/`，由文档站复制到输出目录。生成文件已忽略，不提交。`docs:dev` 和 `docs:build` 都先准备容器；修改示例源码后需重新执行 `pnpm docs:playground`。
 
-文档通过 `ExampleFrame` 引用容器，使用 `withBase` 适配站点子路径；容器自己的资源使用相对路径。仅切换页面不把设计器样式引入文档主题，重置通过重建 iframe 释放旧运行环境。新增运行示例先注册到 `playground/main.ts`，复用 `examples` 中的源码。
+文档通过 `ExampleFrame` 引用容器，使用 `withBase` 适配站点子路径并附带 `embed=1` 隐藏容器自带头部；容器自己的资源使用相对路径。仅切换页面不把设计器样式引入文档主题，重置通过重建 iframe 释放旧运行环境。新增运行示例先登记到 `playground/example-registry.ts`（切换器与入口共用该清单），复用 `examples` 中的源码；`examples` 中被 `<<<` 引用的教学源码保持自包含样式，通过 `playground/*-host.vue` 包装接入演练场。
 
 执行 `pnpm docs:test` 验证已构建文档站，首次安装浏览器执行 `pnpm exec playwright install chromium`。测试覆盖及人工边界见[浏览器验收](./browser-acceptance)。版本信息维护见[版本与迁移](./compatibility)。
 
