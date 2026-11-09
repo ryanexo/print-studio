@@ -334,6 +334,9 @@ watch(
       <designer-form v-model="values" :schema="schema" />
 
       <hint-text
+        :text="trans('designer.collectionPickerField.relativeBindingHint')"
+      />
+      <hint-text
         :text="
           trans('designer.repeatDialog.memberCount', {
             count: meta.elementIds.length,
@@ -341,16 +344,13 @@ watch(
         "
       />
 
-      <p
-        v-if="conflictGroup"
-        class="rounded-sm bg-danger/10 px-2 py-1.5 text-[10px] leading-4 text-danger"
-      >
+      <hint-text v-if="conflictGroup" variant="danger">
         {{
           trans('designer.repeatDialog.conflictHint', {
             groupName: conflictGroup?.name ?? '',
           })
         }}
-      </p>
+      </hint-text>
     </div>
     <template #footer>
       <button-group :actions="footerActions" @click="onFooterClick" />

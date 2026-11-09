@@ -85,6 +85,7 @@
   display: grid;
   flex: 1;
   align-items: center;
+  grid-template-columns: minmax(0, 1fr);
   min-height: var(--designer-field-height);
   min-width: 0;
 }

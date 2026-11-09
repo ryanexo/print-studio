@@ -27,7 +27,9 @@ withDefaults(
         <slot name="actions" />
       </div>
     </div>
-    <hint-text v-if="hint" class="px-3 pt-1.5" :text="hint" />
+    <div v-if="hint" class="px-3 pt-2">
+      <hint-text :text="hint" />
+    </div>
     <!-- flush：纵向整栏布局并铺满剩余空间，供内部自带滚动的面板使用 -->
     <div
       class="form-block__content"

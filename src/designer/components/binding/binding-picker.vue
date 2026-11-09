@@ -280,7 +280,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
               {{ source.schema.length }}
             </span>
           </button>
-          <hint-text v-if="sources.length === 0" class="px-2 py-3" size="md">
+          <hint-text v-if="sources.length === 0">
             {{ trans('designer.bindingPicker.noSourcesMessage') }}
           </hint-text>
         </div>
@@ -330,7 +330,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
             :search="search"
             @select="onSelect"
           />
-          <hint-text v-else class="py-3" size="md">
+          <hint-text v-else>
             {{ trans(treeHintKey, { collection: relativeTo }) }}
           </hint-text>
         </div>

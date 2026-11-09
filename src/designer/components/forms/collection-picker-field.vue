@@ -37,8 +37,5 @@ const model = defineModel<string>()
         {{ trans('designer.collectionPickerField.unboundPlaceholder') }}
       </template>
     </t-button>
-    <p class="text-[10px] leading-4 text-ink-dim/70">
-      {{ trans('designer.collectionPickerField.relativeBindingHint') }}
-    </p>
   </div>
 </template>

@@ -1,37 +1,31 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-/**
- * 统一提示文案：收拢散落各处的裸 <p> 提示，保证字号 / 行高 / 色调一致。
- * variant 定色调、size 定字号，均为查表映射，不做条件分支。
- */
+/** 统一提示容器与文字样式，通过 variant 区分提示语义。 */
 const props = withDefaults(
   defineProps<{
-    size?: 'md' | 'sm'
     text?: string
     variant?: 'accent' | 'danger' | 'dim'
   }>(),
-  { size: 'sm', text: '', variant: 'dim' },
+  { text: '', variant: 'dim' },
 )
 
 const VARIANT_CLASSES = {
-  accent: 'text-accent',
-  danger: 'text-danger',
-  dim: 'text-ink-dim',
-} as const
-
-const SIZE_CLASSES = {
-  md: 'text-[11px] leading-[18px]',
-  sm: 'text-[10px] leading-4',
+  accent: 'border-accent/20 bg-accent/5 text-accent',
+  danger: 'border-danger/20 bg-danger/5 text-danger',
+  dim: 'border-accent/20 bg-accent/5 text-ink-dim',
 } as const
 
 const classes = computed(() => {
-  return [SIZE_CLASSES[props.size], VARIANT_CLASSES[props.variant]]
+  return VARIANT_CLASSES[props.variant]
 })
 </script>
 
 <template>
-  <p class="hint-text [overflow-wrap:anywhere]" :class="classes">
+  <p
+    class="hint-text m-0 min-w-0 max-w-full rounded-md border p-3 text-start text-[12px] leading-relaxed [overflow-wrap:anywhere]"
+    :class="classes"
+  >
     <slot>{{ text }}</slot>
   </p>
 </template>

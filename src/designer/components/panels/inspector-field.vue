@@ -267,12 +267,6 @@ watch(
         </template>
         {{ trans('designer.inspectorField.bindFieldTitle') }}
       </t-button>
-      <hint-text
-        v-if="isBound && currentBindingPath"
-        size="md"
-        variant="accent"
-        :text="bindingHint"
-      />
     </div>
     <div
       class="inspector-field__input"
@@ -291,34 +285,6 @@ watch(
         aria-hidden="true"
       ></span>
     </div>
-    <hint-text
-      v-if="changeNotice && !feedback?.error"
-      class="mt-1 rounded-sm border border-accent/40 bg-accent/10 px-2 py-1 font-medium"
-      role="status"
-      size="md"
-      variant="accent"
-      :text="changeNotice"
-    />
-    <hint-text
-      v-if="feedback?.error"
-      class="mt-1 rounded-sm border border-danger/40 bg-danger/10 px-2 py-1 font-medium"
-      role="alert"
-      size="md"
-      variant="danger"
-      :text="feedback.error"
-    />
-    <hint-text
-      v-if="!stacked && isBound && currentBindingPath"
-      class="mt-1"
-      size="md"
-      variant="accent"
-    >
-      {{
-        trans('designer.inspectorField.bindingHint', {
-          bindingPath: bindingHint,
-        })
-      }}
-    </hint-text>
     <template v-if="binding && !stacked" #actions>
       <t-button
         variant="text"
@@ -338,6 +304,38 @@ watch(
       </t-button>
     </template>
   </designer-field>
+
+  <div
+    v-if="
+      fieldVisible &&
+      (changeNotice || feedback?.error || (isBound && currentBindingPath))
+    "
+    class="inspector-field__hints"
+  >
+    <hint-text
+      v-if="changeNotice && !feedback?.error"
+      role="status"
+      variant="accent"
+      :text="changeNotice"
+    />
+    <hint-text
+      v-if="feedback?.error"
+      role="alert"
+      variant="danger"
+      :text="feedback.error"
+    />
+    <hint-text
+      v-if="isBound && currentBindingPath"
+      variant="accent"
+      :text="
+        stacked
+          ? bindingHint
+          : trans('designer.inspectorField.bindingHint', {
+              bindingPath: bindingHint,
+            })
+      "
+    />
+  </div>
 
   <binding-picker
     v-if="pickerOpen && binding"
@@ -396,7 +394,11 @@ watch(
 .inspector-field__binding > .t-button {
   flex-shrink: 0;
 }
-.inspector-field__binding > .hint-text {
+.inspector-field__hints {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
+  margin-bottom: 8px;
 }
 </style>

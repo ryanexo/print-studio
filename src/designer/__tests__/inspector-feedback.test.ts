@@ -72,7 +72,7 @@ describe('inspector field feedback', () => {
       const notice = version.get('[role="status"]')
       expect(notice.text()).toContain('已自动调整')
       expect(notice.text()).toContain('最低版本 2')
-      expect(notice.classes()).toContain('bg-accent/10')
+      expect(notice.classes()).toContain('bg-accent/5')
       expect(version.find('.inspector-field__highlight').exists()).toBe(true)
       expect(version.find('[role="alert"]').exists()).toBe(false)
     }
@@ -132,8 +132,8 @@ describe('inspector field feedback', () => {
     expect(alert.classes()).toEqual(
       expect.arrayContaining([
         'text-danger',
-        'bg-danger/10',
-        'border-danger/40',
+        'bg-danger/5',
+        'border-danger/20',
       ]),
     )
 
