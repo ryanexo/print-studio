@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref } from 'vue'
 import { createPrintStudio } from 'print-studio'
+
 import { buildOutputCase, outputCases } from '../examples/output-cases'
-import { downloadBlob, createPreviewController } from '../examples/output'
+import { createPreviewController, downloadBlob } from '../examples/output'
 
 const studio = createPrintStudio({ storage: false })
 const selected = ref('empty')
@@ -105,11 +106,16 @@ onScopeDispose(() => {
 </script>
 
 <template>
-  <main class="output-lab">
-    <div class="output-lab__actions">
-      <label>
+  <main class="output-lab pg-page">
+    <div class="pg-toolbar">
+      <label class="pg-field">
         数据场景
-        <select v-model="selected" :disabled="busy" @change="selectCase">
+        <select
+          v-model="selected"
+          class="pg-select"
+          :disabled="busy"
+          @change="selectCase"
+        >
           <option
             v-for="scenario in outputCases"
             :key="scenario.id"
@@ -119,55 +125,109 @@ onScopeDispose(() => {
           </option>
         </select>
       </label>
-      <button :disabled="busy" @click="render">运行 HTML</button>
-      <button :disabled="busy" @click="showPreview">打开预览</button>
-      <button :disabled="busy" @click="closePreview">关闭预览</button>
-      <button :disabled="busy" @click="exportPdf">导出 PDF</button>
+      <span class="pg-toolbar__spacer" />
+      <button
+        class="pg-button pg-button--primary"
+        :disabled="busy"
+        type="button"
+        @click="render"
+      >
+        运行 HTML
+      </button>
+      <button
+        class="pg-button"
+        :disabled="busy"
+        type="button"
+        @click="showPreview"
+      >
+        打开预览
+      </button>
+      <button
+        class="pg-button"
+        :disabled="busy"
+        type="button"
+        @click="closePreview"
+      >
+        关闭预览
+      </button>
+      <button
+        class="pg-button"
+        :disabled="busy"
+        type="button"
+        @click="exportPdf"
+      >
+        导出 PDF
+      </button>
     </div>
-    <p role="status">
+    <p class="pg-status" role="status">
+      <span class="pg-status__dot" />
       {{ status }} · 输出页数：
       <span data-testid="page-count">{{ pageCount }}</span>
     </p>
-    <label>
+    <label class="pg-field output-lab__editor-label">
       打印数据（JSON）
       <textarea
         v-model="inputText"
+        class="pg-textarea output-lab__input"
         :disabled="busy"
-        class="output-lab__input"
+        spellcheck="false"
       />
     </label>
-    <iframe
-      v-if="html"
-      :srcdoc="html"
-      title="HTML 输出结果"
-      class="output-lab__result"
-      sandbox=""
-    />
+    <section class="output-lab__result">
+      <iframe
+        v-if="html"
+        :srcdoc="html"
+        class="output-lab__frame"
+        sandbox=""
+        title="HTML 输出结果"
+      />
+      <p v-else class="output-lab__placeholder">
+        选择数据场景并运行，在此查看输出结果
+      </p>
+    </section>
     <div ref="previewContainer" data-testid="preview-container" />
   </main>
 </template>
 
 <style scoped>
-.output-lab {
-  font: 14px system-ui;
-  padding: 12px;
+.output-lab__editor-label {
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
 }
-.output-lab__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
+
 .output-lab__input {
-  display: block;
-  box-sizing: border-box;
   width: 100%;
-  height: 170px;
-  margin: 8px 0;
-  font-family: monospace;
+  height: 140px;
 }
+
 .output-lab__result {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 120px;
+  border: 1px solid var(--pg-border);
+  border-radius: var(--pg-radius);
+  background: #fff;
+  overflow: hidden;
+}
+
+.output-lab__frame {
+  display: block;
   width: 100%;
-  height: 700px;
-  border: 1px solid #ddd;
+  height: 100%;
+  border: 0;
+}
+
+.output-lab__placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--pg-text-tertiary);
+  background: var(--pg-bg-raised);
+  font-size: 13px;
 }
 </style>

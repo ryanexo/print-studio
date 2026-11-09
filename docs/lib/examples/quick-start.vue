@@ -89,16 +89,56 @@ async function print() {
 
 <style scoped>
 .print-demo {
+  box-sizing: border-box;
   height: 90vh;
   min-width: 800px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+  background: #f6f7f9;
+  border: 1px solid #e2e5ea;
+  border-radius: 10px;
+  font:
+    500 13px/1.5 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', -apple-system,
+    system-ui, sans-serif;
 }
 
 .print-demo__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
+  gap: 8px;
+}
+
+.print-demo__actions button {
+  height: 30px;
+  padding: 0 14px;
+  background: #fff;
+  border: 1px solid #c9cfd8;
+  border-radius: 6px;
+  color: #1f2329;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background-color 0.15s;
+}
+
+.print-demo__actions button:hover:not(:disabled) {
+  border-color: #1473e6;
+  color: #1473e6;
+}
+
+.print-demo__actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.print-demo__status {
+  margin-left: auto;
+  color: #646a73;
+  font-weight: 400;
 }
 </style>

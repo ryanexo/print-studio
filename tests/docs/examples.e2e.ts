@@ -196,7 +196,7 @@ test('文档容器可重置，导航离开后移除运行容器', async ({ page 
     .getByRole('link', { exact: true, name: '快速上手' })
     .first()
     .click()
-  await expect(page.locator('iframe')).toHaveCount(0)
+  await expect(page.locator('iframe[title="设计器首例"]')).toHaveCount(0)
 })
 
 for (const runner of [
@@ -206,6 +206,7 @@ for (const runner of [
   { id: 'document', button: '查看已配置数据源', status: '共 2 个数据源' },
   { id: 'layout', button: '页面模板与奇偶页', status: '并应用到 2 个页面' },
   { id: 'order', button: '搭建订单文档并输出', status: '订单文档输出完成' },
+  { id: 'errors', button: '统一错误提示与记录', status: '领域异常已转换为用户提示并记录' },
 ]) {
   test(`案例可运行：${runner.id}`, async ({ page }) => {
     const errors: string[] = []
@@ -260,5 +261,35 @@ test('命令式挂载案例可挂载与卸载设计器', async ({ page }) => {
     page.getByText('设计器已卸载', { exact: true }),
   ).toBeVisible()
   await expect(page.locator('iframe.print-studio-frame')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('插件与自定义元素案例可添加元素并输出', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/playground/index.html?example=customization')
+  await page.getByRole('button', { exact: true, name: '添加品牌色块' }).click()
+  await expect(page.getByRole('status')).toContainText('已添加品牌色块')
+  await page.getByRole('button', { exact: true, name: '输出 HTML' }).click()
+  await expect(page.getByRole('status')).toContainText('HTML 已生成')
+  const result = page.frameLocator('iframe[title="自定义元素 HTML 输出"]')
+  await expect(result.locator('div[style*="#164b85"]')).toHaveCount(2)
+  expect(errors).toEqual([])
+})
+
+test('设计器状态案例实时更新状态面板', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/playground/index.html?example=state')
+  await expect(page.getByTestId('state-dirty')).toHaveText('否', {
+    timeout: 30000,
+  })
+  await expect(page.getByTestId('state-can-undo')).toHaveText('否')
+  await page.getByRole('button', { exact: true, name: '添加文本' }).click()
+  await expect(page.getByTestId('state-dirty')).toHaveText('是')
+  await expect(page.getByTestId('state-can-undo')).toHaveText('是')
+  await page.getByRole('button', { exact: true, name: '撤销' }).click()
+  await expect(page.getByTestId('state-can-undo')).toHaveText('否')
+  await expect(page.getByTestId('state-can-redo')).toHaveText('是')
   expect(errors).toEqual([])
 })

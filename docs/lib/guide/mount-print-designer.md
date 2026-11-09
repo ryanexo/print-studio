@@ -1,6 +1,14 @@
 # mountPrintDesigner() 与 studio.mount()
 
+<script setup>
+import ExampleFrame from '../.vitepress/components/example-frame.vue'
+</script>
+
 把可视化设计器接入非 Vue 宿主。推荐使用工作区实例上的统一挂载方法 `studio.mount({ el })`；`mountPrintDesigner()` 是同一挂载能力的低阶入口，用于同步句柄与精细生命周期控制。接入选型见[挂载设计器](./integration-mount)。
+
+演练场可体验 `openDesigner(container)` 的挂载与卸载：
+
+<ExampleFrame example="mount" title="studio.mount() 演示" />
 
 ```ts
 import { mountPrintDesigner } from 'print-studio/designer'

@@ -1,10 +1,14 @@
 # 错误与告警
 
+<script setup>
+import ExampleFrame from '../.vitepress/components/example-frame.vue'
+</script>
+
 本页覆盖统一错误处理、命令执行语义、外部异步任务的错误上报、告警与异常的区别，以及实例销毁前的资源清理。`studio.errors` 是全局错误出口：领域异常在此展示与记录，业务调用方负责接住 Promise 失败并恢复界面。
 
 ## Demo：统一错误提示与记录
 
-自定义规则应区分面向用户的领域异常与编程错误。领域异常展示 `userMessage`，其他错误展示通用提示，完整错误交给记录回调。
+自定义规则应区分面向用户的领域异常与编程错误。领域异常展示 `userMessage`，其他错误展示通用提示，完整错误交给记录回调。演练场运行了等价逻辑，可点击按钮观察提示与记录两条链路：
 
 ```ts
 import { createErrorRuntime, createPrintStudio } from 'print-studio'
@@ -41,6 +45,8 @@ try {
 removeRule()
 studio.dispose()
 ```
+
+<ExampleFrame example="errors" title="统一错误提示与记录演示" />
 
 facade 操作失败会进入 `studio.errors`，同步操作仍抛错，异步操作仍拒绝 Promise。业务调用方应接住失败以恢复按钮、表单或任务状态。错误规则首个匹配生效；`addRule` 返回移除函数。
 

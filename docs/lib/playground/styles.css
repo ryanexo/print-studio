@@ -1,0 +1,263 @@
+/* ============================================================
+ * Playground 全局样式 —— 与设计器暗色主题保持同一观感
+ * 品牌色对齐设计器 --color-accent（#1473e6，Adobe 蓝）
+ * 滚动策略：html/body/#app 恒为视口高度、不滚动；
+ * 每个 demo 根节点 .pg-page 占满剩余空间，内部区域各自滚动，
+ * 保证 iframe 内同一时刻最多出现一条滚动条。
+ * ============================================================ */
+
+:root {
+  --pg-bg: #17191f;
+  --pg-bg-raised: #1f222a;
+  --pg-panel: #23262f;
+  --pg-panel-hover: #2a2e39;
+  --pg-border: #333844;
+  --pg-border-strong: #454c5a;
+  --pg-text: #e6e9ef;
+  --pg-text-secondary: #a2aab8;
+  --pg-text-tertiary: #6d7686;
+  --pg-accent: #1473e6;
+  --pg-accent-strong: #3b86ea;
+  --pg-accent-soft: rgba(20, 115, 230, 0.18);
+  --pg-success: #3fb950;
+  --pg-danger: #f85149;
+  --pg-log-bg: #14161b;
+  --pg-radius: 10px;
+  --pg-radius-small: 6px;
+  --pg-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  --pg-font:
+    'Segoe UI', 'PingFang SC', 'Microsoft YaHei', -apple-system, system-ui,
+    sans-serif;
+  --pg-mono: Consolas, 'JetBrains Mono', 'Courier New', monospace;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--pg-bg);
+  color: var(--pg-text);
+  font: 13px/1.5 var(--pg-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- 布局 ---------- */
+
+.pg-page {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+/* 设计器等满幅内容的外框：卡片圆角 + 边框，内部交给组件自行铺满。
+   设计器运行时会把组件根节点替换为普通 div 包裹的隔离 iframe，
+   因此让直接子元素拉伸来适配，不依赖设计器内部类名。 */
+.pg-designer-frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  border: 1px solid var(--pg-border);
+  border-radius: var(--pg-radius);
+  overflow: hidden;
+  background: var(--pg-bg-raised);
+}
+
+.pg-designer-frame > * {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* ---------- 工具条 ---------- */
+
+.pg-toolbar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pg-toolbar__spacer {
+  flex: 1;
+}
+
+/* ---------- 按钮 ---------- */
+
+.pg-button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 14px;
+  background: var(--pg-panel);
+  border: 1px solid var(--pg-border-strong);
+  border-radius: var(--pg-radius-small);
+  color: var(--pg-text);
+  font: 500 13px/1 var(--pg-font);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background-color 0.15s;
+}
+
+.pg-button:hover:not(:disabled) {
+  border-color: var(--pg-accent);
+  color: var(--pg-accent-strong);
+}
+
+.pg-button:focus-visible {
+  outline: none;
+  border-color: var(--pg-accent);
+  box-shadow: 0 0 0 2px var(--pg-accent-soft);
+}
+
+.pg-button:active:not(:disabled) {
+  background: var(--pg-panel-hover);
+}
+
+.pg-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pg-button--primary {
+  background: var(--pg-accent);
+  border-color: transparent;
+  color: #fff;
+}
+
+.pg-button--primary:hover:not(:disabled) {
+  background: var(--pg-accent-strong);
+  border-color: transparent;
+  color: #fff;
+}
+
+.pg-button--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--pg-text-secondary);
+}
+
+.pg-button--ghost:hover:not(:disabled) {
+  border-color: transparent;
+  color: var(--pg-accent-strong);
+}
+
+/* ---------- 表单控件 ---------- */
+
+.pg-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pg-text-secondary);
+  font-size: 13px;
+}
+
+.pg-select {
+  height: 30px;
+  max-width: 240px;
+  padding: 0 10px;
+  background: var(--pg-bg-raised);
+  border: 1px solid var(--pg-border-strong);
+  border-radius: var(--pg-radius-small);
+  color: var(--pg-text);
+  font: 13px var(--pg-font);
+  cursor: pointer;
+}
+
+.pg-textarea {
+  box-sizing: border-box;
+  padding: 8px 10px;
+  background: var(--pg-bg-raised);
+  border: 1px solid var(--pg-border-strong);
+  border-radius: var(--pg-radius-small);
+  color: var(--pg-text);
+  font: 12px/1.6 var(--pg-mono);
+  resize: vertical;
+}
+
+.pg-select:focus-visible,
+.pg-textarea:focus-visible {
+  outline: none;
+  border-color: var(--pg-accent);
+  box-shadow: 0 0 0 2px var(--pg-accent-soft);
+}
+
+/* ---------- 状态条 ---------- */
+
+.pg-status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 4px 12px;
+  background: var(--pg-bg-raised);
+  border: 1px solid var(--pg-border);
+  border-radius: var(--pg-radius-small);
+  color: var(--pg-text-secondary);
+  font-size: 13px;
+  margin: 0;
+}
+
+.pg-status__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pg-text-tertiary);
+}
+
+.pg-status--success .pg-status__dot {
+  background: var(--pg-success);
+}
+
+.pg-status--error .pg-status__dot {
+  background: var(--pg-danger);
+}
+
+.pg-status--busy .pg-status__dot {
+  background: var(--pg-accent);
+}
+
+/* ---------- 输出日志 ---------- */
+
+.pg-log {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 30%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  background: var(--pg-log-bg);
+  border: 1px solid var(--pg-border);
+  border-radius: var(--pg-radius-small);
+  color: #cfd6e4;
+  font: 12px/1.7 var(--pg-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.pg-log--fill {
+  flex: 1 1 0;
+  max-height: none;
+}

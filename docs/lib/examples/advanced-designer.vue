@@ -62,35 +62,100 @@ async function renderHtml() {
 <template>
   <main class="advanced-demo">
     <div class="advanced-demo__actions">
-      <button @click="exportPdf">导出色带 PDF</button>
-      <button @click="renderHtml">运行色带 HTML</button>
-      <span role="status">{{ status }}</span>
+      <button class="advanced-demo__button" type="button" @click="exportPdf">
+        导出色带 PDF
+      </button>
+      <button
+        class="advanced-demo__button advanced-demo__button--primary"
+        type="button"
+        @click="renderHtml"
+      >
+        运行色带 HTML
+      </button>
+      <span class="advanced-demo__status" role="status">{{ status }}</span>
     </div>
     <PrintDesigner :studio="studio" :plugins="plugins" />
+    <iframe
+      v-if="html"
+      :srcdoc="html"
+      title="色带 HTML 输出"
+      class="advanced-demo__result"
+      sandbox=""
+    ></iframe>
   </main>
-  <iframe
-    v-if="html"
-    :srcdoc="html"
-    title="色带 HTML 输出"
-    class="advanced-demo__result"
-    sandbox=""
-  ></iframe>
 </template>
 
 <style scoped>
 .advanced-demo {
+  box-sizing: border-box;
   height: 90vh;
   min-width: 800px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-}
-.advanced-demo__actions {
+  gap: 10px;
   padding: 12px;
-  display: flex;
-  gap: 12px;
+  background: #f6f7f9;
+  border: 1px solid #e2e5ea;
+  border-radius: 10px;
+  font:
+    500 13px/1.5 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', -apple-system,
+    system-ui, sans-serif;
 }
+
+.advanced-demo__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.advanced-demo__button {
+  height: 30px;
+  padding: 0 14px;
+  background: #fff;
+  border: 1px solid #c9cfd8;
+  border-radius: 6px;
+  color: #1f2329;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background-color 0.15s;
+}
+
+.advanced-demo__button:hover:not(:disabled) {
+  border-color: #1473e6;
+  color: #1473e6;
+}
+
+.advanced-demo__button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.advanced-demo__button--primary {
+  background: #1473e6;
+  border-color: transparent;
+  color: #fff;
+}
+
+.advanced-demo__button--primary:hover:not(:disabled) {
+  background: #3b86ea;
+  color: #fff;
+}
+
+.advanced-demo__status {
+  margin-left: auto;
+  color: #646a73;
+  font-weight: 400;
+}
+
 .advanced-demo__result {
   width: 100%;
-  height: 600px;
+  height: 240px;
+  border: 1px solid #e2e5ea;
+  border-radius: 8px;
+  background: #fff;
 }
 </style>

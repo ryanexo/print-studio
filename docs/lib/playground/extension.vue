@@ -1,0 +1,27 @@
+<script setup lang="ts">
+import AdvancedDesignerDemo from '../examples/advanced-designer.vue'
+</script>
+
+<template>
+  <div class="extension-host">
+    <AdvancedDesignerDemo />
+  </div>
+</template>
+
+<style scoped>
+.extension-host {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* advanced-designer.vue 是文档中直接复制的教学源码，保持 90vh 默认；
+   playground 容器内改为铺满视口，避免 iframe 内出现页面级滚动 */
+.extension-host :deep(.advanced-demo) {
+  height: 100%;
+  min-width: 0;
+  flex: 1;
+}
+</style>

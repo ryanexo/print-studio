@@ -37,43 +37,36 @@ onScopeDispose(() => {
 </script>
 
 <template>
-  <main class="mount-demo">
-    <div class="mount-demo__actions">
-      <button :disabled="busy || handle !== undefined" @click="mount">
+  <main class="mount-demo pg-page">
+    <div class="pg-toolbar">
+      <button
+        class="pg-button pg-button--primary"
+        :disabled="busy || handle !== undefined"
+        type="button"
+        @click="mount"
+      >
         挂载设计器
       </button>
-      <button :disabled="!handle" @click="close">卸载</button>
-      <span>{{ status }}</span>
+      <button
+        class="pg-button"
+        :disabled="!handle"
+        type="button"
+        @click="close"
+      >
+        卸载
+      </button>
+      <span class="pg-toolbar__spacer" />
+      <p class="pg-status" role="status">
+        <span class="pg-status__dot" />
+        {{ status }}
+      </p>
     </div>
-    <div ref="container" class="mount-demo__container"></div>
+    <div ref="container" class="mount-demo__container pg-designer-frame"></div>
   </main>
 </template>
 
 <style scoped>
-.mount-demo {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  height: 90vh;
-  font: 14px system-ui;
-}
-
-.mount-demo__actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-}
-
-.mount-demo__actions button {
-  border: 1px solid #d0d3d9;
-  border-radius: 6px;
-  background: #fff;
-  padding: 6px 14px;
-  cursor: pointer;
-}
-
 .mount-demo__container {
   min-height: 0;
-  border-top: 1px solid #d0d3d9;
 }
 </style>
