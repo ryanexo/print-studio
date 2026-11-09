@@ -14,7 +14,7 @@ import {
 
 import type { createScopeStore } from './scope-store'
 import type { createSelectionStore } from './selection-store'
-import type { PageLayoutMode } from './types'
+import type { GuideDragState, PageLayoutMode } from './types'
 
 import { PAGE_GAP_MM, STAGE_MARGIN_MM } from './types'
 
@@ -42,6 +42,9 @@ export function createViewStore(deps: {
     const viewportSize = ref({ height: 0, width: 0 })
 
     const marquee = ref<null | { pageId: string; rect: Rect }>(null)
+
+    /** 拖拽期间由画布级图层呈现的参考线。 */
+    const draggingGuide = ref<GuideDragState | null>(null)
 
     const snapLines = ref<{ h: number[]; pageId: string; v: number[] }>({
       h: [],
@@ -276,6 +279,10 @@ export function createViewStore(deps: {
       marquee.value = value
     }
 
+    function setDraggingGuide(value: typeof draggingGuide.value): void {
+      draggingGuide.value = value
+    }
+
     function setSnapLines(value: typeof snapLines.value): void {
       snapLines.value = value
     }
@@ -287,6 +294,7 @@ export function createViewStore(deps: {
       contentSizeMm,
       cursorContent,
       customCanvasColor,
+      draggingGuide,
       getLayout,
       marquee,
       pageLayouts,
@@ -295,6 +303,7 @@ export function createViewStore(deps: {
       scrollPos,
       setCanvasBackground,
       setCursorContent,
+      setDraggingGuide,
       setMarquee,
       setScrollPos,
       setSnapLines,

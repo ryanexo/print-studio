@@ -14,6 +14,20 @@ const props = defineProps<{
 const store = useEditorContext().store()
 const { commands } = useEditorContext()
 
+function guideClasses(guide: Guide): Record<string, boolean> {
+  const dragging = store.view.draggingGuide
+  const isLocked = store.view.settings.guidesLocked
+
+  return {
+    'cursor-default': isLocked,
+    'cursor-ew-resize': !isLocked && guide.orientation === 'vertical',
+    'cursor-ns-resize': !isLocked && guide.orientation === 'horizontal',
+    // 保留指针捕获节点，只隐藏由画布级图层接管的参考线。
+    invisible:
+      dragging?.pageId === props.page.id && dragging.guideId === guide.id,
+  }
+}
+
 /** 抓手工具下参考线不拦截按下事件，让事件冒泡到舞台执行平移；锁定时不允许拖动 */
 function onGuidePointerDown(event: PointerEvent, guide: Guide): void {
   if (store.view.activeTool === 'hand' || store.view.settings.guidesLocked) {
@@ -107,13 +121,7 @@ function lineStyle(guide: Guide): Record<string, string> {
       :key="guide.id"
       :data-guide-id="guide.id"
       class="pointer-events-auto absolute"
-      :class="
-        store.view.settings.guidesLocked
-          ? 'cursor-default'
-          : guide.orientation === 'horizontal'
-            ? 'cursor-ns-resize'
-            : 'cursor-ew-resize'
-      "
+      :class="guideClasses(guide)"
       :style="guideStyle(guide)"
       :title="
         store.view.settings.guidesLocked

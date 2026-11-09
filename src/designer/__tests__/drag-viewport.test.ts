@@ -141,6 +141,64 @@ describe('creation snapping', () => {
   })
 })
 
+describe('guide dragging', () => {
+  it('discards a ruler click without losing the redo history', () => {
+    store.guide.add(store.page.active.id, 'vertical', 20)
+    store.history.undo()
+    const page = store.page.active
+    const guide = requireValue(
+      store.guide.add(page.id, 'horizontal', -10, { transient: true }),
+    )
+
+    beginGuideDrag(store, pointerEvent('pointerdown', 10, -10), page, guide, {
+      discardIfUnmoved: true,
+    })
+    expect(store.view.draggingGuide).toEqual({
+      guideId: guide.id,
+      pageId: page.id,
+    })
+    dispatchPointer('pointerup', 10, -10)
+
+    expect(store.view.draggingGuide).toBeNull()
+    expect(page.guides).toEqual([])
+    expect(store.history.canRedo).toBe(true)
+    store.history.redo()
+    expect(store.page.active.guides[0]?.position).toBe(20)
+  })
+
+  it('commits a ruler drag as one undoable edit', () => {
+    const page = store.page.active
+    const guide = requireValue(
+      store.guide.add(page.id, 'horizontal', -10, { transient: true }),
+    )
+    beginGuideDrag(store, pointerEvent('pointerdown', 10, -10), page, guide, {
+      discardIfUnmoved: true,
+    })
+    dispatchPointer('pointermove', 10, 20)
+    dispatchPointer('pointermove', 10, 30)
+    dispatchPointer('pointerup', 10, 30)
+
+    expect(store.view.draggingGuide).toBeNull()
+    expect(store.guide.get(page.id, guide.id)?.position).toBe(30)
+    store.history.undo()
+    expect(store.page.active.guides).toEqual([])
+    store.history.redo()
+    expect(store.page.active.guides[0]?.position).toBe(30)
+  })
+
+  it('clears the overlay on cancellation and document replacement', () => {
+    const page = store.page.active
+    const guide = requireValue(store.guide.add(page.id, 'horizontal', 20))
+    beginGuideDrag(store, pointerEvent('pointerdown', 10, 20), page, guide)
+    dispatchPointer('pointercancel', 10, 20)
+    expect(store.view.draggingGuide).toBeNull()
+
+    beginGuideDrag(store, pointerEvent('pointerdown', 10, 20), page, guide)
+    store.document.create()
+    expect(store.view.draggingGuide).toBeNull()
+  })
+})
+
 describe('dragging across viewport changes', () => {
   it('routes viewport callback errors to the owning editor runtime', async () => {
     const errors = createErrorRuntime({ report: vi.fn() })
