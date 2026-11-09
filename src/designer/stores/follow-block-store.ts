@@ -39,7 +39,52 @@ export function createFollowBlockStore(deps: {
       }
       return [...blocks]
     })
-    const selected = computed(() => getByElements.value(deps.selection.ids)[0])
+    const selected = computed(() => {
+      const ids = deps.selection.ids
+      if (ids.length === 0) {
+        return undefined
+      }
+
+      return list.value.find((block) =>
+        ids.every((id) => block.elementIds.includes(id)),
+      )
+    })
+    const getJoinable = computed(() => (elementIds: string[]) => {
+      return list.value.filter((block) => {
+        const candidate = buildMembershipCandidate(block, elementIds)
+        return (
+          candidate.elementIds.length > block.elementIds.length &&
+          !getSaveIssue(candidate)
+        )
+      })
+    })
+
+    function buildMembershipCandidate(
+      block: FollowBlock,
+      elementIds: string[],
+    ): FollowBlock {
+      return {
+        ...block,
+        elementIds: [...new Set([...block.elementIds, ...elementIds])],
+      }
+    }
+
+    function getSaveIssue(block: FollowBlock): string | undefined {
+      const candidate = {
+        ...deps.document.data,
+        followBlocks: [
+          ...list.value.filter((entry) => entry.id !== block.id),
+          block,
+        ],
+      }
+      for (const entry of candidate.followBlocks) {
+        const issue = getFollowBlockIssue(candidate, entry)
+        if (issue) {
+          return issue
+        }
+      }
+      return undefined
+    }
 
     function syncGaps(movedElementIds: readonly string[]): void {
       for (const { gap, id } of computeFollowGapUpdates(
@@ -55,19 +100,10 @@ export function createFollowBlockStore(deps: {
 
     function save(block: FollowBlock): boolean {
       const existing = find.value(block.id)
-      const candidate = {
-        ...deps.document.data,
-        followBlocks: [
-          ...list.value.filter((entry) => entry.id !== block.id),
-          block,
-        ],
-      }
-      for (const entry of candidate.followBlocks) {
-        const issue = getFollowBlockIssue(candidate, entry)
-        if (issue) {
-          deps.ui.toast(trans(`core.followBlock.${issue}`), 'error')
-          return false
-        }
+      const issue = getSaveIssue(block)
+      if (issue) {
+        deps.ui.toast(trans(`core.followBlock.${issue}`), 'error')
+        return false
       }
 
       if (existing) {
@@ -126,11 +162,27 @@ export function createFollowBlockStore(deps: {
       deps.history.commit()
     }
 
+    function addMembers(id: string, elementIds: string[]): boolean {
+      const block = find.value(id)
+      if (!block) {
+        return false
+      }
+
+      const candidate = buildMembershipCandidate(block, elementIds)
+      if (candidate.elementIds.length === block.elementIds.length) {
+        return false
+      }
+
+      return save(candidate)
+    }
+
     return {
+      addMembers,
       create,
       find,
       getByElements,
       getByPage,
+      getJoinable,
       list,
       remove,
       selected,

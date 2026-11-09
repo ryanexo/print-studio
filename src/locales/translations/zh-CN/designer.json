@@ -181,6 +181,9 @@
   "followBlock": {
     "defaultName": "跟随区块",
     "createTitle": "新建跟随",
+    "joinTitle": "加入已有跟随组",
+    "joinGroupLabel": "跟随组",
+    "joinGroupRequired": "请选择可加入的跟随组。",
     "settingsTitle": "编辑跟随关系",
     "removeTitle": "解除跟随",
     "nameLabel": "名称",

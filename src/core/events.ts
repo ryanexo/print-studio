@@ -50,6 +50,7 @@ export type DesignerDialogName =
   | 'datasource'
   | 'element'
   | 'follow'
+  | 'follow-join'
   | 'follow-manager'
   | 'guide'
   | 'page'

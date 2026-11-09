@@ -52,6 +52,7 @@ export interface DialogState {
     | 'datasource'
     | 'element'
     | 'follow'
+    | 'follow-join'
     | 'follow-manager'
     | 'guide'
     | 'page'

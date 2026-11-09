@@ -10,6 +10,7 @@ import { installBuiltinCommands } from '../commands/builtins'
 import FollowDialog from '../components/dialogs/follow-dialog.vue'
 import FollowManagerDialog from '../components/dialogs/follow-manager-dialog.vue'
 import DesignerForm from '../components/forms/designer-form.vue'
+import ElementRenderer from '../components/stage/element-renderer.vue'
 import { getEditorContext } from '../context/editor-context'
 import { bindStoreEvents } from '../events/store-event-bindings'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
@@ -65,6 +66,150 @@ function required<Value>(value: null | undefined | Value): Value {
 }
 
 describe('follow block editor', () => {
+  it('derives follow actions from the current selection and rejects ambiguous mixed selections', async () => {
+    const { block, footer, store } = createFixture()
+    const free = required(store.element.add('rect'))
+    const edit = required(ctx.commands.get('data.editFollow'))
+    const remove = required(ctx.commands.get('data.removeFollow'))
+    store.selection.set([footer.id])
+    expect(store.followBlock.selected?.id).toBe(block.id)
+    expect(edit.enabled?.()).toBe(true)
+    store.selection.set([free.id], true)
+    expect(store.followBlock.selected).toBeUndefined()
+    expect(edit.enabled?.()).toBe(false)
+    expect(remove.enabled?.()).toBe(false)
+    await ctx.commands.execute('data.editFollow')
+    await ctx.commands.execute('data.removeFollow')
+    expect(store.ui.activeDialog.name).toBeNull()
+    expect(store.followBlock.find(block.id)).toBeDefined()
+    store.selection.set([free.id])
+    expect(edit.enabled?.()).toBe(false)
+    expect(remove.enabled?.()).toBe(false)
+    expect(edit.enabled?.(block.id)).toBe(true)
+    await ctx.commands.execute('data.editFollow', block.id)
+    expect(store.ui.activeDialog.groupId).toBe(block.id)
+  })
+
+  it('offers joining instead of editing for a mixed context-menu selection', async () => {
+    const { footer, store } = createFixture()
+    const free = required(store.element.add('rect'))
+    const wrapper = mount(ElementRenderer, {
+      props: {
+        index: 0,
+        node: free,
+        page: store.page.active,
+        pxPerMm: 4,
+      },
+    })
+    disposers.push(() => wrapper.unmount())
+    store.selection.set([footer.id, free.id])
+    await wrapper.trigger('contextmenu')
+    const items = store.ui.contextMenu.items.filter(
+      (item) => item.type === 'item',
+    )
+    expect(items.map((item) => item.commandId)).not.toContain('data.editFollow')
+    expect(items.map((item) => item.commandId)).not.toContain(
+      'data.removeFollow',
+    )
+    expect(
+      items.find((item) => item.commandId === 'data.joinFollow')?.disabled,
+    ).toBe(false)
+    store.selection.set([footer.id])
+    await wrapper.trigger('contextmenu')
+    expect(store.selection.ids).toEqual([free.id])
+    expect(store.ui.contextMenu.items).not.toContainEqual(
+      expect.objectContaining({ commandId: 'data.editFollow' }),
+    )
+  })
+
+  it('joins selected elements only on confirmation and publishes one undoable membership change', async () => {
+    const { block, footer, store } = createFixture()
+    const free = required(store.element.add('rect', { x: 33, y: 90 }))
+    const originalGeometry = { x: free.x, y: free.y }
+    store.selection.set([footer.id, free.id])
+    disposers.push(bindStoreEvents(store, ctx.events))
+    const onEvent = vi.fn()
+    disposers.push(ctx.events.on('*', onEvent))
+    await ctx.commands.execute('data.joinFollow')
+    const wrapper = mount(FollowDialog, {
+      global: {
+        stubs: {
+          BaseDialog: defineComponent({
+            setup(_props, { slots }) {
+              return () => h('section', [slots.default?.(), slots.footer?.()])
+            },
+          }),
+        },
+      },
+    })
+    disposers.push(() => wrapper.unmount())
+    const form = wrapper.getComponent(DesignerForm)
+    expect(form.props('modelValue')).toEqual({ group: block.id })
+    expect(block.elementIds).toEqual([footer.id])
+    // The open dialog keeps the selection it was opened for.
+    store.selection.clear()
+    const commit = vi.spyOn(store.history, 'commit')
+    const confirm = required(
+      wrapper.findAll('button').find((button) => button.text() === '确定'),
+    )
+    await confirm.trigger('click')
+    await flushPromises()
+    expect(store.followBlock.find(block.id)?.elementIds).toEqual([
+      footer.id,
+      free.id,
+    ])
+    expect(store.element.get(free.id)).toMatchObject(originalGeometry)
+    expect(commit).toHaveBeenCalledOnce()
+    expect(onEvent).toHaveBeenCalledWith(
+      'action:followBlock.addMembers',
+      expect.objectContaining({ args: [block.id, [footer.id, free.id]] }),
+    )
+    expect(onEvent).toHaveBeenCalledWith('follow-block:updated', {
+      id: block.id,
+      patch: { elementIds: [footer.id, free.id] },
+    })
+    expect(store.ui.activeDialog.name).toBeNull()
+    store.history.undo()
+    expect(store.followBlock.find(block.id)?.elementIds).toEqual([footer.id])
+    store.history.redo()
+    expect(store.followBlock.find(block.id)?.elementIds).toEqual([
+      footer.id,
+      free.id,
+    ])
+  })
+
+  it('filters invalid joins and rejects invalid membership atomically', () => {
+    const { block, footer, source, store } = createFixture()
+    const free = required(store.element.add('rect'))
+    const otherMember = required(store.element.add('rect'))
+    const other = required(
+      store.followBlock.create(store.page.activeId, [otherMember.id], {
+        id: source.id,
+        kind: 'element',
+      }),
+    )
+    const repeated = required(store.element.add('rect'))
+    store.repeatGroup.create(store.page.activeId, [repeated.id])
+    expect(store.followBlock.getJoinable([free.id])).toHaveLength(2)
+    expect(store.followBlock.getJoinable([footer.id, free.id])).toEqual([block])
+    expect(store.followBlock.getJoinable([footer.id, otherMember.id])).toEqual(
+      [],
+    )
+    expect(store.followBlock.getJoinable([source.id])).toEqual([])
+    expect(store.followBlock.getJoinable([repeated.id])).toEqual([])
+    store.page.add(210, 297)
+    const foreign = required(store.element.add('rect'))
+    expect(store.followBlock.getJoinable([foreign.id])).toEqual([])
+    const original = JSON.stringify(store.document.data)
+    const commit = vi.spyOn(store.history, 'commit')
+    expect(store.followBlock.addMembers(block.id, [source.id])).toBe(false)
+    expect(store.followBlock.addMembers(block.id, [otherMember.id])).toBe(false)
+    expect(store.followBlock.addMembers(other.id, [footer.id])).toBe(false)
+    expect(store.followBlock.addMembers(block.id, [footer.id])).toBe(false)
+    expect(JSON.stringify(store.document.data)).toBe(original)
+    expect(commit).not.toHaveBeenCalled()
+  })
+
   it('manages relationships without requiring a selected member and retains filters after editing', async () => {
     const { block, store } = createFixture()
     store.selection.clear()

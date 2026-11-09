@@ -36,6 +36,26 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       : store().selection.primary
   }
 
+  function resolveFollowBlock(...args: unknown[]) {
+    const editor = store()
+    if (editor.template.editingId) {
+      return undefined
+    }
+
+    return typeof args[0] === 'string'
+      ? editor.followBlock.find(args[0])
+      : editor.followBlock.selected
+  }
+
+  function canJoinFollow(): boolean {
+    const editor = store()
+    return (
+      !editor.template.editingId &&
+      !editor.selection.hasLocked &&
+      editor.followBlock.getJoinable(editor.selection.ids).length > 0
+    )
+  }
+
   const commands: CommandDefinition[] = [
     {
       group: 'help',
@@ -673,19 +693,28 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
     {
-      enabled: () =>
-        Boolean(store().followBlock.selected) && !store().template.editingId,
+      enabled: canJoinFollow,
+      icon: 'link',
+      id: 'data.joinFollow',
+      run: (context) => {
+        if (canJoinFollow()) {
+          context.store().ui.openDialog('follow-join')
+        }
+      },
+      get title() {
+        return trans('designer.followBlock.joinTitle')
+      },
+    },
+    {
+      enabled: (...args) => Boolean(resolveFollowBlock(...args)),
       icon: 'link',
       id: 'data.editFollow',
       order: 5,
       run: (context, ...args) => {
         const editor = context.store()
-        const id =
-          typeof args[0] === 'string'
-            ? args[0]
-            : editor.followBlock.selected?.id
-        if (id && editor.followBlock.find(id)) {
-          editor.ui.openDialog('follow', undefined, id, undefined, {
+        const block = resolveFollowBlock(...args)
+        if (block) {
+          editor.ui.openDialog('follow', undefined, block.id, undefined, {
             returnDialog:
               args[1] === 'follow-manager' ? 'follow-manager' : undefined,
           })
@@ -696,19 +725,14 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
     {
-      enabled: () =>
-        Boolean(store().followBlock.selected) && !store().template.editingId,
+      enabled: (...args) => Boolean(resolveFollowBlock(...args)),
       icon: 'unlink',
       id: 'data.removeFollow',
       order: 6,
       run: (context, ...args) => {
-        const editor = context.store()
-        const id =
-          typeof args[0] === 'string'
-            ? args[0]
-            : editor.followBlock.selected?.id
-        if (id) {
-          context.commands.invoke('followBlock.remove', id)
+        const block = resolveFollowBlock(...args)
+        if (block) {
+          context.commands.invoke('followBlock.remove', block.id)
         }
       },
       get title() {
