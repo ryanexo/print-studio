@@ -354,6 +354,17 @@ onBeforeUnmount(restoreFocus)
   gap: 8px;
 }
 
+/* TDesign 会把 .t-dialog__header 内的 .t-icon 当作标题图标放大，
+   header-actions 是操作按钮区域，还原为按钮自身的图标尺寸 */
+.base-dialog__header-actions .t-button .t-icon {
+  font-size: var(--td-font-size-body-large);
+}
+
+/* 同一标题规则还会给 .t-icon 附加 margin-right，图标按钮内会使图标偏离居中 */
+.base-dialog__header-actions .t-button--icon-only .t-icon {
+  margin-right: 0;
+}
+
 .base-dialog__close {
   display: flex;
   width: 24px;

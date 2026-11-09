@@ -4,6 +4,7 @@ import { useResizeObserver } from '@vueuse/core'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { clamp, mmToPx } from '@/core/units'
+import scrollbarStyles from '@/styles/scrollbar.css?raw'
 
 interface PreviewPage {
   height: number
@@ -167,7 +168,14 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
     ready.value = elements.length > 0
     const style = document.createElement('style')
     style.textContent = `@media screen {
-      html { background: #e6e8eb; overflow-anchor: none; }
+      ${scrollbarStyles}
+      html {
+        --scrollbar-track: #d0d0d0;
+        --scrollbar-thumb: #666;
+        --scrollbar-thumb-hover: #4d4d4d;
+        background: #e6e8eb;
+        overflow-anchor: none;
+      }
       body { background: transparent; padding: 32px; width: max-content; min-width: 100%; }
       .print-page { zoom: var(--preview-zoom, 1); margin: 0 auto 24px; box-shadow: 0 2px 10px #00000020; }
       .print-page:last-child { margin-bottom: 0; }
@@ -181,6 +189,7 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
     disposeListeners = () => {
       target.removeEventListener('scroll', syncCurrentPage)
       target.removeEventListener('wheel', onWheel)
+      style.remove()
     }
   }
 
