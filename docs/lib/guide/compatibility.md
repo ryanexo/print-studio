@@ -23,7 +23,7 @@
 | --- | --- |
 | 将设计器运行时当作纯输出实例 | 从 `print-studio/runtime` 导入 `createPrintRenderer`，按[纯输出迁移](./renderer)调整 |
 | Vue 页面反复创建独立工作区 | `print-studio/vue` 的 `usePrintStudio`；显式共享实例并确认上下文复用条件 |
-| 非 Vue 宿主挂载界面 | `print-studio/designer` 的 `mountPrintDesigner`；等待 `ready`，卸载调用 `unmount` |
+| 非 Vue 宿主挂载界面 | `createPrintStudio()` 后调用 `studio.mount({ el })`；卸载 `unmount`，销毁 `dispose`。低阶等价入口为 `print-studio/designer` 的 `mountPrintDesigner` |
 | 导入内部源码路径 | 改用包导出的根、`core`、`vue`、`designer`、`runtime` 入口 |
 | 保存文档后直接修改快照 | 经 `studio.document/page/...` API 修改；加载后重新查询句柄 |
 | 设计器注册了自定义元素，输出端未注册 | 在加载文档前，两侧注册同一份纯元素定义 |

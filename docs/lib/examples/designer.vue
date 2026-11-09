@@ -1,21 +1,20 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import { PrintDesigner, usePrintStudio } from 'print-studio/vue'
-import 'print-studio/style.css'
+import { ref } from 'vue'
 
 const status = ref('未保存')
 const studio = usePrintStudio({
-  storage: false,
   async onSave(document) {
     const response = await fetch('/api/print-templates/current', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(document),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'PUT',
     })
     if (!response.ok) {
       throw new Error(`保存失败：${response.status}`)
     }
   },
+  storage: false,
 })
 const input = { customer: { name: '张女士' } }
 
@@ -23,27 +22,29 @@ async function save() {
   try {
     await studio.document.save()
     status.value = '已保存'
-  } catch {
+  } catch (error) {
     status.value = '保存失败，请重试'
+    await studio.errors.capture(error, { source: 'docs.designer.save' })
   }
 }
 
 async function preview() {
   try {
     await studio.preview(input)
-  } catch {
+  } catch (error) {
     status.value = '预览失败，请检查数据与资源'
+    await studio.errors.capture(error, { source: 'docs.designer.preview' })
   }
 }
 
 function addMessage() {
   const page = studio.page.active ?? studio.page.create()
   page.elements.add({
+    props: { text: '您好，{{ customer.name }}' },
     type: 'text',
+    width: 170,
     x: 15,
     y: 20,
-    width: 170,
-    props: { text: '您好，{{ customer.name }}' },
   })
 }
 

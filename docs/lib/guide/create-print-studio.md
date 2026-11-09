@@ -47,17 +47,18 @@ import type { DesignStudio, PrintStudioOptions } from 'print-studio'
 
 返回的 `studio` 可立即编辑文档和生成输出，无需挂载 `PrintDesigner`。完整业务方法见[工作区 API](./api)。
 
-工厂只创建工作区；需要界面时将同一个实例传给 `PrintDesigner`，非 Vue 宿主则使用 `mountPrintDesigner(container, { studio })`，见 [mountPrintDesigner()](./mount-print-designer)：
+工厂只创建工作区；需要界面时调用 `studio.mount({ el })`（Vue 组件方式传给 `PrintDesigner`），挂载方法与选项见 [studio.mount() 与 mountPrintDesigner()](./mount-print-designer)：
 
-```vue
-<PrintDesigner :studio="studio" />
+```ts
+const ps = createPrintStudio({ storage: false })
+await ps.mount({ el: '#designer' })
 ```
 
 创建时的选项不会随外部对象变化自动更新，后续加载文档使用 `studio.document.load/loadJson`。
 
 ## 生命周期与 Vue 集成
 
-调用方拥有工作区，必须在业务任务或工作区最终关闭时调用 `studio.dispose()`。该方法可重复调用，会释放 facade 及其创建的运行时。销毁后不再使用 facade 和句柄。
+调用方拥有工作区，必须在业务任务或工作区最终关闭时调用 `studio.dispose()`。该方法可重复调用，会释放 facade 及其创建的运行时，并联动卸载已挂载的设计器视图。`studio.unmount()` 只移除视图、保留工作区，适合路由切换后重新挂载。销毁后不再使用 facade 和句柄。
 
 在 Vue 的 `setup` 中直接调用工厂也不会自动清理。如果实例仅属于当前页面，可显式安排：
 

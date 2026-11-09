@@ -1,6 +1,6 @@
 # 快速上手
 
-从新的 Vue 3 项目开始，完成「看到设计器 → 编辑文本 → 保存与恢复模板 → 注入数据预览 → 打印」。不需要后端接口。想先在线体验可打开[示例练习](./playground)；界面区域见[设计器界面导览](./designer-tour)。非 Vue 宿主直接使用 [mountPrintDesigner()](./mount-print-designer)，无需先创建 Vue 项目。
+从新的 Vue 3 项目开始，完成「看到设计器 → 编辑文本 → 保存与恢复模板 → 注入数据预览 → 打印」。不需要后端接口。想先在线体验可打开[示例练习](./playground)；界面区域见[设计器界面导览](./designer-tour)。非 Vue 宿主使用 [studio.mount({ el })](./mount-print-designer)，无需先创建 Vue 项目。
 
 ## 创建 Vue 项目
 
@@ -34,11 +34,11 @@ pnpm add "C:/path/to/print-studio/dist/lib"
 
 将 `src/App.vue` 替换为以下完整文件：
 
-若使用刚创建的 Vite 模板，删除 `src/main.ts` 中模板自带的 `import './style.css'`，避免演示页的居中与宽度样式影响设计器布局。保留下面示例中的库样式导入。
+若使用刚创建的 Vite 模板，删除 `src/main.ts` 中模板自带的 `import './style.css'`，避免演示页的居中与宽度样式影响设计器布局。库样式无需导入。
 
 <<< ../examples/quick-start.vue
 
-`usePrintStudio()` 在页面 setup 作用域中创建工作区，传给 `PrintDesigner` 后，代码和界面操作同一份文档。页面卸载时自动清理实例。设计器需要明确高度，样式导入一次。
+`usePrintStudio()` 在页面 setup 作用域中创建工作区，传给 `PrintDesigner` 后，代码和界面操作同一份文档。页面卸载时自动清理实例。设计器需要明确高度。
 
 示例将模板保存在 localStorage 中。`storage: false` 关闭自动草稿，点击「保存模板」才调用 `onSave`。页面每次打开先创建初始文本，点击「恢复模板」加载上次手动保存的内容。服务器保存与初始化选项见[初始化工作区](./integration-studio)。
 

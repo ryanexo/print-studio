@@ -5,15 +5,15 @@ import { defineConfig } from 'vite'
 const libraryRoot = new URL('../../../dist/lib/', import.meta.url)
 
 export default defineConfig({
-  root: fileURLToPath(new URL('.', import.meta.url)),
   base: './',
+  build: {
+    chunkSizeWarningLimit: 1600,
+    emptyOutDir: true,
+    outDir: fileURLToPath(new URL('../public/playground', import.meta.url)),
+  },
   plugins: [vue()],
   resolve: {
     alias: [
-      {
-        find: 'print-studio/style.css',
-        replacement: fileURLToPath(new URL('style.css', libraryRoot)),
-      },
       {
         find: 'print-studio/core',
         replacement: fileURLToPath(new URL('core.js', libraryRoot)),
@@ -36,9 +36,5 @@ export default defineConfig({
       },
     ],
   },
-  build: {
-    outDir: fileURLToPath(new URL('../public/playground', import.meta.url)),
-    emptyOutDir: true,
-    chunkSizeWarningLimit: 1600,
-  },
+  root: fileURLToPath(new URL('.', import.meta.url)),
 })

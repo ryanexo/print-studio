@@ -155,6 +155,14 @@ const studio: DesignStudio = createPrintStudio(options)
 
 全部事件的 payload、触发时机、泛化 action 通知与订阅清理见[事件](./extensions#完整事件目录)。
 
+## 界面挂载
+
+| 调用 | 参数、结果与行为 |
+| --- | --- |
+| `mount(options)` | 挂载可视化设计器，返回 `Promise<void>`，界面就绪后 resolve；`options.el` 为容器元素或 CSS 选择器，另见[StudioMountOptions](./mount-print-designer#studiomountoptions) |
+| `unmount()` | 移除设计器视图，工作区与文档保留，可重复调用 |
+| `dispose()` | 释放实例资源，联动清理已挂载视图 |
+
 ## 导出、预览与打印
 
 | 调用 | 返回 |
@@ -166,7 +174,6 @@ const studio: DesignStudio = createPrintStudio(options)
 | `toPDF(input?, options?, execution?)` | `Promise<PdfResult>`，options 为 `{ rasterPxPerMm?: number }` |
 | `preview(input?, options?)` | `Promise<PreviewHandle>` |
 | `print(input?, options?)` | `Promise<{ warnings: string[] }>` |
-| `dispose()` | 释放实例资源 |
 
 `input` 为 `Record<string, unknown>`，省略时取示例数据。`execution` 为 `{ signal?: AbortSignal; timeoutMs?: number }`；浏览器预览与打印选项为 `{ container?: HTMLElement; signal?: AbortSignal; timeoutMs?: number }`。`timeoutMs` 默认 60000ms，必须为有限正数；覆盖字体准备与渲染，预览和打印还包含 iframe 资源就绪等待。同步计算阶段无法被立即中断。`workerTimeoutMs` 单独控制 Worker 请求等待，不能替代本次输出超时。
 
