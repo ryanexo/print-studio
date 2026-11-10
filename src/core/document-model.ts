@@ -28,6 +28,8 @@ import { pruneFollowBlocks } from './follow-block'
 import { pointsNodePatch } from './geometry'
 import {
   copyPageExtensions,
+  prunePageExtensions,
+  reconcilePageExtensions,
   validateTemplateDependencies,
 } from './page-extensions'
 import {
@@ -763,9 +765,11 @@ export function deserializeDocument(
   for (const container of [...iterateElementContainers(document)]) {
     for (const node of container.elements) {
       copyPageExtensions(document, node, node, elements)
+      reconcilePageExtensions(document, node, elements)
     }
   }
   pruneFollowBlocks(document)
+  prunePageExtensions(document, elements)
   return { document, skippedTypes }
 }
 

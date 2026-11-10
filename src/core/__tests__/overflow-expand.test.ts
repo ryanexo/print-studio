@@ -13,7 +13,9 @@ import {
   createTemplate,
   deserializeDocument,
 } from '../document-model'
-import { ElementRegistry } from '../element-registry'
+import { ElementRegistry, elementRegistry } from '../element-registry'
+import { getContextInspectorSections } from '../inspector'
+import { resolvePageExtensionNode } from '../page-extensions'
 
 beforeEach(() => registerBuiltinElements())
 
@@ -94,6 +96,52 @@ function rows(document: PrintDocument, index: number): string[][] {
 }
 
 describe('overflow detail layouts', () => {
+  it('inherits live styles and ignores hacked target bindings, fields and pagination before evaluation', () => {
+    const { document, layout, table, target } = fixture()
+    layout.owner = { elementId: table.id, purpose: 'overflow' }
+    layout.requiredElements = [{ elementId: target.id, type: target.type }]
+    table.props.color = '#123456'
+    target.bindings = { rows: 'missing.hacked' }
+    target.props.color = '{{ missing.color }}'
+    target.props.columns = [
+      { bind: 'hacked', title: '{{ missing.title }}', width: 3 },
+    ]
+    target.props.pagination = {
+      crossPage: false,
+      fixedRows: true,
+      rowsPerPage: 1,
+    }
+    const original = JSON.stringify(document)
+    const result = expandDocument(document, input(9))
+    expect(rows(result.document, 1)).toHaveLength(9)
+    expect(rows(result.document, 1)[0]).toEqual(['商品1', '1'])
+    expect(result.document.pages[1].elements[1].props.color).toBe('#123456')
+    expect(result.warnings.join()).not.toContain('missing')
+    const canvas = resolvePageExtensionNode(document, target, elementRegistry)
+    expect(canvas.props.color).toBe('#123456')
+    table.props.color = '#654321'
+    expect(
+      resolvePageExtensionNode(document, target, elementRegistry).props.color,
+    ).toBe('#654321')
+    table.props.color = '#123456'
+    expect(JSON.stringify(document)).toBe(original)
+    const sections = elementRegistry.get('table')?.inspectorSections ?? []
+    const fields = getContextInspectorSections(
+      sections,
+      document,
+      target,
+      elementRegistry,
+    ).flatMap((section) => section.fields)
+    expect(fields.map((field) => field.key)).toEqual([
+      'columns',
+      'pagination.fillEmptyRows',
+    ])
+    expect(fields[0].binding).toBeUndefined()
+    expect(
+      getContextInspectorSections(sections, document, table, elementRegistry),
+    ).toBe(sections)
+  })
+
   it.each([0, 8])('does not generate a detail page for %i rows', (count) => {
     const { document } = fixture()
     const result = expandDocument(document, input(count))

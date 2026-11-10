@@ -14,7 +14,10 @@ import {
 } from './document-model'
 import { paginateElement, resolveElementRegistry } from './element-registry'
 import { DesignerException } from './errors'
-import { validateTemplateDependencies } from './page-extensions'
+import {
+  resolvePageExtensionNode,
+  validateTemplateDependencies,
+} from './page-extensions'
 import { elementFailureWarning } from './render/element-warning'
 
 export function preparePageOverflow(
@@ -102,14 +105,19 @@ function expandContinuation(
       code: 'overflow.invalid-target',
     })
   }
-  const resolved = resolveElementNode(cloneElement(target), context, warnings)
+  const registry = resolveElementRegistry(context)
+  const extensionTarget = resolvePageExtensionNode(document, target, registry)
+  const resolved = resolveElementNode(
+    cloneElement(extensionTarget),
+    context,
+    warnings,
+  )
   if (!resolved.visible) {
     throw new DesignerException(trans('core.overflow.invalidTarget'), {
       code: 'overflow.invalid-target',
     })
   }
   const node = request.prepare(resolved)
-  const registry = resolveElementRegistry(context)
   const size = registry
     .get(node.type)
     ?.measureSize?.({ node, props: node.props })

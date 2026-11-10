@@ -20,6 +20,7 @@ import {
   resolveDocumentVariableNode,
 } from '@/core/document-variable-resolver'
 import { hitTestNode } from '@/core/element-registry'
+import { resolvePageExtensionNode } from '@/core/page-extensions'
 import { getPageContentRect } from '@/core/page-layout'
 import { resolvePageBackground } from '@/core/render/color'
 import { PX_PER_MM } from '@/core/units'
@@ -84,6 +85,7 @@ const displayElements = computed<ElementNode[]>(() => {
   const pageGroups = store.repeatGroup.getByPage(props.page.id)
   const collectionCache = new Map<string, unknown[]>()
   return props.page.elements.map((node) => {
+    node = resolvePageExtensionNode(store.document.data, node, ctx.elements)
     const group = pageGroups.find((item) => {
       return item.elementIds.includes(node.id)
     })
@@ -230,6 +232,7 @@ const marginStyle = computed(() => {
 })
 
 function resolveCanvasVariables(node: ElementNode): ElementNode {
+  node = resolvePageExtensionNode(store.document.data, node, ctx.elements)
   const variables = canvasVariables.value
   const skipKeys = new Set(ctx.elements.get(node.type)?.previewExpressionKeys)
 

@@ -13,6 +13,70 @@ import {
 } from './document-model'
 import { DesignerException } from './errors'
 
+/** 从文档关系推导承载元素的角色，不依赖当前设计器编辑状态。 */
+export function getPageExtensionContext(
+  document: PrintDocument,
+  node: ElementNode,
+  registry: ElementRegistry,
+) {
+  const template = document.templates?.find((item) => {
+    return (
+      item.owner &&
+      getTemplatePages(item).some((page) => {
+        return page.elements.some((element) => element.id === node.id)
+      })
+    )
+  })
+  if (!template?.owner) {
+    return undefined
+  }
+  const source = findElement(document, template.owner.elementId)?.node
+  const capability = source && registry.get(source.type)?.pageExtensions
+  const reference =
+    source &&
+    capability?.references(source).find((item) => {
+      return (
+        item.templateId === template.id &&
+        item.elementId === node.id &&
+        item.purpose === template.owner?.purpose
+      )
+    })
+  if (!source || !capability || !reference) {
+    return undefined
+  }
+  return { capability, purpose: reference.purpose, source }
+}
+
+export function resolvePageExtensionNode(
+  document: PrintDocument,
+  node: ElementNode,
+  registry: ElementRegistry,
+): ElementNode {
+  const context = getPageExtensionContext(document, node, registry)
+  return (
+    context?.capability.resolveTarget?.(
+      context.source,
+      node,
+      context.purpose,
+    ) ?? node
+  )
+}
+
+export function reconcilePageExtensions(
+  document: PrintDocument,
+  node: ElementNode,
+  registry: ElementRegistry,
+): void {
+  // 受管承载元素不能再持有自己的扩展资源。
+  const resolved = resolvePageExtensionNode(document, node, registry)
+  if (resolved !== node) {
+    node.bindings = resolved.bindings
+    node.props = resolved.props
+    return
+  }
+  registry.get(node.type)?.pageExtensions?.reconcile?.(document, node)
+}
+
 export function assertRequiredElementMutation(
   document: PrintDocument,
   node: ElementNode,

@@ -859,6 +859,80 @@ describe('composed editor stores', () => {
 })
 
 describe('owned page extension lifecycle', () => {
+  it('creates and removes the layout in the same undo step as the switch', () => {
+    const store = useEditorStore()
+    const source = store.element.add('table')
+    if (!source) {
+      throw new Error('Missing source')
+    }
+    const enable = { ...(source.props.overflow as object), enabled: true }
+    store.element.updateProps(source.id, { overflow: enable })
+    const settings = source.props.overflow as {
+      elementId: string
+      templateId: string
+    }
+    const templateId = settings.templateId
+    expect(store.template.get(templateId)?.owner?.elementId).toBe(source.id)
+    store.history.undo()
+    expect(store.template.get(templateId)).toBeUndefined()
+    store.history.redo()
+    expect(store.template.get(templateId)).toBeDefined()
+    store.element.updateProps(source.id, {
+      overflow: { ...settings, enabled: false },
+    })
+    expect(store.template.get(templateId)).toBeUndefined()
+    store.history.undo()
+    expect(store.template.get(templateId)).toBeDefined()
+    store.history.redo()
+    store.element.updateProps(source.id, { overflow: enable })
+    expect(
+      (store.element.get(source.id)?.props.overflow as { templateId: string })
+        .templateId,
+    ).not.toBe(templateId)
+  })
+
+  it('ignores managed settings through updates and keeps other template tables independent', () => {
+    const store = useEditorStore()
+    const source = store.element.add('table', { props: { color: '#123456' } })
+    if (!source) {
+      throw new Error('Missing source')
+    }
+    store.element.updateProps(source.id, {
+      overflow: { ...(source.props.overflow as object), enabled: true },
+    })
+    const settings = source.props.overflow as {
+      elementId: string
+      templateId: string
+    }
+    const target = store.element.get(settings.elementId)
+    if (!target) {
+      throw new Error('Missing target')
+    }
+    store.element.update(target.id, { bindings: { rows: 'invalid' } })
+    expect(target.bindings).toBeUndefined()
+    store.element.updateProps(target.id, {
+      color: '#ff0000',
+      overflow: { enabled: true },
+      pagination: { crossPage: false, rowsPerPage: 1 },
+    })
+    expect(target.props.color).toBe('#123456')
+    expect(target.props.pagination).toMatchObject({
+      crossPage: true,
+      rowsPerPage: 0,
+    })
+    expect(target.props.overflow).toMatchObject({
+      enabled: false,
+      templateId: '',
+    })
+    const ordinary = store.template.create()
+    const independent = store.element.add('table', {}, ordinary.page.id)
+    if (!independent) {
+      throw new Error('Missing independent table')
+    }
+    store.element.update(independent.id, { bindings: { rows: 'independent' } })
+    expect(independent.bindings?.rows).toBe('independent')
+  })
+
   function fixture() {
     const store = useEditorStore()
     const source = store.element.add('table')

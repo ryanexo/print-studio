@@ -4,7 +4,10 @@ import { computed, ref, watch } from 'vue'
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 import type { ElementNode } from '@/core/types'
 
-import { getPanelInspectorSections } from '@/core/inspector'
+import {
+  getContextInspectorSections,
+  getPanelInspectorSections,
+} from '@/core/inspector'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { useElementDefinition } from '@/designer/context/use-element-definition'
 import { trans } from '@/locales/runtime'
@@ -19,7 +22,7 @@ import PanelFrame from '../ui/panel-frame.vue'
 import InspectorFieldPanel from './inspector-field.vue'
 import { transformFieldsFor } from './transform-fields'
 
-const { commands } = useEditorContext()
+const { commands, elements } = useEditorContext()
 const store = useEditorContext().store()
 
 const nameValues = ref<SFormValues>({ name: '' })
@@ -54,7 +57,12 @@ const sections = computed(() => {
     return []
   }
   return getPanelInspectorSections(
-    definition.value?.inspectorSections ?? [],
+    getContextInspectorSections(
+      definition.value?.inspectorSections ?? [],
+      store.document.data,
+      firstSelected.value,
+      elements,
+    ),
     firstSelected.value,
   )
 })

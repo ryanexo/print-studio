@@ -36,6 +36,7 @@ import { useTableHeaders } from './use-table-headers'
 const props = defineProps<{
   bindings?: Record<string, string>
   node?: ElementNode
+  widthOnly?: boolean
 }>()
 const model = defineModel<Record<string, unknown>>({ required: true })
 const emit = defineEmits<{ commit: [] }>()
@@ -186,6 +187,22 @@ const { resizeColumn } = useTableColumnResize({
 })
 
 function updateProps(patch: Record<string, unknown>): void {
+  if (props.widthOnly) {
+    const columns = patch.columns as TableProps['columns'] | undefined
+    if (columns) {
+      model.value = {
+        ...model.value,
+        columns: tableProps.value.columns.map((column, index) => {
+          return {
+            ...column,
+            width: columns[index]?.width ?? column.width,
+            widthMode: columns[index]?.widthMode ?? column.widthMode,
+          }
+        }),
+      }
+    }
+    return
+  }
   model.value = { ...model.value, ...patch }
 }
 
@@ -244,7 +261,7 @@ useRestoredUiState('column', (column) => {
   <div class="table-structure">
     <form-block :title="trans('designer.tableStructure.headerSection')">
       <div class="table-structure__section-content">
-        <div class="table-structure__options">
+        <div v-if="!widthOnly" class="table-structure__options">
           <designer-field :label="trans('designer.tableStructure.headerMode')">
             <t-radio-group
               :key="`${isCustom}:${confirmSingle}`"
@@ -266,7 +283,7 @@ useRestoredUiState('column', (column) => {
             />
           </designer-field>
         </div>
-        <div class="table-structure__toolbar">
+        <div v-if="!widthOnly" class="table-structure__toolbar">
           <t-button
             variant="outline"
             size="small"
@@ -337,15 +354,15 @@ useRestoredUiState('column', (column) => {
                   :key="index"
                   class="table-structure__column"
                   @dragover.prevent
-                  @drop.prevent="dropColumn(index)"
+                  @drop.prevent="!widthOnly && dropColumn(index)"
                 >
                   <button
                     type="button"
                     class="table-structure__column-button"
-                    draggable="true"
+                    :draggable="!widthOnly"
                     :aria-pressed="selectedColumnIndex === index"
                     @click="selectColumn(index)"
-                    @dragstart="dragColumn = index"
+                    @dragstart="!widthOnly && (dragColumn = index)"
                     @dragend="dragColumn = null"
                   >
                     <icon name="table" class="h-3.5 w-3.5" />
@@ -386,10 +403,15 @@ useRestoredUiState('column', (column) => {
                         ),
                       }"
                       @pointerdown="
+                        !widthOnly &&
                         beginHeaderSelection($event, rowIndex, colIndex)
                       "
                     >
+                      <span v-if="widthOnly">
+                        {{ row[colIndex] || '\u00a0' }}
+                      </span>
                       <input
+                        v-else
                         class="table-structure__header-input"
                         :value="row[colIndex] ?? ''"
                         :aria-label="
@@ -452,6 +474,7 @@ useRestoredUiState('column', (column) => {
             }}
           </span>
           <t-button
+            v-if="!widthOnly"
             variant="text"
             shape="square"
             :title="trans('designer.tableStructure.advancedColumn')"
@@ -462,6 +485,7 @@ useRestoredUiState('column', (column) => {
             <icon name="sliders" class="h-3.5 w-3.5" />
           </t-button>
           <t-button
+            v-if="!widthOnly"
             variant="text"
             shape="square"
             :title="trans('designer.tableStructure.moveLeft')"
@@ -472,6 +496,7 @@ useRestoredUiState('column', (column) => {
             <icon name="undo" class="h-3.5 w-3.5" />
           </t-button>
           <t-button
+            v-if="!widthOnly"
             variant="text"
             shape="square"
             :title="trans('designer.tableStructure.moveRight')"
@@ -482,6 +507,7 @@ useRestoredUiState('column', (column) => {
             <icon name="redo" class="h-3.5 w-3.5" />
           </t-button>
           <t-button
+            v-if="!widthOnly"
             variant="text"
             theme="danger"
             shape="square"
@@ -498,14 +524,16 @@ useRestoredUiState('column', (column) => {
           :bindings="bindings"
           table-mode="columns"
           :column-index="selectedColumnIndex"
+          :width-only="widthOnly"
           embedded
           :expanded="advancedColumn"
-          @update:props-object="model = $event"
+          @update:props-object="updateProps($event)"
           @commit="commit"
         />
       </div>
     </form-block>
     <field-table-merge-rules
+      v-if="!widthOnly"
       :props-object="model"
       :bindings="bindings"
       @update:props-object="model = $event"

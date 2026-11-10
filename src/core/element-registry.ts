@@ -179,9 +179,16 @@ export interface ElementDefinition {
       templateId: string,
       elementId: string,
     ) => void
+    reconcile?: (document: PrintDocument, node: ElementNode) => void
     references: (
       node: ElementNode,
-    ) => { elementId: string; purpose: string; templateId: string; }[]
+    ) => { elementId: string; purpose: string; templateId: string }[]
+    resolveTarget?: (
+      source: ElementNode,
+      target: ElementNode,
+      purpose: string,
+    ) => ElementNode
+    targetInspectorFields?: (purpose: string) => InspectorField[]
   }
   /**
    * 打印跨页能力：文档展开阶段按可用页高把元素切成多块，块 0 留在原页，

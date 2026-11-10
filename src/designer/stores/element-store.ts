@@ -30,6 +30,8 @@ import {
   assertRequiredElementMutation,
   copyPageExtensions,
   prunePageExtensions,
+  reconcilePageExtensions,
+  resolvePageExtensionNode,
 } from '@/core/page-extensions'
 import { clamp, round } from '@/core/units'
 import { trans } from '@/locales/runtime'
@@ -135,6 +137,7 @@ export function createElementStore(deps: {
         }
         const node = createElement(type, overrides, elements)
         page.elements.push(node)
+        reconcilePageExtensions(document.value, node, elements)
         pushHistory()
         return node
       },
@@ -172,6 +175,7 @@ export function createElementStore(deps: {
       }
 
       page.elements.push(draft)
+      reconcilePageExtensions(document.value, draft, elements)
       deps.selection.set([draft.id])
       pushHistory()
       return draft
@@ -183,6 +187,15 @@ export function createElementStore(deps: {
         return false
       }
       assertRequiredElementMutation(document.value, found.node, patch)
+      const candidate = { ...found.node, ...patch }
+      const resolved = resolvePageExtensionNode(
+        document.value,
+        candidate,
+        elements,
+      )
+      if (resolved !== candidate) {
+        patch = { ...patch, bindings: resolved.bindings, props: resolved.props }
+      }
       assertPageExtensionReferences(
         document.value,
         { ...found.node, ...patch },
@@ -192,7 +205,8 @@ export function createElementStore(deps: {
         found.node,
         constrainElementSize(found.node, patch, elements),
       )
-      if ('props' in patch || 'type' in patch) {
+      if ('props' in patch || 'type' in patch || 'bindings' in patch) {
+        reconcilePageExtensions(document.value, found.node, elements)
         prunePageExtensions(document.value, elements)
       }
       if ('props' in patch) {
@@ -225,7 +239,11 @@ export function createElementStore(deps: {
             assertRequiredElementMutation(document.value, node, patch)
             assertPageExtensionReferences(
               document.value,
-              { ...node, ...patch },
+              resolvePageExtensionNode(
+                document.value,
+                { ...node, ...patch },
+                elements,
+              ),
               elements,
             )
           }
@@ -293,12 +311,17 @@ export function createElementStore(deps: {
         if (!found || found.node.locked) {
           return
         }
-        const candidate = {
-          ...found.node,
-          props: { ...found.node.props, ...patch },
-        }
+        const candidate = resolvePageExtensionNode(
+          document.value,
+          {
+            ...found.node,
+            props: { ...found.node.props, ...patch },
+          },
+          elements,
+        )
         assertPageExtensionReferences(document.value, candidate, elements)
         found.node.props = candidate.props
+        reconcilePageExtensions(document.value, found.node, elements)
         prunePageExtensions(document.value, elements)
         applyMeasureSize(found.node, elements.get(found.node.type))
         deps.layout.apply()
