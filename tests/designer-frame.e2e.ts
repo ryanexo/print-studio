@@ -1,5 +1,170 @@
 import { expect, test } from '@playwright/test'
 
+test('covers the entire minimum workspace when scrolling a small viewport', async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 400, width: 430 })
+  await page.goto('/')
+  const workspace = page.locator('[data-designer-shell]')
+  await expect(workspace).toBeVisible()
+  await expect(
+    page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
+  ).toBeHidden()
+  await page.evaluate(() => {
+    const target = window as unknown as {
+      __designer: import('../src/designer/context/editor-context').EditorContext
+    }
+    target.__designer.commands.invoke('file.templateLibrary')
+  })
+  const mask = page.locator(
+    '.base-dialog-host[data-dialog-active="true"] .t-dialog__mask',
+  )
+  await expect(mask).toBeVisible()
+  const workspaceBounds = await workspace.boundingBox()
+  const maskBounds = await mask.boundingBox()
+  if (!workspaceBounds || !maskBounds) {
+    throw new Error('Missing workspace or mask bounds')
+  }
+  expect(maskBounds.width).toBeGreaterThanOrEqual(workspaceBounds.width)
+  expect(maskBounds.height).toBeGreaterThanOrEqual(workspaceBounds.height)
+
+  await page.evaluate(() => window.scrollTo(10000, 10000))
+  await expect
+    .poll(() => page.evaluate(() => window.scrollX))
+    .toBeGreaterThan(0)
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(0)
+  const hitMask = await page.evaluate(() => {
+    const target = document.elementFromPoint(
+      window.innerWidth - 10,
+      window.innerHeight - 10,
+    )
+    return target?.classList.contains('t-dialog__mask') ?? false
+  })
+  expect(hitMask).toBe(true)
+})
+
+test('covers the minimum workspace in a small embedded designer', async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 900, width: 430 })
+  await page.goto('/tests/designer-frame.html')
+  const frame = page.frameLocator('iframe.print-studio-frame')
+  const workspace = frame.locator('[data-designer-shell]')
+  await expect(workspace).toBeVisible()
+  await page.evaluate(async () => {
+    const target = window as unknown as {
+      __designer: import('../src/designer/context/editor-context').EditorContext
+      designer: { ready: Promise<void> }
+    }
+    await target.designer.ready
+    target.__designer.commands.invoke('file.templateLibrary')
+  })
+  const mask = frame.locator(
+    '.base-dialog-host[data-dialog-active="true"] .t-dialog__mask',
+  )
+  await expect(mask).toBeVisible()
+  const workspaceBounds = await workspace.boundingBox()
+  const maskBounds = await mask.boundingBox()
+  if (!workspaceBounds || !maskBounds) {
+    throw new Error('Missing workspace or mask bounds')
+  }
+  expect(maskBounds.width).toBeGreaterThanOrEqual(workspaceBounds.width)
+  expect(maskBounds.height).toBeGreaterThanOrEqual(workspaceBounds.height)
+  const hitMask = await workspace.evaluate((element) => {
+    const view = element.ownerDocument.defaultView
+    if (!view) {
+      return false
+    }
+    view.scrollTo(10000, 0)
+    const target = view.document.elementFromPoint(
+      view.innerWidth - 10,
+      view.innerHeight - 10,
+    )
+    return (
+      view.scrollX > 0 &&
+      (target?.classList.contains('t-dialog__mask') ?? false)
+    )
+  })
+  expect(hitMask).toBe(true)
+})
+
+test('keeps the template library inside the workspace when its height changes', async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 1400, width: 1200 })
+  await page.goto('/')
+  await expect(page.locator('[data-designer-shell]')).toBeVisible()
+  await expect(
+    page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
+  ).toBeHidden()
+  await page.locator('#app').evaluate((element) => {
+    element.style.height = '700px'
+  })
+  await page.evaluate(() => {
+    const target = window as unknown as {
+      __designer: import('../src/designer/context/editor-context').EditorContext
+    }
+    target.__designer.commands.invoke('file.templateLibrary')
+  })
+
+  const workspace = page.locator('[data-designer-shell]')
+  const dialog = page.locator(
+    '.base-dialog-host[data-dialog-active="true"] .base-dialog',
+  )
+  await expect(dialog).toBeVisible()
+
+  let previousHeight = 0
+  for (const height of [700, 900]) {
+    await page.locator('#app').evaluate((element, value) => {
+      element.style.height = `${value}px`
+    }, height)
+    await expect
+      .poll(async () => {
+        const workspaceBounds = await workspace.boundingBox()
+        const dialogBounds = await dialog.boundingBox()
+        if (!workspaceBounds || !dialogBounds) {
+          return false
+        }
+        return (
+          dialogBounds.y >= workspaceBounds.y &&
+          dialogBounds.y + dialogBounds.height <=
+            workspaceBounds.y + workspaceBounds.height &&
+          dialogBounds.x >= workspaceBounds.x &&
+          dialogBounds.x + dialogBounds.width <=
+            workspaceBounds.x + workspaceBounds.width
+        )
+      })
+      .toBe(true)
+    const bounds = await dialog.boundingBox()
+    if (!bounds) {
+      throw new Error('Missing template library bounds')
+    }
+    expect(bounds.height).toBeGreaterThan(previousHeight)
+    previousHeight = bounds.height
+  }
+
+  await page.evaluate(() => {
+    const target = window as unknown as {
+      __designer: import('../src/designer/context/editor-context').EditorContext
+    }
+    target.__designer.store().ui.closeDialog()
+    target.__designer.store().ui.openDialog('page')
+  })
+  const pageDialog = page.getByRole('dialog', { name: '添加页面' })
+  await expect(pageDialog).toBeVisible()
+  const workspaceBounds = await workspace.boundingBox()
+  const dialogBounds = await pageDialog.locator('.base-dialog').boundingBox()
+  if (!workspaceBounds || !dialogBounds) {
+    throw new Error('Missing page dialog bounds')
+  }
+  expect(dialogBounds.y).toBeGreaterThanOrEqual(workspaceBounds.y)
+  expect(dialogBounds.y + dialogBounds.height).toBeLessThanOrEqual(
+    workspaceBounds.y + workspaceBounds.height,
+  )
+})
+
 test('joins follow members through commands with observable events and undo', async ({
   page,
 }) => {

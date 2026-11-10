@@ -136,7 +136,7 @@ watch(
     :visible="store.ui.activeDialog.name === 'preview'"
     :title="trans('designer.previewDialog.dialogTitle')"
     width="94vw"
-    height="92dvh"
+    height="92%"
     :body-padding="false"
     :footer="false"
     @close="store.ui.closeDialog()"
