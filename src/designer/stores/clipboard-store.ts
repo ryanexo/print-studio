@@ -2,12 +2,12 @@ import { cloneDeep } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
-import type {ElementRegistry} from '@/core/element-registry';
+import type { ElementRegistry } from '@/core/element-registry'
 import type { LayoutReferences } from '@/core/layout-references'
 import type { ElementNode, PageTemplate } from '@/core/types'
 
 import { cloneElement, createId } from '@/core/document-model'
-import { elementRegistry  } from '@/core/element-registry'
+import { elementRegistry } from '@/core/element-registry'
 import { translateNodePatch } from '@/core/geometry'
 import {
   captureLayoutReferences,
@@ -45,6 +45,7 @@ export function createClipboardStore(deps: {
     const clipboard = ref<ElementNode[]>([])
     const pageExtensions = ref<PageTemplate[]>([])
     const references = ref<LayoutReferences>({
+      elementGroups: [],
       followBlocks: [],
       repeatGroups: [],
     })

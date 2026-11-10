@@ -1049,6 +1049,40 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
 
+    /* ---------------- 图层组 ---------------- */
+    {
+      dividerBefore: true,
+      enabled: hasSelection,
+      group: 'layout',
+      icon: 'folder',
+      id: 'element.group',
+      order: 24,
+      run: (ctx_) => {
+        ctx_.store().elementGroup.create()
+      },
+      shortcut: 'Ctrl+G',
+      get title() {
+        return trans('designer.builtins.groupTitle')
+      },
+    },
+    {
+      enabled: () => store().elementGroup.selected !== null,
+      group: 'layout',
+      icon: 'folder-open',
+      id: 'element.ungroup',
+      order: 25,
+      run: (ctx_) => {
+        const target = ctx_.store().elementGroup.selected
+        if (target) {
+          ctx_.store().elementGroup.ungroup(target.id)
+        }
+      },
+      shortcut: 'Ctrl+Shift+G',
+      get title() {
+        return trans('designer.builtins.ungroupTitle')
+      },
+    },
+
     /* ---------------- 元素旗标（右键菜单） ---------------- */
     {
       enabled: hasSelection,

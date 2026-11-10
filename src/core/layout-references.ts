@@ -1,6 +1,14 @@
-import type { FollowBlock, PrintDocument, RepeatGroup } from './types'
+import type {
+  ElementGroup,
+  FollowBlock,
+  PrintDocument,
+  RepeatGroup,
+} from './types'
+
+import { pruneElementGroups } from './element-group'
 
 export interface LayoutReferences {
+  elementGroups: ElementGroup[]
   followBlocks: FollowBlock[]
   repeatGroups: RepeatGroup[]
 }
@@ -12,6 +20,9 @@ export function captureLayoutReferences(
   const ids = new Set(elementIds)
   return JSON.parse(
     JSON.stringify({
+      elementGroups: (document.elementGroups ?? []).filter((group) =>
+        group.elementIds.every((id) => ids.has(id)),
+      ),
       followBlocks: (document.followBlocks ?? []).filter((block) =>
         block.elementIds.every((id) => ids.has(id)),
       ),
@@ -87,6 +98,13 @@ export function copyLayoutReferences(
       }
     }
   }
+  copyElementGroupReferences(
+    document,
+    references.elementGroups ?? [],
+    elementIds,
+    pageId,
+    createId,
+  )
   if (copiedGroups.length > 0) {
     document.repeatGroups = [...(document.repeatGroups ?? []), ...copiedGroups]
   }
@@ -96,4 +114,42 @@ export function copyLayoutReferences(
       ...copiedBlocks.filter((block) => validIds.has(block.id)),
     ]
   }
+}
+
+/** 复制元素组：成员与父子关系映射到新元素；复制后不连续的组由修复逻辑剔除 */
+function copyElementGroupReferences(
+  document: PrintDocument,
+  groups: ElementGroup[],
+  elementIds: Map<string, string>,
+  pageId: string,
+  createId: (prefix: string) => string,
+): void {
+  if (groups.length === 0) {
+    return
+  }
+
+  const groupIds = new Map(
+    groups.map((group) => [group.id, createId('layer-group')]),
+  )
+  const copied: ElementGroup[] = []
+  for (const group of groups) {
+    const mappedIds = group.elementIds
+      .map((id) => elementIds.get(id))
+      .filter((id): id is string => id !== undefined)
+    const copy: ElementGroup = {
+      ...group,
+      elementIds: mappedIds,
+      id: groupIds.get(group.id) ?? group.id,
+      pageId,
+    }
+    delete copy.parentId
+    const parentId = group.parentId ? groupIds.get(group.parentId) : undefined
+    if (parentId) {
+      copy.parentId = parentId
+    }
+    copied.push(copy)
+  }
+
+  document.elementGroups = [...(document.elementGroups ?? []), ...copied]
+  pruneElementGroups(document)
 }

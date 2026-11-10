@@ -305,7 +305,9 @@
     "useToolTitle": "使用工具：{toolName}",
     "eventsPluginDescription": "根据编辑器状态与动作派发全局事件（selection:changed / element:* / history:* 等）",
     "commandsPluginDescription": "注册全部内置命令（file.* / edit.* / view.* / page.* / data.* / export.* / element.* / tool.use.*）",
-    "applyTemplateTitle": "应用模板…"
+    "applyTemplateTitle": "应用模板…",
+    "groupTitle": "编组",
+    "ungroupTitle": "取消编组"
   },
   "commandRegistry": {
     "unregisteredCommand": "[command] 未注册的命令: {commandId}",
@@ -865,7 +867,13 @@
     "opacityLabel": "不透明度",
     "unboundCollection": "未绑定数组",
     "noElementsMessage": "当前页面没有元素",
-    "repeatGroupTitle": "循环区块「{groupName}」，绑定数组：{collection}"
+    "repeatGroupTitle": "循环区块「{groupName}」，绑定数组：{collection}",
+    "groupLabel": "图层组",
+    "groupDeleteLabel": "删除图层组及其内容",
+    "ungroupLabel": "取消编组",
+    "expandGroupLabel": "展开图层组",
+    "collapseGroupLabel": "折叠图层组",
+    "groupMemberCount": "{count} 项"
   },
   "transformFields": {
     "positionX": "X",

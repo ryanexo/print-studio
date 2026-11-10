@@ -15,6 +15,7 @@ import mitt from 'mitt'
 
 import type {
   DataSource,
+  ElementGroup,
   ElementNode,
   FollowBlock,
   Guide,
@@ -133,17 +134,24 @@ export type DesignerEventMap = {
   'drag:start': { tag: string }
 
   'editing:changed': { id: null | string }
+  'element-group:created': { group: ElementGroup }
+  'element-group:removed': { deleteElements: boolean; id: string }
+  'element-group:updated': {
+    id: string
+    patch: Partial<Omit<ElementGroup, 'id' | 'pageId'>>
+  }
   /* 元素 */
   'element:added': { node: ElementNode; pageId: string }
+
   'element:aligned': { mode: AlignMode }
   'element:distributed': { axis: 'h' | 'v' }
   'element:duplicated': { sourceIds: string[]; sourceNodes: ElementNode[] }
-
   'element:flags-changed': { id: string; locked: boolean; visible: boolean }
+
   'element:nudged': { deltaX: number; deltaY: number }
   'element:removed': { ids: string[]; nodes: ElementNode[] }
-  'element:renamed': { id: string; name: string }
 
+  'element:renamed': { id: string; name: string }
   'element:reordered': { nodeId?: string; pageId?: string }
   /** transient = 拖拽 / 输入等连续中间态（未入历史） */
   'element:updated': {
@@ -155,22 +163,21 @@ export type DesignerEventMap = {
   'elements:changed': EmptyEvent
   'follow-block:created': { block: FollowBlock }
   'follow-block:removed': { id: string }
-
   'follow-block:updated': { id: string; patch: Partial<FollowBlock> }
   /* 参考线 */
   'guide:added': { guide: Guide; pageId: string }
+
   'guide:cleared': { pageId?: string }
   'guide:moved': { guideId: string; pageId: string; position: number }
   'guide:removed': { guideId: string; pageId: string }
-
   'history:changed': { canRedo: boolean; canUndo: boolean }
   /* 历史 */
   'history:pushed': { canRedo: boolean; canUndo: boolean }
+
   'hover:changed': { id: null | string }
   'page:activated': { pageId: string }
   /* 页面 */
   'page:added': { pageId: string }
-
   'page:copied': { newPageId: string; sourcePageId: string }
   'page:removed': { pageId: string }
   'page:updated': {

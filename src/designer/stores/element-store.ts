@@ -1,6 +1,12 @@
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
+import type {
+  GroupMovePlacement,
+  GroupReorderMode,
+  GroupTreeKey,
+  GroupTreeNode,
+} from '@/core/element-group'
 import type { ElementRegistry } from '@/core/element-registry'
 import type { NodeGeometry, Point } from '@/core/geometry'
 import type { ElementLayoutPatch, ElementNode, PageNode } from '@/core/types'
@@ -14,6 +20,13 @@ import {
   findElementContainer,
   iterateElementContainers,
 } from '@/core/document-model'
+import {
+  applyGroupTree,
+  buildGroupTree,
+  moveTreeNodes,
+  pruneElementGroups,
+  reorderTreeUnits,
+} from '@/core/element-group'
 import { elementRegistry } from '@/core/element-registry'
 import {
   constrainElementSize,
@@ -347,6 +360,7 @@ export function createElementStore(deps: {
         page.elements = page.elements.filter((node) => !idSet.has(node.id))
       }
       prunePageExtensions(document.value)
+      pruneElementGroups(document.value)
       // 从循环区块中剔除被删元素，区块成员为空时一并移除
       if (document.value.repeatGroups?.length) {
         document.value.repeatGroups = document.value.repeatGroups
@@ -400,6 +414,9 @@ export function createElementStore(deps: {
           copyLayoutReferences(
             document.value,
             {
+              elementGroups: references.elementGroups.filter(
+                (group) => group.pageId === pageId,
+              ),
               followBlocks: references.followBlocks.filter(
                 (block) => block.pageId === pageId,
               ),
@@ -433,94 +450,117 @@ export function createElementStore(deps: {
       })
     }, 'nudge')
 
+    /** 在容器的分组树上执行变更并写回：元素顺序与元素组成员关系同步更新 */
+    function mutateGroupTree(
+      container: PageNode,
+      mutate: (tree: GroupTreeNode[]) => boolean,
+    ): boolean {
+      const tree = buildGroupTree(container, document.value.elementGroups ?? [])
+      if (!mutate(tree)) {
+        return false
+      }
+      applyGroupTree(document.value, container, tree)
+      return true
+    }
+
     const moveElementByDisplayIndex = action(
       (pageId: string, nodeId: string, targetDisplayIndex: number): void => {
         const page = getContainer(pageId)
-        if (!page) {
-          return
-        }
-        const fromElementsIndex = page.elements.findIndex(
-          (node) => node.id === nodeId,
-        )
-        if (fromElementsIndex < 0) {
+        if (!page || !page.elements.some((node) => node.id === nodeId)) {
           return
         }
         const display = [...page.elements].reverse()
-        const fromDisplay = display.findIndex((node) => node.id === nodeId)
-        const [node] = display.splice(fromDisplay, 1)
-        let insertAt = targetDisplayIndex
-        if (fromDisplay < insertAt) {
-          insertAt -= 1
+        const targetIndex = clamp(targetDisplayIndex, 0, display.length)
+        const above = targetIndex < display.length
+        const anchorNode = above
+          ? display[targetIndex]
+          : display[display.length - 1]
+        if (anchorNode.id !== nodeId) {
+          mutateGroupTree(page, (tree) => {
+            return moveTreeNodes(
+              tree,
+              [{ id: nodeId, kind: 'element' }],
+              { id: anchorNode.id, kind: 'element' },
+              above ? 'above' : 'below',
+            )
+          })
         }
-        display.splice(clamp(insertAt, 0, display.length), 0, node)
-        page.elements = display.reverse()
         pushHistory()
       },
       'moveByDisplayIndex',
     )
 
-    const reorderSelection = action((offset: number): void => {
-      const first = selectedNodes.value[0]
-      const found = first ? getNodeById(first.id) : null
-      if (!found) {
-        return
-      }
-      for (const node of [...selectedNodes.value].reverse()) {
+    const moveLayerNodes = action(
+      (
+        pageId: string,
+        movingKeys: GroupTreeKey[],
+        anchor: GroupTreeKey,
+        placement: GroupMovePlacement,
+      ): void => {
+        const page = getContainer(pageId)
+        if (!page) {
+          return
+        }
+        const moved = mutateGroupTree(page, (tree) => {
+          return moveTreeNodes(tree, movingKeys, anchor, placement)
+        })
+        if (moved) {
+          pushHistory()
+        }
+      },
+      'moveLayerNodes',
+    )
+
+    function reorderSelectedNodes(mode: GroupReorderMode): void {
+      const idsByContainer = new Map<string, string[]>()
+      for (const node of selectedNodes.value) {
         const location = getNodeById(node.id)
         if (!location) {
           continue
         }
-        const target = clamp(
-          location.index + offset,
-          0,
-          location.page.elements.length - 1,
-        )
-        moveElementToSilent(location.page.id, node.id, target)
+        const ids = idsByContainer.get(location.page.id) ?? []
+        ids.push(node.id)
+        idsByContainer.set(location.page.id, ids)
+      }
+      for (const [containerId, ids] of idsByContainer) {
+        const container = getContainer(containerId)
+        if (container) {
+          mutateGroupTree(container, (tree) => {
+            return reorderTreeUnits(tree, ids, mode)
+          })
+        }
       }
       pushHistory()
+    }
+
+    const reorderSelection = action((offset: number): void => {
+      reorderSelectedNodes({ offset })
     }, 'reorder')
 
     const sendSelectionTo = action((edge: 'back' | 'front'): void => {
-      const found = selectedNodes.value[0]
-        ? getNodeById(selectedNodes.value[0].id)
-        : null
-      if (!found) {
-        return
-      }
-      const ordered =
-        edge === 'front'
-          ? [...selectedNodes.value].reverse()
-          : [...selectedNodes.value]
-      for (const node of ordered) {
-        const location = getNodeById(node.id)
-        if (!location) {
-          continue
-        }
-        moveElementToSilent(
-          location.page.id,
-          node.id,
-          edge === 'front' ? location.page.elements.length - 1 : 0,
-        )
-      }
-      pushHistory()
+      reorderSelectedNodes({ edge })
     }, 'sendTo')
 
-    function moveElementToSilent(
-      pageId: string,
-      nodeId: string,
-      toIndex: number,
-    ): void {
-      const page = getContainer(pageId)
-      if (!page) {
-        return
-      }
-      const from = page.elements.findIndex((node) => node.id === nodeId)
-      if (from < 0) {
-        return
-      }
-      const [node] = page.elements.splice(from, 1)
-      page.elements.splice(clamp(toIndex, 0, page.elements.length), 0, node)
-    }
+    const setNodesFlag = action(
+      (ids: string[], flag: 'locked' | 'visible', value: boolean): void => {
+        const nodes = getMany(ids).filter((node) => node[flag] !== value)
+        if (nodes.length === 0) {
+          return
+        }
+        if (flag === 'visible') {
+          for (const node of nodes) {
+            assertRequiredElementMutation(document.value, node, {
+              visible: value,
+            })
+          }
+        }
+        for (const node of nodes) {
+          node[flag] = value
+        }
+        pushHistory()
+      },
+      'setFlag',
+    )
 
     const toggleNodeFlag = action(
       (id: string, flag: 'locked' | 'visible'): void => {
@@ -701,6 +741,7 @@ export function createElementStore(deps: {
       getByPage: computed(() => getByPage),
       getMany: computed(() => getMany),
       moveByDisplayIndex: moveElementByDisplayIndex,
+      moveLayerNodes,
       nudge: nudgeSelection,
       removeIds,
       removeSelected: removeSelection,
@@ -708,6 +749,7 @@ export function createElementStore(deps: {
       reorder: reorderSelection,
       sendTo: sendSelectionTo,
       setDraft,
+      setFlag: setNodesFlag,
       toggleFlag: toggleNodeFlag,
       update: updateNode,
       updateDraft,

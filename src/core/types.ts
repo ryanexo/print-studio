@@ -48,6 +48,23 @@ export interface ElementNode {
   y: number
 }
 
+/**
+ * 元素组（图层组）：容器内一组在叠放顺序上连续的元素，可嵌套。
+ *
+ * 只表达成员关系，不改变元素的扁平存储与渲染——解析器、分页、循环区块等
+ * 继续只看 elements 数组。成员连续性与嵌套一致性由 core/element-group.ts 维护。
+ */
+export interface ElementGroup {
+  /** 全部后代元素 id（含嵌套子组的元素），在所属容器 elements 中连续排列 */
+  elementIds: ElementId[]
+  id: string
+  name: string
+  /** 所属元素容器（页面 / 页面模板容器）id */
+  pageId: string
+  /** 父组 id；缺省 = 位于容器顶层 */
+  parentId?: string
+}
+
 export interface ElementLayoutPatch {
   id: ElementId
   patch: Partial<ElementNode>
@@ -111,6 +128,8 @@ export interface PageTemplate {
 export interface PrintDocument {
   /** 模板级数据源：定义数据从哪里来、结构是什么（渲染时由 input 注入真实数据） */
   dataSources?: DataSource[]
+  /** 元素组（图层组）：成员关系层，不参与渲染输出 */
+  elementGroups?: ElementGroup[]
   followBlocks?: FollowBlock[]
   name: string
   pages: PageNode[]

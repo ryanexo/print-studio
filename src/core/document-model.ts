@@ -21,6 +21,7 @@ import type {
 } from './types'
 
 import { normalizeDataSources } from './data-source'
+import { deserializeElementGroups, pruneElementGroups } from './element-group'
 import { elementRegistry } from './element-registry'
 import { constrainElementSize } from './element-transform'
 import { describeError, DesignerException } from './errors'
@@ -752,6 +753,7 @@ export function deserializeDocument(
         ? (source.dataSources as DataSource[])
         : [],
     ),
+    elementGroups: deserializeElementGroups(source.elementGroups),
     followBlocks: deserializeFollowBlocks(source.followBlocks),
     name:
       typeof source.name === 'string' && source.name
@@ -770,6 +772,7 @@ export function deserializeDocument(
   }
   pruneFollowBlocks(document)
   prunePageExtensions(document, elements)
+  pruneElementGroups(document)
   return { document, skippedTypes }
 }
 
