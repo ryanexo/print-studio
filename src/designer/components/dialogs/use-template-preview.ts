@@ -1,4 +1,4 @@
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import type { PrintDocument } from '@/core/types'
 import type { EditorContext } from '@/designer/context/editor-context'
@@ -121,14 +121,21 @@ export function useTemplatePreview(ctx: EditorContext) {
   })
 
   return {
+    currentPage: viewport.currentPage,
+    fitMode: viewport.fitMode,
     frameRef,
     loadedDocument,
     loading: renderer.loading,
+    pageCount: computed(() => viewport.pages.value.length),
     ready: viewport.ready,
     renderError: renderer.renderError,
     reset,
     retry,
     select,
     selectedEntry,
+    selectPage: viewport.selectPage,
+    setFitMode: viewport.setFitMode,
+    setZoom: viewport.setZoom,
+    zoom: viewport.zoom,
   }
 }

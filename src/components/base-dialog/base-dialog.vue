@@ -258,7 +258,7 @@ onBeforeUnmount(restoreFocus)
     :footer="footer"
     :prevent-scroll-through="true"
     :show-overlay="true"
-    :show-in-attached-element="false"
+    :show-in-attached-element="!!popupContainer"
     :attach="popupContainer ?? 'body'"
     mode="modal"
     placement="center"
@@ -309,15 +309,22 @@ onBeforeUnmount(restoreFocus)
   --td-mask-active: rgb(0 0 0 / 60%);
 }
 
+.base-dialog-host .t-dialog__mask {
+  min-width: var(--popup-mask-min-width, 0px);
+  min-height: var(--popup-mask-min-height, 0px);
+}
+
 .base-dialog-host .t-dialog__position {
+  height: 100%;
+  min-height: 0;
   padding: 16px;
 }
 
 .base-dialog-host .base-dialog {
   display: flex;
   flex-direction: column;
-  max-width: calc(100vw - 32px);
-  max-height: calc(100dvh - 32px);
+  max-width: 100%;
+  max-height: 100%;
   padding: 0;
   overflow: hidden;
   border-radius: var(--td-radius-default);

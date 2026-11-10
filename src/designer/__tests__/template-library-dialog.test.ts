@@ -122,6 +122,35 @@ describe('template library dialog', () => {
     expect(hasCard(wrapper, '欢迎模板（横向 A4）')).toBe(true)
   })
 
+  it('searches categories and clears a selection hidden by filtering', async () => {
+    const wrapper = await mountDialog()
+    await clickCard(wrapper, '欢迎模板（横向 A4）')
+    expect(wrapper.find('#apply').attributes('disabled')).toBeUndefined()
+
+    await wrapper.find('input').setValue('基础')
+    await flushPromises()
+    expect(hasCard(wrapper, '欢迎模板（横向 A4）')).toBe(true)
+    expect(wrapper.text()).toContain('找到 1 个模板')
+
+    await wrapper.find('input').setValue('不存在')
+    await flushPromises()
+    expect(wrapper.find('#apply').attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('找到 0 个模板')
+    expect(wrapper.text()).toContain('选择模板查看预览')
+  })
+
+  it('filters by category and switches between card and list views', async () => {
+    const wrapper = await mountDialog()
+    await clickButton(wrapper, '基础1')
+    expect(hasCard(wrapper, '欢迎模板（横向 A4）')).toBe(true)
+    expect(wrapper.text()).toContain('找到 1 个模板')
+
+    await clickButton(wrapper, '列表')
+    expect(wrapper.find('.template-library__cards--list').exists()).toBe(true)
+    await clickButton(wrapper, '卡片')
+    expect(wrapper.find('.template-library__cards--list').exists()).toBe(false)
+  })
+
   it('shows a retryable failure block for broken providers without hiding others', async () => {
     const disposeProvider = ctx.templateLibrary.register({
       id: 'broken',

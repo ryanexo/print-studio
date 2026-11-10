@@ -226,6 +226,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .print-studio {
+  --popup-mask-min-width: var(--designer-min-width, 0px);
+  --popup-mask-min-height: var(--designer-min-height, 0px);
+
   position: relative;
   isolation: isolate;
   height: 100%;
