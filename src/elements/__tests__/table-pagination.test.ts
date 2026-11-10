@@ -177,6 +177,14 @@ describe('table pagination and headers', () => {
     const page = createPage(100, 80)
     page.templateId = template.id
     page.elements = [createElement('table', { props: { ...props }, y: 30 })]
+    template.page.elements = [
+      createElement('text', { props: { text: 'Header' } }),
+    ]
+    template.evenPage.elements = [
+      createElement('text', { props: { text: 'Even header' } }),
+    ]
+    const title = createElement('text', { props: { text: 'Title' } })
+    page.elements.unshift(title)
     const document = {
       name: 'Test',
       pages: [page],
@@ -186,16 +194,34 @@ describe('table pagination and headers', () => {
     const original = JSON.stringify(document)
     const expanded = expandDocument(document, {}).document
     expect(expanded.pages.length).toBeGreaterThan(2)
-    expect(expanded.pages[0].elements[0].y).toBe(30)
+    expect(
+      expanded.pages[0].elements.find((node) => node.type === 'table')?.y,
+    ).toBe(30)
+    expect(
+      expanded.pages
+        .flatMap((output) => output.elements)
+        .filter((node) => node.id === title.id),
+    ).toHaveLength(1)
+    for (const [index, output] of expanded.pages.entries()) {
+      expect(output.elements[0].props.text).toBe(
+        index % 2 === 0 ? 'Header' : 'Even header',
+      )
+    }
     for (const output of expanded.pages.slice(1)) {
       expect(output.margins).toEqual(margins)
-      expect(output.elements[0].y).toBe(20)
-      expect(
-        output.elements[0].y + output.elements[0].height,
-      ).toBeLessThanOrEqual(68.001)
+      const fragment = output.elements.find((node) => node.type === 'table')
+      if (!fragment) {
+        throw new Error('Missing table fragment')
+      }
+      expect(fragment.y).toBe(20)
+      expect(fragment.y + fragment.height).toBeLessThanOrEqual(68.001)
     }
     expect(
-      expanded.pages.flatMap((output) => output.elements[0].props.rows),
+      expanded.pages.flatMap((output) =>
+        output.elements
+          .filter((node) => node.type === 'table')
+          .flatMap((node) => node.props.rows),
+      ),
     ).toEqual(props.rows)
     expect(JSON.stringify(document)).toBe(original)
   })

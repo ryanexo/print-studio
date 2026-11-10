@@ -4,8 +4,7 @@
  * 这是"数据上下文"层与"渲染引擎"层的边界：
  *  - 解析全部数据绑定（内嵌 {{ }} 表达式、表格行绑定）
  *  - 展开循环区块（RepeatGroup）：每个数组元素生成一份副本，按方向平铺，
- *    超出页高自动分页——仅声明"每页显示"的静态元素（页眉 / 页脚等）在每个输出页上重复，
- *    其余静态元素只出现在所属页面；流式内容自动避让每页元素
+ *    超出页高自动分页；静态元素只出现在所属页面，跨页公共内容由页面模板提供
  *
  * 输出仍是合法的 PrintDocument，因此现有 HTML / PDF 解析器无需感知数据绑定。
  */
@@ -33,7 +32,6 @@ import { elementRegistry, resolveElementRegistry } from './element-registry'
 import { expandFlowPage } from './flow-expand'
 import { validateFollowBlocks } from './follow-block'
 import { unionRects } from './geometry'
-import { createAvoidingPageResolver } from './page-avoidance'
 import { getPageContentRect } from './page-layout'
 import { expandRepeatGroup } from './repeat-expand'
 
@@ -123,32 +121,13 @@ function expandPage(
     .filter((node) => !memberIds.has(node.id))
     .map((node) => resolveElementNode(node, context, warnings))
   const registry = resolveElementRegistry(context)
-  const everyPageElements = staticElements.filter((node) => {
-    return node.repeatOnEveryPage === true && !registry.get(node.type)?.paginate
-  })
 
   const drafts: PageDraft[] = [{ elements: [...staticElements] }]
   const cursor = { bottomY: 0, draftIndex: 0 }
   for (const group of pageGroups) {
-    expandGroup(
-      drafts,
-      group,
-      page,
-      everyPageElements,
-      context,
-      warnings,
-      cursor,
-      getPage,
-    )
+    expandGroup(drafts, group, page, context, warnings, cursor, getPage)
   }
-  paginateStaticElements(
-    drafts,
-    staticElements,
-    everyPageElements,
-    getPage,
-    warnings,
-    registry,
-  )
+  paginateStaticElements(drafts, staticElements, getPage, warnings, registry)
 
   return drafts.map((draft, index) => {
     return {
@@ -166,7 +145,6 @@ function expandPage(
 function paginateStaticElements(
   drafts: PageDraft[],
   staticElements: ElementNode[],
-  everyPageElements: ElementNode[],
   getPage: (draftIndex: number) => PageLayout,
   warnings: WarningCollector,
   elements: ElementRegistry,
@@ -178,20 +156,13 @@ function paginateStaticElements(
       continue
     }
     const continuationStart = drafts.length + continuationChunks.length
-    const getAvoidingPage = createAvoidingPageResolver(
-      getPage,
-      everyPageElements,
-      { width: node.width, x: node.x, y: node.y },
-    )
     const getChunkPage = (chunkIndex: number): PageLayout => {
-      return getAvoidingPage(
-        chunkIndex === 0 ? 0 : continuationStart + chunkIndex - 1,
-      )
+      return getPage(chunkIndex === 0 ? 0 : continuationStart + chunkIndex - 1)
     }
     const context: ElementPaginateContext = {
       getPage: getChunkPage,
       node,
-      page: getAvoidingPage(0),
+      page: getPage(0),
       props: node.props,
       warnings,
     }
@@ -217,12 +188,8 @@ function paginateStaticElements(
     })
   }
 
-  // 每个延续页 = 每页重复元素 + 对应延续块；其余静态元素只留在所属页面
   const continuationDrafts: PageDraft[] = continuationChunks.map((chunk) => {
-    const repeated = everyPageElements.map((node) => {
-      return { ...node }
-    })
-    return { elements: [...repeated, chunk] }
+    return { elements: [chunk] }
   })
 
   // 表格延续页排在循环区块展开页之后（两者共存属少见场景，顺序从简）
@@ -232,7 +199,7 @@ function paginateStaticElements(
 /**
  * 在输出草稿序列上展开一个循环区块。
  * 区块成员以设计时元素为原型（copy #0 保持原位），副本按方向平铺，
- * 当前页放不下时追加新草稿页（每页重复元素随之复制，实现"每页都有表头"，区块自动避让它们）。
+ * 当前页放不下时追加新草稿页，仅包含循环区块的展开内容。
  * cursor 记录前序区块铺到的位置（draftIndex + 该页已占用底部 Y），
  * 同页多个区块依序向下续排。
  */
@@ -240,7 +207,6 @@ function expandGroup(
   drafts: PageDraft[],
   group: RepeatGroup,
   page: PageNode,
-  everyPageElements: ElementNode[],
   context: ReturnType<typeof createDataContext>,
   warnings: WarningCollector,
   cursor: RepeatLayoutCursor,
@@ -264,7 +230,7 @@ function expandGroup(
       ...cursor,
       draftIndex: Math.min(cursor.draftIndex, drafts.length - 1),
     },
-    getPage: createAvoidingPageResolver(getPage, everyPageElements, measured),
+    getPage,
     group,
     prototypes,
     warnings,
@@ -272,11 +238,7 @@ function expandGroup(
 
   for (const placement of placements) {
     if (!drafts[placement.draftIndex]) {
-      drafts.push({
-        elements: everyPageElements.map((node) => {
-          return { ...node }
-        }),
-      })
+      drafts.push({ elements: [] })
     }
 
     drafts[placement.draftIndex].elements.push(...placement.elements)

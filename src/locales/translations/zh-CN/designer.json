@@ -874,8 +874,6 @@
     "heightLabel": "高",
     "rotationLabel": "旋转",
     "opacityLabel": "不透明度",
-    "repeatOnEveryPageLabel": "每页显示",
-    "repeatOnEveryPageHelp": "表格、循环区块或跟随布局导致分页时，该元素在每个输出页重复显示，流式内容会自动避让；关闭则只出现在所属页面",
     "lengthLabel": "长度"
   },
   "canvasStage": {

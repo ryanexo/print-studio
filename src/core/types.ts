@@ -37,11 +37,6 @@ export interface ElementNode {
   points?: Point[]
   /** 类型专属属性，由元素定义（ElementDefinition）解释 */
   props: Record<string, unknown>
-  /**
-   * 文档因自动流式布局（表格分页 / 循环区块 / 跟随）展开为多页时，
-   * 是否在每个输出页重复显示；默认 false（只出现在所属页面）。可分页元素忽略该标记
-   */
-  repeatOnEveryPage?: boolean
   /** 旋转角度，绕元素中心，顺时针为正；点驱动元素恒为 0 */
   rotation: number
   /** 元素类型，对应元素注册中心中的 definition.type */
@@ -170,7 +165,7 @@ export interface DataSource {
 /**
  * 循环区块：一组扁平页面元素 + 绑定的数组路径。
  * 渲染时每个数组元素生成一份副本（copy #0 保持原位），按方向平铺，
- * 超出页高自动分页——静态元素（标题 / 表头等非成员）在每个输出页上重复。
+ * 超出页高自动分页；非成员元素只保留在所属页面，跨页公共内容由页面模板提供。
  */
 export interface RepeatGroup {
   /** 绑定的数组路径，如 'items' */

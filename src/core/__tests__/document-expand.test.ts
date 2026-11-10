@@ -46,7 +46,6 @@ function createNodes(): ElementNode[] {
     createElement('text', {
       height: 5,
       props: { text: '{{ title }}' },
-      repeatOnEveryPage: true,
       y: 0,
     }),
     createElement('text', {
@@ -67,9 +66,11 @@ describe('document expansion', () => {
       items: [{ name: 'A' }, { name: 'B' }],
       title: 'Header',
     })
-    expect(result.document.pages.map((page) => page.elements[1].y)).toEqual([
-      10, 10,
-    ])
+    expect(
+      result.document.pages.map(
+        (page) => page.elements.find((node) => node.props.text !== 'Header')?.y,
+      ),
+    ).toEqual([10, 10])
   })
 
   it.each(['fixed', 'flow'] as const)(
@@ -85,16 +86,18 @@ describe('document expansion', () => {
       expect(result.document.pages).toHaveLength(
         positionMode === 'flow' ? 2 : 3,
       )
-      expect(result.document.pages.map((page) => page.elements[1].y)).toEqual(
-        positionMode === 'flow' ? [10, 5] : [10, 10, 10],
-      )
+      expect(
+        result.document.pages.map(
+          (page) =>
+            page.elements.find((node) => node.props.text !== 'Header')?.y,
+        ),
+      ).toEqual(positionMode === 'flow' ? [10, 5] : [10, 10, 10])
       for (const page of result.document.pages) {
         expect(page.margins).toEqual(template.pages[0].margins)
         expect(page.margins).not.toBe(template.pages[0].margins)
-        expect(
-          page.elements[1].y + page.elements[1].height,
-        ).toBeLessThanOrEqual(50)
-        expect(page.elements[0].y).toBe(0)
+        for (const node of page.elements) {
+          expect(node.y + node.height).toBeLessThanOrEqual(50)
+        }
       }
       expect(JSON.stringify(template)).toBe(original)
     },
@@ -125,7 +128,7 @@ describe('document expansion', () => {
       title: 'Header',
     })
     expect(result.document.pages[0].elements).toHaveLength(1)
-    expect(result.document.pages[1].elements[1].y).toBe(5)
+    expect(result.document.pages[1].elements[0].y).toBe(5)
   })
 
   it('renders oversized repeat items by overflowing instead of throwing', () => {
@@ -143,7 +146,7 @@ describe('document expansion', () => {
     expect(() => expandDocument(template, { items: [] })).not.toThrow()
   })
 
-  it('paginates vertical copies, repeats static content and preserves the template', () => {
+  it('paginates vertical copies without repeating static content or mutating the template', () => {
     const template = createTemplate(createNodes(), [{}])
     const original = JSON.stringify(template)
     const result = expandDocument(template, {
@@ -163,10 +166,7 @@ describe('document expansion', () => {
         ['A:0', 10],
         ['B:1', 32],
       ],
-      [
-        ['Header', 0],
-        ['C:2', 10],
-      ],
+      [['C:2', 10]],
     ])
     expect(result.document.pages[0].id).toBe(template.pages[0].id)
     expect(result.document.pages[1].id).not.toBe(template.pages[0].id)
@@ -178,7 +178,6 @@ describe('document expansion', () => {
 
   it('keeps ordinary static elements on their own page only', () => {
     const nodes = createNodes()
-    delete nodes[0].repeatOnEveryPage
     const template = createTemplate(nodes, [{}])
     const result = expandDocument(template, {
       items: [{ name: 'A' }, { name: 'B' }, { name: 'C' }],
@@ -192,7 +191,7 @@ describe('document expansion', () => {
     ).toEqual([['Header', 'A:0', 'B:1'], ['C:2']])
   })
 
-  it('makes flowing continuations avoid every-page elements', () => {
+  it('uses configured margins without inferring them from static elements', () => {
     const nodes = createNodes()
     nodes[0].height = 8
     const template = createTemplate(nodes, [{ positionMode: 'flow' }])
@@ -202,11 +201,8 @@ describe('document expansion', () => {
     })
     const continuation = result.document.pages[1].elements
 
-    expect(continuation.map((node) => node.props.text)).toEqual([
-      'Header',
-      'C:2',
-    ])
-    expect(continuation[1].y).toBeGreaterThanOrEqual(8)
+    expect(continuation.map((node) => node.props.text)).toEqual(['C:2'])
+    expect(continuation[0].y).toBe(0)
   })
 
   it('limits grid columns by page width and paginates complete rows', () => {
@@ -222,7 +218,9 @@ describe('document expansion', () => {
     expect(result.warnings[0]).toContain('2')
     expect(
       result.document.pages.map((page) =>
-        page.elements.slice(1).map((node) => [node.x, node.y]),
+        page.elements
+          .filter((node) => node.props.text !== 'Header')
+          .map((node) => [node.x, node.y]),
       ),
     ).toEqual([
       [

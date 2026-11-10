@@ -154,7 +154,7 @@ export interface ElementDefinition {
   order: number
   /**
    * 打印跨页能力：文档展开阶段按可用页高把元素切成多块，块 0 留在原页，
-   * 其余块生成延续页（静态元素随每页复制）。返回 null 表示不分页。
+   * 其余块生成延续页，跨页公共内容由页面模板提供。返回 null 表示不分页。
    */
   paginate?: (ctx: ElementPaginateContext) => ElementPaginateChunk[] | null
   /** 点驱动能力（见 PointBasedCapability）：未声明时元素为定界框几何 */

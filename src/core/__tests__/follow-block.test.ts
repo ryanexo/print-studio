@@ -124,6 +124,44 @@ describe('follow blocks', () => {
     ])
   })
 
+  it('keeps page content once and materializes template content on every flow page', () => {
+    const { document, item, page } = fixture()
+    const master = createTemplate('Header', {
+      height: 100,
+      margins: page.margins,
+      width: 100,
+    })
+    master.page.elements = [
+      createElement('text', {
+        height: 5,
+        props: { text: '{{ $document.pageNumber }}/{{ $document.pageCount }}' },
+      }),
+    ]
+    const title = createElement('text', { props: { text: 'Title' } })
+    page.elements.unshift(title)
+    page.templateId = master.id
+    document.templates = [master]
+    const original = JSON.stringify(document)
+    const output = expandDocument(document, {
+      items: [{}, {}, {}, {}, {}],
+    }).document
+
+    expect(output.pages).toHaveLength(2)
+    expect(output.pages.map((entry) => entry.elements[0].props.text)).toEqual([
+      '1/2',
+      '2/2',
+    ])
+    expect(
+      output.pages
+        .flatMap((entry) => entry.elements)
+        .filter((node) => node.id === title.id),
+    ).toHaveLength(1)
+    expect(
+      output.pages[1].elements.find((node) => node.id === item.id)?.y,
+    ).toBe(5)
+    expect(JSON.stringify(document)).toBe(original)
+  })
+
   it('uses an empty repeat group logical start', () => {
     const { document } = fixture()
     const output = expandDocument(document, { items: [] }).document

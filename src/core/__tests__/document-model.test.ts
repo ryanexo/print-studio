@@ -88,6 +88,34 @@ describe('document deserialization', () => {
     expect(raw).toEqual(original)
   })
 
+  it('drops the removed repetition flag from page and template elements on import', () => {
+    const legacyNode = { repeatOnEveryPage: true, type: 'text' }
+    const raw = {
+      pages: [{ elements: [legacyNode] }],
+      templates: [
+        {
+          evenPage: { elements: [legacyNode] },
+          facingPages: true,
+          id: 'legacy',
+          page: { elements: [legacyNode] },
+        },
+      ],
+    }
+    const { document } = deserializeDocument(raw)
+    const template = document.templates?.find((entry) => entry.id === 'legacy')
+
+    expect(template).toBeDefined()
+    for (const page of [
+      document.pages[0],
+      template?.page,
+      template?.evenPage,
+    ]) {
+      expect(page?.elements).toHaveLength(1)
+      expect(page?.elements[0]).not.toHaveProperty('repeatOnEveryPage')
+    }
+    expect(legacyNode.repeatOnEveryPage).toBe(true)
+  })
+
   it('normalizes explicit points and migrates legacy point-based elements', () => {
     const result = deserializeDocument({
       pages: [

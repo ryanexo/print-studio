@@ -75,25 +75,6 @@ const opacityField = transformField(
     step: 0.05,
   },
 )
-/** 流式布局分页时是否每页重复显示：节点级开关，可分页元素自身按块分页，不提供 */
-const repeatOnEveryPageField: InspectorField = {
-  get help() {
-    return trans('designer.transformFields.repeatOnEveryPageHelp')
-  },
-  key: 'repeatOnEveryPage',
-  get label() {
-    return trans('designer.transformFields.repeatOnEveryPageLabel')
-  },
-  type: 'boolean',
-  value: {
-    get(node) {
-      return node.repeatOnEveryPage === true
-    },
-    set(_node, value) {
-      return { repeatOnEveryPage: value === true ? true : undefined }
-    },
-  },
-}
 const lengthField = transformField(
   'width',
   'designer.transformFields.lengthLabel',
@@ -108,17 +89,6 @@ const lengthField = transformField(
 
 /** 单选元素的变换字段列表：按几何形态选择常规（宽 / 高 / 旋转）或点驱动（长度 / 旋转） */
 export function transformFieldsFor(
-  definition: ElementDefinition | undefined,
-): InspectorField[] {
-  const fields = resolveBaseTransformFields(definition)
-  if (definition?.paginate) {
-    return fields
-  }
-
-  return [...fields, repeatOnEveryPageField]
-}
-
-function resolveBaseTransformFields(
   definition: ElementDefinition | undefined,
 ): InspectorField[] {
   if (definition?.transformFields) {
