@@ -22,13 +22,19 @@ export function computeFollowLayout(
 export function computeFollowGapUpdates(
   document: PrintDocument,
   movedElementIds: readonly string[],
+  reshapedElementIds: readonly string[] = [],
 ): { gap: number; id: string }[] {
-  return resolveFollowLayout(document, new Set(movedElementIds)).gaps
+  return resolveFollowLayout(
+    document,
+    new Set(movedElementIds),
+    new Set(reshapedElementIds),
+  ).gaps
 }
 
 function resolveFollowLayout(
   document: PrintDocument,
   movedElementIds = new Set<string>(),
+  reshapedElementIds = new Set<string>(),
 ): { gaps: { gap: number; id: string }[]; patches: ElementLayoutPatch[] } {
   const gaps: { gap: number; id: string }[] = []
   const patches: ElementLayoutPatch[] = []
@@ -83,12 +89,17 @@ function resolveFollowLayout(
         return
       }
 
-      let gap = block.gap
-      if (block.elementIds.some((id) => movedElementIds.has(id))) {
-        gap = Math.max(0, bounds.y - targetBounds.y - targetBounds.height)
-        if (gap !== block.gap) {
-          gaps.push({ gap, id: block.id })
-        }
+      // 成员被移动或改变形状时，间距按实际几何重新度量，其余成员保持原位。
+      // 不对结果做任何基于历史间距的钳制，否则布局结果会依赖拖拽路径，
+      // 产生位置漂移（如旋转后的成员 AABB 越过目标底边再返回）。
+      const gap = block.elementIds.some(
+        (id) => reshapedElementIds.has(id) || movedElementIds.has(id),
+      )
+        ? bounds.y - targetBounds.y - targetBounds.height
+        : block.gap
+
+      if (gap !== block.gap) {
+        gaps.push({ gap, id: block.id })
       }
 
       const offsetY = targetBounds.y + targetBounds.height + gap - bounds.y

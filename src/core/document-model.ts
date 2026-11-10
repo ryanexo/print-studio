@@ -794,7 +794,7 @@ function deserializeFollowBlocks(raw: unknown): FollowBlock[] {
       elementIds: [
         ...new Set(block.elementIds.filter((id) => typeof id === 'string')),
       ],
-      gap: Math.max(0, toFinite(block.gap, 2)),
+      gap: toFinite(block.gap, 2),
       id: block.id,
       name: typeof block.name === 'string' ? block.name : '',
       pageId: block.pageId,

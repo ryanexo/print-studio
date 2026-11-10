@@ -86,10 +86,14 @@ export function createFollowBlockStore(deps: {
       return undefined
     }
 
-    function syncGaps(movedElementIds: readonly string[]): void {
+    function syncGaps(
+      movedElementIds: readonly string[],
+      reshapedElementIds: readonly string[] = [],
+    ): void {
       for (const { gap, id } of computeFollowGapUpdates(
         deps.document.data,
         movedElementIds,
+        reshapedElementIds,
       )) {
         const block = find.value(id)
         if (block) {

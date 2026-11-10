@@ -24,6 +24,12 @@ let target: HTMLElement
 let origin: { x: number; y: number }
 
 beforeEach(() => {
+  // 拖拽移动在生产中按帧合并；测试按同步派发断言，这里让帧回调立即执行
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    callback(0)
+    return 0
+  })
+  vi.stubGlobal('cancelAnimationFrame', () => {})
   localStorage.clear()
   pinia = createPinia()
   setActivePinia(pinia)
@@ -46,6 +52,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   dispatchPointer('pointerup', 0, 0)
   getStageService(store).registerStageElements(null, null)
   disposePinia(pinia)

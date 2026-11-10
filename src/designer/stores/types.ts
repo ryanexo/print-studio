@@ -25,6 +25,7 @@ export interface UiRestoreState {
 export type LayoutRule = (
   document: PrintDocument,
   movedElementIds: readonly string[],
+  reshapedElementIds: readonly string[],
 ) => ElementLayoutPatch[]
 
 export const PAGE_GAP_MM = 15
