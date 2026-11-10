@@ -1444,16 +1444,10 @@
     "datePatternTime": "时间 · 14:30:00"
   },
   "continuationLayout": {
-    "missingLayout": "尚未创建清单布局。",
-    "boundTarget": "明细来源：当前表格",
-    "defaultName": "明细清单",
-    "selectLayout": "选择清单页面模板",
-    "selectTarget": "选择明细表格",
-    "layoutLabel": "页面模板",
-    "targetLabel": "明细表格",
-    "create": "新建 A4 布局",
-    "edit": "编辑布局",
-    "help": "清单固定绑定当前表格，明细表格不可删除或隐藏。通过编辑布局调整纸张和内容。",
-    "paperSize": "{width} × {height} mm"
+    "missingLayout": "附页布局不存在，请关闭后重新启用明细附页。",
+    "defaultName": "明细附页",
+    "edit": "编辑",
+    "triggerHint": "当明细行数超过上限时，原页面显示提示，并生成明细附页；未超过时保持原表格。",
+    "layoutHint": "附页自动使用当前表格的数据和样式。可编辑纸张、表格位置和尺寸，并添加其他元素。"
   }
 }
