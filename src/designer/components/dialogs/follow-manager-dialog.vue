@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import type { FollowBlock } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
+import { resolveLayoutTarget } from '@/core/follow-block'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -13,7 +14,6 @@ const ctx = useEditorContext()
 const store = ctx.store()
 const search = ref('')
 const pageId = ref('')
-const pendingRemovalId = ref<null | string>(null)
 const pageOptions = computed(() => {
   return [
     { label: trans('designer.repeatManager.allPagesLabel'), value: '' },
@@ -37,10 +37,6 @@ const blocks = computed(() => {
       )
     })
 })
-const pendingRemoval = computed(() => {
-  return store.followBlock.find(pendingRemovalId.value ?? '')
-})
-
 function memberNames(block: FollowBlock): string {
   return store.element
     .getMany(block.elementIds)
@@ -50,26 +46,31 @@ function memberNames(block: FollowBlock): string {
 
 function resolveTarget(block: FollowBlock) {
   const target = block.target
+  const resolvedTarget = resolveLayoutTarget(
+    store.document.data,
+    block.pageId,
+    target,
+  )
   const resolvers = {
     element: () => {
       return {
         icon: 'select',
         kind: trans('designer.followManager.elementTarget'),
-        name: store.element.get(target.id)?.name,
+        name: resolvedTarget?.name,
       }
     },
     followBlock: () => {
       return {
         icon: 'link',
         kind: trans('designer.followBlock.defaultName'),
-        name: store.followBlock.find(target.id)?.name,
+        name: resolvedTarget?.name,
       }
     },
     repeatGroup: () => {
       return {
         icon: 'loop',
         kind: trans('designer.followBlock.repeatTarget'),
-        name: store.repeatGroup.find(target.id)?.name,
+        name: resolvedTarget?.name,
       }
     },
   }
@@ -80,21 +81,23 @@ function resolveTarget(block: FollowBlock) {
   }
 }
 
-function execute(id: string, ...args: unknown[]): void {
-  void ctx.commands.dispatch(id, ...args)
+function locateTarget(block: FollowBlock): void {
+  const target = resolveLayoutTarget(
+    store.document.data,
+    block.pageId,
+    block.target,
+  )
+  const ids = target?.elementIds ?? []
+  execute('data.locateFollowElements', block.pageId, ids)
 }
 
-async function removeBlock(): Promise<void> {
-  if (pendingRemoval.value) {
-    await ctx.commands.execute('data.removeFollow', pendingRemoval.value.id)
-  }
-  pendingRemovalId.value = null
+function execute(id: string, ...args: unknown[]): void {
+  void ctx.commands.dispatch(id, ...args)
 }
 
 watch(
   () => store.ui.activeDialog.name,
   (name, previousName) => {
-    pendingRemovalId.value = null
     if (name === 'follow-manager' && previousName !== 'follow') {
       search.value = ''
       pageId.value = ''
@@ -199,12 +202,14 @@ watch(
                           {{ block.targetDisplay.kind }}
                         </span>
                       </div>
-                      <div
-                        class="truncate text-ink"
+                      <button
+                        type="button"
+                        class="block truncate text-left text-accent hover:underline"
                         :title="block.targetDisplay.name"
+                        @click="locateTarget(block)"
                       >
                         {{ block.targetDisplay.name }}
-                      </div>
+                      </button>
                     </div>
                   </div>
                   <icon
@@ -223,7 +228,27 @@ watch(
                         class="break-words font-medium text-ink"
                         :title="memberNames(block)"
                       >
-                        {{ memberNames(block) }}
+                        <template
+                          v-for="(node, index) in store.element.getMany(
+                            block.elementIds,
+                          )"
+                          :key="node.id"
+                        >
+                          <span v-if="index">、</span>
+                          <button
+                            type="button"
+                            class="text-accent hover:underline"
+                            @click="
+                              execute(
+                                'data.locateFollowElements',
+                                block.pageId,
+                                [node.id],
+                              )
+                            "
+                          >
+                            {{ node.name }}
+                          </button>
+                        </template>
                       </div>
                       <div
                         class="mt-0.5 truncate text-[10px] text-ink-dim"
@@ -272,18 +297,6 @@ watch(
                       <icon name="sliders" class="h-4 w-4" />
                     </template>
                   </t-button>
-                  <t-button
-                    shape="square"
-                    theme="danger"
-                    variant="text"
-                    :title="trans('designer.followBlock.removeTitle')"
-                    :aria-label="trans('designer.followBlock.removeTitle')"
-                    @click="pendingRemovalId = block.id"
-                  >
-                    <template #icon>
-                      <icon name="unlink" class="h-4 w-4" />
-                    </template>
-                  </t-button>
                 </div>
               </td>
             </tr>
@@ -310,35 +323,13 @@ watch(
           trans('designer.followManager.countLabel', { count: blocks.length })
         }}
       </span>
-      <t-button
-        :disabled="!ctx.commands.get('data.createFollow')?.enabled?.(ctx)"
-        @click="execute('data.createFollow', 'follow-manager')"
-      >
+      <t-button @click="execute('data.createFollow', 'follow-manager')">
         {{ trans('designer.followBlock.createTitle') }}
       </t-button>
       <t-button variant="outline" @click="store.ui.closeDialog()">
         {{ trans('designer.repeatManager.closeButton') }}
       </t-button>
     </template>
-  </base-dialog>
-  <base-dialog
-    v-if="pendingRemoval"
-    :visible="true"
-    :title="trans('designer.followBlock.removeTitle')"
-    :width="420"
-    :confirm-btn="{
-      content: trans('designer.followBlock.removeTitle'),
-      theme: 'danger',
-    }"
-    @confirm="removeBlock"
-    @cancel="pendingRemovalId = null"
-    @close="pendingRemovalId = null"
-  >
-    {{
-      trans('designer.followManager.removeMessage', {
-        name: pendingRemoval.name,
-      })
-    }}
   </base-dialog>
 </template>
 

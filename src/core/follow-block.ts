@@ -8,6 +8,28 @@ export function layoutTargetKey(target: LayoutTarget): string {
   return `${target.kind}:${target.id}`
 }
 
+export function resolveLayoutTarget(
+  document: PrintDocument,
+  pageId: string,
+  target: LayoutTarget,
+): undefined | { elementIds: string[]; name: string } {
+  if (target.kind === 'element') {
+    const node = document.pages
+      .find((page) => page.id === pageId)
+      ?.elements.find((entry) => entry.id === target.id)
+    return node ? { elementIds: [node.id], name: node.name } : undefined
+  }
+
+  const entries =
+    target.kind === 'followBlock'
+      ? document.followBlocks
+      : document.repeatGroups
+  const entry = entries?.find(
+    (item) => item.id === target.id && item.pageId === pageId,
+  )
+  return entry ? { elementIds: entry.elementIds, name: entry.name } : undefined
+}
+
 export function getFollowBlockIssue(
   document: PrintDocument,
   block: FollowBlock,

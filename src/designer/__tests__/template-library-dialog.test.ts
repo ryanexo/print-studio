@@ -141,7 +141,7 @@ describe('template library dialog', () => {
     }
   })
 
-  it('applies the selected template with a two-step confirm for unsaved changes', async () => {
+  it('confirms in a dialog before replacing an unsaved document', async () => {
     const wrapper = await mountDialog()
     ctx.store().document.rename('未保存的修改')
     expect(ctx.store().document.dirty).toBe(true)
@@ -164,13 +164,21 @@ describe('template library dialog', () => {
     expect(loadFrame).toHaveBeenCalled()
     expect(applyButton().attributes('disabled')).toBeUndefined()
 
-    // 脏文档第一击进入确认态，第二击才真正替换文档
     await applyButton().trigger('click')
-    expect(wrapper.text()).toContain('确认替换文档')
-    expect(wrapper.text()).toContain('将替换当前未保存的文档，请再次确认。')
-    expect(ctx.store().ui.activeDialog.name).toBe('template-library')
+    let confirmation = wrapper.findAllComponents(dialogStub)[1]
+    expect(confirmation.props('title')).toBe('确认替换文档')
+    expect(confirmation.text()).toContain('未保存的修改会丢失')
+    expect(applyButton().text()).toBe('使用模板')
+    expect(ctx.store().document.data.name).toBe('未保存的修改')
+
+    confirmation.vm.$emit('cancel')
+    await flushPromises()
+    expect(wrapper.findAllComponents(dialogStub)).toHaveLength(1)
+    expect(ctx.store().document.data.name).toBe('未保存的修改')
 
     await applyButton().trigger('click')
+    confirmation = wrapper.findAllComponents(dialogStub)[1]
+    confirmation.vm.$emit('confirm')
     await flushPromises()
     expect(ctx.store().document.data.pages[0]).toMatchObject({
       height: 210,

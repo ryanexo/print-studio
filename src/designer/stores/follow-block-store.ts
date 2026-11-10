@@ -176,6 +176,26 @@ export function createFollowBlockStore(deps: {
       return save(candidate)
     }
 
+    function removeMembers(elementIds: string[]): void {
+      const removed = new Set(elementIds)
+      let changed = false
+      const blocks = list.value.flatMap((block) => {
+        const remaining = block.elementIds.filter((id) => !removed.has(id))
+        if (remaining.length === block.elementIds.length) {
+          return [block]
+        }
+        changed = true
+        return remaining.length ? [{ ...block, elementIds: remaining }] : []
+      })
+      if (!changed) {
+        return
+      }
+
+      deps.document.data.followBlocks = blocks
+      pruneFollowBlocks(deps.document.data)
+      deps.history.commit()
+    }
+
     return {
       addMembers,
       create,
@@ -185,6 +205,7 @@ export function createFollowBlockStore(deps: {
       getJoinable,
       list,
       remove,
+      removeMembers,
       selected,
       syncGaps,
       update,

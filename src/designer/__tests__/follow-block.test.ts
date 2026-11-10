@@ -260,14 +260,84 @@ describe('follow block editor', () => {
     await flushPromises()
     expect(store.ui.activeDialog.name).toBe('follow-manager')
     expect(manager.get('input').element.value).toBe('Source')
-    await manager.get('button[aria-label="解除跟随"]').trigger('click')
-    expect(store.followBlock.find(block.id)).toBeDefined()
-    manager.findAllComponents(dialogStub)[1].vm.$emit('confirm')
+    expect(manager.find('button[aria-label="解除跟随"]').exists()).toBe(false)
+    await manager.get('button[aria-label="编辑跟随关系"]').trigger('click')
+    await flushPromises()
+    const remove = required(
+      settings
+        .findAll('button')
+        .find((button) => button.text() === '整组解除跟随'),
+    )
+    await remove.trigger('click')
     await flushPromises()
     expect(store.followBlock.find(block.id)).toBeUndefined()
-    expect(store.element.get(block.elementIds[0])).toBeDefined()
     store.history.undo()
     expect(store.followBlock.find(block.id)).toBeDefined()
+  })
+
+  it('detaches selected members independently and restores membership on undo', async () => {
+    const { block, footer, store } = createFixture()
+    const second = required(store.element.add('text', { name: 'Second' }))
+    expect(store.followBlock.addMembers(block.id, [second.id])).toBe(true)
+    disposers.push(bindStoreEvents(store, ctx.events))
+    const onEvent = vi.fn()
+    disposers.push(ctx.events.on('*', onEvent))
+    store.selection.set([footer.id])
+    await ctx.commands.execute('data.removeFollowMembers')
+    expect(store.followBlock.find(block.id)?.elementIds).toEqual([second.id])
+    expect(onEvent).toHaveBeenCalledWith('follow-block:updated', {
+      id: block.id,
+      patch: { elementIds: [second.id] },
+    })
+    store.history.undo()
+    expect(store.followBlock.find(block.id)?.elementIds).toEqual([
+      footer.id,
+      second.id,
+    ])
+    store.selection.set([footer.id, second.id])
+    await ctx.commands.execute('data.removeFollowMembers')
+    expect(store.followBlock.find(block.id)).toBeUndefined()
+    expect(store.element.get(footer.id)).toBeDefined()
+  })
+
+  it('opens creation from the manager without a selection and locates individual names', async () => {
+    const { footer, source, store } = createFixture()
+    store.selection.clear()
+    await ctx.commands.execute('data.manageFollowBlocks')
+    const manager = mount(FollowManagerDialog, {
+      global: {
+        stubs: {
+          BaseDialog: defineComponent({
+            setup(_props, { slots }) {
+              return () => h('section', [slots.default?.(), slots.footer?.()])
+            },
+          }),
+        },
+      },
+    })
+    disposers.push(() => manager.unmount())
+    const create = required(
+      manager.findAll('button').find((button) => button.text() === '新建跟随'),
+    )
+    expect(create.attributes('disabled')).toBeUndefined()
+    await create.trigger('click')
+    expect(store.ui.activeDialog.name).toBe('follow')
+    store.ui.openDialog('follow-manager')
+    await nextTick()
+    const target = required(
+      manager.findAll('button').find((button) => button.text() === 'Source'),
+    )
+    await target.trigger('click')
+    await flushPromises()
+    expect(store.selection.ids).toEqual([source.id])
+    store.ui.openDialog('follow-manager')
+    await nextTick()
+    const member = required(
+      manager.findAll('button').find((button) => button.text() === 'Footer'),
+    )
+    await member.trigger('click')
+    await flushPromises()
+    expect(store.selection.ids).toEqual([footer.id])
   })
 
   it('creates atomically and supports undo and redo', () => {
