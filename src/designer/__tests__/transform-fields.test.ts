@@ -50,10 +50,9 @@ describe('transform field terminology', () => {
       '长度',
       '旋转',
       '不透明度',
-      '每页显示',
     ])
     expect(transformFieldsFor(rectElement).map((field) => field.label)).toEqual(
-      ['X', 'Y', '宽', '高', '旋转', '不透明度', '每页显示'],
+      ['X', 'Y', '宽', '高', '旋转', '不透明度'],
     )
   })
 })

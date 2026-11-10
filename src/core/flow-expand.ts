@@ -17,7 +17,6 @@ import { resolveElementRegistry } from './element-registry'
 import { layoutTargetKey } from './follow-block'
 import { getLayoutBounds } from './follow-layout'
 import { translateNodePatch } from './geometry'
-import { createAvoidingPageResolver } from './page-avoidance'
 import { getPageContentRect } from './page-layout'
 import { expandRepeatGroup } from './repeat-expand'
 
@@ -27,11 +26,6 @@ interface FlowExpandContext {
   getPage: (draftIndex: number) => PageLayout
   page: PageNode
   warnings: WarningCollector
-}
-
-/** 流式布局内部上下文：附带需要被流式内容避让的每页重复元素 */
-interface FlowLayoutContext extends FlowExpandContext {
-  obstacles: ElementNode[]
 }
 
 interface FlowRoot {
@@ -68,11 +62,7 @@ export function expandFlowPage(options: FlowExpandContext): ElementNode[][] {
     )
   }
   const staticElements = resolved.filter((node) => !isFlowElement(node))
-  const everyPageElements = staticElements.filter(
-    (node) => node.repeatOnEveryPage === true,
-  )
-  const layout: FlowLayoutContext = { ...options, obstacles: everyPageElements }
-  const roots = createFlowRoots(layout, groups, resolved.filter(isFlowElement))
+  const roots = createFlowRoots(options, groups, resolved.filter(isFlowElement))
   const drafts: ElementNode[][] = [[]]
   let cursor: RepeatLayoutCursor = { bottomY: 0, draftIndex: 0 }
 
@@ -95,7 +85,7 @@ export function expandFlowPage(options: FlowExpandContext): ElementNode[][] {
       if (layoutTargetKey(block.target) !== layoutTargetKey(target)) {
         continue
       }
-      const placement = placeFollowBlock(layout, block, position)
+      const placement = placeFollowBlock(options, block, position)
       if (placement) {
         append(placement)
         complete({ id: block.id, kind: 'followBlock' }, placement)
@@ -114,8 +104,7 @@ export function expandFlowPage(options: FlowExpandContext): ElementNode[][] {
 
   const order = new Map(page.elements.map((node, index) => [node.id, index]))
   return drafts.map((nodes, index) => {
-    // 仅声明"每页显示"的元素出现在每个输出页，其余静态元素只留在所属页面（首个输出页）
-    const pageStaticElements = index === 0 ? staticElements : everyPageElements
+    const pageStaticElements = index === 0 ? staticElements : []
 
     return [
       ...pageStaticElements.map((node) => cloneElement(node)),
@@ -128,7 +117,7 @@ export function expandFlowPage(options: FlowExpandContext): ElementNode[][] {
 }
 
 function createFlowRoots(
-  options: FlowLayoutContext,
+  options: FlowExpandContext,
   groups: RepeatGroup[],
   nodes: ElementNode[],
 ): FlowRoot[] {
@@ -147,11 +136,7 @@ function createFlowRoots(
           bounds,
           context: options.context,
           cursor,
-          getPage: createAvoidingPageResolver(
-            options.getPage,
-            options.obstacles,
-            bounds,
-          ),
+          getPage: options.getPage,
           group,
           prototypes,
           warnings: options.warnings,
@@ -171,11 +156,11 @@ function createFlowRoots(
 }
 
 function placeFollowBlock(
-  options: FlowLayoutContext,
+  options: FlowExpandContext,
   block: FollowBlock,
   target: RepeatLayoutCursor,
 ): MaterializedPlacement | undefined {
-  const { context, page, warnings } = options
+  const { context, getPage, page, warnings } = options
   const members = page.elements
     .filter((node) => block.elementIds.includes(node.id))
     .map((node) => resolveElementNode(node, context, warnings))
@@ -183,11 +168,6 @@ function placeFollowBlock(
   if (!bounds) {
     return
   }
-  const getPage = createAvoidingPageResolver(
-    options.getPage,
-    options.obstacles,
-    bounds,
-  )
 
   let draftIndex = target.draftIndex
   let content = getPageContentRect(getPage(draftIndex))
@@ -224,17 +204,12 @@ function placeFollowBlock(
 }
 
 function* placeFlowElement(
-  options: FlowLayoutContext,
+  options: FlowExpandContext,
   source: ElementNode,
   cursor: RepeatLayoutCursor,
 ): Generator<MaterializedPlacement> {
-  const { warnings } = options
+  const { getPage, warnings } = options
   const node = cloneElement(source)
-  const getPage = createAvoidingPageResolver(
-    options.getPage,
-    options.obstacles,
-    { width: node.width, x: node.x, y: node.y },
-  )
   const paginate = resolveElementRegistry(options.context).get(
     node.type,
   )?.paginate
