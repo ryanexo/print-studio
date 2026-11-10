@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import type { ElementNode, FollowBlock, PrintDocument } from '@/core/types'
 
@@ -22,6 +23,12 @@ let disposeLayout: (() => void) | void
 const disposers: (() => void)[] = []
 
 beforeEach(() => {
+  // 拖拽移动在生产中按帧合并；测试按同步派发断言，这里让帧回调立即执行
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    callback(0)
+    return 0
+  })
+  vi.stubGlobal('cancelAnimationFrame', () => {})
   localStorage.clear()
   pinia = createPinia()
   setActivePinia(pinia)
@@ -31,6 +38,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   for (const dispose of disposers.splice(0).reverse()) {
     dispose()
   }
@@ -118,8 +126,8 @@ describe('canvas follow layout', () => {
     expect(store.element.get(footer.id)?.y).toBe(100)
     expect(store.followBlock.find(block.id)?.gap).toBe(80)
     store.element.update(footer.id, { y: -30 })
-    expect(store.element.get(footer.id)?.y).toBe(20)
-    expect(store.followBlock.find(block.id)?.gap).toBe(0)
+    expect(store.element.get(footer.id)?.y).toBe(-30)
+    expect(store.followBlock.find(block.id)?.gap).toBe(-50)
   })
 
   it('synchronizes gap during keyboard moves, align and distribute actions', () => {
@@ -361,15 +369,78 @@ describe('canvas follow layout', () => {
     expect(footer.y).toBe(23)
   })
 
-  it('does not accumulate translation when rotating a follower across frames', () => {
+  it('keeps all group members stationary while rotating and persists overlapping bounds', () => {
     const { block, footer, source, store } = createFixture()
+    store.followBlock.remove(block.id)
+    store.element.update(footer.id, { height: 10, width: 180 })
+    const second = required(
+      store.element.add('text', { height: 10, width: 180, x: 10, y: 40 }),
+    )
+    const group = required(
+      store.followBlock.create(
+        store.page.activeId,
+        [footer.id, second.id],
+        { id: source.id, kind: 'element' },
+        3,
+      ),
+    )
+    const downstream = required(store.element.add('text', { y: 160 }))
+    const next = required(
+      store.followBlock.create(
+        store.page.activeId,
+        [downstream.id],
+        { id: group.id, kind: 'followBlock' },
+        4,
+      ),
+    )
     const updateGeometry = createGeometryUpdater(store, store.page.active)
     const originalY = footer.y
-    for (const rotation of [30, 60, 60, 30, 0]) {
+    const secondY = second.y
+    store.history.reset()
+    for (const rotation of [30, 60, 90, 60, 30, 90]) {
       updateGeometry([{ id: footer.id, patch: { rotation } }])
-      expectGap(block, [source])
+      expect(footer.y).toBe(originalY)
+      expect(second.y).toBe(secondY)
+      expectGap(group, [source])
+      expectGap(next, [footer, second])
     }
+    expect(group.gap).toBeLessThan(0)
+    store.element.update(
+      footer.id,
+      { x: footer.x + 5, y: footer.y },
+      { transient: true },
+    )
     expect(footer.y).toBe(originalY)
+    expect(second.y).toBe(secondY)
+    store.history.commit()
+    const saved = JSON.stringify(store.document.data)
+    store.history.undo()
+    expect(store.element.get(footer.id)?.rotation).toBe(0)
+    expect(store.element.get(second.id)?.y).toBe(secondY)
+    store.history.redo()
+    expect(store.element.get(footer.id)?.rotation).toBe(90)
+    expect(store.element.get(second.id)?.y).toBe(secondY)
+    store.document.loadJson(saved)
+    expect(store.element.get(footer.id)?.y).toBe(originalY)
+    expect(store.element.get(second.id)?.y).toBe(secondY)
+    expect(store.followBlock.find(group.id)?.gap).toBeLessThan(0)
+  })
+
+  it('batches dirty state serialization across synchronous geometry changes', async () => {
+    const { footer, store } = createFixture()
+    disposers.push(bindStoreEvents(store, ctx.events))
+    await nextTick()
+    const stringify = vi.spyOn(JSON, 'stringify')
+    const updateGeometry = createGeometryUpdater(store, store.page.active)
+    for (const rotation of [10, 20, 30, 40]) {
+      updateGeometry([{ id: footer.id, patch: { rotation } }])
+    }
+    const documentSerializations = () =>
+      stringify.mock.calls.filter(([value]) => value === store.document.data)
+        .length
+    expect(documentSerializations()).toBe(0)
+    await nextTick()
+    expect(documentSerializations()).toBe(1)
   })
 
   it('follows repeat prototype bounds without expanding sample items or pages', () => {
@@ -491,5 +562,36 @@ describe('canvas follow layout', () => {
     store.history.undo()
     expect(store.element.get(footer.id)?.x).toBe(10)
     expect(store.element.get(footer.id)?.y).toBe(23)
+  })
+})
+
+describe('follow layout path independence', () => {
+  it('does not shift other members when a rotated member is dragged up and down', () => {
+    const store = ctx.store()
+    const source = required(
+      store.element.add('rect', { height: 10, width: 20, x: 10, y: 10 }),
+    )
+    const label = required(
+      store.element.add('text', { height: 5, width: 60, x: 10, y: 30 }),
+    )
+    const sign = required(
+      store.element.add('text', { height: 5, width: 180, x: 10, y: 60 }),
+    )
+    store.followBlock.create(
+      store.page.activeId,
+      [label.id, sign.id],
+      { id: source.id, kind: 'element' },
+      0,
+    )
+    const updateGeometry = createGeometryUpdater(store, store.page.active)
+    const labelY = label.y
+    updateGeometry([{ id: sign.id, patch: { rotation: 90 } }])
+    expect(label.y).toBe(labelY)
+    const startY = sign.y
+    for (const delta of [10, 50, 200, 100, 0, -50, -100, 0, 200, 0]) {
+      updateGeometry([{ id: sign.id, patch: { y: startY + delta } }])
+      expect(label.y).toBe(labelY)
+      expect(sign.y).toBe(startY + delta)
+    }
   })
 })

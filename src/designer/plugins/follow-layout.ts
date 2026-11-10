@@ -8,9 +8,9 @@ export const followLayoutPlugin: DesignerPlugin = {
     const store = ctx.store()
     const unregister = store.layout.register(
       'follow',
-      (document, movedElementIds) => {
-        if (movedElementIds.length > 0) {
-          store.followBlock.syncGaps(movedElementIds)
+      (document, movedElementIds, reshapedElementIds) => {
+        if (movedElementIds.length > 0 || reshapedElementIds.length > 0) {
+          store.followBlock.syncGaps(movedElementIds, reshapedElementIds)
         }
 
         return computeFollowLayout(document)

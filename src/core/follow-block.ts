@@ -43,7 +43,6 @@ export function getFollowBlockIssue(
     !page ||
     !block.id ||
     !Number.isFinite(block.gap) ||
-    block.gap < 0 ||
     block.elementIds.length === 0 ||
     new Set(block.elementIds).size !== block.elementIds.length ||
     block.elementIds.some((id) => !page.elements.some((node) => node.id === id))

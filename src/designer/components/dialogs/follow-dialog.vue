@@ -122,7 +122,7 @@ const schema = computed<SFormSchema>(() => {
     {
       field: 'gap',
       label: trans('designer.followBlock.gapLabel'),
-      props: { min: 0, step: 0.5, suffix: 'mm', theme: 'normal' },
+      props: { step: 0.5, suffix: 'mm', theme: 'normal' },
       type: 'inputNumber',
     },
   ]
@@ -231,7 +231,7 @@ async function onFooterClick(event: ButtonGroupClickContext): Promise<void> {
     return
   }
   const patch = {
-    gap: Math.max(0, Number(values.value.gap) || 0),
+    gap: Number(values.value.gap) || 0,
     name:
       String(values.value.name ?? '').trim() ||
       trans('designer.followBlock.defaultName'),

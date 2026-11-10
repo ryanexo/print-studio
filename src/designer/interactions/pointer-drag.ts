@@ -15,6 +15,8 @@ export function startStagePointerDrag(
   options: PointerDragOptions,
 ): PointerDragHandle {
   let lastSession: DragSession | undefined
+  let pendingSession: DragSession | undefined
+  let frame = 0
   let isEnded = false
   const stopWatching = watch(
     () => [
@@ -23,22 +25,39 @@ export function startStagePointerDrag(
       store.view.scrollPos.top,
     ],
     async () => {
-      try {
-        await nextTick()
-        if (!isEnded && lastSession) {
-          options.onMove?.(lastSession)
-        }
-      } catch (error) {
-        await getEditorErrors(store).capture(error, {
-          metadata: { tag: options.tag },
-          source: 'drag.viewport',
-        })
+      await nextTick()
+      if (!isEnded && lastSession) {
+        pendingSession = lastSession
+        flushMove('drag.viewport')
       }
     },
     { flush: 'post' },
   )
 
+  function flushMove(source = 'drag.move'): void {
+    if (frame) {
+      cancelAnimationFrame(frame)
+      frame = 0
+    }
+
+    const session = pendingSession
+    pendingSession = undefined
+    if (!session || isEnded) {
+      return
+    }
+
+    try {
+      options.onMove?.(session)
+    } catch (error) {
+      void getEditorErrors(store).capture(error, {
+        metadata: { tag: options.tag },
+        source,
+      })
+    }
+  }
+
   function finish(): void {
+    flushMove()
     isEnded = true
     stopWatching()
   }
@@ -59,7 +78,15 @@ export function startStagePointerDrag(
     },
     onMove(session) {
       lastSession = session
-      options.onMove?.(session)
+      pendingSession = session
+
+      // 每帧只处理最新位置，避免重复触发布局与文档监听。
+      if (!frame) {
+        frame = requestAnimationFrame(() => {
+          frame = 0
+          flushMove()
+        })
+      }
     },
   })
 }

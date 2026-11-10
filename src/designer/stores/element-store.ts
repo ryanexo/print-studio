@@ -202,11 +202,14 @@ export function createElementStore(deps: {
     }
 
     function isPositionPatch(patch: Partial<ElementNode>): boolean {
+      return patch.y !== undefined && !isShapePatch(patch)
+    }
+
+    function isShapePatch(patch: Partial<ElementNode>): boolean {
       return (
-        patch.y !== undefined &&
-        patch.height === undefined &&
-        patch.width === undefined &&
-        patch.rotation === undefined
+        patch.rotation !== undefined ||
+        patch.width !== undefined ||
+        patch.height !== undefined
       )
     }
 
@@ -235,13 +238,23 @@ export function createElementStore(deps: {
         }
 
         const movedElementIds: string[] = []
+        const reshapedElementIds: string[] = []
         for (const { id, patch } of patches) {
-          if (applyNodePatch(id, patch) && isPositionPatch(patch)) {
+          if (!applyNodePatch(id, patch)) {
+            continue
+          }
+
+          if (isPositionPatch(patch)) {
             movedElementIds.push(id)
+          } else if (isShapePatch(patch)) {
+            reshapedElementIds.push(id)
           }
         }
 
-        const layoutPatches = deps.layout.apply(movedElementIds)
+        const layoutPatches = deps.layout.apply(
+          movedElementIds,
+          reshapedElementIds,
+        )
         if (!options.transient) {
           pushHistory()
         }
@@ -259,7 +272,10 @@ export function createElementStore(deps: {
         if (!applyNodePatch(id, patch)) {
           return
         }
-        deps.layout.apply(isPositionPatch(patch) ? [id] : [])
+        deps.layout.apply(
+          isPositionPatch(patch) ? [id] : [],
+          isShapePatch(patch) ? [id] : [],
+        )
         if (!options.transient) {
           pushHistory()
         }

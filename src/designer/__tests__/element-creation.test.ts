@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Point } from '@/core/geometry'
 
@@ -16,6 +16,12 @@ import { useEditorStore } from '../stores/editor-store'
 let pinia: ReturnType<typeof createPinia>
 
 beforeEach(() => {
+  // 拖拽移动在生产中按帧合并；测试按同步派发断言，这里让帧回调立即执行
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    callback(0)
+    return 0
+  })
+  vi.stubGlobal('cancelAnimationFrame', () => {})
   localStorage.clear()
   pinia = createPinia()
   setActivePinia(pinia)
@@ -25,6 +31,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   registerStageElements(null, null)
   disposePinia(pinia)
 })
