@@ -76,6 +76,17 @@ async function clickButton(wrapper: VueWrapper, text: string): Promise<void> {
 }
 
 describe('data source dialog', () => {
+  it('renders the basic data source guidance with the shared hint style', () => {
+    const wrapper = mountDialog()
+    const hint = wrapper.findAll('.hint-text').find((element) => {
+      return element.text().includes('键名对应打印数据的顶层键')
+    })
+
+    expect(hint).toBeDefined()
+    expect(hint?.classes()).toContain('bg-accent/5')
+    expect(hint?.classes()).toContain('p-3')
+  })
+
   it('renames the selected source in place and saves further edits to the new key', async () => {
     const wrapper = mountDialog()
     const form = wrapper.getComponent(DesignerForm)

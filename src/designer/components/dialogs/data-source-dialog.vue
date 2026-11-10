@@ -574,14 +574,10 @@ watch(
               </span>
             </span>
           </button>
-          <hint-text v-if="sources.length === 0" class="px-2 py-3" size="md">
+          <hint-text v-if="sources.length === 0">
             {{ trans('designer.dataSourceDialog.noSourcesMessage') }}
           </hint-text>
-          <hint-text
-            v-else-if="filteredSources.length === 0"
-            class="px-2 py-3"
-            size="md"
-          >
+          <hint-text v-else-if="filteredSources.length === 0">
             {{ trans('designer.dataSourceDialog.noSearchResults') }}
           </hint-text>
         </div>
@@ -674,11 +670,9 @@ watch(
             :label="trans('designer.dataSourceDialog.basicInfoTab')"
           >
             <div class="h-full overflow-y-auto px-3 py-3">
-              <div
-                class="mb-4 rounded-md border border-accent/20 bg-accent/5 p-3 text-[12px] leading-relaxed text-ink-dim"
-              >
+              <hint-text class="mb-4">
                 {{ trans('designer.dataSourceDialog.basicInfoHint') }}
-              </div>
+              </hint-text>
               <designer-form v-model="sourceValues" :schema="sourceSchema" />
               <div class="mt-4 flex gap-2">
                 <t-button variant="outline" @click="activeTab = 'schema'">

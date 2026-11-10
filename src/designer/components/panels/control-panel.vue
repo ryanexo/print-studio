@@ -127,20 +127,20 @@ watch(
           </div>
         </form-block>
         <form-block :title="trans('designer.controlPanel.hintsSection')">
-          <div class="flex flex-col gap-1 pt-1">
-            <hint-text size="md">
+          <hint-text>
+            <span class="block">
               {{ trans('designer.controlPanel.drawElementHint') }}
-            </hint-text>
-            <hint-text size="md">
+            </span>
+            <span class="mt-1 block">
               {{ trans('designer.controlPanel.panAndZoomHint') }}
-            </hint-text>
-            <hint-text size="md">
+            </span>
+            <span class="mt-1 block">
               {{ trans('designer.controlPanel.guidesHint') }}
-            </hint-text>
-            <hint-text size="md">
+            </span>
+            <span class="mt-1 block">
               {{ trans('designer.controlPanel.elementPropertiesHint') }}
-            </hint-text>
-          </div>
+            </span>
+          </hint-text>
         </form-block>
       </template>
 
@@ -195,7 +195,7 @@ watch(
         <form-block
           :title="trans('designer.controlPanel.multiSelectionSection')"
         >
-          <hint-text size="md">
+          <hint-text>
             {{
               trans('designer.controlPanel.selectionSummary', {
                 count: store.selection.nodes.length,

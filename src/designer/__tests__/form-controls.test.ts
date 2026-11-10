@@ -249,8 +249,12 @@ describe('designer form controls', () => {
     expect(picker.props('mode')).toBe('collection')
     picker.vm.$emit('apply', 'data.items')
     await nextTick()
+
+    const bindingHint = wrapper.get('.inspector-field__hints')
+
     expect(node.bindings?.rows).toBe('data.items')
-    expect(toolbar.getComponent(HintText).text()).toContain('data.items')
+    expect(bindingHint.getComponent(HintText).text()).toContain('data.items')
+    expect(bindingHint.element.closest('.designer-field')).toBeNull()
     expect(wrapper.findComponent({ name: 'binding-picker' }).exists()).toBe(
       false,
     )

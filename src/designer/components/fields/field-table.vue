@@ -632,11 +632,8 @@ function setSummaryText(index: number, text: string): void {
           <template #icon><icon name="split" class="h-3.5 w-3.5" /></template>
           {{ trans('designer.fieldTable.mergeCancelTitle') }}
         </t-button>
-        <hint-text
-          size="sm"
-          :text="trans('designer.fieldTable.mergeSelectCellHint')"
-        />
       </div>
+      <hint-text :text="trans('designer.fieldTable.mergeSelectCellHint')" />
       <!-- 窄容器（属性面板）：逐行卡片，列标题作为输入标签 -->
       <template v-if="layout === 'panel'">
         <div
