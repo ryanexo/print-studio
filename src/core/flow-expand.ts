@@ -25,6 +25,7 @@ interface FlowExpandContext {
   document: PrintDocument
   getPage: (draftIndex: number) => PageLayout
   page: PageNode
+  resolveNode?: (node: ElementNode) => ElementNode
   warnings: WarningCollector
 }
 
@@ -54,7 +55,11 @@ export function expandFlowPage(options: FlowExpandContext): ElementNode[][] {
   )
   const resolved = page.elements
     .filter((node) => !memberIds.has(node.id))
-    .map((node) => resolveElementNode(node, context, warnings))
+    .map(
+      (node) =>
+        options.resolveNode?.(node) ??
+        resolveElementNode(node, context, warnings),
+    )
   const isFlowElement = (node: ElementNode): boolean => {
     return (
       targetedIds.has(node.id) ||
@@ -163,7 +168,11 @@ function placeFollowBlock(
   const { context, getPage, page, warnings } = options
   const members = page.elements
     .filter((node) => block.elementIds.includes(node.id))
-    .map((node) => resolveElementNode(node, context, warnings))
+    .map(
+      (node) =>
+        options.resolveNode?.(node) ??
+        resolveElementNode(node, context, warnings),
+    )
   const bounds = getLayoutBounds(members)
   if (!bounds) {
     return

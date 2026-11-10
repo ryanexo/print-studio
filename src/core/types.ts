@@ -258,6 +258,7 @@ export interface InspectorFieldTypeRegistry {
   table: true
   /** 表格边框组合控件（模式 + 外框/内线/四边独立，支持单边模式） */
   tableBorders: true
+  tableContinuationLayout: true
   /** 表格数据预览（只读，按 bindings.rows 解析示例数据） */
   tableDataPreview: true
   textarea: true

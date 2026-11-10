@@ -96,6 +96,15 @@ export function installDomainCommands(
       (store) => store.scope.updatePage,
     ),
     createDomainCommand(
+      'continuation.editLayout',
+      templateTitle,
+      (store) => (id: string) => {
+        store.ui.closeDialog()
+        store.selection.clear()
+        store.template.enterEdit(id)
+      },
+    ),
+    createDomainCommand(
       'template.create',
       templateTitle,
       (store) => store.template.create,

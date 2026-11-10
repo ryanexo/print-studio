@@ -195,7 +195,18 @@
     "rowsBindingFailed": "未找到表格绑定的数组「{bindingPath}」，已使用默认数据。",
     "rowsUnboundWarning": "表格未绑定数组，将使用默认数据打印。可在「数据行」的「数据来源」中设置绑定。",
     "fixedHeightWarning": "数据行较多，将压缩至固定高度。如需跨页或限制每页行数，请改用自动高度模式。",
-    "columnBindingFailed": "表格第 {rowNumber} 行未找到字段「{bindingPath}.{columnPath}」，已输出为空。"
+    "columnBindingFailed": "表格第 {rowNumber} 行未找到字段「{bindingPath}.{columnPath}」，已输出为空。",
+    "overflowSection": "超限明细清单",
+    "overflowEnabled": "超限生成清单",
+    "overflowThreshold": "首页明细上限",
+    "overflowMessage": "超限提示",
+    "overflowMessageDefault": "以明细为准",
+    "overflowScope": "清单数据范围",
+    "overflowAll": "全部明细",
+    "overflowRemaining": "仅超出部分",
+    "overflowScopeHelp": "全部明细：首页仅显示提示，清单列出全部明细。仅超出部分：首页保留上限内明细及提示，清单列出剩余明细。",
+    "overflowLayout": "清单布局",
+    "overflowCapacityWarning": "首页明细及超限提示超出预留空间，请调整首页表格位置或行高。"
   },
   "textElement": {
     "lightWeightOption": "细体 300",

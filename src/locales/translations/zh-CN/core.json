@@ -106,5 +106,9 @@
     "receipt80mm": "热敏小票 80mm",
     "receipt58mm": "热敏小票 58mm",
     "letter": "Letter"
+  },
+  "overflow": {
+    "invalidLayout": "请为超限明细选择有效的清单页面模板。",
+    "invalidTarget": "清单布局中的明细表格不存在、已隐藏或类型不匹配，请重新选择。"
   }
 }

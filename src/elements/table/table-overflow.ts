@@ -1,0 +1,140 @@
+import type {
+  ElementOverflowContext,
+  ElementOverflowResult,
+} from '@/core/element-registry'
+
+import { DesignerException } from '@/core/errors'
+import { getPageContentRect } from '@/core/page-layout'
+import { trans } from '@/locales/runtime'
+
+import type { TableProps } from './table-style'
+
+import { resolveSummaryValues } from './table-layout'
+import { resolveTableMerges, sliceTableMerges } from './table-merges'
+import {
+  normalizeTableProps,
+  resolveTableNaturalHeightMm,
+  withSummaryValues,
+} from './table-style'
+
+export function resolveTableOverflow({
+  node,
+  page,
+  warnings,
+}: ElementOverflowContext): ElementOverflowResult | null {
+  const props = normalizeTableProps(node.props) as unknown as TableProps
+  const settings = props.overflow
+  if (!settings.enabled) {
+    return null
+  }
+  const content = getPageContentRect(page)
+  const available = content.y + content.height - node.y
+  if (
+    resolveTableNaturalHeightMm(
+      props,
+      Math.min(props.rows.length, settings.threshold),
+    ) > available
+  ) {
+    warnings.add(trans('elements.tableElement.overflowCapacityWarning'))
+  }
+  if (props.rows.length <= settings.threshold) {
+    return null
+  }
+  const offset = settings.scope === 'remaining' ? settings.threshold : 0
+  const summary = withSummaryValues(
+    props.summary,
+    resolveSummaryValues(props, props.rows),
+  )
+  const homeRows =
+    settings.scope === 'remaining'
+      ? props.rows.slice(0, settings.threshold)
+      : []
+  const replacement = {
+    ...props,
+    cellOverrides: settings.scope === 'remaining' ? props.cellOverrides : {},
+    heightMode: 'auto' as const,
+    mergeRules: [],
+    merges: [
+      ...sliceTableMerges(resolveTableMerges(props), 0, homeRows.length),
+      {
+        col: 0,
+        colspan: props.columns.length,
+        row: homeRows.length,
+        rowspan: 1,
+      },
+    ],
+    overflow: { ...settings, enabled: false },
+    pagination: { ...props.pagination, crossPage: false, fillEmptyRows: false },
+    resolvedMerges: undefined,
+    rows: [
+      ...homeRows,
+      props.columns.map((_column, index) =>
+        index === 0 ? settings.message : '',
+      ),
+    ],
+    sourceRows: undefined,
+    summary,
+  }
+  const height = resolveTableNaturalHeightMm(
+    replacement,
+    replacement.rows.length,
+  )
+  if (height > available + 0.001) {
+    warnings.add(trans('elements.tableElement.overflowCapacityWarning'))
+  }
+  return {
+    continuation: {
+      elementId: settings.elementId,
+      prepare(target) {
+        if (target.type !== node.type) {
+          throw new DesignerException(trans('core.overflow.invalidTarget'), {
+            code: 'overflow.invalid-target',
+          })
+        }
+        const layout = normalizeTableProps(
+          target.props,
+        ) as unknown as TableProps
+        const merges = resolveTableMerges(props)
+        const rows = props.rows.slice(offset).map((row) => [...row])
+        for (const merge of merges) {
+          if (
+            merge.row < offset &&
+            merge.row + merge.rowspan > offset &&
+            rows.length > 0
+          ) {
+            rows[0][merge.col] = props.rows[merge.row]?.[merge.col] ?? ''
+          }
+        }
+        return {
+          ...target,
+          bindings: undefined,
+          props: {
+            ...layout,
+            cellOverrides: props.cellOverrides,
+            columns: props.columns.map((column, index) => {
+              return {
+                ...column,
+                width: layout.columns[index]?.width ?? column.width,
+                widthMode: layout.columns[index]?.widthMode ?? column.widthMode,
+              }
+            }),
+            headerMerges: props.headerMerges,
+            headerRows: props.headerRows,
+            heightMode: 'auto',
+            mergeRules: [],
+            merges: sliceTableMerges(merges, offset, rows.length),
+            overflow: { ...settings, enabled: false },
+            pagination: { ...layout.pagination, crossPage: true },
+            resolvedMerges: undefined,
+            rowOffset: offset,
+            rows,
+            sourceRows: undefined,
+            summary: { ...layout.summary, columns: props.summary.columns },
+          },
+        }
+      },
+      templateId: settings.templateId,
+    },
+    node: { ...node, height, props: replacement },
+  }
+}

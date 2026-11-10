@@ -190,6 +190,7 @@
     "membersLabel": "跟随元素",
     "membersRequired": "请选择跟随元素。",
     "targetBadge": "跟随：{name}",
+    "groupBadge": "{group} · 跟随：{target}",
     "selectGroupTitle": "选择并拖动整个跟随组",
     "missingTarget": "目标不存在",
     "nameLabel": "名称",
@@ -1036,7 +1037,7 @@
     "emptyFilters": "没有符合筛选条件的模板",
     "previewTitle": "模板预览",
     "previewLoading": "正在生成预览…",
-    "backToResults": "← 返回模板列表",
+    "backToResults": "返回模板列表",
     "previousPage": "上一页",
     "nextPage": "下一页",
     "zoomOut": "缩小预览",
@@ -1149,5 +1150,16 @@
     "datePatternShortTime": "时间 · 14:30",
     "datePatternSlashDate": "日期 · 2026/11/07",
     "datePatternTime": "时间 · 14:30:00"
+  },
+  "continuationLayout": {
+    "defaultName": "明细清单",
+    "selectLayout": "选择清单页面模板",
+    "selectTarget": "选择明细表格",
+    "layoutLabel": "页面模板",
+    "targetLabel": "明细表格",
+    "create": "新建 A4 布局",
+    "edit": "编辑布局",
+    "help": "清单继承来源表格的列和数据，使用所选表格的位置、宽度、样式和分页设置。页面模板仅在超限时生成清单页。",
+    "paperSize": "{width} × {height} mm"
   }
 }

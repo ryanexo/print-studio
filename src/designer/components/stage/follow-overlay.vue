@@ -113,9 +113,11 @@ function edit(id: string): void {
     >
       <icon name="link" class="h-3 w-3 shrink-0" />
       <span class="min-w-0 truncate whitespace-nowrap">
-        {{ block.name }} ·
         {{
-          trans('designer.followBlock.targetBadge', { name: targetName(block) })
+          trans('designer.followBlock.groupBadge', {
+            group: block.name,
+            target: targetName(block),
+          })
         }}
       </span>
       <button

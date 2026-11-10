@@ -567,7 +567,7 @@ describe('table settings', () => {
     })
   })
 
-  it('keeps merge guidance concise while retaining grouping and data-loss warnings', () => {
+  it('explains merge columns, grouping and data-loss warnings', () => {
     const editor = mount(FieldTable, {
       props: {
         embedded: true,
@@ -585,16 +585,18 @@ describe('table settings', () => {
     const rule = editor.get('.field-table__merge-rule')
     const fields = rule.findAll('.designer-field')
     expect(fields[0].text()).toContain('要合并的列')
-    expect(fields[0].text()).toContain('1,2 表示分别合并第 1、2 列')
-    expect(fields[1].text()).toContain('全部字段相同且非空时合并')
-    expect(fields[1].text()).toContain('留空则各列按自身相同非空值合并')
-    expect(rule.text()).toContain('相邻行的全部分组字段值相同且非空时')
-    expect(rule.text()).toContain(
-      '所选列会强制合并，即使内容不同也只显示首行值，不求和',
+    expect(fields[0].text()).toContain(
+      '输入 1,2，表示分别对第 1 列和第 2 列执行纵向合并',
     )
-    expect(rule.text()).not.toContain('示例：')
+    expect(fields[1].text()).toContain('所有分组字段值均相同且非空时合并')
+    expect(fields[1].text()).toContain(
+      '未设置分组字段时，各列按自身相同且非空的值分别合并',
+    )
+    expect(rule.text()).toContain('相邻行的所有分组字段值均相同且非空时')
+    expect(rule.text()).toContain(
+      '合并后仅显示首行的值，不保留其他行的不同内容，也不计算合计值',
+    )
     expect(rule.findAll('.hint-text')).toHaveLength(1)
-    expect(rule.text().length).toBeLessThan(200)
     expect(editor.emitted('commit')).toBeUndefined()
 
     expect(rule.findComponent({ name: 'TSelect' }).exists()).toBe(false)

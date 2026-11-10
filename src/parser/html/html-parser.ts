@@ -43,11 +43,13 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     }
     const firstPage = document.pages[0]
     const pagesHtml = document.pages
-      .map((page) => this.renderPage(page, document))
+      .map((page, index) => this.renderPage(page, document, index))
       .join('\n')
     const title = escapeText(options.title ?? document.name)
 
-    // @page 仅支持一种尺寸，多页尺寸不一致时以第一页为准
+    const pageRules = document.pages.map((page, index) => {
+      return `@page printPage${index} { size: ${round(page.width)}mm ${round(page.height)}mm; margin: 0; }`
+    })
     return [
       '<!doctype html>',
       '<html lang="zh-CN">',
@@ -57,6 +59,7 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
       '<style>',
       (options.fontCss ?? '').replaceAll('<', '\\3c '),
       `@page { size: ${round(firstPage.width)}mm ${round(firstPage.height)}mm; margin: 0; }`,
+      ...pageRules,
       '*, *::before, *::after { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }',
       'html, body { margin: 0; padding: 0; background: #ffffff; }',
       '.print-page { position: relative; overflow: hidden; break-after: page; page-break-after: always; }',
@@ -120,13 +123,17 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     return `<div style="${styleToString(shellStyle)}">${inner}</div>`
   }
 
-  private renderPage(page: PageNode, document: PrintDocument): string {
+  private renderPage(
+    page: PageNode,
+    document: PrintDocument,
+    pageIndex: number,
+  ): string {
     const elementsHtml = page.elements
       .map((node, index) => this.renderElement(node, index, page, document))
       .filter((html) => html !== '')
       .join('\n')
     return [
-      `<section class="print-page" style="width:${round(page.width)}mm;height:${round(page.height)}mm;background:${resolvePageBackground(page.background)}">`,
+      `<section class="print-page" style="page:printPage${pageIndex};width:${round(page.width)}mm;height:${round(page.height)}mm;background:${resolvePageBackground(page.background)}">`,
       elementsHtml,
       '</section>',
     ].join('\n')
