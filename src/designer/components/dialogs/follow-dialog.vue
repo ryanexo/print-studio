@@ -15,6 +15,7 @@ import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+import DesignerField from '../forms/designer-field.vue'
 import DesignerForm from '../forms/designer-form.vue'
 import Icon from '../ui/icon.vue'
 
@@ -23,6 +24,11 @@ const store = ctx.store()
 const values = ref<SFormValues>({ gap: 2, name: '', target: '' })
 const meta = ref({ elementIds: [] as string[], id: '', pageId: '' })
 const targetPopupVisible = ref(false)
+const memberOptions = computed(() => {
+  return availableMembers(meta.value.pageId).map((node) => {
+    return { label: node.name, value: node.id }
+  })
+})
 const isJoining = computed(() => store.ui.activeDialog.name === 'follow-join')
 const joinableBlocks = computed(() =>
   store.followBlock.getJoinable(meta.value.elementIds),
@@ -126,7 +132,7 @@ const footerActions = computed<ActionProps[]>(() => {
     {
       id: 'remove',
       slots: { icon: () => [h(Icon, { name: 'unlink' })] },
-      text: trans('designer.followBlock.removeTitle'),
+      text: trans('designer.followBlock.removeGroupTitle'),
       theme: 'danger',
       variant: 'outline',
       visible: Boolean(meta.value.id),
@@ -146,6 +152,16 @@ const footerActions = computed<ActionProps[]>(() => {
     },
   ]
 })
+
+function availableMembers(pageId: string) {
+  const unavailable = new Set([
+    ...store.repeatGroup.list.flatMap((group) => group.elementIds),
+    ...store.followBlock.list.flatMap((block) => block.elementIds),
+  ])
+  return (store.page.get(pageId)?.elements ?? []).filter(
+    (node) => !unavailable.has(node.id) && !node.locked,
+  )
+}
 
 function close(): void {
   if (store.ui.activeDialog.returnDialog === 'follow-manager') {
@@ -203,6 +219,10 @@ async function onFooterClick(event: ButtonGroupClickContext): Promise<void> {
     joinSelectedElements()
     return
   }
+  if (!meta.value.elementIds.length) {
+    store.ui.toast(trans('designer.followBlock.membersRequired'), 'error')
+    return
+  }
   const candidate = targets.value.find(
     (entry) => layoutTargetKey(entry.target) === values.value.target,
   )
@@ -252,6 +272,9 @@ watch(
       return
     }
     const block = store.followBlock.find(store.ui.activeDialog.groupId ?? '')
+    const availableIds = new Set(
+      availableMembers(store.scope.active.id).map((node) => node.id),
+    )
     meta.value = block
       ? {
           elementIds: [...block.elementIds],
@@ -259,7 +282,9 @@ watch(
           pageId: block.pageId,
         }
       : {
-          elementIds: [...store.selection.ids],
+          elementIds: isJoining.value
+            ? [...store.selection.ids]
+            : store.selection.ids.filter((id) => availableIds.has(id)),
           id: '',
           pageId: store.scope.active.id,
         }
@@ -284,6 +309,26 @@ watch(
     :width="430"
     @close="close"
   >
+    <designer-field
+      v-if="!isJoining"
+      :label="trans('designer.followBlock.membersLabel')"
+    >
+      <t-select
+        v-if="!meta.id"
+        v-model="meta.elementIds"
+        multiple
+        :options="memberOptions"
+        :aria-label="trans('designer.followBlock.membersLabel')"
+      />
+      <div v-else class="break-words text-[12px] leading-[18px]">
+        {{
+          store.element
+            .getMany(meta.elementIds)
+            .map((node) => node.name)
+            .join('、')
+        }}
+      </div>
+    </designer-field>
     <designer-form v-model="values" :schema="schema" />
     <template #footer>
       <button-group :actions="footerActions" @click="onFooterClick" />

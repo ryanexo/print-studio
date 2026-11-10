@@ -277,8 +277,15 @@ function dataMenuItems(): ContextMenuItem[] {
       ctx.commands,
       [
         { args: [follow.id], id: 'data.editFollow' },
-        { args: [follow.id], id: 'data.removeFollow' },
+        { id: 'data.removeFollowMembers' },
       ],
+      execute,
+    )
+  }
+  if (store.followBlock.getByElements(store.selection.ids).length > 0) {
+    return commandMenuItems(
+      ctx.commands,
+      ['data.removeFollowMembers', 'data.joinFollow'],
       execute,
     )
   }

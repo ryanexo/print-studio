@@ -492,6 +492,27 @@ function createFollowBlockBindings(
       }
     },
     remove: () => captureRemovedBlocks(),
+    removeMembers: () => {
+      const previous = new Map(
+        store.followBlock.list.map((block) => [
+          block.id,
+          [...block.elementIds],
+        ]),
+      )
+      return () => {
+        for (const [id, members] of previous) {
+          const block = store.followBlock.find(id)
+          if (!block) {
+            bus.emit('follow-block:removed', { id })
+          } else if (block.elementIds.length !== members.length) {
+            bus.emit('follow-block:updated', {
+              id,
+              patch: { elementIds: [...block.elementIds] },
+            })
+          }
+        }
+      }
+    },
     syncGaps() {
       const gaps = new Map(
         store.followBlock.list.map((block) => [block.id, block.gap]),

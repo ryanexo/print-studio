@@ -104,16 +104,6 @@ const documentMeta = computed(() => {
   }
 })
 
-const footerHint = computed(() => {
-  if (confirmPending.value) {
-    return trans('designer.templateLibrary.applyArmedHint')
-  }
-  if (store.document.dirty) {
-    return trans('designer.templateLibrary.dirtyWarning')
-  }
-  return undefined
-})
-
 const footerActions = computed<ActionProps[]>(() => {
   return [
     {
@@ -132,10 +122,8 @@ const footerActions = computed<ActionProps[]>(() => {
       slots: {
         icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'check' })],
       },
-      text: confirmPending.value
-        ? trans('designer.templateLibrary.applyConfirmButton')
-        : trans('designer.templateLibrary.applyButton'),
-      theme: confirmPending.value ? 'danger' : 'primary',
+      text: trans('designer.templateLibrary.applyButton'),
+      theme: 'primary',
       variant: 'base',
     },
   ]
@@ -146,14 +134,20 @@ function selectEntry(entry: TemplateLibraryEntry): void {
   selectPreview(entry)
 }
 
-/** 应用选中模板；未保存的文档需两段式确认，成功反馈依赖命令关闭对话框 */
-async function applySelected(): Promise<void> {
-  const entry = selectedEntry.value
-  if (!entry) {
+function requestApply(): void {
+  if (!selectedEntry.value || applying.value) {
     return
   }
-  if (store.document.dirty && !confirmPending.value) {
+  if (store.document.dirty) {
     confirmPending.value = true
+    return
+  }
+  void applySelected()
+}
+
+async function applySelected(): Promise<void> {
+  const entry = selectedEntry.value
+  if (!entry || applying.value) {
     return
   }
 
@@ -179,7 +173,7 @@ function onFooterClick(context: ButtonGroupClickContext): void {
   if (context.id === 'cancel') {
     store.ui.closeDialog()
   } else if (context.id === 'apply') {
-    void applySelected()
+    requestApply()
   }
 }
 
@@ -489,15 +483,23 @@ watch(
     </div>
 
     <template #footer>
-      <p
-        v-if="footerHint"
-        class="template-library__footer-hint"
-        :class="{ 'template-library__footer-hint--armed': confirmPending }"
-      >
-        {{ footerHint }}
-      </p>
       <button-group :actions="footerActions" @click="onFooterClick" />
     </template>
+  </base-dialog>
+  <base-dialog
+    v-if="confirmPending"
+    :visible="true"
+    :title="trans('designer.templateLibrary.applyConfirmButton')"
+    :width="400"
+    :confirm-btn="{
+      content: trans('designer.templateLibrary.applyConfirmButton'),
+      theme: 'danger',
+    }"
+    @confirm="applySelected"
+    @cancel="confirmPending = false"
+    @close="confirmPending = false"
+  >
+    {{ trans('designer.templateLibrary.dirtyWarning') }}
   </base-dialog>
 </template>
 
@@ -836,20 +838,5 @@ watch(
   to {
     transform: rotate(360deg);
   }
-}
-
-.template-library__footer-hint {
-  flex: 1;
-  min-width: 0;
-  margin: 0 12px 0 0;
-  overflow-wrap: anywhere;
-  align-self: center;
-  color: color-mix(in oklab, var(--color-danger) 85%, transparent);
-  font-size: 11px;
-}
-
-.template-library__footer-hint--armed {
-  color: var(--color-danger);
-  font-weight: 600;
 }
 </style>

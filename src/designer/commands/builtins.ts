@@ -30,6 +30,32 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
   const store = () => ctx.store()
   const actions = () => useDocumentActions(ctx)
   const hasSelection = () => !store().selection.isEmpty
+  function centerElements(ids: string[]): void {
+    const scroll = getStageService(store()).getScrollElement()
+    if (!scroll) {
+      return
+    }
+    const elements = [
+      ...scroll.querySelectorAll<HTMLElement>('[data-element-id]'),
+    ].filter((element) => ids.includes(element.dataset.elementId ?? ''))
+    if (!elements.length) {
+      return
+    }
+    const rects = elements.map((element) => element.getBoundingClientRect())
+    const viewport = scroll.getBoundingClientRect()
+    const left = Math.min(...rects.map((rect) => rect.left))
+    const right = Math.max(...rects.map((rect) => rect.right))
+    const top = Math.min(...rects.map((rect) => rect.top))
+    const bottom = Math.max(...rects.map((rect) => rect.bottom))
+    scroll.scrollTo({
+      behavior: 'smooth',
+      left:
+        scroll.scrollLeft + (left + right - viewport.left - viewport.right) / 2,
+      top:
+        scroll.scrollTop + (top + bottom - viewport.top - viewport.bottom) / 2,
+    })
+  }
+
   function targetNode(...args: unknown[]) {
     return typeof args[0] === 'string'
       ? store().element.get(args[0])
@@ -678,8 +704,8 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         const editor = context.store()
         if (
           editor.template.editingId ||
-          editor.selection.isEmpty ||
-          editor.selection.hasLocked
+          (args[0] !== 'follow-manager' && editor.selection.isEmpty) ||
+          (args[0] !== 'follow-manager' && editor.selection.hasLocked)
         ) {
           return
         }
@@ -740,6 +766,43 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
     {
+      enabled: () =>
+        store().followBlock.getByElements(store().selection.ids).length > 0,
+      icon: 'unlink',
+      id: 'data.removeFollowMembers',
+      run: (context) => {
+        context.commands.invoke('followBlock.removeMembers', [
+          ...context.store().selection.ids,
+        ])
+      },
+      get title() {
+        return trans('designer.followBlock.removeTitle')
+      },
+    },
+    {
+      icon: 'locate',
+      id: 'data.locateFollowElements',
+      run: async (context, ...args) => {
+        const editor = context.store()
+        const pageId = String(args[0] ?? '')
+        const ids = Array.isArray(args[1])
+          ? args[1].filter((id): id is string => typeof id === 'string')
+          : []
+        if (!editor.page.get(pageId) || !ids.length) {
+          return
+        }
+        editor.template.exitEdit()
+        editor.scope.activate(pageId)
+        editor.selection.set(ids)
+        editor.ui.closeDialog()
+        await nextTick()
+        centerElements(ids)
+      },
+      get title() {
+        return trans('designer.repeatManager.locateLabel')
+      },
+    },
+    {
       dividerBefore: true,
       group: 'layout',
       icon: 'link',
@@ -764,7 +827,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         editor.selection.set([...block.elementIds])
         editor.ui.closeDialog()
         await nextTick()
-        await context.commands.execute('view.centerPages', block.pageId)
+        centerElements(block.elementIds)
       },
       get title() {
         return trans('designer.repeatManager.locateLabel')

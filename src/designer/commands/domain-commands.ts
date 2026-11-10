@@ -188,6 +188,11 @@ export function installDomainCommands(
       (store) => store.followBlock.addMembers,
     ),
     createDomainCommand(
+      'followBlock.removeMembers',
+      dataTitle,
+      (store) => store.followBlock.removeMembers,
+    ),
+    createDomainCommand(
       'followBlock.remove',
       dataTitle,
       (store) => store.followBlock.remove,
