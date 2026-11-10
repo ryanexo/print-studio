@@ -5,6 +5,10 @@ import { defineComponent, h, ref } from 'vue'
 
 import { usePreviewViewport } from '../components/dialogs/use-preview-viewport'
 
+vi.mock('@/styles/scrollbar.css?raw', () => {
+  return { default: '::-webkit-scrollbar-thumb { background: #4d4d4d; }' }
+})
+
 function mountViewport() {
   let viewport!: ReturnType<typeof usePreviewViewport>
   const wrapper = mount(
@@ -33,6 +37,24 @@ function mountViewport() {
 }
 
 describe('preview viewport', () => {
+  it('applies the shared scrollbar theme only to the active preview', () => {
+    const { document, viewport, wrapper } = mountViewport()
+    try {
+      const styles = document.head.querySelectorAll('style')
+      expect(styles).toHaveLength(1)
+      expect(styles[0].textContent).toContain('::-webkit-scrollbar-thumb')
+      expect(viewport.pages.value[0].thumbnail).not.toContain(
+        '::-webkit-scrollbar-thumb',
+      )
+      viewport.onFrameLoad()
+      expect(document.head.querySelectorAll('style')).toHaveLength(1)
+      viewport.reset()
+      expect(document.head.querySelectorAll('style')).toHaveLength(0)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('keeps continuous fit stable when scrolling from a smaller page to a larger page', () => {
     const { document, viewport, wrapper } = mountViewport()
     try {

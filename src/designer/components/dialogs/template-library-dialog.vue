@@ -489,16 +489,14 @@ watch(
     </div>
 
     <template #footer>
-      <div class="template-library__footer">
-        <p
-          v-if="footerHint"
-          class="template-library__footer-hint"
-          :class="{ 'template-library__footer-hint--armed': confirmPending }"
-        >
-          {{ footerHint }}
-        </p>
-        <button-group :actions="footerActions" @click="onFooterClick" />
-      </div>
+      <p
+        v-if="footerHint"
+        class="template-library__footer-hint"
+        :class="{ 'template-library__footer-hint--armed': confirmPending }"
+      >
+        {{ footerHint }}
+      </p>
+      <button-group :actions="footerActions" @click="onFooterClick" />
     </template>
   </base-dialog>
 </template>
@@ -840,19 +838,12 @@ watch(
   }
 }
 
-.template-library__footer {
-  display: flex;
-  flex: 1;
-  gap: 12px;
-  align-items: center;
-  min-width: 0;
-}
-
 .template-library__footer-hint {
   flex: 1;
   min-width: 0;
-  margin: 0;
+  margin: 0 12px 0 0;
   overflow-wrap: anywhere;
+  align-self: center;
   color: color-mix(in oklab, var(--color-danger) 85%, transparent);
   font-size: 11px;
 }
