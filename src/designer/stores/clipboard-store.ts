@@ -1,15 +1,19 @@
+import { cloneDeep } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
+import type {ElementRegistry} from '@/core/element-registry';
 import type { LayoutReferences } from '@/core/layout-references'
-import type { ElementNode } from '@/core/types'
+import type { ElementNode, PageTemplate } from '@/core/types'
 
 import { cloneElement, createId } from '@/core/document-model'
+import { elementRegistry  } from '@/core/element-registry'
 import { translateNodePatch } from '@/core/geometry'
 import {
   captureLayoutReferences,
   copyLayoutReferences,
 } from '@/core/layout-references'
+import { copyPageExtensions } from '@/core/page-extensions'
 import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
@@ -22,6 +26,7 @@ import type { createUiStore } from './ui-store'
 export function createClipboardStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   element: Pick<ReturnType<typeof createElementStore>, 'removeSelected'>
+  elements?: ElementRegistry
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
   scope: Pick<ReturnType<typeof createScopeStore>, 'active'>
   selection: Pick<
@@ -38,6 +43,7 @@ export function createClipboardStore(deps: {
     const pushHistory = deps.history.commit
 
     const clipboard = ref<ElementNode[]>([])
+    const pageExtensions = ref<PageTemplate[]>([])
     const references = ref<LayoutReferences>({
       followBlocks: [],
       repeatGroups: [],
@@ -49,6 +55,7 @@ export function createClipboardStore(deps: {
         return
       }
       clipboard.value = nodes.map((node) => cloneElement(node))
+      pageExtensions.value = cloneDeep(deps.document.data.templates ?? [])
       references.value = captureLayoutReferences(
         deps.document.data,
         nodes.map((node) => node.id),
@@ -80,6 +87,13 @@ export function createClipboardStore(deps: {
         clone.id = createId('el')
         // translateNodePatch：点驱动元素（线）连带平移顶点
         Object.assign(clone, translateNodePatch(clone, 3, 3))
+        copyPageExtensions(
+          deps.document.data,
+          source,
+          clone,
+          deps.elements ?? elementRegistry,
+          { ...deps.document.data, templates: pageExtensions.value },
+        )
         page.elements.push(clone)
         created.push(clone.id)
         mapping.set(source.id, clone.id)

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { registerBuiltinElements } from '@/elements'
+import { rectElement } from '@/elements/definitions/rect-element'
 import { HtmlParser } from '@/parser/html/html-parser'
 
 import type { PrintDocument } from '../types'
@@ -12,6 +13,7 @@ import {
   createTemplate,
   deserializeDocument,
 } from '../document-model'
+import { ElementRegistry } from '../element-registry'
 
 beforeEach(() => registerBuiltinElements())
 
@@ -185,13 +187,32 @@ describe('overflow detail layouts', () => {
     ).toBe(true)
     expect(rows(result.document, 1)).toHaveLength(9)
   })
-  it('rejects a deleted layout or target instead of losing the details', () => {
-    const { document, layout } = fixture()
-    layout.page.elements = []
-    expect(() => expandDocument(document, input(9))).toThrow('明细表格')
-    document.templates = []
-    expect(() => expandDocument(document, input(9))).toThrow('页面模板')
-  })
+  it.each(['missing', 'hidden', 'type'] as const)(
+    'isolates a %s detail target and preserves the original rows',
+    (failure) => {
+      const { document, layout, page, target } = fixture()
+      const healthy = createElement('text', { props: { text: '正常内容' } })
+      page.elements.push(healthy)
+      if (failure === 'missing') {
+        layout.page.elements = []
+      } else if (failure === 'hidden') {
+        target.visible = false
+      } else {
+        target.type = 'text'
+      }
+      const result = expandDocument(document, input(9))
+      expect(result.warnings.join()).toContain('明细表格')
+      expect(rows(result.document, 0)).toHaveLength(9)
+      expect(
+        result.document.pages[0].elements.find((node) => node.id === healthy.id)
+          ?.props.text,
+      ).toBe('正常内容')
+      document.templates = []
+      const missing = expandDocument(document, input(9))
+      expect(missing.warnings.join()).toContain('页面模板')
+      expect(rows(missing.document, 0)).toHaveLength(9)
+    },
+  )
   it('preserves the overflow settings through JSON roundtrip', () => {
     const { document, table } = fixture('remaining')
     const restored = deserializeDocument(
@@ -232,3 +253,36 @@ describe('overflow detail layouts', () => {
     expect(html).toContain('page:printPage1;')
   })
 })
+
+it.each(['resolveBindings', 'measureSize', 'paginate', 'overflow'] as const)(
+  'isolates failures in the %s element capability',
+  (capability) => {
+    const registry = new ElementRegistry()
+    registry.register({ ...rectElement })
+    const page = createPage()
+    page.elements.push(createElement('rect', {}, registry))
+    const definition = registry.get('rect')
+    if (!definition) {
+      throw new Error('Missing fixture definition')
+    }
+    Object.assign(definition, {
+      ...rectElement,
+      [capability]: () => {
+        throw new Error('bad capability')
+      },
+    })
+    registry.register({ ...rectElement, type: 'healthy' })
+    const healthy = createElement('healthy', {}, registry)
+    page.elements.push(healthy)
+    const result = expandDocument(
+      { name: 'isolated', pages: [page], version: '1' },
+      {},
+      registry,
+    )
+    expect(result.warnings.join()).toContain('bad capability')
+    expect(
+      result.document.pages[0].elements.find((node) => node.id === healthy.id)
+        ?.visible,
+    ).toBe(true)
+  },
+)

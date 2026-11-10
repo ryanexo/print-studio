@@ -1,0 +1,114 @@
+import { expect, test } from '@playwright/test'
+
+test('protects internal layout dependencies through commands and observes store events', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  const result = await page.evaluate(async () => {
+    const { createElement, createTemplate } =
+      await import('/src/core/document-model.ts')
+    const ctx = window.__designer
+    const stopLogging = ctx.events.on('*', console.log)
+    const events: string[] = []
+    const stop = ctx.events.on('*', (name) => events.push(name))
+    const store = ctx.store()
+    store.document.create()
+    const source = store.element.add('table')!
+    const target = createElement('table')
+    const template = createTemplate('内部清单')
+    template.page.elements = [target]
+    template.owner = { elementId: source.id, purpose: 'overflow' }
+    template.requiredElements = [{ elementId: target.id, type: target.type }]
+    await ctx.commands.execute('template.import', template)
+    store.element.updateProps(source.id, {
+      overflow: {
+        enabled: true,
+        templateId: template.id,
+        elementId: target.id,
+        threshold: 2,
+      },
+    })
+    await ctx.commands.execute('template.enterEdit', template.id)
+    store.selection.set([target.id])
+    try {
+      await ctx.commands.execute('edit.delete')
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.includes('必要元素')) {
+        throw error
+      }
+    }
+    const protectedTarget = store.element.get(target.id)
+    const visibleTemplates = store.template.list.map((item) => item.id)
+    stop()
+    stopLogging()
+    return {
+      protectedTarget: Boolean(protectedTarget?.visible),
+      visibleTemplates,
+      templateId: template.id,
+      events,
+      warnings: store.ui.toasts.map((item) => item.text),
+    }
+  })
+  expect(result.protectedTarget).toBe(true)
+  expect(result.visibleTemplates).not.toContain(result.templateId)
+  expect(result.warnings.join()).toContain('必要元素')
+  expect(result.events).toContain('command:error')
+  expect(result.events).toContain('action:element.updateProps')
+})
+
+test('switches row modes and creates a bound layout without table selectors', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await page.evaluate(async () => {
+    const ctx = window.__designer
+    const store = ctx.store()
+    store.document.create()
+    const node = store.element.add('table')!
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    store.selection.set([node.id])
+    await ctx.commands.execute('element.openSettings')
+  })
+  const dialog = page.locator(
+    '.base-dialog-host[data-dialog-active="true"] .base-dialog',
+  )
+  await expect(dialog).toBeVisible({ timeout: 5000 })
+  await dialog
+    .getByText('分页', { exact: true })
+    .first()
+    .click({ timeout: 5000 })
+  const rowInput = dialog
+    .locator('[data-inspector-key="pagination.rowsPerPage"] input')
+    .first()
+  await expect(rowInput).toBeDisabled()
+  await expect(rowInput).not.toHaveValue('0')
+  const mode = dialog.locator(
+    '[data-inspector-key="pagination.fixedRows"] [role="switch"]',
+  )
+  await mode.click()
+  await expect(rowInput).toBeEnabled()
+  await rowInput.fill('5')
+  await rowInput.blur()
+  await mode.click()
+  await expect(rowInput).toBeDisabled()
+  await mode.click()
+  await expect(rowInput).toHaveValue('5')
+  await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.selection.primary!
+    store.element.updateProps(node.id, {
+      overflow: { ...(node.props.overflow as object), enabled: true },
+    })
+  })
+  const layout = dialog.locator('.continuation-layout')
+  await layout.getByRole('button', { name: /新建/ }).click()
+  await expect(layout.locator('.t-select')).toHaveCount(0)
+  await expect(layout).toContainText('明细来源：当前表格')
+  const internal = await page.evaluate(() => {
+    const store = window.__designer.store()
+    return store.document.data.templates?.filter((item) => item.owner).length
+  })
+  expect(internal).toBe(1)
+})

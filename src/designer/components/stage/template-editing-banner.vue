@@ -143,6 +143,7 @@ watch(
       {{ trans('designer.templateBanner.resetBackgroundLabel') }}
     </t-button>
     <t-checkbox
+      v-if="!store.template.editingTemplate?.owner"
       data-tutorial-control="facing-pages"
       :checked="store.template.editingTemplate?.facingPages === true"
       @change="updateFacingPages(Boolean($event))"

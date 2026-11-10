@@ -264,13 +264,18 @@ describe('resolvePageTemplates', () => {
     expect(output.pages[1].guides).toEqual([])
   })
 
-  it('rejects circular inheritance', () => {
+  it('isolates circular inheritance', () => {
     const doc = buildDocument()
     const child = createTemplate('Child')
     child.baseTemplateId = child.id
     doc.templates?.push(child)
     doc.pages[1].templateId = child.id
-    expect(() => resolvePageTemplates(doc)).toThrow()
+    const warnings: string[] = []
+    const result = resolvePageTemplates(doc, undefined, (message) =>
+      warnings.push(message),
+    )
+    expect(warnings.join()).toContain('循环继承')
+    expect(result.pages).toHaveLength(doc.pages.length)
   })
 
   it('preserves an explicit none reference even when the default template has content', () => {

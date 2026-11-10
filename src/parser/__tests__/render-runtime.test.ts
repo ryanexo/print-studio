@@ -111,6 +111,7 @@ describe('render execution routing', () => {
   it('generates identical bound HTML and warnings in a reusable worker', async () => {
     const { factory, runtime, workers } = setup()
     const document = documentWith('text', 'rect', 'table')
+    document.pages[0].elements[2].props.heightMode = 'fixed'
     document.pages[0].elements[0].props.text = '{{ amount }}'
     const expected = await renderPrintTemplate(document, { amount: 17 })
     const result = await runtime.html(document, { amount: 17 })
@@ -226,8 +227,10 @@ describe('render execution routing', () => {
 
   it('retains locale-specific warnings across the worker boundary', async () => {
     const { runtime, workers } = setup()
-    const expected = await renderPrintTemplate(documentWith('table'), {})
-    const result = await runtime.html(documentWith('table'), {})
+    const document = documentWith('table')
+    document.pages[0].elements[0].props.heightMode = 'fixed'
+    const expected = await renderPrintTemplate(document, {})
+    const result = await runtime.html(document, {})
     expect(result.warnings).toEqual(expected.warnings)
     expect(workers[0].requests[0].locale.name).toBe(DEFAULT_LOCALE)
   })
@@ -259,7 +262,8 @@ describe('render execution routing', () => {
     const { runtime } = setup()
     const expected = await renderPrintTemplate(document, input)
     const result = await runtime.html(document, input)
-    expect(result.execution.backend).toBe('worker')
+    expect(result.execution.backend).toBe('main')
+    expect(result.execution.reason).toBe('element-capability')
     expect(result.html).toBe(expected.html)
     expect(result.html.match(/<section /g)?.length).toBeGreaterThan(1)
   })

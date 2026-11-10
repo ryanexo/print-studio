@@ -22,7 +22,13 @@ const html = computed(() => {
     props.node.props,
   ) as unknown as TableProps
   return renderTableHtml(
-    tableProps,
+    {
+      ...tableProps,
+      rows:
+        tableProps.rows.length > 0
+          ? tableProps.rows.slice(0, 1)
+          : [tableProps.columns.map(() => '')],
+    },
     {
       elementHeightMm: props.node.height,
       elementWidthMm: props.node.width,

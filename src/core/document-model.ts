@@ -23,9 +23,13 @@ import type {
 import { normalizeDataSources } from './data-source'
 import { elementRegistry } from './element-registry'
 import { constrainElementSize } from './element-transform'
-import { DesignerException } from './errors'
+import { describeError, DesignerException } from './errors'
 import { pruneFollowBlocks } from './follow-block'
 import { pointsNodePatch } from './geometry'
+import {
+  copyPageExtensions,
+  validateTemplateDependencies,
+} from './page-extensions'
 import {
   getPageContentRect,
   resolvePageLayout,
@@ -99,6 +103,12 @@ export function resolveTemplateInheritance(
     chain.push(ancestor)
     const baseTemplateId: string | undefined = ancestor.baseTemplateId
     ancestor = doc.templates?.find((item) => item.id === baseTemplateId)
+    if (ancestor?.owner) {
+      throw new DesignerException(
+        trans('core.pageExtensions.internalTemplate'),
+        { code: 'template.internal-resource' },
+      )
+    }
   }
   const page = getTemplatePage(template, pageNumber)
   const disabledIndex = chain.findIndex(
@@ -241,7 +251,11 @@ export function applyMeasureSize(
   node: ElementNode,
   definition = elementRegistry.get(node.type),
 ): void {
-  const size = definition?.measureSize?.({ node, props: node.props })
+  const size = definition?.measureSize?.({
+    mode: 'design',
+    node,
+    props: node.props,
+  })
   if (!size) {
     return
   }
@@ -329,6 +343,7 @@ export function resolveDocumentTemplate(
   if (
     id === NO_TEMPLATE_ID ||
     !template ||
+    template.owner !== undefined ||
     !isTemplateEnabled(template, pageNumber)
   ) {
     return undefined
@@ -355,12 +370,22 @@ export function resolveDocumentPageLayout(
 export function resolvePageTemplates(
   doc: PrintDocument,
   resolveElement: (node: ElementNode) => ElementNode = (node) => node,
+  onWarning: (message: string) => void = console.warn,
 ): PrintDocument {
   if (!doc.templates?.length) {
     return doc
   }
   const pages = doc.pages.map((page, index) => {
-    const template = resolveDocumentTemplate(doc, page, index + 1)
+    let template: PageTemplate | undefined
+    try {
+      template = resolveDocumentTemplate(doc, page, index + 1)
+      if (template) {
+        validateTemplateDependencies(template)
+      }
+    } catch (error) {
+      onWarning(describeError(error))
+      return { ...page, templateId: NO_TEMPLATE_ID }
+    }
     const mergeable =
       template !== undefined &&
       (template.background !== undefined ||
@@ -735,6 +760,11 @@ export function deserializeDocument(
     templates,
     version: DOCUMENT_VERSION,
   }
+  for (const container of [...iterateElementContainers(document)]) {
+    for (const node of container.elements) {
+      copyPageExtensions(document, node, node, elements)
+    }
+  }
   pruneFollowBlocks(document)
   return { document, skippedTypes }
 }
@@ -876,7 +906,24 @@ function deserializeTemplates(
         id,
         name,
         oddPages: source.oddPages !== false,
+        owner:
+          source.owner &&
+          typeof source.owner.elementId === 'string' &&
+          typeof source.owner.purpose === 'string'
+            ? { ...source.owner }
+            : undefined,
         page,
+        requiredElements: Array.isArray(source.requiredElements)
+          ? source.requiredElements
+              .filter(
+                (item) =>
+                  typeof item?.elementId === 'string' &&
+                  typeof item?.type === 'string',
+              )
+              .map((item) => {
+                return { ...item }
+              })
+          : undefined,
       })
     }
   }

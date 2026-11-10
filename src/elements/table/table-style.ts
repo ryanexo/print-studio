@@ -121,6 +121,7 @@ export interface TableOverflow {
 }
 
 export interface TablePagination {
+  fixedRows?: boolean
   /** 跨页策略：false 时超出部分裁剪不跨页 */
   crossPage: boolean
   /** 空白补行：数据不足时补空行到每页固定行数（出库单 / 送货单场景） */
@@ -128,7 +129,7 @@ export interface TablePagination {
   positionMode?: 'fixed' | 'flow'
   /** 跨页时下一页重复表头 */
   repeatHeader: boolean
-  /** 每页固定行数（0 = 按可用高度自动）；兼作空白补行的补齐目标 */
+  /** 固定模式下的每页行数；兼作空白补行的补齐目标。 */
   rowsPerPage: number
 }
 
@@ -212,6 +213,7 @@ export function defaultTablePagination(): TablePagination {
   return {
     crossPage: true,
     fillEmptyRows: false,
+    fixedRows: false,
     positionMode: 'fixed',
     repeatHeader: true,
     rowsPerPage: 0,
@@ -321,12 +323,17 @@ function toPagination(raw: unknown): TablePagination {
   return {
     crossPage: source.crossPage !== false,
     fillEmptyRows: source.fillEmptyRows === true,
+    fixedRows: source.fixedRows ?? Number(source.rowsPerPage) > 0,
     positionMode: source.positionMode === 'flow' ? 'flow' : 'fixed',
     repeatHeader: source.repeatHeader !== false,
     rowsPerPage:
-      typeof source.rowsPerPage === 'number' && source.rowsPerPage > 0
+      typeof source.rowsPerPage === 'number' &&
+      Number.isFinite(source.rowsPerPage) &&
+      source.rowsPerPage >= 1
         ? Math.trunc(source.rowsPerPage)
-        : 0,
+        : source.fixedRows
+          ? 10
+          : 0,
   }
 }
 

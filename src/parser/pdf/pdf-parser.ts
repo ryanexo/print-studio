@@ -17,6 +17,7 @@ import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
 import { rotatedAabb } from '@/core/geometry'
 import { resolvePageBackground } from '@/core/render/color'
+import { reportElementFailure } from '@/core/render/element-warning'
 import { escapeHtml, styleToString } from '@/core/render/html'
 import { imageToDataUrl, loadImageElement } from '@/core/render/image'
 import { loadJspdf } from '@/core/render/jspdf-loader'
@@ -31,6 +32,7 @@ import type { DocumentParser } from '../types'
 
 export interface PdfParseOptions {
   fontCss?: string
+  onWarning?: (message: string) => void
   /** 光栅化密度（每毫米像素），默认 300dpi */
   rasterPxPerMm?: number
   signal?: AbortSignal
@@ -216,14 +218,20 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       }
       const definition = this.elements.get(node.type)
       if (!definition) {
-        throw new Error(
-          trans('core.documentModel.unregisteredElementType', {
-            elementType: node.type,
-          }),
+        reportElementFailure(
+          node,
+          new Error(
+            trans('core.documentModel.unregisteredElementType', {
+              elementType: node.type,
+            }),
+          ),
+          options.onWarning,
         )
+        continue
       }
-      draw.setElementOpacity(node.opacity)
+      pdf.saveGraphicsState()
       try {
+        draw.setElementOpacity(node.opacity)
         if (Math.abs(node.rotation) > 0.01) {
           await this.drawRotated(
             pdf,
@@ -245,15 +253,12 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
           })
         }
       } catch (error) {
-        throw new DesignerException(
-          trans('parser.pdfParser.elementDrawFailed', {
-            elementId: node.id,
-            elementType: node.type,
-          }),
-          { cause: error, code: 'render.pdf-element-failed' },
-        )
+        options.signal?.throwIfAborted()
+        reportElementFailure(node, error, options.onWarning)
+      } finally {
+        pdf.restoreGraphicsState()
+        draw.resetElementOpacity()
       }
-      draw.resetElementOpacity()
     }
   }
 }

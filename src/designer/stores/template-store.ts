@@ -2,6 +2,7 @@ import { cloneDeep } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
+import type { ElementRegistry } from '@/core/element-registry'
 import type { PageLayout } from '@/core/page-layout'
 import type { PageNode, PageTemplate, PrintDocument } from '@/core/types'
 
@@ -17,7 +18,13 @@ import {
   resolveDocumentTemplate,
   resolveTemplateInheritance,
 } from '@/core/document-model'
+import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
+import {
+  copyPageExtensions,
+  prunePageExtensions,
+  validateTemplateDependencies,
+} from '@/core/page-extensions'
 import { resolvePageLayout } from '@/core/page-layout'
 import { trans } from '@/locales/runtime'
 
@@ -34,6 +41,7 @@ import type { createUiStore } from './ui-store'
  */
 export function createTemplateStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
+  elements?: ElementRegistry
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
   page: Pick<ReturnType<typeof createPageStore>, 'active'>
   ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
@@ -47,11 +55,12 @@ export function createTemplateStore(deps: {
     const editingId = ref<null | string>(null)
     const editingPageId = ref<null | string>(null)
 
-    const list = computed(() => document.value.templates ?? [])
+    const all = computed(() => document.value.templates ?? [])
+    const list = computed(() => all.value.filter((template) => !template.owner))
 
     const editingTemplate = computed(() => {
       return editingId.value
-        ? list.value.find((template) => template.id === editingId.value)
+        ? all.value.find((template) => template.id === editingId.value)
         : undefined
     })
 
@@ -70,7 +79,7 @@ export function createTemplateStore(deps: {
     })
 
     function getTemplate(id: string): PageTemplate | undefined {
-      return list.value.find((template) => template.id === id)
+      return all.value.find((template) => template.id === id)
     }
 
     /** 解析页面应用的模板：缺省解析到内置空白模板，悬空引用为 undefined */
@@ -105,7 +114,7 @@ export function createTemplateStore(deps: {
     }
 
     function getByPage(pageId: string): PageTemplate | undefined {
-      return list.value.find((template) =>
+      return all.value.find((template) =>
         getTemplatePages(template).some((page) => page.id === pageId),
       )
     }
@@ -124,8 +133,9 @@ export function createTemplateStore(deps: {
         return existing
       }
       const template = cloneDeep(source)
+      validateTemplateDependencies(template)
       resolveTemplateInheritance(
-        { ...document.value, templates: [...list.value, template] },
+        { ...document.value, templates: [...all.value, template] },
         template,
       )
       pushTemplate(template)
@@ -176,6 +186,12 @@ export function createTemplateStore(deps: {
       template.page.elements = source.elements.map((node) => {
         const clone = cloneElement(node)
         clone.id = createId('el')
+        copyPageExtensions(
+          document.value,
+          node,
+          clone,
+          deps.elements ?? elementRegistry,
+        )
         return clone
       })
       template.page.guides = source.guides.map((guide) => {
@@ -212,6 +228,18 @@ export function createTemplateStore(deps: {
       const template = getTemplate(id)
       if (!template) {
         return
+      }
+      if (patch.baseTemplateId && getTemplate(patch.baseTemplateId)?.owner) {
+        throw new DesignerException(
+          trans('core.pageExtensions.internalTemplate'),
+          { code: 'template.internal-resource' },
+        )
+      }
+      if (template.owner && patch.facingPages) {
+        throw new DesignerException(
+          trans('core.pageExtensions.internalTemplate'),
+          { code: 'template.internal-resource' },
+        )
       }
       if (patch.baseTemplateId !== undefined) {
         const candidate = {
@@ -270,6 +298,12 @@ export function createTemplateStore(deps: {
       if (!template) {
         return
       }
+      if (template.owner) {
+        throw new DesignerException(
+          trans('core.pageExtensions.internalTemplate'),
+          { code: 'template.internal-resource' },
+        )
+      }
       if (template.builtin) {
         throw new DesignerException(
           trans('designer.templateStore.builtinRemoveDenied'),
@@ -289,11 +323,12 @@ export function createTemplateStore(deps: {
       document.value.templates = (document.value.templates ?? []).filter(
         (item) => item.id !== id,
       )
-      for (const item of list.value) {
+      for (const item of all.value) {
         if (item.baseTemplateId === id) {
           item.baseTemplateId = undefined
         }
       }
+      prunePageExtensions(document.value)
       syncAppliedPageDimensions(BLANK_TEMPLATE_ID)
       pushHistory()
     }
@@ -364,6 +399,12 @@ export function createTemplateStore(deps: {
       ) {
         return
       }
+      if (template?.owner) {
+        throw new DesignerException(
+          trans('core.pageExtensions.internalTemplate'),
+          { code: 'template.internal-resource' },
+        )
+      }
       const idSet = new Set(pageIds)
       const candidate = {
         ...document.value,
@@ -410,7 +451,7 @@ export function createTemplateStore(deps: {
       if (template) {
         const candidate = {
           ...document.value,
-          templates: list.value.map((item) => {
+          templates: all.value.map((item) => {
             if (item.id !== template.id) {
               return item
             }
@@ -456,6 +497,12 @@ export function createTemplateStore(deps: {
       const inherited = template.page.elements.map((node) => {
         const copy = cloneElement(node)
         copy.id = createId('el')
+        copyPageExtensions(
+          document.value,
+          node,
+          copy,
+          deps.elements ?? elementRegistry,
+        )
         return copy
       })
       page.elements.unshift(...inherited)

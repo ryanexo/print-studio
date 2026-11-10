@@ -130,6 +130,9 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
 
     if (resultExecution.backend !== 'main') {
       const kind = resultExecution.backend === 'worker' ? 'html' : 'prepare'
+      const workerOptions = parseOptions
+        ? { ...parseOptions, onWarning: undefined }
+        : undefined
       const result = await worker.execute(
         {
           document,
@@ -137,7 +140,7 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
           kind,
           options:
             kind === 'html'
-              ? (parseOptions as HtmlParseOptions | undefined)
+              ? (workerOptions as HtmlParseOptions | undefined)
               : undefined,
         },
         config.workerTimeoutMs,
@@ -157,11 +160,15 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     if (output === undefined) {
       prepared ??= prepareDocument(document, input, elements)
       execution.signal?.throwIfAborted()
+      warnings = [...prepared.warnings]
       output = await parser.parse(prepared.document, {
         ...parseOptions,
+        onWarning(message: string) {
+          warnings.push(message)
+          parseOptions?.onWarning?.(message)
+        },
         signal: execution.signal,
       })
-      warnings = prepared.warnings
     }
 
     execution.signal?.throwIfAborted()
@@ -248,30 +255,46 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
       return await runResourceTask(
         async (signal) => {
           const config = options.config?.() ?? createRuntimeConfig().rendering
+          const resourceWarnings: string[] = []
           const preparation = prepareResources(
             document,
             input,
             elements,
             config.fonts,
             signal,
+            (message) => resourceWarnings.push(message),
           )
           if (!preparation) {
-            return execute(format, document, input, parseOptions, {
-              ...execution,
-              signal,
-            })
+            const result = await execute(
+              format,
+              document,
+              input,
+              parseOptions,
+              {
+                ...execution,
+                signal,
+              },
+            )
+            result.warnings = [
+              ...new Set([...resourceWarnings, ...result.warnings]),
+            ]
+            return result
           }
 
           const fonts = await preparation
           try {
             signal.throwIfAborted()
-            return await execute(
+            const result = await execute(
               format,
               document,
               input,
               { ...parseOptions, fontCss: fonts.css },
               { ...execution, signal },
             )
+            result.warnings = [
+              ...new Set([...resourceWarnings, ...result.warnings]),
+            ]
+            return result
           } finally {
             fonts.dispose()
           }

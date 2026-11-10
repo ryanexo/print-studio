@@ -28,12 +28,17 @@ import {
   resolvePageTemplates,
 } from './document-model'
 import { createDocumentBindingSession } from './document-variable-resolver'
-import { elementRegistry, resolveElementRegistry } from './element-registry'
+import {
+  elementRegistry,
+  paginateElement,
+  resolveElementRegistry,
+} from './element-registry'
+import { describeError } from './errors'
 import { expandFlowPage } from './flow-expand'
 import { validateFollowBlocks } from './follow-block'
 import { unionRects } from './geometry'
 import { preparePageOverflow } from './overflow-expand'
-import { getPageContentRect } from './page-layout'
+import { getPageContentRect, resolvePageLayout } from './page-layout'
 import { expandRepeatGroup } from './repeat-expand'
 
 export interface ExpandResult {
@@ -62,11 +67,16 @@ export function expandDocument(
     )
     const firstPageNumber = pages.length + 1
     const getPage = (draftIndex: number): PageLayout => {
-      return resolveDocumentPageLayout(
-        template,
-        page,
-        firstPageNumber + draftIndex,
-      )
+      try {
+        return resolveDocumentPageLayout(
+          template,
+          page,
+          firstPageNumber + draftIndex,
+        )
+      } catch (error) {
+        warnings.add(describeError(error))
+        return resolvePageLayout(page)
+      }
     }
     if (template.followBlocks?.some((block) => block.pageId === page.id)) {
       const drafts = expandFlowPage({
@@ -97,8 +107,10 @@ export function expandDocument(
     }
     pages.push(...continuations)
   }
-  const materialized = resolvePageTemplates({ ...template, pages }, (node) =>
-    resolveElementNode(node, context, warnings),
+  const materialized = resolvePageTemplates(
+    { ...template, pages },
+    (node) => resolveElementNode(node, context, warnings),
+    (message) => warnings.add(message),
   )
   return {
     document: bindings.resolve(
@@ -178,7 +190,7 @@ function paginateStaticElements(
       props: node.props,
       warnings,
     }
-    const chunks = paginate(context)
+    const chunks = paginateElement(elements, context)
     if (!chunks || chunks.length === 0) {
       continue
     }

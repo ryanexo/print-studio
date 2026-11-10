@@ -13,7 +13,7 @@ afterEach(() => {
 })
 
 describe('parser error propagation', () => {
-  it('rejects rotated output when a canvas context is unavailable', async () => {
+  it('isolates rotated output when a canvas context is unavailable', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     const drawElement = vi.fn()
     const elements = new ElementRegistry()
@@ -23,30 +23,34 @@ describe('parser error propagation', () => {
     node.rotation = 45
     page.elements.push(node)
 
+    const warnings: string[] = []
     await expect(
-      new PdfParser(elements).parse({
-        name: 'Failure',
-        pages: [page],
-        version: '1.0',
-      }),
-    ).rejects.toMatchObject({
-      cause: { code: 'render.pdf-rotated-element-failed' },
-      name: 'DesignerException',
-    })
+      new PdfParser(elements).parse(
+        { name: 'Failure', pages: [page], version: '1.0' },
+        { onWarning: (message) => warnings.push(message) },
+      ),
+    ).resolves.toBeInstanceOf(Blob)
+    expect(warnings).toHaveLength(1)
     expect(drawElement).not.toHaveBeenCalled()
   })
 
   it.each(['html', 'pdf', 'rotatedPdf'] as const)(
-    'rejects %s output when an element renderer fails',
+    'isolates %s output when an element renderer fails',
     async (format) => {
       const failure = new Error('Renderer failed')
       const elements = new ElementRegistry()
       elements.register({
         ...rectElement,
-        toHtml() {
+        toHtml({ node }) {
+          if (node.name === 'healthy') {
+            return 'healthy output'
+          }
           throw failure
         },
-        toPdf() {
+        toPdf({ node }) {
+          if (node.name === 'healthy') {
+            return
+          }
           throw failure
         },
       })
@@ -56,15 +60,19 @@ describe('parser error propagation', () => {
       page.elements.push(node)
       const parser =
         format === 'html' ? new HtmlParser(elements) : new PdfParser(elements)
-      await expect(
-        parser.parse({ name: 'Failure', pages: [page], version: '1.0' }),
-      ).rejects.toMatchObject({
-        cause:
-          format === 'rotatedPdf'
-            ? expect.objectContaining({ cause: failure })
-            : failure,
-        name: 'DesignerException',
-      })
+      page.elements.push(createElement('rect', { name: 'healthy' }, elements))
+      const warnings: string[] = []
+      const output = await parser.parse(
+        { name: 'Failure', pages: [page], version: '1.0' },
+        { onWarning: (message) => warnings.push(message) },
+      )
+      expect(warnings).toHaveLength(1)
+      expect(warnings[0]).toContain(node.name)
+      if (format === 'html') {
+        expect(output).toContain('healthy output')
+      } else {
+        expect(output).toBeInstanceOf(Blob)
+      }
     },
   )
 })

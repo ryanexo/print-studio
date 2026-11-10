@@ -25,6 +25,12 @@ import {
   captureLayoutReferences,
   copyLayoutReferences,
 } from '@/core/layout-references'
+import {
+  assertPageExtensionReferences,
+  assertRequiredElementMutation,
+  copyPageExtensions,
+  prunePageExtensions,
+} from '@/core/page-extensions'
 import { clamp, round } from '@/core/units'
 import { trans } from '@/locales/runtime'
 
@@ -176,10 +182,19 @@ export function createElementStore(deps: {
       if (!found || found.node.locked) {
         return false
       }
+      assertRequiredElementMutation(document.value, found.node, patch)
+      assertPageExtensionReferences(
+        document.value,
+        { ...found.node, ...patch },
+        elements,
+      )
       Object.assign(
         found.node,
         constrainElementSize(found.node, patch, elements),
       )
+      if ('props' in patch || 'type' in patch) {
+        prunePageExtensions(document.value, elements)
+      }
       if ('props' in patch) {
         applyMeasureSize(found.node, elements.get(found.node.type))
       }
@@ -201,6 +216,17 @@ export function createElementStore(deps: {
         options: MutationOptions = {},
         baseline: { geometry: NodeGeometry; id: string }[] = [],
       ): ElementLayoutPatch[] => {
+        for (const { id, patch } of patches) {
+          const node = getNode(id)
+          if (node) {
+            assertRequiredElementMutation(document.value, node, patch)
+            assertPageExtensionReferences(
+              document.value,
+              { ...node, ...patch },
+              elements,
+            )
+          }
+        }
         for (const { geometry, id } of baseline) {
           const node = getNode(id)
           if (node) {
@@ -251,7 +277,13 @@ export function createElementStore(deps: {
         if (!found || found.node.locked) {
           return
         }
-        found.node.props = { ...found.node.props, ...patch }
+        const candidate = {
+          ...found.node,
+          props: { ...found.node.props, ...patch },
+        }
+        assertPageExtensionReferences(document.value, candidate, elements)
+        found.node.props = candidate.props
+        prunePageExtensions(document.value, elements)
         applyMeasureSize(found.node, elements.get(found.node.type))
         deps.layout.apply()
         if (!options.transient) {
@@ -265,10 +297,17 @@ export function createElementStore(deps: {
       if (ids.length === 0) {
         return
       }
+      for (const id of ids) {
+        const node = getNode(id)
+        if (node) {
+          assertRequiredElementMutation(document.value, node)
+        }
+      }
       const idSet = new Set(ids)
       for (const page of iterateElementContainers(document.value)) {
         page.elements = page.elements.filter((node) => !idSet.has(node.id))
       }
+      prunePageExtensions(document.value)
       // 从循环区块中剔除被删元素，区块成员为空时一并移除
       if (document.value.repeatGroups?.length) {
         document.value.repeatGroups = document.value.repeatGroups
@@ -310,6 +349,7 @@ export function createElementStore(deps: {
           elementName: found.node.name,
         })
         Object.assign(clone, translateNodePatch(clone, 3, 3))
+        copyPageExtensions(document.value, found.node, clone, elements)
         found.page.elements.push(clone)
         const mapping = mappings.get(found.page.id) ?? new Map<string, string>()
         mapping.set(id, clone.id)
@@ -451,6 +491,11 @@ export function createElementStore(deps: {
         }
         // 锁定仅约束画布交互（移动 / 缩放等按 locked 过滤），不影响选中状态：
         // 图层面板与选区展示均允许锁定元素保持选中
+        if (flag === 'visible') {
+          assertRequiredElementMutation(document.value, found.node, {
+            visible: !found.node.visible,
+          })
+        }
         found.node[flag] = !found.node[flag]
         pushHistory()
       },

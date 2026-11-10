@@ -21,38 +21,25 @@ const props = defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: TableOverflow] }>()
 const ctx = useEditorContext()
 const store = ctx.store()
-const templates = computed(() =>
-  store.template.list.filter((item) => !item.builtin),
-)
 const selected = computed(() =>
-  templates.value.find((item) => item.id === props.modelValue?.templateId),
+  store.template.get(props.modelValue?.templateId ?? ''),
 )
-const templateOptions = computed(() =>
-  templates.value.map((item) => {
-    return { label: item.name, value: item.id }
-  }),
-)
-const targetOptions = computed(() =>
-  targets.value.map((item) => {
-    return { label: item.name, value: item.id }
-  }),
-)
-const targets = computed(
-  () =>
-    selected.value?.page.elements.filter(
-      (item) => item.type === props.node.type,
-    ) ?? [],
-)
-
-function changeTemplate(value: unknown): void {
-  const template = templates.value.find((item) => item.id === value)
-  update({
-    elementId:
-      template?.page.elements.find((item) => item.type === props.node.type)
-        ?.id ?? '',
-    templateId: String(value ?? ''),
-  })
-}
+const dependencyWarning = computed(() => {
+  const template = selected.value
+  if (!template) {
+    return ''
+  }
+  const target = template.page.elements.find(
+    (item) => item.id === props.modelValue?.elementId,
+  )
+  if (!target || !target.visible || target.type !== props.node.type) {
+    return trans('core.pageExtensions.invalidDependency', {
+      elementId: props.modelValue?.elementId ?? '',
+      templateName: template.name,
+    })
+  }
+  return ''
+})
 
 function update(patch: Partial<TableOverflow>): void {
   if (props.modelValue) {
@@ -74,6 +61,7 @@ function createLayout(): void {
   )
   const target = cloneElement(props.node)
   target.id = createId('el')
+  target.visible = true
   target.x = 15
   target.y = 25
   target.width = 180
@@ -81,10 +69,16 @@ function createLayout(): void {
   target.props.heightMode = 'auto'
   target.props = {
     ...target.props,
-    overflow: { ...props.modelValue, enabled: false },
+    overflow: {
+      ...props.modelValue,
+      elementId: '',
+      enabled: false,
+      templateId: '',
+    },
     pagination: {
       crossPage: true,
       fillEmptyRows: false,
+      fixedRows: false,
       positionMode: 'fixed',
       repeatHeader: true,
       rowsPerPage: 0,
@@ -95,6 +89,8 @@ function createLayout(): void {
     elements: [target],
     id: template.id,
   }
+  template.owner = { elementId: props.node.id, purpose: 'overflow' }
+  template.requiredElements = [{ elementId: target.id, type: target.type }]
   ctx.commands.invoke('template.import', template)
   update({ elementId: target.id, templateId: template.id })
 }
@@ -109,41 +105,25 @@ function editLayout(): void {
 <template>
   <div class="continuation-layout">
     <div class="continuation-layout__fields">
-      <div class="continuation-layout__field">
-        <div class="continuation-layout__label-row">
-          <span>{{ trans('designer.continuationLayout.layoutLabel') }}</span>
-          <span v-if="selected" class="continuation-layout__size">
-            {{
-              trans('designer.continuationLayout.paperSize', {
-                width: selected.page.width,
-                height: selected.page.height,
-              })
-            }}
-          </span>
-        </div>
-        <t-select
-          :value="modelValue?.templateId"
-          :options="templateOptions"
-          :aria-label="trans('designer.continuationLayout.layoutLabel')"
-          :placeholder="trans('designer.continuationLayout.selectLayout')"
-          @change="changeTemplate"
-        />
-      </div>
-      <div v-if="selected" class="continuation-layout__field">
-        <span class="continuation-layout__label-row">
-          {{ trans('designer.continuationLayout.targetLabel') }}
-        </span>
-        <t-select
-          :value="modelValue?.elementId"
-          :options="targetOptions"
-          :aria-label="trans('designer.continuationLayout.targetLabel')"
-          :placeholder="trans('designer.continuationLayout.selectTarget')"
-          @change="update({ elementId: String($event) })"
-        />
-      </div>
+      <span>
+        {{
+          selected?.name ?? trans('designer.continuationLayout.missingLayout')
+        }}
+      </span>
+      <span>{{ trans('designer.continuationLayout.boundTarget') }}</span>
     </div>
+    <t-alert
+      v-if="dependencyWarning"
+      theme="warning"
+      :message="dependencyWarning"
+    />
     <div class="continuation-layout__actions">
-      <t-button size="small" variant="outline" @click="createLayout">
+      <t-button
+        v-if="!selected"
+        size="small"
+        variant="outline"
+        @click="createLayout"
+      >
         {{ trans('designer.continuationLayout.create') }}
       </t-button>
       <t-button

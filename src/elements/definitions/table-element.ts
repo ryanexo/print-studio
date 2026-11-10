@@ -18,7 +18,6 @@ import { defineElement } from '@/core/element-registry'
 import { propertyBinding } from '@/core/inspector'
 import { getPageContentRect } from '@/core/page-layout'
 import { FONT_FAMILIES } from '@/core/render/text-layout'
-import { round } from '@/core/units'
 import { trans } from '@/locales/runtime'
 
 import type {
@@ -694,17 +693,70 @@ const inspectorSections: InspectorSection[] = [
         type: 'select',
       },
       {
-        help: trans('elements.tableElement.rowsPerPageHint'),
+        get help() {
+          return trans('elements.tableElement.fixedRowsHelp')
+        },
+        key: 'pagination.fixedRows',
+        get label() {
+          return trans('elements.tableElement.fixedRowsLabel')
+        },
+        showIf: (props) =>
+          props.heightMode === 'auto' && paginationOf(props).crossPage,
+        type: 'boolean',
+        value: {
+          get(node) {
+            return paginationOf(node.props).fixedRows
+          },
+          set(node, value) {
+            const pagination = paginationOf(node.props)
+            return {
+              props: {
+                ...node.props,
+                pagination: {
+                  ...pagination,
+                  fixedRows: Boolean(value),
+                  rowsPerPage: Math.max(1, pagination.rowsPerPage || 10),
+                },
+              },
+            }
+          },
+        },
+      },
+      {
+        disabledIf: (props) => !paginationOf(props).fixedRows,
+        get help() {
+          return trans('elements.tableElement.rowsPerPageHint')
+        },
         key: 'pagination.rowsPerPage',
         get label() {
           return trans('elements.tableElement.rowsPerPageLabel')
         },
         max: 500,
-        min: 0,
+        min: 1,
         showIf: (props) =>
           props.heightMode === 'auto' && paginationOf(props).crossPage,
         step: 1,
         type: 'number',
+        value: {
+          get(node) {
+            return Math.max(1, paginationOf(node.props).rowsPerPage || 10)
+          },
+          set(node, value) {
+            const pagination = paginationOf(node.props)
+            const rows = Math.trunc(Number(value))
+            return {
+              props: {
+                ...node.props,
+                pagination: {
+                  ...pagination,
+                  rowsPerPage: Number.isFinite(rows)
+                    ? Math.min(500, Math.max(1, rows))
+                    : 10,
+                },
+              },
+            }
+          },
+        },
       },
       {
         get help() {
@@ -717,7 +769,7 @@ const inspectorSections: InspectorSection[] = [
         showIf: (props) =>
           props.heightMode === 'auto' &&
           paginationOf(props).crossPage &&
-          paginationOf(props).rowsPerPage > 0,
+          paginationOf(props).fixedRows === true,
         type: 'boolean',
       },
     ],
@@ -893,19 +945,18 @@ export const tableElement = defineElement({
     })
   },
   defaultSize: { height: 40, width: 120 },
-  /**
-   * 表格不能缩小到内容以下：表头 + 行 + 汇总的自然高度。
-   * 最小高度必须与内容自然高度严格相等（不加安全余量）：auto 模式下表格按
-   * 内容渲染，余量会变成拖到最小时定界框底部永远贴不住表格的空白。
-   */
-  getMinSize({ props }) {
+  getMinSize({ node, props }) {
     const tableProps = asTableProps(props)
-    const rowCount = Array.isArray(tableProps.rows) ? tableProps.rows.length : 0
+    const layout = buildTableLayout(
+      { ...tableProps, heightMode: 'auto' },
+      {
+        elementHeightMm: node.height,
+        elementWidthMm: node.width,
+        rows: [tableProps.columns.map(() => '')],
+      },
+    )
     return {
-      height: Math.max(
-        1,
-        resolveTableNaturalHeightMm(tableProps, Math.max(1, rowCount)),
-      ),
+      height: Math.max(1, layout.heightMm),
       width: (tableProps.borders?.outer?.width ?? 0.2) * 2,
     }
   },
@@ -933,20 +984,51 @@ export const tableElement = defineElement({
   get label() {
     return trans('elements.tableElement.tableSection')
   },
-  /** auto 高度模式：属性变化后高度跟随表头 + 行 + 汇总的自然高度 */
-  measureSize({ props }) {
+  /** 设计态仅约束一行数据的最小高度；输出态按全部实际内容测量。 */
+  measureSize({ mode, node, props }) {
     const tableProps = asTableProps(props)
     if (tableProps.heightMode !== 'auto') {
       return {}
     }
-    const rowCount = Array.isArray(tableProps.rows) ? tableProps.rows.length : 0
+    const layout = buildTableLayout(tableProps, {
+      elementHeightMm: node.height,
+      elementWidthMm: node.width,
+      rows:
+        mode === 'design'
+          ? [tableProps.columns.map(() => '')]
+          : tableProps.rows,
+    })
     return {
-      height: round(resolveTableNaturalHeightMm(tableProps, rowCount), 2),
+      height:
+        mode === 'design'
+          ? Math.max(node.height, layout.heightMm)
+          : layout.heightMm,
     }
   },
   normalizeProps: (props) => normalizeTableProps(props),
   order: 80,
   overflow: resolveTableOverflow,
+  pageExtensions: {
+    rebind(node, _purpose, templateId, elementId) {
+      node.props.overflow = {
+        ...asTableProps(node.props).overflow,
+        elementId,
+        templateId,
+      }
+    },
+    references(node) {
+      const settings = asTableProps(node.props).overflow
+      return settings.templateId
+        ? [
+            {
+              elementId: settings.elementId,
+              purpose: 'overflow',
+              templateId: settings.templateId,
+            },
+          ]
+        : []
+    },
+  },
   /** 打印跨页：按可用页高切块，块 0 留原页、其余块由文档展开生成延续页 */
   paginate({ getPage, node, page, props }) {
     const tableProps = asTableProps(props)
@@ -968,6 +1050,7 @@ export const tableElement = defineElement({
       getAvailableHeight(0),
       getAvailableHeight(1),
       getAvailableHeight,
+      node.width,
     )
     if (!chunks || chunks.length === 0) {
       return null
@@ -1089,5 +1172,10 @@ export const tableElement = defineElement({
     renderTablePdf(ctx, asTableProps(ctx.props))
   },
   type: 'table',
-  worker: { canExpand: () => true, html: true },
+  worker: {
+    canExpand: (node) =>
+      node.props.heightMode === 'fixed' &&
+      !(node.props.overflow as TableProps['overflow'])?.enabled,
+    html: true,
+  },
 })

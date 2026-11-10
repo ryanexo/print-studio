@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
+import type {ElementRegistry} from '@/core/element-registry';
 import type { PageNode } from '@/core/types'
 
 import {
@@ -10,11 +11,14 @@ import {
   findElementContainer,
   resolveDocumentPageLayout,
 } from '@/core/document-model'
+import { elementRegistry  } from '@/core/element-registry'
+import { DesignerException } from '@/core/errors'
 import { pruneFollowBlocks } from '@/core/follow-block'
 import {
   captureLayoutReferences,
   copyLayoutReferences,
 } from '@/core/layout-references'
+import { copyPageExtensions, prunePageExtensions } from '@/core/page-extensions'
 import { resolvePageLayout } from '@/core/page-layout'
 import { trans } from '@/locales/runtime'
 
@@ -24,6 +28,7 @@ import type { createUiStore } from './ui-store'
 
 export function createPageStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
+  elements?: ElementRegistry
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
   ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
 }) {
@@ -125,6 +130,14 @@ export function createPageStore(deps: {
         }),
         templateId: source.templateId,
       }
+      for (const [nodeIndex, sourceNode] of source.elements.entries()) {
+        copyPageExtensions(
+          document.value,
+          sourceNode,
+          clone.elements[nodeIndex],
+          deps.elements ?? elementRegistry,
+        )
+      }
       document.value.pages.splice(index + 1, 0, clone)
       copyLayoutReferences(
         document.value,
@@ -152,6 +165,7 @@ export function createPageStore(deps: {
         return
       }
       document.value.pages.splice(index, 1)
+      prunePageExtensions(document.value)
       document.value.repeatGroups = document.value.repeatGroups?.filter(
         (group) => group.pageId !== pageId,
       )
@@ -174,6 +188,15 @@ export function createPageStore(deps: {
       const page = getPage(pageId)
       if (!page) {
         return
+      }
+      if (
+        document.value.templates?.find((item) => item.id === patch.templateId)
+          ?.owner
+      ) {
+        throw new DesignerException(
+          trans('core.pageExtensions.internalTemplate'),
+          { code: 'template.internal-resource' },
+        )
       }
       const candidate = { ...page, ...patch }
       const layout = resolveDocumentPageLayout(document.value, candidate)

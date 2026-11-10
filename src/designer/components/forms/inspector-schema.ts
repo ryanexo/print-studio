@@ -145,7 +145,15 @@ export function createInspectorSchema(
   const schema = factory(field, commit, node, elements)
   return [
     Object.assign({}, schema, {
-      props: { ...field.controlProps, ...schema.props },
+      props: {
+        ...field.controlProps,
+        ...schema.props,
+        disabled:
+          field.disabledIf?.(node.props) ??
+          (schema.props && 'disabled' in schema.props
+            ? schema.props.disabled
+            : field.controlProps?.disabled),
+      },
     }),
   ]
 }
