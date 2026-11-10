@@ -302,7 +302,11 @@ describe('builtin document templates', () => {
     expect(computedMerges(detail)).toEqual(
       groups
         .filter((group) => {
-          return group.start < chunkSize
+          // 截断后仅剩单行的分组不构成合并
+          return (
+            group.start < chunkSize &&
+            Math.min(group.count, chunkSize - group.start) > 1
+          )
         })
         .map((group) => {
           return {
@@ -324,7 +328,8 @@ describe('builtin document templates', () => {
 
     // 汇总区顶边贴合末块底边（跟随区块 gap 0），成员间保持设计间距 4mm
     const label = findNamed(pages[1], tl('costSheetSummaryLabelName'))
-    expect(label.y).toBeCloseTo(lastTable.y + lastTable.height, 5)
+    // 布局坐标统一舍入至 0.01mm，表格自然高度保留三位小数。
+    expect(label.y).toBeCloseTo(lastTable.y + lastTable.height, 2)
     const summaryTable = findNamed(pages[1], tl('costSheetSummaryTableName'))
     expect(summaryTable.y - (label.y + label.height)).toBeCloseTo(4, 5)
 

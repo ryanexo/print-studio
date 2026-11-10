@@ -160,6 +160,75 @@ describe('table merge rules', () => {
 })
 
 describe('table pagination and headers', () => {
+  it.each([false, true])(
+    'limits each page to the design height with bound rows: %s',
+    (bound) => {
+      const props = createProps()
+      props.headerVisible = false
+      props.minRowHeightMm = 10
+      props.pagination.positionMode = 'flow'
+      props.rows = Array.from({ length: 8 }, (_, index) => {
+        return [String(index), '', '']
+      })
+      props.columns[0].bind = 'value'
+      const node = createElement('table', {
+        bindings: bound ? { rows: 'items' } : undefined,
+        height: 35,
+        props: { ...props },
+        y: 20,
+      })
+      const page = createPage(100, 100)
+      page.elements = [node]
+      const result = expandDocument(
+        { name: 'Test', pages: [page], version: '1.0' },
+        {
+          items: props.rows.map((row) => {
+            return { value: row[0] }
+          }),
+        },
+      )
+      const tables = result.document.pages.map((output) => {
+        return output.elements[0]
+      })
+      expect(tables.map((table) => table.props.rows)).toEqual([
+        props.rows.slice(0, 3),
+        props.rows.slice(3, 6),
+        props.rows.slice(6),
+      ])
+      for (const table of tables) {
+        expect(table.height).toBeLessThanOrEqual(node.height)
+      }
+      expect(node.height).toBe(35)
+      expect(node.props.boxHeightMm).toBeUndefined()
+    },
+  )
+
+  it.each([0, -1, NaN, Infinity, 'invalid'])(
+    'falls back to the node height for an invalid derived height: %s',
+    (boxHeightMm) => {
+      const props = createProps()
+      props.headerVisible = false
+      props.minRowHeightMm = 10
+      props.rows = Array.from({ length: 8 }, (_, index) => [String(index)])
+      const page = createPage(100, 100)
+      page.elements = [
+        createElement('table', {
+          height: 35,
+          props: { ...props, boxHeightMm },
+        }),
+      ]
+      const result = expandDocument(
+        { name: 'Test', pages: [page], version: '1.0' },
+        {},
+      )
+      expect(
+        result.document.pages.map((output) => {
+          return (output.elements[0].props.rows as string[][]).length
+        }),
+      ).toEqual([3, 3, 2])
+    },
+  )
+
   it('inherits missing facing-page margins when flowing a table across pages', () => {
     const props = createProps()
     props.headerVisible = false
@@ -459,7 +528,12 @@ describe('table pagination and headers', () => {
       props.pagination.positionMode = mode
       props.merges = [{ col: 0, colspan: 2, row: 0, rowspan: 7 }]
       props.cellOverrides = { '3:2': { bold: true } }
-      const node = createElement('table', { props: { ...props }, x: 4, y: 20 })
+      const node = createElement('table', {
+        height: 35,
+        props: { ...props },
+        x: 4,
+        y: 20,
+      })
       const page = createPage(100, 55, 'Page')
       page.elements = [node]
       const original = JSON.stringify(page)
@@ -474,7 +548,7 @@ describe('table pagination and headers', () => {
         nodes.map((entry) => {
           return entry.y
         }),
-      ).toEqual(mode === 'flow' ? [20, 0] : [20, 20, 20])
+      ).toEqual(mode === 'flow' ? [20, 0, 0] : [20, 20, 20])
       for (const entry of nodes) {
         expect(entry.y + entry.height).toBeLessThanOrEqual(55.001)
         const layout = buildTableLayout(entry.props as unknown as TableProps, {

@@ -121,11 +121,11 @@ export interface TableOverflow {
 }
 
 export interface TablePagination {
-  fixedRows?: boolean
   /** 跨页策略：false 时超出部分裁剪不跨页 */
   crossPage: boolean
   /** 空白补行：数据不足时补空行到每页固定行数（出库单 / 送货单场景） */
   fillEmptyRows: boolean
+  fixedRows?: boolean
   positionMode?: 'fixed' | 'flow'
   /** 跨页时下一页重复表头 */
   repeatHeader: boolean
@@ -139,6 +139,11 @@ export interface TableProps {
   borderColor?: string
   borders: TableBorders
   borderWidth?: number
+  /**
+   * 设计态定界框高度（mm），由绑定解析阶段写入。输出态 measureSize 会把节点高度
+   * 改写为内容自然高度，分页 / 超限判断需以定界框作为单页可用空间上限。
+   */
+  boxHeightMm?: number
   /**
    * 单元格样式覆盖（第三级优先级）：key 为静态默认数据行的 `${row}:${col}`。
    * 绑定数据后行是动态的，覆盖仅对静态行有意义；本版本不提供自由编辑 UI。
@@ -320,20 +325,22 @@ function toPagination(raw: unknown): TablePagination {
     return defaultTablePagination()
   }
   const source = raw as Partial<TablePagination>
+  let rowsPerPage = source.fixedRows ? 10 : 0
+  if (
+    typeof source.rowsPerPage === 'number' &&
+    Number.isFinite(source.rowsPerPage) &&
+    source.rowsPerPage >= 1
+  ) {
+    rowsPerPage = Math.trunc(source.rowsPerPage)
+  }
+
   return {
     crossPage: source.crossPage !== false,
     fillEmptyRows: source.fillEmptyRows === true,
     fixedRows: source.fixedRows ?? Number(source.rowsPerPage) > 0,
     positionMode: source.positionMode === 'flow' ? 'flow' : 'fixed',
     repeatHeader: source.repeatHeader !== false,
-    rowsPerPage:
-      typeof source.rowsPerPage === 'number' &&
-      Number.isFinite(source.rowsPerPage) &&
-      source.rowsPerPage >= 1
-        ? Math.trunc(source.rowsPerPage)
-        : source.fixedRows
-          ? 10
-          : 0,
+    rowsPerPage,
   }
 }
 
@@ -376,6 +383,14 @@ export function normalizeTableProps(
   raw: Record<string, unknown>,
 ): Record<string, unknown> {
   const props: Record<string, unknown> = { ...raw }
+  if (
+    typeof props.boxHeightMm !== 'number' ||
+    !Number.isFinite(props.boxHeightMm) ||
+    props.boxHeightMm <= 0
+  ) {
+    delete props.boxHeightMm
+  }
+
   props.borders = toBorders(props.borders, props.borderColor, props.borderWidth)
   props.background =
     typeof props.background === 'string' ? props.background : '#ffffff'

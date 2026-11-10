@@ -148,7 +148,9 @@ describe('canvas follow layout', () => {
 
   it('keeps financial signatures and a QR code beside each other after moving and expanding a table', () => {
     const store = ctx.store()
-    const table = required(store.element.add('table', { x: 10, y: 10 }))
+    const table = required(
+      store.element.add('table', { height: 200, x: 10, y: 10 }),
+    )
     const signature = required(store.element.add('text', { x: 10, y: 100 }))
     const code = required(
       store.element.add('qrcode', { height: 20, width: 20, x: 150, y: 130 }),

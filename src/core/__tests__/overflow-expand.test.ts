@@ -25,6 +25,7 @@ function fixture(scope: 'all' | 'remaining' = 'all') {
     width: 210,
   })
   const target = createElement('table', {
+    height: 230,
     props: {
       pagination: { repeatHeader: true, rowsPerPage: 12 },
       summary: {
@@ -159,6 +160,21 @@ describe('overflow detail layouts', () => {
         }
       ).values[1],
     ).toBe('465')
+  })
+  it('limits overflow detail pages to the target design height', () => {
+    const { document, target } = fixture()
+    target.height = 35
+    const original = JSON.stringify(document)
+    const result = expandDocument(document, input(30))
+    const tables = result.document.pages.slice(1).map((page) => {
+      return page.elements[1]
+    })
+    expect(tables.length).toBeGreaterThan(3)
+    expect(tables.flatMap((table) => table.props.rows)).toHaveLength(30)
+    for (const table of tables) {
+      expect(table.height).toBeLessThanOrEqual(target.height)
+    }
+    expect(JSON.stringify(document)).toBe(original)
   })
   it('keeps overflow home output on the original page when follow blocks exist', () => {
     const { document, page, table } = fixture()

@@ -37,8 +37,8 @@ const ROW_GAP_MM = 1
 const SECTION_GAP_MM = 4
 const INFO_ROW_Y = 20
 const INFO_ROW_HEIGHT = 5
-/** 明细表设计高度：画布预览高度；打印时按每页可用高度自动切块并跨页续排 */
-const TABLE_DESIGN_HEIGHT = 150
+/** 明细表定界框高度：每页最多在此高度内渲染，放不下才切块跨页续排 */
+const TABLE_DESIGN_HEIGHT = 170
 const SUMMARY_LABEL_Y = INFO_ROW_Y + TABLE_DESIGN_HEIGHT + SECTION_GAP_MM
 const SUMMARY_LABEL_HEIGHT = 5
 const SUMMARY_TABLE_Y = SUMMARY_LABEL_Y + SUMMARY_LABEL_HEIGHT + SECTION_GAP_MM
