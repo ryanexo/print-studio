@@ -54,6 +54,7 @@ export function bindStoreEvents(
     dataSource: store.dataSource,
     document: store.document,
     element: store.element,
+    elementGroup: store.elementGroup,
     followBlock: store.followBlock,
     guide: store.guide,
     history: store.history,
@@ -77,6 +78,7 @@ export function bindStoreEvents(
     dataSource: createDataSourceBindings(bus),
     document: createDocumentBindings(bus),
     element: createElementBindings(store, bus, captureRemovedBlocks),
+    elementGroup: createElementGroupBindings(bus),
     followBlock: createFollowBlockBindings(store, bus, captureRemovedBlocks),
     guide: createGuideBindings(bus),
     history: createHistoryBindings(store, bus),
@@ -454,6 +456,27 @@ function createPluginBindings(
   return {
     add: (name) => () => bus.emit('plugin:registered', { name }),
     remove: (name) => () => bus.emit('plugin:disposed', { name }),
+  }
+}
+
+function createElementGroupBindings(
+  bus: EventBus,
+): ActionEventBindings<EditorStore['elementGroup']> {
+  return {
+    create: () => (group) => {
+      if (group) {
+        bus.emit('element-group:created', { group })
+      }
+    },
+    remove: (id, deleteElements) => () =>
+      bus.emit('element-group:removed', {
+        deleteElements: Boolean(deleteElements),
+        id,
+      }),
+    rename: (id, name) => () =>
+      bus.emit('element-group:updated', { id, patch: { name } }),
+    ungroup: (id) => () =>
+      bus.emit('element-group:removed', { deleteElements: false, id }),
   }
 }
 

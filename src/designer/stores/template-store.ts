@@ -18,6 +18,7 @@ import {
   resolveDocumentTemplate,
   resolveTemplateInheritance,
 } from '@/core/document-model'
+import { pruneElementGroups } from '@/core/element-group'
 import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
 import {
@@ -329,6 +330,7 @@ export function createTemplateStore(deps: {
         }
       }
       prunePageExtensions(document.value)
+      pruneElementGroups(document.value)
       syncAppliedPageDimensions(BLANK_TEMPLATE_ID)
       pushHistory()
     }

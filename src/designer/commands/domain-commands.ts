@@ -35,6 +35,7 @@ export function installDomainCommands(
 ): () => void {
   const pageTitle = () => trans('designer.builtins.pageSettingsTitle')
   const elementTitle = () => trans('designer.builtins.renameTitle')
+  const groupTitle = () => trans('designer.builtins.groupTitle')
   const templateTitle = () => trans('designer.pagesPanel.templatesSection')
   const dataTitle = () => trans('designer.types.data')
   const editTitle = () => trans('designer.types.edit')
@@ -247,6 +248,47 @@ export function installDomainCommands(
       'element.moveByDisplayIndex',
       elementTitle,
       (store) => store.element.moveByDisplayIndex,
+    ),
+    createDomainCommand(
+      'element.moveLayerNodes',
+      elementTitle,
+      (store) => store.element.moveLayerNodes,
+    ),
+    createDomainCommand(
+      'elementGroup.create',
+      groupTitle,
+      (store) => store.elementGroup.create,
+    ),
+    createDomainCommand(
+      'elementGroup.ungroup',
+      groupTitle,
+      (store) => store.elementGroup.ungroup,
+    ),
+    createDomainCommand(
+      'elementGroup.remove',
+      groupTitle,
+      (store) => store.elementGroup.remove,
+      { danger: true },
+    ),
+    createDomainCommand(
+      'elementGroup.rename',
+      groupTitle,
+      (store) => store.elementGroup.rename,
+    ),
+    createDomainCommand(
+      'elementGroup.toggleCollapsed',
+      groupTitle,
+      (store) => store.elementGroup.toggleCollapsed,
+    ),
+    createDomainCommand(
+      'elementGroup.toggleFlag',
+      groupTitle,
+      (store) => store.elementGroup.toggleFlag,
+    ),
+    createDomainCommand(
+      'elementGroup.selectMembers',
+      groupTitle,
+      (store) => store.elementGroup.selectMembers,
     ),
     createDomainCommand(
       'element.removeIds',

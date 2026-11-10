@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
-import type {ElementRegistry} from '@/core/element-registry';
+import type { ElementRegistry } from '@/core/element-registry'
 import type { PageNode } from '@/core/types'
 
 import {
@@ -11,7 +11,7 @@ import {
   findElementContainer,
   resolveDocumentPageLayout,
 } from '@/core/document-model'
-import { elementRegistry  } from '@/core/element-registry'
+import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
 import { pruneFollowBlocks } from '@/core/follow-block'
 import {
@@ -166,6 +166,9 @@ export function createPageStore(deps: {
       }
       document.value.pages.splice(index, 1)
       prunePageExtensions(document.value)
+      document.value.elementGroups = document.value.elementGroups?.filter(
+        (group) => group.pageId !== pageId,
+      )
       document.value.repeatGroups = document.value.repeatGroups?.filter(
         (group) => group.pageId !== pageId,
       )

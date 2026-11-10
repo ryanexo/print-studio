@@ -22,7 +22,8 @@
 | 画布 | Canvas / `canvas-stage.vue` | 承载页面的编辑视图，可平移、缩放；不是页面或纸张本身。 |
 | 元素 | Element / `ElementNode` | 页面中的可编辑对象；不要将打印元素泛称为 Vue“组件”或“控件”。 |
 | 元素定义 | Element Definition / `ElementDefinition` | 描述一种元素的属性、交互能力与输出能力，不是元素实例。 |
-| 图层 | Layer / `layers-panel.vue` | 元素在图层面板中的呈现及叠放关系，当前没有独立图层模型。 |
+| 图层 | Layer / `layers-panel.vue` | 元素在图层面板中的呈现及叠放关系，没有独立图层模型，一个元素即一个图层。 |
+| 图层组 | Layer Group / `ElementGroup`、`store.elementGroup`、`core/element-group.ts` | 容器内叠放连续、可嵌套的一组元素，是通用分组机制；只表达成员关系，不改变元素扁平存储与渲染输出。显隐与锁定落到成员元素，折叠态为界面状态。不同于循环区块与跟随块。 |
 | 定界框元素 | Box-based Element / `x/y/width/height/rotation` | 几何由矩形框及旋转值表达的元素。 |
 | 点驱动元素 | Point-based Element / `pointBased`、`points` | 几何由页面坐标顶点表达；包围盒为派生值，节点 `rotation` 恒为 0。 |
 | 循环区块 | Repeat Group / `RepeatGroup`、`store.repeatGroup` | 同一页面上一组元素绑定数组后重复排布；不是普通分组或嵌套容器。 |

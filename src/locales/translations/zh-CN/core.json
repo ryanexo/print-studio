@@ -116,5 +116,9 @@
   "overflow": {
     "invalidLayout": "明细附页的页面模板不存在，请关闭后重新启用明细附页。",
     "invalidTarget": "附页布局中的明细表格不存在、已隐藏或类型不匹配，请检查附页布局。"
+  },
+  "elementGroup": {
+    "defaultName": "图层组",
+    "numberedName": "图层组 {groupNumber}"
   }
 }

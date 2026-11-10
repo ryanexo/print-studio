@@ -10,6 +10,7 @@ import { createClipboardStore } from './clipboard-store'
 import { createConfigStore } from './config-store'
 import { createDataSourceStore } from './data-source-store'
 import { createDocumentStore } from './document-store'
+import { createElementGroupStore } from './element-group-store'
 import { createElementStore } from './element-store'
 import { createFollowBlockStore } from './follow-block-store'
 import { createGuideStore } from './guide-store'
@@ -116,6 +117,13 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       selection,
       ui,
     })
+    const elementGroup = createElementGroupStore({
+      document,
+      element,
+      history,
+      scope,
+      selection,
+    })
     const clipboard = createClipboardStore({
       document,
       element,
@@ -198,6 +206,7 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
     function resetSession(activateFirstPage: boolean): void {
       selection.reset()
       element.cancelDraft()
+      elementGroup.reset()
       template.exitEdit()
       view.setMarquee(null)
       view.setDraggingGuide(null)
@@ -244,6 +253,7 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       dataSource,
       document,
       element,
+      elementGroup,
       followBlock,
       guide,
       history,
