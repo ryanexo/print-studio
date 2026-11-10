@@ -29,6 +29,10 @@ import type {
 
 import { resolveTableCellStyle } from '../table/table-cell-style'
 import {
+  reconcileTableContinuation,
+  resolveTableContinuation,
+} from '../table/table-continuation'
+import {
   buildTableLayout,
   resolveSummaryValues,
   splitTableChunks,
@@ -1016,6 +1020,7 @@ export const tableElement = defineElement({
         templateId,
       }
     },
+    reconcile: reconcileTableContinuation,
     references(node) {
       const settings = asTableProps(node.props).overflow
       return settings.templateId
@@ -1027,6 +1032,28 @@ export const tableElement = defineElement({
             },
           ]
         : []
+    },
+    resolveTarget: resolveTableContinuation,
+    targetInspectorFields: () => {
+      return [
+        {
+          key: 'pagination.fillEmptyRows',
+          get label() {
+            return trans('elements.tableElement.fillEmptyRowsLabel')
+          },
+          type: 'boolean',
+        },
+        {
+          controlProps: { tableMode: 'layout' },
+          key: 'columns',
+          get label() {
+            return trans('elements.tableElement.columnsLabel')
+          },
+          stacked: true,
+          type: 'table',
+          value: tableValue,
+        },
+      ]
     },
   },
   /** 打印跨页：按可用页高切块，块 0 留原页、其余块由文档展开生成延续页 */

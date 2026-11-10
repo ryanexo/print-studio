@@ -5,7 +5,10 @@ import type { SFormSchema, SFormValues } from '@/components/s-form'
 import type { ElementNode, InspectorSection } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
-import { getVisibleInspectorSections } from '@/core/inspector'
+import {
+  getContextInspectorSections,
+  getVisibleInspectorSections,
+} from '@/core/inspector'
 import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { provideInspectorLayout } from '@/designer/context/inspector-layout'
@@ -68,7 +71,12 @@ const sections = computed<InspectorSection[]>(() => {
     return []
   }
   return getVisibleInspectorSections(
-    definition.value?.inspectorSections ?? [],
+    getContextInspectorSections(
+      definition.value?.inspectorSections ?? [],
+      store.document.data,
+      node.value,
+      ctx.elements,
+    ),
     node.value,
   )
 })

@@ -1,15 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick } from 'vue'
+import { computed } from 'vue'
 
 import type { ElementNode } from '@/core/types'
 import type { TableOverflow } from '@/elements/table/table-style'
 
-import {
-  cloneElement,
-  createId,
-  createPage,
-  createTemplate,
-} from '@/core/document-model'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -18,7 +12,7 @@ const props = defineProps<{
   node: ElementNode
   onCommit?: () => void
 }>()
-const emit = defineEmits<{ 'update:modelValue': [value: TableOverflow] }>()
+defineEmits<{ 'update:modelValue': [value: TableOverflow] }>()
 const ctx = useEditorContext()
 const store = ctx.store()
 const selected = computed(() =>
@@ -40,60 +34,6 @@ const dependencyWarning = computed(() => {
   }
   return ''
 })
-
-function update(patch: Partial<TableOverflow>): void {
-  if (props.modelValue) {
-    emit('update:modelValue', { ...props.modelValue, ...patch })
-    void nextTick().then(() => {
-      props.onCommit?.()
-    })
-  }
-}
-
-function createLayout(): void {
-  const template = createTemplate(
-    trans('designer.continuationLayout.defaultName'),
-    {
-      height: 297,
-      margins: { bottom: 20, left: 15, right: 15, top: 25 },
-      width: 210,
-    },
-  )
-  const target = cloneElement(props.node)
-  target.id = createId('el')
-  target.visible = true
-  target.x = 15
-  target.y = 25
-  target.width = 180
-  target.rotation = 0
-  target.props.heightMode = 'auto'
-  target.props = {
-    ...target.props,
-    overflow: {
-      ...props.modelValue,
-      elementId: '',
-      enabled: false,
-      templateId: '',
-    },
-    pagination: {
-      crossPage: true,
-      fillEmptyRows: false,
-      fixedRows: false,
-      positionMode: 'fixed',
-      repeatHeader: true,
-      rowsPerPage: 0,
-    },
-  }
-  template.page = {
-    ...createPage(210, 297, template.name, { margins: template.page.margins }),
-    elements: [target],
-    id: template.id,
-  }
-  template.owner = { elementId: props.node.id, purpose: 'overflow' }
-  template.requiredElements = [{ elementId: target.id, type: target.type }]
-  ctx.commands.invoke('template.import', template)
-  update({ elementId: target.id, templateId: template.id })
-}
 
 function editLayout(): void {
   if (selected.value) {
@@ -118,14 +58,6 @@ function editLayout(): void {
       :message="dependencyWarning"
     />
     <div class="continuation-layout__actions">
-      <t-button
-        v-if="!selected"
-        size="small"
-        variant="outline"
-        @click="createLayout"
-      >
-        {{ trans('designer.continuationLayout.create') }}
-      </t-button>
       <t-button
         size="small"
         variant="outline"

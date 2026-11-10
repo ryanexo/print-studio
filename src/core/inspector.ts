@@ -1,11 +1,35 @@
+import type { ElementRegistry } from './element-registry'
 import type {
   ElementNode,
   InspectorBinding,
   InspectorField,
   InspectorSection,
+  PrintDocument,
 } from './types'
 
 import { containsExpression, isPlainObject } from './data-context'
+import { getPageExtensionContext } from './page-extensions'
+
+export function getContextInspectorSections(
+  sections: InspectorSection[],
+  document: PrintDocument,
+  node: ElementNode,
+  registry: ElementRegistry,
+): InspectorSection[] {
+  const context = getPageExtensionContext(document, node, registry)
+  const fields = context?.capability.targetInspectorFields?.(context.purpose)
+  if (!fields) {
+    return sections
+  }
+  return sections.map((section) => {
+    return {
+      ...section,
+      fields: section.fields.flatMap((field) => {
+        return fields.filter((replacement) => replacement.key === field.key)
+      }),
+    }
+  })
+}
 
 export function getPanelInspectorSections(
   sections: InspectorSection[],

@@ -29,6 +29,7 @@ const props = defineProps<{
   propsObject: Record<string, unknown>
   showMergeRules?: boolean
   tableMode: 'columns' | 'headers' | 'rows' | 'summary'
+  widthOnly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -332,9 +333,15 @@ function setSummaryText(index: number, text: string): void {
             :label="trans('designer.fieldTable.bindingPlaceholder')"
             :help="trans('designer.fieldTable.bindingTitle')"
           >
-            <t-input v-model="column.bind" :spellcheck="false" @blur="commit" />
+            <t-input
+              v-model="column.bind"
+              :readonly="widthOnly"
+              :spellcheck="false"
+              @blur="!widthOnly && commit()"
+            />
             <template #actions>
               <t-button
+                v-if="!widthOnly"
                 variant="text"
                 shape="square"
                 :disabled="!rowsBinding"
@@ -384,7 +391,7 @@ function setSummaryText(index: number, text: string): void {
         </div>
         <!-- 高级设置：对齐 / 字体 / 颜色 / 格式化 / 空值 / 动态合并 / 宽度钳制 -->
         <div
-          v-if="expanded || expandedColumnIndex === index"
+          v-if="!widthOnly && (expanded || expandedColumnIndex === index)"
           class="field-table__advanced"
         >
           <designer-field :label="trans('designer.fieldTable.alignTitle')">

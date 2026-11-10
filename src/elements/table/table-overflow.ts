@@ -91,9 +91,7 @@ export function resolveTableOverflow({
             code: 'overflow.invalid-target',
           })
         }
-        const layout = normalizeTableProps(
-          target.props,
-        ) as unknown as TableProps
+        const layout = normalizeTableProps(target.props) as unknown as TableProps
         const merges = resolveTableMerges(props)
         const rows = props.rows.slice(offset).map((row) => [...row])
         for (const merge of merges) {

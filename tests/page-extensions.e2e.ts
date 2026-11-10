@@ -14,7 +14,10 @@ test('protects internal layout dependencies through commands and observes store 
     const stop = ctx.events.on('*', (name) => events.push(name))
     const store = ctx.store()
     store.document.create()
-    const source = store.element.add('table')!
+    const source = store.element.add('table')
+    if (!source) {
+      throw new Error('Missing source table')
+    }
     const target = createElement('table')
     const template = createTemplate('内部清单')
     template.page.elements = [target]
@@ -23,9 +26,9 @@ test('protects internal layout dependencies through commands and observes store 
     await ctx.commands.execute('template.import', template)
     store.element.updateProps(source.id, {
       overflow: {
+        elementId: target.id,
         enabled: true,
         templateId: template.id,
-        elementId: target.id,
         threshold: 2,
       },
     })
@@ -43,10 +46,10 @@ test('protects internal layout dependencies through commands and observes store 
     stop()
     stopLogging()
     return {
-      protectedTarget: Boolean(protectedTarget?.visible),
-      visibleTemplates,
-      templateId: template.id,
       events,
+      protectedTarget: Boolean(protectedTarget?.visible),
+      templateId: template.id,
+      visibleTemplates,
       warnings: store.ui.toasts.map((item) => item.text),
     }
   })
@@ -66,7 +69,10 @@ test('switches row modes and creates a bound layout without table selectors', as
     const ctx = window.__designer
     const store = ctx.store()
     store.document.create()
-    const node = store.element.add('table')!
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing source table')
+    }
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
     store.selection.set([node.id])
     await ctx.commands.execute('element.openSettings')
@@ -95,17 +101,27 @@ test('switches row modes and creates a bound layout without table selectors', as
   await expect(rowInput).toBeDisabled()
   await mode.click()
   await expect(rowInput).toHaveValue('5')
-  await page.evaluate(() => {
+  const events = await page.evaluate(() => {
     const store = window.__designer.store()
-    const node = store.selection.primary!
+    const node = store.selection.primary
+    if (!node) {
+      throw new Error('Missing selected table')
+    }
+    const events: string[] = []
+    const stopLogging = window.__designer.events.on('*', console.log)
+    const stop = window.__designer.events.on('*', (name) => events.push(name))
     store.element.updateProps(node.id, {
       overflow: { ...(node.props.overflow as object), enabled: true },
     })
+    stop()
+    stopLogging()
+    return events
   })
   const layout = dialog.locator('.continuation-layout')
-  await layout.getByRole('button', { name: /新建/ }).click()
   await expect(layout.locator('.t-select')).toHaveCount(0)
   await expect(layout).toContainText('明细来源：当前表格')
+  await expect(layout.getByRole('button', { name: /编辑/ })).toBeEnabled()
+  expect(events).toContain('action:element.updateProps')
   const internal = await page.evaluate(() => {
     const store = window.__designer.store()
     return store.document.data.templates?.filter((item) => item.owner).length

@@ -1,15 +1,21 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import type { ElementNode } from '@/core/types'
+
+import { resolvePageExtensionNode } from '@/core/page-extensions'
+import { useEditorContext } from '@/designer/context/editor-context'
 
 import FieldTableStructure from '../fields/field-table-structure.vue'
 import FieldTable from '../fields/field-table.vue'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     /** 节点数据绑定（表格控件据此派生行绑定状态与相对绑定根路径） */
     bindings?: Record<string, string>
     node?: ElementNode
-    tableMode?: 'columns' | 'headers' | 'rows' | 'structure' | 'summary'
+    tableMode?:
+      'columns' | 'headers' | 'layout' | 'rows' | 'structure' | 'summary'
   }>(),
   { bindings: undefined, node: undefined, tableMode: 'rows' },
 )
@@ -20,6 +26,28 @@ const model = defineModel<Record<string, unknown>>({
   },
 })
 const emit = defineEmits<{ commit: [] }>()
+const ctx = useEditorContext()
+const structureNode = computed(() => {
+  if (props.tableMode !== 'layout' || !props.node) {
+    return props.node
+  }
+  return resolvePageExtensionNode(
+    ctx.store().document.data,
+    { ...props.node, props: model.value },
+    ctx.elements,
+  )
+})
+const structureModel = computed({
+  get() {
+    if (props.tableMode !== 'layout' || !props.node) {
+      return model.value
+    }
+    return structureNode.value?.props ?? model.value
+  },
+  set(value) {
+    model.value = value
+  },
+})
 
 function commit(): void {
   emit('commit')
@@ -28,10 +56,11 @@ function commit(): void {
 
 <template>
   <field-table-structure
-    v-if="tableMode === 'structure'"
-    v-model="model"
-    :bindings="bindings"
-    :node="node"
+    v-if="tableMode === 'structure' || tableMode === 'layout'"
+    v-model="structureModel"
+    :width-only="tableMode === 'layout'"
+    :bindings="tableMode === 'layout' ? structureNode?.bindings : bindings"
+    :node="structureNode"
     @commit="commit"
   />
   <field-table
