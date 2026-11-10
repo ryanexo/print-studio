@@ -32,6 +32,7 @@ import { elementRegistry, resolveElementRegistry } from './element-registry'
 import { expandFlowPage } from './flow-expand'
 import { validateFollowBlocks } from './follow-block'
 import { unionRects } from './geometry'
+import { preparePageOverflow } from './overflow-expand'
 import { getPageContentRect } from './page-layout'
 import { expandRepeatGroup } from './repeat-expand'
 
@@ -52,7 +53,13 @@ export function expandDocument(
   context.elements = elements
   const groups = template.repeatGroups ?? []
   const pages: PageNode[] = []
-  for (const page of template.pages) {
+  for (const sourcePage of template.pages) {
+    const { continuations, page, resolveNode } = preparePageOverflow(
+      template,
+      sourcePage,
+      context,
+      warnings,
+    )
     const firstPageNumber = pages.length + 1
     const getPage = (draftIndex: number): PageLayout => {
       return resolveDocumentPageLayout(
@@ -67,6 +74,7 @@ export function expandDocument(
         document: template,
         getPage,
         page,
+        resolveNode,
         warnings,
       })
       pages.push(
@@ -83,8 +91,11 @@ export function expandDocument(
         }),
       )
     } else {
-      pages.push(...expandPage(page, groups, context, warnings, getPage))
+      pages.push(
+        ...expandPage(page, groups, context, warnings, getPage, resolveNode),
+      )
     }
+    pages.push(...continuations)
   }
   const materialized = resolvePageTemplates({ ...template, pages }, (node) =>
     resolveElementNode(node, context, warnings),
@@ -113,13 +124,14 @@ function expandPage(
   context: ReturnType<typeof createDataContext>,
   warnings: WarningCollector,
   getPage: (draftIndex: number) => PageLayout,
+  resolveNode: (node: ElementNode) => ElementNode,
 ): PageNode[] {
   getPageContentRect(getPage(0))
   const pageGroups = groups.filter((group) => group.pageId === page.id)
   const memberIds = new Set(pageGroups.flatMap((group) => group.elementIds))
   const staticElements = page.elements
     .filter((node) => !memberIds.has(node.id))
-    .map((node) => resolveElementNode(node, context, warnings))
+    .map(resolveNode)
   const registry = resolveElementRegistry(context)
 
   const drafts: PageDraft[] = [{ elements: [...staticElements] }]

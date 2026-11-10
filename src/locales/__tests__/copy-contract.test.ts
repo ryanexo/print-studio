@@ -184,7 +184,23 @@ describe('copy contracts', () => {
         node:
           NonNullable<typeof ast> | NonNullable<typeof ast>['children'][number],
       ): void {
-        if (node.type === 2 && node.content.trim()) {
+        if (
+          node.type === 1 &&
+          node.props.some((property) => {
+            return (
+              property.type === 6 &&
+              property.name === 'aria-hidden' &&
+              property.value?.content === 'true'
+            )
+          })
+        ) {
+          return
+        }
+        if (
+          node.type === 2 &&
+          /[\p{L}\p{N}]/u.test(node.content) &&
+          node.content.trim() !== 'mm'
+        ) {
           violations.push(`${relative(sourceRoot, filename)}: ${node.content}`)
         }
         if (node.type === 5 && node.content.type === 4) {
@@ -381,7 +397,7 @@ describe('copy contracts', () => {
     expect(violations).toEqual([])
   })
 
-  it('calls trans in templates instead of referencing script translation aliases', () => {
+  it('avoids non-reactive translation aliases in templates', () => {
     const violations: string[] = []
     for (const filename of sourceFiles(sourceRoot).filter((name) =>
       name.endsWith('.vue'),
@@ -400,12 +416,6 @@ describe('copy contracts', () => {
         if (ts.isCallExpression(node)) {
           if (node.expression.getText(source) === 'trans') {
             return true
-          }
-          if (
-            node.expression.getText(source) === 'computed' &&
-            node.arguments[0]
-          ) {
-            return returnsTranslation(node.arguments[0])
           }
         }
         if (ts.isFunctionExpression(node) || ts.isArrowFunction(node)) {

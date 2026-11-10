@@ -8,6 +8,7 @@
 import { isPlainObject } from '@/core/data-context'
 import { isNoColor } from '@/core/render/color'
 import { ptToMm, PX_PER_MM } from '@/core/units'
+import { trans } from '@/locales/runtime'
 
 export type TableHAlign = 'center' | 'left' | 'right'
 export type TableVAlign = 'bottom' | 'middle' | 'top'
@@ -110,6 +111,15 @@ export interface TableSummary {
   values?: string[]
 }
 
+export interface TableOverflow {
+  elementId: string
+  enabled: boolean
+  message: string
+  scope: 'all' | 'remaining'
+  templateId: string
+  threshold: number
+}
+
 export interface TablePagination {
   /** 跨页策略：false 时超出部分裁剪不跨页 */
   crossPage: boolean
@@ -160,6 +170,7 @@ export interface TableProps {
   minRowHeightMm?: number
   /** 表级空值默认文本；列级 nullText 优先 */
   nullText?: string
+  overflow: TableOverflow
   /** 单元格内边距（mm） */
   padding: number
   pagination: TablePagination
@@ -375,9 +386,28 @@ export function normalizeTableProps(
       ? props.fontSize
       : 9
   props.padding =
-    typeof props.padding === 'number' && props.padding >= 0 ? props.padding : 1.5
+    typeof props.padding === 'number' && props.padding >= 0
+      ? props.padding
+      : 1.5
   props.heightMode = props.heightMode === 'auto' ? 'auto' : 'fixed'
   props.summary = toSummary(props.summary)
+  const overflow = isPlainObject(props.overflow) ? props.overflow : {}
+  props.overflow = {
+    elementId: typeof overflow.elementId === 'string' ? overflow.elementId : '',
+    enabled: overflow.enabled === true,
+    message:
+      typeof overflow.message === 'string'
+        ? overflow.message
+        : trans('elements.tableElement.overflowMessageDefault'),
+    scope: overflow.scope === 'remaining' ? 'remaining' : 'all',
+    templateId:
+      typeof overflow.templateId === 'string' ? overflow.templateId : '',
+    threshold:
+      typeof overflow.threshold === 'number' &&
+      Number.isFinite(overflow.threshold)
+        ? Math.max(1, Math.trunc(overflow.threshold))
+        : 8,
+  }
   props.pagination = toPagination(props.pagination)
   props.merges = Array.isArray(props.merges) ? props.merges : []
   props.mergeRules = normalizeTableMergeRules(props.mergeRules)

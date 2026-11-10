@@ -1,0 +1,134 @@
+import { trans } from '@/locales/runtime'
+
+import type { DataContext, WarningCollector } from './data-context'
+import type { ElementOverflowResult } from './element-registry'
+import type { ElementNode, PageNode, PrintDocument } from './types'
+
+import { resolveElementNode } from './data-context'
+import {
+  cloneElement,
+  createId,
+  NO_TEMPLATE_ID,
+  resolveDocumentPageLayout,
+  resolveTemplateInheritance,
+} from './document-model'
+import { resolveElementRegistry } from './element-registry'
+import { DesignerException } from './errors'
+
+export function preparePageOverflow(
+  document: PrintDocument,
+  page: PageNode,
+  context: DataContext,
+  warnings: WarningCollector,
+): {
+  continuations: PageNode[]
+  page: PageNode
+  resolveNode: (node: ElementNode) => ElementNode
+} {
+  const registry = resolveElementRegistry(context)
+  const continuations: PageNode[] = []
+  const resolvedNodes = new Map<string, ElementNode>()
+  const memberIds = new Set(
+    [...(document.repeatGroups ?? []), ...(document.followBlocks ?? [])]
+      .filter((group) => group.pageId === page.id)
+      .flatMap((group) => group.elementIds),
+  )
+  const elements = page.elements.map((source) => {
+    const overflow = registry.get(source.type)?.overflow
+    if (!source.visible || !overflow || memberIds.has(source.id)) {
+      return source
+    }
+    const resolved = resolveElementNode(cloneElement(source), context, warnings)
+    const result = overflow({
+      node: resolved,
+      page: resolveDocumentPageLayout(document, page),
+      warnings,
+    })
+    if (!result) {
+      resolvedNodes.set(source.id, resolved)
+      return source
+    }
+    continuations.push(
+      ...expandContinuation(document, result, context, warnings),
+    )
+    resolvedNodes.set(source.id, result.node)
+    return result.node
+  })
+  return {
+    continuations,
+    page: { ...page, elements },
+    resolveNode(node) {
+      return (
+        resolvedNodes.get(node.id) ??
+        resolveElementNode(node, context, warnings)
+      )
+    },
+  }
+}
+
+function expandContinuation(
+  document: PrintDocument,
+  result: ElementOverflowResult,
+  context: DataContext,
+  warnings: WarningCollector,
+): PageNode[] {
+  const request = result.continuation
+  const template = document.templates?.find(
+    (item) => item.id === request.templateId,
+  )
+  if (!template) {
+    throw new DesignerException(trans('core.overflow.invalidLayout'), {
+      code: 'overflow.invalid-layout',
+    })
+  }
+  const layout = resolveTemplateInheritance(document, template).page
+  const target = layout.elements.find((node) => node.id === request.elementId)
+  if (!target || !target.visible) {
+    throw new DesignerException(trans('core.overflow.invalidTarget'), {
+      code: 'overflow.invalid-target',
+    })
+  }
+  const node = request.prepare(
+    resolveElementNode(cloneElement(target), context, warnings),
+  )
+  const registry = resolveElementRegistry(context)
+  const size = registry
+    .get(node.type)
+    ?.measureSize?.({ node, props: node.props })
+  Object.assign(node, size)
+  const chunks = registry.get(node.type)?.paginate?.({
+    getPage: () => layout,
+    node,
+    page: layout,
+    props: node.props,
+    warnings,
+  })
+  const content = layout.elements.filter((item) => item.id !== target.id)
+  return (
+    chunks ?? [{ height: node.height, props: node.props, y: node.y }]
+  ).map((chunk, index) => {
+    return {
+      ...layout,
+      background: template.background ?? layout.background,
+      elements: [
+        ...content.map((item) => {
+          const copy = resolveElementNode(cloneElement(item), context, warnings)
+          copy.id = createId('el')
+          return copy
+        }),
+        {
+          ...node,
+          bindings: undefined,
+          height: chunk.height,
+          id: createId('el'),
+          props: chunk.props,
+          y: chunk.y ?? node.y,
+        },
+      ],
+      guides: [],
+      id: createId('page'),
+      name: template.name + ' · ' + (index + 1),
+      templateId: NO_TEMPLATE_ID,
+    }
+  })
+}

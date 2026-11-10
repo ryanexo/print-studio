@@ -35,6 +35,7 @@ import {
   splitTableChunks,
 } from '../table/table-layout'
 import { resolveTableMerges, sliceTableMerges } from '../table/table-merges'
+import { resolveTableOverflow } from '../table/table-overflow'
 import { renderTablePdf } from '../table/table-pdf-render'
 import { renderTableHtml } from '../table/table-render'
 import {
@@ -132,6 +133,75 @@ function headerAlignOptions(): { label: string; value: string }[] {
 }
 
 const inspectorSections: InspectorSection[] = [
+  {
+    advanced: true,
+    fields: [
+      {
+        key: 'overflow.enabled',
+        get label() {
+          return trans('elements.tableElement.overflowEnabled')
+        },
+        type: 'boolean',
+      },
+      {
+        key: 'overflow.threshold',
+        get label() {
+          return trans('elements.tableElement.overflowThreshold')
+        },
+        min: 1,
+        showIf: (props) => asTableProps(props).overflow.enabled,
+        step: 1,
+        type: 'number',
+      },
+      {
+        key: 'overflow.message',
+        get label() {
+          return trans('elements.tableElement.overflowMessage')
+        },
+        showIf: (props) => asTableProps(props).overflow.enabled,
+        type: 'string',
+      },
+      {
+        get help() {
+          return trans('elements.tableElement.overflowScopeHelp')
+        },
+        key: 'overflow.scope',
+        get label() {
+          return trans('elements.tableElement.overflowScope')
+        },
+        options: [
+          {
+            get label() {
+              return trans('elements.tableElement.overflowAll')
+            },
+            value: 'all',
+          },
+          {
+            get label() {
+              return trans('elements.tableElement.overflowRemaining')
+            },
+            value: 'remaining',
+          },
+        ],
+        showIf: (props) => asTableProps(props).overflow.enabled,
+        type: 'select',
+      },
+      {
+        key: 'overflow',
+        get label() {
+          return trans('elements.tableElement.overflowLayout')
+        },
+        showIf: (props) => asTableProps(props).overflow.enabled,
+        type: 'tableContinuationLayout',
+      },
+    ],
+    get tab() {
+      return trans('elements.tableElement.printTab')
+    },
+    get title() {
+      return trans('elements.tableElement.overflowSection')
+    },
+  },
   {
     advanced: true,
     fields: [
@@ -876,6 +946,7 @@ export const tableElement = defineElement({
   },
   normalizeProps: (props) => normalizeTableProps(props),
   order: 80,
+  overflow: resolveTableOverflow,
   /** 打印跨页：按可用页高切块，块 0 留原页、其余块由文档展开生成延续页 */
   paginate({ getPage, node, page, props }) {
     const tableProps = asTableProps(props)
@@ -933,7 +1004,7 @@ export const tableElement = defineElement({
             chunk.startRow,
             chunk.rows.length,
           ),
-          rowOffset: chunk.startRow,
+          rowOffset: (tableProps.rowOffset ?? 0) + chunk.startRow,
           rows: chunkRows,
           sourceRows: undefined,
           summary: withSummaryValues(
@@ -995,6 +1066,7 @@ export const tableElement = defineElement({
     // 固定高度不参与跨页：解析行明显超出定界框时提示切换自动高度
     if (
       props.heightMode !== 'auto' &&
+      !asTableProps(props).overflow.enabled &&
       rows.length > 0 &&
       resolveTableNaturalHeightMm(props as unknown as TableProps, rows.length) >
         node.height + 0.5

@@ -10,6 +10,10 @@ export {
   ElementRegistry,
   elementRegistry,
 } from './element-registry'
-export type { ElementDefinition } from './element-registry'
+export type {
+  ElementDefinition,
+  ElementOverflowContext,
+  ElementOverflowResult,
+} from './element-registry'
 export { DesignerException } from './errors'
 export * from './types'

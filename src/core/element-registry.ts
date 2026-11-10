@@ -47,6 +47,21 @@ export interface PdfElementContext {
   signal?: AbortSignal
 }
 
+export interface ElementOverflowContext {
+  node: ElementNode
+  page: PageLayout
+  warnings: WarningCollector
+}
+
+export interface ElementOverflowResult {
+  continuation: {
+    elementId: string
+    prepare: (target: ElementNode) => ElementNode
+    templateId: string
+  }
+  node: ElementNode
+}
+
 export interface ElementMinSizeContext {
   node: ElementNode
   props: Record<string, unknown>
@@ -152,6 +167,7 @@ export interface ElementDefinition {
   normalizeProps?: (props: Record<string, unknown>) => Record<string, unknown>
   /** 工具栏排序，越小越靠前 */
   order: number
+  overflow?: (ctx: ElementOverflowContext) => ElementOverflowResult | null
   /**
    * 打印跨页能力：文档展开阶段按可用页高把元素切成多块，块 0 留在原页，
    * 其余块生成延续页，跨页公共内容由页面模板提供。返回 null 表示不分页。

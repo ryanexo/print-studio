@@ -161,7 +161,7 @@ describe('binding picker', () => {
     expect(wrapper.findComponent({ name: 'TSelect' }).exists()).toBe(false)
     expect(wrapper.get('output').text()).toBe('1234.5')
     expect(wrapper.get('.binding-picker__preview').text()).toContain(
-      '取第 1 项示例',
+      '第 1 项示例数据',
     )
     await clickButton(wrapper, '应用')
     expect(wrapper.emitted('apply')?.[0]).toEqual(['amount', 'replace'])
@@ -254,7 +254,9 @@ describe('binding picker', () => {
     })
     expect(wrapper.get('output').text()).toBe(`${'a'.repeat(200)}…`)
     const preview = wrapper.get('.binding-picker__preview')
-    expect(preview.text()).toContain('已截断，共 1000000 字符')
+    expect(preview.text()).toContain(
+      '仅显示部分内容，完整内容共 1000000 个字符',
+    )
     expect(preview.text()).toContain('已跳过预览格式化')
     expect(preview.find('[title]').exists()).toBe(false)
     expect(wrapper.html()).not.toContain(text)
@@ -322,7 +324,7 @@ describe('binding picker', () => {
     })
     expect(relative.get('output').text()).toBe('无示例数据')
     expect(relative.get('.binding-picker__preview').text()).not.toContain(
-      '取第 1 项示例',
+      '第 1 项示例数据',
     )
   })
 
