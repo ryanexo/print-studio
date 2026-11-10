@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import type { ElementNode } from '@/core/types'
 import type { TableOverflow } from '@/elements/table/table-style'
 
+import HintText from '@/designer/components/ui/hint-text.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -23,15 +24,18 @@ const dependencyWarning = computed(() => {
   if (!template) {
     return ''
   }
+
   const target = template.page.elements.find(
     (item) => item.id === props.modelValue?.elementId,
   )
+
   if (!target || !target.visible || target.type !== props.node.type) {
     return trans('core.pageExtensions.invalidDependency', {
       elementId: props.modelValue?.elementId ?? '',
       templateName: template.name,
     })
   }
+
   return ''
 })
 
@@ -44,32 +48,29 @@ function editLayout(): void {
 
 <template>
   <div class="continuation-layout">
-    <div class="continuation-layout__fields">
-      <span>
-        {{
-          selected?.name ?? trans('designer.continuationLayout.missingLayout')
-        }}
-      </span>
-      <span>{{ trans('designer.continuationLayout.boundTarget') }}</span>
-    </div>
-    <t-alert
-      v-if="dependencyWarning"
-      theme="warning"
-      :message="dependencyWarning"
+    <t-button
+      size="small"
+      variant="outline"
+      :disabled="!selected"
+      @click="editLayout"
+    >
+      {{ trans('designer.continuationLayout.edit') }}
+    </t-button>
+    <hint-text :text="trans('designer.continuationLayout.triggerHint')" />
+    <hint-text
+      v-if="!selected"
+      variant="danger"
+      :text="trans('designer.continuationLayout.missingLayout')"
     />
-    <div class="continuation-layout__actions">
-      <t-button
-        size="small"
-        variant="outline"
-        :disabled="!selected"
-        @click="editLayout"
-      >
-        {{ trans('designer.continuationLayout.edit') }}
-      </t-button>
-    </div>
-    <p class="continuation-layout__help">
-      {{ trans('designer.continuationLayout.help') }}
-    </p>
+    <hint-text
+      v-else-if="dependencyWarning"
+      variant="danger"
+      :text="dependencyWarning"
+    />
+    <hint-text
+      v-if="selected"
+      :text="trans('designer.continuationLayout.layoutHint')"
+    />
   </div>
 </template>
 
@@ -77,52 +78,11 @@ function editLayout(): void {
 .continuation-layout {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--color-edge);
-  border-radius: var(--td-radius-default);
-  background: var(--color-panel-2);
-  color: var(--color-ink-dim);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.continuation-layout__fields,
-.continuation-layout__field {
-  display: grid;
-  min-width: 0;
+  align-items: flex-start;
   gap: 8px;
+  min-width: 0;
 }
-.continuation-layout__field {
-  gap: 4px;
-}
-.continuation-layout__label-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 12px;
-  color: var(--color-ink);
-  font-weight: 500;
-}
-.continuation-layout__size {
-  color: var(--color-ink-dim);
-  font-size: 11px;
-  font-weight: 400;
-}
-.continuation-layout__field :deep(.t-select) {
+.continuation-layout :deep(.hint-text) {
   width: 100%;
-  min-width: 0;
-}
-.continuation-layout__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.continuation-layout__help {
-  margin: 0;
-  color: var(--color-ink-dim);
-  font-size: 11px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
 }
 </style>
