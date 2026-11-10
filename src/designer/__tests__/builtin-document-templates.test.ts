@@ -10,13 +10,24 @@ import { deserializeDocument } from '@/core/document-model'
 import { elementRegistry } from '@/core/element-registry'
 import { createBuiltinTemplateProvider } from '@/designer/template-library/builtin-templates'
 import { registerBuiltinElements } from '@/elements'
-import { resolveSummaryValues } from '@/elements/table/table-layout'
 import { resolveTableMerges } from '@/elements/table/table-merges'
 import { trans } from '@/locales/runtime'
 
 beforeEach(() => {
   registerBuiltinElements()
 })
+
+function tl(key: string, params?: Record<string, unknown>): string {
+  return trans(`designer.templateLibrary.${key}`, params)
+}
+
+/** 与表格 thousand(2) 格式化器独立对照的金额格式（千分位 + 两位小数） */
+function formatAmount(value: number): string {
+  return value.toLocaleString('en-US', {
+    maximumFractionDigits: 2,
+    minimumFractionDigits: 2,
+  })
+}
 
 function loadDocument(entryId: string): PrintDocument {
   const provider = createBuiltinTemplateProvider(elementRegistry)
@@ -49,6 +60,17 @@ function findTable(page: { elements: ElementNode[] }): ElementNode {
   return table
 }
 
+function findNamed(
+  page: { elements: ElementNode[] },
+  name: string,
+): ElementNode {
+  const node = page.elements.find((element) => element.name === name)
+  if (!node) {
+    throw new Error(`Expanded page is missing element: ${name}`)
+  }
+  return node
+}
+
 function summaryValues(table: ElementNode): string[] {
   return (table.props.summary as { values?: string[] }).values ?? []
 }
@@ -59,6 +81,51 @@ function rowsOf(table: ElementNode): string[][] {
 
 function computedMerges(table: ElementNode) {
   return resolveTableMerges(table.props as unknown as TableProps)
+}
+
+/** 断言元素存在并返回（避免非空断言） */
+function required(node: ElementNode | undefined): ElementNode {
+  if (!node) {
+    throw new Error('Expected element to exist in template')
+  }
+  return node
+}
+
+/** 断言文档至少有一个页面模板并返回首个（避免非空断言） */
+function firstTemplate(document: PrintDocument) {
+  const template = document.templates?.[0]
+  if (!template) {
+    throw new Error('Expected template to exist in document')
+  }
+  return template
+}
+
+interface CategoryGroup {
+  category: string
+  count: number
+  start: number
+}
+
+/** 票面/单据版心边缘（mm）：发票横版 210×140 内容区与 A4 单据内容区 */
+const CONTENT_X_MM = 5
+const CONTENT_RIGHT_MM = 205
+const PO_CONTENT_X_MM = 12
+const PO_CONTENT_RIGHT_MM = 198
+
+/** 按相邻同类分段切分明细数据（与 mergeRules 动态合并语义一致） */
+function contiguousCategoryGroups(
+  items: Array<{ category: string }>,
+): CategoryGroup[] {
+  const groups: CategoryGroup[] = []
+  for (const [index, item] of items.entries()) {
+    const last = groups[groups.length - 1]
+    if (last && last.category === item.category) {
+      last.count += 1
+    } else {
+      groups.push({ category: item.category, count: 1, start: index })
+    }
+  }
+  return groups
 }
 
 describe('builtin document templates', () => {
@@ -78,109 +145,288 @@ describe('builtin document templates', () => {
       expect(document.templates?.length).toBeGreaterThanOrEqual(
         raw.templates?.length ?? 0,
       )
-      expect(expandDocument(document, buildSampleInput(document)).warnings).toEqual(
-        [],
-      )
+      expect(
+        expandDocument(document, buildSampleInput(document)).warnings,
+      ).toEqual([])
     },
   )
 
-  it('keeps order info on the first page and repeats page template content on continuation pages', () => {
+  it('auto-fits purchase order rows per page and repeats page template content', () => {
     const document = deserialize(loadDocument('builtin.purchaseOrder'))
-    const result = expandDocument(document, buildSampleInput(document))
-    expect(result.document.pages).toHaveLength(2)
+    const input = buildSampleInput(document) as {
+      items: Array<{ amount: number; category: string; quantity: number }>
+      order: { orderNo: string }
+    }
+    const result = expandDocument(document, input)
+    const pages = result.document.pages
+    // 明细跨页 + 分批交货计划页
+    expect(pages).toHaveLength(3)
 
-    const firstTable = findTable(result.document.pages[0])
-    const lastTable = findTable(result.document.pages[1])
-    expect(rowsOf(firstTable)).toHaveLength(12)
-    expect(rowsOf(lastTable)).toHaveLength(3)
-    expect(lastTable.props.headerVisible).toBe(true)
-    expect(firstTable.props.resolvedMerges).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ col: 2, row: 0, rowspan: 5 }),
-        expect.objectContaining({ col: 2, row: 10, rowspan: 2 }),
-      ]),
-    )
+    // 每页行数按页高自动计算：各页行数之和 = 总行数，首页行数远超旧的 12 行上限
+    const tableCounts = pages
+      .filter((page) => {
+        return page.elements.some((node) => {
+          return node.type === 'table'
+        })
+      })
+      .map((page) => {
+        return rowsOf(findTable(page)).length
+      })
+    expect(tableCounts.length).toBe(2)
+    expect(tableCounts[0]).toBeGreaterThan(15)
+    expect(tableCounts[0] + tableCounts[1]).toBe(input.items.length)
 
-    const pageTitle = result.document.pages[1].elements.find(
+    // 页面模板内容（标题）在续页重复
+    const pageTitle = pages[1].elements.find(
       (node) =>
-        node.type === 'text' &&
-        node.props.text === trans('designer.templateLibrary.purchaseOrderName'),
+        node.type === 'text' && node.props.text === tl('purchaseOrderName'),
     )
     expect(pageTitle).toBeDefined()
-    expect(summaryValues(lastTable)[4]).toBe('1297')
-    expect(summaryValues(lastTable)[6]).toBe('12,968.40')
+
+    // 末页合计 = 全量合计（期望值由 sampleData 独立推导）
+    const lastTable = findTable(pages[1])
+    expect(lastTable.props.headerVisible).toBe(true)
+    const expectedQuantity = input.items.reduce(
+      (sum, item) => sum + item.quantity,
+      0,
+    )
+    const expectedAmount = input.items.reduce(
+      (sum, item) => sum + item.amount,
+      0,
+    )
+    expect(summaryValues(lastTable)[4]).toBe(String(expectedQuantity))
+    expect(summaryValues(lastTable)[6]).toBe(formatAmount(expectedAmount))
+
+    // 类别合并组与 sampleData 相邻同类段一致（含跨页锚点延续）
+    const groups = contiguousCategoryGroups(input.items)
+    const firstTable = findTable(pages[0])
+    const chunkSize = rowsOf(firstTable).length
+    expect(computedMerges(firstTable)).toEqual(
+      groups
+        .filter((group) => {
+          return group.start < chunkSize
+        })
+        .map((group) => {
+          return {
+            col: 2,
+            colspan: 1,
+            row: group.start,
+            rowspan: Math.min(group.count, chunkSize - group.start),
+          }
+        }),
+    )
+    const lastStart = input.items.length - tableCounts[1]
+    expect(rowsOf(lastTable)[0][2]).toBe(input.items[lastStart].category)
+
+    // 订单条码解析为单号
+    const barcode = pages[0].elements.find((node) => {
+      return node.type === 'barcode'
+    })
+    expect(barcode?.props.value).toBe(input.order.orderNo)
   })
 
-  it('keeps merged category anchors on continuation rows', () => {
+  it('lays out delivery batches via the repeat group on a dedicated page', () => {
     const document = deserialize(loadDocument('builtin.purchaseOrder'))
-    const result = expandDocument(document, buildSampleInput(document))
-    const lastTable = findTable(result.document.pages[1])
-    expect(rowsOf(lastTable)[0][2]).toBe(
-      trans('designer.templateLibrary.purchaseOrderCategoryOffice'),
+    const input = buildSampleInput(document) as {
+      batches: Array<{
+        batchNo: string
+        content: string
+        deliveryDate: string
+        quantity: number
+        transport: string
+      }>
+      order: { orderNo: string }
+    }
+    const result = expandDocument(document, input)
+    const batchesPage = result.document.pages[2]
+
+    // 每个批次生成一份卡片（外框成员副本数 = 批次数）
+    const cardName = tl('purchaseOrderBatchCardName')
+    const cards = batchesPage.elements.filter((node) => {
+      return node.name === cardName
+    })
+    expect(cards).toHaveLength(input.batches.length)
+
+    // 卡片文本解析为批次数据（相对路径绑定）
+    const line1Name = tl('purchaseOrderBatchLine1Name')
+    const firstLine = batchesPage.elements.find((node) => {
+      return node.name === line1Name
+    })
+    expect(firstLine?.props.text).toBe(
+      tl('purchaseOrderBatchLine1Text', {
+        batchNo: input.batches[0].batchNo,
+        deliveryDate: input.batches[0].deliveryDate,
+        quantity: String(input.batches[0].quantity),
+      }),
+    )
+    const line2Name = tl('purchaseOrderBatchLine2Name')
+    const secondLine = batchesPage.elements.find((node) => {
+      return node.name === line2Name
+    })
+    expect(secondLine?.props.text).toBe(
+      tl('purchaseOrderBatchLine2Text', {
+        content: input.batches[0].content,
+        transport: input.batches[0].transport,
+      }),
+    )
+
+    // 追溯二维码解析为单号文案
+    const qrcode = batchesPage.elements.find((node) => {
+      return node.type === 'qrcode'
+    })
+    expect(qrcode?.props.value).toBe(
+      tl('purchaseOrderTraceText', { orderNo: input.order.orderNo }),
     )
   })
 
-  it('renders the cost sheet with rule merges and static summary merges', () => {
+  it('flows the cost sheet across pages and follows the summary block after the last chunk', () => {
     const document = deserialize(loadDocument('builtin.costSheet'))
-    const result = expandDocument(document, buildSampleInput(document))
-    expect(result.document.pages).toHaveLength(1)
+    const input = buildSampleInput(document) as {
+      costItems: Array<{ amount: number; category: string }>
+    }
+    const result = expandDocument(document, input)
+    const pages = result.document.pages
+    // 明细跨两页，汇总区跟随末块
+    expect(pages).toHaveLength(2)
 
-    const detail = findTable(result.document.pages[0])
+    const detail = findTable(pages[0])
     expect(detail.props.mergeRules).toEqual([
       { columns: [0], fields: ['category'], type: 'fields' },
     ])
-    expect(computedMerges(detail)).toEqual([
-      { col: 0, colspan: 1, row: 0, rowspan: 3 },
-      { col: 0, colspan: 1, row: 3, rowspan: 2 },
-      { col: 0, colspan: 1, row: 5, rowspan: 2 },
-      { col: 0, colspan: 1, row: 7, rowspan: 2 },
-    ])
-    expect(
-      resolveSummaryValues(detail.props as unknown as TableProps, rowsOf(detail))[5],
-    ).toBe('181,126.00')
+    // 页 1 行数按页高自动计算（远超旧的 9 行设计）
+    const chunkSize = rowsOf(detail).length
+    expect(chunkSize).toBeGreaterThan(9)
 
-    const summaryTable = result.document.pages[0].elements.filter(
-      (node) => node.type === 'table',
-    )[1]
+    // 合并组与 sampleData 类别连续段一致（含跨页截断）
+    const groups = contiguousCategoryGroups(input.costItems)
+    expect(computedMerges(detail)).toEqual(
+      groups
+        .filter((group) => {
+          return group.start < chunkSize
+        })
+        .map((group) => {
+          return {
+            col: 0,
+            colspan: 1,
+            row: group.start,
+            rowspan: Math.min(group.count, chunkSize - group.start),
+          }
+        }),
+    )
+
+    // 末页合计 = 全量金额合计（分块时已按全量行预计算）
+    const lastTable = findTable(pages[1])
+    const totalAmount = input.costItems.reduce(
+      (sum, item) => sum + item.amount,
+      0,
+    )
+    expect(summaryValues(lastTable)[5]).toBe(formatAmount(totalAmount))
+
+    // 汇总区顶边贴合末块底边（跟随区块 gap 0），成员间保持设计间距 4mm
+    const label = findNamed(pages[1], tl('costSheetSummaryLabelName'))
+    expect(label.y).toBeCloseTo(lastTable.y + lastTable.height, 5)
+    const summaryTable = findNamed(pages[1], tl('costSheetSummaryTableName'))
+    expect(summaryTable.y - (label.y + label.height)).toBeCloseTo(4, 5)
+
+    // 静态汇总表合并与行数保留
     expect(summaryTable.props.merges).toEqual([
       { col: 2, colspan: 1, row: 2, rowspan: 2 },
       { col: 3, colspan: 1, row: 2, rowspan: 2 },
     ])
     expect(rowsOf(summaryTable)).toHaveLength(4)
+
+    // 页面模板页眉（单号条码）在两页重复
+    for (const page of pages) {
+      expect(
+        page.elements.some((node) => {
+          return node.type === 'barcode'
+        }),
+      ).toBe(true)
+    }
   })
 
-  it('replaces overflowing invoice details with the sales list notice and generates list pages', () => {
+  it('renders the invoice ticket at 210x140 and generates full-grid A4 sales list pages', () => {
     const document = deserialize(loadDocument('builtin.invoice'))
-    const result = expandDocument(document, buildSampleInput(document))
-    expect(result.document.pages).toHaveLength(3)
+    const input = buildSampleInput(document) as {
+      invoice: {
+        items: Array<{ amount: number; name: string; taxAmount: number }>
+      }
+    }
+    const result = expandDocument(document, input)
+    const pages = result.document.pages
+    // 首页票面横版 210×140，清单页 A4 纵向
+    expect(pages[0].width).toBe(210)
+    expect(pages[0].height).toBe(140)
+    expect(pages.length).toBeGreaterThanOrEqual(3)
+    for (const listPage of pages.slice(1)) {
+      expect(listPage.width).toBe(210)
+      expect(listPage.height).toBe(297)
+    }
 
-    const homeTable = findTable(result.document.pages[0])
-    const message = trans('designer.templateLibrary.invoiceOverflowMessage')
+    // 首页明细折叠为提示行（超限语义保持现状），合计为全量合计
+    const homeTable = findTable(pages[0])
+    const message = tl('invoiceOverflowMessage')
     expect(rowsOf(homeTable)).toEqual([[message, '', '', '', '', '', '', '']])
-    expect(summaryValues(homeTable)[5]).toBe('25,588.00')
-    expect(summaryValues(homeTable)[7]).toBe('3,326.44')
+    const items = input.invoice.items
+    const expectedAmount = items.reduce((sum, item) => sum + item.amount, 0)
+    const expectedTax = items.reduce((sum, item) => sum + item.taxAmount, 0)
+    expect(summaryValues(homeTable)[5]).toBe(formatAmount(expectedAmount))
+    expect(summaryValues(homeTable)[7]).toBe(formatAmount(expectedTax))
 
-    const firstList = findTable(result.document.pages[1])
-    const lastList = findTable(result.document.pages[2])
-    expect(rowsOf(firstList)).toHaveLength(12)
-    expect(rowsOf(lastList)).toHaveLength(8)
-    expect(rowsOf(lastList)[0][0]).toBe(
-      trans('designer.templateLibrary.invoiceItem13Name'),
-    )
-    expect(summaryValues(lastList)[5]).toBe('25,588.00')
-    expect(summaryValues(lastList)[7]).toBe('3,326.44')
-    for (const listTable of [firstList, lastList]) {
+    // 清单页每页满版：各页表格底边彼此对齐（末页预留合计行空间后仍等高），且不超内容区
+    const listTables = pages.slice(1).map((page) => {
+      return findTable(page)
+    })
+    expect(listTables.length).toBeGreaterThanOrEqual(2)
+    const listContentBottom = 297 - 24
+    const bottoms = listTables.map((table) => {
+      return table.y + table.height
+    })
+    for (const bottom of bottoms) {
+      expect(bottom).toBeCloseTo(bottoms[0], 1)
+    }
+    expect(bottoms[0]).toBeLessThanOrEqual(listContentBottom + 0.05)
+    const counts = listTables.map((table) => {
+      return rowsOf(table).length
+    })
+    expect(counts[0]).toBeGreaterThan(30)
+    // 明细全量承接（空白补行不计入真实行数）
+    const realRowCount = (rows: string[][]): number => {
+      return rows.filter((row) => {
+        return row.some((cell) => {
+          return cell !== ''
+        })
+      }).length
+    }
+    expect(
+      listTables.reduce((sum, table) => sum + realRowCount(rowsOf(table)), 0),
+    ).toBe(items.length)
+    const lastList = listTables[listTables.length - 1]
+    expect(rowsOf(lastList)[0][0]).toBe(items[counts[0]].name)
+    expect(summaryValues(lastList)[5]).toBe(formatAmount(expectedAmount))
+    expect(summaryValues(lastList)[7]).toBe(formatAmount(expectedTax))
+    for (const listTable of listTables) {
       expect(listTable.props.headerVisible).toBe(true)
     }
 
+    // 合计带贴合首页明细表实际底部（跟随区块）
     const homeTableBottom = homeTable.y + homeTable.height
-    const totalFrame = result.document.pages[0].elements.find(
-      (node) =>
-        node.name ===
-        trans('designer.templateLibrary.invoiceTotalFrameName'),
-    )
-    expect(totalFrame).toBeDefined()
-    expect(totalFrame?.y).toBeCloseTo(homeTableBottom, 1)
+    const totalFrame = findNamed(pages[0], tl('invoiceTotalFrameName'))
+    expect(totalFrame.y).toBeCloseTo(homeTableBottom, 1)
+
+    // 价税合计带右分隔线与明细表「金额」列右边界精确对齐
+    const columns = homeTable.props.columns as Array<{ width: number }>
+    const widthTotal = columns.reduce((sum, column) => sum + column.width, 0)
+    const amountEdge =
+      CONTENT_X_MM +
+      ((CONTENT_RIGHT_MM - CONTENT_X_MM) *
+        columns.slice(0, 6).reduce((sum, column) => sum + column.width, 0)) /
+        widthTotal
+    const dividers = pages[0].elements.filter((node) => {
+      return node.type === 'line' && node.name === tl('invoiceTotalDividerName')
+    })
+    const rightEdge = Math.max(...dividers.map((divider) => divider.x))
+    expect(rightEdge).toBeCloseTo(amountEdge, 1)
   })
 
   it('keeps the whole invoice on one page when details fit the threshold', () => {
@@ -193,5 +439,241 @@ describe('builtin document templates', () => {
     expect(result.document.pages).toHaveLength(1)
     const homeTable = findTable(result.document.pages[0])
     expect(rowsOf(homeTable)).toHaveLength(6)
+  })
+})
+
+describe('builtin template edge alignment', () => {
+  function expectFlush(first: ElementNode, second: ElementNode): void {
+    expect(first.y + first.height).toBeCloseTo(second.y, 5)
+  }
+
+  it('keeps invoice ticket bands flush with shared edges and dividers spanning their bands', () => {
+    const document = loadDocument('builtin.invoice')
+    const page = document.pages[0]
+    const byName = (name: string): ElementNode => {
+      return findNamed(page, tl(name))
+    }
+
+    // 通栏元素共享左右边缘
+    const fullNames = [
+      'invoiceTitleName',
+      'invoiceBuyerFrameName',
+      'invoiceItemsTableName',
+      'invoiceTotalFrameName',
+      'invoiceSellerFrameName',
+      'invoiceSignatureName',
+    ]
+    for (const name of fullNames) {
+      const element = byName(name)
+      expect(element.x).toBe(CONTENT_X_MM)
+      expect(element.width).toBe(CONTENT_RIGHT_MM - CONTENT_X_MM)
+    }
+
+    // 带与带齐平堆叠：购买方带 → 明细表 → 价税合计带 → 销售方带
+    const buyer = byName('invoiceBuyerFrameName')
+    const table = byName('invoiceItemsTableName')
+    const totalFrame = byName('invoiceTotalFrameName')
+    const seller = byName('invoiceSellerFrameName')
+    expectFlush(buyer, table)
+    expectFlush(table, totalFrame)
+    expectFlush(totalFrame, seller)
+
+    // 分隔线端点精确落在所在带上下边缘，且两带分隔线竖向对齐（同一 x）
+    const buyerDivider = byName('invoiceBuyerDividerName')
+    expect(buyerDivider.y).toBeCloseTo(buyer.y, 5)
+    expect(buyerDivider.y + buyerDivider.height).toBeCloseTo(
+      buyer.y + buyer.height,
+      5,
+    )
+    const sellerDivider = byName('invoiceSellerDividerName')
+    expect(sellerDivider.y).toBeCloseTo(seller.y, 5)
+    expect(sellerDivider.y + sellerDivider.height).toBeCloseTo(
+      seller.y + seller.height,
+      5,
+    )
+    expect(buyerDivider.x).toBe(sellerDivider.x)
+
+    // 价税合计带两条分隔线都精确跨带
+    const totalDividers = page.elements.filter((node) => {
+      return node.type === 'line' && node.name === tl('invoiceTotalDividerName')
+    })
+    expect(totalDividers).toHaveLength(2)
+    for (const divider of totalDividers) {
+      expect(divider.y).toBeCloseTo(totalFrame.y, 5)
+      expect(divider.y + divider.height).toBeCloseTo(
+        totalFrame.y + totalFrame.height,
+        5,
+      )
+    }
+
+    // 码号行与开票日期行同排同高，日期行右缘对齐内容区右缘
+    const codeRow = byName('invoiceCodeName')
+    const dateRow = byName('invoiceIssueDateName')
+    expect(codeRow.y).toBe(dateRow.y)
+    expect(codeRow.height).toBe(dateRow.height)
+    expect(dateRow.x + dateRow.width).toBeCloseTo(CONTENT_RIGHT_MM, 5)
+
+    // 签章行在销售方带下方以统一间距排布，且不越过票面底边
+    const signature = byName('invoiceSignatureName')
+    expect(signature.y - (seller.y + seller.height)).toBeCloseTo(2.5, 5)
+    expect(signature.y + signature.height).toBeLessThanOrEqual(140)
+  })
+
+  it('keeps purchase order header rows, barcode, and batch page blocks edge aligned', () => {
+    const document = loadDocument('builtin.purchaseOrder')
+    const page = document.pages[0]
+    const supplier = findNamed(page, tl('purchaseOrderSupplierInfoName'))
+    const orderInfo = findNamed(page, tl('purchaseOrderOrderInfoName'))
+
+    // 页眉信息两块同排同高：左块左缘对齐内容区，右块右缘对齐内容区
+    expect(supplier.y).toBe(orderInfo.y)
+    expect(supplier.height).toBe(orderInfo.height)
+    expect(supplier.x).toBe(PO_CONTENT_X_MM)
+    expect(orderInfo.x + orderInfo.width).toBeCloseTo(PO_CONTENT_RIGHT_MM, 5)
+
+    // 订单条码右缘对齐内容区，底边与信息行顶边齐平
+    const barcode = required(
+      page.elements.find((node) => {
+        return node.type === 'barcode'
+      }),
+    )
+    expect(barcode.x + barcode.width).toBeCloseTo(PO_CONTENT_RIGHT_MM, 5)
+    expect(barcode.y + barcode.height).toBeCloseTo(supplier.y, 5)
+
+    // 明细表与信息行保持统一间距，通栏对齐内容区
+    const table = findTable(page)
+    expect(table.y).toBeCloseTo(supplier.y + supplier.height + 3, 5)
+    expect(table.x).toBe(PO_CONTENT_X_MM)
+    expect(table.width).toBe(PO_CONTENT_RIGHT_MM - PO_CONTENT_X_MM)
+
+    // 页面模板：标题/分隔线通栏，页脚两块同排同高且右缘对齐
+    const template = firstTemplate(document).page.elements
+    const title = required(
+      template.find((node) => {
+        return node.name === tl('purchaseOrderTitleName')
+      }),
+    )
+    const divider = required(
+      template.find((node) => {
+        return node.type === 'line'
+      }),
+    )
+    expect(title.x).toBe(PO_CONTENT_X_MM)
+    expect(title.width).toBe(PO_CONTENT_RIGHT_MM - PO_CONTENT_X_MM)
+    expect(divider.x).toBe(PO_CONTENT_X_MM)
+    expect(divider.width).toBe(PO_CONTENT_RIGHT_MM - PO_CONTENT_X_MM)
+    const printTime = required(
+      template.find((node) => {
+        return node.name === tl('purchaseOrderPrintTimeName')
+      }),
+    )
+    const pageNumber = required(
+      template.find((node) => {
+        return node.name === tl('purchaseOrderPageNumberName')
+      }),
+    )
+    expect(printTime.y).toBe(pageNumber.y)
+    expect(printTime.height).toBe(pageNumber.height)
+    expect(pageNumber.x + pageNumber.width).toBeCloseTo(PO_CONTENT_RIGHT_MM, 5)
+
+    // 交货计划页：标题与追溯二维码上下边缘齐平
+    const batchesPage = document.pages[1]
+    const batchesTitle = findNamed(
+      batchesPage,
+      tl('purchaseOrderBatchesTitleName'),
+    )
+    const qrcode = required(
+      batchesPage.elements.find((node) => {
+        return node.type === 'qrcode'
+      }),
+    )
+    expect(batchesTitle.y).toBe(qrcode.y)
+    expect(batchesTitle.height).toBe(qrcode.height)
+    expect(qrcode.x + qrcode.width).toBeCloseTo(PO_CONTENT_RIGHT_MM, 5)
+
+    // 批次卡片：外框通栏，文本相对外框左右内缩对称
+    const card = findNamed(batchesPage, tl('purchaseOrderBatchCardName'))
+    expect(card.x).toBe(PO_CONTENT_X_MM)
+    expect(card.width).toBe(PO_CONTENT_RIGHT_MM - PO_CONTENT_X_MM)
+    const cardLine = required(
+      batchesPage.elements.find((node) => {
+        return node.name === tl('purchaseOrderBatchLine1Name')
+      }),
+    )
+    expect(cardLine.x - card.x).toBeCloseTo(
+      card.x + card.width - (cardLine.x + cardLine.width),
+      5,
+    )
+    expect(cardLine.y - card.y).toBeGreaterThan(0)
+    expect(
+      card.y + card.height - (cardLine.y + cardLine.height),
+    ).toBeGreaterThan(0)
+  })
+
+  it('keeps cost sheet info rows and the summary stack on a uniform rhythm', () => {
+    const document = loadDocument('builtin.costSheet')
+    const page = document.pages[0]
+
+    // 信息两行：同行同高，左块左缘对齐内容区，右块右缘对齐内容区
+    const rowPairs = [
+      ['costSheetCompanyInfoName', 'costSheetPeriodInfoName'],
+      ['costSheetDeptInfoName', 'costSheetSheetNoName'],
+    ] as const
+    for (const [leftName, rightName] of rowPairs) {
+      const left = findNamed(page, tl(leftName))
+      const right = findNamed(page, tl(rightName))
+      expect(left.y).toBe(right.y)
+      expect(left.height).toBe(right.height)
+      expect(left.x).toBe(PO_CONTENT_X_MM)
+      expect(right.x + right.width).toBeCloseTo(PO_CONTENT_RIGHT_MM, 5)
+    }
+    const companyRow = findNamed(page, tl('costSheetCompanyInfoName'))
+    const deptRow = findNamed(page, tl('costSheetDeptInfoName'))
+    expect(deptRow.y - (companyRow.y + companyRow.height)).toBeCloseTo(1, 5)
+
+    // 明细表顶边与信息区保持统一间距，通栏对齐
+    const table = findTable(page)
+    expect(table.y).toBeCloseTo(deptRow.y + deptRow.height + 1, 5)
+    expect(table.x).toBe(PO_CONTENT_X_MM)
+    expect(table.width).toBe(PO_CONTENT_RIGHT_MM - PO_CONTENT_X_MM)
+
+    // 汇总区成员按统一 4mm 间距齐平堆叠
+    const label = findNamed(page, tl('costSheetSummaryLabelName'))
+    const summaryTable = findNamed(page, tl('costSheetSummaryTableName'))
+    const notes = findNamed(page, tl('costSheetNotesName'))
+    const signature = findNamed(page, tl('costSheetSignatureName'))
+    expect(summaryTable.y - (label.y + label.height)).toBeCloseTo(4, 5)
+    expect(notes.y - (summaryTable.y + summaryTable.height)).toBeCloseTo(4, 5)
+    expect(signature.y - (notes.y + notes.height)).toBeCloseTo(4, 5)
+
+    // 页面模板：标题与单号条码上下边缘齐平，页脚两块同排同高
+    const template = firstTemplate(document).page.elements
+    const title = required(
+      template.find((node) => {
+        return node.name === tl('costSheetTitleName')
+      }),
+    )
+    const barcode = required(
+      template.find((node) => {
+        return node.type === 'barcode'
+      }),
+    )
+    expect(title.y).toBe(barcode.y)
+    expect(title.height).toBe(barcode.height)
+    expect(title.x).toBe(PO_CONTENT_X_MM)
+    expect(barcode.x + barcode.width).toBeCloseTo(PO_CONTENT_RIGHT_MM, 5)
+    const printTime = required(
+      template.find((node) => {
+        return node.name === tl('costSheetPrintTimeName')
+      }),
+    )
+    const pageNumber = required(
+      template.find((node) => {
+        return node.name === tl('costSheetPageNumberName')
+      }),
+    )
+    expect(printTime.y).toBe(pageNumber.y)
+    expect(printTime.height).toBe(pageNumber.height)
+    expect(pageNumber.x + pageNumber.width).toBeCloseTo(PO_CONTENT_RIGHT_MM, 5)
   })
 })

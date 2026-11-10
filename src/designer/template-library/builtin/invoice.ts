@@ -19,27 +19,81 @@ import {
   createTemplate,
   DOCUMENT_VERSION,
 } from '@/core/document-model'
+import { ptToMm } from '@/core/units'
 import { trans } from '@/locales/runtime'
 
 import { buildText, dateNowVariable, documentBorders } from './shared'
 
-/** A4 纵向（mm） */
+/** 经典数电票面：横版 210 × 140（mm） */
+const INVOICE_PAGE = { height: 140, width: 210 }
+
+/** 销货清单页：A4 纵向（mm） */
 const A4_PORTRAIT = { height: 297, width: 210 }
 
-/** 发票页边距：版心紧贴纸面，还原真实票面 */
-const PAGE_MARGINS = { bottom: 10, left: 10, right: 10, top: 10 }
+/** 票面边距：版心紧贴纸面，还原真实票面 */
+const PAGE_MARGINS = { bottom: 4, left: 5, right: 5, top: 4 }
 
 const CONTENT_X = PAGE_MARGINS.left
-const CONTENT_WIDTH = A4_PORTRAIT.width - PAGE_MARGINS.left - PAGE_MARGINS.right
+const CONTENT_WIDTH =
+  INVOICE_PAGE.width - PAGE_MARGINS.left - PAGE_MARGINS.right
 
-/** 购买方/密码区 与 销售方/备注 带的竖分隔线位置 */
-const PARTY_DIVIDER_X = CONTENT_X + 127
-/** 价税合计带的两个竖分隔线位置：标签列 / 大写金额列 / 小写金额列 */
-const TOTAL_DIVIDER_LEFT_X = CONTENT_X + 40
-const TOTAL_DIVIDER_RIGHT_X = CONTENT_X + 135
+/** 对齐常量：带内文字水平内缩 / 竖向内缩 / 行间距 / 分段间距（带与带齐平堆叠） */
+const INSET_MM = 1.5
+const BAND_INSET_MM = 1
+const ROW_GAP_MM = 0.5
+const SECTION_GAP_MM = 1
+/** 签章行是票面唯一不齐平堆叠的分段 */
+const SIGNATURE_GAP_MM = 2.5
 
-/** 明细表格顶部：标题、号码区与购买方带依次排布 */
-const ITEMS_TABLE_Y = 68
+/** 明细表格排版度量：与表格布局引擎保持同一行高公式（字号 1.25 行距 + 上下 padding + 边框） */
+const TABLE_FONT_SIZE_PT = 9
+const TABLE_PADDING_MM = 1.2
+/** 表格边框在行高之外的预留：1px @96dpi（与 resolveTableBorderHeightMm 一致） */
+const TABLE_BORDER_MM = 25.4 / 96
+const TABLE_ROW_MM =
+  ptToMm(TABLE_FONT_SIZE_PT) * 1.25 + TABLE_PADDING_MM * 2 + TABLE_BORDER_MM
+
+/** 首页明细超限阈值（超限语义保持现状：超限后首页仅留提示行，下部内容跟随上移） */
+const OVERFLOW_THRESHOLD = 8
+
+/** 票面纵向节奏：标题 → 码号行 → 购买方/密码区带 → 明细表 → 价税合计带 → 销售方/备注带 → 签章行 */
+const TITLE_Y = PAGE_MARGINS.top
+const TITLE_HEIGHT = 9
+const CODE_ROW_Y = TITLE_Y + TITLE_HEIGHT + ROW_GAP_MM
+const CODE_ROW_HEIGHT = 4.5
+const BUYER_BAND_Y = CODE_ROW_Y + CODE_ROW_HEIGHT + SECTION_GAP_MM
+const PARTY_BAND_HEIGHT = 22
+const ITEMS_TABLE_Y = BUYER_BAND_Y + PARTY_BAND_HEIGHT
+/** 设计时明细表高度 = 表头 + threshold 行的自然高度（画布所见即票面排布） */
+const ITEMS_TABLE_HEIGHT = round2(
+  (1 + OVERFLOW_THRESHOLD) * TABLE_ROW_MM + TABLE_BORDER_MM,
+)
+const TOTAL_BAND_Y = ITEMS_TABLE_Y + ITEMS_TABLE_HEIGHT
+const TOTAL_BAND_HEIGHT = 8
+const SELLER_BAND_Y = TOTAL_BAND_Y + TOTAL_BAND_HEIGHT
+const SELLER_BAND_HEIGHT = 20
+const SIGNATURE_Y = SELLER_BAND_Y + SELLER_BAND_HEIGHT + SIGNATURE_GAP_MM
+const SIGNATURE_HEIGHT = 4
+
+/** 购买方/密码区与销售方/备注带共用同一竖分隔线 x（两带竖向对齐） */
+const PARTY_DIVIDER_X = CONTENT_X + 132
+/** 价税合计带左分隔线：大写标签列右缘 */
+const TOTAL_LABEL_DIVIDER_X = CONTENT_X + 40
+/** 价税合计带右分隔线：与明细表「金额」列右边界精确对齐 */
+const TOTAL_AMOUNT_DIVIDER_X = columnEdgeX(6)
+
+/** 销货清单页（A4）版心：清单页眉每页重复，目标明细表承接完整明细 */
+const LIST_MARGINS = { bottom: 24, left: 10, right: 10, top: 12 }
+const LIST_CONTENT_X = LIST_MARGINS.left
+const LIST_CONTENT_WIDTH =
+  A4_PORTRAIT.width - LIST_MARGINS.left - LIST_MARGINS.right
+const LIST_INFO_Y = 16.5
+const LIST_ROW_HEIGHT = 4.5
+const LIST_TABLE_Y = 23
+const LIST_FOOTER_Y = 277
+
+/** 示例明细总行数：首页超限折叠 + 销货清单跨多页满版演示 */
+const SAMPLE_ITEM_COUNT = 50
 
 interface InvoiceItem {
   amount: number
@@ -50,6 +104,20 @@ interface InvoiceItem {
   taxRate: string
   unit: string
   unitPrice: number
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
+/** 按列宽比例计算前 count 列的右边界 x（带分隔线与表格列精确对齐） */
+function columnEdgeX(count: number): number {
+  const columns = invoiceColumns()
+  const total = columns.reduce((sum, column) => sum + column.width, 0)
+  const width = columns
+    .slice(0, count)
+    .reduce((sum, column) => sum + column.width, 0)
+  return round2(CONTENT_X + (CONTENT_WIDTH * width) / total)
 }
 
 function invoiceColumns(): TableColumn[] {
@@ -141,35 +209,242 @@ function sampleItemName(index: number): string {
   return trans(`designer.templateLibrary.invoiceItem${index}Name`)
 }
 
-/** 示例发票明细（表格示例行与数据源 sampleData 共用），20 行确保预览演示超限清单 */
-function invoiceItems(): InvoiceItem[] {
+/** 示例发票明细（表格示例行与数据源 sampleData 共用）：前 20 行手写，其余确定性生成 */
+function baseInvoiceItems(): InvoiceItem[] {
   const pack = sampleUnit('pack')
   const piece = sampleUnit('piece')
   const roll = sampleUnit('roll')
   const set = sampleUnit('set')
 
   return [
-    { amount: 250.0, name: sampleItemName(1), quantity: 20, spec: '57×50', taxAmount: 32.5, taxRate: '13%', unit: pack, unitPrice: 12.5 },
-    { amount: 252.0, name: sampleItemName(2), quantity: 15, spec: '80×80', taxAmount: 32.76, taxRate: '13%', unit: pack, unitPrice: 16.8 },
-    { amount: 740.0, name: sampleItemName(3), quantity: 40, spec: '70g×500', taxAmount: 96.2, taxRate: '13%', unit: pack, unitPrice: 18.5 },
-    { amount: 380.0, name: sampleItemName(4), quantity: 10, spec: '80g×500', taxAmount: 49.4, taxRate: '13%', unit: pack, unitPrice: 38.0 },
-    { amount: 550.0, name: sampleItemName(5), quantity: 25, spec: '241×3', taxAmount: 71.5, taxRate: '13%', unit: pack, unitPrice: 22.0 },
-    { amount: 270.0, name: sampleItemName(6), quantity: 15, spec: '241×2', taxAmount: 35.1, taxRate: '13%', unit: pack, unitPrice: 18.0 },
-    { amount: 780.0, name: sampleItemName(7), quantity: 30, spec: 'A4×100', taxAmount: 101.4, taxRate: '13%', unit: pack, unitPrice: 26.0 },
-    { amount: 504.0, name: sampleItemName(8), quantity: 12, spec: 'A4×200', taxAmount: 65.52, taxRate: '13%', unit: pack, unitPrice: 42.0 },
-    { amount: 1044.0, name: sampleItemName(9), quantity: 18, spec: '110×300', taxAmount: 135.72, taxRate: '13%', unit: roll, unitPrice: 58.0 },
-    { amount: 860.0, name: sampleItemName(10), quantity: 10, spec: '110×300', taxAmount: 111.8, taxRate: '13%', unit: roll, unitPrice: 86.0 },
-    { amount: 736.0, name: sampleItemName(11), quantity: 8, spec: '60×300', taxAmount: 95.68, taxRate: '13%', unit: roll, unitPrice: 92.0 },
-    { amount: 2754.0, name: sampleItemName(12), quantity: 6, spec: 'CF218A', taxAmount: 358.02, taxRate: '13%', unit: piece, unitPrice: 459.0 },
-    { amount: 2690.0, name: sampleItemName(13), quantity: 10, spec: '88A', taxAmount: 349.7, taxRate: '13%', unit: piece, unitPrice: 269.0 },
-    { amount: 712.0, name: sampleItemName(14), quantity: 8, spec: '680', taxAmount: 92.56, taxRate: '13%', unit: piece, unitPrice: 89.0 },
-    { amount: 3840.0, name: sampleItemName(15), quantity: 3, spec: 'T200', taxAmount: 499.2, taxRate: '13%', unit: set, unitPrice: 1280.0 },
-    { amount: 3120.0, name: sampleItemName(16), quantity: 2, spec: 'T300', taxAmount: 405.6, taxRate: '13%', unit: set, unitPrice: 1560.0 },
-    { amount: 2280.0, name: sampleItemName(17), quantity: 1, spec: 'L300', taxAmount: 296.4, taxRate: '13%', unit: set, unitPrice: 2280.0 },
-    { amount: 1430.0, name: sampleItemName(18), quantity: 5, spec: 'X620', taxAmount: 185.9, taxRate: '13%', unit: set, unitPrice: 286.0 },
-    { amount: 1260.0, name: sampleItemName(19), quantity: 4, spec: 'C400', taxAmount: 163.8, taxRate: '13%', unit: piece, unitPrice: 315.0 },
-    { amount: 1136.0, name: sampleItemName(20), quantity: 2, spec: 'B800', taxAmount: 147.68, taxRate: '13%', unit: set, unitPrice: 568.0 },
+    {
+      amount: 250.0,
+      name: sampleItemName(1),
+      quantity: 20,
+      spec: '57×50',
+      taxAmount: 32.5,
+      taxRate: '13%',
+      unit: pack,
+      unitPrice: 12.5,
+    },
+    {
+      amount: 252.0,
+      name: sampleItemName(2),
+      quantity: 15,
+      spec: '80×80',
+      taxAmount: 32.76,
+      taxRate: '13%',
+      unit: pack,
+      unitPrice: 16.8,
+    },
+    {
+      amount: 740.0,
+      name: sampleItemName(3),
+      quantity: 40,
+      spec: '70g×500',
+      taxAmount: 96.2,
+      taxRate: '13%',
+      unit: pack,
+      unitPrice: 18.5,
+    },
+    {
+      amount: 380.0,
+      name: sampleItemName(4),
+      quantity: 10,
+      spec: '80g×500',
+      taxAmount: 49.4,
+      taxRate: '13%',
+      unit: pack,
+      unitPrice: 38.0,
+    },
+    {
+      amount: 550.0,
+      name: sampleItemName(5),
+      quantity: 25,
+      spec: '241×3',
+      taxAmount: 71.5,
+      taxRate: '13%',
+      unit: pack,
+      unitPrice: 22.0,
+    },
+    {
+      amount: 270.0,
+      name: sampleItemName(6),
+      quantity: 15,
+      spec: '241×2',
+      taxAmount: 35.1,
+      taxRate: '13%',
+      unit: pack,
+      unitPrice: 18.0,
+    },
+    {
+      amount: 780.0,
+      name: sampleItemName(7),
+      quantity: 30,
+      spec: 'A4×100',
+      taxAmount: 101.4,
+      taxRate: '13%',
+      unit: pack,
+      unitPrice: 26.0,
+    },
+    {
+      amount: 504.0,
+      name: sampleItemName(8),
+      quantity: 12,
+      spec: 'A4×200',
+      taxAmount: 65.52,
+      taxRate: '13%',
+      unit: pack,
+      unitPrice: 42.0,
+    },
+    {
+      amount: 1044.0,
+      name: sampleItemName(9),
+      quantity: 18,
+      spec: '110×300',
+      taxAmount: 135.72,
+      taxRate: '13%',
+      unit: roll,
+      unitPrice: 58.0,
+    },
+    {
+      amount: 860.0,
+      name: sampleItemName(10),
+      quantity: 10,
+      spec: '110×300',
+      taxAmount: 111.8,
+      taxRate: '13%',
+      unit: roll,
+      unitPrice: 86.0,
+    },
+    {
+      amount: 736.0,
+      name: sampleItemName(11),
+      quantity: 8,
+      spec: '60×300',
+      taxAmount: 95.68,
+      taxRate: '13%',
+      unit: roll,
+      unitPrice: 92.0,
+    },
+    {
+      amount: 2754.0,
+      name: sampleItemName(12),
+      quantity: 6,
+      spec: 'CF218A',
+      taxAmount: 358.02,
+      taxRate: '13%',
+      unit: piece,
+      unitPrice: 459.0,
+    },
+    {
+      amount: 2690.0,
+      name: sampleItemName(13),
+      quantity: 10,
+      spec: '88A',
+      taxAmount: 349.7,
+      taxRate: '13%',
+      unit: piece,
+      unitPrice: 269.0,
+    },
+    {
+      amount: 712.0,
+      name: sampleItemName(14),
+      quantity: 8,
+      spec: '680',
+      taxAmount: 92.56,
+      taxRate: '13%',
+      unit: piece,
+      unitPrice: 89.0,
+    },
+    {
+      amount: 3840.0,
+      name: sampleItemName(15),
+      quantity: 3,
+      spec: 'T200',
+      taxAmount: 499.2,
+      taxRate: '13%',
+      unit: set,
+      unitPrice: 1280.0,
+    },
+    {
+      amount: 3120.0,
+      name: sampleItemName(16),
+      quantity: 2,
+      spec: 'T300',
+      taxAmount: 405.6,
+      taxRate: '13%',
+      unit: set,
+      unitPrice: 1560.0,
+    },
+    {
+      amount: 2280.0,
+      name: sampleItemName(17),
+      quantity: 1,
+      spec: 'L300',
+      taxAmount: 296.4,
+      taxRate: '13%',
+      unit: set,
+      unitPrice: 2280.0,
+    },
+    {
+      amount: 1430.0,
+      name: sampleItemName(18),
+      quantity: 5,
+      spec: 'X620',
+      taxAmount: 185.9,
+      taxRate: '13%',
+      unit: set,
+      unitPrice: 286.0,
+    },
+    {
+      amount: 1260.0,
+      name: sampleItemName(19),
+      quantity: 4,
+      spec: 'C400',
+      taxAmount: 163.8,
+      taxRate: '13%',
+      unit: piece,
+      unitPrice: 315.0,
+    },
+    {
+      amount: 1136.0,
+      name: sampleItemName(20),
+      quantity: 2,
+      spec: 'B800',
+      taxAmount: 147.68,
+      taxRate: '13%',
+      unit: set,
+      unitPrice: 568.0,
+    },
   ]
+}
+
+/** 确定性生成补足明细：名称/规格循环手写行，数量与单价按公式推导，金额=数量×单价、税额=13% */
+function generatedInvoiceItems(base: InvoiceItem[]): InvoiceItem[] {
+  const units = ['pack', 'piece', 'roll', 'set'] as const
+  const items: InvoiceItem[] = []
+  for (let index = base.length + 1; index <= SAMPLE_ITEM_COUNT; index++) {
+    const quantity = 4 + ((index * 7) % 20)
+    const unitPrice = round2(6.5 + ((index * 13) % 120))
+    const amount = round2(quantity * unitPrice)
+    items.push({
+      amount,
+      name: sampleItemName(((index - 1) % base.length) + 1),
+      quantity,
+      spec: base[(index * 3) % base.length].spec,
+      taxAmount: round2(amount * 0.13),
+      taxRate: '13%',
+      unit: sampleUnit(units[index % units.length]),
+      unitPrice,
+    })
+  }
+  return items
+}
+
+function invoiceItems(): InvoiceItem[] {
+  const base = baseInvoiceItems()
+  return [...base, ...generatedInvoiceItems(base)]
 }
 
 function invoiceSampleRows(): string[][] {
@@ -187,7 +462,7 @@ function invoiceSampleRows(): string[][] {
   })
 }
 
-/** 竖向分隔线（点驱动）：真实票面的栏内分栏 */
+/** 竖向分隔线（点驱动）：端点精确落在所在带的上下边缘 */
 function createVerticalLine(
   elements: ElementRegistry,
   options: { name: string; x: number; y1: number; y2: number },
@@ -279,6 +554,7 @@ function createItemsTable(
   elements: ElementRegistry,
   options: {
     bindings?: { rows: string }
+    height?: number
     name: string
     overflow?: Record<string, unknown>
     pagination: Record<string, unknown>
@@ -291,7 +567,7 @@ function createItemsTable(
     'table',
     {
       bindings: options.bindings,
-      height: 150,
+      height: options.height ?? ITEMS_TABLE_HEIGHT,
       name: options.name,
       props: {
         background: '#ffffff',
@@ -299,7 +575,7 @@ function createItemsTable(
         color: '#000000',
         columns: invoiceColumns(),
         fontFamily: 'SimSun',
-        fontSize: 9,
+        fontSize: TABLE_FONT_SIZE_PT,
         headerBackground: '#ffffff',
         headerColor: '#000000',
         headerVisible: true,
@@ -312,9 +588,9 @@ function createItemsTable(
           message: trans('designer.templateLibrary.invoiceOverflowMessage'),
           scope: 'all',
           templateId: '',
-          threshold: 8,
+          threshold: OVERFLOW_THRESHOLD,
         },
-        padding: 1.2,
+        padding: TABLE_PADDING_MM,
         pagination: options.pagination,
         rows: options.rows,
         stripe: false,
@@ -330,7 +606,8 @@ function createItemsTable(
 
 /**
  * 销货清单页面模板（超限模板）：清单页眉每页重复、目标明细表承接完整明细。
- * 返回模板与目标表格 id（首页明细表的 overflow.elementId 引用）。
+ * 目标表按每页可用高度自动计算行数（rowsPerPage 0）并以空白行补满整页网格，
+ * 页码/号码行与购销双方同行对齐。返回模板与目标表格 id。
  */
 function createSalesListLayout(elements: ElementRegistry): {
   targetId: string
@@ -340,7 +617,7 @@ function createSalesListLayout(elements: ElementRegistry): {
     trans('designer.templateLibrary.invoiceListLayoutName'),
     {
       height: A4_PORTRAIT.height,
-      margins: { bottom: 24, left: 10, right: 10, top: 12 },
+      margins: LIST_MARGINS,
       width: A4_PORTRAIT.width,
     },
   )
@@ -357,10 +634,10 @@ function createSalesListLayout(elements: ElementRegistry): {
     name: trans('designer.templateLibrary.invoiceListTableName'),
     pagination: {
       crossPage: true,
-      fillEmptyRows: false,
+      fillEmptyRows: true,
       positionMode: 'fixed',
       repeatHeader: true,
-      rowsPerPage: 12,
+      rowsPerPage: 0,
     },
     rows: invoiceSampleRows(),
     summary: {
@@ -370,7 +647,7 @@ function createSalesListLayout(elements: ElementRegistry): {
       scope: 'lastPage',
       style: { bold: true },
     },
-    y: 27,
+    y: LIST_TABLE_Y,
   })
   template.page.elements = [
     invoiceText(elements, {
@@ -381,24 +658,24 @@ function createSalesListLayout(elements: ElementRegistry): {
       lineHeight: 1.3,
       name: trans('designer.templateLibrary.invoiceListTitleName'),
       text: trans('designer.templateLibrary.invoiceListTitle'),
-      width: CONTENT_WIDTH,
-      x: CONTENT_X,
+      width: LIST_CONTENT_WIDTH,
+      x: LIST_CONTENT_X,
       y: 6,
     }),
     invoiceText(elements, {
-      height: 4.5,
+      height: LIST_ROW_HEIGHT,
       name: trans('designer.templateLibrary.invoiceListBuyerInfoName'),
       text: trans('designer.templateLibrary.invoiceListBuyerText', {
         buyer: '{{ invoice.buyerName }}',
         seller: '{{ invoice.sellerName }}',
       }),
       width: 120,
-      x: CONTENT_X,
-      y: 16.5,
+      x: LIST_CONTENT_X,
+      y: LIST_INFO_Y,
     }),
     invoiceText(elements, {
       align: 'right',
-      height: 4.5,
+      height: LIST_ROW_HEIGHT,
       name: trans('designer.templateLibrary.invoiceListNoInfoName'),
       text:
         trans('designer.templateLibrary.invoiceListNoText', {
@@ -411,8 +688,8 @@ function createSalesListLayout(elements: ElementRegistry): {
           pageNumber,
         }),
       width: 150,
-      x: CONTENT_X + CONTENT_WIDTH - 150,
-      y: 21.5,
+      x: LIST_CONTENT_X + LIST_CONTENT_WIDTH - 150,
+      y: LIST_INFO_Y,
     }),
     target,
     invoiceText(elements, {
@@ -423,23 +700,42 @@ function createSalesListLayout(elements: ElementRegistry): {
         receiver: '{{ invoice.receiver }}',
         shipper: '{{ invoice.shipper }}',
       }),
-      width: CONTENT_WIDTH,
-      x: CONTENT_X,
-      y: 277,
+      width: LIST_CONTENT_WIDTH,
+      x: LIST_CONTENT_X,
+      y: LIST_FOOTER_Y,
     }),
   ]
   return { targetId: target.id, template }
 }
 
-/** 发票首页票面：标题、号码区、购买方/密码区、明细表、价税合计、销售方/备注、签章行 */
-export function createInvoiceDocument(elements: ElementRegistry): PrintDocument {
+/**
+ * 发票票面页面模板（横版 210 × 140）：首页显式引用，避免文档加载时
+ * 被自动补齐的内置空白模板（A4）覆盖票面尺寸。
+ */
+function createTicketLayout(elements: ElementRegistry) {
+  return createTemplate(
+    trans('designer.templateLibrary.invoiceTicketLayoutName'),
+    {
+      height: INVOICE_PAGE.height,
+      margins: PAGE_MARGINS,
+      width: INVOICE_PAGE.width,
+    },
+  )
+}
+
+/** 发票首页票面：标题、码号行、购买方/密码区、明细表、价税合计、销售方/备注、签章行 */
+export function createInvoiceDocument(
+  elements: ElementRegistry,
+): PrintDocument {
   const { targetId, template } = createSalesListLayout(elements)
+  const ticketTemplate = createTicketLayout(elements)
   const page = createPage(
-    A4_PORTRAIT.width,
-    A4_PORTRAIT.height,
+    INVOICE_PAGE.width,
+    INVOICE_PAGE.height,
     trans('designer.templateLibrary.invoicePageName'),
     { margins: PAGE_MARGINS },
   )
+  page.templateId = ticketTemplate.id
   const itemsTable = createItemsTable(elements, {
     bindings: { rows: 'invoice.items' },
     name: trans('designer.templateLibrary.invoiceItemsTableName'),
@@ -449,7 +745,7 @@ export function createInvoiceDocument(elements: ElementRegistry): PrintDocument 
       message: trans('designer.templateLibrary.invoiceOverflowMessage'),
       scope: 'all',
       templateId: template.id,
-      threshold: 8,
+      threshold: OVERFLOW_THRESHOLD,
     },
     pagination: {
       crossPage: false,
@@ -464,17 +760,16 @@ export function createInvoiceDocument(elements: ElementRegistry): PrintDocument 
   })
 
   /**
-   * 价税合计带设计位置：紧贴 20 行示例明细的自然高度底部；
+   * 价税合计带设计位置：紧贴明细表设计高度底部（表头 + threshold 行自然高度）；
    * 渲染时通过跟随区块贴合明细表实际底部（含超限收缩后的位置）。
    */
-  const totalBandY = 215
-  const sellerBandY = totalBandY + 9
   const followMembers = [
-    ...buildTotalBand(elements, totalBandY),
-    ...buildSellerBand(elements, sellerBandY),
+    ...buildTotalBand(elements, TOTAL_BAND_Y),
+    ...buildSellerBand(elements, SELLER_BAND_Y),
     invoiceText(elements, {
       fontSize: 9,
-      height: 5,
+      height: SIGNATURE_HEIGHT,
+      lineHeight: 1.25,
       name: trans('designer.templateLibrary.invoiceSignatureName'),
       text: trans('designer.templateLibrary.invoiceSignatureText', {
         drawer: '{{ invoice.drawer }}',
@@ -483,64 +778,61 @@ export function createInvoiceDocument(elements: ElementRegistry): PrintDocument 
       }),
       width: CONTENT_WIDTH,
       x: CONTENT_X,
-      y: sellerBandY + 33,
+      y: SIGNATURE_Y,
     }),
   ]
   page.elements = [
     invoiceText(elements, {
       align: 'center',
       bold: true,
-      fontSize: 20,
-      height: 11,
+      fontSize: 15,
+      height: TITLE_HEIGHT,
       letterSpacing: 2,
       lineHeight: 1.3,
       name: trans('designer.templateLibrary.invoiceTitleName'),
       text: trans('designer.templateLibrary.invoiceName'),
       width: CONTENT_WIDTH,
       x: CONTENT_X,
-      y: 14,
+      y: TITLE_Y,
     }),
     invoiceText(elements, {
-      height: 4.5,
+      height: CODE_ROW_HEIGHT,
       name: trans('designer.templateLibrary.invoiceCodeName'),
-      text: trans('designer.templateLibrary.invoiceCodeText', {
-        code: '{{ invoice.invoiceCode }}',
-      }),
-      width: 80,
+      text:
+        trans('designer.templateLibrary.invoiceCodeText', {
+          code: '{{ invoice.invoiceCode }}',
+        }) +
+        '　' +
+        trans('designer.templateLibrary.invoiceNoText', {
+          no: '{{ invoice.invoiceNo }}',
+        }),
+      width: 120,
       x: CONTENT_X,
-      y: 27,
+      y: CODE_ROW_Y,
     }),
     invoiceText(elements, {
       align: 'right',
-      height: 4.5,
+      height: CODE_ROW_HEIGHT,
       name: trans('designer.templateLibrary.invoiceIssueDateName'),
       text: trans('designer.templateLibrary.invoiceDateText', {
-        date: dateNowVariable(trans('designer.templateLibrary.sampleDatePatternCn')),
+        date: dateNowVariable(
+          trans('designer.templateLibrary.sampleDatePatternCn'),
+        ),
       }),
       width: 80,
       x: CONTENT_X + CONTENT_WIDTH - 80,
-      y: 27,
-    }),
-    invoiceText(elements, {
-      height: 4.5,
-      name: trans('designer.templateLibrary.invoiceNoName'),
-      text: trans('designer.templateLibrary.invoiceNoText', {
-        no: '{{ invoice.invoiceNo }}',
-      }),
-      width: 80,
-      x: CONTENT_X,
-      y: 32,
+      y: CODE_ROW_Y,
     }),
     createBandFrame(elements, {
-      height: 30,
+      height: PARTY_BAND_HEIGHT,
       name: trans('designer.templateLibrary.invoiceBuyerFrameName'),
-      y: 38,
+      y: BUYER_BAND_Y,
     }),
     createVerticalLine(elements, {
       name: trans('designer.templateLibrary.invoiceBuyerDividerName'),
       x: PARTY_DIVIDER_X,
-      y1: 38,
-      y2: ITEMS_TABLE_Y,
+      y1: BUYER_BAND_Y,
+      y2: BUYER_BAND_Y + PARTY_BAND_HEIGHT,
     }),
     buildBuyerInfoText(elements),
     buildCipherZoneText(elements),
@@ -565,15 +857,16 @@ export function createInvoiceDocument(elements: ElementRegistry): PrintDocument 
     name: trans('designer.templateLibrary.invoiceName'),
     pages: [page],
     repeatGroups: [],
-    templates: [template],
+    templates: [ticketTemplate, template],
     version: DOCUMENT_VERSION,
   }
 }
 
 function buildBuyerInfoText(elements: ElementRegistry): ElementNode {
   return invoiceText(elements, {
-    height: 28,
-    lineHeight: 1.65,
+    fontSize: 8,
+    height: PARTY_BAND_HEIGHT - BAND_INSET_MM * 2,
+    lineHeight: 1.6,
     name: trans('designer.templateLibrary.invoiceBuyerInfoName'),
     text: trans('designer.templateLibrary.invoiceBuyerInfoText', {
       address: '{{ invoice.buyerAddress }}',
@@ -582,71 +875,71 @@ function buildBuyerInfoText(elements: ElementRegistry): ElementNode {
       taxId: '{{ invoice.buyerTaxId }}',
     }),
     vAlign: 'top',
-    width: PARTY_DIVIDER_X - CONTENT_X - 2,
-    x: CONTENT_X + 1,
-    y: 39,
+    width: PARTY_DIVIDER_X - CONTENT_X - INSET_MM * 2,
+    x: CONTENT_X + INSET_MM,
+    y: BUYER_BAND_Y + BAND_INSET_MM,
   })
 }
 
 function buildCipherZoneText(elements: ElementRegistry): ElementNode {
   return invoiceText(elements, {
     fontSize: 9,
-    height: 26,
+    height: PARTY_BAND_HEIGHT - BAND_INSET_MM * 2,
     letterSpacing: 1,
     lineHeight: 1.8,
     name: trans('designer.templateLibrary.invoiceCipherZoneName'),
     text: trans('designer.templateLibrary.invoiceCipherText'),
     vAlign: 'middle',
-    width: CONTENT_X + CONTENT_WIDTH - PARTY_DIVIDER_X - 2,
-    x: PARTY_DIVIDER_X + 1,
-    y: 40,
+    width: CONTENT_X + CONTENT_WIDTH - PARTY_DIVIDER_X - INSET_MM * 2,
+    x: PARTY_DIVIDER_X + INSET_MM,
+    y: BUYER_BAND_Y + BAND_INSET_MM,
   })
 }
 
 function buildTotalBand(elements: ElementRegistry, y: number): ElementNode[] {
   return [
     createBandFrame(elements, {
-      height: 9,
+      height: TOTAL_BAND_HEIGHT,
       name: trans('designer.templateLibrary.invoiceTotalFrameName'),
       y,
     }),
     createVerticalLine(elements, {
       name: trans('designer.templateLibrary.invoiceTotalDividerName'),
-      x: TOTAL_DIVIDER_LEFT_X,
+      x: TOTAL_LABEL_DIVIDER_X,
       y1: y,
-      y2: y + 9,
+      y2: y + TOTAL_BAND_HEIGHT,
     }),
     createVerticalLine(elements, {
       name: trans('designer.templateLibrary.invoiceTotalDividerName'),
-      x: TOTAL_DIVIDER_RIGHT_X,
+      x: TOTAL_AMOUNT_DIVIDER_X,
       y1: y,
-      y2: y + 9,
+      y2: y + TOTAL_BAND_HEIGHT,
     }),
     invoiceText(elements, {
-      height: 5,
+      height: TOTAL_BAND_HEIGHT - BAND_INSET_MM * 2,
       name: trans('designer.templateLibrary.invoiceTotalLabelName'),
       text: trans('designer.templateLibrary.invoiceTotalUpperLabel'),
-      width: TOTAL_DIVIDER_LEFT_X - CONTENT_X - 2,
-      x: CONTENT_X + 1,
-      y: y + 2,
+      width: TOTAL_LABEL_DIVIDER_X - CONTENT_X - INSET_MM * 2,
+      x: CONTENT_X + INSET_MM,
+      y: y + BAND_INSET_MM,
     }),
     invoiceText(elements, {
-      height: 5,
+      height: TOTAL_BAND_HEIGHT - BAND_INSET_MM * 2,
       name: trans('designer.templateLibrary.invoiceTotalWordsName'),
       text: '{{ invoice.totalInWords }}',
-      width: TOTAL_DIVIDER_RIGHT_X - TOTAL_DIVIDER_LEFT_X - 2,
-      x: TOTAL_DIVIDER_LEFT_X + 1,
-      y: y + 2,
+      width: TOTAL_AMOUNT_DIVIDER_X - TOTAL_LABEL_DIVIDER_X - INSET_MM * 2,
+      x: TOTAL_LABEL_DIVIDER_X + INSET_MM,
+      y: y + BAND_INSET_MM,
     }),
     invoiceText(elements, {
-      height: 5,
+      height: TOTAL_BAND_HEIGHT - BAND_INSET_MM * 2,
       name: trans('designer.templateLibrary.invoiceTotalFigureName'),
       text: trans('designer.templateLibrary.invoiceTotalLowerText', {
         amount: '{{ invoice.totalAmount | currency:¥:2 }}',
       }),
-      width: CONTENT_X + CONTENT_WIDTH - TOTAL_DIVIDER_RIGHT_X - 2,
-      x: TOTAL_DIVIDER_RIGHT_X + 1,
-      y: y + 2,
+      width: CONTENT_X + CONTENT_WIDTH - TOTAL_AMOUNT_DIVIDER_X - INSET_MM * 2,
+      x: TOTAL_AMOUNT_DIVIDER_X + INSET_MM,
+      y: y + BAND_INSET_MM,
     }),
   ]
 }
@@ -654,7 +947,7 @@ function buildTotalBand(elements: ElementRegistry, y: number): ElementNode[] {
 function buildSellerBand(elements: ElementRegistry, y: number): ElementNode[] {
   return [
     createBandFrame(elements, {
-      height: 30,
+      height: SELLER_BAND_HEIGHT,
       name: trans('designer.templateLibrary.invoiceSellerFrameName'),
       y,
     }),
@@ -662,11 +955,12 @@ function buildSellerBand(elements: ElementRegistry, y: number): ElementNode[] {
       name: trans('designer.templateLibrary.invoiceSellerDividerName'),
       x: PARTY_DIVIDER_X,
       y1: y,
-      y2: y + 30,
+      y2: y + SELLER_BAND_HEIGHT,
     }),
     invoiceText(elements, {
-      height: 28,
-      lineHeight: 1.65,
+      fontSize: 8,
+      height: SELLER_BAND_HEIGHT - BAND_INSET_MM * 2,
+      lineHeight: 1.6,
       name: trans('designer.templateLibrary.invoiceSellerInfoName'),
       text: trans('designer.templateLibrary.invoiceSellerInfoText', {
         address: '{{ invoice.sellerAddress }}',
@@ -675,21 +969,22 @@ function buildSellerBand(elements: ElementRegistry, y: number): ElementNode[] {
         taxId: '{{ invoice.sellerTaxId }}',
       }),
       vAlign: 'top',
-      width: PARTY_DIVIDER_X - CONTENT_X - 2,
-      x: CONTENT_X + 1,
-      y: y + 1,
+      width: PARTY_DIVIDER_X - CONTENT_X - INSET_MM * 2,
+      x: CONTENT_X + INSET_MM,
+      y: y + BAND_INSET_MM,
     }),
     invoiceText(elements, {
-      height: 28,
-      lineHeight: 1.65,
+      fontSize: 8,
+      height: SELLER_BAND_HEIGHT - BAND_INSET_MM * 2,
+      lineHeight: 1.6,
       name: trans('designer.templateLibrary.invoiceRemarkName'),
       text: trans('designer.templateLibrary.invoiceRemarkText', {
         remark: '{{ invoice.remark }}',
       }),
       vAlign: 'top',
-      width: CONTENT_X + CONTENT_WIDTH - PARTY_DIVIDER_X - 2,
-      x: PARTY_DIVIDER_X + 1,
-      y: y + 1,
+      width: CONTENT_X + CONTENT_WIDTH - PARTY_DIVIDER_X - INSET_MM * 2,
+      x: PARTY_DIVIDER_X + INSET_MM,
+      y: y + BAND_INSET_MM,
     }),
   ]
 }
@@ -701,7 +996,9 @@ function createInvoiceDataSources(): DataSource[] {
       key: 'invoice',
       label: trans('designer.templateLibrary.invoiceSourceLabel'),
       sampleData: {
-        buyerAddress: trans('designer.templateLibrary.invoiceSampleBuyerAddress'),
+        buyerAddress: trans(
+          'designer.templateLibrary.invoiceSampleBuyerAddress',
+        ),
         buyerBank: trans('designer.templateLibrary.invoiceSampleBuyerBank'),
         buyerName: trans('designer.templateLibrary.invoiceSampleBuyerName'),
         buyerTaxId: '91110108MA01C3XY2A',
