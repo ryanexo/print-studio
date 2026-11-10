@@ -392,7 +392,7 @@ describe('canvas follow layout', () => {
     expect(store.page.active.elements).toHaveLength(2)
   })
 
-  it('remeasures content before following and commits property edits atomically', () => {
+  it('keeps design height independent of row count and commits property edits atomically', () => {
     const store = ctx.store()
     const table = required(store.element.add('table', { x: 10, y: 10 }))
     const footer = required(store.element.add('text', { y: 150 }))
@@ -409,6 +409,8 @@ describe('canvas follow layout', () => {
       heightMode: 'auto',
       rows: Array.from({ length: 12 }, () => ['Item', '1', '2']),
     })
+    expect(table.height).toBe(originalHeight)
+    store.element.updateProps(table.id, { minRowHeightMm: 50 })
     expect(table.height).toBeGreaterThan(originalHeight)
     expectGap(block, [table])
     store.history.undo()

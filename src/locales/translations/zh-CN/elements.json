@@ -86,6 +86,8 @@
     "displayName": "矩形"
   },
   "tableElement": {
+    "fixedRowsHelp": "开启后按指定行数分页；关闭后根据页面可用高度自动计算。",
+    "fixedRowsLabel": "固定每页行数",
     "backgroundLabel": "表格背景",
     "headerRowsLabel": "多级表头",
     "positionModeLabel": "分页定位",
@@ -171,8 +173,8 @@
     "crossPageLabel": "允许跨页",
     "crossPageHelp": "仅在自动高度模式下生效。固定高度模式不跨页。",
     "repeatHeaderLabel": "跨页重复表头",
-    "rowsPerPageLabel": "每页固定行数",
-    "rowsPerPageHint": "设为 0 时自动计算。其他值为每页最多行数，实际行数受页面可用高度限制。",
+    "rowsPerPageLabel": "每页行数",
+    "rowsPerPageHint": "仅在固定行数模式下生效，取值为 1–500。",
     "fillEmptyRowsLabel": "空白补行",
     "fillEmptyRowsHelp": "数据行数少于每页设定行数时，自动添加空白行，使各页表格高度一致、底部对齐。",
     "summaryEnabledLabel": "显示汇总行",

@@ -11,15 +11,26 @@ import {
 } from '@/core/data-context'
 import { resolveDocumentTemplate } from '@/core/document-model'
 import { createDocumentDataContext } from '@/core/document-variable-resolver'
+import { reportElementFailure } from '@/core/render/element-warning'
 import { prepareFonts } from '@/core/render/fonts'
 
-function collectResourcePages(document: PrintDocument): Set<PageNode> {
+function collectResourcePages(
+  document: PrintDocument,
+  onWarning?: (message: string) => void,
+): Set<PageNode> {
   const pages = new Set(document.pages)
   for (const page of document.pages) {
     for (const pageNumber of [1, 2]) {
-      const template = resolveDocumentTemplate(document, page, pageNumber)
-      if (template) {
-        pages.add(template.page)
+      try {
+        const template = resolveDocumentTemplate(document, page, pageNumber)
+        if (template) {
+          pages.add(template.page)
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        if (onWarning) {
+          onWarning(message)
+        }
       }
     }
   }
@@ -66,6 +77,7 @@ export function prepareResources(
   elements: ElementRegistry,
   fonts: PrintFont[] = [],
   signal?: AbortSignal,
+  onWarning?: (message: string) => void,
 ) {
   signal?.throwIfAborted()
   if (
@@ -80,7 +92,7 @@ export function prepareResources(
   context.elements = elements
   const warnings = new WarningCollector()
 
-  for (const page of collectResourcePages(document)) {
+  for (const page of collectResourcePages(document, onWarning)) {
     for (const node of page.elements) {
       signal?.throwIfAborted()
       const collect = elements.get(node.type)?.getResources
@@ -95,12 +107,17 @@ export function prepareResources(
         input !== undefined,
       )
       for (const itemContext of contexts) {
-        const resolved =
-          input === undefined
-            ? node
-            : resolveElementBindings(node, itemContext, warnings)
-        const resources = collect({ node: resolved, props: resolved.props })
-        requests.push(...(resources.fonts ?? []))
+        try {
+          const resolved =
+            input === undefined
+              ? node
+              : resolveElementBindings(node, itemContext, warnings)
+          const resources = collect({ node: resolved, props: resolved.props })
+          requests.push(...(resources.fonts ?? []))
+        } catch (error) {
+          signal?.throwIfAborted()
+          reportElementFailure(node, error, onWarning)
+        }
       }
     }
   }

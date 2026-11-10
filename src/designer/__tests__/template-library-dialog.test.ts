@@ -107,7 +107,9 @@ describe('template library dialog', () => {
     expect(wrapper.text()).toContain('内置模板')
     expect(wrapper.text()).toContain('欢迎模板（横向 A4）')
     expect(wrapper.text()).toContain('基础')
-    expect(wrapper.text()).toContain('共 1 个模板 · 1 个来源')
+    expect(wrapper.text()).toContain('业务单据')
+    expect(wrapper.text()).toContain('采购订单')
+    expect(wrapper.text()).toContain('共 4 个模板 · 1 个来源')
   })
 
   it('filters entries by keyword and restores them after clearing', async () => {

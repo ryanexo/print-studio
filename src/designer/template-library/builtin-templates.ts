@@ -15,6 +15,10 @@ import { trans } from '@/locales/runtime'
 
 import type { TemplateLibraryProvider } from './types'
 
+import { createCostSheetDocument } from './builtin/cost-sheet'
+import { createInvoiceDocument } from './builtin/invoice'
+import { createPurchaseOrderDocument } from './builtin/purchase-order'
+
 /** 横向 A4（mm） */
 const A4_LANDSCAPE = { height: 210, width: 297 }
 
@@ -81,6 +85,27 @@ export function createBuiltinTemplateProvider(
           id: 'builtin.welcome',
           load: () => createWelcomeDocument(elements),
           name: trans('designer.templateLibrary.welcomeName'),
+        },
+        {
+          category: trans('designer.templateLibrary.categoryBusiness'),
+          description: trans('designer.templateLibrary.purchaseOrderDescription'),
+          id: 'builtin.purchaseOrder',
+          load: () => createPurchaseOrderDocument(elements),
+          name: trans('designer.templateLibrary.purchaseOrderName'),
+        },
+        {
+          category: trans('designer.templateLibrary.categoryBusiness'),
+          description: trans('designer.templateLibrary.costSheetDescription'),
+          id: 'builtin.costSheet',
+          load: () => createCostSheetDocument(elements),
+          name: trans('designer.templateLibrary.costSheetName'),
+        },
+        {
+          category: trans('designer.templateLibrary.categoryBusiness'),
+          description: trans('designer.templateLibrary.invoiceDescription'),
+          id: 'builtin.invoice',
+          load: () => createInvoiceDocument(elements),
+          name: trans('designer.templateLibrary.invoiceName'),
         },
       ]
     },

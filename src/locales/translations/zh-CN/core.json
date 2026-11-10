@@ -1,4 +1,10 @@
 {
+  "pageExtensions": {
+    "requiredElement": "此元素是页面模板的必要元素，不能删除、隐藏或更改类型。",
+    "internalTemplate": "此页面模板由所属元素管理，不能通过普通模板入口删除、应用或继承。",
+    "invalidDependency": "页面模板「{templateName}」的必要元素 {elementId} 缺失、已隐藏或类型不匹配。",
+    "elementFailed": "元素「{elementName}」处理失败：{message}。其他元素继续渲染。"
+  },
   "followBlock": {
     "invalidMembers": "跟随区块必须引用同一页面上的有效元素。",
     "memberConflict": "元素不能同时属于循环区块或多个跟随区块。",

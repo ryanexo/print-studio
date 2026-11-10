@@ -103,7 +103,7 @@ const displayElements = computed<ElementNode[]>(() => {
         })
       }
     }
-    return resolveElementNode(node, renderContext, warnings)
+    return resolveElementNode(node, renderContext, warnings, 'design')
   })
 })
 
@@ -151,7 +151,7 @@ const templateUnderlay = computed<ElementNode[]>(() => {
   context.elements = ctx.elements
   const warnings = new WarningCollector()
   return template.page.elements.map((node) => {
-    return resolveElementNode(node, context, warnings)
+    return resolveElementNode(node, context, warnings, 'design')
   })
 })
 

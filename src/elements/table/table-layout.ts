@@ -1,11 +1,11 @@
 /**
  * 表格布局求值引擎：列宽、合并、行高、单元格文本、汇总值、跨页切块。
- * 全部为纯函数：画布预览、HTML 输出、PDF 输出、文档展开共用同一份结果，
+ * 画布预览、HTML 输出、PDF 输出、文档展开共用同一份结果，
  * 保证三处渲染一致。
  */
 
 import { formatValue } from '@/core/data-context'
-import { round } from '@/core/units'
+import { PX_PER_MM, round } from '@/core/units'
 import { trans } from '@/locales/runtime'
 
 import type {
@@ -16,7 +16,8 @@ import type {
   TableProps,
 } from './table-style'
 
-import { resolveTableMerges } from './table-merges'
+import { renderTableLayoutHtml } from './table-html'
+import { resolveTableMerges, sliceTableMerges } from './table-merges'
 import {
   resolveHeaderHeightMm,
   resolveRowHeightMm,
@@ -411,22 +412,57 @@ export function buildTableLayout(
     }
     return {
       cells,
-      heightMm: round(rowHeights[row], 3),
+      heightMm: rowHeights[row],
       kind,
       sourceRowIndex: sourceIndexes[row],
     }
   })
 
-  return {
+  const layout: TableLayout = {
     colWidthsMm: colWidths.map((width) => {
       return round(width, 3)
     }),
     heightMm: round(
-      rowHeights.reduce((sum, height) => sum + height, 0),
+      rowHeights.reduce((sum, height) => sum + height, 0) +
+        resolveTableBorderHeightMm(props),
       3,
     ),
     rows: gridRows,
     widthMm: round(widthMm, 3),
+  }
+  measureTableLayout(props, options, layout)
+  return layout
+}
+
+/** 用与输出相同的表格结构测量换行、样式继承和合并后的实际行高。 */
+function measureTableLayout(
+  props: TableProps,
+  options: TableLayoutOptions,
+  layout: TableLayout,
+): void {
+  if (typeof document === 'undefined' || !document.body) {
+    return
+  }
+  const host = document.createElement('div')
+  host.style.cssText = `position:fixed;left:-100000px;top:0;visibility:hidden;width:${options.elementWidthMm * PX_PER_MM}px;height:${options.elementHeightMm * PX_PER_MM}px`
+  host.innerHTML = renderTableLayoutHtml(props, options, layout)
+  document.body.appendChild(host)
+  try {
+    const table = host.querySelector('table')
+    if (!table) {
+      throw new Error('Table layout did not produce a table')
+    }
+    const height = table.getBoundingClientRect().height / PX_PER_MM
+    if (height <= 0) {
+      return
+    }
+    Array.from(table.rows).forEach((row, index) => {
+      layout.rows[index].heightMm =
+        row.getBoundingClientRect().height / PX_PER_MM
+    })
+    layout.heightMm = Math.ceil(height * 1000) / 1000
+  } finally {
+    host.remove()
   }
 }
 
@@ -496,6 +532,7 @@ export function splitTableChunks(
   availableHeightMm: number,
   continuationHeightMm = availableHeightMm,
   getAvailableHeight?: (chunkIndex: number) => number,
+  elementWidthMm = 120,
 ): null | TableChunk[] {
   if (props.heightMode !== 'auto' || props.pagination?.crossPage === false) {
     return null
@@ -504,12 +541,31 @@ export function splitTableChunks(
   const columns = Array.isArray(props.columns) ? props.columns : []
   const summaryEnabled = props.summary?.enabled === true
   const rowHeightMm = resolveRowHeightMm(props)
-  const headerHeightMm = resolveHeaderHeightMm(props)
-  const summaryHeightMm = summaryEnabled ? rowHeightMm : 0
+  const measured = buildTableLayout(props, {
+    elementHeightMm: 0,
+    elementWidthMm,
+  })
+  const bodyHeights = measured.rows
+    .filter((row) => row.kind === 'body')
+    .map((row) => row.heightMm)
+  const headerHeightMm = measured.rows
+    .filter((row) => row.kind === 'header')
+    .reduce((sum, row) => sum + row.heightMm, 0)
+  const summaryHeightMm =
+    measured.rows.find((row) => row.kind === 'summary')?.heightMm ?? 0
+  function bodyHeight(start: number, count: number): number {
+    return bodyHeights
+      .slice(start, start + count)
+      .reduce((sum, height) => sum + height, 0)
+  }
   const borderHeightMm = resolveTableBorderHeightMm(props)
   const configuredRows = Math.max(
     0,
-    Math.trunc(props.pagination?.rowsPerPage ?? 0),
+    Math.trunc(
+      props.pagination?.fixedRows === false
+        ? 0
+        : (props.pagination?.rowsPerPage ?? 0),
+    ),
   )
   const buildChunk = function (
     slice: string[][],
@@ -530,13 +586,42 @@ export function splitTableChunks(
     const showSummary =
       summaryEnabled && (props.summary?.scope === 'eachPage' || isLast)
     const chunkHeaderHeightMm = showHeader ? headerHeightMm : 0
+    const chunkProps: TableProps = {
+      ...props,
+      headerVisible: showHeader,
+      resolvedMerges: sliceTableMerges(
+        resolveTableMerges(props),
+        startRow,
+        padded.length,
+      ),
+      rowOffset: (props.rowOffset ?? 0) + startRow,
+      rows: padded,
+      summary: {
+        ...props.summary,
+        enabled: showSummary,
+        values:
+          props.summary?.values ??
+          resolveSummaryValues(
+            props,
+            props.summary.scope === 'eachPage' ? slice : rows,
+          ),
+      },
+    }
+    const layout = buildTableLayout(chunkProps, {
+      elementHeightMm: 0,
+      elementWidthMm,
+    })
     return {
-      heightMm: round(
-        chunkHeaderHeightMm +
-          padded.length * rowHeightMm +
-          (showSummary ? summaryHeightMm : 0) +
-          borderHeightMm,
-        3,
+      heightMm: Math.max(
+        layout.heightMm,
+        round(
+          chunkHeaderHeightMm +
+            bodyHeight(startRow, slice.length) +
+            Math.max(0, padded.length - slice.length) * rowHeightMm +
+            (showSummary ? summaryHeightMm : 0) +
+            borderHeightMm,
+          3,
+        ),
       ),
       rows: padded,
       showHeader,
@@ -560,12 +645,26 @@ export function splitTableChunks(
     const reserveSummary =
       summaryEnabled &&
       (props.summary.scope === 'eachPage' ||
-        (rows.length - start) * rowHeightMm + reserved + summaryHeightMm <=
+        bodyHeight(start, rows.length - start) + reserved + summaryHeightMm <=
           height)
-    const heightCapacity = Math.floor(
-      (height - reserved - (reserveSummary ? summaryHeightMm : 0) + 0.000001) /
-        rowHeightMm,
-    )
+    const bodyAvailable =
+      height - reserved - (reserveSummary ? summaryHeightMm : 0)
+    let heightCapacity = 0
+    let occupied = 0
+    while (start + heightCapacity < rows.length) {
+      const next = bodyHeights[start + heightCapacity]
+      if (occupied + next > bodyAvailable + 0.000001) {
+        break
+      }
+      occupied += next
+      heightCapacity++
+    }
+    if (props.pagination?.fillEmptyRows) {
+      heightCapacity += Math.max(
+        0,
+        Math.floor((bodyAvailable - occupied) / rowHeightMm),
+      )
+    }
     if (heightCapacity < 1 && rows.length > start) {
       const nextHeight = getAvailableHeight?.(1) ?? continuationHeightMm
       if (isFirst && nextHeight > height) {
@@ -594,20 +693,33 @@ export function splitTableChunks(
     ) {
       capacity = Math.min(capacity - 1, rows.length - start - 1)
     }
-    const end = Math.min(rows.length, start + capacity)
-    const isLast =
+    let end = Math.min(rows.length, start + capacity)
+    let isLast =
       end >= rows.length &&
       (!summaryEnabled ||
         props.summary.scope === 'eachPage' ||
-        (end - start) * rowHeightMm + reserved + summaryHeightMm <=
+        bodyHeight(start, end - start) + reserved + summaryHeightMm <=
           height + 0.000001)
-    const chunk = buildChunk(
+    let chunk = buildChunk(
       rows.slice(start, end),
       firstDataChunk,
       isLast,
       start,
       capacity,
     )
+    // 切开跨行合并或每页汇总后需要再次测量，容量不能只依赖整表行高。
+    while (chunk.heightMm > height + 0.001 && end - start > 1) {
+      end--
+      capacity = end - start
+      isLast = false
+      chunk = buildChunk(
+        rows.slice(start, end),
+        firstDataChunk,
+        false,
+        start,
+        capacity,
+      )
+    }
     chunks.push(chunk)
     start = end
     if (start >= rows.length && !isLast) {

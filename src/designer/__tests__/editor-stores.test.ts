@@ -5,7 +5,11 @@ import { computed, nextTick, readonly } from 'vue'
 
 import type { DesignerEventMap } from '@/core/events'
 
-import { createElement, NO_TEMPLATE_ID } from '@/core/document-model'
+import {
+  createElement,
+  createTemplate,
+  NO_TEMPLATE_ID,
+} from '@/core/document-model'
 import { TypedEventBus } from '@/core/events'
 import { registerBuiltinElements } from '@/elements'
 
@@ -852,4 +856,114 @@ describe('composed editor stores', () => {
     expect(onEvent).not.toHaveBeenCalledWith('guide:added', expect.anything())
     expect(onEvent).not.toHaveBeenCalledWith('element:added', expect.anything())
   })
+})
+
+describe('owned page extension lifecycle', () => {
+  function fixture() {
+    const store = useEditorStore()
+    const source = store.element.add('table')
+    if (!source) {
+      throw new Error('Missing source fixture')
+    }
+    const template = createTemplate('内部清单')
+    const target = createElement('table')
+    template.page.elements.push(target)
+    template.owner = { elementId: source.id, purpose: 'overflow' }
+    template.requiredElements = [{ elementId: target.id, type: target.type }]
+    store.template.import(template)
+    store.element.updateProps(source.id, {
+      overflow: {
+        elementId: target.id,
+        enabled: true,
+        templateId: template.id,
+        threshold: 8,
+      },
+    })
+    return { source, store, target, template }
+  }
+
+  it('hides internal resources and protects required elements through every mutation entry', () => {
+    const { source, store, target, template } = fixture()
+    const ordinary = store.template.create()
+    expect(store.template.list.some((item) => item.id === ordinary.id)).toBe(
+      true,
+    )
+    expect(store.template.list.some((item) => item.id === template.id)).toBe(
+      false,
+    )
+    expect(() => store.template.remove(template.id)).toThrow('所属元素')
+    expect(() =>
+      store.template.applyToPages([store.page.activeId], template.id),
+    ).toThrow('所属元素')
+    expect(() =>
+      store.template.update(ordinary.id, { baseTemplateId: template.id }),
+    ).toThrow('所属元素')
+    store.template.enterEdit(template.id)
+    expect(store.scope.active?.id).toBe(template.page.id)
+    expect(() => store.element.removeIds([source.id, target.id])).toThrow(
+      '必要元素',
+    )
+    expect(store.element.get(source.id)).toBeDefined()
+    expect(() => store.element.toggleFlag(target.id, 'visible')).toThrow(
+      '必要元素',
+    )
+    expect(() => store.element.update(target.id, { type: 'text' })).toThrow(
+      '必要元素',
+    )
+    expect(() =>
+      store.element.updateMany([{ id: target.id, patch: { visible: false } }]),
+    ).toThrow('必要元素')
+    store.element.update(target.id, { x: 30 })
+    expect(store.element.get(target.id)?.x).toBe(30)
+  })
+
+  it.each(['duplicate', 'paste', 'cut', 'page'] as const)(
+    'clones and rebinds internal templates on %s',
+    (operation) => {
+      const { source, store, target, template } = fixture()
+      store.selection.set([source.id])
+      if (operation === 'duplicate') {
+        store.element.duplicate([source.id])
+      } else if (operation === 'paste' || operation === 'cut') {
+        if (operation === 'cut') {
+          store.clipboard.cut()
+        } else {
+          store.clipboard.copy()
+        }
+        store.clipboard.paste()
+      } else {
+        store.page.copy(store.page.activeId)
+      }
+      const copies = store.document.data.pages
+        .flatMap((page) => page.elements)
+        .filter((node) => node.id !== source.id && node.type === source.type)
+      const copy = copies[copies.length - 1]
+      if (!copy) {
+        throw new Error('Missing copy')
+      }
+      const reference = copy.props.overflow as {
+        elementId: string
+        templateId: string
+      }
+      expect(reference.templateId).not.toBe(template.id)
+      expect(reference.elementId).not.toBe(target.id)
+      const resource = store.template.get(reference.templateId)
+      if (!resource) {
+        throw new Error('Missing resource')
+      }
+      expect(resource.owner?.elementId).toBe(copy.id)
+      expect(resource.requiredElements?.[0].elementId).toBe(reference.elementId)
+      store.element.removeIds([copy.id])
+      expect(store.template.get(reference.templateId)).toBeUndefined()
+      if (operation !== 'cut') {
+        expect(store.template.get(template.id)).toBeDefined()
+      }
+      store.history.undo()
+      expect(store.template.get(reference.templateId)?.owner?.elementId).toBe(
+        copy.id,
+      )
+      store.history.redo()
+      expect(store.template.get(reference.templateId)).toBeUndefined()
+    },
+  )
 })

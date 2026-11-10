@@ -15,6 +15,7 @@ import type { ElementRegistry } from './element-registry'
 import type { ElementNode } from './types'
 
 import { resolveElementRegistry } from './element-registry'
+import { elementFailureWarning } from './render/element-warning'
 /** 循环上下文帧：区块展开时注入当前数组元素 */
 export interface LoopFrame {
   /** 绑定的数组路径（如 'items'），便于诊断 */
@@ -450,11 +451,26 @@ export function resolveElementNode(
   node: ElementNode,
   context: DataContext,
   warnings: WarningCollector,
+  mode: 'design' | 'render' = 'render',
+): ElementNode {
+  try {
+    return resolveMeasuredElement(node, context, warnings, mode)
+  } catch (error) {
+    warnings.add(elementFailureWarning(node, error))
+    return { ...node, visible: false }
+  }
+}
+
+function resolveMeasuredElement(
+  node: ElementNode,
+  context: DataContext,
+  warnings: WarningCollector,
+  mode: 'design' | 'render',
 ): ElementNode {
   const resolvedNode = resolveElementBindings(node, context, warnings)
   const size = resolveElementRegistry(context)
     .get(node.type)
-    ?.measureSize?.({ node: resolvedNode, props: resolvedNode.props })
+    ?.measureSize?.({ mode, node: resolvedNode, props: resolvedNode.props })
 
   return size ? { ...resolvedNode, ...size } : resolvedNode
 }

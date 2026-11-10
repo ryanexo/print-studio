@@ -2,6 +2,7 @@ import type { ExpandResult } from '@/core/document-expand'
 import type { ElementRegistry } from '@/core/element-registry'
 import type { PrintDocument } from '@/core/types'
 
+import { WarningCollector } from '@/core/data-context'
 import { expandDocument } from '@/core/document-expand'
 import { resolvePageTemplates } from '@/core/document-model'
 import { resolveDocumentVariables } from '@/core/document-variable-resolver'
@@ -16,8 +17,13 @@ export function prepareDocument(
     return expandDocument(document, input, elements)
   }
 
+  const warnings = new WarningCollector()
   return {
-    document: resolveDocumentVariables(resolvePageTemplates(document)),
-    warnings: [],
+    document: resolveDocumentVariables(
+      resolvePageTemplates(document, undefined, (message) =>
+        warnings.add(message),
+      ),
+    ),
+    warnings: warnings.list(),
   }
 }

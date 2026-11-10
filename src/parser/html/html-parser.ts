@@ -11,6 +11,7 @@ import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
 import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
 import { resolvePageBackground } from '@/core/render/color'
+import { reportElementFailure } from '@/core/render/element-warning'
 import { styleToString } from '@/core/render/html'
 import { trans } from '@/locales/runtime'
 
@@ -18,6 +19,7 @@ import type { DocumentParser } from '../types'
 
 export interface HtmlParseOptions {
   fontCss?: string
+  onWarning?: (message: string) => void
   signal?: AbortSignal
   /** 生成的 <title> */
   title?: string
@@ -43,7 +45,7 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     }
     const firstPage = document.pages[0]
     const pagesHtml = document.pages
-      .map((page, index) => this.renderPage(page, document, index))
+      .map((page, index) => this.renderPage(page, document, index, options))
       .join('\n')
     const title = escapeText(options.title ?? document.name)
 
@@ -94,20 +96,9 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
         }),
       )
     }
-    let inner: string
-    try {
-      inner = definition.toHtml({ document, node, page, props: node.props })
-    } catch (error) {
-      throw new DesignerException(
-        trans('parser.htmlParser.elementRenderFailed', {
-          elementId: node.id,
-          elementType: node.type,
-        }),
-        { cause: error, code: 'render.html-element-failed' },
-      )
-    }
+    const inner = definition.toHtml({ document, node, page, props: node.props })
     const shellStyle: Record<string, string> = {
-      height: `${round(node.height)}mm`,
+      height: `${Math.ceil(node.height * 1000) / 1000}mm`,
       left: `${round(node.x)}mm`,
       position: 'absolute',
       top: `${round(node.y)}mm`,
@@ -127,9 +118,19 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     page: PageNode,
     document: PrintDocument,
     pageIndex: number,
+    options: HtmlParseOptions,
   ): string {
     const elementsHtml = page.elements
-      .map((node, index) => this.renderElement(node, index, page, document))
+      .map((node, index) => {
+        options.signal?.throwIfAborted()
+        try {
+          return this.renderElement(node, index, page, document)
+        } catch (error) {
+          options.signal?.throwIfAborted()
+          reportElementFailure(node, error, options.onWarning)
+          return ''
+        }
+      })
       .filter((html) => html !== '')
       .join('\n')
     return [

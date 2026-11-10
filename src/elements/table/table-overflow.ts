@@ -9,7 +9,7 @@ import { trans } from '@/locales/runtime'
 
 import type { TableProps } from './table-style'
 
-import { resolveSummaryValues } from './table-layout'
+import { buildTableLayout, resolveSummaryValues } from './table-layout'
 import { resolveTableMerges, sliceTableMerges } from './table-merges'
 import {
   normalizeTableProps,
@@ -75,10 +75,10 @@ export function resolveTableOverflow({
     sourceRows: undefined,
     summary,
   }
-  const height = resolveTableNaturalHeightMm(
-    replacement,
-    replacement.rows.length,
-  )
+  const height = buildTableLayout(replacement, {
+    elementHeightMm: node.height,
+    elementWidthMm: node.width,
+  }).heightMm
   if (height > available + 0.001) {
     warnings.add(trans('elements.tableElement.overflowCapacityWarning'))
   }

@@ -32,7 +32,12 @@ export async function handleRenderWorkerRequest(
         output: { ...result, kind: 'prepare' },
       }
     }
-    const html = await parser.parse(result.document, request.task.options)
+    const html = await parser.parse(result.document, {
+      ...request.task.options,
+      onWarning(message) {
+        result.warnings.push(message)
+      },
+    })
     return {
       id: request.id,
       ok: true,

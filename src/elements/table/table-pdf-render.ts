@@ -10,8 +10,6 @@ import { buildTableLayout } from './table-layout'
 import {
   isVisibleColor,
   lineDashPatternMm,
-  resolveHeaderHeightMm,
-  resolveRowHeightMm,
   TABLE_LINE_HEIGHT,
 } from './table-style'
 
@@ -111,19 +109,6 @@ function drawCellEdges(
   )
 }
 
-function resolvePdfRows(props: TableProps, height: number): string[][] {
-  const rows = Array.isArray(props.rows) ? props.rows : []
-  if (props.heightMode !== 'auto' || props.pagination.crossPage !== false) {
-    return rows
-  }
-  const rowHeight = resolveRowHeightMm(props)
-  const available =
-    height -
-    resolveHeaderHeightMm(props) -
-    (props.summary.enabled ? rowHeight : 0)
-  return rows.slice(0, Math.max(0, Math.floor(available / rowHeight)))
-}
-
 export function renderTablePdf(
   ctx: PdfElementContext,
   props: TableProps,
@@ -137,7 +122,6 @@ export function renderTablePdf(
   const layout = buildTableLayout(props, {
     elementHeightMm: node.height,
     elementWidthMm: node.width,
-    rows: resolvePdfRows(props, node.height),
   })
   const cellRect = createCellRect(layout, node)
   const cells = layout.rows.flatMap((row) => row.cells)

@@ -99,8 +99,12 @@ export interface PageTemplate {
   id: string
   name: string
   oddPages?: boolean
+  /** 元素内部资源由所属元素管理，不进入普通模板目录。 */
+  owner?: { elementId: string; purpose: string }
   /** 模板内容容器：复用 PageNode 以复用元素编辑与反序列化能力（约定 page.id === 模板 id） */
   page: PageNode
+  /** 模板运行所必需的元素；统一约束删除、隐藏和类型修改。 */
+  requiredElements?: { elementId: string; type: string }[]
 }
 
 /** 打印文档（设计器的输入与输出、解析器的输入） */
@@ -303,6 +307,7 @@ export interface InspectorField {
   bindable?: boolean
   binding?: InspectorBinding
   controlProps?: Record<string, unknown>
+  disabledIf?: (props: Record<string, unknown>) => boolean
   feedback?: (
     node: ElementNode,
     previousNode?: ElementNode,

@@ -63,8 +63,19 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       },
     })
     const layout = createLayoutStore({ document })
-    const page = createPageStore({ document, history, ui })
-    const template = createTemplateStore({ document, history, page, ui })
+    const page = createPageStore({
+      document,
+      elements: options.elements,
+      history,
+      ui,
+    })
+    const template = createTemplateStore({
+      document,
+      elements: options.elements,
+      history,
+      page,
+      ui,
+    })
     const scope = createScopeStore([
       {
         activate: template.activatePage,
@@ -108,6 +119,7 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
     const clipboard = createClipboardStore({
       document,
       element,
+      elements: options.elements,
       history,
       scope,
       selection,

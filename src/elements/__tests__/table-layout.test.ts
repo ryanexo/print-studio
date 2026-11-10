@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { PdfElementContext } from '@/core/element-registry'
+import type { ElementNode } from '@/core/types'
 
 import { ptToMm, PX_PER_MM } from '@/core/units'
 
@@ -139,4 +140,50 @@ describe('table border sizing', () => {
       expect(chunk.heightMm).toBeCloseTo(pageHeight, 3)
     }
   })
+})
+
+describe('table design and output sizing', () => {
+  it.each([false, true])(
+    'keeps a single design row with header=%s',
+    (headerVisible) => {
+      const props = createProps()
+      props.headerVisible = headerVisible
+      props.summary.enabled = true
+      props.rows = Array.from({ length: 100 }, () => ['Item'])
+      const node: ElementNode = {
+        height: 30,
+        id: 'table',
+        locked: false,
+        name: 'Table',
+        opacity: 1,
+        props: { ...props },
+        rotation: 0,
+        type: 'table',
+        visible: true,
+        width: 120,
+        x: 0,
+        y: 0,
+      }
+      const minimum = tableElement.getMinSize?.({ node, props: node.props })
+      expect(minimum?.height).toBeCloseTo(
+        resolveTableNaturalHeightMm(props, 1),
+        3,
+      )
+      const design = tableElement.measureSize?.({
+        mode: 'design',
+        node,
+        props: node.props,
+      })
+      const output = tableElement.measureSize?.({
+        mode: 'render',
+        node,
+        props: node.props,
+      })
+      expect(design?.height).toBe(30)
+      expect(output?.height).toBeCloseTo(
+        resolveTableNaturalHeightMm(props, 100),
+        3,
+      )
+    },
+  )
 })

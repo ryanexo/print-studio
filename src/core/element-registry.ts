@@ -27,6 +27,7 @@ import type {
 } from './types'
 
 import { rectContainsPoint, rotatedAabb } from './geometry'
+import { elementFailureWarning } from './render/element-warning'
 
 export interface HtmlElementContext {
   document: PrintDocument
@@ -69,6 +70,8 @@ export interface ElementMinSizeContext {
 
 /** 内容自适应尺寸上下文：声明 measureSize 的元素在属性变化后按内容修正节点尺寸 */
 export interface ElementMeasureContext {
+  /** 设计态保留用户尺寸；输出态使用解析后的实际内容尺寸。 */
+  mode?: 'design' | 'render'
   node: ElementNode
   props: Record<string, unknown>
 }
@@ -168,6 +171,18 @@ export interface ElementDefinition {
   /** 工具栏排序，越小越靠前 */
   order: number
   overflow?: (ctx: ElementOverflowContext) => ElementOverflowResult | null
+  /** 声明元素持有的页面扩展资源，供迁移、复制及生命周期管理复用。 */
+  pageExtensions?: {
+    rebind: (
+      node: ElementNode,
+      purpose: string,
+      templateId: string,
+      elementId: string,
+    ) => void
+    references: (
+      node: ElementNode,
+    ) => { elementId: string; purpose: string; templateId: string; }[]
+  }
   /**
    * 打印跨页能力：文档展开阶段按可用页高把元素切成多块，块 0 留在原页，
    * 其余块生成延续页，跨页公共内容由页面模板提供。返回 null 表示不分页。
@@ -310,4 +325,19 @@ export function hitTestNode(
     ),
     point,
   )
+}
+
+export function paginateElement(
+  registry: ElementRegistry,
+  context: ElementPaginateContext,
+): ElementPaginateChunk[] | null | undefined {
+  if (!context.node.visible) {
+    return null
+  }
+  try {
+    return registry.get(context.node.type)?.paginate?.(context)
+  } catch (error) {
+    context.warnings.add(elementFailureWarning(context.node, error))
+    return null
+  }
 }

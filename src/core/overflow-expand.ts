@@ -12,8 +12,10 @@ import {
   resolveDocumentPageLayout,
   resolveTemplateInheritance,
 } from './document-model'
-import { resolveElementRegistry } from './element-registry'
+import { paginateElement, resolveElementRegistry } from './element-registry'
 import { DesignerException } from './errors'
+import { validateTemplateDependencies } from './page-extensions'
+import { elementFailureWarning } from './render/element-warning'
 
 export function preparePageOverflow(
   document: PrintDocument,
@@ -39,20 +41,26 @@ export function preparePageOverflow(
       return source
     }
     const resolved = resolveElementNode(cloneElement(source), context, warnings)
-    const result = overflow({
-      node: resolved,
-      page: resolveDocumentPageLayout(document, page),
-      warnings,
-    })
-    if (!result) {
+    try {
+      const result = overflow({
+        node: resolved,
+        page: resolveDocumentPageLayout(document, page),
+        warnings,
+      })
+      if (!result) {
+        resolvedNodes.set(source.id, resolved)
+        return source
+      }
+      continuations.push(
+        ...expandContinuation(document, result, context, warnings),
+      )
+      resolvedNodes.set(source.id, result.node)
+      return result.node
+    } catch (error) {
+      warnings.add(elementFailureWarning(source, error))
       resolvedNodes.set(source.id, resolved)
       return source
     }
-    continuations.push(
-      ...expandContinuation(document, result, context, warnings),
-    )
-    resolvedNodes.set(source.id, result.node)
-    return result.node
   })
   return {
     continuations,
@@ -81,6 +89,12 @@ function expandContinuation(
       code: 'overflow.invalid-layout',
     })
   }
+  if (template.owner && template.owner.elementId !== result.node.id) {
+    throw new DesignerException(trans('core.pageExtensions.internalTemplate'), {
+      code: 'template.owner-mismatch',
+    })
+  }
+  validateTemplateDependencies(template)
   const layout = resolveTemplateInheritance(document, template).page
   const target = layout.elements.find((node) => node.id === request.elementId)
   if (!target || !target.visible) {
@@ -88,15 +102,19 @@ function expandContinuation(
       code: 'overflow.invalid-target',
     })
   }
-  const node = request.prepare(
-    resolveElementNode(cloneElement(target), context, warnings),
-  )
+  const resolved = resolveElementNode(cloneElement(target), context, warnings)
+  if (!resolved.visible) {
+    throw new DesignerException(trans('core.overflow.invalidTarget'), {
+      code: 'overflow.invalid-target',
+    })
+  }
+  const node = request.prepare(resolved)
   const registry = resolveElementRegistry(context)
   const size = registry
     .get(node.type)
     ?.measureSize?.({ node, props: node.props })
   Object.assign(node, size)
-  const chunks = registry.get(node.type)?.paginate?.({
+  const chunks = paginateElement(registry, {
     getPage: () => layout,
     node,
     page: layout,

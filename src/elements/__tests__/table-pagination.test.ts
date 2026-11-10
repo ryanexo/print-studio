@@ -500,6 +500,7 @@ describe('table pagination and headers', () => {
       { col: 0, colspan: 2, row: 0, rowspan: 1 },
       { col: 2, colspan: 1, row: 0, rowspan: 2 },
     ]
+    props.pagination.fixedRows = true
     props.pagination.rowsPerPage = 1
     const layout = buildTableLayout(props, {
       elementHeightMm: 60,
@@ -523,9 +524,10 @@ describe('table pagination and headers', () => {
         return chunk.showHeader
       }),
     ).toBe(true)
-    expect(
-      resolveTableNaturalHeightMm(props, props.rows.length),
-    ).toBeGreaterThan(layout.heightMm)
+    expect(resolveTableNaturalHeightMm(props, props.rows.length)).toBeCloseTo(
+      layout.heightMm,
+      3,
+    )
   })
 
   it('uses the extra continuation capacity when headers are not repeated', () => {
@@ -550,6 +552,7 @@ describe('table pagination and headers', () => {
 
   it('caps requested fixed rows by the physical height', () => {
     const props = createProps()
+    props.pagination.fixedRows = true
     props.pagination.rowsPerPage = 100
     props.rows = Array.from({ length: 5 }, () => {
       return ['A']
@@ -560,5 +563,32 @@ describe('table pagination and headers', () => {
         return chunk.rows.length
       }),
     ).toEqual([2, 2, 1])
+  })
+})
+
+describe('explicit row count modes', () => {
+  it('keeps the configured count while automatic mode calculates capacity', () => {
+    const props = createProps()
+    props.rows = Array.from({ length: 8 }, () => ['商品', '1', '说明'])
+    props.pagination = { ...props.pagination, fixedRows: true, rowsPerPage: 2 }
+    expect(
+      splitTableChunks(props, 200)?.map((chunk) => chunk.rows.length),
+    ).toEqual([2, 2, 2, 2])
+    props.pagination.fixedRows = false
+    expect(splitTableChunks(props, 200)).toBeNull()
+    expect(props.pagination.rowsPerPage).toBe(2)
+  })
+  it('migrates legacy counts while giving an explicit automatic mode precedence', () => {
+    const legacy = normalizeTableProps({
+      pagination: { rowsPerPage: 5 },
+    }) as unknown as TableProps
+    const automatic = normalizeTableProps({
+      pagination: { fixedRows: false, rowsPerPage: 5 },
+    }) as unknown as TableProps
+    expect(legacy.pagination.fixedRows).toBe(true)
+    expect(automatic.pagination).toMatchObject({
+      fixedRows: false,
+      rowsPerPage: 5,
+    })
   })
 })
