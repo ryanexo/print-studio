@@ -574,8 +574,10 @@ export function splitTableChunks(
     startRow: number,
     capacity: number,
   ): TableChunk {
+    // 空白补行对两种容量模式一致生效：固定行数补齐到 rowsPerPage；
+    // 自动行数补齐到本页高度容量（fillEmptyRows 的容量扩展只在配置行数路径生效过）
     const fill =
-      configuredRows > 0 && props.pagination?.fillEmptyRows === true
+      props.pagination?.fillEmptyRows === true && capacity > slice.length
         ? capacity - slice.length
         : 0
     const padded =

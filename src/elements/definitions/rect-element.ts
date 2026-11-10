@@ -5,11 +5,13 @@ import type { InspectorSection } from '@/core/types'
 
 import { defineElement } from '@/core/element-registry'
 import { dashArrayFor } from '@/core/render/dash'
+import { styleToString } from '@/core/render/html'
 import { trans } from '@/locales/runtime'
 
 import type { ShapeProps } from '../shared/shape-props'
 
-import { insetForStroke, shapeColorSections } from '../shared/shape-props'
+import { rectStyle } from '../shared/rect-style'
+import { shapeColorSections } from '../shared/shape-props'
 
 interface RectProps extends ShapeProps {
   radius: number
@@ -51,21 +53,7 @@ export const rectElement = defineElement({
   shortcut: 'r',
   toHtml(ctx) {
     const props = ctx.props as unknown as RectProps
-    const inset = insetForStroke(props)
-    const width = Math.max(0, ctx.node.width - inset * 2)
-    const height = Math.max(0, ctx.node.height - inset * 2)
-    const fill =
-      props.fill && props.fill !== 'transparent' ? props.fill : 'none'
-    const stroke =
-      props.stroke && props.stroke !== 'transparent' ? props.stroke : 'none'
-    const dash = dashArrayFor(props.dash)
-    const dashAttr =
-      dash.length === 0 ? '' : ` stroke-dasharray="${dash.join(' ')}"`
-    return [
-      `<svg xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block" viewBox="0 0 ${ctx.node.width} ${ctx.node.height}" preserveAspectRatio="none">`,
-      `<rect x="${inset}" y="${inset}" width="${width}" height="${height}" rx="${props.radius ?? 0}" fill="${fill}" stroke="${stroke}" stroke-width="${stroke === 'none' ? 0 : (props.strokeWidth ?? 0)}"${dashAttr} />`,
-      '</svg>',
-    ].join('')
+    return `<div style="${styleToString(rectStyle(props, 1, 'mm'))}"></div>`
   },
   toPdf(ctx) {
     const props = ctx.props as unknown as RectProps
