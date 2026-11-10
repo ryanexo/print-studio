@@ -1,5 +1,202 @@
 import { expect, test } from '@playwright/test'
 
+for (const scope of ['all', 'remaining'] as const) {
+  test(`preserves overflow home height and real row geometry for ${scope}`, async ({
+    page,
+  }) => {
+    await page.goto('/')
+    const result = await page.evaluate(async (scope) => {
+      const { registerBuiltinElements } = await import('/src/elements/index.ts')
+      const { createElement, createPage, createTemplate } =
+        await import('/src/core/document-model.ts')
+      const { expandDocument } = await import('/src/core/document-expand.ts')
+      const { buildTableLayout } =
+        await import('/src/elements/table/table-layout.ts')
+      const { normalizeTableProps } =
+        await import('/src/elements/table/table-style.ts')
+      const { HtmlParser } = await import('/src/parser/html/html-parser.ts')
+      registerBuiltinElements()
+      const sheet = createPage(160, 240)
+      const detail = createTemplate('Details')
+      const target = createElement('table', {
+        bindings: { rows: 'items' },
+        height: 180,
+        width: 120,
+        x: 10,
+        y: 10,
+      })
+      detail.page.elements.push(target)
+      const table = createElement('table', {
+        bindings: { rows: 'items' },
+        height: 150,
+        props: {
+          borders: {
+            inner: { color: '#000', style: 'solid', width: 0.2 },
+            mode: 'all',
+            outer: { color: '#000', style: 'solid', width: 0.5 },
+          },
+          columns: [
+            { bind: 'name', title: 'Name', width: 1 },
+            { bind: 'amount', title: 'Amount', width: 1 },
+          ],
+          headerMerges: [{ col: 0, colspan: 2, row: 0, rowspan: 1 }],
+          headerRows: [
+            ['Group', ''],
+            ['Name', 'Amount'],
+          ],
+          overflow: {
+            elementId: target.id,
+            enabled: true,
+            message: '详见销货清单，完整明细和金额请参阅附页。'.repeat(4),
+            messageAlign: scope === 'all' ? 'right' : 'center',
+            messageVAlign: scope === 'all' ? 'top' : 'bottom',
+            scope,
+            templateId: detail.id,
+            threshold: 8,
+          },
+          summary: {
+            columns: { 1: { type: 'sum' } },
+            enabled: true,
+            position: scope === 'all' ? 'bottom' : 'top',
+          },
+        },
+        width: 100,
+        x: 10,
+        y: 10,
+      })
+      sheet.elements.push(table)
+      const template = {
+        name: 'Overflow',
+        pages: [sheet],
+        templates: [detail],
+        version: '1',
+      }
+      const original = JSON.stringify(template)
+      const input = {
+        items: Array.from({ length: 30 }, (_, index) => {
+          return {
+            amount: index + 1,
+            name: `商品${index}需要换行的详细名称与说明`,
+          }
+        }),
+      }
+      const expanded = expandDocument(template, input)
+      const home = expanded.document.pages[0].elements[0]
+      const props = normalizeTableProps(home.props)
+      const options = {
+        elementHeightMm: home.height,
+        elementWidthMm: home.width,
+      }
+      const layout = buildTableLayout(props, options)
+      const natural = buildTableLayout(
+        { ...props, heightFill: undefined },
+        options,
+      )
+      const body = layout.rows.filter((row) => row.kind === 'body')
+      const naturalBody = natural.rows.filter((row) => row.kind === 'body')
+      return {
+        bodyHeights: body.map((row) => row.heightMm),
+        detailCount: expanded.document.pages
+          .slice(1)
+          .flatMap((page) =>
+            page.elements.flatMap((node) => node.props.rows ?? []),
+          ).length,
+        height: home.height,
+        html: await new HtmlParser().parse(expanded.document),
+        layoutHeight: layout.heightMm,
+        naturalBodyHeights: naturalBody.map((row) => row.heightMm),
+        unchanged: JSON.stringify(template) === original,
+        warnings: expanded.warnings,
+      }
+    }, scope)
+    expect(result.height).toBeCloseTo(150, 1)
+    expect(result.layoutHeight).toBeCloseTo(result.height, 1)
+    expect(result.bodyHeights).toHaveLength(scope === 'all' ? 1 : 9)
+    expect(result.bodyHeights.slice(0, -1)).toEqual(
+      result.naturalBodyHeights.slice(0, -1),
+    )
+    expect(result.bodyHeights.at(-1)).toBeGreaterThan(
+      result.naturalBodyHeights.at(-1) ?? 0,
+    )
+    expect(result.detailCount).toBe(scope === 'all' ? 30 : 22)
+    expect(result.unchanged).toBe(true)
+    expect(result.warnings).toEqual([])
+    await page.setContent(result.html)
+    for (const media of ['screen', 'print'] as const) {
+      await page.emulateMedia({ media })
+      const message = page
+        .locator('table')
+        .first()
+        .locator('td')
+        .filter({ hasText: '详见销货清单' })
+      await expect(message).toHaveCSS(
+        'text-align',
+        scope === 'all' ? 'right' : 'center',
+      )
+      await expect(message).toHaveCSS(
+        'vertical-align',
+        scope === 'all' ? 'top' : 'bottom',
+      )
+      const geometry = await page
+        .locator('table')
+        .first()
+        .evaluate((table) => {
+          const container = table.parentElement
+          if (!container) {
+            throw new Error('Missing table container')
+          }
+          const parent = container.getBoundingClientRect()
+          const rect = table.getBoundingClientRect()
+          return {
+            bottomGap: parent.bottom - rect.bottom,
+            containerHeight: parent.height,
+            height: rect.height,
+          }
+        })
+      expect(Math.abs(geometry.height - geometry.containerHeight)).toBeLessThan(
+        0.5,
+      )
+      expect(Math.abs(geometry.bottomGap)).toBeLessThan(0.5)
+      await expect(
+        page.locator('table').first().locator('tbody tr'),
+      ).toHaveCount(scope === 'all' ? 1 : 10)
+    }
+  })
+}
+
+test('keeps the built-in invoice and its following bands on the ticket after overflow', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const result = await page.evaluate(async () => {
+    const { registerBuiltinElements } = await import('/src/elements/index.ts')
+    const { elementRegistry } = await import('/src/core/element-registry.ts')
+    const { createInvoiceDocument } =
+      await import('/src/designer/template-library/builtin/invoice.ts')
+    const { buildSampleInput } = await import('/src/core/data-source.ts')
+    const { expandDocument } = await import('/src/core/document-expand.ts')
+    registerBuiltinElements()
+    const template = createInvoiceDocument(elementRegistry)
+    const expanded = expandDocument(template, buildSampleInput(template))
+    return {
+      bottoms: expanded.document.pages[0].elements.map(
+        (node) => node.y + node.height,
+      ),
+      heights: expanded.document.pages.map((page) => page.height),
+      names: expanded.document.pages[0].elements.map((node) => node.name),
+      warnings: expanded.warnings,
+    }
+  })
+  expect(result.heights[0]).toBe(140)
+  expect(
+    result.heights.slice(1).every((height) => height === 297),
+    JSON.stringify(result),
+  ).toBe(true)
+  expect(Math.max(...result.bottoms)).toBeLessThanOrEqual(136)
+  expect(result.names).toContain('收款人签章行')
+  expect(result.warnings).toEqual([])
+})
+
 test('measures wrapped rows before pagination and preserves every printed row', async ({
   page,
 }) => {

@@ -28,7 +28,7 @@ withDefaults(
       </div>
     </div>
     <div v-if="hint" class="px-3 pt-2">
-      <hint-text :text="hint" />
+      <hint-text class="whitespace-pre-line" :text="hint" />
     </div>
     <!-- flush：纵向整栏布局并铺满剩余空间，供内部自带滚动的面板使用 -->
     <div

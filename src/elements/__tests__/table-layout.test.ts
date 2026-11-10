@@ -143,6 +143,31 @@ describe('table border sizing', () => {
 })
 
 describe('table design and output sizing', () => {
+  it('uses the filled body height for PDF cell borders and text without enlarging the summary', () => {
+    const props = createProps()
+    props.rows = [['See detail list', '']]
+    props.summary.enabled = true
+    props.heightFill = { bodyRow: 0, minHeightMm: 80 }
+    const naturalRowHeight = resolveRowHeightMm(props)
+    const text = vi.fn()
+    const line = vi.fn()
+    tableElement.toPdf({
+      draw: { line, rect: vi.fn(), text },
+      node: { height: 80, width: 120, x: 0, y: 0 },
+      props,
+    } as unknown as PdfElementContext)
+    const message = text.mock.calls.find(
+      ([cell]) => cell.text === 'See detail list',
+    )?.[0]
+    expect(message.height).toBeGreaterThan(naturalRowHeight * 5)
+    const summary = text.mock.calls.find(([cell]) => cell.text === '合计')?.[0]
+    expect(summary.height).toBeCloseTo(naturalRowHeight, 3)
+    expect(summary.y).toBeCloseTo(message.y + message.height, 3)
+    expect(
+      Math.max(...line.mock.calls.map((call) => Math.max(call[1], call[3]))),
+    ).toBeCloseTo(80 - resolveTableBorderHeightMm(props), 3)
+  })
+
   it.each([false, true])(
     'keeps a single design row with header=%s',
     (headerVisible) => {

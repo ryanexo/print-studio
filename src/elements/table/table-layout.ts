@@ -431,6 +431,20 @@ export function buildTableLayout(
     widthMm: round(widthMm, 3),
   }
   measureTableLayout(props, options, layout)
+
+  const fill = props.heightFill
+  if (props.heightMode === 'auto' && fill) {
+    const bodyRows = layout.rows.filter((row) => row.kind === 'body')
+    const row = bodyRows[fill.bodyRow]
+    const remainingHeightMm = fill.minHeightMm - layout.heightMm
+
+    if (row && remainingHeightMm > 0) {
+      row.heightMm += remainingHeightMm
+      layout.heightMm = fill.minHeightMm
+      measureTableLayout(props, options, layout)
+    }
+  }
+
   return layout
 }
 

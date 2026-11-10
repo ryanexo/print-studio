@@ -2,12 +2,13 @@ import type {
   ElementOverflowContext,
   ElementOverflowResult,
 } from '@/core/element-registry'
+import type { ElementNode } from '@/core/types'
 
 import { DesignerException } from '@/core/errors'
 import { getPageContentRect } from '@/core/page-layout'
 import { trans } from '@/locales/runtime'
 
-import type { TableProps } from './table-style'
+import type { TableCellOverride, TableProps, TableSummary } from './table-style'
 
 import { buildTableLayout, resolveSummaryValues } from './table-layout'
 import { resolveTableMerges, sliceTableMerges } from './table-merges'
@@ -16,6 +17,53 @@ import {
   resolveTableNaturalHeightMm,
   withSummaryValues,
 } from './table-style'
+
+function resolveOverflowHomeHeightMm(
+  props: TableProps,
+  node: ElementNode,
+  summary: TableSummary,
+): number {
+  const referenceRows = props.rows.slice(0, props.overflow.threshold)
+  const referenceLayout = buildTableLayout(
+    {
+      ...props,
+      heightFill: undefined,
+      heightMode: 'auto',
+      mergeRules: [],
+      merges: sliceTableMerges(
+        resolveTableMerges(props),
+        0,
+        referenceRows.length,
+      ),
+      resolvedMerges: undefined,
+      rows: referenceRows,
+      sourceRows: undefined,
+      summary,
+    },
+    { elementHeightMm: node.height, elementWidthMm: node.width },
+  )
+
+  return referenceLayout.heightMm
+}
+
+function resolveOverflowCellOverrides(
+  props: TableProps,
+  messageRowIndex: number,
+): Record<string, TableCellOverride> {
+  const settings = props.overflow
+  const cellOverrides: Record<string, TableCellOverride> =
+    settings.scope === 'remaining' ? { ...props.cellOverrides } : {}
+  const messageKey = `${messageRowIndex + (props.rowOffset ?? 0)}:0`
+  if (settings.messageAlign || settings.messageVAlign) {
+    cellOverrides[messageKey] = {
+      ...cellOverrides[messageKey],
+      align: settings.messageAlign || cellOverrides[messageKey]?.align,
+      vAlign: settings.messageVAlign || cellOverrides[messageKey]?.vAlign,
+    }
+  }
+
+  return cellOverrides
+}
 
 export function resolveTableOverflow({
   node,
@@ -49,9 +97,16 @@ export function resolveTableOverflow({
     settings.scope === 'remaining'
       ? props.rows.slice(0, settings.threshold)
       : []
+  const referenceHeightMm = resolveOverflowHomeHeightMm(props, node, summary)
+  const boxHeightMm = props.boxHeightMm ?? node.height
+  const cellOverrides = resolveOverflowCellOverrides(props, homeRows.length)
   const replacement = {
     ...props,
-    cellOverrides: settings.scope === 'remaining' ? props.cellOverrides : {},
+    cellOverrides,
+    heightFill: {
+      bodyRow: homeRows.length,
+      minHeightMm: Math.max(boxHeightMm, referenceHeightMm),
+    },
     heightMode: 'auto' as const,
     mergeRules: [],
     merges: [
@@ -79,7 +134,7 @@ export function resolveTableOverflow({
     elementHeightMm: node.height,
     elementWidthMm: node.width,
   }).heightMm
-  if (height > available + 0.001) {
+  if (height > Math.min(available, boxHeightMm) + 0.001) {
     warnings.add(trans('elements.tableElement.overflowCapacityWarning'))
   }
   return {
@@ -91,7 +146,9 @@ export function resolveTableOverflow({
             code: 'overflow.invalid-target',
           })
         }
-        const layout = normalizeTableProps(target.props) as unknown as TableProps
+        const layout = normalizeTableProps(
+          target.props,
+        ) as unknown as TableProps
         const merges = resolveTableMerges(props)
         const rows = props.rows.slice(offset).map((row) => [...row])
         for (const merge of merges) {
@@ -118,6 +175,7 @@ export function resolveTableOverflow({
             }),
             headerMerges: props.headerMerges,
             headerRows: props.headerRows,
+            heightFill: undefined,
             heightMode: 'auto',
             mergeRules: [],
             merges: sliceTableMerges(merges, offset, rows.length),
