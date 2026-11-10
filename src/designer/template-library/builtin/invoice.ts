@@ -631,6 +631,7 @@ function createSalesListLayout(elements: ElementRegistry): {
   })
   const target = createItemsTable(elements, {
     bindings: { rows: 'invoice.items' },
+    height: A4_PORTRAIT.height - LIST_MARGINS.bottom - LIST_TABLE_Y,
     name: trans('designer.templateLibrary.invoiceListTableName'),
     pagination: {
       crossPage: true,
@@ -712,7 +713,7 @@ function createSalesListLayout(elements: ElementRegistry): {
  * 发票票面页面模板（横版 210 × 140）：首页显式引用，避免文档加载时
  * 被自动补齐的内置空白模板（A4）覆盖票面尺寸。
  */
-function createTicketLayout(elements: ElementRegistry) {
+function createTicketLayout() {
   return createTemplate(
     trans('designer.templateLibrary.invoiceTicketLayoutName'),
     {
@@ -728,7 +729,7 @@ export function createInvoiceDocument(
   elements: ElementRegistry,
 ): PrintDocument {
   const { targetId, template } = createSalesListLayout(elements)
-  const ticketTemplate = createTicketLayout(elements)
+  const ticketTemplate = createTicketLayout()
   const page = createPage(
     INVOICE_PAGE.width,
     INVOICE_PAGE.height,

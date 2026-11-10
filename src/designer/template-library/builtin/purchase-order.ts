@@ -32,6 +32,9 @@ const INFO_ROW_Y = 33
 const INFO_ROW_HEIGHT = 17
 const TABLE_GAP_MM = 3
 const ITEMS_TABLE_Y = INFO_ROW_Y + INFO_ROW_HEIGHT + TABLE_GAP_MM
+/** 明细表定界框铺满首页内容区剩余高度：表格在定界框内尽可能多渲染，放不下才跨页 */
+const ITEMS_TABLE_HEIGHT =
+  A4_PORTRAIT.height - PAGE_MARGINS.bottom - ITEMS_TABLE_Y
 /** 订单条码：紧贴页眉分隔线下方、右缘对齐内容区，底边与信息行顶边齐平 */
 const BARCODE_WIDTH_MM = 40
 const BARCODE_HEIGHT_MM = 10
@@ -662,7 +665,7 @@ function createOrderItems(elements: ElementRegistry) {
     'table',
     {
       bindings: { rows: 'items' },
-      height: 130,
+      height: ITEMS_TABLE_HEIGHT,
       name: trans('designer.templateLibrary.purchaseOrderTableName'),
       props: {
         background: '#ffffff',

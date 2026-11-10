@@ -1038,12 +1038,13 @@ export const tableElement = defineElement({
       }
       return getPageContentRect(getPage?.(chunkIndex) ?? page).y
     }
+    // 单页可用高度 = 定界框高度与页面剩余空间的较小值：空间足够时不占满页面
+    const boxHeightMm = tableProps.boxHeightMm ?? node.height
     const getAvailableHeight = (chunkIndex: number): number => {
       const contentRect = getPageContentRect(getPage?.(chunkIndex) ?? page)
-      return Math.max(
-        0,
-        contentRect.y + contentRect.height - getChunkY(chunkIndex),
-      )
+      const remainingHeightMm =
+        contentRect.y + contentRect.height - getChunkY(chunkIndex)
+      return Math.max(0, Math.min(boxHeightMm, remainingHeightMm))
     }
     const chunks = splitTableChunks(
       tableProps,
@@ -1101,13 +1102,17 @@ export const tableElement = defineElement({
     return results
   },
   resolveBindings({ context, node, warnings }) {
-    const props = asTableProps(node.props) as unknown as Record<string, unknown>
+    const tableProps = asTableProps(node.props)
+    const props = {
+      ...tableProps,
+      boxHeightMm: tableProps.boxHeightMm ?? node.height,
+    } as unknown as Record<string, unknown>
     const rowsBinding = node.bindings?.rows
     if (!rowsBinding) {
       // 未绑定时打印输出就是设计时默认数据：显式告知，避免"数据源里加了大量
       // 数据、打印却只有默认几行"的困惑（有意使用静态表格时忽略即可）
       warnings.add(trans('elements.tableElement.rowsUnboundWarning'))
-      return { props: node.props }
+      return { props }
     }
     const skipKeys = new Set(['mergeRules', 'rows', 'sourceRows'])
     const collection = resolvePath(context, rowsBinding)
