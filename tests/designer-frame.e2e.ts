@@ -28,12 +28,13 @@ test('covers the entire minimum workspace when scrolling a small viewport', asyn
   expect(maskBounds.width).toBeGreaterThanOrEqual(workspaceBounds.width)
   expect(maskBounds.height).toBeGreaterThanOrEqual(workspaceBounds.height)
 
-  await page.evaluate(() => window.scrollTo(10000, 10000))
+  const app = page.locator('#app')
+  await app.evaluate((element) => element.scrollTo(10000, 10000))
   await expect
-    .poll(() => page.evaluate(() => window.scrollX))
+    .poll(() => app.evaluate((element) => element.scrollLeft))
     .toBeGreaterThan(0)
   await expect
-    .poll(() => page.evaluate(() => window.scrollY))
+    .poll(() => app.evaluate((element) => element.scrollTop))
     .toBeGreaterThan(0)
   const hitMask = await page.evaluate(() => {
     const target = document.elementFromPoint(
@@ -44,6 +45,67 @@ test('covers the entire minimum workspace when scrolling a small viewport', asyn
   })
   expect(hitMask).toBe(true)
 })
+
+for (const isMobile of [false, true]) {
+  test.describe(`workspace scrolling (isMobile: ${isMobile})`, () => {
+    test.use({ isMobile })
+
+    test('contains overflow without extending the document viewport', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ height: 1200, width: 390 })
+      await page.goto('/')
+      const app = page.locator('#app')
+      const workspace = page.locator('[data-designer-shell]')
+      await expect(workspace).toBeVisible()
+      await expect(
+        page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
+      ).toBeHidden()
+
+      for (const size of [
+        { height: 1200, width: 390 },
+        { height: 400, width: 390 },
+        { height: 900, width: 1440 },
+      ]) {
+        await page.setViewportSize(size)
+        await expect(workspace).toHaveCSS(
+          'height',
+          `${Math.max(640, size.height)}px`,
+        )
+        await expect(workspace).toHaveCSS(
+          'width',
+          `${Math.max(1024, size.width)}px`,
+        )
+        await expect(app).toHaveJSProperty('clientHeight', size.height)
+        await expect(app).toHaveJSProperty(
+          'scrollHeight',
+          Math.max(640, size.height),
+        )
+        await expect(app).toHaveJSProperty(
+          'scrollWidth',
+          Math.max(1024, size.width),
+        )
+        await expect(page.locator('html')).toHaveJSProperty(
+          'scrollHeight',
+          size.height,
+        )
+        await expect(page.locator('html')).toHaveJSProperty(
+          'scrollWidth',
+          size.width,
+        )
+        await app.evaluate((element) => element.scrollTo(10000, 10000))
+        await expect(app).toHaveJSProperty(
+          'scrollLeft',
+          Math.max(0, 1024 - size.width),
+        )
+        await expect(app).toHaveJSProperty(
+          'scrollTop',
+          Math.max(0, 640 - size.height),
+        )
+      }
+    })
+  })
+}
 
 test('covers the minimum workspace in a small embedded designer', async ({
   page,

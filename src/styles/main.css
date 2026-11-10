@@ -32,7 +32,7 @@
   }
 }
 
-/* 设计器最小工作区：窗口小于该尺寸时界面停止收缩，改由窗口滚动条接管（Photoshop 行为） */
+/* 设计器最小工作区：窗口小于该尺寸时界面停止收缩，由外层容器接管滚动 */
 :root {
   --designer-min-width: 1024px;
   --designer-min-height: 640px;
@@ -81,9 +81,13 @@ body,
   height: 100%;
 }
 
+#app {
+  /* 收容最小工作区的溢出，避免移动浏览器扩展整页视口并产生底部空白 */
+  overflow: auto;
+}
+
 body {
   margin: 0;
-  /* 低于设计器最小尺寸时允许窗口滚动，而不是挤压界面 */
   overflow: auto;
   background: var(--color-app);
   color: var(--color-ink);

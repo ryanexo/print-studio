@@ -137,7 +137,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <!-- 最小工作区：窗口缩到阈值以下界面不再收缩，由窗口滚动条接管（overflow 恒为 clip） -->
+  <!-- 最小工作区：容器缩到阈值以下界面不再收缩，由外层容器接管滚动 -->
   <div
     data-designer-shell
     class="flex h-full flex-col overflow-hidden bg-app text-ink"
