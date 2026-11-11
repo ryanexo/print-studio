@@ -20,7 +20,14 @@ export interface MenuDivider {
   type: 'divider'
 }
 
-export type ContextMenuItem = MenuDivider | MenuItemAction
+export interface MenuSubmenu {
+  icon?: string
+  items: ContextMenuItem[]
+  label: string
+  type: 'submenu'
+}
+
+export type ContextMenuItem = MenuDivider | MenuItemAction | MenuSubmenu
 
 export function divider(): MenuDivider {
   return { type: 'divider' }

@@ -8,9 +8,8 @@ import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useZIndex } from '@/composables/use-z-index'
 import { shouldKeepMenuOpen } from '@/designer/commands/menu-interaction'
 import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
 
-import Icon from './icon.vue'
+import MenuItems from './menu-items.vue'
 
 const store = useEditorContext().store()
 const popupContainer = inject(PopupContainerKey, undefined)
@@ -35,16 +34,6 @@ const position = computed(() => {
   }
   return { x: Math.max(VIEWPORT_MARGIN, x), y: Math.max(VIEWPORT_MARGIN, y) }
 })
-
-function menuItemClass(item: MenuItemAction): string {
-  if (item.disabled) {
-    return 'cursor-not-allowed text-ink-dim/40'
-  }
-  if (item.danger) {
-    return 'text-danger hover:bg-danger/10'
-  }
-  return 'text-ink hover:bg-accent/20'
-}
 
 function onItemClick(item: MenuItemAction): void {
   if (item.disabled) {
@@ -90,35 +79,7 @@ onBeforeUnmount(() => {
       @pointerdown.stop
       @contextmenu.prevent
     >
-      <template
-        v-for="(item, index) in store.ui.contextMenu.items"
-        :key="index"
-      >
-        <div v-if="item.type === 'divider'" class="my-1 h-px bg-edge"></div>
-        <button
-          v-else
-          :data-command="item.commandId"
-          class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px]"
-          :class="menuItemClass(item)"
-          :disabled="item.disabled"
-          @click="onItemClick(item)"
-        >
-          <icon :name="item.icon ?? 'dots'" class="h-3.5 w-3.5 shrink-0" />
-          <span class="flex-1">{{ item.label }}</span>
-          <!-- 勾选态与顶栏菜单一致：声明了 checked 的条目右侧显示 ✓/空，否则显示快捷键 -->
-          <span
-            v-if="item.checked !== undefined"
-            class="text-[10px] text-accent"
-          >
-            {{
-              item.checked ? trans('designer.contextMenu.checkedIndicator') : ''
-            }}
-          </span>
-          <span v-else-if="item.shortcut" class="text-[10px] text-ink-dim/60">
-            {{ item.shortcut }}
-          </span>
-        </button>
-      </template>
+      <menu-items :items="store.ui.contextMenu.items" @select="onItemClick" />
     </div>
   </teleport>
 </template>

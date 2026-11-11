@@ -15,6 +15,7 @@ import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../ui/icon.vue'
+import MenuItems from '../ui/menu-items.vue'
 
 const props = defineProps<{
   menus: { icon?: string; items: ContextMenuItem[]; label: string }[]
@@ -64,18 +65,6 @@ function hoverMenu(index: number): void {
     openIndex.value = index
     syncMenuStyle(index)
   }
-}
-
-function menuItemClass(item: MenuItemAction): string {
-  if (item.disabled) {
-    return 'cursor-not-allowed text-ink-dim/40'
-  }
-
-  if (item.danger) {
-    return 'text-danger hover:bg-danger hover:text-white'
-  }
-
-  return 'text-ink hover:bg-accent hover:text-white'
 }
 
 function onItemClick(item: MenuItemAction): void {
@@ -154,35 +143,7 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
           class="fixed min-w-[190px] rounded-[3px] border border-edge bg-panel-2 py-1 shadow-xl"
           :style="{ ...menuStyle, zIndex }"
         >
-          <template v-for="(item, itemIndex) in menu.items" :key="itemIndex">
-            <div v-if="item.type === 'divider'" class="my-1 h-px bg-edge"></div>
-            <button
-              v-else
-              :data-command="item.commandId"
-              class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px]"
-              :title="item.help"
-              :class="menuItemClass(item)"
-              :disabled="item.disabled"
-              @click="onItemClick(item)"
-            >
-              <icon :name="item.icon ?? 'dots'" class="h-3.5 w-3.5 shrink-0" />
-              <span class="flex-1">{{ item.label }}</span>
-              <span
-                v-if="item.checked !== undefined"
-                class="text-[10px] text-accent"
-              >
-                {{
-                  item.checked ? trans('designer.menuBar.checkedIndicator') : ''
-                }}
-              </span>
-              <span
-                v-else-if="item.shortcut"
-                class="text-[10px] text-ink-dim/60"
-              >
-                {{ item.shortcut }}
-              </span>
-            </button>
-          </template>
+          <menu-items :items="menu.items" @select="onItemClick" />
         </div>
       </div>
     </div>

@@ -191,11 +191,7 @@ function requestApply(): void {
   if (!selectedEntry.value || applying.value) {
     return
   }
-  if (store.document.dirty) {
-    confirmPending.value = true
-    return
-  }
-  void applySelected()
+  confirmPending.value = true
 }
 
 async function applySelected(): Promise<void> {

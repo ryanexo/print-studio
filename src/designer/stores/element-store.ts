@@ -361,38 +361,43 @@ export function createElementStore(deps: {
       'updateProps',
     )
 
-    const removeIds = action((ids: string[]): void => {
-      if (ids.length === 0) {
-        return
-      }
-      for (const id of ids) {
-        const node = getNode(id)
-        if (node) {
-          assertRequiredElementMutation(document.value, node)
+    const removeIds = action(
+      (ids: string[], options: MutationOptions = {}): void => {
+        if (ids.length === 0) {
+          return
         }
-      }
-      const idSet = new Set(ids)
-      for (const page of iterateElementContainers(document.value)) {
-        page.elements = page.elements.filter((node) => !idSet.has(node.id))
-      }
-      prunePageExtensions(document.value)
-      pruneElementGroups(document.value)
-      // 从循环区块中剔除被删元素，区块成员为空时一并移除
-      if (document.value.repeatGroups?.length) {
-        document.value.repeatGroups = document.value.repeatGroups
-          .map((group) => {
-            return {
-              ...group,
-              elementIds: group.elementIds.filter((id) => !idSet.has(id)),
-            }
-          })
-          .filter((group) => group.elementIds.length > 0)
-      }
-      deps.selection.set(selectionIds.value.filter((id) => !idSet.has(id)))
-      pruneFollowBlocks(document.value)
-      deps.selection.setEditingId(null)
-      pushHistory()
-    }, 'removeIds')
+        for (const id of ids) {
+          const node = getNode(id)
+          if (node) {
+            assertRequiredElementMutation(document.value, node)
+          }
+        }
+        const idSet = new Set(ids)
+        for (const page of iterateElementContainers(document.value)) {
+          page.elements = page.elements.filter((node) => !idSet.has(node.id))
+        }
+        prunePageExtensions(document.value)
+        pruneElementGroups(document.value)
+        // 从循环区块中剔除被删元素，区块成员为空时一并移除
+        if (document.value.repeatGroups?.length) {
+          document.value.repeatGroups = document.value.repeatGroups
+            .map((group) => {
+              return {
+                ...group,
+                elementIds: group.elementIds.filter((id) => !idSet.has(id)),
+              }
+            })
+            .filter((group) => group.elementIds.length > 0)
+        }
+        deps.selection.set(selectionIds.value.filter((id) => !idSet.has(id)))
+        pruneFollowBlocks(document.value)
+        deps.selection.setEditingId(null)
+        if (!options.transient) {
+          pushHistory()
+        }
+      },
+      'removeIds',
+    )
 
     const removeSelection = action((): void => {
       removeIds(
@@ -403,52 +408,58 @@ export function createElementStore(deps: {
       )
     }, 'removeSelected')
 
-    const duplicateNodes = action((ids: string[]): void => {
-      const references = captureLayoutReferences(document.value, ids)
-      const created: string[] = []
-      const mappings = new Map<string, Map<string, string>>()
-      for (const id of ids) {
-        const found = getNodeById(id)
-        if (!found) {
-          continue
+    const duplicateNodes = action(
+      (ids: string[], offset = 3, options: MutationOptions = {}): void => {
+        const references = captureLayoutReferences(document.value, ids)
+        const created: string[] = []
+        const mappings = new Map<string, Map<string, string>>()
+        for (const id of ids) {
+          const found = getNodeById(id)
+          if (!found) {
+            continue
+          }
+          const clone = cloneElement(found.node)
+          clone.id = createId('el')
+          clone.name = trans('designer.elementStore.duplicateName', {
+            elementName: found.node.name,
+          })
+          Object.assign(clone, translateNodePatch(clone, offset, offset))
+          copyPageExtensions(document.value, found.node, clone, elements)
+          found.page.elements.push(clone)
+          const mapping =
+            mappings.get(found.page.id) ?? new Map<string, string>()
+          mapping.set(id, clone.id)
+          mappings.set(found.page.id, mapping)
+          created.push(clone.id)
         }
-        const clone = cloneElement(found.node)
-        clone.id = createId('el')
-        clone.name = trans('designer.elementStore.duplicateName', {
-          elementName: found.node.name,
-        })
-        Object.assign(clone, translateNodePatch(clone, 3, 3))
-        copyPageExtensions(document.value, found.node, clone, elements)
-        found.page.elements.push(clone)
-        const mapping = mappings.get(found.page.id) ?? new Map<string, string>()
-        mapping.set(id, clone.id)
-        mappings.set(found.page.id, mapping)
-        created.push(clone.id)
-      }
-      if (created.length > 0) {
-        for (const [pageId, mapping] of mappings) {
-          copyLayoutReferences(
-            document.value,
-            {
-              elementGroups: references.elementGroups.filter(
-                (group) => group.pageId === pageId,
-              ),
-              followBlocks: references.followBlocks.filter(
-                (block) => block.pageId === pageId,
-              ),
-              repeatGroups: references.repeatGroups.filter(
-                (group) => group.pageId === pageId,
-              ),
-            },
-            mapping,
-            pageId,
-            createId,
-          )
+        if (created.length > 0) {
+          for (const [pageId, mapping] of mappings) {
+            copyLayoutReferences(
+              document.value,
+              {
+                elementGroups: references.elementGroups.filter(
+                  (group) => group.pageId === pageId,
+                ),
+                followBlocks: references.followBlocks.filter(
+                  (block) => block.pageId === pageId,
+                ),
+                repeatGroups: references.repeatGroups.filter(
+                  (group) => group.pageId === pageId,
+                ),
+              },
+              mapping,
+              pageId,
+              createId,
+            )
+          }
+          deps.selection.set(created)
+          if (!options.transient) {
+            pushHistory()
+          }
         }
-        deps.selection.set(created)
-        pushHistory()
-      }
-    }, 'duplicate')
+      },
+      'duplicate',
+    )
 
     const nudgeSelection = action((dx: number, dy: number): void => {
       const nodes = deps.selection.unlockedNodes

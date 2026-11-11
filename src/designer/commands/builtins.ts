@@ -1082,6 +1082,13 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       order: 20,
       run: (ctx_) => ctx_.commands.invoke('element.reorder', 1),
       shortcut: 'Ctrl+]',
+      submenu: {
+        icon: 'layers',
+        id: 'layer',
+        get label() {
+          return trans('designer.menuBar.layerSubmenu')
+        },
+      },
       get title() {
         return trans('designer.builtins.bringForwardTitle')
       },
@@ -1094,6 +1101,13 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       order: 21,
       run: (ctx_) => ctx_.commands.invoke('element.reorder', -1),
       shortcut: 'Ctrl+[',
+      submenu: {
+        icon: 'layers',
+        id: 'layer',
+        get label() {
+          return trans('designer.menuBar.layerSubmenu')
+        },
+      },
       get title() {
         return trans('designer.builtins.sendBackwardTitle')
       },
@@ -1105,6 +1119,13 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       id: 'element.bringFront',
       order: 22,
       run: (ctx_) => ctx_.commands.invoke('element.sendTo', 'front'),
+      submenu: {
+        icon: 'layers',
+        id: 'layer',
+        get label() {
+          return trans('designer.menuBar.layerSubmenu')
+        },
+      },
       get title() {
         return trans('designer.builtins.bringToFrontTitle')
       },
@@ -1116,6 +1137,13 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       id: 'element.sendBack',
       order: 23,
       run: (ctx_) => ctx_.commands.invoke('element.sendTo', 'back'),
+      submenu: {
+        icon: 'layers',
+        id: 'layer',
+        get label() {
+          return trans('designer.menuBar.layerSubmenu')
+        },
+      },
       get title() {
         return trans('designer.builtins.sendToBackTitle')
       },
@@ -1169,6 +1197,13 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         ctx_.store().elementGroup.create()
       },
       shortcut: 'Ctrl+G',
+      submenu: {
+        icon: 'folder',
+        id: 'group',
+        get label() {
+          return trans('designer.menuBar.groupSubmenu')
+        },
+      },
       get title() {
         return trans('designer.builtins.groupTitle')
       },
@@ -1186,6 +1221,13 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         }
       },
       shortcut: 'Ctrl+Shift+G',
+      submenu: {
+        icon: 'folder',
+        id: 'group',
+        get label() {
+          return trans('designer.menuBar.groupSubmenu')
+        },
+      },
       get title() {
         return trans('designer.builtins.ungroupTitle')
       },
@@ -1262,6 +1304,13 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
             mode,
             readAlignPanelOptions(ctx_),
           ),
+        submenu: {
+          icon: 'align-left',
+          id: 'align',
+          get label() {
+            return trans('designer.menuBar.alignSubmenu')
+          },
+        },
         get title() {
           return trans('designer.builtins.alignElementsTitle', {
             alignment: trans(title),
@@ -1283,6 +1332,13 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
             mode,
             readAlignPanelOptions(ctx_),
           ),
+        submenu: {
+          icon: 'dist-h',
+          id: 'distribute',
+          get label() {
+            return trans('designer.menuBar.distributeSubmenu')
+          },
+        },
         get title() {
           return trans(title)
         },
@@ -1301,6 +1357,13 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
             ...readAlignPanelOptions(ctx_),
             spacing: ctx_.store().view.alignPanel.spacing,
           }),
+        submenu: {
+          icon: 'dist-h',
+          id: 'distribute',
+          get label() {
+            return trans('designer.menuBar.distributeSubmenu')
+          },
+        },
         get title() {
           return trans(title)
         },

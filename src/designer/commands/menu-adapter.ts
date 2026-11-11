@@ -3,10 +3,15 @@
  * 菜单只认识 ContextMenuItem，命令注册表是唯一的数据源，二者经此桥接。
  */
 
-import type { ContextMenuItem } from '@/designer/commands/menu-types'
+import type {
+  ContextMenuItem,
+  MenuSubmenu,
+} from '@/designer/commands/menu-types'
 
 import type { CommandRegistry } from './command-registry'
 import type { CommandDefinition, CommandMenuEntry } from './types'
+
+import { divider } from './menu-types'
 
 /** 取主快捷键（用于菜单右侧提示文案） */
 export function primaryShortcut(
@@ -69,4 +74,41 @@ export function commandMenuItems(
       toMenuItem(command, execute, typeof entry === 'string' ? {} : entry),
     ]
   })
+}
+
+export function buildCommandMenuItems(
+  commands: CommandDefinition[],
+  execute: (id: string, ...args: unknown[]) => void,
+): ContextMenuItem[] {
+  const items: ContextMenuItem[] = []
+  const submenus = new Map<string, MenuSubmenu>()
+
+  for (const command of commands) {
+    const entries = toMenuItems(command, execute)
+    if (entries.length === 0) {
+      continue
+    }
+
+    let target = items
+    if (command.submenu) {
+      const { icon, id, label } = command.submenu
+      let submenu = submenus.get(id)
+      if (!submenu) {
+        submenu = { icon, items: [], label, type: 'submenu' }
+        submenus.set(id, submenu)
+        items.push(submenu)
+      }
+      target = submenu.items
+    }
+
+    if (
+      command.dividerBefore &&
+      target.length > 0 &&
+      target[target.length - 1].type !== 'divider'
+    ) {
+      target.push(divider())
+    }
+    target.push(...entries)
+  }
+  return items
 }
