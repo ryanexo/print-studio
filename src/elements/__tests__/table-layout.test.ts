@@ -8,7 +8,11 @@ import { ptToMm, PX_PER_MM } from '@/core/units'
 import type { TableProps } from '../table/table-style'
 
 import { tableElement } from '../definitions/table-element'
-import { buildTableLayout, splitTableChunks } from '../table/table-layout'
+import {
+  buildTableLayout,
+  resolveColumnWidthsMm,
+  splitTableChunks,
+} from '../table/table-layout'
 import { renderTableHtml } from '../table/table-render'
 import {
   resolveRowHeightMm,
@@ -22,6 +26,17 @@ function createProps(): TableProps {
 }
 
 describe('table border sizing', () => {
+  it('expands legacy fixed-width columns to the table box when they are proportional', () => {
+    const props = createProps()
+    props.columns = [
+      { align: 'left', title: 'A', width: 3.4, widthMode: 'fixed' },
+      { align: 'left', title: 'B', width: 1, widthMode: 'fixed' },
+      { align: 'left', title: 'C', width: 0.6, widthMode: 'fixed' },
+    ]
+    const widths = resolveColumnWidthsMm(props, 190)
+    expect(widths.reduce((sum, width) => sum + width, 0)).toBeCloseTo(190)
+    expect(widths[0]).toBeCloseTo(129.2)
+  })
   it.each([
     [undefined, undefined, '#eeeeee'],
     ['#00ff00', undefined, '#00ff00'],

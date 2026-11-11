@@ -22,6 +22,7 @@ import CanvasColorDialog from './dialogs/canvas-color-dialog.vue'
 import DataSourceDialog from './dialogs/data-source-dialog.vue'
 import DialogSessionHost from './dialogs/dialog-session-host.vue'
 import ElementDialog from './dialogs/element-dialog.vue'
+import ExportProgressDialog from './dialogs/export-progress-dialog.vue'
 import FollowDialog from './dialogs/follow-dialog.vue'
 import FollowManagerDialog from './dialogs/follow-manager-dialog.vue'
 import GuideDialog from './dialogs/guide-dialog.vue'
@@ -177,6 +178,7 @@ onMounted(() => {
     <page-dialog />
     <apply-template-dialog />
     <data-source-dialog />
+    <export-progress-dialog />
     <repeat-dialog />
     <follow-dialog />
     <follow-manager-dialog />

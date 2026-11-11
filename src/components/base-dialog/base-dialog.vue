@@ -15,6 +15,7 @@ defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<BaseDialogProps>(), {
   bodyPadding: true,
+  closable: true,
   closeOnEscKeydown: true,
   closeOnOverlayClick: false,
   confirmLoading: false,
@@ -137,7 +138,7 @@ function restoreFocus(): void {
 }
 
 function closeFromKeyboard(event: KeyboardEvent): void {
-  if (props.closeOnEscKeydown) {
+  if (props.closable && props.closeOnEscKeydown) {
     void onClose({ e: event, trigger: 'esc' })
   }
 }
@@ -191,7 +192,7 @@ function onMousedown(event: MouseEvent): void {
 }
 
 async function onClose(context: DialogCloseContext): Promise<void> {
-  if (props.beforeClose && !props.beforeClose(context)) {
+  if (!props.closable || (props.beforeClose && !props.beforeClose(context))) {
     return
   }
   dialogVisible.value = false
@@ -251,6 +252,7 @@ onBeforeUnmount(restoreFocus)
     :destroy-on-close="destroyOnClose"
     :close-on-esc-keydown="false"
     :close-on-overlay-click="closeOnOverlayClick"
+    :close-btn="closable"
     :confirm-on-enter="false"
     :confirm-loading="confirmLoading"
     :confirm-btn="confirmButton"
@@ -287,6 +289,7 @@ onBeforeUnmount(restoreFocus)
     </template>
     <template #close-btn>
       <button
+        v-if="closable"
         type="button"
         class="base-dialog__close"
         :aria-label="trans('components.baseDialog.closeLabel')"

@@ -1,4 +1,6 @@
 import { trans } from '@/locales/runtime'
+
+import { createRenderCanvas, getRenderContext } from './canvas'
 /**
  * 文本排版：字体样式构建、测量、换行。
  *
@@ -118,16 +120,14 @@ export function buildFontCss(style: TextStyleLike, sizePx: number): string {
   return `${fontStyle}${weight} ${sizePx}px "${style.fontFamily}"`.trim()
 }
 
-let measureContext: CanvasRenderingContext2D | null = null
+let measureContext:
+  CanvasRenderingContext2D | null | OffscreenCanvasRenderingContext2D = null
 
-function getMeasureContext(): CanvasRenderingContext2D {
+function getMeasureContext() {
   if (!measureContext) {
-    const canvas = document.createElement('canvas')
-    canvas.width = 8
-    canvas.height = 8
-    measureContext = canvas.getContext('2d')
+    measureContext = getRenderContext(createRenderCanvas(8, 8))
   }
-  return measureContext as CanvasRenderingContext2D
+  return measureContext
 }
 
 export function measureTextWidth(

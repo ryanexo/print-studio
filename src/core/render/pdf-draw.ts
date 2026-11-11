@@ -15,7 +15,7 @@
 import type { GState, jsPDF } from 'jspdf'
 
 import { ptToMm, ptToPx, PX_PER_MM } from '../units'
-import { isNoColor, parseHexColor } from './color'
+import { isNoColor, parseCssColor } from './color'
 import {
   buildFontCss,
   ellipsizeTextLine,
@@ -62,6 +62,7 @@ export interface PdfShapeOptions {
 }
 
 export class PdfDraw {
+  private elementOpacity = 1
   private readonly webFonts = new Set<string>()
 
   constructor(
@@ -179,6 +180,7 @@ export class PdfDraw {
   }
 
   resetElementOpacity(): void {
+    this.elementOpacity = 1
     this.pdf.setGState(new this.gStateCtor({ opacity: 1 }))
   }
 
@@ -191,34 +193,24 @@ export class PdfDraw {
   }
 
   setElementOpacity(value: number): void {
-    this.pdf.setGState(
-      new this.gStateCtor({ opacity: Math.max(0.02, Math.min(1, value)) }),
-    )
+    this.elementOpacity = Math.max(0.02, Math.min(1, value))
+    this.pdf.setGState(new this.gStateCtor({ opacity: this.elementOpacity }))
   }
 
-  setFillColor(hex: string): void {
-    const rgb = parseHexColor(hex)
-    if (rgb) {
-      this.pdf.setFillColor(rgb.r, rgb.g, rgb.b)
-    }
+  setFillColor(color: string): void {
+    this.applyColor(color, false)
   }
 
-  setStrokeColor(hex: string): void {
-    const rgb = parseHexColor(hex)
-    if (rgb) {
-      this.pdf.setDrawColor(rgb.r, rgb.g, rgb.b)
-    }
+  setStrokeColor(color: string): void {
+    this.applyColor(color, true)
   }
 
   setStrokeWidth(mm: number): void {
     this.pdf.setLineWidth(Math.max(0.05, mm))
   }
 
-  setTextColor(hex: string): void {
-    const rgb = parseHexColor(hex)
-    if (rgb) {
-      this.pdf.setTextColor(rgb.r, rgb.g, rgb.b)
-    }
+  setTextColor(color: string): void {
+    this.applyColor(color, false, true)
   }
 
   /**
@@ -272,6 +264,23 @@ export class PdfDraw {
       maxWidthPx,
       lineHeight,
     )
+  }
+
+  private applyColor(color: string, stroke: boolean, text = false): void {
+    const parsed = parseCssColor(color)
+    if (!parsed) {
+      return
+    }
+    this.pdf.setGState(
+      new this.gStateCtor({ opacity: this.elementOpacity * parsed.alpha }),
+    )
+    if (text) {
+      this.pdf.setTextColor(parsed.r, parsed.g, parsed.b)
+    } else if (stroke) {
+      this.pdf.setDrawColor(parsed.r, parsed.g, parsed.b)
+    } else {
+      this.pdf.setFillColor(parsed.r, parsed.g, parsed.b)
+    }
   }
 
   private drawDecorationPdf(

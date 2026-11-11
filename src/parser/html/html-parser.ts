@@ -1,4 +1,5 @@
 import type { ElementRegistry } from '@/core/element-registry'
+import type { RenderProgress } from '@/core/render/render-task'
 /**
  * HTML 解析器：把打印文档转换为可直接用于 window.print() 的完整 HTML。
  *
@@ -13,16 +14,19 @@ import { DesignerException } from '@/core/errors'
 import { resolvePageBackground } from '@/core/render/color'
 import { reportElementFailure } from '@/core/render/element-warning'
 import { styleToString } from '@/core/render/html'
+import { waitIfRenderPaused, yieldRenderTask } from '@/core/render/render-task'
 import { trans } from '@/locales/runtime'
 
 import type { DocumentParser } from '../types'
 
 export interface HtmlParseOptions {
   fontCss?: string
+  onProgress?: (progress: RenderProgress) => void
   onWarning?: (message: string) => void
   signal?: AbortSignal
   /** 生成的 <title> */
   title?: string
+  waitIfPaused?: () => Promise<void>
 }
 
 export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
@@ -44,9 +48,25 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
       })
     }
     const firstPage = document.pages[0]
-    const pagesHtml = document.pages
-      .map((page, index) => this.renderPage(page, document, index, options))
-      .join('\n')
+    const renderedPages: string[] = []
+    const totalPages = document.pages.length
+    for (const [index, page] of document.pages.entries()) {
+      options.signal?.throwIfAborted()
+      renderedPages.push(await this.renderPage(page, document, index, options))
+      options.onProgress?.({
+        completed: index + 1,
+        stage: 'render',
+        total: totalPages,
+      })
+      if (index % 4 === 3) {
+        await waitIfRenderPaused(options.waitIfPaused)
+        await yieldRenderTask(options.signal)
+      }
+    }
+    await waitIfRenderPaused(options.waitIfPaused)
+    options.signal?.throwIfAborted()
+    options.onProgress?.({ completed: 0, stage: 'serialize', total: 1 })
+    const pagesHtml = renderedPages.join('\n')
     const title = escapeText(options.title ?? document.name)
 
     const pageRules = document.pages.map((page, index) => {
@@ -114,25 +134,30 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     return `<div style="${styleToString(shellStyle)}">${inner}</div>`
   }
 
-  private renderPage(
+  private async renderPage(
     page: PageNode,
     document: PrintDocument,
     pageIndex: number,
     options: HtmlParseOptions,
-  ): string {
-    const elementsHtml = page.elements
-      .map((node, index) => {
-        options.signal?.throwIfAborted()
-        try {
-          return this.renderElement(node, index, page, document)
-        } catch (error) {
-          options.signal?.throwIfAborted()
-          reportElementFailure(node, error, options.onWarning)
-          return ''
+  ): Promise<string> {
+    const renderedElements: string[] = []
+    for (const [index, node] of page.elements.entries()) {
+      options.signal?.throwIfAborted()
+      try {
+        const html = this.renderElement(node, index, page, document)
+        if (html !== '') {
+          renderedElements.push(html)
         }
-      })
-      .filter((html) => html !== '')
-      .join('\n')
+      } catch (error) {
+        options.signal?.throwIfAborted()
+        reportElementFailure(node, error, options.onWarning)
+      }
+      if (index % 16 === 15) {
+        await yieldRenderTask(options.signal)
+        await waitIfRenderPaused(options.waitIfPaused)
+      }
+    }
+    const elementsHtml = renderedElements.join('\n')
     return [
       `<section class="print-page" style="page:printPage${pageIndex};width:${round(page.width)}mm;height:${round(page.height)}mm;background:${resolvePageBackground(page.background)}">`,
       elementsHtml,

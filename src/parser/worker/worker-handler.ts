@@ -1,6 +1,7 @@
 import { registerBuiltinElements } from '@/elements'
 import { i18n } from '@/locales/runtime'
 
+import type { RenderExecutionOptions } from '../render-runtime'
 import type {
   RenderWorkerRequest,
   RenderWorkerResponse,
@@ -16,6 +17,7 @@ const parser = new HtmlParser()
 
 export async function handleRenderWorkerRequest(
   request: RenderWorkerRequest,
+  execution: RenderExecutionOptions = {},
 ): Promise<RenderWorkerResponse> {
   try {
     i18n.global.setLocaleMessage(
@@ -24,7 +26,9 @@ export async function handleRenderWorkerRequest(
     )
     i18n.global.setLocaleMessage(request.locale.name, request.locale.messages)
     i18n.global.locale.value = request.locale.name
+    await execution.waitIfPaused?.()
     const result = prepareDocument(request.task.document, request.task.input)
+    await execution.waitIfPaused?.()
     if (request.task.kind === 'prepare') {
       return {
         id: request.id,
@@ -34,10 +38,13 @@ export async function handleRenderWorkerRequest(
     }
     const html = await parser.parse(result.document, {
       ...request.task.options,
+      onProgress: execution.onProgress,
       onWarning(message) {
         result.warnings.push(message)
       },
+      waitIfPaused: execution.waitIfPaused,
     })
+    await execution.waitIfPaused?.()
     return {
       id: request.id,
       ok: true,

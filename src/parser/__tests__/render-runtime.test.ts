@@ -328,6 +328,7 @@ describe('render worker lifecycle', () => {
     const rejected = expect(pending).rejects.toMatchObject({
       code: 'render.worker-message-failed',
     })
+    await vi.waitFor(() => expect(worker.requests).toHaveLength(2))
     worker.onmessageerror?.call(
       worker as unknown as Worker,
       new MessageEvent('messageerror'),
@@ -350,8 +351,8 @@ describe('render worker lifecycle', () => {
     const { config, runtime, workers } = setup()
     config.rendering.workerTimeoutMs = 20
     const task = runtime.html(documentWith('rect'), {})
-    workers[0].automatic = false
     await task
+    workers[0].automatic = false
     const pending = runtime.html(documentWith('rect'), {})
     const rejected = expect(pending).rejects.toMatchObject({
       code: 'render.worker-timeout',
@@ -364,7 +365,7 @@ describe('render worker lifecycle', () => {
     expect(workers).toHaveLength(2)
   })
 
-  it('aborts previews without terminating an unrelated queued export', async () => {
+  it('terminates cancelled computation and runs queued exports in a fresh worker', async () => {
     const { runtime, workers } = setup()
     const first = await runtime.html(documentWith('rect'), {})
     expect(first.execution.backend).toBe('worker')
@@ -378,13 +379,10 @@ describe('render worker lifecycle', () => {
       name: 'AbortError',
     })
     const exported = runtime.html(documentWith('rect'), {})
+    await vi.waitFor(() => expect(worker.requests).toHaveLength(2))
     controller.abort()
     await rejected
-    expect(worker.terminated).toBe(false)
-    const response = await handleRenderWorkerRequest(worker.requests[1])
-    worker.respond(response)
-    expect(worker.requests).toHaveLength(3)
-    worker.respond(await handleRenderWorkerRequest(worker.requests[2]))
+    expect(worker.terminated).toBe(true)
     const result = await exported
     expect(result.execution.backend).toBe('worker')
   })
@@ -404,6 +402,7 @@ describe('render worker lifecycle', () => {
     })
     controller.abort()
     await rejected
+    await vi.waitFor(() => expect(worker.requests).toHaveLength(2))
     worker.respond(await handleRenderWorkerRequest(worker.requests[1]))
     await exported
     expect(worker.requests).toHaveLength(2)

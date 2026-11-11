@@ -48,6 +48,26 @@ async function mountDialog(props: Partial<BaseDialogProps> = {}) {
 }
 
 describe('BaseDialog', () => {
+  it('cannot be closed by close requests or Escape when not closable', async () => {
+    const wrapper = await mountDialog({
+      closable: false,
+      closeOnOverlayClick: true,
+    })
+    expect(document.querySelector('.base-dialog__close')).toBeNull()
+    wrapper.findComponent(Dialog).vm.$emit('close', { trigger: 'overlay' })
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        code: 'Escape',
+        key: 'Escape',
+      }),
+    )
+    await flushPromises()
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.emitted('update:visible')).toBeUndefined()
+    expect(wrapper.findComponent(Dialog).props('visible')).toBe(true)
+  })
+
   it('adds icons to the default footer buttons', async () => {
     await mountDialog()
     expect(document.querySelector('.t-dialog__confirm svg')).not.toBeNull()

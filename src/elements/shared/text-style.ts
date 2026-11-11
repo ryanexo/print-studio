@@ -82,8 +82,8 @@ export function measureTextHeightMm(
   widthMm: number,
   pxPerMm = 96 / 25.4,
 ): number {
-  const div = document.createElement('div')
   const style = buildTextStyle(props, pxPerMm)
+  const div = document.createElement('div')
   for (const [key, value] of Object.entries(style)) {
     ;(div.style as unknown as Record<string, string>)[key] = value
   }

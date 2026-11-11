@@ -6,6 +6,7 @@ import type { ContextMenuItem } from '@/designer/commands/menu-types'
 import type {
   DialogSession,
   DialogState,
+  ExportDialogState,
   ToastItem,
   UiRestoreState,
 } from './types'
@@ -26,6 +27,28 @@ export function createUiStore(deps: {
       x: 0,
       y: 0,
     })
+
+    const exportDialog = ref<ExportDialogState | null>(null)
+
+    function openExportDialog(format: ExportDialogState['format']): void {
+      exportDialog.value = { completed: false, format, minimized: false }
+    }
+
+    function minimizeExportDialog(minimized: boolean): void {
+      if (exportDialog.value) {
+        exportDialog.value.minimized = minimized
+      }
+    }
+
+    function completeExportDialog(): void {
+      if (exportDialog.value) {
+        exportDialog.value.completed = true
+      }
+    }
+
+    function finishExportDialog(): void {
+      exportDialog.value = null
+    }
 
     const activeDialog = ref<DialogState>({ name: null })
     const suspendedDialogs = ref<DialogSession[]>([])
@@ -190,14 +213,19 @@ export function createUiStore(deps: {
       clearSuspendedDialogs,
       closeContextMenu,
       closeDialog,
+      completeExportDialog,
       contextMenu,
       dialogElementId,
       dialogSessionId,
       dialogSessions,
       discardSuspendedDialog,
       dismissToast,
+      exportDialog,
+      finishExportDialog,
+      minimizeExportDialog,
       openContextMenu,
       openDialog,
+      openExportDialog,
       pauseToast,
       restoredState,
       restoreRevision,

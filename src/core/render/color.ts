@@ -8,6 +8,10 @@ export interface Rgb {
   r: number
 }
 
+export interface Rgba extends Rgb {
+  alpha: number
+}
+
 /** 解析 #rgb / #rrggbb，无效返回 null（代表"无色/透明"） */
 export function parseHexColor(value: unknown): null | Rgb {
   if (typeof value !== 'string') {
@@ -30,6 +34,77 @@ export function parseHexColor(value: unknown): null | Rgb {
   }
 }
 
+export function parseCssColor(value: unknown): null | Rgba {
+  if (typeof value !== 'string') {
+    return null
+  }
+  const normalized = value.trim()
+  const hex = normalized.match(/^#([\da-f]{3,8})$/i)?.[1]
+  if (hex) {
+    const expanded =
+      hex.length === 3 || hex.length === 4
+        ? [...hex].map((character) => character + character).join('')
+        : hex
+    if (expanded.length !== 6 && expanded.length !== 8) {
+      return null
+    }
+    const rgb = parseHexColor(expanded.slice(0, 6))
+    if (!rgb) {
+      return null
+    }
+    return {
+      ...rgb,
+      alpha: expanded.length === 8 ? parseInt(expanded.slice(6), 16) / 255 : 1,
+    }
+  }
+  const functional = normalized.match(/^rgba?\(([^)]+)\)$/i)
+  if (!functional) {
+    return null
+  }
+  const channels = functional[1].trim().split(/[\s,/]+/)
+  if (
+    channels.length < 3 ||
+    channels.length > 4 ||
+    channels.some((channel) => !/^[+-]?(?:\d*\.?\d+)%?$/.test(channel))
+  ) {
+    return null
+  }
+  const values = channels.slice(0, 3).map((channel) => {
+    const scale = channel.endsWith('%') ? 255 / 100 : 1
+    return Math.max(0, Math.min(255, Number.parseFloat(channel) * scale))
+  })
+  if (values.some((value) => !Number.isFinite(value))) {
+    return null
+  }
+  const alphaChannel = channels[3]
+  const alpha =
+    alphaChannel === undefined
+      ? 1
+      : Math.max(
+          0,
+          Math.min(
+            1,
+            Number.parseFloat(alphaChannel) *
+              (alphaChannel.endsWith('%') ? 0.01 : 1),
+          ),
+        )
+  return { alpha, b: values[2], g: values[1], r: values[0] }
+}
+
+export function resolvePdfColor(value: unknown): null | string {
+  const color = parseCssColor(value)
+  if (!color) {
+    return null
+  }
+  return `#${[color.r, color.g, color.b]
+    .map((channel) =>
+      Math.round(channel * color.alpha + 255 * (1 - color.alpha))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`
+}
+
 /** "transparent" / 空串 / 无效值统一视为无色 */
 export function isNoColor(value: unknown): boolean {
   if (typeof value !== 'string') {
@@ -50,50 +125,5 @@ export function resolvePageBackground(value: string | undefined): string {
     return '#ffffff'
   }
 
-  const normalized = value.trim()
-  const hex = normalized.match(/^#([\da-f]{4}|[\da-f]{8})$/i)?.[1]
-  let rgb: null | Rgb = parseHexColor(normalized)
-  let alpha = 1
-
-  if (hex) {
-    const expanded =
-      hex.length === 4
-        ? [...hex].map((character) => character + character).join('')
-        : hex
-    rgb = parseHexColor(expanded.slice(0, 6))
-    alpha = parseInt(expanded.slice(6), 16) / 255
-  } else {
-    const functional = normalized.match(/^rgba?\(([^)]+)\)$/i)
-    if (functional) {
-      const channels = functional[1].trim().split(/[\s,/]+/)
-      if (
-        channels.length < 3 ||
-        channels.length > 4 ||
-        channels.some((channel) => !/^[+-]?(?:\d*\.?\d+)%?$/.test(channel))
-      ) {
-        return normalized
-      }
-
-      const [red, green, blue] = channels.slice(0, 3).map((channel) => {
-        const scale = channel.endsWith('%') ? 255 / 100 : 1
-        return Math.max(0, Math.min(255, Number.parseFloat(channel) * scale))
-      })
-      rgb = { b: blue, g: green, r: red }
-      if (channels[3] !== undefined) {
-        const scale = channels[3].endsWith('%') ? 1 / 100 : 1
-        alpha = Math.max(0, Math.min(1, Number.parseFloat(channels[3]) * scale))
-      }
-    }
-  }
-
-  if (!rgb) {
-    return normalized
-  }
-
-  const channels = [rgb.r, rgb.g, rgb.b].map((channel) => {
-    return Math.round(channel * alpha + 255 * (1 - alpha))
-      .toString(16)
-      .padStart(2, '0')
-  })
-  return `#${channels.join('')}`
+  return resolvePdfColor(value) ?? value.trim()
 }

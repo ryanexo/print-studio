@@ -1,11 +1,14 @@
-import type { EditorContext } from '@/designer/context/editor-context'
-import type { RenderExecutionOptions } from '@/parser'
+import { promiseTimeout } from '@vueuse/core'
+import { nextTick } from 'vue'
 /**
  * 文档级动作：新建 / 打开 / 保存 JSON，导出 HTML / PDF，打印与预览。
  * 所有输出动作都通过解析器完成，设计器本身不产生任何输出格式。
  * 打印链路统一走 renderPrintTemplate：先按打印输入（默认示例数据）展开
  * 数据绑定与循环区块，再交给 HTML / PDF 解析器。
  */
+
+import type { EditorContext } from '@/designer/context/editor-context'
+import type { RenderExecutionOptions } from '@/parser'
 
 import { buildSampleInput } from '@/core/data-source'
 import { DesignerException } from '@/core/errors'
@@ -78,37 +81,66 @@ export function useDocumentActions(ctx: EditorContext) {
     store.document.loadJson(json)
   }
 
+  async function showExportCompletion(): Promise<void> {
+    store.ui.completeExportDialog()
+    await nextTick()
+    await promiseTimeout(1000)
+  }
+
+  async function runExport<Result extends { warnings: string[] }>(
+    format: 'html' | 'pdf',
+    render: () => Promise<Result>,
+    download: (result: Result, filename: string) => void,
+  ): Promise<void> {
+    if (store.rendering.active || store.ui.exportDialog) {
+      return
+    }
+
+    const filename =
+      store.document.data.name ||
+      trans('designer.documentActions.defaultFilename')
+    store.ui.openExportDialog(format)
+
+    try {
+      const result = await render()
+      await showExportCompletion()
+      download(result, filename + '.' + format)
+      const actionKey =
+        format === 'html' ? 'exportHtmlAction' : 'exportPdfAction'
+      const messageKey =
+        format === 'html' ? 'htmlExportedMessage' : 'pdfExportedMessage'
+      warnOnce(result.warnings, trans('designer.documentActions.' + actionKey))
+      store.ui.toast(trans('designer.documentActions.' + messageKey), 'success')
+    } finally {
+      store.ui.finishExportDialog()
+    }
+  }
+
   async function exportHtml(input?: Record<string, unknown>): Promise<void> {
-    const { html, warnings } = await store.rendering.html(
-      store.document.data,
-      resolveInput(input),
-    )
-    downloadText(
-      `${store.document.data.name || trans('designer.documentActions.defaultFilename')}.html`,
-      html,
-      'text/html',
-    )
-    warnOnce(warnings, trans('designer.documentActions.exportHtmlAction'))
-    store.ui.toast(
-      trans('designer.documentActions.htmlExportedMessage'),
-      'success',
+    await runExport(
+      'html',
+      () => store.rendering.html(store.document.data, resolveInput(input)),
+      (result, filename) => downloadText(filename, result.html, 'text/html'),
     )
   }
 
+  function cancelExport(): void {
+    store.rendering.cancel()
+  }
+
+  function pauseExport(): void {
+    store.rendering.pause()
+  }
+
+  function resumeExport(): void {
+    store.rendering.resume()
+  }
+
   async function exportPdf(input?: Record<string, unknown>): Promise<void> {
-    store.ui.toast(trans('designer.documentActions.generatingPdfMessage'))
-    const { blob, warnings } = await store.rendering.pdf(
-      store.document.data,
-      resolveInput(input),
-    )
-    downloadBlob(
-      `${store.document.data.name || trans('designer.documentActions.defaultFilename')}.pdf`,
-      blob,
-    )
-    warnOnce(warnings, trans('designer.documentActions.exportPdfAction'))
-    store.ui.toast(
-      trans('designer.documentActions.pdfExportedMessage'),
-      'success',
+    await runExport(
+      'pdf',
+      () => store.rendering.pdf(store.document.data, resolveInput(input)),
+      (result, filename) => downloadBlob(filename, result.blob),
     )
   }
 
@@ -147,12 +179,15 @@ export function useDocumentActions(ctx: EditorContext) {
   }
 
   return {
+    cancelExport,
     clearActivePage,
     exportHtml,
     exportPdf,
     openJson,
+    pauseExport,
     printDocument,
     renderPreviewHtml,
+    resumeExport,
     saveJson,
   }
 }

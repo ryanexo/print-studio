@@ -3149,7 +3149,7 @@
               "stripeColor": "#f7f7f7",
               "borders": {
                 "inner": {
-                  "color": "#a3785c",
+                  "color": "transparent",
                   "style": "solid",
                   "width": 0.25
                 },
@@ -3161,6 +3161,19 @@
                 }
               },
               "summary": {
+                "borders": {
+                  "inner": {
+                    "color": "transparent",
+                    "style": "solid",
+                    "width": 0.2
+                  },
+                  "mode": "all",
+                  "outer": {
+                    "color": "rgba(163, 120, 92, 1)",
+                    "style": "solid",
+                    "width": 0.2
+                  }
+                },
                 "columns": {
                   "0": {
                     "text": "合　　计",
@@ -3177,7 +3190,9 @@
                 "position": "bottom",
                 "scope": "lastPage",
                 "style": {
-                  "bold": true
+                  "bold": true,
+                  "background": "rgba(255, 250, 246, 1)",
+                  "color": "rgba(163, 120, 92, 1)"
                 }
               },
               "overflow": {
@@ -3201,8 +3216,63 @@
               "merges": [],
               "mergeRules": [],
               "headerVAlign": "middle",
+              "headerBorders": {
+                "inner": {
+                  "color": "transparent",
+                  "style": "solid",
+                  "width": 0.2
+                },
+                "mode": "all",
+                "outer": {
+                  "color": "rgba(163, 120, 92, 1)",
+                  "style": "solid",
+                  "width": 0.2
+                }
+              },
               "boxHeightMm": 245,
-              "continuationOverrides": {}
+              "continuationOverrides": {
+                "borders": {
+                  "inner": {
+                    "color": "transparent",
+                    "style": "solid",
+                    "width": 0.25
+                  },
+                  "mode": "all",
+                  "outer": {
+                    "color": "#a3785c",
+                    "style": "solid",
+                    "width": 0.25
+                  }
+                },
+                "summary.borders": {
+                  "inner": {
+                    "color": "transparent",
+                    "style": "solid",
+                    "width": 0.2
+                  },
+                  "mode": "all",
+                  "outer": {
+                    "color": "rgba(163, 120, 92, 1)",
+                    "style": "solid",
+                    "width": 0.2
+                  }
+                },
+                "headerBorders": {
+                  "inner": {
+                    "color": "transparent",
+                    "style": "solid",
+                    "width": 0.2
+                  },
+                  "mode": "all",
+                  "outer": {
+                    "color": "rgba(163, 120, 92, 1)",
+                    "style": "solid",
+                    "width": 0.2
+                  }
+                },
+                "summary.style.background": "rgba(255, 250, 246, 1)",
+                "summary.style.color": "rgba(163, 120, 92, 1)"
+              }
             },
             "rotation": 0,
             "type": "table",
