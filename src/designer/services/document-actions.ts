@@ -47,9 +47,10 @@ export function useDocumentActions(ctx: EditorContext) {
       await store.document.save()
       return
     }
-    const json = JSON.stringify(store.document.data, null, 2)
+    const document = store.document.getDocument()
+    const json = JSON.stringify(document, null, 2)
     downloadText(
-      `${store.document.data.name || trans('designer.documentActions.defaultFilename')}.json`,
+      `${document.name || trans('designer.documentActions.defaultFilename')}.json`,
       json,
     )
     store.ui.toast(

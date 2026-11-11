@@ -24,6 +24,7 @@ export function createHistoryStore(deps: {
     const historyStack = ref<string[]>([])
 
     const historyIndex = ref(-1)
+    const previewSessions = ref<{ index: number; stack: string[] }[]>([])
     const temporarySession = ref<null | { index: number; stack: string[] }>(
       null,
     )
@@ -130,6 +131,29 @@ export function createHistoryStore(deps: {
       pushHistory()
     }
 
+    function beginPreview(): void {
+      pushHistory()
+      previewSessions.value.push({
+        index: historyIndex.value,
+        stack: [...historyStack.value],
+      })
+      reset()
+    }
+
+    function finishPreview(keep: boolean): void {
+      const session = previewSessions.value.pop()
+      if (!session) {
+        return
+      }
+      historyStack.value = session.stack
+      historyIndex.value = session.index
+      lastCoalesceKey = null
+      lastCoalesceAt = 0
+      if (keep) {
+        pushHistory()
+      }
+    }
+
     function beginTemporary(): void {
       if (temporarySession.value) {
         throw new Error('History session is busy')
@@ -158,10 +182,12 @@ export function createHistoryStore(deps: {
     }
 
     return {
+      beginPreview,
       beginTemporary,
       canRedo,
       canUndo,
       commit: pushHistory,
+      finishPreview,
       finishTemporary,
       redo,
       reset,

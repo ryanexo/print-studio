@@ -531,6 +531,7 @@
       ]
     }
   ],
+  "elementGroups": [],
   "followBlocks": [
     {
       "elementIds": [
@@ -539,7 +540,7 @@
         "el-01a1c8de-0948-733d-be96-66264a5167be",
         "el-01a1c8de-0948-733d-be96-6afe0a08ef07"
       ],
-      "gap": 0,
+      "gap": 10,
       "id": "block-01a1c8de-0951-7296-9606-e8137de020f6",
       "name": "成本汇总区",
       "pageId": "page-01a1c8de-093c-73eb-a230-ae233a8d58f2",
@@ -671,26 +672,16 @@
           "y": 26
         },
         {
-          "height": 170,
+          "bindings": {
+            "rows": "costItems"
+          },
+          "height": 249,
           "id": "el-01a1c8de-0941-7750-9606-139c559a1427",
           "locked": false,
           "name": "成本明细表",
           "opacity": 1,
           "props": {
             "background": "#ffffff",
-            "borders": {
-              "inner": {
-                "color": "#aabfc0",
-                "style": "solid",
-                "width": 0.2
-              },
-              "mode": "all",
-              "outer": {
-                "color": "#36675e",
-                "style": "solid",
-                "width": 0.3
-              }
-            },
             "color": "#222222",
             "columns": [
               {
@@ -749,60 +740,11 @@
             "headerAlign": "center",
             "headerBackground": "#eaf3ef",
             "headerColor": "#36675e",
-            "headerMerges": [
-              {
-                "col": 0,
-                "colspan": 3,
-                "row": 0,
-                "rowspan": 1
-              },
-              {
-                "col": 3,
-                "colspan": 1,
-                "row": 0,
-                "rowspan": 2
-              },
-              {
-                "col": 4,
-                "colspan": 3,
-                "row": 0,
-                "rowspan": 1
-              }
-            ],
-            "headerRows": [
-              ["成本构成", "", "", "耗用情况", "金额信息（元）", "", ""],
-              [
-                "成本项目",
-                "明细说明",
-                "计量单位",
-                "数量",
-                "单价（元）",
-                "金额（元）",
-                "占比"
-              ]
-            ],
-            "headerVAlign": "middle",
             "headerVisible": true,
-            "headerWrap": true,
             "heightMode": "auto",
-            "mergeRules": [
-              {
-                "columns": [0],
-                "fields": ["category"],
-                "type": "fields"
-              }
-            ],
             "minRowHeightMm": 6.5,
             "nullText": "",
             "padding": 1.2,
-            "pagination": {
-              "crossPage": true,
-              "fillEmptyRows": false,
-              "fixedRows": false,
-              "positionMode": "flow",
-              "repeatHeader": true,
-              "rowsPerPage": 0
-            },
             "rows": [
               [
                 "直接材料",
@@ -1015,7 +957,33 @@
             ],
             "stripe": true,
             "stripeColor": "#f6faf9",
+            "borders": {
+              "inner": {
+                "color": "#aabfc0",
+                "style": "solid",
+                "width": 0.2
+              },
+              "mode": "all",
+              "outer": {
+                "color": "#36675e",
+                "style": "solid",
+                "width": 0.3
+              }
+            },
             "summary": {
+              "borders": {
+                "inner": {
+                  "color": "#999999",
+                  "style": "solid",
+                  "width": 0.2
+                },
+                "mode": "all",
+                "outer": {
+                  "color": "#999999",
+                  "style": "solid",
+                  "width": 0.2
+                }
+              },
               "columns": {
                 "0": {
                   "text": "合计",
@@ -1042,17 +1010,63 @@
               "templateId": "",
               "threshold": 8
             },
-            "merges": []
+            "pagination": {
+              "crossPage": true,
+              "fillEmptyRows": false,
+              "fixedRows": false,
+              "positionMode": "flow",
+              "repeatHeader": true,
+              "rowsPerPage": 0
+            },
+            "merges": [],
+            "mergeRules": [
+              {
+                "columns": [0],
+                "fields": ["category"],
+                "type": "fields"
+              }
+            ],
+            "headerMerges": [
+              {
+                "col": 0,
+                "colspan": 3,
+                "row": 0,
+                "rowspan": 1
+              },
+              {
+                "col": 3,
+                "colspan": 1,
+                "row": 0,
+                "rowspan": 2
+              },
+              {
+                "col": 4,
+                "colspan": 3,
+                "row": 0,
+                "rowspan": 1
+              }
+            ],
+            "headerRows": [
+              ["成本构成", "", "", "耗用情况", "金额信息（元）", "", ""],
+              [
+                "成本项目",
+                "明细说明",
+                "计量单位",
+                "数量",
+                "单价（元）",
+                "金额（元）",
+                "占比"
+              ]
+            ],
+            "headerVAlign": "middle",
+            "headerWrap": true
           },
           "rotation": 0,
           "type": "table",
           "visible": true,
           "width": 186,
           "x": 12,
-          "y": 32,
-          "bindings": {
-            "rows": "costItems"
-          }
+          "y": 32
         },
         {
           "height": 5,
@@ -1081,9 +1095,12 @@
           "visible": true,
           "width": 60,
           "x": 12,
-          "y": 206
+          "y": 291
         },
         {
+          "bindings": {
+            "rows": "costSummary"
+          },
           "height": 38,
           "id": "el-01a1c8de-0947-7292-bc57-16d043af6fcd",
           "locked": false,
@@ -1091,19 +1108,6 @@
           "opacity": 1,
           "props": {
             "background": "#ffffff",
-            "borders": {
-              "inner": {
-                "color": "#aabfc0",
-                "style": "solid",
-                "width": 0.2
-              },
-              "mode": "all",
-              "outer": {
-                "color": "#36675e",
-                "style": "solid",
-                "width": 0.3
-              }
-            },
             "color": "#222222",
             "columns": [
               {
@@ -1137,35 +1141,14 @@
             ],
             "fontFamily": "Microsoft YaHei",
             "fontSize": 9,
+            "headerAlign": "",
             "headerBackground": "#eaf3ef",
             "headerColor": "#36675e",
             "headerVisible": true,
             "heightMode": "fixed",
-            "merges": [
-              {
-                "col": 2,
-                "colspan": 1,
-                "row": 2,
-                "rowspan": 2
-              },
-              {
-                "col": 3,
-                "colspan": 1,
-                "row": 2,
-                "rowspan": 2
-              }
-            ],
             "minRowHeightMm": 0,
             "nullText": "",
             "padding": 1.2,
-            "pagination": {
-              "crossPage": false,
-              "fillEmptyRows": false,
-              "fixedRows": false,
-              "positionMode": "fixed",
-              "repeatHeader": false,
-              "rowsPerPage": 0
-            },
             "rows": [
               ["直接材料", "93847.00", "41.7%", "以领料单汇总"],
               ["直接人工", "57572.00", "25.6%", "以工资单汇总"],
@@ -1173,6 +1156,20 @@
               ["其他费用", "28634.00", "", ""]
             ],
             "stripe": false,
+            "stripeColor": "#f6faf9",
+            "borders": {
+              "inner": {
+                "color": "#aabfc0",
+                "style": "solid",
+                "width": 0.2
+              },
+              "mode": "all",
+              "outer": {
+                "color": "#36675e",
+                "style": "solid",
+                "width": 0.3
+              }
+            },
             "summary": {
               "columns": {},
               "enabled": false,
@@ -1189,18 +1186,36 @@
               "templateId": "",
               "threshold": 8
             },
-            "mergeRules": [],
-            "stripeColor": "#f6faf9"
+            "pagination": {
+              "crossPage": false,
+              "fillEmptyRows": false,
+              "fixedRows": false,
+              "positionMode": "fixed",
+              "repeatHeader": false,
+              "rowsPerPage": 0
+            },
+            "merges": [
+              {
+                "col": 2,
+                "colspan": 1,
+                "row": 2,
+                "rowspan": 2
+              },
+              {
+                "col": 3,
+                "colspan": 1,
+                "row": 2,
+                "rowspan": 2
+              }
+            ],
+            "mergeRules": []
           },
           "rotation": 0,
           "type": "table",
           "visible": true,
           "width": 186,
           "x": 12,
-          "y": 215,
-          "bindings": {
-            "rows": "costSummary"
-          }
+          "y": 300
         },
         {
           "height": 14,
@@ -1229,7 +1244,7 @@
           "visible": true,
           "width": 186,
           "x": 12,
-          "y": 257
+          "y": 342
         },
         {
           "height": 5,
@@ -1258,28 +1273,49 @@
           "visible": true,
           "width": 186,
           "x": 12,
-          "y": 275
+          "y": 360
         }
       ],
       "guides": [],
       "height": 297,
       "id": "page-01a1c8de-093c-73eb-a230-ae233a8d58f2",
-      "name": "成本核算单页",
-      "width": 210,
       "margins": {
         "bottom": 16,
         "left": 12,
         "right": 12,
         "top": 16
       },
-      "templateId": "template-01a1c8de-093a-7223-a122-036bb4c9cc91"
+      "name": "成本核算单页",
+      "templateId": "template-01a1c8de-093a-7223-a122-036bb4c9cc91",
+      "width": 210
     }
   ],
   "repeatGroups": [],
   "templates": [
     {
+      "builtin": true,
+      "evenPages": true,
+      "facingPages": false,
+      "id": "template-blank",
+      "name": "空白模板",
+      "oddPages": true,
+      "page": {
+        "background": "#ffffff",
+        "elements": [],
+        "guides": [],
+        "height": 297,
+        "id": "template-blank",
+        "name": "空白模板",
+        "width": 210
+      }
+    },
+    {
+      "builtin": false,
+      "evenPages": true,
+      "facingPages": false,
       "id": "template-01a1c8de-093a-7223-a122-036bb4c9cc91",
       "name": "核算单页",
+      "oddPages": true,
       "page": {
         "background": "#ffffff",
         "elements": [
@@ -1396,14 +1432,14 @@
         "guides": [],
         "height": 297,
         "id": "template-01a1c8de-093a-7223-a122-036bb4c9cc91",
-        "name": "核算单页",
-        "width": 210,
         "margins": {
           "bottom": 16,
           "left": 12,
           "right": 12,
           "top": 16
-        }
+        },
+        "name": "核算单页",
+        "width": 210
       }
     }
   ],

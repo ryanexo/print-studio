@@ -526,6 +526,8 @@
     "noSelectionMessage": "请选择或新建数据源"
   },
   "elementDialog": {
+    "confirmButton": "确认",
+    "resetButton": "复位",
     "defaultTitle": "元素设置",
     "closeButton": "关闭",
     "basicTab": "元素属性",
@@ -1508,7 +1510,7 @@
     "empty": "没有匹配的设置",
     "preview": "实时效果",
     "previewHint": "使用当前默认数据或数据源示例数据。分页与续页效果请查看打印预览。",
-    "applied": "修改即时生效，可撤销",
+    "applied": "正在实时预览，确认后保存修改",
     "undo": "撤销",
     "redo": "重做",
     "cellStyle": "单元格样式",

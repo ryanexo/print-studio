@@ -1,5 +1,124 @@
 import { expect, test } from '@playwright/test'
 
+test('previews, resets, cancels and confirms every element settings dialog', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  const events: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => events.push(message.text()))
+  await page.goto('/')
+  const target =
+    page.frames().find((frame) => frame.url().includes('designer')) ?? page
+  await target.waitForFunction(() =>
+    Boolean((window as unknown as { __designer?: unknown }).__designer),
+  )
+
+  for (const type of [
+    'text',
+    'rect',
+    'ellipse',
+    'line',
+    'image',
+    'barcode',
+    'qrcode',
+    'table',
+  ]) {
+    await target.evaluate((type) => {
+      const ctx = (
+        window as unknown as {
+          __designer: import('../src/designer/context/editor-context').EditorContext
+        }
+      ).__designer
+      ctx.events.on('*', console.log)
+      const store = ctx.store()
+      store.document.create()
+      const node = store.element.add(type)
+      if (!node) {
+        throw new Error(`Missing element ${type}`)
+      }
+      store.element.rename(node.id, 'Original')
+      store.selection.set([node.id])
+      store.ui.openDialog('element')
+    }, type)
+    const dialog = target.locator(
+      '.base-dialog-host[data-dialog-active="true"]',
+    )
+    const name = dialog.getByPlaceholder('在图层面板中显示的名称')
+    await name.fill('Preview')
+    await expect
+      .poll(() =>
+        target.evaluate(() => {
+          const store = (
+            window as unknown as {
+              __designer: import('../src/designer/context/editor-context').EditorContext
+            }
+          ).__designer.store()
+          return {
+            committed: store.document.getDocument().pages[0].elements[0].name,
+            live: store.document.data.pages[0].elements[0].name,
+          }
+        }),
+      )
+      .toEqual({ committed: 'Original', live: 'Preview' })
+    await dialog.getByRole('button', { exact: true, name: '复位' }).click()
+    await expect(name).toHaveValue('Original')
+    await name.fill('Cancelled')
+    await dialog.getByRole('button', { exact: true, name: '取消' }).click()
+    await target.evaluate(() => {
+      const store = (
+        window as unknown as {
+          __designer: import('../src/designer/context/editor-context').EditorContext
+        }
+      ).__designer.store()
+      if (store.document.data.pages[0].elements[0].name !== 'Original') {
+        throw new Error('Cancel did not restore initial state')
+      }
+      store.ui.openDialog('element')
+    })
+    await name.fill('Closed')
+    await dialog.locator('.base-dialog__close').click()
+    await target.evaluate(() => {
+      const store = (
+        window as unknown as {
+          __designer: import('../src/designer/context/editor-context').EditorContext
+        }
+      ).__designer.store()
+      if (store.document.data.pages[0].elements[0].name !== 'Original') {
+        throw new Error('Close did not restore initial state')
+      }
+      store.ui.openDialog('element')
+    })
+    await name.fill('First edit')
+    await name.fill('Confirmed')
+    await dialog.getByRole('button', { exact: true, name: '确认' }).click()
+    await target.evaluate(() => {
+      const store = (
+        window as unknown as {
+          __designer: import('../src/designer/context/editor-context').EditorContext
+        }
+      ).__designer.store()
+      if (
+        store.document.getDocument().pages[0].elements[0].name !== 'Confirmed'
+      ) {
+        throw new Error('Confirm did not commit preview')
+      }
+      store.history.undo()
+      if (store.document.data.pages[0].elements[0].name !== 'Original') {
+        throw new Error('Confirmation was not a single undo step')
+      }
+      store.history.redo()
+      if (store.document.data.pages[0].elements[0].name !== 'Confirmed') {
+        throw new Error('Redo did not restore confirmation')
+      }
+    })
+  }
+  expect(
+    events.some((event) => event.startsWith('action:document.finishPreview')),
+  ).toBe(true)
+  expect(errors).toEqual([])
+})
+
 test('edits table settings with navigation, search, live feedback and undo', async ({
   page,
 }) => {

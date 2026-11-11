@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 import type { ElementNode, InspectorSection } from '@/core/types'
@@ -20,7 +20,7 @@ import { trans } from '@/locales/runtime'
 /**
  * 元素弹窗设置：与右侧属性面板共用同一套 Schema 字段组件，
  * 面向喜欢在独立窗口集中调整单个元素属性 / 样式的场景。
- * 编辑直接写回选中节点（与侧栏一致），每项改动提交一条历史记录。
+ * 共享文档预览与临时历史，确认时合并为一条正式历史记录。
  */
 import DesignerForm from '../forms/designer-form.vue'
 import InspectorFieldPanel from '../panels/inspector-field.vue'
@@ -67,13 +67,13 @@ const nameSchema = computed<SFormSchema>(() => {
       field: 'name',
       label: trans('designer.elementDialog.nameLabel'),
       props: {
-        onBlur: commitName,
         placeholder: trans('designer.elementDialog.namePlaceholder'),
       },
       type: 'input',
     },
   ]
 })
+let previewStarted = false
 
 const definition = useElementDefinition(() => {
   return node.value?.type
@@ -115,19 +115,37 @@ const tabGroups = computed(() => {
   return groups
 })
 
-function commitName(): void {
+function updateName(values: SFormValues): void {
+  nameValues.value = values
   if (node.value) {
     ctx.commands.invoke(
       'element.setName',
       node.value.id,
-      String(nameValues.value.name ?? ''),
+      String(values.name ?? ''),
     )
   }
 }
 
-function closeDialog(): void {
-  commitName()
+function finishPreview(keep: boolean): void {
+  if (!previewStarted) {
+    return
+  }
+  previewStarted = false
+  store.document.finishPreview(keep)
+}
+
+function resetPreview(): void {
+  store.document.resetPreview()
+}
+
+function cancelDialog(): void {
+  finishPreview(false)
+  store.ui.closeDialog()
+}
+
+function confirmDialog(): void {
   store.history.commit()
+  finishPreview(true)
   store.ui.closeDialog()
 }
 
@@ -139,6 +157,26 @@ useRestoredUiState('tab', (tab) => {
     activeTab.value = tab
   }
 })
+
+watch(
+  () => {
+    if (props.session) {
+      return store.ui.dialogSessions('element').some((session) => {
+        return session.id === props.session?.id
+      })
+    }
+    return isActive.value
+  },
+  (exists) => {
+    if (exists && !previewStarted) {
+      store.document.beginPreview()
+      previewStarted = true
+    } else if (!exists) {
+      finishPreview(false)
+    }
+  },
+  { immediate: true },
+)
 
 watch(
   () => {
@@ -160,6 +198,10 @@ watch(
   },
   { immediate: true },
 )
+
+onBeforeUnmount(() => {
+  finishPreview(false)
+})
 </script>
 
 <template>
@@ -171,11 +213,24 @@ watch(
     :height="definition?.settingsDialog?.layout === 'workspace' ? '92%' : 640"
     :body-padding="false"
     :destroy-on-close="!session"
-    :cancel-btn="null"
-    :confirm-btn="trans('designer.elementDialog.closeButton')"
-    @close="closeDialog"
-    @confirm="closeDialog"
+    @cancel="cancelDialog"
+    @close="cancelDialog"
+    @confirm="confirmDialog"
   >
+    <template #footer>
+      <div class="flex w-full items-center gap-2">
+        <t-button variant="outline" @click="resetPreview">
+          {{ trans('designer.elementDialog.resetButton') }}
+        </t-button>
+        <div class="flex-1"></div>
+        <t-button variant="outline" @click="cancelDialog">
+          {{ trans('components.baseDialog.cancelButton') }}
+        </t-button>
+        <t-button theme="primary" @click="confirmDialog">
+          {{ trans('designer.elementDialog.confirmButton') }}
+        </t-button>
+      </div>
+    </template>
     <template #header>
       <icon :name="definition?.icon ?? 'dots'" class="h-4 w-4 text-accent" />
       <span
@@ -199,7 +254,11 @@ watch(
       >
         <div class="h-full overflow-y-auto">
           <form-block :title="trans('designer.elementDialog.nameSection')">
-            <designer-form v-model="nameValues" :schema="nameSchema" />
+            <designer-form
+              :model-value="nameValues"
+              :schema="nameSchema"
+              @update:model-value="updateName"
+            />
           </form-block>
           <form-block :title="trans('designer.elementDialog.transformSection')">
             <inspector-field-panel
@@ -227,7 +286,11 @@ watch(
         >
           <div class="h-full overflow-y-auto">
             <form-block :title="trans('designer.elementDialog.nameSection')">
-              <designer-form v-model="nameValues" :schema="nameSchema" />
+              <designer-form
+                :model-value="nameValues"
+                :schema="nameSchema"
+                @update:model-value="updateName"
+              />
             </form-block>
             <form-block
               :title="trans('designer.elementDialog.transformSection')"

@@ -78,8 +78,11 @@ function loadInitialDocument(options: DocumentStoreOptions): PrintDocument {
 
 export function createDocumentStore(
   deps: DocumentStoreOptions & {
+    beginPreviewHistory(): void
     commitHistory(): void
+    finishPreviewHistory(keep: boolean): void
     resetHistory(): void
+    resetPreviewSession(restoreDocument: () => void): void
     resetSession(): void
     ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
   },
@@ -90,12 +93,15 @@ export function createDocumentStore(
     const document = ref<PrintDocument>(loadInitialDocument(deps))
     const savedSnapshot = ref(JSON.stringify(document.value))
     const saving = ref(false)
+    const previewDocuments = ref<PrintDocument[]>([])
     const temporarySession = ref<null | {
       document: PrintDocument
       savedSnapshot: string
     }>(null)
     const dirty = computed(
-      () => JSON.stringify(document.value) !== savedSnapshot.value,
+      () =>
+        JSON.stringify(previewDocuments.value[0] ?? document.value) !==
+        savedSnapshot.value,
     )
     let savePromise: Promise<void> | undefined
     let documentGeneration = 0
@@ -103,10 +109,10 @@ export function createDocumentStore(
     let saveTimer: ReturnType<typeof setTimeout> | undefined
 
     watch(
-      [document, temporarySession],
+      [document, temporarySession, previewDocuments],
       () => {
         clearTimeout(saveTimer)
-        if (temporarySession.value) {
+        if (temporarySession.value || previewDocuments.value.length > 0) {
           return
         }
         if (deps.storage === false) {
@@ -204,7 +210,34 @@ export function createDocumentStore(
 
     /** 导出文档快照（深拷贝）：宿主边界读取与保存流程共用，避免外部持有内部响应式引用 */
     function getDocument(): PrintDocument {
-      return cloneDeep(document.value)
+      return cloneDeep(previewDocuments.value[0] ?? document.value)
+    }
+
+    function beginPreview(): void {
+      clearTimeout(saveTimer)
+      deps.beginPreviewHistory()
+      previewDocuments.value.push(cloneDeep(document.value))
+    }
+
+    function resetPreview(): void {
+      const initialDocument = previewDocuments.value.at(-1)
+      if (initialDocument) {
+        deps.resetPreviewSession(() => {
+          document.value = cloneDeep(initialDocument)
+        })
+        deps.resetHistory()
+      }
+    }
+
+    function finishPreview(keep: boolean): void {
+      if (previewDocuments.value.length === 0) {
+        return
+      }
+      if (!keep) {
+        resetPreview()
+      }
+      previewDocuments.value.pop()
+      deps.finishPreviewHistory(keep)
     }
 
     function beginTemporary(value: PrintDocument): void {
@@ -270,16 +303,19 @@ export function createDocumentStore(
 
     onScopeDispose(() => clearTimeout(saveTimer))
     return {
+      beginPreview,
       beginTemporary,
       create: newDocument,
       data: document,
       dirty,
+      finishPreview,
       finishTemporary,
       getDocument,
       hasSaveHandler: Boolean(deps.onSave),
       load: loadDocument,
       loadJson: loadDocumentJson,
       rename: renameDocument,
+      resetPreview,
       save,
       saving,
     }
