@@ -16,6 +16,7 @@ import { createFollowBlockStore } from './follow-block-store'
 import { createGuideStore } from './guide-store'
 import { createHistoryStore } from './history-store'
 import { createLayoutStore } from './layout-store'
+import { createNavigationStore } from './navigation-store'
 import { createPageStore } from './page-store'
 import { createPanelStore } from './panel-store'
 import { createPluginStore } from './plugin-store'
@@ -37,7 +38,11 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       elements: options.elements,
       parsers: options.parsers,
     })
-    const ui = createUiStore()
+    const ui = createUiStore({
+      getElementId() {
+        return selection.primary?.id
+      },
+    })
     const panel = createPanelStore(options.persistPreferences)
     const plugin = createPluginStore()
     const zIndex = createZIndexStore()
@@ -149,6 +154,13 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       ui,
     })
 
+    const navigation = createNavigationStore({
+      scope,
+      selection,
+      template,
+      ui,
+    })
+
     const tutorialSession = ref<null | ReturnType<
       typeof captureTutorialSession
     >>(null)
@@ -204,10 +216,25 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
     }
 
     function resetSession(activateFirstPage: boolean): void {
+      if (activateFirstPage) {
+        navigation.reset()
+        ui.closeDialog()
+      }
+
+      const templateId = template.editingId
+      const scopePageId = scope.active?.id
+
       selection.reset()
       element.cancelDraft()
       elementGroup.reset()
       template.exitEdit()
+      if (!activateFirstPage && navigation.contexts.length > 0 && templateId) {
+        template.enterEdit(templateId)
+        if (scopePageId) {
+          scope.activate(scopePageId)
+        }
+      }
+
       view.setMarquee(null)
       view.setDraggingGuide(null)
       view.setSnapLines({ h: [], pageId: '', v: [] })
@@ -258,6 +285,7 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       guide,
       history,
       layout,
+      navigation,
       page,
       panel,
       plugin,

@@ -17,7 +17,6 @@ declare module 'vue' {
     TColorPicker: typeof import('tdesign-vue-next')['ColorPicker']
     TDialog: typeof import('tdesign-vue-next')['Dialog']
     TFormItem: typeof import('tdesign-vue-next')['FormItem']
-    TGuide: typeof import('tdesign-vue-next')['Guide']
     TInput: typeof import('tdesign-vue-next')['Input']
     TInputNumber: typeof import('tdesign-vue-next')['InputNumber']
     TLoading: typeof import('tdesign-vue-next')['Loading']

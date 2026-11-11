@@ -41,6 +41,19 @@ export interface ToastItem {
   text: string
 }
 
+export interface EditingContext {
+  dialogSessionId?: number
+  pageId: string
+  selectionIds: string[]
+  templateId: null | string
+}
+
+export interface DialogSession {
+  dialog: DialogState
+  elementId?: string
+  id: number
+}
+
 export interface DialogState {
   /** apply-template 对话框：预设的模板 id（从模板行"应用范围"进入时携带） */
   applyTemplateTemplateId?: string

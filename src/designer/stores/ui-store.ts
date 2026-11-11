@@ -1,12 +1,17 @@
 import { defineStore } from 'pinia'
-import { onScopeDispose, ref } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
-import type { DialogState, ToastItem, UiRestoreState } from './types'
+import type {
+  DialogSession,
+  DialogState,
+  ToastItem,
+  UiRestoreState,
+} from './types'
 
-export function createUiStore() {
-  return defineStore('editor-ui', () => {
+export function createUiStore(deps: { getElementId(): string | undefined }) {
+  return defineStore('editor-ui', ({ action }) => {
     const contextMenu = ref<{
       items: ContextMenuItem[]
       open: boolean
@@ -20,6 +25,27 @@ export function createUiStore() {
     })
 
     const activeDialog = ref<DialogState>({ name: null })
+    const suspendedDialogs = ref<DialogSession[]>([])
+    const dialogSessionId = ref(0)
+    const dialogElementId = ref<string>()
+    let nextDialogSessionId = 0
+    const dialogSessions = computed(() => {
+      return function getDialogSessions(
+        name: DialogState['name'],
+      ): DialogSession[] {
+        const sessions = suspendedDialogs.value.filter(
+          (session) => session.dialog.name === name,
+        )
+        if (activeDialog.value.name === name) {
+          sessions.push({
+            dialog: activeDialog.value,
+            elementId: dialogElementId.value,
+            id: dialogSessionId.value,
+          })
+        }
+        return sessions
+      }
+    })
     const restoredState = ref<UiRestoreState>({})
     const restoreRevision = ref(0)
 
@@ -89,18 +115,70 @@ export function createUiStore() {
       guideId?: string,
       extra?: Partial<DialogState>,
     ): void {
+      dialogSessionId.value = ++nextDialogSessionId
+      dialogElementId.value = deps.getElementId()
       activeDialog.value = { groupId, guideId, name, pageId, ...extra }
+    }
+
+    function suspendDialog(): number | undefined {
+      if (!activeDialog.value.name) {
+        return undefined
+      }
+
+      const id = dialogSessionId.value
+      suspendedDialogs.value.push({
+        dialog: { ...activeDialog.value },
+        elementId: dialogElementId.value,
+        id,
+      })
+      activeDialog.value = { name: null }
+      return id
+    }
+
+    function resumeDialog(id: number): void {
+      const session = suspendedDialogs.value.find((item) => item.id === id)
+      if (!session) {
+        return
+      }
+
+      discardSuspendedDialog(id)
+      if (
+        session.dialog.name === 'element' &&
+        session.elementId !== deps.getElementId()
+      ) {
+        return
+      }
+
+      activeDialog.value = session.dialog
+      dialogElementId.value = session.elementId
+      dialogSessionId.value = session.id
+    }
+
+    const discardSuspendedDialog = action((id: number): void => {
+      suspendedDialogs.value = suspendedDialogs.value.filter(
+        (item) => item.id !== id,
+      )
+    }, 'discardSuspendedDialog')
+
+    function clearSuspendedDialogs(): void {
+      suspendedDialogs.value = []
     }
 
     function closeDialog(): void {
       activeDialog.value = { name: null }
       restoredState.value = {}
     }
+
     return {
       activeDialog,
+      clearSuspendedDialogs,
       closeContextMenu,
       closeDialog,
       contextMenu,
+      dialogElementId,
+      dialogSessionId,
+      dialogSessions,
+      discardSuspendedDialog,
       dismissToast,
       openContextMenu,
       openDialog,
@@ -108,7 +186,10 @@ export function createUiStore() {
       restoredState,
       restoreRevision,
       restoreState,
+      resumeDialog,
       resumeToast,
+      suspendDialog,
+      suspendedDialogs,
       toast,
       toasts,
     }

@@ -59,6 +59,7 @@ export function bindStoreEvents(
     guide: store.guide,
     history: store.history,
     layout: store.layout,
+    navigation: store.navigation,
     page: store.page,
     panel: store.panel,
     plugin: store.plugin,
@@ -93,6 +94,7 @@ export function bindStoreEvents(
         }
       },
     },
+    navigation: {},
     page: createPageBindings(store, bus, captureRemovedBlocks),
     panel: {},
     plugin: createPluginBindings(bus),

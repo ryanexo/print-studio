@@ -46,6 +46,77 @@ describe('editor architecture', () => {
     expect(store.page.list).toHaveLength(count)
   })
 
+  it('returns from a nested template to the originating editing context', async () => {
+    const store = ctx.store()
+    const original = store.template.create()
+    const target = store.template.create()
+    store.template.enterEdit(original.id)
+    const node = store.element.add('text')
+    if (!node) {
+      throw new Error('Missing test element')
+    }
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+    disposers.push(installBuiltinCommands(ctx))
+    const onEvent = vi.fn()
+    disposers.push(bindStoreEvents(store, ctx.events))
+    disposers.push(ctx.events.on('*', onEvent))
+
+    await ctx.commands.execute('continuation.editLayout', target.id)
+    expect(store.template.editingId).toBe(target.id)
+    expect(store.ui.activeDialog.name).toBeNull()
+    expect(store.selection.ids).toEqual([])
+
+    await ctx.commands.execute('template.exitEdit')
+    expect(store.template.editingId).toBe(original.id)
+    expect(store.scope.active?.id).toBe(original.page.id)
+    expect(store.selection.ids).toEqual([node.id])
+    expect(store.ui.activeDialog.name).toBe('element')
+    expect(onEvent.mock.calls.map(([name]) => name)).toContain(
+      'action:ui.discardSuspendedDialog',
+    )
+  })
+
+  it('discards invalid destinations and stale element dialogs on return', () => {
+    const store = ctx.store()
+    const source = store.element.add('text')
+    if (!source) {
+      throw new Error('Missing element')
+    }
+    const target = store.template.create()
+    store.selection.set([source.id])
+    store.ui.openDialog('element')
+    store.navigation.enterTemplate('missing-template')
+    expect(store.navigation.contexts).toHaveLength(0)
+    expect(store.ui.activeDialog.name).toBe('element')
+    store.navigation.enterTemplate(target.id)
+    store.navigation.enterTemplate(target.id)
+    expect(store.navigation.contexts).toHaveLength(1)
+    store.element.removeIds([source.id])
+    store.navigation.returnFromTemplate()
+    expect(store.selection.ids).toEqual([])
+    expect(store.ui.activeDialog.name).toBeNull()
+    expect(store.ui.dialogSessions('element')).toEqual([])
+  })
+
+  it('clears suspended navigation when loading a new document', () => {
+    const store = ctx.store()
+    const source = store.element.add('text')
+    if (!source) {
+      throw new Error('Missing element')
+    }
+    const target = store.template.create()
+    store.selection.set([source.id])
+    store.ui.openDialog('element')
+    store.navigation.enterTemplate(target.id)
+    store.document.create()
+    expect(store.navigation.contexts).toEqual([])
+    expect(store.ui.dialogSessions('element')).toEqual([])
+    store.navigation.returnFromTemplate()
+    expect(store.template.editingId).toBeNull()
+    expect(store.ui.activeDialog.name).toBeNull()
+  })
+
   it('keeps row-targeted commands scoped when multiple elements are selected', async () => {
     const store = ctx.store()
     const first = store.element.add('text')
