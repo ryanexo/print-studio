@@ -6,7 +6,7 @@ import { defineComponent, h } from 'vue'
 type IconRect = [number, number, number, number]
 
 /**
- * 分布图标：参考线 + 对象块，沿所属轴等距排布，风格与 TDesign 线性图标保持一致。
+ * 对齐与分布图标：参考线 + 对象块。
  * 水平方向以矩形列表给出，垂直方向由 transpose 交换 x / y 得到。
  */
 function createRectIcon(rects: IconRect[], transpose: boolean): Component {
@@ -40,6 +40,27 @@ function createRectIcon(rects: IconRect[], transpose: boolean): Component {
 
 const GUIDE_WIDTH = 1.5
 
+/** 两个不同宽度的对象共用一条边缘或中心参考线。 */
+function alignRects(kind: 'center' | 'left' | 'right'): IconRect[] {
+  const guidePositions = { center: 11.25, left: 2, right: 20.5 }
+  const blockWidths = [18, 10]
+
+  return [
+    [guidePositions[kind], 2, GUIDE_WIDTH, 20],
+    ...blockWidths.map((width, index): IconRect => {
+      let x = 2
+
+      if (kind === 'center') {
+        x = 12 - width / 2
+      } else if (kind === 'right') {
+        x = 22 - width
+      }
+
+      return [x, 5 + index * 9, width, 5]
+    }),
+  ]
+}
+
 /** 参考线（贯穿高度）+ 对象块；offset 为块相对参考线的横向偏移 */
 function guideWithBlock(
   guideX: number,
@@ -54,9 +75,11 @@ function guideWithBlock(
 }
 
 /** 按左边缘 / 中心点 / 右边缘分布：三条等距参考线，块分别位于其右侧 / 两侧 / 左侧 */
-function distributeRects(kind: 'center' | 'left' | 'right'): IconRect[] {
+function distributeRects(
+  kind: 'center' | 'left' | 'right',
+  guides: [number, number, number] = [2.5, 11.25, 20],
+): IconRect[] {
   const blockWidth = 4.5
-  const guides = [2.5, 11.25, 20]
   const heights = [10, 14, 8]
   const offsets: Record<typeof kind, number> = {
     center: (GUIDE_WIDTH - blockWidth) / 2,
@@ -76,6 +99,39 @@ const SPACING_RECTS: IconRect[] = [
   [14, 5, 3.5, 14],
   [20.5, 2, GUIDE_WIDTH, 20],
 ]
+
+/** 间距标记位于两个对象之间，和边缘 / 中心分布的贯穿参考线区分。 */
+const OBJECT_SPACING_RECTS: IconRect[] = [
+  [2, 8, 7, 14],
+  [15, 8, 7, 9],
+  [9, 2, GUIDE_WIDTH, 4],
+  [13.5, 2, GUIDE_WIDTH, 4],
+  [9, 3.25, 6, GUIDE_WIDTH],
+]
+
+export const OBJECT_ALIGN_ICON_COMPONENTS: Readonly<Record<string, Component>> =
+  {
+    'align-bottom': createRectIcon(alignRects('right'), true),
+    'align-hcenter': createRectIcon(alignRects('center'), false),
+    'align-left': createRectIcon(alignRects('left'), false),
+    'align-right': createRectIcon(alignRects('right'), false),
+    'align-top': createRectIcon(alignRects('left'), true),
+    'align-vcenter': createRectIcon(alignRects('center'), true),
+    'dist-bottom': createRectIcon(distributeRects('right', [5, 13, 21]), true),
+    'dist-hcenter': createRectIcon(
+      distributeRects('center', [3.75, 11.25, 18.75]),
+      false,
+    ),
+    'dist-left': createRectIcon(distributeRects('left', [2, 10, 18]), false),
+    'dist-right': createRectIcon(distributeRects('right', [5, 13, 21]), false),
+    'dist-top': createRectIcon(distributeRects('left', [2, 10, 18]), true),
+    'dist-vcenter': createRectIcon(
+      distributeRects('center', [3.75, 11.25, 18.75]),
+      true,
+    ),
+    'space-h': createRectIcon(OBJECT_SPACING_RECTS, false),
+    'space-v': createRectIcon(OBJECT_SPACING_RECTS, true),
+  }
 
 export const ALIGN_ICON_COMPONENTS: Readonly<Record<string, Component>> = {
   'dist-bottom': createRectIcon(distributeRects('right'), true),

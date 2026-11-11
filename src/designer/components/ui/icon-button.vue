@@ -21,6 +21,8 @@ defineEmits<{
     :aria-label="label"
     @click="$emit('click')"
   >
-    <icon :name="icon" class="h-4 w-4" />
+    <slot>
+      <icon :name="icon" class="h-4 w-4" />
+    </slot>
   </t-button>
 </template>

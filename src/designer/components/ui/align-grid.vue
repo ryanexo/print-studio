@@ -7,6 +7,7 @@
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+import { OBJECT_ALIGN_ICON_COMPONENTS } from './align-icons'
 import IconButton from './icon-button.vue'
 
 type AlignGridKind = 'align' | 'distribute' | 'spacing'
@@ -33,12 +34,12 @@ const GRID_ITEMS: Record<AlignGridKind, AlignGridItem[]> = {
     }
   }),
   distribute: [
-    ['left', 'distributeLeftLabel'],
-    ['hcenter', 'distributeCenterLabel'],
-    ['right', 'distributeRightLabel'],
     ['top', 'distributeTopLabel'],
     ['vcenter', 'distributeMiddleLabel'],
     ['bottom', 'distributeBottomLabel'],
+    ['left', 'distributeLeftLabel'],
+    ['hcenter', 'distributeCenterLabel'],
+    ['right', 'distributeRightLabel'],
   ].map(([mode, label]) => {
     return {
       commandId: `element.distribute.${mode}`,
@@ -47,8 +48,8 @@ const GRID_ITEMS: Record<AlignGridKind, AlignGridItem[]> = {
     }
   }),
   spacing: [
-    ['h', 'distributeSpacingHorizontallyLabel'],
     ['v', 'distributeSpacingVerticallyLabel'],
+    ['h', 'distributeSpacingHorizontallyLabel'],
   ].map(([direction, label]) => {
     return {
       commandId: `element.distributeSpacing.${direction}`,
@@ -69,6 +70,7 @@ const store = ctx.store()
 function updateSpacing(value: unknown): void {
   const spacing =
     typeof value === 'number' && Number.isFinite(value) ? value : null
+
   store.view.updateAlignPanel({ spacing })
 }
 </script>
@@ -76,14 +78,24 @@ function updateSpacing(value: unknown): void {
 <template>
   <!-- 内边距由外层 form-block 内容容器统一提供 -->
   <div class="flex shrink-0 flex-nowrap items-center gap-1">
-    <icon-button
-      v-for="item in GRID_ITEMS[props.kind]"
+    <template
+      v-for="(item, index) in GRID_ITEMS[props.kind]"
       :key="item.commandId"
-      :icon="item.icon"
-      :label="trans(item.labelKey)"
-      class="justify-self-center"
-      @click="commands.dispatch(item.commandId)"
-    />
+    >
+      <span v-if="index === 3" class="w-2 shrink-0" aria-hidden="true"></span>
+      <icon-button
+        :icon="item.icon"
+        :label="trans(item.labelKey)"
+        class="justify-self-center"
+        @click="commands.dispatch(item.commandId)"
+      >
+        <component
+          :is="OBJECT_ALIGN_ICON_COMPONENTS[item.icon]"
+          style="width: 20px; height: 20px"
+          aria-hidden="true"
+        />
+      </icon-button>
+    </template>
     <t-input-number
       v-if="props.kind === 'spacing'"
       class="w-[104px] shrink-0"
