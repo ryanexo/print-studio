@@ -9,6 +9,7 @@ import {
   getContextInspectorSections,
   getVisibleInspectorSections,
 } from '@/core/inspector'
+import { resolvePageExtensionNode } from '@/core/page-extensions'
 import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { provideInspectorLayout } from '@/designer/context/inspector-layout'
@@ -38,7 +39,12 @@ const node = computed<ElementNode | null>(() => {
   if (store.ui.activeDialog.name !== 'element') {
     return null
   }
-  return store.selection.primary
+
+  const selected = store.selection.primary
+
+  return selected
+    ? resolvePageExtensionNode(store.document.data, selected, ctx.elements)
+    : null
 })
 
 const nameValues = ref<SFormValues>({ name: '' })

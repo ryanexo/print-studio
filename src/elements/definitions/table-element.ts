@@ -1,5 +1,9 @@
 import type { ElementPaginateChunk } from '@/core/element-registry'
-import type { InspectorSection, InspectorValueAccessor } from '@/core/types'
+import type {
+  InspectorField,
+  InspectorSection,
+  InspectorValueAccessor,
+} from '@/core/types'
 /**
  * 表格元素：数据来源（行绑定 → 列字段）+ 列定义 + 表头 + 样式继承 + 打印排版。
  *
@@ -15,7 +19,11 @@ import {
   resolvePath,
 } from '@/core/data-context'
 import { defineElement } from '@/core/element-registry'
-import { propertyBinding } from '@/core/inspector'
+import {
+  propertyBinding,
+  readInspectorValue,
+  writePropsPatch,
+} from '@/core/inspector'
 import { getPageContentRect } from '@/core/page-layout'
 import { FONT_FAMILIES } from '@/core/render/text-layout'
 import { trans } from '@/locales/runtime'
@@ -29,8 +37,10 @@ import type {
 
 import { resolveTableCellStyle } from '../table/table-cell-style'
 import {
+  CONTINUATION_PRESENTATION_KEYS,
   reconcileTableContinuation,
   resolveTableContinuation,
+  updateTableContinuationPresentation,
 } from '../table/table-continuation'
 import {
   buildTableLayout,
@@ -391,6 +401,14 @@ const inspectorSections: InspectorSection[] = [
         stacked: true,
         type: 'table',
         value: tableValue,
+      },
+      {
+        key: 'headerVisible',
+        get label() {
+          return trans('elements.tableElement.showHeaderLabel')
+        },
+        showIf: () => false,
+        type: 'boolean',
       },
     ],
     get tab() {
@@ -945,6 +963,38 @@ const inspectorSections: InspectorSection[] = [
   },
 ]
 
+function createContinuationField(field: InspectorField): InspectorField {
+  return {
+    ...field,
+    binding: undefined,
+    value: {
+      get(node) {
+        return readInspectorValue(node, field)
+      },
+      set(node, value) {
+        const patch = field.value
+          ? field.value.set(node, value)
+          : {
+              props: {
+                ...node.props,
+                ...writePropsPatch(node.props, field.key, value),
+              },
+            }
+        const nextProps = patch.props ?? node.props
+
+        return {
+          ...patch,
+          props: updateTableContinuationPresentation(
+            node.props,
+            field.key,
+            nextProps,
+          ),
+        }
+      },
+    },
+  }
+}
+
 function asTableProps(props: Record<string, unknown>): TableProps {
   return normalizeTableProps(props) as unknown as TableProps
 }
@@ -1085,14 +1135,24 @@ export const tableElement = defineElement({
     },
     resolveTarget: resolveTableContinuation,
     targetInspectorFields: () => {
+      const fields = inspectorSections.flatMap((section) => section.fields)
+      const presentationFields = fields
+        .filter(
+          (field) =>
+            field.key !== 'headerVisible' &&
+            CONTINUATION_PRESENTATION_KEYS.has(field.key),
+        )
+        .map(createContinuationField)
+
       return [
-        {
-          key: 'pagination.fillEmptyRows',
+        ...presentationFields,
+        createContinuationField({
+          key: 'headerVisible',
           get label() {
-            return trans('elements.tableElement.fillEmptyRowsLabel')
+            return trans('elements.tableElement.showHeaderLabel')
           },
           type: 'boolean',
-        },
+        }),
         {
           controlProps: { tableMode: 'layout' },
           key: 'columns',

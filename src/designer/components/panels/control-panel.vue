@@ -8,6 +8,7 @@ import {
   getContextInspectorSections,
   getPanelInspectorSections,
 } from '@/core/inspector'
+import { resolvePageExtensionNode } from '@/core/page-extensions'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { useElementDefinition } from '@/designer/context/use-element-definition'
 import { trans } from '@/locales/runtime'
@@ -45,7 +46,11 @@ const nameSchema = computed<SFormSchema>(() => {
 })
 
 const firstSelected = computed<ElementNode | null>(() => {
-  return store.selection.primary
+  const selected = store.selection.primary
+
+  return selected
+    ? resolvePageExtensionNode(store.document.data, selected, elements)
+    : null
 })
 
 const definition = useElementDefinition(() => {

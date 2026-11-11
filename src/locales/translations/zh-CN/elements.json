@@ -204,7 +204,7 @@
     "overflowHomeHint": "未超限时，原表格按当前设置输出。",
     "overflowAllHint": "超限时，原页提示行撑满原明细区域，附页打印全部明细。",
     "overflowRemainingHint": "超限时，原页保留前 {count} 行及提示，附页打印剩余明细。",
-    "overflowLayoutHint": "附页按布局自动分页，不沿用原表格的每页行数。",
+    "overflowLayoutHint": "清单默认按布局自动分页，可在清单表格设置中调整样式、表头及分页。",
     "overflowPaginationHint": "注意：已允许跨页，未超限也可能分页。",
     "overflowFixedHeightHint": "注意：固定高度可能压缩行高；超限后保留原高度，内容过高时自动增高。",
     "overflowRecommendedHint": "推荐：原单据需保持一页时，选自动高度、关闭允许跨页，并留足明细及提示行空间。",
@@ -217,7 +217,7 @@
     "overflowAll": "全部明细",
     "overflowRemaining": "仅超出部分",
     "overflowLayout": "附页布局",
-    "overflowCapacityWarning": "原页面明细及提示行超出预留空间，请调整表格位置或行高。"
+    "overflowCapacityWarning": "原页面明细及提示行超出预留空间，请调整表格位置或行高，或关闭相关列的自动换行。"
   },
   "textElement": {
     "lightWeightOption": "细体 300",

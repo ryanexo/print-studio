@@ -286,14 +286,80 @@ describe('overflow detail layouts', () => {
       target,
       elementRegistry,
     ).flatMap((section) => section.fields)
-    expect(fields.map((field) => field.key)).toEqual([
-      'columns',
-      'pagination.fillEmptyRows',
-    ])
-    expect(fields[0].binding).toBeUndefined()
+    expect(fields.map((field) => field.key)).toEqual(
+      expect.arrayContaining([
+        'columns',
+        'headerVisible',
+        'fontSize',
+        'pagination.fixedRows',
+        'pagination.rowsPerPage',
+        'pagination.repeatHeader',
+        'pagination.fillEmptyRows',
+        'summary.enabled',
+      ]),
+    )
+    expect(
+      fields.find((field) => field.key === 'columns')?.binding,
+    ).toBeUndefined()
     expect(
       getContextInspectorSections(sections, document, table, elementRegistry),
     ).toBe(sections)
+  })
+
+  it('persists independent presentation settings while retaining source data and structure', () => {
+    const { document, layout, table, target } = fixture()
+    layout.owner = { elementId: table.id, purpose: 'overflow' }
+    layout.requiredElements = [{ elementId: target.id, type: target.type }]
+    const sections = getContextInspectorSections(
+      tableElement.inspectorSections,
+      document,
+      target,
+      elementRegistry,
+    )
+    const fields = sections.flatMap((section) => section.fields)
+    for (const [key, value] of [
+      ['fontSize', 12],
+      ['headerVisible', false],
+      ['pagination.fixedRows', true],
+      ['pagination.rowsPerPage', 3],
+      ['pagination.repeatHeader', false],
+      ['summary.enabled', true],
+      ['summary.position', 'top'],
+    ] as const) {
+      const field = fields.find((item) => item.key === key)
+      if (!field?.value) {
+        throw new Error(`Missing continuation field ${key}`)
+      }
+      Object.assign(target, field.value.set(target, value))
+      Object.assign(
+        target,
+        resolvePageExtensionNode(document, target, elementRegistry),
+      )
+    }
+    table.props.color = '#345678'
+    const result = expandDocument(
+      deserializeDocument(JSON.parse(JSON.stringify(document))).document,
+      input(10),
+    )
+    const detailPages = result.document.pages.slice(1)
+    expect(
+      detailPages.map(
+        (page) => (page.elements[1].props.rows as unknown[]).length,
+      ),
+    ).toEqual([3, 3, 3, 1])
+    expect(detailPages[0].elements[1].props).toMatchObject({
+      color: '#345678',
+      fontSize: 12,
+      headerVisible: false,
+      summary: { position: 'top' },
+    })
+    expect(
+      detailPages.flatMap((page) => page.elements[1].props.rows),
+    ).toHaveLength(10)
+    expect(
+      (detailPages[0].elements[1].props.columns as TableProps['columns'])[0]
+        .title,
+    ).toBe('名称')
   })
 
   it.each([0, 8])('does not generate a detail page for %i rows', (count) => {

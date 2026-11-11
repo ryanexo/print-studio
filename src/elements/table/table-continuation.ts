@@ -1,24 +1,108 @@
 import type { ElementNode, PrintDocument } from '@/core/types'
 
+import { isPlainObject } from '@/core/data-context'
 import { cloneElement, createId, createTemplate } from '@/core/document-model'
+import { getPropsPath, writePropsPatch } from '@/core/inspector'
 import { trans } from '@/locales/runtime'
 
 import type { TableProps } from './table-style'
 
 import { defaultTablePagination, normalizeTableProps } from './table-style'
 
-/** 清单只保存版面几何；内容、结构与样式实时继承所属表格。 */
+export const CONTINUATION_PRESENTATION_KEYS: ReadonlySet<string> = new Set([
+  'background',
+  'borders',
+  'borders.headerBottom',
+  'color',
+  'fontFamily',
+  'fontSize',
+  'headerAlign',
+  'headerBackground',
+  'headerBold',
+  'headerColor',
+  'headerFontFamily',
+  'headerFontSize',
+  'headerHeightMm',
+  'headerHeightMode',
+  'headerPaddingMm',
+  'headerVAlign',
+  'headerVisible',
+  'headerWrap',
+  'minRowHeightMm',
+  'padding',
+  'pagination.fillEmptyRows',
+  'pagination.fixedRows',
+  'pagination.positionMode',
+  'pagination.repeatHeader',
+  'pagination.rowsPerPage',
+  'stripe',
+  'stripeColor',
+  'summary.enabled',
+  'summary.position',
+  'summary.scope',
+  'summary.style.background',
+  'summary.style.bold',
+  'summary.style.color',
+])
+
+export function updateTableContinuationPresentation(
+  props: Record<string, unknown>,
+  fieldKey: string,
+  nextProps: Record<string, unknown>,
+): Record<string, unknown> {
+  const overrides = isPlainObject(props.continuationOverrides)
+    ? { ...props.continuationOverrides }
+    : {}
+  const updatedValue = getPropsPath(nextProps, fieldKey)
+
+  if (fieldKey === 'headerBold' && updatedValue === undefined) {
+    delete overrides[fieldKey]
+  } else {
+    overrides[fieldKey] = updatedValue
+  }
+
+  if (fieldKey === 'pagination.fixedRows') {
+    overrides['pagination.rowsPerPage'] = getPropsPath(
+      nextProps,
+      'pagination.rowsPerPage',
+    )
+  }
+
+  return { ...nextProps, continuationOverrides: overrides }
+}
+
+/** 清单继承内容和结构，仅保存显式调整过的呈现设置。 */
 export function resolveTableContinuation(
   source: ElementNode,
   target: ElementNode,
 ): ElementNode {
   const props = normalizeTableProps(source.props) as unknown as TableProps
   const layout = normalizeTableProps(target.props) as unknown as TableProps
+  const overrides = isPlainObject(target.props.continuationOverrides)
+    ? target.props.continuationOverrides
+    : {}
+
+  let presentation: Record<string, unknown> = {
+    ...props,
+    pagination: defaultTablePagination(),
+  }
+  for (const [key, value] of Object.entries(overrides)) {
+    if (CONTINUATION_PRESENTATION_KEYS.has(key)) {
+      presentation = {
+        ...presentation,
+        ...writePropsPatch(presentation, key, value),
+      }
+    }
+  }
+
+  const pagination = normalizeTableProps(presentation)
+    .pagination as TableProps['pagination']
+
   return {
     ...target,
     bindings: source.bindings ? { ...source.bindings } : undefined,
     props: {
-      ...props,
+      ...presentation,
       boxHeightMm: target.height,
       columns: props.columns.map((column, index) => {
         return {
@@ -27,6 +111,7 @@ export function resolveTableContinuation(
           widthMode: layout.columns[index]?.widthMode ?? column.widthMode,
         }
       }),
+      continuationOverrides: overrides,
       heightMode: 'auto',
       overflow: {
         ...props.overflow,
@@ -36,7 +121,11 @@ export function resolveTableContinuation(
       },
       pagination: {
         ...defaultTablePagination(),
-        fillEmptyRows: layout.pagination.fillEmptyRows,
+        ...pagination,
+        crossPage: true,
+        fillEmptyRows: Object.hasOwn(overrides, 'pagination.fillEmptyRows')
+          ? pagination.fillEmptyRows
+          : layout.pagination.fillEmptyRows,
       },
     },
   }

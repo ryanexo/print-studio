@@ -145,6 +145,34 @@ export function measureTextWidth(
 }
 
 /**
+ * 单行省略：空白折叠为单个空格（对应 CSS nowrap），超宽时按字符截断并追加省略号。
+ */
+export function ellipsizeTextLine(
+  text: string,
+  fontCss: string,
+  maxWidthPx: number,
+  letterSpacingPx = 0,
+): string {
+  const collapsed = text.replace(/\s+/g, ' ').trim()
+  if (measureTextWidth(collapsed, fontCss, letterSpacingPx) <= maxWidthPx) {
+    return collapsed
+  }
+
+  const chars = Array.from(collapsed)
+  let end = chars.length
+  while (end > 0) {
+    const candidate = chars.slice(0, end).join('').trimEnd() + '…'
+    if (measureTextWidth(candidate, fontCss, letterSpacingPx) <= maxWidthPx) {
+      return candidate
+    }
+
+    end--
+  }
+
+  return '…'
+}
+
+/**
  * 贪心换行：以"单词"为单位填充（兼容中英文混排），超宽的单词按字符硬拆。
  * 显式换行符始终生效。返回的行数组用于 HTML 之外的 PDF / Canvas 渲染。
  */
