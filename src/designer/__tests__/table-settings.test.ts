@@ -117,6 +117,11 @@ describe('table settings', () => {
     expect(summaryField?.label).toBe('')
     expect(summaryField?.showIf?.({ summary: { enabled: false } })).toBe(false)
     expect(summaryField?.showIf?.({ summary: { enabled: true } })).toBe(true)
+    const summaryBordersField = summaryFields.find((field) => {
+      return field.key === 'summary.borders'
+    })
+    expect(summaryBordersField?.label).toBe('')
+    expect(summaryBordersField?.stacked).toBe(true)
   })
 
   it('groups each summary column with stacked fields and conditional text input', async () => {

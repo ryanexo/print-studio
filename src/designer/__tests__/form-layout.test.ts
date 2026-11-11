@@ -26,6 +26,19 @@ afterEach(() => {
 })
 
 describe('shared designer field layout', () => {
+  it('does not reserve label space for an unlabeled composite field', () => {
+    const wrapper = mount(DesignerField, {
+      global: { components: { TFormItem: FormItem } },
+      props: { label: '', stacked: true },
+      slots: { default: () => h(Input) },
+    })
+
+    expect(wrapper.find('.t-form__label').exists()).toBe(false)
+    const controls = wrapper.get('.t-form__controls').element as HTMLElement
+    expect(controls.style.marginLeft).toBe('')
+    wrapper.unmount()
+  })
+
   it.each([false, true])(
     'centers controls without inline baselines when stacked is %s',
     (stacked) => {

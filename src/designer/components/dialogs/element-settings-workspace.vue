@@ -22,7 +22,7 @@ const active = defineModel<string>({ required: true })
 const ctx = useEditorContext()
 const store = ctx.store()
 const search = ref('')
-const zoom = ref(80)
+const zoom = ref(100)
 const zoomOptions = [50, 80, 100, 125].map((value) => {
   return { label: `${value}%`, value }
 })
