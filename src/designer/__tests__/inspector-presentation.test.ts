@@ -17,6 +17,7 @@ import DialogSessionHost from '../components/dialogs/dialog-session-host.vue'
 import ElementDialog from '../components/dialogs/element-dialog.vue'
 import ElementSettingsWorkspace from '../components/dialogs/element-settings-workspace.vue'
 import DesignerField from '../components/forms/designer-field.vue'
+import DesignerForm from '../components/forms/designer-form.vue'
 import ControlPanel from '../components/panels/control-panel.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
 import FormBlock from '../components/ui/form-block.vue'
@@ -63,6 +64,70 @@ const panelKeys = [
 ] as const
 
 describe('inspector presentation', () => {
+  it('shows only shared batch fields and writes mixed values to every selected node', async () => {
+    const store = useEditorStore()
+    const first = store.element.add('text')
+    const second = store.element.add('text')
+    if (!first || !second) {
+      throw new Error('Missing selected elements')
+    }
+    store.element.updateProps(second.id, { fontSize: 24, text: 'Keep content' })
+    store.selection.set([first.id, second.id])
+    store.ui.openDialog('element')
+    const dialog = shallowMount(ElementDialog, {
+      global: { renderStubDefaultSlot: true },
+    })
+    const fields = dialog.findAllComponents(InspectorField)
+    const keys = fields.map((field) => field.props('field').key)
+    expect(keys).toContain('fontSize')
+    expect(keys).toContain('width')
+    expect(keys).not.toContain('text')
+    expect(keys).not.toContain('autoHeight')
+    dialog.unmount()
+
+    const currentFirst = store.element.get(first.id)
+    const currentSecond = store.element.get(second.id)
+    if (!currentFirst || !currentSecond) {
+      throw new Error('Missing selected elements after preview')
+    }
+    const field = shallowMount(InspectorField, {
+      global: { renderStubDefaultSlot: true },
+      props: {
+        field: {
+          batchEditable: true,
+          key: 'fontSize',
+          label: 'Size',
+          type: 'number',
+        },
+        node: currentFirst,
+        nodes: [currentFirst, currentSecond],
+      },
+    })
+    const form = field.getComponent(DesignerForm)
+    expect(form.props('modelValue')).toEqual({ value: undefined })
+    form.vm.$emit('update:modelValue', { value: 32 })
+    await nextTick()
+    expect(currentFirst.props.fontSize).toBe(32)
+    expect(currentSecond.props.fontSize).toBe(32)
+    expect(currentSecond.props.text).toBe('Keep content')
+    expect(form.props('modelValue')).toEqual({ value: 32 })
+    field.unmount()
+  })
+
+  it('closes settings for mixed element types even when opened directly', () => {
+    const store = useEditorStore()
+    const first = store.element.add('text')
+    const second = store.element.add('rect')
+    if (!first || !second) {
+      throw new Error('Missing selected elements')
+    }
+    store.selection.set([first.id, second.id])
+    expect(store.selection.sameType).toBe(false)
+    store.ui.openDialog('element')
+    const dialog = shallowMount(ElementDialog)
+    expect(store.ui.activeDialog.name).toBe(null)
+    dialog.unmount()
+  })
   it.each(panelKeys)(
     'limits the %s panel to core fields without changing the dialog schema',
     (type, expectedKeys) => {

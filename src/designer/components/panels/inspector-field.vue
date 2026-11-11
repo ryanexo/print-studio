@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isEqual } from 'es-toolkit'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 
 import type { SFormValues } from '@/components/s-form'
@@ -28,6 +29,7 @@ import Icon from '../ui/icon.vue'
 const props = defineProps<{
   field: InspectorField
   node: ElementNode
+  nodes?: ElementNode[]
 }>()
 
 const emit = defineEmits<{
@@ -43,12 +45,22 @@ const textInput = shallowRef<HTMLInputElement | HTMLTextAreaElement>()
 const textSelection = ref<InspectorTextSelection>()
 const changeNotice = ref('')
 const noticeRevision = ref(0)
+const targetNodes = computed(() => props.nodes ?? [props.node])
+const isBatch = computed(() => targetNodes.value.length > 1)
+const mixed = computed(() => {
+  const value = readInspectorValue(props.node, props.field)
+  return targetNodes.value.some((node) => {
+    return !isEqual(readInspectorValue(node, props.field), value)
+  })
+})
 const feedback = computed(() => {
   return props.field.feedback?.(props.node)
 })
 
 const fieldVisible = computed(() => {
-  return props.field.showIf?.(props.node.props) ?? true
+  return targetNodes.value.every((node) => {
+    return props.field.showIf?.(node.props) ?? true
+  })
 })
 
 const stacked = computed(() => {
@@ -56,7 +68,7 @@ const stacked = computed(() => {
 })
 
 const binding = computed(() => {
-  if (usesVariableText(props.field)) {
+  if (isBatch.value || usesVariableText(props.field)) {
     return undefined
   }
 
@@ -95,27 +107,30 @@ const bindingHint = computed(() => {
 
 const boundValue = computed<unknown>({
   get() {
-    return readInspectorValue(props.node, props.field)
+    return mixed.value ? undefined : readInspectorValue(props.node, props.field)
   },
   set(value) {
-    if (props.field.value) {
-      store.element.update(
-        props.node.id,
-        props.field.value.set(props.node, value),
-        {
-          transient: true,
-        },
-      )
+    if (
+      isBatch.value &&
+      (value === undefined ||
+        value === null ||
+        (props.field.type === 'number' && value === ''))
+    ) {
       return
     }
-    // 点路径 key（a.b）拆为首段根键补丁，updateProps 浅合并后写回嵌套层级
-    store.element.updateProps(
-      props.node.id,
-      writePropsPatch(props.node.props, props.field.key, value),
-      {
-        transient: true,
-      },
-    )
+    for (const node of targetNodes.value) {
+      if (props.field.value) {
+        store.element.update(node.id, props.field.value.set(node, value), {
+          transient: true,
+        })
+      } else {
+        store.element.updateProps(
+          node.id,
+          writePropsPatch(node.props, props.field.key, value),
+          { transient: true },
+        )
+      }
+    }
   },
 })
 
@@ -133,12 +148,10 @@ const fieldValues = computed<SFormValues>({
 })
 
 const schema = computed(() => {
-  return createInspectorSchema(
-    props.field,
-    commit,
-    props.node,
-    ctx.elements,
-  ).map((item) => {
+  return createInspectorSchema(props.field, commit, props.node, ctx.elements, {
+    mixed: mixed.value,
+    nodes: targetNodes.value,
+  }).map((item) => {
     return {
       ...item,
       status: feedback.value?.error ? ('error' as const) : item.status,

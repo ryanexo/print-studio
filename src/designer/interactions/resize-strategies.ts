@@ -35,7 +35,11 @@ interface ResizeResult {
   vLines: number[]
 }
 
-type ResizeStrategy = (mouse: Point, startPoint: Point) => ResizeResult
+type ResizeStrategy = (
+  mouse: Point,
+  startPoint: Point,
+  keepRatio?: boolean,
+) => ResizeResult
 
 function applyEdgeSnapToRect(
   next: Rect,
@@ -108,7 +112,11 @@ function createSingleResizeStrategy(
     node.type,
   )?.aspectRatio
 
-  return function resizeSingle(mouse, startPoint) {
+  return function resizeSingle(
+    mouse,
+    startPoint,
+    keepRatio = options.keepRatio,
+  ) {
     const next = resizeRectByHandle(
       start,
       node.rotation,
@@ -117,7 +125,7 @@ function createSingleResizeStrategy(
       startPoint,
       {
         aspectRatio,
-        keepRatio: options.keepRatio,
+        keepRatio,
         minHeight: minimum.height,
         minWidth: minimum.width,
       },
@@ -126,7 +134,7 @@ function createSingleResizeStrategy(
       node.rotation === 0
         ? applyEdgeSnapToRect(next, options, minimum)
         : { hLines: [], rect: next, vLines: [] }
-    if (aspectRatio && node.rotation === 0) {
+    if ((aspectRatio || keepRatio) && node.rotation === 0) {
       const directions = HANDLE_DIRS[options.handle]
       snapped.rect = resizeRectByHandle(
         start,
@@ -137,7 +145,12 @@ function createSingleResizeStrategy(
           y: startPoint.y + directions.v * (snapped.rect.height - start.height),
         },
         startPoint,
-        { aspectRatio, minHeight: minimum.height, minWidth: minimum.width },
+        {
+          aspectRatio,
+          keepRatio,
+          minHeight: minimum.height,
+          minWidth: minimum.width,
+        },
       )
     }
 
@@ -168,7 +181,11 @@ function createGroupResizeStrategy(
   }
   const minimumScale = getMinimumGroupScale(nodes, options.elements)
 
-  return function resizeGroup(mouse, startPoint) {
+  return function resizeGroup(
+    mouse,
+    startPoint,
+    keepRatio = options.keepRatio,
+  ) {
     const next = resizeRectByHandle(
       bounds,
       0,
@@ -178,8 +195,13 @@ function createGroupResizeStrategy(
       { minSize: 2 },
     )
     const snapped = applyEdgeSnapToRect(next, options, { height: 2, width: 2 })
-    const scaleX = Math.max(snapped.rect.width / bounds.width, minimumScale.x)
-    const scaleY = Math.max(snapped.rect.height / bounds.height, minimumScale.y)
+    let scaleX = Math.max(snapped.rect.width / bounds.width, minimumScale.x)
+    let scaleY = Math.max(snapped.rect.height / bounds.height, minimumScale.y)
+    if (keepRatio) {
+      const scale = Math.max(scaleX, scaleY)
+      scaleX = Math.max(scale, minimumScale.x)
+      scaleY = Math.max(scale, minimumScale.y)
+    }
 
     return {
       hLines: snapped.hLines,

@@ -136,6 +136,7 @@ export function createInspectorSchema(
   commit: () => void,
   node: ElementNode,
   elements: ElementRegistry = elementRegistry,
+  options: { mixed?: boolean; nodes?: ElementNode[] } = {},
 ): SFormSchemaItem[] {
   const factory = controls.get(field.type)
   if (!factory) {
@@ -143,16 +144,27 @@ export function createInspectorSchema(
   }
 
   const schema = factory(field, commit, node, elements)
+  const batchNodes = options.nodes ?? []
+  const hasDisabledBatchNode =
+    batchNodes.length > 1 &&
+    batchNodes.some((target) => {
+      return target.locked || field.disabledIf?.(target.props)
+    })
+  const disabled =
+    hasDisabledBatchNode ||
+    (field.disabledIf?.(node.props) ??
+      (schema.props && 'disabled' in schema.props
+        ? schema.props.disabled
+        : field.controlProps?.disabled))
+
   return [
     Object.assign({}, schema, {
       props: {
         ...field.controlProps,
         ...schema.props,
-        disabled:
-          field.disabledIf?.(node.props) ??
-          (schema.props && 'disabled' in schema.props
-            ? schema.props.disabled
-            : field.controlProps?.disabled),
+        mixed: options.mixed,
+        ...(options.mixed ? { placeholder: '' } : {}),
+        disabled,
       },
     }),
   ]

@@ -181,6 +181,7 @@ const inspectorSections: InspectorSection[] = [
         },
       },
       {
+        batchEditable: true,
         key: 'color',
         get label() {
           return trans('elements.qrcodeElement.dotColorLabel')
@@ -188,6 +189,7 @@ const inspectorSections: InspectorSection[] = [
         type: 'color',
       },
       {
+        batchEditable: true,
         key: 'background',
         get label() {
           return trans('elements.qrcodeElement.backgroundColorLabel')

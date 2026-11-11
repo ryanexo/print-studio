@@ -7,6 +7,7 @@ import type { DialogSession } from '@/designer/stores/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import {
+  getBatchInspectorSections,
   getContextInspectorSections,
   getVisibleInspectorSections,
 } from '@/core/inspector'
@@ -45,18 +46,28 @@ const isActive = computed(() => {
   )
 })
 
-const node = computed<ElementNode | null>(() => {
+const nodes = computed<ElementNode[]>(() => {
   if (!props.session && !isActive.value) {
-    return null
+    return []
   }
 
-  const selected = props.session?.elementId
-    ? store.element.get(props.session.elementId)
-    : store.selection.primary
+  let ids = store.selection.ids
+  if (props.session?.elementIds?.length) {
+    ids = props.session.elementIds
+  } else if (props.session?.elementId) {
+    ids = [props.session.elementId]
+  }
 
-  return selected
-    ? resolvePageExtensionNode(store.document.data, selected, ctx.elements)
-    : null
+  return store.element.getMany(ids).map((selected) => {
+    return resolvePageExtensionNode(store.document.data, selected, ctx.elements)
+  })
+})
+const node = computed(() => nodes.value[0] ?? null)
+const isBatch = computed(() => nodes.value.length > 1)
+const workspaceLayout = computed(() => {
+  return (
+    !isBatch.value && definition.value?.settingsDialog?.layout === 'workspace'
+  )
 })
 
 const nameValues = ref<SFormValues>({ name: '' })
@@ -81,22 +92,49 @@ const definition = useElementDefinition(() => {
 
 /** 变换字段按元素几何形态选择：常规宽/高/旋转，点驱动长度/旋转 */
 const transformFields = computed(() => {
-  return transformFieldsFor(definition.value)
+  return transformFieldsFor(definition.value).filter((field) => {
+    return !isBatch.value || field.batchEditable
+  })
 })
 
 const sections = computed<InspectorSection[]>(() => {
   if (!node.value) {
     return []
   }
-  return getVisibleInspectorSections(
-    getContextInspectorSections(
+
+  const selectionSections = nodes.value.map((selected) => {
+    const contextSections = getContextInspectorSections(
       definition.value?.inspectorSections ?? [],
       store.document.data,
-      node.value,
+      selected,
       ctx.elements,
-    ),
-    node.value,
-  )
+    )
+
+    return isBatch.value
+      ? getBatchInspectorSections(contextSections, selected)
+      : getVisibleInspectorSections(contextSections, selected)
+  })
+  const selectionFields = selectionSections.map((sections) => {
+    return sections.flatMap((section) => section.fields)
+  })
+
+  return selectionSections[0]
+    .map((section) => {
+      return {
+        ...section,
+        fields: section.fields.filter((field) => {
+          return selectionFields.every((fields) => {
+            return fields.some((candidateField) => {
+              return (
+                candidateField.key === field.key &&
+                candidateField.type === field.type
+              )
+            })
+          })
+        }),
+      }
+    })
+    .filter((section) => section.fields.length > 0)
 })
 
 const tabGroups = computed(() => {
@@ -190,9 +228,15 @@ watch(
 
 // 选中元素被删除 / 取消选择时自动关闭，避免悬空编辑
 watch(
-  [node, isActive, () => store.selection.ids],
+  [nodes, isActive, () => store.selection.ids],
   ([value, active]) => {
-    if (active && (!value || !store.selection.has(value.id))) {
+    if (
+      active &&
+      (!value.length ||
+        !store.selection.sameType ||
+        value.length !== store.selection.nodes.length ||
+        value.some((selected) => !store.selection.has(selected.id)))
+    ) {
       store.ui.closeDialog()
     }
   },
@@ -208,9 +252,9 @@ onBeforeUnmount(() => {
   <base-dialog
     :key="store.ui.restoreRevision"
     :visible="isActive && !!node"
-    :title="node?.name ?? trans('designer.elementDialog.defaultTitle')"
-    :width="definition?.settingsDialog?.layout === 'workspace' ? '94vw' : 720"
-    :height="definition?.settingsDialog?.layout === 'workspace' ? '92%' : 640"
+    :title="isBatch ? trans('designer.elementDialog.defaultTitle') : node?.name"
+    :width="workspaceLayout ? '94vw' : 720"
+    :height="workspaceLayout ? '92%' : 640"
     :body-padding="false"
     :destroy-on-close="!session"
     @cancel="cancelDialog"
@@ -237,7 +281,13 @@ onBeforeUnmount(() => {
         class="max-w-[220px] truncate text-[12px] text-ink"
         :title="node?.name"
       >
-        {{ node?.name }}
+        {{
+          isBatch
+            ? trans('designer.controlPanel.selectionSummary', {
+                count: nodes.length,
+              })
+            : node?.name
+        }}
       </span>
       <span class="text-[10px] text-ink-dim/70">
         {{ definition?.label ?? node?.type }}
@@ -247,13 +297,16 @@ onBeforeUnmount(() => {
     <!-- 内容区：与侧栏同一套 Schema 驱动字段，修改即时写回文档 -->
     <div v-show="node" class="flex min-h-0 flex-1 flex-col">
       <element-settings-workspace
-        v-if="node && definition?.settingsDialog?.layout === 'workspace'"
+        v-if="node && workspaceLayout"
         v-model="activeTab"
         :node="node"
         :sections="sections"
       >
         <div class="h-full overflow-y-auto">
-          <form-block :title="trans('designer.elementDialog.nameSection')">
+          <form-block
+            v-if="!isBatch"
+            :title="trans('designer.elementDialog.nameSection')"
+          >
             <designer-form
               :model-value="nameValues"
               :schema="nameSchema"
@@ -266,6 +319,7 @@ onBeforeUnmount(() => {
               :key="field.key"
               :field="field"
               :node="node"
+              :nodes="nodes"
               @commit="store.history.commit()"
             />
             <hint-text
@@ -276,7 +330,7 @@ onBeforeUnmount(() => {
         </div>
       </element-settings-workspace>
       <dialog-tabs
-        v-if="node && definition?.settingsDialog?.layout !== 'workspace'"
+        v-if="node && !workspaceLayout"
         v-model="activeTab"
         class="min-h-0 flex-1"
       >
@@ -285,7 +339,10 @@ onBeforeUnmount(() => {
           :label="trans('designer.elementDialog.basicTab')"
         >
           <div class="h-full overflow-y-auto">
-            <form-block :title="trans('designer.elementDialog.nameSection')">
+            <form-block
+              v-if="!isBatch"
+              :title="trans('designer.elementDialog.nameSection')"
+            >
               <designer-form
                 :model-value="nameValues"
                 :schema="nameSchema"
@@ -300,6 +357,7 @@ onBeforeUnmount(() => {
                 :key="field.key"
                 :field="field"
                 :node="node"
+                :nodes="nodes"
                 @commit="store.history.commit()"
               />
               <hint-text
@@ -327,6 +385,7 @@ onBeforeUnmount(() => {
                 :key="field.key"
                 :field="field"
                 :node="node"
+                :nodes="nodes"
                 @commit="store.history.commit()"
               />
             </form-block>

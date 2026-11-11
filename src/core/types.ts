@@ -322,6 +322,8 @@ export interface InspectorFieldOption {
 
 export interface InspectorField {
   advanced?: boolean
+  /** 多选同类型元素时是否允许批量编辑该字段。 */
+  batchEditable?: boolean
   /** 该字段支持数据绑定：属性面板显示"绑定"按钮 */
   bindable?: boolean
   binding?: InspectorBinding

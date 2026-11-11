@@ -623,6 +623,7 @@ const inspectorSections: InspectorSection[] = [
   {
     fields: [
       {
+        batchEditable: true,
         key: 'background',
         get label() {
           return trans('elements.tableElement.backgroundLabel')
@@ -650,6 +651,7 @@ const inspectorSections: InspectorSection[] = [
   {
     fields: [
       {
+        batchEditable: true,
         key: 'fontFamily',
         get label() {
           return trans('elements.tableElement.fontFamilyLabel')
@@ -658,6 +660,7 @@ const inspectorSections: InspectorSection[] = [
         type: 'select',
       },
       {
+        batchEditable: true,
         key: 'fontSize',
         get label() {
           return trans('elements.tableElement.fontSizeLabel')
@@ -671,6 +674,7 @@ const inspectorSections: InspectorSection[] = [
         },
       },
       {
+        batchEditable: true,
         key: 'color',
         get label() {
           return trans('elements.tableElement.textColorLabel')
@@ -690,6 +694,7 @@ const inspectorSections: InspectorSection[] = [
     fields: [
       {
         advanced: true,
+        batchEditable: true,
         key: 'padding',
         get label() {
           return trans('elements.tableElement.cellPaddingLabel')

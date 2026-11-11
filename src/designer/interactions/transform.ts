@@ -97,7 +97,7 @@ export function beginResizeDrag(
         layoutOffset,
         store.view.zoom,
       )
-      const result = resize(mouse, session.startPoint)
+      const result = resize(mouse, session.startPoint, session.event.shiftKey)
       const corrections = updateGeometry(result.patches)
       const corrected = corrections.some((entry) =>
         result.patches.some((patch) => patch.id === entry.id),

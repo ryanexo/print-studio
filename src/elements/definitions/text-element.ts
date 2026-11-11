@@ -74,6 +74,7 @@ export const inspectorSections: InspectorSection[] = [
   {
     fields: [
       {
+        batchEditable: true,
         key: 'fontFamily',
         get label() {
           return trans('elements.textElement.fontFamilyLabel')
@@ -82,6 +83,7 @@ export const inspectorSections: InspectorSection[] = [
         type: 'select',
       },
       {
+        batchEditable: true,
         key: 'fontSize',
         get label() {
           return trans('elements.textElement.fontSizeLabel')
@@ -95,6 +97,7 @@ export const inspectorSections: InspectorSection[] = [
         },
       },
       {
+        batchEditable: true,
         key: 'fontWeight',
         get label() {
           return trans('elements.textElement.fontWeightLabel')
@@ -103,6 +106,7 @@ export const inspectorSections: InspectorSection[] = [
         type: 'select',
       },
       {
+        batchEditable: true,
         key: 'fontStyle',
         get label() {
           return trans('elements.textElement.italicLabel')
@@ -125,6 +129,7 @@ export const inspectorSections: InspectorSection[] = [
       },
       {
         advanced: true,
+        batchEditable: true,
         key: 'letterSpacing',
         get label() {
           return trans('elements.textElement.letterSpacingLabel')
@@ -139,6 +144,7 @@ export const inspectorSections: InspectorSection[] = [
       },
       {
         advanced: true,
+        batchEditable: true,
         key: 'lineHeight',
         get label() {
           return trans('elements.textElement.lineHeightLabel')
@@ -156,6 +162,7 @@ export const inspectorSections: InspectorSection[] = [
   {
     fields: [
       {
+        batchEditable: true,
         key: 'textAlign',
         get label() {
           return trans('elements.textElement.horizontalAlignLabel')
@@ -189,6 +196,7 @@ export const inspectorSections: InspectorSection[] = [
         type: 'select',
       },
       {
+        batchEditable: true,
         key: 'verticalAlign',
         get label() {
           return trans('elements.textElement.verticalAlignLabel')
@@ -216,6 +224,7 @@ export const inspectorSections: InspectorSection[] = [
         type: 'select',
       },
       {
+        batchEditable: true,
         key: 'color',
         get label() {
           return trans('elements.textElement.textColorLabel')
@@ -223,6 +232,7 @@ export const inspectorSections: InspectorSection[] = [
         type: 'color',
       },
       {
+        batchEditable: true,
         get help() {
           return trans('elements.textElement.transparentBackgroundHint')
         },
@@ -234,6 +244,7 @@ export const inspectorSections: InspectorSection[] = [
       },
       {
         advanced: true,
+        batchEditable: true,
         key: 'textDecoration',
         get label() {
           return trans('elements.textElement.decorationLabel')
@@ -269,6 +280,7 @@ export const inspectorSections: InspectorSection[] = [
     advanced: true,
     fields: [
       {
+        batchEditable: true,
         key: 'padding',
         get label() {
           return trans('elements.textElement.paddingLabel')

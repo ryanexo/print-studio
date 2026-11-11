@@ -114,6 +114,7 @@ const inspectorSections: InspectorSection[] = [
       },
       {
         advanced: true,
+        batchEditable: true,
         key: 'fontSize',
         get label() {
           return trans('elements.barcodeElement.valueFontSizeLabel')
@@ -149,6 +150,7 @@ const inspectorSections: InspectorSection[] = [
   {
     fields: [
       {
+        batchEditable: true,
         key: 'color',
         get label() {
           return trans('elements.barcodeElement.barColorLabel')
@@ -156,6 +158,7 @@ const inspectorSections: InspectorSection[] = [
         type: 'color',
       },
       {
+        batchEditable: true,
         get help() {
           return trans('elements.barcodeElement.transparentBackgroundHint')
         },

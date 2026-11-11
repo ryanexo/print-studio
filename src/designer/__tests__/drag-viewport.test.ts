@@ -217,6 +217,25 @@ describe('creation snapping', () => {
   })
 })
 
+describe('resize modifiers', () => {
+  it('applies and releases Shift ratio locking during an active resize', () => {
+    const page = store.page.active
+    const node = requireValue(
+      store.element.add('rect', { height: 10, width: 20, x: 10, y: 10 }),
+    )
+    store.selection.set([node.id])
+
+    beginResizeDrag(store, pointerEvent('pointerdown', 30, 20), 'se', page)
+    dispatchPointer('pointermove', 50, 25, true)
+    expect(node.width / node.height).toBeCloseTo(2)
+
+    dispatchPointer('pointermove', 50, 25, false)
+    expect(node.width).toBeCloseTo(40)
+    expect(node.height).toBeCloseTo(15)
+    dispatchPointer('pointerup', 50, 25, false)
+  })
+})
+
 describe('guide dragging', () => {
   it('discards a ruler click without losing the redo history', () => {
     store.guide.add(store.page.active.id, 'vertical', 20)

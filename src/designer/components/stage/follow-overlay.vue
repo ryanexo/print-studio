@@ -2,10 +2,12 @@
 import { computed } from 'vue'
 
 import type { FollowBlock, PageNode } from '@/core/types'
+import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
 import { resolveLayoutTarget } from '@/core/follow-block'
 import { getLayoutBounds } from '@/core/follow-layout'
 import { PX_PER_MM } from '@/core/units'
+import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { beginMoveDrag } from '@/designer/interactions/move'
 import { trans } from '@/locales/runtime'
@@ -53,6 +55,41 @@ function isSelected(block: FollowBlock): boolean {
   return block.elementIds.some((id) => ctx.store().selection.has(id))
 }
 
+function createGroupMenuItems(block: FollowBlock): ContextMenuItem[] {
+  function execute(id: string, ...args: unknown[]) {
+    void ctx.commands.dispatch(id, ...args)
+  }
+
+  return commandMenuItems(
+    ctx.commands,
+    [
+      {
+        args: [block.id],
+        id: 'data.editFollow',
+        label: trans('designer.followBlock.groupSettingsTitle'),
+      },
+      {
+        args: [block.id],
+        id: 'data.removeFollow',
+        label: trans('designer.followBlock.cancelGroupTitle'),
+      },
+    ],
+    execute,
+  )
+}
+
+function onGroupContextMenu(event: MouseEvent, block: FollowBlock): void {
+  event.preventDefault()
+  event.stopPropagation()
+  ctx
+    .store()
+    .ui.openContextMenu(
+      event.clientX,
+      event.clientY,
+      createGroupMenuItems(block),
+    )
+}
+
 function moveGroup(event: PointerEvent, block: FollowBlock): void {
   if (event.button !== 0 || ctx.store().view.activeTool !== 'select') {
     return
@@ -68,17 +105,18 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
     beginMoveDrag(store, event, firstId, props.page)
   }
 }
-
-function edit(id: string): void {
-  void ctx.commands.dispatch('data.editFollow', id)
-}
 </script>
 
 <template>
   <template v-for="{ block, bounds } in blocks" :key="block.id">
     <div
       v-if="bounds"
-      class="follow-overlay__bounds pointer-events-none absolute z-canvas-repeat border border-dashed border-emerald-600/60"
+      class="follow-overlay__bounds pointer-events-none absolute border-dashed"
+      :class="
+        isSelected(block)
+          ? 'z-canvas-selection-member border-2 border-accent'
+          : 'z-canvas-repeat border border-emerald-600/60'
+      "
       :style="{
         left: `${bounds.x * pxPerMm}px`,
         top: `${bounds.y * pxPerMm}px`,
@@ -110,6 +148,7 @@ function edit(id: string): void {
       :title="`${block.name} · ${trans('designer.followBlock.targetBadge', { name: targetName(block) })} — ${trans('designer.followBlock.selectGroupTitle')}`"
       @pointerdown.stop="moveGroup($event, block)"
       @click.stop
+      @contextmenu.stop.prevent="onGroupContextMenu($event, block)"
     >
       <icon name="link" class="h-3 w-3 shrink-0" />
       <span class="min-w-0 truncate whitespace-nowrap">
@@ -120,16 +159,6 @@ function edit(id: string): void {
           })
         }}
       </span>
-      <button
-        type="button"
-        class="flex shrink-0 items-center justify-center leading-none"
-        :aria-label="trans('designer.followBlock.settingsTitle')"
-        :title="trans('designer.followBlock.settingsTitle')"
-        @pointerdown.stop
-        @click.stop="edit(block.id)"
-      >
-        <icon name="sliders" class="h-3 w-3" />
-      </button>
     </div>
   </template>
 </template>

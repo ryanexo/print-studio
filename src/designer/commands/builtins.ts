@@ -1026,13 +1026,17 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
 
     /* ---------------- 层级（右键菜单 + Ctrl+[ / ]） ---------------- */
     {
-      enabled: hasSelection,
+      enabled: () => store().selection.sameType,
       get help() {
         return trans('designer.builtins.elementSettingsHelp')
       },
       icon: 'sliders',
       id: 'element.openSettings',
-      run: (ctx_) => ctx_.store().ui.openDialog('element'),
+      run: (ctx_) => {
+        if (ctx_.store().selection.sameType) {
+          ctx_.store().ui.openDialog('element')
+        }
+      },
       get title() {
         return trans('designer.builtins.elementSettingsTitle')
       },

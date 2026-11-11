@@ -264,3 +264,84 @@ test('returns from continuation layout to the original settings workspace', asyn
   ).toBe(true)
   expect(errors).toEqual([])
 })
+
+test('batch edits common settings with mixed values and preserves exclusive props', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  const events: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => events.push(message.text()))
+  await page.goto('/')
+  const target =
+    page.frames().find((frame) => frame.url().includes('designer')) ?? page
+  await target.waitForFunction(() =>
+    Boolean((window as unknown as { __designer?: unknown }).__designer),
+  )
+  await target.evaluate(() => {
+    const ctx = (
+      window as unknown as {
+        __designer: import('../src/designer/context/editor-context').EditorContext
+      }
+    ).__designer
+    ctx.events.on('*', console.log)
+    const store = ctx.store()
+    store.document.create()
+    const first = store.element.add('text')
+    const second = store.element.add('text')
+    if (!first || !second) {
+      throw new Error('Missing selected elements')
+    }
+    store.element.updateProps(second.id, {
+      color: '#ff0000',
+      fontSize: 24,
+      text: 'Second',
+    })
+    store.selection.set([first.id, second.id])
+    ctx.commands.invoke('element.openSettings')
+  })
+  const dialog = target.locator('.base-dialog-host[data-dialog-active="true"]')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('[data-inspector-key="text"]')).toHaveCount(0)
+  await expect(dialog.locator('[data-inspector-key="autoHeight"]')).toHaveCount(
+    0,
+  )
+  const width = dialog.locator('[data-inspector-key="width"] input')
+  await width.fill('80')
+  await width.blur()
+  await dialog.getByText('字体', { exact: true }).first().click()
+  const size = dialog.locator('[data-inspector-key="fontSize"] input')
+  await expect(size).toHaveValue('')
+  await size.fill('32')
+  await size.blur()
+  await expect(size).toHaveValue('32')
+  await dialog.getByRole('button', { exact: true, name: '确认' }).click()
+  const values = await target.evaluate(() => {
+    const store = (
+      window as unknown as {
+        __designer: import('../src/designer/context/editor-context').EditorContext
+      }
+    ).__designer.store()
+    const values = store.selection.nodes.map((node) => {
+      return {
+        size: node.props.fontSize,
+        text: node.props.text,
+        width: node.width,
+      }
+    })
+    store.history.undo()
+    const restored = store.document.data.pages[0].elements.map(
+      (node) => node.props.fontSize,
+    )
+    return { restored, values }
+  })
+  expect(values.values.map((node) => node.size)).toEqual([32, 32])
+  expect(values.values.map((node) => node.width)).toEqual([80, 80])
+  expect(values.values[1].text).toBe('Second')
+  expect(values.restored).toEqual([12, 24])
+  expect(
+    events.filter((event) => event.startsWith('action:element.updateProps'))
+      .length,
+  ).toBeGreaterThanOrEqual(2)
+  expect(errors).toEqual([])
+})

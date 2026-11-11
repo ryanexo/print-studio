@@ -195,6 +195,8 @@
     "joinGroupLabel": "跟随组",
     "joinGroupRequired": "请选择可加入的跟随组。",
     "settingsTitle": "编辑跟随关系",
+    "groupSettingsTitle": "跟随组设置",
+    "cancelGroupTitle": "取消跟随组",
     "removeTitle": "解除跟随",
     "removeGroupTitle": "整组解除跟随",
     "membersLabel": "跟随元素",
