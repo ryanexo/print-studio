@@ -152,6 +152,7 @@ export function renderTablePdf(
       letterSpacingPt: 0,
       lineHeight: TABLE_LINE_HEIGHT,
       paddingMm: style.paddingMm,
+      singleLine: !style.wrap,
       text: cell.text,
       verticalAlign: style.vAlign,
     })

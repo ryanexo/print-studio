@@ -18,6 +18,7 @@ import { ptToMm, ptToPx, PX_PER_MM } from '../units'
 import { isNoColor, parseHexColor } from './color'
 import {
   buildFontCss,
+  ellipsizeTextLine,
   isCjkFamily,
   isLatinOnly,
   measureTextWidth,
@@ -41,6 +42,8 @@ export interface PdfTextOptions {
   letterSpacingPt: number
   lineHeight: number
   paddingMm?: number
+  /** 单行模式：不换行，超宽以省略号截断（对应 CSS nowrap + ellipsis） */
+  singleLine?: boolean
   text: string
   textDecoration?: 'line-through' | 'none' | 'underline'
   verticalAlign: 'bottom' | 'middle' | 'top'
@@ -316,7 +319,9 @@ export class PdfDraw {
       },
       ptToPx(fontSizePt),
     )
-    const lines = wrapTextLines(text, fontCss, maxWidthPx, letterSpacingPx)
+    const lines = options.singleLine
+      ? [ellipsizeTextLine(text, fontCss, maxWidthPx, letterSpacingPx)]
+      : wrapTextLines(text, fontCss, maxWidthPx, letterSpacingPx)
     const builtin = PDF_BUILTIN_FONT[options.fontFamily] ?? 'helvetica'
     const pdf = this.pdf
     pdf.setFont(builtin, this.nativeFontStyle(options))
@@ -379,7 +384,9 @@ export class PdfDraw {
       },
       ptToPx(fontSizePt),
     )
-    const lines = wrapTextLines(text, fontCss, maxWidthPx, letterSpacingPx)
+    const lines = options.singleLine
+      ? [ellipsizeTextLine(text, fontCss, maxWidthPx, letterSpacingPx)]
+      : wrapTextLines(text, fontCss, maxWidthPx, letterSpacingPx)
     const lineAdvMm = ptToMm(fontSizePt * lineHeight)
     const ascentMm = ptToMm(fontSizePt * 0.8)
     const blockHeightMm = lines.length * lineAdvMm

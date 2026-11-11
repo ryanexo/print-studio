@@ -212,3 +212,30 @@ describe('table design and output sizing', () => {
     },
   )
 })
+
+describe('table column wrap switch', () => {
+  it('renders non-wrapping columns as single-line ellipsis in HTML and PDF', () => {
+    const props = createProps()
+    props.columns = props.columns.map((column, index) => {
+      return { ...column, wrap: index !== 0 }
+    })
+    props.rows = [['Long text '.repeat(40), 'Long text '.repeat(40)]]
+    const html = renderTableHtml(props, {
+      elementHeightMm: 40,
+      elementWidthMm: 120,
+    })
+    expect(html).toContain('white-space: nowrap')
+    expect(html).toContain('text-overflow: ellipsis')
+
+    const text = vi.fn()
+    tableElement.toPdf({
+      draw: { line: vi.fn(), rect: vi.fn(), text },
+      node: { height: 40, width: 120, x: 0, y: 0 },
+      props,
+    } as unknown as PdfElementContext)
+    const cells = text.mock.calls
+      .map(([cell]) => cell)
+      .filter((cell) => cell.text.startsWith('Long text'))
+    expect(cells.map((cell) => cell.singleLine)).toEqual([true, false])
+  })
+})

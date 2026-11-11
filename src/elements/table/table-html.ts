@@ -68,6 +68,7 @@ function cellStyleCss(
     style.wordBreak = 'break-word'
   } else {
     style.whiteSpace = 'nowrap'
+    style.textOverflow = 'ellipsis'
   }
   return style
 }

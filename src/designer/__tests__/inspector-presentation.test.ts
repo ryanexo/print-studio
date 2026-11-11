@@ -110,6 +110,63 @@ describe('inspector presentation', () => {
     },
   )
 
+  it('shows inherited continuation settings and updates dependent fields', async () => {
+    const store = useEditorStore()
+    const source = store.element.add('table')
+    if (!source) {
+      throw new Error('Missing source table')
+    }
+    store.element.updateProps(source.id, {
+      overflow: { ...(source.props.overflow as object), enabled: true },
+    })
+    const settings = source.props.overflow as { elementId: string }
+    const target = store.element.get(settings.elementId)
+    if (!target) {
+      throw new Error('Missing continuation table')
+    }
+    store.element.updateProps(source.id, { summary: { enabled: true } })
+    store.selection.set([target.id])
+    store.ui.openDialog('element')
+    const dialog = shallowMount(ElementDialog, {
+      global: { renderStubDefaultSlot: true },
+    })
+    function getRenderedKeys(): string[] {
+      return dialog
+        .findAllComponents(InspectorField)
+        .map((field) => field.props('field').key)
+    }
+    try {
+      expect(getRenderedKeys()).toEqual(
+        expect.arrayContaining([
+          'headerVisible',
+          'headerHeightMode',
+          'pagination.fixedRows',
+          'summary.position',
+        ]),
+      )
+      const field = dialog
+        .findAllComponents(InspectorField)
+        .find((item) => item.props('field').key === 'headerVisible')
+      if (!field) {
+        throw new Error('Missing header visibility field')
+      }
+      const patch = field.props('field').value?.set(field.props('node'), false)
+      if (!patch) {
+        throw new Error('Missing continuation accessor')
+      }
+      store.element.update(target.id, patch)
+      await nextTick()
+      expect(getRenderedKeys()).not.toContain('headerHeightMode')
+      store.history.undo()
+      store.selection.set([target.id])
+      store.ui.openDialog('element')
+      await nextTick()
+      expect(getRenderedKeys()).toContain('headerHeightMode')
+    } finally {
+      dialog.unmount()
+    }
+  })
+
   it('supports registered section defaults, field overrides and conditional visibility', () => {
     const node = createElement('rect')
     const sections: InspectorSection[] = [
