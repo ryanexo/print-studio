@@ -1039,9 +1039,7 @@ const inspectorSections: InspectorSection[] = [
       {
         controlProps: { inheritable: true },
         key: 'summary.borders',
-        get label() {
-          return trans('elements.tableElement.bordersLabel')
-        },
+        label: '',
         showIf: (props) => summaryOf(props).enabled,
         stacked: true,
         type: 'tableBorders',

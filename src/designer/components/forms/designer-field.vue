@@ -1,22 +1,34 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import { designerFormProps } from './form-presentation'
 import './form-presentation.css'
 
-defineProps<{
+const props = defineProps<{
   help?: string
   label?: string
   labelWidth?: number | string
   stacked?: boolean
 }>()
+
+const fieldLabelWidth = computed(() => {
+  if (!props.label) {
+    return 0
+  }
+
+  if (props.stacked) {
+    return '100%'
+  }
+
+  return props.labelWidth ?? designerFormProps.labelWidth
+})
 </script>
 
 <template>
   <t-form-item
     class="designer-field"
     :label="label"
-    :label-width="
-      stacked ? '100%' : (labelWidth ?? designerFormProps.labelWidth)
-    "
+    :label-width="fieldLabelWidth"
     :label-align="stacked ? 'top' : designerFormProps.labelAlign"
     :help="help"
   >

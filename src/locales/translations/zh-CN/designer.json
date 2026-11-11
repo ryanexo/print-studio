@@ -1516,7 +1516,6 @@
     "inherit": "跟随汇总行样式",
     "customize": "独立设置",
     "reset": "恢复继承",
-    "inheritBorders": "跟随表格边框",
-    "customBorders": "独立设置边框"
+    "inheritBorders": "继承表格设置"
   }
 }

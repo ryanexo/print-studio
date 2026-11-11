@@ -7,6 +7,7 @@ import type {
 } from '@/elements/table/table-style'
 
 import { isPlainObject } from '@/core/data-context'
+import DesignerField from '@/designer/components/forms/designer-field.vue'
 import FormBlock from '@/designer/components/ui/form-block.vue'
 import { useInspectorLayout } from '@/designer/context/inspector-layout'
 import { defaultTableBorderStyle } from '@/elements/table/table-style'
@@ -130,10 +131,11 @@ function updateSide(
 <template>
   <!-- 单边模式（如表头底部边框）：仅 颜色 / 粗细 / 线型 -->
   <div v-if="sideMode" class="field-borders field-borders--single">
-    <div class="field-borders__row">
-      <span class="field-borders__label">
-        {{ trans('designer.fieldBorders.colorTitle') }}
-      </span>
+    <designer-field
+      class="field-borders__row"
+      :label="trans('designer.fieldBorders.colorTitle')"
+      :label-width="56"
+    >
       <field-color
         :model-value="single.color"
         :reset-value="fallback.color"
@@ -141,11 +143,12 @@ function updateSide(
         @update:model-value="updateSingle({ color: String($event) })"
         @commit="emit('commit')"
       />
-    </div>
-    <div class="field-borders__row">
-      <span class="field-borders__label">
-        {{ trans('designer.fieldBorders.widthTitle') }}
-      </span>
+    </designer-field>
+    <designer-field
+      class="field-borders__row"
+      :label="trans('designer.fieldBorders.widthTitle')"
+      :label-width="56"
+    >
       <t-input-number
         :model-value="single.width"
         theme="normal"
@@ -156,11 +159,12 @@ function updateSide(
         @update:model-value="updateSingle({ width: Number($event) || 0.2 })"
         @blur="emit('commit')"
       />
-    </div>
-    <div class="field-borders__row">
-      <span class="field-borders__label">
-        {{ trans('designer.fieldBorders.styleTitle') }}
-      </span>
+    </designer-field>
+    <designer-field
+      class="field-borders__row"
+      :label="trans('designer.fieldBorders.styleTitle')"
+      :label-width="56"
+    >
       <t-select
         :model-value="single.style"
         :options="lineStyleOptions"
@@ -169,7 +173,7 @@ function updateSide(
         "
         @change="emit('commit')"
       />
-    </div>
+    </designer-field>
   </div>
 
   <!-- 完整模式：模式 + 外框 + 内线 + 四边独立 -->
@@ -178,21 +182,23 @@ function updateSide(
     class="field-borders"
     :class="{ 'field-borders--wide': layout === 'wide' }"
   >
-    <div v-if="inheritable" class="field-borders__row">
-      <span>{{ trans('designer.elementWorkspace.customBorders') }}</span>
+    <designer-field
+      v-if="inheritable"
+      class="field-borders__inherit"
+      :label="trans('designer.elementWorkspace.inheritBorders')"
+    >
       <t-switch
-        :model-value="!!model"
-        @update:model-value="commitModel($event ? borders : undefined)"
+        :aria-label="trans('designer.elementWorkspace.inheritBorders')"
+        :model-value="!model"
+        @update:model-value="commitModel($event ? undefined : borders)"
       />
-      <span v-if="!model">
-        {{ trans('designer.elementWorkspace.inheritBorders') }}
-      </span>
-    </div>
+    </designer-field>
     <template v-if="!inheritable || model">
-      <div class="field-borders__row">
-        <span class="field-borders__label">
-          {{ trans('designer.fieldBorders.modeTitle') }}
-        </span>
+      <designer-field
+        class="field-borders__row"
+        :label="trans('designer.fieldBorders.modeTitle')"
+        :label-width="inheritable ? undefined : 56"
+      >
         <t-select
           :model-value="borders.mode"
           :options="modeOptions"
@@ -201,15 +207,16 @@ function updateSide(
           "
           @change="emit('commit')"
         />
-      </div>
+      </designer-field>
       <form-block
         class="field-borders__group"
         :title="trans('designer.fieldBorders.outerSection')"
       >
-        <div class="field-borders__row">
-          <span class="field-borders__label">
-            {{ trans('designer.fieldBorders.colorTitle') }}
-          </span>
+        <designer-field
+          class="field-borders__row"
+          :label="trans('designer.fieldBorders.colorTitle')"
+          :label-width="56"
+        >
           <field-color
             :model-value="borders.outer.color"
             :reset-value="fallback.color"
@@ -220,11 +227,12 @@ function updateSide(
             "
             @commit="emit('commit')"
           />
-        </div>
-        <div class="field-borders__row">
-          <span class="field-borders__label">
-            {{ trans('designer.fieldBorders.widthTitle') }}
-          </span>
+        </designer-field>
+        <designer-field
+          class="field-borders__row"
+          :label="trans('designer.fieldBorders.widthTitle')"
+          :label-width="56"
+        >
           <t-input-number
             :model-value="borders.outer.width"
             theme="normal"
@@ -239,11 +247,12 @@ function updateSide(
             "
             @blur="emit('commit')"
           />
-        </div>
-        <div class="field-borders__row">
-          <span class="field-borders__label">
-            {{ trans('designer.fieldBorders.styleTitle') }}
-          </span>
+        </designer-field>
+        <designer-field
+          class="field-borders__row"
+          :label="trans('designer.fieldBorders.styleTitle')"
+          :label-width="56"
+        >
           <t-select
             :model-value="borders.outer.style"
             :options="lineStyleOptions"
@@ -257,16 +266,17 @@ function updateSide(
             "
             @change="emit('commit')"
           />
-        </div>
+        </designer-field>
       </form-block>
       <form-block
         class="field-borders__group"
         :title="trans('designer.fieldBorders.innerSection')"
       >
-        <div class="field-borders__row">
-          <span class="field-borders__label">
-            {{ trans('designer.fieldBorders.colorTitle') }}
-          </span>
+        <designer-field
+          class="field-borders__row"
+          :label="trans('designer.fieldBorders.colorTitle')"
+          :label-width="56"
+        >
           <field-color
             :model-value="borders.inner.color"
             :reset-value="fallback.color"
@@ -278,11 +288,12 @@ function updateSide(
             "
             @commit="emit('commit')"
           />
-        </div>
-        <div class="field-borders__row">
-          <span class="field-borders__label">
-            {{ trans('designer.fieldBorders.widthTitle') }}
-          </span>
+        </designer-field>
+        <designer-field
+          class="field-borders__row"
+          :label="trans('designer.fieldBorders.widthTitle')"
+          :label-width="56"
+        >
           <t-input-number
             :model-value="borders.inner.width"
             theme="normal"
@@ -297,11 +308,12 @@ function updateSide(
             "
             @blur="emit('commit')"
           />
-        </div>
-        <div class="field-borders__row">
-          <span class="field-borders__label">
-            {{ trans('designer.fieldBorders.styleTitle') }}
-          </span>
+        </designer-field>
+        <designer-field
+          class="field-borders__row"
+          :label="trans('designer.fieldBorders.styleTitle')"
+          :label-width="56"
+        >
           <t-select
             :model-value="borders.inner.style"
             :options="lineStyleOptions"
@@ -315,7 +327,7 @@ function updateSide(
             "
             @change="emit('commit')"
           />
-        </div>
+        </designer-field>
       </form-block>
       <form-block
         v-for="side in sideEntries"
@@ -323,10 +335,11 @@ function updateSide(
         class="field-borders__group"
         :title="side.label"
       >
-        <div class="field-borders__row">
-          <span class="field-borders__label">
-            {{ trans('designer.fieldBorders.colorTitle') }}
-          </span>
+        <designer-field
+          class="field-borders__row"
+          :label="trans('designer.fieldBorders.colorTitle')"
+          :label-width="56"
+        >
           <field-color
             :model-value="borders[side.key]?.color ?? borders.outer.color"
             :reset-value="borders.outer.color"
@@ -336,11 +349,12 @@ function updateSide(
             "
             @commit="emit('commit')"
           />
-        </div>
-        <div class="field-borders__row">
-          <span class="field-borders__label">
-            {{ trans('designer.fieldBorders.widthTitle') }}
-          </span>
+        </designer-field>
+        <designer-field
+          class="field-borders__row"
+          :label="trans('designer.fieldBorders.widthTitle')"
+          :label-width="56"
+        >
           <t-input-number
             :model-value="borders[side.key]?.width ?? borders.outer.width"
             theme="normal"
@@ -353,11 +367,12 @@ function updateSide(
             "
             @blur="emit('commit')"
           />
-        </div>
-        <div class="field-borders__row">
-          <span class="field-borders__label">
-            {{ trans('designer.fieldBorders.styleTitle') }}
-          </span>
+        </designer-field>
+        <designer-field
+          class="field-borders__row"
+          :label="trans('designer.fieldBorders.styleTitle')"
+          :label-width="56"
+        >
           <t-select
             :model-value="borders[side.key]?.style ?? borders.outer.style"
             :options="lineStyleOptions"
@@ -368,7 +383,7 @@ function updateSide(
             "
             @change="emit('commit')"
           />
-        </div>
+        </designer-field>
       </form-block>
     </template>
   </div>
@@ -383,14 +398,10 @@ function updateSide(
   min-width: 0;
 }
 .field-borders__row {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
+  margin-bottom: 0;
 }
-.field-borders__label {
-  color: var(--color-ink-dim);
-  font-size: 11px;
+.field-borders__inherit {
+  margin-bottom: 0;
 }
 .field-borders__group {
   min-width: 0;
@@ -406,7 +417,8 @@ function updateSide(
   align-items: start;
   gap: 12px;
 }
-.field-borders--wide > .field-borders__row {
+.field-borders--wide > .field-borders__row,
+.field-borders--wide > .field-borders__inherit {
   grid-column: 1 / -1;
 }
 </style>

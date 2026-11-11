@@ -3,7 +3,7 @@ import type { VueWrapper } from '@vue/test-utils'
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
-import { ColorPicker, Select } from 'tdesign-vue-next'
+import { ColorPicker, Select, Switch } from 'tdesign-vue-next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h, nextTick } from 'vue'
 
@@ -15,6 +15,7 @@ import FieldColor from '../components/fields/field-color.vue'
 import FieldImage from '../components/fields/field-image.vue'
 import FieldTableBorders from '../components/fields/field-table-borders.vue'
 import FieldTable from '../components/fields/field-table.vue'
+import DesignerField from '../components/forms/designer-field.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
 import FormBlock from '../components/ui/form-block.vue'
 import HintText from '../components/ui/hint-text.vue'
@@ -270,14 +271,56 @@ describe('designer form controls', () => {
         return section.props('title')
       }),
     ).toEqual(['外边框', '内部边框', '顶部', '底部', '左', '右'])
-    expect(wrapper.findAll('.field-borders__label')).toHaveLength(19)
+    expect(wrapper.findAllComponents(DesignerField)).toHaveLength(19)
+    expect(wrapper.find('.field-borders__label').exists()).toBe(false)
+    expect(
+      wrapper.findAllComponents(DesignerField).every((field) => {
+        return field.props('labelWidth') === 56 && Boolean(field.props('label'))
+      }),
+    ).toBe(true)
 
     const single = mount(FieldTableBorders, {
       props: { sideMode: 'headerBottom' },
     })
     wrappers.push(single)
     expect(single.findComponent(FormBlock).exists()).toBe(false)
-    expect(single.findAll('.field-borders__row')).toHaveLength(3)
+    expect(single.findAllComponents(DesignerField)).toHaveLength(3)
+    expect(
+      single
+        .findAllComponents(DesignerField)
+        .map((field) => field.props('label')),
+    ).toEqual(['颜色', '粗细', '线型'])
+  })
+
+  it('switches between inherited and independent table borders', async () => {
+    const wrapper = mount(FieldTableBorders, {
+      props: { inheritable: true },
+    })
+    wrappers.push(wrapper)
+
+    const checkbox = wrapper.getComponent(Switch)
+    expect(wrapper.getComponent(DesignerField).props('label')).toBe(
+      '继承表格设置',
+    )
+    expect(checkbox.text()).toBe('')
+    expect(checkbox.attributes('aria-label')).toBe('继承表格设置')
+    expect(checkbox.props('modelValue')).toBe(true)
+    expect(wrapper.findComponent(FormBlock).exists()).toBe(false)
+
+    checkbox.vm.$emit('update:modelValue', false)
+    const independentBorders = wrapper.emitted('update:modelValue')?.[0]?.[0]
+    expect(independentBorders).toMatchObject({ mode: 'all' })
+    expect(wrapper.emitted('commit')).toHaveLength(1)
+
+    await wrapper.setProps({ modelValue: independentBorders })
+    expect(checkbox.props('modelValue')).toBe(false)
+    expect(wrapper.findComponent(FormBlock).exists()).toBe(true)
+
+    checkbox.vm.$emit('update:modelValue', true)
+    expect(wrapper.emitted('update:modelValue')?.[1]).toEqual([undefined])
+    expect(wrapper.emitted('commit')).toHaveLength(2)
+    await wrapper.setProps({ modelValue: undefined })
+    expect(wrapper.findComponent(FormBlock).exists()).toBe(false)
   })
 
   it.each(['string', 'textarea'] as const)(
