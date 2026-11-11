@@ -283,6 +283,7 @@ onBeforeUnmount(() => {
     class="variable-text"
     :class="{
       'variable-text--disabled': disabled,
+      'variable-text--editable': editable,
       'variable-text--inline': inline,
       'variable-text--multiline': multiline,
     }"
@@ -310,20 +311,21 @@ onBeforeUnmount(() => {
       @input="onEditorInput"
       @paste="editor.onPaste"
     ></div>
-    <t-button
-      v-if="editable"
-      class="variable-text__insert"
-      variant="text"
-      theme="primary"
-      shape="square"
-      size="small"
-      :title="trans('designer.variableText.insertVariable')"
-      :aria-label="trans('designer.variableText.insertVariable')"
-      @mousedown="keepEditorFocus"
-      @click="openPicker"
-    >
-      <icon name="link" class="h-3.5 w-3.5" />
-    </t-button>
+    <div v-if="editable" class="variable-text__actions">
+      <t-button
+        class="variable-text__insert"
+        variant="text"
+        theme="primary"
+        shape="square"
+        size="small"
+        :title="trans('designer.variableText.insertVariable')"
+        :aria-label="trans('designer.variableText.insertVariable')"
+        @mousedown="keepEditorFocus"
+        @click="openPicker"
+      >
+        <icon name="link" class="h-3.5 w-3.5" />
+      </t-button>
+    </div>
 
     <t-popup
       v-bind="popupProps"
@@ -373,7 +375,7 @@ onBeforeUnmount(() => {
 .variable-text__editor {
   box-sizing: border-box;
   min-height: var(--td-comp-size-m);
-  padding: 4px 28px 4px 8px;
+  padding: 4px 8px;
   border: 1px solid var(--td-border-level-2-color, var(--color-edge));
   border-radius: var(--td-radius-default);
   background: var(--td-bg-color-specialcomponent, var(--color-app));
@@ -384,6 +386,9 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   overflow: hidden;
   cursor: text;
+}
+.variable-text--editable .variable-text__editor {
+  padding-right: 40px;
 }
 .variable-text--multiline .variable-text__editor {
   min-height: 72px;
@@ -425,17 +430,22 @@ onBeforeUnmount(() => {
   line-height: inherit;
   box-shadow: none;
 }
+.variable-text--inline.variable-text--editable .variable-text__editor {
+  padding-right: 40px;
+}
 .variable-text--inline .variable-text__editor[aria-readonly='true'] {
   overflow: hidden;
 }
-.variable-text--inline .variable-text__insert {
-  top: auto;
-  bottom: 0;
-}
-.variable-text__insert {
+.variable-text__actions {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  border-left: 1px solid var(--td-border-level-2-color, var(--color-edge));
 }
 .variable-text__anchor {
   position: absolute;

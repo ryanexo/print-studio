@@ -1,15 +1,13 @@
 import type { Ref } from 'vue'
 
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 
 import type { TableCellMerge } from '@/elements/table/table-style'
 
 import { computeMergeMap, mergeKey } from '@/elements/table/table-layout'
 import { trans } from '@/locales/runtime'
 
-interface CellAnchor extends TableCellMerge {
-  index: number
-}
+import { useTableSelection } from './use-table-selection'
 
 export function useTableCells(options: {
   columnCount: Ref<number>
@@ -18,7 +16,39 @@ export function useTableCells(options: {
   rows: Ref<string[][]>
 }) {
   const { columnCount, commit, merges, rows } = options
-  const selectedCell = ref<null | { col: number; row: number }>(null)
+  const selectionState = useTableSelection({
+    cellSelector: '[data-row]',
+    columnCount,
+    getCell(element) {
+      return {
+        col: Number(element.dataset.col),
+        row: Number(element.dataset.row),
+      }
+    },
+    merges,
+    rootSelector: '.table-rows__grid',
+    rows,
+    tag: 'table-row-selection',
+  })
+  const { selection } = selectionState
+  const selectedCell = computed(() => {
+    const range = selection.value
+    return range ? { col: range.col, row: range.row } : null
+  })
+  const canMergeSelection = computed(() => {
+    const range = selection.value
+    return Boolean(
+      range &&
+      (range.colspan > 1 || range.rowspan > 1) &&
+      !merges.value.some(
+        (merge) =>
+          merge.row === range.row &&
+          merge.col === range.col &&
+          merge.rowspan === range.rowspan &&
+          merge.colspan === range.colspan,
+      ),
+    )
+  })
   const mergeMap = computed(() => {
     return computeMergeMap(
       Array.from({ length: columnCount.value }, () => {
@@ -29,85 +59,35 @@ export function useTableCells(options: {
     )
   })
   const coveredCells = computed(() => mergeMap.value.covered)
-  const anchor = computed<CellAnchor | null>(() => {
-    const cell = selectedCell.value
-    if (!cell) {
-      return null
-    }
-    const index = merges.value.findIndex((merge) => {
-      return (
-        cell.col >= merge.col &&
-        cell.col < merge.col + merge.colspan &&
-        cell.row >= merge.row &&
-        cell.row < merge.row + merge.rowspan
-      )
-    })
-    return index < 0
-      ? { ...cell, colspan: 1, index, rowspan: 1 }
-      : { ...merges.value[index], index }
-  })
-  const canMergeRight = computed(() => canExtend(1, 0))
-  const canMergeDown = computed(() => canExtend(0, 1))
-  const canCancelMerge = computed(() => (anchor.value?.index ?? -1) >= 0)
+  const canCancelMerge = computed(() => merges.value.some(isMergeSelected))
 
-  function canExtend(columns: number, rowCount: number): boolean {
-    const current = anchor.value
-    if (!current || !rows.value.length || !columnCount.value) {
-      return false
-    }
-    const colEnd = current.col + current.colspan + columns
-    const rowEnd = current.row + current.rowspan + rowCount
-    return (
-      colEnd <= columnCount.value &&
-      rowEnd <= rows.value.length &&
-      !merges.value.some((merge, index) => {
-        return (
-          index !== current.index &&
-          current.col < merge.col + merge.colspan &&
-          colEnd > merge.col &&
-          current.row < merge.row + merge.rowspan &&
-          rowEnd > merge.row
-        )
-      })
+  function isMergeSelected(merge: TableCellMerge): boolean {
+    const range = selection.value
+    return Boolean(
+      range &&
+      merge.row >= range.row &&
+      merge.col >= range.col &&
+      merge.row < range.row + range.rowspan &&
+      merge.col < range.col + range.colspan,
     )
   }
 
-  function selectCell(row: number, col: number): void {
-    selectedCell.value = { col, row }
-  }
-
-  function extendMerge(columns: number, rowCount: number): void {
-    const current = anchor.value
-    if (!current || !canExtend(columns, rowCount)) {
+  function mergeSelection(): void {
+    if (!selection.value || !canMergeSelection.value) {
       return
     }
-    const entry = {
-      col: current.col,
-      colspan: current.colspan + columns,
-      row: current.row,
-      rowspan: current.rowspan + rowCount,
-    }
-    if (current.index >= 0) {
-      merges.value.splice(current.index, 1, entry)
-    } else {
-      merges.value.push(entry)
-    }
+    merges.value = [
+      ...merges.value.filter((merge) => !isMergeSelected(merge)),
+      { ...selection.value },
+    ]
     commit()
   }
 
-  function mergeRight(): void {
-    extendMerge(1, 0)
-  }
-
-  function mergeDown(): void {
-    extendMerge(0, 1)
-  }
-
   function cancelMerge(): void {
-    if (!anchor.value || anchor.value.index < 0) {
+    if (!canCancelMerge.value) {
       return
     }
-    merges.value.splice(anchor.value.index, 1)
+    merges.value = merges.value.filter((merge) => !isMergeSelected(merge))
     commit()
   }
 
@@ -148,32 +128,20 @@ export function useTableCells(options: {
         return merge
       })
       .filter((merge) => merge.colspan > 1 || merge.rowspan > 1)
-    selectedCell.value = null
+    selectionState.clear()
     commit()
   }
 
-  watch([rows, columnCount], () => {
-    const cell = selectedCell.value
-    if (
-      cell &&
-      (cell.row >= rows.value.length || cell.col >= columnCount.value)
-    ) {
-      selectedCell.value = null
-    }
-  })
-
   return {
+    ...selectionState,
     addNewRow,
     canCancelMerge,
     cancelMerge,
-    canMergeDown,
-    canMergeRight,
+    canMergeSelection,
     coveredCells,
     mergedCellTitle,
-    mergeDown,
-    mergeRight,
+    mergeSelection,
     removeRowEntry,
-    selectCell,
     selectedCell,
     sheetCellStyle,
   }

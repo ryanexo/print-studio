@@ -97,6 +97,7 @@ async function clickCard(wrapper: VueWrapper, name: string): Promise<void> {
     throw new Error(`Missing template card: ${name}`)
   }
   await card.trigger('click')
+  await vi.dynamicImportSettled()
   await flushPromises()
 }
 
@@ -210,6 +211,7 @@ describe('template library dialog', () => {
     await applyButton().trigger('click')
     confirmation = wrapper.findAllComponents(dialogStub)[1]
     confirmation.vm.$emit('confirm')
+    await vi.dynamicImportSettled()
     await flushPromises()
     expect(ctx.store().document.data.pages[0]).toMatchObject({
       height: 210,

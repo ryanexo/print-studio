@@ -1,0 +1,1538 @@
+{
+  "dataSources": [
+    {
+      "description": "采购订单的供应商联系信息",
+      "key": "supplier",
+      "label": "供应商信息",
+      "sampleData": {
+        "contact": "陈晓敏",
+        "name": "宁波华固五金制品有限公司",
+        "phone": "0574-87862358"
+      },
+      "schema": [
+        {
+          "label": "供应商名称",
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "label": "联系人",
+          "name": "contact",
+          "type": "string"
+        },
+        {
+          "label": "联系电话",
+          "name": "phone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "description": "采购订单的编号、签订与交货信息",
+      "key": "order",
+      "label": "订单信息",
+      "sampleData": {
+        "deliveryPlace": "上海市青浦区华新镇物流园区8号库",
+        "orderDate": "2026-11-10",
+        "orderNo": "PO20261110002"
+      },
+      "schema": [
+        {
+          "label": "订单编号",
+          "name": "orderNo",
+          "type": "string"
+        },
+        {
+          "label": "签订日期",
+          "name": "orderDate",
+          "type": "date"
+        },
+        {
+          "label": "交货地点",
+          "name": "deliveryPlace",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "description": "采购订单的物料明细行",
+      "key": "items",
+      "label": "采购明细",
+      "sampleData": [
+        {
+          "amount": 170,
+          "category": "紧固件",
+          "deliveryDate": "2026-11-20",
+          "name": "内六角螺栓",
+          "quantity": 200,
+          "spec": "M8×40",
+          "unit": "盒",
+          "unitPrice": 0.85
+        },
+        {
+          "amount": 63,
+          "category": "紧固件",
+          "deliveryDate": "2026-11-20",
+          "name": "六角螺母",
+          "quantity": 150,
+          "spec": "M8",
+          "unit": "盒",
+          "unitPrice": 0.42
+        },
+        {
+          "amount": 33.6,
+          "category": "紧固件",
+          "deliveryDate": "2026-11-20",
+          "name": "平垫圈",
+          "quantity": 120,
+          "spec": "M8",
+          "unit": "盒",
+          "unitPrice": 0.28
+        },
+        {
+          "amount": 30,
+          "category": "紧固件",
+          "deliveryDate": "2026-11-25",
+          "name": "弹簧垫圈",
+          "quantity": 120,
+          "spec": "M8",
+          "unit": "盒",
+          "unitPrice": 0.25
+        },
+        {
+          "amount": 64.8,
+          "category": "紧固件",
+          "deliveryDate": "2026-11-25",
+          "name": "十字盘头螺钉",
+          "quantity": 180,
+          "spec": "M5×16",
+          "unit": "盒",
+          "unitPrice": 0.36
+        },
+        {
+          "amount": 1560,
+          "category": "包装材料",
+          "deliveryDate": "2026-11-28",
+          "name": "PP打包带",
+          "quantity": 60,
+          "spec": "1608",
+          "unit": "卷",
+          "unitPrice": 26
+        },
+        {
+          "amount": 1480,
+          "category": "包装材料",
+          "deliveryDate": "2026-11-28",
+          "name": "缠绕膜",
+          "quantity": 80,
+          "spec": "500mm",
+          "unit": "卷",
+          "unitPrice": 18.5
+        },
+        {
+          "amount": 1920,
+          "category": "包装材料",
+          "deliveryDate": "2026-12-02",
+          "name": "封箱胶带",
+          "quantity": 20,
+          "spec": "48mm",
+          "unit": "箱",
+          "unitPrice": 96
+        },
+        {
+          "amount": 1064,
+          "category": "包装材料",
+          "deliveryDate": "2026-12-02",
+          "name": "气泡膜",
+          "quantity": 70,
+          "spec": "600mm",
+          "unit": "卷",
+          "unitPrice": 15.2
+        },
+        {
+          "amount": 1536,
+          "category": "包装材料",
+          "deliveryDate": "2026-12-05",
+          "name": "珍珠棉护角",
+          "quantity": 12,
+          "spec": "40×4",
+          "unit": "箱",
+          "unitPrice": 128
+        },
+        {
+          "amount": 1850,
+          "category": "办公用品",
+          "deliveryDate": "2026-12-08",
+          "name": "A4复印纸",
+          "quantity": 100,
+          "spec": "70g",
+          "unit": "包",
+          "unitPrice": 18.5
+        },
+        {
+          "amount": 960,
+          "category": "办公用品",
+          "deliveryDate": "2026-12-08",
+          "name": "签字笔",
+          "quantity": 40,
+          "spec": "0.5mm",
+          "unit": "盒",
+          "unitPrice": 24
+        },
+        {
+          "amount": 612,
+          "category": "办公用品",
+          "deliveryDate": "2026-12-10",
+          "name": "档案盒",
+          "quantity": 90,
+          "spec": "56mm",
+          "unit": "个",
+          "unitPrice": 6.8
+        },
+        {
+          "amount": 950,
+          "category": "办公用品",
+          "deliveryDate": "2026-12-10",
+          "name": "计算器",
+          "quantity": 25,
+          "spec": "12位",
+          "unit": "个",
+          "unitPrice": 38
+        },
+        {
+          "amount": 675,
+          "category": "办公用品",
+          "deliveryDate": "2026-12-12",
+          "name": "订书机",
+          "quantity": 30,
+          "spec": "12号",
+          "unit": "个",
+          "unitPrice": 22.5
+        },
+        {
+          "amount": 8829.6,
+          "category": "紧固件",
+          "deliveryDate": "2026-12-15",
+          "name": "内六角螺栓",
+          "quantity": 312,
+          "spec": "60m",
+          "unit": "箱",
+          "unitPrice": 28.3
+        },
+        {
+          "amount": 1250.2,
+          "category": "紧固件",
+          "deliveryDate": "2026-12-18",
+          "name": "六角螺母",
+          "quantity": 329,
+          "spec": "80m",
+          "unit": "包",
+          "unitPrice": 3.8
+        },
+        {
+          "amount": 3217.8,
+          "category": "紧固件",
+          "deliveryDate": "2026-11-20",
+          "name": "平垫圈",
+          "quantity": 346,
+          "spec": "120g",
+          "unit": "个",
+          "unitPrice": 9.3
+        },
+        {
+          "amount": 5372.4,
+          "category": "紧固件",
+          "deliveryDate": "2026-11-25",
+          "name": "弹簧垫圈",
+          "quantity": 363,
+          "spec": "0.6mm",
+          "unit": "卷",
+          "unitPrice": 14.8
+        },
+        {
+          "amount": 7714,
+          "category": "紧固件",
+          "deliveryDate": "2026-12-02",
+          "name": "十字盘头螺钉",
+          "quantity": 380,
+          "spec": "A5",
+          "unit": "盒",
+          "unitPrice": 20.3
+        },
+        {
+          "amount": 10242.6,
+          "category": "紧固件",
+          "deliveryDate": "2026-12-08",
+          "name": "PP打包带",
+          "quantity": 397,
+          "spec": "B5",
+          "unit": "箱",
+          "unitPrice": 25.8
+        },
+        {
+          "amount": 70.2,
+          "category": "紧固件",
+          "deliveryDate": "2026-12-15",
+          "name": "缠绕膜",
+          "quantity": 54,
+          "spec": "Φ12",
+          "unit": "包",
+          "unitPrice": 1.3
+        },
+        {
+          "amount": 482.8,
+          "category": "紧固件",
+          "deliveryDate": "2026-12-18",
+          "name": "封箱胶带",
+          "quantity": 71,
+          "spec": "30×30",
+          "unit": "个",
+          "unitPrice": 6.8
+        },
+        {
+          "amount": 1082.4,
+          "category": "包装材料",
+          "deliveryDate": "2026-11-20",
+          "name": "气泡膜",
+          "quantity": 88,
+          "spec": "M6×20",
+          "unit": "卷",
+          "unitPrice": 12.3
+        },
+        {
+          "amount": 1869,
+          "category": "包装材料",
+          "deliveryDate": "2026-11-25",
+          "name": "珍珠棉护角",
+          "quantity": 105,
+          "spec": "M10×50",
+          "unit": "盒",
+          "unitPrice": 17.8
+        },
+        {
+          "amount": 2842.6,
+          "category": "包装材料",
+          "deliveryDate": "2026-12-02",
+          "name": "A4复印纸",
+          "quantity": 122,
+          "spec": "Φ8×30",
+          "unit": "箱",
+          "unitPrice": 23.3
+        },
+        {
+          "amount": 4003.2,
+          "category": "包装材料",
+          "deliveryDate": "2026-12-08",
+          "name": "签字笔",
+          "quantity": 139,
+          "spec": "45×40",
+          "unit": "包",
+          "unitPrice": 28.8
+        },
+        {
+          "amount": 670.8,
+          "category": "包装材料",
+          "deliveryDate": "2026-12-15",
+          "name": "档案盒",
+          "quantity": 156,
+          "spec": "60m",
+          "unit": "个",
+          "unitPrice": 4.3
+        },
+        {
+          "amount": 1695.4,
+          "category": "包装材料",
+          "deliveryDate": "2026-12-18",
+          "name": "计算器",
+          "quantity": 173,
+          "spec": "80m",
+          "unit": "卷",
+          "unitPrice": 9.8
+        },
+        {
+          "amount": 2907,
+          "category": "包装材料",
+          "deliveryDate": "2026-11-20",
+          "name": "订书机",
+          "quantity": 190,
+          "spec": "120g",
+          "unit": "盒",
+          "unitPrice": 15.3
+        },
+        {
+          "amount": 4305.6,
+          "category": "包装材料",
+          "deliveryDate": "2026-11-25",
+          "name": "内六角螺栓",
+          "quantity": 207,
+          "spec": "0.6mm",
+          "unit": "箱",
+          "unitPrice": 20.8
+        },
+        {
+          "amount": 5891.2,
+          "category": "办公用品",
+          "deliveryDate": "2026-12-02",
+          "name": "六角螺母",
+          "quantity": 224,
+          "spec": "A5",
+          "unit": "包",
+          "unitPrice": 26.3
+        },
+        {
+          "amount": 433.8,
+          "category": "办公用品",
+          "deliveryDate": "2026-12-08",
+          "name": "平垫圈",
+          "quantity": 241,
+          "spec": "B5",
+          "unit": "个",
+          "unitPrice": 1.8
+        },
+        {
+          "amount": 1883.4,
+          "category": "办公用品",
+          "deliveryDate": "2026-12-15",
+          "name": "弹簧垫圈",
+          "quantity": 258,
+          "spec": "Φ12",
+          "unit": "卷",
+          "unitPrice": 7.3
+        },
+        {
+          "amount": 3520,
+          "category": "办公用品",
+          "deliveryDate": "2026-12-18",
+          "name": "十字盘头螺钉",
+          "quantity": 275,
+          "spec": "30×30",
+          "unit": "盒",
+          "unitPrice": 12.8
+        },
+        {
+          "amount": 5343.6,
+          "category": "办公用品",
+          "deliveryDate": "2026-11-20",
+          "name": "PP打包带",
+          "quantity": 292,
+          "spec": "M6×20",
+          "unit": "箱",
+          "unitPrice": 18.3
+        },
+        {
+          "amount": 7354.2,
+          "category": "办公用品",
+          "deliveryDate": "2026-11-25",
+          "name": "缠绕膜",
+          "quantity": 309,
+          "spec": "M10×50",
+          "unit": "包",
+          "unitPrice": 23.8
+        },
+        {
+          "amount": 9551.8,
+          "category": "办公用品",
+          "deliveryDate": "2026-12-02",
+          "name": "封箱胶带",
+          "quantity": 326,
+          "spec": "Φ8×30",
+          "unit": "个",
+          "unitPrice": 29.3
+        }
+      ],
+      "schema": [
+        {
+          "children": [
+            {
+              "label": "名称",
+              "name": "name",
+              "type": "string"
+            },
+            {
+              "label": "规格型号",
+              "name": "spec",
+              "type": "string"
+            },
+            {
+              "label": "类别",
+              "name": "category",
+              "type": "string"
+            },
+            {
+              "label": "单位",
+              "name": "unit",
+              "type": "string"
+            },
+            {
+              "label": "数量",
+              "name": "quantity",
+              "type": "number"
+            },
+            {
+              "label": "单价（元）",
+              "name": "unitPrice",
+              "type": "number"
+            },
+            {
+              "label": "金额（元）",
+              "name": "amount",
+              "type": "number"
+            },
+            {
+              "label": "交货日期",
+              "name": "deliveryDate",
+              "type": "date"
+            }
+          ],
+          "label": "物料字段",
+          "name": "item",
+          "type": "array"
+        }
+      ]
+    },
+    {
+      "description": "分批交货计划：循环区块按批次生成卡片，超出页高自动分页",
+      "key": "batches",
+      "label": "交货批次",
+      "sampleData": [
+        {
+          "batchNo": "PO2026111002-01",
+          "content": "紧固件类物料首批整箱发运",
+          "deliveryDate": "2026-11-15",
+          "quantity": 350,
+          "transport": "公路运输"
+        },
+        {
+          "batchNo": "PO2026111002-02",
+          "content": "包装材料随首批发运，随车附送货清单",
+          "deliveryDate": "2026-11-18",
+          "quantity": 200,
+          "transport": "公路运输"
+        },
+        {
+          "batchNo": "PO2026111002-03",
+          "content": "办公用品与剩余包装材料合批发运",
+          "deliveryDate": "2026-11-22",
+          "quantity": 180,
+          "transport": "铁路运输"
+        },
+        {
+          "batchNo": "PO2026111002-04",
+          "content": "定制规格物料第二批发运",
+          "deliveryDate": "2026-11-26",
+          "quantity": 260,
+          "transport": "公路运输"
+        },
+        {
+          "batchNo": "PO2026111002-05",
+          "content": "尾批补货，航空快运直达",
+          "deliveryDate": "2026-12-02",
+          "quantity": 90,
+          "transport": "航空运输"
+        }
+      ],
+      "schema": [
+        {
+          "label": "交货批次号",
+          "name": "batchNo",
+          "type": "string"
+        },
+        {
+          "label": "批次交货日期",
+          "name": "deliveryDate",
+          "type": "date"
+        },
+        {
+          "label": "批次内容说明",
+          "name": "content",
+          "type": "string"
+        },
+        {
+          "label": "批次数量",
+          "name": "quantity",
+          "type": "number"
+        },
+        {
+          "label": "运输方式",
+          "name": "transport",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "name": "采购订单",
+  "pages": [
+    {
+      "background": "#ffffff",
+      "elements": [
+        {
+          "height": 17,
+          "id": "el-01a1c8de-0918-77c3-832c-dcc191b4825e",
+          "locked": false,
+          "name": "供应商信息",
+          "opacity": 1,
+          "props": {
+            "autoHeight": false,
+            "background": "transparent",
+            "color": "#111111",
+            "fontFamily": "Microsoft YaHei",
+            "fontSize": 9,
+            "fontStyle": "normal",
+            "fontWeight": "400",
+            "letterSpacing": 0,
+            "lineHeight": 1.8,
+            "padding": 0,
+            "text": "供 应 商：{{ supplier.name }}\n联 系 人：{{ supplier.contact }}\n联系电话：{{ supplier.phone }}",
+            "textAlign": "left",
+            "textDecoration": "none",
+            "verticalAlign": "middle"
+          },
+          "rotation": 0,
+          "type": "text",
+          "visible": true,
+          "width": 92,
+          "x": 12,
+          "y": 33
+        },
+        {
+          "height": 17,
+          "id": "el-01a1c8de-0919-75fc-96ab-106795c94a4f",
+          "locked": false,
+          "name": "订单信息",
+          "opacity": 1,
+          "props": {
+            "autoHeight": false,
+            "background": "transparent",
+            "color": "#111111",
+            "fontFamily": "Microsoft YaHei",
+            "fontSize": 9,
+            "fontStyle": "normal",
+            "fontWeight": "400",
+            "letterSpacing": 0,
+            "lineHeight": 1.8,
+            "padding": 0,
+            "text": "订单编号：{{ order.orderNo }}\n签订日期：{{ order.orderDate | date:yyyy年MM月dd日 }}\n交货地点：{{ order.deliveryPlace }}",
+            "textAlign": "left",
+            "textDecoration": "none",
+            "verticalAlign": "middle"
+          },
+          "rotation": 0,
+          "type": "text",
+          "visible": true,
+          "width": 94,
+          "x": 104,
+          "y": 33
+        },
+        {
+          "height": 10,
+          "id": "el-01a1c8de-0919-75fc-96ab-142443ef8bf0",
+          "locked": false,
+          "name": "订单条码",
+          "opacity": 1,
+          "props": {
+            "background": "transparent",
+            "color": "#111111",
+            "displayValue": false,
+            "fontSize": 9,
+            "format": "CODE128",
+            "margin": 0,
+            "value": "{{ order.orderNo }}"
+          },
+          "rotation": 0,
+          "type": "barcode",
+          "visible": true,
+          "width": 40,
+          "x": 158,
+          "y": 23
+        },
+        {
+          "height": 222,
+          "id": "el-01a1c8de-091f-76da-8a19-42a3d3348daf",
+          "locked": false,
+          "name": "采购明细",
+          "opacity": 1,
+          "props": {
+            "background": "#ffffff",
+            "borders": {
+              "inner": {
+                "color": "#aabfc0",
+                "style": "solid",
+                "width": 0.2
+              },
+              "mode": "all",
+              "outer": {
+                "color": "#275a78",
+                "style": "solid",
+                "width": 0.3
+              }
+            },
+            "color": "#222222",
+            "columns": [
+              {
+                "align": "left",
+                "bind": "name",
+                "title": "名称",
+                "width": 2.4,
+                "wrap": true
+              },
+              {
+                "align": "center",
+                "bind": "spec",
+                "title": "规格型号",
+                "width": 1.3
+              },
+              {
+                "align": "center",
+                "bind": "category",
+                "mergeSame": true,
+                "title": "类别",
+                "width": 1
+              },
+              {
+                "align": "center",
+                "bind": "unit",
+                "title": "单位",
+                "width": 0.7
+              },
+              {
+                "align": "right",
+                "bind": "quantity",
+                "title": "数量",
+                "width": 0.9
+              },
+              {
+                "align": "right",
+                "bind": "unitPrice",
+                "format": {
+                  "digits": 2,
+                  "type": "thousand"
+                },
+                "title": "单价（元）",
+                "width": 1.1
+              },
+              {
+                "align": "right",
+                "bind": "amount",
+                "format": {
+                  "digits": 2,
+                  "type": "thousand"
+                },
+                "title": "金额（元）",
+                "width": 1.3
+              },
+              {
+                "align": "center",
+                "bind": "deliveryDate",
+                "format": {
+                  "pattern": "yyyy-MM-dd",
+                  "type": "date"
+                },
+                "title": "交货日期",
+                "width": 1.2
+              }
+            ],
+            "fontFamily": "Microsoft YaHei",
+            "fontSize": 9,
+            "headerAlign": "center",
+            "headerBackground": "#eaf2f6",
+            "headerColor": "#275a78",
+            "headerMerges": [
+              {
+                "col": 0,
+                "colspan": 2,
+                "row": 0,
+                "rowspan": 1
+              },
+              {
+                "col": 2,
+                "colspan": 2,
+                "row": 0,
+                "rowspan": 1
+              },
+              {
+                "col": 4,
+                "colspan": 3,
+                "row": 0,
+                "rowspan": 1
+              },
+              {
+                "col": 7,
+                "colspan": 1,
+                "row": 0,
+                "rowspan": 2
+              }
+            ],
+            "headerRows": [
+              ["物料信息", "", "分类", "", "价格信息", "", "", "交货信息"],
+              [
+                "名称",
+                "规格型号",
+                "类别",
+                "单位",
+                "数量",
+                "单价（元）",
+                "金额（元）",
+                "交货日期"
+              ]
+            ],
+            "headerVAlign": "middle",
+            "headerVisible": true,
+            "headerWrap": true,
+            "heightMode": "auto",
+            "minRowHeightMm": 6.5,
+            "nullText": "",
+            "padding": 1.2,
+            "pagination": {
+              "crossPage": true,
+              "fillEmptyRows": false,
+              "fixedRows": false,
+              "positionMode": "flow",
+              "repeatHeader": true,
+              "rowsPerPage": 0
+            },
+            "rows": [
+              [
+                "内六角螺栓",
+                "M8×40",
+                "紧固件",
+                "盒",
+                "200",
+                "0.85",
+                "170.00",
+                "2026-11-20"
+              ],
+              [
+                "六角螺母",
+                "M8",
+                "紧固件",
+                "盒",
+                "150",
+                "0.42",
+                "63.00",
+                "2026-11-20"
+              ],
+              [
+                "平垫圈",
+                "M8",
+                "紧固件",
+                "盒",
+                "120",
+                "0.28",
+                "33.60",
+                "2026-11-20"
+              ],
+              [
+                "弹簧垫圈",
+                "M8",
+                "紧固件",
+                "盒",
+                "120",
+                "0.25",
+                "30.00",
+                "2026-11-25"
+              ],
+              [
+                "十字盘头螺钉",
+                "M5×16",
+                "紧固件",
+                "盒",
+                "180",
+                "0.36",
+                "64.80",
+                "2026-11-25"
+              ],
+              [
+                "PP打包带",
+                "1608",
+                "包装材料",
+                "卷",
+                "60",
+                "26.00",
+                "1560.00",
+                "2026-11-28"
+              ],
+              [
+                "缠绕膜",
+                "500mm",
+                "包装材料",
+                "卷",
+                "80",
+                "18.50",
+                "1480.00",
+                "2026-11-28"
+              ],
+              [
+                "封箱胶带",
+                "48mm",
+                "包装材料",
+                "箱",
+                "20",
+                "96.00",
+                "1920.00",
+                "2026-12-02"
+              ],
+              [
+                "气泡膜",
+                "600mm",
+                "包装材料",
+                "卷",
+                "70",
+                "15.20",
+                "1064.00",
+                "2026-12-02"
+              ],
+              [
+                "珍珠棉护角",
+                "40×4",
+                "包装材料",
+                "箱",
+                "12",
+                "128.00",
+                "1536.00",
+                "2026-12-05"
+              ],
+              [
+                "A4复印纸",
+                "70g",
+                "办公用品",
+                "包",
+                "100",
+                "18.50",
+                "1850.00",
+                "2026-12-08"
+              ],
+              [
+                "签字笔",
+                "0.5mm",
+                "办公用品",
+                "盒",
+                "40",
+                "24.00",
+                "960.00",
+                "2026-12-08"
+              ],
+              [
+                "档案盒",
+                "56mm",
+                "办公用品",
+                "个",
+                "90",
+                "6.80",
+                "612.00",
+                "2026-12-10"
+              ],
+              [
+                "计算器",
+                "12位",
+                "办公用品",
+                "个",
+                "25",
+                "38.00",
+                "950.00",
+                "2026-12-10"
+              ],
+              [
+                "订书机",
+                "12号",
+                "办公用品",
+                "个",
+                "30",
+                "22.50",
+                "675.00",
+                "2026-12-12"
+              ],
+              [
+                "内六角螺栓",
+                "60m",
+                "紧固件",
+                "箱",
+                "312",
+                "28.30",
+                "8829.60",
+                "2026-12-15"
+              ],
+              [
+                "六角螺母",
+                "80m",
+                "紧固件",
+                "包",
+                "329",
+                "3.80",
+                "1250.20",
+                "2026-12-18"
+              ],
+              [
+                "平垫圈",
+                "120g",
+                "紧固件",
+                "个",
+                "346",
+                "9.30",
+                "3217.80",
+                "2026-11-20"
+              ],
+              [
+                "弹簧垫圈",
+                "0.6mm",
+                "紧固件",
+                "卷",
+                "363",
+                "14.80",
+                "5372.40",
+                "2026-11-25"
+              ],
+              [
+                "十字盘头螺钉",
+                "A5",
+                "紧固件",
+                "盒",
+                "380",
+                "20.30",
+                "7714.00",
+                "2026-12-02"
+              ],
+              [
+                "PP打包带",
+                "B5",
+                "紧固件",
+                "箱",
+                "397",
+                "25.80",
+                "10242.60",
+                "2026-12-08"
+              ],
+              [
+                "缠绕膜",
+                "Φ12",
+                "紧固件",
+                "包",
+                "54",
+                "1.30",
+                "70.20",
+                "2026-12-15"
+              ],
+              [
+                "封箱胶带",
+                "30×30",
+                "紧固件",
+                "个",
+                "71",
+                "6.80",
+                "482.80",
+                "2026-12-18"
+              ],
+              [
+                "气泡膜",
+                "M6×20",
+                "包装材料",
+                "卷",
+                "88",
+                "12.30",
+                "1082.40",
+                "2026-11-20"
+              ],
+              [
+                "珍珠棉护角",
+                "M10×50",
+                "包装材料",
+                "盒",
+                "105",
+                "17.80",
+                "1869.00",
+                "2026-11-25"
+              ],
+              [
+                "A4复印纸",
+                "Φ8×30",
+                "包装材料",
+                "箱",
+                "122",
+                "23.30",
+                "2842.60",
+                "2026-12-02"
+              ],
+              [
+                "签字笔",
+                "45×40",
+                "包装材料",
+                "包",
+                "139",
+                "28.80",
+                "4003.20",
+                "2026-12-08"
+              ],
+              [
+                "档案盒",
+                "60m",
+                "包装材料",
+                "个",
+                "156",
+                "4.30",
+                "670.80",
+                "2026-12-15"
+              ],
+              [
+                "计算器",
+                "80m",
+                "包装材料",
+                "卷",
+                "173",
+                "9.80",
+                "1695.40",
+                "2026-12-18"
+              ],
+              [
+                "订书机",
+                "120g",
+                "包装材料",
+                "盒",
+                "190",
+                "15.30",
+                "2907.00",
+                "2026-11-20"
+              ],
+              [
+                "内六角螺栓",
+                "0.6mm",
+                "包装材料",
+                "箱",
+                "207",
+                "20.80",
+                "4305.60",
+                "2026-11-25"
+              ],
+              [
+                "六角螺母",
+                "A5",
+                "办公用品",
+                "包",
+                "224",
+                "26.30",
+                "5891.20",
+                "2026-12-02"
+              ],
+              [
+                "平垫圈",
+                "B5",
+                "办公用品",
+                "个",
+                "241",
+                "1.80",
+                "433.80",
+                "2026-12-08"
+              ],
+              [
+                "弹簧垫圈",
+                "Φ12",
+                "办公用品",
+                "卷",
+                "258",
+                "7.30",
+                "1883.40",
+                "2026-12-15"
+              ],
+              [
+                "十字盘头螺钉",
+                "30×30",
+                "办公用品",
+                "盒",
+                "275",
+                "12.80",
+                "3520.00",
+                "2026-12-18"
+              ],
+              [
+                "PP打包带",
+                "M6×20",
+                "办公用品",
+                "箱",
+                "292",
+                "18.30",
+                "5343.60",
+                "2026-11-20"
+              ],
+              [
+                "缠绕膜",
+                "M10×50",
+                "办公用品",
+                "包",
+                "309",
+                "23.80",
+                "7354.20",
+                "2026-11-25"
+              ],
+              [
+                "封箱胶带",
+                "Φ8×30",
+                "办公用品",
+                "个",
+                "326",
+                "29.30",
+                "9551.80",
+                "2026-12-02"
+              ]
+            ],
+            "stripe": true,
+            "stripeColor": "#f6faf9",
+            "summary": {
+              "columns": {
+                "0": {
+                  "text": "合计",
+                  "type": "text"
+                },
+                "4": {
+                  "type": "sum"
+                },
+                "6": {
+                  "type": "sum"
+                }
+              },
+              "enabled": true,
+              "position": "bottom",
+              "scope": "lastPage",
+              "style": {
+                "bold": true
+              }
+            },
+            "overflow": {
+              "elementId": "",
+              "enabled": false,
+              "message": "以明细为准",
+              "messageAlign": "",
+              "messageVAlign": "",
+              "scope": "all",
+              "templateId": "",
+              "threshold": 8
+            },
+            "merges": [],
+            "mergeRules": []
+          },
+          "rotation": 0,
+          "type": "table",
+          "visible": true,
+          "width": 186,
+          "x": 12,
+          "y": 53,
+          "bindings": {
+            "rows": "items"
+          }
+        }
+      ],
+      "guides": [],
+      "height": 297,
+      "id": "page-01a1c8de-0918-77c3-832c-da12cc785161",
+      "name": "采购订单页",
+      "width": 210,
+      "margins": {
+        "bottom": 22,
+        "left": 12,
+        "right": 12,
+        "top": 30
+      },
+      "templateId": "template-01a1c8de-0915-707c-97be-e71eeb3cdb22"
+    },
+    {
+      "background": "#ffffff",
+      "elements": [
+        {
+          "height": 18,
+          "id": "el-01a1c8de-0924-7552-ba7e-c94da7f888ab",
+          "locked": false,
+          "name": "分批交货计划标题",
+          "opacity": 1,
+          "props": {
+            "autoHeight": false,
+            "background": "transparent",
+            "color": "#275a78",
+            "fontFamily": "Microsoft YaHei",
+            "fontSize": 11,
+            "fontStyle": "normal",
+            "fontWeight": "700",
+            "letterSpacing": 0,
+            "lineHeight": 1.5,
+            "padding": 0,
+            "text": "分批交货计划",
+            "textAlign": "left",
+            "textDecoration": "none",
+            "verticalAlign": "middle"
+          },
+          "rotation": 0,
+          "type": "text",
+          "visible": true,
+          "width": 120,
+          "x": 12,
+          "y": 33
+        },
+        {
+          "height": 18,
+          "id": "el-01a1c8de-0924-7552-ba7e-cd5998af38ed",
+          "locked": false,
+          "name": "追溯二维码",
+          "opacity": 1,
+          "props": {
+            "background": "#ffffff",
+            "borderColor": "transparent",
+            "borderWidth": 0,
+            "color": "#111111",
+            "level": "M",
+            "logo": "",
+            "logoSize": 20,
+            "margin": 1,
+            "value": "签收追溯：{{ order.orderNo }}"
+          },
+          "rotation": 0,
+          "type": "qrcode",
+          "visible": true,
+          "width": 18,
+          "x": 180,
+          "y": 33
+        },
+        {
+          "height": 17,
+          "id": "el-01a1c8de-0925-736c-bd4c-c474cb05b336",
+          "locked": false,
+          "name": "交货批次卡片",
+          "opacity": 1,
+          "props": {
+            "dash": "solid",
+            "fill": "#f5f9fb",
+            "radius": 1,
+            "stroke": "#83a9bc",
+            "strokeWidth": 0.3
+          },
+          "rotation": 0,
+          "type": "rect",
+          "visible": true,
+          "width": 186,
+          "x": 12,
+          "y": 56
+        },
+        {
+          "height": 6,
+          "id": "el-01a1c8de-0925-736c-bd4c-c8bddef77e97",
+          "locked": false,
+          "name": "批次信息行",
+          "opacity": 1,
+          "props": {
+            "autoHeight": false,
+            "background": "transparent",
+            "color": "#444444",
+            "fontFamily": "Microsoft YaHei",
+            "fontSize": 8.5,
+            "fontStyle": "normal",
+            "fontWeight": "400",
+            "letterSpacing": 0,
+            "lineHeight": 1.4,
+            "padding": 0,
+            "text": "批次：{{ batchNo }}　交货日期：{{ deliveryDate | date:yyyy-MM-dd }}　数量：{{ quantity }} 件",
+            "textAlign": "left",
+            "textDecoration": "none",
+            "verticalAlign": "middle"
+          },
+          "rotation": 0,
+          "type": "text",
+          "visible": true,
+          "width": 182,
+          "x": 14,
+          "y": 58
+        },
+        {
+          "height": 6,
+          "id": "el-01a1c8de-0925-736c-bd4c-ce672ffb3786",
+          "locked": false,
+          "name": "批次内容行",
+          "opacity": 1,
+          "props": {
+            "autoHeight": false,
+            "background": "transparent",
+            "color": "#444444",
+            "fontFamily": "Microsoft YaHei",
+            "fontSize": 8.5,
+            "fontStyle": "normal",
+            "fontWeight": "400",
+            "letterSpacing": 0,
+            "lineHeight": 1.4,
+            "padding": 0,
+            "text": "{{ content }}（{{ transport }}）",
+            "textAlign": "left",
+            "textDecoration": "none",
+            "verticalAlign": "middle"
+          },
+          "rotation": 0,
+          "type": "text",
+          "visible": true,
+          "width": 182,
+          "x": 14,
+          "y": 65
+        }
+      ],
+      "guides": [],
+      "height": 297,
+      "id": "page-01a1c8de-0924-7552-ba7e-c6e89e7f0613",
+      "name": "交货计划页",
+      "width": 210,
+      "margins": {
+        "bottom": 22,
+        "left": 12,
+        "right": 12,
+        "top": 30
+      },
+      "templateId": "template-01a1c8de-0915-707c-97be-e71eeb3cdb22"
+    }
+  ],
+  "repeatGroups": [
+    {
+      "collection": "batches",
+      "columns": 1,
+      "direction": "vertical",
+      "elementIds": [
+        "el-01a1c8de-0925-736c-bd4c-c474cb05b336",
+        "el-01a1c8de-0925-736c-bd4c-c8bddef77e97",
+        "el-01a1c8de-0925-736c-bd4c-ce672ffb3786"
+      ],
+      "gapX": 0,
+      "gapY": 6,
+      "id": "group-01a1c8de-092a-742d-9f4a-578fd7731bae",
+      "name": "交货批次循环区块",
+      "pageId": "page-01a1c8de-0924-7552-ba7e-c6e89e7f0613"
+    }
+  ],
+  "templates": [
+    {
+      "id": "template-01a1c8de-0915-707c-97be-e71eeb3cdb22",
+      "name": "订单页",
+      "page": {
+        "background": "#ffffff",
+        "elements": [
+          {
+            "height": 10,
+            "id": "el-01a1c8de-0916-71b5-9763-8396fc1166c1",
+            "locked": false,
+            "name": "订单标题",
+            "opacity": 1,
+            "props": {
+              "autoHeight": false,
+              "background": "transparent",
+              "color": "#275a78",
+              "fontFamily": "Microsoft YaHei",
+              "fontSize": 16,
+              "fontStyle": "normal",
+              "fontWeight": "700",
+              "letterSpacing": 0,
+              "lineHeight": 1.3,
+              "padding": 0,
+              "text": "采购订单",
+              "textAlign": "center",
+              "textDecoration": "none",
+              "verticalAlign": "middle"
+            },
+            "rotation": 0,
+            "type": "text",
+            "visible": true,
+            "width": 186,
+            "x": 12,
+            "y": 8
+          },
+          {
+            "height": 0.4,
+            "id": "el-01a1c8de-0916-71b5-9763-849e8ada0b8c",
+            "locked": false,
+            "name": "页眉分隔线",
+            "opacity": 1,
+            "props": {
+              "color": "#275a78",
+              "dash": "solid",
+              "strokeWidth": 0.4
+            },
+            "rotation": 0,
+            "type": "line",
+            "visible": true,
+            "width": 186,
+            "x": 12,
+            "y": 22,
+            "points": [
+              {
+                "x": 12,
+                "y": 22
+              },
+              {
+                "x": 198,
+                "y": 22
+              }
+            ]
+          },
+          {
+            "height": 4.5,
+            "id": "el-01a1c8de-0917-7033-a41e-3e2a5cc40f4a",
+            "locked": false,
+            "name": "打印时间",
+            "opacity": 1,
+            "props": {
+              "autoHeight": false,
+              "background": "transparent",
+              "color": "#666666",
+              "fontFamily": "Microsoft YaHei",
+              "fontSize": 7.5,
+              "fontStyle": "normal",
+              "fontWeight": "400",
+              "letterSpacing": 0,
+              "lineHeight": 1.5,
+              "padding": 0,
+              "text": "打印时间：{{ $document.now | date:yyyy-MM-dd HH:mm }}",
+              "textAlign": "left",
+              "textDecoration": "none",
+              "verticalAlign": "middle"
+            },
+            "rotation": 0,
+            "type": "text",
+            "visible": true,
+            "width": 100,
+            "x": 12,
+            "y": 283
+          },
+          {
+            "height": 4.5,
+            "id": "el-01a1c8de-0917-7033-a41e-41b3ddc45489",
+            "locked": false,
+            "name": "页码",
+            "opacity": 1,
+            "props": {
+              "autoHeight": false,
+              "background": "transparent",
+              "color": "#666666",
+              "fontFamily": "Microsoft YaHei",
+              "fontSize": 6,
+              "fontStyle": "normal",
+              "fontWeight": "400",
+              "letterSpacing": 0,
+              "lineHeight": 1.2,
+              "padding": 0,
+              "text": "第 {{ $document.pageNumber }} 页 / 共 {{ $document.pageCount }} 页",
+              "textAlign": "right",
+              "textDecoration": "none",
+              "verticalAlign": "middle"
+            },
+            "rotation": 0,
+            "type": "text",
+            "visible": true,
+            "width": 86,
+            "x": 112,
+            "y": 283
+          }
+        ],
+        "guides": [],
+        "height": 297,
+        "id": "template-01a1c8de-0915-707c-97be-e71eeb3cdb22",
+        "name": "订单页",
+        "width": 210,
+        "margins": {
+          "bottom": 22,
+          "left": 12,
+          "right": 12,
+          "top": 30
+        }
+      }
+    }
+  ],
+  "version": "1.0"
+}

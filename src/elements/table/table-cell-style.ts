@@ -47,20 +47,26 @@ export function resolveTableCellStyle(
     color:
       override?.color ??
       (isHeader ? props.headerColor : (column.color ?? props.color)),
-    fontFamily: isHeader
-      ? (props.headerFontFamily ?? props.fontFamily)
-      : props.fontFamily,
-    fontSizePt: isHeader
-      ? (props.headerFontSize ?? props.fontSize)
-      : (column.fontSize ?? props.fontSize),
-    paddingMm: isHeader
-      ? (props.headerPaddingMm ?? props.padding)
-      : props.padding,
+    fontFamily:
+      override?.fontFamily ??
+      (isHeader
+        ? (props.headerFontFamily ?? props.fontFamily)
+        : props.fontFamily),
+    fontSizePt:
+      override?.fontSize ??
+      (isHeader
+        ? (props.headerFontSize ?? props.fontSize)
+        : (column.fontSize ?? props.fontSize)),
+    paddingMm:
+      override?.paddingMm ??
+      (isHeader ? (props.headerPaddingMm ?? props.padding) : props.padding),
     vAlign:
       override?.vAlign ??
       (isHeader
         ? (props.headerVAlign ?? 'middle')
         : (column.vAlign ?? 'middle')),
-    wrap: isHeader ? (props.headerWrap ?? true) : (column.wrap ?? true),
+    wrap:
+      override?.wrap ??
+      (isHeader ? (props.headerWrap ?? true) : (column.wrap ?? true)),
   }
 }

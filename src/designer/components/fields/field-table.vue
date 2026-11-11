@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-import type { TableColumn } from '@/elements/table/table-style'
+import type { TableColumn, TableSummary } from '@/elements/table/table-style'
 
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
 import HintText from '@/designer/components/ui/hint-text.vue'
@@ -14,8 +14,9 @@ import BindingPicker from '../binding/binding-picker.vue'
 import DesignerField from '../forms/designer-field.vue'
 import VariableTextField from '../variable-text/variable-text-field.vue'
 import FieldColor from './field-color.vue'
+import FieldTableCellStyle from './field-table-cell-style.vue'
 import FieldTableMergeRules from './field-table-merge-rules.vue'
-import { useTableCells } from './use-table-cells'
+import FieldTableRows from './field-table-rows.vue'
 import { useTableColumns } from './use-table-columns'
 import { useTableDraft } from './use-table-draft'
 
@@ -41,8 +42,10 @@ const store = useEditorContext().store()
 /** 属性区展示形态：弹窗宽容器用表格式行编辑，侧栏窄容器用逐行卡片 */
 const layout = useInspectorLayout()
 const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
-const { columnCount, columns, commit, draft, merges, replace, rows, summary } =
-  useTableDraft(() => props.propsObject, submitDraft)
+const { columns, commit, draft, replace, summary } = useTableDraft(
+  () => props.propsObject,
+  submitDraft,
+)
 const {
   addColumn: addNewColumn,
   dragColumnIndex,
@@ -71,27 +74,6 @@ const {
     commit()
   },
 })
-const {
-  addNewRow,
-  canCancelMerge,
-  cancelMerge,
-  canMergeDown,
-  canMergeRight,
-  coveredCells,
-  mergedCellTitle,
-  mergeDown,
-  mergeRight,
-  removeRowEntry,
-  selectCell,
-  selectedCell,
-  sheetCellStyle,
-} = useTableCells({ columnCount, commit, merges, rows })
-
-/** 行数据网格列模板：序号列 + 每列一个输入 + 操作列 */
-const sheetGridColumns = computed(() => {
-  return `28px repeat(${Math.max(1, columnCount.value)}, minmax(0, 1fr)) 28px`
-})
-
 /** 行数据绑定的数组路径（如 data.items）；未绑定时列不可从数据源选取 */
 const rowsBinding = computed(() => {
   if (props.tableMode === 'headers') {
@@ -197,6 +179,16 @@ function submitDraft(value: Record<string, unknown>): void {
   emit('commit')
 }
 
+function columnWidthSuffix(column: TableColumn): string | undefined {
+  if (column.widthMode === 'percent') {
+    return trans('designer.fieldTable.widthUnit')
+  }
+  if (column.widthMode === 'fixed') {
+    return trans('elements.tableElement.distanceUnit')
+  }
+  return undefined
+}
+
 function removeColumnEntry(index: number): void {
   if (removeColumn(index) && expandedColumnIndex.value === index) {
     expandedColumnIndex.value = null
@@ -226,10 +218,7 @@ function applyColumnBinding(path: string): void {
   commit()
 }
 
-function summaryEntry(index: number): {
-  text?: string
-  type: 'none' | 'sum' | 'text'
-} {
+function summaryEntry(index: number): TableSummary['columns'][string] {
   const key = String(index)
   if (!summary.value.columns[key]) {
     summary.value.columns[key] = { text: '', type: 'none' }
@@ -366,7 +355,7 @@ function setSummaryText(index: number, text: string): void {
                 class="field-table__width-mode"
                 @popup-visible-change="onVisibleChange"
                 @update:model-value="
-                  function (value: unknown) {
+                  (value: unknown) => {
                     column.widthMode = String(value) as TableColumn['widthMode']
                     commit()
                   }
@@ -377,13 +366,7 @@ function setSummaryText(index: number, text: string): void {
                 theme="normal"
                 :min="0.2"
                 :step="0.1"
-                :suffix="
-                  column.widthMode === 'percent'
-                    ? trans('designer.fieldTable.widthUnit')
-                    : column.widthMode === 'fixed'
-                      ? trans('elements.tableElement.distanceUnit')
-                      : undefined
-                "
+                :suffix="columnWidthSuffix(column)"
                 @blur="commit"
               />
             </div>
@@ -410,7 +393,7 @@ function setSummaryText(index: number, text: string): void {
               :options="vAlignOptions"
               @popup-visible-change="onVisibleChange"
               @update:model-value="
-                function (value: unknown) {
+                (value: unknown) => {
                   column.vAlign = String(value) as TableColumn['vAlign']
                   commit()
                 }
@@ -426,7 +409,7 @@ function setSummaryText(index: number, text: string): void {
               :step="0.5"
               :suffix="trans('elements.tableElement.fontSizeUnit')"
               @update:model-value="
-                function (value: unknown) {
+                (value: unknown) => {
                   column.fontSize = Number(value)
                   commit()
                 }
@@ -437,7 +420,7 @@ function setSummaryText(index: number, text: string): void {
             <t-switch
               :model-value="column.bold === true"
               @update:model-value="
-                function (value: unknown) {
+                (value: unknown) => {
                   column.bold = value === true
                   commit()
                 }
@@ -448,7 +431,7 @@ function setSummaryText(index: number, text: string): void {
             <field-color
               :model-value="column.color ?? ''"
               @update:model-value="
-                function (value: unknown) {
+                (value: unknown) => {
                   column.color = String(value)
                   commit()
                 }
@@ -460,7 +443,7 @@ function setSummaryText(index: number, text: string): void {
               :model-value="column.background ?? ''"
               allow-none
               @update:model-value="
-                function (value: unknown) {
+                (value: unknown) => {
                   column.background = String(value)
                   commit()
                 }
@@ -471,7 +454,7 @@ function setSummaryText(index: number, text: string): void {
             <t-switch
               :model-value="column.wrap !== false"
               @update:model-value="
-                function (value: unknown) {
+                (value: unknown) => {
                   column.wrap = value === true
                   commit()
                 }
@@ -486,7 +469,7 @@ function setSummaryText(index: number, text: string): void {
                 :options="formatTypeOptions"
                 @popup-visible-change="onVisibleChange"
                 @update:model-value="
-                  function (value: unknown) {
+                  (value: unknown) => {
                     ensureColumnFormat(column).type = String(
                       value,
                     ) as NonNullable<TableColumn['format']>['type']
@@ -507,7 +490,7 @@ function setSummaryText(index: number, text: string): void {
                 :step="1"
                 :placeholder="trans('designer.fieldTable.formatDigitsTitle')"
                 @update:model-value="
-                  function (value: unknown) {
+                  (value: unknown) => {
                     ensureColumnFormat(column).digits = Number(value)
                   }
                 "
@@ -521,7 +504,7 @@ function setSummaryText(index: number, text: string): void {
                   trans('designer.fieldTable.formatPatternPlaceholder')
                 "
                 @update:model-value="
-                  function (value: unknown) {
+                  (value: unknown) => {
                     ensureColumnFormat(column).pattern = String(value)
                   }
                 "
@@ -534,7 +517,7 @@ function setSummaryText(index: number, text: string): void {
               :model-value="column.nullText ?? ''"
               :placeholder="trans('elements.tableElement.nullTextPlaceholder')"
               @update:model-value="
-                function (value: unknown) {
+                (value: unknown) => {
                   column.nullText = String(value)
                 }
               "
@@ -548,7 +531,7 @@ function setSummaryText(index: number, text: string): void {
             <t-switch
               :model-value="column.mergeSame === true"
               @update:model-value="
-                function (value: unknown) {
+                (value: unknown) => {
                   column.mergeSame = value === true
                   commit()
                 }
@@ -564,7 +547,7 @@ function setSummaryText(index: number, text: string): void {
               :step="1"
               :suffix="trans('elements.tableElement.distanceUnit')"
               @update:model-value="
-                function (value: unknown) {
+                (value: unknown) => {
                   column.minWidthMm = Number(value)
                 }
               "
@@ -580,7 +563,7 @@ function setSummaryText(index: number, text: string): void {
               :step="1"
               :suffix="trans('elements.tableElement.distanceUnit')"
               @update:model-value="
-                function (value: unknown) {
+                (value: unknown) => {
                   column.maxWidthMm = Number(value)
                 }
               "
@@ -603,158 +586,13 @@ function setSummaryText(index: number, text: string): void {
     </template>
 
     <!-- ============================== 默认数据 ============================== -->
-    <template v-else-if="tableMode === 'rows' || tableMode === 'headers'">
-      <hint-text
-        v-if="rowsBinding"
-        :text="trans('designer.fieldTable.boundRowsHint')"
-      />
-      <!-- 合并工具条：作用于设计时数据行 -->
-      <div class="field-table__merge-bar">
-        <t-button
-          variant="outline"
-          size="small"
-          :disabled="!canMergeRight"
-          @click="mergeRight"
-        >
-          <template #icon><icon name="merge" class="h-3.5 w-3.5" /></template>
-          {{ trans('designer.fieldTable.mergeRightTitle') }}
-        </t-button>
-        <t-button
-          variant="outline"
-          size="small"
-          :disabled="!canMergeDown"
-          @click="mergeDown"
-        >
-          <template #icon>
-            <icon name="merge" class="h-3.5 w-3.5 rotate-90" />
-          </template>
-          {{ trans('designer.fieldTable.mergeDownTitle') }}
-        </t-button>
-        <t-button
-          variant="outline"
-          size="small"
-          :disabled="!canCancelMerge"
-          @click="cancelMerge"
-        >
-          <template #icon><icon name="split" class="h-3.5 w-3.5" /></template>
-          {{ trans('designer.fieldTable.mergeCancelTitle') }}
-        </t-button>
-      </div>
-      <hint-text :text="trans('designer.fieldTable.mergeSelectCellHint')" />
-      <!-- 窄容器（属性面板）：逐行卡片，列标题作为输入标签 -->
-      <template v-if="layout === 'panel'">
-        <div
-          v-for="(row, rowIndex) in rows"
-          :key="rowIndex"
-          class="field-table__entry"
-        >
-          <div class="field-table__heading">
-            <span>{{ rowIndex + 1 }}</span>
-            <t-button
-              variant="text"
-              theme="danger"
-              shape="square"
-              :title="trans('designer.fieldTable.deleteRowTitle')"
-              :aria-label="trans('designer.fieldTable.deleteRowTitle')"
-              @click="removeRowEntry(rowIndex)"
-            >
-              <icon name="trash" class="h-3.5 w-3.5" />
-            </t-button>
-          </div>
-          <designer-field
-            v-for="(column, colIndex) in columns"
-            :key="colIndex"
-            :label="column.title"
-          >
-            <variable-text-field
-              v-model="row[colIndex]"
-              :title="mergedCellTitle(rowIndex, colIndex)"
-              @focus="selectCell(rowIndex, colIndex)"
-              @commit="commit"
-            />
-          </designer-field>
-        </div>
-      </template>
-      <!-- 宽容器（元素设置弹窗）：整表网格 + 点选合并（全部显式占位） -->
-      <div
-        v-else
-        class="field-table__sheet"
-        :style="{ gridTemplateColumns: sheetGridColumns }"
-      >
-        <span
-          class="field-table__sheet-index"
-          :style="{ gridColumn: 1, gridRow: 1 }"
-        >
-          {{ trans('designer.fieldTable.indexColumnTitle') }}
-        </span>
-        <span
-          v-for="(column, index) in columns"
-          :key="`head-${index}`"
-          class="field-table__sheet-title"
-          :style="{ gridColumn: index + 2, gridRow: 1 }"
-          :title="column.title"
-        >
-          {{ column.title }}
-        </span>
-        <span
-          class="field-table__sheet-index"
-          :style="{ gridColumn: columnCount + 2, gridRow: 1 }"
-        >
-          {{ trans('designer.fieldTable.rowActionsColumnTitle') }}
-        </span>
-        <template v-for="(row, rowIndex) in rows" :key="`row-${rowIndex}`">
-          <span
-            class="field-table__sheet-index"
-            :style="{ gridColumn: 1, gridRow: rowIndex + 2 }"
-          >
-            {{ rowIndex + 1 }}
-          </span>
-          <template
-            v-for="(column, colIndex) in columns"
-            :key="`cell-${rowIndex}-${colIndex}`"
-          >
-            <variable-text-field
-              v-if="!coveredCells.has(`${rowIndex}:${colIndex}`)"
-              v-model="row[colIndex]"
-              class="field-table__sheet-cell"
-              :class="{
-                'field-table__sheet-cell--active':
-                  selectedCell?.row === rowIndex &&
-                  selectedCell?.col === colIndex,
-                'field-table__sheet-cell--merged': Boolean(
-                  mergedCellTitle(rowIndex, colIndex),
-                ),
-              }"
-              :style="sheetCellStyle(rowIndex, colIndex)"
-              :title="mergedCellTitle(rowIndex, colIndex)"
-              @focus="selectCell(rowIndex, colIndex)"
-              @commit="commit"
-            />
-          </template>
-          <t-button
-            variant="text"
-            theme="danger"
-            shape="square"
-            size="small"
-            class="field-table__sheet-delete"
-            :style="{ gridColumn: columnCount + 2, gridRow: rowIndex + 2 }"
-            :title="trans('designer.fieldTable.deleteRowTitle')"
-            :aria-label="trans('designer.fieldTable.deleteRowTitle')"
-            @click="removeRowEntry(rowIndex)"
-          >
-            <icon name="trash" class="h-3.5 w-3.5" />
-          </t-button>
-        </template>
-      </div>
-      <t-button block variant="outline" @click="addNewRow">
-        <template #icon><icon name="plus" class="h-3.5 w-3.5" /></template>
-        {{ trans('designer.fieldTable.addRowButton') }}
-      </t-button>
-      <hint-text
-        v-if="columnCount === 0"
-        :text="trans('designer.fieldTable.noColumnsMessage')"
-      />
-    </template>
+    <field-table-rows
+      v-else-if="tableMode === 'rows' || tableMode === 'headers'"
+      :props-object="propsObject"
+      :rows-binding="rowsBinding"
+      @update:props-object="emit('update:propsObject', $event)"
+      @commit="emit('commit')"
+    />
 
     <!-- ============================== 汇总列配置 ============================== -->
     <div v-else class="field-table__summary">
@@ -779,7 +617,7 @@ function setSummaryText(index: number, text: string): void {
               :options="summaryTypeOptions"
               @popup-visible-change="onVisibleChange"
               @update:model-value="
-                function (value: unknown) {
+                (value: unknown) => {
                   setSummaryType(index, String(value))
                 }
               "
@@ -793,7 +631,7 @@ function setSummaryText(index: number, text: string): void {
             <variable-text-field
               :model-value="summary.columns[String(index)]?.text ?? ''"
               @update:model-value="
-                function (value: unknown) {
+                (value: unknown) => {
                   setSummaryText(index, String(value))
                 }
               "
@@ -801,6 +639,11 @@ function setSummaryText(index: number, text: string): void {
             />
           </designer-field>
         </div>
+        <field-table-cell-style
+          :model-value="summary.columns[String(index)]?.style"
+          @update:model-value="summaryEntry(index).style = $event"
+          @commit="commit"
+        />
       </div>
     </div>
 
@@ -926,53 +769,5 @@ function setSummaryText(index: number, text: string): void {
   .field-table__summary-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-.field-table__heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 4px;
-  color: var(--color-ink-dim);
-}
-.field-table__merge-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-/* 宽容器形态：整表网格（显式占位，支持合并跨行跨列） */
-.field-table__sheet {
-  display: grid;
-  align-items: center;
-  gap: 4px 6px;
-  width: 100%;
-}
-.field-table__sheet-title {
-  align-self: end;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--color-edge);
-  color: var(--color-ink-dim);
-  font-size: 11px;
-  line-height: 16px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.field-table__sheet-index {
-  color: var(--color-ink-dim);
-  font-size: 11px;
-  text-align: center;
-}
-.field-table__sheet-cell.field-table__sheet-cell--active
-  :deep(.variable-text__editor) {
-  border-color: var(--td-brand-color);
-}
-/* 合并锚点：浅色底标识合并区域，配合悬浮提示说明跨度 */
-.field-table__sheet-cell.field-table__sheet-cell--merged
-  :deep(.variable-text__editor) {
-  background-color: var(--td-brand-color-1);
-}
-.field-table__sheet-delete {
-  justify-self: center;
 }
 </style>

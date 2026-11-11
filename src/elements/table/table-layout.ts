@@ -21,6 +21,7 @@ import { resolveTableMerges, sliceTableMerges } from './table-merges'
 import {
   resolveHeaderHeightMm,
   resolveRowHeightMm,
+  resolveSummaryHeightMm,
   resolveTableBorderHeightMm,
 } from './table-style'
 
@@ -283,7 +284,7 @@ export function buildTableLayout(
   const colWidths = resolveColumnWidthsMm(props, options.elementWidthMm)
   const widthMm = colWidths.reduce((sum, width) => sum + width, 0)
   const headerHeightMm = showHeader ? resolveHeaderHeightMm(props) : 0
-  const summaryHeightMm = showSummary ? resolveRowHeightMm(props) : 0
+  const summaryHeightMm = showSummary ? resolveSummaryHeightMm(props) : 0
   const rowHeightMm = resolveRowHeightMm(props)
   const headerRows = props.headerRows?.length
     ? props.headerRows
@@ -384,7 +385,14 @@ export function buildTableLayout(
       }
       let override: TableCellOverride | undefined
       if (kind === 'summary') {
-        override = props.summary?.style
+        override = {
+          ...props.summary?.style,
+          ...Object.fromEntries(
+            Object.entries(
+              props.summary?.columns[String(col)]?.style ?? {},
+            ).filter(([, value]) => value !== undefined),
+          ),
+        }
       } else if (kind === 'body') {
         override = props.cellOverrides?.[mergeKey(sourceIndexes[row], col)]
       }
@@ -490,6 +498,30 @@ function resolveCellEdges(
   rowCount: number,
   colCount: number,
 ): TableEdgeSet {
+  const kind = rowKinds[row]
+  const region = kind === 'header' ? props.headerBorders : undefined
+  const regionBorders = kind === 'summary' ? props.summary.borders : region
+  if (regionBorders) {
+    const regionProps = { ...props, borders: regionBorders }
+    const firstInRegion = row === 0 || rowKinds[row - 1] !== kind
+    const lastInRegion =
+      rowEnd === rowCount - 1 || rowKinds[rowEnd + 1] !== kind
+    const outer = regionBorders.outer
+    return {
+      bottom: lastInRegion
+        ? edgeStyle(regionBorders.bottom ?? outer)
+        : hLine(regionProps),
+      left:
+        col === 0 ? edgeStyle(regionBorders.left ?? outer) : vLine(regionProps),
+      right:
+        colEnd === colCount - 1
+          ? edgeStyle(regionBorders.right ?? outer)
+          : vLine(regionProps),
+      top: firstInRegion
+        ? edgeStyle(regionBorders.top ?? outer)
+        : hLine(regionProps),
+    }
+  }
   const borders = props.borders
   const outer = borders?.outer
   const headerBottom = borders?.headerBottom
@@ -513,6 +545,21 @@ function resolveCellEdges(
   const left = col === 0 ? edgeStyle(borders.left ?? outer) : vLine(props)
   const right =
     colEnd === colCount - 1 ? edgeStyle(borders.right ?? outer) : vLine(props)
+  const previousKind = rowKinds[row - 1]
+  let previousBorders
+  if (previousKind === 'header') {
+    previousBorders = props.headerBorders
+  } else if (previousKind === 'summary') {
+    previousBorders = props.summary.borders
+  }
+  const nextBorders =
+    rowKinds[rowEnd + 1] === 'summary' ? props.summary.borders : undefined
+  if (previousBorders) {
+    top = edgeStyle(previousBorders.bottom ?? previousBorders.outer)
+  }
+  if (nextBorders) {
+    bottom = edgeStyle(nextBorders.top ?? nextBorders.outer)
+  }
   return { bottom, left, right, top }
 }
 

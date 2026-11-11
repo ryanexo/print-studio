@@ -8,7 +8,7 @@ import { ptToMm, PX_PER_MM } from '@/core/units'
 import type { TableProps } from '../table/table-style'
 
 import { tableElement } from '../definitions/table-element'
-import { splitTableChunks } from '../table/table-layout'
+import { buildTableLayout, splitTableChunks } from '../table/table-layout'
 import { renderTableHtml } from '../table/table-render'
 import {
   resolveRowHeightMm,
@@ -237,5 +237,48 @@ describe('table column wrap switch', () => {
       .map(([cell]) => cell)
       .filter((cell) => cell.text.startsWith('Long text'))
     expect(cells.map((cell) => cell.singleLine)).toEqual([true, false])
+  })
+})
+
+describe('table region styles', () => {
+  it('preserves independent region borders and per summary cell styles through normalization', () => {
+    const border = { color: '#1256ab', style: 'dashed' as const, width: 0.7 }
+    const raw = createProps()
+    raw.headerBorders = { inner: border, mode: 'all', outer: border }
+    raw.summary = {
+      ...raw.summary,
+      borders: { inner: border, mode: 'all', outer: border },
+      columns: {
+        '0': {
+          style: { color: '#00ff00', fontSize: 22 },
+          text: 'Total',
+          type: 'text',
+        },
+      },
+      enabled: true,
+      style: { align: 'right', color: '#ff0000', fontSize: 18, paddingMm: 4 },
+    }
+    const props = tableElement.normalizeProps?.(
+      raw as unknown as Record<string, unknown>,
+    ) as unknown as TableProps
+    const options = { elementHeightMm: 100, elementWidthMm: 120 }
+    const layout = buildTableLayout(props, options)
+    const summary = layout.rows.find((row) => row.kind === 'summary')
+    if (!summary) {
+      throw new Error('Missing summary row')
+    }
+    expect(layout.rows[0].cells[0].edges.top).toEqual(border)
+    expect(summary.cells[0].edges.bottom).toEqual(border)
+    expect(summary.heightMm).toBeGreaterThan(resolveRowHeightMm(props))
+    const html = renderTableHtml(props, options)
+    expect(html).toContain('#00ff00')
+    expect(html).toContain('text-align: right')
+    const text = vi.fn()
+    tableElement.toPdf({
+      draw: { line: vi.fn(), rect: vi.fn(), text },
+      node: { height: 100, width: 120, x: 0, y: 0 },
+      props,
+    } as unknown as PdfElementContext)
+    expect(JSON.stringify(text.mock.calls)).toContain('#00ff00')
   })
 })

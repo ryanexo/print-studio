@@ -28,6 +28,7 @@ import DialogTabs from '../ui/dialog-tabs.vue'
 import FormBlock from '../ui/form-block.vue'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
+import ElementSettingsWorkspace from './element-settings-workspace.vue'
 
 /** 基础 tab 的内部取值：区别于区块 tab 标题，避免同名冲突 */
 const BASIC_TAB_VALUE = '__basic__'
@@ -149,8 +150,8 @@ watch(node, (value) => {
     :key="store.ui.restoreRevision"
     :visible="store.ui.activeDialog.name === 'element' && !!node"
     :title="node?.name ?? trans('designer.elementDialog.defaultTitle')"
-    :width="720"
-    :height="640"
+    :width="definition?.settingsDialog?.layout === 'workspace' ? '94vw' : 720"
+    :height="definition?.settingsDialog?.layout === 'workspace' ? '92%' : 640"
     :body-padding="false"
     :cancel-btn="null"
     :confirm-btn="trans('designer.elementDialog.closeButton')"
@@ -172,7 +173,32 @@ watch(node, (value) => {
 
     <!-- 内容区：与侧栏同一套 Schema 驱动字段，修改即时写回文档 -->
     <div v-if="node" class="flex min-h-0 flex-1 flex-col">
-      <dialog-tabs v-model="activeTab" class="min-h-0 flex-1">
+      <element-settings-workspace
+        v-if="definition?.settingsDialog?.layout === 'workspace'"
+        v-model="activeTab"
+        :node="node"
+        :sections="sections"
+      >
+        <div class="h-full overflow-y-auto">
+          <form-block :title="trans('designer.elementDialog.nameSection')">
+            <designer-form v-model="nameValues" :schema="nameSchema" />
+          </form-block>
+          <form-block :title="trans('designer.elementDialog.transformSection')">
+            <inspector-field-panel
+              v-for="field in transformFields"
+              :key="field.key"
+              :field="field"
+              :node="node"
+              @commit="store.history.commit()"
+            />
+            <hint-text
+              class="mt-1"
+              :text="trans('designer.elementDialog.dimensionsHint')"
+            />
+          </form-block>
+        </div>
+      </element-settings-workspace>
+      <dialog-tabs v-else v-model="activeTab" class="min-h-0 flex-1">
         <t-tab-panel
           :value="BASIC_TAB_VALUE"
           :label="trans('designer.elementDialog.basicTab')"

@@ -19,6 +19,7 @@ export const CONTINUATION_PRESENTATION_KEYS: ReadonlySet<string> = new Set([
   'headerAlign',
   'headerBackground',
   'headerBold',
+  'headerBorders',
   'headerColor',
   'headerFontFamily',
   'headerFontSize',
@@ -37,12 +38,19 @@ export const CONTINUATION_PRESENTATION_KEYS: ReadonlySet<string> = new Set([
   'pagination.rowsPerPage',
   'stripe',
   'stripeColor',
+  'summary.borders',
   'summary.enabled',
   'summary.position',
   'summary.scope',
+  'summary.style.align',
   'summary.style.background',
   'summary.style.bold',
   'summary.style.color',
+  'summary.style.fontFamily',
+  'summary.style.fontSize',
+  'summary.style.paddingMm',
+  'summary.style.vAlign',
+  'summary.style.wrap',
 ])
 
 export function updateTableContinuationPresentation(

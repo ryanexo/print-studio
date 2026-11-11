@@ -7,7 +7,6 @@ import type { TableProps } from '@/elements/table/table-style'
 import { buildSampleInput } from '@/core/data-source'
 import { expandDocument } from '@/core/document-expand'
 import { deserializeDocument } from '@/core/document-model'
-import { elementRegistry } from '@/core/element-registry'
 import { createBuiltinTemplateProvider } from '@/designer/template-library/builtin-templates'
 import { registerBuiltinElements } from '@/elements'
 import { resolveTableMerges } from '@/elements/table/table-merges'
@@ -29,8 +28,8 @@ function formatAmount(value: number): string {
   })
 }
 
-function loadDocument(entryId: string): PrintDocument {
-  const provider = createBuiltinTemplateProvider(elementRegistry)
+async function loadDocument(entryId: string): Promise<PrintDocument> {
+  const provider = createBuiltinTemplateProvider()
   const listed = provider.list()
   const entries = Array.isArray(listed) ? listed : []
   const entry = entries.find((item) => {
@@ -39,11 +38,7 @@ function loadDocument(entryId: string): PrintDocument {
   if (!entry) {
     throw new Error(`Missing builtin template entry: ${entryId}`)
   }
-  const loaded = entry.load()
-  if (loaded instanceof Promise) {
-    throw new Error('Builtin template entries load synchronously')
-  }
-  return loaded
+  return entry.load()
 }
 
 function deserialize(raw: PrintDocument): PrintDocument {
@@ -129,14 +124,21 @@ function contiguousCategoryGroups(
 }
 
 describe('builtin document templates', () => {
+  it('returns independent copies of JSON documents on each load', async () => {
+    const first = await loadDocument('builtin.invoice')
+    const second = await loadDocument('builtin.invoice')
+    first.pages[0].elements[0].name = 'modified'
+    expect(second.pages[0].elements[0].name).not.toBe('modified')
+  })
+
   it.each([
     ['builtin.purchaseOrder'],
     ['builtin.costSheet'],
     ['builtin.invoice'],
   ])(
     'round-trips %s through deserialization and expands sample data without warnings',
-    (entryId) => {
-      const raw = loadDocument(entryId)
+    async (entryId) => {
+      const raw = await loadDocument(entryId)
       const { document, skippedTypes } = deserializeDocument(
         JSON.parse(JSON.stringify(raw)),
       )
@@ -151,8 +153,8 @@ describe('builtin document templates', () => {
     },
   )
 
-  it('auto-fits purchase order rows per page and repeats page template content', () => {
-    const document = deserialize(loadDocument('builtin.purchaseOrder'))
+  it('auto-fits purchase order rows per page and repeats page template content', async () => {
+    const document = deserialize(await loadDocument('builtin.purchaseOrder'))
     const input = buildSampleInput(document) as {
       items: Array<{ amount: number; category: string; quantity: number }>
       order: { orderNo: string }
@@ -225,8 +227,8 @@ describe('builtin document templates', () => {
     expect(barcode?.props.value).toBe(input.order.orderNo)
   })
 
-  it('lays out delivery batches via the repeat group on a dedicated page', () => {
-    const document = deserialize(loadDocument('builtin.purchaseOrder'))
+  it('lays out delivery batches via the repeat group on a dedicated page', async () => {
+    const document = deserialize(await loadDocument('builtin.purchaseOrder'))
     const input = buildSampleInput(document) as {
       batches: Array<{
         batchNo: string
@@ -279,8 +281,8 @@ describe('builtin document templates', () => {
     )
   })
 
-  it('flows the cost sheet across pages and follows the summary block after the last chunk', () => {
-    const document = deserialize(loadDocument('builtin.costSheet'))
+  it('flows the cost sheet across pages and follows the summary block after the last chunk', async () => {
+    const document = deserialize(await loadDocument('builtin.costSheet'))
     const input = buildSampleInput(document) as {
       costItems: Array<{ amount: number; category: string }>
     }
@@ -350,8 +352,8 @@ describe('builtin document templates', () => {
     }
   })
 
-  it('renders the invoice ticket at 210x140 and generates full-grid A4 sales list pages', () => {
-    const document = deserialize(loadDocument('builtin.invoice'))
+  it('renders the invoice ticket at 210x140 and generates full-grid A4 sales list pages', async () => {
+    const document = deserialize(await loadDocument('builtin.invoice'))
     const input = buildSampleInput(document) as {
       invoice: {
         items: Array<{ amount: number; name: string; taxAmount: number }>
@@ -414,10 +416,10 @@ describe('builtin document templates', () => {
       expect(listTable.props.headerVisible).toBe(true)
     }
 
-    // 合计带贴合首页明细表实际底部（跟随区块）
+    // 合计带与明细表共享一条边线（跟随区块）
     const homeTableBottom = homeTable.y + homeTable.height
     const totalFrame = findNamed(pages[0], tl('invoiceTotalFrameName'))
-    expect(totalFrame.y).toBeCloseTo(homeTableBottom, 1)
+    expect(totalFrame.y).toBeCloseTo(homeTableBottom - 0.3, 1)
 
     // 价税合计带右分隔线与明细表「金额」列右边界精确对齐
     const columns = homeTable.props.columns as Array<{ width: number }>
@@ -434,8 +436,8 @@ describe('builtin document templates', () => {
     expect(rightEdge).toBeCloseTo(amountEdge, 1)
   })
 
-  it('keeps the whole invoice on one page when details fit the threshold', () => {
-    const document = deserialize(loadDocument('builtin.invoice'))
+  it('keeps the whole invoice on one page when details fit the threshold', async () => {
+    const document = deserialize(await loadDocument('builtin.invoice'))
     const input = buildSampleInput(document) as {
       invoice: { items: unknown[] }
     }
@@ -448,12 +450,12 @@ describe('builtin document templates', () => {
 })
 
 describe('builtin template edge alignment', () => {
-  function expectFlush(first: ElementNode, second: ElementNode): void {
-    expect(first.y + first.height).toBeCloseTo(second.y, 5)
+  function expectSharedBorder(first: ElementNode, second: ElementNode): void {
+    expect(first.y + first.height - second.y).toBeCloseTo(0.3, 5)
   }
 
-  it('keeps invoice ticket bands flush with shared edges and dividers spanning their bands', () => {
-    const document = loadDocument('builtin.invoice')
+  it('keeps invoice ticket bands flush with shared edges and dividers spanning their bands', async () => {
+    const document = await loadDocument('builtin.invoice')
     const page = document.pages[0]
     const byName = (name: string): ElementNode => {
       return findNamed(page, tl(name))
@@ -461,7 +463,6 @@ describe('builtin template edge alignment', () => {
 
     // 通栏元素共享左右边缘
     const fullNames = [
-      'invoiceTitleName',
       'invoiceBuyerFrameName',
       'invoiceItemsTableName',
       'invoiceTotalFrameName',
@@ -474,14 +475,14 @@ describe('builtin template edge alignment', () => {
       expect(element.width).toBe(CONTENT_RIGHT_MM - CONTENT_X_MM)
     }
 
-    // 带与带齐平堆叠：购买方带 → 明细表 → 价税合计带 → 销售方带
+    // 相邻边框重叠一个线宽，避免双倍粗线
     const buyer = byName('invoiceBuyerFrameName')
     const table = byName('invoiceItemsTableName')
     const totalFrame = byName('invoiceTotalFrameName')
     const seller = byName('invoiceSellerFrameName')
-    expectFlush(buyer, table)
-    expectFlush(table, totalFrame)
-    expectFlush(totalFrame, seller)
+    expectSharedBorder(buyer, table)
+    expectSharedBorder(table, totalFrame)
+    expectSharedBorder(totalFrame, seller)
 
     // 分隔线端点精确落在所在带上下边缘，且两带分隔线竖向对齐（同一 x）
     const buyerDivider = byName('invoiceBuyerDividerName')
@@ -511,12 +512,23 @@ describe('builtin template edge alignment', () => {
       )
     }
 
-    // 码号行与开票日期行同排同高，日期行右缘对齐内容区右缘
-    const codeRow = byName('invoiceCodeName')
-    const dateRow = byName('invoiceIssueDateName')
-    expect(codeRow.y).toBe(dateRow.y)
-    expect(codeRow.height).toBe(dateRow.height)
-    expect(dateRow.x + dateRow.width).toBeCloseTo(CONTENT_RIGHT_MM, 5)
+    // 票据代码、号码、日期和校验码在右侧纵向排列
+    const headerNames = [
+      tl('invoiceCodeName'),
+      '发票号码栏',
+      tl('invoiceIssueDateName'),
+      '校验码栏',
+    ]
+    const header = headerNames.map((name) => findNamed(page, name))
+    for (const [index, element] of header.entries()) {
+      expect(element.x + element.width).toBe(CONTENT_RIGHT_MM)
+      if (index > 0) {
+        expect(element.y).toBe(header[index - 1].y + header[index - 1].height)
+      }
+    }
+    for (const name of ['购买方标签', '密码区标签', '销售方标签', '备注标签']) {
+      expect(findNamed(page, name).props.color).toBe('#a3785c')
+    }
 
     // 签章行在销售方带下方以统一间距排布，且不越过票面底边
     const signature = byName('invoiceSignatureName')
@@ -524,8 +536,8 @@ describe('builtin template edge alignment', () => {
     expect(signature.y + signature.height).toBeLessThanOrEqual(140)
   })
 
-  it('keeps purchase order header rows, barcode, and batch page blocks edge aligned', () => {
-    const document = loadDocument('builtin.purchaseOrder')
+  it('keeps purchase order header rows, barcode, and batch page blocks edge aligned', async () => {
+    const document = await loadDocument('builtin.purchaseOrder')
     const page = document.pages[0]
     const supplier = findNamed(page, tl('purchaseOrderSupplierInfoName'))
     const orderInfo = findNamed(page, tl('purchaseOrderOrderInfoName'))
@@ -615,8 +627,8 @@ describe('builtin template edge alignment', () => {
     ).toBeGreaterThan(0)
   })
 
-  it('keeps cost sheet info rows and the summary stack on a uniform rhythm', () => {
-    const document = loadDocument('builtin.costSheet')
+  it('keeps cost sheet info rows and the summary stack on a uniform rhythm', async () => {
+    const document = await loadDocument('builtin.costSheet')
     const page = document.pages[0]
 
     // 信息两行：同行同高，左块左缘对齐内容区，右块右缘对齐内容区
