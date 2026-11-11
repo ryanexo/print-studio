@@ -788,7 +788,7 @@
           "y": 4.1
         },
         {
-          "height": 7.1,
+          "height": 3.5,
           "id": "el-01a1c8de-096a-7240-bd61-4300404abb5e",
           "locked": false,
           "name": "开票日期栏",
@@ -3185,7 +3185,7 @@
                 "enabled": false,
                 "message": "（详见销货清单）",
                 "messageAlign": "",
-                "messageVAlign": "",
+                "messageVAlign": "top",
                 "scope": "all",
                 "templateId": "",
                 "threshold": 8

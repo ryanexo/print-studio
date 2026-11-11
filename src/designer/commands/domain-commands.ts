@@ -86,6 +86,7 @@ export function installDomainCommands(
     createDomainCommand('page.create', pageTitle, (store) => store.page.add),
     createDomainCommand('page.update', pageTitle, (store) => store.page.update),
     createDomainCommand('page.activate', pageTitle, (store) => (id: string) => {
+      store.navigation.reset()
       store.template.exitEdit()
       store.page.setActive(id)
     }),
@@ -99,11 +100,7 @@ export function installDomainCommands(
     createDomainCommand(
       'continuation.editLayout',
       templateTitle,
-      (store) => (id: string) => {
-        store.ui.closeDialog()
-        store.selection.clear()
-        store.template.enterEdit(id)
-      },
+      (store) => store.navigation.enterTemplate,
     ),
     createDomainCommand(
       'template.create',
@@ -144,13 +141,13 @@ export function installDomainCommands(
     createDomainCommand(
       'template.enterEdit',
       () => trans('designer.pagesPanel.editTemplateTitle'),
-      (store) => store.template.enterEdit,
+      (store) => store.navigation.enterTemplate,
       { icon: 'rename' },
     ),
     createDomainCommand(
       'template.exitEdit',
       templateTitle,
-      (store) => store.template.exitEdit,
+      (store) => store.navigation.returnFromTemplate,
     ),
     createDomainCommand(
       'template.detach',

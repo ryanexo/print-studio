@@ -20,6 +20,7 @@ import ToolBar from './bars/tool-bar.vue'
 import ApplyTemplateDialog from './dialogs/apply-template-dialog.vue'
 import CanvasColorDialog from './dialogs/canvas-color-dialog.vue'
 import DataSourceDialog from './dialogs/data-source-dialog.vue'
+import DialogSessionHost from './dialogs/dialog-session-host.vue'
 import ElementDialog from './dialogs/element-dialog.vue'
 import FollowDialog from './dialogs/follow-dialog.vue'
 import FollowManagerDialog from './dialogs/follow-manager-dialog.vue'
@@ -180,7 +181,9 @@ onMounted(() => {
     <follow-dialog />
     <follow-manager-dialog />
     <repeat-manager-dialog />
-    <element-dialog />
+    <dialog-session-host v-slot="{ session }" name="element">
+      <element-dialog :session="session" />
+    </dialog-session-host>
     <guide-dialog />
     <canvas-color-dialog />
     <template-library-dialog />

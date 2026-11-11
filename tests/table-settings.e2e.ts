@@ -76,3 +76,72 @@ test('edits table settings with navigation, search, live feedback and undo', asy
   ).toBe(true)
   expect(errors).toEqual([])
 })
+
+test('returns from continuation layout to the original settings workspace', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  const events: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => events.push(message.text()))
+  await page.goto('/')
+  const target =
+    page.frames().find((frame) => frame.url().includes('designer')) ?? page
+  await target.waitForFunction(() =>
+    Boolean((window as unknown as { __designer?: unknown }).__designer),
+  )
+  await target.evaluate(() => {
+    const ctx = (
+      window as unknown as {
+        __designer: import('../src/designer/context/editor-context').EditorContext
+      }
+    ).__designer
+    ctx.events.on('*', console.log)
+    const store = ctx.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.element.updateProps(node.id, {
+      overflow: { ...(node.props.overflow as object), enabled: true },
+    })
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+  const workspace = target.locator('.settings-workspace:visible')
+  await workspace.getByRole('button', { name: '打印与分页' }).click()
+  const editor = workspace.locator('.settings-workspace__scroll')
+  await editor.evaluate((element) => {
+    element.scrollTop = 80
+  })
+  const scrollTop = await editor.evaluate((element) => element.scrollTop)
+  await workspace.getByRole('button', { exact: true, name: '编辑' }).click()
+  await expect(workspace).toHaveCount(0)
+  const banner = target.locator('[data-tutorial-control="template-done"]')
+  await expect(banner).toBeVisible()
+  await target.evaluate(() => {
+    const ctx = (
+      window as unknown as {
+        __designer: import('../src/designer/context/editor-context').EditorContext
+      }
+    ).__designer
+    ctx.store().element.add('text')
+  })
+  await banner.click()
+  await expect(workspace).toBeVisible()
+  await expect(workspace.locator('[aria-current="page"]')).toContainText(
+    '打印与分页',
+  )
+  expect(await editor.evaluate((element) => element.scrollTop)).toBe(scrollTop)
+  await workspace.getByRole('button', { exact: true, name: '编辑' }).click()
+  await expect(workspace).toHaveCount(0)
+  await banner.click()
+  await expect(workspace).toBeVisible()
+  expect(
+    events.some((event) => event.startsWith('action:navigation.enterTemplate')),
+  ).toBe(true)
+  expect(
+    events.some((event) => event.startsWith('action:ui.resumeDialog')),
+  ).toBe(true)
+  expect(errors).toEqual([])
+})

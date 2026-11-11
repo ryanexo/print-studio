@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { shallowMount } from '@vue/test-utils'
+import { mount, shallowMount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { nextTick } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 
 import type { InspectorSection } from '@/core/types'
 
@@ -10,12 +10,17 @@ import { createElement } from '@/core/document-model'
 import { getPanelInspectorSections } from '@/core/inspector'
 import { elementRegistry, registerBuiltinElements } from '@/elements'
 
+import type { DialogSession } from '../stores/types'
+
+import { installDomainCommands } from '../commands/domain-commands'
+import DialogSessionHost from '../components/dialogs/dialog-session-host.vue'
 import ElementDialog from '../components/dialogs/element-dialog.vue'
 import ElementSettingsWorkspace from '../components/dialogs/element-settings-workspace.vue'
 import DesignerField from '../components/forms/designer-field.vue'
 import ControlPanel from '../components/panels/control-panel.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
 import FormBlock from '../components/ui/form-block.vue'
+import { getEditorContext } from '../context/editor-context'
 import { useEditorStore } from '../stores/editor-store'
 
 let pinia: ReturnType<typeof createPinia>
@@ -118,6 +123,118 @@ describe('inspector presentation', () => {
       dialog.unmount()
     },
   )
+
+  it('preserves independent dialog workspaces through nested template navigation and undo', async () => {
+    const ctx = getEditorContext()
+    const store = ctx.store()
+    const dispose = installDomainCommands(ctx)
+    const source = store.element.add('table')
+    if (!source) {
+      throw new Error('Missing table')
+    }
+    store.element.updateProps(source.id, {
+      overflow: { ...(source.props.overflow as object), enabled: true },
+    })
+    const settings = source.props.overflow as { templateId: string }
+    const target = store.template.get(settings.templateId)
+    if (!target) {
+      throw new Error('Missing continuation template')
+    }
+    const nested = store.template.create()
+    store.selection.set([source.id])
+    store.ui.openDialog('element')
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          return () =>
+            h(
+              DialogSessionHost,
+              { name: 'element' },
+              {
+                default: ({ session }: { session: DialogSession }) =>
+                  h(ElementDialog, { session }),
+              },
+            )
+        },
+      }),
+      {
+        global: {
+          stubs: {
+            BaseDialog: { template: '<div><slot /></div>' },
+            DesignerForm: true,
+            InspectorFieldPanel: true,
+            TButton: true,
+            TInput: true,
+            TSelect: true,
+          },
+        },
+      },
+    )
+    try {
+      const workspace = wrapper.getComponent(ElementSettingsWorkspace)
+      const group = workspace.findAll('[data-settings-group]').at(-1)
+      if (!group) {
+        throw new Error('Missing settings group')
+      }
+      await group.trigger('click')
+      const tab = workspace.props('modelValue')
+      const search = workspace.findComponent({ name: 'TInput' })
+      search.vm.$emit('update:modelValue', 'header')
+      await nextTick()
+      const scroll = workspace.get('.settings-workspace__scroll').element
+      scroll.scrollTop = 120
+      await ctx.commands.execute('continuation.editLayout', target.id)
+      await nextTick()
+      expect(wrapper.findAllComponents(ElementSettingsWorkspace)).toHaveLength(
+        1,
+      )
+      expect(workspace.props('node').id).toBe(source.id)
+      const child = store.scope.active.elements[0]
+      if (!child) {
+        throw new Error('Missing continuation element')
+      }
+      store.selection.set([child.id])
+      store.ui.openDialog('element')
+      await nextTick()
+      expect(wrapper.findAllComponents(ElementSettingsWorkspace)).toHaveLength(
+        2,
+      )
+      await ctx.commands.execute('continuation.editLayout', nested.id)
+      store.element.add('text')
+      store.history.undo()
+      expect(store.template.editingId).toBe(nested.id)
+      await ctx.commands.execute('template.exitEdit')
+      await nextTick()
+      expect(store.template.editingId).toBe(target.id)
+      expect(store.selection.ids).toEqual([child.id])
+      await ctx.commands.execute('template.exitEdit')
+      await nextTick()
+      expect(wrapper.findAllComponents(ElementSettingsWorkspace)).toHaveLength(
+        1,
+      )
+      expect(
+        wrapper.getComponent(ElementSettingsWorkspace).element ===
+          workspace.element,
+      ).toBe(true)
+      expect(workspace.props('modelValue')).toBe(tab)
+      expect(search.attributes('modelvalue')).toBe('header')
+      expect(scroll.scrollTop).toBe(120)
+      expect(store.selection.ids).toEqual([source.id])
+      store.ui.closeDialog()
+      await nextTick()
+      expect(wrapper.findAllComponents(ElementSettingsWorkspace)).toHaveLength(
+        0,
+      )
+      store.ui.openDialog('element')
+      await nextTick()
+      expect(
+        wrapper.getComponent(ElementSettingsWorkspace).props('modelValue'),
+      ).toBe('__basic__')
+    } finally {
+      wrapper.unmount()
+      dispose()
+    }
+  })
 
   it('shows inherited continuation settings and updates dependent fields', async () => {
     const store = useEditorStore()

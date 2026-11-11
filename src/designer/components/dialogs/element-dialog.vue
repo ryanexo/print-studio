@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 import type { ElementNode, InspectorSection } from '@/core/types'
+import type { DialogSession } from '@/designer/stores/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import {
@@ -33,15 +34,25 @@ import ElementSettingsWorkspace from './element-settings-workspace.vue'
 /** 基础 tab 的内部取值：区别于区块 tab 标题，避免同名冲突 */
 const BASIC_TAB_VALUE = '__basic__'
 
+const props = defineProps<{ session?: DialogSession }>()
 const ctx = useEditorContext()
 const store = ctx.store()
 
+const isActive = computed(() => {
+  return (
+    store.ui.activeDialog.name === 'element' &&
+    (!props.session || props.session.id === store.ui.dialogSessionId)
+  )
+})
+
 const node = computed<ElementNode | null>(() => {
-  if (store.ui.activeDialog.name !== 'element') {
+  if (!props.session && !isActive.value) {
     return null
   }
 
-  const selected = store.selection.primary
+  const selected = props.session?.elementId
+    ? store.element.get(props.session.elementId)
+    : store.selection.primary
 
   return selected
     ? resolvePageExtensionNode(store.document.data, selected, ctx.elements)
@@ -124,7 +135,9 @@ function closeDialog(): void {
 provideInspectorLayout('wide')
 
 useRestoredUiState('tab', (tab) => {
-  activeTab.value = tab ?? BASIC_TAB_VALUE
+  if (isActive.value && tab !== undefined) {
+    activeTab.value = tab
+  }
 })
 
 watch(
@@ -138,21 +151,26 @@ watch(
 )
 
 // 选中元素被删除 / 取消选择时自动关闭，避免悬空编辑
-watch(node, (value) => {
-  if (!value && store.ui.activeDialog.name === 'element') {
-    store.ui.closeDialog()
-  }
-})
+watch(
+  [node, isActive, () => store.selection.ids],
+  ([value, active]) => {
+    if (active && (!value || !store.selection.has(value.id))) {
+      store.ui.closeDialog()
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <base-dialog
     :key="store.ui.restoreRevision"
-    :visible="store.ui.activeDialog.name === 'element' && !!node"
+    :visible="isActive && !!node"
     :title="node?.name ?? trans('designer.elementDialog.defaultTitle')"
     :width="definition?.settingsDialog?.layout === 'workspace' ? '94vw' : 720"
     :height="definition?.settingsDialog?.layout === 'workspace' ? '92%' : 640"
     :body-padding="false"
+    :destroy-on-close="!session"
     :cancel-btn="null"
     :confirm-btn="trans('designer.elementDialog.closeButton')"
     @close="closeDialog"
@@ -172,9 +190,9 @@ watch(node, (value) => {
     </template>
 
     <!-- 内容区：与侧栏同一套 Schema 驱动字段，修改即时写回文档 -->
-    <div v-if="node" class="flex min-h-0 flex-1 flex-col">
+    <div v-show="node" class="flex min-h-0 flex-1 flex-col">
       <element-settings-workspace
-        v-if="definition?.settingsDialog?.layout === 'workspace'"
+        v-if="node && definition?.settingsDialog?.layout === 'workspace'"
         v-model="activeTab"
         :node="node"
         :sections="sections"
@@ -198,7 +216,11 @@ watch(node, (value) => {
           </form-block>
         </div>
       </element-settings-workspace>
-      <dialog-tabs v-else v-model="activeTab" class="min-h-0 flex-1">
+      <dialog-tabs
+        v-if="node && definition?.settingsDialog?.layout !== 'workspace'"
+        v-model="activeTab"
+        class="min-h-0 flex-1"
+      >
         <t-tab-panel
           :value="BASIC_TAB_VALUE"
           :label="trans('designer.elementDialog.basicTab')"
