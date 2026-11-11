@@ -184,6 +184,34 @@ export interface TutorialPerformOptions {
   replay?: boolean
 }
 
+async function fillTutorialInputs(
+  ctx: EditorContext,
+  root: HTMLElement,
+  operation: TutorialOperation,
+  signal: AbortSignal,
+  attempts: number,
+): Promise<void> {
+  for (const input of operation.inputs ?? []) {
+    const target = await findTarget(
+      ctx,
+      root,
+      { ...operation, target: input.target },
+      signal,
+      attempts,
+    )
+    if (!target || signal.aborted) {
+      return
+    }
+
+    if (input.value === undefined) {
+      clickTutorialControl(target)
+      await nextTick()
+    } else {
+      await fillTutorialInput(target, input.value)
+    }
+  }
+}
+
 function elementExists(ctx: EditorContext, id: string): boolean {
   return ctx.store().element.find(id) !== null
 }
@@ -237,7 +265,11 @@ export async function performTutorialOperation(
   }
 
   if (operation.action === 'input') {
-    await fillTutorialInput(element, operation.value)
+    if (operation.inputs) {
+      await fillTutorialInputs(ctx, root, operation, signal, replay ? 20 : 60)
+    } else {
+      await fillTutorialInput(element, operation.value)
+    }
   } else if (operation.action === 'contextmenu') {
     const bounds = element.getBoundingClientRect()
     element.dispatchEvent(

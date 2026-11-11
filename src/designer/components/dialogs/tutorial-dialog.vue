@@ -7,10 +7,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { BaseDialog } from '@/components/base-dialog'
 import { MENU_KEEP_OPEN_CLASS } from '@/designer/commands/menu-interaction'
 import { useEditorContext } from '@/designer/context/editor-context'
-import {
-  builtinTutorials,
-  tutorialCourseLabel,
-} from '@/designer/tutorials/builtins'
+import { tutorialCourseLabel } from '@/designer/tutorials/builtins'
 import { useTutorialPlayback } from '@/designer/tutorials/use-tutorial-playback'
 import { trans } from '@/locales/runtime'
 
@@ -116,37 +113,15 @@ watch(
     <base-dialog
       :visible="tutorial.phase === 'list'"
       :title="trans('designer.tutorial.menuItem')"
-      :width="660"
-      :footer="false"
+      :width="520"
+      :confirm-btn="trans('designer.tutorial.start')"
+      @confirm="dispatch('tutorial.start', 'delivery')"
+      @cancel="tutorial.close()"
       @close="tutorial.close()"
     >
       <p class="tutorial-guide__intro">
         {{ trans('designer.tutorial.intro') }}
       </p>
-      <div class="tutorial-guide__list">
-        <button
-          v-for="course in builtinTutorials"
-          :key="course.id"
-          class="tutorial-guide__course"
-          @click="dispatch('tutorial.start', course.id)"
-        >
-          <strong>
-            {{ tutorialCourseLabel(course.id, 'title') }}
-          </strong>
-          <span>
-            {{ tutorialCourseLabel(course.id, 'description') }}
-          </span>
-          <small>
-            {{
-              trans('designer.tutorial.courseMeta', {
-                width: course.width,
-                height: course.height,
-                count: trans('designer.tutorialPlayback.detailedSteps'),
-              })
-            }}
-          </small>
-        </button>
-      </div>
     </base-dialog>
     <t-popup
       v-if="
@@ -375,26 +350,6 @@ watch(
   margin-bottom: 16px;
   color: var(--color-ink-dim);
   line-height: 1.8;
-}
-.tutorial-guide__list {
-  display: grid;
-  gap: 12px;
-}
-.tutorial-guide__course {
-  display: grid;
-  gap: 8px;
-  padding: 16px;
-  border: 1px solid var(--color-edge);
-  border-radius: 6px;
-  text-align: left;
-}
-.tutorial-guide__course:hover {
-  border-color: var(--color-accent);
-  background: var(--color-panel-2);
-}
-.tutorial-guide__course span,
-.tutorial-guide__course small {
-  color: var(--color-ink-dim);
 }
 .tutorial-guide__content {
   width: 440px;

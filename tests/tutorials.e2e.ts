@@ -32,7 +32,9 @@ test('locks highlighted controls and restores the previous step for replay', asy
     return ctx
       .store()
       .tutorial.operations.findIndex((operation) =>
-        operation.target.selector.includes('data-sform-field="marginBottom"'),
+        operation.inputs?.some((input) =>
+          input.target.selector.includes('data-sform-field="marginBottom"'),
+        ),
       )
   })
   const transport = page.locator('.tutorial-guide__transport')
@@ -50,7 +52,7 @@ test('locks highlighted controls and restores the previous step for replay', asy
   await expect(
     transport.locator('.tutorial-guide__step-options:visible'),
   ).toBeHidden()
-  await expect(popup).toContainText('下页边距为页脚预留空间')
+  await expect(popup).toContainText('设置四边页边距')
   const input = page.locator(
     '.base-dialog-host[data-dialog-active="true"] [data-sform-field="marginBottom"] input:visible',
   )
@@ -238,7 +240,7 @@ test('stops an active demonstration before seeking and shows loading while rebui
   await expect(
     page
       .locator('.tutorial-guide__popup')
-      .getByText('设置宽度', { exact: true }),
+      .getByText('设置纸张尺寸', { exact: true }),
   ).toBeVisible()
   await page.waitForTimeout(800)
   await expect(steps.locator('input')).toHaveValue(/^5\. /)
@@ -560,18 +562,32 @@ for (const courseId of ['delivery', 'purchase', 'expense']) {
             replay: true,
           })
           if (operation.action === 'input') {
-            const element = resolveTutorialTarget(ctx, root, operation.target)
-            if (!element || getTextInput(element)?.read() !== operation.value) {
-              throw new Error('Input value does not match the tutorial')
+            const inputs = operation.inputs ?? [operation]
+            const finalInputs = new Map<string, (typeof inputs)[number]>()
+            for (const input of inputs) {
+              if (input.value === undefined) {
+                continue
+              }
+
+              finalInputs.set(JSON.stringify(input.target), input)
+              inputCount += 1
             }
-            if (
-              operation.value?.includes('{{') &&
-              element.matches('[contenteditable="true"]') &&
-              !element.querySelector('[data-expression]')
-            ) {
-              throw new Error('Variable expression was not rendered as a chip')
+
+            for (const input of finalInputs.values()) {
+              const element = resolveTutorialTarget(ctx, root, input.target)
+              if (!element || getTextInput(element)?.read() !== input.value) {
+                throw new Error('Input value does not match the tutorial')
+              }
+              if (
+                input.value?.includes('{{') &&
+                element.matches('[contenteditable="true"]') &&
+                !element.querySelector('[data-expression]')
+              ) {
+                throw new Error(
+                  'Variable expression was not rendered as a chip',
+                )
+              }
             }
-            inputCount += 1
           }
         } catch (error) {
           throw new Error(

@@ -191,7 +191,9 @@ test('keeps the built-in invoice and its following bands on the ticket after ove
     JSON.stringify(result),
   ).toBe(true)
   expect(Math.max(...result.bottoms)).toBeLessThanOrEqual(136)
-  expect(result.names).toContain('收款人签章行')
+  expect(result.names).toEqual(
+    expect.arrayContaining(['收款人行', '复核人行', '开票人行', '销售方章行']),
+  )
   expect(result.warnings).toEqual([])
 })
 

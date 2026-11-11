@@ -131,6 +131,34 @@ export function buildTutorialOperations(
     scene.updateUi({ values: formValues })
   }
 
+  function setFields(
+    entries: [[string, unknown], ...[string, unknown][]],
+    title: string,
+    body: string,
+  ): void {
+    const values = Object.fromEntries(entries)
+    const inputs = entries.map(([key, value]) => {
+      return {
+        target: { ...dialog(`[data-sform-field="${key}"]`), input: true },
+        value: String(value),
+      }
+    })
+
+    add('input', dialog(`[data-sform-field="${entries[0][0]}"]`), title, body, {
+      inputs,
+    })
+    formValues = { ...formValues, ...values }
+    scene.updateUi({ values: formValues })
+  }
+
+  function selectWorkspaceGroup(text: string): void {
+    click(
+      dialog(`[data-settings-group="${text}"]`),
+      trans('designer.tutorialPlayback.tabHint', { tab: text }),
+    )
+    scene.updateUi({ tab: text })
+  }
+
   function option(target: TutorialTarget, text: string): void {
     click(
       { ...target, selector: `${target.selector} input` },
@@ -240,6 +268,7 @@ export function buildTutorialOperations(
         scene.remember((ctx) => {
           ctx.store().element.updateProps(id, { text: content })
         }),
+      trans('designer.tutorialPlayback.textInputPurpose'),
     )
 
     if (fontSize !== defaultFontSize) {
@@ -306,7 +335,7 @@ export function buildTutorialOperations(
     )
     click(commandTarget('element.openSettings'))
     scene.updateUi({ dialog: { name: 'element' }, tab: undefined })
-    tab(trans('elements.tableElement.dataTab'))
+    selectWorkspaceGroup(trans('elements.tableElement.dataTab'))
     click(
       dialog('[data-inspector-key="rows"] .inspector-field__binding button'),
       trans('designer.tutorialPlayback.tableDataTabHint'),
@@ -328,33 +357,42 @@ export function buildTutorialOperations(
       }),
     )
     scene.updateUi({ binding: undefined })
-    tab(trans('elements.tableElement.columnsTab'))
+    selectWorkspaceGroup(trans('elements.tableElement.columnsTab'))
+    const columnInputs: NonNullable<TutorialOperation['inputs']> = []
     tutorialTableColumns.forEach((column, index) => {
-      input(
-        dialog(`[data-header-row="0"][data-header-col="${index}"]`),
-        label(column.key),
-        trans('designer.tableStructure.headerCell', {
-          column: index + 1,
-          row: 1,
-        }),
-        () => rememberTableColumn(index, { title: label(column.key) }),
-      )
-      click(
+      columnInputs.push(
         {
-          selector: `$dialog .table-structure__column:nth-child(${index + 1}) .table-structure__column-button`,
+          target: {
+            ...dialog(`[data-header-row="0"][data-header-col="${index}"]`),
+            input: true,
+          },
+          value: label(column.key),
         },
-        trans('designer.tutorialPlayback.tableColumnSelectHint', {
-          column: index + 1,
-        }),
-      )
-      scene.updateUi({ column: index })
-      input(
-        dialog('.field-table__entry-body input'),
-        column.bind,
-        trans('designer.fieldTable.bindingPlaceholder'),
-        () => rememberTableColumn(index, { bind: column.bind }),
+        {
+          target: dialog(
+            `.table-structure__column:nth-child(${index + 1}) .table-structure__column-button`,
+          ),
+        },
+        {
+          target: { ...dialog('.field-table__entry-body input'), input: true },
+          value: column.bind,
+        },
       )
     })
+    add(
+      'input',
+      dialog('.table-structure'),
+      trans('designer.tutorialPlayback.columnsTitle'),
+      trans('designer.tutorialPlayback.columnsHint'),
+      { inputs: columnInputs },
+    )
+    tutorialTableColumns.forEach((column, index) => {
+      rememberTableColumn(index, {
+        bind: column.bind,
+        title: label(column.key),
+      })
+    })
+    scene.updateUi({ column: tutorialTableColumns.length - 1 })
     closeDialog()
   }
 
@@ -409,16 +447,24 @@ export function buildTutorialOperations(
     menu: undefined,
   })
   field('name', label('title'), 'designer.pageDialog.nameLabel')
-  field('width', course.width, 'designer.pageDialog.widthLabel')
-  field('height', course.height, 'designer.pageDialog.heightLabel')
-  for (const [side, value] of [
-    ['Top', 30],
-    ['Right', 12],
-    ['Bottom', 18],
-    ['Left', 18],
-  ] as const) {
-    field(`margin${side}`, value, `designer.pageDialog.margin${side}Label`)
-  }
+  setFields(
+    [
+      ['width', course.width],
+      ['height', course.height],
+    ],
+    trans('designer.tutorialPlayback.pageSizeTitle'),
+    trans('designer.tutorialPlayback.pageSizeHint'),
+  )
+  setFields(
+    [
+      ['marginTop', 30],
+      ['marginRight', 12],
+      ['marginBottom', 18],
+      ['marginLeft', 18],
+    ],
+    trans('designer.tutorialPlayback.marginsTitle'),
+    trans('designer.tutorialPlayback.marginsHint'),
+  )
   click(dialog('#apply'), trans('designer.tutorialPlayback.confirmHint'))
   scene.remember((ctx) => {
     const store = ctx.store()
@@ -491,8 +537,14 @@ export function buildTutorialOperations(
       name: 'apply-template',
     },
   })
-  field('startPage', 1, 'designer.applyTemplateDialog.startPageLabel')
-  field('endPage', 1, 'designer.applyTemplateDialog.endPageLabel')
+  setFields(
+    [
+      ['startPage', 1],
+      ['endPage', 1],
+    ],
+    trans('designer.tutorialPlayback.pageRangeTitle'),
+    trans('designer.tutorialPlayback.pageRangeHint'),
+  )
   click(dialog('#apply'))
   scene.remember((ctx) =>
     ctx
@@ -544,6 +596,8 @@ export function buildTutorialOperations(
       2,
     ),
     trans('designer.dataSourceDialog.sampleDataLabel'),
+    undefined,
+    trans('designer.tutorialPlayback.sampleInputPurpose'),
   )
   sampleJson = operations.at(-1)?.value ?? ''
   captureSourceUi('sample')
@@ -653,8 +707,14 @@ export function buildTutorialOperations(
       name: 'apply-template',
     },
   })
-  field('startPage', 2, 'designer.applyTemplateDialog.startPageLabel')
-  field('endPage', 2, 'designer.applyTemplateDialog.endPageLabel')
+  setFields(
+    [
+      ['startPage', 2],
+      ['endPage', 2],
+    ],
+    trans('designer.tutorialPlayback.pageRangeTitle'),
+    trans('designer.tutorialPlayback.pageRangeHint'),
+  )
   click(dialog('#apply'))
   scene.remember((ctx) =>
     ctx

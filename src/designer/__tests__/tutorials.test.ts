@@ -576,6 +576,9 @@ describe('task tutorials', () => {
 
           if (selector === '$dialog .t-tabs__nav-item') {
             activeTab = operation.target.text ?? activeTab
+          } else if (selector.includes('[data-settings-group=')) {
+            activeTab =
+              /data-settings-group="([^"]+)"/.exec(selector)?.[1] ?? activeTab
           } else if (operation.action === 'contextmenu') {
             activeTab = '__basic__'
           }

@@ -57,6 +57,7 @@ export interface TutorialOperation {
   /** 流程分组：同组操作共享一段界面上下文，目标丢失时从组首重放以恢复 */
   group?: number
   id: string
+  inputs?: { target: TutorialTarget; value?: string }[]
   /** 本操作建立的界面状态；与 requires 配对，用于状态丢失时重建 */
   provides?: TutorialContextKey
   /** 本操作依赖的持续性界面状态（如模板编辑模式），丢失时先重建再重放分组 */
