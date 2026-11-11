@@ -1,7 +1,15 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { PdfElementContext } from '@/core/element-registry'
+import type { TableProps } from '@/elements/table/table-style'
 
 import { registerBuiltinElements } from '@/elements'
 import { rectElement } from '@/elements/definitions/rect-element'
+import { tableElement } from '@/elements/definitions/table-element'
+import { resolveTableCellStyle } from '@/elements/table/table-cell-style'
+import { buildTableLayout } from '@/elements/table/table-layout'
+import { renderTableHtml } from '@/elements/table/table-render'
+import { normalizeTableProps } from '@/elements/table/table-style'
 import { HtmlParser } from '@/parser/html/html-parser'
 
 import type { PrintDocument } from '../types'
@@ -96,6 +104,152 @@ function rows(document: PrintDocument, index: number): string[][] {
 }
 
 describe('overflow detail layouts', () => {
+  it.each(['all', 'remaining'] as const)(
+    'applies independent message alignment in %s scope through HTML and PDF',
+    (scope) => {
+      const { document, table } = fixture(scope)
+      table.height = 120
+      const settings = table.props.overflow as TableProps['overflow']
+      table.props.cellOverrides = {
+        '0:0': { color: '#123456', vAlign: 'middle' },
+      }
+      const baseline = expandDocument(document, input(10)).document.pages[0]
+        .elements[0]
+      for (const [align, vAlign] of [
+        ['left', 'top'],
+        ['center', 'middle'],
+        ['right', 'bottom'],
+      ] as const) {
+        table.props.overflow = {
+          ...settings,
+          messageAlign: align,
+          messageVAlign: vAlign,
+        }
+        const original = JSON.stringify(document)
+        const restored = deserializeDocument(JSON.parse(original)).document
+        expect(restored.pages[0].elements[0].props.overflow).toMatchObject({
+          messageAlign: align,
+          messageVAlign: vAlign,
+        })
+        const result = expandDocument(restored, input(10))
+        const home = result.document.pages[0].elements[0]
+        const props = normalizeTableProps(home.props) as unknown as TableProps
+        const layout = buildTableLayout(props, {
+          elementHeightMm: home.height,
+          elementWidthMm: home.width,
+        })
+        const message = layout.rows
+          .flatMap((row) => row.cells)
+          .find((cell) => cell.text === settings.message)
+        if (!message) {
+          throw new Error('Missing overflow message')
+        }
+        expect(resolveTableCellStyle(props, message)).toMatchObject({
+          align,
+          vAlign,
+        })
+        expect(home.height).toBeCloseTo(baseline.height, 3)
+        const html = renderTableHtml(props, {
+          elementHeightMm: home.height,
+          elementWidthMm: home.width,
+        })
+        expect(html).toContain(`text-align: ${align}`)
+        expect(html).toContain(`vertical-align: ${vAlign}`)
+        const text = vi.fn()
+        tableElement.toPdf({
+          draw: { line: vi.fn(), rect: vi.fn(), text },
+          node: home,
+          props,
+        } as unknown as PdfElementContext)
+        expect(
+          text.mock.calls.find(([cell]) => cell.text === settings.message)?.[0],
+        ).toMatchObject({ align, verticalAlign: vAlign })
+        expect(
+          result.document.pages[1].elements[1].props.cellOverrides,
+        ).toEqual(table.props.cellOverrides)
+        if (scope === 'remaining') {
+          expect(props.cellOverrides?.['0:0']).toEqual({
+            color: '#123456',
+            vAlign: 'middle',
+          })
+        }
+        expect(JSON.stringify(document)).toBe(original)
+      }
+    },
+  )
+
+  it('keeps the natural content height and reports capacity when retained details and the message do not fit', () => {
+    const { document, table } = fixture('remaining')
+    table.height = 15
+    const result = expandDocument(document, input(10))
+    const home = result.document.pages[0].elements[0]
+    const props = normalizeTableProps(home.props) as unknown as TableProps
+    const natural = buildTableLayout(
+      { ...props, heightFill: undefined },
+      { elementHeightMm: home.height, elementWidthMm: home.width },
+    )
+    expect(home.height).toBeCloseTo(natural.heightMm, 3)
+    expect(home.height).toBeGreaterThan(table.height)
+    expect(props.rows).toHaveLength(9)
+    expect(
+      result.warnings.some((warning) => warning.includes('预留空间')),
+    ).toBe(true)
+  })
+
+  it.each(['auto', 'fixed'] as const)(
+    'preserves the home design height in %s mode without adding rows',
+    (heightMode) => {
+      const { document, table } = fixture()
+      table.height = 100
+      table.props.heightMode = heightMode
+      const original = JSON.stringify(document)
+      const result = expandDocument(document, input(30))
+      const home = result.document.pages[0].elements[0]
+      const props = normalizeTableProps(home.props) as unknown as TableProps
+      const layout = buildTableLayout(props, {
+        elementHeightMm: home.height,
+        elementWidthMm: home.width,
+      })
+      expect(home.height).toBeCloseTo(100, 3)
+      expect(layout.heightMm).toBeCloseTo(home.height, 3)
+      expect(props.rows).toEqual([['以明细为准', '']])
+      expect(layout.rows.filter((row) => row.kind === 'body')).toHaveLength(1)
+      expect(
+        result.document.pages
+          .slice(1)
+          .flatMap((page) =>
+            page.elements
+              .filter((node) => Array.isArray(node.props.rows))
+              .flatMap((node) => node.props.rows),
+          ),
+      ).toHaveLength(30)
+      expect(JSON.stringify(document)).toBe(original)
+    },
+  )
+
+  it('keeps retained detail rows at natural height and allocates surplus only to the message', () => {
+    const { document, table } = fixture('remaining')
+    table.height = 120
+    const result = expandDocument(document, input(10))
+    const home = result.document.pages[0].elements[0]
+    const props = normalizeTableProps(home.props) as unknown as TableProps
+    const layout = buildTableLayout(props, {
+      elementHeightMm: home.height,
+      elementWidthMm: home.width,
+    })
+    const natural = buildTableLayout(
+      { ...props, heightFill: undefined },
+      { elementHeightMm: home.height, elementWidthMm: home.width },
+    )
+    const body = layout.rows.filter((row) => row.kind === 'body')
+    const naturalBody = natural.rows.filter((row) => row.kind === 'body')
+    expect(body.slice(0, 8).map((row) => row.heightMm)).toEqual(
+      naturalBody.slice(0, 8).map((row) => row.heightMm),
+    )
+    expect(body[8].heightMm).toBeGreaterThan(naturalBody[8].heightMm)
+    expect(layout.heightMm).toBeCloseTo(120, 3)
+  })
+
   it('inherits live styles and ignores hacked target bindings, fields and pagination before evaluation', () => {
     const { document, layout, table, target } = fixture()
     layout.owner = { elementId: table.id, purpose: 'overflow' }

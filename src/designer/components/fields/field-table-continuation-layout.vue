@@ -56,7 +56,6 @@ function editLayout(): void {
     >
       {{ trans('designer.continuationLayout.edit') }}
     </t-button>
-    <hint-text :text="trans('designer.continuationLayout.triggerHint')" />
     <hint-text
       v-if="!selected"
       variant="danger"
@@ -66,10 +65,6 @@ function editLayout(): void {
       v-else-if="dependencyWarning"
       variant="danger"
       :text="dependencyWarning"
-    />
-    <hint-text
-      v-if="selected"
-      :text="trans('designer.continuationLayout.layoutHint')"
     />
   </div>
 </template>

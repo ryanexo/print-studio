@@ -321,6 +321,7 @@ watch(
           v-for="section in sections"
           :key="section.title"
           :title="section.title"
+          :hint="section.hint?.(firstSelected)"
         >
           <inspector-field-panel
             v-for="field in section.fields"

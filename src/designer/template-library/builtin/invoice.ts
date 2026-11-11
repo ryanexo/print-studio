@@ -47,13 +47,16 @@ const SIGNATURE_GAP_MM = 2.5
 
 /** 明细表格排版度量：与表格布局引擎保持同一行高公式（字号 1.25 行距 + 上下 padding + 边框） */
 const TABLE_FONT_SIZE_PT = 9
-const TABLE_PADDING_MM = 1.2
-/** 表格边框在行高之外的预留：1px @96dpi（与 resolveTableBorderHeightMm 一致） */
-const TABLE_BORDER_MM = 25.4 / 96
-const TABLE_ROW_MM =
-  ptToMm(TABLE_FONT_SIZE_PT) * 1.25 + TABLE_PADDING_MM * 2 + TABLE_BORDER_MM
+const TABLE_PADDING_MM = 0.5
+const TABLE_MIN_ROW_MM = 6
+/** 与 documentBorders 的可见外框宽度一致。 */
+const TABLE_BORDER_MM = 0.3
+const TABLE_ROW_MM = Math.max(
+  TABLE_MIN_ROW_MM,
+  ptToMm(TABLE_FONT_SIZE_PT) * 1.25 + TABLE_PADDING_MM * 2 + TABLE_BORDER_MM,
+)
 
-/** 首页明细超限阈值（超限语义保持现状：超限后首页仅留提示行，下部内容跟随上移） */
+/** 首页明细超限阈值；超限后提示行保持原明细区域高度。 */
 const OVERFLOW_THRESHOLD = 8
 
 /** 票面纵向节奏：标题 → 码号行 → 购买方/密码区带 → 明细表 → 价税合计带 → 销售方/备注带 → 签章行 */
@@ -64,10 +67,11 @@ const CODE_ROW_HEIGHT = 4.5
 const BUYER_BAND_Y = CODE_ROW_Y + CODE_ROW_HEIGHT + SECTION_GAP_MM
 const PARTY_BAND_HEIGHT = 22
 const ITEMS_TABLE_Y = BUYER_BAND_Y + PARTY_BAND_HEIGHT
-/** 设计时明细表高度 = 表头 + threshold 行的自然高度（画布所见即票面排布） */
-const ITEMS_TABLE_HEIGHT = round2(
-  (1 + OVERFLOW_THRESHOLD) * TABLE_ROW_MM + TABLE_BORDER_MM,
-)
+/** 设计时明细表高度包含表头、threshold 行明细、合计行及折叠边框。 */
+const ITEMS_TABLE_HEIGHT =
+  Math.ceil(
+    ((2 + OVERFLOW_THRESHOLD) * TABLE_ROW_MM + TABLE_BORDER_MM) * 1000,
+  ) / 1000
 const TOTAL_BAND_Y = ITEMS_TABLE_Y + ITEMS_TABLE_HEIGHT
 const TOTAL_BAND_HEIGHT = 8
 const SELLER_BAND_Y = TOTAL_BAND_Y + TOTAL_BAND_HEIGHT
@@ -555,8 +559,10 @@ function createItemsTable(
   options: {
     bindings?: { rows: string }
     height?: number
+    minRowHeightMm?: number
     name: string
     overflow?: Record<string, unknown>
+    padding?: number
     pagination: Record<string, unknown>
     rows: string[][]
     summary: TableSummary
@@ -580,7 +586,7 @@ function createItemsTable(
         headerColor: '#000000',
         headerVisible: true,
         heightMode: 'auto',
-        minRowHeightMm: 6.5,
+        minRowHeightMm: options.minRowHeightMm ?? TABLE_MIN_ROW_MM,
         nullText: '',
         overflow: options.overflow ?? {
           elementId: '',
@@ -590,7 +596,7 @@ function createItemsTable(
           templateId: '',
           threshold: OVERFLOW_THRESHOLD,
         },
-        padding: TABLE_PADDING_MM,
+        padding: options.padding ?? TABLE_PADDING_MM,
         pagination: options.pagination,
         rows: options.rows,
         stripe: false,
@@ -632,7 +638,9 @@ function createSalesListLayout(elements: ElementRegistry): {
   const target = createItemsTable(elements, {
     bindings: { rows: 'invoice.items' },
     height: A4_PORTRAIT.height - LIST_MARGINS.bottom - LIST_TABLE_Y,
+    minRowHeightMm: 6.5,
     name: trans('designer.templateLibrary.invoiceListTableName'),
+    padding: 1.2,
     pagination: {
       crossPage: true,
       fillEmptyRows: true,
@@ -761,8 +769,8 @@ export function createInvoiceDocument(
   })
 
   /**
-   * 价税合计带设计位置：紧贴明细表设计高度底部（表头 + threshold 行自然高度）；
-   * 渲染时通过跟随区块贴合明细表实际底部（含超限收缩后的位置）。
+   * 价税合计带设计位置紧贴包含合计行的明细表底部；
+   * 渲染时通过跟随区块贴合明细表实际底部。
    */
   const followMembers = [
     ...buildTotalBand(elements, TOTAL_BAND_Y),

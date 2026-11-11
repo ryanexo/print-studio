@@ -203,6 +203,7 @@ watch(node, (value) => {
               v-for="section in group.sections"
               :key="section.title"
               :title="section.title"
+              :hint="section.hint?.(node)"
             >
               <inspector-field-panel
                 v-for="field in section.fields"

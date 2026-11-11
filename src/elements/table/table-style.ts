@@ -115,6 +115,8 @@ export interface TableOverflow {
   elementId: string
   enabled: boolean
   message: string
+  messageAlign?: '' | TableHAlign
+  messageVAlign?: '' | TableVAlign
   scope: 'all' | 'remaining'
   templateId: string
   threshold: number
@@ -168,6 +170,8 @@ export interface TableProps {
   headerVAlign?: TableVAlign
   headerVisible: boolean
   headerWrap?: boolean
+  /** 运行时布局约束：仅由指定表体行吸收最小总高度的剩余空间。 */
+  heightFill?: { bodyRow: number; minHeightMm: number }
   /** 表格高度：auto 按自然行高（支持跨页）；fixed 压缩行高填满定界框 */
   heightMode: 'auto' | 'fixed'
   mergeRules?: TableMergeRule[]
@@ -412,6 +416,17 @@ export function normalizeTableProps(
       ? props.padding
       : 1.5
   props.heightMode = props.heightMode === 'auto' ? 'auto' : 'fixed'
+  const heightFill = props.heightFill
+  if (
+    !isPlainObject(heightFill) ||
+    !Number.isInteger(heightFill.bodyRow) ||
+    Number(heightFill.bodyRow) < 0 ||
+    typeof heightFill.minHeightMm !== 'number' ||
+    !Number.isFinite(heightFill.minHeightMm) ||
+    heightFill.minHeightMm <= 0
+  ) {
+    delete props.heightFill
+  }
   props.summary = toSummary(props.summary)
   const overflow = isPlainObject(props.overflow) ? props.overflow : {}
   props.overflow = {
@@ -421,6 +436,18 @@ export function normalizeTableProps(
       typeof overflow.message === 'string'
         ? overflow.message
         : trans('elements.tableElement.overflowMessageDefault'),
+    messageAlign:
+      overflow.messageAlign === 'left' ||
+      overflow.messageAlign === 'center' ||
+      overflow.messageAlign === 'right'
+        ? overflow.messageAlign
+        : '',
+    messageVAlign:
+      overflow.messageVAlign === 'top' ||
+      overflow.messageVAlign === 'middle' ||
+      overflow.messageVAlign === 'bottom'
+        ? overflow.messageVAlign
+        : '',
     scope: overflow.scope === 'remaining' ? 'remaining' : 'all',
     templateId:
       typeof overflow.templateId === 'string' ? overflow.templateId : '',

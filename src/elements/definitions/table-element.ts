@@ -165,9 +165,34 @@ const inspectorSections: InspectorSection[] = [
         type: 'string',
       },
       {
-        get help() {
-          return trans('elements.tableElement.overflowScopeHelp')
+        key: 'overflow.messageAlign',
+        get label() {
+          return trans('elements.tableElement.overflowMessageAlign')
         },
+        get options() {
+          return headerAlignOptions()
+        },
+        showIf: (props) => asTableProps(props).overflow.enabled,
+        type: 'select',
+      },
+      {
+        key: 'overflow.messageVAlign',
+        get label() {
+          return trans('elements.tableElement.overflowMessageVAlign')
+        },
+        get options() {
+          return [
+            {
+              label: trans('elements.tableElement.headerFollowColumnOption'),
+              value: '',
+            },
+            ...vAlignOptions(),
+          ]
+        },
+        showIf: (props) => asTableProps(props).overflow.enabled,
+        type: 'select',
+      },
+      {
         key: 'overflow.scope',
         get label() {
           return trans('elements.tableElement.overflowScope')
@@ -198,6 +223,31 @@ const inspectorSections: InspectorSection[] = [
         type: 'tableContinuationLayout',
       },
     ],
+    hint(node) {
+      const props = asTableProps(node.props)
+      if (!props.overflow.enabled) {
+        return trans('elements.tableElement.overflowIntroHint')
+      }
+
+      const hints = [
+        trans('elements.tableElement.overflowHomeHint'),
+        trans(
+          props.overflow.scope === 'remaining'
+            ? 'elements.tableElement.overflowRemainingHint'
+            : 'elements.tableElement.overflowAllHint',
+          { count: props.overflow.threshold },
+        ),
+        trans('elements.tableElement.overflowLayoutHint'),
+      ]
+      if (props.heightMode !== 'auto') {
+        hints.push(trans('elements.tableElement.overflowFixedHeightHint'))
+      } else if (props.pagination.crossPage) {
+        hints.push(trans('elements.tableElement.overflowPaginationHint'))
+      }
+      hints.push(trans('elements.tableElement.overflowRecommendedHint'))
+
+      return hints.join('\n')
+    },
     get tab() {
       return trans('elements.tableElement.printTab')
     },
