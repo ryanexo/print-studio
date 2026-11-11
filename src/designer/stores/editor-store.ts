@@ -42,6 +42,9 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       getElementId() {
         return selection.primary?.id
       },
+      getElementIds() {
+        return [...selection.ids]
+      },
     })
     const panel = createPanelStore(options.persistPreferences)
     const plugin = createPluginStore()

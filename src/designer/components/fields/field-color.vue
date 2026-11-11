@@ -12,6 +12,7 @@ import { trans } from '@/locales/runtime'
 const props = withDefaults(
   defineProps<{
     allowNone?: boolean
+    mixed?: boolean
     resetValue?: string
   }>(),
   {
@@ -90,7 +91,7 @@ function setNone(): void {
         <span class="field-color__swatch" aria-hidden="true">
           <span
             class="field-color__fill"
-            :style="{ backgroundColor: swatchValue }"
+            :style="{ backgroundColor: mixed ? undefined : swatchValue }"
           ></span>
         </span>
       </t-button>

@@ -51,6 +51,7 @@ export interface EditingContext {
 export interface DialogSession {
   dialog: DialogState
   elementId?: string
+  elementIds?: string[]
   id: number
 }
 

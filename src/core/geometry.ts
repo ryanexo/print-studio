@@ -135,7 +135,7 @@ export function resizeRectByHandle(
     height = Math.max(minHeight, start.height + dirs.v * dv)
   }
 
-  if (options.aspectRatio || (keepRatio && dirs.u !== 0 && dirs.v !== 0)) {
+  if (options.aspectRatio || keepRatio) {
     const ratio = options.aspectRatio ?? start.width / start.height
     const scaleX = width / start.width
     const scaleY = height / start.height

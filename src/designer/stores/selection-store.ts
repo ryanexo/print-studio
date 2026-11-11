@@ -66,6 +66,12 @@ export function createSelectionStore(deps: {
     })
 
     const primary = computed(() => selectedNodes.value[0] ?? null)
+    const sameType = computed(() => {
+      return (
+        selectedNodes.value.length > 0 &&
+        selectedNodes.value.every((node) => node.type === primary.value?.type)
+      )
+    })
     const single = computed(() =>
       selectedNodes.value.length === 1 ? selectedNodes.value[0] : null,
     )
@@ -213,6 +219,7 @@ export function createSelectionStore(deps: {
       primary,
       renamingId,
       reset,
+      sameType,
       selectedGuide,
       selectedGuideId,
       selectGuide,

@@ -6,6 +6,7 @@ import { trans } from '@/locales/runtime'
 
 const props = defineProps<{
   disabled?: boolean
+  mixed?: boolean
   readonly?: boolean
 }>()
 
@@ -29,6 +30,11 @@ function change(value: boolean | number | string): void {
   model.value = Boolean(value)
 }
 
+function changeMixed(): void {
+  change(true)
+  emit('commit')
+}
+
 function toggle(event: KeyboardEvent): void {
   if (event.repeat) {
     return
@@ -40,7 +46,16 @@ function toggle(event: KeyboardEvent): void {
 
 <template>
   <div ref="controlRef" class="field-boolean">
+    <t-checkbox
+      v-if="mixed"
+      indeterminate
+      :checked="false"
+      :disabled="disabled || readonly"
+      aria-checked="mixed"
+      @change="changeMixed"
+    />
     <t-switch
+      v-else
       role="switch"
       :tabindex="disabled || readonly ? -1 : 0"
       :aria-checked="Boolean(model)"
@@ -55,7 +70,7 @@ function toggle(event: KeyboardEvent): void {
       @change="$emit('commit')"
       @blur="$emit('blur', $event)"
     />
-    <span class="text-ink-dim">
+    <span v-if="!mixed" class="text-ink-dim">
       {{
         model
           ? trans('designer.fieldBoolean.enabledLabel')

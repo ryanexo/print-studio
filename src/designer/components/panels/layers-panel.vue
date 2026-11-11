@@ -112,7 +112,7 @@ const quickOpacityText = computed(() => {
 
 /** 元素设置按钮提示：禁用时解释原因而非仅标灰 */
 const elementSettingsTitleKey = computed(() => {
-  if (quickOpacityEnabled.value) {
+  if (store.selection.sameType) {
     return 'designer.layersPanel.elementSettingsTitle'
   }
   return 'designer.layersPanel.selectElementForSettingsTitle'
@@ -442,9 +442,9 @@ watch(
         size="small"
         type="button"
         class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-ink-dim"
-        :class="{ 'opacity-40': !quickOpacityEnabled }"
+        :class="{ 'opacity-40': !store.selection.sameType }"
         :title="trans(elementSettingsTitleKey)"
-        :disabled="!quickOpacityEnabled"
+        :disabled="!store.selection.sameType"
         @click="execute('element.openSettings')"
       >
         <icon name="sliders" class="h-3.5 w-3.5" />

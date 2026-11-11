@@ -24,6 +24,7 @@ const inspectorSections: InspectorSection[] = [
   {
     fields: [
       {
+        batchEditable: true,
         key: 'color',
         get label() {
           return trans('elements.lineElement.colorLabel')
@@ -31,6 +32,7 @@ const inspectorSections: InspectorSection[] = [
         type: 'color',
       },
       {
+        batchEditable: true,
         key: 'strokeWidth',
         get label() {
           return trans('elements.lineElement.strokeWidthLabel')
@@ -44,6 +46,7 @@ const inspectorSections: InspectorSection[] = [
         },
       },
       {
+        batchEditable: true,
         key: 'dash',
         get label() {
           return trans('elements.lineElement.strokeStyleLabel')

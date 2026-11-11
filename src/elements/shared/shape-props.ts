@@ -19,6 +19,7 @@ export const shapeColorSections = (
   {
     fields: [
       {
+        batchEditable: true,
         get help() {
           return trans('elements.shapeProps.noFillHint')
         },
@@ -29,6 +30,7 @@ export const shapeColorSections = (
         type: 'color',
       },
       {
+        batchEditable: true,
         key: 'stroke',
         get label() {
           return trans('elements.shapeProps.borderColorLabel')
@@ -36,6 +38,7 @@ export const shapeColorSections = (
         type: 'color',
       },
       {
+        batchEditable: true,
         key: 'strokeWidth',
         get label() {
           return trans('elements.shapeProps.borderWidthLabel')
@@ -50,6 +53,7 @@ export const shapeColorSections = (
         },
       },
       {
+        batchEditable: true,
         key: 'dash',
         get label() {
           return trans('elements.shapeProps.borderStyleLabel')

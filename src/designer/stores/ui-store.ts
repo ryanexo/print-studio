@@ -10,7 +10,10 @@ import type {
   UiRestoreState,
 } from './types'
 
-export function createUiStore(deps: { getElementId(): string | undefined }) {
+export function createUiStore(deps: {
+  getElementId(): string | undefined
+  getElementIds?(): string[]
+}) {
   return defineStore('editor-ui', ({ action }) => {
     const contextMenu = ref<{
       items: ContextMenuItem[]
@@ -28,6 +31,7 @@ export function createUiStore(deps: { getElementId(): string | undefined }) {
     const suspendedDialogs = ref<DialogSession[]>([])
     const dialogSessionId = ref(0)
     const dialogElementId = ref<string>()
+    const dialogElementIds = ref<string[]>([])
     let nextDialogSessionId = 0
     const dialogSessions = computed(() => {
       return function getDialogSessions(
@@ -40,6 +44,7 @@ export function createUiStore(deps: { getElementId(): string | undefined }) {
           sessions.push({
             dialog: activeDialog.value,
             elementId: dialogElementId.value,
+            elementIds: dialogElementIds.value,
             id: dialogSessionId.value,
           })
         }
@@ -117,6 +122,7 @@ export function createUiStore(deps: { getElementId(): string | undefined }) {
     ): void {
       dialogSessionId.value = ++nextDialogSessionId
       dialogElementId.value = deps.getElementId()
+      dialogElementIds.value = deps.getElementIds?.() ?? []
       activeDialog.value = { groupId, guideId, name, pageId, ...extra }
     }
 
@@ -129,6 +135,7 @@ export function createUiStore(deps: { getElementId(): string | undefined }) {
       suspendedDialogs.value.push({
         dialog: { ...activeDialog.value },
         elementId: dialogElementId.value,
+        elementIds: dialogElementIds.value,
         id,
       })
       activeDialog.value = { name: null }
@@ -142,15 +149,24 @@ export function createUiStore(deps: { getElementId(): string | undefined }) {
       }
 
       discardSuspendedDialog(id)
-      if (
-        session.dialog.name === 'element' &&
-        session.elementId !== deps.getElementId()
-      ) {
+      const selectedIds = deps.getElementIds?.() ?? []
+      const hasChangedSelection =
+        session.elementId !== deps.getElementId() ||
+        Boolean(
+          session.elementIds?.length &&
+          (session.elementIds.length !== selectedIds.length ||
+            session.elementIds.some(
+              (elementId) => !selectedIds.includes(elementId),
+            )),
+        )
+
+      if (session.dialog.name === 'element' && hasChangedSelection) {
         return
       }
 
       activeDialog.value = session.dialog
       dialogElementId.value = session.elementId
+      dialogElementIds.value = session.elementIds ?? []
       dialogSessionId.value = session.id
     }
 

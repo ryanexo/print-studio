@@ -14,6 +14,7 @@ function transformField(
   extra: Partial<InspectorField> = {},
 ): InspectorField {
   return {
+    batchEditable: true,
     key,
     get label() {
       return trans(labelKey)

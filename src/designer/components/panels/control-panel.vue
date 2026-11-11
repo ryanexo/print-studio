@@ -209,6 +209,22 @@ watch(
         <form-block
           :title="trans('designer.controlPanel.multiSelectionSection')"
         >
+          <template #actions>
+            <t-button
+              variant="text"
+              type="button"
+              size="small"
+              theme="primary"
+              :disabled="!store.selection.sameType"
+              :title="trans('designer.controlPanel.elementSettingsTitle')"
+              @click="commands.dispatch('element.openSettings')"
+            >
+              <template #icon>
+                <icon name="sliders" />
+              </template>
+              {{ trans('designer.controlPanel.elementSettingsButton') }}
+            </t-button>
+          </template>
           <hint-text>
             {{
               trans('designer.controlPanel.selectionSummary', {

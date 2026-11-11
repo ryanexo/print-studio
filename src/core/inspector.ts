@@ -38,6 +38,21 @@ export function getPanelInspectorSections(
   return getVisibleInspectorSections(sections, node, { includeAdvanced: false })
 }
 
+export function getBatchInspectorSections(
+  sections: InspectorSection[],
+  node: ElementNode,
+): InspectorSection[] {
+  return getVisibleInspectorSections(
+    sections.map((section) => {
+      return {
+        ...section,
+        fields: section.fields.filter((field) => field.batchEditable),
+      }
+    }),
+    node,
+  )
+}
+
 export function getVisibleInspectorSections(
   sections: InspectorSection[],
   node: ElementNode,
