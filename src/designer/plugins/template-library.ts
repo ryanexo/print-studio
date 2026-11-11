@@ -14,7 +14,7 @@ export const templateLibraryPlugin: DesignerPlugin = {
   name: 'builtin:template-library',
   setup(ctx) {
     const disposeProvider = ctx.templateLibrary.register(
-      createBuiltinTemplateProvider(ctx.elements),
+      createBuiltinTemplateProvider(),
     )
     const disposeCommands = ctx.commands.registerScoped([
       {

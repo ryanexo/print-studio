@@ -52,7 +52,11 @@ export interface TableCellOverride {
   background?: string
   bold?: boolean
   color?: string
+  fontFamily?: string
+  fontSize?: number
+  paddingMm?: number
   vAlign?: TableVAlign
+  wrap?: boolean
 }
 
 export interface TableColumn {
@@ -97,8 +101,12 @@ export interface TableMergeRule {
 
 /** 汇总行（合计行）：列级配置 sum 求和 / text 自定义文本 */
 export interface TableSummary {
+  borders?: TableBorders
   /** key 为列索引字符串 */
-  columns: Record<string, { text?: string; type: 'none' | 'sum' | 'text' }>
+  columns: Record<
+    string,
+    { style?: TableCellOverride; text?: string; type: 'none' | 'sum' | 'text' }
+  >
   enabled: boolean
   position: 'bottom' | 'top'
   /** eachPage：每页都显示（当页小计）；lastPage：仅最后一页（全量合计） */
@@ -159,6 +167,7 @@ export interface TableProps {
   headerAlign?: '' | TableHAlign
   headerBackground: string
   headerBold?: boolean
+  headerBorders?: TableBorders
   headerColor: string
   headerFontFamily?: string
   headerFontSize?: number
@@ -293,6 +302,9 @@ function toSummary(raw: unknown): TableSummary {
         continue
       }
       columns[key] = {
+        style: isPlainObject(value.style)
+          ? (value.style as TableCellOverride)
+          : undefined,
         text: typeof value.text === 'string' ? value.text : undefined,
         type:
           value.type === 'sum' || value.type === 'text' ? value.type : 'none',
@@ -300,6 +312,9 @@ function toSummary(raw: unknown): TableSummary {
     }
   }
   return {
+    borders: isPlainObject(source.borders)
+      ? toBorders(source.borders, undefined, undefined)
+      : undefined,
     columns,
     enabled: source.enabled === true,
     position: source.position === 'top' ? 'top' : 'bottom',
@@ -396,6 +411,9 @@ export function normalizeTableProps(
   }
 
   props.borders = toBorders(props.borders, props.borderColor, props.borderWidth)
+  if (isPlainObject(props.headerBorders)) {
+    props.headerBorders = toBorders(props.headerBorders, undefined, undefined)
+  }
   props.background =
     typeof props.background === 'string' ? props.background : '#ffffff'
   // 显式传入的 props 会整体替换 createProps 结果，排版字段在此统一回填默认值，
@@ -508,6 +526,12 @@ export function resolveTableBorderHeightMm(props: TableProps): number {
     borders.top,
     borders.bottom,
     borders.headerBottom,
+    ...Object.values(props.headerBorders ?? {}).filter(
+      (value): value is TableBorderStyle => typeof value === 'object',
+    ),
+    ...Object.values(props.summary?.borders ?? {}).filter(
+      (value): value is TableBorderStyle => typeof value === 'object',
+    ),
   ]
   return styles.reduce((height, style) => {
     if (!style || style.width <= 0 || !isVisibleColor(style.color)) {
@@ -550,12 +574,36 @@ export function resolveHeaderHeightMm(props: TableProps): number {
   )
 }
 
+export function resolveSummaryHeightMm(props: TableProps): number {
+  const styles = [
+    props.summary.style,
+    ...Object.values(props.summary.columns).map((column) => column.style),
+  ]
+  return Math.max(
+    resolveRowHeightMm(props),
+    ...styles.map((style) => {
+      return (
+        ptToMm(Math.max(2, style?.fontSize ?? props.fontSize)) *
+          TABLE_LINE_HEIGHT +
+        Math.max(
+          0,
+          style?.paddingMm ?? props.summary.style?.paddingMm ?? props.padding,
+        ) *
+          2 +
+        resolveTableBorderHeightMm(props)
+      )
+    }),
+  )
+}
+
 /** 表格自然总高度（mm）：表头 + 数据行 + 汇总行 + 折叠外框两端的半条边框 */
 export function resolveTableNaturalHeightMm(
   props: TableProps,
   rowCount: number,
 ): number {
-  const summaryHeight = props.summary?.enabled ? resolveRowHeightMm(props) : 0
+  const summaryHeight = props.summary?.enabled
+    ? resolveSummaryHeightMm(props)
+    : 0
   const borderHeight = resolveTableBorderHeightMm(props)
   return (
     resolveHeaderHeightMm(props) +

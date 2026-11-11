@@ -120,7 +120,7 @@
     "dataPreviewEmpty": "暂无示例数据，请在数据源管理中添加。",
     "nullTextLabel": "空值文本",
     "nullTextPlaceholder": "单元格取值为空时显示",
-    "basicTab": "全局设置",
+    "basicTab": "表体与样式",
     "basicSection": "高度与行高",
     "headerHeightSection": "表头高度",
     "emptyValueSection": "空值处理",
@@ -129,7 +129,7 @@
     "heightModeFixedOption": "固定（压缩行高）",
     "heightModeHint": "自动模式按内容计算行高，可跨页打印。固定模式将所有行压缩至设定高度。",
     "minRowHeightLabel": "最小行高",
-    "columnsTab": "列与表头",
+    "columnsTab": "结构与列",
     "showHeaderLabel": "显示表头",
     "headerTab": "表头样式",
     "headerBackgroundLabel": "表头背景",
@@ -169,7 +169,7 @@
     "summaryLayoutSection": "汇总行排版",
     "summaryTab": "汇总行",
     "headerPaginationSection": "表头分页",
-    "printTab": "分页",
+    "printTab": "打印与分页",
     "crossPageLabel": "允许跨页",
     "crossPageHelp": "仅在自动高度模式下生效。固定高度模式不跨页。",
     "repeatHeaderLabel": "跨页重复表头",
@@ -217,7 +217,9 @@
     "overflowAll": "全部明细",
     "overflowRemaining": "仅超出部分",
     "overflowLayout": "附页布局",
-    "overflowCapacityWarning": "原页面明细及提示行超出预留空间，请调整表格位置或行高，或关闭相关列的自动换行。"
+    "overflowCapacityWarning": "原页面明细及提示行超出预留空间，请调整表格位置或行高，或关闭相关列的自动换行。",
+    "headerBordersLabel": "表头独立边框",
+    "summaryBordersSection": "汇总行边框"
   },
   "textElement": {
     "lightWeightOption": "细体 300",

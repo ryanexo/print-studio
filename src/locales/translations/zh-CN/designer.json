@@ -682,6 +682,13 @@
     "switchWarning": "将恢复各列默认标题，清除自定义表头文本，并拆分已合并的表头单元格。此操作可撤销。"
   },
   "fieldTable": {
+    "currentCell": "当前单元格",
+    "cellContent": "单元格内容",
+    "selectCell": "选择单元格以编辑内容",
+    "inlineEditing": "正在单元格内编辑，按 Esc 返回网格",
+    "dataGrid": "数据行网格",
+    "gridHelp": "单击选择，拖动或 Shift 扩展选区；双击、Enter 或直接输入开始编辑，方向键移动。",
+    "mergePreservesContent": "合并后显示左上角内容，其他内容保留，拆分后恢复。",
     "defaultColumnTitle": "列 {columnNumber}",
     "columnTitleLabel": "列标题",
     "columnTitlePlaceholder": "列标题",
@@ -1065,6 +1072,7 @@
     "pageCount": "{count} 页",
     "pageSize": "{width} × {height} mm",
     "categoryBasic": "基础",
+    "builtinFailed": "无法加载内置模板：{id}",
     "remoteFailed": "无法从远程加载模板：{url}",
     "builtinTitle": "内置模板",
     "welcomeName": "欢迎模板（横向 A4）",
@@ -1455,5 +1463,21 @@
     "missingLayout": "附页布局不存在，请关闭后重新启用明细附页。",
     "defaultName": "明细附页",
     "edit": "编辑"
+  },
+  "elementWorkspace": {
+    "search": "搜索设置名称",
+    "empty": "没有匹配的设置",
+    "preview": "实时效果",
+    "previewHint": "使用当前默认数据或数据源示例数据。分页与续页效果请查看打印预览。",
+    "applied": "修改即时生效，可撤销",
+    "undo": "撤销",
+    "redo": "重做",
+    "cellStyle": "单元格样式",
+    "cellStyleSummary": "单元格样式 · {inheritance}",
+    "inherit": "跟随汇总行样式",
+    "customize": "独立设置",
+    "reset": "恢复继承",
+    "inheritBorders": "跟随表格边框",
+    "customBorders": "独立设置边框"
   }
 }

@@ -170,13 +170,11 @@ test('keeps the built-in invoice and its following bands on the ticket after ove
   await page.goto('/')
   const result = await page.evaluate(async () => {
     const { registerBuiltinElements } = await import('/src/elements/index.ts')
-    const { elementRegistry } = await import('/src/core/element-registry.ts')
-    const { createInvoiceDocument } =
-      await import('/src/designer/template-library/builtin/invoice.ts')
+    const { default: template } =
+      await import('/src/designer/template-library/builtin/invoice.json')
     const { buildSampleInput } = await import('/src/core/data-source.ts')
     const { expandDocument } = await import('/src/core/document-expand.ts')
     registerBuiltinElements()
-    const template = createInvoiceDocument(elementRegistry)
     const expanded = expandDocument(template, buildSampleInput(template))
     return {
       bottoms: expanded.document.pages[0].elements.map(
@@ -321,7 +319,9 @@ test('keeps canvas height and row count stable when data preview is enabled', as
     store.dataSource.upsert({
       key: 'items',
       label: 'Items',
-      sampleData: Array.from({ length: 100 }, () => ({ name: '商品' })),
+      sampleData: Array.from({ length: 100 }, () => {
+        return { name: '商品' }
+      }),
       schema: [],
     })
     const minimum = ctx.elements
@@ -363,4 +363,59 @@ test('keeps canvas height and row count stable when data preview is enabled', as
   expect(result.storedHeight).toBe(result.height)
   expect(result.after).toBeCloseTo(result.before, 1)
   expect(result.rows).toBe(1)
+})
+
+test('fits built-in text in design and sample-data views', async ({ page }) => {
+  await page.goto('/')
+  const issues = await page.evaluate(async () => {
+    const { createBuiltinTemplateProvider } =
+      await import('/src/designer/template-library/builtin-templates.ts')
+    const { registerBuiltinElements } = await import('/src/elements/index.ts')
+    const { buildSampleInput } = await import('/src/core/data-source.ts')
+    const { expandDocument } = await import('/src/core/document-expand.ts')
+    registerBuiltinElements()
+    const entries = await createBuiltinTemplateProvider().list()
+    const failures: string[] = []
+    for (const entry of entries) {
+      const document = await entry.load()
+      const expanded = expandDocument(document, buildSampleInput(document))
+      const containers = [
+        ...document.pages,
+        ...(document.templates ?? []).map((template) => template.page),
+        ...expanded.document.pages,
+      ]
+      for (const container of containers) {
+        for (const node of container.elements) {
+          if (node.type !== 'text') {
+            continue
+          }
+          const props = node.props
+          const element = window.document.createElement('div')
+          Object.assign(element.style, {
+            boxSizing: 'border-box',
+            fontFamily: `"${props.fontFamily}", sans-serif`,
+            fontSize: `${props.fontSize}pt`,
+            fontWeight: String(props.fontWeight),
+            letterSpacing: `${props.letterSpacing}pt`,
+            lineHeight: String(props.lineHeight),
+            padding: `${props.padding}mm`,
+            position: 'absolute',
+            visibility: 'hidden',
+            whiteSpace: 'pre-wrap',
+            width: `${node.width}mm`,
+            wordBreak: 'break-word',
+          })
+          element.textContent = String(props.text ?? '')
+          window.document.body.append(element)
+          const heightMm = (element.getBoundingClientRect().height * 25.4) / 96
+          element.remove()
+          if (heightMm > node.height + 0.15) {
+            failures.push(`${entry.id}: ${container.name} / ${node.name}`)
+          }
+        }
+      }
+    }
+    return failures
+  })
+  expect(issues).toEqual([])
 })

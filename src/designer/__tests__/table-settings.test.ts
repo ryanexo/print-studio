@@ -85,6 +85,7 @@ describe('table settings', () => {
       '汇总列配置',
       '汇总行排版',
       '汇总行样式',
+      '汇总行边框',
     ])
     const summaryFields = sections.flatMap((section) => section.fields)
     expect(summaryFields.map((field) => field.key)).toEqual([
@@ -92,9 +93,16 @@ describe('table settings', () => {
       'summary',
       'summary.position',
       'summary.scope',
+      'summary.style.fontFamily',
+      'summary.style.fontSize',
+      'summary.style.align',
+      'summary.style.vAlign',
+      'summary.style.paddingMm',
+      'summary.style.wrap',
       'summary.style.bold',
       'summary.style.color',
       'summary.style.background',
+      'summary.borders',
     ])
     expect(
       tableElement.inspectorSections
@@ -131,8 +139,12 @@ describe('table settings', () => {
     expect(columns[0].get('.field-table__summary-fields').text()).toContain(
       '汇总方式',
     )
-    expect(columns[0].findAll('.designer-field')).toHaveLength(2)
-    expect(columns[1].findAll('.designer-field')).toHaveLength(1)
+    expect(
+      columns[0].findAll('.field-table__summary-fields > .designer-field'),
+    ).toHaveLength(2)
+    expect(
+      columns[1].findAll('.field-table__summary-fields > .designer-field'),
+    ).toHaveLength(1)
     expect(
       editor.findAll('.t-form__label').every((label) => {
         return label.classes().includes('t-form__label--top')
@@ -143,7 +155,9 @@ describe('table settings', () => {
       .getComponent({ name: 'TSelect' })
       .vm.$emit('update:modelValue', 'sum')
     await nextTick()
-    expect(columns[0].findAll('.designer-field')).toHaveLength(1)
+    expect(
+      columns[0].findAll('.field-table__summary-fields > .designer-field'),
+    ).toHaveLength(1)
     expect(editor.emitted('update:propsObject')?.[0][0]).toMatchObject({
       summary: { columns: { '0': { type: 'sum' } } },
     })
@@ -341,17 +355,17 @@ describe('table settings', () => {
     expect(node.props.rows).toEqual(originalRows)
   })
 
-  it('keeps header structure, height, styles and pagination in the same tab', () => {
+  it('separates structure from header appearance', () => {
     const sections = tableElement.inspectorSections
     expect(
       sections.filter((section) => {
-        return section.tab === '列与表头'
+        return section.tab === '表头样式'
       }),
-    ).toHaveLength(4)
+    ).toHaveLength(3)
     const headerHeight = sections.find((section) => {
       return section.title === '表头高度'
     })
-    expect(headerHeight?.tab).toBe('列与表头')
+    expect(headerHeight?.tab).toBe('表头样式')
     expect(headerHeight?.fields.map((field) => field.key)).toEqual([
       'headerHeightMode',
       'headerHeightMm',
@@ -359,7 +373,7 @@ describe('table settings', () => {
     const headerStyle = sections.find((section) => {
       return section.title === '表头样式'
     })
-    expect(headerStyle?.tab).toBe('列与表头')
+    expect(headerStyle?.tab).toBe('表头样式')
     expect(
       headerStyle?.fields.every((field) => {
         return (
@@ -370,13 +384,15 @@ describe('table settings', () => {
     const headerPagination = sections.find((section) => {
       return section.title === '表头分页'
     })
-    expect(headerPagination?.tab).toBe('列与表头')
+    expect(headerPagination?.tab).toBe('表头样式')
     expect(headerPagination?.fields.map((field) => field.key)).toEqual([
       'pagination.repeatHeader',
     ])
     expect(
       sections
-        .filter((section) => section.tab !== '列与表头')
+        .filter(
+          (section) => section.tab !== '表头样式' && section.tab !== '结构与列',
+        )
         .flatMap((section) => section.fields)
         .some((field) => {
           return (

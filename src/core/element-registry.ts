@@ -205,6 +205,7 @@ export interface ElementDefinition {
     node: ElementNode
     warnings: WarningCollector
   }) => { props: Record<string, unknown>; skipKeys?: ReadonlySet<string> }
+  settingsDialog?: { layout: 'workspace' }
   /** 主工具快捷键（无修饰键） */
   shortcut?: string
   /**

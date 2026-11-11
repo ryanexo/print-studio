@@ -11,6 +11,7 @@ import { getPanelInspectorSections } from '@/core/inspector'
 import { elementRegistry, registerBuiltinElements } from '@/elements'
 
 import ElementDialog from '../components/dialogs/element-dialog.vue'
+import ElementSettingsWorkspace from '../components/dialogs/element-settings-workspace.vue'
 import DesignerField from '../components/forms/designer-field.vue'
 import ControlPanel from '../components/panels/control-panel.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
@@ -101,6 +102,14 @@ describe('inspector presentation', () => {
         .map((field) => {
           return field.props('field').key
         })
+      const workspace = dialog.findComponent(ElementSettingsWorkspace)
+      if (workspace.exists()) {
+        dialogKeys.push(
+          ...workspace.props('sections').flatMap((section) => {
+            return section.fields.map((field) => field.key)
+          }),
+        )
+      }
       for (const field of originalFields) {
         expect(dialogKeys.includes(field.key)).toBe(
           field.showIf?.(node.props) ?? true,
@@ -132,8 +141,9 @@ describe('inspector presentation', () => {
     })
     function getRenderedKeys(): string[] {
       return dialog
-        .findAllComponents(InspectorField)
-        .map((field) => field.props('field').key)
+        .getComponent(ElementSettingsWorkspace)
+        .props('sections')
+        .flatMap((section) => section.fields.map((field) => field.key))
     }
     try {
       expect(getRenderedKeys()).toEqual(
@@ -145,12 +155,14 @@ describe('inspector presentation', () => {
         ]),
       )
       const field = dialog
-        .findAllComponents(InspectorField)
-        .find((item) => item.props('field').key === 'headerVisible')
+        .getComponent(ElementSettingsWorkspace)
+        .props('sections')
+        .flatMap((section) => section.fields)
+        .find((item) => item.key === 'headerVisible')
       if (!field) {
         throw new Error('Missing header visibility field')
       }
-      const patch = field.props('field').value?.set(field.props('node'), false)
+      const patch = field.value?.set(target, false)
       if (!patch) {
         throw new Error('Missing continuation accessor')
       }
@@ -208,9 +220,15 @@ describe('inspector presentation', () => {
       global: { renderStubDefaultSlot: true },
     })
     function sectionTitles(): string[] {
-      return dialog.findAllComponents(FormBlock).map((section) => {
-        return section.props('title')
-      })
+      return [
+        ...dialog.findAllComponents(FormBlock).map((section) => {
+          return section.props('title')
+        }),
+        ...dialog
+          .getComponent(ElementSettingsWorkspace)
+          .props('sections')
+          .map((section) => section.title),
+      ]
     }
 
     try {

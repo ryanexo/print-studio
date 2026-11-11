@@ -453,7 +453,7 @@ const inspectorSections: InspectorSection[] = [
       },
     ],
     get tab() {
-      return trans('elements.tableElement.columnsTab')
+      return trans('elements.tableElement.headerTab')
     },
     get title() {
       return trans('elements.tableElement.headerHeightSection')
@@ -571,6 +571,16 @@ const inspectorSections: InspectorSection[] = [
         type: 'boolean',
       },
       {
+        controlProps: { inheritable: true },
+        key: 'headerBorders',
+        get label() {
+          return trans('elements.tableElement.headerBordersLabel')
+        },
+        showIf: (props) => props.headerVisible !== false,
+        stacked: true,
+        type: 'tableBorders',
+      },
+      {
         controlProps: { sideMode: 'headerBottom' },
         key: 'borders.headerBottom',
         get label() {
@@ -582,7 +592,7 @@ const inspectorSections: InspectorSection[] = [
       },
     ],
     get tab() {
-      return trans('elements.tableElement.columnsTab')
+      return trans('elements.tableElement.headerTab')
     },
     get title() {
       return trans('elements.tableElement.headerTab')
@@ -604,7 +614,7 @@ const inspectorSections: InspectorSection[] = [
       },
     ],
     get tab() {
-      return trans('elements.tableElement.columnsTab')
+      return trans('elements.tableElement.headerTab')
     },
     get title() {
       return trans('elements.tableElement.headerPaginationSection')
@@ -930,6 +940,68 @@ const inspectorSections: InspectorSection[] = [
     advanced: true,
     fields: [
       {
+        key: 'summary.style.fontFamily',
+        get label() {
+          return trans('elements.tableElement.fontFamilyLabel')
+        },
+        options: FONT_FAMILIES,
+        showIf: (props) => summaryOf(props).enabled,
+        type: 'select',
+      },
+      {
+        key: 'summary.style.fontSize',
+        get label() {
+          return trans('elements.tableElement.fontSizeLabel')
+        },
+        max: 60,
+        min: 4,
+        showIf: (props) => summaryOf(props).enabled,
+        step: 0.5,
+        type: 'number',
+      },
+      {
+        key: 'summary.style.align',
+        get label() {
+          return trans('elements.tableElement.headerAlignLabel')
+        },
+        get options() {
+          return alignHOptions()
+        },
+        showIf: (props) => summaryOf(props).enabled,
+        type: 'select',
+      },
+      {
+        key: 'summary.style.vAlign',
+        get label() {
+          return trans('elements.tableElement.headerVAlignLabel')
+        },
+        get options() {
+          return vAlignOptions()
+        },
+        showIf: (props) => summaryOf(props).enabled,
+        type: 'select',
+      },
+      {
+        key: 'summary.style.paddingMm',
+        get label() {
+          return trans('elements.tableElement.headerPaddingLabel')
+        },
+        max: 10,
+        min: 0,
+        showIf: (props) => summaryOf(props).enabled,
+        step: 0.5,
+        type: 'number',
+      },
+      {
+        key: 'summary.style.wrap',
+        get label() {
+          return trans('elements.tableElement.headerWrapLabel')
+        },
+
+        showIf: (props) => summaryOf(props).enabled,
+        type: 'boolean',
+      },
+      {
         key: 'summary.style.bold',
         get label() {
           return trans('elements.tableElement.summaryBoldLabel')
@@ -959,6 +1031,27 @@ const inspectorSections: InspectorSection[] = [
     },
     get title() {
       return trans('elements.tableElement.summaryStyleSection')
+    },
+  },
+  {
+    advanced: true,
+    fields: [
+      {
+        controlProps: { inheritable: true },
+        key: 'summary.borders',
+        get label() {
+          return trans('elements.tableElement.bordersLabel')
+        },
+        showIf: (props) => summaryOf(props).enabled,
+        stacked: true,
+        type: 'tableBorders',
+      },
+    ],
+    get tab() {
+      return trans('elements.tableElement.summaryTab')
+    },
+    get title() {
+      return trans('elements.tableElement.summaryBordersSection')
     },
   },
 ]
@@ -1084,7 +1177,20 @@ export const tableElement = defineElement({
     }
   },
   icon: 'table',
-  inspectorSections,
+  get inspectorSections() {
+    const tabs = [
+      'dataTab',
+      'columnsTab',
+      'headerTab',
+      'basicTab',
+      'summaryTab',
+      'printTab',
+    ].map((key) => trans(`elements.tableElement.${key}`))
+    return [...inspectorSections].sort(
+      (left, right) =>
+        tabs.indexOf(left.tab ?? '') - tabs.indexOf(right.tab ?? ''),
+    )
+  },
   get label() {
     return trans('elements.tableElement.tableSection')
   },
@@ -1300,6 +1406,7 @@ export const tableElement = defineElement({
     }
     return { props: { ...props, rows, sourceRows: collection }, skipKeys }
   },
+  settingsDialog: { layout: 'workspace' },
   shortcut: 'g',
   toHtml(ctx) {
     const props = asTableProps(ctx.props)

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 统一表单区块：sticky 标题条 +（可选）区块说明 + 内容容器。
+ * 统一表单区块：父级 sticky 标题条，嵌套子级使用轻量标题与分隔线。
  * 区块标题与内容内边距在此收口，调用方不再手工组合标题条与内边距 div；
  * 头部相对最近的滚动容器吸附；flush 供调用方自管内边距的场景（如整栏布局）。
  */
@@ -27,7 +27,7 @@ withDefaults(
         <slot name="actions" />
       </div>
     </div>
-    <div v-if="hint" class="px-3 pt-2">
+    <div v-if="hint" class="form-block__hint px-3 pt-2">
       <hint-text class="whitespace-pre-line" :text="hint" />
     </div>
     <!-- flush：纵向整栏布局并铺满剩余空间，供内部自带滚动的面板使用 -->
@@ -42,6 +42,8 @@ withDefaults(
 
 <style scoped>
 .form-block {
+  --form-block-sticky-offset: 30px;
+
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
@@ -61,7 +63,7 @@ withDefaults(
   border-bottom: 1px solid var(--color-edge);
   background: var(--color-panel-3);
   color: var(--color-ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 .form-block__title {
@@ -80,5 +82,27 @@ withDefaults(
   align-items: center;
   gap: 4px;
   margin-left: auto;
+}
+
+/* 层级由嵌套结构决定，跨字段组件、插槽与面板统一生效。 */
+.form-block :deep(.form-block) {
+  --form-block-sticky-offset: 0px;
+}
+.form-block :deep(.form-block > .form-block__header) {
+  position: static;
+  z-index: auto;
+  min-height: 26px;
+  padding: 4px 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--color-edge);
+  background: transparent;
+  color: var(--color-ink);
+  font-size: 11px;
+  font-weight: 500;
+}
+.form-block :deep(.form-block > .form-block__hint),
+.form-block :deep(.form-block > .form-block__content) {
+  padding-right: 0;
+  padding-left: 0;
 }
 </style>

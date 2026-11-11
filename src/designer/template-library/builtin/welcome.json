@@ -1,0 +1,56 @@
+{
+  "dataSources": [],
+  "name": "欢迎模板（横向 A4）",
+  "pages": [
+    {
+      "background": "#ffffff",
+      "elements": [
+        {
+          "height": 20,
+          "id": "el-01a1c8de-090c-730a-aa67-af557b49c7a6",
+          "locked": false,
+          "name": "欢迎语",
+          "opacity": 1,
+          "props": {
+            "color": "#275a78",
+            "fontSize": 16,
+            "letterSpacing": 0,
+            "lineHeight": 1.4,
+            "padding": 0,
+            "text": "欢迎使用 Print Studio，当前时间 {{ $document.now | date:yyyy-MM-dd HH:mm:ss }}",
+            "textAlign": "center",
+            "verticalAlign": "middle"
+          },
+          "rotation": 0,
+          "type": "text",
+          "visible": true,
+          "width": 260,
+          "x": 18.5,
+          "y": 20
+        }
+      ],
+      "guides": [],
+      "height": 210,
+      "id": "page-01a1c8de-090b-768e-b138-10fb9e88c6c4",
+      "name": "横向 A4",
+      "width": 297
+    }
+  ],
+  "templates": [
+    {
+      "builtin": true,
+      "id": "template-blank",
+      "name": "空白模板",
+      "page": {
+        "background": "#ffffff",
+        "elements": [],
+        "guides": [],
+        "height": 210,
+        "id": "template-blank",
+        "name": "空白模板",
+        "width": 297
+      }
+    }
+  ],
+  "version": "1.0"
+}

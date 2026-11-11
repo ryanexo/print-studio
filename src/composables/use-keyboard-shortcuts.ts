@@ -14,6 +14,7 @@ interface KeyboardShortcutOptions {
   enabled?: MaybeRefOrGetter<boolean>
   filter?: (event: KeyboardEvent) => boolean
   isolate?: boolean
+  onTextInput?: (event: KeyboardEvent) => void
   target?: MaybeRefOrGetter<EventTarget | null | undefined>
 }
 
@@ -98,6 +99,16 @@ export function useKeyboardShortcuts(
       )
     })
     if (!match) {
+      if (
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        event.key.length === 1 &&
+        options.onTextInput
+      ) {
+        event.preventDefault()
+        options.onTextInput(event)
+      }
       return
     }
 
