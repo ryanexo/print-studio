@@ -119,9 +119,8 @@ export interface PanelDragState {
 
 export type { AlignMode } from '@/core/align'
 
-/** 对齐面板选项；spacing 为 null 时自动计算间距。 */
+/** 对齐面板选项；spacing 为 null 时自动计算间距，关键对象由选区提供。 */
 export interface AlignPanelState {
-  keyId: string
   spacing: null | number
   target: AlignTarget
 }

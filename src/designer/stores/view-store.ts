@@ -71,9 +71,8 @@ export function createViewStore(deps: {
       snapToMargins: true,
     })
 
-    /** 对齐面板的临时选项：对齐基准、关键对象与固定间距（null 为自动间距） */
+    /** 对齐面板的临时选项：对齐基准与固定间距（null 为自动间距）；关键对象在选区中 */
     const alignPanel = reactive<AlignPanelState>({
-      keyId: '',
       spacing: null,
       target: 'selection',
     })

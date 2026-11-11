@@ -57,8 +57,8 @@ const SPACING_COMMANDS: { direction: SpacingDirection; title: string }[] = [
 
 /** 读取对齐面板当前的对齐基准与关键对象，供对齐 / 分布命令使用 */
 function readAlignPanelOptions(ctx: EditorContext): AlignOptions {
-  const { keyId, target } = ctx.store().view.alignPanel
-  return { keyId, target }
+  const { target } = ctx.store().view.alignPanel
+  return { keyId: ctx.store().selection.keyId ?? '', target }
 }
 
 export function installBuiltinCommands(ctx: EditorContext): () => void {
@@ -1082,6 +1082,42 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       run: (ctx_) => ctx_.commands.invoke('element.sendTo', 'back'),
       get title() {
         return trans('designer.builtins.sendToBackTitle')
+      },
+    },
+
+    /* ---------------- 关键对象（对齐基准） ---------------- */
+    {
+      dividerBefore: true,
+      enabled: () => store().selection.ids.length > 1,
+      group: 'layout',
+      icon: 'key-object',
+      id: 'element.setKeyObject',
+      order: 23.5,
+      run: (ctx_, ...args) => {
+        const id =
+          typeof args[0] === 'string'
+            ? args[0]
+            : ctx_.getSelection().primary?.id
+
+        if (id) {
+          ctx_.store().selection.setKeyId(id)
+        }
+      },
+      get title() {
+        return trans('designer.builtins.setKeyObjectTitle')
+      },
+    },
+    {
+      enabled: () => store().selection.keyId !== null,
+      group: 'layout',
+      icon: 'clear',
+      id: 'element.clearKeyObject',
+      order: 23.6,
+      run: (ctx_) => {
+        ctx_.store().selection.setKeyId(null)
+      },
+      get title() {
+        return trans('designer.builtins.clearKeyObjectTitle')
       },
     },
 

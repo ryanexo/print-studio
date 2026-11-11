@@ -238,12 +238,28 @@ function elementMenuItems(): ContextMenuItem[] {
   function execute(id: string, ...args: unknown[]) {
     void ctx.commands.dispatch(id, ...args)
   }
+  const keyItems =
+    store.selection.ids.length > 1
+      ? [
+          divider(),
+          ...commandMenuItems(
+            ctx.commands,
+            [
+              { args: [props.node.id], id: 'element.setKeyObject' },
+              'element.clearKeyObject',
+            ],
+            execute,
+          ),
+        ]
+      : []
+
   return [
     ...commandMenuItems(
       ctx.commands,
       ['element.openSettings', 'edit.copy', 'edit.cut', 'edit.delete'],
       execute,
     ),
+    ...keyItems,
     divider(),
     ...dataMenuItems(),
     divider(),

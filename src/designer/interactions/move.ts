@@ -28,6 +28,13 @@ export function beginMoveDrag(
 ): void {
   const additive = event.shiftKey
   const alreadySelected = store.selection.has(nodeId)
+  // 多选时按下已选元素，将其设为关键对象。
+  const shouldSetKeyObject =
+    alreadySelected && !additive && store.selection.ids.length > 1
+
+  if (shouldSetKeyObject) {
+    store.selection.setKeyId(nodeId)
+  }
 
   if (!alreadySelected) {
     store.selection.set([nodeId], additive && store.selection.ids.length > 0)
@@ -66,8 +73,8 @@ export function beginMoveDrag(
 
   startStagePointerDrag(store, {
     onEnd(_session, moved) {
-      store.view.setSnapLines({ h: [], pageId: '', v: [] })
       if (moved) {
+        store.view.setSnapLines({ h: [], pageId: '', v: [] })
         store.history.commit()
       }
     },
