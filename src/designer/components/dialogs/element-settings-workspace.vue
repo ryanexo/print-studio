@@ -122,6 +122,7 @@ function selectGroup(name: string): void {
       <button
         v-for="group in groups"
         :key="group.name"
+        :data-settings-group="group.name"
         class="settings-workspace__navigation-button"
         :class="{
           'settings-workspace__navigation-button--active':

@@ -101,9 +101,9 @@ interface CategoryGroup {
   start: number
 }
 
-/** 票面/单据版心边缘（mm）：发票横版 210×140 内容区与 A4 单据内容区 */
-const CONTENT_X_MM = 5
-const CONTENT_RIGHT_MM = 205
+/** 票面/单据版心边缘（mm）：发票横版 240×140 内容区与 A4 单据内容区 */
+const CONTENT_X_MM = 5.1
+const CONTENT_RIGHT_MM = 234.9
 const PO_CONTENT_X_MM = 12
 const PO_CONTENT_RIGHT_MM = 198
 
@@ -352,7 +352,7 @@ describe('builtin document templates', () => {
     }
   })
 
-  it('renders the invoice ticket at 210x140 and generates full-grid A4 sales list pages', async () => {
+  it('renders the invoice ticket at 240x140 and generates full-grid A4 sales list pages', async () => {
     const document = deserialize(await loadDocument('builtin.invoice'))
     const input = buildSampleInput(document) as {
       invoice: {
@@ -361,10 +361,11 @@ describe('builtin document templates', () => {
     }
     const result = expandDocument(document, input)
     const pages = result.document.pages
-    // 首页票面横版 210×140，清单页 A4 纵向
-    expect(pages[0].width).toBe(210)
+    // 首页票面横版 240×140，清单页 A4 纵向
+    expect(pages[0].width).toBe(240)
     expect(pages[0].height).toBe(140)
-    expect(pages.length).toBeGreaterThanOrEqual(3)
+    // 50 行样例按 4.5mm 官方行高在单页 A4 清单内满版承接
+    expect(pages.length).toBe(2)
     for (const listPage of pages.slice(1)) {
       expect(listPage.width).toBe(210)
       expect(listPage.height).toBe(297)
@@ -380,23 +381,21 @@ describe('builtin document templates', () => {
     expect(summaryValues(homeTable)[5]).toBe(formatAmount(expectedAmount))
     expect(summaryValues(homeTable)[7]).toBe(formatAmount(expectedTax))
 
-    // 清单页每页满版：各页表格底边彼此对齐（末页预留合计行空间后仍等高），且不超内容区
+    // 清单行高跟随首页官方版式（4.5mm）：50 行样例在单页 A4 满版承接
     const listTables = pages.slice(1).map((page) => {
       return findTable(page)
     })
-    expect(listTables.length).toBeGreaterThanOrEqual(2)
+    expect(listTables.length).toBe(1)
     const listContentBottom = 297 - 24
     const bottoms = listTables.map((table) => {
       return table.y + table.height
     })
-    for (const bottom of bottoms) {
-      expect(bottom).toBeCloseTo(bottoms[0], 1)
-    }
     expect(bottoms[0]).toBeLessThanOrEqual(listContentBottom + 0.05)
     const counts = listTables.map((table) => {
       return rowsOf(table).length
     })
-    expect(counts[0]).toBeGreaterThan(30)
+    // 满版补行后首页行数 = 全量 50 行 + 1 空行补位
+    expect(counts[0]).toBe(items.length + 1)
     // 明细全量承接（空白补行不计入真实行数）
     const realRowCount = (rows: string[][]): number => {
       return rows.filter((row) => {
@@ -409,31 +408,31 @@ describe('builtin document templates', () => {
       listTables.reduce((sum, table) => sum + realRowCount(rowsOf(table)), 0),
     ).toBe(items.length)
     const lastList = listTables[listTables.length - 1]
-    expect(rowsOf(lastList)[0][0]).toBe(items[counts[0]].name)
     expect(summaryValues(lastList)[5]).toBe(formatAmount(expectedAmount))
     expect(summaryValues(lastList)[7]).toBe(formatAmount(expectedTax))
     for (const listTable of listTables) {
       expect(listTable.props.headerVisible).toBe(true)
     }
 
-    // 合计带与明细表共享一条边线（跟随区块）
+    // 合计带与明细表共享一条边线（跟随区块，重叠 0.25 线宽）
     const homeTableBottom = homeTable.y + homeTable.height
     const totalFrame = findNamed(pages[0], tl('invoiceTotalFrameName'))
-    expect(totalFrame.y).toBeCloseTo(homeTableBottom - 0.3, 1)
+    expect(totalFrame.y).toBeCloseTo(homeTableBottom - 0.25, 1)
 
-    // 价税合计带右分隔线与明细表「金额」列右边界精确对齐
+    // 价税合计带分隔线按官方版式：左线与明细表首列右边界对齐，
+    // 右线 = 左线 + 大写金额区宽（版式标注 96mm，240/210 等比 ≈ 109.7）
     const columns = homeTable.props.columns as Array<{ width: number }>
-    const widthTotal = columns.reduce((sum, column) => sum + column.width, 0)
-    const amountEdge =
-      CONTENT_X_MM +
-      ((CONTENT_RIGHT_MM - CONTENT_X_MM) *
-        columns.slice(0, 6).reduce((sum, column) => sum + column.width, 0)) /
-        widthTotal
-    const dividers = pages[0].elements.filter((node) => {
-      return node.type === 'line' && node.name === tl('invoiceTotalDividerName')
-    })
-    const rightEdge = Math.max(...dividers.map((divider) => divider.x))
-    expect(rightEdge).toBeCloseTo(amountEdge, 1)
+    const firstColumnEdge = CONTENT_X_MM + columns[0].width
+    const dividers = pages[0].elements
+      .filter((node) => {
+        return (
+          node.type === 'line' && node.name === tl('invoiceTotalDividerName')
+        )
+      })
+      .map((divider) => divider.x)
+      .sort((left, right) => left - right)
+    expect(dividers[0]).toBeCloseTo(firstColumnEdge, 1)
+    expect(dividers[1]).toBeCloseTo(firstColumnEdge + 109.7, 1)
   })
 
   it('keeps the whole invoice on one page when details fit the threshold', async () => {
@@ -451,7 +450,7 @@ describe('builtin document templates', () => {
 
 describe('builtin template edge alignment', () => {
   function expectSharedBorder(first: ElementNode, second: ElementNode): void {
-    expect(first.y + first.height - second.y).toBeCloseTo(0.3, 5)
+    expect(first.y + first.height - second.y).toBeCloseTo(0.25, 5)
   }
 
   it('keeps invoice ticket bands flush with shared edges and dividers spanning their bands', async () => {
@@ -467,7 +466,6 @@ describe('builtin template edge alignment', () => {
       'invoiceItemsTableName',
       'invoiceTotalFrameName',
       'invoiceSellerFrameName',
-      'invoiceSignatureName',
     ]
     for (const name of fullNames) {
       const element = byName(name)
@@ -512,7 +510,7 @@ describe('builtin template edge alignment', () => {
       )
     }
 
-    // 票据代码、号码、日期和校验码在右侧纵向排列
+    // 票据代码、号码、日期和校验码在右侧纵向排列，节距恒定（官方行间距 3mm 等比）
     const headerNames = [
       tl('invoiceCodeName'),
       '发票号码栏',
@@ -521,19 +519,31 @@ describe('builtin template edge alignment', () => {
     ]
     const header = headerNames.map((name) => findNamed(page, name))
     for (const [index, element] of header.entries()) {
-      expect(element.x + element.width).toBe(CONTENT_RIGHT_MM)
+      expect(element.x + element.width).toBeCloseTo(CONTENT_RIGHT_MM, 5)
       if (index > 0) {
-        expect(element.y).toBe(header[index - 1].y + header[index - 1].height)
+        expect(element.y - header[index - 1].y).toBeCloseTo(7.1, 5)
       }
     }
     for (const name of ['购买方标签', '密码区标签', '销售方标签', '备注标签']) {
       expect(findNamed(page, name).props.color).toBe('#a3785c')
     }
 
-    // 签章行在销售方带下方以统一间距排布，且不越过票面底边
-    const signature = byName('invoiceSignatureName')
-    expect(signature.y - (seller.y + seller.height)).toBeCloseTo(2.5, 5)
-    expect(signature.y + signature.height).toBeLessThanOrEqual(140)
+    // 签章带紧贴销售方带下方排布为四段
+    // （收款人/复核人/开票人/销售方章）：首段贴内容区左缘，整体不越过票面底边
+    const signatureLines = [
+      '收款人行',
+      '复核人行',
+      '开票人行',
+      '销售方章行',
+    ].map((name) => findNamed(page, name))
+    for (const line of signatureLines) {
+      expect(line.y - (seller.y + seller.height)).toBeCloseTo(0.25, 5)
+      expect(line.y + line.height).toBeLessThanOrEqual(136)
+    }
+    expect(signatureLines[0].x).toBe(CONTENT_X_MM)
+    expect(signatureLines[3].x + signatureLines[3].width).toBeLessThanOrEqual(
+      CONTENT_RIGHT_MM,
+    )
   })
 
   it('keeps purchase order header rows, barcode, and batch page blocks edge aligned', async () => {

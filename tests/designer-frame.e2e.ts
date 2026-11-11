@@ -514,7 +514,7 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
       frame.getByText('学习使用 Print Studio', { exact: true }),
     ).toBeVisible()
     await expect(page.locator('.t-dialog__mask')).toHaveCount(0)
-    await frame.locator('.tutorial-guide__course').first().click()
+    await frame.getByRole('button', { name: '开始教程' }).click()
     await expect(frame.locator('.tutorial-guide__transport')).toBeVisible()
     const tutorialPopup = frame.locator('.tutorial-guide__popup')
     await expect(tutorialPopup).toBeVisible()

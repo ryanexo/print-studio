@@ -691,6 +691,7 @@
       ]
     }
   ],
+  "elementGroups": [],
   "followBlocks": [
     {
       "elementIds": [
@@ -704,13 +705,16 @@
         "el-01a1c8de-0969-74c7-bde8-ce1e92cdd364",
         "el-01a1c8de-0969-74c7-bde8-d2552120460b",
         "el-01a1c8de-0969-74c7-bde8-d74ec96b786b",
-        "el-01a1c8de-0969-74c7-bde8-db58d6efd8c5",
         "invoice-seller-label-line",
         "invoice-remark-label-line",
         "invoice-seller-label",
-        "invoice-remark-label"
+        "invoice-remark-label",
+        "invoice-payee-line",
+        "invoice-reviewer-line",
+        "invoice-drawer-line",
+        "invoice-seller-stamp-line"
       ],
-      "gap": -0.3,
+      "gap": -0.25,
       "id": "block-01a1c8de-096f-71b4-baee-89ad688943bc",
       "name": "发票底部信息",
       "pageId": "page-01a1c8de-0965-759e-beca-b3cd855dcca0",
@@ -726,7 +730,7 @@
       "background": "#ffffff",
       "elements": [
         {
-          "height": 9,
+          "height": 13,
           "id": "el-01a1c8de-096a-7240-bd61-396223a5c3ad",
           "locked": false,
           "name": "发票标题",
@@ -736,7 +740,7 @@
             "background": "transparent",
             "color": "#a3785c",
             "fontFamily": "SimSun",
-            "fontSize": 15,
+            "fontSize": 22,
             "fontStyle": "normal",
             "fontWeight": "400",
             "letterSpacing": 0,
@@ -750,12 +754,12 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 118,
-          "x": 25,
+          "width": 130,
+          "x": 55,
           "y": 4
         },
         {
-          "height": 5,
+          "height": 3.5,
           "id": "el-01a1c8de-096a-7240-bd61-3fbf58a47e1d",
           "locked": false,
           "name": "发票代码栏",
@@ -779,12 +783,12 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 59,
-          "x": 146,
-          "y": 4
+          "width": 45,
+          "x": 189.9,
+          "y": 4.1
         },
         {
-          "height": 5,
+          "height": 7.1,
           "id": "el-01a1c8de-096a-7240-bd61-4300404abb5e",
           "locked": false,
           "name": "开票日期栏",
@@ -794,13 +798,13 @@
             "background": "transparent",
             "color": "#a3785c",
             "fontFamily": "SimSun",
-            "fontSize": 6,
+            "fontSize": 7,
             "fontStyle": "normal",
             "fontWeight": "400",
             "letterSpacing": 0,
-            "lineHeight": 1.15,
+            "lineHeight": 1.3,
             "padding": 0,
-            "text": "开票日期：{{ invoice.issueDate | date:yyyy-MM-dd }}",
+            "text": "开票日期：{{ invoice.issueDate | date:yyyy年MM月dd日 }}",
             "textAlign": "left",
             "textDecoration": "none",
             "verticalAlign": "middle"
@@ -808,57 +812,51 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 59,
-          "x": 146,
-          "y": 14
+          "width": 45,
+          "x": 189.9,
+          "y": 18.3
         },
         {
-          "height": 50.3,
+          "bindings": {
+            "rows": "invoice.items"
+          },
+          "height": 52,
           "id": "el-01a1c8de-0967-755e-9182-33e302cb5364",
           "locked": false,
           "name": "发票明细表",
           "opacity": 1,
           "props": {
             "background": "#ffffff",
-            "borders": {
-              "inner": {
-                "color": "#a3785c",
-                "style": "solid",
-                "width": 0.2
-              },
-              "mode": "vertical",
-              "outer": {
-                "color": "#a3785c",
-                "style": "solid",
-                "width": 0.3
-              }
-            },
             "color": "#282522",
             "columns": [
               {
                 "align": "left",
                 "bind": "name",
                 "title": "项目名称",
-                "width": 3,
-                "wrap": true
+                "width": 59.4,
+                "wrap": true,
+                "widthMode": "fixed"
               },
               {
                 "align": "center",
                 "bind": "spec",
                 "title": "规格型号",
-                "width": 1.1
+                "width": 29.7,
+                "widthMode": "fixed"
               },
               {
                 "align": "center",
                 "bind": "unit",
-                "title": "单位",
-                "width": 0.7
+                "title": "单　位",
+                "width": 13.7,
+                "widthMode": "fixed"
               },
               {
                 "align": "right",
                 "bind": "quantity",
-                "title": "数量",
-                "width": 0.9
+                "title": "数　量",
+                "width": 22.9,
+                "widthMode": "fixed"
               },
               {
                 "align": "right",
@@ -867,8 +865,9 @@
                   "digits": 2,
                   "type": "thousand"
                 },
-                "title": "单价",
-                "width": 1.1
+                "title": "单　价",
+                "width": 22.9,
+                "widthMode": "fixed"
               },
               {
                 "align": "right",
@@ -877,15 +876,17 @@
                   "digits": 2,
                   "type": "thousand"
                 },
-                "title": "金额",
-                "width": 1.4
+                "title": "金　额",
+                "width": 34.3,
+                "widthMode": "fixed"
               },
               {
                 "align": "center",
                 "bind": "taxRate",
                 "title": "税率",
-                "width": 1.1,
-                "wrap": true
+                "width": 12.6,
+                "wrap": true,
+                "widthMode": "fixed"
               },
               {
                 "align": "right",
@@ -894,37 +895,21 @@
                   "digits": 2,
                   "type": "thousand"
                 },
-                "title": "税额",
-                "width": 1.3
+                "title": "税　额",
+                "width": 34.3,
+                "widthMode": "fixed"
               }
             ],
             "fontFamily": "SimSun",
-            "fontSize": 8,
+            "fontSize": 7.5,
+            "headerAlign": "center",
             "headerBackground": "#fffaf6",
             "headerColor": "#a3785c",
             "headerVisible": true,
             "heightMode": "auto",
-            "minRowHeightMm": 5,
+            "minRowHeightMm": 4.5,
             "nullText": "",
-            "overflow": {
-              "elementId": "el-01a1c8de-0964-747e-80d1-c2a1ee9ebdbd",
-              "enabled": true,
-              "message": "（详见销货清单）",
-              "messageAlign": "",
-              "messageVAlign": "",
-              "scope": "all",
-              "templateId": "template-01a1c8de-0960-7095-a761-cc3dd225ee81",
-              "threshold": 8
-            },
-            "padding": 0.35,
-            "pagination": {
-              "crossPage": false,
-              "fillEmptyRows": false,
-              "fixedRows": false,
-              "positionMode": "fixed",
-              "repeatHeader": false,
-              "rowsPerPage": 0
-            },
+            "padding": 0.5,
             "rows": [
               [
                 "热敏收银纸",
@@ -1428,10 +1413,24 @@
               ]
             ],
             "stripe": false,
+            "stripeColor": "#f7f7f7",
+            "borders": {
+              "inner": {
+                "color": "#a3785c",
+                "style": "solid",
+                "width": 0.25
+              },
+              "mode": "all",
+              "outer": {
+                "color": "#a3785c",
+                "style": "solid",
+                "width": 0.25
+              }
+            },
             "summary": {
               "columns": {
                 "0": {
-                  "text": "合计",
+                  "text": "合　　计",
                   "type": "text"
                 },
                 "5": {
@@ -1448,18 +1447,34 @@
                 "bold": true
               }
             },
+            "overflow": {
+              "elementId": "el-01a1c8de-0964-747e-80d1-c2a1ee9ebdbd",
+              "enabled": true,
+              "message": "（详见销货清单）",
+              "messageAlign": "",
+              "messageVAlign": "top",
+              "scope": "all",
+              "templateId": "template-01a1c8de-0960-7095-a761-cc3dd225ee81",
+              "threshold": 8
+            },
+            "pagination": {
+              "crossPage": false,
+              "fillEmptyRows": false,
+              "fixedRows": false,
+              "positionMode": "fixed",
+              "repeatHeader": false,
+              "rowsPerPage": 0
+            },
             "merges": [],
-            "mergeRules": []
+            "mergeRules": [],
+            "headerVAlign": "middle"
           },
           "rotation": 0,
           "type": "table",
           "visible": true,
-          "width": 200,
-          "x": 5,
-          "y": 48.7,
-          "bindings": {
-            "rows": "invoice.items"
-          }
+          "width": 229.8,
+          "x": 5.1,
+          "y": 51.75
         },
         {
           "height": 22,
@@ -1472,14 +1487,14 @@
             "fill": "transparent",
             "radius": 0,
             "stroke": "#a3785c",
-            "strokeWidth": 0.3
+            "strokeWidth": 0.25
           },
           "rotation": 0,
           "type": "rect",
           "visible": true,
-          "width": 200,
-          "x": 5,
-          "y": 27
+          "width": 229.8,
+          "x": 5.1,
+          "y": 30
         },
         {
           "height": 22,
@@ -1490,27 +1505,27 @@
           "props": {
             "color": "#a3785c",
             "dash": "solid",
-            "strokeWidth": 0.3
+            "strokeWidth": 0.25
           },
           "rotation": 0,
           "type": "line",
           "visible": true,
-          "width": 0.01,
-          "x": 120,
-          "y": 27,
+          "width": 0,
+          "x": 136.6,
+          "y": 30,
           "points": [
             {
-              "x": 120,
-              "y": 27
+              "x": 136.6,
+              "y": 30
             },
             {
-              "x": 120,
-              "y": 49
+              "x": 136.6,
+              "y": 52
             }
           ]
         },
         {
-          "height": 20,
+          "height": 22,
           "id": "el-01a1c8de-096a-7240-bd61-4d77954c4480",
           "locked": false,
           "name": "购买方信息",
@@ -1520,26 +1535,26 @@
             "background": "transparent",
             "color": "#282522",
             "fontFamily": "SimSun",
-            "fontSize": 7,
+            "fontSize": 7.5,
             "fontStyle": "normal",
             "fontWeight": "400",
             "letterSpacing": 0,
-            "lineHeight": 1.35,
+            "lineHeight": 1.6,
             "padding": 0,
-            "text": "名　　称：{{ invoice.buyerName }}\n纳税人识别号：{{ invoice.buyerTaxId }}\n地 址、电 话：{{ invoice.buyerAddress }}\n开户行及账号：{{ invoice.buyerBank }}",
+            "text": "名　　　　称：{{ invoice.buyerName }}\n纳税人识别号：{{ invoice.buyerTaxId }}\n地 址、电 话：{{ invoice.buyerAddress }}\n开户行及账号：{{ invoice.buyerBank }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "top"
+            "verticalAlign": "middle"
           },
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 104.5,
-          "x": 14,
-          "y": 28
+          "width": 125.2,
+          "x": 11.4,
+          "y": 30
         },
         {
-          "height": 20,
+          "height": 22,
           "id": "el-01a1c8de-096b-725f-80d7-1bd5c7e382de",
           "locked": false,
           "name": "密码区",
@@ -1555,7 +1570,7 @@
             "letterSpacing": 1,
             "lineHeight": 1.3,
             "padding": 0,
-            "text": "＊＊＊＊＊＊＊＊＊＊\n＊＊＊＊＊＊＊＊＊＊\n＊＊＊＊＊＊＊＊＊＊",
+            "text": "＊＊＊＊＊＊＊＊＊＊\n＊＊＊＊＊＊＊＊＊＊\n＊＊＊＊＊＊＊＊＊＊\n＊＊＊＊＊＊＊＊＊＊",
             "textAlign": "left",
             "textDecoration": "none",
             "verticalAlign": "middle"
@@ -1563,9 +1578,9 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 76.5,
-          "x": 127,
-          "y": 28
+          "width": 92.6,
+          "x": 142.3,
+          "y": 30
         },
         {
           "height": 8,
@@ -1578,14 +1593,14 @@
             "fill": "transparent",
             "radius": 0,
             "stroke": "#a3785c",
-            "strokeWidth": 0.3
+            "strokeWidth": 0.25
           },
           "rotation": 0,
           "type": "rect",
           "visible": true,
-          "width": 200,
-          "x": 5,
-          "y": 98.7
+          "width": 229.8,
+          "x": 5.1,
+          "y": 103.5
         },
         {
           "height": 8,
@@ -1596,22 +1611,22 @@
           "props": {
             "color": "#a3785c",
             "dash": "solid",
-            "strokeWidth": 0.3
+            "strokeWidth": 0.25
           },
           "rotation": 0,
           "type": "line",
           "visible": true,
-          "width": 0.01,
-          "x": 45,
-          "y": 98.7,
+          "width": 0,
+          "x": 64.5,
+          "y": 103.5,
           "points": [
             {
-              "x": 45,
-              "y": 98.7
+              "x": 64.5,
+              "y": 103.5
             },
             {
-              "x": 45,
-              "y": 106.7
+              "x": 64.5,
+              "y": 111.5
             }
           ]
         },
@@ -1624,27 +1639,27 @@
           "props": {
             "color": "#a3785c",
             "dash": "solid",
-            "strokeWidth": 0.3
+            "strokeWidth": 0.25
           },
           "rotation": 0,
           "type": "line",
           "visible": true,
-          "width": 0.01,
-          "x": 159.72,
-          "y": 98.7,
+          "width": 0,
+          "x": 174.2,
+          "y": 103.5,
           "points": [
             {
-              "x": 159.72,
-              "y": 98.7
+              "x": 174.2,
+              "y": 103.5
             },
             {
-              "x": 159.72,
-              "y": 106.7
+              "x": 174.2,
+              "y": 111.5
             }
           ]
         },
         {
-          "height": 6,
+          "height": 7,
           "id": "el-01a1c8de-0968-7613-9ba4-17cca91ed980",
           "locked": false,
           "name": "价税合计标签",
@@ -1654,7 +1669,7 @@
             "background": "transparent",
             "color": "#a3785c",
             "fontFamily": "SimSun",
-            "fontSize": 8.5,
+            "fontSize": 7.5,
             "fontStyle": "normal",
             "fontWeight": "400",
             "letterSpacing": 0,
@@ -1668,12 +1683,12 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 37,
-          "x": 6.5,
-          "y": 99.7
+          "width": 57,
+          "x": 6.6,
+          "y": 104
         },
         {
-          "height": 6,
+          "height": 7,
           "id": "el-01a1c8de-0968-7613-9ba4-1ae739370c36",
           "locked": false,
           "name": "价税合计大写金额",
@@ -1683,7 +1698,7 @@
             "background": "transparent",
             "color": "#282522",
             "fontFamily": "SimSun",
-            "fontSize": 8.5,
+            "fontSize": 10,
             "fontStyle": "normal",
             "fontWeight": "400",
             "letterSpacing": 0,
@@ -1697,12 +1712,12 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 111.72,
-          "x": 46.5,
-          "y": 99.7
+          "width": 107.7,
+          "x": 65.5,
+          "y": 104
         },
         {
-          "height": 6,
+          "height": 7,
           "id": "el-01a1c8de-0968-7613-9ba4-1cd5d061e387",
           "locked": false,
           "name": "价税合计小写金额",
@@ -1712,11 +1727,11 @@
             "background": "transparent",
             "color": "#a3785c",
             "fontFamily": "SimSun",
-            "fontSize": 6,
+            "fontSize": 8,
             "fontStyle": "normal",
             "fontWeight": "400",
             "letterSpacing": 0,
-            "lineHeight": 1.1,
+            "lineHeight": 1.2,
             "padding": 0,
             "text": "（小写）{{ invoice.totalAmount | currency:¥:2 }}",
             "textAlign": "left",
@@ -1726,9 +1741,9 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 42.28,
-          "x": 161.22,
-          "y": 99.7
+          "width": 58.2,
+          "x": 175.7,
+          "y": 104
         },
         {
           "height": 20,
@@ -1741,17 +1756,17 @@
             "fill": "transparent",
             "radius": 0,
             "stroke": "#a3785c",
-            "strokeWidth": 0.3
+            "strokeWidth": 0.25
           },
           "rotation": 0,
           "type": "rect",
           "visible": true,
-          "width": 200,
-          "x": 5,
-          "y": 106.4
+          "width": 229.8,
+          "x": 5.1,
+          "y": 111.25
         },
         {
-          "height": 20.0,
+          "height": 20,
           "id": "el-01a1c8de-0969-74c7-bde8-ce1e92cdd364",
           "locked": false,
           "name": "销售方栏分隔线",
@@ -1759,27 +1774,27 @@
           "props": {
             "color": "#a3785c",
             "dash": "solid",
-            "strokeWidth": 0.3
+            "strokeWidth": 0.25
           },
           "rotation": 0,
           "type": "line",
           "visible": true,
-          "width": 0.01,
-          "x": 120,
-          "y": 106.4,
+          "width": 0,
+          "x": 136.6,
+          "y": 111.25,
           "points": [
             {
-              "x": 120,
-              "y": 106.4
+              "x": 136.6,
+              "y": 111.25
             },
             {
-              "x": 120,
-              "y": 126.4
+              "x": 136.6,
+              "y": 131.25
             }
           ]
         },
         {
-          "height": 18,
+          "height": 20,
           "id": "el-01a1c8de-0969-74c7-bde8-d2552120460b",
           "locked": false,
           "name": "销售方信息",
@@ -1789,26 +1804,26 @@
             "background": "transparent",
             "color": "#282522",
             "fontFamily": "SimSun",
-            "fontSize": 7,
+            "fontSize": 7.5,
             "fontStyle": "normal",
             "fontWeight": "400",
             "letterSpacing": 0,
-            "lineHeight": 1.35,
+            "lineHeight": 1.6,
             "padding": 0,
-            "text": "名　　称：{{ invoice.sellerName }}\n纳税人识别号：{{ invoice.sellerTaxId }}\n地 址、电 话：{{ invoice.sellerAddress }}\n开户行及账号：{{ invoice.sellerBank }}",
+            "text": "名　　　　称：{{ invoice.sellerName }}\n纳税人识别号：{{ invoice.sellerTaxId }}\n地 址、电 话：{{ invoice.sellerAddress }}\n开户行及账号：{{ invoice.sellerBank }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "top"
+            "verticalAlign": "middle"
           },
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 104.5,
-          "x": 14,
-          "y": 107.4
+          "width": 125.2,
+          "x": 11.4,
+          "y": 111.25
         },
         {
-          "height": 18,
+          "height": 20,
           "id": "el-01a1c8de-0969-74c7-bde8-d74ec96b786b",
           "locked": false,
           "name": "备注",
@@ -1818,7 +1833,7 @@
             "background": "transparent",
             "color": "#282522",
             "fontFamily": "SimSun",
-            "fontSize": 8,
+            "fontSize": 7.5,
             "fontStyle": "normal",
             "fontWeight": "400",
             "letterSpacing": 0,
@@ -1832,28 +1847,28 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 76.5,
-          "x": 127,
-          "y": 107.4
+          "width": 92.6,
+          "x": 142.3,
+          "y": 111.25
         },
         {
           "height": 4,
-          "id": "el-01a1c8de-0969-74c7-bde8-db58d6efd8c5",
+          "id": "invoice-payee-line",
           "locked": false,
-          "name": "收款人签章行",
+          "name": "收款人行",
           "opacity": 1,
           "props": {
             "autoHeight": false,
             "background": "transparent",
             "color": "#282522",
             "fontFamily": "SimSun",
-            "fontSize": 9,
+            "fontSize": 7.5,
             "fontStyle": "normal",
             "fontWeight": "400",
             "letterSpacing": 0,
-            "lineHeight": 1.25,
+            "lineHeight": 1.3,
             "padding": 0,
-            "text": "收款人：{{ invoice.payee }}　　复核人：{{ invoice.reviewer }}　　开票人：{{ invoice.drawer }}　　销售方：（章）",
+            "text": "收款人：{{ invoice.payee }}",
             "textAlign": "left",
             "textDecoration": "none",
             "verticalAlign": "middle"
@@ -1861,12 +1876,99 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 200,
-          "x": 5,
-          "y": 128.9
+          "width": 45,
+          "x": 5.1,
+          "y": 131.5
         },
         {
-          "height": 5,
+          "height": 4,
+          "id": "invoice-reviewer-line",
+          "locked": false,
+          "name": "复核人行",
+          "opacity": 1,
+          "props": {
+            "autoHeight": false,
+            "background": "transparent",
+            "color": "#282522",
+            "fontFamily": "SimSun",
+            "fontSize": 7.5,
+            "fontStyle": "normal",
+            "fontWeight": "400",
+            "letterSpacing": 0,
+            "lineHeight": 1.3,
+            "padding": 0,
+            "text": "复核人：{{ invoice.reviewer }}",
+            "textAlign": "left",
+            "textDecoration": "none",
+            "verticalAlign": "middle"
+          },
+          "rotation": 0,
+          "type": "text",
+          "visible": true,
+          "width": 45,
+          "x": 78,
+          "y": 131.5
+        },
+        {
+          "height": 4,
+          "id": "invoice-drawer-line",
+          "locked": false,
+          "name": "开票人行",
+          "opacity": 1,
+          "props": {
+            "autoHeight": false,
+            "background": "transparent",
+            "color": "#282522",
+            "fontFamily": "SimSun",
+            "fontSize": 7.5,
+            "fontStyle": "normal",
+            "fontWeight": "400",
+            "letterSpacing": 0,
+            "lineHeight": 1.3,
+            "padding": 0,
+            "text": "开票人：{{ invoice.drawer }}",
+            "textAlign": "left",
+            "textDecoration": "none",
+            "verticalAlign": "middle"
+          },
+          "rotation": 0,
+          "type": "text",
+          "visible": true,
+          "width": 45,
+          "x": 130,
+          "y": 131.5
+        },
+        {
+          "height": 4,
+          "id": "invoice-seller-stamp-line",
+          "locked": false,
+          "name": "销售方章行",
+          "opacity": 1,
+          "props": {
+            "autoHeight": false,
+            "background": "transparent",
+            "color": "#282522",
+            "fontFamily": "SimSun",
+            "fontSize": 7.5,
+            "fontStyle": "normal",
+            "fontWeight": "400",
+            "letterSpacing": 0,
+            "lineHeight": 1.3,
+            "padding": 0,
+            "text": "销售方：（章）",
+            "textAlign": "left",
+            "textDecoration": "none",
+            "verticalAlign": "middle"
+          },
+          "rotation": 0,
+          "type": "text",
+          "visible": true,
+          "width": 52,
+          "x": 182,
+          "y": 131.5
+        },
+        {
+          "height": 3.5,
           "id": "invoice-number",
           "locked": false,
           "name": "发票号码栏",
@@ -1874,7 +1976,7 @@
           "props": {
             "autoHeight": false,
             "background": "transparent",
-            "color": "#a57a60",
+            "color": "#a3785c",
             "fontFamily": "SimSun",
             "fontSize": 7,
             "fontStyle": "normal",
@@ -1890,12 +1992,12 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 59,
-          "x": 146,
-          "y": 9
+          "width": 45,
+          "x": 189.9,
+          "y": 11.2
         },
         {
-          "height": 5,
+          "height": 3.5,
           "id": "invoice-check-code",
           "locked": false,
           "name": "校验码栏",
@@ -1903,7 +2005,7 @@
           "props": {
             "autoHeight": false,
             "background": "transparent",
-            "color": "#a57a60",
+            "color": "#a3785c",
             "fontFamily": "SimSun",
             "fontSize": 7,
             "fontStyle": "normal",
@@ -1919,12 +2021,12 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 59,
-          "x": 146,
-          "y": 19
+          "width": 45,
+          "x": 189.9,
+          "y": 25.4
         },
         {
-          "height": 5,
+          "height": 3.5,
           "id": "invoice-machine-number",
           "locked": false,
           "name": "机器编号栏",
@@ -1932,7 +2034,7 @@
           "props": {
             "autoHeight": false,
             "background": "transparent",
-            "color": "#a57a60",
+            "color": "#a3785c",
             "fontFamily": "SimSun",
             "fontSize": 7,
             "fontStyle": "normal",
@@ -1948,12 +2050,12 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 95,
-          "x": 6,
-          "y": 21
+          "width": 60,
+          "x": 6.6,
+          "y": 25.4
         },
         {
-          "height": 0.01,
+          "height": 0,
           "id": "invoice-title-rule-1",
           "locked": false,
           "name": "标题上分隔线",
@@ -1961,27 +2063,27 @@
           "props": {
             "color": "#a3785c",
             "dash": "solid",
-            "strokeWidth": 0.3
+            "strokeWidth": 0.25
           },
           "rotation": 0,
           "type": "line",
           "visible": true,
-          "width": 98,
-          "x": 35,
-          "y": 15,
+          "width": 62.1,
+          "x": 89,
+          "y": 16.5,
           "points": [
             {
-              "x": 35,
-              "y": 15
+              "x": 89,
+              "y": 16.5
             },
             {
-              "x": 133,
-              "y": 15
+              "x": 151.1,
+              "y": 16.5
             }
           ]
         },
         {
-          "height": 0.01,
+          "height": 0,
           "id": "invoice-title-rule-2",
           "locked": false,
           "name": "标题下分隔线",
@@ -1989,22 +2091,22 @@
           "props": {
             "color": "#a3785c",
             "dash": "solid",
-            "strokeWidth": 0.3
+            "strokeWidth": 0.25
           },
           "rotation": 0,
           "type": "line",
           "visible": true,
-          "width": 98,
-          "x": 35,
-          "y": 15.8,
+          "width": 62.1,
+          "x": 89,
+          "y": 17.5,
           "points": [
             {
-              "x": 35,
-              "y": 15.8
+              "x": 89,
+              "y": 17.5
             },
             {
-              "x": 133,
-              "y": 15.8
+              "x": 151.1,
+              "y": 17.5
             }
           ]
         },
@@ -2017,22 +2119,22 @@
           "props": {
             "color": "#a3785c",
             "dash": "solid",
-            "strokeWidth": 0.3
+            "strokeWidth": 0.25
           },
           "rotation": 0,
           "type": "line",
           "visible": true,
-          "width": 0.01,
-          "x": 13,
-          "y": 27,
+          "width": 0,
+          "x": 11.4,
+          "y": 30,
           "points": [
             {
-              "x": 13,
-              "y": 27
+              "x": 11.4,
+              "y": 30
             },
             {
-              "x": 13,
-              "y": 49
+              "x": 11.4,
+              "y": 52
             }
           ]
         },
@@ -2045,27 +2147,27 @@
           "props": {
             "color": "#a3785c",
             "dash": "solid",
-            "strokeWidth": 0.3
+            "strokeWidth": 0.25
           },
           "rotation": 0,
           "type": "line",
           "visible": true,
-          "width": 0.01,
-          "x": 126,
-          "y": 27,
+          "width": 0,
+          "x": 142.3,
+          "y": 30,
           "points": [
             {
-              "x": 126,
-              "y": 27
+              "x": 142.3,
+              "y": 30
             },
             {
-              "x": 126,
-              "y": 49
+              "x": 142.3,
+              "y": 52
             }
           ]
         },
         {
-          "height": 20,
+          "height": 22,
           "id": "invoice-buyer-label",
           "locked": false,
           "name": "购买方标签",
@@ -2089,12 +2191,12 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 7,
-          "x": 5.5,
-          "y": 28
+          "width": 6.3,
+          "x": 5.1,
+          "y": 30
         },
         {
-          "height": 20,
+          "height": 22,
           "id": "invoice-cipher-label",
           "locked": false,
           "name": "密码区标签",
@@ -2118,12 +2220,12 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 5,
-          "x": 120.5,
-          "y": 28
+          "width": 5.7,
+          "x": 136.6,
+          "y": 30
         },
         {
-          "height": 20.0,
+          "height": 20,
           "id": "invoice-seller-label-line",
           "locked": false,
           "name": "销售方标签分隔线",
@@ -2131,27 +2233,27 @@
           "props": {
             "color": "#a3785c",
             "dash": "solid",
-            "strokeWidth": 0.3
+            "strokeWidth": 0.25
           },
           "rotation": 0,
           "type": "line",
           "visible": true,
-          "width": 0.01,
-          "x": 13,
-          "y": 106.4,
+          "width": 0,
+          "x": 136.6,
+          "y": 111.25,
           "points": [
             {
-              "x": 13,
-              "y": 106.4
+              "x": 136.6,
+              "y": 111.25
             },
             {
-              "x": 13,
-              "y": 126.4
+              "x": 136.6,
+              "y": 131.25
             }
           ]
         },
         {
-          "height": 20.0,
+          "height": 20,
           "id": "invoice-remark-label-line",
           "locked": false,
           "name": "备注标签分隔线",
@@ -2159,27 +2261,27 @@
           "props": {
             "color": "#a3785c",
             "dash": "solid",
-            "strokeWidth": 0.3
+            "strokeWidth": 0.25
           },
           "rotation": 0,
           "type": "line",
           "visible": true,
-          "width": 0.01,
-          "x": 126,
-          "y": 106.4,
+          "width": 0,
+          "x": 142.3,
+          "y": 111.25,
           "points": [
             {
-              "x": 126,
-              "y": 106.4
+              "x": 142.3,
+              "y": 111.25
             },
             {
-              "x": 126,
-              "y": 126.4
+              "x": 142.3,
+              "y": 131.25
             }
           ]
         },
         {
-          "height": 18,
+          "height": 20,
           "id": "invoice-seller-label",
           "locked": false,
           "name": "销售方标签",
@@ -2203,12 +2305,12 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 7,
-          "x": 5.5,
-          "y": 107.4
+          "width": 6.3,
+          "x": 5.1,
+          "y": 111.25
         },
         {
-          "height": 18,
+          "height": 20,
           "id": "invoice-remark-label",
           "locked": false,
           "name": "备注标签",
@@ -2232,54 +2334,136 @@
           "rotation": 0,
           "type": "text",
           "visible": true,
-          "width": 5,
-          "x": 120.5,
-          "y": 107.4
+          "width": 5.7,
+          "x": 136.6,
+          "y": 111.25
+        },
+        {
+          "height": 20,
+          "id": "invoice-qr-code",
+          "locked": false,
+          "name": "发票二维码",
+          "opacity": 1,
+          "props": {
+            "background": "#ffffff",
+            "borderColor": "transparent",
+            "borderWidth": 0,
+            "color": "#111111",
+            "level": "M",
+            "logo": "",
+            "logoSize": 20,
+            "margin": 1,
+            "value": "{{ invoice.invoiceCode }},{{ invoice.invoiceNo }},{{ invoice.totalAmount | currency:¥:2 }},{{ invoice.issueDate | date:yyyy-MM-dd }}",
+            "version": 0
+          },
+          "rotation": 0,
+          "type": "qrcode",
+          "visible": true,
+          "width": 20,
+          "x": 9.7,
+          "y": 4
+        },
+        {
+          "height": 20,
+          "id": "el-01a1c9a3-d7c6-7392-9e8e-badd2193a348",
+          "locked": false,
+          "name": "销售方标签分隔线",
+          "opacity": 1,
+          "props": {
+            "color": "#a3785c",
+            "dash": "solid",
+            "strokeWidth": 0.25
+          },
+          "rotation": 0,
+          "type": "line",
+          "visible": true,
+          "width": 0,
+          "x": 11.4,
+          "y": 111,
+          "points": [
+            {
+              "x": 11.4,
+              "y": 111
+            },
+            {
+              "x": 11.4,
+              "y": 131
+            }
+          ]
         }
       ],
       "guides": [],
       "height": 140,
       "id": "page-01a1c8de-0965-759e-beca-b3cd855dcca0",
-      "name": "发票页",
-      "width": 210,
       "margins": {
         "bottom": 4,
-        "left": 5,
-        "right": 5,
+        "left": 5.1,
+        "right": 5.1,
         "top": 4
       },
-      "templateId": "template-01a1c8de-0965-759e-beca-a87281c8e71f"
+      "name": "发票页",
+      "templateId": "template-01a1c8de-0965-759e-beca-a87281c8e71f",
+      "width": 240
     }
   ],
   "repeatGroups": [],
   "templates": [
     {
+      "builtin": true,
+      "evenPages": true,
+      "facingPages": false,
+      "id": "template-blank",
+      "name": "空白模板",
+      "oddPages": true,
+      "page": {
+        "background": "#ffffff",
+        "elements": [],
+        "guides": [],
+        "height": 297,
+        "id": "template-blank",
+        "name": "空白模板",
+        "width": 210
+      }
+    },
+    {
+      "builtin": false,
+      "evenPages": true,
+      "facingPages": false,
       "id": "template-01a1c8de-0965-759e-beca-a87281c8e71f",
       "name": "发票票面",
+      "oddPages": true,
       "page": {
         "background": "#ffffff",
         "elements": [],
         "guides": [],
         "height": 140,
         "id": "template-01a1c8de-0965-759e-beca-a87281c8e71f",
-        "name": "发票票面",
-        "width": 210,
         "margins": {
           "bottom": 4,
-          "left": 5,
-          "right": 5,
+          "left": 5.1,
+          "right": 5.1,
           "top": 4
-        }
+        },
+        "name": "发票票面",
+        "width": 240
       }
     },
     {
+      "builtin": false,
+      "evenPages": true,
+      "facingPages": false,
       "id": "template-01a1c8de-0960-7095-a761-cc3dd225ee81",
       "name": "销货清单",
+      "oddPages": true,
+      "owner": {
+        "elementId": "el-01a1c8de-0967-755e-9182-33e302cb5364",
+        "purpose": "overflow"
+      },
       "page": {
         "background": "#ffffff",
         "elements": [
           {
-            "height": 9,
+            "height": 12,
             "id": "el-01a1c8de-0965-759e-beca-9a2c180e06f9",
             "locked": false,
             "name": "清单标题",
@@ -2289,7 +2473,7 @@
               "background": "transparent",
               "color": "#a3785c",
               "fontFamily": "SimSun",
-              "fontSize": 15,
+              "fontSize": 22,
               "fontStyle": "normal",
               "fontWeight": "700",
               "letterSpacing": 0,
@@ -2305,7 +2489,7 @@
             "visible": true,
             "width": 190,
             "x": 10,
-            "y": 6
+            "y": 4
           },
           {
             "height": 4.5,
@@ -2334,10 +2518,10 @@
             "visible": true,
             "width": 190,
             "x": 10,
-            "y": 16.5
+            "y": 17
           },
           {
-            "height": 4.5,
+            "height": 6,
             "id": "el-01a1c8de-0965-759e-beca-a0501524be4c",
             "locked": false,
             "name": "清单票据信息行",
@@ -2353,7 +2537,7 @@
               "letterSpacing": 0,
               "lineHeight": 1.2,
               "padding": 0,
-              "text": "发票代码：{{ invoice.invoiceCode }}　　发票号码：{{ invoice.invoiceNo }}　共 {{ $document.pageCount }} 页　第 {{ $document.pageNumber }} 页",
+              "text": "发票代码：{{ invoice.invoiceCode }}　　发票号码：{{ invoice.invoiceNo }}　　开票日期：{{ invoice.issueDate | date:yyyy年MM月dd日 }}　　共 {{ $document.pageCount }} 页　第 {{ $document.pageNumber }} 页",
               "textAlign": "left",
               "textDecoration": "none",
               "verticalAlign": "middle"
@@ -2363,55 +2547,49 @@
             "visible": true,
             "width": 190,
             "x": 10,
-            "y": 21.5
+            "y": 22
           },
           {
-            "height": 246,
+            "bindings": {
+              "rows": "invoice.items"
+            },
+            "height": 245,
             "id": "el-01a1c8de-0964-747e-80d1-c2a1ee9ebdbd",
             "locked": false,
             "name": "清单明细表",
             "opacity": 1,
             "props": {
               "background": "#ffffff",
-              "borders": {
-                "inner": {
-                  "color": "#a3785c",
-                  "style": "solid",
-                  "width": 0.2
-                },
-                "mode": "all",
-                "outer": {
-                  "color": "#a3785c",
-                  "style": "solid",
-                  "width": 0.3
-                }
-              },
               "color": "#282522",
               "columns": [
                 {
                   "align": "left",
                   "bind": "name",
-                  "title": "货物或应税劳务、服务名称",
-                  "width": 3,
-                  "wrap": true
+                  "title": "项目名称",
+                  "width": 3.4,
+                  "wrap": true,
+                  "widthMode": "fixed"
                 },
                 {
                   "align": "center",
                   "bind": "spec",
                   "title": "规格型号",
-                  "width": 1.1
+                  "width": 1,
+                  "widthMode": "fixed"
                 },
                 {
                   "align": "center",
                   "bind": "unit",
-                  "title": "单位",
-                  "width": 0.7
+                  "title": "单　位",
+                  "width": 0.6,
+                  "widthMode": "fixed"
                 },
                 {
                   "align": "right",
                   "bind": "quantity",
-                  "title": "数量",
-                  "width": 0.9
+                  "title": "数　量",
+                  "width": 0.8,
+                  "widthMode": "fixed"
                 },
                 {
                   "align": "right",
@@ -2420,8 +2598,9 @@
                     "digits": 2,
                     "type": "thousand"
                   },
-                  "title": "单价",
-                  "width": 1.1
+                  "title": "单　价",
+                  "width": 0.9,
+                  "widthMode": "fixed"
                 },
                 {
                   "align": "right",
@@ -2430,15 +2609,17 @@
                     "digits": 2,
                     "type": "thousand"
                   },
-                  "title": "金额",
-                  "width": 1.4
+                  "title": "金　额",
+                  "width": 1.3,
+                  "widthMode": "fixed"
                 },
                 {
                   "align": "center",
                   "bind": "taxRate",
-                  "title": "税率/征收率",
-                  "width": 1.1,
-                  "wrap": true
+                  "title": "税率",
+                  "width": 1,
+                  "wrap": true,
+                  "widthMode": "fixed"
                 },
                 {
                   "align": "right",
@@ -2447,37 +2628,21 @@
                     "digits": 2,
                     "type": "thousand"
                   },
-                  "title": "税额",
-                  "width": 1.3
+                  "title": "税　额",
+                  "width": 1.4,
+                  "widthMode": "fixed"
                 }
               ],
               "fontFamily": "SimSun",
-              "fontSize": 9,
+              "fontSize": 7.5,
+              "headerAlign": "center",
               "headerBackground": "#fffaf6",
               "headerColor": "#a3785c",
               "headerVisible": true,
               "heightMode": "auto",
-              "minRowHeightMm": 6.5,
+              "minRowHeightMm": 4.5,
               "nullText": "",
-              "overflow": {
-                "elementId": "",
-                "enabled": false,
-                "message": "（详见销货清单）",
-                "messageAlign": "",
-                "messageVAlign": "",
-                "scope": "all",
-                "templateId": "",
-                "threshold": 8
-              },
-              "padding": 1.2,
-              "pagination": {
-                "crossPage": true,
-                "fillEmptyRows": true,
-                "fixedRows": false,
-                "positionMode": "fixed",
-                "repeatHeader": true,
-                "rowsPerPage": 0
-              },
+              "padding": 0.5,
               "rows": [
                 [
                   "热敏收银纸",
@@ -2981,8 +3146,33 @@
                 ]
               ],
               "stripe": false,
+              "stripeColor": "#f7f7f7",
+              "borders": {
+                "inner": {
+                  "color": "#a3785c",
+                  "style": "solid",
+                  "width": 0.25
+                },
+                "mode": "all",
+                "outer": {
+                  "color": "#a3785c",
+                  "style": "solid",
+                  "width": 0.25
+                }
+              },
               "summary": {
-                "columns": {},
+                "columns": {
+                  "0": {
+                    "text": "合　　计",
+                    "type": "text"
+                  },
+                  "5": {
+                    "type": "sum"
+                  },
+                  "7": {
+                    "type": "sum"
+                  }
+                },
                 "enabled": true,
                 "position": "bottom",
                 "scope": "lastPage",
@@ -2990,18 +3180,36 @@
                   "bold": true
                 }
               },
+              "overflow": {
+                "elementId": "",
+                "enabled": false,
+                "message": "（详见销货清单）",
+                "messageAlign": "",
+                "messageVAlign": "",
+                "scope": "all",
+                "templateId": "",
+                "threshold": 8
+              },
+              "pagination": {
+                "crossPage": true,
+                "fillEmptyRows": true,
+                "fixedRows": false,
+                "positionMode": "fixed",
+                "repeatHeader": true,
+                "rowsPerPage": 0
+              },
               "merges": [],
-              "mergeRules": []
+              "mergeRules": [],
+              "headerVAlign": "middle",
+              "boxHeightMm": 245,
+              "continuationOverrides": {}
             },
             "rotation": 0,
             "type": "table",
             "visible": true,
             "width": 190,
             "x": 10,
-            "y": 27,
-            "bindings": {
-              "rows": "invoice.items"
-            }
+            "y": 28
           },
           {
             "height": 5,
@@ -3036,15 +3244,21 @@
         "guides": [],
         "height": 297,
         "id": "template-01a1c8de-0960-7095-a761-cc3dd225ee81",
-        "name": "销货清单",
-        "width": 210,
         "margins": {
           "bottom": 24,
           "left": 10,
           "right": 10,
           "top": 12
+        },
+        "name": "销货清单",
+        "width": 210
+      },
+      "requiredElements": [
+        {
+          "elementId": "el-01a1c8de-0964-747e-80d1-c2a1ee9ebdbd",
+          "type": "table"
         }
-      }
+      ]
     }
   ],
   "version": "1.0"
