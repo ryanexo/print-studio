@@ -86,9 +86,11 @@ function required(node: ElementNode | undefined): ElementNode {
   return node
 }
 
-/** 断言文档至少有一个页面模板并返回首个（避免非空断言） */
-function firstTemplate(document: PrintDocument) {
-  const template = document.templates?.[0]
+/** 返回首页使用的页面模板（避免依赖模板列表顺序） */
+function getPageTemplate(document: PrintDocument) {
+  const template = document.templates?.find((candidate) => {
+    return candidate.id === document.pages[0].templateId
+  })
   if (!template) {
     throw new Error('Expected template to exist in document')
   }
@@ -328,10 +330,10 @@ describe('builtin document templates', () => {
     )
     expect(summaryValues(lastTable)[5]).toBe(formatAmount(totalAmount))
 
-    // 汇总区顶边贴合末块底边（跟随区块 gap 0），成员间保持设计间距 4mm
+    // 汇总区与末块底边保持 10mm 间距，成员间保持设计间距 4mm
     const label = findNamed(pages[1], tl('costSheetSummaryLabelName'))
     // 布局坐标统一舍入至 0.01mm，表格自然高度保留三位小数。
-    expect(label.y).toBeCloseTo(lastTable.y + lastTable.height, 2)
+    expect(label.y).toBeCloseTo(lastTable.y + lastTable.height + 10, 2)
     const summaryTable = findNamed(pages[1], tl('costSheetSummaryTableName'))
     expect(summaryTable.y - (label.y + label.height)).toBeCloseTo(4, 5)
 
@@ -574,7 +576,7 @@ describe('builtin template edge alignment', () => {
     expect(table.width).toBe(PO_CONTENT_RIGHT_MM - PO_CONTENT_X_MM)
 
     // 页面模板：标题/分隔线通栏，页脚两块同排同高且右缘对齐
-    const template = firstTemplate(document).page.elements
+    const template = getPageTemplate(document).page.elements
     const title = required(
       template.find((node) => {
         return node.name === tl('purchaseOrderTitleName')
@@ -674,7 +676,7 @@ describe('builtin template edge alignment', () => {
     expect(signature.y - (notes.y + notes.height)).toBeCloseTo(4, 5)
 
     // 页面模板：标题与单号条码上下边缘齐平，页脚两块同排同高
-    const template = firstTemplate(document).page.elements
+    const template = getPageTemplate(document).page.elements
     const title = required(
       template.find((node) => {
         return node.name === tl('costSheetTitleName')

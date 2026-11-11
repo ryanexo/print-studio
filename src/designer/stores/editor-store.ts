@@ -48,11 +48,27 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
     const zIndex = createZIndexStore()
     const document = createDocumentStore({
       ...options,
+      beginPreviewHistory() {
+        history.beginPreview()
+      },
       commitHistory() {
         history.commit()
       },
+      finishPreviewHistory(keep) {
+        history.finishPreview(keep)
+      },
       resetHistory() {
         history.reset()
+      },
+      resetPreviewSession(restoreDocument) {
+        const selectionIds = [...selection.ids]
+        restoreDocument()
+        element.cancelDraft()
+        elementGroup.reset()
+        view.setMarquee(null)
+        view.setDraggingGuide(null)
+        view.setSnapLines({ h: [], pageId: '', v: [] })
+        selection.set(selectionIds)
       },
       resetSession() {
         resetSession(true)

@@ -82,7 +82,7 @@ function pressKey(
 }
 
 describe('keyboard scopes', () => {
-  it('commits a focused rotation edit on Escape before the next undo', async () => {
+  it('rolls back a focused rotation edit on Escape without adding history', async () => {
     disposers.push(installBuiltinCommands(ctx))
     const disposeForms = tdesignFormsPlugin.setup(ctx)
     if (disposeForms) {
@@ -111,12 +111,12 @@ describe('keyboard scopes', () => {
     pressKey(input, 'Escape')
     await flushPromises()
     expect(store.ui.activeDialog.name).toBeNull()
+    expect(store.element.get(node.id)?.rotation).toBe(0)
     pressKey(document.body, 'z', { ctrlKey: true })
     await nextTick()
-    expect(store.element.get(node.id)?.rotation).toBe(0)
+    expect(store.element.get(node.id)).toBeUndefined()
     store.history.redo()
-    expect(store.element.get(node.id)?.rotation).toBe(5)
-    store.history.undo()
+    expect(store.element.get(node.id)?.rotation).toBe(0)
     store.history.undo()
     expect(store.element.get(node.id)).toBeUndefined()
   })
