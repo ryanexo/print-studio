@@ -109,6 +109,17 @@ export function createSelectionStore(deps: {
       )
     })
 
+    /** 多选时的关键对象：对齐基准为「关键对象」时作为不动参照。 */
+    const keyId = ref<null | string>(null)
+
+    const setKeyId = action((id: null | string): void => {
+      if (id !== null && !has.value(id)) {
+        return
+      }
+
+      keyId.value = id
+    }, 'setKeyId')
+
     const selectIds = action((ids: string[], additive = false): void => {
       if (additive) {
         const set = new Set(selectionIds.value)
@@ -127,10 +138,15 @@ export function createSelectionStore(deps: {
         selectedGuideId.value = null
         editingId.value = null
       }
+      // 关键对象随选区更新：仍被选中则保留，否则清除。
+      if (keyId.value && !selectionIds.value.includes(keyId.value)) {
+        keyId.value = null
+      }
     }, 'set')
 
     const clearSelection = action((): void => {
       selectionIds.value = []
+      keyId.value = null
       selectedGuideId.value = null
     }, 'clear')
 
@@ -139,6 +155,7 @@ export function createSelectionStore(deps: {
       if (!page) {
         return
       }
+      keyId.value = null
       selectionIds.value = page.elements
         .filter((node) => node.visible && !node.locked)
         .map((node) => node.id)
@@ -154,6 +171,7 @@ export function createSelectionStore(deps: {
       if (guideId) {
         selectionIds.value = []
         editingId.value = null
+        keyId.value = null
       }
     }, 'selectGuide')
 
@@ -190,6 +208,7 @@ export function createSelectionStore(deps: {
       hoverId,
       ids: selectionIds,
       isEmpty,
+      keyId,
       nodes: selectedNodes,
       primary,
       renamingId,
@@ -200,6 +219,7 @@ export function createSelectionStore(deps: {
       set: selectIds,
       setEditingId,
       setHoverId,
+      setKeyId,
       setRenamingId,
       single,
       unlockedNodes,

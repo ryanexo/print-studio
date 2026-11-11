@@ -1,14 +1,19 @@
 <script setup lang="ts">
 /**
  * 对齐基准选择：选区 / 页面 / 关键对象（同 Illustrator「对齐到」）。
- * 选择关键对象时，从当前选区中指定一个作为不动的参照。
+ * 关键对象直接在画布上单击选区成员设置（见 interactions/move），此处只展示与清除。
  */
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 
+import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
-const store = useEditorContext().store()
+import IconButton from './icon-button.vue'
+
+const ctx = useEditorContext()
+const store = ctx.store()
+const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
 
 const targetOptions = computed(() => {
   return [
@@ -21,63 +26,66 @@ const targetOptions = computed(() => {
   ]
 })
 
-const keyOptions = computed(() => {
-  return store.selection.unlockedNodes.map((node) => {
-    return { label: node.name || node.id, value: node.id }
-  })
+/** 关键对象名称；未设置时提示在画布上单击 */
+const keyName = computed(() => {
+  const id = store.selection.keyId
+  const node = id ? store.element.get(id) : null
+  return node?.name || trans('designer.alignGrid.keyObjectEmptyLabel')
+})
+
+const canSelectKey = computed(() => store.selection.ids.length > 1)
+const showKeyHint = computed(() => {
+  return (
+    store.selection.keyId !== null ||
+    (canSelectKey.value && store.view.alignPanel.target === 'key')
+  )
 })
 
 function changeTarget(value: unknown): void {
   if (value === 'selection' || value === 'page' || value === 'key') {
+    // 选择「关键对象」但尚未设置时，以主对象（选区首个元素）作为初始关键对象
+    if (value === 'key' && !store.selection.keyId && canSelectKey.value) {
+      void ctx.commands.dispatch('element.setKeyObject')
+    }
+
     store.view.updateAlignPanel({ target: value })
   }
 }
-
-function changeKey(value: unknown): void {
-  if (typeof value === 'string') {
-    store.view.updateAlignPanel({ keyId: value })
-  }
-}
-
-/** 关键对象必须落在当前选区内，否则回落到选区首个元素 */
-watch(
-  [() => store.view.alignPanel.target, keyOptions],
-  () => {
-    if (store.view.alignPanel.target !== 'key') {
-      return
-    }
-    const options = keyOptions.value
-    const isValid = options.some(
-      (option) => option.value === store.view.alignPanel.keyId,
-    )
-    if (!isValid) {
-      store.view.updateAlignPanel({ keyId: options[0]?.value ?? '' })
-    }
-  },
-  { immediate: true },
-)
 </script>
 
 <template>
-  <div class="flex shrink-0 flex-nowrap items-center gap-1">
+  <div class="flex min-w-0 max-w-full flex-col gap-1">
     <t-select
-      class="w-[104px] shrink-0"
+      class="!w-full min-w-0"
       size="small"
       :model-value="store.view.alignPanel.target"
       :options="targetOptions"
+      :popup-props="popupProps"
       :aria-label="trans('designer.alignGrid.targetLabel')"
       :title="trans('designer.alignGrid.targetLabel')"
       @change="changeTarget"
+      @popup-visible-change="onVisibleChange"
     />
-    <t-select
+    <div
       v-if="store.view.alignPanel.target === 'key'"
-      class="w-[120px] shrink-0"
-      size="small"
-      :model-value="store.view.alignPanel.keyId"
-      :options="keyOptions"
-      :aria-label="trans('designer.alignGrid.keyObjectLabel')"
-      :title="trans('designer.alignGrid.keyObjectLabel')"
-      @change="changeKey"
-    />
+      class="flex min-w-0 items-center gap-1"
+    >
+      <span
+        class="min-w-0 flex-1 truncate rounded-[3px] border border-edge bg-panel px-2 py-1 text-[12px]"
+        :class="store.selection.keyId ? 'text-ink' : 'text-ink-dim'"
+        :title="trans('designer.alignGrid.keyObjectLabel')"
+      >
+        {{ keyName }}
+      </span>
+      <icon-button
+        v-if="store.selection.keyId"
+        icon="clear"
+        :label="trans('designer.alignGrid.clearKeyObjectLabel')"
+        @click="ctx.commands.dispatch('element.clearKeyObject')"
+      />
+    </div>
+    <p v-if="showKeyHint" class="text-[11px] leading-[16px] text-ink-dim">
+      {{ trans('designer.alignGrid.keyObjectHint') }}
+    </p>
   </div>
 </template>

@@ -5,6 +5,7 @@ import type { ActionProps } from '@/components/button-group'
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 
 import { ButtonGroup } from '@/components/button-group'
+import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { findToolById } from '@/designer/tools'
 import { trans } from '@/locales/runtime'
@@ -12,6 +13,8 @@ import { trans } from '@/locales/runtime'
 import DesignerForm from '../forms/designer-form.vue'
 import AlignGrid from '../ui/align-grid.vue'
 import AlignTarget from '../ui/align-target.vue'
+import FormBlock from '../ui/form-block.vue'
+import IconButton from '../ui/icon-button.vue'
 import Icon from '../ui/icon.vue'
 import CheckToggle from './check-toggle.vue'
 
@@ -19,6 +22,7 @@ const toolFormProps = { labelWidth: 36 }
 const ctx = useEditorContext()
 const store = ctx.store()
 const { commands } = ctx
+const { popupProps } = usePopupLayer()
 
 const snapToGrid = settingModel('snapToGrid')
 const snapToGuides = settingModel('snapToGuides')
@@ -114,21 +118,31 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
           {{ trans('designer.optionsBar.alignLabel') }}
         </span>
         <align-grid />
-        <div class="h-5 w-px shrink-0 bg-edge"></div>
-        <span class="shrink-0 text-[11px] text-ink-dim">
-          {{ trans('designer.optionsBar.distributeLabel') }}
-        </span>
-        <align-grid kind="distribute" />
-        <div class="h-5 w-px shrink-0 bg-edge"></div>
-        <span class="shrink-0 text-[11px] text-ink-dim">
-          {{ trans('designer.optionsBar.spacingLabel') }}
-        </span>
-        <align-grid kind="spacing" />
-        <div class="h-5 w-px shrink-0 bg-edge"></div>
-        <span class="shrink-0 text-[11px] text-ink-dim">
-          {{ trans('designer.optionsBar.alignToLabel') }}
-        </span>
-        <align-target />
+        <t-popup v-bind="popupProps" trigger="click" placement="bottom-left">
+          <icon-button
+            icon="dots"
+            :label="trans('designer.optionsBar.moreAlignLabel')"
+          />
+          <template #content>
+            <div class="w-60 max-w-[calc(100vw-32px)] whitespace-normal">
+              <form-block
+                :title="trans('designer.controlPanel.distributeObjectsSection')"
+              >
+                <align-grid kind="distribute" />
+              </form-block>
+              <form-block
+                :title="trans('designer.controlPanel.distributeSpacingSection')"
+              >
+                <align-grid kind="spacing" />
+              </form-block>
+              <form-block
+                :title="trans('designer.controlPanel.alignToSection')"
+              >
+                <align-target />
+              </form-block>
+            </div>
+          </template>
+        </t-popup>
         <div class="h-5 w-px shrink-0 bg-edge"></div>
         <check-toggle
           v-model="snapToGrid"

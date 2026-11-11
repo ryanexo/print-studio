@@ -81,6 +81,75 @@ function requireValue<Value>(value: null | undefined | Value): Value {
   return value
 }
 
+describe('key object selection', () => {
+  it.each([false, true])(
+    'keeps the selection and key object on a click without pointermove (Shift on release: %s)',
+    (shiftOnRelease) => {
+      const first = requireValue(store.element.add('rect', { x: 10, y: 15 }))
+      const second = requireValue(store.element.add('rect', { x: 60, y: 15 }))
+      store.selection.set([first.id, second.id])
+      store.selection.setKeyId(first.id)
+      const commit = vi.spyOn(store.history, 'commit')
+      const onError = vi.fn()
+      window.addEventListener('error', onError)
+
+      try {
+        beginMoveDrag(
+          store,
+          pointerEvent('pointerdown', 60, 15),
+          second.id,
+          store.page.active,
+        )
+        dispatchPointer('pointerup', 60, 15, shiftOnRelease)
+
+        expect(onError).not.toHaveBeenCalled()
+        expect(store.selection.ids).toEqual([first.id, second.id])
+        expect(store.selection.keyId).toBe(second.id)
+        expect(commit).not.toHaveBeenCalled()
+      } finally {
+        window.removeEventListener('error', onError)
+      }
+    },
+  )
+
+  it('preserves the key object when Shift-clicking another selected member', () => {
+    const first = requireValue(store.element.add('rect'))
+    const second = requireValue(store.element.add('rect'))
+    store.selection.set([first.id, second.id])
+    store.selection.setKeyId(first.id)
+
+    beginMoveDrag(
+      store,
+      pointerEvent('pointerdown', 0, 0, true),
+      second.id,
+      store.page.active,
+    )
+    dispatchPointer('pointerup', 0, 0, true)
+
+    expect(store.selection.ids).toEqual([first.id, second.id])
+    expect(store.selection.keyId).toBe(first.id)
+  })
+
+  it('selects an unselected element without assigning it as a key object', () => {
+    const first = requireValue(store.element.add('rect'))
+    const second = requireValue(store.element.add('rect'))
+    const third = requireValue(store.element.add('rect'))
+    store.selection.set([first.id, second.id])
+    store.selection.setKeyId(first.id)
+
+    beginMoveDrag(
+      store,
+      pointerEvent('pointerdown', 0, 0),
+      third.id,
+      store.page.active,
+    )
+    dispatchPointer('pointerup', 0, 0)
+
+    expect(store.selection.ids).toEqual([third.id])
+    expect(store.selection.keyId).toBeNull()
+  })
+})
+
 describe('creation snapping', () => {
   it.each(['rect', 'line'])(
     'snaps %s anchors and endpoints to elements',

@@ -38,6 +38,9 @@ const pageSelection = computed<ElementNode[]>(() => {
   return store.selection.getNodesOnPage(props.page.id, { visible: true })
 })
 
+/** 关键对象：多选时作为对齐 / 分布的不动参照，单独加粗描边 */
+const keyId = computed(() => store.selection.keyId)
+
 const moveTarget = computed(() => {
   return pageSelection.value.find((node) => {
     return !node.locked
@@ -287,7 +290,12 @@ function onRotateDown(event: PointerEvent): void {
       </svg>
       <div
         v-else
-        class="pointer-events-none absolute z-canvas-selection-member border border-accent/50"
+        class="pointer-events-none absolute z-canvas-selection-member"
+        :class="
+          node.id === keyId
+            ? 'border-2 border-accent'
+            : 'border border-accent/50'
+        "
         :style="boxStyle(node)"
       ></div>
     </template>

@@ -322,6 +322,8 @@
     "eventsPluginDescription": "根据编辑器状态与动作派发全局事件（selection:changed / element:* / history:* 等）",
     "commandsPluginDescription": "注册全部内置命令（file.* / edit.* / view.* / page.* / data.* / export.* / element.* / tool.use.*）",
     "applyTemplateTitle": "应用模板…",
+    "setKeyObjectTitle": "设为关键对象",
+    "clearKeyObjectTitle": "清除关键对象",
     "groupTitle": "编组",
     "ungroupTitle": "取消编组"
   },
@@ -335,6 +337,7 @@
   },
   "optionsBar": {
     "alignLabel": "对齐",
+    "moreAlignLabel": "更多对齐选项",
     "distributeLabel": "分布",
     "spacingLabel": "间距",
     "alignToLabel": "对齐到",
@@ -1036,7 +1039,10 @@
     "targetSelectionLabel": "选区",
     "targetPageLabel": "页面",
     "targetKeyLabel": "关键对象",
-    "keyObjectLabel": "关键对象（保持不动）"
+    "keyObjectLabel": "关键对象（保持不动）",
+    "keyObjectEmptyLabel": "在画布上单击选区内的元素",
+    "clearKeyObjectLabel": "清除关键对象",
+    "keyObjectHint": "多选时在画布上单击其中一个元素即可设为关键对象，它保持不动（单击空白或按 Esc 清除）。"
   },
   "canvasBackground": {
     "defaultLabel": "默认",
