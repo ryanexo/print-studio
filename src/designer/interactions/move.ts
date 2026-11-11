@@ -46,12 +46,15 @@ export function beginMoveDrag(
     event.clientY,
     store.view.zoom,
   )
-  const startNodes = store.selection.unlockedNodes.map((node) => {
+  let startNodes = store.selection.unlockedNodes.map((node) => {
     return { geometry: nodeGeometrySnapshot(node), id: node.id }
   })
   if (startNodes.length === 0) {
     return
   }
+  const originalNodes = startNodes
+  const originalIds = originalNodes.map((node) => node.id)
+  let duplicateIds: string[] = []
   const startBounds = unionRects(
     startNodes.map((startNode) =>
       rotatedAabb(
@@ -69,16 +72,49 @@ export function beginMoveDrag(
     return
   }
   const excludeIds = new Set(startNodes.map((node) => node.id))
-  const updateGeometry = createGeometryUpdater(store, page)
+  let updateGeometry = createGeometryUpdater(store, page)
 
   startStagePointerDrag(store, {
-    onEnd(_session, moved) {
+    onEnd(session, moved) {
+      if (duplicateIds.length > 0 && !session.event.altKey) {
+        const patches = duplicateIds.flatMap((duplicateId, index) => {
+          const duplicate = store.element.get(duplicateId)
+          const original = originalNodes[index]
+          if (!duplicate || !original) {
+            return []
+          }
+          return [{ id: original.id, patch: nodeGeometrySnapshot(duplicate) }]
+        })
+        store.element.removeIds(duplicateIds, { transient: true })
+        updateGeometry(patches)
+        store.selection.set(originalIds)
+      }
       if (moved) {
         store.view.setSnapLines({ h: [], pageId: '', v: [] })
         store.history.commit()
       }
     },
     onMove(session: DragSession) {
+      if (session.event.altKey && duplicateIds.length === 0) {
+        updateGeometry(
+          originalNodes.map(({ geometry, id }) => {
+            return { id, patch: geometry }
+          }),
+        )
+        store.element.duplicate(originalIds, 0, { transient: true })
+        duplicateIds = [...store.selection.ids]
+        startNodes = duplicateIds.flatMap((id, index) => {
+          const original = originalNodes[index]
+          if (!original) {
+            return []
+          }
+          return [{ geometry: original.geometry, id }]
+        })
+        for (const id of duplicateIds) {
+          excludeIds.add(id)
+        }
+        updateGeometry = createGeometryUpdater(store, page)
+      }
       const current = getStageService(store).contentMmFromClient(
         session.event.clientX,
         session.event.clientY,

@@ -46,6 +46,12 @@ export interface CommandMenuEntry {
   label?: string
 }
 
+export interface CommandSubmenu {
+  icon?: string
+  id: string
+  label: string
+}
+
 export interface CommandDefinition {
   /** 菜单勾选态（视图开关类命令） */
   checked?: (...args: unknown[]) => boolean
@@ -82,6 +88,7 @@ export interface CommandDefinition {
    * 声明后自动获得键盘触发能力，与菜单解耦。
    */
   shortcut?: string | string[]
+  submenu?: CommandSubmenu
   /** 默认标题（菜单 / 日志展示） */
   title: string
   tool?: ToolItem

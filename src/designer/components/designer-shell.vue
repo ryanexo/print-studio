@@ -2,13 +2,11 @@
 import { useEventListener } from '@vueuse/core'
 import { computed, onMounted } from 'vue'
 
-import type { ContextMenuItem } from '@/designer/commands/menu-types'
 import type { CommandGroup } from '@/designer/commands/types'
 
 import { ErrorBoundary } from '@/components/error-fallback'
 import { describeError } from '@/core/errors'
-import { toMenuItems } from '@/designer/commands/menu-adapter'
-import { divider } from '@/designer/commands/menu-types'
+import { buildCommandMenuItems } from '@/designer/commands/menu-adapter'
 import { COMMAND_GROUP_LABELS } from '@/designer/commands/types'
 import { useCommandShortcuts } from '@/designer/commands/use-command-shortcuts'
 import { useEditorContext } from '@/designer/context/editor-context'
@@ -85,7 +83,7 @@ const menus = computed(() => {
   return MENU_GROUP_ORDER.map((group) => {
     return {
       icon: MENU_GROUP_ICONS[group],
-      items: buildMenuItems(group),
+      items: buildCommandMenuItems(commands.byGroup(group), execute),
       label: COMMAND_GROUP_LABELS[group],
     }
   })
@@ -103,25 +101,6 @@ function execute(id: string, ...args: unknown[]): void {
 
 function fitToViewport(): void {
   execute('view.zoomFit')
-}
-
-function buildMenuItems(group: CommandGroup): ContextMenuItem[] {
-  const items: ContextMenuItem[] = []
-  for (const command of commands.byGroup(group)) {
-    const entries = toMenuItems(command, execute)
-    if (entries.length === 0) {
-      continue
-    }
-    if (
-      command.dividerBefore &&
-      items.length > 0 &&
-      items[items.length - 1].type === 'item'
-    ) {
-      items.push(divider())
-    }
-    items.push(...entries)
-  }
-  return items
 }
 
 useCommandShortcuts(ctx)
