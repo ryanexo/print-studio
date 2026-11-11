@@ -15,6 +15,7 @@ import { trans } from '@/locales/runtime'
 
 import DesignerForm from '../forms/designer-form.vue'
 import AlignGrid from '../ui/align-grid.vue'
+import AlignTarget from '../ui/align-target.vue'
 import FormBlock from '../ui/form-block.vue'
 import HintText from '../ui/hint-text.vue'
 import IconButton from '../ui/icon-button.vue'
@@ -216,26 +217,21 @@ watch(
             }}
           </hint-text>
         </form-block>
-        <form-block
-          :title="trans('designer.controlPanel.selectionAlignSection')"
-        >
+        <form-block :title="trans('designer.controlPanel.alignObjectsSection')">
           <align-grid />
         </form-block>
-        <form-block :title="trans('designer.controlPanel.distributeSection')">
-          <div class="flex gap-1">
-            <icon-button
-              icon="dist-h"
-              :label="
-                trans('designer.controlPanel.distributeHorizontallyLabel')
-              "
-              @click="commands.dispatch('element.distribute.h')"
-            />
-            <icon-button
-              icon="dist-v"
-              :label="trans('designer.controlPanel.distributeVerticallyLabel')"
-              @click="commands.dispatch('element.distribute.v')"
-            />
-          </div>
+        <form-block
+          :title="trans('designer.controlPanel.distributeObjectsSection')"
+        >
+          <align-grid kind="distribute" />
+        </form-block>
+        <form-block
+          :title="trans('designer.controlPanel.distributeSpacingSection')"
+        >
+          <align-grid kind="spacing" />
+        </form-block>
+        <form-block :title="trans('designer.controlPanel.alignToSection')">
+          <align-target />
         </form-block>
       </template>
 

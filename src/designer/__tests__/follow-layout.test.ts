@@ -142,7 +142,7 @@ describe('canvas follow layout', () => {
     expectGap(block, [source])
     const other = required(store.element.add('rect', { y: 100 }))
     store.selection.set([source.id, footer.id, other.id])
-    store.element.distribute('v')
+    store.element.distribute('vcenter')
     expectGap(block, [source])
   })
 

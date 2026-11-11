@@ -1,3 +1,4 @@
+import type { AlignTarget } from '@/core/align'
 import type {
   DataSource,
   ElementLayoutPatch,
@@ -116,8 +117,14 @@ export interface PanelDragState {
   y: number
 }
 
-export type AlignMode =
-  'bottom' | 'hcenter' | 'left' | 'right' | 'top' | 'vcenter'
+export type { AlignMode } from '@/core/align'
+
+/** 对齐面板选项；spacing 为 null 时自动计算间距。 */
+export interface AlignPanelState {
+  keyId: string
+  spacing: null | number
+  target: AlignTarget
+}
 
 export type PageLayoutMode = 'grid' | 'horizontal' | 'vertical'
 

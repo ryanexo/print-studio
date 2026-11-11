@@ -1,57 +1,102 @@
 <script setup lang="ts">
-import type { AlignMode } from '@/designer/stores/types'
-
+/**
+ * 对齐面板按钮组（对齐 Adobe Illustrator 的 Align 面板）：
+ * align 为对齐对象，distribute 为分布对象，spacing 为分布间距（附固定间距输入）。
+ * 全部经命令注册表分发，按钮与菜单共用同一批命令。
+ */
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
 import IconButton from './icon-button.vue'
 
-const { commands } = useEditorContext()
+type AlignGridKind = 'align' | 'distribute' | 'spacing'
 
-const items: { icon: string; labelKey: string; mode: AlignMode }[] = [
-  {
-    icon: 'align-left',
-    labelKey: 'designer.alignGrid.alignLeftLabel',
-    mode: 'left',
-  },
-  {
-    icon: 'align-hcenter',
-    labelKey: 'designer.alignGrid.alignCenterLabel',
-    mode: 'hcenter',
-  },
-  {
-    icon: 'align-right',
-    labelKey: 'designer.alignGrid.alignRightLabel',
-    mode: 'right',
-  },
-  {
-    icon: 'align-top',
-    labelKey: 'designer.alignGrid.alignTopLabel',
-    mode: 'top',
-  },
-  {
-    icon: 'align-vcenter',
-    labelKey: 'designer.alignGrid.alignMiddleLabel',
-    mode: 'vcenter',
-  },
-  {
-    icon: 'align-bottom',
-    labelKey: 'designer.alignGrid.alignBottomLabel',
-    mode: 'bottom',
-  },
-]
+interface AlignGridItem {
+  commandId: string
+  icon: string
+  labelKey: string
+}
+
+const GRID_ITEMS: Record<AlignGridKind, AlignGridItem[]> = {
+  align: [
+    ['left', 'alignLeftLabel'],
+    ['hcenter', 'alignCenterLabel'],
+    ['right', 'alignRightLabel'],
+    ['top', 'alignTopLabel'],
+    ['vcenter', 'alignMiddleLabel'],
+    ['bottom', 'alignBottomLabel'],
+  ].map(([mode, label]) => {
+    return {
+      commandId: `element.align.${mode}`,
+      icon: `align-${mode}`,
+      labelKey: `designer.alignGrid.${label}`,
+    }
+  }),
+  distribute: [
+    ['left', 'distributeLeftLabel'],
+    ['hcenter', 'distributeCenterLabel'],
+    ['right', 'distributeRightLabel'],
+    ['top', 'distributeTopLabel'],
+    ['vcenter', 'distributeMiddleLabel'],
+    ['bottom', 'distributeBottomLabel'],
+  ].map(([mode, label]) => {
+    return {
+      commandId: `element.distribute.${mode}`,
+      icon: `dist-${mode}`,
+      labelKey: `designer.alignGrid.${label}`,
+    }
+  }),
+  spacing: [
+    ['h', 'distributeSpacingHorizontallyLabel'],
+    ['v', 'distributeSpacingVerticallyLabel'],
+  ].map(([direction, label]) => {
+    return {
+      commandId: `element.distributeSpacing.${direction}`,
+      icon: `space-${direction}`,
+      labelKey: `designer.alignGrid.${label}`,
+    }
+  }),
+}
+
+const props = withDefaults(defineProps<{ kind?: AlignGridKind }>(), {
+  kind: 'align',
+})
+
+const ctx = useEditorContext()
+const { commands } = ctx
+const store = ctx.store()
+
+function updateSpacing(value: unknown): void {
+  const spacing =
+    typeof value === 'number' && Number.isFinite(value) ? value : null
+  store.view.updateAlignPanel({ spacing })
+}
 </script>
 
 <template>
   <!-- 内边距由外层 form-block 内容容器统一提供 -->
-  <div class="grid shrink-0 grid-cols-6 gap-1">
+  <div class="flex shrink-0 flex-nowrap items-center gap-1">
     <icon-button
-      v-for="item in items"
-      :key="item.mode"
+      v-for="item in GRID_ITEMS[props.kind]"
+      :key="item.commandId"
       :icon="item.icon"
       :label="trans(item.labelKey)"
       class="justify-self-center"
-      @click="commands.dispatch(`element.align.${item.mode}`)"
+      @click="commands.dispatch(item.commandId)"
+    />
+    <t-input-number
+      v-if="props.kind === 'spacing'"
+      class="w-[104px] shrink-0"
+      theme="normal"
+      size="small"
+      :allow-input-over-limit="true"
+      :decimal-places="2"
+      :model-value="store.view.alignPanel.spacing ?? undefined"
+      :placeholder="trans('designer.alignGrid.spacingAutoPlaceholder')"
+      :suffix="trans('designer.optionsBar.distanceUnit')"
+      :title="trans('designer.alignGrid.spacingValueLabel')"
+      :aria-label="trans('designer.alignGrid.spacingValueLabel')"
+      @change="updateSpacing"
     />
   </div>
 </template>
