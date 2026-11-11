@@ -11,6 +11,7 @@ import { trans } from '@/locales/runtime'
 
 import DesignerForm from '../forms/designer-form.vue'
 import AlignGrid from '../ui/align-grid.vue'
+import AlignTarget from '../ui/align-target.vue'
 import Icon from '../ui/icon.vue'
 import CheckToggle from './check-toggle.vue'
 
@@ -54,32 +55,6 @@ const activeTool = computed(() => {
   const command = commands.get(`tool.use.${store.view.activeTool}`)
   return command ? findToolById(store.view.activeTool, ctx.elements) : undefined
 })
-
-/** 分布动作对：横向 / 纵向分布 */
-const distributeActions: ActionProps[] = [
-  {
-    'aria-label': trans('designer.optionsBar.distributeHorizontallyLabel'),
-    id: 'distribute-h',
-    onClick: function () {
-      execute('element.distribute.h')
-    },
-    shape: 'square',
-    slots: { icon: () => [h(Icon, { class: 'h-4 w-4', name: 'dist-h' })] },
-    title: trans('designer.optionsBar.distributeHorizontallyLabel'),
-    variant: 'outline',
-  },
-  {
-    'aria-label': trans('designer.optionsBar.distributeVerticallyLabel'),
-    id: 'distribute-v',
-    onClick: function () {
-      execute('element.distribute.v')
-    },
-    shape: 'square',
-    slots: { icon: () => [h(Icon, { class: 'h-4 w-4', name: 'dist-v' })] },
-    title: trans('designer.optionsBar.distributeVerticallyLabel'),
-    variant: 'outline',
-  },
-]
 
 const historyActions = computed<ActionProps[]>(() => {
   return [
@@ -140,7 +115,20 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
         </span>
         <align-grid />
         <div class="h-5 w-px shrink-0 bg-edge"></div>
-        <button-group :actions="distributeActions" :wrap="false" />
+        <span class="shrink-0 text-[11px] text-ink-dim">
+          {{ trans('designer.optionsBar.distributeLabel') }}
+        </span>
+        <align-grid kind="distribute" />
+        <div class="h-5 w-px shrink-0 bg-edge"></div>
+        <span class="shrink-0 text-[11px] text-ink-dim">
+          {{ trans('designer.optionsBar.spacingLabel') }}
+        </span>
+        <align-grid kind="spacing" />
+        <div class="h-5 w-px shrink-0 bg-edge"></div>
+        <span class="shrink-0 text-[11px] text-ink-dim">
+          {{ trans('designer.optionsBar.alignToLabel') }}
+        </span>
+        <align-target />
         <div class="h-5 w-px shrink-0 bg-edge"></div>
         <check-toggle
           v-model="snapToGrid"

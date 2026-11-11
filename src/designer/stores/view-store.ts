@@ -14,7 +14,7 @@ import {
 
 import type { createScopeStore } from './scope-store'
 import type { createSelectionStore } from './selection-store'
-import type { GuideDragState, PageLayoutMode } from './types'
+import type { AlignPanelState, GuideDragState, PageLayoutMode } from './types'
 
 import { PAGE_GAP_MM, STAGE_MARGIN_MM } from './types'
 
@@ -71,8 +71,19 @@ export function createViewStore(deps: {
       snapToMargins: true,
     })
 
+    /** 对齐面板的临时选项：对齐基准、关键对象与固定间距（null 为自动间距） */
+    const alignPanel = reactive<AlignPanelState>({
+      keyId: '',
+      spacing: null,
+      target: 'selection',
+    })
+
     function updateSettings(patch: Partial<typeof settings>): void {
       Object.assign(settings, patch)
+    }
+
+    function updateAlignPanel(patch: Partial<AlignPanelState>): void {
+      Object.assign(alignPanel, patch)
     }
 
     function setSpacePanning(value: boolean): void {
@@ -289,6 +300,7 @@ export function createViewStore(deps: {
 
     return {
       activeTool,
+      alignPanel,
       canvasBackground,
       canvasBackgroundPreset,
       contentSizeMm,
@@ -314,6 +326,7 @@ export function createViewStore(deps: {
       setZoom,
       snapLines,
       spacePanning,
+      updateAlignPanel,
       updateSettings,
       viewportSize,
       zoom,

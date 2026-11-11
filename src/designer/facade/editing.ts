@@ -1,20 +1,38 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { AlignMode } from '@/core/events'
+import type {
+  AlignMode,
+  AlignOptions,
+  DistributeSpacingOptions,
+  SpacingDirection,
+} from '@/core/align'
 
 import type { EntityReference, FacadeAccess } from './entities'
 
 import { entityId } from './entities'
 
+const LEGACY_DISTRIBUTE_MODES: Partial<Record<string, AlignMode>> = {
+  h: 'hcenter',
+  v: 'vcenter',
+}
+
 export function createEditingFacade(access: FacadeAccess) {
   return {
     edit: {
-      align: (mode: AlignMode) => access.command('element.align', mode),
+      align: (mode: AlignMode, options?: AlignOptions) =>
+        access.command('element.align', mode, options),
       copy: () => access.command('edit.copy'),
       cut: () => access.command('edit.cut'),
       delete: () => access.command('edit.delete'),
-      distribute: (axis: 'h' | 'v') =>
-        access.command('element.distribute', axis),
+      /** 分布对象；'h' / 'v' 为旧版按中心点分布的简写 */
+      distribute: (mode: 'h' | 'v' | AlignMode, options?: AlignOptions) => {
+        const resolved = LEGACY_DISTRIBUTE_MODES[mode] ?? mode
+        return access.command('element.distribute', resolved, options)
+      },
+      distributeSpacing: (
+        direction: SpacingDirection,
+        options?: DistributeSpacingOptions,
+      ) => access.command('element.distributeSpacing', direction, options),
       duplicate: () => access.command('edit.duplicate'),
       nudge: (dx: number, dy: number) =>
         access.command('element.nudge', dx, dy),

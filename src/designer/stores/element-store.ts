@@ -2,15 +2,31 @@ import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
 import type {
+  AlignAxis,
+  AlignItem,
+  AlignMode,
+  AlignOffsets,
+  AlignOptions,
+  DistributeSpacingOptions,
+  SpacingDirection,
+} from '@/core/align'
+import type {
   GroupMovePlacement,
   GroupReorderMode,
   GroupTreeKey,
   GroupTreeNode,
 } from '@/core/element-group'
 import type { ElementRegistry } from '@/core/element-registry'
-import type { NodeGeometry, Point } from '@/core/geometry'
+import type { NodeGeometry, Point, Rect } from '@/core/geometry'
 import type { ElementLayoutPatch, ElementNode, PageNode } from '@/core/types'
 
+import {
+  alignModeAxis,
+  computeAlignOffsets,
+  computeDistributeOffsets,
+  computeDistributeSpacingOffsets,
+  spacingDirectionAxis,
+} from '@/core/align'
 import {
   applyMeasureSize,
   cloneElement,
@@ -33,7 +49,7 @@ import {
   getElementMinSize,
 } from '@/core/element-transform'
 import { pruneFollowBlocks } from '@/core/follow-block'
-import { rotatedAabb, translateNodePatch, unionRects } from '@/core/geometry'
+import { rotatedAabb, translateNodePatch } from '@/core/geometry'
 import {
   captureLayoutReferences,
   copyLayoutReferences,
@@ -54,7 +70,7 @@ import type { createHistoryStore } from './history-store'
 import type { createLayoutStore } from './layout-store'
 import type { createScopeStore } from './scope-store'
 import type { createSelectionStore } from './selection-store'
-import type { AlignMode, ElementQueryOptions, MutationOptions } from './types'
+import type { ElementQueryOptions, MutationOptions } from './types'
 import type { createUiStore } from './ui-store'
 
 export function createElementStore(deps: {
@@ -590,149 +606,132 @@ export function createElementStore(deps: {
       pushHistory()
     }, 'rename')
 
-    const alignSelection = action((mode: AlignMode): void => {
+    /** 选区内未锁定元素的轴对齐包围盒，及其所在页面范围 */
+    function collectAlignItems(): null | {
+      items: AlignItem[]
+      nodes: Map<string, ElementNode>
+      pageBounds: Rect
+    } {
       const nodes = deps.selection.unlockedNodes
-      if (nodes.length === 0) {
-        return
-      }
-      const page = getNodeById(nodes[0].id)?.page
+      const page = nodes[0] ? getNodeById(nodes[0].id)?.page : undefined
       if (!page) {
-        return
+        return null
       }
-      const bounds = unionRects(
-        nodes.map((node) =>
-          rotatedAabb(
-            { height: node.height, width: node.width, x: node.x, y: node.y },
-            node.rotation,
-          ),
-        ),
-      )
-      if (!bounds) {
-        return
-      }
-      const usePage = nodes.length === 1
-      const targetLeft = usePage ? 0 : bounds.x
-      const targetRight = usePage ? page.width : bounds.x + bounds.width
-      const targetTop = usePage ? 0 : bounds.y
-      const targetBottom = usePage ? page.height : bounds.y + bounds.height
-
-      for (const node of nodes) {
-        const aabb = rotatedAabb(
-          { height: node.height, width: node.width, x: node.x, y: node.y },
-          node.rotation,
-        )
-        // 平移量入补丁助手：点驱动元素（线）连带平移顶点
-        if (mode === 'left') {
-          Object.assign(node, translateNodePatch(node, targetLeft - aabb.x, 0))
-        } else if (mode === 'hcenter') {
-          Object.assign(
-            node,
-            translateNodePatch(
-              node,
-              (targetLeft + targetRight) / 2 - (aabb.x + aabb.width / 2),
-              0,
+      return {
+        items: nodes.map((node) => {
+          return {
+            box: rotatedAabb(
+              { height: node.height, width: node.width, x: node.x, y: node.y },
+              node.rotation,
             ),
-          )
-        } else if (mode === 'right') {
-          Object.assign(
-            node,
-            translateNodePatch(node, targetRight - (aabb.x + aabb.width), 0),
-          )
-        } else if (mode === 'top') {
-          Object.assign(node, translateNodePatch(node, 0, targetTop - aabb.y))
-        } else if (mode === 'vcenter') {
-          Object.assign(
-            node,
-            translateNodePatch(
-              node,
-              0,
-              (targetTop + targetBottom) / 2 - (aabb.y + aabb.height / 2),
-            ),
-          )
-        } else if (mode === 'bottom') {
-          Object.assign(
-            node,
-            translateNodePatch(node, 0, targetBottom - (aabb.y + aabb.height)),
-          )
-        }
+            id: node.id,
+          }
+        }),
+        nodes: new Map(nodes.map((node) => [node.id, node])),
+        pageBounds: { height: page.height, width: page.width, x: 0, y: 0 },
       }
-      deps.layout.apply(
-        ['bottom', 'top', 'vcenter'].includes(mode)
-          ? nodes.map((node) => node.id)
-          : [],
-      )
-      pushHistory()
-    }, 'align')
+    }
 
-    const distributeSelection = action((axis: 'h' | 'v'): void => {
-      const nodes = deps.selection.unlockedNodes
-      if (nodes.length < 3) {
-        toast(trans('designer.elementStore.insufficientDistributionSelection'))
-        return
-      }
-      const page = getNodeById(nodes[0].id)?.page
-      if (!page) {
-        return
-      }
-      const boxes = nodes.map((node) => {
-        return {
-          aabb: rotatedAabb(
-            { height: node.height, width: node.width, x: node.x, y: node.y },
-            node.rotation,
-          ),
-          node,
-        }
-      })
-      const key = axis === 'h' ? 'x' : 'y'
-      boxes.sort((a, b) => a.aabb[key] - b.aabb[key])
-      const first = boxes[0]
-      const last = boxes[boxes.length - 1]
-      const firstCenter =
-        axis === 'h'
-          ? first.aabb.x + first.aabb.width / 2
-          : first.aabb.y + first.aabb.height / 2
-      const lastCenter =
-        axis === 'h'
-          ? last.aabb.x + last.aabb.width / 2
-          : last.aabb.y + last.aabb.height / 2
-      const step = (lastCenter - firstCenter) / (boxes.length - 1)
-      for (const [index, box] of boxes.entries()) {
-        if (index === 0 || index === boxes.length - 1) {
+    /** 沿指定轴平移元素；点驱动元素（线）经补丁助手连带平移顶点 */
+    function applyAxisOffsets(
+      nodes: Map<string, ElementNode>,
+      axis: AlignAxis,
+      offsets: AlignOffsets,
+    ): void {
+      for (const [id, delta] of offsets) {
+        const node = nodes.get(id)
+        if (!node) {
           continue
         }
-        const targetCenter = firstCenter + step * index
-        // 平移量入补丁助手：点驱动元素（线）连带平移顶点
-        if (axis === 'h') {
-          Object.assign(
-            box.node,
-            translateNodePatch(
-              box.node,
-              targetCenter - (box.aabb.x + box.aabb.width / 2),
-              0,
-            ),
-          )
-        } else {
-          Object.assign(
-            box.node,
-            translateNodePatch(
-              box.node,
-              0,
-              targetCenter - (box.aabb.y + box.aabb.height / 2),
-            ),
-          )
-        }
+        const patch =
+          axis === 'x'
+            ? translateNodePatch(node, delta, 0)
+            : translateNodePatch(node, 0, delta)
+        Object.assign(node, patch)
       }
-      deps.layout.apply(
-        axis === 'v' ? boxes.slice(1, -1).map(({ node }) => node.id) : [],
-      )
+      deps.layout.apply(axis === 'y' ? [...offsets.keys()] : [])
       pushHistory()
-    }, 'distribute')
+    }
+
+    const alignSelection = action(
+      (mode: AlignMode, options: AlignOptions = {}): void => {
+        const collected = collectAlignItems()
+        if (!collected) {
+          return
+        }
+        const offsets = computeAlignOffsets(collected.items, mode, {
+          ...options,
+          pageBounds: collected.pageBounds,
+        })
+        applyAxisOffsets(collected.nodes, alignModeAxis(mode), offsets)
+      },
+      'align',
+    )
+
+    const distributeSelection = action(
+      (mode: AlignMode, options: AlignOptions = {}): void => {
+        const collected = collectAlignItems()
+        if (!collected) {
+          return
+        }
+        const offsets = computeDistributeOffsets(collected.items, mode, {
+          ...options,
+          pageBounds: collected.pageBounds,
+        })
+        if (!offsets) {
+          toast(
+            trans('designer.elementStore.insufficientDistributionSelection'),
+          )
+          return
+        }
+        applyAxisOffsets(collected.nodes, alignModeAxis(mode), offsets)
+      },
+      'distribute',
+    )
+
+    const distributeSpacingSelection = action(
+      (
+        direction: SpacingDirection,
+        options: DistributeSpacingOptions = {},
+      ): void => {
+        const collected = collectAlignItems()
+        if (!collected) {
+          return
+        }
+        const offsets = computeDistributeSpacingOffsets(
+          collected.items,
+          direction,
+          { ...options, pageBounds: collected.pageBounds },
+        )
+        if (!offsets) {
+          const hasFixedSpacing =
+            typeof options.spacing === 'number' &&
+            Number.isFinite(options.spacing)
+          toast(
+            trans(
+              hasFixedSpacing
+                ? 'designer.elementStore.insufficientSpacingSelection'
+                : 'designer.elementStore.insufficientDistributionSelection',
+            ),
+          )
+          return
+        }
+        applyAxisOffsets(
+          collected.nodes,
+          spacingDirectionAxis(direction),
+          offsets,
+        )
+      },
+      'distributeSpacing',
+    )
+
     return {
       add: addElement,
       align: alignSelection,
       cancelDraft,
       commitDraft,
       distribute: distributeSelection,
+      distributeSpacing: distributeSpacingSelection,
       draftElement,
       draftPageId,
       duplicate: duplicateNodes,

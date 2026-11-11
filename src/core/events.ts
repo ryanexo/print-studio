@@ -13,6 +13,7 @@
 
 import mitt from 'mitt'
 
+import type { AlignMode, SpacingDirection } from './align'
 import type {
   DataSource,
   ElementGroup,
@@ -73,8 +74,7 @@ export interface DesignerDialogState {
 
 export type DesignerToastKind = 'error' | 'info' | 'success'
 
-export type AlignMode =
-  'bottom' | 'hcenter' | 'left' | 'right' | 'top' | 'vcenter'
+export type { AlignMode } from './align'
 
 /** `action:<name>` 泛化事件的 payload：任意 store action 的调用记录 */
 export interface StoreActionEvent {
@@ -144,15 +144,16 @@ export type DesignerEventMap = {
   'element:added': { node: ElementNode; pageId: string }
 
   'element:aligned': { mode: AlignMode }
-  'element:distributed': { axis: 'h' | 'v' }
+  'element:distributed': { mode: AlignMode }
   'element:duplicated': { sourceIds: string[]; sourceNodes: ElementNode[] }
   'element:flags-changed': { id: string; locked: boolean; visible: boolean }
-
   'element:nudged': { deltaX: number; deltaY: number }
-  'element:removed': { ids: string[]; nodes: ElementNode[] }
 
+  'element:removed': { ids: string[]; nodes: ElementNode[] }
   'element:renamed': { id: string; name: string }
+
   'element:reordered': { nodeId?: string; pageId?: string }
+  'element:spacingDistributed': { direction: SpacingDirection }
   /** transient = 拖拽 / 输入等连续中间态（未入历史） */
   'element:updated': {
     node: ElementNode | null

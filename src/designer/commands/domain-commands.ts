@@ -321,6 +321,11 @@ export function installDomainCommands(
       (store) => store.element.distribute,
     ),
     createDomainCommand(
+      'element.distributeSpacing',
+      elementTitle,
+      (store) => store.element.distributeSpacing,
+    ),
+    createDomainCommand(
       'element.nudge',
       elementTitle,
       (store) => store.element.nudge,

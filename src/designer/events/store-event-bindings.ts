@@ -315,7 +315,9 @@ function createElementBindings(
         }
       }
     },
-    distribute: (axis) => () => bus.emit('element:distributed', { axis }),
+    distribute: (mode) => () => bus.emit('element:distributed', { mode }),
+    distributeSpacing: (direction) => () =>
+      bus.emit('element:spacingDistributed', { direction }),
     duplicate(ids) {
       const sourceNodes = store.element.getMany(ids)
       return () =>

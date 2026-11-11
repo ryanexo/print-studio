@@ -1,5 +1,11 @@
 import type { ErrorRuntime } from './components/error-fallback/core'
-import type { AlignMode, DesignerEventMap, TypedEventBus } from './core/events'
+import type {
+  AlignMode,
+  AlignOptions,
+  DistributeSpacingOptions,
+  SpacingDirection,
+} from './core/align'
+import type { DesignerEventMap, TypedEventBus } from './core/events'
 import type { RuntimeConfigOptions } from './core/runtime-config'
 import type {
   DataSource,
@@ -165,11 +171,15 @@ export interface DesignStudio {
     save(): Promise<void>
   }
   readonly edit: {
-    align(mode: AlignMode): void
+    align(mode: AlignMode, options?: AlignOptions): void
     copy(): void
     cut(): void
     delete(): void
-    distribute(axis: 'h' | 'v'): void
+    distribute(mode: 'h' | 'v' | AlignMode, options?: AlignOptions): void
+    distributeSpacing(
+      direction: SpacingDirection,
+      options?: DistributeSpacingOptions,
+    ): void
     duplicate(): void
     nudge(dx: number, dy: number): void
     paste(): void

@@ -1,6 +1,5 @@
 import { nextTick } from 'vue'
 
-import type { CommandDefinition } from '@/designer/commands/types'
 /**
  * 内置命令全集：与既有快捷键 / 菜单行为逐条对应（1:1 迁移）。
  * 设计器外壳（designer-shell）不再硬编码任何按键或菜单动作——
@@ -9,6 +8,8 @@ import type { CommandDefinition } from '@/designer/commands/types'
  * 快捷键触发行为保持：preventDefault 仅在原有调用了 preventDefault 的按键上生效；
  * 复制/剪切/粘贴、工具字母键、Esc 放行浏览器默认行为（preventDefault: false）。
  */
+import type { AlignMode, AlignOptions, SpacingDirection } from '@/core/align'
+import type { CommandDefinition } from '@/designer/commands/types'
 import type { EditorContext } from '@/designer/context/editor-context'
 
 import { clamp } from '@/core/units'
@@ -23,6 +24,41 @@ import { installDomainCommands } from './domain-commands'
 /** 选区谓词：与原菜单禁用逻辑一致 */
 function selectionLocked(ctx: EditorContext): boolean {
   return ctx.store().selection.hasLocked
+}
+
+const ALIGN_COMMANDS: { mode: AlignMode; title: string }[] = [
+  { mode: 'left', title: 'designer.builtins.alignLeftTitle' },
+  { mode: 'hcenter', title: 'designer.builtins.alignCenterTitle' },
+  { mode: 'right', title: 'designer.builtins.alignRightTitle' },
+  { mode: 'top', title: 'designer.builtins.alignTopTitle' },
+  { mode: 'vcenter', title: 'designer.builtins.alignMiddleTitle' },
+  { mode: 'bottom', title: 'designer.builtins.alignBottomTitle' },
+]
+
+const DISTRIBUTE_COMMANDS: { mode: AlignMode; title: string }[] = [
+  { mode: 'left', title: 'designer.builtins.distributeLeftTitle' },
+  { mode: 'hcenter', title: 'designer.builtins.distributeCenterTitle' },
+  { mode: 'right', title: 'designer.builtins.distributeRightTitle' },
+  { mode: 'top', title: 'designer.builtins.distributeTopTitle' },
+  { mode: 'vcenter', title: 'designer.builtins.distributeMiddleTitle' },
+  { mode: 'bottom', title: 'designer.builtins.distributeBottomTitle' },
+]
+
+const SPACING_COMMANDS: { direction: SpacingDirection; title: string }[] = [
+  {
+    direction: 'h',
+    title: 'designer.builtins.distributeSpacingHorizontallyTitle',
+  },
+  {
+    direction: 'v',
+    title: 'designer.builtins.distributeSpacingVerticallyTitle',
+  },
+]
+
+/** 读取对齐面板当前的对齐基准与关键对象，供对齐 / 分布命令使用 */
+function readAlignPanelOptions(ctx: EditorContext): AlignOptions {
+  const { keyId, target } = ctx.store().view.alignPanel
+  return { keyId, target }
 }
 
 export function installBuiltinCommands(ctx: EditorContext): () => void {
@@ -1140,17 +1176,8 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
 
-    /* ---------------- 对齐与分布（编程调用 / 扩展入口） ---------------- */
-    ...(
-      [
-        ['left', 'designer.builtins.alignLeftTitle'],
-        ['hcenter', 'designer.builtins.alignCenterTitle'],
-        ['right', 'designer.builtins.alignRightTitle'],
-        ['top', 'designer.builtins.alignTopTitle'],
-        ['vcenter', 'designer.builtins.alignMiddleTitle'],
-        ['bottom', 'designer.builtins.alignBottomTitle'],
-      ] as const
-    ).map(([mode, title], index) => {
+    /* ---------------- 对齐、分布对象与分布间距（Illustrator Align 面板） ---------------- */
+    ...ALIGN_COMMANDS.map(({ mode, title }, index) => {
       return {
         enabled: hasSelection,
         group: 'layout' as const,
@@ -1158,7 +1185,11 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         id: `element.align.${mode}`,
         order: 1 + index,
         run: (ctx_: EditorContext) =>
-          ctx_.commands.invoke('element.align', mode),
+          ctx_.commands.invoke(
+            'element.align',
+            mode,
+            readAlignPanelOptions(ctx_),
+          ),
         get title() {
           return trans('designer.builtins.alignElementsTitle', {
             alignment: trans(title),
@@ -1166,29 +1197,43 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         },
       }
     }),
-    {
-      dividerBefore: true,
-      enabled: hasSelection,
-      group: 'layout',
-      icon: 'dist-h',
-      id: 'element.distribute.h',
-      order: 10,
-      run: (ctx_) => ctx_.commands.invoke('element.distribute', 'h'),
-      get title() {
-        return trans('designer.builtins.distributeHorizontallyTitle')
-      },
-    },
-    {
-      enabled: hasSelection,
-      group: 'layout',
-      icon: 'dist-v',
-      id: 'element.distribute.v',
-      order: 11,
-      run: (ctx_) => ctx_.commands.invoke('element.distribute', 'v'),
-      get title() {
-        return trans('designer.builtins.distributeVerticallyTitle')
-      },
-    },
+    ...DISTRIBUTE_COMMANDS.map(({ mode, title }, index) => {
+      return {
+        dividerBefore: index === 0,
+        enabled: hasSelection,
+        group: 'layout' as const,
+        icon: `dist-${mode}`,
+        id: `element.distribute.${mode}`,
+        order: 10 + index,
+        run: (ctx_: EditorContext) =>
+          ctx_.commands.invoke(
+            'element.distribute',
+            mode,
+            readAlignPanelOptions(ctx_),
+          ),
+        get title() {
+          return trans(title)
+        },
+      }
+    }),
+    ...SPACING_COMMANDS.map(({ direction, title }, index) => {
+      return {
+        dividerBefore: index === 0,
+        enabled: hasSelection,
+        group: 'layout' as const,
+        icon: `space-${direction}`,
+        id: `element.distributeSpacing.${direction}`,
+        order: 20 + index,
+        run: (ctx_: EditorContext) =>
+          ctx_.commands.invoke('element.distributeSpacing', direction, {
+            ...readAlignPanelOptions(ctx_),
+            spacing: ctx_.store().view.alignPanel.spacing,
+          }),
+        get title() {
+          return trans(title)
+        },
+      }
+    }),
 
     /* ---------------- 方向键微移（保留 Shift 步进语义） ---------------- */
     {
