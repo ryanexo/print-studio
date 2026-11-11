@@ -200,13 +200,17 @@ test('文档容器可重置，导航离开后移除运行容器', async ({ page 
 })
 
 for (const runner of [
-  { id: 'code-first', button: '生成客户通知单', status: 'HTML 已生成' },
-  { id: 'studio', button: '页面与元素操作', status: '页面与元素操作完成' },
-  { id: 'elements', button: '注入数据输出 HTML', status: '输出完成；告警' },
-  { id: 'document', button: '查看已配置数据源', status: '共 2 个数据源' },
-  { id: 'layout', button: '页面模板与奇偶页', status: '并应用到 2 个页面' },
-  { id: 'order', button: '搭建订单文档并输出', status: '订单文档输出完成' },
-  { id: 'errors', button: '统一错误提示与记录', status: '领域异常已转换为用户提示并记录' },
+  { button: '生成客户通知单', id: 'code-first', status: 'HTML 已生成' },
+  { button: '页面与元素操作', id: 'studio', status: '页面与元素操作完成' },
+  { button: '注入数据输出 HTML', id: 'elements', status: '输出完成；告警' },
+  { button: '查看已配置数据源', id: 'document', status: '共 2 个数据源' },
+  { button: '页面模板与奇偶页', id: 'layout', status: '并应用到 2 个页面' },
+  { button: '搭建订单文档并输出', id: 'order', status: '订单文档输出完成' },
+  {
+    button: '统一错误提示与记录',
+    id: 'errors',
+    status: '领域异常已转换为用户提示并记录',
+  },
 ]) {
   test(`案例可运行：${runner.id}`, async ({ page }) => {
     const errors: string[] = []
@@ -257,9 +261,7 @@ test('命令式挂载案例可挂载与卸载设计器', async ({ page }) => {
   ).toBeVisible({ timeout: 30000 })
   await expect(page.locator('iframe.print-studio-frame')).toHaveCount(1)
   await page.getByRole('button', { exact: true, name: '卸载' }).click()
-  await expect(
-    page.getByText('设计器已卸载', { exact: true }),
-  ).toBeVisible()
+  await expect(page.getByText('设计器已卸载', { exact: true })).toBeVisible()
   await expect(page.locator('iframe.print-studio-frame')).toHaveCount(0)
   expect(errors).toEqual([])
 })
