@@ -328,14 +328,13 @@ describe('output resource preparation', () => {
 
   it('keeps the web document and input stable while remote fonts are loading', async () => {
     let release: (faces: FontFace[]) => void = () => {}
-    installFonts(
-      vi.fn(
-        () =>
-          new Promise<FontFace[]>((resolve) => {
-            release = resolve
-          }),
-      ),
+    const load = vi.fn(
+      () =>
+        new Promise<FontFace[]>((resolve) => {
+          release = resolve
+        }),
     )
+    installFonts(load)
     const template = fixture()
     template.pages[0].elements[0].props.autoHeight = false
     const context = createEditorRuntime({
@@ -350,6 +349,7 @@ describe('output resource preparation', () => {
     store.element.updateProps(store.document.data.pages[0].elements[0].id, {
       text: 'Changed template',
     })
+    await vi.waitFor(() => expect(load).toHaveBeenCalled())
     release([])
     const result = await pending
     expect(result.html).toContain('Original')

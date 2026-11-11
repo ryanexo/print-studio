@@ -41,6 +41,12 @@ export interface ToastItem {
   text: string
 }
 
+export interface ExportDialogState {
+  completed: boolean
+  format: 'html' | 'pdf'
+  minimized: boolean
+}
+
 export interface EditingContext {
   dialogSessionId?: number
   pageId: string

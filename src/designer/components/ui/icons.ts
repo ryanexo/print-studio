@@ -133,6 +133,7 @@ export const ICON_COMPONENTS: Readonly<Partial<Record<string, Component>>> = {
   qrcode: QrcodeIcon,
   rect: RectangleIcon,
   redo: RollfrontIcon,
+  refresh: RefreshIcon,
   rename: EditIcon,
   rotate: RotateIcon,
   ruler: RulerIcon,

@@ -1023,6 +1023,38 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         return trans('designer.builtins.exportPdfTitle')
       },
     },
+    {
+      enabled: () =>
+        store().rendering.active && store().rendering.paused === false,
+      icon: 'close',
+      id: 'export.pause',
+      order: 12,
+      run: () => actions().pauseExport(),
+      get title() {
+        return trans('designer.builtins.pauseExportTitle')
+      },
+    },
+    {
+      enabled: () =>
+        store().rendering.active && store().rendering.paused === true,
+      icon: 'refresh',
+      id: 'export.resume',
+      order: 13,
+      run: () => actions().resumeExport(),
+      get title() {
+        return trans('designer.builtins.resumeExportTitle')
+      },
+    },
+    {
+      enabled: () => store().rendering.active,
+      icon: 'close',
+      id: 'export.cancel',
+      order: 14,
+      run: () => actions().cancelExport(),
+      get title() {
+        return trans('designer.builtins.cancelExportTitle')
+      },
+    },
 
     /* ---------------- 层级（右键菜单 + Ctrl+[ / ]） ---------------- */
     {

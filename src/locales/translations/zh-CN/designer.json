@@ -293,6 +293,9 @@
     "printTitle": "打印",
     "exportHtmlTitle": "导出 HTML",
     "exportPdfTitle": "导出 PDF",
+    "pauseExportTitle": "暂停导出",
+    "resumeExportTitle": "继续导出",
+    "cancelExportTitle": "取消导出",
     "elementSettingsHelp": "在独立弹窗中集中调整元素属性与样式",
     "elementSettingsTitle": "元素设置…",
     "bringForwardTitle": "上移一层",
@@ -1521,5 +1524,21 @@
     "customize": "独立设置",
     "reset": "恢复继承",
     "inheritBorders": "继承表格设置"
+  },
+  "exportProgressDialog": {
+    "exportTitle": "正在导出 {format}",
+    "completed": "文件已生成",
+    "minimize": "最小化",
+    "expand": "恢复窗口",
+    "pause": "暂停",
+    "resume": "继续",
+    "cancel": "取消导出",
+    "paused": "已暂停",
+    "prepare": "正在展开文档…",
+    "resources": "正在准备字体与图片…",
+    "render": "正在渲染页面",
+    "serialize": "正在生成文件…",
+    "pageProgress": "页面 {completed} / {total}",
+    "hint": "可最小化窗口继续编辑，任务结束后自动收起。"
   }
 }

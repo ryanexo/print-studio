@@ -55,6 +55,11 @@ export function resolveColumnWidthsMm(
   const fixedSum = resolved.reduce((sum: number, width) => {
     return sum + (width ?? 0)
   }, 0)
+  const hasWeightedColumns = resolved.some((width) => width === null)
+  const fixedScale =
+    !hasWeightedColumns && fixedSum > 0 && fixedSum < elementWidthMm * 0.5
+      ? elementWidthMm / fixedSum
+      : 1
   const remaining = Math.max(0, elementWidthMm - fixedSum)
   const weightTotal =
     columns.reduce((sum: number, column, index) => {
@@ -62,7 +67,10 @@ export function resolveColumnWidthsMm(
     }, 0) || 1
   return columns.map((column, index) => {
     const self = resolved[index]
-    const base = self ?? remaining * (positiveWidth(column) / weightTotal)
+    const base =
+      self === null
+        ? remaining * (positiveWidth(column) / weightTotal)
+        : self * fixedScale
     let width = base
     if ((column.minWidthMm ?? 0) > 0) {
       width = Math.max(width, column.minWidthMm as number)

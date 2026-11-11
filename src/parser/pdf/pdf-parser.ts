@@ -11,6 +11,7 @@ import type { jsPDF } from 'jspdf'
  */
 
 import type { ElementRegistry } from '@/core/element-registry'
+import type { RenderProgress } from '@/core/render/render-task'
 import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
 
 import { elementRegistry } from '@/core/element-registry'
@@ -26,16 +27,19 @@ import {
   PdfDraw,
   RASTER_PX_PER_MM,
 } from '@/core/render/pdf-draw'
+import { waitIfRenderPaused, yieldRenderTask } from '@/core/render/render-task'
 import { trans } from '@/locales/runtime'
 
 import type { DocumentParser } from '../types'
 
 export interface PdfParseOptions {
   fontCss?: string
+  onProgress?: (progress: RenderProgress) => void
   onWarning?: (message: string) => void
   /** 光栅化密度（每毫米像素），默认 300dpi */
   rasterPxPerMm?: number
   signal?: AbortSignal
+  waitIfPaused?: () => Promise<void>
 }
 
 async function embedHtmlImages(
@@ -99,7 +103,15 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
         )
       }
       await this.renderPage(pdf, draw, page, document, rasterPxPerMm, options)
+      options.onProgress?.({
+        completed: pageIndex + 1,
+        stage: 'render',
+        total: document.pages.length,
+      })
+      await waitIfRenderPaused(options.waitIfPaused)
+      await yieldRenderTask(options.signal)
     }
+    options.onProgress?.({ completed: 1, stage: 'serialize', total: 1 })
     return pdf.output('blob')
   }
 
@@ -211,7 +223,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     if (background !== '#ffffff') {
       draw.rect(0, 0, page.width, page.height, { fill: background })
     }
-    for (const node of page.elements) {
+    for (const [index, node] of page.elements.entries()) {
       options.signal?.throwIfAborted()
       if (!node.visible) {
         continue
@@ -258,6 +270,10 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       } finally {
         pdf.restoreGraphicsState()
         draw.resetElementOpacity()
+      }
+      if (index % 4 === 3) {
+        await waitIfRenderPaused(options.waitIfPaused)
+        await yieldRenderTask(options.signal)
       }
     }
   }

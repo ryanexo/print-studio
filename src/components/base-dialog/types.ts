@@ -4,6 +4,7 @@ export interface BaseDialogProps {
   beforeClose?: (context: DialogCloseContext) => boolean
   bodyPadding?: boolean
   cancelBtn?: DialogProps['cancelBtn']
+  closable?: boolean
   closeOnEscKeydown?: boolean
   closeOnOverlayClick?: boolean
   confirmBtn?: DialogProps['confirmBtn']

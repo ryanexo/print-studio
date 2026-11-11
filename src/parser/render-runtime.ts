@@ -1,4 +1,5 @@
 import type { ElementRegistry } from '@/core/element-registry'
+import type { RenderProgress } from '@/core/render/render-task'
 import type { ResourceExecutionOptions } from '@/core/render/resource-task'
 import type { RuntimeConfig } from '@/core/runtime-config'
 import type { PrintDocument } from '@/core/types'
@@ -22,7 +23,10 @@ import { builtinHtmlParser, builtinPdfParser, parserRegistry } from './registry'
 import { getWorkerCapabilities } from './worker/worker-capabilities'
 import { RenderWorkerClient } from './worker/worker-client'
 
-export interface RenderExecutionOptions extends ResourceExecutionOptions {}
+export interface RenderExecutionOptions extends ResourceExecutionOptions {
+  onProgress?: (progress: RenderProgress) => void
+  waitIfPaused?: () => Promise<void>
+}
 
 export interface RenderExecution {
   backend: 'hybrid' | 'main' | 'worker'
@@ -104,6 +108,7 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     const startedGeneration = generation
     execution.signal?.throwIfAborted()
     const started = performance.now()
+    execution.onProgress?.({ completed: 0, stage: 'prepare', total: 1 })
     const config = options.config?.() ?? createRuntimeConfig().rendering
     const parser = parsers.get<Blob | string, typeof parseOptions>(format)
     if (!parser) {
@@ -131,7 +136,13 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     if (resultExecution.backend !== 'main') {
       const kind = resultExecution.backend === 'worker' ? 'html' : 'prepare'
       const workerOptions = parseOptions
-        ? { ...parseOptions, onWarning: undefined }
+        ? {
+            ...parseOptions,
+            onProgress: undefined,
+            onWarning: undefined,
+            signal: undefined,
+            waitIfPaused: undefined,
+          }
         : undefined
       const result = await worker.execute(
         {
@@ -146,6 +157,7 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
         config.workerTimeoutMs,
         snapshot,
         execution.signal,
+        execution,
       )
       execution.signal?.throwIfAborted()
 
@@ -163,11 +175,13 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
       warnings = [...prepared.warnings]
       output = await parser.parse(prepared.document, {
         ...parseOptions,
+        onProgress: execution.onProgress,
         onWarning(message: string) {
           warnings.push(message)
           parseOptions?.onWarning?.(message)
         },
         signal: execution.signal,
+        waitIfPaused: execution.waitIfPaused,
       })
     }
 
@@ -252,11 +266,12 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     execution.signal?.addEventListener('abort', abort, { once: true })
     pending.add(controller)
     try {
-      return await runResourceTask(
+      const config = options.config?.() ?? createRuntimeConfig().rendering
+      const resourceWarnings: string[] = []
+      execution.onProgress?.({ completed: 0, stage: 'resources', total: 1 })
+      const fonts = await runResourceTask(
         async (signal) => {
-          const config = options.config?.() ?? createRuntimeConfig().rendering
-          const resourceWarnings: string[] = []
-          const preparation = prepareResources(
+          return await prepareResources(
             document,
             input,
             elements,
@@ -264,43 +279,28 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
             signal,
             (message) => resourceWarnings.push(message),
           )
-          if (!preparation) {
-            const result = await execute(
-              format,
-              document,
-              input,
-              parseOptions,
-              {
-                ...execution,
-                signal,
-              },
-            )
-            result.warnings = [
-              ...new Set([...resourceWarnings, ...result.warnings]),
-            ]
-            return result
-          }
-
-          const fonts = await preparation
-          try {
-            signal.throwIfAborted()
-            const result = await execute(
-              format,
-              document,
-              input,
-              { ...parseOptions, fontCss: fonts.css },
-              { ...execution, signal },
-            )
-            result.warnings = [
-              ...new Set([...resourceWarnings, ...result.warnings]),
-            ]
-            return result
-          } finally {
-            fonts.dispose()
-          }
         },
         { ...execution, signal: controller.signal },
       )
+      try {
+        await execution.waitIfPaused?.()
+        controller.signal.throwIfAborted()
+        const result = await execute(
+          format,
+          document,
+          input,
+          fonts ? { ...parseOptions, fontCss: fonts.css } : parseOptions,
+          { ...execution, signal: controller.signal },
+        )
+        await execution.waitIfPaused?.()
+        controller.signal.throwIfAborted()
+        result.warnings = [
+          ...new Set([...resourceWarnings, ...result.warnings]),
+        ]
+        return result
+      } finally {
+        fonts?.dispose()
+      }
     } finally {
       pending.delete(controller)
       execution.signal?.removeEventListener('abort', abort)

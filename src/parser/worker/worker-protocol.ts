@@ -1,3 +1,4 @@
+import type { RenderProgress } from '@/core/render/render-task'
 import type { PrintDocument } from '@/core/types'
 import type { Translations } from '@/locales/types'
 
@@ -27,6 +28,17 @@ export interface RenderWorkerFailure {
   message: string
   stack?: string
   userMessage?: string
+}
+
+export interface RenderWorkerCheckpoint {
+  checkpoint: number
+  id: number
+  progress?: RenderProgress
+}
+
+export interface RenderWorkerContinue {
+  id: number
+  resume: number
 }
 
 export type RenderWorkerOutput =

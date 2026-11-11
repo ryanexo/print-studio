@@ -4,10 +4,14 @@ import { HtmlParser } from '@/parser/html/html-parser'
 import { PdfParser } from '@/parser/pdf/pdf-parser'
 
 import { createPage, deserializeDocument } from '../document-model'
-import { resolvePageBackground } from '../render/color'
+import { resolvePageBackground, resolvePdfColor } from '../render/color'
 import { PdfDraw } from '../render/pdf-draw'
 
 describe('page background rendering', () => {
+  it('resolves CSS colors for PDF drawing primitives', () => {
+    expect(resolvePdfColor('rgba(255, 0, 0, 0.4)')).toBe('#ff9999')
+    expect(resolvePdfColor('rgba(255, 0, 0, 1)')).toBe('#ff0000')
+  })
   it.each([
     ['rgba(255, 5, 5, 0.31)', '#ffb2b2'],
     ['rgb(255, 5, 5)', '#ff0505'],
