@@ -3,6 +3,7 @@ import { computed, reactive, ref, toRefs } from 'vue'
 
 import type { Point, Rect } from '@/core/geometry'
 import type { CanvasBackgroundId } from '@/designer/config/canvas-background'
+import type { PreferenceStorage } from '@/studio-types'
 
 import { unionRects } from '@/core/geometry'
 import { clamp, round } from '@/core/units'
@@ -20,6 +21,7 @@ import { PAGE_GAP_MM, STAGE_MARGIN_MM } from './types'
 
 export function createViewStore(deps: {
   persistPreferences?: boolean
+  preferenceStorage?: PreferenceStorage
   scope: Pick<
     ReturnType<typeof createScopeStore>,
     'layoutMode' | 'pageGap' | 'pages'
@@ -110,10 +112,12 @@ export function createViewStore(deps: {
 
     function loadCanvasBackground(): CanvasBackgroundPreference {
       try {
-        const raw =
-          deps.persistPreferences === false
-            ? null
+        let raw: null | string = null
+        if (deps.persistPreferences !== false) {
+          raw = deps.preferenceStorage
+            ? deps.preferenceStorage.get(CANVAS_BG_KEY)
             : localStorage.getItem(CANVAS_BG_KEY)
+        }
         if (raw) {
           const data = JSON.parse(raw) as Partial<CanvasBackgroundPreference>
           const color =
@@ -134,6 +138,10 @@ export function createViewStore(deps: {
     const canvasPreference = ref<CanvasBackgroundPreference>(
       loadCanvasBackground(),
     )
+
+    function restorePreferences(): void {
+      canvasPreference.value = loadCanvasBackground()
+    }
 
     const canvasBackgroundPreset = computed(() => canvasPreference.value.preset)
 
@@ -162,6 +170,13 @@ export function createViewStore(deps: {
         preset,
       }
       if (deps.persistPreferences === false) {
+        return
+      }
+      if (deps.preferenceStorage) {
+        deps.preferenceStorage.set(
+          CANVAS_BG_KEY,
+          JSON.stringify(canvasPreference.value),
+        )
         return
       }
       try {
@@ -311,6 +326,7 @@ export function createViewStore(deps: {
       pageLayouts,
       pagesBoundsMm,
       pxPerMm,
+      restorePreferences,
       scrollPos,
       setCanvasBackground,
       setCursorContent,

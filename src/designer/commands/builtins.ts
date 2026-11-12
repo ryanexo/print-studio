@@ -1411,12 +1411,29 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
   ]
 
-  const disposeCommands = ctx.commands.registerScoped(commands)
+  const pluginCommandIds = new Set(
+    [
+      'designer.commands',
+      'designer.menu',
+      'designer.commands.override',
+    ].flatMap((point) => {
+      return ctx.extensions
+        .list<{ id: string }>(point)
+        .map((entry) => entry.value.id)
+    }),
+  )
+  const disposeCommands = ctx.commands.registerScoped(
+    commands.filter((command) => !pluginCommandIds.has(command.id)),
+  )
+  const disposeFallbacks = ctx.commands.registerFallbackScoped(
+    commands.filter((command) => pluginCommandIds.has(command.id)),
+  )
   const disposeTools = installToolCommands(ctx)
 
   return () => {
     disposeTools()
     disposeCommands()
+    disposeFallbacks()
     disposeDomains()
   }
 }

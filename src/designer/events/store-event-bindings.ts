@@ -460,6 +460,8 @@ function createPluginBindings(
   return {
     add: (name) => () => bus.emit('plugin:registered', { name }),
     remove: (name) => () => bus.emit('plugin:disposed', { name }),
+    transition: (name, status) => () =>
+      bus.emit('plugin:state-changed', { name, status }),
   }
 }
 

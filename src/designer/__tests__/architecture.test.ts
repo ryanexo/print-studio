@@ -220,6 +220,28 @@ describe('editor architecture', () => {
     ctx.commands.unregister(override.id)
   })
 
+  it('removes only the scoped registration being disposed', () => {
+    const original = { id: 'test.command', run: vi.fn(), title: 'Original' }
+    const shared = { id: original.id, run: vi.fn(), title: 'Scoped' }
+    ctx.commands.register(original)
+    const first = ctx.commands.registerScoped([shared])
+    const second = ctx.commands.registerScoped([shared])
+
+    first()
+    first()
+    expect(ctx.commands.get(original.id)).toBe(shared)
+    second()
+    second()
+    expect(ctx.commands.get(original.id)).toBe(original)
+
+    const scoped = ctx.commands.registerScoped([shared])
+    const replacement = { id: original.id, run: vi.fn(), title: 'Replacement' }
+    ctx.commands.register(replacement)
+    scoped()
+    expect(ctx.commands.get(original.id)).toBe(replacement)
+    ctx.commands.unregister(original.id)
+  })
+
   it('does not swallow unregistered element contract errors', async () => {
     expect(() => ctx.store().element.add('unregistered')).toThrow(
       'unregistered',

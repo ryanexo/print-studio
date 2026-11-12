@@ -8,6 +8,7 @@ import { defineComponent, h } from 'vue'
 
 import TemplateLibraryDialog from '../components/dialogs/template-library-dialog.vue'
 import { getEditorContext } from '../context/editor-context'
+import { builtinEventsPlugin } from '../plugins/domain-builtins'
 import { templateLibraryPlugin } from '../plugins/template-library'
 
 const { loadFrame } = vi.hoisted(() => {
@@ -28,6 +29,7 @@ const dialogStub = defineComponent({
     return () => {
       return props.visible
         ? h('section', { 'aria-label': props.title }, [
+            slots['header-actions']?.(),
             slots.default?.(),
             h('footer', slots.footer?.()),
           ])
@@ -170,6 +172,47 @@ describe('template library dialog', () => {
       expect(hasCard(wrapper, '欢迎模板（横向 A4）')).toBe(true)
     } finally {
       disposeProvider()
+    }
+  })
+
+  it('updates template actions and catalog when a provider plugin is installed or removed', async () => {
+    const disposeEvents = builtinEventsPlugin.setup(ctx)
+    const create = vi.fn(async () => {})
+    const list = vi.fn(async () => [])
+    const name = 'test:mutable-provider'
+
+    try {
+      const wrapper = await mountDialog()
+      expect(wrapper.text()).not.toContain('保存当前文档')
+
+      ctx.plugins.use({
+        name,
+        setup(context) {
+          return context.templateLibrary.register({
+            create,
+            id: name,
+            list,
+            title: () => '动态来源',
+          })
+        },
+      })
+      await flushPromises()
+      expect(wrapper.text()).toContain('保存当前文档')
+      expect(wrapper.text()).toContain('上传模板')
+      expect(wrapper.text()).toContain('动态来源')
+      expect(list).toHaveBeenCalledOnce()
+
+      await clickButton(wrapper, '保存当前文档')
+      expect(create).toHaveBeenCalledWith(ctx.store().document.getDocument())
+
+      ctx.plugins.dispose(name)
+      await flushPromises()
+      expect(wrapper.text()).not.toContain('保存当前文档')
+      expect(wrapper.text()).not.toContain('上传模板')
+      expect(wrapper.text()).not.toContain('动态来源')
+    } finally {
+      ctx.plugins.dispose(name)
+      disposeEvents?.()
     }
   })
 

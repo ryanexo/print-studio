@@ -1,5 +1,115 @@
 import { expect, test } from '@playwright/test'
 
+test('starts locally without SaaS API requests', async ({ page }) => {
+  const apiRequests: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/')) {
+      apiRequests.push(request.url())
+    }
+  })
+  await page.goto('/')
+  await expect(page.locator('[data-designer-shell]')).toBeVisible()
+  await expect(
+    page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
+  ).toBeHidden()
+  expect(apiRequests).toEqual([])
+})
+
+test('installs prepared SaaS services in an embedded designer', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.locator('[data-designer-shell]')).toBeVisible()
+  const result = await page.evaluate(async () => {
+    const studioModule = await import('/src/studio.ts')
+    const saasModule = await import('/src/plugins/saas/index.ts')
+    const modelModule = await import('/src/core/document-model.ts')
+    const workspace = modelModule.createSeedDocument()
+    workspace.name = 'Embedded SaaS'
+    const saveCalls: number[] = []
+    const client = saasModule.createSaasClient({
+      api: {
+        async getWorkspace() {
+          return { document: workspace, revision: 5, updatedAt: 1 }
+        },
+        async saveWorkspace(revision) {
+          saveCalls.push(revision)
+          return { revision: revision + 1, updatedAt: 2 }
+        },
+      },
+    })
+    const prepared = await client.prepare({
+      authenticate: false,
+      exports: false,
+      logout: false,
+      preferences: false,
+      saveDelayMs: 20,
+      templates: false,
+      workspace: true,
+    })
+    const studio = studioModule.createPrintStudio(prepared.designerOptions)
+    const container = document.createElement('div')
+    container.style.cssText = 'width: 1024px; height: 640px'
+    document.body.append(container)
+    try {
+      await studio.mount({ el: container, plugins: [prepared.plugin] })
+      const initialName = studio.document.data.name
+      studio.document.rename('Changed in embedded SaaS')
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      studio.unmount()
+      prepared.dispose()
+      return { initialName, saveCalls }
+    } finally {
+      studio.dispose()
+      container.remove()
+    }
+  })
+  expect(result).toEqual({ initialName: 'Embedded SaaS', saveCalls: [5] })
+})
+
+test('keeps the plugin workspace and export lifecycle on the designer event bus', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.locator('[data-designer-shell]')).toBeVisible()
+  const result = await page.evaluate(async () => {
+    const { createSaasClient } = await import('/src/plugins/saas/index.ts')
+    const target = window as unknown as {
+      __designer: import('../src/designer/context/editor-context').EditorContext
+    }
+    const events: string[] = []
+    const off = target.__designer.events.on('*', (name) =>
+      events.push(String(name)),
+    )
+    const current = target.__designer.store().document.getPersistentDocument()
+    const client = createSaasClient({
+      api: {
+        async saveWorkspace(revision) {
+          return { revision: revision + 1, updatedAt: 1 }
+        },
+      },
+    })
+    try {
+      target.__designer.plugins.use(client, {
+        initialRevision: 2,
+        initialSnapshot: current,
+        logout: false,
+        saveDelayMs: 20,
+        workspace: true,
+      })
+      target.__designer.store().document.rename('Event test')
+      await new Promise((resolve) => setTimeout(resolve, 80))
+      target.__designer.plugins.dispose('saas:services')
+      return events
+    } finally {
+      off()
+    }
+  })
+  expect(result).toContain('plugin:registered')
+  expect(result).toContain('document:changed')
+  expect(result).toContain('plugin:disposed')
+})
+
 test('covers the entire minimum workspace when scrolling a small viewport', async ({
   page,
 }) => {

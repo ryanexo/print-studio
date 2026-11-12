@@ -1080,6 +1080,11 @@
     "appliedTemplateTitle": "模板：{templateName}"
   },
   "templateLibrary": {
+    "createTemplate": "保存当前文档",
+    "uploadTemplate": "上传模板",
+    "updateTemplate": "更新选中模板",
+    "deleteTemplate": "删除选中模板",
+    "confirmDelete": "确定删除所选模板吗？",
     "menuItem": "模板库",
     "applyCommand": "应用模板库模板",
     "dialogTitle": "模板库",

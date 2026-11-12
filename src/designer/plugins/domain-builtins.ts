@@ -30,6 +30,7 @@ export function installDomainPlugins(ctx: EditorContext): void {
     followLayoutPlugin,
   ]) {
     if (!ctx.plugins.has(plugin.name)) {
+      ctx.plugins.trustHostPlugin(plugin)
       ctx.plugins.use(plugin)
     }
   }

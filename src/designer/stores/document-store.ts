@@ -6,7 +6,7 @@ import type { ErrorRuntime } from '@/components/error-fallback/core'
 import type { ElementRegistry } from '@/core/element-registry'
 import type { PrintDocument } from '@/core/types'
 import type { ParserRegistry } from '@/parser/types'
-import type { DocumentStorage } from '@/studio-types'
+import type { DocumentStorage, PreferenceStorage } from '@/studio-types'
 
 import { createSeedDocument, deserializeDocument } from '@/core/document-model'
 import { DesignerException } from '@/core/errors'
@@ -27,15 +27,26 @@ export interface DocumentStoreOptions {
   onSave?: (document: PrintDocument) => Promise<void>
   parsers?: ParserRegistry
   persistPreferences?: boolean
+  preferenceStorage?: PreferenceStorage
   storage?: DocumentStorage | false
+  strictInitialDocument?: boolean
 }
 
 function loadInitialDocument(options: DocumentStoreOptions): PrintDocument {
   if (options.initialDocument) {
-    return deserializeDocument(
+    const result = deserializeDocument(
       cloneDeep(options.initialDocument),
       options.elements,
-    ).document
+    )
+    if (options.strictInitialDocument && result.skippedTypes.length > 0) {
+      throw new DesignerException(
+        trans('designer.documentStore.skippedElementTypesMessage', {
+          elementTypes: result.skippedTypes.join(', '),
+        }),
+        { code: 'document.unsupported-elements' },
+      )
+    }
+    return result.document
   }
   try {
     let raw: null | string = null
@@ -107,6 +118,19 @@ export function createDocumentStore(
     let documentGeneration = 0
 
     let saveTimer: ReturnType<typeof setTimeout> | undefined
+    let persistenceSuspensions = 0
+
+    function suspendPersistence(): () => void {
+      persistenceSuspensions += 1
+      clearTimeout(saveTimer)
+      let released = false
+      return () => {
+        if (!released) {
+          persistenceSuspensions -= 1
+          released = true
+        }
+      }
+    }
 
     watch(
       [document, temporarySession, previewDocuments],
@@ -115,11 +139,14 @@ export function createDocumentStore(
         if (temporarySession.value || previewDocuments.value.length > 0) {
           return
         }
-        if (deps.storage === false) {
+        if (deps.storage === false || persistenceSuspensions > 0) {
           return
         }
 
         saveTimer = setTimeout(() => {
+          if (persistenceSuspensions > 0) {
+            return
+          }
           try {
             if (deps.storage) {
               deps.storage.set(JSON.stringify(document.value))
@@ -211,6 +238,14 @@ export function createDocumentStore(
     /** 导出文档快照（深拷贝）：宿主边界读取与保存流程共用，避免外部持有内部响应式引用 */
     function getDocument(): PrintDocument {
       return cloneDeep(previewDocuments.value[0] ?? document.value)
+    }
+
+    function getPersistentDocument(): PrintDocument {
+      return cloneDeep(
+        temporarySession.value?.document ??
+          previewDocuments.value[0] ??
+          document.value,
+      )
     }
 
     function beginPreview(): void {
@@ -311,6 +346,7 @@ export function createDocumentStore(
       finishPreview,
       finishTemporary,
       getDocument,
+      getPersistentDocument,
       hasSaveHandler: Boolean(deps.onSave),
       load: loadDocument,
       loadJson: loadDocumentJson,
@@ -318,6 +354,7 @@ export function createDocumentStore(
       resetPreview,
       save,
       saving,
+      suspendPersistence,
     }
   })()
 }

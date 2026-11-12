@@ -6,6 +6,10 @@ import type { PrintDocument } from '@/core/types'
 
 import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
+import {
+  INITIAL_PARSER_VERSION,
+  resolveParserVersion,
+} from '@/core/parser-version'
 import { runResourceTask } from '@/core/render/resource-task'
 import { createRuntimeConfig } from '@/core/runtime-config'
 import { trans } from '@/locales/runtime'
@@ -110,13 +114,50 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     const started = performance.now()
     execution.onProgress?.({ completed: 0, stage: 'prepare', total: 1 })
     const config = options.config?.() ?? createRuntimeConfig().rendering
-    const parser = parsers.get<Blob | string, typeof parseOptions>(format)
+    const parserVersion = resolveParserVersion(document.parserVersion)
+    const parser = parsers.get<Blob | string, typeof parseOptions>(
+      format,
+      parserVersion,
+    )
     if (!parser) {
+      if (parserVersion !== INITIAL_PARSER_VERSION) {
+        throw new Error(
+          `Unsupported ${format} parser version: ${parserVersion}`,
+        )
+      }
       const key =
         format === 'html'
           ? 'parser.index.htmlParserNotRegistered'
           : 'parser.index.pdfParserNotRegistered'
       throw new Error(trans(key))
+    }
+
+    if (parserVersion !== INITIAL_PARSER_VERSION) {
+      if (!parser.render) {
+        throw new Error(
+          `Parser version ${parserVersion} has no render implementation`,
+        )
+      }
+      const result = await parser.render(document, {
+        input,
+        onProgress: execution.onProgress,
+        options: parseOptions,
+        signal: execution.signal,
+        waitIfPaused: execution.waitIfPaused,
+      })
+      execution.signal?.throwIfAborted()
+      if (generation !== startedGeneration) {
+        throw new DOMException('Render runtime was disposed', 'AbortError')
+      }
+      return {
+        execution: {
+          backend: 'main' as const,
+          durationMs: performance.now() - started,
+          reason: 'custom-parser' as const,
+        },
+        output: result.output,
+        warnings: result.warnings,
+      }
     }
 
     const resultExecution: RenderExecution = {
@@ -125,7 +166,8 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
         document,
         input !== undefined,
         config,
-        isBuiltinParser(format, parser),
+        parserVersion === INITIAL_PARSER_VERSION &&
+          isBuiltinParser(format, parser),
       ),
       durationMs: 0,
     }

@@ -38,6 +38,7 @@ import {
   resolvePageLayout,
   resolvePageMargins,
 } from './page-layout'
+import { INITIAL_PARSER_VERSION, resolveParserVersion } from './parser-version'
 
 export const DOCUMENT_VERSION = '1.0'
 
@@ -569,6 +570,7 @@ export function createSeedDocument(): PrintDocument {
     dataSources: createSeedDataSources(),
     name: trans('core.documentModel.defaultDocumentName'),
     pages: [page],
+    parserVersion: INITIAL_PARSER_VERSION,
     repeatGroups: [],
     templates: [createBlankTemplate()],
     version: DOCUMENT_VERSION,
@@ -760,6 +762,7 @@ export function deserializeDocument(
         ? source.name
         : trans('core.documentModel.defaultDocumentName'),
     pages,
+    parserVersion: resolveParserVersion(source.parserVersion),
     repeatGroups: deserializeRepeatGroups(source.repeatGroups, pages),
     templates,
     version: DOCUMENT_VERSION,

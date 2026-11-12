@@ -8,10 +8,13 @@ export interface TemplateLibraryEntry {
   /** 加载完整文档；失败应抛出 DesignerException */
   load: () => PrintDocument | Promise<PrintDocument>
   name: string
+  remove?: () => Promise<void>
+  update?: (document: PrintDocument) => Promise<void>
 }
 
 /** 模板库来源：内置、远程接口、宿主自定义等均实现此契约后注册 */
 export interface TemplateLibraryProvider {
+  create?: (document: PrintDocument) => Promise<void>
   /** 全局唯一标识，如 'builtin'、'my-company:remote' */
   id: string
   list: () => Promise<TemplateLibraryEntry[]> | TemplateLibraryEntry[]

@@ -109,8 +109,9 @@
 
 | 标准术语 | 英文 / 代码映射 | 含义与边界 |
 | --- | --- | --- |
+| 插件目录 | Plugin Directory / `src/plugins/` | 存放可选业务能力与外部服务集成插件；每个插件使用独立子目录组织，不等同于设计器内置插件目录。 |
 | 注册表 | Registry / `elementRegistry`、`parserRegistry` | 按标识注册和查找能力，不通过硬编码类型分支扩展。 |
-| 插件 | Plugin / `DesignerPlugin` | 安装一组相关能力并负责卸载清理。 |
+| 插件 | Plugin / `PluginDefinition`、`DesignerPlugin` | 安装一组相关能力并负责卸载清理；业务集成使用 `PluginDefinition` 与受权限约束的 `PluginContext`，内置及兼容插件使用 `DesignerPlugin`。 |
 | 命令 | Command / `CommandRegistry` | 菜单、快捷键等动作的统一执行入口，ID 如 `edit.undo`。 |
 | 事件 | Event / `DesignerEventMap`、`ctx.events` | 已发生的状态或动作通知，语义事件如 `selection:changed`。 |
 | 状态动作 | Store Action / `store.element.update` 等 | 修改领域状态的方法；泛化事件格式为 `action:<子域>.<动作>`，与命令 ID 区分。 |

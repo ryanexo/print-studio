@@ -19,7 +19,6 @@ import { inject } from 'vue'
 import type { ErrorRuntime } from '@/components/error-fallback/core'
 import type { DesignerEventMap, TypedEventBus } from '@/core/events'
 import type { Rect } from '@/core/geometry'
-import type { RuntimeConfigOptions } from '@/core/runtime-config'
 import type { ElementNode } from '@/core/types'
 import type { ZIndexService } from '@/core/z-index'
 import type { EditorStore } from '@/designer/stores/editor-store'
@@ -32,7 +31,9 @@ import { getEventBus } from '@/core/events'
 import { CommandRegistry } from '@/designer/commands/command-registry'
 import { installBuiltinPlugins } from '@/designer/plugins/builtins'
 import { getErrorRuntime } from '@/designer/plugins/error-handling'
+import { ExtensionPointRegistry } from '@/designer/plugins/extension-points'
 import { PluginManager } from '@/designer/plugins/plugin-manager'
+import { PreferenceStorageRegistry } from '@/designer/services/preference-storage'
 import { useEditorStore } from '@/designer/stores/editor-store'
 import { TemplateLibraryRegistry } from '@/designer/template-library/registry'
 import { parserRegistry } from '@/parser'
@@ -63,6 +64,8 @@ export interface EditorContext {
   readonly errors: ErrorRuntime
   /** 全局事件总线（强类型，支持 '*' 通配） */
   readonly events: TypedEventBus<DesignerEventMap>
+  /** 稳定的、带 API 版本的扩展点注册中心 */
+  readonly extensions: ExtensionPointRegistry
   /** 当前选中集快照（响应式数据的当前值，供扩展读取） */
   getSelection(): SelectionSnapshot
   output?: ReturnType<typeof createBrowserOutput>
@@ -70,11 +73,13 @@ export interface EditorContext {
   readonly parsers: typeof parserRegistry
   /** 插件管理器（插件式扩展的安装与卸载） */
   readonly plugins: PluginManager
+  readonly preferences: PreferenceStorageRegistry
   root?: () => HTMLElement | undefined
   /** 惰性获取编辑器 store（state 的唯一权威来源） */
   store(): EditorStore
   /** 模板库注册表（文件 > 模板库的来源聚合，可注册远程来源） */
   readonly templateLibrary: TemplateLibraryRegistry
+  readonly use: PluginManager['use']
   readonly zIndex: ZIndexService
 }
 
@@ -92,12 +97,14 @@ export function getEditorContext(): EditorContext {
     return singleton
   }
   const events = getEventBus()
+  const extensions = new ExtensionPointRegistry()
   // 注册表 / 管理器经惰性 thunk 反向引用 ctx：run(ctx) 与 setup(ctx) 收到完整上下文
   const ctx: EditorContext = {
     commands: new CommandRegistry(() => ctx, events),
     elements: elementRegistry,
     errors: getErrorRuntime(),
     events,
+    extensions,
     getSelection: () => {
       const editor = useEditorStore()
       const nodes = editor.selection.nodes
@@ -110,8 +117,12 @@ export function getEditorContext(): EditorContext {
     },
     parsers: parserRegistry,
     plugins: new PluginManager(() => ctx),
+    preferences: new PreferenceStorageRegistry(),
     store: () => useEditorStore(),
     templateLibrary: new TemplateLibraryRegistry(),
+    get use() {
+      return ctx.plugins.use.bind(ctx.plugins)
+    },
     get zIndex() {
       return ctx.store().zIndex
     },
@@ -127,9 +138,10 @@ export function getEditorContext(): EditorContext {
  */
 export function installDesigner(
   app: App,
-  options: RuntimeConfigOptions = {},
+  options: EditorRuntimeOptions = {},
 ): EditorContext {
-  const ctx = getEditorContext()
+  const ctx = createEditorRuntime(options)
+  singleton = ctx
   ctx.store().config.configure(options)
   app.provide(EditorContextKey, ctx)
   app.provide(ZIndexKey, ctx.zIndex)

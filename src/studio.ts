@@ -5,6 +5,7 @@ import {
   createPage,
   DOCUMENT_VERSION,
 } from './core/document-model'
+import { INITIAL_PARSER_VERSION } from './core/parser-version'
 import { createEditorRuntime } from './designer/context/editor-runtime'
 import { createStudioFacade } from './designer/facade/print-studio'
 import { trans } from './locales/runtime'
@@ -17,6 +18,7 @@ export function createPrintStudio(
       return {
         name: trans('core.documentModel.defaultDocumentName'),
         pages: [createPage()],
+        parserVersion: INITIAL_PARSER_VERSION,
         templates: [createBlankTemplate()],
         version: DOCUMENT_VERSION,
       }

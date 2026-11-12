@@ -101,7 +101,7 @@ function cancel(): void {
         <t-button
           theme="default"
           variant="outline"
-          :disabled="!store.rendering.active"
+          :disabled="!store.rendering.active || !store.rendering.pausable"
           @click="pauseOrResume"
         >
           {{
@@ -142,7 +142,7 @@ function cancel(): void {
     <t-button
       size="small"
       variant="outline"
-      :disabled="!store.rendering.active"
+      :disabled="!store.rendering.active || !store.rendering.pausable"
       @click="pauseOrResume"
     >
       {{

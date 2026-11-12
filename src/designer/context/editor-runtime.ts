@@ -10,6 +10,7 @@ import { hasInjectionContext } from 'vue'
 
 import type { DesignerEventMap } from '@/core/events'
 import type { RuntimeConfigOptions } from '@/core/runtime-config'
+import type { PluginPolicy } from '@/designer/plugins/plugin-manager'
 import type { DocumentStoreOptions } from '@/designer/stores/document-store'
 import type { RegistryOptions } from '@/runtime/registries'
 
@@ -17,11 +18,13 @@ import { createErrorRuntime } from '@/components/error-fallback/core'
 import { TypedEventBus } from '@/core/events'
 import { CommandRegistry } from '@/designer/commands/command-registry'
 import { installDomainPlugins } from '@/designer/plugins/domain-builtins'
+import { ExtensionPointRegistry } from '@/designer/plugins/extension-points'
 import { PluginManager } from '@/designer/plugins/plugin-manager'
 import {
   bindEditorElements,
   bindEditorErrors,
 } from '@/designer/services/editor-resources'
+import { PreferenceStorageRegistry } from '@/designer/services/preference-storage'
 import { bindStageService } from '@/designer/services/stage-service'
 import { defineEditorStore } from '@/designer/stores/editor-store'
 import { TemplateLibraryRegistry } from '@/designer/template-library/registry'
@@ -40,7 +43,7 @@ export type EditorRuntimeOptions = Omit<
   'elements' | 'parsers'
 > &
   RegistryOptions &
-  RuntimeConfigOptions
+  RuntimeConfigOptions & { pluginPolicy?: PluginPolicy }
 
 export function createEditorRuntime(
   options: EditorRuntimeOptions = {},
@@ -51,6 +54,15 @@ export function createEditorRuntime(
   const events = new TypedEventBus<DesignerEventMap>()
   const errors = options.errors ?? createErrorRuntime()
   const output = createBrowserOutput()
+  const extensions = new ExtensionPointRegistry()
+  const preferences = new PreferenceStorageRegistry(
+    options.persistPreferences
+      ? (options.preferenceStorage ?? {
+          get: (key) => localStorage.getItem(key),
+          set: (key, value) => localStorage.setItem(key, value),
+        })
+      : undefined,
+  )
   let ctx: EditorContext | undefined
 
   try {
@@ -59,7 +71,8 @@ export function createEditorRuntime(
       ...options,
       ...registries,
       errors,
-      persistPreferences: options.persistPreferences ?? false,
+      persistPreferences: true,
+      preferenceStorage: preferences,
       storage: options.storage ?? false,
     })
     const store = useStore(pinia)
@@ -75,7 +88,7 @@ export function createEditorRuntime(
           return
         }
         disposeEditorView(context)
-        context.plugins.disposeAll()
+        context.plugins.close()
         output.dispose()
         events.offAll()
         disposePinia(pinia)
@@ -84,6 +97,7 @@ export function createEditorRuntime(
       elements: registries.elements,
       errors,
       events,
+      extensions,
       getSelection() {
         return {
           bounds: store.selection.bounds,
@@ -94,7 +108,8 @@ export function createEditorRuntime(
       },
       output,
       parsers: registries.parsers,
-      plugins: new PluginManager(() => context),
+      plugins: new PluginManager(() => context, options.pluginPolicy),
+      preferences,
       store() {
         if (disposed) {
           throw new Error('Designer has been disposed')
@@ -102,6 +117,9 @@ export function createEditorRuntime(
         return store
       },
       templateLibrary: new TemplateLibraryRegistry(),
+      get use() {
+        return context.plugins.use.bind(context.plugins)
+      },
       get zIndex() {
         return store.zIndex
       },
