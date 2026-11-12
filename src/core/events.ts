@@ -192,6 +192,7 @@ export type DesignerEventMap = {
   }
   'plugin:disposed': { name: string }
   'plugin:registered': { name: string }
+  'plugin:state-changed': { name: string; status: string }
   'repeat-group:created': { group: RepeatGroup }
 
   'repeat-group:removed': { deleteElements: boolean; id: string }

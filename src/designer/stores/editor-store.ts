@@ -46,7 +46,10 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
         return [...selection.ids]
       },
     })
-    const panel = createPanelStore(options.persistPreferences)
+    const panel = createPanelStore(
+      options.persistPreferences,
+      options.preferenceStorage,
+    )
     const plugin = createPluginStore()
     const zIndex = createZIndexStore()
     const document = createDocumentStore({
@@ -129,6 +132,7 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
     const selection = createSelectionStore({ document, guide, scope })
     const view = createViewStore({
       persistPreferences: options.persistPreferences,
+      preferenceStorage: options.preferenceStorage,
       scope,
       selection,
     })

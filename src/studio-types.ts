@@ -16,6 +16,10 @@ import type {
   PrintDocument,
   RepeatGroup,
 } from './core/types'
+import type {
+  PluginManager,
+  PluginPolicy,
+} from './designer/plugins/plugin-manager'
 import type { StudioMountOptions } from './designer/types'
 import type {
   HtmlParseOptions,
@@ -36,6 +40,11 @@ export interface DocumentStorage {
   set(document: string): void
 }
 
+export interface PreferenceStorage {
+  get(key: string): null | string
+  set(key: string, value: string): void
+}
+
 export interface PrintStudioOptions
   extends RegistryOptions, RuntimeConfigOptions {
   createDocument?: () => PrintDocument
@@ -43,7 +52,11 @@ export interface PrintStudioOptions
   errors?: ErrorRuntime
   initialDocument?: PrintDocument
   onSave?: (document: PrintDocument) => Promise<void>
+  persistPreferences?: boolean
+  pluginPolicy?: PluginPolicy
+  preferenceStorage?: PreferenceStorage
   storage?: DocumentStorage | false
+  strictInitialDocument?: boolean
 }
 
 export type EntityReference = string | { readonly id: string }
@@ -218,6 +231,18 @@ export interface DesignStudio {
     setActive(reference: EntityReference): void
     update(reference: EntityReference, patch: PagePatch): void
   }
+  readonly plugins: Pick<
+    PluginManager,
+    | 'disable'
+    | 'dispose'
+    | 'enable'
+    | 'has'
+    | 'install'
+    | 'list'
+    | 'load'
+    | 'status'
+    | 'uninstall'
+  >
   preview(
     input?: Record<string, unknown>,
     options?: BrowserOutputOptions,
@@ -266,4 +291,5 @@ export interface DesignStudio {
   ): Promise<PdfResult>
   /** 移除已挂载的设计器视图，工作区与文档保留；可重复调用 */
   unmount(): void
+  readonly use: PluginManager['use']
 }

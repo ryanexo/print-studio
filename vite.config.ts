@@ -12,6 +12,7 @@ export default mergeConfig(
       chunkSizeWarningLimit: 800,
       outDir: 'dist/web',
       rolldownOptions: {
+        input: { login: 'login.html', main: 'index.html' },
         output: {
           codeSplitting: {
             groups: [

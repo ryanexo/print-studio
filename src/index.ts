@@ -4,6 +4,7 @@ export type {
   ErrorRule,
   ErrorRuntime,
 } from './components/error-fallback/core'
+export { INITIAL_PARSER_VERSION } from './core/parser-version'
 export type {
   FontRequest,
   PrintFont,
@@ -17,6 +18,31 @@ export type {
   PageTemplate,
   PrintDocument,
 } from './core/types'
+export { PLUGIN_API_VERSION } from './designer/plugins/extension-points'
+export type {
+  ExtensionContribution,
+  ExtensionEntry,
+  ExtensionKind,
+  ExtensionPointDefinition,
+} from './designer/plugins/extension-points'
+export type {
+  PluginCommand,
+  PluginContext,
+  PluginView,
+} from './designer/plugins/plugin-context'
+export { createSandboxedPlugin } from './designer/plugins/sandbox-plugin'
+export type { SandboxedPluginOptions } from './designer/plugins/sandbox-plugin'
+export { definePlugin } from './designer/plugins/types'
+export type {
+  LazyPlugin,
+  PluginDefinition,
+  PluginDependency,
+  PluginFunction,
+  PluginInput,
+  PluginManifest,
+  PluginPermission,
+  PluginStatus,
+} from './designer/plugins/types'
 export { trans } from './locales/runtime'
 export type {
   HtmlParseOptions,
@@ -24,6 +50,13 @@ export type {
   RenderExecutionOptions,
 } from './parser'
 export type { DocumentParser, ParserRegistry } from './parser/types'
+export {
+  createSaasClient,
+  createSaasPlugin,
+  createSaasTemplateProvider,
+  SaasHttpError,
+} from './plugins/saas'
+export type * from './plugins/saas'
 export type {
   BrowserOutputOptions,
   PreviewHandle,

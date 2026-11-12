@@ -23,7 +23,7 @@ export function createRegistries(options: RegistryOptions = {}) {
   parsers.register(new HtmlParser(elements))
   parsers.register(new PdfParser(elements))
   for (const parser of options.parsers ?? []) {
-    parsers.unregister(parser.id)
+    parsers.unregister(parser.id, parser.version)
     parsers.register(parser)
   }
   return { elements, parsers }

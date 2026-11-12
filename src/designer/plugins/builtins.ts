@@ -39,6 +39,7 @@ export function installBuiltinPlugins(
 ): void {
   // 错误兜底最先装：后续插件 setup / 命令注册期的异常即刻有出口
   if (!ctx.plugins.has(errorHandlingPlugin.name)) {
+    ctx.plugins.trustHostPlugin(errorHandlingPlugin)
     use(errorHandlingPlugin)
   }
   installDomainPlugins(ctx)
@@ -52,6 +53,7 @@ export function installBuiltinPlugins(
     builtinContextMenuGuardPlugin,
   ]) {
     if (!ctx.plugins.has(plugin.name)) {
+      ctx.plugins.trustHostPlugin(plugin)
       use(plugin)
     }
   }

@@ -1,0 +1,612 @@
+import { cloneDeep } from 'es-toolkit'
+
+import type { PrintDocument } from '@/core/types'
+import type { PluginContext } from '@/designer/plugins/plugin-context'
+import type { PluginDefinition } from '@/designer/plugins/types'
+import type { TemplateLibraryProvider } from '@/designer/template-library/types'
+
+import { buildSampleInput } from '@/core/data-source'
+import { DesignerException } from '@/core/errors'
+import { trans } from '@/locales/runtime'
+
+import type {
+  SaasClient,
+  SaasExportJob,
+  SaasTemplateRecord,
+  SaasWorkspaceRecord,
+} from './types'
+
+import { SaasHttpError } from './errors'
+import { createSaasPreferenceStorage } from './preferences'
+
+function toTemplateEntry(client: SaasClient, record: SaasTemplateRecord) {
+  return {
+    id: `saas.${record.id}`,
+    async load() {
+      const template = record.document
+        ? record
+        : await client.getTemplate(record.id)
+      if (!template.document) {
+        throw new DesignerException(trans('app.saas.templateFailed'), {
+          code: 'saas.template-missing',
+        })
+      }
+      return template.document
+    },
+    name: record.name,
+    async remove() {
+      await client.deleteTemplate(record.id, record.revision)
+    },
+    async update(document: PrintDocument) {
+      await client.updateTemplate(record.id, record.revision, document)
+    },
+  }
+}
+
+export function createSaasTemplateProvider(
+  client: SaasClient,
+): TemplateLibraryProvider {
+  return {
+    async create(document) {
+      await client.createTemplate(document)
+    },
+    id: 'saas',
+    async list() {
+      const records = await client.listTemplates()
+      return records.map((record) => toTemplateEntry(client, record))
+    },
+    title: () => trans('app.saas.templateSource'),
+  }
+}
+
+export interface SaasPluginOptions {
+  exports?: boolean
+  initialRevision?: number
+  initialSnapshot?: PrintDocument
+  logout?: boolean
+  preferences?: boolean
+  saveDelayMs?: number
+  templates?: boolean
+  workspace?: boolean
+}
+
+function isHttpStatus(error: unknown, status: number): boolean {
+  return (
+    (error instanceof SaasHttpError ||
+      (typeof error === 'object' && error !== null && 'status' in error)) &&
+    error.status === status
+  )
+}
+
+function waitForNextPoll(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted()
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort)
+      resolve()
+    }, 500)
+    function abort(): void {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    signal.addEventListener('abort', abort, { once: true })
+  })
+}
+
+async function waitForExport(
+  client: SaasClient,
+  job: SaasExportJob,
+  signal: AbortSignal,
+): Promise<SaasExportJob> {
+  let current = job
+  while (current.status === 'queued' || current.status === 'running') {
+    await waitForNextPoll(signal)
+    current = await client.getExport(current.id)
+  }
+  if (current.status !== 'completed') {
+    throw new DesignerException(trans('app.saas.exportFailed'), {
+      code: 'saas.export-failed',
+      detail: current.error,
+    })
+  }
+  return current
+}
+
+function createWorkspacePersistence(
+  ctx: PluginContext,
+  client: SaasClient,
+  options: SaasPluginOptions,
+  preparedWorkspace?: null | SaasWorkspaceRecord,
+) {
+  const disposers: (() => void)[] = []
+  disposers.push(ctx.document.suspendPersistence())
+  let disposed = false
+  let revision = options.initialRevision ?? 0
+  let savedSnapshot = options.initialSnapshot
+    ? JSON.stringify(options.initialSnapshot)
+    : ''
+  let saving: Promise<void> | undefined
+  let failed = false
+  let retryDelay = 1000
+  let conflict = false
+  let initialFailure: unknown
+  let ready = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const initialDocument = JSON.stringify(ctx.document.getPersistentDocument())
+  let initialized: Promise<void>
+  if (preparedWorkspace !== undefined) {
+    initializePreparedWorkspace(preparedWorkspace)
+    ready = true
+    initialized = Promise.resolve()
+  } else if (options.initialRevision !== undefined || options.initialSnapshot) {
+    ready = true
+    initialized = Promise.resolve()
+  } else {
+    initialized = initializeWorkspace().then(() => {
+      ready = true
+    })
+  }
+  void initialized.catch((error) => {
+    initialFailure = error
+    failed = true
+    if (!disposed) {
+      void ctx.errors.capture(error, { source: 'saas.workspace' })
+    }
+  })
+
+  function initializePreparedWorkspace(
+    workspace: null | SaasWorkspaceRecord,
+  ): void {
+    if (!workspace) {
+      return
+    }
+    const expected = ctx.document.normalize(workspace.document)
+    if (expected.skippedTypes.length > 0) {
+      throw new DesignerException(
+        trans('designer.documentStore.skippedElementTypesMessage', {
+          elementTypes: expected.skippedTypes.join(', '),
+        }),
+        { code: 'document.unsupported-elements' },
+      )
+    }
+    if (initialDocument !== JSON.stringify(expected.document)) {
+      throw new Error(
+        'Prepared SaaS workspace does not match the designer document',
+      )
+    }
+    revision = workspace.revision
+    savedSnapshot = initialDocument
+  }
+
+  async function initializeWorkspace(): Promise<void> {
+    const workspace = await client.getWorkspace()
+    if (disposed) {
+      return
+    }
+    if (!workspace) {
+      return
+    }
+    if (
+      JSON.stringify(ctx.document.getPersistentDocument()) !== initialDocument
+    ) {
+      conflict = true
+      throw new DesignerException(trans('app.saas.conflict'), {
+        code: 'saas.conflict',
+      })
+    }
+    const result = ctx.document.normalize(workspace.document)
+    if (result.skippedTypes.length > 0) {
+      throw new DesignerException(
+        trans('designer.documentStore.skippedElementTypesMessage', {
+          elementTypes: result.skippedTypes.join(', '),
+        }),
+        { code: 'document.unsupported-elements' },
+      )
+    }
+    ctx.document.load(result.document)
+    revision = workspace.revision
+    savedSnapshot = JSON.stringify(ctx.document.getPersistentDocument())
+  }
+
+  function scheduleSave(): void {
+    if (disposed || failed) {
+      return
+    }
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      void saveWorkspace().catch((error) => {
+        if (disposed || !ready) {
+          return
+        }
+        if (isHttpStatus(error, 409) || isHttpStatus(error, 401)) {
+          failed = true
+          conflict = isHttpStatus(error, 409)
+        }
+        const message = isHttpStatus(error, 409)
+          ? trans('app.saas.conflict')
+          : trans('app.saas.saveFailed')
+        void ctx.errors.capture(
+          new DesignerException(message, {
+            cause: error,
+            code: 'saas.save-failed',
+          }),
+          { source: 'saas.persistence' },
+        )
+        if (!failed && !disposed) {
+          timer = setTimeout(scheduleSave, retryDelay)
+          retryDelay = Math.min(retryDelay * 2, 30000)
+        }
+      })
+    }, options.saveDelayMs ?? 800)
+  }
+
+  async function saveWorkspace(): Promise<void> {
+    await initialized
+    if (disposed) {
+      return
+    }
+    if (initialFailure) {
+      throw initialFailure
+    }
+    if (conflict) {
+      throw new DesignerException(trans('app.saas.conflict'), {
+        code: 'saas.conflict',
+      })
+    }
+    while (saving) {
+      await saving
+    }
+    if (disposed) {
+      return
+    }
+    if (failed) {
+      throw new DesignerException(trans('app.saas.saveFailed'), {
+        code: 'saas.save-failed',
+      })
+    }
+    const document = ctx.document.getPersistentDocument()
+    const snapshot = JSON.stringify(document)
+    if (snapshot === savedSnapshot) {
+      return
+    }
+    const operation = (async () => {
+      const result = await client.saveWorkspace(revision, document)
+      revision = result.revision
+      savedSnapshot = snapshot
+      retryDelay = 1000
+    })()
+    saving = operation
+    try {
+      await operation
+    } finally {
+      saving = undefined
+    }
+  }
+
+  disposers.push(ctx.events.on('document:changed', scheduleSave))
+  void initialized.then(
+    () => {
+      if (!options.initialSnapshot && savedSnapshot === '') {
+        scheduleSave()
+      }
+    },
+    () => {},
+  )
+  const original = ctx.commands.get('file.save')
+  const saveCommand = original ?? {
+    group: 'file' as const,
+    id: 'file.save',
+    order: 3,
+    shortcut: 'Ctrl+S',
+    get title() {
+      return trans('designer.builtins.saveTemplateTitle')
+    },
+  }
+  disposers.push(
+    ctx.commands.registerScoped([
+      {
+        ...saveCommand,
+        async run() {
+          clearTimeout(timer)
+          await saveWorkspace()
+          ctx.ui.toast(
+            trans('designer.documentActions.documentSavedMessage'),
+            'success',
+          )
+        },
+        get title() {
+          return saveCommand.title
+        },
+      },
+      {
+        id: 'document.save',
+        async run() {
+          clearTimeout(timer)
+          await saveWorkspace()
+        },
+        get title() {
+          return saveCommand.title
+        },
+      },
+    ]),
+  )
+
+  return {
+    dispose() {
+      disposed = true
+      clearTimeout(timer)
+      for (const dispose of disposers.reverse()) {
+        dispose()
+      }
+    },
+    async save() {
+      clearTimeout(timer)
+      await saveWorkspace()
+    },
+  }
+}
+
+async function renderSaasExport(
+  ctx: PluginContext,
+  client: SaasClient,
+  format: SaasExportJob['format'],
+  document: PrintDocument,
+  input: Record<string, unknown> | undefined,
+  signal: AbortSignal,
+): Promise<{ blob: Blob; warnings: string[] }> {
+  let job: SaasExportJob | undefined
+
+  try {
+    job = await client.submitExport(
+      format,
+      document,
+      input ? cloneDeep(input) : buildSampleInput(document),
+    )
+    signal.throwIfAborted()
+    const completed = await waitForExport(client, job, signal)
+    const blob = await client.downloadExport(job.id)
+    signal.throwIfAborted()
+
+    return { blob, warnings: completed.warnings }
+  } finally {
+    if (signal.aborted && job) {
+      try {
+        await client.cancelExport(job.id)
+      } catch (error) {
+        void ctx.errors.capture(error, { source: 'saas.export-cancel' })
+      }
+      signal.throwIfAborted()
+    }
+  }
+}
+
+function showExportResult(
+  ctx: PluginContext,
+  format: SaasExportJob['format'],
+  warnings: string[],
+): void {
+  if (warnings.length > 0) {
+    const actionKey = format === 'html' ? 'exportHtmlAction' : 'exportPdfAction'
+    const actionName = trans(`designer.documentActions.${actionKey}`)
+
+    ctx.ui.toast(
+      trans('designer.documentActions.bindingWarningsMessage', {
+        actionName,
+        count: warnings.length,
+      }),
+    )
+    console.warn(
+      trans('designer.documentActions.bindingWarningsDetail', {
+        actionName,
+        warnings: warnings.join('\n'),
+      }),
+    )
+  }
+
+  const messageKey =
+    format === 'html' ? 'htmlExportedMessage' : 'pdfExportedMessage'
+  ctx.ui.toast(trans(`designer.documentActions.${messageKey}`), 'success')
+}
+
+function registerExportCommands(
+  ctx: PluginContext,
+  client: SaasClient,
+): () => void {
+  let controller: AbortController | undefined
+  const headless =
+    !ctx.commands.get('export.html') && !ctx.commands.get('export.pdf')
+
+  const commands = (['html', 'pdf'] as const).map((format) => {
+    let original = ctx.commands.get(`export.${format}`)
+    if (!original && headless) {
+      original = {
+        group: 'export' as const,
+        id: `export.${format}`,
+        order: format === 'html' ? 10 : 11,
+        run() {},
+        get title() {
+          const titleKey =
+            format === 'html' ? 'exportHtmlTitle' : 'exportPdfTitle'
+          return trans(`designer.builtins.${titleKey}`)
+        },
+      }
+    }
+    if (!original) {
+      throw new Error(`Missing export command: ${format}`)
+    }
+    return {
+      ...original,
+      async run(_ctx: PluginContext, ...args: unknown[]) {
+        if (ctx.rendering.active || ctx.ui.exportDialog) {
+          return
+        }
+        const document = ctx.document.getDocument()
+        ctx.ui.openExportDialog(format)
+        try {
+          const result = await ctx.rendering.runExternal(async (signal) => {
+            const active = new AbortController()
+            controller = active
+            const abort = () => active.abort(signal.reason)
+            signal.addEventListener('abort', abort, { once: true })
+            if (signal.aborted) {
+              abort()
+            }
+            try {
+              const input = args[0] as Record<string, unknown> | undefined
+              return await renderSaasExport(
+                ctx,
+                client,
+                format,
+                document,
+                input,
+                active.signal,
+              )
+            } finally {
+              signal.removeEventListener('abort', abort)
+              if (controller === active) {
+                controller = undefined
+              }
+            }
+          })
+          ctx.ui.completeExportDialog()
+          ctx.output.download(
+            `${document.name || 'document'}.${format}`,
+            result.blob,
+          )
+          showExportResult(ctx, format, result.warnings)
+        } finally {
+          ctx.ui.finishExportDialog()
+        }
+      },
+      get title() {
+        return original.title
+      },
+    }
+  })
+  const disposeCommands = ctx.commands.registerScoped(commands)
+  return () => {
+    controller?.abort(new DOMException('SaaS plugin disposed', 'AbortError'))
+    disposeCommands()
+  }
+}
+
+export function createSaasPlugin(
+  client: SaasClient,
+  options: SaasPluginOptions = {},
+): PluginDefinition {
+  const service = createSaasServicePlugin(client, options)
+  if (!options.preferences) {
+    return service
+  }
+  return {
+    manifest: {
+      ...service.manifest,
+      permissions: [...(service.manifest.permissions ?? []), 'preferences'],
+    },
+    async setup(ctx) {
+      const initial = await client.getPreferences()
+      ctx.signal.throwIfAborted()
+      const storage = createSaasPreferenceStorage(client, initial, (error) => {
+        if (!ctx.signal.aborted) {
+          void ctx.errors.capture(error, { source: 'saas.preferences' })
+        }
+      })
+      ctx.onDispose(storage.dispose)
+      ctx.preferences.register(storage)
+      return service.setup(ctx)
+    },
+  }
+}
+
+export function createSaasServicePlugin(
+  client: SaasClient,
+  options: SaasPluginOptions = {},
+  preparedWorkspace?: null | SaasWorkspaceRecord,
+): PluginDefinition {
+  return {
+    manifest: {
+      apiVersion: '1.0',
+      id: 'saas:services',
+      permissions: [
+        'commands',
+        'events',
+        'templates',
+        'document:read',
+        'document:write',
+        'ui',
+        'rendering',
+      ],
+      version: '1.0.0',
+    },
+    setup(ctx) {
+      const disposers: (() => void)[] = []
+      try {
+        const persistence = options.workspace
+          ? createWorkspacePersistence(ctx, client, options, preparedWorkspace)
+          : undefined
+        if (persistence) {
+          disposers.push(persistence.dispose)
+        }
+        if (options.templates) {
+          disposers.push(
+            ctx.templateLibrary.register(createSaasTemplateProvider(client)),
+          )
+        }
+        if (options.workspace) {
+          disposers.push(
+            ctx.commands.registerScoped([
+              {
+                group: 'file',
+                id: 'saas.downloadJson',
+                order: 3.5,
+                run() {
+                  const document = ctx.document.getDocument()
+                  ctx.output.download(
+                    `${document.name || 'document'}.json`,
+                    new Blob([JSON.stringify(document, null, 2)], {
+                      type: 'application/json',
+                    }),
+                  )
+                },
+                get title() {
+                  return trans('app.saas.downloadJson')
+                },
+              },
+            ]),
+          )
+        }
+        if (options.logout !== false) {
+          disposers.push(
+            ctx.commands.registerScoped([
+              {
+                group: 'file',
+                id: 'saas.logout',
+                order: 100,
+                async run() {
+                  await persistence?.save()
+                  await client.logout()
+                },
+                get title() {
+                  return trans('app.saas.logout')
+                },
+              },
+            ]),
+          )
+        }
+        if (options.exports) {
+          disposers.push(registerExportCommands(ctx, client))
+        }
+        return () => {
+          for (const dispose of disposers.reverse()) {
+            dispose()
+          }
+        }
+      } catch (error) {
+        for (const dispose of disposers.reverse()) {
+          dispose()
+        }
+        throw error
+      }
+    },
+  }
+}

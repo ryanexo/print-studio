@@ -29,6 +29,7 @@ export function createRenderingStore(deps: {
     const activeController = ref<AbortController | null>(null)
     const active = ref(false)
     const paused = ref(false)
+    const pausable = ref(true)
     const progress = ref<RenderProgress>({
       completed: 0,
       stage: 'prepare',
@@ -101,6 +102,21 @@ export function createRenderingStore(deps: {
       })
     }
 
+    function runExternal<Result>(
+      task: (signal: AbortSignal) => Promise<Result>,
+    ): Promise<Result> {
+      return runTask(
+        (execution) => {
+          if (!execution.signal) {
+            throw new Error('Missing render cancellation signal')
+          }
+          return task(execution.signal)
+        },
+        undefined,
+        false,
+      )
+    }
+
     function updateProgress(value: RenderProgress): void {
       progress.value = value
     }
@@ -108,6 +124,7 @@ export function createRenderingStore(deps: {
     async function runTask<Result>(
       task: (execution: RenderExecutionOptions) => Promise<Result>,
       execution?: RenderExecutionOptions,
+      canPause = true,
     ): Promise<Result> {
       if (activeController.value) {
         throw new DOMException(
@@ -124,6 +141,7 @@ export function createRenderingStore(deps: {
       execution?.signal?.addEventListener('abort', abort, { once: true })
       activeController.value = controller
       active.value = true
+      pausable.value = canPause
       paused.value = false
       progress.value = { completed: 0, stage: 'prepare', total: 1 }
       try {
@@ -133,6 +151,7 @@ export function createRenderingStore(deps: {
         execution?.signal?.removeEventListener('abort', abort)
         activeController.value = null
         active.value = false
+        pausable.value = true
         paused.value = false
         pausedResolve?.()
         pausedResolve = undefined
@@ -146,7 +165,7 @@ export function createRenderingStore(deps: {
     }
 
     function pause(): void {
-      if (activeController.value) {
+      if (activeController.value && pausable.value) {
         paused.value = true
       }
     }
@@ -176,11 +195,13 @@ export function createRenderingStore(deps: {
       cancel,
       html,
       lastExecution,
+      pausable,
       pause,
       paused,
       pdf,
       progress,
       resume,
+      runExternal,
     }
   })()
 }

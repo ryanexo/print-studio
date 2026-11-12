@@ -13,3 +13,4 @@ docs/lib/.vitepress/dist/
 docs/lib/public/playground/
 test-results/
 playwright-report/
+.saas-data/

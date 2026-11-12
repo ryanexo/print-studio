@@ -6,8 +6,76 @@
 
 import type { EditorContext } from '@/designer/context/editor-context'
 
+import type { PluginContext } from './plugin-context'
+
 /** 清理函数：解绑监听、注销命令等；插件 dispose 时按注册逆序调用 */
 export type PluginDisposer = () => void
+
+export interface DesignerPluginFactory<Options> {
+  createPlugin(options?: Options): PluginInput
+}
+
+export type PluginPermission =
+  | 'commands'
+  | 'data'
+  | 'document:read'
+  | 'document:write'
+  | 'events'
+  | 'panels'
+  | 'preferences'
+  | 'rendering'
+  | 'templates'
+  | 'ui'
+
+export interface PluginManifest {
+  apiVersion: '1.0'
+  /** 除自身命令外，可执行的宿主命令 ID。 */
+  commands?: string[]
+  dependencies?: PluginDependency[]
+  description?: string
+  id: string
+  permissions?: PluginPermission[]
+  version: string
+}
+
+export interface PluginDependency {
+  id: string
+  optional?: boolean
+  version?: string
+}
+
+export interface PluginDefinition {
+  manifest: PluginManifest
+  setup(
+    context: PluginContext,
+  ): PluginDisposer | Promise<PluginDisposer | void> | void
+}
+
+export type PluginFunction = ((
+  context: PluginContext,
+) => PluginDisposer | Promise<PluginDisposer | void> | void) & {
+  manifest?: PluginManifest
+}
+
+export type PluginInput = DesignerPlugin | PluginDefinition | PluginFunction
+
+export interface LazyPlugin {
+  load(): Promise<PluginDefinition | { default: PluginDefinition }>
+  manifest: PluginManifest
+}
+
+export type PluginStatus =
+  | 'disabled'
+  | 'disabling'
+  | 'enabled'
+  | 'enabling'
+  | 'failed'
+  | 'installed'
+  | 'loading'
+
+export function definePlugin(plugin: PluginDefinition): PluginDefinition {
+  return plugin
+}
 
 export interface DesignerPlugin {
   /** 可选描述（调试 / 文档展示） */

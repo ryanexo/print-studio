@@ -5,18 +5,20 @@
 ## 扩展入口
 
 - 修改前审视已有注册表、上下文和相似能力，优先复用或扩展现有机制。
-- 一组相关扩展打包为 `DesignerPlugin`，通过上下文访问事件、命令、状态及注册表。
+- 一组相关扩展打包为插件，通过上下文访问事件、命令、状态及注册表；业务集成优先使用 `PluginDefinition` 和受权限约束的 `PluginContext`。
 - 不得绕过事件、命令、插件系统另建直连。
 - 分层、状态与异常传播边界见 [architecture.md](architecture.md)。
 
 ## 插件
 
-- 插件目录：`designer/plugins/`，实现 `DesignerPlugin`。
+- 设计器内置插件、插件管理器和扩展点位于 `designer/plugins/`；业务与外部服务集成插件位于顶层 `plugins/<name>/`，例如 SaaS 插件位于 `plugins/saas/`。
+- 每个业务插件目录集中放置其客户端、插件实现、类型、应用适配器和就近测试；对外入口通过目录内的 `index.ts` 暴露。
+- 业务集成实现 `PluginDefinition`，通过 `manifest` 声明标识、版本、API 版本和权限，`setup(ctx)` 接收 `PluginContext`。`DesignerPlugin` 保留给需要完整 `EditorContext` 的内置插件及已有兼容实现。
 - 使用 `ctx.plugins.use(...)` 安装插件。
 - 在 `setup(ctx)` 中注册相关能力，并返回清理函数。
 - 使用 `ctx.plugins.dispose(name)` 卸载插件；清理函数负责释放监听及其他插件持有的资源。
-- 读取全局状态使用 `ctx.store()`，读取选中元素使用 `ctx.getSelection()`。
-- store 按领域访问，如 `ctx.store().guide.add(...)`、`ctx.store().history.undo()`；文档模型从 `ctx.store().document.data` 读取。扩展不得直接实例化领域子 store。
+- `PluginContext` 通过 `ctx.document`、`ctx.events`、`ctx.commands` 等受权限约束的能力访问宿主，不提供 store 直连。
+- 内置 `DesignerPlugin` 读取全局状态使用 `ctx.store()`，读取选中元素使用 `ctx.getSelection()`；store 按领域访问，如 `ctx.store().guide.add(...)`、`ctx.store().history.undo()`，文档模型从 `ctx.store().document.data` 读取。扩展不得直接实例化领域子 store。
 - 组件内获取上下文使用 `useEditorContext()`。
 
 ## 命令、快捷键与菜单

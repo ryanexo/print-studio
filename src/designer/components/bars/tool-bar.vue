@@ -10,10 +10,17 @@ const ctx = useEditorContext()
 const store = ctx.store()
 const { commands } = ctx
 const tools = computed(() => {
-  return buildToolList(ctx.elements).flatMap((tool) => {
+  const builtins = buildToolList(ctx.elements).flatMap((tool) => {
     const command = commands.get(`tool.use.${tool.id}`)
     return command ? [{ command, tool }] : []
   })
+  const existing = new Set(builtins.map(({ command }) => command.id))
+  const extensions = commands.list().flatMap((command) => {
+    return command.tool && !existing.has(command.id)
+      ? [{ command, tool: command.tool }]
+      : []
+  })
+  return [...builtins, ...extensions]
 })
 </script>
 

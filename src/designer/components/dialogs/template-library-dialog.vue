@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { SearchIcon } from 'tdesign-icons-vue-next'
-import { computed, h, ref, watch } from 'vue'
+import { computed, h, onScopeDispose, ref, watch } from 'vue'
 
 import type {
   ActionProps,
@@ -46,6 +46,15 @@ const viewMode = ref<'grid' | 'list'>('grid')
 const mobilePreview = ref(false)
 const confirmPending = ref(false)
 const applying = ref(false)
+let providers = ctx.templateLibrary.list()
+const mutableProviderId = ref(providers.find((provider) => provider.create)?.id)
+const offRegistered = ctx.events.on('plugin:registered', onPluginsChanged)
+const offDisposed = ctx.events.on('plugin:disposed', onPluginsChanged)
+const offStateChanged = ctx.events.on('plugin:state-changed', ({ status }) => {
+  if (status === 'enabled' || status === 'disabled' || status === 'failed') {
+    onPluginsChanged()
+  }
+})
 
 const providerOptions = computed(() => {
   return [
@@ -226,10 +235,45 @@ function onFooterClick(context: ButtonGroupClickContext): void {
   }
 }
 
+function syncProviders(): boolean {
+  const next = ctx.templateLibrary.list()
+  if (
+    next.length === providers.length &&
+    next.every((provider, index) => provider === providers[index])
+  ) {
+    return false
+  }
+  providers = next
+  mutableProviderId.value = next.find((provider) => provider.create)?.id
+  return true
+}
+
 function refreshCatalog(): void {
+  syncProviders()
   resetPreview()
   confirmPending.value = false
   void load()
+}
+
+function onPluginsChanged(): void {
+  if (syncProviders() && store.ui.activeDialog.name === 'template-library') {
+    refreshCatalog()
+  }
+}
+
+async function manageTemplate(command: string): Promise<void> {
+  if (
+    command === 'templateLibrary.delete' &&
+    !window.confirm(trans('designer.templateLibrary.confirmDelete'))
+  ) {
+    return
+  }
+  const argument =
+    command === 'templateLibrary.create' || command === 'templateLibrary.upload'
+      ? mutableProviderId.value
+      : selectedEntry.value
+  await ctx.commands.dispatch(command, argument)
+  refreshCatalog()
 }
 
 function clearFilters(): void {
@@ -252,6 +296,7 @@ watch(
   ([name], _previous, onCleanup) => {
     onCleanup(invalidate)
     if (name === 'template-library') {
+      syncProviders()
       confirmPending.value = false
       resetPreview()
       mobilePreview.value = false
@@ -286,6 +331,12 @@ watch(
     }
   },
 )
+
+onScopeDispose(() => {
+  offRegistered()
+  offDisposed()
+  offStateChanged()
+})
 </script>
 
 <template>
@@ -298,6 +349,39 @@ watch(
     @close="store.ui.closeDialog()"
   >
     <template #header-actions>
+      <t-button
+        v-if="mutableProviderId"
+        size="small"
+        variant="outline"
+        @click="manageTemplate('templateLibrary.create')"
+      >
+        {{ trans('designer.templateLibrary.createTemplate') }}
+      </t-button>
+      <t-button
+        v-if="mutableProviderId"
+        size="small"
+        variant="outline"
+        @click="manageTemplate('templateLibrary.upload')"
+      >
+        {{ trans('designer.templateLibrary.uploadTemplate') }}
+      </t-button>
+      <t-button
+        v-if="selectedEntry?.update"
+        size="small"
+        variant="outline"
+        @click="manageTemplate('templateLibrary.update')"
+      >
+        {{ trans('designer.templateLibrary.updateTemplate') }}
+      </t-button>
+      <t-button
+        v-if="selectedEntry?.remove"
+        size="small"
+        variant="outline"
+        theme="danger"
+        @click="manageTemplate('templateLibrary.delete')"
+      >
+        {{ trans('designer.templateLibrary.deleteTemplate') }}
+      </t-button>
       <t-button
         variant="outline"
         theme="default"

@@ -16,9 +16,14 @@ import { trans } from '@/locales/runtime'
 
 import type { CommandDefinition, CommandGroup } from './types'
 
+interface CommandRegistration {
+  definition: CommandDefinition
+  previous?: CommandRegistration
+}
+
 export class CommandRegistry {
   private bus: TypedEventBus<DesignerEventMap>
-  private commands = new Map<string, CommandDefinition>()
+  private commands = new Map<string, CommandRegistration>()
   private getContext: () => EditorContext
   /** 注册表版本号：注册/注销时自增，供响应式菜单依赖 */
   private version = shallowRef(0)
@@ -36,6 +41,7 @@ export class CommandRegistry {
     this.trackVersion()
 
     return [...this.commands.values()]
+      .map((registration) => registration.definition)
       .filter((command) => command.group === group)
       .sort(
         (a, b) =>
@@ -65,7 +71,7 @@ export class CommandRegistry {
 
   get(id: string): CommandDefinition | undefined {
     this.trackVersion()
-    return this.commands.get(id)
+    return this.commands.get(id)?.definition
   }
 
   has(id: string): boolean {
@@ -79,7 +85,7 @@ export class CommandRegistry {
   }
 
   invoke(id: string, ...args: unknown[]): unknown {
-    const command = this.commands.get(id)
+    const command = this.commands.get(id)?.definition
 
     try {
       if (!command) {
@@ -119,44 +125,63 @@ export class CommandRegistry {
   list(): CommandDefinition[] {
     this.trackVersion()
 
-    return [...this.commands.values()]
+    return [...this.commands.values()].map((registration) => {
+      return registration.definition
+    })
   }
 
   /** 注册命令；同 id 已存在时整条替换 */
   register(definition: CommandDefinition): void {
-    this.commands.set(definition.id, definition)
+    this.commands.set(definition.id, { definition })
     this.touch()
   }
 
   /** 批量注册 */
   registerAll(definitions: CommandDefinition[]): void {
     for (const definition of definitions) {
-      this.commands.set(definition.id, definition)
+      this.commands.set(definition.id, { definition })
     }
     this.touch()
   }
 
+  /** 视图晚于插件装配时，把默认命令置于既有插件覆盖之下。 */
+  registerFallbackScoped(definitions: CommandDefinition[]): () => void {
+    const registrations = definitions.map((definition) => {
+      const registration: CommandRegistration = { definition }
+      let current = this.commands.get(definition.id)
+      if (!current) {
+        this.commands.set(definition.id, registration)
+      } else {
+        while (current.previous) {
+          current = current.previous
+        }
+        current.previous = registration
+      }
+      return registration
+    })
+    this.touch()
+    return () => {
+      for (const registration of [...registrations].reverse()) {
+        this.removeRegistration(registration)
+      }
+    }
+  }
+
   /** 安装一组命令，卸载时只恢复仍由本次安装持有的定义 */
   registerScoped(definitions: CommandDefinition[]): () => void {
-    const previous = new Map(
-      definitions.map((command) => {
-        return [command.id, this.get(command.id)]
-      }),
-    )
-    this.registerAll(definitions)
+    const registrations = definitions.map((definition) => {
+      const registration: CommandRegistration = {
+        definition,
+        previous: this.commands.get(definition.id),
+      }
+      this.commands.set(definition.id, registration)
+      return registration
+    })
+    this.touch()
 
     return () => {
-      for (const command of definitions) {
-        if (this.get(command.id) !== command) {
-          continue
-        }
-
-        const original = previous.get(command.id)
-        if (original) {
-          this.register(original)
-        } else {
-          this.unregister(command.id)
-        }
+      for (const registration of [...registrations].reverse()) {
+        this.removeRegistration(registration)
       }
     }
   }
@@ -168,6 +193,28 @@ export class CommandRegistry {
       this.touch()
     }
     return removed
+  }
+
+  private removeRegistration(registration: CommandRegistration): void {
+    const id = registration.definition.id
+    let current = this.commands.get(id)
+
+    if (current === registration) {
+      if (registration.previous) {
+        this.commands.set(id, registration.previous)
+      } else {
+        this.commands.delete(id)
+      }
+      this.touch()
+      return
+    }
+
+    while (current?.previous && current.previous !== registration) {
+      current = current.previous
+    }
+    if (current?.previous === registration) {
+      current.previous = registration.previous
+    }
   }
 
   private touch(): void {

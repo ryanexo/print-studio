@@ -3,6 +3,8 @@ import type { Component } from 'vue'
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowReactive } from 'vue'
 
+import type { PreferenceStorage } from '@/studio-types'
+
 import { createId } from '@/core/document-model'
 import { clamp } from '@/core/units'
 
@@ -142,10 +144,14 @@ function restoreLayout(value: unknown): PanelLayout {
   return fallback
 }
 
-function loadLayout(): PanelLayout {
+function loadLayout(storage?: PreferenceStorage): PanelLayout {
   try {
     return restoreLayout(
-      JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'),
+      JSON.parse(
+        (storage
+          ? storage.get(STORAGE_KEY)
+          : localStorage.getItem(STORAGE_KEY)) ?? 'null',
+      ),
     )
   } catch {
     return { columns: [], version: 1 }
@@ -220,11 +226,15 @@ function createMovedColumn(
   return column
 }
 
-export function createPanelStore(persistPreferences = true) {
+export function createPanelStore(
+  persistPreferences = true,
+  storage?: PreferenceStorage,
+) {
   return defineStore('editor-panel', ({ action }) => {
     const definitions = shallowReactive<Record<string, PanelDefinition>>({})
+    const registrations = new Map<string, PanelDefinition[]>()
     const layout = ref<PanelLayout>(
-      persistPreferences ? loadLayout() : { columns: [], version: 1 },
+      persistPreferences ? loadLayout(storage) : { columns: [], version: 1 },
     )
     const openGroupId = ref<null | string>(null)
     const drag = ref<null | PanelDragState>(null)
@@ -267,6 +277,10 @@ export function createPanelStore(persistPreferences = true) {
       if (!persistPreferences || dragLayout.value) {
         return
       }
+      if (storage) {
+        storage.set(STORAGE_KEY, JSON.stringify(layout.value))
+        return
+      }
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(layout.value))
       } catch {
@@ -275,12 +289,14 @@ export function createPanelStore(persistPreferences = true) {
     }
 
     function register(definition: PanelDefinition): () => void {
-      const previous = definitions[definition.id]
       const registered = {
         ...definition,
         component: markRaw(definition.component),
       }
       definitions[definition.id] = registered
+      const entries = registrations.get(definition.id) ?? []
+      entries.push(registered)
+      registrations.set(definition.id, entries)
       const exists = layout.value.columns.some((column) => {
         return column.groups.some((group) => {
           return group.panelIds.includes(definition.id)
@@ -295,14 +311,24 @@ export function createPanelStore(persistPreferences = true) {
         column.groups.push(createGroup([definition.id]))
       }
       return function () {
-        if (definitions[definition.id] !== registered) {
+        const index = entries.indexOf(registered)
+        if (index < 0) {
           return
         }
-        if (previous) {
-          definitions[definition.id] = previous
+        entries.splice(index, 1)
+        const active = entries.at(-1)
+        if (active) {
+          definitions[definition.id] = active
         } else {
           delete definitions[definition.id]
+          registrations.delete(definition.id)
         }
+      }
+    }
+
+    function restorePreferences(): void {
+      if (storage?.get(STORAGE_KEY)) {
+        layout.value = loadLayout(storage)
       }
     }
 
@@ -651,6 +677,7 @@ export function createPanelStore(persistPreferences = true) {
       resizeColumn,
       resizeFloating,
       resizeGroups,
+      restorePreferences,
       toggleColumn,
       updateDrag,
     }

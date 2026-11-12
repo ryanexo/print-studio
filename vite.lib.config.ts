@@ -19,6 +19,7 @@ export default mergeConfig(
           designer: 'src/designer.ts',
           index: 'src/index.ts',
           runtime: 'src/runtime/print-renderer.ts',
+          saas: 'src/plugins/saas/index.ts',
           styles: 'src/styles/lib.ts',
           vue: 'src/vue.ts',
         },
@@ -39,7 +40,7 @@ export default mergeConfig(
             throw new Error('Library declaration generation failed')
           }
         },
-        exclude: ['src/**/__tests__/**', 'src/app/**'],
+        exclude: ['src/**/__tests__/**', 'src/app/**', 'src/plugins/*/app/**'],
         include: ['src'],
       }),
       scopedCssPlugin(),

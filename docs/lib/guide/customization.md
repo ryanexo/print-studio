@@ -19,6 +19,19 @@ import ExampleFrame from '../.vitepress/components/example-frame.vue'
 | 替换 HTML / PDF 解析器或添加格式 | 创建时传入 `parsers`，或操作目标上下文的注册表 |
 | 业务错误展示 | `studio.errors.addRule`，见[错误与告警](./errors) |
 
+## 插件目录与职责
+
+插件是通过宿主上下文安装的一组可卸载能力。项目源码按职责分为两类目录：
+
+- `src/designer/plugins/`：设计器内置插件、插件管理器和扩展点实现，维护编辑器自身能力。
+- `src/plugins/<name>/`：可选业务插件和外部服务集成。SaaS 插件位于 `src/plugins/saas/`，其中根目录放置客户端、插件实现和类型，`app/` 放置独立 Web 应用适配器与登录入口，`__tests__/` 放置就近测试。
+
+业务插件通过公共插件契约访问宿主能力，不直接修改设计器内部 store。宿主可使用 `ctx.plugins.use(plugin)` 安装，并使用 `ctx.plugins.dispose(id)` 释放插件资源。
+
+新增业务集成推荐实现 `PluginDefinition`：在 `manifest` 中声明标识、版本、API 版本和权限，在 `setup(ctx)` 中通过 `PluginContext` 注册命令、监听事件或接入文档服务。`DesignerPlugin` 用于内置插件及已有兼容实现，可以访问完整编辑器上下文。两类插件均由同一插件管理器管理生命周期。
+
+目录归类不改变发布包入口：SaaS 仍可从 `print-studio/saas` 导入，也可使用根入口的 `createSaasClient`；宿主通过 `await studio.use(client)` 安装 SaaS 集成。
+
 ## 创建扩展文件
 
 在业务项目创建 `src/customization.ts`：
@@ -57,7 +70,7 @@ page.elements.add({ type: brandBlock.type, x: 20, y: 60 })
 
 ## 上下文和资源所有权
 
-`studio` 是业务 facade，不暴露 `plugins/commands` 注册表。插件通过 `setup(ctx)` 获取编辑器上下文；已有外部上下文时也可用 `ctx.plugins.use(plugin)` 安装，用 `ctx.plugins.dispose(name)` 卸载。同名插件重复安装会跳过。
+`studio` 是业务 facade，提供 `studio.use(plugin)` 和 `studio.plugins` 生命周期管理接口，命令注册通过插件的 `setup(ctx)` 完成。已有外部上下文时也可用 `ctx.plugins.use(plugin)` 安装，用 `ctx.plugins.dispose(id)` 卸载。同标识插件重复安装会跳过。
 
 传入 `PrintDesigner` 的插件在初始化时安装。外部工作区不会随组件卸载销毁，插件清理由所属上下文负责；插件需要更短生命周期时，由宿主显式卸载。不要假设更新 `plugins` prop 会热替换插件。
 

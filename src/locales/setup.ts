@@ -2,20 +2,29 @@ import type { App } from 'vue'
 
 import { watchEffect } from 'vue'
 
+import type { PreferenceStorage } from '@/studio-types'
+
 import { configureAppI18n, i18n, restoreLocale, trans } from './index'
 
 export async function setupAppI18n(
   app: App,
   onError: (error: unknown) => void,
+  preferenceStorage?: PreferenceStorage,
 ): Promise<void> {
   configureAppI18n({
     onError,
     storage: {
       get: function () {
-        return localStorage.getItem('print-studio.locale')
+        return preferenceStorage
+          ? preferenceStorage.get('print-studio.locale')
+          : localStorage.getItem('print-studio.locale')
       },
       set: function (locale) {
-        localStorage.setItem('print-studio.locale', locale)
+        if (preferenceStorage) {
+          preferenceStorage.set('print-studio.locale', locale)
+        } else {
+          localStorage.setItem('print-studio.locale', locale)
+        }
       },
     },
   })

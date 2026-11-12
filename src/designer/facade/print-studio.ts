@@ -327,6 +327,17 @@ export function createStudioFacade(
     },
     mount: (options) => mountDesigner(options),
     page,
+    plugins: {
+      disable: ctx.plugins.disable.bind(ctx.plugins),
+      dispose: ctx.plugins.dispose.bind(ctx.plugins),
+      enable: ctx.plugins.enable.bind(ctx.plugins),
+      has: ctx.plugins.has.bind(ctx.plugins),
+      install: ctx.plugins.install.bind(ctx.plugins),
+      list: ctx.plugins.list.bind(ctx.plugins),
+      load: ctx.plugins.load.bind(ctx.plugins),
+      status: ctx.plugins.status.bind(ctx.plugins),
+      uninstall: ctx.plugins.uninstall.bind(ctx.plugins),
+    },
     repeatGroup: {
       create(
         options: Partial<Omit<RepeatGroup, 'elementIds' | 'pageId'>> &
@@ -407,6 +418,7 @@ export function createStudioFacade(
       update: templates.update,
     },
     unmount: () => unmountDesigner(),
+    use: ctx.plugins.use.bind(ctx.plugins),
     ...createOutputFacade(access),
     ...createEditingFacade(access),
   }

@@ -163,7 +163,7 @@ renderer.dispose()
 
 ### 分层与依赖
 
-`core` 为框架无关层，提供文档模型、数据绑定、文档展开分页、几何与渲染原语；`elements` / `parser` / `designer` 自上而下复用核心能力，`core` / `parser` 不引入设计器或 Vue 组件。元素差异全部通过注册表和能力契约表达，没有硬编码元素类型分支；国际化经由全局唯一的 vue-i18n 运行时共享。
+`core` 为框架无关层，提供文档模型、数据绑定、文档展开分页、几何与渲染原语；`elements` / `parser` / `designer` 自上而下复用核心能力，`core` / `parser` 不引入设计器或 Vue 组件。元素差异全部通过注册表和能力契约表达，没有硬编码元素类型分支；国际化经由全局唯一的 vue-i18n 运行时共享。`plugins` 是独立于设计器内核的业务与集成插件目录，插件通过公开插件契约接入设计器；`designer/plugins` 保留设计器内置插件、插件运行时和扩展点实现。
 
 | 使用形态 | 入口 | 说明 |
 | --- | --- | --- |
@@ -188,10 +188,11 @@ renderer.dispose()
 │   ├── vue.ts               Vue 入口：PrintDesigner、usePrintStudio、createEditorContext
 │   ├── designer.ts          命令式挂载入口：mountPrintDesigner
 │   ├── app/                 独立 Web 应用（main / bootstrap / app.vue）
+│   ├── plugins/             可选业务与集成插件（当前包含 SaaS）
 │   ├── core/                框架无关层：文档模型、数据绑定、展开分页、几何与渲染原语
 │   ├── elements/            八种内置元素定义、预览与共用表格实现
 │   ├── parser/              HTML / PDF 解析器、渲染运行时与 Worker
-│   ├── designer/            设计器：上下文、facade、iframe 框架、store、命令、事件、插件、交互与界面
+│   ├── designer/            设计器：上下文、facade、iframe 框架、store、命令、事件、内置插件、交互与界面
 │   ├── runtime/             纯输出运行时与浏览器预览 / 打印输出
 │   ├── components/          通用组件（s-form 表单、弹窗、按钮组、错误边界）
 │   ├── composables/         通用组合式函数
@@ -203,6 +204,12 @@ renderer.dispose()
 ```
 
 单元测试位于各模块就近的 `__tests__/` 目录。
+
+### 业务与集成插件
+
+`src/plugins/` 按插件名称组织可选能力，每个插件集中维护客户端、插件实现、类型、应用适配器和测试。当前的 `src/plugins/saas/` 提供远程工作区、模板库、导出与偏好存储；其 `app/` 子目录包含独立 Web 应用适配器和登录入口，应用专用文件不参与公共库声明生成。
+
+业务插件通过 `PluginDefinition` 的 `manifest` 声明标识、版本与权限，通过 `setup(ctx)` 获取 `PluginContext` 并注册宿主能力，卸载时释放所持资源。`src/designer/plugins/` 负责设计器内置能力与插件运行机制，新增业务集成统一放入 `src/plugins/<name>/`。源码归类不改变包的公共入口，SaaS 仍从 `print-studio/saas` 导入。
 
 ## 开发与构建
 

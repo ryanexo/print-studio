@@ -2,11 +2,11 @@ import type { DesignerSettings } from '@/core/events'
 import type { DesignStudio, PrintStudioOptions } from '@/studio-types'
 
 import type { EditorContext } from './context/editor-context'
-import type { DesignerPlugin } from './plugins/types'
+import type { PluginInput } from './plugins/types'
 import type { DesignerPresets } from './presets'
 
 export interface DesignerOptions {
-  plugins?: DesignerPlugin[]
+  plugins?: PluginInput[]
   presets?: DesignerPresets
   settings?: Partial<DesignerSettings>
   ui?: {

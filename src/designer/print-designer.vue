@@ -10,7 +10,7 @@ import {
 } from 'vue'
 
 import type { PrintDocument } from '@/core/types'
-import type { DesignerPlugin } from '@/designer/plugins/types'
+import type { PluginInput } from '@/designer/plugins/types'
 import type { PrintDesignerProps } from '@/designer/types'
 
 import { PopupContainerKey } from '@/components/popup-layer/container'
@@ -64,8 +64,11 @@ const offCommandError = ctx.events.on('command:error', ({ error }) =>
   emit('error', error),
 )
 
-function initializeDesigner(): void {
-  installBuiltinPlugins(ctx, usePlugin)
+async function initializeDesigner(): Promise<void> {
+  installBuiltinPlugins(ctx, (plugin) => {
+    const dispose = ctx.plugins.useScoped(plugin)
+    pluginDisposers.push(dispose)
+  })
 
   if (props.settings) {
     store.view.updateSettings(props.settings)
@@ -74,14 +77,21 @@ function initializeDesigner(): void {
     store.zIndex.configure(props.zIndex)
   }
 
-  usePlugin(createPresetsPlugin(props.presets ?? {}))
+  const presetsPlugin = createPresetsPlugin(props.presets ?? {})
+  ctx.plugins.trustHostPlugin(presetsPlugin)
+  await usePlugin(presetsPlugin)
   for (const plugin of props.plugins ?? []) {
-    usePlugin(plugin)
+    await usePlugin(plugin)
   }
 }
 
-function usePlugin(plugin: DesignerPlugin): void {
-  pluginDisposers.push(ctx.plugins.useScoped(plugin))
+async function usePlugin(plugin: PluginInput): Promise<void> {
+  const dispose = await ctx.plugins.useScoped(plugin)
+  if (isDisposed) {
+    dispose()
+    return
+  }
+  pluginDisposers.push(dispose)
 }
 
 function disposeDesigner(): void {
@@ -126,7 +136,7 @@ async function startDesigner(): Promise<void> {
       return
     }
 
-    initializeDesigner()
+    await initializeDesigner()
     await loading.showStage('workspace')
 
     if (isDisposed) {

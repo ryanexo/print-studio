@@ -133,6 +133,7 @@ export interface PrintDocument {
   followBlocks?: FollowBlock[]
   name: string
   pages: PageNode[]
+  parserVersion?: string
   /** 模板级循环区块：渲染时按绑定的数组展开为多副本 / 多页 */
   repeatGroups?: RepeatGroup[]
   /** 页面模板集合（含内置空白模板）；渲染时被页面实时引用 */
