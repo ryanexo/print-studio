@@ -12,7 +12,8 @@ const documents = {
   welcome: () => import('./builtin/welcome.json'),
 }
 
-async function loadDocument(
+/** 加载内置模板文档；首次使用引导等宿主集成复用同一条加载链路。 */
+export async function loadBuiltinDocument(
   key: keyof typeof documents,
 ): Promise<PrintDocument> {
   try {
@@ -35,7 +36,7 @@ export function createBuiltinTemplateProvider(): TemplateLibraryProvider {
           category: trans('designer.templateLibrary.categoryBasic'),
           description: trans('designer.templateLibrary.welcomeDescription'),
           id: 'builtin.welcome',
-          load: () => loadDocument('welcome'),
+          load: () => loadBuiltinDocument('welcome'),
           name: trans('designer.templateLibrary.welcomeName'),
         },
         {
@@ -44,21 +45,21 @@ export function createBuiltinTemplateProvider(): TemplateLibraryProvider {
             'designer.templateLibrary.purchaseOrderDescription',
           ),
           id: 'builtin.purchaseOrder',
-          load: () => loadDocument('purchaseOrder'),
+          load: () => loadBuiltinDocument('purchaseOrder'),
           name: trans('designer.templateLibrary.purchaseOrderName'),
         },
         {
           category: trans('designer.templateLibrary.categoryBusiness'),
           description: trans('designer.templateLibrary.costSheetDescription'),
           id: 'builtin.costSheet',
-          load: () => loadDocument('costSheet'),
+          load: () => loadBuiltinDocument('costSheet'),
           name: trans('designer.templateLibrary.costSheetName'),
         },
         {
           category: trans('designer.templateLibrary.categoryBusiness'),
           description: trans('designer.templateLibrary.invoiceDescription'),
           id: 'builtin.invoice',
-          load: () => loadDocument('invoice'),
+          load: () => loadBuiltinDocument('invoice'),
           name: trans('designer.templateLibrary.invoiceName'),
         },
       ]
