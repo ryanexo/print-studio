@@ -12,6 +12,7 @@ import {
   resolvePath,
 } from './data-context'
 import { cloneElement } from './document-model'
+import { getLayoutBounds } from './follow-layout'
 import { translateNodePatch } from './geometry'
 import { getRepeatColumnCount, layoutRepeatItems } from './repeat-layout'
 
@@ -40,10 +41,27 @@ export function* expandRepeatGroup(options: {
     return
   }
 
+  const resolvedItems = items.map((item, index) => {
+    const child = createChildContext(context, {
+      collectionPath: group.collection,
+      index,
+      item,
+    })
+    const elements = prototypes.map((prototype) => {
+      return resolveElementNode(cloneElement(prototype), child, warnings)
+    })
+
+    return {
+      bounds: getLayoutBounds(elements) ?? options.bounds,
+      elements,
+    }
+  })
   const bounds = {
     ...options.bounds,
-    height: Math.max(1, options.bounds.height),
-    width: Math.max(1, options.bounds.width),
+    width: resolvedItems.reduce(
+      (width, item) => Math.max(width, item.bounds.width),
+      1,
+    ),
   }
   const layout = getPage(cursor.draftIndex)
   const columns = getRepeatColumnCount(bounds, group, layout)
@@ -62,23 +80,18 @@ export function* expandRepeatGroup(options: {
     bounds,
     group,
     layout,
-    items.length,
+    resolvedItems.map((item) => item.bounds),
     cursor,
     getPage,
   )) {
-    const child = createChildContext(context, {
-      collectionPath: group.collection,
-      index,
-      item: items[index],
-    })
-    const elements = prototypes.map((prototype) => {
-      const copy = cloneElement(prototype)
+    const elements = resolvedItems[index].elements
+    for (const copy of elements) {
       Object.assign(
         copy,
         translateNodePatch(copy, placement.offsetX, placement.offsetY),
       )
-      return resolveElementNode(copy, child, warnings)
-    })
+    }
+
     yield {
       bottomY: placement.bottomY,
       draftIndex: placement.draftIndex,

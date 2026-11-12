@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { registerBuiltinElements } from '@/elements'
+import { tableElement } from '@/elements/definitions/table-element'
 
 import type { ElementNode, PrintDocument, RepeatGroup } from '../types'
 
@@ -59,6 +60,57 @@ function createNodes(): ElementNode[] {
 }
 
 describe('document expansion', () => {
+  it('uses resolved element heights when laying out repeated tables', () => {
+    const page = createPage(80, 120, 'Tables')
+    page.id = 'table-page'
+    const table = createElement('table', {
+      bindings: { rows: 'rows' },
+      height: 10,
+      props: {
+        ...tableElement.createProps(),
+        columns: [{ align: 'left', title: 'Value', width: 1 }],
+        heightMode: 'auto',
+        rows: [],
+      },
+      width: 40,
+      x: 5,
+      y: 5,
+    })
+    page.elements = [table]
+    const document: PrintDocument = {
+      name: 'Repeated tables',
+      pages: [page],
+      repeatGroups: [
+        {
+          collection: 'items',
+          columns: 1,
+          direction: 'vertical',
+          elementIds: [table.id],
+          gapX: 0,
+          gapY: 2,
+          id: 'table-group',
+          name: 'Tables',
+          pageId: page.id,
+          positionMode: 'fixed',
+        },
+      ],
+      version: '1.0',
+    }
+    const result = expandDocument(document, {
+      items: [
+        { rows: [['short']] },
+        {
+          rows: Array.from({ length: 8 }, (_, index) => [`row-${index}`]),
+        },
+      ],
+    })
+    const tables = result.document.pages.flatMap((entry) =>
+      entry.elements.filter((node) => node.type === 'table'),
+    )
+    expect(tables).toHaveLength(2)
+    expect(tables[1].y).toBeGreaterThan(tables[0].y + tables[0].height - 0.001)
+  })
+
   it('does not push a fixed-position repeat group out of the top margin', () => {
     const template = createTemplate(createNodes(), [{}])
     template.pages[0].margins = { bottom: 10, left: 0, right: 0, top: 20 }

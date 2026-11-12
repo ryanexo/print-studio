@@ -12,7 +12,7 @@ import type { AlignMode, AlignOptions, SpacingDirection } from '@/core/align'
 import type { CommandDefinition } from '@/designer/commands/types'
 import type { EditorContext } from '@/designer/context/editor-context'
 
-import { clamp } from '@/core/units'
+import { clamp, pxToMm } from '@/core/units'
 import { CANVAS_BACKGROUND_PRESETS } from '@/designer/config/canvas-background'
 import { useDocumentActions } from '@/designer/services/document-actions'
 import { getStageService } from '@/designer/services/stage-service'
@@ -1382,7 +1382,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         if (!(event instanceof KeyboardEvent)) {
           return
         }
-        const step = event.shiftKey ? 5 : 1
+        const step = pxToMm(event.shiftKey ? 5 : 1, ctx_.store().view.zoom)
         const key = event.key.toLowerCase()
         const offsets: Record<string, { x: number; y: number }> = {
           arrowdown: { x: 0, y: step },

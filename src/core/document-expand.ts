@@ -36,7 +36,7 @@ import {
 import { describeError } from './errors'
 import { expandFlowPage } from './flow-expand'
 import { validateFollowBlocks } from './follow-block'
-import { unionRects } from './geometry'
+import { getLayoutBounds } from './follow-layout'
 import { preparePageOverflow } from './overflow-expand'
 import { getPageContentRect, resolvePageLayout } from './page-layout'
 import { expandRepeatGroup } from './repeat-expand'
@@ -243,7 +243,7 @@ function expandGroup(
     return
   }
 
-  const measured = unionRects(prototypes)
+  const measured = getLayoutBounds(prototypes)
   if (!measured) {
     return
   }

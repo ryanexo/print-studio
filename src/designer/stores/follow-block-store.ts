@@ -4,8 +4,12 @@ import { computed } from 'vue'
 import type { FollowBlock, LayoutTarget } from '@/core/types'
 
 import { createId } from '@/core/document-model'
-import { getFollowBlockIssue, pruneFollowBlocks } from '@/core/follow-block'
-import { computeFollowGapUpdates } from '@/core/follow-layout'
+import {
+  getFollowBlockIssue,
+  pruneFollowBlocks,
+  resolveLayoutTarget,
+} from '@/core/follow-block'
+import { computeFollowGapUpdates, getLayoutBounds } from '@/core/follow-layout'
 import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
@@ -122,11 +126,34 @@ export function createFollowBlockStore(deps: {
       return true
     }
 
+    function measureGap(
+      pageId: string,
+      elementIds: string[],
+      target: LayoutTarget,
+    ): number {
+      const document = deps.document.data
+      const page = document.pages.find((entry) => entry.id === pageId)
+      const targetIds =
+        resolveLayoutTarget(document, pageId, target)?.elementIds ?? []
+      const bounds = getLayoutBounds(
+        (page?.elements ?? []).filter((node) => elementIds.includes(node.id)),
+      )
+      const targetBounds = getLayoutBounds(
+        (page?.elements ?? []).filter((node) => targetIds.includes(node.id)),
+      )
+
+      if (!bounds || !targetBounds) {
+        return 0
+      }
+
+      return bounds.y - targetBounds.y - targetBounds.height
+    }
+
     function create(
       pageId: string,
       elementIds: string[],
       target: LayoutTarget,
-      gap = 2,
+      gap: null | number = 2,
       name = trans('designer.followBlock.defaultName'),
       id = createId('follow'),
     ): FollowBlock | undefined {
@@ -135,7 +162,7 @@ export function createFollowBlockStore(deps: {
       }
       const block: FollowBlock = {
         elementIds: [...elementIds],
-        gap,
+        gap: gap ?? measureGap(pageId, elementIds, target),
         id,
         name,
         pageId,

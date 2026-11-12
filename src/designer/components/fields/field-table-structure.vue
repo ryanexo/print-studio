@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { ElementNode } from '@/core/types'
 import type { TableProps } from '@/elements/table/table-style'
 
-import { BaseDialog } from '@/components/base-dialog'
 import {
   createDataContext,
   resolveElementNode,
@@ -25,6 +24,7 @@ import { normalizeTableProps } from '@/elements/table/table-style'
 import { trans } from '@/locales/runtime'
 
 import DesignerField from '../forms/designer-field.vue'
+import VariableTextField from '../variable-text/variable-text-field.vue'
 import FieldBoolean from './field-boolean.vue'
 import FieldTableMergeRules from './field-table-merge-rules.vue'
 import FieldTable from './field-table.vue'
@@ -42,7 +42,6 @@ const model = defineModel<Record<string, unknown>>({ required: true })
 const emit = defineEmits<{ commit: [] }>()
 const ctx = useEditorContext()
 const store = ctx.store()
-const headerModeGroup = useId()
 const selectedColumn = ref(0)
 const advancedColumn = ref(false)
 const tableProps = computed(() => {
@@ -59,12 +58,6 @@ const headerMap = computed(() => {
     headerRows.value,
     tableProps.value.headerMerges,
   )
-})
-const modeOptions = computed(() => {
-  return [
-    { label: trans('designer.tableStructure.singleHeader'), value: 'single' },
-    { label: trans('designer.tableStructure.customHeader'), value: 'custom' },
-  ]
 })
 const columnWidths = computed(() => {
   return resolveColumnWidthsMm(tableProps.value, props.node?.width ?? 120)
@@ -135,11 +128,7 @@ const {
   addRow: addHeaderRow,
   canMerge: canMergeSelection,
   canSplit: canSplitSelection,
-  changeMode,
   commitText: commitHeaderText,
-  confirmSingle,
-  confirmSingleHeader,
-  isCustom,
   mergeSelection,
   removeRow: removeHeaderRow,
   setText: setHeaderText,
@@ -262,17 +251,6 @@ useRestoredUiState('column', (column) => {
     <form-block :title="trans('designer.tableStructure.headerSection')">
       <div class="table-structure__section-content">
         <div v-if="!widthOnly" class="table-structure__options">
-          <designer-field :label="trans('designer.tableStructure.headerMode')">
-            <t-radio-group
-              :key="`${isCustom}:${confirmSingle}`"
-              :name="headerModeGroup"
-              :value="isCustom ? 'custom' : 'single'"
-              :options="modeOptions"
-              theme="button"
-              variant="default-filled"
-              @change="changeMode"
-            />
-          </designer-field>
           <designer-field
             :label="trans('elements.tableElement.showHeaderLabel')"
           >
@@ -293,7 +271,7 @@ useRestoredUiState('column', (column) => {
             <template #icon><icon name="plus" class="h-3.5 w-3.5" /></template>
             {{ trans('designer.tableStructure.addColumn') }}
           </t-button>
-          <template v-if="isCustom && tableProps.headerVisible !== false">
+          <template v-if="tableProps.headerVisible !== false">
             <t-button variant="outline" size="small" @click="addHeaderRow">
               <template #icon>
                 <icon name="plus" class="h-3.5 w-3.5" />
@@ -410,27 +388,27 @@ useRestoredUiState('column', (column) => {
                       <span v-if="widthOnly">
                         {{ row[colIndex] || '\u00a0' }}
                       </span>
-                      <input
+                      <div
                         v-else
                         class="table-structure__header-input"
-                        :value="row[colIndex] ?? ''"
-                        :aria-label="
-                          trans('designer.tableStructure.headerCell', {
-                            row: rowIndex + 1,
-                            column: colIndex + 1,
-                          })
-                        "
-                        @input="
-                          setHeaderText(
-                            rowIndex,
-                            colIndex,
-                            ($event.target as HTMLInputElement).value,
-                          )
-                        "
-                        @focus="focusHeader(rowIndex, colIndex)"
                         @click.shift="selectHeader(rowIndex, colIndex, true)"
-                        @blur="commitHeaderText"
-                      />
+                      >
+                        <variable-text-field
+                          :model-value="row[colIndex] ?? ''"
+                          :aria-label="
+                            trans('designer.tableStructure.headerCell', {
+                              row: rowIndex + 1,
+                              column: colIndex + 1,
+                            })
+                          "
+                          @update:model-value="
+                            (value: string | undefined) =>
+                              setHeaderText(rowIndex, colIndex, value ?? '')
+                          "
+                          @focus="focusHeader(rowIndex, colIndex)"
+                          @commit="commitHeaderText"
+                        />
+                      </div>
                     </th>
                   </template>
                 </tr>
@@ -539,18 +517,6 @@ useRestoredUiState('column', (column) => {
       @update:props-object="model = $event"
       @commit="commit"
     />
-    <base-dialog
-      v-if="confirmSingle"
-      :visible="confirmSingle"
-      :title="trans('designer.tableStructure.switchTitle')"
-      :confirm-btn="trans('designer.tableStructure.switchConfirm')"
-      :width="400"
-      @confirm="confirmSingleHeader"
-      @cancel="confirmSingle = false"
-      @close="confirmSingle = false"
-    >
-      {{ trans('designer.tableStructure.switchWarning') }}
-    </base-dialog>
   </div>
 </template>
 
@@ -600,7 +566,7 @@ useRestoredUiState('column', (column) => {
   background: var(--td-brand-color-light);
   box-shadow: inset 0 0 0 1px var(--td-brand-color);
 }
-.table-structure__header--selected .table-structure__header-input {
+.table-structure__header--selected :deep(.variable-text__editor) {
   background: transparent;
 }
 .table-structure__viewport {
@@ -653,21 +619,9 @@ useRestoredUiState('column', (column) => {
   gap: 8px;
   flex-wrap: wrap;
 }
-.table-structure__header-input {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  min-height: 32px;
-  padding: 4px;
-  border: 1px solid transparent;
-  border-radius: 2px;
+.table-structure__header-input :deep(.variable-text__editor) {
   background: var(--color-panel-3);
-  color: var(--color-ink);
   font: inherit;
-}
-.table-structure__header-input:focus {
-  outline: 2px solid var(--td-brand-color);
-  outline-offset: -2px;
 }
 .table-structure :deep(.field-table__entry--sortable) {
   padding: 0;

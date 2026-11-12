@@ -59,6 +59,16 @@ function getButton(wrapper: Pick<VueWrapper, 'findAll'>, label: string) {
   return button
 }
 
+async function setHeaderValue(
+  wrapper: Pick<VueWrapper, 'get'>,
+  value: string,
+): Promise<void> {
+  const editor = wrapper.get('[role="textbox"]')
+  editor.element.textContent = value
+  await editor.trigger('input')
+  await editor.trigger('blur')
+}
+
 beforeEach(() => {
   localStorage.clear()
   pinia = createPinia()
@@ -432,9 +442,7 @@ describe('table settings', () => {
     }
     const wrapper = mount(InspectorField, { props: { field, node } })
     wrappers.push(wrapper)
-    const input = wrapper.get('input[aria-label="表头第 1 行，第 1 列"]')
-    await input.setValue('产品')
-    await input.trigger('blur')
+    await setHeaderValue(wrapper.get('[data-header-col="0"]'), '产品')
     expect(node.props.columns).toMatchObject([{ title: '产品' }, {}, {}])
     expect(node.props.headerRows).toBeUndefined()
     expect(wrapper.find('input[placeholder="列标题"]').exists()).toBe(false)
@@ -443,7 +451,9 @@ describe('table settings', () => {
   it('does not create undo steps when selecting headers without edits', async () => {
     const { editor } = mountStructure()
     ctx.store().history.reset()
-    const input = editor.get('input[aria-label="表头第 1 行，第 1 列"]')
+    const input = editor.get(
+      '[role="textbox"][aria-label="表头第 1 行，第 1 列"]',
+    )
     await input.trigger('focus')
     await input.trigger('blur')
     expect(ctx.store().history.canUndo).toBe(false)
@@ -460,9 +470,7 @@ describe('table settings', () => {
     ctx.store().element.update(node.id, { bindings: { rows: 'items' } })
     await nextTick()
     expect(editor.find('.table-structure__data').text()).toBe('Product A')
-    const input = editor.get('input[aria-label="表头第 1 行，第 1 列"]')
-    await input.setValue('产品')
-    await input.trigger('blur')
+    await setHeaderValue(editor.get('[data-header-col="0"]'), '产品')
     expect(node.props.columns).toMatchObject([
       { bind: '名称', title: '产品' },
       {},
@@ -471,34 +479,17 @@ describe('table settings', () => {
     expect(editor.find('.table-structure__data').text()).toBe('Product A')
   })
 
-  it('switches modes with confirmation and supports undo without losing body data', async () => {
+  it('edits single and multiple header rows without a mode switch and supports undo', async () => {
     const { editor, node, wrapper } = mountStructure()
     const originalRows = structuredClone(toRaw(node.props.rows))
     ctx.store().history.reset()
-    editor.getComponent({ name: 'TRadioGroup' }).vm.$emit('change', 'custom')
-    await nextTick()
-    expect(node.props.headerRows).toEqual([['名称', '数量', '备注']])
-    const input = editor.get('input[aria-label="表头第 1 行，第 1 列"]')
-    await input.setValue('自定义标题')
-    await input.trigger('blur')
-    editor.getComponent({ name: 'TRadioGroup' }).vm.$emit('change', 'single')
-    await nextTick()
-    expect(node.props.headerRows).toEqual([['自定义标题', '数量', '备注']])
-    const confirmation = editor.getComponent({ name: 'BaseDialog' })
-    confirmation.vm.$emit('close')
-    await nextTick()
-    expect(node.props.headerRows).toBeDefined()
-    expect(
-      (editor.get('input[value="custom"]').element as HTMLInputElement).checked,
-    ).toBe(true)
-    expect(
-      (editor.get('input[value="single"]').element as HTMLInputElement).checked,
-    ).toBe(false)
-    editor.getComponent({ name: 'TRadioGroup' }).vm.$emit('change', 'single')
-    await nextTick()
-    editor.getComponent({ name: 'BaseDialog' }).vm.$emit('confirm')
-    await nextTick()
-    expect(node.props.headerRows).toBeUndefined()
+    expect(editor.findComponent({ name: 'TRadioGroup' }).exists()).toBe(false)
+    await setHeaderValue(editor.get('[data-header-col="0"]'), '自定义标题')
+    await getButton(editor, '添加表头行').trigger('click')
+    expect(node.props.headerRows).toEqual([
+      ['自定义标题', '数量', '备注'],
+      ['', '', ''],
+    ])
     expect(node.props.rows).toEqual(originalRows)
     ctx.store().history.undo()
     await nextTick()
@@ -506,7 +497,12 @@ describe('table settings', () => {
     expect(
       restored?.props.headerRows ??
         ctx.store().element.find(node.id)?.node.props.headerRows,
-    ).toEqual([['自定义标题', '数量', '备注']])
+    ).toBeUndefined()
+    expect(ctx.store().element.get(node.id)?.props.columns).toMatchObject([
+      { title: '自定义标题' },
+      {},
+      {},
+    ])
     expect(wrapper.exists()).toBe(true)
   })
 
@@ -514,7 +510,9 @@ describe('table settings', () => {
     const { editor, node } = mountStructure()
     ctx.store().element.updateProps(node.id, { headerRows: [['A', 'B', 'C']] })
     await nextTick()
-    const inputs = editor.findAll('.table-structure__header-input')
+    const inputs = editor.findAll(
+      '.table-structure__header-input [role="textbox"]',
+    )
     await inputs[0].trigger('focus')
     await inputs[1].trigger('click', { shiftKey: true })
     await getButton(editor, '合并选区').trigger('click')
@@ -559,7 +557,7 @@ describe('table settings', () => {
     await getButton(editor, '添加表头行').trigger('click')
     expect(node.props.headerRows).toHaveLength(2)
     await editor
-      .get('input[aria-label="表头第 2 行，第 1 列"]')
+      .get('[role="textbox"][aria-label="表头第 2 行，第 1 列"]')
       .trigger('focus')
     await getButton(editor, '删除表头行').trigger('click')
     expect(node.props.headerRows).toEqual([['A', 'B', 'C']])
