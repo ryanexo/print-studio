@@ -311,7 +311,7 @@ onBeforeUnmount(() => {
       @input="onEditorInput"
       @paste="editor.onPaste"
     ></div>
-    <div v-if="editable" class="variable-text__actions">
+    <div v-if="editable" class="variable-text__actions" @pointerdown.stop>
       <t-button
         class="variable-text__insert"
         variant="text"
