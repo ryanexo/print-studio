@@ -122,7 +122,7 @@ const schema = computed<SFormSchema>(() => {
     {
       field: 'gap',
       label: trans('designer.followBlock.gapLabel'),
-      props: { step: 0.5, suffix: 'mm', theme: 'normal' },
+      props: { placeholder: '', step: 0.5, suffix: 'mm', theme: 'normal' },
       type: 'inputNumber',
     },
   ]
@@ -231,14 +231,20 @@ async function onFooterClick(event: ButtonGroupClickContext): Promise<void> {
     return
   }
   const patch = {
-    gap: Number(values.value.gap) || 0,
+    gap:
+      values.value.gap === '' || values.value.gap == null
+        ? null
+        : Number(values.value.gap),
     name:
       String(values.value.name ?? '').trim() ||
       trans('designer.followBlock.defaultName'),
     target: candidate.target,
   }
   const saved = meta.value.id
-    ? ctx.commands.invoke('followBlock.update', meta.value.id, patch)
+    ? ctx.commands.invoke('followBlock.update', meta.value.id, {
+        ...patch,
+        gap: patch.gap ?? store.followBlock.find(meta.value.id)?.gap ?? 0,
+      })
     : ctx.commands.invoke(
         'followBlock.create',
         meta.value.pageId,
@@ -289,7 +295,7 @@ watch(
           pageId: store.scope.active.id,
         }
     values.value = {
-      gap: block?.gap ?? 2,
+      gap: block?.gap ?? (meta.value.elementIds.length > 1 ? undefined : 2),
       name: block?.name ?? trans('designer.followBlock.defaultName'),
       target: block ? layoutTargetKey(block.target) : '',
     }
@@ -298,6 +304,15 @@ watch(
     }
   },
   { immediate: true },
+)
+
+watch(
+  () => meta.value.elementIds.length,
+  (count) => {
+    if (!meta.value.id && count > 1 && values.value.gap !== undefined) {
+      values.value = { ...values.value, gap: undefined }
+    }
+  },
 )
 </script>
 

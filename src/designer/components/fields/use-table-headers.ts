@@ -9,10 +9,7 @@ import {
   guessColumnBind,
   resolvePath,
 } from '@/core/data-context'
-import {
-  changeTableHeaderMode,
-  tableHeaderRows,
-} from '@/elements/table/table-structure'
+import { tableHeaderRows } from '@/elements/table/table-structure'
 
 export function useTableHeaders(options: {
   clearSelection: () => void
@@ -25,7 +22,6 @@ export function useTableHeaders(options: {
   write: (patch: Record<string, unknown>) => void
 }) {
   const { selection, table } = options
-  const confirmSingle = ref(false)
   const edited = ref(false)
   const rows = computed(() => tableHeaderRows(table.value))
   const isCustom = computed(() => Boolean(table.value.headerRows?.length))
@@ -57,27 +53,6 @@ export function useTableHeaders(options: {
       merge.col >= current.col &&
       merge.col < current.col + current.colspan,
     )
-  }
-
-  function changeMode(value: unknown): void {
-    const custom = value === 'custom'
-    if (custom === isCustom.value) {
-      return
-    }
-    if (!custom) {
-      confirmSingle.value = true
-      return
-    }
-    options.write(changeTableHeaderMode(table.value, true))
-    options.commit()
-    options.clearSelection()
-  }
-
-  function confirmSingleHeader(): void {
-    options.write(changeTableHeaderMode(table.value, false))
-    options.commit()
-    confirmSingle.value = false
-    options.clearSelection()
   }
 
   function setText(row: number, col: number, value: unknown): void {
@@ -120,7 +95,7 @@ export function useTableHeaders(options: {
   }
 
   function mergeSelection(): void {
-    if (!isCustom.value || !selection.value || !canMerge.value) {
+    if (!selection.value || !canMerge.value) {
       return
     }
     options.write({
@@ -179,11 +154,7 @@ export function useTableHeaders(options: {
     addRow,
     canMerge,
     canSplit,
-    changeMode,
     commitText,
-    confirmSingle,
-    confirmSingleHeader,
-    isCustom,
     mergeSelection,
     removeRow,
     rows,

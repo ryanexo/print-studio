@@ -40,55 +40,50 @@ export function* layoutRepeatItems(
   bounds: Rect,
   group: RepeatGroup,
   page: PageLayout,
-  itemCount: number,
+  items: readonly Rect[],
   cursor: RepeatLayoutCursor,
   getPage: (draftIndex: number) => PageLayout = () => page,
 ): Generator<RepeatPlacement> {
-  if (itemCount === 0) {
+  if (items.length === 0) {
     return
   }
 
   let draftIndex = cursor.draftIndex
-  let layout = getPage(draftIndex)
-  let contentRect = getPageContentRect(layout)
-  let columns = getRepeatColumnCount(bounds, group, layout)
   const stepX = bounds.width + Math.max(0, group.gapX)
-  const stepY = bounds.height + Math.max(0, group.gapY)
-  let baseOffsetY = Math.max(0, cursor.bottomY - bounds.y)
-  let row = 0
-  let column = 0
+  let top = Math.max(bounds.y, cursor.bottomY)
+  let index = 0
 
-  for (let index = 0; index < itemCount; index++) {
-    if (column >= columns) {
-      column = 0
-      row += 1
-    }
+  while (index < items.length) {
+    let layout = getPage(draftIndex)
+    let contentRect = getPageContentRect(layout)
+    let columns = getRepeatColumnCount(bounds, group, layout)
+    let rowBounds = items.slice(index, index + columns)
+    let rowHeight = Math.max(1, ...rowBounds.map((item) => item.height))
 
-    let offsetY = baseOffsetY + row * stepY
     if (
-      bounds.y + offsetY + bounds.height >
-        contentRect.y + contentRect.height + 0.000001 &&
-      (index > 0 || bounds.y + offsetY > contentRect.y + 0.000001)
+      top + rowHeight > contentRect.y + contentRect.height + 0.000001 &&
+      (index > 0 || top > contentRect.y + 0.000001)
     ) {
       draftIndex += 1
       layout = getPage(draftIndex)
       contentRect = getPageContentRect(layout)
       columns = getRepeatColumnCount(bounds, group, layout)
-      const continuationY =
-        group.positionMode === 'flow' ? contentRect.y : bounds.y
-      baseOffsetY = continuationY - bounds.y
-      row = 0
-      column = 0
-      offsetY = baseOffsetY
+      top = group.positionMode === 'flow' ? contentRect.y : bounds.y
+      rowBounds = items.slice(index, index + columns)
+      rowHeight = Math.max(1, ...rowBounds.map((item) => item.height))
     }
 
-    yield {
-      bottomY: bounds.y + offsetY + bounds.height,
-      draftIndex,
-      offsetX: column * stepX,
-      offsetY,
+    const bottomY = top + rowHeight
+    for (const [column, item] of rowBounds.entries()) {
+      yield {
+        bottomY,
+        draftIndex,
+        offsetX: bounds.x + column * stepX - item.x,
+        offsetY: top - item.y,
+      }
     }
 
-    column += 1
+    index += rowBounds.length
+    top = bottomY + Math.max(0, group.gapY)
   }
 }

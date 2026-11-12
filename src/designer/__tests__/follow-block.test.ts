@@ -340,6 +340,47 @@ describe('follow block editor', () => {
     expect(store.selection.ids).toEqual([footer.id])
   })
 
+  it('leaves mixed multi-selection positions unchanged when creating a follow block', async () => {
+    const { source, store } = createFixture()
+    const second = required(
+      store.element.add('text', { name: 'Second', y: 80 }),
+    )
+    const original = {
+      footerY: store.element
+        .getByPage(store.page.activeId)
+        .find((node) => node.name === 'Footer')?.y,
+      secondY: second.y,
+    }
+    store.selection.set([second.id, source.id])
+    await ctx.commands.execute('data.createFollow')
+    const wrapper = mount(FollowDialog, {
+      global: {
+        stubs: {
+          BaseDialog: defineComponent({
+            setup(_props, { slots }) {
+              return () => h('section', [slots.default?.(), slots.footer?.()])
+            },
+          }),
+        },
+      },
+    })
+    disposers.push(() => wrapper.unmount())
+    expect(wrapper.getComponent(DesignerForm).props('modelValue').gap).toBe(
+      undefined,
+    )
+    const confirm = required(
+      wrapper.findAll('button').find((button) => button.text() === '确定'),
+    )
+    await confirm.trigger('click')
+    await flushPromises()
+    expect(store.element.get(second.id)?.y).toBe(original.secondY)
+    expect(
+      store.element
+        .getByPage(store.page.activeId)
+        .find((node) => node.name === 'Footer')?.y,
+    ).toBe(original.footerY)
+  })
+
   it('creates atomically and supports undo and redo', () => {
     const { block, store } = createFixture()
     store.history.undo()

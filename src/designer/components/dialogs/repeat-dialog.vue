@@ -105,6 +105,7 @@ const schema = computed<SFormSchema>(() => {
     },
     {
       field: 'columns',
+      help: trans('designer.repeatDialog.columnsHint'),
       hidden: gridOnly,
       label: trans('designer.repeatDialog.columnsLabel'),
       props: {
@@ -113,7 +114,6 @@ const schema = computed<SFormSchema>(() => {
         step: 1,
         suffix: trans('designer.repeatDialog.columnUnit'),
         theme: 'normal',
-        tips: trans('designer.repeatDialog.columnsHint'),
       },
       type: 'inputNumber',
     },
