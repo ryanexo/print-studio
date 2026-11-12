@@ -459,6 +459,22 @@ describe('table settings', () => {
     expect(ctx.store().history.canUndo).toBe(false)
   })
 
+  it('opens the data source picker from a header variable button', async () => {
+    const { editor } = mountStructure()
+    const insertButton = editor
+      .get('[data-header-col="0"]')
+      .get('.variable-text__insert')
+
+    insertButton.element.dispatchEvent(
+      new MouseEvent('pointerdown', { bubbles: true, button: 0 }),
+    )
+    await nextTick()
+    await insertButton.trigger('click')
+    await nextTick()
+
+    expect(editor.findComponent({ name: 'BindingPicker' }).exists()).toBe(true)
+  })
+
   it('preserves inferred field bindings when a single header is renamed', async () => {
     const { editor, node } = mountStructure()
     ctx.store().dataSource.upsert({
