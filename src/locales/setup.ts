@@ -10,7 +10,7 @@ export async function setupAppI18n(
   app: App,
   onError: (error: unknown) => void,
   preferenceStorage?: PreferenceStorage,
-): Promise<void> {
+): Promise<() => void> {
   configureAppI18n({
     onError,
     storage: {
@@ -35,5 +35,12 @@ export async function setupAppI18n(
   })
   app.onUnmount(stopTitleSync)
 
-  await restoreLocale()
+  try {
+    await restoreLocale()
+
+    return stopTitleSync
+  } catch (error) {
+    stopTitleSync()
+    throw error
+  }
 }

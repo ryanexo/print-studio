@@ -12,8 +12,6 @@ import { trans } from '@/locales/runtime'
 import type { CommandDefinition } from './commands/types'
 import type { DesignerPlugin } from './plugins/types'
 
-import welcomeDocument from './template-library/builtin/welcome.json'
-
 export interface DesignerPresets {
   dataSources?: DataSource[]
   pageTemplates?: PageTemplate[]
@@ -22,13 +20,6 @@ export interface DesignerPresets {
 export function createPresetDocument(
   presets: DesignerPresets = {},
 ): PrintDocument {
-  if (
-    presets.dataSources === undefined &&
-    presets.pageTemplates === undefined
-  ) {
-    return cloneDeep(welcomeDocument) as PrintDocument
-  }
-
   return {
     dataSources: cloneDeep(presets.dataSources ?? []),
     name: trans('core.documentModel.defaultDocumentName'),
