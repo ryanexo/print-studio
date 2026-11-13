@@ -19,7 +19,10 @@ import { TypedEventBus } from '@/core/events'
 import { CommandRegistry } from '@/designer/commands/command-registry'
 import { installDomainPlugins } from '@/designer/plugins/domain-builtins'
 import { ExtensionPointRegistry } from '@/designer/plugins/extension-points'
-import { preparePluginRegistries } from '@/designer/plugins/plugin-bootstrap'
+import {
+  preparePluginRegistries,
+  registerPluginResourceLocales,
+} from '@/designer/plugins/plugin-bootstrap'
 import { PluginManager } from '@/designer/plugins/plugin-manager'
 import {
   bindEditorElements,
@@ -65,8 +68,10 @@ export function createEditorRuntime(
       : undefined,
   )
   let ctx: EditorContext | undefined
+  let releaseResourceLocales: (() => void) | undefined
 
   try {
+    releaseResourceLocales = registerPluginResourceLocales()
     const registries = createRegistries(preparePluginRegistries(options))
     const useStore = defineEditorStore({
       ...options,
@@ -90,6 +95,7 @@ export function createEditorRuntime(
         }
         disposeEditorView(context)
         context.plugins.close()
+        releaseResourceLocales?.()
         output.dispose()
         events.offAll()
         disposePinia(pinia)
@@ -133,6 +139,7 @@ export function createEditorRuntime(
     if (ctx) {
       ctx.dispose?.()
     } else {
+      releaseResourceLocales?.()
       output.dispose()
       events.offAll()
       disposePinia(pinia)

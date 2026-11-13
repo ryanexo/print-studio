@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 import type { LocaleLoader, LocaleStorage, Translations } from './types'
 
 import { createLocalLocaleLoader } from './adapters/locale-loaders'
+import { withPluginLocaleMessages } from './plugin-locales'
 import { DEFAULT_LOCALE, defaultMessages, i18n } from './runtime'
 import {
   hasTranslationMessages,
@@ -127,9 +128,12 @@ export async function setLocale(locale: string): Promise<boolean> {
       }
       i18n.global.setLocaleMessage(
         locale,
-        locale === DEFAULT_LOCALE
-          ? mergeTranslations([defaultMessages, result.messages])
-          : result.messages,
+        withPluginLocaleMessages(
+          locale,
+          locale === DEFAULT_LOCALE
+            ? mergeTranslations([defaultMessages, result.messages])
+            : result.messages,
+        ),
       )
       failures.push(...result.failures)
       if (result.failures.length === 0) {

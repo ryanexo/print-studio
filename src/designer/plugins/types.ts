@@ -6,6 +6,7 @@
 
 import type { ElementDefinition } from '@/core/element-registry'
 import type { EditorContext } from '@/designer/context/editor-context'
+import type { PluginLocale } from '@/locales/plugin-locales'
 
 import type { PluginContext } from './plugin-context'
 
@@ -15,6 +16,7 @@ export type PluginDisposer = () => void
 /** 在文档反序列化前提供纯数据资源，不依赖已创建的编辑器上下文。 */
 export interface PluginResources {
   elements(): ElementDefinition[]
+  locales?: PluginLocale[]
 }
 
 export interface DesignerPluginFactory<Options> {
@@ -28,6 +30,7 @@ export type PluginPermission =
   | 'document:read'
   | 'document:write'
   | 'events'
+  | 'locales'
   | 'panels'
   | 'preferences'
   | 'rendering'
