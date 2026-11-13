@@ -41,8 +41,11 @@ export type {
   PluginInput,
   PluginManifest,
   PluginPermission,
+  PluginResources,
   PluginStatus,
 } from './designer/plugins/types'
+export { createPluginLocale } from './locales/plugin-locales'
+export type { PluginLocale } from './locales/plugin-locales'
 export { trans } from './locales/runtime'
 export type {
   HtmlParseOptions,

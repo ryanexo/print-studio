@@ -1,6 +1,11 @@
-import { trans } from '@/locales/runtime'
-import messages from '@/locales/translations/zh-CN/plugins.json'
+import { createPluginLocale } from '@/locales/plugin-locales'
 
-export function penTrans(key: keyof typeof messages.pen): string {
-  return trans(`plugins.pen.${key}`)
+import messages from './locales/zh-CN.json'
+
+export const penLocale = createPluginLocale('print-studio:pen-tool', {
+  'zh-CN': messages,
+})
+
+export function penTrans(key: keyof typeof messages): string {
+  return penLocale.trans(key)
 }

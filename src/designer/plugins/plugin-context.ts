@@ -8,10 +8,12 @@ import type { CommandDefinition } from '@/designer/commands/types'
 import type { EditorContext } from '@/designer/context/editor-context'
 import type { PanelDefinition } from '@/designer/stores/panel-store'
 import type { TemplateLibraryProvider } from '@/designer/template-library/types'
+import type { PluginLocale } from '@/locales/plugin-locales'
 import type { PreferenceStorage } from '@/studio-types'
 
 import { deserializeDocument } from '@/core/document-model'
 import { downloadBlob } from '@/designer/services/file-service'
+import { registerPluginLocale } from '@/locales/plugin-locales'
 
 import type { ExtensionContribution, ExtensionKind } from './extension-points'
 import type { PluginCanvas } from './plugin-canvas'
@@ -56,6 +58,7 @@ export interface PluginContext {
   readonly hooks: {
     on: TypedEventBus<DesignerEventMap>['on']
   }
+  readonly locales: { register(resource: PluginLocale): PluginDisposer }
   readonly menu: { add(definition: PluginCommand): PluginDisposer }
   onDispose(dispose: PluginDisposer): PluginDisposer
   readonly output: { download(filename: string, blob: Blob): void }
@@ -354,6 +357,15 @@ export function createPluginContext(
     events: { on },
     extensions: { contribute },
     hooks: { on },
+    locales: {
+      register(resource) {
+        assert('locales')
+        if (resource.id !== manifest.id) {
+          throw new Error('Plugin locale ID must match the plugin manifest')
+        }
+        return scope.track(registerPluginLocale(resource))
+      },
+    },
     menu: {
       add: (definition) => registerCommand(HOST_POINTS.menu, definition),
     },
