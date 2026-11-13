@@ -23,7 +23,7 @@ const classes = computed(() => {
 
 <template>
   <p
-    class="hint-text m-0 min-w-0 max-w-full rounded-md border p-3 text-start text-[12px] leading-relaxed [overflow-wrap:anywhere]"
+    class="hint-text m-0 min-w-0 max-w-full rounded-sm border px-2 py-1.5 text-start text-[11px] leading-normal [overflow-wrap:anywhere]"
     :class="classes"
   >
     <slot>{{ text }}</slot>

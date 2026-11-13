@@ -74,7 +74,7 @@ export function beginMarqueeDrag(
         y: Math.min(startPoint.y, cy),
       }
       store.view.setMarquee({ pageId: page.id, rect })
-      const hitIds = page.elements
+      const hitIds = (store.canvas.getPage(page.id) ?? page).elements
         .filter((node) => {
           if (!selectableIds.has(node.id)) {
             return false

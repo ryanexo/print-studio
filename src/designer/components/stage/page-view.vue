@@ -5,22 +5,10 @@ import type { Point } from '@/core/geometry'
 import type { ElementNode, PageNode } from '@/core/types'
 
 import {
-  createChildContext,
-  resolveElementNode,
-  resolvePath,
-  WarningCollector,
-} from '@/core/data-context'
-import { buildSampleInput } from '@/core/data-source'
-import {
   resolveTemplateBase,
   resolveTemplateInheritance,
 } from '@/core/document-model'
-import {
-  createDocumentDataContext,
-  resolveDocumentVariableNode,
-} from '@/core/document-variable-resolver'
 import { hitTestNode } from '@/core/element-registry'
-import { resolvePageExtensionNode } from '@/core/page-extensions'
 import { getPageContentRect } from '@/core/page-layout'
 import { resolvePageBackground } from '@/core/render/color'
 import { PX_PER_MM } from '@/core/units'
@@ -75,38 +63,10 @@ const labelTopPx = computed(() => {
  * 循环区块成员在画布上只示意首副本（copy #0 注入 items[0] 上下文）。
  */
 const displayElements = computed<ElementNode[]>(() => {
-  if (!store.view.settings.previewWithData) {
-    return props.page.elements.map(resolveCanvasVariables)
-  }
-  const input = buildSampleInput(store.document.data)
-  const context = createDocumentDataContext(input, canvasVariables.value)
-  context.elements = ctx.elements
-  const warnings = new WarningCollector()
-  const pageGroups = store.repeatGroup.getByPage(props.page.id)
-  const collectionCache = new Map<string, unknown[]>()
-  return props.page.elements.map((node) => {
-    node = resolvePageExtensionNode(store.document.data, node, ctx.elements)
-    const group = pageGroups.find((item) => {
-      return item.elementIds.includes(node.id)
-    })
-    let renderContext = context
-    if (group && group.collection) {
-      let items = collectionCache.get(group.id)
-      if (!items) {
-        const resolved = resolvePath(context, group.collection)
-        items = Array.isArray(resolved) ? resolved : []
-        collectionCache.set(group.id, items)
-      }
-      if (items.length > 0) {
-        renderContext = createChildContext(context, {
-          collectionPath: group.collection,
-          index: 0,
-          item: items[0],
-        })
-      }
-    }
-    return resolveElementNode(node, renderContext, warnings, 'design')
-  })
+  return (
+    store.canvas.getPage(props.page.id)?.elements ??
+    store.canvas.resolve(props.page, props.page.elements)
+  )
 })
 
 /** 模板编辑画布自身不再叠加模板内容（画布渲染的就是模板） */
@@ -145,16 +105,7 @@ const templateUnderlay = computed<ElementNode[]>(() => {
   if (!template || template.page.elements.length === 0) {
     return []
   }
-  if (!store.view.settings.previewWithData) {
-    return template.page.elements.map(resolveCanvasVariables)
-  }
-  const input = buildSampleInput(store.document.data)
-  const context = createDocumentDataContext(input, canvasVariables.value)
-  context.elements = ctx.elements
-  const warnings = new WarningCollector()
-  return template.page.elements.map((node) => {
-    return resolveElementNode(node, context, warnings, 'design')
-  })
+  return store.canvas.resolve(props.page, template.page.elements)
 })
 
 /** 页面有效背景：模板指定背景实时生效；模板编辑画布显示自身（模板）背景 */
@@ -205,22 +156,6 @@ const gridStyle = computed(() => {
   }
 })
 
-const canvasVariables = computed(() => {
-  if (isTemplateEditing.value) {
-    return undefined
-  }
-  return {
-    documentName: store.document.data.name,
-    now: new Date(),
-    pageCount: store.page.list.length,
-    pageName: props.page.name,
-    pageNumber:
-      store.page.list.findIndex((page) => {
-        return page.id === props.page.id
-      }) + 1,
-  }
-})
-
 const marginStyle = computed(() => {
   const rect = getPageContentRect(props.page)
   return {
@@ -230,21 +165,6 @@ const marginStyle = computed(() => {
     width: `${rect.width * props.pxPerMm}px`,
   }
 })
-
-function resolveCanvasVariables(node: ElementNode): ElementNode {
-  node = resolvePageExtensionNode(store.document.data, node, ctx.elements)
-  const variables = canvasVariables.value
-  const skipKeys = new Set(ctx.elements.get(node.type)?.previewExpressionKeys)
-
-  return variables
-    ? resolveDocumentVariableNode(
-        node,
-        variables,
-        new WarningCollector(),
-        skipKeys,
-      )
-    : node
-}
 
 function round(value: number): number {
   return Math.round(value * 100) / 100
@@ -282,7 +202,9 @@ function onSurfacePointerDown(event: PointerEvent): void {
 
 /** 当前页上被选中的可见元素 */
 function pageSelectionNodes(): ElementNode[] {
-  return store.selection.getNodesOnPage(props.page.id, { visible: true })
+  return displayElements.value.filter(
+    (node) => node.visible && store.selection.has(node.id),
+  )
 }
 
 /** 指针事件 → 页面毫米坐标 */
@@ -397,7 +319,12 @@ async function onFileDrop(event: DragEvent): Promise<void> {
       @dragover.prevent
       @drop="onFileDrop"
     >
-      <selection-overlay layer="move" :page="page" :px-per-mm="pxPerMm" />
+      <selection-overlay
+        layer="move"
+        :display-nodes="displayElements"
+        :page="page"
+        :px-per-mm="pxPerMm"
+      />
 
       <div class="page-view__content absolute inset-0 overflow-hidden">
         <div
@@ -492,7 +419,11 @@ async function onFileDrop(event: DragEvent): Promise<void> {
         ></div>
       </div>
 
-      <selection-overlay :page="page" :px-per-mm="pxPerMm" />
+      <selection-overlay
+        :display-nodes="displayElements"
+        :page="page"
+        :px-per-mm="pxPerMm"
+      />
     </div>
   </div>
 </template>

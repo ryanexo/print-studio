@@ -154,9 +154,19 @@ function createSingleResizeStrategy(
       )
     }
 
+    const patch = constrainElementSize(node, snapped.rect, options.elements)
+    if (
+      HANDLE_DIRS[options.handle].v === -1 &&
+      typeof patch.height === 'number'
+    ) {
+      const extraHeight = patch.height - snapped.rect.height
+      const radians = (node.rotation * Math.PI) / 180
+      patch.x = snapped.rect.x + (Math.sin(radians) * extraHeight) / 2
+      patch.y = snapped.rect.y - ((1 + Math.cos(radians)) * extraHeight) / 2
+    }
     return {
       hLines: snapped.hLines,
-      patches: [{ id: node.id, patch: snapped.rect }],
+      patches: [{ id: node.id, patch }],
       vLines: snapped.vLines,
     }
   }

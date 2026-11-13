@@ -398,6 +398,11 @@ export function containsExpression(text: unknown): boolean {
   return typeof text === 'string' && text.includes('{{')
 }
 
+/** 去除模板表达式但保留静态文本，供设计态内容测量使用。 */
+export function stripTemplateExpressions(text: string): string {
+  return text.replace(EXPRESSION_PATTERN, '')
+}
+
 /* ------------------------------------------------------------------ */
 /* 属性树解析                                                          */
 /* ------------------------------------------------------------------ */
@@ -451,7 +456,7 @@ export function resolveElementNode(
   node: ElementNode,
   context: DataContext,
   warnings: WarningCollector,
-  mode: 'design' | 'render' = 'render',
+  mode: 'design' | 'preview' | 'render' = 'render',
 ): ElementNode {
   try {
     return resolveMeasuredElement(node, context, warnings, mode)
@@ -465,7 +470,7 @@ function resolveMeasuredElement(
   node: ElementNode,
   context: DataContext,
   warnings: WarningCollector,
-  mode: 'design' | 'render',
+  mode: 'design' | 'preview' | 'render',
 ): ElementNode {
   const resolvedNode = resolveElementBindings(node, context, warnings)
   const size = resolveElementRegistry(context)

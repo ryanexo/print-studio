@@ -31,14 +31,19 @@ function createCreationSnap(store: EditorStore, page: PageNode) {
   const excludeIds = new Set<string>()
 
   function snapPoint(point: Point) {
-    return computePointSnap(point, page, excludeIds, {
-      gridSize: store.view.settings.gridSize,
-      snapElements: store.view.settings.snapToElements,
-      snapGrid: store.view.settings.snapToGrid,
-      snapGuides: store.view.settings.snapToGuides,
-      snapMargins: store.view.settings.snapToMargins,
-      threshold: snapThresholdMm(store.view.zoom),
-    })
+    return computePointSnap(
+      point,
+      store.canvas.getPage(page.id) ?? page,
+      excludeIds,
+      {
+        gridSize: store.view.settings.gridSize,
+        snapElements: store.view.settings.snapToElements,
+        snapGrid: store.view.settings.snapToGrid,
+        snapGuides: store.view.settings.snapToGuides,
+        snapMargins: store.view.settings.snapToMargins,
+        threshold: snapThresholdMm(store.view.zoom),
+      },
+    )
   }
 
   function snapEnd(point: Point): Point {

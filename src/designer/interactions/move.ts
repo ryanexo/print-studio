@@ -54,19 +54,18 @@ export function beginMoveDrag(
   }
   const originalNodes = startNodes
   const originalIds = originalNodes.map((node) => node.id)
+  const displayed = new Map(
+    (store.canvas.getPage(page.id) ?? page).elements.map((node) => [
+      node.id,
+      node,
+    ]),
+  )
   let duplicateIds: string[] = []
   const startBounds = unionRects(
-    startNodes.map((startNode) =>
-      rotatedAabb(
-        {
-          height: startNode.geometry.height,
-          width: startNode.geometry.width,
-          x: startNode.geometry.x,
-          y: startNode.geometry.y,
-        },
-        startNode.geometry.rotation,
-      ),
-    ),
+    startNodes.map((startNode) => {
+      const geometry = displayed.get(startNode.id) ?? startNode.geometry
+      return rotatedAabb(geometry, geometry.rotation)
+    }),
   )
   if (!startBounds) {
     return
@@ -128,14 +127,19 @@ export function beginMoveDrag(
         x: startBounds.x + rawDx,
         y: startBounds.y + rawDy,
       }
-      const snap = computeSnap(bounds, page, excludeIds, {
-        gridSize: store.view.settings.gridSize,
-        snapElements: store.view.settings.snapToElements,
-        snapGrid: store.view.settings.snapToGrid,
-        snapGuides: store.view.settings.snapToGuides,
-        snapMargins: store.view.settings.snapToMargins,
-        threshold: snapThresholdMm(store.view.zoom),
-      })
+      const snap = computeSnap(
+        bounds,
+        store.canvas.getPage(page.id) ?? page,
+        excludeIds,
+        {
+          gridSize: store.view.settings.gridSize,
+          snapElements: store.view.settings.snapToElements,
+          snapGrid: store.view.settings.snapToGrid,
+          snapGuides: store.view.settings.snapToGuides,
+          snapMargins: store.view.settings.snapToMargins,
+          threshold: snapThresholdMm(store.view.zoom),
+        },
+      )
       const dx = rawDx + snap.dx
       const dy = rawDy + snap.dy
       updateGeometry(
@@ -147,9 +151,13 @@ export function beginMoveDrag(
         }),
       )
       const effectiveBounds = unionRects(
-        store.selection.unlockedNodes.map((node) =>
-          rotatedAabb(node, node.rotation),
-        ),
+        store.selection.unlockedNodes.map((node) => {
+          const geometry =
+            store.canvas
+              .getPage(page.id)
+              ?.elements.find((item) => item.id === node.id) ?? node
+          return rotatedAabb(geometry, geometry.rotation)
+        }),
       )
       store.view.setSnapLines({
         h:

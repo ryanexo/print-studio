@@ -105,7 +105,9 @@ export function createElementStore(deps: {
     function setDraft(node: ElementNode, pageId: string): void {
       Object.assign(
         node,
-        constrainElementSize(node, { width: node.width }, elements),
+        constrainElementSize(node, { width: node.width }, elements, {
+          enforceMinimum: false,
+        }),
       )
       draftElement.value = node
       draftPageId.value = pageId
@@ -115,7 +117,9 @@ export function createElementStore(deps: {
       if (draftElement.value) {
         Object.assign(
           draftElement.value,
-          constrainElementSize(draftElement.value, patch, elements),
+          constrainElementSize(draftElement.value, patch, elements, {
+            enforceMinimum: false,
+          }),
         )
       }
     }

@@ -299,9 +299,10 @@ test('keeps canvas height and row count stable when data preview is enabled', as
 }) => {
   await page.goto('/')
   await page.waitForFunction(() => Boolean(window.__designer))
+  await expect(page.locator('[data-page-surface]').first()).toBeAttached()
   const result = await page.evaluate(async () => {
     const ctx = window.__designer
-    ctx.events.on('*', console.log)
+    const stopLogging = ctx.events.on('*', console.log)
     const store = ctx.store()
     store.document.create()
     const table = store.element.add('table', {
@@ -353,6 +354,7 @@ test('keeps canvas height and row count stable when data preview is enabled', as
     if (!element) {
       throw new Error('Missing canvas table')
     }
+    stopLogging()
     return {
       after: element.getBoundingClientRect().height / store.view.zoom,
       before,
@@ -365,6 +367,251 @@ test('keeps canvas height and row count stable when data preview is enabled', as
   expect(result.storedHeight).toBe(result.height)
   expect(result.after).toBeCloseTo(result.before, 1)
   expect(result.rows).toBe(1)
+})
+
+test('keeps canvas expressions and data out of layout while printing actual values', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await expect(page.locator('[data-page-surface]').first()).toBeAttached()
+  const result = await page.evaluate(async () => {
+    const ctx = window.__designer
+    const stopLogging = ctx.events.on('*', console.log)
+    const store = ctx.store()
+    store.document.create()
+    store.view.updateSettings({ previewWithData: false })
+    store.dataSource.upsert({
+      key: 'data',
+      label: 'Data',
+      sampleData: { name: 'Long '.repeat(80) },
+      schema: [],
+    })
+    const node = store.element.add('table', {
+      height: 1,
+      props: {
+        columns: [
+          { title: '表头静态内容'.repeat(6) + '{{ data.name }}', width: 1 },
+        ],
+        heightMode: 'auto',
+        nullText: 'placeholder',
+        rows: [['DEFAULT DATA {{ data.name }}']],
+        summary: {
+          columns: {
+            '0': {
+              text: '表尾汇总内容'.repeat(6) + '{{ data.name }}',
+              type: 'text',
+            },
+          },
+          enabled: true,
+        },
+      },
+      width: 120,
+    })
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    const definition = ctx.elements.get(node.type)
+    const before = node.height
+    store.element.update(node.id, { width: 20 })
+    const narrow = node.height
+    const minimum = definition?.getMinSize?.({ node, props: node.props }).height
+    store.element.update(node.id, { width: 120 })
+    const wide = node.height
+    store.element.updateMany([{ id: node.id, patch: { height: 1, width: 20 } }])
+    const batch = node.height
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    const selector = `[data-element-id="${node.id}"]`
+    const initial = document.querySelector(selector)?.textContent
+    store.view.updateSettings({ previewWithData: true })
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    const element = document.querySelector(selector)
+    const displayed = store.canvas
+      .getPage(store.page.activeId)
+      ?.elements.find((item) => item.id === node.id)
+    const { renderPrintTemplate } = await import('/src/parser/index.ts')
+    const output = await renderPrintTemplate(store.document.data, {
+      data: { name: 'ACTUAL VALUE' },
+    })
+    stopLogging()
+    return {
+      batch,
+      before,
+      body: element?.querySelector('tbody')?.textContent,
+      displayed: displayed?.height,
+      initial,
+      minimum,
+      narrow,
+      output: output.html,
+      source: node.height,
+      summary: element?.querySelector('tfoot')?.textContent,
+      text: element?.textContent,
+      wide,
+    }
+  })
+  expect(result.narrow).toBeGreaterThan(result.before)
+  expect(result.narrow).toBeCloseTo(result.minimum ?? 0, 2)
+  expect(result.wide).toBe(result.narrow)
+  expect(result.batch).toBeCloseTo(result.minimum ?? 0, 2)
+  expect(result.text).toBe(result.initial)
+  expect(result.text).not.toContain('{{')
+  expect(result.body).toBe('')
+  expect(result.summary).toContain('表尾汇总内容')
+  expect(result.displayed).toBe(result.source)
+  expect(result.output).toContain('ACTUAL VALUE')
+  expect(result.output).toContain('DEFAULT DATA')
+})
+
+for (const heightMode of ['auto', 'fixed'] as const) {
+  test(`recalculates wrapped header and summary minimum during ${heightMode} resizing`, async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await page.waitForFunction(() => Boolean(window.__designer))
+    await expect(page.locator('[data-page-surface]').first()).toBeAttached()
+    const result = await page.evaluate(async (heightMode) => {
+      const { createResizeStrategy } =
+        await import('/src/designer/interactions/resize-strategies.ts')
+      const ctx = window.__designer
+      const stopLogging = ctx.events.on('*', console.log)
+      const store = ctx.store()
+      store.document.create()
+      const node = store.element.add('table', {
+        height: 1,
+        props: {
+          columns: [
+            { title: '表头需要换行的完整静态标题'.repeat(4), width: 1 },
+          ],
+          heightMode,
+          rows: [['Ignored data']],
+          summary: {
+            columns: {
+              0: { text: '表尾需要换行的完整汇总说明'.repeat(4), type: 'text' },
+            },
+            enabled: true,
+          },
+        },
+        width: 120,
+      })
+      if (!node) {
+        throw new Error('Missing table')
+      }
+      const initial = node.height
+      const resize = createResizeStrategy([node], {
+        elements: ctx.elements,
+        excludeIds: new Set([node.id]),
+        handle: 'e',
+        keepRatio: false,
+        page: store.page.active,
+        snap: {
+          gridSize: 1,
+          snapElements: false,
+          snapGrid: false,
+          snapGuides: false,
+          threshold: 0.01,
+        },
+      })
+      if (!resize) {
+        throw new Error('Missing resize strategy')
+      }
+      const patches = resize(
+        { x: 20, y: initial / 2 },
+        { x: 120, y: initial / 2 },
+      ).patches
+      store.element.updateMany(patches)
+      const narrow = node.height
+      const minimum = ctx.elements
+        .get(node.type)
+        ?.getMinSize?.({ node, props: node.props }).height
+      store.element.update(node.id, { width: 120 })
+      const wide = node.height
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve()),
+      )
+      const element = document.querySelector(`[data-element-id="${node.id}"]`)
+      const fits =
+        (element?.querySelector('table')?.getBoundingClientRect().height ??
+          0) <=
+        (element?.getBoundingClientRect().height ?? 0) + 1
+      stopLogging()
+      return { fits, initial, minimum, narrow, wide }
+    }, heightMode)
+    expect(result.narrow).toBeGreaterThan(result.initial)
+    expect(result.narrow).toBeCloseTo(result.minimum ?? 0, 2)
+    expect(result.wide).toBe(result.narrow)
+    expect(result.fits).toBe(true)
+  })
+}
+
+test('resets inflated automatic table heights with one undo and preserves fixed heights', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await expect(page.locator('[data-page-surface]').first()).toBeAttached()
+  const result = await page.evaluate(async () => {
+    const ctx = window.__designer
+    const store = ctx.store()
+    const events: string[] = []
+    const stop = ctx.events.on('*', (name) => events.push(name))
+    const stopLogging = ctx.events.on('*', console.log)
+    store.document.create()
+    store.dataSource.upsert({
+      key: 'data',
+      label: 'Data',
+      sampleData: { name: '123' },
+      schema: [],
+    })
+    const props = {
+      columns: [{ title: '{{ data.name }}', width: 1 }],
+      heightMode: 'auto',
+      rows: [['{{ data.name }}']],
+    }
+    const automatic = store.element.add('table', {
+      height: 60,
+      props,
+      width: 15,
+    })
+    const fixed = store.element.add('table', {
+      height: 60,
+      props: { ...props, heightMode: 'fixed' },
+      width: 15,
+    })
+    if (!automatic || !fixed) {
+      throw new Error('Missing tables')
+    }
+    store.selection.set([automatic.id, fixed.id])
+    store.history.reset()
+    const snapshot = JSON.stringify(store.document.data)
+    store.view.updateSettings({ previewWithData: true })
+    const previewHeight = store.canvas
+      .getPage(store.page.activeId)
+      ?.elements.find((node) => node.id === automatic.id)?.height
+    const untouched = snapshot === JSON.stringify(store.document.data)
+    await ctx.commands.execute('element.resetPreviewSize')
+    const resetHeight = automatic.height
+    const fixedHeight = fixed.height
+    store.history.undo()
+    const restored = store.element.get(automatic.id)?.height
+    stop()
+    stopLogging()
+    return {
+      events,
+      fixedHeight,
+      previewHeight,
+      resetHeight,
+      restored,
+      untouched,
+    }
+  })
+  expect(result.untouched).toBe(true)
+  expect(result.previewHeight).toBe(60)
+  expect(result.resetHeight).toBeLessThan(20)
+  expect(result.fixedHeight).toBe(60)
+  expect(result.restored).toBe(60)
+  expect(result.events).toContain('command:after')
+  expect(result.events).toContain('element:updated')
+  expect(result.events).toContain('history:pushed')
 })
 
 test('fits built-in text in design and sample-data views', async ({ page }) => {

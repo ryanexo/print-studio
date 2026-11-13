@@ -8,7 +8,7 @@ import type {
  * 表格元素：数据来源（行绑定 → 列字段）+ 列定义 + 表头 + 样式继承 + 打印排版。
  *
  * 渲染统一走 table-layout（布局求值）与 table-render（HTML 输出），
- * 画布预览 / HTML / PDF 三处共用同一份布局结果；打印跨页通过 paginate
+ * 画布使用独立静态预览属性，HTML / PDF 使用实际数据；打印跨页通过 paginate
  * 能力在文档展开阶段切块，续页自动重复表头、可空白补行、可挂汇总行。
  */
 
@@ -50,6 +50,7 @@ import {
 import { resolveTableMerges, sliceTableMerges } from '../table/table-merges'
 import { resolveTableOverflow } from '../table/table-overflow'
 import { renderTablePdf } from '../table/table-pdf-render'
+import { createTablePreviewProps } from '../table/table-preview'
 import { renderTableHtml } from '../table/table-render'
 import {
   normalizeTableProps,
@@ -1105,6 +1106,7 @@ function summaryOf(props: Record<string, unknown>): TableSummary {
 }
 
 export const tableElement = defineElement({
+  canResetAutoSize: (node) => node.props.heightMode === 'auto',
   createProps: () => {
     return normalizeTableProps({
       background: '#ffffff',
@@ -1146,15 +1148,11 @@ export const tableElement = defineElement({
   },
   defaultSize: { height: 40, width: 120 },
   getMinSize({ node, props }) {
-    const tableProps = asTableProps(props)
-    const layout = buildTableLayout(
-      { ...tableProps, heightMode: 'auto' },
-      {
-        elementHeightMm: node.height,
-        elementWidthMm: node.width,
-        rows: [tableProps.columns.map(() => '')],
-      },
-    )
+    const tableProps = createTablePreviewProps(asTableProps(props))
+    const layout = buildTableLayout(tableProps, {
+      elementHeightMm: node.height,
+      elementWidthMm: node.width,
+    })
     return {
       height: Math.max(1, layout.heightMm),
       width: (tableProps.borders?.outer?.width ?? 0.2) * 2,
@@ -1197,25 +1195,23 @@ export const tableElement = defineElement({
   get label() {
     return trans('elements.tableElement.tableSection')
   },
-  /** 设计态仅约束一行数据的最小高度；输出态按全部实际内容测量。 */
+  /** 画布按静态结构和一行空白表体约束最小高度；输出按全部实际内容测量。 */
   measureSize({ mode, node, props }) {
-    const tableProps = asTableProps(props)
-    if (tableProps.heightMode !== 'auto') {
+    const isPreview = mode === 'design' || mode === 'preview'
+    const tableProps = isPreview
+      ? createTablePreviewProps(asTableProps(props))
+      : asTableProps(props)
+    if (!isPreview && tableProps.heightMode !== 'auto') {
       return {}
     }
     const layout = buildTableLayout(tableProps, {
       elementHeightMm: node.height,
       elementWidthMm: node.width,
-      rows:
-        mode === 'design'
-          ? [tableProps.columns.map(() => '')]
-          : tableProps.rows,
     })
     return {
-      height:
-        mode === 'design'
-          ? Math.max(node.height, layout.heightMm)
-          : layout.heightMm,
+      height: isPreview
+        ? Math.max(node.height, layout.heightMm)
+        : layout.heightMm,
     }
   },
   normalizeProps: (props) => normalizeTableProps(props),
@@ -1408,6 +1404,9 @@ export const tableElement = defineElement({
       warnings.add(trans('elements.tableElement.fixedHeightWarning'))
     }
     return { props: { ...props, rows, sourceRows: collection }, skipKeys }
+  },
+  resolvePreviewProps({ props }) {
+    return { ...createTablePreviewProps(asTableProps(props)) }
   },
   settingsDialog: { layout: 'workspace' },
   shortcut: 'g',

@@ -35,18 +35,41 @@ export function constrainElementSize(
   node: ElementNode,
   patch: Partial<ElementNode>,
   elements: ElementRegistry = elementRegistry,
+  options: { enforceMinimum?: boolean } = {},
 ): Partial<ElementNode> {
-  const ratio = elements.get(node.type)?.aspectRatio
-  if (!ratio || ratio <= 0) {
-    return patch
+  const definition = elements.get(node.type)
+  const ratio = definition?.aspectRatio
+  let constrained = patch
+
+  if (ratio && ratio > 0) {
+    if (typeof patch.width === 'number') {
+      constrained = { ...patch, height: round(patch.width / ratio) }
+    } else if (typeof patch.height === 'number') {
+      constrained = { ...patch, width: round(patch.height * ratio) }
+    }
   }
-  if (typeof patch.width === 'number') {
-    return { ...patch, height: round(patch.width / ratio) }
+
+  if (
+    options.enforceMinimum !== false &&
+    definition?.getMinSize &&
+    ('width' in patch ||
+      'height' in patch ||
+      'props' in patch ||
+      'type' in patch)
+  ) {
+    let candidate = { ...node, ...constrained }
+    let minimum = getElementMinSize(candidate, elements)
+    if (candidate.width < minimum.width) {
+      constrained = { ...constrained, width: minimum.width }
+      candidate = { ...node, ...constrained }
+      minimum = getElementMinSize(candidate, elements)
+    }
+    if (candidate.height < minimum.height) {
+      constrained = { ...constrained, height: minimum.height }
+    }
   }
-  if (typeof patch.height === 'number') {
-    return { ...patch, width: round(patch.height * ratio) }
-  }
-  return patch
+
+  return constrained
 }
 
 export function readTransformValue(
