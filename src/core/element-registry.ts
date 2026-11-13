@@ -70,8 +70,8 @@ export interface ElementMinSizeContext {
 
 /** 内容自适应尺寸上下文：声明 measureSize 的元素在属性变化后按内容修正节点尺寸 */
 export interface ElementMeasureContext {
-  /** 设计态保留用户尺寸；输出态使用解析后的实际内容尺寸。 */
-  mode?: 'design' | 'render'
+  /** 设计态保留用户尺寸；预览态测量示例数据；输出态使用解析后的实际内容尺寸。 */
+  mode?: 'design' | 'preview' | 'render'
   node: ElementNode
   props: Record<string, unknown>
 }
@@ -136,6 +136,8 @@ export interface FileDropCapability {
 
 export interface ElementDefinition {
   aspectRatio?: number
+  /** 是否允许用户主动重置自动尺寸。 */
+  canResetAutoSize?: (node: ElementNode) => boolean
   /** 创建实例时的类型专属属性 */
   createProps: () => Record<string, unknown>
   /** 拖拽创建时的默认尺寸（mm） */
@@ -205,6 +207,8 @@ export interface ElementDefinition {
     node: ElementNode
     warnings: WarningCollector
   }) => { props: Record<string, unknown>; skipKeys?: ReadonlySet<string> }
+  /** 独立画布预览属性；声明后跳过数据绑定和表达式求值。 */
+  resolvePreviewProps?: (ctx: ElementMinSizeContext) => Record<string, unknown>
   settingsDialog?: { layout: 'workspace' }
   /** 主工具快捷键（无修饰键） */
   shortcut?: string

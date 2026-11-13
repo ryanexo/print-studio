@@ -13,6 +13,7 @@ import {
   resolveColumnWidthsMm,
   splitTableChunks,
 } from '../table/table-layout'
+import { createTablePreviewProps } from '../table/table-preview'
 import { renderTableHtml } from '../table/table-render'
 import {
   resolveRowHeightMm,
@@ -154,6 +155,89 @@ describe('table border sizing', () => {
       expect(chunk.rows).toHaveLength(2)
       expect(chunk.heightMm).toBeCloseTo(pageHeight, 3)
     }
+  })
+})
+
+describe('table static preview', () => {
+  it('keeps styles and static labels while removing data, placeholders and cached totals', () => {
+    const props = createProps()
+    props.columns[0].title = '名称 {{ data.name }}'
+    props.columns[0].nullText = 'Column placeholder'
+    props.nullText = 'Table placeholder'
+    props.rows = [['Default data', '99']]
+    props.headerRows = [
+      ['分组 {{ data.group }}', '', ''],
+      ['名称', '数量', '备注'],
+    ]
+    props.summary.enabled = true
+    props.summary.columns = {
+      0: { text: '合计 {{ data.total }}', type: 'text' },
+      1: { type: 'sum' },
+    }
+    props.summary.values = ['Cached label', '999']
+    props.heightFill = { bodyRow: 0, minHeightMm: 300 }
+    const original = JSON.stringify(props)
+    const preview = createTablePreviewProps(props)
+    const layout = buildTableLayout(preview, {
+      elementHeightMm: 40,
+      elementWidthMm: 120,
+    })
+    expect(layout.rows.map((row) => row.kind)).toEqual([
+      'header',
+      'header',
+      'body',
+      'summary',
+    ])
+    expect(layout.rows[0].cells[0].text).toBe('分组 ')
+    expect(layout.rows[2].cells.map((cell) => cell.text)).toEqual(['', '', ''])
+    expect(layout.rows[3].cells.map((cell) => cell.text)).toEqual([
+      '合计 ',
+      '',
+      '',
+    ])
+    expect(preview.headerBackground).toBe(props.headerBackground)
+    expect(preview.heightFill).toBeUndefined()
+    expect(JSON.stringify(props)).toBe(original)
+  })
+})
+
+describe('table binding measurement', () => {
+  it('does not measure unresolved variable names as wrapped design text', () => {
+    const props = createProps()
+    props.columns = [
+      { ...props.columns[0], title: '{{ loooooooooong_name }}', width: 1 },
+    ]
+    props.rows = [['{{ loooooooooong_name }}']]
+    const node: ElementNode = {
+      height: 1,
+      id: 'table-binding',
+      locked: false,
+      name: 'Table',
+      opacity: 1,
+      props: { ...props },
+      rotation: 0,
+      type: 'table',
+      visible: true,
+      width: 15,
+      x: 0,
+      y: 0,
+    }
+    const measured = tableElement.measureSize?.({
+      mode: 'design',
+      node,
+      props: node.props,
+    })
+    const staticProps = {
+      ...props,
+      columns: [{ ...props.columns[0], title: '' }],
+      rows: [['']],
+    }
+    const staticMeasured = tableElement.measureSize?.({
+      mode: 'design',
+      node,
+      props: staticProps as unknown as Record<string, unknown>,
+    })
+    expect(measured?.height).toBeCloseTo(staticMeasured?.height ?? 0, 3)
   })
 })
 

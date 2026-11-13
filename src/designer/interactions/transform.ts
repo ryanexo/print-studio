@@ -53,7 +53,11 @@ export function beginResizeDrag(
   handle: HandleId,
   page: PageNode,
 ): void {
-  const nodes = store.selection.unlockedNodes
+  const displayPage = store.canvas.getPage(page.id) ?? page
+  const displayed = new Map(displayPage.elements.map((node) => [node.id, node]))
+  const nodes = store.selection.unlockedNodes.map((node) => {
+    return displayed.get(node.id) ?? node
+  })
   const layout = store.view.getLayout(page.id)
   if (nodes.length === 0 || !layout) {
     return
@@ -66,7 +70,7 @@ export function beginResizeDrag(
     excludeIds: new Set(store.selection.ids),
     handle,
     keepRatio: event.shiftKey,
-    page,
+    page: displayPage,
     snap: {
       gridSize: store.view.settings.gridSize,
       snapElements: store.view.settings.snapToElements,
@@ -133,7 +137,10 @@ export function beginRotateDrag(
   if (!found || found.node.locked) {
     return
   }
-  const node = found.node
+  const node =
+    store.canvas
+      .getPage(page.id)
+      ?.elements.find((item) => item.id === nodeId) ?? found.node
   const target = event.currentTarget as HTMLElement
   const layout = store.view.getLayout(page.id)
   if (!layout) {

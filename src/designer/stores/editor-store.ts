@@ -6,6 +6,7 @@ import { trans } from '@/locales/runtime'
 
 import type { DocumentStoreOptions } from './document-store'
 
+import { createCanvasStore } from './canvas-store'
 import { createClipboardStore } from './clipboard-store'
 import { createConfigStore } from './config-store'
 import { createDataSourceStore } from './data-source-store'
@@ -176,6 +177,14 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       selection,
       ui,
     })
+    const canvas = createCanvasStore({
+      document,
+      elements: options.elements,
+      repeatGroup,
+      scope,
+      template,
+      view,
+    })
 
     const navigation = createNavigationStore({
       scope,
@@ -298,6 +307,7 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
     history.commit()
 
     const domains = {
+      canvas,
       clipboard,
       config,
       dataSource,

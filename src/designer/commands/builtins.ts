@@ -1074,6 +1074,46 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
     {
+      enabled: () => {
+        const editor = store()
+        return editor.selection.nodes.some((node) => {
+          return (
+            !node.locked &&
+            ctx.elements.get(node.type)?.canResetAutoSize?.(node)
+          )
+        })
+      },
+      icon: 'refresh',
+      id: 'element.resetPreviewSize',
+      run: (ctx_) => {
+        const editor = ctx_.store()
+        const patches = editor.selection.unlockedNodes.flatMap((node) => {
+          const found = editor.element.find(node.id)
+          if (
+            !found ||
+            !ctx_.elements.get(node.type)?.canResetAutoSize?.(node)
+          ) {
+            return []
+          }
+          const measured = editor.canvas.resolve(found.page, [node], {
+            resetSize: true,
+            withData: true,
+          })[0]
+          return measured.visible &&
+            Number.isFinite(measured.height) &&
+            measured.height > 0
+            ? [{ id: node.id, patch: { height: measured.height } }]
+            : []
+        })
+        if (patches.length > 0) {
+          editor.element.updateMany(patches)
+        }
+      },
+      get title() {
+        return trans('designer.builtins.resetPreviewSizeTitle')
+      },
+    },
+    {
       dividerBefore: true,
       enabled: () => hasSelection() && !selectionLocked(ctx),
       group: 'layout',

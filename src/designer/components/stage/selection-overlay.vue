@@ -20,6 +20,7 @@ import {
 import { trans } from '@/locales/runtime'
 
 const props = defineProps<{
+  displayNodes?: ElementNode[]
   layer?: 'controls' | 'move'
   page: PageNode
   pxPerMm: number
@@ -35,7 +36,16 @@ const handActive = computed(() => {
 })
 
 const pageSelection = computed<ElementNode[]>(() => {
-  return store.selection.getNodesOnPage(props.page.id, { visible: true })
+  const selected = store.selection.getNodesOnPage(props.page.id, {
+    visible: true,
+  })
+  if (!props.displayNodes) {
+    return selected
+  }
+  const displayed = new Map(props.displayNodes.map((node) => [node.id, node]))
+  return selected
+    .map((node) => displayed.get(node.id) ?? node)
+    .filter((node) => node.visible)
 })
 
 /** 关键对象：多选时作为对齐 / 分布的不动参照，单独加粗描边 */

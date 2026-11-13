@@ -49,6 +49,7 @@ export function bindStoreEvents(
   const stopWatches = bindStateEvents(store, bus)
   const captureRemovedBlocks = createBlockRemovalCapture(store, bus)
   const domains = {
+    canvas: store.canvas,
     clipboard: store.clipboard,
     config: store.config,
     dataSource: store.dataSource,
@@ -74,6 +75,7 @@ export function bindStoreEvents(
     zIndex: store.zIndex,
   }
   const bindings = {
+    canvas: {},
     clipboard: createClipboardBindings(store, bus),
     config: {},
     dataSource: createDataSourceBindings(bus),

@@ -90,7 +90,12 @@ export function beginPointDrag(
       if (event.shiftKey && anchor) {
         moved = constrainPointToAngle(anchor, moved, 45)
       }
-      const snapped = computePointSnap(moved, page, excludeIds, snapOptions)
+      const snapped = computePointSnap(
+        moved,
+        store.canvas.getPage(page.id) ?? page,
+        excludeIds,
+        snapOptions,
+      )
       const corrections = updateGeometry([
         { id: nodeId, patch: pointsNodePatch(node, withMovedPoint(snapped)) },
       ])

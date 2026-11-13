@@ -5,6 +5,7 @@ import type { ElementNode } from '@/core/types'
 
 import type { TableProps } from '../../../elements/table/table-style'
 
+import { createTablePreviewProps } from '../../../elements/table/table-preview'
 import { renderTableHtml } from '../../../elements/table/table-render'
 import { normalizeTableProps } from '../../../elements/table/table-style'
 
@@ -14,7 +15,7 @@ const props = defineProps<{
 }>()
 
 /**
- * 画布预览与打印 HTML 共用 renderTableHtml 输出（所见即所得）：
+ * 画布使用独立静态预览属性，共用 HTML 样式输出：
  * 边框模型、合并单元格、汇总行、三级样式继承只实现一份。
  */
 const html = computed(() => {
@@ -22,13 +23,7 @@ const html = computed(() => {
     props.node.props,
   ) as unknown as TableProps
   return renderTableHtml(
-    {
-      ...tableProps,
-      rows:
-        tableProps.rows.length > 0
-          ? tableProps.rows.slice(0, 1)
-          : [tableProps.columns.map(() => '')],
-    },
+    createTablePreviewProps(tableProps),
     {
       elementHeightMm: props.node.height,
       elementWidthMm: props.node.width,

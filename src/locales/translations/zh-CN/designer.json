@@ -298,6 +298,7 @@
     "cancelExportTitle": "取消导出",
     "elementSettingsHelp": "在独立弹窗中集中调整元素属性与样式",
     "elementSettingsTitle": "元素设置…",
+    "resetPreviewSizeTitle": "按预览结构重置自动高度",
     "bringForwardTitle": "上移一层",
     "sendBackwardTitle": "下移一层",
     "bringToFrontTitle": "置于顶层",
