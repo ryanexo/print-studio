@@ -50,20 +50,48 @@ describe('pen plugin', () => {
       context.dispose?.()
     }
   })
-  it('keeps control handles inside a local box and emits cubic paths', () => {
+  it('bounds the curve instead of its handles and emits cubic paths', () => {
     const first = createAnchor({ x: 10, y: 20 })
-    first.outgoing = { x: 30, y: 5 }
-    const second = createAnchor({ x: 50, y: 40 })
-    second.incoming = { x: 35, y: 60 }
+    first.incoming = { x: -1000, y: -1000 }
+    first.outgoing = { x: 10, y: 120 }
+    const second = createAnchor({ x: 50, y: 20 })
+    second.incoming = { x: 50, y: 120 }
+    second.outgoing = { x: 1000, y: 1000 }
     const patch = createPenPatch([first, second], false)
     const path = readPenPath(patch.props ?? {})
     expect(patch.x).toBe(9.5)
-    expect(patch.y).toBe(4.5)
-    expect(path.anchors[0].outgoing).toEqual({ x: 20.5, y: 0.5 })
+    expect(patch.y).toBe(19.5)
+    expect(patch.width).toBe(41)
+    expect(patch.height).toBe(76)
+    expect(path.anchors[0].outgoing).toEqual({ x: 0.5, y: 100.5 })
     expect(penPathData(path.anchors)).toContain(
-      'C 20.5 0.5 25.5 55.5 40.5 35.5',
+      'C 0.5 100.5 40.5 100.5 40.5 0.5',
     )
     expect(penPathData(path.anchors, true)).toMatch(/Z$/)
+  })
+
+  it('includes both internal extrema on both axes', () => {
+    const first = createAnchor({ x: 0, y: 0 })
+    first.outgoing = { x: 100, y: -100 }
+    const second = createAnchor({ x: 0, y: 0 })
+    second.incoming = { x: -100, y: 100 }
+    const patch = createPenPatch([first, second], false)
+    const extent = (100 * Math.sqrt(3)) / 6
+    expect(patch.x).toBeCloseTo(-extent - 0.5, 8)
+    expect(patch.y).toBeCloseTo(-extent - 0.5, 8)
+    expect(patch.width).toBeCloseTo(2 * extent + 1, 8)
+    expect(patch.height).toBeCloseTo(2 * extent + 1, 8)
+  })
+
+  it('includes the closing curve only for closed paths', () => {
+    const first = createAnchor({ x: 0, y: 0 })
+    first.incoming = { x: 0, y: -100 }
+    const second = createAnchor({ x: 40, y: 0 })
+    second.outgoing = { x: 40, y: -100 }
+    expect(createPenPatch([first, second], false).height).toBe(1)
+    const closed = createPenPatch([first, second], true)
+    expect(closed.y).toBe(-75.5)
+    expect(closed.height).toBe(76)
   })
 
   it('exports escaped SVG and vector PDF with fill and stroke', () => {

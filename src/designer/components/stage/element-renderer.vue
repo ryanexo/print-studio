@@ -328,7 +328,7 @@ function dataMenuItems(): ContextMenuItem[] {
   // 选中了区块的部分成员：直接给出所属区块的设置 / 解除入口，
   // 避免"选中单个成员点组合却没反应"的困惑
   const memberGroup = store.repeatGroup.getByElements(store.selection.ids)[0]
-  if (memberGroup) {
+  if (memberGroup && store.selection.ids.length === 1) {
     return commandMenuItems(
       ctx.commands,
       [

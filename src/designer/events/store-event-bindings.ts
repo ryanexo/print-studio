@@ -493,6 +493,15 @@ function createRepeatGroupBindings(
   captureRemovedBlocks: BlockRemovalCapture,
 ): ActionEventBindings<EditorStore['repeatGroup']> {
   return {
+    applyToSelection: () => {
+      const emitRemoved = captureRemovedBlocks(false)
+      return (group) => {
+        emitRemoved()
+        if (group) {
+          bus.emit('repeat-group:created', { group })
+        }
+      }
+    },
     create: () => (group) => {
       if (group) {
         bus.emit('repeat-group:created', { group })

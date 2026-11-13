@@ -84,7 +84,8 @@ describe('data source dialog', () => {
 
     expect(hint).toBeDefined()
     expect(hint?.classes()).toContain('bg-accent/5')
-    expect(hint?.classes()).toContain('p-3')
+    expect(hint?.classes()).toContain('px-2')
+    expect(hint?.classes()).toContain('py-1.5')
   })
 
   it('renames the selected source in place and saves further edits to the new key', async () => {

@@ -98,62 +98,106 @@ export function createRepeatGroupStore(deps: {
       return getByPage(activePageId.value)
     })
 
+    function getApplyTarget(pageId: string, elementIds: string[]) {
+      const pageIds = new Set(
+        deps.element.getByPage(pageId).map((node) => node.id),
+      )
+      const targetIds = new Set(elementIds.filter((id) => pageIds.has(id)))
+      const groups = getByElements([...targetIds]).filter(
+        (group) => group.pageId === pageId,
+      )
+      for (const group of groups) {
+        for (const id of group.elementIds) {
+          if (pageIds.has(id)) {
+            targetIds.add(id)
+          }
+        }
+      }
+      return { elementIds: [...targetIds], groups }
+    }
+
+    function saveNewGroup(
+      pageId: string,
+      elementIds: string[],
+      options: Partial<Omit<RepeatGroup, 'elementIds' | 'pageId'>>,
+      replaceExisting: boolean,
+    ): null | RepeatGroup {
+      if (options.id && getGroupById(options.id)) {
+        throw new Error('Repeat group already exists: ' + options.id)
+      }
+      if (!deps.page.get(pageId) || elementIds.length === 0) {
+        return null
+      }
+      const target = getApplyTarget(pageId, elementIds)
+      if (elementIds.some((id) => !target.elementIds.includes(id))) {
+        return null
+      }
+      const existing = target.groups
+      if (!replaceExisting && existing.length > 0) {
+        toast(
+          trans('designer.repeatGroupStore.membersAlreadyGroupedMessage', {
+            groupNames: [...new Set(existing.map((item) => item.name))].join(
+              '、',
+            ),
+          }),
+        )
+        return null
+      }
+      const targetIds = replaceExisting
+        ? target.elementIds
+        : [...new Set(elementIds)]
+      if (
+        document.value.followBlocks?.some((block) =>
+          block.elementIds.some((id) => targetIds.includes(id)),
+        )
+      ) {
+        toast(trans('core.followBlock.memberConflict'))
+        return null
+      }
+      const group: RepeatGroup = {
+        collection: '',
+        columns: 2,
+        direction: 'vertical',
+        gapX: 2,
+        gapY: 2,
+        id: createId('group'),
+        name: trans('designer.repeatGroupStore.numberedGroupName', {
+          groupNumber: list.value.length + 1,
+        }),
+        ...options,
+        elementIds: targetIds,
+        pageId,
+      }
+      document.value.repeatGroups = list.value.filter(
+        (item) => !existing.includes(item),
+      )
+      document.value.repeatGroups.push(group)
+      pruneFollowBlocks(document.value)
+      deps.selection.set(targetIds)
+      pushHistory()
+      return group
+    }
+
     const createRepeatGroup = action(
       (
         pageId: string,
         elementIds: string[],
         options: Partial<Omit<RepeatGroup, 'elementIds' | 'pageId'>> = {},
       ): null | RepeatGroup => {
-        if (options.id && getGroupById(options.id)) {
-          throw new Error(`Repeat group already exists: ${options.id}`)
-        }
-        const page = deps.page.get(pageId)
-        if (!page || elementIds.length === 0) {
-          return null
-        }
-        if (
-          document.value.followBlocks?.some((block) =>
-            block.elementIds.some((id) => elementIds.includes(id)),
-          )
-        ) {
-          toast(trans('core.followBlock.memberConflict'))
-          return null
-        }
-        if (!document.value.repeatGroups) {
-          document.value.repeatGroups = []
-        }
-        const existing = getByElements(elementIds)
-        if (existing.length > 0) {
-          toast(
-            trans('designer.repeatGroupStore.membersAlreadyGroupedMessage', {
-              groupNames: [...new Set(existing.map((item) => item.name))].join(
-                '、',
-              ),
-            }),
-          )
-          return null
-        }
-        const group: RepeatGroup = {
-          collection: '',
-          columns: 2,
-          direction: 'vertical',
-          elementIds: [...elementIds],
-          gapX: 2,
-          gapY: 2,
-          id: createId('group'),
-          name: trans('designer.repeatGroupStore.numberedGroupName', {
-            groupNumber: document.value.repeatGroups.length + 1,
-          }),
-          pageId,
-          ...options,
-        }
-        document.value.repeatGroups.push(group)
-        pruneFollowBlocks(document.value)
-        deps.selection.set(elementIds)
-        pushHistory()
-        return group
+        return saveNewGroup(pageId, elementIds, options, false)
       },
       'create',
+    )
+
+    const applyToSelection = action(
+      (
+        pageId: string,
+        elementIds: string[],
+        options: Partial<Omit<RepeatGroup, 'elementIds' | 'pageId'>> = {},
+      ): null | RepeatGroup => {
+        return saveNewGroup(pageId, elementIds, options, true)
+      },
+      'applyToSelection',
     )
 
     const updateRepeatGroup = action(
@@ -202,9 +246,11 @@ export function createRepeatGroupStore(deps: {
     )
     return {
       activePageGroups,
+      applyToSelection,
       create: createRepeatGroup,
       find: computed(() => getGroupById),
       findByElement: computed(() => findGroupByElementId),
+      getApplyTarget: computed(() => getApplyTarget),
       getByElements: computed(() => getByElements),
       getByPage: computed(() => getByPage),
       getMembers: computed(() => getMembers),
