@@ -8,6 +8,7 @@ import core from './translations/zh-CN/core.json'
 import designer from './translations/zh-CN/designer.json'
 import elements from './translations/zh-CN/elements.json'
 import parser from './translations/zh-CN/parser.json'
+import plugins from './translations/zh-CN/plugins.json'
 
 export type TranslationParameters = Record<string, unknown>
 
@@ -20,6 +21,7 @@ export const defaultMessages = {
   designer,
   elements,
   parser,
+  plugins,
 }
 
 export const i18n = createI18n({

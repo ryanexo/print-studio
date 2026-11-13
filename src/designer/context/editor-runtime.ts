@@ -19,6 +19,7 @@ import { TypedEventBus } from '@/core/events'
 import { CommandRegistry } from '@/designer/commands/command-registry'
 import { installDomainPlugins } from '@/designer/plugins/domain-builtins'
 import { ExtensionPointRegistry } from '@/designer/plugins/extension-points'
+import { preparePluginRegistries } from '@/designer/plugins/plugin-bootstrap'
 import { PluginManager } from '@/designer/plugins/plugin-manager'
 import {
   bindEditorElements,
@@ -66,7 +67,7 @@ export function createEditorRuntime(
   let ctx: EditorContext | undefined
 
   try {
-    const registries = createRegistries(options)
+    const registries = createRegistries(preparePluginRegistries(options))
     const useStore = defineEditorStore({
       ...options,
       ...registries,
