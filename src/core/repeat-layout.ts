@@ -48,6 +48,20 @@ export function* layoutRepeatItems(
     return
   }
 
+  if (group.direction === 'page') {
+    const firstPage = cursor.draftIndex + (cursor.bottomY > bounds.y ? 1 : 0)
+    for (const [index, item] of items.entries()) {
+      const content = getPageContentRect(getPage(firstPage + index))
+      yield {
+        bottomY: Math.max(content.y + content.height, bounds.y + item.height),
+        draftIndex: firstPage + index,
+        offsetX: bounds.x - item.x,
+        offsetY: bounds.y - item.y,
+      }
+    }
+    return
+  }
+
   let draftIndex = cursor.draftIndex
   const stepX = bounds.width + Math.max(0, group.gapX)
   let top = Math.max(bounds.y, cursor.bottomY)

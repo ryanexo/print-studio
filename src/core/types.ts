@@ -196,8 +196,8 @@ export interface RepeatGroup {
   collection: string
   /** 网格列数 */
   columns: number
-  /** 副本排布方向：纵向堆叠（每个明细一个区块）或网格（每个商品一张标签） */
-  direction: 'grid' | 'vertical'
+  /** 副本排布：纵向、网格，或每条数据独占一页并保持设计位置 */
+  direction: 'grid' | 'page' | 'vertical'
   /** 区块成员元素 id（同一页面上的扁平元素子集） */
   elementIds: string[]
   /** 网格列间距（mm） */

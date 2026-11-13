@@ -948,7 +948,10 @@ function deserializeRepeatGroups(
     result.push({
       collection: group.collection,
       columns: Math.max(1, Math.trunc(toFinite(group.columns, 2))),
-      direction: group.direction === 'grid' ? 'grid' : 'vertical',
+      direction:
+        group.direction === 'grid' || group.direction === 'page'
+          ? group.direction
+          : 'vertical',
       elementIds,
       gapX: toFinite(group.gapX, 2),
       gapY: toFinite(group.gapY, 2),

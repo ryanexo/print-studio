@@ -6,7 +6,11 @@ import { tableElement } from '@/elements/definitions/table-element'
 import type { ElementNode, PrintDocument, RepeatGroup } from '../types'
 
 import { expandDocument } from '../document-expand'
-import { createElement, createPage } from '../document-model'
+import {
+  createElement,
+  createPage,
+  deserializeDocument,
+} from '../document-model'
 
 beforeEach(() => {
   registerBuiltinElements()
@@ -60,6 +64,65 @@ function createNodes(): ElementNode[] {
 }
 
 describe('document expansion', () => {
+  it('renders 100 records on separate pages at their designed positions', () => {
+    const template = createTemplate(createNodes(), [{ direction: 'page' }])
+    const original = JSON.stringify(template)
+    const { document: restored } = deserializeDocument(JSON.parse(original))
+    expect(restored.repeatGroups?.[0].direction).toBe('page')
+    const result = expandDocument(restored, {
+      items: Array.from({ length: 100 }, (_, index) => {
+        return { name: `Record ${index}` }
+      }),
+      title: 'Header',
+    })
+    expect(result.warnings).toEqual([])
+    expect(result.document.pages).toHaveLength(100)
+    result.document.pages.forEach((page, index) => {
+      const repeated = page.elements.find(
+        (node) => node.props.text !== 'Header',
+      )
+      expect(repeated).toMatchObject({
+        props: { text: `Record ${index}:${index}` },
+        x: 5,
+        y: 10,
+      })
+    })
+    expect(new Set(result.document.pages.map((page) => page.id)).size).toBe(100)
+    expect(JSON.stringify(template)).toBe(original)
+  })
+
+  it.each([0, 1])(
+    'does not append a blank page for %i page-repeat records',
+    (count) => {
+      const template = createTemplate(createNodes(), [{ direction: 'page' }])
+      const result = expandDocument(template, {
+        items: Array.from({ length: count }, () => {
+          return { name: 'A' }
+        }),
+        title: 'Header',
+      })
+      expect(result.document.pages).toHaveLength(1)
+      expect(result.document.pages[0].elements).toHaveLength(1 + count)
+    },
+  )
+
+  it('keeps subsequent repeat groups off pages reserved by page repeats', () => {
+    const nodes = createNodes()
+    const next = createElement('text', {
+      height: 5,
+      props: { text: 'Next {{ name }}' },
+      y: 40,
+    })
+    nodes.push(next)
+    const template = createTemplate(nodes, [
+      { direction: 'page' },
+      { elementIds: [next.id] },
+    ])
+    const result = expandDocument(template, { items: [{ name: 'A' }] })
+    expect(result.document.pages).toHaveLength(2)
+    expect(result.document.pages[1].elements[0].props.text).toBe('Next A')
+  })
+
   it('uses resolved element heights when laying out repeated tables', () => {
     const page = createPage(80, 120, 'Tables')
     page.id = 'table-page'

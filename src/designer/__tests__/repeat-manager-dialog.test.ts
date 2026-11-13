@@ -171,7 +171,7 @@ describe('repeat group manager', () => {
     expect(ctx.store().ui.activeDialog.groupId).toBe(group.id)
     settings.getComponent(DesignerForm).vm.$emit('update:modelValue', {
       collection: group.collection,
-      direction: group.direction,
+      direction: 'page',
       name: '商品新版',
     })
     await nextTick()
@@ -182,6 +182,7 @@ describe('repeat group manager', () => {
     await confirm?.trigger('click')
     await flushPromises()
     expect(ctx.store().ui.activeDialog.name).toBe('repeat-manager')
+    expect(ctx.store().repeatGroup.find(group.id)?.direction).toBe('page')
     expect(manager.get('input').element.value).toBe('商品')
     expect(manager.text()).toContain('商品新版')
     await manager.get('button[aria-label="设置"]').trigger('click')
