@@ -5,6 +5,7 @@ import type { PageNode, RepeatGroup } from '@/core/types'
 
 import { unionRects } from '@/core/geometry'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { beginMoveDrag } from '@/designer/interactions/move'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../ui/icon.vue'
@@ -65,6 +66,21 @@ function isSelected(group: RepeatGroup): boolean {
 function selectGroup(group: RepeatGroup): void {
   store.selection.set([...group.elementIds])
 }
+
+function moveGroup(event: PointerEvent, group: RepeatGroup): void {
+  if (event.button !== 0 || store.view.activeTool !== 'select') {
+    return
+  }
+  if (store.repeatGroup.getMembers(group.id).some((node) => node.locked)) {
+    return
+  }
+  store.scope.activate(props.page.id)
+  store.selection.set([...group.elementIds])
+  const firstId = group.elementIds[0]
+  if (firstId) {
+    beginMoveDrag(store, event, firstId, props.page)
+  }
+}
 </script>
 
 <template>
@@ -80,14 +96,15 @@ function selectGroup(group: RepeatGroup): void {
     <!-- 角标：显示名称与绑定集合，点击选中区块成员 -->
     <button
       type="button"
-      class="absolute z-canvas-repeat-label flex h-[18px] items-center gap-1 rounded-sm px-1.5 text-[10px] shadow-sm"
+      class="absolute z-canvas-repeat-label flex h-[18px] cursor-move items-center gap-1 rounded-sm px-1.5 text-[10px] shadow-sm"
       :class="
         isSelected(group)
           ? 'bg-accent text-white'
           : 'bg-accent/85 text-white hover:bg-accent'
       "
       :style="badgeStyle(group)"
-      :title="trans('designer.repeatOverlay.selectMembersTitle')"
+      :title="trans('designer.repeatOverlay.moveMembersTitle')"
+      @pointerdown.stop="moveGroup($event, group)"
       @click.stop="selectGroup(group)"
     >
       <icon name="loop" class="h-3 w-3" />
