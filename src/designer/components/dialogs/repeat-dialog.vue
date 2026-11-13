@@ -140,12 +140,19 @@ const isCreating = computed(() => {
   return meta.value.id === null
 })
 
-/** 创建模式下，选中元素已属于其他区块时的防重复提示 */
-const conflictGroup = computed<null | RepeatGroup>(() => {
+const applyTarget = computed(() => {
+  return store.repeatGroup.getApplyTarget(
+    store.page.activeId,
+    meta.value.elementIds,
+  )
+})
+const dialogTitle = computed(() => {
   if (!isCreating.value) {
-    return null
+    return trans('designer.repeatDialog.editTitle')
   }
-  return store.repeatGroup.getByElements(meta.value.elementIds)[0] ?? null
+  return applyTarget.value.groups.length > 0
+    ? trans('designer.repeatDialog.batchTitle')
+    : trans('designer.repeatDialog.createTitle')
 })
 
 const editingGroup = computed<null | RepeatGroup>(() => {
@@ -201,7 +208,7 @@ function onCollectionApply(path: string): void {
 }
 
 function save(): void {
-  if (!values.value.collection) {
+  if (!String(values.value.collection ?? '').trim()) {
     store.ui.toast(
       trans('designer.repeatDialog.collectionRequiredMessage'),
       'error',
@@ -227,7 +234,7 @@ function save(): void {
     ctx.commands.invoke('repeatGroup.update', id, patch)
   } else {
     const group = ctx.commands.invoke(
-      'repeatGroup.create',
+      'repeatGroup.applyToSelection',
       store.page.activeId,
       meta.value.elementIds,
       patch,
@@ -317,22 +324,14 @@ watch(
 <template>
   <base-dialog
     :visible="store.ui.activeDialog.name === 'repeat'"
-    :title="
-      isCreating
-        ? trans('designer.repeatDialog.createTitle')
-        : trans('designer.repeatDialog.editTitle')
-    "
+    :title="dialogTitle"
     :width="430"
     @close="close"
   >
     <template #header>
       <icon name="loop" class="h-4 w-4 text-accent" />
       <span class="ml-1 text-[12px] text-ink">
-        {{
-          isCreating
-            ? trans('designer.repeatDialog.createTitle')
-            : trans('designer.repeatDialog.editTitle')
-        }}
+        {{ dialogTitle }}
       </span>
     </template>
 
@@ -346,15 +345,34 @@ watch(
       <hint-text
         :text="
           trans('designer.repeatDialog.memberCount', {
-            count: meta.elementIds.length,
+            count: isCreating
+              ? applyTarget.elementIds.length
+              : meta.elementIds.length,
           })
         "
       />
 
-      <hint-text v-if="conflictGroup" variant="danger">
+      <hint-text
+        v-if="isCreating && applyTarget.groups.length > 0"
+        variant="danger"
+      >
         {{
-          trans('designer.repeatDialog.conflictHint', {
-            groupName: conflictGroup?.name ?? '',
+          trans('designer.repeatDialog.mergeHint', {
+            groupNames: applyTarget.groups
+              .map((group) => group.name)
+              .join('、'),
+          })
+        }}
+      </hint-text>
+      <hint-text
+        v-if="
+          isCreating && applyTarget.elementIds.length > meta.elementIds.length
+        "
+      >
+        {{
+          trans('designer.repeatDialog.expandedHint', {
+            selectedCount: meta.elementIds.length,
+            count: applyTarget.elementIds.length,
           })
         }}
       </hint-text>

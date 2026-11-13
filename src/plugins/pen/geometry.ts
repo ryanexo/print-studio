@@ -77,16 +77,73 @@ function isAnchor(value: unknown): value is PenAnchor {
   )
 }
 
-/** 控制点凸包作为定界框，局部坐标随已有元素变换一起缩放。 */
+function cubicValue(
+  start: number,
+  outgoing: number,
+  incoming: number,
+  end: number,
+  t: number,
+): number {
+  const remaining = 1 - t
+  return (
+    remaining ** 3 * start +
+    3 * remaining ** 2 * t * outgoing +
+    3 * remaining * t ** 2 * incoming +
+    t ** 3 * end
+  )
+}
+
+/** 三次贝塞尔曲线的内部极值；退化为二次或直线时同样适用。 */
+function cubicExtrema(
+  start: number,
+  outgoing: number,
+  incoming: number,
+  end: number,
+): number[] {
+  const a = -start + 3 * outgoing - 3 * incoming + end
+  const b = 2 * (start - 2 * outgoing + incoming)
+  const c = outgoing - start
+  const tolerance =
+    Number.EPSILON * Math.max(Math.abs(a), Math.abs(b), Math.abs(c)) * 8
+  let roots: number[] = []
+  if (Math.abs(a) <= tolerance) {
+    if (Math.abs(b) > tolerance) {
+      roots = [-c / b]
+    }
+  } else {
+    const discriminant = b * b - 4 * a * c
+    if (discriminant >= 0) {
+      // 避免两个相近数相减导致其中一个根丢失精度。
+      const q = -0.5 * (b + (b < 0 ? -1 : 1) * Math.sqrt(discriminant))
+      roots = q === 0 ? [-b / (2 * a)] : [q / a, c / q]
+    }
+  }
+  return roots
+    .filter((t) => t > 0 && t < 1)
+    .map((t) => cubicValue(start, outgoing, incoming, end, t))
+}
+
+/** 按实际路径定界，控制手柄可以位于局部定界框外。 */
 export function createPenPatch(
   anchors: PenAnchor[],
   closed: boolean,
 ): Pick<ElementNode, 'height' | 'props' | 'rotation' | 'width' | 'x' | 'y'> {
-  const points = anchors.flatMap((anchor) => [
-    anchor.point,
-    anchor.incoming,
-    anchor.outgoing,
-  ])
+  const points = anchors.map((anchor) => anchor.point)
+  const count = closed ? anchors.length : anchors.length - 1
+  for (let index = 0; index < count; index += 1) {
+    const start = anchors[index]
+    const end = anchors[(index + 1) % anchors.length]
+    for (const axis of ['x', 'y'] as const) {
+      for (const value of cubicExtrema(
+        start.point[axis],
+        start.outgoing[axis],
+        end.incoming[axis],
+        end.point[axis],
+      )) {
+        points.push({ ...start.point, [axis]: value })
+      }
+    }
+  }
   const padding = 0.5
   const x = Math.min(...points.map((point) => point.x)) - padding
   const y = Math.min(...points.map((point) => point.y)) - padding

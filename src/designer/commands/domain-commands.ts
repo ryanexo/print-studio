@@ -210,6 +210,11 @@ export function installDomainCommands(
       (store) => store.repeatGroup.create,
     ),
     createDomainCommand(
+      'repeatGroup.applyToSelection',
+      dataTitle,
+      (store) => store.repeatGroup.applyToSelection,
+    ),
+    createDomainCommand(
       'repeatGroup.update',
       dataTitle,
       (store) => store.repeatGroup.update,

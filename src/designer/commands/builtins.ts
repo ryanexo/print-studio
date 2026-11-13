@@ -893,7 +893,8 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
           editor.ui.toast(trans('designer.builtins.selectRepeatMembersHint'))
           return
         }
-        editor.ui.openDialog('repeat')
+        const group = editor.repeatGroup.selected
+        editor.ui.openDialog('repeat', undefined, group?.id)
       },
       get title() {
         return trans('designer.builtins.createRepeatGroupTitle')
