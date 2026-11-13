@@ -1,0 +1,17 @@
+{
+  "pen": {
+    "tool": "钢笔",
+    "path": "钢笔路径",
+    "stroke": "描边颜色",
+    "strokeWidth": "描边宽度",
+    "closed": "闭合路径",
+    "fill": "填充颜色",
+    "finish": "完成路径",
+    "cancel": "取消路径",
+    "removeAnchor": "删除最后一个锚点",
+    "finishEdit": "完成锚点拖动",
+    "cancelEdit": "取消锚点拖动",
+    "editHelp": "拖动方形锚点移动节点，拖动圆形控制柄调整曲线；Alt 拖动锚点拉出控制柄，Alt 拖动控制柄独立调整，Esc 取消当前拖动。",
+    "help": "单击添加锚点，按住拖动创建曲线；点击起点闭合，双击或 Enter 完成，Backspace 回退，Esc 取消。"
+  }
+}

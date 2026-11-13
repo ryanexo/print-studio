@@ -4,6 +4,7 @@
  * 读写全局状态；返回的清理函数在插件卸载时执行，保证可插拔、可热替换。
  */
 
+import type { ElementDefinition } from '@/core/element-registry'
 import type { EditorContext } from '@/designer/context/editor-context'
 
 import type { PluginContext } from './plugin-context'
@@ -11,11 +12,17 @@ import type { PluginContext } from './plugin-context'
 /** 清理函数：解绑监听、注销命令等；插件 dispose 时按注册逆序调用 */
 export type PluginDisposer = () => void
 
+/** 在文档反序列化前提供纯数据资源，不依赖已创建的编辑器上下文。 */
+export interface PluginResources {
+  elements(): ElementDefinition[]
+}
+
 export interface DesignerPluginFactory<Options> {
   createPlugin(options?: Options): PluginInput
 }
 
 export type PluginPermission =
+  | 'canvas'
   | 'commands'
   | 'data'
   | 'document:read'

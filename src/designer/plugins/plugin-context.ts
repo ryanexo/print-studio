@@ -14,8 +14,11 @@ import { deserializeDocument } from '@/core/document-model'
 import { downloadBlob } from '@/designer/services/file-service'
 
 import type { ExtensionContribution, ExtensionKind } from './extension-points'
+import type { PluginCanvas } from './plugin-canvas'
 import type { PluginScope } from './plugin-scope'
 import type { PluginDisposer, PluginManifest, PluginPermission } from './types'
+
+import { createPluginCanvas } from './plugin-canvas'
 
 export type PluginCommand = Omit<CommandDefinition, 'run'> & {
   run(context: PluginContext, ...args: unknown[]): unknown
@@ -28,6 +31,7 @@ export interface PluginView {
 
 export interface PluginContext {
   readonly apiVersion: '1.0'
+  readonly canvas: PluginCanvas
   readonly commands: {
     execute(id: string, ...args: unknown[]): Promise<boolean>
     get(id: string): PluginCommand | undefined
@@ -262,6 +266,7 @@ export function createPluginContext(
   }
   const context: PluginContext = {
     apiVersion: '1.0',
+    canvas: createPluginCanvas(host, scope, assert),
     commands: {
       execute: async (id, ...args) => {
         assert('commands')
