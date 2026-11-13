@@ -14,7 +14,7 @@ Vue 页面内的工作区优先使用 `usePrintStudio`；业务模块需要管�
 
 ## 命令式挂载提示 already mounted 或 ready 被拒绝
 
-同一个容器或工作区同时只能挂载一个设计器，先调用 `studio.unmount()` 或旧句柄的 `unmount()` 再重新挂载。`mount()` / `ready` 在启动失败时拒绝，初始化完成前卸载会产生 `AbortError`；宿主应处理拒绝并清理。外部 `studio` 在卸载后可以复用，自行创建的内部工作区随卸载销毁，见 [studio.mount() 与 mountPrintDesigner()](./mount-print-designer)。
+同一个容器或工作区同时只能挂载一个设计器，先调用 `studio.unmount()` 或旧句柄的 `unmount()` 再重新挂载。`mount()` / `ready` 在启动失败时拒绝，初始化完成前卸载会产生 `AbortError`；宿主应处理拒绝并清理。外部 `studio` 在卸载后可以复用，自行创建的内部工作区随卸载销毁，见 [studio.mount() 与 mountPrintDesigner()](../reference/vue-designer)。
 
 ## 按钮修改了文档，但画布没变化
 
@@ -22,7 +22,7 @@ Vue 页面内的工作区优先使用 `usePrintStudio`；业务模块需要管�
 
 ## usePrintStudio 的 onSave 或 initialDocument 没生效
 
-检查是否复用了显式或祖先注入的上下文。复用时不重新应用创建选项，配置应放在上下文创建处。替换文档使用 `studio.document.load/loadJson`，见[选项规则](./use-print-studio#上下文选择与选项)。
+检查是否复用了显式或祖先注入的上下文。复用时不重新应用创建选项，配置应放在上下文创建处。替换文档使用 `studio.document.load/loadJson`，见[选项规则](../reference/vue-designer#上下文选择与选项)。
 
 ## 保存失败，或者刷新后内容丢失
 
@@ -32,19 +32,19 @@ Vue 页面内的工作区优先使用 `usePrintStudio`；业务模块需要管�
 
 画布把绑定变量渲染为标签（不含花括号）；设计时预览使用 `sampleData` 与 `settings.previewWithData`。实际输出把数据传给 `studio.preview(input)` 等方法，确认字段路径匹配。
 
-字符串表达式用双花括号，表格 `bindings.rows` 和循环 `collection` 用裸路径。省略输入会使用示例数据；显式 `{}` 表示空输入，不自动合并示例。检查 `warnings`，见[数据源与数据绑定](./data-binding)。
+字符串表达式用双花括号，表格 `bindings.rows` 和循环 `collection` 用裸路径。省略输入会使用示例数据；显式 `{}` 表示空输入，不自动合并示例。检查 `warnings`，见[数据源与数据绑定](../reference/data-binding)。
 
 ## PDF、字体、图片或分页与预期不同
 
-输出需要浏览器 DOM / Canvas 和可读取的字体、图片。输出 API 会在布局前等待字体，预览和打印还会等待 iframe 的字体、图片就绪。检查元素的字族、字重与 `rendering.fonts` 或 `@font-face` 是否匹配，字体文件和远程图片是否允许跨域读取、是否满足 CSP。跨域样式表无法读取时，改用 `rendering.fonts` 显式提供字体 URL，见[字体与资源准备](./integration-export#字体与资源准备)。
+输出需要浏览器 DOM / Canvas 和可读取的字体、图片。输出 API 会在布局前等待字体，预览和打印还会等待 iframe 的字体、图片就绪。检查元素的字族、字重与 `rendering.fonts` 或 `@font-face` 是否匹配，字体文件和远程图片是否允许跨域读取、是否满足 CSP。跨域样式表无法读取时，改用 `rendering.fonts` 显式提供字体 URL，见[字体与资源准备](../reference/output#字体与资源准备)。
 
 字体失败会以 `render.font-load-failed` 拒绝输出；资源任务超时为 `render.resource-timeout`，通过输出的 `execution.timeoutMs` 或预览、打印的 `options.timeoutMs` 调整，默认 60000ms。仅增大 `workerTimeoutMs` 不会改变整体资源任务超时。PDF 与浏览器打印走不同输出路径，需要分别验证；打印对话框的纸张、缩放、边距和背景选项也影响结果。
 
-表格自动分页需启用 `heightMode: 'auto'` 与 `pagination.crossPage`；长文本自适应高度不等于任意长文本自动拆页，见[元素配置](./elements)和[布局](./layout)。
+表格自动分页需启用 `heightMode: 'auto'` 与 `pagination.crossPage`；长文本自适应高度不等于任意长文本自动拆页，见[元素配置](../reference/element-text)和[布局](../reference/template-page)。
 
 ## 输出成功是否代表已经打印？
 
-`print()` 返回表示调用流程完成，无法确认用户是否取消或设备是否出纸。不要仅据此更新“已打印”业务状态，也不要在刚返回时立即销毁工作区，见[预览与打印](./integration-print#结果语义)。
+`print()` 返回表示调用流程完成，无法确认用户是否取消或设备是否出纸。不要仅据此更新“已打印”业务状态，也不要在刚返回时立即销毁工作区，见[预览与打印](../reference/output#结果语义)。
 
 ## 返回了 disposed 错误
 

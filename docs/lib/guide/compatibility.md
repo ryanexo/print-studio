@@ -21,7 +21,7 @@
 
 | 旧用法或场景 | 当前入口与操作 |
 | --- | --- |
-| 将设计器运行时当作纯输出实例 | 从 `print-studio/runtime` 导入 `createPrintRenderer`，按[纯输出迁移](./renderer)调整 |
+| 将设计器运行时当作纯输出实例 | 从 `print-studio/runtime` 导入 `createPrintRenderer`，按[纯输出迁移](../reference/renderer)调整 |
 | Vue 页面反复创建独立工作区 | `print-studio/vue` 的 `usePrintStudio`；显式共享实例并确认上下文复用条件 |
 | 非 Vue 宿主挂载界面 | `createPrintStudio()` 后调用 `studio.mount({ el })`；卸载 `unmount`，销毁 `dispose`。低阶等价入口为 `print-studio/designer` 的 `mountPrintDesigner` |
 | 导入内部源码路径 | 改用包导出的根、`core`、`vue`、`designer`、`runtime` 入口 |
@@ -32,7 +32,7 @@
 
 ## 输出资源准备变更
 
-输出方法的主要参数顺序保持不变，新增 `rendering.fonts` 字体源配置及 `execution.timeoutMs`。升级时将手动等待 `document.fonts.ready` 的输出流程改为直接等待输出 API；业务字体需通过 `rendering.fonts` 或可读取的 `@font-face` 提供，自定义文本元素补充 `getResources`，见[资源契约](./extension-contracts#自定义元素的字体资源)。
+输出方法的主要参数顺序保持不变，新增 `rendering.fonts` 字体源配置及 `execution.timeoutMs`。升级时将手动等待 `document.fonts.ready` 的输出流程改为直接等待输出 API；业务字体需通过 `rendering.fonts` 或可读取的 `@font-face` 提供，自定义文本元素补充 `getResources`，见[资源契约](../reference/plugins#自定义元素的字体资源)。
 
 字体会在测量和分页前加载，因此实际字体尺寸可能改变旧输出的换行和页数。字体失败会拒绝输出；默认 60000ms 的资源任务超时覆盖准备与渲染，预览和打印还包含 iframe 等待，原先仅将 `timeoutMs` 当作页面装载超时的调用需要重新评估预算。对慢速资源可显式增大该值，不能仅调整 `workerTimeoutMs`。验证普通及旋转文本、表格、远程字体与图片的失败、取消和销毁清理。
 

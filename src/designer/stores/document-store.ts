@@ -11,6 +11,7 @@ import type { DocumentStorage, PreferenceStorage } from '@/studio-types'
 import { createSeedDocument, deserializeDocument } from '@/core/document-model'
 import { DesignerException } from '@/core/errors'
 import { getErrorRuntime } from '@/designer/plugins/error-handling'
+import { createWelcomeDocument } from '@/designer/template-library/builtin-templates'
 import { trans } from '@/locales/runtime'
 
 import type { createUiStore } from './ui-store'
@@ -84,7 +85,12 @@ function loadInitialDocument(options: DocumentStoreOptions): PrintDocument {
       source: 'store.init',
     })
   }
-  return options.createDocument?.() ?? createSeedDocument()
+  // 无业务上下文（无 initialDocument、无存储文档、无自定义工厂）时
+  // 打开内置欢迎模板：自洽、可直接试用，避免空白画布或缺失数据源的困惑。
+  return (
+    options.createDocument?.() ??
+    deserializeDocument(createWelcomeDocument(), options.elements).document
+  )
 }
 
 export function createDocumentStore(

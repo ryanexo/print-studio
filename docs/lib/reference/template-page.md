@@ -1,0 +1,110 @@
+# 页面模板与布局扩展
+
+「页面模板」（PageTemplate）是文档内部的主页机制：多个页面共用页眉、页脚、背景等内容，与「模板库」（整份文档的可复用副本）是两个概念。
+
+## template API
+
+<ApiTable
+  label="成员"
+  :defaults="false"
+  :rows="[
+    { name: 'template.list', type: 'TemplateHandle[]', summary: '全部模板句柄' },
+    { name: 'template.get(ref)', type: '(ref) => TemplateHandle | undefined', summary: '查询模板句柄' },
+    { name: 'template.create(options?)', type: &quot;(options?: { id?; name? }) => TemplateHandle&quot;, summary: '创建模板' },
+    { name: 'template.import(source)', type: '(source: PageTemplate) => TemplateHandle', summary: '导入模板对象' },
+    { name: 'template.update(ref, patch)', type: '(ref, patch: TemplatePatch) => void', summary: '更新模板', description: 'TemplatePatch 为部分 name/background/baseTemplateId/facingPages/oddPages/evenPages' },
+    { name: 'template.apply(ref, pages)', type: '(ref, pages: PageRef[]) => void', summary: '批量应用模板到页面' },
+    { name: 'template.detach(pageRef)', type: '(pageRef) => void', description: '解除关联并把模板主页面元素复制进页面' },
+    { name: 'template.remove(ref)', type: '(ref) => void', summary: '删除模板', description: '内置空白模板不可删除' },
+    { name: 'templateHandle.page', type: 'PageHandle', summary: '主模板页面句柄' },
+    { name: 'templateHandle.evenPage', type: 'PageHandle | undefined', summary: '偶数页句柄', description: 'facingPages 开启时使用' },
+  ]"
+/>
+
+## 示例：公司抬头与页码
+
+```ts
+const stationery = studio.template.create({ name: '公司抬头与页码' })
+stationery.page.update({
+  width: 210,
+  height: 297,
+  margins: { top: 25, right: 10, bottom: 20, left: 10 },
+})
+stationery.page.elements.add({
+  type: 'text',
+  x: 10, y: 8, width: 190, height: 10,
+  props: { text: '示例公司 · {{ $document.documentName }}', fontSize: 16 },
+})
+stationery.page.elements.add({
+  type: 'text',
+  x: 10, y: 283, width: 190, height: 8,
+  props: { text: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
+    textAlign: 'center', fontSize: 9 },
+})
+
+// 应用到页面；渲染时模板元素显示在页面元素下方
+studio.template.apply(stationery, [page, labelPage])
+```
+
+模板继承：`update(ref, { baseTemplateId })` 建立继承链（含环形检测）；`facingPages: true` 时可用 `evenPage` 定义偶数页变体。
+
+## 循环区块 repeatGroup
+
+把一组元素按数据数组展开：每条数据平铺一份成员元素，超页自动分页。商品标签、货架标签类场景的核心机制。
+
+<ApiTable
+  label="成员"
+  :defaults="false"
+  :rows="[
+    { name: 'repeatGroup.create(options)', type: '(options) => RepeatGroupHandle | undefined', summary: '创建循环区块' },
+    { name: 'repeatGroup.list / get(ref)', type: '—', summary: '查询' },
+    { name: 'repeatGroup.update(ref, patch)', type: '—', summary: '更新', description: '除 id/pageId 外的部分字段' },
+    { name: 'repeatGroup.remove(ref, deleteElements?)', type: '—', summary: '删除区块', description: '默认保留成员元素；true 连成员删除' },
+  ]"
+/>
+
+```ts
+interface RepeatGroupOptions {
+  pageId: string // 必填
+  elementIds: string[] // 必填，成员元素 ID
+  id?: string
+  name?: string
+  collection: string // 绑定数组路径，如 'items'
+  direction: 'vertical' | 'grid' // grid 网格平铺
+  columns: number // grid 列数
+  gapX: number // mm
+  gapY: number // mm
+  positionMode: 'fixed' | 'flow' // flow 时后续内容上移
+}
+```
+
+成员元素内直接使用行字段（<span v-pre>`{{ name }}`</span>）与 `$index`。`direction: 'page'` 为「每条数据独占一页并保持设计位置」（批量面单场景）。
+
+## 跟随区块 followBlock
+
+让元素（如签字区）始终跟随目标内容（如跨页表格）的末尾：
+
+<ApiTable
+  label="成员"
+  :defaults="false"
+  :rows="[
+    { name: 'followBlock.create(options)', type: '(options) => FollowBlockHandle | undefined', summary: '创建跟随区块', description: '必填 pageId/elementIds/target；可选 id/name/gap' },
+    { name: 'followBlock.list / get(ref)', type: '—', summary: '查询' },
+    { name: 'followBlock.update(ref, patch)', type: '—', summary: '更新部分 name/gap/target' },
+    { name: 'followBlock.remove(ref)', type: '—', summary: '删除关系，保留元素' },
+  ]"
+/>
+
+```ts
+studio.followBlock.create({
+  pageId: page.id,
+  elementIds: [signature.id],
+  target: { kind: 'element', id: table.id }, // element | followBlock | repeatGroup
+  gap: 5, // mm，非负
+  name: '签收区域',
+})
+```
+
+## 表尾溢出延续
+
+长表格超出页高时把溢出行延续到专属页面：配置表格 `overflow: { templateId }` 指向一个 `owner: { purpose: 'overflow' }` 的页面模板，模板内放置与主表同构的延续表（`requiredElements` 声明必需元素）。内置发票模板是完整示例（主票面 240×140 mm + 延续清单 210×297 mm）。

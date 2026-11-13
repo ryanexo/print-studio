@@ -1,0 +1,60 @@
+# studio.document
+
+`studio.document` 管理当前打印文档（即「模板」整体）：新建、重命名、加载、保存与快照读取。文档 JSON 模型见 [TypeScript 类型定义](./types)。
+
+<ApiTable
+  label="成员"
+  :defaults="false"
+  :rows="[
+    { name: 'document.data', type: 'PrintDocument', summary: '当前文档快照', description: '只读快照；修改快照不生效，更新走句柄或集合方法' },
+    { name: 'document.dirty', type: 'boolean', summary: '是否不同于已保存基准' },
+    { name: 'document.create()', type: '() => void', summary: '新建文档', description: '重置为空白种子文档并清空历史' },
+    { name: 'document.rename(name)', type: '(name: string) => void', summary: '更新文档名' },
+    { name: 'document.load(doc)', type: '(doc: PrintDocument) => void', summary: '加载文档对象', description: '内部经 deserializeDocument 宽容补全并重置历史' },
+    { name: 'document.loadJson(json)', type: '(json: string) => void', summary: '加载 JSON 字符串', description: '同上；无 pages 时抛 document.no-pages 领域异常' },
+    { name: 'document.save()', type: '() => Promise<void>', summary: '保存文档', description: '有 onSave 时交给宿主，否则下载 .json 文件' },
+  ]"
+/>
+
+## 反序列化行为
+
+`document.load / loadJson` 内部经 `print-studio/core` 的 `deserializeDocument`：
+
+- 宽容校验并逐字段补全默认值（页面默认 210×297 mm、白色背景）；
+- 元素经 `createElement` 补全 props、迁移旧字段；
+- **剔除未注册元素类型**并记入 `skippedTypes`（`document:loaded` 事件携带）；
+- 悬空 `templateId` 置空；缺失 `templates` 的旧文档自动补空白模板。
+
+```ts
+import { deserializeDocument } from 'print-studio/core'
+
+const { document, skippedTypes } = deserializeDocument(rawJson, elementRegistry)
+if (skippedTypes.length > 0) {
+  console.warn('跳过的未注册元素类型：', skippedTypes)
+}
+studio.document.load(document)
+```
+
+## 序列化与导出
+
+- 模板 JSON：`studio.export.json()`（当前文档序列化字符串）。
+- 保存：`studio.document.save()` 或配置 `onSave`。
+- 输出 HTML / PDF 是渲染结果，**不能**当作可编辑 JSON 重新加载。
+
+## 示例：保存与恢复
+
+```ts
+// 恢复：从服务端或本地读取 JSON
+const json = localStorage.getItem('my-template')
+if (json) {
+  studio.document.loadJson(json)
+}
+
+// 保存
+localStorage.setItem('my-template', studio.export.json())
+// 或交给宿主
+const studio2 = createPrintStudio({
+  storage: false,
+  onSave: (json) => fetch('/api/templates', { method: 'POST', body: json }),
+})
+```

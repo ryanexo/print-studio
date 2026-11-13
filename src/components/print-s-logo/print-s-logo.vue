@@ -179,7 +179,7 @@ watch(
 .print-s-logo__cursor {
   stroke: var(--psl-accent);
   stroke-width: 4;
-  stroke-dasharray: 34 34;
+  stroke-dasharray: 40;
   animation: print-s-logo-cursor var(--psl-transition) ease-in-out infinite
     alternate;
 }

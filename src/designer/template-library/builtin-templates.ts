@@ -5,11 +5,21 @@ import { trans } from '@/locales/runtime'
 
 import type { TemplateLibraryProvider } from './types'
 
+import welcomeDocumentJson from './builtin/welcome.json'
+
 const documents = {
   costSheet: () => import('./builtin/cost-sheet.json'),
   invoice: () => import('./builtin/invoice.json'),
   purchaseOrder: () => import('./builtin/purchase-order.json'),
   welcome: () => import('./builtin/welcome.json'),
+}
+
+/**
+ * 同步获取欢迎模板：设计器无业务上下文打开时的默认文档。
+ * 欢迎模板自洽（仅 $document 变量、无业务数据源），适合作为首次体验入口。
+ */
+export function createWelcomeDocument(): PrintDocument {
+  return structuredClone(welcomeDocumentJson) as PrintDocument
 }
 
 /** 加载内置模板文档；首次使用引导等宿主集成复用同一条加载链路。 */
