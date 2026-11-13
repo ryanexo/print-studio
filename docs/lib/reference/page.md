@@ -1,0 +1,62 @@
+# studio.page
+
+`studio.page` 管理打印文档的页面：创建、配置、复制、删除与活动页切换。页面尺寸与方向概念见教程《[页面尺寸与方向](../tutorial/page-size)》。
+
+<ApiTable
+  label="成员"
+  :defaults="false"
+  :rows="[
+    { name: 'page.active', type: 'PageHandle | undefined', summary: '当前活动页句柄' },
+    { name: 'page.list', type: 'PageHandle[]', summary: '全部页面句柄', description: '属性，不是函数' },
+    { name: 'page.create(options?)', type: '(options?: PageOptions) => PageHandle', summary: '创建页面' },
+    { name: 'page.get(ref)', type: '(ref: PageRef) => PageHandle | undefined', summary: '查询页面句柄' },
+    { name: 'page.setActive(ref)', type: '(ref: PageRef) => void', summary: '设置活动页' },
+    { name: 'page.update(ref, patch)', type: '(ref: PageRef, patch: PagePatch) => void', summary: '更新页面配置' },
+    { name: 'page.duplicate(ref)', type: '(ref: PageRef) => PageHandle | undefined', summary: '复制页面' },
+    { name: 'page.remove(ref)', type: '(ref: PageRef) => void', summary: '删除页面', description: '其中的元素与相关区块一并清理' },
+  ]"
+/>
+
+## PageOptions / PagePatch
+
+```ts
+interface PageOptions {
+  id?: string
+  name?: string
+  width?: number // mm，默认 210
+  height?: number // mm，默认 297
+  background?: string // 默认 '#ffffff'
+  margins?: PageMargins // { top, right, bottom, left }，mm，默认 0
+  templateId?: string // 关联页面模板
+}
+
+// PagePatch 为 PageOptions 去掉 id 的部分字段
+```
+
+方向没有独立字段：`width > height` 即横版（PDF 与打印输出按宽高关系自动处理）。预设尺寸常量 `PAGE_PRESETS` 从 `print-studio/core` 导入，含 A4 纵横、A5、Letter 与 80mm / 58mm 小票。
+
+## PageHandle
+
+页面句柄除通用 `id / data / update / remove` 外，还持有 `elements` 元素集合，见 [元素操作 API](./element)。
+
+## 示例
+
+```ts
+const studio = createPrintStudio({ storage: false })
+
+// 创建 A4 横版页面
+const page = studio.page.create({
+  name: '发货单',
+  width: 297,
+  height: 210,
+  margins: { top: 12, right: 10, bottom: 15, left: 10 },
+})
+studio.page.setActive(page)
+
+// 更新尺寸
+page.update({ width: 210, height: 297 })
+
+// 复制与删除
+const copy = studio.page.duplicate(page)
+studio.page.remove(copy!)
+```

@@ -20,7 +20,7 @@ test('首例可保存恢复，且页面卸载后可以重新创建', async ({ pa
     page.getByRole('button', { exact: true, name: '保存模板' }),
   ).toBeVisible({ timeout: 20000 })
   await expect(
-    designer.getByText('您好，customer.name', { exact: true }).first(),
+    designer.getByText('欢迎来到', { exact: false }).first(),
   ).toBeVisible({ timeout: 20000 })
   await page.getByRole('button', { exact: true, name: '保存模板' }).click()
   await expect(page.getByText('模板已保存', { exact: true })).toBeVisible()
@@ -33,7 +33,7 @@ test('首例可保存恢复，且页面卸载后可以重新创建', async ({ pa
     localStorage.setItem('print-demo:notice', JSON.stringify(saved))
     return originalName
   })
-  expect(savedName).toBe('客户通知单')
+  expect(savedName).toBe('欢迎模板（横向 A4）')
   await page.getByRole('button', { exact: true, name: '恢复模板' }).click()
   await expect(page.getByText('模板已恢复', { exact: true })).toBeVisible()
   await expect(
@@ -41,7 +41,7 @@ test('首例可保存恢复，且页面卸载后可以重新创建', async ({ pa
   ).toBeVisible()
   await page.reload()
   await expect(
-    designer.getByText('客户通知单', { exact: true }).first(),
+    designer.getByText('欢迎模板（横向 A4）', { exact: false }).first(),
   ).toBeVisible()
   await page.getByRole('button', { exact: true, name: '恢复模板' }).click()
   await expect(
@@ -178,11 +178,11 @@ test('无效打印数据可修正后重新运行', async ({ page }) => {
 })
 
 test('文档容器可重置，导航离开后移除运行容器', async ({ page }) => {
-  await page.goto('/guide/playground')
-  const demo = page.frameLocator('iframe[title="设计器首例"]')
+  await page.goto('/guide/getting-started')
+  const demo = page.frameLocator('iframe[title="快速上手演示"]')
   await expect(
     demo.getByRole('button', { exact: true, name: '保存模板' }),
-  ).toBeVisible({ timeout: 20000 })
+  ).toBeVisible({ timeout: 60000 })
   await demo.getByRole('button', { exact: true, name: '保存模板' }).click()
   await expect(demo.getByText('模板已保存', { exact: true })).toBeVisible()
   await page
@@ -192,11 +192,8 @@ test('文档容器可重置，导航离开后移除运行容器', async ({ page 
   await expect(
     demo.getByText('可以编辑、保存或预览', { exact: false }),
   ).toBeVisible()
-  await page
-    .getByRole('link', { exact: true, name: '快速上手' })
-    .first()
-    .click()
-  await expect(page.locator('iframe[title="设计器首例"]')).toHaveCount(0)
+  await page.getByRole('link', { exact: true, name: '教程' }).first().click()
+  await expect(page.locator('iframe[title="快速上手演示"]')).toHaveCount(0)
 })
 
 for (const runner of [
@@ -211,6 +208,16 @@ for (const runner of [
     id: 'errors',
     status: '领域异常已转换为用户提示并记录',
   },
+  {
+    button: '搭建商品标签模板',
+    id: 'labels',
+    status: '商品标签模板搭建完成',
+  },
+  {
+    button: '批量生成快递面单 PDF',
+    id: 'batch-export',
+    status: '批量导出完成',
+  },
 ]) {
   test(`案例可运行：${runner.id}`, async ({ page }) => {
     const errors: string[] = []
@@ -221,6 +228,23 @@ for (const runner of [
       timeout: 30000,
     })
     expect(errors).toEqual([])
+  })
+}
+
+// DemoFrame 文档页用这些 id 同时构造预览与编辑链接（与 editor-examples 同 id），
+// 若注册表缺少对应条目会静默回落到首个案例，此处校验切换器回显正确。
+for (const alias of [
+  { id: 'quick-start', label: '快速上手' },
+  { id: 'data-binding', label: '数据绑定演示' },
+  { id: 'order-full', label: '完整订单工作流' },
+  { id: 'mount-designer', label: '设计器挂载演示' },
+]) {
+  test(`案例 id 正确解析：${alias.id}`, async ({ page }) => {
+    await page.goto(`/playground/index.html?example=${alias.id}`)
+    await expect(page.locator('select.pg-select')).toHaveValue(alias.id)
+    await expect(page.locator('select.pg-select option:checked')).toHaveText(
+      alias.label,
+    )
   })
 }
 
@@ -294,4 +318,18 @@ test('设计器状态案例实时更新状态面板', async ({ page }) => {
   await expect(page.getByTestId('state-can-undo')).toHaveText('否')
   await expect(page.getByTestId('state-can-redo')).toHaveText('是')
   expect(errors).toEqual([])
+})
+
+test('Playground 编辑模式可运行示例并输出控制台日志', async ({ page }) => {
+  await page.goto('/playground/index.html?mode=editor&example=quick-start')
+  const code = page.locator('.pg-monaco .view-line')
+  await expect(code.first()).toContainText('createPrintStudio', {
+    timeout: 30000,
+  })
+  const runner = page.frameLocator('iframe[title="Playground 运行预览"]')
+  await expect(runner.locator('.print-page')).toBeVisible({ timeout: 60000 })
+  await expect(page.locator('.pg-editor__status')).toContainText('运行完成')
+  await expect(page.locator('.pg-editor__log').first()).toContainText(
+    '模板 JSON',
+  )
 })

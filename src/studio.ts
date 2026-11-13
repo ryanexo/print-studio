@@ -1,30 +1,14 @@
 import type { DesignStudio, PrintStudioOptions } from './studio-types'
 
-import {
-  createBlankTemplate,
-  createPage,
-  DOCUMENT_VERSION,
-} from './core/document-model'
-import { INITIAL_PARSER_VERSION } from './core/parser-version'
 import { createEditorRuntime } from './designer/context/editor-runtime'
 import { createStudioFacade } from './designer/facade/print-studio'
-import { trans } from './locales/runtime'
 
 export function createPrintStudio(
   options: PrintStudioOptions = {},
 ): DesignStudio {
-  const context = createEditorRuntime({
-    createDocument: () => {
-      return {
-        name: trans('core.documentModel.defaultDocumentName'),
-        pages: [createPage()],
-        parserVersion: INITIAL_PARSER_VERSION,
-        templates: [createBlankTemplate()],
-        version: DOCUMENT_VERSION,
-      }
-    },
-    ...options,
-  })
+  // 不再注入默认 createDocument：无业务上下文时由 document-store
+  // 回退打开内置欢迎模板（自洽、可直接试用），新建文档仍为种子文档。
+  const context = createEditorRuntime(options)
 
   try {
     return createStudioFacade(context, options, () => context.dispose?.())
