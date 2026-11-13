@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import type {
   ContextMenuItem,
   MenuItemAction,
 } from '@/designer/commands/menu-types'
 
+import PrintSLogo from '@/components/print-s-logo/print-s-logo.vue'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useZIndex } from '@/composables/use-z-index'
 import { shouldKeepMenuOpen } from '@/designer/commands/menu-interaction'
@@ -17,9 +18,17 @@ import { trans } from '@/locales/runtime'
 import Icon from '../ui/icon.vue'
 import MenuItems from '../ui/menu-items.vue'
 
+/** 内置品牌名，brandName 翻译与之不同即视为被改写 */
+const BUILT_IN_BRAND_NAME = 'Print Studio'
+
 const props = defineProps<{
   menus: { icon?: string; items: ContextMenuItem[]; label: string }[]
 }>()
+
+/** 品牌名被插件/语言包改写时（白标场景）回退为文字，保持既有覆盖契约 */
+const brandNameOverridden = computed(
+  () => trans('designer.menuBar.brandName') !== BUILT_IN_BRAND_NAME,
+)
 
 const store = useEditorContext().store()
 const menuGroupEls = ref<HTMLElement[]>([])
@@ -107,7 +116,13 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
   <div
     class="relative flex h-9 shrink-0 items-center gap-1 border-b border-edge bg-app px-2"
   >
+    <print-s-logo
+      v-if="!brandNameOverridden"
+      class="mr-2 shrink-0 self-center"
+      style="height: 22px; width: auto"
+    />
     <span
+      v-else
       class="mr-2 shrink-0 select-none text-[12px] font-semibold tracking-wide text-ink"
     >
       {{ trans('designer.menuBar.brandName') }}

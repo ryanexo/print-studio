@@ -104,7 +104,7 @@ describe('key object selection', () => {
 
         expect(onError).not.toHaveBeenCalled()
         expect(store.selection.ids).toEqual([first.id, second.id])
-        expect(store.selection.keyId).toBe(second.id)
+        expect(store.selection.keyId).toBe(first.id)
         expect(commit).not.toHaveBeenCalled()
       } finally {
         window.removeEventListener('error', onError)

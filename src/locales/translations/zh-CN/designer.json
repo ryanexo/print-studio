@@ -960,6 +960,7 @@
   },
   "repeatOverlay": {
     "selectMembersTitle": "单击选中循环区块的所有成员元素",
+    "moveMembersTitle": "拖动标题整体移动循环区块",
     "unboundCollection": "未绑定数组"
   },
   "selectionOverlay": {
