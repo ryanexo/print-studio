@@ -628,6 +628,7 @@
     "flowPositionOption": "从上页边距续排",
     "verticalLayoutOption": "纵向排列",
     "gridLayoutOption": "网格排列",
+    "pageLayoutOption": "按页循环（每条数据一页）",
     "nameLabel": "名称",
     "collectionLabel": "绑定数组",
     "layoutLabel": "排布方式",

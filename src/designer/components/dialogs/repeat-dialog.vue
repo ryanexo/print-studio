@@ -48,6 +48,7 @@ const DIRECTION_OPTIONS = computed(() => {
       value: 'vertical',
     },
     { label: trans('designer.repeatDialog.gridLayoutOption'), value: 'grid' },
+    { label: trans('designer.repeatDialog.pageLayoutOption'), value: 'page' },
   ]
 })
 
@@ -76,6 +77,7 @@ const schema = computed<SFormSchema>(() => {
     },
     {
       field: 'positionMode',
+      hidden: pageOnly,
       label: trans('designer.repeatDialog.positionModeLabel'),
       props: {
         options: [
@@ -93,6 +95,7 @@ const schema = computed<SFormSchema>(() => {
     },
     {
       field: 'gapY',
+      hidden: pageOnly,
       label: trans('designer.repeatDialog.verticalGapLabel'),
       props: {
         max: 200,
@@ -182,6 +185,10 @@ const footerActions = computed<ActionProps[]>(() => {
 /** 网格方向才出现的字段：显隐随表单值联动（隐藏字段保留值、退出校验） */
 function gridOnly({ values }: { values: SFormValues }) {
   return values.direction !== 'grid'
+}
+
+function pageOnly({ values }: { values: SFormValues }) {
+  return values.direction === 'page'
 }
 
 function setPickerOpen(visible: boolean): void {
