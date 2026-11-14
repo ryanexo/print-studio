@@ -3,7 +3,7 @@ layout: home
 
 hero:
   name: Print Studio
-  text: Lib 模式开发文档
+  text: 库集成开发文档
   tagline: 纯代码集成浏览器端打印能力——创建模板、绑定数据、预览、打印、导出 HTML / PDF，全程不依赖设计器界面
   actions:
     - theme: brand
@@ -49,20 +49,20 @@ features:
     linkText: 浏览案例
 ---
 
-# 从一个任务开始
+# 按任务导航
 
-| 想完成的工作 | 推荐入口 |
+| 任务 | 推荐入口 |
 | --- | --- |
-| 安装并跑通第一个模板 | [快速开始](./guide/getting-started) |
-| 从零系统学习 Lib 模式 | [循序渐进教程](./tutorial/) |
-| 只用代码完成「建模板 → 打印 → 导出」全流程 | [完整打印工作流](./workflow/) |
-| 查找工作区某个方法、参数和返回值 | [API 参考](./reference/studio) |
-| 查看某种元素的属性（文本 / 表格 / 条码…） | [内置元素](./reference/element-text) |
+| 安装并运行第一个模板 | [快速开始](./guide/getting-started) |
+| 从零系统学习库集成 | [循序渐进教程](./tutorial/) |
+| 仅用代码完成「建模板 → 打印 → 导出」全流程 | [完整打印工作流](./workflow/) |
+| 查询工作区的方法、参数和返回值 | [API 参考](./reference/studio) |
+| 查询元素的属性（文本 / 表格 / 条形码等） | [内置元素](./reference/element-text) |
 | 注入业务数据、格式化、循环明细 | [数据绑定](./reference/data-binding) |
 | 浏览器打印对话框与静默输出配置 | [预览 / 打印 / 导出](./reference/output) |
 | 已有模板 JSON 直接输出，不挂设计器 | [createPrintRenderer](./reference/renderer) |
-| 商品标签、快递面单等现成案例 | [业务案例](./examples/product-label) |
-| 改代码看效果的沙箱环境 | [在线 Playground](./playground/index.html?mode=editor) |
+| 商品标签、快递面单等案例 | [业务案例](./examples/product-label) |
+| 在线修改并运行示例代码 | [在线 Playground](./playground/index.html?mode=editor) |
 | 排查安装、空白页、保存与数据问题 | [常见问题](./guide/troubleshooting) |
 
 ## 约定

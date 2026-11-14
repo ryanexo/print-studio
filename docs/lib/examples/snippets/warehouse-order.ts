@@ -24,7 +24,7 @@ export const warehouseOrderInput: WarehouseOrderInput = {
 export function buildWarehouseOrder(studio: DesignStudio): void {
   studio.document.rename('出库单')
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
-  const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   page.update({
     name: '出库单',
     width: 210,
@@ -33,34 +33,66 @@ export function buildWarehouseOrder(studio: DesignStudio): void {
   })
 
   page.elements.add({
-    type: 'text', x: 10, y: 22, width: 190, height: 10,
-    props: { text: '出 库 单', fontSize: 16, fontWeight: '700', textAlign: 'center' },
+    type: 'text',
+    x: 10,
+    y: 22,
+    width: 190,
+    height: 10,
+    props: {
+      text: '出 库 单',
+      fontSize: 16,
+      fontWeight: '700',
+      textAlign: 'center',
+    },
   })
   page.elements.add({
-    type: 'text', x: 10, y: 36, width: 190, height: 8,
+    type: 'text',
+    x: 10,
+    y: 36,
+    width: 190,
+    height: 8,
     props: {
       text: '单号：{{ order.number }}    日期：{{ order.date }}    操作员：{{ order.operator }}',
       fontSize: 10,
     },
   })
   page.elements.add({
-    type: 'line', x: 10, y: 46, width: 190, height: 0,
-    points: [{ x: 10, y: 46 }, { x: 200, y: 46 }],
+    type: 'line',
+    x: 10,
+    y: 46,
+    width: 190,
+    height: 0,
+    points: [
+      { x: 10, y: 46 },
+      { x: 200, y: 46 },
+    ],
     props: { color: '#333333', strokeWidth: 0.4 },
   })
 
   page.elements.add({
     type: 'table',
-    x: 10, y: 50, width: 190,
+    x: 10,
+    y: 50,
+    width: 190,
     bindings: { rows: 'items' },
     props: {
       columns: [
-        { title: '序号', bind: '$index', width: 1, align: 'center',
-          format: { type: 'number', digits: 0 } },
+        {
+          title: '序号',
+          bind: '$index',
+          width: 1,
+          align: 'center',
+          format: { type: 'number', digits: 0 },
+        },
         { title: '品名', bind: 'name', width: 4, align: 'left' },
         { title: '规格', bind: 'spec', width: 2, align: 'left' },
-        { title: '数量', bind: 'quantity', width: 1, align: 'right',
-          format: { type: 'number', digits: 0 } },
+        {
+          title: '数量',
+          bind: 'quantity',
+          width: 1,
+          align: 'right',
+          format: { type: 'number', digits: 0 },
+        },
         { title: '出库人', bind: 'operator', width: 2, align: 'left' },
       ],
       rows: [],
@@ -79,8 +111,15 @@ export function buildWarehouseOrder(studio: DesignStudio): void {
   })
 
   page.elements.add({
-    type: 'text', x: 10, y: 262, width: 190, height: 10,
-    props: { text: '主管签字：____________          客户签字：____________', fontSize: 10 },
+    type: 'text',
+    x: 10,
+    y: 262,
+    width: 190,
+    height: 10,
+    props: {
+      text: '主管签字：____________          客户签字：____________',
+      fontSize: 10,
+    },
   })
 }
 

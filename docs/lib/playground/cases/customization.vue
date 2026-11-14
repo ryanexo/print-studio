@@ -4,7 +4,9 @@ import { PrintDesigner, usePrintStudio } from 'print-studio/vue'
 
 import { alignLeftPlugin, brandBlock } from '../snippets/customization'
 
-const status = ref('选中元素后，通过「编辑」菜单或 Ctrl+Shift+L 执行业务向左对齐')
+const status = ref(
+  '选中元素后，通过「编辑」菜单或 Ctrl+Shift+L 执行业务向左对齐',
+)
 const html = ref('')
 const busy = ref(false)
 const studio = usePrintStudio({
@@ -12,7 +14,7 @@ const studio = usePrintStudio({
   elements: [brandBlock],
 })
 const plugins = [alignLeftPlugin]
-const page = studio.page.active ?? studio.page.create()
+const page = studio.page.active
 
 page.elements.add({ type: 'text', x: 20, y: 24, width: 120, height: 12 })
 page.elements.add({ type: brandBlock.type, x: 20, y: 60 })
@@ -50,9 +52,7 @@ onScopeDispose(() => studio.dispose())
       <button class="pg-button" type="button" @click="addBrandBlock">
         添加品牌色块
       </button>
-      <button class="pg-button" type="button" @click="addText">
-        添加文本
-      </button>
+      <button class="pg-button" type="button" @click="addText">添加文本</button>
       <span class="pg-toolbar__spacer" />
       <button
         class="pg-button pg-button--primary"

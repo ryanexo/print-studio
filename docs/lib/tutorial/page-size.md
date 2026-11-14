@@ -5,7 +5,7 @@
 ## 设置尺寸
 
 ```ts
-const page = studio.page.active ?? studio.page.create()
+const page = studio.page.active
 
 // A4 纵向（默认）
 page.update({ width: 210, height: 297 })

@@ -24,7 +24,7 @@ try {
   // 2. 重命名文档并配置首页（坐标与尺寸单位均为毫米 mm）
   studio.document.rename('快速开始')
   studio.document.create() // 从空白文档开始搭建
-const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   page.update({ name: '首页', width: 210, height: 297 })
 
   // 3. 添加文本元素
@@ -70,7 +70,7 @@ const page = studio.page.active ?? studio.page.create()
 const studio = createPrintStudio({ storage: false })
 try {
   studio.document.create() // 从空白文档开始搭建
-const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   page.update({ name: '元素一览', width: 210, height: 297 })
 
   // 文本：支持内嵌表达式 {{ 路径 | 格式化:参数 }}
@@ -183,7 +183,7 @@ const page = studio.page.active ?? studio.page.create()
 const studio = createPrintStudio({ storage: false })
 try {
   studio.document.create() // 从空白文档开始搭建
-const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   page.update({ name: '客户通知单', width: 210, height: 297 })
 
   // 声明数据源：供设计器字段面板展示与示例数据回填
@@ -241,7 +241,7 @@ const page = studio.page.active ?? studio.page.create()
 const studio = createPrintStudio({ storage: false })
 try {
   studio.document.create() // 从空白文档开始搭建
-const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   page.update({ name: '标签阵列', width: 210, height: 297 })
 
   // 单枚标签：底框 + 商品名 + 条码
@@ -296,7 +296,7 @@ const page = studio.page.active ?? studio.page.create()
 const studio = createPrintStudio({ storage: false })
 try {
   studio.document.create() // 从空白文档开始搭建
-const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   page.update({
     name: '出库单',
     width: 210,
@@ -376,7 +376,7 @@ const studio = createPrintStudio({ storage: false })
 try {
   studio.document.rename('订单与商品标签')
   studio.document.create() // 从空白文档开始搭建
-const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   page.update({
     name: '订单',
     width: 210,
@@ -520,7 +520,7 @@ const studio = createPrintStudio({ storage: false })
 try {
   studio.document.rename('挂载设计器')
   studio.document.create() // 从空白文档开始搭建
-const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   page.update({ name: '首页', width: 210, height: 297 })
   page.elements.add({
     type: 'text',
@@ -612,7 +612,7 @@ try {
 const studio = createPrintStudio({ storage: false })
 try {
   studio.document.create() // 从空白文档开始搭建
-const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   page.update({ name: '面单', width: 100, height: 150 })
 
   page.elements.add({

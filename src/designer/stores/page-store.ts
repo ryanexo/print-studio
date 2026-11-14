@@ -37,7 +37,7 @@ export function createPageStore(deps: {
     const pushHistory = deps.history.commit
     const toast = deps.ui.toast
 
-    const activePageId = ref('')
+    const selectedPageId = ref('')
 
     const list = computed(() => document.value.pages)
     const canRemove = computed(() => list.value.length > 1)
@@ -52,11 +52,19 @@ export function createPageStore(deps: {
     }
 
     const activePage = computed<PageNode>(() => {
-      return getPage(activePageId.value) ?? document.value.pages[0]
+      const page = getPage(selectedPageId.value) ?? list.value[0]
+      if (!page) {
+        throw new Error('Document must contain at least one page')
+      }
+
+      return page
     })
+    const activePageId = computed(() => activePage.value.id)
 
     function setActivePage(id: string): void {
-      activePageId.value = id
+      if (getPage(id)) {
+        selectedPageId.value = id
+      }
     }
 
     function addPage(
@@ -94,7 +102,7 @@ export function createPageStore(deps: {
         { ...overrides, ...layout },
       )
       document.value.pages.push(page)
-      activePageId.value = page.id
+      selectedPageId.value = page.id
       pushHistory()
       return page
     }
@@ -151,7 +159,7 @@ export function createPageStore(deps: {
         clone.id,
         createId,
       )
-      activePageId.value = clone.id
+      selectedPageId.value = clone.id
       pushHistory()
     }
 
@@ -164,6 +172,12 @@ export function createPageStore(deps: {
       if (index < 0) {
         return
       }
+
+      const wasActive = activePageId.value === pageId
+      if (wasActive) {
+        selectedPageId.value = list.value[index > 0 ? index - 1 : 1].id
+      }
+
       document.value.pages.splice(index, 1)
       prunePageExtensions(document.value)
       document.value.elementGroups = document.value.elementGroups?.filter(
@@ -173,9 +187,6 @@ export function createPageStore(deps: {
         (group) => group.pageId !== pageId,
       )
       pruneFollowBlocks(document.value)
-      if (activePageId.value === pageId) {
-        activePageId.value = document.value.pages[Math.max(0, index - 1)].id
-      }
       pushHistory()
     }
 

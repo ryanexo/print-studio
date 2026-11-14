@@ -1,6 +1,6 @@
 # 插件与扩展
 
-Lib 模式沿注册表扩展：自定义元素、解析器、命令与插件按注册机制接入，设计与输出实例分别装配。核心原则：**不硬编码元素类型分支，不绕过事件、命令、插件系统直连**。
+库集成沿注册表扩展：自定义元素、解析器、命令与插件按注册机制接入，设计与输出实例分别装配。核心原则：**不硬编码元素类型分支，不绕过事件、命令、插件系统直连**。
 
 ## 扩展点选择
 
@@ -102,4 +102,4 @@ const plugin = createSaasPlugin(client, {
 })
 ```
 
-`createSaasTemplateProvider` 供远程模板库使用；`SaasHttpError` 为 HTTP 失败异常类型。服务端部署形态（Node 输出服务）参考仓库 `server/` 示例——渲染管线是浏览器环境 API，不支持 Node SSR。
+`createSaasTemplateProvider` 供远程模板库使用；`SaasHttpError` 为 HTTP 失败异常类型。渲染管线依赖浏览器环境 API，不支持 Node SSR。

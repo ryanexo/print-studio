@@ -5,7 +5,7 @@ export async function createNoticeHtml() {
   try {
     studio.document.rename('客户通知单')
     studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
-    const page = studio.page.active ?? studio.page.create()
+    const page = studio.page.active
     page.update({ width: 210, height: 297, name: '通知单' })
     page.elements.add({
       type: 'text',

@@ -58,7 +58,7 @@ export function configureDataSources(studio: DesignStudio) {
 }
 
 export function addBoundElements(studio: DesignStudio) {
-  const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   const text = page.elements.add({
     type: 'text',
     x: 10,

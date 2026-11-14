@@ -21,7 +21,7 @@ export const shelfLabelInput: ShelfLabelInput = {
 export function buildShelfLabels(studio: DesignStudio): void {
   studio.document.rename('货架标签')
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
-  const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   page.update({ name: '货架标签', width: 100, height: 150 })
 
   page.elements.add({
@@ -71,7 +71,12 @@ export function buildShelfLabels(studio: DesignStudio): void {
     y: 48,
     width: 56,
     height: 14,
-    props: { value: '{{ code }}', format: 'CODE128', displayValue: true, fontSize: 7 },
+    props: {
+      value: '{{ code }}',
+      format: 'CODE128',
+      displayValue: true,
+      fontSize: 7,
+    },
   })
 
   const group = studio.repeatGroup.create({

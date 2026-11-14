@@ -222,7 +222,7 @@ export interface DesignStudio {
   /** 把可视化设计器挂载到容器；resolve 即界面与插件就绪。一个工作区同时只挂载一个设计器 */
   mount(options: StudioMountOptions): Promise<void>
   readonly page: {
-    readonly active: PageHandle | undefined
+    readonly active: PageHandle
     create(options?: PageOptions): PageHandle
     duplicate(reference: EntityReference): PageHandle | undefined
     get(reference: EntityReference): PageHandle | undefined

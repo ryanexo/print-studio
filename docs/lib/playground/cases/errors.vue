@@ -39,9 +39,12 @@ function createErrorWorkspace(
 async function runErrorRule() {
   const reported: string[] = []
   let userMessage = ''
-  const { studio, errors, removeRule } = createErrorWorkspace(reported, (message) => {
-    userMessage = message
-  })
+  const { studio, errors, removeRule } = createErrorWorkspace(
+    reported,
+    (message) => {
+      userMessage = message
+    },
+  )
   try {
     try {
       studio.document.loadJson('{invalid json')
@@ -65,7 +68,7 @@ async function runErrorRule() {
 async function runWarnings() {
   const studio = createPrintStudio({ storage: false })
   try {
-    const page = studio.page.active ?? studio.page.create()
+    const page = studio.page.active
     const notice = page.elements.add({
       type: 'text',
       x: 20,

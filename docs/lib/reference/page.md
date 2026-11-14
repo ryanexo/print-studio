@@ -6,7 +6,7 @@
   label="成员"
   :defaults="false"
   :rows="[
-    { name: 'page.active', type: 'PageHandle | undefined', summary: '当前活动页句柄' },
+    { name: 'page.active', type: 'PageHandle', summary: '当前活动页句柄，始终存在' },
     { name: 'page.list', type: 'PageHandle[]', summary: '全部页面句柄', description: '属性，不是函数' },
     { name: 'page.create(options?)', type: '(options?: PageOptions) => PageHandle', summary: '创建页面' },
     { name: 'page.get(ref)', type: '(ref: PageRef) => PageHandle | undefined', summary: '查询页面句柄' },
@@ -40,6 +40,15 @@ interface PageOptions {
 页面句柄除通用 `id / data / update / remove` 外，还持有 `elements` 元素集合，见 [元素操作 API](./element)。
 
 ## 示例
+
+获取可直接操作的活动页：
+
+```ts
+const page = studio.page.active
+page.elements.add({ type: 'text', props: { text: 'Hello' } })
+```
+
+文档至少保留一页；`page.active` 始终返回当前活动页句柄，读取不会创建页面。删除活动页或恢复历史时自动解析有效活动页；最后一页不能删除。
 
 ```ts
 const studio = createPrintStudio({ storage: false })

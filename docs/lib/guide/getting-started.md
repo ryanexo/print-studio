@@ -1,8 +1,8 @@
 # 快速开始
 
-从新的 Vue 3 项目开始，完成「看到设计器 → 编辑模板 → 保存与恢复 → 预览与打印」。不需要后端接口。想先在线改代码看效果，打开[在线 Playground](../playground/index.html?mode=editor)；纯代码路线直接看[循序渐进教程](../tutorial/)。
+从新的 Vue 3 项目开始，完成「打开设计器 → 编辑模板 → 保存与恢复 → 预览与打印」的全流程。无需后端服务支持。可通过[在线 Playground](../playground/index.html?mode=editor) 在线修改并运行示例代码；本地代码接入方式参见[循序渐进教程](../tutorial/)。
 
-下面的演练场运行的就是本页的完整接入效果，可直接操作：
+以下示例展示完整的接入效果：
 
 <DemoFrame example="workspace" title="快速上手演示" :height="700" />
 
@@ -22,7 +22,7 @@ pnpm install
 pnpm add print-studio
 ```
 
-包源未发布时，在本仓库 `pnpm build:lib` 后安装 `dist/lib` 本地产物，见[安装与项目集成](./installation#安装)。Vue 已作为运行时依赖自动安装。无需自行给工作区安装 Pinia 插件。
+包未发布到 npm 时，需先从源码构建，再通过本地路径安装产物，详见[安装与项目集成](./installation#安装)。Vue 已作为运行时依赖自动安装。无需为工作区单独安装 Pinia 插件。
 
 ## 编写第一个设计器页面
 

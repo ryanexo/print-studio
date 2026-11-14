@@ -33,7 +33,7 @@ const studio = createPrintStudio({ storage: false })
 ```ts
 studio.document.rename('销售订单')
 
-const page = studio.page.active ?? studio.page.create()
+const page = studio.page.active
 page.update({
   name: '订单页',
   width: 210, // mm，A4 纵向
@@ -215,7 +215,7 @@ const json = studio.export.json() // 存服务端，下次 document.loadJson 恢
 
 ## 分形态速查
 
-| 你的宿主 | 改动点 |
+| 宿主环境 | 改动点 |
 | --- | --- |
 | Vue 项目 | `createPrintStudio` → `usePrintStudio()`；视图用 `<PrintDesigner>` |
 | 已有模板 JSON | 跳过第二、三步；`createPrintRenderer()` + `toHTML(template, input)` |

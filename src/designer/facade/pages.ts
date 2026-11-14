@@ -40,22 +40,24 @@ export function createPagesFacade(
     }
   }
 
+  function create(options: PageOptions = {}) {
+    return access.run('page.create', () => {
+      const page = access.command<PageNode>(
+        'page.create',
+        options.width ?? 210,
+        options.height ?? 297,
+        options.name,
+        cloneDeep(options),
+      )
+      return requireResult(get(page))
+    })
+  }
+
   return {
     get active() {
-      return get(access.store().page.activeId)
+      return requireResult(get(access.store().page.active))
     },
-    create(options: PageOptions = {}) {
-      return access.run('page.create', () => {
-        const page = access.command<PageNode>(
-          'page.create',
-          options.width ?? 210,
-          options.height ?? 297,
-          options.name,
-          cloneDeep(options),
-        )
-        return requireResult(get(page))
-      })
-    },
+    create,
     duplicate(reference: EntityReference) {
       return access.run('page.duplicate', () => {
         if (!get(reference)) {

@@ -29,7 +29,7 @@ const studio = usePrintStudio({
 })
 const plugins = [businessPanelPlugin]
 studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
-const page = studio.page.active ?? studio.page.create()
+const page = studio.page.active
 studio.template.detach(page)
 page.update({
   height: 120,
@@ -99,8 +99,12 @@ async function renderHtml() {
   border: 1px solid #e2e5ea;
   border-radius: 10px;
   font:
-    500 13px/1.5 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', -apple-system,
-    system-ui, sans-serif;
+    500 13px/1.5 'Segoe UI',
+    'PingFang SC',
+    'Microsoft YaHei',
+    -apple-system,
+    system-ui,
+    sans-serif;
 }
 
 .advanced-demo__actions {

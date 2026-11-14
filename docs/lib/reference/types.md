@@ -1,6 +1,6 @@
 # TypeScript 类型定义
 
-本页汇总打印文档 JSON 模型的核心类型。类型从 `print-studio` 导入（标注的从 `print-studio/core` 导入）。单位约定：位置与尺寸 mm、字体 pt、旋转度，坐标原点为页面左上角。
+核心类型从 `print-studio` 导入（标注的从 `print-studio/core` 导入）。单位约定：位置与尺寸 mm、字体 pt、旋转度，坐标原点为页面左上角。
 
 ## PrintDocument
 
