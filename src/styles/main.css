@@ -38,7 +38,7 @@
   --designer-min-height: 640px;
 }
 
-/* Photoshop 深色主题：纯中性灰阶 + Adobe 蓝 */
+/* 主题色板：默认深色，主题模式由 html[theme-mode] 控制 */
 @theme {
   --z-index-panel-heading: 1;
   --z-index-panel-handle: 2;
@@ -73,6 +73,23 @@
   );
   --color-canvas: #4d4d4d;
   --color-danger: #e34850;
+  --color-shadow: rgb(0 0 0 / 50%);
+}
+
+:root[theme-mode='light'] {
+  --color-app: #f3f4f6;
+  --color-panel: #ffffff;
+  --color-panel-2: #f8f9fb;
+  --color-panel-3: #eef0f3;
+  --color-edge: #d7dbe2;
+  --color-edge-2: #bcc3ce;
+  --color-ink: #1f2937;
+  --color-ink-dim: #667085;
+  --color-accent: #1473e6;
+  --color-accent-dim: #0d5cc4;
+  --color-canvas: #d9dde5;
+  --color-danger: #d92d20;
+  --color-shadow: rgb(31 41 55 / 16%);
 }
 
 html,
@@ -136,4 +153,23 @@ input[type='color']::-webkit-color-swatch-wrapper {
 input[type='color']::-webkit-color-swatch {
   border: none;
   border-radius: 2px;
+}
+
+/* 保留旧画面，用圆形裁剪揭示新画面，取消默认交叉淡入。 */
+html.theme-transition--active::view-transition-old(root),
+html.theme-transition--active::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-transition--active::view-transition-old(root) {
+  z-index: 1;
+}
+
+html.theme-transition--active::view-transition-new(root) {
+  z-index: 2;
+}
+
+html.theme-transition--active::view-transition {
+  pointer-events: none;
 }

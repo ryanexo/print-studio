@@ -5,6 +5,8 @@
 
 import type {
   ContextMenuItem,
+  MenuItemAction,
+  MenuSegment,
   MenuSubmenu,
 } from '@/designer/commands/menu-types'
 
@@ -30,7 +32,7 @@ export function toMenuItem(
   command: CommandDefinition,
   execute: (id: string, ...args: unknown[]) => void,
   entry: CommandMenuEntry = {},
-): ContextMenuItem {
+): MenuItemAction {
   return {
     action: () => execute(command.id, ...(entry.args ?? [])),
     checked: command.checked?.(...(entry.args ?? [])),
@@ -53,7 +55,7 @@ export function toMenuItem(
 export function toMenuItems(
   command: CommandDefinition,
   execute: (id: string, ...args: unknown[]) => void,
-): ContextMenuItem[] {
+): MenuItemAction[] {
   return (command.menuItems?.() ?? [{}]).map((entry) => {
     return toMenuItem(command, execute, entry)
   })
@@ -81,11 +83,31 @@ export function buildCommandMenuItems(
   execute: (id: string, ...args: unknown[]) => void,
 ): ContextMenuItem[] {
   const items: ContextMenuItem[] = []
+  const segments = new Map<string, MenuSegment>()
   const submenus = new Map<string, MenuSubmenu>()
 
   for (const command of commands) {
     const entries = toMenuItems(command, execute)
     if (entries.length === 0) {
+      continue
+    }
+
+    if (command.segment) {
+      const { icon, id, label } = command.segment
+      let segment = segments.get(id)
+      if (!segment) {
+        if (command.dividerBefore && items.length > 0) {
+          items.push(divider())
+        }
+        segment = { icon, items: [], label, type: 'segment' }
+        segments.set(id, segment)
+        items.push(segment)
+      }
+      segment.items.push(
+        ...entries.map((entry) => {
+          return { ...entry, keepOpen: true }
+        }),
+      )
       continue
     }
 

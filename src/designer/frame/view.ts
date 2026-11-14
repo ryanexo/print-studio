@@ -1,6 +1,7 @@
 import { createApp, h } from 'vue'
 
 import type { PrintPreviewSource } from '../components/dialogs/print-preview-source'
+import type { ThemeMode } from '../stores/types'
 import type { PrintDesignerProps } from '../types'
 
 import PrintDesigner from '../print-designer.vue'
@@ -15,6 +16,7 @@ export interface DesignerFrameProps extends PrintDesignerProps {
     onError(error: unknown): void
     onReady(element: HTMLIFrameElement, warnings: string[]): void
     source: PrintPreviewSource
+    themeMode?: ThemeMode
     timeoutMs?: number
   }
 }

@@ -28,7 +28,7 @@ const studio: DesignStudio = createPrintStudio(options)
     { name: 'onSave', type: '(document: PrintDocument) => Promise<void>', summary: '保存回调', description: '配置后 document.save() 把当前文档对象交给宿主处理（如 JSON.stringify 后上传服务端）；未配置时 save() 抛错，见 [studio.document](./document)' },
     { name: 'defaultElementType', type: 'string', summary: '默认元素类型', default: &quot;'text'&quot;, description: '画布点击创建的元素类型' },
     { name: 'errors', type: 'ErrorRuntime', summary: '错误运行时', description: '不传时自动创建独立实例' },
-    { name: 'persistPreferences', type: 'boolean', summary: '是否持久化界面偏好', default: 'false', description: 'true 时持久化视图布局等偏好，preferenceStorage 缺省为 localStorage 实现' },
+    { name: 'persistPreferences', type: 'boolean', summary: '是否持久化界面偏好', default: 'false', description: 'true 时持久化主题、画布背景与面板布局偏好，preferenceStorage 缺省为 localStorage 实现' },
     { name: 'preferenceStorage', type: 'PreferenceStorage', summary: '偏好存储实现', description: '自定义偏好读写位置，形状为 { get(key): string | null; set(key, value): void }，仅在 persistPreferences 启用时生效' },
     { name: 'pluginPolicy', type: 'PluginPolicy', summary: '插件装载策略', description: '{ allowLegacy?; permissions? }：是否允许旧形态插件、宿主授予插件的最大权限集合' },
     { name: 'strictInitialDocument', type: 'boolean', summary: '严格校验初始文档', description: 'true 时初始文档含未注册元素类型直接抛 document.unsupported-elements 异常' },
@@ -162,7 +162,9 @@ try {
     height: 12,
     props: { text: '你好，Print Studio' },
   })
-  const { html, warnings } = await studio.toHTML({ customer: { name: '张女士' } })
+  const { html, warnings } = await studio.toHTML({
+    customer: { name: '张女士' },
+  })
   console.log(warnings, html.length)
 } finally {
   studio.dispose()

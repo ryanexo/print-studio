@@ -11,6 +11,7 @@ export interface MenuItemAction {
   /** 悬停提示：解释该菜单项的作用（帮助不熟悉的概念，如循环区块） */
   help?: string
   icon?: string
+  keepOpen?: boolean
   label: string
   shortcut?: string
   type: 'item'
@@ -27,7 +28,15 @@ export interface MenuSubmenu {
   type: 'submenu'
 }
 
-export type ContextMenuItem = MenuDivider | MenuItemAction | MenuSubmenu
+export interface MenuSegment {
+  icon?: string
+  items: MenuItemAction[]
+  label: string
+  type: 'segment'
+}
+
+export type ContextMenuItem =
+  MenuDivider | MenuItemAction | MenuSegment | MenuSubmenu
 
 export function divider(): MenuDivider {
   return { type: 'divider' }

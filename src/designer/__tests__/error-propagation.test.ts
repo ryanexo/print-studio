@@ -24,6 +24,43 @@ function createContext() {
 }
 
 describe('error propagation', () => {
+  it('reports theme preference failures through the shared error runtime', async () => {
+    const readFailure = new Error('Theme preference read failed')
+    const writeFailure = new Error('Theme preference write failed')
+    const report = vi.fn()
+    const ctx = createEditorContext({
+      errors: createErrorRuntime({ report }),
+      persistPreferences: true,
+      preferenceStorage: {
+        get(key) {
+          if (key === 'print-studio:theme-mode') {
+            throw readFailure
+          }
+          return null
+        },
+        set() {
+          throw writeFailure
+        },
+      },
+    })
+    contexts.push(ctx)
+
+    expect(ctx.store().ui.themeMode).toBe('dark')
+    ctx.store().ui.setThemeMode('light')
+    await flushPromises()
+
+    expect(ctx.store().ui.themeMode).toBe('light')
+    expect(report.mock.calls.map(([event]) => event.error)).toEqual([
+      readFailure,
+      writeFailure,
+    ])
+    expect(
+      report.mock.calls.every(
+        ([event]) => event.context.source === 'ui.preferences',
+      ),
+    ).toBe(true)
+  })
+
   it('retains fallback rendering for component render failures', async () => {
     const failure = new Error('Render failed')
     const report = vi.fn()

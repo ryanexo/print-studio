@@ -57,9 +57,7 @@ const plugin = definePlugin({
 
 `ElementDefinition` 完整能力：`createProps / normalizeProps / inspectorSections / toHtml / toPdf / measureSize / paginate / overflow / pointBased / inlineEditable / fileDrop / resolveBindings / getMinSize / getResources / worker` 等。核心字段说明见 [table 元素页](./element-table) 的能力清单。
 
-::: warning
-`toHtml` 返回值必须是合法 XHTML 片段（标签闭合、属性引号齐全）：PDF 解析器把该片段经 SVG foreignObject 光栅化以支持旋转元素。`toPdf` 仅在元素无旋转时调用，旋转由解析器统一处理。
-:::
+::: warning `toHtml` 返回值必须是合法 XHTML 片段（标签闭合、属性引号齐全）：PDF 解析器把该片段经 SVG foreignObject 光栅化以支持旋转元素。`toPdf` 仅在元素无旋转时调用，旋转由解析器统一处理。:::
 
 ## 自定义元素的字体资源
 
@@ -145,6 +143,8 @@ await studio.use(myPlugin) // 安装并启用；已安装时重新启用
 - 插件状态事件：`plugin:registered` / `plugin:disposed` / `plugin:state-changed`，payload 含插件名。
 
 ### PluginContext 能力
+
+命令可声明 `segment: { id, label, icon? }`：同一菜单分组内相同 `id` 的命令合并为一行分段选择器，通过 `checked` 返回选中态，点击后菜单保持展开。主题内置命令为 `view.theme.light`、`view.theme.dark`、`view.theme.system`，可按相同 ID 覆盖。
 
 <ApiTable
   label="成员"
@@ -284,7 +284,7 @@ interface TemplateLibraryEntry {
 ```ts
 import { createSaasClient, createSaasPlugin } from '@printstack/print-studio'
 
-const client = createSaasClient({ /* SaasClientOptions */ })
+const client = createSaasClient({/* SaasClientOptions */})
 const plugin = createSaasPlugin(client, {
   workspace: true, // 实例文档持久化（自动保存 + 下载 JSON 命令）
   templates: true, // 接入 SaaS 模板库（布尔开关）

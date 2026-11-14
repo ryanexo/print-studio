@@ -122,6 +122,11 @@ watch(
   --psl-muted: #686868;
 }
 
+/* suffix 黄色（#ffe44d）仅适合深色背景；浅色主题下白底不可读，改用品牌深蓝 */
+:global(html[theme-mode='light']) .print-s-logo {
+  --psl-accent-suffix: var(--color-accent-dim, #0d5cc4);
+}
+
 .print-s-logo__mark-fill {
   fill: var(--psl-accent);
 }

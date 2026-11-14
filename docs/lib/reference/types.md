@@ -134,8 +134,12 @@ type LayoutTarget =
 
 ```ts
 // DesignStudio（主名；另有别名 PrintStudio）——实例类型；成员见各参考页
-interface DesignStudio { /* document/page/elements/edit/... */ }
-interface PrintStudioOptions { /* 创建选项，见 createPrintStudio() */ }
+interface DesignStudio {
+  /* document/page/elements/edit/... */
+}
+interface PrintStudioOptions {
+  /* 创建选项，见 createPrintStudio() */
+}
 interface StudioMountOptions extends DesignerOptions {
   el: HTMLElement | string
   onDirtyChange?: (dirty: boolean) => void
@@ -154,8 +158,16 @@ interface TemplatePageHandle {
 }
 
 // 输出结果
-interface HtmlResult { html: string; warnings: string[]; execution: RenderExecution }
-interface PdfResult { blob: Blob; warnings: string[]; execution: RenderExecution }
+interface HtmlResult {
+  html: string
+  warnings: string[]
+  execution: RenderExecution
+}
+interface PdfResult {
+  blob: Blob
+  warnings: string[]
+  execution: RenderExecution
+}
 interface PreviewHandle {
   element: HTMLIFrameElement
   warnings: string[]
@@ -185,12 +197,16 @@ interface PreferenceStorage {
 }
 ```
 
-自动草稿与界面偏好的存储契约：`storage: false` 关闭自动草稿，`preferenceStorage` 仅在 `persistPreferences: true` 时使用（缺省为 localStorage 实现）。
+自动草稿与界面偏好的存储契约：`storage: false` 关闭自动草稿，`preferenceStorage` 仅在 `persistPreferences: true` 时使用（缺省为 localStorage 实现），用于保存主题、画布背景与面板布局偏好。
 
 ## 反序列化
 
 ```ts
-import { deserializeDocument, DOCUMENT_VERSION, elementRegistry } from '@printstack/print-studio/core'
+import {
+  deserializeDocument,
+  DOCUMENT_VERSION,
+  elementRegistry,
+} from '@printstack/print-studio/core'
 
 const { document, skippedTypes } = deserializeDocument(raw, elementRegistry)
 ```

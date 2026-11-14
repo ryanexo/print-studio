@@ -110,6 +110,7 @@ export function mountPrintPreview(
               resolve()
             },
             source: previewSource,
+            themeMode: store.ui.themeMode,
             timeoutMs: options.timeoutMs,
           },
         })

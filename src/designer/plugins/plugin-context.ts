@@ -388,6 +388,7 @@ export function createPluginContext(
         const release = scope.track(host.preferences.register(storage))
         host.store().view.restorePreferences()
         host.store().panel.restorePreferences()
+        host.store().ui.restorePreferences()
         return release
       },
     },

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { onScopeDispose, ref, watch } from 'vue'
 
+import { getErrorRuntime } from '@/designer/plugins/error-handling'
 import { createTutorialDocument } from '@/designer/tutorials/builtins'
 import { trans } from '@/locales/runtime'
 
@@ -40,12 +41,19 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       parsers: options.parsers,
     })
     const ui = createUiStore({
+      capturePreferenceError(error) {
+        void (options.errors ?? getErrorRuntime()).capture(error, {
+          source: 'ui.preferences',
+        })
+      },
       getElementId() {
         return selection.primary?.id
       },
       getElementIds() {
         return [...selection.ids]
       },
+      persistPreferences: options.persistPreferences,
+      preferenceStorage: options.preferenceStorage,
     })
     const panel = createPanelStore(
       options.persistPreferences,

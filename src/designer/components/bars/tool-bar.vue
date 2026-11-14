@@ -62,14 +62,16 @@ const tools = computed(() => {
 }
 
 .tool-bar__tool:hover {
-  color: #fff;
+  background: var(--color-edge);
+  color: var(--color-ink);
 }
 
-.tool-bar__tool--active {
-  border-color: var(--color-app);
-  background: var(--color-panel-3);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
-  color: #fff;
+/* 激活态与 icon-button 的 primary 惯例一致：accent 底 + anti 白字，两主题均可读 */
+.tool-bar__tool--active,
+.tool-bar__tool--active:hover {
+  border-color: transparent;
+  background: var(--color-accent);
+  color: var(--td-text-color-anti);
 }
 
 .tool-bar__tool:focus-visible {

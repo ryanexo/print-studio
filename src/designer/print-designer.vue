@@ -229,7 +229,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="print-studio" theme-mode="dark" tabindex="-1">
+  <div ref="root" class="print-studio" tabindex="-1">
     <designer-shell v-if="isInitialized" v-bind="props.ui" />
   </div>
 </template>

@@ -561,6 +561,30 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
 
+    ...(['light', 'dark', 'system'] as const).map((mode, index) => {
+      return {
+        checked: () => store().ui.themeMode === mode,
+        dividerBefore: index === 0,
+        group: 'view' as const,
+        icon: 'palette',
+        id: `view.theme.${mode}`,
+        order: 40 + index,
+        run: (ctx_: EditorContext) => {
+          ctx_.store().ui.setThemeMode(mode)
+        },
+        segment: {
+          icon: 'palette',
+          id: 'view.theme',
+          get label() {
+            return trans('designer.theme.groupLabel')
+          },
+        },
+        get title() {
+          return trans(`designer.theme.${mode}`)
+        },
+      }
+    }),
+
     /* ---------------- 画布背景（页面外虚无区域，PS pasteboard 同款；无 group = 只进右键菜单不进顶栏） ---------------- */
     ...CANVAS_BACKGROUND_PRESETS.map((preset) => {
       return {

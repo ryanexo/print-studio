@@ -1,12 +1,12 @@
 /* ============================================================
  * TDesign token 覆盖层 —— 以设计器现有风格为唯一基准
- * （12px 密集深色 Photoshop 风，画布见 main.css 的 @theme 色板）
+ * （12px 紧凑布局，浅色与深色色板见 main.css）
  *
  * 规则：
  * 1. 只通过 --td-* design token 调整 TDesign，不写组件级 CSS hack；
  *    色彩一律从现有 --color-* 变量派生（color-mix），主题改动自动联动。
  * 2. 必须在 tdesign-vue-next/es/style/index.css 之后引入（同优先级靠顺序取胜），
- *    并配合 <html theme-mode="dark"> 作为未逐项钉死 token 的深色基线。
+ *    并配合 html[theme-mode] 切换未覆盖 token 的官方主题基线。
  * 3. 选择器 :root + [theme-mode] 双保险：无论基线是亮是暗，本层恒生效。
  *
  * 基准换算（现有 → token）：
@@ -193,7 +193,7 @@
     var(--color-danger) 24%,
     transparent
   );
-  /* warning / success 不逐项钉死，走 theme-mode="dark" 的官方深色色阶基线 */
+  /* warning / success 使用当前 theme-mode 的官方色阶基线 */
 
   /* ---------- 阴影（深色，弱化扩散） ---------- */
   --td-shadow-1: 0 1px 6px rgba(0, 0, 0, 0.3), 0 2px 12px rgba(0, 0, 0, 0.25);
@@ -216,4 +216,17 @@
 
   /* ---------- 遮罩 ---------- */
   --td-mask-active: rgba(0, 0, 0, 0.4);
+}
+
+:root[theme-mode='light'] {
+  --td-shadow-1: 0 1px 6px rgb(31 41 55 / 8%), 0 2px 12px rgb(31 41 55 / 6%);
+  --td-shadow-2: 0 2px 8px rgb(31 41 55 / 10%), 0 6px 20px rgb(31 41 55 / 8%);
+  --td-shadow-3: 0 8px 32px rgb(31 41 55 / 16%);
+  --td-table-shadow-color: rgb(31 41 55 / 12%);
+  /* 上方 :root 层的 hover 公式为暗色调性（向白色掺入提亮）；
+     浅色下 hover 须压暗才可感知，改用灰阶直接映射 */
+  --td-bg-color-container-hover: var(--color-panel-3);
+  --td-bg-color-component-hover: var(--color-edge);
+  --td-bg-color-secondarycomponent-active: var(--color-edge-2);
+  --td-scrollbar-hover-color: var(--color-ink-dim);
 }

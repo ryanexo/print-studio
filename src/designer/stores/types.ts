@@ -6,6 +6,8 @@ import type {
   PrintDocument,
 } from '@/core/types'
 
+export type ThemeMode = 'dark' | 'light' | 'system'
+
 export interface UiRestoreState {
   binding?: { field: string; nodeId: string; path: string }
   column?: number
