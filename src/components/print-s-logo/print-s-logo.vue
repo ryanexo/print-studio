@@ -2,6 +2,8 @@
 import { useIntervalFn, usePreferredReducedMotion } from '@vueuse/core'
 import { ref, watch } from 'vue'
 
+import { trans } from '@/locales/runtime'
+
 interface Props {
   holdMs?: number
   transitionMs?: number
@@ -47,7 +49,7 @@ watch(
     :class="`print-s-logo--${props.variant}`"
     viewBox="0 0 332 48"
     role="img"
-    aria-label="Print S — Print Studio, Print Scape, Print Style"
+    :aria-label="trans('app.app.logoAccessibleLabel')"
     preserveAspectRatio="xMinYMid meet"
   >
     <g class="print-s-logo__mark" aria-hidden="true">
@@ -67,7 +69,7 @@ watch(
       <path class="print-s-logo__mark-notch" d="M7 7V17M7 7H17" />
       <circle class="print-s-logo__mark-dot" cx="37" cy="10" r="2.5" />
     </g>
-    <g class="print-s-logo__wordmark">
+    <g class="print-s-logo__wordmark" aria-hidden="true">
       <text class="print-s-logo__word" x="64" y="32">PRINT</text>
       <text class="print-s-logo__pivot" x="180" y="32">S</text>
       <path class="print-s-logo__rule" d="M64 39H322" />
