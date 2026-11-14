@@ -36,7 +36,7 @@ studio.dataSource.upsert({
 })
 ```
 
-字段类型：`string / number / boolean / date / object / array`；`children` 描述对象字段或数组项字段。schema 也可由 `inferSchemaFromValue(sampleData)` 自动推断。
+字段类型：`string / number / boolean / date / object / array`；`children` 描述对象字段或数组项字段。未手写 schema 时，设计器的数据源对话框可从 `sampleData` 自动推断字段结构。
 
 ## 两种绑定形态
 
@@ -71,7 +71,7 @@ studio.dataSource.upsert({
 
 :::
 
-内置格式化器注册在 `bindingFormatterRegistry`，可经插件扩展。
+以上格式化器为内置实现，集中注册在 `bindingFormatterRegistry`。
 
 ## 示例数据与真实数据
 

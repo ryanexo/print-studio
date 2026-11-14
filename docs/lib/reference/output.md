@@ -1,6 +1,6 @@
 # 预览 / 打印 / 导出
 
-DesignStudio 的四个输出入口共用同一条渲染管线：解析绑定 → 展开循环 → 物化页面模板 → 生成 HTML / PDF。所有输出都以「输入数据快照」渲染，不修改模板。
+DesignStudio 的输出入口共用同一条渲染流程：解析绑定 → 展开循环 → 应用页面模板 → 生成 HTML / PDF。所有输出都以「输入数据快照」渲染，不修改模板。输出形态仅 HTML / PDF / JSON 三类，无图片导出。
 
 ## 输出 API 一览
 
@@ -11,10 +11,10 @@ DesignStudio 的四个输出入口共用同一条渲染管线：解析绑定 →
 | `studio.toHTML(input?, options?, execution?)` | `Promise<HtmlResult>` | 生成独立 HTML 字符串 |
 | `studio.toPDF(input?, options?, execution?)` | `Promise<PdfResult>` | 生成 PDF Blob |
 | `studio.export.json()` | `string` | 模板 JSON |
-| `studio.export.html(input?)` | `Promise<HtmlResult>` | 生成并**下载** .html 文件 |
-| `studio.export.pdf(input?)` | `Promise<PdfResult>` | 生成并**下载** .pdf 文件 |
+| `studio.export.html(input?)` | `Promise<HtmlResult>` | 生成 HTML（与 `toHTML` 同一实现） |
+| `studio.export.pdf(input?)` | `Promise<PdfResult>` | 生成 PDF（与 `toPDF` 同一实现） |
 
-`input` 为 `Record<string, unknown>`，省略时取数据源示例数据。
+`input` 为 `Record<string, unknown>`，省略时取数据源示例数据。`export.html / export.pdf` 与 `toHTML / toPDF` 都只生成并返回结果，**不触发下载**；下载由宿主处理，见下文示例。
 
 ## preview()
 
@@ -46,7 +46,7 @@ console.log(embedded.element, embedded.warnings)
 const { warnings } = await studio.print(input, { timeoutMs: 30000 })
 ```
 
-内部经隐藏 iframe 调用浏览器打印（`afterprint` 后自动清理，60s 兜底）。**返回成功只代表打印任务已提交**，不代表用户确认或设备出纸；打印对话框与出纸由浏览器和用户控制。
+每次调用独立创建隐藏 iframe 并调起浏览器打印对话框，返回时对话框已调起；不做排队或合并。清理由 iframe 内 `afterprint` 事件触发，60 秒兜底。**返回成功只代表打印任务已提交**，不代表用户确认或设备出纸；打印对话框与出纸由浏览器和用户控制。
 
 ## toHTML() / toPDF()
 
@@ -74,15 +74,41 @@ interface RenderExecution {
 
 `execution` 用于诊断耗时与执行路径；业务逻辑以输出内容和 `warnings` 为准。
 
-## 五种「预览」形态辨析
+### 宿主下载 PDF
 
-| 形态 | 调用 | 说明 |
-| --- | --- | --- |
-| 模板编辑视图 | `studio.mount({ el })` | 设计器画布，编辑态（示例数据或空白） |
-| 带数据画布预览 | `settings.previewWithData` | 画布按 `sampleData` 渲染 |
-| 带数据输出预览 | `studio.preview(input)` | 渲染真实数据的成品视图（iframe 隔离） |
-| 打印预览 | `studio.print(input)` | 浏览器打印对话框内的预览 |
-| 静态结果 | `studio.toHTML(input)` | 自行嵌入页面/弹窗展示 |
+```ts
+const { blob } = await studio.toPDF(input)
+const url = URL.createObjectURL(blob)
+const a = window.document.createElement('a')
+a.href = url
+a.download = '订单.pdf'
+a.click()
+URL.revokeObjectURL(url)
+```
+
+### 嵌入 HTML 输出
+
+`toHTML` 返回完整 HTML 文档（含 `html / body` 样式与 `@media screen` 背景），须写入 iframe 的 `srcdoc`，不能直接塞入宿主页面的 `innerHTML`：
+
+```ts
+const { html } = await studio.toHTML(input)
+const iframe = window.document.createElement('iframe')
+iframe.srcdoc = html
+container.appendChild(iframe)
+```
+
+## 输出形态辨析
+
+「预览 / 打印 / 导出」三类动作的区别：
+
+| 形态 | 调用 | 分类 | 说明 |
+| --- | --- | --- | --- |
+| 模板编辑视图 | `studio.mount({ el })` | 编辑 | 设计器画布，编辑态（示例数据或空白） |
+| 数据预览 | `settings.previewWithData` | 预览 | 画布按数据源 `sampleData` 解析绑定 |
+| 打印预览 | `studio.preview(input)` | 预览 | 查看注入打印数据后的输出效果与绑定告警（iframe 隔离） |
+| 浏览器打印 | `studio.print(input)` | 打印 | 调起浏览器打印对话框，不是预览 |
+| 自定义展示 | `studio.toHTML(input)` | 导出 | 生成 HTML，自行嵌入页面或弹窗展示 |
+| PDF 导出 | `studio.toPDF(input)` | 导出 | 生成 PDF Blob，由宿主下载或上传 |
 
 ## 字体与资源
 
@@ -97,4 +123,4 @@ for (const customer of customers) {
 }
 ```
 
-批量渲染共用同一实例即可；PDF 导出过程中设计器内会显示可暂停 / 取消 / 恢复的进度对话框（`pauseExport / resumeExport / cancelExport`）。
+批量渲染共用同一实例即可；PDF 导出过程中设计器内会显示可暂停 / 取消 / 恢复的进度对话框。

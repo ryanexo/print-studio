@@ -1,6 +1,6 @@
 # 快递面单
 
-热敏面单场景：100×150mm 竖版，收件区、内件摘要、运单条码与二维码。是「每条数据一页」批量打印的基础模板。
+热敏面单场景：100×150mm 竖版，收件区、内件摘要、运单条形码与二维码。是「每条数据一页」批量打印的基础模板。
 
 ## 完整代码
 
@@ -27,5 +27,5 @@
 ## 要点
 
 - 面单模板由 `createShippingLabelDocument()` 独立构建并返回 JSON——可存服务端，输出时 `initialDocument` 或 `document.loadJson` 装载。
-- 批量打印见 [PDF 批量导出](./batch-pdf)：循环 `studio.print({ customer })` 或 `toPDF`。
+- 批量导出见 [PDF 批量导出](./batch-pdf)：同一模板循环 `toPDF()` 逐份生成。
 - 地址行 `autoHeight: true` 长地址自动换行撑高。

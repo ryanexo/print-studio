@@ -1,8 +1,22 @@
 # 10. 导出 PDF 与 HTML
 
-`toPDF()` 返回 PDF Blob，`toHTML()` 返回独立 HTML 字符串；`export.pdf()` / `export.html()` 额外触发下载。
+前置：第 2 课创建的 `DesignStudio` 实例。
+
+`toPDF()` 返回 PDF Blob，`toHTML()` 返回自包含 HTML 字符串；`export.pdf(input)` / `export.html(input)` 与它们是同一函数，同样**只生成并返回结果，不触发下载**——保存到本地由宿主完成。
 
 <PlaygroundEmbed example="renderer" title="第 10 课：纯输出与 PDF 下载" :height="720" />
+
+嵌入案例使用纯输出入口 `createPrintRenderer()` 渲染同一模板，其成员见 [createPrintRenderer()](../reference/renderer)。
+
+本课示例统一使用如下输入：
+
+```ts
+// input：本次打印数据（结构见第 6 课）
+const input = {
+  customer: { name: '张女士' },
+  items: [{ name: '复印纸', quantity: 2, amount: 128 }],
+}
+```
 
 ## PDF
 
@@ -11,47 +25,82 @@ const { blob, warnings, execution } = await studio.toPDF(input, {
   rasterPxPerMm: 300 / 25.4, // 旋转元素光栅化密度，默认 300dpi
 })
 console.log(execution.backend, execution.durationMs)
-
-// 下载
-const url = URL.createObjectURL(blob)
-const link = document.createElement('a')
-link.href = url
-link.download = 'order.pdf'
-link.click()
-URL.revokeObjectURL(url)
-
-// 或直接 export.pdf（渲染 + 下载一步）
-await studio.export.pdf(input)
+console.log(warnings)
 ```
 
-PDF 管线要点：
+PDF 输出要点：
 
-- jsPDF 按 `unit: 'mm'` 精确排版，非旋转元素矢量输出；
-- **旋转元素统一光栅化**（SVG foreignObject → Canvas → addImage），密度由 `rasterPxPerMm` 控制；
-- jspdf 按需懒加载（独立 chunk），首屏不含 PDF 能力；
-- 字体自动收集嵌入；自定义字体经 `rendering.fonts` 配置。
+- 页面尺寸与 mm 坐标精确对应；
+- 非旋转元素矢量输出，**旋转元素以位图嵌入**，密度由 `rasterPxPerMm` 控制；
+- 字体自动收集嵌入；自定义字体经 `rendering.fonts` 配置（见下文「字体准备」）。
 
 ## HTML
 
 ```ts
 const { html, warnings } = await studio.toHTML(input, { title: '销售订单' })
 // html 是自包含文档：<style> + @page 规则 + .print-page 分节
-await studio.export.html(input) // 渲染 + 下载 .html
+console.log(warnings)
+```
+
+## 保存到本地（宿主职责）
+
+```ts
+function downloadPdf(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
+function downloadHtml(html: string, filename: string): void {
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
+const pdf = await studio.toPDF(input)
+downloadPdf(pdf.blob, 'order.pdf')
+
+const htmlResult = await studio.toHTML(input)
+downloadHtml(htmlResult.html, 'order.html')
 ```
 
 ## 选项与取消
 
+<ApiTable
+  label="HTML 选项（HtmlParseOptions）"
+  :defaults="true"
+  :rows="[
+    { name: 'title', type: 'string', summary: '输出 title', description: '生成的 <title>，默认文档名' },
+    { name: 'fontCss', type: 'string', summary: '补充字体 CSS' },
+    { name: 'signal', type: 'AbortSignal', summary: '取消' },
+  ]"
+/>
+
+<ApiTable
+  label="PDF 选项（PdfParseOptions）"
+  :defaults="true"
+  :rows="[
+    { name: 'rasterPxPerMm', type: 'number', summary: '光栅化密度', default: '300 / 25.4', description: '旋转元素位图密度（每毫米像素）' },
+    { name: 'fontCss', type: 'string', summary: '补充字体 CSS' },
+    { name: 'signal', type: 'AbortSignal', summary: '取消' },
+  ]"
+/>
+
+两个方法的第三参数为执行配置（`RenderExecutionOptions`）：`signal?` 与 `timeoutMs?`（默认 60000，必须为有限正数；同步计算阶段无法被立即中断）。
+
 ```ts
-// HtmlParseOptions: { title?, fontCss?, signal? }
-// PdfParseOptions: { rasterPxPerMm?, fontCss?, signal? }
-// execution: { signal?, timeoutMs? } —— 第三参数
 const { blob } = await studio.toPDF(input, undefined, {
   timeoutMs: 30000,
   // signal: controller.signal,
 })
 ```
-
-`timeoutMs` 默认 60000，必须为有限正数；覆盖字体准备与渲染。同步计算阶段无法被立即中断。
 
 ## 执行诊断
 

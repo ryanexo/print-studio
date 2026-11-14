@@ -6,16 +6,16 @@
   label="成员"
   :defaults="false"
   :rows="[
-    { name: 'elements.add(options?)', type: '(options?: ElementOptions) => ElementHandle', summary: '添加元素', description: 'type 缺省为 defaultElementType；props 按元素定义补全默认值' },
-    { name: 'elements.list', type: 'ElementHandle[]', summary: '本容器元素句柄', description: '按叠放顺序排列，索引 0 在最底层' },
-    { name: 'elements.get(ref)', type: '(ref) => ElementHandle | undefined', summary: '查询元素句柄' },
-    { name: 'elements.update(ref, patch, options?)', type: '(ref, patch: ElementPatch, options?) => void', summary: '更新元素字段', description: 'options 传 transient: true 标记连续操作中间态' },
-    { name: 'elements.updateProps(ref, patch, options?)', type: '(ref, patch: Partial<props>, options?) => void', summary: '更新元素 props', description: '部分属性键；数组属性整体提交新数组' },
-    { name: 'elements.rename(ref, name)', type: '(ref, name: string) => void', summary: '更新元素名称' },
-    { name: 'elements.toggleFlag(ref, flag)', type: &quot;(ref, flag: 'locked' | 'visible') => void&quot;, summary: '切换锁定或显隐' },
-    { name: 'elements.move(ref, displayIndex)', type: '(ref, displayIndex: number) => void', summary: '移动到图层显示索引' },
-    { name: 'elements.duplicate(ref)', type: '(ref) => (ElementHandle | undefined)[]', summary: '创建副本' },
-    { name: 'elements.remove(ref)', type: '(ref) => void', summary: '删除元素' },
+    { name: 'elements.add(options?)', type: '(options?: ElementOptions) => EntityHandle<ElementNode, ElementPatch>', summary: '添加元素', description: 'type 缺省为 defaultElementType；props 按元素定义补全默认值' },
+    { name: 'elements.list', type: 'EntityHandle<ElementNode, ElementPatch>[]', summary: '本容器元素句柄', description: '属性，不是函数；按叠放顺序排列，索引 0 在最底层' },
+    { name: 'elements.get(ref)', type: '(ref: EntityReference) => EntityHandle<ElementNode, ElementPatch> | undefined', summary: '查询元素句柄' },
+    { name: 'elements.update(ref, patch, options?)', type: '(ref: EntityReference, patch: ElementPatch, options?: MutationOptions) => void', summary: '更新元素字段', description: 'options 传 transient: true 标记连续操作中间态（不入历史）' },
+    { name: 'elements.updateProps(ref, patch, options?)', type: '(ref: EntityReference, patch: Record<string, unknown>, options?: MutationOptions) => void', summary: '更新元素 props', description: '部分属性键；数组属性整体提交新数组' },
+    { name: 'elements.rename(ref, name)', type: '(ref: EntityReference, name: string) => void', summary: '更新元素名称' },
+    { name: 'elements.toggleFlag(ref, flag)', type: &quot;(ref: EntityReference, flag: 'locked' | 'visible') => void&quot;, summary: '切换锁定或显隐' },
+    { name: 'elements.move(ref, displayIndex)', type: '(ref: EntityReference, displayIndex: number) => void', summary: '移动到图层显示索引' },
+    { name: 'elements.duplicate(ref)', type: '(ref: EntityReference) => (EntityHandle<ElementNode, ElementPatch> | undefined)[]', summary: '创建副本' },
+    { name: 'elements.remove(ref)', type: '(ref: EntityReference) => void', summary: '删除元素' },
     { name: 'elements.clear()', type: '() => void', summary: '清空当前容器元素' },
   ]"
 />
@@ -35,26 +35,26 @@ interface ElementOptions {
   opacity?: number // 0–1
   locked?: boolean
   visible?: boolean
-  points?: Point[] // 点驱动元素（line / pen-path）的几何真身
+  points?: Point[] // 点驱动元素（如线条）的页面坐标顶点
   props?: Record<string, unknown> // 类型专属属性
   bindings?: Record<string, string> // 结构化绑定，如 { rows: 'items' }
 }
 ```
 
-`ElementPatch` 不包含 `id / type`。坐标为 mm、角度为度、不透明度 0–1。
+`ElementOptions` 为 `ElementNode` 的部分字段（`Partial<ElementNode>`）；`ElementPatch` 不包含 `id / type`。坐标为 mm、角度为度、不透明度 0–1。
 
-## 纯函数创建（不经工作区）
+## 纯函数创建
 
-`print-studio/core` 提供框架无关的文档模型函数，适合在 Worker 或服务端构造文档：
+不经实例构造文档（Worker、服务端组装等场景）时，`print-studio/core` 提供框架无关的文档模型函数：
 
 ```ts
 import { createElement, createPage, createTemplate } from 'print-studio/core'
 
 const node = createElement('barcode', { x: 5, y: 5, props: { value: '6901234' } })
-// node.id 自动生成（el-<uuidv7>），props 经 createProps + normalizeProps 补全
+// node.id 自动生成，props 按元素定义补全默认值
 ```
 
-注意：`core` 入口不自带内置元素定义，`elementRegistry` 需主入口模块加载后才包含 8 种内置元素。工作区路径（`studio.page...elements.add`）无需关心这一细节。
+注意：`core` 入口不自带内置元素定义，`elementRegistry` 需主入口模块加载后才包含 8 种内置元素。经实例操作元素（`studio.page.active.elements.add` 等）无需关心这一细节。
 
 ## 自定义元素
 

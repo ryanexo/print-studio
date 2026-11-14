@@ -1,12 +1,12 @@
 # 常见问题
 
-## 应该使用 create 还是 use？
+## 创建实例应该用 create 还是 use？
 
-Vue 页面内的工作区优先使用 `usePrintStudio`；业务模块需要管理存活时间时用 `createPrintStudio`。二者返回相同业务 API，但上下文选择和清理不同，见[入口对比](./introduction)。已有模板只需输出时用 `createPrintRenderer`。
+Vue 页面内优先使用 `usePrintStudio()`，实例随 Vue 作用域自动清理；业务模块需要自行管理存活期时用 `createPrintStudio()`。二者返回同一套实例 API，差异在创建方式与生命周期归属，见[简介 · 创建方式](./introduction#创建方式)。已有模板只需输出时用 `createPrintRenderer`。
 
 ## 安装时找不到 print-studio 包
 
-确认包源已发布该包；未发布时从源码构建，并在宿主项目通过本地路径安装产物，见[安装说明](./getting-started#安装库)。
+确认包源已发布该包（`pnpm view print-studio version` 可查），安装步骤见[安装与项目集成](./installation)。
 
 ## 设计器空白或高度为零
 
@@ -14,15 +14,15 @@ Vue 页面内的工作区优先使用 `usePrintStudio`；业务模块需要管�
 
 ## 命令式挂载提示 already mounted 或 ready 被拒绝
 
-同一个容器或工作区同时只能挂载一个设计器，先调用 `studio.unmount()` 或旧句柄的 `unmount()` 再重新挂载。`mount()` / `ready` 在启动失败时拒绝，初始化完成前卸载会产生 `AbortError`；宿主应处理拒绝并清理。外部 `studio` 在卸载后可以复用，自行创建的内部工作区随卸载销毁，见 [studio.mount() 与 mountPrintDesigner()](../reference/vue-designer)。
+同一个容器或实例同时只能挂载一个设计器，先调用 `studio.unmount()` 或旧句柄的 `unmount()` 再重新挂载。`mount()` / `ready` 在启动失败时拒绝，初始化完成前卸载会产生 `AbortError`；宿主应处理拒绝并清理。外部 `studio` 在卸载后可以复用，入口自建的内部实例随卸载销毁，见 [studio.mount() 与 mountPrintDesigner()](../reference/vue-designer#mountprintdesigner-低阶入口)。
 
 ## 按钮修改了文档，但画布没变化
 
-确认按钮和 `<PrintDesigner :studio="studio" />` 使用同一实例。兄弟组件分别调用 `usePrintStudio()` 通常会创建各自的工作区。不要修改 `element.data.props` 或 `document.data` 快照来编辑状态，应使用 facade 方法。
+确认按钮和 `<PrintDesigner :studio="studio" />` 使用同一实例。兄弟组件分别调用 `usePrintStudio()` 通常会创建各自的实例。不要修改 `element.data.props` 或 `document.data` 快照来编辑状态，应使用实例方法。
 
 ## usePrintStudio 的 onSave 或 initialDocument 没生效
 
-检查是否复用了显式或祖先注入的上下文。复用时不重新应用创建选项，配置应放在上下文创建处。替换文档使用 `studio.document.load/loadJson`，见[选项规则](../reference/vue-designer#上下文选择与选项)。
+检查是否复用了显式或祖先注入的上下文。复用时不重新应用创建选项，配置应放在上下文创建处。替换文档使用 `studio.document.load/loadJson`，见 [usePrintStudio()](../reference/vue-designer#useprintstudio)。
 
 ## 保存失败，或者刷新后内容丢失
 
@@ -36,7 +36,7 @@ Vue 页面内的工作区优先使用 `usePrintStudio`；业务模块需要管�
 
 ## PDF、字体、图片或分页与预期不同
 
-输出需要浏览器 DOM / Canvas 和可读取的字体、图片。输出 API 会在布局前等待字体，预览和打印还会等待 iframe 的字体、图片就绪。检查元素的字族、字重与 `rendering.fonts` 或 `@font-face` 是否匹配，字体文件和远程图片是否允许跨域读取、是否满足 CSP。跨域样式表无法读取时，改用 `rendering.fonts` 显式提供字体 URL，见[字体与资源准备](../reference/output#字体与资源准备)。
+输出需要浏览器 DOM / Canvas 和可读取的字体、图片。输出 API 会在布局前等待字体，预览和打印还会等待 iframe 的字体、图片就绪。检查元素的字族、字重与 `rendering.fonts` 或 `@font-face` 是否匹配，字体文件和远程图片是否允许跨域读取、是否满足 CSP。跨域样式表无法读取时，改用 `rendering.fonts` 显式提供字体 URL，见[字体与资源](../reference/output#字体与资源)。
 
 字体失败会以 `render.font-load-failed` 拒绝输出；资源任务超时为 `render.resource-timeout`，通过输出的 `execution.timeoutMs` 或预览、打印的 `options.timeoutMs` 调整，默认 60000ms。仅增大 `workerTimeoutMs` 不会改变整体资源任务超时。PDF 与浏览器打印走不同输出路径，需要分别验证；打印对话框的纸张、缩放、边距和背景选项也影响结果。
 
@@ -44,8 +44,8 @@ Vue 页面内的工作区优先使用 `usePrintStudio`；业务模块需要管�
 
 ## 输出成功是否代表已经打印？
 
-`print()` 返回表示调用流程完成，无法确认用户是否取消或设备是否出纸。不要仅据此更新“已打印”业务状态，也不要在刚返回时立即销毁工作区，见[预览与打印](../reference/output#结果语义)。
+`print()` 返回表示调用流程完成（打印对话框已调起），无法确认用户是否取消或设备是否出纸。不要仅据此更新「已打印」业务状态，见 [print()](../reference/output#print)。
 
 ## 返回了 disposed 错误
 
-实例或借用上下文已被销毁。`usePrintStudio()` 在 Vue 作用域内获取的 facade 随作用域释放，不要继续在模块中持有并使用。跨路由保留工作区用业务模块创建的 `createPrintStudio()`，由持有方最终清理；加载另一份文档后重新查询句柄。
+实例或借用上下文已被销毁。`usePrintStudio()` 返回的实例随 Vue 作用域销毁释放，不要继续在模块中持有并使用。跨路由保留实例用业务模块创建的 `createPrintStudio()`，由持有方最终清理；加载另一份文档后重新查询句柄。

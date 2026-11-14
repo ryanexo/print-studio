@@ -4,7 +4,7 @@
   <rect width="1000" height="580" rx="14" fill="#f1f5f9"/>
   <g font-family="system-ui, sans-serif" font-size="18" text-anchor="middle" fill="#12314b">
     <rect x="12" y="12" width="976" height="44" rx="6" fill="#bfdbfe"/>
-    <text x="500" y="41">① 菜单栏：文件、编辑、页面、布局、数据、视图、导出</text>
+    <text x="500" y="41">① 菜单栏：文件、编辑、页面、排版、数据、视图、导出、帮助</text>
     <rect x="12" y="64" width="976" height="40" rx="6" fill="#dbeafe"/>
     <text x="500" y="91">② 工具选项栏：当前工具与编辑选项</text>
     <rect x="12" y="112" width="80" height="410" rx="6" fill="#bfdbfe"/>

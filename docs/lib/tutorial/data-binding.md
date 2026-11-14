@@ -1,5 +1,7 @@
 # 6. 动态数据绑定
 
+前置：第 2 课创建的 `DesignStudio` 实例与页面句柄 `page`。
+
 模板写占位表达式，打印时注入 `input` 求值。数据**不写回模板**。
 
 <PlaygroundEmbed example="data-binding" title="第 6 课：数据源与表达式绑定" :height="720" />
@@ -19,7 +21,7 @@ page.elements.add({
 ```
 
 - 路径支持多级与索引：`order.customer.name`、`items[0].name`。
-- 循环成员内可直接用行字段：`{{ name }}`；`$index` 为当前循环序号（0 起）。
+- 循环区块成员内可直接使用行字段（如 `{{ name }}`），并可用 `$index` 取当前序号（0 起）；循环区块见[第 11 课](./batch)。
 
 :::
 
@@ -44,11 +46,14 @@ page.elements.add({
 `{{ $document.pageNumber }}` / `pageCount` / `documentName` / `pageName` / `now`——页码页脚最常用：
 
 ```ts
+// studio：第 2 课创建的实例；页面模板用法见第 5 课
+const stationery = studio.template.create({ name: '页脚' })
 stationery.page.elements.add({
   type: 'text', x: 10, y: 283, width: 190, height: 8,
   props: { text: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
     textAlign: 'center', fontSize: 9 },
 })
+studio.template.apply(stationery, studio.page.list)
 ```
 
 :::

@@ -36,7 +36,7 @@ interface PageNode {
 }
 ```
 
-页面尺寸预设 `PAGE_PRESETS`（`print-studio/core`）：A4 纵横、A5、Letter、收银纸 80×200、收银纸 58×160。方向没有独立字段，`width > height` 即横版。
+页面尺寸预设 `PAGE_PRESETS`（`print-studio/core`）：A4 纵横、A5、Letter、收银纸 80×200、收银纸 58×160。条目为 `{ height, label, width }`（`label` 随语言变化的 getter），按尺寸匹配取用，不能按字符串索引。方向没有独立字段，`width > height` 即横版。
 
 ## ElementNode
 
@@ -55,8 +55,7 @@ interface ElementNode {
   locked: boolean
   props: Record<string, unknown> // 元素类型专属属性
   bindings?: Record<string, string> // 结构化绑定，如 { rows: 'items' }
-  points?: Point[] // 点驱动元素（line / pen-path）的页面坐标顶点
-  repeatOnEveryPage?: boolean
+  points?: Point[] // 点驱动元素（如线条）的页面坐标顶点
 }
 ```
 
@@ -95,7 +94,7 @@ interface PageTemplate {
   evenPage?: PageNode
   oddPages?: boolean // 默认 true
   evenPages?: boolean // 默认 true
-  owner?: { elementId: string; purpose: 'overflow' } // 表尾溢出延续模板
+  owner?: { elementId: string; purpose: string } // 元素所属模板，purpose 约定 'overflow'（表尾溢出延续）
   requiredElements?: Array<{ elementId: string; type: string }>
 }
 ```
@@ -109,7 +108,7 @@ interface RepeatGroup {
   pageId: string
   elementIds: string[]
   collection: string // 绑定数组路径
-  direction: 'vertical' | 'grid'
+  direction: 'grid' | 'page' | 'vertical' // grid 网格平铺；page 每条数据独占一页并保持设计位置；vertical 纵向平铺
   columns: number
   gapX: number // mm
   gapY: number // mm
@@ -131,16 +130,27 @@ type LayoutTarget =
   | { id: string; kind: 'repeatGroup' }
 ```
 
-## 工作区类型
+## 实例与输出类型
 
 ```ts
-// DesignStudio（别名 PrintStudio）——工作区实例；成员见各参考页
+// DesignStudio（主名；另有别名 PrintStudio）——实例类型；成员见各参考页
 interface DesignStudio { /* document/page/elements/edit/... */ }
 interface PrintStudioOptions { /* 创建选项，见 createPrintStudio() */ }
 interface StudioMountOptions extends DesignerOptions {
   el: HTMLElement | string
   onDirtyChange?: (dirty: boolean) => void
   onError?: (error: unknown) => void
+}
+
+// 实体引用：ID 字符串或带只读 id 的对象（页面 / 元素 / 页面模板等查询与更新共用）
+type EntityReference = string | { readonly id: string }
+
+// 页面模板内容句柄（TemplateHandle.page / TemplateHandle.evenPage）
+interface TemplatePageHandle {
+  readonly data: PageNode | undefined // 模板删除后为 undefined
+  readonly elements: ElementsFacade
+  readonly id: string
+  update(patch: TemplatePagePatch): void
 }
 
 // 输出结果
@@ -161,23 +171,28 @@ interface PrintFont {
 }
 ```
 
-## DocumentStorage
+## DocumentStorage / PreferenceStorage
 
 ```ts
 interface DocumentStorage {
   get(): string | null
   set(document: string): void
 }
+
+interface PreferenceStorage {
+  get(key: string): string | null
+  set(key: string, value: string): void
+}
 ```
 
-本地草稿策略契约；`storage: false` 关闭自动草稿。
+自动草稿与界面偏好的存储契约：`storage: false` 关闭自动草稿，`preferenceStorage` 仅在 `persistPreferences: true` 时使用（缺省为 localStorage 实现）。
 
 ## 反序列化
 
 ```ts
-import { deserializeDocument, DOCUMENT_VERSION } from 'print-studio/core'
+import { deserializeDocument, DOCUMENT_VERSION, elementRegistry } from 'print-studio/core'
 
 const { document, skippedTypes } = deserializeDocument(raw, elementRegistry)
 ```
 
-宽容校验 + 字段补全 + 剔除未注册元素类型；无 pages 时抛 `document.no-pages` 领域异常（`DesignerException`，从 `print-studio/core` 导入）。
+宽容校验 + 字段补全 + 剔除未注册元素类型；无 pages 时抛 `document.no-pages` 领域异常（`DesignerException`，从 `print-studio/core` 导入）。仅从 `print-studio/core` 获取的 `elementRegistry` 不含内置元素，需主入口模块加载后才完整，见 [元素操作 API](./element)。

@@ -11,24 +11,23 @@
 ## 数据流
 
 1. **模板与数据分离**：模板 JSON 持久化（服务端 / localStorage）；每次打印注入 `input`，绝不把业务数据写进模板。
-2. **快照只读**：`document.data`、句柄 `data`、事件 payload 都是快照或内部引用，只读使用；修改一律走 facade 方法。
+2. **快照只读**：`document.data`、句柄 `data`、事件 payload 都是快照或内部引用，只读使用；修改一律走实例方法。
 3. **显式输入**：`toHTML({})` 表示空输入，不会自动合并示例数据；需要示例数据就省略 `input` 参数。
 4. **数组属性整体提交**：更新 `columns`、`rows`、`points` 时提交新数组，不做就地 push。
 
 ## 资源与生命周期
 
-- `createPrintStudio()` / `createPrintRenderer()` 的实例必须 `dispose()`——放在 `finally` 中。
+- `createPrintStudio()` / `createPrintRenderer()` 的实例用完必须 `dispose()`，放在 `finally` 中；`await print()` 返回（打印对话框已调起）后再 `dispose` 是安全的。含 `await print()` 的流程同样在 `finally` 中释放即可。
+- `preview()` 返回的 `PreviewHandle` 在不再展示时调用 `close()`；预览窗口未关闭前不要 `dispose()` 实例。
 - `events.on` / `state.subscribe` / `errors.addRule` 返回解绑函数，按订阅生命周期调用。
-- `preview()` 返回的 `PreviewHandle` 不再展示时调用 `close()`。
-- Vue 中优先 `usePrintStudio()`（自动清理）；全局单例工作区用 `createPrintStudio()` 并自行管理。
-- 不要在 `print()` 返回后立刻 `dispose()`（打印任务可能仍在 iframe 中排队）。
+- Vue 中优先 `usePrintStudio()`（随作用域自动清理）；跨路由、跨页面复用的实例用 `createPrintStudio()` 创建并自行管理。
 
 ## 错误处理
 
-- facade 调用失败由调用方接 Promise；统一展示经 `studio.errors` 接入（`addRule` / `capture`）。
-- 输出 `warnings` 必须检查：绑定取值失败、资源加载失败不中断输出但会体现在 warnings 中。
+- 实例方法调用失败由调用方接 Promise；统一上报经 `studio.errors`（`capture` 记录、`addRule` 定制规则）。
+- 输出 `warnings` 必须检查：绑定取值失败、资源加载失败不中断输出，但会体现在 warnings 中。
 - 领域错误类型为 `DesignerException`（`print-studio/core`），按 `error.code` 分支。
-- 不要吞错：外部异步失败用 `studio.errors.capture(error, context)` 汇入统一处理。
+- 外部异步失败调用 `studio.errors.capture(error, context)`，交由统一错误处理展示，不要在业务代码中静默丢弃。
 
 ## 事件使用
 
@@ -46,5 +45,5 @@
 ## 扩展
 
 - 新元素类型走 `ElementDefinition` 注册，不在业务代码里按 `type` 写分支渲染。
-- 需要界面扩展（按钮 / 面板 / 命令）走插件系统（`definePlugin`），不绕过命令与事件直连 store。
+- 界面扩展（按钮 / 面板 / 命令 / 菜单项）通过插件系统接入：`definePlugin()` 声明权限与清单，`setup` 中经 `commands` / `events` / `panels` / `menu` 等公开入口注册能力。
 - 自定义字体在 `rendering.fonts` 声明，`fontFamily` 与 `family` 精确匹配，粗体提供对应字重文件。

@@ -1,8 +1,63 @@
 import { createPrintStudio } from 'print-studio'
-import type { DesignStudio } from 'print-studio'
-import type { PdfResult } from 'print-studio'
+import type { PdfResult, PrintDocument } from 'print-studio'
 
-import { createShippingLabelDocument, shippingLabelInput } from './shipping-label'
+/** 示例输入：面单内件清单（全部收件人共用） */
+const labelItems = [{ name: '热敏纸 80mm', quantity: 2 }]
+
+/** 快递面单文档（100×150 热敏纸）；构建后立即销毁构建用实例 */
+function createShippingLabelDocument(): PrintDocument {
+  const studio = createPrintStudio({ storage: false })
+  try {
+    studio.document.rename('快递面单')
+    studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
+    const page = studio.page.active
+    page.update({ name: '面单', width: 100, height: 150 })
+    page.elements.add({
+      type: 'text',
+      x: 10,
+      y: 10,
+      width: 80,
+      height: 8,
+      props: {
+        text: '收件人：{{ customer.name }}  {{ customer.phone }}',
+        fontSize: 10,
+        fontWeight: '700',
+      },
+    })
+    page.elements.add({
+      type: 'text',
+      x: 10,
+      y: 20,
+      width: 80,
+      height: 16,
+      props: { text: '地址：{{ customer.address }}', fontSize: 9, autoHeight: true },
+    })
+    page.elements.add({
+      type: 'text',
+      x: 10,
+      y: 42,
+      width: 80,
+      height: 8,
+      props: { text: '内件：{{ items[0].name }} × {{ items[0].quantity }}', fontSize: 9 },
+    })
+    page.elements.add({
+      type: 'barcode',
+      x: 12,
+      y: 76,
+      width: 76,
+      height: 18,
+      props: {
+        value: '{{ order.trackingNo }}',
+        format: 'CODE128',
+        displayValue: true,
+        fontSize: 9,
+      },
+    })
+    return studio.document.data
+  } finally {
+    studio.dispose()
+  }
+}
 
 /** 批量导出：同一模板对多条数据逐份生成 PDF Blob */
 export async function exportShippingLabelsBatch(
@@ -22,7 +77,7 @@ export async function exportShippingLabelsBatch(
           phone: recipient.phone,
           address: recipient.address,
         },
-        items: shippingLabelInput.items,
+        items: labelItems,
       }
       const result = await studio.toPDF(input)
       results.push({ file: `label-${recipient.trackingNo}.pdf`, result })

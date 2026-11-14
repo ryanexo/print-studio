@@ -1,17 +1,16 @@
 # 从零到打印：完整工作流
 
-一条主线完成「**创建实例 → 创建模板 → 绘制元素 → 绑定数据 → 模板预览 → 打印预览 → 执行打印 → 导出文件**」，全程只用代码，不依赖设计器界面。
+一条主线完成「**创建实例 → 创建模板 → 绘制元素 → 绑定数据 → 模板预览 → 打印预览与执行打印 → 导出文件**」7 个环节，全程只用代码，不依赖设计器界面。
 
 <WorkflowSteps
   :steps="[
-    { title: '1 实例', link: '#第一步创建实例' },
-    { title: '2 模板', link: '#第二步创建模板' },
-    { title: '3 元素', link: '#第三步绘制元素' },
-    { title: '4 绑定', link: '#第四步绑定数据' },
-    { title: '5 预览', link: '#第五步模板预览' },
-    { title: '6 打印', link: '#第六步打印预览与执行打印' },
-    { title: '7 导出', link: '#第七步导出文件' },
-    { title: '完整代码', link: '#完整代码' },
+    { title: '1 实例', link: '#第一步-创建实例' },
+    { title: '2 模板', link: '#第二步-创建模板' },
+    { title: '3 元素', link: '#第三步-绘制元素' },
+    { title: '4 绑定', link: '#第四步-绑定数据' },
+    { title: '5 预览', link: '#第五步-模板预览' },
+    { title: '6 打印', link: '#第六步-打印预览与执行打印' },
+    { title: '7 导出', link: '#第七步-导出文件' },
   ]"
   :current="1"
 />
@@ -24,15 +23,20 @@ import { createPrintStudio } from 'print-studio'
 const studio = createPrintStudio({ storage: false })
 ```
 
-`storage: false` 关闭自动草稿——纯代码场景由业务全权管理保存。实例必须 `dispose()`（放 `finally`）。
+`storage: false` 关闭自动草稿——纯代码场景由业务全权管理保存。实例必须在流程结束时 `dispose()`，本页在第七步的 `finally` 中统一释放。
 
 ## 第二步：创建模板
+
+缺省打开的欢迎模板仅供设计器试用；纯代码搭建从空白文档开始：
+
+```ts
+studio.document.create() // 重置为空白文档
+studio.document.rename('销售订单')
+```
 
 文档 → 页面 → 数据源：
 
 ```ts
-studio.document.rename('销售订单')
-
 const page = studio.page.active
 page.update({
   name: '订单页',
@@ -41,10 +45,11 @@ page.update({
   margins: { top: 25, right: 10, bottom: 20, left: 10 },
 })
 
-// 数据源声明（可选，为设计器面板与示例数据服务）
+// 数据源声明（可选）：schema 供绑定选择器使用，sampleData 用于数据预览与省略 input 时的缺省输入
 studio.dataSource.upsert({
   key: 'order',
   label: '订单',
+  sampleData: { number: 'SO-2026-001', customer: '示例客户' },
   schema: [
     { name: 'number', type: 'string' },
     { name: 'customer', type: 'string' },
@@ -53,6 +58,7 @@ studio.dataSource.upsert({
 studio.dataSource.upsert({
   key: 'items',
   label: '商品明细',
+  sampleData: [{ name: '商品 1', quantity: 2, amount: 10 }],
   schema: [{
     name: 'item', type: 'array',
     children: [
@@ -139,6 +145,8 @@ studio.repeatGroup.create({
 })
 ```
 
+跟随块与表格合计（`summary`）的完整行为见[页面模板与布局扩展](../reference/template-page)与[表格元素](../reference/element-table)。
+
 <PlaygroundEmbed example="order-full" title="完整工作流：订单 + 明细 + 标签（可改代码）" :height="760" />
 
 ## 第四步：绑定数据
@@ -158,22 +166,24 @@ const input = {
 
 ## 第五步：模板预览
 
-三种预览语义，别混淆：
+注入数据查看模板的输出效果，检查分页与告警：
 
 ```ts
-// 1. 带数据成品预览（iframe 遮罩，可关闭）
+// 输出预览：iframe 遮罩，可关闭
 const handle = await studio.preview(input)
 handle.close()
 
-// 2. 自定义容器预览
+// 嵌入指定容器
 await studio.preview(input, { container: document.getElementById('pv')! })
 
-// 3. 静态 HTML 自行展示
+// 静态 HTML：生成完整文档后由宿主展示
 const { html } = await studio.toHTML(input)
-box.innerHTML = html
+const iframe = document.createElement('iframe')
+iframe.srcdoc = html
+document.body.appendChild(iframe)
 ```
 
-**模板编辑预览**（画布）只有挂载设计器后才存在：`studio.mount({ el })`；开启 `settings.previewWithData` 后画布按示例数据渲染。
+**画布编辑预览**只有挂载设计器后才存在：`studio.mount({ el })`；开启 `settings.previewWithData` 后画布按示例数据解析（数据预览）。各输出形态的对比见[预览 / 打印 / 导出](../reference/output)。
 
 ## 第六步：打印预览与执行打印
 
@@ -181,37 +191,57 @@ box.innerHTML = html
 const { warnings } = await studio.print(input, { timeoutMs: 30000 })
 ```
 
-- 浏览器打开打印对话框——对话框内的分页预览即「打印预览」，由浏览器提供。
+- `print()` 经隐藏 iframe 调起浏览器打印对话框；对话框内的展示由浏览器提供，`warnings` 只反映本次渲染的绑定与资源告警。
 - `print()` resolve 只表示任务已提交；**不代表用户确认或设备出纸**。
 - 打印 CSS（`@page size`、分页边界）由管线自动生成，无需业务提供。
+- 调起打印对话框前需要确认输出效果时，先执行第五步的 `studio.preview(input)`。
 
 ## 第七步：导出文件
 
 ```ts
-// PDF
+// PDF：生成 Blob，由宿主触发保存
 const { blob } = await studio.toPDF(input)
-downloadBlob(blob, 'order.pdf')   // 或 await studio.export.pdf(input) 直接下载
+downloadBlob(blob, 'order.pdf')
 
-// HTML
-const { html } = await studio.toHTML(input) // 或 await studio.export.html(input)
+// HTML：生成完整 HTML 文档字符串，由宿主展示或保存
+const { html } = await studio.toHTML(input)
 
-// 模板 JSON
-const json = studio.export.json() // 存服务端，下次 document.loadJson 恢复
+// 模板 JSON：存服务端，下次 document.loadJson 恢复
+const json = studio.export.json()
 ```
 
-没有内置 PNG/JPG 导出；位图可在 PDF 基础上由宿主侧转换。
+```ts
+function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}
+```
 
-## 完整代码
+导出方法只生成结果，不触发下载；输出格式为 HTML / PDF / 模板 JSON，无位图导出，详见[预览 / 打印 / 导出](../reference/output)。
 
-上面各步的组合即 Playground 中的「完整订单」示例（订单 + 45 行明细 + 合计 + 签字区 + 标签页）。关键决策回顾：
+流程结束（含异常路径）在 `finally` 中释放实例：
+
+```ts
+try {
+  // 第二、三步的模板构建与第五至七步的输出调用
+} finally {
+  studio.dispose()
+}
+```
+
+上面各步的组合即上方 Playground 中的「完整订单工作流」示例（订单 + 45 行明细 + 合计 + 签字区 + 标签页）。关键决策回顾：
 
 | 决策 | 理由 |
 | --- | --- |
 | 页眉页码放页面模板 | 多页共用，渲染在内容层之下 |
 | 表格 `crossPage + repeatHeader` | 45 行明细自动分页且延续页带表头 |
-| 签字区用 followBlock | 始终跟随表格末尾，不写死坐标 |
-| 标签用 repeatGroup grid | 数据驱动平铺，超页自动分页 |
-| 汇总 `scope: lastPage` | 末页全量合计 |
+| 签字区用跟随块 | 始终跟随表格末尾，无需按内容量调整位置 |
+| 标签用 `repeatGroup` 网格 | 数据驱动平铺，超页自动分页 |
+| 汇总 `scope: 'lastPage'` | 末页全量合计 |
 
 ## 分形态速查
 

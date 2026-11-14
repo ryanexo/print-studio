@@ -13,13 +13,15 @@
     { name: 'template.create(options?)', type: &quot;(options?: { id?; name? }) => TemplateHandle&quot;, summary: '创建模板' },
     { name: 'template.import(source)', type: '(source: PageTemplate) => TemplateHandle', summary: '导入模板对象' },
     { name: 'template.update(ref, patch)', type: '(ref, patch: TemplatePatch) => void', summary: '更新模板', description: 'TemplatePatch 为部分 name/background/baseTemplateId/facingPages/oddPages/evenPages' },
-    { name: 'template.apply(ref, pages)', type: '(ref, pages: PageRef[]) => void', summary: '批量应用模板到页面' },
-    { name: 'template.detach(pageRef)', type: '(pageRef) => void', description: '解除关联并把模板主页面元素复制进页面' },
-    { name: 'template.remove(ref)', type: '(ref) => void', summary: '删除模板', description: '内置空白模板不可删除' },
-    { name: 'templateHandle.page', type: 'PageHandle', summary: '主模板页面句柄' },
-    { name: 'templateHandle.evenPage', type: 'PageHandle | undefined', summary: '偶数页句柄', description: 'facingPages 开启时使用' },
+    { name: 'template.apply(ref, pages)', type: '(ref: EntityReference, pages: EntityReference[]) => void', summary: '批量应用模板到页面' },
+    { name: 'template.detach(pageRef)', type: '(pageRef: EntityReference) => void', description: '解除关联并把模板主页面元素复制进页面' },
+    { name: 'template.remove(ref)', type: '(ref: EntityReference) => void', summary: '删除模板', description: '内置空白模板不可删除' },
+    { name: 'templateHandle.page', type: 'TemplatePageHandle', summary: '主模板页面句柄' },
+    { name: 'templateHandle.evenPage', type: 'TemplatePageHandle | undefined', summary: '偶数页句柄', description: 'facingPages 开启时使用' },
   ]"
 />
+
+`TemplatePageHandle` 的形状为 `{ readonly data: PageNode | undefined; readonly elements: ElementsFacade; readonly id: string; update(patch: TemplatePagePatch): void }`：只有 `data / elements / id / update`，没有 `remove()`（模板内容跟随模板生命周期）；`TemplatePagePatch` 为不含 `templateId` 的部分页面字段。
 
 ## 示例：公司抬头与页码
 
@@ -56,10 +58,10 @@ studio.template.apply(stationery, [page, labelPage])
   label="成员"
   :defaults="false"
   :rows="[
-    { name: 'repeatGroup.create(options)', type: '(options) => RepeatGroupHandle | undefined', summary: '创建循环区块' },
-    { name: 'repeatGroup.list / get(ref)', type: '—', summary: '查询' },
-    { name: 'repeatGroup.update(ref, patch)', type: '—', summary: '更新', description: '除 id/pageId 外的部分字段' },
-    { name: 'repeatGroup.remove(ref, deleteElements?)', type: '—', summary: '删除区块', description: '默认保留成员元素；true 连成员删除' },
+    { name: 'repeatGroup.create(options)', type: '(options: RepeatGroupOptions) => EntityHandle<RepeatGroup, RepeatGroupPatch> | undefined', summary: '创建循环区块' },
+    { name: 'repeatGroup.list / get(ref)', type: 'EntityHandle<RepeatGroup, RepeatGroupPatch>[] / (ref: EntityReference) => EntityHandle<RepeatGroup, RepeatGroupPatch> | undefined', summary: '查询' },
+    { name: 'repeatGroup.update(ref, patch)', type: '(ref: EntityReference, patch: RepeatGroupPatch) => void', summary: '更新', description: '除 id/pageId 外的部分字段' },
+    { name: 'repeatGroup.remove(ref, deleteElements?)', type: '(ref: EntityReference, deleteElements?: boolean) => void', summary: '删除区块', description: '默认保留成员元素；true 连成员删除' },
   ]"
 />
 
@@ -69,18 +71,18 @@ interface RepeatGroupOptions {
   elementIds: string[] // 必填，成员元素 ID
   id?: string
   name?: string
-  collection: string // 绑定数组路径，如 'items'
-  direction: 'vertical' | 'grid' // grid 网格平铺
-  columns: number // grid 列数
-  gapX: number // mm
-  gapY: number // mm
-  positionMode: 'fixed' | 'flow' // flow 时后续内容上移
+  collection?: string // 绑定数组路径，如 'items'，默认 ''
+  direction?: 'grid' | 'page' | 'vertical' // 默认 'vertical'；grid 网格平铺，page 每条数据独占一页并保持设计位置
+  columns?: number // grid 列数，默认 2
+  gapX?: number // mm，默认 2
+  gapY?: number // mm，默认 2
+  positionMode?: 'fixed' | 'flow' // flow 时后续内容上移
 }
 ```
 
-成员元素内直接使用行字段（<span v-pre>`{{ name }}`</span>）与 `$index`。`direction: 'page'` 为「每条数据独占一页并保持设计位置」（批量面单场景）。
+成员元素内直接使用行字段（<span v-pre>`{{ name }}`</span>）与 `$index`。
 
-## 跟随区块 followBlock
+## 跟随块 followBlock
 
 让元素（如签字区）始终跟随目标内容（如跨页表格）的末尾：
 
@@ -88,10 +90,10 @@ interface RepeatGroupOptions {
   label="成员"
   :defaults="false"
   :rows="[
-    { name: 'followBlock.create(options)', type: '(options) => FollowBlockHandle | undefined', summary: '创建跟随区块', description: '必填 pageId/elementIds/target；可选 id/name/gap' },
-    { name: 'followBlock.list / get(ref)', type: '—', summary: '查询' },
-    { name: 'followBlock.update(ref, patch)', type: '—', summary: '更新部分 name/gap/target' },
-    { name: 'followBlock.remove(ref)', type: '—', summary: '删除关系，保留元素' },
+    { name: 'followBlock.create(options)', type: '(options) => EntityHandle<FollowBlock, FollowBlockPatch> | undefined', summary: '创建跟随块', description: '必填 pageId/elementIds/target；可选 id/name/gap' },
+    { name: 'followBlock.list / get(ref)', type: 'EntityHandle<FollowBlock, FollowBlockPatch>[] / (ref: EntityReference) => EntityHandle<FollowBlock, FollowBlockPatch> | undefined', summary: '查询' },
+    { name: 'followBlock.update(ref, patch)', type: '(ref: EntityReference, patch: FollowBlockPatch) => void', summary: '更新部分 name/gap/target' },
+    { name: 'followBlock.remove(ref)', type: '(ref: EntityReference) => void', summary: '删除关系，保留元素' },
   ]"
 />
 

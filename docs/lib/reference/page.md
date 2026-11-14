@@ -9,11 +9,11 @@
     { name: 'page.active', type: 'PageHandle', summary: '当前活动页句柄，始终存在' },
     { name: 'page.list', type: 'PageHandle[]', summary: '全部页面句柄', description: '属性，不是函数' },
     { name: 'page.create(options?)', type: '(options?: PageOptions) => PageHandle', summary: '创建页面' },
-    { name: 'page.get(ref)', type: '(ref: PageRef) => PageHandle | undefined', summary: '查询页面句柄' },
-    { name: 'page.setActive(ref)', type: '(ref: PageRef) => void', summary: '设置活动页' },
-    { name: 'page.update(ref, patch)', type: '(ref: PageRef, patch: PagePatch) => void', summary: '更新页面配置' },
-    { name: 'page.duplicate(ref)', type: '(ref: PageRef) => PageHandle | undefined', summary: '复制页面' },
-    { name: 'page.remove(ref)', type: '(ref: PageRef) => void', summary: '删除页面', description: '其中的元素与相关区块一并清理' },
+    { name: 'page.get(ref)', type: '(ref: EntityReference) => PageHandle | undefined', summary: '查询页面句柄' },
+    { name: 'page.setActive(ref)', type: '(ref: EntityReference) => void', summary: '设置活动页' },
+    { name: 'page.update(ref, patch)', type: '(ref: EntityReference, patch: PagePatch) => void', summary: '更新页面配置' },
+    { name: 'page.duplicate(ref)', type: '(ref: EntityReference) => PageHandle | undefined', summary: '复制页面' },
+    { name: 'page.remove(ref)', type: '(ref: EntityReference) => void', summary: '删除页面', description: '其中的元素与相关区块一并清理' },
   ]"
 />
 
@@ -30,14 +30,20 @@ interface PageOptions {
   templateId?: string // 关联页面模板
 }
 
-// PagePatch 为 PageOptions 去掉 id 的部分字段
+// PagePatch：name / width / height / background / margins / templateId 的部分字段（不含 id）
 ```
 
-方向没有独立字段：`width > height` 即横版（PDF 与打印输出按宽高关系自动处理）。预设尺寸常量 `PAGE_PRESETS` 从 `print-studio/core` 导入，含 A4 纵横、A5、Letter 与 80mm / 58mm 小票。
+方向没有独立字段：`width > height` 即横版（PDF 与打印输出按宽高关系自动处理）。预设尺寸常量 `PAGE_PRESETS` 从 `print-studio/core` 导入，含 A4 纵横、A5、Letter 与 80mm / 58mm 小票；条目为 `{ height, label, width }`（`label` 随语言变化的 getter），按尺寸匹配取用，不能按字符串索引：
+
+```ts
+import { PAGE_PRESETS } from 'print-studio/core'
+
+const a4 = PAGE_PRESETS.find((p) => p.width === 210 && p.height === 297)
+```
 
 ## PageHandle
 
-页面句柄除通用 `id / data / update / remove` 外，还持有 `elements` 元素集合，见 [元素操作 API](./element)。
+页面句柄除通用 `id / data / update / remove` 外，还持有 `elements` 元素集合，见 [元素操作 API](./element)。删除页面后句柄的 `data` 为 `undefined`。
 
 ## 示例
 

@@ -37,8 +37,9 @@ export default defineConfig({
           items: [
             { link: '/guide/introduction', text: '简介' },
             { link: '/guide/getting-started', text: '快速开始' },
-            { link: '/guide/capabilities', text: '核心能力与使用场景' },
             { link: '/guide/installation', text: '安装与项目集成' },
+            { link: '/guide/capabilities', text: '核心能力与使用场景' },
+            { link: '/guide/designer-tour', text: '设计器区域与操作' },
             { link: '/guide/concepts', text: '核心概念' },
             { link: '/guide/conventions', text: '开发规范' },
           ],
@@ -47,7 +48,6 @@ export default defineConfig({
         {
           items: [
             { link: '/guide/troubleshooting', text: '常见问题' },
-            { link: '/guide/designer-tour', text: '设计器区域与操作' },
             { link: '/guide/compatibility', text: '版本与迁移' },
           ],
           text: '帮助',
@@ -58,8 +58,8 @@ export default defineConfig({
         { link: '/internal/browser-acceptance', text: '浏览器验收' },
       ],
       '/tutorial/': [
-        { link: '/tutorial/', text: '教程总览' },
-        { link: '/tutorial/create-studio', text: '1. 创建设计器实例' },
+        { link: '/tutorial/', text: '循序渐进教程' },
+        { link: '/tutorial/create-studio', text: '1. 创建实例' },
         { link: '/tutorial/create-template', text: '2. 创建打印模板' },
         { link: '/tutorial/page-size', text: '3. 页面尺寸与方向' },
         { link: '/tutorial/elements', text: '4. 绘制内置元素' },
@@ -69,8 +69,8 @@ export default defineConfig({
         { link: '/tutorial/preview', text: '8. 模板预览' },
         { link: '/tutorial/print', text: '9. 执行打印' },
         { link: '/tutorial/export', text: '10. 导出 PDF 与 HTML' },
-        { link: '/tutorial/batch', text: '11. 批量打印与导出' },
-        { link: '/tutorial/advanced', text: '12. 高级功能与集成' },
+        { link: '/tutorial/batch', text: '11. 批量打印与批量导出' },
+        { link: '/tutorial/advanced', text: '12. 高级功能与业务集成' },
       ],
       '/workflow/': [{ link: '/workflow/', text: '完整工作流' }],
       '/reference/': [
