@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onScopeDispose } from 'vue'
-import { createPrintStudio } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
 
 import CaseRunner from './case-runner.vue'
 import type { RunnerCase } from '../runner'

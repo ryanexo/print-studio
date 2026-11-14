@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { ElementNode } from 'print-studio/core'
+import type { ElementNode } from '@printstack/print-studio/core'
 
-import { PrintDesigner, usePrintStudio } from 'print-studio/vue'
+import { PrintDesigner, usePrintStudio } from '@printstack/print-studio/vue'
 import { h, ref } from 'vue'
 
 import { businessPanelPlugin } from './business-panel'

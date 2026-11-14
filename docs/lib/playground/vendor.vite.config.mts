@@ -26,19 +26,19 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: /^print-studio$/,
+        find: /^@printstack\/print-studio$/,
         replacement: fileURLToPath(new URL('index.js', libraryRoot)),
       },
       {
-        find: 'print-studio/core',
+        find: '@printstack/print-studio/core',
         replacement: fileURLToPath(new URL('core.js', libraryRoot)),
       },
       {
-        find: 'print-studio/designer',
+        find: '@printstack/print-studio/designer',
         replacement: fileURLToPath(new URL('designer.js', libraryRoot)),
       },
       {
-        find: 'print-studio/runtime',
+        find: '@printstack/print-studio/runtime',
         replacement: fileURLToPath(new URL('runtime.js', libraryRoot)),
       },
     ],

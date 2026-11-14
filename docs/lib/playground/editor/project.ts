@@ -97,7 +97,7 @@ export function createEditorState() {
       label: exampleId,
       files: {
         [ENTRY_FILE]:
-          "import { createPrintStudio } from 'print-studio'\n\nconst studio = createPrintStudio({ storage: false })\ntry {\n  console.log('工作区已创建')\n} finally {\n  studio.dispose()\n}\n",
+          "import { createPrintStudio } from '@printstack/print-studio'\n\nconst studio = createPrintStudio({ storage: false })\ntry {\n  console.log('工作区已创建')\n} finally {\n  studio.dispose()\n}\n",
       },
     }
     if (!forceInitial) {

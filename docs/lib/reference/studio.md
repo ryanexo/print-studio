@@ -3,8 +3,8 @@
 `createPrintStudio()` 是库集成的核心入口：创建 `DesignStudio` 实例，聚合文档、页面、元素、数据、输出与事件等全部业务 API。
 
 ```ts
-import { createPrintStudio } from 'print-studio'
-import type { DesignStudio, PrintStudioOptions } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
+import type { DesignStudio, PrintStudioOptions } from '@printstack/print-studio'
 
 const options: PrintStudioOptions = {
   storage: false,
@@ -148,7 +148,7 @@ interface StudioMountOptions {
 ## 使用示例
 
 ```ts
-import { createPrintStudio } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
 
 const studio = createPrintStudio({ storage: false })
 try {

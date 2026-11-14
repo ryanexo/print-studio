@@ -43,7 +43,7 @@ export function createLibManifest(version: string) {
     files: ['**/*'],
     main: './index.js',
     module: './index.js',
-    name: 'print-studio',
+    name: '@printstack/print-studio',
     sideEffects: true,
     type: 'module',
     types: './index.d.ts',

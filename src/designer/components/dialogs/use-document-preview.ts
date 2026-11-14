@@ -89,13 +89,16 @@ export function useDocumentPreview(ctx: EditorContext) {
   )
 
   watch(
-    () => store.ui.activeDialog.name,
-    (name) => {
+    () => [store.ui.activeDialog.name, store.ui.activeDialog.previewInput],
+    ([name, previewInput]) => {
       clearPending()
       if (name !== 'preview') {
         return
       }
-      resetToSample()
+      input.reset(
+        (previewInput as Record<string, unknown> | undefined) ??
+          buildSampleInput(store.document.data),
+      )
       clearTimeout(timer)
       inputPending.value = false
       dataPanelOpen.value = false

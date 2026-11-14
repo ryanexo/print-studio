@@ -18,7 +18,7 @@
 ## 第一步：创建实例
 
 ```ts
-import { createPrintStudio } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
 
 const studio = createPrintStudio({ storage: false })
 ```

@@ -20,9 +20,9 @@ Print Studio 用于制作可编辑的打印模板，注入业务数据后生成 
 
 | 创建方式 | 来源 | 适用场景 |
 | --- | --- | --- |
-| `createPrintStudio(options?)` | `print-studio` | 纯代码创建实例，拥有全部编辑与输出能力；需要界面时再调用 `studio.mount({ el })` 挂载 |
-| `mountPrintDesigner(container, options?)` | `print-studio/designer` | 非 Vue 宿主一次性挂载设计器：同步返回 `{ ready, studio, unmount }` 句柄，`ready` resolve 即界面与插件就绪；未传 `studio` 时自建实例，`unmount()` 时一并销毁 |
-| `usePrintStudio()` + `<PrintDesigner>` | `print-studio/vue` | Vue 组件树集成：组合式函数创建实例并随 Vue 作用域销毁自动清理，组件负责渲染视图与生命周期 |
+| `createPrintStudio(options?)` | `@printstack/print-studio` | 纯代码创建实例，拥有全部编辑与输出能力；需要界面时再调用 `studio.mount({ el })` 挂载 |
+| `mountPrintDesigner(container, options?)` | `@printstack/print-studio/designer` | 非 Vue 宿主一次性挂载设计器：同步返回 `{ ready, studio, unmount }` 句柄，`ready` resolve 即界面与插件就绪；未传 `studio` 时自建实例，`unmount()` 时一并销毁 |
+| `usePrintStudio()` + `<PrintDesigner>` | `@printstack/print-studio/vue` | Vue 组件树集成：组合式函数创建实例并随 Vue 作用域销毁自动清理，组件负责渲染视图与生命周期 |
 
 三种方式得到同一套实例 API，差异只在生命周期归属：`createPrintStudio()` 由持有方自行 `dispose()`；`mountPrintDesigner()` 的生命周期跟随句柄；`usePrintStudio()` 跟随 Vue 作用域。详见 [Vue 集成](../reference/vue-designer)与 [createPrintStudio()](../reference/studio)。
 

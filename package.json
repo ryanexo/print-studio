@@ -1,5 +1,5 @@
 {
-  "name": "print-studio",
+  "name": "@printstack/print-studio",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -20,8 +20,8 @@
     "server:user": "node server/user.mjs",
     "test:server": "node --test tests/saas.server.check.mjs",
     "pack:lib": "pnpm build:lib && npm pack ./dist/lib",
-    "publish:lib:dry-run": "pnpm build:lib && npm publish ./dist/lib --dry-run --registry=https://registry.npmjs.org/",
-    "publish:lib": "pnpm build:lib && npm publish ./dist/lib --registry=https://registry.npmjs.org/",
+    "publish:lib:dry-run": "pnpm build:lib && npm publish ./dist/lib --dry-run --access public --registry=https://registry.npmjs.org/",
+    "publish:lib": "pnpm build:lib && npm publish ./dist/lib --access public --registry=https://registry.npmjs.org/",
     "publish:docs": "gh workflow run deploy-docs.yml --ref master && gh run watch --exit-status",
     "preview": "vite preview",
     "test": "vitest run",

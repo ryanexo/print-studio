@@ -1,5 +1,5 @@
-import { createPrintStudio } from 'print-studio'
-import type { PdfResult, PrintDocument } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
+import type { PdfResult, PrintDocument } from '@printstack/print-studio'
 
 /** 示例输入：面单内件清单（全部收件人共用） */
 const labelItems = [{ name: '热敏纸 80mm', quantity: 2 }]

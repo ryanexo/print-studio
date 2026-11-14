@@ -18,7 +18,7 @@ PrintDocument（文档）
 ## 用实例创建
 
 ```ts
-import { createPrintStudio } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
 
 const studio = createPrintStudio({ storage: false })
 try {

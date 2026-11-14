@@ -28,7 +28,7 @@
     </style>
     <!--
       import map 由引导脚本在首次运行消息时动态注入（此刻尚无模块加载），
-      把用户代码中的裸导入 `print-studio` 指向 vendor 聚合产物
+      把用户代码中的裸导入 `@printstack/print-studio` 指向 vendor 聚合产物
       （真实 dist/lib 构建，非模拟 API），并携带会话级缓存击穿参数。
     -->
     <script>
@@ -39,7 +39,7 @@
         map.type = 'importmap'
         map.textContent = JSON.stringify({
           imports: {
-            'print-studio': './vendor/pg-vendor.js?v=' + (version || '0'),
+            '@printstack/print-studio': './vendor/pg-vendor.js?v=' + (version || '0'),
           },
         })
         document.head.appendChild(map)

@@ -1,3 +1,5 @@
+import { nextTick } from 'vue'
+
 import type { EditorContext } from '@/designer/context/editor-context'
 import type { EditorStore } from '@/designer/stores/editor-store'
 import type {
@@ -432,7 +434,28 @@ export function installDomainCommands(
         `output.${operation}`,
         dataTitle,
         (store) =>
-          (input?: Record<string, unknown>, options?: BrowserOutputOptions) => {
+          async (
+            input?: Record<string, unknown>,
+            options?: BrowserOutputOptions,
+          ) => {
+            if (operation === 'preview' && options?.mode === 'designer') {
+              store.ui.openDialog('preview', undefined, undefined, undefined, {
+                previewInput: input ?? buildSampleInput(store.document.data),
+              })
+              await nextTick()
+              const element = document.querySelector<HTMLIFrameElement>(
+                '[data-designer-preview-frame]',
+              )
+              return {
+                close() {
+                  if (store.ui.activeDialog.name === 'preview') {
+                    store.ui.closeDialog()
+                  }
+                },
+                element: element ?? document.createElement('iframe'),
+                warnings: [],
+              }
+            }
             const output = createDocumentOutput(
               store.rendering,
               ctx.output,

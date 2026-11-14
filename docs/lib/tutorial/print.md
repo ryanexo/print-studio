@@ -27,8 +27,8 @@ console.log(warnings)
 ## 指定模板打印（纯输出）
 
 ```ts
-import { deserializeDocument } from 'print-studio/core'
-import { createPrintRenderer } from 'print-studio/runtime'
+import { deserializeDocument } from '@printstack/print-studio/core'
+import { createPrintRenderer } from '@printstack/print-studio/runtime'
 
 export async function printStoredTemplate(
   templateJson: string,                // 已有的模板 JSON（见第 7 课）

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { createErrorRuntime, createPrintStudio } from 'print-studio'
-import { DesignerException } from 'print-studio/core'
+import { createErrorRuntime, createPrintStudio } from '@printstack/print-studio'
+import { DesignerException } from '@printstack/print-studio/core'
 
 import CaseRunner from './case-runner.vue'
 import type { RunnerCase } from '../runner'

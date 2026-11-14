@@ -1,5 +1,5 @@
-import { defineElement } from 'print-studio/core'
-import type { DesignerPlugin } from 'print-studio/vue'
+import { defineElement } from '@printstack/print-studio/core'
+import type { DesignerPlugin } from '@printstack/print-studio/vue'
 
 export const alignLeftPlugin: DesignerPlugin = {
   name: 'business:align-left',

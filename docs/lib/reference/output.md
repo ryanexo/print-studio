@@ -23,6 +23,9 @@ DesignStudio 的输出入口共用同一条渲染流程：解析绑定 → 展�
 const handle = await studio.preview(input)
 handle.close() // 关闭并中止加载
 
+// 使用 Designer 的打印预览对话框
+await studio.preview(input, { mode: 'designer' })
+
 // 嵌入指定容器
 const embedded = await studio.preview(input, { container: document.getElementById('pv')! })
 console.log(embedded.element, embedded.warnings)
@@ -32,7 +35,8 @@ console.log(embedded.element, embedded.warnings)
   label="BrowserOutputOptions"
   :defaults="true"
   :rows="[
-    { name: 'container', type: 'HTMLElement', summary: '预览 iframe 宿主容器', description: '需明确高度；缺省为全屏遮罩' },
+    { name: 'container', type: 'HTMLElement', summary: '预览 iframe 宿主容器', description: '需明确高度；缺省为全屏遮罩；Designer 模式下忽略' },
+    { name: 'mode', type: 'iframe | designer', summary: '预览方式', default: 'iframe', description: 'designer 打开设计器打印预览对话框' },
     { name: 'signal', type: 'AbortSignal', summary: '取消渲染与帧就绪等待' },
     { name: 'timeoutMs', type: 'number', summary: '等待上限', default: '60000', description: '覆盖字体准备、渲染与 iframe 资源就绪' },
   ]"

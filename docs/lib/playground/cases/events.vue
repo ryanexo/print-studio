@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onScopeDispose, ref } from 'vue'
-import { createPrintStudio } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
 
 const studio = createPrintStudio({ storage: false })
 const logs = ref<string[]>([])

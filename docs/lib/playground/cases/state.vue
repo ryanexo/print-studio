@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onScopeDispose } from 'vue'
-import { PrintDesigner } from 'print-studio/vue'
+import { PrintDesigner } from '@printstack/print-studio/vue'
 
 import { createSharedWorkspace } from '../snippets/context'
 

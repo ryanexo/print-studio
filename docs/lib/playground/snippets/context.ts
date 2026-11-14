@@ -1,4 +1,4 @@
-import { createEditorContext, usePrintStudio } from 'print-studio/vue'
+import { createEditorContext, usePrintStudio } from '@printstack/print-studio/vue'
 
 export function createSharedWorkspace() {
   const context = createEditorContext({ storage: false })

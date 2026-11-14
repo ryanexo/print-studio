@@ -1,4 +1,4 @@
-import type { DesignStudio, PreviewHandle } from 'print-studio'
+import type { DesignStudio, PreviewHandle } from '@printstack/print-studio'
 
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)

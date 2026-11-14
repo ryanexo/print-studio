@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onScopeDispose, ref } from 'vue'
-import { PrintDesigner, usePrintStudio } from 'print-studio/vue'
+import { PrintDesigner, usePrintStudio } from '@printstack/print-studio/vue'
 
 import { alignLeftPlugin, brandBlock } from '../snippets/customization'
 

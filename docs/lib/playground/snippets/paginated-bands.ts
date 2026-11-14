@@ -1,4 +1,4 @@
-import { defineElement, DesignerException } from 'print-studio/core'
+import { defineElement, DesignerException } from '@printstack/print-studio/core'
 
 function readCount(value: unknown, fallback: number, maximum: number) {
   const count = Number(value)

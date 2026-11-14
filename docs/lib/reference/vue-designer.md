@@ -1,9 +1,9 @@
 # Vue 集成
 
-`print-studio/vue` 提供 Vue 3 组件与组合式函数。非 Vue 宿主直接用 `studio.mount({ el })`，见 [createPrintStudio](./studio#生命周期与挂载)。
+`@printstack/print-studio/vue` 提供 Vue 3 组件与组合式函数。非 Vue 宿主直接用 `studio.mount({ el })`，见 [createPrintStudio](./studio#生命周期与挂载)。
 
 ```ts
-import { PrintDesigner, usePrintStudio, installDesigner, createEditorContext } from 'print-studio/vue'
+import { PrintDesigner, usePrintStudio, installDesigner, createEditorContext } from '@printstack/print-studio/vue'
 ```
 
 ## usePrintStudio()
@@ -39,7 +39,7 @@ Vue 注入只能从祖先流向后代：父页面无法获取子设计器的注�
 
 ```vue
 <script setup lang="ts">
-import { PrintDesigner, usePrintStudio } from 'print-studio/vue'
+import { PrintDesigner, usePrintStudio } from '@printstack/print-studio/vue'
 
 const studio = usePrintStudio({ storage: false })
 </script>
@@ -103,10 +103,10 @@ function mountPrintDesigner(
 ): MountedPrintDesigner
 ```
 
-`print-studio/designer` 的命令式挂载，**同步**返回句柄：
+`@printstack/print-studio/designer` 的命令式挂载，**同步**返回句柄：
 
 ```ts
-import { mountPrintDesigner } from 'print-studio/designer'
+import { mountPrintDesigner } from '@printstack/print-studio/designer'
 
 const mounted = mountPrintDesigner(container, { studio })
 await mounted.ready // 界面与插件就绪

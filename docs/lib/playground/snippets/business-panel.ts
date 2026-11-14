@@ -1,6 +1,6 @@
 import { defineComponent, h } from 'vue'
-import type { DesignerPlugin } from 'print-studio/vue'
-import type { ElementLayoutPatch } from 'print-studio/core'
+import type { DesignerPlugin } from '@printstack/print-studio/vue'
+import type { ElementLayoutPatch } from '@printstack/print-studio/core'
 
 export const businessPanelPlugin: DesignerPlugin = {
   name: 'business:document-panel',

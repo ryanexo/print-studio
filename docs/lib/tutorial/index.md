@@ -53,7 +53,7 @@ title: 循序渐进教程
 ```bash
 npm create vite@latest my-print-app -- --template vanilla-ts
 cd my-print-app
-npm install print-studio
+npm install @printstack/print-studio
 ```
 
 教程面向浏览器环境（渲染依赖浏览器能力），代码以 TypeScript 编写。

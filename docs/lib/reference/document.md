@@ -18,7 +18,7 @@
 
 ## 反序列化行为
 
-`document.load / loadJson` 内部经 `print-studio/core` 的 `deserializeDocument`：
+`document.load / loadJson` 内部经 `@printstack/print-studio/core` 的 `deserializeDocument`：
 
 - 宽容校验并逐字段补全默认值（页面默认 210×297 mm、白色背景）；
 - 元素经 `createElement` 补全 props、迁移旧字段；
@@ -26,7 +26,7 @@
 - 悬空 `templateId` 置空；缺失 `templates` 的旧文档自动补空白模板。
 
 ```ts
-import { deserializeDocument, elementRegistry } from 'print-studio/core'
+import { deserializeDocument, elementRegistry } from '@printstack/print-studio/core'
 
 const { document, skippedTypes } = deserializeDocument(rawJson, elementRegistry)
 if (skippedTypes.length > 0) {

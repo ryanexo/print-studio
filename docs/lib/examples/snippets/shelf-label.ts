@@ -1,5 +1,5 @@
-import { createPrintStudio } from 'print-studio'
-import type { DesignStudio } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
+import type { DesignStudio } from '@printstack/print-studio'
 
 export type ShelfLabelInput = {
   zone: string

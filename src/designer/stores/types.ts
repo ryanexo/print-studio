@@ -85,6 +85,8 @@ export interface DialogState {
     | null
   /** apply-template 对话框：预设的目标页 id（范围起止均指向该页） */
   pageId?: string
+  /** preview 对话框使用的外部打印数据 */
+  previewInput?: Record<string, unknown>
   returnDialog?: 'follow-manager' | 'repeat-manager'
 }
 
