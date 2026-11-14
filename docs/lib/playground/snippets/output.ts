@@ -45,7 +45,7 @@ export async function importFile(
 
 export function createPreviewController(
   studio: DesignStudio,
-  container: HTMLElement,
+  container?: HTMLElement,
 ) {
   let current: PreviewHandle | undefined
   let pending: AbortController | undefined
@@ -54,6 +54,7 @@ export function createPreviewController(
   async function show(
     input: Record<string, unknown>,
     mode: 'iframe' | 'designer' = 'iframe',
+    target: HTMLElement | undefined = container,
   ) {
     generation += 1
     const request = generation
@@ -65,7 +66,7 @@ export function createPreviewController(
     try {
       const handle = await studio.preview(input, {
         mode,
-        container,
+        container: target,
         signal: controller.signal,
         timeoutMs: 30000,
       })

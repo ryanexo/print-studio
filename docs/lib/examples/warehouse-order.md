@@ -2,6 +2,8 @@
 
 仓储出库场景：A4 纵向，固定 12 行明细 + **不足自动补空行**，保证手写签字区版式稳定。
 
+<PlaygroundEmbed example="table-fill" title="出入库单：改数据看补空行效果" :height="720" />
+
 ## 完整代码
 
 <<< ./snippets/warehouse-order.ts

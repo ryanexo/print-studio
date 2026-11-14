@@ -8,7 +8,6 @@ import type {
 
 import { buildSampleInput } from '@/core/data-source'
 import { runResourceTask } from '@/core/render/resource-task'
-import { createRenderRuntime } from '@/parser/render-runtime'
 
 import type {
   PrintPreviewSnapshot,
@@ -31,13 +30,6 @@ export function mountPrintPreview(
     host.style.cssText = options.container
       ? 'width:100%;height:100%;position:relative'
       : 'position:fixed;inset:0;z-index:2147483647'
-    const rendering = cloneDeep(store.config.data.rendering)
-    const runtime = createRenderRuntime({
-      config: () => rendering,
-      elements: source.elements,
-      parsers: source.parsers,
-      snapshot: cloneDeep,
-    })
     let disposed = false
     let disposeFrame: (() => void) | undefined
     let element: HTMLIFrameElement | undefined
@@ -56,7 +48,6 @@ export function mountPrintPreview(
           new DOMException('Preview closed before ready', 'AbortError'),
       )
       disposeFrame?.()
-      runtime.dispose()
       host.remove()
     }
 
@@ -86,7 +77,7 @@ export function mountPrintPreview(
         void source.commands.dispatch('preview.print', target)
       },
       render(input, execution) {
-        return runtime.html(
+        return store.rendering.html(
           cloneDeep(snapshot.document),
           cloneDeep(input),
           undefined,

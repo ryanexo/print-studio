@@ -18,8 +18,8 @@ export const multiPageReportInput: MultiPageReportInput = {
 
 /** 多页报表：跨页表格 + 每页小计 + 全量合计 + 页码 */
 export function buildMultiPageReport(studio: DesignStudio): void {
-  studio.document.rename('销售报表')
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
+  studio.document.rename('销售报表')
   const page = studio.page.active
   page.update({
     name: '报表',

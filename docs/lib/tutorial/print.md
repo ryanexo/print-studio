@@ -4,6 +4,8 @@
 
 `studio.print(input, options?)` 把模板与数据渲染为分页 HTML，注入隐藏 iframe 并调起浏览器打印对话框。浏览器打印对话框不是打印预览；打印前的效果确认用 `studio.preview()`（第 8 课）。
 
+<DemoFrame example="print" title="第 9 课：调起浏览器打印对话框" description="打印动作由按钮触发，resolve 只代表任务已提交" :height="520" />
+
 ## 基本用法
 
 ```ts

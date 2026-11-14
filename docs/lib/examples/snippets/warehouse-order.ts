@@ -22,8 +22,8 @@ export const warehouseOrderInput: WarehouseOrderInput = {
 
 /** 出库单：固定 12 行 + 不足补空行，保证单据版式稳定（手写签字场景） */
 export function buildWarehouseOrder(studio: DesignStudio): void {
-  studio.document.rename('出库单')
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
+  studio.document.rename('出库单')
   const page = studio.page.active
   page.update({
     name: '出库单',

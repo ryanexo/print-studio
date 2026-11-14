@@ -15,8 +15,8 @@ export const batchCodesInput: BatchCodesInput = {
 
 /** 资产标签：二维码 + 一维码双码同排，grid 平铺、超页自动分页 */
 export function buildBatchCodes(studio: DesignStudio): void {
-  studio.document.rename('资产码标')
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
+  studio.document.rename('资产码标')
   const page = studio.page.active
   page.update({ name: '资产标签', width: 210, height: 297 })
 

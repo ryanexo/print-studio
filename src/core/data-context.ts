@@ -52,7 +52,16 @@ export function isPlainObject(
     return false
   }
   const prototype = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
+  if (prototype === null || prototype === Object.prototype) {
+    return true
+  }
+  // 跨 realm 对象（如独立打印预览在 iframe 里 JSON.parse 后传入宿主的数据）
+  // 的原型是对方 realm 的 Object.prototype，其原型为 null；其余原型链两层到顶的
+  // 对象按标签排除类实例等宿主对象，避免误判。
+  return (
+    Object.getPrototypeOf(prototype) === null &&
+    Object.prototype.toString.call(value) === '[object Object]'
+  )
 }
 
 /* ------------------------------------------------------------------ */
