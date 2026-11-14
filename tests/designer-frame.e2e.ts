@@ -753,3 +753,391 @@ test('keeps dialogs inside the embedded viewport on a small screen', async ({
   })
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 390)
 })
+
+for (const mode of ['body', 'container'] as const) {
+  test(`standalone print preview mounts in ${mode} without a designer`, async ({
+    page,
+  }) => {
+    await page.goto('/tests/standalone-print-preview.html')
+    const result = await page.evaluate(async (mode) => {
+      const { createPrintStudio } = await import('/src/studio.ts')
+      const { createElement, createPage } =
+        await import('/src/core/document-model.ts')
+      const { getStudioContext } =
+        await import('/src/designer/facade/bindings.ts')
+      const printPage = createPage()
+      printPage.elements.push(
+        createElement('text', { props: { text: '{{ customer }}' } }),
+      )
+      const studio = createPrintStudio({
+        initialDocument: {
+          name: 'Standalone',
+          pages: [printPage],
+          version: '1.0',
+        },
+        storage: false,
+      })
+      const ctx = getStudioContext(studio)
+      Object.assign(window, { __designer: ctx })
+      const off = ctx.events.on('*', console.log)
+      const target = document.getElementById('preview')
+      if (!target) {
+        throw new Error('Missing preview container')
+      }
+      const container = mode === 'container' ? target : undefined
+      const handle = await studio.preview(
+        { customer: '独立预览客户' },
+        { container, mode: 'designer' },
+      )
+      const frame = document.querySelector<HTMLIFrameElement>(
+        '.print-studio-preview > iframe',
+      )
+      const root = frame?.contentDocument
+      if (!root || !frame) {
+        throw new Error('Missing preview frame')
+      }
+      Object.assign(window, { previewHandle: handle, previewStudio: studio })
+      off()
+      return {
+        contextRoot: Boolean(ctx.root),
+        dialog: ctx.store().ui.activeDialog.name,
+        parent: frame.parentElement?.parentElement?.id || 'body',
+        shell: Boolean(root.querySelector('[data-designer-shell]')),
+        text: handle.element.contentDocument?.body.textContent,
+        toolbar: Boolean(root.querySelector('.preview-dialog__toolbar')),
+        warnings: handle.warnings,
+      }
+    }, mode)
+    expect(result.text).toContain('独立预览客户')
+    expect(result.shell).toBe(false)
+    expect(result.contextRoot).toBe(false)
+    expect(result.dialog).toBeNull()
+    expect(result.toolbar).toBe(true)
+    expect(result.parent).toBe(mode === 'container' ? 'preview' : 'body')
+    expect(result.warnings).toEqual([])
+    const preview = page.frameLocator('.print-studio-preview > iframe')
+    await expect(
+      preview.getByRole('button', { exact: true, name: '打印' }),
+    ).toBeEnabled()
+    await preview.getByRole('button', { exact: true, name: '打印数据' }).click()
+    await expect(preview.locator('textarea')).toHaveValue(/独立预览客户/)
+    await preview.getByRole('button', { exact: true, name: '关闭' }).click()
+    await expect(page.locator('.print-studio-preview')).toHaveCount(0)
+    await page.evaluate(() => {
+      const target = window as unknown as {
+        previewHandle: import('../src/runtime/browser-output').PreviewHandle
+        previewStudio: import('../src/studio-types').DesignStudio
+      }
+      target.previewHandle.close()
+      target.previewStudio.dispose()
+    })
+  })
+}
+
+test('standalone previews keep separate data and are released by studio disposal', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone-print-preview.html')
+  const result = await page.evaluate(async () => {
+    const { createPrintStudio } = await import('/src/studio.ts')
+    const { createElement, createPage } =
+      await import('/src/core/document-model.ts')
+    const printPage = createPage()
+    printPage.elements.push(
+      createElement('text', { props: { text: '{{ value }}' } }),
+    )
+    const studio = createPrintStudio({
+      initialDocument: { name: 'Separate', pages: [printPage], version: '1.0' },
+    })
+    const first = await studio.preview({ value: 'FIRST' }, { mode: 'designer' })
+    const second = await studio.preview(
+      { value: 'SECOND' },
+      { mode: 'designer' },
+    )
+    const texts = [
+      first.element.contentDocument?.body.textContent,
+      second.element.contentDocument?.body.textContent,
+    ]
+    first.close()
+    const retained = second.element.isConnected
+    studio.dispose()
+    return {
+      remaining: document.querySelectorAll('.print-studio-preview').length,
+      retained,
+      texts,
+    }
+  })
+  expect(result.texts[0]).toContain('FIRST')
+  expect(result.texts[1]).toContain('SECOND')
+  expect(result.retained).toBe(true)
+  expect(result.remaining).toBe(0)
+})
+
+test('standalone preview cleans up on abort, timeout, render failure and disposal during loading', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone-print-preview.html')
+  const results = await page.evaluate(async () => {
+    const { createPrintStudio } = await import('/src/studio.ts')
+    const { createPage } = await import('/src/core/document-model.ts')
+    await import('/src/designer/mount-print-preview.ts')
+    const results: { failed: boolean; mode: string; remaining: number }[] = []
+    for (const mode of ['abort', 'timeout', 'failure', 'dispose']) {
+      const controller = new AbortController()
+      const studio = createPrintStudio({
+        initialDocument: {
+          name: 'Loading',
+          pages: [createPage()],
+          version: '1.0',
+        },
+        parsers: [
+          {
+            id: 'html',
+            label: 'Test parser',
+            parse: async () => {
+              if (mode === 'failure') {
+                throw new Error('Expected preview failure')
+              }
+              return new Promise<string>(() => {})
+            },
+          },
+        ],
+      })
+      const result = studio
+        .preview(
+          {},
+          { mode: 'designer', signal: controller.signal, timeoutMs: 200 },
+        )
+        .then(
+          () => false,
+          () => true,
+        )
+      if (mode === 'abort' || mode === 'dispose') {
+        while (!document.querySelector('.print-studio-preview')) {
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          )
+        }
+        if (mode === 'abort') {
+          controller.abort()
+        } else {
+          studio.dispose()
+        }
+      }
+      const failed = await result
+      await new Promise<void>((resolve) => setTimeout(resolve, 0))
+      results.push({
+        failed,
+        mode,
+        remaining: document.querySelectorAll('.print-studio-preview').length,
+      })
+      studio.dispose()
+    }
+    return results
+  })
+  for (const result of results) {
+    expect(result, result.mode).toMatchObject({ failed: true, remaining: 0 })
+  }
+})
+
+test('standalone preview also works from the built library entry', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone-print-preview.html')
+  const result = await page.evaluate(async () => {
+    const { createPrintStudio } = await import('/dist/lib/index.js')
+    const studio = createPrintStudio({ storage: false })
+    studio.document.create()
+    studio.page.active.elements.clear()
+    studio.page.active.elements.add({
+      props: { text: '{{ value }}' },
+      type: 'text',
+    })
+    try {
+      const handle = await studio.preview(
+        { value: 'BUILT-LIB-PREVIEW' },
+        { mode: 'designer' },
+      )
+      const text = handle.element.contentDocument?.body.textContent
+      const frame = document.querySelector<HTMLIFrameElement>(
+        '.print-studio-preview > iframe',
+      )
+      const hasToolbar = Boolean(
+        frame?.contentDocument?.querySelector('.preview-dialog__toolbar'),
+      )
+      handle.close()
+      return {
+        hasToolbar,
+        remaining: document.querySelectorAll('.print-studio-preview').length,
+        text,
+      }
+    } finally {
+      studio.dispose()
+    }
+  })
+  expect(result.text).toContain('BUILT-LIB-PREVIEW')
+  expect(result.hasToolbar).toBe(true)
+  expect(result.remaining).toBe(0)
+})
+
+for (const entry of ['source', 'lib']) {
+  test(`standalone preview preserves designer state, extensions and error reporting (${entry})`, async ({
+    page,
+  }) => {
+    const events: string[] = []
+    const pageErrors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'log') {
+        events.push(message.text())
+      }
+    })
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    await page.goto(
+      `/tests/designer-frame.html${entry === 'lib' ? '?lib' : ''}`,
+    )
+    const designer = page.frameLocator('#designer > iframe')
+    await expect(designer.locator('[data-designer-shell]')).toBeVisible()
+    await page.evaluate(async () => {
+      const target = window as unknown as {
+        __designer: import('../src/designer/context/editor-context').EditorContext
+        designer: { ready: Promise<void> }
+      }
+      await target.designer.ready
+      const ctx = target.__designer
+      const store = ctx.store()
+      store.document.create()
+      store.element.removeIds(
+        store.page.active?.elements.map((element) => element.id) ?? [],
+      )
+      store.element.add('text', { props: { text: '{{ value }}' } })
+      ctx.events.on('*', console.log)
+      const printCalls: {
+        sameContext: boolean
+        text: null | string | undefined
+      }[] = []
+      const captured: string[] = []
+      ctx.errors.subscribe((event) => captured.push(String(event.error)))
+      ctx.commands.register({
+        id: 'preview.print',
+        run(context, target) {
+          const view = target as Window
+          printCalls.push({
+            sameContext: context.store() === store,
+            text: view.document.body.textContent,
+          })
+        },
+        title: 'Host print extension',
+      })
+      store.ui.openDialog('preview', undefined, undefined, undefined, {
+        previewInput: { value: 'Designer input' },
+      })
+      const documentBefore = JSON.stringify(store.document.getDocument())
+      const handle = (await ctx.commands.invoke(
+        'output.preview',
+        { value: 'Standalone input' },
+        { mode: 'designer' },
+      )) as import('../src/runtime/browser-output').PreviewHandle
+      Object.assign(window, {
+        captured,
+        documentBefore,
+        previewHandle: handle,
+        printCalls,
+      })
+    })
+    await expect(
+      designer.getByRole('dialog', { exact: true, name: '打印预览' }),
+    ).toBeVisible()
+    const standalone = page.frameLocator('.print-studio-preview > iframe')
+    await standalone
+      .getByRole('button', { exact: true, name: '打印数据' })
+      .click()
+    await standalone
+      .locator('textarea')
+      .fill('{"value":"Edited standalone input"}')
+    await expect(
+      standalone
+        .frameLocator('iframe[data-designer-preview-frame]')
+        .locator('body'),
+    ).toContainText('Edited standalone input')
+    await standalone.getByRole('button', { exact: true, name: '打印' }).click()
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          return (window as unknown as { printCalls: unknown[] }).printCalls
+        }),
+      )
+      .toEqual([
+        {
+          sameContext: true,
+          text: expect.stringContaining('Edited standalone input'),
+        },
+      ])
+    await page.evaluate(() => {
+      const view = document.querySelector<HTMLIFrameElement>(
+        '.print-studio-preview > iframe',
+      )?.contentWindow
+      if (!view) {
+        throw new Error('Missing standalone preview window')
+      }
+      view.dispatchEvent(
+        new ErrorEvent('error', {
+          error: new Error('Post-ready preview error'),
+        }),
+      )
+      view.dispatchEvent(
+        new PromiseRejectionEvent('unhandledrejection', {
+          promise: Promise.resolve(),
+          reason: new Error('Post-ready preview rejection'),
+        }),
+      )
+    })
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          return (window as unknown as { captured: string[] }).captured
+        }),
+      )
+      .toEqual(
+        expect.arrayContaining([
+          'Error: Post-ready preview error',
+          'Error: Post-ready preview rejection',
+        ]),
+      )
+    await standalone.getByRole('button', { exact: true, name: '关闭' }).click()
+    await expect(page.locator('.print-studio-preview')).toHaveCount(0)
+    await designer.getByRole('button', { exact: true, name: '打印' }).click()
+    const result = await page.evaluate(() => {
+      const target = window as unknown as {
+        __designer: import('../src/designer/context/editor-context').EditorContext
+        documentBefore: string
+        printCalls: { sameContext: boolean; text: string }[]
+      }
+      return {
+        dialog: target.__designer.store().ui.activeDialog.name,
+        documentUnchanged:
+          JSON.stringify(target.__designer.store().document.getDocument()) ===
+          target.documentBefore,
+        printCalls: target.printCalls,
+      }
+    })
+    expect(result.documentUnchanged).toBe(true)
+    expect(result.dialog).toBe('preview')
+    expect(result.printCalls[1]).toEqual({
+      sameContext: true,
+      text: expect.stringContaining('Designer input'),
+    })
+    expect(
+      events.some(
+        (event) =>
+          event.startsWith('command:before') && event.includes('preview.print'),
+      ),
+    ).toBe(true)
+    expect(
+      events.some(
+        (event) =>
+          event.startsWith('command:after') && event.includes('preview.print'),
+      ),
+    ).toBe(true)
+    expect(pageErrors).toEqual([])
+  })
+}

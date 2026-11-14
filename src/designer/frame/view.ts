@@ -1,14 +1,22 @@
 import { createApp, h } from 'vue'
 
+import type { PrintPreviewSource } from '../components/dialogs/print-preview-source'
 import type { PrintDesignerProps } from '../types'
 
 import PrintDesigner from '../print-designer.vue'
+import PrintPreview from '../print-preview.vue'
 
 export interface DesignerFrameProps extends PrintDesignerProps {
   'onDirty-change'?: (dirty: boolean) => void
   onDispose(): void
   onError(error: unknown): void
   onReady(): void
+  preview?: {
+    onError(error: unknown): void
+    onReady(element: HTMLIFrameElement, warnings: string[]): void
+    source: PrintPreviewSource
+    timeoutMs?: number
+  }
 }
 
 export function mountDesignerView(
@@ -17,6 +25,9 @@ export function mountDesignerView(
 ): () => void {
   const app = createApp({
     render() {
+      if (props.preview) {
+        return h(PrintPreview, props)
+      }
       return h(PrintDesigner, props)
     },
   })

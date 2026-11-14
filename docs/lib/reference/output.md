@@ -6,7 +6,7 @@ DesignStudio 的输出入口共用同一条渲染流程：解析绑定 → 展�
 
 | 调用 | 返回 | 用途 |
 | --- | --- | --- |
-| `studio.preview(input?, options?)` | `Promise<PreviewHandle>` | 浏览器内预览（全屏遮罩或指定容器） |
+| `studio.preview(input?, options?)` | `Promise<PreviewHandle>` | 浏览器内预览（iframe 输出或独立 Designer 打印预览） |
 | `studio.print(input?, options?)` | `Promise<{ warnings: string[] }>` | 打开浏览器打印对话框 |
 | `studio.toHTML(input?, options?, execution?)` | `Promise<HtmlResult>` | 生成独立 HTML 字符串 |
 | `studio.toPDF(input?, options?, execution?)` | `Promise<PdfResult>` | 生成 PDF Blob |
@@ -26,23 +26,41 @@ handle.close() // 关闭并中止加载
 // 使用 Designer 的打印预览对话框
 await studio.preview(input, { mode: 'designer' })
 
+// 无需 studio.mount()，在指定容器内展示完整打印预览
+await studio.preview(input, {
+  mode: 'designer',
+  container: document.getElementById('pv')!,
+})
+
 // 嵌入指定容器
-const embedded = await studio.preview(input, { container: document.getElementById('pv')! })
+const embedded = await studio.preview(input, {
+  container: document.getElementById('pv')!,
+})
 console.log(embedded.element, embedded.warnings)
 ```
 
 <ApiTable
-  label="BrowserOutputOptions"
+  label="PreviewOptions"
   :defaults="true"
   :rows="[
-    { name: 'container', type: 'HTMLElement', summary: '预览 iframe 宿主容器', description: '需明确高度；缺省为全屏遮罩；Designer 模式下忽略' },
-    { name: 'mode', type: 'iframe | designer', summary: '预览方式', default: 'iframe', description: 'designer 打开设计器打印预览对话框' },
+    { name: 'container', type: 'HTMLElement', summary: '预览宿主容器', description: '需明确高度；缺省挂载到 body 并全屏展示' },
+    { name: 'mode', type: 'iframe | designer', summary: '预览方式', default: 'iframe', description: 'designer 独立挂载完整打印预览，无需挂载设计器' },
     { name: 'signal', type: 'AbortSignal', summary: '取消渲染与帧就绪等待' },
     { name: 'timeoutMs', type: 'number', summary: '等待上限', default: '60000', description: '覆盖字体准备、渲染与 iframe 资源就绪' },
   ]"
 />
 
 `PreviewHandle`：`element: HTMLIFrameElement`（sandbox 限制脚本）、`warnings: string[]`、`close()`。
+
+`mode: 'designer'` 独立挂载 Designer 的打印预览，复用页面导航、缩放、打印数据编辑与打印功能。省略 `input` 时使用示例数据：
+
+- 无需调用 `studio.mount()`；指定 `container` 时在容器内展示，缺省挂载到 `body`。界面样式由独立 iframe 隔离。
+- 每次调用使用调用时的文档与输入数据快照，不占用已挂载设计器的弹窗状态。
+- 元素与解析器沿用当前工作区的注册表；预览中的打印操作通过当前工作区的 `preview.print` 命令执行，支持命令替换及 `command:*` 事件订阅。
+- `signal` 与 `timeoutMs` 控制首轮渲染和资源就绪等待；Promise 在首轮预览就绪后 resolve，`element` 指向显示打印内容的 iframe，`warnings` 包含渲染和资源告警。
+- 关闭窗口、调用 `close()` 或 `studio.dispose()` 会释放预览界面与预览渲染会话。`close()` 可以重复调用。
+
+`PreviewOptions.mode` 仅用于 `studio.preview()`；`renderer.preview()` 和 `print()` 的选项仍为 `BrowserOutputOptions`。
 
 ## print()
 
@@ -55,7 +73,9 @@ const { warnings } = await studio.print(input, { timeoutMs: 30000 })
 ## toHTML() / toPDF()
 
 ```ts
-const { html, warnings, execution } = await studio.toHTML(input, { title: '销售订单' })
+const { html, warnings, execution } = await studio.toHTML(input, {
+  title: '销售订单',
+})
 const { blob } = await studio.toPDF(input, undefined, { timeoutMs: 30000 })
 ```
 
@@ -66,8 +86,16 @@ const { blob } = await studio.toPDF(input, undefined, { timeoutMs: 30000 })
 结果类型：
 
 ```ts
-interface HtmlResult { html: string; warnings: string[]; execution: RenderExecution }
-interface PdfResult { blob: Blob; warnings: string[]; execution: RenderExecution }
+interface HtmlResult {
+  html: string
+  warnings: string[]
+  execution: RenderExecution
+}
+interface PdfResult {
+  blob: Blob
+  warnings: string[]
+  execution: RenderExecution
+}
 
 interface RenderExecution {
   backend: 'hybrid' | 'main' | 'worker'
@@ -109,7 +137,7 @@ container.appendChild(iframe)
 | --- | --- | --- | --- |
 | 模板编辑视图 | `studio.mount({ el })` | 编辑 | 设计器画布，编辑态（示例数据或空白） |
 | 数据预览 | `settings.previewWithData` | 预览 | 画布按数据源 `sampleData` 解析绑定 |
-| 打印预览 | `studio.preview(input)` | 预览 | 查看注入打印数据后的输出效果与绑定告警（iframe 隔离） |
+| 打印预览 | `studio.preview(input)` / `studio.preview(input, { mode: 'designer' })` | 预览 | iframe 模式查看注入数据后的输出效果；Designer 模式提供分页导航、缩放、数据编辑与打印操作 |
 | 浏览器打印 | `studio.print(input)` | 打印 | 调起浏览器打印对话框，不是预览 |
 | 自定义展示 | `studio.toHTML(input)` | 导出 | 生成 HTML，自行嵌入页面或弹窗展示 |
 | PDF 导出 | `studio.toPDF(input)` | 导出 | 生成 PDF Blob，由宿主下载或上传 |

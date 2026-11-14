@@ -51,7 +51,10 @@ export function createPreviewController(
   let pending: AbortController | undefined
   let generation = 0
 
-  async function show(input: Record<string, unknown>) {
+  async function show(
+    input: Record<string, unknown>,
+    mode: 'iframe' | 'designer' = 'iframe',
+  ) {
     generation += 1
     const request = generation
     pending?.abort()
@@ -61,6 +64,7 @@ export function createPreviewController(
     pending = controller
     try {
       const handle = await studio.preview(input, {
+        mode,
         container,
         signal: controller.signal,
         timeoutMs: 30000,

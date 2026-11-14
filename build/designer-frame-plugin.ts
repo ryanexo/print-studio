@@ -27,6 +27,10 @@ const sharedModules: Record<string, { exports: string[]; key: string }> = {
     exports: ['DesignerException', 'isDesignerException', 'describeError'],
     key: 'errors',
   },
+  'designer/commands/domain-commands': {
+    exports: ['installDomainCommands'],
+    key: 'domainCommands',
+  },
   'designer/context/editor-runtime': {
     exports: ['EditorContextKey', 'createEditorRuntime'],
     key: 'editorRuntime',

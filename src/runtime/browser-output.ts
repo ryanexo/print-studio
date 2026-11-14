@@ -10,6 +10,7 @@ export interface PreviewHandle {
 
 export interface BrowserOutputOptions {
   container?: HTMLElement
+  /** 仅 studio.preview() 使用，其他浏览器输出入口忽略此选项。 */
   mode?: 'designer' | 'iframe'
   signal?: AbortSignal
   timeoutMs?: number
@@ -39,6 +40,27 @@ export function createBrowserOutput() {
       clearTimeout(timer)
     }
     timers.clear()
+  }
+
+  function track(handle: PreviewHandle): PreviewHandle {
+    if (disposed) {
+      handle.close()
+      throw new Error('Print studio has been disposed')
+    }
+    const tracked: PreviewHandle = {
+      close() {
+        handle.close()
+        handles.delete(tracked)
+      },
+      get element() {
+        return handle.element
+      },
+      get warnings() {
+        return handle.warnings
+      },
+    }
+    handles.add(tracked)
+    return tracked
   }
 
   async function open(
@@ -138,5 +160,5 @@ export function createBrowserOutput() {
     }
   }
 
-  return { dispose, preview: open, print }
+  return { dispose, preview: open, print, track }
 }

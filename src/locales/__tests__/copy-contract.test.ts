@@ -112,7 +112,7 @@ describe('copy contracts', () => {
     )
 
     const previewDialog = readFileSync(
-      join(sourceRoot, 'designer/components/dialogs/preview-dialog.vue'),
+      join(sourceRoot, 'designer/components/dialogs/print-preview-dialog.vue'),
       'utf8',
     )
     expect(previewDialog).toContain(
