@@ -1,41 +1,35 @@
 # 版本与迁移
 
-## 当前文档基线
+## 版本基线
 
-当前包版本为 **0.1.0**，文档 JSON 的 `DOCUMENT_VERSION` 为 **1.0**，两者是相互独立的版本号。源码可构建不表示同名包已发布到 npm。
+包版本为 **0.1.0**（见 `package.json` 的 `version` 字段）；文档 JSON 的格式版本为 **'1.0'**（常量 `DOCUMENT_VERSION`，从 `print-studio/core` 导出）。两者相互独立：包版本随功能发布演进，文档格式版本只在文档结构变化时调整。
 
-| 项目 | 当前范围 | 验证边界 |
-| --- | --- | --- |
-| 模块 | ESM，按 `exports` 使用公共入口 | 不提供 CommonJS 接入承诺 |
-| Vue | 生成包声明 `^3.5.0` 运行时依赖 | 示例使用 Vue 3.5；宿主应确保共享兼容 Vue 实例 |
-| 状态与界面依赖 | Pinia、vue-i18n、TDesign 随生成包声明安装 | 无需宿主为独立工作区安装 Pinia 插件 |
-| 桌面 Chromium | 提供 Playwright 浏览器验收脚本 | 具体通过状态以当前执行结果为准；系统打印需人工验收 |
-| Firefox / Safari | 使用浏览器 DOM、Canvas、字体与下载能力 | 尚无自动验收，不声明最低支持版本 |
-| 移动端 | 可打开文档；设计器需足够宽高 | 尚未完成触控设计与打印验收 |
-| Node.js / SSR | 静态导入能力不等于服务端输出 | DOM / Canvas 输出不承诺在服务端直接运行 |
-| PDF / 图片 / 字体 | 浏览器资源加载与跨域策略参与结果 | 需使用实际资源和设备验收 |
+## 兼容范围
 
-目前没有已发布历史版本对应的独立文档站，也没有经过验证的完整浏览器最低版本矩阵。后续发布时保留对应 tag 的文档与验收记录，再为可访问的历史站点增加版本选择；不生成没有对应发布产物的版本链接。
-
-## 入口迁移对照
-
-| 旧用法或场景 | 当前入口与操作 |
+| 项目 | 说明 |
 | --- | --- |
-| 将设计器运行时当作纯输出实例 | 从 `print-studio/runtime` 导入 `createPrintRenderer`，按[纯输出迁移](../reference/renderer)调整 |
-| Vue 页面反复创建独立工作区 | `print-studio/vue` 的 `usePrintStudio`；显式共享实例并确认上下文复用条件 |
-| 非 Vue 宿主挂载界面 | `createPrintStudio()` 后调用 `studio.mount({ el })`；卸载 `unmount`，销毁 `dispose`。低阶等价入口为 `print-studio/designer` 的 `mountPrintDesigner` |
-| 导入内部源码路径 | 改用包导出的根、`core`、`vue`、`designer`、`runtime` 入口 |
-| 保存文档后直接修改快照 | 经 `studio.document/page/...` API 修改；加载后重新查询句柄 |
-| 设计器注册了自定义元素，输出端未注册 | 在加载文档前，两侧注册同一份纯元素定义 |
+| 模块格式 | 纯 ESM，经公共入口（`print-studio` / `print-studio/core` / `print-studio/designer` / `print-studio/runtime` / `print-studio/vue`）导入，不提供 CommonJS 接入 |
+| Vue | `^3.5.0`；宿主与库需共享同一份兼容的 Vue 实例 |
+| 界面依赖 | pinia、vue-i18n、tdesign-vue-next、tdesign-icons-vue-next 随包自动安装，无需宿主额外接入 |
+| 浏览器 | 输出与设计器使用标准 DOM、Canvas、字体与下载能力；系统打印行为由浏览器决定，建议按目标浏览器实际验收 |
+| 移动端 | 可打开文档；设计器需要足够的容器宽高 |
+| Node.js / SSR | 模板渲染依赖浏览器环境，不在服务端直接运行 |
+| PDF / 图片 / 字体 | 浏览器资源加载与跨域策略参与输出结果，需用实际资源验证 |
 
-迁移前导出 JSON 备份，保留数据绑定样例；迁移后验证加载、编辑、保存恢复、HTML、PDF 与预览清理。元素自身属性演进通过 `normalizeProps` 保持幂等，不能假设包版本更新会自动迁移所有业务类型。
+## 文档格式与加载行为
 
-## 输出资源准备变更
+`deserializeDocument`（`print-studio/core`）对传入 JSON 宽容处理：
 
-输出方法的主要参数顺序保持不变，新增 `rendering.fonts` 字体源配置及 `execution.timeoutMs`。升级时将手动等待 `document.fonts.ready` 的输出流程改为直接等待输出 API；业务字体需通过 `rendering.fonts` 或可读取的 `@font-face` 提供，自定义文本元素补充 `getResources`，见[资源契约](../reference/plugins#自定义元素的字体资源)。
+- 未知元素类型被剔除，类型记录在返回值 `skippedTypes` 中；
+- 缺少页面的文档补空白模板，悬空的 `templateId` 置空；
+- 旧字段 `repeatOnEveryPage` 不再有效，加载时被忽略。
 
-字体会在测量和分页前加载，因此实际字体尺寸可能改变旧输出的换行和页数。字体失败会拒绝输出；默认 60000ms 的资源任务超时覆盖准备与渲染，预览和打印还包含 iframe 等待，原先仅将 `timeoutMs` 当作页面装载超时的调用需要重新评估预算。对慢速资源可显式增大该值，不能仅调整 `workerTimeoutMs`。验证普通及旋转文本、表格、远程字体与图片的失败、取消和销毁清理。
+需要严格校验时，`createPrintStudio({ strictInitialDocument: true })` 会在初始文档含未知类型时抛出 `document.unsupported-elements`，不静默剔除。
 
-## 发布时维护
+## 升级建议
 
-每次发布核对包版本、导出入口、运行时依赖、文档 JSON 版本和实验能力，运行 `pnpm build` 与 `pnpm docs:test`，记录操作系统及浏览器版本。新增历史文档站后，版本入口必须指向实际可访问产物；尚无验证的浏览器和设备保留“未验收”。
+- 升级包版本前导出模板 JSON 备份，保留数据源示例数据。
+- 升级后验证：加载既有文档、编辑、保存恢复、HTML / PDF 输出与预览清理。
+- 元素属性在加载时会做兼容归一化（补全缺省、迁移旧字段），且该过程幂等；不要假设包版本更新会自动改写业务字段。
+- 设计器与输出端注册的自定义元素定义需保持一致，加载文档前两侧都完成注册。
+- 字体在测量与分页前加载，实际字体可能改变换行与页数；资源加载与超时行为见[字体与资源](../reference/output#字体与资源)。

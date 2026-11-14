@@ -2,19 +2,7 @@
 
 类型标识 `rect`，快捷键 `r`，默认尺寸 60×40 mm。用于底色块、分区框与标签边框。
 
-<ApiTable
-  label="属性"
-  :defaults="true"
-  :rows="[
-    { name: 'fill', type: 'string', summary: '填充色', default: &quot;'transparent'&quot; },
-    { name: 'stroke', type: 'string', summary: '描边色', default: &quot;'#333333'&quot; },
-    { name: 'strokeWidth', type: 'number', summary: '描边宽度', default: '0.4', description: 'mm' },
-    { name: 'dash', type: 'string', summary: '虚线样式', default: &quot;'solid'&quot;, description: &quot;'solid' / 'dashed' / 'dotted'&quot; },
-    { name: 'radius', type: 'number', summary: '圆角半径', default: '0', description: 'mm；椭圆元素无此属性' },
-  ]"
-/>
-
-## 示例
+## 基本用法
 
 ```ts
 page.elements.add({
@@ -36,6 +24,20 @@ page.elements.add({
   props: { fill: 'transparent', stroke: '#999999', dash: 'dashed' },
 })
 ```
+
+## 属性
+
+<ApiTable
+  label="属性"
+  :defaults="true"
+  :rows="[
+    { name: 'fill', type: 'string', summary: '填充色', default: &quot;'transparent'&quot; },
+    { name: 'stroke', type: 'string', summary: '描边色', default: &quot;'#333333'&quot; },
+    { name: 'strokeWidth', type: 'number', summary: '描边宽度', default: '0.4', description: 'mm' },
+    { name: 'dash', type: 'string', summary: '虚线样式', default: &quot;'solid'&quot;, description: &quot;'solid' / 'dashed' / 'dotted'&quot; },
+    { name: 'radius', type: 'number', summary: '圆角半径', default: '0', description: 'mm；圆形元素无此属性' },
+  ]"
+/>
 
 ## 注意事项
 

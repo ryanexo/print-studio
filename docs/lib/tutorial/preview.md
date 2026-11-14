@@ -1,16 +1,18 @@
 # 8. 模板预览
 
-「预览」提供五种形态，先区分再选择 API：
+前置：第 2 课创建的 `DesignStudio` 实例；本课「数据预览」一节需要挂载设计器（挂载详见第 12 课）。
 
-| 形态 | 调用 | 呈现内容 |
+库的输出动作分三类：**预览**（查看注入数据后的输出效果，不落纸）、**打印**（调起浏览器打印对话框）、**导出**（生成 HTML / PDF 文件）。本课聚焦预览，先区分各形态再选择 API：
+
+| 形态 | 调用 | 说明 |
 | --- | --- | --- |
-| 模板编辑视图 | `studio.mount({ el })` | 设计器画布（编辑态，空白或示例数据） |
-| 带数据画布预览 | `settings.previewWithData` | 画布按 `sampleData` 渲染绑定 |
-| 带数据输出预览 | `studio.preview(input)` | **成品视图**：渲染真实数据的 iframe |
-| 打印预览 | `studio.print(input)` | 浏览器打印对话框内的分页预览 |
-| 自定义展示 | `studio.toHTML(input)` | HTML 字符串，自行嵌入页面 |
+| 模板编辑视图 | `studio.mount({ el })` | 设计器画布（编辑态，空白或示例数据，见第 12 课） |
+| 数据预览 | 设计器设置 `previewWithData` | 画布按各数据源 `sampleData` 解析绑定 |
+| 打印预览 | `studio.preview(input)` | 注入打印数据后的输出效果与绑定告警（iframe 隔离）；挂载设计器后也可从界面打开预览对话框 |
+| 浏览器打印 | `studio.print(input)` | 调起浏览器打印对话框——不是预览，见[第 9 课](./print) |
+| 自定义展示 | `studio.toHTML(input)` | 返回 HTML 字符串，宿主自行嵌入，见[第 10 课](./export) |
 
-## preview()：带数据预览
+## preview()：注入数据后的输出预览
 
 ```ts
 // 全屏遮罩（带关闭按钮）
@@ -18,9 +20,10 @@ const handle = await studio.preview({ customer: { name: '张女士' } })
 handle.close()
 
 // 嵌入指定容器
-const embedded = await studio.preview(input, {
-  container: document.getElementById('preview-box')!,
-})
+const embedded = await studio.preview(
+  { customer: { name: '张女士' } },
+  { container: document.getElementById('preview-box')! },
+)
 console.log(embedded.warnings)
 ```
 
@@ -36,15 +39,12 @@ console.log(embedded.warnings)
 
 返回 `PreviewHandle`：`element`（iframe）、`warnings`、`close()`。
 
-## previewWithData：画布内预览
+## previewWithData：画布内数据预览
 
 ```ts
-const studio = createPrintStudio({
-  storage: false,
-  // 挂载时经 settings 开启
-})
+const studio = createPrintStudio({ storage: false })
 await studio.mount({
-  el: '#designer',
+  el: '#designer', // 容器需有明确高度；挂载用法详见第 12 课
   settings: { previewWithData: true },
 })
 ```
@@ -54,14 +54,18 @@ await studio.mount({
 ## 自定义预览容器
 
 ```ts
-const { html } = await studio.toHTML(input)
-box.innerHTML = html // HTML 自带样式与 @page 规则，可直接嵌入
+const input = { customer: { name: '张女士' } } // 打印数据（见第 6 课）
+const box = document.createElement('iframe')
+const { html, warnings } = await studio.toHTML(input)
+box.srcdoc = html // toHTML 返回完整 HTML 文档，须用 iframe.srcdoc 嵌入
+document.body.append(box)
+console.log(warnings)
 ```
 
 ## 注意事项
 
-- 预览与打印共用渲染管线：展开循环 → 物化模板 → HTML。**预览结果 ≠ 可编辑文档**。
+- 预览与打印、导出共用同一条渲染管线，输出为成品视图；**预览结果不是可编辑文档**。
 - `preview()` 的 Promise resolve 表示 iframe 内容就绪；`close()` 中止加载并移除。
-- 需要在预览后打印时直接调 `print(input)`，不要复用预览 iframe（打印管线会自建隐藏 iframe）。
+- 浏览器打印对话框不是打印预览；需要打印时直接调 `studio.print(input)`（第 9 课），不要复用预览 iframe。
 
 下一课：[执行打印](./print)。

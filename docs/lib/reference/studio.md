@@ -1,6 +1,6 @@
 # createPrintStudio()
 
-`createPrintStudio()` 是库集成的核心入口：创建一个可编辑的打印工作区，返回 `DesignStudio` 实例，聚合文档、页面、元素、数据、输出与事件等全部业务 API。
+`createPrintStudio()` 是库集成的核心入口：创建 `DesignStudio` 实例，聚合文档、页面、元素、数据、输出与事件等全部业务 API。
 
 ```ts
 import { createPrintStudio } from 'print-studio'
@@ -22,19 +22,19 @@ const studio: DesignStudio = createPrintStudio(options)
   label="选项"
   :defaults="true"
   :rows="[
-    { name: 'initialDocument', type: 'PrintDocument', summary: '初始文档', description: '传入完整文档对象作为初始内容；自动草稿优先于该选项' },
+    { name: 'initialDocument', type: 'PrintDocument', summary: '初始文档', description: '传入完整文档对象作为初始内容；优先于自动草稿，仅在未提供该选项时读取草稿' },
     { name: 'createDocument', type: '() => PrintDocument', summary: '自定义新建文档工厂', description: '「新建文档」与无 initialDocument 且无存储文档时的初始文档工厂；两个场景均缺省时，新建为种子文档、初始为内置欢迎模板；工厂返回的文档必须至少包含一页' },
-    { name: 'storage', type: 'DocumentStorage | false', summary: '本地草稿存储', description: '默认写入 localStorage；传 false 关闭自动草稿（Playground 示例均如此）' },
-    { name: 'onSave', type: '(json: string) => void | Promise<void>', summary: '保存回调', description: '配置后 document.save() 交给宿主处理（如上传服务端）' },
+    { name: 'storage', type: 'DocumentStorage | false', summary: '自动草稿存储', default: 'false', description: '默认 false 不启用自动草稿；传入存储对象启用，形状为 { get(): string | null; set(document: string): void }，草稿以 JSON 字符串读写' },
+    { name: 'onSave', type: '(document: PrintDocument) => Promise<void>', summary: '保存回调', description: '配置后 document.save() 把当前文档对象交给宿主处理（如 JSON.stringify 后上传服务端）；未配置时 save() 抛错，见 [studio.document](./document)' },
     { name: 'defaultElementType', type: 'string', summary: '默认元素类型', default: &quot;'text'&quot;, description: '画布点击创建的元素类型' },
     { name: 'errors', type: 'ErrorRuntime', summary: '错误运行时', description: '不传时自动创建独立实例' },
-    { name: 'persistPreferences', type: 'boolean', summary: '是否持久化界面偏好', description: '视图布局等用户偏好' },
-    { name: 'preferenceStorage', type: 'Storage', summary: '偏好存储实现', description: '自定义偏好读写位置' },
-    { name: 'pluginPolicy', type: 'object', summary: '插件装载策略', description: '控制默认插件集合' },
-    { name: 'strictInitialDocument', type: 'boolean', summary: '严格校验初始文档', description: 'true 时初始文档解析失败直接抛错' },
+    { name: 'persistPreferences', type: 'boolean', summary: '是否持久化界面偏好', default: 'false', description: 'true 时持久化视图布局等偏好，preferenceStorage 缺省为 localStorage 实现' },
+    { name: 'preferenceStorage', type: 'PreferenceStorage', summary: '偏好存储实现', description: '自定义偏好读写位置，形状为 { get(key): string | null; set(key, value): void }，仅在 persistPreferences 启用时生效' },
+    { name: 'pluginPolicy', type: 'PluginPolicy', summary: '插件装载策略', description: '{ allowLegacy?; permissions? }：是否允许旧形态插件、宿主授予插件的最大权限集合' },
+    { name: 'strictInitialDocument', type: 'boolean', summary: '严格校验初始文档', description: 'true 时初始文档含未注册元素类型直接抛 document.unsupported-elements 异常' },
     { name: 'elements', type: 'ElementDefinition[]', summary: '自定义元素', description: '补充或覆盖同类型内置元素，经注册表生效' },
     { name: 'parsers', type: 'DocumentParser[]', summary: '自定义解析器', description: '补充或覆盖同 ID 解析器' },
-    { name: 'rendering', type: '{ fonts?; worker; workerTimeoutMs }', summary: '渲染配置', description: 'worker 默认 false，workerTimeoutMs 默认 60000；fonts 见《输出选项》' },
+    { name: 'rendering', type: '{ fonts?; worker?; workerTimeoutMs? }', summary: '渲染配置', description: 'worker 默认 false，workerTimeoutMs 默认 60000（ms）；fonts 配置自定义字体，见[字体与资源](./output#字体与资源)' },
   ]"
 />
 
@@ -50,22 +50,22 @@ const studio: DesignStudio = createPrintStudio(options)
 | `history` | 历史 | 撤销 / 重做 / 提交 |
 | `dataSource` | 数据 | 数据源 upsert / get / list / remove |
 | `repeatGroup` | 布局 | 循环区块（标签平铺、批量） |
-| `followBlock` | 布局 | 跟随区块（签字区联动） |
+| `followBlock` | 布局 | 跟随块（签字区联动） |
 | `preview` / `print` | 输出 | 浏览器预览与打印，见 [预览 / 打印 / 导出](./output) |
 | `toHTML` / `toPDF` | 输出 | 生成 HTML 字符串 / PDF Blob |
-| `export` | 输出 | JSON / HTML / PDF 导出与下载 |
+| `export` | 输出 | JSON 序列化与 HTML / PDF 生成，见 [预览 / 打印 / 导出](./output) |
 | `events` | 事件 | `events.on(type, handler)`，见 [事件 API](./events) |
 | `state` | 状态 | 快照订阅，见下文 |
 | `errors` | 错误 | 统一错误运行时 |
 | `plugins` / `use` | 扩展 | 插件安装与管理，见 [插件与扩展](./plugins) |
 | `mount` / `unmount` | 视图 | 挂载 / 卸载可视化设计器 |
-| `dispose` | 生命周期 | 销毁工作区，联动卸载视图 |
+| `dispose` | 生命周期 | 销毁实例，联动卸载视图 |
 
 ## 通用实体句柄
 
-页面、元素、页面模板、循环区块和跟随区块的查询都返回**句柄**：只读 `id`、`data` 快照，以及 `update(patch)`、`remove()`。约定：
+页面、元素、页面模板、循环区块和跟随块的查询都返回**句柄**：只读 `id`、`data` 快照，以及 `update(patch)`、`remove()`。引用参数统一为 `EntityReference`（ID 字符串或带只读 `id` 的对象）。约定：
 
-- 集合 `get(ref)` 查询句柄（`ref` 为 ID 字符串或带只读 `id` 的对象），`list` 返回句柄数组（属性，不是函数）。
+- 集合 `get(ref)` 查询句柄，`list` 返回句柄数组（属性，不是函数）。
 - 删除后句柄的 `data` 为 `undefined`；加载另一份文档后应重新查询句柄。
 - `data` 是快照，直接修改快照不会生效，更新必须走句柄或集合方法。
 
@@ -76,11 +76,11 @@ const studio: DesignStudio = createPrintStudio(options)
   :defaults="false"
   :rows="[
     { name: 'selection.ids / selection.nodes', type: 'string[] / ElementNode[]', summary: '选区 ID / 元素快照' },
-    { name: 'selection.set(refs)', type: '(refs: ElementRef[]) => void', summary: '设置选区', description: '接收元素引用数组' },
+    { name: 'selection.set(refs)', type: '(refs: EntityReference[]) => void', summary: '设置选区', description: '接收元素引用数组' },
     { name: 'selection.all() / selection.clear()', type: '() => void', summary: '全选 / 清空选区' },
-    { name: 'edit.align(mode)', type: &quot;mode: 'left'|'right'|'top'|'bottom'|'hcenter'|'vcenter'&quot;, summary: '对齐选中元素' },
-    { name: 'edit.distribute(axis)', type: &quot;axis: 'h'|'v'&quot;, summary: '等距分布' },
-    { name: 'edit.distributeSpacing(axis)', type: &quot;axis: 'h'|'v'&quot;, summary: '按间距分布' },
+    { name: 'edit.align(mode, options?)', type: &quot;(mode: AlignMode, options?: AlignOptions) => void&quot;, summary: '对齐选中元素', description: &quot;AlignMode 为 'left'|'right'|'top'|'bottom'|'hcenter'|'vcenter'；options 可指定选区 / 页面 / 关键对象基准&quot; },
+    { name: 'edit.distribute(mode, options?)', type: &quot;(mode: 'h' | 'v' | AlignMode, options?: AlignOptions) => void&quot;, summary: '等距分布', description: '按边缘或中心点等距，首尾对象不动；&quot;h&quot; / &quot;v&quot; 为按中心分布的旧版简写' },
+    { name: 'edit.distributeSpacing(direction, options?)', type: &quot;(direction: 'h' | 'v', options?: DistributeSpacingOptions) => void&quot;, summary: '按间距分布', description: '按相邻对象间的实际空白等距；options.spacing 指定固定间距（mm，缺省自动计算）' },
     { name: 'edit.nudge(dx, dy)', type: '(dx: number, dy: number) => void', summary: '按 mm 移动选中元素' },
     { name: 'edit.sendTo(edge)', type: &quot;edge: 'front'|'back'&quot;, summary: '置顶 / 置底' },
     { name: 'edit.reorder(offset)', type: '(offset: number) => void', summary: '叠放索引增量调整' },
@@ -118,9 +118,9 @@ const studio: DesignStudio = createPrintStudio(options)
   label="调用"
   :defaults="false"
   :rows="[
-    { name: 'mount(options)', type: '(options: StudioMountOptions) => Promise<void>', summary: '挂载可视化设计器', description: 'resolve 即界面与插件就绪；一个工作区同时只挂载一个设计器，重复挂载 reject' },
-    { name: 'unmount()', type: '() => void', summary: '卸载设计器视图', description: '工作区与文档保留，可重复调用；就绪前调用返回 AbortError' },
-    { name: 'dispose()', type: '() => void', summary: '销毁工作区', description: '联动 unmount 并释放资源；之后实例不可再用。没有 destroy 方法' },
+    { name: 'mount(options)', type: '(options: StudioMountOptions) => Promise<void>', summary: '挂载可视化设计器', description: 'resolve 即界面与插件就绪；同一实例同时只挂载一个设计器，重复挂载以异常拒绝' },
+    { name: 'unmount()', type: '() => void', summary: '卸载设计器视图', description: '移除视图，实例与文档保留，可重复调用；在 mount() 挂起期间调用会使挂起中的 mount() Promise 以 AbortError 拒绝' },
+    { name: 'dispose()', type: '() => void', summary: '销毁实例', description: '联动 unmount 并释放事件、插件与文档存储等资源；之后实例不可再用' },
   ]"
 />
 
@@ -139,7 +139,7 @@ interface StudioMountOptions {
 }
 ```
 
-设计器视图（iframe 隔离）按需加载：`mount()` 才会拉取视图模块，纯输出用法不进入设计器加载图。样式无需手动导入。
+设计器视图按需加载：调用 `mount()` 时才拉取视图模块，纯输出用法不加载设计器代码。样式无需手动导入。
 
 ## 输出 API 签名
 

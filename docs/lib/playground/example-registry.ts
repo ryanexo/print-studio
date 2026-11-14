@@ -47,6 +47,12 @@ export const playgroundExamples: PlaygroundExample[] = [
     component: defineAsyncComponent(() => import('./cases/document.vue')),
   },
   {
+    id: 'table-fill',
+    label: '出入库单固定行数补空行',
+    fill: false,
+    component: defineAsyncComponent(() => import('./cases/table-fill.vue')),
+  },
+  {
     id: 'layout',
     label: '页面模板与循环标签',
     fill: false,

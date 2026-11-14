@@ -21,13 +21,12 @@ const recipients = [
 | API | 用途 |
 | --- | --- |
 | `studio.toPDF(input)` | 每条数据一份独立 `PdfResult { blob, warnings, execution }` |
-| `initialDocument` + `storage: false` | 模板预装载，输出实例不产生草稿 |
-| `URL.createObjectURL(blob)` | 宿主侧触发下载 |
+| `URL.createObjectURL(blob)` | 宿主侧触发保存 |
 
 ## 批量打印 vs 批量导出
 
 ```ts
-// 批量打印：浏览器合并为一次会话
+// 批量打印：每次调用独立调起一个打印对话框
 for (const recipient of recipients) {
   await studio.print({ order: { trackingNo: recipient.trackingNo }, customer: recipient })
 }
@@ -39,7 +38,7 @@ downloadBlobs(results)
 
 ## 要点
 
-- 复用同一 `studio` 实例即可，模板只构建一次。
+- 复用同一 `studio` 实例即可，模板只构建一次；流程结束在 `finally` 中 `dispose()`。
 - 每份 PDF 独立分页；需要一份多页 PDF（每收件人一页）时改用循环区块 `direction: 'page'`。
 - `warnings` 逐份检查，资源失败不中断批次。
-- 设计器内的导出进度对话框支持暂停 / 恢复 / 取消（`pauseExport / resumeExport / cancelExport`）。
+- 挂载设计器时，内置导出对话框支持暂停 / 恢复 / 取消。

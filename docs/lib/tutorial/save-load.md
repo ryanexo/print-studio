@@ -1,6 +1,8 @@
 # 7. 模板保存与加载
 
-模板即 JSON。业务侧的三种存取方式：
+前置：第 2 课创建的 `DesignStudio` 实例。
+
+模板即 JSON。本课覆盖导出、加载与手动反序列化。
 
 ## 导出 JSON
 
@@ -11,61 +13,75 @@ localStorage.setItem('my-template', json)
 await fetch('/api/templates', { method: 'POST', body: json })
 ```
 
-配置 `onSave` 后 `document.save()` 自动交给宿主：
+## 配置 onSave 自动交给宿主
+
+`document.save()` 将当前文档对象交给 `onSave` 回调，由宿主持久化：
 
 ```ts
+import { createPrintStudio } from 'print-studio'
+import type { PrintDocument } from 'print-studio'
+
 const studio = createPrintStudio({
   storage: false,
-  onSave: (json) => fetch('/api/templates', { method: 'POST', body: json }),
+  onSave: async (document: PrintDocument) => {
+    await fetch('/api/templates', {
+      method: 'POST',
+      body: JSON.stringify(document), // 收到的是 PrintDocument 对象
+    })
+  },
 })
 await studio.document.save()
 ```
 
+未配置 `onSave` 时调用 `save()` 会抛出错误；`save()` 不会下载文件。
+
 ## 加载 JSON
 
 ```ts
-// 字符串
-studio.document.loadJson(json)
-
-// 已解析对象
-studio.document.load(documentObject)
+studio.document.loadJson(json)       // json：上一节导出的模板 JSON 字符串
+studio.document.load(documentObject) // documentObject：已解析为对象的 PrintDocument
 ```
 
-内部经 `deserializeDocument` 宽容处理：
+加载处理（以结果为准）：
 
-- 逐字段补全默认值（页面默认 A4、白色背景）；
-- 元素 props 经 `createProps + normalizeProps` 补全与迁移；
-- **剔除未注册元素类型**并记入 `skippedTypes`；
-- 悬空 `templateId` 置空；旧文档自动补内置空白模板；
-- 无 `pages` 时抛 `document.no-pages` 领域异常。
+- 字段缺省值自动补全；旧版本文档按 `version` / `parserVersion` 自动迁移；
+- **未注册的元素类型被剔除**，并通过告警提示类型名（需要精确读取剔除列表时用下节的手动反序列化）；
+- 悬空的页面模板引用重置为无模板；缺 `templates` 的旧文档补空白页面模板；
+- JSON 不合法或缺 `pages` 时抛领域异常（`document.invalid` / `document.no-pages`）。
 
-## 手动反序列化（检查跳过类型）
+## 手动反序列化（检查剔除类型）
+
+`deserializeDocument`（`print-studio/core`）返回结果与剔除列表。纯输出入口 `createPrintRenderer`（`print-studio/runtime`）自带内置元素注册表，适合作为第二个参数：
 
 ```ts
 import { deserializeDocument } from 'print-studio/core'
-import type { elementRegistry } from 'print-studio/core'
+import { createPrintRenderer } from 'print-studio/runtime'
 
-const { document, skippedTypes } = deserializeDocument(raw, elementRegistry)
-if (skippedTypes.length > 0) {
-  console.warn('未注册的元素类型被剔除：', skippedTypes)
+export async function renderStoredTemplate(
+  rawJson: string,                 // 此前经 studio.export.json() 导出的模板 JSON
+  input: Record<string, unknown>,  // 本次打印数据（见第 6 课）
+) {
+  const renderer = createPrintRenderer() // 纯输出实例，成员见 createPrintRenderer() 参考
+  try {
+    const { document: template, skippedTypes } = deserializeDocument(
+      rawJson,
+      renderer.elements,
+    )
+    if (skippedTypes.length > 0) {
+      console.warn('未注册的元素类型被剔除：', skippedTypes)
+    }
+    return await renderer.toHTML(template, input)
+  } finally {
+    renderer.dispose()
+  }
 }
-studio.document.load(document)
-```
-
-## 与纯输出实例配合
-
-```ts
-const renderer = createPrintRenderer()
-const { document, skippedTypes } = deserializeDocument(rawJson, renderer.elements)
-const { html } = await renderer.toHTML(document, input)
-renderer.dispose()
 ```
 
 ## 注意事项
 
 - 加载会**重置历史**（撤销栈清空）并触发 `document:loaded` 事件。
 - HTML / PDF 是渲染结果，不能当模板 JSON 重新加载。
-- 跨版本兼容靠 `version` + `parserVersion` 字段与 normalizeProps 迁移；不要手工重组文档结构。
-- 自动草稿：未传 `storage: false` 时工作区默认写 localStorage，下次打开自动恢复。
+- 跨版本兼容靠 `version` + `parserVersion` 字段的自动迁移；不要手工重组文档结构。
+- 自动草稿默认不启用：给 `storage` 传入实现 `get` / `set` 的存储对象后，文档变更自动写入并在下次打开时恢复；缺省或传 `false` 均不启用。
 
 下一课：[模板预览](./preview)。

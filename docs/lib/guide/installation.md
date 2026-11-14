@@ -3,7 +3,7 @@
 ## 环境要求
 
 - 浏览器环境运行（Chrome / Edge / Firefox / Safari 现代版本）；**不支持 Node SSR**。
-- 纯 ESM 包；Node 22.12+ / pnpm。
+- 纯 ESM 包。
 - Vue 宿主使用兼容的 Vue 3.5+（Vue 已是库的运行时依赖）。
 
 ## 安装
@@ -12,31 +12,25 @@
 pnpm add print-studio
 ```
 
-若包源中没有此包（源码可构建不表示已发布 npm），在源码目录执行 `pnpm install && pnpm build:lib` 构建产物，再在宿主项目通过本地路径安装：
-
-```bash
-pnpm add "C:/path/to/print-studio/dist/lib"
-```
-
-两种方式任选其一。**样式无需手动导入**：设计器视图渲染在库自管的隔离 iframe 中；导出的 `print-studio/style.css` 仅作旧接入兼容保留。
+**样式无需手动导入**：设计器视图渲染在库自管的隔离 iframe 中。
 
 ## 包入口
 
 | 入口 | 主要导出 | 用途 |
 | --- | --- | --- |
-| `print-studio` | `createPrintStudio`、`createErrorRuntime`、`definePlugin`、`createSandboxedPlugin`、`createPluginLocale`、`trans`、SaaS 之外的全部类型 | 工作区与基础设施（默认入口） |
+| `print-studio` | `createPrintStudio`、`createErrorRuntime`、`definePlugin`、`createSandboxedPlugin`、`createPluginLocale`、`trans`、SaaS 客户端与插件（`createSaasClient`、`createSaasPlugin` 等）及全部公共类型 | 实例与基础设施（默认入口） |
 | `print-studio/core` | `createElement`、`createPage`、`createTemplate`、`deserializeDocument`、`defineElement`、`elementRegistry`、`PAGE_PRESETS`、`DOCUMENT_VERSION`、`DesignerException` | 框架无关的文档模型与元素注册 |
 | `print-studio/designer` | `mountPrintDesigner`、`createRemoteTemplateProvider` | 低阶挂载句柄 / 远程模板库 |
 | `print-studio/runtime` | `createPrintRenderer` | 纯输出运行时 |
 | `print-studio/vue` | `PrintDesigner`、`usePrintStudio`、`installDesigner`、`createEditorContext` | Vue 组件集成 |
-| `print-studio/saas` | `createSaasClient`、`createSaasPlugin`、`createSaasTemplateProvider`、`SaasHttpError` | SaaS 后端集成 |
+| `print-studio/saas` | `createSaasClient`、`createSaasPlugin`、`createSaasTemplateProvider`、`SaasHttpError` | SaaS 后端集成（同名导出也在默认入口中提供） |
 
-运行时依赖（自动安装）：`vue@^3.5`、`pinia@^4.1`、`tdesign-vue-next`、`vue-i18n`、`@vueuse/core`、`jspdf`。
+运行时依赖随 `pnpm add print-studio` 自动安装：`vue@^3.5`、`pinia@^4.1`、`vue-i18n`、`tdesign-vue-next`、`tdesign-icons-vue-next`、`@vueuse/core`、`jspdf`。
 
 ## 接入流程总览
 
 ```text
-创建工作区 createPrintStudio() / usePrintStudio()
+创建实例 createPrintStudio() / usePrintStudio()
         │
         ├─ 需要可视化编辑 → studio.mount({ el }) 或 <PrintDesigner :studio="studio" />
         │

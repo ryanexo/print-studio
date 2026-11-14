@@ -28,6 +28,6 @@
 
 ## 要点
 
-- 报表标题与页码放**页面模板**：跨页自动出现，不随表格滚动。
-- 每页小计与全量合计可同时使用：`position: 'bottom'` 的每页小计 + 单独的合计行；全量合计改 `scope: 'lastPage'`。
+- 报表标题与页码放**页面模板**：跨页自动出现。
+- 每页小计与全量合计由 `summary.scope` 二选一：`'eachPage'` 每页小计、`'lastPage'` 全量合计。
 - 金额列 `format: { type: 'thousand', digits: 2 }` 千分位。

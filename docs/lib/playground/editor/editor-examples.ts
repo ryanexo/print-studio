@@ -18,7 +18,7 @@ export const editorExamples: EditorExample[] = [
     files: {
       'main.js': `import { createPrintStudio } from 'print-studio'
 
-// 1. 创建工作区。storage: false 表示不持久化到 localStorage
+// 1. 创建实例。storage: false 表示不持久化到 localStorage
 const studio = createPrintStudio({ storage: false })
 try {
   // 2. 重命名文档并配置首页（坐标与尺寸单位均为毫米 mm）
@@ -56,8 +56,45 @@ try {
   // 5. 导出模板 JSON（可保存到服务端或文件）
   console.log('模板 JSON：', studio.export.json())
 } finally {
-  studio.dispose() // 销毁工作区，联动释放视图与渲染资源
+  studio.dispose() // 销毁实例，联动释放视图与渲染资源
 }
+`,
+    },
+  },
+  {
+    id: 'workspace',
+    label: '设计器首例：挂载与保存',
+    files: {
+      'main.js': `import { createPrintStudio } from 'print-studio'
+
+const storageKey = 'print-demo:notice'
+
+// 未传 initialDocument：默认打开内置欢迎模板（自洽、可直接试用）
+const studio = createPrintStudio({
+  storage: false,
+  // 保存回调收到 PrintDocument 对象，宿主自行序列化传输
+  async onSave(document) {
+    localStorage.setItem(storageKey, JSON.stringify(document))
+  },
+})
+
+// 挂载可视化设计器；resolve 即界面与插件就绪（容器需要有明确高度）
+await studio.mount({ el: document.body })
+
+// 保存：触发 onSave 并把文档对象写入 localStorage
+await studio.document.save()
+
+// 恢复：loadJson 读回保存的 JSON
+const raw = localStorage.getItem(storageKey)
+if (raw) {
+  studio.document.loadJson(raw)
+  console.log('模板已恢复')
+}
+
+// 预览窗口与浏览器打印
+const preview = await studio.preview()
+console.log('预览告警', preview.warnings.length, '条')
+await studio.print()
 `,
     },
   },
@@ -515,7 +552,7 @@ try {
     files: {
       'main.js': `import { createPrintStudio } from 'print-studio'
 
-// 工作区与视图分离：mount 按需加载设计器视图（异步）
+// 实例与视图分离：mount 按需加载设计器视图（异步）
 const studio = createPrintStudio({ storage: false })
 try {
   studio.document.rename('挂载设计器')
@@ -537,8 +574,8 @@ try {
     console.log('选中变化:', event)
   })
 
-  // studio.unmount() // 只卸载视图，工作区与文档保留
-  // studio.dispose() // 销毁工作区（联动 unmount），实例不可再用
+  // studio.unmount() // 只卸载视图，实例与文档保留
+  // studio.dispose() // 销毁实例（联动 unmount），实例不可再用
 } catch (error) {
   console.error(error)
 }
