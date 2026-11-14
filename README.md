@@ -64,7 +64,7 @@ const studio = usePrintStudio({
 
 // 初始化模板：代码与界面编辑同一份数据
 studio.document.rename('客户通知单')
-const page = studio.page.active ?? studio.page.create()
+const page = studio.page.active
 const notice = page.elements.add({
   type: 'text',
   x: 20,
@@ -112,7 +112,7 @@ await studio.mount({ el: '#designer' })
 
 // 编辑文档：界面操作与代码修改同一份数据
 studio.document.rename('订单模板')
-const page = studio.page.active ?? studio.page.create()
+const page = studio.page.active
 const cell = page.elements.add({
   type: 'text',
   x: 20,

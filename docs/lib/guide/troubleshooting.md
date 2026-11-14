@@ -6,7 +6,7 @@ Vue 页面内的工作区优先使用 `usePrintStudio`；业务模块需要管�
 
 ## 安装时找不到 print-studio 包
 
-确认包源已经发布该包。仓库可执行 `pnpm build:lib`，然后在宿主安装 `dist/lib` 的绝对路径，见[安装说明](./getting-started#安装库)。
+确认包源已发布该包；未发布时从源码构建，并在宿主项目通过本地路径安装产物，见[安装说明](./getting-started#安装库)。
 
 ## 设计器空白或高度为零
 

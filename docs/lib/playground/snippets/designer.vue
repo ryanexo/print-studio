@@ -38,7 +38,7 @@ async function preview() {
 }
 
 function addMessage() {
-  const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   page.elements.add({
     props: { text: '您好，{{ customer.name }}' },
     type: 'text',

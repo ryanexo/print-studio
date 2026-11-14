@@ -12,7 +12,12 @@ export type ProductLabelInput = {
 
 export const productLabelInput: ProductLabelInput = {
   items: [
-    { name: '热敏纸 80mm', spec: '80×60mm', price: 12.5, barcode: '6901234500001' },
+    {
+      name: '热敏纸 80mm',
+      spec: '80×60mm',
+      price: 12.5,
+      barcode: '6901234500001',
+    },
     { name: '碳带', spec: '110×300m', price: 28, barcode: '6901234500002' },
     { name: '扫描枪', spec: 'HD-6621', price: 199, barcode: '6901234500003' },
     { name: '标签纸', spec: '60×40mm', price: 9.9, barcode: '6901234500004' },
@@ -22,7 +27,10 @@ export const productLabelInput: ProductLabelInput = {
 }
 
 /** 单枚标签：底框 + 品名规格 + 价格 + 条码，由循环区块 grid 平铺 */
-export function buildLabelElements(studio: DesignStudio, pageId: string): string[] {
+export function buildLabelElements(
+  studio: DesignStudio,
+  pageId: string,
+): string[] {
   const page = studio.page.get(pageId)
   if (!page) {
     throw new Error('页面不存在')
@@ -73,7 +81,7 @@ export function buildLabelElements(studio: DesignStudio, pageId: string): string
 export function buildProductLabels(studio: DesignStudio): void {
   studio.document.rename('商品标签')
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
-  const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   page.update({ name: '标签阵列', width: 210, height: 297 })
 
   const elementIds = buildLabelElements(studio, page.id)

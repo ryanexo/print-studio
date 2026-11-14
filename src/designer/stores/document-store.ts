@@ -8,7 +8,11 @@ import type { PrintDocument } from '@/core/types'
 import type { ParserRegistry } from '@/parser/types'
 import type { DocumentStorage, PreferenceStorage } from '@/studio-types'
 
-import { createSeedDocument, deserializeDocument } from '@/core/document-model'
+import {
+  assertDocumentHasPages,
+  createSeedDocument,
+  deserializeDocument,
+} from '@/core/document-model'
 import { DesignerException } from '@/core/errors'
 import { getErrorRuntime } from '@/designer/plugins/error-handling'
 import { createWelcomeDocument } from '@/designer/template-library/builtin-templates'
@@ -87,10 +91,12 @@ function loadInitialDocument(options: DocumentStoreOptions): PrintDocument {
   }
   // 无业务上下文（无 initialDocument、无存储文档、无自定义工厂）时
   // 打开内置欢迎模板：自洽、可直接试用，避免空白画布或缺失数据源的困惑。
-  return (
+  const document =
     options.createDocument?.() ??
     deserializeDocument(createWelcomeDocument(), options.elements).document
-  )
+
+  assertDocumentHasPages(document)
+  return document
 }
 
 export function createDocumentStore(
@@ -177,8 +183,11 @@ export function createDocumentStore(
     )
 
     function newDocument(): void {
+      const nextDocument = deps.createDocument?.() ?? createSeedDocument()
+      assertDocumentHasPages(nextDocument)
+
       documentGeneration += 1
-      document.value = deps.createDocument?.() ?? createSeedDocument()
+      document.value = nextDocument
       document.value.pages[0].elements = []
       document.value.pages[0].name = trans(
         'designer.documentStore.initialPageName',
@@ -286,6 +295,7 @@ export function createDocumentStore(
         throw new Error('Document session is busy')
       }
 
+      assertDocumentHasPages(value)
       clearTimeout(saveTimer)
       temporarySession.value = {
         document: getDocument(),

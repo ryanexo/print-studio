@@ -539,6 +539,16 @@ function createSeedDataSources(): DataSource[] {
   ]
 }
 
+export function assertDocumentHasPages(
+  document: Partial<PrintDocument>,
+): asserts document is Partial<PrintDocument> & { pages: PageNode[] } {
+  if (!Array.isArray(document.pages) || document.pages.length === 0) {
+    throw new DesignerException(trans('core.documentModel.missingPages'), {
+      code: 'document.no-pages',
+    })
+  }
+}
+
 /**
  * 反序列化外部 JSON：宽容校验 + 字段补全 + 剔除未注册的元素类型。
  * 返回 { document, skippedTypes }，调用方据此提示用户。
@@ -556,11 +566,7 @@ export function deserializeDocument(
     })
   }
   const source = raw as Partial<PrintDocument>
-  if (!Array.isArray(source.pages) || source.pages.length === 0) {
-    throw new DesignerException(trans('core.documentModel.missingPages'), {
-      code: 'document.no-pages',
-    })
-  }
+  assertDocumentHasPages(source)
   const skippedTypes: string[] = []
   const hasLegacyPages =
     !Array.isArray(source.templates) || source.templates.length === 0

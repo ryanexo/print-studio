@@ -20,7 +20,7 @@ export const multiPageReportInput: MultiPageReportInput = {
 export function buildMultiPageReport(studio: DesignStudio): void {
   studio.document.rename('销售报表')
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
-  const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   page.update({
     name: '报表',
     width: 210,
@@ -36,7 +36,11 @@ export function buildMultiPageReport(studio: DesignStudio): void {
     margins: { top: 24, right: 12, bottom: 18, left: 12 },
   })
   header.page.elements.add({
-    type: 'text', x: 12, y: 8, width: 186, height: 10,
+    type: 'text',
+    x: 12,
+    y: 8,
+    width: 186,
+    height: 10,
     props: {
       text: '{{ report.title }}（{{ report.period }}）',
       fontSize: 15,
@@ -44,7 +48,11 @@ export function buildMultiPageReport(studio: DesignStudio): void {
     },
   })
   header.page.elements.add({
-    type: 'text', x: 12, y: 284, width: 186, height: 7,
+    type: 'text',
+    x: 12,
+    y: 284,
+    width: 186,
+    height: 7,
     props: {
       text: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
       textAlign: 'center',
@@ -55,16 +63,28 @@ export function buildMultiPageReport(studio: DesignStudio): void {
 
   page.elements.add({
     type: 'table',
-    x: 12, y: 34, width: 186,
+    x: 12,
+    y: 34,
+    width: 186,
     bindings: { rows: 'rows' },
     props: {
       columns: [
         { title: '日期', bind: 'date', width: 3, align: 'left' },
         { title: '渠道', bind: 'channel', width: 2, align: 'left' },
-        { title: '订单数', bind: 'orders', width: 2, align: 'right',
-          format: { type: 'number', digits: 0 } },
-        { title: '金额', bind: 'amount', width: 3, align: 'right',
-          format: { type: 'thousand', digits: 2 } },
+        {
+          title: '订单数',
+          bind: 'orders',
+          width: 2,
+          align: 'right',
+          format: { type: 'number', digits: 0 },
+        },
+        {
+          title: '金额',
+          bind: 'amount',
+          width: 3,
+          align: 'right',
+          format: { type: 'thousand', digits: 2 },
+        },
       ],
       rows: [],
       fontSize: 9,

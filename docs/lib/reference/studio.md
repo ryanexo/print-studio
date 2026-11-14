@@ -1,6 +1,6 @@
 # createPrintStudio()
 
-`createPrintStudio()` 是 Lib 模式的核心入口：创建一个可编辑的打印工作区，返回 `DesignStudio` 实例，聚合文档、页面、元素、数据、输出与事件等全部业务 API。
+`createPrintStudio()` 是库集成的核心入口：创建一个可编辑的打印工作区，返回 `DesignStudio` 实例，聚合文档、页面、元素、数据、输出与事件等全部业务 API。
 
 ```ts
 import { createPrintStudio } from 'print-studio'
@@ -23,7 +23,7 @@ const studio: DesignStudio = createPrintStudio(options)
   :defaults="true"
   :rows="[
     { name: 'initialDocument', type: 'PrintDocument', summary: '初始文档', description: '传入完整文档对象作为初始内容；自动草稿优先于该选项' },
-    { name: 'createDocument', type: '() => PrintDocument', summary: '自定义新建文档工厂', description: '「新建文档」与无 initialDocument 且无存储文档时的初始文档工厂；两个场景均缺省时，新建为种子文档、初始为内置欢迎模板' },
+    { name: 'createDocument', type: '() => PrintDocument', summary: '自定义新建文档工厂', description: '「新建文档」与无 initialDocument 且无存储文档时的初始文档工厂；两个场景均缺省时，新建为种子文档、初始为内置欢迎模板；工厂返回的文档必须至少包含一页' },
     { name: 'storage', type: 'DocumentStorage | false', summary: '本地草稿存储', description: '默认写入 localStorage；传 false 关闭自动草稿（Playground 示例均如此）' },
     { name: 'onSave', type: '(json: string) => void | Promise<void>', summary: '保存回调', description: '配置后 document.save() 交给宿主处理（如上传服务端）' },
     { name: 'defaultElementType', type: 'string', summary: '默认元素类型', default: &quot;'text'&quot;, description: '画布点击创建的元素类型' },
@@ -153,7 +153,7 @@ import { createPrintStudio } from 'print-studio'
 const studio = createPrintStudio({ storage: false })
 try {
   studio.document.rename('示例')
-  const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   page.elements.add({
     type: 'text',
     x: 20,

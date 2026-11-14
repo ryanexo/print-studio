@@ -64,7 +64,7 @@ export function editPages() {
 
 export function editSelection() {
   const studio = createPrintStudio({ storage: false })
-  const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   const titles = [20, 50, 85].map((y) => {
     return page.elements.add({ type: 'text', x: 10, y, width: 60 })
   })

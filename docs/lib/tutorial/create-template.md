@@ -24,7 +24,7 @@ try {
   studio.document.rename('客户通知单')
 
   // 2. 页面（无 initialDocument 时新实例默认打开内置欢迎模板）
-  const page = studio.page.active ?? studio.page.create()
+  const page = studio.page.active
   page.update({ name: '通知单', width: 210, height: 297 })
 
   // 3. 元素

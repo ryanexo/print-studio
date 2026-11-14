@@ -18,6 +18,7 @@
 
 - `designer/stores/editor-store.ts` 是编辑器状态的统一聚合入口，各领域子 store 共同构成唯一状态来源。
 - 文档数据只存放于 `store.document.data`，页面、元素、参考线、数据源与循环区块不得另存副本；全部文档编辑共享 `store.history`。
+- 有效文档至少包含一页，文档工厂与临时文档入口同样校验此约束。`page.active`、`activeId` 与 `activeIndex` 从同一有效活动页派生；无效活动 ID 不写入状态，读取不创建页面。
 - 子 store 的依赖通过明确的接口注入，由聚合入口装配；不得在子 store 内调用聚合入口或自行获取其他子 store。文档替换和历史恢复的交互状态清理由聚合入口协调。
 - 外部使用命名空间 API，如 `store.guide.add()`、`store.history.undo()`，不保留平铺兼容方法。领域类型与布局常量放在 `designer/stores/types.ts`。
 - 持久化编辑默认提交历史；拖拽和连续输入使用 `{ transient: true }`，操作完成后统一调用 `store.history.commit()`；文档加载重置历史，新建文档保留可撤销语义。

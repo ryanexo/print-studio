@@ -431,7 +431,11 @@ function createPageBindings(
         bus.emit('page:removed', { pageId })
       }
     },
-    setActive: (pageId) => () => bus.emit('page:activated', { pageId }),
+    setActive: (pageId) => () => {
+      if (store.page.has(pageId)) {
+        bus.emit('page:activated', { pageId })
+      }
+    },
     update: (pageId, patch) => () =>
       bus.emit('page:updated', { pageId, patch: patch ?? {} }),
   }

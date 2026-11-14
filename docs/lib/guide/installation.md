@@ -3,7 +3,7 @@
 ## 环境要求
 
 - 浏览器环境运行（Chrome / Edge / Firefox / Safari 现代版本）；**不支持 Node SSR**。
-- 纯 ESM 包；Node 22.12+ / pnpm（本仓库开发环境）。
+- 纯 ESM 包；Node 22.12+ / pnpm。
 - Vue 宿主使用兼容的 Vue 3.5+（Vue 已是库的运行时依赖）。
 
 ## 安装
@@ -12,7 +12,7 @@
 pnpm add print-studio
 ```
 
-若包源中没有此包（仓库源码不代表已发布 npm），在本仓库执行 `pnpm install && pnpm build:lib`，再回业务项目安装本地产物：
+若包源中没有此包（源码可构建不表示已发布 npm），在源码目录执行 `pnpm install && pnpm build:lib` 构建产物，再在宿主项目通过本地路径安装：
 
 ```bash
 pnpm add "C:/path/to/print-studio/dist/lib"
@@ -82,13 +82,4 @@ import { createPrintRenderer } from 'print-studio/runtime'
 
 const renderer = createPrintRenderer()
 const { html } = await renderer.toHTML(template, input)
-```
-
-## 本地开发本仓库
-
-```bash
-pnpm install
-pnpm dev          # 设计器主应用（端口 5188）
-pnpm build:lib    # 构建 dist/lib
-pnpm docs:dev     # 文档站（含 Playground）
 ```

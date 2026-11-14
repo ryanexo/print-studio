@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { watchEffect } from 'vue'
 
 import type { DesignStudio } from '@/index'
 
+import { createSeedDocument } from '@/core/document-model'
 import { getStudioContext } from '@/designer/facade/bindings'
 import { createErrorRuntime, createPrintStudio } from '@/index'
 
@@ -22,6 +24,90 @@ afterEach(() => {
 })
 
 describe('public print studio facade', () => {
+  it('reads a non-null active page without changing the document or history', () => {
+    const studio = createStudio()
+    const snapshot = studio.export.json()
+    const canUndo = studio.history.canUndo
+    const listener = vi.fn()
+    const off = studio.events.on('*', listener)
+    const page = studio.page.active
+    expectTypeOf(page).toEqualTypeOf<
+      ReturnType<DesignStudio['page']['create']>
+    >()
+    expectTypeOf<DesignStudio['page']>().not.toHaveProperty('ensure')
+    expect(studio.page).not.toHaveProperty('ensure')
+    expect(studio.page.active.id).toBe(page.id)
+    expect(listener).not.toHaveBeenCalled()
+    off()
+    expect(studio.export.json()).toBe(snapshot)
+    expect(studio.history.canUndo).toBe(canUndo)
+    studio.dispose()
+    expect(() => studio.page.active).toThrow('disposed')
+  })
+
+  it('keeps active page, id and index consistent during synchronous transitions', () => {
+    const studio = createStudio()
+    const store = getStudioContext(studio).store()
+    const observations: string[] = []
+    const stop = watchEffect(
+      () => {
+        const active = studio.page.active
+        expect(store.page.activeId).toBe(active.id)
+        expect(store.page.list[store.page.activeIndex]?.id).toBe(active.id)
+        expect(active.data).toBeDefined()
+        observations.push(active.id)
+      },
+      { flush: 'sync' },
+    )
+    try {
+      const first = studio.page.active
+      const second = studio.page.create({ id: 'second' })
+      studio.page.remove(second)
+      expect(studio.page.active.id).toBe(first.id)
+      studio.history.undo()
+      studio.page.setActive(second)
+      studio.history.redo()
+      expect(studio.page.active.id).toBe(first.id)
+      studio.page.remove(first)
+      expect(studio.page.active.id).toBe(first.id)
+      const listener = vi.fn()
+      const off = studio.events.on('page:activated', listener)
+      store.page.setActive('missing')
+      expect(studio.page.active.id).toBe(first.id)
+      expect(listener).not.toHaveBeenCalled()
+      off()
+      const replacement = studio.document.data
+      replacement.pages[0].id = 'replacement'
+      studio.document.load(replacement)
+      expect(studio.page.active.id).toBe('replacement')
+      studio.document.create()
+      expect(studio.page.active.data).toBeDefined()
+      expect(observations).toContain('replacement')
+      expect(observations).toContain('second')
+    } finally {
+      stop()
+    }
+  })
+
+  it('rejects empty factory documents before replacing state or history', () => {
+    const factory = vi.fn(() => createSeedDocument())
+    const studio = createStudio({ createDocument: factory })
+    const empty = { ...createSeedDocument(), pages: [] }
+    expect(() => createStudio({ createDocument: () => empty })).toThrow()
+    const snapshot = studio.export.json()
+    const activeId = studio.page.active.id
+    const canUndo = studio.history.canUndo
+    factory.mockReturnValue(empty)
+    expect(() => studio.document.create()).toThrow()
+    expect(() => studio.document.load(empty)).toThrow()
+    expect(() =>
+      getStudioContext(studio).store().document.beginTemporary(empty),
+    ).toThrow()
+    expect(studio.export.json()).toBe(snapshot)
+    expect(studio.page.active.id).toBe(activeId)
+    expect(studio.history.canUndo).toBe(canUndo)
+  })
+
   it('exposes design operations without the editor context or UI plugins', () => {
     const studio = createStudio()
     expectTypeOf<DesignStudio>().not.toHaveProperty('context')
