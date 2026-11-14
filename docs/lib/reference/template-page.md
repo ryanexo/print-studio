@@ -50,6 +50,8 @@ studio.template.apply(stationery, [page, labelPage])
 
 模板继承：`update(ref, { baseTemplateId })` 建立继承链（含环形检测）；`facingPages: true` 时可用 `evenPage` 定义偶数页变体。
 
+在设计器的模板编辑栏中，背景颜色可通过颜色选择器调整或复制；关闭选择器后，连续调色作为一次操作记录，可撤销。点击重置按钮会清除模板指定背景，继承基础模板或页面背景。
+
 ## 循环区块 repeatGroup
 
 把一组元素按数据数组展开：每条数据平铺一份成员元素，超页自动分页。商品标签、货架标签类场景的核心机制。

@@ -1463,11 +1463,9 @@
     "pageName": "页面名称"
   },
   "templateBanner": {
-    "resetBackgroundTitle": "清除模板背景，继承基础模板或页面背景",
-    "resetBackgroundLabel": "继承背景",
     "baseTemplateLabel": "基于模板",
     "noTemplateLabel": "无模板",
-    "detachTitle": "分离模板内容为页面元素",
+    "detachTitle": "分离模板内容",
     "oddPages": "单数页",
     "facingPages": "单双页控制",
     "evenPages": "双数页",

@@ -9,11 +9,13 @@ import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { divider, menuItem } from '@/designer/commands/menu-types'
 import { useEditorContext } from '@/designer/context/editor-context'
-import { getEditorElements } from '@/designer/services/editor-resources'
 import { trans } from '@/locales/runtime'
+
+import type { LayerRowApi, LayerRowData } from './layer-row-types'
 
 import Icon from '../ui/icon.vue'
 import PanelFrame from '../ui/panel-frame.vue'
+import LayerRow from './layer-row.vue'
 
 const store = useEditorContext().store()
 const ctx = useEditorContext()
@@ -23,6 +25,17 @@ const dropTarget = ref<null | {
   placement: GroupMovePlacement
   rowKey: string
 }>(null)
+/** 落点指示样式常量：引用稳定，避免行组件因样式对象新建而失效重渲染 */
+const DROP_STYLE_EMPTY: Record<string, string> = {}
+const DROP_STYLE_INSIDE: Record<string, string> = {
+  boxShadow: 'inset 0 0 0 1.5px var(--color-accent)',
+}
+const DROP_STYLE_ABOVE: Record<string, string> = {
+  boxShadow: 'inset 0 2px 0 0 var(--color-accent)',
+}
+const DROP_STYLE_BELOW: Record<string, string> = {
+  boxShadow: 'inset 0 -2px 0 0 var(--color-accent)',
+}
 const renamingId = computed({
   get: function () {
     return store.selection.renamingId
@@ -57,7 +70,7 @@ const sourceContainerName = computed(() => {
 })
 
 /** 图层面板自上而下 = 顶层在前的显示序列（含图层组行与缩进层级） */
-const displayList = computed(() => {
+const displayList = computed<LayerRowData[]>(() => {
   const page = sourceContainer.value
   if (!page) {
     return []
@@ -80,8 +93,6 @@ const displayList = computed(() => {
     }
   })
 })
-
-type DisplayRow = (typeof displayList.value)[number]
 
 const singleSelected = computed<ElementNode | null>(() => {
   return store.selection.single
@@ -118,16 +129,31 @@ const elementSettingsTitleKey = computed(() => {
   return 'designer.layersPanel.selectElementForSettingsTitle'
 })
 
+/** 稳定的行交互处理器引用，减少父组件更新引起的行渲染 */
+const rowApi: LayerRowApi = {
+  clearDragState,
+  commitRename,
+  execute,
+  isGroupSelected,
+  onDragOver,
+  onDragStart,
+  onGroupClick,
+  onGroupContextMenu,
+  onRenameClick,
+  onRowClick,
+  onRowContextMenu,
+  setRenameInput,
+  startRename,
+  startRenameGroup,
+  updateRenameText,
+}
+
 function onQuickOpacityInput(value: number | number[]): void {
   const node = singleSelected.value
   if (!node) {
     return
   }
   store.element.update(node.id, { opacity: Number(value) }, { transient: true })
-}
-
-function rowIndent(depth: number): Record<string, string> {
-  return { paddingLeft: `${8 + depth * 14}px` }
 }
 
 function isGroupSelected(group: ElementGroup): boolean {
@@ -137,19 +163,8 @@ function isGroupSelected(group: ElementGroup): boolean {
   )
 }
 
-function definitionIcon(type: string): string {
-  return getEditorElements(store).get(type)?.icon ?? 'dots'
-}
-
-function rowClasses(node: ElementNode): string[] {
-  const classes: string[] = []
-  if (store.selection.has(node.id)) {
-    classes.push('bg-accent-soft')
-  }
-  if (store.selection.hoverId === node.id && !store.selection.has(node.id)) {
-    classes.push('bg-panel-2')
-  }
-  return classes
+function updateRenameText(value: string): void {
+  renameText.value = value
 }
 
 function onRowClick(event: MouseEvent, node: ElementNode): void {
@@ -168,13 +183,6 @@ function onGroupClick(event: MouseEvent, group: ElementGroup): void {
   const pending = group.elementIds.filter((id) => !store.selection.has(id))
   const toggled = pending.length > 0 ? pending : [...group.elementIds]
   store.selection.set(toggled, true)
-}
-
-function groupRowClasses(group: ElementGroup): string[] {
-  if (isGroupSelected(group)) {
-    return ['bg-accent-soft']
-  }
-  return ['hover:bg-panel-2']
 }
 
 function startRename(node: ElementNode): void {
@@ -230,20 +238,20 @@ function onRenameClick(context: { e: MouseEvent }): void {
 
 /* ---------------- 拖拽排序 / 拖入图层组 ---------------- */
 
-function rowTreeKey(row: DisplayRow): GroupTreeKey {
+function rowTreeKey(row: LayerRowData): GroupTreeKey {
   if (row.kind === 'group') {
     return { id: row.group.id, kind: 'group' }
   }
   return { id: row.node.id, kind: 'element' }
 }
 
-function onDragStart(row: DisplayRow): void {
+function onDragStart(row: LayerRowData): void {
   dragKey.value = rowTreeKey(row)
 }
 
 /** 落点分区：图层组行的中部表示「放进组内」，上下边缘表示放在组的前后 */
 function resolvePlacement(
-  row: DisplayRow,
+  row: LayerRowData,
   event: DragEvent,
 ): GroupMovePlacement {
   const target = event.currentTarget as HTMLElement
@@ -261,7 +269,7 @@ function resolvePlacement(
   return 'inside'
 }
 
-function onDragOver(event: DragEvent, row: DisplayRow): void {
+function onDragOver(event: DragEvent, row: LayerRowData): void {
   if (!dragKey.value) {
     return
   }
@@ -271,17 +279,17 @@ function onDragOver(event: DragEvent, row: DisplayRow): void {
   }
 }
 
-function dropIndicatorStyle(row: DisplayRow): Record<string, string> {
+function dropIndicatorStyle(row: LayerRowData): Record<string, string> {
   if (dropTarget.value?.rowKey !== row.key) {
-    return {}
+    return DROP_STYLE_EMPTY
   }
   if (dropTarget.value.placement === 'inside') {
-    return { boxShadow: 'inset 0 0 0 1.5px var(--color-accent)' }
+    return DROP_STYLE_INSIDE
   }
   if (dropTarget.value.placement === 'below') {
-    return { boxShadow: 'inset 0 -2px 0 0 var(--color-accent)' }
+    return DROP_STYLE_BELOW
   }
-  return { boxShadow: 'inset 0 2px 0 0 var(--color-accent)' }
+  return DROP_STYLE_ABOVE
 }
 
 function onDrop(): void {
@@ -457,222 +465,13 @@ watch(
       @drop="onDrop"
     >
       <template v-for="row in displayList" :key="row.key">
-        <!-- 图层组行 -->
-        <div
-          v-if="row.kind === 'group'"
-          :data-layer-group-id="row.group.id"
-          draggable="true"
-          class="group flex cursor-pointer items-center gap-1 border-b border-edge/40 py-1 pr-2 text-[11px] font-medium"
-          :class="groupRowClasses(row.group)"
-          :style="{ ...rowIndent(row.depth), ...dropIndicatorStyle(row) }"
-          @click="onGroupClick($event, row.group)"
-          @dblclick="startRenameGroup(row.group)"
-          @dragstart="onDragStart(row)"
-          @dragend="clearDragState"
-          @dragover="onDragOver($event, row)"
-          @contextmenu.prevent="onGroupContextMenu($event, row.group)"
-        >
-          <t-button
-            variant="text"
-            shape="square"
-            size="small"
-            class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:text-ink"
-            :class="{
-              'text-ink': store.elementGroup.isVisible(row.group.id),
-              'text-ink-dim/40': !store.elementGroup.isVisible(row.group.id),
-            }"
-            :title="
-              store.elementGroup.isVisible(row.group.id)
-                ? trans('designer.layersPanel.hideLabel')
-                : trans('designer.layersPanel.showLabel')
-            "
-            @click.stop="
-              execute('elementGroup.toggleFlag', row.group.id, 'visible')
-            "
-          >
-            <icon
-              :name="
-                store.elementGroup.isVisible(row.group.id) ? 'eye' : 'eye-off'
-              "
-              class="mx-auto h-3.5 w-3.5"
-            />
-          </t-button>
-          <t-button
-            variant="text"
-            shape="square"
-            size="small"
-            class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:text-ink"
-            :class="{
-              'text-accent': store.elementGroup.isLocked(row.group.id),
-            }"
-            :title="
-              store.elementGroup.isLocked(row.group.id)
-                ? trans('designer.layersPanel.unlockLabel')
-                : trans('designer.layersPanel.lockLabel')
-            "
-            @click.stop="
-              execute('elementGroup.toggleFlag', row.group.id, 'locked')
-            "
-          >
-            <icon
-              :name="
-                store.elementGroup.isLocked(row.group.id) ? 'lock' : 'unlock'
-              "
-              class="mx-auto h-3.5 w-3.5"
-            />
-          </t-button>
-          <t-button
-            variant="text"
-            shape="square"
-            size="small"
-            class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:text-ink"
-            :title="
-              store.elementGroup.isCollapsed(row.group.id)
-                ? trans('designer.layersPanel.expandGroupLabel')
-                : trans('designer.layersPanel.collapseGroupLabel')
-            "
-            @click.stop="execute('elementGroup.toggleCollapsed', row.group.id)"
-          >
-            <icon
-              :name="
-                store.elementGroup.isCollapsed(row.group.id)
-                  ? 'chevron-right'
-                  : 'chevron-down'
-              "
-              class="mx-auto h-3.5 w-3.5"
-            />
-          </t-button>
-          <icon
-            :name="
-              store.elementGroup.isCollapsed(row.group.id)
-                ? 'folder'
-                : 'folder-open'
-            "
-            class="h-3.5 w-3.5 shrink-0 text-accent/85"
-          />
-          <t-input
-            v-if="renamingGroupId === row.group.id"
-            :ref="setRenameInput"
-            v-model="renameText"
-            class="min-w-0 flex-1"
-            @blur="commitRename"
-            @click="onRenameClick"
-          />
-          <span v-else class="min-w-0 flex-1 truncate">
-            {{ row.group.name }}
-          </span>
-          <span class="shrink-0 text-[9px] text-ink-dim/60">
-            {{
-              trans('designer.layersPanel.groupMemberCount', {
-                count: row.group.elementIds.length,
-              })
-            }}
-          </span>
-        </div>
-
-        <!-- 元素行 -->
-        <div
-          v-else
-          :data-layer-id="row.node.id"
-          draggable="true"
-          class="group flex cursor-pointer items-center gap-1 border-b border-edge/40 py-1 pr-2 text-[11px]"
-          :class="[
-            ...(store.selection.has(row.node.id) ? [] : ['hover:bg-panel-2']),
-            ...rowClasses(row.node),
-          ]"
-          :style="{ ...rowIndent(row.depth), ...dropIndicatorStyle(row) }"
-          @click="onRowClick($event, row.node)"
-          @dblclick="startRename(row.node)"
-          @dragstart="onDragStart(row)"
-          @dragend="clearDragState"
-          @dragover="onDragOver($event, row)"
-          @contextmenu.prevent="onRowContextMenu($event, row.node)"
-        >
-          <t-button
-            variant="text"
-            shape="square"
-            size="small"
-            class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:text-ink"
-            :class="{
-              'text-ink': row.node.visible,
-              'text-ink-dim/40': !row.node.visible,
-            }"
-            :title="
-              row.node.visible
-                ? trans('designer.layersPanel.hideLabel')
-                : trans('designer.layersPanel.showLabel')
-            "
-            @click.stop="execute('element.toggleVisibility', row.node.id)"
-          >
-            <icon
-              :name="row.node.visible ? 'eye' : 'eye-off'"
-              class="mx-auto h-3.5 w-3.5"
-            />
-          </t-button>
-          <t-button
-            variant="text"
-            shape="square"
-            size="small"
-            class="h-5 w-5 shrink-0 rounded-sm text-ink-dim hover:text-ink"
-            :class="{ 'text-accent': row.node.locked }"
-            :title="
-              row.node.locked
-                ? trans('designer.layersPanel.unlockLabel')
-                : trans('designer.layersPanel.lockLabel')
-            "
-            @click.stop="execute('element.toggleLock', row.node.id)"
-          >
-            <icon
-              :name="row.node.locked ? 'lock' : 'unlock'"
-              class="mx-auto h-3.5 w-3.5"
-            />
-          </t-button>
-          <icon
-            :name="definitionIcon(row.node.type)"
-            class="h-3.5 w-3.5 shrink-0 text-ink-dim"
-          />
-          <!-- 循环区块成员标记：点击选中整个区块 -->
-          <t-button
-            v-if="row.group"
-            variant="text"
-            shape="square"
-            size="small"
-            type="button"
-            class="h-5 w-5 shrink-0 rounded-sm text-accent/85 hover:bg-panel-3"
-            :title="
-              trans('designer.layersPanel.repeatGroupTitle', {
-                groupName: row.group.name,
-                collection:
-                  row.group.collection ||
-                  trans('designer.layersPanel.unboundCollection'),
-              })
-            "
-            @click.stop="store.selection.set([...row.group.elementIds])"
-          >
-            <icon name="loop" class="mx-auto h-3.5 w-3.5" />
-          </t-button>
-          <t-input
-            v-if="renamingId === row.node.id"
-            :ref="setRenameInput"
-            v-model="renameText"
-            class="min-w-0 flex-1"
-            @blur="commitRename"
-            @click="onRenameClick"
-          />
-          <span
-            v-else
-            class="min-w-0 flex-1 truncate"
-            :class="{ 'italic text-ink-dim/60': !row.node.visible }"
-          >
-            {{ row.node.name }}
-          </span>
-          <span
-            v-if="row.node.locked"
-            class="shrink-0 text-[9px] text-ink-dim/60"
-          >
-            {{ trans('designer.layersPanel.lockLabel') }}
-          </span>
-        </div>
+        <layer-row
+          :api="rowApi"
+          :drop-indicator="dropIndicatorStyle(row)"
+          :rename-text="renameText"
+          :renaming-group-id="renamingGroupId"
+          :row="row"
+        />
       </template>
 
       <div
