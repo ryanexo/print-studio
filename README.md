@@ -31,6 +31,16 @@ pnpm add print-studio
 pnpm add "C:/path/to/print-studio/dist/lib"
 ```
 
+发布库产物时使用根目录脚本；根目录是私有工作区，真正发布的是构建生成的 `dist/lib` 包：
+
+```bash
+pnpm publish:lib:dry-run # 构建并执行 npm 发布校验，不上传
+pnpm pack:lib           # 构建并生成 print-studio-<version>.tgz
+pnpm publish:lib        # 构建并发布 dist/lib
+```
+
+版本号来自根目录 `package.json`，每次发布前先更新该文件中的 `version`。上述发布脚本会强制使用 npm 官方 registry（`https://registry.npmjs.org/`）；安装、构建等其他场景仍使用本机现有 registry 配置。需要发布其他 dist-tag 时，可直接执行 `npm publish ./dist/lib --registry=https://registry.npmjs.org/ --tag next`。
+
 样式无需手动导入：设计器界面样式随隔离 iframe 内联加载，`print-studio/style.css` 为兼容保留导出。
 
 ### 包导出
