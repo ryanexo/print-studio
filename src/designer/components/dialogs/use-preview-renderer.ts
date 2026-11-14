@@ -10,10 +10,12 @@ import { loadFrameHtml } from '@/core/render/frame'
 export function usePreviewRenderer(options: {
   capture: (error: unknown) => unknown
   frame: Ref<HTMLIFrameElement | null>
+  onReady?(frame: HTMLIFrameElement, warnings: string[]): void
   render: (
     input: Record<string, unknown>,
     execution?: RenderExecutionOptions,
   ) => Promise<{ html: string; warnings: string[] }>
+  timeoutMs?: number
 }) {
   const loading = ref(false)
   const resourceProgress = ref<FrameResourceProgress | null>(null)
@@ -41,6 +43,7 @@ export function usePreviewRenderer(options: {
     try {
       const result = await options.render(input, {
         signal: controller.signal,
+        timeoutMs: options.timeoutMs,
       })
       if (current !== version) {
         return
@@ -60,10 +63,14 @@ export function usePreviewRenderer(options: {
             }
           },
           signal: controller.signal,
+          timeoutMs: options.timeoutMs,
         })
       }
       if (current === version) {
         loading.value = false
+        if (options.frame.value) {
+          options.onReady?.(options.frame.value, warnings.value)
+        }
       }
     } catch (error) {
       if (current !== version) {

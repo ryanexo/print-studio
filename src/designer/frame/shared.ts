@@ -5,6 +5,7 @@ import * as formContext from '@/components/s-form/context'
 import * as fieldStatus from '@/components/s-form/field-status'
 import * as zIndex from '@/composables/use-z-index'
 import * as errors from '@/core/errors'
+import * as domainCommands from '@/designer/commands/domain-commands'
 import * as editorRuntime from '@/designer/context/editor-runtime'
 import * as editorView from '@/designer/context/editor-view'
 import * as inspectorLayout from '@/designer/context/inspector-layout'
@@ -16,6 +17,7 @@ import * as workerClient from '@/parser/worker/worker-client'
 
 export const frameShared = {
   bindings,
+  domainCommands,
   editorResources,
   editorRuntime,
   editorView,

@@ -109,7 +109,14 @@ handle.close()
 await studio.preview(input, {
   container: document.querySelector('#preview-box')!,
 })
+
+// 独立挂载完整打印预览，无需挂载设计器；支持 container，缺省挂到 body
+const designerPreview = await studio.preview(input, { mode: 'designer' })
+// 关闭时释放预览界面与渲染会话；也可在指定 container 中展示
+designerPreview.close()
 ```
+
+`mode: 'designer'` 使用调用时的文档与数据快照，独立显示带分页导航、缩放、数据编辑和打印操作的完整打印预览；不要求先调用 `studio.mount()`。预览窗口关闭后再调用 `studio.dispose()` 释放工作区。
 
 ### 打印
 

@@ -35,6 +35,8 @@ import type { RegistryOptions } from './runtime/registries'
 
 export type { StudioMountOptions }
 
+export type PreviewOptions = BrowserOutputOptions
+
 export interface DocumentStorage {
   get(): null | string
   set(document: string): void
@@ -245,7 +247,7 @@ export interface DesignStudio {
   >
   preview(
     input?: Record<string, unknown>,
-    options?: BrowserOutputOptions,
+    options?: PreviewOptions,
   ): Promise<PreviewHandle>
   print(
     input?: Record<string, unknown>,

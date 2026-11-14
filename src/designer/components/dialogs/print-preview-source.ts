@@ -1,0 +1,22 @@
+import type { PrintDocument } from '@/core/types'
+import type { RenderExecutionOptions } from '@/parser'
+
+export interface PrintPreviewSnapshot {
+  document: PrintDocument
+  input: Record<string, unknown>
+}
+
+/** 打印预览所需的状态与操作；界面不依赖编辑器 store。 */
+export interface PrintPreviewSource {
+  capture(error: unknown): unknown
+  close(): void
+  getSampleInput(): Record<string, unknown>
+  readonly name: string
+  print(target: Window): void
+  render(
+    input: Record<string, unknown>,
+    execution?: RenderExecutionOptions,
+  ): Promise<{ html: string; warnings: string[] }>
+  readonly request: undefined | { previewInput?: Record<string, unknown> }
+  readonly revision: number
+}

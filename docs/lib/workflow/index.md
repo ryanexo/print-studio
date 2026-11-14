@@ -59,14 +59,17 @@ studio.dataSource.upsert({
   key: 'items',
   label: '商品明细',
   sampleData: [{ name: '商品 1', quantity: 2, amount: 10 }],
-  schema: [{
-    name: 'item', type: 'array',
-    children: [
-      { name: 'name', type: 'string' },
-      { name: 'quantity', type: 'number' },
-      { name: 'amount', type: 'number' },
-    ],
-  }],
+  schema: [
+    {
+      name: 'item',
+      type: 'array',
+      children: [
+        { name: 'name', type: 'string' },
+        { name: 'quantity', type: 'number' },
+        { name: 'amount', type: 'number' },
+      ],
+    },
+  ],
 })
 ```
 
@@ -78,45 +81,82 @@ studio.dataSource.upsert({
 // 页面模板：公司抬头 + 页码
 const stationery = studio.template.create({ name: '公司抬头与页码' })
 stationery.page.update({
-  width: 210, height: 297,
+  width: 210,
+  height: 297,
   margins: { top: 25, right: 10, bottom: 20, left: 10 },
 })
 stationery.page.elements.add({
-  type: 'text', x: 10, y: 8, width: 190, height: 10,
+  type: 'text',
+  x: 10,
+  y: 8,
+  width: 190,
+  height: 10,
   props: { text: '示例公司 · {{ $document.documentName }}', fontSize: 16 },
 })
 stationery.page.elements.add({
-  type: 'text', x: 10, y: 283, width: 190, height: 8,
-  props: { text: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
-    textAlign: 'center', fontSize: 9 },
+  type: 'text',
+  x: 10,
+  y: 283,
+  width: 190,
+  height: 8,
+  props: {
+    text: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
+    textAlign: 'center',
+    fontSize: 9,
+  },
 })
 studio.template.apply(stationery, [page])
 
 // 订单页：表头 + 明细表 + 签字区（跟随表格末尾）
 page.elements.add({
-  type: 'text', x: 10, y: 27, width: 190, height: 10,
+  type: 'text',
+  x: 10,
+  y: 27,
+  width: 190,
+  height: 10,
   props: { text: '订单：{{ order.number }}    客户：{{ order.customer }}' },
 })
 const table = page.elements.add({
-  type: 'table', x: 10, y: 42, width: 190,
+  type: 'table',
+  x: 10,
+  y: 42,
+  width: 190,
   bindings: { rows: 'items' },
   props: {
     columns: [
       { title: '商品', bind: 'name', width: 3, align: 'left' },
       { title: '数量', bind: 'quantity', width: 1, align: 'right' },
-      { title: '金额', bind: 'amount', width: 2, align: 'right',
-        format: { type: 'number', digits: 2 } },
+      {
+        title: '金额',
+        bind: 'amount',
+        width: 2,
+        align: 'right',
+        format: { type: 'number', digits: 2 },
+      },
     ],
     rows: [],
     heightMode: 'auto',
-    pagination: { crossPage: true, repeatHeader: true, rowsPerPage: 20,
-      fillEmptyRows: false, positionMode: 'flow' },
-    summary: { enabled: true, position: 'bottom', scope: 'lastPage',
-      columns: { '0': { type: 'text', text: '合计' }, '2': { type: 'sum' } } },
+    pagination: {
+      crossPage: true,
+      repeatHeader: true,
+      rowsPerPage: 20,
+      fillEmptyRows: false,
+      positionMode: 'flow',
+    },
+    summary: {
+      enabled: true,
+      position: 'bottom',
+      scope: 'lastPage',
+      columns: { '0': { type: 'text', text: '合计' }, '2': { type: 'sum' } },
+    },
   },
 })
 const signature = page.elements.add({
-  type: 'text', x: 10, y: 70, width: 120, height: 12,
+  type: 'text',
+  x: 10,
+  y: 70,
+  width: 120,
+  height: 12,
   props: { text: '收货人签字：____________' },
 })
 studio.followBlock.create({
@@ -128,11 +168,22 @@ studio.followBlock.create({
 })
 
 // 标签页：3 列循环平铺
-const labelPage = studio.page.create({ name: '商品标签', width: 210, height: 297 })
+const labelPage = studio.page.create({
+  name: '商品标签',
+  width: 210,
+  height: 297,
+})
 studio.template.apply(stationery, [labelPage])
 const label = labelPage.elements.add({
-  type: 'text', x: 10, y: 30, width: 55, height: 20,
-  props: { text: '商品：{{ name }}\n数量：{{ quantity | number:0 }}', fontSize: 10 },
+  type: 'text',
+  x: 10,
+  y: 30,
+  width: 55,
+  height: 20,
+  props: {
+    text: '商品：{{ name }}\n数量：{{ quantity | number:0 }}',
+    fontSize: 10,
+  },
 })
 studio.repeatGroup.create({
   pageId: labelPage.id,
@@ -140,7 +191,9 @@ studio.repeatGroup.create({
   name: '商品标签网格',
   collection: 'items',
   direction: 'grid',
-  columns: 3, gapX: 5, gapY: 3,
+  columns: 3,
+  gapX: 5,
+  gapY: 3,
   positionMode: 'flow',
 })
 ```
@@ -176,6 +229,13 @@ handle.close()
 // 嵌入指定容器
 await studio.preview(input, { container: document.getElementById('pv')! })
 
+// 独立挂载完整打印预览：无需先挂载设计器
+// 预览界面提供分页导航、缩放、数据编辑和打印操作
+await studio.preview(input, {
+  mode: 'designer',
+  container: document.getElementById('pv')!,
+})
+
 // 静态 HTML：生成完整文档后由宿主展示
 const { html } = await studio.toHTML(input)
 const iframe = document.createElement('iframe')
@@ -183,7 +243,7 @@ iframe.srcdoc = html
 document.body.appendChild(iframe)
 ```
 
-**画布编辑预览**只有挂载设计器后才存在：`studio.mount({ el })`；开启 `settings.previewWithData` 后画布按示例数据解析（数据预览）。各输出形态的对比见[预览 / 打印 / 导出](../reference/output)。
+**画布编辑预览**只有挂载设计器后才存在：`studio.mount({ el })`；开启 `settings.previewWithData` 后画布按示例数据解析（数据预览）。`studio.preview(input, { mode: 'designer' })` 则可在不挂载设计器的情况下独立展示完整打印预览，并支持指定容器。各输出形态的对比见[预览 / 打印 / 导出](../reference/output)。
 
 ## 第六步：打印预览与执行打印
 
@@ -235,13 +295,13 @@ try {
 
 上面各步的组合即上方 Playground 中的「完整订单工作流」示例（订单 + 45 行明细 + 合计 + 签字区 + 标签页）。关键决策回顾：
 
-| 决策 | 理由 |
-| --- | --- |
-| 页眉页码放页面模板 | 多页共用，渲染在内容层之下 |
-| 表格 `crossPage + repeatHeader` | 45 行明细自动分页且延续页带表头 |
-| 签字区用跟随块 | 始终跟随表格末尾，无需按内容量调整位置 |
-| 标签用 `repeatGroup` 网格 | 数据驱动平铺，超页自动分页 |
-| 汇总 `scope: 'lastPage'` | 末页全量合计 |
+| 决策                            | 理由                                   |
+| ------------------------------- | -------------------------------------- |
+| 页眉页码放页面模板              | 多页共用，渲染在内容层之下             |
+| 表格 `crossPage + repeatHeader` | 45 行明细自动分页且延续页带表头        |
+| 签字区用跟随块                  | 始终跟随表格末尾，无需按内容量调整位置 |
+| 标签用 `repeatGroup` 网格       | 数据驱动平铺，超页自动分页             |
+| 汇总 `scope: 'lastPage'`        | 末页全量合计                           |
 
 ## 分形态速查
 

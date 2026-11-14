@@ -5,7 +5,7 @@ import type {
 } from '@/parser'
 import type { BrowserOutputOptions } from '@/runtime/browser-output'
 import type { createDocumentOutput } from '@/runtime/document-output'
-import type { HtmlResult, PdfResult } from '@/studio-types'
+import type { HtmlResult, PdfResult, PreviewOptions } from '@/studio-types'
 
 import type { FacadeAccess } from './entities'
 
@@ -42,10 +42,7 @@ export function createOutputFacade(access: FacadeAccess) {
       json: () => access.command<string>('output.json'),
       pdf: toPDF,
     },
-    preview: (
-      input?: Record<string, unknown>,
-      options?: BrowserOutputOptions,
-    ) =>
+    preview: (input?: Record<string, unknown>, options?: PreviewOptions) =>
       access.command<
         ReturnType<ReturnType<typeof createDocumentOutput>['preview']>
       >('output.preview', input, options),

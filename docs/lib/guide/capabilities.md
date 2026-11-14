@@ -8,7 +8,7 @@
 | 八种内置元素 | 文本、矩形、圆形、线条、图片、条形码、二维码、表格 | `elements.add({ type })` |
 | 数据绑定 | 表达式 <span v-pre>`{{ 路径 \| 格式化 }}`</span> + 结构化绑定 + 文档变量 | `dataSource.upsert()` |
 | 循环与批量 | 标签平铺、每条一页、表格跨页与补空行 | `repeatGroup.create()` |
-| 预览与打印 | 带数据预览、浏览器打印、嵌入容器 | `preview()` / `print()` |
+| 预览与打印 | 带数据预览、浏览器打印、嵌入容器、独立完整打印预览 | `preview()` / `print()` |
 | 导出 | 独立 HTML、PDF Blob（字体自动收集、旋转元素光栅化） | `toHTML()` / `toPDF()` |
 | 注册表扩展 | 自定义元素 / 解析器 / 插件 / 命令 | `defineElement()`、`definePlugin()` |
 | 事件与状态 | 全域事件目录 + 状态快照订阅 | `events.on()`、`state.subscribe()` |

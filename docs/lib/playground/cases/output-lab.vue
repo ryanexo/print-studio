@@ -89,8 +89,19 @@ async function showPreview() {
       return
     }
     preview ??= createPreviewController(studio, previewContainer.value)
-    await preview.show(input)
+    await preview.show(input, 'iframe')
     status.value = '预览已打开'
+  })
+}
+
+async function showDesignerPreview() {
+  await runTask(async (input) => {
+    if (!previewContainer.value) {
+      return
+    }
+    preview ??= createPreviewController(studio, previewContainer.value)
+    await preview.show(input, 'designer')
+    status.value = '完整打印预览已打开'
   })
 }
 
@@ -140,7 +151,15 @@ onScopeDispose(() => {
         type="button"
         @click="showPreview"
       >
-        打开预览
+        打开 iframe 预览
+      </button>
+      <button
+        class="pg-button"
+        :disabled="busy"
+        type="button"
+        @click="showDesignerPreview"
+      >
+        打开完整打印预览
       </button>
       <button
         class="pg-button"
@@ -229,5 +248,15 @@ onScopeDispose(() => {
   color: var(--pg-text-tertiary);
   background: var(--pg-bg-raised);
   font-size: 13px;
+}
+
+.output-lab > [data-testid='preview-container'] {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 360px;
+  margin-top: 12px;
+  border: 1px solid var(--pg-border);
+  border-radius: var(--pg-radius);
+  overflow: hidden;
 }
 </style>

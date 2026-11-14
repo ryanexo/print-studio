@@ -1,4 +1,4 @@
-import { nextTick } from 'vue'
+import { cloneDeep } from 'es-toolkit'
 
 import type { EditorContext } from '@/designer/context/editor-context'
 import type { EditorStore } from '@/designer/stores/editor-store'
@@ -7,7 +7,7 @@ import type {
   PdfParseOptions,
   RenderExecutionOptions,
 } from '@/parser'
-import type { BrowserOutputOptions } from '@/runtime/browser-output'
+import type { PreviewOptions } from '@/studio-types'
 
 import { buildSampleInput } from '@/core/data-source'
 import { trans } from '@/locales/runtime'
@@ -434,27 +434,17 @@ export function installDomainCommands(
         `output.${operation}`,
         dataTitle,
         (store) =>
-          async (
-            input?: Record<string, unknown>,
-            options?: BrowserOutputOptions,
-          ) => {
+          async (input?: Record<string, unknown>, options?: PreviewOptions) => {
             if (operation === 'preview' && options?.mode === 'designer') {
-              store.ui.openDialog('preview', undefined, undefined, undefined, {
-                previewInput: input ?? buildSampleInput(store.document.data),
-              })
-              await nextTick()
-              const element = document.querySelector<HTMLIFrameElement>(
-                '[data-designer-preview-frame]',
-              )
-              return {
-                close() {
-                  if (store.ui.activeDialog.name === 'preview') {
-                    store.ui.closeDialog()
-                  }
-                },
-                element: element ?? document.createElement('iframe'),
-                warnings: [],
+              const snapshot = {
+                document: store.document.getDocument(),
+                input: cloneDeep(
+                  input ?? buildSampleInput(store.document.data),
+                ),
               }
+              const { mountPrintPreview } =
+                await import('../mount-print-preview')
+              return mountPrintPreview(ctx, snapshot, options)
             }
             const output = createDocumentOutput(
               store.rendering,
