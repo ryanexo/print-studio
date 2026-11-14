@@ -679,6 +679,9 @@ watch(
 }
 .preview-dialog__thumbnail {
   display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   flex-shrink: 0;
   flex-direction: column;
   align-items: center;
@@ -705,7 +708,9 @@ watch(
 }
 .preview-dialog__thumbnail-paper {
   display: block;
-  width: 128px;
+  box-sizing: border-box;
+  width: min(128px, 100%);
+  max-width: 100%;
   max-height: 360px;
   overflow: hidden;
   border: 1px solid var(--td-border-level-1-color);
@@ -714,7 +719,7 @@ watch(
 }
 .preview-dialog__thumbnail-paper iframe {
   display: block;
-  width: 128px;
+  width: 100%;
   height: 100%;
   border: 0;
   pointer-events: none;
