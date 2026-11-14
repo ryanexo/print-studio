@@ -151,6 +151,18 @@ export const playgroundExamples: PlaygroundExample[] = [
     fill: false,
     component: defineAsyncComponent(() => import('./cases/batch-export.vue')),
   },
+  {
+    id: 'preview',
+    label: '打印预览两种模式',
+    fill: false,
+    component: defineAsyncComponent(() => import('./cases/preview.vue')),
+  },
+  {
+    id: 'print',
+    label: '浏览器打印',
+    fill: false,
+    component: defineAsyncComponent(() => import('./cases/print.vue')),
+  },
 ]
 
 export function findPlaygroundExample(

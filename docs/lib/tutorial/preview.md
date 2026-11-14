@@ -12,6 +12,8 @@
 | 浏览器打印 | `studio.print(input)` | 调起浏览器打印对话框——不是预览，见[第 9 课](./print) |
 | 自定义展示 | `studio.toHTML(input)` | 返回 HTML 字符串，宿主自行嵌入，见[第 10 课](./export) |
 
+<DemoFrame example="preview" title="第 8 课：打印预览两种模式" description="全屏遮罩 / 嵌入容器 / designer 独立挂载，均由按钮触发" :height="720" />
+
 ## preview()：注入数据后的输出预览
 
 ```ts

@@ -79,8 +79,8 @@ export function buildLabelElements(
 }
 
 export function buildProductLabels(studio: DesignStudio): void {
-  studio.document.rename('商品标签')
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
+  studio.document.rename('商品标签')
   const page = studio.page.active
   page.update({ name: '标签阵列', width: 210, height: 297 })
 

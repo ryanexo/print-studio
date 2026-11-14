@@ -9,8 +9,8 @@ export const orderInput = {
 }
 
 export function buildOrder(studio: DesignStudio) {
-  studio.document.rename('订单与商品标签')
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
+  studio.document.rename('订单与商品标签')
   const page = studio.page.active
   page.update({
     name: '订单',

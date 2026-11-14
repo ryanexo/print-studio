@@ -91,10 +91,26 @@ if (raw) {
   console.log('模板已恢复')
 }
 
-// 预览窗口与浏览器打印
-const preview = await studio.preview()
-console.log('预览告警', preview.warnings.length, '条')
-await studio.print()
+// 预览与浏览器打印由用户点击触发：挂载后追加操作按钮
+const actions = document.createElement('div')
+actions.style.cssText =
+  'position:fixed;right:16px;bottom:16px;display:flex;gap:8px;z-index:2147483647'
+
+function action(text, onClick) {
+  const button = document.createElement('button')
+  button.textContent = text
+  button.style.cssText = 'padding:8px 14px;cursor:pointer'
+  button.onclick = () => void onClick()
+  actions.append(button)
+}
+
+action('打开预览', async () => {
+  const preview = await studio.preview()
+  console.log('预览告警', preview.warnings.length, '条')
+})
+action('浏览器打印', () => studio.print())
+
+document.body.append(actions)
 `,
     },
   },
@@ -586,57 +602,81 @@ try {
     id: 'renderer',
     label: '纯输出渲染与 PDF 导出',
     files: {
-      'main.js': `import { createPrintRenderer } from '@printstack/print-studio'
+      'main.js': `import { createPrintRenderer, deserializeDocument } from '@printstack/print-studio'
 
 // 纯输出运行时：不包含设计器，适合后台任务或已存模板的直接输出
-const renderer = createPrintRenderer({ rendering: { worker: false } })
-try {
-  // 模板 JSON 可以来自服务端接口，deserializeDocument 会宽容补全字段
-  const template = {
-    version: '1.0',
-    name: '货架标签',
-    pages: [
-      {
-        id: 'page-1',
-        name: '标签',
-        width: 100,
-        height: 150,
-        background: '#ffffff',
-        elements: [
-          {
-            id: 'el-title',
-            type: 'text',
-            x: 8, y: 10, width: 84, height: 12,
-            props: { text: '{{ zone }} 区 · 货架 {{ shelf }}', fontSize: 13, fontWeight: '700' },
-          },
-          {
-            id: 'el-code',
-            type: 'barcode',
-            x: 15, y: 30, width: 70, height: 20,
-            props: { value: '{{ code }}', format: 'CODE128', displayValue: true },
-          },
-        ],
-      },
-    ],
-  }
-  const input = { zone: 'A', shelf: '03-2', code: 'A03202600118' }
-
-  const { html } = await renderer.toHTML(template, input)
-  document.body.innerHTML = html
-
-  const { blob } = await renderer.toPDF(template, input)
-  console.log('PDF 已生成，体积:', blob.size, '字节')
-
-  // 触发下载
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = 'shelf-label.pdf'
-  link.click()
-  URL.revokeObjectURL(url)
-} finally {
-  renderer.dispose()
+const templateSource = {
+  version: '1.0',
+  name: '货架标签',
+  pages: [
+    {
+      id: 'page-1',
+      name: '标签',
+      width: 100,
+      height: 150,
+      background: '#ffffff',
+      elements: [
+        {
+          id: 'el-title',
+          type: 'text',
+          x: 8, y: 10, width: 84, height: 12,
+          props: { text: '{{ zone }} 区 · 货架 {{ shelf }}', fontSize: 13, fontWeight: '700' },
+        },
+        {
+          id: 'el-code',
+          type: 'barcode',
+          x: 15, y: 30, width: 70, height: 20,
+          props: { value: '{{ code }}', format: 'CODE128', displayValue: true },
+        },
+      ],
+    },
+  ],
 }
+const input = { zone: 'A', shelf: '03-2', code: 'A03202600118' }
+
+// HTML 直接渲染到预览区（不触发下载）
+const htmlRenderer = createPrintRenderer({ rendering: { worker: false } })
+try {
+  // 外部模板 JSON 先反序列化，补齐可见性、透明度等运行时默认字段
+  const { document: template } = deserializeDocument(
+    templateSource,
+    htmlRenderer.elements,
+  )
+  const { html } = await htmlRenderer.toHTML(template, input)
+  document.body.innerHTML = html
+} finally {
+  htmlRenderer.dispose()
+}
+
+// 导出必须由用户触发：点击按钮才生成并下载 PDF
+const button = document.createElement('button')
+button.textContent = '导出 PDF'
+button.style.cssText =
+  'position:fixed;top:12px;right:12px;padding:8px 16px;cursor:pointer'
+button.onclick = async () => {
+  button.disabled = true
+  // 每次导出独立创建渲染器，导出完成立即释放
+  const renderer = createPrintRenderer({ rendering: { worker: false } })
+  try {
+    const { document: template } = deserializeDocument(
+      templateSource,
+      renderer.elements,
+    )
+    const { blob } = await renderer.toPDF(template, input)
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'shelf-label.pdf'
+    link.click()
+    URL.revokeObjectURL(url)
+    console.log('PDF 已导出，体积:', blob.size, '字节')
+  } finally {
+    renderer.dispose()
+    button.disabled = false
+  }
+}
+document.body.append(button)
+console.log('模板已渲染为 HTML。点击「导出 PDF」按钮才会生成并下载文件')
 `,
     },
   },
@@ -679,23 +719,167 @@ try {
     { name: '王女士', address: '广州市天河区体育西路 5 号', trackingNo: 'SF1000003' },
   ]
 
-  // 批量导出：逐条数据渲染 PDF（每条一份独立文件）
-  const sizes = []
-  for (const [index, customer] of customers.entries()) {
-    const { blob } = await studio.toPDF({ customer })
-    sizes.push(blob.size)
-    console.log('第', index + 1, '份面单 PDF 已生成：', blob.size, '字节')
+  // 首条数据渲染 HTML 预览（不触发导出）
+  const { html } = await studio.toHTML({ customer: customers[0] })
+  document.body.innerHTML = html
+
+  // 批量导出由用户点击触发：逐条数据渲染 PDF（每条一份独立文件）
+  const button = document.createElement('button')
+  button.textContent = \`批量导出 \${customers.length} 份面单 PDF\`
+  button.style.cssText =
+    'position:fixed;top:12px;right:12px;padding:8px 16px;cursor:pointer'
+  button.onclick = async () => {
+    button.disabled = true
+    try {
+      for (const [index, customer] of customers.entries()) {
+        const { blob } = await studio.toPDF({ customer })
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = \`waybill-\${customer.trackingNo}.pdf\`
+        link.click()
+        URL.revokeObjectURL(url)
+        console.log('第', index + 1, '份面单 PDF 已生成：', blob.size, '字节')
+      }
+      console.log('批量导出完成，共', customers.length, '份')
+    } finally {
+      button.disabled = false
+    }
   }
+  document.body.append(button)
 
   // 批量打印只需把同一模板对每条数据调用 studio.print({ customer })
   // 浏览器打印对话框由用户确认，浏览器会合并为一次连续输出
-  console.log('批量导出完成，共', sizes.length, '份')
-
-  const { html } = await studio.toHTML({ customer: customers[0] })
-  document.body.innerHTML = html
+  console.log('点击「批量导出」按钮才会生成并下载 PDF')
 } finally {
   studio.dispose()
 }
+`,
+    },
+  },
+  {
+    id: 'preview',
+    label: '打印预览：两种模式',
+    files: {
+      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+
+const studio = createPrintStudio({ storage: false })
+// 搭建模板与数据源；preview() 对注入数据后的输出效果进行预览，不落纸
+studio.document.rename('收款收据')
+studio.document.create()
+const page = studio.page.active
+page.update({ name: '收款收据', width: 210, height: 297 })
+studio.dataSource.upsert({
+  key: 'customer',
+  label: '客户信息',
+  sampleData: { name: '张女士', amount: 1280 },
+  schema: [
+    { name: 'name', type: 'string', label: '姓名' },
+    { name: 'amount', type: 'number', label: '金额' },
+  ],
+})
+page.elements.add({
+  type: 'text',
+  x: 15, y: 20, width: 180, height: 40,
+  props: {
+    text: '收款收据\\n客户：{{ customer.name }}\\n金额：{{ customer.amount | currency:¥:2 }}',
+    fontSize: 14,
+    lineHeight: 1.8,
+    autoHeight: true,
+  },
+})
+
+// 预览打开方式由用户点击触发，不在页面加载时自动执行
+const input = { customer: { name: '张女士', amount: 1280 } }
+const box = document.createElement('div') // 嵌入容器：需有明确高度
+box.style.cssText =
+  'height:420px;margin:0 12px 12px;border:1px solid #ddd;position:relative'
+const actions = document.createElement('div')
+actions.style.cssText =
+  'display:flex;gap:8px;flex-wrap:wrap;padding:12px;font-family:sans-serif'
+
+let current
+
+function action(text, onClick) {
+  const button = document.createElement('button')
+  button.textContent = text
+  button.style.cssText = 'padding:6px 14px;cursor:pointer'
+  button.onclick = () => void onClick()
+  actions.append(button)
+}
+
+action('全屏遮罩预览', async () => {
+  current?.close()
+  current = await studio.preview(input) // 缺省全屏遮罩，右上角 × 关闭
+  console.log('预览告警', current.warnings.length, '条')
+})
+action('嵌入容器预览', async () => {
+  current?.close()
+  current = await studio.preview(input, { container: box })
+  console.log('预览告警', current.warnings.length, '条')
+})
+action('designer 模式完整打印预览', async () => {
+  current?.close()
+  // mode: 'designer' 独立挂载完整打印预览，无需挂载设计器
+  current = await studio.preview(input, { mode: 'designer', container: box })
+  console.log('完整打印预览告警', current.warnings.length, '条')
+})
+action('关闭预览', () => {
+  current?.close()
+  current = undefined
+})
+
+document.body.append(actions, box)
+console.log('点击按钮打开对应形态的预览；handle.close() 或关闭窗口释放会话')
+`,
+    },
+  },
+  {
+    id: 'print',
+    label: '浏览器打印',
+    files: {
+      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+
+const studio = createPrintStudio({ storage: false })
+studio.document.rename('快递面单')
+studio.document.create()
+const page = studio.page.active
+page.update({ name: '面单', width: 100, height: 150 })
+page.elements.add({
+  type: 'text',
+  x: 8, y: 10, width: 84, height: 12,
+  props: { text: '客户：{{ customer.name }}', fontSize: 12, fontWeight: '700' },
+})
+page.elements.add({
+  type: 'text',
+  x: 8, y: 26, width: 84, height: 8,
+  props: { text: '运单号：{{ customer.trackingNo }}', fontSize: 9 },
+})
+
+const input = { customer: { name: '张女士', trackingNo: 'SF102600118' } }
+
+// 先渲染 HTML 供查看（不触发打印）
+const { html } = await studio.toHTML(input)
+document.body.innerHTML = html
+
+// 浏览器打印对话框必须由用户点击触发
+const button = document.createElement('button')
+button.textContent = '调起浏览器打印对话框'
+button.style.cssText =
+  'position:fixed;top:12px;right:12px;padding:8px 16px;cursor:pointer'
+button.onclick = async () => {
+  button.disabled = true
+  try {
+    const { warnings } = await studio.print(input)
+    console.log(
+      '打印任务已提交（resolve）；告警', warnings.length, '条。是否出纸由浏览器对话框决定',
+    )
+  } finally {
+    button.disabled = false
+  }
+}
+document.body.append(button)
+console.log('点击按钮调起浏览器打印对话框；打印预览请用 studio.preview()')
 `,
     },
   },

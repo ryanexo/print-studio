@@ -19,8 +19,8 @@ export const shippingLabelInput: ShippingLabelInput = {
 
 /** 快递面单：100×150 热敏纸，宽>高不存在——竖版面单 */
 export function buildShippingLabel(studio: DesignStudio): void {
-  studio.document.rename('快递面单')
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
+  studio.document.rename('快递面单')
   const page = studio.page.active
   page.update({ name: '面单', width: 100, height: 150 })
 

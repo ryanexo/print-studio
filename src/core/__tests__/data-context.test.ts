@@ -1,10 +1,14 @@
+import vm from 'node:vm'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { renderPrintTemplate } from '@/parser'
 
 import {
+  createChildContext,
   createDataContext,
+  isPlainObject,
   resolveElementNode,
+  resolvePath,
   WarningCollector,
 } from '../data-context'
 import { createElement } from '../document-model'
@@ -86,6 +90,45 @@ describe('element binding capabilities', () => {
     expect(resolved.props.rows).toEqual(node.props.rows)
     expect(warnings.list()).toHaveLength(1)
     expect(warnings.list()[0]).toContain('missing')
+  })
+
+  it('resolves loop fields from objects created in another realm', () => {
+    // 独立打印预览在 iframe realm 里 JSON.parse 打印输入，再跨 realm 交给宿主
+    // 渲染管线；plain object 判定必须与 realm 无关，否则表格列与循环区块
+    // 的相对字段全部解析失败（表现为整表告警、单元格为空）。
+    const foreignRealm = vm.createContext({})
+    const foreignItems = vm.runInContext(
+      'JSON.parse(JSON.stringify([{ name: "商品 1", quantity: 2 }]))',
+      foreignRealm,
+    )
+    // instanceof 跨 realm 必然为 false，正是 foreign-realm 对象的特征
+    expect(typeof foreignItems[0]).toBe('object')
+    expect(Object.getPrototypeOf(foreignItems[0])).not.toBe(Object.prototype)
+    expect(isPlainObject(foreignItems[0])).toBe(true)
+
+    const context = createDataContext({ items: foreignItems })
+    expect(resolvePath(context, 'items')).toBe(foreignItems)
+
+    const child = createChildContext(context, {
+      collectionPath: 'items',
+      index: 0,
+      item: foreignItems[0],
+    })
+    expect(resolvePath(child, 'name')).toBe('商品 1')
+    expect(resolvePath(child, 'quantity')).toBe(2)
+
+    const node = createElement('table', {
+      bindings: { rows: 'items' },
+      props: {
+        columns: [{ bind: 'name', title: '商品' }, { bind: 'quantity', title: '数量' }],
+        rows: [],
+      },
+    })
+    const warnings = new WarningCollector()
+    const resolved = resolveElementNode(node, context, warnings)
+
+    expect(resolved.props.rows).toEqual([['商品 1', '2']])
+    expect(warnings.list()).toEqual([])
   })
 
   it('imports and uses the parser without Vue components or a DOM', async () => {

@@ -101,11 +101,15 @@ for (const scenario of [
 test('预览可关闭并重新打开，PDF 下载包含实际文件', async ({ page }) => {
   await page.goto('/playground/index.html?example=output')
   const container = page.getByTestId('preview-container')
-  await page.getByRole('button', { exact: true, name: '打开预览' }).click()
+  const openIframePreview = page.getByRole('button', {
+    exact: true,
+    name: '打开 iframe 预览',
+  })
+  await openIframePreview.click()
   await expect(container.locator('iframe')).toHaveCount(1)
   await page.getByRole('button', { exact: true, name: '关闭预览' }).click()
   await expect(container.locator('iframe')).toHaveCount(0)
-  await page.getByRole('button', { exact: true, name: '打开预览' }).click()
+  await openIframePreview.click()
   await expect(container.locator('iframe')).toHaveCount(1)
   const downloading = page.waitForEvent('download')
   await page.getByRole('button', { exact: true, name: '导出 PDF' }).click()
@@ -238,6 +242,8 @@ for (const alias of [
   { id: 'data-binding', label: '数据绑定演示' },
   { id: 'order-full', label: '完整订单工作流' },
   { id: 'mount-designer', label: '设计器挂载演示' },
+  { id: 'preview', label: '打印预览两种模式' },
+  { id: 'print', label: '浏览器打印' },
 ]) {
   test(`案例 id 正确解析：${alias.id}`, async ({ page }) => {
     await page.goto(`/playground/index.html?example=${alias.id}`)
@@ -247,6 +253,48 @@ for (const alias of [
     )
   })
 }
+
+test('预览案例支持遮罩、容器与 designer 模式并正确释放', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/playground/index.html?example=preview')
+  const container = page.getByTestId('preview-container')
+
+  await page
+    .getByRole('button', { exact: true, name: 'designer 模式完整打印预览' })
+    .click()
+  await expect(
+    page.getByRole('status').filter({ hasText: 'designer 模式' }),
+  ).toBeVisible({ timeout: 30000 })
+  await expect(container.locator('iframe')).toHaveCount(1)
+  await page.getByRole('button', { exact: true, name: '关闭预览' }).click()
+  await expect(container.locator('iframe')).toHaveCount(0)
+
+  await page
+    .getByRole('button', { exact: true, name: '预览（全屏遮罩）' })
+    .click()
+  // 全屏遮罩由库挂载到 body，关闭按钮 aria-label 为「关闭打印预览」
+  const overlayClose = page.getByRole('button', { name: '关闭打印预览' })
+  await expect(overlayClose).toBeVisible({ timeout: 30000 })
+  await overlayClose.click()
+  await expect(page.getByRole('button', { name: '关闭打印预览' })).toHaveCount(
+    0,
+  )
+  expect(errors).toEqual([])
+})
+
+test('打印案例可提交打印任务', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/playground/index.html?example=print')
+  await page
+    .getByRole('button', { exact: true, name: '调起浏览器打印对话框' })
+    .click()
+  await expect(
+    page.getByRole('status').filter({ hasText: '打印任务已提交' }),
+  ).toBeVisible({ timeout: 30000 })
+  expect(errors).toEqual([])
+})
 
 test('纯输出案例可反序列化并下载 PDF', async ({ page }) => {
   const errors: string[] = []
@@ -261,6 +309,23 @@ test('纯输出案例可反序列化并下载 PDF', async ({ page }) => {
   await expect(page.getByRole('status')).toContainText('反序列化与输出完成', {
     timeout: 30000,
   })
+  const result = page.frameLocator('iframe[title="HTML 输出结果"]')
+  await expect(result.locator('.print-page')).toHaveCount(14)
+  await expect(result.locator('body')).toContainText('商品 1')
+  await expect(result.locator('body')).toContainText('商品 45')
+  expect(errors).toEqual([])
+})
+
+test('纯输出编辑案例显示模板内容', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/playground/index.html?mode=editor&example=renderer')
+  const runner = page.frameLocator('iframe[title="Playground 运行预览"]')
+  await expect(runner.locator('.print-page')).toHaveCount(1, {
+    timeout: 30000,
+  })
+  await expect(runner.locator('body')).toContainText('A 区 · 货架 03-2')
+  await expect(runner.locator('body')).toContainText('A03202600118')
   expect(errors).toEqual([])
 })
 

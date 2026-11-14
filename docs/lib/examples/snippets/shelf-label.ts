@@ -19,8 +19,8 @@ export const shelfLabelInput: ShelfLabelInput = {
 
 /** 货架标签：区位标题 + 库位 + 一维码，vertical 逐条排布 */
 export function buildShelfLabels(studio: DesignStudio): void {
-  studio.document.rename('货架标签')
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
+  studio.document.rename('货架标签')
   const page = studio.page.active
   page.update({ name: '货架标签', width: 100, height: 150 })
 

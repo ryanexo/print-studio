@@ -94,6 +94,47 @@ describe('standalone print preview extension contracts', () => {
     expect(studio.page.active.elements.list).toHaveLength(0)
   })
 
+  it('renders bound table rows in designer preview', async () => {
+    const studio = createStudio()
+    studio.page.active.elements.clear()
+    studio.dataSource.upsert({
+      key: 'items',
+      label: 'Items',
+      sampleData: [{ amount: 2, name: 'Sample', quantity: 1 }],
+      schema: [
+        {
+          children: [
+            { name: 'name', type: 'string' },
+            { name: 'quantity', type: 'number' },
+            { name: 'amount', type: 'number' },
+          ],
+          name: 'item',
+          type: 'array',
+        },
+      ],
+    })
+    studio.page.active.elements.add({
+      bindings: { rows: 'items' },
+      props: {
+        columns: [
+          { bind: 'name', title: '商品' },
+          { bind: 'quantity', title: '数量' },
+          { bind: 'amount', title: '金额' },
+        ],
+        rows: [],
+      },
+      type: 'table',
+    })
+
+    const handle = await studio.preview(
+      { items: [{ amount: 4, name: 'Real', quantity: 2 }] },
+      { mode: 'designer' },
+    )
+
+    expect(handle.warnings).toEqual([])
+    handle.close()
+  })
+
   it('uses current host command replacements and reports print lifecycle events', async () => {
     const studio = createStudio()
     const ctx = getStudioContext(studio)
