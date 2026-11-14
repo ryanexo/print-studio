@@ -11,7 +11,7 @@ pnpm docs:dev
 pnpm docs:build
 ```
 
-`docs:api` 构建库并对 `docs/lib/examples`、`docs/lib/playground` 中的 TS / Vue 示例进行类型检查。示例从 `print-studio`、`print-studio/vue`、`print-studio/designer`、`print-studio/core`、`print-studio/runtime` 公共入口导入，对照当前构建产物验证。
+`docs:api` 构建库并对 `docs/lib/examples`、`docs/lib/playground` 中的 TS / Vue 示例进行类型检查。示例从 `@printstack/print-studio`、`@printstack/print-studio/vue`、`@printstack/print-studio/designer`、`@printstack/print-studio/core`、`@printstack/print-studio/runtime` 公共入口导入，对照当前构建产物验证。
 
 `docs:build` 先执行上述检查，再构建示例容器和 VitePress 站点。产物为 `dist/docs/`；部署子路径时设置 `DOCS_BASE` 后重新构建。`pnpm build` 包含项目、库与文档站构建。
 

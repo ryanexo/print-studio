@@ -1,11 +1,11 @@
-import { createPrintStudio } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
 import type {
   DesignStudio,
   ElementNode,
   ElementPatch,
   EntityHandle,
   PageHandle,
-} from 'print-studio'
+} from '@printstack/print-studio'
 
 type ShowcaseElement = EntityHandle<ElementNode, ElementPatch>
 

@@ -45,7 +45,7 @@ trace()
 第 1 课选项表中的 `errors` 选项在这里展开：`createErrorRuntime` 创建的错误运行时统一接收库内异常，业务侧的异步失败也可汇入：
 
 ```ts
-import { createErrorRuntime } from 'print-studio'
+import { createErrorRuntime } from '@printstack/print-studio'
 
 const errors = createErrorRuntime({
   report(event) {
@@ -75,10 +75,10 @@ try {
 业务插件必须携带 manifest；注册画布元素需要 `canvas` 与 `document:write` 权限：
 
 ```ts
-import { definePlugin } from 'print-studio'
-import { defineElement } from 'print-studio/core'
-import type { ElementDefinition } from 'print-studio/core'
-import type { PluginContext } from 'print-studio'
+import { definePlugin } from '@printstack/print-studio'
+import { defineElement } from '@printstack/print-studio/core'
+import type { ElementDefinition } from '@printstack/print-studio/core'
+import type { PluginContext } from '@printstack/print-studio'
 
 // 最小自定义元素定义（toPdf 的绘制实现此处省略）
 const stampElement: ElementDefinition = defineElement({
@@ -125,13 +125,13 @@ await studio.use(stampPlugin)
 ## SaaS 后端集成
 
 ```ts
-import { createSaasClient, createSaasPlugin } from 'print-studio'
+import { createSaasClient, createSaasPlugin } from '@printstack/print-studio'
 
 const client = createSaasClient({ baseUrl: '/api' })
 await studio.use(createSaasPlugin(client, { templates: true }))
 ```
 
-SaaS 插件提供模板云存储、保存同步等能力；远程模板库可经 `createSaasTemplateProvider` 或 `createRemoteTemplateProvider`（`print-studio/designer`）构建。
+SaaS 插件提供模板云存储、保存同步等能力；远程模板库可经 `createSaasTemplateProvider` 或 `createRemoteTemplateProvider`（`@printstack/print-studio/designer`）构建。
 
 ## Worker 渲染
 

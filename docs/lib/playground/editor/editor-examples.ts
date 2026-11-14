@@ -1,8 +1,8 @@
 /**
  * Playground 编辑模式示例库。
  * 全部代码基于 dist/lib 真实产物可运行（与 docs/lib/examples 类型检查用例同源）。
- * 注意：沙箱内 import map 只映射裸导入 `print-studio`（聚合主入口 + core +
- * designer + runtime），因此示例统一从 `print-studio` 导入。
+ * 注意：沙箱内 import map 只映射裸导入 `@printstack/print-studio`（聚合主入口 + core +
+ * designer + runtime），因此示例统一从 `@printstack/print-studio` 导入。
  */
 
 export interface EditorExample {
@@ -16,7 +16,7 @@ export const editorExamples: EditorExample[] = [
     id: 'quick-start',
     label: '快速开始：第一张模板',
     files: {
-      'main.js': `import { createPrintStudio } from 'print-studio'
+      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
 
 // 1. 创建实例。storage: false 表示不持久化到 localStorage
 const studio = createPrintStudio({ storage: false })
@@ -65,7 +65,7 @@ try {
     id: 'workspace',
     label: '设计器首例：挂载与保存',
     files: {
-      'main.js': `import { createPrintStudio } from 'print-studio'
+      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
 
 const storageKey = 'print-demo:notice'
 
@@ -102,7 +102,7 @@ await studio.print()
     id: 'elements',
     label: '八种内置元素一览',
     files: {
-      'main.js': `import { createPrintStudio } from 'print-studio'
+      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
 
 const studio = createPrintStudio({ storage: false })
 try {
@@ -215,7 +215,7 @@ try {
     id: 'data-binding',
     label: '数据源与表达式绑定',
     files: {
-      'main.js': `import { createPrintStudio } from 'print-studio'
+      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
 
 const studio = createPrintStudio({ storage: false })
 try {
@@ -273,7 +273,7 @@ try {
     id: 'labels',
     label: '商品标签批量平铺',
     files: {
-      'main.js': `import { createPrintStudio } from 'print-studio'
+      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
 
 const studio = createPrintStudio({ storage: false })
 try {
@@ -328,7 +328,7 @@ try {
     id: 'table-fill',
     label: '出入库单固定行数补空行',
     files: {
-      'main.js': `import { createPrintStudio } from 'print-studio'
+      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
 
 const studio = createPrintStudio({ storage: false })
 try {
@@ -398,7 +398,7 @@ try {
     id: 'order-full',
     label: '完整订单：模板 + 明细 + 标签',
     files: {
-      'main.js': `import { createPrintStudio } from 'print-studio'
+      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
 
 const input = {
   order: { number: 'SO-2026-001', customer: '示例客户' },
@@ -550,7 +550,7 @@ try {
     id: 'mount-designer',
     label: '挂载可视化设计器',
     files: {
-      'main.js': `import { createPrintStudio } from 'print-studio'
+      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
 
 // 实例与视图分离：mount 按需加载设计器视图（异步）
 const studio = createPrintStudio({ storage: false })
@@ -586,7 +586,7 @@ try {
     id: 'renderer',
     label: '纯输出渲染与 PDF 导出',
     files: {
-      'main.js': `import { createPrintRenderer } from 'print-studio'
+      'main.js': `import { createPrintRenderer } from '@printstack/print-studio'
 
 // 纯输出运行时：不包含设计器，适合后台任务或已存模板的直接输出
 const renderer = createPrintRenderer({ rendering: { worker: false } })
@@ -644,7 +644,7 @@ try {
     id: 'batch-export',
     label: '批量打印与批量导出',
     files: {
-      'main.js': `import { createPrintStudio } from 'print-studio'
+      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
 
 const studio = createPrintStudio({ storage: false })
 try {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { createPrintStudio } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
 
 import CaseRunner from './case-runner.vue'
 import type { RunnerCase } from '../runner'

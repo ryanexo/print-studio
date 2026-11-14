@@ -10,6 +10,7 @@ export interface PreviewHandle {
 
 export interface BrowserOutputOptions {
   container?: HTMLElement
+  mode?: 'designer' | 'iframe'
   signal?: AbortSignal
   timeoutMs?: number
 }

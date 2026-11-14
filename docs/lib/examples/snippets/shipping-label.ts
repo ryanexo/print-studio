@@ -1,5 +1,5 @@
-import { createPrintStudio } from 'print-studio'
-import type { DesignStudio, PrintDocument } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
+import type { DesignStudio, PrintDocument } from '@printstack/print-studio'
 
 export type ShippingLabelInput = {
   order: { trackingNo: string }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref } from 'vue'
-import { createPrintStudio } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
 
 import { buildOutputCase, outputCases } from '../snippets/output-cases'
 import { createPreviewController, downloadBlob } from '../snippets/output'

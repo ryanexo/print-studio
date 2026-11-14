@@ -30,7 +30,7 @@ page.update({
 
 ## 常用尺寸预设
 
-`PAGE_PRESETS` 常量（`print-studio/core`）：
+`PAGE_PRESETS` 常量（`@printstack/print-studio/core`）：
 
 | 预设 | 宽 × 高 (mm) |
 | --- | --- |
@@ -42,7 +42,7 @@ page.update({
 | 收银纸（小） | 58 × 160 |
 
 ```ts
-import { PAGE_PRESETS } from 'print-studio/core'
+import { PAGE_PRESETS } from '@printstack/print-studio/core'
 
 // label 是随界面语言变化的展示名，仅用于展示；查找预设按宽高匹配
 const preset = PAGE_PRESETS.find((item) => item.width === 210 && item.height === 297)

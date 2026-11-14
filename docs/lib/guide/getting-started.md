@@ -19,7 +19,7 @@ pnpm install
 ## 安装库
 
 ```bash
-pnpm add print-studio
+pnpm add @printstack/print-studio
 ```
 
 Vue 已作为运行时依赖自动安装，无需手动引入样式。无需为设计器单独安装 Pinia 插件。
@@ -30,7 +30,7 @@ Vue 已作为运行时依赖自动安装，无需手动引入样式。无需为�
 
 ```vue
 <script setup lang="ts">
-import { PrintDesigner, usePrintStudio } from 'print-studio/vue'
+import { PrintDesigner, usePrintStudio } from '@printstack/print-studio/vue'
 
 const STORAGE_KEY = 'print-demo:template'
 

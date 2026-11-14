@@ -1,5 +1,5 @@
-import { createPrintStudio } from 'print-studio'
-import type { DesignStudio, PrintDocument } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
+import type { DesignStudio, PrintDocument } from '@printstack/print-studio'
 
 export const orderInput = {
   order: { number: 'SO-2026-001', customer: '示例客户' },

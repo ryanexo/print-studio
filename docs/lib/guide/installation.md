@@ -9,7 +9,7 @@
 ## 安装
 
 ```bash
-pnpm add print-studio
+pnpm add @printstack/print-studio
 ```
 
 **样式无需手动导入**：设计器视图渲染在库自管的隔离 iframe 中。
@@ -18,14 +18,14 @@ pnpm add print-studio
 
 | 入口 | 主要导出 | 用途 |
 | --- | --- | --- |
-| `print-studio` | `createPrintStudio`、`createErrorRuntime`、`definePlugin`、`createSandboxedPlugin`、`createPluginLocale`、`trans`、SaaS 客户端与插件（`createSaasClient`、`createSaasPlugin` 等）及全部公共类型 | 实例与基础设施（默认入口） |
-| `print-studio/core` | `createElement`、`createPage`、`createTemplate`、`deserializeDocument`、`defineElement`、`elementRegistry`、`PAGE_PRESETS`、`DOCUMENT_VERSION`、`DesignerException` | 框架无关的文档模型与元素注册 |
-| `print-studio/designer` | `mountPrintDesigner`、`createRemoteTemplateProvider` | 低阶挂载句柄 / 远程模板库 |
-| `print-studio/runtime` | `createPrintRenderer` | 纯输出运行时 |
-| `print-studio/vue` | `PrintDesigner`、`usePrintStudio`、`installDesigner`、`createEditorContext` | Vue 组件集成 |
-| `print-studio/saas` | `createSaasClient`、`createSaasPlugin`、`createSaasTemplateProvider`、`SaasHttpError` | SaaS 后端集成（同名导出也在默认入口中提供） |
+| `@printstack/print-studio` | `createPrintStudio`、`createErrorRuntime`、`definePlugin`、`createSandboxedPlugin`、`createPluginLocale`、`trans`、SaaS 客户端与插件（`createSaasClient`、`createSaasPlugin` 等）及全部公共类型 | 实例与基础设施（默认入口） |
+| `@printstack/print-studio/core` | `createElement`、`createPage`、`createTemplate`、`deserializeDocument`、`defineElement`、`elementRegistry`、`PAGE_PRESETS`、`DOCUMENT_VERSION`、`DesignerException` | 框架无关的文档模型与元素注册 |
+| `@printstack/print-studio/designer` | `mountPrintDesigner`、`createRemoteTemplateProvider` | 低阶挂载句柄 / 远程模板库 |
+| `@printstack/print-studio/runtime` | `createPrintRenderer` | 纯输出运行时 |
+| `@printstack/print-studio/vue` | `PrintDesigner`、`usePrintStudio`、`installDesigner`、`createEditorContext` | Vue 组件集成 |
+| `@printstack/print-studio/saas` | `createSaasClient`、`createSaasPlugin`、`createSaasTemplateProvider`、`SaasHttpError` | SaaS 后端集成（同名导出也在默认入口中提供） |
 
-运行时依赖随 `pnpm add print-studio` 自动安装：`vue@^3.5`、`pinia@^4.1`、`vue-i18n`、`tdesign-vue-next`、`tdesign-icons-vue-next`、`@vueuse/core`、`jspdf`。
+运行时依赖随 `pnpm add @printstack/print-studio` 自动安装：`vue@^3.5`、`pinia@^4.1`、`vue-i18n`、`tdesign-vue-next`、`tdesign-icons-vue-next`、`@vueuse/core`、`jspdf`。
 
 ## 接入流程总览
 
@@ -48,7 +48,7 @@ pnpm add print-studio
 
 ```vue
 <script setup lang="ts">
-import { PrintDesigner, usePrintStudio } from 'print-studio/vue'
+import { PrintDesigner, usePrintStudio } from '@printstack/print-studio/vue'
 
 const studio = usePrintStudio({ storage: false })
 </script>
@@ -63,7 +63,7 @@ const studio = usePrintStudio({ storage: false })
 **非 Vue 宿主：**
 
 ```ts
-import { createPrintStudio } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
 
 const studio = createPrintStudio({ storage: false })
 await studio.mount({ el: '#designer' }) // 容器需有明确高度
@@ -72,7 +72,7 @@ await studio.mount({ el: '#designer' }) // 容器需有明确高度
 **纯输出（无编辑能力）：**
 
 ```ts
-import { createPrintRenderer } from 'print-studio/runtime'
+import { createPrintRenderer } from '@printstack/print-studio/runtime'
 
 const renderer = createPrintRenderer()
 const { html } = await renderer.toHTML(template, input)

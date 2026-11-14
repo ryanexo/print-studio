@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 
 import { createLibManifest } from './lib-manifest.ts'
 
+const libReadmeUrl = new URL('../lib/README.md', import.meta.url)
+
 export function packagePlugin(): Plugin {
   return {
     generateBundle() {
@@ -22,7 +24,7 @@ export function packagePlugin(): Plugin {
       })
       this.emitFile({
         fileName: 'README.md',
-        source: readFileSync(new URL('../README.md', import.meta.url), 'utf8'),
+        source: readFileSync(libReadmeUrl, 'utf8'),
         type: 'asset',
       })
     },

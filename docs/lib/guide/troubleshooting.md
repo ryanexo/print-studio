@@ -6,7 +6,7 @@ Vue 页面内优先使用 `usePrintStudio()`，实例随 Vue 作用域自动清�
 
 ## 安装时找不到 print-studio 包
 
-确认包源已发布该包（`pnpm view print-studio version` 可查），安装步骤见[安装与项目集成](./installation)。
+确认包源已发布该包（`pnpm view @printstack/print-studio version` 可查），安装步骤见[安装与项目集成](./installation)。
 
 ## 设计器空白或高度为零
 

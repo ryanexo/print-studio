@@ -1,4 +1,4 @@
-import { createPrintStudio } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
 
 export async function openDesigner(container: HTMLElement) {
   const studio = createPrintStudio({ storage: false })

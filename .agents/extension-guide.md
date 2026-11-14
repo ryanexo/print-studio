@@ -58,7 +58,7 @@
 - 元素差异通过定义及能力钩子表达，禁止添加 `if (type === 'xxx')` 分支。
 - 新解析器实现 `DocumentParser` 接口，并通过 `parserRegistry.register(...)` 注册。国际化统一复用 `src/locales/runtime.ts` 的全局 vue-i18n 实例；该依赖不要求挂载 Vue 应用。
 - 解析器只依赖核心契约与渲染能力，不依赖设计器或 Vue 组件。
-- 注册机制、能力说明和使用示例见 [README.md](../README.md)「项目架构」章节与官方文档「插件与自定义元素」章节。
+- 注册机制、能力说明和使用示例见官方文档「插件与扩展」章节（`/reference/plugins`）。
 
 ## 异常展示策略
 

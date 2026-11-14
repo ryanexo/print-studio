@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onScopeDispose, ref } from 'vue'
-import type { DesignStudio } from 'print-studio'
+import type { DesignStudio } from '@printstack/print-studio'
 
 import { openDesigner } from '../snippets/mount-designer'
 

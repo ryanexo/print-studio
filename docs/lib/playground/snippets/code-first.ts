@@ -1,4 +1,4 @@
-import { createPrintStudio } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
 
 export async function createNoticeHtml() {
   const studio = createPrintStudio({ storage: false })

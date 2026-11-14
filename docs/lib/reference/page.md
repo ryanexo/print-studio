@@ -33,10 +33,10 @@ interface PageOptions {
 // PagePatch：name / width / height / background / margins / templateId 的部分字段（不含 id）
 ```
 
-方向没有独立字段：`width > height` 即横版（PDF 与打印输出按宽高关系自动处理）。预设尺寸常量 `PAGE_PRESETS` 从 `print-studio/core` 导入，含 A4 纵横、A5、Letter 与 80mm / 58mm 小票；条目为 `{ height, label, width }`（`label` 随语言变化的 getter），按尺寸匹配取用，不能按字符串索引：
+方向没有独立字段：`width > height` 即横版（PDF 与打印输出按宽高关系自动处理）。预设尺寸常量 `PAGE_PRESETS` 从 `@printstack/print-studio/core` 导入，含 A4 纵横、A5、Letter 与 80mm / 58mm 小票；条目为 `{ height, label, width }`（`label` 随语言变化的 getter），按尺寸匹配取用，不能按字符串索引：
 
 ```ts
-import { PAGE_PRESETS } from 'print-studio/core'
+import { PAGE_PRESETS } from '@printstack/print-studio/core'
 
 const a4 = PAGE_PRESETS.find((p) => p.width === 210 && p.height === 297)
 ```

@@ -1,6 +1,6 @@
 # TypeScript 类型定义
 
-核心类型从 `print-studio` 导入（标注的从 `print-studio/core` 导入）。单位约定：位置与尺寸 mm、字体 pt、旋转度，坐标原点为页面左上角。
+核心类型从 `@printstack/print-studio` 导入（标注的从 `@printstack/print-studio/core` 导入）。单位约定：位置与尺寸 mm、字体 pt、旋转度，坐标原点为页面左上角。
 
 ## PrintDocument
 
@@ -36,7 +36,7 @@ interface PageNode {
 }
 ```
 
-页面尺寸预设 `PAGE_PRESETS`（`print-studio/core`）：A4 纵横、A5、Letter、收银纸 80×200、收银纸 58×160。条目为 `{ height, label, width }`（`label` 随语言变化的 getter），按尺寸匹配取用，不能按字符串索引。方向没有独立字段，`width > height` 即横版。
+页面尺寸预设 `PAGE_PRESETS`（`@printstack/print-studio/core`）：A4 纵横、A5、Letter、收银纸 80×200、收银纸 58×160。条目为 `{ height, label, width }`（`label` 随语言变化的 getter），按尺寸匹配取用，不能按字符串索引。方向没有独立字段，`width > height` 即横版。
 
 ## ElementNode
 
@@ -190,9 +190,9 @@ interface PreferenceStorage {
 ## 反序列化
 
 ```ts
-import { deserializeDocument, DOCUMENT_VERSION, elementRegistry } from 'print-studio/core'
+import { deserializeDocument, DOCUMENT_VERSION, elementRegistry } from '@printstack/print-studio/core'
 
 const { document, skippedTypes } = deserializeDocument(raw, elementRegistry)
 ```
 
-宽容校验 + 字段补全 + 剔除未注册元素类型；无 pages 时抛 `document.no-pages` 领域异常（`DesignerException`，从 `print-studio/core` 导入）。仅从 `print-studio/core` 获取的 `elementRegistry` 不含内置元素，需主入口模块加载后才完整，见 [元素操作 API](./element)。
+宽容校验 + 字段补全 + 剔除未注册元素类型；无 pages 时抛 `document.no-pages` 领域异常（`DesignerException`，从 `@printstack/print-studio/core` 导入）。仅从 `@printstack/print-studio/core` 获取的 `elementRegistry` 不含内置元素，需主入口模块加载后才完整，见 [元素操作 API](./element)。

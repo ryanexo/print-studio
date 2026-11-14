@@ -26,7 +26,7 @@
 
 - 实例方法调用失败由调用方接 Promise；统一上报经 `studio.errors`（`capture` 记录、`addRule` 定制规则）。
 - 输出 `warnings` 必须检查：绑定取值失败、资源加载失败不中断输出，但会体现在 warnings 中。
-- 领域错误类型为 `DesignerException`（`print-studio/core`），按 `error.code` 分支。
+- 领域错误类型为 `DesignerException`（`@printstack/print-studio/core`），按 `error.code` 分支。
 - 外部异步失败调用 `studio.errors.capture(error, context)`，交由统一错误处理展示，不要在业务代码中静默丢弃。
 
 ## 事件使用

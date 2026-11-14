@@ -1,8 +1,8 @@
-import { createErrorRuntime } from 'print-studio'
-import type { PrintFont } from 'print-studio'
-import { deserializeDocument } from 'print-studio/core'
-import { createPrintRenderer } from 'print-studio/runtime'
-import type { PrintRenderer, PrintRendererOptions } from 'print-studio/runtime'
+import { createErrorRuntime } from '@printstack/print-studio'
+import type { PrintFont } from '@printstack/print-studio'
+import { deserializeDocument } from '@printstack/print-studio/core'
+import { createPrintRenderer } from '@printstack/print-studio/runtime'
+import type { PrintRenderer, PrintRendererOptions } from '@printstack/print-studio/runtime'
 
 export async function renderTemplate(
   source: unknown,

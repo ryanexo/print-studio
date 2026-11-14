@@ -1,6 +1,7 @@
 node_modules
 dist
-/lib
+/lib/*
+!/lib/README.md
 *.tgz
 *.local
 .DS_Store

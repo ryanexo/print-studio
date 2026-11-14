@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PrintDesigner, usePrintStudio } from 'print-studio/vue'
+import { PrintDesigner, usePrintStudio } from '@printstack/print-studio/vue'
 import { computed, ref } from 'vue'
 
 const storageKey = 'print-demo:notice'

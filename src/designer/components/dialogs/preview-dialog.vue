@@ -366,6 +366,7 @@ watch(
         <iframe
           v-show="!loading && !renderError"
           ref="frameRef"
+          data-designer-preview-frame
           :title="trans('designer.previewDialog.dialogTitle')"
           class="preview-dialog__frame"
           sandbox="allow-same-origin allow-modals"

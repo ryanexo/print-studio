@@ -18,8 +18,8 @@ await fetch('/api/templates', { method: 'POST', body: json })
 `document.save()` 将当前文档对象交给 `onSave` 回调，由宿主持久化：
 
 ```ts
-import { createPrintStudio } from 'print-studio'
-import type { PrintDocument } from 'print-studio'
+import { createPrintStudio } from '@printstack/print-studio'
+import type { PrintDocument } from '@printstack/print-studio'
 
 const studio = createPrintStudio({
   storage: false,
@@ -51,11 +51,11 @@ studio.document.load(documentObject) // documentObject：已解析为对象的 P
 
 ## 手动反序列化（检查剔除类型）
 
-`deserializeDocument`（`print-studio/core`）返回结果与剔除列表。纯输出入口 `createPrintRenderer`（`print-studio/runtime`）自带内置元素注册表，适合作为第二个参数：
+`deserializeDocument`（`@printstack/print-studio/core`）返回结果与剔除列表。纯输出入口 `createPrintRenderer`（`@printstack/print-studio/runtime`）自带内置元素注册表，适合作为第二个参数：
 
 ```ts
-import { deserializeDocument } from 'print-studio/core'
-import { createPrintRenderer } from 'print-studio/runtime'
+import { deserializeDocument } from '@printstack/print-studio/core'
+import { createPrintRenderer } from '@printstack/print-studio/runtime'
 
 export async function renderStoredTemplate(
   rawJson: string,                 // 此前经 studio.export.json() 导出的模板 JSON

@@ -1,10 +1,10 @@
 # createPrintRenderer()
 
-`print-studio/runtime` 的 `createPrintRenderer()` 创建**纯输出渲染器**：不创建编辑实例、不持有可编辑文档、不提供事件接口。适合「已有模板 JSON、只需注入数据输出」的场景：输出服务、后台批量打印、定时任务。
+`@printstack/print-studio/runtime` 的 `createPrintRenderer()` 创建**纯输出渲染器**：不创建编辑实例、不持有可编辑文档、不提供事件接口。适合「已有模板 JSON、只需注入数据输出」的场景：输出服务、后台批量打印、定时任务。
 
 ```ts
-import { createPrintRenderer } from 'print-studio/runtime'
-import type { PrintRenderer, PrintRendererOptions } from 'print-studio/runtime'
+import { createPrintRenderer } from '@printstack/print-studio/runtime'
+import type { PrintRenderer, PrintRendererOptions } from '@printstack/print-studio/runtime'
 ```
 
 ## 创建选项
@@ -41,9 +41,9 @@ import type { PrintRenderer, PrintRendererOptions } from 'print-studio/runtime'
 ## 完整示例
 
 ```ts
-import { createErrorRuntime } from 'print-studio'
-import { deserializeDocument } from 'print-studio/core'
-import { createPrintRenderer } from 'print-studio/runtime'
+import { createErrorRuntime } from '@printstack/print-studio'
+import { deserializeDocument } from '@printstack/print-studio/core'
+import { createPrintRenderer } from '@printstack/print-studio/runtime'
 
 const renderer = createPrintRenderer({
   errors: createErrorRuntime({

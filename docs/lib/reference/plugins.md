@@ -14,7 +14,7 @@
 ## 自定义元素
 
 ```ts
-import { defineElement } from 'print-studio/core'
+import { defineElement } from '@printstack/print-studio/core'
 
 const watermark = defineElement({
   type: 'watermark', // 全局唯一标识
@@ -88,7 +88,7 @@ getResources({ props }) {
 业务插件使用带清单的 `PluginDefinition`：
 
 ```ts
-import { definePlugin } from 'print-studio'
+import { definePlugin } from '@printstack/print-studio'
 
 const myPlugin = definePlugin({
   manifest: {
@@ -176,11 +176,11 @@ await studio.use(myPlugin) // 安装并启用；已安装时重新启用
 
 ## 远程模板库
 
-`print-studio/designer` 提供 `createRemoteTemplateProvider(options)`，把自建模板服务接入模板库；在插件 `setup` 中经 `ctx.templateLibrary.register(provider)` 注册（清单需 `templates` 权限）：
+`@printstack/print-studio/designer` 提供 `createRemoteTemplateProvider(options)`，把自建模板服务接入模板库；在插件 `setup` 中经 `ctx.templateLibrary.register(provider)` 注册（清单需 `templates` 权限）：
 
 ```ts
-import { definePlugin } from 'print-studio'
-import { createRemoteTemplateProvider } from 'print-studio/designer'
+import { definePlugin } from '@printstack/print-studio'
+import { createRemoteTemplateProvider } from '@printstack/print-studio/designer'
 
 const remoteTemplates = definePlugin({
   manifest: {
@@ -282,7 +282,7 @@ interface TemplateLibraryEntry {
 `createSaasClient / createSaasPlugin / createSaasTemplateProvider / SaasHttpError` 从主入口导出：
 
 ```ts
-import { createSaasClient, createSaasPlugin } from 'print-studio'
+import { createSaasClient, createSaasPlugin } from '@printstack/print-studio'
 
 const client = createSaasClient({ /* SaasClientOptions */ })
 const plugin = createSaasPlugin(client, {
