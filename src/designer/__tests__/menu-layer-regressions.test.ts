@@ -9,7 +9,11 @@ import { ZIndexKey } from '@/composables/use-z-index'
 import { i18n, trans } from '@/locales/runtime'
 
 import { installBuiltinCommands } from '../commands/builtins'
-import { commandMenuItems, toMenuItems } from '../commands/menu-adapter'
+import {
+  buildCommandMenuItems,
+  commandMenuItems,
+  toMenuItems,
+} from '../commands/menu-adapter'
 import { MENU_KEEP_OPEN_CLASS } from '../commands/menu-interaction'
 import MenuBar from '../components/bars/menu-bar.vue'
 import LayersPanel from '../components/panels/layers-panel.vue'
@@ -40,6 +44,55 @@ afterEach(() => {
 })
 
 describe('file menu and layer renaming regressions', () => {
+  it('groups theme commands into persistent mutually exclusive segments', async () => {
+    const wrapper = mount(
+      {
+        setup() {
+          const menus = computed(() => {
+            return [
+              {
+                items: buildCommandMenuItems(
+                  ctx.commands.byGroup('view'),
+                  (id) => {
+                    void ctx.commands.dispatch(id)
+                  },
+                ),
+                label: 'View',
+              },
+            ]
+          })
+
+          return () => h(MenuBar, { menus: menus.value })
+        },
+      },
+      {
+        attachTo: document.body,
+        global: { provide: { [ZIndexKey]: ctx.zIndex } },
+      },
+    )
+    disposers.push(() => wrapper.unmount())
+    await wrapper.get('[data-menu-label="View"]').trigger('click')
+    const options = wrapper.findAll('.menu-items__option')
+    expect(options).toHaveLength(3)
+    expect(wrapper.get('.menu-items__segment').text()).toContain(
+      trans('designer.theme.groupLabel'),
+    )
+    for (const mode of ['light', 'dark', 'system', 'light']) {
+      await wrapper
+        .get('[data-command="view.theme.' + mode + '"]')
+        .trigger('click')
+      await flushPromises()
+      expect(ctx.store().ui.themeMode).toBe(mode)
+      expect(wrapper.find('.fixed').exists()).toBe(true)
+      expect(
+        wrapper.findAll('.menu-items__option[aria-pressed="true"]'),
+      ).toHaveLength(1)
+    }
+    document.body.click()
+    await nextTick()
+    expect(wrapper.find('.fixed').exists()).toBe(false)
+  })
+
   it('closes menus on blank menu bar areas and outside clicks even when propagation is stopped', async () => {
     const action = vi.fn()
     const wrapper = mount(MenuBar, {

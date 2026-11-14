@@ -46,6 +46,7 @@
 | 标准术语 | 代码入口 | 含义与边界 |
 | --- | --- | --- |
 | 菜单栏 | `src/designer/components/bars/menu-bar.vue` | 顶部命令菜单。 |
+| 主题 | Theme / `ThemeMode`、`store.ui.themeMode` | 设计器与打印预览界面的浅色、深色或跟随系统外观设置，不改变打印页面内容与颜色。 |
 | 工具栏 | `src/designer/components/bars/tool-bar.vue` | 选择、抓手及元素创建工具，不指顶部菜单。 |
 | 工具选项栏 | `src/designer/components/bars/options-bar.vue` | 当前工具及编辑选项区域。 |
 | 属性面板 | `src/designer/components/panels/control-panel.vue` | 右侧属性编辑区域；“控制栏”为历史称呼。 |

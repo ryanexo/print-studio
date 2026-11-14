@@ -14,6 +14,7 @@ const RULER_THICKNESS = 20
 const store = useEditorContext().store()
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 let resizeObserver: null | ResizeObserver = null
+let themeObserver: MutationObserver | null = null
 
 function draw(): void {
   const canvas = canvasRef.value
@@ -36,7 +37,8 @@ function draw(): void {
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, width, height)
-  ctx.fillStyle = '#26262b'
+  const colors = getComputedStyle(canvas)
+  ctx.fillStyle = colors.getPropertyValue('--color-panel').trim()
   ctx.fillRect(0, 0, width, height)
 
   const horizontal = props.orientation === 'horizontal'
@@ -61,8 +63,8 @@ function draw(): void {
   const endMm = (scroll + trackLength - originOffset) / pxPerMm
   const firstTick = Math.floor(startMm / minor) * minor
 
-  ctx.strokeStyle = '#55555f'
-  ctx.fillStyle = '#8f8f9a'
+  ctx.strokeStyle = colors.getPropertyValue('--color-edge-2').trim()
+  ctx.fillStyle = colors.getPropertyValue('--color-ink-dim').trim()
   ctx.lineWidth = 1
   ctx.font = '9px "Segoe UI", sans-serif'
   ctx.textBaseline = 'top'
@@ -106,7 +108,7 @@ function draw(): void {
     const cursorMm = horizontal ? cursor.x : cursor.y
     const position = cursorMm * pxPerMm - scroll + originOffset
     if (position >= 0 && position <= trackLength) {
-      ctx.strokeStyle = '#4f7cff'
+      ctx.strokeStyle = colors.getPropertyValue('--color-accent').trim()
       ctx.beginPath()
       if (horizontal) {
         ctx.moveTo(position + 0.5, 0)
@@ -172,6 +174,11 @@ watchEffect(() => {
 })
 
 onMounted(() => {
+  themeObserver = new MutationObserver(draw)
+  themeObserver.observe(document.documentElement, {
+    attributeFilter: ['theme-mode'],
+    attributes: true,
+  })
   const canvas = canvasRef.value
   if (canvas) {
     resizeObserver = new ResizeObserver(() => {
@@ -182,6 +189,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  themeObserver?.disconnect()
+  themeObserver = null
   resizeObserver?.disconnect()
   resizeObserver = null
 })

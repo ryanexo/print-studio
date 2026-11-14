@@ -200,7 +200,7 @@ function focusColumn(): void {
 }
 .panel-column--floating {
   border: 1px solid var(--color-edge-2);
-  box-shadow: 0 10px 28px #0008;
+  box-shadow: 0 10px 28px var(--color-shadow);
 }
 .panel-column__bar {
   display: flex;

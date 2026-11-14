@@ -8,14 +8,14 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb, #4d4d4d);
+  background: var(--scrollbar-thumb, var(--color-edge-2));
   border-radius: 5px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover, #5e5e5e);
+  background: var(--scrollbar-thumb-hover, var(--color-ink-dim));
   border: 2px solid transparent;
   background-clip: padding-box;
 }

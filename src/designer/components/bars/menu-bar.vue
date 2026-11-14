@@ -80,7 +80,9 @@ function onItemClick(item: MenuItemAction): void {
   if (item.disabled) {
     return
   }
-  openIndex.value = null
+  if (!item.keepOpen) {
+    openIndex.value = null
+  }
   item.action()
 }
 
@@ -143,8 +145,8 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
           class="flex items-center gap-1.5 rounded-sm px-2 py-1 text-[12px]"
           :class="
             openIndex === index
-              ? 'bg-panel-3 text-ink'
-              : 'text-ink-dim hover:bg-panel-2 hover:text-ink'
+              ? 'bg-edge text-ink'
+              : 'text-ink-dim hover:bg-edge hover:text-ink'
           "
           @click="toggleMenu(index)"
           @mouseenter="hoverMenu(index)"

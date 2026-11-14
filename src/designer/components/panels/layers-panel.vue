@@ -276,12 +276,12 @@ function dropIndicatorStyle(row: DisplayRow): Record<string, string> {
     return {}
   }
   if (dropTarget.value.placement === 'inside') {
-    return { boxShadow: 'inset 0 0 0 1.5px #4f7cff' }
+    return { boxShadow: 'inset 0 0 0 1.5px var(--color-accent)' }
   }
   if (dropTarget.value.placement === 'below') {
-    return { boxShadow: 'inset 0 -2px 0 0 #4f7cff' }
+    return { boxShadow: 'inset 0 -2px 0 0 var(--color-accent)' }
   }
-  return { boxShadow: 'inset 0 2px 0 0 #4f7cff' }
+  return { boxShadow: 'inset 0 2px 0 0 var(--color-accent)' }
 }
 
 function onDrop(): void {

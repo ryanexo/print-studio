@@ -1,4 +1,10 @@
 {
+  "theme": {
+    "groupLabel": "主题",
+    "light": "浅色",
+    "dark": "深色",
+    "system": "系统"
+  },
   "tutorialPlayback": {
     "detailedSteps": "逐项操作演示",
     "demonstrate": "知道了，下一步",
@@ -637,7 +643,7 @@
     "columnsLabel": "列数",
     "columnUnit": "列",
     "columnsHint": "超出页面宽度时自动减少列数",
-    "columnGapLabel": "列间距",
+    "columnGapLabel": "水平间距",
     "numberedGroupName": "循环区块 {groupNumber}",
     "selectMembersMessage": "请先选中要组合的元素",
     "ungroupedMessage": "已解除循环区块，元素已保留",

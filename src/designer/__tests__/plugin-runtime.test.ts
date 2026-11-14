@@ -362,6 +362,7 @@ describe('plugin runtime', () => {
               customColor: '#123456',
               preset: 'custom',
             }),
+            'print-studio:theme-mode': 'system',
           }
         },
         setPreference,
@@ -369,12 +370,20 @@ describe('plugin runtime', () => {
     })
     await context.use(saas, { logout: false, preferences: true })
     expect(context.store().view.customCanvasColor).toBe('#123456')
+    expect(context.store().ui.themeMode).toBe('system')
+    context.store().ui.setThemeMode('light')
+    await Promise.resolve()
+    expect(setPreference).toHaveBeenCalledWith(
+      'print-studio:theme-mode',
+      'light',
+    )
     context.store().view.setCanvasBackground('custom', '#abcdef')
     await Promise.resolve()
-    expect(setPreference).toHaveBeenCalledOnce()
+    expect(setPreference).toHaveBeenCalledTimes(2)
     context.plugins.disable('saas:services')
     context.store().view.setCanvasBackground('custom', '#000000')
+    context.store().ui.setThemeMode('dark')
     await Promise.resolve()
-    expect(setPreference).toHaveBeenCalledOnce()
+    expect(setPreference).toHaveBeenCalledTimes(2)
   })
 })

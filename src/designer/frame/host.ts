@@ -68,7 +68,7 @@ export function createDesignerFrame(
     view.addEventListener('error', captureError)
     view.addEventListener('unhandledrejection', captureRejection)
     owner.write(
-      `<!doctype html><html theme-mode="dark"><head><meta charset="utf-8"><style>${frameSource.css.replaceAll('</style', '<\\/style')}</style></head><body><script>${frameSource.script.replaceAll('</script', '<\\/script')}</script></body></html>`,
+      `<!doctype html><html><head><meta charset="utf-8"><style>${frameSource.css.replaceAll('</style', '<\\/style')}</style></head><body><script>${frameSource.script.replaceAll('</script', '<\\/script')}</script></body></html>`,
     )
     owner.close()
     if (!disposeView) {

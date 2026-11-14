@@ -2,20 +2,75 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref } from 'vue'
 
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
+import type { PreferenceStorage } from '@/studio-types'
 
 import type {
   DialogSession,
   DialogState,
   ExportDialogState,
+  ThemeMode,
   ToastItem,
   UiRestoreState,
 } from './types'
 
+const THEME_MODE_KEY = 'print-studio:theme-mode'
+
+function readThemeMode(
+  storage: PreferenceStorage | undefined,
+  capture: (error: unknown) => void,
+): ThemeMode {
+  try {
+    const value = storage
+      ? storage.get(THEME_MODE_KEY)
+      : localStorage.getItem(THEME_MODE_KEY)
+    return value === 'light' || value === 'dark' || value === 'system'
+      ? value
+      : 'dark'
+  } catch (error) {
+    capture(error)
+    return 'dark'
+  }
+}
+
 export function createUiStore(deps: {
+  capturePreferenceError(error: unknown): void
   getElementId(): string | undefined
   getElementIds?(): string[]
+  persistPreferences?: boolean
+  preferenceStorage?: PreferenceStorage
 }) {
   return defineStore('editor-ui', ({ action }) => {
+    const themeMode = ref<ThemeMode>(
+      deps.persistPreferences === false
+        ? 'dark'
+        : readThemeMode(deps.preferenceStorage, deps.capturePreferenceError),
+    )
+
+    function restorePreferences(): void {
+      themeMode.value =
+        deps.persistPreferences === false
+          ? 'dark'
+          : readThemeMode(deps.preferenceStorage, deps.capturePreferenceError)
+    }
+
+    function setThemeMode(mode: ThemeMode): void {
+      themeMode.value = mode
+
+      if (deps.persistPreferences === false) {
+        return
+      }
+
+      try {
+        if (deps.preferenceStorage) {
+          deps.preferenceStorage.set(THEME_MODE_KEY, mode)
+        } else {
+          localStorage.setItem(THEME_MODE_KEY, mode)
+        }
+      } catch (error) {
+        deps.capturePreferenceError(error)
+      }
+    }
+
     const contextMenu = ref<{
       items: ContextMenuItem[]
       open: boolean
@@ -228,12 +283,15 @@ export function createUiStore(deps: {
       openExportDialog,
       pauseToast,
       restoredState,
+      restorePreferences,
       restoreRevision,
       restoreState,
       resumeDialog,
       resumeToast,
+      setThemeMode,
       suspendDialog,
       suspendedDialogs,
+      themeMode,
       toast,
       toasts,
     }

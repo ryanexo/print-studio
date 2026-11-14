@@ -83,6 +83,8 @@ export interface CommandDefinition {
    * args 为 execute() 透传的参数（如带参命令的 groupId、触发时的键盘事件）。
    */
   run: (ctx: EditorContext, ...args: unknown[]) => unknown
+  /** 将相关命令合并为一行分段选择器。 */
+  segment?: CommandSubmenu
   /**
    * 规范化快捷键字符串（Ctrl/Shift/Alt + key），可多个。
    * 声明后自动获得键盘触发能力，与菜单解耦。

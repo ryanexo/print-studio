@@ -77,6 +77,20 @@ function closePageMenu(): void {
   setPageMenuOpen(false)
 }
 
+function onCanvasPointerDown(event: PointerEvent): void {
+  if (
+    event.button === 0 &&
+    !store.view.spacePanning &&
+    store.view.activeTool !== 'hand' &&
+    (!(event.target instanceof Element) ||
+      !event.target.closest('.page-surface'))
+  ) {
+    store.selection.clear()
+  }
+
+  onStagePointerDown(event)
+}
+
 /* ---------------- 画布右键菜单（页面外虚无区域；条目引用命令注册表，扩展可整体替换命令行为） ---------------- */
 
 function onStageContextMenu(event: MouseEvent): void {
@@ -196,7 +210,7 @@ function canvasMenuItems(): ContextMenuItem[] {
       :class="[panningClass, rulerPaddingClass]"
       @scroll="onScroll"
       @wheel="onWheel"
-      @pointerdown="onStagePointerDown"
+      @pointerdown="onCanvasPointerDown"
       @pointermove="onStagePointerMove"
       @pointerleave="store.view.setCursorContent(null)"
       @contextmenu="onStageContextMenu"

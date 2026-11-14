@@ -318,7 +318,7 @@ function dockGroup(): void {
   position: fixed;
   z-index: calc(var(--z-index-panel-float) + 2);
   border: 1px solid var(--color-edge-2);
-  box-shadow: 0 8px 24px #0008;
+  box-shadow: 0 8px 24px var(--color-shadow);
 }
 .panel-group__header {
   display: flex;

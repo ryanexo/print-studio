@@ -39,7 +39,9 @@ function onItemClick(item: MenuItemAction): void {
   if (item.disabled) {
     return
   }
-  store.ui.closeContextMenu()
+  if (!item.keepOpen) {
+    store.ui.closeContextMenu()
+  }
   item.action()
 }
 

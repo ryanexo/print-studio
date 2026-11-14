@@ -9,6 +9,7 @@ import { describeError } from '@/core/errors'
 import { buildCommandMenuItems } from '@/designer/commands/menu-adapter'
 import { COMMAND_GROUP_LABELS } from '@/designer/commands/types'
 import { useCommandShortcuts } from '@/designer/commands/use-command-shortcuts'
+import { useTheme } from '@/designer/composables/use-theme'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -104,6 +105,10 @@ function fitToViewport(): void {
   execute('view.zoomFit')
 }
 
+useTheme(
+  () => ctx.store().ui.themeMode,
+  (error) => ctx.errors.capture(error, { source: 'theme.transition' }),
+)
 useCommandShortcuts(ctx)
 useEventListener(window, 'wheel', preventBrowserZoom, {
   capture: true,
