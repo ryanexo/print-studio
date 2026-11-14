@@ -30,6 +30,25 @@ describe('document IDs', () => {
 })
 
 describe('document deserialization', () => {
+  it('preserves page positions across JSON reloads without mutating input', () => {
+    const raw = { pages: [{ position: { x: 700.123, y: -2 } }] }
+    const result = deserializeDocument(raw)
+    expect(result.document.pages[0].position).toEqual({ x: 700.12, y: 0 })
+    expect(raw.pages[0].position).toEqual({ x: 700.123, y: -2 })
+    const reloaded = deserializeDocument(
+      JSON.parse(JSON.stringify(result.document)),
+    )
+    expect(reloaded.document.pages[0].position).toEqual({ x: 700.12, y: 0 })
+  })
+
+  it.each([null, {}, { x: 1 }, { x: Infinity, y: 1 }, { x: 1, y: NaN }])(
+    'falls back to automatic layout for invalid page position %j',
+    (position) => {
+      const result = deserializeDocument({ pages: [{ position }] })
+      expect(result.document.pages[0].position).toBeUndefined()
+    },
+  )
+
   it('rejects invalid documents with domain errors', () => {
     for (const raw of [null, 'invalid', {}, { pages: [] }]) {
       expect(() => deserializeDocument(raw)).toThrow(DesignerException)

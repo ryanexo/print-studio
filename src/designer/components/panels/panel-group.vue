@@ -290,7 +290,7 @@ function dockGroup(): void {
   flex-shrink: 0;
   padding: 0 8px;
   border-left: 2px solid transparent;
-  cursor: pointer;
+  cursor: grab;
   text-align: left;
 }
 .panel-group__rail-tab:hover {

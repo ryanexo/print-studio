@@ -32,9 +32,12 @@ interface PageNode {
   elements: ElementNode[] // 索引 0 在最底层
   guides: Guide[] // 编辑参考线，不参与打印
   margins?: PageMargins // { top, right, bottom, left }，mm
+  position?: { x: number; y: number } // 页面在画布全局空间的位置（mm）；缺省按排列方式自动布局
   templateId?: string // 缺省使用内置空白模板
 }
 ```
+
+`position` 只决定页面在画布上的放置位置；元素与参考线坐标始终相对页面左上角，移动页面（`store.page.move(pageId, position)`）不改变它们。坐标限制为非负毫米并保留两位小数；传入 `null` 恢复自动布局。位置随文档保存、加载及撤销、重做恢复；加载时无效位置回退到自动布局。
 
 页面尺寸预设 `PAGE_PRESETS`（`@printstack/print-studio/core`）：A4 纵横、A5、Letter、收银纸 80×200、收银纸 58×160。条目为 `{ height, label, width }`（`label` 随语言变化的 getter），按尺寸匹配取用，不能按字符串索引。方向没有独立字段，`width > height` 即横版。
 

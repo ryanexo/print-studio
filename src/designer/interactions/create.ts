@@ -14,6 +14,7 @@ import type { DragSession } from '@/core/pointer-drag'
 import type { PageNode } from '@/core/types'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
+import { globalToLocal } from '@/core/coordinate-space'
 import { createElement } from '@/core/document-model'
 import {
   alignPointToAxis,
@@ -81,11 +82,13 @@ export function beginCreateDrag(
     return
   }
   const target = event.currentTarget as HTMLElement
-  const layout = store.view.getLayout(page.id)
-  if (!layout) {
+  const origin = store.view.originOf(page.id)
+  if (!origin) {
     return
   }
-  const layoutOffset = { x: layout.x, y: layout.y }
+  const toLocal = (point: Point): Point => {
+    return globalToLocal(origin, point)
+  }
   const zoom = store.view.zoom
   const start = getStageService(store).contentMmFromClient(
     event.clientX,
@@ -94,8 +97,8 @@ export function beginCreateDrag(
   )
   const { clearSnapLines, snapEnd, snapPoint } = createCreationSnap(store, page)
   const snappedStart = snapPoint({
-    x: clamp(start.x - layoutOffset.x, 0, page.width),
-    y: clamp(start.y - layoutOffset.y, 0, page.height),
+    x: clamp(toLocal(start).x, 0, page.width),
+    y: clamp(toLocal(start).y, 0, page.height),
   })
   const startX = clamp(snappedStart.x, 0, page.width)
   const startY = clamp(snappedStart.y, 0, page.height)
@@ -141,8 +144,8 @@ export function beginCreateDrag(
           store.view.zoom,
         )
         let end: Point = {
-          x: clamp(current.x - layoutOffset.x, 0, page.width),
-          y: clamp(current.y - layoutOffset.y, 0, page.height),
+          x: clamp(toLocal(current).x, 0, page.width),
+          y: clamp(toLocal(current).y, 0, page.height),
         }
         end = snapEnd(end)
         if (session.event.shiftKey) {
@@ -229,8 +232,8 @@ export function beginCreateDrag(
         store.view.zoom,
       )
       const end = snapEnd({
-        x: clamp(current.x - layoutOffset.x, 0, page.width),
-        y: clamp(current.y - layoutOffset.y, 0, page.height),
+        x: clamp(toLocal(current).x, 0, page.width),
+        y: clamp(toLocal(current).y, 0, page.height),
       })
       applyDraft(
         Math.min(startX, end.x),

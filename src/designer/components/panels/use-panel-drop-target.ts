@@ -19,7 +19,8 @@ function resolveColumnDrop(
   const rect = column.getBoundingClientRect()
   const columnId = column.dataset.dockColumn
   const group = element.closest<HTMLElement>('[data-dock-group]')
-  if (x - rect.left < 18 || rect.right - x < 18 || !group) {
+  const edgeWidth = Math.min(18, rect.width / 4)
+  if (x - rect.left < edgeWidth || rect.right - x < edgeWidth || !group) {
     const placement = x < rect.left + rect.width / 2 ? 'left' : 'right'
     return {
       preview: {

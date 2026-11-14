@@ -530,6 +530,153 @@ describe('panel layout', () => {
     },
   )
 
+  it.each([
+    [36, true],
+    [112, true],
+    [36, false],
+  ] as const)(
+    'keeps the %spx rail appearance (explicit collapse: %s) while dragging and after floating',
+    async (railWidth, collapsed) => {
+      vi.stubGlobal('innerWidth', collapsed ? 1400 : 700)
+      const panel = registerPanels()
+      const column = getColumn()
+      if (collapsed) {
+        panel.toggleColumn(column.id)
+      }
+      panel.resizeColumn(column.id, railWidth, true)
+      const before = JSON.stringify(panel.layout)
+      const wrapper = mount(PanelDock, { attachTo: document.body })
+      disposers.push(() => wrapper.unmount())
+      const tab = wrapper.get('[data-dock-tab="one"]')
+      vi.spyOn(tab.element, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(700, 100, railWidth, 34),
+      )
+      const originalElementFromPoint = document.elementFromPoint
+      document.elementFromPoint = vi.fn(() => document.body)
+      disposers.push(() => {
+        document.elementFromPoint = originalElementFromPoint
+      })
+      dispatchPointer(tab.element, 'pointerdown', 720, 115)
+      dispatchPointer(window, 'pointermove', 620, 215)
+      await nextTick()
+
+      const floating = document.querySelector<HTMLElement>(
+        '.panel-dock__floating--dragging',
+      )
+      expect(floating?.classList).toContain('panel-column--collapsed')
+      expect(floating?.style.width).toBe(`${railWidth}px`)
+      expect(floating?.style.top).toBe('178px')
+      expect(floating?.querySelector('[data-panel-surface]')).toBeNull()
+      expect(floating?.querySelectorAll('[data-dock-tab]')).toHaveLength(1)
+      expect(Boolean(floating?.querySelector('.panel-group__label'))).toBe(
+        railWidth >= 76,
+      )
+      expect(panel.floatingColumns[0].width).toBe(column.width)
+      dispatchPointer(window, 'pointercancel')
+      await nextTick()
+      expect(JSON.stringify(panel.layout)).toBe(before)
+
+      const restoredTab = wrapper.get('[data-dock-tab="one"]')
+      vi.spyOn(restoredTab.element, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(700, 100, railWidth, 34),
+      )
+      dispatchPointer(restoredTab.element, 'pointerdown', 720, 115)
+      dispatchPointer(window, 'pointermove', 620, 215)
+      await nextTick()
+      dispatchPointer(window, 'pointerup', 620, 215)
+      await nextTick()
+      expect(panel.floatingColumns[0]).toMatchObject({
+        collapsed: true,
+        height: column.height,
+        railWidth,
+        width: column.width,
+      })
+      panel.toggleColumn(panel.floatingColumns[0].id)
+      await nextTick()
+      expect(panel.floatingColumns[0].height).toBeGreaterThanOrEqual(180)
+      expect(
+        document.querySelector('.panel-dock__floating [data-panel-surface]'),
+      ).not.toBeNull()
+    },
+  )
+
+  it('drags the expanded surface when starting from a collapsed rail popout', async () => {
+    const panel = registerPanels()
+    const column = getColumn()
+    panel.toggleColumn(column.id)
+    panel.activate(column.groups[0].id, 'one', true)
+    const wrapper = mount(PanelDock, { attachTo: document.body })
+    disposers.push(() => wrapper.unmount())
+    const surface = wrapper.get('[data-panel-surface]')
+    vi.spyOn(surface.element, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(400, 100, 280, 400),
+    )
+    const originalElementFromPoint = document.elementFromPoint
+    document.elementFromPoint = vi.fn(() => document.body)
+    disposers.push(() => {
+      document.elementFromPoint = originalElementFromPoint
+    })
+    dispatchPointer(
+      surface.get('[data-dock-tab]').element,
+      'pointerdown',
+      430,
+      115,
+    )
+    dispatchPointer(window, 'pointermove', 330, 215)
+    await nextTick()
+    const floating = document.querySelector('.panel-dock__floating--dragging')
+    expect(floating?.classList).not.toContain('panel-column--collapsed')
+    expect(floating?.querySelectorAll('input')).toHaveLength(1)
+    expect(panel.floatingColumns[0].width).toBe(280)
+    expect(panel.openGroupId).toBeNull()
+    dispatchPointer(window, 'pointercancel')
+  })
+
+  it('keeps the center of an icon-only rail available for merging panels', async () => {
+    const panel = registerPanels()
+    const column = getColumn()
+    panel.toggleColumn(column.id)
+    panel.resizeColumn(column.id, 36, true)
+    const wrapper = mount(PanelDock, { attachTo: document.body })
+    disposers.push(() => wrapper.unmount())
+    const targetGroup = wrapper.findAll('[data-dock-group]')[1]
+    const targetTab = targetGroup.get('[data-dock-tab]')
+    vi.spyOn(
+      wrapper.get('[data-dock-column]').element,
+      'getBoundingClientRect',
+    ).mockReturnValue(new DOMRect(700, 0, 36, 800))
+    vi.spyOn(targetGroup.element, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(700, 60, 36, 42),
+    )
+    vi.spyOn(targetTab.element, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(700, 64, 36, 34),
+    )
+    const originalElementFromPoint = document.elementFromPoint
+    document.elementFromPoint = vi.fn(() => targetTab.element)
+    disposers.push(() => {
+      document.elementFromPoint = originalElementFromPoint
+    })
+    dispatchPointer(
+      wrapper.get('[data-dock-tab="one"]').element,
+      'pointerdown',
+      718,
+      30,
+    )
+    dispatchPointer(window, 'pointermove', 718, 80)
+    await nextTick()
+    expect(panel.drag?.target).toMatchObject({
+      columnId: column.id,
+      groupId: targetGroup.attributes('data-dock-group'),
+      placement: 'tab',
+    })
+    const preview = document.querySelector<HTMLElement>('.panel-dock__preview')
+    expect(preview?.style.width).toBe('36px')
+    expect(preview?.style.height).toBe('4px')
+    dispatchPointer(window, 'pointerup', 718, 80)
+    await nextTick()
+    expect(getColumn().groups[0].panelIds).toEqual(['one', 'two'])
+  })
+
   it.each(['column', 'group', 'tab'] as const)(
     'moves an existing floating panel by its %s without jumping or remounting its contents',
     async (source) => {

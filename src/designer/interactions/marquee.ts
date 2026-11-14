@@ -3,10 +3,12 @@
  * 按住 Shift 为追加选择；选择框实时渲染、命中元素实时高亮。
  */
 
+import type { Point } from '@/core/geometry'
 import type { DragSession } from '@/core/pointer-drag'
 import type { PageNode } from '@/core/types'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
+import { globalToLocal } from '@/core/coordinate-space'
 import {
   isPointNode,
   pathIntersectsRect,
@@ -29,11 +31,13 @@ export function beginMarqueeDrag(
   }
   const baseline = additive ? [...store.selection.ids] : []
   const target = event.currentTarget as HTMLElement
-  const layout = store.view.getLayout(page.id)
-  if (!layout) {
+  const origin = store.view.originOf(page.id)
+  if (!origin) {
     return
   }
-  const layoutOffset = { x: layout.x, y: layout.y }
+  const toLocal = (point: Point): Point => {
+    return globalToLocal(origin, point)
+  }
   const zoom = store.view.zoom
   const start = getStageService(store).contentMmFromClient(
     event.clientX,
@@ -41,8 +45,8 @@ export function beginMarqueeDrag(
     zoom,
   )
   const startPoint = {
-    x: clamp(start.x - layoutOffset.x, 0, page.width),
-    y: clamp(start.y - layoutOffset.y, 0, page.height),
+    x: clamp(toLocal(start).x, 0, page.width),
+    y: clamp(toLocal(start).y, 0, page.height),
   }
 
   const selectableIds = new Set(
@@ -65,8 +69,8 @@ export function beginMarqueeDrag(
         session.event.clientY,
         store.view.zoom,
       )
-      const cx = clamp(current.x - layoutOffset.x, 0, page.width)
-      const cy = clamp(current.y - layoutOffset.y, 0, page.height)
+      const cx = clamp(toLocal(current).x, 0, page.width)
+      const cy = clamp(toLocal(current).y, 0, page.height)
       const rect = {
         height: Math.abs(cy - startPoint.y),
         width: Math.abs(cx - startPoint.x),

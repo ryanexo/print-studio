@@ -20,6 +20,7 @@ import {
 } from '@/core/layout-references'
 import { copyPageExtensions, prunePageExtensions } from '@/core/page-extensions'
 import { resolvePageLayout } from '@/core/page-layout'
+import { round } from '@/core/units'
 import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
@@ -218,6 +219,35 @@ export function createPageStore(deps: {
       Object.assign(page, candidate, layout)
       pushHistory()
     }
+
+    /** 移动页面（画板）的全局位置；`null` 恢复自动布局。不触碰内部元素的局部坐标。 */
+    function movePage(
+      pageId: string,
+      position: null | { x: number; y: number },
+    ): void {
+      const page = getPage(pageId)
+      if (!page) {
+        return
+      }
+
+      if (
+        position &&
+        (!Number.isFinite(position.x) || !Number.isFinite(position.y))
+      ) {
+        throw new Error('Page position must contain finite coordinates')
+      }
+
+      if (position === null) {
+        delete page.position
+      } else {
+        page.position = {
+          x: Math.max(0, round(position.x, 2)),
+          y: Math.max(0, round(position.y, 2)),
+        }
+      }
+      pushHistory()
+    }
+
     return {
       active: activePage,
       activeId: activePageId,
@@ -233,6 +263,7 @@ export function createPageStore(deps: {
         }
       }),
       list,
+      move: movePage,
       remove: removePage,
       setActive: setActivePage,
       update: updatePage,

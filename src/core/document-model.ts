@@ -39,6 +39,7 @@ import {
   resolvePageMargins,
 } from './page-layout'
 import { INITIAL_PARSER_VERSION, resolveParserVersion } from './parser-version'
+import { round } from './units'
 
 export const DOCUMENT_VERSION = '1.0'
 
@@ -700,6 +701,14 @@ function deserializePage(
     templateId:
       typeof raw?.templateId === 'string' ? raw.templateId : undefined,
     width: toFinite(raw?.width, 210),
+  }
+
+  const position = raw?.position
+  if (position && Number.isFinite(position.x) && Number.isFinite(position.y)) {
+    page.position = {
+      x: Math.max(0, round(position.x, 2)),
+      y: Math.max(0, round(position.y, 2)),
+    }
   }
 
   getPageContentRect(page)

@@ -13,6 +13,7 @@ import { shallowRef } from 'vue'
 import type { Point } from '@/core/geometry'
 import type { PageNode } from '@/core/types'
 
+import { clientToGlobal } from '@/core/coordinate-space'
 import { PX_PER_MM } from '@/core/units'
 
 export function createStageService() {
@@ -52,10 +53,7 @@ export function createStageService() {
     }
     const rect = contentEl.getBoundingClientRect()
     const scale = PX_PER_MM * zoom
-    return {
-      x: (clientX - rect.left) / scale,
-      y: (clientY - rect.top) / scale,
-    }
+    return clientToGlobal(rect, { x: clientX, y: clientY }, scale)
   }
 
   /** 把内容空间中的某个毫米点滚动到视口内的指定屏幕位置 */

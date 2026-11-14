@@ -53,7 +53,9 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
 function floatingStyle(column: PanelColumn): Record<string, string> {
   const width = column.collapsed ? column.railWidth : column.width
   return {
-    height: `${Math.min(column.height, viewportHeight.value - 32)}px`,
+    height: column.collapsed
+      ? 'auto'
+      : `${Math.min(column.height, viewportHeight.value - 32)}px`,
     left: `${Math.max(0, Math.min(column.x, viewportWidth.value - width))}px`,
     top: `${Math.max(0, Math.min(column.y, viewportHeight.value - 180))}px`,
   }
@@ -143,6 +145,12 @@ function closeTransient(): void {
 .panel-dock__floating--dragging {
   z-index: 1;
   pointer-events: none;
+  opacity: 0.9;
+  outline: 1px solid var(--color-accent);
+}
+:global(body:has(.panel-dock__floating--dragging)),
+:global(body:has(.panel-dock__floating--dragging) *) {
+  cursor: grabbing !important;
 }
 .panel-dock__floating--dragging :deep(*) {
   pointer-events: none !important;

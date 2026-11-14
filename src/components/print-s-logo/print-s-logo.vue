@@ -122,9 +122,8 @@ watch(
   --psl-muted: #686868;
 }
 
-/* suffix 黄色（#ffe44d）仅适合深色背景；浅色主题下白底不可读，改用品牌深蓝 */
-:global(html[theme-mode='light']) .print-s-logo {
-  --psl-accent-suffix: var(--color-accent-dim, #0d5cc4);
+:global(html[theme-mode='light'] .print-s-logo) {
+  --psl-accent-suffix: #333;
 }
 
 .print-s-logo__mark-fill {
@@ -158,7 +157,7 @@ watch(
   font-family: var(--psl-font);
   font-size: 2rem;
   dominant-baseline: alphabetic;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
 }
 
 .print-s-logo__word {
