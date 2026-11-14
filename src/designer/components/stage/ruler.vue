@@ -59,8 +59,16 @@ function draw(): void {
     }) ?? 2000
   const major = minor * 5 * pxPerMm >= 34 ? minor * 5 : minor * 10
 
-  const startMm = (scroll - originOffset) / pxPerMm
-  const endMm = (scroll + trackLength - originOffset) / pxPerMm
+  // 刻度以活动页面（画板）左上角为 0，标签即页面局部坐标；全局位置只用于定位刻度
+  const pageOrigin = store.view.originOf(
+    store.scope.active?.id ?? store.page.activeId,
+  )
+  let axisOrigin = 0
+  if (pageOrigin) {
+    axisOrigin = horizontal ? pageOrigin.x : pageOrigin.y
+  }
+  const startMm = (scroll - originOffset) / pxPerMm - axisOrigin
+  const endMm = (scroll + trackLength - originOffset) / pxPerMm - axisOrigin
   const firstTick = Math.floor(startMm / minor) * minor
 
   ctx.strokeStyle = colors.getPropertyValue('--color-edge-2').trim()
@@ -71,7 +79,7 @@ function draw(): void {
 
   for (let mmValue = firstTick; mmValue <= endMm + minor; mmValue += minor) {
     // 允许负刻度：画布留白巨大，原点左侧（负坐标）的 pasteboard 同样需要标尺
-    const position = mmValue * pxPerMm - scroll + originOffset
+    const position = (mmValue + axisOrigin) * pxPerMm - scroll + originOffset
     const isMajor = Math.abs(mmValue % major) < 1e-6
     const tickLength = isMajor ? 9 : 5
     ctx.beginPath()
@@ -148,7 +156,11 @@ function onPointerDown(event: PointerEvent): void {
   if (!layout) {
     return
   }
-  const position = isHorizontal ? content.y - layout.y : content.x - layout.x
+  const local = store.view.toLocal(layout.page.id, content)
+  if (!local) {
+    return
+  }
+  const position = isHorizontal ? local.y : local.x
 
   // 保留页面外的起始位置，松手时由拖拽交互判断是否保留参考线。
   const guide = store.guide.add(

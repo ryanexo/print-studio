@@ -7,6 +7,7 @@ import type { DragSession } from '@/core/pointer-drag'
 import type { Guide, PageNode } from '@/core/types'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
+import { globalToLocal } from '@/core/coordinate-space'
 import { clamp } from '@/core/units'
 import { getStageService } from '@/designer/services/stage-service'
 
@@ -29,11 +30,10 @@ export function beginGuideDrag(
     return
   }
   const target = event.currentTarget as HTMLElement
-  const layout = store.view.getLayout(page.id)
-  if (!layout) {
+  const origin = store.view.originOf(page.id)
+  if (!origin) {
     return
   }
-  const layoutOffset = { x: layout.x, y: layout.y }
   const zoom = store.view.zoom
   const isHorizontal = guide.orientation === 'horizontal'
   const pageExtent = isHorizontal ? page.height : page.width
@@ -70,9 +70,8 @@ export function beginGuideDrag(
         session.event.clientY,
         store.view.zoom,
       )
-      let position = isHorizontal
-        ? current.y - layoutOffset.y
-        : current.x - layoutOffset.x
+      const local = globalToLocal(origin, current)
+      let position = isHorizontal ? local.y : local.x
       // 按住 Shift 时吸附到标尺刻度（以网格间距近似，同 PS 的 Shift 精确对齐）
       if (session.event.shiftKey && store.view.settings.gridSize > 0) {
         position =

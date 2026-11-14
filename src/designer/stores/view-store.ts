@@ -5,6 +5,7 @@ import type { Point, Rect } from '@/core/geometry'
 import type { CanvasBackgroundId } from '@/designer/config/canvas-background'
 import type { PreferenceStorage } from '@/studio-types'
 
+import { globalToLocal, localToGlobal } from '@/core/coordinate-space'
 import { unionRects } from '@/core/geometry'
 import { clamp, round } from '@/core/units'
 import {
@@ -191,7 +192,7 @@ export function createViewStore(deps: {
 
     const pxPerMm = computed(() => (96 / 25.4) * zoom.value)
 
-    const pageLayouts = computed(() => {
+    const autoPageLayouts = computed(() => {
       const pages = scopePages.value
       const mode = layoutMode.value ?? settings.pageLayoutMode
       const maxWidth = Math.max(...pages.map((page) => page.width), 1)
@@ -244,6 +245,14 @@ export function createViewStore(deps: {
       })
     })
 
+    /** 页面全局位置：显式 `page.position` 优先，否则取自动布局 */
+    const pageLayouts = computed(() => {
+      return autoPageLayouts.value.map((layout) => {
+        const position = layout.page.position
+        return position ? { ...layout, x: position.x, y: position.y } : layout
+      })
+    })
+
     const layoutByPageId = computed(() => {
       return new Map(
         pageLayouts.value.map((layout) => [layout.page.id, layout]),
@@ -253,6 +262,33 @@ export function createViewStore(deps: {
     const getLayout = computed(() => {
       return function getLayout(pageId: string) {
         return layoutByPageId.value.get(pageId)
+      }
+    })
+
+    /** 页面左上角的全局位置（局部坐标系原点）；页面不在当前范围时为 undefined */
+    const originOf = computed(() => {
+      return function originOf(pageId: string): Point | undefined {
+        const layout = layoutByPageId.value.get(pageId)
+        return layout ? { x: layout.x, y: layout.y } : undefined
+      }
+    })
+
+    /** 全局 → 页面局部坐标 */
+    const toLocal = computed(() => {
+      return function toLocal(pageId: string, point: Point): Point | undefined {
+        const origin = originOf.value(pageId)
+        return origin ? globalToLocal(origin, point) : undefined
+      }
+    })
+
+    /** 页面局部 → 全局坐标 */
+    const toGlobal = computed(() => {
+      return function toGlobal(
+        pageId: string,
+        point: Point,
+      ): Point | undefined {
+        const origin = originOf.value(pageId)
+        return origin ? localToGlobal(origin, point) : undefined
       }
     })
 
@@ -323,6 +359,7 @@ export function createViewStore(deps: {
       draggingGuide,
       getLayout,
       marquee,
+      originOf,
       pageLayouts,
       pagesBoundsMm,
       pxPerMm,
@@ -341,6 +378,8 @@ export function createViewStore(deps: {
       setZoom,
       snapLines,
       spacePanning,
+      toGlobal,
+      toLocal,
       updateAlignPanel,
       updateSettings,
       viewportSize,

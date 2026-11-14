@@ -94,6 +94,11 @@ export interface PageNode {
   id: string
   margins?: PageMargins
   name: string
+  /**
+   * 页面（画板）左上角在画布全局空间的位置，mm；缺省 = 按排列方式自动布局。
+   * 仅决定页面放置位置，元素 / 参考线坐标始终相对页面左上角，不随之改变。
+   */
+  position?: { x: number; y: number }
   /** 页面模板（PageTemplate，作用同 InDesign 主页）id；缺省 = 内置空白模板 */
   templateId?: string
   width: number

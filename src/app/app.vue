@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { provide, ref } from 'vue'
+import { onBeforeUnmount, onMounted, provide, ref } from 'vue'
 
 import { ErrorBoundary } from '@/components/error-fallback'
 import { PopupContainerKey } from '@/components/popup-layer/container'
 import { describeError } from '@/core/errors'
+import { registerDragScope } from '@/core/pointer-drag'
 import DesignerShell from '@/designer/components/designer-shell.vue'
 import FallbackBlock from '@/designer/components/ui/fallback-block.vue'
 import Icon from '@/designer/components/ui/icon.vue'
+import { useEditorContext } from '@/designer/context/editor-context'
 import { getErrorRuntime } from '@/designer/plugins/error-handling'
 import { trans } from '@/locales/runtime'
 
 const errors = getErrorRuntime()
+const ctx = useEditorContext()
 const root = ref<HTMLElement>()
+let disposeDragScope: (() => void) | undefined
 
 /** 根级恢复：整页重载是最可靠的兜底 */
 function reload(): void {
@@ -19,6 +23,16 @@ function reload(): void {
 }
 
 provide(PopupContainerKey, () => root.value)
+
+onMounted(() => {
+  if (root.value) {
+    disposeDragScope = registerDragScope(root.value, ctx.events)
+  }
+})
+
+onBeforeUnmount(() => {
+  disposeDragScope?.()
+})
 </script>
 
 <template>

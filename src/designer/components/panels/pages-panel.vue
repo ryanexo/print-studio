@@ -2,7 +2,7 @@
 /**
  * 页面面板：上半区管理页面模板（主页，作用同 InDesign 主页），
  * 下半区展示页面列表并标注所应用模板。行内操作：
- * 模板行 = 编辑 / 应用范围 / 删除；页面行 = 应用模板 / 复制 / 删除。
+ * 窄面板将行内操作收进与右键相同的菜单，优先保留名称。
  */
 import { computed, ref } from 'vue'
 
@@ -102,6 +102,15 @@ function removePage(pageId: string): void {
   execute('page.remove', pageId)
 }
 
+function menuPosition(event: MouseEvent): { x: number; y: number } {
+  if (event.type === 'click' && event.currentTarget instanceof HTMLElement) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    return { x: rect.left, y: rect.bottom }
+  }
+
+  return { x: event.clientX, y: event.clientY }
+}
+
 function onPageContextMenu(event: MouseEvent, pageId: string): void {
   const items = commandMenuItems(
     ctx.commands,
@@ -116,7 +125,8 @@ function onPageContextMenu(event: MouseEvent, pageId: string): void {
     }),
     execute,
   )
-  store.ui.openContextMenu(event.clientX, event.clientY, items)
+  const position = menuPosition(event)
+  store.ui.openContextMenu(position.x, position.y, items)
 }
 
 function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
@@ -144,7 +154,8 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
       execute(id, ...args)
     },
   )
-  store.ui.openContextMenu(event.clientX, event.clientY, items)
+  const position = menuPosition(event)
+  store.ui.openContextMenu(position.x, position.y, items)
 }
 </script>
 
@@ -153,7 +164,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
     panel-id="pages"
     :title="trans('designer.pagesPanel.panelTitle')"
   >
-    <div class="flex shrink-0 flex-col pb-2">
+    <div class="pages-panel flex shrink-0 flex-col pb-2">
       <form-block :title="trans('designer.pagesPanel.templatesSection')">
         <template #actions>
           <button
@@ -181,59 +192,78 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
           v-for="row in templateRows"
           :key="row.id"
           :data-template-id="row.id"
-          class="group flex items-center gap-1.5 border-b border-edge/40 px-2 py-1 text-[11px] hover:bg-panel-2"
+          class="pages-panel__row pages-panel__template-row group border-b border-edge/40 px-2 py-1 text-[11px] hover:bg-panel-2"
           :class="{ 'bg-accent-soft': row.editing }"
           @contextmenu.stop.prevent="onTemplateContextMenu($event, row.id)"
         >
-          <icon
-            name="template"
-            class="h-3.5 w-3.5 shrink-0"
-            :class="row.editing ? 'text-accent' : 'text-ink-dim'"
-          />
+          <div class="pages-panel__identity">
+            <icon
+              name="template"
+              class="h-3.5 w-4 shrink-0"
+              :class="row.editing ? 'text-accent' : 'text-ink-dim'"
+            />
+            <span
+              class="pages-panel__name cursor-default truncate"
+              :class="{ 'text-accent': row.editing }"
+              :title="row.name"
+            >
+              {{ row.name }}
+            </span>
+          </div>
           <span
-            class="min-w-0 flex-1 cursor-default truncate"
-            :class="{ 'text-accent': row.editing }"
-            :title="row.name"
+            class="pages-panel__detail truncate text-[10px] text-ink-dim/80"
           >
-            {{ row.name }}
-          </span>
-          <span
-            v-if="row.builtin"
-            class="shrink-0 rounded-sm bg-panel-3 px-1 py-px text-[9px] text-ink-dim"
-          >
-            {{ trans('designer.pagesPanel.builtinBadge') }}
-          </span>
-          <span class="shrink-0 text-[10px] text-ink-dim/80">
             {{ trans('designer.pagesPanel.usageCount', { count: row.usage }) }}
           </span>
-          <button
-            type="button"
-            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
-            :title="trans('designer.pagesPanel.editTemplateTitle')"
-            :aria-label="trans('designer.pagesPanel.editTemplateTitle')"
-            @click="editTemplate(row.id)"
-          >
-            <icon name="rename" class="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
-            :title="trans('designer.pagesPanel.applyRangeTitle')"
-            :aria-label="trans('designer.pagesPanel.applyRangeTitle')"
-            @click="applyTemplateRange(row.id)"
-          >
-            <icon name="apply-template" class="h-3.5 w-3.5" />
-          </button>
-          <button
-            v-if="!row.builtin"
-            type="button"
-            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-danger group-hover:opacity-100"
-            :title="trans('designer.pagesPanel.removeTemplateTitle')"
-            :aria-label="trans('designer.pagesPanel.removeTemplateTitle')"
-            @click="requestRemoveTemplate(row.id)"
-          >
-            <icon name="trash" class="h-3.5 w-3.5" />
-          </button>
+          <div class="pages-panel__template-status">
+            <span
+              v-if="row.builtin"
+              class="rounded-sm bg-panel-3 px-1 py-px text-[9px] text-ink-dim"
+            >
+              {{ trans('designer.pagesPanel.builtinBadge') }}
+            </span>
+          </div>
+          <div class="pages-panel__actions">
+            <button
+              type="button"
+              class="pages-panel__action flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
+              :title="trans('designer.pagesPanel.editTemplateTitle')"
+              :aria-label="trans('designer.pagesPanel.editTemplateTitle')"
+              @click="editTemplate(row.id)"
+            >
+              <icon name="rename" class="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              class="pages-panel__action flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
+              :title="trans('designer.pagesPanel.applyRangeTitle')"
+              :aria-label="trans('designer.pagesPanel.applyRangeTitle')"
+              @click="applyTemplateRange(row.id)"
+            >
+              <icon name="apply-template" class="h-3.5 w-3.5" />
+            </button>
+            <button
+              v-if="!row.builtin"
+              type="button"
+              class="pages-panel__action flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-danger group-hover:opacity-100"
+              :title="trans('designer.pagesPanel.removeTemplateTitle')"
+              :aria-label="trans('designer.pagesPanel.removeTemplateTitle')"
+              @click="requestRemoveTemplate(row.id)"
+            >
+              <icon name="trash" class="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              class="pages-panel__more h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink"
+              :title="trans('designer.pagesPanel.moreActionsTitle')"
+              :aria-label="trans('designer.pagesPanel.moreActionsTitle')"
+              aria-haspopup="menu"
+              @click.stop="onTemplateContextMenu($event, row.id)"
+              @dblclick.stop
+            >
+              <icon name="dots" class="h-3.5 w-3.5 rotate-90" />
+            </button>
+          </div>
         </div>
       </form-block>
 
@@ -254,27 +284,31 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
           v-for="row in pageRows"
           :key="row.id"
           :data-page-row="row.id"
-          class="group flex cursor-pointer items-center gap-1.5 border-b border-edge/40 px-2 py-1 text-[11px]"
+          class="pages-panel__row pages-panel__page-row group cursor-pointer border-b border-edge/40 px-2 py-1 text-[11px]"
           :class="row.active ? 'bg-accent-soft' : 'hover:bg-panel-2'"
           @click="activatePage(row.id)"
           @dblclick="execute('file.pageSetup', row.id)"
           @contextmenu.stop.prevent="onPageContextMenu($event, row.id)"
         >
-          <span class="w-4 shrink-0 text-right text-[10px] text-ink-dim/70">
-            {{ row.index + 1 }}
-          </span>
+          <div class="pages-panel__identity">
+            <span class="w-4 shrink-0 text-right text-[10px] text-ink-dim/70">
+              {{ row.index + 1 }}
+            </span>
+            <span
+              class="pages-panel__name truncate"
+              :class="{ 'text-accent': row.active }"
+              :title="row.name"
+            >
+              {{ row.name }}
+            </span>
+          </div>
           <span
-            class="min-w-0 flex-1 truncate"
-            :class="{ 'text-accent': row.active }"
-            :title="row.name"
+            class="pages-panel__detail truncate text-[10px] text-ink-dim/60"
           >
-            {{ row.name }}
-          </span>
-          <span class="shrink-0 text-[10px] text-ink-dim/60">
             {{ row.sizeText }}
           </span>
           <span
-            class="max-w-[86px] shrink-0 truncate rounded-sm px-1 py-px text-[9px]"
+            class="pages-panel__applied-template truncate rounded-sm px-1 py-px text-[9px]"
             :class="
               row.usesCustomTemplate
                 ? 'bg-accent-soft text-accent'
@@ -288,43 +322,56 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
           >
             {{ row.templateName }}
           </span>
-          <button
-            type="button"
-            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
-            :title="trans('designer.pagesPanel.applyTemplateTitle')"
-            :aria-label="trans('designer.pagesPanel.applyTemplateTitle')"
-            @click.stop="applyTemplateToPage(row.id)"
-          >
-            <icon name="apply-template" class="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
-            :title="trans('designer.builtins.duplicatePageTitle')"
-            :aria-label="trans('designer.builtins.duplicatePageTitle')"
-            @click.stop="execute('page.copy', row.id)"
-          >
-            <icon name="copy" class="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
-            :title="trans('designer.templateBanner.detachTitle')"
-            :aria-label="trans('designer.templateBanner.detachTitle')"
-            @click.stop="execute('page.detachTemplate', row.id)"
-          >
-            <icon name="copy" class="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-danger group-hover:opacity-100"
-            :title="trans('designer.builtins.deletePageTitle')"
-            :aria-label="trans('designer.builtins.deletePageTitle')"
-            :disabled="store.page.list.length <= 1"
-            @click.stop="removePage(row.id)"
-          >
-            <icon name="trash" class="h-3.5 w-3.5" />
-          </button>
+          <div class="pages-panel__actions">
+            <button
+              type="button"
+              class="pages-panel__action flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
+              :title="trans('designer.pagesPanel.applyTemplateTitle')"
+              :aria-label="trans('designer.pagesPanel.applyTemplateTitle')"
+              @click.stop="applyTemplateToPage(row.id)"
+            >
+              <icon name="apply-template" class="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              class="pages-panel__action flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
+              :title="trans('designer.builtins.duplicatePageTitle')"
+              :aria-label="trans('designer.builtins.duplicatePageTitle')"
+              @click.stop="execute('page.copy', row.id)"
+            >
+              <icon name="copy" class="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              class="pages-panel__action flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
+              :title="trans('designer.templateBanner.detachTitle')"
+              :aria-label="trans('designer.templateBanner.detachTitle')"
+              @click.stop="execute('page.detachTemplate', row.id)"
+            >
+              <icon name="copy" class="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              class="pages-panel__action flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-danger group-hover:opacity-100"
+              :title="trans('designer.builtins.deletePageTitle')"
+              :aria-label="trans('designer.builtins.deletePageTitle')"
+              :disabled="store.page.list.length <= 1"
+              @click.stop="removePage(row.id)"
+            >
+              <icon name="trash" class="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              class="pages-panel__more h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink"
+              :title="trans('designer.pagesPanel.moreActionsTitle')"
+              :aria-label="trans('designer.pagesPanel.moreActionsTitle')"
+              aria-haspopup="menu"
+              @click.stop="onPageContextMenu($event, row.id)"
+              @dblclick.stop
+            >
+              <icon name="dots" class="h-3.5 w-3.5 rotate-90" />
+            </button>
+          </div>
         </div>
       </form-block>
     </div>
@@ -349,3 +396,74 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
     }}
   </base-dialog>
 </template>
+
+<style scoped>
+.pages-panel {
+  container: pages-panel / inline-size;
+}
+
+.pages-panel__row {
+  display: grid;
+  grid-template-columns: minmax(86px, 1fr) 80px 72px 98px;
+  align-items: center;
+  column-gap: 6px;
+}
+
+.pages-panel__identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.pages-panel__name {
+  flex: 1;
+  min-width: 64px;
+}
+
+.pages-panel__detail {
+  min-width: 0;
+}
+
+.pages-panel__template-status,
+.pages-panel__applied-template {
+  min-width: 0;
+  justify-self: start;
+  max-width: 100%;
+}
+
+.pages-panel__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pages-panel__more {
+  display: none;
+}
+
+/* 两个列表共用列宽和断点：先收起操作，再隐藏第二列。 */
+@container pages-panel (width < 440px) {
+  .pages-panel__row {
+    grid-template-columns: minmax(86px, 1fr) 80px 72px 20px;
+  }
+
+  .pages-panel__action {
+    display: none;
+  }
+
+  .pages-panel__more {
+    display: flex;
+  }
+}
+
+@container pages-panel (width < 340px) {
+  .pages-panel__row {
+    grid-template-columns: minmax(86px, 1fr) 72px 20px;
+  }
+
+  .pages-panel__detail {
+    display: none;
+  }
+}
+</style>

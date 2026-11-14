@@ -32,11 +32,8 @@ const activePageIndex = computed(() => {
 
 const cursorPage = computed<{ x: null | number; y: null | number }>(() => {
   const cursor = store.view.cursorContent
-  const layout = store.view.getLayout(store.page.activeId)
-  if (!cursor || !layout) {
-    return { x: null, y: null }
-  }
-  return { x: cursor.x - layout.x, y: cursor.y - layout.y }
+  const local = cursor && store.view.toLocal(store.page.activeId, cursor)
+  return local ? { x: local.x, y: local.y } : { x: null, y: null }
 })
 
 const selectionSummary = computed(() => {

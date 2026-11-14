@@ -71,19 +71,28 @@ export function usePanelInteractions(store: EditorStore) {
     if (!sourceColumn) {
       return
     }
-    const wholeColumn = store.panel.isWholeColumnDrag(source)
-    const origin = wholeColumn ? column : (surface ?? group)
+    const wholeColumn =
+      store.panel.isWholeColumnDrag(source) &&
+      !surface?.classList.contains('panel-group__surface--popout')
+    const collapsed = Boolean(
+      column?.classList.contains('panel-column--collapsed') && !surface,
+    )
+    let origin = surface ?? group
+    if (wholeColumn) {
+      origin = column
+    } else if (collapsed && source.panelId) {
+      origin = handle
+    }
     const rect = origin?.getBoundingClientRect()
     if (!rect) {
       return
     }
-    const collapsed = column?.classList.contains('panel-column--collapsed')
-    const width = !wholeColumn && collapsed ? sourceColumn.width : rect.width
+    const width = rect.width
     let height = rect.height
     let headerOffset = 0
     if (!wholeColumn) {
-      headerOffset = 18
-      height = collapsed ? 480 : rect.height + headerOffset
+      headerOffset = collapsed ? 22 : 18
+      height = rect.height + headerOffset
     }
     const offsetX = Math.min(startX - rect.left, width)
     const offsetY = startY - rect.top + headerOffset
@@ -97,7 +106,7 @@ export function usePanelInteractions(store: EditorStore) {
           store.panel.beginDrag(
             { ...source, x: startX, y: startY },
             {
-              collapsed: Boolean(collapsed),
+              collapsed,
               height,
               width,
               x: rect.left,

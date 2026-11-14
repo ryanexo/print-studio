@@ -7,6 +7,7 @@ import type { DragSession } from '@/core/pointer-drag'
 import type { PageNode } from '@/core/types'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
+import { globalToLocal } from '@/core/coordinate-space'
 import { normalizeDegrees } from '@/core/geometry'
 import { round } from '@/core/units'
 import { getEditorElements } from '@/designer/services/editor-resources'
@@ -44,7 +45,7 @@ function pagePointFromClient(
     clientY,
     zoom,
   )
-  return { x: content.x - layoutOffset.x, y: content.y - layoutOffset.y }
+  return globalToLocal(layoutOffset, content)
 }
 
 export function beginResizeDrag(
@@ -58,13 +59,12 @@ export function beginResizeDrag(
   const nodes = store.selection.unlockedNodes.map((node) => {
     return displayed.get(node.id) ?? node
   })
-  const layout = store.view.getLayout(page.id)
-  if (nodes.length === 0 || !layout) {
+  const layoutOffset = store.view.originOf(page.id)
+  if (nodes.length === 0 || !layoutOffset) {
     return
   }
 
   const zoom = store.view.zoom
-  const layoutOffset = { x: layout.x, y: layout.y }
   const resize = createResizeStrategy(nodes, {
     elements: getEditorElements(store),
     excludeIds: new Set(store.selection.ids),
@@ -142,12 +142,11 @@ export function beginRotateDrag(
       .getPage(page.id)
       ?.elements.find((item) => item.id === nodeId) ?? found.node
   const target = event.currentTarget as HTMLElement
-  const layout = store.view.getLayout(page.id)
-  if (!layout) {
+  const layoutOffset = store.view.originOf(page.id)
+  if (!layoutOffset) {
     return
   }
 
-  const layoutOffset = { x: layout.x, y: layout.y }
   const zoom = store.view.zoom
   const startMouse = pagePointFromClient(
     store,

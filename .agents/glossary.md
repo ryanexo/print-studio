@@ -53,7 +53,7 @@
 | 元素设置 | `src/designer/components/dialogs/element-dialog.vue` | 单元素的独立属性弹窗，与属性面板复用字段；“弹窗设置”为现有入口文案。 |
 | 图层面板 | `src/designer/components/panels/layers-panel.vue` | 元素列表、叠放顺序、显隐与锁定操作区域。 |
 | 信息栏 | `src/designer/components/panels/info-bar.vue` | 底部坐标、选区尺寸、页码与缩放信息。 |
-| 标尺 | `src/designer/components/stage/ruler.vue` | 展示页面毫米刻度，可拖出参考线。 |
+| 标尺 | `src/designer/components/stage/ruler.vue` | 展示毫米刻度，零点为活动页面左上角，可拖出参考线。 |
 
 ## 变换与编辑
 
@@ -63,6 +63,7 @@
 | --- | --- | --- |
 | 变换 | Transform | 位置、尺寸和旋转等几何编辑的统称。 |
 | 位置（X、Y） | Position / `x`、`y` | 相对所属页面左上角的坐标，单位 mm；不是屏幕像素。 |
+| 页面位置 | Page Origin / `PageNode.position`、`store.view.originOf` | 页面左上角在画布全局空间的位置；与元素局部坐标解耦，换算统一经 `core/coordinate-space.ts` 与 `store.view.toLocal` / `toGlobal`。 |
 | 宽、高 | Width / Height / `width`、`height` | 定界框元素的尺寸，单位 mm。 |
 | 长度 | Length / 点驱动元素的 `width` 编辑字段 | 首末顶点间的距离，单位 mm；不是包围盒宽，也不是多段路径总长。 |
 | 旋转 | Rotation / `rotation` 编辑字段 | 所有元素调整方向的统一界面名称，单位 °；不用“角度”作为该字段的另一名称。 |

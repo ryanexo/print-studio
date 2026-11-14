@@ -10,6 +10,7 @@ import type { DragSession } from '@/core/pointer-drag'
 import type { PageNode } from '@/core/types'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
+import { globalToLocal } from '@/core/coordinate-space'
 import { constrainPointToAngle, pointsNodePatch } from '@/core/geometry'
 import { getStageService } from '@/designer/services/stage-service'
 
@@ -33,11 +34,10 @@ export function beginPointDrag(
   }
   const node = found.node
   const target = event.currentTarget as HTMLElement
-  const layout = store.view.getLayout(page.id)
-  if (!layout) {
+  const origin = store.view.originOf(page.id)
+  if (!origin) {
     return
   }
-  const layoutOffset = { x: layout.x, y: layout.y }
   const zoom = store.view.zoom
   const startContent = getStageService(store).contentMmFromClient(
     event.clientX,
@@ -83,10 +83,7 @@ export function beginPointDrag(
         session.event.clientY,
         store.view.zoom,
       )
-      let moved = {
-        x: current.x - layoutOffset.x,
-        y: current.y - layoutOffset.y,
-      }
+      let moved = globalToLocal(origin, current)
       if (event.shiftKey && anchor) {
         moved = constrainPointToAngle(anchor, moved, 45)
       }

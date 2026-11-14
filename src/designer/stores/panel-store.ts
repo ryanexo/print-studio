@@ -461,18 +461,15 @@ export function createPanelStore(
             return
           }
           floating = moved
-          floating.width = bounds.width
-          floating.height = bounds.height
+          floating.height = bounds.collapsed ? column.height : bounds.height
+        } else if (!column.floating && !bounds.collapsed) {
+          column.height = bounds.height
+        }
+        floating.collapsed = bounds.collapsed
+        if (bounds.collapsed) {
+          floating.railWidth = bounds.width
         } else {
-          if (!column.floating) {
-            column.height = bounds.height
-          }
-          column.collapsed = bounds.collapsed
-          if (column.collapsed) {
-            column.railWidth = bounds.width
-          } else {
-            column.width = bounds.width
-          }
+          floating.width = bounds.width
         }
         floating.floating = true
         floating.x = bounds.x

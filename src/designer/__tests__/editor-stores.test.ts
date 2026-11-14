@@ -1041,3 +1041,61 @@ describe('owned page extension lifecycle', () => {
     },
   )
 })
+
+describe('page-local coordinates', () => {
+  it('restores page positions through undo, redo and document reload', () => {
+    const store = useEditorStore()
+    const pageId = store.page.activeId
+    const original = store.view.originOf(pageId)
+    store.page.move(pageId, { x: 700, y: 900 })
+    store.history.undo()
+    expect(store.view.originOf(pageId)).toEqual(original)
+    store.history.redo()
+    expect(store.view.originOf(pageId)).toEqual({ x: 700, y: 900 })
+    store.document.loadJson(JSON.stringify(store.document.data))
+    expect(store.view.originOf(pageId)).toEqual({ x: 700, y: 900 })
+  })
+
+  it.each([
+    { x: NaN, y: 1 },
+    { x: 1, y: Infinity },
+  ])(
+    'rejects invalid positions without changing document or history',
+    (position) => {
+      const store = useEditorStore()
+      expect(() => store.page.move(store.page.activeId, position)).toThrow(
+        'Page position must contain finite coordinates',
+      )
+      expect(store.page.active.position).toBeUndefined()
+      expect(store.history.canUndo).toBe(false)
+    },
+  )
+
+  it('moving a page changes its origin only, never element coordinates', () => {
+    const store = useEditorStore()
+    const node = store.element.add('rect', {
+      height: 10,
+      width: 20,
+      x: 12,
+      y: 8,
+    })
+    if (!node) {
+      throw new Error('Missing rect')
+    }
+    const pageId = store.page.active.id
+    const before = store.view.originOf(pageId)
+    store.page.move(pageId, { x: 700, y: 900 })
+    expect(store.view.originOf(pageId)).toEqual({ x: 700, y: 900 })
+    expect(store.view.toLocal(pageId, { x: 712, y: 908 })).toEqual({
+      x: 12,
+      y: 8,
+    })
+    expect(store.view.toGlobal(pageId, { x: 12, y: 8 })).toEqual({
+      x: 712,
+      y: 908,
+    })
+    expect(store.element.find(node.id)?.node).toMatchObject({ x: 12, y: 8 })
+    store.page.move(pageId, null)
+    expect(store.view.originOf(pageId)).toEqual(before)
+  })
+})
