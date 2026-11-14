@@ -55,11 +55,6 @@ export function resolveColumnWidthsMm(
   const fixedSum = resolved.reduce((sum: number, width) => {
     return sum + (width ?? 0)
   }, 0)
-  const hasWeightedColumns = resolved.some((width) => width === null)
-  const fixedScale =
-    !hasWeightedColumns && fixedSum > 0 && fixedSum < elementWidthMm * 0.5
-      ? elementWidthMm / fixedSum
-      : 1
   const remaining = Math.max(0, elementWidthMm - fixedSum)
   const weightTotal =
     columns.reduce((sum: number, column, index) => {
@@ -68,9 +63,7 @@ export function resolveColumnWidthsMm(
   return columns.map((column, index) => {
     const self = resolved[index]
     const base =
-      self === null
-        ? remaining * (positiveWidth(column) / weightTotal)
-        : self * fixedScale
+      self === null ? remaining * (positiveWidth(column) / weightTotal) : self
     let width = base
     if ((column.minWidthMm ?? 0) > 0) {
       width = Math.max(width, column.minWidthMm as number)
@@ -303,7 +296,7 @@ export function buildTableLayout(
       ]
   const headerCount = showHeader ? headerRows.length : 0
 
-  // 数据行高：auto 按自然行高；fixed 压缩行高填满定界框（旧版观感）
+  // 数据行高：auto 按自然行高；fixed 压缩行高填满定界框
   const bodyHeightMm =
     props.heightMode === 'auto'
       ? rows.length * rowHeightMm
@@ -631,9 +624,9 @@ export function splitTableChunks(
   const configuredRows = Math.max(
     0,
     Math.trunc(
-      props.pagination?.fixedRows === false
-        ? 0
-        : (props.pagination?.rowsPerPage ?? 0),
+      props.pagination?.fixedRows === true
+        ? (props.pagination.rowsPerPage ?? 0)
+        : 0,
     ),
   )
   const buildChunk = function (

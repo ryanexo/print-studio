@@ -21,11 +21,14 @@
 ```ts
 const el = page.elements.add({
   type: 'rect',
-  x: 10, y: 40, width: 80, height: 30,
+  x: 10,
+  y: 40,
+  width: 80,
+  height: 30,
   props: { fill: '#f0f7ff' },
 })
 
-el.update({ rotation: 10, opacity: 0.7 })          // 通用字段
+el.update({ rotation: 10, opacity: 0.7 }) // 通用字段
 page.elements.updateProps(el, { fill: '#fff4cc' }) // props
 ```
 
@@ -34,24 +37,38 @@ page.elements.updateProps(el, { fill: '#fff4cc' }) // props
 `elements` 数组索引即叠放顺序，**索引 0 在最底层**：
 
 ```ts
-page.elements.list           // 句柄数组，数组索引 0 在最底层
-page.elements.move(el, 0)    // displayIndex 0 为最顶层（与数组索引方向相反）
-studio.edit.sendTo('front')  // 选区置顶（需先 selection.set([el])）
-studio.edit.reorder(1)       // 选区叠放索引 +1
+page.elements.list // 句柄数组，数组索引 0 在最底层
+page.elements.move(el, 0) // displayIndex 0 为最顶层（与数组索引方向相反）
+studio.edit.sendTo('front') // 选区置顶（需先 selection.set([el])）
+studio.edit.reorder(1) // 选区叠放索引 +1
 ```
 
 `studio.selection` 与 `studio.edit` 是选区与编辑（对齐、分布、微移、层级调整）的入口，方法总览见 API 参考 [createPrintStudio() · 选区与编辑](../reference/studio#选区与编辑)。
 
 ## 对齐与分布
 
+设计器中，多选后单击一个已选元素可将其设为关键对象，并切换到关键对象基准。拖动选区保留原有关键对象。「分布间距」沿相邻元素逐个排列。指定固定间距并使用关键对象基准时，关键对象保持不动，其余元素从它向两侧依次排列；没有有效关键对象时，以排序后的首个元素为起点。间距留空时自动计算，选区与关键对象基准下首尾元素保持不动。
+
 ```ts
-const a = page.elements.add({ type: 'rect', x: 10, y: 40, width: 80, height: 30 })
-const b = page.elements.add({ type: 'rect', x: 100, y: 90, width: 80, height: 30 })
+const a = page.elements.add({
+  type: 'rect',
+  x: 10,
+  y: 40,
+  width: 80,
+  height: 30,
+})
+const b = page.elements.add({
+  type: 'rect',
+  x: 100,
+  y: 90,
+  width: 80,
+  height: 30,
+})
 
 studio.selection.set([a, b])
-studio.edit.align('hcenter')      // left/right/top/bottom/hcenter/vcenter
-studio.edit.distribute('h')       // h/v 等距分布
-studio.edit.nudge(0, 4)           // 选区微移 mm
+studio.edit.align('hcenter') // left/right/top/bottom/hcenter/vcenter
+studio.edit.distribute('hcenter') // hcenter/vcenter 按中心等距分布
+studio.edit.nudge(0, 4) // 选区微移 mm
 studio.selection.clear()
 ```
 
@@ -73,7 +90,11 @@ page.elements.rename(el, '标题底框')
 // studio：第 2 课创建的实例；page：第 2 课的活动页面句柄
 const stationery = studio.template.create({ name: '抬头' })
 stationery.page.elements.add({
-  type: 'text', x: 10, y: 8, width: 190, height: 10,
+  type: 'text',
+  x: 10,
+  y: 8,
+  width: 190,
+  height: 10,
   props: { text: '示例公司 · {{ $document.documentName }}', fontSize: 16 },
 })
 studio.template.apply(stationery, [page])

@@ -147,7 +147,7 @@ function onMoveDown(event: PointerEvent): void {
   event.stopPropagation()
   event.preventDefault()
   store.scope.activate(props.page.id)
-  beginMoveDrag(store, event, node.id, props.page)
+  beginMoveDrag(store, event, node.id, props.page, { selectKeyObject: false })
 }
 
 function nodeAabb(node: ElementNode) {

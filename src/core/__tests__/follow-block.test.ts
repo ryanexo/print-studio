@@ -202,6 +202,7 @@ describe('follow blocks', () => {
         heightMode: 'auto',
         pagination: {
           crossPage: true,
+          fixedRows: true,
           positionMode: 'flow',
           repeatHeader: true,
           rowsPerPage: 3,
@@ -421,6 +422,7 @@ describe('follow blocks', () => {
         pagination: {
           crossPage: true,
           fillEmptyRows: true,
+          fixedRows: true,
           positionMode: 'flow',
           rowsPerPage: 3,
         },

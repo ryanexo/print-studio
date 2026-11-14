@@ -38,15 +38,15 @@ await studio.document.save()
 ## 加载 JSON
 
 ```ts
-studio.document.loadJson(json)       // json：上一节导出的模板 JSON 字符串
+studio.document.loadJson(json) // json：上一节导出的模板 JSON 字符串
 studio.document.load(documentObject) // documentObject：已解析为对象的 PrintDocument
 ```
 
 加载处理（以结果为准）：
 
-- 字段缺省值自动补全；旧版本文档按 `version` / `parserVersion` 自动迁移；
+- 字段缺省值自动补全；不提供历史文档格式迁移；
 - **未注册的元素类型被剔除**，并通过告警提示类型名（需要精确读取剔除列表时用下节的手动反序列化）；
-- 悬空的页面模板引用重置为无模板；缺 `templates` 的旧文档补空白页面模板；
+- 悬空的页面模板引用清空后使用空白页面模板；缺 `templates` 时补空白页面模板；
 - JSON 不合法或缺 `pages` 时抛领域异常（`document.invalid` / `document.no-pages`）。
 
 ## 手动反序列化（检查剔除类型）
@@ -58,8 +58,8 @@ import { deserializeDocument } from '@printstack/print-studio/core'
 import { createPrintRenderer } from '@printstack/print-studio/runtime'
 
 export async function renderStoredTemplate(
-  rawJson: string,                 // 此前经 studio.export.json() 导出的模板 JSON
-  input: Record<string, unknown>,  // 本次打印数据（见第 6 课）
+  rawJson: string, // 此前经 studio.export.json() 导出的模板 JSON
+  input: Record<string, unknown>, // 本次打印数据（见第 6 课）
 ) {
   const renderer = createPrintRenderer() // 纯输出实例，成员见 createPrintRenderer() 参考
   try {
@@ -81,7 +81,7 @@ export async function renderStoredTemplate(
 
 - 加载会**重置历史**（撤销栈清空）并触发 `document:loaded` 事件。
 - HTML / PDF 是渲染结果，不能当模板 JSON 重新加载。
-- 跨版本兼容靠 `version` + `parserVersion` 字段的自动迁移；不要手工重组文档结构。
+- `version` 标识文档格式，`parserVersion` 选择解析器版本；不提供历史文档格式迁移。
 - 自动草稿默认不启用：给 `storage` 传入实现 `get` / `set` 的存储对象后，文档变更自动写入并在下次打开时恢复；缺省或传 `false` 均不启用。
 
 下一课：[模板预览](./preview)。

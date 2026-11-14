@@ -186,7 +186,12 @@ describe('template library dialog', () => {
       expect(wrapper.text()).not.toContain('保存当前文档')
 
       ctx.plugins.use({
-        name,
+        manifest: {
+          apiVersion: '1.0',
+          id: name,
+          permissions: ['templates'],
+          version: '1.0.0',
+        },
         setup(context) {
           return context.templateLibrary.register({
             create,

@@ -117,7 +117,7 @@ export function validateTemplateDependencies(template: PageTemplate): void {
   }
 }
 
-/** 复制内部资源并重新绑定引用，避免副本与原元素共享可编辑资源。也迁移旧版引用。 */
+/** 复制内部资源并重新绑定引用，避免副本与原元素共享可编辑资源。 */
 export function copyPageExtensions(
   document: PrintDocument,
   source: ElementNode,
@@ -145,18 +145,6 @@ export function copyPageExtensions(
       continue
     }
     if (source.id === target.id && original.owner?.elementId === target.id) {
-      continue
-    }
-    if (
-      source.id === target.id &&
-      !original.owner &&
-      !document.pages.some((page) => page.templateId === original.id) &&
-      !document.templates?.some((item) => item.baseTemplateId === original.id)
-    ) {
-      original.owner = { elementId: target.id, purpose: reference.purpose }
-      original.requiredElements = [
-        { elementId: reference.elementId, type: source.type },
-      ]
       continue
     }
     const template = cloneDeep(original)

@@ -25,9 +25,16 @@ export function beginMoveDrag(
   event: PointerEvent,
   nodeId: string,
   page: PageNode,
+  options: { selectKeyObject?: boolean } = {},
 ): void {
   const additive = event.shiftKey
   const alreadySelected = store.selection.has(nodeId)
+  const shouldSetKeyObject =
+    options.selectKeyObject !== false &&
+    alreadySelected &&
+    !additive &&
+    !event.altKey &&
+    store.selection.ids.length > 1
 
   if (!alreadySelected) {
     store.selection.set([nodeId], additive && store.selection.ids.length > 0)
@@ -66,24 +73,33 @@ export function beginMoveDrag(
   const excludeIds = new Set(startNodes.map((node) => node.id))
   let updateGeometry = createGeometryUpdater(store, page)
 
+  function finishMove(session: DragSession, moved: boolean): void {
+    if (duplicateIds.length > 0 && !session.event.altKey) {
+      const patches = duplicateIds.flatMap((duplicateId, index) => {
+        const duplicate = store.element.get(duplicateId)
+        const original = originalNodes[index]
+        if (!duplicate || !original) {
+          return []
+        }
+        return [{ id: original.id, patch: nodeGeometrySnapshot(duplicate) }]
+      })
+      store.element.removeIds(duplicateIds, { transient: true })
+      updateGeometry(patches)
+      store.selection.set(originalIds)
+    }
+    if (moved) {
+      store.view.setSnapLines({ h: [], pageId: '', v: [] })
+      store.history.commit()
+    }
+  }
+
   startStagePointerDrag(store, {
+    onCancel: finishMove,
     onEnd(session, moved) {
-      if (duplicateIds.length > 0 && !session.event.altKey) {
-        const patches = duplicateIds.flatMap((duplicateId, index) => {
-          const duplicate = store.element.get(duplicateId)
-          const original = originalNodes[index]
-          if (!duplicate || !original) {
-            return []
-          }
-          return [{ id: original.id, patch: nodeGeometrySnapshot(duplicate) }]
-        })
-        store.element.removeIds(duplicateIds, { transient: true })
-        updateGeometry(patches)
-        store.selection.set(originalIds)
-      }
-      if (moved) {
-        store.view.setSnapLines({ h: [], pageId: '', v: [] })
-        store.history.commit()
+      finishMove(session, moved)
+      if (!moved && shouldSetKeyObject) {
+        store.selection.setKeyId(nodeId)
+        store.view.updateAlignPanel({ target: 'key' })
       }
     },
     onMove(session: DragSession) {

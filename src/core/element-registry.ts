@@ -111,11 +111,6 @@ export interface PointBasedCapability {
     point: Point
     points: Point[]
   }) => boolean
-  /**
-   * 旧版定界框数据迁移为点集：仅历史文档（无 points 字段）加载时调用，
-   * 返回的点集会重新派生包围盒并把 rotation 归零。
-   */
-  migrateRect?: (node: ElementNode) => Point[]
 }
 
 export interface InlineEditCapability {
@@ -166,14 +161,14 @@ export interface ElementDefinition {
     ctx: ElementMeasureContext,
   ) => Partial<Pick<ElementNode, 'height' | 'width'>>
   /**
-   * 旧文档属性归一化：反序列化与创建实例时调用（幂等）。
-   * 用于数据模型演进（如旧版边框字段迁移到新模型），元素自行声明迁移逻辑。
+   * 属性归一化：反序列化与创建实例时调用（幂等）。
+   * 元素自行补全默认值并校验配置。
    */
   normalizeProps?: (props: Record<string, unknown>) => Record<string, unknown>
   /** 工具栏排序，越小越靠前 */
   order: number
   overflow?: (ctx: ElementOverflowContext) => ElementOverflowResult | null
-  /** 声明元素持有的页面扩展资源，供迁移、复制及生命周期管理复用。 */
+  /** 声明元素持有的页面扩展资源，供复制及生命周期管理复用。 */
   pageExtensions?: {
     rebind: (
       node: ElementNode,

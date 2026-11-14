@@ -183,6 +183,52 @@ describe('computeDistributeSpacingOffsets', () => {
     )
   })
 
+  it.each(['h', 'v'] as const)(
+    'spaces adjacent objects from the key on the %s axis',
+    (direction) => {
+      const objects = [
+        item('a', 0, 0, 10, 10),
+        item('b', 30, 30, 20, 20),
+        item('key', 80, 80, 30, 30),
+        item('c', 150, 150, 15, 15),
+        item('d', 200, 200, 40, 40),
+      ]
+      expect(
+        computeDistributeSpacingOffsets([...objects].reverse(), direction, {
+          keyId: 'key',
+          spacing: 5,
+          target: 'key',
+        }),
+      ).toEqual(
+        new Map([
+          ['a', 40],
+          ['b', 25],
+          ['c', -35],
+          ['d', -65],
+        ]),
+      )
+    },
+  )
+
+  it('keeps the endpoints fixed with automatic spacing even for the key target', () => {
+    expect(
+      computeDistributeSpacingOffsets(items, 'h', {
+        keyId: 'b',
+        target: 'key',
+      }),
+    ).toEqual(new Map([['b', 5]]))
+  })
+
+  it('falls back to adjacent spacing when the key is missing', () => {
+    expect(
+      computeDistributeSpacingOffsets(items, 'h', {
+        keyId: 'missing',
+        spacing: 4,
+        target: 'key',
+      }),
+    ).toEqual(computeDistributeSpacingOffsets(items, 'h', { spacing: 4 }))
+  })
+
   it('spreads across the page for the page target and works vertically', () => {
     const vertical = [
       item('a', 0, 10, 10, 20),

@@ -21,12 +21,15 @@
 `document.load / loadJson` 内部经 `@printstack/print-studio/core` 的 `deserializeDocument`：
 
 - 宽容校验并逐字段补全默认值（页面默认 210×297 mm、白色背景）；
-- 元素经 `createElement` 补全 props、迁移旧字段；
+- 元素经 `createElement` 补全 props 并校验配置；
 - **剔除未注册元素类型**并记入返回值 `skippedTypes`；
-- 悬空 `templateId` 置空；缺失 `templates` 的旧文档自动补空白模板。
+- 悬空 `templateId` 置空；缺失 `templates` 时补空白模板。
 
 ```ts
-import { deserializeDocument, elementRegistry } from '@printstack/print-studio/core'
+import {
+  deserializeDocument,
+  elementRegistry,
+} from '@printstack/print-studio/core'
 
 const { document, skippedTypes } = deserializeDocument(rawJson, elementRegistry)
 if (skippedTypes.length > 0) {
@@ -71,7 +74,9 @@ const studio = createPrintStudio({
 // 宿主下载 .json 文件（save() 不触发下载）
 function downloadTemplate() {
   const json = studio.export.json()
-  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
+  const url = URL.createObjectURL(
+    new Blob([json], { type: 'application/json' }),
+  )
   const a = window.document.createElement('a')
   a.href = url
   a.download = `${studio.document.data.name || 'template'}.json`

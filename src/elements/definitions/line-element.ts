@@ -7,7 +7,7 @@ import type { Point } from '@/core/geometry'
 import type { ElementNode, InspectorSection } from '@/core/types'
 
 import { defineElement } from '@/core/element-registry'
-import { distancePointToSegment, rotatePointAround } from '@/core/geometry'
+import { distancePointToSegment } from '@/core/geometry'
 import { dashArrayFor } from '@/core/render/dash'
 import { styleToString } from '@/core/render/html'
 import { trans } from '@/locales/runtime'
@@ -120,19 +120,6 @@ export const lineElement = defineElement({
         distancePointToSegment(point, first, second) <=
         Math.max(strokeHalf, 0.4)
       )
-    },
-    // 旧版「水平线 + 旋转」迁移：取元素框水平中线两端，绕中心旋转原角度
-    migrateRect(node) {
-      const center = { x: node.x + node.width / 2, y: node.y + node.height / 2 }
-      const first = { x: node.x, y: center.y }
-      const second = { x: node.x + node.width, y: center.y }
-      if (!node.rotation) {
-        return [first, second]
-      }
-      return [
-        rotatePointAround(first, center, node.rotation),
-        rotatePointAround(second, center, node.rotation),
-      ]
     },
   },
   shortcut: 'l',

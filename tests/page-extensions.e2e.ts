@@ -82,7 +82,7 @@ test('switches row modes and creates a bound layout without table selectors', as
   )
   await expect(dialog).toBeVisible({ timeout: 5000 })
   await dialog
-    .getByText('分页', { exact: true })
+    .getByRole('button', { name: /^打印与分页/ })
     .first()
     .click({ timeout: 5000 })
   const rowInput = dialog
@@ -119,7 +119,6 @@ test('switches row modes and creates a bound layout without table selectors', as
   })
   const layout = dialog.locator('.continuation-layout')
   await expect(layout.locator('.t-select')).toHaveCount(0)
-  await expect(layout).toContainText('明细来源：当前表格')
   await expect(layout.getByRole('button', { name: /编辑/ })).toBeEnabled()
   expect(events).toContain('action:element.updateProps')
   const internal = await page.evaluate(() => {

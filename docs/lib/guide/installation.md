@@ -2,17 +2,31 @@
 
 ## 环境要求
 
-- 浏览器环境运行（Chrome / Edge / Firefox / Safari 现代版本）；**不支持 Node SSR**。
-- 纯 ESM 包。
-- Vue 宿主使用兼容的 Vue 3.5+（Vue 已是库的运行时依赖）。
+- **浏览器运行环境**：Chrome / Edge / Firefox / Safari 现代版本；模板渲染依赖 DOM / Canvas，**不支持 Node SSR**。
+- **模块格式**：纯 ESM 包，不提供 CommonJS 接入。
+- **Vue 宿主**：使用兼容的 Vue 3.5+（Vue 已是库的运行时依赖，随包自动安装）。
 
 ## 安装
 
-```bash
+::: code-group
+
+```bash [npm]
+npm install @printstack/print-studio
+```
+
+```bash [pnpm]
 pnpm add @printstack/print-studio
 ```
 
-**样式无需手动导入**：设计器视图渲染在库自管的隔离 iframe 中。
+```bash [yarn]
+yarn add @printstack/print-studio
+```
+
+:::
+
+**样式无需手动导入**：设计器视图渲染在库自管的隔离 iframe 中，样式随 iframe 内联加载。
+
+::: tip 运行时依赖 `vue@^3.5`、`pinia@^4.1`、`vue-i18n`、`tdesign-vue-next`、`tdesign-icons-vue-next`、`@vueuse/core`、`jspdf` 随安装自动引入；无需为设计器单独安装 Pinia 插件。:::
 
 ## 包入口
 
@@ -24,8 +38,6 @@ pnpm add @printstack/print-studio
 | `@printstack/print-studio/runtime` | `createPrintRenderer` | 纯输出运行时 |
 | `@printstack/print-studio/vue` | `PrintDesigner`、`usePrintStudio`、`installDesigner`、`createEditorContext` | Vue 组件集成 |
 | `@printstack/print-studio/saas` | `createSaasClient`、`createSaasPlugin`、`createSaasTemplateProvider`、`SaasHttpError` | SaaS 后端集成（同名导出也在默认入口中提供） |
-
-运行时依赖随 `pnpm add @printstack/print-studio` 自动安装：`vue@^3.5`、`pinia@^4.1`、`vue-i18n`、`tdesign-vue-next`、`tdesign-icons-vue-next`、`@vueuse/core`、`jspdf`。
 
 ## 接入流程总览
 

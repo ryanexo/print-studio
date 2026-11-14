@@ -685,30 +685,6 @@ describe('table settings', () => {
     ])
   })
 
-  it('omits legacy custom rules from settings and subsequent updates', async () => {
-    const editor = mount(FieldTable, {
-      props: {
-        propsObject: {
-          ...tableElement.createProps(),
-          mergeRules: [
-            { columns: [0], type: 'custom' },
-            { columns: [1], handler: 'missing', type: 'custom' },
-            { columns: [2], fields: ['group'], type: 'fields' },
-          ],
-        },
-        tableMode: 'columns',
-      },
-    })
-    wrappers.push(editor)
-    expect(editor.findAll('.field-table__merge-rule')).toHaveLength(1)
-    await editor
-      .get('input[placeholder="字段路径，多个字段用逗号分隔"]')
-      .trigger('blur')
-    expect(editor.emitted('update:propsObject')?.[0][0]).toMatchObject({
-      mergeRules: [{ columns: [2], fields: ['group'], type: 'fields' }],
-    })
-  })
-
   it('remaps header cells and dynamic target columns after deleting a column', async () => {
     const propsObject = {
       ...tableElement.createProps(),

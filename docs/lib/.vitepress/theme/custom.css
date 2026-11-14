@@ -130,7 +130,9 @@
 }
 
 /* ---- 首页 Hero ---- */
-.VPHero .name,
+.VPHero .name {
+  color: var(--vp-c-text-1);
+}
 .VPHero .text {
   background: linear-gradient(
     120deg,
@@ -142,8 +144,62 @@
   background-clip: text;
   color: transparent;
 }
+.VPHero .tagline {
+  max-width: 560px;
+  color: var(--vp-c-text-2);
+  line-height: 1.8;
+}
 .VPButton.brand {
   border-radius: 6px;
+}
+/* 首页顶部品牌光晕：扁平、低饱和 */
+.VPHomeHero {
+  position: relative;
+}
+.VPHomeHero::before {
+  content: '';
+  position: absolute;
+  top: -48px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(820px, 92vw);
+  height: 300px;
+  background: radial-gradient(closest-side, var(--ps-brand-2), transparent);
+  opacity: 0.45;
+  pointer-events: none;
+  z-index: -1;
+}
+.dark .VPHomeHero::before {
+  background: radial-gradient(
+    closest-side,
+    rgba(38, 111, 232, 0.28),
+    transparent
+  );
+  opacity: 1;
+}
+
+/* ---- 首页特性卡片 ---- */
+.VPFeature {
+  border-radius: 12px;
+  transition:
+    border-color 0.25s,
+    transform 0.25s,
+    box-shadow 0.25s;
+}
+.VPFeature:hover {
+  border-color: var(--ps-brand-4);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 82, 217, 0.08);
+}
+.dark .VPFeature:hover {
+  border-color: var(--ps-brand-5);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+/* ---- 首页正文：落地页观感，去掉文档式分隔线 ---- */
+.VPHome .vp-doc h2 {
+  border-top: 0;
+  padding-top: 0;
 }
 
 /* ---- 自定义容器 ---- */

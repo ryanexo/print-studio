@@ -180,15 +180,15 @@ describe('plugin runtime', () => {
     )
   })
 
-  it('can deny legacy extensions while retaining trusted host functionality', () => {
+  it('requires manifests for extensions while retaining trusted host functionality', () => {
     const restricted = createEditorRuntime({
-      pluginPolicy: { allowLegacy: false, permissions: ['events'] },
+      pluginPolicy: { permissions: ['events'] },
     })
     contexts.push(restricted)
     expect(restricted.commands.has('document.rename')).toBe(true)
     expect(() =>
       restricted.use({ name: 'builtin:untrusted', setup() {} }),
-    ).toThrow('Legacy plugins')
+    ).toThrow('Plugins require a manifest')
     restricted.use({
       manifest: {
         apiVersion: '1.0',
@@ -200,6 +200,30 @@ describe('plugin runtime', () => {
     })
     expect(restricted.plugins.status('test:restricted')).toBe('enabled')
   })
+
+  it.each(['install', 'use', 'useScoped'] as const)(
+    'rejects missing manifests before reusing an installed plugin through %s',
+    (method) => {
+      const context = editor()
+      const definition = plugin('test:installed', () => {})
+      context.use(definition)
+
+      expect(() =>
+        context.plugins[method]({ name: definition.manifest.id, setup() {} }),
+      ).toThrow('Plugins require a manifest')
+      expect(() =>
+        context.plugins[method](
+          Object.assign(
+            { name: definition.manifest.id, setup() {} },
+            {
+              manifest: undefined,
+            },
+          ),
+        ),
+      ).toThrow('Plugins require a manifest')
+      expect(context.plugins.status(definition.manifest.id)).toBe('enabled')
+    },
+  )
 
   it('checks dependencies and prevents removal while required', () => {
     const context = editor()

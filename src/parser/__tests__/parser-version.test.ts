@@ -6,9 +6,9 @@ import { createRenderRuntime } from '@/parser/render-runtime'
 import { ParserRegistry } from '@/parser/types'
 
 describe('parser versions', () => {
-  it('assigns the initial parser version to legacy documents', () => {
-    const legacy = { ...createSeedDocument(), parserVersion: undefined }
-    const result = deserializeDocument(legacy)
+  it('defaults an omitted parser version to the initial version', () => {
+    const document = { ...createSeedDocument(), parserVersion: undefined }
+    const result = deserializeDocument(document)
     expect(result.document.parserVersion).toBe(INITIAL_PARSER_VERSION)
   })
 

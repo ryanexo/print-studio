@@ -20,6 +20,7 @@ const disposers: (() => void)[] = []
 beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
+  ctx.plugins.trustHostPlugin(tdesignFormsPlugin)
   ctx.plugins.use(tdesignFormsPlugin)
 })
 
@@ -190,7 +191,15 @@ describe('editor architecture', () => {
     disposers.push(ctx.events.on('*', onEvent))
     const cleanup = vi.fn()
 
-    ctx.plugins.use({ name: 'test:lifecycle', setup: () => cleanup })
+    ctx.plugins.use({
+      manifest: {
+        apiVersion: '1.0',
+        id: 'test:lifecycle',
+        permissions: ['commands'],
+        version: '1.0.0',
+      },
+      setup: () => cleanup,
+    })
     expect(ctx.store().plugin.names).toContain('test:lifecycle')
     expect(onEvent).toHaveBeenCalledWith('plugin:registered', {
       name: 'test:lifecycle',

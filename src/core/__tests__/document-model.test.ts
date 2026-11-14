@@ -107,35 +107,7 @@ describe('document deserialization', () => {
     expect(raw).toEqual(original)
   })
 
-  it('drops the removed repetition flag from page and template elements on import', () => {
-    const legacyNode = { repeatOnEveryPage: true, type: 'text' }
-    const raw = {
-      pages: [{ elements: [legacyNode] }],
-      templates: [
-        {
-          evenPage: { elements: [legacyNode] },
-          facingPages: true,
-          id: 'legacy',
-          page: { elements: [legacyNode] },
-        },
-      ],
-    }
-    const { document } = deserializeDocument(raw)
-    const template = document.templates?.find((entry) => entry.id === 'legacy')
-
-    expect(template).toBeDefined()
-    for (const page of [
-      document.pages[0],
-      template?.page,
-      template?.evenPage,
-    ]) {
-      expect(page?.elements).toHaveLength(1)
-      expect(page?.elements[0]).not.toHaveProperty('repeatOnEveryPage')
-    }
-    expect(legacyNode.repeatOnEveryPage).toBe(true)
-  })
-
-  it('normalizes explicit points and migrates legacy point-based elements', () => {
+  it('normalizes explicit points', () => {
     const result = deserializeDocument({
       pages: [
         {
@@ -144,22 +116,17 @@ describe('document deserialization', () => {
               points: [null, { x: 2, y: 3 }, { x: Infinity, y: 9 }],
               type: 'line',
             },
-            { height: 4, type: 'line', width: 20, x: 5, y: 10 },
           ],
         },
       ],
     })
-    const [explicit, legacy] = result.document.pages[0].elements
+    const [explicit] = result.document.pages[0].elements
 
     expect(explicit.points).toEqual([
       { x: 2, y: 3 },
       { x: 0, y: 9 },
     ])
     expect(explicit).toMatchObject({ height: 6, width: 2, x: 0, y: 3 })
-    expect(legacy.points).toEqual([
-      { x: 5, y: 12 },
-      { x: 25, y: 12 },
-    ])
   })
 
   it('discards repeat groups with missing pages or members', () => {

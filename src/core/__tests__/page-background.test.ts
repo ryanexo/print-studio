@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { HtmlParser } from '@/parser/html/html-parser'
 import { PdfParser } from '@/parser/pdf/pdf-parser'
 
-import { createPage, deserializeDocument } from '../document-model'
+import {
+  createPage,
+  deserializeDocument,
+  NO_TEMPLATE_ID,
+} from '../document-model'
 import { resolvePageBackground, resolvePdfColor } from '../render/color'
 import { PdfDraw } from '../render/pdf-draw'
 
@@ -34,6 +38,7 @@ describe('page background rendering', () => {
     const page = createPage(30, 40, 'Color', {
       background: 'rgba(255, 5, 5, 0.31)',
     })
+    page.templateId = NO_TEMPLATE_ID
     const { document } = deserializeDocument({ pages: [page] })
     const original = JSON.stringify(document)
     const rect = vi.spyOn(PdfDraw.prototype, 'rect')

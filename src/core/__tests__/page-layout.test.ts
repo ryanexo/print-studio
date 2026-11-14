@@ -95,33 +95,6 @@ describe('page content area', () => {
     },
   )
 
-  it.each([undefined, []])(
-    'preserves independent legacy page layouts without stored templates: %s',
-    (templates) => {
-      const page = createPage(100, 150, 'Legacy', { margins })
-      const { document } = deserializeDocument({
-        pages: [page, createPage(80, 120)],
-        templates,
-      })
-      expect(document.pages[0]).toMatchObject({
-        height: 150,
-        margins,
-        templateId: NO_TEMPLATE_ID,
-        width: 100,
-      })
-      expect(document.pages[1]).toMatchObject({ height: 120, width: 80 })
-      const restored = deserializeDocument(
-        JSON.parse(JSON.stringify(document)),
-      ).document
-      expect(resolvePageTemplates(restored).pages).toEqual(document.pages)
-      expect(expandDocument(restored, {}).document.pages[0]).toMatchObject({
-        height: 150,
-        margins,
-        width: 100,
-      })
-    },
-  )
-
   it.each(['fixed', 'flow'] as const)(
     'uses each facing output layout for %s repeat pagination',
     (positionMode) => {

@@ -21,8 +21,8 @@
 `deserializeDocument`（`@printstack/print-studio/core`）对传入 JSON 宽容处理：
 
 - 未知元素类型被剔除，类型记录在返回值 `skippedTypes` 中；
-- 缺少页面的文档补空白模板，悬空的 `templateId` 置空；
-- 旧字段 `repeatOnEveryPage` 不再有效，加载时被忽略。
+- 缺少页面的文档抛出 `document.no-pages`，悬空的 `templateId` 置空；
+- 仅支持当前文档结构，不提供历史字段或格式迁移。
 
 需要严格校验时，`createPrintStudio({ strictInitialDocument: true })` 会在初始文档含未知类型时抛出 `document.unsupported-elements`，不静默剔除。
 
@@ -30,6 +30,6 @@
 
 - 升级包版本前导出模板 JSON 备份，保留数据源示例数据。
 - 升级后验证：加载既有文档、编辑、保存恢复、HTML / PDF 输出与预览清理。
-- 元素属性在加载时会做兼容归一化（补全缺省、迁移旧字段），且该过程幂等；不要假设包版本更新会自动改写业务字段。
+- 元素属性在加载时会做属性归一化（补全缺省、校验配置），且该过程幂等；不要假设包版本更新会自动改写业务字段。
 - 设计器与输出端注册的自定义元素定义需保持一致，加载文档前两侧都完成注册。
 - 字体在测量与分页前加载，实际字体可能改变换行与页数；资源加载与超时行为见[字体与资源](../reference/output#字体与资源)。

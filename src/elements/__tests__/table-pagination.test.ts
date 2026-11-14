@@ -10,7 +10,6 @@ import {
   createElement,
   createPage,
   createTemplate,
-  deserializeDocument,
 } from '@/core/document-model'
 import { registerBuiltinElements } from '@/elements'
 
@@ -66,55 +65,6 @@ describe('table merge rules', () => {
       { col: 0, colspan: 2, row: 0, rowspan: 1 },
       { col: 1, colspan: 1, row: 1, rowspan: 3 },
     ])
-  })
-
-  it('discards legacy custom rules without merging their target columns', () => {
-    const props = createProps()
-    props.rows = [
-      ['A', 'B', 'C'],
-      ['A', 'B', 'C'],
-    ]
-    const raw = {
-      ...props,
-      mergeRules: [
-        { columns: [0], type: 'custom' },
-        { columns: [1], handler: 'missing', type: 'custom' },
-        { columns: [2], fields: [], type: 'fields' },
-      ],
-    }
-    const expected = [{ col: 2, colspan: 1, row: 0, rowspan: 2 }]
-    expect(resolveTableMerges(raw as unknown as TableProps)).toEqual(expected)
-    const normalized = normalizeTableProps(raw)
-    expect(normalized.mergeRules).toEqual([
-      { columns: [2], fields: [], type: 'fields' },
-    ])
-    expect(normalizeTableProps(normalized)).toEqual(normalized)
-    expect(
-      renderTableHtml(raw as unknown as TableProps, {
-        elementHeightMm: 40,
-        elementWidthMm: 120,
-      }),
-    ).toContain('rowspan="2"')
-
-    const node = createElement('table', { props: { ...props } })
-    node.props = raw
-    const page = createPage(210, 297, 'Page')
-    page.elements = [node]
-    const { document } = deserializeDocument(
-      JSON.parse(
-        JSON.stringify({
-          name: 'Saved legacy rules',
-          pages: [page],
-          version: '1.0',
-        }),
-      ),
-    )
-    const restored = document.pages[0].elements[0]
-    expect(restored.props.mergeRules).toEqual(normalized.mergeRules)
-    expect(resolveTableMerges(restored.props as unknown as TableProps)).toEqual(
-      expected,
-    )
-    expect(expandDocument(document, {}).document.pages).toHaveLength(1)
   })
 
   it('normalizes configuration rules without retaining executable metadata', () => {
@@ -652,14 +602,14 @@ describe('explicit row count modes', () => {
     expect(splitTableChunks(props, 200)).toBeNull()
     expect(props.pagination.rowsPerPage).toBe(2)
   })
-  it('migrates legacy counts while giving an explicit automatic mode precedence', () => {
-    const legacy = normalizeTableProps({
+  it('uses automatic mode by default regardless of the configured count', () => {
+    const defaults = normalizeTableProps({
       pagination: { rowsPerPage: 5 },
     }) as unknown as TableProps
     const automatic = normalizeTableProps({
       pagination: { fixedRows: false, rowsPerPage: 5 },
     }) as unknown as TableProps
-    expect(legacy.pagination.fixedRows).toBe(true)
+    expect(defaults.pagination.fixedRows).toBe(false)
     expect(automatic.pagination).toMatchObject({
       fixedRows: false,
       rowsPerPage: 5,

@@ -533,7 +533,7 @@ export interface SFormProps {
   /**
    * getValues / update:modelValue / submit 输出的快照是否剔除当前隐藏字段的值
    * （含隐藏分组下的全部子字段，剔除后变空的父级对象级联删除）。
-   * 默认 false：隐藏字段值保留输出（向后兼容）；
+   * 默认 false：隐藏字段值保留输出；
    * 内部状态始终保留隐藏字段的值，字段重新显示时原值不丢失
    */
   omitHiddenValues?: boolean

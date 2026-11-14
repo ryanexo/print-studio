@@ -101,7 +101,17 @@ describe('framework independent designer mounting', () => {
     const designer = mountDesigner(
       {
         onDirtyChange: dirtyChange,
-        plugins: [{ name: 'test:mounted', setup: () => cleanup }],
+        plugins: [
+          {
+            manifest: {
+              apiVersion: '1.0',
+              id: 'test:mounted',
+              permissions: ['commands'],
+              version: '1.0.0',
+            },
+            setup: () => cleanup,
+          },
+        ],
         studio,
       },
       container,
@@ -158,7 +168,17 @@ describe('framework independent designer mounting', () => {
   it('cancels pending readiness and destroys an internally owned studio', async () => {
     const setup = vi.fn()
     const designer = mountDesigner({
-      plugins: [{ name: 'test:cancel', setup }],
+      plugins: [
+        {
+          manifest: {
+            apiVersion: '1.0',
+            id: 'test:cancel',
+            permissions: ['commands'],
+            version: '1.0.0',
+          },
+          setup,
+        },
+      ],
     })
     const cancelled = expect(designer.ready).rejects.toMatchObject({
       name: 'AbortError',
@@ -193,7 +213,17 @@ describe('framework independent designer mounting', () => {
       const cleanup = vi.fn()
       const designer = mountDesigner(
         {
-          plugins: [{ name: 'test:dispose', setup: () => cleanup }],
+          plugins: [
+            {
+              manifest: {
+                apiVersion: '1.0',
+                id: 'test:dispose',
+                permissions: ['commands'],
+                version: '1.0.0',
+              },
+              setup: () => cleanup,
+            },
+          ],
           studio,
         },
         container,
@@ -222,9 +252,22 @@ describe('framework independent designer mounting', () => {
     const designer = mountDesigner({
       onError,
       plugins: [
-        { name: 'test:first', setup: () => cleanup },
         {
-          name: 'test:failure',
+          manifest: {
+            apiVersion: '1.0',
+            id: 'test:first',
+            permissions: ['commands'],
+            version: '1.0.0',
+          },
+          setup: () => cleanup,
+        },
+        {
+          manifest: {
+            apiVersion: '1.0',
+            id: 'test:failure',
+            permissions: ['commands'],
+            version: '1.0.0',
+          },
           setup: () => {
             throw error
           },
@@ -248,18 +291,50 @@ describe('framework independent designer mounting', () => {
     const retained = vi.fn()
     const original = vi.fn()
     const replacement = vi.fn()
-    ctx.plugins.use({ name: 'test:retained', setup: () => retained })
+    ctx.plugins.use({
+      manifest: {
+        apiVersion: '1.0',
+        id: 'test:retained',
+        permissions: ['commands'],
+        version: '1.0.0',
+      },
+      setup: () => retained,
+    })
     const designer = mountDesigner({
       plugins: [
-        { name: 'test:retained', setup: vi.fn() },
-        { name: 'test:replaced', setup: () => original },
+        {
+          manifest: {
+            apiVersion: '1.0',
+            id: 'test:retained',
+            permissions: ['commands'],
+            version: '1.0.0',
+          },
+          setup: vi.fn(),
+        },
+        {
+          manifest: {
+            apiVersion: '1.0',
+            id: 'test:replaced',
+            permissions: ['commands'],
+            version: '1.0.0',
+          },
+          setup: () => original,
+        },
       ],
       studio,
     })
     await vi.advanceTimersByTimeAsync(1300)
     await designer.ready
     ctx.plugins.dispose('test:replaced')
-    ctx.plugins.use({ name: 'test:replaced', setup: () => replacement })
+    ctx.plugins.use({
+      manifest: {
+        apiVersion: '1.0',
+        id: 'test:replaced',
+        permissions: ['commands'],
+        version: '1.0.0',
+      },
+      setup: () => replacement,
+    })
     designer.unmount()
     expect(retained).not.toHaveBeenCalled()
     expect(original).toHaveBeenCalledOnce()
@@ -410,7 +485,12 @@ describe('studio unified mounting', () => {
       el: container,
       plugins: [
         {
-          name: 'test:unified-failure',
+          manifest: {
+            apiVersion: '1.0',
+            id: 'test:unified-failure',
+            permissions: ['commands'],
+            version: '1.0.0',
+          },
           setup: () => {
             throw error
           },

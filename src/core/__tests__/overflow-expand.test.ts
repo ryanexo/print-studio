@@ -37,7 +37,7 @@ function fixture(scope: 'all' | 'remaining' = 'all') {
   const target = createElement('table', {
     height: 230,
     props: {
-      pagination: { repeatHeader: true, rowsPerPage: 12 },
+      pagination: { fixedRows: true, repeatHeader: true, rowsPerPage: 12 },
       summary: {
         columns: { 1: { type: 'sum' } },
         enabled: true,
@@ -63,6 +63,7 @@ function fixture(scope: 'all' | 'remaining' = 'all') {
         { bind: 'name', title: '名称', width: 2 },
         { bind: 'amount', title: '金额', width: 1 },
       ],
+      heightMode: 'fixed',
       overflow: {
         elementId: target.id,
         enabled: true,

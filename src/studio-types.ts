@@ -190,7 +190,7 @@ export interface DesignStudio {
     copy(): void
     cut(): void
     delete(): void
-    distribute(mode: 'h' | 'v' | AlignMode, options?: AlignOptions): void
+    distribute(mode: AlignMode, options?: AlignOptions): void
     distributeSpacing(
       direction: SpacingDirection,
       options?: DistributeSpacingOptions,

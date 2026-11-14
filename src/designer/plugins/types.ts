@@ -64,7 +64,7 @@ export interface PluginDefinition {
 export type PluginFunction = ((
   context: PluginContext,
 ) => PluginDisposer | Promise<PluginDisposer | void> | void) & {
-  manifest?: PluginManifest
+  manifest: PluginManifest
 }
 
 export type PluginInput = DesignerPlugin | PluginDefinition | PluginFunction

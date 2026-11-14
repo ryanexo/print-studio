@@ -28,31 +28,12 @@ interface PluginRecord {
 }
 
 export interface PluginPolicy {
-  allowLegacy?: boolean
-  /** 宿主授予插件的最大权限；未声明权限的旧插件仍为受信任兼容入口。 */
+  /** 宿主授予业务插件的最大权限。 */
   permissions?: readonly PluginPermission[]
 }
 
 function isPromise<T>(value: Promise<T> | T): value is Promise<T> {
   return !!value && typeof value === 'object' && 'then' in value
-}
-
-function manifestOf(plugin: PluginInput): PluginManifest {
-  if ('manifest' in plugin && plugin.manifest) {
-    return plugin.manifest
-  }
-  return {
-    apiVersion: '1.0',
-    id:
-      typeof plugin === 'function'
-        ? plugin.name
-        : (plugin as DesignerPlugin).name,
-    permissions:
-      typeof plugin === 'function'
-        ? ['commands', 'events', 'panels', 'templates']
-        : [],
-    version: '1.0.0',
-  }
 }
 
 export class PluginManager {
@@ -160,7 +141,7 @@ export class PluginManager {
     if (this.#closed) {
       throw new Error('Plugin manager has been disposed')
     }
-    const manifest = manifestOf(plugin as PluginInput)
+    const manifest = this.manifestOf(plugin)
     this.validate(manifest)
     if (this.#installed.has(manifest.id)) {
       return manifest.id
@@ -179,14 +160,6 @@ export class PluginManager {
     if ('load' in plugin) {
       record.loader = plugin.load
     } else {
-      if (
-        typeof plugin !== 'function' &&
-        !('manifest' in plugin) &&
-        !this.#hostPlugins.has(plugin) &&
-        this.policy.allowLegacy === false
-      ) {
-        throw new Error('Legacy plugins are disabled by the host')
-      }
       if (typeof plugin === 'function') {
         record.definition = plugin
       } else if ('manifest' in plugin) {
@@ -236,7 +209,7 @@ export class PluginManager {
   ): Promise<void> | void {
     const plugin =
       'createPlugin' in extension ? extension.createPlugin(options) : extension
-    const id = manifestOf(plugin).id
+    const id = this.manifestOf(plugin).id
     if (this.has(id)) {
       return this.enable(id)
     }
@@ -259,7 +232,7 @@ export class PluginManager {
   useScoped(plugin: DesignerPlugin): PluginDisposer
   useScoped(plugin: PluginInput): PluginDisposer | Promise<PluginDisposer>
   useScoped(plugin: PluginInput): PluginDisposer | Promise<PluginDisposer> {
-    const id = manifestOf(plugin).id
+    const id = this.manifestOf(plugin).id
     if (this.has(id)) {
       return () => {}
     }
@@ -309,7 +282,7 @@ export class PluginManager {
           createPluginContext(this.getContext(), record.manifest, scope),
         )
       } else {
-        result = definition.setup(this.createLegacyContext(scope))
+        result = definition.setup(this.createHostContext(scope))
       }
       if (isPromise(result)) {
         return result.then(finish).catch((error: unknown) => {
@@ -370,7 +343,7 @@ export class PluginManager {
     }
   }
 
-  private createLegacyContext(scope: PluginScope): EditorContext {
+  private createHostContext(scope: PluginScope): EditorContext {
     const host = this.getContext()
     const commands = new Proxy(host.commands, {
       get(target, key) {
@@ -466,6 +439,24 @@ export class PluginManager {
       )
     }
     record.definition = { manifest: record.manifest, setup: definition.setup }
+  }
+
+  private manifestOf(plugin: LazyPlugin | PluginInput): PluginManifest {
+    if ('manifest' in plugin) {
+      if (!plugin.manifest) {
+        throw new Error('Plugins require a manifest')
+      }
+      return plugin.manifest
+    }
+    if (!this.#hostPlugins.has(plugin)) {
+      throw new Error('Plugins require a manifest')
+    }
+    return {
+      apiVersion: '1.0',
+      id: plugin.name,
+      permissions: [],
+      version: '1.0.0',
+    }
   }
 
   private removeFailedInstallation(

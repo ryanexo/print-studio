@@ -114,7 +114,9 @@ describe('embedded designer', () => {
   it('preserves saved data sources until a preset is explicitly selected', async () => {
     const ctx = createContext()
     const preset = { key: 'order', label: 'Orders', schema: [] }
-    ctx.plugins.use(createPresetsPlugin({ dataSources: [preset] }))
+    const presets = createPresetsPlugin({ dataSources: [preset] })
+    ctx.plugins.trustHostPlugin(presets)
+    ctx.plugins.use(presets)
     expect(ctx.store().dataSource.get('order')).toBeUndefined()
     await ctx.commands.execute('preset.datasource.order')
     expect(ctx.store().dataSource.get('order')).toMatchObject(preset)
@@ -140,15 +142,15 @@ describe('embedded designer', () => {
       title: 'Override',
     }
     ctx.commands.register(original)
-    ctx.plugins.use(
-      createPresetsPlugin({
-        dataSources: [
-          { key: 'order', label: 'Orders', schema: [] },
-          { key: 'customer', label: 'Customers', schema: [] },
-          { key: 'items', label: 'Items', schema: [] },
-        ],
-      }),
-    )
+    const presets = createPresetsPlugin({
+      dataSources: [
+        { key: 'order', label: 'Orders', schema: [] },
+        { key: 'customer', label: 'Customers', schema: [] },
+        { key: 'items', label: 'Items', schema: [] },
+      ],
+    })
+    ctx.plugins.trustHostPlugin(presets)
+    ctx.plugins.use(presets)
     ctx.commands.register(override)
 
     ctx.plugins.dispose('host:presets')

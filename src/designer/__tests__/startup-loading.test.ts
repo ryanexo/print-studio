@@ -75,7 +75,17 @@ describe('embedded startup loading', () => {
   it('shows progress without index.html and waits for initialization before ready', async () => {
     const setup = vi.fn()
     const wrapper = mountDesigner({
-      plugins: [{ name: 'test:startup', setup }],
+      plugins: [
+        {
+          manifest: {
+            apiVersion: '1.0',
+            id: 'test:startup',
+            permissions: ['commands'],
+            version: '1.0.0',
+          },
+          setup,
+        },
+      ],
     })
 
     expect(wrapper.find('.startup-loading').exists()).toBe(true)
@@ -99,7 +109,19 @@ describe('embedded startup loading', () => {
 
   it('isolates concurrent instances and cancels startup when unmounted', async () => {
     const setup = vi.fn()
-    const first = mountDesigner({ plugins: [{ name: 'test:cancel', setup }] })
+    const first = mountDesigner({
+      plugins: [
+        {
+          manifest: {
+            apiVersion: '1.0',
+            id: 'test:cancel',
+            permissions: ['commands'],
+            version: '1.0.0',
+          },
+          setup,
+        },
+      ],
+    })
     const second = mountDesigner()
 
     first.unmount()
@@ -117,7 +139,12 @@ describe('embedded startup loading', () => {
     const wrapper = mountDesigner({
       plugins: [
         {
-          name: 'test:failure',
+          manifest: {
+            apiVersion: '1.0',
+            id: 'test:failure',
+            permissions: ['commands'],
+            version: '1.0.0',
+          },
           setup: () => {
             throw error
           },

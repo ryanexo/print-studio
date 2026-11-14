@@ -78,7 +78,7 @@ function moveGroup(event: PointerEvent, group: RepeatGroup): void {
   store.selection.set([...group.elementIds])
   const firstId = group.elementIds[0]
   if (firstId) {
-    beginMoveDrag(store, event, firstId, props.page)
+    beginMoveDrag(store, event, firstId, props.page, { selectKeyObject: false })
   }
 }
 </script>

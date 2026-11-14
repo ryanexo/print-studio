@@ -180,13 +180,18 @@ describe('optional SaaS integration', () => {
     try {
       context.plugins.use(client, { exports: true, logout: false })
       context.plugins.use({
-        name: 'test:host-export',
+        manifest: {
+          apiVersion: '1.0',
+          id: 'test:host-export',
+          permissions: ['commands'],
+          version: '1.0.0',
+        },
         setup(ctx) {
-          return ctx.commands.registerScoped([later])
+          ctx.commands.register(later)
         },
       })
       context.plugins.dispose('saas:services')
-      expect(context.commands.get('export.html')).toBe(later)
+      expect(context.commands.get('export.html')?.title).toBe(later.title)
       context.plugins.dispose('test:host-export')
       expect(context.commands.get('export.html')).toBe(original)
     } finally {

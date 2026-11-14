@@ -27,7 +27,7 @@ function createProps(): TableProps {
 }
 
 describe('table border sizing', () => {
-  it('expands legacy fixed-width columns to the table box when they are proportional', () => {
+  it('keeps fixed column widths independent of the table box', () => {
     const props = createProps()
     props.columns = [
       { align: 'left', title: 'A', width: 3.4, widthMode: 'fixed' },
@@ -35,8 +35,8 @@ describe('table border sizing', () => {
       { align: 'left', title: 'C', width: 0.6, widthMode: 'fixed' },
     ]
     const widths = resolveColumnWidthsMm(props, 190)
-    expect(widths.reduce((sum, width) => sum + width, 0)).toBeCloseTo(190)
-    expect(widths[0]).toBeCloseTo(129.2)
+    expect(widths.reduce((sum, width) => sum + width, 0)).toBeCloseTo(5)
+    expect(widths[0]).toBeCloseTo(3.4)
   })
   it.each([
     [undefined, undefined, '#eeeeee'],
