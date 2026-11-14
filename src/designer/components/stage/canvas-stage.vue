@@ -10,6 +10,7 @@ import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { divider } from '@/designer/commands/menu-types'
 import { CANVAS_BACKGROUND_PRESETS } from '@/designer/config/canvas-background'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { beginMarqueeDrag } from '@/designer/interactions/marquee'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../ui/icon.vue'
@@ -85,7 +86,12 @@ function onCanvasPointerDown(event: PointerEvent): void {
     (!(event.target instanceof Element) ||
       !event.target.closest('.page-surface'))
   ) {
-    store.selection.clear()
+    if (store.view.activeTool === 'select') {
+      store.ui.closeContextMenu()
+      beginMarqueeDrag(store, event)
+    } else {
+      store.selection.clear()
+    }
   }
 
   onStagePointerDown(event)

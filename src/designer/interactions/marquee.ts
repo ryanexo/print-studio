@@ -12,6 +12,7 @@ import { globalToLocal } from '@/core/coordinate-space'
 import {
   isPointNode,
   pathIntersectsRect,
+  rectContainsPoint,
   rectsIntersect,
   rotatedAabb,
 } from '@/core/geometry'
@@ -20,40 +21,46 @@ import { getStageService } from '@/designer/services/stage-service'
 
 import { startStagePointerDrag } from './pointer-drag'
 
+function findPageAtPoint(
+  store: EditorStore,
+  point: Point,
+): PageNode | undefined {
+  const layout = [...store.view.pageLayouts].reverse().find((layout) => {
+    return rectContainsPoint(
+      {
+        height: layout.page.height,
+        width: layout.page.width,
+        x: layout.x,
+        y: layout.y,
+      },
+      point,
+    )
+  })
+
+  return layout?.page
+}
+
 export function beginMarqueeDrag(
   store: EditorStore,
   event: PointerEvent,
-  page: PageNode,
+  page?: PageNode,
 ): void {
   const additive = event.shiftKey
   if (!additive) {
     store.selection.clear()
   }
+
   const baseline = additive ? [...store.selection.ids] : []
   const target = event.currentTarget as HTMLElement
-  const origin = store.view.originOf(page.id)
-  if (!origin) {
-    return
-  }
-  const toLocal = (point: Point): Point => {
-    return globalToLocal(origin, point)
-  }
   const zoom = store.view.zoom
   const start = getStageService(store).contentMmFromClient(
     event.clientX,
     event.clientY,
     zoom,
   )
-  const startPoint = {
-    x: clamp(toLocal(start).x, 0, page.width),
-    y: clamp(toLocal(start).y, 0, page.height),
-  }
-
-  const selectableIds = new Set(
-    store.element
-      .getByPage(page.id, { locked: false, visible: true })
-      .map((node) => node.id),
-  )
+  let selectionPage = page
+  let startPoint: Point | undefined
+  const selectableIds = new Set<string>()
 
   startStagePointerDrag(store, {
     onEnd(_session, moved) {
@@ -61,7 +68,10 @@ export function beginMarqueeDrag(
       if (!moved && !additive) {
         store.selection.clear()
       }
-      store.scope.activate(page.id)
+
+      if (selectionPage) {
+        store.scope.activate(selectionPage.id)
+      }
     },
     onMove(session: DragSession) {
       const current = getStageService(store).contentMmFromClient(
@@ -69,16 +79,47 @@ export function beginMarqueeDrag(
         session.event.clientY,
         store.view.zoom,
       )
-      const cx = clamp(toLocal(current).x, 0, page.width)
-      const cy = clamp(toLocal(current).y, 0, page.height)
+      // 页面外按下时，首次进入的页面接管本次框选，之后不再切换页面。
+      if (!selectionPage) {
+        selectionPage = findPageAtPoint(store, current)
+      }
+
+      if (!selectionPage) {
+        return
+      }
+
+      const origin = store.view.originOf(selectionPage.id)
+      if (!origin) {
+        return
+      }
+
+      if (!startPoint) {
+        const localStart = globalToLocal(origin, start)
+        startPoint = {
+          x: clamp(localStart.x, 0, selectionPage.width),
+          y: clamp(localStart.y, 0, selectionPage.height),
+        }
+        for (const node of store.element.getByPage(selectionPage.id, {
+          locked: false,
+          visible: true,
+        })) {
+          selectableIds.add(node.id)
+        }
+      }
+
+      const localCurrent = globalToLocal(origin, current)
+      const cx = clamp(localCurrent.x, 0, selectionPage.width)
+      const cy = clamp(localCurrent.y, 0, selectionPage.height)
       const rect = {
         height: Math.abs(cy - startPoint.y),
         width: Math.abs(cx - startPoint.x),
         x: Math.min(startPoint.x, cx),
         y: Math.min(startPoint.y, cy),
       }
-      store.view.setMarquee({ pageId: page.id, rect })
-      const hitIds = (store.canvas.getPage(page.id) ?? page).elements
+      store.view.setMarquee({ pageId: selectionPage.id, rect })
+      const hitIds = (
+        store.canvas.getPage(selectionPage.id) ?? selectionPage
+      ).elements
         .filter((node) => {
           if (!selectableIds.has(node.id)) {
             return false
