@@ -19,6 +19,9 @@ import {
 } from '@/designer/interactions/transform'
 import { trans } from '@/locales/runtime'
 
+import { nodeBoxStyle } from './node-style'
+import SelectionMember from './selection-member.vue'
+
 const props = defineProps<{
   displayNodes?: ElementNode[]
   layer?: 'controls' | 'move'
@@ -155,16 +158,7 @@ function nodeAabb(node: ElementNode) {
 }
 
 function boxStyle(node: ElementNode): Record<string, string> {
-  const style: Record<string, string> = {
-    height: `${node.height * props.pxPerMm}px`,
-    left: `${node.x * props.pxPerMm}px`,
-    top: `${node.y * props.pxPerMm}px`,
-    width: `${node.width * props.pxPerMm}px`,
-  }
-  if (node.rotation) {
-    style.transform = `rotate(${node.rotation}deg)`
-  }
-  return style
+  return nodeBoxStyle(node, props.pxPerMm)
 }
 
 function handleStyle(handleId: HandleId): Record<string, string> {
@@ -281,34 +275,15 @@ function onRotateDown(event: PointerEvent): void {
   </template>
 
   <template v-else-if="pageSelection.length > 1">
-    <!-- 成员标识：点驱动元素画线高亮，其余画细边框 -->
-    <template v-for="node in pageSelection" :key="node.id">
-      <svg
-        v-if="isPointNode(node) && node.points"
-        class="pointer-events-none absolute z-canvas-selection-member overflow-visible"
-        :style="pointSvgStyle"
-      >
-        <line
-          :x1="node.points![0].x * pxPerMm"
-          :y1="node.points![0].y * pxPerMm"
-          :x2="node.points![1].x * pxPerMm"
-          :y2="node.points![1].y * pxPerMm"
-          stroke="var(--color-accent)"
-          stroke-opacity="0.5"
-          stroke-width="1.5"
-        />
-      </svg>
-      <div
-        v-else
-        class="pointer-events-none absolute z-canvas-selection-member"
-        :class="
-          node.id === keyId
-            ? 'border-2 border-accent'
-            : 'border border-accent/50'
-        "
-        :style="boxStyle(node)"
-      ></div>
-    </template>
+    <!-- 成员标识按节点隔离渲染 -->
+    <selection-member
+      v-for="node in pageSelection"
+      :key="node.id"
+      :is-key="node.id === keyId"
+      :node="node"
+      :page="page"
+      :px-per-mm="pxPerMm"
+    />
     <!-- 整体包围盒 + 角手柄（多选不支持旋转） -->
     <div
       class="pointer-events-none absolute z-canvas-selection"

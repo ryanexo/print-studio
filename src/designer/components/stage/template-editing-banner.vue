@@ -4,17 +4,31 @@ import { computed, ref, watch } from 'vue'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+import FieldColor from '../fields/field-color.vue'
 import Icon from '../ui/icon.vue'
 
 const ctx = useEditorContext()
 const store = ctx.store()
 const name = ref('')
-const background = computed(() => {
-  return (
-    store.template.editingTemplate?.background ??
-    store.template.editingPage?.background ??
-    '#ffffff'
-  )
+const background = computed<string>({
+  get() {
+    return (
+      store.template.editingTemplate?.background ??
+      store.template.editingPage?.background ??
+      '#ffffff'
+    )
+  },
+  set(value) {
+    const id = store.template.editingId
+    if (id) {
+      ctx.commands.invoke(
+        'template.update',
+        id,
+        { background: value },
+        { transient: true },
+      )
+    }
+  },
 })
 const baseTemplateOptions = computed(() => {
   return [
@@ -40,20 +54,8 @@ function rename(): void {
   }
 }
 
-function updateBackground(event: Event): void {
-  const id = store.template.editingId
-  if (id) {
-    ctx.commands.invoke('template.update', id, {
-      background: (event.target as HTMLInputElement).value,
-    })
-  }
-}
-
-function resetBackground(): void {
-  const id = store.template.editingId
-  if (id) {
-    ctx.commands.invoke('template.update', id, { background: '' })
-  }
+function commitBackground(): void {
+  store.history.commit()
 }
 
 function updateFacingPages(value: boolean): void {
@@ -120,28 +122,17 @@ watch(
     </t-button>
   </div>
   <div class="flex w-full flex-wrap items-center gap-x-3 gap-y-2">
-    <label
+    <div
       class="flex shrink-0 items-center gap-1 text-[11px] text-ink-dim"
       :title="trans('designer.templateBanner.backgroundHint')"
     >
       {{ trans('designer.templateBanner.backgroundLabel') }}
-      <input
-        type="color"
-        class="h-5 w-7 cursor-pointer border border-edge bg-transparent p-0"
-        :value="background"
-        :aria-label="trans('designer.templateBanner.backgroundLabel')"
-        @input="updateBackground"
+      <field-color
+        v-model="background"
+        :reset-value="''"
+        @commit="commitBackground"
       />
-    </label>
-    <t-button
-      size="small"
-      variant="text"
-      :title="trans('designer.templateBanner.resetBackgroundTitle')"
-      @click="resetBackground"
-    >
-      <template #icon><icon name="undo" class="h-3.5 w-3.5" /></template>
-      {{ trans('designer.templateBanner.resetBackgroundLabel') }}
-    </t-button>
+    </div>
     <t-checkbox
       v-if="!store.template.editingTemplate?.owner"
       data-tutorial-control="facing-pages"

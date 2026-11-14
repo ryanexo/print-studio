@@ -705,6 +705,42 @@ describe('composed editor stores', () => {
     expect(store.element.draftPageId).toBe('')
   })
 
+  it('reuses unchanged selection IDs while ending inline editing and preserving action events', async () => {
+    const store = useEditorStore()
+    const node = store.element.add('text')
+    if (!node) {
+      throw new Error('Missing text element')
+    }
+
+    const bus = new TypedEventBus<DesignerEventMap>()
+    const onSelectionChange = vi.fn()
+    const onSelectionAction = vi.fn()
+    bus.on('selection:changed', onSelectionChange)
+    bus.on('action:selection.set', onSelectionAction)
+    disposeEvents = bindStoreEvents(store, bus)
+    store.selection.set([node.id])
+    await nextTick()
+    const originalIds = store.selection.ids
+    onSelectionChange.mockClear()
+    onSelectionAction.mockClear()
+
+    store.selection.setEditingId(node.id)
+    store.selection.set([node.id])
+    await nextTick()
+    expect(store.selection.ids).toBe(originalIds)
+    expect(store.selection.editingId).toBeNull()
+    expect(onSelectionChange).not.toHaveBeenCalled()
+    expect(onSelectionAction).toHaveBeenCalledTimes(1)
+
+    store.selection.setEditingId(node.id)
+    store.selection.set([], true)
+    await nextTick()
+    expect(store.selection.ids).toBe(originalIds)
+    expect(store.selection.editingId).toBeNull()
+    expect(onSelectionChange).not.toHaveBeenCalled()
+    expect(onSelectionAction).toHaveBeenCalledTimes(2)
+  })
+
   it('maintains mutually exclusive guide and element selection', async () => {
     const store = useEditorStore()
     const guide = store.guide.add(store.page.activeId, 'horizontal', 10)

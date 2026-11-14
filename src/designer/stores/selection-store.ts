@@ -15,6 +15,15 @@ import type { createGuideStore } from './guide-store'
 import type { createScopeStore } from './scope-store'
 import type { ElementQueryOptions } from './types'
 
+/** 两个 ID 序列是否逐项相同（含顺序与重复项） */
+function isSameIdSequence(firstIds: string[], secondIds: string[]): boolean {
+  if (firstIds.length !== secondIds.length) {
+    return false
+  }
+
+  return firstIds.every((id, index) => secondIds[index] === id)
+}
+
 export function createSelectionStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   guide: Pick<ReturnType<typeof createGuideStore>, 'find'>
@@ -127,19 +136,25 @@ export function createSelectionStore(deps: {
     }, 'setKeyId')
 
     const selectIds = action((ids: string[], additive = false): void => {
+      // 内容相同则跳过写入：框选 / 拖拽等高频交互会反复传入相同选区，
+      // 避免无效引用变化触发 idSet、selectedNodes 等派生状态全量重算
       if (additive) {
-        const set = new Set(selectionIds.value)
+        const toggled = new Set(selectionIds.value)
         for (const id of ids) {
-          if (set.has(id)) {
-            set.delete(id)
+          if (toggled.has(id)) {
+            toggled.delete(id)
           } else {
-            set.add(id)
+            toggled.add(id)
           }
         }
-        selectionIds.value = [...set]
-      } else {
+        const merged = [...toggled]
+        if (!isSameIdSequence(merged, selectionIds.value)) {
+          selectionIds.value = merged
+        }
+      } else if (!isSameIdSequence(ids, selectionIds.value)) {
         selectionIds.value = [...ids]
       }
+
       if (selectionIds.value.length > 0) {
         selectedGuideId.value = null
         editingId.value = null

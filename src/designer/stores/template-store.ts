@@ -32,7 +32,7 @@ import { trans } from '@/locales/runtime'
 import type { createDocumentStore } from './document-store'
 import type { createHistoryStore } from './history-store'
 import type { createPageStore } from './page-store'
-import type { EditingPagePatch } from './types'
+import type { EditingPagePatch, MutationOptions } from './types'
 import type { createUiStore } from './ui-store'
 
 /**
@@ -225,6 +225,7 @@ export function createTemplateStore(deps: {
           | 'oddPages'
         >
       >,
+      options: MutationOptions = {},
     ): void {
       const template = getTemplate(id)
       if (!template) {
@@ -283,7 +284,9 @@ export function createTemplateStore(deps: {
       ) {
         syncAppliedPageDimensions(template.id)
       }
-      pushHistory()
+      if (!options.transient) {
+        pushHistory()
+      }
     }
 
     function setTemplateName(template: PageTemplate, name: string): void {

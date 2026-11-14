@@ -16,8 +16,10 @@ import {
 } from '../commands/menu-adapter'
 import { MENU_KEEP_OPEN_CLASS } from '../commands/menu-interaction'
 import MenuBar from '../components/bars/menu-bar.vue'
+import FieldColor from '../components/fields/field-color.vue'
 import LayersPanel from '../components/panels/layers-panel.vue'
 import PagesPanel from '../components/panels/pages-panel.vue'
+import TemplateEditingBanner from '../components/stage/template-editing-banner.vue'
 import ContextMenu from '../components/ui/context-menu.vue'
 import { ICON_COMPONENTS } from '../components/ui/icons'
 import { getEditorContext } from '../context/editor-context'
@@ -44,6 +46,36 @@ afterEach(() => {
 })
 
 describe('file menu and layer renaming regressions', () => {
+  it('commits continuous template color edits once and makes background reset undoable', async () => {
+    const store = ctx.store()
+    const template = store.template.create()
+    store.template.update(template.id, { background: '#123456' })
+    store.template.enterEdit(template.id)
+    store.history.reset()
+    const wrapper = mount(TemplateEditingBanner)
+    disposers.push(() => wrapper.unmount())
+    const field = wrapper.getComponent(FieldColor)
+
+    field.vm.$emit('update:modelValue', '#ff0000')
+    field.vm.$emit('update:modelValue', '#00ff00')
+    await nextTick()
+    expect(store.template.editingTemplate?.background).toBe('#00ff00')
+    expect(store.history.canUndo).toBe(false)
+    field.vm.$emit('commit')
+    store.history.undo()
+    expect(store.template.get(template.id)?.background).toBe('#123456')
+    expect(store.history.canUndo).toBe(false)
+    store.history.redo()
+    store.template.enterEdit(template.id)
+    await nextTick()
+    expect(field.props('modelValue')).toBe('#00ff00')
+
+    await field.get('button[aria-label="重置颜色"]').trigger('click')
+    expect(store.template.editingTemplate?.background).toBeUndefined()
+    store.history.undo()
+    expect(store.template.get(template.id)?.background).toBe('#00ff00')
+  })
+
   it('groups theme commands into persistent mutually exclusive segments', async () => {
     const wrapper = mount(
       {

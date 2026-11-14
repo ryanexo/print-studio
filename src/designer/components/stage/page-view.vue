@@ -23,6 +23,7 @@ import { trans } from '@/locales/runtime'
 import ElementRenderer from './element-renderer.vue'
 import FollowOverlay from './follow-overlay.vue'
 import GuidesLayer from './guides-layer.vue'
+import MarqueeOverlay from './marquee-overlay.vue'
 import RepeatOverlay from './repeat-overlay.vue'
 import SelectionOverlay from './selection-overlay.vue'
 
@@ -139,12 +140,6 @@ const draftHere = computed<ElementNode | null>(() => {
 const snapLinesHere = computed(() => {
   return store.view.snapLines.pageId === props.page.id
     ? store.view.snapLines
-    : null
-})
-
-const marqueeHere = computed(() => {
-  return store.view.marquee && store.view.marquee.pageId === props.page.id
-    ? store.view.marquee
     : null
 })
 
@@ -407,16 +402,7 @@ async function onFileDrop(event: DragEvent): Promise<void> {
           ></div>
         </template>
 
-        <div
-          v-if="marqueeHere"
-          class="pointer-events-none absolute z-canvas-marquee border border-accent bg-accent/10"
-          :style="{
-            left: `${marqueeHere.rect.x * pxPerMm}px`,
-            top: `${marqueeHere.rect.y * pxPerMm}px`,
-            width: `${marqueeHere.rect.width * pxPerMm}px`,
-            height: `${marqueeHere.rect.height * pxPerMm}px`,
-          }"
-        ></div>
+        <marquee-overlay :page="page" :px-per-mm="pxPerMm" />
       </div>
 
       <selection-overlay
