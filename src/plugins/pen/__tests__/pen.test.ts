@@ -20,6 +20,19 @@ import { penToolPlugin } from '../pen-plugin'
 registerBuiltinElements()
 
 describe('pen plugin', () => {
+  it('uses tool appearance while preserving the drawn geometry', () => {
+    const patch = createPenPatch(
+      [createAnchor({ x: 10, y: 10 }), createAnchor({ x: 30, y: 30 })],
+      true,
+      { anchors: [], closed: false, stroke: '#ff0000', strokeWidth: 2 },
+    )
+    expect(patch.props).toMatchObject({
+      closed: true,
+      stroke: '#ff0000',
+      strokeWidth: 2,
+    })
+    expect(readPenPath(patch.props).anchors).toHaveLength(2)
+  })
   it('restores initial paths without manual element registration and enhances their preview', () => {
     const definition = createPenElement()
     const initialDocument = createSeedDocument()

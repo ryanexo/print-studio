@@ -1,3 +1,4 @@
+import { cloneDeep } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
@@ -101,6 +102,44 @@ export function createElementStore(deps: {
     const draftElement = ref<ElementNode | null>(null)
 
     const draftPageId = ref('')
+
+    /** 创建工具的会话默认属性，不写入文档或历史。 */
+    const toolProps = ref<Record<string, Record<string, unknown>>>({})
+
+    function getToolProps(type: string): Record<string, unknown> {
+      const definition = elements.get(type)
+      const props = cloneDeep({
+        ...definition?.createProps(),
+        ...toolProps.value[type],
+      })
+
+      return definition?.normalizeProps?.(props) ?? props
+    }
+
+    function updateToolProps(
+      type: string,
+      patch: Record<string, unknown>,
+    ): void {
+      toolProps.value[type] = { ...toolProps.value[type], ...cloneDeep(patch) }
+
+      const draft = draftElement.value
+      if (draft?.type === type) {
+        const props = { ...draft.props, ...cloneDeep(patch) }
+        updateDraft({
+          props: elements.get(type)?.normalizeProps?.(props) ?? props,
+        })
+      }
+    }
+
+    function createToolElement(type: string): ElementNode {
+      return createElement(
+        type,
+        {
+          props: getToolProps(type),
+        },
+        elements,
+      )
+    }
 
     function setDraft(node: ElementNode, pageId: string): void {
       Object.assign(
@@ -745,6 +784,7 @@ export function createElementStore(deps: {
       align: alignSelection,
       cancelDraft,
       commitDraft,
+      createToolElement,
       distribute: distributeSelection,
       distributeSpacing: distributeSpacingSelection,
       draftElement,
@@ -754,6 +794,7 @@ export function createElementStore(deps: {
       get: computed(() => getNode),
       getByPage: computed(() => getByPage),
       getMany: computed(() => getMany),
+      getToolProps: computed(() => getToolProps),
       moveByDisplayIndex: moveElementByDisplayIndex,
       moveLayerNodes,
       nudge: nudgeSelection,
@@ -765,10 +806,12 @@ export function createElementStore(deps: {
       setDraft,
       setFlag: setNodesFlag,
       toggleFlag: toggleNodeFlag,
+      toolProps,
       update: updateNode,
       updateDraft,
       updateMany,
       updateProps,
+      updateToolProps,
     }
   })()
 }

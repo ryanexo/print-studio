@@ -5,8 +5,13 @@ import type { ActionProps } from '@/components/button-group'
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 
 import { ButtonGroup } from '@/components/button-group'
+import OverflowRow from '@/components/overflow-row/overflow-row.vue'
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+import { createElement } from '@/core/document-model'
+import { getContextInspectorSections } from '@/core/inspector'
+import { resolvePageExtensionNode } from '@/core/page-extensions'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { useElementDefinition } from '@/designer/context/use-element-definition'
 import { findToolById } from '@/designer/tools'
 import { trans } from '@/locales/runtime'
 
@@ -17,12 +22,14 @@ import FormBlock from '../ui/form-block.vue'
 import IconButton from '../ui/icon-button.vue'
 import Icon from '../ui/icon.vue'
 import CheckToggle from './check-toggle.vue'
+import ToolOptionField from './tool-option-field.vue'
 
 const toolFormProps = { labelWidth: 36 }
 const ctx = useEditorContext()
 const store = ctx.store()
 const { commands } = ctx
-const { popupProps } = usePopupLayer()
+const { popupProps: alignPopupProps } = usePopupLayer()
+const { popupProps: assistPopupProps } = usePopupLayer()
 
 const snapToGrid = settingModel('snapToGrid')
 const snapToGuides = settingModel('snapToGuides')
@@ -58,6 +65,122 @@ const gridSchema = computed<SFormSchema>(() => {
 const activeTool = computed(() => {
   const command = commands.get(`tool.use.${store.view.activeTool}`)
   return command ? findToolById(store.view.activeTool, ctx.elements) : undefined
+})
+
+const optionType = computed(() => {
+  if (activeTool.value?.kind === 'element') {
+    return activeTool.value.elementType
+  }
+  if (activeTool.value?.kind === 'select' && store.selection.sameType) {
+    return store.selection.primary?.type
+  }
+  return undefined
+})
+const optionDefinition = useElementDefinition(() => optionType.value)
+const optionNodes = computed(() => {
+  if (
+    !optionType.value ||
+    !store.selection.sameType ||
+    store.selection.primary?.type !== optionType.value
+  ) {
+    return []
+  }
+  return store.selection.nodes.map((node) => {
+    return resolvePageExtensionNode(store.document.data, node, ctx.elements)
+  })
+})
+const optionNode = computed(() => {
+  if (optionNodes.value.length) {
+    return optionNodes.value[0]
+  }
+  const definition = optionDefinition.value
+  return definition
+    ? createElement(
+        definition.type,
+        {
+          props: store.element.getToolProps(definition.type),
+        },
+        ctx.elements,
+      )
+    : undefined
+})
+const optionFields = computed(() => {
+  const definition = optionDefinition.value
+  const node = optionNode.value
+  if (!definition || !node) {
+    return []
+  }
+  const sections = optionNodes.value.length
+    ? getContextInspectorSections(
+        definition.inspectorSections,
+        store.document.data,
+        node,
+        ctx.elements,
+      )
+    : definition.inspectorSections
+  const fields = sections.flatMap((section) => section.fields)
+  const keys =
+    definition.toolOptions ??
+    fields
+      .filter((field) =>
+        ['boolean', 'color', 'number', 'select'].includes(field.type),
+      )
+      .slice(0, 3)
+      .map((field) => field.key)
+  return keys.flatMap((key) => {
+    const field = fields.find((field) => field.key === key)
+    if (
+      !field ||
+      (optionNodes.value.length > 1 && !field.batchEditable) ||
+      ![node, ...optionNodes.value].every(
+        (target) => field.showIf?.(target.props) ?? true,
+      )
+    ) {
+      return []
+    }
+    return [field]
+  })
+})
+const optionContextLabel = computed(() => {
+  if (optionDefinition.value) {
+    return trans(
+      optionNodes.value.length
+        ? 'designer.optionsBar.selectionContext'
+        : 'designer.optionsBar.creationContext',
+      { count: optionNodes.value.length, name: optionDefinition.value.label },
+    )
+  }
+  if (activeTool.value?.kind === 'select' && !store.selection.isEmpty) {
+    return trans('designer.controlPanel.selectionSummary', {
+      count: store.selection.nodes.length,
+    })
+  }
+  return activeTool.value?.label ?? ''
+})
+const optionContextKey = computed(() => {
+  return optionNodes.value.length
+    ? optionNodes.value.map((node) => node.id).join(',')
+    : store.view.activeTool
+})
+const zoomValues = computed<SFormValues>({
+  get() {
+    return { zoom: Math.round(store.view.zoom * 100) }
+  },
+  set(values) {
+    if (typeof values.zoom === 'number') {
+      store.view.setZoom(values.zoom / 100)
+    }
+  },
+})
+const zoomSchema = computed<SFormSchema>(() => {
+  return [
+    {
+      field: 'zoom',
+      label: trans('designer.optionsBar.zoomLabel'),
+      props: { max: 800, min: 5, suffix: '%', theme: 'normal' },
+      type: 'inputNumber',
+    },
+  ]
 })
 
 const historyActions = computed<ActionProps[]>(() => {
@@ -106,25 +229,61 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
 </script>
 
 <template>
-  <!-- 选项栏：左侧控件区宽度不足时裁剪（clip），右侧撤销/重做始终可见 -->
   <div
-    class="flex h-10 shrink-0 flex-nowrap items-center border-b border-edge bg-panel pl-3 pr-2"
+    class="options-bar flex h-10 min-w-0 shrink-0 items-center gap-2 border-b border-edge bg-panel pl-3 pr-2"
   >
-    <div
-      class="flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto whitespace-nowrap"
+    <span
+      class="options-bar__context max-w-44 shrink truncate text-[11px] text-ink-dim"
+      :title="optionContextLabel"
     >
-      <template v-if="activeTool?.kind === 'select'">
-        <span class="shrink-0 text-[11px] text-ink-dim">
-          {{ trans('designer.optionsBar.alignLabel') }}
-        </span>
-        <align-grid />
-        <t-popup v-bind="popupProps" trigger="click" placement="bottom-left">
+      {{ optionContextLabel }}
+    </span>
+    <div class="flex min-w-0 flex-1 items-center gap-2">
+      <overflow-row
+        v-if="optionNode && optionFields.length"
+        :key="optionContextKey"
+        class="flex-1"
+        :items="optionFields"
+        :more-label="trans('designer.optionsBar.morePropertiesLabel')"
+      >
+        <template #default="{ item: field }">
+          <tool-option-field
+            :defaults="optionNodes.length === 0"
+            :field="field"
+            :node="optionNode"
+            :nodes="optionNodes"
+          />
+        </template>
+      </overflow-row>
+      <template v-else-if="activeTool?.kind === 'hand'">
+        <designer-form
+          v-model="zoomValues"
+          class="!w-48 shrink-0"
+          :schema="zoomSchema"
+          :form-props="toolFormProps"
+        />
+      </template>
+    </div>
+    <div class="options-bar__actions flex shrink-0 items-center gap-2">
+      <template
+        v-if="activeTool?.kind === 'select' && !store.selection.isEmpty"
+      >
+        <t-popup
+          v-bind="alignPopupProps"
+          trigger="click"
+          placement="bottom-left"
+        >
           <icon-button
-            icon="dots"
+            icon="align-left"
             :label="trans('designer.optionsBar.moreAlignLabel')"
           />
           <template #content>
             <div class="w-60 max-w-[calc(100vw-32px)] whitespace-normal">
+              <form-block
+                :title="trans('designer.controlPanel.alignObjectsSection')"
+              >
+                <align-grid />
+              </form-block>
               <form-block
                 :title="trans('designer.controlPanel.distributeObjectsSection')"
               >
@@ -143,46 +302,53 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
             </div>
           </template>
         </t-popup>
-        <div class="h-5 w-px shrink-0 bg-edge"></div>
-        <check-toggle
-          v-model="snapToGrid"
-          :label="trans('designer.optionsBar.snapToGridLabel')"
-        />
-        <check-toggle
-          v-model="snapToGuides"
-          :label="trans('designer.optionsBar.snapToGuidesLabel')"
-        />
-        <check-toggle
-          v-model="snapToElements"
-          :label="trans('designer.optionsBar.snapToElementsLabel')"
-        />
-        <check-toggle
-          v-model="snapToMargins"
-          :label="trans('designer.optionsBar.snapToMarginsLabel')"
-        />
-        <check-toggle
-          v-model="guidesLocked"
-          :label="trans('designer.optionsBar.lockGuidesLabel')"
-        />
-        <div class="h-5 w-px shrink-0 bg-edge"></div>
-        <check-toggle
-          v-model="previewWithData"
-          :label="trans('designer.optionsBar.dataPreviewLabel')"
-        />
-        <span class="text-[10px] text-ink-dim/60">
-          {{ trans('designer.optionsBar.dataPreviewHint') }}
-        </span>
-        <div class="h-5 w-px shrink-0 bg-edge"></div>
-        <designer-form
-          v-model="gridValues"
-          class="!w-36 shrink-0"
-          :schema="gridSchema"
-          :form-props="toolFormProps"
-        />
       </template>
-
-      <template v-else-if="activeTool?.kind === 'element'">
-        <icon :name="activeTool.icon" class="h-4 w-4 shrink-0 text-accent" />
+      <t-popup
+        v-bind="assistPopupProps"
+        trigger="click"
+        placement="bottom-right"
+      >
+        <icon-button
+          icon="sliders"
+          :label="trans('designer.optionsBar.assistLabel')"
+        />
+        <template #content>
+          <div class="flex w-60 max-w-[calc(100vw-32px)] flex-col gap-3 p-2">
+            <check-toggle
+              v-model="snapToGrid"
+              :label="trans('designer.optionsBar.snapToGridLabel')"
+            />
+            <check-toggle
+              v-model="snapToGuides"
+              :label="trans('designer.optionsBar.snapToGuidesLabel')"
+            />
+            <check-toggle
+              v-model="snapToElements"
+              :label="trans('designer.optionsBar.snapToElementsLabel')"
+            />
+            <check-toggle
+              v-model="snapToMargins"
+              :label="trans('designer.optionsBar.snapToMarginsLabel')"
+            />
+            <check-toggle
+              v-model="guidesLocked"
+              :label="trans('designer.optionsBar.lockGuidesLabel')"
+            />
+            <designer-form
+              v-model="gridValues"
+              class="shrink-0"
+              :schema="gridSchema"
+              :form-props="toolFormProps"
+            />
+          </div>
+        </template>
+      </t-popup>
+      <check-toggle
+        v-model="previewWithData"
+        :label="trans('designer.optionsBar.dataPreviewLabel')"
+        :title="trans('designer.optionsBar.dataPreviewHint')"
+      />
+      <template v-if="activeTool?.kind === 'element'">
         <check-toggle
           v-model="clickToCreate"
           :label="trans('designer.optionsBar.continuousPlacementLabel')"
@@ -197,3 +363,9 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
     />
   </div>
 </template>
+
+<style scoped>
+.options-bar__context {
+  min-width: 0;
+}
+</style>

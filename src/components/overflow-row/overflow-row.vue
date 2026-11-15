@@ -1,0 +1,195 @@
+<script setup lang="ts" generic="Item extends { key: string }">
+import type { ComponentPublicInstance } from 'vue'
+
+import { useResizeObserver } from '@vueuse/core'
+import { computed, ref, shallowReactive, watch } from 'vue'
+
+import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+
+const props = defineProps<{
+  items: readonly Item[]
+  moreLabel: string
+}>()
+const root = ref<HTMLElement>()
+const trigger = ref<HTMLElement>()
+const overflowHosts = shallowReactive(new Map<string, HTMLElement>())
+const itemElements = shallowReactive(new Map<string, HTMLElement>())
+const widths = ref<Record<string, number>>({})
+const availableWidth = ref(0)
+const triggerWidth = ref(0)
+const popupVisible = ref(false)
+const { popupProps } = usePopupLayer(
+  { onVisibleChange: changePopupVisibility },
+  'popupProps',
+  popupVisible,
+)
+const observedElements = computed(() => {
+  return [root.value, trigger.value, ...itemElements.values()].filter(
+    (element): element is HTMLElement => Boolean(element),
+  )
+})
+const visibleCount = computed(() => {
+  const gap = 8
+  const sizes = props.items.map((item) => widths.value[item.key])
+  if (sizes.some((width) => width === undefined)) {
+    return props.items.length
+  }
+  const total = sizes.reduce((sum, width) => sum + width, 0)
+  if (total + Math.max(0, sizes.length - 1) * gap <= availableWidth.value) {
+    return sizes.length
+  }
+  let used = triggerWidth.value
+  let count = 0
+  for (const width of sizes) {
+    used += width + gap
+    if (used > availableWidth.value) {
+      break
+    }
+    count++
+  }
+  return count
+})
+
+function setItemElement(
+  key: string,
+  element: ComponentPublicInstance | Element | null,
+): void {
+  if (element instanceof HTMLElement) {
+    itemElements.set(key, element)
+  } else {
+    itemElements.delete(key)
+  }
+}
+
+function changePopupVisibility(visible: boolean): void {
+  popupVisible.value = visible
+}
+
+function setOverflowHost(
+  key: string,
+  element: ComponentPublicInstance | Element | null,
+): void {
+  if (element instanceof HTMLElement) {
+    overflowHosts.set(key, element)
+  } else {
+    overflowHosts.delete(key)
+  }
+}
+
+function measure(): void {
+  availableWidth.value = root.value?.clientWidth ?? 0
+  triggerWidth.value = trigger.value?.getBoundingClientRect().width ?? 0
+  const nextWidths = { ...widths.value }
+  for (const [key, element] of itemElements) {
+    const width = element.getBoundingClientRect().width
+    if (width > 0) {
+      nextWidths[key] = width
+    }
+  }
+  widths.value = nextWidths
+}
+
+watch(visibleCount, (count) => {
+  if (count === props.items.length) {
+    popupVisible.value = false
+  }
+})
+
+useResizeObserver(observedElements, measure)
+</script>
+
+<template>
+  <div ref="root" class="overflow-row">
+    <teleport
+      v-for="(item, index) in items"
+      :key="item.key"
+      :to="overflowHosts.get(item.key) ?? root ?? 'body'"
+      :disabled="index < visibleCount || !overflowHosts.has(item.key)"
+    >
+      <div
+        :ref="(element) => setItemElement(item.key, element)"
+        class="overflow-row__item"
+        :class="{
+          'overflow-row__item--measuring':
+            index >= visibleCount && !overflowHosts.has(item.key),
+        }"
+        :inert="index >= visibleCount && !overflowHosts.has(item.key)"
+        :aria-hidden="
+          index >= visibleCount && !overflowHosts.has(item.key)
+            ? true
+            : undefined
+        "
+      >
+        <slot :item="item" />
+      </div>
+    </teleport>
+    <div
+      ref="trigger"
+      class="overflow-row__trigger"
+      :class="{
+        'overflow-row__trigger--measuring': visibleCount === items.length,
+      }"
+      :inert="visibleCount === items.length"
+      :aria-hidden="visibleCount === items.length ? true : undefined"
+    >
+      <t-popup
+        v-bind="popupProps"
+        :visible="popupVisible"
+        :destroy-on-close="false"
+        trigger="click"
+        placement="bottom-left"
+      >
+        <t-button variant="outline" :aria-label="moreLabel">
+          {{ moreLabel }}
+        </t-button>
+        <template #content>
+          <div class="overflow-row__popup">
+            <div
+              v-for="item in items"
+              :key="item.key"
+              :ref="(element) => setOverflowHost(item.key, element)"
+              class="overflow-row__host"
+            ></div>
+          </div>
+        </template>
+      </t-popup>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.overflow-row {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+}
+.overflow-row__item,
+.overflow-row__trigger {
+  flex-shrink: 0;
+  width: max-content;
+}
+.overflow-row__item--measuring,
+.overflow-row__trigger--measuring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.overflow-row__popup {
+  display: flex;
+  max-width: calc(100vw - 48px);
+  max-height: min(480px, 70vh);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  overflow: auto;
+  padding: 8px;
+}
+.overflow-row__host:empty {
+  display: none;
+}
+</style>

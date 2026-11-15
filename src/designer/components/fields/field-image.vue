@@ -9,6 +9,8 @@ import Icon from '@/designer/components/ui/icon.vue'
 import { readFile } from '@/designer/services/file-reader'
 import { trans } from '@/locales/runtime'
 
+defineProps<{ compact?: boolean }>()
+
 const emit = defineEmits<{
   blur: [value: unknown]
   commit: []
@@ -77,7 +79,10 @@ function clear(): void {
 
 <template>
   <div class="flex flex-col gap-2">
-    <div class="field-image__source">
+    <div
+      class="field-image__source"
+      :class="{ 'field-image__source--compact': compact }"
+    >
       <t-input
         v-model="model"
         class="min-w-0 flex-1"
@@ -87,7 +92,7 @@ function clear(): void {
       <button-group class="shrink-0" :actions="uploadActions" :gap="1" />
     </div>
     <div
-      v-if="model"
+      v-if="model && !compact"
       class="flex h-20 items-center justify-center rounded-sm border border-edge bg-panel-3 p-1"
     >
       <img :src="model" class="h-full w-full object-contain" />
@@ -113,5 +118,9 @@ function clear(): void {
 .field-image__source > .t-input__wrap {
   flex: 1 1 140px;
   min-width: 0;
+}
+
+.field-image__source--compact {
+  flex-wrap: nowrap;
 }
 </style>

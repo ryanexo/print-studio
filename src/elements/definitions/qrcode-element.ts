@@ -255,6 +255,7 @@ export const qrcodeElement = defineElement({
       : ''
     return `<div style="position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center"><img src="${qrCanvasToDataUrl(canvas)}" style="width:100%;height:100%;object-fit:contain;display:block" />${logo}${border}</div>`
   },
+  toolOptions: ['level', 'margin', 'color', 'background'],
   async toPdf(ctx) {
     const props = ctx.props as unknown as QrCodeProps
     const sizePx = Math.min(ctx.node.width, ctx.node.height) * (96 / 25.4)

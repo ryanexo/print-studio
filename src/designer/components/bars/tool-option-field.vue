@@ -1,0 +1,162 @@
+<script setup lang="ts">
+import { isEqual } from 'es-toolkit'
+import { computed, onBeforeUnmount } from 'vue'
+
+import type { SFormValues } from '@/components/s-form'
+import type { ElementNode, InspectorField } from '@/core/types'
+
+import { readInspectorValue, writePropsPatch } from '@/core/inspector'
+import { useEditorContext } from '@/designer/context/editor-context'
+
+import DesignerForm from '../forms/designer-form.vue'
+import { createInspectorSchema } from '../forms/inspector-schema'
+
+const props = defineProps<{
+  defaults: boolean
+  field: InspectorField
+  node: ElementNode
+  nodes: ElementNode[]
+}>()
+const ctx = useEditorContext()
+const store = ctx.store()
+const formProps = { labelWidth: 0 }
+let hasPendingChanges = false
+const disabled = computed(() => {
+  return [props.node, ...props.nodes].some((node) => {
+    return node.locked || props.field.disabledIf?.(node.props)
+  })
+})
+const mixed = computed(() => {
+  return props.nodes.some((node) => {
+    return !isEqual(
+      readInspectorValue(node, props.field),
+      readInspectorValue(props.node, props.field),
+    )
+  })
+})
+const values = computed<SFormValues>({
+  get() {
+    return {
+      value: mixed.value
+        ? undefined
+        : readInspectorValue(props.node, props.field),
+    }
+  },
+  set(value) {
+    if (
+      disabled.value ||
+      value.value === undefined ||
+      value.value === null ||
+      (props.field.type === 'number' && value.value === '')
+    ) {
+      return
+    }
+    if (props.defaults) {
+      store.element.updateToolProps(
+        props.node.type,
+        props.field.value?.set(props.node, value.value).props ??
+          writePropsPatch(props.node.props, props.field.key, value.value),
+      )
+      return
+    }
+    hasPendingChanges = true
+    for (const node of props.nodes) {
+      if (node.locked || props.field.disabledIf?.(node.props)) {
+        continue
+      }
+      if (props.field.value) {
+        store.element.update(
+          node.id,
+          props.field.value.set(node, value.value),
+          { transient: true },
+        )
+      } else {
+        store.element.updateProps(
+          node.id,
+          writePropsPatch(node.props, props.field.key, value.value),
+          { transient: true },
+        )
+      }
+    }
+  },
+})
+const schema = computed(() => {
+  const field =
+    props.field.type === 'image'
+      ? {
+          ...props.field,
+          controlProps: { ...props.field.controlProps, compact: true },
+        }
+      : props.field
+  return createInspectorSchema(field, commit, props.node, ctx.elements, {
+    mixed: mixed.value,
+    nodes: props.nodes,
+  }).map((item) => {
+    return Object.assign({}, item, {
+      props: {
+        ...item.props,
+        'aria-label': props.field.label,
+        disabled:
+          disabled.value ||
+          (item.props && 'disabled' in item.props
+            ? item.props.disabled
+            : false),
+      },
+    })
+  })
+})
+
+function commit(): void {
+  if (hasPendingChanges) {
+    store.history.commit()
+    hasPendingChanges = false
+  }
+}
+
+onBeforeUnmount(commit)
+</script>
+
+<template>
+  <div
+    class="tool-option-field"
+    :class="{
+      'tool-option-field--image': field.type === 'image',
+      'tool-option-field--disabled': disabled,
+    }"
+    :data-tool-option="field.key"
+    :inert="disabled"
+  >
+    <span class="tool-option-field__label">{{ field.label }}</span>
+    <designer-form
+      v-model="values"
+      class="tool-option-field__control"
+      :schema="schema"
+      :form-props="formProps"
+    />
+  </div>
+</template>
+
+<style scoped>
+.tool-option-field {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+.tool-option-field__label {
+  font-size: 11px;
+  color: var(--color-ink-dim);
+}
+.tool-option-field__control {
+  width: 112px;
+}
+.tool-option-field__control :deep(.t-form__item) {
+  margin-bottom: 0;
+}
+.tool-option-field--image .tool-option-field__control {
+  width: 320px;
+}
+.tool-option-field--disabled {
+  opacity: 0.5;
+}
+</style>

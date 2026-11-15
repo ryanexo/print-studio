@@ -55,6 +55,7 @@ export const rectElement = defineElement({
     const props = ctx.props as unknown as RectProps
     return `<div style="${styleToString(rectStyle(props, 1, 'mm'))}"></div>`
   },
+  toolOptions: ['fill', 'stroke', 'strokeWidth', 'radius'],
   toPdf(ctx) {
     const props = ctx.props as unknown as RectProps
     ctx.draw.rect(ctx.node.x, ctx.node.y, ctx.node.width, ctx.node.height, {

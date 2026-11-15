@@ -229,6 +229,8 @@ export interface ElementDefinition {
   toHtml: (ctx: HtmlElementContext) => string
   /** 与该元素对应的创建工具及选中状态的提示。 */
   toolHints?: { create?: string; edit?: string }
+  /** 工具选项栏快捷字段，按 key 顺序复用 inspectorSections 中的字段。 */
+  toolOptions?: readonly string[]
   /** 在 jsPDF 上绘制该元素（仅在无旋转时调用，旋转由解析器统一光栅化处理） */
   toPdf: (ctx: PdfElementContext) => Promise<void> | void
   transformFields?: InspectorField[]

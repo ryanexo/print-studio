@@ -352,6 +352,11 @@
     "checkedIndicator": "✓"
   },
   "optionsBar": {
+    "selectionContext": "{name} · 编辑选区（{count}）",
+    "creationContext": "{name} · 创建默认值",
+    "morePropertiesLabel": "更多属性",
+    "assistLabel": "吸附与辅助",
+    "zoomLabel": "缩放",
     "alignLabel": "对齐",
     "moreAlignLabel": "更多对齐选项",
     "distributeLabel": "分布",

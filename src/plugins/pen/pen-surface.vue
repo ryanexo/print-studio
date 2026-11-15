@@ -9,7 +9,12 @@ import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import type { PenAnchor } from './geometry'
 
 import { PEN_ELEMENT_TYPE, PEN_TOOL_ID } from './element'
-import { createAnchor, createPenPatch, penPathData } from './geometry'
+import {
+  createAnchor,
+  createPenPatch,
+  penPathData,
+  penStrokeWidth,
+} from './geometry'
 import { penTrans } from './locale'
 
 const props = defineProps<{
@@ -25,6 +30,9 @@ const pointerId = ref<number>()
 const closeCandidate = ref(false)
 const pxPerMm = computed(() => props.context.canvas.pxPerMm)
 const panning = computed(() => props.context.canvas.panning)
+const toolProps = computed(() => {
+  return props.context.canvas.getToolProps(PEN_ELEMENT_TYPE)
+})
 const path = computed(() => {
   const preview = [...anchors.value]
   if (cursor.value && dragging.value === undefined && !closeCandidate.value) {
@@ -93,7 +101,7 @@ function finish(closed = false): void {
   }
   props.context.canvas.add(
     PEN_ELEMENT_TYPE,
-    createPenPatch(anchors.value, closed),
+    createPenPatch(anchors.value, closed, toolProps.value),
     props.pageId,
   )
   cancel()
@@ -254,8 +262,8 @@ onBeforeUnmount(() => {
       <path
         :d="path"
         fill="none"
-        stroke="#287dff"
-        :stroke-width="1.5 / pxPerMm"
+        :stroke="String(toolProps.stroke ?? '#333333')"
+        :stroke-width="penStrokeWidth(toolProps)"
       />
       <g v-for="(anchor, index) in anchors" :key="index">
         <line

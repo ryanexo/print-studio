@@ -387,6 +387,14 @@ export const textElement = defineElement({
     const text = props.text ?? ''
     return `<div style="${style}">${escapeHtml(text)}</div>`
   },
+  toolOptions: [
+    'fontFamily',
+    'fontSize',
+    'fontWeight',
+    'fontStyle',
+    'color',
+    'textAlign',
+  ],
   toPdf(ctx) {
     const props = ctx.props as unknown as TextProps
     // 背景色与 HTML 端（buildTextStyle）同语义：无色跳过，有色先铺底再画文字
