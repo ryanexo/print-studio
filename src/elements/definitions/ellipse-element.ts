@@ -37,6 +37,7 @@ export const ellipseElement = defineElement({
     const style = { ...rectStyle(props, 1, 'mm'), borderRadius: '50%' }
     return `<div style="${styleToString(style)}"></div>`
   },
+  toolOptions: ['fill', 'stroke', 'strokeWidth', 'dash'],
   toPdf(ctx) {
     const props = ctx.props as unknown as ShapeProps
     ctx.draw.ellipse(ctx.node.x, ctx.node.y, ctx.node.width, ctx.node.height, {

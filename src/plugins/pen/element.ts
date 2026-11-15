@@ -86,6 +86,7 @@ export function createPenElement(): ElementDefinition {
         return penTrans('editHelp')
       },
     },
+    toolOptions: ['stroke', 'strokeWidth'],
     toPdf({ draw, node, pdf, props }) {
       const path = readPenPath(props)
       const first = path.anchors[0]

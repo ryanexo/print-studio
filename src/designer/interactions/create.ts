@@ -15,7 +15,6 @@ import type { PageNode } from '@/core/types'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { globalToLocal } from '@/core/coordinate-space'
-import { createElement } from '@/core/document-model'
 import {
   alignPointToAxis,
   constrainPointToAngle,
@@ -114,7 +113,7 @@ export function beginCreateDrag(
   if (pointCapability) {
     const applyPointDraft = (points: Point[]) => {
       if (!store.element.draftElement) {
-        store.element.setDraft(createElement(type, {}, elements), page.id)
+        store.element.setDraft(store.element.createToolElement(type), page.id)
       }
       const draft = store.element.draftElement
       if (draft) {
@@ -178,7 +177,7 @@ export function beginCreateDrag(
   // ---- 定界框元素：矩形拖拽创建 ----
   const applyDraft = (x: number, y: number, width: number, height: number) => {
     if (!store.element.draftElement) {
-      const draft = createElement(type, {}, elements)
+      const draft = store.element.createToolElement(type)
       Object.assign(draft, {
         height: round(Math.max(height, 1)),
         width: round(Math.max(width, 1)),
@@ -206,7 +205,7 @@ export function beginCreateDrag(
         }
 
         // 单击：默认尺寸，点击点为元素中心
-        const draft = createElement(type, {}, elements)
+        const draft = store.element.createToolElement(type)
         draft.x = round(
           clamp(
             startX - draft.width / 2,

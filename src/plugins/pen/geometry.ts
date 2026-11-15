@@ -127,6 +127,7 @@ function cubicExtrema(
 export function createPenPatch(
   anchors: PenAnchor[],
   closed: boolean,
+  appearance: Record<string, unknown> = {},
 ): Pick<ElementNode, 'height' | 'props' | 'rotation' | 'width' | 'x' | 'y'> {
   const points = anchors.map((anchor) => anchor.point)
   const count = closed ? anchors.length : anchors.length - 1
@@ -163,9 +164,9 @@ export function createPenPatch(
         }
       }),
       closed,
-      fill: 'none',
-      stroke: '#333333',
-      strokeWidth: 0.4,
+      fill: appearance.fill ?? 'none',
+      stroke: appearance.stroke ?? '#333333',
+      strokeWidth: appearance.strokeWidth ?? 0.4,
       viewHeight: height,
       viewWidth: width,
     },

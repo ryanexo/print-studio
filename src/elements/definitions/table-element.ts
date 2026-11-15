@@ -1422,6 +1422,13 @@ export const tableElement = defineElement({
       onWarning: ctx.onWarning,
     })
   },
+  toolOptions: [
+    'fontSize',
+    'color',
+    'headerVisible',
+    'headerBackground',
+    'stripe',
+  ],
   toPdf(ctx) {
     renderTablePdf(ctx, asTableProps(ctx.props))
   },

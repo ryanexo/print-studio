@@ -131,6 +131,7 @@ export const lineElement = defineElement({
     )
     return `<div style="${geometry}"><div style="${border}"></div></div>`
   },
+  toolOptions: ['color', 'strokeWidth', 'dash'],
   toPdf(ctx) {
     const props = ctx.props as unknown as LineProps
     const [first, second] = lineEndpoints(ctx.node)

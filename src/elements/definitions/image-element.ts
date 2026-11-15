@@ -80,6 +80,7 @@ export const imageElement = defineElement({
       .replaceAll('<', '&lt;')
     return `<img src="${escaped}" style="width:100%;height:100%;display:block;object-fit:${fit}" />`
   },
+  toolOptions: ['src', 'fit'],
   async toPdf(ctx) {
     const src = typeof ctx.props.src === 'string' ? ctx.props.src : ''
     const fit = typeof ctx.props.fit === 'string' ? ctx.props.fit : 'contain'

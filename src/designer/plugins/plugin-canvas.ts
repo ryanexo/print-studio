@@ -93,6 +93,10 @@ export function createPluginCanvas(
         },
       }
     },
+    getToolProps(type: string): Record<string, unknown> {
+      assert('canvas')
+      return host.store().element.getToolProps(type)
+    },
     get pages(): PageNode[] {
       assert('canvas')
       return cloneDeep(host.store().scope.pages)

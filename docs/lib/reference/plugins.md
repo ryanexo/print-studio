@@ -64,6 +64,10 @@ const plugin = definePlugin({
 
 `ElementDefinition` 完整能力：`createProps / normalizeProps / inspectorSections / toHtml / toPdf / measureSize / paginate / recoverPagination / overflow / pointBased / inlineEditable / fileDrop / resolveBindings / getMinSize / getResources / worker` 等。核心字段说明见 [table 元素页](./element-table) 的能力清单。
 
+元素定义可选的 `toolOptions` 按字段 key 顺序声明工具选项栏中的快捷设置，复用 `inspectorSections` 的控件、约束、显隐和读写逻辑，例如 `toolOptions: ['fontSize', 'color']`。该顺序同时决定空间不足时的展示优先级，末尾字段收入「更多属性」，仍使用同一字段控件。未声明时自动取前三个数值、颜色、选择或布尔字段；声明空数组可隐藏快捷设置。多选仅展示 `batchEditable` 字段。
+
+自定义绘制覆盖层可通过 `ctx.canvas.getToolProps(type)`（需要 `canvas` 权限）读取元素默认属性与当前会话工具设置合并并经 `normalizeProps` 归一化后的独立副本，用于绘制预览和创建；几何及内容属性仍由绘制流程提供。内置钢笔工具通过此能力同步描边颜色和线宽。
+
 元素定义可选的 `toolHints.create` 和 `toolHints.edit` 分别提供创建工具和单选编辑时的工具提示；未提供时使用通用提示。动态文案可通过 getter 返回，以响应语言切换。
 
 插件需要临时占用工具提示栏时，可通过 `ctx.extensions.contribute` 向 `designer.tool.hint` 注册函数（`apiVersion: '1.0'`，需要 `panels` 权限）。函数返回字符串时覆盖默认提示，返回 `undefined` 时让出；多个贡献按 `order` 从小到大取首个有效结果，插件卸载后自动移除。
