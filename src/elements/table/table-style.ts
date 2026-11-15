@@ -145,6 +145,8 @@ export interface TablePagination {
 
 export interface TableProps {
   background: string
+  /** 本次输出留空的单元格，key 为 kind:源行号:列号；不修改原始值。 */
+  blankCells?: string[]
   borders: TableBorders
   /**
    * 设计态定界框高度（mm），由绑定解析阶段写入。输出态 measureSize 会把节点高度

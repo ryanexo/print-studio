@@ -12,7 +12,11 @@ import {
   resolveDocumentPageLayout,
   resolveTemplateInheritance,
 } from './document-model'
-import { paginateElement, resolveElementRegistry } from './element-registry'
+import {
+  paginateElement,
+  resolveElementRegistry,
+  SKIP_ELEMENT,
+} from './element-registry'
 import { DesignerException } from './errors'
 import {
   resolvePageExtensionNode,
@@ -129,6 +133,9 @@ function expandContinuation(
     props: node.props,
     warnings,
   })
+  if (chunks === SKIP_ELEMENT) {
+    return []
+  }
   const content = layout.elements.filter((item) => item.id !== target.id)
   return (
     chunks ?? [{ height: node.height, props: node.props, y: node.y }]

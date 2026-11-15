@@ -5,7 +5,9 @@
  */
 
 import { formatValue } from '@/core/data-context'
-import { PX_PER_MM, round } from '@/core/units'
+import { DesignerException } from '@/core/errors'
+import { renderUnit } from '@/core/render/render-unit'
+import { ptToMm, PX_PER_MM, round } from '@/core/units'
 import { trans } from '@/locales/runtime'
 
 import type {
@@ -16,6 +18,7 @@ import type {
   TableProps,
 } from './table-style'
 
+import { resolveTableCellStyle } from './table-cell-style'
 import { renderTableLayoutHtml } from './table-html'
 import { resolveTableMerges, sliceTableMerges } from './table-merges'
 import {
@@ -24,6 +27,7 @@ import {
   resolveSummaryHeightMm,
   resolveTableBorderHeightMm,
 } from './table-style'
+import { reportTableCellFailure, tableCellKey } from './table-warning'
 
 /* ------------------------------------------------------------------ */
 /* 列宽                                                                */
@@ -216,6 +220,7 @@ export interface TableEdgeSet {
 export type TableRowKind = 'body' | 'header' | 'summary'
 
 export interface TableLayoutCell {
+  blank?: boolean
   col: number
   colSpan: number
   column: TableColumn
@@ -247,6 +252,8 @@ export interface TableLayout {
 export interface TableLayoutOptions {
   elementHeightMm: number
   elementWidthMm: number
+  maxCellHeightMm?: number
+  onWarning?: (message: string) => void
   /** 覆盖数据行（分页块）；缺省用 props.rows */
   rows?: string[][]
   showHeader?: boolean
@@ -376,14 +383,6 @@ export function buildTableLayout(
       if (isCovered) {
         continue
       }
-      let text: string
-      if (kind === 'header') {
-        text = headerRows[row]?.[col] ?? ''
-      } else if (kind === 'summary') {
-        text = summaryValues[col] ?? ''
-      } else {
-        text = resolveCellText(rows[bodyIndex]?.[col], column, props)
-      }
       let override: TableCellOverride | undefined
       if (kind === 'summary') {
         override = {
@@ -397,7 +396,7 @@ export function buildTableLayout(
       } else if (kind === 'body') {
         override = props.cellOverrides?.[mergeKey(sourceIndexes[row], col)]
       }
-      cells.push({
+      const cell: TableLayoutCell = {
         col,
         colSpan,
         column,
@@ -416,8 +415,28 @@ export function buildTableLayout(
         row,
         rowSpan,
         sourceRowIndex: sourceIndexes[row],
-        text,
-      })
+        text: '',
+      }
+      cell.blank = props.blankCells?.includes(tableCellKey(cell))
+      if (!cell.blank) {
+        cell.text = renderUnit(
+          () => {
+            if (kind === 'header') {
+              return String(headerRows[row]?.[col] ?? '')
+            }
+            if (kind === 'summary') {
+              return String(summaryValues[col] ?? '')
+            }
+            return resolveCellText(rows[bodyIndex]?.[col], column, props)
+          },
+          (error) => reportTableCellFailure(cell, error, options.onWarning),
+          () => {
+            cell.blank = true
+            return ''
+          },
+        )
+      }
+      cells.push(cell)
     }
     return {
       cells,
@@ -439,7 +458,12 @@ export function buildTableLayout(
     rows: gridRows,
     widthMm: round(widthMm, 3),
   }
+  resetBlankRowHeights(props, layout)
   measureTableLayout(props, options, layout)
+
+  if (options.maxCellHeightMm !== undefined) {
+    recoverOversizedCells(props, options, layout)
+  }
 
   const fill = props.heightFill
   if (props.heightMode === 'auto' && fill) {
@@ -455,6 +479,111 @@ export function buildTableLayout(
   }
 
   return layout
+}
+
+function resetBlankRowHeights(props: TableProps, layout: TableLayout): void {
+  for (const row of layout.rows) {
+    if (row.cells.some((cell) => cell.blank)) {
+      row.heightMm = Math.max(
+        0.5,
+        ...row.cells.map((cell) => {
+          if (cell.blank) {
+            return 0.5
+          }
+          const style = resolveTableCellStyle(props, cell)
+          return ptToMm(style.fontSizePt) * 1.25 + style.paddingMm * 2
+        }),
+      )
+    }
+  }
+  layout.heightMm = round(
+    layout.rows.reduce((sum, row) => sum + row.heightMm, 0) +
+      resolveTableBorderHeightMm(props),
+    3,
+  )
+}
+
+/** 只在最小分页块仍超高时执行；每个单元格至多恢复一次。 */
+function recoverOversizedCells(
+  props: TableProps,
+  options: TableLayoutOptions,
+  layout: TableLayout,
+): void {
+  const limit = options.maxCellHeightMm as number
+  for (const kind of ['body', 'header', 'summary'] as const) {
+    const reserved = layout.rows
+      .filter((row) => row.kind !== kind)
+      .reduce((sum, row) => {
+        let minimum = resolveRowHeightMm(props)
+        if (row.kind === 'header') {
+          minimum =
+            resolveHeaderHeightMm(props) /
+            Math.max(1, props.headerRows?.length ?? 1)
+        } else if (row.kind === 'summary') {
+          minimum = resolveSummaryHeightMm(props)
+        }
+        return sum + Math.min(row.heightMm, minimum)
+      }, 0)
+    const available = Math.max(
+      0,
+      limit - reserved - resolveTableBorderHeightMm(props),
+    )
+    let changed = false
+    for (const row of layout.rows.filter((entry) => entry.kind === kind)) {
+      for (const cell of row.cells) {
+        if (cell.blank || !cell.text) {
+          continue
+        }
+        const height = measureCellHeight(props, options, layout, cell)
+        if (!Number.isFinite(height) || height > available + 0.001) {
+          reportTableCellFailure(
+            cell,
+            new Error(trans('elements.tableElement.cellTooTall')),
+            options.onWarning,
+          )
+          cell.blank = true
+          cell.text = ''
+          changed = true
+        }
+      }
+    }
+    if (changed) {
+      resetBlankRowHeights(props, layout)
+      measureTableLayout(props, options, layout)
+    }
+  }
+}
+
+function measureCellHeight(
+  props: TableProps,
+  options: TableLayoutOptions,
+  layout: TableLayout,
+  cell: TableLayoutCell,
+): number {
+  const style = resolveTableCellStyle(props, cell)
+  if (typeof document === 'undefined' || !document.body) {
+    return ptToMm(style.fontSizePt) * 1.25 + style.paddingMm * 2
+  }
+  const widths = layout.colWidthsMm.slice(cell.col, cell.col + cell.colSpan)
+  const isolated: TableLayout = {
+    colWidthsMm: widths,
+    heightMm: ptToMm(style.fontSizePt) * 1.25 + style.paddingMm * 2,
+    rows: [
+      {
+        cells: [{ ...cell, col: 0, row: 0, rowSpan: 1 }],
+        heightMm: 0.5,
+        kind: cell.kind,
+        sourceRowIndex: cell.sourceRowIndex,
+      },
+    ],
+    widthMm: widths.reduce((sum, width) => sum + width, 0),
+  }
+  measureTableLayout(
+    props,
+    { ...options, elementWidthMm: isolated.widthMm },
+    isolated,
+  )
+  return isolated.heightMm
 }
 
 /** 用与输出相同的表格结构测量换行、样式继承和合并后的实际行高。 */
@@ -569,6 +698,7 @@ function resolveCellEdges(
 /* ------------------------------------------------------------------ */
 
 export interface TableChunk {
+  blankCells?: string[]
   heightMm: number
   rows: string[][]
   showHeader: boolean
@@ -595,6 +725,7 @@ export function splitTableChunks(
   continuationHeightMm = availableHeightMm,
   getAvailableHeight?: (chunkIndex: number) => number,
   elementWidthMm = 120,
+  onWarning?: (message: string) => void,
 ): null | TableChunk[] {
   if (props.heightMode !== 'auto' || props.pagination?.crossPage === false) {
     return null
@@ -606,6 +737,7 @@ export function splitTableChunks(
   const measured = buildTableLayout(props, {
     elementHeightMm: 0,
     elementWidthMm,
+    onWarning,
   })
   const bodyHeights = measured.rows
     .filter((row) => row.kind === 'body')
@@ -635,6 +767,7 @@ export function splitTableChunks(
     isLast: boolean,
     startRow: number,
     capacity: number,
+    recover = false,
   ): TableChunk {
     // 空白补行对两种容量模式一致生效：固定行数补齐到 rowsPerPage；
     // 自动行数补齐到本页高度容量（fillEmptyRows 的容量扩展只在配置行数路径生效过）
@@ -674,18 +807,38 @@ export function splitTableChunks(
     const layout = buildTableLayout(chunkProps, {
       elementHeightMm: 0,
       elementWidthMm,
+      maxCellHeightMm: recover
+        ? resolveRecoveryHeight(
+            chunks.length,
+            availableHeightMm,
+            continuationHeightMm,
+            getAvailableHeight,
+          )
+        : undefined,
+      onWarning,
     })
+    chunkProps.blankCells = [
+      ...new Set([
+        ...(props.blankCells ?? []),
+        ...layout.rows.flatMap((row) =>
+          row.cells.filter((cell) => cell.blank).map(tableCellKey),
+        ),
+      ]),
+    ]
     return {
+      blankCells: chunkProps.blankCells,
       heightMm: Math.max(
         layout.heightMm,
-        round(
-          chunkHeaderHeightMm +
-            bodyHeight(startRow, slice.length) +
-            Math.max(0, padded.length - slice.length) * rowHeightMm +
-            (showSummary ? summaryHeightMm : 0) +
-            borderHeightMm,
-          3,
-        ),
+        recover
+          ? layout.heightMm
+          : round(
+              chunkHeaderHeightMm +
+                bodyHeight(startRow, slice.length) +
+                Math.max(0, padded.length - slice.length) * rowHeightMm +
+                (showSummary ? summaryHeightMm : 0) +
+                borderHeightMm,
+              3,
+            ),
       ),
       rows: padded,
       showHeader,
@@ -742,7 +895,7 @@ export function splitTableChunks(
         continue
       }
     }
-    // 页面高度不足时至少保证每页一行，允许溢出而不阻断渲染
+    // 至少构造一行候选；无法容纳时恢复单元格，恢复失败交给通用元素隔离。
     const fitCapacity = Math.max(1, heightCapacity)
     let capacity = Math.max(
       0,
@@ -784,15 +937,62 @@ export function splitTableChunks(
         capacity,
       )
     }
+    if (!Number.isFinite(chunk.heightMm) || chunk.heightMm > height + 0.001) {
+      chunk = buildChunk(
+        rows.slice(start, end),
+        firstDataChunk,
+        isLast,
+        start,
+        capacity,
+        true,
+      )
+      if (!Number.isFinite(chunk.heightMm) || chunk.heightMm > height + 0.001) {
+        throw new DesignerException(
+          trans('elements.tableElement.paginationFailed'),
+          { code: 'render.pagination-failed' },
+        )
+      }
+    }
     chunks.push(chunk)
     start = end
     if (start >= rows.length && !isLast) {
-      const summaryChunk = buildChunk([], false, true, start, 0)
+      const summaryChunk = buildChunk([], false, true, start, 0, true)
+      const summaryHeight =
+        getAvailableHeight?.(chunks.length) ?? continuationHeightMm
+      if (
+        !Number.isFinite(summaryChunk.heightMm) ||
+        summaryChunk.heightMm > summaryHeight + 0.001
+      ) {
+        throw new DesignerException(
+          trans('elements.tableElement.paginationFailed'),
+          { code: 'render.pagination-failed' },
+        )
+      }
       chunks.push(summaryChunk)
     }
   } while (start < rows.length)
-  if (chunks.length === 1 && chunks[0].rows.length === rows.length) {
+  if (
+    chunks.length === 1 &&
+    chunks[0].rows.length === rows.length &&
+    !chunks[0].blankCells?.length
+  ) {
     return null
   }
   return chunks
+}
+
+function resolveRecoveryHeight(
+  chunkIndex: number,
+  availableHeightMm: number,
+  continuationHeightMm: number,
+  getAvailableHeight?: (chunkIndex: number) => number,
+): number {
+  const customHeight = getAvailableHeight?.(chunkIndex)
+  if (customHeight !== undefined) {
+    return customHeight
+  }
+  if (chunkIndex === 0) {
+    return availableHeightMm
+  }
+  return continuationHeightMm
 }

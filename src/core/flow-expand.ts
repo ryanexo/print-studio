@@ -13,7 +13,11 @@ import type {
 
 import { resolveElementNode } from './data-context'
 import { cloneElement } from './document-model'
-import { paginateElement, resolveElementRegistry } from './element-registry'
+import {
+  paginateElement,
+  resolveElementRegistry,
+  SKIP_ELEMENT,
+} from './element-registry'
 import { layoutTargetKey } from './follow-block'
 import { getLayoutBounds } from './follow-layout'
 import { translateNodePatch } from './geometry'
@@ -198,6 +202,10 @@ function placeFollowBlock(
       props: copy.props,
       warnings,
     })
+    if (chunks === SKIP_ELEMENT) {
+      copy.visible = false
+      return copy
+    }
     // 成员无法在单页内完整容纳时保持原样溢出，不再分块
     if (chunks?.length === 1) {
       Object.assign(copy, {
@@ -229,6 +237,9 @@ function* placeFlowElement(
     props: node.props,
     warnings,
   })
+  if (chunks === SKIP_ELEMENT) {
+    return
+  }
   if (!chunks?.length) {
     yield placeWholeElement(node, draftIndex, getPage)
     return

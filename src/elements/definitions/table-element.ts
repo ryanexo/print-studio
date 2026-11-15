@@ -1272,7 +1272,7 @@ export const tableElement = defineElement({
     },
   },
   /** 打印跨页：按可用页高切块，块 0 留原页、其余块由文档展开生成延续页 */
-  paginate({ getPage, node, page, props }) {
+  paginate({ getPage, node, page, props, warnings }) {
     const tableProps = asTableProps(props)
     const getChunkY = (chunkIndex: number): number => {
       if (chunkIndex === 0 || tableProps.pagination.positionMode !== 'flow') {
@@ -1294,6 +1294,7 @@ export const tableElement = defineElement({
       getAvailableHeight(1),
       getAvailableHeight,
       node.width,
+      (message) => warnings.add(message),
     )
     if (!chunks || chunks.length === 0) {
       return null
@@ -1324,6 +1325,7 @@ export const tableElement = defineElement({
         height: chunk.heightMm,
         props: {
           ...tableProps,
+          blankCells: chunk.blankCells,
           headerVisible: chunk.showHeader,
           resolvedMerges: sliceTableMerges(
             merges,
@@ -1417,6 +1419,7 @@ export const tableElement = defineElement({
     return renderTableHtml(props, {
       elementHeightMm: ctx.node.height,
       elementWidthMm: ctx.node.width,
+      onWarning: ctx.onWarning,
     })
   },
   toPdf(ctx) {

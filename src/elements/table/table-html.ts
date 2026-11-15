@@ -7,6 +7,7 @@
  */
 
 import { styleToString } from '@/core/render/html'
+import { renderUnit } from '@/core/render/render-unit'
 import { ptToPx, PX_PER_MM } from '@/core/units'
 
 import type {
@@ -17,8 +18,13 @@ import type {
 } from './table-layout'
 import type { TableBorderStyle, TableProps } from './table-style'
 
-import { resolveTableCellStyle } from './table-cell-style'
+import {
+  resolveTableCellStyle,
+  TABLE_BLANK_CELL_FONT_SIZE_PT,
+  TABLE_BLANK_CELL_PADDING_MM,
+} from './table-cell-style'
 import { isVisibleColor, resolveTableBorderHeightMm } from './table-style'
+import { reportTableCellFailure } from './table-warning'
 
 function escapeHtml(value: unknown): string {
   return String(value ?? '')
@@ -119,12 +125,22 @@ export function renderTableLayoutHtml(
     }
     const cells = row.cells
       .map((cell) => {
-        const style = cellStyleCss(props, cell, pxPerMm)
         const span =
           (cell.colSpan > 1 ? ` colspan="${cell.colSpan}"` : '') +
           (cell.rowSpan > 1 ? ` rowspan="${cell.rowSpan}"` : '')
         const tag = row.kind === 'header' ? 'th' : 'td'
-        return `<${tag}${span} style="${styleToString(style)}">${escapeHtml(cell.text)}</${tag}>`
+        return renderUnit(
+          () => {
+            const style = cellStyleCss(props, cell, pxPerMm)
+            return `<${tag}${span} style="${styleToString(style)}">${escapeHtml(cell.text)}</${tag}>`
+          },
+          (error) => reportTableCellFailure(cell, error, options.onWarning),
+          () => {
+            cell.blank = true
+            cell.text = ''
+            return `<${tag}${span} style="padding:${TABLE_BLANK_CELL_PADDING_MM}mm;font-size:${TABLE_BLANK_CELL_FONT_SIZE_PT}pt"></${tag}>`
+          },
+        )
       })
       .join('')
     rowsHtml += `<tr style="height:${(row.heightMm * pxPerMm).toFixed(3)}px">${cells}</tr>`

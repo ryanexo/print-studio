@@ -1,5 +1,73 @@
 import { expect, test } from '@playwright/test'
 
+test('leaves an oversized cell blank while preserving adjacent values and source data', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const result = await page.evaluate(async () => {
+    const { registerBuiltinElements } = await import('/src/elements/index.ts')
+    const { createElement, createPage } =
+      await import('/src/core/document-model.ts')
+    const { expandDocument } = await import('/src/core/document-expand.ts')
+    const { HtmlParser } = await import('/src/parser/html/html-parser.ts')
+    const { buildTableLayout } =
+      await import('/src/elements/table/table-layout.ts')
+    registerBuiltinElements()
+    const sheet = createPage(100, 70)
+    const table = createElement('table', {
+      height: 55,
+      props: {
+        columns: [
+          { title: 'Name', width: 1 },
+          { title: 'Amount', width: 1 },
+        ],
+        rows: [
+          ['oversized '.repeat(2000), '123'],
+          ['healthy', '456'],
+        ],
+        summary: { columns: { 1: { type: 'sum' } }, enabled: true },
+      },
+      width: 80,
+      y: 5,
+    })
+    sheet.elements.push(
+      table,
+      createElement('text', { props: { text: 'other-element' } }),
+    )
+    const source = { name: 'Recovery', pages: [sheet], version: '1' }
+    const original = JSON.stringify(source)
+    const expanded = expandDocument(source, {})
+    const html = await new HtmlParser().parse(expanded.document)
+    return {
+      fits: expanded.document.pages.every((entry) =>
+        entry.elements
+          .filter((node) => node.type === 'table')
+          .every((node) => {
+            const layout = buildTableLayout(node.props, {
+              elementHeightMm: node.height,
+              elementWidthMm: node.width,
+            })
+            return node.y + layout.heightMm <= entry.height + 0.001
+          }),
+      ),
+      html,
+      pages: expanded.document.pages.length,
+      unchanged: JSON.stringify(source) === original,
+      warnings: expanded.warnings,
+    }
+  })
+  expect(result.unchanged).toBe(true)
+  expect(result.warnings.join()).toContain('body:0:0')
+  expect(result.html).not.toContain('oversized')
+  expect(result.html).toContain('123')
+  expect(result.html).toContain('456')
+  expect(result.html).toContain('579')
+  expect(result.html).toContain('healthy')
+  expect(result.html).toContain('other-element')
+  expect(result.fits).toBe(true)
+  expect(result.pages).toBeLessThanOrEqual(3)
+})
+
 for (const scope of ['all', 'remaining'] as const) {
   test(`preserves overflow home height and real row geometry for ${scope}`, async ({
     page,

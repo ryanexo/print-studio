@@ -13,6 +13,9 @@ export interface ResolvedTableCellStyle {
   wrap: boolean
 }
 
+export const TABLE_BLANK_CELL_FONT_SIZE_PT = 2
+export const TABLE_BLANK_CELL_PADDING_MM = 0
+
 export function resolveTableCellStyle(
   props: TableProps,
   cell: TableLayoutCell,
@@ -34,6 +37,20 @@ export function resolveTableCellStyle(
     background = column.background ?? background
   }
 
+  let fontSizePt = isHeader
+    ? (props.headerFontSize ?? props.fontSize)
+    : (column.fontSize ?? props.fontSize)
+  let paddingMm = isHeader
+    ? (props.headerPaddingMm ?? props.padding)
+    : props.padding
+  fontSizePt = override?.fontSize ?? fontSizePt
+  paddingMm = override?.paddingMm ?? paddingMm
+  if (cell.blank) {
+    // 留空单元格收缩为最小占位，避免撑高行
+    fontSizePt = TABLE_BLANK_CELL_FONT_SIZE_PT
+    paddingMm = TABLE_BLANK_CELL_PADDING_MM
+  }
+
   return {
     align:
       override?.align ??
@@ -52,14 +69,8 @@ export function resolveTableCellStyle(
       (isHeader
         ? (props.headerFontFamily ?? props.fontFamily)
         : props.fontFamily),
-    fontSizePt:
-      override?.fontSize ??
-      (isHeader
-        ? (props.headerFontSize ?? props.fontSize)
-        : (column.fontSize ?? props.fontSize)),
-    paddingMm:
-      override?.paddingMm ??
-      (isHeader ? (props.headerPaddingMm ?? props.padding) : props.padding),
+    fontSizePt,
+    paddingMm,
     vAlign:
       override?.vAlign ??
       (isHeader
