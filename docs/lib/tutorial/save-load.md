@@ -51,17 +51,17 @@ studio.document.load(documentObject) // documentObject：已解析为对象的 P
 
 ## 手动反序列化（检查剔除类型）
 
-`deserializeDocument`（`@printstack/print-studio/core`）返回结果与剔除列表。纯输出入口 `createPrinter`（`@printstack/print-studio/printer`）创建的实例注册表适合作为第二个参数；`createPrinter` 不自动注册内置元素，需显式传入 `builtinElements`（同入口导出）：
+`deserializeDocument`（`@printstack/print-studio/core`）返回结果与剔除列表。纯输出入口 `createPrinter`（`@printstack/print-studio/printer`）创建的实例注册表适合作为第二个参数；`createPrinter` 省略 `elements` 时自动注册全部内置元素：
 
 ```ts
 import { deserializeDocument } from '@printstack/print-studio/core'
-import { builtinElements, createPrinter } from '@printstack/print-studio/printer'
+import { createPrinter } from '@printstack/print-studio/printer'
 
 export async function renderStoredTemplate(
   rawJson: string, // 此前经 studio.export.json() 导出的模板 JSON
   input: Record<string, unknown>, // 本次打印数据（见第 6 课）
 ) {
-  const renderer = createPrinter({ builtinElements }) // 纯输出实例，成员见 createPrinter() 参考
+  const renderer = createPrinter() // 纯输出实例，成员见 createPrinter() 参考
   try {
     const { document: template, skippedTypes } = deserializeDocument(
       rawJson,
