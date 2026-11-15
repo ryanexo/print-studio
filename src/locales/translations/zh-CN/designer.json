@@ -373,6 +373,13 @@
     "undoTitle": "撤销（Ctrl+Z）",
     "redoTitle": "重做（Ctrl+Shift+Z）"
   },
+  "statusHints": {
+    "selection": "拖动元素移动，拖动手柄调整尺寸，拖动旋转手柄旋转。",
+    "pointSelection": "拖动元素移动，拖动端点调整形状。",
+    "inlineEdit": "双击元素编辑内容。",
+    "multipleSelection": "拖动选区移动，拖动角手柄调整尺寸。",
+    "lockedSelection": "元素已锁定，可在图层面板中解锁。"
+  },
   "bindingPicker": {
     "noSourcesHint": "暂无数据源",
     "missingItemSchemaHint": "「{collection}」尚未定义子字段，请在数据源管理中补充数据结构。",

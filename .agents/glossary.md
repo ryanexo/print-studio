@@ -53,6 +53,7 @@
 | 元素设置 | `src/designer/components/dialogs/element-dialog.vue` | 单元素的独立属性弹窗，与属性面板复用字段；“弹窗设置”为现有入口文案。 |
 | 图层面板 | `src/designer/components/panels/layers-panel.vue` | 元素列表、叠放顺序、显隐与锁定操作区域。 |
 | 信息栏 | `src/designer/components/panels/info-bar.vue` | 底部坐标、选区尺寸、页码与缩放信息。 |
+| 工具提示栏 | Tool Hint Bar / `src/designer/components/panels/status-hints.vue` | 信息栏上方固定预留的操作提示区域，根据当前工具与选区显示提示；插件可临时覆盖提示内容。不同于工具选项栏和信息栏。 |
 | 标尺 | `src/designer/components/stage/ruler.vue` | 展示毫米刻度，零点为活动页面左上角，可拖出参考线。 |
 
 ## 变换与编辑

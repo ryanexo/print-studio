@@ -227,6 +227,8 @@ export interface ElementDefinition {
    * 会通过 foreignObject 把这段 HTML 光栅化以支持旋转元素。
    */
   toHtml: (ctx: HtmlElementContext) => string
+  /** 与该元素对应的创建工具及选中状态的提示。 */
+  toolHints?: { create?: string; edit?: string }
   /** 在 jsPDF 上绘制该元素（仅在无旋转时调用，旋转由解析器统一光栅化处理） */
   toPdf: (ctx: PdfElementContext) => Promise<void> | void
   transformFields?: InspectorField[]

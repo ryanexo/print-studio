@@ -181,28 +181,12 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
         />
       </template>
 
-      <template v-else-if="activeTool?.kind === 'hand'">
-        <span class="text-[11px] text-ink-dim">
-          {{ trans('designer.optionsBar.panHint') }}
-        </span>
-      </template>
-
       <template v-else-if="activeTool?.kind === 'element'">
         <icon :name="activeTool.icon" class="h-4 w-4 shrink-0 text-accent" />
         <check-toggle
           v-model="clickToCreate"
           :label="trans('designer.optionsBar.continuousPlacementLabel')"
         />
-        <span class="text-[11px] text-ink-dim">
-          {{
-            trans(
-              clickToCreate
-                ? 'designer.optionsBar.continuousPlacementHint'
-                : 'designer.optionsBar.drawingHint',
-              { toolName: activeTool?.label ?? '' },
-            )
-          }}
-        </span>
       </template>
     </div>
 

@@ -64,6 +64,10 @@ const plugin = definePlugin({
 
 `ElementDefinition` 完整能力：`createProps / normalizeProps / inspectorSections / toHtml / toPdf / measureSize / paginate / recoverPagination / overflow / pointBased / inlineEditable / fileDrop / resolveBindings / getMinSize / getResources / worker` 等。核心字段说明见 [table 元素页](./element-table) 的能力清单。
 
+元素定义可选的 `toolHints.create` 和 `toolHints.edit` 分别提供创建工具和单选编辑时的工具提示；未提供时使用通用提示。动态文案可通过 getter 返回，以响应语言切换。
+
+插件需要临时占用工具提示栏时，可通过 `ctx.extensions.contribute` 向 `designer.tool.hint` 注册函数（`apiVersion: '1.0'`，需要 `panels` 权限）。函数返回字符串时覆盖默认提示，返回 `undefined` 时让出；多个贡献按 `order` 从小到大取首个有效结果，插件卸载后自动移除。
+
 分页能力抛出异常时，底层记录告警并跳过该元素，其余元素继续输出。可选的 `recoverPagination(context, error)` 可尝试一次专属恢复，返回值与 `paginate` 相同；恢复失败仍跳过元素。HTML/PDF 输出上下文提供 `onWarning`，供元素报告局部恢复告警。
 
 ::: warning `toHtml` 返回值必须是合法 XHTML 片段（标签闭合、属性引号齐全）：PDF 解析器把该片段经 SVG foreignObject 光栅化以支持旋转元素。`toPdf` 仅在元素无旋转时调用，旋转由解析器统一处理。:::

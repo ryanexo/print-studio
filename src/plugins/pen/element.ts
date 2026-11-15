@@ -78,6 +78,14 @@ export function createPenElement(): ElementDefinition {
       const fill = path.closed ? String(props.fill ?? 'none') : 'none'
       return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${path.viewWidth} ${path.viewHeight}" preserveAspectRatio="none" style="overflow:visible"><path d="${penPathData(path.anchors, path.closed)}" fill="${escapeHtml(fill)}" stroke="${escapeHtml(props.stroke ?? '#333333')}" stroke-width="${penStrokeWidth(props)}" stroke-linecap="round" stroke-linejoin="round" /></svg>`
     },
+    toolHints: {
+      get create() {
+        return penTrans('help')
+      },
+      get edit() {
+        return penTrans('editHelp')
+      },
+    },
     toPdf({ draw, node, pdf, props }) {
       const path = readPenPath(props)
       const first = path.anchors[0]
