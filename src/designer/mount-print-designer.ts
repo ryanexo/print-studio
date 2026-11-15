@@ -1,4 +1,4 @@
-import { createPrintStudio } from '@/studio'
+import { createDesigner } from '@/studio'
 
 import type { MountedPrintDesigner, MountPrintDesignerOptions } from './types'
 
@@ -24,7 +24,7 @@ export function attachDesigner(
 
   const studio =
     options.studio ??
-    createPrintStudio({
+    createDesigner({
       ...options,
       createDocument:
         options.createDocument ?? (() => createPresetDocument(options.presets)),

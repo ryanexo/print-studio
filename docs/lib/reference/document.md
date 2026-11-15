@@ -59,7 +59,7 @@ localStorage.setItem('my-template', studio.export.json())
 配置 `onSave` 时，`save()` 收到的是 `PrintDocument` 对象，宿主自行序列化传输：
 
 ```ts
-const studio = createPrintStudio({
+const studio = createDesigner({
   storage: false,
   onSave: async (document) => {
     await fetch('/api/templates', {

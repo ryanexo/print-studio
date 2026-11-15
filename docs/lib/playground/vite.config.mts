@@ -27,6 +27,10 @@ export default defineConfig({
         replacement: fileURLToPath(new URL('runtime.js', libraryRoot)),
       },
       {
+        find: '@printstack/print-studio/printer',
+        replacement: fileURLToPath(new URL('printer.js', libraryRoot)),
+      },
+      {
         find: '@printstack/print-studio/vue',
         replacement: fileURLToPath(new URL('vue.js', libraryRoot)),
       },

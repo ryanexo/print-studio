@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import type { VueWrapper } from '@vue/test-utils'
 
 import { mount } from '@vue/test-utils'
@@ -6,6 +5,8 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick, toRaw } from 'vue'
 
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 import { tableElement } from '@/elements/definitions/table-element'
 
 import FieldTableMergeRules from '../components/fields/field-table-merge-rules.vue'
@@ -16,6 +17,8 @@ import FormBlock from '../components/ui/form-block.vue'
 import VariableTextField from '../components/variable-text/variable-text-field.vue'
 import { getEditorContext } from '../context/editor-context'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
+
+registerBuiltinElements()
 
 const ctx = getEditorContext()
 const wrappers: VueWrapper[] = []

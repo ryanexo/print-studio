@@ -14,10 +14,10 @@ export interface EditorExample {
 export const editorExamples: EditorExample[] = [
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
 // 1. 创建实例。storage: false 表示不持久化到 localStorage
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   // 2. 重命名文档并配置首页（坐标与尺寸单位均为毫米 mm）
   studio.document.rename('快速开始')
@@ -63,12 +63,12 @@ try {
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
 const storageKey = 'print-studio:notice'
 
 // 未传 initialDocument：默认打开内置欢迎模板（自洽、可直接试用）
-const studio = createPrintStudio({
+const studio = createDesigner({
   storage: false,
   // 保存回调收到 PrintDocument 对象，宿主自行序列化传输
   async onSave(document) {
@@ -116,9 +116,9 @@ document.body.append(actions)
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   studio.document.create() // 从空白文档开始搭建
   const page = studio.page.active
@@ -251,9 +251,9 @@ try {
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   studio.document.create() // 从空白文档开始搭建
   const page = studio.page.active
@@ -312,9 +312,9 @@ try {
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   studio.document.create() // 从空白文档开始搭建
   const page = studio.page.active
@@ -378,9 +378,9 @@ try {
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   studio.document.create() // 从空白文档开始搭建
   const page = studio.page.active
@@ -456,7 +456,7 @@ try {
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
 const input = {
   order: { number: 'SO-2026-001', customer: '示例客户' },
@@ -469,7 +469,7 @@ const input = {
   }),
 }
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   studio.document.rename('订单与商品标签')
   studio.document.create() // 从空白文档开始搭建
@@ -645,10 +645,10 @@ try {
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
 // 实例与视图分离：mount 按需加载设计器视图（异步）
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   studio.document.rename('挂载设计器')
   studio.document.create() // 从空白文档开始搭建
@@ -684,7 +684,7 @@ try {
   },
   {
     files: {
-      'main.js': `import { createPrintRenderer, deserializeDocument } from '@printstack/print-studio'
+      'main.js': `import { builtinElements, createPrinter, deserializeDocument } from '@printstack/print-studio'
 
 // 纯输出运行时：不包含设计器，适合后台任务或已存模板的直接输出
 const templateSource = {
@@ -727,7 +727,7 @@ const templateSource = {
 const input = { zone: 'A', shelf: '03-2', code: 'A03202600118' }
 
 // HTML 直接渲染到预览区（不触发下载）
-const htmlRenderer = createPrintRenderer({ rendering: { worker: false } })
+const htmlRenderer = createPrinter({ builtinElements, rendering: { worker: false } })
 try {
   // 外部模板 JSON 先反序列化，补齐可见性、透明度等运行时默认字段
   const { document: template } = deserializeDocument(
@@ -748,7 +748,7 @@ button.style.cssText =
 button.onclick = async () => {
   button.disabled = true
   // 每次导出独立创建渲染器，导出完成立即释放
-  const renderer = createPrintRenderer({ rendering: { worker: false } })
+  const renderer = createPrinter({ builtinElements, rendering: { worker: false } })
   try {
     const { document: template } = deserializeDocument(templateSource, renderer.elements)
     const { blob } = await renderer.toPDF(template, input)
@@ -773,9 +773,9 @@ console.log('模板已渲染为 HTML。点击「导出 PDF」按钮才会生成�
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   studio.document.create() // 从空白文档开始搭建
   const page = studio.page.active
@@ -862,9 +862,9 @@ try {
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 // 搭建模板与数据源；preview() 对注入数据后的输出效果进行预览，不落纸
 studio.document.rename('收款收据')
 studio.document.create()
@@ -942,9 +942,9 @@ console.log('点击按钮打开对应形态的预览；handle.close() 或关闭�
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 studio.document.rename('快递面单')
 studio.document.create()
 const page = studio.page.active
@@ -999,9 +999,9 @@ console.log('点击按钮调起浏览器打印对话框；打印预览请用 stu
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   studio.document.rename('客户通知单')
   studio.document.create() // 从空白文档开始搭建
@@ -1030,10 +1030,10 @@ try {
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
 // —— 页面与元素操作 ——
-const pages = createPrintStudio({ storage: false })
+const pages = createDesigner({ storage: false })
 try {
   pages.document.rename('配送单')
   const page = pages.page.create({
@@ -1068,7 +1068,7 @@ try {
 }
 
 // —— 选区与批量排版 ——
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   const page = studio.page.active
   const titles = [20, 50, 85].map((y) => {
@@ -1101,7 +1101,7 @@ try {
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
 const storageKey = 'print-studio:binding'
 const bindingInput = {
@@ -1109,7 +1109,7 @@ const bindingInput = {
   items: [{ name: '纸张' }, { name: '墨盒' }],
 }
 
-const studio = createPrintStudio({
+const studio = createDesigner({
   storage: {
     get() {
       return localStorage.getItem(storageKey)
@@ -1208,10 +1208,10 @@ try {
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
 // —— 页面模板与奇偶页 ——
-const booklet = createPrintStudio({ storage: false })
+const booklet = createDesigner({ storage: false })
 try {
   booklet.document.create() // 从空白文档开始搭建
   const page = booklet.page.active
@@ -1270,7 +1270,7 @@ try {
 }
 
 // —— 循环标签与跟随链 ——
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   const page = studio.page.active
   page.update({ margins: { top: 15, right: 10, bottom: 15, left: 10 } })
@@ -1365,7 +1365,7 @@ try {
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
 const input = {
   order: { number: 'SO-2026-001', customer: '示例客户' },
@@ -1378,7 +1378,7 @@ const input = {
   }),
 }
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   studio.document.create() // 从空白文档开始搭建
   studio.document.rename('订单与商品标签')
@@ -1581,7 +1581,7 @@ window.addEventListener('pagehide', () => studio.dispose(), { once: true })
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
 // 边界数据场景：验证空数组、超长文本与跨页明细的输出表现
 const scenarios = [
@@ -1610,7 +1610,7 @@ const scenarios = [
   },
 ]
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   studio.document.create() // 从空白文档开始搭建
   const page = studio.page.active
@@ -1741,9 +1741,9 @@ window.addEventListener('pagehide', () => studio.dispose(), { once: true })
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 
 // 日志面板：所有订阅回调把事件追加到这里
 const log = document.createElement('pre')
@@ -1817,9 +1817,9 @@ console.log('点击按钮触发事件；事件负载与解绑函数见控制台�
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 
 // 挂载容器：需要有明确高度
 const box = document.createElement('div')
@@ -1897,7 +1897,7 @@ console.log('点击「挂载设计器」在容器内挂载可视化设计器')
   {
     files: {
       'main.js': `import {
-  createPrintStudio,
+  createDesigner,
   defineElement,
   DesignerException,
 } from '@printstack/print-studio'
@@ -1997,8 +1997,8 @@ const paginatedBands = defineElement({
   },
 })
 
-// createPrintStudio 的 elements 选项与 usePrintStudio 一致：注册自定义元素
-const studio = createPrintStudio({ storage: false, elements: [paginatedBands] })
+// createDesigner 的 elements 选项与 useDesigner 一致：注册自定义元素
+const studio = createDesigner({ storage: false, elements: [paginatedBands] })
 try {
   studio.document.create() // 从空白文档开始搭建
   const page = studio.page.active
@@ -2052,7 +2052,7 @@ window.addEventListener('pagehide', () => studio.dispose(), { once: true })
   },
   {
     files: {
-      'main.js': `import { createPrintStudio, defineElement } from '@printstack/print-studio'
+      'main.js': `import { createDesigner, defineElement } from '@printstack/print-studio'
 
 // 自定义元素：品牌色块（HTML 与 PDF 双渲染）
 const brandBlock = defineElement({
@@ -2100,7 +2100,7 @@ const alignLeftPlugin = {
   },
 }
 
-const studio = createPrintStudio({ storage: false, elements: [brandBlock] })
+const studio = createDesigner({ storage: false, elements: [brandBlock] })
 try {
   studio.document.create() // 从空白文档开始搭建
   const page = studio.page.active
@@ -2155,9 +2155,9 @@ window.addEventListener('pagehide', () => studio.dispose(), { once: true })
   },
   {
     files: {
-      'main.js': `import { createPrintStudio } from '@printstack/print-studio'
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 
 // 状态面板：读取 studio 查询属性并重绘（Vue 版用 computed，这里用 DOM 渲染）
 const panel = document.createElement('div')
@@ -2240,7 +2240,7 @@ console.log('添加文本 / 撤销后观察右侧状态面板的实时变化')
     files: {
       'main.js': `import {
   createErrorRuntime,
-  createPrintStudio,
+  createDesigner,
   DesignerException,
 } from '@printstack/print-studio'
 
@@ -2270,7 +2270,7 @@ const removeRule = errors.addRule(
   },
   { prepend: true },
 )
-const studio = createPrintStudio({ errors, storage: false })
+const studio = createDesigner({ errors, storage: false })
 try {
   try {
     studio.document.loadJson('{invalid json')
@@ -2285,7 +2285,7 @@ try {
 
 // —— 输出告警不等于异常 ——
 // 表达式缺数据时 toHTML 仍成功返回，警告挂在结果上
-const preview = createPrintStudio({ storage: false })
+const preview = createDesigner({ storage: false })
 try {
   const page = preview.page.active
   const notice = page.elements.add({

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onScopeDispose } from 'vue'
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
 import CaseRunner from './case-runner.vue'
 import type { RunnerCase } from '../runner'
@@ -10,7 +10,7 @@ import {
   showcaseInput,
 } from '../snippets/elements'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 const showcase = buildElementShowcase(studio)
 
 const cases: RunnerCase[] = [

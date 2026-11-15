@@ -1,7 +1,7 @@
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
 export function createBooklet() {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
   const page = studio.page.active
   const base = studio.template.create({ name: '公司页脚' })
@@ -49,7 +49,7 @@ export function createBooklet() {
 }
 
 export function createLabelsWithFollowChain() {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   const page = studio.page.active
   page.update({ margins: { top: 15, right: 10, bottom: 15, left: 10 } })
   const label = page.elements.add({

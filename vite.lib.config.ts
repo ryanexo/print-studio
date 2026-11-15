@@ -18,6 +18,7 @@ export default mergeConfig(
           core: 'src/core/index.ts',
           designer: 'src/designer.ts',
           index: 'src/index.ts',
+          printer: 'src/printer.ts',
           runtime: 'src/runtime/print-renderer.ts',
           saas: 'src/plugins/saas/index.ts',
           styles: 'src/styles/lib.ts',

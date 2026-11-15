@@ -14,14 +14,14 @@ core（框架无关：文档模型 · 几何 · 数据上下文 · 事件 · 注
 ```
 
 - `core` 不依赖任何上层模块。
-- `parser` 同样不依赖设计器，可脱离设计器独立使用——`createPrintRenderer()` 即基于此。
+- `parser` 同样不依赖设计器，可脱离设计器独立使用——`createPrinter()` 即基于此。
 
 ## 核心模块
 
 | 模块 | 职责 | 包入口 |
 | --- | --- | --- |
 | core | 文档模型、页面与元素结构、数据上下文与绑定表达式、元素注册表、错误类型 | `@printstack/print-studio/core` |
-| elements | 内置元素定义：属性 Schema、渲染、测量与分页能力 | 随主入口自动注册 |
+| elements | 内置元素定义：属性 Schema、渲染、测量与分页能力 | Designer 默认全量；Printer 默认全量，也支持显式集合 |
 | designer | 设计器界面、状态管理、命令与事件、插件系统、挂载入口 | `/designer`、`/vue` |
 | parser | 渲染前文档展开、HTML / PDF 解析器、渲染运行时 | 随主入口、`/runtime` |
 | plugins | 可选业务插件与外部服务集成 | `/saas` |
@@ -120,7 +120,7 @@ input → 解析绑定 → 文档展开（循环区块物化、自动分页）�
 ## 生命周期
 
 ```text
-createPrintStudio()  ──mount()──▶ 设计器视图（按需加载）
+createDesigner()  ──mount()──▶ 设计器视图（按需加载）
       │                     │
       │◀──── unmount() ─────┘   只卸视图，实例保留
       ▼
@@ -128,8 +128,8 @@ createPrintStudio()  ──mount()──▶ 设计器视图（按需加载）
 ```
 
 - `mount` resolve 即界面与插件就绪；一个实例同时只挂载一个设计器。
-- `usePrintStudio()` 本次创建的实例随 Vue 作用域销毁自动 `dispose`。
-- 纯输出实例 `createPrintRenderer()` 用完 `dispose()`。
+- `useDesigner()` 本次创建的实例随 Vue 作用域销毁自动 `dispose`。
+- 纯输出实例 `createPrinter()` 用完 `dispose()`。
 
 ## 快照语义
 

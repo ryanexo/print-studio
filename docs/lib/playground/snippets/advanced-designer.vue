@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ElementNode } from '@printstack/print-studio/core'
 
-import { PrintDesigner, usePrintStudio } from '@printstack/print-studio/vue'
+import { PrintDesigner, useDesigner } from '@printstack/print-studio/vue'
 import { h, ref } from 'vue'
 
 import { businessPanelPlugin } from './business-panel'
@@ -10,7 +10,7 @@ import { paginatedBands } from './paginated-bands'
 
 const status = ref('选中色带，在属性面板调整数量与配色')
 const html = ref('')
-const studio = usePrintStudio({
+const studio = useDesigner({
   elements: [
     {
       ...paginatedBands,

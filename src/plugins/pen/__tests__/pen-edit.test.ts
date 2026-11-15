@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 
 import type { ElementNode } from '@/core/types'
@@ -7,6 +6,8 @@ import type { PluginCanvas } from '@/designer/plugins/plugin-canvas'
 import { createElement, createSeedDocument } from '@/core/document-model'
 import { createEditorRuntime } from '@/designer/context/editor-runtime'
 import { preparePluginRegistries } from '@/designer/plugins/plugin-bootstrap'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 import { createRegistries } from '@/runtime/registries'
 
 import {
@@ -17,6 +18,8 @@ import {
 } from '../editing-geometry'
 import { createPenElement } from '../element'
 import { createAnchor, createPenPatch, readPenPath } from '../geometry'
+
+registerBuiltinElements()
 
 function pathNode(): ElementNode {
   const registries = createRegistries(preparePluginRegistries({}))

@@ -1,4 +1,4 @@
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 import type { DesignStudio, PrintDocument } from '@printstack/print-studio'
 
 export const orderInput = {
@@ -177,7 +177,7 @@ export function buildOrder(studio: DesignStudio) {
 }
 
 export function createOrderDocument(): PrintDocument {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   try {
     buildOrder(studio)
     return studio.document.data
@@ -187,7 +187,7 @@ export function createOrderDocument(): PrintDocument {
 }
 
 export async function renderOrder() {
-  const studio = createPrintStudio({
+  const studio = createDesigner({
     initialDocument: createOrderDocument(),
     storage: false,
   })

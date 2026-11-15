@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
 import CaseRunner from './case-runner.vue'
 import type { RunnerCase } from '../runner'
@@ -7,7 +7,7 @@ import { downloadBlob } from '../snippets/output'
 import { buildOrder, orderInput, renderOrder } from '../../examples/snippets/order'
 
 async function runBuild() {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   try {
     buildOrder(studio)
     const result = await studio.toHTML(orderInput)

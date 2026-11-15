@@ -6,7 +6,7 @@ import type { PrintDocument } from '@/core/types'
 
 import { createSeedDocument } from '@/core/document-model'
 import { createEditorContext } from '@/designer/context/editor-context'
-import { createPrintStudio } from '@/studio'
+import { createDesigner } from '@/studio'
 
 import type { SaasClient } from '../types'
 
@@ -261,7 +261,7 @@ describe('optional SaaS integration', () => {
       templates: false,
       workspace: true,
     })
-    const studio = createPrintStudio(prepared.designerOptions)
+    const studio = createDesigner(prepared.designerOptions)
     try {
       expect(studio.document.data.name).toBe('Embedded workspace')
     } finally {

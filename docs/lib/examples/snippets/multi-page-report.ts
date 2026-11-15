@@ -1,4 +1,4 @@
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 import type { PrintStudio } from '@printstack/print-studio'
 
 export type MultiPageReportInput = {
@@ -122,7 +122,7 @@ export function buildMultiPageReport(studio: PrintStudio): void {
 }
 
 export async function renderMultiPageReport(): Promise<string> {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   try {
     buildMultiPageReport(studio)
     const { html } = await studio.toHTML(multiPageReportInput)

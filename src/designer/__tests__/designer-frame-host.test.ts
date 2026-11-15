@@ -1,10 +1,13 @@
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { DesignerFrameBridge } from '@/designer/frame/host'
 import type { DesignerFrameProps } from '@/designer/frame/view'
 
 import { createDesignerFrame } from '@/designer/frame/host'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
+
+registerBuiltinElements()
 
 vi.mock('virtual:print-studio-frame', () => {
   return { default: { css: '', script: '' } }

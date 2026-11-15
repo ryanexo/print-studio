@@ -1,11 +1,15 @@
-// @vitest-environment jsdom
 import { shallowMount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
+
 import DesignerShell from '../components/designer-shell.vue'
 import { useEditorStore } from '../stores/editor-store'
+
+registerBuiltinElements()
 
 let pinia: ReturnType<typeof createPinia>
 const disposers: (() => void)[] = []

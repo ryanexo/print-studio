@@ -17,3 +17,4 @@ export type {
 } from './element-registry'
 export { DesignerException } from './errors'
 export * from './types'
+export { createBuiltinElementRegistry } from '@/elements'

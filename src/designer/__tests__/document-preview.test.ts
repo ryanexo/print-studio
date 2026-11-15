@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import type { VueWrapper } from '@vue/test-utils'
 
 import { flushPromises, mount } from '@vue/test-utils'
@@ -6,10 +5,15 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
+
 import { installDomainCommands } from '../commands/domain-commands'
 import { useDocumentPreview } from '../components/dialogs/use-document-preview'
 import { getEditorContext } from '../context/editor-context'
 import { useEditorStore } from '../stores/editor-store'
+
+registerBuiltinElements()
 
 const { loadFrame, render } = vi.hoisted(() => {
   return { loadFrame: vi.fn(), render: vi.fn() }

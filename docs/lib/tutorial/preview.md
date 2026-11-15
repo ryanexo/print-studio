@@ -48,7 +48,7 @@ console.log(embedded.warnings)
 ## previewWithData：画布内数据预览
 
 ```ts
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 await studio.mount({
   el: '#designer', // 容器需有明确高度；挂载用法详见第 12 课
   settings: { previewWithData: true },

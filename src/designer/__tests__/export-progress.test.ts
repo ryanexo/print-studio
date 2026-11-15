@@ -1,11 +1,14 @@
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { SilentException } from '@/components/error-fallback/exceptions/SilentException'
 import { createEditorContext } from '@/designer/context/editor-context'
 import { useDocumentActions } from '@/designer/services/document-actions'
 import { downloadBlob, downloadText } from '@/designer/services/file-service'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 import { HtmlParser } from '@/parser/html/html-parser'
+
+registerBuiltinElements()
 
 vi.mock('@/designer/services/file-service', () => {
   return { downloadBlob: vi.fn(), downloadText: vi.fn(), printHtml: vi.fn() }

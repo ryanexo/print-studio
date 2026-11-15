@@ -1,9 +1,10 @@
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, ref } from 'vue'
 
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 import { createSaasClient } from '@/plugins/saas'
-import { createPrintStudio } from '@/studio'
+import { createDesigner } from '@/studio'
 
 import type { PluginContext } from '../plugins/plugin-context'
 import type { PluginDefinition } from '../plugins/types'
@@ -11,6 +12,8 @@ import type { PluginDefinition } from '../plugins/types'
 import { installBuiltinCommands } from '../commands/builtins'
 import { createEditorContext } from '../context/editor-context'
 import { createEditorRuntime } from '../context/editor-runtime'
+
+registerBuiltinElements()
 
 const contexts: ReturnType<typeof createEditorRuntime>[] = []
 
@@ -315,7 +318,7 @@ describe('plugin runtime', () => {
   })
 
   it('installs SaaS through the public one-line API and saves through document.save', async () => {
-    const studio = createPrintStudio()
+    const studio = createDesigner()
     const saveWorkspace = vi.fn(async (revision: number) => {
       return {
         revision: revision + 1,

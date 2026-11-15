@@ -1,9 +1,11 @@
-// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { parse } from 'vue/compiler-sfc'
+
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 
 import type { PanelColumn } from '../stores/types'
 
@@ -12,6 +14,8 @@ import panelDockSource from '../components/panels/panel-dock.vue?raw'
 import { getEditorContext } from '../context/editor-context'
 import { bindStoreEvents } from '../events/store-event-bindings'
 import { useEditorStore } from '../stores/editor-store'
+
+registerBuiltinElements()
 
 const content = defineComponent({
   setup() {

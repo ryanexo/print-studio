@@ -25,7 +25,7 @@ title: 循序渐进教程
 
 | 课 | 内容 | 你将学会 |
 | --- | --- | --- |
-| 1 | [创建实例](./create-studio) | `createPrintStudio` 与生命周期 |
+| 1 | [创建实例](./create-studio) | `createDesigner` 与生命周期 |
 | 2 | [创建打印模板](./create-template) | 文档、页面、元素三层数据 |
 | 3 | [页面尺寸与方向](./page-size) | mm 坐标系、横竖版、预设 |
 | 4 | [绘制内置元素](./elements) | 八种元素的代码创建 |
@@ -41,7 +41,7 @@ title: 循序渐进教程
 ## 预备知识
 
 - JavaScript / TypeScript 基础（模块、async/await、DOM 基本操作）。
-- 不需要 Vue 框架经验：第 1–7、9–11 课全部使用 `createPrintStudio()` 命令式 API；第 8、12 课涉及挂载设计器界面（Vue 组件 `PrintDesigner`），了解组件的基本用法即可跟随。
+- 不需要 Vue 框架经验：第 1–7、9–11 课全部使用 `createDesigner()` 命令式 API；第 8、12 课涉及挂载设计器界面（Vue 组件 `PrintDesigner`），了解组件的基本用法即可跟随。
 
 ## 环境准备
 

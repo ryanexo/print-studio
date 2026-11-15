@@ -1,7 +1,7 @@
 export type { EditorContext } from './designer/context/editor-context'
 export { installDesigner } from './designer/context/editor-context'
 export { createEditorRuntime as createEditorContext } from './designer/context/editor-runtime'
-export { usePrintStudio } from './designer/facade/use-print-studio'
+export { useDesigner } from './designer/facade/use-print-studio'
 export type { UsePrintStudioOptions } from './designer/facade/use-print-studio'
 export { default as PrintDesigner } from './designer/frame/print-designer-frame.vue'
 export type {

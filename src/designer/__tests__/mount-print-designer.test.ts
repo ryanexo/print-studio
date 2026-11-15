@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -8,7 +7,11 @@ import type { DesignStudio } from '@/studio-types'
 import { getStudioContext } from '@/designer/facade/bindings'
 import PrintDesignerFrame from '@/designer/frame/print-designer-frame.vue'
 import { attachDesigner } from '@/designer/mount-print-designer'
-import { createErrorRuntime, createPrintStudio } from '@/index'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
+import { createDesigner, createErrorRuntime } from '@/index'
+
+registerBuiltinElements()
 
 vi.mock('virtual:print-studio-frame', () => {
   return { default: { css: '', script: '' } }
@@ -68,7 +71,7 @@ afterEach(() => {
 })
 
 function createStudio() {
-  const studio = createPrintStudio()
+  const studio = createDesigner()
   studios.push(studio)
   return studio
 }

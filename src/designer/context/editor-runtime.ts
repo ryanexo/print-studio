@@ -32,6 +32,7 @@ import { PreferenceStorageRegistry } from '@/designer/services/preference-storag
 import { bindStageService } from '@/designer/services/stage-service'
 import { defineEditorStore } from '@/designer/stores/editor-store'
 import { TemplateLibraryRegistry } from '@/designer/template-library/registry'
+import { builtinElements } from '@/elements'
 import { createBrowserOutput } from '@/runtime/browser-output'
 import { createRegistries } from '@/runtime/registries'
 
@@ -72,7 +73,7 @@ export function createEditorRuntime(
 
   try {
     releaseResourceLocales = registerPluginResourceLocales()
-    const registries = createRegistries(preparePluginRegistries(options))
+    const registries = createRegistries({ ...preparePluginRegistries(options), builtinElements })
     const useStore = defineEditorStore({
       ...options,
       ...registries,

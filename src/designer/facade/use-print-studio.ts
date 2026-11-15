@@ -7,7 +7,7 @@ import {
 
 import type { DesignStudio, PrintStudioOptions } from '@/studio-types'
 
-import { createPrintStudio } from '@/studio'
+import { createDesigner } from '@/studio'
 
 import type { EditorContext } from '../context/editor-context'
 
@@ -18,7 +18,7 @@ export interface UsePrintStudioOptions extends PrintStudioOptions {
   context?: EditorContext
 }
 
-export function usePrintStudio(
+export function useDesigner(
   options: UsePrintStudioOptions = {},
 ): DesignStudio {
   const inherited = hasInjectionContext()
@@ -27,7 +27,7 @@ export function usePrintStudio(
   const context = options.context ?? inherited
   const studio = context
     ? createStudioFacade(context, options)
-    : createPrintStudio(options)
+    : createDesigner(options)
   if (getCurrentScope()) {
     onScopeDispose(studio.dispose)
   }

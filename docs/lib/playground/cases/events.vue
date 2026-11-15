@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { onScopeDispose, ref } from 'vue'
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 const logs = ref<string[]>([])
 
 function appendLog(line: string) {

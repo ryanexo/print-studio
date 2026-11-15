@@ -1214,7 +1214,7 @@ const data = computed(() => penPathData(path.value.anchors, path.value.closed))
 业务集成拿到 `penToolPlugin`（带清单的 `PluginDefinition`）后走标准插件生命周期：
 
 ```ts
-const studio = createPrintStudio({})
+const studio = createDesigner({})
 await studio.use(penToolPlugin) // 安装并启用
 // 运行时管理
 studio.plugins.disable('print-studio:pen-tool') // 停用，覆盖层与元素预览回收

@@ -1,14 +1,17 @@
-// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 
 import { mmToPx } from '@/core/units'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 
 import { installBuiltinCommands } from '../commands/builtins'
 import { useCommandShortcuts } from '../commands/use-command-shortcuts'
 import { getEditorContext } from '../context/editor-context'
+
+registerBuiltinElements()
 
 const ctx = getEditorContext()
 const disposers: (() => void)[] = []

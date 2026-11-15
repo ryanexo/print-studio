@@ -1,18 +1,22 @@
-// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, effectScope, h, nextTick, provide } from 'vue'
+
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 
 import { createEditorContext } from '../context/editor-context'
 import { EditorContextKey } from '../context/editor-runtime'
 import { getStudioContext } from '../facade/bindings'
 import { createStudioFacade } from '../facade/print-studio'
-import { usePrintStudio } from '../facade/use-print-studio'
+import { useDesigner } from '../facade/use-print-studio'
 
-const studios: ReturnType<typeof usePrintStudio>[] = []
+registerBuiltinElements()
 
-function createStudio(options: Parameters<typeof usePrintStudio>[0] = {}) {
-  const studio = usePrintStudio(options)
+const studios: ReturnType<typeof useDesigner>[] = []
+
+function createStudio(options: Parameters<typeof useDesigner>[0] = {}) {
+  const studio = useDesigner(options)
   studios.push(studio)
   return studio
 }
@@ -46,10 +50,10 @@ describe('design studio facade', () => {
   it('uses the injected context and only releases its facade on unmount', () => {
     const context = createEditorContext()
     const disposeContext = vi.spyOn(context, 'dispose')
-    let studio: ReturnType<typeof usePrintStudio> | undefined
+    let studio: ReturnType<typeof useDesigner> | undefined
     const Child = defineComponent({
       setup() {
-        studio = usePrintStudio()
+        studio = useDesigner()
         return () => h('div')
       },
     })

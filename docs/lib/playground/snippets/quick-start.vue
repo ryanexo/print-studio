@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { PrintDesigner, usePrintStudio } from '@printstack/print-studio/vue'
+import { PrintDesigner, useDesigner } from '@printstack/print-studio/vue'
 import { computed, ref } from 'vue'
 
 const storageKey = 'print-studio:notice'
 const status = ref('可以编辑、保存或预览')
 const busy = ref(false)
 // 未传 initialDocument：默认打开内置欢迎模板（自洽、可直接试用）
-const studio = usePrintStudio({
+const studio = useDesigner({
   async onSave(document) {
     localStorage.setItem(storageKey, JSON.stringify(document))
   },

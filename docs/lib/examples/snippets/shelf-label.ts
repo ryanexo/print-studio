@@ -1,4 +1,4 @@
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 import type { DesignStudio } from '@printstack/print-studio'
 
 export type ShelfLabelInput = {
@@ -93,7 +93,7 @@ export function buildShelfLabels(studio: DesignStudio): void {
 }
 
 export async function renderShelfLabels(): Promise<string> {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   try {
     buildShelfLabels(studio)
     const { html } = await studio.toHTML(shelfLabelInput)

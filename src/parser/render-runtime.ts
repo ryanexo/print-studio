@@ -4,7 +4,6 @@ import type { ResourceExecutionOptions } from '@/core/render/resource-task'
 import type { RuntimeConfig } from '@/core/runtime-config'
 import type { PrintDocument } from '@/core/types'
 
-import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
 import {
   INITIAL_PARSER_VERSION,
@@ -12,18 +11,19 @@ import {
 } from '@/core/parser-version'
 import { runResourceTask } from '@/core/render/resource-task'
 import { createRuntimeConfig } from '@/core/runtime-config'
+import { createBuiltinElementRegistry } from '@/elements'
 import { trans } from '@/locales/runtime'
 
 import type { HtmlParseOptions } from './html/html-parser'
 import type { PdfParseOptions } from './pdf/pdf-parser'
-import type { DocumentParser, ParserRegistry } from './types'
+import type { DocumentParser } from './types'
 import type { RenderWorkerFactory } from './worker/worker-client'
 
 import { HtmlParser } from './html/html-parser'
 import { PdfParser } from './pdf/pdf-parser'
 import { prepareDocument } from './prepare-document'
 import { prepareResources } from './prepare-resources'
-import { builtinHtmlParser, builtinPdfParser, parserRegistry } from './registry'
+import { ParserRegistry } from './types'
 import { getWorkerCapabilities } from './worker/worker-capabilities'
 import { RenderWorkerClient } from './worker/worker-client'
 
@@ -55,7 +55,6 @@ function isBuiltinParser(
   >,
 ): boolean {
   return (
-    parser === (format === 'html' ? builtinHtmlParser : builtinPdfParser) ||
     (format === 'html' &&
       parser instanceof HtmlParser &&
       parser.parse === HtmlParser.prototype.parse) ||
@@ -66,8 +65,15 @@ function isBuiltinParser(
 }
 
 export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
-  const elements = options.elements ?? elementRegistry
-  const parsers = options.parsers ?? parserRegistry
+  const elements = options.elements ?? createBuiltinElementRegistry()
+  const parsers =
+    options.parsers ??
+    (() => {
+      const registry = new ParserRegistry()
+      registry.register(new HtmlParser(elements))
+      registry.register(new PdfParser(elements))
+      return registry
+    })()
   const worker = new RenderWorkerClient(options.createWorker)
   const snapshot = options.snapshot ?? structuredClone
   const pending = new Set<AbortController>()

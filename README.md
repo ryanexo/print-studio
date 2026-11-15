@@ -10,7 +10,7 @@ Print Studio 是一款轻量级 Web 打印解决方案，提供可视化模板�
 - pnpm
 
 ```bash
-pnpm install --frozen-lockfile
+pnpm install
 pnpm dev
 ```
 

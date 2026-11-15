@@ -1,8 +1,11 @@
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { loadFrameHtml } from '@/core/render/frame'
 import { printHtml } from '@/designer/services/file-service'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
+
+registerBuiltinElements()
 
 afterEach(() => {
   document.body.replaceChildren()

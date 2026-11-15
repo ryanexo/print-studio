@@ -1,11 +1,15 @@
-// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
+
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 
 import {
   getTextInput,
   registerTextInput,
   resolveTextInput,
 } from '../services/text-input'
+
+registerBuiltinElements()
 
 describe('text input controls', () => {
   it.each(['input', 'textarea'])('adapts native %s controls', (tag) => {

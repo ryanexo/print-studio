@@ -1,4 +1,4 @@
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 import type { DesignStudio } from '@printstack/print-studio'
 
 export type WarehouseOrderInput = {
@@ -124,7 +124,7 @@ export function buildWarehouseOrder(studio: DesignStudio): void {
 }
 
 export async function renderWarehouseOrder(): Promise<string> {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   try {
     buildWarehouseOrder(studio)
     const { html } = await studio.toHTML(warehouseOrderInput)

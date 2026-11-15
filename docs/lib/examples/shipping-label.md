@@ -20,7 +20,7 @@
 
 | API | 用途 |
 | --- | --- |
-| `createPrintStudio({ initialDocument })` | 以预构建文档开局，模板与输出实例分离 |
+| `createDesigner({ initialDocument })` | 以预构建文档开局，模板与输出实例分离 |
 | `items[0].name` 索引路径 | 表达式支持数组索引取值 |
 | `qrcode` + `barcode` 双码 | 同一运单号两种码制，适配不同扫码设备 |
 

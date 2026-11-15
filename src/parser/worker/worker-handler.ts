@@ -1,4 +1,4 @@
-import { registerBuiltinElements } from '@/elements'
+import { createBuiltinElementRegistry } from '@/elements'
 import { i18n } from '@/locales/runtime'
 
 import type { RenderExecutionOptions } from '../render-runtime'
@@ -11,9 +11,8 @@ import { HtmlParser } from '../html/html-parser'
 import { prepareDocument } from '../prepare-document'
 import { serializeRenderError } from './worker-protocol'
 
-registerBuiltinElements()
-
-const parser = new HtmlParser()
+const elements = createBuiltinElementRegistry()
+const parser = new HtmlParser(elements)
 
 export async function handleRenderWorkerRequest(
   request: RenderWorkerRequest,
@@ -27,7 +26,11 @@ export async function handleRenderWorkerRequest(
     i18n.global.setLocaleMessage(request.locale.name, request.locale.messages)
     i18n.global.locale.value = request.locale.name
     await execution.waitIfPaused?.()
-    const result = prepareDocument(request.task.document, request.task.input)
+    const result = prepareDocument(
+      request.task.document,
+      request.task.input,
+      elements,
+    )
     await execution.waitIfPaused?.()
     if (request.task.kind === 'prepare') {
       return {

@@ -8,6 +8,9 @@ import { createPage } from '@/core/document-model'
 import { createEditorContext } from '@/designer/context/editor-context'
 import { createPresetsPlugin } from '@/designer/presets'
 import { getStageService } from '@/designer/services/stage-service'
+import { registerBuiltinElements } from '@/elements'
+
+registerBuiltinElements()
 
 const contexts: ReturnType<typeof createEditorContext>[] = []
 

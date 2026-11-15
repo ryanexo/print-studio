@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +5,8 @@ import { computed, h, nextTick } from 'vue'
 
 import { ErrorBoundary } from '@/components/error-fallback'
 import { ZIndexKey } from '@/composables/use-z-index'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 import { i18n, trans } from '@/locales/runtime'
 
 import { installBuiltinCommands } from '../commands/builtins'
@@ -23,6 +24,8 @@ import TemplateEditingBanner from '../components/stage/template-editing-banner.v
 import ContextMenu from '../components/ui/context-menu.vue'
 import { ICON_COMPONENTS } from '../components/ui/icons'
 import { getEditorContext } from '../context/editor-context'
+
+registerBuiltinElements()
 
 const ctx = getEditorContext()
 const disposers: (() => void)[] = []

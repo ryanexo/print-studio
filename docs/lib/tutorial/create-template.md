@@ -18,9 +18,9 @@ PrintDocument（文档）
 ## 用实例创建
 
 ```ts
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   // 新实例缺省打开内置欢迎模板（仅用于无业务上下文时的缺省展示），
   // 业务模板从空白文档开始搭建

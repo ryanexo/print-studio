@@ -1,7 +1,7 @@
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
 export async function createNoticeHtml() {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   try {
     studio.document.rename('客户通知单')
     studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）

@@ -1,12 +1,15 @@
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createElement, createPage } from '@/core/document-model'
 import { ElementRegistry } from '@/core/element-registry'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 import { rectElement } from '@/elements/definitions/rect-element'
 
 import { HtmlParser } from '../html/html-parser'
 import { PdfParser } from '../pdf/pdf-parser'
+
+registerBuiltinElements()
 
 afterEach(() => {
   vi.restoreAllMocks()

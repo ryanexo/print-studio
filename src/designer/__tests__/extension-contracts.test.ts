@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import type { VueWrapper } from '@vue/test-utils'
 
 import { mount } from '@vue/test-utils'
@@ -16,6 +15,8 @@ import {
 import { ZIndexKey } from '@/composables/use-z-index'
 import { pointsSpanLength } from '@/core/geometry'
 import { propertyBinding } from '@/core/inspector'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 import { rectElement } from '@/elements/definitions/rect-element'
 import { tableElement } from '@/elements/definitions/table-element'
 
@@ -31,6 +32,8 @@ import { getEditorContext } from '../context/editor-context'
 import { bindElementRegistryEvents } from '../events/store-event-bindings'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
 import { importElementFile } from '../services/element-drop'
+
+registerBuiltinElements()
 
 declare module '@/core/types' {
   interface InspectorFieldTypeRegistry {

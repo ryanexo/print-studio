@@ -33,9 +33,9 @@ Print Studio 不负责模板与业务数据的持久化：模板 JSON 存储由 
 
 | 形态 | 入口 | 适用场景 |
 | --- | --- | --- |
-| 可视化编辑 | `usePrintStudio()` + `<PrintDesigner>` 或 `createPrintStudio()` + `studio.mount({ el })` | 让用户在设计器里编辑模板 |
-| 代码编辑 + 输出 | `createPrintStudio()`（不挂载视图） | 业务代码创建 / 修改模板，直接输出 |
-| 纯输出 | `createPrintRenderer()` | 已有模板 JSON，只注入数据输出 |
+| 可视化编辑 | `useDesigner()` + `<PrintDesigner>` 或 `createDesigner()` + `studio.mount({ el })` | 让用户在设计器里编辑模板 |
+| 代码编辑 + 输出 | `createDesigner()`（不挂载视图） | 业务代码创建 / 修改模板，直接输出 |
+| 纯输出 | `createPrinter()` | 已有模板 JSON，只注入数据输出 |
 
 形态之间只是「谁来创建模板、要不要视图」的差别。
 
@@ -45,11 +45,11 @@ Print Studio 不负责模板与业务数据的持久化：模板 JSON 存储由 
 
 | 创建方式 | 来源 | 适用场景 |
 | --- | --- | --- |
-| `createPrintStudio(options?)` | `@printstack/print-studio` | 纯代码创建实例，拥有全部编辑与输出能力；需要界面时再调用 `studio.mount({ el })` 挂载 |
+| `createDesigner(options?)` | `@printstack/print-studio` | 纯代码创建实例，拥有全部编辑与输出能力；需要界面时再调用 `studio.mount({ el })` 挂载 |
 | `attachDesigner(container, options?)` | `@printstack/print-studio/designer` | 非 Vue 宿主一次性挂载设计器：同步返回 `{ ready, studio, unmount }` 句柄，`ready` resolve 即界面与插件就绪；未传 `studio` 时自建实例，`unmount()` 时一并销毁 |
-| `usePrintStudio()` + `<PrintDesigner>` | `@printstack/print-studio/vue` | Vue 组件树集成：组合式函数创建实例并随 Vue 作用域销毁自动清理，组件负责渲染视图与生命周期 |
+| `useDesigner()` + `<PrintDesigner>` | `@printstack/print-studio/vue` | Vue 组件树集成：组合式函数创建实例并随 Vue 作用域销毁自动清理，组件负责渲染视图与生命周期 |
 
-三种方式得到同一套实例 API，差异只在生命周期归属：`createPrintStudio()` 由持有方自行 `dispose()`；`attachDesigner()` 的生命周期跟随句柄；`usePrintStudio()` 跟随 Vue 作用域。详见 [Vue 集成](../reference/vue-designer)与 [createPrintStudio()](../reference/studio)。
+三种方式得到同一套实例 API，差异只在生命周期归属：`createDesigner()` 由持有方自行 `dispose()`；`attachDesigner()` 的生命周期跟随句柄；`useDesigner()` 跟随 Vue 作用域。详见 [Vue 集成](../reference/vue-designer)与 [createDesigner()](../reference/studio)。
 
 ## 按任务查找
 
@@ -58,11 +58,11 @@ Print Studio 不负责模板与业务数据的持久化：模板 JSON 存储由 
 | 接入业务系统的全套流程 | [快速上手](./getting-started) |
 | 从零系统学习库集成 | [循序渐进教程](../tutorial/) |
 | 只用代码完成「建模板 → 打印 → 导出」全流程 | [完整接入流程](./workflow) |
-| 查询实例的方法、参数和返回值 | [createPrintStudio() 参考](../reference/studio) |
+| 查询实例的方法、参数和返回值 | [createDesigner() 参考](../reference/studio) |
 | 查询元素的属性（文本 / 表格 / 条形码等） | [内置元素](../reference/element-text) |
 | 注入业务数据、格式化、循环明细 | [数据绑定](../reference/data-binding) |
 | 预览窗口、打印行为与导出选项 | [预览 / 打印 / 导出](../reference/output) |
-| 已有模板 JSON 直接输出，不加载编辑界面 | [createPrintRenderer](../reference/renderer) |
+| 已有模板 JSON 直接输出，不加载编辑界面 | [createPrinter](../reference/renderer) |
 | 商品标签、快递面单等案例 | [业务案例](../examples/product-label) |
 | 在线修改并运行示例代码 | [在线 Playground](../playground/index.html){target="_blank"} |
 | 排查安装、空白页、保存与数据问题 | [常见问题](./troubleshooting) |

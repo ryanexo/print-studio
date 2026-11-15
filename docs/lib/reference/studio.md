@@ -1,9 +1,9 @@
-# createPrintStudio()
+# createDesigner()
 
-`createPrintStudio()` 是库集成的核心入口：创建 `DesignStudio` 实例，聚合文档、页面、元素、数据、输出与事件等全部业务 API。
+`createDesigner()` 是库集成的核心入口：创建 `DesignStudio` 实例，聚合文档、页面、元素、数据、输出与事件等全部业务 API。
 
 ```ts
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 import type { DesignStudio, PrintStudioOptions } from '@printstack/print-studio'
 
 const options: PrintStudioOptions = {
@@ -11,10 +11,10 @@ const options: PrintStudioOptions = {
   defaultElementType: 'text',
   rendering: { worker: false, workerTimeoutMs: 60000 },
 }
-const studio: DesignStudio = createPrintStudio(options)
+const studio: DesignStudio = createDesigner(options)
 ```
 
-`DesignStudio` 与 `PrintStudio` 是同一类型的两个名称。Vue 项目可改用 `usePrintStudio()`（见 [Vue 集成](./vue-designer)）；已有模板只输出不编辑时用 [`createPrintRenderer()`](./renderer)。
+`DesignStudio` 与 `PrintStudio` 是同一类型的两个名称。Vue 项目可改用 `useDesigner()`（见 [Vue 集成](./vue-designer)）；已有模板只输出不编辑时用 [`createPrinter()`](./renderer)。
 
 ## 创建选项 PrintStudioOptions
 
@@ -143,9 +143,9 @@ interface StudioMountOptions {
 ## 使用示例
 
 ```ts
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   studio.document.rename('示例')
   const page = studio.page.active
@@ -166,4 +166,4 @@ try {
 }
 ```
 
-在线运行：<PlaygroundEmbed example="quick-start" title="createPrintStudio 快速体验" :height="680" />
+在线运行：<PlaygroundEmbed example="quick-start" title="createDesigner 快速体验" :height="680" />

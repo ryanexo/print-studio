@@ -53,7 +53,7 @@ const node = createElement('barcode', { x: 5, y: 5, props: { value: '6901234' } 
 // node.id 自动生成，props 按元素定义补全默认值
 ```
 
-注意：`core` 入口不自带内置元素定义，`elementRegistry` 需主入口模块加载后才包含 8 种内置元素。经实例操作元素（`studio.page.active.elements.add` 等）无需关心这一细节。
+注意：`core` 入口的 `elementRegistry` 不依赖模块加载副作用，不保证包含内置元素。需要独立 Core 注册表时调用 `createBuiltinElementRegistry()`；经 `createPrinter()` 或 `createDesigner()` 实例操作元素无需关心这一细节。
 
 ## 自定义元素
 

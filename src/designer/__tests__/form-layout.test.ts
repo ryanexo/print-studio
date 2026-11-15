@@ -1,11 +1,15 @@
-// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import { FormItem, Input, Switch } from 'tdesign-vue-next'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { h } from 'vue'
 
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
+
 import DesignerField from '../components/forms/designer-field.vue'
+
+registerBuiltinElements()
 
 const presentationCss = readFileSync(
   'src/designer/components/forms/form-presentation.css',

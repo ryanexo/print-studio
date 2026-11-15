@@ -1,4 +1,4 @@
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 import type { PdfResult, PrintDocument } from '@printstack/print-studio'
 
 /** 示例输入：面单内件清单（全部收件人共用） */
@@ -6,7 +6,7 @@ const labelItems = [{ name: '热敏纸 80mm', quantity: 2 }]
 
 /** 快递面单文档（100×150 热敏纸）；构建后立即销毁构建用实例 */
 function createShippingLabelDocument(): PrintDocument {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   try {
     studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
     studio.document.rename('快递面单')
@@ -63,7 +63,7 @@ function createShippingLabelDocument(): PrintDocument {
 export async function exportShippingLabelsBatch(
   recipients: Array<{ name: string; phone: string; address: string; trackingNo: string }>,
 ): Promise<Array<{ file: string; result: PdfResult }>> {
-  const studio = createPrintStudio({
+  const studio = createDesigner({
     initialDocument: createShippingLabelDocument(),
     storage: false,
   })

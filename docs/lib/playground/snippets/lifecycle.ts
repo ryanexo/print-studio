@@ -1,7 +1,7 @@
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
 export function createWorkspace(storageKey: string) {
-  return createPrintStudio({
+  return createDesigner({
     storage: {
       get() {
         return localStorage.getItem(storageKey)
@@ -24,7 +24,7 @@ export function createWorkspace(storageKey: string) {
 }
 
 export function editPages() {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   studio.document.rename('配送单')
   const page = studio.page.create({
     name: '80mm 小票',
@@ -63,7 +63,7 @@ export function editPages() {
 }
 
 export function editSelection() {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   const page = studio.page.active
   const titles = [20, 50, 85].map((y) => {
     return page.elements.add({ type: 'text', x: 10, y, width: 60 })

@@ -10,7 +10,7 @@
 
 ### 创建实例应该用 create 还是 use？
 
-Vue 页面内优先使用 `usePrintStudio()`，实例随 Vue 作用域自动清理；业务模块需要自行管理存活期时用 `createPrintStudio()`。二者返回同一套实例 API，差异在创建方式与生命周期归属，见[简介 · 创建方式](./introduction#创建方式)。已有模板只需输出时用 `createPrintRenderer`。
+Vue 页面内优先使用 `useDesigner()`，实例随 Vue 作用域自动清理；业务模块需要自行管理存活期时用 `createDesigner()`。二者返回同一套实例 API，差异在创建方式与生命周期归属，见[简介 · 创建方式](./introduction#创建方式)。已有模板只需输出时用 `createPrinter`。
 
 ### 设计器空白或高度为零
 
@@ -22,15 +22,15 @@ Vue 页面内优先使用 `usePrintStudio()`，实例随 Vue 作用域自动清�
 
 ### 按钮修改了文档，但画布没变化
 
-确认按钮和 `<PrintDesigner :studio="studio" />` 使用同一实例。兄弟组件分别调用 `usePrintStudio()` 通常会创建各自的实例。不要修改 `element.data.props` 或 `document.data` 快照来编辑状态，应使用实例方法。
+确认按钮和 `<PrintDesigner :studio="studio" />` 使用同一实例。兄弟组件分别调用 `useDesigner()` 通常会创建各自的实例。不要修改 `element.data.props` 或 `document.data` 快照来编辑状态，应使用实例方法。
 
-### usePrintStudio 的 onSave 或 initialDocument 没生效
+### useDesigner 的 onSave 或 initialDocument 没生效
 
-检查是否复用了显式或祖先注入的上下文。复用时不重新应用创建选项，配置应放在上下文创建处。替换文档使用 `studio.document.load/loadJson`，见 [usePrintStudio()](../reference/vue-designer#useprintstudio)。
+检查是否复用了显式或祖先注入的上下文。复用时不重新应用创建选项，配置应放在上下文创建处。替换文档使用 `studio.document.load/loadJson`，见 [useDesigner()](../reference/vue-designer#useprintstudio)。
 
 ### 返回了 disposed 错误
 
-实例或借用上下文已被销毁。`usePrintStudio()` 返回的实例随 Vue 作用域销毁释放，不要继续在模块中持有并使用。跨路由保留实例用业务模块创建的 `createPrintStudio()`，由持有方最终清理；加载另一份文档后重新查询句柄。
+实例或借用上下文已被销毁。`useDesigner()` 返回的实例随 Vue 作用域销毁释放，不要继续在模块中持有并使用。跨路由保留实例用业务模块创建的 `createDesigner()`，由持有方最终清理；加载另一份文档后重新查询句柄。
 
 ## 数据与保存
 

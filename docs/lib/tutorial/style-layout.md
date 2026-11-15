@@ -43,7 +43,7 @@ studio.edit.sendTo('front') // 选区置顶（需先 selection.set([el])）
 studio.edit.reorder(1) // 选区叠放索引 +1
 ```
 
-`studio.selection` 与 `studio.edit` 是选区与编辑（对齐、分布、微移、层级调整）的入口，方法总览见 API 参考 [createPrintStudio() · 选区与编辑](../reference/studio#选区与编辑)。
+`studio.selection` 与 `studio.edit` 是选区与编辑（对齐、分布、微移、层级调整）的入口，方法总览见 API 参考 [createDesigner() · 选区与编辑](../reference/studio#选区与编辑)。
 
 ## 对齐与分布
 

@@ -1,13 +1,17 @@
-// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { h } from 'vue'
 
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
+
 import { installDomainCommands } from '../commands/domain-commands'
 import PagesPanel from '../components/panels/pages-panel.vue'
 import FormBlock from '../components/ui/form-block.vue'
 import { getEditorContext } from '../context/editor-context'
+
+registerBuiltinElements()
 
 let pinia: ReturnType<typeof createPinia>
 let disposeCommands: () => void

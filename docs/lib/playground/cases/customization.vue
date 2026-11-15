@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onScopeDispose, ref } from 'vue'
-import { PrintDesigner, usePrintStudio } from '@printstack/print-studio/vue'
+import { PrintDesigner, useDesigner } from '@printstack/print-studio/vue'
 
 import { alignLeftPlugin, brandBlock } from '../snippets/customization'
 
@@ -9,7 +9,7 @@ const status = ref(
 )
 const html = ref('')
 const busy = ref(false)
-const studio = usePrintStudio({
+const studio = useDesigner({
   storage: false,
   elements: [brandBlock],
 })

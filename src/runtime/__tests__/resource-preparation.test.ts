@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PrintDocument } from '@/core/types'
@@ -7,9 +6,13 @@ import { createElement, createPage } from '@/core/document-model'
 import { elementRegistry } from '@/core/element-registry'
 import { createEditorRuntime } from '@/designer/context/editor-runtime'
 import { useDocumentActions } from '@/designer/services/document-actions'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 import { parseToHtml, renderPrintTemplate } from '@/parser'
 
-import { createPrintRenderer } from '../print-renderer'
+import { createPrinter } from '../print-renderer'
+
+registerBuiltinElements()
 
 const disposers: (() => void)[] = []
 
@@ -61,7 +64,7 @@ function rendererWithMeasurement(
   if (!text) {
     throw new Error('Missing text definition')
   }
-  const renderer = createPrintRenderer({
+  const renderer = createPrinter({
     elements: [{ ...text, measureSize: measure }],
   })
   disposers.push(renderer.dispose)
@@ -132,7 +135,7 @@ describe('output resource preparation', () => {
 
   it('collects table header and body fonts from resolved rows and cell styles', async () => {
     const fonts = installFonts()
-    const renderer = createPrintRenderer()
+    const renderer = createPrinter()
     disposers.push(renderer.dispose)
     const template = fixture()
     template.pages[0].elements = [
@@ -223,7 +226,7 @@ describe('output resource preparation', () => {
     fonts.load.mockImplementation(async () => {
       return fonts.add.mock.calls.map(([face]) => face)
     })
-    const renderer = createPrintRenderer({
+    const renderer = createPrinter({
       rendering: {
         fonts: [{ family: 'Receipt', url: 'data:font/ttf;base64,AQID' }],
       },

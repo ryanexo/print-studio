@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import type { VueWrapper } from '@vue/test-utils'
 
 import { flushPromises, mount } from '@vue/test-utils'
@@ -8,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h, nextTick } from 'vue'
 
 import { ErrorBoundary } from '@/components/error-fallback'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 import { tableElement } from '@/elements/definitions/table-element'
 
 import FieldBoolean from '../components/fields/field-boolean.vue'
@@ -22,6 +23,8 @@ import HintText from '../components/ui/hint-text.vue'
 import { getEditorContext } from '../context/editor-context'
 import { errorHandlingPlugin } from '../plugins/error-handling'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
+
+registerBuiltinElements()
 
 const ctx = getEditorContext()
 const wrappers: VueWrapper[] = []
