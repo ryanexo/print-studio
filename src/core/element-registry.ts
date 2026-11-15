@@ -28,10 +28,12 @@ import type {
 
 import { rectContainsPoint, rotatedAabb } from './geometry'
 import { elementFailureWarning } from './render/element-warning'
+import { renderUnit } from './render/render-unit'
 
 export interface HtmlElementContext {
   document: PrintDocument
   node: ElementNode
+  onWarning?: (message: string) => void
   page: PageNode
   props: Record<string, unknown>
 }
@@ -41,6 +43,7 @@ export interface PdfElementContext {
   /** PDF 绘制助手（颜色 / 文本 / 图片等） */
   draw: PdfDraw
   node: ElementNode
+  onWarning?: (message: string) => void
   page: PageNode
   /** jsPDF 实例，单位 mm，坐标原点为页面左上角；仅处理无旋转状态 */
   pdf: jsPDF
@@ -92,6 +95,12 @@ export interface ElementPaginateChunk {
   props: Record<string, unknown>
   y?: number
 }
+
+export type ElementPaginateResult =
+  ElementPaginateChunk[] | null | typeof SKIP_ELEMENT | undefined
+
+/** 分页能力失败时的通用降级标记：跳过该元素，其余元素继续输出。 */
+export const SKIP_ELEMENT = Symbol('skip-element')
 
 /**
  * 点驱动图形能力（线 / 钢笔路径……）：声明后元素的几何真身是 node.points
@@ -197,6 +206,11 @@ export interface ElementDefinition {
   /** 画布内的设计时预览组件 */
   previewComponent?: unknown
   previewExpressionKeys?: readonly string[]
+  /** 分页失败后尝试一次专属恢复；未声明或恢复失败时跳过元素。 */
+  recoverPagination?: (
+    ctx: ElementPaginateContext,
+    error: unknown,
+  ) => ElementPaginateChunk[] | null
   resolveBindings?: (ctx: {
     context: DataContext
     node: ElementNode
@@ -337,14 +351,26 @@ export function hitTestNode(
 export function paginateElement(
   registry: ElementRegistry,
   context: ElementPaginateContext,
-): ElementPaginateChunk[] | null | undefined {
+): ElementPaginateResult {
   if (!context.node.visible) {
     return null
   }
-  try {
-    return registry.get(context.node.type)?.paginate?.(context)
-  } catch (error) {
+  const definition = registry.get(context.node.type)
+  const report = (error: unknown): void => {
     context.warnings.add(elementFailureWarning(context.node, error))
-    return null
   }
+  return renderUnit<ElementPaginateResult>(
+    () => definition?.paginate?.(context),
+    report,
+    (error) => {
+      if (!definition?.recoverPagination) {
+        return SKIP_ELEMENT
+      }
+      return renderUnit<ElementPaginateResult>(
+        () => definition.recoverPagination?.(context, error),
+        report,
+        () => SKIP_ELEMENT,
+      )
+    },
+  )
 }

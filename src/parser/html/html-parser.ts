@@ -104,6 +104,7 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     index: number,
     page: PageNode,
     document: PrintDocument,
+    onWarning?: (message: string) => void,
   ): string {
     const definition = this.elements.get(node.type)
     if (!node.visible) {
@@ -116,7 +117,13 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
         }),
       )
     }
-    const inner = definition.toHtml({ document, node, page, props: node.props })
+    const inner = definition.toHtml({
+      document,
+      node,
+      onWarning,
+      page,
+      props: node.props,
+    })
     const shellStyle: Record<string, string> = {
       height: `${Math.ceil(node.height * 1000) / 1000}mm`,
       left: `${round(node.x)}mm`,
@@ -144,7 +151,13 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     for (const [index, node] of page.elements.entries()) {
       options.signal?.throwIfAborted()
       try {
-        const html = this.renderElement(node, index, page, document)
+        const html = this.renderElement(
+          node,
+          index,
+          page,
+          document,
+          options.onWarning,
+        )
         if (html !== '') {
           renderedElements.push(html)
         }

@@ -32,6 +32,7 @@ import {
   elementRegistry,
   paginateElement,
   resolveElementRegistry,
+  SKIP_ELEMENT,
 } from './element-registry'
 import { describeError } from './errors'
 import { expandFlowPage } from './flow-expand'
@@ -191,6 +192,15 @@ function paginateStaticElements(
       warnings,
     }
     const chunks = paginateElement(elements, context)
+    if (chunks === SKIP_ELEMENT) {
+      const nodeIndex = drafts[0].elements.findIndex(
+        (entry) => entry.id === node.id,
+      )
+      if (nodeIndex >= 0) {
+        drafts[0].elements.splice(nodeIndex, 1)
+      }
+      continue
+    }
     if (!chunks || chunks.length === 0) {
       continue
     }

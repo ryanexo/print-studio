@@ -110,6 +110,22 @@ describe('table merge rules', () => {
 })
 
 describe('table pagination and headers', () => {
+  it('skips an unrenderable table without adding pages or changing healthy elements', () => {
+    const page = createPage(100, 50)
+    const table = createElement('table', { height: 1, y: 49.9 })
+    const healthy = createElement('text', { props: { text: 'healthy' } })
+    page.elements = [table, healthy]
+    const source = { name: 'Recovery', pages: [page], version: '1' }
+    const original = JSON.stringify(source)
+    const result = expandDocument(source, {})
+    expect(result.document.pages).toHaveLength(1)
+    expect(result.document.pages[0].elements.map((node) => node.id)).toEqual([
+      healthy.id,
+    ])
+    expect(result.warnings.join()).toContain('无法安全分页')
+    expect(JSON.stringify(source)).toBe(original)
+  })
+
   it.each([false, true])(
     'limits each page to the design height with bound rows: %s',
     (bound) => {
@@ -434,8 +450,8 @@ describe('table pagination and headers', () => {
     expect(chunks?.[1].showHeader).toBe(true)
     expect(chunks?.[1].rows).toHaveLength(2)
     expect(() => {
-      splitTableChunks(props, 1, 1)
-    }).not.toThrow()
+      splitTableChunks(props, 1, 1, undefined, 120, () => undefined)
+    }).toThrow('无法安全分页')
   })
 
   it('keeps the last-page summary within physical bounds without losing data', () => {

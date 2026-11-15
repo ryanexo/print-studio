@@ -565,6 +565,11 @@ it.each(['resolveBindings', 'measureSize', 'paginate', 'overflow'] as const)(
       registry,
     )
     expect(result.warnings.join()).toContain('bad capability')
+    if (capability === 'paginate') {
+      expect(result.document.pages[0].elements.map((node) => node.id)).toEqual([
+        healthy.id,
+      ])
+    }
     expect(
       result.document.pages[0].elements.find((node) => node.id === healthy.id)
         ?.visible,

@@ -2,6 +2,8 @@ import type { PdfElementContext } from '@/core/element-registry'
 import type { Rect } from '@/core/geometry'
 import type { PdfDraw } from '@/core/render/pdf-draw'
 
+import { renderUnit } from '@/core/render/render-unit'
+
 import type { TableLayout, TableLayoutCell } from './table-layout'
 import type { TableBorderStyle, TableProps } from './table-style'
 
@@ -12,6 +14,7 @@ import {
   lineDashPatternMm,
   TABLE_LINE_HEIGHT,
 } from './table-style'
+import { reportTableCellFailure } from './table-warning'
 
 function cumulativePositions(start: number, sizes: number[]): number[] {
   const positions = [start]
@@ -122,6 +125,7 @@ export function renderTablePdf(
   const layout = buildTableLayout(props, {
     elementHeightMm: node.height,
     elementWidthMm: node.width,
+    onWarning: ctx.onWarning,
   })
   const cellRect = createCellRect(layout, node)
   const cells = layout.rows.flatMap((row) => row.cells)
@@ -141,20 +145,26 @@ export function renderTablePdf(
     if (!cell.text) {
       continue
     }
-    const style = resolveTableCellStyle(props, cell)
-    draw.text({
-      ...cellRect(cell),
-      align: style.align,
-      color: style.color,
-      fontFamily: style.fontFamily,
-      fontSizePt: style.fontSizePt,
-      fontWeight: style.bold ? '700' : '400',
-      letterSpacingPt: 0,
-      lineHeight: TABLE_LINE_HEIGHT,
-      paddingMm: style.paddingMm,
-      singleLine: !style.wrap,
-      text: cell.text,
-      verticalAlign: style.vAlign,
-    })
+    renderUnit(
+      () => {
+        const style = resolveTableCellStyle(props, cell)
+        draw.text({
+          ...cellRect(cell),
+          align: style.align,
+          color: style.color,
+          fontFamily: style.fontFamily,
+          fontSizePt: style.fontSizePt,
+          fontWeight: style.bold ? '700' : '400',
+          letterSpacingPt: 0,
+          lineHeight: TABLE_LINE_HEIGHT,
+          paddingMm: style.paddingMm,
+          singleLine: !style.wrap,
+          text: cell.text,
+          verticalAlign: style.vAlign,
+        })
+      },
+      (error) => reportTableCellFailure(cell, error, ctx.onWarning),
+      () => undefined,
+    )
   }
 }

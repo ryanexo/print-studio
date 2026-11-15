@@ -134,7 +134,13 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     }
     let inner: string
     try {
-      inner = definition.toHtml({ document, node, page, props: node.props })
+      inner = definition.toHtml({
+        document,
+        node,
+        onWarning: options.onWarning,
+        page,
+        props: node.props,
+      })
     } catch (error) {
       throw new DesignerException(
         trans('parser.pdfParser.rotatedElementRasterizationFailed', {
@@ -258,6 +264,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
             document,
             draw,
             node,
+            onWarning: options.onWarning,
             page,
             pdf,
             props: node.props,

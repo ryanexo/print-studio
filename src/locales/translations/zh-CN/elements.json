@@ -219,7 +219,10 @@
     "overflowLayout": "附页布局",
     "overflowCapacityWarning": "原页面明细及提示行超出预留空间，请调整表格位置或行高，或关闭相关列的自动换行。",
     "headerBordersLabel": "表头独立边框",
-    "summaryBordersSection": "汇总行边框"
+    "summaryBordersSection": "汇总行边框",
+    "cellRenderFailed": "单元格 {cell} 已留空：{message}",
+    "cellTooTall": "内容高度超出单页可用空间",
+    "paginationFailed": "表格在单元格留空后仍无法安全分页，已跳过渲染。"
   },
   "textElement": {
     "lightWeightOption": "细体 300",

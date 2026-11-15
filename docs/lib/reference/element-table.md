@@ -169,6 +169,8 @@ page.elements.add({
 
 长表格超出页高时，可把溢出部分延续到「溢出延续模板」：配置 `overflow.templateId` 指向一个 `owner: { purpose: 'overflow' }` 的页面模板。内置发票模板即此用法（主票面 240×140 + 延续清单 210×297）。详细配置见 [页面模板与布局扩展](./template-page)。
 
+输出时，无法在目标页内安全容纳的单元格会保留格位并留空，同时记录告警；其他元素和单元格继续渲染。分页恢复失败时仅跳过该元素，不影响同页其他元素。
+
 ## 注意事项
 
 - 表格拥有 `measureSize / paginate / overflow / resolveBindings` 能力，是唯一支持跨页切块的元素。
