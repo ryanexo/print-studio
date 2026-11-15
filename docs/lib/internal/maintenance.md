@@ -23,7 +23,7 @@ pnpm docs:build
 
 文档通过 `DemoFrame` / `PlaygroundEmbed` 组件引用容器，使用 `withBase` 适配站点子路径并附带 `embed=1` 隐藏容器自带头部；容器自己的资源使用相对路径。仅切换页面不把设计器样式引入文档主题，重置通过重建 iframe 释放旧运行环境。新增运行示例先登记到 `playground/example-registry.ts`（切换器与入口共用该清单），案例页位于 `playground/cases/`，复用 `playground/snippets/` 中的共享源码；案例 id 必须同步登记到 `playground/editor/editor-examples.ts` 的编辑模式示例（可运行代码与文档页「在 Playground 中编辑」、案例页「查看代码」均按同 id 解析）；`examples/snippets/` 中被 `<<<` 引用的教学源码保持自包含样式，通过 `playground/cases/` 下的案例页包装接入演练场。
 
-执行 `pnpm docs:test` 验证已构建文档站，首次安装浏览器执行 `pnpm exec playwright install chromium`。测试覆盖及人工边界见[浏览器验收](./browser-acceptance)。版本信息维护见[版本与迁移](../guide/migration)。
+执行 `pnpm docs:test` 验证已构建文档站，首次安装浏览器执行 `pnpm exec playwright install chromium`。测试覆盖及人工边界见[浏览器验收](./browser-acceptance)。
 
 教学截图来自实际浏览器，执行 `node tests/docs/capture-screenshots.mjs` 从端口 4174 的文档预览刷新截图，再重新构建文档。可传入完整的示例地址作为第一个参数。截图需检查启动遮罩已经消失、字体与图片完成加载，不能用占位图代替运行结果。
 

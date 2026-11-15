@@ -1,24 +1,16 @@
 {
   "name": "@printstack/print-studio",
+  "version": "0.1.4",
+  "private": true,
   "description": "Print Studio —— Web 打印，从此简单。轻量级 Web 打印解决方案：可视化设计模板、绑定业务数据，即可预览、打印并导出 HTML / PDF。",
   "keywords": [
     "print",
-    "printing",
-    "web-print",
     "print-designer",
+    "printing",
     "report",
     "template-designer",
-    "pdf",
-    "pdf-export",
-    "html-to-pdf",
-    "data-binding",
-    "barcode",
-    "qrcode",
-    "vue3",
-    "typescript"
+    "web-print"
   ],
-  "version": "0.1.2",
-  "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",

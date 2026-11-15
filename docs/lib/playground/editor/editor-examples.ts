@@ -684,7 +684,7 @@ try {
   },
   {
     files: {
-      'main.js': `import { builtinElements, createPrinter, deserializeDocument } from '@printstack/print-studio'
+      'main.js': `import { createPrinter, deserializeDocument } from '@printstack/print-studio'
 
 // 纯输出运行时：不包含设计器，适合后台任务或已存模板的直接输出
 const templateSource = {
@@ -727,7 +727,7 @@ const templateSource = {
 const input = { zone: 'A', shelf: '03-2', code: 'A03202600118' }
 
 // HTML 直接渲染到预览区（不触发下载）
-const htmlRenderer = createPrinter({ builtinElements, rendering: { worker: false } })
+const htmlRenderer = createPrinter({ rendering: { worker: false } })
 try {
   // 外部模板 JSON 先反序列化，补齐可见性、透明度等运行时默认字段
   const { document: template } = deserializeDocument(
@@ -748,7 +748,7 @@ button.style.cssText =
 button.onclick = async () => {
   button.disabled = true
   // 每次导出独立创建渲染器，导出完成立即释放
-  const renderer = createPrinter({ builtinElements, rendering: { worker: false } })
+  const renderer = createPrinter({ rendering: { worker: false } })
   try {
     const { document: template } = deserializeDocument(templateSource, renderer.elements)
     const { blob } = await renderer.toPDF(template, input)

@@ -121,7 +121,6 @@ export default defineConfig({
           collapsed: false,
           items: [
             { link: '/guide/troubleshooting', text: '常见问题' },
-            { link: '/guide/migration', text: '版本与迁移' },
           ],
           text: '帮助',
         },
