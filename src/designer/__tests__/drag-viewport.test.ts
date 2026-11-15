@@ -81,6 +81,96 @@ function requireValue<Value>(value: null | undefined | Value): Value {
   return value
 }
 
+describe('marquee from outside a page', () => {
+  it('adds only visible unlocked elements and clamps the rectangle to the page', () => {
+    const page = store.page.active
+    const baseline = requireValue(
+      store.element.add('rect', { height: 2, width: 2, x: 80, y: 80 }),
+    )
+    const edge = requireValue(
+      store.element.add('rect', { height: 2, width: 2, x: 0, y: 10 }),
+    )
+    store.element.add('rect', {
+      height: 2,
+      locked: true,
+      width: 2,
+      x: 0,
+      y: 10,
+    })
+    store.element.add('rect', {
+      height: 2,
+      visible: false,
+      width: 2,
+      x: 0,
+      y: 10,
+    })
+    store.selection.set([baseline.id])
+
+    beginMarqueeDrag(store, pointerEvent('pointerdown', -10, 5, true))
+    dispatchPointer('pointermove', 10, 20, true)
+    expect(store.selection.ids).toEqual([baseline.id, edge.id])
+
+    dispatchPointer('pointermove', page.width + 10, page.height + 10, true)
+    expect(store.view.marquee?.rect).toEqual({
+      height: page.height - 5,
+      width: page.width,
+      x: 0,
+      y: 5,
+    })
+    expect(store.selection.ids).toEqual([baseline.id, edge.id])
+    dispatchPointer('pointerup', page.width + 10, page.height + 10, true)
+    expect(store.view.marquee).toBeNull()
+  })
+
+  it('waits for entry and selects edge elements using the projected press position', () => {
+    const edge = requireValue(
+      store.element.add('rect', { height: 2, width: 2, x: 0, y: 10 }),
+    )
+    beginMarqueeDrag(store, pointerEvent('pointerdown', -10, 5))
+    dispatchPointer('pointermove', -5, 20)
+    expect(store.view.marquee).toBeNull()
+    expect(store.selection.ids).toEqual([])
+
+    dispatchPointer('pointermove', 10, 20)
+    expect(store.view.marquee?.rect).toEqual({
+      height: 15,
+      width: 10,
+      x: 0,
+      y: 5,
+    })
+    expect(store.selection.ids).toEqual([edge.id])
+    dispatchPointer('pointercancel', 10, 20)
+    expect(store.view.marquee).toBeNull()
+  })
+
+  it('preserves Shift selection when released without entering a page', () => {
+    const node = requireValue(store.element.add('rect'))
+    store.selection.set([node.id])
+    beginMarqueeDrag(store, pointerEvent('pointerdown', -10, 5, true))
+    dispatchPointer('pointermove', -5, 20)
+    dispatchPointer('pointerup', -5, 20)
+    expect(store.selection.ids).toEqual([node.id])
+    expect(store.view.marquee).toBeNull()
+  })
+
+  it('locks the first entered page even when the pointer moves onto another page', () => {
+    const first = store.page.active
+    const second = store.page.add(100, 100)
+    store.page.setActive(first.id)
+    const layout = requireValue(store.view.getLayout(second.id))
+    const firstLayout = requireValue(store.view.getLayout(first.id))
+    const secondY = layout.y - firstLayout.y
+    beginMarqueeDrag(store, pointerEvent('pointerdown', -10, 5))
+    dispatchPointer('pointermove', 10, secondY + 20)
+    expect(store.view.marquee?.pageId).toBe(second.id)
+    dispatchPointer('pointermove', 10, 20)
+    expect(store.view.marquee?.pageId).toBe(second.id)
+    dispatchPointer('pointerup', 10, 20)
+    expect(store.scope.active?.id).toBe(second.id)
+    expect(store.view.marquee).toBeNull()
+  })
+})
+
 describe('key object selection', () => {
   it.each([false, true])(
     'sets the clicked member as key without pointermove (Shift on release: %s)',
