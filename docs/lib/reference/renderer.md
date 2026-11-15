@@ -15,7 +15,7 @@ import type { PrintRenderer, PrintRendererOptions } from '@printstack/print-stud
   label="选项"
   :rows="[
     { name: 'errors', type: 'ErrorRuntime', description: '错误运行时；默认创建独立实例；业务提示经规则接入' },
-    { name: 'builtinElements', type: 'ElementDefinition[]', description: '内置元素定义；createPrinter 不自动注册内置元素，需要输出八种内置元素时传入同入口导出的 builtinElements' },
+    { name: 'builtinElements', type: 'ElementDefinition[]', description: '内置元素定义；与 elements 合并注册，传入 elements 时可用它叠加内置元素' },
     { name: 'elements', type: 'ElementDefinition[]', description: '元素集合；省略时使用全部内置元素，传入后只注册该集合' },
     { name: 'parsers', type: 'DocumentParser[]', description: '自定义解析器；补充或覆盖同 ID 解析器' },
     { name: 'rendering', type: '{ fonts?; worker?; workerTimeoutMs? }', description: '渲染配置；worker 默认 false，workerTimeoutMs 默认 60000（ms）；fonts 同 DesignStudio' },
