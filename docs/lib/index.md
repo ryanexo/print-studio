@@ -3,15 +3,15 @@ layout: home
 
 hero:
   name: Print Studio
-  text: 库集成开发文档
-  tagline: 浏览器端打印模板库——可视化设计器与纯代码 API 双路径，创建模板、绑定数据、预览、打印、导出 HTML / PDF
+  text: 可视化设计，数据驱动打印
+  tagline: 浏览器端打印模板设计器与输出运行时。一行命令嵌入业务系统：设计模板、注入数据，即可预览、打印与导出 HTML / PDF，全程无服务端依赖。
   actions:
     - theme: brand
       text: 快速开始
       link: ./guide/getting-started
     - theme: alt
-      text: 循序渐进教程
-      link: ./tutorial/
+      text: 为什么选择 Print Studio
+      link: ./guide/capabilities
     - theme: alt
       text: 在线 Playground
       link: ./playground/index.html
@@ -19,59 +19,73 @@ hero:
       rel: 'noopener'
 
 features:
-  - icon: 🧭
-    title: 渐进式教程
-    details: 从创建实例到批量导出，12 课循序渐进，关键课程配有可在线修改运行的示例。
-    link: ./tutorial/
-    linkText: 开始学习
-  - icon: 🖨️
-    title: 完整打印工作流
-    details: 创建实例 → 模板 → 元素 → 绑定 → 预览 → 打印 → 导出，一条主线覆盖预览、打印、导出全部输出动作。
-    link: ./workflow/
-    linkText: 完整工作流
-  - icon: 📚
-    title: 结构化 API 参考
-    details: DesignStudio 全部成员、八种内置元素 props、输出选项与事件目录，参数表 + TypeScript 定义。
-    link: ./reference/studio
-    linkText: 查询 API
-  - icon: ⚡
-    title: 可交互 Playground
-    details: 在线修改并运行示例，实时查看输出效果，与项目集成后的行为一致。
-    link: ./playground/index.html?mode=editor
-    linkText: 打开编辑器
-    target: _blank
+  - icon: 🎨
+    title: 可视化设计器
+    details: 界面运行于库自管的隔离 iframe，宿主页面零样式接入；多页管理、标尺参考线、撤销重做开箱即用，任何前端框架均可集成。
+    link: ./guide/designer-tour
+    linkText: 设计器导览
+  - icon: 📦
+    title: 八种内置打印元素
+    details: 文本、矩形、圆形、线条、图片、条形码、二维码、表格开箱即用；全部经注册表驱动，可用同一契约注册自定义元素。
+    link: ./reference/element
+    linkText: 元素 API
   - icon: 🔗
-    title: 数据绑定与批量
-    details: 表达式与结构化绑定注入业务数据，循环区块平铺标签，表格跨页与补空行。
+    title: 数据绑定与循环
+    details: 字符串表达式与结构化绑定把元素属性连到业务数据；循环区块平铺标签，表格跨页续排、补空行与每页合计。
     link: ./reference/data-binding
-    linkText: 数据绑定
+    linkText: 数据绑定参考
+  - icon: 🖨️
+    title: 完整输出链路
+    details: 预览、浏览器打印、独立 HTML 与 PDF Blob 走同一条渲染管线；字体自动收集、旋转元素光栅化，全程在浏览器内完成。
+    link: ./reference/output
+    linkText: 输出 API
+  - icon: ⚡
+    title: 纯输出运行时
+    details: 模板定稿后用 createPrintRenderer() 接收模板 JSON 与业务数据直接输出，不加载任何编辑 UI，适合业务系统集成。
+    link: ./reference/renderer
+    linkText: createPrintRenderer()
   - icon: 🧩
-    title: 业务案例库
-    details: 商品标签、快递面单、销售订单、出入库单、多页报表等 8 个完整案例，附完整代码与示例数据。
-    link: ./examples/product-label
-    linkText: 浏览案例
+    title: 注册表式扩展
+    details: defineElement()、definePlugin() 注册自定义元素、解析器、命令与面板，不改内核代码，遵循开闭原则。
+    link: ./reference/plugins
+    linkText: 插件与扩展
 ---
 
-# 按任务导航
+## 30 秒接入
 
-| 任务 | 推荐入口 |
-| --- | --- |
-| 安装并运行第一个模板 | [快速开始](./guide/getting-started) |
-| 从零系统学习库集成 | [循序渐进教程](./tutorial/) |
-| 仅用代码完成「建模板 → 打印 → 导出」全流程 | [完整打印工作流](./workflow/) |
-| 查询实例的方法、参数和返回值 | [API 参考](./reference/studio) |
-| 查询元素的属性（文本 / 表格 / 条形码等） | [内置元素](./reference/element-text) |
-| 注入业务数据、格式化、循环明细 | [数据绑定](./reference/data-binding) |
-| 预览窗口、打印行为与导出选项 | [预览 / 打印 / 导出](./reference/output) |
-| 已有模板 JSON 直接输出，不加载编辑界面 | [createPrintRenderer](./reference/renderer) |
-| 商品标签、快递面单等案例 | [业务案例](./examples/product-label) |
-| 在线修改并运行示例代码 | [在线 Playground](./playground/index.html?mode=editor){target="_blank"} |
-| 排查安装、空白页、保存与数据问题 | [常见问题](./guide/troubleshooting) |
+::: code-group
 
-# 约定
+```bash [npm]
+npm install @printstack/print-studio
+```
 
-「打印模板」指保存后可反复注入业务数据的整个文档，使用 `studio.document` 管理；「页面模板」指多个页面共用的页眉、页脚、背景，使用 `studio.template` 管理。
+```bash [pnpm]
+pnpm add @printstack/print-studio
+```
 
-单位与坐标约定见[开发规范](./guide/conventions#单位与坐标)。
+```bash [yarn]
+yarn add @printstack/print-studio
+```
 
-Playground 中的示例在线运行真实的库代码，行为与项目集成后一致。
+:::
+
+```ts
+import { createPrintStudio } from '@printstack/print-studio'
+
+// 1. 创建工作区，挂载可视化设计器（容器需有明确高度）
+const studio = createPrintStudio()
+await studio.mount({ el: '#designer' })
+
+// 2. 注入业务数据，选择输出动作
+const input = { order: { number: 'SO-20261115-001' } }
+await studio.preview(input) // 全屏预览层
+await studio.print(input) // 调起浏览器打印对话框
+const { blob } = await studio.toPDF(input) // PDF Blob，交给宿主下载或上传
+```
+
+## 下一步
+
+- 从零跑通「设计 → 保存 → 预览 → 打印」第一个页面：[快速开始](./guide/getting-started)
+- 只用代码完成「建模板 → 绑定数据 → 打印 → 导出」全流程：[完整打印工作流](./workflow/)
+- 系统学习库集成的 12 个环节：[循序渐进教程](./tutorial/)
+- 查询实例方法、参数与返回值：[API 参考](./reference/studio)

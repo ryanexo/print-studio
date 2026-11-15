@@ -11,11 +11,6 @@ import type { EntityReference, FacadeAccess } from './entities'
 
 import { entityId } from './entities'
 
-const LEGACY_DISTRIBUTE_MODES: Partial<Record<string, AlignMode>> = {
-  h: 'hcenter',
-  v: 'vcenter',
-}
-
 export function createEditingFacade(access: FacadeAccess) {
   return {
     edit: {
@@ -24,11 +19,9 @@ export function createEditingFacade(access: FacadeAccess) {
       copy: () => access.command('edit.copy'),
       cut: () => access.command('edit.cut'),
       delete: () => access.command('edit.delete'),
-      /** 分布对象；'h' / 'v' 为旧版按中心点分布的简写 */
-      distribute: (mode: 'h' | 'v' | AlignMode, options?: AlignOptions) => {
-        const resolved = LEGACY_DISTRIBUTE_MODES[mode] ?? mode
-        return access.command('element.distribute', resolved, options)
-      },
+      /** 按指定边缘或中心点分布对象。 */
+      distribute: (mode: AlignMode, options?: AlignOptions) =>
+        access.command('element.distribute', mode, options),
       distributeSpacing: (
         direction: SpacingDirection,
         options?: DistributeSpacingOptions,

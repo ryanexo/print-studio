@@ -28,7 +28,6 @@ import { describeError, DesignerException } from './errors'
 import { pruneFollowBlocks } from './follow-block'
 import { pointsNodePatch } from './geometry'
 import {
-  copyPageExtensions,
   prunePageExtensions,
   reconcilePageExtensions,
   validateTemplateDependencies,
@@ -237,9 +236,9 @@ export function createElement(
     y: 0,
     ...overrides,
   }
-  // 点驱动元素缺点集时按旧定界框迁移（seed 文档 / 外部数据等所有创建路径统一兜底）
+  // 点驱动元素通过注册的创建能力初始化点集
   normalizeNodePoints(node, definition)
-  // 属性归一化：数据模型演进时补默认值 / 迁移旧字段（幂等）
+  // 属性归一化：补默认值并校验配置（幂等）
   node.props = definition.normalizeProps?.(node.props) ?? node.props
   // 内容自适应尺寸（如表格 auto 高度模式）：创建即按内容修正
   applyMeasureSize(node, definition)
@@ -272,18 +271,15 @@ export function applyMeasureSize(
   }
 }
 
-/** 点驱动节点缺 points 时按定义的 migrateRect 补齐并同步包围盒；其余节点原样返回 */
+/** 点驱动节点缺 points 时创建默认点集并同步包围盒。 */
 export function normalizeNodePoints(
   node: ElementNode,
   definition = elementRegistry.get(node.type),
 ): ElementNode {
   if (definition?.pointBased && !Array.isArray(node.points)) {
-    const points = definition.pointBased.migrateRect
-      ? definition.pointBased.migrateRect(node)
-      : [
-          { x: node.x, y: node.y + node.height / 2 },
-          { x: node.x + node.width, y: node.y + node.height / 2 },
-        ]
+    const start = { x: node.x, y: node.y + node.height / 2 }
+    const end = { x: node.x + node.width, y: start.y }
+    const points = definition.pointBased.createPoints(start, end)
     Object.assign(node, pointsNodePatch(node, points))
   }
   return node
@@ -569,8 +565,6 @@ export function deserializeDocument(
   const source = raw as Partial<PrintDocument>
   assertDocumentHasPages(source)
   const skippedTypes: string[] = []
-  const hasLegacyPages =
-    !Array.isArray(source.templates) || source.templates.length === 0
   const templates = deserializeTemplates(
     source.templates,
     skippedTypes,
@@ -588,16 +582,9 @@ export function deserializeDocument(
       templateId &&
       templateId !== NO_TEMPLATE_ID &&
       !templates.some((template) => template.id === templateId)
-    let normalizedPage = hasMissingTemplate
+    const normalizedPage = hasMissingTemplate
       ? { ...rawPage, templateId: undefined }
       : rawPage
-    if (
-      hasLegacyPages &&
-      (normalizedPage?.templateId === undefined ||
-        normalizedPage.templateId === BLANK_TEMPLATE_ID)
-    ) {
-      normalizedPage = { ...normalizedPage, templateId: NO_TEMPLATE_ID }
-    }
     const template = resolveDocumentTemplate(
       templateDocument,
       normalizedPage ?? {},
@@ -632,7 +619,6 @@ export function deserializeDocument(
   }
   for (const container of [...iterateElementContainers(document)]) {
     for (const node of container.elements) {
-      copyPageExtensions(document, node, node, elements)
       reconcilePageExtensions(document, node, elements)
     }
   }
@@ -885,6 +871,9 @@ function deserializeElement(
   }
 
   if (definition.pointBased) {
+    node.points = base.points?.map((point) => {
+      return { ...point }
+    })
     restoreNodePoints(node, source.points)
   }
   Object.assign(
@@ -919,7 +908,7 @@ function restoreNodePoints(node: ElementNode, raw: unknown): void {
     })
 
   if (points.length === 0) {
-    normalizeNodePoints(node)
+    Object.assign(node, pointsNodePatch(node, node.points ?? []))
     return
   }
 

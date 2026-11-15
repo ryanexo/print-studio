@@ -26,9 +26,21 @@ Print Studio 用于制作可编辑的打印模板，注入业务数据后生成 
 
 三种方式得到同一套实例 API，差异只在生命周期归属：`createPrintStudio()` 由持有方自行 `dispose()`；`mountPrintDesigner()` 的生命周期跟随句柄；`usePrintStudio()` 跟随 Vue 作用域。详见 [Vue 集成](../reference/vue-designer)与 [createPrintStudio()](../reference/studio)。
 
-## 学习路径
+## 按任务查找
 
-从[快速开始](./getting-started)跑通第一个设计器页面，再按[循序渐进教程](../tutorial/)系统学习；只想用代码完成「建模板 → 打印 → 导出」可走[完整工作流](../workflow/)。API 细节见 [createPrintStudio() 参考](../reference/studio)与[内置元素](../reference/element-text)；在线可运行示例见 [Playground](../playground/index.html){target="_blank"}。
+| 任务 | 推荐入口 |
+| --- | --- |
+| 安装并运行第一个模板 | [快速开始](./getting-started) |
+| 从零系统学习库集成 | [循序渐进教程](../tutorial/) |
+| 只用代码完成「建模板 → 打印 → 导出」全流程 | [完整打印工作流](../workflow/) |
+| 查询实例的方法、参数和返回值 | [createPrintStudio() 参考](../reference/studio) |
+| 查询元素的属性（文本 / 表格 / 条形码等） | [内置元素](../reference/element-text) |
+| 注入业务数据、格式化、循环明细 | [数据绑定](../reference/data-binding) |
+| 预览窗口、打印行为与导出选项 | [预览 / 打印 / 导出](../reference/output) |
+| 已有模板 JSON 直接输出，不加载编辑界面 | [createPrintRenderer](../reference/renderer) |
+| 商品标签、快递面单等案例 | [业务案例](../examples/product-label) |
+| 在线修改并运行示例代码 | [在线 Playground](../playground/index.html){target="_blank"} |
+| 排查安装、空白页、保存与数据问题 | [常见问题](./troubleshooting) |
 
 ## 四个核心对象
 

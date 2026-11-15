@@ -136,7 +136,7 @@ await studio.use(myPlugin) // 安装并启用；已安装时重新启用
   ]"
 />
 
-- 兼容形态：不带清单的 `{ name, setup }` 是 `DesignerPlugin` 兼容形态（setup 收编辑器上下文），仅供内置与既有插件使用；业务插件必须带 `manifest`。
+- 内置插件使用 `DesignerPlugin`（setup 接收编辑器上下文），由宿主装配层登记；业务插件必须带 `manifest`。
 - 权限：`ctx` 各能力按清单 `permissions` 放行，全集为 `canvas / commands / data / document:read / document:write / events / locales / panels / preferences / rendering / templates / ui`。例如 `ctx.canvas.registerElement` 需要 `canvas` + `document:write`。
 - 沙箱：`createSandboxedPlugin({ manifest, url, timeoutMs? })` 把插件隔离到 opaque-origin iframe 执行（`url` 须为 HTTP(S) 模块地址），只通过结构化消息注册命令、执行授权命令和访问文档快照。
 - 插件文案：`createPluginLocale(id, messages)` 创建语言包，`id` 必须与清单一致，在 `setup` 中经 `ctx.locales.register(resource)` 注册，作用域语言包随插件装载生效。

@@ -102,7 +102,7 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
   store.selection.set([...block.elementIds])
   const firstId = block.elementIds[0]
   if (firstId) {
-    beginMoveDrag(store, event, firstId, props.page)
+    beginMoveDrag(store, event, firstId, props.page, { selectKeyObject: false })
   }
 }
 </script>

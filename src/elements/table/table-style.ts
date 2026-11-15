@@ -1,5 +1,5 @@
 /**
- * 表格数据模型与样式求值：类型、默认值、旧文档归一化、行高公式。
+ * 表格数据模型与样式求值：类型、默认值、属性归一化、行高公式。
  * 纯函数，不依赖 Vue / DOM；画布预览、HTML / PDF 解析器共用。
  *
  * 三级样式优先级：单元格样式（cellOverrides / 汇总行样式）> 列样式 > 表格默认样式。
@@ -145,10 +145,7 @@ export interface TablePagination {
 
 export interface TableProps {
   background: string
-  /** 旧版整表边框：仅作旧文档迁移源，normalizeTableProps 后迁移进 borders */
-  borderColor?: string
   borders: TableBorders
-  borderWidth?: number
   /**
    * 设计态定界框高度（mm），由绑定解析阶段写入。输出态 measureSize 会把节点高度
    * 改写为内容自然高度，分页 / 超限判断需以定界框作为单页可用空间上限。
@@ -256,18 +253,10 @@ function toBorderStyle(
   }
 }
 
-function toBorders(
-  raw: unknown,
-  legacyColor: unknown,
-  legacyWidth: unknown,
-): TableBorders {
-  const fallbackColor =
-    typeof legacyColor === 'string' ? legacyColor : '#999999'
-  const fallbackWidth =
-    typeof legacyWidth === 'number' && legacyWidth > 0 ? legacyWidth : 0.2
-  const fallback = defaultTableBorderStyle(fallbackColor, fallbackWidth)
+function toBorders(raw: unknown): TableBorders {
+  const fallback = defaultTableBorderStyle()
   if (!isPlainObject(raw)) {
-    return defaultTableBorders(fallbackColor, fallbackWidth)
+    return defaultTableBorders()
   }
   const source = raw as Partial<TableBorders>
   const outer = toBorderStyle(source.outer, fallback)
@@ -313,7 +302,7 @@ function toSummary(raw: unknown): TableSummary {
   }
   return {
     borders: isPlainObject(source.borders)
-      ? toBorders(source.borders, undefined, undefined)
+      ? toBorders(source.borders)
       : undefined,
     columns,
     enabled: source.enabled === true,
@@ -356,7 +345,7 @@ function toPagination(raw: unknown): TablePagination {
   return {
     crossPage: source.crossPage !== false,
     fillEmptyRows: source.fillEmptyRows === true,
-    fixedRows: source.fixedRows ?? Number(source.rowsPerPage) > 0,
+    fixedRows: source.fixedRows === true,
     positionMode: source.positionMode === 'flow' ? 'flow' : 'fixed',
     repeatHeader: source.repeatHeader !== false,
     rowsPerPage,
@@ -393,11 +382,7 @@ export function normalizeTableMergeRules(raw: unknown): TableMergeRule[] {
   })
 }
 
-/**
- * 表格属性归一化：旧文档（无 borders/summary/pagination 等新键）补默认值，
- * 旧 borderColor/borderWidth 迁移为边框模型。幂等，加载与渲染前均可调用。
- * 旧文档 heightMode 缺省为 fixed（保持旧版压缩行高观感），新建元素默认 auto。
- */
+/** 表格属性归一化：补全默认值并校验配置，加载与渲染前均可调用（幂等）。 */
 export function normalizeTableProps(
   raw: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -410,9 +395,9 @@ export function normalizeTableProps(
     delete props.boxHeightMm
   }
 
-  props.borders = toBorders(props.borders, props.borderColor, props.borderWidth)
+  props.borders = toBorders(props.borders)
   if (isPlainObject(props.headerBorders)) {
-    props.headerBorders = toBorders(props.headerBorders, undefined, undefined)
+    props.headerBorders = toBorders(props.headerBorders)
   }
   props.background =
     typeof props.background === 'string' ? props.background : '#ffffff'
@@ -433,7 +418,7 @@ export function normalizeTableProps(
     typeof props.padding === 'number' && props.padding >= 0
       ? props.padding
       : 1.5
-  props.heightMode = props.heightMode === 'auto' ? 'auto' : 'fixed'
+  props.heightMode = props.heightMode === 'fixed' ? 'fixed' : 'auto'
   const heightFill = props.heightFill
   if (
     !isPlainObject(heightFill) ||
@@ -506,15 +491,9 @@ export function normalizeTableProps(
   return props
 }
 
-/** 生效边框宽度（mm）：新边框模型的内线宽度，兼容旧 borderWidth 字段 */
+/** 生效边框宽度（mm）：边框模型的内线宽度。 */
 export function borderWidthOf(props: TableProps): number {
-  const width = props.borders?.inner?.width
-  if (typeof width === 'number' && width > 0) {
-    return width
-  }
-  return typeof props.borderWidth === 'number' && props.borderWidth > 0
-    ? props.borderWidth
-    : 0.2
+  return props.borders.inner.width
 }
 
 /** 浏览器可见边框至少占 1 CSS px，高度计算不能只使用亚像素毫米线宽。 */

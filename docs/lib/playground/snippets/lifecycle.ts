@@ -71,7 +71,7 @@ export function editSelection() {
   studio.page.setActive(page)
   studio.selection.set(titles)
   studio.edit.align('left')
-  studio.edit.distribute('v')
+  studio.edit.distribute('vcenter')
   studio.edit.nudge(2, 0)
   studio.edit.sendTo('front')
   studio.edit.reorder(-1)

@@ -3,7 +3,7 @@ import { defineConfig } from 'vitepress'
 export default defineConfig({
   base: process.env.DOCS_BASE ?? '/',
   description:
-    'Print Studio 库集成开发者门户：指南、教程、API 参考与可交互 Playground',
+    'Print Studio：浏览器端打印模板设计器与输出运行时——可视化设计，数据驱动打印，支持预览、打印与 HTML / PDF 导出',
   lang: 'zh-CN',
   outDir: '../../dist/docs',
   srcExclude: [

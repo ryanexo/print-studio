@@ -83,7 +83,7 @@ function requireValue<Value>(value: null | undefined | Value): Value {
 
 describe('key object selection', () => {
   it.each([false, true])(
-    'keeps the selection and key object on a click without pointermove (Shift on release: %s)',
+    'sets the clicked member as key without pointermove (Shift on release: %s)',
     (shiftOnRelease) => {
       const first = requireValue(store.element.add('rect', { x: 10, y: 15 }))
       const second = requireValue(store.element.add('rect', { x: 60, y: 15 }))
@@ -104,11 +104,41 @@ describe('key object selection', () => {
 
         expect(onError).not.toHaveBeenCalled()
         expect(store.selection.ids).toEqual([first.id, second.id])
-        expect(store.selection.keyId).toBe(first.id)
+        expect(store.selection.keyId).toBe(second.id)
+        expect(store.view.alignPanel.target).toBe('key')
         expect(commit).not.toHaveBeenCalled()
       } finally {
         window.removeEventListener('error', onError)
       }
+    },
+  )
+
+  it.each(['drag', 'cancel', 'group'])(
+    'preserves the key object during a %s gesture',
+    (gesture) => {
+      const first = requireValue(store.element.add('rect', { x: 10, y: 15 }))
+      const second = requireValue(store.element.add('rect', { x: 60, y: 15 }))
+      store.selection.set([first.id, second.id])
+      store.selection.setKeyId(first.id)
+
+      beginMoveDrag(
+        store,
+        pointerEvent('pointerdown', 60, 15),
+        second.id,
+        store.page.active,
+        { selectKeyObject: gesture !== 'group' },
+      )
+      if (gesture === 'drag') {
+        dispatchPointer('pointermove', 70, 15)
+      }
+      dispatchPointer(
+        gesture === 'cancel' ? 'pointercancel' : 'pointerup',
+        70,
+        15,
+      )
+
+      expect(store.selection.keyId).toBe(first.id)
+      expect(store.selection.ids).toEqual([first.id, second.id])
     },
   )
 

@@ -338,6 +338,7 @@ describe('task tutorials', () => {
           value: 'Page {{ $document.pageNumber }}',
         }
       })
+    ctx.plugins.trustHostPlugin(tutorialsPlugin)
     ctx.plugins.use(tutorialsPlugin)
     ctx.store().tutorial.open()
     ctx.store().tutorial.start('delivery', operations)
@@ -389,6 +390,7 @@ describe('task tutorials', () => {
 
   it('hides focus for collapsed and closing targets and clears it between steps', async () => {
     const ctx = createEditorRuntime()
+    ctx.plugins.trustHostPlugin(tutorialsPlugin)
     ctx.plugins.use(tutorialsPlugin)
     const root = document.createElement('div')
     const rootBounds = vi
@@ -463,6 +465,7 @@ describe('task tutorials', () => {
 
   it('updates playback instructions when the locale changes without resetting progress', () => {
     const ctx = createEditorRuntime()
+    ctx.plugins.trustHostPlugin(tutorialsPlugin)
     ctx.plugins.use(tutorialsPlugin)
     const tutorial = ctx.store().tutorial
     const locale = i18n.global.locale.value
