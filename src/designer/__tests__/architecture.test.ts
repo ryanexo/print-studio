@@ -1,10 +1,11 @@
-// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { createElement } from '@/core/document-model'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 
 import { installBuiltinCommands } from '../commands/builtins'
 import FieldTable from '../components/fields/field-table.vue'
@@ -13,6 +14,8 @@ import VariableTextField from '../components/variable-text/variable-text-field.v
 import { getEditorContext } from '../context/editor-context'
 import { bindStoreEvents } from '../events/store-event-bindings'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
+
+registerBuiltinElements()
 
 const ctx = getEditorContext()
 const disposers: (() => void)[] = []

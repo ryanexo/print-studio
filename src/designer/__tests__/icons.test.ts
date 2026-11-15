@@ -1,10 +1,14 @@
-// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { CloseIcon, LockOffIcon, LockOnIcon } from 'tdesign-icons-vue-next'
 import { describe, expect, it } from 'vitest'
 
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
+
 import Icon from '../components/ui/icon.vue'
 import { ICON_COMPONENTS } from '../components/ui/icons'
+
+registerBuiltinElements()
 
 describe('designer icons', () => {
   it.each(Object.keys(ICON_COMPONENTS))(

@@ -1,10 +1,14 @@
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
+
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 
 import {
   isTutorialInteractionAllowed,
   TUTORIAL_GUARDED_EVENTS,
 } from '../tutorials/interaction-guard'
+
+registerBuiltinElements()
 
 afterEach(() => document.body.replaceChildren())
 

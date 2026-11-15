@@ -44,6 +44,7 @@ export type {
   PluginResources,
   PluginStatus,
 } from './designer/plugins/types'
+export { builtinElements } from './elements'
 export { createPluginLocale } from './locales/plugin-locales'
 export type { PluginLocale } from './locales/plugin-locales'
 export { trans } from './locales/runtime'
@@ -64,6 +65,7 @@ export type {
   BrowserOutputOptions,
   PreviewHandle,
 } from './runtime/browser-output'
-export { createPrintStudio } from './studio'
+export { createPrinter } from './runtime/print-renderer'
+export { createDesigner } from './studio'
 export type * from './studio-types'
 export type { DesignStudio as PrintStudio } from './studio-types'

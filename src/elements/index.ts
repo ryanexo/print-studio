@@ -3,7 +3,7 @@
  * 新增元素 = 新建定义文件 + 在此登记，设计器与解析器自动获得该元素的全部能力。
  */
 
-import { elementRegistry } from '@/core/element-registry'
+import { ElementRegistry, elementRegistry } from '@/core/element-registry'
 
 import { barcodeElement } from './definitions/barcode-element'
 import { ellipseElement } from './definitions/ellipse-element'
@@ -35,6 +35,14 @@ export function registerBuiltinElements(): void {
   for (const definition of builtinElements) {
     elementRegistry.register(definition)
   }
+}
+
+export function createBuiltinElementRegistry(): ElementRegistry {
+  const registry = new ElementRegistry()
+  for (const definition of builtinElements) {
+    registry.register({ ...definition })
+  }
+  return registry
 }
 
 export type { TableMergeRule } from './table/table-style'

@@ -1,4 +1,4 @@
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 import type {
   DesignStudio,
   ElementNode,
@@ -101,7 +101,7 @@ export async function renderSampleAndReal(studio: DesignStudio) {
 }
 
 export function createBindingWorkspace(): DesignStudio {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   studio.document.create() // 从空白文档开始搭建
   configureDataSources(studio)
   addBoundElements(studio)

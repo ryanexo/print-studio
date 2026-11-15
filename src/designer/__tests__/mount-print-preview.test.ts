@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -9,7 +8,11 @@ import type { DesignStudio } from '@/studio-types'
 
 import { usePrintPreview } from '@/designer/components/dialogs/use-print-preview'
 import { getStudioContext } from '@/designer/facade/bindings'
-import { createPrintStudio } from '@/studio'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
+import { createDesigner } from '@/studio'
+
+registerBuiltinElements()
 
 const { frames } = vi.hoisted(() => {
   return { frames: [] as DesignerFrameProps[] }
@@ -56,7 +59,7 @@ afterEach(() => {
 })
 
 function createStudio() {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   studios.push(studio)
   studio.document.create()
   studio.page.active.elements.clear()

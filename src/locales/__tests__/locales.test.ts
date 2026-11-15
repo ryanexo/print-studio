@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { config, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { Select } from 'tdesign-vue-next'
@@ -19,6 +18,8 @@ import InfoBar from '@/designer/components/panels/info-bar.vue'
 import { transformFieldsFor } from '@/designer/components/panels/transform-fields'
 import { getEditorContext } from '@/designer/context/editor-context'
 import { buildToolList } from '@/designer/tools'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 
 import type { Translations } from '../types'
 
@@ -26,6 +27,8 @@ import { createRemoteLocaleLoader } from '../adapters/locale-loaders'
 import * as app from '../index'
 import { defaultMessages, trans } from '../runtime'
 import { isTranslations, mergeTranslations } from '../utils'
+
+registerBuiltinElements()
 
 beforeEach(() => {
   config.global.provide = {

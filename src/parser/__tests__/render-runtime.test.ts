@@ -7,6 +7,7 @@ import { documentVariableRegistry } from '@/core/document-variables'
 import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
 import { createRuntimeConfig } from '@/core/runtime-config'
+import { registerBuiltinElements } from '@/elements'
 import { rectElement } from '@/elements/definitions/rect-element'
 import { DEFAULT_LOCALE, i18n } from '@/locales/runtime'
 
@@ -16,7 +17,7 @@ import type {
 } from '../worker/worker-protocol'
 
 import { renderPrintTemplate } from '../index'
-import { builtinHtmlParser, parserRegistry } from '../registry'
+import { builtinHtmlParser, createBuiltinParserRegistry, parserRegistry } from '../registry'
 import { createRenderRuntime } from '../render-runtime'
 import { getWorkerCapabilities } from '../worker/worker-capabilities'
 import { handleRenderWorkerRequest } from '../worker/worker-handler'
@@ -24,6 +25,8 @@ import {
   restoreRenderError,
   serializeRenderError,
 } from '../worker/worker-protocol'
+
+registerBuiltinElements()
 
 class TestWorker {
   automatic = true
@@ -71,7 +74,7 @@ function documentWith(...types: string[]): PrintDocument {
   return { name: 'Worker test', pages: [page], version: '1.0' }
 }
 
-function setup(enabled = true) {
+function setup(enabled = true, parsers = createBuiltinParserRegistry(elementRegistry).registry) {
   const workers: TestWorker[] = []
   const config = createRuntimeConfig({ rendering: { worker: enabled } })
   const factory = vi.fn(() => {
@@ -82,6 +85,8 @@ function setup(enabled = true) {
   const runtime = createRenderRuntime({
     config: () => config.rendering,
     createWorker: factory,
+    elements: elementRegistry,
+    parsers,
   })
   disposers.push(runtime.dispose)
   return { config, factory, runtime, workers }
@@ -182,7 +187,7 @@ describe('render execution routing', () => {
       parserRegistry.unregister('html')
       parserRegistry.register(builtinHtmlParser)
     })
-    const { factory, runtime } = setup()
+    const { factory, runtime } = setup(true, parserRegistry)
     const result = await runtime.html(documentWith('rect'), {})
     expect(result.html).toBe('Custom HTML')
     expect(result.execution.reason).toBe('custom-parser')

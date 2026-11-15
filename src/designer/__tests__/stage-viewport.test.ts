@@ -1,7 +1,9 @@
-// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 
 import InfoBar from '../components/panels/info-bar.vue'
 import CanvasStage from '../components/stage/canvas-stage.vue'
@@ -10,6 +12,8 @@ import {
   EditorContextKey,
 } from '../context/editor-context'
 import { getStageService } from '../services/stage-service'
+
+registerBuiltinElements()
 
 const disposers: (() => void)[] = []
 

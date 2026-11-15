@@ -141,7 +141,7 @@ interface DesignStudio {
   /* document/page/elements/edit/... */
 }
 interface PrintStudioOptions {
-  /* 创建选项，见 createPrintStudio() */
+  /* 创建选项，见 createDesigner() */
 }
 interface StudioMountOptions extends DesignerOptions {
   el: HTMLElement | string
@@ -214,4 +214,4 @@ import {
 const { document, skippedTypes } = deserializeDocument(raw, elementRegistry)
 ```
 
-宽容校验 + 字段补全 + 剔除未注册元素类型；无 pages 时抛 `document.no-pages` 领域异常（`DesignerException`，从 `@printstack/print-studio/core` 导入）。仅从 `@printstack/print-studio/core` 获取的 `elementRegistry` 不含内置元素，需主入口模块加载后才完整，见 [元素操作 API](./element)。
+宽容校验 + 字段补全 + 剔除未注册元素类型；无 pages 时抛 `document.no-pages` 领域异常（`DesignerException`，从 `@printstack/print-studio/core` 导入）。仅从 `@printstack/print-studio/core` 获取的 `elementRegistry` 不保证包含内置元素；需要时调用 `createBuiltinElementRegistry()`，见 [元素操作 API](./element)。

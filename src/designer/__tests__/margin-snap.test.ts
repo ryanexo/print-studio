@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import { createPage } from '@/core/document-model'
+import { registerBuiltinElements } from '@/elements'
 
 import {
   computeEdgeSnap,
   computePointSnap,
   computeSnap,
 } from '../interactions/snap'
+
+registerBuiltinElements()
 
 const page = createPage(100, 100, 'Page', {
   margins: { bottom: 15, left: 10, right: 20, top: 25 },

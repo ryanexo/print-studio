@@ -1,8 +1,9 @@
-// @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { NO_TEMPLATE_ID } from '@/core/document-model'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 
 import InfoBar from '../components/panels/info-bar.vue'
 import LayersPanel from '../components/panels/layers-panel.vue'
@@ -12,6 +13,8 @@ import {
   EditorContextKey,
 } from '../context/editor-context'
 import { createStudioFacade } from '../facade/print-studio'
+
+registerBuiltinElements()
 
 const disposers: (() => void)[] = []
 

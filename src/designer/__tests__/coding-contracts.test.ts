@@ -13,6 +13,10 @@ import {
 import { describe, expect, it } from 'vitest'
 import { parse } from 'vue/compiler-sfc'
 
+import { registerBuiltinElements } from '@/elements'
+
+registerBuiltinElements()
+
 const components = import.meta.glob<string>('../../**/*.vue', {
   eager: true,
   import: 'default',

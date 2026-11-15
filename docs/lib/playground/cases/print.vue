@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { onScopeDispose, ref } from 'vue'
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
 import { buildOrder, orderInput } from '../../examples/snippets/order'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 buildOrder(studio)
 
 const status = ref('点击按钮调起浏览器打印对话框')

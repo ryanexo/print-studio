@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref } from 'vue'
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
 import { buildOutputCase, outputCases } from '../snippets/output-cases'
 import { createPreviewController, downloadBlob } from '../snippets/output'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 const selected = ref('empty')
 const inputText = ref(JSON.stringify(outputCases[0].input, null, 2))
 const html = ref('')

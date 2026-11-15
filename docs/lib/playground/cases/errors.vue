@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { createErrorRuntime, createPrintStudio } from '@printstack/print-studio'
+import { createErrorRuntime, createDesigner } from '@printstack/print-studio'
 import { DesignerException } from '@printstack/print-studio/core'
 
 import CaseRunner from './case-runner.vue'
@@ -32,7 +32,7 @@ function createErrorWorkspace(
     },
     { prepend: true },
   )
-  const studio = createPrintStudio({ errors, storage: false })
+  const studio = createDesigner({ errors, storage: false })
   return { studio, errors, removeRule }
 }
 
@@ -66,7 +66,7 @@ async function runErrorRule() {
 }
 
 async function runWarnings() {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   try {
     const page = studio.page.active
     const notice = page.elements.add({

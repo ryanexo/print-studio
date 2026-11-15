@@ -1,12 +1,12 @@
-# createPrintRenderer()
+# createPrinter()
 
-<ApiDoc name="createPrintRenderer" kind="function">
-  `@printstack/print-studio/runtime` 的 `createPrintRenderer()` 创建**纯输出渲染器**：不创建编辑实例、不持有可编辑文档、不提供事件接口。适合「已有模板 JSON、只需注入数据输出」的场景：输出服务、后台批量打印、定时任务。
+<ApiDoc name="createPrinter" kind="function">
+  `@printstack/print-studio/printer` 的 `createPrinter()` 创建**纯输出渲染器**：不创建编辑实例、不持有可编辑文档、不提供事件接口。适合「已有模板 JSON、只需注入数据输出」的场景：输出服务、后台批量打印、定时任务。
 </ApiDoc>
 
 ```ts
-import { createPrintRenderer } from '@printstack/print-studio/runtime'
-import type { PrintRenderer, PrintRendererOptions } from '@printstack/print-studio/runtime'
+import { createPrinter } from '@printstack/print-studio/printer'
+import type { PrintRenderer, PrintRendererOptions } from '@printstack/print-studio/printer'
 ```
 
 ## 创建选项
@@ -15,7 +15,8 @@ import type { PrintRenderer, PrintRendererOptions } from '@printstack/print-stud
   label="选项"
   :rows="[
     { name: 'errors', type: 'ErrorRuntime', description: '错误运行时；默认创建独立实例；业务提示经规则接入' },
-    { name: 'elements', type: 'ElementDefinition[]', description: '自定义元素；补充或覆盖同类型内置元素' },
+    { name: 'builtinElements', type: 'ElementDefinition[]', description: '内置元素定义；createPrinter 不自动注册内置元素，需要输出八种内置元素时传入同入口导出的 builtinElements' },
+    { name: 'elements', type: 'ElementDefinition[]', description: '元素集合；省略时使用全部内置元素，传入后只注册该集合' },
     { name: 'parsers', type: 'DocumentParser[]', description: '自定义解析器；补充或覆盖同 ID 解析器' },
     { name: 'rendering', type: '{ fonts?; worker?; workerTimeoutMs? }', description: '渲染配置；worker 默认 false，workerTimeoutMs 默认 60000（ms）；fonts 同 DesignStudio' },
   ]"
@@ -43,9 +44,9 @@ import type { PrintRenderer, PrintRendererOptions } from '@printstack/print-stud
 ```ts
 import { createErrorRuntime } from '@printstack/print-studio'
 import { deserializeDocument } from '@printstack/print-studio/core'
-import { createPrintRenderer } from '@printstack/print-studio/runtime'
+import { createPrinter } from '@printstack/print-studio/printer'
 
-const renderer = createPrintRenderer({
+const renderer = createPrinter({
   errors: createErrorRuntime({
     report(event) {
       console.error('输出失败', event.context.source, event.error)
@@ -70,9 +71,17 @@ try {
 }
 ```
 
+`createPrinter()` 默认注册全部内置元素。需要缩小产物时，显式传入所需元素集合：
+
+```ts
+import { createPrinter, textElement, tableElement } from '@printstack/print-studio/printer'
+
+const printer = createPrinter({ elements: [textElement, tableElement] })
+```
+
 ## 与 DesignStudio 输出的差异
 
-| 对比项 | `createPrintStudio()` | `createPrintRenderer()` |
+| 对比项 | `createDesigner()` | `createPrinter()` |
 | --- | --- | --- |
 | 调用签名 | `studio.toHTML(input?, …)`（模板在实例内） | `renderer.toHTML(template, input, …)`（每次显式传入） |
 | 编辑能力 | document / page / elements / events 全量 | 无 |

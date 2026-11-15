@@ -41,9 +41,9 @@ features:
     linkText: 输出 API
   - icon: ⚡
     title: 纯输出运行时
-    details: 模板定稿后用 createPrintRenderer() 接收模板 JSON 与业务数据直接输出，不加载任何编辑 UI，适合业务系统集成。
+    details: 模板定稿后用 createPrinter() 接收模板 JSON 与业务数据直接输出，不加载任何编辑 UI，适合业务系统集成。
     link: ./reference/renderer
-    linkText: createPrintRenderer()
+    linkText: createPrinter()
   - icon: 🧩
     title: 注册表式扩展
     details: defineElement()、definePlugin() 注册自定义元素、解析器、命令与面板，不改内核代码，遵循开闭原则。
@@ -74,10 +74,10 @@ bun add @printstack/print-studio
 :::
 
 ```ts
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
 // 1. 创建工作区，挂载可视化设计器（容器需有明确高度）
-const studio = createPrintStudio()
+const studio = createDesigner()
 await studio.mount({ el: '#designer' })
 
 // 2. 注入业务数据，选择输出动作

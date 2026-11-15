@@ -1,4 +1,4 @@
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 import type { DesignStudio } from '@printstack/print-studio'
 
 export const outputCases = [
@@ -84,7 +84,7 @@ export function buildOutputCase(studio: DesignStudio) {
 }
 
 export async function renderOutputCase(input: Record<string, unknown>) {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   try {
     buildOutputCase(studio)
     return await studio.toHTML(input)

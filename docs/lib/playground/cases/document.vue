@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 import { onScopeDispose } from 'vue'
 
 import type { RunnerCase } from '../runner'
@@ -12,7 +12,7 @@ import {
 import CaseRunner from './case-runner.vue'
 
 const storageKey = 'print-studio:document'
-const studio = createPrintStudio({
+const studio = createDesigner({
   async onSave(document) {
     localStorage.setItem(storageKey, JSON.stringify(document))
   },

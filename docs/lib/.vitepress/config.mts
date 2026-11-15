@@ -135,7 +135,7 @@ export default defineConfig({
         {
           collapsed: false,
           items: [
-            { link: '/reference/studio', text: 'createPrintStudio()' },
+            { link: '/reference/studio', text: 'createDesigner()' },
             { link: '/reference/document', text: 'studio.document' },
             { link: '/reference/page', text: 'studio.page' },
             { link: '/reference/element', text: '元素操作 API' },
@@ -162,7 +162,7 @@ export default defineConfig({
             { link: '/reference/data-binding', text: '数据源与数据绑定' },
             { link: '/reference/template-page', text: '页面模板与布局扩展' },
             { link: '/reference/output', text: '预览 / 打印 / 导出' },
-            { link: '/reference/renderer', text: 'createPrintRenderer()' },
+            { link: '/reference/renderer', text: 'createPrinter()' },
           ],
           text: '数据与输出',
         },

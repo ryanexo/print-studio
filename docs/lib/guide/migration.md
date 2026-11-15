@@ -18,8 +18,10 @@
 
 - **命令式挂载入口更名**：从 `@printstack/print-studio/designer` 导入的 `mountPrintDesigner()` 改为 `attachDesigner()`；参数与返回句柄不变。
 
+- **API 更名**：`createPrintStudio()` 改为 `createDesigner()`（`@printstack/print-studio`）；`usePrintStudio()` 改为 `useDesigner()`（`@printstack/print-studio/vue`）；`createPrintRenderer()` 改为 `createPrinter()`（新入口 `@printstack/print-studio/printer`，类型别名 `PrintRenderer` 保留）。参数与返回结构不变。
+- **纯输出元素装配**：`createPrinter()` 省略 `elements` 时默认注册全部内置元素；传入 `elements` 后只注册指定集合，以便按需裁剪产物。
 - **移除旧格式兼容逻辑**：加载文档仅支持当前 `'1.0'` 文档结构，历史字段与旧格式不再自动迁移。从旧版本升级前，先导出模板 JSON 备份，并按下文迁移示例校验文档能否完整加载。
-- **严格校验选项**：默认加载对未知元素类型静默剔除；`createPrintStudio({ strictInitialDocument: true })` 会在初始文档含未知类型时抛出 `document.unsupported-elements`，不静默剔除。
+- **严格校验选项**：默认加载对未知元素类型静默剔除；`createDesigner({ strictInitialDocument: true })` 会在初始文档含未知类型时抛出 `document.unsupported-elements`，不静默剔除。
 
 ## 迁移示例
 
@@ -35,15 +37,15 @@ if (result.skippedTypes.length > 0) {
   console.warn('未识别的元素类型：', result.skippedTypes)
 }
 
-// result.document 即可直接交给 createPrintStudio / createPrintRenderer
+// result.document 即可直接交给 createDesigner / createPrinter
 ```
 
 需要拒绝含未知类型的文档而非静默剔除时：
 
 ```ts
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({
+const studio = createDesigner({
   strictInitialDocument: true, // 初始文档含未知元素类型时抛出 document.unsupported-elements
 })
 ```

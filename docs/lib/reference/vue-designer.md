@@ -1,15 +1,15 @@
 # Vue 集成
 
-`@printstack/print-studio/vue` 提供 Vue 3 组件与组合式函数。非 Vue 宿主直接用 `studio.mount({ el })`，见 [createPrintStudio](./studio#生命周期与挂载)。
+`@printstack/print-studio/vue` 提供 Vue 3 组件与组合式函数。非 Vue 宿主直接用 `studio.mount({ el })`，见 [createDesigner](./studio#生命周期与挂载)。
 
 ```ts
-import { PrintDesigner, usePrintStudio, installDesigner, createEditorContext } from '@printstack/print-studio/vue'
+import { PrintDesigner, useDesigner, installDesigner, createEditorContext } from '@printstack/print-studio/vue'
 ```
 
-## usePrintStudio()
+## useDesigner()
 
 ```ts
-function usePrintStudio(options?: UsePrintStudioOptions): DesignStudio
+function useDesigner(options?: UsePrintStudioOptions): DesignStudio
 
 interface UsePrintStudioOptions extends PrintStudioOptions {
   context?: EditorContext
@@ -17,14 +17,14 @@ interface UsePrintStudioOptions extends PrintStudioOptions {
 ```
 
 ```ts
-const studio = usePrintStudio({ storage: false })
+const studio = useDesigner({ storage: false })
 ```
 
 <ApiParams
   label="选项"
   :rows="[
     { name: 'context', type: 'EditorContext', description: '显式复用已有上下文；不传时先找祖先注入，再新建实例' },
-    { name: '其余选项', type: 'PrintStudioOptions', description: '同 createPrintStudio；仅在本次新建实例时应用；复用上下文时只应用 defaultElementType' },
+    { name: '其余选项', type: 'PrintStudioOptions', description: '同 createDesigner；仅在本次新建实例时应用；复用上下文时只应用 defaultElementType' },
   ]"
 />
 
@@ -38,9 +38,9 @@ Vue 注入只能从祖先流向后代：父页面无法获取子设计器的注�
 
 ```vue
 <script setup lang="ts">
-import { PrintDesigner, usePrintStudio } from '@printstack/print-studio/vue'
+import { PrintDesigner, useDesigner } from '@printstack/print-studio/vue'
 
-const studio = usePrintStudio({ storage: false })
+const studio = useDesigner({ storage: false })
 </script>
 
 <template>
@@ -118,4 +118,4 @@ await mounted.ready // 界面与插件就绪
 
 ## installDesigner() / createEditorContext()
 
-进阶 API：`createEditorContext()` 显式创建编辑上下文（跨组件 / 路由复用），`installDesigner()` 在应用层注册设计器能力。多数业务只需 `usePrintStudio` + `<PrintDesigner>` 或 `createPrintStudio` + `studio.mount`。
+进阶 API：`createEditorContext()` 显式创建编辑上下文（跨组件 / 路由复用），`installDesigner()` 在应用层注册设计器能力。多数业务只需 `useDesigner` + `<PrintDesigner>` 或 `createDesigner` + `studio.mount`。

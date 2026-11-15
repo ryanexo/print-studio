@@ -1,4 +1,4 @@
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 import type { DesignStudio, PrintDocument } from '@printstack/print-studio'
 
 export type ShippingLabelInput = {
@@ -114,7 +114,7 @@ export function buildShippingLabel(studio: DesignStudio): void {
 }
 
 export function createShippingLabelDocument(): PrintDocument {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   try {
     buildShippingLabel(studio)
     return studio.document.data
@@ -124,7 +124,7 @@ export function createShippingLabelDocument(): PrintDocument {
 }
 
 export async function renderShippingLabel(): Promise<string> {
-  const studio = createPrintStudio({
+  const studio = createDesigner({
     initialDocument: createShippingLabelDocument(),
     storage: false,
   })

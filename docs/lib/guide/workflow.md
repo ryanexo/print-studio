@@ -18,9 +18,9 @@
 ## 第一步：创建实例
 
 ```ts
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 ```
 
 `storage: false` 关闭自动草稿——纯代码场景由业务全权管理保存。实例必须在流程结束时 `dispose()`，本页在第七步的 `finally` 中统一释放。
@@ -307,6 +307,6 @@ try {
 
 | 宿主环境 | 改动点 |
 | --- | --- |
-| Vue 项目 | `createPrintStudio` → `usePrintStudio()`；视图用 `<PrintDesigner>` |
-| 已有模板 JSON | 跳过第二、三步；`createPrintRenderer()` + `toHTML(template, input)` |
+| Vue 项目 | `createDesigner` → `useDesigner()`；视图用 `<PrintDesigner>` |
+| 已有模板 JSON | 跳过第二、三步；`createPrinter()` + `toHTML(template, input)` |
 | 只输出不编辑 | 全程不需要 `mount()` |

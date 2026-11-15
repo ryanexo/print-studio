@@ -6,7 +6,7 @@
 
 <PlaygroundEmbed example="renderer" title="第 10 课：纯输出与 PDF 下载" :height="720" />
 
-嵌入案例使用纯输出入口 `createPrintRenderer()` 渲染同一模板，其成员见 [createPrintRenderer()](../reference/renderer)。
+嵌入案例使用纯输出入口 `createPrinter()` 渲染同一模板，其成员见 [createPrinter()](../reference/renderer)。
 
 本课示例统一使用如下输入：
 
@@ -121,7 +121,7 @@ const fonts = [
   { family: 'Receipt', url: '/fonts/receipt-regular.woff2', weight: '400' },
   { family: 'Receipt', url: '/fonts/receipt-bold.woff2', weight: '700' },
 ]
-const studio = createPrintStudio({ storage: false, rendering: { fonts } })
+const studio = createDesigner({ storage: false, rendering: { fonts } })
 ```
 
 `fontFamily: 'Receipt'` 的元素在渲染前自动加载对应字体文件；跨域字体需 CORS 允许嵌入。

@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import type { VueWrapper } from '@vue/test-utils'
 
 import { mount } from '@vue/test-utils'
@@ -8,12 +7,17 @@ import { defineComponent, h, nextTick } from 'vue'
 
 import type { DataSourceField } from '@/core/types'
 
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
+
 import { installDomainCommands } from '../commands/domain-commands'
 import SchemaTreeEditor from '../components/binding/schema-tree-editor.vue'
 import DataSourceDialog from '../components/dialogs/data-source-dialog.vue'
 import DesignerForm from '../components/forms/designer-form.vue'
 import { getEditorContext } from '../context/editor-context'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
+
+registerBuiltinElements()
 
 const ctx = getEditorContext()
 const wrappers: VueWrapper[] = []

@@ -6,8 +6,8 @@
 
 | 需求 | 扩展方式 |
 | --- | --- |
-| 新元素类型（HTML/PDF 输出 + 画布） | `ElementDefinition` 注册（`createPrintStudio({ elements })` 或插件 `ctx.canvas.registerElement`） |
-| 新输出格式 | `DocumentParser` 注册（`createPrintStudio({ parsers })`） |
+| 新元素类型（HTML/PDF 输出 + 画布） | `ElementDefinition` 注册（`createDesigner({ elements })` 或插件 `ctx.canvas.registerElement`） |
+| 新输出格式 | `DocumentParser` 注册（`createDesigner({ parsers })`） |
 | 界面按钮 / 面板 / 命令 | 插件 `PluginDefinition` |
 | 文案 | `createPluginLocale(id, messages)` |
 
@@ -40,8 +40,8 @@ const watermark = defineElement({
 
 ```ts
 // 1. 实例级：创建时传入；附加元素与内置元素同 id 时覆盖内置定义
-const studio = createPrintStudio({ elements: [watermark] })
-const renderer = createPrintRenderer({ elements: [watermark] })
+const studio = createDesigner({ elements: [watermark] })
+const renderer = createPrinter({ builtinElements, elements: [watermark] })
 
 // 2. 插件内注册（可获得画布预览组件等视图能力）
 const plugin = definePlugin({
@@ -81,7 +81,7 @@ getResources({ props }) {
 }
 ```
 
-- 宿主侧：业务字体经 `createPrintStudio({ rendering: { fonts } })` 提供字体文件（`PrintFont`：`family / url` 必填，`weight?` 可选），或由页面可读取的 `@font-face` 提供。
+- 宿主侧：业务字体经 `createDesigner({ rendering: { fonts } })` 提供字体文件（`PrintFont`：`family / url` 必填，`weight?` 可选），或由页面可读取的 `@font-face` 提供。
 
 ## 插件 PluginDefinition
 
@@ -115,7 +115,7 @@ const myPlugin = definePlugin({
   },
 })
 
-const studio = createPrintStudio({})
+const studio = createDesigner({})
 await studio.use(myPlugin) // 安装并启用；已安装时重新启用
 ```
 

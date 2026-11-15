@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import type { Component } from 'vue'
 
 import { flushPromises, mount } from '@vue/test-utils'
@@ -7,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 
 import { ZIndexKey } from '@/composables/use-z-index'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 
 import { installBuiltinCommands } from '../commands/builtins'
 import { installDomainCommands } from '../commands/domain-commands'
@@ -19,6 +20,8 @@ import ElementRenderer from '../components/stage/element-renderer.vue'
 import ContextMenu from '../components/ui/context-menu.vue'
 import { getEditorContext } from '../context/editor-context'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
+
+registerBuiltinElements()
 
 const ctx = getEditorContext()
 const disposers: (() => void)[] = []

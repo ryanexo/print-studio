@@ -1,6 +1,7 @@
 import vm from 'node:vm'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { registerBuiltinElements } from '@/elements'
 import { renderPrintTemplate } from '@/parser'
 
 import {
@@ -13,6 +14,8 @@ import {
 } from '../data-context'
 import { createElement } from '../document-model'
 import { defineElement, elementRegistry } from '../element-registry'
+
+registerBuiltinElements()
 
 afterEach(() => {
   elementRegistry.unregister('custom-binding')

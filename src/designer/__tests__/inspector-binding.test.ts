@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import type { VueWrapper } from '@vue/test-utils'
 
 import { mount } from '@vue/test-utils'
@@ -10,11 +9,15 @@ import type { ElementNode, InspectorField } from '@/core/types'
 
 import { ZIndexKey } from '@/composables/use-z-index'
 import { expressionBinding, propertyBinding } from '@/core/inspector'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 
 import BindingPicker from '../components/binding/binding-picker.vue'
 import InspectorFieldPanel from '../components/panels/inspector-field.vue'
 import { getEditorContext } from '../context/editor-context'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
+
+registerBuiltinElements()
 
 const ctx = getEditorContext()
 const wrappers: VueWrapper[] = []

@@ -5,9 +5,12 @@ import type { PrintDocument } from '@/core/types'
 
 import { createElement, createPage } from '@/core/document-model'
 import { PdfDraw } from '@/core/render/pdf-draw'
+import { registerBuiltinElements } from '@/elements'
 import { textElement } from '@/elements/definitions/text-element'
 
 import { renderPrintTemplate, renderPrintTemplatePdf } from '../index'
+
+registerBuiltinElements()
 
 const fillText = vi.fn()
 

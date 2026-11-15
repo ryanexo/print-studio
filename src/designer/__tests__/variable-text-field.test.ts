@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import type { VueWrapper } from '@vue/test-utils'
 
 import { mount } from '@vue/test-utils'
@@ -10,12 +9,16 @@ import type { BindingVariable } from '@/core/binding-expression'
 import type { SchemaFieldType } from '@/core/types'
 
 import { ZIndexKey } from '@/composables/use-z-index'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 import { i18n } from '@/locales/runtime'
 
 import VariableFormatterEditor from '../components/variable-text/variable-formatter-editor.vue'
 import VariableTextField from '../components/variable-text/variable-text-field.vue'
 import { getEditorContext } from '../context/editor-context'
 import { getTextInput } from '../services/text-input'
+
+registerBuiltinElements()
 
 const ctx = getEditorContext()
 const wrappers: VueWrapper[] = []

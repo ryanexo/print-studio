@@ -1,4 +1,4 @@
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 import type { DesignStudio } from '@printstack/print-studio'
 
 export type ProductLabelInput = {
@@ -102,7 +102,7 @@ export function buildProductLabels(studio: DesignStudio): void {
 }
 
 export async function renderProductLabels(): Promise<string> {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   try {
     buildProductLabels(studio)
     const { html, warnings } = await studio.toHTML(productLabelInput)

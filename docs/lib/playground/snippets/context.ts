@@ -1,8 +1,8 @@
-import { createEditorContext, usePrintStudio } from '@printstack/print-studio/vue'
+import { createEditorContext, useDesigner } from '@printstack/print-studio/vue'
 
 export function createSharedWorkspace() {
   const context = createEditorContext({ storage: false })
-  const studio = usePrintStudio({ context, defaultElementType: 'text' })
+  const studio = useDesigner({ context, defaultElementType: 'text' })
 
   function dispose() {
     studio.dispose()

@@ -1,14 +1,14 @@
 import type { PrintDocument } from '../src/core/types'
 
 import { buildSampleInput } from '../src/core/data-source'
-import { createPrintRenderer } from '../src/runtime/print-renderer'
+import { createPrinter } from '../src/runtime/print-renderer'
 
 async function render(
   format: 'html' | 'pdf',
   document: PrintDocument,
   input?: Record<string, unknown>,
 ) {
-  const renderer = createPrintRenderer()
+  const renderer = createPrinter()
   try {
     const data = input ?? buildSampleInput(document)
     if (format === 'html') {

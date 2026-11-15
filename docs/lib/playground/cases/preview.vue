@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { onScopeDispose, ref } from 'vue'
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
 import { buildOrder, orderInput } from '../../examples/snippets/order'
 import { createPreviewController } from '../snippets/output'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 buildOrder(studio)
 
 const status = ref('选择预览方式后点击按钮')

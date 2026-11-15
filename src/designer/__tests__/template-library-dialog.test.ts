@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import type { VueWrapper } from '@vue/test-utils'
 
 import { flushPromises, mount } from '@vue/test-utils'
@@ -6,10 +5,15 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
+
 import TemplateLibraryDialog from '../components/dialogs/template-library-dialog.vue'
 import { getEditorContext } from '../context/editor-context'
 import { builtinEventsPlugin } from '../plugins/domain-builtins'
 import { templateLibraryPlugin } from '../plugins/template-library'
+
+registerBuiltinElements()
 
 const { loadFrame } = vi.hoisted(() => {
   return { loadFrame: vi.fn() }

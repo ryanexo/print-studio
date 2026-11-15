@@ -1,10 +1,13 @@
-// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getStudioContext } from '@/designer/facade/bindings'
 import PrintDesigner from '@/designer/print-designer.vue'
-import { createPrintStudio } from '@/index'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
+import { createDesigner } from '@/index'
+
+registerBuiltinElements()
 
 vi.mock('@/designer/components/designer-shell.vue', () => {
   return { default: { template: '<div data-workspace />' } }
@@ -42,7 +45,7 @@ function mountDesigner(
 
 describe('embedded startup loading', () => {
   it('shares a public studio with the designer and preserves its ownership on unmount', async () => {
-    const studio = createPrintStudio()
+    const studio = createDesigner()
     try {
       const page = studio.page.active
       if (!page) {

@@ -19,6 +19,7 @@
       "@printstack/print-studio/runtime": [
         "dist/lib/runtime/print-renderer.d.ts"
       ],
+      "@printstack/print-studio/printer": ["dist/lib/printer.d.ts"],
       "@printstack/print-studio/vue": ["dist/lib/vue.d.ts"]
     }
   }

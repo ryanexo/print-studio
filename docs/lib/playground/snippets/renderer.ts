@@ -1,8 +1,8 @@
 import { createErrorRuntime } from '@printstack/print-studio'
 import type { PrintFont } from '@printstack/print-studio'
 import { deserializeDocument } from '@printstack/print-studio/core'
-import { createPrintRenderer } from '@printstack/print-studio/runtime'
-import type { PrintRenderer, PrintRendererOptions } from '@printstack/print-studio/runtime'
+import { builtinElements, createPrinter } from '@printstack/print-studio/printer'
+import type { PrintRenderer, PrintRendererOptions } from '@printstack/print-studio/printer'
 
 export async function renderTemplate(
   source: unknown,
@@ -10,6 +10,7 @@ export async function renderTemplate(
   fonts: PrintFont[] = [],
 ) {
   const options: PrintRendererOptions = {
+    builtinElements,
     errors: createErrorRuntime({
       report(event) {
         console.error('输出失败', event.context.source, event.error)
@@ -17,7 +18,7 @@ export async function renderTemplate(
     }),
     rendering: { fonts, worker: false, workerTimeoutMs: 60000 },
   }
-  const renderer: PrintRenderer = createPrintRenderer(options)
+  const renderer: PrintRenderer = createPrinter(options)
 
   try {
     const { document: template, skippedTypes } = deserializeDocument(

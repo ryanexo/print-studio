@@ -1,14 +1,17 @@
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PrintDocument } from '@/core/types'
 
 import { createElement, createPage } from '@/core/document-model'
 import { elementRegistry } from '@/core/element-registry'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 
-import { createPrintRenderer } from '../print-renderer'
+import { createPrinter } from '../print-renderer'
 
-const instances: ReturnType<typeof createPrintRenderer>[] = []
+registerBuiltinElements()
+
+const instances: ReturnType<typeof createPrinter>[] = []
 
 afterEach(() => {
   for (const instance of instances.splice(0)) {
@@ -26,7 +29,7 @@ function fixture(): PrintDocument {
 
 describe('print renderer runtime', () => {
   it('renders actual input without changing the saved template', async () => {
-    const studio = createPrintRenderer()
+    const studio = createPrinter()
     instances.push(studio)
     const template = fixture()
     const snapshot = JSON.stringify(template)
@@ -43,7 +46,7 @@ describe('print renderer runtime', () => {
     if (!text) {
       throw new Error('Text element missing')
     }
-    const first = createPrintRenderer({
+    const first = createPrinter({
       elements: [
         {
           ...text,
@@ -55,7 +58,7 @@ describe('print renderer runtime', () => {
         },
       ],
     })
-    const second = createPrintRenderer({
+    const second = createPrinter({
       elements: [
         {
           ...text,
@@ -81,7 +84,7 @@ describe('print renderer runtime', () => {
     const capture = vi
       .fn()
       .mockResolvedValue({ duplicate: false, handled: true })
-    const studio = createPrintRenderer({
+    const studio = createPrinter({
       errors: { addRule: () => () => {}, capture, subscribe: () => () => {} },
       parsers: [
         {

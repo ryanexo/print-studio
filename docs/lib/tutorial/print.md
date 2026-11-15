@@ -30,13 +30,13 @@ console.log(warnings)
 
 ```ts
 import { deserializeDocument } from '@printstack/print-studio/core'
-import { createPrintRenderer } from '@printstack/print-studio/runtime'
+import { builtinElements, createPrinter } from '@printstack/print-studio/printer'
 
 export async function printStoredTemplate(
   templateJson: string,                // 已有的模板 JSON（见第 7 课）
   input: Record<string, unknown>,      // 本次打印数据（见第 6 课）
 ) {
-  const renderer = createPrintRenderer() // 纯输出入口，成员见 createPrintRenderer() 参考
+  const renderer = createPrinter({ builtinElements }) // 纯输出入口，成员见 createPrinter() 参考
   try {
     const { document: template } = deserializeDocument(templateJson, renderer.elements)
     return await renderer.print(template, input, { timeoutMs: 30000 })

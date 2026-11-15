@@ -11,6 +11,7 @@ import type {
 
 import { createErrorRuntime } from '@/components/error-fallback/core'
 import { createRuntimeConfig } from '@/core/runtime-config'
+import { builtinElements } from '@/elements'
 import { createRenderRuntime } from '@/parser'
 
 import type { BrowserOutputOptions } from './browser-output'
@@ -25,10 +26,13 @@ export interface PrintRendererOptions
   errors?: ErrorRuntime
 }
 
-export function createPrintRenderer(options: PrintRendererOptions = {}) {
+export function createPrinter(options: PrintRendererOptions = {}) {
   const config = createRuntimeConfig(options)
   const errors = options.errors ?? createErrorRuntime()
-  const registries = createRegistries(options)
+  const registries = createRegistries({
+    ...options,
+    builtinElements: options.elements ? [] : builtinElements,
+  })
   const runtime = createRenderRuntime({
     ...registries,
     config: () => config.rendering,
@@ -121,4 +125,5 @@ export function createPrintRenderer(options: PrintRendererOptions = {}) {
   return { dispose, errors, ...registries, preview, print, toHTML, toPDF }
 }
 
-export type PrintRenderer = ReturnType<typeof createPrintRenderer>
+export type Printer = ReturnType<typeof createPrinter>
+export type PrintRenderer = Printer

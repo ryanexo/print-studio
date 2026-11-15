@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
 import CaseRunner from './case-runner.vue'
 import type { RunnerCase } from '../runner'
@@ -9,7 +9,7 @@ const cases: RunnerCase[] = [
     id: 'table-fill',
     label: '出入库单固定行数补空行',
     async run() {
-      const studio = createPrintStudio({ storage: false })
+      const studio = createDesigner({ storage: false })
       try {
         studio.document.create() // 从空白文档开始搭建
         const page = studio.page.active

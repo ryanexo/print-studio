@@ -6,6 +6,7 @@ import { createElement, createSeedDocument } from '@/core/document-model'
 import { ElementRegistry } from '@/core/element-registry'
 import { PdfDraw } from '@/core/render/pdf-draw'
 import { createEditorRuntime } from '@/designer/context/editor-runtime'
+import { registerBuiltinElements } from '@/elements'
 
 import { createPenElement } from '../element'
 import {
@@ -15,6 +16,8 @@ import {
   readPenPath,
 } from '../geometry'
 import { penToolPlugin } from '../pen-plugin'
+
+registerBuiltinElements()
 
 describe('pen plugin', () => {
   it('restores initial paths without manual element registration and enhances their preview', () => {

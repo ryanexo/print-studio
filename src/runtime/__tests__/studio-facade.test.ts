@@ -6,12 +6,12 @@ import type { DesignStudio } from '@/index'
 
 import { createSeedDocument } from '@/core/document-model'
 import { getStudioContext } from '@/designer/facade/bindings'
-import { createErrorRuntime, createPrintStudio } from '@/index'
+import { createDesigner, createErrorRuntime } from '@/index'
 
 const studios: DesignStudio[] = []
 
-function createStudio(options: Parameters<typeof createPrintStudio>[0] = {}) {
-  const studio = createPrintStudio(options)
+function createStudio(options: Parameters<typeof createDesigner>[0] = {}) {
+  const studio = createDesigner(options)
   studios.push(studio)
   return studio
 }

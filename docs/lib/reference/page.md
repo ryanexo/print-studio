@@ -56,7 +56,7 @@ page.elements.add({ type: 'text', props: { text: 'Hello' } })
 文档至少保留一页；`page.active` 始终返回当前活动页句柄，读取不会创建页面。删除活动页或恢复历史时自动解析有效活动页；最后一页不能删除。
 
 ```ts
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 
 // 创建 A4 横版页面
 const page = studio.page.create({

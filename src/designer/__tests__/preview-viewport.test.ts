@@ -1,9 +1,13 @@
-// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
+
 import { usePreviewViewport } from '../components/dialogs/use-preview-viewport'
+
+registerBuiltinElements()
 
 vi.mock('@/styles/scrollbar.css?raw', () => {
   return { default: '::-webkit-scrollbar-thumb { background: #4d4d4d; }' }

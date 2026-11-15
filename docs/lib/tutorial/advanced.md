@@ -11,13 +11,13 @@
 <PlaygroundEmbed example="mount-designer" title="第 12 课：命令式挂载设计器" :height="720" />
 
 ```ts
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 await studio.mount({ el: '#designer' }) // 容器需有明确高度；resolve 即界面与插件就绪
 studio.unmount()  // 只移除视图，实例与文档保留
 studio.dispose()  // 销毁实例
 ```
 
-挂载中的 `mount()` 若被 `unmount()` 打断，对应的 Promise 会以取消错误拒绝。Vue 项目可改用 `usePrintStudio()` + `<PrintDesigner :studio="studio" />`，见 [Vue 集成](../reference/vue-designer)。
+挂载中的 `mount()` 若被 `unmount()` 打断，对应的 Promise 会以取消错误拒绝。Vue 项目可改用 `useDesigner()` + `<PrintDesigner :studio="studio" />`，见 [Vue 集成](../reference/vue-designer)。
 
 ## 事件驱动集成
 
@@ -52,7 +52,7 @@ const errors = createErrorRuntime({
     console.error('输出失败', event.context.source, event.error)
   },
 })
-const studio = createPrintStudio({ storage: false, errors })
+const studio = createDesigner({ storage: false, errors })
 
 async function fetchTemplate(): Promise<string> {
   const response = await fetch('/api/templates/current')
@@ -136,7 +136,7 @@ SaaS 插件提供模板云存储、保存同步等能力；远程模板库可经
 ## Worker 渲染
 
 ```ts
-const studio = createPrintStudio({
+const studio = createDesigner({
   storage: false,
   rendering: { worker: true, workerTimeoutMs: 60000 },
 })

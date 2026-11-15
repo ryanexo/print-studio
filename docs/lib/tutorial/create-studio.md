@@ -1,15 +1,15 @@
 # 1. 创建实例
 
-一切从 `createPrintStudio()` 开始：它创建一个 `DesignStudio` 实例——文档、页面、元素、数据、输出与事件的统一操作入口。
+一切从 `createDesigner()` 开始：它创建一个 `DesignStudio` 实例——文档、页面、元素、数据、输出与事件的统一操作入口。
 
 前置：无（本课是教程起点）。后续所有课程都依赖本课创建的实例。
 
 ## 最小实例
 
 ```ts
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 
 // …业务操作…
 
@@ -33,7 +33,7 @@ studio.dispose() // 销毁实例
   ]"
 />
 
-完整选项见 API 参考 [createPrintStudio()](../reference/studio)。
+完整选项见 API 参考 [createDesigner()](../reference/studio)。
 
 ## 生命周期
 
@@ -44,7 +44,7 @@ studio.dispose() // 销毁实例
 | `dispose()` | 销毁实例：视图、事件订阅、插件与渲染资源一并释放，实例不可再用 |
 
 ```ts
-const studio = createPrintStudio({ storage: false })
+const studio = createDesigner({ storage: false })
 try {
   // 业务操作
 } finally {
@@ -56,7 +56,7 @@ try {
 实例销毁统一由 `dispose()` 承担，建议放在 `finally` 中保证执行。
 :::
 
-Vue 项目可用 `usePrintStudio()` 在组件作用域内创建实例并自动清理。`createPrintStudio()` 与 `usePrintStudio()` 两种入口的对比见指南 [简介 · 创建方式](../guide/introduction#创建方式)。
+Vue 项目可用 `useDesigner()` 在组件作用域内创建实例并自动清理。`createDesigner()` 与 `useDesigner()` 两种入口的对比见指南 [简介 · 创建方式](../guide/introduction#创建方式)。
 
 ## 检查点
 

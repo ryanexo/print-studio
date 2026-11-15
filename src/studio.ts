@@ -3,7 +3,7 @@ import type { DesignStudio, PrintStudioOptions } from './studio-types'
 import { createEditorRuntime } from './designer/context/editor-runtime'
 import { createStudioFacade } from './designer/facade/print-studio'
 
-export function createPrintStudio(
+export function createDesigner(
   options: PrintStudioOptions = {},
 ): DesignStudio {
   // 不再注入默认 createDocument：无业务上下文时由 document-store

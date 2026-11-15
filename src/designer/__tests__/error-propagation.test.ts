@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -7,6 +6,10 @@ import { createErrorRuntime } from '@/components/error-fallback/core'
 import { ErrorBoundary } from '@/components/error-fallback/ErrorBoundary'
 import { DesignerException } from '@/core/errors'
 import { createEditorContext } from '@/designer/context/editor-context'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
+
+registerBuiltinElements()
 
 const contexts: ReturnType<typeof createEditorContext>[] = []
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { createPrintStudio } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 
 import CaseRunner from './case-runner.vue'
 import type { RunnerCase } from '../runner'
@@ -10,7 +10,7 @@ import {
 } from '../../examples/snippets/product-label'
 
 async function runBuild() {
-  const studio = createPrintStudio({ storage: false })
+  const studio = createDesigner({ storage: false })
   try {
     buildProductLabels(studio)
     return {

@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import type { VueWrapper } from '@vue/test-utils'
 
 import { mount } from '@vue/test-utils'
@@ -12,10 +11,14 @@ import {
   resolveTemplateString,
   WarningCollector,
 } from '@/core/data-context'
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '@/elements'
 
 import BindingPicker from '../components/binding/binding-picker.vue'
 import { bindingPresets } from '../components/binding/binding-presets'
 import FieldTree from '../components/binding/field-tree.vue'
+
+registerBuiltinElements()
 
 const wrappers: VueWrapper[] = []
 const sources: DataSource[] = [
