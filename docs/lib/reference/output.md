@@ -39,14 +39,13 @@ const embedded = await studio.preview(input, {
 console.log(embedded.element, embedded.warnings)
 ```
 
-<ApiTable
+<ApiParams
   label="PreviewOptions"
-  :defaults="true"
   :rows="[
-    { name: 'container', type: 'HTMLElement', summary: '预览宿主容器', description: '需明确高度；缺省挂载到 body 并全屏展示' },
-    { name: 'mode', type: 'iframe | designer', summary: '预览方式', default: 'iframe', description: 'designer 独立挂载完整打印预览，无需挂载设计器' },
-    { name: 'signal', type: 'AbortSignal', summary: '取消渲染与帧就绪等待' },
-    { name: 'timeoutMs', type: 'number', summary: '等待上限', default: '60000', description: '覆盖字体准备、渲染与 iframe 资源就绪' },
+    { name: 'container', type: 'HTMLElement', description: '预览宿主容器；需明确高度；缺省挂载到 body 并全屏展示' },
+    { name: 'mode', type: 'iframe | designer', default: 'iframe', description: '预览方式；designer 独立挂载完整打印预览，无需挂载设计器' },
+    { name: 'signal', type: 'AbortSignal', description: '取消渲染与帧就绪等待' },
+    { name: 'timeoutMs', type: 'number', default: '60000', description: '等待上限；覆盖字体准备、渲染与 iframe 资源就绪' },
   ]"
 />
 

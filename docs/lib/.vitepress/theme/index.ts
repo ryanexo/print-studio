@@ -1,23 +1,37 @@
+import type { Theme } from 'vitepress'
+
 // 文档站自定义主题：VitePress 默认主题 + TDesign 风格定制。
 // 组件注册后可在任意 markdown 页直接使用（如 <ApiTable :rows="..." />）。
 import DefaultTheme from 'vitepress/theme'
-import type { Theme } from 'vitepress'
 
+// ApiDoc 组件系统：API 文档统一布局（容器 / 签名 / 参数 / 返回值 / 类型 / 示例）。
+import ApiDoc from '../components/display/api-doc.vue'
+import ApiExample from '../components/display/api-example.vue'
+import ApiParams from '../components/display/api-params.vue'
+import ApiReturn from '../components/display/api-return.vue'
+import ApiSignature from '../components/display/api-signature.vue'
 import ApiTable from '../components/display/api-table.vue'
-import DemoFrame from '../components/embed/demo-frame.vue'
-import PlaygroundEmbed from '../components/embed/playground-embed.vue'
+import ApiType from '../components/display/api-type.vue'
 import TypeBlock from '../components/display/type-block.vue'
 import WorkflowSteps from '../components/display/workflow-steps.vue'
-
+import DemoFrame from '../components/embed/demo-frame.vue'
+import PlaygroundEmbed from '../components/embed/playground-embed.vue'
+import '../components/display/api-doc.css'
 import './custom.css'
 
 export default {
-  extends: DefaultTheme,
   enhanceApp({ app }) {
     app.component('ApiTable', ApiTable)
     app.component('DemoFrame', DemoFrame)
     app.component('PlaygroundEmbed', PlaygroundEmbed)
     app.component('TypeBlock', TypeBlock)
     app.component('WorkflowSteps', WorkflowSteps)
+    app.component('ApiDoc', ApiDoc)
+    app.component('ApiSignature', ApiSignature)
+    app.component('ApiParams', ApiParams)
+    app.component('ApiReturn', ApiReturn)
+    app.component('ApiType', ApiType)
+    app.component('ApiExample', ApiExample)
   },
+  extends: DefaultTheme,
 } satisfies Theme

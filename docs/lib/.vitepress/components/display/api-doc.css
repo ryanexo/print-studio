@@ -1,0 +1,220 @@
+/*
+ * ApiDoc 组件系统共享样式。
+ * 全部颜色经由 --api-* 变量驱动，亮/暗色分别定义，不污染 VitePress 全局样式。
+ * 组件自身只写布局，视觉统一在此维护。
+ */
+
+/* ---- 色板：TDesign 色系 ---- */
+:root {
+  --api-border: #e3e9f2;
+  --api-border-strong: #d4ddeb;
+  --api-bg: #ffffff;
+  --api-bg-soft: #f6f8fb;
+  --api-bg-code: #f6f8fb;
+  --api-text-1: #212930;
+  --api-text-2: #4b5b6b;
+  --api-text-3: #7b8b9b;
+  --api-brand: #0052d9;
+  --api-brand-soft: rgba(0, 82, 217, 0.08);
+  --api-required: #d54941;
+  --api-tag-type-bg: rgba(0, 82, 217, 0.08);
+  --api-tag-type-text: #0052d9;
+  --api-tag-version-bg: #eef7ff;
+  --api-tag-version-text: #0052d9;
+
+  /* 代码高亮（低饱和） */
+  --api-hl-keyword: #0052d9;
+  --api-hl-type: #0e7a5f;
+  --api-hl-string: #a8582a;
+  --api-hl-comment: #8a97a6;
+  --api-hl-punct: #7b8b9b;
+}
+
+.dark {
+  --api-border: #2b3644;
+  --api-border-strong: #344052;
+  --api-bg: #1b2027;
+  --api-bg-soft: #1d242e;
+  --api-bg-code: #1d242e;
+  --api-text-1: #e3e9f2;
+  --api-text-2: #a8b6c6;
+  --api-text-3: #74839a;
+  --api-brand: #4a8dff;
+  --api-brand-soft: rgba(38, 111, 232, 0.16);
+  --api-required: #ed9d94;
+  --api-tag-type-bg: rgba(38, 111, 232, 0.18);
+  --api-tag-type-text: #6faaff;
+  --api-tag-version-bg: rgba(38, 111, 232, 0.22);
+  --api-tag-version-text: #6faaff;
+
+  --api-hl-keyword: #6faaff;
+  --api-hl-type: #5cc9a4;
+  --api-hl-string: #e0a072;
+  --api-hl-comment: #6b7889;
+  --api-hl-punct: #74839a;
+}
+
+/* ---- 结构基类 ---- */
+.api-doc {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--api-text-1);
+}
+
+.api-doc code {
+  font-family: var(--vp-font-family-mono);
+}
+
+/* 模块标题行：小号加粗、字距收紧 */
+.api-doc__heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 28px 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--api-text-2);
+  text-transform: uppercase;
+}
+
+.api-doc__heading::before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--api-brand);
+}
+
+/* 标签：类型 / 版本，低饱和底色 */
+.api-doc__tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 4px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+.api-doc__tag--type {
+  background: var(--api-tag-type-bg);
+  color: var(--api-tag-type-text);
+}
+
+.api-doc__tag--version {
+  background: var(--api-tag-version-bg);
+  color: var(--api-tag-version-text);
+}
+
+.api-doc__tag--required {
+  background: var(--api-tag-type-bg);
+  color: var(--api-required);
+}
+
+/* 代码面板：统一内边距、行高与横向滚动 */
+.api-doc__code {
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--api-bg-code);
+  border: 1px solid var(--api-border);
+  border-radius: 8px;
+  overflow-x: auto;
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--api-text-1);
+}
+
+.api-doc__code code {
+  font-family: inherit;
+}
+
+/* 高亮 token */
+.api-highlight__keyword {
+  color: var(--api-hl-keyword);
+}
+.api-highlight__type {
+  color: var(--api-hl-type);
+}
+.api-highlight__string {
+  color: var(--api-hl-string);
+}
+.api-highlight__comment {
+  color: var(--api-hl-comment);
+  font-style: italic;
+}
+.api-highlight__punctuation {
+  color: var(--api-hl-punct);
+}
+
+/* 紧凑表格基类 */
+.api-doc__table-wrap {
+  margin: 0;
+  border: 1px solid var(--api-border);
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+.api-doc__table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.api-doc__table th,
+.api-doc__table td {
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--api-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.api-doc__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.api-doc__table thead th {
+  background: var(--api-bg-soft);
+  color: var(--api-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.api-doc__table tbody tr:hover td {
+  background: var(--api-brand-soft);
+}
+
+.api-doc__table code {
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+/* 类型列（第 2 列）保底宽度，避免长类型逐字竖排换行 */
+.api-doc__table td:nth-child(2) {
+  min-width: 120px;
+}
+
+.api-doc__table td:nth-child(2) code,
+.api-doc__table td:nth-child(2) .api-doc__tag--type {
+  white-space: normal;
+  word-break: break-word;
+}
+
+.api-doc__desc {
+  color: var(--api-text-2);
+}
+
+@media (max-width: 768px) {
+  .api-doc {
+    font-size: 13.5px;
+  }
+
+  .api-doc__table {
+    min-width: 480px;
+  }
+}

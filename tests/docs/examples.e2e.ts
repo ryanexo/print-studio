@@ -26,11 +26,11 @@ test('首例可保存恢复，且页面卸载后可以重新创建', async ({ pa
   await expect(page.getByText('模板已保存', { exact: true })).toBeVisible()
   const savedName = await page.evaluate(() => {
     const saved = JSON.parse(
-      localStorage.getItem('print-demo:notice') ?? 'null',
+      localStorage.getItem('print-studio:notice') ?? 'null',
     )
     const originalName = saved.name
     saved.name = '浏览器恢复验收'
-    localStorage.setItem('print-demo:notice', JSON.stringify(saved))
+    localStorage.setItem('print-studio:notice', JSON.stringify(saved))
     return originalName
   })
   expect(savedName).toBe('欢迎模板（横向 A4）')
@@ -183,6 +183,7 @@ test('无效打印数据可修正后重新运行', async ({ page }) => {
 
 test('文档容器可重置，导航离开后移除运行容器', async ({ page }) => {
   await page.goto('/guide/getting-started')
+  await page.locator('iframe[title="快速上手演示"]').scrollIntoViewIfNeeded()
   const demo = page.frameLocator('iframe[title="快速上手演示"]')
   await expect(
     demo.getByRole('button', { exact: true, name: '保存模板' }),
@@ -398,3 +399,158 @@ test('Playground 编辑模式可运行示例并输出控制台日志', async ({ 
     '模板 JSON',
   )
 })
+
+// 案例与示例统一：全部案例 id 在编辑模式都有可运行的同名示例。
+// 无错误案例验证运行完成后控制台输出关键日志；设计器/事件类案例验证关键交互。
+for (const example of [
+  { id: 'code-first', log: 'HTML 已生成' },
+  { id: 'studio', log: '全选元素数' },
+  { id: 'document', log: '已保存并重新加载' },
+  { id: 'layout', log: '双面报告渲染页数' },
+  { id: 'output', log: '跨页明细页数' },
+  { id: 'extension', log: '色带 HTML 输出完成' },
+  { id: 'errors', log: '领域异常已转换为用户提示并记录' },
+  { id: 'state', log: '添加文本 / 撤销后观察右侧状态面板' },
+  { id: 'order', log: '订单文档输出完成' },
+]) {
+  test(`编辑模式示例可运行：${example.id}`, async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto(`/playground/index.html?mode=editor&example=${example.id}`)
+    await expect(page.locator('.pg-editor__status')).toContainText('运行完成', {
+      timeout: 60000,
+    })
+    await expect(
+      page.locator('.pg-editor__log').filter({ hasText: example.log }).first(),
+    ).toBeVisible({ timeout: 30000 })
+    expect(errors).toEqual([])
+  })
+}
+
+test('编辑模式事件示例可触发事件日志', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/playground/index.html?mode=editor&example=events')
+  const runner = page.frameLocator('iframe[title="Playground 运行预览"]')
+  await runner.getByRole('button', { exact: true, name: '新增页面' }).click()
+  // 事件日志展示在沙箱内的日志面板，不走宿主控制台
+  await expect(runner.locator('pre')).toContainText('page:added', {
+    timeout: 30000,
+  })
+  expect(errors).toEqual([])
+})
+
+test('案例页提供查看代码入口并跳转同名编辑示例', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/playground/index.html?example=document')
+  const viewCode = page.locator('.app-shell__nav a.pg-button')
+  await expect(viewCode).toHaveText('查看代码')
+  await expect(viewCode).toHaveAttribute(
+    'href',
+    '?mode=editor&example=document',
+  )
+  // 新窗口打开即为同 id 的编辑模式示例
+  await page.goto('/playground/index.html?mode=editor&example=document')
+  await expect(page.locator('.pg-editor__status')).toContainText('运行完成', {
+    timeout: 60000,
+  })
+  expect(errors).toEqual([])
+})
+
+// 设计器类示例直接 studio.mount({ el: document.body })，沙箱 body 必须有明确
+// 高度，否则挂载产物 height:100% 塌陷为 0，预览区设计器不可用。
+for (const example of [
+  { id: 'workspace', text: '欢迎来到' },
+  { id: 'mount-designer', text: '试试在下方设计器里直接编辑' },
+]) {
+  test(`编辑模式设计器示例撑满预览区：${example.id}`, async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto(`/playground/index.html?mode=editor&example=${example.id}`)
+    const runner = page.frameLocator('iframe[title="Playground 运行预览"]')
+    const designerFrame = runner.locator('iframe.print-studio-frame')
+    await expect(designerFrame).toBeVisible({ timeout: 30000 })
+    const fillsViewport = await designerFrame.evaluate((frame) => {
+      const sandbox = frame.ownerDocument.documentElement
+      return (
+        frame.clientHeight > 200 && frame.clientHeight === sandbox.clientHeight
+      )
+    })
+    expect(fillsViewport).toBe(true)
+    const designer = runner.frameLocator('iframe.print-studio-frame')
+    await expect(
+      designer.getByText(example.text, { exact: false }).first(),
+    ).toBeVisible({ timeout: 30000 })
+    expect(errors).toEqual([])
+  })
+}
+
+test('编辑器沙盒只读文件不可覆盖，示例修改可恢复', async ({ page }) => {
+  await page.goto('/playground/index.html?mode=editor&example=code-first')
+  await expect(page.locator('.pg-editor__status')).toContainText('运行完成', {
+    timeout: 60000,
+  })
+  await page.getByRole('button', { exact: true, name: 'index.html' }).click()
+  await expect(page.locator('.pg-editor__file-ro')).toHaveText('只读')
+  await expect(page.locator('.monaco-editor')).toHaveAttribute(
+    'data-uri',
+    /index\.html$/,
+  )
+  page.once('dialog', (dialog) => dialog.accept('index.html'))
+  await page.getByTitle('新建文件', { exact: true }).click()
+  await expect(
+    page.getByRole('button', { exact: true, name: 'index.html' }),
+  ).toHaveCount(1)
+
+  await page.getByRole('button', { exact: true, name: 'main.js' }).click()
+  await expect(page.locator('.monaco-editor')).toHaveAttribute(
+    'data-uri',
+    /main\.js$/,
+  )
+  page.once('dialog', (dialog) => dialog.accept('review.js'))
+  await page.getByTitle('新建文件', { exact: true }).click()
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        return new Promise((resolve, reject) => {
+          const request = indexedDB.open('print-studio-playground', 1)
+          request.onerror = () => reject(request.error)
+          request.onsuccess = () => {
+            const database = request.result
+            const read = database
+              .transaction('editor-projects')
+              .objectStore('editor-projects')
+              .get('pg-editor:code-first')
+            read.onerror = () => reject(read.error)
+            read.onsuccess = () => {
+              resolve(
+                Boolean(read.result?.files && 'review.js' in read.result.files),
+              )
+              database.close()
+            }
+          }
+        })
+      }),
+    )
+    .toBe(true)
+  await page.reload()
+  await expect(
+    page.getByRole('button', { exact: true, name: 'review.js' }),
+  ).toBeVisible()
+})
+
+for (const example of ['order', 'output', 'extension']) {
+  test('编辑模式 PDF 按钮可用：' + example, async ({ page }) => {
+    await page.goto('/playground/index.html?mode=editor&example=' + example)
+    await expect(page.locator('.pg-editor__status')).toContainText('运行完成', {
+      timeout: 60000,
+    })
+    const runner = page.frameLocator('iframe[title="Playground 运行预览"]')
+    const downloading = page.waitForEvent('download')
+    await runner.getByRole('button', { name: /导出.*PDF/ }).click()
+    const download = await downloading
+    const pdf = await readDownload(download)
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+  })
+}

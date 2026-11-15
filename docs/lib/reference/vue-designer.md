@@ -20,12 +20,11 @@ interface UsePrintStudioOptions extends PrintStudioOptions {
 const studio = usePrintStudio({ storage: false })
 ```
 
-<ApiTable
+<ApiParams
   label="选项"
-  :defaults="false"
   :rows="[
-    { name: 'context', type: 'EditorContext', summary: '显式复用已有上下文', description: '不传时先找祖先注入，再新建实例' },
-    { name: '其余选项', type: 'PrintStudioOptions', summary: '同 createPrintStudio', description: '仅在本次新建实例时应用；复用上下文时只应用 defaultElementType' },
+    { name: 'context', type: 'EditorContext', description: '显式复用已有上下文；不传时先找祖先注入，再新建实例' },
+    { name: '其余选项', type: 'PrintStudioOptions', description: '同 createPrintStudio；仅在本次新建实例时应用；复用上下文时只应用 defaultElementType' },
   ]"
 />
 
@@ -94,21 +93,21 @@ Props 更新规则：
 | `save()` | 触发保存 |
 | `isDirty()` | 查询未保存状态 |
 
-## mountPrintDesigner 低阶入口
+## attachDesigner 低阶入口
 
 ```ts
-function mountPrintDesigner(
+function attachDesigner(
   container: HTMLElement,
-  options: MountPrintDesignerOptions,
+  options?: MountPrintDesignerOptions,
 ): MountedPrintDesigner
 ```
 
 `@printstack/print-studio/designer` 的命令式挂载，**同步**返回句柄：
 
 ```ts
-import { mountPrintDesigner } from '@printstack/print-studio/designer'
+import { attachDesigner } from '@printstack/print-studio/designer'
 
-const mounted = mountPrintDesigner(container, { studio })
+const mounted = attachDesigner(container, { studio })
 await mounted.ready // 界面与插件就绪
 
 // mounted.studio —— 实例（未传 studio 时自建）

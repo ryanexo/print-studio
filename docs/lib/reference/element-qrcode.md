@@ -22,20 +22,19 @@ page.elements.add({
 
 ## 属性
 
-<ApiTable
+<ApiParams
   label="属性"
-  :defaults="true"
   :rows="[
-    { name: 'value', type: 'string', summary: '二维码内容', default: &quot;'https://example.com'&quot;, description: '支持数据绑定；内容越长模块越密' },
-    { name: 'level', type: 'string', summary: '容错等级', default: &quot;'M'&quot;, description: &quot;'L' / 'M' / 'Q' / 'H'，H 容错能力最高（约 30%）&quot; },
-    { name: 'version', type: 'number', summary: '指定版本', default: '0', description: '0 = 自动按内容选择；版本越高可容纳内容越多' },
-    { name: 'margin', type: 'number', summary: '静区边距', default: '1', description: '模块数' },
-    { name: 'logo', type: 'string', summary: '中心 Logo', default: &quot;''&quot;, description: 'dataURL；建议配合 level: H' },
-    { name: 'logoSize', type: 'number', summary: 'Logo 尺寸占比', default: '20', description: '%，10–30' },
-    { name: 'color', type: 'string', summary: '码点颜色', default: &quot;'#111111'&quot; },
-    { name: 'background', type: 'string', summary: '背景色', default: &quot;'#ffffff'&quot; },
-    { name: 'borderColor', type: 'string', summary: '外框颜色', default: &quot;'transparent'&quot; },
-    { name: 'borderWidth', type: 'number', summary: '外框宽度', default: '0', description: 'mm，0 = 无框' },
+    { name: 'value', type: 'string', description: '二维码内容；支持数据绑定；内容越长模块越密', default: &quot;'https://example.com'&quot; },
+    { name: 'level', type: 'string', description: &quot;容错等级；'L' / 'M' / 'Q' / 'H'，H 容错能力最高（约 30%）&quot;, default: &quot;'M'&quot; },
+    { name: 'version', type: 'number', description: '指定版本；0 = 自动按内容选择；版本越高可容纳内容越多', default: '0' },
+    { name: 'margin', type: 'number', description: '静区边距；模块数', default: '1' },
+    { name: 'logo', type: 'string', description: '中心 Logo；dataURL；建议配合 level: H', default: &quot;''&quot; },
+    { name: 'logoSize', type: 'number', description: 'Logo 尺寸占比；%，10–30', default: '20' },
+    { name: 'color', type: 'string', description: '码点颜色', default: &quot;'#111111'&quot; },
+    { name: 'background', type: 'string', description: '背景色', default: &quot;'#ffffff'&quot; },
+    { name: 'borderColor', type: 'string', description: '外框颜色', default: &quot;'transparent'&quot; },
+    { name: 'borderWidth', type: 'number', description: '外框宽度；mm，0 = 无框', default: '0' },
   ]"
 />
 

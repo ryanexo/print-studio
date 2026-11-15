@@ -1,13 +1,30 @@
 {
   "name": "@printstack/print-studio",
-  "version": "0.1.1",
+  "description": "Print Studio —— Web 打印，从此简单。轻量级 Web 打印解决方案：可视化设计模板、绑定业务数据，即可预览、打印并导出 HTML / PDF。",
+  "keywords": [
+    "print",
+    "printing",
+    "web-print",
+    "print-designer",
+    "report",
+    "template-designer",
+    "pdf",
+    "pdf-export",
+    "html-to-pdf",
+    "data-binding",
+    "barcode",
+    "qrcode",
+    "vue3",
+    "typescript"
+  ],
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "docs:api": "pnpm build:lib && vue-tsc -p docs/lib/tsconfig.json --noEmit",
-    "docs:dev": "pnpm docs:api && pnpm docs:playground && vitepress dev docs/lib",
-    "docs:build": "pnpm docs:api && pnpm docs:playground && vitepress build docs/lib",
+    "docs:dev": "pnpm docs:api && pnpm docs:playground && pnpm docs:designer && vitepress dev docs/lib",
+    "docs:build": "pnpm docs:api && pnpm docs:playground && pnpm docs:designer && vitepress build docs/lib",
     "docs:playground": "vite build --config docs/lib/playground/vite.config.mts && vite build --config docs/lib/playground/vendor.vite.config.mts",
     "docs:test": "playwright test --config tests/docs/playwright.config.ts",
     "docs:preview": "vitepress preview docs/lib",
@@ -28,7 +45,8 @@
     "lint": "eslint .",
     "lint:oxlint": "oxlint",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "docs:designer": "vite build --config docs/lib/designer/vite.config.mts"
   },
   "dependencies": {
     "@vueuse/core": "^15.0.0",

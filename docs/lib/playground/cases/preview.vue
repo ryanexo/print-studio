@@ -20,12 +20,14 @@ async function openPreview(mode: 'iframe' | 'designer', embed: boolean) {
     await document.fonts.ready
     preview ??= createPreviewController(studio)
     await preview.show(orderInput, mode, embed ? previewHost.value : undefined)
-    status.value =
-      mode === 'designer'
-        ? '完整打印预览已打开（designer 模式，独立挂载，无需挂载设计器）'
-        : embed
-          ? '预览已打开（iframe 模式，嵌入容器）'
-          : '预览已打开（iframe 模式，全屏遮罩，点右上角 × 关闭）'
+    if (mode === 'designer') {
+      status.value =
+        '完整打印预览已打开（designer 模式，独立挂载，无需挂载设计器）'
+    } else if (embed) {
+      status.value = '预览已打开（iframe 模式，嵌入容器）'
+    } else {
+      status.value = '预览已打开（iframe 模式，全屏遮罩，点右上角 × 关闭）'
+    }
   } catch (error) {
     status.value = error instanceof Error ? error.message : String(error)
     await studio.errors.capture(error, { source: 'docs.previewCase' })

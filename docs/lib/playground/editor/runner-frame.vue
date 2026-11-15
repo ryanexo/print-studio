@@ -20,7 +20,9 @@ const vendorVersion = String(Date.now())
 
 function handleMessage(event: MessageEvent) {
   const data = event.data
-  if (!data || data.source !== 'runner') return
+  if (!data || data.source !== 'runner') {
+    return
+  }
   if (data.type === 'ready' && pendingFiles) {
     const files = pendingFiles
     pendingFiles = null

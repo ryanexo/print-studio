@@ -12,6 +12,7 @@ docs/lib/api/
 docs/lib/.vitepress/cache/
 docs/lib/.vitepress/dist/
 docs/lib/public/playground/
+docs/lib/public/designer/
 test-results/
 playwright-report/
 .saas-data/

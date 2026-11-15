@@ -37,10 +37,10 @@ if (mode === 'vue') {
   app.mount(container)
   designer = { ready, unmount: () => app.unmount() }
 } else {
-  const { mountPrintDesigner }: typeof import('@/designer') = await import(
+  const { attachDesigner }: typeof import('@/designer') = await import(
     /* @vite-ignore */ `${entry}designer.${parameters.has('lib') ? 'js' : 'ts'}`
   )
-  designer = mountPrintDesigner(container, options)
+  designer = attachDesigner(container, options)
 }
 
 Object.assign(window, { designer })

@@ -4,7 +4,7 @@
 
 | 能力 | 说明 | 关键 API |
 | --- | --- | --- |
-| 可视化设计器 | 隔离 iframe 视图，页面、元素、参考线与撤销历史完整可用 | `studio.mount()`、`<PrintDesigner>` |
+| 可视化设计器 | 页面、元素、参考线与撤销历史完整可用 | `studio.mount()`、`<PrintDesigner>` |
 | 八种内置元素 | 文本、矩形、圆形、线条、图片、条形码、二维码、表格 | `elements.add({ type })` |
 | 数据绑定 | 表达式 <span v-pre>`{{ 路径 \| 格式化 }}`</span> + 结构化绑定 + 文档变量 | `dataSource.upsert()` |
 | 循环与批量 | 标签平铺、每条一页、表格跨页与补空行 | `repeatGroup.create()` |

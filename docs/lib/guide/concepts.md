@@ -1,6 +1,65 @@
 # 核心概念
 
-以下概念是理解库集成 API 组织结构的基础。
+## 整体架构
+
+库按「框架无关内核 + 能力层」分层，依赖只自上而下：
+
+```text
+core（框架无关：文档模型 · 几何 · 数据上下文 · 事件 · 注册表）
+  ▲
+  ├─ elements  八种内置元素定义
+  ├─ designer  可视化设计器（状态 · 命令 · 插件 · 视图）
+  ├─ parser    文档展开与 HTML / PDF 解析器、渲染运行时
+  └─ plugins   可选业务插件（如 SaaS 服务集成）
+```
+
+- `core` 不依赖任何上层模块。
+- `parser` 同样不依赖设计器，可脱离设计器独立使用——`createPrintRenderer()` 即基于此。
+
+## 核心模块
+
+| 模块 | 职责 | 包入口 |
+| --- | --- | --- |
+| core | 文档模型、页面与元素结构、数据上下文与绑定表达式、元素注册表、错误类型 | `@printstack/print-studio/core` |
+| elements | 内置元素定义：属性 Schema、渲染、测量与分页能力 | 随主入口自动注册 |
+| designer | 设计器界面、状态管理、命令与事件、插件系统、挂载入口 | `/designer`、`/vue` |
+| parser | 渲染前文档展开、HTML / PDF 解析器、渲染运行时 | 随主入口、`/runtime` |
+| plugins | 可选业务插件与外部服务集成 | `/saas` |
+
+## 模块之间的关系
+
+- **注册表协作**：`designer` 与 `parser` 经 `elementRegistry` / `parserRegistry` 查找元素与解析器能力，不出现按元素类型硬编码的分支；两侧注册的定义需保持一致。
+- **编辑与输出分离**：`designer` 只负责编辑与状态，输出一律走 `parser` 模块的渲染管线。
+- **插件经契约访问宿主**：业务插件通过 `PluginDefinition` 契约获得按权限约束的能力（命令、事件、面板、文档读写），不直连内部状态，见[插件与扩展](../reference/plugins)。
+
+## 设计理念
+
+- **模板与数据分离**：模板 JSON 持久化，业务数据渲染时注入，不写回模板。
+- **文档是唯一数据源**：文档数据只存于文档模型，编辑统一提交历史（撤销 / 重做），不另存副本。
+- **注册表驱动**：元素、解析器、命令、面板等能力按标识注册查找，新增能力不改内核代码（开闭原则）。
+- **命令与事件是统一入口**：菜单、快捷键等动作都是命令；状态变化派生语义事件（如 `selection:changed`），扩展方监听而非侵入。
+- **异常分类处理**：编程错误直接抛出快速失败；领域操作失败抛出 `DesignerException` 统一展示；预期分支（未选中、用户取消）不作为异常。
+
+## 核心术语
+
+| 术语 | 英文 / 代码 | 说明 |
+| --- | --- | --- |
+| 文档 | Document / `PrintDocument` | 可保存为 JSON 的完整模板模型 |
+| 页面 | Page / `PageNode` | 单个打印页面，有物理尺寸与元素列表 |
+| 画布 | Canvas | 承载页面的编辑视图，可平移缩放，不是纸张本身 |
+| 元素 | Element / `ElementNode` | 页面中的可编辑对象（文本、表格、条形码等） |
+| 元素定义 | Element Definition / `ElementDefinition` | 一种元素类型的属性与能力描述，不是元素实例 |
+| 图层 | Layer | 图层面板中元素的呈现与叠放，一个元素即一个图层 |
+| 页面模板 | Page Template / `PageTemplate` | 多页共用的页眉页脚等内容，InDesign 主页式母版 |
+| 数据源 | Data Source / `DataSource` | 模板级数据结构声明，`key` 对应打印输入顶层键 |
+| 数据绑定 | Data Binding / `bindings` | 元素属性关联数据字段的机制 |
+| 打印数据 | Print Input / `input` | 渲染时注入的实际业务数据 |
+| 循环区块 | Repeat Group / `RepeatGroup` | 一组元素按数组数据重复排布 |
+| 跟随块 | Follow Block / `FollowBlock` | 元素组跟随目标（表格 / 循环区块）排布的区块 |
+| 文档展开 | Document Expansion / `expandDocument` | 渲染前解析绑定、物化循环区块并自动分页 |
+| 解析器 | Parser / `DocumentParser` | 把展开后的文档转为 HTML、PDF 等输出 |
+| 命令 | Command / `CommandRegistry` | 菜单与快捷键动作的统一执行入口 |
+| 事件 | Event / `DesignerEventMap` | 状态与动作的语义通知，如 `selection:changed` |
 
 ## 文档（PrintDocument）与「模板」
 
@@ -46,9 +105,11 @@
 - **补空行**：`fillEmptyRows` 用空白行补满本页余量；配置 `rowsPerPage` 时补齐到固定行数。
 - **合计**：`summary` 提供每页小计（`scope: 'eachPage'`）与全量合计（`scope: 'lastPage'`）。
 
-## 输出与渲染管线
+## 数据流与执行机制
 
-所有输出走同一条管线：
+编辑态：设计器内的工具与命令修改文档模型并统一提交历史；状态变化派生语义事件，扩展方通过事件与状态快照感知，不直接改写内部数据。
+
+输出态：所有输出走同一条管线：
 
 ```text
 input → 解析绑定 → 文档展开（循环区块物化、自动分页）→ 输出解析器渲染 → HTML / PDF
@@ -59,7 +120,7 @@ input → 解析绑定 → 文档展开（循环区块物化、自动分页）�
 ## 生命周期
 
 ```text
-createPrintStudio()  ──mount()──▶ 设计器视图（按需加载，隔离 iframe）
+createPrintStudio()  ──mount()──▶ 设计器视图（按需加载）
       │                     │
       │◀──── unmount() ─────┘   只卸视图，实例保留
       ▼

@@ -5,10 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Playground Runner</title>
     <style>
+      /* html/body 给定视口高度：设计器类示例直接 studio.mount({ el: document.body })，
+         挂载产物 height:100% 依赖容器有明确高度；HTML 输出类示例内容超出时
+         仍由根元素滚动，不受影响。 */
       html,
       body {
         margin: 0;
         padding: 0;
+        height: 100%;
         background: #ffffff;
       }
       .pg-runner__hint {
@@ -39,7 +43,8 @@
         map.type = 'importmap'
         map.textContent = JSON.stringify({
           imports: {
-            '@printstack/print-studio': './vendor/pg-vendor.js?v=' + (version || '0'),
+            '@printstack/print-studio':
+              './vendor/pg-vendor.js?v=' + (version || '0'),
           },
         })
         document.head.appendChild(map)
@@ -49,11 +54,13 @@
   </head>
   <body>
     <div class="pg-runner__hint">
-      点击<strong>运行</strong>后，代码输出（模板预览 / 设计器界面）将显示在这里。
+      点击
+      <strong>运行</strong>
+      后，代码输出（模板预览 / 设计器界面）将显示在这里。
     </div>
     <!-- 经典脚本引导：接收运行消息、桥接 console、动态导入用户代码。 -->
     <script>
-      (function () {
+      ;(function () {
         'use strict'
 
         var RUNNER_SOURCE = 'runner'
@@ -69,7 +76,14 @@
           if (depth > 3) return '…'
           if (typeof value === 'string') return value
           if (value instanceof Error) {
-            return value.name + ': ' + value.message + (value.stack ? '\n' + String(value.stack).split('\n').slice(0, 4).join('\n') : '')
+            return (
+              value.name +
+              ': ' +
+              value.message +
+              (value.stack
+                ? '\n' + String(value.stack).split('\n').slice(0, 4).join('\n')
+                : '')
+            )
           }
           if (typeof value === 'function') {
             return '[Function ' + (value.name || 'anonymous') + ']'
@@ -78,12 +92,12 @@
           if (value === null || typeof value !== 'object') return String(value)
           try {
             if (Array.isArray(value)) {
-              var head = value
-                .slice(0, 20)
-                .map(function (item) {
-                  return serialize(item, depth + 1)
-                })
-              return '[' + head.join(', ') + (value.length > 20 ? ', …' : '') + ']'
+              var head = value.slice(0, 20).map(function (item) {
+                return serialize(item, depth + 1)
+              })
+              return (
+                '[' + head.join(', ') + (value.length > 20 ? ', …' : '') + ']'
+              )
             }
             var keys = Object.keys(value).slice(0, 20)
             var body = keys.map(function (key) {
@@ -114,7 +128,11 @@
         window.addEventListener('error', function (event) {
           var location =
             event.filename && event.lineno
-              ? ' (' + event.filename.split('/').pop() + ':' + event.lineno + ')'
+              ? ' (' +
+                event.filename.split('/').pop() +
+                ':' +
+                event.lineno +
+                ')'
               : ''
           post({
             type: 'log',
@@ -199,9 +217,7 @@
           try {
             var mainUrl = resolveFile(entry, files)
             // 动态导入用户代码模块；顶层 await 由模块语义天然支持。
-            new Function(
-              'return import(' + JSON.stringify(mainUrl) + ')',
-            )()
+            new Function('return import(' + JSON.stringify(mainUrl) + ')')()
               .then(function () {
                 post({ type: 'status', status: 'done' })
               })

@@ -38,7 +38,7 @@ off()
 trace()
 ```
 
-完整事件目录与触发时机见 [事件 API](../reference/events)。刷新按钮状态优先 `studio.state.subscribe()`。
+完整事件目录与触发时机见 [事件](../guide/events)。刷新按钮状态优先 `studio.state.subscribe()`。
 
 ## 统一错误处理
 
@@ -153,4 +153,4 @@ const studio = createPrintStudio({
 - 自定义字体 CORS 配置
 - 打印场景引导用户勾选「背景图形」
 
-教程完结。回顾全程：[完整打印工作流](../workflow/)。
+教程完结。回顾全程：[完整接入流程](../guide/workflow)。

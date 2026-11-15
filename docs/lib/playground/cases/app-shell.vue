@@ -2,10 +2,10 @@
 import { playgroundExamples } from '../example-registry'
 
 const props = defineProps<{
-  /** 当前案例 id，用于切换器回显 */
-  example: string
   /** 嵌入文档站 iframe 时隐藏自带头部，由文档侧 ExampleFrame 提供操作 */
   embedded?: boolean
+  /** 当前案例 id，用于切换器回显 */
+  example: string
 }>()
 
 function switchExample(event: Event) {
@@ -39,6 +39,15 @@ function switchExample(event: Event) {
             </option>
           </select>
         </label>
+        <!-- 编辑模式示例与案例同 id：案例代码在该示例中查看与修改 -->
+        <a
+          class="pg-button"
+          :href="`?mode=editor&example=${props.example}`"
+          target="_blank"
+          rel="noopener"
+        >
+          查看代码
+        </a>
       </div>
     </header>
     <main class="app-shell__body">

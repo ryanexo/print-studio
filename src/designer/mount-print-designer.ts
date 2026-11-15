@@ -8,7 +8,7 @@ import { createPresetDocument } from './presets'
 
 const containers = new WeakMap<HTMLElement, MountedPrintDesigner>()
 
-export function mountPrintDesigner(
+export function attachDesigner(
   container: HTMLElement,
   options: MountPrintDesignerOptions = {},
 ): MountedPrintDesigner {

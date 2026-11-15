@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 /** TypeScript 类型定义展示块：带复制按钮的深色代码面板。 */
 const props = defineProps<{
@@ -10,16 +10,29 @@ const props = defineProps<{
 }>()
 
 const copied = ref(false)
+const copyFailed = ref(false)
+
+const buttonText = computed(() => {
+  if (copyFailed.value) {
+    return '复制失败'
+  }
+  if (copied.value) {
+    return '已复制'
+  }
+  return '复制'
+})
 
 async function copy() {
   try {
     await navigator.clipboard.writeText(props.code)
     copied.value = true
+    copyFailed.value = false
     window.setTimeout(() => {
       copied.value = false
     }, 1500)
   } catch {
-    // 剪贴板不可用时静默失败（如非安全上下文）
+    // 剪贴板不可用（如非安全上下文）属预期分支，就地提示不抛异常
+    copyFailed.value = true
   }
 }
 </script>
@@ -28,8 +41,13 @@ async function copy() {
   <section class="type-block">
     <header class="type-block__header">
       <span class="type-block__title">{{ props.title ?? 'Type Definition' }}</span>
-      <button class="type-block__copy" type="button" @click="copy">
-        {{ copied ? '已复制' : '复制' }}
+      <button
+        class="type-block__copy"
+        :class="{ 'type-block__copy--error': copyFailed }"
+        type="button"
+        @click="copy"
+      >
+        {{ buttonText }}
       </button>
     </header>
     <pre class="type-block__code"><code>{{ props.code }}</code></pre>
@@ -77,6 +95,11 @@ async function copy() {
 .type-block__copy:hover {
   border-color: var(--vp-c-brand-1);
   color: var(--vp-c-brand-1);
+}
+
+.type-block__copy--error {
+  border-color: var(--vp-c-danger-1, #d54941);
+  color: var(--vp-c-danger-1, #d54941);
 }
 
 .type-block__code {

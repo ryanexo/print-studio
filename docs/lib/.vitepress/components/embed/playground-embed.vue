@@ -20,10 +20,6 @@ const props = withDefaults(
 )
 const generation = ref(0)
 
-function reset() {
-  generation.value += 1
-}
-
 const frameSrc = computed(() => {
   const query = new URLSearchParams({ mode: 'editor', embed: '1' })
   if (props.example) {
@@ -39,6 +35,10 @@ const standaloneSrc = computed(() => {
   }
   return withBase(`/playground/index.html?${query.toString()}`)
 })
+
+function reset() {
+  generation.value += 1
+}
 </script>
 
 <template>

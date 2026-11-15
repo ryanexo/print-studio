@@ -1,104 +1,206 @@
 # 快速开始
 
-从新的 Vue 3 项目开始，完成「打开设计器 → 编辑模板 → 保存与恢复 → 预览与打印」的全流程。无需后端服务支持。可通过[在线 Playground](../playground/index.html?mode=editor){target="_blank"} 在线修改并运行示例代码；本地代码接入方式参见[循序渐进教程](../tutorial/)。
+面向把设计器接入自己业务系统的开发者，完成「安装 → 选择接入方式 → 模板保存与加载 → 配置偏好 → 预览与打印」的全流程。可通过[在线 Playground](../playground/index.html?mode=editor){target="_blank"} 在线修改并运行示例代码；API 细节见 [API 参考](../reference/studio)。
 
-以下示例展示完整的接入效果：
+## 安装
 
-<DemoFrame example="workspace" title="快速上手演示" :height="700" />
+::: code-group
 
-## 创建 Vue 项目
-
-```bash
-pnpm create vite print-demo --template vue-ts
-cd print-demo
-pnpm install
-```
-
-已有 Vue 3.5+ 项目可跳过本步。
-
-## 安装库
-
-```bash
+```bash [pnpm]
 pnpm add @printstack/print-studio
 ```
 
-Vue 已作为运行时依赖自动安装，无需手动引入样式。无需为设计器单独安装 Pinia 插件。
+```bash [npm]
+npm install @printstack/print-studio
+```
 
-## 编写第一个设计器页面
+```bash [yarn]
+yarn add @printstack/print-studio
+```
 
-不传任何模板时，设计器默认打开**内置欢迎模板**（横向 A4 海报，可直接试用）。将 `src/App.vue` 替换为：
+:::
 
-```vue
+### 环境要求与兼容范围
+
+- **浏览器**：Chrome / Edge / Firefox / Safari 现代版本；系统打印行为由浏览器决定，建议按目标浏览器实际验收。
+- **模块格式**：纯 ESM 包，不提供 CommonJS 接入。
+- **移动端**：可打开文档；设计器需要足够的容器宽高。
+- **Node.js / SSR**：模板渲染依赖浏览器环境，不在服务端直接运行；服务端输出需以无头浏览器等宿主承载。
+- **PDF / 图片 / 字体**：浏览器资源加载与跨域策略参与输出结果，需用实际资源验证。
+
+## 选择接入方式
+
+按业务场景二选一，两种方式可同时使用：
+
+| 接入方式 | 适用场景 | 需要的能力 |
+| --- | --- | --- |
+| **嵌入设计器** | 让用户在系统内可视化设计、维护模板 | `PrintDesigner` 组件（Vue）或 `studio.mount()`（任意技术栈） |
+| **仅输出，不嵌设计器** | 只在业务页面用已有模板渲染数据、预览打印 | 仅 `createPrintStudio()`，不调用 `mount()`；或更轻量的 `createPrintRenderer()` |
+
+不嵌入设计器时，设计器视图与相关插件代码不会加载（视图运行时按需加载），纯输出用法参见 [createPrintRenderer() 参考](../reference/renderer)。
+
+### 方式一：嵌入设计器（Vue 应用）
+
+```vue :line-numbers
 <script setup lang="ts">
 import { PrintDesigner, usePrintStudio } from '@printstack/print-studio/vue'
 
-const STORAGE_KEY = 'print-demo:template'
-
 const studio = usePrintStudio({
-  storage: false, // 关闭自动草稿；点「保存模板」才写入
+  storage: false, // 关闭自动草稿，见下文「配置偏好与草稿」
   onSave: async (document) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(document))
+    await fetch('/api/templates', {
+      method: 'POST',
+      body: JSON.stringify(document),
+    })
   },
 })
-
-async function saveTemplate() {
-  await studio.document.save()
-}
-
-function restoreTemplate() {
-  const raw = localStorage.getItem(STORAGE_KEY)
-  if (raw) {
-    studio.document.loadJson(raw)
-  }
-}
-
-async function preview() {
-  await studio.preview()
-}
-
-async function print() {
-  await studio.print()
-}
 </script>
 
 <template>
-  <div style="height: 80vh; display: flex; flex-direction: column">
-    <div style="display: flex; gap: 8px; padding: 8px">
-      <span>{{ studio.document.dirty ? '未保存' : '无待保存修改' }}</span>
-      <button @click="saveTemplate">保存模板</button>
-      <button @click="restoreTemplate">恢复模板</button>
-      <button @click="preview">预览</button>
-      <button @click="print">打印</button>
-    </div>
-    <div style="flex: 1; min-height: 0">
-      <PrintDesigner :studio="studio" />
-    </div>
+  <!-- 容器需要有明确高度 -->
+  <div style="height: 80vh">
+    <PrintDesigner :studio="studio" />
   </div>
 </template>
 ```
 
-若使用 Vite 模板，删除 `src/main.ts` 中模板自带的 `import './style.css'`，避免演示页样式影响设计器布局。
-
 要点：
 
-- `usePrintStudio()` 在页面 setup 作用域中创建实例，传给 `PrintDesigner` 后代码与界面操作同一份文档；页面卸载时自动清理。
-- 设计器容器需要明确高度（示例用 flex 撑满剩余空间）。
-- 无 `initialDocument` 时默认打开内置欢迎模板；业务模板可用 `initialDocument` 传入或 `studio.document.loadJson()` 加载，见[模板保存与加载](../tutorial/save-load)。
+- `usePrintStudio()` 在 setup 作用域中创建实例，页面卸载时自动 `dispose()`；组件与界面操作同一份文档。
+- 通过 `studio.mount()` 也可把设计器挂载到任意容器（支持 CSS 选择器），一个工作区同时只挂载一个设计器，可用 `unmount()` 移除后重新挂载。非 Vue 技术栈用这种方式。
 
-## 运行并验证
+### 方式二：不嵌设计器，只做输出
 
-```bash
-pnpm dev
+```ts
+import { createPrintStudio } from '@printstack/print-studio'
+
+const studio = createPrintStudio()
+
+// 加载系统已有模板数据（不挂载设计器）
+studio.document.loadJson(templateJson)
+
+// 业务数据渲染 + 输出
+await studio.print({ orderNo: 'A001' })
+const { blob } = await studio.toPDF({ orderNo: 'A001' })
 ```
 
-1. 设计器应显示欢迎模板（横向 A4 海报）。在画布选中任意文本，属性面板修改文案，状态应变为「未保存」。
-2. 点击「保存模板」，状态复位为「无待保存修改」；再修改一处后点击「恢复模板」，画布应回到刚才保存的内容。
-3. 点击「预览」，应打开成品视图（欢迎模板为静态内容，无数据绑定告警）。
-4. 点击「打印」，浏览器应打开打印对话框；`print()` 返回只表示打印任务已提交，不代表用户确认或设备出纸。
+不需要界面时直接用 `createPrintStudio()`，即可完成加载模板、注入数据、预览、打印、导出。
+
+## 模板保存到自己的系统
+
+模板在设计器中就是一份 JSON 文档（`PrintDocument`），接入点是 `onSave` 回调：
+
+```ts
+const studio = usePrintStudio({
+  onSave: async (document) => {
+    // document 为完整模板 JSON，存到你的数据库 / 接口
+    await saveToMySystem(templateId, JSON.stringify(document))
+  },
+})
+```
+
+- 触发途径：界面「保存」按钮、文件菜单的保存命令，或代码调用 `studio.document.save()`。`save()` 返回只表示回调执行完成。
+- 若未提供 `onSave`，界面保存能力不可用（`studio.document.dirty` 仍正常）。
+- 程序化获取当前文档：`studio.document.data`；导出 JSON 字符串：`studio.export.json()`。
+- 文档有未保存修改时 `studio.document.dirty` 为 `true`，可用于自己的保存提示；挂载方式可另传 `onDirtyChange` 监听脏状态。
+
+## 加载系统已有模板
+
+两种途径：
+
+**代码加载**（嵌入与非嵌入方式都适用）：
+
+```ts
+// 字符串 JSON
+studio.document.loadJson(json)
+// 对象
+studio.document.load(document)
+```
+
+创建实例时直接带入初始模板：
+
+```ts
+const studio = usePrintStudio({ initialDocument: myTemplate })
+```
+
+**接入模板库**（让用户在设计器「文件 > 模板库」中浏览、选用、上传、维护系统模板）：
+
+```ts
+import { definePlugin } from '@printstack/print-studio'
+import { createRemoteTemplateProvider } from '@printstack/print-studio/designer'
+
+const myTemplateLibrary = definePlugin({
+  manifest: {
+    apiVersion: '1.0',
+    id: 'my-company:templates',
+    version: '1.0.0',
+    permissions: ['templates'],
+  },
+  setup(ctx) {
+    return ctx.templateLibrary.register(
+      createRemoteTemplateProvider({
+        id: 'my-company:remote',
+        manifestUrl: '/api/templates/manifest',
+        title: () => '系统模板',
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+    )
+  },
+})
+
+const studio = usePrintStudio()
+studio.use(myTemplateLibrary)
+```
+
+- 远程清单格式与自定义 Provider 契约见 [插件与扩展](../reference/plugins)。Provider 支持 `create` / `update` / `remove` 时，用户可在模板库中把当前文档存入你的系统、更新或删除已有模板。
+- 不需要模板库时也可用 `studio.template.import()` 程序化导入模板对象。
+
+## 配置偏好与草稿
+
+两类自动持久化默认都写入 `localStorage`，均有开关和自定义存储接口：
+
+| 配置项 | 默认行为 | 关闭 | 自定义存储 |
+| --- | --- | --- | --- |
+| **草稿（未保存的模板数据）** | 修改自动写入 `localStorage`（键 `print-studio:document`），下次打开自动恢复 | `storage: false` | `storage: { get(): string \| null, set(json) }`，实现 `DocumentStorage` 接口 |
+| **偏好设置（主题等界面偏好）** | 变更时写入 `localStorage` | `persistPreferences: false` | `preferenceStorage: { get(key), set(key, value) }`，实现 `PreferenceStorage` 接口 |
+
+典型配置：宿主系统统一管理模板，关闭本地草稿，只信任 `onSave`：
+
+```ts
+usePrintStudio({ storage: false, onSave })
+```
+
+需要把草稿/偏好存到服务端或 IndexedDB 时，实现对应接口传入即可。
+
+## 在业务场景中预览与打印
+
+拿到模板和业务数据后，输出入口都接受 `input`（数据源值，键需与模板中的数据绑定一致）：
+
+```ts
+// 预览：打开成品视图，返回句柄，用完 dispose()
+const handle = await studio.preview({ orderNo: 'A001' })
+handle.dispose()
+
+// 打印：提交浏览器打印任务；resolve 表示任务已提交，不代表用户确认或设备出纸
+await studio.print({ orderNo: 'A001' })
+
+// 导出
+const { blob } = await studio.toPDF({ orderNo: 'A001' })
+const { html } = await studio.toHTML({ orderNo: 'A001' })
+```
+
+批量打印、PDF 批量导出等进阶输出见教程 [批量打印与批量导出](../tutorial/batch)。
+
+## 完整接入示例
+
+以下示例展示从嵌入设计器到保存、加载、预览打印的完整接入效果：
+
+<DemoFrame example="workspace" title="快速上手演示" :height="700" />
 
 ## 下一步
 
-- 只用代码完成全流程：[完整打印工作流](../workflow/)
-- 系统学习每个环节：[循序渐进教程](../tutorial/)
-- 注入业务数据：[动态数据绑定](../tutorial/data-binding)
-- 查 API 细节：[createPrintStudio() 参考](../reference/studio)
+- 纯代码走通「创建实例 → 建模板 → 绑定数据 → 打印 → 导出」全部环节：[完整接入流程](./workflow)
+
+- 逐环节深入学习：[循序渐进教程](../tutorial/)
+- 注入业务数据与数据源：[动态数据绑定](../tutorial/data-binding)
+- API 细节：[createPrintStudio() 参考](../reference/studio)

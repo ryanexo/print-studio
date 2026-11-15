@@ -2,21 +2,20 @@
 
 页面与页面模板的内容容器都暴露 `elements` 集合（`pageHandle.elements` / `templateHandle.page.elements`）。八种内置元素的 `props` 字段见各元素页：[text](./element-text) / [rect](./element-rect) / [ellipse](./element-ellipse) / [line](./element-line) / [image](./element-image) / [barcode](./element-barcode) / [qrcode](./element-qrcode) / [table](./element-table)。
 
-<ApiTable
+<ApiParams
   label="成员"
-  :defaults="false"
   :rows="[
-    { name: 'elements.add(options?)', type: '(options?: ElementOptions) => EntityHandle<ElementNode, ElementPatch>', summary: '添加元素', description: 'type 缺省为 defaultElementType；props 按元素定义补全默认值' },
-    { name: 'elements.list', type: 'EntityHandle<ElementNode, ElementPatch>[]', summary: '本容器元素句柄', description: '属性，不是函数；按叠放顺序排列，索引 0 在最底层' },
-    { name: 'elements.get(ref)', type: '(ref: EntityReference) => EntityHandle<ElementNode, ElementPatch> | undefined', summary: '查询元素句柄' },
-    { name: 'elements.update(ref, patch, options?)', type: '(ref: EntityReference, patch: ElementPatch, options?: MutationOptions) => void', summary: '更新元素字段', description: 'options 传 transient: true 标记连续操作中间态（不入历史）' },
-    { name: 'elements.updateProps(ref, patch, options?)', type: '(ref: EntityReference, patch: Record<string, unknown>, options?: MutationOptions) => void', summary: '更新元素 props', description: '部分属性键；数组属性整体提交新数组' },
-    { name: 'elements.rename(ref, name)', type: '(ref: EntityReference, name: string) => void', summary: '更新元素名称' },
-    { name: 'elements.toggleFlag(ref, flag)', type: &quot;(ref: EntityReference, flag: 'locked' | 'visible') => void&quot;, summary: '切换锁定或显隐' },
-    { name: 'elements.move(ref, displayIndex)', type: '(ref: EntityReference, displayIndex: number) => void', summary: '移动到图层显示索引' },
-    { name: 'elements.duplicate(ref)', type: '(ref: EntityReference) => (EntityHandle<ElementNode, ElementPatch> | undefined)[]', summary: '创建副本' },
-    { name: 'elements.remove(ref)', type: '(ref: EntityReference) => void', summary: '删除元素' },
-    { name: 'elements.clear()', type: '() => void', summary: '清空当前容器元素' },
+    { name: 'elements.add(options?)', type: '(options?: ElementOptions) => EntityHandle<ElementNode, ElementPatch>', description: '添加元素；type 缺省为 defaultElementType，props 按元素定义补全默认值' },
+    { name: 'elements.list', type: 'EntityHandle<ElementNode, ElementPatch>[]', description: '本容器元素句柄；属性，不是函数，按叠放顺序排列，索引 0 在最底层' },
+    { name: 'elements.get(ref)', type: '(ref: EntityReference) => EntityHandle<ElementNode, ElementPatch> | undefined', description: '查询元素句柄' },
+    { name: 'elements.update(ref, patch, options?)', type: '(ref: EntityReference, patch: ElementPatch, options?: MutationOptions) => void', description: '更新元素字段；options 传 transient: true 标记连续操作中间态（不入历史）' },
+    { name: 'elements.updateProps(ref, patch, options?)', type: '(ref: EntityReference, patch: Record<string, unknown>, options?: MutationOptions) => void', description: '更新元素 props；部分属性键，数组属性整体提交新数组' },
+    { name: 'elements.rename(ref, name)', type: '(ref: EntityReference, name: string) => void', description: '更新元素名称' },
+    { name: 'elements.toggleFlag(ref, flag)', type: &quot;(ref: EntityReference, flag: 'locked' | 'visible') => void&quot;, description: '切换锁定或显隐' },
+    { name: 'elements.move(ref, displayIndex)', type: '(ref: EntityReference, displayIndex: number) => void', description: '移动到图层显示索引' },
+    { name: 'elements.duplicate(ref)', type: '(ref: EntityReference) => (EntityHandle<ElementNode, ElementPatch> | undefined)[]', description: '创建副本' },
+    { name: 'elements.remove(ref)', type: '(ref: EntityReference) => void', description: '删除元素' },
+    { name: 'elements.clear()', type: '() => void', description: '清空当前容器元素' },
   ]"
 />
 
