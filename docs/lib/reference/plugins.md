@@ -40,8 +40,13 @@ const watermark = defineElement({
 
 ```ts
 // 1. 实例级：创建时传入；附加元素与内置元素同 id 时覆盖内置定义
+import {
+  builtinElements,
+  createPrinter,
+} from '@printstack/print-studio/printer'
+
 const studio = createDesigner({ elements: [watermark] })
-const renderer = createPrinter({ builtinElements, elements: [watermark] })
+const renderer = createPrinter({ elements: [...builtinElements, watermark] })
 
 // 2. 插件内注册（可获得画布预览组件等视图能力）
 const plugin = definePlugin({

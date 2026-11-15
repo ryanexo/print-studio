@@ -6,7 +6,10 @@
 
 ```ts
 import { createPrinter } from '@printstack/print-studio/printer'
-import type { PrintRenderer, PrintRendererOptions } from '@printstack/print-studio/printer'
+import type {
+  PrintRenderer,
+  PrintRendererOptions,
+} from '@printstack/print-studio/printer'
 ```
 
 ## 创建选项
@@ -15,7 +18,6 @@ import type { PrintRenderer, PrintRendererOptions } from '@printstack/print-stud
   label="选项"
   :rows="[
     { name: 'errors', type: 'ErrorRuntime', description: '错误运行时；默认创建独立实例；业务提示经规则接入' },
-    { name: 'builtinElements', type: 'ElementDefinition[]', description: '内置元素定义；与 elements 合并注册，传入 elements 时可用它叠加内置元素' },
     { name: 'elements', type: 'ElementDefinition[]', description: '元素集合；省略时使用全部内置元素，传入后只注册该集合' },
     { name: 'parsers', type: 'DocumentParser[]', description: '自定义解析器；补充或覆盖同 ID 解析器' },
     { name: 'rendering', type: '{ fonts?; worker?; workerTimeoutMs? }', description: '渲染配置；worker 默认 false，workerTimeoutMs 默认 60000（ms）；fonts 同 DesignStudio' },
@@ -57,7 +59,9 @@ const renderer = createPrinter({
 
 try {
   // 模板可来自服务端；deserializeDocument 宽容补全并剔除未注册类型
-  const raw = JSON.parse(await fetch('/api/templates/invoice').then((r) => r.text()))
+  const raw = JSON.parse(
+    await fetch('/api/templates/invoice').then((r) => r.text()),
+  )
   const { document, skippedTypes } = deserializeDocument(raw, renderer.elements)
   if (skippedTypes.length > 0) {
     console.warn('跳过的未注册类型：', skippedTypes)
@@ -65,18 +69,35 @@ try {
 
   const input = { order: { number: 'SO-2026-001' } }
   const { html } = await renderer.toHTML(document, input, { title: '订单打印' })
-  const { blob } = await renderer.toPDF(document, input, { rasterPxPerMm: 300 / 25.4 })
+  const { blob } = await renderer.toPDF(document, input, {
+    rasterPxPerMm: 300 / 25.4,
+  })
 } finally {
   renderer.dispose()
 }
 ```
 
-`createPrinter()` 默认注册全部内置元素。需要缩小产物时，显式传入所需元素集合：
+`createPrinter()` 省略 `elements` 时自动注册全部内置元素。需要缩小产物或使用自定义元素集合时，显式传入所需元素集合；传入后只注册该集合：
 
 ```ts
-import { createPrinter, textElement, tableElement } from '@printstack/print-studio/printer'
+import {
+  createPrinter,
+  textElement,
+  tableElement,
+} from '@printstack/print-studio/printer'
 
 const printer = createPrinter({ elements: [textElement, tableElement] })
+```
+
+如果需要同时使用内置元素和自定义元素，请将两者合并后传入 `elements`：
+
+```ts
+import {
+  builtinElements,
+  createPrinter,
+} from '@printstack/print-studio/printer'
+
+const printer = createPrinter({ elements: [...builtinElements, watermark] })
 ```
 
 ## 与 DesignStudio 输出的差异
@@ -88,9 +109,7 @@ const printer = createPrinter({ elements: [textElement, tableElement] })
 | 输入缺省 | 回退数据源 `sampleData` | 必须显式传入 `{}` 或数据 |
 | Vue 组件 | 可传给 `<PrintDesigner>` | 不可 |
 
-::: warning 参数方向不能互换
-`studio.toHTML(input)` 只接收数据；`renderer.toHTML(template, input)` 模板在前。创建选项也不同：`PrintRendererOptions` 仅含 `errors / elements / parsers / rendering`，不含文档、保存与挂载相关选项。
-:::
+::: warning 参数方向不能互换 `studio.toHTML(input)` 只接收数据；`renderer.toHTML(template, input)` 模板在前。创建选项也不同：`PrintRendererOptions` 仅含 `errors / elements / parsers / rendering`，不含文档、保存与挂载相关选项。:::
 
 ## 预览与打印
 
