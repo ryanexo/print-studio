@@ -19,7 +19,7 @@ import QuickStartDemo from '../snippets/quick-start.vue'
 
 /* quick-start.vue 是文档中直接复制的教学源码，保持 90vh 默认；
    playground 容器内改为铺满视口，避免 iframe 内出现页面级滚动 */
-.workspace-host :deep(.print-demo) {
+.workspace-host :deep(.quick-start) {
   height: 100%;
   min-width: 0;
 }

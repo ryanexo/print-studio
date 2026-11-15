@@ -28,13 +28,12 @@ page.elements.add({
 
 ## 属性
 
-<ApiTable
+<ApiParams
   label="属性"
-  :defaults="true"
   :rows="[
-    { name: 'fill', type: 'string', summary: '填充色', default: &quot;'transparent'&quot; },
-    { name: 'stroke', type: 'string', summary: '描边色', default: &quot;'#333333'&quot; },
-    { name: 'strokeWidth', type: 'number', summary: '描边宽度', default: '0.4', description: 'mm' },
-    { name: 'dash', type: 'string', summary: '虚线样式', default: &quot;'solid'&quot;, description: &quot;'solid' / 'dashed' / 'dotted'&quot; },
+    { name: 'fill', type: 'string', description: '填充色', default: &quot;'transparent'&quot; },
+    { name: 'stroke', type: 'string', description: '描边色', default: &quot;'#333333'&quot; },
+    { name: 'strokeWidth', type: 'number', description: '描边宽度；mm', default: '0.4' },
+    { name: 'dash', type: 'string', description: &quot;虚线样式；'solid' / 'dashed' / 'dotted'&quot;, default: &quot;'solid'&quot; },
   ]"
 />

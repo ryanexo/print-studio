@@ -23,17 +23,16 @@ page.elements.add({
 
 ## 属性
 
-<ApiTable
+<ApiParams
   label="属性"
-  :defaults="true"
   :rows="[
-    { name: 'value', type: 'string', summary: '条形码内容', default: &quot;'1234567890'&quot;, description: '支持数据绑定；内容需符合所选码制规则' },
-    { name: 'format', type: 'string', summary: '码制', default: &quot;'CODE128'&quot;, description: &quot;CODE128 / CODE39 / EAN13 / EAN8 / UPC / ITF14 / ITF / MSI / pharmacode / codabar&quot; },
-    { name: 'displayValue', type: 'boolean', summary: '显示可读文本', default: 'true' },
-    { name: 'fontSize', type: 'number', summary: '文本字号', default: '9', description: 'pt' },
-    { name: 'margin', type: 'number', summary: '静区（空白边距）', default: '0.5', description: 'mm；扫码识别需要足够静区' },
-    { name: 'color', type: 'string', summary: '条色', default: &quot;'#111111'&quot; },
-    { name: 'background', type: 'string', summary: '背景色', default: &quot;'transparent'&quot; },
+    { name: 'value', type: 'string', description: '条形码内容；支持数据绑定；内容需符合所选码制规则', default: &quot;'1234567890'&quot; },
+    { name: 'format', type: 'string', description: &quot;码制；CODE128 / CODE39 / EAN13 / EAN8 / UPC / ITF14 / ITF / MSI / pharmacode / codabar&quot;, default: &quot;'CODE128'&quot; },
+    { name: 'displayValue', type: 'boolean', description: '显示可读文本', default: 'true' },
+    { name: 'fontSize', type: 'number', description: '文本字号；pt', default: '9' },
+    { name: 'margin', type: 'number', description: '静区（空白边距）；mm；扫码识别需要足够静区', default: '0.5' },
+    { name: 'color', type: 'string', description: '条色', default: &quot;'#111111'&quot; },
+    { name: 'background', type: 'string', description: '背景色', default: &quot;'transparent'&quot; },
   ]"
 />
 

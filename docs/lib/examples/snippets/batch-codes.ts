@@ -6,11 +6,13 @@ export type BatchCodesInput = {
 }
 
 export const batchCodesInput: BatchCodesInput = {
-  assets: Array.from({ length: 12 }, (_, i) => ({
-    name: `资产 ${String(i + 1).padStart(3, '0')}`,
-    assetNo: `ZC2026${String(i + 1).padStart(4, '0')}`,
-    qrPayload: `https://ams.example.com/asset/ZC2026${String(i + 1).padStart(4, '0')}`,
-  })),
+  assets: Array.from({ length: 12 }, (_, i) => {
+    return {
+      name: `资产 ${String(i + 1).padStart(3, '0')}`,
+      assetNo: `ZC2026${String(i + 1).padStart(4, '0')}`,
+      qrPayload: `https://ams.example.com/asset/ZC2026${String(i + 1).padStart(4, '0')}`,
+    }
+  }),
 }
 
 /** 资产标签：二维码 + 一维码双码同排，grid 平铺、超页自动分页 */

@@ -1,6 +1,8 @@
 # createPrintRenderer()
 
-`@printstack/print-studio/runtime` 的 `createPrintRenderer()` 创建**纯输出渲染器**：不创建编辑实例、不持有可编辑文档、不提供事件接口。适合「已有模板 JSON、只需注入数据输出」的场景：输出服务、后台批量打印、定时任务。
+<ApiDoc name="createPrintRenderer" kind="function">
+  `@printstack/print-studio/runtime` 的 `createPrintRenderer()` 创建**纯输出渲染器**：不创建编辑实例、不持有可编辑文档、不提供事件接口。适合「已有模板 JSON、只需注入数据输出」的场景：输出服务、后台批量打印、定时任务。
+</ApiDoc>
 
 ```ts
 import { createPrintRenderer } from '@printstack/print-studio/runtime'
@@ -9,30 +11,28 @@ import type { PrintRenderer, PrintRendererOptions } from '@printstack/print-stud
 
 ## 创建选项
 
-<ApiTable
+<ApiParams
   label="选项"
-  :defaults="false"
   :rows="[
-    { name: 'errors', type: 'ErrorRuntime', summary: '错误运行时', description: '默认创建独立实例；业务提示经规则接入' },
-    { name: 'elements', type: 'ElementDefinition[]', summary: '自定义元素', description: '补充或覆盖同类型内置元素' },
-    { name: 'parsers', type: 'DocumentParser[]', summary: '自定义解析器', description: '补充或覆盖同 ID 解析器' },
-    { name: 'rendering', type: '{ fonts?; worker?; workerTimeoutMs? }', summary: '渲染配置', description: 'worker 默认 false，workerTimeoutMs 默认 60000（ms）；fonts 同 DesignStudio' },
+    { name: 'errors', type: 'ErrorRuntime', description: '错误运行时；默认创建独立实例；业务提示经规则接入' },
+    { name: 'elements', type: 'ElementDefinition[]', description: '自定义元素；补充或覆盖同类型内置元素' },
+    { name: 'parsers', type: 'DocumentParser[]', description: '自定义解析器；补充或覆盖同 ID 解析器' },
+    { name: 'rendering', type: '{ fonts?; worker?; workerTimeoutMs? }', description: '渲染配置；worker 默认 false，workerTimeoutMs 默认 60000（ms）；fonts 同 DesignStudio' },
   ]"
 />
 
 ## 成员
 
-<ApiTable
+<ApiParams
   label="成员"
-  :defaults="false"
   :rows="[
-    { name: 'toHTML(template, input, options?, execution?)', type: 'Promise<HtmlResult>', summary: '生成 HTML', description: 'options 为 HtmlParseOptions，见 [预览 / 打印 / 导出](./output)' },
-    { name: 'toPDF(template, input, options?, execution?)', type: 'Promise<PdfResult>', summary: '生成 PDF', description: 'options 为 PdfParseOptions，见 [预览 / 打印 / 导出](./output)' },
-    { name: 'preview(template, input, options?)', type: 'Promise<PreviewHandle>', summary: '浏览器预览' },
-    { name: 'print(template, input, options?)', type: 'Promise<{ warnings }>', summary: '浏览器打印' },
-    { name: 'errors', type: 'ErrorRuntime', summary: '统一错误运行时' },
-    { name: 'elements / parsers', type: 'ElementRegistry / ParserRegistry', summary: '渲染器注册表', description: 'elements 也用于 deserializeDocument 反序列化' },
-    { name: 'dispose()', type: '() => void', summary: '释放资源', description: '取消待完成任务，可重复调用' },
+    { name: 'toHTML(template, input, options?, execution?)', type: 'Promise<HtmlResult>', description: '生成 HTML；options 为 HtmlParseOptions，见 [预览 / 打印 / 导出](./output)' },
+    { name: 'toPDF(template, input, options?, execution?)', type: 'Promise<PdfResult>', description: '生成 PDF；options 为 PdfParseOptions，见 [预览 / 打印 / 导出](./output)' },
+    { name: 'preview(template, input, options?)', type: 'Promise<PreviewHandle>', description: '浏览器预览' },
+    { name: 'print(template, input, options?)', type: 'Promise<{ warnings }>', description: '浏览器打印' },
+    { name: 'errors', type: 'ErrorRuntime', description: '统一错误运行时' },
+    { name: 'elements / parsers', type: 'ElementRegistry / ParserRegistry', description: '渲染器注册表；elements 也用于 deserializeDocument 反序列化' },
+    { name: 'dispose()', type: '() => void', description: '释放资源；取消待完成任务，可重复调用' },
   ]"
 />
 

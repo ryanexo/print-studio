@@ -2,7 +2,7 @@
 import { PrintDesigner, usePrintStudio } from '@printstack/print-studio/vue'
 import { computed, ref } from 'vue'
 
-const storageKey = 'print-demo:notice'
+const storageKey = 'print-studio:notice'
 const status = ref('可以编辑、保存或预览')
 const busy = ref(false)
 // 未传 initialDocument：默认打开内置欢迎模板（自洽、可直接试用）
@@ -61,8 +61,8 @@ async function print() {
 </script>
 
 <template>
-  <main class="print-demo">
-    <div class="print-demo__actions">
+  <main class="quick-start">
+    <div class="quick-start__actions">
       <button :disabled="busy" @click="save">保存模板</button>
       <button :disabled="busy" @click="restore">恢复模板</button>
       <button :disabled="busy" @click="preview">预览</button>
@@ -74,7 +74,7 @@ async function print() {
 </template>
 
 <style scoped>
-.print-demo {
+.quick-start {
   box-sizing: border-box;
   height: 90vh;
   min-width: 800px;
@@ -86,18 +86,22 @@ async function print() {
   border: 1px solid #e2e5ea;
   border-radius: 10px;
   font:
-    500 13px/1.5 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', -apple-system,
-    system-ui, sans-serif;
+    500 13px/1.5 'Segoe UI',
+    'PingFang SC',
+    'Microsoft YaHei',
+    -apple-system,
+    system-ui,
+    sans-serif;
 }
 
-.print-demo__actions {
+.quick-start__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.print-demo__actions button {
+.quick-start__actions button {
   height: 30px;
   padding: 0 14px;
   background: #fff;
@@ -112,17 +116,17 @@ async function print() {
     background-color 0.15s;
 }
 
-.print-demo__actions button:hover:not(:disabled) {
+.quick-start__actions button:hover:not(:disabled) {
   border-color: #1473e6;
   color: #1473e6;
 }
 
-.print-demo__actions button:disabled {
+.quick-start__actions button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.print-demo__status {
+.quick-start__status {
   margin-left: auto;
   color: #646a73;
   font-weight: 400;

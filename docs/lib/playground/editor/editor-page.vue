@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import type { RunnerLog } from './runner-frame.vue'
+
+import { useKeyboardShortcuts } from '../../../../src/composables/use-keyboard-shortcuts'
+import sandboxHtml from '../public/runner.html?raw'
 import { editorExamples } from './editor-examples'
-import { createEditorState } from './project'
 import MonacoView from './monaco-view.vue'
-import RunnerFrame, { type RunnerLog } from './runner-frame.vue'
+import { createEditorState } from './project'
+import RunnerFrame from './runner-frame.vue'
 
 const store = createEditorState()
 const { state } = store
@@ -14,22 +18,32 @@ const monacoRef = ref<InstanceType<typeof MonacoView>>()
 const logs = ref<RunnerLog[]>([])
 const errorCount = ref(0)
 const consoleOpen = ref(true)
-const layout = ref<'split' | 'editor' | 'preview'>('split')
+const layout = ref<'editor' | 'preview' | 'split'>('split')
 const fileInput = ref<HTMLInputElement>()
 const initialLoaded = ref(false)
+let autoTimer: number | undefined
 
 const currentContent = computed(
-  () => state.files[state.activeFile] ?? '',
+  () =>
+    state.files[state.activeFile] ?? state.sandboxFiles[state.activeFile] ?? '',
 )
 
+const isReadOnlyFile = computed(() => store.isReadOnly(state.activeFile))
+
 const statusText = computed(() => {
-  if (state.running) return '运行中…'
-  if (lastStatus.value === 'error') return '运行出错'
-  if (lastStatus.value === 'done') return '运行完成'
+  if (state.running) {
+    return '运行中…'
+  }
+  if (lastStatus.value === 'error') {
+    return '运行出错'
+  }
+  if (lastStatus.value === 'done') {
+    return '运行完成'
+  }
   return '待运行'
 })
 
-const lastStatus = ref<'idle' | 'running' | 'done' | 'error'>('idle')
+const lastStatus = ref<'done' | 'error' | 'idle' | 'running'>('idle')
 
 async function runNow() {
   logs.value = []
@@ -50,7 +64,7 @@ function onLog(log: RunnerLog) {
   }
 }
 
-function onStatus(status: 'running' | 'done' | 'error') {
+function onStatus(status: 'done' | 'error' | 'running') {
   if (status !== 'running') {
     state.running = false
   }
@@ -96,7 +110,12 @@ async function importFile(event: Event) {
   const inputEl = event.target as HTMLInputElement
   const file = inputEl.files?.[0]
   inputEl.value = ''
-  if (!file) return
+  if (!file) {
+    return
+  }
+  if (store.isReadOnly(file.name)) {
+    return
+  }
   const content = await file.text()
   const name = file.name.replace(/[^\w.$-]/g, '_')
   if (name in state.files) {
@@ -109,12 +128,16 @@ async function importFile(event: Event) {
 
 function promptCreate() {
   const name = window.prompt('新文件名（支持 .js / .ts / .json）', 'utils.js')
-  if (name) store.createFile(name)
+  if (name) {
+    store.createFile(name)
+  }
 }
 
 function promptRename(name: string) {
   const next = window.prompt('重命名为', name)
-  if (next) store.renameFile(name, next)
+  if (next) {
+    store.renameFile(name, next)
+  }
 }
 
 function promptDelete(name: string) {
@@ -128,19 +151,15 @@ function clearLogs() {
   errorCount.value = 0
 }
 
-function onKeydown(event: KeyboardEvent) {
-  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-    event.preventDefault()
-    void runNow()
-  }
-}
+useKeyboardShortcuts([{ run: () => void runNow(), shortcut: 'Ctrl+Enter' }])
 
 // 自动运行：文件变更后 1.2s 防抖执行
-let autoTimer: number | undefined
 watch(
   () => JSON.stringify(state.files),
   () => {
-    if (!state.autoRun || !initialLoaded.value) return
+    if (!state.autoRun || !initialLoaded.value) {
+      return
+    }
     window.clearTimeout(autoTimer)
     autoTimer = window.setTimeout(() => void runNow(), 1200)
   },
@@ -160,12 +179,11 @@ onMounted(async () => {
   await store.loadExample(example)
   store.watchPersist()
   initialLoaded.value = true
-  window.addEventListener('keydown', onKeydown)
+  store.setSandboxFile('index.html', sandboxHtml)
   window.setTimeout(() => void runNow(), 300)
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown)
   window.clearTimeout(autoTimer)
 })
 </script>
@@ -200,7 +218,8 @@ onBeforeUnmount(() => {
           :disabled="state.running"
           @click="runNow"
         >
-          ▶ 运行 <kbd>Ctrl+↵</kbd>
+          ▶ 运行
+          <kbd>Ctrl+↵</kbd>
         </button>
         <label class="pg-editor__toggle">
           <input v-model="state.autoRun" type="checkbox" />
@@ -291,7 +310,10 @@ onBeforeUnmount(() => {
             >
               {{ name }}
             </button>
-            <span v-if="name !== 'main.js'" class="pg-editor__file-ops">
+            <span
+              v-if="!store.isReadOnly(name) && name !== 'main.js'"
+              class="pg-editor__file-ops"
+            >
               <button
                 class="pg-editor__icon"
                 type="button"
@@ -309,18 +331,23 @@ onBeforeUnmount(() => {
                 ✕
               </button>
             </span>
+            <span
+              v-else-if="store.isReadOnly(name)"
+              class="pg-editor__file-ro"
+              title="沙盒文件（只读）"
+            >
+              只读
+            </span>
           </li>
         </ul>
       </aside>
 
-      <section
-        v-show="layout !== 'preview'"
-        class="pg-editor__code"
-      >
+      <section v-show="layout !== 'preview'" class="pg-editor__code">
         <MonacoView
           ref="monacoRef"
           :file-name="state.activeFile"
           :content="currentContent"
+          :readonly="isReadOnlyFile"
           @change="(value: string) => store.updateFile(state.activeFile, value)"
         />
       </section>
@@ -346,27 +373,19 @@ onBeforeUnmount(() => {
           @click="consoleOpen = !consoleOpen"
         >
           控制台
-          <span
-            v-if="errorCount > 0"
-            class="pg-editor__badge"
-          >{{ errorCount }}</span>
+          <span v-if="errorCount > 0" class="pg-editor__badge">
+            {{ errorCount }}
+          </span>
           <span class="pg-editor__console-arrow">
             {{ consoleOpen ? '▾' : '▸' }}
           </span>
         </button>
-        <button
-          class="pg-editor__button"
-          type="button"
-          @click="clearLogs"
-        >
+        <button class="pg-editor__button" type="button" @click="clearLogs">
           清空
         </button>
       </div>
       <div v-show="consoleOpen" class="pg-editor__console-body">
-        <div
-          v-if="logs.length === 0"
-          class="pg-editor__console-empty"
-        >
+        <div v-if="logs.length === 0" class="pg-editor__console-empty">
           暂无日志。console 输出与运行错误将显示在这里。
         </div>
         <div
@@ -614,6 +633,12 @@ onBeforeUnmount(() => {
   display: none;
   gap: 2px;
   padding-right: 4px;
+}
+
+.pg-editor__file-ro {
+  padding-right: 6px;
+  color: var(--pg-text-tertiary);
+  font-size: 10px;
 }
 
 .pg-editor__file-list li:hover .pg-editor__file-ops {

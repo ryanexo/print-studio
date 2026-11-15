@@ -1,6 +1,4 @@
-# 开发规范
-
-遵循以下约定可避免最常见的集成问题。
+# 最佳实践
 
 ## 单位与坐标
 
@@ -17,7 +15,7 @@
 
 ## 资源与生命周期
 
-- `createPrintStudio()` / `createPrintRenderer()` 的实例用完必须 `dispose()`，放在 `finally` 中；`await print()` 返回（打印对话框已调起）后再 `dispose` 是安全的。含 `await print()` 的流程同样在 `finally` 中释放即可。
+- `createPrintStudio()` / `createPrintRenderer()` 的实例用完必须 `dispose()`，放在 `finally` 中；`await print()` 返回（打印对话框已调起）后再 `dispose` 是安全的。
 - `preview()` 返回的 `PreviewHandle` 在不再展示时调用 `close()`；预览窗口未关闭前不要 `dispose()` 实例。
 - `events.on` / `state.subscribe` / `errors.addRule` 返回解绑函数，按订阅生命周期调用。
 - Vue 中优先 `usePrintStudio()`（随作用域自动清理）；跨路由、跨页面复用的实例用 `createPrintStudio()` 创建并自行管理。

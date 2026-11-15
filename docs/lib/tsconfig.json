@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.json",
   "include": [
     "../../dist/lib/**/*.d.ts",
+    "./designer/**/*.ts",
     "./examples/**/*.ts",
     "./examples/**/*.vue",
     "./playground/**/*.ts",

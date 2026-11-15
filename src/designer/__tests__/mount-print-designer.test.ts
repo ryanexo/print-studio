@@ -7,7 +7,7 @@ import type { DesignStudio } from '@/studio-types'
 
 import { getStudioContext } from '@/designer/facade/bindings'
 import PrintDesignerFrame from '@/designer/frame/print-designer-frame.vue'
-import { mountPrintDesigner } from '@/designer/mount-print-designer'
+import { attachDesigner } from '@/designer/mount-print-designer'
 import { createErrorRuntime, createPrintStudio } from '@/index'
 
 vi.mock('virtual:print-studio-frame', () => {
@@ -80,10 +80,10 @@ function createContainer() {
 }
 
 function mountDesigner(
-  options: Parameters<typeof mountPrintDesigner>[1] = {},
+  options: Parameters<typeof attachDesigner>[1] = {},
   container = createContainer(),
 ) {
-  const designer = mountPrintDesigner(container, options)
+  const designer = attachDesigner(container, options)
   designers.push(designer)
   return designer
 }
@@ -148,6 +148,19 @@ describe('framework independent designer mounting', () => {
         .querySelector('iframe')
         ?.contentDocument?.querySelector('[data-workspace]'),
     ).not.toBeNull()
+  })
+
+  it('installs manifest-less host plugins and releases them with the view', async () => {
+    const cleanup = vi.fn()
+    const setup = vi.fn(() => cleanup)
+    const designer = mountDesigner({
+      plugins: [{ name: 'host:plain', setup }],
+    })
+    await vi.advanceTimersByTimeAsync(1300)
+    await designer.ready
+    expect(setup).toHaveBeenCalledOnce()
+    designer.unmount()
+    expect(cleanup).toHaveBeenCalledOnce()
   })
 
   it('rejects duplicate containers and duplicate studio views without disturbing the first view', async () => {

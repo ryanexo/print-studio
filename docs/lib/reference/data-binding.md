@@ -4,14 +4,13 @@
 
 ## 数据源 API
 
-<ApiTable
+<ApiParams
   label="成员"
-  :defaults="false"
   :rows="[
-    { name: 'dataSource.list', type: 'DataSource[]', summary: '全部数据源快照' },
-    { name: 'dataSource.get(keyOrObject)', type: '(key: string | { key: string }) => DataSource | undefined', summary: '查询数据源' },
-    { name: 'dataSource.upsert(source, originalKey?)', type: '(source: DataSource, originalKey?: string) => void', summary: '创建 / 更新 / 重命名', description: '同 key 更新，否则新增；传 originalKey 实现重命名' },
-    { name: 'dataSource.remove(keyOrObject)', type: '(key: string | { key: string }) => void', summary: '按 key 删除' },
+    { name: 'dataSource.list', type: 'DataSource[]', description: '全部数据源快照' },
+    { name: 'dataSource.get(keyOrObject)', type: '(key: string | { key: string }) => DataSource | undefined', description: '查询数据源' },
+    { name: 'dataSource.upsert(source, originalKey?)', type: '(source: DataSource, originalKey?: string) => void', description: '创建 / 更新 / 重命名；同 key 更新，否则新增；传 originalKey 实现重命名' },
+    { name: 'dataSource.remove(keyOrObject)', type: '(key: string | { key: string }) => void', description: '按 key 删除' },
   ]"
 />
 

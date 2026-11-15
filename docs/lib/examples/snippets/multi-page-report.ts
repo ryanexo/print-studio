@@ -1,5 +1,5 @@
 import { createPrintStudio } from '@printstack/print-studio'
-import type { DesignStudio } from '@printstack/print-studio'
+import type { PrintStudio } from '@printstack/print-studio'
 
 export type MultiPageReportInput = {
   report: { title: string; period: string }
@@ -8,16 +8,18 @@ export type MultiPageReportInput = {
 
 export const multiPageReportInput: MultiPageReportInput = {
   report: { title: '月度销售报表', period: '2026-01' },
-  rows: Array.from({ length: 80 }, (_, i) => ({
-    date: `2026-01-${String((i % 31) + 1).padStart(2, '0')}`,
-    channel: ['门店', '线上', '分销'][i % 3]!,
-    orders: (i % 17) + 4,
-    amount: ((i % 23) + 3) * 100,
-  })),
+  rows: Array.from({ length: 80 }, (_, i) => {
+    return {
+      date: `2026-01-${String((i % 31) + 1).padStart(2, '0')}`,
+      channel: ['门店', '线上', '分销'][i % 3]!,
+      orders: (i % 17) + 4,
+      amount: ((i % 23) + 3) * 100,
+    }
+  }),
 }
 
 /** 多页报表：跨页表格 + 每页小计 + 全量合计 + 页码 */
-export function buildMultiPageReport(studio: DesignStudio): void {
+export function buildMultiPageReport(studio: PrintStudio): void {
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
   studio.document.rename('销售报表')
   const page = studio.page.active

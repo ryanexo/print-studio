@@ -2,18 +2,17 @@
 
 `studio.page` 管理打印文档的页面：创建、配置、复制、删除与活动页切换。页面尺寸与方向概念见教程《[页面尺寸与方向](../tutorial/page-size)》。
 
-<ApiTable
+<ApiParams
   label="成员"
-  :defaults="false"
   :rows="[
-    { name: 'page.active', type: 'PageHandle', summary: '当前活动页句柄，始终存在' },
-    { name: 'page.list', type: 'PageHandle[]', summary: '全部页面句柄', description: '属性，不是函数' },
-    { name: 'page.create(options?)', type: '(options?: PageOptions) => PageHandle', summary: '创建页面' },
-    { name: 'page.get(ref)', type: '(ref: EntityReference) => PageHandle | undefined', summary: '查询页面句柄' },
-    { name: 'page.setActive(ref)', type: '(ref: EntityReference) => void', summary: '设置活动页' },
-    { name: 'page.update(ref, patch)', type: '(ref: EntityReference, patch: PagePatch) => void', summary: '更新页面配置' },
-    { name: 'page.duplicate(ref)', type: '(ref: EntityReference) => PageHandle | undefined', summary: '复制页面' },
-    { name: 'page.remove(ref)', type: '(ref: EntityReference) => void', summary: '删除页面', description: '其中的元素与相关区块一并清理' },
+    { name: 'page.active', type: 'PageHandle', description: '当前活动页句柄，始终存在' },
+    { name: 'page.list', type: 'PageHandle[]', description: '全部页面句柄；属性，不是函数' },
+    { name: 'page.create(options?)', type: '(options?: PageOptions) => PageHandle', description: '创建页面' },
+    { name: 'page.get(ref)', type: '(ref: EntityReference) => PageHandle | undefined', description: '查询页面句柄' },
+    { name: 'page.setActive(ref)', type: '(ref: EntityReference) => void', description: '设置活动页' },
+    { name: 'page.update(ref, patch)', type: '(ref: EntityReference, patch: PagePatch) => void', description: '更新页面配置' },
+    { name: 'page.duplicate(ref)', type: '(ref: EntityReference) => PageHandle | undefined', description: '复制页面' },
+    { name: 'page.remove(ref)', type: '(ref: EntityReference) => void', description: '删除页面；其中的元素与相关区块一并清理' },
   ]"
 />
 

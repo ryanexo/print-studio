@@ -37,30 +37,29 @@ page.elements.add({
 
 单元格样式按三级优先级合并：单元格覆盖（cellOverrides / 汇总行样式）> 列样式 > 表格默认样式。
 
-<ApiTable
+<ApiParams
   label="属性"
-  :defaults="true"
   :rows="[
-    { name: 'columns', type: 'TableColumn[]', summary: '列定义', required: true, default: '预置 3 列（名称 / 数量 / 备注）', description: '见下文 TableColumn' },
-    { name: 'rows', type: 'string[][]', summary: '静态行数据', default: &quot;[['示例数据 1', '2', ''], ['示例数据 2', '1', '']]&quot;, description: '求值后的单元格文本二维数组；动态数据用 bindings.rows 绑定数组' },
-    { name: 'heightMode', type: 'string', summary: '行高模式', default: &quot;'auto'&quot;, description: &quot;'auto' 按内容自然行高（支持跨页）/ 'fixed' 压缩行高填满定界框&quot; },
-    { name: 'fontFamily', type: 'string', summary: '字体', default: &quot;'Microsoft YaHei'&quot; },
-    { name: 'fontSize', type: 'number', summary: '字号', default: '9', description: 'pt' },
-    { name: 'padding', type: 'number', summary: '单元格内边距', default: '1.5', description: 'mm' },
-    { name: 'minRowHeightMm', type: 'number', summary: '最小行高', default: '0', description: 'mm；仅 auto 模式参与行高计算' },
-    { name: 'background', type: 'string', summary: '表格背景色', default: &quot;'#ffffff'&quot; },
-    { name: 'color', type: 'string', summary: '单元格文字颜色', default: &quot;'#222222'&quot; },
-    { name: 'headerVisible', type: 'boolean', summary: '显示表头', default: 'true' },
-    { name: 'headerBackground', type: 'string', summary: '表头背景', default: &quot;'#f0f0f0'&quot; },
-    { name: 'headerColor', type: 'string', summary: '表头文字色', default: &quot;'#111111'&quot; },
-    { name: 'headerAlign', type: 'string', summary: '表头整体水平对齐', default: &quot;''&quot;, description: &quot;'' 跟随各列 align；可设 'left' / 'center' / 'right'&quot; },
-    { name: 'stripe', type: 'boolean', summary: '斑马纹', default: 'false' },
-    { name: 'stripeColor', type: 'string', summary: '斑马纹颜色', default: &quot;'#f7f7f7'&quot; },
-    { name: 'nullText', type: 'string', summary: '空值占位', default: &quot;''&quot;, description: '表级默认占位文本；列级 nullText 优先' },
-    { name: 'borders', type: 'TableBorders', summary: '边框配置', default: &quot;mode 'all'，单线 solid / #999999 / 0.2mm&quot;, description: '见下文 TableBorders' },
-    { name: 'cellOverrides', type: 'Record<string, TableCellOverride>', summary: '单元格样式覆盖', description: &quot;键为静态行的 '行:列'，如 { '1:0': { bold: true } }；仅对静态数据行有意义，值可用 align / background / bold / color / fontFamily / fontSize / paddingMm / vAlign / wrap&quot; },
-    { name: 'merges', type: 'TableCellMerge[]', default: '[]', summary: '静态手动合并', description: '锚点 + 跨度 { row, col, rowspan, colspan }' },
-    { name: 'mergeRules', type: 'TableMergeRule[]', default: '[]', summary: '按值纵向合并规则', description: &quot;{ type: 'fields', columns: number[], fields?: string[] }；列级 mergeSame 等价单列规则&quot; },
+    { name: 'columns', type: 'TableColumn[]', required: true, default: '预置 3 列（名称 / 数量 / 备注）', description: '列定义；见下文 TableColumn' },
+    { name: 'rows', type: 'string[][]', default: &quot;[['示例数据 1', '2', ''], ['示例数据 2', '1', '']]&quot;, description: '静态行数据；求值后的单元格文本二维数组；动态数据用 bindings.rows 绑定数组' },
+    { name: 'heightMode', type: 'string', default: &quot;'auto'&quot;, description: &quot;行高模式；'auto' 按内容自然行高（支持跨页）/ 'fixed' 压缩行高填满定界框&quot; },
+    { name: 'fontFamily', type: 'string', default: &quot;'Microsoft YaHei'&quot;, description: '字体' },
+    { name: 'fontSize', type: 'number', default: '9', description: '字号；pt' },
+    { name: 'padding', type: 'number', default: '1.5', description: '单元格内边距；mm' },
+    { name: 'minRowHeightMm', type: 'number', default: '0', description: '最小行高；mm；仅 auto 模式参与行高计算' },
+    { name: 'background', type: 'string', default: &quot;'#ffffff'&quot;, description: '表格背景色' },
+    { name: 'color', type: 'string', default: &quot;'#222222'&quot;, description: '单元格文字颜色' },
+    { name: 'headerVisible', type: 'boolean', default: 'true', description: '显示表头' },
+    { name: 'headerBackground', type: 'string', default: &quot;'#f0f0f0'&quot;, description: '表头背景' },
+    { name: 'headerColor', type: 'string', default: &quot;'#111111'&quot;, description: '表头文字色' },
+    { name: 'headerAlign', type: 'string', default: &quot;''&quot;, description: &quot;表头整体水平对齐；'' 跟随各列 align；可设 'left' / 'center' / 'right'&quot; },
+    { name: 'stripe', type: 'boolean', default: 'false', description: '斑马纹' },
+    { name: 'stripeColor', type: 'string', default: &quot;'#f7f7f7'&quot;, description: '斑马纹颜色' },
+    { name: 'nullText', type: 'string', default: &quot;''&quot;, description: '空值占位；表级默认占位文本；列级 nullText 优先' },
+    { name: 'borders', type: 'TableBorders', default: &quot;mode 'all'，单线 solid / #999999 / 0.2mm&quot;, description: '边框配置；见下文 TableBorders' },
+    { name: 'cellOverrides', type: 'Record<string, TableCellOverride>', description: &quot;单元格样式覆盖；键为静态行的 '行:列'，如 { '1:0': { bold: true } }；仅对静态数据行有意义，值可用 align / background / bold / color / fontFamily / fontSize / paddingMm / vAlign / wrap&quot; },
+    { name: 'merges', type: 'TableCellMerge[]', default: '[]', description: '静态手动合并；锚点 + 跨度 { row, col, rowspan, colspan }' },
+    { name: 'mergeRules', type: 'TableMergeRule[]', default: '[]', description: &quot;按值纵向合并规则；{ type: 'fields', columns: number[], fields?: string[] }；列级 mergeSame 等价单列规则&quot; },
   ]"
 />
 
@@ -115,30 +114,28 @@ interface TableBorderStyle {
 
 ## 分页 pagination
 
-<ApiTable
+<ApiParams
   label="属性"
-  :defaults="true"
   :rows="[
-    { name: 'crossPage', type: 'boolean', summary: '跨页续排', default: 'true', description: 'false 时超出部分裁剪，不跨页' },
-    { name: 'repeatHeader', type: 'boolean', summary: '延续页重复表头', default: 'true' },
-    { name: 'fixedRows', type: 'boolean', summary: '固定行数模式', default: 'false', description: '开启后 rowsPerPage 缺省 10；rowsPerPage 与 fillEmptyRows 仅在其开启时生效' },
-    { name: 'rowsPerPage', type: 'number', summary: '固定每页行数', default: '0', description: '兼作 fillEmptyRows 的补齐目标' },
-    { name: 'fillEmptyRows', type: 'boolean', summary: '补空白行', default: 'false', description: '不足 rowsPerPage 时补空行，保持单据版式稳定；需 fixedRows 开启' },
-    { name: 'positionMode', type: 'string', summary: '定位模式', default: &quot;'fixed'&quot;, description: &quot;'fixed' 固定表格位置 / 'flow' 后续内容上移跟随&quot; },
+    { name: 'crossPage', type: 'boolean', default: 'true', description: '跨页续排；false 时超出部分裁剪，不跨页' },
+    { name: 'repeatHeader', type: 'boolean', default: 'true', description: '延续页重复表头' },
+    { name: 'fixedRows', type: 'boolean', default: 'false', description: '固定行数模式；开启后 rowsPerPage 缺省 10；rowsPerPage 与 fillEmptyRows 仅在其开启时生效' },
+    { name: 'rowsPerPage', type: 'number', default: '0', description: '固定每页行数；兼作 fillEmptyRows 的补齐目标' },
+    { name: 'fillEmptyRows', type: 'boolean', default: 'false', description: '补空白行；不足 rowsPerPage 时补空行，保持单据版式稳定；需 fixedRows 开启' },
+    { name: 'positionMode', type: 'string', default: &quot;'fixed'&quot;, description: &quot;定位模式；'fixed' 固定表格位置 / 'flow' 后续内容上移跟随&quot; },
   ]"
 />
 
 ## 合计 summary
 
-<ApiTable
+<ApiParams
   label="属性"
-  :defaults="true"
   :rows="[
-    { name: 'enabled', type: 'boolean', summary: '启用合计行', default: 'false' },
-    { name: 'position', type: &quot;'top' | 'bottom'&quot;, summary: '合计行位置', default: &quot;'bottom'&quot; },
-    { name: 'scope', type: &quot;'eachPage' | 'lastPage'&quot;, summary: '统计范围', default: &quot;'lastPage'&quot;, description: 'eachPage 当页小计 / lastPage 全量合计' },
-    { name: 'columns', type: &quot;Record<string, { type: 'sum' | 'text' | 'none'; text?; style? }>&quot;, summary: '各列合计策略', default: '{}', description: &quot;键为列索引字符串，如 { '2': { type: 'sum' }, '0': { type: 'text', text: '合计' } }&quot; },
-    { name: 'style', type: 'TableCellOverride', summary: '合计行整体样式', description: 'bold / background / fontSize / paddingMm 等' },
+    { name: 'enabled', type: 'boolean', default: 'false', description: '启用合计行' },
+    { name: 'position', type: &quot;'top' | 'bottom'&quot;, default: &quot;'bottom'&quot;, description: '合计行位置' },
+    { name: 'scope', type: &quot;'eachPage' | 'lastPage'&quot;, default: &quot;'lastPage'&quot;, description: '统计范围；eachPage 当页小计 / lastPage 全量合计' },
+    { name: 'columns', type: &quot;Record<string, { type: 'sum' | 'text' | 'none'; text?; style? }>&quot;, default: '{}', description: &quot;各列合计策略；键为列索引字符串，如 { '2': { type: 'sum' }, '0': { type: 'text', text: '合计' } }&quot; },
+    { name: 'style', type: 'TableCellOverride', description: '合计行整体样式；bold / background / fontSize / paddingMm 等' },
   ]"
 />
 

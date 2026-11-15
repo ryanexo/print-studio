@@ -4,20 +4,19 @@
 
 ## template API
 
-<ApiTable
+<ApiParams
   label="成员"
-  :defaults="false"
   :rows="[
-    { name: 'template.list', type: 'TemplateHandle[]', summary: '全部模板句柄' },
-    { name: 'template.get(ref)', type: '(ref) => TemplateHandle | undefined', summary: '查询模板句柄' },
-    { name: 'template.create(options?)', type: &quot;(options?: { id?; name? }) => TemplateHandle&quot;, summary: '创建模板' },
-    { name: 'template.import(source)', type: '(source: PageTemplate) => TemplateHandle', summary: '导入模板对象' },
-    { name: 'template.update(ref, patch)', type: '(ref, patch: TemplatePatch) => void', summary: '更新模板', description: 'TemplatePatch 为部分 name/background/baseTemplateId/facingPages/oddPages/evenPages' },
-    { name: 'template.apply(ref, pages)', type: '(ref: EntityReference, pages: EntityReference[]) => void', summary: '批量应用模板到页面' },
+    { name: 'template.list', type: 'TemplateHandle[]', description: '全部模板句柄' },
+    { name: 'template.get(ref)', type: '(ref) => TemplateHandle | undefined', description: '查询模板句柄' },
+    { name: 'template.create(options?)', type: &quot;(options?: { id?; name? }) => TemplateHandle&quot;, description: '创建模板' },
+    { name: 'template.import(source)', type: '(source: PageTemplate) => TemplateHandle', description: '导入模板对象' },
+    { name: 'template.update(ref, patch)', type: '(ref, patch: TemplatePatch) => void', description: '更新模板；TemplatePatch 为部分 name/background/baseTemplateId/facingPages/oddPages/evenPages' },
+    { name: 'template.apply(ref, pages)', type: '(ref: EntityReference, pages: EntityReference[]) => void', description: '批量应用模板到页面' },
     { name: 'template.detach(pageRef)', type: '(pageRef: EntityReference) => void', description: '解除关联并把模板主页面元素复制进页面' },
-    { name: 'template.remove(ref)', type: '(ref: EntityReference) => void', summary: '删除模板', description: '内置空白模板不可删除' },
-    { name: 'templateHandle.page', type: 'TemplatePageHandle', summary: '主模板页面句柄' },
-    { name: 'templateHandle.evenPage', type: 'TemplatePageHandle | undefined', summary: '偶数页句柄', description: 'facingPages 开启时使用' },
+    { name: 'template.remove(ref)', type: '(ref: EntityReference) => void', description: '删除模板；内置空白模板不可删除' },
+    { name: 'templateHandle.page', type: 'TemplatePageHandle', description: '主模板页面句柄' },
+    { name: 'templateHandle.evenPage', type: 'TemplatePageHandle | undefined', description: '偶数页句柄；facingPages 开启时使用' },
   ]"
 />
 
@@ -56,14 +55,13 @@ studio.template.apply(stationery, [page, labelPage])
 
 把一组元素按数据数组展开：每条数据平铺一份成员元素，超页自动分页。商品标签、货架标签类场景的核心机制。
 
-<ApiTable
+<ApiParams
   label="成员"
-  :defaults="false"
   :rows="[
-    { name: 'repeatGroup.create(options)', type: '(options: RepeatGroupOptions) => EntityHandle<RepeatGroup, RepeatGroupPatch> | undefined', summary: '创建循环区块' },
-    { name: 'repeatGroup.list / get(ref)', type: 'EntityHandle<RepeatGroup, RepeatGroupPatch>[] / (ref: EntityReference) => EntityHandle<RepeatGroup, RepeatGroupPatch> | undefined', summary: '查询' },
-    { name: 'repeatGroup.update(ref, patch)', type: '(ref: EntityReference, patch: RepeatGroupPatch) => void', summary: '更新', description: '除 id/pageId 外的部分字段' },
-    { name: 'repeatGroup.remove(ref, deleteElements?)', type: '(ref: EntityReference, deleteElements?: boolean) => void', summary: '删除区块', description: '默认保留成员元素；true 连成员删除' },
+    { name: 'repeatGroup.create(options)', type: '(options: RepeatGroupOptions) => EntityHandle<RepeatGroup, RepeatGroupPatch> | undefined', description: '创建循环区块' },
+    { name: 'repeatGroup.list / get(ref)', type: 'EntityHandle<RepeatGroup, RepeatGroupPatch>[] / (ref: EntityReference) => EntityHandle<RepeatGroup, RepeatGroupPatch> | undefined', description: '查询' },
+    { name: 'repeatGroup.update(ref, patch)', type: '(ref: EntityReference, patch: RepeatGroupPatch) => void', description: '更新；除 id/pageId 外的部分字段' },
+    { name: 'repeatGroup.remove(ref, deleteElements?)', type: '(ref: EntityReference, deleteElements?: boolean) => void', description: '删除区块；默认保留成员元素；true 连成员删除' },
   ]"
 />
 
@@ -88,14 +86,13 @@ interface RepeatGroupOptions {
 
 让元素（如签字区）始终跟随目标内容（如跨页表格）的末尾：
 
-<ApiTable
+<ApiParams
   label="成员"
-  :defaults="false"
   :rows="[
-    { name: 'followBlock.create(options)', type: '(options) => EntityHandle<FollowBlock, FollowBlockPatch> | undefined', summary: '创建跟随块', description: '必填 pageId/elementIds/target；可选 id/name/gap' },
-    { name: 'followBlock.list / get(ref)', type: 'EntityHandle<FollowBlock, FollowBlockPatch>[] / (ref: EntityReference) => EntityHandle<FollowBlock, FollowBlockPatch> | undefined', summary: '查询' },
-    { name: 'followBlock.update(ref, patch)', type: '(ref: EntityReference, patch: FollowBlockPatch) => void', summary: '更新部分 name/gap/target' },
-    { name: 'followBlock.remove(ref)', type: '(ref: EntityReference) => void', summary: '删除关系，保留元素' },
+    { name: 'followBlock.create(options)', type: '(options) => EntityHandle<FollowBlock, FollowBlockPatch> | undefined', description: '创建跟随块；必填 pageId/elementIds/target；可选 id/name/gap' },
+    { name: 'followBlock.list / get(ref)', type: 'EntityHandle<FollowBlock, FollowBlockPatch>[] / (ref: EntityReference) => EntityHandle<FollowBlock, FollowBlockPatch> | undefined', description: '查询' },
+    { name: 'followBlock.update(ref, patch)', type: '(ref: EntityReference, patch: FollowBlockPatch) => void', description: '更新部分 name/gap/target' },
+    { name: 'followBlock.remove(ref)', type: '(ref: EntityReference) => void', description: '删除关系，保留元素' },
   ]"
 />
 

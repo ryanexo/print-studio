@@ -6,31 +6,31 @@ import { computed } from 'vue'
  * 行数据由 markdown 页以 props 传入，保证表格结构与内容解耦。
  */
 export interface ApiTableRow {
-  /** 参数或成员名称 */
-  name: string
-  /** 一句话功能说明 */
-  summary?: string
-  /** TypeScript 类型 */
-  type?: string
-  /** 是否必填 */
-  required?: boolean
   /** 默认值；未提供时显示「—」 */
   default?: string
   /** 详细说明、注意事项 */
   description?: string
+  /** 参数或成员名称 */
+  name: string
+  /** 是否必填 */
+  required?: boolean
+  /** 一句话功能说明 */
+  summary?: string
+  /** TypeScript 类型 */
+  type?: string
 }
 
 const props = withDefaults(
   defineProps<{
-    rows: ApiTableRow[]
-    /** 首列表头名称（参数 / 成员 / 属性） */
-    label?: string
-    /** 是否显示「功能」列 */
-    summary?: boolean
     /** 是否显示「默认值」列 */
     defaults?: boolean
+    /** 首列表头名称（参数 / 成员 / 属性） */
+    label?: string
+    rows: ApiTableRow[]
+    /** 是否显示「功能」列 */
+    summary?: boolean
   }>(),
-  { label: '参数', summary: true, defaults: true },
+  { defaults: true, label: '参数', summary: true },
 )
 
 const showSummary = computed(() => props.summary)
@@ -52,7 +52,9 @@ const showDefaults = computed(() => props.defaults)
       </thead>
       <tbody>
         <tr v-for="row in props.rows" :key="row.name">
-          <td><code>{{ row.name }}</code></td>
+          <td>
+            <code>{{ row.name }}</code>
+          </td>
           <td v-if="showSummary">{{ row.summary ?? '—' }}</td>
           <td>
             <code v-if="row.type" class="api-table__type">{{ row.type }}</code>

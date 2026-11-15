@@ -40,6 +40,10 @@
   --vp-custom-block-tip-text: var(--vp-c-text-1);
 
   --vp-nav-height: 56px;
+
+  /* 布局与视口等宽：取消默认主题 1440px 居中上限，
+     侧边导航紧贴视口左右两侧，中间内容区占满剩余空间 */
+  --vp-layout-max-width: 100vw;
 }
 
 .dark {
@@ -108,7 +112,8 @@
   background: var(--vp-c-bg-soft);
 }
 .vp-doc table code {
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* ---- 侧边栏：品牌色条指示 ---- */
@@ -203,6 +208,9 @@
 }
 
 /* ---- 自定义容器 ---- */
+.vp-doc .custom-block.info {
+  border-left: 3px solid var(--vp-c-text-3);
+}
 .vp-doc .custom-block.tip {
   border-left: 3px solid var(--vp-c-brand-1);
 }
@@ -211,6 +219,20 @@
 }
 .vp-doc .custom-block.danger {
   border-left: 3px solid #d54941;
+}
+
+/* ---- 文档正文：与视口等宽，不限制最大宽度 ----
+ * 默认主题的组件样式晚于 custom.css 注入，需用 !important 覆盖 */
+@media (min-width: 960px) {
+  .VPDoc:not(.has-sidebar) .container {
+    max-width: 100% !important;
+  }
+  .VPDoc:not(.has-sidebar) .content {
+    max-width: 100% !important;
+  }
+}
+.VPDoc.has-aside .content-container {
+  max-width: 100% !important;
 }
 
 /* ---- 移动端适配：宽表格横向滚动 ---- */

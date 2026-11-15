@@ -22,7 +22,9 @@ const watermark = defineElement({
   icon: 'app',
   order: 90,
   defaultSize: { width: 80, height: 20 },
-  createProps: () => ({ text: 'WATERMARK', color: '#cccccc' }),
+  createProps() {
+    return { text: 'WATERMARK', color: '#cccccc' }
+  },
   toHtml(ctx) {
     // 必须返回合法 XHTML 片段
     const { text, color } = ctx.props as { text: string; color: string }
@@ -119,20 +121,19 @@ await studio.use(myPlugin) // 安装并启用；已安装时重新启用
 
 运行时管理走 `studio.plugins`：
 
-<ApiTable
+<ApiParams
   label="成员"
-  :defaults="false"
   :rows="[
-    { name: 'plugins.install(plugin)', type: '(plugin: PluginInput | LazyPlugin) => string', summary: '安装插件（不启用），返回插件 id' },
-    { name: 'plugins.enable(id)', type: '(id: string) => Promise<void> | void', summary: '启用插件' },
-    { name: 'plugins.disable(id)', type: '(id: string) => boolean', summary: '停用插件' },
-    { name: 'plugins.uninstall(id)', type: '(id: string) => boolean', summary: '卸载插件' },
-    { name: 'plugins.dispose(id)', type: '(id: string) => boolean', summary: '卸载插件，与 uninstall 等价' },
-    { name: 'plugins.has(id)', type: '(id: string) => boolean', summary: '插件是否已安装' },
-    { name: 'plugins.list()', type: '() => string[]', summary: '已安装插件 id 列表' },
-    { name: 'plugins.load(plugin)', type: '(plugin: LazyPlugin) => Promise<void>', summary: '安装并启用懒加载插件' },
-    { name: 'plugins.status(id)', type: &quot;(id: string) =&gt; 'missing' | PluginStatus&quot;, summary: '查询插件状态' },
-    { name: 'studio.use(plugin)', type: '(plugin: PluginInput) => Promise<void> | void', summary: '便捷入口：安装并启用' },
+    { name: 'plugins.install(plugin)', type: '(plugin: PluginInput | LazyPlugin) => string', description: '安装插件（不启用），返回插件 id' },
+    { name: 'plugins.enable(id)', type: '(id: string) => Promise<void> | void', description: '启用插件' },
+    { name: 'plugins.disable(id)', type: '(id: string) => boolean', description: '停用插件' },
+    { name: 'plugins.uninstall(id)', type: '(id: string) => boolean', description: '卸载插件' },
+    { name: 'plugins.dispose(id)', type: '(id: string) => boolean', description: '卸载插件，与 uninstall 等价' },
+    { name: 'plugins.has(id)', type: '(id: string) => boolean', description: '插件是否已安装' },
+    { name: 'plugins.list()', type: '() => string[]', description: '已安装插件 id 列表' },
+    { name: 'plugins.load(plugin)', type: '(plugin: LazyPlugin) => Promise<void>', description: '安装并启用懒加载插件' },
+    { name: 'plugins.status(id)', type: &quot;(id: string) =&gt; 'missing' | PluginStatus&quot;, description: '查询插件状态' },
+    { name: 'studio.use(plugin)', type: '(plugin: PluginInput) => Promise<void> | void', description: '便捷入口：安装并启用' },
   ]"
 />
 
@@ -146,31 +147,30 @@ await studio.use(myPlugin) // 安装并启用；已安装时重新启用
 
 命令可声明 `segment: { id, label, icon? }`：同一菜单分组内相同 `id` 的命令合并为一行分段选择器，通过 `checked` 返回选中态，点击后菜单保持展开。主题内置命令为 `view.theme.light`、`view.theme.dark`、`view.theme.system`，可按相同 ID 覆盖。
 
-<ApiTable
+<ApiParams
   label="成员"
-  :defaults="false"
   :rows="[
-    { name: 'canvas', type: 'PluginCanvas', summary: '画布扩展：注册元素等（需 canvas + document:write）' },
-    { name: 'commands', type: '{ execute; get; register; registerScoped }', summary: '命令注册与执行；register 收 PluginCommand（id / title / run 必填，可声明 icon / shortcut / group / help）；执行宿主命令须在清单 commands 中声明该命令 id' },
-    { name: 'data', type: '{ provide(point, id, value) }', summary: '向扩展点提供数据' },
-    { name: 'document', type: '{ getDocument; getPersistentDocument; load; normalize; suspendPersistence }', summary: '读取需 document:read，写入与暂停持久化需 document:write' },
-    { name: 'errors', type: '{ capture }', summary: '异常统一汇入' },
-    { name: 'events / hooks', type: '{ on }', summary: '订阅设计器事件（需 events 权限）' },
-    { name: 'extensions', type: '{ contribute }', summary: '向宿主扩展点投稿' },
-    { name: 'locales', type: '{ register(resource) }', summary: '注册插件语言包，资源 id 必须与清单一致' },
-    { name: 'menu', type: '{ add(definition) }', summary: '注册菜单命令' },
-    { name: 'onDispose(dispose)', type: '(dispose: PluginDisposer) => PluginDisposer', summary: '登记卸载清理函数' },
-    { name: 'output', type: '{ download(filename, blob) }', summary: '下载文件（需 ui 权限）' },
-    { name: 'overrides', type: '{ command(definition) }', summary: '覆盖已有命令' },
-    { name: 'panels / tabs', type: '{ register(definition) }', summary: '注册面板 / 页签（需 panels 权限）' },
-    { name: 'pluginId', type: 'string', summary: '当前插件清单 id' },
-    { name: 'preferences', type: '{ register(storage) }', summary: '注册偏好存储（需 preferences 权限）' },
-    { name: 'rendering', type: '{ active; runExternal }', summary: '外部渲染执行（需 rendering 权限）' },
-    { name: 'signal', type: 'AbortSignal', summary: '插件作用域信号，插件卸载时中止' },
-    { name: 'slots', type: '{ add(point, id, view) }', summary: '向槽位投递视图' },
-    { name: 'templateLibrary', type: '{ register(provider) }', summary: '注册模板库来源（需 templates 权限），见下文' },
-    { name: 'tools', type: '{ register(definition) }', summary: '注册工具按钮命令' },
-    { name: 'ui', type: '{ toast; openExportDialog; finishExportDialog; completeExportDialog; exportDialog }', summary: '提示与导出对话框（需 ui 权限）' },
+    { name: 'canvas', type: 'PluginCanvas', description: '画布扩展：注册元素等（需 canvas + document:write）' },
+    { name: 'commands', type: '{ execute; get; register; registerScoped }', description: '命令注册与执行；register 收 PluginCommand（id / title / run 必填，可声明 icon / shortcut / group / help）；执行宿主命令须在清单 commands 中声明该命令 id' },
+    { name: 'data', type: '{ provide(point, id, value) }', description: '向扩展点提供数据' },
+    { name: 'document', type: '{ getDocument; getPersistentDocument; load; normalize; suspendPersistence }', description: '读取需 document:read，写入与暂停持久化需 document:write' },
+    { name: 'errors', type: '{ capture }', description: '异常统一汇入' },
+    { name: 'events / hooks', type: '{ on }', description: '订阅设计器事件（需 events 权限）' },
+    { name: 'extensions', type: '{ contribute }', description: '向宿主扩展点投稿' },
+    { name: 'locales', type: '{ register(resource) }', description: '注册插件语言包，资源 id 必须与清单一致' },
+    { name: 'menu', type: '{ add(definition) }', description: '注册菜单命令' },
+    { name: 'onDispose(dispose)', type: '(dispose: PluginDisposer) => PluginDisposer', description: '登记卸载清理函数' },
+    { name: 'output', type: '{ download(filename, blob) }', description: '下载文件（需 ui 权限）' },
+    { name: 'overrides', type: '{ command(definition) }', description: '覆盖已有命令' },
+    { name: 'panels / tabs', type: '{ register(definition) }', description: '注册面板 / 页签（需 panels 权限）' },
+    { name: 'pluginId', type: 'string', description: '当前插件清单 id' },
+    { name: 'preferences', type: '{ register(storage) }', description: '注册偏好存储（需 preferences 权限）' },
+    { name: 'rendering', type: '{ active; runExternal }', description: '外部渲染执行（需 rendering 权限）' },
+    { name: 'signal', type: 'AbortSignal', description: '插件作用域信号，插件卸载时中止' },
+    { name: 'slots', type: '{ add(point, id, view) }', description: '向槽位投递视图' },
+    { name: 'templateLibrary', type: '{ register(provider) }', description: '注册模板库来源（需 templates 权限），见下文' },
+    { name: 'tools', type: '{ register(definition) }', description: '注册工具按钮命令' },
+    { name: 'ui', type: '{ toast; openExportDialog; finishExportDialog; completeExportDialog; exportDialog }', description: '提示与导出对话框（需 ui 权限）' },
   ]"
 />
 
@@ -204,15 +204,14 @@ const remoteTemplates = definePlugin({
 
 `RemoteTemplateProviderOptions` 选项：
 
-<ApiTable
+<ApiParams
   label="选项"
-  :defaults="false"
   :rows="[
-    { name: 'id', type: 'string', summary: '来源唯一标识', required: true },
-    { name: 'title', type: '() => string', summary: '来源展示名（分组标题）', required: true },
-    { name: 'manifestUrl', type: 'string', summary: '清单地址，返回 RemoteTemplateManifest JSON；相对地址基于 location.href 解析', required: true },
-    { name: 'headers', type: 'Record<string, string>', summary: '请求头（鉴权等）' },
-    { name: 'fetcher', type: '(url, init?) => Promise<Response>', summary: '自定义请求实现（代理、测试替身）；缺省全局 fetch' },
+    { name: 'id', type: 'string', required: true, description: '来源唯一标识' },
+    { name: 'title', type: '() => string', required: true, description: '来源展示名（分组标题）' },
+    { name: 'manifestUrl', type: 'string', required: true, description: '清单地址，返回 RemoteTemplateManifest JSON；相对地址基于 location.href 解析' },
+    { name: 'headers', type: 'Record<string, string>', description: '请求头（鉴权等）' },
+    { name: 'fetcher', type: '(url, init?) => Promise<Response>', description: '自定义请求实现（代理、测试替身）；缺省全局 fetch' },
   ]"
 />
 
@@ -241,16 +240,15 @@ const remoteTemplates = definePlugin({
 
 条目字段（`RemoteTemplateManifestItem`）：
 
-<ApiTable
+<ApiParams
   label="条目字段"
-  :defaults="false"
   :rows="[
-    { name: 'id', type: 'string', summary: '模板标识', required: true },
-    { name: 'name', type: 'string', summary: '模板名称', required: true },
-    { name: 'category', type: 'string', summary: '分类' },
-    { name: 'description', type: 'string', summary: '描述' },
-    { name: 'url', type: 'string', summary: '文档 JSON 地址，相对清单地址解析；选用时才拉取（惰性加载）' },
-    { name: 'document', type: 'PrintDocument', summary: '内联文档；存在时直接使用，不再请求 url；与 url 至少提供其一' },
+    { name: 'id', type: 'string', required: true, description: '模板标识' },
+    { name: 'name', type: 'string', required: true, description: '模板名称' },
+    { name: 'category', type: 'string', description: '分类' },
+    { name: 'description', type: 'string', description: '描述' },
+    { name: 'url', type: 'string', description: '文档 JSON 地址，相对清单地址解析；选用时才拉取（惰性加载）' },
+    { name: 'document', type: 'PrintDocument', description: '内联文档；存在时直接使用，不再请求 url；与 url 至少提供其一' },
   ]"
 />
 
@@ -293,18 +291,17 @@ const plugin = createSaasPlugin(client, {
 
 `createSaasPlugin` 选项（全部可选，缺省值见表）：
 
-<ApiTable
+<ApiParams
   label="选项"
-  :defaults="false"
   :rows="[
-    { name: 'workspace', type: 'boolean', summary: '启用实例文档持久化' },
-    { name: 'templates', type: 'boolean', summary: '启用 SaaS 模板库（经 createSaasTemplateProvider 接入）' },
-    { name: 'exports', type: 'boolean', summary: '启用导出命令（导出作业轮询）' },
-    { name: 'preferences', type: 'boolean', summary: '启用偏好持久化' },
-    { name: 'logout', type: 'boolean', summary: '注册退出登录命令，缺省启用' },
-    { name: 'saveDelayMs', type: 'number', summary: '自动保存防抖延迟（ms），缺省 800' },
-    { name: 'initialSnapshot', type: 'PrintDocument', summary: '实例初始文档快照；传入后跳过远端初始化，以其为基线' },
-    { name: 'initialRevision', type: 'number', summary: '实例初始版本号，缺省 0' },
+    { name: 'workspace', type: 'boolean', description: '启用实例文档持久化' },
+    { name: 'templates', type: 'boolean', description: '启用 SaaS 模板库（经 createSaasTemplateProvider 接入）' },
+    { name: 'exports', type: 'boolean', description: '启用导出命令（导出作业轮询）' },
+    { name: 'preferences', type: 'boolean', description: '启用偏好持久化' },
+    { name: 'logout', type: 'boolean', description: '注册退出登录命令，缺省启用' },
+    { name: 'saveDelayMs', type: 'number', description: '自动保存防抖延迟（ms），缺省 800' },
+    { name: 'initialSnapshot', type: 'PrintDocument', description: '实例初始文档快照；传入后跳过远端初始化，以其为基线' },
+    { name: 'initialRevision', type: 'number', description: '实例初始版本号，缺省 0' },
   ]"
 />
 

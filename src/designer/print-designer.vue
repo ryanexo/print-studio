@@ -81,6 +81,11 @@ async function initializeDesigner(): Promise<void> {
   ctx.plugins.trustHostPlugin(presetsPlugin)
   await usePlugin(presetsPlugin)
   for (const plugin of props.plugins ?? []) {
+    // 宿主直传的 DesignerPlugin 没有 manifest，装配层需要先授信；
+    // 携带 manifest 的 PluginDefinition / PluginFunction 自行通过校验。
+    if (!('manifest' in plugin)) {
+      ctx.plugins.trustHostPlugin(plugin)
+    }
     await usePlugin(plugin)
   }
 }

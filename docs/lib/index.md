@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: Print Studio
-  text: 可视化设计，数据驱动打印
-  tagline: 浏览器端打印模板设计器与输出运行时。一行命令嵌入业务系统：设计模板、注入数据，即可预览、打印与导出 HTML / PDF，全程无服务端依赖。
+  text: Web 打印，从此简单
+  tagline: 轻量级 Web 打印解决方案：可视化设计模板、绑定业务数据，即可预览、打印并导出 HTML / PDF。
   actions:
     - theme: brand
       text: 快速开始
@@ -21,9 +21,9 @@ hero:
 features:
   - icon: 🎨
     title: 可视化设计器
-    details: 界面运行于库自管的隔离 iframe，宿主页面零样式接入；多页管理、标尺参考线、撤销重做开箱即用，任何前端框架均可集成。
-    link: ./guide/designer-tour
-    linkText: 设计器导览
+    details: 宿主页面零样式接入；多页管理、标尺参考线、撤销重做开箱即用，任何前端框架均可集成。
+    link: ./guide/getting-started
+    linkText: 接入指南
   - icon: 📦
     title: 八种内置打印元素
     details: 文本、矩形、圆形、线条、图片、条形码、二维码、表格开箱即用；全部经注册表驱动，可用同一契约注册自定义元素。
@@ -67,6 +67,10 @@ pnpm add @printstack/print-studio
 yarn add @printstack/print-studio
 ```
 
+```bash [bun]
+bun add @printstack/print-studio
+```
+
 :::
 
 ```ts
@@ -85,7 +89,7 @@ const { blob } = await studio.toPDF(input) // PDF Blob，交给宿主下载或�
 
 ## 下一步
 
-- 从零跑通「设计 → 保存 → 预览 → 打印」第一个页面：[快速开始](./guide/getting-started)
-- 只用代码完成「建模板 → 绑定数据 → 打印 → 导出」全流程：[完整打印工作流](./workflow/)
+- 接入业务系统的全套流程（安装 → 嵌入 → 保存加载 → 预览打印）：[快速开始](./guide/getting-started)
+- 只用代码完成「建模板 → 绑定数据 → 打印 → 导出」全流程：[完整接入流程](./guide/workflow)
 - 系统学习库集成的 12 个环节：[循序渐进教程](./tutorial/)
 - 查询实例方法、参数与返回值：[API 参考](./reference/studio)

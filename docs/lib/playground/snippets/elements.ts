@@ -1,4 +1,3 @@
-import { createPrintStudio } from '@printstack/print-studio'
 import type {
   DesignStudio,
   ElementNode,

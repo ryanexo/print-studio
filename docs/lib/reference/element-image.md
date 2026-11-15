@@ -28,12 +28,11 @@ page.elements.add({
 
 ## 属性
 
-<ApiTable
+<ApiParams
   label="属性"
-  :defaults="true"
   :rows="[
-    { name: 'src', type: 'string', summary: '图片地址', default: &quot;''&quot;, description: '推荐 dataURL（跨域安全）；也支持同源 URL 与数据绑定' },
-    { name: 'fit', type: 'string', summary: '缩放模式', default: &quot;'contain'&quot;, description: &quot;'contain' 完整包含 / 'cover' 裁切填满 / 'fill' 拉伸填满&quot; },
+    { name: 'src', type: 'string', description: '图片地址；推荐 dataURL（跨域安全）；也支持同源 URL 与数据绑定', default: &quot;''&quot; },
+    { name: 'fit', type: 'string', description: &quot;缩放模式；'contain' 完整包含 / 'cover' 裁切填满 / 'fill' 拉伸填满&quot;, default: &quot;'contain'&quot; },
   ]"
 />
 

@@ -38,13 +38,12 @@ page.elements.add({
 
 ## 属性
 
-<ApiTable
+<ApiParams
   label="属性"
-  :defaults="true"
   :rows="[
-    { name: 'color', type: 'string', summary: '线色', default: &quot;'#333333'&quot; },
-    { name: 'strokeWidth', type: 'number', summary: '线宽', default: '0.4', description: 'mm；与长度无关' },
-    { name: 'dash', type: 'string', summary: '虚线样式', default: &quot;'solid'&quot;, description: &quot;'solid' / 'dashed' / 'dotted'&quot; },
+    { name: 'color', type: 'string', description: '线色', default: &quot;'#333333'&quot; },
+    { name: 'strokeWidth', type: 'number', description: '线宽；mm；与长度无关', default: '0.4' },
+    { name: 'dash', type: 'string', description: &quot;虚线样式；'solid' / 'dashed' / 'dotted'&quot;, default: &quot;'solid'&quot; },
   ]"
 />
 

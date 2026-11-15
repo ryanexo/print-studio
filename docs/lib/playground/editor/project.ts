@@ -1,23 +1,31 @@
-import { computed, reactive, watch } from 'vue'
+import { computed, onScopeDispose, reactive, watch } from 'vue'
 
-import { deleteProject, loadProject, saveProject } from './idb'
 import { findEditorExample } from './editor-examples'
+import { deleteProject, loadProject, saveProject } from './idb'
 
 export interface EditorState {
-  exampleId: string
-  files: Record<string, string>
   activeFile: string
   autoRun: boolean
+  exampleId: string
+  files: Record<string, string>
   running: boolean
+  /** 沙盒自带文件（index.html 等运行环境文件），只读、不参与持久化 */
+  sandboxFiles: Record<string, string>
 }
 
 const ENTRY_FILE = 'main.js'
+/** 沙盒 HTML 外壳文件名（内容来自 runner.html，编辑器内只读可见） */
+const SANDBOX_HTML_FILE = 'index.html'
 const PERSIST_KEY = 'pg-editor'
+
+export const SANDBOX_READ_ONLY_FILES = [SANDBOX_HTML_FILE]
 
 export const ENTRY = ENTRY_FILE
 
 /** 把 .ts 文件经 Monaco 内置 TypeScript worker 转译为 JS（预览运行用）。 */
-async function transpileTs(files: Record<string, string>): Promise<Record<string, string>> {
+async function transpileTs(
+  files: Record<string, string>,
+): Promise<Record<string, string>> {
   const out: Record<string, string> = {}
   const tsNames = Object.keys(files).filter((name) => name.endsWith('.ts'))
   if (tsNames.length === 0) {
@@ -63,29 +71,55 @@ async function transpileTs(files: Record<string, string>): Promise<Record<string
 
 export function createEditorState() {
   const state = reactive<EditorState>({
+    activeFile: ENTRY_FILE,
+    autoRun: true,
     exampleId: 'quick-start',
     files: {},
-    activeFile: ENTRY_FILE,
-    autoRun: false,
     running: false,
+    sandboxFiles: {},
   })
 
-  const fileList = computed(() => Object.keys(state.files).sort((a, b) => {
-    if (a === state.activeFile) return -1
-    if (b === state.activeFile) return 1
-    if (a === ENTRY_FILE) return -1
-    if (b === ENTRY_FILE) return 1
-    return a.localeCompare(b)
-  }))
+  const fileList = computed(() =>
+    [...Object.keys(state.sandboxFiles), ...Object.keys(state.files)].sort(
+      (a, b) => {
+        if (a === state.activeFile) {
+          return -1
+        }
+        if (b === state.activeFile) {
+          return 1
+        }
+        if (a === SANDBOX_HTML_FILE) {
+          return -1
+        }
+        if (b === SANDBOX_HTML_FILE) {
+          return 1
+        }
+        if (a === ENTRY_FILE) {
+          return -1
+        }
+        if (b === ENTRY_FILE) {
+          return 1
+        }
+        return a.localeCompare(b)
+      },
+    ),
+  )
 
   let persistTimer: number | undefined
+
+  onScopeDispose(() => window.clearTimeout(persistTimer))
+
+  /** 沙盒自带文件只读：编辑器与文件操作均不可写 */
+  function isReadOnly(name: string): boolean {
+    return SANDBOX_READ_ONLY_FILES.includes(name) || name in state.sandboxFiles
+  }
 
   function schedulePersist() {
     window.clearTimeout(persistTimer)
     persistTimer = window.setTimeout(() => {
-      void saveProject(PERSIST_KEY, {
-        files: { ...state.files },
+      void saveProject(`${PERSIST_KEY}:${state.exampleId}`, {
         activeFile: state.activeFile,
+        files: { ...state.files },
         savedAt: Date.now(),
       })
     }, 500)
@@ -93,20 +127,22 @@ export function createEditorState() {
 
   async function loadExample(exampleId: string, forceInitial = false) {
     const example = findEditorExample(exampleId) ?? {
-      id: exampleId,
-      label: exampleId,
       files: {
         [ENTRY_FILE]:
           "import { createPrintStudio } from '@printstack/print-studio'\n\nconst studio = createPrintStudio({ storage: false })\ntry {\n  console.log('工作区已创建')\n} finally {\n  studio.dispose()\n}\n",
       },
+      id: exampleId,
+      label: exampleId,
     }
     if (!forceInitial) {
       const project = await loadProject(`${PERSIST_KEY}:${exampleId}`)
       if (project) {
         state.exampleId = exampleId
-        state.files = { ...project.files }
+        state.files = Object.fromEntries(
+          Object.entries(project.files).filter(([name]) => !isReadOnly(name)),
+        )
         state.activeFile =
-          project.activeFile in project.files ? project.activeFile : ENTRY_FILE
+          project.activeFile in state.files ? project.activeFile : ENTRY_FILE
         return
       }
     }
@@ -115,8 +151,14 @@ export function createEditorState() {
     state.activeFile = ENTRY_FILE
   }
 
+  /** 注册沙盒文件（如 index.html 外壳），只读展示 */
+  function setSandboxFile(name: string, content: string) {
+    delete state.files[name]
+    state.sandboxFiles[name] = content
+  }
+
   function updateFile(name: string, content: string) {
-    if (name in state.files) {
+    if (!isReadOnly(name) && name in state.files) {
       state.files[name] = content
       schedulePersist()
     }
@@ -124,7 +166,9 @@ export function createEditorState() {
 
   function createFile(name: string) {
     const safe = name.trim()
-    if (!safe || safe in state.files) return false
+    if (!safe || isReadOnly(safe) || safe in state.files) {
+      return false
+    }
     state.files[safe] = ''
     state.activeFile = safe
     schedulePersist()
@@ -133,7 +177,16 @@ export function createEditorState() {
 
   function renameFile(oldName: string, nextName: string) {
     const safe = nextName.trim()
-    if (!safe || safe in state.files || oldName === ENTRY_FILE) return false
+    if (
+      !safe ||
+      isReadOnly(safe) ||
+      isReadOnly(oldName) ||
+      !(oldName in state.files) ||
+      safe in state.files ||
+      oldName === ENTRY_FILE
+    ) {
+      return false
+    }
     const files: Record<string, string> = {}
     for (const [name, content] of Object.entries(state.files)) {
       files[name === oldName ? safe : name] = content
@@ -147,7 +200,9 @@ export function createEditorState() {
   }
 
   function removeFile(name: string) {
-    if (name === ENTRY_FILE || !(name in state.files)) return false
+    if (isReadOnly(name) || name === ENTRY_FILE || !(name in state.files)) {
+      return false
+    }
     const files = { ...state.files }
     delete files[name]
     state.files = files
@@ -177,15 +232,17 @@ export function createEditorState() {
   }
 
   return {
-    state,
-    fileList,
-    loadExample,
-    updateFile,
     createFile,
-    renameFile,
+    fileList,
+    isReadOnly,
+    loadExample,
     removeFile,
+    renameFile,
     resetExample,
     runnableFiles,
+    setSandboxFile,
+    state,
+    updateFile,
     watchPersist,
   }
 }

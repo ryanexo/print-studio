@@ -2,17 +2,16 @@
 
 `studio.document` 管理当前打印文档（即「模板」整体）：新建、重命名、加载、保存与快照读取。文档 JSON 模型见 [TypeScript 类型定义](./types)。
 
-<ApiTable
+<ApiParams
   label="成员"
-  :defaults="false"
   :rows="[
-    { name: 'document.data', type: 'PrintDocument', summary: '当前文档快照', description: '只读快照；修改快照不生效，更新走句柄或集合方法' },
-    { name: 'document.dirty', type: 'boolean', summary: '是否不同于已保存基准' },
-    { name: 'document.create()', type: '() => void', summary: '新建文档', description: '重置为空白种子文档（配置 createDocument 工厂时经工厂创建，首页内容清空）' },
-    { name: 'document.rename(name)', type: '(name: string) => void', summary: '更新文档名' },
-    { name: 'document.load(doc)', type: '(doc: PrintDocument) => void', summary: '加载文档对象', description: '经 deserializeDocument 宽容补全并重置历史' },
-    { name: 'document.loadJson(json)', type: '(json: string) => void', summary: '加载 JSON 字符串', description: '同上；JSON 语法错误抛 document.invalid，无 pages 时抛 document.no-pages 领域异常' },
-    { name: 'document.save()', type: '() => Promise<void>', summary: '保存文档', description: '序列化当前快照并调用 onSave(document)；未配置 onSave 时抛错，不会下载文件' },
+    { name: 'document.data', type: 'PrintDocument', description: '当前文档快照；只读快照，修改快照不生效，更新走句柄或集合方法' },
+    { name: 'document.dirty', type: 'boolean', description: '是否不同于已保存基准' },
+    { name: 'document.create()', type: '() => void', description: '新建文档；重置为空白种子文档（配置 createDocument 工厂时经工厂创建，首页内容清空）' },
+    { name: 'document.rename(name)', type: '(name: string) => void', description: '更新文档名' },
+    { name: 'document.load(doc)', type: '(doc: PrintDocument) => void', description: '加载文档对象；经 deserializeDocument 宽容补全并重置历史' },
+    { name: 'document.loadJson(json)', type: '(json: string) => void', description: '加载 JSON 字符串；同上，JSON 语法错误抛 document.invalid，无 pages 时抛 document.no-pages 领域异常' },
+    { name: 'document.save()', type: '() => Promise<void>', description: '保存文档；序列化当前快照并调用 onSave(document)，未配置 onSave 时抛错，不会下载文件' },
   ]"
 />
 

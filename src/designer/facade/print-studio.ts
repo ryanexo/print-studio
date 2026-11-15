@@ -191,7 +191,7 @@ export function createStudioFacade(
     mountPending = true
 
     try {
-      const { mountPrintDesigner } = await import('../mount-print-designer')
+      const { attachDesigner } = await import('../mount-print-designer')
 
       if (disposed) {
         throw new Error('Print studio has been disposed')
@@ -201,7 +201,7 @@ export function createStudioFacade(
         throw new DOMException('Designer unmounted before ready', 'AbortError')
       }
 
-      const mounted = mountPrintDesigner(target, { ...options, studio })
+      const mounted = attachDesigner(target, { ...options, studio })
       mountedDesigner = mounted
       await mounted.ready
       mountPending = false
