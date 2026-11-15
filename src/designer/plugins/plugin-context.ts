@@ -31,6 +31,8 @@ export interface PluginView {
   props?: Record<string, unknown>
 }
 
+export type PluginToolHint = () => string | undefined
+
 export interface PluginContext {
   readonly apiVersion: '1.0'
   readonly canvas: PluginCanvas
@@ -156,6 +158,13 @@ export function installHostExtensionPoints(host: EditorContext): void {
       })
     }
   }
+  host.extensions.define<PluginToolHint>({
+    apiVersion: '1.0',
+    id: 'designer.tool.hint',
+    kind: 'override',
+    permission: 'panels',
+    validate: (value): value is PluginToolHint => typeof value === 'function',
+  })
   for (const id of ['designer.shell.before', 'designer.shell.after']) {
     host.extensions.define<PluginView>({
       apiVersion: '1.0',

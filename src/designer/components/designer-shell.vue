@@ -33,6 +33,7 @@ import TemplateLibraryDialog from './dialogs/template-library-dialog.vue'
 import TutorialDialog from './dialogs/tutorial-dialog.vue'
 import InfoBar from './panels/info-bar.vue'
 import PanelDock from './panels/panel-dock.vue'
+import StatusHints from './panels/status-hints.vue'
 import CanvasStage from './stage/canvas-stage.vue'
 import ContextMenu from './ui/context-menu.vue'
 import ExtensionSlot from './ui/extension-slot.vue'
@@ -156,6 +157,11 @@ onMounted(() => {
       <panel-dock v-if="props.panels" />
     </div>
 
+    <div
+      class="flex h-7 shrink-0 items-center overflow-hidden border-t border-edge bg-panel px-3 text-[11px] text-ink-dim"
+    >
+      <status-hints />
+    </div>
     <info-bar v-if="props.infoBar" @fit="fitToViewport" />
     <extension-slot name="designer.shell.after" />
 

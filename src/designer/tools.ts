@@ -1,3 +1,5 @@
+import type { ElementDefinition } from '@/core/element-registry'
+
 import { elementRegistry } from '@/core/element-registry'
 /**
  * 工具栏清单：静态工具（选择 / 抓手）+ 元素注册表生成的创建工具。
@@ -7,6 +9,7 @@ import { trans } from '@/locales/runtime'
 
 export interface ToolItem {
   elementType?: string
+  hints?: ElementDefinition['toolHints']
   icon: string
   /** store.view.activeTool 的值：'select' | 'hand' | 'element:<type>' */
   id: string
@@ -38,6 +41,7 @@ export function buildToolList(registry = elementRegistry): ToolItem[] {
     ...registry.list().map((item) => {
       return {
         elementType: item.type,
+        hints: item.toolHints,
         icon: item.icon,
         id: `element:${item.type}`,
         kind: 'element' as const,

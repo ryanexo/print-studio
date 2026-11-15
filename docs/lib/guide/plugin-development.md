@@ -412,6 +412,14 @@ export function createPenElement(): ElementDefinition {
       const fill = path.closed ? String(props.fill ?? 'none') : 'none'
       return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${path.viewWidth} ${path.viewHeight}" preserveAspectRatio="none" style="overflow:visible"><path d="${penPathData(path.anchors, path.closed)}" fill="${escapeHtml(fill)}" stroke="${escapeHtml(props.stroke ?? '#333333')}" stroke-width="${penStrokeWidth(props)}" stroke-linecap="round" stroke-linejoin="round" /></svg>`
     },
+    toolHints: {
+      get create() {
+        return penTrans('help')
+      },
+      get edit() {
+        return penTrans('editHelp')
+      },
+    },
     toPdf({ draw, node, pdf, props }) {
       const path = readPenPath(props)
       const first = path.anchors[0]
@@ -631,7 +639,7 @@ export const penPluginResources: PluginResources = {
 
 ### 覆盖层调度（`pen-overlay.vue`）
 
-唯一的常驻投稿组件：根据工具与选区状态决定渲染绘制表面还是编辑表面，向每个页面 Teleport 一份，并用 `MutationObserver` 跟踪页面增删。
+唯一的常驻投稿组件：根据工具与选区状态决定渲染绘制表面还是编辑表面，向每个页面 Teleport 一份，并用 `MutationObserver` 跟踪页面增删。操作提示由元素定义的 `toolHints.create` / `toolHints.edit` 提供，在设计器工具提示栏统一显示；动态文案使用 getter 调用 `penTrans`。
 
 ```vue
 <script setup lang="ts">
@@ -647,7 +655,6 @@ import {
 import type { PluginContext } from '@/designer/plugins/plugin-context'
 
 import { PEN_ELEMENT_TYPE, PEN_TOOL_ID } from './element'
-import { penTrans } from './locale'
 import PenEditSurface from './pen-edit-surface.vue'
 import PenSurface from './pen-surface.vue'
 
@@ -706,10 +713,6 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <span ref="marker" hidden></span>
-  <div v-if="active" class="pen-overlay__help">{{ penTrans('help') }}</div>
-  <div v-else-if="editableNode" class="pen-overlay__help">
-    {{ penTrans('editHelp') }}
-  </div>
   <template v-if="active || editableNode">
     <Teleport
       v-for="surface in surfaces"
@@ -1226,7 +1229,7 @@ studio.plugins.uninstall('print-studio:pen-tool') // 卸载，恢复被替换的
 
 ### 验证清单
 
-- [ ] 工具栏出现「钢笔」（快捷键 `p`），激活后页面出现操作提示条。
+- [ ] 工具栏出现「钢笔」（快捷键 `p`），激活后工具提示栏显示绘制提示，单选可编辑路径时显示编辑提示。
 - [ ] 单击加锚点、按住拖出曲线、点击起点闭合、双击 / Enter 完成、Backspace 回退、Esc 取消。
 - [ ] 完成后生成可选中元素，属性面板可编辑描边 / 填充 / 闭合。
 - [ ] 选中单个路径（选择工具）进入锚点编辑，拖动锚点与控制柄，撤销一次回到拖动前。

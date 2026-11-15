@@ -32,6 +32,12 @@
 - `designer-shell.vue` 通过 `useCommandShortcuts` 接入快捷键；按键状态统一使用 VueUse `useMagicKeys`，输入 / 弹窗守卫、空格平移及命令分发集中在该 composable 中。
 - 按键匹配统一复用 `src/composables/use-keyboard-shortcuts.ts`，全局命令由 `useCommandShortcuts` 适配；弹窗、菜单、内联编辑等局部键盘交互声明作用域和回调，不自行监听键盘事件。局部交互不得穿透到全局命令；通用组件不得依赖设计器上下文。
 
+## 工具提示栏
+
+- 工具提示栏由设计器统一渲染并固定预留高度；提示内容不得由画布覆盖层或外壳插槽另建提示条。
+- 元素工具通过 `ElementDefinition.toolHints.create` / `toolHints.edit` 声明创建及单选编辑提示，由工具清单提供；未声明时使用通用提示。普通工具提示不使用插件覆盖扩展点。
+- 插件临时接管提示使用 `designer.tool.hint` 扩展点（`apiVersion: '1.0'`，需要 `panels` 权限），贡献值为返回 `string | undefined` 的函数。按 `order` 从小到大取首个非 `undefined` 结果；返回 `undefined` 让出，空字符串清空提示，移除贡献或卸载插件后恢复后续贡献或默认提示。
+
 ## 模板库
 
 - 「文件 > 模板库」由 `designer/plugins/template-library.ts` 注册命令 `file.templateLibrary`（打开对话框）与 `templateLibrary.apply`（加载并替换当前文档）；同 id 注册可替换行为。

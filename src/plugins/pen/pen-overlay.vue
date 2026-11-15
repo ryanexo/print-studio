@@ -11,7 +11,6 @@ import {
 import type { PluginContext } from '@/designer/plugins/plugin-context'
 
 import { PEN_ELEMENT_TYPE, PEN_TOOL_ID } from './element'
-import { penTrans } from './locale'
 import PenEditSurface from './pen-edit-surface.vue'
 import PenSurface from './pen-surface.vue'
 
@@ -70,10 +69,6 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <span ref="marker" hidden></span>
-  <div v-if="active" class="pen-overlay__help">{{ penTrans('help') }}</div>
-  <div v-else-if="editableNode" class="pen-overlay__help">
-    {{ penTrans('editHelp') }}
-  </div>
   <template v-if="active || editableNode">
     <Teleport
       v-for="surface in surfaces"
@@ -96,12 +91,3 @@ onBeforeUnmount(() => observer?.disconnect())
     </Teleport>
   </template>
 </template>
-
-<style scoped>
-.pen-overlay__help {
-  padding: 4px 12px;
-  border-top: 1px solid var(--color-edge);
-  color: var(--color-ink-dim);
-  font-size: 11px;
-}
-</style>
