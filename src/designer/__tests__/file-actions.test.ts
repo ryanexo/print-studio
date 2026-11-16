@@ -42,21 +42,19 @@ describe('file open command', () => {
           }
         },
       )
-      let input: HTMLInputElement | undefined
-      vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(
-        function (this: HTMLInputElement) {
-          input = this
-        },
-      )
+      const click = vi
+        .spyOn(HTMLInputElement.prototype, 'click')
+        .mockImplementation(() => {})
       const completed = vi.fn()
       const pending = ctx.commands.execute('file.open').then(completed)
+      const input = click.mock.contexts[0]
       const settled = pending.then(
         () => undefined,
         (error: unknown) => error,
       )
       expect(input).toBeDefined()
       expect(completed).not.toHaveBeenCalled()
-      if (!input) {
+      if (!(input instanceof HTMLInputElement)) {
         throw new Error('Missing file input')
       }
       if (outcome === 'cancel') {

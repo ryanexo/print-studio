@@ -85,21 +85,42 @@ describe('table border sizing', () => {
     },
   )
 
-  it('renders a configurable opaque background across the table container', () => {
+  it('limits the background to the actual table in HTML and PDF', () => {
     const props = createProps()
     expect(props.background).toBe('#ffffff')
     props.background = '#ffeecc'
-    const html = renderTableHtml(props, {
-      elementHeightMm: 30,
-      elementWidthMm: 120,
-    })
+    props.rows = [['', '', '']]
+    const options = { elementHeightMm: 60, elementWidthMm: 120 }
+    const layout = buildTableLayout(props, options)
+    expect(layout.heightMm).toBeLessThan(options.elementHeightMm)
+    const html = renderTableHtml(props, options)
     expect(html).toContain(
-      '<div style="width:100%;height:100%;overflow:hidden;background: #ffeecc">',
+      '<div style="width:100%;height:100%;overflow:hidden"><table style="background: #ffeecc;',
     )
+    const rect = vi.fn()
+    const context = {
+      draw: { line: vi.fn(), rect, text: vi.fn() },
+      node: { height: 60, width: 120, x: 10, y: 20 },
+      props,
+    } as unknown as PdfElementContext
+    tableElement.toPdf(context)
+    expect(rect.mock.calls[0]).toEqual([
+      10,
+      20,
+      layout.widthMm,
+      layout.heightMm,
+      { fill: '#ffeecc' },
+    ])
     props.background = 'transparent'
     expect(
       renderTableHtml(props, { elementHeightMm: 30, elementWidthMm: 120 }),
     ).toContain('background: transparent')
+    rect.mockClear()
+    tableElement.toPdf(context)
+    expect(rect).toHaveBeenCalledTimes(layout.rows[0].cells.length)
+    expect(rect.mock.calls.map((call) => call[4].fill)).toEqual(
+      layout.rows[0].cells.map(() => props.headerBackground),
+    )
   })
 
   it('reserves at least one CSS pixel for visible horizontal borders', () => {

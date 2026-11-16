@@ -41,6 +41,10 @@ interface PageNode {
 
 页面尺寸预设 `PAGE_PRESETS`（`@printstack/print-studio/core`）：A4 纵横、A5、Letter、收银纸 80×200、收银纸 58×160。条目为 `{ height, label, width }`（`label` 随语言变化的 getter），按尺寸匹配取用，不能按字符串索引。方向没有独立字段，`width > height` 即横版。
 
+## InspectorField
+
+属性字段 `InspectorField` 可声明 `presentation: 'group' | 'inset'`：`group` 将复合控件显示为标题与全宽子字段，子字段沿用普通字段的对齐；`inset` 增加独立边界，适用于包含多层设置的控件。两者均使用通用字段组组件；未声明时沿用 `stacked` 与默认行布局。
+
 ## ElementNode
 
 ```ts

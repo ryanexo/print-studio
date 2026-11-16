@@ -16,6 +16,7 @@ import FieldColor from '../components/fields/field-color.vue'
 import FieldImage from '../components/fields/field-image.vue'
 import FieldTableBorders from '../components/fields/field-table-borders.vue'
 import FieldTable from '../components/fields/field-table.vue'
+import DesignerFieldGroup from '../components/forms/designer-field-group.vue'
 import DesignerField from '../components/forms/designer-field.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
 import FormBlock from '../components/ui/form-block.vue'
@@ -265,6 +266,61 @@ describe('designer form controls', () => {
     expect(wrapper.emitted('commit')).toHaveLength(1)
   })
 
+  it.each(['group', 'inset'] as const)(
+    'keeps %s fields editable and honors visibility and help',
+    async (presentation) => {
+      const store = ctx.store()
+      const node = store.element.add('table')
+      const field = tableElement.inspectorSections
+        ?.flatMap((section) => {
+          return section.fields
+        })
+        .find((item) => item.key === 'borders.headerBottom')
+      if (!node || !field) {
+        throw new Error('Missing table border field')
+      }
+      const wrapper = mount(InspectorField, {
+        props: {
+          field: {
+            ...field,
+            help: 'Border help',
+            presentation,
+            stacked: false,
+          },
+          node,
+        },
+      })
+      wrappers.push(wrapper)
+
+      const group = wrapper.getComponent(DesignerFieldGroup)
+      expect(group.props('variant')).toBe(
+        presentation === 'inset' ? 'inset' : 'plain',
+      )
+      expect(group.get('legend').text()).toBe(field.label)
+      expect(group.getComponent(HintText).text()).toBe('Border help')
+      const controls = wrapper.getComponent(FieldTableBorders)
+      controls.vm.$emit('update:modelValue', {
+        color: '#123456',
+        style: 'solid',
+        width: 2,
+      })
+      controls.vm.$emit('commit')
+      await nextTick()
+      expect(node.props.borders).toMatchObject({
+        headerBottom: {
+          color: '#123456',
+          style: 'solid',
+          width: 2,
+        },
+      })
+      expect(wrapper.emitted('commit')).toHaveLength(1)
+
+      store.element.updateProps(node.id, { headerVisible: false })
+      await nextTick()
+      expect(wrapper.findComponent(DesignerFieldGroup).exists()).toBe(false)
+    },
+  )
+
   it('uses section headers for border groups and keeps single-side controls compact', () => {
     const wrapper = mount(FieldTableBorders)
     wrappers.push(wrapper)
@@ -278,7 +334,10 @@ describe('designer form controls', () => {
     expect(wrapper.find('.field-borders__label').exists()).toBe(false)
     expect(
       wrapper.findAllComponents(DesignerField).every((field) => {
-        return field.props('labelWidth') === 56 && Boolean(field.props('label'))
+        return (
+          field.props('labelWidth') === undefined &&
+          Boolean(field.props('label'))
+        )
       }),
     ).toBe(true)
 

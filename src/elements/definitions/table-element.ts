@@ -578,6 +578,7 @@ const inspectorSections: InspectorSection[] = [
         get label() {
           return trans('elements.tableElement.headerBordersLabel')
         },
+        presentation: 'inset',
         showIf: (props) => props.headerVisible !== false,
         stacked: true,
         type: 'tableBorders',
@@ -588,6 +589,7 @@ const inspectorSections: InspectorSection[] = [
         get label() {
           return trans('elements.tableElement.headerBottomBorderLabel')
         },
+        presentation: 'group',
         showIf: (props) => props.headerVisible !== false,
         stacked: true,
         type: 'tableBorders',
@@ -639,6 +641,7 @@ const inspectorSections: InspectorSection[] = [
         get label() {
           return trans('elements.tableElement.bordersLabel')
         },
+        presentation: 'inset',
         stacked: true,
         type: 'tableBorders',
       },

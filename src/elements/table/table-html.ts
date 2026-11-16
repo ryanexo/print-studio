@@ -164,6 +164,9 @@ export function renderTableLayoutHtml(
   }
 
   const tableStyle: Record<string, string> = {
+    background: isVisibleColor(props.background)
+      ? props.background
+      : 'transparent',
     borderCollapse: 'collapse',
     borderSpacing: '0',
     boxSizing: 'border-box',
@@ -176,10 +179,5 @@ export function renderTableLayoutHtml(
     width: '100%',
   }
 
-  const containerStyle = styleToString({
-    background: isVisibleColor(props.background)
-      ? props.background
-      : 'transparent',
-  })
-  return `<div style="width:100%;height:100%;overflow:hidden;${containerStyle}"><table style="${styleToString(tableStyle)}">${colgroup}${sections.join('')}</table></div>`
+  return `<div style="width:100%;height:100%;overflow:hidden"><table style="${styleToString(tableStyle)}">${colgroup}${sections.join('')}</table></div>`
 }

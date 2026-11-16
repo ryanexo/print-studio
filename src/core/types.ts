@@ -353,6 +353,8 @@ export interface InspectorField {
   options?: InspectorFieldOption[]
   /** string / textarea 的占位提示 */
   placeholder?: string
+  /** 复合字段分组：group 沿用外部对齐线，inset 使用独立边界与内部布局。 */
+  presentation?: 'group' | 'inset'
   /** 动态显隐：返回 false 时该字段不渲染 */
   showIf?: (props: Record<string, unknown>) => boolean
   stacked?: boolean

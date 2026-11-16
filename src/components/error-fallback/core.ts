@@ -68,7 +68,8 @@ export function createErrorRuntime(
   }
 
   async function process(event: ErrorEvent): Promise<ErrorResult> {
-    for (const listener of [...listeners]) {
+    const currentListeners = [...listeners]
+    for (const listener of currentListeners) {
       try {
         listener(event)
       } catch (failure) {
