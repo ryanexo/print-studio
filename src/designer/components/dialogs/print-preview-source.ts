@@ -11,6 +11,7 @@ export interface PrintPreviewSource {
   capture(error: unknown): unknown
   close(): void
   getSampleInput(): Record<string, unknown>
+  readonly imageLoadTimeoutMs?: number
   readonly name: string
   print(target: Window): void
   render(

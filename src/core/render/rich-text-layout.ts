@@ -4,8 +4,15 @@ import type { FontRequest } from './fonts'
 import type {
   RichTextAlignment,
   RichTextBlock,
+  RichTextDecorationStyle,
   RichTextDocument,
+  RichTextImage,
   RichTextInlineNode,
+  RichTextOverflowWrap,
+  RichTextTextStyle,
+  RichTextVerticalAlign,
+  RichTextWhiteSpace,
+  RichTextWordBreak,
   TextContent,
 } from './rich-text'
 
@@ -17,6 +24,7 @@ import {
   parseRichTextHtml,
   sanitizeRichTextHref,
 } from './rich-text'
+import { renderRichTextImage, resolveRichTextImageBox } from './rich-text-image'
 import { buildFontCss, measureTextWidth } from './text-layout'
 
 export interface RichTextRunStyle {
@@ -26,8 +34,18 @@ export interface RichTextRunStyle {
   fontSize: number
   fontStyle: string
   fontWeight: string
+  letterSpacing?: number
+  lineHeight?: 'normal' | number
+  lineHeightPt?: number
+  overflowWrap?: RichTextOverflowWrap
   strike: boolean
+  textDecorationColor?: string
+  textDecorationStyle?: RichTextDecorationStyle
   underline: boolean
+  verticalAlign?: RichTextVerticalAlign
+  whiteSpace?: RichTextWhiteSpace
+  wordBreak?: RichTextWordBreak
+  wordSpacing?: number
 }
 
 export interface RichTextLayoutOptions {
@@ -45,7 +63,9 @@ export interface RichTextLayoutOptions {
 }
 
 export interface RichTextRun {
+  height?: number
   href?: string
+  image?: RichTextImage
   style: RichTextRunStyle
   text: string
   width: number
@@ -54,6 +74,7 @@ export interface RichTextRun {
 }
 
 export interface RichTextLine {
+  align?: RichTextAlignment
   height: number
   runs: RichTextRun[]
   y: number
@@ -67,15 +88,19 @@ export interface RichTextLayout {
 }
 
 interface InlineToken {
+  hardBreak?: boolean
   href?: string
+  image?: RichTextImage
   style: RichTextRunStyle
   text: string
 }
 
 interface Paragraph {
   align: RichTextAlignment
+  base: RichTextRunStyle
   indent: number
   marker?: string
+  textIndent: number
   tokens: InlineToken[]
 }
 
@@ -96,44 +121,118 @@ export function layoutTextContent(
   let cursorY = 0
 
   for (const paragraph of paragraphs) {
-    const available = Math.max(0.01, options.width - paragraph.indent)
+    const paragraphStart = lines.length
     let runs: RichTextRun[] = []
     let used = 0
-    let hasCharacter = false
+    let emptyStyle = paragraph.base
+
+    function lineLeft(): number {
+      return (
+        paragraph.indent +
+        (lines.length === paragraphStart ? paragraph.textIndent : 0)
+      )
+    }
+
+    function availableWidth(): number {
+      return Math.max(0.01, options.width - lineLeft())
+    }
+
+    function measureGrapheme(text: string, style: RichTextRunStyle): number {
+      const width = measure(text, style)
+      if (!Number.isFinite(width) || width < 0) {
+        throw new Error('Invalid rich text measurement')
+      }
+      return Math.max(
+        0,
+        width +
+          (/^[ \t\u00a0]$/u.test(text) ? ptToMm(style.wordSpacing ?? 0) : 0),
+      )
+    }
 
     function finishLine(last: boolean): void {
-      const baseSize = runs.length > 0 ? 0 : options.fontSize
-      const largestSize = runs.reduce(
-        (size, run) => Math.max(size, run.style.fontSize),
-        baseSize,
-      )
-      const ascent = largestSize * 0.8 * ptToMm(1)
-      const descent = largestSize * 0.2 * ptToMm(1)
-      const height = (ascent + descent) * options.lineHeight
+      while (runs.length) {
+        const tail = runs[runs.length - 1]
+        if (
+          tail.text !== ' ' ||
+          !['normal', 'nowrap', 'pre-line'].includes(
+            tail.style.whiteSpace ?? '',
+          )
+        ) {
+          break
+        }
+        runs.pop()
+      }
+      const tail = runs[runs.length - 1]
+      used = tail ? tail.x + tail.width : 0
+      const styles = runs.length
+        ? runs.filter((run) => !run.image).map((run) => run.style)
+        : [emptyStyle]
+      if (paragraph.marker && lines.length === paragraphStart) {
+        styles.push(paragraph.base)
+      }
+      let imageHeight = 0
+      for (const run of runs) {
+        imageHeight = Math.max(imageHeight, run.height ?? 0)
+      }
+      let ascent = imageHeight
+      let descent = 0
+      let requestedHeight = 0
+      for (const style of styles) {
+        ascent = Math.max(
+          ascent,
+          ptToMm(style.fontSize * 0.8) - baselineShift(style),
+        )
+        descent = Math.max(
+          descent,
+          ptToMm(style.fontSize * 0.2) + baselineShift(style),
+        )
+        const factor =
+          style.lineHeight === 'normal'
+            ? options.lineHeight
+            : (style.lineHeight ?? options.lineHeight)
+        requestedHeight = Math.max(
+          requestedHeight,
+          ptToMm(style.lineHeightPt ?? style.fontSize * factor),
+        )
+      }
+      const height = Math.max(ascent + descent, requestedHeight, imageHeight)
       const leading = (height - ascent - descent) / 2
+      const available = availableWidth()
       let offset = 0
       if (paragraph.align === 'center') {
         offset = Math.max(0, (available - used) / 2)
       } else if (paragraph.align === 'right') {
         offset = Math.max(0, available - used)
       }
-      const spaces = runs.filter((run) => /^\s+$/u.test(run.text)).length
+      const spaces = runs.filter((run) => /^[ \t]$/u.test(run.text)).length
       const extraSpace =
         paragraph.align === 'justify' && !last && spaces > 0
           ? Math.max(0, (available - used) / spaces)
           : 0
       let distributed = 0
       for (const run of runs) {
-        run.x += paragraph.indent + offset + distributed
-        run.y = cursorY + leading + ascent - ptToMm(run.style.fontSize * 0.8)
-        if (/^\s+$/u.test(run.text)) {
+        run.x += lineLeft() + offset + distributed
+        if (run.image) {
+          run.y = cursorY + leading + ascent - (run.height ?? 0)
+          continue
+        }
+        run.y =
+          cursorY +
+          leading +
+          ascent -
+          ptToMm(run.style.fontSize * 0.8) +
+          baselineShift(run.style)
+        if (/^[ \t]$/u.test(run.text)) {
           distributed += extraSpace
           run.width += extraSpace
         }
       }
       const line: RichTextLine = { height, runs, y: cursorY }
+      if (runs.some((run) => run.image)) {
+        line.align = paragraph.align
+      }
       if (paragraph.marker && lines.length === paragraphStart) {
-        const style = defaultStyle(options)
+        const style = paragraph.base
         line.runs.unshift({
           style,
           text: paragraph.marker,
@@ -142,25 +241,72 @@ export function layoutTextContent(
             0,
             paragraph.indent -
               measure(paragraph.marker, style) -
-              ptToMm(options.fontSize) * 0.2,
+              ptToMm(style.fontSize) * 0.2,
           ),
-          y: cursorY + leading + ascent - ptToMm(options.fontSize * 0.8),
+          y: cursorY + leading + ascent - ptToMm(style.fontSize * 0.8),
         })
       }
       lines.push(line)
       cursorY += height
       runs = []
       used = 0
-      hasCharacter = false
     }
 
-    const paragraphStart = lines.length
     for (const token of paragraph.tokens) {
-      const segments = wordSegmenter.segment(
-        token.text.replaceAll('\r\n', '\n').replaceAll('\r', '\n'),
-      )
-      for (const segment of segments) {
-        for (const piece of segment.segment.split(/(\n)/u)) {
+      emptyStyle = token.style
+      if (token.hardBreak) {
+        finishLine(true)
+        continue
+      }
+      if (token.image) {
+        let imageBox = resolveRichTextImageBox(
+          token.image,
+          options.width - paragraph.indent,
+        )
+        if (
+          runs.length &&
+          used + imageBox.width > availableWidth() + 0.000001
+        ) {
+          finishLine(false)
+        }
+        imageBox = resolveRichTextImageBox(token.image, availableWidth())
+        if (!imageBox.width || !imageBox.height) {
+          continue
+        }
+        runs.push({
+          height: imageBox.height,
+          href: token.href,
+          image: token.image,
+          style: token.style,
+          text: '',
+          width: imageBox.width,
+          x: used,
+          y: 0,
+        })
+        used += imageBox.width
+        continue
+      }
+      const whiteSpace = token.style.whiteSpace ?? 'pre-wrap'
+      const collapse =
+        whiteSpace === 'normal' ||
+        whiteSpace === 'nowrap' ||
+        whiteSpace === 'pre-line'
+      const wrap = whiteSpace !== 'nowrap' && whiteSpace !== 'pre'
+      let text = token.text.replaceAll('\r\n', '\n').replaceAll('\r', '\n')
+      if (collapse) {
+        text =
+          whiteSpace === 'pre-line'
+            ? text.replace(/[ \t\f]+/gu, ' ')
+            : text.replace(/[ \t\f\n]+/gu, ' ')
+      }
+      const wordBreak = token.style.wordBreak ?? 'normal'
+      const overflowWrap = token.style.overflowWrap ?? 'anywhere'
+      const pieces =
+        wordBreak === 'keep-all'
+          ? text.split(/([ \t\n]+)/u)
+          : [...wordSegmenter.segment(text)].map((entry) => entry.segment)
+      for (const segment of pieces) {
+        for (const piece of segment.split(/(\n)/u)) {
           if (piece === '\n') {
             finishLine(true)
             continue
@@ -171,36 +317,53 @@ export function layoutTextContent(
           const graphemes = [...graphemeSegmenter.segment(piece)].map(
             (entry) => entry.segment,
           )
+          const spacing = ptToMm(token.style.letterSpacing ?? letterSpacing)
           const pieceWidth =
             graphemes.reduce(
-              (width, text) => width + measure(text, token.style),
+              (width, grapheme) =>
+                width + measureGrapheme(grapheme, token.style),
               0,
             ) +
-            ptToMm(letterSpacing) * Math.max(0, graphemes.length - 1)
+            spacing * Math.max(0, graphemes.length - 1)
+          const canBreakInside =
+            wordBreak === 'break-all' || overflowWrap !== 'normal'
           if (
-            hasCharacter &&
-            used + ptToMm(letterSpacing) + pieceWidth > available + 0.000001 &&
-            pieceWidth <= available &&
-            !/^\s+$/u.test(piece)
+            wrap &&
+            wordBreak !== 'break-all' &&
+            runs.length &&
+            used + spacing + pieceWidth > availableWidth() + 0.000001 &&
+            (!canBreakInside || pieceWidth <= availableWidth()) &&
+            !/^[ \t]+$/u.test(piece)
           ) {
             finishLine(false)
           }
           for (const grapheme of graphemes) {
-            const spacing = hasCharacter ? ptToMm(letterSpacing) : 0
-            const width = measure(grapheme, token.style)
-            if (!Number.isFinite(width) || width < 0) {
-              throw new Error('Invalid rich text measurement')
+            if (
+              collapse &&
+              grapheme === ' ' &&
+              (!runs.length || runs[runs.length - 1].text === ' ')
+            ) {
+              continue
             }
-            if (width > available + 0.000001) {
+            const width = measureGrapheme(grapheme, token.style)
+            if (wrap && width > availableWidth() + 0.000001) {
               throw new DesignerException(
                 trans('core.richText.characterTooWide'),
                 { code: 'rich-text.character-too-wide' },
               )
             }
-            if (hasCharacter && used + spacing + width > available + 0.000001) {
+            if (
+              wrap &&
+              canBreakInside &&
+              runs.length &&
+              used + spacing + width > availableWidth() + 0.000001
+            ) {
               finishLine(false)
             }
-            const gap = hasCharacter ? ptToMm(letterSpacing) : 0
+            if (collapse && !runs.length && grapheme === ' ') {
+              continue
+            }
+            const gap = runs.length ? spacing : 0
             runs.push({
               href: token.href,
               style: token.style,
@@ -210,7 +373,6 @@ export function layoutTextContent(
               y: 0,
             })
             used += gap + width
-            hasCharacter = true
           }
         }
       }
@@ -231,7 +393,8 @@ export function paginateRichTextLayout(
   let index = 0
   let capacity = getAvailableHeight(index)
   validateCapacity(capacity)
-  for (const line of layout.lines) {
+  for (const originalLine of layout.lines) {
+    let line = originalLine
     if (
       line.height > capacity + 0.000001 ||
       height + line.height > capacity + 0.000001
@@ -243,9 +406,15 @@ export function paginateRichTextLayout(
       capacity = getAvailableHeight(index)
       validateCapacity(capacity)
       if (line.height > capacity + 0.000001) {
-        throw new DesignerException(trans('core.richText.lineTooTall'), {
-          code: 'rich-text.line-too-tall',
-        })
+        // 独占一行的图片不可拆页；按续页高度等比收缩。
+        if (capacity > 0 && line.runs.length === 1 && line.runs[0].image) {
+          const scale = capacity / line.height
+          line = scaleRichTextImageLine(line, scale)
+        } else {
+          throw new DesignerException(trans('core.richText.lineTooTall'), {
+            code: 'rich-text.line-too-tall',
+          })
+        }
       }
     }
     lines.push({
@@ -263,6 +432,37 @@ export function paginateRichTextLayout(
   return chunks
 }
 
+/** 图片独占行缩放后仍沿用段落对齐，供分页及片段恢复共用。 */
+export function scaleRichTextImageLine(
+  line: RichTextLine,
+  scale: number,
+): RichTextLine {
+  const run = line.runs[0]
+  if (line.runs.length !== 1 || !run.image) {
+    return line
+  }
+  const width = run.width * scale
+  let offset = 0
+  if (line.align === 'center') {
+    offset = (run.width - width) / 2
+  } else if (line.align === 'right') {
+    offset = run.width - width
+  }
+  return {
+    ...line,
+    height: line.height * scale,
+    runs: [
+      {
+        ...run,
+        height: (run.height ?? line.height) * scale,
+        width,
+        x: run.x + offset,
+        y: line.y + (run.y - line.y) * scale,
+      },
+    ],
+  }
+}
+
 /** 输出显式定位的行片段，浏览器无需重新决定换行。 */
 export function renderRichTextLayoutHtml(
   layout: RichTextLayout,
@@ -274,6 +474,22 @@ export function renderRichTextLayoutHtml(
   const runs = layout.lines
     .flatMap((line) => line.runs)
     .map((run) => {
+      if (run.image) {
+        const image = renderRichTextImage(run.image, {
+          height: `${(run.height ?? 0) * pxPerMm}px`,
+          left: `${run.x * pxPerMm}px`,
+          maxHeight: 'none',
+          maxWidth: 'none',
+          minHeight: '0',
+          minWidth: '0',
+          position: 'absolute',
+          top: `${run.y * pxPerMm}px`,
+          width: `${run.width * pxPerMm}px`,
+        })
+        return run.href
+          ? `<a href="${escapeHtml(run.href)}">${image}</a>`
+          : image
+      }
       const decorations = []
       if (run.style.underline) {
         decorations.push('underline')
@@ -292,6 +508,8 @@ export function renderRichTextLayoutHtml(
         lineHeight: '1',
         position: 'absolute',
         textDecoration: decorations.join(' ') || 'none',
+        textDecorationColor: run.style.textDecorationColor,
+        textDecorationStyle: run.style.textDecorationStyle,
         top: `${run.y * pxPerMm}px`,
         whiteSpace: 'pre',
       })
@@ -335,7 +553,9 @@ function collectParagraphs(
     return [
       {
         align: options.align ?? 'left',
+        base: defaultStyle(options),
         indent: 0,
+        textIndent: 0,
         tokens: [{ style: defaultStyle(options), text: content.value }],
       },
     ]
@@ -368,7 +588,9 @@ function collectParagraphs(
         ) {
           paragraphs.push({
             align: options.align ?? 'left',
+            base: defaultStyle(options),
             indent: childIndent,
+            textIndent: 0,
             tokens: [],
           })
         }
@@ -378,7 +600,9 @@ function collectParagraphs(
         if (paragraphs.length === start) {
           paragraphs.push({
             align: options.align ?? 'left',
+            base: defaultStyle(options),
             indent: childIndent,
+            textIndent: 0,
             tokens: [],
           })
         }
@@ -386,33 +610,33 @@ function collectParagraphs(
       })
       return
     }
-    const base = defaultStyle(options)
+    let base = defaultStyle(options)
     if (block.type === 'heading') {
       base.fontSize *= [2, 1.5, 1.17, 1, 0.83, 0.67][block.level - 1]
       base.fontWeight = '700'
     }
+    // HTML 解析已将继承样式展开到文本节点，避免再次叠加块样式。
+    const textBase = base
     const tokens: InlineToken[] = []
+    const blockStyle = block.style
+    base = resolveRunStyle(blockStyle ?? {}, base)
     function inline(node: RichTextInlineNode, href?: string): void {
       if (node.type === 'link') {
         const safeHref = sanitizeRichTextHref(node.href)
         node.children.forEach((child) => inline(child, safeHref))
       } else if (node.type === 'break') {
-        tokens.push({ style: base, text: '\n' })
+        tokens.push({ hardBreak: true, style: base, text: '\n' })
+      } else if (node.type === 'image') {
+        tokens.push({
+          href,
+          image: node,
+          style: base,
+          text: '',
+        })
       } else {
         tokens.push({
           href,
-          style: {
-            ...base,
-            background: node.background ?? 'transparent',
-            color: node.color ?? base.color,
-            fontSize: node.fontSize ?? base.fontSize,
-            fontStyle: node.marks?.includes('italic')
-              ? 'italic'
-              : base.fontStyle,
-            fontWeight: node.marks?.includes('bold') ? '700' : base.fontWeight,
-            strike: node.marks?.includes('strike') ?? false,
-            underline: node.marks?.includes('underline') ?? false,
-          },
+          style: resolveRunStyle(node, textBase),
           text: node.text,
         })
       }
@@ -420,7 +644,9 @@ function collectParagraphs(
     block.children.forEach((node) => inline(node))
     paragraphs.push({
       align: block.align ?? options.align ?? 'left',
+      base,
       indent,
+      textIndent: blockStyle?.textIndent ?? 0,
       tokens,
     })
   }
@@ -436,9 +662,56 @@ function defaultStyle(options: RichTextLayoutOptions): RichTextRunStyle {
     fontSize: options.fontSize,
     fontStyle: options.fontStyle ?? 'normal',
     fontWeight: options.fontWeight ?? '400',
+    letterSpacing: options.letterSpacing ?? 0,
+    lineHeight: options.lineHeight,
     strike: false,
     underline: false,
+    verticalAlign: 'baseline',
+    wordSpacing: 0,
   }
+}
+
+function resolveRunStyle(
+  node: RichTextTextStyle,
+  base: RichTextRunStyle,
+): RichTextRunStyle {
+  const style: RichTextRunStyle = {
+    ...base,
+    ...node,
+    background: node.background ?? base.background,
+    color: node.color ?? base.color,
+    fontFamily: node.fontFamily ?? base.fontFamily,
+    fontSize: node.fontSize ?? base.fontSize,
+    fontStyle:
+      node.fontStyle ??
+      (node.marks?.includes('italic') ? 'italic' : base.fontStyle),
+    fontWeight:
+      node.fontWeight ??
+      (node.marks?.includes('bold') ? '700' : base.fontWeight),
+    strike:
+      node.marks === undefined ? base.strike : node.marks.includes('strike'),
+    underline:
+      node.marks === undefined
+        ? base.underline
+        : node.marks.includes('underline'),
+  }
+  if (node.lineHeight !== undefined) {
+    delete style.lineHeightPt
+  }
+  if (style.verticalAlign === 'super' || style.verticalAlign === 'sub') {
+    style.fontSize = (node.fontSize ?? base.fontSize) * 0.8
+  }
+  return style
+}
+
+function baselineShift(style: RichTextRunStyle): number {
+  if (style.verticalAlign === 'super') {
+    return -ptToMm(style.fontSize * 0.35)
+  }
+  if (style.verticalAlign === 'sub') {
+    return ptToMm(style.fontSize * 0.2)
+  }
+  return 0
 }
 
 function measureRun(text: string, style: RichTextRunStyle): number {

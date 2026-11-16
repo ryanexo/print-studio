@@ -22,6 +22,7 @@ import type {
 
 import { normalizeDataSources } from './data-source'
 import { deserializeElementGroups, pruneElementGroups } from './element-group'
+import { normalizeElementProps } from './element-props'
 import { elementRegistry } from './element-registry'
 import { constrainElementSize } from './element-transform'
 import { describeError, DesignerException } from './errors'
@@ -239,7 +240,7 @@ export function createElement(
   // 点驱动元素通过注册的创建能力初始化点集
   normalizeNodePoints(node, definition)
   // 属性归一化：补默认值并校验配置（幂等）
-  node.props = definition.normalizeProps?.(node.props) ?? node.props
+  node.props = normalizeElementProps(definition, node.props)
   // 内容自适应尺寸（如表格 auto 高度模式）：创建即按内容修正
   applyMeasureSize(node, definition)
   const size =
@@ -855,13 +856,10 @@ function deserializeElement(
     locked: source.locked === true,
     name: typeof source.name === 'string' ? source.name : definition.label,
     opacity: toFinite(source.opacity, 1),
-    props: definition.normalizeProps?.({
-      ...base.props,
-      ...(source.props && typeof source.props === 'object' ? source.props : {}),
-    }) ?? {
-      ...base.props,
-      ...(source.props && typeof source.props === 'object' ? source.props : {}),
-    },
+    props: normalizeElementProps(
+      definition,
+      source.props && typeof source.props === 'object' ? source.props : {},
+    ),
     rotation: toFinite(source.rotation, 0),
     type: raw.type,
     visible: source.visible !== false,

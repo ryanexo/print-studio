@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
 // @vitest-environment jsdom
+import { createWelcomeDocument } from '@/designer/template-library/builtin-templates'
 import { registerBuiltinElements } from '@/elements'
 
 import TemplateLibraryDialog from '../components/dialogs/template-library-dialog.vue'
@@ -108,6 +109,42 @@ async function clickCard(wrapper: VueWrapper, name: string): Promise<void> {
 }
 
 describe('template library dialog', () => {
+  it('previews a template with omitted defaults without changing its source or the editor document', async () => {
+    vi.mocked(ctx.store().rendering.html).mockRestore()
+    const loadFont = vi.fn().mockResolvedValue([])
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { load: loadFont },
+    })
+    const raw = createWelcomeDocument()
+    const source = JSON.stringify(raw)
+    const current = JSON.stringify(ctx.store().document.data)
+    const disposeProvider = ctx.templateLibrary.register({
+      id: 'sparse',
+      list() {
+        return [{ id: 'sparse.welcome', load: () => raw, name: '缺省属性模板' }]
+      },
+      title: () => '测试来源',
+    })
+
+    try {
+      const wrapper = await mountDialog()
+      await clickCard(wrapper, '缺省属性模板')
+      await vi.waitFor(() => expect(loadFrame).toHaveBeenCalled())
+      expect(loadFont).toHaveBeenCalledWith(
+        expect.stringContaining('"Microsoft YaHei"'),
+        expect.any(String),
+      )
+      expect(loadFrame.mock.calls[0][1]).toContain('PRINT')
+      expect(wrapper.text()).not.toContain('预览失败')
+      expect(JSON.stringify(raw)).toBe(source)
+      expect(JSON.stringify(ctx.store().document.data)).toBe(current)
+    } finally {
+      disposeProvider()
+      Reflect.deleteProperty(document, 'fonts')
+    }
+  })
+
   it('renders provider sections with entries and a summary line', async () => {
     const wrapper = await mountDialog()
 

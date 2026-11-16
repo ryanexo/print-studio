@@ -53,6 +53,71 @@ function fixture() {
 }
 
 describe('frame resource readiness', () => {
+  it('waits for document parsing before declaring an empty frame ready', async () => {
+    vi.useFakeTimers()
+    const test = fixture()
+    test.content.body.replaceChildren()
+    Object.defineProperty(test.content, 'readyState', {
+      configurable: true,
+      value: 'loading',
+    })
+    const done = vi.fn()
+    const pending = loadFrameHtml(test.frame, '<p>Content</p>').then(done)
+    test.navigate()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(done).not.toHaveBeenCalled()
+    Object.defineProperty(test.content, 'readyState', { value: 'interactive' })
+    await vi.advanceTimersByTimeAsync(100)
+    await pending
+    expect(done).toHaveBeenCalledOnce()
+  })
+
+  it('decodes completed images concurrently and releases timers on cancellation', async () => {
+    vi.useFakeTimers()
+    const test = fixture()
+    const other = test.content.createElement('img')
+    const decode = vi.fn(() => new Promise<void>(() => {}))
+    Object.defineProperties(other, {
+      complete: { value: true },
+      decode: { value: decode },
+      naturalWidth: { value: 100 },
+    })
+    test.content.body.append(other)
+    const controller = new AbortController()
+    const pending = loadFrameHtml(test.frame, '<img><img>', {
+      signal: controller.signal,
+    })
+    test.navigate()
+    test.loaded()
+    expect(test.decode).toHaveBeenCalledOnce()
+    expect(decode).toHaveBeenCalledOnce()
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('degrades stalled rich images after bounded waiting while preserving position and alt text', async () => {
+    vi.useFakeTimers()
+    const test = fixture()
+    test.image.setAttribute('data-rich-text-image', 'true')
+    test.image.alt = 'Product photo'
+    test.image.style.cssText =
+      'position:absolute;left:12px;top:8px;width:100px;height:50px'
+    const warning = vi.fn()
+    const pending = loadFrameHtml(test.frame, '<img>', { onWarning: warning })
+    test.navigate()
+    await vi.advanceTimersByTimeAsync(15200)
+    await pending
+    const placeholder = test.content.querySelector<HTMLElement>(
+      '.print-image__failure',
+    )
+    expect(placeholder?.textContent).toBe('Product photo')
+    expect(placeholder?.style.left).toBe('12px')
+    expect(placeholder?.style.height).toBe('50px')
+    expect(warning).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+  })
   it('reports slow image progress and waits for image decoding and fonts', async () => {
     vi.useFakeTimers()
     const test = fixture()
@@ -94,6 +159,10 @@ describe('frame resource readiness', () => {
       '<p>Remaining content</p>',
     )
     test.image.style.cssText = 'width:100%;height:100%'
+    Object.defineProperties(test.image, {
+      complete: { value: true },
+      naturalWidth: { value: 0 },
+    })
     const pending = loadFrameHtml(test.frame, '<img>', { onWarning: warning })
     test.navigate()
     test.frame.dispatchEvent(new Event('load'))
@@ -111,6 +180,21 @@ describe('frame resource readiness', () => {
       'Remaining content',
     )
     expect(test.content.images).toHaveLength(0)
+  })
+
+  it('uses the configured image timeout before replacing a stalled image', async () => {
+    vi.useFakeTimers()
+    const test = fixture()
+    const pending = loadFrameHtml(test.frame, '<img>', {
+      imageLoadTimeoutMs: 250,
+    })
+    test.navigate()
+    test.frame.dispatchEvent(new Event('load'))
+    await vi.advanceTimersByTimeAsync(249)
+    expect(test.content.querySelector('img')).toBe(test.image)
+    await vi.advanceTimersByTimeAsync(101)
+    await pending
+    expect(test.content.querySelector('.print-image__failure')).not.toBeNull()
   })
 
   it('rejects failed font faces even when the font ready promise resolves', async () => {

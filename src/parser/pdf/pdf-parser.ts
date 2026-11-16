@@ -28,12 +28,14 @@ import {
   RASTER_PX_PER_MM,
 } from '@/core/render/pdf-draw'
 import { waitIfRenderPaused, yieldRenderTask } from '@/core/render/render-task'
+import { loadRichTextImage } from '@/core/render/rich-text-image'
 import { trans } from '@/locales/runtime'
 
 import type { DocumentParser } from '../types'
 
 export interface PdfParseOptions {
   fontCss?: string
+  imageLoadTimeoutMs?: number
   onProgress?: (progress: RenderProgress) => void
   onWarning?: (message: string) => void
   /** 光栅化密度（每毫米像素），默认 300dpi */
@@ -44,7 +46,9 @@ export interface PdfParseOptions {
 
 async function embedHtmlImages(
   html: string,
+  imageLoadTimeoutMs: number | undefined,
   signal?: AbortSignal,
+  onWarning?: (message: string) => void,
 ): Promise<string> {
   const fragment = new DOMParser().parseFromString(
     `<div xmlns="http://www.w3.org/1999/xhtml">${html}</div>`,
@@ -52,7 +56,47 @@ async function embedHtmlImages(
   )
   for (const image of Array.from(fragment.querySelectorAll('img'))) {
     const source = image.getAttribute('src') ?? ''
-    const embedded = await imageToDataUrl(source, signal)
+    if (image.hasAttribute('data-rich-text-image')) {
+      const loaded = await loadRichTextImage(source, signal, imageLoadTimeoutMs)
+      let embedded: string | undefined
+      if (loaded) {
+        try {
+          const scale = Math.min(
+            1,
+            4096 / Math.max(loaded.naturalWidth, loaded.naturalHeight),
+            Math.sqrt(8000000 / (loaded.naturalWidth * loaded.naturalHeight)),
+          )
+          const canvas = globalThis.document.createElement('canvas')
+          canvas.width = Math.max(1, Math.round(loaded.naturalWidth * scale))
+          canvas.height = Math.max(1, Math.round(loaded.naturalHeight * scale))
+          const context = canvas.getContext('2d')
+          if (context) {
+            context.drawImage(loaded, 0, 0, canvas.width, canvas.height)
+            embedded = canvas.toDataURL('image/png')
+          }
+        } catch {
+          signal?.throwIfAborted()
+        }
+      }
+      if (embedded) {
+        image.setAttribute('src', embedded)
+      } else {
+        const placeholder = fragment.createElementNS(
+          'http://www.w3.org/1999/xhtml',
+          'span',
+        )
+        placeholder.setAttribute(
+          'style',
+          `${image.getAttribute('style') ?? ''};overflow:hidden;background:#f3f3f3;color:#666666`,
+        )
+        placeholder.textContent =
+          image.getAttribute('alt') || trans('core.image.loadFailedHint')
+        image.replaceWith(placeholder)
+        onWarning?.(trans('core.image.loadFailed', { imageUrl: source }))
+      }
+      continue
+    }
+    const embedded = await imageToDataUrl(source, signal, imageLoadTimeoutMs)
     if (!embedded) {
       throw new DesignerException(
         trans('core.image.loadFailed', { imageUrl: source }),
@@ -150,7 +194,12 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
         { cause: error, code: 'render.pdf-rotated-element-failed' },
       )
     }
-    inner = await embedHtmlImages(inner, options.signal)
+    inner = await embedHtmlImages(
+      inner,
+      options.imageLoadTimeoutMs,
+      options.signal,
+      options.onWarning,
+    )
     const aabb = rotatedAabb(
       { height: node.height, width: node.width, x: node.x, y: node.y },
       node.rotation,
@@ -203,6 +252,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       const image = await loadImageElement(
         `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
         options.signal,
+        options.imageLoadTimeoutMs,
       )
       ctx.drawImage(image, 0, 0, aabb.width, aabb.height)
       pdf.addImage(canvas, 'PNG', aabb.x, aabb.y, aabb.width, aabb.height)
@@ -263,6 +313,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
           await definition.toPdf({
             document,
             draw,
+            imageLoadTimeoutMs: options.imageLoadTimeoutMs,
             node,
             onWarning: options.onWarning,
             page,

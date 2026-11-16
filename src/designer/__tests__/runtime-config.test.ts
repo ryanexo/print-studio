@@ -37,6 +37,7 @@ describe('runtime configuration', () => {
     config.configure({ rendering: { workerTimeoutMs: 1000 } })
     config.configure({ rendering: { worker: true } })
     expect(config.data.rendering).toEqual({
+      imageLoadTimeoutMs: 15000,
       worker: true,
       workerTimeoutMs: 1000,
     })
@@ -46,6 +47,16 @@ describe('runtime configuration', () => {
     expect(config.data.rendering.workerTimeoutMs).toBe(1000)
     config.reset()
     expect(config.data).toEqual(createRuntimeConfig())
+  })
+
+  it('accepts a shared image loading timeout', () => {
+    const config = useEditorStore().config
+    config.configure({ rendering: { imageLoadTimeoutMs: 100 } })
+    expect(config.data.rendering.imageLoadTimeoutMs).toBe(100)
+    expect(() =>
+      config.configure({ rendering: { imageLoadTimeoutMs: 0 } }),
+    ).toThrow()
+    expect(config.data.rendering.imageLoadTimeoutMs).toBe(100)
   })
 
   it('emits config actions without changing the document or history', () => {

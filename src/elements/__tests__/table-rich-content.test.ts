@@ -36,6 +36,50 @@ function fixture(richText: boolean) {
 }
 
 describe('table HTML content', () => {
+  it('measures image-only cells and waits for PDF image rendering', async () => {
+    const rich = fixture(true)
+    const props = rich.props as unknown as TableProps
+    props.rows = [
+      [
+        '<img src="/photo.png" style="width:40mm;height:20mm;object-fit:cover">',
+      ],
+    ]
+    const measured = buildTableLayout(props, {
+      elementHeightMm: 40,
+      elementWidthMm: 60,
+    })
+    expect(
+      measured.rows.find((row) => row.kind === 'body')?.heightMm,
+    ).toBeGreaterThanOrEqual(20)
+    expect(tableElement.toHtml(rich)).toContain(
+      '<img data-rich-text-image="true"',
+    )
+    let release!: () => void
+    const richText = vi.fn((layout) => {
+      if (
+        layout.lines.some((line: { runs: { image?: unknown }[] }) =>
+          line.runs.some((run) => run.image),
+        )
+      ) {
+        return new Promise<void>((resolve) => {
+          release = resolve
+        })
+      }
+    })
+    const finished = vi.fn()
+    const pending = Promise.resolve(
+      tableElement.toPdf({
+        ...rich,
+        draw: { line: vi.fn(), rect: vi.fn(), richText, text: vi.fn() },
+      } as unknown as PdfElementContext),
+    ).then(finished)
+    await Promise.resolve()
+    expect(finished).not.toHaveBeenCalled()
+    release()
+    await pending
+    expect(richText).toHaveBeenCalledTimes(3)
+    expect(finished).toHaveBeenCalledOnce()
+  })
   it('renders HTML only when enabled and preserves all source strings', () => {
     const rich = fixture(true)
     const before = JSON.stringify(rich.node)
@@ -104,5 +148,32 @@ describe('table HTML content', () => {
     expect(onWarning).toHaveBeenCalledTimes(1)
     expect(onWarning).toHaveBeenCalledWith(expect.stringContaining('body:0:0'))
     expect(props.rows[0][0]).toBe(source)
+  })
+  it('uses inline fonts and superscript geometry in table PDF layouts', () => {
+    const rich = fixture(true)
+    const props = rich.props as unknown as TableProps
+    props.rows = [
+      [
+        '<p style="font-family:Courier New;font-weight:500;font-size:20pt">H<sup>+</sup></p>',
+      ],
+    ]
+    const fonts = tableElement.getResources?.(rich).fonts
+    expect(fonts).toContainEqual(
+      expect.objectContaining({
+        family: 'Courier New',
+        text: '+',
+        weight: '500',
+      }),
+    )
+    const richText = vi.fn()
+    tableElement.toPdf({
+      ...rich,
+      draw: { line: vi.fn(), rect: vi.fn(), richText, text: vi.fn() },
+    } as unknown as PdfElementContext)
+    const bodyLayout = richText.mock.calls[1][0]
+    const [normal, raised] = bodyLayout.lines[0].runs
+    expect(normal.style.fontSize).toBe(20)
+    expect(raised.style.fontSize).toBe(16)
+    expect(raised.y).toBeLessThan(normal.y)
   })
 })

@@ -27,6 +27,7 @@ export function usePrintPreview(
       return source.capture(error)
     },
     frame: frameRef,
+    getImageLoadTimeoutMs: () => source.imageLoadTimeoutMs,
     onReady: options.onReady,
     render: source.render,
     timeoutMs: options.timeoutMs,

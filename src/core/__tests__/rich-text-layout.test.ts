@@ -104,6 +104,46 @@ describe('shared rich text layout', () => {
       1 + ptToMm(1),
     )
   })
+
+  it('applies first-line indent, whitespace modes and fixed line height', () => {
+    const indented = layoutTextContent(
+      { format: 'rich', value: '<p style="text-indent:2mm">ABCDEFG</p>' },
+      { ...options, width: 5 },
+    )
+    expect(indented.lines[0].runs[0].x).toBeCloseTo(2)
+    expect(indented.lines[0].runs.map((run) => run.text).join('')).toBe('ABC')
+    expect(indented.lines[1].runs[0].x).toBeCloseTo(0)
+
+    const collapsed = layoutTextContent(
+      {
+        format: 'rich',
+        value: '<p style="white-space:normal">A  <span>B</span></p>',
+      },
+      { ...options, width: 20 },
+    )
+    expect(textOf(collapsed)).toBe('A B')
+
+    const pre = layoutTextContent(
+      { format: 'rich', value: '<p style="white-space:pre">A  B</p>' },
+      { ...options, width: 20 },
+    )
+    expect(textOf(pre)).toBe('A  B')
+
+    const fixed = layoutTextContent(
+      { format: 'rich', value: '<p style="line-height:20pt">A</p>' },
+      options,
+    )
+    expect(fixed.lines[0].height).toBeCloseTo(ptToMm(20))
+  })
+
+  it('keeps explicit breaks and avoids duplicate spacing at line boundaries', () => {
+    const layout = layoutTextContent(
+      { format: 'rich', value: '<p style="white-space:normal">A <br> B</p>' },
+      { ...options, width: 20 },
+    )
+    expect(layout.lines).toHaveLength(2)
+    expect(textOf(layout)).toBe('AB')
+  })
   it('uses only the fonts on each wrapped line to calculate its height', () => {
     const layout = layoutTextContent(
       {
@@ -117,6 +157,171 @@ describe('shared rich text layout', () => {
       expect.closeTo(ptToMm(10) * 1.4),
       expect.closeTo(ptToMm(10) * 1.4),
     ])
+  })
+  it('positions superscript and subscript on a shared line', () => {
+    const layout = layoutTextContent(
+      { format: 'rich', value: '<p>H<sup>+</sup><sub>2</sub></p>' },
+      { ...options, width: 20 },
+    )
+    const runs = layout.lines[0].runs
+    expect(runs.find((run) => run.text === '+')?.style.verticalAlign).toBe(
+      'super',
+    )
+    expect(runs.find((run) => run.text === '2')?.style.verticalAlign).toBe(
+      'sub',
+    )
+    expect(runs.find((run) => run.text === '+')?.y).toBeLessThan(
+      runs.find((run) => run.text === 'H')?.y ?? 0,
+    )
+  })
+  it('resolves block inheritance once and allows nested typography resets', () => {
+    const layout = layoutTextContent(
+      {
+        format: 'rich',
+        value:
+          '<p style="vertical-align:super;line-height:30pt"><b><i>' +
+          '<span style="vertical-align:baseline;font-weight:normal;font-style:normal;line-height:normal">A</span>' +
+          'B</i></b></p>',
+      },
+      { ...options, width: 20 },
+    )
+    const [normal, raised] = layout.lines[0].runs
+    expect(normal.style).toMatchObject({
+      fontSize: 10,
+      fontStyle: 'normal',
+      fontWeight: '400',
+      lineHeight: 'normal',
+      verticalAlign: 'baseline',
+    })
+    expect(normal.style.lineHeightPt).toBeUndefined()
+    expect(raised.style).toMatchObject({
+      fontSize: 8,
+      fontStyle: 'italic',
+      fontWeight: '700',
+    })
+    expect(layout.lines[0].height).toBeCloseTo(ptToMm(30))
+    const resetOnly = layoutTextContent(
+      {
+        format: 'rich',
+        value:
+          '<p style="line-height:30pt"><span style="line-height:normal">A</span></p>',
+      },
+      options,
+    )
+    expect(resetOnly.height).toBeCloseTo(ptToMm(14))
+  })
+  it('preserves explicit superscript sizes and vertical offsets when paginating', () => {
+    const layout = layoutTextContent(
+      {
+        format: 'rich',
+        value:
+          '<p style="font-size:20pt;line-height:1">H<sup>+</sup><sub>2</sub><br>H<sup>+</sup><sub>2</sub></p>',
+      },
+      { ...options, width: 20 },
+    )
+    expect(layout.lines[0].runs.map((run) => run.style.fontSize)).toEqual([
+      20, 16, 16,
+    ])
+    for (const line of layout.lines) {
+      for (const run of line.runs) {
+        expect(run.y).toBeGreaterThanOrEqual(line.y - 0.000001)
+        expect(run.y + ptToMm(run.style.fontSize)).toBeLessThanOrEqual(
+          line.y + line.height + 0.000001,
+        )
+      }
+    }
+    const fragments = paginateRichTextLayout(
+      layout,
+      () => layout.lines[0].height,
+    )
+    expect(fragments).toHaveLength(2)
+    expect(fragments[1].lines[0].runs.map((run) => run.y)).toEqual(
+      layout.lines[1].runs.map((run) => run.y - layout.lines[1].y),
+    )
+  })
+  it.each([
+    ['normal', 'A B C', 1],
+    ['nowrap', 'A B C', 1],
+    ['pre-line', 'A BC', 2],
+    ['pre', 'A  B  C', 2],
+    ['pre-wrap', 'A  B  C', 2],
+    ['break-spaces', 'A  B  C', 2],
+  ])(
+    'handles %s whitespace across spans and newlines',
+    (mode, text, lineCount) => {
+      const layout = layoutTextContent(
+        {
+          format: 'rich',
+          value: `<p style="white-space:${mode}">A <span> B \n C</span></p>`,
+        },
+        { ...options, width: 20 },
+      )
+      expect(textOf(layout)).toBe(text)
+      expect(layout.lines).toHaveLength(lineCount)
+      const nbsp = layoutTextContent(
+        {
+          format: 'rich',
+          value: `<p style="white-space:${mode}">A&nbsp;&nbsp;B</p>`,
+        },
+        { ...options, width: 20 },
+      )
+      expect(textOf(nbsp)).toBe('A\u00a0\u00a0B')
+    },
+  )
+  it.each(['pre', 'nowrap'])('disables soft wrapping for %s', (mode) => {
+    const layout = layoutTextContent(
+      {
+        format: 'rich',
+        value: `<p style="white-space:${mode}">ABCDEF<br>G</p>`,
+      },
+      options,
+    )
+    expect(
+      layout.lines.map((line) => line.runs.map((run) => run.text).join('')),
+    ).toEqual(['ABCDEF', 'G'])
+  })
+  it('honors word breaking and overflow wrapping policies', () => {
+    const render = (style: string, text: string) =>
+      layoutTextContent(
+        { format: 'rich', value: `<p style="${style}">${text}</p>` },
+        options,
+      )
+    expect(
+      render('word-break:keep-all;overflow-wrap:normal', '中文测试文本').lines,
+    ).toHaveLength(1)
+    expect(
+      render('word-break:keep-all;overflow-wrap:anywhere', '中文测试文本')
+        .lines,
+    ).toHaveLength(2)
+    expect(render('overflow-wrap:normal', 'ABCDEF').lines).toHaveLength(1)
+    expect(
+      render('word-break:break-all;overflow-wrap:normal', 'ABCDEF').lines,
+    ).toHaveLength(2)
+    expect(render('overflow-wrap:anywhere', 'ABCDEF').lines).toHaveLength(2)
+  })
+  it('measures per-run letter and word spacing without duplicating positioned CSS', () => {
+    const layout = layoutTextContent(
+      {
+        format: 'rich',
+        value:
+          '<p style="letter-spacing:1pt;word-spacing:2pt">A B<span style="letter-spacing:0;word-spacing:normal"> C</span></p>',
+      },
+      { ...options, width: 20 },
+    )
+    const runs = layout.lines[0].runs
+    expect(runs[1].x).toBeCloseTo(1 + ptToMm(1))
+    expect(runs[1].width).toBeCloseTo(1 + ptToMm(2))
+    expect(runs[3].x).toBeCloseTo(runs[2].x + 1)
+    expect(runs[3].width).toBe(1)
+    expect(renderRichTextLayoutHtml(layout)).not.toMatch(
+      /letter-spacing|word-spacing/u,
+    )
+    const wrapped = layoutTextContent(
+      { format: 'rich', value: '<p style="letter-spacing:1pt">ABC</p>' },
+      { ...options, width: 2 + ptToMm(1) },
+    )
+    expect(wrapped.lines).toHaveLength(2)
+    expect(wrapped.lines[1].runs[0].x).toBe(0)
   })
   it('paginates exactly once at boundaries and rebases coordinates', () => {
     const layout = layoutTextContent(plain('abcdefghijkl'), options)
@@ -195,4 +400,61 @@ describe('shared rich text layout', () => {
     expect(addImage).toHaveBeenCalledOnce()
     spy.mockRestore()
   })
+  it.each(['solid', 'double', 'dotted', 'dashed', 'wavy'])(
+    'draws %s PDF decorations with the requested color and shared coordinates',
+    (style) => {
+      const layout = layoutTextContent(
+        {
+          format: 'rich',
+          value: `<p><span style="text-decoration:underline ${style} red">A</span></p>`,
+        },
+        options,
+      )
+      const rectangles: unknown[][] = []
+      const context = {
+        beginPath: vi.fn(),
+        fillRect: vi.fn((...args: number[]) => {
+          rectangles.push([context.fillStyle, ...args])
+        }),
+        fillStyle: '',
+        fillText: vi.fn(),
+        font: '',
+        lineTo: vi.fn(),
+        lineWidth: 0,
+        moveTo: vi.fn(),
+        scale: vi.fn(),
+        stroke: vi.fn(),
+        strokeStyle: '',
+        textBaseline: '',
+      }
+      const spy = vi
+        .spyOn(HTMLCanvasElement.prototype, 'getContext')
+        .mockReturnValue(context as unknown as CanvasRenderingContext2D)
+      try {
+        const pdf = { addImage: vi.fn(), link: vi.fn() } as unknown as jsPDF
+        new PdfDraw(pdf, class {} as unknown as typeof GState).richText(
+          layout,
+          { height: 20, width: 10, x: 1, y: 2 },
+        )
+        const run = layout.lines[0].runs[0]
+        expect(context.fillText).toHaveBeenCalledWith(
+          'A',
+          run.x,
+          expect.closeTo(run.y + ptToMm(8)),
+        )
+        if (style === 'wavy') {
+          expect(context.stroke).toHaveBeenCalledOnce()
+          expect(context.strokeStyle).toBe('#ff0000')
+          expect(context.lineTo).toHaveBeenCalled()
+        } else {
+          expect(rectangles.length).toBeGreaterThanOrEqual(
+            style === 'double' ? 2 : 1,
+          )
+          expect(rectangles.every(([color]) => color === '#ff0000')).toBe(true)
+        }
+      } finally {
+        spy.mockRestore()
+      }
+    },
+  )
 })

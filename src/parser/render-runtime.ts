@@ -20,6 +20,7 @@ import type { DocumentParser } from './types'
 import type { RenderWorkerFactory } from './worker/worker-client'
 
 import { HtmlParser } from './html/html-parser'
+import { normalizeDocument } from './normalize-document'
 import { PdfParser } from './pdf/pdf-parser'
 import { prepareDocument } from './prepare-document'
 import { prepareResources } from './prepare-resources'
@@ -120,6 +121,11 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     const started = performance.now()
     execution.onProgress?.({ completed: 0, stage: 'prepare', total: 1 })
     const config = options.config?.() ?? createRuntimeConfig().rendering
+    const effectiveParseOptions = {
+      ...parseOptions,
+      imageLoadTimeoutMs:
+        parseOptions?.imageLoadTimeoutMs ?? config.imageLoadTimeoutMs,
+    }
     const parserVersion = resolveParserVersion(document.parserVersion)
     const parser = parsers.get<Blob | string, typeof parseOptions>(
       format,
@@ -147,7 +153,7 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
       const result = await parser.render(document, {
         input,
         onProgress: execution.onProgress,
-        options: parseOptions,
+        options: effectiveParseOptions,
         signal: execution.signal,
         waitIfPaused: execution.waitIfPaused,
       })
@@ -183,15 +189,13 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
 
     if (resultExecution.backend !== 'main') {
       const kind = resultExecution.backend === 'worker' ? 'html' : 'prepare'
-      const workerOptions = parseOptions
-        ? {
-            ...parseOptions,
-            onProgress: undefined,
-            onWarning: undefined,
-            signal: undefined,
-            waitIfPaused: undefined,
-          }
-        : undefined
+      const workerOptions = {
+        ...effectiveParseOptions,
+        onProgress: undefined,
+        onWarning: undefined,
+        signal: undefined,
+        waitIfPaused: undefined,
+      }
       const result = await worker.execute(
         {
           document,
@@ -222,7 +226,7 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
       execution.signal?.throwIfAborted()
       warnings = [...prepared.warnings]
       output = await parser.parse(prepared.document, {
-        ...parseOptions,
+        ...effectiveParseOptions,
         onProgress: execution.onProgress,
         onWarning(message: string) {
           warnings.push(message)
@@ -316,11 +320,16 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     try {
       const config = options.config?.() ?? createRuntimeConfig().rendering
       const resourceWarnings: string[] = []
+      const normalizedDocument = normalizeDocument(
+        document,
+        elements,
+        (message) => resourceWarnings.push(message),
+      )
       execution.onProgress?.({ completed: 0, stage: 'resources', total: 1 })
       const fonts = await runResourceTask(
         async (signal) => {
           return await prepareResources(
-            document,
+            normalizedDocument,
             input,
             elements,
             config.fonts,
@@ -335,7 +344,7 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
         controller.signal.throwIfAborted()
         const result = await execute(
           format,
-          document,
+          normalizedDocument,
           input,
           fonts ? { ...parseOptions, fontCss: fonts.css } : parseOptions,
           { ...execution, signal: controller.signal },

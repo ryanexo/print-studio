@@ -26,7 +26,10 @@ export function downloadText(
 }
 
 /** 用隐藏 iframe 加载 HTML 并唤起系统打印对话框 */
-export async function printHtml(html: string): Promise<void> {
+export async function printHtml(
+  html: string,
+  imageLoadTimeoutMs?: number,
+): Promise<void> {
   const existing = document.getElementById('print-studio-print-frame')
   existing?.remove()
   const iframe = document.createElement('iframe')
@@ -40,7 +43,7 @@ export async function printHtml(html: string): Promise<void> {
   iframe.style.visibility = 'hidden'
   document.body.appendChild(iframe)
   try {
-    await loadFrameHtml(iframe, html)
+    await loadFrameHtml(iframe, html, { imageLoadTimeoutMs })
     const window = iframe.contentWindow
     if (window) {
       window.focus()

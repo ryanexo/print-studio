@@ -1,3 +1,4 @@
+import { jsPDF } from 'jspdf'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PrintDocument } from '@/core/types'
@@ -8,7 +9,12 @@ import { createEditorRuntime } from '@/designer/context/editor-runtime'
 import { useDocumentActions } from '@/designer/services/document-actions'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
-import { parseToHtml, renderPrintTemplate } from '@/parser'
+import {
+  parseToHtml,
+  parseToPdfBlob,
+  renderPrintTemplate,
+  renderPrintTemplatePdf,
+} from '@/parser'
 
 import { createPrinter } from '../print-renderer'
 
@@ -72,6 +78,86 @@ function rendererWithMeasurement(
 }
 
 describe('output resource preparation', () => {
+  it('fills omitted text properties before font collection in every output entry', async () => {
+    vi.spyOn(
+      jsPDF.API as unknown as Record<string, (...args: unknown[]) => unknown>,
+      'addImage',
+    ).mockReturnThis()
+    const fonts = installFonts()
+    const renderer = createPrinter()
+    disposers.push(renderer.dispose)
+    const template = fixture()
+    template.pages[0].elements[0].props = {
+      autoHeight: false,
+      content: { format: 'plain', value: 'Default font' },
+      fontFamily: undefined,
+    }
+    const original = structuredClone(template)
+    const html = await renderer.toHTML(template, {})
+    expect(html.warnings).toEqual([])
+    expect(html.html).toContain('Default font')
+    expect(html.html).not.toContain('undefined')
+    expect(await renderPrintTemplate(template, {})).toMatchObject({
+      html: html.html,
+      warnings: [],
+    })
+    expect(await parseToHtml(template)).toBe(html.html)
+    const pdf = await renderer.toPDF(template, {})
+    expect(pdf.warnings).toEqual([])
+    expect(pdf.blob.size).toBeGreaterThan(0)
+    expect(await renderPrintTemplatePdf(template, {})).toMatchObject({
+      warnings: [],
+    })
+    expect(await parseToPdfBlob(template)).toBeInstanceOf(Blob)
+    expect(fonts.load).toHaveBeenCalledTimes(6)
+    for (const [font, text] of fonts.load.mock.calls) {
+      expect(font).toBe('normal 400 16px "Microsoft YaHei"')
+      expect(text).toBe(Array.from(new Set('Default font')).join(''))
+    }
+    expect(template).toEqual(original)
+  })
+
+  it('uses the instance definition to normalize custom and inherited template properties before resources', async () => {
+    const fonts = installFonts()
+    const text = elementRegistry.get('text')
+    if (!text) {
+      throw new Error('Missing text definition')
+    }
+    const renderer = createPrinter({
+      elements: [
+        {
+          ...text,
+          createProps() {
+            return { ...text.createProps(), fontFamily: 'Instance font' }
+          },
+          type: 'customText',
+        },
+      ],
+    })
+    disposers.push(renderer.dispose)
+    const template = fixture()
+    const header = createPage()
+    const node = template.pages[0].elements[0]
+    node.type = 'customText'
+    node.props = {
+      autoHeight: false,
+      content: { format: 'plain', value: 'Header' },
+    }
+    header.elements = [node]
+    template.pages[0].elements = []
+    template.pages[0].templateId = 'header'
+    template.templates = [{ id: 'header', name: 'Header', page: header }]
+    const original = structuredClone(template)
+    const result = await renderer.toHTML(template, {})
+    expect(result.html).toContain('Header')
+    expect(result.warnings).toEqual([])
+    expect(fonts.load).toHaveBeenCalledWith(
+      'normal 400 16px "Instance font"',
+      'Headr',
+    )
+    expect(template).toEqual(original)
+  })
+
   it('loads the bound font and actual characters before measuring or paginating', async () => {
     let release: (faces: FontFace[]) => void = () => {}
     const ready = new Promise<FontFace[]>((resolve) => {

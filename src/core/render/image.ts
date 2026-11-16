@@ -1,4 +1,9 @@
 import { trans } from '@/locales/runtime'
+
+import { DEFAULT_IMAGE_LOAD_TIMEOUT_MS } from '../runtime-config'
+
+export { DEFAULT_IMAGE_LOAD_TIMEOUT_MS } from '../runtime-config'
+
 /**
  * 图片加载工具：设计器直接用 <img> 展示任意 URL；
  * PDF 解析器需要把图片转为 dataURL（http 图片尝试 fetch，失败返回 null）。
@@ -7,25 +12,33 @@ import { trans } from '@/locales/runtime'
 export function loadImageElement(
   src: string,
   signal?: AbortSignal,
+  imageLoadTimeoutMs: null | number = DEFAULT_IMAGE_LOAD_TIMEOUT_MS,
 ): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted()
     const image = new Image()
+    let timeout: ReturnType<typeof setTimeout> | undefined
 
     function cleanup(): void {
       image.onload = null
       image.onerror = null
       signal?.removeEventListener('abort', abort)
+      if (timeout !== undefined) {
+        clearTimeout(timeout)
+      }
     }
 
     function abort(): void {
       cleanup()
       image.removeAttribute('src')
-      reject(signal?.reason)
+      reject(
+        signal?.reason ??
+          new DOMException('Image load timed out', 'TimeoutError'),
+      )
     }
 
     signal?.addEventListener('abort', abort, { once: true })
-    if (/^https?:\/\//i.test(src)) {
+    if (/^(https?:)?\/\//i.test(src)) {
       image.crossOrigin = 'anonymous'
     }
     image.onload = () => {
@@ -35,6 +48,11 @@ export function loadImageElement(
     image.onerror = () => {
       cleanup()
       reject(new Error(trans('core.image.loadFailed', { imageUrl: src })))
+    }
+    if (imageLoadTimeoutMs !== null) {
+      timeout = setTimeout(() => {
+        abort()
+      }, imageLoadTimeoutMs)
     }
     image.src = src
   })
@@ -57,13 +75,14 @@ export function dataUrlFormat(src: string): 'JPEG' | 'PNG' | null {
 export async function imageToDataUrl(
   src: string,
   signal?: AbortSignal,
+  imageLoadTimeoutMs = DEFAULT_IMAGE_LOAD_TIMEOUT_MS,
 ): Promise<null | string> {
   signal?.throwIfAborted()
   if (/^data:image\/(png|jpe?g)/i.test(src)) {
     return src
   }
   try {
-    const image = await loadImageElement(src, signal)
+    const image = await loadImageElement(src, signal, imageLoadTimeoutMs)
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, image.naturalWidth)
     canvas.height = Math.max(1, image.naturalHeight)

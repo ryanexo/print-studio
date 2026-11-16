@@ -72,6 +72,9 @@ export function mountPrintPreview(
       getSampleInput() {
         return buildSampleInput(snapshot.document)
       },
+      get imageLoadTimeoutMs() {
+        return store.config.data.rendering.imageLoadTimeoutMs
+      },
       name: snapshot.document.name,
       print(target) {
         void source.commands.dispatch('preview.print', target)

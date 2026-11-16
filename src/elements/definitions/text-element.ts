@@ -439,9 +439,24 @@ export const textElement = defineElement({
     let start = 0
     return chunks.map((chunk, index) => {
       const end = start + chunk.lines.length
+      const imageScales: Record<string, number> = {}
+      chunk.lines.forEach((line, lineIndex) => {
+        const original = layout.lines[start + lineIndex]
+        if (line.height < original.height) {
+          imageScales[start + lineIndex] = line.height / original.height
+        }
+      })
       const result = {
         height: chunk.height + textProps.padding * 2,
-        props: { ...props, autoHeight: false, fragment: { end, start } },
+        props: {
+          ...props,
+          autoHeight: false,
+          fragment: {
+            end,
+            start,
+            ...(Object.keys(imageScales).length ? { imageScales } : {}),
+          },
+        },
         y:
           index === 0 ? node.y : getPageContentRect(getPage?.(index) ?? page).y,
       }
@@ -504,12 +519,20 @@ export const textElement = defineElement({
     } else if (props.verticalAlign === 'bottom') {
       offset = Math.max(0, height - layout.height)
     }
-    ctx.draw.richText(layout, {
+    const box = {
       height: height - offset,
       width: layout.width,
       x: ctx.node.x + props.padding,
       y: ctx.node.y + props.padding + offset,
-    })
+    }
+    if (layout.lines.some((line) => line.runs.some((run) => run.image))) {
+      return ctx.draw.richText(layout, box, {
+        imageLoadTimeoutMs: ctx.imageLoadTimeoutMs,
+        onWarning: ctx.onWarning,
+        signal: ctx.signal,
+      })
+    }
+    return ctx.draw.richText(layout, box)
   },
   type: 'text',
   worker: {
