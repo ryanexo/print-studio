@@ -52,6 +52,7 @@ import { resolveTableOverflow } from '../table/table-overflow'
 import { renderTablePdf } from '../table/table-pdf-render'
 import { createTablePreviewProps } from '../table/table-preview'
 import { renderTableHtml } from '../table/table-render'
+import { collectTableCellFonts } from '../table/table-rich-text'
 import {
   normalizeTableProps,
   resolveTableNaturalHeightMm,
@@ -652,6 +653,14 @@ const inspectorSections: InspectorSection[] = [
   {
     fields: [
       {
+        advanced: true,
+        key: 'richText',
+        get label() {
+          return trans('elements.textElement.richTextLabel')
+        },
+        type: 'boolean',
+      },
+      {
         batchEditable: true,
         key: 'fontFamily',
         get label() {
@@ -1167,7 +1176,10 @@ export const tableElement = defineElement({
     return {
       fonts: layout.rows
         .flatMap((row) => row.cells)
-        .map((cell) => {
+        .flatMap((cell) => {
+          if (tableProps.richText) {
+            return collectTableCellFonts(tableProps, cell)
+          }
           const style = resolveTableCellStyle(tableProps, cell)
           return {
             family: style.fontFamily,

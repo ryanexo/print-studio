@@ -49,7 +49,11 @@ export function buildLabelElements(
     y: 13,
     width: 55,
     height: 8,
-    props: { text: '{{ name }}', fontSize: 9, fontWeight: '700' },
+    props: {
+      content: { format: 'plain', value: '{{ name }}' },
+      fontSize: 9,
+      fontWeight: '700',
+    },
   })
   const spec = page.elements.add({
     type: 'text',
@@ -57,7 +61,11 @@ export function buildLabelElements(
     y: 21,
     width: 55,
     height: 6,
-    props: { text: '规格：{{ spec }}', fontSize: 7, color: '#666666' },
+    props: {
+      content: { format: 'plain', value: '规格：{{ spec }}' },
+      fontSize: 7,
+      color: '#666666',
+    },
   })
   const price = page.elements.add({
     type: 'text',
@@ -65,7 +73,11 @@ export function buildLabelElements(
     y: 27,
     width: 55,
     height: 8,
-    props: { text: '¥{{ price | number:2 }}', fontSize: 11, fontWeight: '700' },
+    props: {
+      content: { format: 'plain', value: '¥{{ price | number:2 }}' },
+      fontSize: 11,
+      fontWeight: '700',
+    },
   })
   const code = page.elements.add({
     type: 'barcode',

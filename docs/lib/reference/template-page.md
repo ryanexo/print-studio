@@ -33,14 +33,32 @@ stationery.page.update({
 })
 stationery.page.elements.add({
   type: 'text',
-  x: 10, y: 8, width: 190, height: 10,
-  props: { text: '示例公司 · {{ $document.documentName }}', fontSize: 16 },
+  x: 10,
+  y: 8,
+  width: 190,
+  height: 10,
+  props: {
+    content: {
+      format: 'plain',
+      value: '示例公司 · {{ $document.documentName }}',
+    },
+    fontSize: 16,
+  },
 })
 stationery.page.elements.add({
   type: 'text',
-  x: 10, y: 283, width: 190, height: 8,
-  props: { text: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
-    textAlign: 'center', fontSize: 9 },
+  x: 10,
+  y: 283,
+  width: 190,
+  height: 8,
+  props: {
+    content: {
+      format: 'plain',
+      value: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
+    },
+    textAlign: 'center',
+    fontSize: 9,
+  },
 })
 
 // 应用到页面；渲染时模板元素显示在页面元素下方

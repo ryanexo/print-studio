@@ -59,7 +59,7 @@ export function buildOutputCase(studio: DesignStudio) {
     height: 30,
   })
   page.elements.updateProps(customer, {
-    text: '客户：{{ customer.name }}',
+    content: { format: 'plain', value: '客户：{{ customer.name }}' },
     fontSize: 10,
   })
   const table = page.elements.add({

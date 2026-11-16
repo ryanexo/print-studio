@@ -48,8 +48,8 @@ function createTemplate(fontFamily: string): PrintDocument {
     createElement('text', {
       props: {
         ...textElement.createProps(),
+        content: { format: 'plain', value: '{{ quantity }}' },
         fontFamily,
-        text: '{{ quantity }}',
       },
     }),
   ]
@@ -85,7 +85,12 @@ describe('bound text output', () => {
       } else {
         expect(fillText.mock.calls.map((call) => call[0])).toContain(expected)
       }
-      expect(template.pages[0].elements[0].props.text).toBe('{{ quantity }}')
+      expect(
+        (
+          template.pages[0].elements[0].props.content as
+            undefined | { value: string }
+        )?.value,
+      ).toBe('{{ quantity }}')
     },
   )
 

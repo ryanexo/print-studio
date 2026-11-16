@@ -1,4 +1,9 @@
 {
+  "richText": {
+    "characterTooWide": "富文本字符或列表缩进超过可用宽度，请调整字号或布局。",
+    "lineTooTall": "富文本单行高度超过可用页面高度，请调整字号或页面布局。",
+    "invalidDocument": "富文本内容结构无效或包含不受支持的节点与样式。"
+  },
   "pageExtensions": {
     "requiredElement": "此元素是页面模板的必要元素，不能删除、隐藏或更改类型。",
     "internalTemplate": "此页面模板由所属元素管理，不能通过普通模板入口删除、应用或继承。",

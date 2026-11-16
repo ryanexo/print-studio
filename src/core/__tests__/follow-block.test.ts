@@ -23,14 +23,14 @@ function fixture() {
   page.margins = { bottom: 10, left: 5, right: 5, top: 5 }
   const item = createElement('text', {
     height: 20,
-    props: { text: '{{ name }}' },
+    props: { content: { format: 'plain', value: '{{ name }}' } },
     width: 30,
     x: 10,
     y: 10,
   })
   const footer = createElement('text', {
     height: 10,
-    props: { text: 'Declaration' },
+    props: { content: { format: 'plain', value: 'Declaration' } },
     width: 30,
     x: 10,
     y: 40,
@@ -80,7 +80,11 @@ describe('follow blocks', () => {
       }).document
       const declarations = output.pages.flatMap((page, index) => {
         return page.elements
-          .filter((node) => node.props.text === 'Declaration')
+          .filter(
+            (node) =>
+              (node.props.content as undefined | { value: string })?.value ===
+              'Declaration',
+          )
           .map((node) => {
             return { index, node }
           })
@@ -116,7 +120,11 @@ describe('follow blocks', () => {
     expect(output.pages[0].elements).toHaveLength(4)
     const members = output.pages[1].elements
     expect(
-      members.find((node) => node.props.text === footer.props.text)?.y,
+      members.find(
+        (node) =>
+          (node.props.content as undefined | { value: string })?.value ===
+          (footer.props.content as undefined | { value: string })?.value,
+      )?.y,
     ).toBe(5)
     expect(members.find((node) => node.type === 'line')?.points).toEqual([
       { x: 50, y: 5 },
@@ -134,10 +142,17 @@ describe('follow blocks', () => {
     master.page.elements = [
       createElement('text', {
         height: 5,
-        props: { text: '{{ $document.pageNumber }}/{{ $document.pageCount }}' },
+        props: {
+          content: {
+            format: 'plain',
+            value: '{{ $document.pageNumber }}/{{ $document.pageCount }}',
+          },
+        },
       }),
     ]
-    const title = createElement('text', { props: { text: 'Title' } })
+    const title = createElement('text', {
+      props: { content: { format: 'plain', value: 'Title' } },
+    })
     page.elements.unshift(title)
     page.templateId = master.id
     document.templates = [master]
@@ -147,10 +162,13 @@ describe('follow blocks', () => {
     }).document
 
     expect(output.pages).toHaveLength(2)
-    expect(output.pages.map((entry) => entry.elements[0].props.text)).toEqual([
-      '1/2',
-      '2/2',
-    ])
+    expect(
+      output.pages.map(
+        (entry) =>
+          (entry.elements[0].props.content as undefined | { value: string })
+            ?.value,
+      ),
+    ).toEqual(['1/2', '2/2'])
     expect(
       output.pages
         .flatMap((entry) => entry.elements)
@@ -172,7 +190,7 @@ describe('follow blocks', () => {
     const { document, page } = fixture()
     const signature = createElement('text', {
       height: 5,
-      props: { text: 'Signature' },
+      props: { content: { format: 'plain', value: 'Signature' } },
       width: 30,
       x: 10,
       y: 70,
@@ -227,7 +245,11 @@ describe('follow blocks', () => {
       throw new Error('Missing table fragment')
     }
     expect(
-      last.find((node) => node.props.text === 'Declaration')?.y,
+      last.find(
+        (node) =>
+          (node.props.content as undefined | { value: string })?.value ===
+          'Declaration',
+      )?.y,
     ).toBeCloseTo(fragment.y + fragment.height + 2)
   })
 
@@ -324,13 +346,16 @@ describe('follow blocks', () => {
     document.templates = [template]
     page.templateId = template.id
     block.gap = 5
-    footer.props.text = '{{ $document.pageNumber }}/{{ $document.pageCount }}'
+    footer.props.content = {
+      format: 'plain',
+      value: '{{ $document.pageNumber }}/{{ $document.pageCount }}',
+    }
     const output = expandDocument(document, {
       items: [{}, {}, {}, {}],
     }).document
     expect(output.pages).toHaveLength(2)
     expect(output.pages[1].elements[0]).toMatchObject({
-      props: { text: '2/2' },
+      props: { content: { format: 'plain', value: '2/2' } },
       y: 20,
     })
   })
@@ -388,9 +413,9 @@ describe('follow blocks', () => {
       props: {
         ...footer.props,
         autoHeight: true,
+        content: { format: 'plain', value: '{{ declaration }}' },
         fontSize: 12,
         lineHeight: 1.2,
-        text: '{{ declaration }}',
       },
       width: 30,
       x: 10,
@@ -453,7 +478,11 @@ describe('follow blocks', () => {
     expect(fragment.props.rows).toHaveLength(3)
     expect(fragment.props.summary).toMatchObject({ enabled: true })
     expect(
-      nodes.find((node) => node.props.text === 'Declaration')?.y,
+      nodes.find(
+        (node) =>
+          (node.props.content as undefined | { value: string })?.value ===
+          'Declaration',
+      )?.y,
     ).toBeCloseTo(fragment.y + fragment.height + 2)
   })
 

@@ -22,7 +22,9 @@ afterEach(() => {
 function fixture(): PrintDocument {
   const page = createPage()
   page.elements.push(
-    createElement('text', { props: { text: '{{ order.number }}' } }),
+    createElement('text', {
+      props: { content: { format: 'plain', value: '{{ order.number }}' } },
+    }),
   )
   return { name: 'Order', pages: [page], version: '1.0' }
 }
@@ -51,9 +53,10 @@ describe('print renderer runtime', () => {
         {
           ...text,
           resolveBindings() {
-            return { props: { text: 'first' } }
+            return { props: { content: { format: 'plain', value: 'first' } } }
           },
-          toHtml: ({ props }) => String(props.text),
+          toHtml: ({ props }) =>
+            String((props.content as { value: string }).value),
           type: 'host',
         },
       ],

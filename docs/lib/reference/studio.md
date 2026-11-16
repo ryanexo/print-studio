@@ -155,7 +155,7 @@ try {
     y: 30,
     width: 170,
     height: 12,
-    props: { text: '你好，Print Studio' },
+    props: { content: { format: 'plain', value: '你好，Print Studio' } },
   })
   const { html, warnings } = await studio.toHTML({
     customer: { name: '张女士' },

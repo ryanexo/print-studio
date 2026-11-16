@@ -108,6 +108,8 @@ const studio = usePrintStudio({
 
 ## 加载系统已有模板
 
+文本元素使用 `props.content: { format: 'plain', value: '内容' }`，旧模板的 `props.text` 需迁移至 `content.value`。`format: 'rich'` 将字符串作为 HTML 富文本解析，`props.paginate: true` 开启按行自动分页；表格通过 `props.richText: true` 解析单元格 HTML。
+
 两种途径：
 
 **代码加载**（嵌入与非嵌入方式都适用）：

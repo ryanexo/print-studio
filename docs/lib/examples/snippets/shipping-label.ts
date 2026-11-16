@@ -40,7 +40,10 @@ export function buildShippingLabel(studio: DesignStudio): void {
     width: 80,
     height: 8,
     props: {
-      text: '收件人：{{ customer.name }}  {{ customer.phone }}',
+      content: {
+        format: 'plain',
+        value: '收件人：{{ customer.name }}  {{ customer.phone }}',
+      },
       fontSize: 10,
       fontWeight: '700',
     },
@@ -52,7 +55,7 @@ export function buildShippingLabel(studio: DesignStudio): void {
     width: 80,
     height: 16,
     props: {
-      text: '地址：{{ customer.address }}',
+      content: { format: 'plain', value: '地址：{{ customer.address }}' },
       fontSize: 9,
       autoHeight: true,
     },
@@ -76,7 +79,10 @@ export function buildShippingLabel(studio: DesignStudio): void {
     width: 80,
     height: 8,
     props: {
-      text: '内件：{{ items[0].name }} × {{ items[0].quantity }}',
+      content: {
+        format: 'plain',
+        value: '内件：{{ items[0].name }} × {{ items[0].quantity }}',
+      },
       fontSize: 9,
     },
   })
@@ -109,7 +115,10 @@ export function buildShippingLabel(studio: DesignStudio): void {
     y: 112,
     width: 52,
     height: 10,
-    props: { text: '运单号：{{ order.trackingNo }}', fontSize: 9 },
+    props: {
+      content: { format: 'plain', value: '运单号：{{ order.trackingNo }}' },
+      fontSize: 9,
+    },
   })
 }
 

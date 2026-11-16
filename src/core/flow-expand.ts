@@ -65,9 +65,10 @@ export function expandFlowPage(options: FlowExpandContext): ElementNode[][] {
         resolveElementNode(node, context, warnings),
     )
   const isFlowElement = (node: ElementNode): boolean => {
+    const definition = resolveElementRegistry(context).get(node.type)
     return (
       targetedIds.has(node.id) ||
-      Boolean(resolveElementRegistry(context).get(node.type)?.paginate)
+      Boolean(definition?.paginate && definition.canPaginate?.(node) !== false)
     )
   }
   const staticElements = resolved.filter((node) => !isFlowElement(node))

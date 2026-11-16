@@ -67,7 +67,7 @@ describe('document deserialization', () => {
               bindings: { invalid: 2, text: 'title' },
               height: Infinity,
               id: 'text',
-              props: { text: 'Content' },
+              props: { content: { format: 'plain', value: 'Content' } },
               type: 'text',
               visible: false,
               x: 12,
@@ -100,7 +100,7 @@ describe('document deserialization', () => {
     expect(result.document.pages[0].elements[0]).toMatchObject({
       bindings: { text: 'title' },
       id: 'text',
-      props: { text: 'Content' },
+      props: { content: { format: 'plain', value: 'Content' } },
       visible: false,
       x: 12,
     })

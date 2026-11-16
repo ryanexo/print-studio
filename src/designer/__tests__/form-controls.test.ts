@@ -334,14 +334,15 @@ describe('designer form controls', () => {
       if (!node) {
         throw new Error('Missing text element')
       }
-      const original = node.props.text
+      const original = (node.props.content as undefined | { value: string })
+        ?.value
       store.history.reset()
       const commit = vi.fn(() => {
         store.history.commit()
       })
       const wrapper = mount(InspectorField, {
         props: {
-          field: { key: 'text', label: '内容', type },
+          field: { key: 'content.value', label: '内容', type },
           node,
           onCommit: commit,
         },
@@ -351,14 +352,21 @@ describe('designer form controls', () => {
       const input = wrapper.get(type === 'textarea' ? 'textarea' : 'input')
       await input.setValue('First edit')
       await input.setValue('Final edit')
-      expect(node.props.text).toBe('Final edit')
+      expect((node.props.content as undefined | { value: string })?.value).toBe(
+        'Final edit',
+      )
       expect(commit).not.toHaveBeenCalled()
       expect(store.history.canUndo).toBe(false)
 
       await input.trigger('blur')
       expect(commit).toHaveBeenCalledOnce()
       store.history.undo()
-      expect(store.element.get(node.id)?.props.text).toBe(original)
+      expect(
+        (
+          store.element.get(node.id)?.props.content as
+            undefined | { value: string }
+        )?.value,
+      ).toBe(original)
     },
   )
 

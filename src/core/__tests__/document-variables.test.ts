@@ -25,7 +25,12 @@ describe('document variables', () => {
     const page = createPage()
     page.elements = [
       createElement('text', {
-        props: { text: '{{ literal }} / {{ $document.pageNumber }}' },
+        props: {
+          content: {
+            format: 'plain',
+            value: '{{ literal }} / {{ $document.pageNumber }}',
+          },
+        },
       }),
       createElement('table', {
         bindings: { rows: 'items' },
@@ -34,7 +39,9 @@ describe('document variables', () => {
     ]
     const template = createTemplate('Footer')
     template.page.elements = [
-      createElement('text', { props: { text: '{{ literal }}' } }),
+      createElement('text', {
+        props: { content: { format: 'plain', value: '{{ literal }}' } },
+      }),
     ]
     page.templateId = template.id
     const document = {
@@ -49,12 +56,18 @@ describe('document variables', () => {
     }
     const result = expandDocument(document, input)
     expect(result.warnings).toEqual([])
-    expect(result.document.pages[0].elements[0].props.text).toBe(
-      '{{ $document.pageNumber }}',
-    )
-    expect(result.document.pages[0].elements[1].props.text).toBe(
-      '{{ $document.pageNumber }} / 1',
-    )
+    expect(
+      (
+        result.document.pages[0].elements[0].props.content as
+          undefined | { value: string }
+      )?.value,
+    ).toBe('{{ $document.pageNumber }}')
+    expect(
+      (
+        result.document.pages[0].elements[1].props.content as
+          undefined | { value: string }
+      )?.value,
+    ).toBe('{{ $document.pageNumber }} / 1')
     expect(result.document.pages[0].elements[2].props.rows).toEqual([
       ['{{ $document.pageCount }}'],
     ])
@@ -69,9 +82,12 @@ describe('document variables', () => {
     page.elements = [
       createElement('text', {
         props: {
+          content: {
+            format: 'plain',
+            value: '{{business}}/{{ $document.pageNumber }}',
+          },
           date,
           now: '{{ $document.now }}',
-          text: '{{business}}/{{ $document.pageNumber }}',
         },
       }),
     ]
@@ -82,7 +98,12 @@ describe('document variables', () => {
     )
     expect(result.pages[0].elements[0].props.date).toBe(date)
     expect(result.pages[0].elements[0].props.now).toBe(date)
-    expect(result.pages[0].elements[0].props.text).toBe('{{business}}/1')
+    expect(
+      (
+        result.pages[0].elements[0].props.content as
+          undefined | { value: string }
+      )?.value,
+    ).toBe('{{business}}/1')
   })
 
   it('does not resurrect registrations disposed while overridden', () => {
@@ -108,7 +129,9 @@ describe('document variables', () => {
     page.elements = [
       createElement('text', {
         name: 'Footer',
-        props: { text: '{{ $document.missing }}' },
+        props: {
+          content: { format: 'plain', value: '{{ $document.missing }}' },
+        },
       }),
     ]
     const warnings = new WarningCollector()
@@ -146,8 +169,12 @@ describe('document variables', () => {
       page.elements = [
         createElement('text', {
           props: {
+            content: {
+              format: 'plain',
+              value:
+                '{{ $document.documentName }}:{{ $document.pageNumber }}/{{ $document.pageCount }}',
+            },
             nested: [{ value: '{{ $document.pageNumber }}' }],
-            text: '{{ $document.documentName }}:{{ $document.pageNumber }}/{{ $document.pageCount }}',
             time: '{{ $document.now | date:yyyy-MM-dd HH:mm:ss }}',
             untouched: '{{ business }}',
           },
@@ -161,13 +188,21 @@ describe('document variables', () => {
       new Date(2026, 10, 6, 9, 8, 7),
     )
     expect(output.pages[0].elements[0].props).toMatchObject({
+      content: { format: 'plain', value: 'Invoice:1/2' },
       nested: [{ value: 1 }],
-      text: 'Invoice:1/2',
       time: '2026-11-06 09:08:07',
       untouched: '{{ business }}',
     })
-    expect(output.pages[1].elements[0].props.text).toBe('Invoice:2/2')
-    expect(pages[0].elements[0].props.text).toContain('{{')
+    expect(
+      (
+        output.pages[1].elements[0].props.content as
+          undefined | { value: string }
+      )?.value,
+    ).toBe('Invoice:2/2')
+    expect(
+      (pages[0].elements[0].props.content as undefined | { value: string })
+        ?.value,
+    ).toContain('{{')
   })
 
   it('supports registration and cleanup of additional variables', () => {
@@ -179,7 +214,11 @@ describe('document variables', () => {
     })
     const page = createPage()
     page.elements = [
-      createElement('text', { props: { text: '{{ $document.section }}' } }),
+      createElement('text', {
+        props: {
+          content: { format: 'plain', value: '{{ $document.section }}' },
+        },
+      }),
     ]
     try {
       const output = resolveDocumentVariables({
@@ -187,7 +226,12 @@ describe('document variables', () => {
         pages: [page],
         version: '1.0',
       })
-      expect(output.pages[0].elements[0].props.text).toBe('A')
+      expect(
+        (
+          output.pages[0].elements[0].props.content as
+            undefined | { value: string }
+        )?.value,
+      ).toBe('A')
     } finally {
       dispose()
     }
@@ -201,7 +245,11 @@ describe('document variables', () => {
     template.page.elements = [
       createElement('text', {
         props: {
-          text: '{{ $document.pageNumber }}/{{ $document.pageCount }} {{ customer }}',
+          content: {
+            format: 'plain',
+            value:
+              '{{ $document.pageNumber }}/{{ $document.pageCount }} {{ customer }}',
+          },
         },
       }),
     ]
@@ -209,7 +257,7 @@ describe('document variables', () => {
     page.templateId = template.id
     const member = createElement('text', {
       height: 20,
-      props: { text: '{{ name }}' },
+      props: { content: { format: 'plain', value: '{{ name }}' } },
       width: 20,
       y: 10,
     })
@@ -242,10 +290,14 @@ describe('document variables', () => {
     expect(result.warnings).toEqual([])
     expect(result.document.pages).toHaveLength(2)
     expect(
-      result.document.pages[0].elements.map((node) => node.props.text),
+      result.document.pages[0].elements.map(
+        (node) => (node.props.content as undefined | { value: string })?.value,
+      ),
     ).toEqual(['A', 'B'])
     expect(
-      result.document.pages[1].elements.map((node) => node.props.text),
+      result.document.pages[1].elements.map(
+        (node) => (node.props.content as undefined | { value: string })?.value,
+      ),
     ).toEqual(['2/2 Alice', 'C'])
     expect(result.document.pages[0].background).toBe('#ffffff')
     expect(result.document.pages[1].background).toBe('#ffeecc')

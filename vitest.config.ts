@@ -6,9 +6,9 @@ import { createSharedConfig } from './build/shared-config.ts'
 export default mergeConfig(
   createSharedConfig(),
   defineConfig({
+    plugins: [designerFramePlugin()],
     test: {
       setupFiles: ['./tests/vitest.setup.ts'],
     },
-    plugins: [designerFramePlugin()],
   }),
 )

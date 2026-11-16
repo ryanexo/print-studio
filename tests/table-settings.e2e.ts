@@ -294,15 +294,15 @@ test('batch edits common settings with mixed values and preserves exclusive prop
     }
     store.element.updateProps(second.id, {
       color: '#ff0000',
+      content: { format: 'plain', value: 'Second' },
       fontSize: 24,
-      text: 'Second',
     })
     store.selection.set([first.id, second.id])
     ctx.commands.invoke('element.openSettings')
   })
   const dialog = target.locator('.base-dialog-host[data-dialog-active="true"]')
   await expect(dialog).toBeVisible()
-  await expect(dialog.locator('[data-inspector-key="text"]')).toHaveCount(0)
+  await expect(dialog.locator('[data-inspector-key="content"]')).toHaveCount(0)
   await expect(dialog.locator('[data-inspector-key="autoHeight"]')).toHaveCount(
     0,
   )
@@ -325,7 +325,7 @@ test('batch edits common settings with mixed values and preserves exclusive prop
     const values = store.selection.nodes.map((node) => {
       return {
         size: node.props.fontSize,
-        text: node.props.text,
+        text: (node.props.content as { value: string }).value,
         width: node.width,
       }
     })

@@ -50,12 +50,12 @@ function createNodes(): ElementNode[] {
   return [
     createElement('text', {
       height: 5,
-      props: { text: '{{ title }}' },
+      props: { content: { format: 'plain', value: '{{ title }}' } },
       y: 0,
     }),
     createElement('text', {
       height: 20,
-      props: { text: '{{ name }}:{{ $index }}' },
+      props: { content: { format: 'plain', value: '{{ name }}:{{ $index }}' } },
       width: 20,
       x: 5,
       y: 10,
@@ -79,10 +79,14 @@ describe('document expansion', () => {
     expect(result.document.pages).toHaveLength(100)
     result.document.pages.forEach((page, index) => {
       const repeated = page.elements.find(
-        (node) => node.props.text !== 'Header',
+        (node) =>
+          (node.props.content as undefined | { value: string })?.value !==
+          'Header',
       )
       expect(repeated).toMatchObject({
-        props: { text: `Record ${index}:${index}` },
+        props: {
+          content: { format: 'plain', value: `Record ${index}:${index}` },
+        },
         x: 5,
         y: 10,
       })
@@ -110,7 +114,7 @@ describe('document expansion', () => {
     const nodes = createNodes()
     const next = createElement('text', {
       height: 5,
-      props: { text: 'Next {{ name }}' },
+      props: { content: { format: 'plain', value: 'Next {{ name }}' } },
       y: 40,
     })
     nodes.push(next)
@@ -120,7 +124,12 @@ describe('document expansion', () => {
     ])
     const result = expandDocument(template, { items: [{ name: 'A' }] })
     expect(result.document.pages).toHaveLength(2)
-    expect(result.document.pages[1].elements[0].props.text).toBe('Next A')
+    expect(
+      (
+        result.document.pages[1].elements[0].props.content as
+          undefined | { value: string }
+      )?.value,
+    ).toBe('Next A')
   })
 
   it('uses resolved element heights when laying out repeated tables', () => {
@@ -183,7 +192,12 @@ describe('document expansion', () => {
     })
     expect(
       result.document.pages.map(
-        (page) => page.elements.find((node) => node.props.text !== 'Header')?.y,
+        (page) =>
+          page.elements.find(
+            (node) =>
+              (node.props.content as undefined | { value: string })?.value !==
+              'Header',
+          )?.y,
       ),
     ).toEqual([10, 10])
   })
@@ -204,7 +218,11 @@ describe('document expansion', () => {
       expect(
         result.document.pages.map(
           (page) =>
-            page.elements.find((node) => node.props.text !== 'Header')?.y,
+            page.elements.find(
+              (node) =>
+                (node.props.content as undefined | { value: string })?.value !==
+                'Header',
+            )?.y,
         ),
       ).toEqual(positionMode === 'flow' ? [10, 5] : [10, 10, 10])
       for (const page of result.document.pages) {
@@ -273,7 +291,10 @@ describe('document expansion', () => {
     expect(result.document.pages).toHaveLength(2)
     expect(
       result.document.pages.map((page) =>
-        page.elements.map((node) => [node.props.text, node.y]),
+        page.elements.map((node) => [
+          (node.props.content as undefined | { value: string })?.value,
+          node.y,
+        ]),
       ),
     ).toEqual([
       [
@@ -301,7 +322,10 @@ describe('document expansion', () => {
 
     expect(
       result.document.pages.map((page) =>
-        page.elements.map((node) => node.props.text),
+        page.elements.map(
+          (node) =>
+            (node.props.content as undefined | { value: string })?.value,
+        ),
       ),
     ).toEqual([['Header', 'A:0', 'B:1'], ['C:2']])
   })
@@ -316,7 +340,11 @@ describe('document expansion', () => {
     })
     const continuation = result.document.pages[1].elements
 
-    expect(continuation.map((node) => node.props.text)).toEqual(['C:2'])
+    expect(
+      continuation.map(
+        (node) => (node.props.content as undefined | { value: string })?.value,
+      ),
+    ).toEqual(['C:2'])
     expect(continuation[0].y).toBe(0)
   })
 
@@ -334,7 +362,11 @@ describe('document expansion', () => {
     expect(
       result.document.pages.map((page) =>
         page.elements
-          .filter((node) => node.props.text !== 'Header')
+          .filter(
+            (node) =>
+              (node.props.content as undefined | { value: string })?.value !==
+              'Header',
+          )
           .map((node) => [node.x, node.y]),
       ),
     ).toEqual([
@@ -352,7 +384,7 @@ describe('document expansion', () => {
     const nodes = createNodes()
     const second = createElement('text', {
       height: 5,
-      props: { text: '{{ name }}' },
+      props: { content: { format: 'plain', value: '{{ name }}' } },
       width: 10,
       y: 5,
     })
@@ -368,7 +400,7 @@ describe('document expansion', () => {
     })
 
     expect(result.document.pages[1].elements.at(-1)).toMatchObject({
-      props: { text: 'Next' },
+      props: { content: { format: 'plain', value: 'Next' } },
       y: 30,
     })
   })

@@ -12,19 +12,37 @@
 
 ```ts
 // 成员：一枚标签的三个元素
-const card = page.elements.add({ type: 'rect', x: 10, y: 10, width: 60, height: 40,
-  props: { fill: '#fff', stroke: '#ccc', strokeWidth: 0.3, radius: 2 } })
-const name = page.elements.add({ type: 'text', x: 13, y: 14, width: 54, height: 12,
-  props: { text: '{{ name }}', fontSize: 10 } })
-const code = page.elements.add({ type: 'barcode', x: 16, y: 30, width: 48, height: 14,
-  props: { value: '{{ barcode }}', format: 'CODE128', displayValue: false } })
+const card = page.elements.add({
+  type: 'rect',
+  x: 10,
+  y: 10,
+  width: 60,
+  height: 40,
+  props: { fill: '#fff', stroke: '#ccc', strokeWidth: 0.3, radius: 2 },
+})
+const name = page.elements.add({
+  type: 'text',
+  x: 13,
+  y: 14,
+  width: 54,
+  height: 12,
+  props: { content: { format: 'plain', value: '{{ name }}' }, fontSize: 10 },
+})
+const code = page.elements.add({
+  type: 'barcode',
+  x: 16,
+  y: 30,
+  width: 48,
+  height: 14,
+  props: { value: '{{ barcode }}', format: 'CODE128', displayValue: false },
+})
 
 studio.repeatGroup.create({
   pageId: page.id,
   elementIds: [card.id, name.id, code.id],
   name: '商品标签阵列',
-  collection: 'items',  // 数组路径
-  direction: 'grid',    // grid | page | vertical
+  collection: 'items', // 数组路径
+  direction: 'grid', // grid | page | vertical
   columns: 3,
   gapX: 2.5,
   gapY: 3,
@@ -42,11 +60,11 @@ console.log(warnings)
 
 `direction` 三种模式：
 
-| 模式 | 行为 | 场景 |
-| --- | --- | --- |
-| `grid` | `columns` 列网格 + `gapX/gapY` | 标签平铺 |
-| `page` | 每条数据独占一页、保持设计位置 | 批量面单 |
-| `vertical` | 纵向逐条排布 | 明细列表 |
+| 模式       | 行为                           | 场景     |
+| ---------- | ------------------------------ | -------- |
+| `grid`     | `columns` 列网格 + `gapX/gapY` | 标签平铺 |
+| `page`     | 每条数据独占一页、保持设计位置 | 批量面单 |
+| `vertical` | 纵向逐条排布                   | 明细列表 |
 
 成员内可用行字段（<span v-pre>`{{ name }}`</span>）与 `$index`；`positionMode: 'flow'` 让后续内容上移跟随。
 
@@ -57,7 +75,9 @@ console.log(warnings)
 ```ts
 const table = page.elements.add({
   type: 'table',
-  x: 10, y: 40, width: 190,
+  x: 10,
+  y: 40,
+  width: 190,
   props: {
     columns: [
       { title: '商品名称', width: 3 },
@@ -66,7 +86,7 @@ const table = page.elements.add({
     rows: [],
     pagination: {
       crossPage: false,
-      fixedRows: true,   // fillEmptyRows / rowsPerPage 由固定行数模式门控
+      fixedRows: true, // fillEmptyRows / rowsPerPage 由固定行数模式门控
       rowsPerPage: 12,
       fillEmptyRows: true,
       positionMode: 'fixed',
@@ -107,10 +127,10 @@ for (const customer of customers) {
 
 ## 两种路线的适用场景
 
-| 场景 | 路线 |
-| --- | --- |
-| 一张纸上排 N 枚标签 | 循环区块 `grid` |
+| 场景                 | 路线                         |
+| -------------------- | ---------------------------- |
+| 一张纸上排 N 枚标签  | 循环区块 `grid`              |
 | 每条数据一页完整单据 | 循环区块 `page` 或业务侧循环 |
-| 每条数据一份独立文件 | 业务侧循环 |
+| 每条数据一份独立文件 | 业务侧循环                   |
 
 下一课：[高级功能与业务集成](./advanced)。

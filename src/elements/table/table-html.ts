@@ -8,6 +8,7 @@
 
 import { styleToString } from '@/core/render/html'
 import { renderUnit } from '@/core/render/render-unit'
+import { renderRichTextLayoutHtml } from '@/core/render/rich-text-layout'
 import { ptToPx, PX_PER_MM } from '@/core/units'
 
 import type {
@@ -23,6 +24,7 @@ import {
   TABLE_BLANK_CELL_FONT_SIZE_PT,
   TABLE_BLANK_CELL_PADDING_MM,
 } from './table-cell-style'
+import { layoutTableCellText } from './table-rich-text'
 import { isVisibleColor, resolveTableBorderHeightMm } from './table-style'
 import { reportTableCellFailure } from './table-warning'
 
@@ -132,7 +134,17 @@ export function renderTableLayoutHtml(
         return renderUnit(
           () => {
             const style = cellStyleCss(props, cell, pxPerMm)
-            return `<${tag}${span} style="${styleToString(style)}">${escapeHtml(cell.text)}</${tag}>`
+            const width = layout.colWidthsMm
+              .slice(cell.col, cell.col + cell.colSpan)
+              .reduce((sum, value) => sum + value, 0)
+            const content =
+              props.richText && cell.text
+                ? renderRichTextLayoutHtml(
+                    layoutTableCellText(props, cell, width),
+                    pxPerMm,
+                  )
+                : escapeHtml(cell.text)
+            return `<${tag}${span} style="${styleToString(style)}">${content}</${tag}>`
           },
           (error) => reportTableCellFailure(cell, error, options.onWarning),
           () => {

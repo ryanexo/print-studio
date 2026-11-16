@@ -49,7 +49,9 @@ function mountCanvas(text: string) {
   if (!node) {
     throw new Error('Missing text element')
   }
-  store.element.updateProps(node.id, { text })
+  store.element.updateProps(node.id, {
+    content: { format: 'plain', value: text },
+  })
   const wrapper = mount(PageView, {
     attachTo: document.body,
     global: {
@@ -83,7 +85,7 @@ describe('canvas variable text', () => {
     try {
       delete definition.inlineEditable
       ctx.store().element.updateProps(node.id, {
-        text: '{{ $document.pageCount }}',
+        content: { format: 'plain', value: '{{ $document.pageCount }}' },
       })
       await nextTick()
       expect(wrapper.get('.variable-text__chip').text()).toBe('总页数')
@@ -103,7 +105,9 @@ describe('canvas variable text', () => {
         new WarningCollector(),
         new Set(definition.previewExpressionKeys),
       )
-      expect(resolved.props.text).toBe('{{ $document.pageCount }}')
+      expect(
+        (resolved.props.content as undefined | { value: string })?.value,
+      ).toBe('{{ $document.pageCount }}')
       expect(resolved.props.metadata).toBe(3)
     } finally {
       definition.inlineEditable = capability
@@ -139,7 +143,9 @@ describe('canvas variable text', () => {
       ctrlKey: true,
       key: 'Enter',
     })
-    expect(node.props.text).toBe(source)
+    expect((node.props.content as undefined | { value: string })?.value).toBe(
+      source,
+    )
     expect(
       element.findAll('.variable-text__chip').map((chip) => chip.text()),
     ).toEqual(labels)
@@ -164,7 +170,9 @@ describe('canvas variable text', () => {
     const element = wrapper.get(`[data-element-id="${node.id}"]`)
     expect(element.find('.variable-text-preview').exists()).toBe(false)
     expect(element.text()).toBe('{{ literal }} / 1')
-    expect(node.props.text).toBe(source)
+    expect((node.props.content as undefined | { value: string })?.value).toBe(
+      source,
+    )
 
     ctx.store().view.updateSettings({ previewWithData: false })
     await nextTick()

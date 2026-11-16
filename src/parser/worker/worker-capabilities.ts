@@ -15,6 +15,7 @@ const elementManifest = new Map(
       definition.type,
       {
         canExpand: definition.worker?.canExpand,
+        canPaginate: definition.canPaginate,
         definition,
         html: definition.worker?.html,
         measureSize: definition.measureSize,
@@ -57,6 +58,7 @@ export function getWorkerCapabilities(
         !manifest ||
         definition.measureSize !== manifest.measureSize ||
         definition.paginate !== manifest.paginate ||
+        definition.canPaginate !== manifest.canPaginate ||
         definition.overflow !== manifest.overflow ||
         definition.resolveBindings !== manifest.resolveBindings ||
         definition.toHtml !== manifest.toHtml ||
