@@ -946,8 +946,10 @@ describe('owned page extension lifecycle', () => {
     store.history.redo()
     store.element.updateProps(source.id, { overflow: enable })
     expect(
-      (store.element.get(source.id)?.props.overflow as { templateId: string })
-        .templateId,
+      (
+        store.element.get(source.id)?.props.overflow as
+          undefined | { templateId: string }
+      )?.templateId,
     ).not.toBe(templateId)
   })
 

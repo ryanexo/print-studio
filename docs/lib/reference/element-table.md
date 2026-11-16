@@ -51,7 +51,7 @@ page.elements.add({
     { name: 'fontSize', type: 'number', default: '9', description: '字号；pt' },
     { name: 'padding', type: 'number', default: '1.5', description: '单元格内边距；mm' },
     { name: 'minRowHeightMm', type: 'number', default: '0', description: '最小行高；mm；仅 auto 模式参与行高计算' },
-    { name: 'background', type: 'string', default: &quot;'#ffffff'&quot;, description: '表格背景色' },
+    { name: 'background', type: 'string', default: &quot;'#ffffff'&quot;, description: '表格实际区域的背景色；定界框内表格之外的区域保持透明' },
     { name: 'color', type: 'string', default: &quot;'#222222'&quot;, description: '单元格文字颜色' },
     { name: 'headerVisible', type: 'boolean', default: 'true', description: '显示表头' },
     { name: 'headerBackground', type: 'string', default: &quot;'#f0f0f0'&quot;, description: '表头背景' },

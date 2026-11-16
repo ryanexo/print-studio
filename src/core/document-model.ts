@@ -618,7 +618,8 @@ export function deserializeDocument(
     templates,
     version: DOCUMENT_VERSION,
   }
-  for (const container of [...iterateElementContainers(document)]) {
+  const containers = [...iterateElementContainers(document)]
+  for (const container of containers) {
     for (const node of container.elements) {
       reconcilePageExtensions(document, node, elements)
     }

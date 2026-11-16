@@ -58,6 +58,7 @@
 
 ## 元素与解析器
 
+- 复合属性包含多个子字段时，使用 `InspectorField.presentation: 'group'`，由通用 `designer-field-group.vue` 渲染分组标题，子项沿用 `DesignerField` 默认标签宽度；需要独立内部布局时使用 `'inset'`，以带边界的容器分隔。手写表单复用同一组件，使用 `variant="plain"` / `"inset"`，不另写局部标题、缩进或标签宽度补丁。
 - 新元素复用 `ElementDefinition` 契约，参考 `elements/definitions/rect-element.ts`，在 `elements/index.ts` 注册。
 - 内置元素定义不导入 Vue 预览组件，设计器预览由 `designer/plugins/element-previews.ts` 装配，保证解析器可脱离设计器与 Vue 组件使用。自定义纯解析元素可以省略 `previewComponent`。
 - 预览组件只定义图形及几何命中区；锁定、草稿及工具模式下的交互权限由 `element-renderer.vue` 统一控制，覆盖子级显式声明的 `pointer-events`，各预览不得重复实现权限判断。

@@ -134,7 +134,6 @@ function updateSide(
     <designer-field
       class="field-borders__row"
       :label="trans('designer.fieldBorders.colorTitle')"
-      :label-width="56"
     >
       <field-color
         :model-value="single.color"
@@ -147,7 +146,6 @@ function updateSide(
     <designer-field
       class="field-borders__row"
       :label="trans('designer.fieldBorders.widthTitle')"
-      :label-width="56"
     >
       <t-input-number
         :model-value="single.width"
@@ -163,7 +161,6 @@ function updateSide(
     <designer-field
       class="field-borders__row"
       :label="trans('designer.fieldBorders.styleTitle')"
-      :label-width="56"
     >
       <t-select
         :model-value="single.style"
@@ -197,7 +194,6 @@ function updateSide(
       <designer-field
         class="field-borders__row"
         :label="trans('designer.fieldBorders.modeTitle')"
-        :label-width="inheritable ? undefined : 56"
       >
         <t-select
           :model-value="borders.mode"
@@ -215,7 +211,6 @@ function updateSide(
         <designer-field
           class="field-borders__row"
           :label="trans('designer.fieldBorders.colorTitle')"
-          :label-width="56"
         >
           <field-color
             :model-value="borders.outer.color"
@@ -231,7 +226,6 @@ function updateSide(
         <designer-field
           class="field-borders__row"
           :label="trans('designer.fieldBorders.widthTitle')"
-          :label-width="56"
         >
           <t-input-number
             :model-value="borders.outer.width"
@@ -251,7 +245,6 @@ function updateSide(
         <designer-field
           class="field-borders__row"
           :label="trans('designer.fieldBorders.styleTitle')"
-          :label-width="56"
         >
           <t-select
             :model-value="borders.outer.style"
@@ -275,7 +268,6 @@ function updateSide(
         <designer-field
           class="field-borders__row"
           :label="trans('designer.fieldBorders.colorTitle')"
-          :label-width="56"
         >
           <field-color
             :model-value="borders.inner.color"
@@ -292,7 +284,6 @@ function updateSide(
         <designer-field
           class="field-borders__row"
           :label="trans('designer.fieldBorders.widthTitle')"
-          :label-width="56"
         >
           <t-input-number
             :model-value="borders.inner.width"
@@ -312,7 +303,6 @@ function updateSide(
         <designer-field
           class="field-borders__row"
           :label="trans('designer.fieldBorders.styleTitle')"
-          :label-width="56"
         >
           <t-select
             :model-value="borders.inner.style"
@@ -338,7 +328,6 @@ function updateSide(
         <designer-field
           class="field-borders__row"
           :label="trans('designer.fieldBorders.colorTitle')"
-          :label-width="56"
         >
           <field-color
             :model-value="borders[side.key]?.color ?? borders.outer.color"
@@ -353,7 +342,6 @@ function updateSide(
         <designer-field
           class="field-borders__row"
           :label="trans('designer.fieldBorders.widthTitle')"
-          :label-width="56"
         >
           <t-input-number
             :model-value="borders[side.key]?.width ?? borders.outer.width"
@@ -371,7 +359,6 @@ function updateSide(
         <designer-field
           class="field-borders__row"
           :label="trans('designer.fieldBorders.styleTitle')"
-          :label-width="56"
         >
           <t-select
             :model-value="borders[side.key]?.style ?? borders.outer.style"

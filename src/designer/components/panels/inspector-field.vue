@@ -20,6 +20,7 @@ import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
 import BindingPicker from '../binding/binding-picker.vue'
+import DesignerFieldGroup from '../forms/designer-field-group.vue'
 import DesignerField from '../forms/designer-field.vue'
 import DesignerForm from '../forms/designer-form.vue'
 import { createInspectorSchema } from '../forms/inspector-schema'
@@ -64,7 +65,22 @@ const fieldVisible = computed(() => {
 })
 
 const stacked = computed(() => {
-  return props.field.stacked ?? props.field.type === 'textarea'
+  return (
+    Boolean(props.field.presentation) ||
+    (props.field.stacked ?? props.field.type === 'textarea')
+  )
+})
+
+const presentationProps = computed(() => {
+  if (props.field.presentation) {
+    return {
+      variant:
+        props.field.presentation === 'inset'
+          ? ('inset' as const)
+          : ('plain' as const),
+    }
+  }
+  return { stacked: stacked.value }
 })
 
 const binding = computed(() => {
@@ -261,12 +277,13 @@ watch(
 </script>
 
 <template>
-  <designer-field
+  <component
+    :is="field.presentation ? DesignerFieldGroup : DesignerField"
     v-if="fieldVisible"
     :data-inspector-key="field.key"
     :label="field.label"
     :help="feedback?.help ?? field.help"
-    :stacked="stacked"
+    v-bind="presentationProps"
   >
     <div v-if="binding && stacked" class="inspector-field__binding">
       <t-button
@@ -316,7 +333,7 @@ watch(
         <icon name="link" class="h-3.5 w-3.5" />
       </t-button>
     </template>
-  </designer-field>
+  </component>
 
   <div
     v-if="

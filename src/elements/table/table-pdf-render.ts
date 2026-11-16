@@ -119,16 +119,16 @@ export function renderTablePdf(
   props: TableProps,
 ): Promise<void> | void {
   const { draw, node } = ctx
-  if (isVisibleColor(props.background)) {
-    draw.rect(node.x, node.y, node.width, node.height, {
-      fill: props.background,
-    })
-  }
   const layout = buildTableLayout(props, {
     elementHeightMm: node.height,
     elementWidthMm: node.width,
     onWarning: ctx.onWarning,
   })
+  if (isVisibleColor(props.background)) {
+    draw.rect(node.x, node.y, layout.widthMm, layout.heightMm, {
+      fill: props.background,
+    })
+  }
   const cellRect = createCellRect(layout, node)
   const cells = layout.rows.flatMap((row) => row.cells)
   const drawEdge = createEdgeDrawer(draw)

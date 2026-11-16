@@ -130,7 +130,8 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
     root.querySelectorAll('[data-sentinel]').forEach((sentinel) => {
       sentinel.remove()
     })
-    for (const child of [...root.childNodes]) {
+    const children = [...root.childNodes]
+    for (const child of children) {
       if (isChip(child) && child.previousSibling?.nodeType !== Node.TEXT_NODE) {
         root.insertBefore(document.createTextNode(CARET_GUARD), child)
       }
