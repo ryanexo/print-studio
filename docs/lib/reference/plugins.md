@@ -62,7 +62,7 @@ const plugin = definePlugin({
 })
 ```
 
-`ElementDefinition` 完整能力：`createProps / normalizeProps / inspectorSections / toHtml / toPdf / measureSize / canPaginate / paginate / recoverPagination / overflow / pointBased / inlineEditable / fileDrop / resolveBindings / getMinSize / getResources / worker` 等。核心字段说明见 [table 元素页](./element-table) 的能力清单。
+`ElementDefinition` 完整能力：`createProps / normalizeProps / inspectorSections / toHtml / toPdf / rasterizePdf / measureSize / canPaginate / paginate / recoverPagination / overflow / pointBased / inlineEditable / fileDrop / resolveBindings / getMinSize / getResources / worker` 等。核心字段说明见 [table 元素页](./element-table) 的能力清单。
 
 创建、导入和输出统一先合并 `createProps()` 默认属性（缺失或 `undefined` 使用默认值），再调用 `normalizeProps`。嵌套配置的补全与校验由元素的 `normalizeProps` 负责；该钩子应保持幂等。输出在字体收集、绑定解析、尺寸测量及 worker 分发之前完成属性归一化，不修改传入模板。
 
@@ -78,7 +78,11 @@ const plugin = definePlugin({
 
 分页能力抛出异常时，底层记录告警并跳过该元素，其余元素继续输出。可选的 `recoverPagination(context, error)` 可尝试一次专属恢复，返回值与 `paginate` 相同；恢复失败仍跳过元素。HTML/PDF 输出上下文提供 `onWarning`，供元素报告局部恢复告警。
 
-::: warning `toHtml` 返回值必须是合法 XHTML 片段（标签闭合、属性引号齐全）：PDF 解析器把该片段经 SVG foreignObject 光栅化以支持旋转元素。`toPdf` 仅在元素无旋转时调用，旋转由解析器统一处理。:::
+可选的 `rasterizePdf(node)` 返回 `true` 时，PDF 解析器直接使用该元素的 `toHtml` 输出，经 SVG foreignObject 光栅化为带透明通道的 PNG；适用于需要浏览器盒模型的元素。旋转、元素不透明度和图片加载仍由解析器统一处理。
+
+`worker.html` 可为布尔值或 `(node) => boolean`，用于声明当前实例能否在 Worker 中生成 HTML。依赖 DOM 测量的文本分页片段在主线程渲染；未分页文本保留 Worker HTML 输出能力。
+
+::: warning `toHtml` 返回值必须是合法 XHTML 片段（标签闭合、属性引号齐全）。`toPdf` 仅在元素无旋转且未启用 `rasterizePdf` 时调用，其余情况由解析器统一光栅化。:::
 
 ## 自定义元素的字体资源
 

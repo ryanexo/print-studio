@@ -26,6 +26,8 @@ pnpm dev
 
 文本元素使用 `props.content: { format: 'plain', value: '内容' }`；内容输入框可粘贴 HTML 代码，启用「富文本」后 `format` 为 `rich`，关闭后按普通字符串显示；切换不改变 `value`。表格设置 `props.richText: true` 后同样解析单元格 HTML 字符串。`props.paginate: true` 启用按行跨页；用法见 [文本元素](docs/lib/reference/element-text.md)。
 
+富文本元素使用浏览器盒模型保留白名单样式，自动高度与分页按实际行盒测量，PDF 使用带透明通道的 PNG 输出。表格富文本仍使用结构化共享行布局。
+
 ## 常用命令
 
 | 命令              | 说明                                               |

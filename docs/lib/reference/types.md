@@ -70,7 +70,7 @@ interface ElementNode {
 
 ## 文本内容内核
 
-以下类型与函数从 `@printstack/print-studio/core` 导入。提供内容契约、安全 HTML 渲染与共享行布局；文本元素与表格复用同一解析和布局能力，输入控件只接收内容字符串。
+以下类型与函数从 `@printstack/print-studio/core` 导入。提供内容契约、安全 HTML 渲染与共享行布局，输入控件只接收内容字符串。下述结构化解析和逐字行布局供表格及自定义绘制使用；内置文本元素的富文本渲染在白名单过滤后使用浏览器原生盒模型，设计预览、HTML 与 PDF 的样式范围见 [text 文本元素](./element-text#富文本与分页)。
 
 ```ts
 interface TextContent {
@@ -89,7 +89,7 @@ const html = renderTextContentHtml(content)
 
 `img` 支持安全的相对 URL、HTTP(S)、blob 和 PNG/JPEG/GIF/WebP/AVIF base64 data URL；图片作为原子行内片段参与行高、自动高度和分页。`width/height` 属性按 CSS px 解析；style 支持物理长度（`pt/px/mm/cm/in`）及最小/最大约束，宽度及其约束还支持相对内容宽度的百分比。`object-fit` 支持 `contain`（默认）、`cover`、`fill`、`none`、`scale-down`；`object-position` 支持方位关键字及一至两个百分比，默认居中。内部 `RichTextImage` 的长度单位为 mm，百分比宽度保存为字符串，`objectPosition` 为水平、垂直百分比二元组。
 
-图片未声明尺寸时预留 300 × 150 CSS px 的固定框；只声明一个尺寸时按 2:1 补齐另一尺寸，不以图片自然尺寸重新排版。超出内容宽度时图片框等比收缩；单张图片独占行在续页高度不足时等比缩小，图片内容按 `object-fit/object-position` 在框内绘制。盒模型、边框和其他不在图片布局契约中的样式仍会被忽略。
+图片未声明尺寸时预留 300 × 150 CSS px 的固定框；只声明一个尺寸时按 2:1 补齐另一尺寸，不以图片自然尺寸重新排版。结构化行布局中，超出内容宽度时图片框等比收缩；文本元素的原生 HTML 中受最大宽度约束。单张图片独占行在续页高度不足时等比缩小，图片内容按 `object-fit/object-position` 在框内绘制。结构化图片布局不保留盒模型和边框；文本元素的原生 HTML 渲染保留白名单中的这些样式。
 
 PDF 图片加载默认等待至多 15 秒，每次布局绘制按 URL 去重、最多并发加载 4 张；打印/预览 iframe 对富文本图片也使用 15 秒加载期限。失败或超时在原位置保留占位框、显示 `alt`（缺省为失败提示）并通过现有告警回调报告，继续输出其他内容。导出的独立 HTML 使用浏览器原生图片加载与 `alt`；慢网络不会改变共享行布局计算的分页。脚本、样式表和嵌入资源不参与渲染，其他未知标签保留其文字；不在白名单中的 style 属性及不合法值会被忽略。
 
@@ -119,6 +119,8 @@ const fragmentHtml = renderRichTextLayoutHtml(fragments[0])
 ```
 
 `RichTextLayout` 包含毫米坐标的 `width`、`height`、`lines`；每行保存高度与带样式的 `runs`。换行按词边界处理，长词按 grapheme 分割，显式换行和空行保留。不同字号共享行内基线；段落支持对齐，非末行可按空白两端对齐。列表编号与缩进在布局阶段生成。
+
+浏览器测量生成的布局还包含安全 XHTML `html`、片段纵向偏移 `htmlOffset`（mm）和裁剪标识 `htmlClip`；`renderRichTextLayoutHtml` 据此缩放和裁剪原始盒模型，`paginateRichTextLayout` 保留并更新片段偏移。
 
 默认空白模式保持 `pre-wrap`，可通过 `white-space` 使用 `normal`、`nowrap`、`pre`、`pre-line`、`pre-wrap` 或 `break-spaces`；`word-break` 支持 `normal`、`break-all`、`keep-all`，`overflow-wrap` 支持 `normal`、`break-word`、`anywhere`。固定 `line-height` 以及倍数行高都会在上下标和混合字号出现时扩大行盒，避免字形裁切；行内的 `line-height: normal` 恢复宿主默认倍数。
 

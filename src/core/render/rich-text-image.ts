@@ -170,7 +170,7 @@ export function resolveRichTextImageBox(
 
 export function renderRichTextImage(
   image: RichTextImage,
-  style: Record<string, number | string | undefined> = {},
+  style: Record<string, number | string | undefined> | string = {},
 ): string {
   const src = sanitizeRichTextImageSrc(image.src)
   const position = image.objectPosition ?? [50, 50]
@@ -196,13 +196,15 @@ export function renderRichTextImage(
     width:
       lengthCss(image.width) ??
       `${image.height === undefined ? (300 * 25.4) / 96 : image.height * 2}mm`,
-    ...style,
+    ...(typeof style === 'string' ? {} : style),
   })
+  const imageStyle =
+    typeof style === 'string' ? `${css};${escapeHtml(style)}` : css
   const alt = image.alt ?? trans('core.image.loadFailedHint')
   if (!src) {
-    return `<span class="print-image__failure" role="img" aria-label="${escapeHtml(alt)}" style="${css};background:#f3f3f3;color:#666666;overflow:hidden">${escapeHtml(alt)}</span>`
+    return `<span class="print-image__failure" role="img" aria-label="${escapeHtml(alt)}" style="${imageStyle};background:#f3f3f3;color:#666666;overflow:hidden">${escapeHtml(alt)}</span>`
   }
-  return `<img data-rich-text-image="true" src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" style="${css}" />`
+  return `<img data-rich-text-image="true" src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" style="${imageStyle}" />`
 }
 
 /** 有界等待；失败由调用方在原图片框内降级，取消仍向上传播。 */

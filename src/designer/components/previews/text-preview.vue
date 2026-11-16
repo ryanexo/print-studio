@@ -51,6 +51,6 @@ const styleObject = computed(() => {
       {{ text }}
     </template>
     <!-- eslint-disable-next-line vue/no-v-html -- Shared renderer escapes text and attributes. -->
-    <div v-else v-html="html"></div>
+    <div v-else style="flex-shrink: 0" v-html="html"></div>
   </div>
 </template>

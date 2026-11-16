@@ -135,7 +135,7 @@ export class PdfDraw {
       }
       return
     }
-    this.pdf.addImage(imageData, x, y, width, height)
+    this.pdf.addImage(imageData, format ?? 'PNG', x, y, width, height)
   }
 
   line(

@@ -2,8 +2,8 @@ import type { jsPDF } from 'jspdf'
 /**
  * PDF 解析器：把打印文档绘制为 PDF（jsPDF，毫米坐标）。
  *
- * 无旋转的元素走元素定义的 toPdf（矢量 / 高质量文本）；
- * 旋转元素统一走光栅化路径：把该元素的 HTML（同一份 toHtml 输出）
+ * 默认无旋转的元素走元素定义的 toPdf（矢量 / 高质量文本）；
+ * 旋转或声明 rasterizePdf 的元素走 HTML 光栅化路径：把同一份 toHtml 输出
  * 经 SVG foreignObject 绘制到离屏 Canvas（默认 300dpi）再嵌入 PDF，
  * 因此任何元素类型旋转后都能正确输出，无需每种元素单独处理旋转。
  *
@@ -11,12 +11,13 @@ import type { jsPDF } from 'jspdf'
  */
 
 import type { ElementRegistry } from '@/core/element-registry'
+import type { Rect } from '@/core/geometry'
 import type { RenderProgress } from '@/core/render/render-task'
 import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
 
 import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
-import { rotatedAabb } from '@/core/geometry'
+import { rotatedAabb, rotatePointAround } from '@/core/geometry'
 import { resolvePageBackground } from '@/core/render/color'
 import { reportElementFailure } from '@/core/render/element-warning'
 import { escapeHtml, styleToString } from '@/core/render/html'
@@ -44,6 +45,94 @@ export interface PdfParseOptions {
   waitIfPaused?: () => Promise<void>
 }
 
+/** HTML 光栅化后补回可点击的 HTTP(S) 链接；位置与最终元素外壳一致。 */
+function appendHtmlLinks(
+  pdf: jsPDF,
+  inner: string,
+  shellStyle: Record<string, string>,
+  node: ElementNode,
+): void {
+  const container = globalThis.document.createElement('div')
+  Object.assign(container.style, {
+    height: `${node.height}mm`,
+    left: '-100000px',
+    position: 'fixed',
+    top: '0',
+    visibility: 'hidden',
+    width: `${node.width}mm`,
+  })
+  container.innerHTML = `<div style="${styleToString({ ...shellStyle, left: '0', top: '0', transform: 'none' })}">${inner}</div>`
+  globalThis.document.body.append(container)
+  try {
+    const origin = container.getBoundingClientRect()
+    for (const anchor of container.querySelectorAll('a[href]')) {
+      const href = anchor.getAttribute('href') ?? ''
+      if (!/^https?:\/\//iu.test(href)) {
+        continue
+      }
+      for (const rect of Array.from(anchor.getClientRects())) {
+        const visible = clipLinkRect(rect, anchor, container)
+        const left = Math.max(0, (visible.x - origin.left) / CSS_PX_PER_MM)
+        const top = Math.max(0, (visible.y - origin.top) / CSS_PX_PER_MM)
+        const right = Math.min(
+          node.width,
+          (visible.x + visible.width - origin.left) / CSS_PX_PER_MM,
+        )
+        const bottom = Math.min(
+          node.height,
+          (visible.y + visible.height - origin.top) / CSS_PX_PER_MM,
+        )
+        if (right > left && bottom > top) {
+          const center = rotatePointAround(
+            { x: (left + right) / 2, y: (top + bottom) / 2 },
+            { x: node.width / 2, y: node.height / 2 },
+            node.rotation,
+          )
+          const bounds = rotatedAabb(
+            { height: bottom - top, width: right - left, x: left, y: top },
+            node.rotation,
+          )
+          pdf.link(
+            node.x + center.x - bounds.width / 2,
+            node.y + center.y - bounds.height / 2,
+            bounds.width,
+            bounds.height,
+            { url: href },
+          )
+        }
+      }
+    }
+  } finally {
+    container.remove()
+  }
+}
+
+function clipLinkRect(
+  rect: DOMRect,
+  anchor: Element,
+  container: HTMLElement,
+): Rect {
+  let left = rect.left
+  let top = rect.top
+  let right = rect.right
+  let bottom = rect.bottom
+  let ancestor = anchor.parentElement
+  while (ancestor && ancestor !== container) {
+    const style = getComputedStyle(ancestor)
+    const bounds = ancestor.getBoundingClientRect()
+    if (style.overflowX !== 'visible') {
+      left = Math.max(left, bounds.left)
+      right = Math.min(right, bounds.right)
+    }
+    if (style.overflowY !== 'visible') {
+      top = Math.max(top, bounds.top)
+      bottom = Math.min(bottom, bounds.bottom)
+    }
+    ancestor = ancestor.parentElement
+  }
+  return { height: bottom - top, width: right - left, x: left, y: top }
+}
+
 async function embedHtmlImages(
   html: string,
   imageLoadTimeoutMs: number | undefined,
@@ -54,30 +143,33 @@ async function embedHtmlImages(
     `<div xmlns="http://www.w3.org/1999/xhtml">${html}</div>`,
     'application/xhtml+xml',
   )
+  const sources = [
+    ...new Set(
+      Array.from(
+        fragment.querySelectorAll('img[data-rich-text-image]'),
+        (image) => image.getAttribute('src') ?? '',
+      ),
+    ),
+  ]
+  const embeddedImages = new Map<string, string | undefined>()
+  let nextSource = 0
+  await Promise.all(
+    Array.from({ length: Math.min(4, sources.length) }, async () => {
+      while (nextSource < sources.length) {
+        const source = sources[nextSource++]
+        const embedded = await embedRichTextImage(
+          source,
+          imageLoadTimeoutMs,
+          signal,
+        )
+        embeddedImages.set(source, embedded)
+      }
+    }),
+  )
   for (const image of Array.from(fragment.querySelectorAll('img'))) {
     const source = image.getAttribute('src') ?? ''
     if (image.hasAttribute('data-rich-text-image')) {
-      const loaded = await loadRichTextImage(source, signal, imageLoadTimeoutMs)
-      let embedded: string | undefined
-      if (loaded) {
-        try {
-          const scale = Math.min(
-            1,
-            4096 / Math.max(loaded.naturalWidth, loaded.naturalHeight),
-            Math.sqrt(8000000 / (loaded.naturalWidth * loaded.naturalHeight)),
-          )
-          const canvas = globalThis.document.createElement('canvas')
-          canvas.width = Math.max(1, Math.round(loaded.naturalWidth * scale))
-          canvas.height = Math.max(1, Math.round(loaded.naturalHeight * scale))
-          const context = canvas.getContext('2d')
-          if (context) {
-            context.drawImage(loaded, 0, 0, canvas.width, canvas.height)
-            embedded = canvas.toDataURL('image/png')
-          }
-        } catch {
-          signal?.throwIfAborted()
-        }
-      }
+      const embedded = embeddedImages.get(source)
       if (embedded) {
         image.setAttribute('src', embedded)
       } else {
@@ -106,6 +198,35 @@ async function embedHtmlImages(
     image.setAttribute('src', embedded)
   }
   return new XMLSerializer().serializeToString(fragment.documentElement)
+}
+
+async function embedRichTextImage(
+  source: string,
+  imageLoadTimeoutMs: number | undefined,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  const loaded = await loadRichTextImage(source, signal, imageLoadTimeoutMs)
+  if (!loaded) {
+    return undefined
+  }
+  try {
+    const scale = Math.min(
+      1,
+      4096 / Math.max(loaded.naturalWidth, loaded.naturalHeight),
+      Math.sqrt(8000000 / (loaded.naturalWidth * loaded.naturalHeight)),
+    )
+    const canvas = globalThis.document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(loaded.naturalWidth * scale))
+    canvas.height = Math.max(1, Math.round(loaded.naturalHeight * scale))
+    const context = canvas.getContext('2d')
+    if (context) {
+      context.drawImage(loaded, 0, 0, canvas.width, canvas.height)
+      return canvas.toDataURL('image/png')
+    }
+  } catch {
+    signal?.throwIfAborted()
+  }
+  return undefined
 }
 
 export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
@@ -159,8 +280,8 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     return pdf.output('blob')
   }
 
-  /** 旋转元素：同一份 toHtml 输出 → SVG foreignObject → Canvas → PDF */
-  private async drawRotated(
+  /** 同一份 toHtml 输出 → SVG foreignObject → Canvas → PDF，统一处理盒模型与旋转。 */
+  private async drawHtml(
     pdf: jsPDF,
     node: ElementNode,
     page: PageNode,
@@ -256,6 +377,9 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       )
       ctx.drawImage(image, 0, 0, aabb.width, aabb.height)
       pdf.addImage(canvas, 'PNG', aabb.x, aabb.y, aabb.width, aabb.height)
+      if (inner.includes('href=')) {
+        appendHtmlLinks(pdf, inner, shellStyle, node)
+      }
     } catch (error) {
       throw new DesignerException(
         trans('parser.pdfParser.rotatedElementRasterizationFailed', {
@@ -300,15 +424,8 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       pdf.saveGraphicsState()
       try {
         draw.setElementOpacity(node.opacity)
-        if (Math.abs(node.rotation) > 0.01) {
-          await this.drawRotated(
-            pdf,
-            node,
-            page,
-            document,
-            rasterPxPerMm,
-            options,
-          )
+        if (Math.abs(node.rotation) > 0.01 || definition.rasterizePdf?.(node)) {
+          await this.drawHtml(pdf, node, page, document, rasterPxPerMm, options)
         } else {
           await definition.toPdf({
             document,
