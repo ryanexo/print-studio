@@ -19,7 +19,7 @@ export interface BrowserOutputOptions {
 /** afterprint 事件未触达时，打印窗口的兜底清理延迟 */
 const PRINT_CLEANUP_FALLBACK_MS = 60_000
 
-export function createBrowserOutput() {
+export function createBrowserOutput(getImageLoadTimeoutMs?: () => number) {
   const handles = new Set<PreviewHandle>()
   const pending = new Set<AbortController>()
   const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -110,6 +110,7 @@ export function createBrowserOutput() {
         container.append(frame)
       }
       await loadFrameHtml(frame, html, {
+        imageLoadTimeoutMs: getImageLoadTimeoutMs?.(),
         onWarning(message) {
           handle.warnings.push(message)
         },

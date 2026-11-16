@@ -42,6 +42,8 @@ export interface PdfElementContext {
   document: PrintDocument
   /** PDF 绘制助手（颜色 / 文本 / 图片等） */
   draw: PdfDraw
+  /** 单张图片加载与解码的等待上限（毫秒）。 */
+  imageLoadTimeoutMs?: number
   node: ElementNode
   onWarning?: (message: string) => void
   page: PageNode
@@ -134,6 +136,7 @@ export interface FileDropCapability {
   accepts: (file: File) => boolean
   create: (context: {
     file: File
+    imageLoadTimeoutMs?: number
     page: PageNode
     point: Point
   }) => Partial<ElementNode> | Promise<Partial<ElementNode>>

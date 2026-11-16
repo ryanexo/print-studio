@@ -153,7 +153,7 @@ export function useDocumentActions(ctx: EditorContext) {
     if (ctx.output) {
       await ctx.output.print(html)
     } else {
-      await printHtml(html)
+      await printHtml(html, store.config.data.rendering.imageLoadTimeoutMs)
     }
   }
 

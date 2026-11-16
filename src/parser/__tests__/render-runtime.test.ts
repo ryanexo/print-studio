@@ -100,6 +100,28 @@ function setup(
 }
 
 describe('render execution routing', () => {
+  it('sends normalized properties to the worker and matches main-thread output', async () => {
+    const { runtime, workers } = setup()
+    const document = documentWith('text', 'rect')
+    document.pages[0].elements[0].props = {
+      autoHeight: false,
+      content: { format: 'plain', value: '{{ message }}' },
+    }
+    Reflect.deleteProperty(document.pages[0].elements[1], 'props')
+    const original = structuredClone(document)
+    const input = { message: 'Sparse template' }
+    const expected = await renderPrintTemplate(document, input)
+    const result = await runtime.html(document, input)
+    expect(result.execution.backend).toBe('worker')
+    expect(result.html).toBe(expected.html)
+    expect(result.html).toContain('Sparse template')
+    expect(result.warnings).toEqual([])
+    expect(
+      workers[0].requests[0].task.document.pages[0].elements[0].props,
+    ).toMatchObject({ fontFamily: 'Microsoft YaHei', padding: 0 })
+    expect(document).toEqual(original)
+  })
+
   it('retains the main-thread default without creating a worker or cloning', async () => {
     const factory = vi.fn()
     const snapshot = vi.fn(() => {

@@ -38,7 +38,7 @@ export function createPrinter(options: PrintRendererOptions = {}) {
     config: () => config.rendering,
     snapshot: cloneDeep,
   })
-  const browser = createBrowserOutput()
+  const browser = createBrowserOutput(() => config.rendering.imageLoadTimeoutMs)
   let disposed = false
   const output = createDocumentOutput(runtime, browser, () => {
     if (disposed) {

@@ -64,6 +64,8 @@ const plugin = definePlugin({
 
 `ElementDefinition` 完整能力：`createProps / normalizeProps / inspectorSections / toHtml / toPdf / measureSize / canPaginate / paginate / recoverPagination / overflow / pointBased / inlineEditable / fileDrop / resolveBindings / getMinSize / getResources / worker` 等。核心字段说明见 [table 元素页](./element-table) 的能力清单。
 
+创建、导入和输出统一先合并 `createProps()` 默认属性（缺失或 `undefined` 使用默认值），再调用 `normalizeProps`。嵌套配置的补全与校验由元素的 `normalizeProps` 负责；该钩子应保持幂等。输出在字体收集、绑定解析、尺寸测量及 worker 分发之前完成属性归一化，不修改传入模板。
+
 元素定义可选的 `toolOptions` 按字段 key 顺序声明工具选项栏中的快捷设置，复用 `inspectorSections` 的控件、约束、显隐和读写逻辑，例如 `toolOptions: ['fontSize', 'color']`。该顺序同时决定空间不足时的展示优先级，末尾字段收入「更多属性」，仍使用同一字段控件。未声明时自动取前三个数值、颜色、选择或布尔字段；声明空数组可隐藏快捷设置。多选仅展示 `batchEditable` 字段。
 
 自定义绘制覆盖层可通过 `ctx.canvas.getToolProps(type)`（需要 `canvas` 权限）读取元素默认属性与当前会话工具设置合并并经 `normalizeProps` 归一化后的独立副本，用于绘制预览和创建；几何及内容属性仍由绘制流程提供。内置钢笔工具通过此能力同步描边颜色和线宽。
@@ -289,6 +291,8 @@ interface TemplateLibraryEntry {
   remove?(): Promise<void>
 }
 ```
+
+模板预览使用示例数据渲染，并与其他输出入口共用元素属性的默认值补全与归一化规则。
 
 清单或文档请求失败时，该来源在模板库面板显示加载失败，不影响其他来源。
 

@@ -19,6 +19,8 @@ export default defineConfig(
     '**/dist-ssr/**',
     '**/lib/**',
     '**/coverage/**',
+    '**/test-results/**',
+    '**/playwright-report/**',
     '**/auto-imports.d.ts',
     '**/components.d.ts',
   ]),

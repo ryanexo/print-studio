@@ -298,9 +298,17 @@ export const qrcodeElement = defineElement({
       )
     }
     if (props.logo) {
-      const logo = await imageToDataUrl(props.logo)
+      const logo = await imageToDataUrl(
+        props.logo,
+        ctx.signal,
+        ctx.imageLoadTimeoutMs,
+      )
       if (logo) {
-        const image = await loadImageElement(logo)
+        const image = await loadImageElement(
+          logo,
+          ctx.signal,
+          ctx.imageLoadTimeoutMs,
+        )
         const logoSize =
           (sizeMm * Math.max(10, Math.min(30, props.logoSize ?? 20))) / 100
         const logoX = offsetX + (sizeMm - logoSize) / 2

@@ -9,7 +9,11 @@ import type { DesignStudio, PrintStudioOptions } from '@printstack/print-studio'
 const options: PrintStudioOptions = {
   storage: false,
   defaultElementType: 'text',
-  rendering: { worker: false, workerTimeoutMs: 60000 },
+  rendering: {
+    imageLoadTimeoutMs: 15000,
+    worker: false,
+    workerTimeoutMs: 60000,
+  },
 }
 const studio: DesignStudio = createDesigner(options)
 ```
@@ -33,7 +37,7 @@ const studio: DesignStudio = createDesigner(options)
     { name: 'strictInitialDocument', type: 'boolean', description: '严格校验初始文档；true 时初始文档含未注册元素类型直接抛 document.unsupported-elements 异常' },
     { name: 'elements', type: 'ElementDefinition[]', description: '自定义元素；补充或覆盖同类型内置元素，经注册表生效' },
     { name: 'parsers', type: 'DocumentParser[]', description: '自定义解析器；补充或覆盖同 ID 解析器' },
-    { name: 'rendering', type: '{ fonts?; worker?; workerTimeoutMs? }', description: '渲染配置；worker 默认 false，workerTimeoutMs 默认 60000（ms），fonts 配置自定义字体，见[字体与资源](./output#字体与资源)' },
+    { name: 'rendering', type: '{ fonts?; imageLoadTimeoutMs?; worker?; workerTimeoutMs? }', description: '渲染配置；imageLoadTimeoutMs 默认 15000（ms），控制单张图片加载与解码等待；worker 默认 false，workerTimeoutMs 默认 60000（ms），fonts 配置自定义字体，见[字体与资源](./output#字体与资源)' },
   ]"
 />
 

@@ -10,6 +10,7 @@ import { loadFrameHtml } from '@/core/render/frame'
 export function usePreviewRenderer(options: {
   capture: (error: unknown) => unknown
   frame: Ref<HTMLIFrameElement | null>
+  getImageLoadTimeoutMs?: () => number | undefined
   onReady?(frame: HTMLIFrameElement, warnings: string[]): void
   render: (
     input: Record<string, unknown>,
@@ -52,6 +53,7 @@ export function usePreviewRenderer(options: {
       await nextTick()
       if (current === version && options.frame.value) {
         await loadFrameHtml(options.frame.value, result.html, {
+          imageLoadTimeoutMs: options.getImageLoadTimeoutMs?.(),
           onProgress(progress) {
             if (current === version) {
               resourceProgress.value = progress

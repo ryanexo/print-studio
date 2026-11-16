@@ -1442,7 +1442,7 @@ export const tableElement = defineElement({
     'stripe',
   ],
   toPdf(ctx) {
-    renderTablePdf(ctx, asTableProps(ctx.props))
+    return renderTablePdf(ctx, asTableProps(ctx.props))
   },
   type: 'table',
   worker: {

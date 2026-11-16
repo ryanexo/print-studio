@@ -58,7 +58,6 @@ export function createEditorRuntime(
   const pinia = createPinia()
   const events = new TypedEventBus<DesignerEventMap>()
   const errors = options.errors ?? createErrorRuntime()
-  const output = createBrowserOutput()
   const extensions = new ExtensionPointRegistry()
   const preferences = new PreferenceStorageRegistry(
     options.persistPreferences
@@ -69,11 +68,15 @@ export function createEditorRuntime(
       : undefined,
   )
   let ctx: EditorContext | undefined
+  let output: ReturnType<typeof createBrowserOutput> | undefined
   let releaseResourceLocales: (() => void) | undefined
 
   try {
     releaseResourceLocales = registerPluginResourceLocales()
-    const registries = createRegistries({ ...preparePluginRegistries(options), builtinElements })
+    const registries = createRegistries({
+      ...preparePluginRegistries(options),
+      builtinElements,
+    })
     const useStore = defineEditorStore({
       ...options,
       ...registries,
@@ -87,6 +90,10 @@ export function createEditorRuntime(
     bindEditorErrors(store, errors)
     bindStageService(store)
     store.config.configure(options)
+    const browserOutput = createBrowserOutput(
+      () => store.config.data.rendering.imageLoadTimeoutMs,
+    )
+    output = browserOutput
     let disposed = false
     const context: EditorContext = {
       commands: new CommandRegistry(() => context, events),
@@ -97,7 +104,7 @@ export function createEditorRuntime(
         disposeEditorView(context)
         context.plugins.close()
         releaseResourceLocales?.()
-        output.dispose()
+        browserOutput.dispose()
         events.offAll()
         disposePinia(pinia)
         disposed = true
@@ -114,7 +121,7 @@ export function createEditorRuntime(
           primary: store.selection.primary,
         }
       },
-      output,
+      output: browserOutput,
       parsers: registries.parsers,
       plugins: new PluginManager(() => context, options.pluginPolicy),
       preferences,
@@ -141,7 +148,7 @@ export function createEditorRuntime(
       ctx.dispose?.()
     } else {
       releaseResourceLocales?.()
-      output.dispose()
+      output?.dispose()
       events.offAll()
       disposePinia(pinia)
     }

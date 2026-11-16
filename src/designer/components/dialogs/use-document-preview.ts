@@ -24,6 +24,9 @@ export function createDocumentPreviewSource(
     getSampleInput() {
       return buildSampleInput(store.document.data)
     },
+    get imageLoadTimeoutMs() {
+      return store.config.data.rendering.imageLoadTimeoutMs
+    },
     get name() {
       return store.document.data.name
     },

@@ -1,4 +1,5 @@
 import { DesignerException } from '@/core/errors'
+import { DEFAULT_IMAGE_LOAD_TIMEOUT_MS } from '@/core/runtime-config'
 import { trans } from '@/locales/runtime'
 
 import { copyLoadedFonts } from './fonts'
@@ -12,6 +13,7 @@ export function loadFrameHtml(
   frame: HTMLIFrameElement,
   html: string,
   options: {
+    imageLoadTimeoutMs?: number
     onProgress?: (progress: FrameResourceProgress) => void
     onWarning?: (message: string) => void
     signal?: AbortSignal
@@ -22,6 +24,10 @@ export function loadFrameHtml(
     const previousDocument = frame.contentDocument
     let settled = false
     let checking = false
+    const resources = new AbortController()
+    const pendingImages = new WeakMap<HTMLImageElement, number>()
+    const imageLoadTimeoutMs =
+      options.imageLoadTimeoutMs ?? DEFAULT_IMAGE_LOAD_TIMEOUT_MS
     const timeout = setTimeout(() => {
       finish(new DesignerException(trans('core.frame.loadTimeout')))
     }, options.timeoutMs ?? 60000)
@@ -32,6 +38,7 @@ export function loadFrameHtml(
         return
       }
       settled = true
+      resources.abort()
       clearTimeout(timeout)
       clearInterval(interval)
       frame.removeEventListener('load', onLoad)
@@ -49,10 +56,28 @@ export function loadFrameHtml(
 
     function reportProgress(): void {
       const document = frame.contentDocument
-      if (settled || !document || document === previousDocument) {
+      if (
+        settled ||
+        !document ||
+        document === previousDocument ||
+        document.readyState === 'loading'
+      ) {
         return
       }
       const images = Array.from(document.images)
+      for (const image of images) {
+        const start = pendingImages.get(image) ?? Date.now()
+        pendingImages.set(image, start)
+        if (!image.complete) {
+          if (Date.now() - start >= imageLoadTimeoutMs) {
+            showImageFailure(image)
+          }
+        }
+      }
+      const currentImages = Array.from(document.images)
+      if (currentImages.every((image) => image.complete)) {
+        void checkResources()
+      }
       options.onProgress?.({
         loaded: images.filter(
           (image) => image.complete && image.naturalWidth > 0,
@@ -63,28 +88,48 @@ export function loadFrameHtml(
 
     async function checkResources(): Promise<void> {
       const document = frame.contentDocument
-      if (!document || document === previousDocument || checking || settled) {
+      if (
+        !document ||
+        document === previousDocument ||
+        document.readyState === 'loading' ||
+        checking ||
+        settled
+      ) {
         return
       }
       checking = true
       try {
         copyLoadedFonts(document)
-        reportProgress()
         await Promise.all(
           Array.from(document.images).map(async (image) => {
-            if (!image.complete || image.naturalWidth === 0) {
+            const startedAt = pendingImages.get(image) ?? Date.now()
+            pendingImages.set(image, startedAt)
+            if (!image.complete) {
+              if (Date.now() - startedAt >= imageLoadTimeoutMs) {
+                showImageFailure(image)
+              }
+              return
+            }
+            if (image.naturalWidth === 0) {
               showImageFailure(image)
               return
             }
-            if (typeof image.decode === 'function') {
-              try {
-                await image.decode()
-              } catch {
-                showImageFailure(image)
-              }
+            const remainingMs = imageLoadTimeoutMs - (Date.now() - startedAt)
+            if (remainingMs <= 0) {
+              showImageFailure(image)
+              return
+            }
+            try {
+              await waitForImageDecode(image, remainingMs)
+            } catch {
+              showImageFailure(image)
             }
           }),
         )
+        if (Array.from(document.images).some((image) => !image.complete)) {
+          checking = false
+          return
+        }
         if (document.fonts) {
           document.body.getBoundingClientRect()
           await document.fonts.ready
@@ -101,7 +146,41 @@ export function loadFrameHtml(
         }
         finish()
       } catch (error) {
+        checking = false
         finish(error)
+      }
+    }
+
+    async function waitForImageDecode(
+      image: HTMLImageElement,
+      timeoutMs: number,
+    ): Promise<void> {
+      if (typeof image.decode !== 'function') {
+        return
+      }
+      let timer: ReturnType<typeof setTimeout> | undefined
+      let abortDecode: (() => void) | undefined
+      try {
+        resources.signal.throwIfAborted()
+        await Promise.race([
+          image.decode(),
+          new Promise<never>((_, reject) => {
+            abortDecode = () => reject(resources.signal.reason)
+            resources.signal.addEventListener('abort', abortDecode, {
+              once: true,
+            })
+            timer = setTimeout(() => {
+              reject(new DOMException('Image decode timed out', 'TimeoutError'))
+            }, timeoutMs)
+          }),
+        ])
+      } finally {
+        if (timer !== undefined) {
+          clearTimeout(timer)
+        }
+        if (abortDecode) {
+          resources.signal.removeEventListener('abort', abortDecode)
+        }
       }
     }
 
@@ -128,9 +207,10 @@ export function loadFrameHtml(
         overflowWrap: 'anywhere',
         textAlign: 'center',
       })
-      placeholder.textContent = trans('core.image.loadFailedHint')
+      placeholder.textContent = image.alt || trans('core.image.loadFailedHint')
       placeholder.title = message
       image.replaceWith(placeholder)
+      image.removeAttribute('src')
       options.onWarning?.(message)
     }
 

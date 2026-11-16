@@ -7,6 +7,7 @@ import {
   parseRichTextHtml,
   renderRichTextHtml,
   renderTextContentHtml,
+  RICH_TEXT_STYLE_ALLOWLIST,
   richTextToPlainText,
 } from '../render/rich-text'
 
@@ -40,6 +41,153 @@ const document: RichTextDocument = {
 }
 
 describe('rich text renderer', () => {
+  it('keeps the exact style allowlist and ignores unsafe or unknown declarations', () => {
+    expect(RICH_TEXT_STYLE_ALLOWLIST).toEqual([
+      'color',
+      'font-family',
+      'font-size',
+      'font-weight',
+      'font-style',
+      'text-align',
+      'text-decoration',
+      'text-decoration-color',
+      'text-decoration-line',
+      'text-decoration-style',
+      'text-indent',
+      'line-height',
+      'letter-spacing',
+      'word-spacing',
+      'white-space',
+      'word-break',
+      'overflow-wrap',
+      'vertical-align',
+      'margin',
+      'margin-top',
+      'margin-right',
+      'margin-bottom',
+      'margin-left',
+      'padding',
+      'padding-top',
+      'padding-right',
+      'padding-bottom',
+      'padding-left',
+      'border',
+      'border-top',
+      'border-right',
+      'border-bottom',
+      'border-left',
+      'border-width',
+      'border-style',
+      'border-color',
+      'border-radius',
+      'background-color',
+      'width',
+      'height',
+      'min-width',
+      'min-height',
+      'max-width',
+      'max-height',
+      'object-fit',
+      'object-position',
+    ])
+    const parsed = parseRichTextHtml(
+      '<p style="position:fixed;color:red;line-height:bad;background:url(x)">' +
+        '<u><span style="text-decoration:none">A</span>B</u></p>',
+    )
+    expect(parsed.children[0]).toMatchObject({
+      children: [
+        { marks: [], text: 'A' },
+        { marks: ['underline'], text: 'B' },
+      ],
+    })
+  })
+
+  it('rejects unsafe direct style fields before rendering', () => {
+    expect(
+      isRichTextDocument({
+        children: [
+          {
+            children: [
+              { fontFamily: 'Arial; color:red', text: 'x', type: 'text' },
+            ],
+            type: 'paragraph',
+          },
+        ],
+        type: 'doc',
+      }),
+    ).toBe(false)
+    expect(
+      isRichTextDocument({
+        children: [
+          {
+            children: [
+              { text: 'x', textDecorationStyle: 'url(x)', type: 'text' },
+            ],
+            type: 'paragraph',
+          },
+        ],
+        type: 'doc',
+      }),
+    ).toBe(false)
+  })
+  it('parses superscript, subscript and allowlisted styles', () => {
+    const parsed = parseRichTextHtml(
+      '<p style="text-indent:4mm;position:absolute"><span style="font-family:Arial;line-height:1.5;letter-spacing:2pt;vertical-align:super">x</span><sub>2</sub></p>',
+    )
+    const paragraph = parsed.children[0]
+    expect(paragraph).toMatchObject({ style: { textIndent: 4 } })
+    if (paragraph.type !== 'paragraph') {
+      return
+    }
+    expect(paragraph.children[0]).toMatchObject({
+      fontFamily: 'Arial',
+      letterSpacing: 2,
+      lineHeight: 1.5,
+      verticalAlign: 'super',
+    })
+    expect(paragraph.children[1]).toMatchObject({ verticalAlign: 'sub' })
+    expect(renderRichTextHtml(parsed)).not.toContain('position:absolute')
+  })
+  it('normalizes physical lengths, keeps font names and respects decoration order', () => {
+    const parsed = parseRichTextHtml(
+      '<p style="text-indent:1cm;font-family:&quot;Source Han Sans&quot;,sans-serif;font-size:16px;letter-spacing:1mm;word-spacing:normal">' +
+        '<span style="text-decoration-color:blue;text-decoration:underline dashed rgb(255, 0, 0)">A</span>' +
+        '<span style="text-decoration:underline dashed red;text-decoration-line:line-through;text-decoration-style:double">B</span></p>',
+    )
+    expect(isRichTextDocument(parsed)).toBe(true)
+    expect(parsed.children[0]).toMatchObject({
+      children: [
+        {
+          letterSpacing: expect.closeTo(72 / 25.4),
+          marks: ['underline'],
+          textDecorationColor: '#ff0000',
+          textDecorationStyle: 'dashed',
+          wordSpacing: 0,
+        },
+        {
+          marks: ['strike'],
+          textDecorationColor: '#ff0000',
+          textDecorationStyle: 'double',
+        },
+      ],
+      style: { fontFamily: 'Source Han Sans', fontSize: 12, textIndent: 10 },
+    })
+  })
+
+  it('ignores invalid property values and text-phase box styles', () => {
+    const parsed = parseRichTextHtml(
+      '<p style="font-family:expression(x);font-size:2em;font-weight:1200;white-space:invalid;line-height:0.01pt;letter-spacing:calc(1px);text-indent:3000pt;color:red;margin:20px;border:1px solid red;width:1px">A</p>',
+    )
+    expect(isRichTextDocument(parsed)).toBe(true)
+    expect(parsed.children[0]).toMatchObject({
+      children: [{ color: '#ff0000', text: 'A' }],
+    })
+    const html = renderRichTextHtml(parsed)
+    expect(html).not.toMatch(
+      /expression|invalid|calc\(|3000|border|width:1px|margin:20px/u,
+    )
+  })
+
   it('parses pasted HTML with nested blocks, entities, lists and inline styles', () => {
     const parsed = parseRichTextHtml(
       'Before<div><p style="text-align:center"><b>A &amp; B</b><br>' +
@@ -74,10 +222,10 @@ describe('rich text renderer', () => {
       '<p onclick="alert(1)" style="position:fixed;background:url(x)">' +
       '<a href="javascript:alert(1)">Safe</a><iframe src="x">Hidden</iframe></p>'
     const html = renderTextContentHtml({ format: 'rich', value: source })
-    expect(richTextToPlainText(source)).toBe('Safe')
+    expect(richTextToPlainText(source)).toBe('\nSafe')
     expect(html).toContain('Safe')
     expect(html).not.toMatch(
-      /script|onclick|onerror|iframe|src=|url\(|position:fixed/u,
+      /script|onclick|onerror|iframe|url\(|position:fixed/u,
     )
   })
 

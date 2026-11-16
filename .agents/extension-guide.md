@@ -63,6 +63,7 @@
 - 预览组件只定义图形及几何命中区；锁定、草稿及工具模式下的交互权限由 `element-renderer.vue` 统一控制，覆盖子级显式声明的 `pointer-events`，各预览不得重复实现权限判断。
 - 元素专属结构化绑定通过 `ElementDefinition.resolveBindings` 声明，返回求值后的 `props` 与可选 `skipKeys`，避免通用表达式解析重复处理已生成的数据。
 - 元素差异通过定义及能力钩子表达，禁止添加 `if (type === 'xxx')` 分支。
+- 元素属性统一通过 `core/element-props.ts` 合并 `createProps()` 默认值并执行 `normalizeProps`；创建、导入与输出共用。缺失及 `undefined` 使用默认值，嵌套配置由元素的幂等 `normalizeProps` 补全；输出必须在资源收集、尺寸测量与 worker 分发之前归一化，不在组件或字体处理器中另设默认值。
 - 新解析器实现 `DocumentParser` 接口，并通过 `parserRegistry.register(...)` 注册。国际化统一复用 `src/locales/runtime.ts` 的全局 vue-i18n 实例；该依赖不要求挂载 Vue 应用。
 - 解析器只依赖核心契约与渲染能力，不依赖设计器或 Vue 组件。
 - 注册机制、能力说明和使用示例见官方文档「插件与扩展」章节（`/reference/plugins`）。

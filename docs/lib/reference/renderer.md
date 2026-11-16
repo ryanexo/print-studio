@@ -20,7 +20,7 @@ import type {
     { name: 'errors', type: 'ErrorRuntime', description: '错误运行时；默认创建独立实例；业务提示经规则接入' },
     { name: 'elements', type: 'ElementDefinition[]', description: '元素集合；省略时使用全部内置元素，传入后只注册该集合' },
     { name: 'parsers', type: 'DocumentParser[]', description: '自定义解析器；补充或覆盖同 ID 解析器' },
-    { name: 'rendering', type: '{ fonts?; worker?; workerTimeoutMs? }', description: '渲染配置；worker 默认 false，workerTimeoutMs 默认 60000（ms）；fonts 同 DesignStudio' },
+    { name: 'rendering', type: '{ fonts?; imageLoadTimeoutMs?; worker?; workerTimeoutMs? }', description: '渲染配置；imageLoadTimeoutMs 默认 15000（ms），控制单张图片加载与解码等待；worker 默认 false，workerTimeoutMs 默认 60000（ms）；fonts 同 DesignStudio' },
   ]"
 />
 
@@ -41,6 +41,8 @@ import type {
 
 `template` 必填（`PrintDocument`），`input` 必填（`Record<string, unknown>`；无数据时显式传 `{}`，不会自动用示例数据替代）。
 
+所有输出入口在准备资源前，按当前元素注册表补全缺失或为 `undefined` 的属性并执行元素的 `normalizeProps`；页面模板中的元素遵循同一规则，传入模板不被修改。外部 JSON 的页面结构校验与未注册类型处理仍使用 `deserializeDocument`。
+
 ## 完整示例
 
 ```ts
@@ -54,7 +56,11 @@ const renderer = createPrinter({
       console.error('输出失败', event.context.source, event.error)
     },
   }),
-  rendering: { worker: false, workerTimeoutMs: 60000 },
+  rendering: {
+    imageLoadTimeoutMs: 15000,
+    worker: false,
+    workerTimeoutMs: 60000,
+  },
 })
 
 try {

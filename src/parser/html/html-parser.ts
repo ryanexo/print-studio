@@ -21,6 +21,7 @@ import type { DocumentParser } from '../types'
 
 export interface HtmlParseOptions {
   fontCss?: string
+  imageLoadTimeoutMs?: number
   onProgress?: (progress: RenderProgress) => void
   onWarning?: (message: string) => void
   signal?: AbortSignal

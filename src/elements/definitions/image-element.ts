@@ -84,7 +84,11 @@ export const imageElement = defineElement({
   async toPdf(ctx) {
     const src = typeof ctx.props.src === 'string' ? ctx.props.src : ''
     const fit = typeof ctx.props.fit === 'string' ? ctx.props.fit : 'contain'
-    const dataUrl = await imageToDataUrl(src, ctx.signal)
+    const dataUrl = await imageToDataUrl(
+      src,
+      ctx.signal,
+      ctx.imageLoadTimeoutMs,
+    )
     if (!dataUrl) {
       ctx.draw.rect(ctx.node.x, ctx.node.y, ctx.node.width, ctx.node.height, {
         fill: '#f3f3f3',
@@ -105,7 +109,7 @@ export const imageElement = defineElement({
       )
       return
     }
-    const image = await decode(dataUrl, ctx.signal)
+    const image = await decode(dataUrl, ctx.signal, ctx.imageLoadTimeoutMs)
     if (!image) {
       ctx.draw.image(
         dataUrl,
@@ -157,9 +161,10 @@ export const imageElement = defineElement({
 async function decode(
   dataUrl: string,
   signal?: AbortSignal,
+  imageLoadTimeoutMs?: number,
 ): Promise<null | { height: number; width: number }> {
   try {
-    const image = await loadImageElement(dataUrl, signal)
+    const image = await loadImageElement(dataUrl, signal, imageLoadTimeoutMs)
     return { height: image.naturalHeight, width: image.naturalWidth }
   } catch {
     signal?.throwIfAborted()

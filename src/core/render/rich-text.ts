@@ -1,21 +1,59 @@
 import { trans } from '@/locales/runtime'
 
+import type { RichTextImage } from './rich-text-image'
+
 import { DesignerException } from '../errors'
 import { escapeHtml, styleToString } from './html'
 import { parseRichTextHtml } from './rich-text-html'
+import { isRichTextImage, renderRichTextImage } from './rich-text-image'
 
-export { parseRichTextHtml } from './rich-text-html'
+export { parseRichTextHtml, RICH_TEXT_STYLE_ALLOWLIST } from './rich-text-html'
+export type {
+  RichTextImage,
+  RichTextImageFit,
+  RichTextImageWidth,
+} from './rich-text-image'
 
 export type RichTextMark = 'bold' | 'italic' | 'strike' | 'underline'
 export type RichTextAlignment = 'center' | 'justify' | 'left' | 'right'
+export type RichTextVerticalAlign = 'baseline' | 'sub' | 'super'
 
-export interface RichTextText {
+export interface RichTextBlockStyle extends RichTextTextStyle {
+  /** 首行缩进，单位 mm。 */
+  textIndent?: number
+}
+
+export type RichTextWhiteSpace =
+  'break-spaces' | 'normal' | 'nowrap' | 'pre' | 'pre-line' | 'pre-wrap'
+export type RichTextWordBreak = 'break-all' | 'keep-all' | 'normal'
+export type RichTextOverflowWrap = 'anywhere' | 'break-word' | 'normal'
+export type RichTextDecorationStyle =
+  'dashed' | 'dotted' | 'double' | 'solid' | 'wavy'
+
+export interface RichTextTextStyle {
   background?: string
   /** 白名单颜色：#RGB、#RRGGBB 或 transparent。 */
   color?: string
+  fontFamily?: string
   /** 字号单位 pt。 */
   fontSize?: number
+  fontStyle?: 'italic' | 'normal'
+  fontWeight?: string
+  letterSpacing?: number
+  lineHeight?: 'normal' | number
+  /** 固定行高，单位 pt；优先于倍数。 */
+  lineHeightPt?: number
   marks?: RichTextMark[]
+  overflowWrap?: RichTextOverflowWrap
+  textDecorationColor?: string
+  textDecorationStyle?: RichTextDecorationStyle
+  verticalAlign?: RichTextVerticalAlign
+  whiteSpace?: RichTextWhiteSpace
+  wordBreak?: RichTextWordBreak
+  wordSpacing?: number
+}
+
+export interface RichTextText extends RichTextTextStyle {
   text: string
   type: 'text'
 }
@@ -25,17 +63,18 @@ export interface RichTextBreak {
 }
 
 export interface RichTextInlineLink {
-  children: (RichTextBreak | RichTextText)[]
+  children: (RichTextBreak | RichTextImage | RichTextText)[]
   href: string
   type: 'link'
 }
 
 export type RichTextInlineNode =
-  RichTextBreak | RichTextInlineLink | RichTextText
+  RichTextBreak | RichTextImage | RichTextInlineLink | RichTextText
 
 export interface RichTextParagraph {
   align?: RichTextAlignment
   children: RichTextInlineNode[]
+  style?: RichTextBlockStyle
   type: 'paragraph'
 }
 
@@ -43,6 +82,7 @@ export interface RichTextHeading {
   align?: RichTextAlignment
   children: RichTextInlineNode[]
   level: 1 | 2 | 3 | 4 | 5 | 6
+  style?: RichTextBlockStyle
   type: 'heading'
 }
 
@@ -114,6 +154,7 @@ export function isRichTextDocument(value: unknown): value is RichTextDocument {
             (Number.isInteger(node.level) &&
               Number(node.level) >= 1 &&
               Number(node.level) <= 6)) &&
+          validateBlockStyle(node.style) &&
           validateChildren(node.children, 'inline', depth)
       } else if (node.type === 'bullet-list' || node.type === 'ordered-list') {
         isValidNode =
@@ -129,6 +170,8 @@ export function isRichTextDocument(value: unknown): value is RichTextDocument {
       isValidNode = isValidTextNode(node)
     } else if (node.type === 'break') {
       isValidNode = true
+    } else if (node.type === 'image') {
+      isValidNode = isRichTextImage(node)
     } else if (kind === 'inline' && node.type === 'link') {
       isValidNode =
         typeof node.href === 'string' &&
@@ -147,6 +190,18 @@ export function isRichTextDocument(value: unknown): value is RichTextDocument {
     return (
       Array.isArray(children) &&
       children.every((child) => validate(child, kind, depth + 1))
+    )
+  }
+
+  function validateBlockStyle(value: unknown): boolean {
+    if (value === undefined) {
+      return true
+    }
+    if (!isRecord(value)) {
+      return false
+    }
+    return (
+      isValidTextStyle(value) && isOptionalNumber(value.textIndent, -1000, 1000)
     )
   }
 
@@ -203,6 +258,11 @@ function renderBlock(block: RichTextBlock): string {
     margin: '0',
     padding: '0',
     textAlign: alignment,
+    ...textStyleToCss(block.style ?? {}),
+    textIndent:
+      block.style?.textIndent === undefined
+        ? undefined
+        : String(block.style.textIndent) + 'mm',
   })
   const content = block.children.map((node) => renderInline(node)).join('')
   return `<${tag} style="${style}">${content || '<br />'}</${tag}>`
@@ -211,6 +271,9 @@ function renderBlock(block: RichTextBlock): string {
 function renderInline(node: RichTextInlineNode): string {
   if (node.type === 'break') {
     return '<br />'
+  }
+  if (node.type === 'image') {
+    return renderRichTextImage(node)
   }
   if (node.type === 'link') {
     const content = node.children.map(renderInline).join('')
@@ -232,15 +295,53 @@ function renderInline(node: RichTextInlineNode): string {
       content = `<s>${content}</s>`
     }
   }
-  const style = styleToString({
-    backgroundColor: node.background,
-    color: node.color,
-    fontSize: node.fontSize === undefined ? undefined : `${node.fontSize}pt`,
-  })
+  const css = textStyleToCss(node)
+  if (node.verticalAlign === 'super' || node.verticalAlign === 'sub') {
+    const tag = node.verticalAlign === 'super' ? 'sup' : 'sub'
+    content = `<${tag}>${content}</${tag}>`
+    delete css.verticalAlign
+  }
+  const style = styleToString(css)
   if (style) {
     return `<span style="${style}">${content}</span>`
   }
   return content
+}
+
+function textStyleToCss(
+  node: RichTextTextStyle,
+): Record<string, number | string | undefined> {
+  return {
+    backgroundColor: node.background,
+    color: node.color,
+    fontFamily: node.fontFamily,
+    fontSize: node.fontSize === undefined ? undefined : `${node.fontSize}pt`,
+    fontStyle: node.fontStyle,
+    fontWeight: node.fontWeight,
+    letterSpacing:
+      node.letterSpacing === undefined ? undefined : `${node.letterSpacing}pt`,
+    lineHeight:
+      node.lineHeightPt === undefined
+        ? node.lineHeight
+        : `${node.lineHeightPt}pt`,
+    overflowWrap: node.overflowWrap,
+    textDecorationColor: node.textDecorationColor,
+    textDecorationLine:
+      node.marks === undefined
+        ? undefined
+        : [
+            node.marks.includes('underline') ? 'underline' : '',
+            node.marks.includes('strike') ? 'line-through' : '',
+          ]
+            .filter(Boolean)
+            .join(' ') || 'none',
+    textDecorationStyle: node.textDecorationStyle,
+    verticalAlign: node.verticalAlign,
+    whiteSpace: node.whiteSpace,
+    wordBreak: node.wordBreak,
+    wordSpacing:
+      node.wordSpacing === undefined ? undefined : `${node.wordSpacing}pt`,
+  }
 }
 
 function flattenBlock(block: RichTextBlock): string {
@@ -261,12 +362,20 @@ function flattenInline(node: RichTextInlineNode): string {
   if (node.type === 'link') {
     return node.children.map(flattenInline).join('')
   }
+  if (node.type === 'image') {
+    return node.alt ?? ''
+  }
   return node.text
 }
 
 export function sanitizeRichTextHref(value: string): string | undefined {
   const href = value.trim()
-  if (/[\u0000-\u001f\u007f]/u.test(href)) {
+  if (
+    Array.from(href).some((character) => {
+      const code = character.charCodeAt(0)
+      return code < 32 || code === 127
+    })
+  ) {
     return undefined
   }
   if (/^(https?:\/\/|mailto:|tel:|#)/i.test(href)) {
@@ -276,8 +385,11 @@ export function sanitizeRichTextHref(value: string): string | undefined {
 }
 
 function isValidTextNode(node: Record<string, unknown>): boolean {
+  return typeof node.text === 'string' && isValidTextStyle(node)
+}
+
+function isValidTextStyle(node: Record<string, unknown>): boolean {
   return (
-    typeof node.text === 'string' &&
     (node.marks === undefined ||
       (Array.isArray(node.marks) &&
         node.marks.every(
@@ -285,11 +397,65 @@ function isValidTextNode(node: Record<string, unknown>): boolean {
         ))) &&
     isValidColor(node.color) &&
     isValidColor(node.background) &&
+    (node.fontFamily === undefined ||
+      (typeof node.fontFamily === 'string' &&
+        node.fontFamily.length > 0 &&
+        node.fontFamily.length <= 200 &&
+        /^[\p{L}\p{N}\s_-]+$/u.test(node.fontFamily))) &&
     (node.fontSize === undefined ||
       (typeof node.fontSize === 'number' &&
         Number.isFinite(node.fontSize) &&
         node.fontSize >= 4 &&
-        node.fontSize <= 300))
+        node.fontSize <= 300)) &&
+    (node.fontStyle === undefined ||
+      node.fontStyle === 'normal' ||
+      node.fontStyle === 'italic') &&
+    (node.fontWeight === undefined ||
+      (typeof node.fontWeight === 'string' &&
+        /^(normal|bold|[1-9]00)$/u.test(node.fontWeight))) &&
+    isOptionalNumber(node.letterSpacing, -100, 100) &&
+    (node.lineHeight === 'normal' ||
+      isOptionalNumber(node.lineHeight, 0.1, 20)) &&
+    isOptionalNumber(node.lineHeightPt, 0.1, 1000) &&
+    isOptionalNumber(node.wordSpacing, -100, 100) &&
+    (node.verticalAlign === undefined ||
+      node.verticalAlign === 'baseline' ||
+      node.verticalAlign === 'super' ||
+      node.verticalAlign === 'sub') &&
+    isOptionalEnum(node.whiteSpace, [
+      'normal',
+      'nowrap',
+      'pre',
+      'pre-line',
+      'pre-wrap',
+      'break-spaces',
+    ]) &&
+    isOptionalEnum(node.wordBreak, ['normal', 'break-all', 'keep-all']) &&
+    isOptionalEnum(node.overflowWrap, ['normal', 'break-word', 'anywhere']) &&
+    isValidColor(node.textDecorationColor) &&
+    isOptionalEnum(node.textDecorationStyle, [
+      'solid',
+      'double',
+      'dotted',
+      'dashed',
+      'wavy',
+    ])
+  )
+}
+
+function isOptionalNumber(value: unknown, min: number, max: number): boolean {
+  return (
+    value === undefined ||
+    (typeof value === 'number' &&
+      Number.isFinite(value) &&
+      value >= min &&
+      value <= max)
+  )
+}
+
+function isOptionalEnum(value: unknown, values: string[]): boolean {
+  return (
+    value === undefined || (typeof value === 'string' && values.includes(value))
   )
 }
 

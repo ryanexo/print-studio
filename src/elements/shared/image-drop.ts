@@ -8,7 +8,7 @@ export const imageFileDrop: FileDropCapability = {
   accepts(file) {
     return file.type.startsWith('image/')
   },
-  async create({ file, page, point }) {
+  async create({ file, imageLoadTimeoutMs, page, point }) {
     const dataUrl = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader()
       reader.onload = function () {
@@ -23,7 +23,7 @@ export const imageFileDrop: FileDropCapability = {
       }
       reader.readAsDataURL(file)
     })
-    const image = await loadImageElement(dataUrl)
+    const image = await loadImageElement(dataUrl, undefined, imageLoadTimeoutMs)
     const aspect =
       image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 1
     const width = Math.min(page.width / 2, (page.height - 4) * aspect)

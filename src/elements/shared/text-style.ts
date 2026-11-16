@@ -13,7 +13,10 @@ import type {
 } from '@/core/render/rich-text-layout'
 
 import { isNoColor } from '@/core/render/color'
-import { layoutTextContent } from '@/core/render/rich-text-layout'
+import {
+  layoutTextContent,
+  scaleRichTextImageLine,
+} from '@/core/render/rich-text-layout'
 import { ptToPx } from '@/core/units'
 
 export interface TextProps {
@@ -25,7 +28,11 @@ export interface TextProps {
   fontSize: number
   fontStyle: string
   fontWeight: string
-  fragment?: { end: number; start: number }
+  fragment?: {
+    end: number
+    imageScales?: Record<string, number>
+    start: number
+  }
   letterSpacing: number
   lineHeight: number
   padding: number
@@ -57,6 +64,27 @@ export function layoutText(props: TextProps, width: number): RichTextLayout {
     props.content,
     textLayoutOptions(props, width),
   )
+  for (const [index, line] of layout.lines.entries()) {
+    const scale = props.fragment?.imageScales?.[index]
+    if (
+      scale !== undefined &&
+      scale > 0 &&
+      scale <= 1 &&
+      line.runs.length === 1 &&
+      line.runs[0].image
+    ) {
+      layout.lines[index] = scaleRichTextImageLine(line, scale)
+    }
+  }
+  let cursor = 0
+  for (const line of layout.lines) {
+    const delta = cursor - line.y
+    line.runs.forEach((run) => {
+      run.y += delta
+    })
+    line.y = cursor
+    cursor += line.height
+  }
   const selected = props.fragment
     ? layout.lines.slice(props.fragment.start, props.fragment.end)
     : layout.lines

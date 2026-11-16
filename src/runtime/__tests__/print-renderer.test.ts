@@ -106,4 +106,18 @@ describe('print renderer runtime', () => {
     studio.dispose()
     await expect(studio.toHTML(fixture(), {})).rejects.toThrow('disposed')
   })
+
+  it('passes the configured image timeout to parser options', async () => {
+    const parse = vi.fn(async (_document, options) => {
+      expect(options.imageLoadTimeoutMs).toBe(100)
+      return '<p>ok</p>'
+    })
+    const studio = createPrinter({
+      parsers: [{ id: 'html', label: 'Configured', parse }],
+      rendering: { imageLoadTimeoutMs: 100 },
+    })
+    instances.push(studio)
+    await studio.toHTML(fixture(), {})
+    expect(parse).toHaveBeenCalledOnce()
+  })
 })

@@ -41,6 +41,47 @@ function textOf(props: Record<string, unknown>, width: number): string {
 }
 
 describe('text rich content integration', () => {
+  it('serializes oversized image pagination scales and retains content on continuation pages', () => {
+    const node = createElement('text', {
+      props: {
+        content: {
+          format: 'rich',
+          value:
+            '<p>Before</p><img src="/large.png" style="width:40mm;height:200mm"><p>After</p>',
+        },
+        padding: 1,
+        paginate: true,
+      },
+      width: 50,
+    })
+    const page = {
+      height: 60,
+      margins: { bottom: 5, left: 5, right: 5, top: 5 },
+      width: 100,
+    }
+    const chunks = textElement.paginate?.({
+      node,
+      page,
+      props: node.props,
+      warnings: new WarningCollector(),
+    })
+    expect(chunks?.length).toBeGreaterThan(1)
+    const restored = JSON.parse(JSON.stringify(chunks)) as NonNullable<
+      typeof chunks
+    >
+    const images = (restored ?? []).flatMap((chunk) => {
+      const layout = layoutText(chunk.props as unknown as TextProps, node.width)
+      expect(layout.height + 2).toBeCloseTo(chunk.height)
+      return layout.lines.flatMap((line) =>
+        line.runs.filter((run) => run.image),
+      )
+    })
+    expect(images).toHaveLength(1)
+    expect(images[0].height).toBeCloseTo(48)
+    expect(images[0].width).toBeCloseTo(9.6)
+    expect(images[0].y).toBeCloseTo(0)
+    expect(node.props.fragment).toBeUndefined()
+  })
   it('resolves numeric bindings as text and collects marked fonts without mutating the template', () => {
     const node = createElement('text', { props: { content: rich() } })
     const original = JSON.stringify(node)

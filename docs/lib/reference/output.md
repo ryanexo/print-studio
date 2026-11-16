@@ -16,6 +16,8 @@ DesignStudio 的输出入口共用同一条渲染流程：解析绑定 → 展�
 
 `input` 为 `Record<string, unknown>`，省略时取数据源示例数据。`export.html / export.pdf` 与 `toHTML / toPDF` 都只生成并返回结果，**不触发下载**；下载由宿主处理，见下文示例。
 
+渲染配置中的 `rendering.imageLoadTimeoutMs`（默认 `15000`）控制单张图片从开始加载到完成解码的最长等待时间。超时后保留图片框并显示失败占位，同时继续输出；该配置由 `createDesigner()`、`createPrinter()` 及设计器预览、打印共用。
+
 ## preview()
 
 ```ts
