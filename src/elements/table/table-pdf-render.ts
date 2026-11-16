@@ -9,6 +9,7 @@ import type { TableBorderStyle, TableProps } from './table-style'
 
 import { resolveTableCellStyle } from './table-cell-style'
 import { buildTableLayout } from './table-layout'
+import { layoutTableCellText } from './table-rich-text'
 import {
   isVisibleColor,
   lineDashPatternMm,
@@ -148,6 +149,24 @@ export function renderTablePdf(
     renderUnit(
       () => {
         const style = resolveTableCellStyle(props, cell)
+        if (props.richText) {
+          const rect = cellRect(cell)
+          const layout = layoutTableCellText(props, cell, rect.width)
+          const height = Math.max(0, rect.height - style.paddingMm * 2)
+          let offset = 0
+          if (style.vAlign === 'middle') {
+            offset = Math.max(0, (height - layout.height) / 2)
+          } else if (style.vAlign === 'bottom') {
+            offset = Math.max(0, height - layout.height)
+          }
+          draw.richText(layout, {
+            height: Math.max(0, height - offset),
+            width: layout.width,
+            x: rect.x + style.paddingMm,
+            y: rect.y + style.paddingMm + offset,
+          })
+          return
+        }
         draw.text({
           ...cellRect(cell),
           align: style.align,

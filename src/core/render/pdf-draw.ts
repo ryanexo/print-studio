@@ -14,6 +14,8 @@
 
 import type { GState, jsPDF } from 'jspdf'
 
+import type { RichTextLayout } from './rich-text-layout'
+
 import { ptToMm, ptToPx, PX_PER_MM } from '../units'
 import { isNoColor, parseCssColor } from './color'
 import {
@@ -182,6 +184,67 @@ export class PdfDraw {
   resetElementOpacity(): void {
     this.elementOpacity = 1
     this.pdf.setGState(new this.gStateCtor({ opacity: 1 }))
+  }
+
+  /** 按共享行布局绘制富文本，保留所有标记；裁剪严格限定在内容盒内。 */
+  richText(
+    layout: RichTextLayout,
+    box: { height: number; width: number; x: number; y: number },
+  ): void {
+    if (box.width <= 0 || box.height <= 0 || layout.lines.length === 0) {
+      return
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.ceil(box.width * RASTER_PX_PER_MM))
+    canvas.height = Math.max(1, Math.ceil(box.height * RASTER_PX_PER_MM))
+    const context = canvas.getContext('2d')
+    if (!context) {
+      throw new Error('Canvas 2D rendering is unavailable')
+    }
+    context.scale(RASTER_PX_PER_MM, RASTER_PX_PER_MM)
+    context.textBaseline = 'alphabetic'
+    const links: {
+      height: number
+      href: string
+      width: number
+      x: number
+      y: number
+    }[] = []
+    for (const line of layout.lines) {
+      if (line.y >= box.height) {
+        break
+      }
+      for (const run of line.runs) {
+        const size = ptToMm(run.style.fontSize)
+        if (!isNoColor(run.style.background)) {
+          context.fillStyle = run.style.background
+          context.fillRect(run.x, run.y, run.width, size)
+        }
+        context.font = buildFontCss(run.style, size)
+        context.fillStyle = run.style.color
+        context.fillText(run.text, run.x, run.y + size * 0.8)
+        const thickness = Math.max(0.05, size / 16)
+        if (run.style.underline) {
+          context.fillRect(run.x, run.y + size * 0.92, run.width, thickness)
+        }
+        if (run.style.strike) {
+          context.fillRect(run.x, run.y + size * 0.5, run.width, thickness)
+        }
+        if (run.href && /^https?:\/\//i.test(run.href)) {
+          const width = Math.min(run.width, box.width - run.x)
+          const height = Math.min(size, box.height - run.y)
+          if (width > 0 && height > 0) {
+            links.push({ height, href: run.href, width, x: run.x, y: run.y })
+          }
+        }
+      }
+    }
+    this.image(canvas, 'PNG', box.x, box.y, box.width, box.height)
+    for (const link of links) {
+      this.pdf.link(box.x + link.x, box.y + link.y, link.width, link.height, {
+        url: link.href,
+      })
+    }
   }
 
   setDash(patternMm: number[]): void {

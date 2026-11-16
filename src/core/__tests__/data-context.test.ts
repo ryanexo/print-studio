@@ -8,6 +8,7 @@ import {
   createChildContext,
   createDataContext,
   isPlainObject,
+  mapBindingProps,
   resolveElementNode,
   resolvePath,
   WarningCollector,
@@ -22,6 +23,26 @@ afterEach(() => {
 })
 
 describe('element binding capabilities', () => {
+  it('preserves skipped text content values and resolves sibling properties', () => {
+    const source = {
+      caption: '{{ title }}',
+      format: 'plain',
+      value: '{{ literal }}',
+    }
+    const resolve = (text: string) => text.replace('{{ title }}', 'Resolved')
+    expect(mapBindingProps(source, resolve, new Set(['value']))).toEqual({
+      caption: 'Resolved',
+      format: 'plain',
+      value: '{{ literal }}',
+    })
+    expect(source.caption).toBe('{{ title }}')
+    expect(
+      mapBindingProps({ format: 'plain', value: '{{ amount }}' }, (text) =>
+        text === '{{ amount }}' ? 0 : text,
+      ),
+    ).toEqual({ format: 'plain', value: '0' })
+  })
+
   it('resolves custom bindings without element type branches', () => {
     elementRegistry.register(
       defineElement({
@@ -123,7 +144,10 @@ describe('element binding capabilities', () => {
     const node = createElement('table', {
       bindings: { rows: 'items' },
       props: {
-        columns: [{ bind: 'name', title: '商品' }, { bind: 'quantity', title: '数量' }],
+        columns: [
+          { bind: 'name', title: '商品' },
+          { bind: 'quantity', title: '数量' },
+        ],
         rows: [],
       },
     })
@@ -143,7 +167,10 @@ describe('element binding capabilities', () => {
             background: '#ffffff',
             elements: [
               createElement('text', {
-                props: { fontSize: 12, text: '{{ title }}' },
+                props: {
+                  content: { format: 'plain', value: '{{ title }}' },
+                  fontSize: 12,
+                },
               }),
             ],
             guides: [],

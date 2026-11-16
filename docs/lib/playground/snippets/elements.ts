@@ -37,7 +37,11 @@ export function addTextDemo(page: PageHandle): ShowcaseElement {
     width: 190,
     height: 20,
     props: {
-      text: '客户：{{ order.customer }}\n金额：{{ order.amount | currency:¥:2 }}',
+      content: {
+        format: 'plain',
+        value:
+          '客户：{{ order.customer }}\n金额：{{ order.amount | currency:¥:2 }}',
+      },
       fontFamily: 'Microsoft YaHei',
       fontSize: 12,
       fontWeight: '700',

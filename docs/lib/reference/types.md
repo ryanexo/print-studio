@@ -64,6 +64,58 @@ interface ElementNode {
 
 `props` 可用字段由元素类型决定，见[内置元素](./element-text)。更新元素走句柄或 `elements.update / updateProps`，直接修改快照不生效。
 
+## 文本内容内核
+
+以下类型与函数从 `@printstack/print-studio/core` 导入。提供内容契约、安全 HTML 渲染与共享行布局；文本元素与表格复用同一解析和布局能力，输入控件只接收内容字符串。
+
+```ts
+interface TextContent {
+  format: 'plain' | 'rich'
+  value: string
+}
+
+const content: TextContent = {
+  format: 'rich',
+  value: '<p><strong>内容</strong></p>',
+}
+const html = renderTextContentHtml(content)
+```
+
+`parseRichTextHtml(html)` 将 HTML 字符串转换为渲染使用的 `RichTextDocument`；持久化内容仍为原始字符串。解析不依赖 DOM，可在浏览器、Worker 和服务端使用。支持 `p/div/section/article/blockquote/pre/header/footer` 块容器、`h1`–`h6`、`ul/ol/li`、`br`、`a`、`b/strong`、`i/em`、`u`、`s/strike/del`，以及行内 `text-align`、`font-weight`、`font-style`、`text-decoration`、`color`、`background-color`、`font-size`（pt/px）。脚本、样式表、图片与嵌入资源不参与渲染，其他未知标签保留其文字。
+
+`RichTextDocument.children` 支持段落、1–6 级标题、有序与无序列表。列表包含 `list-item`，每项包含块节点，可嵌套列表；有序列表可设置正整数 `start`。段落和标题可设置 `align`。行内节点支持文本、换行和链接，链接不能嵌套。
+
+文本标记包括 `bold`、`italic`、`underline`、`strike`；内部颜色与背景使用 `#RGB`、`#RRGGBB`、`transparent`；HTML 输入还接受 RGB/RGBA、带 alpha 的十六进制及常用命名颜色（black、white、red、green、blue、gray/grey、orange、purple、yellow），alpha 颜色按白底合成。字号 `fontSize` 为 4–300 pt。链接只输出 HTTP、HTTPS、mailto、tel 或页内锚点，其他链接保留文字。
+
+`isRichTextDocument(value)` 完整校验结构；超过 32 层或 100000 个节点的内容不接受。`renderRichTextHtml(document)` 转义文本和属性，只输出支持的标签，结构无效时抛出 `DesignerException`。`richTextToPlainText(document)` 提取检索和资源收集所需的文本，不替代 PDF 富文本渲染。
+
+### 共享行布局与分页片段
+
+```ts
+const options = {
+  color: '#111111',
+  fontFamily: 'Arial',
+  fontSize: 12, // pt
+  lineHeight: 1.4, // 至少 1
+  width: 80, // mm，内容区域宽度
+}
+const fonts = collectTextContentFonts(content, options)
+// 宿主准备好 fonts 后再测量，避免字体替换改变分页。
+const layout = layoutTextContent(content, options)
+const fragments = paginateRichTextLayout(layout, (index) =>
+  index === 0 ? 30 : 100,
+)
+const fragmentHtml = renderRichTextLayoutHtml(fragments[0])
+```
+
+`RichTextLayout` 包含毫米坐标的 `width`、`height`、`lines`；每行保存高度与带样式的 `runs`。换行按词边界处理，长词按 grapheme 分割，显式换行和空行保留。不同字号共享行内基线；段落支持对齐，非末行可按空白两端对齐。列表编号与缩进在布局阶段生成。
+
+`options.letterSpacing` 单位 pt；`options.measure(text, style)` 可注入返回毫米宽度的测量函数，缺省使用 Canvas。当前按 grapheme 独立定位，不能保证阿拉伯文连写、双向文本及跨字符连字的排版正确。单个字符或列表缩进超过可用宽度时抛出领域异常。
+
+`paginateRichTextLayout` 按已排好的行切片，不重新按续页宽度换行；调用方应保持各片内容宽度一致。首片高度不足时返回空首片以表达移至下一页；续页仍放不下一行时抛出领域异常。此函数只生成布局片段，尚不生成 `PrintDocument` 页面。
+
+`renderRichTextLayoutHtml(layout, pxPerMm?)` 使用绝对坐标输出，缩放密度缺省为 `96 / 25.4`。`PdfDraw.richText(layout, { x, y, width, height })` 为元素输出提供 300 DPI Canvas 绘制，保留颜色、字号、标记与背景，按内容盒裁剪；HTTP/HTTPS 链接带 PDF 注释。该路径为图片，文字不可选中；其他链接暂不生成 PDF 注释。HTML 与 PDF 共用布局坐标，字形仍由各自宿主绘制。
+
 ## DataSource
 
 ```ts

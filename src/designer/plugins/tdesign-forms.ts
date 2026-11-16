@@ -27,6 +27,7 @@ import FieldDataPreview from '@/designer/components/fields/field-data-preview.vu
 import FieldImage from '@/designer/components/fields/field-image.vue'
 import FieldTableBorders from '@/designer/components/fields/field-table-borders.vue'
 import FieldTableContinuationLayout from '@/designer/components/fields/field-table-continuation-layout.vue'
+import FieldTextContent from '@/designer/components/fields/field-text-content.vue'
 import CollectionPickerField from '@/designer/components/forms/collection-picker-field.vue'
 import { registerInspectorControl } from '@/designer/components/forms/inspector-schema'
 import TableInspectorControl from '@/designer/components/forms/table-inspector-control.vue'
@@ -42,6 +43,7 @@ declare module '@/components/s-form/types' {
     tableContinuationLayoutField: typeof FieldTableContinuationLayout
     tableDataPreview: typeof FieldDataPreview
     tableField: typeof TableInspectorControl
+    textContentField: typeof FieldTextContent
     variableTextField: typeof VariableTextField
   }
   interface SFormComponentRegistry extends DeclareSFormComponent<
@@ -84,6 +86,7 @@ export const tdesignFormsPlugin: DesignerPlugin = {
       ['tableContinuationLayoutField', FieldTableContinuationLayout],
       ['booleanField', FieldBoolean],
       ['imageField', FieldImage],
+      ['textContentField', FieldTextContent],
       ['colorField', FieldColor],
       ['collectionPicker', CollectionPickerField],
       ['tableField', TableInspectorControl],
@@ -106,6 +109,13 @@ export const tdesignFormsPlugin: DesignerPlugin = {
       }
     })
     disposers.push(
+      registerInspectorControl('textContent', (_field, commit) => {
+        return {
+          field: 'value',
+          props: { onCommit: commit },
+          type: 'textContentField',
+        }
+      }),
       registerInspectorControl(
         'tableContinuationLayout',
         (_field, commit, node) => {

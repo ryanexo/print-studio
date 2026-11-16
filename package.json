@@ -46,6 +46,7 @@
     "jsbarcode": "^3.12.3",
     "jspdf": "^4.2.1",
     "mitt": "^3.0.1",
+    "parse5": "^8.1.0",
     "pinia": "^4.1.0",
     "playwright": "1.65.0",
     "qrcode": "^1.5.4",

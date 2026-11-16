@@ -17,7 +17,11 @@ import type {
 } from '../worker/worker-protocol'
 
 import { renderPrintTemplate } from '../index'
-import { builtinHtmlParser, createBuiltinParserRegistry, parserRegistry } from '../registry'
+import {
+  builtinHtmlParser,
+  createBuiltinParserRegistry,
+  parserRegistry,
+} from '../registry'
 import { createRenderRuntime } from '../render-runtime'
 import { getWorkerCapabilities } from '../worker/worker-capabilities'
 import { handleRenderWorkerRequest } from '../worker/worker-handler'
@@ -74,7 +78,10 @@ function documentWith(...types: string[]): PrintDocument {
   return { name: 'Worker test', pages: [page], version: '1.0' }
 }
 
-function setup(enabled = true, parsers = createBuiltinParserRegistry(elementRegistry).registry) {
+function setup(
+  enabled = true,
+  parsers = createBuiltinParserRegistry(elementRegistry).registry,
+) {
   const workers: TestWorker[] = []
   const config = createRuntimeConfig({ rendering: { worker: enabled } })
   const factory = vi.fn(() => {
@@ -117,7 +124,10 @@ describe('render execution routing', () => {
     const { factory, runtime, workers } = setup()
     const document = documentWith('text', 'rect', 'table')
     document.pages[0].elements[2].props.heightMode = 'fixed'
-    document.pages[0].elements[0].props.text = '{{ amount }}'
+    document.pages[0].elements[0].props.content = {
+      format: 'plain',
+      value: '{{ amount }}',
+    }
     const expected = await renderPrintTemplate(document, { amount: 17 })
     const result = await runtime.html(document, { amount: 17 })
     expect(result.html).toBe(expected.html)
@@ -126,13 +136,21 @@ describe('render execution routing', () => {
     await runtime.html(document, { amount: 18 })
     expect(factory).toHaveBeenCalledOnce()
     expect(workers[0].requests).toHaveLength(2)
-    expect(document.pages[0].elements[0].props.text).toBe('{{ amount }}')
+    expect(
+      (
+        document.pages[0].elements[0].props.content as
+          undefined | { value: string }
+      )?.value,
+    ).toBe('{{ amount }}')
   })
 
   it('supports raw HTML without expanding business bindings', async () => {
     const { runtime } = setup()
     const document = documentWith('text')
-    document.pages[0].elements[0].props.text = '{{ amount }}'
+    document.pages[0].elements[0].props.content = {
+      format: 'plain',
+      value: '{{ amount }}',
+    }
     const result = await runtime.html(document)
     expect(result.html).toContain('{{ amount }}')
     expect(result.execution.backend).toBe('worker')
@@ -205,7 +223,10 @@ describe('render execution routing', () => {
     )
     const { factory, runtime } = setup()
     const document = documentWith('text')
-    document.pages[0].elements[0].props.text = '{{ $document.business }}'
+    document.pages[0].elements[0].props.content = {
+      format: 'plain',
+      value: '{{ $document.business }}',
+    }
     const result = await runtime.html(document, {})
     expect(result.html).toContain('Custom value')
     expect(factory).not.toHaveBeenCalled()

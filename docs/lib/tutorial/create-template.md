@@ -38,7 +38,10 @@ try {
     y: 30,
     width: 170,
     height: 20,
-    props: { text: '尊敬的客户，您的订单已发货。', fontSize: 14 },
+    props: {
+      content: { format: 'plain', value: '尊敬的客户，您的订单已发货。' },
+      fontSize: 14,
+    },
   })
 
   console.log(studio.document.data) // 完整文档快照

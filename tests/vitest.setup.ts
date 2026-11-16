@@ -1,21 +1,18 @@
 function createCanvasContext(): CanvasRenderingContext2D {
   const context = {
     canvas: document.createElement('canvas'),
-    fillStyle: '#000000',
-    font: '10px sans-serif',
-    globalAlpha: 1,
-    imageSmoothingEnabled: true,
-    lineWidth: 1,
-    strokeStyle: '#000000',
-    textAlign: 'start',
-    textBaseline: 'alphabetic',
     clearRect: function () {},
     drawImage: function () {},
     fillRect: function () {},
+    fillStyle: '#000000',
     fillText: function () {},
+    font: '10px sans-serif',
     getImageData: function () {
       return { data: new Uint8ClampedArray(0) } as ImageData
     },
+    globalAlpha: 1,
+    imageSmoothingEnabled: true,
+    lineWidth: 1,
     measureText: function (text: string) {
       return { width: text.length * 8 } as TextMetrics
     },
@@ -25,6 +22,9 @@ function createCanvasContext(): CanvasRenderingContext2D {
     setLineDash: function () {},
     stroke: function () {},
     strokeRect: function () {},
+    strokeStyle: '#000000',
+    textAlign: 'start',
+    textBaseline: 'alphabetic',
     translate: function () {},
   }
 

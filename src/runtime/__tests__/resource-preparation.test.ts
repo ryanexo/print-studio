@@ -35,8 +35,8 @@ function fixture(): PrintDocument {
     createElement('text', {
       props: {
         autoHeight: true,
+        content: { format: 'plain', value: '{{ message }}' },
         fontFamily: '{{ family }}',
-        text: '{{ message }}',
       },
     }),
   ]
@@ -118,7 +118,10 @@ describe('output resource preparation', () => {
     const unused = createPage()
     unused.elements = [
       createElement('text', {
-        props: { fontFamily: 'Unused', text: 'unused' },
+        props: {
+          content: { format: 'plain', value: 'unused' },
+          fontFamily: 'Unused',
+        },
       }),
     ]
     template.templates = [{ id: 'unused', name: 'Unused', page: unused }]
@@ -350,7 +353,7 @@ describe('output resource preparation', () => {
     const pending = store.rendering.html(store.document.data, input)
     input.message = 'Changed input'
     store.element.updateProps(store.document.data.pages[0].elements[0].id, {
-      text: 'Changed template',
+      content: { format: 'plain', value: 'Changed template' },
     })
     await vi.waitFor(() => expect(load).toHaveBeenCalled())
     release([])
@@ -358,8 +361,11 @@ describe('output resource preparation', () => {
     expect(result.html).toContain('Original')
     expect(result.html).not.toContain('Changed input')
     expect(result.html).not.toContain('Changed template')
-    expect(store.document.data.pages[0].elements[0].props.text).toBe(
-      'Changed template',
-    )
+    expect(
+      (
+        store.document.data.pages[0].elements[0].props.content as
+          undefined | { value: string }
+      )?.value,
+    ).toBe('Changed template')
   })
 })

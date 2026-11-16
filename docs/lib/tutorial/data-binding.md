@@ -15,8 +15,16 @@
 ```ts
 page.elements.add({
   type: 'text',
-  x: 15, y: 30, width: 180, height: 20,
-  props: { text: '尊敬的 {{ customer.name }}，订单 {{ order.number }} 已发货。' },
+  x: 15,
+  y: 30,
+  width: 180,
+  height: 20,
+  props: {
+    content: {
+      format: 'plain',
+      value: '尊敬的 {{ customer.name }}，订单 {{ order.number }} 已发货。',
+    },
+  },
 })
 ```
 
@@ -29,13 +37,13 @@ page.elements.add({
 
 ::: v-pre
 
-| 表达式 | 结果示例 |
-| --- | --- |
-| `{{ amount \| number:2 }}` | `1280.00` |
-| `{{ amount \| thousand:2 }}` | `1,280.00` |
-| `{{ amount \| currency:¥:2 }}` | `¥1,280.00` |
-| `{{ date \| date:yyyy-MM-dd }}` | `2026-01-18` |
-| `{{ code \| upper }}` / `\| lower` | 大小写转换 |
+| 表达式                             | 结果示例     |
+| ---------------------------------- | ------------ |
+| `{{ amount \| number:2 }}`         | `1280.00`    |
+| `{{ amount \| thousand:2 }}`       | `1,280.00`   |
+| `{{ amount \| currency:¥:2 }}`     | `¥1,280.00`  |
+| `{{ date \| date:yyyy-MM-dd }}`    | `2026-01-18` |
+| `{{ code \| upper }}` / `\| lower` | 大小写转换   |
 
 :::
 
@@ -49,9 +57,19 @@ page.elements.add({
 // studio：第 2 课创建的实例；页面模板用法见第 5 课
 const stationery = studio.template.create({ name: '页脚' })
 stationery.page.elements.add({
-  type: 'text', x: 10, y: 283, width: 190, height: 8,
-  props: { text: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
-    textAlign: 'center', fontSize: 9 },
+  type: 'text',
+  x: 10,
+  y: 283,
+  width: 190,
+  height: 8,
+  props: {
+    content: {
+      format: 'plain',
+      value: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
+    },
+    textAlign: 'center',
+    fontSize: 9,
+  },
 })
 studio.template.apply(stationery, studio.page.list)
 ```
@@ -65,8 +83,10 @@ studio.template.apply(stationery, studio.page.list)
 ```ts
 page.elements.add({
   type: 'table',
-  x: 10, y: 42, width: 190,
-  bindings: { rows: 'items' },   // 数组路径，不加花括号
+  x: 10,
+  y: 42,
+  width: 190,
+  bindings: { rows: 'items' }, // 数组路径，不加花括号
   props: {
     columns: [
       { title: '商品', bind: 'name', width: 3 },
@@ -103,8 +123,6 @@ const { html, warnings } = await studio.toHTML({
 console.log(warnings) // 取值失败产生告警，不中断输出
 ```
 
-::: warning
-显式传入的 `input` 是**本次完整输入**，不与 `sampleData` 自动合并；`{}` 表示空输入。整串单表达式（如 <span v-pre>`image.src: '{{ product.image }}'`</span>）保留原生类型。
-:::
+::: warning显式传入的 `input` 是**本次完整输入**，不与 `sampleData` 自动合并；`{}` 表示空输入。整串单表达式（如 <span v-pre>`image.src: '{{ product.image }}'`</span>）保留原生类型。:::
 
 下一课：[模板保存与加载](./save-load)。

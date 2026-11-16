@@ -204,7 +204,7 @@ function onPointerLeave(): void {
 
 function startEdit(): void {
   const capability = definition.value?.inlineEditable
-  if (!capability) {
+  if (!capability || capability.enabled?.(props.node) === false) {
     return
   }
   originalText = capability.read(props.node)

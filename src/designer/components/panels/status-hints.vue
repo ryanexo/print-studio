@@ -75,7 +75,11 @@ function getSelectionHint(): string {
       ? 'designer.statusHints.pointSelection'
       : 'designer.statusHints.selection',
   )
-  if (definition?.inlineEditable && !store.view.settings.previewWithData) {
+  if (
+    definition?.inlineEditable &&
+    definition.inlineEditable.enabled?.(node) !== false &&
+    !store.view.settings.previewWithData
+  ) {
     return `${selectionHint} ${trans('designer.statusHints.inlineEdit')}`
   }
   return selectionHint

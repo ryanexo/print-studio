@@ -44,7 +44,10 @@ export function buildMultiPageReport(studio: PrintStudio): void {
     width: 186,
     height: 10,
     props: {
-      text: '{{ report.title }}（{{ report.period }}）',
+      content: {
+        format: 'plain',
+        value: '{{ report.title }}（{{ report.period }}）',
+      },
       fontSize: 15,
       fontWeight: '700',
     },
@@ -56,7 +59,10 @@ export function buildMultiPageReport(studio: PrintStudio): void {
     width: 186,
     height: 7,
     props: {
-      text: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
+      content: {
+        format: 'plain',
+        value: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
+      },
       textAlign: 'center',
       fontSize: 9,
     },

@@ -40,10 +40,16 @@ export function editPages() {
     y: 5,
     width: 70,
     height: 10,
-    props: { text: '配送单', fontSize: 16, textAlign: 'center' },
+    props: {
+      content: { format: 'plain', value: '配送单' },
+      fontSize: 16,
+      textAlign: 'center',
+    },
   })
   title.update({ x: 8, width: 64 })
-  page.elements.updateProps(title, { text: '配送单（客户联）' })
+  page.elements.updateProps(title, {
+    content: { format: 'plain', value: '配送单（客户联）' },
+  })
   page.elements.rename(title, '标题')
   const copies = page.elements.duplicate(title)
   for (const copy of copies) {

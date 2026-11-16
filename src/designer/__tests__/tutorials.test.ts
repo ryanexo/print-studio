@@ -249,14 +249,16 @@ describe('task tutorials', () => {
       const ctx = createEditorRuntime()
       const root = document.createElement('div')
       root.innerHTML =
-        '<div class="base-dialog-host" data-dialog-active="true"><div class="base-dialog"><div data-inspector-key="text"></div></div></div>'
+        '<div class="base-dialog-host" data-dialog-active="true"><div class="base-dialog"><div data-inspector-key="content"></div></div></div>'
       document.body.append(root)
       const visible = vi
         .spyOn(HTMLElement.prototype, 'getClientRects')
         .mockReturnValue([new DOMRect(0, 0, 20, 20)] as unknown as DOMRectList)
       const scroll = vi.fn()
       const wrapper = mount(VariableTextField, {
-        attachTo: root.querySelector('[data-inspector-key="text"]') as Element,
+        attachTo: root.querySelector(
+          '[data-inspector-key="content"]',
+        ) as Element,
         global: {
           provide: {
             [EditorContextKey]: ctx,
@@ -281,7 +283,7 @@ describe('task tutorials', () => {
         ).filter(
           (operation) =>
             operation.action === 'input' &&
-            operation.target.selector.includes('data-inspector-key="text"'),
+            operation.target.selector.includes('data-inspector-key="content"'),
         )
         expect(operations.length).toBeGreaterThan(5)
         for (const operation of operations) {
@@ -853,20 +855,30 @@ describe('task tutorials', () => {
       expect(
         result.document.pages.some((page) =>
           page.elements.some(
-            (node) => node.type === 'text' && node.props.text === '{{ name }}',
+            (node) =>
+              node.type === 'text' &&
+              (node.props.content as undefined | { value: string })?.value ===
+                '{{ name }}',
           ),
         ),
       ).toBe(false)
       const texts = result.document.pages.flatMap((page) =>
         page.elements
           .filter((node) => node.type === 'text')
-          .map((node) => String(node.props.text ?? '')),
+          .map((node) =>
+            String(
+              (node.props.content as undefined | { value: string })?.value ??
+                '',
+            ),
+          ),
       )
       expect(texts.some((text) => text.includes('{{'))).toBe(false)
       expect(texts.filter((text) => text.includes('金额合计'))).toHaveLength(1)
       const summaryIndex = result.document.pages.findIndex((page) =>
         page.elements.some((node) =>
-          String(node.props.text).includes('金额合计'),
+          String(
+            (node.props.content as undefined | { value: string })?.value,
+          ).includes('金额合计'),
         ),
       )
       const lastDetailIndex = result.document.pages

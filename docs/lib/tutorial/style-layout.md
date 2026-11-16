@@ -95,7 +95,13 @@ stationery.page.elements.add({
   y: 8,
   width: 190,
   height: 10,
-  props: { text: '示例公司 · {{ $document.documentName }}', fontSize: 16 },
+  props: {
+    content: {
+      format: 'plain',
+      value: '示例公司 · {{ $document.documentName }}',
+    },
+    fontSize: 16,
+  },
 })
 studio.template.apply(stationery, [page])
 ```

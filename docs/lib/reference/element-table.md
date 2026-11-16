@@ -14,8 +14,12 @@ page.elements.add({
     columns: [
       { title: '商品', width: 3, align: 'left' },
       { title: '数量', width: 1, align: 'right' },
-      { title: '金额', width: 2, align: 'right',
-        format: { type: 'currency', digits: 2 } },
+      {
+        title: '金额',
+        width: 2,
+        align: 'right',
+        format: { type: 'currency', digits: 2 },
+      },
     ],
     rows: [
       ['热敏打印机 80mm', '2', '660.00'],
@@ -152,15 +156,30 @@ page.elements.add({
     columns: [
       { title: '商品', bind: 'name', width: 3, align: 'left' },
       { title: '数量', bind: 'quantity', width: 1, align: 'right' },
-      { title: '金额', bind: 'amount', width: 2, align: 'right',
-        format: { type: 'currency', digits: 2 } },
+      {
+        title: '金额',
+        bind: 'amount',
+        width: 2,
+        align: 'right',
+        format: { type: 'currency', digits: 2 },
+      },
     ],
     rows: [],
     heightMode: 'auto',
-    pagination: { crossPage: true, repeatHeader: true, rowsPerPage: 20,
-      fixedRows: true, fillEmptyRows: false, positionMode: 'flow' },
-    summary: { enabled: true, position: 'bottom', scope: 'lastPage',
-      columns: { '0': { type: 'text', text: '合计' }, '2': { type: 'sum' } } },
+    pagination: {
+      crossPage: true,
+      repeatHeader: true,
+      rowsPerPage: 20,
+      fixedRows: true,
+      fillEmptyRows: false,
+      positionMode: 'flow',
+    },
+    summary: {
+      enabled: true,
+      position: 'bottom',
+      scope: 'lastPage',
+      columns: { '0': { type: 'text', text: '合计' }, '2': { type: 'sum' } },
+    },
   },
 })
 ```
@@ -171,8 +190,23 @@ page.elements.add({
 
 输出时，无法在目标页内安全容纳的单元格会保留格位并留空，同时记录告警；其他元素和单元格继续渲染。分页恢复失败时仅跳过该元素，不影响同页其他元素。
 
+## 富文本
+
+在元素设置的「基础 > 文本样式」启用「富文本」（`props.richText: true`）后，列标题、自定义表头、表体与汇总文字按 HTML 字符串解析；默认 `false`，原样显示普通字符串。用户在现有文本输入框中粘贴 HTML 代码，不提供段落或样式编辑器。切换标识不改变已有内容。画布、HTML、PDF 和自动行高复用[文本富文本](./element-text#富文本与分页)的解析及布局能力；单元格仍按表格行整体分页。
+
+```ts
+page.elements.add({
+  type: 'table',
+  props: {
+    richText: true,
+    columns: [{ title: '<b>说明</b>', align: 'left', width: 1 }],
+    rows: [['<p>普通文字与<strong>重点</strong></p>']],
+  },
+})
+```
+
 ## 注意事项
 
-- 表格拥有 `measureSize / paginate / overflow / resolveBindings` 能力，是唯一支持跨页切块的元素。
+- 表格拥有 `measureSize / paginate / overflow / resolveBindings` 能力；文本元素也可开启自动分页。
 - 输出态 `heightMode: 'auto'` 按内容自然高度重算高度，`fixed` 压缩行高填满定界框；画布缩放下限受内容自然高度约束，不要把表格压扁到小于自然高度。
 - 动态修改列时整体提交新 `columns` 数组（数组属性整体替换）。

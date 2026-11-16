@@ -52,7 +52,7 @@ describe('embedded startup loading', () => {
         throw new Error('Missing initial page')
       }
       const element = page.elements.add({
-        props: { text: 'Shared' },
+        props: { content: { format: 'plain', value: 'Shared' } },
         type: 'text',
       })
       const wrapper = mountDesigner({ studio })
@@ -60,13 +60,22 @@ describe('embedded startup loading', () => {
       const context = getStudioContext(studio)
       expect(wrapper.vm.context).toBe(context)
       expect(wrapper.emitted('ready')?.[0]?.[0]).toBe(context)
-      expect(context.store().element.get(element.id)?.props.text).toBe('Shared')
-      context
-        .store()
-        .element.updateProps(element.id, { text: 'Edited in designer' })
-      expect(element.data?.props.text).toBe('Edited in designer')
+      expect(
+        (
+          context.store().element.get(element.id)?.props.content as
+            undefined | { value: string }
+        )?.value,
+      ).toBe('Shared')
+      context.store().element.updateProps(element.id, {
+        content: { format: 'plain', value: 'Edited in designer' },
+      })
+      expect(
+        (element.data?.props.content as undefined | { value: string })?.value,
+      ).toBe('Edited in designer')
       studio.history.undo()
-      expect(element.data?.props.text).toBe('Shared')
+      expect(
+        (element.data?.props.content as undefined | { value: string })?.value,
+      ).toBe('Shared')
       wrapper.unmount()
       studio.document.rename('Still active')
       expect(studio.document.data.name).toBe('Still active')

@@ -62,7 +62,7 @@ const plugin = definePlugin({
 })
 ```
 
-`ElementDefinition` 完整能力：`createProps / normalizeProps / inspectorSections / toHtml / toPdf / measureSize / paginate / recoverPagination / overflow / pointBased / inlineEditable / fileDrop / resolveBindings / getMinSize / getResources / worker` 等。核心字段说明见 [table 元素页](./element-table) 的能力清单。
+`ElementDefinition` 完整能力：`createProps / normalizeProps / inspectorSections / toHtml / toPdf / measureSize / canPaginate / paginate / recoverPagination / overflow / pointBased / inlineEditable / fileDrop / resolveBindings / getMinSize / getResources / worker` 等。核心字段说明见 [table 元素页](./element-table) 的能力清单。
 
 元素定义可选的 `toolOptions` 按字段 key 顺序声明工具选项栏中的快捷设置，复用 `inspectorSections` 的控件、约束、显隐和读写逻辑，例如 `toolOptions: ['fontSize', 'color']`。该顺序同时决定空间不足时的展示优先级，末尾字段收入「更多属性」，仍使用同一字段控件。未声明时自动取前三个数值、颜色、选择或布尔字段；声明空数组可隐藏快捷设置。多选仅展示 `batchEditable` 字段。
 
@@ -71,6 +71,8 @@ const plugin = definePlugin({
 元素定义可选的 `toolHints.create` 和 `toolHints.edit` 分别提供创建工具和单选编辑时的工具提示；未提供时使用通用提示。动态文案可通过 getter 返回，以响应语言切换。
 
 插件需要临时占用工具提示栏时，可通过 `ctx.extensions.contribute` 向 `designer.tool.hint` 注册函数（`apiVersion: '1.0'`，需要 `panels` 权限）。函数返回字符串时覆盖默认提示，返回 `undefined` 时让出；多个贡献按 `order` 从小到大取首个有效结果，插件卸载后自动移除。
+
+`canPaginate(node)` 可按实例关闭分页能力，并使未被跟随块引用的元素保留静态定位；缺省随 `paginate` 启用。`inlineEditable.enabled(node)` 可按实例关闭纯文本内联编辑。属性字段类型 `textContent` 提供内容字符串输入和富文本解析标识；标识切换保留原始字符串，富文本模式接收 HTML 代码。
 
 分页能力抛出异常时，底层记录告警并跳过该元素，其余元素继续输出。可选的 `recoverPagination(context, error)` 可尝试一次专属恢复，返回值与 `paginate` 相同；恢复失败仍跳过元素。HTML/PDF 输出上下文提供 `onWarning`，供元素报告局部恢复告警。
 

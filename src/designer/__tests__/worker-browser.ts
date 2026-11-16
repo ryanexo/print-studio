@@ -44,7 +44,9 @@ function assert(condition: boolean, message: string): void {
 function fixture(): PrintDocument {
   const page = createPage()
   page.elements = [
-    createElement('text', { props: { text: '{{ amount }}' } }),
+    createElement('text', {
+      props: { content: { format: 'plain', value: '{{ amount }}' } },
+    }),
     createElement('table'),
   ]
   return { name: 'Browser worker test', pages: [page], version: '1.0' }

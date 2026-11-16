@@ -55,7 +55,13 @@ export function buildOrder(studio: DesignStudio) {
     y: 8,
     width: 190,
     height: 10,
-    props: { text: '示例公司 · {{ $document.documentName }}', fontSize: 16 },
+    props: {
+      content: {
+        format: 'plain',
+        value: '示例公司 · {{ $document.documentName }}',
+      },
+      fontSize: 16,
+    },
   })
   stationery.page.elements.add({
     type: 'text',
@@ -64,7 +70,10 @@ export function buildOrder(studio: DesignStudio) {
     width: 190,
     height: 8,
     props: {
-      text: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
+      content: {
+        format: 'plain',
+        value: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
+      },
       textAlign: 'center',
       fontSize: 9,
     },
@@ -76,7 +85,12 @@ export function buildOrder(studio: DesignStudio) {
     y: 27,
     width: 190,
     height: 10,
-    props: { text: '订单：{{ order.number }}    客户：{{ order.customer }}' },
+    props: {
+      content: {
+        format: 'plain',
+        value: '订单：{{ order.number }}    客户：{{ order.customer }}',
+      },
+    },
   })
   const table = page.elements.add({
     type: 'table',
@@ -119,7 +133,7 @@ export function buildOrder(studio: DesignStudio) {
     y: 70,
     width: 120,
     height: 12,
-    props: { text: '收货人签字：____________' },
+    props: { content: { format: 'plain', value: '收货人签字：____________' } },
   })
   const follow = studio.followBlock.create({
     pageId: page.id,
@@ -145,7 +159,10 @@ export function buildOrder(studio: DesignStudio) {
     width: 55,
     height: 20,
     props: {
-      text: '商品：{{ name }}\n数量：{{ quantity | number:0 }}',
+      content: {
+        format: 'plain',
+        value: '商品：{{ name }}\n数量：{{ quantity | number:0 }}',
+      },
       fontSize: 10,
     },
   })

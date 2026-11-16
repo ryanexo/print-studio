@@ -215,7 +215,8 @@ describe('keyboard scopes', () => {
       page,
       pxPerMm: 4,
     })
-    const originalText = node.props.text
+    const originalText = (node.props.content as undefined | { value: string })
+      ?.value
     store.selection.setEditingId(node.id)
     await nextTick()
     await nextTick()
@@ -230,7 +231,9 @@ describe('keyboard scopes', () => {
     expect(pressKey(input.element, 'Enter').defaultPrevented).toBe(true)
     expect(input.element.textContent).toBe('Draft\n')
     pressKey(input.element, 'Escape')
-    expect(node.props.text).toBe(originalText)
+    expect((node.props.content as undefined | { value: string })?.value).toBe(
+      originalText,
+    )
     expect(store.selection.editingId).toBeNull()
 
     for (const modifier of ['ctrlKey', 'metaKey']) {
@@ -242,7 +245,9 @@ describe('keyboard scopes', () => {
       reopened.element.textContent = modifier
       await reopened.trigger('input')
       pressKey(reopened.element, 'Enter', { [modifier]: true })
-      expect(node.props.text).toBe(modifier)
+      expect((node.props.content as undefined | { value: string })?.value).toBe(
+        modifier,
+      )
       expect(store.selection.editingId).toBeNull()
     }
   })
@@ -255,7 +260,9 @@ describe('keyboard scopes', () => {
       throw new Error('Missing text element or page')
     }
     const originalText = 'Page {{ $document.pageNumber }}'
-    store.element.updateProps(node.id, { text: originalText })
+    store.element.updateProps(node.id, {
+      content: { format: 'plain', value: originalText },
+    })
     store.history.reset()
     const wrapper = await mountScope(ElementRenderer, {
       index: 0,
@@ -280,12 +287,21 @@ describe('keyboard scopes', () => {
         path: '$document.pageNumber',
       })
     await nextTick()
-    expect(node.props.text).toBe(originalText)
+    expect((node.props.content as undefined | { value: string })?.value).toBe(
+      originalText,
+    )
     pressKey(wrapper.get('.variable-text__editor').element, 'Enter', {
       ctrlKey: true,
     })
-    expect(node.props.text).toBe('Page {{ $document.pageNumber | number:2 }}')
+    expect((node.props.content as undefined | { value: string })?.value).toBe(
+      'Page {{ $document.pageNumber | number:2 }}',
+    )
     store.history.undo()
-    expect(store.element.get(node.id)?.props.text).toBe(originalText)
+    expect(
+      (
+        store.element.get(node.id)?.props.content as
+          undefined | { value: string }
+      )?.value,
+    ).toBe(originalText)
   })
 })

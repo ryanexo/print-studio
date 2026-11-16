@@ -746,10 +746,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.3,
             "padding": 0,
-            "text": "增值税电子普通发票",
             "textAlign": "center",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "增值税电子普通发票"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -775,10 +778,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.2,
             "padding": 0,
-            "text": "发票代码：{{ invoice.invoiceCode }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "发票代码：{{ invoice.invoiceCode }}"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -804,10 +810,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.3,
             "padding": 0,
-            "text": "开票日期：{{ invoice.issueDate | date:yyyy年MM月dd日 }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "开票日期：{{ invoice.issueDate | date:yyyy年MM月dd日 }}"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -1541,10 +1550,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.6,
             "padding": 0,
-            "text": "名　　　　称：{{ invoice.buyerName }}\n纳税人识别号：{{ invoice.buyerTaxId }}\n地 址、电 话：{{ invoice.buyerAddress }}\n开户行及账号：{{ invoice.buyerBank }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "名　　　　称：{{ invoice.buyerName }}\n纳税人识别号：{{ invoice.buyerTaxId }}\n地 址、电 话：{{ invoice.buyerAddress }}\n开户行及账号：{{ invoice.buyerBank }}"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -1570,10 +1582,13 @@
             "letterSpacing": 1,
             "lineHeight": 1.3,
             "padding": 0,
-            "text": "＊＊＊＊＊＊＊＊＊＊\n＊＊＊＊＊＊＊＊＊＊\n＊＊＊＊＊＊＊＊＊＊\n＊＊＊＊＊＊＊＊＊＊",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "＊＊＊＊＊＊＊＊＊＊\n＊＊＊＊＊＊＊＊＊＊\n＊＊＊＊＊＊＊＊＊＊\n＊＊＊＊＊＊＊＊＊＊"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -1675,10 +1690,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.5,
             "padding": 0,
-            "text": "价税合计（大写）",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "价税合计（大写）"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -1704,10 +1722,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.5,
             "padding": 0,
-            "text": "{{ invoice.totalInWords }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "{{ invoice.totalInWords }}"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -1733,10 +1754,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.2,
             "padding": 0,
-            "text": "（小写）{{ invoice.totalAmount | currency:¥:2 }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "（小写）{{ invoice.totalAmount | currency:¥:2 }}"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -1810,10 +1834,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.6,
             "padding": 0,
-            "text": "名　　　　称：{{ invoice.sellerName }}\n纳税人识别号：{{ invoice.sellerTaxId }}\n地 址、电 话：{{ invoice.sellerAddress }}\n开户行及账号：{{ invoice.sellerBank }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "名　　　　称：{{ invoice.sellerName }}\n纳税人识别号：{{ invoice.sellerTaxId }}\n地 址、电 话：{{ invoice.sellerAddress }}\n开户行及账号：{{ invoice.sellerBank }}"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -1839,10 +1866,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.6,
             "padding": 0,
-            "text": "{{ invoice.remark }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "top"
+            "verticalAlign": "top",
+            "content": {
+              "format": "plain",
+              "value": "{{ invoice.remark }}"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -1868,10 +1898,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.3,
             "padding": 0,
-            "text": "收款人：{{ invoice.payee }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "收款人：{{ invoice.payee }}"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -1897,10 +1930,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.3,
             "padding": 0,
-            "text": "复核人：{{ invoice.reviewer }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "复核人：{{ invoice.reviewer }}"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -1926,10 +1962,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.3,
             "padding": 0,
-            "text": "开票人：{{ invoice.drawer }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "开票人：{{ invoice.drawer }}"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -1955,10 +1994,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.3,
             "padding": 0,
-            "text": "销售方：（章）",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "销售方：（章）"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -1984,10 +2026,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.3,
             "padding": 0,
-            "text": "发票号码：{{ invoice.invoiceNo }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "发票号码：{{ invoice.invoiceNo }}"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -2013,10 +2058,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.3,
             "padding": 0,
-            "text": "校验码：{{ invoice.checkCode }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "校验码：{{ invoice.checkCode }}"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -2042,10 +2090,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.3,
             "padding": 0,
-            "text": "机器编号：{{ invoice.machineNo }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "机器编号：{{ invoice.machineNo }}"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -2183,10 +2234,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.4,
             "padding": 0,
-            "text": "购\n买\n方",
             "textAlign": "center",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "购\n买\n方"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -2212,10 +2266,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.4,
             "padding": 0,
-            "text": "密\n码\n区",
             "textAlign": "center",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "密\n码\n区"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -2297,10 +2354,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.4,
             "padding": 0,
-            "text": "销\n售\n方",
             "textAlign": "center",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "销\n售\n方"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -2326,10 +2386,13 @@
             "letterSpacing": 0,
             "lineHeight": 1.4,
             "padding": 0,
-            "text": "备\n注",
             "textAlign": "center",
             "textDecoration": "none",
-            "verticalAlign": "middle"
+            "verticalAlign": "middle",
+            "content": {
+              "format": "plain",
+              "value": "备\n注"
+            }
           },
           "rotation": 0,
           "type": "text",
@@ -2479,10 +2542,13 @@
               "letterSpacing": 0,
               "lineHeight": 1.3,
               "padding": 0,
-              "text": "销货清单",
               "textAlign": "center",
               "textDecoration": "none",
-              "verticalAlign": "middle"
+              "verticalAlign": "middle",
+              "content": {
+                "format": "plain",
+                "value": "销货清单"
+              }
             },
             "rotation": 0,
             "type": "text",
@@ -2508,10 +2574,13 @@
               "letterSpacing": 0,
               "lineHeight": 1.5,
               "padding": 0,
-              "text": "购货单位：{{ invoice.buyerName }}　　结算单位：{{ invoice.sellerName }}",
               "textAlign": "left",
               "textDecoration": "none",
-              "verticalAlign": "middle"
+              "verticalAlign": "middle",
+              "content": {
+                "format": "plain",
+                "value": "购货单位：{{ invoice.buyerName }}　　结算单位：{{ invoice.sellerName }}"
+              }
             },
             "rotation": 0,
             "type": "text",
@@ -2537,10 +2606,13 @@
               "letterSpacing": 0,
               "lineHeight": 1.2,
               "padding": 0,
-              "text": "发票代码：{{ invoice.invoiceCode }}　　发票号码：{{ invoice.invoiceNo }}　　开票日期：{{ invoice.issueDate | date:yyyy年MM月dd日 }}　　共 {{ $document.pageCount }} 页　第 {{ $document.pageNumber }} 页",
               "textAlign": "left",
               "textDecoration": "none",
-              "verticalAlign": "middle"
+              "verticalAlign": "middle",
+              "content": {
+                "format": "plain",
+                "value": "发票代码：{{ invoice.invoiceCode }}　　发票号码：{{ invoice.invoiceNo }}　　开票日期：{{ invoice.issueDate | date:yyyy年MM月dd日 }}　　共 {{ $document.pageCount }} 页　第 {{ $document.pageNumber }} 页"
+              }
             },
             "rotation": 0,
             "type": "text",
@@ -3298,10 +3370,13 @@
               "letterSpacing": 0,
               "lineHeight": 1.5,
               "padding": 0,
-              "text": "发货人：{{ invoice.shipper }}　　制单人：{{ invoice.preparer }}　　收货人：{{ invoice.receiver }}",
               "textAlign": "left",
               "textDecoration": "none",
-              "verticalAlign": "middle"
+              "verticalAlign": "middle",
+              "content": {
+                "format": "plain",
+                "value": "发货人：{{ invoice.shipper }}　　制单人：{{ invoice.preparer }}　　收货人：{{ invoice.receiver }}"
+              }
             },
             "rotation": 0,
             "type": "text",

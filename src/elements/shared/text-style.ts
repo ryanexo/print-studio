@@ -6,24 +6,84 @@
  * 自动对应真实尺寸）。
  */
 
+import type { TextContent } from '@/core/render/rich-text'
+import type {
+  RichTextLayout,
+  RichTextLayoutOptions,
+} from '@/core/render/rich-text-layout'
+
 import { isNoColor } from '@/core/render/color'
+import { layoutTextContent } from '@/core/render/rich-text-layout'
 import { ptToPx } from '@/core/units'
 
 export interface TextProps {
   autoHeight: boolean
   background: string
   color: string
+  content: TextContent
   fontFamily: string
   fontSize: number
   fontStyle: string
   fontWeight: string
+  fragment?: { end: number; start: number }
   letterSpacing: number
   lineHeight: number
   padding: number
-  text: string
+  paginate: boolean
   textAlign: 'center' | 'justify' | 'left' | 'right'
   textDecoration: 'line-through' | 'none' | 'underline'
   verticalAlign: 'bottom' | 'middle' | 'top'
+}
+
+export function textLayoutOptions(
+  props: TextProps,
+  width: number,
+): RichTextLayoutOptions {
+  return {
+    align: props.textAlign,
+    color: props.color,
+    fontFamily: props.fontFamily,
+    fontSize: props.fontSize,
+    fontStyle: props.fontStyle,
+    fontWeight: props.fontWeight,
+    letterSpacing: props.letterSpacing,
+    lineHeight: Math.max(1, props.lineHeight),
+    width: Math.max(0.01, width - props.padding * 2),
+  }
+}
+
+export function layoutText(props: TextProps, width: number): RichTextLayout {
+  const layout = layoutTextContent(
+    props.content,
+    textLayoutOptions(props, width),
+  )
+  const selected = props.fragment
+    ? layout.lines.slice(props.fragment.start, props.fragment.end)
+    : layout.lines
+  const offset = selected[0]?.y ?? 0
+  const lines = selected.map((line) => {
+    return {
+      ...line,
+      runs: line.runs.map((run) => {
+        return {
+          ...run,
+          style: {
+            ...run.style,
+            strike: run.style.strike || props.textDecoration === 'line-through',
+            underline:
+              run.style.underline || props.textDecoration === 'underline',
+          },
+          y: run.y - offset,
+        }
+      }),
+      y: line.y - offset,
+    }
+  })
+  return {
+    ...layout,
+    height: lines.reduce((height, line) => height + line.height, 0),
+    lines,
+  }
 }
 
 export function buildTextStyle(
@@ -42,6 +102,7 @@ export function buildTextStyle(
     color: props.color,
     display: 'flex',
     flexDirection: 'column',
+    flexShrink: '0',
     fontFamily: `"${props.fontFamily}", sans-serif`,
     fontSize: `${ptToPx(props.fontSize) * factor}px`,
     fontWeight: String(props.fontWeight || '400'),
@@ -80,22 +141,20 @@ export function measureTextHeightMm(
   text: string,
   props: TextProps,
   widthMm: number,
-  pxPerMm = 96 / 25.4,
 ): number {
-  const style = buildTextStyle(props, pxPerMm)
+  const style = buildTextStyle(props)
   const div = document.createElement('div')
-  for (const [key, value] of Object.entries(style)) {
-    ;(div.style as unknown as Record<string, string>)[key] = value
-  }
-  div.style.position = 'fixed'
-  div.style.left = '-99999px'
-  div.style.top = '0'
-  div.style.visibility = 'hidden'
-  div.style.width = `${widthMm}mm`
-  div.style.height = 'auto'
+  Object.assign(div.style, style, {
+    height: 'auto',
+    left: '-99999px',
+    position: 'fixed',
+    top: '0',
+    visibility: 'hidden',
+    width: `${widthMm}mm`,
+  })
   div.textContent = text
   document.body.appendChild(div)
-  const heightPx = div.offsetHeight
+  const height = div.offsetHeight / (96 / 25.4)
   div.remove()
-  return heightPx / pxPerMm
+  return height
 }

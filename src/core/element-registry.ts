@@ -123,6 +123,7 @@ export interface PointBasedCapability {
 }
 
 export interface InlineEditCapability {
+  enabled?: (node: ElementNode) => boolean
   read: (node: ElementNode) => string
   style?: (node: ElementNode, pxPerMm: number) => Record<string, string>
   variableText?: boolean
@@ -140,6 +141,8 @@ export interface FileDropCapability {
 
 export interface ElementDefinition {
   aspectRatio?: number
+  /** 当前实例是否启用分页；用于流式布局识别，缺省随 paginate 能力启用。 */
+  canPaginate?: (node: ElementNode) => boolean
   /** 是否允许用户主动重置自动尺寸。 */
   canResetAutoSize?: (node: ElementNode) => boolean
   /** 创建实例时的类型专属属性 */
@@ -360,6 +363,9 @@ export function paginateElement(
     return null
   }
   const definition = registry.get(context.node.type)
+  if (definition?.canPaginate?.(context.node) === false) {
+    return null
+  }
   const report = (error: unknown): void => {
     context.warnings.add(elementFailureWarning(context.node, error))
   }

@@ -12,7 +12,11 @@ page.elements.add({
   width: 170,
   height: 14,
   props: {
-    text: '客户：{{ order.customer }}\n金额：{{ order.amount | currency:¥:2 }}',
+    content: {
+      format: 'plain',
+      value:
+        '客户：{{ order.customer }}\n金额：{{ order.amount | currency:¥:2 }}',
+    },
     fontSize: 12,
     fontWeight: '700',
     lineHeight: 1.4,
@@ -26,7 +30,7 @@ page.elements.add({
 <ApiParams
   label="属性"
   :rows="[
-    { name: 'text', type: 'string', description: '文本内容；支持换行与内嵌绑定表达式', default: &quot;'文本内容'&quot; },
+    { name: 'content', type: 'TextContent', description: '统一文本内容，format 为 plain 或 rich；value 始终保存字符串，rich 时作为 HTML 解析', default: &quot;{ format: 'plain', value: '文本内容' }&quot; },
     { name: 'fontFamily', type: 'string', description: '字体；自定义字体需在 rendering.fonts 配置', default: &quot;'Microsoft YaHei'&quot; },
     { name: 'fontSize', type: 'number', description: '字号；pt', default: '12' },
     { name: 'fontWeight', type: 'string', description: &quot;字重；'300' / '400' / '500' / '600' / '700' / '900'&quot;, default: &quot;'400'&quot; },
@@ -39,15 +43,40 @@ page.elements.add({
     { name: 'lineHeight', type: 'number', description: '行高倍数', default: '1.4' },
     { name: 'padding', type: 'number', description: '内边距；mm', default: '0' },
     { name: 'textDecoration', type: 'string', description: &quot;文本装饰；'none' / 'underline' / 'line-through'&quot;, default: &quot;'none'&quot; },
+    { name: 'paginate', type: 'boolean', description: '按页面内容区高度自动分页', default: 'false' },
     { name: 'autoHeight', type: 'boolean', description: '内容自适应高度；开启后高度随内容自动重算', default: 'false' },
   ]"
 />
 
 ## 数据绑定
 
-绑定表达式写在 `text` 内，渲染时按打印数据求值；取值失败输出空串并产生告警，不中断输出。格式化器与文档变量见 [数据绑定](./data-binding)。
+绑定表达式写在 `content.value` 的内容字符串内（富文本为 HTML 源码），渲染时按打印数据求值；取值失败输出空串并产生告警，不中断输出。格式化器与文档变量见 [数据绑定](./data-binding)。
 
 ## 注意事项
 
-- 画布内双击可直接内联编辑文本。
+- 旧模板的 `props.text` 需迁移为 `props.content: { format: 'plain', value: 原文本 }`；当前模型不再读取 `props.text`。
+- 纯文本支持画布内双击编辑。内容输入框可粘贴 HTML 代码；勾选「富文本」后解析 HTML，关闭后原样显示代码字符串。切换只改变标识，不转换或删除内容；不提供富文本可视化编辑器。
 - `autoHeight: true` 时高度以内容为准，拖拽设置的高度会被内容重算覆盖。
+
+## 富文本与分页
+
+```ts
+page.elements.add({
+  type: 'text',
+  width: 160,
+  props: {
+    content: {
+      format: 'rich',
+      value:
+        '<p><strong>客户：</strong><span style="color:#2255aa">{{ order.customer }}</span></p>',
+    },
+    paginate: true,
+  },
+})
+```
+
+`paginate` 默认为 `false`；开启后按页面剩余高度切分完整行，续页从内容区顶部开始，保留元素宽度、列表编号和行内样式。每页都计入内边距。单行无法放入续页时产生元素级告警。输出副本通过 `fragment: { start, end }` 保存行范围（左闭右开）；模板内容不变。
+
+HTML 支持段落、标题、列表、换行、链接及粗体、斜体、下划线、删除线、颜色、背景和字号等行内样式；脚本、外部资源及未支持的样式不参与渲染，详见[文本内容内核](./types#文本内容内核)。富文本自动高度、分页、HTML 和 PDF 使用同一套行布局。PDF 文字当前以图片绘制，无法选取；复杂文字连写、双向文本和字体连字仍有限制。
+
+自动分页文本暂不接受 `$document` 文档变量（页码、总页数等最终求值会改变行范围）；此组合产生元素级告警并跳过输出。页码等应放入独立文本元素或页面模板。作为跟随块成员时沿用跟随块的整块放置规则，不将成员继续拆页。

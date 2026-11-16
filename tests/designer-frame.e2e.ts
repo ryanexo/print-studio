@@ -47,7 +47,7 @@ test('installs prepared SaaS services in an embedded designer', async ({
       templates: false,
       workspace: true,
     })
-    const studio = studioModule.createPrintStudio(prepared.designerOptions)
+    const studio = studioModule.createDesigner(prepared.designerOptions)
     const container = document.createElement('div')
     container.style.cssText = 'width: 1024px; height: 640px'
     document.body.append(container)
@@ -384,7 +384,7 @@ test('joins follow members through commands with observable events and undo', as
     }
     ctx.commands.invoke('data.joinFollow')
   })
-  await expect(page.getByText('加入已有跟随组', { exact: true })).toBeVisible()
+  await expect(page.getByText('加入跟随组', { exact: true })).toBeVisible()
   await page.getByRole('button', { exact: true, name: '确定' }).click()
   const result = await page.evaluate(() => {
     const target = window as unknown as {
@@ -557,7 +557,7 @@ test('commits canvas variable text through the shared history and event flow', a
       throw new Error('Missing text element')
     }
     ctx.store().element.updateProps(node.id, {
-      text: '{{ $document.pageNumber }}',
+      content: { format: 'plain', value: '{{ $document.pageNumber }}' },
     })
     ctx.store().history.reset()
     return node.id
@@ -760,16 +760,20 @@ for (const mode of ['body', 'container'] as const) {
   }) => {
     await page.goto('/tests/standalone-print-preview.html')
     const result = await page.evaluate(async (mode) => {
-      const { createPrintStudio } = await import('/src/studio.ts')
+      const { createDesigner } = await import('/src/studio.ts')
       const { createElement, createPage } =
         await import('/src/core/document-model.ts')
+      const { registerBuiltinElements } = await import('/src/elements/index.ts')
+      registerBuiltinElements()
       const { getStudioContext } =
         await import('/src/designer/facade/bindings.ts')
       const printPage = createPage()
       printPage.elements.push(
-        createElement('text', { props: { text: '{{ customer }}' } }),
+        createElement('text', {
+          props: { content: { format: 'plain', value: '{{ customer }}' } },
+        }),
       )
-      const studio = createPrintStudio({
+      const studio = createDesigner({
         initialDocument: {
           name: 'Standalone',
           pages: [printPage],
@@ -839,14 +843,18 @@ test('standalone previews keep separate data and are released by studio disposal
 }) => {
   await page.goto('/tests/standalone-print-preview.html')
   const result = await page.evaluate(async () => {
-    const { createPrintStudio } = await import('/src/studio.ts')
+    const { createDesigner } = await import('/src/studio.ts')
     const { createElement, createPage } =
       await import('/src/core/document-model.ts')
+    const { registerBuiltinElements } = await import('/src/elements/index.ts')
+    registerBuiltinElements()
     const printPage = createPage()
     printPage.elements.push(
-      createElement('text', { props: { text: '{{ value }}' } }),
+      createElement('text', {
+        props: { content: { format: 'plain', value: '{{ value }}' } },
+      }),
     )
-    const studio = createPrintStudio({
+    const studio = createDesigner({
       initialDocument: { name: 'Separate', pages: [printPage], version: '1.0' },
     })
     const first = await studio.preview({ value: 'FIRST' }, { mode: 'designer' })
@@ -878,13 +886,13 @@ test('standalone preview cleans up on abort, timeout, render failure and disposa
 }) => {
   await page.goto('/tests/standalone-print-preview.html')
   const results = await page.evaluate(async () => {
-    const { createPrintStudio } = await import('/src/studio.ts')
+    const { createDesigner } = await import('/src/studio.ts')
     const { createPage } = await import('/src/core/document-model.ts')
     await import('/src/designer/mount-print-preview.ts')
     const results: { failed: boolean; mode: string; remaining: number }[] = []
     for (const mode of ['abort', 'timeout', 'failure', 'dispose']) {
       const controller = new AbortController()
-      const studio = createPrintStudio({
+      const studio = createDesigner({
         initialDocument: {
           name: 'Loading',
           pages: [createPage()],
@@ -945,12 +953,12 @@ test('standalone preview also works from the built library entry', async ({
 }) => {
   await page.goto('/tests/standalone-print-preview.html')
   const result = await page.evaluate(async () => {
-    const { createPrintStudio } = await import('/dist/lib/index.js')
-    const studio = createPrintStudio({ storage: false })
+    const { createDesigner } = await import('/dist/lib/index.js')
+    const studio = createDesigner({ storage: false })
     studio.document.create()
     studio.page.active.elements.clear()
     studio.page.active.elements.add({
-      props: { text: '{{ value }}' },
+      props: { content: { format: 'plain', value: '{{ value }}' } },
       type: 'text',
     })
     try {
@@ -1009,7 +1017,9 @@ for (const entry of ['source', 'lib']) {
       store.element.removeIds(
         store.page.active?.elements.map((element) => element.id) ?? [],
       )
-      store.element.add('text', { props: { text: '{{ value }}' } })
+      store.element.add('text', {
+        props: { content: { format: 'plain', value: '{{ value }}' } },
+      })
       ctx.events.on('*', console.log)
       const printCalls: {
         sameContext: boolean

@@ -26,7 +26,7 @@ const cases: RunnerCase[] = [
           width: 190,
           height: 10,
           props: {
-            text: '出库单',
+            content: { format: 'plain', value: '出库单' },
             fontSize: 16,
             fontWeight: '700',
             textAlign: 'center',
@@ -38,7 +38,12 @@ const cases: RunnerCase[] = [
           y: 36,
           width: 190,
           height: 8,
-          props: { text: '单号：CK-2026-0118    日期：2026-01-18' },
+          props: {
+            content: {
+              format: 'plain',
+              value: '单号：CK-2026-0118    日期：2026-01-18',
+            },
+          },
         })
         // fillEmptyRows: true → 不足 rowsPerPage 时自动补空白行，保持单据版式稳定
         page.elements.add({
@@ -69,7 +74,12 @@ const cases: RunnerCase[] = [
         })
         const input = {
           items: [
-            { name: '热敏纸 80mm', spec: '80×60', quantity: 20, operator: '李明' },
+            {
+              name: '热敏纸 80mm',
+              spec: '80×60',
+              quantity: 20,
+              operator: '李明',
+            },
             { name: '碳带', spec: '110×300', quantity: 5, operator: '李明' },
             { name: '扫描枪', spec: 'HD-6621', quantity: 2, operator: '王强' },
           ],

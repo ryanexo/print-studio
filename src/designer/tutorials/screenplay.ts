@@ -250,7 +250,7 @@ export function buildTutorialOperations(
     click(commandTarget('element.openSettings'))
     scene.updateUi({ dialog: { name: 'element' }, tab: undefined })
     const contentSection = definition?.inspectorSections?.find((section) =>
-      section.fields.some((entry) => entry.key === 'text'),
+      section.fields.some((entry) => entry.key === 'content'),
     )
     const typographySection = definition?.inspectorSections?.find((section) =>
       section.fields.some((entry) => entry.key === 'fontSize'),
@@ -261,12 +261,14 @@ export function buildTutorialOperations(
         trans('elements.textElement.textSection'),
     )
     input(
-      dialog('[data-inspector-key="text"]'),
+      dialog('[data-inspector-key="content"]'),
       content,
       trans('elements.textElement.contentLabel'),
       () =>
         scene.remember((ctx) => {
-          ctx.store().element.updateProps(id, { text: content })
+          ctx.store().element.updateProps(id, {
+            content: { format: 'plain', value: content },
+          })
         }),
       trans('designer.tutorialPlayback.textInputPurpose'),
     )

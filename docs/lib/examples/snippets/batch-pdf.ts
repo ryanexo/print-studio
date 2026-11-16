@@ -19,7 +19,10 @@ function createShippingLabelDocument(): PrintDocument {
       width: 80,
       height: 8,
       props: {
-        text: '收件人：{{ customer.name }}  {{ customer.phone }}',
+        content: {
+          format: 'plain',
+          value: '收件人：{{ customer.name }}  {{ customer.phone }}',
+        },
         fontSize: 10,
         fontWeight: '700',
       },
@@ -30,7 +33,11 @@ function createShippingLabelDocument(): PrintDocument {
       y: 20,
       width: 80,
       height: 16,
-      props: { text: '地址：{{ customer.address }}', fontSize: 9, autoHeight: true },
+      props: {
+        content: { format: 'plain', value: '地址：{{ customer.address }}' },
+        fontSize: 9,
+        autoHeight: true,
+      },
     })
     page.elements.add({
       type: 'text',
@@ -38,7 +45,13 @@ function createShippingLabelDocument(): PrintDocument {
       y: 42,
       width: 80,
       height: 8,
-      props: { text: '内件：{{ items[0].name }} × {{ items[0].quantity }}', fontSize: 9 },
+      props: {
+        content: {
+          format: 'plain',
+          value: '内件：{{ items[0].name }} × {{ items[0].quantity }}',
+        },
+        fontSize: 9,
+      },
     })
     page.elements.add({
       type: 'barcode',
@@ -61,7 +74,12 @@ function createShippingLabelDocument(): PrintDocument {
 
 /** 批量导出：同一模板对多条数据逐份生成 PDF Blob */
 export async function exportShippingLabelsBatch(
-  recipients: Array<{ name: string; phone: string; address: string; trackingNo: string }>,
+  recipients: Array<{
+    name: string
+    phone: string
+    address: string
+    trackingNo: string
+  }>,
 ): Promise<Array<{ file: string; result: PdfResult }>> {
   const studio = createDesigner({
     initialDocument: createShippingLabelDocument(),
@@ -81,7 +99,9 @@ export async function exportShippingLabelsBatch(
       }
       const result = await studio.toPDF(input)
       results.push({ file: `label-${recipient.trackingNo}.pdf`, result })
-      console.log(`第 ${index + 1} 份完成：${result.blob.size} 字节，告警 ${result.warnings.length} 条`)
+      console.log(
+        `第 ${index + 1} 份完成：${result.blob.size} 字节，告警 ${result.warnings.length} 条`,
+      )
     }
     return results
   } finally {

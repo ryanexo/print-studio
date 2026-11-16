@@ -151,7 +151,10 @@ describe('editor architecture', () => {
     disposers.push(bindStoreEvents(store, ctx.events))
     disposers.push(ctx.events.on('element:updated', onUpdate))
     const wrapper = mount(InspectorField, {
-      props: { field: { key: 'text', label: 'Text', type: 'string' }, node },
+      props: {
+        field: { key: 'content.value', label: 'Text', type: 'string' },
+        node,
+      },
     })
     disposers.push(() => wrapper.unmount())
 
@@ -159,10 +162,12 @@ describe('editor architecture', () => {
 
     expect(update).toHaveBeenCalledWith(
       node.id,
-      { text: 'Updated' },
+      { content: { format: 'plain', value: 'Updated' } },
       { transient: true },
     )
-    expect(node.props.text).toBe('Updated')
+    expect((node.props.content as undefined | { value: string })?.value).toBe(
+      'Updated',
+    )
     expect(onUpdate).toHaveBeenCalled()
   })
 

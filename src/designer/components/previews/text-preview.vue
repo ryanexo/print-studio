@@ -3,11 +3,12 @@ import { computed } from 'vue'
 
 import type { ElementNode } from '@/core/types'
 
+import { renderRichTextLayoutHtml } from '@/core/render/rich-text-layout'
 import { useEditorContext } from '@/designer/context/editor-context'
 
 import type { TextProps } from '../../../elements/shared/text-style'
 
-import { buildTextStyle } from '../../../elements/shared/text-style'
+import { buildTextStyle, layoutText } from '../../../elements/shared/text-style'
 import VariableTextPreview from '../variable-text/variable-text-preview.vue'
 
 const props = defineProps<{
@@ -17,8 +18,14 @@ const props = defineProps<{
 const store = useEditorContext().store()
 
 const text = computed(() => {
-  const value = props.node.props.text
-  return typeof value === 'string' ? value : ''
+  const content = (props.node.props as unknown as TextProps).content
+  return content.format === 'plain' ? content.value : ''
+})
+const html = computed(() => {
+  return renderRichTextLayoutHtml(
+    layoutText(props.node.props as unknown as TextProps, props.node.width),
+    props.pxPerMm,
+  )
 })
 
 const styleObject = computed(() => {
@@ -29,9 +36,21 @@ const styleObject = computed(() => {
 <template>
   <div :style="styleObject">
     <variable-text-preview
-      v-if="!store.view.settings.previewWithData"
+      v-if="
+        !store.view.settings.previewWithData &&
+        (node.props as unknown as TextProps).content.format === 'plain'
+      "
       :text="text"
     />
-    <template v-else>{{ text }}</template>
+    <template
+      v-else-if="
+        (node.props as unknown as TextProps).content.format === 'plain' &&
+        !node.props.fragment
+      "
+    >
+      {{ text }}
+    </template>
+    <!-- eslint-disable-next-line vue/no-v-html -- Shared renderer escapes text and attributes. -->
+    <div v-else v-html="html"></div>
   </div>
 </template>

@@ -32,7 +32,9 @@ test('leaves an oversized cell blank while preserving adjacent values and source
     })
     sheet.elements.push(
       table,
-      createElement('text', { props: { text: 'other-element' } }),
+      createElement('text', {
+        props: { content: { format: 'plain', value: 'other-element' } },
+      }),
     )
     const source = { name: 'Recovery', pages: [sheet], version: '1' }
     const original = JSON.stringify(source)
@@ -284,6 +286,7 @@ test('measures wrapped rows before pagination and preserves every printed row', 
       bindings: { rows: 'items' },
       height: 20,
       props: {
+        boxHeightMm: 90,
         columns: [
           { bind: 'name', title: '需要换行的表头标题', width: 1 },
           { bind: 'amount', title: '金额', width: 1 },
@@ -316,7 +319,8 @@ test('measures wrapped rows before pagination and preserves every printed row', 
         }
       }),
     }
-    const expanded = expandDocument(template, input).document
+    const expansion = expandDocument(template, input)
+    const expanded = expansion.document
     const runtime = createRenderRuntime({
       config: () =>
         createRuntimeConfig({ rendering: { worker: true } }).rendering,
@@ -463,6 +467,7 @@ test('keeps canvas expressions and data out of layout while printing actual valu
         ],
         heightMode: 'auto',
         nullText: 'placeholder',
+        pagination: { crossPage: false },
         rows: [['DEFAULT DATA {{ data.name }}']],
         summary: {
           columns: {
@@ -690,6 +695,8 @@ test('fits built-in text in design and sample-data views', async ({ page }) => {
     const { registerBuiltinElements } = await import('/src/elements/index.ts')
     const { buildSampleInput } = await import('/src/core/data-source.ts')
     const { expandDocument } = await import('/src/core/document-expand.ts')
+    const { stripTemplateExpressions } =
+      await import('/src/core/data-context.ts')
     registerBuiltinElements()
     const entries = await createBuiltinTemplateProvider().list()
     const failures: string[] = []
@@ -722,7 +729,12 @@ test('fits built-in text in design and sample-data views', async ({ page }) => {
             width: `${node.width}mm`,
             wordBreak: 'break-word',
           })
-          element.textContent = String(props.text ?? '')
+          element.textContent = String(
+            (props.content as { value: string }).value,
+          )
+          if (!expanded.document.pages.includes(container)) {
+            element.textContent = stripTemplateExpressions(element.textContent)
+          }
           window.document.body.append(element)
           const heightMm = (element.getBoundingClientRect().height * 25.4) / 96
           element.remove()
