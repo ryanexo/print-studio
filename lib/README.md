@@ -110,6 +110,8 @@ const studio = usePrintStudio({
 
 文本元素使用 `props.content: { format: 'plain', value: '内容' }`，旧模板的 `props.text` 需迁移至 `content.value`。`format: 'rich'` 将字符串作为 HTML 富文本解析，`props.paginate: true` 开启按行自动分页；表格通过 `props.richText: true` 解析单元格 HTML。
 
+富文本元素使用浏览器盒模型保留白名单样式，自动高度与分页按实际行盒测量，PDF 使用带透明通道的 PNG 输出。表格富文本仍使用结构化共享行布局。
+
 两种途径：
 
 **代码加载**（嵌入与非嵌入方式都适用）：

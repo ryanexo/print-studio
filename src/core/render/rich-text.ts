@@ -4,10 +4,14 @@ import type { RichTextImage } from './rich-text-image'
 
 import { DesignerException } from '../errors'
 import { escapeHtml, styleToString } from './html'
-import { parseRichTextHtml } from './rich-text-html'
+import { parseRichTextHtml, sanitizeRichTextHref } from './rich-text-html'
 import { isRichTextImage, renderRichTextImage } from './rich-text-image'
 
-export { parseRichTextHtml, RICH_TEXT_STYLE_ALLOWLIST } from './rich-text-html'
+export {
+  parseRichTextHtml,
+  RICH_TEXT_STYLE_ALLOWLIST,
+  sanitizeRichTextHref,
+} from './rich-text-html'
 export type {
   RichTextImage,
   RichTextImageFit,
@@ -366,22 +370,6 @@ function flattenInline(node: RichTextInlineNode): string {
     return node.alt ?? ''
   }
   return node.text
-}
-
-export function sanitizeRichTextHref(value: string): string | undefined {
-  const href = value.trim()
-  if (
-    Array.from(href).some((character) => {
-      const code = character.charCodeAt(0)
-      return code < 32 || code === 127
-    })
-  ) {
-    return undefined
-  }
-  if (/^(https?:\/\/|mailto:|tel:|#)/i.test(href)) {
-    return href
-  }
-  return undefined
 }
 
 function isValidTextNode(node: Record<string, unknown>): boolean {

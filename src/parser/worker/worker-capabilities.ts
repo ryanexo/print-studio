@@ -70,7 +70,10 @@ export function getWorkerCapabilities(
       ) {
         return { expand: false, html: false }
       }
-      html &&= definition.worker.html
+      html &&=
+        typeof definition.worker.html === 'function'
+          ? definition.worker.html(node)
+          : definition.worker.html
     }
   }
   return { expand: true, html }

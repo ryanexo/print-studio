@@ -20,15 +20,15 @@ afterEach(() => {
 describe('parser error propagation', () => {
   it('preserves rotated rich text when an embedded image fails', async () => {
     let rasterizedHtml = ''
-    vi.spyOn(imageLoader, 'loadImageElement').mockImplementation(
-      async (src) => {
+    const loadImage = vi
+      .spyOn(imageLoader, 'loadImageElement')
+      .mockImplementation(async (src) => {
         if (src === '/bad.png') {
           throw new Error('Failed image')
         }
         rasterizedHtml = decodeURIComponent(src.slice(src.indexOf(',') + 1))
         return document.createElement('img')
-      },
-    )
+      })
     const addImage = vi
       .spyOn(
         jsPDF.API as unknown as Record<string, (...args: unknown[]) => unknown>,
@@ -39,7 +39,7 @@ describe('parser error propagation', () => {
     elements.register({
       ...rectElement,
       toHtml: () =>
-        '<p>Before<img data-rich-text-image="true" src="/bad.png" alt="Failed photo" style="width:20mm;height:10mm" />After</p>',
+        '<p>Before<img data-rich-text-image="true" src="/bad.png" alt="Failed photo" style="width:20mm;height:10mm" /><img data-rich-text-image="true" src="/bad.png" alt="Same failed photo" style="width:20mm;height:10mm" />After</p>',
     })
     const page = createPage()
     const node = createElement('rect', {}, elements)
@@ -51,7 +51,10 @@ describe('parser error propagation', () => {
       { onWarning: (message) => warnings.push(message) },
     )
     expect(output).toBeInstanceOf(Blob)
-    expect(warnings).toHaveLength(1)
+    expect(warnings).toHaveLength(2)
+    expect(
+      loadImage.mock.calls.filter(([source]) => source === '/bad.png'),
+    ).toHaveLength(1)
     expect(rasterizedHtml).toContain('Before')
     expect(rasterizedHtml).toContain('Failed photo')
     expect(rasterizedHtml).toContain('After')

@@ -14,6 +14,10 @@ import type {
 
 import { isNoColor } from '@/core/render/color'
 import {
+  buildBrowserRichTextHtml,
+  measureBrowserRichText,
+} from '@/core/render/rich-text-browser'
+import {
   layoutTextContent,
   scaleRichTextImageLine,
 } from '@/core/render/rich-text-layout'
@@ -60,13 +64,27 @@ export function textLayoutOptions(
 }
 
 export function layoutText(props: TextProps, width: number): RichTextLayout {
-  const layout = layoutTextContent(
-    props.content,
-    textLayoutOptions(props, width),
-  )
+  const options = textLayoutOptions(props, width)
+  const html =
+    props.content.format === 'rich'
+      ? buildBrowserRichTextHtml(
+          props.content.value,
+          options,
+          props.textDecoration,
+        )
+      : undefined
+  const browserLayout = html
+    ? measureBrowserRichText(html, options, props.fragment?.imageScales)
+    : undefined
+  const layout = browserLayout ?? layoutTextContent(props.content, options)
+  if (html && !browserLayout) {
+    layout.html = html
+    layout.htmlOffset = 0
+  }
   for (const [index, line] of layout.lines.entries()) {
     const scale = props.fragment?.imageScales?.[index]
     if (
+      !browserLayout &&
       scale !== undefined &&
       scale > 0 &&
       scale <= 1 &&
@@ -76,14 +94,16 @@ export function layoutText(props: TextProps, width: number): RichTextLayout {
       layout.lines[index] = scaleRichTextImageLine(line, scale)
     }
   }
-  let cursor = 0
-  for (const line of layout.lines) {
-    const delta = cursor - line.y
-    line.runs.forEach((run) => {
-      run.y += delta
-    })
-    line.y = cursor
-    cursor += line.height
+  if (!browserLayout) {
+    let cursor = 0
+    for (const line of layout.lines) {
+      const delta = cursor - line.y
+      line.runs.forEach((run) => {
+        run.y += delta
+      })
+      line.y = cursor
+      cursor += line.height
+    }
   }
   const selected = props.fragment
     ? layout.lines.slice(props.fragment.start, props.fragment.end)
@@ -109,7 +129,11 @@ export function layoutText(props: TextProps, width: number): RichTextLayout {
   })
   return {
     ...layout,
-    height: lines.reduce((height, line) => height + line.height, 0),
+    height: props.fragment
+      ? lines.reduce((height, line) => height + line.height, 0)
+      : layout.height,
+    htmlClip: Boolean(props.fragment),
+    htmlOffset: (layout.htmlOffset ?? 0) + offset,
     lines,
   }
 }

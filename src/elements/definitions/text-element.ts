@@ -9,6 +9,7 @@ import { getPageContentRect } from '@/core/page-layout'
 import { isNoColor } from '@/core/render/color'
 import { escapeHtml, styleToString } from '@/core/render/html'
 import { richTextToPlainText } from '@/core/render/rich-text'
+import { buildBrowserRichTextHtml } from '@/core/render/rich-text-browser'
 import {
   collectTextContentFonts,
   paginateRichTextLayout,
@@ -465,12 +466,20 @@ export const textElement = defineElement({
     })
   },
   previewExpressionKeys: ['content'],
+  rasterizePdf: (node) =>
+    (node.props as unknown as TextProps).content.format === 'rich',
   shortcut: 't',
   toHtml(ctx) {
     const props = ctx.props as unknown as TextProps
-    const style = styleToString(buildTextStyle(props))
+    const style = styleToString({
+      ...buildTextStyle(props),
+      height: `${ctx.node.height}mm`,
+    })
     if (props.content.format === 'plain' && !props.fragment) {
       return `<div style="${style}">${escapeHtml(props.content.value)}</div>`
+    }
+    if (props.content.format === 'rich' && !props.fragment) {
+      return `<div style="${style}">${buildBrowserRichTextHtml(props.content.value, textLayoutOptions(props, ctx.node.width), props.textDecoration)}</div>`
     }
     return `<div style="${style}">${renderRichTextLayoutHtml(layoutText(props, ctx.node.width))}</div>`
   },
@@ -537,6 +546,6 @@ export const textElement = defineElement({
   type: 'text',
   worker: {
     canExpand: (node) => !node.props.autoHeight && !node.props.paginate,
-    html: true,
+    html: (node) => !(node.props as unknown as TextProps).fragment,
   },
 })

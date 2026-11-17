@@ -82,6 +82,10 @@ export interface RichTextLine {
 
 export interface RichTextLayout {
   height: number
+  /** 浏览器原生排版内容与当前片段在原内容中的纵向偏移（mm）。 */
+  html?: string
+  htmlClip?: boolean
+  htmlOffset?: number
   letterSpacing: number
   lines: RichTextLine[]
   width: number
@@ -392,6 +396,7 @@ export function paginateRichTextLayout(
   let height = 0
   let index = 0
   let capacity = getAvailableHeight(index)
+  let sourceOffset = 0
   validateCapacity(capacity)
   for (const originalLine of layout.lines) {
     let line = originalLine
@@ -399,7 +404,18 @@ export function paginateRichTextLayout(
       line.height > capacity + 0.000001 ||
       height + line.height > capacity + 0.000001
     ) {
-      chunks.push({ ...layout, height, lines })
+      chunks.push({
+        ...layout,
+        height,
+        ...(layout.html
+          ? {
+              htmlClip: true,
+              htmlOffset: (layout.htmlOffset ?? 0) + sourceOffset,
+            }
+          : {}),
+        lines,
+      })
+      sourceOffset = originalLine.y
       lines = []
       height = 0
       index += 1
@@ -427,7 +443,17 @@ export function paginateRichTextLayout(
     height += line.height
   }
   if (lines.length || chunks.length === 0) {
-    chunks.push({ ...layout, height, lines })
+    chunks.push({
+      ...layout,
+      height,
+      ...(layout.html
+        ? {
+            htmlClip: true,
+            htmlOffset: (layout.htmlOffset ?? 0) + sourceOffset,
+          }
+        : {}),
+      lines,
+    })
   }
   return chunks
 }
@@ -470,6 +496,12 @@ export function renderRichTextLayoutHtml(
 ): string {
   if (!Number.isFinite(pxPerMm) || pxPerMm <= 0) {
     throw new Error('Invalid rich text pixel density')
+  }
+  if (layout.html) {
+    const scale = pxPerMm / PX_PER_MM
+    const height = layout.height * pxPerMm
+    const offset = (layout.htmlOffset ?? 0) * PX_PER_MM
+    return `<div class="rich-text__layout" style="position:relative;flex-shrink:0;overflow:${layout.htmlClip ? 'hidden' : 'visible'};width:${layout.width * pxPerMm}px;height:${height}px"><div style="position:absolute;left:0;top:0;transform-origin:top left;transform:scale(${scale})"><div style="position:relative;top:${-offset}px">${layout.html}</div></div></div>`
   }
   const runs = layout.lines
     .flatMap((line) => line.runs)

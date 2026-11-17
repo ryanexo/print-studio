@@ -17,7 +17,11 @@ import type {
 
 import { DesignerException } from '../errors'
 import { resolvePdfColor } from './color'
-import { sanitizeRichTextImageSrc } from './rich-text-image'
+import { escapeHtml } from './html'
+import {
+  renderRichTextImage,
+  sanitizeRichTextImageSrc,
+} from './rich-text-image'
 
 type HtmlNode = DefaultTreeAdapterTypes.ChildNode
 type HtmlElement = DefaultTreeAdapterTypes.Element
@@ -132,6 +136,144 @@ const namedColors: Record<string, string> = {
   yellow: '#ffff00',
 }
 
+/** 保留白名单 CSS 与嵌套盒模型，由浏览器统一排版；输出同时适用于 XHTML。 */
+export function sanitizeRichTextHtml(html: string): string {
+  const root = parseFragment(html)
+  let remaining = 100000
+  const inlineTags = new Set([
+    'a',
+    'b',
+    'br',
+    'code',
+    'del',
+    'em',
+    'font',
+    'i',
+    'img',
+    'mark',
+    's',
+    'small',
+    'span',
+    'strike',
+    'strong',
+    'sub',
+    'sup',
+    'u',
+  ])
+
+  function render(node: HtmlNode, depth: number): string {
+    remaining -= 1
+    if (depth > 32 || remaining < 0) {
+      throw new DesignerException(trans('core.richText.invalidDocument'), {
+        code: 'rich-text.invalid-document',
+      })
+    }
+    if ('value' in node) {
+      return escapeHtml(node.value)
+    }
+    if (!('tagName' in node) || ignoredTags.has(node.tagName)) {
+      return ''
+    }
+    const children = node.childNodes
+      .map((child) => render(child, depth + 1))
+      .join('')
+    if (!blockTags.has(node.tagName) && !inlineTags.has(node.tagName)) {
+      return children
+    }
+    const declarations = readSafeDeclarations(node)
+    const css = declarations.map(([key, value]) => `${key}:${value}`).join(';')
+    if (node.tagName === 'img') {
+      return renderRichTextImage(
+        readRichTextImage(node),
+        `box-sizing:border-box;${css}`,
+      )
+    }
+    const defaults = ['all:unset', 'box-sizing:border-box']
+    if (blockTags.has(node.tagName)) {
+      defaults.push('display:block')
+    }
+    if (/^h[1-6]$/u.test(node.tagName)) {
+      defaults.push(
+        `font-size:${[2, 1.5, 1.17, 1, 0.83, 0.67][Number(node.tagName[1]) - 1]}em`,
+        'font-weight:bold',
+      )
+    }
+    if (node.tagName === 'ul' || node.tagName === 'ol') {
+      defaults.push(
+        'padding-left:1.5em',
+        `list-style-type:${node.tagName === 'ol' ? 'decimal' : 'disc'}`,
+      )
+    }
+    if (node.tagName === 'li') {
+      defaults.push('display:list-item')
+    }
+    const mark = tagMarks[node.tagName]
+    if (mark === 'bold') {
+      defaults.push('font-weight:bold')
+    } else if (mark === 'italic') {
+      defaults.push('font-style:italic')
+    } else if (mark === 'underline' || mark === 'strike') {
+      defaults.push(
+        `text-decoration:${mark === 'strike' ? 'line-through' : 'underline'}`,
+      )
+    }
+    if (node.tagName === 'sup' || node.tagName === 'sub') {
+      defaults.push(
+        'font-size:80%',
+        `vertical-align:${node.tagName === 'sup' ? 'super' : 'sub'}`,
+      )
+    }
+    if (node.tagName === 'a') {
+      defaults.push('color:inherit', 'text-decoration:inherit')
+    }
+    if (node.tagName === 'font') {
+      const color = readColor(attribute(node, 'color'))
+      const family = readFontFamily(attribute(node, 'face'))
+      if (color) {
+        defaults.push(`color:${color}`)
+      }
+      if (family) {
+        defaults.push(`font-family:${family}`)
+      }
+    }
+    let attributes = ` style="${escapeHtml([...defaults, css].join(';'))}"`
+    if (node.tagName === 'a') {
+      const href = sanitizeRichTextHref(attribute(node, 'href') ?? '')
+      if (href) {
+        attributes += ` href="${escapeHtml(href)}"`
+      }
+    }
+    if (node.tagName === 'ol') {
+      const start = Number(attribute(node, 'start'))
+      if (Number.isSafeInteger(start) && start > 0) {
+        attributes += ` start="${start}"`
+      }
+    }
+    if (node.tagName === 'br') {
+      return `<br${attributes} />`
+    }
+    return `<${node.tagName}${attributes}>${children}</${node.tagName}>`
+  }
+
+  return root.childNodes.map((node) => render(node, 0)).join('')
+}
+
+export function sanitizeRichTextHref(value: string): string | undefined {
+  const href = value.trim()
+  if (
+    Array.from(href).some((character) => {
+      const code = character.charCodeAt(0)
+      return code < 32 || code === 127
+    })
+  ) {
+    return undefined
+  }
+  if (/^(https?:\/\/|mailto:|tel:|#)/i.test(href)) {
+    return href
+  }
+  return undefined
+}
+
 /** HTML 仅转换为已有布局支持的节点与样式，不执行脚本或加载外部资源。 */
 export function parseRichTextHtml(html: string): RichTextDocument {
   const root = parseFragment(html)
@@ -159,28 +301,7 @@ export function parseRichTextHtml(html: string): RichTextDocument {
       return []
     }
     if (node.tagName === 'img') {
-      const src = sanitizeRichTextImageSrc(attribute(node, 'src') ?? '')
-      const style = readDeclarations(node)
-      const image: RichTextImage = {
-        alt: attribute(node, 'alt') ?? undefined,
-        height:
-          (readImageLength(style.height, false) as number | undefined) ??
-          readImageAttribute(attribute(node, 'height')),
-        maxHeight: readImageLength(style['max-height'], false) as
-          number | undefined,
-        maxWidth: readImageLength(style['max-width'], true),
-        minHeight: readImageLength(style['min-height'], false) as
-          number | undefined,
-        minWidth: readImageLength(style['min-width'], true),
-        objectFit: readImageFit(style['object-fit']),
-        objectPosition: readImagePosition(style['object-position']),
-        src: src ?? '',
-        type: 'image',
-        width:
-          readImageLength(style.width, true) ??
-          readImageAttribute(attribute(node, 'width')),
-      }
-      return [image]
+      return [readRichTextImage(node)]
     }
     if (node.tagName === 'br') {
       return [{ type: 'break' }]
@@ -320,8 +441,8 @@ function attribute(element: HtmlElement, name: string): string | undefined {
   return element.attrs.find((item) => item.name === name)?.value
 }
 
-function readDeclarations(element: HtmlElement): Record<string, string> {
-  const css: Record<string, string> = {}
+function readSafeDeclarations(element: HtmlElement): [string, string][] {
+  const declarations: [string, string][] = []
   for (const declaration of (attribute(element, 'style') ?? '').split(';')) {
     const separator = declaration.indexOf(':')
     if (separator < 0) {
@@ -333,6 +454,14 @@ function readDeclarations(element: HtmlElement): Record<string, string> {
     if (!styleAllowlist.has(key) || !isSafeCssValue(value)) {
       continue
     }
+    declarations.push([key, value])
+  }
+  return declarations
+}
+
+function readDeclarations(element: HtmlElement): Record<string, string> {
+  const css: Record<string, string> = {}
+  for (const [key, value] of readSafeDeclarations(element)) {
     if (key === 'text-decoration') {
       const tokens = value.match(/rgba?\([^)]*\)|[^\s]+/gu) ?? []
       const lines = tokens.filter((token) =>
@@ -353,11 +482,15 @@ function readDeclarations(element: HtmlElement): Record<string, string> {
             token === color,
         )
       ) {
+        delete css['text-decoration-line']
+        delete css['text-decoration-style']
+        delete css['text-decoration-color']
         css['text-decoration-line'] = lines.join(' ') || 'none'
         css['text-decoration-style'] = decorationStyle ?? 'solid'
         css['text-decoration-color'] = color ?? 'currentcolor'
       }
     } else {
+      delete css[key]
       css[key] = value
     }
   }
@@ -688,4 +821,27 @@ function readImageAttribute(value?: string): number | undefined {
     return (Number(value) * 25.4) / 96
   }
   return undefined
+}
+
+function readRichTextImage(element: HtmlElement): RichTextImage {
+  const style = readDeclarations(element)
+  return {
+    alt: attribute(element, 'alt'),
+    height:
+      (readImageLength(style.height, false) as number | undefined) ??
+      readImageAttribute(attribute(element, 'height')),
+    maxHeight: readImageLength(style['max-height'], false) as
+      number | undefined,
+    maxWidth: readImageLength(style['max-width'], true),
+    minHeight: readImageLength(style['min-height'], false) as
+      number | undefined,
+    minWidth: readImageLength(style['min-width'], true),
+    objectFit: readImageFit(style['object-fit']),
+    objectPosition: readImagePosition(style['object-position']),
+    src: sanitizeRichTextImageSrc(attribute(element, 'src') ?? '') ?? '',
+    type: 'image',
+    width:
+      readImageLength(style.width, true) ??
+      readImageAttribute(attribute(element, 'width')),
+  }
 }

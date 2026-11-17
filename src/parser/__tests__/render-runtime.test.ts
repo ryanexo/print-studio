@@ -188,6 +188,14 @@ describe('render execution routing', () => {
     expect(getWorkerCapabilities(document, false).html).toBe(true)
   })
 
+  it('keeps browser-measured text fragments on the main thread', () => {
+    const document = documentWith('text')
+    document.pages[0].elements[0].props.fragment = { end: 2, start: 1 }
+    expect(getWorkerCapabilities(document, false).html).toBe(false)
+    delete document.pages[0].elements[0].props.fragment
+    expect(getWorkerCapabilities(document, false).html).toBe(true)
+  })
+
   it('checks inherited template elements as well as page elements', () => {
     const document = documentWith('rect')
     const page = createPage()

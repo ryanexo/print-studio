@@ -10,6 +10,7 @@ import {
   RICH_TEXT_STYLE_ALLOWLIST,
   richTextToPlainText,
 } from '../render/rich-text'
+import { sanitizeRichTextHtml } from '../render/rich-text-html'
 
 const document: RichTextDocument = {
   children: [
@@ -41,6 +42,28 @@ const document: RichTextDocument = {
 }
 
 describe('rich text renderer', () => {
+  it('preserves image dimensions supplied as HTML attributes', () => {
+    const html = sanitizeRichTextHtml(
+      '<img src="/image.png" width="96" height="48" alt="Picture" />',
+    )
+    expect(Number(html.match(/; width: ([\d.]+)mm/u)?.[1])).toBeCloseTo(25.4)
+    expect(Number(html.match(/; height: ([\d.]+)mm/u)?.[1])).toBeCloseTo(12.7)
+    expect(html).toContain('alt="Picture"')
+  })
+  it('preserves nested box styles and CSS shorthand order while filtering unsafe input', () => {
+    const html = sanitizeRichTextHtml(
+      '<div onclick="alert(1)" style="padding:2mm;border:1px solid red;border-left:3px dashed blue;border:2px solid green;position:fixed;background-color:rgba(255,0,0,.3)">' +
+        '<span style="text-decoration:overline 2px rebeccapurple;vertical-align:middle">A&amp;B</span>' +
+        '<a href="javascript:alert(1)">Unsafe link</a><script>alert(1)</script></div>',
+    )
+    expect(html).toContain('padding:2mm')
+    expect(html).toContain('border-left:3px dashed blue;border:2px solid green')
+    expect(html).toContain('background-color:rgba(255,0,0,.3)')
+    expect(html).toContain('text-decoration:overline 2px rebeccapurple')
+    expect(html).toContain('vertical-align:middle')
+    expect(html).toContain('A&amp;B')
+    expect(html).not.toMatch(/onclick|javascript:|<script|position:fixed/u)
+  })
   it('keeps the exact style allowlist and ignores unsafe or unknown declarations', () => {
     expect(RICH_TEXT_STYLE_ALLOWLIST).toEqual([
       'color',
