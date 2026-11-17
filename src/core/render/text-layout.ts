@@ -144,6 +144,22 @@ export function measureTextWidth(
   return base + letterSpacingPx * (text.length - 1)
 }
 
+/** 行顶到 alphabetic 基线的距离，包含 CSS 行高分配的上下半行距。 */
+export function measureTextBaselinePx(
+  fontCss: string,
+  fontSizePx: number,
+  lineHeight: number,
+): number {
+  const ctx = getMeasureContext()
+  ctx.font = fontCss
+  ctx.textBaseline = 'alphabetic'
+  const metrics = ctx.measureText('')
+  // 旧引擎缺少字体边界度量时，仍按字号保留上下半行距。
+  const ascent = metrics.fontBoundingBoxAscent ?? fontSizePx * 0.8
+  const descent = metrics.fontBoundingBoxDescent ?? fontSizePx * 0.2
+  return (fontSizePx * lineHeight + ascent - descent) / 2
+}
+
 /**
  * 单行省略：空白折叠为单个空格（对应 CSS nowrap），超宽时按字符截断并追加省略号。
  */

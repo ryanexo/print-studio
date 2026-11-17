@@ -1,62 +1,88 @@
 # Print Studio
 
-Print Studio 是一款轻量级 Web 打印解决方案，提供可视化模板设计、动态数据绑定与打印输出能力。支持独立使用或嵌入业务系统，只需接入模板和业务数据，即可完成预览、打印及 HTML / PDF 导出，无需额外部署服务端。
+Print Studio 是一个 Web 打印模板设计与输出工具。通过可视化设计器创建模板、绑定业务数据，即可预览、打印或导出 HTML 和 PDF。它既可以作为独立应用使用，也可以嵌入业务系统，适用于标签、面单、订单和报表等场景。
 
-项目提供独立 Web 应用、可嵌入的设计器、纯输出运行时，以及官方文档站。没有服务端程序、数据库或内置业务数据接口；文档模型、数据绑定和布局计算在浏览器内完成，业务系统负责提供模板和打印数据。
+[在线体验](https://print-studio-docs.github.io/playground/index.html) · [快速开始](https://print-studio-docs.github.io/guide/getting-started) · [完整文档](https://print-studio-docs.github.io/)
 
-## 开发环境
+![Print Studio 可视化设计器](docs/lib/public/images/designer-first-example.png)
 
-- Node.js 22.12 或更高版本
-- pnpm
+## 功能
+
+- **可视化设计**：支持多页面、参考线、对齐吸附、撤销重做及模板库。
+- **打印元素**：内置文本、矩形、圆形、线条、图片、条形码、二维码和表格。
+- **数据驱动**：使用数据绑定和循环区块生成标签、单据及批量打印内容，支持自动分页。
+- **预览与输出**：支持打印预览、浏览器打印以及 HTML、PDF 导出。
+- **灵活接入**：可嵌入设计器，也可使用纯输出运行时；通过插件、元素和解析器注册机制扩展。
+
+模板以 JSON 文档保存，业务系统负责提供模板和打印数据。浏览器端设计和输出无需部署服务端；仓库也包含用于模板管理和服务端输出的可选服务。
+
+## 快速开始
+
+需要 Node.js 22.12 或更高版本以及 pnpm。
 
 ```bash
 pnpm install
 pnpm dev
 ```
 
-## 常用命令
+启动后访问终端显示的地址，即可使用独立设计器。也可以直接打开[在线演练场](https://print-studio-docs.github.io/playground/index.html)体验。
 
-| 命令              | 说明                                               |
-| ----------------- | -------------------------------------------------- |
-| `pnpm dev`        | 启动独立设计器开发服务                             |
-| `pnpm typecheck`  | 执行类型检查                                       |
-| `pnpm build:web`  | 构建独立 Web 应用                                  |
-| `pnpm build:lib`  | 构建可发布库到 `dist/lib/`，并复制 `lib/README.md` |
-| `pnpm build`      | 完整构建 Web、库、服务端渲染和文档站               |
-| `pnpm test`       | 运行单元测试                                       |
-| `pnpm docs:dev`   | 启动文档站开发服务                                 |
-| `pnpm docs:build` | 构建文档站                                         |
-| `pnpm lint`       | 执行 ESLint                                        |
+## 集成到业务系统
 
-提交前必须通过 `pnpm build`。
+安装发布包：
+
+```bash
+pnpm add @printstack/print-studio
+```
+
+在 Vue 应用中嵌入设计器：
+
+```vue
+<script setup lang="ts">
+import { PrintDesigner, useDesigner } from '@printstack/print-studio/vue'
+
+const studio = useDesigner()
+</script>
+
+<template>
+  <div style="height: 80vh">
+    <PrintDesigner :studio="studio" />
+  </div>
+</template>
+```
+
+非 Vue 应用可通过 `studio.mount()` 挂载设计器；已有模板时，也可不挂载界面，直接使用 `createDesigner()` 或 `createPrinter()` 输出。保存、加载模板及打印数据的完整接入方式见[快速开始](https://print-studio-docs.github.io/guide/getting-started)和[纯输出运行时](https://print-studio-docs.github.io/reference/renderer)。
+
+发布包采用 ESM，模板渲染依赖浏览器环境；服务端输出需要无头浏览器等宿主。更多安装与兼容性说明见 [lib/README.md](lib/README.md)。
+
+## 开发
+
+| 命令 | 说明 |
+| --- | --- |
+| `pnpm dev` | 启动独立设计器开发服务 |
+| `pnpm build` | 类型检查并构建 Web、库、服务端渲染和文档站 |
+| `pnpm build:web` / `pnpm build:lib` | 分别构建 Web 应用或发布库 |
+| `pnpm typecheck` | 执行类型检查 |
+| `pnpm test` | 运行单元测试 |
+| `pnpm lint` | 执行 ESLint |
+| `pnpm docs:dev` / `pnpm docs:build` | 启动或构建文档站 |
+
+提交前必须通过 `pnpm build`。开发约束和扩展方式见 [AGENTS.md](AGENTS.md)。
 
 ## 项目结构
 
-- `src/`：核心模型、设计器、解析器、运行时和业务插件
-- `build/`：Vite 构建插件与库发布清单生成
-- `lib/README.md`：npm 发布包使用说明源文件
-- `docs/lib/`：官方文档站源码
-- `tests/`：端到端及文档测试
+| 路径            | 说明                                         |
+| --------------- | -------------------------------------------- |
+| `src/`          | 核心模型、设计器、元素、解析器、运行时和插件 |
+| `server/`       | 可选服务端及渲染入口                         |
+| `build/`        | 构建插件与库发布清单生成                     |
+| `lib/README.md` | npm 发布包使用说明                           |
+| `docs/lib/`     | 文档站源码                                   |
+| `tests/`        | 端到端、服务端及文档测试                     |
 
-## 架构与开发约束
+## 文档
 
-开发前请阅读：
-
-- [AGENTS.md](AGENTS.md)
-- [.agents/architecture.md](.agents/architecture.md)
-- [.agents/coding-rules.md](.agents/coding-rules.md)
-- [.agents/extension-guide.md](.agents/extension-guide.md)
-- [.agents/glossary.md](.agents/glossary.md)
-
-涉及事件流的修改，可在开发控制台观察：
-
-```js
-const off = window.__designer.events.on('*', console.log)
-off()
-```
-
-## 文档与发布包说明
-
-面向 npm 用户的安装、入口、API 示例和运行限制维护在 [`lib/README.md`](lib/README.md)。执行 `pnpm build:lib` 时，构建插件会将该文件写入 `dist/lib/README.md`，并与生成的 `package.json`、JavaScript 和类型声明一起组成发布包。
-
-完整功能与 API 文档见 [Print Studio 官方文档](https://print-studio-docs.github.io/)。
+- [循序渐进教程](https://print-studio-docs.github.io/tutorial/)：设计模板、绑定数据、预览和输出。
+- [API 参考](https://print-studio-docs.github.io/reference/studio)：设计器、输出、元素及数据绑定。
+- [插件与扩展](https://print-studio-docs.github.io/reference/plugins)：扩展元素、解析器、命令和面板。
+- [业务案例](https://print-studio-docs.github.io/examples/product-label)：标签、面单、单据与批量导出示例。

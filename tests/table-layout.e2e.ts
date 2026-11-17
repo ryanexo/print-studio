@@ -265,6 +265,71 @@ test('keeps the built-in invoice and its following bands on the ticket after ove
   expect(result.warnings).toEqual([])
 })
 
+test('exports invoice continuation tables at full width across multiple pages', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/')
+  const result = await page.evaluate(async () => {
+    const { default: template } =
+      await import('/src/designer/template-library/builtin/invoice.json')
+    const { buildSampleInput } = await import('/src/core/data-source.ts')
+    const { createRenderRuntime } =
+      await import('/src/parser/render-runtime.ts')
+    const { createRuntimeConfig } = await import('/src/core/runtime-config.ts')
+    const input = structuredClone(buildSampleInput(template))
+    const invoice = input.invoice as { items: unknown[] }
+    invoice.items = Array.from({ length: 3 }, () => invoice.items).flat()
+    const original = JSON.stringify(template)
+    const runtime = createRenderRuntime({
+      config: () =>
+        createRuntimeConfig({ rendering: { worker: true } }).rendering,
+    })
+    try {
+      const html = await runtime.html(template, input)
+      const pdf = await runtime.pdf(template, input)
+      const bytes = await pdf.blob.arrayBuffer()
+      return {
+        html: html.html,
+        pdf: Array.from(new Uint8Array(bytes)),
+        rowCount: invoice.items.length,
+        unchanged: JSON.stringify(template) === original,
+        warnings: [...html.warnings, ...pdf.warnings],
+      }
+    } finally {
+      runtime.dispose()
+    }
+  })
+  expect(result.unchanged).toBe(true)
+  expect(result.warnings).toEqual([])
+  await page.setContent(result.html)
+  const tables = page.locator('.print-page table')
+  const rendered = await tables.all()
+  expect(rendered.length).toBeGreaterThan(2)
+  for (const table of rendered.slice(1)) {
+    const geometry = await table.evaluate((element) => {
+      return {
+        columns: element.querySelectorAll('col').length,
+        widthMm: (element.getBoundingClientRect().width * 25.4) / 96,
+      }
+    })
+    expect(geometry.columns).toBe(8)
+    expect(geometry.widthMm).toBeCloseTo(190, 1)
+  }
+  const printedRows = await tables.locator('tbody tr').evaluateAll((rows) => {
+    return rows.slice(1).filter((row) => row.textContent?.trim()).length
+  })
+  expect(printedRows).toBe(result.rowCount)
+  const pdf = Buffer.from(result.pdf)
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+  expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(
+    rendered.length,
+  )
+  await testInfo.attach('invoice.pdf', {
+    body: pdf,
+    contentType: 'application/pdf',
+  })
+})
+
 test('measures wrapped rows before pagination and preserves every printed row', async ({
   page,
 }) => {

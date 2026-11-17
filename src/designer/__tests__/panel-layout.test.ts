@@ -447,9 +447,11 @@ describe('panel layout', () => {
     dispatchPointer(window, 'pointermove', 200, 200)
     await nextTick()
     expect(panel.drag?.target?.placement).toBe('float')
+    expect(getComputedStyle(document.body).cursor).toBe('grabbing')
     dispatchPointer(window, 'pointercancel')
     await nextTick()
     expect(panel.drag).toBeNull()
+    expect(getComputedStyle(document.body).cursor).not.toBe('grabbing')
     expect(panel.floatingColumns).toHaveLength(0)
     dispatchPointer(
       wrapper.get('[data-dock-tab="one"]').element,
@@ -460,6 +462,7 @@ describe('panel layout', () => {
     dispatchPointer(window, 'pointermove', 200, 200)
     wrapper.unmount()
     expect(panel.drag).toBeNull()
+    expect(getComputedStyle(document.body).cursor).not.toBe('grabbing')
     dispatchPointer(window, 'pointerup', 200, 200)
     expect(panel.floatingColumns).toHaveLength(0)
     expect(

@@ -52,5 +52,6 @@ page.elements.add({
 ## 注意事项
 
 - 旧模板需将 `props.content.value` 迁移到 `props.text`；当前不再读取 `props.content`，也不再支持富文本与文本自动分页。
-- 画布内双击可直接内联编辑文本。
+- 画布内双击可直接内联编辑文本；失焦、选中其他元素或按 `Ctrl+Enter` 保存，按 `Escape` 放弃本次编辑。
 - `autoHeight: true` 时高度以内容为准，拖拽设置的高度会被内容重算覆盖。
+- `verticalAlign` 对齐包含行高留白的文本行框；PDF 按字体度量与 `lineHeight` 定位基线，`padding` 另计。

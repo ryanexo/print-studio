@@ -200,7 +200,7 @@ export function prunePageExtensions(
   let removed: boolean
   do {
     const templates = document.templates ?? []
-    document.templates = templates.filter((template) => {
+    const remainingTemplates = templates.filter((template) => {
       if (!template.owner) {
         return true
       }
@@ -218,7 +218,10 @@ export function prunePageExtensions(
           .some((reference) => reference.templateId === template.id) ?? false
       )
     })
-    removed = document.templates.length !== templates.length
+    removed = remainingTemplates.length !== templates.length
+    if (removed) {
+      document.templates = remainingTemplates
+    }
   } while (removed)
 }
 

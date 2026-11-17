@@ -105,6 +105,68 @@ function rows(document: PrintDocument, index: number): string[][] {
 }
 
 describe('overflow detail layouts', () => {
+  it.each([
+    ['fixed', true],
+    ['fixed', false],
+    ['percent', true],
+    ['percent', false],
+  ] as const)(
+    'keeps implicit continuation weights independent of source %s widths (managed: %s)',
+    (widthMode, managed) => {
+      const { document, layout, table, target } = fixture()
+      if (managed) {
+        layout.owner = { elementId: table.id, purpose: 'overflow' }
+      }
+      layout.requiredElements = [{ elementId: target.id, type: target.type }]
+      target.bindings = { rows: 'items' }
+      table.props.columns = [
+        { bind: 'name', title: '名称', width: 60, widthMode },
+        { bind: 'amount', title: '金额', width: 40, widthMode },
+      ]
+      target.props.columns = [
+        { title: '旧名称', width: 3 },
+        { title: '旧金额', width: 1 },
+      ]
+      const original = JSON.stringify(document)
+      if (managed) {
+        const canvas = resolvePageExtensionNode(
+          document,
+          target,
+          elementRegistry,
+        )
+        expect(canvas.props.columns).toMatchObject([
+          { title: '名称', width: 3, widthMode: 'weight' },
+          { title: '金额', width: 1, widthMode: 'weight' },
+        ])
+      }
+
+      for (const source of [
+        document,
+        deserializeDocument(JSON.parse(JSON.stringify(document))).document,
+      ]) {
+        const result = expandDocument(source, input(40))
+        expect(result.warnings).toEqual([])
+        expect(result.document.pages.length).toBeGreaterThan(2)
+        expect(
+          result.document.pages.slice(1).flatMap((page) => {
+            return page.elements[1].props.rows
+          }),
+        ).toHaveLength(40)
+        for (const page of result.document.pages.slice(1)) {
+          const node = page.elements[1]
+          const props = normalizeTableProps(node.props) as unknown as TableProps
+          const grid = buildTableLayout(props, {
+            elementHeightMm: node.height,
+            elementWidthMm: node.width,
+          })
+          expect(grid.colWidthsMm).toEqual([135, 45])
+          expect(grid.widthMm).toBe(180)
+        }
+      }
+      expect(JSON.stringify(document)).toBe(original)
+    },
+  )
+
   it.each(['all', 'remaining'] as const)(
     'applies independent message alignment in %s scope through HTML and PDF',
     (scope) => {

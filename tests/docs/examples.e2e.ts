@@ -389,7 +389,7 @@ test('设计器状态案例实时更新状态面板', async ({ page }) => {
 test('Playground 编辑模式可运行示例并输出控制台日志', async ({ page }) => {
   await page.goto('/playground/index.html?mode=editor&example=quick-start')
   const code = page.locator('.pg-monaco .view-line')
-  await expect(code.first()).toContainText('createPrintStudio', {
+  await expect(code.first()).toContainText('createDesigner', {
     timeout: 30000,
   })
   const runner = page.frameLocator('iframe[title="Playground 运行预览"]')

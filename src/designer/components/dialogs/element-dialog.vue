@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isEqual } from 'es-toolkit'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import type { SFormSchema, SFormValues } from '@/components/s-form'
@@ -97,7 +98,7 @@ const transformFields = computed(() => {
   })
 })
 
-const sections = computed<InspectorSection[]>(() => {
+const sections = computed<InspectorSection[]>((previous) => {
   if (!node.value) {
     return []
   }
@@ -118,7 +119,7 @@ const sections = computed<InspectorSection[]>(() => {
     return sections.flatMap((section) => section.fields)
   })
 
-  return selectionSections[0]
+  const nextSections = selectionSections[0]
     .map((section) => {
       return {
         ...section,
@@ -135,6 +136,8 @@ const sections = computed<InspectorSection[]>(() => {
       }
     })
     .filter((section) => section.fields.length > 0)
+
+  return previous && isEqual(previous, nextSections) ? previous : nextSections
 })
 
 const tabGroups = computed(() => {
