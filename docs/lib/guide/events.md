@@ -111,10 +111,10 @@ payload 类型名对应[类型定义](../reference/types)；`{}` 表示无业务
 
 ### 数据源
 
-| 事件 | payload | 说明 |
-| --- | --- | --- |
+| 事件                  | payload                  | 说明                |
+| --------------------- | ------------------------ | ------------------- |
 | `datasource:upserted` | `{ source: DataSource }` | 数据源新增 / 更新后 |
-| `datasource:removed` | `{ key: string }` | 数据源删除后 |
+| `datasource:removed`  | `{ key: string }`        | 数据源删除后        |
 
 ### 页面模板（主页）
 
@@ -181,11 +181,11 @@ payload 类型名对应[类型定义](../reference/types)；`{}` 表示无业务
 
 底层 store action 成功返回后，自动派发 `action:<子域>.<动作>` 事件，payload 为 `StoreActionEvent`：
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `name` | `string` | 带领域的 action 名称，如 `element.add` |
-| `args` | `unknown[]` | action 入参 |
-| `result` | `unknown` | action 返回值 |
+| 字段     | 类型        | 说明                                   |
+| -------- | ----------- | -------------------------------------- |
+| `name`   | `string`    | 带领域的 action 名称，如 `element.add` |
+| `args`   | `unknown[]` | action 入参                            |
+| `result` | `unknown`   | action 返回值                          |
 
 ```ts
 studio.events.on('action:guide.add', ({ args }) => {

@@ -40,7 +40,9 @@ async function copy() {
 <template>
   <section class="type-block">
     <header class="type-block__header">
-      <span class="type-block__title">{{ props.title ?? 'Type Definition' }}</span>
+      <span class="type-block__title">
+        {{ props.title ?? 'Type Definition' }}
+      </span>
       <button
         class="type-block__copy"
         :class="{ 'type-block__copy--error': copyFailed }"

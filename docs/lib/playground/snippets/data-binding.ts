@@ -1,6 +1,6 @@
 import { createDesigner } from '@printstack/print-studio'
 import type {
-  DesignStudio,
+  Designer,
   ElementNode,
   ElementPatch,
   EntityHandle,
@@ -20,7 +20,7 @@ export const bindingInput = {
   items: [{ name: '纸张' }, { name: '墨盒' }],
 }
 
-export function configureDataSources(studio: DesignStudio) {
+export function configureDataSources(studio: Designer) {
   studio.dataSource.upsert({
     key: 'order',
     label: '订单',
@@ -57,7 +57,7 @@ export function configureDataSources(studio: DesignStudio) {
   return studio.dataSource.list
 }
 
-export function addBoundElements(studio: DesignStudio) {
+export function addBoundElements(studio: Designer) {
   const page = studio.page.active
   const text = page.elements.add({
     type: 'text',
@@ -94,13 +94,13 @@ export function unbindBoundElements(
   page.elements.updateProps(table, { rows: [['纸张'], ['墨盒']] })
 }
 
-export async function renderSampleAndReal(studio: DesignStudio) {
+export async function renderSampleAndReal(studio: Designer) {
   const sample = await studio.export.html()
   const real = await studio.export.html(bindingInput)
   return { real, sample }
 }
 
-export function createBindingWorkspace(): DesignStudio {
+export function createBindingWorkspace(): Designer {
   const studio = createDesigner({ storage: false })
   studio.document.create() // 从空白文档开始搭建
   configureDataSources(studio)

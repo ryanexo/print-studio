@@ -14,7 +14,9 @@ const offNamed = [
     appendLog('document:changed 文档内容已变化')
   }),
   studio.events.on('history:changed', (state) => {
-    appendLog(`history:changed 可撤销 ${state.canUndo} / 可重做 ${state.canRedo}`)
+    appendLog(
+      `history:changed 可撤销 ${state.canUndo} / 可重做 ${state.canRedo}`,
+    )
   }),
   studio.events.on('page:added', ({ pageId }) => {
     appendLog(`page:added ${pageId}`)
@@ -60,7 +62,11 @@ onScopeDispose(() => {
       <button class="pg-button" type="button" @click="addText">添加文本</button>
       <button class="pg-button" type="button" @click="undo">撤销</button>
       <span class="pg-toolbar__spacer" />
-      <button class="pg-button pg-button--ghost" type="button" @click="clearLogs">
+      <button
+        class="pg-button pg-button--ghost"
+        type="button"
+        @click="clearLogs"
+      >
         清空日志
       </button>
     </div>

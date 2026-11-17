@@ -2,15 +2,15 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
+import type { Designer } from '@/designer-types'
 import type { DesignerFrameProps } from '@/designer/frame/view'
 import type { BrowserOutputOptions } from '@/runtime/browser-output'
-import type { DesignStudio } from '@/studio-types'
 
+import { createDesigner } from '@/create-designer'
 import { usePrintPreview } from '@/designer/components/dialogs/use-print-preview'
-import { getStudioContext } from '@/designer/facade/bindings'
+import { getDesignerContext } from '@/designer/facade/bindings'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
-import { createDesigner } from '@/studio'
 
 registerBuiltinElements()
 
@@ -47,7 +47,7 @@ vi.mock('@/designer/frame/host', () => {
   }
 })
 
-const studios: DesignStudio[] = []
+const studios: Designer[] = []
 
 afterEach(() => {
   for (const studio of studios.splice(0)) {
@@ -140,7 +140,7 @@ describe('standalone print preview extension contracts', () => {
 
   it('uses current host command replacements and reports print lifecycle events', async () => {
     const studio = createStudio()
-    const ctx = getStudioContext(studio)
+    const ctx = getDesignerContext(studio)
     const before = vi.fn()
     const after = vi.fn()
     ctx.events.on('command:before', before)
@@ -176,7 +176,7 @@ describe('standalone print preview extension contracts', () => {
 
   it('preserves parser replacement and removal for initial rendering and refresh', async () => {
     const studio = createStudio()
-    const ctx = getStudioContext(studio)
+    const ctx = getDesignerContext(studio)
     ctx.parsers.unregister('html')
     ctx.parsers.register({
       id: 'html',
@@ -205,7 +205,7 @@ describe('standalone print preview extension contracts', () => {
 
   it('uses the host element registry for subsequent rendering', async () => {
     const studio = createStudio()
-    const ctx = getStudioContext(studio)
+    const ctx = getDesignerContext(studio)
     const handle = await studio.preview(
       { customer: { name: 'First' } },
       { mode: 'designer' },
@@ -227,7 +227,7 @@ describe('standalone print preview extension contracts', () => {
 
   it('captures frame and component errors after the preview is ready', async () => {
     const studio = createStudio()
-    const ctx = getStudioContext(studio)
+    const ctx = getDesignerContext(studio)
     const capture = vi.spyOn(ctx.errors, 'capture')
     const handle = await studio.preview({}, { mode: 'designer' })
     const error = new Error('Post-ready component failure')
@@ -242,7 +242,7 @@ describe('standalone print preview extension contracts', () => {
 
   it('closes independent sessions on studio disposal without replacing host services', async () => {
     const studio = createStudio()
-    const ctx = getStudioContext(studio)
+    const ctx = getDesignerContext(studio)
     const services = [
       ctx.commands,
       ctx.events,

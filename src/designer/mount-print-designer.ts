@@ -1,25 +1,25 @@
-import { createDesigner } from '@/studio'
+import { createDesigner } from '@/create-designer'
 
-import type { MountedPrintDesigner, MountPrintDesignerOptions } from './types'
+import type { MountDesignerOptions, MountedDesigner } from './types'
 
-import { getStudioContext, onStudioDispose } from './facade/bindings'
+import { getDesignerContext, onDesignerDispose } from './facade/bindings'
 import { createDesignerFrame } from './frame/host'
 import { createPresetDocument } from './presets'
 
-const containers = new WeakMap<HTMLElement, MountedPrintDesigner>()
+const containers = new WeakMap<HTMLElement, MountedDesigner>()
 
 export function attachDesigner(
   container: HTMLElement,
-  options: MountPrintDesignerOptions = {},
-): MountedPrintDesigner {
+  options: MountDesignerOptions = {},
+): MountedDesigner {
   if (containers.has(container)) {
     throw new Error('A designer is already mounted in this container')
   }
   if (typeof document === 'undefined' || !(container instanceof HTMLElement)) {
     throw new Error('A designer requires an HTML container in a browser')
   }
-  if (options.studio && getStudioContext(options.studio).root) {
-    throw new Error('A designer is already mounted for this studio')
+  if (options.studio && getDesignerContext(options.studio).root) {
+    throw new Error('A view is already mounted for this designer')
   }
 
   const studio =
@@ -43,9 +43,9 @@ export function attachDesigner(
       options.onError?.(event.error)
     }
   })
-  const designer: MountedPrintDesigner = { ready, studio, unmount }
-  const offDispose = onStudioDispose(studio, unmount)
-  const context = getStudioContext(studio)
+  const designer: MountedDesigner = { ready, studio, unmount }
+  const offDispose = onDesignerDispose(studio, unmount)
+  const context = getDesignerContext(studio)
 
   function finishStartup(): void {
     if (!isUnmounted) {

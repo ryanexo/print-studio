@@ -2,7 +2,7 @@
 
 本课汇总业务集成常用能力：挂载设计器、事件驱动、错误处理、插件与自定义元素、SaaS 集成与 Worker 渲染。
 
-前置：第 1 课创建的 `DesignStudio` 实例；第 8 课的预览概念。
+前置：第 1 课创建的 `Designer` 实例；第 8 课的预览概念。
 
 ## 挂载可视化设计器
 
@@ -13,8 +13,8 @@
 ```ts
 const studio = createDesigner({ storage: false })
 await studio.mount({ el: '#designer' }) // 容器需有明确高度；resolve 即界面与插件就绪
-studio.unmount()  // 只移除视图，实例与文档保留
-studio.dispose()  // 销毁实例
+studio.unmount() // 只移除视图，实例与文档保留
+studio.dispose() // 销毁实例
 ```
 
 挂载中的 `mount()` 若被 `unmount()` 打断，对应的 Promise 会以取消错误拒绝。Vue 项目可改用 `useDesigner()` + `<PrintDesigner :studio="studio" />`，见 [Vue 集成](../reference/vue-designer)。
@@ -31,7 +31,9 @@ const off = studio.events.on('document:changed', () => {
 })
 
 // 通配诊断（开发环境）
-const trace = studio.events.on('*', (type, payload) => console.log(type, payload))
+const trace = studio.events.on('*', (type, payload) =>
+  console.log(type, payload),
+)
 
 // 清理
 off()

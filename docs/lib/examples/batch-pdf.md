@@ -10,8 +10,18 @@
 
 ```ts
 const recipients = [
-  { name: '张女士', phone: '13800000000', address: '上海市浦东新区世纪大道 100 号', trackingNo: 'SF102600118' },
-  { name: '李先生', phone: '13900000000', address: '杭州市西湖区文一西路 96 号', trackingNo: 'SF102600119' },
+  {
+    name: '张女士',
+    phone: '13800000000',
+    address: '上海市浦东新区世纪大道 100 号',
+    trackingNo: 'SF102600118',
+  },
+  {
+    name: '李先生',
+    phone: '13900000000',
+    address: '杭州市西湖区文一西路 96 号',
+    trackingNo: 'SF102600119',
+  },
   // …
 ]
 ```
@@ -28,7 +38,10 @@ const recipients = [
 ```ts
 // 批量打印：每次调用独立调起一个打印对话框
 for (const recipient of recipients) {
-  await studio.print({ order: { trackingNo: recipient.trackingNo }, customer: recipient })
+  await studio.print({
+    order: { trackingNo: recipient.trackingNo },
+    customer: recipient,
+  })
 }
 
 // 批量导出：逐份独立 PDF（本案例）

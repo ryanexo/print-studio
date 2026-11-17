@@ -1,5 +1,5 @@
 import { createDesigner } from '@printstack/print-studio'
-import type { DesignStudio } from '@printstack/print-studio'
+import type { Designer } from '@printstack/print-studio'
 
 export type ShelfLabelInput = {
   zone: string
@@ -18,7 +18,7 @@ export const shelfLabelInput: ShelfLabelInput = {
 }
 
 /** 货架标签：区位标题 + 库位 + 一维码，vertical 逐条排布 */
-export function buildShelfLabels(studio: DesignStudio): void {
+export function buildShelfLabels(studio: Designer): void {
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
   studio.document.rename('货架标签')
   const page = studio.page.active

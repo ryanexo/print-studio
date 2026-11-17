@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { onScopeDispose, ref } from 'vue'
-import type { DesignStudio } from '@printstack/print-studio'
+import type { Designer } from '@printstack/print-studio'
 
 import { openDesigner } from '../snippets/mount-designer'
 
 const container = ref<HTMLElement>()
 const busy = ref(false)
 const status = ref('点击「挂载设计器」观察命令式接入')
-let handle: { close(): void; studio: DesignStudio } | undefined
+let handle: { close(): void; studio: Designer } | undefined
 
 async function mount() {
   if (!container.value || handle) {

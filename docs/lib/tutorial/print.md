@@ -1,6 +1,6 @@
 # 9. 执行打印
 
-前置：第 2 课创建的 `DesignStudio` 实例。
+前置：第 2 课创建的 `Designer` 实例。
 
 `studio.print(input, options?)` 把模板与数据渲染为分页 HTML，注入隐藏 iframe 并调起浏览器打印对话框。浏览器打印对话框不是打印预览；打印前的效果确认用 `studio.preview()`（第 8 课）。
 
@@ -18,11 +18,11 @@ console.log(warnings)
 
 ## 结果语义
 
-| 阶段 | `print()` resolve 代表的含义 |
-| --- | --- |
-| resolve | 打印任务已提交给浏览器（隐藏 iframe 已调用 `window.print()`） |
-| 用户确认 | 由浏览器打印对话框决定，**API 无法感知** |
-| 设备出纸 | 同上 |
+| 阶段     | `print()` resolve 代表的含义                                  |
+| -------- | ------------------------------------------------------------- |
+| resolve  | 打印任务已提交给浏览器（隐藏 iframe 已调用 `window.print()`） |
+| 用户确认 | 由浏览器打印对话框决定，**API 无法感知**                      |
+| 设备出纸 | 同上                                                          |
 
 **返回成功不代表用户确认或设备出纸成功**。需要知道用户是否打印，只能由宿主监听浏览器 `afterprint` 事件自行封装。隐藏 iframe 在打印结束（`afterprint`）后清理，超时 60 秒后清理。
 
@@ -33,12 +33,15 @@ import { deserializeDocument } from '@printstack/print-studio/core'
 import { createPrinter } from '@printstack/print-studio/printer'
 
 export async function printStoredTemplate(
-  templateJson: string,                // 已有的模板 JSON（见第 7 课）
-  input: Record<string, unknown>,      // 本次打印数据（见第 6 课）
+  templateJson: string, // 已有的模板 JSON（见第 7 课）
+  input: Record<string, unknown>, // 本次打印数据（见第 6 课）
 ) {
   const renderer = createPrinter() // 纯输出入口，成员见 createPrinter() 参考
   try {
-    const { document: template } = deserializeDocument(templateJson, renderer.elements)
+    const { document: template } = deserializeDocument(
+      templateJson,
+      renderer.elements,
+    )
     return await renderer.print(template, input, { timeoutMs: 30000 })
   } finally {
     renderer.dispose()

@@ -1,8 +1,9 @@
+export type * from './designer-types'
 export type { EditorContext } from './designer/context/editor-context'
 export { installDesigner } from './designer/context/editor-context'
 export { createEditorRuntime as createEditorContext } from './designer/context/editor-runtime'
-export { useDesigner } from './designer/facade/use-print-studio'
-export type { UsePrintStudioOptions } from './designer/facade/use-print-studio'
+export { useDesigner } from './designer/facade/use-designer'
+export type { UseDesignerOptions } from './designer/facade/use-designer'
 export { default as PrintDesigner } from './designer/frame/print-designer-frame.vue'
 export type {
   PluginCommand,
@@ -25,5 +26,4 @@ export type {
   PluginStatus,
 } from './designer/plugins/types'
 export type { DesignerPresets } from './designer/presets'
-export type { DesignerOptions, PrintDesignerProps } from './designer/types'
-export type * from './studio-types'
+export type { DesignerViewOptions, PrintDesignerProps } from './designer/types'

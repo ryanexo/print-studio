@@ -24,7 +24,7 @@ import {
 
 import { createStartupLoading } from './components/startup/startup-loading'
 import { bindEditorView } from './context/editor-view'
-import { getStudioContext, onStudioDispose } from './facade/bindings'
+import { getDesignerContext, onDesignerDispose } from './facade/bindings'
 import { installBuiltinPlugins } from './plugins/builtins'
 import { createPresetDocument, createPresetsPlugin } from './presets'
 
@@ -38,7 +38,7 @@ const emit = defineEmits<{
 const root = ref<HTMLElement>()
 const isInitialized = ref(false)
 const ctx =
-  (props.studio ? getStudioContext(props.studio) : props.context) ??
+  (props.studio ? getDesignerContext(props.studio) : props.context) ??
   createEditorContext({
     createDocument: createInitialDocument,
     elements: props.elements,
@@ -57,8 +57,8 @@ const releaseView = bindEditorView(ctx, {
   dispose: disposeDesigner,
   root: () => root.value,
 })
-const offStudioDispose = props.studio
-  ? onStudioDispose(props.studio, disposeDesigner)
+const offDesignerDispose = props.studio
+  ? onDesignerDispose(props.studio, disposeDesigner)
   : undefined
 const offCommandError = ctx.events.on('command:error', ({ error }) =>
   emit('error', error),
@@ -109,7 +109,7 @@ function disposeDesigner(): void {
   emit('dispose')
   loading?.dispose()
   offCommandError()
-  offStudioDispose?.()
+  offDesignerDispose?.()
   disposeDragScope?.()
 
   for (const dispose of pluginDisposers.reverse()) {

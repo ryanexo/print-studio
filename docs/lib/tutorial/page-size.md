@@ -1,6 +1,6 @@
 # 3. 页面尺寸与方向
 
-前置：第 2 课创建的 `DesignStudio` 实例（已通过 `document.create()` 从空白文档开始）。
+前置：第 2 课创建的 `Designer` 实例（已通过 `document.create()` 从空白文档开始）。
 
 所有几何值以毫米（mm）为单位，页面左上角为原点，y 向下。单位与坐标约定见指南 [最佳实践 · 单位与坐标](../guide/conventions#单位与坐标)。
 
@@ -32,20 +32,22 @@ page.update({
 
 `PAGE_PRESETS` 常量（`@printstack/print-studio/core`）：
 
-| 预设 | 宽 × 高 (mm) |
-| --- | --- |
-| A4 纵向 | 210 × 297 |
-| A4 横向 | 297 × 210 |
-| A5 纵向 | 148 × 210 |
-| Letter | 215.9 × 279.4 |
-| 收银纸 | 80 × 200 |
-| 收银纸（小） | 58 × 160 |
+| 预设         | 宽 × 高 (mm)  |
+| ------------ | ------------- |
+| A4 纵向      | 210 × 297     |
+| A4 横向      | 297 × 210     |
+| A5 纵向      | 148 × 210     |
+| Letter       | 215.9 × 279.4 |
+| 收银纸       | 80 × 200      |
+| 收银纸（小） | 58 × 160      |
 
 ```ts
 import { PAGE_PRESETS } from '@printstack/print-studio/core'
 
 // label 是随界面语言变化的展示名，仅用于展示；查找预设按宽高匹配
-const preset = PAGE_PRESETS.find((item) => item.width === 210 && item.height === 297)
+const preset = PAGE_PRESETS.find(
+  (item) => item.width === 210 && item.height === 297,
+)
 if (preset) {
   page.update({ width: preset.width, height: preset.height })
 }

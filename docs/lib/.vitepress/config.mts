@@ -119,9 +119,7 @@ export default defineConfig({
         },
         {
           collapsed: false,
-          items: [
-            { link: '/guide/troubleshooting', text: '常见问题' },
-          ],
+          items: [{ link: '/guide/troubleshooting', text: '常见问题' }],
           text: '帮助',
         },
       ],

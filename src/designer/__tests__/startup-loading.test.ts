@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getStudioContext } from '@/designer/facade/bindings'
+import { getDesignerContext } from '@/designer/facade/bindings'
 import PrintDesigner from '@/designer/print-designer.vue'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
@@ -57,7 +57,7 @@ describe('embedded startup loading', () => {
       })
       const wrapper = mountDesigner({ studio })
       await vi.advanceTimersByTimeAsync(1300)
-      const context = getStudioContext(studio)
+      const context = getDesignerContext(studio)
       expect(wrapper.vm.context).toBe(context)
       expect(wrapper.emitted('ready')?.[0]?.[0]).toBe(context)
       expect(context.store().element.get(element.id)?.props.text).toBe('Shared')

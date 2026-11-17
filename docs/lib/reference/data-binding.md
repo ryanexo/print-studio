@@ -57,16 +57,16 @@ studio.dataSource.upsert({
 
 ::: v-pre
 
-| 表达式 | 用途 |
-| --- | --- |
-| `{{ order.amount \| number:2 }}` | 固定两位小数 |
-| `{{ order.amount \| thousand:2 }}` | 千分位与两位小数 |
-| `{{ order.amount \| currency:¥:2 }}` | 货币符号 + 千分位 |
-| `{{ order.date \| date:yyyy-MM-dd }}` | 日期格式化 |
-| `{{ order.code \| upper }}` / `\| lower` | 大小写 |
-| `{{ $document.documentName }}` | 文档名 |
+| 表达式                                     | 用途                  |
+| ------------------------------------------ | --------------------- |
+| `{{ order.amount \| number:2 }}`           | 固定两位小数          |
+| `{{ order.amount \| thousand:2 }}`         | 千分位与两位小数      |
+| `{{ order.amount \| currency:¥:2 }}`       | 货币符号 + 千分位     |
+| `{{ order.date \| date:yyyy-MM-dd }}`      | 日期格式化            |
+| `{{ order.code \| upper }}` / `\| lower`   | 大小写                |
+| `{{ $document.documentName }}`             | 文档名                |
 | `{{ $document.pageNumber }}` / `pageCount` | 最终输出页码 / 总页数 |
-| `{{ $document.now }}` / `pageName` | 当前时间 / 页面名 |
+| `{{ $document.now }}` / `pageName`         | 当前时间 / 页面名     |
 
 :::
 

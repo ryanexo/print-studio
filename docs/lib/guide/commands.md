@@ -57,7 +57,10 @@ const myCommands = definePlugin({
       order: 90,
       shortcut: 'Ctrl+Alt+E',
       run: () => {
-        ctx.output.download('template.json', new Blob([JSON.stringify(ctx.document.getDocument())]))
+        ctx.output.download(
+          'template.json',
+          new Blob([JSON.stringify(ctx.document.getDocument())]),
+        )
       },
     })
 
@@ -85,10 +88,10 @@ studio.use(myCommands)
 
 | 命令 id | 快捷键 | 说明 |
 | --- | --- | --- |
-| `file.new` | | 新建文档（种子文档） |
+| `file.new` |  | 新建文档（种子文档） |
 | `file.open` | `Ctrl+O` | 打开本地模板 JSON 文件 |
 | `file.save` | `Ctrl+S` | 保存：调用宿主配置的 `onSave`；未配置时菜单置灰 |
-| `file.pageSetup` | | 打开页面设置对话框；参数 `[pageId?]` |
+| `file.pageSetup` |  | 打开页面设置对话框；参数 `[pageId?]` |
 
 ### 编辑（edit）
 
@@ -103,17 +106,17 @@ studio.use(myCommands)
 | `edit.duplicate` | `Ctrl+D` | 原位创建选区副本 |
 | `edit.selectAll` | `Ctrl+A` | 全选当前页元素 |
 | `edit.cancel` | `Esc` | 退出内联编辑 / 回到选择工具 / 清空选区（不阻止浏览器默认行为） |
-| `edit.clearPage` | | 清空当前页全部内容（危险操作） |
+| `edit.clearPage` |  | 清空当前页全部内容（危险操作） |
 
 ### 页面（page）
 
-| 命令 id | 说明 |
-| --- | --- |
-| `page.add` | 新增页面 |
-| `page.copy` | 复制当前页 |
-| `page.remove` | 删除页面；参数 `[pageId?]`，缺省当前页 |
-| `page.applyTemplate` | 打开「应用模板」对话框；参数 `[pageId?]` |
-| `page.detachTemplate` | 解除页面与模板的关联；参数 `[pageId?]` |
+| 命令 id               | 说明                                     |
+| --------------------- | ---------------------------------------- |
+| `page.add`            | 新增页面                                 |
+| `page.copy`           | 复制当前页                               |
+| `page.remove`         | 删除页面；参数 `[pageId?]`，缺省当前页   |
+| `page.applyTemplate`  | 打开「应用模板」对话框；参数 `[pageId?]` |
+| `page.detachTemplate` | 解除页面与模板的关联；参数 `[pageId?]`   |
 
 ### 布局（layout，需选中元素）
 
@@ -135,23 +138,23 @@ studio.use(myCommands)
 
 ### 数据（data）
 
-| 命令 id | 说明 |
-| --- | --- |
-| `data.manage` | 打开数据源管理对话框 |
-| `data.createFollow` | 创建跟随区块 |
-| `data.joinFollow` | 把选中元素加入已有跟随区块 |
-| `data.editFollow` | 编辑跟随区块；参数 `[blockId]` |
-| `data.removeFollow` | 移除跟随区块（保留成员元素） |
-| `data.removeFollowMembers` | 把选中元素移出跟随区块 |
-| `data.locateFollowElements` | 定位跟随区块的成员元素 |
-| `data.manageFollowBlocks` | 打开跟随区块管理对话框 |
-| `data.locateFollow` | 画布定位到跟随区块 |
-| `data.createRepeat` | 创建循环区块 |
-| `data.manageRepeatGroups` | 打开循环区块管理对话框 |
-| `data.editRepeatGroup` | 编辑循环区块；参数 `[groupId]` |
-| `data.locateRepeatGroup` | 画布定位到循环区块 |
-| `data.removeRepeatGroup` | 删除循环区块；参数 `[groupId?]` |
-| `data.removePageGroups` | 删除当前页全部区块 |
+| 命令 id                     | 说明                            |
+| --------------------------- | ------------------------------- |
+| `data.manage`               | 打开数据源管理对话框            |
+| `data.createFollow`         | 创建跟随区块                    |
+| `data.joinFollow`           | 把选中元素加入已有跟随区块      |
+| `data.editFollow`           | 编辑跟随区块；参数 `[blockId]`  |
+| `data.removeFollow`         | 移除跟随区块（保留成员元素）    |
+| `data.removeFollowMembers`  | 把选中元素移出跟随区块          |
+| `data.locateFollowElements` | 定位跟随区块的成员元素          |
+| `data.manageFollowBlocks`   | 打开跟随区块管理对话框          |
+| `data.locateFollow`         | 画布定位到跟随区块              |
+| `data.createRepeat`         | 创建循环区块                    |
+| `data.manageRepeatGroups`   | 打开循环区块管理对话框          |
+| `data.editRepeatGroup`      | 编辑循环区块；参数 `[groupId]`  |
+| `data.locateRepeatGroup`    | 画布定位到循环区块              |
+| `data.removeRepeatGroup`    | 删除循环区块；参数 `[groupId?]` |
+| `data.removePageGroups`     | 删除当前页全部区块              |
 
 ### 视图（view）
 
@@ -180,13 +183,13 @@ studio.use(myCommands)
 
 ### 帮助与右键
 
-| 命令 id | 说明 |
-| --- | --- |
-| `help.tutorials` | 打开新手引导 |
-| `element.openSettings` | 打开元素设置对话框（仅同类型选区可用） |
-| `element.resetPreviewSize` | 重置自适应元素为实测高度 |
-| `template.pageSetup` | 打开模板编辑中的页面设置；参数 `[pageId?]` |
-| `guide.delete` / `guide.edit` | 参考线右键菜单：删除 / 编辑 |
+| 命令 id                       | 说明                                       |
+| ----------------------------- | ------------------------------------------ |
+| `help.tutorials`              | 打开新手引导                               |
+| `element.openSettings`        | 打开元素设置对话框（仅同类型选区可用）     |
+| `element.resetPreviewSize`    | 重置自适应元素为实测高度                   |
+| `template.pageSetup`          | 打开模板编辑中的页面设置；参数 `[pageId?]` |
+| `guide.delete` / `guide.edit` | 参考线右键菜单：删除 / 编辑                |
 
 ### 动态命令（按模式生成）
 

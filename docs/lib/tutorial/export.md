@@ -1,6 +1,6 @@
 # 10. 导出 PDF 与 HTML
 
-前置：第 2 课创建的 `DesignStudio` 实例。
+前置：第 2 课创建的 `Designer` 实例。
 
 `toPDF()` 返回 PDF Blob，`toHTML()` 返回自包含 HTML 字符串；`export.pdf(input)` / `export.html(input)` 与它们是同一函数，同样**只生成并返回结果，不触发下载**——保存到本地由宿主完成。
 

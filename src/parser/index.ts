@@ -16,10 +16,7 @@ import type { DocumentParser } from './types'
 import { createRenderRuntime } from './render-runtime'
 
 export type { DocumentParser, HtmlParseOptions, PdfParseOptions }
-export {
-  createBuiltinParserRegistry,
-  parserRegistry,
-} from './registry'
+export { createBuiltinParserRegistry, parserRegistry } from './registry'
 export { createRenderRuntime } from './render-runtime'
 export type { RenderExecutionOptions, RenderRuntime } from './render-runtime'
 export { buildSampleInput } from '@/core/data-source'

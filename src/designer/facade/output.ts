@@ -1,3 +1,4 @@
+import type { HtmlResult, PdfResult, PreviewOptions } from '@/designer-types'
 import type {
   HtmlParseOptions,
   PdfParseOptions,
@@ -5,7 +6,6 @@ import type {
 } from '@/parser'
 import type { BrowserOutputOptions } from '@/runtime/browser-output'
 import type { createDocumentOutput } from '@/runtime/document-output'
-import type { HtmlResult, PdfResult, PreviewOptions } from '@/studio-types'
 
 import type { FacadeAccess } from './entities'
 

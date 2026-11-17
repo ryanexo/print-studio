@@ -40,9 +40,10 @@ export interface StoredProject {
 
 export async function loadProject(key: string): Promise<StoredProject | null> {
   try {
-    const value = await withStore<StoredProject | undefined>('readonly', (
-      store,
-    ) => store.get(key) as IDBRequest<StoredProject | undefined>)
+    const value = await withStore<StoredProject | undefined>(
+      'readonly',
+      (store) => store.get(key) as IDBRequest<StoredProject | undefined>,
+    )
     return value ?? null
   } catch {
     // 存储不可用（隐私模式等）时降级为内存态
@@ -50,10 +51,14 @@ export async function loadProject(key: string): Promise<StoredProject | null> {
   }
 }
 
-export async function saveProject(key: string, project: StoredProject): Promise<void> {
+export async function saveProject(
+  key: string,
+  project: StoredProject,
+): Promise<void> {
   try {
-    await withStore('readwrite', (store) =>
-      store.put(project, key) as IDBRequest<IDBValidKey>,
+    await withStore(
+      'readwrite',
+      (store) => store.put(project, key) as IDBRequest<IDBValidKey>,
     )
   } catch {
     // 忽略持久化失败，编辑器仍可正常使用
@@ -62,8 +67,9 @@ export async function saveProject(key: string, project: StoredProject): Promise<
 
 export async function deleteProject(key: string): Promise<void> {
   try {
-    await withStore('readwrite', (store) =>
-      store.delete(key) as unknown as IDBRequest<undefined>,
+    await withStore(
+      'readwrite',
+      (store) => store.delete(key) as unknown as IDBRequest<undefined>,
     )
   } catch {
     // 同上

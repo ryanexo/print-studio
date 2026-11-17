@@ -1,15 +1,15 @@
-import type { DesignStudio } from '@/studio-types'
+import type { Designer } from '@/designer-types'
 
 import type { EditorContext } from '../context/editor-context'
 
-const contexts = new WeakMap<DesignStudio, EditorContext>()
-const disposers = new WeakMap<DesignStudio, Set<() => void>>()
+const contexts = new WeakMap<Designer, EditorContext>()
+const disposers = new WeakMap<Designer, Set<() => void>>()
 
-export function onStudioDispose(
-  studio: DesignStudio,
+export function onDesignerDispose(
+  studio: Designer,
   dispose: () => void,
 ): () => void {
-  getStudioContext(studio)
+  getDesignerContext(studio)
 
   let listeners = disposers.get(studio)
 
@@ -25,23 +25,23 @@ export function onStudioDispose(
   }
 }
 
-export function bindStudioContext(
-  studio: DesignStudio,
+export function bindDesignerContext(
+  studio: Designer,
   context: EditorContext,
 ): void {
   contexts.set(studio, context)
 }
 
-export function getStudioContext(studio: DesignStudio): EditorContext {
+export function getDesignerContext(studio: Designer): EditorContext {
   const context = contexts.get(studio)
   if (!context) {
-    throw new Error('Unknown print studio instance')
+    throw new Error('Unknown designer instance')
   }
   context.store()
   return context
 }
 
-export function unbindStudioContext(studio: DesignStudio): void {
+export function unbindDesignerContext(studio: Designer): void {
   const listeners = disposers.get(studio)
 
   disposers.delete(studio)

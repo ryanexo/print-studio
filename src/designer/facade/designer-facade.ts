@@ -2,16 +2,16 @@ import { cloneDeep } from 'es-toolkit'
 import { markRaw } from 'vue'
 
 import type { FollowBlock, PageTemplate, RepeatGroup } from '@/core/types'
-import type { DesignStudio, PrintStudioOptions } from '@/studio-types'
+import type { Designer, DesignerOptions } from '@/designer-types'
 
 import type { EditorContext } from '../context/editor-context'
-import type { MountedPrintDesigner, StudioMountOptions } from '../types'
+import type { DesignerMountOptions, MountedDesigner } from '../types'
 import type { EntityReference } from './entities'
 
 import {
-  bindStudioContext,
-  getStudioContext,
-  unbindStudioContext,
+  bindDesignerContext,
+  getDesignerContext,
+  unbindDesignerContext,
 } from './bindings'
 import { createEditingFacade } from './editing'
 import { createElementsFacade } from './elements'
@@ -25,13 +25,13 @@ import { createOutputFacade } from './output'
 import { createPagesFacade } from './pages'
 import { createStateFacade } from './state'
 
-export function createStudioFacade(
+export function createDesignerFacade(
   ctx: EditorContext,
-  options: Pick<PrintStudioOptions, 'defaultElementType'> = {},
+  options: Pick<DesignerOptions, 'defaultElementType'> = {},
   onDispose?: () => void,
-): DesignStudio {
+): Designer {
   let disposed = false
-  let mountedDesigner: MountedPrintDesigner | undefined
+  let mountedDesigner: MountedDesigner | undefined
   let mountPending = false
   let mountCancelled = false
   const access = createFacadeAccess(ctx)
@@ -159,7 +159,7 @@ export function createStudioFacade(
     unmountDesigner()
     stateFacade.dispose()
     access.dispose()
-    unbindStudioContext(studio)
+    unbindDesignerContext(studio)
     onDispose?.()
   }
 
@@ -178,13 +178,13 @@ export function createStudioFacade(
   }
 
   /** 统一挂载入口：视图运行时延迟加载，纯输出用法不进入设计器加载图 */
-  async function mountDesigner(options: StudioMountOptions): Promise<void> {
+  async function mountDesigner(options: DesignerMountOptions): Promise<void> {
     if (disposed) {
-      throw new Error('Print studio has been disposed')
+      throw new Error('Designer has been disposed')
     }
 
-    if (mountPending || getStudioContext(studio).root) {
-      throw new Error('A designer is already mounted for this studio')
+    if (mountPending || getDesignerContext(studio).root) {
+      throw new Error('A view is already mounted for this designer')
     }
 
     const target = resolveMountTarget(options.el)
@@ -194,7 +194,7 @@ export function createStudioFacade(
       const { attachDesigner } = await import('../mount-print-designer')
 
       if (disposed) {
-        throw new Error('Print studio has been disposed')
+        throw new Error('Designer has been disposed')
       }
 
       if (mountCancelled) {
@@ -228,7 +228,7 @@ export function createStudioFacade(
     return target
   }
 
-  const studio: DesignStudio = {
+  const studio: Designer = {
     dataSource: {
       get: (reference: string | { key: string }) =>
         cloneDeep(
@@ -422,6 +422,6 @@ export function createStudioFacade(
     ...createOutputFacade(access),
     ...createEditingFacade(access),
   }
-  bindStudioContext(studio, ctx)
+  bindDesignerContext(studio, ctx)
   return markRaw(studio)
 }

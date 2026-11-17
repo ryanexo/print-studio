@@ -45,7 +45,7 @@ export function createBrowserOutput(getImageLoadTimeoutMs?: () => number) {
   function track(handle: PreviewHandle): PreviewHandle {
     if (disposed) {
       handle.close()
-      throw new Error('Print studio has been disposed')
+      throw new Error('Output runtime has been disposed')
     }
     const tracked: PreviewHandle = {
       close() {
@@ -69,7 +69,7 @@ export function createBrowserOutput(getImageLoadTimeoutMs?: () => number) {
     hidden = false,
   ): Promise<PreviewHandle> {
     if (disposed) {
-      throw new Error('Print studio has been disposed')
+      throw new Error('Output runtime has been disposed')
     }
     options.signal?.throwIfAborted()
     const controller = new AbortController()

@@ -2,7 +2,7 @@
 
 八种内置元素统一经 `page.elements.add({ type, x, y, width, height, props })` 创建；`props` 字段随类型不同。完整属性表见 [API 参考 / 内置元素](../reference/element-text)。
 
-前置：第 2 课创建的 `DesignStudio` 实例与活动页面句柄 `page`。
+前置：第 2 课创建的 `Designer` 实例与活动页面句柄 `page`。
 
 <PlaygroundEmbed example="elements" title="第 4 课：八种元素代码绘制" :height="720" />
 

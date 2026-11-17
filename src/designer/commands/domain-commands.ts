@@ -1,5 +1,6 @@
 import { cloneDeep } from 'es-toolkit'
 
+import type { PreviewOptions } from '@/designer-types'
 import type { EditorContext } from '@/designer/context/editor-context'
 import type { EditorStore } from '@/designer/stores/editor-store'
 import type {
@@ -7,7 +8,6 @@ import type {
   PdfParseOptions,
   RenderExecutionOptions,
 } from '@/parser'
-import type { PreviewOptions } from '@/studio-types'
 
 import { buildSampleInput } from '@/core/data-source'
 import { trans } from '@/locales/runtime'

@@ -1,5 +1,5 @@
 import { createDesigner } from '@printstack/print-studio'
-import type { DesignStudio, PrintDocument } from '@printstack/print-studio'
+import type { Designer, PrintDocument } from '@printstack/print-studio'
 
 export const orderInput = {
   order: { number: 'SO-2026-001', customer: '示例客户' },
@@ -8,7 +8,7 @@ export const orderInput = {
   }),
 }
 
-export function buildOrder(studio: DesignStudio) {
+export function buildOrder(studio: Designer) {
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
   studio.document.rename('订单与商品标签')
   const page = studio.page.active

@@ -11,8 +11,8 @@ export type {
   TemplateLibraryProvider,
 } from './designer/template-library/types'
 export type {
-  DesignerOptions,
-  MountedPrintDesigner,
-  MountPrintDesignerOptions,
-  StudioMountOptions,
+  DesignerMountOptions,
+  DesignerViewOptions,
+  MountDesignerOptions,
+  MountedDesigner,
 } from './designer/types'

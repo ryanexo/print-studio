@@ -8,8 +8,5 @@ export interface RunnerCase {
   id: string
   label: string
   run: () =>
-    | Promise<RunnerCaseResult | string | void>
-    | RunnerCaseResult
-    | string
-    | void
+    Promise<RunnerCaseResult | string | void> | RunnerCaseResult | string | void
 }

@@ -1,5 +1,5 @@
 import type {
-  DesignStudio,
+  Designer,
   ElementNode,
   ElementPatch,
   EntityHandle,
@@ -21,7 +21,7 @@ export const showcaseInput = {
   ],
 }
 
-export function createShowcasePage(studio: DesignStudio): PageHandle {
+export function createShowcasePage(studio: Designer): PageHandle {
   studio.document.rename('内置元素演示')
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
   const page = studio.page.active
@@ -85,7 +85,7 @@ export function addShapeDemo(page: PageHandle) {
   return { ellipse, frame }
 }
 
-export function addLineDemo(studio: DesignStudio, page: PageHandle) {
+export function addLineDemo(studio: Designer, page: PageHandle) {
   const line = page.elements.add({
     type: 'line',
     x: 10,
@@ -288,7 +288,7 @@ export function configureMergedHeader(
   })
 }
 
-export function buildElementShowcase(studio: DesignStudio) {
+export function buildElementShowcase(studio: Designer) {
   const page = createShowcasePage(studio)
   const text = addTextDemo(page)
   const shapes = addShapeDemo(page)
@@ -302,7 +302,7 @@ export function buildElementShowcase(studio: DesignStudio) {
 }
 
 export function renderShowcase(
-  studio: DesignStudio,
+  studio: Designer,
   input: Record<string, unknown> = showcaseInput,
 ) {
   return studio.toHTML(input)

@@ -45,10 +45,10 @@ const sharedModules: Record<string, { exports: string[]; key: string }> = {
   },
   'designer/facade/bindings': {
     exports: [
-      'bindStudioContext',
-      'getStudioContext',
-      'onStudioDispose',
-      'unbindStudioContext',
+      'bindDesignerContext',
+      'getDesignerContext',
+      'onDesignerDispose',
+      'unbindDesignerContext',
     ],
     key: 'bindings',
   },

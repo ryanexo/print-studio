@@ -28,7 +28,8 @@ export function createLibManifest(version: string) {
       jspdf: '^4.2.1',
       'tdesign-vue-next': '^1.20.11',
     },
-    description: 'Print Studio —— Web 打印，从此简单。轻量级 Web 打印解决方案：可视化设计模板、绑定业务数据，即可预览、打印并导出 HTML / PDF。',
+    description:
+      'Print Studio —— Web 打印，从此简单。轻量级 Web 打印解决方案：可视化设计模板、绑定业务数据，即可预览、打印并导出 HTML / PDF。',
     exports: {
       '.': createLibExport('./index.js', './index.d.ts'),
       './core': createLibExport('./core.js', './core/index.d.ts'),

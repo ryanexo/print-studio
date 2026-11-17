@@ -41,9 +41,11 @@ function frameSrc() {
       <div class="demo-frame__actions">
         <a
           class="demo-frame__action demo-frame__action--brand"
-          :href="withBase(
-            `/playground/index.html?mode=editor&example=${props.example}`,
-          )"
+          :href="
+            withBase(
+              `/playground/index.html?mode=editor&example=${props.example}`,
+            )
+          "
           target="_blank"
           rel="noopener"
         >

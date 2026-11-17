@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import CaseRunner from './case-runner.vue'
 import type { RunnerCase } from '../runner'
-import {
-  createBooklet,
-  createLabelsWithFollowChain,
-} from '../snippets/layout'
+import { createBooklet, createLabelsWithFollowChain } from '../snippets/layout'
 
 const labelInput = {
   batch: { number: 'B2026-001' },

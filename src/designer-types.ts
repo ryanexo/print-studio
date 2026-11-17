@@ -20,7 +20,7 @@ import type {
   PluginManager,
   PluginPolicy,
 } from './designer/plugins/plugin-manager'
-import type { StudioMountOptions } from './designer/types'
+import type { DesignerMountOptions } from './designer/types'
 import type {
   HtmlParseOptions,
   PdfParseOptions,
@@ -33,7 +33,7 @@ import type {
 } from './runtime/browser-output'
 import type { RegistryOptions } from './runtime/registries'
 
-export type { StudioMountOptions }
+export type { DesignerMountOptions }
 
 export type PreviewOptions = BrowserOutputOptions
 
@@ -47,8 +47,7 @@ export interface PreferenceStorage {
   set(key: string, value: string): void
 }
 
-export interface PrintStudioOptions
-  extends RegistryOptions, RuntimeConfigOptions {
+export interface DesignerOptions extends RegistryOptions, RuntimeConfigOptions {
   createDocument?: () => PrintDocument
   defaultElementType?: string
   errors?: ErrorRuntime
@@ -160,7 +159,7 @@ export interface PdfResult {
   warnings: string[]
 }
 
-export interface StudioSnapshot {
+export interface DesignerSnapshot {
   readonly activePageId: string | undefined
   readonly canRedo: boolean
   readonly canUndo: boolean
@@ -168,7 +167,7 @@ export interface StudioSnapshot {
   readonly selectionIds: readonly string[]
 }
 
-export interface DesignStudio {
+export interface Designer {
   readonly dataSource: {
     get(reference: string | { key: string }): DataSource | undefined
     readonly list: DataSource[]
@@ -222,7 +221,7 @@ export interface DesignStudio {
     undo(): void
   }
   /** 把可视化设计器挂载到容器；resolve 即界面与插件就绪。一个工作区同时只挂载一个设计器 */
-  mount(options: StudioMountOptions): Promise<void>
+  mount(options: DesignerMountOptions): Promise<void>
   readonly page: {
     readonly active: PageHandle
     create(options?: PageOptions): PageHandle
@@ -268,7 +267,7 @@ export interface DesignStudio {
     set(references: EntityReference[]): void
   }
   readonly state: {
-    getSnapshot(): StudioSnapshot
+    getSnapshot(): DesignerSnapshot
     subscribe(listener: () => void): () => void
   }
   readonly template: {

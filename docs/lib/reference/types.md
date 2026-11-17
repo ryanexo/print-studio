@@ -139,15 +139,17 @@ type LayoutTarget =
 
 ## 实例与输出类型
 
+`DesignerOptions` 是实例创建选项；原来从 `/designer` 或 `/vue` 导入的同名视图选项改用 `DesignerViewOptions`。
+
 ```ts
-// DesignStudio（主名；另有别名 PrintStudio）——实例类型；成员见各参考页
-interface DesignStudio {
+// Designer——实例类型；成员见各参考页
+interface Designer {
   /* document/page/elements/edit/... */
 }
-interface PrintStudioOptions {
+interface DesignerOptions {
   /* 创建选项，见 createDesigner() */
 }
-interface StudioMountOptions extends DesignerOptions {
+interface DesignerMountOptions extends DesignerViewOptions {
   el: HTMLElement | string
   onDirtyChange?: (dirty: boolean) => void
   onError?: (error: unknown) => void

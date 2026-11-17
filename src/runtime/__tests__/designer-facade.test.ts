@@ -2,13 +2,13 @@
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { watchEffect } from 'vue'
 
-import type { DesignStudio } from '@/index'
+import type { Designer } from '@/index'
 
 import { createSeedDocument } from '@/core/document-model'
-import { getStudioContext } from '@/designer/facade/bindings'
+import { getDesignerContext } from '@/designer/facade/bindings'
 import { createDesigner, createErrorRuntime } from '@/index'
 
-const studios: DesignStudio[] = []
+const studios: Designer[] = []
 
 function createStudio(options: Parameters<typeof createDesigner>[0] = {}) {
   const studio = createDesigner(options)
@@ -23,7 +23,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('public print studio facade', () => {
+describe('public designer facade', () => {
   it('reads a non-null active page without changing the document or history', () => {
     const studio = createStudio()
     const snapshot = studio.export.json()
@@ -31,10 +31,8 @@ describe('public print studio facade', () => {
     const listener = vi.fn()
     const off = studio.events.on('*', listener)
     const page = studio.page.active
-    expectTypeOf(page).toEqualTypeOf<
-      ReturnType<DesignStudio['page']['create']>
-    >()
-    expectTypeOf<DesignStudio['page']>().not.toHaveProperty('ensure')
+    expectTypeOf(page).toEqualTypeOf<ReturnType<Designer['page']['create']>>()
+    expectTypeOf<Designer['page']>().not.toHaveProperty('ensure')
     expect(studio.page).not.toHaveProperty('ensure')
     expect(studio.page.active.id).toBe(page.id)
     expect(listener).not.toHaveBeenCalled()
@@ -47,7 +45,7 @@ describe('public print studio facade', () => {
 
   it('keeps active page, id and index consistent during synchronous transitions', () => {
     const studio = createStudio()
-    const store = getStudioContext(studio).store()
+    const store = getDesignerContext(studio).store()
     const observations: string[] = []
     const stop = watchEffect(
       () => {
@@ -101,7 +99,7 @@ describe('public print studio facade', () => {
     expect(() => studio.document.create()).toThrow()
     expect(() => studio.document.load(empty)).toThrow()
     expect(() =>
-      getStudioContext(studio).store().document.beginTemporary(empty),
+      getDesignerContext(studio).store().document.beginTemporary(empty),
     ).toThrow()
     expect(studio.export.json()).toBe(snapshot)
     expect(studio.page.active.id).toBe(activeId)
@@ -110,13 +108,13 @@ describe('public print studio facade', () => {
 
   it('exposes design operations without the editor context or UI plugins', () => {
     const studio = createStudio()
-    expectTypeOf<DesignStudio>().not.toHaveProperty('context')
-    expectTypeOf<DesignStudio>().not.toHaveProperty('execute')
+    expectTypeOf<Designer>().not.toHaveProperty('context')
+    expectTypeOf<Designer>().not.toHaveProperty('execute')
     expect(studio).not.toHaveProperty('context')
     expect(studio).not.toHaveProperty('execute')
     expect(studio).not.toHaveProperty('elements')
     expect(studio.events).not.toHaveProperty('emit')
-    const context = getStudioContext(studio)
+    const context = getDesignerContext(studio)
     expect(context.plugins.list()).toEqual([
       'builtin:events',
       'builtin:domain-commands',
@@ -177,7 +175,7 @@ describe('public print studio facade', () => {
     expect(parse).toHaveBeenCalledOnce()
     expect(() => studio.document.loadJson('{')).toThrow()
     expect(capture).toHaveBeenCalledOnce()
-    expect(getStudioContext(studio).store().ui.toasts).toEqual([])
+    expect(getDesignerContext(studio).store().ui.toasts).toEqual([])
   })
 
   it('cancels browser output when disposed during rendering', async () => {
@@ -194,7 +192,7 @@ describe('public print studio facade', () => {
         },
       ],
     })
-    const output = getStudioContext(studio).output
+    const output = getDesignerContext(studio).output
     if (!output) {
       throw new Error('Missing browser output')
     }

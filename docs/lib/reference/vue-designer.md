@@ -3,15 +3,20 @@
 `@printstack/print-studio/vue` 提供 Vue 3 组件与组合式函数。非 Vue 宿主直接用 `studio.mount({ el })`，见 [createDesigner](./studio#生命周期与挂载)。
 
 ```ts
-import { PrintDesigner, useDesigner, installDesigner, createEditorContext } from '@printstack/print-studio/vue'
+import {
+  PrintDesigner,
+  useDesigner,
+  installDesigner,
+  createEditorContext,
+} from '@printstack/print-studio/vue'
 ```
 
 ## useDesigner()
 
 ```ts
-function useDesigner(options?: UsePrintStudioOptions): DesignStudio
+function useDesigner(options?: UseDesignerOptions): Designer
 
-interface UsePrintStudioOptions extends PrintStudioOptions {
+interface UseDesignerOptions extends DesignerOptions {
   context?: EditorContext
 }
 ```
@@ -24,15 +29,13 @@ const studio = useDesigner({ storage: false })
   label="选项"
   :rows="[
     { name: 'context', type: 'EditorContext', description: '显式复用已有上下文；不传时先找祖先注入，再新建实例' },
-    { name: '其余选项', type: 'PrintStudioOptions', description: '同 createDesigner；仅在本次新建实例时应用；复用上下文时只应用 defaultElementType' },
+    { name: '其余选项', type: 'DesignerOptions', description: '同 createDesigner；仅在本次新建实例时应用；复用上下文时只应用 defaultElementType' },
   ]"
 />
 
-上下文选择顺序：显式 `context` → 祖先注入 → 新建实例。**本次调用创建**的实例在当前 Vue 作用域销毁时自动 `dispose`；复用的外部实例由创建方清理。
+上下文选择顺序：显式 `context` → 祖先注入 → 新建实例。返回的 `Designer` 在当前 Vue 作用域销毁时自动 `dispose`；复用的上下文本身不会被销毁，由创建方清理。
 
-::: tip
-Vue 注入只能从祖先流向后代：父页面无法获取子设计器的注入，兄弟组件也不会自动共享。需要共享时把 `studio` 显式传给 `<PrintDesigner :studio="studio" />`。
-:::
+::: tip Vue 注入只能从祖先流向后代：父页面无法获取子设计器的注入，兄弟组件也不会自动共享。需要共享时把 `studio` 显式传给 `<PrintDesigner :studio="studio" />`。:::
 
 ## PrintDesigner 组件
 
@@ -55,7 +58,7 @@ const studio = useDesigner({ storage: false })
 
 | Prop | 类型与作用 |
 | --- | --- |
-| `studio` | `DesignStudio`；推荐传入的业务实例 |
+| `studio` | `Designer`；推荐传入的业务实例 |
 | `context` | `EditorContext`；已有上下文的进阶接入；`studio` 优先 |
 | `initialDocument` | `PrintDocument`；自行创建上下文时的初始文档 |
 | `onSave` | `(document: PrintDocument) => Promise<void>`；自行创建时配置保存 |
@@ -76,30 +79,30 @@ Props 更新规则：
 
 ### 事件
 
-| 事件 | 参数与时机 |
-| --- | --- |
-| `ready` | `EditorContext`；界面与内置能力初始化完成后 |
+| 事件           | 参数与时机                                    |
+| -------------- | --------------------------------------------- |
+| `ready`        | `EditorContext`；界面与内置能力初始化完成后   |
 | `dirty-change` | `boolean`；dirty 状态变化（不立即回放当前值） |
-| `error` | `unknown`；命令、启动与组件树路径捕获的错误 |
-| `dispose` | 视图清理时（组件卸载或关联实例销毁） |
+| `error`        | `unknown`；命令、启动与组件树路径捕获的错误   |
+| `dispose`      | 视图清理时（组件卸载或关联实例销毁）          |
 
 ### ref 暴露
 
-| 成员 | 说明 |
-| --- | --- |
-| `context` | 组件使用的 `EditorContext` |
-| `getDocument()` | 读取当前文档快照 |
-| `loadDocument(document)` | 加载文档 |
-| `save()` | 触发保存 |
-| `isDirty()` | 查询未保存状态 |
+| 成员                     | 说明                       |
+| ------------------------ | -------------------------- |
+| `context`                | 组件使用的 `EditorContext` |
+| `getDocument()`          | 读取当前文档快照           |
+| `loadDocument(document)` | 加载文档                   |
+| `save()`                 | 触发保存                   |
+| `isDirty()`              | 查询未保存状态             |
 
 ## attachDesigner 低阶入口
 
 ```ts
 function attachDesigner(
   container: HTMLElement,
-  options?: MountPrintDesignerOptions,
-): MountedPrintDesigner
+  options?: MountDesignerOptions,
+): MountedDesigner
 ```
 
 `@printstack/print-studio/designer` 的命令式挂载，**同步**返回句柄：

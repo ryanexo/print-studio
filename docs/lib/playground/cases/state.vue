@@ -7,7 +7,9 @@ import { createSharedWorkspace } from '../snippets/context'
 const { studio, dispose } = createSharedWorkspace()
 
 const pageCount = computed(() => studio.page.list.length)
-const activePageName = computed(() => studio.page.active?.data?.name || '未命名')
+const activePageName = computed(
+  () => studio.page.active?.data?.name || '未命名',
+)
 const dirtyLabel = computed(() => (studio.document.dirty ? '是' : '否'))
 const canUndoLabel = computed(() => (studio.history.canUndo ? '是' : '否'))
 const canRedoLabel = computed(() => (studio.history.canRedo ? '是' : '否'))
@@ -31,9 +33,7 @@ onScopeDispose(() => dispose())
 <template>
   <main class="state-demo pg-page">
     <div class="pg-toolbar">
-      <button class="pg-button" type="button" @click="addText">
-        添加文本
-      </button>
+      <button class="pg-button" type="button" @click="addText">添加文本</button>
       <button class="pg-button" type="button" @click="undo">撤销</button>
       <span class="pg-toolbar__spacer" />
       <p class="pg-status" role="status">
@@ -74,8 +74,11 @@ onScopeDispose(() => dispose())
           </div>
         </dl>
         <p class="state-demo__hint">
-          页面对应的源码是 <code>playground/snippets/context.ts</code
-          >：业务代码通过 <code>computed</code> 读取查询属性即可实时更新。
+          页面对应的源码是
+          <code>playground/snippets/context.ts</code>
+          ：业务代码通过
+          <code>computed</code>
+          读取查询属性即可实时更新。
         </p>
       </aside>
     </div>

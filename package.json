@@ -1,6 +1,6 @@
 {
   "name": "@printstack/print-studio",
-  "version": "0.1.7",
+  "version": "0.1.9",
   "private": true,
   "description": "轻量级 Web 打印解决方案：可视化设计模板、绑定业务数据，即可预览、打印并导出 HTML / PDF。",
   "keywords": [

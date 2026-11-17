@@ -5,13 +5,13 @@ import type {
   ElementOptions,
   ElementPatch,
   MutationOptions,
-} from '@/studio-types'
+} from '@/designer-types'
 
 import type { EntityReference, FacadeAccess } from './entities'
 
 import { createEntityCollection, entityId, requireResult } from './entities'
 
-export type { ElementOptions, ElementPatch } from '@/studio-types'
+export type { ElementOptions, ElementPatch } from '@/designer-types'
 
 export function createElementsFacade(
   access: FacadeAccess,

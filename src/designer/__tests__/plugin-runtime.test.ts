@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, ref } from 'vue'
 
+import { createDesigner } from '@/create-designer'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
 import { createSaasClient } from '@/plugins/saas'
-import { createDesigner } from '@/studio'
 
 import type { PluginContext } from '../plugins/plugin-context'
 import type { PluginDefinition } from '../plugins/types'

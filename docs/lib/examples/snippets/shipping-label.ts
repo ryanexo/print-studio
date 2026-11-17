@@ -1,5 +1,5 @@
 import { createDesigner } from '@printstack/print-studio'
-import type { DesignStudio, PrintDocument } from '@printstack/print-studio'
+import type { Designer, PrintDocument } from '@printstack/print-studio'
 
 export type ShippingLabelInput = {
   order: { trackingNo: string }
@@ -18,7 +18,7 @@ export const shippingLabelInput: ShippingLabelInput = {
 }
 
 /** 快递面单：100×150 热敏纸，宽>高不存在——竖版面单 */
-export function buildShippingLabel(studio: DesignStudio): void {
+export function buildShippingLabel(studio: Designer): void {
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
   studio.document.rename('快递面单')
   const page = studio.page.active

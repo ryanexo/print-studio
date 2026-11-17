@@ -7,9 +7,9 @@ import { registerBuiltinElements } from '@/elements'
 
 import { createEditorContext } from '../context/editor-context'
 import { EditorContextKey } from '../context/editor-runtime'
-import { getStudioContext } from '../facade/bindings'
-import { createStudioFacade } from '../facade/print-studio'
-import { useDesigner } from '../facade/use-print-studio'
+import { getDesignerContext } from '../facade/bindings'
+import { createDesignerFacade } from '../facade/designer-facade'
+import { useDesigner } from '../facade/use-designer'
 
 registerBuiltinElements()
 
@@ -28,11 +28,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('design studio facade', () => {
+describe('designer facade', () => {
   it('wraps an existing context without taking ownership', () => {
     const context = createEditorContext()
     const disposeContext = vi.spyOn(context, 'dispose')
-    const studio = createStudioFacade(context)
+    const studio = createDesignerFacade(context)
     studios.push(studio)
     try {
       studio.document.rename('Shared context')
@@ -131,7 +131,7 @@ describe('design studio facade', () => {
     expect(page.data?.width).toBe(120)
     expect(template.page.elements.list).toHaveLength(1)
     expect(template.evenPage?.elements.list).toHaveLength(1)
-    expect(getStudioContext(ps).store().template.editingId).toBeNull()
+    expect(getDesignerContext(ps).store().template.editingId).toBeNull()
     expect(() => ps.page.create({ id: 'master' })).toThrow('already exists')
     ps.template.remove(template)
     expect(page.data?.templateId).toBeUndefined()
@@ -182,7 +182,7 @@ describe('design studio facade', () => {
     const html = await ps.toHTML()
     expect(html.html).toContain('Facade output')
     expect(JSON.parse(ps.export.json()).pages).toHaveLength(2)
-    const output = getStudioContext(ps).output
+    const output = getDesignerContext(ps).output
     if (!output) {
       throw new Error('Missing browser output')
     }
@@ -217,7 +217,7 @@ describe('design studio facade', () => {
     if (!scoped) {
       throw new Error('Missing scoped studio')
     }
-    const ownedContext = getStudioContext(scoped)
+    const ownedContext = getDesignerContext(scoped)
     const disposeOwnedContext = vi.spyOn(ownedContext, 'dispose')
     scope.stop()
     expect(() => scoped.document.data).toThrow('disposed')

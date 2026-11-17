@@ -14,7 +14,10 @@ export interface RegistryOptions {
 
 export function createRegistries(options: RegistryOptions = {}) {
   const elements = new ElementRegistry()
-  for (const definition of [...(options.builtinElements ?? []), ...(options.elements ?? [])]) {
+  for (const definition of [
+    ...(options.builtinElements ?? []),
+    ...(options.elements ?? []),
+  ]) {
     elements.unregister(definition.type)
     // 浅克隆：注册表存引用，避免外部经 list() 修改时波及内置定义
     elements.register({ ...definition })

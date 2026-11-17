@@ -26,17 +26,17 @@ const props = defineProps<{
       }"
     >
       <span class="wf-steps__dot">{{ index + 1 }}</span>
-      <a
-        v-if="step.link"
-        class="wf-steps__link"
-        :href="step.link"
-      >{{ step.title }}</a>
+      <a v-if="step.link" class="wf-steps__link" :href="step.link">
+        {{ step.title }}
+      </a>
       <span v-else class="wf-steps__text">{{ step.title }}</span>
       <span
         v-if="index < props.steps.length - 1"
         class="wf-steps__arrow"
         aria-hidden="true"
-      >→</span>
+      >
+        →
+      </span>
     </li>
   </ol>
 </template>

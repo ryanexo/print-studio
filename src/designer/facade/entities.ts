@@ -1,10 +1,10 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { EntityReference } from '@/studio-types'
+import type { EntityReference } from '@/designer-types'
 
 import type { EditorContext } from '../context/editor-context'
 
-export type { EntityReference } from '@/studio-types'
+export type { EntityReference } from '@/designer-types'
 
 export function requireResult<Result>(result: Result | undefined): Result {
   if (result === undefined) {
@@ -23,7 +23,7 @@ export function createFacadeAccess(ctx: EditorContext) {
 
   function store() {
     if (disposed) {
-      throw new Error('Print studio facade has been disposed')
+      throw new Error('Designer facade has been disposed')
     }
     return ctx.store()
   }

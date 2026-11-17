@@ -2,8 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, reactive, ref, toRefs } from 'vue'
 
 import type { Point, Rect } from '@/core/geometry'
+import type { PreferenceStorage } from '@/designer-types'
 import type { CanvasBackgroundId } from '@/designer/config/canvas-background'
-import type { PreferenceStorage } from '@/studio-types'
 
 import { globalToLocal, localToGlobal } from '@/core/coordinate-space'
 import { unionRects } from '@/core/geometry'
