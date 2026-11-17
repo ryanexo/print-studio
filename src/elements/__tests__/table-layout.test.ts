@@ -16,6 +16,7 @@ import {
 import { createTablePreviewProps } from '../table/table-preview'
 import { renderTableHtml } from '../table/table-render'
 import {
+  normalizeTableProps,
   resolveRowHeightMm,
   resolveTableBorderHeightMm,
   resolveTableNaturalHeightMm,
@@ -27,6 +28,25 @@ function createProps(): TableProps {
 }
 
 describe('table border sizing', () => {
+  it.each([
+    [undefined, 'weight'],
+    ['invalid', 'weight'],
+    ['weight', 'weight'],
+    ['percent', 'percent'],
+    ['fixed', 'fixed'],
+  ])(
+    'normalizes column mode %s to %s without changing its width',
+    (widthMode, expected) => {
+      const raw = { columns: [{ title: 'A', width: 3.4, widthMode }] }
+      const normalized = normalizeTableProps(raw)
+      expect(normalized.columns).toMatchObject([
+        { width: 3.4, widthMode: expected },
+      ])
+      expect(normalizeTableProps(normalized)).toEqual(normalized)
+      expect(raw.columns[0].widthMode).toBe(widthMode)
+    },
+  )
+
   it('keeps fixed column widths independent of the table box', () => {
     const props = createProps()
     props.columns = [

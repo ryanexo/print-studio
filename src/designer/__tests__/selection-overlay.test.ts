@@ -125,7 +125,9 @@ describe('page selection overlay', () => {
     expect(moveArea.element.parentElement).toBe(surface.element)
     expect(moveArea.classes()).toContain('-z-1')
     expect(selection.element.parentElement).toBe(surface.element)
-    expect(selection.attributes('style')).toContain('left: -200px')
+    expect(selection.attributes('style')).toContain(
+      'translate3d(-200px, -160px, 0px)',
+    )
     expect(wrapper.findAll('.pointer-events-auto')).toHaveLength(9)
   })
 

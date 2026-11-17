@@ -80,11 +80,11 @@ test('preserves a one-line SaaS installation across mounting and unmounting', as
   await page.goto('/')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const result = await page.evaluate(async () => {
-    const { createPrintStudio } = await import('/src/studio.ts')
+    const { createDesigner } = await import('/src/studio.ts')
     const { createSaasClient } = await import('/src/plugins/saas/index.ts')
     const { getStudioContext } =
       await import('/src/designer/facade/bindings.ts')
-    const studio = createPrintStudio()
+    const studio = createDesigner()
     const saves: number[] = []
     const saas = createSaasClient({
       api: {

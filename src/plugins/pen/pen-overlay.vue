@@ -30,6 +30,9 @@ const editableNode = computed(() => {
     : undefined
 })
 const editPageId = computed(() => {
+  if (!editableNode.value) {
+    return undefined
+  }
   return props.context.canvas.pages.find((page) => {
     return page.elements.some((node) => node.id === editableNode.value?.id)
   })?.id
@@ -37,6 +40,12 @@ const editPageId = computed(() => {
 let observer: MutationObserver | undefined
 
 function syncSurfaces(): void {
+  if (!active.value && !editableNode.value) {
+    if (surfaces.value.length > 0) {
+      surfaces.value = []
+    }
+    return
+  }
   const root = marker.value?.closest<HTMLElement>('[data-designer-shell]')
   const next = props.context.canvas.pages.flatMap((page) => {
     const target = props.context.canvas.surface(page.id, root ?? undefined)

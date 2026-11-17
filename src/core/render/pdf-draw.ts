@@ -21,6 +21,7 @@ import {
   ellipsizeTextLine,
   isCjkFamily,
   isLatinOnly,
+  measureTextBaselinePx,
   measureTextWidth,
   PDF_BUILTIN_FONT,
   wrapTextLines,
@@ -338,7 +339,8 @@ export class PdfDraw {
     this.setTextColor(options.color)
 
     const lineAdvMm = ptToMm(fontSizePt * lineHeight)
-    const ascentMm = ptToMm(fontSizePt * 0.8)
+    const baselineOffsetMm =
+      measureTextBaselinePx(fontCss, ptToPx(fontSizePt), lineHeight) / PX_PER_MM
     const blockHeightMm = lines.length * lineAdvMm
     const startY = verticalStartY(
       options.verticalAlign,
@@ -352,7 +354,7 @@ export class PdfDraw {
       if (line === '') {
         return
       }
-      const baselineY = startY + index * lineAdvMm + ascentMm
+      const baselineY = startY + index * lineAdvMm + baselineOffsetMm
       const alignForPdf = options.align === 'justify' ? 'left' : options.align
       const xPos = alignX(options.align, boxX, boxW)
       pdf.text(line, xPos, baselineY, {
@@ -397,7 +399,8 @@ export class PdfDraw {
       ? [ellipsizeTextLine(text, fontCss, maxWidthPx, letterSpacingPx)]
       : wrapTextLines(text, fontCss, maxWidthPx, letterSpacingPx)
     const lineAdvMm = ptToMm(fontSizePt * lineHeight)
-    const ascentMm = ptToMm(fontSizePt * 0.8)
+    const baselineOffsetMm =
+      measureTextBaselinePx(fontCss, ptToPx(fontSizePt), lineHeight) / PX_PER_MM
     const blockHeightMm = lines.length * lineAdvMm
     // canvas 原点是元素左上角，绘制坐标必须从页面坐标平移到元素局部坐标
     const localBoxX = boxX - options.x
@@ -416,16 +419,13 @@ export class PdfDraw {
     if (!ctx) {
       return
     }
-    // 之后全部以毫米为绘制单位
-    ctx.scale(RASTER_PX_PER_MM, RASTER_PX_PER_MM)
-    const fontMm = ptToMm(fontSizePt)
-    const weight = String(options.fontWeight || '400')
-    const italic = options.fontStyle === 'italic' ? 'italic ' : ''
-    ctx.font = `${italic}${weight} ${fontMm}px "${options.fontFamily}"`
+    // 字体使用与测量相同的 CSS 像素，避免毫米字号过小时的字体度量舍入。
+    ctx.scale(RASTER_PX_PER_MM / PX_PER_MM, RASTER_PX_PER_MM / PX_PER_MM)
+    ctx.font = fontCss
     try {
       ;(
         ctx as CanvasRenderingContext2D & { letterSpacing: string }
-      ).letterSpacing = `${ptToMm(options.letterSpacingPt)}px`
+      ).letterSpacing = `${letterSpacingPx}px`
     } catch {
       // 旧浏览器不支持 letterSpacing，忽略
     }
@@ -436,10 +436,10 @@ export class PdfDraw {
       if (line === '') {
         return
       }
-      const baselineY = startY + index * lineAdvMm + ascentMm
+      const baselineY = startY + index * lineAdvMm + baselineOffsetMm
       const xPos = alignX(options.align, localBoxX, boxW)
       ctx.textAlign = options.align === 'justify' ? 'left' : options.align
-      ctx.fillText(line, xPos, baselineY)
+      ctx.fillText(line, xPos * PX_PER_MM, baselineY * PX_PER_MM)
       const decoration = options.textDecoration ?? 'none'
       if (decoration !== 'none') {
         const lineW =
@@ -450,10 +450,10 @@ export class PdfDraw {
             ? baselineY + ptToMm(fontSizePt * 0.12)
             : startY + (index + 0.5) * lineAdvMm
         ctx.fillRect(
-          startX,
-          decoY - ptToMm(Math.max(0.5, fontSizePt / 28)),
-          lineW,
-          ptToMm(Math.max(0.5, fontSizePt / 14)),
+          startX * PX_PER_MM,
+          (decoY - ptToMm(Math.max(0.5, fontSizePt / 28))) * PX_PER_MM,
+          lineW * PX_PER_MM,
+          ptToPx(Math.max(0.5, fontSizePt / 14)),
         )
       }
     })

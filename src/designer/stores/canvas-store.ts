@@ -1,5 +1,7 @@
+import type { ComputedRef } from 'vue'
+
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 
 import type { DataContext } from '@/core/data-context'
 import type { ElementRegistry } from '@/core/element-registry'
@@ -35,10 +37,34 @@ export function createCanvasStore(deps: {
 }) {
   const elements = deps.elements ?? elementRegistry
   return defineStore('editor-canvas', () => {
+    const elementRevision = ref(0)
+    onScopeDispose(
+      elements.subscribe(() => {
+        elementRevision.value += 1
+      }),
+    )
+    const resolvedNodes = new WeakMap<
+      PageNode,
+      WeakMap<ElementNode, ComputedRef<ElementNode>>
+    >()
+
     /** 显示副本只派生自文档；绘制、命中和交互共享同一份几何。 */
     const pages = computed(() => {
       return deps.scope.pages.map((page) => {
-        return { ...page, elements: resolveNodes(page, page.elements) }
+        let pageNodes = resolvedNodes.get(page)
+        if (!pageNodes) {
+          pageNodes = new WeakMap()
+          resolvedNodes.set(page, pageNodes)
+        }
+        const displayed = page.elements.map((node) => {
+          let resolved = pageNodes.get(node)
+          if (!resolved) {
+            resolved = computed(() => resolveNodes(page, [node])[0])
+            pageNodes.set(node, resolved)
+          }
+          return resolved.value
+        })
+        return { ...page, elements: displayed }
       })
     })
 
@@ -55,6 +81,7 @@ export function createCanvasStore(deps: {
       nodes: ElementNode[],
       options: { resetSize?: boolean; withData?: boolean } = {},
     ): ElementNode[] {
+      void elementRevision.value
       const document = deps.document.data
       const withData = options.withData ?? deps.view.settings.previewWithData
       const variables = deps.template.editingId

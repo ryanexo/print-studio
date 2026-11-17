@@ -488,6 +488,11 @@ export function normalizeTableProps(
       title: column.title ?? '',
       width:
         typeof column.width === 'number' && column.width > 0 ? column.width : 1,
+      // 列宽值和模式是一组配置，不能把默认权重与其他表格的单位混用。
+      widthMode:
+        column.widthMode === 'fixed' || column.widthMode === 'percent'
+          ? column.widthMode
+          : 'weight',
     }
   })
   return props

@@ -16,6 +16,7 @@ import { toolOwnsInlineEdit } from '@/designer/tools'
 import { trans } from '@/locales/runtime'
 
 import InlineTextEditor from './inline-text-editor.vue'
+import { nodeBoxStyle } from './node-style'
 
 const props = defineProps<{
   index: number
@@ -73,16 +74,10 @@ const selected = computed(() => {
 
 const wrapperStyle = computed(() => {
   const style: Record<string, string> = {
-    height: `${props.node.height * props.pxPerMm}px`,
-    left: `${props.node.x * props.pxPerMm}px`,
-    top: `${props.node.y * props.pxPerMm}px`,
-    width: `${props.node.width * props.pxPerMm}px`,
+    ...nodeBoxStyle(props.node, props.pxPerMm),
     zIndex: props.isDraft
       ? 'var(--z-index-canvas-draft)'
       : String(props.index + 1),
-  }
-  if (props.node.rotation) {
-    style.transform = `rotate(${props.node.rotation}deg)`
   }
   if (props.node.opacity < 1) {
     style.opacity = String(props.node.opacity)
@@ -122,6 +117,7 @@ const wrapperClass = computed(() => {
 const editHostRef = ref<HTMLElement>()
 const editText = ref('')
 let originalText = ''
+let editingNode: ElementNode | undefined
 
 const editStyle = computed(() => {
   return {
@@ -129,14 +125,6 @@ const editStyle = computed(() => {
     background: '#ffffff',
   }
 })
-
-useKeyboardShortcuts(
-  [
-    { run: cancelEdit, shortcut: 'Escape' },
-    { run: commitEdit, shortcut: 'Ctrl+Enter' },
-  ],
-  { enabled: editing, isolate: true, target: editHostRef },
-)
 
 function onPointerDown(event: PointerEvent): void {
   if (!interactive.value || event.button !== 0 || editing.value) {
@@ -204,31 +192,42 @@ function onPointerLeave(): void {
 
 function startEdit(): void {
   const capability = definition.value?.inlineEditable
-  if (!capability || capability.enabled?.(props.node) === false) {
+  const node = store.element.get(props.node.id)
+  if (!capability || !node || capability.enabled?.(node) === false) {
     return
   }
-  originalText = capability.read(props.node)
+  editingNode = node
+  originalText = capability.read(node)
   editText.value = originalText
   store.selection.setEditingId(props.node.id)
 }
 
 function cancelEdit(): void {
+  editingNode = undefined
   editText.value = originalText
   store.selection.setEditingId(null)
 }
 
-function commitEdit(): void {
-  if (!editing.value) {
+function saveEdit(): void {
+  const node = editingNode
+  editingNode = undefined
+  if (!node || store.element.get(node.id) !== node) {
     return
   }
   const text = editText.value
-  store.selection.setEditingId(null)
   if (text === originalText) {
     return
   }
   const capability = definition.value?.inlineEditable
   if (capability) {
-    store.element.update(props.node.id, capability.write(props.node, text))
+    store.element.update(node.id, capability.write(node, text))
+  }
+}
+
+function commitEdit(): void {
+  saveEdit()
+  if (editing.value) {
+    store.selection.setEditingId(null)
   }
 }
 
@@ -354,9 +353,19 @@ function dataMenuItems(): ContextMenuItem[] {
   )
 }
 
+useKeyboardShortcuts(
+  [
+    { run: cancelEdit, shortcut: 'Escape' },
+    { run: commitEdit, shortcut: 'Ctrl+Enter' },
+  ],
+  { enabled: editing, isolate: true, target: editHostRef },
+)
+
 watch(editing, (value) => {
   if (value) {
     startEdit()
+  } else {
+    saveEdit()
   }
 })
 </script>

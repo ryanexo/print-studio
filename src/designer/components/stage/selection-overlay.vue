@@ -96,12 +96,7 @@ const multiBoxStyle = computed(() => {
   if (!bounds) {
     return {}
   }
-  return {
-    height: `${bounds.height * props.pxPerMm}px`,
-    left: `${bounds.x * props.pxPerMm}px`,
-    top: `${bounds.y * props.pxPerMm}px`,
-    width: `${bounds.width * props.pxPerMm}px`,
-  }
+  return nodeBoxStyle(bounds, props.pxPerMm)
 })
 
 const HANDLE_POSITIONS: Record<

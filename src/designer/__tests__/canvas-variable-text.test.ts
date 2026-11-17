@@ -156,6 +156,59 @@ describe('canvas variable text', () => {
     expect(wrapper.get('.variable-text__chip').text()).toBe('订单编号')
   })
 
+  it('commits edited content when selecting another element before blur', async () => {
+    const { node, wrapper } = mountCanvas('Original')
+    const other = ctx.store().element.add('rect')
+    if (!other) {
+      throw new Error('Missing second element')
+    }
+    await nextTick()
+    const element = wrapper.get(`[data-element-id="${node.id}"]`)
+    await element.trigger('dblclick')
+    const editor = element.get('.variable-text__editor')
+    editor.element.textContent = 'Edited {{ data.orderNo }}'
+    await editor.trigger('input')
+
+    ctx.store().selection.set([other.id])
+    await nextTick()
+    expect(node.props.text).toBe('Edited {{ data.orderNo }}')
+    expect(ctx.store().selection.ids).toEqual([other.id])
+    ctx.store().history.undo()
+    expect(ctx.store().element.get(node.id)?.props.text).toBe('Original')
+    ctx.store().history.redo()
+    expect(ctx.store().element.get(node.id)?.props.text).toBe(
+      'Edited {{ data.orderNo }}',
+    )
+  })
+
+  it('discards an inline draft when Escape exits editing', async () => {
+    const { node, wrapper } = mountCanvas('Original')
+    const element = wrapper.get(`[data-element-id="${node.id}"]`)
+    await element.trigger('dblclick')
+    const editor = element.get('.variable-text__editor')
+    editor.element.textContent = 'Cancelled'
+    await editor.trigger('input')
+    await editor.trigger('keydown', { code: 'Escape', key: 'Escape' })
+    expect(node.props.text).toBe('Original')
+    expect(ctx.store().selection.editingId).toBeNull()
+  })
+
+  it('does not save a stale inline draft into a replacement document', async () => {
+    const { node, wrapper } = mountCanvas('Original')
+    const store = ctx.store()
+    const replacement = store.document.getDocument()
+    const element = wrapper.get(`[data-element-id="${node.id}"]`)
+    await element.trigger('dblclick')
+    const editor = element.get('.variable-text__editor')
+    editor.element.textContent = 'Stale draft'
+    await editor.trigger('input')
+
+    store.document.load(replacement)
+    await nextTick()
+    expect(store.element.get(node.id)?.props.text).toBe('Original')
+    expect(store.selection.editingId).toBeNull()
+  })
+
   it('shows resolved data as plain text in data preview and restores chips when it is disabled', async () => {
     const source = '{{ data.orderNo }} / {{ $document.pageNumber }}'
     const { node, wrapper } = mountCanvas(source)
