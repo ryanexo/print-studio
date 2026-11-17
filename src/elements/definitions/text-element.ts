@@ -399,7 +399,8 @@ export const textElement = defineElement({
         1,
         textProps.content.format === 'plain'
           ? measureTextHeightMm(textProps.content.value, textProps, node.width)
-          : layoutText(textProps, node.width).height + textProps.padding * 2,
+          : layoutText(textProps, node.width, 'box').height +
+              textProps.padding * 2,
       ),
     }
   },

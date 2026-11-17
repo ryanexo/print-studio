@@ -10,6 +10,8 @@ import { ptToPx, PX_PER_MM } from '../units'
 import { styleToString } from './html'
 import { sanitizeRichTextHtml } from './rich-text-html'
 
+export type BrowserRichTextMeasurement = 'box' | 'lines'
+
 /** 固定 CSS 像素布局，画布缩放仅作用于最终显示，避免 mm/px 混用。 */
 export function buildBrowserRichTextHtml(
   content: string,
@@ -40,17 +42,19 @@ export function buildBrowserRichTextHtml(
   return `<div xmlns="http://www.w3.org/1999/xhtml" class="rich-text__content" style="${style}">${sanitizeRichTextHtml(content)}</div>`
 }
 
-/** 浏览器实际行盒用于自动高度与分页，保留原 HTML 的盒模型与 CSS 继承。 */
+/** 普通预览和自动高度只测整体盒模型；分页与逐字绘制需要完整行盒。 */
 export function measureBrowserRichText(
   html: string,
   options: RichTextLayoutOptions,
   imageScales?: Record<string, number>,
+  measurement: BrowserRichTextMeasurement = 'lines',
 ): RichTextLayout | undefined {
+  const needsLines = measurement === 'lines' || imageScales !== undefined
   if (
     typeof document === 'undefined' ||
     !document.body ||
-    typeof Range === 'undefined' ||
-    !Range.prototype.getClientRects
+    (needsLines &&
+      (typeof Range === 'undefined' || !Range.prototype.getClientRects))
   ) {
     return undefined
   }
@@ -67,7 +71,7 @@ export function measureBrowserRichText(
   document.body.append(container)
   try {
     const content = container.firstElementChild as HTMLElement
-    let lines = measureLines(content, options)
+    let lines = needsLines ? measureLines(content, options) : []
     if (imageScales) {
       const images = Array.from(content.querySelectorAll('img'))
       let imageIndex = 0
@@ -109,19 +113,34 @@ function measureLines(
   const origin = content.getBoundingClientRect()
   const segments: { bottom: number; run: RichTextRun; top: number }[] = []
   const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+  const styles = new Map<
+    Element,
+    { href: string | undefined; lineHeight: number; style: RichTextRunStyle }
+  >()
 
-  function styleOf(element: Element): RichTextRunStyle {
-    const css = getComputedStyle(element)
-    return {
-      background: css.backgroundColor,
-      color: css.color,
-      fontFamily: css.fontFamily,
-      fontSize: Number.parseFloat(css.fontSize) * 0.75,
-      fontStyle: css.fontStyle,
-      fontWeight: css.fontWeight,
-      strike: css.textDecorationLine.includes('line-through'),
-      underline: css.textDecorationLine.includes('underline'),
+  function styleOf(element: Element) {
+    const cached = styles.get(element)
+    if (cached) {
+      return cached
     }
+
+    const css = getComputedStyle(element)
+    const result = {
+      href: element.closest('a')?.getAttribute('href') ?? undefined,
+      lineHeight: Number.parseFloat(css.lineHeight),
+      style: {
+        background: css.backgroundColor,
+        color: css.color,
+        fontFamily: css.fontFamily,
+        fontSize: Number.parseFloat(css.fontSize) * 0.75,
+        fontStyle: css.fontStyle,
+        fontWeight: css.fontWeight,
+        strike: css.textDecorationLine.includes('line-through'),
+        underline: css.textDecorationLine.includes('underline'),
+      },
+    }
+    styles.set(element, result)
+    return result
   }
 
   function add(
@@ -136,16 +155,16 @@ function measureLines(
     ) {
       return
     }
-    const css = getComputedStyle(element)
+    const measuredStyle = styleOf(element)
     const leading = image
       ? 0
-      : Math.max(0, (Number.parseFloat(css.lineHeight) - rect.height) / 2) || 0
+      : Math.max(0, (measuredStyle.lineHeight - rect.height) / 2) || 0
     const top = Math.max(0, (rect.top - leading - origin.top) / PX_PER_MM)
     const bottom = (rect.bottom + leading - origin.top) / PX_PER_MM
     const run: RichTextRun = {
       height: rect.height / PX_PER_MM,
-      href: element.closest('a')?.getAttribute('href') ?? undefined,
-      style: styleOf(element),
+      href: measuredStyle.href,
+      style: measuredStyle.style,
       text,
       width: rect.width / PX_PER_MM,
       x: (rect.left - origin.left) / PX_PER_MM,
