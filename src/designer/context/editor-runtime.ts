@@ -32,6 +32,8 @@ import { PreferenceStorageRegistry } from '@/designer/services/preference-storag
 import { bindStageService } from '@/designer/services/stage-service'
 import { defineEditorStore } from '@/designer/stores/editor-store'
 import { TemplateLibraryRegistry } from '@/designer/template-library/registry'
+import { GuideRegistry } from '@/designer/tutorials/guide-registry'
+import { registerBuiltinGuideTargets } from '@/designer/tutorials/guide-targets'
 import { builtinElements } from '@/elements'
 import { createBrowserOutput } from '@/runtime/browser-output'
 import { createRegistries } from '@/runtime/registries'
@@ -59,6 +61,7 @@ export function createEditorRuntime(
   const events = new TypedEventBus<DesignerEventMap>()
   const errors = options.errors ?? createErrorRuntime()
   const extensions = new ExtensionPointRegistry()
+  const guides = new GuideRegistry()
   const preferences = new PreferenceStorageRegistry(
     options.persistPreferences
       ? (options.preferenceStorage ?? {
@@ -121,6 +124,7 @@ export function createEditorRuntime(
           primary: store.selection.primary,
         }
       },
+      guides,
       output: browserOutput,
       parsers: registries.parsers,
       plugins: new PluginManager(() => context, options.pluginPolicy),
@@ -140,6 +144,12 @@ export function createEditorRuntime(
       },
     }
     ctx = context
+    const disposeBuiltinGuides = registerBuiltinGuideTargets(context)
+    const dispose = context.dispose
+    context.dispose = () => {
+      disposeBuiltinGuides()
+      dispose?.()
+    }
     installDomainPlugins(context)
     install?.(context)
     return context

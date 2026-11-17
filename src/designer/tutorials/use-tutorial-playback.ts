@@ -7,6 +7,7 @@ import { trans } from '@/locales/runtime'
 import type { EditorContext } from '../context/editor-context'
 
 import {
+  findTarget,
   performTutorialOperation,
   resolveTutorialTarget,
   restoreTutorialContext,
@@ -69,6 +70,7 @@ export function useTutorialPlayback(
     }
     missingSince = 0
     unavailableReported = false
+    tutorial.setUnavailable(null)
 
     if (target.value !== element) {
       target.value = element
@@ -95,7 +97,8 @@ export function useTutorialPlayback(
     if (
       tutorial.executing ||
       tutorial.transition !== 'idle' ||
-      tutorial.phase !== 'running'
+      tutorial.phase !== 'running' ||
+      Boolean(tutorial.unavailable)
     ) {
       missingSince = 0
       return
@@ -143,17 +146,30 @@ export function useTutorialPlayback(
     }
     await runOperation(async (signal) => {
       const operation = tutorial.operations[index]
+      try {
+        await findTarget(ctx, root, operation, signal, 20)
+        return
+      } catch (error) {
+        if (
+          signal.aborted ||
+          !(error instanceof DesignerException) ||
+          error.code !== 'tutorial.target-unavailable'
+        ) {
+          throw error
+        }
+      }
       if (operation.restore) {
         await restoreCurrentOperation(signal)
-        return
+      } else {
+        await restoreTutorialContext(
+          ctx,
+          root,
+          tutorial.operations,
+          index,
+          signal,
+        )
       }
-      await restoreTutorialContext(
-        ctx,
-        root,
-        tutorial.operations,
-        index,
-        signal,
-      )
+      await findTarget(ctx, root, operation, signal, 20)
     })
   }
 
@@ -359,6 +375,12 @@ export function useTutorialPlayback(
 
   async function capturePlaybackError(error: unknown): Promise<void> {
     tutorial.setPlaying(false)
+    if (
+      error instanceof DesignerException &&
+      error.code === 'tutorial.target-unavailable'
+    ) {
+      tutorial.setUnavailable(tutorial.operation?.title ?? '')
+    }
     await ctx.errors.capture(error, { source: 'tutorial.playback' })
   }
 

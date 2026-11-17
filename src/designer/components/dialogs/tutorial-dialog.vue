@@ -246,6 +246,13 @@ watch(
           @keypress.stop
           @keyup.stop
         >
+          <span v-if="tutorial.unavailable" role="alert">
+            {{
+              trans('designer.tutorialPlayback.targetUnavailable', {
+                action: tutorial.unavailable,
+              })
+            }}
+          </span>
           <strong>
             {{
               tutorial.course
@@ -300,7 +307,13 @@ watch(
             :loading="tutorial.executing || tutorial.transition !== 'idle'"
             @click="playback.demonstrate()"
           >
-            {{ trans('designer.tutorialPlayback.demonstrate') }}
+            {{
+              trans(
+                tutorial.unavailable
+                  ? 'designer.tutorialPlayback.retry'
+                  : 'designer.tutorialPlayback.demonstrate',
+              )
+            }}
           </t-button>
           <t-select
             class="tutorial-guide__speed-select"

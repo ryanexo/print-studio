@@ -39,8 +39,10 @@ export interface TutorialStep {
 }
 
 export interface TutorialTarget {
+  id?: string
   input?: boolean
-  selector: string
+  params?: Record<string, number | string | undefined>
+  selector?: string
   text?: string
 }
 

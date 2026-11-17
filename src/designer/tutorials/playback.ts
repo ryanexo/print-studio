@@ -4,19 +4,60 @@ import { DesignerException } from '@/core/errors'
 import { trans } from '@/locales/runtime'
 
 import type { EditorContext } from '../context/editor-context'
+import type { GuideTargetContext } from './guide-registry'
 import type { TutorialOperation, TutorialTarget } from './types'
 
 import { resolveTextInput } from '../services/text-input'
 import { finishElementCreation } from '../tools'
+
+function candidateTarget(
+  ctx: EditorContext,
+  root: HTMLElement,
+  target: TutorialTarget,
+  signal: AbortSignal,
+): HTMLElement | null {
+  const provider = target.id ? ctx.guides.get(target.id) : undefined
+  if (!provider) {
+    return null
+  }
+  const context: GuideTargetContext = {
+    editor: ctx,
+    params: target.params ?? {},
+    root,
+    signal,
+  }
+  if (provider.getElement) {
+    return provider.getElement(context)
+  }
+  return provider.selector
+    ? root.querySelector<HTMLElement>(provider.selector)
+    : null
+}
 
 export function resolveTutorialTarget(
   ctx: EditorContext,
   root: HTMLElement,
   target: TutorialTarget,
 ): HTMLElement | undefined {
+  if (target.id) {
+    const candidate = candidateTarget(
+      ctx,
+      root,
+      target,
+      new AbortController().signal,
+    )
+    const element =
+      target.input && candidate
+        ? resolveTextInput(candidate)?.element
+        : candidate
+    return element && isVisible(element) ? element : undefined
+  }
   const owner = root.ownerDocument
   const store = ctx.store()
   let selector = target.selector
+  if (!selector) {
+    return undefined
+  }
   let container: ParentNode = root
   if (selector.startsWith('$dialog')) {
     const dialogs = [
@@ -63,9 +104,10 @@ export function resolveTutorialTarget(
   )
 }
 
-function isVisible(element: HTMLElement): boolean {
+function isVisible(element: Element): boolean {
   return (
-    element instanceof HTMLElement &&
+    element instanceof Element &&
+    element.isConnected &&
     !element.closest('.base-dialog-host[data-dialog-active="false"]') &&
     element.getClientRects().length > 0 &&
     getComputedStyle(element).visibility !== 'hidden'
@@ -91,13 +133,91 @@ export function waitForTutorialDelay(
   })
 }
 
-async function findTarget(
+export async function findTarget(
   ctx: EditorContext,
   root: HTMLElement,
   operation: TutorialOperation,
   signal: AbortSignal,
   attempts = 60,
 ): Promise<HTMLElement | undefined> {
+  const provider = operation.target.id
+    ? ctx.guides.get(operation.target.id)
+    : undefined
+  const context: GuideTargetContext = {
+    editor: ctx,
+    params: operation.target.params ?? {},
+    root,
+    signal,
+  }
+  if (provider && !resolveTutorialTarget(ctx, root, operation.target)) {
+    const ensureMounted = provider.ensureMounted
+    if (
+      !candidateTarget(ctx, root, operation.target, signal)?.isConnected &&
+      ensureMounted
+    ) {
+      const mounted = await boundedGuideTask(
+        (taskSignal) => {
+          return ensureMounted({ ...context, signal: taskSignal })
+        },
+        signal,
+        attempts * 50,
+      )
+      if (mounted === undefined && !signal.aborted) {
+        throw new DesignerException(
+          trans('designer.tutorialPlayback.targetUnavailable', {
+            action: operation.title,
+          }),
+          { code: 'tutorial.target-unavailable' },
+        )
+      }
+    }
+    const ensureVisible = provider.ensureVisible
+    if (
+      !signal.aborted &&
+      !resolveTutorialTarget(ctx, root, operation.target) &&
+      ensureVisible
+    ) {
+      const shown = await boundedGuideTask(
+        (taskSignal) => {
+          return ensureVisible({ ...context, signal: taskSignal })
+        },
+        signal,
+        attempts * 50,
+      )
+      if (shown === undefined && !signal.aborted) {
+        throw new DesignerException(
+          trans('designer.tutorialPlayback.targetUnavailable', {
+            action: operation.title,
+          }),
+          { code: 'tutorial.target-unavailable' },
+        )
+      }
+    }
+    if (!signal.aborted) {
+      await nextTick()
+      const waitForElement = provider.waitForElement
+      if (
+        !resolveTutorialTarget(ctx, root, operation.target) &&
+        waitForElement
+      ) {
+        const waited = await boundedGuideTask(
+          (taskSignal) => {
+            return waitForElement({ ...context, signal: taskSignal })
+          },
+          signal,
+          attempts * 50,
+        )
+        const element =
+          operation.target.input && waited
+            ? resolveTextInput(waited)?.element
+            : waited
+        if (element && isVisible(element)) {
+          element.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+          return element
+        }
+      }
+    }
+  }
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     if (signal.aborted) {
       return undefined
@@ -115,6 +235,65 @@ async function findTarget(
     }),
     { code: 'tutorial.target-unavailable' },
   )
+}
+
+async function boundedGuideTask<T>(
+  task: (signal: AbortSignal) => Promise<T>,
+  signal: AbortSignal,
+  timeout: number,
+): Promise<T | undefined> {
+  if (signal.aborted) {
+    return undefined
+  }
+  const taskController = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let settled = false
+
+  return new Promise<T | undefined>((resolve, reject) => {
+    function cleanup(): void {
+      if (timer !== undefined) {
+        clearTimeout(timer)
+      }
+      signal.removeEventListener('abort', handleAbort)
+    }
+
+    function complete(value: T | undefined): void {
+      if (settled) {
+        return
+      }
+      settled = true
+      cleanup()
+      resolve(value)
+    }
+
+    function fail(error: unknown): void {
+      if (settled) {
+        return
+      }
+      settled = true
+      cleanup()
+      reject(error)
+    }
+
+    function handleAbort(): void {
+      taskController.abort()
+      complete(undefined)
+    }
+
+    function handleTimeout(): void {
+      taskController.abort()
+      complete(undefined)
+    }
+
+    signal.addEventListener('abort', handleAbort, { once: true })
+    timer = setTimeout(handleTimeout, timeout)
+    try {
+      const pending = task(taskController.signal)
+      pending.then(complete, fail)
+    } catch (error) {
+      fail(error)
+    }
+  })
 }
 
 async function fillTutorialInput(
@@ -360,9 +539,10 @@ export async function restoreTutorialContext(
   const groupStart = operations.findIndex(
     (operation) => operation.group === current.group,
   )
-  const referencedElementId = /data-element-id="([^"]+)"/.exec(
-    current.target.selector,
-  )?.[1]
+  const referencedElementId =
+    current.target.id === 'canvas.element'
+      ? String(current.target.params?.id ?? '')
+      : undefined
   const producerIndex = referencedElementId
     ? operations.findIndex(
         (operation) => operation.elementId === referencedElementId,

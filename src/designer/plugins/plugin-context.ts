@@ -8,6 +8,7 @@ import type { CommandDefinition } from '@/designer/commands/types'
 import type { EditorContext } from '@/designer/context/editor-context'
 import type { PanelDefinition } from '@/designer/stores/panel-store'
 import type { TemplateLibraryProvider } from '@/designer/template-library/types'
+import type { PluginGuideTarget } from '@/designer/tutorials/guide-registry'
 import type { PluginLocale } from '@/locales/plugin-locales'
 import type { PreferenceStorage } from '@/studio-types'
 
@@ -164,6 +165,48 @@ export function installHostExtensionPoints(host: EditorContext): void {
     kind: 'override',
     permission: 'panels',
     validate: (value): value is PluginToolHint => typeof value === 'function',
+  })
+  host.extensions.define<PluginGuideTarget>({
+    apiVersion: '1.0',
+    id: 'designer.guide.target',
+    kind: 'hook',
+    mount: (value) => {
+      const ensureMounted = value.ensureMounted
+      const ensureVisible = value.ensureVisible
+      const getElement = value.getElement
+      const waitForElement = value.waitForElement
+      return host.guides.register({
+        ...value,
+        ensureMounted: ensureMounted
+          ? ({ params, root, signal }) =>
+              ensureMounted({ params, root, signal })
+          : undefined,
+        ensureVisible: ensureVisible
+          ? ({ params, root, signal }) =>
+              ensureVisible({ params, root, signal })
+          : undefined,
+        getElement: getElement
+          ? ({ params, root, signal }) =>
+              getElement({ params, root, signal }) ?? null
+          : undefined,
+        waitForElement: waitForElement
+          ? ({ params, root, signal }) =>
+              waitForElement({ params, root, signal })
+          : undefined,
+      })
+    },
+    permission: 'panels',
+    validate: (value): value is PluginGuideTarget => {
+      return (
+        typeof value === 'object' &&
+        value !== null &&
+        'id' in value &&
+        typeof value.id === 'string' &&
+        !!value.id &&
+        (('getElement' in value && typeof value.getElement === 'function') ||
+          ('selector' in value && typeof value.selector === 'string'))
+      )
+    },
   })
   for (const id of ['designer.shell.before', 'designer.shell.after']) {
     host.extensions.define<PluginView>({

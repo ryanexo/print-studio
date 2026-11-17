@@ -90,6 +90,23 @@ function dispatchPointer(
 }
 
 describe('panel layout', () => {
+  it('restores a collapsed panel idempotently without resetting its layout', async () => {
+    const panel = registerPanels()
+    const column = getColumn()
+    panel.toggleColumn(column.id)
+    const wrapper = mount(PanelDock, { attachTo: document.body })
+    disposers.push(() => wrapper.unmount())
+
+    expect(panel.ensureVisible('two')).toBe(true)
+    await nextTick()
+    expect(panel.openGroupId).toBe(column.groups[1].id)
+    expect(wrapper.find('.panel-group__surface--popout').exists()).toBe(true)
+    expect(panel.ensureVisible('two')).toBe(true)
+    expect(panel.openGroupId).toBe(column.groups[1].id)
+    expect(column.collapsed).toBe(true)
+    expect(panel.ensureVisible('missing')).toBe(false)
+  })
+
   it('isolates floating panel contents and preserves focus-based stacking order', async () => {
     const panel = registerPanels()
     const column = getColumn()
