@@ -32,8 +32,10 @@ test('locks highlighted controls and restores the previous step for replay', asy
     return ctx
       .store()
       .tutorial.operations.findIndex((operation) =>
-        operation.inputs?.some((input) =>
-          input.target.selector.includes('data-sform-field="marginBottom"'),
+        operation.inputs?.some(
+          (input) =>
+            input.target.id === 'dialog.field' &&
+            input.target.params?.key === 'marginBottom',
         ),
       )
   })
@@ -322,8 +324,10 @@ test('defaults to automatic playback and jumps forward and backward with the req
     const operations = ctx.store().tutorial.operations
     return {
       canvas: operations.findIndex((operation) => operation.drawing),
-      input: operations.findIndex((operation) =>
-        operation.target.selector.includes('data-sform-field="width"'),
+      input: operations.findIndex(
+        (operation) =>
+          operation.target.id === 'dialog.field' &&
+          operation.target.params?.key === 'width',
       ),
       late: operations.findIndex(
         (operation) => operation.action === 'input' && operation.value === '5',
@@ -591,7 +595,7 @@ for (const courseId of ['delivery', 'purchase', 'expense']) {
           }
         } catch (error) {
           throw new Error(
-            `${id} step ${tutorial.current + 1} (${operation.action}, ${operation.target.selector}, ${operation.target.text ?? ''})`,
+            `${id} step ${tutorial.current + 1} (${operation.action}, ${operation.target.id}, ${JSON.stringify(operation.target.params)}): ${String(error)}`,
             { cause: error },
           )
         } finally {

@@ -22,6 +22,7 @@ import { getTextInput } from '../services/text-input'
 import { defineEditorStore } from '../stores/editor-store'
 import { builtinTutorials, tutorialSteps } from '../tutorials/builtins'
 import {
+  findTarget,
   performTutorialOperation,
   resolveTutorialTarget,
 } from '../tutorials/playback'
@@ -57,6 +58,98 @@ function createStore(options: Parameters<typeof defineEditorStore>[0] = {}) {
 }
 
 describe('task tutorials', () => {
+  it('restores a registered target and stops waiting when cancelled', async () => {
+    const ctx = createEditorRuntime()
+    const root = document.createElement('div')
+    document.body.append(root)
+    const button = document.createElement('button')
+    button.scrollIntoView = vi.fn()
+    vi.spyOn(button, 'getClientRects').mockReturnValue([
+      new DOMRect(0, 0, 20, 20),
+    ] as unknown as DOMRectList)
+    const ensureMounted = vi.fn(async () => {
+      root.append(button)
+      return true
+    })
+    const dispose = ctx.guides.register({
+      ensureMounted,
+      getElement: () => root.querySelector('button'),
+      id: 'test.target',
+    })
+    const operation = {
+      action: 'click' as const,
+      body: '',
+      id: 'target',
+      target: { id: 'test.target' },
+      title: 'Target',
+    }
+    try {
+      expect(
+        await findTarget(ctx, root, operation, new AbortController().signal),
+      ).toBe(button)
+      expect(ensureMounted).toHaveBeenCalledOnce()
+      dispose()
+      let hangingSignal: AbortSignal | undefined
+      ctx.guides.register({
+        ensureMounted: (context) => {
+          hangingSignal = context.signal
+          return new Promise(() => {})
+        },
+        getElement: () => null,
+        id: 'test.target',
+      })
+      const controller = new AbortController()
+      const pending = findTarget(ctx, root, operation, controller.signal)
+      controller.abort()
+      expect(await pending).toBeUndefined()
+      expect(hangingSignal?.aborted).toBe(true)
+    } finally {
+      root.remove()
+      ctx.dispose?.()
+    }
+  })
+
+  it('aborts a guide provider when its recovery times out', async () => {
+    const ctx = createEditorRuntime()
+    const root = document.createElement('div')
+    document.body.append(root)
+    let hangingSignal: AbortSignal | undefined
+    ctx.guides.register({
+      ensureMounted: (context) => {
+        hangingSignal = context.signal
+        return new Promise(() => {})
+      },
+      getElement: () => null,
+      id: 'test.timeout',
+    })
+    const operation = {
+      action: 'click' as const,
+      body: '',
+      id: 'target',
+      target: { id: 'test.timeout' },
+      title: 'Target',
+    }
+
+    try {
+      const pending = findTarget(
+        ctx,
+        root,
+        operation,
+        new AbortController().signal,
+        1,
+      )
+      const failure = expect(pending).rejects.toMatchObject({
+        code: 'tutorial.target-unavailable',
+      })
+      await vi.advanceTimersByTimeAsync(50)
+      await failure
+      expect(hangingSignal?.aborted).toBe(true)
+    } finally {
+      root.remove()
+      ctx.dispose?.()
+    }
+  })
+
   it('seeks using the selected restoration without demonstrating preceding operations', async () => {
     const ctx = createEditorRuntime()
     const root = document.createElement('div')
@@ -281,7 +374,8 @@ describe('task tutorials', () => {
         ).filter(
           (operation) =>
             operation.action === 'input' &&
-            operation.target.selector.includes('data-inspector-key="text"'),
+            operation.target.id === 'dialog.inspector' &&
+            operation.target.params?.key === 'text',
         )
         expect(operations.length).toBeGreaterThan(5)
         for (const operation of operations) {
@@ -510,8 +604,8 @@ describe('task tutorials', () => {
       operations.some((operation) => operation.action === 'contextmenu'),
     ).toBe(true)
     expect(
-      operations.some((operation) =>
-        operation.target.selector.includes('canvas-background'),
+      operations.some(
+        (operation) => operation.target.id === 'canvas.background',
       ),
     ).toBe(false)
     expect(
@@ -520,17 +614,19 @@ describe('task tutorials', () => {
           'view.newGuide',
           'data.manageRepeatGroups',
           'data.manageFollowBlocks',
-        ].some((command) => operation.target.selector.includes(command)),
+        ].some((command) => operation.target.params?.id === command),
       ),
     ).toBe(false)
     expect(
-      operations.filter((operation) =>
-        operation.target.selector.includes('file.pageSetup'),
+      operations.filter(
+        (operation) =>
+          operation.target.id === 'command' &&
+          operation.target.params?.id === 'file.pageSetup',
       ),
     ).toHaveLength(1)
     expect(
-      operations.some((operation) =>
-        operation.target.selector.includes('data-inspector-key'),
+      operations.some(
+        (operation) => operation.target.id === 'dialog.inspector',
       ),
     ).toBe(true)
     store.tutorial.finish(false)
@@ -575,18 +671,19 @@ describe('task tutorials', () => {
         let activeTab = '__basic__'
 
         for (const operation of operations) {
-          const selector = operation.target.selector
+          const target = operation.target
 
-          if (selector === '$dialog .t-tabs__nav-item') {
-            activeTab = operation.target.text ?? activeTab
-          } else if (selector.includes('[data-settings-group=')) {
-            activeTab =
-              /data-settings-group="([^"]+)"/.exec(selector)?.[1] ?? activeTab
+          if (
+            target.id === 'dialog.tab' ||
+            target.id === 'dialog.settings-group'
+          ) {
+            activeTab = String(target.params?.text ?? activeTab)
           } else if (operation.action === 'contextmenu') {
             activeTab = '__basic__'
           }
 
-          const key = /data-inspector-key="(\w+)"/.exec(selector)?.[1]
+          const key =
+            target.id === 'dialog.inspector' ? target.params?.key : undefined
 
           if (!key) {
             continue
@@ -623,10 +720,13 @@ describe('task tutorials', () => {
         )
         const textDrawCount = operations.filter(
           (operation) =>
-            operation.target.selector === '[data-tutorial="tool-element:text"]',
+            operation.target.id === 'toolbar.element-tool' &&
+            operation.target.params?.type === 'text',
         ).length
-        const fontSizeInputs = operations.filter((operation) =>
-          operation.target.selector.includes('data-inspector-key="fontSize"'),
+        const fontSizeInputs = operations.filter(
+          (operation) =>
+            operation.target.id === 'dialog.inspector' &&
+            operation.target.params?.key === 'fontSize',
         )
 
         expect(drawings.length).toBe(textDrawCount + 1)

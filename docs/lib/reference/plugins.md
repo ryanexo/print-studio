@@ -9,6 +9,7 @@
 | 新元素类型（HTML/PDF 输出 + 画布） | `ElementDefinition` 注册（`createDesigner({ elements })` 或插件 `ctx.canvas.registerElement`） |
 | 新输出格式 | `DocumentParser` 注册（`createDesigner({ parsers })`） |
 | 界面按钮 / 面板 / 命令 | 插件 `PluginDefinition` |
+| 教程目标及其恢复逻辑 | `designer.guide.target` 扩展点 |
 | 文案 | `createPluginLocale(id, messages)` |
 
 ## 自定义元素
@@ -75,6 +76,8 @@ const plugin = definePlugin({
 元素定义可选的 `toolHints.create` 和 `toolHints.edit` 分别提供创建工具和单选编辑时的工具提示；未提供时使用通用提示。动态文案可通过 getter 返回，以响应语言切换。
 
 插件需要临时占用工具提示栏时，可通过 `ctx.extensions.contribute` 向 `designer.tool.hint` 注册函数（`apiVersion: '1.0'`，需要 `panels` 权限）。函数返回字符串时覆盖默认提示，返回 `undefined` 时让出；多个贡献按 `order` 从小到大取首个有效结果，插件卸载后自动移除。
+
+教程目标通过 `designer.guide.target` 注册。目标使用稳定 ID 提供元素查找，并可实现 `ensureMounted`、`ensureVisible` 和 `waitForElement`，用于在面板折叠、弹层关闭或目标尚未挂载时恢复界面。异步方法应监听传入的 `signal`，在取消或超时时停止后续操作。教程步骤只引用目标 ID 与参数，不直接依赖组件 CSS 结构。该扩展点需要 `panels` 权限，插件卸载时自动移除目标。
 
 `canPaginate(node)` 可按实例关闭分页能力，并使未被跟随块引用的元素保留静态定位；缺省随 `paginate` 启用。`inlineEditable.enabled(node)` 可按实例关闭内联编辑。
 

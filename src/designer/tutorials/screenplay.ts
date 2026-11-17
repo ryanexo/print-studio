@@ -40,15 +40,18 @@ export function buildTutorialOperations(
   const label = (key: string) => tutorialCourseLabel(course.id, key)
   const menu = (group: string): TutorialTarget => {
     return {
-      selector: '[data-menu-label]',
-      text: trans(`designer.types.${group}`),
+      id: 'menu.item',
+      params: { text: trans(`designer.types.${group}`) },
     }
   }
   const commandTarget = (id: string): TutorialTarget => {
-    return { selector: `[data-command="${id}"]` }
+    return { id: 'command', params: { id } }
   }
-  const dialog = (selector = ''): TutorialTarget => {
-    return { selector: `$dialog ${selector}`.trim() }
+  const dialog = (
+    id = 'root',
+    params?: TutorialTarget['params'],
+  ): TutorialTarget => {
+    return { id: `dialog.${id}`, params }
   }
 
   /** 开启新的流程分组；每组必须从稳定状态（所有弹窗已关闭）开始 */
@@ -122,7 +125,7 @@ export function buildTutorialOperations(
 
   function field(key: string, value: unknown, labelKey: string): void {
     input(
-      dialog(`[data-sform-field="${key}"]`),
+      dialog('field', { key }),
       value,
       trans(labelKey),
       undefined,
@@ -140,12 +143,12 @@ export function buildTutorialOperations(
     const values = Object.fromEntries(entries)
     const inputs = entries.map(([key, value]) => {
       return {
-        target: { ...dialog(`[data-sform-field="${key}"]`), input: true },
+        target: { ...dialog('field', { key }), input: true },
         value: String(value),
       }
     })
 
-    add('input', dialog(`[data-sform-field="${entries[0][0]}"]`), title, body, {
+    add('input', dialog('field', { key: entries[0][0] }), title, body, {
       inputs,
     })
     formValues = { ...formValues, ...values }
@@ -154,7 +157,7 @@ export function buildTutorialOperations(
 
   function selectWorkspaceGroup(text: string): void {
     click(
-      dialog(`[data-settings-group="${text}"]`),
+      dialog('settings-group', { text }),
       trans('designer.tutorialPlayback.tabHint', { tab: text }),
     )
     scene.updateUi({ tab: text })
@@ -162,12 +165,12 @@ export function buildTutorialOperations(
 
   function option(target: TutorialTarget, text: string): void {
     click(
-      { ...target, selector: `${target.selector} input` },
+      { ...target, id: 'dialog.select-field-input' },
       trans('designer.tutorialPlayback.selectHint', { setting: text }),
     )
     scene.updateUi({ select: 'target' })
     click(
-      { selector: '.t-select-option', text },
+      { id: 'select.option', params: { text } },
       trans('designer.tutorialPlayback.optionHint', { setting: text }),
     )
     formValues = { ...formValues, target: `element:${TUTORIAL_TABLE_ID}` }
@@ -176,25 +179,23 @@ export function buildTutorialOperations(
 
   function tab(text: string): void {
     click(
-      { selector: '$dialog .t-tabs__nav-item', text },
+      { id: 'dialog.tab', params: { text } },
       trans('designer.tutorialPlayback.tabHint', { tab: text }),
     )
     scene.updateUi({ tab: text })
   }
 
   function closeDialog(): void {
-    click(
-      dialog('.base-dialog__close'),
-      trans('designer.tutorialPlayback.closeHint'),
-    )
+    click(dialog('close'), trans('designer.tutorialPlayback.closeHint'))
     scene.closeUi()
   }
 
   function confirmElementSettings(): void {
     click(
       {
-        ...dialog('.t-dialog__footer button'),
-        text: trans('designer.elementDialog.confirmButton'),
+        ...dialog('footer-button', {
+          text: trans('designer.elementDialog.confirmButton'),
+        }),
       },
       trans('designer.tutorialPlayback.confirmHint'),
     )
@@ -230,13 +231,13 @@ export function buildTutorialOperations(
       y: node.y ?? 33,
     }
     click(
-      { selector: '[data-tutorial="tool-element:text"]' },
+      { id: 'toolbar.element-tool', params: { type: 'text' } },
       trans('designer.tutorialPlayback.toolHint'),
     )
     scene.remember((ctx) => ctx.store().view.setTool('element:text'))
     add(
       'draw',
-      { selector: '$page' },
+      { id: 'canvas.page' },
       trans('designer.tutorialPlayback.drawTitle'),
       trans('designer.tutorialPlayback.drawHint'),
       {
@@ -257,7 +258,7 @@ export function buildTutorialOperations(
       finishElementCreation(store, 'text')
     })
     context(
-      { selector: `[data-element-id="${id}"]` },
+      { id: 'canvas.element', params: { id } },
       trans('designer.tutorialPlayback.elementMenuHint'),
     )
     click(commandTarget('element.openSettings'))
@@ -274,7 +275,7 @@ export function buildTutorialOperations(
         trans('elements.textElement.textSection'),
     )
     input(
-      dialog('[data-inspector-key="text"]'),
+      dialog('inspector', { key: 'text' }),
       content,
       trans('elements.textElement.contentLabel'),
       () =>
@@ -291,7 +292,7 @@ export function buildTutorialOperations(
           trans('elements.textElement.fontFamilyLabel'),
       )
       input(
-        dialog('[data-inspector-key="fontSize"]'),
+        dialog('inspector', { key: 'fontSize' }),
         fontSize,
         trans('elements.textElement.fontSizeLabel'),
         () =>
@@ -313,13 +314,13 @@ export function buildTutorialOperations(
       y: 50,
     }
     click(
-      { selector: '[data-tutorial="tool-element:table"]' },
+      { id: 'toolbar.element-tool', params: { type: 'table' } },
       trans('designer.tutorialPlayback.tableToolHint'),
     )
     scene.remember((ctx) => ctx.store().view.setTool('element:table'))
     add(
       'draw',
-      { selector: '$page' },
+      { id: 'canvas.page' },
       trans('designer.tutorialPlayback.drawTableTitle'),
       trans('designer.tutorialPlayback.tableDrawHint'),
       {
@@ -344,29 +345,27 @@ export function buildTutorialOperations(
       finishElementCreation(store, 'table')
     })
     context(
-      { selector: `[data-element-id="${TUTORIAL_TABLE_ID}"]` },
+      { id: 'canvas.element', params: { id: TUTORIAL_TABLE_ID } },
       trans('designer.tutorialPlayback.elementMenuHint'),
     )
     click(commandTarget('element.openSettings'))
     scene.updateUi({ dialog: { name: 'element' }, tab: undefined })
     selectWorkspaceGroup(trans('elements.tableElement.dataTab'))
     click(
-      dialog(
-        '[data-inspector-key="rows"] .t-radio-button:has(input[value="dynamic"])',
-      ),
+      dialog('dynamic-rows'),
       trans('designer.tutorialPlayback.tableDataTabHint'),
     )
     scene.updateUi({
       binding: { field: 'rows', nodeId: TUTORIAL_TABLE_ID, path: '' },
     })
     click(
-      { selector: '$dialog button[title="bill.items"]' },
+      dialog('collection', { title: 'bill.items' }),
       trans('designer.tutorialPlayback.collectionHint'),
     )
     scene.updateUi({
       binding: { field: 'rows', nodeId: TUTORIAL_TABLE_ID, path: 'bill.items' },
     })
-    click(dialog('#replace'))
+    click(dialog('id', { id: 'replace' }))
     scene.remember((ctx) => {
       const store = ctx.store()
       const node = store.element.get(TUTORIAL_TABLE_ID)
@@ -382,25 +381,23 @@ export function buildTutorialOperations(
       columnInputs.push(
         {
           target: {
-            ...dialog(`[data-header-row="0"][data-header-col="${index}"]`),
+            ...dialog('header-cell', { col: index, row: 0 }),
             input: true,
           },
           value: label(column.key),
         },
         {
-          target: dialog(
-            `.table-structure__column:nth-child(${index + 1}) .table-structure__column-button`,
-          ),
+          target: dialog('column-button', { index }),
         },
         {
-          target: { ...dialog('.field-table__entry-body input'), input: true },
+          target: { ...dialog('field-table-input'), input: true },
           value: column.bind,
         },
       )
     })
     add(
       'input',
-      dialog('.table-structure'),
+      dialog('table-structure'),
       trans('designer.tutorialPlayback.columnsTitle'),
       trans('designer.tutorialPlayback.columnsHint'),
       { inputs: columnInputs },
@@ -454,7 +451,7 @@ export function buildTutorialOperations(
 
   begin()
   inspect(
-    { selector: '[data-tutorial="menu"]' },
+    { id: 'designer.menu' },
     trans('designer.tutorialPlayback.welcomeHint'),
   )
   begin()
@@ -484,7 +481,10 @@ export function buildTutorialOperations(
     trans('designer.tutorialPlayback.marginsTitle'),
     trans('designer.tutorialPlayback.marginsHint'),
   )
-  click(dialog('#apply'), trans('designer.tutorialPlayback.confirmHint'))
+  click(
+    dialog('id', { id: 'apply' }),
+    trans('designer.tutorialPlayback.confirmHint'),
+  )
   scene.remember((ctx) => {
     const store = ctx.store()
     store.page.update(store.page.activeId, {
@@ -499,7 +499,7 @@ export function buildTutorialOperations(
 
   begin()
   click(
-    { selector: '[data-tutorial="new-template"]' },
+    { id: 'pages.new-template' },
     trans('designer.tutorialPlayback.newTemplateHint'),
   )
   scene.remember((ctx) =>
@@ -507,7 +507,7 @@ export function buildTutorialOperations(
   )
   begin()
   context(
-    { selector: '$templateRow' },
+    { id: 'template.row', params: { id: 'tutorial-template' } },
     trans('designer.tutorialPlayback.templateMenuHint'),
     ['template.enterEdit', 'template.applyRange'],
     ['tutorial-template'],
@@ -520,7 +520,7 @@ export function buildTutorialOperations(
   }
   requires = 'template-edit'
   input(
-    { selector: '[data-tutorial-control="template-name"] input' },
+    { id: 'template.control-input', params: { name: 'template-name' } },
     label('templateName'),
     trans('designer.templateBanner.nameLabel'),
     () =>
@@ -528,7 +528,7 @@ export function buildTutorialOperations(
         ctx.store().template.rename('tutorial-template', label('templateName')),
       ),
   )
-  click({ selector: '[data-tutorial-control="facing-pages"]' })
+  click({ id: 'template.control', params: { name: 'facing-pages' } })
   scene.remember((ctx) =>
     ctx.store().template.update('tutorial-template', { facingPages: true }),
   )
@@ -539,12 +539,12 @@ export function buildTutorialOperations(
     20,
   )
   begin()
-  click({ selector: '[data-tutorial-control="template-done"]' })
+  click({ id: 'template.control', params: { name: 'template-done' } })
   scene.remember((ctx) => ctx.store().template.exitEdit())
   requires = undefined
   begin()
   context(
-    { selector: '$templateRow' },
+    { id: 'template.row', params: { id: 'tutorial-template' } },
     trans('designer.tutorialPlayback.templateMenuHint'),
     ['template.enterEdit', 'template.applyRange'],
     ['tutorial-template'],
@@ -564,7 +564,7 @@ export function buildTutorialOperations(
     trans('designer.tutorialPlayback.pageRangeTitle'),
     trans('designer.tutorialPlayback.pageRangeHint'),
   )
-  click(dialog('#apply'))
+  click(dialog('id', { id: 'apply' }))
   scene.remember((ctx) =>
     ctx
       .store()
@@ -581,10 +581,11 @@ export function buildTutorialOperations(
   scene.updateUi({ menu: trans('designer.types.data') })
   click(commandTarget('data.manage'))
   scene.updateUi({ dialog: { name: 'datasource' }, menu: undefined })
-  click({
-    selector: '$dialog button',
-    text: trans('designer.dataSourceDialog.createSourceButton'),
-  })
+  click(
+    dialog('button', {
+      text: trans('designer.dataSourceDialog.createSourceButton'),
+    }),
+  )
   captureSourceUi('basic')
   field('key', 'bill', 'designer.dataSourceDialog.keyLabel')
   sourceDraft.key = 'bill'
@@ -621,24 +622,23 @@ export function buildTutorialOperations(
   sampleJson = operations.at(-1)?.value ?? ''
   captureSourceUi('sample')
   click(
-    {
-      selector: '$dialog button',
+    dialog('button', {
       text: trans('designer.dataSourceDialog.generateSchemaButton'),
-    },
+    }),
     trans('designer.tutorialPlayback.inferSchemaHint'),
   )
   captureSourceUi('sample', true)
-  click(dialog('.t-dialog__footer .t-button--theme-primary'))
+  click(dialog('footer-primary'))
   sourceDraft.schema = inferSchemaFromValue(JSON.parse(sampleJson))
   captureSourceUi('schema')
-  click(dialog('#save'))
+  click(dialog('id', { id: 'save' }))
   const savedSource = cloneDeep({
     ...sourceDraft,
     sampleData: JSON.parse(sampleJson),
   })
   scene.remember((ctx) => ctx.store().dataSource.upsert(cloneDeep(savedSource)))
   captureSourceUi('schema', false, true)
-  click(dialog('#close'))
+  click(dialog('id', { id: 'close' }))
   scene.closeUi()
   formValues = {}
 
@@ -662,7 +662,7 @@ export function buildTutorialOperations(
   begin()
   add(
     'command',
-    { selector: '[data-element-id="tutorial-total"]' },
+    { id: 'canvas.element', params: { id: 'tutorial-total' } },
     trans('designer.tutorialPlayback.selectTitle'),
     trans('designer.tutorialPlayback.followSelectHint'),
     {
@@ -674,7 +674,7 @@ export function buildTutorialOperations(
     ctx.store().selection.set(['tutorial-total', 'tutorial-signature']),
   )
   context(
-    { selector: '[data-element-id="tutorial-total"]' },
+    { id: 'canvas.element', params: { id: 'tutorial-total' } },
     trans('designer.tutorialPlayback.followMenuHint'),
     ['data.createFollow'],
   )
@@ -685,9 +685,9 @@ export function buildTutorialOperations(
     trans('designer.tutorial.documentSummary'),
     'designer.followBlock.nameLabel',
   )
-  option(dialog('[data-sform-field="target"] .t-select'), label('detailsName'))
+  option(dialog('select-field', { key: 'target' }), label('detailsName'))
   field('gap', 5, 'designer.followBlock.gapLabel')
-  click(dialog('#confirm'))
+  click(dialog('id', { id: 'confirm' }))
   scene.remember((ctx) => {
     const store = ctx.store()
     store.followBlock.create(
@@ -706,7 +706,7 @@ export function buildTutorialOperations(
   click(commandTarget('page.add'))
   scene.updateUi({ dialog: { name: 'page' }, menu: undefined })
   field('name', label('attachmentTitle'), 'designer.pageDialog.nameLabel')
-  click(dialog('#apply'))
+  click(dialog('id', { id: 'apply' }))
   scene.remember((ctx) =>
     ctx.store().page.add(210, 297, label('attachmentTitle')),
   )
@@ -714,7 +714,7 @@ export function buildTutorialOperations(
   formValues = {}
   begin()
   context(
-    { selector: '$templateRow' },
+    { id: 'template.row', params: { id: 'tutorial-template' } },
     trans('designer.tutorialPlayback.templateMenuHint'),
     ['template.enterEdit', 'template.applyRange'],
     ['tutorial-template'],
@@ -734,7 +734,7 @@ export function buildTutorialOperations(
     trans('designer.tutorialPlayback.pageRangeTitle'),
     trans('designer.tutorialPlayback.pageRangeHint'),
   )
-  click(dialog('#apply'))
+  click(dialog('id', { id: 'apply' }))
   scene.remember((ctx) =>
     ctx
       .store()
@@ -761,11 +761,11 @@ export function buildTutorialOperations(
   scene.updateUi({ menu: trans('designer.types.file') })
   click(commandTarget('export.preview'))
   scene.updateUi({ dialog: { name: 'preview' }, menu: undefined })
-  inspect(dialog(), trans('designer.tutorialPlayback.printPreviewHint'))
+  inspect(dialog('root'), trans('designer.tutorialPlayback.printPreviewHint'))
   closeDialog()
   begin()
   inspect(
-    { selector: '[data-tutorial="canvas"]' },
+    { id: 'designer.canvas' },
     trans('designer.tutorialPlayback.completeHint'),
   )
   return operations

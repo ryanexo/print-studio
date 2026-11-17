@@ -356,6 +356,26 @@ export function createPanelStore(
       openGroupId.value = null
     }
 
+    function ensureVisible(panelId: string): boolean {
+      for (const column of layout.value.columns) {
+        const group = column.groups.find((entry) => {
+          return entry.panelIds.includes(panelId)
+        })
+        if (!group || !definitions[panelId]) {
+          continue
+        }
+
+        group.activeId = panelId
+        openGroupId.value = group.id
+        if (column.floating) {
+          bringToFront(column.id)
+        }
+        persist()
+        return true
+      }
+      return false
+    }
+
     function toggleColumn(id: string): void {
       const column = findColumn.value(id)
       if (!column) {
@@ -660,6 +680,7 @@ export function createPanelStore(
       dockedColumns,
       drag,
       dragLayout,
+      ensureVisible,
       findColumn,
       finishDrag,
       floatingColumns,

@@ -36,6 +36,8 @@ import { PluginManager } from '@/designer/plugins/plugin-manager'
 import { PreferenceStorageRegistry } from '@/designer/services/preference-storage'
 import { useEditorStore } from '@/designer/stores/editor-store'
 import { TemplateLibraryRegistry } from '@/designer/template-library/registry'
+import { GuideRegistry } from '@/designer/tutorials/guide-registry'
+import { registerBuiltinGuideTargets } from '@/designer/tutorials/guide-targets'
 import { parserRegistry } from '@/parser'
 import { createBrowserOutput } from '@/runtime/browser-output'
 
@@ -68,6 +70,8 @@ export interface EditorContext {
   readonly extensions: ExtensionPointRegistry
   /** 当前选中集快照（响应式数据的当前值，供扩展读取） */
   getSelection(): SelectionSnapshot
+  /** 教程和宿主扩展共享的语义目标注册中心 */
+  readonly guides: GuideRegistry
   output?: ReturnType<typeof createBrowserOutput>
   /** 解析器注册中心（复用既有单例） */
   readonly parsers: typeof parserRegistry
@@ -98,6 +102,7 @@ export function getEditorContext(): EditorContext {
   }
   const events = getEventBus()
   const extensions = new ExtensionPointRegistry()
+  const guides = new GuideRegistry()
   // 注册表 / 管理器经惰性 thunk 反向引用 ctx：run(ctx) 与 setup(ctx) 收到完整上下文
   const ctx: EditorContext = {
     commands: new CommandRegistry(() => ctx, events),
@@ -115,6 +120,7 @@ export function getEditorContext(): EditorContext {
         primary: editor.selection.primary,
       }
     },
+    guides,
     parsers: parserRegistry,
     plugins: new PluginManager(() => ctx),
     preferences: new PreferenceStorageRegistry(),
@@ -127,6 +133,7 @@ export function getEditorContext(): EditorContext {
       return ctx.store().zIndex
     },
   }
+  registerBuiltinGuideTargets(ctx)
   singleton = ctx
   return ctx
 }

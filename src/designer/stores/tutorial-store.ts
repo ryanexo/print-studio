@@ -36,6 +36,7 @@ export function createTutorialStore(
     const executing = ref(false)
     const transition = ref<'idle' | 'seeking' | 'stopping'>('idle')
     const interval = ref(1200)
+    const unavailable = ref<null | string>(null)
     const operation = computed(() => operations.value[current.value])
     const previousSettings = ref<null | typeof deps.view.settings>(null)
     const course = computed(() =>
@@ -68,6 +69,7 @@ export function createTutorialStore(
       previousSettings.value = cloneDeep(deps.view.settings)
       courseId.value = id
       current.value = 0
+      unavailable.value = null
       scriptSource.value = script
       playing.value = operations.value.length > 0
       executing.value = false
@@ -133,6 +135,7 @@ export function createTutorialStore(
       deps.document.rename(tutorialCourseLabel(courseId.value, 'title'))
       deps.view.updateSettings({ previewWithData: false, showMargins: true })
       current.value = index
+      unavailable.value = null
     }
 
     function finish(keep: boolean): void {
@@ -146,6 +149,7 @@ export function createTutorialStore(
         deps.view.updateSettings(previousSettings.value)
       }
       previousSettings.value = null
+      unavailable.value = null
       playing.value = false
       executing.value = false
       scriptSource.value = []
@@ -165,6 +169,10 @@ export function createTutorialStore(
 
     function setTransition(value: typeof transition.value): void {
       transition.value = value
+    }
+
+    function setUnavailable(value: null | string): void {
+      unavailable.value = value
     }
 
     function setInterval(value: number): void {
@@ -193,8 +201,10 @@ export function createTutorialStore(
       setInterval,
       setPlaying,
       setTransition,
+      setUnavailable,
       start,
       transition,
+      unavailable,
     }
   })()
 }
