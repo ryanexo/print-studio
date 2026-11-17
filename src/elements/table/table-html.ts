@@ -6,9 +6,8 @@
  * 样式三级继承在此落地：单元格覆盖 > 列样式 > 表格默认。
  */
 
-import { styleToString } from '@/core/render/html'
+import { escapeHtml, styleToString } from '@/core/render/html'
 import { renderUnit } from '@/core/render/render-unit'
-import { renderRichTextLayoutHtml } from '@/core/render/rich-text-layout'
 import { ptToPx, PX_PER_MM } from '@/core/units'
 
 import type {
@@ -24,16 +23,8 @@ import {
   TABLE_BLANK_CELL_FONT_SIZE_PT,
   TABLE_BLANK_CELL_PADDING_MM,
 } from './table-cell-style'
-import { layoutTableCellText } from './table-rich-text'
 import { isVisibleColor, resolveTableBorderHeightMm } from './table-style'
 import { reportTableCellFailure } from './table-warning'
-
-function escapeHtml(value: unknown): string {
-  return String(value ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-}
 
 function borderCss(
   side: 'bottom' | 'left' | 'right' | 'top',
@@ -134,17 +125,7 @@ export function renderTableLayoutHtml(
         return renderUnit(
           () => {
             const style = cellStyleCss(props, cell, pxPerMm)
-            const width = layout.colWidthsMm
-              .slice(cell.col, cell.col + cell.colSpan)
-              .reduce((sum, value) => sum + value, 0)
-            const content =
-              props.richText && cell.text
-                ? renderRichTextLayoutHtml(
-                    layoutTableCellText(props, cell, width),
-                    pxPerMm,
-                  )
-                : escapeHtml(cell.text)
-            return `<${tag}${span} style="${styleToString(style)}">${content}</${tag}>`
+            return `<${tag}${span} style="${styleToString(style)}">${escapeHtml(cell.text)}</${tag}>`
           },
           (error) => reportTableCellFailure(cell, error, options.onWarning),
           () => {

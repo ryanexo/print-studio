@@ -26,7 +26,7 @@ const name = page.elements.add({
   y: 14,
   width: 54,
   height: 12,
-  props: { content: { format: 'plain', value: '{{ name }}' }, fontSize: 10 },
+  props: { text: '{{ name }}', fontSize: 10 },
 })
 const code = page.elements.add({
   type: 'barcode',

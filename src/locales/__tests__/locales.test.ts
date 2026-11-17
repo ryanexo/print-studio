@@ -176,9 +176,7 @@ describe('locale runtime', () => {
       const tools = buildToolList()
       const fields = transformFieldsFor(elementRegistry.get('text'))
       const originalNode = createElement('text')
-      const originalContent = (
-        originalNode.props.content as undefined | { value: string }
-      )?.value
+      const originalContent = originalNode.props.text
       expect(menu.value).toMatchObject({ label: '新建文档' })
       app.i18n.global.setLocaleMessage('en', {
         designer: {
@@ -206,9 +204,7 @@ describe('locale runtime', () => {
         'Vertical pages',
       )
       expect(ctx.commands.get('element.align.left')?.title).toBe('Align: Left')
-      expect(
-        (originalNode.props.content as undefined | { value: string })?.value,
-      ).toBe(originalContent)
+      expect(originalNode.props.text).toBe(originalContent)
     } finally {
       dispose()
     }

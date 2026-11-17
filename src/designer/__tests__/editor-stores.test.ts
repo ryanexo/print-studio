@@ -234,21 +234,13 @@ describe('composed editor stores', () => {
     const firstPage = store.page.active
     const template = store.template.create()
     store.template.update(template.id, { facingPages: true })
-    template.page.elements = [
-      createElement('text', {
-        props: { content: { format: 'plain', value: 'odd' } },
-      }),
-    ]
+    template.page.elements = [createElement('text', { props: { text: 'odd' } })]
     const evenPage = store.template.get(template.id)?.evenPage
     expect(evenPage).toBeDefined()
     if (!evenPage) {
       return
     }
-    evenPage.elements = [
-      createElement('text', {
-        props: { content: { format: 'plain', value: 'even' } },
-      }),
-    ]
+    evenPage.elements = [createElement('text', { props: { text: 'even' } })]
     store.template.applyToPages([firstPage.id], template.id)
     store.page.copy(firstPage.id)
     const secondPage = store.page.active
@@ -258,10 +250,7 @@ describe('composed editor stores', () => {
         return undefined
       }
       const resolved = store.template.resolveFor(readonly(page))
-      return (
-        resolved?.page.elements[0]?.props.content as
-          undefined | { value: string }
-      )?.value
+      return resolved?.page.elements[0]?.props.text
     })
     expect(content.value).toBe('even')
     store.page.remove(firstPage.id)
@@ -328,9 +317,7 @@ describe('composed editor stores', () => {
     store.scope.activate(evenPage.id)
     expect(store.scope.active).toBe(evenPage)
     expect(store.page.activeId).toBe(documentPageId)
-    const node = createElement('text', {
-      props: { content: { format: 'plain', value: 'even' } },
-    })
+    const node = createElement('text', { props: { text: 'even' } })
     evenPage.elements.push(node)
     store.selection.all()
     expect(store.selection.ids).toEqual([node.id])
@@ -351,11 +338,7 @@ describe('composed editor stores', () => {
   it('detaches inherited template content once and restores the reference on undo', () => {
     const store = useEditorStore()
     const base = store.template.create()
-    base.page.elements = [
-      createElement('text', {
-        props: { content: { format: 'plain', value: 'Base' } },
-      }),
-    ]
+    base.page.elements = [createElement('text', { props: { text: 'Base' } })]
     const child = store.template.create()
     store.template.update(child.id, {
       background: '#ffeecc',
@@ -372,9 +355,7 @@ describe('composed editor stores', () => {
     const originalCount = page.elements.length
     store.template.detach(page.id)
     expect(page.elements).toHaveLength(originalCount + 1)
-    expect(
-      (page.elements[0].props.content as undefined | { value: string })?.value,
-    ).toBe('Base')
+    expect(page.elements[0].props.text).toBe('Base')
     expect(page.elements[0].id).not.toBe(base.page.elements[0].id)
     expect(page.templateId).toBe(NO_TEMPLATE_ID)
     expect(page.background).toBe('#ffeecc')
@@ -668,17 +649,12 @@ describe('composed editor stores', () => {
     expect(store.element.find(node.id)?.node.x).toBe(40)
     store.element.updateProps(
       node.id,
-      { content: { format: 'plain', value: 'Transient' } },
+      { text: 'Transient' },
       { transient: true },
     )
     store.history.commit()
     store.history.undo()
-    expect(
-      (
-        store.element.find(node.id)?.node.props.content as
-          undefined | { value: string }
-      )?.value,
-    ).not.toBe('Transient')
+    expect(store.element.find(node.id)?.node.props.text).not.toBe('Transient')
   })
 
   it('invalidates redo after branching and does not merge nudges across undo', () => {

@@ -39,7 +39,7 @@ const html = computed(() => {
     越大，行的渲染最小高会随缩放略微超过元素高度。裁剪保证画布上表格在视觉上
     永不溢出定界框；打印 / PDF 输出按物理 mm 计算，不受此影响。
   -->
-  <!-- html 由 renderTableHtml 生成：普通文本经转义，富文本经共享解析器过滤，样式经 styleToString 序列化 -->
+  <!-- html 由 renderTableHtml 生成：文本全部经 escapeHtml 转义，样式经 styleToString 序列化 -->
   <!-- eslint-disable-next-line vue/no-v-html -->
   <div class="absolute inset-0 overflow-hidden" v-html="html"></div>
 </template>

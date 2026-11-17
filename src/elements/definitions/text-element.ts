@@ -4,28 +4,14 @@ import type { InspectorSection } from '@/core/types'
  */
 
 import { defineElement } from '@/core/element-registry'
-import { DesignerException } from '@/core/errors'
-import { getPageContentRect } from '@/core/page-layout'
 import { isNoColor } from '@/core/render/color'
 import { escapeHtml, styleToString } from '@/core/render/html'
-import { richTextToPlainText } from '@/core/render/rich-text'
-import { buildBrowserRichTextHtml } from '@/core/render/rich-text-browser'
-import {
-  collectTextContentFonts,
-  paginateRichTextLayout,
-  renderRichTextLayoutHtml,
-} from '@/core/render/rich-text-layout'
 import { FONT_FAMILIES } from '@/core/render/text-layout'
 import { trans } from '@/locales/runtime'
 
 import type { TextProps } from '../shared/text-style'
 
-import {
-  buildTextStyle,
-  layoutText,
-  measureTextHeightMm,
-  textLayoutOptions,
-} from '../shared/text-style'
+import { buildTextStyle, measureTextHeightMm } from '../shared/text-style'
 
 const weightOptions = [
   {
@@ -70,15 +56,15 @@ export const inspectorSections: InspectorSection[] = [
   {
     fields: [
       {
-        key: 'content',
+        binding: { appendable: true },
+        key: 'text',
         get label() {
           return trans('elements.textElement.contentLabel')
         },
         get placeholder() {
           return trans('elements.textElement.contentPlaceholder')
         },
-        stacked: true,
-        type: 'textContent',
+        type: 'textarea',
       },
     ],
     get title() {
@@ -317,13 +303,6 @@ export const inspectorSections: InspectorSection[] = [
         },
         type: 'boolean',
       },
-      {
-        key: 'paginate',
-        get label() {
-          return trans('elements.textElement.paginateLabel')
-        },
-        type: 'boolean',
-      },
     ],
     get title() {
       return trans('elements.textElement.layoutSection')
@@ -332,16 +311,11 @@ export const inspectorSections: InspectorSection[] = [
 ]
 
 export const textElement = defineElement({
-  canPaginate: (node) => Boolean(node.props.paginate),
   createProps: () => {
     return {
       autoHeight: false,
       background: 'transparent',
       color: '#111111',
-      content: {
-        format: 'plain',
-        value: trans('elements.textElement.defaultContent'),
-      },
       fontFamily: 'Microsoft YaHei',
       fontSize: 12,
       fontStyle: 'normal',
@@ -349,7 +323,7 @@ export const textElement = defineElement({
       letterSpacing: 0,
       lineHeight: 1.4,
       padding: 0,
-      paginate: false,
+      text: trans('elements.textElement.defaultContent'),
       textAlign: 'left',
       textDecoration: 'none',
       verticalAlign: 'top',
@@ -358,31 +332,34 @@ export const textElement = defineElement({
   defaultSize: { height: 12, width: 80 },
   getResources({ props }) {
     return {
-      fonts: collectTextContentFonts(
-        (props as unknown as TextProps).content,
-        textLayoutOptions(props as unknown as TextProps, 100),
-      ),
+      fonts: [
+        {
+          family: String(props.fontFamily),
+          style: String(props.fontStyle),
+          text: String(props.text ?? ''),
+          weight: String(props.fontWeight),
+        },
+      ],
     }
   },
   icon: 'text',
   inlineEditable: {
-    enabled(node) {
-      return (node.props as unknown as TextProps).content.format === 'plain'
-    },
     read(node) {
-      const content = (node.props as unknown as TextProps).content
-      return content.format === 'plain'
-        ? content.value
-        : richTextToPlainText(content.value)
+      return typeof node.props.text === 'string' ? node.props.text : ''
     },
     style(node, pxPerMm) {
       return buildTextStyle(node.props as unknown as TextProps, pxPerMm)
     },
     variableText: true,
     write(node, text) {
-      return {
-        props: { ...node.props, content: { format: 'plain', value: text } },
+      const props = { ...node.props, text } as unknown as TextProps
+      if (props.autoHeight) {
+        return {
+          height: Math.max(1, measureTextHeightMm(text, props, node.width)),
+          props: { ...node.props, text },
+        }
       }
+      return { props: { ...node.props, text } }
     },
   },
   inspectorSections,
@@ -397,92 +374,18 @@ export const textElement = defineElement({
     return {
       height: Math.max(
         1,
-        textProps.content.format === 'plain'
-          ? measureTextHeightMm(textProps.content.value, textProps, node.width)
-          : layoutText(textProps, node.width, 'box').height +
-              textProps.padding * 2,
+        measureTextHeightMm(textProps.text ?? '', textProps, node.width),
       ),
     }
   },
-  normalizeProps(props) {
-    const defaults = textElement.createProps()
-    const normalized = { ...defaults, ...props }
-    const content = normalized.content as TextProps['content']
-    if (
-      !content ||
-      (content.format !== 'plain' && content.format !== 'rich') ||
-      typeof content.value !== 'string'
-    ) {
-      throw new DesignerException(trans('core.richText.invalidDocument'))
-    }
-    return normalized
-  },
   order: 10,
-  paginate({ getPage, node, page, props }) {
-    const textProps = props as unknown as TextProps
-    if (!textProps.paginate || textProps.fragment) {
-      return null
-    }
-    const contentText = textProps.content.value
-    if (
-      contentText.includes('\u0000') ||
-      /\{\{\s*\$document\./u.test(contentText)
-    ) {
-      throw new DesignerException(
-        trans('elements.textElement.paginationDocumentVariables'),
-      )
-    }
-    const layout = layoutText(textProps, node.width)
-    const chunks = paginateRichTextLayout(layout, (index) => {
-      const rect = getPageContentRect(getPage?.(index) ?? page)
-      const y = index === 0 ? node.y : rect.y
-      return Math.max(0, rect.y + rect.height - y - textProps.padding * 2)
-    })
-    let start = 0
-    return chunks.map((chunk, index) => {
-      const end = start + chunk.lines.length
-      const imageScales: Record<string, number> = {}
-      chunk.lines.forEach((line, lineIndex) => {
-        const original = layout.lines[start + lineIndex]
-        if (line.height < original.height) {
-          imageScales[start + lineIndex] = line.height / original.height
-        }
-      })
-      const result = {
-        height: chunk.height + textProps.padding * 2,
-        props: {
-          ...props,
-          autoHeight: false,
-          fragment: {
-            end,
-            start,
-            ...(Object.keys(imageScales).length ? { imageScales } : {}),
-          },
-        },
-        y:
-          index === 0 ? node.y : getPageContentRect(getPage?.(index) ?? page).y,
-      }
-      start = end
-      return result
-    })
-  },
-  previewExpressionKeys: ['content'],
-  rasterizePdf: (node) =>
-    (node.props as unknown as TextProps).content.format === 'rich',
+  previewExpressionKeys: ['text'],
   shortcut: 't',
   toHtml(ctx) {
     const props = ctx.props as unknown as TextProps
-    const style = styleToString({
-      ...buildTextStyle(props),
-      height: `${ctx.node.height}mm`,
-    })
-    if (props.content.format === 'plain' && !props.fragment) {
-      return `<div style="${style}">${escapeHtml(props.content.value)}</div>`
-    }
-    if (props.content.format === 'rich' && !props.fragment) {
-      return `<div style="${style}">${buildBrowserRichTextHtml(props.content.value, textLayoutOptions(props, ctx.node.width), props.textDecoration)}</div>`
-    }
-    return `<div style="${style}">${renderRichTextLayoutHtml(layoutText(props, ctx.node.width))}</div>`
+    const style = styleToString(buildTextStyle(props))
+    const text = props.text ?? ''
+    return `<div style="${style}">${escapeHtml(text)}</div>`
   },
   toolOptions: [
     'fontFamily',
@@ -500,53 +403,28 @@ export const textElement = defineElement({
         fill: props.background,
       })
     }
-    if (props.content.format === 'plain' && !props.fragment) {
-      ctx.draw.text({
-        align: props.textAlign,
-        color: props.color,
-        fontFamily: props.fontFamily,
-        fontSizePt: props.fontSize,
-        fontStyle: props.fontStyle,
-        fontWeight: props.fontWeight,
-        height: ctx.node.height,
-        letterSpacingPt: props.letterSpacing,
-        lineHeight: props.lineHeight,
-        paddingMm: props.padding,
-        text: props.content.value,
-        textDecoration: props.textDecoration,
-        verticalAlign: props.verticalAlign,
-        width: ctx.node.width,
-        x: ctx.node.x,
-        y: ctx.node.y,
-      })
-      return
-    }
-    const layout = layoutText(props, ctx.node.width)
-    const height = Math.max(0, ctx.node.height - props.padding * 2)
-    let offset = 0
-    if (props.verticalAlign === 'middle') {
-      offset = Math.max(0, (height - layout.height) / 2)
-    } else if (props.verticalAlign === 'bottom') {
-      offset = Math.max(0, height - layout.height)
-    }
-    const box = {
-      height: height - offset,
-      width: layout.width,
-      x: ctx.node.x + props.padding,
-      y: ctx.node.y + props.padding + offset,
-    }
-    if (layout.lines.some((line) => line.runs.some((run) => run.image))) {
-      return ctx.draw.richText(layout, box, {
-        imageLoadTimeoutMs: ctx.imageLoadTimeoutMs,
-        onWarning: ctx.onWarning,
-        signal: ctx.signal,
-      })
-    }
-    return ctx.draw.richText(layout, box)
+    ctx.draw.text({
+      align: props.textAlign,
+      color: props.color,
+      fontFamily: props.fontFamily,
+      fontSizePt: props.fontSize,
+      fontStyle: props.fontStyle,
+      fontWeight: props.fontWeight,
+      height: ctx.node.height,
+      letterSpacingPt: props.letterSpacing ?? 0,
+      lineHeight: props.lineHeight,
+      paddingMm: props.padding ?? 0,
+      text: String(props.text ?? ''),
+      textDecoration: props.textDecoration,
+      verticalAlign: props.verticalAlign,
+      width: ctx.node.width,
+      x: ctx.node.x,
+      y: ctx.node.y,
+    })
   },
   type: 'text',
   worker: {
-    canExpand: (node) => !node.props.autoHeight && !node.props.paginate,
-    html: (node) => !(node.props as unknown as TextProps).fragment,
+    canExpand: (node) => !node.props.autoHeight,
+    html: true,
   },
 })

@@ -19,10 +19,7 @@ function createShippingLabelDocument(): PrintDocument {
       width: 80,
       height: 8,
       props: {
-        content: {
-          format: 'plain',
-          value: '收件人：{{ customer.name }}  {{ customer.phone }}',
-        },
+        text: '收件人：{{ customer.name }}  {{ customer.phone }}',
         fontSize: 10,
         fontWeight: '700',
       },
@@ -34,7 +31,7 @@ function createShippingLabelDocument(): PrintDocument {
       width: 80,
       height: 16,
       props: {
-        content: { format: 'plain', value: '地址：{{ customer.address }}' },
+        text: '地址：{{ customer.address }}',
         fontSize: 9,
         autoHeight: true,
       },
@@ -46,10 +43,7 @@ function createShippingLabelDocument(): PrintDocument {
       width: 80,
       height: 8,
       props: {
-        content: {
-          format: 'plain',
-          value: '内件：{{ items[0].name }} × {{ items[0].quantity }}',
-        },
+        text: '内件：{{ items[0].name }} × {{ items[0].quantity }}',
         fontSize: 9,
       },
     })

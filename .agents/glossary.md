@@ -106,9 +106,6 @@
 | 打印预览 | Print Preview / `preview-dialog.vue` | 查看注入打印数据后的输出效果及绑定告警。 |
 | 文档展开 | Document Expansion / `expandDocument` | 解析绑定、物化循环区块并自动分页，不是修改原始模板。 |
 | 解析器 | Parser / `DocumentParser` | 将文档转换为 HTML、PDF 等输出的可替换实现，不泛称为设计器或组件。 |
-| 文本内容 | Text Content / `TextContent` | 通过 `format` 决定字符串按纯文本或 HTML 解析，原始字符串只保存在 `value`。 |
-| 富文本 | Rich Text / `RichTextDocument` | 用户粘贴的 HTML 字符串按受支持的节点和样式解析；`RichTextDocument` 是内部渲染结构，不是内容编辑模型。 |
-| 富文本布局片段 | Rich Text Layout / `RichTextLayout` | 保存毫米坐标、行高与样式的输出布局，可按行分片；不是持久化文档页面；文本输出副本通过 `props.fragment` 保存行范围。 |
 | 导出 | Export / `parseToHtml`、`parseToPdfBlob` 等 | 生成 HTML、PDF、JSON 等文件；与调用浏览器打印的“打印”区分。 |
 
 ## 扩展与运行时

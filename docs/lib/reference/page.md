@@ -50,10 +50,7 @@ const a4 = PAGE_PRESETS.find((p) => p.width === 210 && p.height === 297)
 
 ```ts
 const page = studio.page.active
-page.elements.add({
-  type: 'text',
-  props: { content: { format: 'plain', value: 'Hello' } },
-})
+page.elements.add({ type: 'text', props: { text: 'Hello' } })
 ```
 
 文档至少保留一页；`page.active` 始终返回当前活动页句柄，读取不会创建页面。删除活动页或恢复历史时自动解析有效活动页；最后一页不能删除。

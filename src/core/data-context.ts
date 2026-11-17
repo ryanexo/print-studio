@@ -428,22 +428,11 @@ export function mapBindingProps(
     return value.map((item) => mapBindingProps(item, resolveString, skipKeys))
   }
   if (isPlainObject(value)) {
-    const isTextContent =
-      (value.format === 'plain' || value.format === 'rich') &&
-      typeof value.value === 'string'
     const result: Record<string, unknown> = {}
     for (const [key, item] of Object.entries(value)) {
-      if (skipKeys.has(key)) {
-        result[key] = item
-        continue
-      }
-
-      const resolved = mapBindingProps(item, resolveString, skipKeys)
-      if (isTextContent && key === 'value') {
-        result[key] = resolved == null ? '' : String(resolved)
-      } else {
-        result[key] = resolved
-      }
+      result[key] = skipKeys.has(key)
+        ? item
+        : mapBindingProps(item, resolveString, skipKeys)
     }
     return result
   }

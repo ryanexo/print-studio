@@ -8,12 +8,7 @@ import { nextTick } from 'vue'
 import type { ElementNode, InspectorField } from '@/core/types'
 
 import { ZIndexKey } from '@/composables/use-z-index'
-import {
-  expressionBinding,
-  propertyBinding,
-  readInspectorValue,
-  writePropsPatch,
-} from '@/core/inspector'
+import { expressionBinding, propertyBinding } from '@/core/inspector'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
 
@@ -90,15 +85,11 @@ describe('inspector binding hints', () => {
     (stacked) => {
       const node = addNode()
       ctx.store().element.updateProps(node.id, {
-        content: {
-          format: 'plain',
-          value:
-            '{{ order.id }} / {{ order.total | number:2 }} / {{ $document.pageNumber }} / {{ order.id }}',
-        },
+        text: '{{ order.id }} / {{ order.total | number:2 }} / {{ $document.pageNumber }} / {{ order.id }}',
       })
       const wrapper = mountField(node, {
         binding: { appendable: true },
-        key: 'content.value',
+        key: 'text',
         label: 'Text',
         stacked,
         type: 'textarea',
@@ -116,15 +107,12 @@ describe('inspector binding hints', () => {
   it('keeps structured binding hints independent of expressions in the input', () => {
     const node = addNode()
     ctx.store().element.update(node.id, {
-      bindings: { 'content.value': 'orders' },
-      props: {
-        ...node.props,
-        content: { format: 'plain', value: '{{ unrelated.value }}' },
-      },
+      bindings: { text: 'orders' },
+      props: { ...node.props, text: '{{ unrelated.value }}' },
     })
     const wrapper = mountField(node, {
       binding: propertyBinding('collection'),
-      key: 'content.value',
+      key: 'text',
       label: 'Rows',
       type: 'string',
     })
@@ -138,45 +126,30 @@ describe('inspector binding insertion', () => {
     'inserts at the caret for %s and supports repeated insertion and undo',
     async (type) => {
       const node = addNode(type)
-      let field = ctx.elements
+      const field = ctx.elements
         .get(type)
         ?.inspectorSections?.flatMap((section) => section.fields)
         .find((candidate) => candidate.binding?.appendable)
-      if (type === 'text') {
-        field = {
-          binding: { appendable: true },
-          key: 'content.value',
-          label: 'Content',
-          type: 'textarea',
-        }
-      }
       if (!field) {
         throw new Error('Missing appendable field')
       }
-      ctx
-        .store()
-        .element.updateProps(
-          node.id,
-          writePropsPatch(node.props, field.key, 'ABCD'),
-        )
+      ctx.store().element.updateProps(node.id, { [field.key]: 'ABCD' })
       ctx.store().history.reset()
       const wrapper = mountField(node, field)
       selectEditorText(wrapper, 2, 2)
       await insertVariable(wrapper)
-      expect(readInspectorValue(node, field)).toBe('AB{{ order.id }}CD')
+      expect(node.props[field.key]).toBe('AB{{ order.id }}CD')
 
       await insertVariable(wrapper)
-      expect(readInspectorValue(node, field)).toBe(
+      expect(node.props[field.key]).toBe('AB{{ order.id }}{{ order.id }}CD')
+      ctx.store().history.undo()
+      expect(ctx.store().element.get(node.id)?.props[field.key]).toBe(
+        'AB{{ order.id }}CD',
+      )
+      ctx.store().history.redo()
+      expect(ctx.store().element.get(node.id)?.props[field.key]).toBe(
         'AB{{ order.id }}{{ order.id }}CD',
       )
-      ctx.store().history.undo()
-      expect(
-        readInspectorValue(ctx.store().element.get(node.id) ?? node, field),
-      ).toBe('AB{{ order.id }}CD')
-      ctx.store().history.redo()
-      expect(
-        readInspectorValue(ctx.store().element.get(node.id) ?? node, field),
-      ).toBe('AB{{ order.id }}{{ order.id }}CD')
     },
   )
 
@@ -184,20 +157,16 @@ describe('inspector binding insertion', () => {
     'replaces a selected range in a %s input',
     async (type) => {
       const node = addNode()
-      ctx.store().element.updateProps(node.id, {
-        content: { format: 'plain', value: 'ABCD' },
-      })
+      ctx.store().element.updateProps(node.id, { text: 'ABCD' })
       const wrapper = mountField(node, {
         binding: { appendable: true },
-        key: 'content.value',
+        key: 'text',
         label: 'Text',
         type,
       })
       selectEditorText(wrapper, 1, 3)
       await insertVariable(wrapper)
-      expect((node.props.content as undefined | { value: string })?.value).toBe(
-        'A{{ order.id }}D',
-      )
+      expect(node.props.text).toBe('A{{ order.id }}D')
     },
   )
 
@@ -226,43 +195,30 @@ describe('inspector binding insertion', () => {
 
   it('appends at the end without a caret', async () => {
     const node = addNode()
-    ctx.store().element.updateProps(node.id, {
-      content: { format: 'plain', value: 'ABCD' },
-    })
+    ctx.store().element.updateProps(node.id, { text: 'ABCD' })
     const wrapper = mountField(node, {
       binding: { appendable: true },
-      key: 'content.value',
+      key: 'text',
       label: 'Text',
       type: 'string',
     })
     document.getSelection()?.removeAllRanges()
     await insertVariable(wrapper)
-    expect((node.props.content as undefined | { value: string })?.value).toBe(
-      'ABCD{{ order.id }}',
-    )
+    expect(node.props.text).toBe('ABCD{{ order.id }}')
   })
 
   it('keeps expression binding strategy semantics for custom controls', () => {
     const node = addNode()
-    node.props.content = { format: 'plain', value: 'ABCD' }
-    const field: InspectorField = {
-      key: 'content.value',
-      label: 'Text',
-      type: 'string',
-    }
+    node.props.text = 'ABCD'
+    const field: InspectorField = { key: 'text', label: 'Text', type: 'string' }
     expect(
-      (
-        expressionBinding.write(node, field, 'order.id', 'append').props
-          ?.content as undefined | { value: string }
-      )?.value,
+      expressionBinding.write(node, field, 'order.id', 'append').props?.text,
     ).toBe('ABCD{{ order.id }}')
     expect(
-      (
-        expressionBinding.write(node, field, 'order.id', 'replace', {
-          end: 2,
-          start: 1,
-        }).props?.content as undefined | { value: string }
-      )?.value,
+      expressionBinding.write(node, field, 'order.id', 'replace', {
+        end: 2,
+        start: 1,
+      }).props?.text,
     ).toBe('{{ order.id }}')
   })
 })

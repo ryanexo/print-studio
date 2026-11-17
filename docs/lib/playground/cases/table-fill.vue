@@ -26,7 +26,7 @@ const cases: RunnerCase[] = [
           width: 190,
           height: 10,
           props: {
-            content: { format: 'plain', value: '出库单' },
+            text: '出库单',
             fontSize: 16,
             fontWeight: '700',
             textAlign: 'center',
@@ -38,12 +38,7 @@ const cases: RunnerCase[] = [
           y: 36,
           width: 190,
           height: 8,
-          props: {
-            content: {
-              format: 'plain',
-              value: '单号：CK-2026-0118    日期：2026-01-18',
-            },
-          },
+          props: { text: '单号：CK-2026-0118    日期：2026-01-18' },
         })
         // fillEmptyRows: true → 不足 rowsPerPage 时自动补空白行，保持单据版式稳定
         page.elements.add({

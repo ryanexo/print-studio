@@ -193,8 +193,6 @@ export interface TableProps {
   padding: number
   pagination: TablePagination
   resolvedMerges?: TableCellMerge[]
-  /** 将单元格内容字符串作为 HTML 富文本解析。 */
-  richText?: boolean
   rowOffset?: number
   rows: string[][]
   sourceRows?: unknown[]
@@ -423,7 +421,6 @@ export function normalizeTableProps(
       ? props.padding
       : 1.5
   props.heightMode = props.heightMode === 'fixed' ? 'fixed' : 'auto'
-  props.richText = props.richText === true
   const heightFill = props.heightFill
   if (
     !isPlainObject(heightFill) ||

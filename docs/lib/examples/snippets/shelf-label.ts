@@ -31,7 +31,7 @@ export function buildShelfLabels(studio: DesignStudio): void {
     width: 84,
     height: 12,
     props: {
-      content: { format: 'plain', value: '{{ zone }} 区 · 货架 {{ shelf }}' },
+      text: '{{ zone }} 区 · 货架 {{ shelf }}',
       fontSize: 14,
       fontWeight: '700',
     },
@@ -55,11 +55,7 @@ export function buildShelfLabels(studio: DesignStudio): void {
     y: 32,
     width: 60,
     height: 8,
-    props: {
-      content: { format: 'plain', value: '{{ name }}' },
-      fontSize: 9,
-      fontWeight: '600',
-    },
+    props: { text: '{{ name }}', fontSize: 9, fontWeight: '600' },
   })
   const location = page.elements.add({
     type: 'text',
@@ -67,11 +63,7 @@ export function buildShelfLabels(studio: DesignStudio): void {
     y: 40,
     width: 60,
     height: 6,
-    props: {
-      content: { format: 'plain', value: '库位：{{ location }}' },
-      fontSize: 8,
-      color: '#555555',
-    },
+    props: { text: '库位：{{ location }}', fontSize: 8, color: '#555555' },
   })
   const code = page.elements.add({
     type: 'barcode',

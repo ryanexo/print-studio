@@ -30,13 +30,7 @@ function buildDocument(): PrintDocument {
     pages: [
       {
         elements: [
-          {
-            id: 'e1',
-            props: { content: { format: 'plain', value: '内容' } },
-            type: 'text',
-            x: 2,
-            y: 2,
-          },
+          { id: 'e1', props: { text: '内容' }, type: 'text', x: 2, y: 2 },
         ],
         id: 'p1',
       },
@@ -49,13 +43,7 @@ function buildDocument(): PrintDocument {
         id: 'tpl-header',
         name: '页眉模板',
         page: {
-          elements: [
-            {
-              id: 'tpl-el',
-              props: { content: { format: 'plain', value: '页眉' } },
-              type: 'text',
-            },
-          ],
+          elements: [{ id: 'tpl-el', props: { text: '页眉' }, type: 'text' }],
           guides: [{ orientation: 'horizontal', position: 10 }],
         },
       },
@@ -212,16 +200,10 @@ describe('resolvePageTemplates', () => {
   it('restores facing pages and resolves the matching side throughout inheritance', () => {
     const base = createTemplate('Base')
     base.facingPages = true
-    base.page.elements = [
-      createElement('text', {
-        props: { content: { format: 'plain', value: 'odd' } },
-      }),
-    ]
+    base.page.elements = [createElement('text', { props: { text: 'odd' } })]
     base.evenPage = createPage()
     base.evenPage.elements = [
-      createElement('text', {
-        props: { content: { format: 'plain', value: 'even' } },
-      }),
+      createElement('text', { props: { text: 'even' } }),
     ]
     base.evenPage.guides = [
       { id: 'base-guide', orientation: 'vertical', position: 12 },
@@ -231,9 +213,7 @@ describe('resolvePageTemplates', () => {
     child.facingPages = true
     child.evenPage = createPage()
     child.evenPage.elements = [
-      createElement('text', {
-        props: { content: { format: 'plain', value: 'child-even' } },
-      }),
+      createElement('text', { props: { text: 'child-even' } }),
     ]
     const { document } = deserializeDocument({
       pages: [
@@ -252,16 +232,13 @@ describe('resolvePageTemplates', () => {
     )
     expect(restored?.evenPage?.id).toBe(`${child.id}-even`)
     const output = resolvePageTemplates(document)
-    expect(
-      output.pages[0].elements.map(
-        (node) => (node.props.content as undefined | { value: string })?.value,
-      ),
-    ).toEqual(['odd'])
-    expect(
-      output.pages[1].elements.map(
-        (node) => (node.props.content as undefined | { value: string })?.value,
-      ),
-    ).toEqual(['even', 'child-even'])
+    expect(output.pages[0].elements.map((node) => node.props.text)).toEqual([
+      'odd',
+    ])
+    expect(output.pages[1].elements.map((node) => node.props.text)).toEqual([
+      'even',
+      'child-even',
+    ])
     expect(output.pages[1].guides).toEqual(document.pages[1].guides)
     expect(
       resolveDocumentTemplate(document, document.pages[1])?.page.guides,
@@ -275,19 +252,14 @@ describe('resolvePageTemplates', () => {
     const child = createTemplate('Child')
     child.baseTemplateId = 'tpl-header'
     child.background = '#123456'
-    child.page.elements = [
-      createElement('text', {
-        props: { content: { format: 'plain', value: 'Child' } },
-      }),
-    ]
+    child.page.elements = [createElement('text', { props: { text: 'Child' } })]
     doc.templates?.push(child)
     doc.pages[1].templateId = child.id
     const output = resolvePageTemplates(doc)
-    expect(
-      output.pages[1].elements.map(
-        (node) => (node.props.content as undefined | { value: string })?.value,
-      ),
-    ).toEqual(['页眉', 'Child'])
+    expect(output.pages[1].elements.map((node) => node.props.text)).toEqual([
+      '页眉',
+      'Child',
+    ])
     expect(output.pages[1].background).toBe('#123456')
     expect(output.pages[1].guides).toEqual([])
   })
@@ -323,10 +295,7 @@ describe('resolvePageTemplates', () => {
     const applied = resolved.pages[1]
     // 模板元素在前（叠放更底层），重新编号避免跨页重复 id
     expect(applied.elements).toHaveLength(1)
-    expect(
-      (applied.elements[0].props.content as undefined | { value: string })
-        ?.value,
-    ).toBe('页眉')
+    expect(applied.elements[0].props.text).toBe('页眉')
     expect(applied.elements[0].id).not.toBe('tpl-el')
     expect(applied.background).toBe('#ffeecc')
     expect(applied.guides).toEqual(doc.pages[1].guides)
@@ -340,22 +309,14 @@ describe('resolvePageTemplates', () => {
   it('materializes edited blank template content for default pages', () => {
     const blank = createBlankTemplate()
     blank.page.elements = [
-      createElement('text', {
-        props: { content: { format: 'plain', value: '默认页脚' } },
-        y: 280,
-      }),
+      createElement('text', { props: { text: '默认页脚' }, y: 280 }),
     ]
     const { document } = deserializeDocument({
       pages: [{ elements: [], id: 'p1' }],
       templates: [blank],
     })
     const resolved = resolvePageTemplates(document)
-    expect(
-      (
-        resolved.pages[0].elements[0].props.content as
-          undefined | { value: string }
-      )?.value,
-    ).toBe('默认页脚')
+    expect(resolved.pages[0].elements[0].props.text).toBe('默认页脚')
     // 空白模板未指定背景：页面沿用自身背景
     expect(resolved.pages[0].background).toBe(document.pages[0].background)
   })
@@ -374,18 +335,14 @@ describe('expandDocument with page templates', () => {
     const master = createTemplate('页眉模板', { height: 60, width: 60 })
     master.background = '#fffeee'
     master.page.elements = [
-      createElement('text', {
-        height: 5,
-        props: { content: { format: 'plain', value: '页眉' } },
-        y: 0,
-      }),
+      createElement('text', { height: 5, props: { text: '页眉' }, y: 0 }),
     ]
     const page = createPage(60, 60, 'Page')
     page.id = 'page'
     page.templateId = master.id
     const member = createElement('text', {
       height: 20,
-      props: { content: { format: 'plain', value: '{{ name }}:{{ $index }}' } },
+      props: { text: '{{ name }}:{{ $index }}' },
       width: 20,
       x: 5,
       y: 10,
@@ -418,10 +375,7 @@ describe('expandDocument with page templates', () => {
     expect(result.document.pages).toHaveLength(2)
     // 模板页眉在每个输出页重复（含延续页）
     for (const outputPage of result.document.pages) {
-      expect(
-        (outputPage.elements[0].props.content as undefined | { value: string })
-          ?.value,
-      ).toBe('页眉')
+      expect(outputPage.elements[0].props.text).toBe('页眉')
     }
     // 模板背景实时生效并被延续页继承
     expect(result.document.pages[0].background).toBe('#fffeee')

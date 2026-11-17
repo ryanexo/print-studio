@@ -41,8 +41,8 @@ function fixture(): PrintDocument {
     createElement('text', {
       props: {
         autoHeight: true,
-        content: { format: 'plain', value: '{{ message }}' },
         fontFamily: '{{ family }}',
+        text: '{{ message }}',
       },
     }),
   ]
@@ -89,8 +89,8 @@ describe('output resource preparation', () => {
     const template = fixture()
     template.pages[0].elements[0].props = {
       autoHeight: false,
-      content: { format: 'plain', value: 'Default font' },
       fontFamily: undefined,
+      text: 'Default font',
     }
     const original = structuredClone(template)
     const html = await renderer.toHTML(template, {})
@@ -117,7 +117,7 @@ describe('output resource preparation', () => {
     expect(template).toEqual(original)
   })
 
-  it('uses the instance definition to normalize custom and inherited template properties before resources', async () => {
+  it('uses the instance definition to normalize inherited template properties before resources', async () => {
     const fonts = installFonts()
     const text = elementRegistry.get('text')
     if (!text) {
@@ -139,10 +139,7 @@ describe('output resource preparation', () => {
     const header = createPage()
     const node = template.pages[0].elements[0]
     node.type = 'customText'
-    node.props = {
-      autoHeight: false,
-      content: { format: 'plain', value: 'Header' },
-    }
+    node.props = { autoHeight: false, text: 'Header' }
     header.elements = [node]
     template.pages[0].elements = []
     template.pages[0].templateId = 'header'
@@ -204,10 +201,7 @@ describe('output resource preparation', () => {
     const unused = createPage()
     unused.elements = [
       createElement('text', {
-        props: {
-          content: { format: 'plain', value: 'unused' },
-          fontFamily: 'Unused',
-        },
+        props: { fontFamily: 'Unused', text: 'unused' },
       }),
     ]
     template.templates = [{ id: 'unused', name: 'Unused', page: unused }]
@@ -439,7 +433,7 @@ describe('output resource preparation', () => {
     const pending = store.rendering.html(store.document.data, input)
     input.message = 'Changed input'
     store.element.updateProps(store.document.data.pages[0].elements[0].id, {
-      content: { format: 'plain', value: 'Changed template' },
+      text: 'Changed template',
     })
     await vi.waitFor(() => expect(load).toHaveBeenCalled())
     release([])
@@ -447,11 +441,8 @@ describe('output resource preparation', () => {
     expect(result.html).toContain('Original')
     expect(result.html).not.toContain('Changed input')
     expect(result.html).not.toContain('Changed template')
-    expect(
-      (
-        store.document.data.pages[0].elements[0].props.content as
-          undefined | { value: string }
-      )?.value,
-    ).toBe('Changed template')
+    expect(store.document.data.pages[0].elements[0].props.text).toBe(
+      'Changed template',
+    )
   })
 })

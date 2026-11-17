@@ -43,7 +43,7 @@ const panelKeys = [
   [
     'text',
     [
-      'content',
+      'text',
       'fontFamily',
       'fontSize',
       'fontWeight',
@@ -71,10 +71,7 @@ describe('inspector presentation', () => {
     if (!first || !second) {
       throw new Error('Missing selected elements')
     }
-    store.element.updateProps(second.id, {
-      content: { format: 'plain', value: 'Keep content' },
-      fontSize: 24,
-    })
+    store.element.updateProps(second.id, { fontSize: 24, text: 'Keep content' })
     store.selection.set([first.id, second.id])
     store.ui.openDialog('element')
     const dialog = shallowMount(ElementDialog, {
@@ -112,9 +109,7 @@ describe('inspector presentation', () => {
     await nextTick()
     expect(currentFirst.props.fontSize).toBe(32)
     expect(currentSecond.props.fontSize).toBe(32)
-    expect(
-      (currentSecond.props.content as undefined | { value: string })?.value,
-    ).toBe('Keep content')
+    expect(currentSecond.props.text).toBe('Keep content')
     expect(form.props('modelValue')).toEqual({ value: 32 })
     field.unmount()
   })

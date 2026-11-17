@@ -97,10 +97,9 @@ describe('frame resource readiness', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('degrades stalled rich images after bounded waiting while preserving position and alt text', async () => {
+  it('degrades stalled images after bounded waiting while preserving position and alt text', async () => {
     vi.useFakeTimers()
     const test = fixture()
-    test.image.setAttribute('data-rich-text-image', 'true')
     test.image.alt = 'Product photo'
     test.image.style.cssText =
       'position:absolute;left:12px;top:8px;width:100px;height:50px'

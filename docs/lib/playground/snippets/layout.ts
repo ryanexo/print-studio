@@ -12,12 +12,7 @@ export function createBooklet() {
     y: 282,
     width: 190,
     height: 8,
-    props: {
-      content: {
-        format: 'plain',
-        value: '{{ $document.pageNumber }} / {{ $document.pageCount }}',
-      },
-    },
+    props: { text: '{{ $document.pageNumber }} / {{ $document.pageCount }}' },
   })
   const booklet = studio.template.create({ name: '双面报告' })
   booklet.update({
@@ -35,7 +30,7 @@ export function createBooklet() {
     x: 20,
     y: 10,
     width: 170,
-    props: { content: { format: 'plain', value: '报告 · 奇数页' } },
+    props: { text: '报告 · 奇数页' },
   })
   const evenPage = booklet.evenPage
   if (evenPage) {
@@ -45,10 +40,7 @@ export function createBooklet() {
       x: 15,
       y: 10,
       width: 170,
-      props: {
-        content: { format: 'plain', value: '报告 · 偶数页' },
-        textAlign: 'right',
-      },
+      props: { text: '报告 · 偶数页', textAlign: 'right' },
     })
   }
   const secondPage = studio.page.create({ name: '第二页' })
@@ -66,12 +58,7 @@ export function createLabelsWithFollowChain() {
     y: 20,
     width: 55,
     height: 18,
-    props: {
-      content: {
-        format: 'plain',
-        value: '{{ name }}\n{{ price | currency:¥:2 }}',
-      },
-    },
+    props: { text: '{{ name }}\n{{ price | currency:¥:2 }}' },
   })
   const code = page.elements.add({
     type: 'qrcode',
@@ -100,9 +87,7 @@ export function createLabelsWithFollowChain() {
     x: 10,
     y: 80,
     width: 150,
-    props: {
-      content: { format: 'plain', value: '本批次：{{ batch.number }}' },
-    },
+    props: { text: '本批次：{{ batch.number }}' },
   })
   const summary = studio.followBlock.create({
     pageId: page.id,
@@ -119,7 +104,7 @@ export function createLabelsWithFollowChain() {
     x: 10,
     y: 100,
     width: 150,
-    props: { content: { format: 'plain', value: '经办人：____________' } },
+    props: { text: '经办人：____________' },
   })
   const finalBlock = studio.followBlock.create({
     pageId: page.id,

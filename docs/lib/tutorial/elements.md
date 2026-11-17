@@ -23,7 +23,7 @@ page.elements.add({
   width: 190,
   height: 14,
   props: {
-    content: { format: 'plain', value: '客户：张女士' }, // 动态取值（表达式绑定）见第 6 课
+    text: '客户：张女士', // 动态取值（表达式绑定）见第 6 课
     fontSize: 12, // pt
     fontWeight: '700',
     textAlign: 'left',
@@ -158,7 +158,7 @@ const el = page.elements.add({
   height: 14,
 }) // add 返回元素句柄
 el.update({ x: 30, y: 40 }) // 通用字段
-page.elements.updateProps(el, { content: { format: 'plain', value: '新文案' } }) // props
+page.elements.updateProps(el, { text: '新文案' }) // props
 page.elements.remove(el) // 删除
 page.elements.clear() // 清空本页
 ```

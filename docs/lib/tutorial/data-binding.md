@@ -20,10 +20,7 @@ page.elements.add({
   width: 180,
   height: 20,
   props: {
-    content: {
-      format: 'plain',
-      value: '尊敬的 {{ customer.name }}，订单 {{ order.number }} 已发货。',
-    },
+    text: '尊敬的 {{ customer.name }}，订单 {{ order.number }} 已发货。',
   },
 })
 ```
@@ -63,10 +60,7 @@ stationery.page.elements.add({
   width: 190,
   height: 8,
   props: {
-    content: {
-      format: 'plain',
-      value: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
-    },
+    text: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
     textAlign: 'center',
     fontSize: 9,
   },

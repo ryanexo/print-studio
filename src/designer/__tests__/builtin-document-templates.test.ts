@@ -183,9 +183,7 @@ describe('builtin document templates', () => {
     // 页面模板内容（标题）在续页重复
     const pageTitle = pages[1].elements.find(
       (node) =>
-        node.type === 'text' &&
-        (node.props.content as undefined | { value: string })?.value ===
-          tl('purchaseOrderName'),
+        node.type === 'text' && node.props.text === tl('purchaseOrderName'),
     )
     expect(pageTitle).toBeDefined()
 
@@ -258,9 +256,7 @@ describe('builtin document templates', () => {
     const firstLine = batchesPage.elements.find((node) => {
       return node.name === line1Name
     })
-    expect(
-      (firstLine?.props.content as undefined | { value: string })?.value,
-    ).toBe(
+    expect(firstLine?.props.text).toBe(
       tl('purchaseOrderBatchLine1Text', {
         batchNo: input.batches[0].batchNo,
         deliveryDate: input.batches[0].deliveryDate,
@@ -271,9 +267,7 @@ describe('builtin document templates', () => {
     const secondLine = batchesPage.elements.find((node) => {
       return node.name === line2Name
     })
-    expect(
-      (secondLine?.props.content as undefined | { value: string })?.value,
-    ).toBe(
+    expect(secondLine?.props.text).toBe(
       tl('purchaseOrderBatchLine2Text', {
         content: input.batches[0].content,
         transport: input.batches[0].transport,
