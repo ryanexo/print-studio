@@ -14,10 +14,7 @@ export async function createNoticeHtml() {
       width: 170,
       height: 20,
       props: {
-        content: {
-          format: 'plain',
-          value: '尊敬的 {{ customer.name }}，您的订单已发货。',
-        },
+        text: '尊敬的 {{ customer.name }}，您的订单已发货。',
         fontSize: 14,
       },
     })

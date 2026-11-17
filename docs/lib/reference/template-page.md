@@ -37,13 +37,7 @@ stationery.page.elements.add({
   y: 8,
   width: 190,
   height: 10,
-  props: {
-    content: {
-      format: 'plain',
-      value: '示例公司 · {{ $document.documentName }}',
-    },
-    fontSize: 16,
-  },
+  props: { text: '示例公司 · {{ $document.documentName }}', fontSize: 16 },
 })
 stationery.page.elements.add({
   type: 'text',
@@ -52,10 +46,7 @@ stationery.page.elements.add({
   width: 190,
   height: 8,
   props: {
-    content: {
-      format: 'plain',
-      value: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
-    },
+    text: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
     textAlign: 'center',
     fontSize: 9,
   },

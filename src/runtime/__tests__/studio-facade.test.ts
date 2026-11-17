@@ -139,9 +139,7 @@ describe('public print studio facade', () => {
       schema: [],
     })
     const element = page.elements.add({
-      props: {
-        content: { format: 'plain', value: 'Order {{ order.number }}' },
-      },
+      props: { text: 'Order {{ order.number }}' },
       type: 'text',
     })
     const createElement = vi.spyOn(document, 'createElement')
@@ -152,17 +150,12 @@ describe('public print studio facade', () => {
     ).toBe(false)
     const actual = await studio.toHTML({ order: { number: 'ACTUAL' } })
     expect(actual.html).toContain('Order ACTUAL')
-    expect(
-      (element.data?.props.content as undefined | { value: string })?.value,
-    ).toBe('Order {{ order.number }}')
+    expect(element.data?.props.text).toBe('Order {{ order.number }}')
     const copy = createStudio()
     copy.document.loadJson(studio.export.json())
-    expect(
-      (
-        copy.page.active?.elements.get(element.id)?.data?.props.content as
-          undefined | { value: string }
-      )?.value,
-    ).toBe('Order {{ order.number }}')
+    expect(copy.page.active?.elements.get(element.id)?.data?.props.text).toBe(
+      'Order {{ order.number }}',
+    )
     const reloaded = await copy.toHTML({ order: { number: 'RELOADED' } })
     expect(reloaded.html).toContain('Order RELOADED')
     page.elements.remove(element)

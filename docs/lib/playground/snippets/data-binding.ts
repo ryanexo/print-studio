@@ -66,11 +66,7 @@ export function addBoundElements(studio: DesignStudio) {
     width: 180,
     height: 30,
     props: {
-      content: {
-        format: 'plain',
-        value:
-          '订单：{{ order.number }}\n客户：{{ order.customer.name }}\n金额：{{ order.amount | currency:¥:2 }}',
-      },
+      text: '订单：{{ order.number }}\n客户：{{ order.customer.name }}\n金额：{{ order.amount | currency:¥:2 }}',
       autoHeight: true,
     },
   })
@@ -93,9 +89,7 @@ export function unbindBoundElements(
   text: BoundElement,
   table: BoundElement,
 ) {
-  page.elements.updateProps(text, {
-    content: { format: 'plain', value: '固定说明，不使用业务绑定' },
-  })
+  page.elements.updateProps(text, { text: '固定说明，不使用业务绑定' })
   page.elements.update(table, { bindings: {} })
   page.elements.updateProps(table, { rows: [['纸张'], ['墨盒']] })
 }

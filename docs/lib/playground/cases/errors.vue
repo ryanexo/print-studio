@@ -76,9 +76,7 @@ async function runWarnings() {
       width: 120,
       height: 12,
     })
-    page.elements.updateProps(notice, {
-      content: { format: 'plain', value: '您好，{{ customer.name }}' },
-    })
+    page.elements.updateProps(notice, { text: '您好，{{ customer.name }}' })
     const result = await studio.toHTML({})
     return {
       summary: `输出仍返回结果；告警 ${result.warnings.length} 条`,

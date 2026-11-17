@@ -113,9 +113,7 @@ describe('table pagination and headers', () => {
   it('skips an unrenderable table without adding pages or changing healthy elements', () => {
     const page = createPage(100, 50)
     const table = createElement('table', { height: 1, y: 49.9 })
-    const healthy = createElement('text', {
-      props: { content: { format: 'plain', value: 'healthy' } },
-    })
+    const healthy = createElement('text', { props: { text: 'healthy' } })
     page.elements = [table, healthy]
     const source = { name: 'Recovery', pages: [page], version: '1' }
     const original = JSON.stringify(source)
@@ -215,18 +213,12 @@ describe('table pagination and headers', () => {
     page.templateId = template.id
     page.elements = [createElement('table', { props: { ...props }, y: 30 })]
     template.page.elements = [
-      createElement('text', {
-        props: { content: { format: 'plain', value: 'Header' } },
-      }),
+      createElement('text', { props: { text: 'Header' } }),
     ]
     template.evenPage.elements = [
-      createElement('text', {
-        props: { content: { format: 'plain', value: 'Even header' } },
-      }),
+      createElement('text', { props: { text: 'Even header' } }),
     ]
-    const title = createElement('text', {
-      props: { content: { format: 'plain', value: 'Title' } },
-    })
+    const title = createElement('text', { props: { text: 'Title' } })
     page.elements.unshift(title)
     const document = {
       name: 'Test',
@@ -246,10 +238,9 @@ describe('table pagination and headers', () => {
         .filter((node) => node.id === title.id),
     ).toHaveLength(1)
     for (const [index, output] of expanded.pages.entries()) {
-      expect(
-        (output.elements[0].props.content as undefined | { value: string })
-          ?.value,
-      ).toBe(index % 2 === 0 ? 'Header' : 'Even header')
+      expect(output.elements[0].props.text).toBe(
+        index % 2 === 0 ? 'Header' : 'Even header',
+      )
     }
     for (const output of expanded.pages.slice(1)) {
       expect(output.margins).toEqual(margins)

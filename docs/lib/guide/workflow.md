@@ -91,13 +91,7 @@ stationery.page.elements.add({
   y: 8,
   width: 190,
   height: 10,
-  props: {
-    content: {
-      format: 'plain',
-      value: '示例公司 · {{ $document.documentName }}',
-    },
-    fontSize: 16,
-  },
+  props: { text: '示例公司 · {{ $document.documentName }}', fontSize: 16 },
 })
 stationery.page.elements.add({
   type: 'text',
@@ -106,10 +100,7 @@ stationery.page.elements.add({
   width: 190,
   height: 8,
   props: {
-    content: {
-      format: 'plain',
-      value: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
-    },
+    text: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
     textAlign: 'center',
     fontSize: 9,
   },
@@ -123,12 +114,7 @@ page.elements.add({
   y: 27,
   width: 190,
   height: 10,
-  props: {
-    content: {
-      format: 'plain',
-      value: '订单：{{ order.number }}    客户：{{ order.customer }}',
-    },
-  },
+  props: { text: '订单：{{ order.number }}    客户：{{ order.customer }}' },
 })
 const table = page.elements.add({
   type: 'table',
@@ -161,10 +147,7 @@ const table = page.elements.add({
       enabled: true,
       position: 'bottom',
       scope: 'lastPage',
-      columns: {
-        '0': { type: 'text', content: { format: 'plain', value: '合计' } },
-        '2': { type: 'sum' },
-      },
+      columns: { '0': { type: 'text', text: '合计' }, '2': { type: 'sum' } },
     },
   },
 })
@@ -174,7 +157,7 @@ const signature = page.elements.add({
   y: 70,
   width: 120,
   height: 12,
-  props: { content: { format: 'plain', value: '收货人签字：____________' } },
+  props: { text: '收货人签字：____________' },
 })
 studio.followBlock.create({
   pageId: page.id,
@@ -198,10 +181,7 @@ const label = labelPage.elements.add({
   width: 55,
   height: 20,
   props: {
-    content: {
-      format: 'plain',
-      value: '商品：{{ name }}\n数量：{{ quantity | number:0 }}',
-    },
+    text: '商品：{{ name }}\n数量：{{ quantity | number:0 }}',
     fontSize: 10,
   },
 })

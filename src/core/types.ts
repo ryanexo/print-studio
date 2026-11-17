@@ -291,7 +291,6 @@ export interface InspectorFieldTypeRegistry {
   /** 表格数据预览（只读，按 bindings.rows 解析示例数据） */
   tableDataPreview: true
   textarea: true
-  textContent: true
 }
 
 export type InspectorFieldType = keyof InspectorFieldTypeRegistry

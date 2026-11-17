@@ -51,11 +51,7 @@ function fixture(scope: 'all' | 'remaining' = 'all') {
   layout.page.elements.push(
     createElement('text', {
       props: {
-        content: {
-          format: 'plain',
-          value:
-            '单号 {{ number }} · {{ $document.pageNumber }}/{{ $document.pageCount }}',
-        },
+        text: '单号 {{ number }} · {{ $document.pageNumber }}/{{ $document.pageCount }}',
       },
     }),
     target,
@@ -386,12 +382,9 @@ describe('overflow detail layouts', () => {
     expect(rows(result.document, 0)).toEqual([['以明细为准', '']])
     expect(rows(result.document, 1)).toHaveLength(9)
     expect(rows(result.document, 1)[0][0]).toBe('商品1')
-    expect(
-      (
-        result.document.pages[1].elements[0].props.content as
-          undefined | { value: string }
-      )?.value,
-    ).toBe('单号 INV-1 · 2/2')
+    expect(result.document.pages[1].elements[0].props.text).toBe(
+      '单号 INV-1 · 2/2',
+    )
     const table = result.document.pages[1].elements[1]
     expect([table.x, table.y, table.width]).toEqual([15, 25, 180])
     expect(JSON.stringify(document)).toBe(original)
@@ -455,7 +448,7 @@ describe('overflow detail layouts', () => {
   it('keeps overflow home output on the original page when follow blocks exist', () => {
     const { document, page, table } = fixture()
     const signature = createElement('text', {
-      props: { content: { format: 'plain', value: '签字' } },
+      props: { text: '签字' },
       x: 10,
       y: 120,
     })
@@ -474,9 +467,7 @@ describe('overflow detail layouts', () => {
     expect(result.document.pages).toHaveLength(2)
     expect(
       result.document.pages[0].elements.some(
-        (node) =>
-          (node.props.content as undefined | { value: string })?.value ===
-          '签字',
+        (node) => node.props.text === '签字',
       ),
     ).toBe(true)
     expect(rows(result.document, 1)).toHaveLength(9)
@@ -485,9 +476,7 @@ describe('overflow detail layouts', () => {
     'isolates a %s detail target and preserves the original rows',
     (failure) => {
       const { document, layout, page, target } = fixture()
-      const healthy = createElement('text', {
-        props: { content: { format: 'plain', value: '正常内容' } },
-      })
+      const healthy = createElement('text', { props: { text: '正常内容' } })
       page.elements.push(healthy)
       if (failure === 'missing') {
         layout.page.elements = []
@@ -500,11 +489,8 @@ describe('overflow detail layouts', () => {
       expect(result.warnings.join()).toContain('明细表格')
       expect(rows(result.document, 0)).toHaveLength(9)
       expect(
-        (
-          result.document.pages[0].elements.find(
-            (node) => node.id === healthy.id,
-          )?.props.content as undefined | { value: string }
-        )?.value,
+        result.document.pages[0].elements.find((node) => node.id === healthy.id)
+          ?.props.text,
       ).toBe('正常内容')
       document.templates = []
       const missing = expandDocument(document, input(9))

@@ -1,9 +1,7 @@
-import { jsPDF } from 'jspdf'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createElement, createPage } from '@/core/document-model'
 import { ElementRegistry } from '@/core/element-registry'
-import * as imageLoader from '@/core/render/image'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
 import { rectElement } from '@/elements/definitions/rect-element'
@@ -18,49 +16,6 @@ afterEach(() => {
 })
 
 describe('parser error propagation', () => {
-  it('preserves rotated rich text when an embedded image fails', async () => {
-    let rasterizedHtml = ''
-    const loadImage = vi
-      .spyOn(imageLoader, 'loadImageElement')
-      .mockImplementation(async (src) => {
-        if (src === '/bad.png') {
-          throw new Error('Failed image')
-        }
-        rasterizedHtml = decodeURIComponent(src.slice(src.indexOf(',') + 1))
-        return document.createElement('img')
-      })
-    const addImage = vi
-      .spyOn(
-        jsPDF.API as unknown as Record<string, (...args: unknown[]) => unknown>,
-        'addImage',
-      )
-      .mockReturnThis()
-    const elements = new ElementRegistry()
-    elements.register({
-      ...rectElement,
-      toHtml: () =>
-        '<p>Before<img data-rich-text-image="true" src="/bad.png" alt="Failed photo" style="width:20mm;height:10mm" /><img data-rich-text-image="true" src="/bad.png" alt="Same failed photo" style="width:20mm;height:10mm" />After</p>',
-    })
-    const page = createPage()
-    const node = createElement('rect', {}, elements)
-    node.rotation = 45
-    page.elements.push(node)
-    const warnings: string[] = []
-    const output = await new PdfParser(elements).parse(
-      { name: 'Images', pages: [page], version: '1.0' },
-      { onWarning: (message) => warnings.push(message) },
-    )
-    expect(output).toBeInstanceOf(Blob)
-    expect(warnings).toHaveLength(2)
-    expect(
-      loadImage.mock.calls.filter(([source]) => source === '/bad.png'),
-    ).toHaveLength(1)
-    expect(rasterizedHtml).toContain('Before')
-    expect(rasterizedHtml).toContain('Failed photo')
-    expect(rasterizedHtml).toContain('After')
-    expect(rasterizedHtml).not.toContain('/bad.png')
-    expect(addImage).toHaveBeenCalledOnce()
-  })
   it('isolates rotated output when a canvas context is unavailable', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     const drawElement = vi.fn()

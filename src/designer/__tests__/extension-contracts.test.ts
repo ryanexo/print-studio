@@ -439,9 +439,7 @@ describe('designer extension lifecycle', () => {
     await wrapper.get('textarea').setValue('Custom caption')
     await wrapper.get('textarea').trigger('blur')
     expect(node.props.caption).toBe('Custom caption')
-    expect(
-      (node.props.content as undefined | { value: string })?.value,
-    ).toBeUndefined()
+    expect(node.props.text).toBeUndefined()
     expect(node.height).toBe(23)
     ctx.store().history.undo()
     expect(ctx.store().element.get(node.id)?.height).toBe(originalHeight)

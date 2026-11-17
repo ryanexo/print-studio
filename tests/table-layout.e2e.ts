@@ -32,9 +32,7 @@ test('leaves an oversized cell blank while preserving adjacent values and source
     })
     sheet.elements.push(
       table,
-      createElement('text', {
-        props: { content: { format: 'plain', value: 'other-element' } },
-      }),
+      createElement('text', { props: { text: 'other-element' } }),
     )
     const source = { name: 'Recovery', pages: [sheet], version: '1' }
     const original = JSON.stringify(source)
@@ -319,8 +317,7 @@ test('measures wrapped rows before pagination and preserves every printed row', 
         }
       }),
     }
-    const expansion = expandDocument(template, input)
-    const expanded = expansion.document
+    const expanded = expandDocument(template, input).document
     const runtime = createRenderRuntime({
       config: () =>
         createRuntimeConfig({ rendering: { worker: true } }).rendering,
@@ -687,6 +684,31 @@ test('resets inflated automatic table heights with one undo and preserves fixed 
   expect(result.events).toContain('history:pushed')
 })
 
+test('keeps automatic text height stable across measurement scales', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const heights = await page.evaluate(async () => {
+    const { textElement } =
+      await import('/src/elements/definitions/text-element.ts')
+    const { measureTextHeightMm } =
+      await import('/src/elements/shared/text-style.ts')
+    const props = {
+      ...textElement.createProps(),
+      padding: 2,
+    } as unknown as Parameters<typeof measureTextHeightMm>[1]
+    const text = '需要保持相同行数的文本内容 '.repeat(8)
+    return [1, 2, 4].map((scale) => {
+      return measureTextHeightMm(text, props, 35, (96 / 25.4) * scale)
+    })
+  })
+
+  expect(heights[0]).toBeGreaterThan(10)
+  for (const height of heights) {
+    expect(Math.abs(height - heights[0])).toBeLessThan(0.4)
+  }
+})
+
 test('fits built-in text in design and sample-data views', async ({ page }) => {
   await page.goto('/')
   const issues = await page.evaluate(async () => {
@@ -729,9 +751,7 @@ test('fits built-in text in design and sample-data views', async ({ page }) => {
             width: `${node.width}mm`,
             wordBreak: 'break-word',
           })
-          element.textContent = String(
-            (props.content as { value: string }).value,
-          )
+          element.textContent = String(props.text ?? '')
           if (!expanded.document.pages.includes(container)) {
             element.textContent = stripTemplateExpressions(element.textContent)
           }

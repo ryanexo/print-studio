@@ -44,11 +44,7 @@ export function buildBatchCodes(studio: DesignStudio): void {
     y: 16,
     width: 55,
     height: 8,
-    props: {
-      content: { format: 'plain', value: '{{ name }}' },
-      fontSize: 10,
-      fontWeight: '700',
-    },
+    props: { text: '{{ name }}', fontSize: 10, fontWeight: '700' },
   })
   const barcode = page.elements.add({
     type: 'barcode',

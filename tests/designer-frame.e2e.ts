@@ -557,7 +557,7 @@ test('commits canvas variable text through the shared history and event flow', a
       throw new Error('Missing text element')
     }
     ctx.store().element.updateProps(node.id, {
-      content: { format: 'plain', value: '{{ $document.pageNumber }}' },
+      text: '{{ $document.pageNumber }}',
     })
     ctx.store().history.reset()
     return node.id
@@ -763,15 +763,13 @@ for (const mode of ['body', 'container'] as const) {
       const { createDesigner } = await import('/src/studio.ts')
       const { createElement, createPage } =
         await import('/src/core/document-model.ts')
-      const { registerBuiltinElements } = await import('/src/elements/index.ts')
-      registerBuiltinElements()
       const { getStudioContext } =
         await import('/src/designer/facade/bindings.ts')
+      const { registerBuiltinElements } = await import('/src/elements/index.ts')
+      registerBuiltinElements()
       const printPage = createPage()
       printPage.elements.push(
-        createElement('text', {
-          props: { content: { format: 'plain', value: '{{ customer }}' } },
-        }),
+        createElement('text', { props: { text: '{{ customer }}' } }),
       )
       const studio = createDesigner({
         initialDocument: {
@@ -850,9 +848,7 @@ test('standalone previews keep separate data and are released by studio disposal
     registerBuiltinElements()
     const printPage = createPage()
     printPage.elements.push(
-      createElement('text', {
-        props: { content: { format: 'plain', value: '{{ value }}' } },
-      }),
+      createElement('text', { props: { text: '{{ value }}' } }),
     )
     const studio = createDesigner({
       initialDocument: { name: 'Separate', pages: [printPage], version: '1.0' },
@@ -958,7 +954,7 @@ test('standalone preview also works from the built library entry', async ({
     studio.document.create()
     studio.page.active.elements.clear()
     studio.page.active.elements.add({
-      props: { content: { format: 'plain', value: '{{ value }}' } },
+      props: { text: '{{ value }}' },
       type: 'text',
     })
     try {
@@ -1017,9 +1013,7 @@ for (const entry of ['source', 'lib']) {
       store.element.removeIds(
         store.page.active?.elements.map((element) => element.id) ?? [],
       )
-      store.element.add('text', {
-        props: { content: { format: 'plain', value: '{{ value }}' } },
-      })
+      store.element.add('text', { props: { text: '{{ value }}' } })
       ctx.events.on('*', console.log)
       const printCalls: {
         sameContext: boolean

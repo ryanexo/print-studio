@@ -39,7 +39,7 @@ export function buildWarehouseOrder(studio: DesignStudio): void {
     width: 190,
     height: 10,
     props: {
-      content: { format: 'plain', value: '出 库 单' },
+      text: '出 库 单',
       fontSize: 16,
       fontWeight: '700',
       textAlign: 'center',
@@ -52,11 +52,7 @@ export function buildWarehouseOrder(studio: DesignStudio): void {
     width: 190,
     height: 8,
     props: {
-      content: {
-        format: 'plain',
-        value:
-          '单号：{{ order.number }}    日期：{{ order.date }}    操作员：{{ order.operator }}',
-      },
+      text: '单号：{{ order.number }}    日期：{{ order.date }}    操作员：{{ order.operator }}',
       fontSize: 10,
     },
   })
@@ -121,10 +117,7 @@ export function buildWarehouseOrder(studio: DesignStudio): void {
     width: 190,
     height: 10,
     props: {
-      content: {
-        format: 'plain',
-        value: '主管签字：____________          客户签字：____________',
-      },
+      text: '主管签字：____________          客户签字：____________',
       fontSize: 10,
     },
   })

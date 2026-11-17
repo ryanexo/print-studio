@@ -64,7 +64,7 @@ function createStudio() {
   studio.document.create()
   studio.page.active.elements.clear()
   studio.page.active.elements.add({
-    props: { content: { format: 'plain', value: '{{ customer.name }}' } },
+    props: { text: '{{ customer.name }}' },
     type: 'text',
   })
   return studio

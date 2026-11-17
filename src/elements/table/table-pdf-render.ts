@@ -1,7 +1,6 @@
 import type { PdfElementContext } from '@/core/element-registry'
 import type { Rect } from '@/core/geometry'
 import type { PdfDraw } from '@/core/render/pdf-draw'
-import type { RichTextLayout } from '@/core/render/rich-text-layout'
 
 import { renderUnit } from '@/core/render/render-unit'
 
@@ -10,7 +9,6 @@ import type { TableBorderStyle, TableProps } from './table-style'
 
 import { resolveTableCellStyle } from './table-cell-style'
 import { buildTableLayout } from './table-layout'
-import { layoutTableCellText } from './table-rich-text'
 import {
   isVisibleColor,
   lineDashPatternMm,
@@ -117,7 +115,7 @@ function drawCellEdges(
 export function renderTablePdf(
   ctx: PdfElementContext,
   props: TableProps,
-): Promise<void> | void {
+): void {
   const { draw, node } = ctx
   const layout = buildTableLayout(props, {
     elementHeightMm: node.height,
@@ -133,11 +131,6 @@ export function renderTablePdf(
   const cells = layout.rows.flatMap((row) => row.cells)
   const drawEdge = createEdgeDrawer(draw)
 
-  const richCells: {
-    box: { height: number; width: number; x: number; y: number }
-    cell: TableLayoutCell
-    layout: RichTextLayout
-  }[] = []
   for (const cell of cells) {
     const { background } = resolveTableCellStyle(props, cell)
     if (isVisibleColor(background)) {
@@ -155,25 +148,6 @@ export function renderTablePdf(
     renderUnit(
       () => {
         const style = resolveTableCellStyle(props, cell)
-        if (props.richText) {
-          const rect = cellRect(cell)
-          const layout = layoutTableCellText(props, cell, rect.width)
-          const height = Math.max(0, rect.height - style.paddingMm * 2)
-          let offset = 0
-          if (style.vAlign === 'middle') {
-            offset = Math.max(0, (height - layout.height) / 2)
-          } else if (style.vAlign === 'bottom') {
-            offset = Math.max(0, height - layout.height)
-          }
-          const box = {
-            height: Math.max(0, height - offset),
-            width: layout.width,
-            x: rect.x + style.paddingMm,
-            y: rect.y + style.paddingMm + offset,
-          }
-          richCells.push({ box, cell, layout })
-          return
-        }
         draw.text({
           ...cellRect(cell),
           align: style.align,
@@ -189,34 +163,6 @@ export function renderTablePdf(
           verticalAlign: style.vAlign,
         })
       },
-      (error) => reportTableCellFailure(cell, error, ctx.onWarning),
-      () => undefined,
-    )
-  }
-  if (
-    richCells.some(({ layout }) =>
-      layout.lines.some((line) => line.runs.some((run) => run.image)),
-    )
-  ) {
-    return (async () => {
-      for (const { box, cell, layout } of richCells) {
-        ctx.signal?.throwIfAborted()
-        try {
-          await draw.richText(layout, box, {
-            imageLoadTimeoutMs: ctx.imageLoadTimeoutMs,
-            onWarning: ctx.onWarning,
-            signal: ctx.signal,
-          })
-        } catch (error) {
-          ctx.signal?.throwIfAborted()
-          reportTableCellFailure(cell, error, ctx.onWarning)
-        }
-      }
-    })()
-  }
-  for (const { box, cell, layout } of richCells) {
-    renderUnit(
-      () => draw.richText(layout, box),
       (error) => reportTableCellFailure(cell, error, ctx.onWarning),
       () => undefined,
     )

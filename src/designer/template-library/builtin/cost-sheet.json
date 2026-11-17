@@ -572,13 +572,10 @@
             "letterSpacing": 0,
             "lineHeight": 1.5,
             "padding": 0,
+            "text": "核算单位：{{ company.name }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle",
-            "content": {
-              "format": "plain",
-              "value": "核算单位：{{ company.name }}"
-            }
+            "verticalAlign": "middle"
           },
           "rotation": 0,
           "type": "text",
@@ -604,13 +601,10 @@
             "letterSpacing": 0,
             "lineHeight": 1.5,
             "padding": 0,
+            "text": "核算期间：{{ cost.period }}　　单位：元",
             "textAlign": "right",
             "textDecoration": "none",
-            "verticalAlign": "middle",
-            "content": {
-              "format": "plain",
-              "value": "核算期间：{{ cost.period }}　　单位：元"
-            }
+            "verticalAlign": "middle"
           },
           "rotation": 0,
           "type": "text",
@@ -636,13 +630,10 @@
             "letterSpacing": 0,
             "lineHeight": 1.5,
             "padding": 0,
+            "text": "编制部门：{{ cost.department }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle",
-            "content": {
-              "format": "plain",
-              "value": "编制部门：{{ cost.department }}"
-            }
+            "verticalAlign": "middle"
           },
           "rotation": 0,
           "type": "text",
@@ -668,13 +659,10 @@
             "letterSpacing": 0,
             "lineHeight": 1.2,
             "padding": 0,
+            "text": "单据编号：{{ cost.sheetNo }}　　编制日期：{{ $document.now | date:yyyy年MM月dd日 }}",
             "textAlign": "right",
             "textDecoration": "none",
-            "verticalAlign": "middle",
-            "content": {
-              "format": "plain",
-              "value": "单据编号：{{ cost.sheetNo }}　　编制日期：{{ $document.now | date:yyyy年MM月dd日 }}"
-            }
+            "verticalAlign": "middle"
           },
           "rotation": 0,
           "type": "text",
@@ -1097,13 +1085,10 @@
             "letterSpacing": 0,
             "lineHeight": 1.5,
             "padding": 0,
+            "text": "成本汇总",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle",
-            "content": {
-              "format": "plain",
-              "value": "成本汇总"
-            }
+            "verticalAlign": "middle"
           },
           "rotation": 0,
           "type": "text",
@@ -1249,13 +1234,10 @@
             "letterSpacing": 0,
             "lineHeight": 1.7,
             "padding": 0,
+            "text": "说明：{{ cost.notes }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "top",
-            "content": {
-              "format": "plain",
-              "value": "说明：{{ cost.notes }}"
-            }
+            "verticalAlign": "top"
           },
           "rotation": 0,
           "type": "text",
@@ -1281,13 +1263,10 @@
             "letterSpacing": 0,
             "lineHeight": 1.5,
             "padding": 0,
+            "text": "制表人：{{ cost.preparer }}　　审核人：{{ cost.reviewer }}　　审批人：{{ cost.approver }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle",
-            "content": {
-              "format": "plain",
-              "value": "制表人：{{ cost.preparer }}　　审核人：{{ cost.reviewer }}　　审批人：{{ cost.approver }}"
-            }
+            "verticalAlign": "middle"
           },
           "rotation": 0,
           "type": "text",
@@ -1357,13 +1336,10 @@
               "letterSpacing": 0,
               "lineHeight": 1.3,
               "padding": 0,
+              "text": "成本核算单",
               "textAlign": "left",
               "textDecoration": "none",
-              "verticalAlign": "middle",
-              "content": {
-                "format": "plain",
-                "value": "成本核算单"
-              }
+              "verticalAlign": "middle"
             },
             "rotation": 0,
             "type": "text",
@@ -1411,13 +1387,10 @@
               "letterSpacing": 0,
               "lineHeight": 1.5,
               "padding": 0,
+              "text": "打印时间：{{ $document.now | date:yyyy-MM-dd HH:mm }}",
               "textAlign": "left",
               "textDecoration": "none",
-              "verticalAlign": "middle",
-              "content": {
-                "format": "plain",
-                "value": "打印时间：{{ $document.now | date:yyyy-MM-dd HH:mm }}"
-              }
+              "verticalAlign": "middle"
             },
             "rotation": 0,
             "type": "text",
@@ -1443,13 +1416,10 @@
               "letterSpacing": 0,
               "lineHeight": 1.2,
               "padding": 0,
+              "text": "第 {{ $document.pageNumber }} 页 / 共 {{ $document.pageCount }} 页",
               "textAlign": "right",
               "textDecoration": "none",
-              "verticalAlign": "middle",
-              "content": {
-                "format": "plain",
-                "value": "第 {{ $document.pageNumber }} 页 / 共 {{ $document.pageCount }} 页"
-              }
+              "verticalAlign": "middle"
             },
             "rotation": 0,
             "type": "text",

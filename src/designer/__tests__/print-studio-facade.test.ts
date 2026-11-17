@@ -174,9 +174,7 @@ describe('design studio facade', () => {
     const off = ps.events.on('*', listener)
     const page = ps.page.create({ id: 'output' })
     const element = page.elements.add({ type: 'text' })
-    page.elements.updateProps(element, {
-      content: { format: 'plain', value: 'Facade output' },
-    })
+    page.elements.updateProps(element, { text: 'Facade output' })
     await nextTick()
     expect(listener.mock.calls.some(([name]) => name === 'element:added')).toBe(
       true,

@@ -49,9 +49,7 @@ function mountCanvas(text: string) {
   if (!node) {
     throw new Error('Missing text element')
   }
-  store.element.updateProps(node.id, {
-    content: { format: 'plain', value: text },
-  })
+  store.element.updateProps(node.id, { text })
   const wrapper = mount(PageView, {
     attachTo: document.body,
     global: {
@@ -85,7 +83,7 @@ describe('canvas variable text', () => {
     try {
       delete definition.inlineEditable
       ctx.store().element.updateProps(node.id, {
-        content: { format: 'plain', value: '{{ $document.pageCount }}' },
+        text: '{{ $document.pageCount }}',
       })
       await nextTick()
       expect(wrapper.get('.variable-text__chip').text()).toBe('总页数')
@@ -105,9 +103,7 @@ describe('canvas variable text', () => {
         new WarningCollector(),
         new Set(definition.previewExpressionKeys),
       )
-      expect(
-        (resolved.props.content as undefined | { value: string })?.value,
-      ).toBe('{{ $document.pageCount }}')
+      expect(resolved.props.text).toBe('{{ $document.pageCount }}')
       expect(resolved.props.metadata).toBe(3)
     } finally {
       definition.inlineEditable = capability
@@ -143,9 +139,7 @@ describe('canvas variable text', () => {
       ctrlKey: true,
       key: 'Enter',
     })
-    expect((node.props.content as undefined | { value: string })?.value).toBe(
-      source,
-    )
+    expect(node.props.text).toBe(source)
     expect(
       element.findAll('.variable-text__chip').map((chip) => chip.text()),
     ).toEqual(labels)
@@ -170,12 +164,31 @@ describe('canvas variable text', () => {
     const element = wrapper.get(`[data-element-id="${node.id}"]`)
     expect(element.find('.variable-text-preview').exists()).toBe(false)
     expect(element.text()).toBe('{{ literal }} / 1')
-    expect((node.props.content as undefined | { value: string })?.value).toBe(
-      source,
-    )
+    expect(node.props.text).toBe(source)
 
     ctx.store().view.updateSettings({ previewWithData: false })
     await nextTick()
     expect(element.findAll('.variable-text__chip')).toHaveLength(2)
   })
+
+  it.each([0, 42, false, true])(
+    'shows the resolved scalar %s in data preview without changing the template',
+    async (value) => {
+      const source = '{{ data.orderNo }}'
+      const { node, wrapper } = mountCanvas(source)
+      ctx.store().dataSource.upsert({
+        key: 'data',
+        label: '订单',
+        sampleData: { orderNo: value },
+        schema: [],
+      })
+      ctx.store().view.updateSettings({ previewWithData: true })
+      await nextTick()
+
+      expect(wrapper.get(`[data-element-id="${node.id}"]`).text()).toBe(
+        String(value),
+      )
+      expect(node.props.text).toBe(source)
+    },
+  )
 })

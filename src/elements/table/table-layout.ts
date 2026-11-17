@@ -21,7 +21,6 @@ import type {
 import { resolveTableCellStyle } from './table-cell-style'
 import { renderTableLayoutHtml } from './table-html'
 import { resolveTableMerges, sliceTableMerges } from './table-merges'
-import { layoutTableCellText } from './table-rich-text'
 import {
   resolveHeaderHeightMm,
   resolveRowHeightMm,
@@ -562,12 +561,6 @@ function measureCellHeight(
   cell: TableLayoutCell,
 ): number {
   const style = resolveTableCellStyle(props, cell)
-  if (props.richText && cell.text) {
-    const width = layout.colWidthsMm
-      .slice(cell.col, cell.col + cell.colSpan)
-      .reduce((sum, value) => sum + value, 0)
-    return layoutTableCellText(props, cell, width).height + style.paddingMm * 2
-  }
   if (typeof document === 'undefined' || !document.body) {
     return ptToMm(style.fontSizePt) * 1.25 + style.paddingMm * 2
   }
@@ -599,33 +592,6 @@ function measureTableLayout(
   options: TableLayoutOptions,
   layout: TableLayout,
 ): void {
-  if (props.richText && props.heightMode === 'auto') {
-    for (const row of layout.rows) {
-      for (const cell of row.cells) {
-        if (!cell.blank && cell.text) {
-          const required = renderUnit(
-            () => measureCellHeight(props, options, layout, cell),
-            (error) => reportTableCellFailure(cell, error, options.onWarning),
-            () => {
-              cell.blank = true
-              cell.text = ''
-              return 0.5
-            },
-          )
-          const rows = layout.rows.slice(cell.row, cell.row + cell.rowSpan)
-          const current = rows.reduce((sum, item) => sum + item.heightMm, 0)
-          if (required > current) {
-            rows[rows.length - 1].heightMm += required - current
-          }
-        }
-      }
-    }
-    layout.heightMm = round(
-      layout.rows.reduce((sum, row) => sum + row.heightMm, 0) +
-        resolveTableBorderHeightMm(props),
-      3,
-    )
-  }
   if (typeof document === 'undefined' || !document.body) {
     return
   }

@@ -105,7 +105,7 @@ describe('render execution routing', () => {
     const document = documentWith('text', 'rect')
     document.pages[0].elements[0].props = {
       autoHeight: false,
-      content: { format: 'plain', value: '{{ message }}' },
+      text: '{{ message }}',
     }
     Reflect.deleteProperty(document.pages[0].elements[1], 'props')
     const original = structuredClone(document)
@@ -146,10 +146,7 @@ describe('render execution routing', () => {
     const { factory, runtime, workers } = setup()
     const document = documentWith('text', 'rect', 'table')
     document.pages[0].elements[2].props.heightMode = 'fixed'
-    document.pages[0].elements[0].props.content = {
-      format: 'plain',
-      value: '{{ amount }}',
-    }
+    document.pages[0].elements[0].props.text = '{{ amount }}'
     const expected = await renderPrintTemplate(document, { amount: 17 })
     const result = await runtime.html(document, { amount: 17 })
     expect(result.html).toBe(expected.html)
@@ -158,21 +155,13 @@ describe('render execution routing', () => {
     await runtime.html(document, { amount: 18 })
     expect(factory).toHaveBeenCalledOnce()
     expect(workers[0].requests).toHaveLength(2)
-    expect(
-      (
-        document.pages[0].elements[0].props.content as
-          undefined | { value: string }
-      )?.value,
-    ).toBe('{{ amount }}')
+    expect(document.pages[0].elements[0].props.text).toBe('{{ amount }}')
   })
 
   it('supports raw HTML without expanding business bindings', async () => {
     const { runtime } = setup()
     const document = documentWith('text')
-    document.pages[0].elements[0].props.content = {
-      format: 'plain',
-      value: '{{ amount }}',
-    }
+    document.pages[0].elements[0].props.text = '{{ amount }}'
     const result = await runtime.html(document)
     expect(result.html).toContain('{{ amount }}')
     expect(result.execution.backend).toBe('worker')
@@ -185,14 +174,6 @@ describe('render execution routing', () => {
       expand: false,
       html: false,
     })
-    expect(getWorkerCapabilities(document, false).html).toBe(true)
-  })
-
-  it('keeps browser-measured text fragments on the main thread', () => {
-    const document = documentWith('text')
-    document.pages[0].elements[0].props.fragment = { end: 2, start: 1 }
-    expect(getWorkerCapabilities(document, false).html).toBe(false)
-    delete document.pages[0].elements[0].props.fragment
     expect(getWorkerCapabilities(document, false).html).toBe(true)
   })
 
@@ -253,10 +234,7 @@ describe('render execution routing', () => {
     )
     const { factory, runtime } = setup()
     const document = documentWith('text')
-    document.pages[0].elements[0].props.content = {
-      format: 'plain',
-      value: '{{ $document.business }}',
-    }
+    document.pages[0].elements[0].props.text = '{{ $document.business }}'
     const result = await runtime.html(document, {})
     expect(result.html).toContain('Custom value')
     expect(factory).not.toHaveBeenCalled()

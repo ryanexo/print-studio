@@ -56,9 +56,9 @@ function addText(
       ...options,
       props: {
         autoHeight: false,
-        content: { format: 'plain', value: text },
         fontSize: 10,
         padding: 1,
+        text,
         ...options.props,
       },
       width,

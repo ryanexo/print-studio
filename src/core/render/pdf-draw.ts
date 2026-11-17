@@ -14,15 +14,8 @@
 
 import type { GState, jsPDF } from 'jspdf'
 
-import { trans } from '@/locales/runtime'
-
-import type { RichTextDecorationStyle } from './rich-text'
-import type { RichTextImageRenderOptions } from './rich-text-image'
-import type { RichTextLayout } from './rich-text-layout'
-
 import { ptToMm, ptToPx, PX_PER_MM } from '../units'
 import { isNoColor, parseCssColor } from './color'
-import { fitRichTextImage, prepareRichTextImages } from './rich-text-image'
 import {
   buildFontCss,
   ellipsizeTextLine,
@@ -191,24 +184,6 @@ export class PdfDraw {
     this.pdf.setGState(new this.gStateCtor({ opacity: 1 }))
   }
 
-  /** 按共享行布局绘制富文本，保留所有标记；裁剪严格限定在内容盒内。 */
-  richText(
-    layout: RichTextLayout,
-    box: { height: number; width: number; x: number; y: number },
-    options: RichTextImageRenderOptions = {},
-  ): Promise<void> | void {
-    if (box.width <= 0 || box.height <= 0 || layout.lines.length === 0) {
-      return
-    }
-    if (layout.lines.some((line) => line.runs.some((run) => run.image))) {
-      return prepareRichTextImages(layout, options).then((images) => {
-        options.signal?.throwIfAborted()
-        this.drawRichText(layout, box, images, options.onWarning)
-      })
-    }
-    this.drawRichText(layout, box)
-  }
-
   setDash(patternMm: number[]): void {
     if (patternMm.length === 0) {
       this.pdf.setLineDashPattern([], 0)
@@ -330,138 +305,6 @@ export class PdfDraw {
         : (lineTopMm + lineBottomMm) / 2
     this.pdf.setLineWidth(ptToMm(Math.max(0.5, fontSizePt / 14)))
     this.pdf.line(startX, y, startX + widthMm, y)
-  }
-
-  private drawRichText(
-    layout: RichTextLayout,
-    box: { height: number; width: number; x: number; y: number },
-    images = new Map<string, HTMLImageElement | null>(),
-    onWarning?: (message: string) => void,
-  ): void {
-    if (box.width <= 0 || box.height <= 0 || layout.lines.length === 0) {
-      return
-    }
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.ceil(box.width * RASTER_PX_PER_MM))
-    canvas.height = Math.max(1, Math.ceil(box.height * RASTER_PX_PER_MM))
-    const context = canvas.getContext('2d')
-    if (!context) {
-      throw new Error('Canvas 2D rendering is unavailable')
-    }
-    context.scale(RASTER_PX_PER_MM, RASTER_PX_PER_MM)
-    context.textBaseline = 'alphabetic'
-    const links: {
-      height: number
-      href: string
-      width: number
-      x: number
-      y: number
-    }[] = []
-    for (const line of layout.lines) {
-      if (line.y >= box.height) {
-        break
-      }
-      for (const run of line.runs) {
-        if (run.image) {
-          const imageBox = {
-            height: run.height ?? line.height,
-            width: run.width,
-          }
-          const image = images.get(run.image.src)
-          context.save()
-          context.beginPath()
-          context.rect(run.x, run.y, imageBox.width, imageBox.height)
-          context.clip()
-          let rendered = false
-          if (image) {
-            try {
-              const fitted = fitRichTextImage(run.image, imageBox, {
-                height: image.naturalHeight,
-                width: image.naturalWidth,
-              })
-              context.drawImage(
-                image,
-                run.x + fitted.x,
-                run.y + fitted.y,
-                fitted.width,
-                fitted.height,
-              )
-              rendered = true
-            } catch {
-              // 单张图片的 Canvas/CORS 异常不应丢失同一文本块中的其他内容。
-              onWarning?.(
-                trans('core.image.loadFailed', { imageUrl: run.image.src }),
-              )
-            }
-          }
-          if (!rendered) {
-            context.fillStyle = '#f3f3f3'
-            context.fillRect(run.x, run.y, imageBox.width, imageBox.height)
-            context.fillStyle = '#666666'
-            context.font = buildFontCss(run.style, ptToMm(run.style.fontSize))
-            context.fillText(
-              run.image.alt || trans('core.image.loadFailedHint'),
-              run.x,
-              run.y + ptToMm(run.style.fontSize),
-            )
-          }
-          context.restore()
-          if (run.href && /^https?:\/\//iu.test(run.href)) {
-            const width = Math.min(run.width, box.width - run.x)
-            const height = Math.min(imageBox.height, box.height - run.y)
-            if (width > 0 && height > 0) {
-              links.push({ height, href: run.href, width, x: run.x, y: run.y })
-            }
-          }
-          continue
-        }
-        const size = ptToMm(run.style.fontSize)
-        if (!isNoColor(run.style.background)) {
-          context.fillStyle = run.style.background
-          context.fillRect(run.x, run.y, run.width, size)
-        }
-        context.font = buildFontCss(run.style, size)
-        context.fillStyle = run.style.color
-        context.fillText(run.text, run.x, run.y + size * 0.8)
-        const thickness = Math.max(0.05, size / 16)
-        if (run.style.textDecorationColor) {
-          context.fillStyle = run.style.textDecorationColor
-        }
-        if (run.style.underline) {
-          drawRichTextDecoration(
-            context,
-            run.x,
-            run.y + size * 0.92,
-            run.width,
-            thickness,
-            run.style.textDecorationStyle,
-          )
-        }
-        if (run.style.strike) {
-          drawRichTextDecoration(
-            context,
-            run.x,
-            run.y + size * 0.5,
-            run.width,
-            thickness,
-            run.style.textDecorationStyle,
-          )
-        }
-        if (run.href && /^https?:\/\//i.test(run.href)) {
-          const width = Math.min(run.width, box.width - run.x)
-          const height = Math.min(size, box.height - run.y)
-          if (width > 0 && height > 0) {
-            links.push({ height, href: run.href, width, x: run.x, y: run.y })
-          }
-        }
-      }
-    }
-    this.image(canvas, 'PNG', box.x, box.y, box.width, box.height)
-    for (const link of links) {
-      this.pdf.link(box.x + link.x, box.y + link.y, link.width, link.height, {
-        url: link.href,
-      })
-    }
   }
 
   private drawTextNative(
@@ -640,48 +483,6 @@ export class PdfDraw {
       return 'italic'
     }
     return 'normal'
-  }
-}
-
-function drawRichTextDecoration(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  thickness: number,
-  style: RichTextDecorationStyle = 'solid',
-): void {
-  if (style === 'double') {
-    context.fillRect(x, y - thickness, width, thickness)
-    context.fillRect(x, y + thickness, width, thickness)
-  } else if (style === 'dotted' || style === 'dashed') {
-    const segment = thickness * (style === 'dotted' ? 1 : 3)
-    const period = segment + thickness * 2
-    const phase = ((x % period) + period) % period
-    for (let offset = -phase; offset < width; offset += period) {
-      const start = Math.max(0, offset)
-      const end = Math.min(width, offset + segment)
-      if (end > start) {
-        context.fillRect(x + start, y, end - start, thickness)
-      }
-    }
-  } else if (style === 'wavy') {
-    const step = thickness / 2
-    const period = thickness * 6
-    context.beginPath()
-    context.strokeStyle = context.fillStyle
-    context.lineWidth = thickness
-    context.moveTo(x, y + Math.sin((x / period) * Math.PI * 2) * thickness)
-    for (let offset = step; offset < width + step; offset += step) {
-      const end = Math.min(width, offset)
-      context.lineTo(
-        x + end,
-        y + Math.sin(((x + end) / period) * Math.PI * 2) * thickness,
-      )
-    }
-    context.stroke()
-  } else {
-    context.fillRect(x, y, width, thickness)
   }
 }
 

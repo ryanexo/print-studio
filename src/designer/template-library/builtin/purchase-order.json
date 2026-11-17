@@ -582,13 +582,10 @@
             "letterSpacing": 0,
             "lineHeight": 1.8,
             "padding": 0,
+            "text": "供 应 商：{{ supplier.name }}\n联 系 人：{{ supplier.contact }}\n联系电话：{{ supplier.phone }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle",
-            "content": {
-              "format": "plain",
-              "value": "供 应 商：{{ supplier.name }}\n联 系 人：{{ supplier.contact }}\n联系电话：{{ supplier.phone }}"
-            }
+            "verticalAlign": "middle"
           },
           "rotation": 0,
           "type": "text",
@@ -614,13 +611,10 @@
             "letterSpacing": 0,
             "lineHeight": 1.8,
             "padding": 0,
+            "text": "订单编号：{{ order.orderNo }}\n签订日期：{{ order.orderDate | date:yyyy年MM月dd日 }}\n交货地点：{{ order.deliveryPlace }}",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle",
-            "content": {
-              "format": "plain",
-              "value": "订单编号：{{ order.orderNo }}\n签订日期：{{ order.orderDate | date:yyyy年MM月dd日 }}\n交货地点：{{ order.deliveryPlace }}"
-            }
+            "verticalAlign": "middle"
           },
           "rotation": 0,
           "type": "text",
@@ -1257,13 +1251,10 @@
             "letterSpacing": 0,
             "lineHeight": 1.5,
             "padding": 0,
+            "text": "分批交货计划",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle",
-            "content": {
-              "format": "plain",
-              "value": "分批交货计划"
-            }
+            "verticalAlign": "middle"
           },
           "rotation": 0,
           "type": "text",
@@ -1333,13 +1324,10 @@
             "letterSpacing": 0,
             "lineHeight": 1.4,
             "padding": 0,
+            "text": "批次：{{ batchNo }}　交货日期：{{ deliveryDate | date:yyyy-MM-dd }}　数量：{{ quantity }} 件",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle",
-            "content": {
-              "format": "plain",
-              "value": "批次：{{ batchNo }}　交货日期：{{ deliveryDate | date:yyyy-MM-dd }}　数量：{{ quantity }} 件"
-            }
+            "verticalAlign": "middle"
           },
           "rotation": 0,
           "type": "text",
@@ -1365,13 +1353,10 @@
             "letterSpacing": 0,
             "lineHeight": 1.4,
             "padding": 0,
+            "text": "{{ content }}（{{ transport }}）",
             "textAlign": "left",
             "textDecoration": "none",
-            "verticalAlign": "middle",
-            "content": {
-              "format": "plain",
-              "value": "{{ content }}（{{ transport }}）"
-            }
+            "verticalAlign": "middle"
           },
           "rotation": 0,
           "type": "text",
@@ -1436,13 +1421,10 @@
               "letterSpacing": 0,
               "lineHeight": 1.3,
               "padding": 0,
+              "text": "采购订单",
               "textAlign": "center",
               "textDecoration": "none",
-              "verticalAlign": "middle",
-              "content": {
-                "format": "plain",
-                "value": "采购订单"
-              }
+              "verticalAlign": "middle"
             },
             "rotation": 0,
             "type": "text",
@@ -1496,13 +1478,10 @@
               "letterSpacing": 0,
               "lineHeight": 1.5,
               "padding": 0,
+              "text": "打印时间：{{ $document.now | date:yyyy-MM-dd HH:mm }}",
               "textAlign": "left",
               "textDecoration": "none",
-              "verticalAlign": "middle",
-              "content": {
-                "format": "plain",
-                "value": "打印时间：{{ $document.now | date:yyyy-MM-dd HH:mm }}"
-              }
+              "verticalAlign": "middle"
             },
             "rotation": 0,
             "type": "text",
@@ -1528,13 +1507,10 @@
               "letterSpacing": 0,
               "lineHeight": 1.2,
               "padding": 0,
+              "text": "第 {{ $document.pageNumber }} 页 / 共 {{ $document.pageCount }} 页",
               "textAlign": "right",
               "textDecoration": "none",
-              "verticalAlign": "middle",
-              "content": {
-                "format": "plain",
-                "value": "第 {{ $document.pageNumber }} 页 / 共 {{ $document.pageCount }} 页"
-              }
+              "verticalAlign": "middle"
             },
             "rotation": 0,
             "type": "text",

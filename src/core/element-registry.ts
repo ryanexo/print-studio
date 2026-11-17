@@ -212,8 +212,6 @@ export interface ElementDefinition {
   /** 画布内的设计时预览组件 */
   previewComponent?: unknown
   previewExpressionKeys?: readonly string[]
-  /** 使用与 HTML 相同的内容光栅化为 PDF；适用于浏览器盒模型排版。 */
-  rasterizePdf?: (node: ElementNode) => boolean
   /** 分页失败后尝试一次专属恢复；未声明或恢复失败时跳过元素。 */
   recoverPagination?: (
     ctx: ElementPaginateContext,
@@ -246,7 +244,7 @@ export interface ElementDefinition {
   type: string
   worker?: {
     canExpand: (node: ElementNode) => boolean
-    html: ((node: ElementNode) => boolean) | boolean
+    html: boolean
   }
 }
 

@@ -32,7 +32,7 @@ try {
     y: 30,
     width: 170,
     height: 20,
-    props: { content: { format: 'plain', value: '你好，Print Studio！' }, fontSize: 22, fontWeight: '700' },
+    props: { text: '你好，Print Studio！', fontSize: 22, fontWeight: '700' },
   })
   page.elements.add({
     type: 'text',
@@ -41,7 +41,7 @@ try {
     width: 170,
     height: 12,
     props: {
-      content: { format: 'plain', value: '这份模板完全由代码创建，不依赖可视化设计器界面。' },
+      text: '这份模板完全由代码创建，不依赖可视化设计器界面。',
       fontSize: 11,
       color: '#555555',
     },
@@ -132,7 +132,7 @@ try {
     width: 190,
     height: 14,
     props: {
-      content: { format: 'plain', value: '客户：{{ order.customer }}\\n金额：{{ order.amount | currency:¥:2 }}' },
+      text: '客户：{{ order.customer }}\\n金额：{{ order.amount | currency:¥:2 }}',
       fontSize: 12,
       autoHeight: true,
     },
@@ -284,10 +284,11 @@ try {
     width: 180,
     height: 70,
     props: {
-      content: { format: 'plain', value: '尊敬的 {{ customer.name }}：\\n\\n' +
+      text:
+        '尊敬的 {{ customer.name }}：\\n\\n' +
         '您的账户已开通，联系电话 {{ customer.phone }}。\\n' +
         '订单金额：{{ order.amount | currency:¥:2 }}\\n\\n' +
-        '—— Print Studio 团队' },
+        '—— Print Studio 团队',
       fontSize: 12,
       lineHeight: 1.6,
       autoHeight: true,
@@ -334,7 +335,7 @@ try {
     y: 14,
     width: 54,
     height: 12,
-    props: { content: { format: 'plain', value: '{{ name }}' }, fontSize: 10, fontWeight: '600' },
+    props: { text: '{{ name }}', fontSize: 10, fontWeight: '600' },
   })
   const code = page.elements.add({
     type: 'barcode',
@@ -396,7 +397,7 @@ try {
     y: 22,
     width: 190,
     height: 10,
-    props: { content: { format: 'plain', value: '出库单' }, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+    props: { text: '出库单', fontSize: 16, fontWeight: '700', textAlign: 'center' },
   })
   page.elements.add({
     type: 'text',
@@ -404,7 +405,7 @@ try {
     y: 36,
     width: 190,
     height: 8,
-    props: { content: { format: 'plain', value: '单号：CK-2026-0118    日期：2026-01-18' } },
+    props: { text: '单号：CK-2026-0118    日期：2026-01-18' },
   })
 
   // fillEmptyRows: true → 不足 rowsPerPage 时自动补空白行，保持单据版式稳定
@@ -520,7 +521,7 @@ try {
     y: 8,
     width: 190,
     height: 10,
-    props: { content: { format: 'plain', value: '示例公司 · {{ $document.documentName }}' }, fontSize: 16 },
+    props: { text: '示例公司 · {{ $document.documentName }}', fontSize: 16 },
   })
   stationery.page.elements.add({
     type: 'text',
@@ -529,7 +530,7 @@ try {
     width: 190,
     height: 8,
     props: {
-      content: { format: 'plain', value: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页' },
+      text: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
       textAlign: 'center',
       fontSize: 9,
     },
@@ -543,7 +544,7 @@ try {
     y: 27,
     width: 190,
     height: 10,
-    props: { content: { format: 'plain', value: '订单：{{ order.number }}    客户：{{ order.customer }}' } },
+    props: { text: '订单：{{ order.number }}    客户：{{ order.customer }}' },
   })
   const table = page.elements.add({
     type: 'table',
@@ -586,7 +587,7 @@ try {
     y: 70,
     width: 120,
     height: 12,
-    props: { content: { format: 'plain', value: '收货人签字：____________' } },
+    props: { text: '收货人签字：____________' },
   })
   studio.followBlock.create({
     pageId: page.id,
@@ -611,7 +612,7 @@ try {
     width: 55,
     height: 20,
     props: {
-      content: { format: 'plain', value: '商品：{{ name }}\\n数量：{{ quantity | number:0 }}' },
+      text: '商品：{{ name }}\\n数量：{{ quantity | number:0 }}',
       fontSize: 10,
     },
   })
@@ -659,7 +660,7 @@ try {
     y: 30,
     width: 170,
     height: 14,
-    props: { content: { format: 'plain', value: '试试在下方设计器里直接编辑' }, fontSize: 14 },
+    props: { text: '试试在下方设计器里直接编辑', fontSize: 14 },
   })
 
   // 挂载到预览区容器；resolve 即界面与插件就绪
@@ -705,7 +706,7 @@ const templateSource = {
           width: 84,
           height: 12,
           props: {
-            content: { format: 'plain', value: '{{ zone }} 区 · 货架 {{ shelf }}' },
+            text: '{{ zone }} 区 · 货架 {{ shelf }}',
             fontSize: 13,
             fontWeight: '700',
           },
@@ -786,7 +787,7 @@ try {
     y: 10,
     width: 84,
     height: 12,
-    props: { content: { format: 'plain', value: '收件人：{{ customer.name }}' }, fontSize: 12, fontWeight: '700' },
+    props: { text: '收件人：{{ customer.name }}', fontSize: 12, fontWeight: '700' },
   })
   page.elements.add({
     type: 'text',
@@ -794,7 +795,7 @@ try {
     y: 26,
     width: 84,
     height: 24,
-    props: { content: { format: 'plain', value: '地址：{{ customer.address }}' }, fontSize: 9, autoHeight: true },
+    props: { text: '地址：{{ customer.address }}', fontSize: 9, autoHeight: true },
   })
   page.elements.add({
     type: 'qrcode',
@@ -810,7 +811,7 @@ try {
     y: 88,
     width: 84,
     height: 8,
-    props: { content: { format: 'plain', value: '运单号：{{ customer.trackingNo }}' }, fontSize: 9 },
+    props: { text: '运单号：{{ customer.trackingNo }}', fontSize: 9 },
   })
 
   const customers = [
@@ -885,7 +886,7 @@ page.elements.add({
   width: 180,
   height: 40,
   props: {
-    content: { format: 'plain', value: '收款收据\\n客户：{{ customer.name }}\\n金额：{{ customer.amount | currency:¥:2 }}' },
+    text: '收款收据\\n客户：{{ customer.name }}\\n金额：{{ customer.amount | currency:¥:2 }}',
     fontSize: 14,
     lineHeight: 1.8,
     autoHeight: true,
@@ -954,7 +955,7 @@ page.elements.add({
   y: 10,
   width: 84,
   height: 12,
-  props: { content: { format: 'plain', value: '客户：{{ customer.name }}' }, fontSize: 12, fontWeight: '700' },
+  props: { text: '客户：{{ customer.name }}', fontSize: 12, fontWeight: '700' },
 })
 page.elements.add({
   type: 'text',
@@ -962,7 +963,7 @@ page.elements.add({
   y: 26,
   width: 84,
   height: 8,
-  props: { content: { format: 'plain', value: '运单号：{{ customer.trackingNo }}' }, fontSize: 9 },
+  props: { text: '运单号：{{ customer.trackingNo }}', fontSize: 9 },
 })
 
 const input = { customer: { name: '张女士', trackingNo: 'SF102600118' } }
@@ -1012,7 +1013,7 @@ try {
     y: 30,
     width: 170,
     height: 20,
-    props: { content: { format: 'plain', value: '尊敬的 {{ customer.name }}，您的订单已发货。' }, fontSize: 14 },
+    props: { text: '尊敬的 {{ customer.name }}，您的订单已发货。', fontSize: 14 },
   })
 
   const result = await studio.toHTML({ customer: { name: '张女士' } })
@@ -1049,10 +1050,10 @@ try {
     y: 5,
     width: 70,
     height: 10,
-    props: { content: { format: 'plain', value: '配送单' }, fontSize: 16, textAlign: 'center' },
+    props: { text: '配送单', fontSize: 16, textAlign: 'center' },
   })
   title.update({ x: 8, width: 64 }) // 实体句柄直接 update
-  page.elements.updateProps(title, { content: { format: 'plain', value: '配送单（客户联）' } })
+  page.elements.updateProps(title, { text: '配送单（客户联）' })
   page.elements.rename(title, '标题')
   const duplicate = pages.page.duplicate(page)
   if (duplicate) {
@@ -1159,8 +1160,9 @@ try {
     width: 180,
     height: 30,
     props: {
-      content: { format: 'plain', value: '订单：{{ order.number }}\\n客户：{{ order.customer.name }}\\n' +
-        '金额：{{ order.amount | currency:¥:2 }}' },
+      text:
+        '订单：{{ order.number }}\\n客户：{{ order.customer.name }}\\n' +
+        '金额：{{ order.amount | currency:¥:2 }}',
       autoHeight: true,
     },
   })
@@ -1189,7 +1191,7 @@ try {
   )
 
   // 解绑对比：同一元素也可以退回固定内容 + 静态行
-  page.elements.updateProps(text, { content: { format: 'plain', value: '固定说明，不使用业务绑定' } })
+  page.elements.updateProps(text, { text: '固定说明，不使用业务绑定' })
   page.elements.update(table, { bindings: {} })
   page.elements.updateProps(table, { rows: [['纸张'], ['墨盒']] })
 
@@ -1221,7 +1223,7 @@ try {
     y: 282,
     width: 190,
     height: 8,
-    props: { content: { format: 'plain', value: '{{ $document.pageNumber }} / {{ $document.pageCount }}' } },
+    props: { text: '{{ $document.pageNumber }} / {{ $document.pageCount }}' },
   })
   // 模板继承：双面报告基于页脚模板，奇偶页边距镜像
   const report = booklet.template.create({ name: '双面报告' })
@@ -1240,7 +1242,7 @@ try {
     x: 20,
     y: 10,
     width: 170,
-    props: { content: { format: 'plain', value: '报告 · 奇数页' } },
+    props: { text: '报告 · 奇数页' },
   })
   const evenPage = report.evenPage
   if (evenPage) {
@@ -1250,7 +1252,7 @@ try {
       x: 15,
       y: 10,
       width: 170,
-      props: { content: { format: 'plain', value: '报告 · 偶数页' }, textAlign: 'right' },
+      props: { text: '报告 · 偶数页', textAlign: 'right' },
     })
   }
   const secondPage = booklet.page.create({ name: '第二页' })
@@ -1278,7 +1280,7 @@ try {
     y: 20,
     width: 55,
     height: 18,
-    props: { content: { format: 'plain', value: '{{ name }}\\n{{ price | currency:¥:2 }}' } },
+    props: { text: '{{ name }}\\n{{ price | currency:¥:2 }}' },
   })
   const code = page.elements.add({
     type: 'qrcode',
@@ -1309,7 +1311,7 @@ try {
     x: 10,
     y: 80,
     width: 150,
-    props: { content: { format: 'plain', value: '本批次：{{ batch.number }}' } },
+    props: { text: '本批次：{{ batch.number }}' },
   })
   const summary = studio.followBlock.create({
     pageId: page.id,
@@ -1326,7 +1328,7 @@ try {
     x: 10,
     y: 100,
     width: 150,
-    props: { content: { format: 'plain', value: '经办人：____________' } },
+    props: { text: '经办人：____________' },
   })
   const finalBlock = studio.followBlock.create({
     pageId: page.id,
@@ -1428,7 +1430,7 @@ try {
     y: 8,
     width: 190,
     height: 10,
-    props: { content: { format: 'plain', value: '示例公司 · {{ $document.documentName }}' }, fontSize: 16 },
+    props: { text: '示例公司 · {{ $document.documentName }}', fontSize: 16 },
   })
   stationery.page.elements.add({
     type: 'text',
@@ -1437,7 +1439,7 @@ try {
     width: 190,
     height: 8,
     props: {
-      content: { format: 'plain', value: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页' },
+      text: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
       textAlign: 'center',
       fontSize: 9,
     },
@@ -1451,7 +1453,7 @@ try {
     y: 27,
     width: 190,
     height: 10,
-    props: { content: { format: 'plain', value: '订单：{{ order.number }}    客户：{{ order.customer }}' } },
+    props: { text: '订单：{{ order.number }}    客户：{{ order.customer }}' },
   })
   const table = page.elements.add({
     type: 'table',
@@ -1494,7 +1496,7 @@ try {
     y: 70,
     width: 120,
     height: 12,
-    props: { content: { format: 'plain', value: '收货人签字：____________' } },
+    props: { text: '收货人签字：____________' },
   })
   studio.followBlock.create({
     pageId: page.id,
@@ -1519,7 +1521,7 @@ try {
     width: 55,
     height: 20,
     props: {
-      content: { format: 'plain', value: '商品：{{ name }}\\n数量：{{ quantity | number:0 }}' },
+      text: '商品：{{ name }}\\n数量：{{ quantity | number:0 }}',
       fontSize: 10,
     },
   })
@@ -1639,7 +1641,7 @@ try {
     y: 10,
     width: 65,
     height: 30,
-    props: { content: { format: 'plain', value: '客户：{{ customer.name }}' }, fontSize: 10 },
+    props: { text: '客户：{{ customer.name }}', fontSize: 10 },
   })
   page.elements.add({
     type: 'table',
@@ -2109,7 +2111,7 @@ try {
     y: 24,
     width: 120,
     height: 12,
-    props: { content: { format: 'plain', value: '选中元素后按 Ctrl+Shift+L 业务向左对齐' } },
+    props: { text: '选中元素后按 Ctrl+Shift+L 业务向左对齐' },
   })
   page.elements.add({ type: brandBlock.type, x: 20, y: 60 })
 
@@ -2292,7 +2294,7 @@ try {
     y: 20,
     width: 120,
     height: 12,
-    props: { content: { format: 'plain', value: '您好，{{ customer.name }}' } },
+    props: { text: '您好，{{ customer.name }}' },
   })
   const result = await preview.toHTML({})
   document.body.innerHTML = result.html
