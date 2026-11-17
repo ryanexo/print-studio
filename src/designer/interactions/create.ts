@@ -23,6 +23,7 @@ import {
 import { clamp, round } from '@/core/units'
 import { getEditorElements } from '@/designer/services/editor-resources'
 import { getStageService } from '@/designer/services/stage-service'
+import { finishElementCreation } from '@/designer/tools'
 
 import { startStagePointerDrag } from './pointer-drag'
 import { computePointSnap, snapThresholdMm } from './snap'
@@ -134,7 +135,10 @@ export function beginCreateDrag(
           const end = { x: startX + definition.defaultSize.width, y: startY }
           applyPointDraft(pointCapability.createPoints(startPoint, end))
         }
-        store.element.commitDraft()
+        const node = store.element.commitDraft()
+        if (node) {
+          finishElementCreation(store, type)
+        }
       },
       onMove(session: DragSession) {
         const current = getStageService(store).contentMmFromClient(
@@ -222,7 +226,10 @@ export function beginCreateDrag(
         )
         store.element.setDraft(draft, page.id)
       }
-      store.element.commitDraft(moved ? startPoint : undefined)
+      const node = store.element.commitDraft(moved ? startPoint : undefined)
+      if (node) {
+        finishElementCreation(store, type)
+      }
     },
     onMove(session: DragSession) {
       const current = getStageService(store).contentMmFromClient(

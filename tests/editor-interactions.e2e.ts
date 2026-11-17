@@ -27,6 +27,24 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+test('opens submenus for hover and keyboard focus without retaining mouse focus', async ({
+  page,
+}) => {
+  await page.locator('[data-menu-label="排版"]').click()
+  const trigger = page.getByRole('button', { exact: true, name: '图层' })
+  const submenuItem = page.locator('[data-command="element.bringForward"]')
+
+  await trigger.hover()
+  await expect(submenuItem).toBeVisible()
+  await trigger.click()
+  await page.mouse.move(0, 999)
+  await expect(submenuItem).toBeHidden()
+
+  await page.keyboard.press('Tab')
+  await trigger.focus()
+  await expect(submenuItem).toBeVisible()
+})
+
 test('saves inline text on selection changes and keeps cancel and undo working', async ({
   page,
 }) => {
@@ -71,6 +89,119 @@ test('saves inline text on selection changes and keeps cancel and undo working',
   await expect.poll(() => readText(page, ids.text)).toBe('Keyboard commit')
 })
 
+test('keeps inline text editing active when clicking empty space inside its bounds', async ({
+  page,
+}) => {
+  const id = await page.evaluate(() => {
+    const store = (
+      window as unknown as { __designer: EditorContext }
+    ).__designer.store()
+    const node = store.element.add('text', {
+      height: 50,
+      width: 80,
+      x: 20,
+      y: 20,
+    })
+    if (!node) {
+      throw new Error('Missing text fixture')
+    }
+    store.element.updateProps(node.id, { padding: 2, text: 'Original' })
+    store.selection.set([node.id])
+    store.view.setTool('element:text')
+    return node.id
+  })
+  const text = page.locator(`[data-element-id="${id}"]`)
+  const editor = text.locator('[contenteditable="true"]')
+
+  for (const verticalAlign of ['top', 'middle', 'bottom']) {
+    await page.evaluate(
+      ({ id, verticalAlign }) => {
+        const store = (
+          window as unknown as { __designer: EditorContext }
+        ).__designer.store()
+        store.element.updateProps(id, { verticalAlign })
+      },
+      { id, verticalAlign },
+    )
+    await text.dblclick()
+    const bounds = await text.boundingBox()
+    if (!bounds) {
+      throw new Error('Missing text geometry')
+    }
+    const offset = verticalAlign === 'bottom' ? 0.2 : 0.8
+    await page.mouse.click(
+      bounds.x + bounds.width / 2,
+      bounds.y + bounds.height * offset,
+    )
+    await expect(editor).toBeFocused()
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          return (
+            window as unknown as { __designer: EditorContext }
+          ).__designer.store().selection.editingId
+        }),
+      )
+      .toBe(id)
+    await editor.fill(`Edited ${verticalAlign}`)
+    await page.mouse.click(bounds.x - 15, bounds.y - 15)
+    await expect.poll(() => readText(page, id)).toBe(`Edited ${verticalAlign}`)
+  }
+})
+
+test('shows a transparent canvas editor with a compact variable button', async ({
+  page,
+}) => {
+  const id = await page.evaluate(() => {
+    const store = (
+      window as unknown as { __designer: EditorContext }
+    ).__designer.store()
+    const node = store.element.add('text', {
+      height: 60,
+      width: 90,
+      x: 20,
+      y: 20,
+    })
+    if (!node) {
+      throw new Error('Missing text fixture')
+    }
+    store.element.updateProps(node.id, {
+      background: '#ff0000',
+      text: 'Original',
+    })
+    store.selection.set([node.id])
+    return node.id
+  })
+  const text = page.locator(`[data-element-id="${id}"]`)
+  await text.dblclick()
+  const field = text.locator('.variable-text-canvas-editor')
+  const editor = field.locator('.variable-text__editor')
+  const actions = field.locator('.variable-text__actions')
+  await expect(field).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(editor).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  const fieldBounds = await field.boundingBox()
+  const actionsBounds = await actions.boundingBox()
+  if (!fieldBounds || !actionsBounds) {
+    throw new Error('Missing canvas editor geometry')
+  }
+  expect(actionsBounds.height).toBeLessThanOrEqual(32)
+  expect(actionsBounds.y + actionsBounds.height).toBeLessThanOrEqual(
+    fieldBounds.y + 1,
+  )
+  await editor.press('End')
+  await field.getByRole('button', { name: '插入变量' }).click()
+  const picker = page.locator('.binding-picker')
+  await expect(picker).toBeVisible()
+  await picker.getByRole('button', { name: '当前页码' }).click()
+  await picker.getByRole('button', { name: '应用' }).click()
+  await expect(editor).toBeFocused()
+  await expect(editor.locator('.variable-text__chip')).toHaveText('当前页码')
+  await editor.press('Control+Enter')
+  await expect
+    .poll(() => readText(page, id))
+    .toBe('Original{{ $document.pageNumber }}')
+})
+
 test('keeps continuous and composed text input in element settings', async ({
   page,
 }) => {
@@ -92,6 +223,10 @@ test('keeps continuous and composed text input in element settings', async ({
   const editor = dialog.locator(
     '[data-inspector-key="text"] [contenteditable="true"]',
   )
+  const field = editor.locator('..')
+  const actions = field.locator('.variable-text__actions')
+  const actionsBounds = await actions.boundingBox()
+  expect(actionsBounds?.height).toBeLessThanOrEqual(32)
   await editor.fill('')
   await editor.pressSequentially('abcdefghijklmnopqrstuvwxyz0123456789')
   await page.keyboard.insertText('连续中文输入')

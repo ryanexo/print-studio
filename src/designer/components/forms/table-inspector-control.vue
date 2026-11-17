@@ -6,6 +6,7 @@ import type { ElementNode } from '@/core/types'
 import { resolvePageExtensionNode } from '@/core/page-extensions'
 import { useEditorContext } from '@/designer/context/editor-context'
 
+import FieldTableDataSource from '../fields/field-table-data-source.vue'
 import FieldTableStructure from '../fields/field-table-structure.vue'
 import FieldTable from '../fields/field-table.vue'
 
@@ -55,19 +56,34 @@ function commit(): void {
 </script>
 
 <template>
-  <field-table-structure
-    v-if="tableMode === 'structure' || tableMode === 'layout'"
-    v-model="structureModel"
-    :width-only="tableMode === 'layout'"
-    :bindings="tableMode === 'layout' ? structureNode?.bindings : bindings"
-    :node="structureNode"
-    @commit="commit"
-  />
-  <field-table
-    v-else
-    v-model:props-object="model"
-    :bindings="bindings"
-    :table-mode="tableMode"
-    @commit="commit"
-  />
+  <div class="table-inspector-control">
+    <field-table-data-source
+      v-if="node && (tableMode === 'rows' || tableMode === 'structure')"
+      :node="node"
+      :props-object="model"
+      @commit="commit"
+    />
+    <field-table-structure
+      v-if="tableMode === 'structure' || tableMode === 'layout'"
+      v-model="structureModel"
+      :width-only="tableMode === 'layout'"
+      :bindings="tableMode === 'layout' ? structureNode?.bindings : bindings"
+      :node="structureNode"
+      @commit="commit"
+    />
+    <field-table
+      v-else-if="tableMode !== 'rows' || !bindings?.rows"
+      v-model:props-object="model"
+      :bindings="bindings"
+      :table-mode="tableMode"
+      @commit="commit"
+    />
+  </div>
 </template>
+
+<style scoped>
+.table-inspector-control {
+  min-width: 0;
+  width: 100%;
+}
+</style>

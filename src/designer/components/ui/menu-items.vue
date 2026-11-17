@@ -91,7 +91,7 @@ function onSelect(item: MenuItemAction): void {
         <span aria-hidden="true">›</span>
       </button>
       <div
-        class="invisible absolute left-full top-0 z-10 min-w-[190px] rounded-[3px] border border-edge bg-panel-2 py-1 shadow-xl group-hover/menu:visible group-focus-within/menu:visible"
+        class="invisible absolute left-full top-0 z-10 min-w-[190px] rounded-[3px] border border-edge bg-panel-2 py-1 shadow-xl group-hover/menu:visible group-has-[:focus-visible]/menu:visible"
       >
         <menu-items :items="item.items" @select="onSelect" />
       </div>

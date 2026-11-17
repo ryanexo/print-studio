@@ -42,7 +42,9 @@ test('draws curves and polygons through plugin commands with one history entry',
   page,
 }) => {
   const errors: string[] = []
+  const events: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => events.push(message.text()))
   await page.goto('/')
   await expect(page.locator('[data-designer-shell]')).toBeVisible({
     timeout: 30000,
@@ -73,6 +75,7 @@ test('draws curves and polygons through plugin commands with one history entry',
   await page.mouse.click(x + 130, y + 50)
   await page.mouse.click(x + 180, y + 110)
   await page.keyboard.press('Enter')
+  await expect(page.locator('[data-pen-edit-overlay]')).toBeVisible()
   const result = await page.evaluate(() => {
     const ctx = (
       window as unknown as {
@@ -81,14 +84,23 @@ test('draws curves and polygons through plugin commands with one history entry',
     ).__designer
     const store = ctx.store()
     const created = store.scope.active?.elements.at(-1)
+    const activeTool = store.view.activeTool
+    const selection = [...store.selection.ids]
     const before = store.scope.active?.elements.length
     store.history.undo()
     const undone = store.scope.active?.elements.length
     store.history.redo()
     const redone = store.scope.active?.elements.at(-1)
-    return { before, created, redone, undone }
+    return { activeTool, before, created, redone, selection, undone }
   })
   expect(result.created?.type).toBe('pen-path')
+  expect(result.activeTool).toBe('select')
+  expect(result.selection).toEqual([result.created?.id])
+  expect(events.some((event) => event.startsWith('element:added'))).toBe(true)
+  expect(events.some((event) => event.startsWith('selection:changed'))).toBe(
+    true,
+  )
+  expect(events.some((event) => event.startsWith('tool:changed'))).toBe(true)
   expect(result.created?.props.anchors).toHaveLength(3)
   const anchors = result.created?.props.anchors as {
     outgoing: { x: number; y: number }
@@ -97,6 +109,7 @@ test('draws curves and polygons through plugin commands with one history entry',
   expect(anchors[0].outgoing).not.toEqual(anchors[0].point)
   expect(result.undone).toBe((result.before ?? 0) - 1)
   expect(result.redone?.id).toBe(result.created?.id)
+  await page.getByRole('button', { exact: true, name: '钢笔（P）' }).click()
   await page.mouse.click(x + 20, y + 160)
   await page.mouse.click(x + 130, y + 170)
   await page.mouse.click(x + 80, y + 240)

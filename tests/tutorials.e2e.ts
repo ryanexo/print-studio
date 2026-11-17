@@ -512,7 +512,7 @@ for (const courseId of ['delivery', 'purchase', 'expense']) {
       let inputCount = 0
       const snapshots: string[] = []
       function canonicalDocument(): string {
-        const doc = store.document.getDocument()
+        const doc = store.document.data
         const ids = new Map<string, string>()
         doc.pages.forEach((page, index) => ids.set(page.id, `page-${index}`))
         doc.templates?.forEach((template, index) => {

@@ -1,5 +1,363 @@
 import { expect, test } from '@playwright/test'
 
+import costSheet from '../src/designer/template-library/builtin/cost-sheet.json' with { type: 'json' }
+
+test('switches row data sources atomically and edits independent column headers', async ({
+  page,
+}, testInfo) => {
+  const errors: string[] = []
+  const events: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => events.push(message.text()))
+  await page.goto('/')
+  const target =
+    page.frames().find((frame) => frame.url().includes('designer')) ?? page
+  await target.waitForFunction(() =>
+    Boolean((window as unknown as { __designer?: unknown }).__designer),
+  )
+  await target.evaluate(() => {
+    const ctx = (
+      window as unknown as {
+        __designer: import('../src/designer/context/editor-context').EditorContext
+      }
+    ).__designer
+    ctx.events.on('*', console.log)
+    const store = ctx.store()
+    store.document.create()
+    store.dataSource.upsert({
+      key: 'order',
+      label: '订单数据',
+      sampleData: { items: [{ name: '动态商品', quantity: 3 }] },
+      schema: [
+        { name: 'id', type: 'string' },
+        {
+          children: [
+            { name: 'name', type: 'string' },
+            { name: 'quantity', type: 'number' },
+          ],
+          name: 'items',
+          type: 'array',
+        },
+      ],
+    })
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.element.updateProps(node.id, {
+      columns: [
+        { align: 'left', bind: 'name', title: '名称', width: 2 },
+        { align: 'right', bind: 'quantity', title: '数量', width: 1 },
+      ],
+      headerFontSize: 12,
+      rows: [['静态商品', '1']],
+    })
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+  const workspace = target.locator('.settings-workspace')
+  const preview = workspace.locator('.settings-workspace__paper')
+  await workspace.getByRole('button', { name: '数据行' }).click()
+  await expect(
+    workspace.getByRole('grid', { name: '数据行网格' }),
+  ).toBeVisible()
+  await expect(
+    workspace.locator('[data-inspector-key="dataPreview"]'),
+  ).toHaveCount(0)
+  await expect(workspace).not.toContainText('行数据绑定：')
+  await workspace.getByText('动态数据', { exact: true }).click()
+  let picker = target.locator('.binding-picker')
+  await expect(picker).toBeVisible()
+  await target
+    .getByRole('dialog', { name: '选择行数据源' })
+    .getByRole('button', { exact: true, name: '关闭' })
+    .click()
+  await expect(picker).toHaveCount(0)
+  await expect(workspace.getByRole('radio', { name: '静态数据' })).toBeChecked()
+  await expect(
+    workspace.getByRole('radio', { name: '动态数据' }),
+  ).not.toBeChecked()
+  await expect(
+    workspace.getByRole('grid', { name: '数据行网格' }),
+  ).toBeVisible()
+  await expect(preview).toContainText('静态商品')
+  await workspace.getByText('动态数据', { exact: true }).click()
+  picker = target.locator('.binding-picker')
+  await picker.getByRole('button', { name: '订单数据 order 2' }).click()
+  await picker.locator('button[title="order.items"]').click()
+  await picker.locator('#replace').click()
+  await expect(picker).toHaveCount(0)
+  await expect(workspace.getByRole('grid', { name: '数据行网格' })).toHaveCount(
+    0,
+  )
+  await expect(workspace.locator('.table-data-source__binding')).toContainText(
+    '订单数据',
+  )
+  await expect(workspace.locator('.table-data-source__binding')).toContainText(
+    'order.items',
+  )
+  await expect(preview).toContainText('动态商品')
+  await expect(preview).not.toContainText('静态商品')
+  await workspace.getByRole('button', { exact: true, name: '更换' }).click()
+  await expect(picker).toBeVisible()
+  await expect(picker.locator('button[title="order.items"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await target
+    .getByRole('dialog', { name: '选择行数据源' })
+    .getByRole('button', { exact: true, name: '关闭' })
+    .click()
+  await workspace.getByText('静态数据', { exact: true }).click()
+  await expect(
+    workspace.getByRole('grid', { name: '数据行网格' }),
+  ).toBeVisible()
+  await expect(workspace.locator('.table-data-source__binding')).toHaveCount(0)
+  await workspace.getByRole('button', { exact: true, name: '撤销' }).click()
+  await expect(preview).toContainText('动态商品')
+  await expect(workspace.getByRole('grid', { name: '数据行网格' })).toHaveCount(
+    0,
+  )
+  await workspace.getByRole('button', { name: '结构与列' }).click()
+  const style = workspace.locator('.table-header-style:visible')
+  const inherit = style.getByRole('switch').first()
+  await expect(style.locator('.table-header-style__grid')).toHaveCount(0)
+  await inherit.click()
+  await expect(
+    style.locator('.table-header-style__grid > .designer-field'),
+  ).toHaveCount(9)
+  const size = style
+    .locator('.designer-field')
+    .filter({ has: target.getByText('字号', { exact: true }) })
+    .locator('input')
+  await size.fill('22')
+  await size.blur()
+  await expect(preview.locator('th').first()).toHaveCSS(
+    'font-size',
+    '29.3333px',
+  )
+  await expect(preview.locator('th').nth(1)).toHaveCSS('font-size', '16px')
+  await page.screenshot({
+    path: testInfo.outputPath('column-header-style.png'),
+  })
+  await inherit.click()
+  await expect(preview.locator('th').first()).toHaveCSS('font-size', '16px')
+  expect(
+    events.some((event) => event.startsWith('action:element.update')),
+  ).toBe(true)
+  expect(events.some((event) => event.startsWith('action:history.undo'))).toBe(
+    true,
+  )
+  expect(errors).toEqual([])
+})
+
+for (const fixed of [false, true]) {
+  test(`keeps cost sheet columns bounded after adding, dragging and manual widths (fixed: ${fixed})`, async ({
+    page,
+  }) => {
+    const events: string[] = []
+    const errors: string[] = []
+    page.on('console', (message) => events.push(message.text()))
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto('/')
+    const target =
+      page.frames().find((frame) => frame.url().includes('designer')) ?? page
+    await target.waitForFunction(() =>
+      Boolean((window as unknown as { __designer?: unknown }).__designer),
+    )
+    await target.evaluate(
+      ({ document, fixed }) => {
+        const ctx = (
+          window as unknown as {
+            __designer: import('../src/designer/context/editor-context').EditorContext
+          }
+        ).__designer
+        ctx.events.on('*', console.log)
+        const store = ctx.store()
+        store.document.load(
+          document as import('../src/core/types').PrintDocument,
+        )
+        const node = store.document.data.pages
+          .flatMap((page) => page.elements)
+          .find(
+            (entry) =>
+              Array.isArray(entry.props.columns) &&
+              entry.props.columns.length >= 7,
+          )
+        if (!node) {
+          throw new Error('Missing cost sheet table')
+        }
+        if (fixed) {
+          store.element.updateProps(node.id, {
+            columns: Array.from({ length: 7 }, (_, index) => {
+              return {
+                title: `第${index + 1}列`,
+                width: node.width / 7,
+                widthMode: 'fixed',
+              }
+            }),
+          })
+        }
+        store.selection.set([node.id])
+        store.ui.openDialog('element')
+      },
+      { document: costSheet, fixed },
+    )
+    const workspace = target.locator('.settings-workspace')
+    await workspace.getByRole('button', { name: '结构与列' }).click()
+    const table = workspace.locator('.table-structure__table')
+    const viewport = workspace.locator('.table-structure__viewport')
+    const columnCount = await table.locator('col').count()
+    for (let added = 1; added <= 3; added++) {
+      await workspace
+        .getByRole('button', { exact: true, name: '添加列' })
+        .click()
+      await expect(table.locator('col')).toHaveCount(columnCount + added)
+      await expect
+        .poll(async () => {
+          const viewportWidth = await viewport.evaluate(
+            (element) => element.clientWidth,
+          )
+          const tableWidth = await table.evaluate(
+            (element) => element.getBoundingClientRect().width,
+          )
+          return (
+            tableWidth -
+            Math.max(viewportWidth, 120 * (columnCount + added), 280)
+          )
+        })
+        .toBeLessThanOrEqual(2)
+    }
+    const widthInput = workspace.locator(
+      '.field-table__entry:visible .field-table__width .t-input-number input',
+    )
+    await widthInput.fill('0.2')
+    await widthInput.press('Tab')
+    const stableWidth = await table.evaluate(
+      (element) => element.getBoundingClientRect().width,
+    )
+
+    for (const delta of [-2000, 2000, -2000]) {
+      const handle = table.locator('.table-structure__resize').nth(5)
+      await handle.scrollIntoViewIfNeeded()
+      const bounds = await handle.boundingBox()
+      if (!bounds) {
+        throw new Error('Missing cost sheet column handle')
+      }
+      await page.mouse.move(
+        bounds.x + bounds.width / 2,
+        bounds.y + bounds.height / 2,
+      )
+      await page.mouse.down()
+      await page.mouse.move(bounds.x + delta, bounds.y + bounds.height / 2, {
+        steps: 10,
+      })
+      await expect(
+        target.getByText('无法继续缩小，请在列设置中手动调整列宽。'),
+      ).toBeVisible()
+      expect(
+        await table.evaluate(
+          (element) => element.getBoundingClientRect().width,
+        ),
+      ).toBeCloseTo(stableWidth, 0)
+      const widths = await table
+        .locator('thead tr')
+        .first()
+        .locator('th')
+        .evaluateAll((cells) =>
+          cells.map((cell) => cell.getBoundingClientRect().width),
+        )
+      expect(widths.every((width) => width >= 79 && width <= stableWidth)).toBe(
+        true,
+      )
+      await page.mouse.up()
+    }
+    await workspace.getByRole('button', { exact: true, name: '添加列' }).click()
+    expect(
+      await table.evaluate((element) => element.getBoundingClientRect().width),
+    ).toBeLessThanOrEqual(stableWidth + 121)
+    await page.screenshot({
+      path: `test-results/cost-sheet-column-widths-${fixed}.png`,
+    })
+    expect(events.some((event) => event.startsWith('drag:start'))).toBe(true)
+    expect(events.some((event) => event.startsWith('drag:end'))).toBe(true)
+    expect(errors).toEqual([])
+  })
+}
+
+test('limits column dragging and keeps variable text clear of its actions', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const target =
+    page.frames().find((frame) => frame.url().includes('designer')) ?? page
+  await target.waitForFunction(() =>
+    Boolean((window as unknown as { __designer?: unknown }).__designer),
+  )
+  await target.evaluate(() => {
+    const ctx = (
+      window as unknown as {
+        __designer: import('../src/designer/context/editor-context').EditorContext
+      }
+    ).__designer
+    ctx.events.on('*', console.log)
+    const store = ctx.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.element.updateProps(node.id, {
+      columns: Array.from({ length: 7 }, (_, index) => {
+        return {
+          title: `第${index + 1}列`,
+          width: 1,
+        }
+      }),
+    })
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+  const workspace = target.locator('.settings-workspace')
+  await workspace.getByRole('button', { name: '结构与列' }).click()
+  const table = workspace.locator('.table-structure__table')
+  const resize = table.locator('.table-structure__resize').nth(5)
+  await resize.scrollIntoViewIfNeeded()
+  const initialWidth = await table.evaluate(
+    (element) => element.getBoundingClientRect().width,
+  )
+  const bounds = await resize.boundingBox()
+  if (!bounds) {
+    throw new Error('Missing resize handle')
+  }
+  await page.mouse.move(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  )
+  await page.mouse.down()
+  await page.mouse.move(bounds.x - initialWidth, bounds.y + bounds.height / 2, {
+    steps: 10,
+  })
+  await expect(
+    target.getByText('无法继续缩小，请在列设置中手动调整列宽。'),
+  ).toBeVisible()
+  expect(
+    await table.evaluate((element) => element.getBoundingClientRect().width),
+  ).toBeLessThanOrEqual(initialWidth + 2)
+  await page.mouse.up()
+
+  const field = table.locator('.variable-text').first()
+  const editor = field.locator('.variable-text__editor')
+  await editor.fill('一段很长的表头文字，用于检查输入区域是否被按钮遮挡')
+  const editorBox = await editor.boundingBox()
+  const actionsBox = await field
+    .locator('.variable-text__actions')
+    .boundingBox()
+  if (!editorBox || !actionsBox) {
+    throw new Error('Missing variable text geometry')
+  }
+  expect(editorBox.x + editorBox.width).toBeLessThanOrEqual(actionsBox.x + 1)
+})
+
 test('previews, resets, cancels and confirms every element settings dialog', async ({
   page,
 }) => {

@@ -19,11 +19,7 @@ import {
   resolvePath,
 } from '@/core/data-context'
 import { defineElement } from '@/core/element-registry'
-import {
-  propertyBinding,
-  readInspectorValue,
-  writePropsPatch,
-} from '@/core/inspector'
+import { readInspectorValue, writePropsPatch } from '@/core/inspector'
 import { getPageContentRect } from '@/core/page-layout'
 import { FONT_FAMILIES } from '@/core/render/text-layout'
 import { trans } from '@/locales/runtime'
@@ -313,22 +309,9 @@ const inspectorSections: InspectorSection[] = [
     advanced: true,
     fields: [
       {
-        binding: {
-          ...propertyBinding('collection'),
-          formatHint(path) {
-            return trans('designer.inspectorField.rowBindingHint', {
-              bindingPath: path,
-            })
-          },
-        },
         controlProps: { tableMode: 'rows' },
-        get help() {
-          return trans('elements.tableElement.columnsBindingHint')
-        },
         key: 'rows',
-        get label() {
-          return trans('elements.tableElement.rowsLabel')
-        },
+        label: '',
         stacked: true,
         type: 'table',
         value: tableValue,
@@ -339,26 +322,6 @@ const inspectorSections: InspectorSection[] = [
     },
     get title() {
       return trans('elements.tableElement.dataSection')
-    },
-  },
-  {
-    advanced: true,
-    fields: [
-      {
-        controlProps: {},
-        key: 'dataPreview',
-        get label() {
-          return trans('elements.tableElement.dataPreviewLabel')
-        },
-        stacked: true,
-        type: 'tableDataPreview',
-      },
-    ],
-    get tab() {
-      return trans('elements.tableElement.dataTab')
-    },
-    get title() {
-      return trans('elements.tableElement.dataPreviewLabel')
     },
   },
   {
@@ -384,21 +347,9 @@ const inspectorSections: InspectorSection[] = [
     advanced: true,
     fields: [
       {
-        // 绑定目标与字段 key 不同：列定义绑定的实际是 bindings.rows，
-        // 声明后属性面板自动提供数据源绑定入口（未绑定时列无法选取字段）
-        binding: {
-          ...propertyBinding('collection', 'rows'),
-          formatHint(path) {
-            return trans('designer.inspectorField.rowBindingHint', {
-              bindingPath: path,
-            })
-          },
-        },
         controlProps: { tableMode: 'structure' },
         key: 'columns',
-        get label() {
-          return trans('elements.tableElement.columnsLabel')
-        },
+        label: '',
         stacked: true,
         type: 'table',
         value: tableValue,
@@ -531,6 +482,17 @@ const inspectorSections: InspectorSection[] = [
         showIf: (props) => props.headerVisible !== false,
         type: 'color',
       },
+    ],
+    get tab() {
+      return trans('elements.tableElement.headerTab')
+    },
+    get title() {
+      return trans('elements.tableElement.headerTextStyleSection')
+    },
+  },
+  {
+    advanced: true,
+    fields: [
       {
         key: 'headerAlign',
         get label() {
@@ -571,6 +533,17 @@ const inspectorSections: InspectorSection[] = [
         showIf: (props) => props.headerVisible !== false,
         type: 'boolean',
       },
+    ],
+    get tab() {
+      return trans('elements.tableElement.headerTab')
+    },
+    get title() {
+      return trans('elements.tableElement.headerLayoutSection')
+    },
+  },
+  {
+    advanced: true,
+    fields: [
       {
         controlProps: { inheritable: true },
         key: 'headerBorders',
@@ -598,7 +571,7 @@ const inspectorSections: InspectorSection[] = [
       return trans('elements.tableElement.headerTab')
     },
     get title() {
-      return trans('elements.tableElement.headerTab')
+      return trans('elements.tableElement.headerBordersSection')
     },
   },
   {
@@ -741,7 +714,7 @@ const inspectorSections: InspectorSection[] = [
       },
     ],
     get tab() {
-      return trans('elements.tableElement.dataTab')
+      return trans('elements.tableElement.basicTab')
     },
     get title() {
       return trans('elements.tableElement.stripedLabel')
@@ -1356,9 +1329,6 @@ export const tableElement = defineElement({
     } as unknown as Record<string, unknown>
     const rowsBinding = node.bindings?.rows
     if (!rowsBinding) {
-      // 未绑定时打印输出就是设计时默认数据：显式告知，避免"数据源里加了大量
-      // 数据、打印却只有默认几行"的困惑（有意使用静态表格时忽略即可）
-      warnings.add(trans('elements.tableElement.rowsUnboundWarning'))
       return { props }
     }
     const skipKeys = new Set(['mergeRules', 'rows', 'sourceRows'])
@@ -1369,7 +1339,7 @@ export const tableElement = defineElement({
           bindingPath: rowsBinding,
         }),
       )
-      return { props, skipKeys }
+      return { props: { ...props, rows: [], sourceRows: [] }, skipKeys }
     }
     const columns = Array.isArray(props.columns) ? props.columns : []
     const rows = collection.map((item, index) => {

@@ -7,6 +7,7 @@ import type { EditorContext } from '../context/editor-context'
 import type { TutorialOperation, TutorialTarget } from './types'
 
 import { resolveTextInput } from '../services/text-input'
+import { finishElementCreation } from '../tools'
 
 export function resolveTutorialTarget(
   ctx: EditorContext,
@@ -235,6 +236,10 @@ async function drawTutorialElement(
   }
   if (elementId && elementExists(ctx, elementId)) {
     await ctx.commands.execute('selection.set', [elementId])
+    const node = ctx.store().element.get(elementId)
+    if (node) {
+      finishElementCreation(ctx.store(), node.type)
+    }
   }
 }
 

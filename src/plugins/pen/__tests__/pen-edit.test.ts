@@ -59,6 +59,29 @@ function installCanvas(
 }
 
 describe('pen editing and startup resources', () => {
+  it.each([false, true])(
+    'selects a created path and respects continuous placement: %s',
+    (continuous) => {
+      const context = createEditorRuntime()
+      try {
+        const canvas = installCanvas(context)
+        const store = context.store()
+        const node = pathNode()
+        store.view.setTool(`element:${node.type}`)
+        store.view.updateSettings({ clickToCreate: continuous })
+        canvas.add(node.type, node, store.scope.active.id)
+
+        const created = store.scope.active.elements.at(-1)
+        expect(store.selection.ids).toEqual([created?.id])
+        expect(store.view.activeTool).toBe(
+          continuous ? `element:${node.type}` : 'select',
+        )
+      } finally {
+        context.dispose?.()
+      }
+    },
+  )
+
   it('preserves paths restored from storage before the UI plugin is installed', () => {
     const document = createSeedDocument()
     const node = pathNode()

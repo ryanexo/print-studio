@@ -9,9 +9,12 @@ import { nextTick, toRaw } from 'vue'
 import { registerBuiltinElements } from '@/elements'
 import { tableElement } from '@/elements/definitions/table-element'
 
+import FieldTableDataSource from '../components/fields/field-table-data-source.vue'
+import FieldTableHeaderStyle from '../components/fields/field-table-header-style.vue'
 import FieldTableMergeRules from '../components/fields/field-table-merge-rules.vue'
 import FieldTableStructure from '../components/fields/field-table-structure.vue'
 import FieldTable from '../components/fields/field-table.vue'
+import TableInspectorControl from '../components/forms/table-inspector-control.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
 import FormBlock from '../components/ui/form-block.vue'
 import VariableTextField from '../components/variable-text/variable-text-field.vue'
@@ -90,6 +93,113 @@ afterEach(() => {
 })
 
 describe('table settings', () => {
+  it('excludes the duplicate preview and generic row binding controls', () => {
+    const fields = tableElement.inspectorSections.flatMap((section) => {
+      return section.fields
+    })
+    expect(fields.some((field) => field.key === 'dataPreview')).toBe(false)
+    for (const key of ['rows', 'columns']) {
+      expect(fields.find((field) => field.key === key)?.binding).toBeUndefined()
+    }
+  })
+
+  it('commits dynamic data only after selection and keeps switching undoable', async () => {
+    const node = ctx.store().element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    ctx.store().element.update(node.id, { bindings: { name: 'title' } })
+    ctx.store().dataSource.upsert({
+      key: 'orders',
+      label: '订单',
+      sampleData: [{ name: '商品' }],
+      schema: [],
+    })
+    const editor = mount(TableInspectorControl, {
+      global: { stubs: { BindingPicker: true } },
+      props: {
+        bindings: node.bindings,
+        modelValue: node.props,
+        node,
+        onCommit() {
+          ctx.store().history.commit()
+        },
+        tableMode: 'rows',
+      },
+    })
+    wrappers.push(editor)
+    const sourceEditor = editor.getComponent(FieldTableDataSource)
+    const radio = sourceEditor.getComponent({ name: 'TRadioGroup' })
+    const originalRows = structuredClone(toRaw(node.props.rows))
+    ctx.store().history.reset()
+    radio.vm.$emit('change', 'dynamic')
+    await nextTick()
+    expect(node.bindings?.rows).toBeUndefined()
+    expect(ctx.store().history.canUndo).toBe(false)
+    sourceEditor.getComponent({ name: 'binding-picker' }).vm.$emit('close')
+    await nextTick()
+    expect(radio.props('value')).toBe('static')
+    expect(node.props.rows).toEqual(originalRows)
+    radio.vm.$emit('change', 'dynamic')
+    await nextTick()
+    const picker = sourceEditor.getComponent({ name: 'binding-picker' })
+    expect(picker.props('mode')).toBe('collection')
+    picker.vm.$emit('apply', 'orders')
+    await nextTick()
+    await editor.setProps({ bindings: node.bindings, modelValue: node.props })
+    expect(node.bindings).toEqual({ name: 'title', rows: 'orders' })
+    expect(node.props.rows).toEqual([])
+    expect(editor.find('.table-rows').exists()).toBe(false)
+    expect(sourceEditor.text()).toContain('订单')
+    expect(sourceEditor.text()).toContain('orders')
+    expect(editor.text()).not.toContain('行数据绑定：')
+    radio.vm.$emit('change', 'static')
+    await nextTick()
+    expect(node.bindings).toEqual({ name: 'title' })
+    ctx.store().history.undo()
+    expect(ctx.store().element.get(node.id)?.bindings?.rows).toBe('orders')
+    ctx.store().history.undo()
+    expect(ctx.store().element.get(node.id)?.props.rows).toEqual(originalRows)
+  })
+
+  it('starts independent header styles from inherited values and resets to inheritance', async () => {
+    const { editor, node } = mountStructure()
+    ctx.store().element.updateProps(node.id, {
+      headerBold: false,
+      headerFontSize: 16,
+      headerPaddingMm: 0,
+      headerWrap: false,
+    })
+    await nextTick()
+    const styleEditor = editor.getComponent(FieldTableHeaderStyle)
+    const toggle = styleEditor.getComponent({ name: 'TSwitch' })
+    expect(styleEditor.find('.table-header-style__grid').exists()).toBe(false)
+    toggle.vm.$emit('update:modelValue', false)
+    await nextTick()
+    const columns = node.props.columns as { headerStyle?: unknown }[]
+    expect(columns[0].headerStyle).toMatchObject({
+      bold: false,
+      fontSize: 16,
+      paddingMm: 0,
+      wrap: false,
+    })
+    expect(columns[1].headerStyle).toBeUndefined()
+    expect(
+      styleEditor.findAll('.table-header-style__grid > .designer-field'),
+    ).toHaveLength(9)
+    const size = styleEditor.findAllComponents({ name: 'TInputNumber' })[0]
+    size.vm.$emit('update:modelValue', 20)
+    await nextTick()
+    expect(
+      (node.props.columns as { headerStyle?: unknown }[])[0].headerStyle,
+    ).toMatchObject({ fontSize: 20 })
+    toggle.vm.$emit('update:modelValue', true)
+    await nextTick()
+    expect(
+      (node.props.columns as { headerStyle?: unknown }[])[0].headerStyle,
+    ).toBeUndefined()
+    expect(styleEditor.find('.table-header-style__grid').exists()).toBe(false)
+  })
   it('keeps every summary setting in the summary tab', () => {
     const sections = tableElement.inspectorSections.filter((section) => {
       return section.tab === '汇总行'
@@ -255,7 +365,7 @@ describe('table settings', () => {
       sections.map((section) => {
         return section.props('title')
       }),
-    ).toEqual(['表头与预览', '列设置', '动态合并规则'])
+    ).toEqual(['表头结构', '列设置', '动态合并规则'])
     expect(sections[0].find('.table-structure__viewport').exists()).toBe(true)
     expect(sections[1].findComponent(FieldTable).exists()).toBe(true)
     expect(sections[1].find('.field-table__merge-rule').exists()).toBe(false)
@@ -379,7 +489,7 @@ describe('table settings', () => {
       sections.filter((section) => {
         return section.tab === '表头样式'
       }),
-    ).toHaveLength(3)
+    ).toHaveLength(5)
     const headerHeight = sections.find((section) => {
       return section.title === '表头高度'
     })
@@ -389,7 +499,7 @@ describe('table settings', () => {
       'headerHeightMm',
     ])
     const headerStyle = sections.find((section) => {
-      return section.title === '表头样式'
+      return section.title === '背景与文字' && section.tab === '表头样式'
     })
     expect(headerStyle?.tab).toBe('表头样式')
     expect(
@@ -502,7 +612,7 @@ describe('table settings', () => {
     const { editor, node, wrapper } = mountStructure()
     const originalRows = structuredClone(toRaw(node.props.rows))
     ctx.store().history.reset()
-    expect(editor.findComponent({ name: 'TRadioGroup' }).exists()).toBe(false)
+    expect(editor.findAllComponents({ name: 'TRadioGroup' })).toHaveLength(0)
     await setHeaderValue(editor.get('[data-header-col="0"]'), '自定义标题')
     await getButton(editor, '添加表头行').trigger('click')
     expect(node.props.headerRows).toEqual([

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 
-import VariableTextField from '../variable-text/variable-text-field.vue'
+import VariableTextCanvasEditor from '../variable-text/variable-text-canvas-editor.vue'
 
 defineProps<{ variableText?: boolean }>()
 const emit = defineEmits<{ leave: [] }>()
 const model = defineModel<string>({ required: true })
 const textareaRef = ref<HTMLTextAreaElement>()
-const variableRef = ref<InstanceType<typeof VariableTextField>>()
+const variableRef = ref<InstanceType<typeof VariableTextCanvasEditor>>()
 
 function select(): void {
   textareaRef.value?.focus()
@@ -19,20 +19,17 @@ onMounted(select)
 </script>
 
 <template>
-  <variable-text-field
+  <variable-text-canvas-editor
     v-if="variableText"
     ref="variableRef"
     v-model="model"
-    class="h-full border border-dashed border-accent"
-    inline
-    multiline
     @leave="emit('leave')"
   />
   <textarea
     v-else
     ref="textareaRef"
     v-model="model"
-    class="absolute inset-0 resize-none overflow-hidden border border-dashed border-accent outline-none"
+    class="absolute inset-0 resize-none overflow-hidden border border-dashed border-accent bg-transparent outline-none"
     spellcheck="false"
     @blur="emit('leave')"
   ></textarea>

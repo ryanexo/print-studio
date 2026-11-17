@@ -123,6 +123,17 @@ describe('column resize', () => {
     ).toBe(true)
     expect(props.columns[0].width).toBe(2)
   })
+
+  it('limits shrinking in both directions without enlarging an already narrow column', () => {
+    const columns = createProps().columns
+    const left = resizeTableColumnPair(columns, [40, 30, 50], 0, -100, 10)
+    const right = resizeTableColumnPair(columns, [40, 30, 50], 0, 100, 10)
+    const narrow = resizeTableColumnPair(columns, [5, 30, 50], 0, -100, 10)
+
+    expect(left.map((column) => column.width)).toEqual([10, 60, 50])
+    expect(right.map((column) => column.width)).toEqual([60, 10, 50])
+    expect(narrow.map((column) => column.width)).toEqual([5, 30, 50])
+  })
 })
 
 describe('header style inheritance', () => {

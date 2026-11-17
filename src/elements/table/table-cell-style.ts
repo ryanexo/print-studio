@@ -1,5 +1,11 @@
 import type { TableLayoutCell } from './table-layout'
-import type { TableHAlign, TableProps, TableVAlign } from './table-style'
+import type {
+  TableCellOverride,
+  TableColumn,
+  TableHAlign,
+  TableProps,
+  TableVAlign,
+} from './table-style'
 
 export interface ResolvedTableCellStyle {
   align: TableHAlign
@@ -16,6 +22,24 @@ export interface ResolvedTableCellStyle {
 export const TABLE_BLANK_CELL_FONT_SIZE_PT = 2
 export const TABLE_BLANK_CELL_PADDING_MM = 0
 
+export function resolveTableHeaderStyle(
+  props: TableProps,
+  column: TableColumn,
+): Required<TableCellOverride> {
+  const style = column.headerStyle
+  return {
+    align: style?.align ?? (props.headerAlign || column.align),
+    background: style?.background ?? props.headerBackground,
+    bold: style?.bold ?? props.headerBold ?? column.bold ?? true,
+    color: style?.color ?? props.headerColor,
+    fontFamily: style?.fontFamily ?? props.headerFontFamily ?? props.fontFamily,
+    fontSize: style?.fontSize ?? props.headerFontSize ?? props.fontSize,
+    paddingMm: style?.paddingMm ?? props.headerPaddingMm ?? props.padding,
+    vAlign: style?.vAlign ?? props.headerVAlign ?? 'middle',
+    wrap: style?.wrap ?? props.headerWrap ?? true,
+  }
+}
+
 export function resolveTableCellStyle(
   props: TableProps,
   cell: TableLayoutCell,
@@ -23,9 +47,10 @@ export function resolveTableCellStyle(
   const column = cell.column
   const override = cell.override
   const isHeader = cell.kind === 'header'
+  const header = resolveTableHeaderStyle(props, column)
   let background = ''
   if (isHeader) {
-    background = props.headerBackground
+    background = header.background
   } else if (
     cell.kind === 'body' &&
     props.stripe &&
@@ -38,11 +63,9 @@ export function resolveTableCellStyle(
   }
 
   let fontSizePt = isHeader
-    ? (props.headerFontSize ?? props.fontSize)
+    ? header.fontSize
     : (column.fontSize ?? props.fontSize)
-  let paddingMm = isHeader
-    ? (props.headerPaddingMm ?? props.padding)
-    : props.padding
+  let paddingMm = isHeader ? header.paddingMm : props.padding
   fontSizePt = override?.fontSize ?? fontSizePt
   paddingMm = override?.paddingMm ?? paddingMm
   if (cell.blank) {
@@ -52,32 +75,19 @@ export function resolveTableCellStyle(
   }
 
   return {
-    align:
-      override?.align ??
-      (isHeader ? props.headerAlign || column.align : column.align),
+    align: override?.align ?? (isHeader ? header.align : column.align),
     background: override?.background ?? background,
-    bold:
-      override?.bold ??
-      (isHeader
-        ? (props.headerBold ?? column.bold ?? true)
-        : (column.bold ?? false)),
+    bold: override?.bold ?? (isHeader ? header.bold : (column.bold ?? false)),
     color:
       override?.color ??
-      (isHeader ? props.headerColor : (column.color ?? props.color)),
+      (isHeader ? header.color : (column.color ?? props.color)),
     fontFamily:
-      override?.fontFamily ??
-      (isHeader
-        ? (props.headerFontFamily ?? props.fontFamily)
-        : props.fontFamily),
+      override?.fontFamily ?? (isHeader ? header.fontFamily : props.fontFamily),
     fontSizePt,
     paddingMm,
     vAlign:
       override?.vAlign ??
-      (isHeader
-        ? (props.headerVAlign ?? 'middle')
-        : (column.vAlign ?? 'middle')),
-    wrap:
-      override?.wrap ??
-      (isHeader ? (props.headerWrap ?? true) : (column.wrap ?? true)),
+      (isHeader ? header.vAlign : (column.vAlign ?? 'middle')),
+    wrap: override?.wrap ?? (isHeader ? header.wrap : (column.wrap ?? true)),
   }
 }

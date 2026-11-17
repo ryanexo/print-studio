@@ -13,6 +13,7 @@ import type {
   TutorialTarget,
 } from './types'
 
+import { finishElementCreation } from '../tools'
 import {
   TUTORIAL_TABLE_ID,
   tutorialCourseLabel,
@@ -189,6 +190,17 @@ export function buildTutorialOperations(
     scene.closeUi()
   }
 
+  function confirmElementSettings(): void {
+    click(
+      {
+        ...dialog('.t-dialog__footer button'),
+        text: trans('designer.elementDialog.confirmButton'),
+      },
+      trans('designer.tutorialPlayback.confirmHint'),
+    )
+    scene.closeUi()
+  }
+
   function context(
     target: TutorialTarget,
     explanation: string,
@@ -242,6 +254,7 @@ export function buildTutorialOperations(
       const store = ctx.store()
       store.element.add('text', { ...drawing, id }, store.scope.active.id)
       store.selection.set([id])
+      finishElementCreation(store, 'text')
     })
     context(
       { selector: `[data-element-id="${id}"]` },
@@ -288,7 +301,7 @@ export function buildTutorialOperations(
       )
     }
 
-    closeDialog()
+    confirmElementSettings()
   }
 
   function tableElement(): void {
@@ -328,6 +341,7 @@ export function buildTutorialOperations(
         store.scope.active.id,
       )
       store.selection.set([TUTORIAL_TABLE_ID])
+      finishElementCreation(store, 'table')
     })
     context(
       { selector: `[data-element-id="${TUTORIAL_TABLE_ID}"]` },
@@ -337,7 +351,9 @@ export function buildTutorialOperations(
     scene.updateUi({ dialog: { name: 'element' }, tab: undefined })
     selectWorkspaceGroup(trans('elements.tableElement.dataTab'))
     click(
-      dialog('[data-inspector-key="rows"] .inspector-field__binding button'),
+      dialog(
+        '[data-inspector-key="rows"] .t-radio-button:has(input[value="dynamic"])',
+      ),
       trans('designer.tutorialPlayback.tableDataTabHint'),
     )
     scene.updateUi({
@@ -351,11 +367,14 @@ export function buildTutorialOperations(
       binding: { field: 'rows', nodeId: TUTORIAL_TABLE_ID, path: 'bill.items' },
     })
     click(dialog('#replace'))
-    scene.remember((ctx) =>
-      ctx.store().element.update(TUTORIAL_TABLE_ID, {
+    scene.remember((ctx) => {
+      const store = ctx.store()
+      const node = store.element.get(TUTORIAL_TABLE_ID)
+      store.element.update(TUTORIAL_TABLE_ID, {
         bindings: { rows: 'bill.items' },
-      }),
-    )
+        props: { ...node?.props, cellOverrides: {}, merges: [], rows: [] },
+      })
+    })
     scene.updateUi({ binding: undefined })
     selectWorkspaceGroup(trans('elements.tableElement.columnsTab'))
     const columnInputs: NonNullable<TutorialOperation['inputs']> = []
@@ -393,7 +412,7 @@ export function buildTutorialOperations(
       })
     })
     scene.updateUi({ column: tutorialTableColumns.length - 1 })
-    closeDialog()
+    confirmElementSettings()
   }
 
   function rememberTableColumn(

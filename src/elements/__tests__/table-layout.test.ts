@@ -3,11 +3,15 @@ import { describe, expect, it, vi } from 'vitest'
 import type { PdfElementContext } from '@/core/element-registry'
 import type { ElementNode } from '@/core/types'
 
-import { ptToMm, PX_PER_MM } from '@/core/units'
+import { ptToMm, ptToPx, PX_PER_MM } from '@/core/units'
 
 import type { TableProps } from '../table/table-style'
 
 import { tableElement } from '../definitions/table-element'
+import {
+  resolveTableCellStyle,
+  resolveTableHeaderStyle,
+} from '../table/table-cell-style'
 import {
   buildTableLayout,
   resolveColumnWidthsMm,
@@ -28,6 +32,64 @@ function createProps(): TableProps {
 }
 
 describe('table border sizing', () => {
+  it('resolves every column header override across layout and HTML without changing body styles', () => {
+    const props = createProps()
+    props.headerBold = true
+    props.headerWrap = true
+    props.headerPaddingMm = 2
+    const headerStyle = {
+      align: 'right' as const,
+      background: '#aabbcc',
+      bold: false,
+      color: '#123456',
+      fontFamily: 'Arial',
+      fontSize: 22,
+      paddingMm: 0,
+      vAlign: 'bottom' as const,
+      wrap: false,
+    }
+    props.columns[0].headerStyle = headerStyle
+    const options = { elementHeightMm: 40, elementWidthMm: 120 }
+    const layout = buildTableLayout(props, options)
+    const header = layout.rows[0].cells[0]
+    const { fontSize, ...expectedStyle } = headerStyle
+    expect(resolveTableCellStyle(props, header)).toEqual({
+      ...expectedStyle,
+      fontSizePt: fontSize,
+    })
+    expect(resolveTableHeaderStyle(props, props.columns[1])).toMatchObject({
+      bold: true,
+      paddingMm: 2,
+      wrap: true,
+    })
+    expect(resolveTableCellStyle(props, layout.rows[1].cells[0])).toMatchObject(
+      {
+        fontFamily: props.fontFamily,
+        fontSizePt: props.fontSize,
+      },
+    )
+    const html = renderTableHtml(props, options)
+    expect(html).toContain('#aabbcc')
+    expect(html).toContain(`font-size: ${ptToPx(22)}px`)
+    const text = vi.fn()
+    tableElement.toPdf({
+      draw: { line: vi.fn(), rect: vi.fn(), text },
+      node: { height: 40, width: 120, x: 0, y: 0 },
+      props,
+    } as unknown as PdfElementContext)
+    expect(text.mock.calls[0][0]).toMatchObject({
+      color: '#123456',
+      fontFamily: 'Arial',
+      fontSizePt: 22,
+      fontWeight: '400',
+    })
+    props.columns[0].headerStyle = undefined
+    expect(resolveTableHeaderStyle(props, props.columns[0])).toMatchObject({
+      bold: true,
+      fontSize: props.fontSize,
+      wrap: true,
+    })
+  })
   it.each([
     [undefined, 'weight'],
     ['invalid', 'weight'],

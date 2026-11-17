@@ -166,6 +166,15 @@ function onEditorFocus(event: FocusEvent): void {
   emit('focus', event)
 }
 
+function onWrapperPointerDown(event: PointerEvent): void {
+  if (!props.inline || !editable.value || event.button !== 0) {
+    return
+  }
+
+  event.preventDefault()
+  editor.focus()
+}
+
 function onEditorBlur(event: FocusEvent): void {
   emit('blur', event)
   emit('commit')
@@ -288,6 +297,7 @@ onBeforeUnmount(() => {
       'variable-text--multiline': multiline,
     }"
     @focusout="checkFocusOutside"
+    @pointerdown.self="onWrapperPointerDown"
   >
     <div
       ref="editorRef"
@@ -371,14 +381,16 @@ onBeforeUnmount(() => {
   position: relative;
   width: 100%;
   min-width: 0;
-}
-.variable-text__editor {
-  box-sizing: border-box;
-  min-height: var(--td-comp-size-m);
-  padding: 4px 8px;
   border: 1px solid var(--td-border-level-2-color, var(--color-edge));
   border-radius: var(--td-radius-default);
   background: var(--td-bg-color-specialcomponent, var(--color-app));
+}
+.variable-text__editor {
+  box-sizing: border-box;
+  min-height: calc(var(--td-comp-size-m) - 2px);
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
   color: var(--color-ink);
   font-size: 12px;
   line-height: 22px;
@@ -388,7 +400,7 @@ onBeforeUnmount(() => {
   cursor: text;
 }
 .variable-text--editable .variable-text__editor {
-  padding-right: 40px;
+  width: calc(100% - 32px);
 }
 .variable-text--multiline .variable-text__editor {
   min-height: 72px;
@@ -397,10 +409,10 @@ onBeforeUnmount(() => {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.variable-text__editor:hover {
+.variable-text:hover {
   border-color: var(--color-accent);
 }
-.variable-text__editor:focus {
+.variable-text:focus-within {
   border-color: var(--color-accent);
   box-shadow: 0 0 0 2px var(--color-accent-soft);
 }
@@ -417,25 +429,6 @@ onBeforeUnmount(() => {
   user-select: all;
   cursor: pointer;
 }
-.variable-text--inline .variable-text__editor {
-  flex: 0 1 auto;
-  min-height: 1lh;
-  max-height: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  line-height: inherit;
-  box-shadow: none;
-}
-.variable-text--inline.variable-text--editable .variable-text__editor {
-  padding-right: 40px;
-}
-.variable-text--inline .variable-text__editor[aria-readonly='true'] {
-  overflow: hidden;
-}
 .variable-text__actions {
   position: absolute;
   top: 1px;
@@ -446,6 +439,11 @@ onBeforeUnmount(() => {
   justify-content: center;
   width: 32px;
   border-left: 1px solid var(--td-border-level-2-color, var(--color-edge));
+}
+.variable-text--multiline:not(.variable-text--inline) .variable-text__actions {
+  bottom: auto;
+  height: 32px;
+  border-left: 0;
 }
 .variable-text__anchor {
   position: absolute;
