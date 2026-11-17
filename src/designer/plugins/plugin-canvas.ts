@@ -5,6 +5,8 @@ import type { ElementNode, PageNode } from '@/core/types'
 import type { EditorContext } from '@/designer/context/editor-context'
 import type { ElementPatch } from '@/studio-types'
 
+import { finishElementCreation } from '@/designer/tools'
+
 import type { PluginScope } from './plugin-scope'
 import type { PluginPermission } from './types'
 
@@ -35,6 +37,7 @@ export function createPluginCanvas(
       const node = host.store().element.add(type, cloneDeep(patch), pageId)
       if (node) {
         host.store().selection.set([node.id])
+        finishElementCreation(host.store(), type)
       }
     },
     beginEdit(id: string): PluginElementEdit | undefined {

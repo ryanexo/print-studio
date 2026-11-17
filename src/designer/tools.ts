@@ -1,4 +1,5 @@
 import type { ElementDefinition } from '@/core/element-registry'
+import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { elementRegistry } from '@/core/element-registry'
 /**
@@ -65,6 +66,15 @@ export function findToolById(
   registry = elementRegistry,
 ): ToolItem | undefined {
   return buildToolList(registry).find((tool) => tool.id === id)
+}
+
+export function finishElementCreation(store: EditorStore, type: string): void {
+  if (
+    !store.view.settings.clickToCreate &&
+    store.view.activeTool === `element:${type}`
+  ) {
+    store.view.setTool('select')
+  }
 }
 
 /**

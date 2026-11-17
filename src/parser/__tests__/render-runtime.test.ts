@@ -272,14 +272,20 @@ describe('render execution routing', () => {
   it('preserves a non-default locale rather than translating worker warnings to Chinese', async () => {
     i18n.global.setLocaleMessage('worker-test', {
       elements: {
-        tableElement: { rowsUnboundWarning: 'Unbound rows' },
+        tableElement: {
+          rowsBindingFailed: 'Missing collection: {bindingPath}',
+        },
       },
     })
     i18n.global.locale.value = 'worker-test'
     const { runtime } = setup()
-    const result = await runtime.html(documentWith('table'), {})
+    const document = documentWith('table')
+    document.pages[0].elements[0].bindings = { rows: 'missing' }
+    const result = await runtime.html(document, {})
     expect(
-      result.warnings.some((warning) => warning.includes('Unbound rows')),
+      result.warnings.some((warning) =>
+        warning.includes('Missing collection: missing'),
+      ),
     ).toBe(true)
   })
 

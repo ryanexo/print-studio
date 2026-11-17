@@ -122,7 +122,7 @@ let editingNode: ElementNode | undefined
 const editStyle = computed(() => {
   return {
     ...definition.value?.inlineEditable?.style?.(props.node, props.pxPerMm),
-    background: '#ffffff',
+    background: 'transparent',
   }
 })
 

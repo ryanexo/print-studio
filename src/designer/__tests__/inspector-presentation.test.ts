@@ -425,7 +425,9 @@ describe('inspector presentation', () => {
       expect(sectionTitles()).toContain('汇总行排版')
       expect(sectionTitles()).toContain('汇总行样式')
       expect(sectionTitles()).toContain('表头高度')
-      expect(sectionTitles()).toContain('表头样式')
+      expect(sectionTitles()).toEqual(
+        expect.arrayContaining(['背景与文字', '对齐与间距', '表头边框']),
+      )
       expect(sectionTitles()).toContain('表头分页')
 
       store.element.updateProps(node.id, {
@@ -440,7 +442,9 @@ describe('inspector presentation', () => {
       expect(sectionTitles()).not.toContain('汇总行排版')
       expect(sectionTitles()).not.toContain('汇总行样式')
       expect(sectionTitles()).not.toContain('表头高度')
-      expect(sectionTitles()).not.toContain('表头样式')
+      for (const title of ['背景与文字', '对齐与间距', '表头边框']) {
+        expect(sectionTitles()).not.toContain(title)
+      }
       expect(sectionTitles()).not.toContain('表头分页')
 
       store.element.updateProps(node.id, {
@@ -453,7 +457,9 @@ describe('inspector presentation', () => {
       })
       await nextTick()
       expect(sectionTitles()).toContain('汇总行样式')
-      expect(sectionTitles()).toContain('表头样式')
+      expect(sectionTitles()).toEqual(
+        expect.arrayContaining(['背景与文字', '对齐与间距', '表头边框']),
+      )
       expect(sectionTitles()).not.toContain('表头分页')
       expect(node.props.summary).toMatchObject({ style: { color: '#ff0000' } })
     } finally {

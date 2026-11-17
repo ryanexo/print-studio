@@ -107,14 +107,17 @@ describe('click element creation', () => {
       store.view.updateSettings({ clickToCreate: true })
       simulateElementCreation(type, 50, 50)
       simulateElementCreation(type, 100, 100)
+      simulateElementCreation(type, 120, 120, 40)
 
-      expect(getPage().elements).toHaveLength(2)
+      expect(getPage().elements).toHaveLength(3)
       expect(store.view.activeTool).toBe(`element:${type}`)
+      expect(store.selection.ids).toEqual([getPage().elements[2].id])
 
       store.view.updateSettings({ clickToCreate: false })
       simulateElementCreation(type, 150, 150)
 
-      expect(getPage().elements).toHaveLength(2)
+      expect(getPage().elements).toHaveLength(3)
+      expect(store.view.activeTool).toBe(`element:${type}`)
     },
   )
 
@@ -122,11 +125,14 @@ describe('click element creation', () => {
     'draws %s by dragging with click placement disabled',
     (type) => {
       const store = useEditorStore()
+      store.view.setTool(`element:${type}`)
       store.history.reset()
       simulateElementCreation(type, 50, 50, 40)
 
       expect(getPage().elements).toHaveLength(1)
       expect(getPage().elements[0].width).toBeCloseTo(40 / PX_PER_MM, 1)
+      expect(store.view.activeTool).toBe('select')
+      expect(store.selection.ids).toEqual([getPage().elements[0].id])
       expect(store.element.draftElement).toBeNull()
       store.history.undo()
       expect(getPage().elements).toHaveLength(0)
@@ -247,11 +253,13 @@ describe('drag creation size constraints', () => {
 
   it('discards a cancelled undersized table without recording history', () => {
     const store = useEditorStore()
+    store.view.setTool('element:table')
     simulateElementCreation('table', 100, 100, 15, { cancel: true })
 
     expect(getPage().elements).toHaveLength(0)
     expect(store.element.draftElement).toBeNull()
     expect(store.element.draftPageId).toBe('')
+    expect(store.view.activeTool).toBe('element:table')
     expect(store.history.canUndo).toBe(false)
   })
 

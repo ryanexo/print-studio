@@ -220,7 +220,7 @@ describe('designer form controls', () => {
     expect(store.element.get(node.id)?.props.color).toBe('#ff0000')
   })
 
-  it('places stacked binding actions above the full-width column editor', async () => {
+  it('places data source selection above the column editor without trailing hints', async () => {
     const store = ctx.store()
     const node = store.element.add('table')
     const field = tableElement.inspectorSections
@@ -244,22 +244,21 @@ describe('designer form controls', () => {
         return actions.element.closest('.field-table') !== null
       }),
     ).toBe(true)
-    const toolbar = wrapper.get('.inspector-field__binding')
-    expect(toolbar.get('button').text()).toBe('绑定数据字段')
+    const toolbar = wrapper.get('.table-data-source')
+    expect(toolbar.text()).toContain('数据来源')
     expect(toolbar.findComponent(FieldTable).exists()).toBe(false)
     expect(wrapper.findComponent(FieldTable).exists()).toBe(true)
 
-    await toolbar.get('button').trigger('click')
+    toolbar.getComponent({ name: 'TRadioGroup' }).vm.$emit('change', 'dynamic')
+    await nextTick()
     const picker = wrapper.getComponent({ name: 'binding-picker' })
     expect(picker.props('mode')).toBe('collection')
     picker.vm.$emit('apply', 'data.items')
     await nextTick()
 
-    const bindingHint = wrapper.get('.inspector-field__hints')
-
     expect(node.bindings?.rows).toBe('data.items')
-    expect(bindingHint.getComponent(HintText).text()).toContain('data.items')
-    expect(bindingHint.element.closest('.designer-field')).toBeNull()
+    expect(toolbar.text()).toContain('data.items')
+    expect(wrapper.find('.inspector-field__hints').exists()).toBe(false)
     expect(wrapper.findComponent({ name: 'binding-picker' }).exists()).toBe(
       false,
     )

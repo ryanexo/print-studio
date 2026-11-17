@@ -70,6 +70,8 @@ const plugin = definePlugin({
 
 自定义绘制覆盖层可通过 `ctx.canvas.getToolProps(type)`（需要 `canvas` 权限）读取元素默认属性与当前会话工具设置合并并经 `normalizeProps` 归一化后的独立副本，用于绘制预览和创建；几何及内容属性仍由绘制流程提供。内置钢笔工具通过此能力同步描边颜色和线宽。
 
+通过 `ctx.canvas.add` 成功创建元素后，宿主选中新元素；当前工具与元素类型匹配且未勾选「连续放置」时，自动切换到选择工具。
+
 元素定义可选的 `toolHints.create` 和 `toolHints.edit` 分别提供创建工具和单选编辑时的工具提示；未提供时使用通用提示。动态文案可通过 getter 返回，以响应语言切换。
 
 插件需要临时占用工具提示栏时，可通过 `ctx.extensions.contribute` 向 `designer.tool.hint` 注册函数（`apiVersion: '1.0'`，需要 `panels` 权限）。函数返回字符串时覆盖默认提示，返回 `undefined` 时让出；多个贡献按 `order` 从小到大取首个有效结果，插件卸载后自动移除。

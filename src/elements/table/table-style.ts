@@ -10,6 +10,8 @@ import { isNoColor } from '@/core/render/color'
 import { ptToMm, PX_PER_MM } from '@/core/units'
 import { trans } from '@/locales/runtime'
 
+import { resolveTableHeaderStyle } from './table-cell-style'
+
 export type TableHAlign = 'center' | 'left' | 'right'
 export type TableVAlign = 'bottom' | 'middle' | 'top'
 export type TableLineStyle = 'dashed' | 'dotted' | 'solid'
@@ -70,6 +72,7 @@ export interface TableColumn {
   fontSize?: number
   /** 单元格内容格式化（金额 / 日期 / 数字…） */
   format?: TableCellFormat
+  headerStyle?: TableCellOverride
   maxWidthMm?: number
   /** 纵向动态合并：相邻行取值相同时按列合并单元格 */
   mergeSame?: boolean
@@ -552,9 +555,18 @@ export function resolveHeaderHeightMm(props: TableProps): number {
   }
   const fontSize = Math.max(2, props.headerFontSize ?? props.fontSize ?? 9)
   const padding = Math.max(0, props.headerPaddingMm ?? props.padding ?? 0)
+  const columnHeights = props.columns.map((column) => {
+    const style = resolveTableHeaderStyle(props, column)
+    return (
+      ptToMm(Math.max(2, style.fontSize)) * TABLE_LINE_HEIGHT +
+      Math.max(0, style.paddingMm) * 2
+    )
+  })
   return (
-    (ptToMm(fontSize) * TABLE_LINE_HEIGHT +
-      padding * 2 +
+    (Math.max(
+      ptToMm(fontSize) * TABLE_LINE_HEIGHT + padding * 2,
+      ...columnHeights,
+    ) +
       resolveTableBorderHeightMm(props)) *
     Math.max(1, props.headerRows?.length ?? 0)
   )

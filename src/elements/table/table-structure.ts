@@ -166,6 +166,7 @@ export function resizeTableColumnPair(
   widths: number[],
   index: number,
   deltaMm: number,
+  minimumWidthMm = 0.2,
 ): TableColumn[] {
   const nextIndex = index + 1
   const total = widths[index] + widths[nextIndex]
@@ -175,12 +176,16 @@ export function resizeTableColumnPair(
     return columns
   }
   const minimum = Math.max(
-    0.2,
+    Math.min(widths[index], Math.max(0.2, minimumWidthMm)),
     column.minWidthMm ?? 0,
     total - (next.maxWidthMm || total),
   )
   const maximum = Math.min(
-    total - Math.max(0.2, next.minWidthMm ?? 0),
+    total -
+      Math.max(
+        Math.min(widths[nextIndex], Math.max(0.2, minimumWidthMm)),
+        next.minWidthMm ?? 0,
+      ),
     column.maxWidthMm || total,
   )
   if (maximum < minimum) {

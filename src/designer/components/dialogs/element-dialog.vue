@@ -216,7 +216,7 @@ watch(
       finishPreview(false)
     }
   },
-  { immediate: true },
+  { flush: 'sync', immediate: true },
 )
 
 watch(

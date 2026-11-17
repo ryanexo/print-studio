@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { useElementSize } from '@vueuse/core'
 import { computed, ref } from 'vue'
 
 import type { ElementNode } from '@/core/types'
 import type { TableProps } from '@/elements/table/table-style'
 
+import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
 import {
   createDataContext,
   resolveElementNode,
@@ -28,6 +30,7 @@ import VariableTextField from '../variable-text/variable-text-field.vue'
 import FieldBoolean from './field-boolean.vue'
 import FieldTableMergeRules from './field-table-merge-rules.vue'
 import FieldTable from './field-table.vue'
+import { resolveTablePreviewLayout } from './table-preview-layout'
 import { useTableColumnResize } from './use-table-column-resize'
 import { useTableColumns } from './use-table-columns'
 import { useTableHeaderSelection } from './use-table-header-selection'
@@ -44,6 +47,8 @@ const ctx = useEditorContext()
 const store = ctx.store()
 const selectedColumn = ref(0)
 const advancedColumn = ref(false)
+const viewport = ref<HTMLElement>()
+const { width: viewportWidth } = useElementSize(viewport)
 const tableProps = computed(() => {
   return normalizeTableProps(model.value) as unknown as TableProps
 })
@@ -62,20 +67,11 @@ const headerMap = computed(() => {
 const columnWidths = computed(() => {
   return resolveColumnWidthsMm(tableProps.value, props.node?.width ?? 120)
 })
-const totalColumnWidth = computed(() => {
-  return (
-    columnWidths.value.reduce((total, width) => {
-      return total + width
-    }, 0) || 1
-  )
+const previewLayout = computed(() => {
+  return resolveTablePreviewLayout(columnWidths.value, viewportWidth.value)
 })
-const minimumTableWidth = computed(() => {
-  return Math.max(
-    280,
-    ...columnWidths.value.map((width) => {
-      return (80 * totalColumnWidth.value) / width
-    }),
-  )
+const pixelsPerMm = computed(() => {
+  return previewLayout.value.pixelsPerMm
 })
 const previewRows = computed(() => {
   let resolved = tableProps.value
@@ -167,13 +163,19 @@ const {
     commit()
   },
 })
-const { resizeColumn } = useTableColumnResize({
+const { blockedColumn, resizeColumn } = useTableColumnResize({
   commit,
   onColumnSelect: setSelectedColumn,
+  pixelsPerMm,
   table: tableProps,
   widths: columnWidths,
   write: updateProps,
 })
+const { popupProps } = usePopupLayer(
+  {},
+  'popup',
+  () => blockedColumn.value !== null,
+)
 
 function updateProps(patch: Record<string, unknown>): void {
   if (props.widthOnly) {
@@ -313,16 +315,16 @@ useRestoredUiState('column', (column) => {
             </t-button>
           </template>
         </div>
-        <div class="table-structure__viewport">
+        <div ref="viewport" class="table-structure__viewport">
           <table
             class="table-structure__table"
-            :style="{ minWidth: `${minimumTableWidth}px` }"
+            :style="{ width: `${previewLayout.width}px` }"
           >
             <colgroup>
               <col
-                v-for="(width, index) in columnWidths"
+                v-for="(width, index) in previewLayout.columnWidths"
                 :key="index"
-                :style="{ width: `${(width / totalColumnWidth) * 100}%` }"
+                :style="{ width: `${width}px` }"
               />
             </colgroup>
             <thead>
@@ -349,17 +351,26 @@ useRestoredUiState('column', (column) => {
                       {{ column.bind }}
                     </span>
                   </button>
-                  <button
+                  <t-popup
                     v-if="index < tableProps.columns.length - 1"
-                    type="button"
-                    class="table-structure__resize"
-                    :aria-label="trans('designer.tableStructure.resizeColumn')"
-                    :title="trans('designer.tableStructure.resizeColumn')"
-                    @pointerdown.stop="resizeColumn($event, index)"
-                    @click="selectColumn(index)"
+                    v-bind="popupProps"
+                    :visible="blockedColumn === index"
+                    :content="trans('designer.tableStructure.resizeLimit')"
+                    placement="top"
                   >
-                    <icon name="drag" class="h-3.5 w-3.5" />
-                  </button>
+                    <button
+                      type="button"
+                      class="table-structure__resize"
+                      :aria-label="
+                        trans('designer.tableStructure.resizeColumn')
+                      "
+                      :title="trans('designer.tableStructure.resizeColumn')"
+                      @pointerdown.stop="resizeColumn($event, index)"
+                      @click="selectColumn(index)"
+                    >
+                      <icon name="drag" class="h-3.5 w-3.5" />
+                    </button>
+                  </t-popup>
                 </th>
               </tr>
               <template v-if="tableProps.headerVisible !== false">
@@ -566,7 +577,7 @@ useRestoredUiState('column', (column) => {
   background: var(--td-brand-color-light);
   box-shadow: inset 0 0 0 1px var(--td-brand-color);
 }
-.table-structure__header--selected :deep(.variable-text__editor) {
+.table-structure__header--selected :deep(.variable-text) {
   background: transparent;
 }
 .table-structure__viewport {
@@ -619,8 +630,10 @@ useRestoredUiState('column', (column) => {
   gap: 8px;
   flex-wrap: wrap;
 }
-.table-structure__header-input :deep(.variable-text__editor) {
+.table-structure__header-input :deep(.variable-text) {
   background: var(--color-panel-3);
+}
+.table-structure__header-input :deep(.variable-text__editor) {
   font: inherit;
 }
 .table-structure :deep(.field-table__entry--sortable) {

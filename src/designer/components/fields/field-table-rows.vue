@@ -12,7 +12,6 @@ import { useTableDraft } from './use-table-draft'
 
 const props = defineProps<{
   propsObject: Record<string, unknown>
-  rowsBinding?: string
 }>()
 const emit = defineEmits<{
   commit: []
@@ -216,10 +215,6 @@ onBeforeUnmount(commitText)
 
 <template>
   <div class="table-rows">
-    <hint-text
-      v-if="rowsBinding"
-      :text="trans('designer.fieldTable.boundRowsHint')"
-    />
     <div class="table-rows__controls">
       <div class="table-rows__toolbar">
         <t-button
@@ -272,8 +267,6 @@ onBeforeUnmount(commitText)
         </span>
       </div>
     </div>
-    <hint-text :text="trans('designer.fieldTable.gridHelp')" />
-    <hint-text :text="trans('designer.fieldTable.mergePreservesContent')" />
     <div class="table-rows__viewport">
       <div
         ref="grid"

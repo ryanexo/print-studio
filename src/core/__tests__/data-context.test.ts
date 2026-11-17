@@ -22,6 +22,13 @@ afterEach(() => {
 })
 
 describe('element binding capabilities', () => {
+  it('uses static table rows without reporting a missing dynamic source', () => {
+    const node = createElement('table')
+    const warnings = new WarningCollector()
+    const resolved = resolveElementNode(node, createDataContext({}), warnings)
+    expect(resolved.props.rows).toEqual(node.props.rows)
+    expect(warnings.list()).toEqual([])
+  })
   it('resolves custom bindings without element type branches', () => {
     elementRegistry.register(
       defineElement({
@@ -85,12 +92,14 @@ describe('element binding capabilities', () => {
     expect(warnings.list()).toEqual([])
   })
 
-  it('keeps design rows and reports invalid collections', () => {
+  it('does not fall back to static rows when a dynamic collection is invalid', () => {
     const node = createElement('table', { bindings: { rows: 'missing' } })
     const warnings = new WarningCollector()
     const resolved = resolveElementNode(node, createDataContext({}), warnings)
 
-    expect(resolved.props.rows).toEqual(node.props.rows)
+    expect(resolved.props.rows).toEqual([])
+    expect(resolved.props.sourceRows).toEqual([])
+    expect(node.props.rows).not.toEqual([])
     expect(warnings.list()).toHaveLength(1)
     expect(warnings.list()[0]).toContain('missing')
   })
