@@ -7,6 +7,7 @@
  */
 
 import type { TextContent } from '@/core/render/rich-text'
+import type { BrowserRichTextMeasurement } from '@/core/render/rich-text-browser'
 import type {
   RichTextLayout,
   RichTextLayoutOptions,
@@ -63,7 +64,11 @@ export function textLayoutOptions(
   }
 }
 
-export function layoutText(props: TextProps, width: number): RichTextLayout {
+export function layoutText(
+  props: TextProps,
+  width: number,
+  measurement: BrowserRichTextMeasurement = 'lines',
+): RichTextLayout {
   const options = textLayoutOptions(props, width)
   const html =
     props.content.format === 'rich'
@@ -74,7 +79,12 @@ export function layoutText(props: TextProps, width: number): RichTextLayout {
         )
       : undefined
   const browserLayout = html
-    ? measureBrowserRichText(html, options, props.fragment?.imageScales)
+    ? measureBrowserRichText(
+        html,
+        options,
+        props.fragment?.imageScales,
+        props.fragment ? 'lines' : measurement,
+      )
     : undefined
   const layout = browserLayout ?? layoutTextContent(props.content, options)
   if (html && !browserLayout) {

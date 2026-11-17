@@ -23,7 +23,11 @@ const text = computed(() => {
 })
 const html = computed(() => {
   return renderRichTextLayoutHtml(
-    layoutText(props.node.props as unknown as TextProps, props.node.width),
+    layoutText(
+      props.node.props as unknown as TextProps,
+      props.node.width,
+      'box',
+    ),
     props.pxPerMm,
   )
 })
@@ -50,7 +54,19 @@ const styleObject = computed(() => {
     >
       {{ text }}
     </template>
-    <!-- eslint-disable-next-line vue/no-v-html -- Shared renderer escapes text and attributes. -->
-    <div v-else style="flex-shrink: 0" v-html="html"></div>
+    <!-- eslint-disable vue/no-v-html -- Shared renderer escapes text and attributes. -->
+    <div
+      v-else
+      class="text-preview__rich-content"
+      style="flex-shrink: 0"
+      v-html="html"
+    ></div>
+    <!-- eslint-enable vue/no-v-html -->
   </div>
 </template>
+
+<style scoped>
+.text-preview__rich-content :deep(*) {
+  cursor: inherit !important;
+}
+</style>

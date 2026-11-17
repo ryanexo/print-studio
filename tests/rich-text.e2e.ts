@@ -1,5 +1,132 @@
 import { expect, test } from '@playwright/test'
 
+test('previews and measures auto height without measuring each character', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const result = await page.evaluate(async () => {
+    const { registerBuiltinElements } = await import('/src/elements/index.ts')
+    const { createElement } = await import('/src/core/document-model.ts')
+    const { layoutText } = await import('/src/elements/shared/text-style.ts')
+    registerBuiltinElements()
+    const value = `<p style="margin:3mm;padding:4mm;border:1mm solid red">${'富文本输入测试。'.repeat(1250)}</p>`
+    const node = createElement('text', {
+      props: { content: { format: 'rich', value }, padding: 2 },
+      width: 100,
+    })
+    const original = Range.prototype.getClientRects
+    const originalStyle = window.getComputedStyle
+    let calls = 0
+    let styleCalls = 0
+    Range.prototype.getClientRects = function () {
+      calls += 1
+      return original.call(this)
+    }
+    window.getComputedStyle = function (...args) {
+      styleCalls += 1
+      return originalStyle.apply(this, args)
+    }
+    try {
+      const box = layoutText(node.props, node.width, 'box')
+      const auto = createElement('text', {
+        props: { ...node.props, autoHeight: true },
+        width: node.width,
+      })
+      const boxCalls = calls
+      const exact = layoutText(node.props, node.width)
+      const exactStyleCalls = styleCalls
+      const fragment = layoutText(
+        { ...node.props, fragment: { end: 2, start: 1 } },
+        node.width,
+        'box',
+      )
+      return {
+        autoHeight: auto.height,
+        boxCalls,
+        boxHeight: box.height,
+        exactCalls: calls,
+        exactHeight: exact.height,
+        exactStyleCalls,
+        fragmentLines: fragment.lines.length,
+        fragmentOffset: fragment.htmlOffset,
+        sameHtml: box.html === exact.html,
+      }
+    } finally {
+      Range.prototype.getClientRects = original
+      window.getComputedStyle = originalStyle
+    }
+  })
+  expect(result.boxCalls).toBe(0)
+  expect(result.exactCalls).toBeGreaterThan(10000)
+  expect(result.exactStyleCalls).toBeLessThan(10)
+  expect(result.autoHeight).toBeCloseTo(result.exactHeight + 4, 4)
+  expect(result.boxHeight).toBeCloseTo(result.exactHeight, 4)
+  expect(result.sameHtml).toBe(true)
+  expect(result.fragmentLines).toBe(1)
+  expect(result.fragmentOffset).toBeGreaterThan(0)
+})
+
+test('keeps long rich text input and composition updates free of character measurement', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.waitForFunction(() => '__designer' in window)
+  const id = await page.evaluate(() => {
+    const target = window as unknown as {
+      __designer: import('../src/designer/context/editor-context').EditorContext
+    }
+    const store = target.__designer.store()
+    store.document.create()
+    const node = store.element.add('text', {
+      props: {
+        autoHeight: true,
+        content: { format: 'rich', value: `<p>${'富文本。'.repeat(2500)}</p>` },
+      },
+      width: 100,
+    })
+    if (!node) {
+      throw new Error('Text element is missing')
+    }
+    store.selection.set([node.id])
+    Range.prototype.getClientRects = function () {
+      throw new Error('Canvas input must not measure individual characters')
+    }
+    return node.id
+  })
+  const input = page.locator('[data-inspector-key="content"] textarea')
+  await expect(input).toBeVisible()
+  const source = `<p>${'富文本。'.repeat(2500)}</p>`
+  await input.focus()
+  await input.press('End')
+  await input.pressSequentially('AB')
+  await input.dispatchEvent('compositionstart', { data: '' })
+  await input.evaluate((element) => {
+    const textarea = element as HTMLTextAreaElement
+    textarea.value += '中文'
+    textarea.dispatchEvent(
+      new InputEvent('input', {
+        bubbles: true,
+        data: '中文',
+        inputType: 'insertCompositionText',
+        isComposing: true,
+      }),
+    )
+  })
+  await input.dispatchEvent('compositionend', { data: '中文' })
+  await input.dispatchEvent('input')
+  await expect(input).toHaveValue(`${source}AB中文`)
+  const element = page.locator(`[data-element-id="${id}"] .rich-text__content`)
+  await expect(element).toContainText('AB中文')
+  await expect(element).toHaveCSS('cursor', 'move')
+  const saved = await page.evaluate((id) => {
+    const target = window as unknown as {
+      __designer: import('../src/designer/context/editor-context').EditorContext
+    }
+    return target.__designer.store().element.get(id)?.props.content
+  }, id)
+  expect(saved).toEqual({ format: 'rich', value: `${source}AB中文` })
+})
+
 test('preserves every allowed CSS property in browser HTML', async ({
   page,
 }) => {
