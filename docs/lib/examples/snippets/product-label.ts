@@ -1,5 +1,5 @@
 import { createDesigner } from '@printstack/print-studio'
-import type { DesignStudio } from '@printstack/print-studio'
+import type { Designer } from '@printstack/print-studio'
 
 export type ProductLabelInput = {
   items: Array<{
@@ -27,10 +27,7 @@ export const productLabelInput: ProductLabelInput = {
 }
 
 /** 单枚标签：底框 + 品名规格 + 价格 + 条码，由循环区块 grid 平铺 */
-export function buildLabelElements(
-  studio: DesignStudio,
-  pageId: string,
-): string[] {
+export function buildLabelElements(studio: Designer, pageId: string): string[] {
   const page = studio.page.get(pageId)
   if (!page) {
     throw new Error('页面不存在')
@@ -78,7 +75,7 @@ export function buildLabelElements(
   return [card.id, name.id, spec.id, price.id, code.id]
 }
 
-export function buildProductLabels(studio: DesignStudio): void {
+export function buildProductLabels(studio: Designer): void {
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
   studio.document.rename('商品标签')
   const page = studio.page.active

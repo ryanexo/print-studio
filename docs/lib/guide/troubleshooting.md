@@ -26,7 +26,7 @@ Vue 页面内优先使用 `useDesigner()`，实例随 Vue 作用域自动清理�
 
 ### useDesigner 的 onSave 或 initialDocument 没生效
 
-检查是否复用了显式或祖先注入的上下文。复用时不重新应用创建选项，配置应放在上下文创建处。替换文档使用 `studio.document.load/loadJson`，见 [useDesigner()](../reference/vue-designer#useprintstudio)。
+检查是否复用了显式或祖先注入的上下文。复用时不重新应用创建选项，配置应放在上下文创建处。替换文档使用 `studio.document.load/loadJson`，见 [useDesigner()](../reference/vue-designer#usedesigner)。
 
 ### 返回了 disposed 错误
 

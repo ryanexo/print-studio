@@ -5,7 +5,10 @@ import type { PrintDocument } from '@/core/types'
 import type { PrintDesignerProps } from '@/designer/types'
 
 import { createEditorRuntime } from '@/designer/context/editor-runtime'
-import { getStudioContext, onStudioDispose } from '@/designer/facade/bindings'
+import {
+  getDesignerContext,
+  onDesignerDispose,
+} from '@/designer/facade/bindings'
 import { createPresetDocument } from '@/designer/presets'
 
 import type { DesignerFrameProps } from './view'
@@ -21,7 +24,7 @@ const emit = defineEmits<{
 }>()
 const container = ref<HTMLElement>()
 const context =
-  (props.studio ? getStudioContext(props.studio) : props.context) ??
+  (props.studio ? getDesignerContext(props.studio) : props.context) ??
   createEditorRuntime({
     createDocument: () => createPresetDocument(props.presets),
     elements: props.elements,
@@ -34,7 +37,7 @@ const context =
 let disposeFrame: (() => void) | undefined
 let disposed = false
 const offDispose = props.studio
-  ? onStudioDispose(props.studio, dispose)
+  ? onDesignerDispose(props.studio, dispose)
   : undefined
 const viewProps = shallowReactive<DesignerFrameProps>({
   context,

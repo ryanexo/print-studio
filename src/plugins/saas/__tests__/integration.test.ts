@@ -5,8 +5,8 @@ import { nextTick } from 'vue'
 import type { PrintDocument } from '@/core/types'
 
 import { createSeedDocument } from '@/core/document-model'
+import { createDesigner } from '@/create-designer'
 import { createEditorContext } from '@/designer/context/editor-context'
-import { createDesigner } from '@/studio'
 
 import type { SaasClient } from '../types'
 

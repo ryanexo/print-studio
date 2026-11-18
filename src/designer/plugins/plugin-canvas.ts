@@ -2,8 +2,8 @@ import { cloneDeep } from 'es-toolkit'
 
 import type { ElementDefinition } from '@/core/element-registry'
 import type { ElementNode, PageNode } from '@/core/types'
+import type { ElementPatch } from '@/designer-types'
 import type { EditorContext } from '@/designer/context/editor-context'
-import type { ElementPatch } from '@/studio-types'
 
 import { finishElementCreation } from '@/designer/tools'
 

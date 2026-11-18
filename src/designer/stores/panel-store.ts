@@ -3,7 +3,7 @@ import type { Component } from 'vue'
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowReactive } from 'vue'
 
-import type { PreferenceStorage } from '@/studio-types'
+import type { PreferenceStorage } from '@/designer-types'
 
 import { createId } from '@/core/document-model'
 import { clamp } from '@/core/units'

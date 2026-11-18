@@ -1,5 +1,5 @@
 import { createDesigner } from '@printstack/print-studio'
-import type { DesignStudio } from '@printstack/print-studio'
+import type { Designer } from '@printstack/print-studio'
 
 export type BatchCodesInput = {
   assets: Array<{ name: string; assetNo: string; qrPayload: string }>
@@ -16,7 +16,7 @@ export const batchCodesInput: BatchCodesInput = {
 }
 
 /** 资产标签：二维码 + 一维码双码同排，grid 平铺、超页自动分页 */
-export function buildBatchCodes(studio: DesignStudio): void {
+export function buildBatchCodes(studio: Designer): void {
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
   studio.document.rename('资产码标')
   const page = studio.page.active

@@ -5,8 +5,8 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import type { ErrorRuntime } from '@/components/error-fallback/core'
 import type { ElementRegistry } from '@/core/element-registry'
 import type { PrintDocument } from '@/core/types'
+import type { DocumentStorage, PreferenceStorage } from '@/designer-types'
 import type { ParserRegistry } from '@/parser/types'
-import type { DocumentStorage, PreferenceStorage } from '@/studio-types'
 
 import {
   assertDocumentHasPages,
@@ -22,7 +22,7 @@ import type { createUiStore } from './ui-store'
 
 const STORAGE_KEY = 'print-studio:document'
 
-export type { DocumentStorage } from '@/studio-types'
+export type { DocumentStorage } from '@/designer-types'
 
 export interface DocumentStoreOptions {
   createDocument?: () => PrintDocument

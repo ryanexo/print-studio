@@ -1,5 +1,5 @@
+import type { DocumentStorage } from '@/designer-types'
 import type { EditorRuntimeOptions } from '@/designer/context/editor-runtime'
-import type { DocumentStorage } from '@/studio-types'
 
 import { createStartupLoading } from '@/designer/components/startup/startup-loading'
 

@@ -20,6 +20,8 @@ export type {
   PageTemplate,
   PrintDocument,
 } from './core/types'
+export { createDesigner } from './create-designer'
+export type * from './designer-types'
 export { PLUGIN_API_VERSION } from './designer/plugins/extension-points'
 export type {
   ExtensionContribution,
@@ -68,6 +70,3 @@ export type {
   PreviewHandle,
 } from './runtime/browser-output'
 export { createPrinter } from './runtime/print-renderer'
-export { createDesigner } from './studio'
-export type * from './studio-types'
-export type { DesignStudio as PrintStudio } from './studio-types'

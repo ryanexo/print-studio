@@ -21,12 +21,11 @@ import { createBrowserOutput } from './browser-output'
 import { createDocumentOutput } from './document-output'
 import { createRegistries } from './registries'
 
-export interface PrintRendererOptions
-  extends RegistryOptions, RuntimeConfigOptions {
+export interface PrinterOptions extends RegistryOptions, RuntimeConfigOptions {
   errors?: ErrorRuntime
 }
 
-export function createPrinter(options: PrintRendererOptions = {}) {
+export function createPrinter(options: PrinterOptions = {}) {
   const config = createRuntimeConfig(options)
   const errors = options.errors ?? createErrorRuntime()
   const registries = createRegistries({
@@ -126,4 +125,3 @@ export function createPrinter(options: PrintRendererOptions = {}) {
 }
 
 export type Printer = ReturnType<typeof createPrinter>
-export type PrintRenderer = Printer

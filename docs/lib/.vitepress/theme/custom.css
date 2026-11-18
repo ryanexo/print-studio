@@ -295,8 +295,17 @@
   border-radius: 12px;
   text-align: center;
   background:
-    radial-gradient(120% 140% at 50% 120%, rgba(255, 255, 255, 0.16), transparent 60%),
-    linear-gradient(135deg, var(--ps-brand-8) 0%, var(--ps-brand-7) 55%, var(--ps-brand-5) 100%);
+    radial-gradient(
+      120% 140% at 50% 120%,
+      rgba(255, 255, 255, 0.16),
+      transparent 60%
+    ),
+    linear-gradient(
+      135deg,
+      var(--ps-brand-8) 0%,
+      var(--ps-brand-7) 55%,
+      var(--ps-brand-5) 100%
+    );
 }
 .ps-home-cta h3 {
   margin: 0 0 12px;

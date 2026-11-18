@@ -1,9 +1,9 @@
 import type { PrintDocument } from '@/core/types'
+import type { DesignerOptions } from '@/designer-types'
 import type {
   DesignerPluginFactory,
   PluginDefinition,
 } from '@/designer/plugins/types'
-import type { PrintStudioOptions } from '@/studio-types'
 
 import type { SaasPluginOptions } from './plugin'
 
@@ -119,7 +119,7 @@ export interface SaasPreparationOptions extends Omit<
 
 export interface PreparedSaas {
   designerOptions: Pick<
-    PrintStudioOptions,
+    DesignerOptions,
     | 'initialDocument'
     | 'persistPreferences'
     | 'preferenceStorage'

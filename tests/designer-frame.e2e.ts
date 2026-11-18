@@ -21,7 +21,7 @@ test('installs prepared SaaS services in an embedded designer', async ({
   await page.goto('/')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const result = await page.evaluate(async () => {
-    const studioModule = await import('/src/studio.ts')
+    const designerModule = await import('/src/create-designer.ts')
     const saasModule = await import('/src/plugins/saas/index.ts')
     const modelModule = await import('/src/core/document-model.ts')
     const workspace = modelModule.createSeedDocument()
@@ -47,7 +47,7 @@ test('installs prepared SaaS services in an embedded designer', async ({
       templates: false,
       workspace: true,
     })
-    const studio = studioModule.createDesigner(prepared.designerOptions)
+    const studio = designerModule.createDesigner(prepared.designerOptions)
     const container = document.createElement('div')
     container.style.cssText = 'width: 1024px; height: 640px'
     document.body.append(container)
@@ -760,10 +760,10 @@ for (const mode of ['body', 'container'] as const) {
   }) => {
     await page.goto('/tests/standalone-print-preview.html')
     const result = await page.evaluate(async (mode) => {
-      const { createDesigner } = await import('/src/studio.ts')
+      const { createDesigner } = await import('/src/create-designer.ts')
       const { createElement, createPage } =
         await import('/src/core/document-model.ts')
-      const { getStudioContext } =
+      const { getDesignerContext } =
         await import('/src/designer/facade/bindings.ts')
       const { registerBuiltinElements } = await import('/src/elements/index.ts')
       registerBuiltinElements()
@@ -779,7 +779,7 @@ for (const mode of ['body', 'container'] as const) {
         },
         storage: false,
       })
-      const ctx = getStudioContext(studio)
+      const ctx = getDesignerContext(studio)
       Object.assign(window, { __designer: ctx })
       const off = ctx.events.on('*', console.log)
       const target = document.getElementById('preview')
@@ -828,7 +828,7 @@ for (const mode of ['body', 'container'] as const) {
     await page.evaluate(() => {
       const target = window as unknown as {
         previewHandle: import('../src/runtime/browser-output').PreviewHandle
-        previewStudio: import('../src/studio-types').DesignStudio
+        previewStudio: import('../src/designer-types').Designer
       }
       target.previewHandle.close()
       target.previewStudio.dispose()
@@ -841,7 +841,7 @@ test('standalone previews keep separate data and are released by studio disposal
 }) => {
   await page.goto('/tests/standalone-print-preview.html')
   const result = await page.evaluate(async () => {
-    const { createDesigner } = await import('/src/studio.ts')
+    const { createDesigner } = await import('/src/create-designer.ts')
     const { createElement, createPage } =
       await import('/src/core/document-model.ts')
     const { registerBuiltinElements } = await import('/src/elements/index.ts')
@@ -882,7 +882,7 @@ test('standalone preview cleans up on abort, timeout, render failure and disposa
 }) => {
   await page.goto('/tests/standalone-print-preview.html')
   const results = await page.evaluate(async () => {
-    const { createDesigner } = await import('/src/studio.ts')
+    const { createDesigner } = await import('/src/create-designer.ts')
     const { createPage } = await import('/src/core/document-model.ts')
     await import('/src/designer/mount-print-preview.ts')
     const results: { failed: boolean; mode: string; remaining: number }[] = []

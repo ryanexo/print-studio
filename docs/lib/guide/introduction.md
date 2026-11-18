@@ -41,7 +41,7 @@ Print Studio 不负责模板与业务数据的持久化：模板 JSON 存储由 
 
 ## 创建方式
 
-前两种形态都需要先创建 DesignStudio 实例。按宿主环境选择创建方式：
+前两种形态都需要先创建 Designer 实例。按宿主环境选择创建方式：
 
 | 创建方式 | 来源 | 适用场景 |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ Print Studio 不负责模板与业务数据的持久化：模板 JSON 存储由 
 
 | 对象 | 说明 | 常见操作 |
 | --- | --- | --- |
-| `studio` | DesignStudio 实例的业务操作入口 | `studio.document.loadJson(json)` |
+| `studio` | Designer 实例的业务操作入口 | `studio.document.loadJson(json)` |
 | 打印文档 `PrintDocument` | 可保存为 JSON 的模板模型，含页面、元素与绑定配置 | `studio.document.data` 读取快照 |
 | 打印数据 `input` | 本次输出的客户、订单、明细等数据 | `studio.preview({ customer: { name: '张女士' } })` |
 | `PrintDesigner` | 连接实例的 Vue 可视化设计器组件 | `<PrintDesigner :studio="studio" />` |

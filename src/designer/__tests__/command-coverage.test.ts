@@ -12,7 +12,7 @@ import {
   createEditorContext,
   EditorContextKey,
 } from '../context/editor-context'
-import { createStudioFacade } from '../facade/print-studio'
+import { createDesignerFacade } from '../facade/designer-facade'
 
 registerBuiltinElements()
 
@@ -34,7 +34,7 @@ function createContext() {
 describe('command coverage', () => {
   it('preserves synchronous facade mutations and observes replacement commands', () => {
     const ctx = createContext()
-    const studio = createStudioFacade(ctx)
+    const studio = createDesignerFacade(ctx)
     disposers.push(studio.dispose)
     const events = vi.fn()
     disposers.push(ctx.events.on('command:after', events))

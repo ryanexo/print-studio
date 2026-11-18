@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref } from 'vue'
 
+import type { PreferenceStorage } from '@/designer-types'
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
-import type { PreferenceStorage } from '@/studio-types'
 
 import type {
   DialogSession,

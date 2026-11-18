@@ -1,14 +1,14 @@
 import { cloneDeep } from 'es-toolkit'
 
 import type { PageNode } from '@/core/types'
-import type { PageOptions, PagePatch } from '@/studio-types'
+import type { PageOptions, PagePatch } from '@/designer-types'
 
 import type { EntityReference, FacadeAccess } from './entities'
 
 import { createElementsFacade } from './elements'
 import { createEntityCollection, entityId, requireResult } from './entities'
 
-export type { PageOptions, PagePatch } from '@/studio-types'
+export type { PageOptions, PagePatch } from '@/designer-types'
 
 export function createPagesFacade(
   access: FacadeAccess,

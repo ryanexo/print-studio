@@ -4,7 +4,11 @@ import { createDesigner } from '@printstack/print-studio'
 import CaseRunner from './case-runner.vue'
 import type { RunnerCase } from '../runner'
 import { downloadBlob } from '../snippets/output'
-import { buildOrder, orderInput, renderOrder } from '../../examples/snippets/order'
+import {
+  buildOrder,
+  orderInput,
+  renderOrder,
+} from '../../examples/snippets/order'
 
 async function runBuild() {
   const studio = createDesigner({ storage: false })

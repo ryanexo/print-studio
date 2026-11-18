@@ -47,9 +47,17 @@ interface ElementOptions {
 不经实例构造文档（Worker、服务端组装等场景）时，`@printstack/print-studio/core` 提供框架无关的文档模型函数：
 
 ```ts
-import { createElement, createPage, createTemplate } from '@printstack/print-studio/core'
+import {
+  createElement,
+  createPage,
+  createTemplate,
+} from '@printstack/print-studio/core'
 
-const node = createElement('barcode', { x: 5, y: 5, props: { value: '6901234' } })
+const node = createElement('barcode', {
+  x: 5,
+  y: 5,
+  props: { value: '6901234' },
+})
 // node.id 自动生成，props 按元素定义补全默认值
 ```
 

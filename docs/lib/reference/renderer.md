@@ -6,10 +6,7 @@
 
 ```ts
 import { createPrinter } from '@printstack/print-studio/printer'
-import type {
-  PrintRenderer,
-  PrintRendererOptions,
-} from '@printstack/print-studio/printer'
+import type { Printer, PrinterOptions } from '@printstack/print-studio/printer'
 ```
 
 ## 创建选项
@@ -20,7 +17,7 @@ import type {
     { name: 'errors', type: 'ErrorRuntime', description: '错误运行时；默认创建独立实例；业务提示经规则接入' },
     { name: 'elements', type: 'ElementDefinition[]', description: '元素集合；省略时使用全部内置元素，传入后只注册该集合' },
     { name: 'parsers', type: 'DocumentParser[]', description: '自定义解析器；补充或覆盖同 ID 解析器' },
-    { name: 'rendering', type: '{ fonts?; imageLoadTimeoutMs?; worker?; workerTimeoutMs? }', description: '渲染配置；imageLoadTimeoutMs 默认 15000（ms），控制单张图片加载与解码等待；worker 默认 false，workerTimeoutMs 默认 60000（ms）；fonts 同 DesignStudio' },
+    { name: 'rendering', type: '{ fonts?; imageLoadTimeoutMs?; worker?; workerTimeoutMs? }', description: '渲染配置；imageLoadTimeoutMs 默认 15000（ms），控制单张图片加载与解码等待；worker 默认 false，workerTimeoutMs 默认 60000（ms）；fonts 同 Designer' },
   ]"
 />
 
@@ -106,7 +103,7 @@ import {
 const printer = createPrinter({ elements: [...builtinElements, watermark] })
 ```
 
-## 与 DesignStudio 输出的差异
+## 与 Designer 输出的差异
 
 | 对比项 | `createDesigner()` | `createPrinter()` |
 | --- | --- | --- |
@@ -115,7 +112,7 @@ const printer = createPrinter({ elements: [...builtinElements, watermark] })
 | 输入缺省 | 回退数据源 `sampleData` | 必须显式传入 `{}` 或数据 |
 | Vue 组件 | 可传给 `<PrintDesigner>` | 不可 |
 
-::: warning 参数方向不能互换 `studio.toHTML(input)` 只接收数据；`renderer.toHTML(template, input)` 模板在前。创建选项也不同：`PrintRendererOptions` 仅含 `errors / elements / parsers / rendering`，不含文档、保存与挂载相关选项。:::
+::: warning 参数方向不能互换 `studio.toHTML(input)` 只接收数据；`renderer.toHTML(template, input)` 模板在前。创建选项也不同：`PrinterOptions` 仅含 `errors / elements / parsers / rendering`，不含文档、保存与挂载相关选项。:::
 
 ## 预览与打印
 

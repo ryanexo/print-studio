@@ -1,5 +1,5 @@
 import { createDesigner } from '@printstack/print-studio'
-import type { DesignStudio } from '@printstack/print-studio'
+import type { Designer } from '@printstack/print-studio'
 
 export const outputCases = [
   {
@@ -27,7 +27,7 @@ export const outputCases = [
   },
 ]
 
-export function buildOutputCase(studio: DesignStudio) {
+export function buildOutputCase(studio: Designer) {
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
   const page = studio.page.active
   studio.template.detach(page)

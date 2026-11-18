@@ -2,7 +2,7 @@ import type { App } from 'vue'
 
 import { watchEffect } from 'vue'
 
-import type { PreferenceStorage } from '@/studio-types'
+import type { PreferenceStorage } from '@/designer-types'
 
 import { configureAppI18n, i18n, restoreLocale, trans } from './index'
 

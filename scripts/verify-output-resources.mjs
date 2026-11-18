@@ -59,8 +59,7 @@ try {
     })
     await page.evaluate(
       async ({ family, mode }) => {
-        const { createPrintRenderer } =
-          await import('/src/runtime/print-renderer.ts')
+        const { createPrinter } = await import('/src/runtime/print-renderer.ts')
         const { createElement, createPage } =
           await import('/src/core/document-model.ts')
         const { elementRegistry } =
@@ -133,7 +132,7 @@ try {
         let print
         let dispose
         if (mode === 'lib') {
-          const renderer = createPrintRenderer({
+          const renderer = createPrinter({
             elements: [definition],
             rendering,
           })
@@ -231,9 +230,8 @@ try {
         ctx.store().config.configure({ rendering: { fonts: [] } })
         return { size: result.blob.size, type: result.blob.type }
       }
-      const { createPrintRenderer } =
-        await import('/src/runtime/print-renderer.ts')
-      const renderer = createPrintRenderer({ rendering: state.rendering })
+      const { createPrinter } = await import('/src/runtime/print-renderer.ts')
+      const renderer = createPrinter({ rendering: state.rendering })
       try {
         const result = await renderer.toPDF(state.template, {
           message: 'WWWW WWWW WWWW WWWW',

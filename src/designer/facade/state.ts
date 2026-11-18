@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 
-import type { StudioSnapshot } from '@/studio-types'
+import type { DesignerSnapshot } from '@/designer-types'
 
 import type { EditorContext } from '../context/editor-context'
 import type { FacadeAccess } from './entities'
@@ -8,7 +8,7 @@ import type { FacadeAccess } from './entities'
 export function createStateFacade(ctx: EditorContext, access: FacadeAccess) {
   const store = access.store()
   const disposers = new Set<() => void>()
-  const snapshot = computed<StudioSnapshot>(() => {
+  const snapshot = computed<DesignerSnapshot>(() => {
     return Object.freeze({
       activePageId: store.page.active?.id,
       canRedo: store.history.canRedo,
@@ -26,7 +26,7 @@ export function createStateFacade(ctx: EditorContext, access: FacadeAccess) {
       disposers.clear()
     },
     state: {
-      getSnapshot(): StudioSnapshot {
+      getSnapshot(): DesignerSnapshot {
         access.store()
 
         return snapshot.value

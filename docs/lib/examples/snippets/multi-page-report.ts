@@ -1,5 +1,5 @@
 import { createDesigner } from '@printstack/print-studio'
-import type { PrintStudio } from '@printstack/print-studio'
+import type { Designer } from '@printstack/print-studio'
 
 export type MultiPageReportInput = {
   report: { title: string; period: string }
@@ -19,7 +19,7 @@ export const multiPageReportInput: MultiPageReportInput = {
 }
 
 /** 多页报表：跨页表格 + 每页小计 + 全量合计 + 页码 */
-export function buildMultiPageReport(studio: PrintStudio): void {
+export function buildMultiPageReport(studio: Designer): void {
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
   studio.document.rename('销售报表')
   const page = studio.page.active

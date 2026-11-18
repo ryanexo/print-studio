@@ -1,4 +1,4 @@
-import type { PreferenceStorage } from '@/studio-types'
+import type { PreferenceStorage } from '@/designer-types'
 
 export class PreferenceStorageRegistry implements PreferenceStorage {
   #backends: PreferenceStorage[] = []

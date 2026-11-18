@@ -1,10 +1,10 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { MountedPrintDesigner } from '@/designer/types'
-import type { DesignStudio } from '@/studio-types'
+import type { Designer } from '@/designer-types'
+import type { MountedDesigner } from '@/designer/types'
 
-import { getStudioContext } from '@/designer/facade/bindings'
+import { getDesignerContext } from '@/designer/facade/bindings'
 import PrintDesignerFrame from '@/designer/frame/print-designer-frame.vue'
 import { attachDesigner } from '@/designer/mount-print-designer'
 // @vitest-environment jsdom
@@ -43,8 +43,8 @@ vi.mock('@/designer/components/designer-shell.vue', () => {
   return { default: { template: '<div data-workspace />' } }
 })
 
-const designers: MountedPrintDesigner[] = []
-const studios: DesignStudio[] = []
+const designers: MountedDesigner[] = []
+const studios: Designer[] = []
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -94,7 +94,7 @@ function mountDesigner(
 describe('framework independent designer mounting', () => {
   it('mounts into an owned child and releases UI plugins while retaining external document and history', async () => {
     const studio = createStudio()
-    const ctx = getStudioContext(studio)
+    const ctx = getDesignerContext(studio)
     const originalPlugins = ctx.plugins.list()
     const retained = document.createElement('span')
     const container = createContainer()
@@ -224,7 +224,7 @@ describe('framework independent designer mounting', () => {
     'unmounts a ready designer when its %s is disposed',
     async (target) => {
       const studio = createStudio()
-      const context = getStudioContext(studio)
+      const context = getDesignerContext(studio)
       const container = createContainer()
       const cleanup = vi.fn()
       const designer = mountDesigner(
@@ -263,7 +263,7 @@ describe('framework independent designer mounting', () => {
     const onError = vi.fn()
     const cleanup = vi.fn()
     const studio = createStudio()
-    const ctx = getStudioContext(studio)
+    const ctx = getDesignerContext(studio)
     const originalPlugins = ctx.plugins.list()
     const designer = mountDesigner({
       onError,
@@ -303,7 +303,7 @@ describe('framework independent designer mounting', () => {
 
   it('preserves preinstalled and subsequently replaced plugins', async () => {
     const studio = createStudio()
-    const ctx = getStudioContext(studio)
+    const ctx = getDesignerContext(studio)
     const retained = vi.fn()
     const original = vi.fn()
     const replacement = vi.fn()
@@ -421,8 +421,8 @@ describe('framework independent subscriptions', () => {
 
 describe('studio unified mounting', () => {
   async function mountAndWait(
-    studio: DesignStudio,
-    options: Parameters<DesignStudio['mount']>[0],
+    studio: Designer,
+    options: Parameters<Designer['mount']>[0],
   ) {
     const mounting = studio.mount(options)
     await vi.advanceTimersByTimeAsync(1300)
@@ -531,7 +531,7 @@ describe('studio unified mounting', () => {
     studio.dispose()
     expect(container.children).toHaveLength(0)
     await expect(studio.mount({ el: container })).rejects.toThrow(
-      'Print studio has been disposed',
+      'Designer has been disposed',
     )
   })
 })
@@ -571,9 +571,9 @@ describe('Vue iframe designer mounting', () => {
     })
     try {
       await vi.advanceTimersByTimeAsync(1300)
-      expect(ready).toHaveBeenCalledWith(getStudioContext(studio))
+      expect(ready).toHaveBeenCalledWith(getDesignerContext(studio))
       const frame = wrapper.get('iframe').element as HTMLIFrameElement
-      expect(getStudioContext(studio).root?.()?.ownerDocument).toBe(
+      expect(getDesignerContext(studio).root?.()?.ownerDocument).toBe(
         frame.contentDocument,
       )
       studio.document.rename('Shared iframe document')
@@ -582,7 +582,7 @@ describe('Vue iframe designer mounting', () => {
     } finally {
       wrapper.unmount()
     }
-    expect(getStudioContext(studio).root).toBeUndefined()
+    expect(getDesignerContext(studio).root).toBeUndefined()
     expect(studio.document.data.name).toBe('Shared iframe document')
   })
 })

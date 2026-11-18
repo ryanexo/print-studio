@@ -1,10 +1,10 @@
 import type { PrintDocument } from '@/core/types'
+import type { HtmlResult, PdfResult } from '@/designer-types'
 import type {
   HtmlParseOptions,
   PdfParseOptions,
   RenderExecutionOptions,
 } from '@/parser'
-import type { HtmlResult, PdfResult } from '@/studio-types'
 
 import { runResourceTask } from '@/core/render/resource-task'
 

@@ -1,4 +1,4 @@
-import type { DesignStudio, PreviewHandle } from '@printstack/print-studio'
+import type { Designer, PreviewHandle } from '@printstack/print-studio'
 
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -12,7 +12,7 @@ export function downloadBlob(blob: Blob, filename: string): void {
 }
 
 export async function exportFiles(
-  studio: DesignStudio,
+  studio: Designer,
   input: Record<string, unknown>,
 ) {
   downloadBlob(
@@ -29,10 +29,7 @@ export async function exportFiles(
   return [...html.warnings, ...pdf.warnings]
 }
 
-export async function importFile(
-  studio: DesignStudio,
-  file: File,
-): Promise<void> {
+export async function importFile(studio: Designer, file: File): Promise<void> {
   let json: string
   try {
     json = await file.text()
@@ -44,7 +41,7 @@ export async function importFile(
 }
 
 export function createPreviewController(
-  studio: DesignStudio,
+  studio: Designer,
   container?: HTMLElement,
 ) {
   let current: PreviewHandle | undefined
@@ -95,7 +92,7 @@ export function createPreviewController(
 }
 
 export async function exportBatch(
-  studio: DesignStudio,
+  studio: Designer,
   orders: Record<string, unknown>[],
 ) {
   const results: { blob: Blob; warnings: string[] }[] = []

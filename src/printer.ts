@@ -11,7 +11,14 @@ export { qrcodeElement } from './elements/definitions/qrcode-element'
 export { rectElement } from './elements/definitions/rect-element'
 export { tableElement } from './elements/definitions/table-element'
 export { textElement } from './elements/definitions/text-element'
-export type { HtmlParseOptions, PdfParseOptions, RenderExecutionOptions } from './parser'
-export type { BrowserOutputOptions, PreviewHandle } from './runtime/browser-output'
+export type {
+  HtmlParseOptions,
+  PdfParseOptions,
+  RenderExecutionOptions,
+} from './parser'
+export type {
+  BrowserOutputOptions,
+  PreviewHandle,
+} from './runtime/browser-output'
 export { createPrinter } from './runtime/print-renderer'
-export type { Printer, PrintRenderer, PrintRendererOptions } from './runtime/print-renderer'
+export type { Printer, PrinterOptions } from './runtime/print-renderer'

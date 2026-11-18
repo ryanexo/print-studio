@@ -1,12 +1,12 @@
 # createDesigner()
 
-`createDesigner()` 是库集成的核心入口：创建 `DesignStudio` 实例，聚合文档、页面、元素、数据、输出与事件等全部业务 API。
+`createDesigner()` 是库集成的核心入口：创建 `Designer` 实例，聚合文档、页面、元素、数据、输出与事件等全部业务 API。
 
 ```ts
 import { createDesigner } from '@printstack/print-studio'
-import type { DesignStudio, PrintStudioOptions } from '@printstack/print-studio'
+import type { Designer, DesignerOptions } from '@printstack/print-studio'
 
-const options: PrintStudioOptions = {
+const options: DesignerOptions = {
   storage: false,
   defaultElementType: 'text',
   rendering: {
@@ -15,12 +15,12 @@ const options: PrintStudioOptions = {
     workerTimeoutMs: 60000,
   },
 }
-const studio: DesignStudio = createDesigner(options)
+const studio: Designer = createDesigner(options)
 ```
 
-`DesignStudio` 与 `PrintStudio` 是同一类型的两个名称。Vue 项目可改用 `useDesigner()`（见 [Vue 集成](./vue-designer)）；已有模板只输出不编辑时用 [`createPrinter()`](./renderer)。
+Vue 项目可改用 `useDesigner()`（见 [Vue 集成](./vue-designer)）；已有模板只输出不编辑时用 [`createPrinter()`](./renderer)。
 
-## 创建选项 PrintStudioOptions
+## 创建选项 DesignerOptions
 
 <ApiParams
   label="选项"
@@ -41,7 +41,7 @@ const studio: DesignStudio = createDesigner(options)
   ]"
 />
 
-## DesignStudio 成员总览
+## Designer 成员总览
 
 | 成员 | 类别 | 说明 |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ const studio: DesignStudio = createDesigner(options)
 <ApiParams
   label="调用"
   :rows="[
-    { name: 'state.getSnapshot()', type: '() => StudioSnapshot', description: '只读快照；包含活动页、历史可用性、dirty 与选区状态' },
+    { name: 'state.getSnapshot()', type: '() => DesignerSnapshot', description: '只读快照；包含活动页、历史可用性、dirty 与选区状态' },
     { name: 'state.subscribe(listener)', type: '(listener) => () => void', description: '订阅状态变化；同步通知，返回解绑函数，只需刷新外部 UI 时优先于事件总线' },
   ]"
 />
@@ -117,15 +117,15 @@ const studio: DesignStudio = createDesigner(options)
 <ApiParams
   label="调用"
   :rows="[
-    { name: 'mount(options)', type: '(options: StudioMountOptions) => Promise<void>', description: '挂载可视化设计器；resolve 即界面与插件就绪，同一实例同时只挂载一个设计器，重复挂载以异常拒绝' },
+    { name: 'mount(options)', type: '(options: DesignerMountOptions) => Promise<void>', description: '挂载可视化设计器；resolve 即界面与插件就绪，同一实例同时只挂载一个设计器，重复挂载以异常拒绝' },
     { name: 'unmount()', type: '() => void', description: '卸载设计器视图；移除视图，实例与文档保留，可重复调用，在 mount() 挂起期间调用会使挂起中的 mount() Promise 以 AbortError 拒绝' },
     { name: 'dispose()', type: '() => void', description: '销毁实例；联动 unmount 并释放事件、插件与文档存储等资源，之后实例不可再用' },
   ]"
 />
 
 ```ts
-// StudioMountOptions（extends DesignerOptions）
-interface StudioMountOptions {
+// DesignerMountOptions（extends DesignerViewOptions）
+interface DesignerMountOptions {
   /** 挂载容器元素或 CSS 选择器；容器需要有明确高度 */
   el: HTMLElement | string
   plugins?: PluginInput[]
