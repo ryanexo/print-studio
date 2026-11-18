@@ -13,6 +13,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     BaseDialog: typeof import('./src/components/base-dialog/base-dialog.vue')['default']
     OverflowRow: typeof import('./src/components/overflow-row/overflow-row.vue')['default']
+    TAlert: typeof import('tdesign-vue-next')['Alert']
     TButton: typeof import('tdesign-vue-next')['Button']
     TCheckbox: typeof import('tdesign-vue-next')['Checkbox']
     TColorPicker: typeof import('tdesign-vue-next')['ColorPicker']

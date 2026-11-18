@@ -27,6 +27,7 @@ import SchemaTreeEditor from '../binding/schema-tree-editor.vue'
 import DesignerField from '../forms/designer-field.vue'
 import DesignerForm from '../forms/designer-form.vue'
 import DialogTabs from '../ui/dialog-tabs.vue'
+import EmptyState from '../ui/empty-state.vue'
 import FormBlock from '../ui/form-block.vue'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
@@ -58,6 +59,7 @@ const {
 } = useDataSourceSample({
   source: () => draft.value,
 })
+const statusVisible = ref(true)
 const keyTouched = ref(false)
 const savedDraft = ref('')
 const pendingRemoval = ref<DataSource | null>(null)
@@ -101,13 +103,25 @@ const previewSource = computed(() => {
   }
   return { ...draft.value, key: draft.value.key.trim() || 'data' }
 })
-const statusKey = computed(() => {
+const draftStatus = computed<{
+  messageKey: string
+  theme: 'info' | 'success' | 'warning'
+}>(() => {
   if (editingKey.value === null) {
-    return 'designer.dataSourceDialog.newDraftHint'
+    return {
+      messageKey: 'designer.dataSourceDialog.newDraftHint',
+      theme: 'info',
+    }
   }
-  return draftSnapshot.value === savedDraft.value
-    ? 'designer.dataSourceDialog.savedHint'
-    : 'designer.dataSourceDialog.unsavedHint'
+
+  if (isDirty.value) {
+    return {
+      messageKey: 'designer.dataSourceDialog.unsavedHint',
+      theme: 'warning',
+    }
+  }
+
+  return { messageKey: 'designer.dataSourceDialog.savedHint', theme: 'success' }
 })
 
 const keyErrorKey = computed(() => {
@@ -313,6 +327,7 @@ function selectSource(key: string): void {
   if (!source) {
     return
   }
+  statusVisible.value = true
   activeTab.value = 'basic'
   editingKey.value = key
   draft.value = JSON.parse(JSON.stringify(source)) as DataSource
@@ -322,6 +337,7 @@ function selectSource(key: string): void {
 }
 
 function createSource(): void {
+  statusVisible.value = true
   activeTab.value = 'basic'
   editingKey.value = null
   draft.value = {
@@ -484,6 +500,13 @@ useRestoredUiState('dataSource', (state) => {
 })
 
 watch(
+  () => draftStatus.value.messageKey,
+  () => {
+    statusVisible.value = true
+  },
+)
+
+watch(
   () => {
     return store.ui.activeDialog.name
   },
@@ -524,9 +547,6 @@ watch(
       <span class="text-xs text-ink">
         {{ trans('designer.dataSourceDialog.dialogTitle') }}
       </span>
-      <span class="text-caption text-ink-dim">
-        {{ trans('designer.dataSourceDialog.templateScopeHint') }}
-      </span>
     </template>
 
     <div class="data-source-manager flex min-h-0 flex-1">
@@ -560,10 +580,31 @@ watch(
         <div class="min-h-0 flex-1 overflow-y-auto p-2">
           <div
             v-if="draft && editingKey === null"
-            class="mb-1 flex items-center gap-2 rounded-md border border-accent/40 bg-accent/10 px-2 py-2 text-xs font-medium text-accent"
+            class="data-source-manager__draft mb-1 flex w-full flex-col items-start gap-0.5 rounded-md border border-dashed border-accent/50 bg-accent/10 px-2 py-2 text-left text-accent"
           >
-            <icon name="plus" class="h-3.5 w-3.5 shrink-0" />
-            {{ trans('designer.dataSourceDialog.createSourceTitle') }}
+            <span class="flex w-full min-w-0 items-center gap-1.5 text-xs">
+              <icon name="database" class="h-3.5 w-3.5 shrink-0" />
+              <span class="min-w-0 flex-1 truncate">
+                {{
+                  draft.label ||
+                  draft.key ||
+                  trans('designer.dataSourceDialog.untitledSource')
+                }}
+              </span>
+              <span class="shrink-0 rounded bg-accent/10 px-1 text-caption">
+                {{ trans('designer.dataSourceDialog.draftBadge') }}
+              </span>
+            </span>
+            <span
+              class="flex w-full min-w-0 items-center gap-2 pl-5 text-caption text-ink-dim"
+            >
+              <span class="min-w-0 flex-1 truncate font-mono">
+                {{ draft.key || '—' }}
+              </span>
+              <span class="shrink-0">
+                {{ trans(`designer.fieldTree.${draft.type}`) }}
+              </span>
+            </span>
           </div>
           <button
             v-for="source in filteredSources"
@@ -609,17 +650,16 @@ watch(
               </span>
             </span>
           </button>
-          <hint-text v-if="sources.length === 0">
-            {{ trans('designer.dataSourceDialog.noSourcesMessage') }}
-          </hint-text>
-          <hint-text v-else-if="filteredSources.length === 0">
-            {{ trans('designer.dataSourceDialog.noSearchResults') }}
-          </hint-text>
-        </div>
-        <div
-          class="border-t border-edge p-3 text-compact leading-relaxed text-ink-dim"
-        >
-          {{ trans('designer.dataSourceDialog.sidebarHint') }}
+          <empty-state
+            v-if="sources.length === 0 && !draft"
+            icon="database"
+            :message="trans('designer.dataSourceDialog.noSourcesMessage')"
+          />
+          <empty-state
+            v-else-if="sources.length > 0 && filteredSources.length === 0"
+            icon="database"
+            :message="trans('designer.dataSourceDialog.noSearchResults')"
+          />
         </div>
       </div>
 
@@ -684,20 +724,23 @@ watch(
             </template>
           </t-button>
         </div>
-        <div
-          role="status"
-          aria-live="polite"
-          class="flex items-center gap-2 border-b border-edge px-3 py-2 text-compact text-accent"
-          :class="{
-            'border-accent/30 bg-accent/10 font-medium': editingKey === null,
-          }"
-        >
-          <icon
-            v-if="editingKey === null"
-            name="plus"
-            class="h-4 w-4 shrink-0"
-          />
-          {{ trans(statusKey) }}
+        <div v-if="statusVisible" class="px-3 pb-2">
+          <t-alert :theme="draftStatus.theme">
+            <span role="status">{{ trans(draftStatus.messageKey) }}</span>
+            <template #operation>
+              <t-button
+                :aria-label="
+                  trans('designer.dataSourceDialog.dismissStatusButton')
+                "
+                shape="square"
+                size="small"
+                variant="text"
+                @click="statusVisible = false"
+              >
+                <template #icon><icon name="close" /></template>
+              </t-button>
+            </template>
+          </t-alert>
         </div>
         <dialog-tabs v-model="activeTab" class="min-h-0 flex-1">
           <t-tab-panel
@@ -730,7 +773,6 @@ watch(
           >
             <div class="h-full overflow-y-auto">
               <form-block
-                :hint="trans('designer.dataSourceDialog.schemaHint')"
                 :title="trans('designer.dataSourceDialog.schemaLabel')"
               >
                 <schema-tree-editor v-model:fields="draftFields" />
@@ -849,11 +891,6 @@ watch(
         <p class="max-w-85 leading-relaxed">
           {{ trans('designer.dataSourceDialog.welcomeHint') }}
         </p>
-        <div
-          class="rounded-md border border-edge bg-panel-2 px-5 py-3 leading-loose"
-        >
-          {{ trans('designer.dataSourceDialog.workflowHint') }}
-        </div>
         <t-button @click="requestCreation">
           <template #icon><icon name="plus" class="h-3.5 w-3.5" /></template>
           {{ trans('designer.dataSourceDialog.createSourceTitle') }}

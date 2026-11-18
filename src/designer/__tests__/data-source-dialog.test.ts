@@ -14,6 +14,7 @@ import { installDomainCommands } from '../commands/domain-commands'
 import SchemaTreeEditor from '../components/binding/schema-tree-editor.vue'
 import DataSourceDialog from '../components/dialogs/data-source-dialog.vue'
 import DesignerForm from '../components/forms/designer-form.vue'
+import EmptyState from '../components/ui/empty-state.vue'
 import { getEditorContext } from '../context/editor-context'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
 
@@ -55,13 +56,16 @@ afterEach(() => {
   disposePinia(pinia)
 })
 
-function mountDialog(): VueWrapper {
-  ctx.store().dataSource.upsert({
-    key: 'data',
-    label: '订单',
-    schema: [{ name: 'orderNo', type: 'string' }],
-    type: 'object',
-  })
+function mountDialog(withSource = true): VueWrapper {
+  if (withSource) {
+    ctx.store().dataSource.upsert({
+      key: 'data',
+      label: '订单',
+      schema: [{ name: 'orderNo', type: 'string' }],
+      type: 'object',
+    })
+  }
+
   ctx.store().ui.openDialog('datasource')
   const wrapper = mount(DataSourceDialog, {
     global: { stubs: { BaseDialog: dialogStub } },
@@ -176,6 +180,61 @@ describe('data source dialog', () => {
     expect(wrapper.get('[role="status"]').text()).toBe('数据源已保存')
   })
 
+  it('restores a dismissed alert only when the draft status changes', async () => {
+    const wrapper = mountDialog()
+    const dismissButton = 'button[aria-label="关闭状态提示"]'
+    await wrapper.get(dismissButton).trigger('click')
+    expect(wrapper.find(dismissButton).exists()).toBe(false)
+
+    const form = wrapper.getComponent(DesignerForm)
+    form.vm.$emit('update:modelValue', { key: 'data', label: '修改后的订单' })
+    await nextTick()
+    expect(wrapper.get('[role="status"]').text()).toBe('有未保存的修改')
+
+    await wrapper.get(dismissButton).trigger('click')
+    form.vm.$emit('update:modelValue', { key: 'data', label: '订单详情' })
+    await nextTick()
+    expect(wrapper.find(dismissButton).exists()).toBe(false)
+
+    await clickButton(wrapper, '保存')
+    expect(wrapper.get('[role="status"]').text()).toBe('数据源已保存')
+  })
+
+  it('shows a live draft in place of the empty list without saving it', async () => {
+    const wrapper = mountDialog(false)
+    expect(wrapper.getComponent(EmptyState).text()).toBe('暂无数据源')
+    await clickButton(wrapper, '新建')
+    expect(wrapper.findComponent(EmptyState).exists()).toBe(false)
+
+    const draftItem = wrapper.get('.data-source-manager__draft')
+    expect(draftItem.text()).toContain('未命名数据源')
+    expect(draftItem.text()).toContain('草稿')
+    wrapper.getComponent(DesignerForm).vm.$emit('update:modelValue', {
+      key: 'customer',
+      label: '客户',
+      type: 'string',
+    })
+    await nextTick()
+    expect(draftItem.text()).toContain('客户')
+    expect(draftItem.text()).toContain('customer')
+    expect(draftItem.text()).toContain('文本')
+    expect(ctx.store().dataSource.list).toHaveLength(0)
+  })
+
+  it('keeps the draft visible while searching saved sources', async () => {
+    const wrapper = mountDialog()
+    await clickButton(wrapper, '新建')
+    await wrapper
+      .get('input[placeholder="搜索名称、键名或说明"]')
+      .setValue('missing')
+
+    expect(wrapper.find('.data-source-manager__source').exists()).toBe(false)
+    expect(wrapper.get('.data-source-manager__draft').text()).toContain('草稿')
+    expect(wrapper.getComponent(EmptyState).text()).toBe(
+      '没有匹配的已保存数据源，请调整搜索条件',
+    )
+  })
+
   it('leaves the source intact on cancel and removes it only on confirmation', async () => {
     const wrapper = mountDialog()
     expect(wrapper.get('footer').text()).not.toContain('删除')
@@ -288,7 +347,7 @@ describe('data source dialog', () => {
       global: { stubs: { BaseDialog: dialogStub } },
     })
     wrappers.push(wrapper)
-    expect(wrapper.text()).toContain('让模板连接业务数据')
+    expect(wrapper.text()).toContain('让模板连接数据')
     expect(wrapper.get('footer').text()).toBe('关闭')
     await clickButton(wrapper, '新建数据源')
     expect(wrapper.get('footer').text()).toContain('创建')
@@ -313,7 +372,7 @@ describe('data source dialog', () => {
       wrapper.getComponent(DesignerForm).props('modelValue'),
     ).toMatchObject({ key: 'data' })
     await search.setValue('missing')
-    expect(wrapper.text()).toContain('没有匹配的数据源')
+    expect(wrapper.text()).toContain('没有匹配的已保存数据源')
     await search.setValue('')
     expect(wrapper.findAll('.data-source-manager__source')).toHaveLength(2)
   })

@@ -5,6 +5,7 @@ import { BaseDialog } from '@/components/base-dialog'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+import EmptyState from '../ui/empty-state.vue'
 import Icon from '../ui/icon.vue'
 
 const ctx = useEditorContext()
@@ -183,19 +184,17 @@ watch(
             </tr>
           </tbody>
         </table>
-        <div
+        <empty-state
           v-if="groups.length === 0"
-          class="p-8 text-center text-xs text-ink-dim"
-          role="status"
-        >
-          {{
+          icon="loop"
+          :message="
             trans(
               store.repeatGroup.list.length
                 ? 'designer.repeatManager.noResultsMessage'
                 : 'designer.repeatManager.emptyMessage',
             )
-          }}
-        </div>
+          "
+        />
       </div>
     </div>
     <template #footer>
