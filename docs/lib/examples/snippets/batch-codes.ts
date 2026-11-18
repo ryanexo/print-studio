@@ -6,7 +6,7 @@ export type BatchCodesInput = {
 }
 
 export const batchCodesInput: BatchCodesInput = {
-  assets: Array.from({ length: 12 }, (_, i) => {
+  assets: Array.from({ length: 16 }, (_, i) => {
     return {
       name: `资产 ${String(i + 1).padStart(3, '0')}`,
       assetNo: `ZC2026${String(i + 1).padStart(4, '0')}`,

@@ -18,7 +18,7 @@ export const multiPageReportInput: MultiPageReportInput = {
   }),
 }
 
-/** 多页报表：跨页表格 + 每页小计 + 全量合计 + 页码 */
+/** 多页报表：跨页表格 + 每页小计 + 页码 */
 export function buildMultiPageReport(studio: Designer): void {
   studio.document.create() // 从空白文档开始搭建（默认打开的欢迎模板仅用于设计器试用）
   studio.document.rename('销售报表')
@@ -68,6 +68,7 @@ export function buildMultiPageReport(studio: Designer): void {
     x: 12,
     y: 34,
     width: 186,
+    height: 245,
     bindings: { rows: 'rows' },
     props: {
       columns: [
@@ -102,6 +103,7 @@ export function buildMultiPageReport(studio: Designer): void {
       pagination: {
         crossPage: true, // 跨页续排
         repeatHeader: true, // 延续页重复表头
+        fixedRows: true,
         rowsPerPage: 24,
         fillEmptyRows: false,
         positionMode: 'flow',

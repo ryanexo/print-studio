@@ -2,7 +2,11 @@
 
 物流场景：同一份快递面单模板对多条收件数据逐份生成独立 PDF 文件。
 
+<PlaygroundEmbed example="batch-pdf" title="PDF 批量导出设计器" description="编辑面单后，点击「生成 2 份面单 PDF」，再分别下载。" :height="760" />
+
 ## 完整代码
+
+默认复用[快递面单](./shipping-label)模板，也可传入当前编辑的文档。
 
 <<< ./snippets/batch-pdf.ts
 
@@ -41,6 +45,7 @@ for (const recipient of recipients) {
   await studio.print({
     order: { trackingNo: recipient.trackingNo },
     customer: recipient,
+    items: shippingLabelInput.items,
   })
 }
 
