@@ -2,6 +2,8 @@
 
 月度报表场景：80 行数据跨页表格 + **每页小计** + 页码，演示 `summary.scope: 'eachPage'` 与页面模板协作。
 
+<PlaygroundEmbed example="multi-page-report" title="多页报表设计器" description="打开「文件 → 打印预览」，查看续页表头、每页小计和页码。" :height="760" />
+
 ## 完整代码
 
 <<< ./snippets/multi-page-report.ts
@@ -19,12 +21,12 @@
 
 | API | 用途 |
 | --- | --- |
-| `pagination.crossPage: true` | 80 行跨页续排，`rowsPerPage: 24` 控制每页行数 |
+| `pagination.crossPage: true` | 80 行跨页续排；`fixedRows: true` 和 `rowsPerPage: 24` 将每页明细限制为最多 24 行 |
 | `pagination.repeatHeader: true` | 延续页重复表头 |
 | `summary.scope: 'eachPage'` | **每页**小计（对比 `lastPage` 全量合计） |
 | `stripe: true` | 斑马纹 |
 | `borders.mode: 'horizontal'` | 仅横向线 + 加粗表头底线 |
-| <span v-pre>`{{ $document.pageNumber / pageCount }}`</span> | 页脚页码（页面模板内） |
+| <span v-pre>`{{ $document.pageNumber }} / {{ $document.pageCount }}`</span> | 页脚页码（页面模板内） |
 
 ## 要点
 

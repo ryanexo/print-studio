@@ -10,6 +10,7 @@ import MonacoView from './monaco-view.vue'
 import { createEditorState } from './project'
 import RunnerFrame from './runner-frame.vue'
 
+const params = new URLSearchParams(window.location.search)
 const store = createEditorState()
 const { state } = store
 
@@ -17,7 +18,7 @@ const runnerRef = ref<InstanceType<typeof RunnerFrame>>()
 const monacoRef = ref<InstanceType<typeof MonacoView>>()
 const logs = ref<RunnerLog[]>([])
 const errorCount = ref(0)
-const consoleOpen = ref(true)
+const consoleOpen = ref(params.get('embed') !== '1')
 const layout = ref<'editor' | 'preview' | 'split'>('split')
 const fileInput = ref<HTMLInputElement>()
 const initialLoaded = ref(false)
@@ -174,7 +175,6 @@ watch(
 )
 
 onMounted(async () => {
-  const params = new URLSearchParams(window.location.search)
   const example = params.get('example') ?? 'quick-start'
   await store.loadExample(example)
   store.watchPersist()

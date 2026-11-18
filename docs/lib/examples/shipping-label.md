@@ -2,6 +2,8 @@
 
 热敏面单场景：100×150mm 竖版，收件区、内件摘要、运单条形码与二维码。是「每条数据一页」批量打印的基础模板。
 
+<PlaygroundEmbed example="shipping-label" title="快递面单设计器" description="用示例数据查看收件信息、运单条形码和二维码。" :height="760" />
+
 ## 完整代码
 
 <<< ./snippets/shipping-label.ts

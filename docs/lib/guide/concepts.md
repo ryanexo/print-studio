@@ -99,6 +99,8 @@ core（框架无关：文档模型 · 几何 · 数据上下文 · 事件 · 注
 - **循环区块（RepeatGroup）**：一组元素按数组数据平铺，`direction` 支持 `grid` 网格（标签平铺）、`page` 每条数据一页、`vertical` 纵向列表，超页自动分页；`positionMode: 'flow'` 时后续内容上移。
 - **跟随块（FollowBlock）**：元素始终跟随目标（表格 / 循环区块）末尾，间距 `gap`，签字区场景。
 
+循环区块和跟随块的画布角标随画布同比例缩放。
+
 ## 表格跨页与合计
 
 - **跨页续排**：`pagination.crossPage` 开启后长表格自动分页，延续页可重复表头（`repeatHeader`）。

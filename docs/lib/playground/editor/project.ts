@@ -1,3 +1,5 @@
+import type { editor } from 'monaco-editor'
+
 import { computed, onScopeDispose, reactive, watch } from 'vue'
 
 import { findEditorExample } from './editor-examples'
@@ -17,6 +19,7 @@ const ENTRY_FILE = 'main.js'
 /** 沙盒 HTML 外壳文件名（内容来自 runner.html，编辑器内只读可见） */
 const SANDBOX_HTML_FILE = 'index.html'
 const PERSIST_KEY = 'pg-editor'
+let transpileGeneration = 0
 
 export const SANDBOX_READ_ONLY_FILES = [SANDBOX_HTML_FILE]
 
@@ -27,10 +30,12 @@ async function transpileTs(
   files: Record<string, string>,
 ): Promise<Record<string, string>> {
   const out: Record<string, string> = {}
-  const tsNames = Object.keys(files).filter((name) => name.endsWith('.ts'))
-  if (tsNames.length === 0) {
+  if (!Object.keys(files).some((name) => name.endsWith('.ts'))) {
     return { ...files }
   }
+
+  const models = new Map<string, editor.ITextModel>()
+  const generation = ++transpileGeneration
   try {
     const monaco = await import('monaco-editor')
     const languages = monaco.languages as unknown as {
@@ -44,28 +49,31 @@ async function transpileTs(
         >
       }
     }
-    const getWorker = await languages.typescript.getTypeScriptWorker()
     for (const [name, code] of Object.entries(files)) {
       if (!name.endsWith('.ts')) {
         out[name] = code
         continue
       }
-      const uri = monaco.Uri.parse(`file:///pg-transpile/${name}`)
-      let model = monaco.editor.getModel(uri)
-      if (!model) {
-        model = monaco.editor.createModel(code, 'typescript', uri)
-      } else {
-        model.setValue(code)
-      }
-      const client = await getWorker(uri)
-      const emit = await client.getEmitOutput(uri.toString())
+      const uri = monaco.Uri.file(`/pg-transpile/${generation}/${name}`)
+      models.set(name, monaco.editor.createModel(code, 'typescript', uri))
+    }
+    // 首次创建 TS 模型会异步激活语言服务；等待模式模块加载后再获取 worker。
+    await import('monaco-editor/esm/vs/language/typescript/tsMode.js')
+    const getWorker = await languages.typescript.getTypeScriptWorker()
+    for (const [name, model] of models) {
+      const client = await getWorker(model.uri)
+      const emit = await client.getEmitOutput(model.uri.toString())
       const js = emit?.outputFiles?.[0]?.text
-      out[name.replace(/\.ts$/, '.js')] = js || code
+      out[name.replace(/\.ts$/, '.js')] = js || files[name]
     }
     return out
   } catch (error) {
     console.warn('TypeScript 转译失败，按原样运行', error)
     return { ...files }
+  } finally {
+    for (const model of models.values()) {
+      model.dispose()
+    }
   }
 }
 
@@ -134,6 +142,7 @@ export function createEditorState() {
       id: exampleId,
       label: exampleId,
     }
+    const initialFile = example.initialFile ?? ENTRY_FILE
     if (!forceInitial) {
       const project = await loadProject(`${PERSIST_KEY}:${exampleId}`)
       if (project) {
@@ -141,14 +150,19 @@ export function createEditorState() {
         state.files = Object.fromEntries(
           Object.entries(project.files).filter(([name]) => !isReadOnly(name)),
         )
-        state.activeFile =
-          project.activeFile in state.files ? project.activeFile : ENTRY_FILE
+        if (Object.hasOwn(state.files, project.activeFile)) {
+          state.activeFile = project.activeFile
+        } else if (Object.hasOwn(state.files, initialFile)) {
+          state.activeFile = initialFile
+        } else {
+          state.activeFile = ENTRY_FILE
+        }
         return
       }
     }
     state.exampleId = exampleId
     state.files = { ...example.files }
-    state.activeFile = ENTRY_FILE
+    state.activeFile = initialFile
   }
 
   /** 注册沙盒文件（如 index.html 外壳），只读展示 */

@@ -1,6 +1,7 @@
 import type { Download } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 
 async function readDownload(download: Download) {
   const stream = await download.createReadStream()
@@ -552,5 +553,111 @@ for (const example of ['order', 'output', 'extension']) {
     const download = await downloading
     const pdf = await readDownload(download)
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+  })
+}
+
+for (const example of [
+  {
+    id: 'shelf-label',
+    pages: 1,
+    text: '库位：A-03-2-03',
+    title: '仓库货架标签设计器',
+  },
+  {
+    id: 'shipping-label',
+    pages: 1,
+    text: '运单号：SF102600118',
+    title: '快递面单设计器',
+  },
+  {
+    id: 'batch-codes',
+    pages: 2,
+    text: '资产 016',
+    title: '二维码与条形码批量打印设计器',
+  },
+  {
+    id: 'multi-page-report',
+    pages: 4,
+    text: '第 4 / 4 页',
+    title: '多页报表设计器',
+  },
+  {
+    id: 'batch-pdf',
+    pages: 1,
+    text: '运单号：SF102600118',
+    title: 'PDF 批量导出设计器',
+  },
+]) {
+  test(`业务案例嵌入设计器并可打印预览：${example.id}`, async ({ page }) => {
+    test.setTimeout(90000)
+    await page.goto(`/examples/${example.id}.html`)
+    await page
+      .locator(`iframe[title="${example.title}"]`)
+      .scrollIntoViewIfNeeded()
+    const playground = page.frameLocator(`iframe[title="${example.title}"]`)
+    await expect(playground.locator('.pg-editor__status')).toContainText(
+      '运行完成',
+      {
+        timeout: 60000,
+      },
+    )
+    await expect(
+      playground.getByRole('button', { exact: true, name: '分栏' }),
+    ).toHaveClass('is-active')
+    await expect(playground.locator('.pg-editor__code')).toBeVisible()
+    await expect(playground.locator('.monaco-editor')).toHaveAttribute(
+      'data-uri',
+      `file:///project/${example.id}.ts`,
+    )
+    if (example.id === 'shelf-label') {
+      const source = await readFile(
+        'docs/lib/examples/snippets/shelf-label.ts',
+        'utf8',
+      )
+      const downloading = page.waitForEvent('download')
+      await playground
+        .getByRole('button', { exact: true, name: '导出' })
+        .click()
+      const download = await downloading
+      expect(download.suggestedFilename()).toBe('shelf-label.ts')
+      const code = await readDownload(download)
+      expect(code.toString().replaceAll('\r\n', '\n')).toBe(
+        source.replaceAll('\r\n', '\n'),
+      )
+    }
+    const runner = playground.frameLocator(
+      'iframe[title="Playground 运行预览"]',
+    )
+    const designer = runner.frameLocator('iframe.print-studio-frame')
+    await designer.getByRole('button', { exact: true, name: '文件' }).click()
+    await designer.getByText('打印预览…', { exact: true }).click()
+    const output = designer.frameLocator('iframe[data-designer-preview-frame]')
+    const pages = output.locator('.print-page')
+    await expect(pages).toHaveCount(example.pages)
+    await expect(pages.last()).toContainText(example.text)
+    if (example.id === 'multi-page-report') {
+      await expect(output.getByText('本页小计', { exact: true })).toHaveCount(
+        example.pages,
+      )
+    }
+    if (example.id === 'batch-pdf') {
+      await designer
+        .getByRole('dialog', { exact: true, name: '打印预览' })
+        .getByRole('button', { exact: true, name: '关闭' })
+        .click()
+      await runner.getByRole('button', { name: '生成 2 份面单 PDF' }).click()
+      await expect(runner.getByRole('status')).toHaveText(
+        '已生成 2 份 PDF；告警 0 条',
+      )
+      for (const trackingNo of ['SF102600118', 'SF102600119']) {
+        const filename = `label-${trackingNo}.pdf`
+        const downloading = page.waitForEvent('download')
+        await runner.getByRole('button', { name: `下载 ${filename}` }).click()
+        const download = await downloading
+        expect(download.suggestedFilename()).toBe(filename)
+        const pdf = await readDownload(download)
+        expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+      }
+    }
   })
 }

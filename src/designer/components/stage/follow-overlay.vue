@@ -6,13 +6,13 @@ import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
 import { resolveLayoutTarget } from '@/core/follow-block'
 import { getLayoutBounds } from '@/core/follow-layout'
-import { PX_PER_MM } from '@/core/units'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { beginMoveDrag } from '@/designer/interactions/move'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../ui/icon.vue'
+import { blockBadgeStyle } from './block-badge-style'
 
 const props = defineProps<{ page: PageNode; pxPerMm: number }>()
 const ctx = useEditorContext()
@@ -139,12 +139,7 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
     <div
       v-if="bounds"
       class="follow-overlay__badge cursor-move absolute z-canvas-repeat-label flex h-[18px] max-w-[360px] items-center gap-1 rounded-sm bg-emerald-700 px-1.5 text-[10px] text-white"
-      :style="{
-        left: `${bounds.x * pxPerMm}px`,
-        top: `${bounds.y * pxPerMm - 2 * (pxPerMm / PX_PER_MM)}px`,
-        transform: `scale(${pxPerMm / PX_PER_MM}) translateY(-100%)`,
-        transformOrigin: 'top left',
-      }"
+      :style="blockBadgeStyle(bounds, pxPerMm)"
       :title="`${block.name} · ${trans('designer.followBlock.targetBadge', { name: targetName(block) })} — ${trans('designer.followBlock.selectGroupTitle')}`"
       @pointerdown.stop="moveGroup($event, block)"
       @click.stop

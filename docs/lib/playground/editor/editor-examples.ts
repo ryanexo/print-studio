@@ -5,9 +5,12 @@
  * designer + runtime），因此示例统一从 `@printstack/print-studio` 导入。
  */
 
+import { businessCaseExamples } from './business-case-examples'
+
 export interface EditorExample {
   files: Record<string, string>
   id: string
+  initialFile?: string
   label: string
 }
 
@@ -2311,6 +2314,7 @@ try {
     id: 'errors',
     label: '错误与告警',
   },
+  ...businessCaseExamples,
 ]
 
 export function findEditorExample(id: string): EditorExample | undefined {

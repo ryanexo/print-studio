@@ -9,6 +9,7 @@ import { beginMoveDrag } from '@/designer/interactions/move'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../ui/icon.vue'
+import { blockBadgeStyle } from './block-badge-style'
 
 const props = defineProps<{
   page: PageNode
@@ -53,10 +54,7 @@ function badgeStyle(group: RepeatGroup): Record<string, string> {
   if (!bounds) {
     return { display: 'none' }
   }
-  return {
-    left: `${bounds.x * props.pxPerMm}px`,
-    top: `${(bounds.y - 20 / props.pxPerMm) * props.pxPerMm}px`,
-  }
+  return blockBadgeStyle(bounds, props.pxPerMm)
 }
 
 function isSelected(group: RepeatGroup): boolean {
