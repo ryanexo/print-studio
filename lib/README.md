@@ -107,6 +107,17 @@ studio.document.loadJson(templateJson)
 const updatedTemplateJson = studio.export.json()
 ```
 
+### 迁移 hiprint 模板
+
+```js
+import { convertHiprintTemplate } from '@printstack/print-studio/hiprint'
+
+const { document, warnings } = convertHiprintTemplate(hiprintJson)
+studio.document.load(document)
+```
+
+支持 hiprint 的 `getJson()` 和 `getJsonTid()` 输出。导入前检查 `warnings`；自定义类型和分页的转换限制见[迁移指南](https://print-studio-docs.github.io/guide/template-format#hiprint-模板转换)。
+
 ## 文档
 
 - [工作区 API](https://print-studio-docs.github.io/reference/studio) · [Vue 集成](https://print-studio-docs.github.io/reference/vue-designer) · [模板保存与加载](https://print-studio-docs.github.io/guide/getting-started)

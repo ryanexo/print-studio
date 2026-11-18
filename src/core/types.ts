@@ -185,6 +185,8 @@ export interface DataSource {
   /** 唯一根键，即绑定表达式的首段（input 的顶层键），如 data / customer / items */
   key: string
   label: string
+  /** schema 唯一字段描述数据源根值；false 表示根对象，缺省保留根数组兼容行为。 */
+  rootValue?: boolean
   /** 示例数据：设计时数据预览与默认打印输入；结构须与 schema 对应 */
   sampleData?: unknown
   /** 结构声明（可独立于真实数据存在） */

@@ -1,0 +1,1 @@
+`upstream-template1.json` is the `json` export from `src/demo/templates/template-files/template1.js` in CcSimple/vue-plugin-hiprint at commit 66195d3721ebbf8c2a4dea381d4d5f12d3384f98. The upstream license is reproduced in LICENSE.

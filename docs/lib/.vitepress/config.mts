@@ -1,3 +1,4 @@
+import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vitepress'
 
 export default defineConfig({
@@ -21,6 +22,7 @@ export default defineConfig({
       { link: '/guide/introduction', text: '指南' },
       { link: '/tutorial/', text: '教程' },
       { link: '/reference/studio', text: 'API 参考' },
+      { link: '/guide/template-converter', text: '模板转换器' },
       { link: '/examples/product-label', text: '业务案例' },
       {
         link: '/playground/index.html',
@@ -101,6 +103,8 @@ export default defineConfig({
           items: [
             { link: '/guide/concepts', text: '核心概念' },
             { link: '/guide/capabilities', text: '核心能力与使用场景' },
+            { link: '/guide/template-format', text: '模板格式与迁移' },
+            { link: '/guide/template-converter', text: '模板转换器' },
           ],
           text: '核心概念',
         },
@@ -214,6 +218,22 @@ export default defineConfig({
   vite: {
     optimizeDeps: {
       entries: [],
+    },
+    resolve: {
+      alias: [
+        {
+          find: /^@printstack\/print-studio$/,
+          replacement: fileURLToPath(
+            new URL('../../../dist/lib/index.js', import.meta.url),
+          ),
+        },
+        {
+          find: '@printstack/print-studio/hiprint',
+          replacement: fileURLToPath(
+            new URL('../../../dist/lib/hiprint.js', import.meta.url),
+          ),
+        },
+      ],
     },
   },
 })

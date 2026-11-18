@@ -55,6 +55,8 @@ const studio = useDesigner()
 
 发布包采用 ESM，模板渲染依赖浏览器环境；服务端输出需要无头浏览器等宿主。更多安装与兼容性说明见 [lib/README.md](lib/README.md)。
 
+从 hiprint 迁移已有模板时，可使用[模板转换器](https://print-studio-docs.github.io/guide/template-converter)或调用 `@printstack/print-studio/hiprint` 的 `convertHiprintTemplate`。
+
 ## 开发
 
 | 命令 | 说明 |

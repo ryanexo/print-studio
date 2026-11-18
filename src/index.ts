@@ -4,6 +4,13 @@ export type {
   ErrorRule,
   ErrorRuntime,
 } from './components/error-fallback/core'
+export { convertHiprintTemplate } from './converters/hiprint'
+export type {
+  HiprintConversionOptions,
+  HiprintConversionResult,
+  HiprintConversionWarning,
+  HiprintElementType,
+} from './converters/hiprint'
 export { INITIAL_PARSER_VERSION } from './core/parser-version'
 export type {
   FontRequest,

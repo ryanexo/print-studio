@@ -75,6 +75,7 @@ interface DataSource {
   key: string // 绑定表达式首段 = input 顶层键
   label: string
   description?: string
+  rootValue?: boolean // schema 的唯一字段表示数据源根值
   schema: DataSourceField[]
   sampleData?: unknown
 }

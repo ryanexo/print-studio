@@ -3,11 +3,14 @@ import type { DataSource, DataSourceField } from './types'
 import { splitPath } from './data-context'
 
 export function transparentSourceRoot(
-  source: DataSource,
+  source: Pick<DataSource, 'rootValue' | 'schema'>,
 ): DataSourceField | undefined {
   const fields = source.schema
-  return fields.length === 1 && fields[0].type === 'array'
-    ? fields[0]
+  const field = fields[0]
+  return fields.length === 1 &&
+    (source.rootValue === true ||
+      (source.rootValue !== false && field.type === 'array'))
+    ? field
     : undefined
 }
 
@@ -42,10 +45,16 @@ export function findSourceField(
   if (segments.length === 0) {
     return root
   }
-  if (root && /^\d+$/.test(segments[0])) {
+  if (!root) {
+    return findSchemaField(source.schema, segments.join('.'))
+  }
+  if (root.type === 'object') {
+    return findSchemaField(root.children ?? [], segments.join('.'))
+  }
+  if (root.type === 'array' && /^\d+$/.test(segments[0])) {
     return findSchemaField(root.children ?? [], segments.slice(1).join('.'))
   }
-  return findSchemaField(source.schema, segments.join('.'))
+  return undefined
 }
 
 export function findSourceCollection(

@@ -14,12 +14,14 @@ import type {
   SchemaFieldType,
 } from './types'
 
+import { transparentSourceRoot } from './data-source-path'
+
 /** 从任意 JSON 值推断字段结构（递归，数组取首元素结构作为元素字段） */
 export function inferSchemaFromValue(value: unknown): DataSourceField[] {
   if (Array.isArray(value)) {
     return [
       {
-        children: inferSchemaFromValue(value[0]),
+        children: inferArrayItemFields(value),
         label: trans('core.dataSource.arrayType'),
         name: 'items',
         type: 'array',
@@ -30,10 +32,7 @@ export function inferSchemaFromValue(value: unknown): DataSourceField[] {
     return Object.entries(value as Record<string, unknown>).map(
       ([name, item]) => {
         return {
-          children:
-            item && typeof item === 'object'
-              ? inferSchemaFromValue(item)
-              : undefined,
+          children: inferFieldChildren(item),
           name,
           type: describeValueType(item),
         }
@@ -46,6 +45,33 @@ export function inferSchemaFromValue(value: unknown): DataSourceField[] {
       type: describeValueType(value),
     },
   ]
+}
+
+/** 从示例值推断数据源结构，明确区分根对象与直接绑定的根值。 */
+export function inferSourceSchema(
+  value: unknown,
+): Pick<DataSource, 'rootValue' | 'schema'> {
+  return {
+    rootValue: describeValueType(value) !== 'object',
+    schema: inferSchemaFromValue(value),
+  }
+}
+
+function inferArrayItemFields(value: unknown[]): DataSourceField[] {
+  if (value.length === 0) {
+    return []
+  }
+  return inferSchemaFromValue(value[0])
+}
+
+function inferFieldChildren(value: unknown): DataSourceField[] | undefined {
+  if (Array.isArray(value)) {
+    return inferArrayItemFields(value)
+  }
+  if (value && typeof value === 'object') {
+    return inferSchemaFromValue(value)
+  }
+  return undefined
 }
 
 function describeValueType(value: unknown): SchemaFieldType {
@@ -78,24 +104,29 @@ function isDateString(value: string): boolean {
 export function buildSampleInput(
   document: PrintDocument,
 ): Record<string, unknown> {
-  const input: Record<string, unknown> = {}
-  for (const source of document.dataSources ?? []) {
-    if (source.sampleData !== undefined) {
-      input[source.key] = source.sampleData
-    } else {
-      input[source.key] = sampleFromFields(source.schema)
-    }
-  }
-  return input
+  return Object.fromEntries(
+    (document.dataSources ?? []).map((source) => {
+      const sample =
+        source.sampleData === undefined
+          ? sampleFromSource(source)
+          : source.sampleData
+      return [source.key, sample]
+    }),
+  )
+}
+
+export function sampleFromSource(
+  source: Pick<DataSource, 'rootValue' | 'schema'>,
+): unknown {
+  const root = transparentSourceRoot(source)
+  return root ? sampleFromField(root) : sampleFromFields(source.schema)
 }
 
 /** 按 schema 字段树生成占位示例值 */
 export function sampleFromFields(fields: DataSourceField[]): unknown {
-  const result: Record<string, unknown> = {}
-  for (const field of fields) {
-    result[field.name] = sampleFromField(field)
-  }
-  return result
+  return Object.fromEntries(
+    fields.map((field) => [field.name, sampleFromField(field)]),
+  )
 }
 
 export function sampleFromField(field: DataSourceField): unknown {
