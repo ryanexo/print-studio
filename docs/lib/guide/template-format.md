@@ -245,7 +245,7 @@ try {
 
 | 场景 | 怎么做 |
 | --- | --- |
-| 转换单个 JSON 文件 | 打开[模板转换器](./template-converter)，粘贴 JSON 或导入文件，转换后下载结果。转换在浏览器本地完成。 |
+| 转换单个 JSON 文件 | 打开[hiprint 模板转换器](./template-converters/hiprint)，粘贴 JSON 或导入文件，转换后下载结果。转换在浏览器本地完成。 |
 | 在代码中批量转换，或需要自定义类型 | 调用下面的 `convertHiprintTemplate` API。 |
 
 ### 在代码中转换

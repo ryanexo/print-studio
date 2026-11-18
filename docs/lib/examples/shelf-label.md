@@ -2,11 +2,19 @@
 
 库位管理场景：100×150mm 标签纸，区位标题 + 库位明细列表（品名、库位号、条形码），`vertical` 循环逐条排布。
 
-<PlaygroundEmbed example="shelf-label" title="仓库货架标签设计器" description="打开「文件 → 打印预览」，查看 3 条库位标签的纵向排布。" :height="760" />
+<PlaygroundEmbed example="shelf-label" title="HTML 输出预览" :height="760" />
 
 ## 完整代码
 
+将以下代码分别粘贴到 Playground 中的 `shelf-label.ts` 和 `main.js`，运行即可查看 HTML 输出。
+
+`shelf-label.ts`：
+
 <<< ./snippets/shelf-label.ts
+
+`main.js`：
+
+<<< ./snippets/shelf-label-main.js
 
 ## 示例数据
 

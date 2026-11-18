@@ -27,6 +27,7 @@
 - 组件只通过 action 修改全局状态。
 - store 状态保持公开；语义查询用于复用领域规则、提高可读性，不作为访问控制层，不要求所有读取经过查询 API。
 - 无参派生值使用 computed；带参查询使用返回函数的 computed getter，不进入 Pinia action 链，不派发 `action:*` 事件。既有 `element.find`、`repeatGroup.find` / `findByElement` 同样属于查询，不再产生查询 action 事件；修改动作的事件保持不变。
+- `element.add` 返回文档中的响应式元素引用，与 `element.get(id)` 一致。
 - 查询返回当前模型引用，不克隆、不另存业务状态。新查询单项缺失返回 `undefined`，集合缺失返回 `[]`；返回所属页面的 `element.find`、`guide.find` 定位查询使用 `null`。批量元素查询按输入 ID 顺序保留重复项并跳过缺失项；页面查询按文档元素顺序；批量区块查询按输入元素首次遇到的区块顺序去重。
 - 扩展通过 `context.store()` 读取状态；读取当前选中元素使用 `ctx.getSelection()`。
 - 组件内通过 `useEditorContext()` 获取上下文，避免绕过上下文另建全局直连。

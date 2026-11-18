@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import type { RunnerLog } from './runner-frame.vue'
+import type { OutputActions, RunnerLog } from './runner-frame.vue'
 
 import { useKeyboardShortcuts } from '../../../../src/composables/use-keyboard-shortcuts'
 import sandboxHtml from '../public/runner.html?raw'
+import { downloadBlob } from '../snippets/output'
 import { editorExamples } from './editor-examples'
 import MonacoView from './monaco-view.vue'
 import { createEditorState } from './project'
@@ -15,13 +16,17 @@ const store = createEditorState()
 const { state } = store
 
 const runnerRef = ref<InstanceType<typeof RunnerFrame>>()
-const monacoRef = ref<InstanceType<typeof MonacoView>>()
 const logs = ref<RunnerLog[]>([])
 const errorCount = ref(0)
 const consoleOpen = ref(params.get('embed') !== '1')
 const layout = ref<'editor' | 'preview' | 'split'>('split')
 const fileInput = ref<HTMLInputElement>()
 const initialLoaded = ref(false)
+const editorReady = ref(false)
+const outputActions = ref<OutputActions>()
+const lastStatus = ref<'done' | 'error' | 'idle' | 'running'>('idle')
+const isChangingExample = ref(false)
+let runGeneration = 0
 let autoTimer: number | undefined
 
 const currentContent = computed(
@@ -44,15 +49,34 @@ const statusText = computed(() => {
   return '待运行'
 })
 
-const lastStatus = ref<'done' | 'error' | 'idle' | 'running'>('idle')
-
 async function runNow() {
-  logs.value = []
-  errorCount.value = 0
-  lastStatus.value = 'running'
-  state.running = true
-  const files = await store.runnableFiles()
-  runnerRef.value?.run(files)
+  if (!editorReady.value || !initialLoaded.value || isChangingExample.value) {
+    return
+  }
+
+  window.clearTimeout(autoTimer)
+  const generation = ++runGeneration
+  runnerRef.value?.invalidate()
+  clearLogs()
+  outputActions.value = undefined
+  onStatus('running')
+  try {
+    const files = await store.runnableFiles()
+    if (generation === runGeneration) {
+      runnerRef.value?.run(files)
+    }
+  } catch (error) {
+    if (generation === runGeneration) {
+      onRunError(error)
+    }
+  }
+}
+
+function onEditorReady() {
+  editorReady.value = true
+  if (initialLoaded.value) {
+    void runNow()
+  }
 }
 
 function onLog(log: RunnerLog) {
@@ -66,45 +90,73 @@ function onLog(log: RunnerLog) {
 }
 
 function onStatus(status: 'done' | 'error' | 'running') {
-  if (status !== 'running') {
-    state.running = false
-  }
+  state.running = status === 'running'
   lastStatus.value = status
 }
 
+async function changeExample(load: () => Promise<void>) {
+  if (isChangingExample.value) {
+    return
+  }
+
+  isChangingExample.value = true
+  window.clearTimeout(autoTimer)
+  runGeneration += 1
+  runnerRef.value?.invalidate()
+  outputActions.value = undefined
+  onStatus('running')
+  try {
+    await load()
+  } catch (error) {
+    onRunError(error)
+    return
+  } finally {
+    isChangingExample.value = false
+  }
+  await runNow()
+}
+
 async function resetExample() {
-  await store.resetExample()
-  logs.value = []
-  errorCount.value = 0
-  lastStatus.value = 'idle'
-  window.setTimeout(() => void runNow(), 50)
+  await changeExample(store.resetExample)
 }
 
 async function switchExample(event: Event) {
-  const value = (event.target as HTMLSelectElement).value
-  await store.loadExample(value)
-  logs.value = []
-  lastStatus.value = 'idle'
-  // 切换示例后立即运行，保持「改代码 → 看效果」的节奏
-  window.setTimeout(() => void runNow(), 50)
+  const id = (event.target as HTMLSelectElement).value
+  await changeExample(() => store.loadExample(id))
+}
+
+function onOutputReady(actions: OutputActions) {
+  outputActions.value = actions
+}
+
+function onRunError(error: unknown) {
+  onLog({ level: 'error', text: String(error), time: Date.now() })
+  onStatus('error')
+}
+
+function printOutput() {
+  runnerRef.value?.print()
+}
+
+function exportPdf() {
+  runnerRef.value?.exportPdf()
+}
+
+function downloadPdf(blob: Blob) {
+  downloadBlob(blob, `${state.exampleId}.pdf`)
 }
 
 function copyCurrent() {
   void navigator.clipboard.writeText(currentContent.value)
 }
 
-async function exportCurrent() {
+function exportCurrent() {
   const blob = new Blob([currentContent.value], {
     type: state.activeFile.endsWith('.json')
       ? 'application/json'
       : 'text/javascript',
   })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = state.activeFile
-  link.click()
-  URL.revokeObjectURL(url)
+  downloadBlob(blob, state.activeFile)
 }
 
 async function importFile(event: Event) {
@@ -158,19 +210,11 @@ useKeyboardShortcuts([{ run: () => void runNow(), shortcut: 'Ctrl+Enter' }])
 watch(
   () => JSON.stringify(state.files),
   () => {
-    if (!state.autoRun || !initialLoaded.value) {
+    if (!state.autoRun || !initialLoaded.value || isChangingExample.value) {
       return
     }
     window.clearTimeout(autoTimer)
     autoTimer = window.setTimeout(() => void runNow(), 1200)
-  },
-)
-
-watch(
-  () => state.activeFile,
-  (name) => {
-    // 活动文件切换时同步 Monaco 模型内容
-    monacoRef.value?.refreshModelContent(name, currentContent.value)
   },
 )
 
@@ -180,10 +224,13 @@ onMounted(async () => {
   store.watchPersist()
   initialLoaded.value = true
   store.setSandboxFile('index.html', sandboxHtml)
-  window.setTimeout(() => void runNow(), 300)
+  if (editorReady.value) {
+    void runNow()
+  }
 })
 
 onBeforeUnmount(() => {
+  runGeneration += 1
   window.clearTimeout(autoTimer)
 })
 </script>
@@ -200,6 +247,7 @@ onBeforeUnmount(() => {
           示例
           <select
             class="pg-editor__select"
+            :disabled="isChangingExample"
             :value="state.exampleId"
             @change="switchExample"
           >
@@ -215,7 +263,7 @@ onBeforeUnmount(() => {
         <button
           class="pg-editor__button pg-editor__button--primary"
           type="button"
-          :disabled="state.running"
+          :disabled="state.running || !editorReady || isChangingExample"
           @click="runNow"
         >
           ▶ 运行
@@ -344,10 +392,12 @@ onBeforeUnmount(() => {
 
       <section v-show="layout !== 'preview'" class="pg-editor__code">
         <MonacoView
-          ref="monacoRef"
           :file-name="state.activeFile"
+          :files="state.files"
           :content="currentContent"
           :readonly="isReadOnlyFile"
+          @initialization-error="onRunError"
+          @ready="onEditorReady"
           @change="(value: string) => store.updateFile(state.activeFile, value)"
         />
       </section>
@@ -357,7 +407,34 @@ onBeforeUnmount(() => {
           <span>预览</span>
         </div>
         <div class="pg-editor__preview-body">
-          <RunnerFrame ref="runnerRef" @log="onLog" @status="onStatus" />
+          <RunnerFrame
+            ref="runnerRef"
+            @log="onLog"
+            @output-ready="onOutputReady"
+            @pdf="downloadPdf"
+            @status="onStatus"
+          />
+          <div
+            v-if="outputActions?.print || outputActions?.pdf"
+            class="pg-editor__floating-actions"
+          >
+            <button
+              v-if="outputActions?.print"
+              class="pg-editor__floating-button"
+              type="button"
+              @click="printOutput"
+            >
+              打印
+            </button>
+            <button
+              v-if="outputActions?.pdf"
+              class="pg-editor__floating-button"
+              type="button"
+              @click="exportPdf"
+            >
+              导出 PDF
+            </button>
+          </div>
         </div>
       </section>
     </div>
@@ -720,8 +797,39 @@ onBeforeUnmount(() => {
 }
 
 .pg-editor__preview-body {
+  position: relative;
   flex: 1;
   min-height: 0;
+}
+
+.pg-editor__floating-actions {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--pg-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pg-panel) 90%, transparent);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  backdrop-filter: blur(10px);
+}
+
+.pg-editor__floating-button {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pg-bg-raised);
+  color: var(--pg-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.pg-editor__floating-button:hover {
+  background: var(--pg-accent);
+  color: #fff;
 }
 
 /* ---- 控制台 ---- */

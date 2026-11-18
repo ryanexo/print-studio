@@ -2,11 +2,19 @@
 
 完整单据场景：A4 纵向，公司抬头页面模板 + 45 行跨页明细 + 全量合计 + 跟随签字区 + 标签页循环平铺。是最综合的单据案例。
 
-<PlaygroundEmbed example="order-full" title="销售订单：完整单据（可改代码）" :height="760" />
+<PlaygroundEmbed example="order-full" title="HTML 输出预览" :height="760" />
 
 ## 完整代码
 
+将以下代码分别粘贴到 Playground 中的 `order.ts` 和 `main.js`，运行即可查看 HTML 输出。
+
+`order.ts`：
+
 <<< ./snippets/order.ts
+
+`main.js`：
+
+<<< ./snippets/sales-order-main.js
 
 ## 示例数据
 

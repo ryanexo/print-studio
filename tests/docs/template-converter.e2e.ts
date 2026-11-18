@@ -5,6 +5,8 @@ test('转换器校验输入，并可导入 hiprint JSON 和下载转换结果', 
   page,
 }) => {
   await page.goto('/guide/template-converter')
+  await page.getByRole('link', { name: /hiprint.*打开转换器/ }).click()
+  await expect(page).toHaveURL(/template-converters\/hiprint/)
   const input = page.getByRole('textbox', { name: '源模板 JSON' })
   const convert = page.getByRole('button', { name: '开始转换' })
   const save = page.getByRole('button', { name: '保存文件' })

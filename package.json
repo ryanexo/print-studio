@@ -56,7 +56,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "1.65.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tdesign-vue-next/auto-import-resolver": "^0.1.8",
     "@types/jsbarcode": "^3.11.4",

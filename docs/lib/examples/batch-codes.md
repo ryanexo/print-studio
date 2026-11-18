@@ -2,11 +2,19 @@
 
 资产管理场景：每枚标签**二维码 + 条形码双码同排**，2 列网格平铺，16 条数据跨页自动分页。
 
-<PlaygroundEmbed example="batch-codes" title="二维码与条形码批量打印设计器" description="打开「文件 → 打印预览」，查看 16 枚双码标签的两列排布与自动分页。" :height="760" />
+<PlaygroundEmbed example="batch-codes" title="HTML 输出预览" :height="760" />
 
 ## 完整代码
 
+将以下代码分别粘贴到 Playground 中的 `batch-codes.ts` 和 `main.js`，运行即可查看 HTML 输出。
+
+`batch-codes.ts`：
+
 <<< ./snippets/batch-codes.ts
+
+`main.js`：
+
+<<< ./snippets/batch-codes-main.js
 
 ## 示例数据
 
@@ -38,7 +46,13 @@
 
 ```ts
 // 一次打印整份（含所有页）
-await studio.print(batchCodesInput)
+const studio = createDesigner({ storage: false })
+try {
+  buildBatchCodes(studio)
+  await studio.print(batchCodesInput)
+} finally {
+  studio.dispose()
+}
 
 // 或批量导出 PDF，见下一案例
 ```

@@ -2,13 +2,23 @@
 
 物流场景：同一份快递面单模板对多条收件数据逐份生成独立 PDF 文件。
 
-<PlaygroundEmbed example="batch-pdf" title="PDF 批量导出设计器" description="编辑面单后，点击「生成 2 份面单 PDF」，再分别下载。" :height="760" />
+<PlaygroundEmbed example="batch-pdf" title="PDF 批量导出与 HTML 预览" :height="760" />
 
 ## 完整代码
 
-默认复用[快递面单](./shipping-label)模板，也可传入当前编辑的文档。
+将以下代码分别粘贴到 Playground 对应文件中。预览显示首份快递面单。「导出 PDF」下载当前面单；「生成并下载 PDF」为每位收件人生成并下载一份独立的 PDF。
+
+`shipping-label.ts`：
+
+<<< ./snippets/shipping-label.ts
+
+`batch-pdf.ts`：
 
 <<< ./snippets/batch-pdf.ts
+
+`main.js`：
+
+<<< ./snippets/batch-pdf-main.js
 
 ## 示例数据
 
@@ -59,4 +69,3 @@ downloadBlobs(results)
 - 复用同一 `studio` 实例即可，模板只构建一次；流程结束在 `finally` 中 `dispose()`。
 - 每份 PDF 独立分页；需要一份多页 PDF（每收件人一页）时改用循环区块 `direction: 'page'`。
 - `warnings` 逐份检查，资源失败不中断批次。
-- 挂载设计器时，内置导出对话框支持暂停 / 恢复 / 取消。
