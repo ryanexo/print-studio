@@ -23,7 +23,7 @@ pnpm docs:build
 
 文档通过 `DemoFrame` / `PlaygroundEmbed` 组件引用容器，使用 `withBase` 适配站点子路径并附带 `embed=1` 隐藏容器自带头部；容器自己的资源使用相对路径。仅切换页面不把设计器样式引入文档主题，重置通过重建 iframe 释放旧运行环境。新增运行示例先登记到 `playground/example-registry.ts`（切换器与入口共用该清单），案例页位于 `playground/cases/`，复用 `playground/snippets/` 中的共享源码；案例 id 必须同步登记到 `playground/editor/editor-examples.ts` 的编辑模式示例（可运行代码与文档页「在 Playground 中编辑」、案例页「查看代码」均按同 id 解析）；`examples/snippets/` 中被 `<<<` 引用的教学源码保持自包含样式，通过 `playground/cases/` 下的案例页包装接入演练场。
 
-直接通过 `PlaygroundEmbed` 嵌入的业务设计器示例在 `playground/editor/business-case-examples.ts` 注册，通过 `?raw` 载入 `examples/snippets/` 的原始 TypeScript 源码；`initialFile` 指定首次打开时显示的文件，`main.js` 仍是运行入口。Playground 默认使用「分栏」；文档内嵌时默认收起控制台，为预览留出空间。
+通过 `PlaygroundEmbed` 嵌入的业务打印示例在 `playground/editor/business-case-examples.ts` 注册，通过 `?raw` 载入 `examples/snippets/` 中的模板代码和 `main.js` 入口；`initialFile` 指定首次打开时显示的文件。入口代码渲染 HTML，并可通过 `window.__pgOutput` 提供 `print()` 和 `pdf()` 操作（`pdf()` 返回 PDF Blob），预览区只显示已提供的操作。Playground 默认使用「分栏」；文档内嵌时默认收起控制台，为预览留出空间。
 
 执行 `pnpm docs:test` 验证已构建文档站，首次安装浏览器执行 `pnpm exec playwright install chromium`。测试覆盖及人工边界见[浏览器验收](./browser-acceptance)。
 

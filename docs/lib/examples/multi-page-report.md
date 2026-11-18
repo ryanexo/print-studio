@@ -2,11 +2,19 @@
 
 月度报表场景：80 行数据跨页表格 + **每页小计** + 页码，演示 `summary.scope: 'eachPage'` 与页面模板协作。
 
-<PlaygroundEmbed example="multi-page-report" title="多页报表设计器" description="打开「文件 → 打印预览」，查看续页表头、每页小计和页码。" :height="760" />
+<PlaygroundEmbed example="multi-page-report" title="HTML 输出预览" :height="760" />
 
 ## 完整代码
 
+将以下代码分别粘贴到 Playground 中的 `multi-page-report.ts` 和 `main.js`，运行即可查看 HTML 输出。
+
+`multi-page-report.ts`：
+
 <<< ./snippets/multi-page-report.ts
+
+`main.js`：
+
+<<< ./snippets/multi-page-report-main.js
 
 ## 示例数据
 

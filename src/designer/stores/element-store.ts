@@ -1,6 +1,6 @@
 import { cloneDeep } from 'es-toolkit'
 import { defineStore } from 'pinia'
-import { computed, ref, toRefs } from 'vue'
+import { computed, reactive, ref, toRefs } from 'vue'
 
 import type {
   AlignAxis,
@@ -211,7 +211,7 @@ export function createElementStore(deps: {
         page.elements.push(node)
         reconcilePageExtensions(document.value, node, elements)
         pushHistory()
-        return node
+        return reactive(node)
       },
       'add',
     )

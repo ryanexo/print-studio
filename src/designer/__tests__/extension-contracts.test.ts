@@ -3,7 +3,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, h, nextTick } from 'vue'
+import { computed, defineComponent, h, nextTick, toRaw } from 'vue'
 
 import type { ElementNode, InspectorField } from '@/core/types'
 
@@ -143,7 +143,7 @@ describe('inspector extension contracts', () => {
 
   it('edits point geometry through declared accessors and restores it with undo', async () => {
     const node = addNode('line')
-    const original = structuredClone(node.points)
+    const original = structuredClone(toRaw(node.points))
     const field = transformFieldsFor(ctx.elements.get('line')).find(
       (candidate) => candidate.key === 'width',
     )
@@ -162,6 +162,7 @@ describe('inspector extension contracts', () => {
 
   it('supports structured collection binding on an ordinary string control', async () => {
     const node = addNode()
+    expect(node).toBe(ctx.store().element.get(node.id))
     const wrapper = mountField(node, {
       binding: propertyBinding('collection'),
       key: 'records',

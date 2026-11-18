@@ -1,4 +1,4 @@
-import type { editor } from 'monaco-editor'
+import type { editor, languages } from 'monaco-editor'
 
 import { computed, onScopeDispose, reactive, watch } from 'vue'
 
@@ -19,6 +19,20 @@ const ENTRY_FILE = 'main.js'
 /** 沙盒 HTML 外壳文件名（内容来自 runner.html，编辑器内只读可见） */
 const SANDBOX_HTML_FILE = 'index.html'
 const PERSIST_KEY = 'pg-editor'
+const LEGACY_BATCH_CODES_ENTRIES = [
+  `import { renderBatchCodes } from './batch-codes'
+
+const result = await renderBatchCodes()
+document.body.innerHTML = result
+`,
+  `import { buildBatchCodes, batchCodesInput } from './batch-codes'
+import { mountBusinessCase } from './mount-business-case'
+
+await mountBusinessCase(buildBatchCodes, batchCodesInput, {
+  assets: [{ name: 'string', assetNo: 'string', qrPayload: 'string' }],
+})
+`,
+]
 let transpileGeneration = 0
 
 export const SANDBOX_READ_ONLY_FILES = [SANDBOX_HTML_FILE]
@@ -38,17 +52,6 @@ async function transpileTs(
   const generation = ++transpileGeneration
   try {
     const monaco = await import('monaco-editor')
-    const languages = monaco.languages as unknown as {
-      typescript: {
-        getTypeScriptWorker(): Promise<
-          (uri: unknown) => Promise<{
-            getEmitOutput(uri: string): Promise<{
-              outputFiles?: Array<{ text?: string }>
-            }>
-          }>
-        >
-      }
-    }
     for (const [name, code] of Object.entries(files)) {
       if (!name.endsWith('.ts')) {
         out[name] = code
@@ -59,21 +62,48 @@ async function transpileTs(
     }
     // 首次创建 TS 模型会异步激活语言服务；等待模式模块加载后再获取 worker。
     await import('monaco-editor/esm/vs/language/typescript/tsMode.js')
-    const getWorker = await languages.typescript.getTypeScriptWorker()
+    const getWorker = await monaco.languages.typescript.getTypeScriptWorker()
     for (const [name, model] of models) {
-      const client = await getWorker(model.uri)
-      const emit = await client.getEmitOutput(model.uri.toString())
-      const js = emit?.outputFiles?.[0]?.text
-      out[name.replace(/\.ts$/, '.js')] = js || files[name]
+      const uri = model.uri
+      const emit = await waitForEmit(name, async () => {
+        const client = await getWorker(uri)
+        return client.getEmitOutput(uri.toString())
+      })
+      const js = emit.outputFiles.find((file) => file.name.endsWith('.js'))
+      if (!js) {
+        throw new Error(`TypeScript 未生成 JavaScript：${name}`)
+      }
+
+      const outputName = name.replace(/\.ts$/, '.js')
+      if (Object.hasOwn(out, outputName)) {
+        throw new Error(`TypeScript 输出文件名冲突：${outputName}`)
+      }
+      out[outputName] = js.text
     }
     return out
-  } catch (error) {
-    console.warn('TypeScript 转译失败，按原样运行', error)
-    return { ...files }
   } finally {
     for (const model of models.values()) {
       model.dispose()
     }
+  }
+}
+
+async function waitForEmit(
+  name: string,
+  emit: () => Promise<languages.typescript.EmitOutput>,
+) {
+  let timeout: number | undefined
+  try {
+    return await Promise.race([
+      emit(),
+      new Promise<never>((_, reject) => {
+        timeout = window.setTimeout(() => {
+          reject(new Error(`TypeScript 转译超时：${name}`))
+        }, 15000)
+      }),
+    ])
+  } finally {
+    window.clearTimeout(timeout)
   }
 }
 
@@ -124,12 +154,14 @@ export function createEditorState() {
 
   function schedulePersist() {
     window.clearTimeout(persistTimer)
+    const key = `${PERSIST_KEY}:${state.exampleId}`
+    const project = {
+      activeFile: state.activeFile,
+      files: { ...state.files },
+      savedAt: Date.now(),
+    }
     persistTimer = window.setTimeout(() => {
-      void saveProject(`${PERSIST_KEY}:${state.exampleId}`, {
-        activeFile: state.activeFile,
-        files: { ...state.files },
-        savedAt: Date.now(),
-      })
+      void saveProject(key, project)
     }, 500)
   }
 
@@ -150,6 +182,14 @@ export function createEditorState() {
         state.files = Object.fromEntries(
           Object.entries(project.files).filter(([name]) => !isReadOnly(name)),
         )
+        if (
+          exampleId === 'batch-codes' &&
+          LEGACY_BATCH_CODES_ENTRIES.includes(
+            state.files[ENTRY_FILE]?.replace(/\r\n/g, '\n'),
+          )
+        ) {
+          state.files[ENTRY_FILE] = example.files[ENTRY_FILE]
+        }
         if (Object.hasOwn(state.files, project.activeFile)) {
           state.activeFile = project.activeFile
         } else if (Object.hasOwn(state.files, initialFile)) {
@@ -228,6 +268,7 @@ export function createEditorState() {
   }
 
   async function resetExample() {
+    window.clearTimeout(persistTimer)
     await deleteProject(`${PERSIST_KEY}:${state.exampleId}`)
     await loadExample(state.exampleId, true)
   }

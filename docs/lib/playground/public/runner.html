@@ -68,7 +68,7 @@
 
         function post(message) {
           message.source = RUNNER_SOURCE
-          parent.postMessage(message, '*')
+          parent.postMessage(message, window.location.origin)
         }
 
         function serialize(value, depth) {
@@ -195,19 +195,60 @@
           return base.join('/')
         }
 
-        var busy = false
+        var hasStarted = false
+        var isOutputReady = false
+        var isOutputRunning = false
+
+        async function runOutput(type) {
+          var output = window.__pgOutput
+          if (
+            !isOutputReady ||
+            isOutputRunning ||
+            typeof output?.[type] !== 'function'
+          ) {
+            return
+          }
+
+          isOutputRunning = true
+          try {
+            var result = await output[type]()
+            if (type === 'pdf') {
+              if (!(result instanceof Blob)) {
+                throw new Error('PDF 操作未返回 Blob')
+              }
+              post({ type: 'pdf-result', blob: result })
+            }
+          } catch (error) {
+            console.error('输出失败', error)
+          } finally {
+            isOutputRunning = false
+          }
+        }
 
         window.addEventListener('message', function (event) {
           var data = event.data
           if (
+            event.source !== parent ||
+            event.origin !== window.location.origin ||
             !data ||
-            data.source !== HOST_SOURCE ||
-            data.type !== 'run' ||
-            busy
+            data.source !== HOST_SOURCE
           ) {
             return
           }
-          busy = true
+
+          if (data.type === 'output-print') {
+            void runOutput('print')
+            return
+          }
+          if (data.type === 'output-pdf') {
+            void runOutput('pdf')
+            return
+          }
+          if (data.type !== 'run' || hasStarted) {
+            return
+          }
+
+          hasStarted = true
           resolvedUrls = {}
           document.body.innerHTML = ''
           ensureImportMap(data.version)
@@ -219,19 +260,26 @@
             // 动态导入用户代码模块；顶层 await 由模块语义天然支持。
             new Function('return import(' + JSON.stringify(mainUrl) + ')')()
               .then(function () {
+                var output = window.__pgOutput
+                if (output) {
+                  isOutputReady = true
+                  post({
+                    type: 'output-ready',
+                    actions: {
+                      pdf: typeof output.pdf === 'function',
+                      print: typeof output.print === 'function',
+                    },
+                  })
+                }
                 post({ type: 'status', status: 'done' })
               })
               .catch(function (error) {
                 console.error(error)
                 post({ type: 'status', status: 'error' })
               })
-              .finally(function () {
-                busy = false
-              })
           } catch (error) {
             console.error(error)
             post({ type: 'status', status: 'error' })
-            busy = false
           }
         })
 

@@ -2,11 +2,19 @@
 
 零售价签场景：A4 纸 3 列网格平铺，每枚标签含品名、规格、价格与条形码，数据驱动、超页自动分页。
 
-<PlaygroundEmbed example="labels" title="商品标签：改数据看分页效果" :height="720" />
+<PlaygroundEmbed example="labels" title="HTML 输出预览" :height="760" />
 
 ## 完整代码
 
+将以下代码分别粘贴到 Playground 中的 `product-label.ts` 和 `main.js`，运行即可查看 HTML 输出。
+
+`product-label.ts`：
+
 <<< ./snippets/product-label.ts
+
+`main.js`：
+
+<<< ./snippets/product-label-main.js
 
 ## 示例数据
 

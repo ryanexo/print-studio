@@ -2,11 +2,19 @@
 
 仓储出库场景：A4 纵向，固定 12 行明细 + **不足自动补空行**，保证手写签字区版式稳定。
 
-<PlaygroundEmbed example="table-fill" title="出入库单：改数据看补空行效果" :height="720" />
+<PlaygroundEmbed example="table-fill" title="HTML 输出预览" :height="760" />
 
 ## 完整代码
 
+将以下代码分别粘贴到 Playground 中的 `warehouse-order.ts` 和 `main.js`，运行即可查看 HTML 输出。
+
+`warehouse-order.ts`：
+
 <<< ./snippets/warehouse-order.ts
+
+`main.js`：
+
+<<< ./snippets/warehouse-order-main.js
 
 ## 示例数据
 

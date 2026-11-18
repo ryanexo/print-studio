@@ -105,6 +105,10 @@ export default defineConfig({
             { link: '/guide/capabilities', text: '核心能力与使用场景' },
             { link: '/guide/template-format', text: '模板格式与迁移' },
             { link: '/guide/template-converter', text: '模板转换器' },
+            {
+              link: '/guide/template-converters/hiprint',
+              text: 'hiprint 模板转换',
+            },
           ],
           text: '核心概念',
         },

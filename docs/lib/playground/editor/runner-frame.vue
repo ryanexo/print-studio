@@ -1,35 +1,48 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
+export interface OutputActions {
+  pdf: boolean
+  print: boolean
+}
+
 export interface RunnerLog {
-  level: 'log' | 'info' | 'warn' | 'error'
+  level: 'error' | 'info' | 'log' | 'warn'
   text: string
   time: number
 }
 
 const emit = defineEmits<{
   log: [log: RunnerLog]
-  status: [status: 'running' | 'done' | 'error']
+  outputReady: [actions: OutputActions]
+  pdf: [blob: Blob]
+  status: [status: 'done' | 'error' | 'running']
 }>()
 
 const frame = ref<HTMLIFrameElement>()
-let pendingFiles: Record<string, string> | null = null
-let generation = 0
+const generation = ref(0)
+let pendingFiles: null | Record<string, string> = null
+let acceptMessages = false
 // 会话级缓存击穿：每次打开编辑器页面取新值，保证加载最新 vendor 产物
 const vendorVersion = String(Date.now())
 
 function handleMessage(event: MessageEvent) {
   const data = event.data
-  if (!data || data.source !== 'runner') {
+  if (
+    !acceptMessages ||
+    event.source !== frame.value?.contentWindow ||
+    event.origin !== window.location.origin ||
+    !data ||
+    data.source !== 'runner'
+  ) {
     return
   }
-  if (data.type === 'ready' && pendingFiles) {
-    const files = pendingFiles
-    pendingFiles = null
-    frame.value?.contentWindow?.postMessage(
-      { source: 'playground', type: 'run', files, version: vendorVersion },
-      '*',
-    )
+  if (data.type === 'ready') {
+    if (pendingFiles) {
+      const files = pendingFiles
+      pendingFiles = null
+      sendMessage({ files, type: 'run', version: vendorVersion })
+    }
     return
   }
   if (data.type === 'log') {
@@ -42,37 +55,67 @@ function handleMessage(event: MessageEvent) {
   }
   if (data.type === 'status') {
     emit('status', data.status)
+    return
+  }
+  if (data.type === 'output-ready') {
+    emit('outputReady', {
+      pdf: data.actions?.pdf === true,
+      print: data.actions?.print === true,
+    })
+    return
+  }
+  if (data.type === 'pdf-result' && data.blob instanceof Blob) {
+    emit('pdf', data.blob)
   }
 }
 
-function loadFrame(files?: Record<string, string>) {
-  pendingFiles = files ?? null
-  generation += 1
-  // 每次运行重建 iframe，保证运行环境完全隔离；v 参数做会话级缓存击穿
-  if (frame.value) {
-    frame.value.src = `runner.html?g=${generation}&v=${vendorVersion}`
-  }
+function invalidate() {
+  acceptMessages = false
+  pendingFiles = null
 }
+
+function loadFrame(files: Record<string, string>) {
+  pendingFiles = files
+  acceptMessages = true
+  // 替换 iframe，而不是在同一 WindowProxy 上导航。
+  generation.value += 1
+}
+
+function sendMessage(message: Record<string, unknown>) {
+  frame.value?.contentWindow?.postMessage(
+    { ...message, source: 'playground' },
+    window.location.origin,
+  )
+}
+
+function exportPdf() {
+  sendMessage({ type: 'output-pdf' })
+}
+
+function print() {
+  sendMessage({ type: 'output-print' })
+}
+
+defineExpose({ exportPdf, invalidate, print, run: loadFrame })
 
 onMounted(() => {
   window.addEventListener('message', handleMessage)
-  loadFrame()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('message', handleMessage)
 })
-
-defineExpose({ run: loadFrame })
 </script>
 
 <template>
   <iframe
+    :key="generation"
     ref="frame"
+    :src="`runner.html?g=${generation}&v=${vendorVersion}`"
     title="Playground 运行预览"
     class="runner-frame"
     sandbox="allow-scripts allow-same-origin allow-modals allow-downloads allow-popups"
-  />
+  ></iframe>
 </template>
 
 <style scoped>

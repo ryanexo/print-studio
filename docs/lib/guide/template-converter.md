@@ -4,11 +4,7 @@ title: 模板转换器
 ---
 
 <script setup>
-import HiprintConverter from '../.vitepress/components/hiprint-converter.vue'
+import ConverterDirectory from '../.vitepress/components/converter-directory.vue'
 </script>
 
-<ClientOnly>
-  <HiprintConverter />
-</ClientOnly>
-
-了解[支持的内容、使用 API 转换及迁移后检查项](./template-format#hiprint-模板转换)。
+<ConverterDirectory />
