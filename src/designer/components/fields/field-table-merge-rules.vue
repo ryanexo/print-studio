@@ -177,13 +177,13 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
         {{ trans('elements.tableElement.mergeAddLabel') }}
       </t-button>
     </template>
-    <div class="field-table__merge-rules">
+    <div class="field-table__merge-rules flex flex-col gap-2 min-w-0">
       <div
         v-for="(rule, ruleIndex) in mergeRules"
         :key="ruleIndex"
         class="field-table__merge-rule"
       >
-        <div class="field-table__merge-toolbar">
+        <div class="field-table__merge-toolbar flex items-center gap-2 min-w-0">
           <button
             type="button"
             class="field-table__merge-toggle"
@@ -206,7 +206,10 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
                 })
               }}
             </span>
-            <span class="field-table__merge-summary" :title="ruleSummary(rule)">
+            <span
+              class="field-table__merge-summary min-w-0 overflow-hidden whitespace-nowrap text-ink-dim text-compact"
+              :title="ruleSummary(rule)"
+            >
               {{ ruleSummary(rule) }}
             </span>
           </button>
@@ -225,7 +228,7 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
         <div
           v-show="expandedRuleIndex === ruleIndex"
           :id="`${ruleId}-${ruleIndex}`"
-          class="field-table__merge-content"
+          class="field-table__merge-content flex flex-col gap-3"
         >
           <div class="field-table__merge-fields">
             <designer-field
@@ -296,21 +299,11 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
 
 <style scoped>
 .field-table__merge-rules {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
   container: merge-rules / inline-size;
 }
 .field-table__merge-rule {
   min-width: 0;
   border-bottom: 1px solid var(--color-edge);
-}
-.field-table__merge-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
 }
 .field-table__merge-toggle {
   display: flex;
@@ -336,17 +329,9 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
   flex-shrink: 0;
 }
 .field-table__merge-summary {
-  min-width: 0;
-  overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--color-ink-dim);
-  font-size: 11px;
 }
 .field-table__merge-content {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
   padding: 8px 0 12px;
 }
 .field-table__merge-fields {

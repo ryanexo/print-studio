@@ -126,7 +126,9 @@ onBeforeUnmount(commit)
     :data-tool-option="field.key"
     :inert="disabled"
   >
-    <span class="tool-option-field__label">{{ field.label }}</span>
+    <span class="tool-option-field__label text-compact text-ink-dim">
+      {{ field.label }}
+    </span>
     <designer-form
       v-model="values"
       class="tool-option-field__control"
@@ -142,10 +144,6 @@ onBeforeUnmount(commit)
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
-}
-.tool-option-field__label {
-  font-size: 11px;
-  color: var(--color-ink-dim);
 }
 .tool-option-field__control {
   width: 112px;

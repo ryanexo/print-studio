@@ -11,7 +11,10 @@ defineProps<{
     :data-panel-content="panelId"
     :aria-label="title"
   >
-    <div v-if="$slots.actions" class="panel-frame__actions">
+    <div
+      v-if="$slots.actions"
+      class="panel-frame__actions flex justify-end shrink-0"
+    >
       <slot name="actions" />
     </div>
     <slot />
@@ -29,9 +32,6 @@ defineProps<{
   background: var(--color-panel);
 }
 .panel-frame__actions {
-  display: flex;
-  justify-content: flex-end;
-  flex-shrink: 0;
   padding: 4px 8px;
 }
 </style>

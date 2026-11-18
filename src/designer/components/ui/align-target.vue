@@ -71,7 +71,7 @@ function changeTarget(value: unknown): void {
       class="flex min-w-0 items-center gap-1"
     >
       <span
-        class="min-w-0 flex-1 truncate rounded-[3px] border border-edge bg-panel px-2 py-1 text-[12px]"
+        class="min-w-0 flex-1 truncate rounded-sm border border-edge bg-panel px-2 py-1 text-xs"
         :class="store.selection.keyId ? 'text-ink' : 'text-ink-dim'"
         :title="trans('designer.alignGrid.keyObjectLabel')"
       >
@@ -84,7 +84,7 @@ function changeTarget(value: unknown): void {
         @click="ctx.commands.dispatch('element.clearKeyObject')"
       />
     </div>
-    <p v-if="showKeyHint" class="text-[11px] leading-[16px] text-ink-dim">
+    <p v-if="showKeyHint" class="text-compact leading-4 text-ink-dim">
       {{ trans('designer.alignGrid.keyObjectHint') }}
     </p>
   </div>

@@ -86,7 +86,7 @@ watch(
             :placeholder="trans('designer.repeatManager.searchPlaceholder')"
           />
         </div>
-        <div class="w-[180px] shrink-0">
+        <div class="w-45 shrink-0">
           <t-select
             v-model="pageId"
             :aria-label="trans('designer.repeatManager.pageLabel')"
@@ -95,19 +95,19 @@ watch(
         </div>
       </div>
       <div class="min-h-0 flex-1 overflow-auto">
-        <table class="block-manager w-full table-fixed text-left text-[12px]">
+        <table class="block-manager w-full table-fixed text-left text-xs">
           <thead class="sticky top-0 z-10 bg-panel-2 text-ink-dim">
             <tr>
               <th class="px-3 py-2 font-normal">
                 {{ trans('designer.repeatManager.nameLabel') }}
               </th>
-              <th class="w-[140px] px-3 py-2 font-normal">
+              <th class="w-35 px-3 py-2 font-normal">
                 {{ trans('designer.repeatManager.pageLabel') }}
               </th>
-              <th class="w-[70px] px-3 py-2 font-normal">
+              <th class="w-18 px-3 py-2 font-normal">
                 {{ trans('designer.repeatManager.membersLabel') }}
               </th>
-              <th class="w-[130px] px-3 py-2 font-normal">
+              <th class="w-32 px-3 py-2 font-normal">
                 {{ trans('designer.repeatManager.actionsLabel') }}
               </th>
             </tr>
@@ -185,7 +185,7 @@ watch(
         </table>
         <div
           v-if="groups.length === 0"
-          class="p-8 text-center text-[12px] text-ink-dim"
+          class="p-8 text-center text-xs text-ink-dim"
           role="status"
         >
           {{
@@ -199,7 +199,7 @@ watch(
       </div>
     </div>
     <template #footer>
-      <span class="mr-auto text-[12px] text-ink-dim">
+      <span class="mr-auto text-xs text-ink-dim">
         {{
           trans('designer.repeatManager.countLabel', { count: groups.length })
         }}

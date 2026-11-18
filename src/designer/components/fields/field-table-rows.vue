@@ -215,8 +215,8 @@ onBeforeUnmount(commitText)
 
 <template>
   <div class="table-rows">
-    <div class="table-rows__controls">
-      <div class="table-rows__toolbar">
+    <div class="table-rows__controls sticky p-3 border border-edge bg-panel">
+      <div class="table-rows__toolbar flex flex-wrap gap-1.5 mb-2">
         <t-button
           size="small"
           variant="outline"
@@ -246,9 +246,9 @@ onBeforeUnmount(commitText)
           {{ trans('designer.fieldTable.deleteRowTitle') }}
         </t-button>
       </div>
-      <div class="table-rows__formula">
+      <div class="table-rows__formula flex items-center gap-2 min-w-0">
         <span
-          class="table-rows__address"
+          class="table-rows__address text-center"
           :title="trans('designer.fieldTable.currentCell')"
         >
           {{ activeAddress }}
@@ -262,12 +262,12 @@ onBeforeUnmount(commitText)
           :placeholder="trans('designer.fieldTable.selectCell')"
           @commit="commitText"
         />
-        <span v-else class="table-rows__editing">
+        <span v-else class="table-rows__editing text-ink-dim text-xs min-h-8">
           {{ trans('designer.fieldTable.inlineEditing') }}
         </span>
       </div>
     </div>
-    <div class="table-rows__viewport">
+    <div class="table-rows__viewport overflow-x-auto">
       <div
         ref="grid"
         class="table-rows__grid"
@@ -329,7 +329,7 @@ onBeforeUnmount(commitText)
                   selectedCell?.row === rowIndex &&
                   selectedCell?.col === colIndex
                 "
-                class="table-rows__inline"
+                class="table-rows__inline w-full"
                 @pointerdown.stop
                 @click.stop
                 @dblclick.stop
@@ -367,41 +367,18 @@ onBeforeUnmount(commitText)
   min-width: 0;
 }
 .table-rows__controls {
-  position: sticky;
   top: calc(var(--form-block-sticky-offset, 0px) + 8px);
   z-index: 2;
-  padding: 12px;
-  border: 1px solid var(--color-edge);
   border-radius: var(--td-radius-default);
-  background: var(--color-panel);
   box-shadow: 0 2px 6px rgb(0 0 0 / 6%);
-}
-.table-rows__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-.table-rows__formula {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
 }
 .table-rows__address {
   flex: 0 0 52px;
-  text-align: center;
   font-variant-numeric: tabular-nums;
   color: var(--td-brand-color);
 }
 .table-rows__editing {
-  color: var(--color-ink-dim);
-  font-size: 12px;
-  min-height: 32px;
   line-height: 32px;
-}
-.table-rows__viewport {
-  overflow-x: auto;
 }
 .table-rows__grid {
   display: grid;
@@ -457,9 +434,6 @@ onBeforeUnmount(commitText)
 .table-rows__cell--selected {
   background: var(--td-brand-color-1);
   box-shadow: inset 0 0 0 1px var(--td-brand-color);
-}
-.table-rows__inline {
-  width: 100%;
 }
 .table-rows__cell:has(.variable-text) {
   padding: 0;

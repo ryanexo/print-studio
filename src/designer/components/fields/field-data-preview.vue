@@ -86,12 +86,14 @@ function cellValue(item: unknown, index: number, bind?: string): string {
       :text="trans('designer.fieldDataPreview.emptyTitle')"
     />
     <template v-else>
-      <div class="field-data-preview__table">
-        <div class="field-data-preview__row field-data-preview__row--head">
+      <div class="field-data-preview__table border border-edge overflow-hidden">
+        <div
+          class="field-data-preview__row field-data-preview__row--head text-ink-dim text-compact"
+        >
           <span
             v-for="(column, index) in columns"
             :key="index"
-            class="field-data-preview__cell"
+            class="field-data-preview__cell text-compact overflow-hidden whitespace-nowrap"
             :title="column.title"
           >
             {{
@@ -108,7 +110,7 @@ function cellValue(item: unknown, index: number, bind?: string): string {
           <span
             v-for="(column, colIndex) in columns"
             :key="colIndex"
-            class="field-data-preview__cell"
+            class="field-data-preview__cell text-compact overflow-hidden whitespace-nowrap"
             :title="cellValue(item, rowIndex, column.bind)"
           >
             {{ cellValue(item, rowIndex, column.bind) }}
@@ -137,9 +139,7 @@ function cellValue(item: unknown, index: number, bind?: string): string {
   min-height: 64px;
 }
 .field-data-preview__table {
-  border: 1px solid var(--color-edge);
   border-radius: var(--td-radius-default);
-  overflow: hidden;
 }
 .field-data-preview__row {
   display: grid;
@@ -153,14 +153,9 @@ function cellValue(item: unknown, index: number, bind?: string): string {
 }
 .field-data-preview__row--head {
   background: var(--td-bg-color-secondarycontainer);
-  color: var(--color-ink-dim);
-  font-size: 11px;
 }
 .field-data-preview__cell {
   padding: 3px 6px;
-  font-size: 11px;
-  overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 </style>

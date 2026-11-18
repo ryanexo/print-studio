@@ -24,7 +24,7 @@ provide(PopupContainerKey, () => root.value)
 </script>
 
 <template>
-  <div ref="root" class="print-preview">
+  <div ref="root" class="print-preview relative w-full h-full">
     <print-preview-dialog
       v-if="props.preview"
       :source="props.preview.source"
@@ -34,11 +34,3 @@ provide(PopupContainerKey, () => root.value)
     />
   </div>
 </template>
-
-<style scoped>
-.print-preview {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-</style>

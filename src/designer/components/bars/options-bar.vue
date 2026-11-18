@@ -233,7 +233,7 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
     class="options-bar flex h-10 min-w-0 shrink-0 items-center gap-2 border-b border-edge bg-panel pl-3 pr-2"
   >
     <span
-      class="options-bar__context max-w-44 shrink truncate text-[11px] text-ink-dim"
+      class="options-bar__context max-w-44 shrink truncate text-compact text-ink-dim min-w-0"
       :title="optionContextLabel"
     >
       {{ optionContextLabel }}
@@ -363,9 +363,3 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
     />
   </div>
 </template>
-
-<style scoped>
-.options-bar__context {
-  min-width: 0;
-}
-</style>

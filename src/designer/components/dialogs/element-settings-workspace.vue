@@ -144,7 +144,7 @@ function selectGroup(name: string): void {
           :aria-label="trans('designer.elementWorkspace.search')"
         />
       </div>
-      <div class="settings-workspace__scroll">
+      <div class="settings-workspace__scroll flex-1 min-h-0 overflow-auto">
         <slot v-if="active === '__basic__' && !search" />
         <template v-else>
           <form-block
@@ -162,7 +162,10 @@ function selectGroup(name: string): void {
               @commit="store.history.commit()"
             />
           </form-block>
-          <p v-if="!visibleSections.length" class="settings-workspace__empty">
+          <p
+            v-if="!visibleSections.length"
+            class="settings-workspace__empty p-6 text-ink-dim"
+          >
             {{ trans('designer.elementWorkspace.empty') }}
           </p>
         </template>
@@ -196,10 +199,10 @@ function selectGroup(name: string): void {
           :aria-label="trans('designer.elementWorkspace.preview')"
         />
       </div>
-      <p class="settings-workspace__hint">
+      <p class="settings-workspace__hint text-ink-dim text-compact">
         {{ trans('designer.elementWorkspace.previewHint') }}
       </p>
-      <div class="settings-workspace__canvas">
+      <div class="settings-workspace__canvas flex-1 min-h-0 overflow-auto p-6">
         <!-- HTML is produced by the registered element renderer, shared with print output. -->
         <!-- eslint-disable vue/no-v-html -->
         <div
@@ -215,7 +218,7 @@ function selectGroup(name: string): void {
       </div>
       <ul
         v-if="preview.warnings.length"
-        class="settings-workspace__warnings"
+        class="settings-workspace__warnings max-h-35 overflow-auto text-compact"
         role="status"
       >
         <li v-for="warning in preview.warnings" :key="warning">
@@ -284,9 +287,6 @@ function selectGroup(name: string): void {
   width: 84px;
 }
 .settings-workspace__scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
   padding: 6px 12px 24px;
 }
 .settings-workspace__section {
@@ -309,15 +309,9 @@ function selectGroup(name: string): void {
 }
 .settings-workspace__hint {
   padding: 12px 16px;
-  color: var(--color-ink-dim);
-  font-size: 11px;
   line-height: 1.7;
 }
 .settings-workspace__canvas {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 24px;
   background: var(--td-bg-color-secondarycontainer);
 }
 .settings-workspace__paper {
@@ -327,14 +321,7 @@ function selectGroup(name: string): void {
 }
 .settings-workspace__warnings {
   padding: 12px 20px;
-  max-height: 140px;
-  overflow: auto;
-  font-size: 11px;
   color: var(--td-warning-color);
-}
-.settings-workspace__empty {
-  padding: 24px;
-  color: var(--color-ink-dim);
 }
 @media (max-width: 1100px) {
   .settings-workspace {

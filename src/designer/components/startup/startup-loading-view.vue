@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import logoUrl from '@/assets/logo.png'
 import { trans } from '@/locales/runtime'
 
 import type { StartupStage } from './startup-loading'
@@ -16,7 +17,11 @@ function reload(): void {
 
 <template>
   <div class="startup-loading__content">
-    <div class="startup-loading__mark" aria-hidden="true">P</div>
+    <img
+      class="startup-loading__mark"
+      :src="logoUrl"
+      :alt="trans('app.startup.productName')"
+    />
     <h1 class="startup-loading__title">
       {{ trans('app.startup.productName') }}
     </h1>

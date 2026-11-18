@@ -158,7 +158,7 @@ onMounted(() => {
     </div>
 
     <div
-      class="flex h-7 shrink-0 items-center overflow-hidden border-t border-edge bg-panel px-3 text-[11px] text-ink-dim"
+      class="flex h-7 shrink-0 items-center overflow-hidden border-t border-edge bg-panel px-3 text-compact text-ink-dim"
     >
       <status-hints />
     </div>

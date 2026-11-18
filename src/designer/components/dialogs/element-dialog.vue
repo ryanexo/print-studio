@@ -280,10 +280,7 @@ onBeforeUnmount(() => {
     </template>
     <template #header>
       <icon :name="definition?.icon ?? 'dots'" class="h-4 w-4 text-accent" />
-      <span
-        class="max-w-[220px] truncate text-[12px] text-ink"
-        :title="node?.name"
-      >
+      <span class="max-w-55 truncate text-xs text-ink" :title="node?.name">
         {{
           isBatch
             ? trans('designer.controlPanel.selectionSummary', {
@@ -292,7 +289,7 @@ onBeforeUnmount(() => {
             : node?.name
         }}
       </span>
-      <span class="text-[10px] text-ink-dim/70">
+      <span class="text-caption text-ink-dim/70">
         {{ definition?.label ?? node?.type }}
       </span>
     </template>

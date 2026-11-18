@@ -37,7 +37,7 @@ onBeforeUnmount(() => {
 
 <template>
   <!-- 根边界：全局兜底的最后一道防线，任何漏网错误不再白屏 -->
-  <div ref="root" class="app-root">
+  <div ref="root" class="app-root relative h-full">
     <error-boundary :runtime="errors">
       <designer-shell />
       <template #fallback="{ error, reset }">
@@ -52,7 +52,7 @@ onBeforeUnmount(() => {
           />
           <t-button
             variant="text"
-            class="text-[12px] text-ink-dim underline-offset-2 hover:text-accent hover:underline"
+            class="text-xs text-ink-dim underline-offset-2 hover:text-accent hover:underline"
             type="button"
             @click="reset"
           >
@@ -69,9 +69,6 @@ onBeforeUnmount(() => {
 .app-root {
   --popup-mask-min-width: var(--designer-min-width, 0px);
   --popup-mask-min-height: var(--designer-min-height, 0px);
-
-  position: relative;
   isolation: isolate;
-  height: 100%;
 }
 </style>

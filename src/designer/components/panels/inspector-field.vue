@@ -311,7 +311,7 @@ watch(
       <span
         v-if="changeNotice"
         :key="noticeRevision"
-        class="inspector-field__highlight"
+        class="inspector-field__highlight absolute pointer-events-none"
         aria-hidden="true"
       ></span>
     </div>
@@ -340,7 +340,7 @@ watch(
       fieldVisible &&
       (changeNotice || feedback?.error || (isBound && currentBindingPath))
     "
-    class="inspector-field__hints"
+    class="inspector-field__hints flex flex-col gap-1 min-w-0 mb-2"
   >
     <hint-text
       v-if="changeNotice && !feedback?.error"
@@ -392,10 +392,8 @@ watch(
   margin-bottom: 0;
 }
 .inspector-field__highlight {
-  position: absolute;
   inset: 0;
   border-radius: var(--td-radius-default);
-  pointer-events: none;
   animation: inspector-field-highlight 700ms ease-out 1;
 }
 @keyframes inspector-field-highlight {
@@ -423,12 +421,5 @@ watch(
 }
 .inspector-field__binding > .t-button {
   flex-shrink: 0;
-}
-.inspector-field__hints {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  margin-bottom: 8px;
 }
 </style>

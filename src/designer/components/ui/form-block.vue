@@ -21,9 +21,17 @@ withDefaults(
 <template>
   <div class="form-block">
     <div class="form-block__header">
-      <span class="form-block__title" :title="title">{{ title }}</span>
+      <span
+        class="form-block__title min-w-0 overflow-hidden whitespace-nowrap"
+        :title="title"
+      >
+        {{ title }}
+      </span>
       <!-- 右侧操作区（可选）：标题行内嵌的小按钮等 -->
-      <div v-if="$slots.actions" class="form-block__actions">
+      <div
+        v-if="$slots.actions"
+        class="form-block__actions flex shrink-0 items-center gap-1 ml-auto"
+      >
         <slot name="actions" />
       </div>
     </div>
@@ -67,21 +75,11 @@ withDefaults(
   font-weight: 600;
 }
 .form-block__title {
-  min-width: 0;
-  overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .form-block__content {
   position: relative;
   z-index: 0;
-}
-.form-block__actions {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
 }
 
 /* 层级由嵌套结构决定，跨字段组件、插槽与面板统一生效。 */

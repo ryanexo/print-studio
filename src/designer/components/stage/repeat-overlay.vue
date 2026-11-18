@@ -94,7 +94,7 @@ function moveGroup(event: PointerEvent, group: RepeatGroup): void {
     <!-- 角标：显示名称与绑定集合，点击选中区块成员 -->
     <button
       type="button"
-      class="absolute z-canvas-repeat-label flex h-[18px] cursor-move items-center gap-1 rounded-sm px-1.5 text-[10px] shadow-sm"
+      class="absolute z-canvas-repeat-label flex h-4.5 cursor-move items-center gap-1 rounded-sm px-1.5 text-caption shadow-sm"
       :class="
         isSelected(group)
           ? 'bg-accent text-white'
@@ -106,8 +106,8 @@ function moveGroup(event: PointerEvent, group: RepeatGroup): void {
       @click.stop="selectGroup(group)"
     >
       <icon name="loop" class="h-3 w-3" />
-      <span class="max-w-[160px] truncate">{{ group.name }}</span>
-      <span class="max-w-[120px] truncate opacity-80">
+      <span class="max-w-40 truncate">{{ group.name }}</span>
+      <span class="max-w-30 truncate opacity-80">
         {{
           group.collection || trans('designer.repeatOverlay.unboundCollection')
         }}

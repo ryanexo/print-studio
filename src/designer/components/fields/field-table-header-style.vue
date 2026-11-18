@@ -60,7 +60,7 @@ function update(patch: TableCellOverride): void {
     >
       <field-boolean :model-value="!model" @update:model-value="setInherited" />
     </designer-field>
-    <div v-if="model" class="table-header-style__grid">
+    <div v-if="model" class="table-header-style__grid grid">
       <designer-field
         :label="trans('designer.fieldTable.backgroundTitle')"
         stacked
@@ -170,7 +170,6 @@ function update(patch: TableCellOverride): void {
 
 <style scoped>
 .table-header-style__grid {
-  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px 12px;
 }

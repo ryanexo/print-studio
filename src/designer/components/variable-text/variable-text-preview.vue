@@ -22,7 +22,7 @@ const segments = computed(() => {
 </script>
 
 <template>
-  <div class="variable-text-preview">
+  <div class="variable-text-preview whitespace-pre-wrap wrap-anywhere">
     <template v-for="(segment, index) in segments" :key="index">
       <span
         v-if="segment.variable"
@@ -38,10 +38,3 @@ const segments = computed(() => {
 </template>
 
 <style src="./variable-text-chip.css"></style>
-
-<style scoped>
-.variable-text-preview {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-</style>

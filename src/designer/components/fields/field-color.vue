@@ -88,9 +88,12 @@ function setNone(): void {
         variant="outline"
         :aria-label="trans('designer.canvasColorDialog.colorLabel')"
       >
-        <span class="field-color__swatch" aria-hidden="true">
+        <span
+          class="field-color__swatch block w-5 h-5 overflow-hidden"
+          aria-hidden="true"
+        >
           <span
-            class="field-color__fill"
+            class="field-color__fill block w-full h-full"
             :style="{ backgroundColor: mixed ? undefined : swatchValue }"
           ></span>
         </span>
@@ -130,20 +133,11 @@ function setNone(): void {
     </t-button>
   </div>
 </template>
+
 <style scoped>
 .field-color__swatch {
-  display: block;
-  width: 20px;
-  height: 20px;
-  overflow: hidden;
   border: 1px solid var(--color-edge-2);
   border-radius: var(--td-radius-small);
   background: repeating-conic-gradient(#fff 0% 25%, #ccc 0% 50%) 0 0 / 8px 8px;
-}
-
-.field-color__fill {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 </style>

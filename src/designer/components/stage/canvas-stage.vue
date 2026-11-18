@@ -54,7 +54,7 @@ const { onScroll, onStagePointerMove, onWheel } = useStageViewport({
 })
 
 const rulerPaddingClass = computed(() => {
-  return store.view.settings.showRulers ? 'pt-[20px] pl-[20px]' : ''
+  return store.view.settings.showRulers ? 'pt-5 pl-5' : ''
 })
 
 onClickOutside(locateGroupRef, closePageMenu)
@@ -147,7 +147,7 @@ function canvasMenuItems(): ContextMenuItem[] {
     <div
       v-if="isTemplateEditing"
       ref="bannerRef"
-      class="absolute left-8 top-7 z-canvas-tools flex w-[480px] max-w-[calc(100%-44px)] flex-wrap items-center gap-x-3 gap-y-2 rounded border border-edge bg-panel-2 px-3 py-2 shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
+      class="absolute left-8 top-7 z-canvas-tools flex w-120 max-w-[calc(100%-44px)] flex-wrap items-center gap-x-3 gap-y-2 rounded border border-edge bg-panel-2 px-3 py-2 shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
     >
       <template-editing-banner />
     </div>
@@ -166,7 +166,7 @@ function canvasMenuItems(): ContextMenuItem[] {
       >
         <icon name="locate" class="h-4 w-4" />
       </button>
-      <div class="canvas-locator__divider"></div>
+      <div class="canvas-locator__divider w-px"></div>
       <button
         type="button"
         class="canvas-locator__button"
@@ -177,7 +177,10 @@ function canvasMenuItems(): ContextMenuItem[] {
       </button>
 
       <!-- 页面选择下拉：点击定位到指定页面 -->
-      <div v-if="pageMenuOpen" class="canvas-locator__menu">
+      <div
+        v-if="pageMenuOpen"
+        class="canvas-locator__menu absolute right-0 min-w-52.5 max-h-60 overflow-y-auto border border-edge bg-panel-2"
+      >
         <button
           v-for="(layout, index) in store.view.pageLayouts"
           :key="layout.page.id"
@@ -201,7 +204,7 @@ function canvasMenuItems(): ContextMenuItem[] {
           </span>
           <span
             v-if="layout.page.id === store.page.activeId"
-            class="text-[10px] text-accent"
+            class="text-caption text-accent"
           >
             {{ trans('designer.canvasStage.currentPageIndicator') }}
           </span>
@@ -263,23 +266,15 @@ function canvasMenuItems(): ContextMenuItem[] {
 }
 
 .canvas-locator__divider {
-  width: 1px;
   margin: 5px 0;
   background: var(--color-edge);
 }
 
 /* 页面选择下拉：贴按钮上方右对齐 */
 .canvas-locator__menu {
-  position: absolute;
-  right: 0;
   bottom: calc(100% + 6px);
-  min-width: 210px;
-  max-height: 240px;
-  overflow-y: auto;
   padding: 4px 0;
   border-radius: 3px;
-  border: 1px solid var(--color-edge);
-  background: var(--color-panel-2);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
 }
 

@@ -2,6 +2,60 @@ import { expect, test } from '@playwright/test'
 
 import costSheet from '../src/designer/template-library/builtin/cost-sheet.json' with { type: 'json' }
 
+test('opens and resizes table structure without resize observer errors', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/')
+  const target =
+    page.frames().find((frame) => frame.url().includes('designer')) ?? page
+  await target.waitForFunction(() =>
+    Boolean((window as unknown as { __designer?: unknown }).__designer),
+  )
+  await target.evaluate(() => {
+    const ctx = (
+      window as unknown as {
+        __designer: import('../src/designer/context/editor-context').EditorContext
+      }
+    ).__designer
+    const store = ctx.store()
+    store.document.create()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+
+  const workspace = target.locator('.settings-workspace')
+  await workspace.getByRole('button', { name: '结构与列' }).click()
+  const viewport = workspace.locator('.table-structure__viewport')
+  const table = viewport.locator('.table-structure__table')
+  await expect(table).toBeVisible()
+  for (const width of [1200, 800, 1440]) {
+    await page.setViewportSize({ height: 1000, width })
+    await expect
+      .poll(async () => {
+        return table.evaluate((element) => {
+          const viewportWidth = element.parentElement?.clientWidth ?? 0
+          return Math.abs(
+            element.getBoundingClientRect().width -
+              Math.max(
+                280,
+                viewportWidth,
+                element.querySelectorAll('col').length * 120,
+              ),
+          )
+        })
+      })
+      .toBeLessThan(2)
+  }
+  await page.waitForTimeout(100)
+  expect(errors).toEqual([])
+})
+
 test('switches row data sources atomically and edits independent column headers', async ({
   page,
 }, testInfo) => {
@@ -58,6 +112,31 @@ test('switches row data sources atomically and edits independent column headers'
   const workspace = target.locator('.settings-workspace')
   const preview = workspace.locator('.settings-workspace__paper')
   await workspace.getByRole('button', { name: '数据行' }).click()
+  const dataSource = workspace.locator('.table-data-source:visible')
+  await expect(dataSource).toBeVisible()
+  await expect
+    .poll(async () => {
+      return dataSource.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return `${style.paddingTop} ${style.paddingBottom}`
+      })
+    })
+    .toBe('8px 12px')
+  const dataSourceField = workspace.locator(
+    '.table-data-source .designer-field',
+  )
+  const dataSourceLabel = dataSourceField.locator('.t-form__label')
+  const dataSourceContent = dataSourceField.locator(
+    '.table-data-source__content',
+  )
+  await expect(dataSourceLabel).toBeVisible()
+  await expect(dataSourceContent).toBeVisible()
+  const labelBox = await dataSourceLabel.boundingBox()
+  const contentBox = await dataSourceContent.boundingBox()
+  expect(labelBox).not.toBeNull()
+  expect(contentBox).not.toBeNull()
+  expect(contentBox?.x ?? 0).toBeGreaterThan(labelBox?.x ?? 0)
+  expect(Math.abs((contentBox?.y ?? 0) - (labelBox?.y ?? 0))).toBeLessThan(12)
   await expect(
     workspace.getByRole('grid', { name: '数据行网格' }),
   ).toBeVisible()
@@ -96,6 +175,10 @@ test('switches row data sources atomically and edits independent column headers'
   await expect(workspace.locator('.table-data-source__binding')).toContainText(
     'order.items',
   )
+  const sourceContentGap = await dataSourceContent.evaluate((element) => {
+    return getComputedStyle(element).rowGap
+  })
+  expect(sourceContentGap).toBe('12px')
   await expect(preview).toContainText('动态商品')
   await expect(preview).not.toContainText('静态商品')
   await workspace.getByRole('button', { exact: true, name: '更换' }).click()
@@ -119,6 +202,14 @@ test('switches row data sources atomically and edits independent column headers'
     0,
   )
   await workspace.getByRole('button', { name: '结构与列' }).click()
+  const structureDataSource = workspace.locator('.table-data-source:visible')
+  await expect(structureDataSource).toBeVisible()
+  await expect(
+    structureDataSource.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return `${style.paddingTop} ${style.paddingBottom}`
+    }),
+  ).resolves.toBe('8px 12px')
   const style = workspace.locator('.table-header-style:visible')
   const inherit = style.getByRole('switch').first()
   await expect(style.locator('.table-header-style__grid')).toHaveCount(0)

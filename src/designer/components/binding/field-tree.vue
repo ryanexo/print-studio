@@ -149,11 +149,11 @@ watch(
         </span>
         <span
           v-if="node.field.type === 'array'"
-          class="shrink-0 rounded-sm bg-accent/15 px-1 text-[9px] text-accent"
+          class="shrink-0 rounded-sm bg-accent/15 px-1 text-micro text-accent"
         >
           {{ trans('designer.fieldTree.array') }}
         </span>
-        <span v-else class="shrink-0 text-[9px] text-ink-dim/60">
+        <span v-else class="shrink-0 text-micro text-ink-dim/60">
           {{ trans(typeLabelKeys[node.field.type]) }}
         </span>
       </button>
@@ -173,7 +173,10 @@ watch(
         @select="(path, field) => emit('select', path, field)"
       />
     </li>
-    <li v-if="search?.trim() && nodes.length === 0" class="field-tree__empty">
+    <li
+      v-if="search?.trim() && nodes.length === 0"
+      class="field-tree__empty text-center text-ink-dim"
+    >
       {{ trans('designer.bindingPicker.noSearchResults') }}
     </li>
   </ul>
@@ -222,7 +225,5 @@ watch(
 }
 .field-tree__empty {
   padding: 24px 8px;
-  text-align: center;
-  color: var(--color-ink-dim);
 }
 </style>

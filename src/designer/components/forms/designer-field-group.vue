@@ -19,10 +19,13 @@ withDefaults(
     <legend v-if="label" class="designer-field-group__title">
       {{ label }}
     </legend>
-    <div v-if="$slots.actions" class="designer-field-group__actions">
+    <div
+      v-if="$slots.actions"
+      class="designer-field-group__actions flex justify-end gap-1 mb-2"
+    >
       <slot name="actions" />
     </div>
-    <div class="designer-field-group__content"><slot /></div>
+    <div class="designer-field-group__content min-w-0"><slot /></div>
     <hint-text v-if="help" :text="help" />
   </fieldset>
 </template>
@@ -44,15 +47,6 @@ withDefaults(
   font-weight: 500;
   line-height: 20px;
   overflow-wrap: anywhere;
-}
-.designer-field-group__content {
-  min-width: 0;
-}
-.designer-field-group__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 4px;
-  margin-bottom: 8px;
 }
 .designer-field-group--inset {
   padding: 8px 12px 12px;

@@ -138,7 +138,7 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
     ></div>
     <div
       v-if="bounds"
-      class="follow-overlay__badge cursor-move absolute z-canvas-repeat-label flex h-[18px] max-w-[360px] items-center gap-1 rounded-sm bg-emerald-700 px-1.5 text-[10px] text-white"
+      class="follow-overlay__badge cursor-move absolute z-canvas-repeat-label flex h-4.5 max-w-90 items-center gap-1 rounded-sm bg-emerald-700 px-1.5 text-caption text-white"
       :style="blockBadgeStyle(bounds, pxPerMm)"
       :title="`${block.name} · ${trans('designer.followBlock.targetBadge', { name: targetName(block) })} — ${trans('designer.followBlock.selectGroupTitle')}`"
       @pointerdown.stop="moveGroup($event, block)"

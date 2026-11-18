@@ -79,7 +79,7 @@ function rowIndentStyle(): Record<string, string> {
     v-if="row.kind === 'group'"
     :data-layer-group-id="row.group.id"
     draggable="true"
-    class="layers-panel__row group flex cursor-pointer items-center gap-1 border-b border-edge/40 py-1 pr-2 text-[11px] font-medium"
+    class="layers-panel__row group flex cursor-pointer items-center gap-1 border-b border-edge/40 py-1 pr-2 text-compact font-medium"
     :class="isGroupSelected ? ['bg-accent-soft'] : ['hover:bg-panel-2']"
     :style="{ ...rowIndentStyle(), ...dropIndicator }"
     @click="api.onGroupClick($event, row.group)"
@@ -173,7 +173,7 @@ function rowIndentStyle(): Record<string, string> {
     <span v-else class="min-w-0 flex-1 truncate">
       {{ row.group.name }}
     </span>
-    <span class="shrink-0 text-[9px] text-ink-dim/60">
+    <span class="shrink-0 text-micro text-ink-dim/60">
       {{
         trans('designer.layersPanel.groupMemberCount', {
           count: row.group.elementIds.length,
@@ -187,7 +187,7 @@ function rowIndentStyle(): Record<string, string> {
     v-else
     :data-layer-id="row.node.id"
     draggable="true"
-    class="layers-panel__row group flex cursor-pointer items-center gap-1 border-b border-edge/40 py-1 pr-2 text-[11px]"
+    class="layers-panel__row group flex cursor-pointer items-center gap-1 border-b border-edge/40 py-1 pr-2 text-compact"
     :class="[...(isSelected ? [] : ['hover:bg-panel-2']), ...rowClasses]"
     :style="{ ...rowIndentStyle(), ...dropIndicator }"
     @click="api.onRowClick($event, row.node)"
@@ -276,7 +276,7 @@ function rowIndentStyle(): Record<string, string> {
     >
       {{ row.node.name }}
     </span>
-    <span v-if="row.node.locked" class="shrink-0 text-[9px] text-ink-dim/60">
+    <span v-if="row.node.locked" class="shrink-0 text-micro text-ink-dim/60">
       {{ trans('designer.layersPanel.lockLabel') }}
     </span>
   </div>

@@ -484,21 +484,19 @@ watch(
   >
     <template #header>
       <icon name="database" class="h-4 w-4 text-accent" />
-      <span class="text-[12px] text-ink">
+      <span class="text-xs text-ink">
         {{ trans('designer.dataSourceDialog.dialogTitle') }}
       </span>
-      <span class="text-[10px] text-ink-dim">
+      <span class="text-caption text-ink-dim">
         {{ trans('designer.dataSourceDialog.templateScopeHint') }}
       </span>
     </template>
 
     <div class="data-source-manager flex min-h-0 flex-1">
-      <div
-        class="flex w-[240px] shrink-0 flex-col border-r border-edge bg-panel-2"
-      >
+      <div class="flex w-60 shrink-0 flex-col border-r border-edge bg-panel-2">
         <div class="space-y-3 border-b border-edge p-3">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[12px] font-medium text-ink">
+            <span class="text-xs font-medium text-ink">
               {{
                 trans('designer.dataSourceDialog.sourceCount', {
                   count: sources.length,
@@ -525,7 +523,7 @@ watch(
         <div class="min-h-0 flex-1 overflow-y-auto p-2">
           <div
             v-if="draft && editingKey === null"
-            class="mb-1 flex items-center gap-2 rounded-md border border-accent/40 bg-accent/10 px-2 py-2 text-[12px] font-medium text-accent"
+            class="mb-1 flex items-center gap-2 rounded-md border border-accent/40 bg-accent/10 px-2 py-2 text-xs font-medium text-accent"
           >
             <icon name="plus" class="h-3.5 w-3.5 shrink-0" />
             {{ trans('designer.dataSourceDialog.createSourceTitle') }}
@@ -543,7 +541,7 @@ watch(
             "
             @click="requestSelection(source.key)"
           >
-            <span class="flex w-full items-center gap-1.5 text-[12px]">
+            <span class="flex w-full items-center gap-1.5 text-xs">
               <icon name="database" class="h-3.5 w-3.5 shrink-0" />
               <span class="truncate">{{ source.label || source.key }}</span>
               <span
@@ -553,7 +551,7 @@ watch(
               ></span>
             </span>
             <span
-              class="flex w-full min-w-0 items-center gap-2 pl-5 text-[10px] text-ink-dim"
+              class="flex w-full min-w-0 items-center gap-2 pl-5 text-caption text-ink-dim"
             >
               <span
                 class="min-w-0 flex-1 truncate font-mono"
@@ -584,7 +582,7 @@ watch(
           </hint-text>
         </div>
         <div
-          class="border-t border-edge p-3 text-[11px] leading-relaxed text-ink-dim"
+          class="border-t border-edge p-3 text-compact leading-relaxed text-ink-dim"
         >
           {{ trans('designer.dataSourceDialog.sidebarHint') }}
         </div>
@@ -593,7 +591,7 @@ watch(
       <div v-if="draft" class="flex min-w-0 flex-1 flex-col">
         <div class="flex items-center gap-2 px-3 pt-3 pb-2">
           <div class="min-w-0 flex-1">
-            <div class="mb-1 text-[10px] text-ink-dim">
+            <div class="mb-1 text-caption text-ink-dim">
               {{
                 trans(
                   editingKey === null
@@ -602,7 +600,7 @@ watch(
                 )
               }}
             </div>
-            <div class="truncate text-[16px] font-semibold text-ink">
+            <div class="truncate text-base font-semibold text-ink">
               {{
                 draft.label ||
                 draft.key ||
@@ -654,7 +652,7 @@ watch(
         <div
           role="status"
           aria-live="polite"
-          class="flex items-center gap-2 border-b border-edge px-3 py-2 text-[11px] text-accent"
+          class="flex items-center gap-2 border-b border-edge px-3 py-2 text-compact text-accent"
           :class="{
             'border-accent/30 bg-accent/10 font-medium': editingKey === null,
           }"
@@ -758,7 +756,7 @@ watch(
                 </designer-field>
                 <p
                   v-if="sampleFeedback"
-                  class="mt-2 text-[12px] text-accent"
+                  class="mt-2 text-xs text-accent"
                   aria-live="polite"
                 >
                   {{ trans(sampleFeedback) }}
@@ -770,7 +768,7 @@ watch(
             value="preview"
             :label="trans('designer.dataSourceDialog.previewTab')"
           >
-            <div class="h-full overflow-y-auto text-[12px]">
+            <div class="h-full overflow-y-auto text-xs">
               <p class="px-3 py-2 leading-relaxed text-ink-dim">
                 {{ trans('designer.dataSourceDialog.previewHint') }}
               </p>
@@ -793,7 +791,7 @@ watch(
                 :title="trans('designer.dataSourceDialog.inputPreviewLabel')"
               >
                 <pre
-                  class="overflow-auto rounded-md border border-edge bg-panel-2 p-3 text-[11px] leading-relaxed text-ink"
+                  class="overflow-auto rounded-md border border-edge bg-panel-2 p-3 text-compact leading-relaxed text-ink"
                   >{{ previewJson }}</pre>
               </form-block>
             </div>
@@ -802,15 +800,15 @@ watch(
       </div>
       <div
         v-else
-        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-4 px-12 text-center text-[12px] text-ink-dim"
+        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-4 px-12 text-center text-xs text-ink-dim"
       >
         <div class="rounded-2xl bg-accent/10 p-5 text-accent">
           <icon name="database" class="h-8 w-8" />
         </div>
-        <div class="text-[18px] font-semibold text-ink">
+        <div class="text-lg font-semibold text-ink">
           {{ trans('designer.dataSourceDialog.welcomeTitle') }}
         </div>
-        <p class="max-w-[340px] leading-relaxed">
+        <p class="max-w-85 leading-relaxed">
           {{ trans('designer.dataSourceDialog.welcomeHint') }}
         </p>
         <div
