@@ -69,31 +69,30 @@ useRestoredUiState('binding', (state) => {
 
 <template>
   <div class="table-data-source">
-    <designer-field
-      :label="trans('designer.fieldTable.dataSourceLabel')"
-      stacked
-    >
-      <t-radio-group
-        :name="sourceInputName"
-        :value="pickerOpen || rowsBinding ? 'dynamic' : 'static'"
-        variant="primary-filled"
-        @change="changeSource"
-      >
-        <t-radio-button value="static">
-          {{ trans('designer.fieldTable.staticDataLabel') }}
-        </t-radio-button>
-        <t-radio-button value="dynamic">
-          {{ trans('designer.fieldTable.dynamicDataLabel') }}
-        </t-radio-button>
-      </t-radio-group>
-      <div v-if="rowsBinding" class="table-data-source__binding">
-        <div class="table-data-source__details">
-          <span v-if="source">{{ source.label || source.key }}</span>
-          <code>{{ rowsBinding }}</code>
+    <designer-field :label="trans('designer.fieldTable.dataSourceLabel')">
+      <div class="table-data-source__content">
+        <t-radio-group
+          :name="sourceInputName"
+          :value="pickerOpen || rowsBinding ? 'dynamic' : 'static'"
+          variant="primary-filled"
+          @change="changeSource"
+        >
+          <t-radio-button value="static">
+            {{ trans('designer.fieldTable.staticDataLabel') }}
+          </t-radio-button>
+          <t-radio-button value="dynamic">
+            {{ trans('designer.fieldTable.dynamicDataLabel') }}
+          </t-radio-button>
+        </t-radio-group>
+        <div v-if="rowsBinding" class="table-data-source__binding">
+          <div class="table-data-source__details">
+            <span v-if="source">{{ source.label || source.key }}</span>
+            <code>{{ rowsBinding }}</code>
+          </div>
+          <t-button variant="text" @click="pickerOpen = true">
+            {{ trans('designer.fieldTable.changeSourceButton') }}
+          </t-button>
         </div>
-        <t-button variant="text" @click="pickerOpen = true">
-          {{ trans('designer.fieldTable.changeSourceButton') }}
-        </t-button>
       </div>
     </designer-field>
     <binding-picker
@@ -111,13 +110,19 @@ useRestoredUiState('binding', (state) => {
 <style scoped>
 .table-data-source {
   min-width: 0;
+  padding: 8px 0 12px;
+}
+.table-data-source__content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
 }
 .table-data-source__binding {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 12px;
   padding: 12px;
   border: 1px solid var(--color-edge);
   border-radius: var(--td-radius-default);

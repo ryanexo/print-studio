@@ -40,6 +40,10 @@
 
 /* 主题色板：默认深色，主题模式由 html[theme-mode] 控制 */
 @theme {
+  /* 紧凑界面中需要保留的字号，其余字号使用 Tailwind 默认刻度。 */
+  --text-micro: 9px;
+  --text-caption: 10px;
+  --text-compact: 11px;
   --z-index-panel-heading: 1;
   --z-index-panel-handle: 2;
   --z-index-panel-dock: 30;

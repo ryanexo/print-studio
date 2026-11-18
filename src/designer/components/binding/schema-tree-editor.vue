@@ -146,7 +146,7 @@ function addNewField(): void {
 
 <template>
   <div class="schema-tree-editor">
-    <div class="schema-tree-editor__scroll">
+    <div class="schema-tree-editor__scroll overflow-x-auto">
       <t-tree
         :data="nodes"
         :expand-on-click-node="false"
@@ -155,7 +155,10 @@ function addNewField(): void {
         line
       >
         <template #label="{ node }">
-          <div class="schema-tree-editor__node" @click.stop>
+          <div
+            class="schema-tree-editor__node grid items-center gap-1.5"
+            @click.stop
+          >
             <t-input
               :model-value="fieldsByPath.get(String(node.value))?.name"
               :aria-label="
@@ -196,7 +199,10 @@ function addNewField(): void {
           </div>
         </template>
         <template #operations="{ node }">
-          <div class="schema-tree-editor__actions" @click.stop>
+          <div
+            class="schema-tree-editor__actions flex items-center justify-end w-16 ml-1.5"
+            @click.stop
+          >
             <t-button
               v-if="
                 fieldsByPath.get(String(node.value))?.type === 'object' ||
@@ -250,22 +256,9 @@ function addNewField(): void {
   gap: 8px;
   min-width: 0;
 }
-.schema-tree-editor__scroll {
-  overflow-x: auto;
-}
 .schema-tree-editor__node {
-  display: grid;
   grid-template-columns: minmax(100px, 1fr) minmax(90px, 1fr) 90px;
-  align-items: center;
-  gap: 6px;
   padding: 4px 0;
-}
-.schema-tree-editor__actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  width: 64px;
-  margin-left: 6px;
 }
 .schema-tree-editor :deep(.t-tree__label) {
   flex: 1;

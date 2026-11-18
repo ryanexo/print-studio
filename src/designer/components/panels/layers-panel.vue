@@ -415,19 +415,19 @@ watch(
 
 <template>
   <panel-frame
-    class="min-h-[160px]"
+    class="min-h-40"
     panel-id="layers"
     :title="trans('designer.layersPanel.panelTitle')"
   >
     <template #actions>
-      <span class="text-[10px] text-ink-dim/70">
+      <span class="text-caption text-ink-dim/70">
         {{ sourceContainerName }}
       </span>
     </template>
 
     <!-- 快速不透明度：整栏常驻，仅恰好选中一个元素时可用，避免隐藏 / 显示造成布局跳动 -->
     <div class="flex items-center gap-2 border-b border-edge px-3 py-1.5">
-      <span class="shrink-0 text-[11px] text-ink-dim">
+      <span class="shrink-0 text-compact text-ink-dim">
         {{ trans('designer.layersPanel.opacityLabel') }}
       </span>
       <t-slider
@@ -441,7 +441,7 @@ watch(
         @change="onQuickOpacityInput"
         @change-end="store.history.commit()"
       />
-      <span class="w-8 shrink-0 text-right text-[10px] text-ink-dim">
+      <span class="w-8 shrink-0 text-right text-caption text-ink-dim">
         {{ quickOpacityText }}
       </span>
       <t-button
@@ -476,7 +476,7 @@ watch(
 
       <div
         v-if="displayList.length === 0"
-        class="px-3 py-6 text-center text-[11px] text-ink-dim/60"
+        class="px-3 py-6 text-center text-compact text-ink-dim/60"
       >
         {{ trans('designer.layersPanel.noElementsMessage') }}
       </div>

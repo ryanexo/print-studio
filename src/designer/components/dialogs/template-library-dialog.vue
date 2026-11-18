@@ -464,8 +464,10 @@ onScopeDispose(() => {
         </div>
       </aside>
 
-      <section class="template-library__browse">
-        <div class="template-library__toolbar">
+      <section
+        class="template-library__browse flex flex-col min-w-0 min-h-0 p-5"
+      >
+        <div class="template-library__toolbar flex-none">
           <t-input
             v-model="query"
             clearable
@@ -505,7 +507,9 @@ onScopeDispose(() => {
               </option>
             </select>
           </div>
-          <div class="template-library__result-bar">
+          <div
+            class="template-library__result-bar flex items-center gap-3 min-h-12.5 text-ink-dim text-xs"
+          >
             <span role="status">
               {{
                 trans('designer.templateLibrary.resultsCount', {
@@ -516,7 +520,7 @@ onScopeDispose(() => {
             <button
               v-if="filtering"
               type="button"
-              class="template-library__text-button"
+              class="template-library__text-button p-0 border-0 bg-transparent cursor-pointer"
               @click="clearFilters"
             >
               {{ trans('designer.templateLibrary.clearFilter') }}
@@ -550,7 +554,7 @@ onScopeDispose(() => {
             </div>
           </div>
         </div>
-        <div class="template-library__items">
+        <div class="template-library__items flex-1 min-h-0 overflow-auto">
           <div v-if="loading" class="template-library__loading" role="status">
             <icon name="loop" class="template-library__spinner" />
             {{ trans('designer.templateLibrary.loading') }}
@@ -560,7 +564,10 @@ onScopeDispose(() => {
               v-if="filteredSections.length === 0"
               class="template-library__empty"
             >
-              <icon name="template" class="template-library__empty-icon" />
+              <icon
+                name="template"
+                class="template-library__empty-icon w-9 h-9"
+              />
               <p v-if="filtering && query.trim()">
                 {{
                   trans('designer.templateLibrary.emptyFiltered', {
@@ -612,12 +619,14 @@ onScopeDispose(() => {
                     <icon name="template" />
                   </span>
                   <span class="template-library__card-body">
-                    <span class="template-library__card-name">
+                    <span
+                      class="template-library__card-name font-semibold wrap-anywhere"
+                    >
                       {{ entry.name }}
                     </span>
                     <span
                       v-if="entry.description"
-                      class="template-library__card-description"
+                      class="template-library__card-description overflow-hidden text-ink-dim text-compact"
                     >
                       {{ entry.description }}
                     </span>
@@ -628,7 +637,7 @@ onScopeDispose(() => {
                   </span>
                   <span
                     v-if="selectedEntry === entry"
-                    class="template-library__selected"
+                    class="template-library__selected absolute top-2 right-2 text-caption"
                   >
                     {{ trans('designer.templateLibrary.selected') }}
                   </span>
@@ -638,7 +647,7 @@ onScopeDispose(() => {
             <div
               v-for="failure in catalog.failures"
               :key="failure.providerId"
-              class="template-library__failure"
+              class="template-library__failure flex items-center justify-between gap-2 text-danger"
               role="alert"
             >
               <span>
@@ -675,22 +684,24 @@ onScopeDispose(() => {
       >
         <button
           type="button"
-          class="template-library__back"
+          class="template-library__back border-0 bg-transparent cursor-pointer"
           @click="mobilePreview = false"
         >
           {{ trans('designer.templateLibrary.backToResults') }}
         </button>
         <template v-if="selectedEntry">
-          <header class="template-library__preview-header">
-            <span class="template-library__eyebrow">
+          <header
+            class="template-library__preview-header flex-none overflow-auto"
+          >
+            <span class="template-library__eyebrow text-ink-dim text-compact">
               {{ trans('designer.templateLibrary.previewTitle') }}
             </span>
-            <h4 class="template-library__preview-name">
+            <h4 class="template-library__preview-name wrap-anywhere">
               {{ selectedEntry.name }}
             </h4>
             <p
               v-if="selectedEntry.description"
-              class="template-library__preview-description"
+              class="template-library__preview-description text-ink-dim text-xs"
             >
               {{ selectedEntry.description }}
             </p>
@@ -718,12 +729,14 @@ onScopeDispose(() => {
               </span>
             </div>
           </header>
-          <div class="template-library__viewport">
+          <div
+            class="template-library__viewport relative flex flex-1 min-h-0 overflow-hidden border border-edge bg-panel"
+          >
             <iframe
               v-show="!previewLoading && !previewError"
               ref="frameRef"
               :title="selectedEntry.name"
-              class="template-library__frame"
+              class="template-library__frame w-full h-full border-0"
               tabindex="-1"
               sandbox="allow-same-origin allow-modals"
             ></iframe>
@@ -739,7 +752,7 @@ onScopeDispose(() => {
             </div>
             <div
               v-else-if="previewError"
-              class="template-library__state template-library__state--error"
+              class="template-library__state template-library__state--error text-danger"
               role="alert"
             >
               <span>{{ trans('designer.templateLibrary.previewFailed') }}</span>
@@ -767,7 +780,7 @@ onScopeDispose(() => {
             >
               {{ trans('designer.templateLibrary.nextPage') }}
             </button>
-            <span class="template-library__control-spacer"></span>
+            <span class="template-library__control-spacer flex-1"></span>
             <button
               type="button"
               :aria-label="trans('designer.templateLibrary.zoomOut')"
@@ -793,7 +806,7 @@ onScopeDispose(() => {
           </div>
         </template>
         <div v-else class="template-library__state">
-          <icon name="template" class="template-library__empty-icon" />
+          <icon name="template" class="template-library__empty-icon w-9 h-9" />
           <p>{{ trans('designer.templateLibrary.previewEmptyHint') }}</p>
         </div>
       </section>
@@ -876,15 +889,7 @@ onScopeDispose(() => {
   color: var(--td-brand-color);
 }
 .template-library__browse {
-  display: flex;
   flex: 1 1 480px;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  padding: 20px;
-}
-.template-library__toolbar {
-  flex: none;
 }
 .template-library__search-icon {
   width: 16px;
@@ -905,20 +910,8 @@ onScopeDispose(() => {
   background: var(--color-panel);
   color: var(--color-ink);
 }
-.template-library__result-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 50px;
-  color: var(--color-ink-dim);
-  font-size: 12px;
-}
 .template-library__text-button {
-  padding: 0;
-  border: 0;
-  background: transparent;
   color: var(--td-brand-color);
-  cursor: pointer;
 }
 .template-library__view-switch {
   display: flex;
@@ -939,11 +932,6 @@ onScopeDispose(() => {
 .template-library__view-switch .template-library__view--active {
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
-}
-.template-library__items {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
 }
 .template-library__section {
   margin-bottom: 24px;
@@ -1027,17 +1015,10 @@ onScopeDispose(() => {
   min-width: 0;
   padding: 12px;
 }
-.template-library__card-name {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
 .template-library__card-description {
   display: -webkit-box;
-  overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  color: var(--color-ink-dim);
-  font-size: 11px;
 }
 .template-library__card-meta {
   display: flex;
@@ -1054,14 +1035,10 @@ onScopeDispose(() => {
   background: var(--color-panel-2);
 }
 .template-library__selected {
-  position: absolute;
-  top: 8px;
-  right: 8px;
   padding: 3px 6px;
   border-radius: 4px;
   background: var(--td-brand-color);
   color: white;
-  font-size: 10px;
 }
 .template-library__cards--list .template-library__card {
   flex-direction: row;
@@ -1077,15 +1054,10 @@ onScopeDispose(() => {
   padding-right: 60px;
 }
 .template-library__failure {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
   margin: 8px 0;
   padding: 8px 12px;
   border: 1px solid var(--color-danger);
   border-radius: 6px;
-  color: var(--color-danger);
 }
 .template-library__empty,
 .template-library__loading,
@@ -1105,8 +1077,6 @@ onScopeDispose(() => {
   margin: 0;
 }
 .template-library__empty-icon {
-  width: 36px;
-  height: 36px;
   opacity: 0.5;
 }
 .template-library__summary {
@@ -1128,23 +1098,14 @@ onScopeDispose(() => {
   background: var(--color-panel-2);
 }
 .template-library__preview-header {
-  flex: none;
   max-height: 35%;
-  overflow: auto;
-}
-.template-library__eyebrow {
-  color: var(--color-ink-dim);
-  font-size: 11px;
 }
 .template-library__preview-name {
   margin: 6px 0;
   font-size: 17px;
-  overflow-wrap: anywhere;
 }
 .template-library__preview-description {
   margin: 0 0 10px;
-  color: var(--color-ink-dim);
-  font-size: 12px;
 }
 .template-library__preview-meta {
   display: flex;
@@ -1157,23 +1118,10 @@ onScopeDispose(() => {
   background: var(--color-panel);
 }
 .template-library__viewport {
-  position: relative;
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  border: 1px solid var(--color-edge);
   border-radius: 8px;
-  background: var(--color-panel);
 }
 .template-library__frame {
-  width: 100%;
-  height: 100%;
-  border: 0;
   background: var(--color-canvas);
-}
-.template-library__state--error {
-  color: var(--color-danger);
 }
 .template-library__preview-controls {
   display: flex;
@@ -1191,17 +1139,11 @@ onScopeDispose(() => {
   opacity: 0.4;
   cursor: default;
 }
-.template-library__control-spacer {
-  flex: 1;
-}
 .template-library__back {
   display: none;
   align-self: flex-start;
   padding: 5px 0;
-  border: 0;
-  background: transparent;
   color: var(--td-brand-color);
-  cursor: pointer;
 }
 .template-library__spinner,
 .template-library__spin {

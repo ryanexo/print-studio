@@ -330,7 +330,7 @@ watch(
   >
     <template #header>
       <icon name="loop" class="h-4 w-4 text-accent" />
-      <span class="ml-1 text-[12px] text-ink">
+      <span class="ml-1 text-xs text-ink">
         {{ dialogTitle }}
       </span>
     </template>

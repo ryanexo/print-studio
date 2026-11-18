@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
           :key="control"
           :data-pen-control="control"
           :data-anchor-index="index"
-          class="pen-edit-surface__control"
+          class="pen-edit-surface__control cursor-move"
           :cx="anchor[control].x"
           :cy="anchor[control].y"
           :r="4 / pxPerMm"
@@ -247,7 +247,7 @@ onBeforeUnmount(() => {
         <rect
           data-pen-control="point"
           :data-anchor-index="index"
-          class="pen-edit-surface__control"
+          class="pen-edit-surface__control cursor-move"
           :x="anchor.point.x - 4 / pxPerMm"
           :y="anchor.point.y - 4 / pxPerMm"
           :width="8 / pxPerMm"
@@ -273,7 +273,6 @@ onBeforeUnmount(() => {
 }
 .pen-edit-surface__control {
   pointer-events: all;
-  cursor: move;
   touch-action: none;
 }
 </style>

@@ -56,7 +56,7 @@ function commit(): void {
 </script>
 
 <template>
-  <div class="table-inspector-control">
+  <div class="table-inspector-control min-w-0 w-full">
     <field-table-data-source
       v-if="node && (tableMode === 'rows' || tableMode === 'structure')"
       :node="node"
@@ -80,10 +80,3 @@ function commit(): void {
     />
   </div>
 </template>
-
-<style scoped>
-.table-inspector-control {
-  min-width: 0;
-  width: 100%;
-}
-</style>

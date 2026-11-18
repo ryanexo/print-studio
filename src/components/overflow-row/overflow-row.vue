@@ -143,7 +143,9 @@ useResizeObserver(observedElements, measure)
           {{ moreLabel }}
         </t-button>
         <template #content>
-          <div class="overflow-row__popup">
+          <div
+            class="overflow-row__popup flex flex-col items-start gap-3 overflow-auto p-2"
+          >
             <div
               v-for="item in items"
               :key="item.key"
@@ -180,14 +182,8 @@ useResizeObserver(observedElements, measure)
   pointer-events: none;
 }
 .overflow-row__popup {
-  display: flex;
   max-width: calc(100vw - 48px);
   max-height: min(480px, 70vh);
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  overflow: auto;
-  padding: 8px;
 }
 .overflow-row__host:empty {
   display: none;

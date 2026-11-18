@@ -19,19 +19,19 @@ const emit = defineEmits(['retry'])
   <div
     class="flex h-full min-h-0 w-full flex-col items-center justify-center gap-3 p-6 text-center"
   >
-    <div class="text-[26px] leading-none text-danger/80">
+    <div class="text-2xl leading-none text-danger/80">
       {{ trans('designer.fallbackBlock.warningSymbol') }}
     </div>
-    <div class="text-[13px] font-medium text-ink">{{ title }}</div>
+    <div class="text-sm font-medium text-ink">{{ title }}</div>
     <div
       v-if="detail"
-      class="max-h-24 max-w-[420px] overflow-auto text-[12px] leading-5 text-ink-dim/80"
+      class="max-h-24 max-w-105 overflow-auto text-xs leading-5 text-ink-dim/80"
     >
       {{ detail }}
     </div>
     <t-button
       variant="text"
-      class="mt-1 rounded border border-edge px-3 py-1 text-[12px] text-ink transition-colors hover:border-accent/70 hover:text-accent"
+      class="mt-1 rounded border border-edge px-3 py-1 text-xs text-ink transition-colors hover:border-accent/70 hover:text-accent"
       type="button"
       @click="emit('retry')"
     >

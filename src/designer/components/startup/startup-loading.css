@@ -19,14 +19,9 @@
 .startup-loading__mark {
   width: 48px;
   height: 48px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--color-edge);
+  display: block;
   border-radius: 12px;
-  color: var(--td-brand-color);
-  background: var(--color-panel);
-  font-size: 22px;
-  font-weight: 600;
+  object-fit: cover;
 }
 
 .startup-loading__title {

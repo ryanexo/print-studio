@@ -113,8 +113,8 @@ watch(
       <template v-if="!firstSelected">
         <form-block :title="trans('designer.controlPanel.documentSection')">
           <designer-form v-model="nameValues" :schema="nameSchema" />
-          <div class="flex items-center gap-2 py-0.5 text-[11px]">
-            <label class="w-[68px] shrink-0 text-right text-ink-dim">
+          <div class="flex items-center gap-2 py-0.5 text-compact">
+            <label class="w-17 shrink-0 text-right text-ink-dim">
               {{ trans('designer.controlPanel.pagesLabel') }}
             </label>
             <span>
@@ -125,8 +125,8 @@ watch(
               }}
             </span>
           </div>
-          <div class="flex items-center gap-2 py-0.5 text-[11px]">
-            <label class="w-[68px] shrink-0 text-right text-ink-dim">
+          <div class="flex items-center gap-2 py-0.5 text-compact">
+            <label class="w-17 shrink-0 text-right text-ink-dim">
               {{ trans('designer.controlPanel.currentPageLabel') }}
             </label>
             <span>
@@ -166,12 +166,12 @@ watch(
             :title="trans('designer.controlPanel.repeatGroupSection')"
           >
             <div
-              class="mb-1.5 rounded-sm bg-accent/10 px-2 py-1.5 text-[11px] leading-5 text-accent/90"
+              class="mb-1.5 rounded-sm bg-accent/10 px-2 py-1.5 text-compact leading-5 text-accent/90"
             >
               <p class="truncate font-medium">
                 {{ store.repeatGroup.selected.name }}
               </p>
-              <p class="truncate font-mono text-[10px] opacity-80">
+              <p class="truncate font-mono text-caption opacity-80">
                 {{
                   trans('designer.controlPanel.groupSummary', {
                     collection:
@@ -294,7 +294,7 @@ watch(
             :title="trans('designer.controlPanel.repeatGroupSection')"
           >
             <div
-              class="mb-1.5 rounded-sm bg-accent/10 px-2 py-1.5 text-[11px] leading-5 text-accent/90"
+              class="mb-1.5 rounded-sm bg-accent/10 px-2 py-1.5 text-compact leading-5 text-accent/90"
             >
               <p class="truncate font-medium">
                 {{ inspectorGroup.name }}
@@ -305,7 +305,7 @@ watch(
                   {{ trans('designer.controlPanel.groupMemberHint') }}
                 </span>
               </p>
-              <p class="truncate font-mono text-[10px] opacity-80">
+              <p class="truncate font-mono text-caption opacity-80">
                 {{
                   trans('designer.controlPanel.groupBinding', {
                     collection:

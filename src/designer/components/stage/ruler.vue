@@ -212,9 +212,7 @@ onBeforeUnmount(() => {
   <canvas
     ref="canvasRef"
     class="block bg-panel"
-    :class="
-      orientation === 'horizontal' ? 'h-[20px] w-full' : 'h-full w-[20px]'
-    "
+    :class="orientation === 'horizontal' ? 'h-5 w-full' : 'h-full w-5'"
     @pointerdown="onPointerDown"
   ></canvas>
 </template>

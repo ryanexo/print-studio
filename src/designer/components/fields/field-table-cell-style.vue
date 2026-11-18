@@ -40,7 +40,7 @@ function reset(): void {
         })
       }}
     </summary>
-    <div class="table-cell-style__fields">
+    <div class="table-cell-style__fields grid gap-3 mt-3">
       <designer-field
         :label="trans('elements.tableElement.fontSizeLabel')"
         stacked
@@ -117,9 +117,6 @@ function reset(): void {
   color: var(--color-ink-dim);
 }
 .table-cell-style__fields {
-  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 12px;
 }
 </style>

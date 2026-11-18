@@ -249,7 +249,7 @@ function setSummaryText(index: number, text: string): void {
         v-for="(column, index) in columns"
         v-show="columnIndex === undefined || columnIndex === index"
         :key="index"
-        class="field-table__entry field-table__entry--sortable"
+        class="field-table__entry field-table__entry--sortable relative pl-6"
         :class="{
           'field-table__entry--wide': layout === 'wide',
           'field-table__entry--drop':
@@ -264,12 +264,15 @@ function setSummaryText(index: number, text: string): void {
       >
         <span
           v-if="!embedded"
-          class="field-table__grip"
+          class="field-table__grip absolute left-1.5 inline-flex text-ink-dim cursor-grab"
           :title="trans('designer.fieldTable.dragColumnTitle')"
         >
           <icon name="drag" class="h-3.5 w-3.5" />
         </span>
-        <div v-if="!embedded" class="field-table__entry-head">
+        <div
+          v-if="!embedded"
+          class="field-table__entry-head flex items-center gap-1 mb-1.5"
+        >
           <designer-field
             v-if="!embedded"
             :label="trans('designer.fieldTable.columnTitleLabel')"
@@ -379,7 +382,7 @@ function setSummaryText(index: number, text: string): void {
         <!-- 高级设置：对齐 / 字体 / 颜色 / 格式化 / 空值 / 动态合并 / 宽度钳制 -->
         <div
           v-if="!widthOnly && (expanded || expandedColumnIndex === index)"
-          class="field-table__advanced"
+          class="field-table__advanced flex flex-col gap-2"
         >
           <designer-field-group
             :label="trans('designer.fieldTable.bodyStyleLabel')"
@@ -482,7 +485,7 @@ function setSummaryText(index: number, text: string): void {
           >
             <div class="field-table__settings-grid">
               <designer-field :label="trans('designer.fieldTable.formatTitle')">
-                <div class="field-table__stack">
+                <div class="field-table__stack flex flex-col gap-1">
                   <t-select
                     :model-value="column.format?.type ?? 'none'"
                     :popup-props="popupProps"
@@ -637,9 +640,11 @@ function setSummaryText(index: number, text: string): void {
       <div
         v-for="(column, index) in columns"
         :key="index"
-        class="field-table__summary-column"
+        class="field-table__summary-column flex flex-col gap-2 min-w-0 border-t border-edge"
       >
-        <div class="field-table__summary-title">
+        <div
+          class="field-table__summary-title text-ink font-semibold wrap-anywhere"
+        >
           {{
             column.title || trans('designer.fieldTable.columnTitlePlaceholder')
           }}
@@ -713,10 +718,6 @@ function setSummaryText(index: number, text: string): void {
   border-radius: var(--td-radius-default);
 }
 /* 可排序列卡片：手柄独立于表单区（左缘垂直居中），标题/正文表单按统一标签宽对齐 */
-.field-table__entry--sortable {
-  position: relative;
-  padding-left: 24px;
-}
 .field-table__entry--dragging {
   opacity: 0.5;
 }
@@ -735,18 +736,7 @@ function setSummaryText(index: number, text: string): void {
 .field-table__entry--wide .designer-field {
   margin-bottom: 0;
 }
-.field-table__entry-head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-bottom: 6px;
-}
 .field-table__entry-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.field-table__advanced {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -756,13 +746,8 @@ function setSummaryText(index: number, text: string): void {
   gap: 8px 12px;
 }
 .field-table__grip {
-  position: absolute;
   top: 50%;
-  left: 6px;
   transform: translateY(-50%);
-  display: inline-flex;
-  color: var(--color-ink-dim);
-  cursor: grab;
 }
 .field-table__width {
   display: flex;
@@ -774,27 +759,12 @@ function setSummaryText(index: number, text: string): void {
   flex-shrink: 0;
   width: 84px;
 }
-.field-table__stack {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
 .field-table__summary {
   min-width: 0;
   container: table-summary / inline-size;
 }
 .field-table__summary-column {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
   padding: 12px 0;
-  border-top: 1px solid var(--color-edge);
-}
-.field-table__summary-title {
-  color: var(--color-ink);
-  font-weight: 600;
-  overflow-wrap: anywhere;
 }
 .field-table__summary-fields {
   display: grid;

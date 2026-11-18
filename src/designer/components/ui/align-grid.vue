@@ -91,14 +91,14 @@ function updateSpacing(value: unknown): void {
       >
         <component
           :is="OBJECT_ALIGN_ICON_COMPONENTS[item.icon]"
-          style="width: 20px; height: 20px"
+          class="size-5"
           aria-hidden="true"
         />
       </icon-button>
     </template>
     <t-input-number
       v-if="props.kind === 'spacing'"
-      class="w-[104px] shrink-0"
+      class="w-26 shrink-0"
       theme="normal"
       size="small"
       :allow-input-over-limit="true"

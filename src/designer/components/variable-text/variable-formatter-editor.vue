@@ -112,16 +112,23 @@ function createParamOptions(param: FormatterParam) {
 
 <template>
   <div class="variable-formatter" role="dialog">
-    <div class="variable-formatter__heading">
+    <div class="variable-formatter__heading flex items-center gap-1.5 text-xs">
       <icon name="link" class="h-3.5 w-3.5 text-accent" />
       <strong class="min-w-0 truncate">
         {{ field?.label ?? variable.path }}
       </strong>
-      <span v-if="field?.type" class="variable-formatter__type">
+      <span
+        v-if="field?.type"
+        class="variable-formatter__type border border-edge text-caption text-ink-dim"
+      >
         {{ trans(`designer.fieldTree.${field.type}`) }}
       </span>
     </div>
-    <code class="variable-formatter__path">{{ variable.path }}</code>
+    <code
+      class="variable-formatter__path wrap-anywhere text-compact text-ink-dim"
+    >
+      {{ variable.path }}
+    </code>
 
     <designer-field
       :label="trans('designer.variableText.formatterLabel')"
@@ -170,7 +177,7 @@ function createParamOptions(param: FormatterParam) {
       </designer-field>
     </template>
 
-    <div class="variable-formatter__actions">
+    <div class="variable-formatter__actions flex justify-between gap-2">
       <t-button
         theme="danger"
         variant="outline"
@@ -197,27 +204,8 @@ function createParamOptions(param: FormatterParam) {
   width: 260px;
   padding: 12px;
 }
-.variable-formatter__heading {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-}
 .variable-formatter__type {
   padding: 1px 6px;
-  border: 1px solid var(--color-edge);
   border-radius: 3px;
-  font-size: 10px;
-  color: var(--color-ink-dim);
-}
-.variable-formatter__path {
-  overflow-wrap: anywhere;
-  font-size: 11px;
-  color: var(--color-ink-dim);
-}
-.variable-formatter__actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
 }
 </style>

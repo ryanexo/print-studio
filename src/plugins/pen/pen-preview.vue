@@ -16,7 +16,7 @@ const data = computed(() => penPathData(path.value.anchors, path.value.closed))
     height="100%"
     :viewBox="`0 0 ${path.viewWidth} ${path.viewHeight}`"
     preserveAspectRatio="none"
-    class="pen-preview"
+    class="pen-preview overflow-visible"
   >
     <path
       :d="data"
@@ -28,9 +28,3 @@ const data = computed(() => penPathData(path.value.anchors, path.value.closed))
     />
   </svg>
 </template>
-
-<style scoped>
-.pen-preview {
-  overflow: visible;
-}
-</style>

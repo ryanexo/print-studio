@@ -76,7 +76,7 @@ onBeforeUnmount(() => {
       v-if="store.ui.contextMenu.open"
       ref="menuRef"
       data-context-menu
-      class="fixed min-w-[180px] rounded-[3px] border border-edge bg-panel-2 py-1 shadow-2xl"
+      class="fixed min-w-45 rounded-sm border border-edge bg-panel-2 py-1 shadow-2xl"
       :style="{ left: `${position.x}px`, top: `${position.y}px`, zIndex }"
       @pointerdown.stop
       @contextmenu.prevent

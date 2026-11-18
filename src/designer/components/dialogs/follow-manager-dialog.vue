@@ -117,8 +117,8 @@ watch(
   >
     <div class="flex min-h-0 flex-1 flex-col">
       <div class="flex shrink-0 flex-wrap gap-3 border-b border-edge p-3">
-        <div class="min-w-[220px] flex-1">
-          <div class="mb-1 text-[12px] text-ink-dim">
+        <div class="min-w-55 flex-1">
+          <div class="mb-1 text-xs text-ink-dim">
             {{ trans('designer.followManager.searchLabel') }}
           </div>
           <t-input
@@ -128,8 +128,8 @@ watch(
             :placeholder="trans('designer.followManager.searchPlaceholder')"
           />
         </div>
-        <div class="w-[180px] max-w-full shrink-0">
-          <div class="mb-1 text-[12px] text-ink-dim">
+        <div class="w-45 max-w-full shrink-0">
+          <div class="mb-1 text-xs text-ink-dim">
             {{ trans('designer.repeatManager.pageLabel') }}
           </div>
           <t-select
@@ -139,17 +139,17 @@ watch(
           />
         </div>
       </div>
-      <p class="shrink-0 px-3 py-2 text-[12px] text-ink-dim">
+      <p class="shrink-0 px-3 py-2 text-xs text-ink-dim">
         {{ trans('designer.followManager.createHint') }}
       </p>
       <div class="min-h-0 flex-1 overflow-auto">
-        <table class="block-manager w-full table-fixed text-left text-[12px]">
+        <table class="block-manager w-full table-fixed text-left text-xs">
           <thead class="sticky top-0 z-10 bg-panel-2 text-ink-dim">
             <tr>
               <th class="px-3 py-2 font-normal">
                 {{ trans('designer.followManager.nameLabel') }}
               </th>
-              <th class="w-[270px] px-3 py-2 font-normal">
+              <th class="w-68 px-3 py-2 font-normal">
                 <div class="flex items-center gap-2">
                   <span>{{ trans('designer.followManager.targetLabel') }}</span>
                   <icon
@@ -159,13 +159,13 @@ watch(
                   <span>{{ trans('designer.followManager.blockLabel') }}</span>
                 </div>
               </th>
-              <th class="w-[110px] px-3 py-2 font-normal">
+              <th class="w-28 px-3 py-2 font-normal">
                 {{ trans('designer.repeatManager.pageLabel') }}
               </th>
-              <th class="w-[75px] px-3 py-2 font-normal">
+              <th class="w-19 px-3 py-2 font-normal">
                 {{ trans('designer.followManager.gapLabel') }}
               </th>
-              <th class="w-[130px] px-3 py-2 font-normal">
+              <th class="w-32 px-3 py-2 font-normal">
                 {{ trans('designer.repeatManager.actionsLabel') }}
               </th>
             </tr>
@@ -193,7 +193,7 @@ watch(
                     />
                     <div class="min-w-0 flex-1">
                       <div
-                        class="flex items-center gap-1 text-[10px] text-ink-dim"
+                        class="flex items-center gap-1 text-caption text-ink-dim"
                       >
                         <span>
                           {{ trans('designer.followManager.targetRoleLabel') }}
@@ -221,7 +221,7 @@ watch(
                   >
                     <icon name="link" class="h-4 w-4 shrink-0 text-accent" />
                     <div class="min-w-0 flex-1">
-                      <div class="text-[10px] text-ink-dim">
+                      <div class="text-caption text-ink-dim">
                         {{ trans('designer.followManager.followerRoleLabel') }}
                       </div>
                       <div
@@ -251,7 +251,7 @@ watch(
                         </template>
                       </div>
                       <div
-                        class="mt-0.5 truncate text-[10px] text-ink-dim"
+                        class="mt-0.5 truncate text-caption text-ink-dim"
                         :title="block.name"
                       >
                         {{
@@ -304,7 +304,7 @@ watch(
         </table>
         <div
           v-if="blocks.length === 0"
-          class="p-8 text-center text-[12px] text-ink-dim"
+          class="p-8 text-center text-xs text-ink-dim"
           role="status"
         >
           {{
@@ -318,7 +318,7 @@ watch(
       </div>
     </div>
     <template #footer>
-      <span class="mr-auto text-[12px] text-ink-dim">
+      <span class="mr-auto text-xs text-ink-dim">
         {{
           trans('designer.followManager.countLabel', { count: blocks.length })
         }}

@@ -86,7 +86,7 @@ watch(
 <template>
   <div class="flex w-full items-center gap-3">
     <icon name="template" class="h-4 w-4 shrink-0 text-accent" />
-    <span class="shrink-0 text-[11px] text-ink-dim">
+    <span class="shrink-0 text-compact text-ink-dim">
       {{ trans('designer.templateBanner.editingLabel') }}
     </span>
     <div class="min-w-0 flex-1">
@@ -123,7 +123,7 @@ watch(
   </div>
   <div class="flex w-full flex-wrap items-center gap-x-3 gap-y-2">
     <div
-      class="flex shrink-0 items-center gap-1 text-[11px] text-ink-dim"
+      class="flex shrink-0 items-center gap-1 text-compact text-ink-dim"
       :title="trans('designer.templateBanner.backgroundHint')"
     >
       {{ trans('designer.templateBanner.backgroundLabel') }}
@@ -141,7 +141,7 @@ watch(
     >
       {{ trans('designer.templateBanner.facingPages') }}
     </t-checkbox>
-    <label class="flex shrink-0 items-center gap-1 text-[11px] text-ink-dim">
+    <label class="flex shrink-0 items-center gap-1 text-compact text-ink-dim">
       {{ trans('designer.templateBanner.baseTemplateLabel') }}
       <div class="w-32 shrink-0">
         <t-select

@@ -97,7 +97,7 @@ function cancel(): void {
       <p class="export-progress-dialog__hint">
         {{ trans('designer.exportProgressDialog.hint') }}
       </p>
-      <div class="export-progress-dialog__actions">
+      <div class="export-progress-dialog__actions flex gap-2 justify-end">
         <t-button
           theme="default"
           variant="outline"
@@ -123,7 +123,7 @@ function cancel(): void {
   </base-dialog>
   <aside
     v-if="store.ui.exportDialog?.minimized"
-    class="export-progress-dialog__minimized"
+    class="export-progress-dialog__minimized fixed right-5 bottom-12 flex items-center gap-3 p-3.5 border border-edge bg-panel text-ink"
     :aria-label="title"
   >
     <button
@@ -176,24 +176,9 @@ function cancel(): void {
 .export-progress-dialog__hint {
   margin: 0;
 }
-.export-progress-dialog__actions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-}
 .export-progress-dialog__minimized {
-  position: fixed;
-  right: 20px;
-  bottom: 48px;
   z-index: var(--z-index-context-menu, 2000);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--color-edge);
   border-radius: 8px;
-  background: var(--color-panel);
-  color: var(--color-ink);
   box-shadow: 0 6px 24px rgb(0 0 0 / 25%);
 }
 .export-progress-dialog__restore {

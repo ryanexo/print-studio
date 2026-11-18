@@ -76,7 +76,7 @@ onMounted(render)
       ref="canvasRef"
       :style="{ width: `${sizePx}px`, height: `${sizePx}px` }"
     ></canvas>
-    <span v-if="!valid" class="text-[11px] text-danger">
+    <span v-if="!valid" class="text-compact text-danger">
       {{ trans('elements.qrcodeElement.invalidContent') }}
     </span>
     <img

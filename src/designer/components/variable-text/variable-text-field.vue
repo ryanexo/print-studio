@@ -344,7 +344,7 @@ onBeforeUnmount(() => {
       placement="bottom-left"
     >
       <span
-        class="variable-text__anchor"
+        class="variable-text__anchor absolute pointer-events-none"
         :style="anchorStyle"
         aria-hidden="true"
       ></span>
@@ -444,9 +444,5 @@ onBeforeUnmount(() => {
   bottom: auto;
   height: 32px;
   border-left: 0;
-}
-.variable-text__anchor {
-  position: absolute;
-  pointer-events: none;
 }
 </style>

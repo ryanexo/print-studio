@@ -148,7 +148,7 @@ function resetZoom(): void {
 <template>
   <!-- 状态栏：左侧读数区宽度不足时裁剪（clip），右侧缩放控件始终可见 -->
   <footer
-    class="flex h-7 shrink-0 flex-nowrap items-center border-t border-edge bg-panel pl-3 pr-2 text-[11px] text-ink-dim"
+    class="flex h-7 shrink-0 flex-nowrap items-center border-t border-edge bg-panel pl-3 pr-2 text-compact text-ink-dim"
   >
     <div
       class="flex min-w-0 flex-1 flex-nowrap items-center gap-4 overflow-hidden whitespace-nowrap"

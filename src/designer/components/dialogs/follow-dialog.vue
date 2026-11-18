@@ -335,7 +335,7 @@ watch(
         :options="memberOptions"
         :aria-label="trans('designer.followBlock.membersLabel')"
       />
-      <div v-else class="break-words text-[12px] leading-[18px]">
+      <div v-else class="break-words text-xs leading-4.5">
         {{
           store.element
             .getMany(meta.elementIds)

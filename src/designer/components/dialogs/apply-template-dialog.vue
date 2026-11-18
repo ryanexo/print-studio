@@ -209,7 +209,7 @@ watch(
     <designer-form v-model="values" :schema="schema" />
     <p
       v-if="overrideCount > 0"
-      class="px-3 pt-1 text-[11px] leading-5"
+      class="px-3 pt-1 text-compact leading-5"
       :class="confirmPending ? 'font-medium text-danger' : 'text-danger/90'"
     >
       {{

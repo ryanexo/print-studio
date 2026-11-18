@@ -7,7 +7,7 @@ import type {
   MenuItemAction,
 } from '@/designer/commands/menu-types'
 
-import PrintSLogo from '@/components/print-s-logo/print-s-logo.vue'
+import logoUrl from '@/assets/logo.png'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useZIndex } from '@/composables/use-z-index'
 import { shouldKeepMenuOpen } from '@/designer/commands/menu-interaction'
@@ -118,14 +118,16 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
   <div
     class="relative flex h-9 shrink-0 items-center gap-1 border-b border-edge bg-app px-2"
   >
-    <print-s-logo
+    <img
       v-if="!brandNameOverridden"
-      class="mr-2 shrink-0 self-center"
-      style="height: 22px; width: auto"
+      data-brand-logo
+      :src="logoUrl"
+      :alt="trans('app.app.logoAccessibleLabel')"
+      class="mr-2 h-5.5 w-5.5 shrink-0 self-center rounded-sm"
     />
     <span
       v-else
-      class="mr-2 shrink-0 select-none text-[12px] font-semibold tracking-wide text-ink"
+      class="mr-2 shrink-0 select-none text-xs font-semibold tracking-wide text-ink"
     >
       {{ trans('designer.menuBar.brandName') }}
     </span>
@@ -142,7 +144,7 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
         <button
           :ref="(el) => setMenuBtnEl(index, el)"
           :data-menu-label="menu.label"
-          class="flex items-center gap-1.5 rounded-sm px-2 py-1 text-[12px]"
+          class="flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs"
           :class="
             openIndex === index
               ? 'bg-edge text-ink'
@@ -157,7 +159,7 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
         <!-- fixed 定位：脱离外层 overflow-hidden 裁剪上下文，按按钮位置弹出 -->
         <div
           v-if="openIndex === index"
-          class="fixed min-w-[190px] rounded-[3px] border border-edge bg-panel-2 py-1 shadow-xl"
+          class="fixed min-w-48 rounded-sm border border-edge bg-panel-2 py-1 shadow-xl"
           :style="{ ...menuStyle, zIndex }"
         >
           <menu-items :items="menu.items" @select="onItemClick" />
@@ -165,7 +167,7 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
       </div>
     </div>
 
-    <span class="shrink-0 select-none text-[11px] text-ink-dim/60">
+    <span class="shrink-0 select-none text-compact text-ink-dim/60">
       {{ store.document.data.name }}
     </span>
   </div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useElementSize } from '@vueuse/core'
-import { computed, ref } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
+import { computed, onBeforeUnmount, ref } from 'vue'
 
 import type { ElementNode } from '@/core/types'
 import type { TableProps } from '@/elements/table/table-style'
@@ -48,7 +48,8 @@ const store = ctx.store()
 const selectedColumn = ref(0)
 const advancedColumn = ref(false)
 const viewport = ref<HTMLElement>()
-const { width: viewportWidth } = useElementSize(viewport)
+const viewportWidth = ref(0)
+let resizeFrame: number | undefined
 const tableProps = computed(() => {
   return normalizeTableProps(model.value) as unknown as TableProps
 })
@@ -245,6 +246,23 @@ function selectColumn(index: number): void {
 
 useRestoredUiState('column', (column) => {
   selectedColumn.value = column ?? 0
+})
+
+useResizeObserver(viewport, (entries) => {
+  const width = entries[0]?.contentRect.width ?? 0
+  if (resizeFrame !== undefined) {
+    cancelAnimationFrame(resizeFrame)
+  }
+  resizeFrame = requestAnimationFrame(() => {
+    viewportWidth.value = width
+    resizeFrame = undefined
+  })
+})
+
+onBeforeUnmount(() => {
+  if (resizeFrame !== undefined) {
+    cancelAnimationFrame(resizeFrame)
+  }
 })
 </script>
 

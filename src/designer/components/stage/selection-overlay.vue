@@ -255,7 +255,7 @@ function onRotateDown(event: PointerEvent): void {
         ></div>
         <!-- 仅作定位锚点，不能捕获指针：否则 1px 命中区恰好压住北手柄中心，拖动会失效 -->
         <div
-          class="pointer-events-none absolute left-1/2 h-[1px] w-[1px]"
+          class="pointer-events-none absolute left-1/2 h-px w-px"
           :style="{ top: 0, marginLeft: '-0.5px' }"
         >
           <div

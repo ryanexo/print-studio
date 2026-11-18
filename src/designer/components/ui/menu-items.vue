@@ -41,7 +41,11 @@ function onSelect(item: MenuItemAction): void {
     >
       <icon :name="item.icon ?? 'dots'" class="h-3.5 w-3.5 shrink-0" />
       <span>{{ item.label }}</span>
-      <div class="menu-items__segments" role="group" :aria-label="item.label">
+      <div
+        class="menu-items__segments inline-flex ml-auto p-0.5 border border-edge bg-panel-3"
+        role="group"
+        :aria-label="item.label"
+      >
         <button
           v-for="option in item.items"
           :key="option.commandId"
@@ -60,7 +64,7 @@ function onSelect(item: MenuItemAction): void {
     <button
       v-else-if="item.type === 'item'"
       :data-command="item.commandId"
-      class="menu-items__item flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px]"
+      class="menu-items__item flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs"
       :class="menuItemClass(item)"
       :title="item.help"
       :disabled="item.disabled"
@@ -70,20 +74,20 @@ function onSelect(item: MenuItemAction): void {
       <span class="flex-1">{{ item.label }}</span>
       <span
         v-if="item.checked !== undefined"
-        class="menu-items__check text-[10px] text-accent"
+        class="menu-items__check text-caption text-accent"
       >
         {{ item.checked ? trans('designer.menuBar.checkedIndicator') : '' }}
       </span>
       <span
         v-else-if="item.shortcut"
-        class="menu-items__shortcut text-[10px] text-ink-dim/60"
+        class="menu-items__shortcut text-caption text-ink-dim/60"
       >
         {{ item.shortcut }}
       </span>
     </button>
     <div v-else class="group/menu relative">
       <button
-        class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px] text-ink hover:bg-accent hover:text-white"
+        class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-ink hover:bg-accent hover:text-white"
         aria-haspopup="true"
       >
         <icon :name="item.icon ?? 'dots'" class="h-3.5 w-3.5 shrink-0" />
@@ -91,7 +95,7 @@ function onSelect(item: MenuItemAction): void {
         <span aria-hidden="true">›</span>
       </button>
       <div
-        class="invisible absolute left-full top-0 z-10 min-w-[190px] rounded-[3px] border border-edge bg-panel-2 py-1 shadow-xl group-hover/menu:visible group-has-[:focus-visible]/menu:visible"
+        class="invisible absolute left-full top-0 z-10 min-w-48 rounded-sm border border-edge bg-panel-2 py-1 shadow-xl group-hover/menu:visible group-has-[:focus-visible]/menu:visible"
       >
         <menu-items :items="item.items" @select="onSelect" />
       </div>
@@ -108,12 +112,7 @@ function onSelect(item: MenuItemAction): void {
   white-space: nowrap;
 }
 .menu-items__segments {
-  display: inline-flex;
-  margin-left: auto;
-  padding: 2px;
-  border: 1px solid var(--color-edge);
   border-radius: 4px;
-  background: var(--color-panel-3);
 }
 .menu-items__option {
   padding: 3px 7px;

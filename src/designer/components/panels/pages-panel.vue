@@ -192,18 +192,18 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
           v-for="row in templateRows"
           :key="row.id"
           :data-template-id="row.id"
-          class="pages-panel__row pages-panel__template-row group border-b border-edge/40 px-2 py-1 text-[11px] hover:bg-panel-2"
+          class="pages-panel__row pages-panel__template-row group border-b border-edge/40 px-2 py-1 text-compact hover:bg-panel-2 grid items-center"
           :class="{ 'bg-accent-soft': row.editing }"
           @contextmenu.stop.prevent="onTemplateContextMenu($event, row.id)"
         >
-          <div class="pages-panel__identity">
+          <div class="pages-panel__identity flex min-w-0 items-center gap-1.5">
             <icon
               name="template"
               class="h-3.5 w-4 shrink-0"
               :class="row.editing ? 'text-accent' : 'text-ink-dim'"
             />
             <span
-              class="pages-panel__name cursor-default truncate"
+              class="pages-panel__name cursor-default truncate flex-1 min-w-16"
               :class="{ 'text-accent': row.editing }"
               :title="row.name"
             >
@@ -211,19 +211,19 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
             </span>
           </div>
           <span
-            class="pages-panel__detail truncate text-[10px] text-ink-dim/80"
+            class="pages-panel__detail truncate text-caption text-ink-dim/80 min-w-0"
           >
             {{ trans('designer.pagesPanel.usageCount', { count: row.usage }) }}
           </span>
           <div class="pages-panel__template-status">
             <span
               v-if="row.builtin"
-              class="rounded-sm bg-panel-3 px-1 py-px text-[9px] text-ink-dim"
+              class="rounded-sm bg-panel-3 px-1 py-px text-micro text-ink-dim"
             >
               {{ trans('designer.pagesPanel.builtinBadge') }}
             </span>
           </div>
-          <div class="pages-panel__actions">
+          <div class="pages-panel__actions flex items-center gap-1.5">
             <button
               type="button"
               class="pages-panel__action flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
@@ -284,18 +284,18 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
           v-for="row in pageRows"
           :key="row.id"
           :data-page-row="row.id"
-          class="pages-panel__row pages-panel__page-row group cursor-pointer border-b border-edge/40 px-2 py-1 text-[11px]"
+          class="pages-panel__row pages-panel__page-row group cursor-pointer border-b border-edge/40 px-2 py-1 text-compact grid items-center"
           :class="row.active ? 'bg-accent-soft' : 'hover:bg-panel-2'"
           @click="activatePage(row.id)"
           @dblclick="execute('file.pageSetup', row.id)"
           @contextmenu.stop.prevent="onPageContextMenu($event, row.id)"
         >
-          <div class="pages-panel__identity">
-            <span class="w-4 shrink-0 text-right text-[10px] text-ink-dim/70">
+          <div class="pages-panel__identity flex min-w-0 items-center gap-1.5">
+            <span class="w-4 shrink-0 text-right text-caption text-ink-dim/70">
               {{ row.index + 1 }}
             </span>
             <span
-              class="pages-panel__name truncate"
+              class="pages-panel__name truncate flex-1 min-w-16"
               :class="{ 'text-accent': row.active }"
               :title="row.name"
             >
@@ -303,12 +303,12 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
             </span>
           </div>
           <span
-            class="pages-panel__detail truncate text-[10px] text-ink-dim/60"
+            class="pages-panel__detail truncate text-caption text-ink-dim/60 min-w-0"
           >
             {{ row.sizeText }}
           </span>
           <span
-            class="pages-panel__applied-template truncate rounded-sm px-1 py-px text-[9px]"
+            class="pages-panel__applied-template truncate rounded-sm px-1 py-px text-micro"
             :class="
               row.usesCustomTemplate
                 ? 'bg-accent-soft text-accent'
@@ -322,7 +322,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
           >
             {{ row.templateName }}
           </span>
-          <div class="pages-panel__actions">
+          <div class="pages-panel__actions flex items-center gap-1.5">
             <button
               type="button"
               class="pages-panel__action flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim opacity-0 hover:bg-panel-3 hover:text-ink group-hover:opacity-100"
@@ -403,26 +403,8 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
 }
 
 .pages-panel__row {
-  display: grid;
   grid-template-columns: minmax(86px, 1fr) 80px 72px 98px;
-  align-items: center;
   column-gap: 6px;
-}
-
-.pages-panel__identity {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 6px;
-}
-
-.pages-panel__name {
-  flex: 1;
-  min-width: 64px;
-}
-
-.pages-panel__detail {
-  min-width: 0;
 }
 
 .pages-panel__template-status,
@@ -430,12 +412,6 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
   min-width: 0;
   justify-self: start;
   max-width: 100%;
-}
-
-.pages-panel__actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .pages-panel__more {

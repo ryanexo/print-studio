@@ -9,6 +9,14 @@ test('starts locally without SaaS API requests', async ({ page }) => {
   })
   await page.goto('/')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
+  const logo = page.locator('img[data-brand-logo]')
+  await expect(logo).toBeVisible()
+  const logoBounds = await logo.boundingBox()
+  if (!logoBounds) {
+    throw new Error('Missing menu bar logo bounds')
+  }
+  expect(logoBounds.height).toBeCloseTo(22, 1)
+  expect(logoBounds.width).toBeCloseTo(22, 1)
   await expect(
     page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
   ).toBeHidden()

@@ -11,7 +11,7 @@
   },
   "app": {
     "browserTitle": "Print Studio · Web 打印设计器",
-    "logoAccessibleLabel": "Print S：Print Studio、Print Scape、Print Style",
+    "logoAccessibleLabel": "Print Studio 标志",
     "reloadButton": "重新加载",
     "fatalErrorTitle": "设计器暂时无法使用",
     "resetInterfaceButton": "重置界面"
