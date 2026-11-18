@@ -93,14 +93,27 @@ page.elements.add({
 
 ## 数据源声明
 
+`type` 声明数据源本身的类型。对象的 `schema` 描述对象字段；顶层数组的 `schema` 直接描述每一项的字段，不需要额外的数组节点。
+
 ```ts
 studio.dataSource.upsert({
   key: 'order',
+  type: 'object',
   label: '销售订单',
   sampleData: { number: 'SO-2026-001', amount: 1280 },
   schema: [
     { name: 'number', type: 'string', label: '单号' },
     { name: 'amount', type: 'number', label: '金额' },
+  ],
+})
+studio.dataSource.upsert({
+  key: 'items',
+  type: 'array',
+  label: '订单明细',
+  sampleData: [{ name: '热敏收银纸', quantity: 2 }],
+  schema: [
+    { name: 'name', type: 'string', label: '商品' },
+    { name: 'quantity', type: 'number', label: '数量' },
   ],
 })
 ```
@@ -113,6 +126,7 @@ studio.dataSource.upsert({
 const { html, warnings } = await studio.toHTML({
   customer: { name: '张女士' },
   order: { number: 'SO-2026-001', amount: 1280 },
+  items: [{ name: '热敏收银纸', quantity: 2 }],
 })
 console.log(warnings) // 取值失败产生告警，不中断输出
 ```

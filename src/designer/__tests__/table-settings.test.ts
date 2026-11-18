@@ -114,6 +114,7 @@ describe('table settings', () => {
       label: '订单',
       sampleData: [{ name: '商品' }],
       schema: [],
+      type: 'array',
     })
     const editor = mount(TableInspectorControl, {
       global: { stubs: { BindingPicker: true } },
@@ -595,6 +596,7 @@ describe('table settings', () => {
       label: 'Items',
       sampleData: [{ 名称: 'Product A' }],
       schema: [],
+      type: 'array',
     })
     ctx.store().element.update(node.id, { bindings: { rows: 'items' } })
     await nextTick()

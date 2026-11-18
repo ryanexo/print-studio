@@ -450,6 +450,7 @@ describe('locale runtime', () => {
             key: 'data',
             label: 'Data',
             schema: [{ name: 'orders', type: 'array' }],
+            type: 'object',
           },
         ],
       },

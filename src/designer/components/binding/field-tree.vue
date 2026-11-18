@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, watch } from 'vue'
 
-import type { DataSourceField, SchemaFieldType } from '@/core/types'
+import type { DataSource, DataSourceField, SchemaFieldType } from '@/core/types'
 
+import { sourceAsField } from '@/core/data-source'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../ui/icon.vue'
@@ -13,17 +14,14 @@ interface TreeNode {
 }
 
 const props = defineProps<{
-  /** 数组子字段路径是否插入 [0]（绝对取值）；false = 相对路径（循环上下文内取值） */
-  arrayIndexing?: boolean
   compact?: boolean
-  fields: DataSourceField[]
+  fields?: DataSourceField[]
   /** 路径前缀（父级路径），根级传空串 */
   pathPrefix?: string
   search?: string
   /** 当前选中的路径（高亮） */
   selected?: string
-  /** 透明根字段的绑定路径即数据源键本身。 */
-  transparentRoot?: boolean
+  source?: DataSource
 }>()
 
 const emit = defineEmits<{
@@ -42,12 +40,17 @@ const typeLabelKeys: Record<SchemaFieldType, string> = {
 const expanded = reactive(new Set<string>())
 
 const nodes = computed<TreeNode[]>(() => {
-  const prefix = props.pathPrefix ?? ''
-  return props.fields.filter(matchesSearch).map((field) => {
-    let path = prefix
-    if (!props.transparentRoot) {
-      path = prefix ? `${prefix}.${field.name}` : field.name
-    }
+  let fields = props.fields ?? []
+  let prefix = props.pathPrefix ?? ''
+  if (props.source?.type === 'object') {
+    fields = props.source.schema ?? []
+    prefix = props.source.key
+  } else if (props.source) {
+    fields = [sourceAsField(props.source)]
+    prefix = ''
+  }
+  return fields.filter(matchesSearch).map((field) => {
+    const path = prefix ? `${prefix}.${field.name}` : field.name
     return { field, path }
   })
 })
@@ -71,12 +74,9 @@ function toggle(path: string): void {
   }
 }
 
-/** 数组子字段的前缀：绝对模式插入 [0]，相对模式保持同级（用于列绑定 / 循环内取值） */
+/** 相对路径省略外层集合，但当前项中的嵌套数组仍需索引。 */
 function childPrefix(node: TreeNode): string {
-  if (node.field.type !== 'array') {
-    return node.path
-  }
-  return props.arrayIndexing === false ? '' : `${node.path}[0]`
+  return node.field.type === 'array' ? `${node.path}[0]` : node.path
 }
 
 /** 有子字段先展开/收起；点击始终上报，由父级（选择器）裁决是否可选并给出反馈 */
@@ -164,9 +164,7 @@ watch(
         "
         :fields="node.field.children"
         :path-prefix="childPrefix(node)"
-        :array-indexing="arrayIndexing"
         :compact="compact"
-        :transparent-root="false"
         :selected="selected"
         :search="matchesSearch({ ...node.field, children: [] }) ? '' : search"
         class="pl-4"

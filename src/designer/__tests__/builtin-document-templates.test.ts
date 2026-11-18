@@ -5,6 +5,7 @@ import type { ElementNode, PrintDocument } from '@/core/types'
 import type { TableProps } from '@/elements/table/table-style'
 
 import { buildSampleInput } from '@/core/data-source'
+import { findBindingField } from '@/core/data-source-path'
 import { expandDocument } from '@/core/document-expand'
 import { deserializeDocument } from '@/core/document-model'
 import { createBuiltinTemplateProvider } from '@/designer/template-library/builtin-templates'
@@ -146,12 +147,35 @@ describe('builtin document templates', () => {
       )
       expect(skippedTypes).toEqual([])
       expect(document.name).toBe(raw.name)
+      expect(document.dataSources).toEqual(raw.dataSources)
       expect(document.templates?.length).toBeGreaterThanOrEqual(
         raw.templates?.length ?? 0,
       )
       expect(
         expandDocument(document, buildSampleInput(document)).warnings,
       ).toEqual([])
+    },
+  )
+
+  it.each([
+    ['builtin.purchaseOrder', 'items', 'array', 'quantity', 'number'],
+    ['builtin.purchaseOrder', 'batches', 'array', 'batchNo', 'string'],
+    ['builtin.costSheet', 'costItems', 'array', 'amount', 'number'],
+    ['builtin.costSheet', 'costSummary', 'array', 'category', 'string'],
+    ['builtin.invoice', 'invoice.items', 'object', 'name', 'string'],
+  ])(
+    'resolves collection %s / %s and its row fields',
+    async (entryId, path, sourceType, field, fieldType) => {
+      const document = deserialize(await loadDocument(entryId))
+      const sources = document.dataSources ?? []
+      expect(findBindingField(sources, path)).toMatchObject({
+        field: { type: 'array' },
+        source: { type: sourceType },
+      })
+      expect(findBindingField(sources, field, path)?.field.type).toBe(fieldType)
+      expect(findBindingField(sources, `${path}[0].${field}`)?.field.type).toBe(
+        fieldType,
+      )
     },
   )
 

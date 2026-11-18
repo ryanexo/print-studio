@@ -135,6 +135,7 @@ describe('public designer facade', () => {
       label: 'Order',
       sampleData: { number: 'SAMPLE' },
       schema: [],
+      type: 'object',
     })
     const element = page.elements.add({
       props: { text: 'Order {{ order.number }}' },

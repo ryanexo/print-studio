@@ -4,7 +4,7 @@ import type { ElementDefinition } from '@/core/element-registry'
 import type { DataSource, ElementNode } from '@/core/types'
 import type { TableColumn } from '@/elements/table/table-style'
 
-import { inferSchemaFromValue } from '@/core/data-source'
+import { inferSourceSchema } from '@/core/data-source'
 import { trans } from '@/locales/runtime'
 
 import type {
@@ -32,6 +32,7 @@ export function buildTutorialOperations(
     key: '',
     label: '',
     schema: [{ name: 'field1', type: 'string' }],
+    type: 'object',
   }
   let sampleJson = ''
   let group = 0
@@ -629,7 +630,7 @@ export function buildTutorialOperations(
   )
   captureSourceUi('sample', true)
   click(dialog('footer-primary'))
-  sourceDraft.schema = inferSchemaFromValue(JSON.parse(sampleJson))
+  Object.assign(sourceDraft, inferSourceSchema(JSON.parse(sampleJson)))
   captureSourceUi('schema')
   click(dialog('id', { id: 'save' }))
   const savedSource = cloneDeep({

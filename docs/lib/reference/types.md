@@ -71,18 +71,21 @@ interface ElementNode {
 ## DataSource
 
 ```ts
+type SchemaFieldType =
+  'array' | 'boolean' | 'date' | 'number' | 'object' | 'string'
+
 interface DataSource {
   key: string // 绑定表达式首段 = input 顶层键
   label: string
   description?: string
-  rootValue?: boolean // schema 的唯一字段表示数据源根值
-  schema: DataSourceField[]
+  type: SchemaFieldType // 数据源根值类型；object / array 时 schema 描述详细结构
+  schema?: DataSourceField[]
   sampleData?: unknown
 }
 
 interface DataSourceField {
   name: string
-  type: 'array' | 'boolean' | 'date' | 'number' | 'object' | 'string'
+  type: SchemaFieldType
   label?: string
   children?: DataSourceField[]
 }

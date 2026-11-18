@@ -7,15 +7,17 @@ import type {
   ButtonGroupClickContext,
 } from '@/components/button-group'
 import type { SFormSchema, SFormValues } from '@/components/s-form'
-import type { DataSource } from '@/core/types'
+import type { DataSource, DataSourceField } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
-import { inferSourceSchema, isValidSourceKey } from '@/core/data-source'
 import {
-  containsCollection,
-  transparentSourceRoot,
-} from '@/core/data-source-path'
+  hasSchemaFields,
+  inferSourceSchema,
+  isValidSourceKey,
+} from '@/core/data-source'
+import { sourceContainsCollection } from '@/core/data-source-path'
+import { SCHEMA_FIELD_TYPES } from '@/core/types'
 import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
@@ -44,7 +46,7 @@ const editingKey = ref<null | string>(null)
 const draft = ref<DataSource | null>(null)
 const {
   clearSampleFeedback,
-  generateSample: generateSampleFromFields,
+  generateSample: generateDraftSample,
   parseSample,
   previewJson,
   resetSample,
@@ -80,8 +82,24 @@ const draftSnapshot = computed(() => {
 const isDirty = computed(() => {
   return draft.value !== null && draftSnapshot.value !== savedDraft.value
 })
-const hasTransparentRoot = computed(() => {
-  return Boolean(draft.value && transparentSourceRoot(draft.value))
+const canEditSchema = computed(() => {
+  return draft.value !== null && hasSchemaFields(draft.value.type)
+})
+const draftFields = computed<DataSourceField[]>({
+  get() {
+    return draft.value?.schema ?? []
+  },
+  set(fields) {
+    if (draft.value && canEditSchema.value) {
+      draft.value.schema = fields
+    }
+  },
+})
+const previewSource = computed(() => {
+  if (!draft.value) {
+    return undefined
+  }
+  return { ...draft.value, key: draft.value.key.trim() || 'data' }
 })
 const statusKey = computed(() => {
   if (editingKey.value === null) {
@@ -113,6 +131,7 @@ const sourceValues = computed<SFormValues>({
       description: draft.value?.description,
       key: draft.value?.key,
       label: draft.value?.label,
+      type: draft.value?.type,
     }
   },
   set(values) {
@@ -122,6 +141,10 @@ const sourceValues = computed<SFormValues>({
     draft.value.key = String(values.key ?? '')
     draft.value.label = String(values.label ?? '')
     draft.value.description = String(values.description ?? '')
+    const type = SCHEMA_FIELD_TYPES.find((type) => type === values.type)
+    if (type) {
+      draft.value.type = type
+    }
   },
 })
 
@@ -161,6 +184,19 @@ const sourceSchema = computed<SFormSchema>(() => {
         placeholder: trans('designer.dataSourceDialog.descriptionPlaceholder'),
       },
       type: 'input',
+    },
+    {
+      field: 'type',
+      label: trans('designer.dataSourceDialog.typeLabel'),
+      props: {
+        options: SCHEMA_FIELD_TYPES.map((type) => {
+          return {
+            label: trans(`designer.schemaTreeEditor.${type}Type`),
+            value: type,
+          }
+        }),
+      },
+      type: 'select',
     },
   ]
 })
@@ -293,6 +329,7 @@ function createSource(): void {
     key: '',
     label: '',
     schema: [{ name: 'field1', type: 'string' }],
+    type: 'object',
   }
   resetSample()
   keyTouched.value = false
@@ -321,19 +358,19 @@ function inferFromSample(): void {
   const schema = inferSourceSchema(parsed.value)
   requestReplacement(
     () => applyInferredSchema(schema),
-    draft.value.schema.length > 0,
+    Boolean(draft.value.schema?.length) || schema.type !== draft.value.type,
   )
 }
 
 function applyInferredSchema(
-  schema: Pick<DataSource, 'rootValue' | 'schema'>,
+  schema: Pick<DataSource, 'schema' | 'type'>,
 ): void {
   if (!draft.value) {
     return
   }
 
   Object.assign(draft.value, schema)
-  activeTab.value = 'schema'
+  activeTab.value = canEditSchema.value ? 'schema' : 'basic'
   store.ui.toast(
     trans('designer.dataSourceDialog.schemaGeneratedMessage'),
     'success',
@@ -348,7 +385,7 @@ function applySchemaFromSample(): void {
 }
 
 function generateSample(): void {
-  requestReplacement(generateSampleFromFields, Boolean(sampleJson.value.trim()))
+  requestReplacement(generateDraftSample, Boolean(sampleJson.value.trim()))
 }
 
 function save(): boolean {
@@ -375,11 +412,11 @@ function save(): boolean {
     description: draft.value.description?.trim() || undefined,
     key: draft.value.key.trim(),
     label: draft.value.label.trim() || draft.value.key.trim(),
-    rootValue: draft.value.rootValue,
     sampleData,
-    schema: JSON.parse(
-      JSON.stringify(draft.value.schema),
-    ) as DataSource['schema'],
+    type: draft.value.type,
+  }
+  if (canEditSchema.value && draft.value.schema) {
+    source.schema = cloneDeep(draft.value.schema)
   }
   const isCreating = editingKey.value === null
   ctx.commands.invoke(
@@ -388,7 +425,7 @@ function save(): boolean {
     editingKey.value ?? source.key,
   )
   editingKey.value = source.key
-  draft.value = JSON.parse(JSON.stringify(source)) as DataSource
+  draft.value = cloneDeep(source)
   savedDraft.value = draftSnapshot.value
   store.ui.toast(
     trans(
@@ -560,14 +597,12 @@ watch(
                 {{ source.key }}
               </span>
               <span class="shrink-0">
-                {{
-                  trans('designer.dataSourceDialog.fieldCount', {
-                    count: source.schema.length,
-                  })
-                }}
+                {{ trans(`designer.fieldTree.${source.type}`) }}
               </span>
               <span
-                v-if="containsCollection(source.schema)"
+                v-if="
+                  source.type === 'object' && sourceContainsCollection(source)
+                "
                 class="shrink-0 text-accent/80"
               >
                 {{ trans('designer.dataSourceDialog.containsArrayBadge') }}
@@ -675,7 +710,11 @@ watch(
               </hint-text>
               <designer-form v-model="sourceValues" :schema="sourceSchema" />
               <div class="mt-4 flex gap-2">
-                <t-button variant="outline" @click="activeTab = 'schema'">
+                <t-button
+                  v-if="canEditSchema"
+                  variant="outline"
+                  @click="activeTab = 'schema'"
+                >
                   {{ trans('designer.dataSourceDialog.editSchemaButton') }}
                 </t-button>
                 <t-button variant="text" @click="activeTab = 'sample'">
@@ -685,6 +724,7 @@ watch(
             </div>
           </t-tab-panel>
           <t-tab-panel
+            v-if="canEditSchema"
             value="schema"
             :label="trans('designer.dataSourceDialog.schemaTab')"
           >
@@ -693,7 +733,7 @@ watch(
                 :hint="trans('designer.dataSourceDialog.schemaHint')"
                 :title="trans('designer.dataSourceDialog.schemaLabel')"
               >
-                <schema-tree-editor v-model:fields="draft.schema" />
+                <schema-tree-editor v-model:fields="draftFields" />
               </form-block>
             </div>
           </t-tab-panel>
@@ -776,11 +816,9 @@ watch(
                 :title="trans('designer.dataSourceDialog.bindingPathsLabel')"
               >
                 <field-tree
-                  v-if="draft.schema.length"
+                  v-if="draft.type !== 'object' || draftFields.length"
                   :key="editingKey ?? 'new'"
-                  :fields="draft.schema"
-                  :path-prefix="draft.key.trim() || 'data'"
-                  :transparent-root="hasTransparentRoot"
+                  :source="previewSource"
                   compact
                 />
                 <hint-text v-else>

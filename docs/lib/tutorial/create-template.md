@@ -61,6 +61,7 @@ try {
 ```ts
 studio.dataSource.upsert({
   key: 'customer',
+  type: 'object',
   label: '客户信息',
   sampleData: { name: '张女士' },
   schema: [{ name: 'name', type: 'string', label: '姓名' }],

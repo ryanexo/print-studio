@@ -466,6 +466,7 @@ function createSeedDataSources(): DataSource[] {
           type: 'date',
         },
       ],
+      type: 'object',
     },
     {
       description: trans('core.documentModel.customerSourceDescription'),
@@ -487,6 +488,7 @@ function createSeedDataSources(): DataSource[] {
           type: 'string',
         },
       ],
+      type: 'object',
     },
     {
       description: trans('core.documentModel.itemsSourceDescription'),
@@ -511,28 +513,22 @@ function createSeedDataSources(): DataSource[] {
       ],
       schema: [
         {
-          children: [
-            {
-              label: trans('core.documentModel.sampleProductColumn'),
-              name: 'name',
-              type: 'string',
-            },
-            {
-              label: trans('core.documentModel.sampleQuantityColumn'),
-              name: 'quantity',
-              type: 'number',
-            },
-            {
-              label: trans('core.documentModel.itemAmountField'),
-              name: 'amount',
-              type: 'number',
-            },
-          ],
-          label: trans('core.documentModel.itemsField'),
-          name: 'item',
-          type: 'array',
+          label: trans('core.documentModel.sampleProductColumn'),
+          name: 'name',
+          type: 'string',
+        },
+        {
+          label: trans('core.documentModel.sampleQuantityColumn'),
+          name: 'quantity',
+          type: 'number',
+        },
+        {
+          label: trans('core.documentModel.itemAmountField'),
+          name: 'amount',
+          type: 'number',
         },
       ],
+      type: 'array',
     },
   ]
 }
@@ -601,11 +597,7 @@ export function deserializeDocument(
   })
 
   const document: PrintDocument = {
-    dataSources: normalizeDataSources(
-      Array.isArray(source.dataSources)
-        ? (source.dataSources as DataSource[])
-        : [],
-    ),
+    dataSources: normalizeDataSources(source.dataSources),
     elementGroups: deserializeElementGroups(source.elementGroups),
     followBlocks: deserializeFollowBlocks(source.followBlocks),
     name:

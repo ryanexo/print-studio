@@ -37,7 +37,7 @@ const cases: RunnerCase[] = [
       return {
         lines: sources.map(
           (source) =>
-            `${source.key}（${source.label}）：${source.schema.length} 个字段`,
+            `${source.key}（${source.label}）：${source.schema?.length ?? 0} 个字段`,
         ),
         summary: `共 ${sources.length} 个数据源`,
       }

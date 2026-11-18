@@ -642,6 +642,23 @@ for (const courseId of ['delivery', 'purchase', 'expense']) {
     expect(result.inputCount).toBeGreaterThan(20)
     expect(result.document.pages).toHaveLength(2)
     expect(result.document.followBlocks).toHaveLength(1)
+    expect(result.document.dataSources).toMatchObject([
+      {
+        key: 'bill',
+        schema: expect.arrayContaining([
+          {
+            children: expect.arrayContaining([
+              { name: 'name', type: 'string' },
+              { name: 'quantity', type: 'number' },
+              { name: 'amount', type: 'number' },
+            ]),
+            name: 'items',
+            type: 'array',
+          },
+        ]),
+        type: 'object',
+      },
+    ])
     expect(errors).toEqual([])
     expect(
       events.some((event) => event.startsWith('action:element.updateProps')),

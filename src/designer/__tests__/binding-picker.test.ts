@@ -27,19 +27,14 @@ const sources: DataSource[] = [
     label: '订单',
     sampleData: [{ amount: 1234.5, customer: { name: 'Alice' } }],
     schema: [
+      { label: '金额', name: 'amount', type: 'number' },
       {
-        children: [
-          { label: '金额', name: 'amount', type: 'number' },
-          {
-            children: [{ label: '客户名称', name: 'name', type: 'string' }],
-            name: 'customer',
-            type: 'object',
-          },
-        ],
-        name: 'items',
-        type: 'array',
+        children: [{ label: '客户名称', name: 'name', type: 'string' }],
+        name: 'customer',
+        type: 'object',
       },
     ],
+    type: 'array',
   },
 ]
 
@@ -78,11 +73,7 @@ describe('binding picker', () => {
     )
     wrapper
       .getComponent(FieldTree)
-      .vm.$emit(
-        'select',
-        'orders[0].amount',
-        sources[0].schema[0].children?.[0],
-      )
+      .vm.$emit('select', 'orders[0].amount', sources[0].schema?.[0])
     await nextTick()
     wrapper.getComponent({ name: 'TSelect' }).vm.$emit('change', 'cny')
     await nextTick()
@@ -97,7 +88,7 @@ describe('binding picker', () => {
     ])
   })
 
-  it('restores transparent array paths and supported presets', () => {
+  it('restores root array paths and supported presets', () => {
     const wrapper = mountPicker({
       initialPath: 'orders[0].amount | thousand:2',
     })
@@ -110,6 +101,18 @@ describe('binding picker', () => {
         return row.attributes('title') === 'orders[0].amount'
       }),
     ).toBe(true)
+  })
+
+  it('binds a scalar source directly by key', async () => {
+    const wrapper = mountPicker({
+      sources: [
+        { key: 'code', label: 'Code', sampleData: 'A-1', type: 'string' },
+      ],
+    })
+    await wrapper.get('button[title="code"]').trigger('click')
+    expect(wrapper.get('output').text()).toBe('A-1')
+    await clickButton(wrapper, '应用')
+    expect(wrapper.emitted('apply')?.[0]).toEqual(['code', 'replace'])
   })
 
   it('selects document variables without requiring a data source', async () => {
@@ -158,7 +161,7 @@ describe('binding picker', () => {
     const wrapper = mountPicker({
       initialPath: 'amount',
       relativeTo: 'orders',
-      sources: [...sources, { key: 'other', label: 'Other', schema: [] }],
+      sources: [...sources, { key: 'other', label: 'Other', type: 'object' }],
     })
     expect(wrapper.findAll('.binding-picker__source')).toHaveLength(1)
     expect(wrapper.findComponent({ name: 'TSelect' }).exists()).toBe(false)
@@ -170,19 +173,47 @@ describe('binding picker', () => {
     expect(wrapper.emitted('apply')?.[0]).toEqual(['amount', 'replace'])
   })
 
+  it('keeps nested array indexes in paths relative to the current item', async () => {
+    const wrapper = mountPicker({
+      relativeTo: 'orders',
+      sources: [
+        {
+          key: 'orders',
+          label: '订单',
+          sampleData: [{ lines: [{ amount: 42 }] }],
+          schema: [
+            {
+              children: [{ name: 'amount', type: 'number' }],
+              name: 'lines',
+              type: 'array',
+            },
+          ],
+          type: 'array',
+        },
+      ],
+    })
+    await wrapper.get('button[title="lines"]').trigger('click')
+    await wrapper.get('button[title="lines[0].amount"]').trigger('click')
+    expect(wrapper.get('output').text()).toBe('42')
+    await clickButton(wrapper, '应用')
+    expect(wrapper.emitted('apply')?.[0]).toEqual([
+      'lines[0].amount',
+      'replace',
+    ])
+  })
+
   it('requires explicit application for collections and rejects scalar fields', async () => {
-    const wrapper = mountPicker({ mode: 'collection' })
-    const tree = wrapper.getComponent(FieldTree)
-    tree.vm.$emit(
-      'select',
-      'orders[0].amount',
-      sources[0].schema[0].children?.[0],
-    )
-    await nextTick()
+    const wrapper = mountPicker({
+      mode: 'collection',
+      sources: [{ key: 'count', label: 'Count', type: 'number' }, ...sources],
+    })
+    expect(wrapper.find('button[title="orders"]').exists()).toBe(true)
+    await wrapper.get('.binding-picker__source').trigger('click')
+    await wrapper.get('button[title="count"]').trigger('click')
     await clickButton(wrapper, '应用')
     expect(wrapper.emitted('apply')).toBeUndefined()
-    tree.vm.$emit('select', 'orders', sources[0].schema[0])
-    await nextTick()
+    await wrapper.findAll('.binding-picker__source')[1].trigger('click')
+    await wrapper.get('button[title="orders"]').trigger('click')
     expect(wrapper.emitted('apply')).toBeUndefined()
     expect(wrapper.get('output').text()).toBe('数组 · 1 项')
     await clickButton(wrapper, '应用')
@@ -252,6 +283,7 @@ describe('binding picker', () => {
           label: 'Data',
           sampleData: { text },
           schema: [{ name: 'text', type: 'string' }],
+          type: 'object',
         },
       ],
     })
@@ -285,6 +317,7 @@ describe('binding picker', () => {
           label: 'Data',
           sampleData: { value },
           schema: [{ name: 'value', type: 'string' }],
+          type: 'object',
         },
       ],
     })
@@ -302,6 +335,7 @@ describe('binding picker', () => {
           label: 'Data',
           sampleData: { value },
           schema: [{ name: 'value', type: 'string' }],
+          type: 'object',
         },
       ],
     })
@@ -322,7 +356,7 @@ describe('binding picker', () => {
       relativeTo: 'orders',
       sources: [
         { ...sources[0], sampleData: [] },
-        { key: 'amount', label: 'Other', sampleData: 999, schema: [] },
+        { key: 'amount', label: 'Other', sampleData: 999, type: 'number' },
       ],
     })
     expect(relative.get('output').text()).toBe('无示例数据')
@@ -340,6 +374,7 @@ describe('binding picker', () => {
           label: 'Data',
           sampleData: { date: '2026-11-07' },
           schema: [{ name: 'date', type: 'date' }],
+          type: 'object',
         },
       ],
     })

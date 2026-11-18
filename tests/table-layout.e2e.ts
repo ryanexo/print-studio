@@ -460,6 +460,7 @@ test('keeps canvas height and row count stable when data preview is enabled', as
         return { name: '商品' }
       }),
       schema: [],
+      type: 'array',
     })
     const minimum = ctx.elements
       .get('table')
@@ -520,6 +521,7 @@ test('keeps canvas expressions and data out of layout while printing actual valu
       label: 'Data',
       sampleData: { name: 'Long '.repeat(80) },
       schema: [],
+      type: 'object',
     })
     const node = store.element.add('table', {
       height: 1,
@@ -696,6 +698,7 @@ test('resets inflated automatic table heights with one undo and preserves fixed 
       label: 'Data',
       sampleData: { name: '123' },
       schema: [],
+      type: 'object',
     })
     const props = {
       columns: [{ title: '{{ data.name }}', width: 1 }],

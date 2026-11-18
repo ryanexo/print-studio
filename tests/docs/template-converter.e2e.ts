@@ -46,7 +46,7 @@ test('转换器校验输入，并可导入 hiprint JSON 和下载转换结果', 
   const downloadedPath = await download.path()
   const content = await readFile(downloadedPath, 'utf8')
   expect(JSON.parse(content)).toMatchObject({
-    dataSources: [{ key: 'customer', rootValue: true }],
+    dataSources: [{ key: 'customer', label: 'customer', type: 'string' }],
     pages: [
       {
         elements: [{ props: { text: '{{ customer }}' }, type: 'text' }],

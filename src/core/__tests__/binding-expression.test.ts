@@ -58,6 +58,7 @@ describe('binding expression segments', () => {
         key: 'order',
         label: 'Order',
         schema: [{ label: '金额', name: 'total', type: 'number' as const }],
+        type: 'object' as const,
       },
     ]
 

@@ -59,6 +59,7 @@ describe('canvas resolution', () => {
       label: 'Data',
       sampleData: { value: 'First' },
       schema: [],
+      type: 'object',
     })
     const pageId = store.page.activeId
     const readText = () =>
@@ -71,6 +72,7 @@ describe('canvas resolution', () => {
       label: 'Data',
       sampleData: { value: 'Second' },
       schema: [],
+      type: 'object',
     })
     expect(readText()).toBe('Second')
     store.history.undo()

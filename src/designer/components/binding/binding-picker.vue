@@ -42,12 +42,9 @@ const emit = defineEmits<{
 const {
   activeSource,
   availableSources,
-  isTransparentRoot,
   relativeFields,
   search,
   setActiveSource,
-  treeFields,
-  treePrefix,
 } = useBindingSources(props)
 const {
   allowsFormatting,
@@ -124,6 +121,15 @@ const selectedFieldLabel = computed(() => {
 const currentContentDisplay = computed(() => {
   const value = props.currentContent ?? ''
   return value.length > 60 ? `${value.slice(0, 60)}…` : value
+})
+
+const hasTree = computed(() => {
+  if (relativeFields.value !== null) {
+    return relativeFields.value.length > 0
+  }
+
+  const source = activeSource.value
+  return Boolean(source && (source.type !== 'object' || source.schema?.length))
 })
 
 const treeHintKey = computed(() => {
@@ -279,7 +285,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
               </span>
             </span>
             <span class="binding-picker__count">
-              {{ source.schema.length }}
+              {{ source.schema?.length ?? 0 }}
             </span>
           </button>
           <hint-text v-if="sources.length === 0">
@@ -325,11 +331,11 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
         </div>
         <div class="binding-picker__tree min-h-0 flex-1 overflow-y-auto">
           <field-tree
-            v-if="treeFields.length > 0"
-            :fields="treeFields"
-            :path-prefix="treePrefix"
-            :array-indexing="!relativeTo"
-            :transparent-root="isTransparentRoot"
+            v-if="hasTree"
+            :fields="relativeFields ?? undefined"
+            :source="
+              relativeFields === null ? (activeSource ?? undefined) : undefined
+            "
             :selected="selectedPath"
             :search="search"
             @select="onSelect"

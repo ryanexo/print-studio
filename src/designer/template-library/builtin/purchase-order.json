@@ -25,7 +25,8 @@
           "name": "phone",
           "type": "string"
         }
-      ]
+      ],
+      "type": "object"
     },
     {
       "description": "采购订单的编号、签订与交货信息",
@@ -52,7 +53,8 @@
           "name": "deliveryPlace",
           "type": "string"
         }
-      ]
+      ],
+      "type": "object"
     },
     {
       "description": "采购订单的物料明细行",
@@ -442,53 +444,47 @@
       ],
       "schema": [
         {
-          "children": [
-            {
-              "label": "名称",
-              "name": "name",
-              "type": "string"
-            },
-            {
-              "label": "规格型号",
-              "name": "spec",
-              "type": "string"
-            },
-            {
-              "label": "类别",
-              "name": "category",
-              "type": "string"
-            },
-            {
-              "label": "单位",
-              "name": "unit",
-              "type": "string"
-            },
-            {
-              "label": "数量",
-              "name": "quantity",
-              "type": "number"
-            },
-            {
-              "label": "单价（元）",
-              "name": "unitPrice",
-              "type": "number"
-            },
-            {
-              "label": "金额（元）",
-              "name": "amount",
-              "type": "number"
-            },
-            {
-              "label": "交货日期",
-              "name": "deliveryDate",
-              "type": "date"
-            }
-          ],
-          "label": "物料字段",
-          "name": "item",
-          "type": "array"
+          "label": "名称",
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "label": "规格型号",
+          "name": "spec",
+          "type": "string"
+        },
+        {
+          "label": "类别",
+          "name": "category",
+          "type": "string"
+        },
+        {
+          "label": "单位",
+          "name": "unit",
+          "type": "string"
+        },
+        {
+          "label": "数量",
+          "name": "quantity",
+          "type": "number"
+        },
+        {
+          "label": "单价（元）",
+          "name": "unitPrice",
+          "type": "number"
+        },
+        {
+          "label": "金额（元）",
+          "name": "amount",
+          "type": "number"
+        },
+        {
+          "label": "交货日期",
+          "name": "deliveryDate",
+          "type": "date"
         }
-      ]
+      ],
+      "type": "array"
     },
     {
       "description": "分批交货计划：循环区块按批次生成卡片，超出页高自动分页",
@@ -557,7 +553,8 @@
           "name": "transport",
           "type": "string"
         }
-      ]
+      ],
+      "type": "array"
     }
   ],
   "name": "采购订单",

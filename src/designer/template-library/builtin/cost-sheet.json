@@ -13,7 +13,8 @@
           "name": "name",
           "type": "string"
         }
-      ]
+      ],
+      "type": "object"
     },
     {
       "description": "成本核算单的编制与审批信息",
@@ -64,7 +65,8 @@
           "name": "approver",
           "type": "string"
         }
-      ]
+      ],
+      "type": "object"
     },
     {
       "description": "成本核算单的分类汇总行",
@@ -117,7 +119,8 @@
           "name": "note",
           "type": "string"
         }
-      ]
+      ],
+      "type": "array"
     },
     {
       "description": "成本核算单的费用明细行",
@@ -487,48 +490,42 @@
       ],
       "schema": [
         {
-          "children": [
-            {
-              "label": "成本项目",
-              "name": "category",
-              "type": "string"
-            },
-            {
-              "label": "明细说明",
-              "name": "detail",
-              "type": "string"
-            },
-            {
-              "label": "计量单位",
-              "name": "unit",
-              "type": "string"
-            },
-            {
-              "label": "数量",
-              "name": "quantity",
-              "type": "number"
-            },
-            {
-              "label": "单价（元）",
-              "name": "price",
-              "type": "number"
-            },
-            {
-              "label": "金额（元）",
-              "name": "amount",
-              "type": "number"
-            },
-            {
-              "label": "占比",
-              "name": "ratio",
-              "type": "string"
-            }
-          ],
-          "label": "成本字段",
-          "name": "item",
-          "type": "array"
+          "label": "成本项目",
+          "name": "category",
+          "type": "string"
+        },
+        {
+          "label": "明细说明",
+          "name": "detail",
+          "type": "string"
+        },
+        {
+          "label": "计量单位",
+          "name": "unit",
+          "type": "string"
+        },
+        {
+          "label": "数量",
+          "name": "quantity",
+          "type": "number"
+        },
+        {
+          "label": "单价（元）",
+          "name": "price",
+          "type": "number"
+        },
+        {
+          "label": "金额（元）",
+          "name": "amount",
+          "type": "number"
+        },
+        {
+          "label": "占比",
+          "name": "ratio",
+          "type": "string"
         }
-      ]
+      ],
+      "type": "array"
     }
   ],
   "elementGroups": [],

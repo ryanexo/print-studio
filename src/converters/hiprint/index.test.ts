@@ -145,26 +145,19 @@ describe('convertHiprintTemplate', () => {
       {
         key: 'customer',
         label: 'customer',
-        rootValue: false,
         schema: [{ name: 'name', type: 'string' }],
+        type: 'object',
       },
       {
         key: 'items',
         label: 'items',
-        rootValue: true,
-        schema: [
-          {
-            children: [{ name: 'name', type: 'string' }],
-            name: 'items',
-            type: 'array',
-          },
-        ],
+        schema: [{ name: 'name', type: 'string' }],
+        type: 'array',
       },
       {
         key: 'code',
         label: 'code',
-        rootValue: true,
-        schema: [{ name: 'code', type: 'string' }],
+        type: 'string',
       },
     ])
     const output = await renderPrintTemplate(restored.document, {
@@ -470,7 +463,7 @@ describe('convertHiprintTemplate', () => {
       },
     ])
     expect(
-      sources[1].schema.filter((field) => field.name === 'customer'),
+      sources[1].schema?.filter((field) => field.name === 'customer'),
     ).toHaveLength(1)
     expect(buildSampleInput(document)).toMatchObject({
       logo: expect.any(String),

@@ -1,4 +1,3 @@
-import { trans } from '@/locales/runtime'
 /**
  * 数据源辅助：结构（Schema）推断、示例输入构建。
  * 纯函数，不依赖 Vue / DOM。
@@ -7,6 +6,8 @@ import { trans } from '@/locales/runtime'
  * 设计模板时没有真实订单数据，设计器依然知道有哪些字段可供绑定。
  */
 
+import { trans } from '@/locales/runtime'
+
 import type {
   DataSource,
   DataSourceField,
@@ -14,64 +15,40 @@ import type {
   SchemaFieldType,
 } from './types'
 
-import { transparentSourceRoot } from './data-source-path'
+import { SCHEMA_FIELD_TYPES } from './types'
 
-/** 从任意 JSON 值推断字段结构（递归，数组取首元素结构作为元素字段） */
-export function inferSchemaFromValue(value: unknown): DataSourceField[] {
-  if (Array.isArray(value)) {
-    return [
-      {
-        children: inferArrayItemFields(value),
-        label: trans('core.dataSource.arrayType'),
-        name: 'items',
-        type: 'array',
-      },
-    ]
-  }
-  if (value && typeof value === 'object') {
-    return Object.entries(value as Record<string, unknown>).map(
-      ([name, item]) => {
-        return {
-          children: inferFieldChildren(item),
-          name,
-          type: describeValueType(item),
-        }
-      },
-    )
-  }
-  return [
-    {
-      name: 'value',
-      type: describeValueType(value),
-    },
-  ]
+export function hasSchemaFields(type: SchemaFieldType): boolean {
+  return type === 'object' || type === 'array'
 }
 
-/** 从示例值推断数据源结构，明确区分根对象与直接绑定的根值。 */
+export function sourceAsField(source: DataSource): DataSourceField {
+  return {
+    children: hasSchemaFields(source.type) ? source.schema : undefined,
+    label: source.label,
+    name: source.key,
+    type: source.type,
+  }
+}
+
+/** 从示例值推断数据源类型及字段（数组根据首项推断）。 */
 export function inferSourceSchema(
   value: unknown,
-): Pick<DataSource, 'rootValue' | 'schema'> {
-  return {
-    rootValue: describeValueType(value) !== 'object',
-    schema: inferSchemaFromValue(value),
-  }
-}
-
-function inferArrayItemFields(value: unknown[]): DataSourceField[] {
-  if (value.length === 0) {
-    return []
-  }
-  return inferSchemaFromValue(value[0])
+): Pick<DataSource, 'schema' | 'type'> {
+  return { schema: inferFieldChildren(value), type: describeValueType(value) }
 }
 
 function inferFieldChildren(value: unknown): DataSourceField[] | undefined {
-  if (Array.isArray(value)) {
-    return inferArrayItemFields(value)
+  const item: unknown = Array.isArray(value) ? value[0] : value
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    return Array.isArray(value) ? [] : undefined
   }
-  if (value && typeof value === 'object') {
-    return inferSchemaFromValue(value)
-  }
-  return undefined
+  return Object.entries(item).map(([name, fieldValue]) => {
+    return {
+      children: inferFieldChildren(fieldValue),
+      name,
+      type: describeValueType(fieldValue),
+    }
+  })
 }
 
 function describeValueType(value: unknown): SchemaFieldType {
@@ -99,7 +76,7 @@ function isDateString(value: string): boolean {
 
 /**
  * 打印输入构建：合并全部数据源——有 sampleData 用之，
- * 否则按 schema 类型生成占位值，保证任何模板都能开箱预览。
+ * 否则按 type 和 schema 生成占位值，保证任何模板都能开箱预览。
  */
 export function buildSampleInput(
   document: PrintDocument,
@@ -115,11 +92,8 @@ export function buildSampleInput(
   )
 }
 
-export function sampleFromSource(
-  source: Pick<DataSource, 'rootValue' | 'schema'>,
-): unknown {
-  const root = transparentSourceRoot(source)
-  return root ? sampleFromField(root) : sampleFromFields(source.schema)
+export function sampleFromSource(source: DataSource): unknown {
+  return sampleFromField(sourceAsField(source))
 }
 
 /** 按 schema 字段树生成占位示例值 */
@@ -132,9 +106,7 @@ export function sampleFromFields(fields: DataSourceField[]): unknown {
 export function sampleFromField(field: DataSourceField): unknown {
   switch (field.type) {
     case 'array':
-      return [
-        sampleFromFields(field.children ?? [{ name: 'value', type: 'string' }]),
-      ]
+      return field.children?.length ? [sampleFromFields(field.children)] : []
     case 'boolean':
       return true
     case 'date':
@@ -192,16 +164,86 @@ export function isValidSourceKey(key: string): boolean {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(key)
 }
 
-/** 清理数据源数组：key 去重、剔除非法项 */
-export function normalizeDataSources(sources: DataSource[]): DataSource[] {
-  const seen = new Set<string>()
-  const result: DataSource[] = []
-  for (const source of sources) {
-    if (!source || !isValidSourceKey(source.key) || seen.has(source.key)) {
+function isSchemaFieldType(value: unknown): value is SchemaFieldType {
+  return SCHEMA_FIELD_TYPES.some((type) => type === value)
+}
+
+function normalizeSchema(raw: unknown): DataSourceField[] | undefined {
+  if (!Array.isArray(raw)) {
+    return undefined
+  }
+
+  const fields: DataSourceField[] = []
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') {
       continue
     }
-    seen.add(source.key)
-    result.push(source)
+    const { children, label, name, type } = entry as Partial<DataSourceField>
+    if (typeof name !== 'string' || !isSchemaFieldType(type)) {
+      continue
+    }
+
+    const field: DataSourceField = { name, type }
+    if (typeof label === 'string') {
+      field.label = label
+    }
+    const nestedFields = hasSchemaFields(type)
+      ? normalizeSchema(children)
+      : undefined
+    if (nestedFields) {
+      field.children = nestedFields
+    }
+    fields.push(field)
+  }
+  return fields
+}
+
+function normalizeDataSource(raw: unknown): DataSource | undefined {
+  if (!raw || typeof raw !== 'object') {
+    return undefined
+  }
+  const { description, key, label, sampleData, schema, type } =
+    raw as Partial<DataSource>
+  if (
+    typeof key !== 'string' ||
+    !isValidSourceKey(key) ||
+    !isSchemaFieldType(type)
+  ) {
+    return undefined
+  }
+
+  const normalized: DataSource = {
+    key,
+    label: typeof label === 'string' ? label : key,
+    type,
+  }
+  if (typeof description === 'string') {
+    normalized.description = description
+  }
+  if (sampleData !== undefined) {
+    normalized.sampleData = sampleData
+  }
+  const fields = hasSchemaFields(type) ? normalizeSchema(schema) : undefined
+  if (fields) {
+    normalized.schema = fields
+  }
+  return normalized
+}
+
+/** 清理导入的数据源：校验类型、规范化字段树并按 key 去重。 */
+export function normalizeDataSources(raw: unknown): DataSource[] {
+  if (!Array.isArray(raw)) {
+    return []
+  }
+
+  const seen = new Set<string>()
+  const result: DataSource[] = []
+  for (const entry of raw) {
+    const source = normalizeDataSource(entry)
+    if (source && !seen.has(source.key)) {
+      seen.add(source.key)
+      result.push(source)
+    }
   }
   return result
 }

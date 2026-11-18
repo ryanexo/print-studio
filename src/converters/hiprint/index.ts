@@ -708,11 +708,7 @@ function createFieldCollector(warn: ElementContext['warn']): {
 
   function toDataSources(): DataSource[] {
     return Array.from(roots, ([key, root]) => {
-      if (root.type !== 'object') {
-        return { key, label: key, rootValue: true, schema: [root] }
-      }
-      const schema = root.children ?? []
-      return { key, label: key, rootValue: false, schema }
+      return { key, label: key, schema: root.children, type: root.type }
     })
   }
 
