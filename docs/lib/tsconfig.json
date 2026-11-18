@@ -20,6 +20,9 @@
         "dist/lib/runtime/print-renderer.d.ts"
       ],
       "@printstack/print-studio/printer": ["dist/lib/printer.d.ts"],
+      "@printstack/print-studio/hiprint": [
+        "dist/lib/converters/hiprint/index.d.ts"
+      ],
       "@printstack/print-studio/vue": ["dist/lib/vue.d.ts"]
     }
   }

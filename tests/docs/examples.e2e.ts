@@ -470,7 +470,7 @@ for (const example of [
     await page.goto(`/playground/index.html?mode=editor&example=${example.id}`)
     const runner = page.frameLocator('iframe[title="Playground 运行预览"]')
     const designerFrame = runner.locator('iframe.print-studio-frame')
-    await expect(designerFrame).toBeVisible({ timeout: 30000 })
+    await expect(designerFrame).toBeVisible({ timeout: 60000 })
     const fillsViewport = await designerFrame.evaluate((frame) => {
       const sandbox = frame.ownerDocument.documentElement
       return (

@@ -17,6 +17,7 @@ export default mergeConfig(
         entry: {
           core: 'src/core/index.ts',
           designer: 'src/designer.ts',
+          hiprint: 'src/converters/hiprint/index.ts',
           index: 'src/index.ts',
           printer: 'src/printer.ts',
           runtime: 'src/runtime/print-renderer.ts',
@@ -41,7 +42,12 @@ export default mergeConfig(
             throw new Error('Library declaration generation failed')
           }
         },
-        exclude: ['src/**/__tests__/**', 'src/app/**', 'src/plugins/*/app/**'],
+        exclude: [
+          'src/**/__tests__/**',
+          'src/**/*.test.ts',
+          'src/app/**',
+          'src/plugins/*/app/**',
+        ],
         include: ['src'],
       }),
       scopedCssPlugin(),

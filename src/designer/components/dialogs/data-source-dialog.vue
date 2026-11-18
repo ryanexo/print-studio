@@ -11,7 +11,7 @@ import type { DataSource } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
-import { inferSchemaFromValue, isValidSourceKey } from '@/core/data-source'
+import { inferSourceSchema, isValidSourceKey } from '@/core/data-source'
 import {
   containsCollection,
   transparentSourceRoot,
@@ -54,8 +54,7 @@ const {
   sampleJson,
   validateSample,
 } = useDataSourceSample({
-  fields: () => draft.value?.schema ?? [],
-  sourceKey: () => draft.value?.key ?? '',
+  source: () => draft.value,
 })
 const keyTouched = ref(false)
 const savedDraft = ref('')
@@ -319,19 +318,21 @@ function inferFromSample(): void {
   if (!draft.value || !parsed) {
     return
   }
-  const schema = inferSchemaFromValue(parsed.value)
+  const schema = inferSourceSchema(parsed.value)
   requestReplacement(
     () => applyInferredSchema(schema),
     draft.value.schema.length > 0,
   )
 }
 
-function applyInferredSchema(schema: DataSource['schema']): void {
+function applyInferredSchema(
+  schema: Pick<DataSource, 'rootValue' | 'schema'>,
+): void {
   if (!draft.value) {
     return
   }
 
-  draft.value.schema = schema
+  Object.assign(draft.value, schema)
   activeTab.value = 'schema'
   store.ui.toast(
     trans('designer.dataSourceDialog.schemaGeneratedMessage'),
@@ -342,7 +343,7 @@ function applyInferredSchema(schema: DataSource['schema']): void {
 function applySchemaFromSample(): void {
   const parsed = parseSample()
   if (parsed) {
-    applyInferredSchema(inferSchemaFromValue(parsed.value))
+    applyInferredSchema(inferSourceSchema(parsed.value))
   }
 }
 
@@ -374,6 +375,7 @@ function save(): boolean {
     description: draft.value.description?.trim() || undefined,
     key: draft.value.key.trim(),
     label: draft.value.label.trim() || draft.value.key.trim(),
+    rootValue: draft.value.rootValue,
     sampleData,
     schema: JSON.parse(
       JSON.stringify(draft.value.schema),
@@ -780,7 +782,7 @@ watch(
                   :key="editingKey ?? 'new'"
                   :fields="draft.schema"
                   :path-prefix="draft.key.trim() || 'data'"
-                  :transparent-root-array="hasTransparentRoot"
+                  :transparent-root="hasTransparentRoot"
                   compact
                 />
                 <hint-text v-else>

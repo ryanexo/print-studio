@@ -37,6 +37,8 @@ studio.dataSource.upsert({
 
 字段类型：`string / number / boolean / date / object / array`；`children` 描述对象字段或数组项字段。未手写 schema 时，设计器的数据源对话框可从 `sampleData` 自动推断字段结构。
 
+顶层数据本身是字符串等单个值时，可设置 `rootValue: true`，并用 `schema` 的唯一字段描述该值；绑定路径直接使用数据源 `key`。顶层数组仍可使用唯一的数组字段声明；当根对象恰好只有一个数组字段时，设置 `rootValue: false` 以区分根数组。
+
 ## 两种绑定形态
 
 ::: v-pre
@@ -74,7 +76,7 @@ studio.dataSource.upsert({
 
 ## 示例数据与真实数据
 
-- 省略 `input` 时使用各数据源 `sampleData` 合成的示例输入（`buildSampleInput`）。
+- 省略 `input` 时，设计器使用各数据源的 `sampleData` 合成示例输入；未设置示例数据时按 `schema` 及 `rootValue` 生成。
 - 显式传入的对象是本次完整输入，**不与示例数据自动合并**；`{}` 表示空输入。
 
 ```ts
@@ -86,4 +88,4 @@ console.log(warnings) // 取值失败产生告警，不中断输出
 
 - 重命名数据源 key 或删除后，检查并更新引用它的表达式、表格绑定与循环 `collection`，否则输出按缺失字段告警。
 - 循环/表格内的整串单表达式保留原生类型（数字不求值为字符串），用于 `image.src`、`barcode.value` 等场景。
-- 设计器画布把绑定变量渲染为标签（不含花括号）；按示例数据预览需配置 `sampleData` 并开启 `settings.previewWithData`。
+- 设计器画布把绑定变量渲染为标签（不含花括号）；按示例数据预览需开启 `settings.previewWithData`。

@@ -58,6 +58,7 @@ Print Studio 不负责模板与业务数据的持久化：模板 JSON 存储由 
 | 接入业务系统的全套流程 | [快速上手](./getting-started) |
 | 从零系统学习库集成 | [循序渐进教程](../tutorial/) |
 | 只用代码完成「建模板 → 打印 → 导出」全流程 | [完整接入流程](./workflow) |
+| 将其他设计器的模板转换为本系统格式 | [模板格式与迁移](./template-format) |
 | 查询实例的方法、参数和返回值 | [createDesigner() 参考](../reference/studio) |
 | 查询元素的属性（文本 / 表格 / 条形码等） | [内置元素](../reference/element-text) |
 | 注入业务数据、格式化、循环明细 | [数据绑定](../reference/data-binding) |

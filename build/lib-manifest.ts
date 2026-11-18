@@ -34,6 +34,10 @@ export function createLibManifest(version: string) {
       '.': createLibExport('./index.js', './index.d.ts'),
       './core': createLibExport('./core.js', './core/index.d.ts'),
       './designer': createLibExport('./designer.js', './designer.d.ts'),
+      './hiprint': createLibExport(
+        './hiprint.js',
+        './converters/hiprint/index.d.ts',
+      ),
       './printer': createLibExport('./printer.js', './printer.d.ts'),
       './runtime': createLibExport(
         './runtime.js',

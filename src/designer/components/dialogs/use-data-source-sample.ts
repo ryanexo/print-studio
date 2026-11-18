@@ -1,33 +1,34 @@
 import { computed, ref } from 'vue'
 
-import type { DataSourceField } from '@/core/types'
+import type { DataSource } from '@/core/types'
 
-import { sampleFromFields } from '@/core/data-source'
+import { sampleFromSource } from '@/core/data-source'
 import { trans } from '@/locales/runtime'
 
 export function useDataSourceSample(options: {
-  fields: () => DataSourceField[]
-  sourceKey: () => string
+  source: () => DataSource | null
 }) {
   const sampleJson = ref('')
   const sampleErrorKey = ref('')
   const sampleErrorDetail = ref('')
   const sampleFeedback = ref('')
   const previewJson = computed(() => {
-    let value: unknown = sampleFromFields(options.fields())
+    const source = options.source()
+    let value: unknown
+
     if (sampleJson.value.trim()) {
       try {
         value = JSON.parse(sampleJson.value) as unknown
       } catch {
         return trans('designer.dataSourceDialog.previewInvalidHint')
       }
+    } else if (source) {
+      value = sampleFromSource(source)
+    } else {
+      value = {}
     }
 
-    return JSON.stringify(
-      { [options.sourceKey().trim() || 'data']: value },
-      null,
-      2,
-    )
+    return JSON.stringify({ [source?.key.trim() || 'data']: value }, null, 2)
   })
 
   function clearSampleFeedback(): void {
@@ -74,7 +75,12 @@ export function useDataSourceSample(options: {
   }
 
   function generateSample(): void {
-    resetSample(sampleFromFields(options.fields()))
+    const source = options.source()
+    if (!source) {
+      return
+    }
+
+    resetSample(sampleFromSource(source))
     sampleFeedback.value = 'designer.dataSourceDialog.sampleGeneratedHint'
   }
 

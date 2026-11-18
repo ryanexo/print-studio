@@ -325,7 +325,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
             :fields="treeFields"
             :path-prefix="treePrefix"
             :array-indexing="!relativeTo"
-            :transparent-root-array="isTransparentRoot"
+            :transparent-root="isTransparentRoot"
             :selected="selectedPath"
             :search="search"
             @select="onSelect"

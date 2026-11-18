@@ -22,8 +22,8 @@ const props = defineProps<{
   search?: string
   /** 当前选中的路径（高亮） */
   selected?: string
-  /** 透明根数组：schema 根部仅有一个数组字段时，其绑定路径 = 数据源键本身 */
-  transparentRootArray?: boolean
+  /** 透明根字段的绑定路径即数据源键本身。 */
+  transparentRoot?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -45,7 +45,7 @@ const nodes = computed<TreeNode[]>(() => {
   const prefix = props.pathPrefix ?? ''
   return props.fields.filter(matchesSearch).map((field) => {
     let path = prefix
-    if (!isTransparentRoot(field)) {
+    if (!props.transparentRoot) {
       path = prefix ? `${prefix}.${field.name}` : field.name
     }
     return { field, path }
@@ -61,11 +61,6 @@ function matchesSearch(field: DataSourceField): boolean {
     `${field.name} ${field.label ?? ''}`.toLowerCase().includes(query) ||
     Boolean(field.children?.some(matchesSearch))
   )
-}
-
-/** 根部透明数组：路径即数据源键（input.items 直接就是数组） */
-function isTransparentRoot(field: DataSourceField): boolean {
-  return props.transparentRootArray === true && field.type === 'array'
 }
 
 function toggle(path: string): void {
@@ -171,7 +166,7 @@ watch(
         :path-prefix="childPrefix(node)"
         :array-indexing="arrayIndexing"
         :compact="compact"
-        :transparent-root-array="false"
+        :transparent-root="false"
         :selected="selected"
         :search="matchesSearch({ ...node.field, children: [] }) ? '' : search"
         class="pl-4"
