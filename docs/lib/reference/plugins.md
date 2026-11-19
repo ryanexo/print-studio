@@ -171,7 +171,7 @@ await studio.use(myPlugin) // 安装并启用；已安装时重新启用
 
 ### PluginContext 能力
 
-命令可声明 `segment: { id, label, icon? }`：同一菜单分组内相同 `id` 的命令合并为一行分段选择器，通过 `checked` 返回选中态，点击后菜单保持展开。主题内置命令为 `view.theme.light`、`view.theme.dark`、`view.theme.system`，可按相同 ID 覆盖。
+命令可声明 `segment: { id, label, icon? }`：同一菜单分组内相同 `id` 的命令合并为一行分段选择器，通过 `checked` 返回选中态，点击后菜单保持展开。右上角主题选择使用内置命令 `view.theme.light`、`view.theme.dark`、`view.theme.system`，可按相同 ID 覆盖。
 
 <ApiParams
   label="成员"

@@ -35,7 +35,43 @@ pnpm dev
 pnpm add @printstack/print-studio
 ```
 
-在 Vue 应用中嵌入设计器：
+### 在应用中嵌入设计器
+
+#### DOM 挂载（以 React 为例）
+
+```jsx
+import { useEffect, useRef } from 'react'
+import { createDesigner } from '@printstack/print-studio'
+
+export function PrintDesigner() {
+  const container = useRef(null)
+
+  useEffect(() => {
+    const el = container.current
+    if (!el) {
+      return
+    }
+
+    const studio = createDesigner()
+    let disposed = false
+
+    studio.mount({ el }).catch((error) => {
+      if (!disposed) {
+        console.error('设计器挂载失败', error)
+      }
+    })
+
+    return () => {
+      disposed = true
+      studio.dispose()
+    }
+  }, [])
+
+  return <div ref={container} style={{ height: '80vh' }} />
+}
+```
+
+#### Vue
 
 ```vue
 <script setup lang="ts">
@@ -51,7 +87,29 @@ const studio = useDesigner()
 </template>
 ```
 
-非 Vue 应用可通过 `studio.mount()` 挂载设计器；已有模板时，也可不挂载界面，直接使用 `createDesigner()` 或 `createPrinter()` 输出。保存、加载模板及打印数据的完整接入方式见[快速开始](https://print-studio-docs.github.io/guide/getting-started)和[纯输出运行时](https://print-studio-docs.github.io/reference/renderer)。
+---
+
+### 不挂载设计器：打印与导出 PDF
+
+有现成模板时，任何前端项目都可以直接使用 `/printer` 入口。以下两个函数接收 `PrintDocument` 模板对象；`orderNo` 是示例数据键，应按模板中的数据绑定替换。
+
+```js
+import { createPrinter } from '@printstack/print-studio/printer'
+
+const printer = createPrinter()
+
+// 在「打印」按钮的点击回调中调用。
+export async function printOrder(template, orderNo) {
+  await printer.print(template, { orderNo })
+}
+
+export async function exportOrderPdf(template, orderNo) {
+  const { blob } = await printer.toPDF(template, { orderNo })
+  return blob
+}
+```
+
+页面或组件卸载时调用 `printer.dispose()`，不要在提交打印任务后立即销毁实例。保存、加载模板及打印数据的完整接入方式见[快速开始](https://print-studio-docs.github.io/guide/getting-started)和[纯输出运行时](https://print-studio-docs.github.io/reference/renderer)。
 
 发布包采用 ESM，模板渲染依赖浏览器环境；服务端输出需要无头浏览器等宿主。更多安装与兼容性说明见 [lib/README.md](lib/README.md)。
 

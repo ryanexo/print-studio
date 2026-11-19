@@ -5,8 +5,8 @@ import type { Point } from '@/core/geometry'
 import type { ElementNode, PageNode } from '@/core/types'
 
 import {
+  resolveTemplateBackground,
   resolveTemplateBase,
-  resolveTemplateInheritance,
 } from '@/core/document-model'
 import { hitTestNode } from '@/core/element-registry'
 import { getPageContentRect } from '@/core/page-layout'
@@ -111,19 +111,11 @@ const templateUnderlay = computed<ElementNode[]>(() => {
 
 /** 页面有效背景：模板指定背景实时生效；模板编辑画布显示自身（模板）背景 */
 const surfaceBackground = computed(() => {
-  if (isTemplateEditing.value) {
-    return (
-      (store.template.editingTemplate
-        ? resolveTemplateInheritance(
-            store.document.data,
-            store.template.editingTemplate,
-            templatePageNumber.value,
-          ).background
-        : undefined) ??
-      props.page.background ??
-      '#ffffff'
-    )
+  const template = store.template.resolveEditingPage(props.page.id)
+  if (template) {
+    return resolveTemplateBackground(template)
   }
+
   return store.template.effectiveBackground(props.page) || '#ffffff'
 })
 

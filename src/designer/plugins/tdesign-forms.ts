@@ -48,6 +48,7 @@ declare module '@/components/s-form/types' {
     'colorField',
     {
       allowNone?: boolean
+      disabled?: boolean
       modelValue?: string
       onCommit?: () => void
       resetValue?: string

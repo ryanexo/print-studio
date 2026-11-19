@@ -16,6 +16,7 @@ import {
   getTemplatePages,
   NO_TEMPLATE_ID,
   resolveDocumentTemplate,
+  resolveTemplateBackground,
   resolveTemplateInheritance,
 } from '@/core/document-model'
 import { pruneElementGroups } from '@/core/element-group'
@@ -79,6 +80,16 @@ export function createTemplateStore(deps: {
       )
     })
 
+    function resolveEditingPage(pageId: string): PageTemplate | undefined {
+      const template = editingTemplate.value
+      if (!template) {
+        return undefined
+      }
+
+      const pageNumber = pageId === template.evenPage?.id ? 2 : 1
+      return resolveTemplateInheritance(document.value, template, pageNumber)
+    }
+
     function getTemplate(id: string): PageTemplate | undefined {
       return all.value.find((template) => template.id === id)
     }
@@ -99,9 +110,10 @@ export function createTemplateStore(deps: {
       return template?.builtin ? undefined : template
     }
 
-    /** 页面有效背景：模板指定背景时实时生效，否则沿用页面自身背景 */
+    /** 页面有效背景：优先使用模板背景，否则使用模板页面背景 */
     function effectiveBackground(page: PageNode): string {
-      return resolveFor(page)?.background ?? page.background
+      const template = resolveFor(page)
+      return template ? resolveTemplateBackground(template) : page.background
     }
 
     function usageCount(id: string): number {
@@ -183,7 +195,7 @@ export function createTemplateStore(deps: {
         }),
         source,
       )
-      template.background = source.background
+      template.background = effectiveBackground(source)
       template.page.elements = source.elements.map((node) => {
         const clone = cloneElement(node)
         clone.id = createId('el')
@@ -511,7 +523,7 @@ export function createTemplateStore(deps: {
         return copy
       })
       page.elements.unshift(...inherited)
-      page.background = template.background ?? page.background
+      page.background = resolveTemplateBackground(template)
       page.templateId = NO_TEMPLATE_ID
       pushHistory()
     }
@@ -537,6 +549,7 @@ export function createTemplateStore(deps: {
       list,
       remove: removeTemplate,
       rename: renameTemplate,
+      resolveEditingPage: computed(() => resolveEditingPage),
       resolveFor: computed(() => resolveFor),
       syncPageDimensions,
       update: updateTemplate,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-/** 统一提示容器与文字样式，通过 variant 区分提示语义。 */
+/** 统一提示样式，通过 variant 区分提示语义。 */
 const props = withDefaults(
   defineProps<{
     text?: string
@@ -10,22 +10,23 @@ const props = withDefaults(
   { text: '', variant: 'dim' },
 )
 
-const VARIANT_CLASSES = {
-  accent: 'border-accent/20 bg-accent/5 text-accent',
-  danger: 'border-danger/20 bg-danger/5 text-danger',
-  dim: 'border-accent/20 bg-accent/5 text-ink-dim',
+const VARIANT_THEMES = {
+  accent: 'info',
+  danger: 'error',
+  dim: 'info',
 } as const
 
-const classes = computed(() => {
-  return VARIANT_CLASSES[props.variant]
+const theme = computed(() => {
+  return VARIANT_THEMES[props.variant]
 })
 </script>
 
 <template>
-  <p
-    class="hint-text m-0 min-w-0 max-w-full rounded-sm border px-2 py-1.5 text-start text-compact leading-normal [overflow-wrap:anywhere]"
-    :class="classes"
+  <t-alert
+    class="hint-text min-w-0 max-w-full text-start"
+    :close-btn="false"
+    :theme="theme"
   >
     <slot>{{ text }}</slot>
-  </p>
+  </t-alert>
 </template>

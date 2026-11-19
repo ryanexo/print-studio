@@ -578,7 +578,7 @@
     "leftEdge": "左"
   },
   "pageDialog": {
-    "inheritedLayoutMessage": "页面尺寸和页边距继承自模板「{templateName}」，请在模板中修改。",
+    "inheritedLayoutMessage": "页面尺寸、背景色和页边距由模板「{templateName}」控制，请在模板中修改。",
     "editTemplateButton": "修改模板设置",
     "marginTopLabel": "上页边距",
     "marginRightLabel": "右页边距",
@@ -1492,7 +1492,7 @@
     "editingLabel": "正在编辑模板",
     "nameLabel": "模板名称",
     "backgroundLabel": "背景",
-    "backgroundHint": "背景修改实时应用于使用此模板的页面；未设置时沿用页面背景。",
+    "backgroundHint": "背景修改实时应用于使用此模板的页面；未设置时沿用模板页面背景。",
     "doneButton": "完成"
   },
   "panelDock": {

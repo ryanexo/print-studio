@@ -17,6 +17,7 @@ import { trans } from '@/locales/runtime'
 
 import Icon from '../ui/icon.vue'
 import MenuItems from '../ui/menu-items.vue'
+import ThemeSelector from './theme-selector.vue'
 
 /** 内置品牌名，brandName 翻译与之不同即视为被改写 */
 const BUILT_IN_BRAND_NAME = 'Print Studio'
@@ -167,8 +168,12 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
       </div>
     </div>
 
-    <span class="shrink-0 select-none text-compact text-ink-dim/60">
+    <span
+      class="max-w-48 shrink truncate select-none text-compact text-ink-dim/60"
+      :title="store.document.data.name"
+    >
       {{ store.document.data.name }}
     </span>
+    <theme-selector class="ml-2" />
   </div>
 </template>

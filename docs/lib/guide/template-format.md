@@ -208,7 +208,7 @@ const template = convertTemplate(source)
 const json = JSON.stringify(template) // 保存或传输给业务系统
 ```
 
-`createPage` 和 `createElement` 生成 ID 并补充默认字段；`createElement` 还会归一化属性和尺寸，因此结果可能与输入尺寸不同。页面设置 `templateId: 'template-none'` 保留自身尺寸；缺省时会应用内置空白页面模板，其布局会用于页面。这里复用同一个内置元素注册表创建和反序列化。实际从 JSON 读取源模板时，先 `JSON.parse` 并验证未知输入的结构、数值、单位和类型；TypeScript 类型本身不会校验运行时数据。
+`createPage` 和 `createElement` 生成 ID 并补充默认字段；`createElement` 还会归一化属性和尺寸，因此结果可能与输入尺寸不同。页面设置 `templateId: 'template-none'` 可保留自身尺寸和背景；缺省时应用内置空白页面模板的布局和背景。这里复用同一个内置元素注册表创建和反序列化。实际从 JSON 读取源模板时，先 `JSON.parse` 并验证未知输入的结构、数值、单位和类型；TypeScript 类型本身不会校验运行时数据。
 
 ## 加载、输出和验收
 

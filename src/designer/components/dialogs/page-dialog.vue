@@ -9,6 +9,7 @@ import type { SFormSchema, SFormValues } from '@/components/s-form'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
+import { resolveTemplateBackground } from '@/core/document-model'
 import { DesignerException } from '@/core/errors'
 import { getPageContentRect, resolvePageMargins } from '@/core/page-layout'
 import { PAGE_PRESETS } from '@/core/types'
@@ -101,7 +102,10 @@ const schema = computed<SFormSchema>(() => {
     {
       field: 'background',
       label: trans('designer.pageDialog.backgroundLabel'),
-      props: { resetValue: '#ffffff' },
+      props: {
+        disabled: inheritedTemplate.value !== undefined,
+        resetValue: '#ffffff',
+      },
       type: 'colorField',
     },
     ...(['top', 'right', 'bottom', 'left'] as const).map(
@@ -141,6 +145,18 @@ const inheritedTemplate = computed(() => {
     editingPage.value ?? { templateId: undefined },
     editingPage.value ? undefined : store.document.data.pages.length + 1,
   )
+})
+
+const formValues = computed<SFormValues>({
+  get() {
+    const template = inheritedTemplate.value
+    return template
+      ? { ...values.value, background: resolveTemplateBackground(template) }
+      : values.value
+  },
+  set(value) {
+    values.value = value
+  },
 })
 
 const pageLayout = computed(() => {
@@ -258,8 +274,10 @@ function apply(): void {
   const name =
     String(values.value.name ?? '').trim() ||
     trans('designer.pageDialog.defaultPageName')
-  const background = String(values.value.background || '#ffffff')
-  const patch = { background, height, margins, name, width }
+  const backgroundPatch = inheritedTemplate.value
+    ? {}
+    : { background: String(values.value.background || '#ffffff') }
+  const patch = { ...backgroundPatch, height, margins, name, width }
   if (editingPage.value) {
     if (store.scope.get(editingPage.value.id)) {
       ctx.commands.invoke('scope.updatePage', editingPage.value.id, patch)
@@ -268,7 +286,7 @@ function apply(): void {
     }
   } else {
     ctx.commands.invoke('page.create', width, height, name, {
-      background,
+      ...backgroundPatch,
       margins,
     })
   }
@@ -297,7 +315,7 @@ watch(
     const height = layout ? layout.height : 297
     const margins = resolvePageMargins(layout?.margins)
     values.value = {
-      background: page ? page.background : '#ffffff',
+      background: page?.background ?? '#ffffff',
       height,
       marginBottom: margins.bottom,
       marginLeft: margins.left,
@@ -350,7 +368,7 @@ watch(
         {{ trans('designer.pageDialog.editTemplateButton') }}
       </t-button>
     </designer-field>
-    <designer-form v-model="values" :schema="schema" />
+    <designer-form v-model="formValues" :schema="schema" />
     <hint-text
       v-if="validationRequested && layoutError"
       class="page-dialog__validation mt-2"

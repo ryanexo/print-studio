@@ -373,6 +373,7 @@
   .t-alert--success,
   .t-alert--error
 ) {
+  align-items: center;
   gap: 8px;
   padding-block: 4px;
   padding-inline: 8px 6px;
@@ -397,7 +398,7 @@
 }
 
 .t-alert .t-alert__icon {
-  margin-block-start: 3px;
+  margin-block-start: 0;
   font-size: 14px;
 }
 

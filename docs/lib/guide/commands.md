@@ -19,7 +19,7 @@ interface CommandDefinition {
   danger?: boolean        // 危险操作（红色强调）
   dividerBefore?: boolean // 菜单条目前插入分隔线
   submenu?: …             // 归入二级子菜单（如「对齐」）
-  segment?: …             // 相关命令合并为一行分段选择器（如主题切换）
+  segment?: …             // 相关命令合并为一行分段选择器
   preventDefault?: boolean // 快捷键是否阻止浏览器默认行为（缺省 true）
 }
 ```
@@ -168,7 +168,7 @@ studio.use(myCommands)
 | `view.toggleGuidesLock` | 锁定全部参考线（禁止拖动 / 拖出新建） |
 | `view.newGuide` | 新建参考线 |
 | `view.clearGuides` | 清空参考线 |
-| `view.theme` | 主题切换分段控件（浅色 / 深色 / 跟随系统） |
+| `view.theme.light` / `view.theme.dark` / `view.theme.system` | 右上角主题选择（浅色 / 深色 / 跟随系统） |
 | `canvas.background.custom` | 自定义画布背景色 |
 
 ### 输出（export）

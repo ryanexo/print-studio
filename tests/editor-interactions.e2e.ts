@@ -39,7 +39,9 @@ for (const mode of ['light', 'dark'] as const) {
     await expect(page.locator('html')).toHaveAttribute('theme-mode', mode)
 
     await page.getByRole('button', { exact: true, name: '新建' }).click()
-    const alert = page.locator('.t-alert')
+    const alert = page
+      .locator('.t-alert')
+      .filter({ has: page.getByRole('status') })
     const status = alert.getByRole('status')
     async function expectTone(
       tone: 'info' | 'success' | 'warning',
@@ -59,6 +61,23 @@ for (const mode of ['light', 'dark'] as const) {
       expect(colors.width).toBe('2px')
       expect(colors.background).not.toBe('rgba(0, 0, 0, 0)')
       await expect(icon).toHaveCSS('color', colors.accent)
+      const alertBox = await alert.boundingBox()
+      const iconBox = await icon.boundingBox()
+      const statusBox = await status.boundingBox()
+      if (!alertBox || !iconBox || !statusBox) {
+        throw new Error(
+          'Expected the alert, icon and status to have visible bounds',
+        )
+      }
+      function center(box: { height: number; y: number }): number {
+        return box.y + box.height / 2
+      }
+      expect(Math.abs(center(iconBox) - center(alertBox))).toBeLessThanOrEqual(
+        1,
+      )
+      expect(
+        Math.abs(center(statusBox) - center(alertBox)),
+      ).toBeLessThanOrEqual(1)
       return colors
     }
 
@@ -79,6 +98,42 @@ for (const mode of ['light', 'dark'] as const) {
     await expect(alert).toBeHidden()
   })
 }
+
+test('switches themes by keyboard through the command registry', async ({
+  page,
+}) => {
+  const events: string[] = []
+  page.on('console', (message) => {
+    if (message.text().startsWith('command:')) {
+      events.push(message.text())
+    }
+  })
+  const trigger = page.getByRole('button', { name: /^主题/ })
+  const dark = page.locator('[data-command="view.theme.dark"]')
+  await trigger.press('ArrowDown')
+  await expect(page.locator('[data-command="view.theme.light"]')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(dark).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(page.locator('html')).toHaveAttribute('theme-mode', 'dark')
+  await expect(trigger).toBeFocused()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+
+  await trigger.press('ArrowUp')
+  await expect(page.locator('[data-command="view.theme.system"]')).toBeFocused()
+  await expect(dark).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  await expect
+    .poll(() => events)
+    .toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^command:before .*view\.theme\.dark/),
+        expect.stringMatching(/^command:after .*view\.theme\.dark/),
+      ]),
+    )
+})
 
 test('opens submenus for hover and keyboard focus without retaining mouse focus', async ({
   page,

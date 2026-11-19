@@ -317,8 +317,20 @@ describe('resolvePageTemplates', () => {
     })
     const resolved = resolvePageTemplates(document)
     expect(resolved.pages[0].elements[0].props.text).toBe('默认页脚')
-    // 空白模板未指定背景：页面沿用自身背景
-    expect(resolved.pages[0].background).toBe(document.pages[0].background)
+    expect(resolved.pages[0].background).toBe(blank.page.background)
+  })
+
+  it('uses the template page background when the template has no explicit background', () => {
+    const blank = createBlankTemplate()
+    blank.page.background = '#abcdef'
+    const { document } = deserializeDocument({
+      pages: [{ background: '#123456', elements: [], id: 'p1' }],
+      templates: [blank],
+    })
+    const resolved = resolvePageTemplates(document)
+    expect(resolved.pages[0].background).toBe('#abcdef')
+    expect(document.pages[0].background).toBe('#123456')
+    expect(resolvePageTemplates(resolved).pages[0].background).toBe('#abcdef')
   })
 
   it('is idempotent across repeated resolution', () => {

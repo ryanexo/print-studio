@@ -2,7 +2,7 @@ import type { VueWrapper } from '@vue/test-utils'
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
-import { ColorPicker, Select, Switch } from 'tdesign-vue-next'
+import { Alert, ColorPicker, Select, Switch } from 'tdesign-vue-next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h, nextTick } from 'vue'
 
@@ -54,6 +54,30 @@ afterEach(() => {
 })
 
 describe('designer form controls', () => {
+  it('renders hint text as a non-closable alert with the matching theme', async () => {
+    const wrapper = mount(HintText, { props: { text: 'Hint' } })
+    wrappers.push(wrapper)
+
+    const alert = wrapper.getComponent(Alert)
+    expect(alert.props('theme')).toBe('info')
+    expect(alert.props('closeBtn')).toBe(false)
+    expect(alert.find('.t-alert__close').exists()).toBe(false)
+    expect(alert.text()).toBe('Hint')
+
+    await wrapper.setProps({ text: 'Error', variant: 'danger' })
+    expect(alert.props('theme')).toBe('error')
+    expect(alert.text()).toBe('Error')
+
+    await wrapper.setProps({ variant: 'accent' })
+    expect(alert.props('theme')).toBe('info')
+
+    const slotted = mount(HintText, {
+      slots: { default: '<span>Slotted hint</span>' },
+    })
+    wrappers.push(slotted)
+    expect(slotted.getComponent(Alert).get('span').text()).toBe('Slotted hint')
+  })
+
   it('previews the current color without an icon covering the swatch', async () => {
     const wrapper = mount(FieldColor, {
       props: { allowNone: true, modelValue: '#ff0000' },

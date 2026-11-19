@@ -32,6 +32,8 @@ interface PageOptions {
 // PagePatch：name / width / height / background / margins / templateId 的部分字段（不含 id）
 ```
 
+页面（含默认应用内置空白模板的页面）的尺寸、背景色和页边距由实际生效的页面模板决定，写入 `page.update()` 的布局和背景设置不会覆盖模板。需要使用独立的页面背景色时，先调用 `studio.template.detach(page)` 解除模板关联，再更新页面背景。
+
 方向没有独立字段：`width > height` 即横版（PDF 与打印输出按宽高关系自动处理）。预设尺寸常量 `PAGE_PRESETS` 从 `@printstack/print-studio/core` 导入，含 A4 纵横、A5、Letter 与 80mm / 58mm 小票；条目为 `{ height, label, width }`（`label` 随语言变化的 getter），按尺寸匹配取用，不能按字符串索引：
 
 ```ts

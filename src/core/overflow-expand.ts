@@ -10,6 +10,7 @@ import {
   createId,
   NO_TEMPLATE_ID,
   resolveDocumentPageLayout,
+  resolveTemplateBackground,
   resolveTemplateInheritance,
 } from './document-model'
 import {
@@ -102,7 +103,8 @@ function expandContinuation(
     })
   }
   validateTemplateDependencies(template)
-  const layout = resolveTemplateInheritance(document, template).page
+  const resolvedTemplate = resolveTemplateInheritance(document, template)
+  const layout = resolvedTemplate.page
   const target = layout.elements.find((node) => node.id === request.elementId)
   if (!target || !target.visible) {
     throw new DesignerException(trans('core.overflow.invalidTarget'), {
@@ -142,7 +144,7 @@ function expandContinuation(
   ).map((chunk, index) => {
     return {
       ...layout,
-      background: template.background ?? layout.background,
+      background: resolveTemplateBackground(resolvedTemplate),
       elements: [
         ...content.map((item) => {
           const copy = resolveElementNode(cloneElement(item), context, warnings)

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
+import { resolveTemplateBackground } from '@/core/document-model'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -12,11 +13,11 @@ const store = ctx.store()
 const name = ref('')
 const background = computed<string>({
   get() {
-    return (
-      store.template.editingTemplate?.background ??
-      store.template.editingPage?.background ??
-      '#ffffff'
-    )
+    const pageId = store.template.editingPage?.id
+    const template = pageId
+      ? store.template.resolveEditingPage(pageId)
+      : undefined
+    return template ? resolveTemplateBackground(template) : '#ffffff'
   },
   set(value) {
     const id = store.template.editingId

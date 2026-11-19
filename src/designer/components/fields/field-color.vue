@@ -12,6 +12,7 @@ import { trans } from '@/locales/runtime'
 const props = withDefaults(
   defineProps<{
     allowNone?: boolean
+    disabled?: boolean
     mixed?: boolean
     resetValue?: string
   }>(),
@@ -75,6 +76,7 @@ function setNone(): void {
   <div class="flex min-w-0 items-center gap-1">
     <t-color-picker
       class="shrink-0"
+      :disabled="disabled"
       :model-value="swatchValue"
       :show-primary-color-preview="false"
       format="CSS"
@@ -86,6 +88,7 @@ function setNone(): void {
       <t-button
         shape="square"
         variant="outline"
+        :disabled="disabled"
         :aria-label="trans('designer.canvasColorDialog.colorLabel')"
       >
         <span
@@ -105,7 +108,7 @@ function setNone(): void {
       shape="square"
       :title="trans('designer.fieldColor.copyTitle')"
       :aria-label="trans('designer.fieldColor.copyTitle')"
-      :disabled="!model"
+      :disabled="disabled || !model"
       @click="copyColor"
     >
       <icon name="copy" class="h-3.5 w-3.5" />
@@ -114,6 +117,7 @@ function setNone(): void {
       class="shrink-0"
       variant="outline"
       shape="square"
+      :disabled="disabled"
       :title="trans('designer.fieldColor.resetTitle')"
       :aria-label="trans('designer.fieldColor.resetTitle')"
       @click="resetColor"
@@ -125,6 +129,7 @@ function setNone(): void {
       class="shrink-0"
       variant="outline"
       shape="square"
+      :disabled="disabled"
       :title="trans('designer.fieldColor.transparentTitle')"
       :aria-label="trans('designer.fieldColor.transparentTitle')"
       @click="setNone"

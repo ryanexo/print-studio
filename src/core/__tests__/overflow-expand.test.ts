@@ -105,6 +105,21 @@ function rows(document: PrintDocument, index: number): string[][] {
 }
 
 describe('overflow detail layouts', () => {
+  it('resolves inherited backgrounds when materializing detail pages', () => {
+    const { document, layout } = fixture()
+    const base = createTemplate('Base layout')
+    base.background = '#123456'
+    layout.baseTemplateId = base.id
+    layout.page.background = '#abcdef'
+    document.templates = [layout, base]
+
+    const expanded = expandDocument(document, input(20)).document
+    expect(expanded.pages.length).toBeGreaterThan(1)
+    for (const page of expanded.pages.slice(1)) {
+      expect(page.background).toBe('#123456')
+    }
+  })
+
   it.each([
     ['fixed', true],
     ['fixed', false],
