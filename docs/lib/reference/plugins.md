@@ -85,7 +85,11 @@ const plugin = definePlugin({
 
 `worker.html` 为布尔值，声明该元素能否在 Worker 中生成 HTML。
 
-::: warning `toHtml` 返回值必须是合法 XHTML 片段（标签闭合、属性引号齐全）：PDF 解析器把该片段经 SVG foreignObject 光栅化以支持旋转元素。`toPdf` 仅在元素无旋转时调用，旋转由解析器统一处理。:::
+::: warning
+
+`toHtml` 返回值必须是合法 XHTML 片段（标签闭合、属性引号齐全）：PDF 解析器把该片段经 SVG foreignObject 光栅化以支持旋转元素。`toPdf` 仅在元素无旋转时调用，旋转由解析器统一处理。
+
+:::
 
 ## 自定义元素的字体资源
 

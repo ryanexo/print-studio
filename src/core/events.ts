@@ -55,6 +55,7 @@ export type DesignerDialogName =
   | 'follow-join'
   | 'follow-manager'
   | 'guide'
+  | 'new-document'
   | 'page'
   | 'preview'
   | 'repeat'

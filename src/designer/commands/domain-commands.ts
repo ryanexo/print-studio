@@ -53,10 +53,18 @@ export function installDomainCommands(
       },
     ),
     createDomainCommand(
-      'file.new',
-      editTitle,
+      'document.create',
+      () => trans('designer.builtins.newDocumentTitle'),
       (store) => store.document.create,
     ),
+    {
+      id: 'file.new',
+      run: (context: EditorContext) =>
+        context.commands.invoke('document.create'),
+      get title() {
+        return trans('designer.builtins.newDocumentTitle')
+      },
+    },
     createDomainCommand(
       'document.load',
       editTitle,

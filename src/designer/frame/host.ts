@@ -1,5 +1,7 @@
 import frameSource from 'virtual:print-studio-frame'
 
+import { guardDocumentUnload } from '@/designer/services/document-unload-guard'
+
 import type { DesignerFrameProps, mountDesignerView } from './view'
 
 import { frameShared } from './shared'
@@ -20,6 +22,9 @@ export function createDesignerFrame(
   let disposeView: (() => void) | undefined
   let disposed = false
   let view: null | Window = null
+  const hostWindow = container.ownerDocument.defaultView
+  const { context } = props
+  let stopUnloadGuard: (() => void) | undefined
 
   function dispose(): void {
     if (disposed) {
@@ -27,6 +32,7 @@ export function createDesignerFrame(
     }
 
     disposed = true
+    stopUnloadGuard?.()
     view?.removeEventListener('error', captureError)
     view?.removeEventListener('unhandledrejection', captureRejection)
 
@@ -45,8 +51,8 @@ export function createDesignerFrame(
     props.onError(event.reason)
   }
 
-  container.append(frame)
   try {
+    container.append(frame)
     const owner = frame.contentDocument
     view = frame.contentWindow
     if (!owner || !view) {
@@ -73,6 +79,13 @@ export function createDesignerFrame(
     owner.close()
     if (!disposeView) {
       throw new Error('The designer iframe runtime failed to start')
+    }
+
+    if (hostWindow && context && !props.preview && !disposed) {
+      stopUnloadGuard = guardDocumentUnload(
+        hostWindow,
+        () => context.store().document.dirty,
+      )
     }
 
     return dispose

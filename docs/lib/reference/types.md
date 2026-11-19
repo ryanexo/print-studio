@@ -1,6 +1,6 @@
 # TypeScript 类型定义
 
-核心类型从 `@printstack/print-studio` 导入（标注的从 `@printstack/print-studio/core` 导入）。单位约定：位置与尺寸 mm、字体 pt、旋转度，坐标原点为页面左上角。
+本页列出常用公开类型；`RepeatGroup`、`FollowBlock`、`LayoutTarget`、`SchemaFieldType`、`InspectorField`、`PageMargins`、`Guide`、`ElementGroup` 与 `PAGE_PRESETS` 从 `@printstack/print-studio/core` 导入，其余列出的类型从 `@printstack/print-studio` 导入。单位约定：位置与尺寸 mm、字体 pt、旋转度，坐标原点为页面左上角。
 
 ## PrintDocument
 
@@ -37,7 +37,7 @@ interface PageNode {
 }
 ```
 
-`position` 只决定页面在画布上的放置位置；元素与参考线坐标始终相对页面左上角，移动页面（`store.page.move(pageId, position)`）不改变它们。坐标限制为非负毫米并保留两位小数；传入 `null` 恢复自动布局。位置随文档保存、加载及撤销、重做恢复；加载时无效位置回退到自动布局。
+`position` 只决定页面在画布上的放置位置；元素与参考线坐标始终相对页面左上角，移动页面不改变它们。设计器中位置限制为非负毫米并保留两位小数。位置随文档保存、加载及撤销、重做恢复；加载时无效位置回退到自动布局。
 
 页面尺寸预设 `PAGE_PRESETS`（`@printstack/print-studio/core`）：A4 纵横、A5、Letter、收银纸 80×200、收银纸 58×160。条目为 `{ height, label, width }`（`label` 随语言变化的 getter），按尺寸匹配取用，不能按字符串索引。方向没有独立字段，`width > height` 即横版。
 
@@ -146,18 +146,12 @@ type LayoutTarget =
 `DesignerOptions` 是实例创建选项；原来从 `/designer` 或 `/vue` 导入的同名视图选项改用 `DesignerViewOptions`。
 
 ```ts
-// Designer——实例类型；成员见各参考页
-interface Designer {
-  /* document/page/elements/edit/... */
-}
-interface DesignerOptions {
-  /* 创建选项，见 createDesigner() */
-}
-interface DesignerMountOptions extends DesignerViewOptions {
-  el: HTMLElement | string
-  onDirtyChange?: (dirty: boolean) => void
-  onError?: (error: unknown) => void
-}
+// 实例和选项的完整成员见 createDesigner() 与 Vue 集成参考页
+import type {
+  Designer,
+  DesignerMountOptions,
+  DesignerOptions,
+} from '@printstack/print-studio'
 
 // 实体引用：ID 字符串或带只读 id 的对象（页面 / 元素 / 页面模板等查询与更新共用）
 type EntityReference = string | { readonly id: string }
@@ -171,16 +165,8 @@ interface TemplatePageHandle {
 }
 
 // 输出结果
-interface HtmlResult {
-  html: string
-  warnings: string[]
-  execution: RenderExecution
-}
-interface PdfResult {
-  blob: Blob
-  warnings: string[]
-  execution: RenderExecution
-}
+type HtmlResult = Awaited<ReturnType<Designer['toHTML']>>
+type PdfResult = Awaited<ReturnType<Designer['toPDF']>>
 interface PreviewHandle {
   element: HTMLIFrameElement
   warnings: string[]
@@ -216,12 +202,14 @@ interface PreferenceStorage {
 
 ```ts
 import {
+  createBuiltinElementRegistry,
   deserializeDocument,
-  DOCUMENT_VERSION,
-  elementRegistry,
 } from '@printstack/print-studio/core'
 
-const { document, skippedTypes } = deserializeDocument(raw, elementRegistry)
+const { document, skippedTypes } = deserializeDocument(
+  raw,
+  createBuiltinElementRegistry(),
+)
 ```
 
-宽容校验 + 字段补全 + 剔除未注册元素类型；无 pages 时抛 `document.no-pages` 领域异常（`DesignerException`，从 `@printstack/print-studio/core` 导入）。仅从 `@printstack/print-studio/core` 获取的 `elementRegistry` 不保证包含内置元素；需要时调用 `createBuiltinElementRegistry()`，见 [元素操作 API](./element)。
+宽容校验 + 字段补全 + 剔除未注册元素类型；无 pages 时抛 `document.no-pages` 领域异常（`DesignerException`，从 `@printstack/print-studio/core` 导入）。使用 `createBuiltinElementRegistry()` 注册内置元素，见 [元素操作 API](./element)。

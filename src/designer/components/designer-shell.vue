@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core'
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onScopeDispose } from 'vue'
 
 import type { CommandGroup } from '@/designer/commands/types'
 
@@ -11,6 +11,7 @@ import { COMMAND_GROUP_LABELS } from '@/designer/commands/types'
 import { useCommandShortcuts } from '@/designer/commands/use-command-shortcuts'
 import { useTheme } from '@/designer/composables/use-theme'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { guardDocumentUnload } from '@/designer/services/document-unload-guard'
 import { trans } from '@/locales/runtime'
 
 import MenuBar from './bars/menu-bar.vue'
@@ -25,6 +26,7 @@ import ExportProgressDialog from './dialogs/export-progress-dialog.vue'
 import FollowDialog from './dialogs/follow-dialog.vue'
 import FollowManagerDialog from './dialogs/follow-manager-dialog.vue'
 import GuideDialog from './dialogs/guide-dialog.vue'
+import NewDocumentDialog from './dialogs/new-document-dialog.vue'
 import PageDialog from './dialogs/page-dialog.vue'
 import PreviewDialog from './dialogs/preview-dialog.vue'
 import RepeatDialog from './dialogs/repeat-dialog.vue'
@@ -117,6 +119,14 @@ useEventListener(window, 'wheel', preventBrowserZoom, {
 })
 
 onMounted(() => {
+  if (window === window.top) {
+    const stopUnloadGuard = guardDocumentUnload(
+      window,
+      () => ctx.store().document.dirty,
+    )
+    onScopeDispose(stopUnloadGuard)
+  }
+
   // 首帧布局完成后适应窗口
   requestAnimationFrame(() => {
     fitToViewport()
@@ -170,6 +180,7 @@ onMounted(() => {
     <preview-dialog />
     <page-dialog />
     <apply-template-dialog />
+    <new-document-dialog />
     <data-source-dialog />
     <export-progress-dialog />
     <repeat-dialog />

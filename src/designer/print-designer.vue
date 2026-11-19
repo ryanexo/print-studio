@@ -40,7 +40,7 @@ const isInitialized = ref(false)
 const ctx =
   (props.studio ? getDesignerContext(props.studio) : props.context) ??
   createEditorContext({
-    createDocument: createInitialDocument,
+    createDocument: props.presets ? createInitialDocument : undefined,
     elements: props.elements,
     initialDocument: props.initialDocument,
     onSave: props.onSave ? saveDocument : undefined,

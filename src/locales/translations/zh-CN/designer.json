@@ -247,6 +247,10 @@
     "page": "页面",
     "view": "视图"
   },
+  "newDocumentDialog": {
+    "confirmButton": "确认新建",
+    "confirmMessage": "当前文档包含设计内容。新建文档将替换当前内容，是否继续？"
+  },
   "builtins": {
     "newDocumentTitle": "新建文档",
     "openDocumentTitle": "打开 JSON…",

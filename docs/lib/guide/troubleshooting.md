@@ -1,11 +1,5 @@
 # 常见问题
 
-## 安装
-
-### 安装时找不到 print-studio 包
-
-确认包源已发布该包（`pnpm view @printstack/print-studio version` 可查），安装步骤见[快速上手](./getting-started)。
-
 ## 创建与挂载
 
 ### 创建实例应该用 create 还是 use？

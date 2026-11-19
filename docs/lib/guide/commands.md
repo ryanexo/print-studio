@@ -88,7 +88,8 @@ studio.use(myCommands)
 
 | 命令 id | 快捷键 | 说明 |
 | --- | --- | --- |
-| `file.new` |  | 新建文档（种子文档） |
+| `file.new` |  | 新建文档；页面或页面模板有元素时打开确认对话框 |
+| `document.create` |  | 直接创建新文档，不显示确认；由 `file.new` 或确认对话框调用 |
 | `file.open` | `Ctrl+O` | 打开本地模板 JSON 文件 |
 | `file.save` | `Ctrl+S` | 保存：调用宿主配置的 `onSave`；未配置时菜单置灰 |
 | `file.pageSetup` |  | 打开页面设置对话框；参数 `[pageId?]` |

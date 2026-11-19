@@ -88,3 +88,73 @@ describe('file open command', () => {
     },
   )
 })
+
+describe('file new command', () => {
+  it('creates an empty document without confirmation', async () => {
+    const ctx = createEditorContext()
+    contexts.push(ctx)
+    ctx.store().document.create()
+    await ctx.commands.execute('file.new')
+
+    expect(ctx.store().ui.activeDialog.name).toBeNull()
+    expect(ctx.store().document.data.pages[0].elements).toHaveLength(0)
+  })
+
+  it.each(['page', 'template', 'evenPage'] as const)(
+    'confirms when %s contains an element and preserves content on cancellation',
+    async (location) => {
+      const ctx = createEditorContext()
+      contexts.push(ctx)
+      const store = ctx.store()
+      store.document.create()
+      const node = store.element.add('rect')
+      if (!node) {
+        throw new Error('Missing element')
+      }
+      if (location !== 'page') {
+        const template = store.template.create()
+        store.element.removeIds([node.id])
+        if (location === 'template') {
+          template.page.elements.push(node)
+        } else {
+          template.evenPage = { ...template.page, elements: [node] }
+        }
+      } else {
+        store.page.add(100, 100)
+      }
+      store.history.commit()
+      const before = store.document.getDocument()
+      const onNew = vi.fn()
+      const off = ctx.events.on('document:new', onNew)
+
+      await ctx.commands.execute('file.new')
+      expect(store.ui.activeDialog.name).toBe('new-document')
+      store.ui.closeDialog()
+      expect(store.document.getDocument()).toEqual(before)
+      expect(onNew).not.toHaveBeenCalled()
+
+      await ctx.commands.execute('file.new')
+      expect(store.ui.activeDialog.name).toBe('new-document')
+      await ctx.commands.execute('document.create')
+      expect(store.ui.activeDialog.name).toBeNull()
+      expect(store.document.data.pages).toHaveLength(1)
+      expect(store.document.data.pages[0].elements).toHaveLength(0)
+      expect(onNew).toHaveBeenCalledOnce()
+      store.history.undo()
+      const restored = store.document.data
+      if (location === 'page') {
+        expect(restored.pages[0].elements).toHaveLength(1)
+      } else {
+        const template = restored.templates?.find(
+          (item) => item.id === before.templates?.at(-1)?.id,
+        )
+        expect(
+          location === 'template'
+            ? template?.page.elements
+            : template?.evenPage?.elements,
+        ).toHaveLength(1)
+      }
+      off()
+    },
+  )
+})

@@ -152,7 +152,7 @@ payload 类型名对应[类型定义](../reference/types)；`{}` 表示无业务
 
 | 事件 | payload | 说明 |
 | --- | --- | --- |
-| `dialog:opened` | `{ dialog: DesignerDialogState }` | 打开对话框后；`dialog.name` 见 `DesignerDialogName`（`page` / `datasource` / `preview` / `template-library` 等） |
+| `dialog:opened` | `{ dialog: DesignerDialogState }` | 打开对话框后；`dialog.name` 见 `DesignerDialogName`（`page` / `datasource` / `preview` / `template-library` / `new-document` 等） |
 | `dialog:closed` | `{}` | 关闭对话框后 |
 | `context-menu:opened` | `{ x: number; y: number }` | 打开右键菜单；坐标为视口 CSS px |
 | `context-menu:closed` | `{}` | 关闭右键菜单后 |

@@ -12,6 +12,7 @@ import type { AlignMode, AlignOptions, SpacingDirection } from '@/core/align'
 import type { CommandDefinition } from '@/designer/commands/types'
 import type { EditorContext } from '@/designer/context/editor-context'
 
+import { iterateElementContainers } from '@/core/document-model'
 import { clamp, pxToMm } from '@/core/units'
 import { CANVAS_BACKGROUND_PRESETS } from '@/designer/config/canvas-background'
 import {
@@ -140,7 +141,18 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       icon: 'file',
       id: 'file.new',
       order: 1,
-      run: (ctx_) => ctx_.store().document.create(),
+      run: (ctx_) => {
+        const store = ctx_.store()
+        const hasElements = iterateElementContainers(store.document.data).some(
+          (page) => page.elements.length > 0,
+        )
+        if (hasElements) {
+          store.ui.openDialog('new-document')
+          return
+        }
+
+        return ctx_.commands.invoke('document.create')
+      },
       get title() {
         return trans('designer.builtins.newDocumentTitle')
       },

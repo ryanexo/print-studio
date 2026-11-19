@@ -52,7 +52,11 @@ try {
 }
 ```
 
-::: warning实例销毁统一由 `dispose()` 承担，建议放在 `finally` 中保证执行。:::
+::: warning
+
+实例销毁统一由 `dispose()` 承担，建议放在 `finally` 中保证执行。
+
+:::
 
 Vue 项目可用 `useDesigner()` 在组件作用域内创建实例并自动清理。`createDesigner()` 与 `useDesigner()` 两种入口的对比见指南 [简介 · 创建方式](../guide/introduction#创建方式)。
 

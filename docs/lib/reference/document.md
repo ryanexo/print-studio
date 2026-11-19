@@ -7,7 +7,7 @@
   :rows="[
     { name: 'document.data', type: 'PrintDocument', description: '当前文档快照；只读快照，修改快照不生效，更新走句柄或集合方法' },
     { name: 'document.dirty', type: 'boolean', description: '是否不同于已保存基准' },
-    { name: 'document.create()', type: '() => void', description: '新建文档；重置为空白种子文档（配置 createDocument 工厂时经工厂创建，首页内容清空）' },
+    { name: 'document.create()', type: '() => void', description: '新建文档；重置为空白种子文档（配置 createDocument 工厂时经工厂创建，首页内容清空）；不弹确认框，界面确认由 `file.new` 命令处理' },
     { name: 'document.rename(name)', type: '(name: string) => void', description: '更新文档名' },
     { name: 'document.load(doc)', type: '(doc: PrintDocument) => void', description: '加载文档对象；经 deserializeDocument 宽容补全并重置历史' },
     { name: 'document.loadJson(json)', type: '(json: string) => void', description: '加载 JSON 字符串；同上，JSON 语法错误抛 document.invalid，无 pages 时抛 document.no-pages 领域异常' },
