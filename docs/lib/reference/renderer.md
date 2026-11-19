@@ -112,7 +112,11 @@ const printer = createPrinter({ elements: [...builtinElements, watermark] })
 | 输入缺省 | 回退数据源 `sampleData` | 必须显式传入 `{}` 或数据 |
 | Vue 组件 | 可传给 `<PrintDesigner>` | 不可 |
 
-::: warning 参数方向不能互换 `studio.toHTML(input)` 只接收数据；`renderer.toHTML(template, input)` 模板在前。创建选项也不同：`PrinterOptions` 仅含 `errors / elements / parsers / rendering`，不含文档、保存与挂载相关选项。:::
+::: warning
+
+参数方向不能互换 `studio.toHTML(input)` 只接收数据；`renderer.toHTML(template, input)` 模板在前。创建选项也不同：`PrinterOptions` 仅含 `errors / elements / parsers / rendering`，不含文档、保存与挂载相关选项。
+
+:::
 
 ## 预览与打印
 

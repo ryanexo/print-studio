@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DesignerFrameBridge } from '@/designer/frame/host'
 import type { DesignerFrameProps } from '@/designer/frame/view'
 
+import { createEditorContext } from '@/designer/context/editor-context'
 import { createDesignerFrame } from '@/designer/frame/host'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
@@ -18,8 +19,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function mountFrame(disposeView = vi.fn()) {
+function mountFrame(
+  disposeView = vi.fn(),
+  context?: ReturnType<typeof createEditorContext>,
+) {
   const props: DesignerFrameProps = {
+    context,
     onDispose: vi.fn(),
     onError: vi.fn(),
     onReady: vi.fn(),
@@ -59,6 +64,26 @@ function mountFrame(disposeView = vi.fn()) {
 }
 
 describe('designer iframe lifecycle', () => {
+  it('guards the host window only while a mounted document is dirty', () => {
+    const context = createEditorContext()
+    const { dispose } = mountFrame(vi.fn(), context)
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+
+    expect(unload()).toBe(false)
+    context.store().document.rename('Changed')
+    expect(unload()).toBe(true)
+    context.store().document.load(context.store().document.getDocument())
+    expect(unload()).toBe(false)
+    context.store().document.rename('Changed again')
+    dispose()
+    expect(unload()).toBe(false)
+    context.dispose?.()
+  })
+
   it('forwards errors through the supplied handler and removes listeners on disposal', () => {
     const { container, dispose, disposeView, props, view } = mountFrame()
     const error = new Error('frame failed')

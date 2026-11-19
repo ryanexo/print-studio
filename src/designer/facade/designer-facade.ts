@@ -259,7 +259,7 @@ export function createDesignerFacade(
     },
     dispose,
     document: {
-      create: () => access.command('file.new'),
+      create: () => access.command('document.create'),
       get data() {
         return access.store().document.getDocument()
       },

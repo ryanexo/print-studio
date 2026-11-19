@@ -26,7 +26,9 @@ const container = ref<HTMLElement>()
 const context =
   (props.studio ? getDesignerContext(props.studio) : props.context) ??
   createEditorRuntime({
-    createDocument: () => createPresetDocument(props.presets),
+    createDocument: props.presets
+      ? () => createPresetDocument(props.presets)
+      : undefined,
     elements: props.elements,
     initialDocument: props.initialDocument,
     onSave: props.onSave ? saveDocument : undefined,

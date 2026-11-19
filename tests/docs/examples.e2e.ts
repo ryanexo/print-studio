@@ -12,6 +12,53 @@ async function readDownload(download: Download) {
   return Buffer.concat(chunks)
 }
 
+test('独立设计器首次打开欢迎模板并恢复保存的文档', async ({ page }) => {
+  await page.goto('/designer/index.html')
+  const designer = page.frameLocator('iframe.print-studio-frame')
+  await expect(
+    designer.getByText('欢迎来到', { exact: false }).first(),
+  ).toBeVisible({ timeout: 20000 })
+
+  const saved = JSON.parse(
+    await readFile(
+      'src/designer/template-library/builtin/welcome.json',
+      'utf8',
+    ),
+  )
+  saved.name = '已保存的文档'
+  await page.evaluate((document) => {
+    localStorage.setItem(
+      'print-studio:designer:document',
+      JSON.stringify(document),
+    )
+  }, saved)
+  await page.reload()
+  await expect(
+    designer.getByText('已保存的文档', { exact: true }).first(),
+  ).toBeVisible({ timeout: 20000 })
+})
+
+test('独立设计器在替换有内容的文档前请求确认', async ({ page }) => {
+  await page.goto('/designer/index.html')
+  const designer = page.frameLocator('iframe.print-studio-frame')
+  const welcome = designer.getByText('欢迎来到', { exact: false }).first()
+  const file = designer.getByRole('button', { exact: true, name: '文件' })
+  const dialog = designer.getByRole('dialog', { name: '新建文档' })
+
+  await expect(welcome).toBeVisible()
+  await file.click()
+  await designer.getByText('新建文档', { exact: true }).click()
+  await dialog.getByRole('button', { exact: true, name: '取消' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(welcome).toBeVisible()
+
+  await file.click()
+  await designer.getByText('新建文档', { exact: true }).click()
+  await dialog.getByRole('button', { exact: true, name: '确认新建' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(welcome).toHaveCount(0)
+})
+
 test('首例可保存恢复，且页面卸载后可以重新创建', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))

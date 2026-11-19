@@ -27,7 +27,10 @@ export function attachDesigner(
     createDesigner({
       ...options,
       createDocument:
-        options.createDocument ?? (() => createPresetDocument(options.presets)),
+        options.createDocument ??
+        (options.presets
+          ? () => createPresetDocument(options.presets)
+          : undefined),
     })
   let isUnmounted = false
   let disposeFrame: (() => void) | undefined

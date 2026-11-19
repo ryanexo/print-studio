@@ -1,4 +1,5 @@
 import type { AlignTarget } from '@/core/align'
+import type { DesignerDialogName } from '@/core/events'
 import type {
   DataSource,
   ElementLayoutPatch,
@@ -72,21 +73,7 @@ export interface DialogState {
   groupId?: string
   /** guide 对话框：要编辑的参考线 id（缺省 = 新建模式） */
   guideId?: string
-  name:
-    | 'apply-template'
-    | 'canvas-color'
-    | 'datasource'
-    | 'element'
-    | 'follow'
-    | 'follow-join'
-    | 'follow-manager'
-    | 'guide'
-    | 'page'
-    | 'preview'
-    | 'repeat'
-    | 'repeat-manager'
-    | 'template-library'
-    | null
+  name: DesignerDialogName
   /** apply-template 对话框：预设的目标页 id（范围起止均指向该页） */
   pageId?: string
   /** preview 对话框使用的外部打印数据 */

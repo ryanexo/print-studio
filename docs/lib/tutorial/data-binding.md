@@ -133,6 +133,10 @@ const { html, warnings } = await studio.toHTML({
 console.log(warnings) // 取值失败产生告警，不中断输出
 ```
 
-::: warning显式传入的 `input` 是**本次完整输入**，不与 `sampleData` 自动合并；`{}` 表示空输入。整串单表达式（如 <span v-pre>`image.src: '{{ product.image }}'`</span>）保留原生类型。:::
+::: warning
+
+显式传入的 `input` 是**本次完整输入**，不与 `sampleData` 自动合并；`{}` 表示空输入。整串单表达式（如 <span v-pre>`image.src: '{{ product.image }}'`</span>）保留原生类型。
+
+:::
 
 下一课：[模板保存与加载](./save-load)。

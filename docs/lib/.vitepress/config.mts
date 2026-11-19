@@ -175,7 +175,6 @@ export default defineConfig({
           collapsed: false,
           items: [
             { link: '/reference/types', text: 'TypeScript 类型定义' },
-            { link: '/reference/api-docs', text: 'API 文档组件' },
             { link: '/reference/vue-designer', text: 'Vue 集成' },
             { link: '/reference/plugins', text: '插件与扩展' },
           ],

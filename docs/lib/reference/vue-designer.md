@@ -35,7 +35,11 @@ const studio = useDesigner({ storage: false })
 
 上下文选择顺序：显式 `context` → 祖先注入 → 新建实例。返回的 `Designer` 在当前 Vue 作用域销毁时自动 `dispose`；复用的上下文本身不会被销毁，由创建方清理。
 
-::: tip Vue 注入只能从祖先流向后代：父页面无法获取子设计器的注入，兄弟组件也不会自动共享。需要共享时把 `studio` 显式传给 `<PrintDesigner :studio="studio" />`。:::
+::: tip
+
+Vue 注入只能从祖先流向后代：父页面无法获取子设计器的注入，兄弟组件也不会自动共享。需要共享时把 `studio` 显式传给 `<PrintDesigner :studio="studio" />`。
+
+:::
 
 ## PrintDesigner 组件
 
@@ -76,6 +80,8 @@ Props 更新规则：
 - `studio` / `context` 创建时选择，**不支持热切换**；切换用 `key` 重建组件。
 - 传入已有实例后，`onSave/storage/rendering/elements/parsers` 应在实例创建处配置，组件上的同名配置被忽略。
 - `initialDocument` 有独立 watcher：即使传入 `studio`，后续更新该 prop 也会加载文档。为避免两处驱动文档，推荐统一使用 `studio.document.load/loadJson`。
+
+自行创建上下文时，初始文档优先使用 `initialDocument`，其次恢复 `storage` 中的草稿；两者均不可用时，提供 `presets` 则创建预设文档，否则打开内置欢迎模板。
 
 ### 事件
 
@@ -122,3 +128,5 @@ await mounted.ready // 界面与插件就绪
 ## installDesigner() / createEditorContext()
 
 进阶 API：`createEditorContext()` 显式创建编辑上下文（跨组件 / 路由复用），`installDesigner()` 在应用层注册设计器能力。多数业务只需 `useDesigner` + `<PrintDesigner>` 或 `createDesigner` + `studio.mount`。
+
+设计器挂载在顶层页面或由设计器入口创建的 iframe 内时，文档处于 `dirty` 状态会请求浏览器在刷新或关闭宿主页面时确认。是否提示及文案由浏览器决定；卸载设计器后不再拦截。

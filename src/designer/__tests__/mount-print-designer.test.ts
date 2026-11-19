@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Designer } from '@/designer-types'
 import type { MountedDesigner } from '@/designer/types'
 
+import { createPage } from '@/core/document-model'
 import { getDesignerContext } from '@/designer/facade/bindings'
 import PrintDesignerFrame from '@/designer/frame/print-designer-frame.vue'
 import { attachDesigner } from '@/designer/mount-print-designer'
@@ -92,6 +93,56 @@ function mountDesigner(
 }
 
 describe('framework independent designer mounting', () => {
+  it('opens the welcome document and allows programmatic creation in a mounted designer', async () => {
+    const designer = mountDesigner({
+      storage: { get: () => null, set: vi.fn() },
+    })
+
+    await vi.advanceTimersByTimeAsync(1300)
+    await designer.ready
+    const ctx = getDesignerContext(designer.studio)
+    expect(ctx.commands.get('file.new')?.group).toBe('file')
+    expect(designer.studio.document.data.name).toBe('欢迎模板（横向 A4）')
+    designer.studio.document.create()
+    expect(ctx.store().ui.activeDialog.name).toBeNull()
+    expect(designer.studio.document.data.pages[0].elements).toHaveLength(0)
+  })
+
+  it('preserves the saved document, custom factory and preset initialization priorities', () => {
+    const factory = vi.fn(() => {
+      return {
+        name: 'Factory document',
+        pages: [createPage()],
+        version: '1.0',
+      }
+    })
+    const saved = JSON.stringify({
+      name: 'Saved document',
+      pages: [
+        { elements: [], height: 297, id: 'saved', name: 'Saved', width: 210 },
+      ],
+      version: '1.0',
+    })
+    const restored = mountDesigner({
+      createDocument: factory,
+      storage: { get: () => saved, set: vi.fn() },
+    })
+    expect(restored.studio.document.data.name).toBe('Saved document')
+    expect(factory).not.toHaveBeenCalled()
+
+    const custom = mountDesigner({ createDocument: factory })
+    expect(custom.studio.document.data.name).toBe('Factory document')
+
+    const preset = {
+      key: 'order',
+      label: 'Orders',
+      schema: [],
+      type: 'object' as const,
+    }
+    const withPresets = mountDesigner({ presets: { dataSources: [preset] } })
+    expect(withPresets.studio.document.data.dataSources).toEqual([preset])
+  })
+
   it('mounts into an owned child and releases UI plugins while retaining external document and history', async () => {
     const studio = createStudio()
     const ctx = getDesignerContext(studio)
@@ -537,6 +588,15 @@ describe('studio unified mounting', () => {
 })
 
 describe('Vue iframe designer mounting', () => {
+  it('opens the welcome document when creating its own context without presets', () => {
+    const wrapper = mount(PrintDesignerFrame, { attachTo: createContainer() })
+    try {
+      expect(wrapper.vm.getDocument().name).toBe('欢迎模板（横向 A4）')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('uses the latest save callback without recreating the owned context', async () => {
     const originalSave = vi.fn()
     const updatedSave = vi.fn()
