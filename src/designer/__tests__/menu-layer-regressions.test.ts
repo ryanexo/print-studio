@@ -79,7 +79,7 @@ describe('file menu and layer renaming regressions', () => {
     expect(store.template.get(template.id)?.background).toBe('#00ff00')
   })
 
-  it('groups theme commands into persistent mutually exclusive segments', async () => {
+  it('selects themes from the top-right control using the registered commands', async () => {
     const wrapper = mount(
       {
         setup() {
@@ -106,26 +106,28 @@ describe('file menu and layer renaming regressions', () => {
       },
     )
     disposers.push(() => wrapper.unmount())
-    await wrapper.get('[data-menu-label="View"]').trigger('click')
-    const options = wrapper.findAll('.menu-items__option')
-    expect(options).toHaveLength(3)
-    expect(wrapper.get('.menu-items__segment').text()).toContain(
-      trans('designer.theme.groupLabel'),
-    )
+    expect(
+      ctx.commands.byGroup('view').some((command) => {
+        return command.id.startsWith('view.theme.')
+      }),
+    ).toBe(false)
     for (const mode of ['light', 'dark', 'system', 'light']) {
+      await wrapper.get('[aria-haspopup="menu"]').trigger('click')
+      expect(wrapper.findAll('[role="menuitemradio"]')).toHaveLength(3)
+      expect(
+        wrapper.findAll('[role="menuitemradio"][aria-checked="true"]'),
+      ).toHaveLength(1)
       await wrapper
         .get('[data-command="view.theme.' + mode + '"]')
         .trigger('click')
       await flushPromises()
       expect(ctx.store().ui.themeMode).toBe(mode)
-      expect(wrapper.find('.fixed').exists()).toBe(true)
-      expect(
-        wrapper.findAll('.menu-items__option[aria-pressed="true"]'),
-      ).toHaveLength(1)
+      expect(wrapper.find('[role="menu"]').exists()).toBe(false)
     }
+    await wrapper.get('[aria-haspopup="menu"]').trigger('click')
     document.body.click()
     await nextTick()
-    expect(wrapper.find('.fixed').exists()).toBe(false)
+    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
   })
 
   it('closes menus on blank menu bar areas and outside clicks even when propagation is stopped', async () => {
@@ -222,8 +224,9 @@ describe('file menu and layer renaming regressions', () => {
     )
     expect(menu.find('button svg').exists()).toBe(true)
     await menu.get('button').trigger('click')
-    expect(menu.findAll('button')).toHaveLength(2)
-    expect(menu.findAll('button')[1].find('svg').exists()).toBe(true)
+    expect(
+      menu.get('[data-command="edit.selectAll"]').find('svg').exists(),
+    ).toBe(true)
     ctx.store().ui.openContextMenu(10, 10, items)
     await nextTick()
     expect(document.body.querySelector('button svg')).not.toBeNull()

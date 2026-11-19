@@ -747,12 +747,12 @@ watch(
             value="basic"
             :label="trans('designer.dataSourceDialog.basicInfoTab')"
           >
-            <div class="h-full overflow-y-auto px-3 py-3">
-              <hint-text class="mb-4">
+            <div class="flex h-full flex-col gap-4 overflow-y-auto px-3 py-3">
+              <hint-text class="shrink-0">
                 {{ trans('designer.dataSourceDialog.basicInfoHint') }}
               </hint-text>
               <designer-form v-model="sourceValues" :schema="sourceSchema" />
-              <div class="mt-4 flex gap-2">
+              <div class="flex gap-2">
                 <t-button
                   v-if="canEditSchema"
                   variant="outline"

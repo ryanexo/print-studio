@@ -14,6 +14,10 @@ import type { EditorContext } from '@/designer/context/editor-context'
 
 import { clamp, pxToMm } from '@/core/units'
 import { CANVAS_BACKGROUND_PRESETS } from '@/designer/config/canvas-background'
+import {
+  THEME_COMMANDS,
+  themeCommandId,
+} from '@/designer/config/theme-commands'
 import { useDocumentActions } from '@/designer/services/document-actions'
 import { getStageService } from '@/designer/services/stage-service'
 import { buildToolList } from '@/designer/tools'
@@ -561,23 +565,13 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
 
-    ...(['light', 'dark', 'system'] as const).map((mode, index) => {
+    ...THEME_COMMANDS.map(({ icon, mode }) => {
       return {
         checked: () => store().ui.themeMode === mode,
-        dividerBefore: index === 0,
-        group: 'view' as const,
-        icon: 'palette',
-        id: `view.theme.${mode}`,
-        order: 40 + index,
+        icon,
+        id: themeCommandId(mode),
         run: (ctx_: EditorContext) => {
           ctx_.store().ui.setThemeMode(mode)
-        },
-        segment: {
-          icon: 'palette',
-          id: 'view.theme',
-          get label() {
-            return trans('designer.theme.groupLabel')
-          },
         },
         get title() {
           return trans(`designer.theme.${mode}`)

@@ -76,7 +76,7 @@ export function createPage(
 export const BLANK_TEMPLATE_ID = 'template-blank'
 export const NO_TEMPLATE_ID = 'template-none'
 
-/** 内置空白模板：不可删除；无背景（页面沿用自身背景）且初始无内容，可被编辑 */
+/** 内置空白模板：不可删除，初始无内容，可被编辑 */
 export function createBlankTemplate(): PageTemplate {
   const template: PageTemplate = {
     builtin: true,
@@ -158,6 +158,11 @@ export function resolveTemplateBase(
     return undefined
   }
   return resolveTemplateInheritance(doc, base, pageNumber)
+}
+
+/** 读取已解析继承与奇偶页变体的模板背景。 */
+export function resolveTemplateBackground(template: PageTemplate): string {
+  return template.background ?? template.page.background
 }
 
 export function getTemplatePages(template: PageTemplate): PageNode[] {
@@ -388,15 +393,19 @@ export function resolvePageTemplates(
       onWarning(describeError(error))
       return { ...page, templateId: NO_TEMPLATE_ID }
     }
+    if (!template) {
+      return page
+    }
+
+    const background = resolveTemplateBackground(template)
     const mergeable =
-      template !== undefined &&
-      (template.background !== undefined ||
-        template.page.elements.length > 0 ||
-        template.page.margins !== undefined ||
-        page.margins !== undefined ||
-        page.width !== template.page.width ||
-        page.height !== template.page.height)
-    if (!template || !mergeable) {
+      page.background !== background ||
+      template.page.elements.length > 0 ||
+      template.page.margins !== undefined ||
+      page.margins !== undefined ||
+      page.width !== template.page.width ||
+      page.height !== template.page.height
+    if (!mergeable) {
       return page
     }
     const templateElements = template.page.elements.map((node) => {
@@ -406,7 +415,7 @@ export function resolvePageTemplates(
     })
     return {
       ...resolvePageLayout(template.page),
-      background: template.background ?? page.background,
+      background,
       elements: [...templateElements, ...page.elements],
       guides: page.guides,
       id: page.id,

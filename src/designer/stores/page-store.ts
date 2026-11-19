@@ -10,6 +10,7 @@ import {
   createPage,
   findElementContainer,
   resolveDocumentPageLayout,
+  resolveDocumentTemplate,
 } from '@/core/document-model'
 import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
@@ -214,7 +215,11 @@ export function createPageStore(deps: {
         )
       }
       const candidate = { ...page, ...patch }
-      const layout = resolveDocumentPageLayout(document.value, candidate)
+      const template = resolveDocumentTemplate(document.value, candidate)
+      const layout = resolvePageLayout(template?.page ?? candidate)
+      if (template) {
+        candidate.background = page.background
+      }
 
       Object.assign(page, candidate, layout)
       pushHistory()

@@ -13,7 +13,7 @@
     { name: 'template.import(source)', type: '(source: PageTemplate) => TemplateHandle', description: '导入模板对象' },
     { name: 'template.update(ref, patch)', type: '(ref, patch: TemplatePatch) => void', description: '更新模板；TemplatePatch 为部分 name/background/baseTemplateId/facingPages/oddPages/evenPages' },
     { name: 'template.apply(ref, pages)', type: '(ref: EntityReference, pages: EntityReference[]) => void', description: '批量应用模板到页面' },
-    { name: 'template.detach(pageRef)', type: '(pageRef: EntityReference) => void', description: '解除关联并把模板主页面元素复制进页面' },
+    { name: 'template.detach(pageRef)', type: '(pageRef: EntityReference) => void', description: '解除关联并保留当前生效的模板元素和背景' },
     { name: 'template.remove(ref)', type: '(ref: EntityReference) => void', description: '删除模板；内置空白模板不可删除' },
     { name: 'templateHandle.page', type: 'TemplatePageHandle', description: '主模板页面句柄' },
     { name: 'templateHandle.evenPage', type: 'TemplatePageHandle | undefined', description: '偶数页句柄；facingPages 开启时使用' },
@@ -58,7 +58,7 @@ studio.template.apply(stationery, [page, labelPage])
 
 模板继承：`update(ref, { baseTemplateId })` 建立继承链（含环形检测）；`facingPages: true` 时可用 `evenPage` 定义偶数页变体。
 
-在设计器的模板编辑栏中，背景颜色可通过颜色选择器调整或复制；关闭选择器后，连续调色作为一次操作记录，可撤销。点击重置按钮会清除模板指定背景，继承基础模板或页面背景。
+在设计器的模板编辑栏中，背景颜色可通过颜色选择器调整或复制；关闭选择器后，连续调色作为一次操作记录，可撤销。点击重置按钮会清除模板指定背景，继承基础模板或模板页面背景。
 
 ## 循环区块 repeatGroup
 

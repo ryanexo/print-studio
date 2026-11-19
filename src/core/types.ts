@@ -110,7 +110,7 @@ export interface PageNode {
  * 的 Template 概念不同，本类型只描述页面级母版。
  */
 export interface PageTemplate {
-  /** 模板背景色（实时作用于所有应用页）；缺省 = 页面沿用自身背景 */
+  /** 模板背景色（实时作用于所有应用页）；缺省 = 沿用模板页面背景 */
   background?: string
   baseTemplateId?: string
   /** 内置空白模板：不可删除，页面缺省应用 */

@@ -22,7 +22,7 @@ npm install @printstack/print-studio
 
 ### 挂载设计器
 
-#### React / Svelte / 非Vue框架
+#### DOM 挂载（以 React 为例）
 
 ```jsx
 import { useEffect, useRef } from 'react'

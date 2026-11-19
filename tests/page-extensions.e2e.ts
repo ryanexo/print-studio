@@ -18,7 +18,7 @@ test('protects internal layout dependencies through commands and observes store 
     if (!source) {
       throw new Error('Missing source table')
     }
-    const target = createElement('table')
+    const target = createElement('table', {}, ctx.elements)
     const template = createTemplate('内部清单')
     template.page.elements = [target]
     template.owner = { elementId: source.id, purpose: 'overflow' }

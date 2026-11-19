@@ -189,11 +189,31 @@ describe('page margin editing', () => {
     expect(store.page.active.margins).toEqual(margins)
   })
 
+  it('uses template backgrounds for applied pages and preserves independent backgrounds on detach', () => {
+    const store = ctx.store()
+    const page = store.page.active
+    store.page.update(page.id, { background: '#123456' })
+    const template = store.template.create()
+    store.template.applyToPages([page.id], template.id)
+    expect(store.template.effectiveBackground(page)).toBe('#ffffff')
+    store.page.update(page.id, { background: '#abcdef' })
+    expect(page.background).toBe('#123456')
+    store.template.update(template.id, { background: '#abcdef' })
+    expect(store.template.effectiveBackground(page)).toBe('#abcdef')
+    store.template.detach(page.id)
+    expect(page.background).toBe('#abcdef')
+    store.page.update(page.id, { background: '#654321' })
+    expect(store.template.effectiveBackground(page)).toBe('#654321')
+  })
+
   it('supports default and facing template margins and independent margins after removing templates', () => {
     const store = ctx.store()
     const page = store.page.active
     store.template.enterEdit(BLANK_TEMPLATE_ID)
-    store.scope.updatePage(BLANK_TEMPLATE_ID, { margins })
+    store.scope.updatePage(BLANK_TEMPLATE_ID, {
+      background: '#abcdef',
+      margins,
+    })
     store.template.exitEdit()
     store.template.applyToPages([page.id], BLANK_TEMPLATE_ID)
     expect(page.margins).toEqual(margins)
@@ -201,6 +221,7 @@ describe('page margin editing', () => {
     if (!template) {
       throw new Error('Missing template')
     }
+    expect(template.background).toBe('#abcdef')
     expect(template.page.margins).toEqual(margins)
     expect(template.page.margins).not.toBe(page.margins)
     store.template.update(template.id, { facingPages: true })
@@ -235,6 +256,7 @@ describe('page margin editing', () => {
     }
     store.template.enterEdit(template.id)
     store.scope.updatePage(templateEvenPage.id, {
+      background: '#abcdef',
       margins: { ...margins, left: 40 },
     })
     store.template.exitEdit()
@@ -251,7 +273,13 @@ describe('page margin editing', () => {
     expect(inheritance.get('.designer-field__control button').text()).toBe(
       '修改模板设置',
     )
-    expect(form.props('modelValue')).toMatchObject({ marginLeft: 40 })
+    expect(form.props('modelValue')).toMatchObject({
+      background: '#abcdef',
+      marginLeft: 40,
+    })
+    store.template.update(template.id, { background: '#445566' })
+    await nextTick()
+    expect(form.props('modelValue')).toMatchObject({ background: '#445566' })
     const schema = form.props('schema')
     for (const field of [
       'preset',
@@ -261,6 +289,7 @@ describe('page margin editing', () => {
       'marginRight',
       'marginBottom',
       'marginLeft',
+      'background',
     ]) {
       expect(
         schema.find((item) => 'field' in item && item.field === field),
@@ -270,11 +299,13 @@ describe('page margin editing', () => {
     }
     form.vm.$emit('update:modelValue', {
       ...form.props('modelValue'),
+      background: '#123456',
       marginLeft: 999,
     })
     await nextTick()
     wrapper.getComponent(ButtonGroup).vm.$emit('click', { id: 'apply' })
     expect(store.page.active.margins?.left).toBe(40)
+    expect(store.page.active.background).toBe('#ffffff')
     await ctx.commands.execute('file.pageSetup')
     await nextTick()
     const editButton = wrapper
