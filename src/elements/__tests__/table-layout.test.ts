@@ -90,6 +90,95 @@ describe('table border sizing', () => {
       wrap: true,
     })
   })
+
+  it('uses independent column borders in layout, HTML and PDF', () => {
+    const props = createProps()
+    const line = { color: '#aa1234', style: 'dashed' as const, width: 0.8 }
+    props.columns[0].bodyStyle = {
+      borders: { inner: line, mode: 'all', outer: line },
+    }
+    const options = { elementHeightMm: 40, elementWidthMm: 120 }
+    const layout = buildTableLayout(props, options)
+    expect(layout.rows[0].cells[0].edges.left).toEqual(props.borders.outer)
+    expect(layout.rows[1].cells[0].edges.right).toEqual(line)
+    expect(layout.rows[1].cells[1].edges.left).toEqual(line)
+    expect(layout.rows[1].cells[2].edges.left).toEqual(props.borders.inner)
+    expect(renderTableHtml(props, options)).toMatch(
+      /border-left: [^;]+dashed #aa1234/,
+    )
+    const drawLine = vi.fn()
+    tableElement.toPdf({
+      draw: { line: drawLine, rect: vi.fn(), text: vi.fn() },
+      node: { height: 40, width: 120, x: 0, y: 0 },
+      props,
+    } as unknown as PdfElementContext)
+    expect(
+      drawLine.mock.calls.some((args) => args[4]?.color === line.color),
+    ).toBe(true)
+  })
+
+  it('fits independent body fonts in DOM-free layout without styling the summary', () => {
+    const props = createProps()
+    props.columns[0].bodyStyle = { fontSize: 32, paddingMm: 5 }
+    props.summary.enabled = true
+    const layout = buildTableLayout(props, {
+      elementHeightMm: 80,
+      elementWidthMm: 120,
+    })
+    const body = layout.rows.find((row) => row.kind === 'body')
+    const summary = layout.rows.find((row) => row.kind === 'summary')
+    if (!body || !summary) {
+      throw new Error('Missing body or summary row')
+    }
+    expect(body.heightMm).toBeGreaterThanOrEqual(
+      ptToMm(32) * TABLE_LINE_HEIGHT + 10,
+    )
+    expect(summary.heightMm).toBeLessThan(body.heightMm)
+    expect(resolveTableCellStyle(props, summary.cells[0]).fontSizePt).toBe(
+      props.fontSize,
+    )
+  })
+
+  it('ignores legacy column body fields when bodyStyle is absent', () => {
+    const props = createProps()
+    props.bodyAlign = 'right'
+    props.columns[0].align = 'center'
+    props.columns[0].background = '#ff0000'
+    props.columns[0].fontSize = 20
+    props.columns[0].wrap = false
+    const layout = buildTableLayout(props, {
+      elementHeightMm: 40,
+      elementWidthMm: 120,
+    })
+    expect(resolveTableCellStyle(props, layout.rows[1].cells[0])).toMatchObject(
+      {
+        align: 'right',
+        background: '',
+        fontSizePt: props.fontSize,
+        wrap: true,
+      },
+    )
+  })
+
+  it('applies unified body alignment and text settings to data cells', () => {
+    const props = createProps()
+    props.bodyAlign = 'right'
+    props.bodyVAlign = 'bottom'
+    props.bodyBold = true
+    props.bodyWrap = false
+    const layout = buildTableLayout(props, {
+      elementHeightMm: 40,
+      elementWidthMm: 120,
+    })
+    expect(resolveTableCellStyle(props, layout.rows[1].cells[0])).toMatchObject(
+      {
+        align: 'right',
+        bold: true,
+        vAlign: 'bottom',
+        wrap: false,
+      },
+    )
+  })
   it.each([
     [undefined, 'weight'],
     ['invalid', 'weight'],
@@ -137,6 +226,9 @@ describe('table border sizing', () => {
         {
           align: 'left',
           background: columnBackground,
+          bodyStyle: columnBackground
+            ? { background: columnBackground }
+            : undefined,
           title: 'Value',
           width: 1,
         },
@@ -419,7 +511,10 @@ describe('table column wrap switch', () => {
   it('renders non-wrapping columns as single-line ellipsis in HTML and PDF', () => {
     const props = createProps()
     props.columns = props.columns.map((column, index) => {
-      return { ...column, wrap: index !== 0 }
+      return {
+        ...column,
+        bodyStyle: { wrap: index !== 0 },
+      }
     })
     props.rows = [['Long text '.repeat(40), 'Long text '.repeat(40)]]
     const html = renderTableHtml(props, {

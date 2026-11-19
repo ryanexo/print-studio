@@ -351,7 +351,24 @@ export function buildTutorialOperations(
     )
     click(commandTarget('element.openSettings'))
     scene.updateUi({ dialog: { name: 'element' }, tab: undefined })
-    selectWorkspaceGroup(trans('elements.tableElement.dataTab'))
+    click(
+      dialog('settings-group', {
+        text: trans('elements.tableElement.settingsBasicTab'),
+      }),
+      trans('designer.tutorialPlayback.tabHint', {
+        tab: trans('elements.tableElement.settingsBasicTab'),
+      }),
+    )
+    scene.updateUi({ section: undefined, tab: '__basic__' })
+    click(
+      dialog('settings-section', {
+        text: trans('elements.tableElement.dataSection'),
+      }),
+      trans('designer.tutorialPlayback.tabHint', {
+        tab: trans('elements.tableElement.dataSection'),
+      }),
+    )
+    scene.updateUi({ section: trans('elements.tableElement.dataSection') })
     click(
       dialog('dynamic-rows'),
       trans('designer.tutorialPlayback.tableDataTabHint'),
@@ -376,6 +393,7 @@ export function buildTutorialOperations(
       })
     })
     scene.updateUi({ binding: undefined })
+    scene.updateUi({ section: undefined })
     selectWorkspaceGroup(trans('elements.tableElement.columnsTab'))
     const columnInputs: NonNullable<TutorialOperation['inputs']> = []
     tutorialTableColumns.forEach((column, index) => {

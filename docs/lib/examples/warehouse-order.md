@@ -34,7 +34,7 @@
 | --- | --- |
 | `pagination.fillEmptyRows: true` | 不足 `rowsPerPage`（12）时补空白行——单据类打印的标配 |
 | `pagination.positionMode: 'fixed'` | 表格位置固定，签字区不随行数浮动 |
-| `bind: '$index'` | 序号列直接绑定循环序号 |
+| `rowNumber: true` | 此列自动生成从 1 开始的明细序号，无需绑定字段 |
 | `minRowHeightMm: 7` | 最小行高，保证手写空间 |
 
 ## 要点

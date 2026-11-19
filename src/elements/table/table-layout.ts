@@ -22,6 +22,7 @@ import { resolveTableCellStyle } from './table-cell-style'
 import { renderTableLayoutHtml } from './table-html'
 import { resolveTableMerges, sliceTableMerges } from './table-merges'
 import {
+  isVisibleColor,
   resolveHeaderHeightMm,
   resolveRowHeightMm,
   resolveSummaryHeightMm,
@@ -446,6 +447,14 @@ export function buildTableLayout(
     }
   })
 
+  if (
+    columns.some(
+      (column) => column.headerStyle?.borders || column.bodyStyle?.borders,
+    )
+  ) {
+    applyColumnBorders(gridRows)
+  }
+
   const layout: TableLayout = {
     colWidthsMm: colWidths.map((width) => {
       return round(width, 3)
@@ -615,6 +624,109 @@ function measureTableLayout(
     layout.heightMm = Math.ceil(height * 1000) / 1000
   } finally {
     host.remove()
+  }
+}
+
+interface BorderCandidate {
+  cell: TableLayoutCell
+  custom: boolean
+  end: number
+  side: keyof TableEdgeSet
+  start: number
+  style: TableEdgeSet[keyof TableEdgeSet]
+}
+
+function resolveColumnBorders(
+  cell: TableLayoutCell,
+  rows: TableLayoutRow[],
+): TableEdgeSet | undefined {
+  const { column, kind, row, rowSpan } = cell
+  const borders =
+    kind === 'header' ? column.headerStyle?.borders : column.bodyStyle?.borders
+  if (kind === 'summary' || !borders) {
+    return undefined
+  }
+  const inner =
+    borders.mode === 'all' || borders.mode === 'horizontal'
+      ? borders.inner
+      : null
+  return {
+    bottom:
+      rows[row + rowSpan]?.kind === kind
+        ? inner
+        : (borders.bottom ?? borders.outer),
+    left: borders.left ?? borders.outer,
+    right: borders.right ?? borders.outer,
+    top: rows[row - 1]?.kind === kind ? inner : (borders.top ?? borders.outer),
+  }
+}
+
+function visibleBorderWidth(style: BorderCandidate['style']): number {
+  return style && isVisibleColor(style.color) ? style.width : 0
+}
+
+/** 共边使用同一条线；列覆盖优先，两个覆盖相遇时选较宽的可见线。 */
+function applyColumnBorders(rows: TableLayoutRow[]): void {
+  const lines = new Map<string, BorderCandidate[]>()
+  for (const row of rows) {
+    for (const cell of row.cells) {
+      const edges = resolveColumnBorders(cell, rows)
+      for (const side of ['bottom', 'left', 'right', 'top'] as const) {
+        const horizontal = side === 'top' || side === 'bottom'
+        let key: string
+        if (horizontal) {
+          key = `h:${side === 'top' ? cell.row : cell.row + cell.rowSpan}`
+        } else {
+          key = `v:${side === 'left' ? cell.col : cell.col + cell.colSpan}`
+        }
+        const start = horizontal ? cell.col : cell.row
+        const candidate: BorderCandidate = {
+          cell,
+          custom: edges !== undefined,
+          end: start + (horizontal ? cell.colSpan : cell.rowSpan),
+          side,
+          start,
+          style: edges ? edges[side] : cell.edges[side],
+        }
+        const line = lines.get(key)
+        if (line) {
+          line.push(candidate)
+        } else {
+          lines.set(key, [candidate])
+        }
+      }
+    }
+  }
+
+  for (const line of lines.values()) {
+    if (!line.some((edge) => edge.custom)) {
+      continue
+    }
+    line.sort((a, b) => a.start - b.start)
+    // 合并单元格的一侧可能跨越多个邻居，重叠线段使用同一个结果。
+    let index = 0
+    while (index < line.length) {
+      const start = index
+      let end = line[index].end
+      let winner: BorderCandidate | undefined
+      do {
+        const edge = line[index++]
+        end = Math.max(end, edge.end)
+        if (
+          edge.custom &&
+          (!winner ||
+            visibleBorderWidth(edge.style) > visibleBorderWidth(winner.style))
+        ) {
+          winner = edge
+        }
+      } while (index < line.length && line[index].start < end)
+      if (winner) {
+        for (let i = start; i < index; i++) {
+          const { cell, side } = line[i]
+          cell.edges[side] = winner.style
+        }
+      }
+    }
   }
 }
 

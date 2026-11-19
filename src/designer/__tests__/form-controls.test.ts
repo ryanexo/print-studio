@@ -2,7 +2,7 @@ import type { VueWrapper } from '@vue/test-utils'
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
-import { Alert, ColorPicker, Select, Switch } from 'tdesign-vue-next'
+import { Alert, ColorPicker, RadioGroup, Select } from 'tdesign-vue-next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h, nextTick } from 'vue'
 
@@ -298,7 +298,7 @@ describe('designer form controls', () => {
         ?.flatMap((section) => {
           return section.fields
         })
-        .find((item) => item.key === 'borders.headerBottom')
+        .find((item) => item.key === 'borders')
       if (!node || !field) {
         throw new Error('Missing table border field')
       }
@@ -306,8 +306,11 @@ describe('designer form controls', () => {
         props: {
           field: {
             ...field,
+            controlProps: { sideMode: 'headerBottom' },
             help: 'Border help',
+            key: 'borders.headerBottom',
             presentation,
+            showIf: (props) => props.headerVisible !== false,
             stacked: false,
           },
           node,
@@ -383,25 +386,22 @@ describe('designer form controls', () => {
     })
     wrappers.push(wrapper)
 
-    const checkbox = wrapper.getComponent(Switch)
-    expect(wrapper.getComponent(DesignerField).props('label')).toBe(
-      '继承表格设置',
-    )
-    expect(checkbox.text()).toBe('')
-    expect(checkbox.attributes('aria-label')).toBe('继承表格设置')
-    expect(checkbox.props('modelValue')).toBe(true)
+    const mode = wrapper.getComponent(RadioGroup)
+    expect(mode.text()).toContain('跟随表格')
+    expect(mode.text()).toContain('独立设置')
+    expect(mode.props('modelValue')).toBe('inherit')
     expect(wrapper.findComponent(FormBlock).exists()).toBe(false)
 
-    checkbox.vm.$emit('update:modelValue', false)
+    mode.vm.$emit('update:modelValue', 'custom')
     const independentBorders = wrapper.emitted('update:modelValue')?.[0]?.[0]
     expect(independentBorders).toMatchObject({ mode: 'all' })
     expect(wrapper.emitted('commit')).toHaveLength(1)
 
     await wrapper.setProps({ modelValue: independentBorders })
-    expect(checkbox.props('modelValue')).toBe(false)
+    expect(mode.props('modelValue')).toBe('custom')
     expect(wrapper.findComponent(FormBlock).exists()).toBe(true)
 
-    checkbox.vm.$emit('update:modelValue', true)
+    mode.vm.$emit('update:modelValue', 'inherit')
     expect(wrapper.emitted('update:modelValue')?.[1]).toEqual([undefined])
     expect(wrapper.emitted('commit')).toHaveLength(2)
     await wrapper.setProps({ modelValue: undefined })

@@ -79,6 +79,7 @@ export function buildMultiPageReport(studio: Designer): void {
           bind: 'orders',
           width: 2,
           align: 'right',
+          bodyStyle: { align: 'right' },
           format: { type: 'number', digits: 0 },
         },
         {
@@ -86,6 +87,7 @@ export function buildMultiPageReport(studio: Designer): void {
           bind: 'amount',
           width: 3,
           align: 'right',
+          bodyStyle: { align: 'right' },
           format: { type: 'thousand', digits: 2 },
         },
       ],

@@ -102,6 +102,7 @@
 | 数据绑定 | Data Binding / `bindings`、`resolveBindings` | 将元素属性关联到数据字段的机制，包含表达式与结构化绑定。 |
 | 绑定表达式 | Binding Expression / `{{ 路径 \| 格式化 }}` | 字符串属性中的数据取值与格式化表达式。 |
 | 绑定路径 | Binding Path / `collection`、`columns[].bind` 等 | 定位数据的路径；路径自身不包含 `{{ }}`。 |
+| 序号列 | Row Number Column / `columns[].rowNumber` | 表格中自动生成从 1 开始的明细行号的列，不同于零基循环索引 `$index`。 |
 | 数据预览 | Data Preview / `previewWithData` | 在编辑画布中使用示例数据解析元素，不是打印预览。 |
 | 打印预览 | Print Preview / `preview-dialog.vue` | 查看注入打印数据后的输出效果及绑定告警。 |
 | 文档展开 | Document Expansion / `expandDocument` | 解析绑定、物化循环区块并自动分页，不是修改原始模板。 |

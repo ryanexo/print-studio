@@ -229,6 +229,7 @@ describe('output resource preparation', () => {
             {
               align: 'left',
               bind: 'name',
+              bodyStyle: { bold: true },
               bold: true,
               title: '名称',
               width: 1,

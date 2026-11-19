@@ -10,7 +10,10 @@ import { isNoColor } from '@/core/render/color'
 import { ptToMm, PX_PER_MM } from '@/core/units'
 import { trans } from '@/locales/runtime'
 
-import { resolveTableHeaderStyle } from './table-cell-style'
+import {
+  resolveTableBodyStyle,
+  resolveTableHeaderStyle,
+} from './table-cell-style'
 
 export type TableHAlign = 'center' | 'left' | 'right'
 export type TableVAlign = 'bottom' | 'middle' | 'top'
@@ -61,24 +64,31 @@ export interface TableCellOverride {
   wrap?: boolean
 }
 
+export interface TableColumnStyle extends TableCellOverride {
+  borders?: TableBorders
+}
+
 export interface TableColumn {
-  align: TableHAlign
-  /** 列级背景（覆盖表格默认，被单元格覆盖） */
+  align?: TableHAlign
   background?: string
-  /** 数据绑定字段（相对绑定数组的当前元素，如 name）；行绑定未启用时忽略 */
+  /** 数据绑定字段（相对绑定数组的当前元素，如 name）；序号列或未绑定行时忽略。 */
   bind?: string
+  /** 表体独立样式；未设置时继承表体统一样式。 */
+  bodyStyle?: TableColumnStyle
   bold?: boolean
   color?: string
   fontSize?: number
   /** 单元格内容格式化（金额 / 日期 / 数字…） */
   format?: TableCellFormat
-  headerStyle?: TableCellOverride
+  headerStyle?: TableColumnStyle
   maxWidthMm?: number
   /** 纵向动态合并：相邻行取值相同时按列合并单元格 */
   mergeSame?: boolean
   minWidthMm?: number
   /** 空值处理：该列取值为空时的替代文本；缺省回退表级 nullText */
   nullText?: string
+  /** 自动生成从 1 开始的明细行号，不使用绑定字段或静态值。 */
+  rowNumber?: boolean
   title: string
   vAlign?: TableVAlign
   /** 宽度值：weight 权重 / percent 百分比 / fixed 毫米，由 widthMode 决定 */
@@ -150,6 +160,14 @@ export interface TableProps {
   background: string
   /** 本次输出留空的单元格，key 为 kind:源行号:列号；不修改原始值。 */
   blankCells?: string[]
+  /** 表体统一水平对齐；缺省时左对齐。 */
+  bodyAlign?: '' | TableHAlign
+  /** 表体统一加粗；缺省时不加粗。 */
+  bodyBold?: boolean
+  /** 表体统一垂直对齐；缺省时居中。 */
+  bodyVAlign?: '' | TableVAlign
+  /** 表体统一自动换行；缺省时开启。 */
+  bodyWrap?: boolean
   borders: TableBorders
   /**
    * 设计态定界框高度（mm），由绑定解析阶段写入。输出态 measureSize 会把节点高度
@@ -284,6 +302,20 @@ function toBorders(raw: unknown): TableBorders {
   }
 }
 
+function toHorizontalAlign(value: unknown): TableHAlign {
+  return value === 'center' || value === 'right' ? value : 'left'
+}
+
+function toColumnStyle(raw: unknown): TableColumnStyle | undefined {
+  if (!isPlainObject(raw)) {
+    return undefined
+  }
+  return {
+    ...raw,
+    borders: isPlainObject(raw.borders) ? toBorders(raw.borders) : undefined,
+  }
+}
+
 function toSummary(raw: unknown): TableSummary {
   if (!isPlainObject(raw)) {
     return defaultTableSummary()
@@ -415,6 +447,25 @@ export function normalizeTableProps(
     typeof props.color === 'string' && props.color !== ''
       ? props.color
       : '#222222'
+  if (
+    props.bodyAlign !== 'left' &&
+    props.bodyAlign !== 'center' &&
+    props.bodyAlign !== 'right'
+  ) {
+    props.bodyAlign = ''
+  }
+  props.bodyVAlign =
+    props.bodyVAlign === 'top' ||
+    props.bodyVAlign === 'middle' ||
+    props.bodyVAlign === 'bottom'
+      ? props.bodyVAlign
+      : ''
+  if (typeof props.bodyBold !== 'boolean') {
+    delete props.bodyBold
+  }
+  if (typeof props.bodyWrap !== 'boolean') {
+    delete props.bodyWrap
+  }
   props.fontSize =
     typeof props.fontSize === 'number' && props.fontSize > 0
       ? props.fontSize
@@ -482,12 +533,19 @@ export function normalizeTableProps(
     props.rows = []
   }
   props.columns = (props.columns as TableColumn[]).map((column) => {
+    const legacyRowNumber =
+      typeof column.bind === 'string' && column.bind.trim() === '$rowNumber'
     return {
       ...column,
       align:
-        column.align === 'center' || column.align === 'right'
-          ? column.align
-          : 'left',
+        column.align === undefined
+          ? undefined
+          : toHorizontalAlign(column.align),
+      bind: legacyRowNumber ? undefined : column.bind,
+      bodyStyle: toColumnStyle(column.bodyStyle),
+      headerStyle: toColumnStyle(column.headerStyle),
+      rowNumber:
+        (column.rowNumber ?? legacyRowNumber) === true ? true : undefined,
       title: column.title ?? '',
       width:
         typeof column.width === 'number' && column.width > 0 ? column.width : 1,
@@ -518,6 +576,15 @@ export function resolveTableBorderHeightMm(props: TableProps): number {
     ...Object.values(props.headerBorders ?? {}).filter(
       (value): value is TableBorderStyle => typeof value === 'object',
     ),
+    ...(props.columns ?? []).flatMap((column) => {
+      return [column.headerStyle?.borders, column.bodyStyle?.borders].flatMap(
+        (borders) => {
+          return Object.values(borders ?? {}).filter(
+            (value): value is TableBorderStyle => typeof value === 'object',
+          )
+        },
+      )
+    }),
     ...Object.values(props.summary?.borders ?? {}).filter(
       (value): value is TableBorderStyle => typeof value === 'object',
     ),
@@ -530,16 +597,26 @@ export function resolveTableBorderHeightMm(props: TableProps): number {
   }, 0)
 }
 
-/** 表体自然行高（mm）：字号 × 行高倍数 + 上下内边距 + 单行边框，不小于最小行高 */
+function resolveTextHeightMm(fontSize: number, padding: number): number {
+  return (
+    ptToMm(Math.max(2, fontSize)) * TABLE_LINE_HEIGHT + Math.max(0, padding) * 2
+  )
+}
+
+/** 表体自然行高（mm）：取实际列样式的最大内容高度，再计入边框和最小行高。 */
 export function resolveRowHeightMm(props: TableProps): number {
-  const fontSize = Math.max(2, props.fontSize ?? 9)
-  const padding = Math.max(0, props.padding ?? 0)
-  const minRow = Math.max(0, props.minRowHeightMm ?? 0)
-  const natural =
-    ptToMm(fontSize) * TABLE_LINE_HEIGHT +
-    padding * 2 +
-    resolveTableBorderHeightMm(props)
-  return Math.max(minRow, natural)
+  let contentHeight = resolveTextHeightMm(props.fontSize, props.padding)
+  if (props.columns.length > 0) {
+    contentHeight = props.columns.reduce((height, column) => {
+      const { fontSize, paddingMm } = resolveTableBodyStyle(props, column)
+      return Math.max(height, resolveTextHeightMm(fontSize, paddingMm))
+    }, 0)
+  }
+
+  return Math.max(
+    props.minRowHeightMm ?? 0,
+    contentHeight + resolveTableBorderHeightMm(props),
+  )
 }
 
 /** 表头高度（mm）：固定模式用 headerHeightMm，否则按表头字号/内边距的自然行高 */
@@ -557,10 +634,7 @@ export function resolveHeaderHeightMm(props: TableProps): number {
   const padding = Math.max(0, props.headerPaddingMm ?? props.padding ?? 0)
   const columnHeights = props.columns.map((column) => {
     const style = resolveTableHeaderStyle(props, column)
-    return (
-      ptToMm(Math.max(2, style.fontSize)) * TABLE_LINE_HEIGHT +
-      Math.max(0, style.paddingMm) * 2
-    )
+    return resolveTextHeightMm(style.fontSize, style.paddingMm)
   })
   return (
     (Math.max(
@@ -577,18 +651,16 @@ export function resolveSummaryHeightMm(props: TableProps): number {
     props.summary.style,
     ...Object.values(props.summary.columns).map((column) => column.style),
   ]
+  const borderHeight = resolveTableBorderHeightMm(props)
   return Math.max(
-    resolveRowHeightMm(props),
+    props.minRowHeightMm ?? 0,
+    resolveTextHeightMm(props.fontSize, props.padding) + borderHeight,
     ...styles.map((style) => {
       return (
-        ptToMm(Math.max(2, style?.fontSize ?? props.fontSize)) *
-          TABLE_LINE_HEIGHT +
-        Math.max(
-          0,
+        resolveTextHeightMm(
+          style?.fontSize ?? props.summary.style?.fontSize ?? props.fontSize,
           style?.paddingMm ?? props.summary.style?.paddingMm ?? props.padding,
-        ) *
-          2 +
-        resolveTableBorderHeightMm(props)
+        ) + borderHeight
       )
     }),
   )

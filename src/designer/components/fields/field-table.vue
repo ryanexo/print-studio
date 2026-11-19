@@ -1,21 +1,34 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-import type { TableColumn, TableSummary } from '@/elements/table/table-style'
+import type { SchemaFieldType } from '@/core/types'
+import type {
+  TableCellFormatType,
+  TableColumn,
+  TableSummary,
+} from '@/elements/table/table-style'
 
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+import { isFormatterCompatible } from '@/core/binding-formatters'
+import {
+  createChildContext,
+  createDataContext,
+  guessColumnBind,
+  resolvePath,
+} from '@/core/data-context'
+import { buildSampleInput, inferSourceSchema } from '@/core/data-source'
+import { findBindingField } from '@/core/data-source-path'
+import HintText from '@/designer/components/ui/hint-text.vue'
 import Icon from '@/designer/components/ui/icon.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { useInspectorLayout } from '@/designer/context/inspector-layout'
 import { trans } from '@/locales/runtime'
 
 import BindingPicker from '../binding/binding-picker.vue'
-import DesignerFieldGroup from '../forms/designer-field-group.vue'
 import DesignerField from '../forms/designer-field.vue'
 import VariableTextField from '../variable-text/variable-text-field.vue'
-import FieldColor from './field-color.vue'
-import FieldTableCellStyle from './field-table-cell-style.vue'
-import FieldTableHeaderStyle from './field-table-header-style.vue'
+import FieldBoolean from './field-boolean.vue'
+import FieldTableColumnStyle from './field-table-column-style.vue'
 import FieldTableMergeRules from './field-table-merge-rules.vue'
 import FieldTableRows from './field-table-rows.vue'
 import { useTableColumns } from './use-table-columns'
@@ -26,7 +39,6 @@ const props = defineProps<{
   bindings?: Record<string, string>
   columnIndex?: number
   embedded?: boolean
-  expanded?: boolean
   /** 只读输入，编辑副本经 update:propsObject 提交 */
   propsObject: Record<string, unknown>
   showMergeRules?: boolean
@@ -59,7 +71,6 @@ const {
 } = useTableColumns({
   createColumn(number) {
     return {
-      align: 'left',
       title: trans('designer.fieldTable.defaultColumnTitle', {
         columnNumber: number,
       }),
@@ -87,22 +98,6 @@ const rowsBinding = computed(() => {
 /* 列定义模式                                                          */
 /* ------------------------------------------------------------------ */
 
-const alignOptions = computed(() => {
-  return [
-    { label: trans('designer.fieldTable.leftAlignOption'), value: 'left' },
-    { label: trans('designer.fieldTable.centerAlignOption'), value: 'center' },
-    { label: trans('designer.fieldTable.rightAlignOption'), value: 'right' },
-  ]
-})
-
-const vAlignOptions = computed(() => {
-  return [
-    { label: trans('designer.fieldTable.topAlignOption'), value: 'top' },
-    { label: trans('designer.fieldTable.middleAlignOption'), value: 'middle' },
-    { label: trans('designer.fieldTable.bottomAlignOption'), value: 'bottom' },
-  ]
-})
-
 const widthModeOptions = computed(() => {
   return [
     { label: trans('designer.fieldTable.widthWeightOption'), value: 'weight' },
@@ -114,7 +109,7 @@ const widthModeOptions = computed(() => {
   ]
 })
 
-const formatTypeOptions = computed(() => {
+const formatDefinitions = computed(() => {
   return [
     { label: trans('designer.fieldTable.formatNoneOption'), value: 'none' },
     { label: trans('designer.fieldTable.formatNumberOption'), value: 'number' },
@@ -129,14 +124,65 @@ const formatTypeOptions = computed(() => {
     { label: trans('designer.fieldTable.formatDateOption'), value: 'date' },
     { label: trans('designer.fieldTable.formatUpperOption'), value: 'upper' },
     { label: trans('designer.fieldTable.formatLowerOption'), value: 'lower' },
-  ]
+  ] satisfies { label: string; value: TableCellFormatType }[]
+})
+
+const rowsSchema = computed(() => {
+  const path = rowsBinding.value
+  return path
+    ? findBindingField(store.dataSource.list, path)?.field.children
+    : undefined
+})
+
+const sampleRowsContext = computed(() => {
+  const path = rowsBinding.value
+  if (!path) {
+    return undefined
+  }
+  const context = createDataContext(buildSampleInput(store.document.data))
+  const rows = resolvePath(context, path)
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return undefined
+  }
+  return createChildContext(context, {
+    collectionPath: path,
+    index: 0,
+    item: rows[0],
+  })
+})
+
+/** 嵌入模式的更多设置跟随当前列；卡片模式一次展开一列。 */
+const expandedColumnIndex = ref<null | number>(null)
+const activeAdvancedColumn = computed(() => {
+  if (props.embedded && props.columnIndex !== undefined) {
+    return props.columnIndex
+  }
+  return expandedColumnIndex.value ?? undefined
+})
+
+const activeFormat = computed(() => {
+  const index = activeAdvancedColumn.value
+  if (index === undefined) {
+    return undefined
+  }
+  const column = columns.value[index]
+  if (!column) {
+    return undefined
+  }
+
+  const fieldType = columnFieldType(column, index)
+  const options = formatDefinitions.value.filter(({ value }) => {
+    return value === 'none' || isFormatterCompatible(value, fieldType)
+  })
+  const type = column.format?.type ?? 'none'
+  const selected = options.some((option) => option.value === type)
+    ? type
+    : undefined
+  return { options, selected }
 })
 
 /** 正在为该列选取绑定字段（列索引）；null 表示选择器关闭 */
 const pickingColumnIndex = ref<null | number>(null)
-
-/** 展开高级设置的列索引；null 表示全部收起 */
-const expandedColumnIndex = ref<null | number>(null)
 
 const pickingColumnBind = computed(() => {
   if (pickingColumnIndex.value === null) {
@@ -166,6 +212,82 @@ const summaryTypeOptions = computed(() => {
   ]
 })
 
+function toggleAdvanced(index: number): void {
+  expandedColumnIndex.value =
+    activeAdvancedColumn.value === index ? null : index
+}
+
+function columnFieldType(
+  column: TableColumn,
+  index: number,
+): SchemaFieldType | undefined {
+  if (column.rowNumber) {
+    return 'number'
+  }
+  const path = rowsBinding.value
+  if (!path) {
+    return staticColumnType(index)
+  }
+
+  const sources = store.dataSource.list
+  const bind = column.bind?.trim() || guessImplicitBinding(column.title)
+  if (!bind) {
+    return undefined
+  }
+  if (bind === '$index' || bind === '$rowNumber') {
+    return 'number'
+  }
+  const declaredType =
+    findBindingField(sources, bind, path)?.field.type ??
+    findBindingField(sources, bind)?.field.type
+  if (declaredType) {
+    return declaredType
+  }
+
+  const context = sampleRowsContext.value
+  const value = context ? resolvePath(context, bind) : undefined
+  return value == null ? undefined : inferSourceSchema(value).type
+}
+
+function guessImplicitBinding(title: string): string {
+  const item = sampleRowsContext.value?.loops.at(-1)?.item
+  const sampleBinding = guessColumnBind(title, item)
+  if (sampleBinding) {
+    return sampleBinding
+  }
+  const fields = rowsSchema.value ?? []
+  const schemaRow = Object.fromEntries(fields.map(({ name }) => [name, null]))
+  return guessColumnBind(title, schemaRow)
+}
+
+function staticColumnType(index: number): SchemaFieldType {
+  let type: SchemaFieldType | undefined
+  for (const row of draft.value.rows) {
+    const value = row[index]?.trim()
+    if (!value) {
+      continue
+    }
+    const valueType = Number.isFinite(Number(value))
+      ? 'number'
+      : inferSourceSchema(value).type
+    if (valueType === 'string' || (type && type !== valueType)) {
+      return 'string'
+    }
+    type = valueType
+  }
+  return type ?? 'string'
+}
+
+function setColumnFormat(column: TableColumn, value: unknown): void {
+  const option = activeFormat.value?.options.find(
+    (option) => option.value === value,
+  )
+  if (option) {
+    ensureColumnFormat(column).type = option.value
+    commit()
+  }
+}
+
 function ensureColumnFormat(
   column: TableColumn,
 ): NonNullable<TableColumn['format']> {
@@ -173,6 +295,14 @@ function ensureColumnFormat(
     column.format = { type: 'none' }
   }
   return column.format
+}
+
+function updateBodyStyle(column: TableColumn, value: unknown): void {
+  if (value === undefined) {
+    delete column.bodyStyle
+  } else {
+    column.bodyStyle = value as TableColumn['bodyStyle']
+  }
 }
 
 function submitDraft(value: Record<string, unknown>): void {
@@ -197,7 +327,7 @@ function removeColumnEntry(index: number): void {
 }
 
 function openColumnBinding(index: number): void {
-  if (!rowsBinding.value) {
+  if (!rowsBinding.value || columns.value[index]?.rowNumber) {
     return
   }
   pickingColumnIndex.value = index
@@ -212,7 +342,7 @@ function applyColumnBinding(path: string): void {
   const index = pickingColumnIndex.value
   closeColumnBinding()
   const column = index === null ? undefined : columns.value[index]
-  if (!column) {
+  if (!column || column.rowNumber) {
     return
   }
   column.bind = path
@@ -249,8 +379,9 @@ function setSummaryText(index: number, text: string): void {
         v-for="(column, index) in columns"
         v-show="columnIndex === undefined || columnIndex === index"
         :key="index"
-        class="field-table__entry field-table__entry--sortable relative pl-6"
+        class="field-table__entry field-table__entry--sortable relative"
         :class="{
+          'field-table__entry--embedded': embedded,
           'field-table__entry--wide': layout === 'wide',
           'field-table__entry--drop':
             dragOverColumnIndex === index && dragColumnIndex !== index,
@@ -269,242 +400,172 @@ function setSummaryText(index: number, text: string): void {
         >
           <icon name="drag" class="h-3.5 w-3.5" />
         </span>
-        <div
-          v-if="!embedded"
-          class="field-table__entry-head flex items-center gap-1 mb-1.5"
-        >
-          <designer-field
-            v-if="!embedded"
-            :label="trans('designer.fieldTable.columnTitleLabel')"
-            class="min-w-0 flex-1"
+        <div class="field-table__configuration flex flex-col gap-3">
+          <div
+            class="field-table__entry-head flex flex-wrap items-center justify-between gap-x-3 gap-y-1"
           >
-            <variable-text-field
-              v-model="column.title"
-              :placeholder="trans('designer.fieldTable.columnTitlePlaceholder')"
-              @commit="commit"
-            />
-          </designer-field>
-          <t-button
-            v-if="!embedded"
-            variant="text"
-            shape="square"
-            :title="
-              expandedColumnIndex === index
-                ? trans('designer.fieldTable.collapseColumnTitle')
-                : trans('designer.fieldTable.expandColumnTitle')
-            "
-            :aria-label="trans('designer.fieldTable.expandColumnTitle')"
-            @click="
-              expandedColumnIndex = expandedColumnIndex === index ? null : index
-            "
-          >
-            <icon
-              :name="
-                expandedColumnIndex === index ? 'chevron-down' : 'chevron-right'
-              "
-              class="h-3.5 w-3.5"
-            />
-          </t-button>
-          <t-button
-            v-if="!embedded"
-            variant="text"
-            theme="danger"
-            shape="square"
-            :title="trans('designer.fieldTable.deleteColumnTitle')"
-            :aria-label="trans('designer.fieldTable.deleteColumnTitle')"
-            @click="removeColumnEntry(index)"
-          >
-            <icon name="trash" class="h-3.5 w-3.5" />
-          </t-button>
-        </div>
-        <div class="field-table__entry-body">
-          <designer-field
-            v-if="rowsBinding"
-            :label="trans('designer.fieldTable.bindingPlaceholder')"
-          >
-            <t-input
-              v-model="column.bind"
-              :readonly="widthOnly"
-              :spellcheck="false"
-              @blur="!widthOnly && commit()"
-            />
-            <template #actions>
+            <span class="text-xs font-semibold text-ink">
+              {{
+                trans('designer.tableStructure.columnLabel', {
+                  number: index + 1,
+                })
+              }}
+            </span>
+            <div v-if="!widthOnly" class="flex flex-wrap items-center gap-1">
               <t-button
-                v-if="!widthOnly"
-                variant="text"
-                shape="square"
-                :disabled="!rowsBinding"
-                :title="
-                  rowsBinding
-                    ? trans('designer.fieldTable.pickFieldButtonTitle')
-                    : trans('designer.fieldTable.bindRowsFirstTitle')
-                "
-                :aria-label="trans('designer.fieldTable.pickFieldButtonTitle')"
-                @click="openColumnBinding(index)"
+                v-if="!embedded"
+                size="small"
+                variant="outline"
+                :aria-expanded="activeAdvancedColumn === index"
+                @click="toggleAdvanced(index)"
               >
-                <icon name="link" class="h-3.5 w-3.5" />
+                <template #icon>
+                  <icon name="sliders" class="h-3.5 w-3.5" />
+                </template>
+                {{ trans('designer.tableStructure.advancedColumn') }}
+                <icon
+                  :name="
+                    activeAdvancedColumn === index
+                      ? 'chevron-down'
+                      : 'chevron-right'
+                  "
+                  class="ml-1 h-3 w-3"
+                />
               </t-button>
-            </template>
-          </designer-field>
-          <designer-field :label="trans('designer.fieldTable.widthModeTitle')">
-            <div class="field-table__width">
-              <t-select
-                :model-value="column.widthMode ?? 'weight'"
-                :popup-props="popupProps"
-                :options="widthModeOptions"
-                class="field-table__width-mode"
-                @popup-visible-change="onVisibleChange"
-                @update:model-value="
-                  (value: unknown) => {
-                    column.widthMode = String(value) as TableColumn['widthMode']
-                    commit()
-                  }
+              <slot
+                v-if="embedded && columnIndex === index"
+                name="column-actions"
+              />
+              <t-button
+                v-if="!embedded"
+                size="small"
+                variant="text"
+                theme="danger"
+                shape="square"
+                :title="trans('designer.fieldTable.deleteColumnTitle')"
+                :aria-label="trans('designer.fieldTable.deleteColumnTitle')"
+                @click="removeColumnEntry(index)"
+              >
+                <icon name="trash" class="h-3.5 w-3.5" />
+              </t-button>
+            </div>
+          </div>
+          <div
+            class="field-table__entry-body"
+            :class="{
+              'field-table__entry-body--bound':
+                rowsBinding && !column.rowNumber && !widthOnly,
+              'field-table__entry-body--compact':
+                (!rowsBinding || column.rowNumber) && !widthOnly,
+            }"
+          >
+            <designer-field
+              v-if="!embedded"
+              :stacked="!embedded"
+              :label="trans('designer.fieldTable.columnTitleLabel')"
+              class="field-table__column-title"
+            >
+              <variable-text-field
+                v-model="column.title"
+                :placeholder="
+                  trans('designer.fieldTable.columnTitlePlaceholder')
                 "
+                @commit="commit"
               />
-              <t-input-number
-                v-model="column.width"
-                theme="normal"
-                :min="0.2"
-                :step="0.1"
-                :suffix="columnWidthSuffix(column)"
-                @blur="commit"
+            </designer-field>
+            <designer-field
+              v-if="!widthOnly"
+              :stacked="!embedded"
+              :label="trans('designer.fieldTable.rowNumberLabel')"
+            >
+              <field-boolean v-model="column.rowNumber" @commit="commit" />
+            </designer-field>
+            <designer-field
+              v-if="rowsBinding && !column.rowNumber"
+              :stacked="!embedded"
+              :label="trans('designer.fieldTable.bindingPlaceholder')"
+            >
+              <t-input
+                v-model="column.bind"
+                :readonly="widthOnly"
+                :spellcheck="false"
+                @blur="!widthOnly && commit()"
               />
-            </div>
-          </designer-field>
-        </div>
-        <field-table-header-style
-          v-if="!widthOnly && draft.headerVisible !== false"
-          v-model="column.headerStyle"
-          :column="column"
-          :table-props="draft"
-          @commit="commit"
-        />
-        <!-- 高级设置：对齐 / 字体 / 颜色 / 格式化 / 空值 / 动态合并 / 宽度钳制 -->
-        <div
-          v-if="!widthOnly && (expanded || expandedColumnIndex === index)"
-          class="field-table__advanced flex flex-col gap-2"
-        >
-          <designer-field-group
-            :label="trans('designer.fieldTable.bodyStyleLabel')"
-          >
-            <div class="field-table__settings-grid">
-              <designer-field :label="trans('designer.fieldTable.alignTitle')">
+              <template #actions>
+                <t-button
+                  v-if="!widthOnly"
+                  variant="text"
+                  shape="square"
+                  :title="trans('designer.fieldTable.pickFieldButtonTitle')"
+                  :aria-label="
+                    trans('designer.fieldTable.pickFieldButtonTitle')
+                  "
+                  @click="openColumnBinding(index)"
+                >
+                  <icon name="link" class="h-3.5 w-3.5" />
+                </t-button>
+              </template>
+            </designer-field>
+            <designer-field
+              class="field-table__width-field"
+              :stacked="!embedded"
+              :label="trans('designer.fieldTable.widthModeTitle')"
+            >
+              <div class="field-table__width">
                 <t-select
-                  v-model="column.align"
+                  :model-value="column.widthMode ?? 'weight'"
                   :popup-props="popupProps"
-                  :options="alignOptions"
-                  @popup-visible-change="onVisibleChange"
-                  @change="commit"
-                />
-              </designer-field>
-              <designer-field :label="trans('designer.fieldTable.vAlignTitle')">
-                <t-select
-                  :model-value="column.vAlign ?? 'middle'"
-                  :popup-props="popupProps"
-                  :options="vAlignOptions"
+                  :options="widthModeOptions"
+                  class="field-table__width-mode"
                   @popup-visible-change="onVisibleChange"
                   @update:model-value="
                     (value: unknown) => {
-                      column.vAlign = String(value) as TableColumn['vAlign']
+                      column.widthMode = String(
+                        value,
+                      ) as TableColumn['widthMode']
                       commit()
                     }
                   "
                 />
-              </designer-field>
-              <designer-field
-                :label="trans('designer.fieldTable.fontSizeTitle')"
-              >
                 <t-input-number
-                  :model-value="column.fontSize ?? 9"
+                  v-model="column.width"
                   theme="normal"
-                  :min="4"
-                  :max="60"
-                  :step="0.5"
-                  :suffix="trans('elements.tableElement.fontSizeUnit')"
-                  @update:model-value="
-                    (value: unknown) => {
-                      column.fontSize = Number(value)
-                      commit()
-                    }
-                  "
+                  :min="0.2"
+                  :step="0.1"
+                  :suffix="columnWidthSuffix(column)"
+                  @blur="commit"
                 />
-              </designer-field>
-              <designer-field :label="trans('designer.fieldTable.boldTitle')">
-                <t-switch
-                  :model-value="column.bold === true"
-                  @update:model-value="
-                    (value: unknown) => {
-                      column.bold = value === true
-                      commit()
-                    }
-                  "
-                />
-              </designer-field>
-              <designer-field
-                :label="trans('designer.fieldTable.textColorTitle')"
-              >
-                <field-color
-                  :model-value="column.color ?? ''"
-                  @update:model-value="
-                    (value: unknown) => {
-                      column.color = String(value)
-                      commit()
-                    }
-                  "
-                />
-              </designer-field>
-              <designer-field
-                :label="trans('designer.fieldTable.backgroundTitle')"
-              >
-                <field-color
-                  :model-value="column.background ?? ''"
-                  allow-none
-                  @update:model-value="
-                    (value: unknown) => {
-                      column.background = String(value)
-                      commit()
-                    }
-                  "
-                />
-              </designer-field>
-              <designer-field :label="trans('designer.fieldTable.wrapTitle')">
-                <t-switch
-                  :model-value="column.wrap !== false"
-                  @update:model-value="
-                    (value: unknown) => {
-                      column.wrap = value === true
-                      commit()
-                    }
-                  "
-                />
-              </designer-field>
-            </div>
-          </designer-field-group>
-          <designer-field-group
-            :label="trans('designer.fieldTable.dataFormatLabel')"
+              </div>
+            </designer-field>
+          </div>
+          <div
+            v-if="!widthOnly && activeAdvancedColumn === index && activeFormat"
+            class="field-table__advanced"
           >
             <div class="field-table__settings-grid">
-              <designer-field :label="trans('designer.fieldTable.formatTitle')">
+              <designer-field
+                :stacked="!embedded"
+                :label="trans('designer.fieldTable.formatTitle')"
+              >
                 <div class="field-table__stack flex flex-col gap-1">
                   <t-select
-                    :model-value="column.format?.type ?? 'none'"
-                    :popup-props="popupProps"
-                    :options="formatTypeOptions"
-                    @popup-visible-change="onVisibleChange"
-                    @update:model-value="
-                      (value: unknown) => {
-                        ensureColumnFormat(column).type = String(
-                          value,
-                        ) as NonNullable<TableColumn['format']>['type']
-                        commit()
-                      }
+                    :model-value="activeFormat.selected"
+                    :placeholder="
+                      trans('designer.variableText.reselectFormatter')
                     "
+                    :popup-props="popupProps"
+                    :options="activeFormat.options"
+                    @popup-visible-change="onVisibleChange"
+                    @update:model-value="setColumnFormat(column, $event)"
                   />
+                  <hint-text v-if="!activeFormat.selected" variant="danger">
+                    {{ trans('designer.variableText.incompatibleFormatter') }}
+                  </hint-text>
                   <t-input-number
-                    v-if="
-                      column.format?.type === 'number' ||
-                      column.format?.type === 'thousand' ||
-                      column.format?.type === 'currency'
+                    v-else-if="
+                      activeFormat.selected === 'number' ||
+                      activeFormat.selected === 'thousand' ||
+                      activeFormat.selected === 'currency'
                     "
                     :model-value="column.format?.digits ?? 2"
                     theme="normal"
@@ -522,7 +583,7 @@ function setSummaryText(index: number, text: string): void {
                     @blur="commit"
                   />
                   <t-input
-                    v-if="column.format?.type === 'date'"
+                    v-else-if="activeFormat.selected === 'date'"
                     :model-value="column.format?.pattern ?? 'yyyy-MM-dd'"
                     :spellcheck="false"
                     :placeholder="
@@ -538,6 +599,7 @@ function setSummaryText(index: number, text: string): void {
                 </div>
               </designer-field>
               <designer-field
+                :stacked="!embedded"
                 :label="trans('designer.fieldTable.nullTextTitle')"
               >
                 <t-input
@@ -555,6 +617,7 @@ function setSummaryText(index: number, text: string): void {
               </designer-field>
               <designer-field
                 v-if="rowsBinding"
+                :stacked="!embedded"
                 :label="trans('designer.fieldTable.mergeSameTitle')"
                 :help="trans('designer.fieldTable.mergeSameHelp')"
               >
@@ -569,12 +632,9 @@ function setSummaryText(index: number, text: string): void {
                 />
               </designer-field>
             </div>
-          </designer-field-group>
-          <designer-field-group
-            :label="trans('designer.fieldTable.widthLimitsLabel')"
-          >
             <div class="field-table__settings-grid">
               <designer-field
+                :stacked="!embedded"
                 :label="trans('designer.fieldTable.minWidthTitle')"
               >
                 <t-input-number
@@ -593,6 +653,7 @@ function setSummaryText(index: number, text: string): void {
                 />
               </designer-field>
               <designer-field
+                :stacked="!embedded"
                 :label="trans('designer.fieldTable.maxWidthTitle')"
               >
                 <t-input-number
@@ -611,8 +672,29 @@ function setSummaryText(index: number, text: string): void {
                 />
               </designer-field>
             </div>
-          </designer-field-group>
+          </div>
         </div>
+        <p v-if="!widthOnly" class="text-ink-dim mb-2">
+          {{ trans('designer.fieldTable.columnStylePriorityHint') }}
+        </p>
+        <field-table-column-style
+          v-if="!widthOnly && draft.headerVisible !== false"
+          :model-value="column.headerStyle"
+          :column="column"
+          :table-props="draft"
+          kind="header"
+          @update:model-value="column.headerStyle = $event ?? undefined"
+          @commit="commit"
+        />
+        <field-table-column-style
+          v-if="!widthOnly"
+          :model-value="column.bodyStyle"
+          :column="column"
+          :table-props="draft"
+          kind="body"
+          @update:model-value="updateBodyStyle(column, $event)"
+          @commit="commit"
+        />
       </div>
       <t-button v-if="!embedded" block variant="outline" @click="addNewColumn">
         <template #icon><icon name="plus" class="h-3.5 w-3.5" /></template>
@@ -682,11 +764,6 @@ function setSummaryText(index: number, text: string): void {
             />
           </designer-field>
         </div>
-        <field-table-cell-style
-          :model-value="summary.columns[String(index)]?.style"
-          @update:model-value="summaryEntry(index).style = $event"
-          @commit="commit"
-        />
       </div>
     </div>
 
@@ -715,36 +792,51 @@ function setSummaryText(index: number, text: string): void {
 .field-table__entry {
   padding: 8px;
   border: 1px solid var(--color-edge);
+  padding-left: 24px;
   border-radius: var(--td-radius-default);
 }
-/* 可排序列卡片：手柄独立于表单区（左缘垂直居中），标题/正文表单按统一标签宽对齐 */
+.field-table__entry--embedded {
+  padding: 0;
+  border: 0;
+}
+.field-table__entry--embedded .field-table__configuration {
+  padding: 12px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--td-radius-default);
+  background: var(--color-panel);
+}
+/* 可排序列卡片的拖拽手柄位于左缘。 */
 .field-table__entry--dragging {
   opacity: 0.5;
 }
 .field-table__entry--drop {
   box-shadow: inset 0 2px 0 var(--td-brand-color);
 }
-/* 宽容器形态：列定义卡片内部双列排布，减少纵向堆叠 */
-.field-table__entry--wide .field-table__entry-body {
+.field-table__configuration {
+  container: table-column / inline-size;
+}
+.field-table__entry-body,
+.field-table__settings-grid,
+.field-table__advanced {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px 12px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.field-table__entry--wide .field-table__settings-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.field-table__entry--wide .designer-field {
-  margin-bottom: 0;
 }
 .field-table__entry-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
 }
-.field-table__settings-grid {
-  display: grid;
-  gap: 8px 12px;
+.field-table__width-field {
+  grid-column: 1 / -1;
 }
+
+.field-table__entry-body > .designer-field,
+.field-table__settings-grid > .designer-field {
+  margin: 0;
+}
+.field-table__column-title {
+  grid-column: 1 / -1;
+}
+
 .field-table__grip {
   top: 50%;
   transform: translateY(-50%);

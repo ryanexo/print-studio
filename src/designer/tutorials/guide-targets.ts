@@ -304,6 +304,22 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
       getElement: (context) => {
         return textQuery(
           activeDialog(context)?.querySelectorAll<HTMLElement>(
+            '[data-settings-section]',
+          ) ?? [],
+          params(context, 'text'),
+        )
+      },
+      id: 'dialog.settings-section',
+      selector: '$dialog [data-settings-section]',
+    },
+    disposers,
+  )
+  register(
+    ctx,
+    {
+      getElement: (context) => {
+        return textQuery(
+          activeDialog(context)?.querySelectorAll<HTMLElement>(
             '.t-tabs__nav-item',
           ) ?? [],
           params(context, 'text'),

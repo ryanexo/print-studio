@@ -2,8 +2,8 @@ import { trans } from '@/locales/runtime'
 /**
  * 数据上下文（Data Context）：绑定表达式的解析与求值。
  *
- * - 路径解析：`data.orderNo`、`items[0].name`、相对字段 `quantity`、`$index`
- *   （解析顺序：$index → 循环栈由内向外 → 根数据）
+ * - 路径解析：`data.orderNo`、`items[0].name`、相对字段 `quantity`、`$index`、`$rowNumber`
+ *   （解析顺序：特殊行变量 → 循环栈由内向外 → 根数据）
  * - 内嵌表达式：字符串中的 `{{ 路径 | 格式:参数 }}`
  * - 格式化器：number / thousand / currency / date / upper / lower
  * - 节点解析：结构化绑定（表格 rows ← 数组）+ 字符串属性模板替换
@@ -81,9 +81,10 @@ export function splitPath(path: string): string[] {
 
 /**
  * 解析绑定路径：
- * 1. `$index` → 最内层循环的当前序号
- * 2. 首段在循环帧 item 上（由内向外查找）→ 相对当前行取值
- * 3. 否则回退根数据（input 顶层键）
+ * 1. `$index` → 最内层循环的当前索引（从 0 开始）
+ * 2. `$rowNumber` → 最内层循环的显示序号（从 1 开始）
+ * 3. 首段在循环帧 item 上（由内向外查找）→ 相对当前行取值
+ * 4. 否则回退根数据（input 顶层键）
  */
 export function resolvePath(context: DataContext, path: string): unknown {
   const trimmed = path.trim()
@@ -92,6 +93,10 @@ export function resolvePath(context: DataContext, path: string): unknown {
   }
   if (trimmed === '$index') {
     return context.loops[context.loops.length - 1]?.index
+  }
+  if (trimmed === '$rowNumber') {
+    const index = context.loops[context.loops.length - 1]?.index
+    return index === undefined ? undefined : index + 1
   }
   const segments = splitPath(trimmed)
   if (segments.length === 0) {

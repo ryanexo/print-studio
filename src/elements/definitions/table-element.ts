@@ -96,7 +96,7 @@ const summaryValue: InspectorValueAccessor = {
 
 const headerBoldValue: InspectorValueAccessor = {
   get(node) {
-    if (node.props.headerBold === undefined) {
+    if (node.props.headerBold == null) {
       return 'inherit'
     }
     return node.props.headerBold ? 'bold' : 'normal'
@@ -299,7 +299,7 @@ const inspectorSections: InspectorSection[] = [
       },
     ],
     get tab() {
-      return trans('elements.tableElement.basicTab')
+      return trans('elements.tableElement.tableStyleTab')
     },
     get title() {
       return trans('elements.tableElement.basicSection')
@@ -318,7 +318,7 @@ const inspectorSections: InspectorSection[] = [
       },
     ],
     get tab() {
-      return trans('elements.tableElement.dataTab')
+      return trans('elements.tableElement.settingsBasicTab')
     },
     get title() {
       return trans('elements.tableElement.dataSection')
@@ -337,7 +337,7 @@ const inspectorSections: InspectorSection[] = [
       },
     ],
     get tab() {
-      return trans('elements.tableElement.dataTab')
+      return trans('elements.tableElement.settingsBasicTab')
     },
     get title() {
       return trans('elements.tableElement.emptyValueSection')
@@ -374,6 +374,26 @@ const inspectorSections: InspectorSection[] = [
     advanced: true,
     fields: [
       {
+        controlProps: { tableMode: 'mergeRules' },
+        key: 'mergeRules',
+        label: '',
+        stacked: true,
+        type: 'table',
+        value: tableValue,
+      },
+    ],
+    hint: () => trans('elements.tableElement.mergeRulesHint'),
+    get tab() {
+      return trans('elements.tableElement.columnsTab')
+    },
+    get title() {
+      return trans('elements.tableElement.mergeRulesLabel')
+    },
+  },
+  {
+    advanced: true,
+    fields: [
+      {
         key: 'headerHeightMode',
         get label() {
           return trans('elements.tableElement.headerHeightModeLabel')
@@ -387,6 +407,14 @@ const inspectorSections: InspectorSection[] = [
         ],
         showIf: (props) => props.headerVisible !== false,
         type: 'select',
+        value: {
+          get(node) {
+            return node.props.headerHeightMode ?? 'auto'
+          },
+          set(node, value) {
+            return { props: { ...node.props, headerHeightMode: value } }
+          },
+        },
       },
       {
         key: 'headerHeightMm',
@@ -423,15 +451,17 @@ const inspectorSections: InspectorSection[] = [
         type: 'color',
       },
       {
+        controlProps: { fallbackKey: 'fontFamily', kind: 'font' },
         key: 'headerFontFamily',
         get label() {
           return trans('elements.tableElement.fontFamilyLabel')
         },
         options: FONT_FAMILIES,
         showIf: (props) => props.headerVisible !== false,
-        type: 'select',
+        type: 'tableInheritedStyle',
       },
       {
+        controlProps: { fallbackKey: 'fontSize', kind: 'number' },
         key: 'headerFontSize',
         get label() {
           return trans('elements.tableElement.fontSizeLabel')
@@ -440,7 +470,7 @@ const inspectorSections: InspectorSection[] = [
         min: 4,
         showIf: (props) => props.headerVisible !== false,
         step: 0.5,
-        type: 'number',
+        type: 'tableInheritedStyle',
         get unit() {
           return trans('elements.tableElement.fontSizeUnit')
         },
@@ -510,8 +540,17 @@ const inspectorSections: InspectorSection[] = [
         options: vAlignOptions(),
         showIf: (props) => props.headerVisible !== false,
         type: 'select',
+        value: {
+          get(node) {
+            return node.props.headerVAlign ?? 'middle'
+          },
+          set(node, value) {
+            return { props: { ...node.props, headerVAlign: value } }
+          },
+        },
       },
       {
+        controlProps: { fallbackKey: 'padding', kind: 'number' },
         key: 'headerPaddingMm',
         get label() {
           return trans('elements.tableElement.headerPaddingLabel')
@@ -520,7 +559,7 @@ const inspectorSections: InspectorSection[] = [
         min: 0,
         showIf: (props) => props.headerVisible !== false,
         step: 0.5,
-        type: 'number',
+        type: 'tableInheritedStyle',
         get unit() {
           return trans('elements.tableElement.distanceUnit')
         },
@@ -532,6 +571,14 @@ const inspectorSections: InspectorSection[] = [
         },
         showIf: (props) => props.headerVisible !== false,
         type: 'boolean',
+        value: {
+          get(node) {
+            return node.props.headerWrap ?? true
+          },
+          set(node, value) {
+            return { props: { ...node.props, headerWrap: value } }
+          },
+        },
       },
     ],
     get tab() {
@@ -547,21 +594,7 @@ const inspectorSections: InspectorSection[] = [
       {
         controlProps: { inheritable: true },
         key: 'headerBorders',
-        get label() {
-          return trans('elements.tableElement.headerBordersLabel')
-        },
-        presentation: 'inset',
-        showIf: (props) => props.headerVisible !== false,
-        stacked: true,
-        type: 'tableBorders',
-      },
-      {
-        controlProps: { sideMode: 'headerBottom' },
-        key: 'borders.headerBottom',
-        get label() {
-          return trans('elements.tableElement.headerBottomBorderLabel')
-        },
-        presentation: 'group',
+        label: '',
         showIf: (props) => props.headerVisible !== false,
         stacked: true,
         type: 'tableBorders',
@@ -590,7 +623,7 @@ const inspectorSections: InspectorSection[] = [
       },
     ],
     get tab() {
-      return trans('elements.tableElement.headerTab')
+      return trans('elements.tableElement.printTab')
     },
     get title() {
       return trans('elements.tableElement.headerPaginationSection')
@@ -619,7 +652,7 @@ const inspectorSections: InspectorSection[] = [
       },
     ],
     get tab() {
-      return trans('elements.tableElement.basicTab')
+      return trans('elements.tableElement.tableStyleTab')
     },
     get title() {
       return trans('elements.tableElement.appearanceSection')
@@ -650,6 +683,16 @@ const inspectorSections: InspectorSection[] = [
           return trans('elements.tableElement.fontSizeUnit')
         },
       },
+    ],
+    get tab() {
+      return trans('elements.tableElement.tableStyleTab')
+    },
+    get title() {
+      return trans('elements.tableElement.textStyleSection')
+    },
+  },
+  {
+    fields: [
       {
         batchEditable: true,
         key: 'color',
@@ -658,12 +701,74 @@ const inspectorSections: InspectorSection[] = [
         },
         type: 'color',
       },
+      {
+        advanced: true,
+        batchEditable: true,
+        key: 'bodyAlign',
+        get label() {
+          return trans('elements.tableElement.bodyAlignLabel')
+        },
+        options: [
+          {
+            get label() {
+              return trans('elements.tableElement.bodyFollowColumnOption')
+            },
+            value: '',
+          },
+          ...alignHOptions(),
+        ],
+        type: 'select',
+      },
+      {
+        advanced: true,
+        batchEditable: true,
+        key: 'bodyVAlign',
+        get label() {
+          return trans('elements.tableElement.bodyVAlignLabel')
+        },
+        options: [
+          {
+            get label() {
+              return trans('elements.tableElement.bodyFollowColumnOption')
+            },
+            value: '',
+          },
+          ...vAlignOptions(),
+        ],
+        type: 'select',
+      },
+      {
+        advanced: true,
+        batchEditable: true,
+        key: 'bodyBold',
+        get label() {
+          return trans('elements.tableElement.bodyBoldLabel')
+        },
+        type: 'boolean',
+      },
+      {
+        advanced: true,
+        batchEditable: true,
+        key: 'bodyWrap',
+        get label() {
+          return trans('elements.tableElement.bodyWrapLabel')
+        },
+        type: 'boolean',
+        value: {
+          get(node) {
+            return node.props.bodyWrap ?? true
+          },
+          set(node, value) {
+            return { props: { ...node.props, bodyWrap: value } }
+          },
+        },
+      },
     ],
     get tab() {
       return trans('elements.tableElement.basicTab')
     },
     get title() {
-      return trans('elements.tableElement.textStyleSection')
+      return trans('elements.tableElement.bodyStyleSection')
     },
   },
   {
@@ -686,7 +791,7 @@ const inspectorSections: InspectorSection[] = [
       },
     ],
     get tab() {
-      return trans('elements.tableElement.basicTab')
+      return trans('elements.tableElement.tableStyleTab')
     },
     get title() {
       return trans('elements.tableElement.cellStyleSection')
@@ -1089,7 +1194,6 @@ export const tableElement = defineElement({
       color: '#222222',
       columns: [
         {
-          align: 'left',
           title: trans('elements.tableElement.defaultNameColumn'),
           width: 2,
         },
@@ -1099,7 +1203,6 @@ export const tableElement = defineElement({
           width: 1,
         },
         {
-          align: 'left',
           title: trans('elements.tableElement.defaultNotesColumn'),
           width: 1.5,
         },
@@ -1156,10 +1259,11 @@ export const tableElement = defineElement({
   icon: 'table',
   get inspectorSections() {
     const tabs = [
-      'dataTab',
+      'settingsBasicTab',
       'columnsTab',
-      'headerTab',
+      'tableStyleTab',
       'basicTab',
+      'headerTab',
       'summaryTab',
       'printTab',
     ].map((key) => trans(`elements.tableElement.${key}`))
@@ -1328,8 +1432,19 @@ export const tableElement = defineElement({
       boxHeightMm: tableProps.boxHeightMm ?? node.height,
     } as unknown as Record<string, unknown>
     const rowsBinding = node.bindings?.rows
+    const rowOffset = tableProps.rowOffset ?? 0
     if (!rowsBinding) {
-      return { props }
+      if (!tableProps.columns.some((column) => column.rowNumber)) {
+        return { props }
+      }
+      const rows = tableProps.rows.map((row, index) => {
+        return tableProps.columns.map((column, columnIndex) => {
+          return column.rowNumber
+            ? String(rowOffset + index + 1)
+            : (row[columnIndex] ?? '')
+        })
+      })
+      return { props: { ...props, rows } }
     }
     const skipKeys = new Set(['mergeRules', 'rows', 'sourceRows'])
     const collection = resolvePath(context, rowsBinding)
@@ -1341,14 +1456,16 @@ export const tableElement = defineElement({
       )
       return { props: { ...props, rows: [], sourceRows: [] }, skipKeys }
     }
-    const columns = Array.isArray(props.columns) ? props.columns : []
     const rows = collection.map((item, index) => {
       const child = createChildContext(context, {
         collectionPath: rowsBinding,
         index,
         item,
       })
-      return columns.map((column) => {
+      return tableProps.columns.map((column) => {
+        if (column.rowNumber) {
+          return String(rowOffset + index + 1)
+        }
         const bind =
           column.bind || guessColumnBind(String(column.title ?? ''), item)
         if (!bind) {
@@ -1383,7 +1500,12 @@ export const tableElement = defineElement({
   resolvePreviewProps({ props }) {
     return { ...createTablePreviewProps(asTableProps(props)) }
   },
-  settingsDialog: { layout: 'workspace' },
+  settingsDialog: {
+    get basicTab() {
+      return trans('elements.tableElement.settingsBasicTab')
+    },
+    layout: 'workspace',
+  },
   shortcut: 'g',
   toHtml(ctx) {
     const props = asTableProps(ctx.props)

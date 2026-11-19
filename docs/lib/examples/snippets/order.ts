@@ -83,12 +83,19 @@ export function buildOrder(studio: Designer) {
     props: {
       columns: [
         { title: '商品', bind: 'name', width: 3, align: 'left' },
-        { title: '数量', bind: 'quantity', width: 1, align: 'right' },
+        {
+          title: '数量',
+          bind: 'quantity',
+          width: 1,
+          align: 'right',
+          bodyStyle: { align: 'right' },
+        },
         {
           title: '金额',
           bind: 'amount',
           width: 2,
           align: 'right',
+          bodyStyle: { align: 'right' },
           format: { type: 'number', digits: 2 },
         },
       ],

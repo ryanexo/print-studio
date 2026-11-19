@@ -28,7 +28,6 @@ import { trans } from '@/locales/runtime'
 import DesignerField from '../forms/designer-field.vue'
 import VariableTextField from '../variable-text/variable-text-field.vue'
 import FieldBoolean from './field-boolean.vue'
-import FieldTableMergeRules from './field-table-merge-rules.vue'
 import FieldTable from './field-table.vue'
 import { resolveTablePreviewLayout } from './table-preview-layout'
 import { useTableColumnResize } from './use-table-column-resize'
@@ -46,7 +45,6 @@ const emit = defineEmits<{ commit: [] }>()
 const ctx = useEditorContext()
 const store = ctx.store()
 const selectedColumn = ref(0)
-const advancedColumn = ref(false)
 const viewport = ref<HTMLElement>()
 const viewportWidth = ref(0)
 let resizeFrame: number | undefined
@@ -76,7 +74,11 @@ const pixelsPerMm = computed(() => {
 })
 const previewRows = computed(() => {
   let resolved = tableProps.value
-  if (props.node && props.bindings?.rows) {
+  if (
+    props.node &&
+    (props.bindings?.rows ||
+      resolved.columns.some((column) => column.rowNumber))
+  ) {
     const warnings = new WarningCollector()
     const context = createDataContext(buildSampleInput(store.document.data))
     context.elements = ctx.elements
@@ -149,7 +151,6 @@ const {
 } = useTableColumns({
   createColumn(number) {
     return {
-      align: 'left',
       title: trans('designer.fieldTable.defaultColumnTitle', {
         columnNumber: number,
       }),
@@ -365,7 +366,16 @@ onBeforeUnmount(() => {
                   >
                     <icon name="table" class="h-3.5 w-3.5" />
                     <span>{{ columnLabel(index) }}</span>
-                    <span v-if="column.bind" class="table-structure__binding">
+                    <span
+                      v-if="column.rowNumber"
+                      class="table-structure__binding"
+                    >
+                      {{ trans('designer.fieldTable.rowNumberLabel') }}
+                    </span>
+                    <span
+                      v-else-if="column.bind"
+                      class="table-structure__binding"
+                    >
                       {{ column.bind }}
                     </span>
                   </button>
@@ -472,80 +482,54 @@ onBeforeUnmount(() => {
       :title="trans('designer.tableStructure.columnSection')"
     >
       <div class="table-structure__section-content">
-        <div class="table-structure__selection">
-          <span>
-            {{
-              trans('designer.tableStructure.columnSettings', {
-                number: selectedColumnIndex + 1,
-              })
-            }}
-          </span>
-          <t-button
-            v-if="!widthOnly"
-            variant="text"
-            shape="square"
-            :title="trans('designer.tableStructure.advancedColumn')"
-            :aria-label="trans('designer.tableStructure.advancedColumn')"
-            :aria-expanded="advancedColumn"
-            @click="advancedColumn = !advancedColumn"
-          >
-            <icon name="sliders" class="h-3.5 w-3.5" />
-          </t-button>
-          <t-button
-            v-if="!widthOnly"
-            variant="text"
-            shape="square"
-            :title="trans('designer.tableStructure.moveLeft')"
-            :aria-label="trans('designer.tableStructure.moveLeft')"
-            :disabled="selectedColumnIndex === 0"
-            @click="moveColumn(selectedColumnIndex, selectedColumnIndex - 1)"
-          >
-            <icon name="undo" class="h-3.5 w-3.5" />
-          </t-button>
-          <t-button
-            v-if="!widthOnly"
-            variant="text"
-            shape="square"
-            :title="trans('designer.tableStructure.moveRight')"
-            :aria-label="trans('designer.tableStructure.moveRight')"
-            :disabled="selectedColumnIndex === tableProps.columns.length - 1"
-            @click="moveColumn(selectedColumnIndex, selectedColumnIndex + 1)"
-          >
-            <icon name="redo" class="h-3.5 w-3.5" />
-          </t-button>
-          <t-button
-            v-if="!widthOnly"
-            variant="text"
-            theme="danger"
-            shape="square"
-            :title="trans('designer.fieldTable.deleteColumnTitle')"
-            :aria-label="trans('designer.fieldTable.deleteColumnTitle')"
-            @click="removeColumn"
-          >
-            <icon name="trash" class="h-3.5 w-3.5" />
-          </t-button>
-        </div>
         <field-table
-          v-if="tableProps.columns.length"
           :props-object="model"
           :bindings="bindings"
           table-mode="columns"
           :column-index="selectedColumnIndex"
           :width-only="widthOnly"
           embedded
-          :expanded="advancedColumn"
           @update:props-object="updateProps($event)"
           @commit="commit"
-        />
+        >
+          <template #column-actions>
+            <t-button
+              size="small"
+              variant="text"
+              shape="square"
+              :title="trans('designer.tableStructure.moveLeft')"
+              :aria-label="trans('designer.tableStructure.moveLeft')"
+              :disabled="selectedColumnIndex === 0"
+              @click="moveColumn(selectedColumnIndex, selectedColumnIndex - 1)"
+            >
+              <icon name="arrow-right" class="h-3.5 w-3.5 rotate-180" />
+            </t-button>
+            <t-button
+              size="small"
+              variant="text"
+              shape="square"
+              :title="trans('designer.tableStructure.moveRight')"
+              :aria-label="trans('designer.tableStructure.moveRight')"
+              :disabled="selectedColumnIndex === tableProps.columns.length - 1"
+              @click="moveColumn(selectedColumnIndex, selectedColumnIndex + 1)"
+            >
+              <icon name="arrow-right" class="h-3.5 w-3.5" />
+            </t-button>
+            <t-button
+              size="small"
+              variant="text"
+              theme="danger"
+              shape="square"
+              :title="trans('designer.fieldTable.deleteColumnTitle')"
+              :aria-label="trans('designer.fieldTable.deleteColumnTitle')"
+              @click="removeColumn"
+            >
+              <icon name="trash" class="h-3.5 w-3.5" />
+            </t-button>
+          </template>
+        </field-table>
       </div>
     </form-block>
-    <field-table-merge-rules
-      v-if="!widthOnly"
-      :props-object="model"
-      :bindings="bindings"
-      @update:props-object="model = $event"
-      @commit="commit"
-    />
   </div>
 </template>
 
@@ -642,30 +626,10 @@ onBeforeUnmount(() => {
   color: var(--color-ink-dim);
   font-size: 11px;
 }
-.table-structure__selection {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
 .table-structure__header-input :deep(.variable-text) {
   background: var(--color-panel-3);
 }
 .table-structure__header-input :deep(.variable-text__editor) {
   font: inherit;
-}
-.table-structure :deep(.field-table__entry--sortable) {
-  padding: 0;
-  border: 0;
-}
-.table-structure :deep(.field-table__entry--wide .field-table__entry-body),
-.table-structure :deep(.field-table__entry--wide .field-table__advanced) {
-  grid-template-columns: minmax(0, 1fr);
-}
-@container (min-width: 520px) {
-  .table-structure :deep(.field-table__entry--wide .field-table__entry-body),
-  .table-structure :deep(.field-table__entry--wide .field-table__advanced) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 </style>

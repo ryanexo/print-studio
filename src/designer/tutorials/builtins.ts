@@ -232,6 +232,8 @@ function createDetailsTable(
       return {
         align: column.align,
         bind: column.bind,
+        bodyStyle:
+          column.align === 'left' ? undefined : { align: column.align },
         title: label(course, column.key),
         width: index === 0 ? 2 : 1,
       }

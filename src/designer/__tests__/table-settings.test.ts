@@ -5,12 +5,20 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick, toRaw } from 'vue'
 
+import { readInspectorValue } from '@/core/inspector'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
 import { tableElement } from '@/elements/definitions/table-element'
+import {
+  resolveTableContinuation,
+  updateTableContinuationPresentation,
+} from '@/elements/table/table-continuation'
 
+import ElementSettingsWorkspace from '../components/dialogs/element-settings-workspace.vue'
+import FieldInheritanceMode from '../components/fields/field-inheritance-mode.vue'
+import FieldTableColumnStyle from '../components/fields/field-table-column-style.vue'
 import FieldTableDataSource from '../components/fields/field-table-data-source.vue'
-import FieldTableHeaderStyle from '../components/fields/field-table-header-style.vue'
+import FieldTableInheritedStyle from '../components/fields/field-table-inherited-style.vue'
 import FieldTableMergeRules from '../components/fields/field-table-merge-rules.vue'
 import FieldTableStructure from '../components/fields/field-table-structure.vue'
 import FieldTable from '../components/fields/field-table.vue'
@@ -55,6 +63,24 @@ function mountStructure() {
   return { editor: wrapper.getComponent(FieldTableStructure), node, wrapper }
 }
 
+function mountStructureWorkspace() {
+  const node = ctx.store().element.add('table')
+  if (!node) {
+    throw new Error('Missing table node')
+  }
+  const wrapper = mount(ElementSettingsWorkspace, {
+    attachTo: document.body,
+    global: { stubs: { BaseDialog: true } },
+    props: {
+      modelValue: '结构与列',
+      node,
+      sections: tableElement.inspectorSections,
+    },
+  })
+  wrappers.push(wrapper)
+  return { node, wrapper }
+}
+
 function getButton(wrapper: Pick<VueWrapper, 'findAll'>, label: string) {
   const button = wrapper.findAll('button').find((entry) => {
     return entry.text() === label
@@ -93,6 +119,122 @@ afterEach(() => {
 })
 
 describe('table settings', () => {
+  it('shows inherited table values and restores inheritance without writing defaults', async () => {
+    const node = ctx.store().element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    const fields = tableElement.inspectorSections.flatMap(
+      (section) => section.fields,
+    )
+    const field = fields.find((entry) => entry.key === 'headerFontSize')
+    if (!field) {
+      throw new Error('Missing header font size')
+    }
+    const wrapper = mount(InspectorField, {
+      attachTo: document.body,
+      props: { field, node },
+    })
+    wrappers.push(wrapper)
+    const control = wrapper.getComponent(FieldTableInheritedStyle)
+    expect(control.text()).toContain('当前：9')
+    expect(node.props.headerFontSize).toBeUndefined()
+    ctx.store().element.updateProps(node.id, { fontSize: 14 })
+    await nextTick()
+    expect(control.text()).toContain('当前：14')
+    control
+      .getComponent(FieldInheritanceMode)
+      .vm.$emit('update:modelValue', false)
+    await nextTick()
+    expect(node.props.headerFontSize).toBe(14)
+    ctx.store().element.updateProps(node.id, { fontSize: 18 })
+    await nextTick()
+    expect(node.props.headerFontSize).toBe(14)
+    control
+      .getComponent(FieldInheritanceMode)
+      .vm.$emit('update:modelValue', true)
+    await nextTick()
+    expect(node.props.headerFontSize).toBeUndefined()
+    expect(control.text()).toContain('当前：18')
+  })
+
+  it('classifies common styles and shows effective header defaults', () => {
+    const node = ctx.store().element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    const sections = tableElement.inspectorSections
+    expect(new Set(sections.map((section) => section.title)).size).toBe(
+      sections.length,
+    )
+
+    function findField(key: string) {
+      const section = sections.find((entry) =>
+        entry.fields.some((field) => field.key === key),
+      )
+      const field = section?.fields.find((entry) => entry.key === key)
+      if (!field || !section) {
+        throw new Error('Missing field: ' + key)
+      }
+      return { field, section }
+    }
+    for (const key of [
+      'fontFamily',
+      'fontSize',
+      'padding',
+      'background',
+      'borders',
+    ]) {
+      expect(findField(key).section.tab).toBe('表格样式')
+    }
+    for (const key of ['color', 'bodyAlign', 'bodyWrap']) {
+      expect(findField(key).section.tab).toBe('表体样式')
+    }
+    expect(readInspectorValue(node, findField('headerHeightMode').field)).toBe(
+      'auto',
+    )
+    expect(readInspectorValue(node, findField('headerVAlign').field)).toBe(
+      'middle',
+    )
+    expect(readInspectorValue(node, findField('headerWrap').field)).toBe(true)
+    expect(readInspectorValue(node, findField('bodyWrap').field)).toBe(true)
+    expect(node.props.headerWrap).toBeUndefined()
+  })
+
+  it('persists continuation settings that follow the continuation table', () => {
+    const source = ctx.store().element.add('table')
+    const target = ctx.store().element.add('table')
+    if (!source || !target) {
+      throw new Error('Missing table')
+    }
+    source.props.headerFontSize = 20
+    source.props.headerBold = false
+    const next = updateTableContinuationPresentation(
+      target.props,
+      'headerFontSize',
+      { ...target.props, headerFontSize: undefined },
+    )
+    const props = updateTableContinuationPresentation(next, 'headerBold', {
+      ...next,
+      headerBold: undefined,
+    })
+    const saved = JSON.parse(JSON.stringify(props)) as Record<string, unknown>
+    const resolved = resolveTableContinuation(source, {
+      ...target,
+      props: saved,
+    })
+    expect(resolved.props.headerFontSize).toBeNull()
+    expect(resolved.props.headerBold).toBeNull()
+    const fields = tableElement.inspectorSections.flatMap(
+      (section) => section.fields,
+    )
+    const bold = fields.find((field) => field.key === 'headerBold')
+    if (!bold) {
+      throw new Error('Missing header bold field')
+    }
+    expect(readInspectorValue(resolved, bold)).toBe('inherit')
+  })
+
   it('excludes the duplicate preview and generic row binding controls', () => {
     const fields = tableElement.inspectorSections.flatMap((section) => {
       return section.fields
@@ -165,6 +307,7 @@ describe('table settings', () => {
 
   it('starts independent header styles from inherited values and resets to inheritance', async () => {
     const { editor, node } = mountStructure()
+    await editor.get('.table-structure__column-button').trigger('click')
     ctx.store().element.updateProps(node.id, {
       headerBold: false,
       headerFontSize: 16,
@@ -172,10 +315,10 @@ describe('table settings', () => {
       headerWrap: false,
     })
     await nextTick()
-    const styleEditor = editor.getComponent(FieldTableHeaderStyle)
-    const toggle = styleEditor.getComponent({ name: 'TSwitch' })
-    expect(styleEditor.find('.table-header-style__grid').exists()).toBe(false)
-    toggle.vm.$emit('update:modelValue', false)
+    const styleEditor = editor.getComponent(FieldTableColumnStyle)
+    const toggle = styleEditor.getComponent({ name: 'TRadioGroup' })
+    expect(styleEditor.find('.table-column-style__grid').exists()).toBe(false)
+    toggle.vm.$emit('update:modelValue', 'custom')
     await nextTick()
     const columns = node.props.columns as { headerStyle?: unknown }[]
     expect(columns[0].headerStyle).toMatchObject({
@@ -186,7 +329,7 @@ describe('table settings', () => {
     })
     expect(columns[1].headerStyle).toBeUndefined()
     expect(
-      styleEditor.findAll('.table-header-style__grid > .designer-field'),
+      styleEditor.findAll('.table-column-style__grid > .designer-field'),
     ).toHaveLength(9)
     const size = styleEditor.findAllComponents({ name: 'TInputNumber' })[0]
     size.vm.$emit('update:modelValue', 20)
@@ -194,13 +337,71 @@ describe('table settings', () => {
     expect(
       (node.props.columns as { headerStyle?: unknown }[])[0].headerStyle,
     ).toMatchObject({ fontSize: 20 })
-    toggle.vm.$emit('update:modelValue', true)
+    toggle.vm.$emit('update:modelValue', 'inherit')
     await nextTick()
     expect(
       (node.props.columns as { headerStyle?: unknown }[])[0].headerStyle,
     ).toBeUndefined()
-    expect(styleEditor.find('.table-header-style__grid').exists()).toBe(false)
+    expect(styleEditor.find('.table-column-style__grid').exists()).toBe(false)
   })
+  it('defaults all columns to inherited body styles and can reset a customization', async () => {
+    const { editor, node } = mountStructure()
+    await editor.get('.table-structure__column-button').trigger('click')
+    const styles = editor.findAllComponents(FieldTableColumnStyle)
+    for (const body of styles.filter(
+      (style) => style.props('kind') === 'body',
+    )) {
+      expect(
+        body.getComponent({ name: 'TRadioGroup' }).props('modelValue'),
+      ).toBe('inherit')
+      expect(body.find('.table-column-style__grid').exists()).toBe(false)
+    }
+    const [, body] = styles
+    const mode = body.getComponent({ name: 'TRadioGroup' })
+    mode.vm.$emit('update:modelValue', 'custom')
+    await nextTick()
+    expect(mode.props('modelValue')).toBe('custom')
+    expect(body.find('.table-column-style__grid').exists()).toBe(true)
+
+    mode.vm.$emit('update:modelValue', 'inherit')
+    await nextTick()
+    expect(mode.props('modelValue')).toBe('inherit')
+    expect(node.props.columns).toMatchObject([{}, {}, {}])
+    expect(body.find('.table-column-style__grid').exists()).toBe(false)
+  })
+
+  it('ignores legacy column body fields when deciding inheritance', async () => {
+    const { editor, node } = mountStructure()
+    await editor.get('.table-structure__column-button').trigger('click')
+    const columns = (node.props.columns as { align?: string }[]).map(
+      (column, index) => {
+        return index === 0 ? { ...column, align: 'center' } : column
+      },
+    )
+    ctx.store().element.updateProps(node.id, {
+      bodyAlign: 'right',
+      columns,
+    })
+    await nextTick()
+    const [, body] = editor.findAllComponents(FieldTableColumnStyle)
+    const mode = body.getComponent({ name: 'TRadioGroup' })
+    expect(mode.props('modelValue')).toBe('inherit')
+    expect(body.find('.table-column-style__grid').exists()).toBe(false)
+
+    mode.vm.$emit('update:modelValue', 'custom')
+    await nextTick()
+    expect(node.props.columns).toMatchObject([
+      { bodyStyle: { align: 'right' } },
+      {},
+      {},
+    ])
+
+    mode.vm.$emit('update:modelValue', 'inherit')
+    await nextTick()
+    expect((node.props.columns as unknown[])[0]).not.toHaveProperty('bodyStyle')
+    expect(mode.props('modelValue')).toBe('inherit')
+  })
+
   it('keeps every summary setting in the summary tab', () => {
     const sections = tableElement.inspectorSections.filter((section) => {
       return section.tab === '汇总行'
@@ -305,9 +506,13 @@ describe('table settings', () => {
       ],
     }
     const editor = mount(FieldTable, {
-      props: { expanded: true, propsObject, tableMode: 'columns' },
+      props: {
+        propsObject: { ...propsObject, rows: [['123.45']] },
+        tableMode: 'columns',
+      },
     })
     wrappers.push(editor)
+    await getButton(editor, '更多列设置').trigger('click')
     const input = editor.get('input[placeholder="小数位"]')
     await input.setValue('4')
     expect(propsObject.columns[0].format.digits).toBe(2)
@@ -316,6 +521,103 @@ describe('table settings', () => {
     expect(editor.emitted('update:propsObject')?.[0][0]).toMatchObject({
       columns: [{ format: { digits: 4 } }],
     })
+  })
+
+  it('filters formats when a column changes binding or becomes a row number', async () => {
+    const store = ctx.store()
+    store.dataSource.upsert({
+      key: 'order',
+      label: '订单',
+      sampleData: { items: [] },
+      schema: [
+        {
+          children: [
+            { name: 'code', type: 'string' },
+            { name: 'price', type: 'number' },
+            { name: 'created', type: 'date' },
+          ],
+          name: 'items',
+          type: 'array',
+        },
+      ],
+      type: 'object',
+    })
+    const editor = mount(FieldTable, {
+      props: {
+        bindings: { rows: 'order.items' },
+        propsObject: {
+          columns: [
+            { format: { digits: 1, type: 'number' }, title: 'CODE', width: 1 },
+          ],
+        },
+        tableMode: 'columns',
+      },
+    })
+    wrappers.push(editor)
+    await getButton(editor, '更多列设置').trigger('click')
+    const advanced = editor.get('.field-table__advanced')
+    const format = advanced.getComponent({ name: 'TSelect' })
+    const bindingInput = editor.get(
+      '.field-table__entry-body input[spellcheck="false"]',
+    )
+    function optionValues() {
+      return (format.props('options') as { value: string }[]).map(
+        ({ value }) => value,
+      )
+    }
+
+    expect(optionValues()).toEqual(['none', 'upper', 'lower'])
+    expect(advanced.text()).toContain('当前格式不适用于该字段类型')
+    expect(
+      advanced.find('.t-input-number input[placeholder="小数位"]').exists(),
+    ).toBe(false)
+    expect(editor.emitted('update:propsObject')).toBeUndefined()
+
+    await bindingInput.setValue('price')
+    expect(optionValues()).toEqual(['none', 'number', 'thousand', 'currency'])
+    expect(format.props('modelValue')).toBe('number')
+    expect(advanced.text()).not.toContain('当前格式不适用于该字段类型')
+    await bindingInput.setValue('created')
+    expect(optionValues()).toEqual(['none', 'date'])
+    format.vm.$emit('update:modelValue', 'date')
+    await nextTick()
+    expect(advanced.find('input[placeholder="yyyy-MM-dd"]').exists()).toBe(true)
+    expect(editor.emitted('update:propsObject')?.at(-1)?.[0]).toMatchObject({
+      columns: [{ bind: 'created', format: { type: 'date' } }],
+    })
+
+    const rowNumber = editor.getComponent({ name: 'FieldBoolean' })
+    rowNumber.vm.$emit('update:modelValue', true)
+    await nextTick()
+    expect(editor.find('button[aria-label="从数据源选取字段"]').exists()).toBe(
+      false,
+    )
+    expect(optionValues()).toEqual(['none', 'number', 'thousand', 'currency'])
+  })
+
+  it.each([
+    [
+      'only numeric',
+      [['123'], [''], ['1.25']],
+      ['none', 'number', 'thousand', 'currency'],
+    ],
+    ['only dates', [['2025-03-01'], ['2026-11-19']], ['none', 'date']],
+    ['mixed values', [['123'], ['abc']], ['none', 'upper', 'lower']],
+    ['empty', [['']], ['none', 'upper', 'lower']],
+  ])('limits formats for %s static data', async (_, rows, expected) => {
+    const editor = mount(FieldTable, {
+      props: {
+        propsObject: { columns: [{ title: '产品', width: 1 }], rows },
+        tableMode: 'columns',
+      },
+    })
+    wrappers.push(editor)
+    await getButton(editor, '更多列设置').trigger('click')
+    const format = editor
+      .get('.field-table__advanced')
+      .getComponent({ name: 'TSelect' })
+    const options = format.props('options') as { value: string }[]
+    expect(options.map(({ value }) => value)).toEqual(expected)
   })
 
   it('isolates summary entries and resets missing summary state when switching tables', async () => {
@@ -359,20 +661,45 @@ describe('table settings', () => {
     ).toBe(false)
   })
 
-  it('separates header editing, column settings and merge rules into titled sections', () => {
-    const { editor } = mountStructure()
-    const sections = editor.findAllComponents(FormBlock)
+  it('shows column styles and merge rules in separate categories', async () => {
+    const { wrapper } = mountStructureWorkspace()
+    await wrapper.get('.table-structure__column-button').trigger('click')
+    const sections = wrapper.findAll('.settings-workspace__section')
     expect(
-      sections.map((section) => {
-        return section.props('title')
-      }),
-    ).toEqual(['表头结构', '列设置', '动态合并规则'])
+      sections.map((section) => section.get('.form-block__title').text()),
+    ).toEqual(['列与表头'])
     expect(sections[0].find('.table-structure__viewport').exists()).toBe(true)
-    expect(sections[1].findComponent(FieldTable).exists()).toBe(true)
-    expect(sections[1].find('.field-table__merge-rule').exists()).toBe(false)
-    expect(sections[2].get('.form-block__actions').text()).toContain(
-      '添加合并规则',
-    )
+    expect(sections[0].findComponent(FieldTableMergeRules).exists()).toBe(false)
+    const columnStyles = sections[0]
+      .findAll('.table-column-style')
+      .filter((group) => group.isVisible())
+    expect(columnStyles.map((group) => group.get('legend').text())).toEqual([
+      '表头样式',
+      '表体样式',
+    ])
+    await getButton(wrapper, '动态合并规则').trigger('click')
+    const rules = wrapper.get('.settings-workspace__section')
+    expect(rules.find('.form-block .form-block').exists()).toBe(false)
+    expect(getButton(rules, '添加合并规则').exists()).toBe(true)
+  })
+
+  it('keeps column settings visible while selecting columns, headers and cells', async () => {
+    const { editor, node } = mountStructure()
+    ctx.store().element.updateProps(node.id, {
+      cellOverrides: { '0:0': { bold: true } },
+    })
+    await nextTick()
+    expect(editor.find('.table-structure__object-tabs').exists()).toBe(false)
+    expect(editor.find('.field-table__advanced').exists()).toBe(true)
+    expect(editor.text()).not.toContain('更多列设置')
+    await editor.findAll('.table-structure__column-button')[1].trigger('click')
+    expect(editor.text()).toContain('第 2 列')
+    await editor.get('[data-header-col="0"] [role="textbox"]').trigger('focus')
+    expect(editor.find('.field-table__advanced').exists()).toBe(true)
+    await editor.get('.table-structure__data').trigger('click')
+    expect(editor.text()).toContain('第 1 列')
+    expect(editor.find('.table-cell-style').exists()).toBe(false)
+    expect(node.props.cellOverrides).toEqual({ '0:0': { bold: true } })
   })
 
   it('collapses existing rules with summaries and only expands one without editing the document', async () => {
@@ -421,8 +748,9 @@ describe('table settings', () => {
   })
 
   it('opens newly added rules and keeps the correct rule open after deleting an earlier rule', async () => {
-    const { editor, node } = mountStructure()
-    const rulesEditor = editor.getComponent(FieldTableMergeRules)
+    const { node, wrapper } = mountStructureWorkspace()
+    await getButton(wrapper, '动态合并规则').trigger('click')
+    const rulesEditor = wrapper.getComponent(FieldTableMergeRules)
     await getButton(rulesEditor, '添加合并规则').trigger('click')
     await getButton(rulesEditor, '添加合并规则').trigger('click')
     let rules = rulesEditor.findAll('.field-table__merge-rule')
@@ -484,13 +812,24 @@ describe('table settings', () => {
     expect(node.props.rows).toEqual(originalRows)
   })
 
+  it('places data source and empty values under basic settings and removes duplicate borders', () => {
+    const sections = tableElement.inspectorSections
+    const data = sections.find((section) => section.title === '数据源')
+    const empty = sections.find((section) => section.title === '空值处理')
+    expect(data?.tab).toBe('基本设置')
+    expect(empty?.tab).toBe('基本设置')
+    const borders = sections.find((section) => section.title === '表头边框')
+    expect(borders?.fields.map((field) => field.key)).toEqual(['headerBorders'])
+    expect(borders?.fields[0].presentation).toBeUndefined()
+  })
+
   it('separates structure from header appearance', () => {
     const sections = tableElement.inspectorSections
     expect(
       sections.filter((section) => {
         return section.tab === '表头样式'
       }),
-    ).toHaveLength(5)
+    ).toHaveLength(4)
     const headerHeight = sections.find((section) => {
       return section.title === '表头高度'
     })
@@ -513,7 +852,7 @@ describe('table settings', () => {
     const headerPagination = sections.find((section) => {
       return section.title === '表头分页'
     })
-    expect(headerPagination?.tab).toBe('表头样式')
+    expect(headerPagination?.tab).toBe('打印与分页')
     expect(headerPagination?.fields.map((field) => field.key)).toEqual([
       'pagination.repeatHeader',
     ])
@@ -526,8 +865,7 @@ describe('table settings', () => {
         .some((field) => {
           return (
             field.key.startsWith('header') ||
-            field.key === 'borders.headerBottom' ||
-            field.key === 'pagination.repeatHeader'
+            field.key === 'borders.headerBottom'
           )
         }),
     ).toBe(false)
@@ -614,7 +952,10 @@ describe('table settings', () => {
     const { editor, node, wrapper } = mountStructure()
     const originalRows = structuredClone(toRaw(node.props.rows))
     ctx.store().history.reset()
-    expect(editor.findAllComponents({ name: 'TRadioGroup' })).toHaveLength(0)
+    const headerStructure = editor.getComponent(FormBlock)
+    expect(
+      headerStructure.findAllComponents({ name: 'TRadioGroup' }),
+    ).toHaveLength(0)
     await setHeaderValue(editor.get('[data-header-col="0"]'), '自定义标题')
     await getButton(editor, '添加表头行').trigger('click')
     expect(node.props.headerRows).toEqual([
@@ -664,6 +1005,7 @@ describe('table settings', () => {
       headerRows: [['Group', '', 'Notes']],
     })
     await nextTick()
+    await editor.get('.table-structure__column-button').trigger('click')
     await editor.get('button[title="向右移动列"]').trigger('click')
     expect(node.props.headerRows).toEqual([['Group', '', 'Notes']])
     expect(ctx.store().ui.toasts.at(-1)?.text).toContain('请先拆分')

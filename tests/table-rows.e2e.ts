@@ -29,7 +29,7 @@ test('edits a lightweight grid and preserves merged content through undo', async
     store.ui.openDialog('element')
     return node.id
   })
-  await page.getByRole('button', { name: '数据行' }).click()
+  await page.getByRole('button', { exact: true, name: '数据源' }).click()
   const grid = page.getByRole('grid', { name: '数据行网格' })
   const cell = (name: string) =>
     grid.getByRole('gridcell', { exact: true, name })

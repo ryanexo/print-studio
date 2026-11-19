@@ -28,7 +28,7 @@ export function resolveTableHeaderStyle(
 ): Required<TableCellOverride> {
   const style = column.headerStyle
   return {
-    align: style?.align ?? (props.headerAlign || column.align),
+    align: style?.align ?? (props.headerAlign || column.align || 'left'),
     background: style?.background ?? props.headerBackground,
     bold: style?.bold ?? props.headerBold ?? column.bold ?? true,
     color: style?.color ?? props.headerColor,
@@ -40,54 +40,52 @@ export function resolveTableHeaderStyle(
   }
 }
 
+export function resolveTableBodyStyle(
+  props: TableProps,
+  column?: TableColumn,
+  background = '',
+): Required<TableCellOverride> {
+  const style = column?.bodyStyle
+  return {
+    align: (style?.align ?? props.bodyAlign) || 'left',
+    background: style?.background ?? background,
+    bold: style?.bold ?? props.bodyBold ?? false,
+    color: style?.color ?? props.color,
+    fontFamily: style?.fontFamily ?? props.fontFamily,
+    fontSize: style?.fontSize ?? props.fontSize,
+    paddingMm: style?.paddingMm ?? props.padding,
+    vAlign: (style?.vAlign ?? props.bodyVAlign) || 'middle',
+    wrap: style?.wrap ?? props.bodyWrap ?? true,
+  }
+}
+
 export function resolveTableCellStyle(
   props: TableProps,
   cell: TableLayoutCell,
 ): ResolvedTableCellStyle {
-  const column = cell.column
-  const override = cell.override
-  const isHeader = cell.kind === 'header'
-  const header = resolveTableHeaderStyle(props, column)
-  let background = ''
-  if (isHeader) {
-    background = header.background
-  } else if (
-    cell.kind === 'body' &&
-    props.stripe &&
-    cell.sourceRowIndex % 2 === 1
-  ) {
-    background = props.stripeColor
-  }
-  if (!isHeader) {
-    background = column.background ?? background
-  }
-
-  let fontSizePt = isHeader
-    ? header.fontSize
-    : (column.fontSize ?? props.fontSize)
-  let paddingMm = isHeader ? header.paddingMm : props.padding
-  fontSizePt = override?.fontSize ?? fontSizePt
-  paddingMm = override?.paddingMm ?? paddingMm
-  if (cell.blank) {
-    // 留空单元格收缩为最小占位，避免撑高行
-    fontSizePt = TABLE_BLANK_CELL_FONT_SIZE_PT
-    paddingMm = TABLE_BLANK_CELL_PADDING_MM
-  }
+  const { column, override } = cell
+  const stripe =
+    cell.kind === 'body' && props.stripe && cell.sourceRowIndex % 2 === 1
+  const background = stripe ? props.stripeColor : ''
+  const bodyColumn = cell.kind === 'body' ? column : undefined
+  const base =
+    cell.kind === 'header'
+      ? resolveTableHeaderStyle(props, column)
+      : resolveTableBodyStyle(props, bodyColumn, background)
 
   return {
-    align: override?.align ?? (isHeader ? header.align : column.align),
-    background: override?.background ?? background,
-    bold: override?.bold ?? (isHeader ? header.bold : (column.bold ?? false)),
-    color:
-      override?.color ??
-      (isHeader ? header.color : (column.color ?? props.color)),
-    fontFamily:
-      override?.fontFamily ?? (isHeader ? header.fontFamily : props.fontFamily),
-    fontSizePt,
-    paddingMm,
-    vAlign:
-      override?.vAlign ??
-      (isHeader ? header.vAlign : (column.vAlign ?? 'middle')),
-    wrap: override?.wrap ?? (isHeader ? header.wrap : (column.wrap ?? true)),
+    align: override?.align ?? base.align,
+    background: override?.background ?? base.background,
+    bold: override?.bold ?? base.bold,
+    color: override?.color ?? base.color,
+    fontFamily: override?.fontFamily ?? base.fontFamily,
+    fontSizePt: cell.blank
+      ? TABLE_BLANK_CELL_FONT_SIZE_PT
+      : (override?.fontSize ?? base.fontSize),
+    paddingMm: cell.blank
+      ? TABLE_BLANK_CELL_PADDING_MM
+      : (override?.paddingMm ?? base.paddingMm),
+    vAlign: override?.vAlign ?? base.vAlign,
+    wrap: override?.wrap ?? base.wrap,
   }
 }
