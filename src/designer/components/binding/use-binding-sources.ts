@@ -3,9 +3,8 @@ import { computed, ref, watch } from 'vue'
 import type { DataSource, DataSourceField } from '@/core/types'
 
 import {
-  containsCollection,
   findSourceCollection,
-  transparentSourceRoot,
+  sourceContainsCollection,
 } from '@/core/data-source-path'
 
 export function useBindingSources(options: {
@@ -32,18 +31,6 @@ export function useBindingSources(options: {
       ? (findSourceCollection(source, options.relativeTo)?.children ?? [])
       : []
   })
-  const treeFields = computed(
-    () => relativeFields.value ?? activeSource.value?.schema ?? [],
-  )
-  const treePrefix = computed(() =>
-    relativeFields.value ? '' : (activeSource.value?.key ?? ''),
-  )
-  const isTransparentRoot = computed(() => {
-    return (
-      !relativeFields.value &&
-      Boolean(activeSource.value && transparentSourceRoot(activeSource.value))
-    )
-  })
 
   function setActiveSource(source: DataSource | null): void {
     activeSource.value = source
@@ -60,7 +47,7 @@ export function useBindingSources(options: {
       if (!activeSource.value || !sources.includes(activeSource.value)) {
         const preferred =
           options.mode === 'collection'
-            ? sources.find((source) => containsCollection(source.schema))
+            ? sources.find(sourceContainsCollection)
             : undefined
         setActiveSource(preferred ?? sources[0])
       }
@@ -71,11 +58,8 @@ export function useBindingSources(options: {
   return {
     activeSource,
     availableSources,
-    isTransparentRoot,
     relativeFields,
     search,
     setActiveSource,
-    treeFields,
-    treePrefix,
   }
 }

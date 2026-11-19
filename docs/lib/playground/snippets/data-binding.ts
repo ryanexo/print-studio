@@ -23,6 +23,7 @@ export const bindingInput = {
 export function configureDataSources(studio: Designer) {
   studio.dataSource.upsert({
     key: 'order',
+    type: 'object',
     label: '订单',
     description: '打印输入中的 order 对象',
     schema: [
@@ -44,14 +45,9 @@ export function configureDataSources(studio: Designer) {
   })
   studio.dataSource.upsert({
     key: 'items',
+    type: 'array',
     label: '明细',
-    schema: [
-      {
-        name: 'item',
-        type: 'array',
-        children: [{ name: 'name', type: 'string' }],
-      },
-    ],
+    schema: [{ name: 'name', type: 'string' }],
     sampleData: [{ name: '纸张' }],
   })
   return studio.dataSource.list

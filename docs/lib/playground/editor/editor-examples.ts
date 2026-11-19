@@ -265,6 +265,7 @@ try {
   // 声明数据源：供设计器字段面板展示与示例数据回填
   studio.dataSource.upsert({
     key: 'customer',
+    type: 'object',
     label: '客户信息',
     sampleData: { name: '张女士', phone: '13800000000' },
     schema: [
@@ -274,6 +275,7 @@ try {
   })
   studio.dataSource.upsert({
     key: 'order',
+    type: 'object',
     label: '订单信息',
     sampleData: { amount: 1280 },
     schema: [{ name: 'amount', type: 'number', label: '金额' }],
@@ -542,6 +544,7 @@ const page = studio.page.active
 page.update({ name: '收款收据', width: 210, height: 297 })
 studio.dataSource.upsert({
   key: 'customer',
+    type: 'object',
   label: '客户信息',
   sampleData: { name: '张女士', amount: 1280 },
   schema: [
@@ -797,6 +800,7 @@ try {
   // 声明数据源：供设计器字段面板展示与示例数据回填
   studio.dataSource.upsert({
     key: 'order',
+    type: 'object',
     label: '订单',
     description: '打印输入中的 order 对象',
     schema: [
@@ -812,9 +816,10 @@ try {
   })
   studio.dataSource.upsert({
     key: 'items',
+    type: 'array',
     label: '明细',
     schema: [
-      { name: 'item', type: 'array', children: [{ name: 'name', type: 'string' }] },
+      { name: 'name', type: 'string' },
     ],
     sampleData: [{ name: '纸张' }],
   })
@@ -1063,6 +1068,7 @@ try {
   // 数据源声明（供设计器字段面板与示例回填）
   studio.dataSource.upsert({
     key: 'order',
+    type: 'object',
     label: '订单',
     sampleData: input.order,
     schema: [
@@ -1072,18 +1078,13 @@ try {
   })
   studio.dataSource.upsert({
     key: 'items',
+    type: 'array',
     label: '商品明细',
     sampleData: input.items.slice(0, 2),
     schema: [
-      {
-        name: 'item',
-        type: 'array',
-        children: [
-          { name: 'name', type: 'string' },
-          { name: 'quantity', type: 'number' },
-          { name: 'amount', type: 'number' },
-        ],
-      },
+      { name: 'name', type: 'string' },
+      { name: 'quantity', type: 'number' },
+      { name: 'amount', type: 'number' },
     ],
   })
 

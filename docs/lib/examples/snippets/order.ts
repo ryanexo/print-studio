@@ -20,6 +20,7 @@ export function buildOrder(studio: Designer) {
   })
   studio.dataSource.upsert({
     key: 'order',
+    type: 'object',
     label: '订单',
     sampleData: orderInput.order,
     schema: [
@@ -29,18 +30,13 @@ export function buildOrder(studio: Designer) {
   })
   studio.dataSource.upsert({
     key: 'items',
+    type: 'array',
     label: '商品明细',
     sampleData: orderInput.items.slice(0, 2),
     schema: [
-      {
-        name: 'item',
-        type: 'array',
-        children: [
-          { name: 'name', type: 'string' },
-          { name: 'quantity', type: 'number' },
-          { name: 'amount', type: 'number' },
-        ],
-      },
+      { name: 'name', type: 'string' },
+      { name: 'quantity', type: 'number' },
+      { name: 'amount', type: 'number' },
     ],
   })
   const stationery = studio.template.create({ name: '公司抬头与页码' })

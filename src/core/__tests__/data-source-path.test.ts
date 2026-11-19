@@ -17,19 +17,14 @@ const source: DataSource = {
   key: 'orders',
   label: 'Orders',
   schema: [
+    { name: 'name', type: 'string' },
     {
-      children: [
-        { name: 'name', type: 'string' },
-        {
-          children: [{ name: 'amount', type: 'number' }],
-          name: 'lines',
-          type: 'array',
-        },
-      ],
-      name: 'items',
+      children: [{ name: 'amount', type: 'number' }],
+      name: 'lines',
       type: 'array',
     },
   ],
+  type: 'array',
 }
 
 describe('data source paths', () => {
@@ -37,16 +32,16 @@ describe('data source paths', () => {
     const scalar: DataSource = {
       key: 'code',
       label: 'Code',
-      rootValue: true,
-      schema: [{ name: 'code', type: 'string' }],
+      type: 'string',
     }
     const object: DataSource = {
       key: 'code',
       label: 'Code',
       schema: [{ name: 'code', type: 'string' }],
+      type: 'object',
     }
     expect(findSourceField(scalar, 'code')?.type).toBe('string')
-    expect(findSourceField(object, 'code')).toBeUndefined()
+    expect(findSourceField(object, 'code')).toMatchObject({ type: 'object' })
     expect(findSourceField(object, 'code.code')?.type).toBe('string')
     expect(
       buildSampleInput({
@@ -91,12 +86,16 @@ describe('data source paths', () => {
     })
   })
 
-  it('resolves transparent roots and arbitrary indexed nested arrays', () => {
-    expect(findSourceCollection(source, 'orders')?.name).toBe('items')
+  it('resolves array roots and arbitrary indexed nested arrays', () => {
+    expect(findSourceCollection(source, 'orders')?.name).toBe('orders')
     expect(findSourceField(source, 'orders[12].lines[3].amount')?.type).toBe(
       'number',
     )
     expect(findSourceCollection(source, 'orders[12].lines')?.name).toBe('lines')
+    expect(findSourceField(source, 'orders[12].lines.amount')).toBeUndefined()
+    expect(
+      findSourceField(source, 'orders[12].lines[3][4].amount'),
+    ).toBeUndefined()
   })
 
   it('shares relative field resolution and rejects unrelated sources and missing paths', () => {

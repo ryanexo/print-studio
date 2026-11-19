@@ -105,16 +105,11 @@ describe('standalone print preview extension contracts', () => {
       label: 'Items',
       sampleData: [{ amount: 2, name: 'Sample', quantity: 1 }],
       schema: [
-        {
-          children: [
-            { name: 'name', type: 'string' },
-            { name: 'quantity', type: 'number' },
-            { name: 'amount', type: 'number' },
-          ],
-          name: 'item',
-          type: 'array',
-        },
+        { name: 'name', type: 'string' },
+        { name: 'quantity', type: 'number' },
+        { name: 'amount', type: 'number' },
       ],
+      type: 'array',
     })
     studio.page.active.elements.add({
       bindings: { rows: 'items' },

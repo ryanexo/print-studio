@@ -94,8 +94,8 @@
 
 | 标准术语 | 英文 / 代码映射 | 含义与边界 |
 | --- | --- | --- |
-| 数据源 | Data Source / `DataSource`、`store.dataSource` | 模板级数据结构声明，以 `key` 对应打印输入顶层键。 |
-| 字段树 | Schema / `DataSource.schema` | 数据源字段结构；与属性面板 Schema（`InspectorField`）按上下文区分。 |
+| 数据源 | Data Source / `DataSource`、`store.dataSource` | 模板级数据声明，`key` 对应打印输入顶层键，`type` 声明该值的类型。 |
+| 字段树 | Schema / `DataSource.schema` | 对象字段或数组项字段；与属性面板 Schema（`InspectorField`）按上下文区分。 |
 | 示例数据 | Sample Data / `sampleData` | 设计时预览和默认输入使用的数据，不等同于实际打印输入。 |
 | 打印数据 | Print Input / 渲染入口 `input` | 渲染模板时注入的实际业务数据。 |
 | 数据上下文 | Data Context / `DataContext` | 处理根数据、循环上下文、路径解析与表达式求值。 |

@@ -17,6 +17,7 @@
 ```ts
 studio.dataSource.upsert({
   key: 'order', // 绑定表达式首段 = input 顶层键
+  type: 'object',
   label: '销售订单',
   sampleData: { number: 'SO-2026-001', amount: 1280 },
   schema: [
@@ -35,9 +36,11 @@ studio.dataSource.upsert({
 })
 ```
 
-字段类型：`string / number / boolean / date / object / array`；`children` 描述对象字段或数组项字段。未手写 schema 时，设计器的数据源对话框可从 `sampleData` 自动推断字段结构。
+字段类型：`string / number / boolean / date / object / array`；`children` 描述对象字段或数组项字段。设计器可从示例 JSON 推断根值类型及字段；数组根据首项的对象字段推断。
 
-顶层数据本身是字符串等单个值时，可设置 `rootValue: true`，并用 `schema` 的唯一字段描述该值；绑定路径直接使用数据源 `key`。顶层数组仍可使用唯一的数组字段声明；当根对象恰好只有一个数组字段时，设置 `rootValue: false` 以区分根数组。
+数据源直接通过 `type` 声明根值类型。`type` 为 `object` 时，`schema` 描述对象字段；为 `array` 时，`schema` 直接描述数组项的对象字段，无需再包一层数组字段。其他类型不设置 `schema`。标量和数组根值都直接使用数据源 `key` 作为绑定路径。
+
+旧版 `rootValue` 声明不再受支持，不会自动迁移。加载旧模板前，请为数据源添加 `type`，将顶层数组项字段移到 `schema`，并移除标量的 `schema` 与旧 `rootValue` 字段。迁移时无需修改数据源 `key`、绑定路径或 `sampleData`。
 
 ## 两种绑定形态
 
@@ -76,7 +79,7 @@ studio.dataSource.upsert({
 
 ## 示例数据与真实数据
 
-- 省略 `input` 时，设计器使用各数据源的 `sampleData` 合成示例输入；未设置示例数据时按 `schema` 及 `rootValue` 生成。
+- 省略 `input` 时，设计器使用各数据源的 `sampleData` 合成示例输入；未设置示例数据时按 `type` 及 `schema` 生成。
 - 显式传入的对象是本次完整输入，**不与示例数据自动合并**；`{}` 表示空输入。
 
 ```ts

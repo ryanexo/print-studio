@@ -172,6 +172,7 @@ function createDataAndHeader(
         type: 'array',
       },
     ],
+    type: 'object',
   })
   addText(
     editor,

@@ -60,6 +60,7 @@ function mountDialog(): VueWrapper {
     key: 'data',
     label: '订单',
     schema: [{ name: 'orderNo', type: 'string' }],
+    type: 'object',
   })
   ctx.store().ui.openDialog('datasource')
   const wrapper = mount(DataSourceDialog, {
@@ -105,6 +106,7 @@ describe('data source dialog', () => {
       key: 'orders',
       label: '订单',
       schema: [{ name: 'orderNo', type: 'string' }],
+      type: 'object',
     })
     expect(wrapper.get('[role="status"]').text()).toBe('数据源已保存')
 
@@ -127,6 +129,7 @@ describe('data source dialog', () => {
       key: 'customer',
       label: '客户',
       schema: [],
+      type: 'object',
     })
     const originalSources = JSON.stringify(ctx.store().dataSource.list)
     const form = wrapper.getComponent(DesignerForm)
@@ -239,6 +242,7 @@ describe('data source dialog', () => {
       key: 'customer',
       label: '客户',
       schema: [],
+      type: 'object',
     })
     await nextTick()
     const sourceButton = wrapper.findAll('button').find((button) => {
@@ -294,9 +298,12 @@ describe('data source dialog', () => {
 
   it('filters the source list without changing the active draft', async () => {
     const wrapper = mountDialog()
-    ctx
-      .store()
-      .dataSource.upsert({ key: 'customer', label: '客户', schema: [] })
+    ctx.store().dataSource.upsert({
+      key: 'customer',
+      label: '客户',
+      schema: [],
+      type: 'object',
+    })
     await nextTick()
     const search = wrapper.get('input[placeholder="搜索名称、键名或说明"]')
     await search.setValue('CUSTOMER')
@@ -328,9 +335,12 @@ describe('data source dialog', () => {
 
   it('copies the saved result after saving a renamed draft and avoids key conflicts', async () => {
     const wrapper = mountDialog()
-    ctx
-      .store()
-      .dataSource.upsert({ key: 'orders_copy', label: '已有副本', schema: [] })
+    ctx.store().dataSource.upsert({
+      key: 'orders_copy',
+      label: '已有副本',
+      schema: [],
+      type: 'object',
+    })
     wrapper
       .getComponent(DesignerForm)
       .vm.$emit('update:modelValue', { key: 'orders', label: '新订单' })
@@ -339,7 +349,11 @@ describe('data source dialog', () => {
     await clickButton(wrapper, '保存并继续')
     expect(
       wrapper.getComponent(DesignerForm).props('modelValue'),
-    ).toMatchObject({ key: 'orders_copy1', label: '新订单 副本' })
+    ).toMatchObject({
+      key: 'orders_copy1',
+      label: '新订单 副本',
+      type: 'object',
+    })
     expect(ctx.store().dataSource.list).toHaveLength(2)
     await clickButton(wrapper, '创建')
     expect(ctx.store().dataSource.get('orders_copy1')?.schema).toEqual([
@@ -347,6 +361,40 @@ describe('data source dialog', () => {
     ])
     ctx.store().history.undo()
     expect(ctx.store().dataSource.has('orders_copy1')).toBe(false)
+  })
+
+  it('limits schema editing to object and array types and saves a scalar without fields', async () => {
+    const wrapper = mountDialog()
+    const form = wrapper.getComponent(DesignerForm)
+    expect(wrapper.text()).toContain('编辑数据结构')
+
+    const typeSelect = form.getComponent({ name: 'TSelect' })
+    typeSelect.vm.$emit('update:modelValue', 'array')
+    await nextTick()
+    expect(wrapper.text()).toContain('编辑数据结构')
+
+    typeSelect.vm.$emit('update:modelValue', 'number')
+    await nextTick()
+    expect(wrapper.text()).not.toContain('编辑数据结构')
+    expect(wrapper.findComponent(SchemaTreeEditor).exists()).toBe(false)
+
+    typeSelect.vm.$emit('update:modelValue', 'object')
+    await nextTick()
+    await clickButton(wrapper, '编辑数据结构')
+    expect(wrapper.getComponent(SchemaTreeEditor).props('fields')).toEqual([
+      { name: 'orderNo', type: 'string' },
+    ])
+    const tabs = wrapper.getComponent({ name: 'DialogTabs' })
+    tabs.vm.$emit('update:modelValue', 'basic')
+    await nextTick()
+    wrapper
+      .getComponent(DesignerForm)
+      .getComponent({ name: 'TSelect' })
+      .vm.$emit('update:modelValue', 'number')
+    await nextTick()
+    await clickButton(wrapper, '保存')
+    expect(ctx.store().dataSource.get('data')).toMatchObject({ type: 'number' })
+    expect(ctx.store().dataSource.get('data')).not.toHaveProperty('schema')
   })
 
   it('validates JSON, protects replacement and previews draft input', async () => {
@@ -364,7 +412,7 @@ describe('data source dialog', () => {
       JSON.stringify({ amount: 12, paid: true }, null, 2),
     )
     expect(wrapper.text()).toContain('JSON 格式正确')
-    await clickButton(wrapper, '生成数据结构')
+    await clickButton(wrapper, '从示例推断')
     expect(ctx.store().dataSource.get('data')?.schema).toEqual([
       { name: 'orderNo', type: 'string' },
     ])
@@ -390,18 +438,18 @@ describe('data source dialog', () => {
       .vm.$emit('update:modelValue', 'sample')
     await nextTick()
     await wrapper.get('textarea').setValue('null')
-    await clickButton(wrapper, '根据字段生成示例')
+    await clickButton(wrapper, '生成示例数据')
     expect(wrapper.get('textarea').element.value).toBe('null')
     wrapper.findAllComponents(dialogStub)[1].vm.$emit('cancel')
     await nextTick()
     expect(wrapper.get('textarea').element.value).toBe('null')
-    await clickButton(wrapper, '根据字段生成示例')
+    await clickButton(wrapper, '生成示例数据')
     wrapper.findAllComponents(dialogStub)[1].vm.$emit('confirm')
     await nextTick()
     expect(JSON.parse(wrapper.get('textarea').element.value)).toHaveProperty(
       'orderNo',
     )
-    expect(wrapper.text()).toContain('已根据字段生成示例数据')
+    expect(wrapper.text()).toContain('已生成示例数据')
     expect(ctx.store().dataSource.get('data')?.sampleData).toBeUndefined()
   })
 })

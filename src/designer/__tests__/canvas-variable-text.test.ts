@@ -31,6 +31,7 @@ beforeEach(() => {
     label: '订单',
     sampleData: { orderNo: '{{ literal }}' },
     schema: [{ label: '单号', name: 'orderNo', type: 'string' }],
+    type: 'object',
   })
   disposePreviews = elementPreviewsPlugin.setup(ctx)
 })
@@ -151,6 +152,7 @@ describe('canvas variable text', () => {
       key: 'data',
       label: '订单',
       schema: [{ label: '订单编号', name: 'orderNo', type: 'string' }],
+      type: 'object',
     })
     await nextTick()
     expect(wrapper.get('.variable-text__chip').text()).toBe('订单编号')
@@ -234,6 +236,7 @@ describe('canvas variable text', () => {
         label: '订单',
         sampleData: { orderNo: value },
         schema: [],
+        type: 'object',
       })
       ctx.store().view.updateSettings({ previewWithData: true })
       await nextTick()

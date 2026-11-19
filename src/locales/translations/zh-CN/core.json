@@ -19,7 +19,6 @@
     "bindingPathMissing": "未找到字段「{bindingPath}」，已输出为空。"
   },
   "dataSource": {
-    "arrayType": "数组",
     "sampleValue": "示例{fieldName}"
   },
   "documentExpand": {
@@ -95,7 +94,6 @@
     "itemsSourceDescription": "用于表格行数据和循环区块的明细数组",
     "itemsSourceName": "明细列表",
     "itemAmountField": "金额",
-    "itemsField": "明细项",
     "invalidDocument": "无法打开文件，请选择有效的文档 JSON 文件。",
     "missingPages": "无法打开文档：缺少页面数据。",
     "numberedPageName": "页面 {pageNumber}",

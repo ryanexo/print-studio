@@ -109,8 +109,18 @@ describe('composed editor stores', () => {
   it('renames data sources atomically while preserving order and rejecting conflicts', () => {
     const store = useEditorStore()
     store.document.data.dataSources = []
-    const source = { key: 'orders', label: 'Orders', schema: [] }
-    const otherSource = { key: 'customer', label: 'Customer', schema: [] }
+    const source = {
+      key: 'orders',
+      label: 'Orders',
+      schema: [],
+      type: 'object' as const,
+    }
+    const otherSource = {
+      key: 'customer',
+      label: 'Customer',
+      schema: [],
+      type: 'object' as const,
+    }
     store.dataSource.upsert(source)
     store.dataSource.upsert(otherSource)
     const bus = new TypedEventBus<DesignerEventMap>()
@@ -505,7 +515,12 @@ describe('composed editor stores', () => {
       throw new Error('Missing test group')
     }
     store.repeatGroup.update(group.id, { collection: 'testSource' })
-    const source = { key: 'testSource', label: 'Test source', schema: [] }
+    const source = {
+      key: 'testSource',
+      label: 'Test source',
+      schema: [],
+      type: 'object' as const,
+    }
     store.dataSource.upsert(source)
     const memberGroup = computed(() => store.repeatGroup.findByElement(node.id))
     expect(store.guide.hasAny).toBe(true)
@@ -861,7 +876,12 @@ describe('composed editor stores', () => {
       nodes: [node],
     })
 
-    const source = { key: 'items', label: 'Items', schema: [] }
+    const source = {
+      key: 'items',
+      label: 'Items',
+      schema: [],
+      type: 'object' as const,
+    }
     store.dataSource.upsert(source)
     store.dataSource.remove(source.key)
     expect(onEvent).toHaveBeenCalledWith('datasource:upserted', { source })

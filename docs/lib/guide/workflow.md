@@ -48,6 +48,7 @@ page.update({
 // 数据源声明（可选）：schema 供绑定选择器使用，sampleData 用于数据预览与省略 input 时的缺省输入
 studio.dataSource.upsert({
   key: 'order',
+  type: 'object',
   label: '订单',
   sampleData: { number: 'SO-2026-001', customer: '示例客户' },
   schema: [
@@ -57,18 +58,13 @@ studio.dataSource.upsert({
 })
 studio.dataSource.upsert({
   key: 'items',
+  type: 'array',
   label: '商品明细',
   sampleData: [{ name: '商品 1', quantity: 2, amount: 10 }],
   schema: [
-    {
-      name: 'item',
-      type: 'array',
-      children: [
-        { name: 'name', type: 'string' },
-        { name: 'quantity', type: 'number' },
-        { name: 'amount', type: 'number' },
-      ],
-    },
+    { name: 'name', type: 'string' },
+    { name: 'quantity', type: 'number' },
+    { name: 'amount', type: 'number' },
   ],
 })
 ```

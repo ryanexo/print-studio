@@ -93,6 +93,7 @@ test('switches row data sources atomically and edits independent column headers'
           type: 'array',
         },
       ],
+      type: 'object',
     })
     const node = store.element.add('table')
     if (!node) {

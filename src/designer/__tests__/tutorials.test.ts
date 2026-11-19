@@ -7,6 +7,8 @@ import { defineComponent, nextTick } from 'vue'
 import type { DesignerEventMap } from '@/core/events'
 
 import { ZIndexKey } from '@/composables/use-z-index'
+import { buildSampleInput } from '@/core/data-source'
+import { findBindingField } from '@/core/data-source-path'
 import { expandDocument } from '@/core/document-expand'
 import { createBlankTemplate, createPage } from '@/core/document-model'
 import { TypedEventBus } from '@/core/events'
@@ -938,9 +940,13 @@ describe('task tutorials', () => {
       })
       expect(template.repeatGroups ?? []).toHaveLength(0)
       expect(template.followBlocks).toHaveLength(1)
-      const result = expandDocument(template, {
-        bill: template.dataSources?.[0]?.sampleData,
+      expect(
+        findBindingField(template.dataSources ?? [], 'bill.items'),
+      ).toMatchObject({
+        field: { type: 'array' },
+        source: { key: 'bill', type: 'object' },
       })
+      const result = expandDocument(template, buildSampleInput(template))
       expect(result.warnings).toEqual([])
       expect(result.document.pages.length).toBeGreaterThan(2)
       const tables = result.document.pages.flatMap((page) =>

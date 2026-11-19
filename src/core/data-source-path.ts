@@ -1,36 +1,24 @@
 import type { DataSource, DataSourceField } from './types'
 
 import { splitPath } from './data-context'
+import { sourceAsField } from './data-source'
 
-export function transparentSourceRoot(
-  source: Pick<DataSource, 'rootValue' | 'schema'>,
-): DataSourceField | undefined {
-  const fields = source.schema
-  const field = fields[0]
-  return fields.length === 1 &&
-    (source.rootValue === true ||
-      (source.rootValue !== false && field.type === 'array'))
-    ? field
-    : undefined
-}
-
-export function findSchemaField(
+function findSchemaField(
   fields: DataSourceField[],
-  path: string,
+  segments: string[],
 ): DataSourceField | undefined {
-  let current = fields
-  let found: DataSourceField | undefined
-  for (const segment of splitPath(path)) {
-    if (found?.type === 'array' && /^\d+$/.test(segment)) {
-      continue
-    }
-    found = current.find((field) => field.name === segment)
-    if (!found) {
-      return undefined
-    }
-    current = found.children ?? []
+  const [name, ...rest] = segments
+  const field = fields.find((candidate) => candidate.name === name)
+  if (!field || rest.length === 0) {
+    return field
   }
-  return found
+  if (field.type === 'object') {
+    return findSchemaField(field.children ?? [], rest)
+  }
+  if (field.type === 'array' && /^\d+$/.test(rest[0])) {
+    return findSchemaField(field.children ?? [], rest.slice(1))
+  }
+  return undefined
 }
 
 export function findSourceField(
@@ -41,18 +29,14 @@ export function findSourceField(
   if (key !== source.key) {
     return undefined
   }
-  const root = transparentSourceRoot(source)
   if (segments.length === 0) {
-    return root
+    return sourceAsField(source)
   }
-  if (!root) {
-    return findSchemaField(source.schema, segments.join('.'))
+  if (source.type === 'object') {
+    return findSchemaField(source.schema ?? [], segments)
   }
-  if (root.type === 'object') {
-    return findSchemaField(root.children ?? [], segments.join('.'))
-  }
-  if (root.type === 'array' && /^\d+$/.test(segments[0])) {
-    return findSchemaField(root.children ?? [], segments.slice(1).join('.'))
+  if (source.type === 'array' && /^\d+$/.test(segments[0])) {
+    return findSchemaField(source.schema ?? [], segments.slice(1))
   }
   return undefined
 }
@@ -74,7 +58,7 @@ export function findBindingField(
     const field = relativeTo
       ? findSchemaField(
           findSourceCollection(source, relativeTo)?.children ?? [],
-          path,
+          splitPath(path),
         )
       : findSourceField(source, path)
     if (field) {
@@ -84,7 +68,14 @@ export function findBindingField(
   return undefined
 }
 
-export function containsCollection(fields: DataSourceField[]): boolean {
+export function sourceContainsCollection(source: DataSource): boolean {
+  return (
+    source.type === 'array' ||
+    (source.type === 'object' && containsCollection(source.schema ?? []))
+  )
+}
+
+function containsCollection(fields: DataSourceField[]): boolean {
   return fields.some((field) => {
     return field.type === 'array' || containsCollection(field.children ?? [])
   })

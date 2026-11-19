@@ -22,22 +22,23 @@ export async function mountBusinessCase(
   try {
     build(studio)
     for (const [key, shape] of Object.entries(shapes)) {
-      let schema: DataSourceField[]
+      let type: FieldType | 'array' | 'object'
+      let schema: DataSourceField[] | undefined
       if (typeof shape === 'string') {
-        schema = [{ name: 'value', type: shape }]
+        type = shape
       } else if (Array.isArray(shape)) {
-        schema = [
-          { children: createFields(shape[0]), name: 'items', type: 'array' },
-        ]
+        type = 'array'
+        schema = createFields(shape[0])
       } else {
+        type = 'object'
         schema = createFields(shape)
       }
       studio.dataSource.upsert({
         key,
         label: key,
-        rootValue: typeof shape === 'string' || Array.isArray(shape),
         sampleData: input[key],
         schema,
+        type,
       })
     }
     await studio.mount({ el, settings: { previewWithData: true } })

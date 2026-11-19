@@ -5,6 +5,8 @@ import { computed } from 'vue'
 import type { DataSourceField, SchemaFieldType } from '@/core/types'
 
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+import { hasSchemaFields } from '@/core/data-source'
+import { SCHEMA_FIELD_TYPES } from '@/core/types'
 import Icon from '@/designer/components/ui/icon.vue'
 import { trans } from '@/locales/runtime'
 
@@ -24,14 +26,12 @@ const emit = defineEmits<{
 
 const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
 const typeOptions = computed(() => {
-  return ['string', 'number', 'boolean', 'date', 'object', 'array'].map(
-    (type) => {
-      return {
-        label: trans(`designer.schemaTreeEditor.${type}Type`),
-        value: type,
-      }
-    },
-  )
+  return SCHEMA_FIELD_TYPES.map((type) => {
+    return {
+      label: trans(`designer.schemaTreeEditor.${type}Type`),
+      value: type,
+    }
+  })
 })
 const fieldsByPath = computed(() => {
   const fields = new Map<string, DataSourceField>()
@@ -108,7 +108,7 @@ function updateText(
 function changeFieldType(path: string, type: SchemaFieldType): void {
   editField(path, (field) => {
     field.type = type
-    if (type === 'object' || type === 'array') {
+    if (hasSchemaFields(type)) {
       field.children ??= [{ name: 'name', type: 'string' }]
     } else {
       delete field.children

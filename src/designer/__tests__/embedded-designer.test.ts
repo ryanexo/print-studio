@@ -116,7 +116,12 @@ describe('embedded designer', () => {
 
   it('preserves saved data sources until a preset is explicitly selected', async () => {
     const ctx = createContext()
-    const preset = { key: 'order', label: 'Orders', schema: [] }
+    const preset = {
+      key: 'order',
+      label: 'Orders',
+      schema: [],
+      type: 'object' as const,
+    }
     const presets = createPresetsPlugin({ dataSources: [preset] })
     ctx.plugins.trustHostPlugin(presets)
     ctx.plugins.use(presets)
@@ -147,9 +152,14 @@ describe('embedded designer', () => {
     ctx.commands.register(original)
     const presets = createPresetsPlugin({
       dataSources: [
-        { key: 'order', label: 'Orders', schema: [] },
-        { key: 'customer', label: 'Customers', schema: [] },
-        { key: 'items', label: 'Items', schema: [] },
+        { key: 'order', label: 'Orders', schema: [], type: 'object' as const },
+        {
+          key: 'customer',
+          label: 'Customers',
+          schema: [],
+          type: 'object' as const,
+        },
+        { key: 'items', label: 'Items', schema: [], type: 'object' as const },
       ],
     })
     ctx.plugins.trustHostPlugin(presets)

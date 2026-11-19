@@ -33,13 +33,8 @@ try {
       key: 'items',
       label: 'Items',
       sampleData: [{ name: 'Example' }],
-      schema: [
-        {
-          children: [{ name: 'name', type: 'string' }],
-          name: 'items',
-          type: 'array',
-        },
-      ],
+      schema: [{ name: 'name', type: 'string' }],
+      type: 'array',
     })
   })
 

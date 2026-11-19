@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { registerBuiltinElements } from '@/elements'
 
+import { buildSampleInput } from '../data-source'
 import { createId, deserializeDocument } from '../document-model'
 import { DesignerException } from '../errors'
 
@@ -105,6 +106,37 @@ describe('document deserialization', () => {
       x: 12,
     })
     expect(raw).toEqual(original)
+  })
+
+  it('sanitizes invalid data source shapes before building sample input', () => {
+    const { document } = deserializeDocument({
+      dataSources: [
+        null,
+        { schema: [], type: 'object' },
+        { key: 'items', type: 'invalid' },
+        {
+          key: 'items',
+          schema: [null, { children: {}, name: 'details', type: 'object' }],
+          type: 'array',
+        },
+        { key: 'items', type: 'string' },
+        { key: 'code', sampleData: null, schema: {}, type: 'string' },
+      ],
+      pages: [{}],
+    })
+    expect(document.dataSources).toEqual([
+      {
+        key: 'items',
+        label: 'items',
+        schema: [{ name: 'details', type: 'object' }],
+        type: 'array',
+      },
+      { key: 'code', label: 'code', sampleData: null, type: 'string' },
+    ])
+    expect(buildSampleInput(document)).toEqual({
+      code: null,
+      items: [{ details: {} }],
+    })
   })
 
   it('normalizes explicit points', () => {

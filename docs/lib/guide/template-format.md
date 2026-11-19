@@ -16,13 +16,13 @@ PrintDocument
 └─ elementGroups[]                 图层组成员关系
 ```
 
-`name`、`version` 和非空 `pages` 是文档的基本结构；其他集合可省略。完整类型见 [PrintDocument 类型](../reference/types#printdocument)。`version` 是文档格式版本，当前为 `1.0`；`parserVersion` 选择输出解析器版本，省略时使用 `1.0.0`。这两个字段不负责转换其他设计器格式，也不提供历史文档格式迁移。
+`name`、`version` 和非空 `pages` 是文档的基本结构；其他集合可省略。完整类型见 [PrintDocument 类型](../reference/types#printdocument)。`version` 是文档格式版本，当前为 `1.0`；`parserVersion` 选择输出解析器版本，省略时使用 `1.0.0`。这两个版本字段不负责格式迁移；旧版数据源声明需在加载前按[数据绑定](../reference/data-binding)迁移。
 
 | 对象 | 转换时关注的字段 |
 | --- | --- |
 | 页面 `PageNode` | `id`、`name`、`width`、`height`、`background`、`elements`、`guides`；方向由宽高决定 |
 | 元素 `ElementNode` | `id`、`type`、`name`、`x`、`y`、`width`、`height`、`rotation`、`opacity`、`visible`、`locked`、`props`；可选 `bindings`、`points` |
-| 数据源 `DataSource` | `key` 对应打印数据的顶层键，`schema` 描述字段，`sampleData` 用于示例输入 |
+| 数据源 `DataSource` | `key` 对应打印数据的顶层键，`type` 声明根值类型，对象和数组可通过 `schema` 描述字段，`sampleData` 用于示例输入 |
 | 页面模板 `PageTemplate` | `page` 为可复用内容容器，页面通过 `templateId` 引用；与整份打印模板不同 |
 | 循环区块 `RepeatGroup` | `pageId`、`elementIds` 引用同页元素，`collection` 是数组绑定路径 |
 
