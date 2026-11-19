@@ -83,7 +83,10 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
 </script>
 
 <template>
-  <div class="panel-dock" data-panel-workspace>
+  <div
+    class="panel-dock relative flex shrink-0 min-h-0 h-full [z-index:var(--z-index-panel-dock)] min-w-1.5"
+    data-panel-workspace
+  >
     <panel-column-view
       v-for="presentation in presentations"
       :key="presentation.column.id"
@@ -93,7 +96,9 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
       :interactions="interactions"
     />
     <teleport :to="popupContainer?.() ?? 'body'">
-      <div class="panel-dock__floating-layer">
+      <div
+        class="panel-dock__floating-layer fixed pointer-events-none [inset:0] [z-index:var(--z-index-panel-float)]"
+      >
         <panel-column-view
           v-for="column in panel.floatingColumns"
           :key="column.id"
@@ -111,7 +116,7 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
       </div>
       <div
         v-if="interactions.preview.value"
-        class="panel-dock__preview"
+        class="panel-dock__preview fixed pointer-events-none [z-index:calc(var(--z-index-panel-float)_+_3)] [background:var(--color-accent-soft)] [outline:2px_solid_var(--color-accent)]"
         :class="{
           'panel-dock__preview--insertion':
             interactions.preview.value.insertion,
@@ -128,21 +133,6 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
 </template>
 
 <style scoped>
-.panel-dock {
-  position: relative;
-  z-index: var(--z-index-panel-dock);
-  display: flex;
-  flex-shrink: 0;
-  min-height: 0;
-  min-width: 6px;
-  height: 100%;
-}
-.panel-dock__floating-layer {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-index-panel-float);
-  pointer-events: none;
-}
 .panel-dock__floating {
   position: absolute;
   isolation: isolate;
@@ -158,11 +148,6 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
   pointer-events: none !important;
 }
 .panel-dock__preview {
-  position: fixed;
-  z-index: calc(var(--z-index-panel-float) + 3);
-  pointer-events: none;
-  background: var(--color-accent-soft);
-  outline: 2px solid var(--color-accent);
   outline-offset: -2px;
 }
 .panel-dock__preview--insertion {

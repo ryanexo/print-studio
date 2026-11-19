@@ -149,20 +149,20 @@ function dockGroup(): void {
   <section
     v-if="panels.length"
     ref="root"
-    class="panel-group"
+    class="panel-group flex flex-col min-h-0 min-w-0 overflow-hidden"
     :class="{ 'panel-group--collapsed': collapsed }"
     :data-dock-group="group.id"
   >
     <div
       v-if="collapsed"
-      class="panel-group__rail"
+      class="panel-group__rail flex flex-col"
       role="tablist"
       aria-orientation="vertical"
     >
       <button
         v-for="definition in panels"
         :key="definition.id"
-        class="panel-group__rail-tab"
+        class="panel-group__rail-tab flex items-center gap-2 shrink-0 cursor-grab text-left h-8.5 [padding:0_8px] [border-left:2px_solid_transparent] hover:bg-panel-3"
         :class="{
           'panel-group__rail-tab--active': isOpen && activeId === definition.id,
         }"
@@ -180,7 +180,7 @@ function dockGroup(): void {
         <icon :name="definition.icon" class="h-4 w-4 shrink-0" />
         <span
           v-if="!iconsOnly"
-          class="panel-group__label overflow-hidden whitespace-nowrap"
+          class="panel-group__label overflow-hidden whitespace-nowrap text-ellipsis"
         >
           {{ definition.title() }}
         </span>
@@ -188,7 +188,7 @@ function dockGroup(): void {
     </div>
     <div
       v-if="!collapsed || isOpen"
-      class="panel-group__surface"
+      class="panel-group__surface flex flex-1 flex-col min-w-0 min-h-0 overflow-hidden bg-panel"
       :class="{ 'panel-group__surface--popout': collapsed }"
       :style="collapsed ? popoutStyle : undefined"
       data-panel-surface
@@ -198,7 +198,7 @@ function dockGroup(): void {
         @pointerdown.self="startGroupDrag"
       >
         <div
-          class="panel-group__tabs flex min-w-0 overflow-x-auto"
+          class="panel-group__tabs flex min-w-0 overflow-x-auto [max-width:calc(100%_-_30px)] [align-self:stretch]"
           role="tablist"
         >
           <button
@@ -207,7 +207,7 @@ function dockGroup(): void {
             :key="definition.id"
             type="button"
             role="tab"
-            class="panel-group__tab"
+            class="panel-group__tab flex items-center gap-2 shrink-0 border-r border-edge text-ink-dim cursor-grab text-compact [padding:0_10px] [border-top:2px_solid_transparent]"
             :class="{ 'panel-group__tab--active': activeId === definition.id }"
             :data-dock-tab="definition.id"
             :title="definition.title()"
@@ -230,7 +230,7 @@ function dockGroup(): void {
         </div>
         <button
           v-if="column.floating"
-          class="panel-group__button"
+          class="panel-group__button flex items-center justify-center shrink-0 cursor-pointer w-6 h-6 hover:bg-panel-3"
           type="button"
           :title="trans('designer.panelFrame.dockTitle')"
           :aria-label="trans('designer.panelFrame.dockTitle')"
@@ -240,7 +240,7 @@ function dockGroup(): void {
         </button>
         <button
           v-if="collapsed"
-          class="panel-group__button"
+          class="panel-group__button flex items-center justify-center shrink-0 cursor-pointer w-6 h-6 hover:bg-panel-3"
           type="button"
           :title="trans('designer.panelDock.closeTitle')"
           :aria-label="trans('designer.panelDock.closeTitle')"
@@ -274,53 +274,18 @@ function dockGroup(): void {
 </template>
 
 <style scoped>
-.panel-group {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-}
 .panel-group--collapsed {
   flex: none;
   overflow: visible;
   border-bottom: 1px solid var(--color-edge);
   padding: 4px 0;
 }
-.panel-group__rail {
-  display: flex;
-  flex-direction: column;
-}
-.panel-group__rail-tab {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 34px;
-  flex-shrink: 0;
-  padding: 0 8px;
-  border-left: 2px solid transparent;
-  cursor: grab;
-  text-align: left;
-}
-.panel-group__rail-tab:hover {
-  background: var(--color-panel-3);
-}
+
 .panel-group__rail-tab--active {
   background: var(--color-panel-3);
   border-left-color: var(--color-accent);
 }
-.panel-group__label {
-  text-overflow: ellipsis;
-}
-.panel-group__surface {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  background: var(--color-panel);
-}
+
 .panel-group__surface--popout {
   position: fixed;
   z-index: calc(var(--z-index-panel-float) + 2);
@@ -328,37 +293,12 @@ function dockGroup(): void {
   box-shadow: 0 8px 24px var(--color-shadow);
 }
 .panel-group__tabs {
-  max-width: calc(100% - 30px);
   scrollbar-width: thin;
-  align-self: stretch;
 }
-.panel-group__tab {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  padding: 0 10px;
-  border-right: 1px solid var(--color-edge);
-  border-top: 2px solid transparent;
-  color: var(--color-ink-dim);
-  cursor: grab;
-  font-size: 11px;
-}
+
 .panel-group__tab--active {
   color: var(--color-ink);
   background: var(--color-panel);
   border-top-color: var(--color-accent);
-}
-.panel-group__button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-.panel-group__button:hover {
-  background: var(--color-panel-3);
 }
 </style>

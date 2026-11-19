@@ -614,7 +614,7 @@ watch(
             v-for="source in filteredSources"
             :key="source.key"
             type="button"
-            class="data-source-manager__source mb-1 flex w-full flex-col items-start gap-0.5 rounded-md border px-2 py-2 text-left"
+            class="data-source-manager__source mb-1 flex w-full flex-col items-start gap-0.5 rounded-md border px-2 py-2 text-left focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:[outline-offset:-2px]"
             :aria-pressed="editingKey === source.key"
             :class="
               editingKey === source.key
@@ -1004,10 +1004,5 @@ watch(
   transition:
     background-color 150ms,
     border-color 150ms;
-}
-
-.data-source-manager__source:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: -2px;
 }
 </style>

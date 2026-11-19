@@ -268,10 +268,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="table-structure">
+  <div class="table-structure flex w-full min-w-0 flex-col gap-2">
     <form-block :title="trans('designer.tableStructure.headerSection')">
-      <div class="table-structure__section-content">
-        <div v-if="!widthOnly" class="table-structure__options">
+      <div class="table-structure__section-content flex flex-col min-w-0 gap-2">
+        <div
+          v-if="!widthOnly"
+          class="table-structure__options flex flex-wrap [gap:8px_16px]"
+        >
           <designer-field
             :label="trans('elements.tableElement.showHeaderLabel')"
           >
@@ -282,7 +285,10 @@ onBeforeUnmount(() => {
             />
           </designer-field>
         </div>
-        <div v-if="!widthOnly" class="table-structure__toolbar">
+        <div
+          v-if="!widthOnly"
+          class="table-structure__toolbar flex flex-wrap gap-2"
+        >
           <t-button
             variant="outline"
             size="small"
@@ -334,9 +340,12 @@ onBeforeUnmount(() => {
             </t-button>
           </template>
         </div>
-        <div ref="viewport" class="table-structure__viewport">
+        <div
+          ref="viewport"
+          class="table-structure__viewport overflow-x-auto max-w-full"
+        >
           <table
-            class="table-structure__table"
+            class="table-structure__table w-full min-w-70 table-fixed border-collapse"
             :style="{ width: `${previewLayout.width}px` }"
           >
             <colgroup>
@@ -351,13 +360,13 @@ onBeforeUnmount(() => {
                 <th
                   v-for="(column, index) in tableProps.columns"
                   :key="index"
-                  class="table-structure__column"
+                  class="table-structure__column relative"
                   @dragover.prevent
                   @drop.prevent="!widthOnly && dropColumn(index)"
                 >
                   <button
                     type="button"
-                    class="table-structure__column-button"
+                    class="table-structure__column-button flex-wrap flex items-center gap-2 w-full text-ink text-left bg-transparent border-0 cursor-pointer wrap-anywhere pr-2.5"
                     :draggable="!widthOnly"
                     :aria-pressed="selectedColumnIndex === index"
                     @click="selectColumn(index)"
@@ -368,13 +377,13 @@ onBeforeUnmount(() => {
                     <span>{{ columnLabel(index) }}</span>
                     <span
                       v-if="column.rowNumber"
-                      class="table-structure__binding"
+                      class="table-structure__binding w-full text-ink-dim text-compact"
                     >
                       {{ trans('designer.fieldTable.rowNumberLabel') }}
                     </span>
                     <span
                       v-else-if="column.bind"
-                      class="table-structure__binding"
+                      class="table-structure__binding w-full text-ink-dim text-compact"
                     >
                       {{ column.bind }}
                     </span>
@@ -388,7 +397,7 @@ onBeforeUnmount(() => {
                   >
                     <button
                       type="button"
-                      class="table-structure__resize"
+                      class="table-structure__resize absolute h-full border-0 text-ink-dim bg-transparent top-0 -right-1.75 [z-index:1] w-3.5 p-0 cursor-col-resize touch-none"
                       :aria-label="
                         trans('designer.tableStructure.resizeColumn')
                       "
@@ -463,7 +472,7 @@ onBeforeUnmount(() => {
                 >
                   <button
                     type="button"
-                    class="table-structure__data"
+                    class="table-structure__data flex items-center gap-2 w-full text-ink text-left bg-transparent border-0 cursor-pointer wrap-anywhere"
                     :aria-label="columnLabel(cell.col)"
                     @click="selectColumn(cell.col)"
                   >
@@ -481,7 +490,7 @@ onBeforeUnmount(() => {
       v-if="tableProps.columns.length"
       :title="trans('designer.tableStructure.columnSection')"
     >
-      <div class="table-structure__section-content">
+      <div class="table-structure__section-content flex flex-col min-w-0 gap-2">
         <field-table
           :props-object="model"
           :bindings="bindings"
@@ -535,46 +544,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .table-structure {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  flex-direction: column;
-  gap: 12px;
   container-type: inline-size;
 }
-.table-structure__options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-.table-structure__section-content {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 12px;
-}
-.table-structure__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.table-structure__column {
-  position: relative;
-}
-.table-structure__resize {
-  position: absolute;
-  top: 0;
-  right: -7px;
-  z-index: 1;
-  width: 14px;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  color: var(--color-ink-dim);
-  background: transparent;
-  cursor: col-resize;
-  touch-action: none;
-}
+
 .table-structure__header--selected {
   background: var(--td-brand-color-light);
   box-shadow: inset 0 0 0 1px var(--td-brand-color);
@@ -582,16 +554,7 @@ onBeforeUnmount(() => {
 .table-structure__header--selected :deep(.variable-text) {
   background: transparent;
 }
-.table-structure__viewport {
-  overflow-x: auto;
-  max-width: 100%;
-}
-.table-structure__table {
-  width: 100%;
-  min-width: 280px;
-  table-layout: fixed;
-  border-collapse: collapse;
-}
+
 .table-structure__table th,
 .table-structure__table td {
   padding: 4px;
@@ -600,32 +563,14 @@ onBeforeUnmount(() => {
 }
 .table-structure__column-button,
 .table-structure__data {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
   min-height: 28px;
   padding: 4px;
-  color: var(--color-ink);
-  text-align: left;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  overflow-wrap: anywhere;
 }
 .table-structure__column-button[aria-pressed='true'] {
   color: var(--td-brand-color);
   background: var(--td-brand-color-light);
 }
-.table-structure__column-button {
-  flex-wrap: wrap;
-  padding-right: 10px;
-}
-.table-structure__binding {
-  width: 100%;
-  color: var(--color-ink-dim);
-  font-size: 11px;
-}
+
 .table-structure__header-input :deep(.variable-text) {
   background: var(--color-panel-3);
 }

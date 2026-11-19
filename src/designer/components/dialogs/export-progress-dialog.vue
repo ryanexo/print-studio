@@ -77,7 +77,7 @@ function cancel(): void {
         {{ trans('designer.exportProgressDialog.minimize') }}
       </t-button>
     </template>
-    <div class="export-progress-dialog">
+    <div class="export-progress-dialog grid gap-2">
       <div
         class="export-progress-dialog__status"
         role="status"
@@ -91,10 +91,10 @@ function cancel(): void {
         :label="completed"
       />
       <t-loading v-else :loading="!store.rendering.paused" size="small" />
-      <div v-if="detail" class="export-progress-dialog__detail">
+      <div v-if="detail" class="export-progress-dialog__detail text-ink-dim">
         {{ detail }}
       </div>
-      <p class="export-progress-dialog__hint">
+      <p class="export-progress-dialog__hint text-ink-dim m-0">
         {{ trans('designer.exportProgressDialog.hint') }}
       </p>
       <div class="export-progress-dialog__actions flex gap-2 justify-end">
@@ -123,12 +123,12 @@ function cancel(): void {
   </base-dialog>
   <aside
     v-if="store.ui.exportDialog?.minimized"
-    class="export-progress-dialog__minimized fixed right-5 bottom-12 flex items-center gap-3 p-3.5 border border-edge bg-panel text-ink"
+    class="export-progress-dialog__minimized fixed right-5 bottom-12 flex items-center gap-3 p-3.5 border border-edge bg-panel text-ink rounded-lg [z-index:var(--z-index-context-menu,_2000)] [box-shadow:0_6px_24px_rgb(0_0_0_/_25%)]"
     :aria-label="title"
   >
     <button
       type="button"
-      class="export-progress-dialog__restore"
+      class="export-progress-dialog__restore grid gap-2 border-0 bg-transparent text-left cursor-pointer p-0 [color:inherit]"
       :title="trans('designer.exportProgressDialog.expand')"
       @click="restore"
     >
@@ -164,33 +164,11 @@ function cancel(): void {
 </template>
 
 <style scoped>
-.export-progress-dialog {
-  display: grid;
-  gap: 16px;
-}
 .export-progress-dialog__detail,
 .export-progress-dialog__hint {
-  color: var(--color-ink-dim);
   font-size: 13px;
 }
-.export-progress-dialog__hint {
-  margin: 0;
-}
-.export-progress-dialog__minimized {
-  z-index: var(--z-index-context-menu, 2000);
-  border-radius: 8px;
-  box-shadow: 0 6px 24px rgb(0 0 0 / 25%);
-}
-.export-progress-dialog__restore {
-  display: grid;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
+
 .export-progress-dialog__restore span {
   font-size: 12px;
   color: var(--color-ink-dim);

@@ -65,9 +65,59 @@ afterEach(() => {
 })
 
 describe('binding picker', () => {
+  it('filters data sources by description without changing the active selection', async () => {
+    const wrapper = mountPicker({
+      sources: [
+        {
+          description: '订单明细',
+          key: 'orders',
+          label: '订单',
+          type: 'array',
+        },
+        {
+          description: '核算信息',
+          key: 'company',
+          label: '单位',
+          type: 'object',
+        },
+      ],
+    })
+    await wrapper.get('input[placeholder="搜索数据源"]').setValue('核算信息')
+    expect(wrapper.findAll('.binding-picker__source')).toHaveLength(1)
+    expect(wrapper.get('.binding-picker__source').text()).toContain('单位')
+    expect(wrapper.get('.binding-picker__overview').text()).toContain('订单')
+    await wrapper.get('input[placeholder="搜索数据源"]').setValue('不存在')
+    expect(wrapper.text()).toContain('没有匹配的数据源')
+  })
+
+  it('shows one actionable empty state when no collection sources exist', () => {
+    const wrapper = mountPicker({ mode: 'collection', sources: [] })
+    expect(wrapper.find('.binding-picker__source').exists()).toBe(false)
+    expect(wrapper.get('.binding-picker__fields').text()).toContain(
+      '暂无数据源，请在「数据源管理」中创建。',
+    )
+    expect(wrapper.text().match(/暂无数据源/g)).toHaveLength(1)
+    expect(wrapper.find('.binding-picker__search').exists()).toBe(false)
+    expect(wrapper.find('.binding-picker__source-search').exists()).toBe(false)
+  })
+
+  it('keeps document variables available with a single data source heading', () => {
+    const wrapper = mountPicker({ sources: [] })
+    expect(
+      wrapper
+        .get('.binding-picker__sources')
+        .text()
+        .match(/数据源/g),
+    ).toHaveLength(1)
+    expect(wrapper.findAll('.binding-picker__variable').length).toBeGreaterThan(
+      0,
+    )
+    expect(wrapper.text().match(/暂无数据源/g)).toHaveLength(1)
+  })
+
   it('only generates expressions from fields and preset options, with a live sample preview', async () => {
     const wrapper = mountPicker()
-    expect(wrapper.findAll('input')).toHaveLength(2)
+    expect(wrapper.findAll('input')).toHaveLength(3)
     expect(wrapper.get('.binding-picker__expression').element.tagName).toBe(
       'CODE',
     )
@@ -202,22 +252,65 @@ describe('binding picker', () => {
     ])
   })
 
-  it('requires explicit application for collections and rejects scalar fields', async () => {
+  it('selects an array source directly and rejects incompatible sources without retaining an old selection', async () => {
     const wrapper = mountPicker({
       mode: 'collection',
-      sources: [{ key: 'count', label: 'Count', type: 'number' }, ...sources],
+      sources: [
+        {
+          key: 'company',
+          label: '核算单位',
+          schema: [{ name: 'name', type: 'string' }],
+          type: 'object',
+        },
+        ...sources,
+      ],
     })
-    expect(wrapper.find('button[title="orders"]').exists()).toBe(true)
-    await wrapper.get('.binding-picker__source').trigger('click')
-    await wrapper.get('button[title="count"]').trigger('click')
-    await clickButton(wrapper, '应用')
+    await wrapper.findAll('.binding-picker__source')[1].trigger('click')
+    expect(wrapper.get('.binding-picker__expression').text()).toBe('orders')
+    expect(wrapper.get('output').text()).toBe('数组 · 1 项')
+    expect(wrapper.emitted('apply')).toBeUndefined()
+    await wrapper.findAll('.binding-picker__source')[0].trigger('click')
+    expect(wrapper.get('[role="alert"]').text()).toContain(
+      '「核算单位」不是数组',
+    )
+    expect(wrapper.get('.binding-picker__expression').text()).toBe('—')
+    expect(wrapper.get('#replace').attributes('disabled')).toBeDefined()
     expect(wrapper.emitted('apply')).toBeUndefined()
     await wrapper.findAll('.binding-picker__source')[1].trigger('click')
-    await wrapper.get('button[title="orders"]').trigger('click')
-    expect(wrapper.emitted('apply')).toBeUndefined()
-    expect(wrapper.get('output').text()).toBe('数组 · 1 项')
     await clickButton(wrapper, '应用')
     expect(wrapper.emitted('apply')?.[0]).toEqual(['orders', 'replace'])
+  })
+
+  it('can apply an array source without a field schema', async () => {
+    const wrapper = mountPicker({
+      mode: 'collection',
+      sources: [{ key: 'items', label: '明细', type: 'array' }],
+    })
+    expect(wrapper.find('.binding-picker__search').exists()).toBe(false)
+    expect(wrapper.get('#replace').attributes('disabled')).toBeDefined()
+    await wrapper.get('.binding-picker__source').trigger('click')
+    await clickButton(wrapper, '应用')
+    expect(wrapper.emitted('apply')?.[0]).toEqual(['items', 'replace'])
+  })
+
+  it('allows choosing an array field within an object source', async () => {
+    const wrapper = mountPicker({
+      mode: 'collection',
+      sources: [
+        {
+          key: 'order',
+          label: '订单',
+          schema: [{ label: '明细', name: 'items', type: 'array' }],
+          type: 'object',
+        },
+      ],
+    })
+    await wrapper.get('.binding-picker__source').trigger('click')
+    expect(wrapper.text()).toContain('可在中间的字段列表中选择数组字段')
+    await wrapper.get('button[title="order.items"]').trigger('click')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    await clickButton(wrapper, '应用')
+    expect(wrapper.emitted('apply')?.[0]).toEqual(['order.items', 'replace'])
   })
 
   it('retains append and replacement confirmation behavior', async () => {

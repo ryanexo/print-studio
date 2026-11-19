@@ -19,10 +19,12 @@ withDefaults(
 </script>
 
 <template>
-  <div class="form-block">
-    <div class="form-block__header">
+  <div class="form-block flex min-w-0 shrink-0 flex-col">
+    <div
+      class="form-block__header sticky top-0 flex shrink-0 items-center gap-2 border-b border-edge bg-panel-3 text-ink text-xs font-semibold [z-index:var(--z-index-panel-heading)] min-h-7.5 [padding:4px_12px] [border-top:1px_solid_var(--color-edge-2)]"
+    >
       <span
-        class="form-block__title min-w-0 overflow-hidden whitespace-nowrap"
+        class="form-block__title min-w-0 overflow-hidden whitespace-nowrap text-ellipsis"
         :title="title"
       >
         {{ title }}
@@ -30,7 +32,7 @@ withDefaults(
       <!-- 右侧操作区（可选）：标题行内嵌的小按钮等 -->
       <div
         v-if="$slots.actions"
-        class="form-block__actions flex shrink-0 items-center gap-1 ml-auto"
+        class="form-block__actions flex shrink-0 items-center gap-2 ml-auto"
       >
         <slot name="actions" />
       </div>
@@ -40,7 +42,7 @@ withDefaults(
     </div>
     <!-- flush：纵向整栏布局并铺满剩余空间，供内部自带滚动的面板使用 -->
     <div
-      class="form-block__content"
+      class="form-block__content relative [z-index:0]"
       :class="flush ? 'flex min-h-0 flex-1 flex-col' : 'px-3 py-2'"
     >
       <slot />
@@ -51,35 +53,6 @@ withDefaults(
 <style scoped>
 .form-block {
   --form-block-sticky-offset: 30px;
-
-  display: flex;
-  flex-shrink: 0;
-  flex-direction: column;
-  min-width: 0;
-}
-.form-block__header {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-index-panel-heading);
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 8px;
-  min-height: 30px;
-  padding: 4px 12px;
-  border-top: 1px solid var(--color-edge-2);
-  border-bottom: 1px solid var(--color-edge);
-  background: var(--color-panel-3);
-  color: var(--color-ink);
-  font-size: 12px;
-  font-weight: 600;
-}
-.form-block__title {
-  text-overflow: ellipsis;
-}
-.form-block__content {
-  position: relative;
-  z-index: 0;
 }
 
 /* 层级由嵌套结构决定，跨字段组件、插槽与面板统一生效。 */

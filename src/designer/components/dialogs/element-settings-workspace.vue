@@ -20,6 +20,8 @@ import FormBlock from '../ui/form-block.vue'
 
 const BASIC_TAB = '__basic__'
 const OVERVIEW_SECTION = '__overview__'
+const navigationButtonClass =
+  'flex items-center justify-between rounded-md p-3 text-left text-ink-dim'
 
 const props = defineProps<{
   basicTab?: string
@@ -145,18 +147,23 @@ useRestoredUiState('section', (section) => {
 </script>
 
 <template>
-  <div class="settings-workspace">
+  <div
+    class="settings-workspace grid flex-1 min-h-0 [grid-template-columns:140px_150px_minmax(320px,_1fr)_minmax(200px,_0.57fr)]"
+  >
     <aside
-      class="settings-workspace__navigation"
+      class="settings-workspace__navigation flex flex-col gap-2 border-r border-edge overflow-y-auto"
       :aria-label="trans('designer.elementDialog.defaultTitle')"
     >
       <button
         class="settings-workspace__navigation-button"
         :data-settings-group="basicLabel"
-        :class="{
-          'settings-workspace__navigation-button--active':
-            active === BASIC_TAB && !search,
-        }"
+        :class="[
+          navigationButtonClass,
+          {
+            'settings-workspace__navigation-button--active':
+              active === BASIC_TAB && !search,
+          },
+        ]"
         @click="selectGroup(BASIC_TAB)"
       >
         {{ basicLabel }}
@@ -168,10 +175,13 @@ useRestoredUiState('section', (section) => {
         :key="group.name"
         :data-settings-group="group.name"
         class="settings-workspace__navigation-button"
-        :class="{
-          'settings-workspace__navigation-button--active':
-            active === group.name && !search,
-        }"
+        :class="[
+          navigationButtonClass,
+          {
+            'settings-workspace__navigation-button--active':
+              active === group.name && !search,
+          },
+        ]"
         :aria-current="active === group.name ? 'page' : undefined"
         @click="selectGroup(group.name)"
       >
@@ -179,16 +189,19 @@ useRestoredUiState('section', (section) => {
       </button>
     </aside>
     <nav
-      class="settings-workspace__secondary"
+      class="settings-workspace__secondary bg-(--td-bg-color-secondarycontainer) flex flex-col gap-2 border-r border-edge overflow-y-auto"
       :aria-label="trans('designer.elementWorkspace.categories')"
     >
       <button
         v-if="active === BASIC_TAB"
         class="settings-workspace__navigation-button"
-        :class="{
-          'settings-workspace__navigation-button--active':
-            currentSection === OVERVIEW_SECTION && !search,
-        }"
+        :class="[
+          navigationButtonClass,
+          {
+            'settings-workspace__navigation-button--active':
+              currentSection === OVERVIEW_SECTION && !search,
+          },
+        ]"
         :aria-current="
           currentSection === OVERVIEW_SECTION && !search ? 'page' : undefined
         "
@@ -201,10 +214,13 @@ useRestoredUiState('section', (section) => {
         :key="section.title"
         :data-settings-section="section.title"
         class="settings-workspace__navigation-button"
-        :class="{
-          'settings-workspace__navigation-button--active':
-            currentSection === section.title && !search,
-        }"
+        :class="[
+          navigationButtonClass,
+          {
+            'settings-workspace__navigation-button--active':
+              currentSection === section.title && !search,
+          },
+        ]"
         :aria-current="
           currentSection === section.title && !search ? 'page' : undefined
         "
@@ -213,8 +229,10 @@ useRestoredUiState('section', (section) => {
         {{ section.title }}
       </button>
     </nav>
-    <main class="settings-workspace__editor">
-      <div class="settings-workspace__toolbar">
+    <main class="settings-workspace__editor flex flex-col min-w-0 min-h-0">
+      <div
+        class="settings-workspace__toolbar flex items-center justify-between gap-2 border-b border-edge min-h-14 [padding:10px_16px]"
+      >
         <t-input
           v-model="search"
           clearable
@@ -222,7 +240,9 @@ useRestoredUiState('section', (section) => {
           :aria-label="trans('designer.elementWorkspace.search')"
         />
       </div>
-      <div class="settings-workspace__scroll flex-1 min-h-0 overflow-auto">
+      <div
+        class="settings-workspace__scroll flex-1 min-h-0 overflow-auto [padding:6px_12px_24px]"
+      >
         <slot
           v-if="
             active === BASIC_TAB &&
@@ -254,7 +274,10 @@ useRestoredUiState('section', (section) => {
           </p>
         </template>
       </div>
-      <div class="settings-workspace__feedback" role="status">
+      <div
+        class="settings-workspace__feedback flex items-center gap-2 border-t border-edge text-ink-dim text-compact [padding:10px_16px]"
+        role="status"
+      >
         <span>{{ trans('designer.elementWorkspace.applied') }}</span>
         <t-button
           size="small"
@@ -274,8 +297,12 @@ useRestoredUiState('section', (section) => {
         </t-button>
       </div>
     </main>
-    <aside class="settings-workspace__preview">
-      <div class="settings-workspace__toolbar">
+    <aside
+      class="settings-workspace__preview border-l border-edge flex flex-col min-w-0 min-h-0"
+    >
+      <div
+        class="settings-workspace__toolbar flex items-center justify-between gap-2 border-b border-edge min-h-14 [padding:10px_16px]"
+      >
         <strong>{{ trans('designer.elementWorkspace.preview') }}</strong>
         <t-select
           v-model="zoom"
@@ -283,14 +310,18 @@ useRestoredUiState('section', (section) => {
           :aria-label="trans('designer.elementWorkspace.preview')"
         />
       </div>
-      <p class="settings-workspace__hint text-ink-dim text-compact">
+      <p
+        class="settings-workspace__hint text-ink-dim text-compact [padding:12px_16px] [line-height:1.7]"
+      >
         {{ trans('designer.elementWorkspace.previewHint') }}
       </p>
-      <div class="settings-workspace__canvas flex-1 min-h-0 overflow-auto p-6">
+      <div
+        class="settings-workspace__canvas flex-1 min-h-0 overflow-auto p-6 bg-(--td-bg-color-secondarycontainer)"
+      >
         <!-- HTML is produced by the registered element renderer, shared with print output. -->
         <!-- eslint-disable vue/no-v-html -->
         <div
-          class="settings-workspace__paper"
+          class="settings-workspace__paper bg-white text-black [box-shadow:0_2px_12px_#00000012]"
           :style="{
             width: `${preview.width * PX_PER_MM}px`,
             minHeight: `${preview.height * PX_PER_MM}px`,
@@ -302,7 +333,7 @@ useRestoredUiState('section', (section) => {
       </div>
       <ul
         v-if="preview.warnings.length"
-        class="settings-workspace__warnings max-h-35 overflow-auto text-compact"
+        class="settings-workspace__warnings max-h-35 overflow-auto text-compact [padding:12px_20px] [color:var(--td-warning-color)]"
         role="status"
       >
         <li v-for="warning in preview.warnings" :key="warning">
@@ -314,34 +345,11 @@ useRestoredUiState('section', (section) => {
 </template>
 
 <style scoped>
-.settings-workspace {
-  display: grid;
-  grid-template-columns: 140px 150px minmax(320px, 1fr) minmax(200px, 0.57fr);
-  flex: 1;
-  min-height: 0;
-}
 .settings-workspace__navigation,
 .settings-workspace__secondary {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
   padding: 18px 10px;
-  border-right: 1px solid var(--color-edge);
-  overflow-y: auto;
 }
-.settings-workspace__secondary {
-  background: var(--td-bg-color-secondarycontainer);
-}
-.settings-workspace__navigation-button {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px;
-  border-radius: 6px;
-  text-align: left;
-  cursor: pointer;
-  color: var(--color-ink-dim);
-}
+
 .settings-workspace__navigation-button:hover,
 .settings-workspace__navigation-button:focus-visible {
   background: var(--td-brand-color-1);
@@ -355,62 +363,19 @@ useRestoredUiState('section', (section) => {
   font-size: 10px;
   opacity: 0.6;
 }
-.settings-workspace__editor,
-.settings-workspace__preview {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-.settings-workspace__toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 56px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--color-edge);
-}
+
 .settings-workspace__toolbar :deep(.t-select__wrap) {
   width: 84px;
 }
-.settings-workspace__scroll {
-  padding: 6px 12px 24px;
-}
+
 .settings-workspace__section {
   margin-bottom: 12px;
 }
-.settings-workspace__feedback {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--color-edge);
-  color: var(--color-ink-dim);
-  font-size: 11px;
-}
+
 .settings-workspace__feedback span {
   margin-right: auto;
 }
-.settings-workspace__preview {
-  border-left: 1px solid var(--color-edge);
-}
-.settings-workspace__hint {
-  padding: 12px 16px;
-  line-height: 1.7;
-}
-.settings-workspace__canvas {
-  background: var(--td-bg-color-secondarycontainer);
-}
-.settings-workspace__paper {
-  background: white;
-  color: black;
-  box-shadow: 0 2px 12px #00000012;
-}
-.settings-workspace__warnings {
-  padding: 12px 20px;
-  color: var(--td-warning-color);
-}
+
 @media (max-width: 1100px) {
   .settings-workspace {
     grid-template-columns: 120px 130px minmax(280px, 1fr) minmax(160px, 0.43fr);

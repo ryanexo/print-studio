@@ -36,13 +36,13 @@ function onSelect(item: MenuItemAction): void {
     <div v-if="item.type === 'divider'" class="my-1 h-px bg-edge"></div>
     <div
       v-else-if="item.type === 'segment'"
-      class="menu-items__segment"
+      class="menu-items__segment flex items-center gap-2 px-2 py-2 whitespace-nowrap"
       :class="MENU_KEEP_OPEN_CLASS"
     >
       <icon :name="item.icon ?? 'dots'" class="h-3.5 w-3.5 shrink-0" />
       <span>{{ item.label }}</span>
       <div
-        class="menu-items__segments inline-flex ml-auto p-0.5 border border-edge bg-panel-3"
+        class="menu-items__segments inline-flex ml-auto p-0.5 border border-edge bg-panel-3 rounded"
         role="group"
         :aria-label="item.label"
       >
@@ -53,7 +53,7 @@ function onSelect(item: MenuItemAction): void {
           :data-command="option.commandId"
           :disabled="option.disabled"
           :aria-pressed="option.checked"
-          class="menu-items__option"
+          class="menu-items__option rounded-xs text-ink-dim [padding:3px_7px] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:[outline-offset:2px] hover:bg-panel-2 hover:text-ink"
           :class="{ 'menu-items__option--checked': option.checked }"
           @click="onSelect(option)"
         >
@@ -104,33 +104,10 @@ function onSelect(item: MenuItemAction): void {
 </template>
 
 <style scoped>
-.menu-items__segment {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  white-space: nowrap;
-}
-.menu-items__segments {
-  border-radius: 4px;
-}
-.menu-items__option {
-  padding: 3px 7px;
-  border-radius: 2px;
-  color: var(--color-ink-dim);
-}
-.menu-items__option:hover {
-  background: var(--color-panel-2);
-  color: var(--color-ink);
-}
 .menu-items__option--checked,
 .menu-items__option--checked:hover {
   background: var(--color-accent);
   color: #fff;
-}
-.menu-items__option:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
 }
 
 /* hover 时按钮底色切换为 accent/danger，自带色值的子元素须同步翻白，

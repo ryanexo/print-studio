@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h } from 'vue'
+import { computed, h, ref } from 'vue'
 
 import type {
   ActionProps,
@@ -9,6 +9,8 @@ import type { DataSource } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
+import { sourceAsField } from '@/core/data-source'
+import { sourceContainsCollection } from '@/core/data-source-path'
 import { documentVariableRegistry } from '@/core/document-variables'
 import { trans } from '@/locales/runtime'
 
@@ -95,6 +97,15 @@ const documentVariables = computed(() => {
     return { expression, label: definition.label(), name: definition.name }
   })
 })
+const sourceSearch = ref('')
+const filteredSources = computed(() => {
+  const query = sourceSearch.value.trim().toLowerCase()
+  return availableSources.value.filter((source) => {
+    return `${source.label} ${source.key} ${source.description ?? ''}`
+      .toLowerCase()
+      .includes(query)
+  })
+})
 const presetOptions = computed(() => {
   return availablePresets.value.map((preset) => {
     return {
@@ -129,18 +140,34 @@ const hasTree = computed(() => {
   }
 
   const source = activeSource.value
+  if (props.mode === 'collection' && source?.type === 'array') {
+    return Boolean(source.schema?.length)
+  }
   return Boolean(source && (source.type !== 'object' || source.schema?.length))
+})
+
+const treeFields = computed(() => {
+  if (relativeFields.value !== null) {
+    return relativeFields.value
+  }
+  if (props.mode === 'collection' && activeSource.value?.type === 'array') {
+    return activeSource.value.schema ?? []
+  }
+  return undefined
 })
 
 const treeHintKey = computed(() => {
   if (props.sources.length === 0) {
-    return 'designer.bindingPicker.noSourcesHint'
+    return 'designer.bindingPicker.noSourcesMessage'
   }
   if (relativeFields.value !== null && relativeFields.value.length === 0) {
     return 'designer.bindingPicker.missingItemSchemaHint'
   }
   if (props.mode === 'collection') {
-    return 'designer.bindingPicker.selectArrayHint'
+    if (activeSource.value?.type === 'array') {
+      return 'designer.bindingPicker.noChildFieldsHint'
+    }
+    return 'designer.bindingPicker.collectionSelectionHint'
   }
   return 'designer.bindingPicker.selectFieldHint'
 })
@@ -198,6 +225,13 @@ function selectDocumentVariable(value: string): void {
   initializeSelection(value)
 }
 
+function selectSource(source: DataSource): void {
+  setActiveSource(source)
+  if (props.mode === 'collection' && !props.relativeTo) {
+    onSelect(source.key, sourceAsField(source))
+  }
+}
+
 function onSubmitClick(context: ButtonGroupClickContext): void {
   if (context.id === 'append' || context.id === 'replace') {
     submit(context.id)
@@ -217,8 +251,8 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   <base-dialog
     :visible="visible"
     :title="title ?? trans('designer.bindingPicker.dialogTitle')"
-    :width="960"
-    :height="600"
+    :width="1100"
+    :height="680"
     :body-padding="false"
     :footer="false"
     @close="emit('close')"
@@ -230,227 +264,331 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
       </span>
     </template>
 
-    <div class="binding-picker">
-      <!-- 第一层：选择数据源 -->
-      <div
-        class="binding-picker__sources flex flex-col min-h-0 bg-panel-2 border-r border-edge"
-      >
+    <div class="binding-picker flex flex-1 flex-col min-h-0 min-w-0">
+      <div class="binding-picker__main grid flex-1 min-h-0">
+        <!-- 第一层：选择数据源 -->
         <div
-          class="px-3 pb-1 pt-2 text-caption uppercase tracking-wide text-ink-dim"
+          class="binding-picker__sources flex flex-col min-w-0 min-h-0 bg-panel-2 border-r border-edge"
         >
-          {{ trans('designer.bindingPicker.sourceStepLabel') }}
-        </div>
-        <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-          <template v-if="mode !== 'collection' && !relativeTo">
-            <div class="px-2 py-2 text-compact text-ink-dim">
-              {{ trans('designer.documentVariables.sectionTitle') }}
+          <div
+            v-if="availableSources.length"
+            class="binding-picker__source-search px-3 pt-4 pb-2.5"
+          >
+            <t-input
+              v-model="sourceSearch"
+              clearable
+              :placeholder="
+                trans('designer.bindingPicker.searchSourcesPlaceholder')
+              "
+              :aria-label="
+                trans('designer.bindingPicker.searchSourcesPlaceholder')
+              "
+            />
+          </div>
+          <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+            <template v-if="mode !== 'collection' && !relativeTo">
+              <div class="px-2 py-2 text-compact text-ink-dim">
+                {{ trans('designer.documentVariables.sectionTitle') }}
+              </div>
+              <button
+                v-for="variable in documentVariables"
+                :key="variable.name"
+                type="button"
+                class="binding-picker__variable flex items-center gap-2 w-full rounded text-left text-xs cursor-pointer hover:bg-panel-3"
+                :class="{
+                  'binding-picker__variable--selected':
+                    selectedPath === `$document.${variable.name}`,
+                }"
+                :aria-pressed="selectedPath === `$document.${variable.name}`"
+                @click="selectDocumentVariable(variable.expression)"
+              >
+                <icon name="file" class="h-3.5 w-3.5" />
+                {{ variable.label }}
+              </button>
+            </template>
+            <div
+              v-if="mode !== 'collection' && !relativeTo"
+              class="px-2 py-2 text-compact text-ink-dim"
+            >
+              {{ trans('designer.bindingPicker.dataSourcesLabel') }}
             </div>
             <button
-              v-for="variable in documentVariables"
-              :key="variable.name"
+              v-for="source in filteredSources"
+              :key="source.key"
               type="button"
-              class="binding-picker__variable"
-              :class="{
-                'binding-picker__variable--selected':
-                  selectedPath === `$document.${variable.name}`,
-              }"
-              :aria-pressed="selectedPath === `$document.${variable.name}`"
-              @click="selectDocumentVariable(variable.expression)"
+              class="binding-picker__source flex items-center gap-2 w-full rounded text-left text-xs cursor-pointer"
+              :aria-pressed="activeSource?.key === source.key"
+              :class="
+                activeSource?.key === source.key
+                  ? 'bg-accent/15 text-accent'
+                  : 'text-ink hover:bg-panel-3'
+              "
+              @click="selectSource(source)"
             >
-              <icon name="file" class="h-3.5 w-3.5" />
-              {{ variable.label }}
-            </button>
-          </template>
-          <div class="px-2 py-2 text-compact text-ink-dim">
-            {{ trans('designer.bindingPicker.dataSourcesLabel') }}
-          </div>
-          <button
-            v-for="source in availableSources"
-            :key="source.key"
-            type="button"
-            class="binding-picker__source"
-            :aria-pressed="activeSource?.key === source.key"
-            :class="
-              activeSource?.key === source.key
-                ? 'bg-accent/15 text-accent'
-                : 'text-ink hover:bg-panel-3'
-            "
-            @click="setActiveSource(source)"
-          >
-            <icon name="database" class="h-3.5 w-3.5 shrink-0" />
-            <span class="min-w-0 flex-1">
-              <span class="block truncate">{{ source.label }}</span>
-              <span class="block truncate text-caption text-ink-dim/70">
-                {{ source.key }}
+              <span class="binding-picker__source-icon">
+                <icon name="database" class="h-4 w-4" />
               </span>
-            </span>
-            <span class="binding-picker__count">
-              {{ source.schema?.length ?? 0 }}
-            </span>
-          </button>
-          <hint-text v-if="sources.length === 0">
-            {{ trans('designer.bindingPicker.noSourcesMessage') }}
-          </hint-text>
-        </div>
-      </div>
-
-      <!-- 第二层：展开字段树 -->
-      <div class="binding-picker__fields">
-        <div
-          class="flex shrink-0 items-center gap-2 px-3 pb-1 pt-2 text-caption uppercase tracking-wide text-ink-dim"
-        >
-          <span>
-            {{
-              relativeTo
-                ? trans('designer.bindingPicker.relativeFieldsLabel', {
-                    collection: relativeTo,
-                  })
-                : trans('designer.bindingPicker.selectFieldLabel')
-            }}
-          </span>
-        </div>
-        <div class="binding-picker__search">
-          <t-input
-            v-model="search"
-            clearable
-            :placeholder="trans('designer.bindingPicker.searchPlaceholder')"
-            :aria-label="trans('designer.bindingPicker.searchPlaceholder')"
-          />
-          <div
-            class="binding-picker__scope flex items-center gap-1.5 text-ink-dim text-compact wrap-anywhere"
-          >
-            <icon name="database" class="h-3 w-3 shrink-0" />
-            <span>
-              {{
-                relativeTo ||
-                activeSource?.label ||
-                trans('designer.bindingPicker.noSourcesHint')
-              }}
-            </span>
-          </div>
-        </div>
-        <div class="binding-picker__tree min-h-0 flex-1 overflow-y-auto">
-          <field-tree
-            v-if="hasTree"
-            :fields="relativeFields ?? undefined"
-            :source="
-              relativeFields === null ? (activeSource ?? undefined) : undefined
-            "
-            :selected="selectedPath"
-            :search="search"
-            @select="onSelect"
-          />
-          <hint-text v-else>
-            {{ trans(treeHintKey, { collection: relativeTo }) }}
-          </hint-text>
-        </div>
-      </div>
-      <div class="binding-picker__details">
-        <div
-          class="binding-picker__detail-heading flex items-center gap-2 min-h-11 border-b border-edge"
-        >
-          <icon name="link" class="h-4 w-4 text-accent" />
-          {{ trans('designer.bindingPicker.bindingSettings') }}
-        </div>
-        <div
-          class="binding-picker__detail-body flex flex-1 flex-col gap-4.5 min-h-0 overflow-y-auto p-4"
-        >
-          <div class="binding-picker__selection">
-            <span class="binding-picker__caption text-ink-dim text-compact">
-              {{ trans('designer.bindingPicker.selectedField') }}
-            </span>
-            <strong>{{ selectedFieldLabel }}</strong>
-            <code>{{ selectedPath || '—' }}</code>
-            <span v-if="selectedField" class="binding-picker__type">
-              {{ trans(`designer.fieldTree.${selectedField.type}`) }}
-            </span>
-          </div>
-          <designer-field
-            v-if="allowsFormatting"
-            :label="trans('designer.bindingPicker.formatLabel')"
-            stacked
-          >
-            <t-select
-              :model-value="presetKey"
-              :options="presetOptions"
-              :disabled="!selectedField"
-              :aria-label="trans('designer.bindingPicker.formatLabel')"
-              @change="selectPreset"
-            />
-          </designer-field>
-          <designer-field
-            :label="trans('designer.bindingPicker.expressionStepLabel')"
-            stacked
-          >
-            <code class="binding-picker__expression">
-              {{ expression || '—' }}
-            </code>
-          </designer-field>
-          <div class="binding-picker__preview">
-            <span class="binding-picker__caption text-ink-dim text-compact">
-              {{ trans('designer.bindingPicker.samplePreview') }}
-            </span>
-            <output>
-              <template v-if="previewMessageKey">
+              <span class="min-w-0 flex-1">
+                <span class="block truncate">
+                  {{ source.label || source.key }}
+                </span>
+                <span class="block truncate text-caption text-ink-dim/70">
+                  {{ source.description || source.key }}
+                </span>
+              </span>
+              <span
+                class="binding-picker__count border border-edge text-caption text-ink-dim"
+              >
                 {{
-                  trans(previewMessageKey, { count: previewValue?.count ?? 0 })
+                  mode === 'collection'
+                    ? trans(`designer.fieldTree.${source.type}`)
+                    : (source.schema?.length ?? 0)
                 }}
-              </template>
-              <template v-else>{{ previewValue?.text ?? '—' }}</template>
-            </output>
-            <hint-text v-if="previewValue?.length">
+              </span>
+            </button>
+            <p
+              v-if="sourceSearch && !filteredSources.length"
+              class="px-2 py-3 text-compact text-ink-dim"
+            >
+              {{ trans('designer.bindingPicker.noSourceSearchResults') }}
+            </p>
+          </div>
+        </div>
+
+        <!-- 第二层：展开字段树 -->
+        <div class="binding-picker__fields flex flex-col min-w-0 min-h-0">
+          <div v-if="activeSource" class="binding-picker__overview">
+            <span class="binding-picker__overview-icon">
+              <icon name="database" class="h-7 w-7" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <strong class="binding-picker__overview-title">
+                {{ activeSource.label || activeSource.key }}
+              </strong>
+              <p
+                v-if="activeSource.description"
+                class="binding-picker__overview-description"
+              >
+                {{ activeSource.description }}
+              </p>
+              <div class="binding-picker__metadata">
+                <code>{{ activeSource.key }}</code>
+                <span>
+                  {{ trans(`designer.fieldTree.${activeSource.type}`) }}
+                </span>
+                <span
+                  v-if="
+                    activeSource.type === 'array' ||
+                    activeSource.type === 'object'
+                  "
+                >
+                  {{
+                    trans('designer.bindingPicker.fieldCount', {
+                      count: activeSource.schema?.length ?? 0,
+                    })
+                  }}
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="binding-picker__fields-heading">
+            <strong>
               {{
-                trans('designer.samplePreview.truncated', {
-                  length: previewValue.length,
-                })
+                relativeTo
+                  ? trans('designer.bindingPicker.relativeFieldsLabel', {
+                      collection: relativeTo,
+                    })
+                  : trans('designer.bindingPicker.selectFieldLabel')
               }}
+            </strong>
+            <p v-if="mode === 'collection' && hasTree">
+              {{ trans('designer.bindingPicker.collectionSelectionHint') }}
+            </p>
+          </div>
+          <div v-if="hasTree" class="binding-picker__search px-4 py-3">
+            <t-input
+              v-model="search"
+              clearable
+              :placeholder="trans('designer.bindingPicker.searchPlaceholder')"
+              :aria-label="trans('designer.bindingPicker.searchPlaceholder')"
+            />
+          </div>
+          <div
+            class="binding-picker__tree min-h-0 flex-1 overflow-y-auto [padding:0_10px_12px]"
+          >
+            <field-tree
+              v-if="hasTree"
+              :fields="treeFields"
+              :path-prefix="
+                mode === 'collection' &&
+                activeSource?.type === 'array' &&
+                !relativeTo
+                  ? `${activeSource.key}[0]`
+                  : undefined
+              "
+              :source="
+                treeFields === undefined
+                  ? (activeSource ?? undefined)
+                  : undefined
+              "
+              :selected="selectedPath"
+              :search="search"
+              @select="onSelect"
+            />
+            <hint-text v-else>
+              {{ trans(treeHintKey, { collection: relativeTo }) }}
             </hint-text>
-            <hint-text v-if="previewValue?.formattingSkipped">
-              {{ trans('designer.samplePreview.formattingSkipped') }}
-            </hint-text>
-            <hint-text v-if="previewValue?.typeMismatch" variant="danger">
-              {{ trans('designer.samplePreview.typeMismatch') }}
+          </div>
+        </div>
+        <div
+          class="binding-picker__details border-l border-edge bg-panel-2 flex flex-col min-w-0 min-h-0"
+        >
+          <div
+            class="binding-picker__detail-heading flex items-center gap-2 min-h-11 border-b border-edge [padding:0_16px]"
+          >
+            <icon name="link" class="h-4 w-4 text-accent" />
+            {{ trans('designer.bindingPicker.bindingSettings') }}
+          </div>
+          <div
+            class="binding-picker__detail-body flex flex-1 flex-col gap-4.5 min-h-0 overflow-y-auto p-4"
+          >
+            <div
+              class="binding-picker__selection flex flex-col items-start gap-2"
+            >
+              <span class="binding-picker__caption text-ink-dim text-compact">
+                {{ trans('designer.bindingPicker.selectedField') }}
+              </span>
+              <div class="binding-picker__selection-card">
+                <span class="binding-picker__selection-icon">
+                  <icon name="link" class="h-4 w-4" />
+                </span>
+                <span class="min-w-0 flex-1">
+                  <strong>{{ selectedFieldLabel }}</strong>
+                  <code>{{ selectedPath || '—' }}</code>
+                </span>
+                <span v-if="selectedField" class="binding-picker__type">
+                  {{ trans(`designer.fieldTree.${selectedField.type}`) }}
+                </span>
+              </div>
+            </div>
+            <designer-field
+              v-if="allowsFormatting"
+              :label="trans('designer.bindingPicker.formatLabel')"
+              stacked
+            >
+              <t-select
+                :model-value="presetKey"
+                :options="presetOptions"
+                :disabled="!selectedField"
+                :aria-label="trans('designer.bindingPicker.formatLabel')"
+                @change="selectPreset"
+              />
+            </designer-field>
+            <designer-field
+              :label="trans('designer.bindingPicker.expressionStepLabel')"
+              stacked
+            >
+              <code
+                class="binding-picker__expression block w-full border border-edge bg-app text-ink wrap-anywhere whitespace-pre-wrap select-text text-compact p-2.5 min-h-13.5 [border-left:2px_solid_var(--color-accent)] [border-radius:3px]"
+              >
+                {{ expression || '—' }}
+              </code>
+            </designer-field>
+            <div
+              class="binding-picker__preview flex flex-col gap-2 border-t border-edge pt-4"
+            >
+              <span class="binding-picker__caption text-ink-dim text-compact">
+                {{ trans('designer.bindingPicker.samplePreview') }}
+              </span>
+              <output>
+                <template v-if="previewMessageKey">
+                  {{
+                    trans(previewMessageKey, {
+                      count: previewValue?.count ?? 0,
+                    })
+                  }}
+                </template>
+                <template v-else>{{ previewValue?.text ?? '—' }}</template>
+              </output>
+              <hint-text v-if="previewValue?.length">
+                {{
+                  trans('designer.samplePreview.truncated', {
+                    length: previewValue.length,
+                  })
+                }}
+              </hint-text>
+              <hint-text v-if="previewValue?.formattingSkipped">
+                {{ trans('designer.samplePreview.formattingSkipped') }}
+              </hint-text>
+              <hint-text v-if="previewValue?.typeMismatch" variant="danger">
+                {{ trans('designer.samplePreview.typeMismatch') }}
+              </hint-text>
+              <hint-text
+                v-if="relativeTo && selectedField && sampleValue !== undefined"
+              >
+                {{ trans('designer.samplePreview.firstItem') }}
+              </hint-text>
+            </div>
+            <div
+              v-if="canSubmit && !rejectedHintKey"
+              class="binding-picker__valid"
+              role="status"
+            >
+              <icon name="check" class="h-4 w-4 shrink-0" />
+              {{ trans('designer.bindingPicker.selectionReady') }}
+            </div>
+            <hint-text v-if="unsupportedFormat" variant="danger">
+              {{ trans('designer.bindingPicker.unsupportedFormat') }}
             </hint-text>
             <hint-text
-              v-if="relativeTo && selectedField && sampleValue !== undefined"
+              v-if="rejectedHintKey"
+              class="mt-1"
+              variant="danger"
+              role="alert"
             >
-              {{ trans('designer.samplePreview.firstItem') }}
-            </hint-text>
-          </div>
-          <hint-text v-if="unsupportedFormat" variant="danger">
-            {{ trans('designer.bindingPicker.unsupportedFormat') }}
-          </hint-text>
-          <hint-text v-if="rejectedHintKey" class="mt-1" variant="danger">
-            {{
-              trans(rejectedHintKey, {
-                fieldName: rejectedField?.label || rejectedField?.name,
-                fieldType: trans(
-                  rejectedField?.type === 'array'
-                    ? 'designer.bindingPicker.arrayType'
-                    : 'designer.bindingPicker.objectType',
-                ),
-              })
-            }}
-          </hint-text>
-        </div>
-        <div
-          class="binding-picker__actions flex flex-col gap-3 border-t border-edge"
-        >
-          <!-- 替换二次确认：现有内容将被覆盖，须用户确认后才写入 -->
-          <div
-            v-if="confirmingReplace"
-            class="binding-picker__confirmation flex flex-wrap gap-2.5 w-full p-2.5 wrap-anywhere"
-          >
-            <icon name="swap" class="h-3.5 w-3.5 shrink-0 text-danger" />
-            <span class="min-w-0 text-compact text-ink" :title="currentContent">
               {{
-                trans('designer.bindingPicker.replaceWarning', {
-                  content: currentContentDisplay,
+                trans(rejectedHintKey, {
+                  fieldName: rejectedField?.label || rejectedField?.name,
+                  fieldType: trans(
+                    rejectedField?.type === 'array'
+                      ? 'designer.bindingPicker.arrayType'
+                      : 'designer.bindingPicker.objectType',
+                  ),
                 })
               }}
-            </span>
-            <button-group :actions="confirmActions" @click="onConfirmClick" />
+            </hint-text>
+            <hint-text
+              v-if="
+                mode === 'collection' &&
+                rejectedHintKey &&
+                activeSource?.type === 'object' &&
+                sourceContainsCollection(activeSource)
+              "
+            >
+              {{ trans('designer.bindingPicker.selectNestedArrayHint') }}
+            </hint-text>
           </div>
+        </div>
+      </div>
+      <div class="binding-picker__actions">
+        <div
+          v-if="confirmingReplace"
+          class="binding-picker__confirmation flex flex-wrap gap-2.5 w-full p-2.5 wrap-anywhere rounded [border:1px_solid_var(--color-danger)]"
+        >
+          <icon name="swap" class="h-3.5 w-3.5 shrink-0 text-danger" />
+          <span class="min-w-0 text-compact text-ink" :title="currentContent">
+            {{
+              trans('designer.bindingPicker.replaceWarning', {
+                content: currentContentDisplay,
+              })
+            }}
+          </span>
+          <button-group :actions="confirmActions" @click="onConfirmClick" />
+        </div>
+        <div class="binding-picker__action-buttons">
+          <t-button variant="outline" @click="emit('close')">
+            {{ trans('designer.bindingPicker.cancelButton') }}
+          </t-button>
           <button-group :actions="submitActions" @click="onSubmitClick" />
         </div>
       </div>
@@ -459,27 +597,25 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
 </template>
 
 <style scoped>
-.binding-picker {
-  display: grid;
-  grid-template-columns: 180px minmax(220px, 1fr) 300px;
-  flex: 1;
-  min-height: 0;
+.binding-picker__main {
+  grid-template-columns: minmax(0, 230px) minmax(0, 1fr) minmax(0, 300px);
 }
 .binding-picker__source,
 .binding-picker__variable {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  margin-bottom: 4px;
-  padding: 9px 8px;
-  border-radius: 4px;
-  text-align: left;
-  font-size: 12px;
-  cursor: pointer;
+  margin-bottom: 5px;
+  padding: 10px 8px;
 }
-.binding-picker__variable:hover {
-  background: var(--color-panel-3);
+.binding-picker__source-icon,
+.binding-picker__selection-icon {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
 }
 .binding-picker__variable--selected {
   color: var(--color-accent);
@@ -487,90 +623,148 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
 }
 .binding-picker__count,
 .binding-picker__type {
+  flex-shrink: 0;
   padding: 2px 6px;
   border: 1px solid var(--color-edge);
-  border-radius: 3px;
-  font-size: 10px;
+  border-radius: 4px;
   color: var(--color-ink-dim);
+  font-size: 10px;
 }
-.binding-picker__fields,
-.binding-picker__details {
+.binding-picker__overview {
   display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-.binding-picker__search {
-  padding: 8px 12px 0;
-}
-.binding-picker__scope {
-  padding: 12px 0;
-}
-.binding-picker__tree {
-  padding: 0 10px 12px;
-}
-.binding-picker__details {
-  border-left: 1px solid var(--color-edge);
+  flex-shrink: 0;
+  gap: 14px;
+  align-items: flex-start;
+  margin: 12px 12px 0;
+  padding: 16px;
+  border: 1px solid var(--color-edge);
+  border-radius: 8px;
   background: var(--color-panel-2);
 }
-.binding-picker__detail-heading {
-  padding: 0 16px;
-}
-.binding-picker__selection {
+.binding-picker__overview-icon {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
 }
-.binding-picker__selection strong {
-  font-size: 14px;
-  font-weight: 600;
-}
-.binding-picker__selection code,
-.binding-picker__expression {
+.binding-picker__overview-title {
+  display: block;
   overflow-wrap: anywhere;
-  white-space: pre-wrap;
-  user-select: text;
+  font-size: 15px;
+}
+.binding-picker__overview-description {
+  margin: 4px 0 0;
+  color: var(--color-ink-dim);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.binding-picker__metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 10px;
+  color: var(--color-ink-dim);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.binding-picker__fields-heading {
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--color-edge);
+}
+.binding-picker__fields-heading strong {
+  font-size: 13px;
+}
+.binding-picker__fields-heading p {
+  margin: 6px 0 0;
+  color: var(--color-ink-dim);
   font-size: 11px;
 }
-.binding-picker__expression {
-  display: block;
-  width: 100%;
-  padding: 10px;
-  min-height: 54px;
-  border: 1px solid var(--color-edge);
-  border-left: 2px solid var(--color-accent);
-  border-radius: 3px;
-  background: var(--color-app);
-  color: var(--color-ink);
-}
-.binding-picker__preview {
+.binding-picker__selection-card {
   display: flex;
-  flex-direction: column;
+  width: 100%;
+  align-items: center;
   gap: 10px;
-  border-top: 1px solid var(--color-edge);
-  padding-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--color-edge);
+  border-radius: 6px;
+  background: var(--color-panel);
+}
+.binding-picker__selection-card strong,
+.binding-picker__selection-card code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.binding-picker__selection-card strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.binding-picker__selection-card code,
+.binding-picker__expression {
+  margin-top: 4px;
+  color: var(--color-ink-dim);
+  font-size: 11px;
+  user-select: text;
 }
 .binding-picker__preview output {
   min-height: 48px;
   max-height: 160px;
   overflow-y: auto;
   overflow-wrap: anywhere;
+  padding: 12px;
+  border: 1px solid var(--color-edge);
+  border-radius: 6px;
+  background: var(--color-panel);
   white-space: pre-wrap;
   user-select: text;
-  font-size: 15px;
+  font-size: 13px;
+}
+.binding-picker__valid {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--td-success-color);
+  border-radius: 6px;
+  color: var(--td-success-color);
+  font-size: 12px;
 }
 .binding-picker__actions {
-  align-items: flex-end;
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
   padding: 12px 16px;
+  border-top: 1px solid var(--color-edge);
+  background: var(--color-panel-2);
 }
-.binding-picker__confirmation {
-  border: 1px solid var(--color-danger);
-  border-radius: 4px;
+.binding-picker__action-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 @media (max-width: 800px) {
-  .binding-picker {
-    grid-template-columns: 140px minmax(160px, 1fr) 240px;
+  .binding-picker__main {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 3fr);
+  }
+}
+@media (max-width: 560px) {
+  .binding-picker__main {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .binding-picker__sources,
+  .binding-picker__fields,
+  .binding-picker__details {
+    flex: none;
+    max-height: 360px;
   }
 }
 </style>

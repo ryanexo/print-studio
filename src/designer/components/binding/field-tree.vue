@@ -113,7 +113,7 @@ watch(
     <li v-for="node in nodes" :key="node.path">
       <button
         type="button"
-        class="field-tree__row"
+        class="field-tree__row flex items-center gap-2 w-full rounded text-left cursor-pointer text-xs min-h-11.5 p-1.5 focus-visible:[outline:1px_solid_var(--color-accent)] focus-visible:[outline-offset:-1px] hover:bg-panel-3"
         :class="{
           'bg-accent/15 text-accent': selected === node.path,
           'field-tree__row--compact': compact,
@@ -142,8 +142,12 @@ watch(
         </span>
         <span v-else class="h-4 w-4 shrink-0"></span>
         <span class="field-tree__label min-w-0 flex-1 truncate text-ink">
-          {{ node.field.label || node.field.name }}
-          <span class="field-tree__path">
+          <span class="field-tree__name">
+            {{ node.field.label || node.field.name }}
+          </span>
+          <span
+            class="field-tree__path block text-ink-dim text-caption overflow-hidden text-ellipsis mt-0.75"
+          >
             {{ node.path }}
           </span>
         </span>
@@ -153,7 +157,10 @@ watch(
         >
           {{ trans('designer.fieldTree.array') }}
         </span>
-        <span v-else class="shrink-0 text-micro text-ink-dim/60">
+        <span
+          v-else
+          class="shrink-0 rounded-sm bg-panel-3 px-1.5 py-0.5 text-micro text-ink-dim"
+        >
           {{ trans(typeLabelKeys[node.field.type]) }}
         </span>
       </button>
@@ -173,7 +180,7 @@ watch(
     </li>
     <li
       v-if="search?.trim() && nodes.length === 0"
-      class="field-tree__empty text-center text-ink-dim"
+      class="field-tree__empty text-center text-ink-dim [padding:24px_8px]"
     >
       {{ trans('designer.bindingPicker.noSearchResults') }}
     </li>
@@ -181,21 +188,6 @@ watch(
 </template>
 
 <style scoped>
-.field-tree__row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 46px;
-  padding: 6px;
-  border-radius: 4px;
-  text-align: left;
-  cursor: pointer;
-  font-size: 12px;
-}
-.field-tree__row:hover {
-  background: var(--color-panel-3);
-}
 .field-tree__row--compact {
   min-height: 28px;
   padding: 4px 6px;
@@ -208,20 +200,5 @@ watch(
 .field-tree__row--compact .field-tree__path {
   min-width: 0;
   margin-top: 0;
-}
-.field-tree__row:focus-visible {
-  outline: 1px solid var(--color-accent);
-  outline-offset: -1px;
-}
-.field-tree__path {
-  display: block;
-  margin-top: 3px;
-  color: var(--color-ink-dim);
-  font-size: 10px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.field-tree__empty {
-  padding: 24px 8px;
 }
 </style>

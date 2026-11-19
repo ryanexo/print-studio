@@ -372,14 +372,14 @@ function setSummaryText(index: number, text: string): void {
 </script>
 
 <template>
-  <div class="field-table">
+  <div class="field-table flex flex-col gap-2 w-full min-w-0">
     <!-- ============================== 列定义 ============================== -->
     <template v-if="tableMode === 'columns'">
       <div
         v-for="(column, index) in columns"
         v-show="columnIndex === undefined || columnIndex === index"
         :key="index"
-        class="field-table__entry field-table__entry--sortable relative"
+        class="field-table__entry field-table__entry--sortable relative border border-edge rounded-[var(--td-radius-default)] p-2 pl-6"
         :class="{
           'field-table__entry--embedded': embedded,
           'field-table__entry--wide': layout === 'wide',
@@ -395,7 +395,7 @@ function setSummaryText(index: number, text: string): void {
       >
         <span
           v-if="!embedded"
-          class="field-table__grip absolute left-1.5 inline-flex text-ink-dim cursor-grab"
+          class="field-table__grip absolute left-1.5 inline-flex text-ink-dim cursor-grab [top:50%] [transform:translateY(-50%)]"
           :title="trans('designer.fieldTable.dragColumnTitle')"
         >
           <icon name="drag" class="h-3.5 w-3.5" />
@@ -451,7 +451,7 @@ function setSummaryText(index: number, text: string): void {
             </div>
           </div>
           <div
-            class="field-table__entry-body"
+            class="field-table__entry-body grid [grid-template-columns:minmax(0,_1fr)]"
             :class="{
               'field-table__entry-body--bound':
                 rowsBinding && !column.rowNumber && !widthOnly,
@@ -511,7 +511,7 @@ function setSummaryText(index: number, text: string): void {
               :stacked="!embedded"
               :label="trans('designer.fieldTable.widthModeTitle')"
             >
-              <div class="field-table__width">
+              <div class="field-table__width flex items-center gap-2 min-w-0">
                 <t-select
                   :model-value="column.widthMode ?? 'weight'"
                   :popup-props="popupProps"
@@ -540,9 +540,9 @@ function setSummaryText(index: number, text: string): void {
           </div>
           <div
             v-if="!widthOnly && activeAdvancedColumn === index && activeFormat"
-            class="field-table__advanced"
+            class="field-table__advanced grid"
           >
-            <div class="field-table__settings-grid">
+            <div class="field-table__settings-grid grid">
               <designer-field
                 :stacked="!embedded"
                 :label="trans('designer.fieldTable.formatTitle')"
@@ -632,7 +632,7 @@ function setSummaryText(index: number, text: string): void {
                 />
               </designer-field>
             </div>
-            <div class="field-table__settings-grid">
+            <div class="field-table__settings-grid grid">
               <designer-field
                 :stacked="!embedded"
                 :label="trans('designer.fieldTable.minWidthTitle')"
@@ -718,11 +718,11 @@ function setSummaryText(index: number, text: string): void {
     />
 
     <!-- ============================== 汇总列配置 ============================== -->
-    <div v-else class="field-table__summary">
+    <div v-else class="field-table__summary min-w-0">
       <div
         v-for="(column, index) in columns"
         :key="index"
-        class="field-table__summary-column flex flex-col gap-2 min-w-0 border-t border-edge"
+        class="field-table__summary-column flex flex-col gap-2 min-w-0 border-t border-edge [padding:12px_0]"
       >
         <div
           class="field-table__summary-title text-ink font-semibold wrap-anywhere"
@@ -731,7 +731,9 @@ function setSummaryText(index: number, text: string): void {
             column.title || trans('designer.fieldTable.columnTitlePlaceholder')
           }}
         </div>
-        <div class="field-table__summary-fields">
+        <div
+          class="field-table__summary-fields grid [grid-template-columns:minmax(0,_1fr)] [gap:12px_16px]"
+        >
           <designer-field
             stacked
             :label="trans('designer.fieldTable.summaryTypeTitle')"
@@ -782,19 +784,6 @@ function setSummaryText(index: number, text: string): void {
 </template>
 
 <style scoped>
-.field-table {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-}
-.field-table__entry {
-  padding: 8px;
-  border: 1px solid var(--color-edge);
-  padding-left: 24px;
-  border-radius: var(--td-radius-default);
-}
 .field-table__entry--embedded {
   padding: 0;
   border: 0;
@@ -818,13 +807,10 @@ function setSummaryText(index: number, text: string): void {
 .field-table__entry-body,
 .field-table__settings-grid,
 .field-table__advanced {
-  display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px 12px;
 }
-.field-table__entry-body {
-  grid-template-columns: minmax(0, 1fr);
-}
+
 .field-table__width-field {
   grid-column: 1 / -1;
 }
@@ -837,32 +823,14 @@ function setSummaryText(index: number, text: string): void {
   grid-column: 1 / -1;
 }
 
-.field-table__grip {
-  top: 50%;
-  transform: translateY(-50%);
-}
-.field-table__width {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
 .field-table__width-mode {
   flex-shrink: 0;
   width: 84px;
 }
 .field-table__summary {
-  min-width: 0;
   container: table-summary / inline-size;
 }
-.field-table__summary-column {
-  padding: 12px 0;
-}
-.field-table__summary-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px 16px;
-}
+
 .field-table__summary-fields > .designer-field {
   min-width: 0;
   margin-bottom: 0;

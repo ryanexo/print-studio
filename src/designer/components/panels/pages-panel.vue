@@ -192,7 +192,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
           v-for="row in templateRows"
           :key="row.id"
           :data-template-id="row.id"
-          class="pages-panel__row pages-panel__template-row group border-b border-edge/40 px-2 py-1 text-compact hover:bg-panel-2 grid items-center"
+          class="pages-panel__row pages-panel__template-row group border-b border-edge/40 px-2 py-1 text-compact hover:bg-panel-2 grid items-center [grid-template-columns:minmax(86px,_1fr)_80px_72px_98px] gap-x-1.5"
           :class="{ 'bg-accent-soft': row.editing }"
           @contextmenu.stop.prevent="onTemplateContextMenu($event, row.id)"
         >
@@ -215,7 +215,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
           >
             {{ trans('designer.pagesPanel.usageCount', { count: row.usage }) }}
           </span>
-          <div class="pages-panel__template-status">
+          <div class="pages-panel__template-status min-w-0 max-w-full">
             <span
               v-if="row.builtin"
               class="rounded-sm bg-panel-3 px-1 py-px text-micro text-ink-dim"
@@ -254,7 +254,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
             </button>
             <button
               type="button"
-              class="pages-panel__more h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink"
+              class="pages-panel__more h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink hidden"
               :title="trans('designer.pagesPanel.moreActionsTitle')"
               :aria-label="trans('designer.pagesPanel.moreActionsTitle')"
               aria-haspopup="menu"
@@ -284,7 +284,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
           v-for="row in pageRows"
           :key="row.id"
           :data-page-row="row.id"
-          class="pages-panel__row pages-panel__page-row group cursor-pointer border-b border-edge/40 px-2 py-1 text-compact grid items-center"
+          class="pages-panel__row pages-panel__page-row group cursor-pointer border-b border-edge/40 px-2 py-1 text-compact grid items-center [grid-template-columns:minmax(86px,_1fr)_80px_72px_98px] gap-x-1.5"
           :class="row.active ? 'bg-accent-soft' : 'hover:bg-panel-2'"
           @click="activatePage(row.id)"
           @dblclick="execute('file.pageSetup', row.id)"
@@ -308,7 +308,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
             {{ row.sizeText }}
           </span>
           <span
-            class="pages-panel__applied-template truncate rounded-sm px-1 py-px text-micro"
+            class="pages-panel__applied-template truncate rounded-sm px-1 py-px text-micro min-w-0 max-w-full"
             :class="
               row.usesCustomTemplate
                 ? 'bg-accent-soft text-accent'
@@ -362,7 +362,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
             </button>
             <button
               type="button"
-              class="pages-panel__more h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink"
+              class="pages-panel__more h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink hidden"
               :title="trans('designer.pagesPanel.moreActionsTitle')"
               :aria-label="trans('designer.pagesPanel.moreActionsTitle')"
               aria-haspopup="menu"
@@ -402,20 +402,9 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
   container: pages-panel / inline-size;
 }
 
-.pages-panel__row {
-  grid-template-columns: minmax(86px, 1fr) 80px 72px 98px;
-  column-gap: 6px;
-}
-
 .pages-panel__template-status,
 .pages-panel__applied-template {
-  min-width: 0;
   justify-self: start;
-  max-width: 100%;
-}
-
-.pages-panel__more {
-  display: none;
 }
 
 /* 两个列表共用列宽和断点：先收起操作，再隐藏第二列。 */

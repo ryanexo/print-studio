@@ -15,14 +15,20 @@
 
 .designer-form .t-form__label,
 .designer-field > .t-form__label {
+  display: flex;
+  align-items: center;
+  min-height: var(--designer-field-height);
   padding-right: 8px;
   color: var(--color-ink-dim);
   font-size: 12px;
   line-height: 18px;
-  padding-top: 3px;
-  padding-bottom: 3px;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.designer-form .t-form__label--right,
+.designer-field > .t-form__label--right {
+  justify-content: flex-end;
 }
 
 .designer-form .t-form__controls,
@@ -40,8 +46,9 @@
 
 .designer-form .t-form__label--top,
 .designer-field > .t-form__label--top {
+  display: block;
   min-height: 0;
-  padding: 0 0 6px;
+  padding: 0 0 8px;
 }
 
 .designer-form .t-form__controls-content > :first-child {
@@ -71,14 +78,6 @@
   position: static;
   white-space: normal;
   overflow: visible;
-}
-
-.designer-field__body {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
 }
 
 .designer-field__control {

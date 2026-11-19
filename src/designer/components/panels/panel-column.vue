@@ -103,7 +103,7 @@ function focusColumn(): void {
 <template>
   <aside
     v-if="groups.length"
-    class="panel-column"
+    class="panel-column relative flex flex-col shrink-0 min-h-0 h-full border-l border-edge bg-panel"
     :class="{
       'panel-column--collapsed': collapsed,
       'panel-column--floating': column.floating,
@@ -112,16 +112,19 @@ function focusColumn(): void {
     :data-dock-column="column.id"
     @pointerdown.capture="focusColumn"
   >
-    <div class="panel-column__bar" @pointerdown.self="startColumnDrag">
+    <div
+      class="panel-column__bar flex items-center shrink-0 bg-panel-3 border-b border-edge h-4.5 cursor-move"
+      @pointerdown.self="startColumnDrag"
+    >
       <div
-        class="panel-column__grip"
+        class="panel-column__grip flex items-center flex-1 h-full min-w-0 text-ink-dim pl-1.5"
         :title="trans('designer.panelDock.moveColumnTitle')"
         @pointerdown="startColumnDrag"
       >
         <icon name="drag" class="h-3 w-3" />
       </div>
       <button
-        class="panel-column__toggle"
+        class="panel-column__toggle flex items-center justify-center shrink-0 cursor-pointer w-6.25 h-4.25 hover:bg-edge"
         type="button"
         :title="
           collapsed
@@ -148,7 +151,9 @@ function focusColumn(): void {
         />
       </button>
     </div>
-    <div class="panel-column__groups">
+    <div
+      class="panel-column__groups flex flex-col flex-1 min-h-0 overflow-hidden"
+    >
       <template v-for="(group, index) in groups" :key="group.id">
         <panel-group-view
           :column="column"
@@ -160,7 +165,7 @@ function focusColumn(): void {
         />
         <div
           v-if="!collapsed && groups[index + 1]"
-          class="panel-column__row-resize"
+          class="panel-column__row-resize shrink-0 bg-app border-t border-edge border-b border-edge h-1.25 cursor-row-resize hover:bg-accent"
           role="separator"
           aria-orientation="horizontal"
           :aria-label="trans('designer.panelDock.resizeGroupTitle')"
@@ -170,7 +175,7 @@ function focusColumn(): void {
     </div>
     <div
       v-if="!column.floating"
-      class="panel-column__resize"
+      class="panel-column__resize absolute [z-index:var(--z-index-panel-handle)] top-0 bottom-0 -left-0.75 w-1.5 cursor-col-resize hover:bg-accent"
       role="separator"
       aria-orientation="vertical"
       :aria-label="trans('designer.designerShell.resizePanelTitle')"
@@ -180,7 +185,7 @@ function focusColumn(): void {
     ></div>
     <div
       v-if="column.floating && !collapsed"
-      class="panel-column__corner"
+      class="panel-column__corner absolute right-0 bottom-0 w-3.5 h-3.5 [cursor:nwse-resize] [background:linear-gradient(135deg,_transparent_60%,_var(--color-edge-2)_60%)]"
       :title="trans('designer.panelDock.resizeFloatingTitle')"
       @pointerdown="resizeFloating"
     ></div>
@@ -188,91 +193,13 @@ function focusColumn(): void {
 </template>
 
 <style scoped>
-.panel-column {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  min-height: 0;
-  height: 100%;
-  border-left: 1px solid var(--color-edge);
-  background: var(--color-panel);
-}
 .panel-column--floating {
   border: 1px solid var(--color-edge-2);
   box-shadow: 0 10px 28px var(--color-shadow);
 }
-.panel-column__bar {
-  display: flex;
-  align-items: center;
-  height: 18px;
-  flex-shrink: 0;
-  background: var(--color-panel-3);
-  border-bottom: 1px solid var(--color-edge);
-  cursor: move;
-}
-.panel-column__grip {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  height: 100%;
-  min-width: 0;
-  padding-left: 6px;
-  color: var(--color-ink-dim);
-}
-.panel-column__toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 25px;
-  height: 17px;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-.panel-column__toggle:hover {
-  background: var(--color-edge);
-}
-.panel-column__groups {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
+
 .panel-column--collapsed .panel-column__groups {
   overflow: auto;
   scrollbar-width: none;
-}
-.panel-column__resize {
-  position: absolute;
-  z-index: var(--z-index-panel-handle);
-  top: 0;
-  bottom: 0;
-  left: -3px;
-  width: 6px;
-  cursor: col-resize;
-}
-.panel-column__resize:hover {
-  background: var(--color-accent);
-}
-.panel-column__row-resize {
-  height: 5px;
-  flex-shrink: 0;
-  background: var(--color-app);
-  border-top: 1px solid var(--color-edge);
-  border-bottom: 1px solid var(--color-edge);
-  cursor: row-resize;
-}
-.panel-column__row-resize:hover {
-  background: var(--color-accent);
-}
-.panel-column__corner {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 14px;
-  height: 14px;
-  cursor: nwse-resize;
-  background: linear-gradient(135deg, transparent 60%, var(--color-edge-2) 60%);
 }
 </style>

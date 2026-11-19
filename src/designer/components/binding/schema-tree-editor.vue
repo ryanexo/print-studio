@@ -145,7 +145,7 @@ function addNewField(): void {
 </script>
 
 <template>
-  <div class="schema-tree-editor">
+  <div class="schema-tree-editor flex min-w-0 flex-col gap-2">
     <div class="schema-tree-editor__scroll overflow-x-auto">
       <t-tree
         :data="nodes"
@@ -156,7 +156,7 @@ function addNewField(): void {
       >
         <template #label="{ node }">
           <div
-            class="schema-tree-editor__node grid items-center gap-1.5"
+            class="schema-tree-editor__node grid items-center gap-2 py-2 [grid-template-columns:minmax(100px,_1fr)_minmax(90px,_1fr)_90px]"
             @click.stop
           >
             <t-input
@@ -200,7 +200,7 @@ function addNewField(): void {
         </template>
         <template #operations="{ node }">
           <div
-            class="schema-tree-editor__actions flex items-center justify-end w-16 ml-1.5"
+            class="schema-tree-editor__actions flex items-center justify-end w-16 ml-2"
             @click.stop
           >
             <t-button
@@ -250,16 +250,6 @@ function addNewField(): void {
 </template>
 
 <style scoped>
-.schema-tree-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-.schema-tree-editor__node {
-  grid-template-columns: minmax(100px, 1fr) minmax(90px, 1fr) 90px;
-  padding: 4px 0;
-}
 .schema-tree-editor :deep(.t-tree__label) {
   flex: 1;
   min-width: 0;

@@ -3,6 +3,57 @@ import { expect, test } from '@playwright/test'
 import costSheet from '../src/designer/template-library/builtin/cost-sheet.json' with { type: 'json' }
 import invoice from '../src/designer/template-library/builtin/invoice.json' with { type: 'json' }
 
+test('guides cost sheet row source selection and applies an array source', async ({
+  page,
+}) => {
+  const events: string[] = []
+  page.on('console', (message) => events.push(message.text()))
+  await page.goto('/')
+  const target =
+    page.frames().find((frame) => frame.url().includes('designer')) ?? page
+  await target.waitForFunction(() =>
+    Boolean((window as unknown as { __designer?: unknown }).__designer),
+  )
+  await target.evaluate((document) => {
+    const ctx = (
+      window as unknown as {
+        __designer: import('../src/designer/context/editor-context').EditorContext
+      }
+    ).__designer
+    ctx.events.on('*', console.log)
+    const store = ctx.store()
+    store.document.load(document as import('../src/core/types').PrintDocument)
+    const node = store.document.data.pages
+      .flatMap((page) => page.elements)
+      .find((entry) => entry.name === '成本明细表')
+    if (!node) {
+      throw new Error('Missing cost sheet table')
+    }
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  }, costSheet)
+  const workspace = target.locator('.settings-workspace')
+  await workspace.getByRole('button', { exact: true, name: '数据源' }).click()
+  await workspace.getByRole('button', { exact: true, name: '更换' }).click()
+  const picker = target.locator('.binding-picker')
+  await picker.getByRole('button', { name: /核算单位/ }).click()
+  await expect(picker.getByRole('alert')).toContainText('「核算单位」不是数组')
+  await expect(picker.locator('#replace')).toBeDisabled()
+  await expect(picker.locator('.binding-picker__expression')).toHaveText('—')
+  await picker.getByRole('button', { name: /成本汇总/ }).click()
+  await expect(picker.locator('.binding-picker__expression')).toHaveText(
+    'costSummary',
+  )
+  await picker.locator('#replace').click()
+  await expect(picker).toHaveCount(0)
+  await expect(workspace.locator('.table-data-source__binding')).toContainText(
+    'costSummary',
+  )
+  expect(
+    events.some((event) => event.startsWith('action:element.update')),
+  ).toBe(true)
+})
+
 test('opens and resizes table structure without resize observer errors', async ({
   page,
 }) => {
@@ -31,6 +82,16 @@ test('opens and resizes table structure without resize observer errors', async (
   })
 
   const workspace = target.locator('.settings-workspace')
+  const navigation = workspace.locator('.settings-workspace__navigation')
+  const basicTab = navigation.getByRole('button', { name: '基本设置' })
+  const structureTab = navigation.getByRole('button', { name: '结构与列' })
+  for (const tab of [basicTab, structureTab]) {
+    await expect(tab).toHaveCSS('align-items', 'center')
+    await expect(tab).toHaveCSS('border-radius', '6px')
+    await expect(tab).toHaveCSS('display', 'flex')
+    await expect(tab).toHaveCSS('padding', '12px')
+    await expect(tab).toHaveCSS('text-align', 'left')
+  }
   await workspace.getByRole('button', { name: '结构与列' }).click()
   const viewport = workspace.locator('.table-structure__viewport')
   const table = viewport.locator('.table-structure__table')
@@ -168,7 +229,7 @@ test('switches row data sources atomically and edits independent column header a
   await expect(preview).toContainText('静态商品')
   await workspace.getByText('动态数据', { exact: true }).click()
   picker = target.locator('.binding-picker')
-  await picker.getByRole('button', { name: '订单数据 order 2' }).click()
+  await picker.getByRole('button', { name: /订单数据/ }).click()
   await picker.locator('button[title="order.items"]').click()
   await picker.locator('#replace').click()
   await expect(picker).toHaveCount(0)
@@ -337,7 +398,7 @@ test('switches row data sources atomically and edits independent column header a
   expect(errors).toEqual([])
 })
 
-test('inherits body styles for every invoice column without bodyStyle', async ({
+test('reflects inherited and independent invoice column body styles', async ({
   page,
 }) => {
   await page.goto('/')
@@ -346,7 +407,7 @@ test('inherits body styles for every invoice column without bodyStyle', async ({
   await target.waitForFunction(() =>
     Boolean((window as unknown as { __designer?: unknown }).__designer),
   )
-  await target.evaluate((document) => {
+  const customBodyStyles = await target.evaluate((document) => {
     const ctx = (
       window as unknown as {
         __designer: import('../src/designer/context/editor-context').EditorContext
@@ -363,30 +424,34 @@ test('inherits body styles for every invoice column without bodyStyle', async ({
     }
     store.selection.set([node.id])
     store.ui.openDialog('element')
+    const columns = node.props.columns as Array<Record<string, unknown>>
+    return columns.map((column) => Boolean(column.bodyStyle))
   }, invoice)
   const workspace = target.locator('.settings-workspace')
   await workspace.getByRole('button', { name: '结构与列' }).click()
   const columns = workspace.locator('.table-structure__column-button')
   const count = await columns.count()
-  expect(count).toBeGreaterThan(0)
+  expect(customBodyStyles).toContain(false)
+  expect(customBodyStyles).toContain(true)
+  expect(count).toBe(customBodyStyles.length)
   const bodyStyle = workspace.getByRole('group', {
     exact: true,
     name: '表体样式',
   })
   for (let index = 0; index < count; index++) {
     await columns.nth(index).click()
-    await expect(
-      bodyStyle.getByRole('radio', { name: '跟随表体样式' }),
-    ).toBeChecked()
+    const mode = customBodyStyles[index] ? '独立设置' : '跟随表体样式'
+    await expect(bodyStyle.getByRole('radio', { name: mode })).toBeChecked()
   }
-  await columns.first().click()
+  const inheritedColumnIndex = customBodyStyles.indexOf(false)
+  await columns.nth(inheritedColumnIndex).click()
   await bodyStyle.getByText('独立设置', { exact: true }).click()
   await expect(bodyStyle.getByRole('radio', { name: '独立设置' })).toBeChecked()
   await bodyStyle.getByText('跟随表体样式', { exact: true }).click()
   await expect(
     bodyStyle.getByRole('radio', { name: '跟随表体样式' }),
   ).toBeChecked()
-  const firstColumn = await target.evaluate(() => {
+  const inheritedColumn = await target.evaluate((index) => {
     const store = (
       window as unknown as {
         __designer: import('../src/designer/context/editor-context').EditorContext
@@ -398,9 +463,9 @@ test('inherits body styles for every invoice column without bodyStyle', async ({
     if (!node) {
       throw new Error('Missing invoice table')
     }
-    return (node.props.columns as Array<Record<string, unknown>>)[0]
-  })
-  expect(firstColumn.bodyStyle).toBeUndefined()
+    return (node.props.columns as Array<Record<string, unknown>>)[index]
+  }, inheritedColumnIndex)
+  expect(inheritedColumn.bodyStyle).toBeUndefined()
 })
 
 for (const fixed of [false, true]) {

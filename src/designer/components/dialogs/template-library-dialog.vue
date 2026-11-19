@@ -403,21 +403,21 @@ onScopeDispose(() => {
     </template>
 
     <div
-      class="template-library"
+      class="template-library flex flex-1 min-h-0 overflow-hidden"
       :class="{ 'template-library--mobile-preview': mobilePreview }"
     >
       <aside
-        class="template-library__filters"
+        class="template-library__filters overflow-auto border-r border-edge bg-panel-2 [flex:0_0_190px] [padding:20px_12px]"
         :aria-label="trans('designer.templateLibrary.filtersTitle')"
       >
         <h3>{{ trans('designer.templateLibrary.filtersTitle') }}</h3>
-        <div class="template-library__filter-group">
+        <div class="template-library__filter-group mb-6">
           <h4>{{ trans('designer.templateLibrary.sourcesTitle') }}</h4>
           <button
             v-for="option in providerOptions"
             :key="option.value"
             type="button"
-            class="template-library__filter"
+            class="template-library__filter flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
             :class="{
               'template-library__filter--active':
                 providerFilter === option.value,
@@ -431,12 +431,12 @@ onScopeDispose(() => {
         </div>
         <div
           v-if="categoryOptions.length"
-          class="template-library__filter-group"
+          class="template-library__filter-group mb-6"
         >
           <h4>{{ trans('designer.templateLibrary.categoriesTitle') }}</h4>
           <button
             type="button"
-            class="template-library__filter"
+            class="template-library__filter flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
             :class="{
               'template-library__filter--active': categoryFilter === null,
             }"
@@ -450,7 +450,7 @@ onScopeDispose(() => {
             v-for="option in categoryOptions"
             :key="option.label"
             type="button"
-            class="template-library__filter"
+            class="template-library__filter flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
             :class="{
               'template-library__filter--active':
                 categoryFilter === option.label,
@@ -465,7 +465,7 @@ onScopeDispose(() => {
       </aside>
 
       <section
-        class="template-library__browse flex flex-col min-w-0 min-h-0 p-5"
+        class="template-library__browse flex flex-col min-w-0 min-h-0 p-5 [flex:1_1_480px]"
       >
         <div class="template-library__toolbar flex-none">
           <t-input
@@ -478,7 +478,7 @@ onScopeDispose(() => {
               <search-icon class="template-library__search-icon" />
             </template>
           </t-input>
-          <div class="template-library__compact-filters">
+          <div class="template-library__compact-filters hidden gap-2 mt-2.5">
             <select
               v-model="providerFilter"
               :aria-label="trans('designer.templateLibrary.sourcesTitle')"
@@ -520,13 +520,13 @@ onScopeDispose(() => {
             <button
               v-if="filtering"
               type="button"
-              class="template-library__text-button p-0 border-0 bg-transparent cursor-pointer"
+              class="template-library__text-button p-0 border-0 bg-transparent cursor-pointer [color:var(--td-brand-color)]"
               @click="clearFilters"
             >
               {{ trans('designer.templateLibrary.clearFilter') }}
             </button>
             <div
-              class="template-library__view-switch"
+              class="template-library__view-switch flex border border-edge [margin-left:auto] p-0.75 [border-radius:7px]"
               :aria-label="trans('designer.templateLibrary.viewLabel')"
             >
               <button
@@ -555,18 +555,22 @@ onScopeDispose(() => {
           </div>
         </div>
         <div class="template-library__items flex-1 min-h-0 overflow-auto">
-          <div v-if="loading" class="template-library__loading" role="status">
+          <div
+            v-if="loading"
+            class="template-library__loading flex flex-1 flex-col items-center justify-center gap-2 text-center"
+            role="status"
+          >
             <icon name="loop" class="template-library__spinner" />
             {{ trans('designer.templateLibrary.loading') }}
           </div>
           <template v-else>
             <div
               v-if="filteredSections.length === 0"
-              class="template-library__empty"
+              class="template-library__empty flex flex-1 flex-col items-center justify-center gap-2 text-center"
             >
               <icon
                 name="template"
-                class="template-library__empty-icon w-9 h-9"
+                class="template-library__empty-icon w-9 h-9 opacity-50"
               />
               <p v-if="filtering && query.trim()">
                 {{
@@ -592,14 +596,16 @@ onScopeDispose(() => {
             <div
               v-for="section in filteredSections"
               :key="section.providerId"
-              class="template-library__section"
+              class="template-library__section mb-6"
             >
-              <h4 class="template-library__section-title">
+              <h4
+                class="template-library__section-title flex gap-2 items-center [margin:4px_0_10px] [font-size:13px]"
+              >
                 {{ section.title }}
                 <span>{{ section.entries.length }}</span>
               </h4>
               <div
-                class="template-library__cards"
+                class="template-library__cards grid gap-2 [grid-template-columns:repeat(auto-fill,_minmax(170px,_1fr))]"
                 :class="{
                   'template-library__cards--list': viewMode === 'list',
                 }"
@@ -608,17 +614,21 @@ onScopeDispose(() => {
                   v-for="entry in section.entries"
                   :key="`${section.providerId}:${entry.id}`"
                   type="button"
-                  class="template-library__card"
+                  class="template-library__card relative flex flex-col min-w-0 overflow-hidden border border-edge rounded-lg bg-panel text-ink text-left cursor-pointer p-0 hover:[border-color:var(--td-brand-color)] hover:[transform:translateY(-2px)] hover:[box-shadow:0_5px_16px_#00000012]"
                   :class="{
                     'template-library__card--active': selectedEntry === entry,
                   }"
                   :aria-pressed="selectedEntry === entry"
                   @click="selectEntry(entry)"
                 >
-                  <span class="template-library__card-art">
+                  <span
+                    class="template-library__card-art grid w-full [place-items:center] h-26.5 [color:var(--td-brand-color)]"
+                  >
                     <icon name="template" />
                   </span>
-                  <span class="template-library__card-body">
+                  <span
+                    class="template-library__card-body flex flex-1 flex-col min-w-0 gap-1.75 p-3"
+                  >
                     <span
                       class="template-library__card-name font-semibold wrap-anywhere"
                     >
@@ -626,18 +636,20 @@ onScopeDispose(() => {
                     </span>
                     <span
                       v-if="entry.description"
-                      class="template-library__card-description overflow-hidden text-ink-dim text-compact"
+                      class="template-library__card-description overflow-hidden text-ink-dim text-compact [display:-webkit-box]"
                     >
                       {{ entry.description }}
                     </span>
-                    <span class="template-library__card-meta">
+                    <span
+                      class="template-library__card-meta flex flex-wrap gap-2 text-ink-dim text-caption [margin-top:auto]"
+                    >
                       <span v-if="entry.category">{{ entry.category }}</span>
                       <span>{{ section.title }}</span>
                     </span>
                   </span>
                   <span
                     v-if="selectedEntry === entry"
-                    class="template-library__selected absolute top-2 right-2 text-caption"
+                    class="template-library__selected absolute top-2 right-2 text-caption rounded text-white [padding:3px_6px] [background:var(--td-brand-color)]"
                   >
                     {{ trans('designer.templateLibrary.selected') }}
                   </span>
@@ -647,7 +659,7 @@ onScopeDispose(() => {
             <div
               v-for="failure in catalog.failures"
               :key="failure.providerId"
-              class="template-library__failure flex items-center justify-between gap-2 text-danger"
+              class="template-library__failure flex items-center justify-between gap-2 text-danger rounded-md [margin:8px_0] [padding:8px_12px] [border:1px_solid_var(--color-danger)]"
               role="alert"
             >
               <span>
@@ -679,33 +691,37 @@ onScopeDispose(() => {
       </section>
 
       <section
-        class="template-library__preview"
+        class="template-library__preview flex flex-col gap-2 min-h-0 border-l border-edge bg-panel-2 [flex:0_1_42%] min-w-75 p-5"
         :aria-label="trans('designer.templateLibrary.previewTitle')"
       >
         <button
           type="button"
-          class="template-library__back border-0 bg-transparent cursor-pointer"
+          class="template-library__back border-0 bg-transparent cursor-pointer hidden [align-self:flex-start] [padding:5px_0] [color:var(--td-brand-color)]"
           @click="mobilePreview = false"
         >
           {{ trans('designer.templateLibrary.backToResults') }}
         </button>
         <template v-if="selectedEntry">
           <header
-            class="template-library__preview-header flex-none overflow-auto"
+            class="template-library__preview-header flex-none overflow-auto [max-height:35%]"
           >
             <span class="template-library__eyebrow text-ink-dim text-compact">
               {{ trans('designer.templateLibrary.previewTitle') }}
             </span>
-            <h4 class="template-library__preview-name wrap-anywhere">
+            <h4
+              class="template-library__preview-name wrap-anywhere [margin:6px_0] [font-size:17px]"
+            >
               {{ selectedEntry.name }}
             </h4>
             <p
               v-if="selectedEntry.description"
-              class="template-library__preview-description text-ink-dim text-xs"
+              class="template-library__preview-description text-ink-dim text-xs [margin:0_0_10px]"
             >
               {{ selectedEntry.description }}
             </p>
-            <div class="template-library__preview-meta">
+            <div
+              class="template-library__preview-meta flex flex-wrap gap-2 text-ink-dim text-compact"
+            >
               <span v-if="selectedSectionTitle">
                 {{ selectedSectionTitle }}
               </span>
@@ -730,19 +746,19 @@ onScopeDispose(() => {
             </div>
           </header>
           <div
-            class="template-library__viewport relative flex flex-1 min-h-0 overflow-hidden border border-edge bg-panel"
+            class="template-library__viewport relative flex flex-1 min-h-0 overflow-hidden border border-edge bg-panel rounded-lg"
           >
             <iframe
               v-show="!previewLoading && !previewError"
               ref="frameRef"
               :title="selectedEntry.name"
-              class="template-library__frame w-full h-full border-0"
+              class="template-library__frame w-full h-full border-0 [background:var(--color-canvas)]"
               tabindex="-1"
               sandbox="allow-same-origin allow-modals"
             ></iframe>
             <div
               v-if="previewLoading"
-              class="template-library__state"
+              class="template-library__state flex flex-1 flex-col items-center justify-center gap-2 text-center"
               role="status"
             >
               <icon name="loop" class="template-library__spinner" />
@@ -752,7 +768,7 @@ onScopeDispose(() => {
             </div>
             <div
               v-else-if="previewError"
-              class="template-library__state template-library__state--error text-danger"
+              class="template-library__state template-library__state--error text-danger flex flex-1 flex-col items-center justify-center gap-2 text-center"
               role="alert"
             >
               <span>{{ trans('designer.templateLibrary.previewFailed') }}</span>
@@ -763,7 +779,7 @@ onScopeDispose(() => {
           </div>
           <div
             v-if="!previewLoading && !previewError && pageCount"
-            class="template-library__preview-controls"
+            class="template-library__preview-controls flex flex-wrap items-center gap-2 text-ink-dim text-compact"
           >
             <button
               type="button"
@@ -805,8 +821,14 @@ onScopeDispose(() => {
             </button>
           </div>
         </template>
-        <div v-else class="template-library__state">
-          <icon name="template" class="template-library__empty-icon w-9 h-9" />
+        <div
+          v-else
+          class="template-library__state flex flex-1 flex-col items-center justify-center gap-2 text-center"
+        >
+          <icon
+            name="template"
+            class="template-library__empty-icon w-9 h-9 opacity-50"
+          />
           <p>{{ trans('designer.templateLibrary.previewEmptyHint') }}</p>
         </div>
       </section>
@@ -833,45 +855,17 @@ onScopeDispose(() => {
 </template>
 
 <style scoped>
-.template-library {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-.template-library__filters {
-  flex: 0 0 190px;
-  overflow: auto;
-  padding: 20px 12px;
-  border-right: 1px solid var(--color-edge);
-  background: var(--color-panel-2);
-}
 .template-library__filters h3 {
   margin: 0 8px 20px;
   font-size: 14px;
 }
-.template-library__filter-group {
-  margin-bottom: 24px;
-}
+
 .template-library__filter-group h4 {
   margin: 0 8px 8px;
   color: var(--color-ink-dim);
   font-size: 11px;
 }
-.template-library__filter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  padding: 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--color-ink-dim);
-  text-align: left;
-  cursor: pointer;
-}
+
 .template-library__filter span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -888,19 +882,13 @@ onScopeDispose(() => {
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
 }
-.template-library__browse {
-  flex: 1 1 480px;
-}
+
 .template-library__search-icon {
   width: 16px;
   height: 16px;
   color: var(--color-ink-dim);
 }
-.template-library__compact-filters {
-  display: none;
-  gap: 8px;
-  margin-top: 10px;
-}
+
 .template-library__compact-filters select {
   min-width: 0;
   flex: 1;
@@ -910,16 +898,7 @@ onScopeDispose(() => {
   background: var(--color-panel);
   color: var(--color-ink);
 }
-.template-library__text-button {
-  color: var(--td-brand-color);
-}
-.template-library__view-switch {
-  display: flex;
-  margin-left: auto;
-  padding: 3px;
-  border: 1px solid var(--color-edge);
-  border-radius: 7px;
-}
+
 .template-library__view-switch button,
 .template-library__preview-controls button {
   padding: 5px 8px;
@@ -933,52 +912,23 @@ onScopeDispose(() => {
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
 }
-.template-library__section {
-  margin-bottom: 24px;
-}
-.template-library__section-title {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin: 4px 0 10px;
-  font-size: 13px;
-}
+
 .template-library__section-title span {
   color: var(--color-ink-dim);
   font-size: 11px;
   font-weight: 400;
 }
-.template-library__cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 12px;
-}
+
 .template-library__cards--list {
   grid-template-columns: 1fr;
 }
 .template-library__card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--color-edge);
-  border-radius: 8px;
-  background: var(--color-panel);
-  color: var(--color-ink);
-  text-align: left;
-  cursor: pointer;
   transition:
     border-color 0.15s,
     box-shadow 0.15s,
     transform 0.15s;
 }
-.template-library__card:hover {
-  border-color: var(--td-brand-color);
-  transform: translateY(-2px);
-  box-shadow: 0 5px 16px #00000012;
-}
+
 .template-library__card--active {
   border-color: var(--td-brand-color);
   box-shadow: 0 0 0 1px var(--td-brand-color);
@@ -991,55 +941,30 @@ onScopeDispose(() => {
   outline-offset: 2px;
 }
 .template-library__card-art {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 106px;
   background: linear-gradient(
     135deg,
     var(--td-brand-color-light),
     var(--color-panel-2)
   );
-  color: var(--td-brand-color);
 }
 .template-library__card-art svg {
   width: 32px;
   height: 32px;
   opacity: 0.7;
 }
-.template-library__card-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 7px;
-  min-width: 0;
-  padding: 12px;
-}
+
 .template-library__card-description {
-  display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.template-library__card-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: auto;
-  color: var(--color-ink-dim);
-  font-size: 10px;
-}
+
 .template-library__card-meta span,
 .template-library__preview-meta span {
   padding: 3px 7px;
   border-radius: 4px;
   background: var(--color-panel-2);
 }
-.template-library__selected {
-  padding: 3px 6px;
-  border-radius: 4px;
-  background: var(--td-brand-color);
-  color: white;
-}
+
 .template-library__cards--list .template-library__card {
   flex-direction: row;
   align-items: stretch;
@@ -1053,32 +978,18 @@ onScopeDispose(() => {
 .template-library__cards--list .template-library__card-body {
   padding-right: 60px;
 }
-.template-library__failure {
-  margin: 8px 0;
-  padding: 8px 12px;
-  border: 1px solid var(--color-danger);
-  border-radius: 6px;
-}
+
 .template-library__empty,
 .template-library__loading,
 .template-library__state {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
   padding: 24px;
   color: var(--color-ink-dim);
-  text-align: center;
 }
 .template-library__empty p,
 .template-library__state p {
   margin: 0;
 }
-.template-library__empty-icon {
-  opacity: 0.5;
-}
+
 .template-library__summary {
   flex: none;
   margin: 0;
@@ -1086,51 +997,11 @@ onScopeDispose(() => {
   color: var(--color-ink-dim);
   font-size: 11px;
 }
-.template-library__preview {
-  display: flex;
-  flex: 0 1 42%;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 300px;
-  min-height: 0;
-  padding: 20px;
-  border-left: 1px solid var(--color-edge);
-  background: var(--color-panel-2);
-}
-.template-library__preview-header {
-  max-height: 35%;
-}
-.template-library__preview-name {
-  margin: 6px 0;
-  font-size: 17px;
-}
-.template-library__preview-description {
-  margin: 0 0 10px;
-}
-.template-library__preview-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  color: var(--color-ink-dim);
-  font-size: 11px;
-}
+
 .template-library__preview-meta span {
   background: var(--color-panel);
 }
-.template-library__viewport {
-  border-radius: 8px;
-}
-.template-library__frame {
-  background: var(--color-canvas);
-}
-.template-library__preview-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  color: var(--color-ink-dim);
-  font-size: 11px;
-}
+
 .template-library__preview-controls button:hover {
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
@@ -1139,12 +1010,7 @@ onScopeDispose(() => {
   opacity: 0.4;
   cursor: default;
 }
-.template-library__back {
-  display: none;
-  align-self: flex-start;
-  padding: 5px 0;
-  color: var(--td-brand-color);
-}
+
 .template-library__spinner,
 .template-library__spin {
   animation: template-library-spin 1s linear infinite;

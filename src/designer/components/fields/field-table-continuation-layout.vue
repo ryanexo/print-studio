@@ -47,7 +47,7 @@ function editLayout(): void {
 </script>
 
 <template>
-  <div class="continuation-layout">
+  <div class="continuation-layout flex flex-col items-start gap-2 min-w-0">
     <t-button
       size="small"
       variant="outline"
@@ -70,13 +70,6 @@ function editLayout(): void {
 </template>
 
 <style scoped>
-.continuation-layout {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
-}
 .continuation-layout :deep(.hint-text) {
   width: 100%;
 }

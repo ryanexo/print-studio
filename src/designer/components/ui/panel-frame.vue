@@ -7,31 +7,16 @@ defineProps<{
 
 <template>
   <section
-    class="panel-frame"
+    class="panel-frame flex min-h-0 min-w-0 flex-1 flex-col overflow-auto bg-panel"
     :data-panel-content="panelId"
     :aria-label="title"
   >
     <div
       v-if="$slots.actions"
-      class="panel-frame__actions flex justify-end shrink-0"
+      class="panel-frame__actions flex shrink-0 justify-end p-2"
     >
       <slot name="actions" />
     </div>
     <slot />
   </section>
 </template>
-
-<style scoped>
-.panel-frame {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-  background: var(--color-panel);
-}
-.panel-frame__actions {
-  padding: 4px 8px;
-}
-</style>

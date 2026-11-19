@@ -289,7 +289,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="wrapperRef"
-    class="variable-text"
+    class="variable-text relative w-full min-w-0 rounded-[var(--td-radius-default)] [border:1px_solid_var(--td-border-level-2-color,_var(--color-edge))] [background:var(--td-bg-color-specialcomponent,_var(--color-app))] hover:[border-color:var(--color-accent)]"
     :class="{
       'variable-text--disabled': disabled,
       'variable-text--editable': editable,
@@ -301,7 +301,7 @@ onBeforeUnmount(() => {
   >
     <div
       ref="editorRef"
-      class="variable-text__editor"
+      class="variable-text__editor box-border border-0 bg-transparent text-ink text-xs whitespace-nowrap overflow-hidden [min-height:calc(var(--td-comp-size-m)_-_2px)] [padding:4px_8px] [line-height:22px] outline-none [cursor:text]"
       role="textbox"
       spellcheck="false"
       :contenteditable="editable"
@@ -321,7 +321,11 @@ onBeforeUnmount(() => {
       @input="onEditorInput"
       @paste="editor.onPaste"
     ></div>
-    <div v-if="editable" class="variable-text__actions" @pointerdown.stop>
+    <div
+      v-if="editable"
+      class="variable-text__actions absolute flex items-center justify-center top-0.25 right-0.25 bottom-0.25 w-8 [border-left:1px_solid_var(--td-border-level-2-color,_var(--color-edge))]"
+      @pointerdown.stop
+    >
       <t-button
         class="variable-text__insert"
         variant="text"
@@ -377,28 +381,6 @@ onBeforeUnmount(() => {
 <style src="./variable-text-chip.css"></style>
 
 <style scoped>
-.variable-text {
-  position: relative;
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--td-border-level-2-color, var(--color-edge));
-  border-radius: var(--td-radius-default);
-  background: var(--td-bg-color-specialcomponent, var(--color-app));
-}
-.variable-text__editor {
-  box-sizing: border-box;
-  min-height: calc(var(--td-comp-size-m) - 2px);
-  padding: 4px 8px;
-  border: 0;
-  background: transparent;
-  color: var(--color-ink);
-  font-size: 12px;
-  line-height: 22px;
-  outline: none;
-  white-space: nowrap;
-  overflow: hidden;
-  cursor: text;
-}
 .variable-text--editable .variable-text__editor {
   width: calc(100% - 32px);
 }
@@ -409,9 +391,7 @@ onBeforeUnmount(() => {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.variable-text:hover {
-  border-color: var(--color-accent);
-}
+
 .variable-text:focus-within {
   border-color: var(--color-accent);
   box-shadow: 0 0 0 2px var(--color-accent-soft);
@@ -429,17 +409,7 @@ onBeforeUnmount(() => {
   user-select: all;
   cursor: pointer;
 }
-.variable-text__actions {
-  position: absolute;
-  top: 1px;
-  right: 1px;
-  bottom: 1px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  border-left: 1px solid var(--td-border-level-2-color, var(--color-edge));
-}
+
 .variable-text--multiline:not(.variable-text--inline) .variable-text__actions {
   bottom: auto;
   height: 32px;

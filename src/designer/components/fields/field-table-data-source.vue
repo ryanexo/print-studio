@@ -3,6 +3,7 @@ import { computed, ref, useId } from 'vue'
 
 import type { ElementNode } from '@/core/types'
 
+import { splitPath } from '@/core/data-context'
 import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
@@ -21,12 +22,8 @@ const sourceInputName = useId()
 const restoredPath = ref<string>()
 const rowsBinding = computed(() => props.node.bindings?.rows ?? '')
 const source = computed(() => {
-  return store.dataSource.list.find((entry) => {
-    return (
-      rowsBinding.value === entry.key ||
-      rowsBinding.value.startsWith(`${entry.key}.`)
-    )
-  })
+  const [key] = splitPath(rowsBinding.value)
+  return store.dataSource.list.find((entry) => entry.key === key)
 })
 
 function changeSource(value: number | string): void {
@@ -68,9 +65,9 @@ useRestoredUiState('binding', (state) => {
 </script>
 
 <template>
-  <div class="table-data-source">
+  <div class="table-data-source min-w-0 pt-2 pb-3">
     <designer-field :label="trans('designer.fieldTable.dataSourceLabel')">
-      <div class="table-data-source__content">
+      <div class="table-data-source__content flex flex-col gap-3 min-w-0">
         <t-radio-group
           :name="sourceInputName"
           :value="pickerOpen || rowsBinding ? 'dynamic' : 'static'"
@@ -84,10 +81,15 @@ useRestoredUiState('binding', (state) => {
             {{ trans('designer.fieldTable.dynamicDataLabel') }}
           </t-radio-button>
         </t-radio-group>
-        <div v-if="rowsBinding" class="table-data-source__binding">
-          <div class="table-data-source__details">
+        <div
+          v-if="rowsBinding"
+          class="table-data-source__binding flex items-center justify-between gap-3 p-3 border border-edge rounded-[var(--td-radius-default)] bg-panel"
+        >
+          <div
+            class="table-data-source__details flex flex-col gap-1 leading-[18px] min-w-0 wrap-anywhere"
+          >
             <span v-if="source">{{ source.label || source.key }}</span>
-            <code>{{ rowsBinding }}</code>
+            <code class="text-ink-dim">{{ rowsBinding }}</code>
           </div>
           <t-button variant="text" @click="pickerOpen = true">
             {{ trans('designer.fieldTable.changeSourceButton') }}
@@ -106,37 +108,3 @@ useRestoredUiState('binding', (state) => {
     />
   </div>
 </template>
-
-<style scoped>
-.table-data-source {
-  min-width: 0;
-  padding: 8px 0 12px;
-}
-.table-data-source__content {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-.table-data-source__binding {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--color-edge);
-  border-radius: var(--td-radius-default);
-  background: var(--color-panel);
-}
-.table-data-source__details {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  line-height: 18px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.table-data-source__binding code {
-  color: var(--color-ink-dim);
-}
-</style>
