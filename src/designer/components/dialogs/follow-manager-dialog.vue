@@ -8,6 +8,7 @@ import { resolveLayoutTarget } from '@/core/follow-block'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+import EmptyState from '../ui/empty-state.vue'
 import Icon from '../ui/icon.vue'
 
 const ctx = useEditorContext()
@@ -302,19 +303,17 @@ watch(
             </tr>
           </tbody>
         </table>
-        <div
+        <empty-state
           v-if="blocks.length === 0"
-          class="p-8 text-center text-xs text-ink-dim"
-          role="status"
-        >
-          {{
+          icon="link"
+          :message="
             trans(
               store.followBlock.list.length
                 ? 'designer.followManager.noResultsMessage'
                 : 'designer.followManager.emptyMessage',
             )
-          }}
-        </div>
+          "
+        />
       </div>
     </div>
     <template #footer>

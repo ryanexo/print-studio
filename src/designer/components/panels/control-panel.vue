@@ -151,9 +151,6 @@ watch(
             <span class="mt-1 block">
               {{ trans('designer.controlPanel.guidesHint') }}
             </span>
-            <span class="mt-1 block">
-              {{ trans('designer.controlPanel.elementPropertiesHint') }}
-            </span>
           </hint-text>
         </form-block>
       </template>
@@ -278,10 +275,6 @@ watch(
               @commit="store.history.commit()"
             />
           </div>
-          <hint-text
-            class="mt-1"
-            :text="trans('designer.controlPanel.dimensionsHint')"
-          />
         </form-block>
 
         <form-block :title="trans('designer.controlPanel.pageAlignSection')">

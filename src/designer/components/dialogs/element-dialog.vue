@@ -29,7 +29,6 @@ import InspectorFieldPanel from '../panels/inspector-field.vue'
 import { transformFieldsFor } from '../panels/transform-fields'
 import DialogTabs from '../ui/dialog-tabs.vue'
 import FormBlock from '../ui/form-block.vue'
-import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
 import ElementSettingsWorkspace from './element-settings-workspace.vue'
 
@@ -322,10 +321,6 @@ onBeforeUnmount(() => {
               :nodes="nodes"
               @commit="store.history.commit()"
             />
-            <hint-text
-              class="mt-1"
-              :text="trans('designer.elementDialog.dimensionsHint')"
-            />
           </form-block>
         </div>
       </element-settings-workspace>
@@ -359,10 +354,6 @@ onBeforeUnmount(() => {
                 :node="node"
                 :nodes="nodes"
                 @commit="store.history.commit()"
-              />
-              <hint-text
-                class="mt-1"
-                :text="trans('designer.elementDialog.dimensionsHint')"
               />
             </form-block>
           </div>
