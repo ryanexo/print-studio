@@ -27,6 +27,59 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+for (const mode of ['light', 'dark'] as const) {
+  test(`uses themed data-source alerts in ${mode} mode`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.evaluate(async (mode) => {
+      const ctx = (window as unknown as { __designer: EditorContext })
+        .__designer
+      await ctx.commands.execute(`view.theme.${mode}`)
+      await ctx.commands.execute('data.manage')
+    }, mode)
+    await expect(page.locator('html')).toHaveAttribute('theme-mode', mode)
+
+    await page.getByRole('button', { exact: true, name: '新建' }).click()
+    const alert = page.locator('.t-alert')
+    const status = alert.getByRole('status')
+    async function expectTone(
+      tone: 'info' | 'success' | 'warning',
+      message: string,
+    ) {
+      await expect(alert).toHaveClass(new RegExp(`t-alert--${tone}`))
+      await expect(status).toHaveText(message)
+      const icon = alert.locator('.t-alert__icon')
+      const colors = await alert.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return {
+          accent: style.borderInlineStartColor,
+          background: style.backgroundColor,
+          width: style.borderInlineStartWidth,
+        }
+      })
+      expect(colors.width).toBe('2px')
+      expect(colors.background).not.toBe('rgba(0, 0, 0, 0)')
+      await expect(icon).toHaveCSS('color', colors.accent)
+      return colors
+    }
+
+    const info = await expectTone('info', '正在新建数据源，保存后生效')
+    await page.getByPlaceholder('例如：data 或 items').fill('demo')
+    await page.getByRole('button', { exact: true, name: '创建' }).click()
+    const success = await expectTone('success', '数据源已保存')
+    await page.getByPlaceholder('显示名称').fill('更新名称')
+    const warning = await expectTone('warning', '有未保存的修改')
+    expect(new Set([info.accent, success.accent, warning.accent]).size).toBe(3)
+    expect(
+      new Set([info.background, success.background, warning.background]).size,
+    ).toBe(3)
+
+    const dismiss = alert.getByRole('button', { name: '关闭状态提示' })
+    await dismiss.focus()
+    await dismiss.press('Enter')
+    await expect(alert).toBeHidden()
+  })
+}
+
 test('opens submenus for hover and keyboard focus without retaining mouse focus', async ({
   page,
 }) => {

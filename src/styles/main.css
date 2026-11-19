@@ -77,6 +77,8 @@
   );
   --color-canvas: #4d4d4d;
   --color-danger: #e34850;
+  --color-warning: #d4a458;
+  --color-success: #72ba94;
   --color-shadow: rgb(0 0 0 / 50%);
 }
 
@@ -93,6 +95,8 @@
   --color-accent-dim: #0d5cc4;
   --color-canvas: #d9dde5;
   --color-danger: #d92d20;
+  --color-warning: #895813;
+  --color-success: #26704d;
   --color-shadow: rgb(31 41 55 / 16%);
 }
 

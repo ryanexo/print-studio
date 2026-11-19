@@ -15,6 +15,10 @@ pnpm docs:build
 
 `docs:build` 先执行上述检查，再构建示例容器和 VitePress 站点。产物为 `dist/docs/`；部署子路径时设置 `DOCS_BASE` 后重新构建。`pnpm build` 包含项目、库与文档站构建。
 
+## 设计器主题
+
+警告（琥珀色）与成功（绿色）在 `src/styles/main.css` 定义亮暗主题基色，由 `src/styles/tdesign-theme.css` 映射为 TDesign 色阶和交互状态。`t-alert` 在共享主题层使用低饱和底色、语义色边线和常规正文色，底色不复用焦点色。
+
 ## 示例容器与浏览器检查
 
 `docs:playground` 使用构建后的 `dist/lib` 公共入口，将独立 Vue 应用生成到 `docs/lib/public/playground/`，由文档站复制到输出目录。生成文件已忽略，不提交。`docs:dev` 和 `docs:build` 都先准备容器；修改示例源码后需重新执行 `pnpm docs:playground`。

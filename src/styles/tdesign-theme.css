@@ -3,8 +3,8 @@
  * （12px 紧凑布局，浅色与深色色板见 main.css）
  *
  * 规则：
- * 1. 只通过 --td-* design token 调整 TDesign，不写组件级 CSS hack；
- *    色彩一律从现有 --color-* 变量派生（color-mix），主题改动自动联动。
+ * 1. 优先覆盖 --td-* design token；未暴露专用 token 的样式在文件末尾集中调整。
+ *    组件色彩从设计器色板派生，主题改动自动联动。
  * 2. 必须在 tdesign-vue-next/es/style/index.css 之后引入（同优先级靠顺序取胜），
  *    并配合 html[theme-mode] 切换未覆盖 token 的官方主题基线。
  * 3. 选择器 :root + [theme-mode] 双保险：无论基线是亮是暗，本层恒生效。
@@ -193,7 +193,116 @@
     var(--color-danger) 24%,
     transparent
   );
-  /* warning / success 使用当前 theme-mode 的官方色阶基线 */
+  /* 警告与成功：低档与面板色混合，高档向正文色过渡。 */
+  --td-warning-color-1: color-mix(
+    in oklab,
+    var(--color-warning) 8%,
+    var(--color-panel)
+  );
+  --td-warning-color-2: color-mix(
+    in oklab,
+    var(--color-warning) 16%,
+    var(--color-panel)
+  );
+  --td-warning-color-3: color-mix(
+    in oklab,
+    var(--color-warning) 28%,
+    var(--color-panel)
+  );
+  --td-warning-color-4: color-mix(
+    in oklab,
+    var(--color-warning) 55%,
+    var(--color-panel)
+  );
+  --td-warning-color-5: var(--color-warning);
+  --td-warning-color-6: color-mix(
+    in oklab,
+    var(--color-warning) 92%,
+    var(--color-ink)
+  );
+  --td-warning-color-7: color-mix(
+    in oklab,
+    var(--color-warning) 80%,
+    var(--color-ink)
+  );
+  --td-warning-color-8: color-mix(
+    in oklab,
+    var(--color-warning) 65%,
+    var(--color-ink)
+  );
+  --td-warning-color-9: color-mix(
+    in oklab,
+    var(--color-warning) 45%,
+    var(--color-ink)
+  );
+  --td-warning-color-10: color-mix(
+    in oklab,
+    var(--color-warning) 25%,
+    var(--color-ink)
+  );
+
+  --td-warning-color: var(--td-warning-color-5);
+  --td-warning-color-hover: var(--td-warning-color-6);
+  --td-warning-color-focus: var(--td-warning-color-2);
+  --td-warning-color-active: var(--td-warning-color-7);
+  --td-warning-color-disabled: var(--td-warning-color-3);
+  --td-warning-color-light: var(--td-warning-color-1);
+  --td-warning-color-light-hover: var(--td-warning-color-2);
+
+  --td-success-color-1: color-mix(
+    in oklab,
+    var(--color-success) 8%,
+    var(--color-panel)
+  );
+  --td-success-color-2: color-mix(
+    in oklab,
+    var(--color-success) 16%,
+    var(--color-panel)
+  );
+  --td-success-color-3: color-mix(
+    in oklab,
+    var(--color-success) 28%,
+    var(--color-panel)
+  );
+  --td-success-color-4: color-mix(
+    in oklab,
+    var(--color-success) 55%,
+    var(--color-panel)
+  );
+  --td-success-color-5: var(--color-success);
+  --td-success-color-6: color-mix(
+    in oklab,
+    var(--color-success) 92%,
+    var(--color-ink)
+  );
+  --td-success-color-7: color-mix(
+    in oklab,
+    var(--color-success) 80%,
+    var(--color-ink)
+  );
+  --td-success-color-8: color-mix(
+    in oklab,
+    var(--color-success) 65%,
+    var(--color-ink)
+  );
+  --td-success-color-9: color-mix(
+    in oklab,
+    var(--color-success) 45%,
+    var(--color-ink)
+  );
+  --td-success-color-10: color-mix(
+    in oklab,
+    var(--color-success) 25%,
+    var(--color-ink)
+  );
+
+  --td-success-color: var(--td-success-color-5);
+  --td-success-color-hover: var(--td-success-color-6);
+  --td-success-color-focus: var(--td-success-color-2);
+  --td-success-color-active: var(--td-success-color-7);
+  --td-success-color-disabled: var(--td-success-color-3);
+  --td-success-color-light: var(--td-success-color-1);
+  --td-success-color-light-hover: var(--td-success-color-2);
 
   /* ---------- 阴影（深色，弱化扩散） ---------- */
   --td-shadow-1: 0 1px 6px rgba(0, 0, 0, 0.3), 0 2px 12px rgba(0, 0, 0, 0.25);
@@ -229,4 +338,85 @@
   --td-bg-color-component-hover: var(--color-edge);
   --td-bg-color-secondarycomponent-active: var(--color-edge-2);
   --td-scrollbar-hover-color: var(--color-ink-dim);
+}
+
+/* 深色主题的实底状态控件使用深色文字，不影响描边和轻底变体。 */
+:root:not([theme-mode='light'])
+  :is(
+    .t-button--variant-base:not(
+        .t-button--ghost,
+        .t-is-disabled,
+        .t-is-loading
+      ):is(.t-button--theme-warning, .t-button--theme-success),
+    :is(.t-tag--warning, .t-tag--success):not(
+      .t-tag--outline,
+      .t-tag--light,
+      .t-tag--light-outline
+    )
+  ) {
+  --td-text-color-anti: var(--color-app);
+}
+
+/* Alert 的底色不再借用控件的 focus token。 */
+.t-alert {
+  --alert-accent: var(--td-brand-color);
+  --alert-surface: color-mix(
+    in oklab,
+    var(--alert-accent) 8%,
+    var(--color-panel)
+  );
+}
+
+.t-alert:is(
+  .t-alert--info,
+  .t-alert--warning,
+  .t-alert--success,
+  .t-alert--error
+) {
+  gap: 8px;
+  padding-block: 4px;
+  padding-inline: 8px 6px;
+  border: 1px solid
+    color-mix(in oklab, var(--alert-accent) 24%, var(--color-edge));
+  border-inline-start: 2px solid var(--alert-accent);
+  background-color: var(--alert-surface);
+}
+
+.t-alert--warning {
+  --alert-accent: var(--td-warning-color);
+  --alert-surface: var(--td-warning-color-light);
+}
+
+.t-alert--success {
+  --alert-accent: var(--td-success-color);
+  --alert-surface: var(--td-success-color-light);
+}
+
+.t-alert--error {
+  --alert-accent: var(--td-error-color);
+}
+
+.t-alert .t-alert__icon {
+  margin-block-start: 3px;
+  font-size: 14px;
+}
+
+.t-alert .t-alert__icon + .t-alert__content {
+  margin-inline-start: 0;
+}
+
+.t-alert .t-alert__message {
+  align-items: center;
+  gap: 8px;
+}
+
+.t-alert .t-alert__description {
+  min-width: 0;
+  color: var(--td-text-color-primary);
+  overflow-wrap: anywhere;
+}
+
+.t-alert .t-alert__operation {
+  margin-inline-start: auto;
+  padding: 0;
 }

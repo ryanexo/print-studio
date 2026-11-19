@@ -1,6 +1,8 @@
 # 快速开始
 
-面向把设计器接入自己业务系统的开发者，完成「安装 → 选择接入方式 → 模板保存与加载 → 配置偏好 → 预览与打印」的全流程。可通过[在线 Playground](../playground/index.html?mode=editor){target="_blank"} 在线修改并运行示例代码；API 细节见 [API 参考](../reference/studio)。
+Print Studio 不要求宿主应用使用 Vue。React、Angular 或原生 JavaScript 项目都可以把设计器挂载到普通 DOM 容器；Vue 项目也可以选择组件接入。如果已有模板，只需预览、打印或导出，可以直接使用纯输出 API，不挂载设计器。
+
+可通过[在线 Playground](../playground/index.html?mode=editor){target="_blank"} 修改并运行示例代码。
 
 ## 安装
 
@@ -30,68 +32,76 @@ yarn add @printstack/print-studio
 
 ## 选择接入方式
 
-按业务场景二选一，两种方式可同时使用：
+| 你的需求 | 推荐入口 |
+| --- | --- |
+| 在业务页面嵌入设计器，不限宿主框架 | [DOM 挂载](#dom-挂载-不限宿主框架)：`createDesigner()` + `studio.mount({ el })` |
+| 在 Vue 页面中用组件嵌入设计器 | [Vue 组件](#vue-组件-可选)：`useDesigner()` + `<PrintDesigner>` |
+| 已有模板，只需预览、打印或导出 | [纯输出](#纯输出-已有模板)：`createPrinter()`，不创建编辑实例 |
 
-| 接入方式 | 适用场景 | 需要的能力 |
-| --- | --- | --- |
-| **嵌入设计器** | 让用户在系统内可视化设计、维护模板 | `PrintDesigner` 组件（Vue）或 `studio.mount()`（任意技术栈） |
-| **仅输出，不嵌设计器** | 只在业务页面用已有模板渲染数据、预览打印 | 仅 `createDesigner()`，不调用 `mount()`；或更轻量的 `createPrinter()` |
+Vue 是包的运行时依赖，安装 Print Studio 时会一并安装；非 Vue 项目不需要创建 Vue 应用，也不需要从 `/vue` 入口导入组件。
 
-不嵌入设计器时，设计器视图与相关插件代码不会加载（视图运行时按需加载），纯输出用法参见 [createPrinter() 参考](../reference/renderer)。
+### DOM 挂载（不限宿主框架）
 
-### 方式一：嵌入设计器（Vue 应用）
+先在页面提供一个有明确高度的容器：
+
+```html
+<div id="print-designer" style="height: 80vh"></div>
+```
+
+容器插入 DOM 后，在浏览器端运行：
+
+```js
+import { createDesigner } from '@printstack/print-studio'
+
+const studio = createDesigner()
+await studio.mount({ el: '#print-designer' })
+
+// 页面卸载、不再使用实例时，调用 studio.dispose()
+```
+
+`el` 也可以传入 `HTMLElement`，例如通过宿主框架的 ref 拿到的容器。`mount()` 完成后即可使用设计器，无需手动导入样式。若只想移除界面、保留实例和当前文档，使用 `studio.unmount()`，之后可重新挂载。
+
+### Vue 组件（可选）
 
 ```vue :line-numbers
 <script setup lang="ts">
 import { PrintDesigner, useDesigner } from '@printstack/print-studio/vue'
 
-const studio = useDesigner({
-  storage: false, // 关闭自动草稿，见下文「配置偏好与草稿」
-  onSave: async (document) => {
-    await fetch('/api/templates', {
-      method: 'POST',
-      body: JSON.stringify(document),
-    })
-  },
-})
+const studio = useDesigner()
 </script>
 
 <template>
-  <!-- 容器需要有明确高度 -->
   <div style="height: 80vh">
     <PrintDesigner :studio="studio" />
   </div>
 </template>
 ```
 
-要点：
+`useDesigner()` 随 Vue 作用域自动清理实例。组件与代码操作的是同一份文档，下文的 `studio` API 与 DOM 挂载方式相同。
 
-- `useDesigner()` 在 setup 作用域中创建实例，页面卸载时自动 `dispose()`；组件与界面操作同一份文档。
-- 通过 `studio.mount()` 也可把设计器挂载到任意容器（支持 CSS 选择器），一个工作区同时只挂载一个设计器，可用 `unmount()` 移除后重新挂载。非 Vue 技术栈用这种方式。
-
-### 方式二：不嵌设计器，只做输出
+### 纯输出（已有模板）
 
 ```ts
-import { createDesigner } from '@printstack/print-studio'
+import { createPrinter } from '@printstack/print-studio/printer'
 
-const studio = createDesigner()
+const printer = createPrinter()
 
-// 加载系统已有模板数据（不挂载设计器）
-studio.document.loadJson(templateJson)
-
-// 业务数据渲染 + 输出
-await studio.print({ orderNo: 'A001' })
-const { blob } = await studio.toPDF({ orderNo: 'A001' })
+try {
+  // template 是已加载的 PrintDocument 对象，不是 JSON 字符串
+  await printer.print(template, { orderNo: 'A001' })
+} finally {
+  printer.dispose()
+}
 ```
 
-不需要界面时直接用 `createDesigner()`，即可完成加载模板、注入数据、预览、打印、导出。
+`createPrinter()` 的输出方法每次都显式传入模板和业务数据；无业务数据时传 `{}`。JSON 字符串的加载、预览以及 HTML / PDF 导出见 [createPrinter() 参考](../reference/renderer)。如果需要用代码创建或编辑模板，但不需要界面，可以只调用 `createDesigner()`，不调用 `mount()`。
 
 ## 模板保存到自己的系统
 
-模板在设计器中就是一份 JSON 文档（`PrintDocument`），接入点是 `onSave` 回调：
+模板在设计器中就是一份 JSON 文档（`PrintDocument`），创建编辑实例时传入 `onSave` 回调（Vue 组件接入时，将相同选项传给 `useDesigner()`）：
 
 ```ts
-const studio = useDesigner({
+const studio = createDesigner({
   onSave: async (document) => {
     // document 为完整模板 JSON，存到你的数据库 / 接口
     await saveToMySystem(templateId, JSON.stringify(document))
@@ -108,7 +118,7 @@ const studio = useDesigner({
 
 两种途径：
 
-**代码加载**（嵌入与非嵌入方式都适用）：
+**代码加载**（使用 `studio` 实例时，无论是否挂载设计器）：
 
 ```ts
 // 字符串 JSON
@@ -120,13 +130,13 @@ studio.document.load(document)
 创建实例时直接带入初始模板：
 
 ```ts
-const studio = useDesigner({ initialDocument: myTemplate })
+const studio = createDesigner({ initialDocument: myTemplate })
 ```
 
 **接入模板库**（让用户在设计器「文件 > 模板库」中浏览、选用、上传、维护系统模板）：
 
 ```ts
-import { definePlugin } from '@printstack/print-studio'
+import { createDesigner, definePlugin } from '@printstack/print-studio'
 import { createRemoteTemplateProvider } from '@printstack/print-studio/designer'
 
 const myTemplateLibrary = definePlugin({
@@ -148,7 +158,7 @@ const myTemplateLibrary = definePlugin({
   },
 })
 
-const studio = useDesigner()
+const studio = createDesigner()
 studio.use(myTemplateLibrary)
 ```
 
@@ -157,29 +167,22 @@ studio.use(myTemplateLibrary)
 
 ## 配置偏好与草稿
 
-两类自动持久化默认都写入 `localStorage`，均有开关和自定义存储接口：
+草稿与界面偏好分别配置：
 
 | 配置项 | 默认行为 | 关闭 | 自定义存储 |
 | --- | --- | --- | --- |
-| **草稿（未保存的模板数据）** | 修改自动写入 `localStorage`（键 `print-studio:document`），下次打开自动恢复 | `storage: false` | `storage: { get(): string \| null, set(json) }`，实现 `DocumentStorage` 接口 |
+| **草稿（未保存的模板数据）** | 默认关闭；传入 `storage` 后自动保存和恢复 | `storage: false` | `storage: { get(): string \| null, set(json) }`，实现 `DocumentStorage` 接口 |
 | **偏好设置（主题等界面偏好）** | 变更时写入 `localStorage` | `persistPreferences: false` | `preferenceStorage: { get(key), set(key, value) }`，实现 `PreferenceStorage` 接口 |
 
-典型配置：宿主系统统一管理模板，关闭本地草稿，只信任 `onSave`：
-
-```ts
-useDesigner({ storage: false, onSave })
-```
-
-需要把草稿/偏好存到服务端或 IndexedDB 时，实现对应接口传入即可。
+宿主系统统一管理模板时，保持草稿关闭并配置 `onSave` 即可。
 
 ## 在业务场景中预览与打印
 
-拿到模板和业务数据后，输出入口都接受 `input`（数据源值，键需与模板中的数据绑定一致）：
+模板加载到 `studio` 后，可以直接传入业务数据 `input`，键需与模板中的数据绑定一致：
 
 ```ts
-// 预览：打开成品视图，返回句柄，用完 dispose()
+// 预览：打开成品视图，用完后调用 handle.close()
 const handle = await studio.preview({ orderNo: 'A001' })
-handle.dispose()
 
 // 打印：提交浏览器打印任务；resolve 表示任务已提交，不代表用户确认或设备出纸
 await studio.print({ orderNo: 'A001' })
