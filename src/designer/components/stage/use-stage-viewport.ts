@@ -3,14 +3,13 @@ import type { Ref } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 
+import type { Point } from '@/core/geometry'
 import type { PageNode } from '@/core/types'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { clamp, PX_PER_MM } from '@/core/units'
 import { getStageService } from '@/designer/services/stage-service'
-import { STAGE_PADDING_MM } from '@/designer/stores/types'
-
-const RULER_THICKNESS = 20
+import { RULER_THICKNESS_PX, STAGE_PADDING_MM } from '@/designer/stores/types'
 
 export function useStageViewport(options: {
   bannerHeight: Ref<number>
@@ -21,6 +20,7 @@ export function useStageViewport(options: {
 }) {
   const { bannerHeight, contentEl, isTemplateEditing, scrollEl, store } =
     options
+  let cursorClient: null | Point = null
 
   useResizeObserver(scrollEl, () => {
     if (scrollEl.value) {
@@ -32,7 +32,7 @@ export function useStageViewport(options: {
   })
 
   function rulerPadding(): number {
-    return store.view.settings.showRulers ? RULER_THICKNESS : 0
+    return store.view.settings.showRulers ? RULER_THICKNESS_PX : 0
   }
 
   function bannerPadding(): number {
@@ -46,6 +46,7 @@ export function useStageViewport(options: {
         left: element.scrollLeft,
         top: element.scrollTop,
       })
+      refreshCursorContent()
     }
   }
 
@@ -148,15 +149,34 @@ export function useStageViewport(options: {
     }
   }
 
-  function onStagePointerMove(event: PointerEvent): void {
+  function refreshCursorContent(): void {
+    if (!cursorClient) {
+      return
+    }
     store.view.setCursorContent(
       getStageService(store).contentMmFromClient(
-        event.clientX,
-        event.clientY,
+        cursorClient.x,
+        cursorClient.y,
         store.view.zoom,
       ),
     )
   }
+
+  function onStagePointerMove(event: PointerEvent): void {
+    cursorClient = { x: event.clientX, y: event.clientY }
+    refreshCursorContent()
+  }
+
+  function onStagePointerLeave(): void {
+    cursorClient = null
+    store.view.setCursorContent(null)
+  }
+
+  watch(
+    () => [store.view.zoom, store.view.settings.showRulers],
+    refreshCursorContent,
+    { flush: 'post' },
+  )
 
   watch(
     () => [
@@ -189,9 +209,11 @@ export function useStageViewport(options: {
     }
   })
   onBeforeUnmount(() => {
+    store.view.setViewportSize({ height: 0, width: 0 })
+    onStagePointerLeave()
     getStageService(store).registerStageElements(null, null)
     getStageService(store).registerStageController(null)
   })
 
-  return { onScroll, onStagePointerMove, onWheel }
+  return { onScroll, onStagePointerLeave, onStagePointerMove, onWheel }
 }

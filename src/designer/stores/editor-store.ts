@@ -169,6 +169,7 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       scope,
       selection,
       ui,
+      view,
     })
     const dataSource = createDataSourceStore({ document, history })
     const followBlock = createFollowBlockStore({

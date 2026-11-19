@@ -31,6 +31,8 @@ export type LayoutRule = (
   reshapedElementIds: readonly string[],
 ) => ElementLayoutPatch[]
 
+export const RULER_THICKNESS_PX = 20
+
 export const PAGE_GAP_MM = 15
 
 export const STAGE_PADDING_MM = 40

@@ -24,6 +24,7 @@ import { buildToolList } from '@/designer/tools'
 import { trans } from '@/locales/runtime'
 
 import { installDomainCommands } from './domain-commands'
+import { createPasteVariantCommands, runPaste } from './paste-commands'
 
 /** 选区谓词：与原菜单禁用逻辑一致 */
 function selectionLocked(ctx: EditorContext): boolean {
@@ -267,12 +268,13 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       id: 'edit.paste',
       order: 12,
       preventDefault: false,
-      run: (ctx_) => ctx_.store().clipboard.paste(),
+      run: runPaste,
       shortcut: 'Ctrl+V',
       get title() {
         return trans('designer.builtins.pasteTitle')
       },
     },
+    ...createPasteVariantCommands(ctx),
     {
       danger: true,
       // 选中参考线时同样可删（同 PS：选中参考线按 Delete），锁定参考线除外

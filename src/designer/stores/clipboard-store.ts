@@ -3,10 +3,16 @@ import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
 import type { ElementRegistry } from '@/core/element-registry'
+import type { Point } from '@/core/geometry'
 import type { LayoutReferences } from '@/core/layout-references'
 import type { ElementNode, PageTemplate } from '@/core/types'
+import type { PastePosition } from '@/designer-types'
 
-import { cloneElement, createId } from '@/core/document-model'
+import {
+  cloneElement,
+  createId,
+  iterateElementContainers,
+} from '@/core/document-model'
 import { elementRegistry } from '@/core/element-registry'
 import { translateNodePatch } from '@/core/geometry'
 import {
@@ -14,6 +20,7 @@ import {
   copyLayoutReferences,
 } from '@/core/layout-references'
 import { copyPageExtensions } from '@/core/page-extensions'
+import { resolvePastePlacement } from '@/designer/interactions/paste-position'
 import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
@@ -22,18 +29,26 @@ import type { createHistoryStore } from './history-store'
 import type { createScopeStore } from './scope-store'
 import type { createSelectionStore } from './selection-store'
 import type { createUiStore } from './ui-store'
+import type { createViewStore } from './view-store'
 
 export function createClipboardStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   element: Pick<ReturnType<typeof createElementStore>, 'removeSelected'>
   elements?: ElementRegistry
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
-  scope: Pick<ReturnType<typeof createScopeStore>, 'active'>
+  scope: Pick<
+    ReturnType<typeof createScopeStore>,
+    'activate' | 'active' | 'pages'
+  >
   selection: Pick<
     ReturnType<typeof createSelectionStore>,
     'set' | 'unlockedNodes'
   >
   ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
+  view: Pick<
+    ReturnType<typeof createViewStore>,
+    'cursorContent' | 'originOf' | 'viewportCenter'
+  >
 }) {
   return defineStore('editor-clipboard', ({ action }) => {
     const { unlockedNodes: selectedNodes } = toRefs(deps.selection)
@@ -50,11 +65,31 @@ export function createClipboardStore(deps: {
       repeatGroups: [],
     })
 
+    const sourceOrigins = ref(new Map<string, Point>())
+
+    function captureSourceOrigins(nodes: ElementNode[]): Map<string, Point> {
+      const ids = new Set(nodes.map((node) => node.id))
+      const origins = new Map<string, Point>()
+      for (const page of iterateElementContainers(deps.document.data)) {
+        const origin = deps.view.originOf(page.id) ?? page.position
+        if (!origin) {
+          continue
+        }
+        for (const node of page.elements) {
+          if (ids.has(node.id)) {
+            origins.set(node.id, { ...origin })
+          }
+        }
+      }
+      return origins
+    }
+
     const copySelection = action((): void => {
       const nodes = selectedNodes.value
       if (nodes.length === 0) {
         return
       }
+      sourceOrigins.value = captureSourceOrigins(nodes)
       clipboard.value = nodes.map((node) => cloneElement(node))
       pageExtensions.value = cloneDeep(deps.document.data.templates ?? [])
       references.value = captureLayoutReferences(
@@ -73,50 +108,70 @@ export function createClipboardStore(deps: {
       removeSelection()
     }, 'cut')
 
-    const pasteClipboard = action((): void => {
-      if (clipboard.value.length === 0) {
-        return
-      }
-      const page = activePage.value
-      if (!page) {
-        return
-      }
-      const created: string[] = []
-      const mapping = new Map<string, string>()
-      for (const source of clipboard.value) {
-        const clone = cloneElement(source)
-        clone.id = createId('el')
-        // translateNodePatch：点驱动元素（线）连带平移顶点
-        Object.assign(clone, translateNodePatch(clone, 3, 3))
-        copyPageExtensions(
-          deps.document.data,
-          source,
-          clone,
-          deps.elements ?? elementRegistry,
-          { ...deps.document.data, templates: pageExtensions.value },
+    const pasteClipboard = action(
+      (position: PastePosition = 'viewport', cursor?: Point): void => {
+        if (clipboard.value.length === 0) {
+          return
+        }
+        const active = activePage.value
+        if (!active) {
+          return
+        }
+
+        const { offsetOf, page } = resolvePastePlacement({
+          active,
+          cursor: cursor ?? deps.view.cursorContent,
+          nodes: clipboard.value,
+          originOf: deps.view.originOf,
+          pages: deps.scope.pages,
+          position,
+          sourceOrigins: sourceOrigins.value,
+          viewportCenter: deps.view.viewportCenter,
+        })
+
+        const created: string[] = []
+        const mapping = new Map<string, string>()
+        for (const source of clipboard.value) {
+          const clone = cloneElement(source)
+          clone.id = createId('el')
+          const { x, y } = offsetOf(source.id)
+          if (x !== 0 || y !== 0) {
+            Object.assign(clone, translateNodePatch(clone, x, y))
+          }
+          copyPageExtensions(
+            deps.document.data,
+            source,
+            clone,
+            deps.elements ?? elementRegistry,
+            { ...deps.document.data, templates: pageExtensions.value },
+          )
+          page.elements.push(clone)
+          created.push(clone.id)
+          mapping.set(source.id, clone.id)
+        }
+        if (deps.document.data.pages.some((entry) => entry.id === page.id)) {
+          copyLayoutReferences(
+            deps.document.data,
+            references.value,
+            mapping,
+            page.id,
+            createId,
+          )
+        }
+        if (page.id !== active.id) {
+          deps.scope.activate(page.id)
+        }
+        deps.selection.set(created)
+        pushHistory()
+        toast(
+          trans('designer.clipboardStore.selectionPastedMessage', {
+            count: created.length,
+          }),
+          'success',
         )
-        page.elements.push(clone)
-        created.push(clone.id)
-        mapping.set(source.id, clone.id)
-      }
-      if (deps.document.data.pages.some((entry) => entry.id === page.id)) {
-        copyLayoutReferences(
-          deps.document.data,
-          references.value,
-          mapping,
-          page.id,
-          createId,
-        )
-      }
-      deps.selection.set(created)
-      pushHistory()
-      toast(
-        trans('designer.clipboardStore.selectionPastedMessage', {
-          count: created.length,
-        }),
-        'success',
-      )
-    }, 'paste')
+      },
+      'paste',
+    )
     return {
       copy: copySelection,
       cut: cutSelection,

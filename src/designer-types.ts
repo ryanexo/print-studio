@@ -37,6 +37,9 @@ export type { DesignerMountOptions }
 
 export type PreviewOptions = BrowserOutputOptions
 
+export type PastePosition =
+  'cursor' | 'in-place' | 'same-page-position' | 'viewport'
+
 export interface DocumentStorage {
   get(): null | string
   set(document: string): void
@@ -196,7 +199,7 @@ export interface Designer {
     ): void
     duplicate(): void
     nudge(dx: number, dy: number): void
-    paste(): void
+    paste(position?: PastePosition): void
     reorder(offset: number): void
     sendTo(edge: 'back' | 'front'): void
   }

@@ -27,6 +27,55 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+test('pastes at the right-click position and emits the clipboard event', async ({
+  page,
+}) => {
+  const pageId = await page.evaluate(() => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const store = ctx.store()
+    const node = store.element.add('rect', {
+      height: 10,
+      width: 10,
+      x: 25,
+      y: 25,
+    })
+    if (!node) {
+      throw new Error('Could not create the test element')
+    }
+    store.selection.set([node.id])
+    ctx.commands.invoke('edit.copy')
+    return store.page.activeId
+  })
+  const surface = page.locator(`[data-page-surface="${pageId}"]`)
+  await surface.scrollIntoViewIfNeeded()
+  const scale = await page.evaluate(() => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    return ctx.store().view.pxPerMm
+  })
+  const pastedEvent = page.waitForEvent('console', {
+    predicate: (message) => message.text().startsWith('clipboard:pasted '),
+  })
+  await surface.click({
+    button: 'right',
+    position: { x: 60 * scale, y: 75 * scale },
+  })
+  await page
+    .locator('[data-context-menu]')
+    .getByRole('button', { name: /粘贴到光标位置/ })
+    .click()
+  await pastedEvent
+  const position = await page.evaluate(() => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const node = ctx.store().selection.primary
+    if (!node) {
+      throw new Error('Expected a pasted element')
+    }
+    return { x: node.x, y: node.y }
+  })
+  expect(Math.abs(position.x - 55)).toBeLessThan(1)
+  expect(Math.abs(position.y - 70)).toBeLessThan(1)
+})
+
 for (const mode of ['light', 'dark'] as const) {
   test(`uses themed data-source alerts in ${mode} mode`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
