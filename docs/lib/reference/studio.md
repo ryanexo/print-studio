@@ -86,7 +86,8 @@ Vue 项目可改用 `useDesigner()`（见 [Vue 集成](./vue-designer)）；已�
     { name: 'edit.nudge(dx, dy)', type: '(dx: number, dy: number) => void', description: '按 mm 移动选中元素' },
     { name: 'edit.sendTo(edge)', type: &quot;edge: 'front'|'back'&quot;, description: '置顶 / 置底' },
     { name: 'edit.reorder(offset)', type: '(offset: number) => void', description: '叠放索引增量调整' },
-    { name: 'edit.copy() / edit.cut() / edit.paste()', type: '() => void', description: '实例内剪贴板' },
+    { name: 'edit.copy() / edit.cut()', type: '() => void', description: '复制或剪切到实例内剪贴板' },
+    { name: 'edit.paste(position?)', type: '(position?: PastePosition) => void', description: '可选 viewport（默认，视口中心）、in-place（原始文档坐标）、cursor（鼠标位置）、same-page-position（当前页面相同相对位置）；目标位置不可用或越界时在当前页面居中' },
     { name: 'edit.duplicate() / edit.delete()', type: '() => void', description: '创建选区副本 / 删除选区' },
   ]"
 />

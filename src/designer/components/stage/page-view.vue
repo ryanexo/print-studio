@@ -13,11 +13,13 @@ import { getPageContentRect } from '@/core/page-layout'
 import { resolvePageBackground } from '@/core/render/color'
 import { PX_PER_MM } from '@/core/units'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
+import { pasteMenuEntries } from '@/designer/commands/paste-commands'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { beginCreateDrag } from '@/designer/interactions/create'
 import { beginMarqueeDrag } from '@/designer/interactions/marquee'
 import { beginMoveDrag } from '@/designer/interactions/move'
 import { importElementFile } from '@/designer/services/element-drop'
+import { getStageService } from '@/designer/services/stage-service'
 import { trans } from '@/locales/runtime'
 
 import ElementRenderer from './element-renderer.vue'
@@ -205,10 +207,20 @@ function pagePointFromEvent(event: PointerEvent): Point {
 
 function onSurfaceContextMenu(event: MouseEvent): void {
   store.scope.activate(props.page.id)
+  const cursor = getStageService(store).contentMmFromClient(
+    event.clientX,
+    event.clientY,
+    store.view.zoom,
+  )
+  const editItems = commandMenuItems(
+    commands,
+    [...pasteMenuEntries(cursor), 'edit.selectAll'],
+    execute,
+  )
   if (store.template.isContainer(props.page.id)) {
     // 模板编辑画布：仅编辑类条目（页面设置 / 复制 / 删除不适用）
     store.ui.openContextMenu(event.clientX, event.clientY, [
-      ...commandMenuItems(commands, ['edit.paste', 'edit.selectAll'], execute),
+      ...editItems,
       { type: 'divider' },
       ...commandMenuItems(
         commands,
@@ -218,9 +230,8 @@ function onSurfaceContextMenu(event: MouseEvent): void {
     ])
     return
   }
-  store.page.setActive(props.page.id)
   store.ui.openContextMenu(event.clientX, event.clientY, [
-    ...commandMenuItems(commands, ['edit.paste', 'edit.selectAll'], execute),
+    ...editItems,
     { type: 'divider' },
     ...commandMenuItems(
       commands,

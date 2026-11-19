@@ -2,15 +2,18 @@
 import { onClickOutside, useElementSize } from '@vueuse/core'
 import { computed, ref } from 'vue'
 
+import type { Point } from '@/core/geometry'
 import type { PageNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { divider } from '@/designer/commands/menu-types'
+import { pasteMenuEntries } from '@/designer/commands/paste-commands'
 import { CANVAS_BACKGROUND_PRESETS } from '@/designer/config/canvas-background'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { beginMarqueeDrag } from '@/designer/interactions/marquee'
+import { getStageService } from '@/designer/services/stage-service'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../ui/icon.vue'
@@ -45,13 +48,14 @@ const isTemplateEditing = computed(() => {
   return store.template.editingTemplate !== undefined
 })
 const { onStagePointerDown, panningClass } = useStagePan(store.view, scrollEl)
-const { onScroll, onStagePointerMove, onWheel } = useStageViewport({
-  bannerHeight,
-  contentEl,
-  isTemplateEditing,
-  scrollEl,
-  store,
-})
+const { onScroll, onStagePointerLeave, onStagePointerMove, onWheel } =
+  useStageViewport({
+    bannerHeight,
+    contentEl,
+    isTemplateEditing,
+    scrollEl,
+    store,
+  })
 
 const rulerPaddingClass = computed(() => {
   return store.view.settings.showRulers ? 'pt-5 pl-5' : ''
@@ -108,12 +112,22 @@ function onStageContextMenu(event: MouseEvent): void {
     return
   }
   event.preventDefault()
-  store.ui.openContextMenu(event.clientX, event.clientY, canvasMenuItems())
+  const cursor = getStageService(store).contentMmFromClient(
+    event.clientX,
+    event.clientY,
+    store.view.zoom,
+  )
+  store.ui.openContextMenu(
+    event.clientX,
+    event.clientY,
+    canvasMenuItems(cursor),
+  )
 }
 
-/** 预设条目 + 自定义颜色入口（PS pasteboard 同款） */
-function canvasMenuItems(): ContextMenuItem[] {
+function canvasMenuItems(cursor: Point): ContextMenuItem[] {
   return [
+    ...commandMenuItems(commands, pasteMenuEntries(cursor), execute),
+    divider(),
     ...commandMenuItems(
       commands,
       CANVAS_BACKGROUND_PRESETS.map((preset) => {
@@ -221,7 +235,7 @@ function canvasMenuItems(): ContextMenuItem[] {
       @wheel="onWheel"
       @pointerdown="onCanvasPointerDown"
       @pointermove="onStagePointerMove"
-      @pointerleave="store.view.setCursorContent(null)"
+      @pointerleave="onStagePointerLeave"
       @contextmenu="onStageContextMenu"
     >
       <div ref="contentEl" class="relative" :style="contentStyle">

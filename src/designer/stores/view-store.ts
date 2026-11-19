@@ -18,7 +18,7 @@ import type { createScopeStore } from './scope-store'
 import type { createSelectionStore } from './selection-store'
 import type { AlignPanelState, GuideDragState, PageLayoutMode } from './types'
 
-import { PAGE_GAP_MM, STAGE_MARGIN_MM } from './types'
+import { PAGE_GAP_MM, RULER_THICKNESS_PX, STAGE_MARGIN_MM } from './types'
 
 export function createViewStore(deps: {
   persistPreferences?: boolean
@@ -191,6 +191,19 @@ export function createViewStore(deps: {
     }
 
     const pxPerMm = computed(() => (96 / 25.4) * zoom.value)
+
+    const viewportCenter = computed<Point | undefined>(() => {
+      const { height, width } = viewportSize.value
+      const ruler = settings.showRulers ? RULER_THICKNESS_PX : 0
+      if (width <= ruler || height <= ruler) {
+        return undefined
+      }
+
+      return {
+        x: (scrollPos.value.left + (width - ruler) / 2) / pxPerMm.value,
+        y: (scrollPos.value.top + (height - ruler) / 2) / pxPerMm.value,
+      }
+    })
 
     const autoPageLayouts = computed(() => {
       const pages = scopePages.value
@@ -382,6 +395,7 @@ export function createViewStore(deps: {
       toLocal,
       updateAlignPanel,
       updateSettings,
+      viewportCenter,
       viewportSize,
       zoom,
     }

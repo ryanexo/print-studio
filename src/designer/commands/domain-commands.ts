@@ -15,6 +15,8 @@ import { createDocumentOutput } from '@/runtime/document-output'
 
 import type { CommandDefinition } from './types'
 
+import { runPaste } from './paste-commands'
+
 function createDomainCommand<Args extends unknown[], Result>(
   id: string,
   title: () => string,
@@ -360,11 +362,13 @@ export function installDomainCommands(
       (store) => store.clipboard.copy,
     ),
     createDomainCommand('edit.cut', editTitle, (store) => store.clipboard.cut),
-    createDomainCommand(
-      'edit.paste',
-      editTitle,
-      (store) => store.clipboard.paste,
-    ),
+    {
+      id: 'edit.paste',
+      run: runPaste,
+      get title() {
+        return trans('designer.builtins.pasteTitle')
+      },
+    },
     createDomainCommand(
       'edit.delete',
       editTitle,

@@ -4,12 +4,11 @@ import { onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { beginGuideDrag } from '@/designer/interactions/guides'
 import { getStageService } from '@/designer/services/stage-service'
+import { RULER_THICKNESS_PX } from '@/designer/stores/types'
 
 const props = defineProps<{
   orientation: 'horizontal' | 'vertical'
 }>()
-
-const RULER_THICKNESS = 20
 
 const store = useEditorContext().store()
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -48,8 +47,8 @@ function draw(): void {
     : store.view.scrollPos.top
   const trackLength = horizontal ? width : height
   // 标尺厚度 = 滚动容器的内边距：内容原点（0mm）在标尺画布上位于
-  // RULER_THICKNESS - scroll 处，刻度与光标都必须带上这段偏移才能对准真实坐标
-  const originOffset = RULER_THICKNESS
+  // RULER_THICKNESS_PX - scroll 处，刻度与光标都必须带上这段偏移才能对准真实坐标
+  const originOffset = RULER_THICKNESS_PX
 
   // 刻度步长：从常用阶梯中选出最小可见刻度；主刻度取其次级阶梯
   const ladder = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
@@ -85,12 +84,12 @@ function draw(): void {
     ctx.beginPath()
     if (horizontal) {
       const x = Math.round(position) + 0.5
-      ctx.moveTo(x, RULER_THICKNESS - tickLength)
-      ctx.lineTo(x, RULER_THICKNESS)
+      ctx.moveTo(x, RULER_THICKNESS_PX - tickLength)
+      ctx.lineTo(x, RULER_THICKNESS_PX)
     } else {
       const y = Math.round(position) + 0.5
-      ctx.moveTo(RULER_THICKNESS - tickLength, y)
-      ctx.lineTo(RULER_THICKNESS, y)
+      ctx.moveTo(RULER_THICKNESS_PX - tickLength, y)
+      ctx.lineTo(RULER_THICKNESS_PX, y)
     }
     ctx.stroke()
 
@@ -120,10 +119,10 @@ function draw(): void {
       ctx.beginPath()
       if (horizontal) {
         ctx.moveTo(position + 0.5, 0)
-        ctx.lineTo(position + 0.5, RULER_THICKNESS)
+        ctx.lineTo(position + 0.5, RULER_THICKNESS_PX)
       } else {
         ctx.moveTo(0, position + 0.5)
-        ctx.lineTo(RULER_THICKNESS, position + 0.5)
+        ctx.lineTo(RULER_THICKNESS_PX, position + 0.5)
       }
       ctx.stroke()
     }

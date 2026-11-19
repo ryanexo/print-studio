@@ -6,6 +6,7 @@ import type {
   DistributeSpacingOptions,
   SpacingDirection,
 } from '@/core/align'
+import type { PastePosition } from '@/designer-types'
 
 import type { EntityReference, FacadeAccess } from './entities'
 
@@ -29,7 +30,10 @@ export function createEditingFacade(access: FacadeAccess) {
       duplicate: () => access.command('edit.duplicate'),
       nudge: (dx: number, dy: number) =>
         access.command('element.nudge', dx, dy),
-      paste: () => access.command('edit.paste'),
+      paste: (position?: PastePosition) =>
+        position === undefined
+          ? access.command('edit.paste')
+          : access.command('edit.paste', position),
       reorder: (offset: number) => access.command('element.reorder', offset),
       sendTo: (edge: 'back' | 'front') =>
         access.command('element.sendTo', edge),

@@ -101,12 +101,17 @@ studio.use(myCommands)
 | `edit.redo` | `Ctrl+Shift+Z` / `Ctrl+Y` | 重做 |
 | `edit.copy` | `Ctrl+C` | 复制选区到剪贴板 |
 | `edit.cut` | `Ctrl+X` | 剪切选区 |
-| `edit.paste` | `Ctrl+V` | 粘贴剪贴板内容 |
+| `edit.paste` | `Ctrl+V` | 将复制选区的包围盒中心对准当前视口中心 |
+| `edit.pasteInPlace` | `Ctrl+Shift+V` | 保留复制时的文档全局坐标 |
+| `edit.pasteAtCursor` | `Ctrl+Alt+V` | 将复制选区的包围盒中心对准鼠标位置；从右键菜单执行时以右键点击处为准 |
+| `edit.pasteSamePagePosition` | — | 以首个源页面左上角为基准，保留选区的相对位置并粘贴到当前页面 |
 | `edit.delete` | `Delete` / `Backspace` | 删除选区元素 |
 | `edit.duplicate` | `Ctrl+D` | 原位创建选区副本 |
 | `edit.selectAll` | `Ctrl+A` | 全选当前页元素 |
 | `edit.cancel` | `Esc` | 退出内联编辑 / 回到选择工具 / 清空选区（不阻止浏览器默认行为） |
 | `edit.clearPage` |  | 清空当前页全部内容（危险操作） |
+
+视口中心、鼠标位置或原始文档坐标可以落在其他页面；若该页面容得下完整选区，粘贴后该页面将成为活动页。粘贴位置不可用，或没有页面容得下指定位置的选区包围盒时，改为在当前页面居中粘贴，不缩放元素。
 
 ### 页面（page）
 
