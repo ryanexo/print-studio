@@ -15,6 +15,7 @@ import type { DeclareSFormComponent } from '@/components/s-form/types'
  * 卸载时注销注册项，保证插件可 dispose / 热替换。
  */
 import type { DesignerPlugin } from '@/designer/plugins/types'
+import type { TableBorders } from '@/elements/table/table-style'
 
 import {
   getSFormComponent,
@@ -27,10 +28,12 @@ import FieldDataPreview from '@/designer/components/fields/field-data-preview.vu
 import FieldImage from '@/designer/components/fields/field-image.vue'
 import FieldTableBorders from '@/designer/components/fields/field-table-borders.vue'
 import FieldTableContinuationLayout from '@/designer/components/fields/field-table-continuation-layout.vue'
+import FieldTableInheritedStyle from '@/designer/components/fields/field-table-inherited-style.vue'
 import CollectionPickerField from '@/designer/components/forms/collection-picker-field.vue'
 import { registerInspectorControl } from '@/designer/components/forms/inspector-schema'
 import TableInspectorControl from '@/designer/components/forms/table-inspector-control.vue'
 import VariableTextField from '@/designer/components/variable-text/variable-text-field.vue'
+import { normalizeTableProps } from '@/elements/table/table-style'
 import { trans } from '@/locales/runtime'
 
 /* 类型层注册：与运行时 registerSFormComponent 成对，schema 获得精确 props 提示 */
@@ -42,6 +45,7 @@ declare module '@/components/s-form/types' {
     tableContinuationLayoutField: typeof FieldTableContinuationLayout
     tableDataPreview: typeof FieldDataPreview
     tableField: typeof TableInspectorControl
+    tableInheritedStyleField: typeof FieldTableInheritedStyle
     variableTextField: typeof VariableTextField
   }
   interface SFormComponentRegistry extends DeclareSFormComponent<
@@ -89,6 +93,7 @@ export const tdesignFormsPlugin: DesignerPlugin = {
       ['collectionPicker', CollectionPickerField],
       ['tableField', TableInspectorControl],
       ['tableBordersField', FieldTableBorders],
+      ['tableInheritedStyleField', FieldTableInheritedStyle],
       ['tableDataPreview', FieldDataPreview],
       ['variableTextField', VariableTextField],
     ]
@@ -130,11 +135,40 @@ export const tdesignFormsPlugin: DesignerPlugin = {
           type: 'tableField',
         }
       }),
-      registerInspectorControl('tableBorders', (field, commit) => {
+      registerInspectorControl('tableInheritedStyle', (field, commit, node) => {
+        const fallbackKey = field.controlProps?.fallbackKey
+        const kind = field.controlProps?.kind
+        if (
+          (fallbackKey !== 'fontFamily' &&
+            fallbackKey !== 'fontSize' &&
+            fallbackKey !== 'padding') ||
+          (kind !== 'font' && kind !== 'number')
+        ) {
+          throw new Error('Invalid inherited table style control configuration')
+        }
+        return {
+          field: 'value',
+          props: {
+            fallbackKey,
+            kind,
+            max: field.max,
+            min: field.min,
+            node,
+            onCommit: commit,
+            step: field.step,
+            unit: field.unit,
+          },
+          type: 'tableInheritedStyleField',
+        }
+      }),
+      registerInspectorControl('tableBorders', (field, commit, node) => {
         return {
           field: 'value',
           props: {
             ...field.controlProps,
+            inheritedBorders: field.controlProps?.inheritable
+              ? (normalizeTableProps(node.props).borders as TableBorders)
+              : undefined,
             onCommit: commit,
           },
           type: 'tableBordersField',

@@ -299,6 +299,7 @@ onBeforeUnmount(() => {
         v-if="node && workspaceLayout"
         v-model="activeTab"
         :node="node"
+        :basic-tab="definition?.settingsDialog?.basicTab"
         :sections="sections"
       >
         <div class="h-full overflow-y-auto">

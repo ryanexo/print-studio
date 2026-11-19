@@ -54,7 +54,7 @@ studio.dataSource.upsert({
 
 路径支持多级与索引：`order.customer.name`、`items[0].name`。
 
-**结构化绑定**——表格通过 `bindings: { rows: 'items' }` 绑定数组（路径不加花括号），列的 `bind` 相对于每行对象。循环区块成员内可直接使用 `name`、`quantity` 等行字段，`$index` 是从 0 开始的当前循环序号。
+**结构化绑定**——表格通过 `bindings: { rows: 'items' }` 绑定数组（路径不加花括号），列的 `bind` 相对于每行对象；启用 `rowNumber` 的序号列无需绑定字段。循环区块成员内可直接使用 `name`、`quantity` 等行字段，`$index` 是从 0 开始的当前循环索引，`$rowNumber` 是从 1 开始的显示序号。
 
 :::
 

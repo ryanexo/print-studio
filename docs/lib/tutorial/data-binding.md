@@ -84,7 +84,13 @@ page.elements.add({
   props: {
     columns: [
       { title: '商品', bind: 'name', width: 3 },
-      { title: '数量', bind: 'quantity', width: 1, align: 'right' },
+      {
+        title: '数量',
+        bind: 'quantity',
+        width: 1,
+        align: 'right',
+        bodyStyle: { align: 'right' },
+      },
     ],
     rows: [],
   },

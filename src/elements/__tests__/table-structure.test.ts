@@ -141,6 +141,7 @@ describe('header style inheritance', () => {
     const props = createProps()
     props.headerBold = false
     props.columns[0].bold = true
+    props.columns[0].bodyStyle = { bold: true }
     const html = renderTableHtml(props, {
       elementHeightMm: 40,
       elementWidthMm: 120,

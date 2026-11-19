@@ -1,9 +1,10 @@
 {
   "dataSources": [
     {
-      "description": "发票的票据号码、购销方与价税合计等信息",
       "key": "invoice",
       "label": "发票信息",
+      "type": "object",
+      "description": "发票的票据号码、购销方与价税合计等信息",
       "sampleData": {
         "buyerAddress": "北京市海淀区中关村大街27号14层1801室 010-62556666",
         "buyerBank": "中国工商银行北京中关村支行 0200004509201765321",
@@ -532,164 +533,163 @@
       },
       "schema": [
         {
-          "label": "发票代码",
           "name": "invoiceCode",
-          "type": "string"
+          "type": "string",
+          "label": "发票代码"
         },
         {
-          "label": "发票号码",
           "name": "invoiceNo",
-          "type": "string"
+          "type": "string",
+          "label": "发票号码"
         },
         {
-          "label": "开票日期",
           "name": "issueDate",
-          "type": "date"
+          "type": "date",
+          "label": "开票日期"
         },
         {
-          "label": "购买方名称",
           "name": "buyerName",
-          "type": "string"
+          "type": "string",
+          "label": "购买方名称"
         },
         {
-          "label": "购买方识别号",
           "name": "buyerTaxId",
-          "type": "string"
+          "type": "string",
+          "label": "购买方识别号"
         },
         {
-          "label": "购买方地址电话",
           "name": "buyerAddress",
-          "type": "string"
+          "type": "string",
+          "label": "购买方地址电话"
         },
         {
-          "label": "购买方开户行账号",
           "name": "buyerBank",
-          "type": "string"
+          "type": "string",
+          "label": "购买方开户行账号"
         },
         {
-          "label": "销售方名称",
           "name": "sellerName",
-          "type": "string"
+          "type": "string",
+          "label": "销售方名称"
         },
         {
-          "label": "销售方识别号",
           "name": "sellerTaxId",
-          "type": "string"
+          "type": "string",
+          "label": "销售方识别号"
         },
         {
-          "label": "销售方地址电话",
           "name": "sellerAddress",
-          "type": "string"
+          "type": "string",
+          "label": "销售方地址电话"
         },
         {
-          "label": "销售方开户行账号",
           "name": "sellerBank",
-          "type": "string"
+          "type": "string",
+          "label": "销售方开户行账号"
         },
         {
-          "label": "备注",
           "name": "remark",
-          "type": "string"
+          "type": "string",
+          "label": "备注"
         },
         {
-          "label": "价税合计（小写）",
           "name": "totalAmount",
-          "type": "number"
+          "type": "number",
+          "label": "价税合计（小写）"
         },
         {
-          "label": "价税合计（大写）",
           "name": "totalInWords",
-          "type": "string"
+          "type": "string",
+          "label": "价税合计（大写）"
         },
         {
-          "label": "收款人",
           "name": "payee",
-          "type": "string"
+          "type": "string",
+          "label": "收款人"
         },
         {
-          "label": "复核人",
           "name": "reviewer",
-          "type": "string"
+          "type": "string",
+          "label": "复核人"
         },
         {
-          "label": "开票人",
           "name": "drawer",
-          "type": "string"
+          "type": "string",
+          "label": "开票人"
         },
         {
-          "label": "发货人",
           "name": "shipper",
-          "type": "string"
+          "type": "string",
+          "label": "发货人"
         },
         {
-          "label": "制单人",
           "name": "preparer",
-          "type": "string"
+          "type": "string",
+          "label": "制单人"
         },
         {
-          "label": "收货人",
           "name": "receiver",
-          "type": "string"
+          "type": "string",
+          "label": "收货人"
         },
         {
+          "name": "items",
+          "type": "array",
+          "label": "发票明细字段",
           "children": [
             {
-              "label": "货物或应税劳务、服务名称",
               "name": "name",
-              "type": "string"
+              "type": "string",
+              "label": "货物或应税劳务、服务名称"
             },
             {
-              "label": "规格型号",
               "name": "spec",
-              "type": "string"
+              "type": "string",
+              "label": "规格型号"
             },
             {
-              "label": "单位",
               "name": "unit",
-              "type": "string"
+              "type": "string",
+              "label": "单位"
             },
             {
-              "label": "数量",
               "name": "quantity",
-              "type": "number"
+              "type": "number",
+              "label": "数量"
             },
             {
-              "label": "单价",
               "name": "unitPrice",
-              "type": "number"
+              "type": "number",
+              "label": "单价"
             },
             {
-              "label": "金额",
               "name": "amount",
-              "type": "number"
+              "type": "number",
+              "label": "金额"
             },
             {
-              "label": "税率/征收率",
               "name": "taxRate",
-              "type": "string"
+              "type": "string",
+              "label": "税率/征收率"
             },
             {
-              "label": "税额",
               "name": "taxAmount",
-              "type": "number"
+              "type": "number",
+              "label": "税额"
             }
-          ],
-          "label": "发票明细字段",
-          "name": "items",
-          "type": "array"
+          ]
         },
         {
-          "label": "机器编号",
           "name": "machineNo",
-          "type": "string"
+          "type": "string",
+          "label": "机器编号"
         },
         {
-          "label": "校验码",
           "name": "checkCode",
-          "type": "string"
+          "type": "string",
+          "label": "校验码"
         }
-      ],
-      "type": "object"
+      ]
     }
   ],
   "elementGroups": [],
@@ -857,7 +857,28 @@
                 "bind": "quantity",
                 "title": "数　量",
                 "width": 22.9,
-                "widthMode": "fixed"
+                "widthMode": "fixed",
+                "bodyStyle": {
+                  "align": "right",
+                  "bold": false,
+                  "color": "#282522",
+                  "fontFamily": "SimSun",
+                  "fontSize": 7.5,
+                  "paddingMm": 0.5,
+                  "vAlign": "middle",
+                  "wrap": true
+                },
+                "headerStyle": {
+                  "align": "right",
+                  "bold": true,
+                  "color": "#a3785c",
+                  "fontFamily": "SimSun",
+                  "fontSize": 7.5,
+                  "paddingMm": 0.5,
+                  "vAlign": "middle",
+                  "wrap": true,
+                  "background": "#fffaf6"
+                }
               },
               {
                 "align": "right",
@@ -868,7 +889,28 @@
                 },
                 "title": "单　价",
                 "width": 22.9,
-                "widthMode": "fixed"
+                "widthMode": "fixed",
+                "bodyStyle": {
+                  "align": "right",
+                  "bold": false,
+                  "color": "#282522",
+                  "fontFamily": "SimSun",
+                  "fontSize": 7.5,
+                  "paddingMm": 0.5,
+                  "vAlign": "middle",
+                  "wrap": true
+                },
+                "headerStyle": {
+                  "align": "right",
+                  "bold": true,
+                  "color": "#a3785c",
+                  "fontFamily": "SimSun",
+                  "fontSize": 7.5,
+                  "paddingMm": 0.5,
+                  "vAlign": "middle",
+                  "wrap": true,
+                  "background": "#fffaf6"
+                }
               },
               {
                 "align": "right",
@@ -879,7 +921,28 @@
                 },
                 "title": "金　额",
                 "width": 34.3,
-                "widthMode": "fixed"
+                "widthMode": "fixed",
+                "bodyStyle": {
+                  "align": "right",
+                  "bold": false,
+                  "color": "#282522",
+                  "fontFamily": "SimSun",
+                  "fontSize": 7.5,
+                  "paddingMm": 0.5,
+                  "vAlign": "middle",
+                  "wrap": true
+                },
+                "headerStyle": {
+                  "align": "right",
+                  "bold": true,
+                  "color": "#a3785c",
+                  "fontFamily": "SimSun",
+                  "fontSize": 7.5,
+                  "paddingMm": 0.5,
+                  "vAlign": "middle",
+                  "wrap": true,
+                  "background": "#fffaf6"
+                }
               },
               {
                 "align": "center",
@@ -887,7 +950,28 @@
                 "title": "税率",
                 "width": 12.6,
                 "wrap": true,
-                "widthMode": "fixed"
+                "widthMode": "fixed",
+                "bodyStyle": {
+                  "align": "right",
+                  "bold": false,
+                  "color": "#282522",
+                  "fontFamily": "SimSun",
+                  "fontSize": 7.5,
+                  "paddingMm": 0.5,
+                  "vAlign": "middle",
+                  "wrap": true
+                },
+                "headerStyle": {
+                  "align": "right",
+                  "bold": true,
+                  "color": "#a3785c",
+                  "fontFamily": "SimSun",
+                  "fontSize": 7.5,
+                  "paddingMm": 0.5,
+                  "vAlign": "middle",
+                  "wrap": true,
+                  "background": "#fffaf6"
+                }
               },
               {
                 "align": "right",
@@ -898,7 +982,28 @@
                 },
                 "title": "税　额",
                 "width": 34.3,
-                "widthMode": "fixed"
+                "widthMode": "fixed",
+                "bodyStyle": {
+                  "align": "right",
+                  "bold": false,
+                  "color": "#282522",
+                  "fontFamily": "SimSun",
+                  "fontSize": 7.5,
+                  "paddingMm": 0.5,
+                  "vAlign": "middle",
+                  "wrap": true
+                },
+                "headerStyle": {
+                  "align": "right",
+                  "bold": true,
+                  "color": "#a3785c",
+                  "fontFamily": "SimSun",
+                  "fontSize": 7.5,
+                  "paddingMm": 0.5,
+                  "vAlign": "middle",
+                  "wrap": true,
+                  "background": "#fffaf6"
+                }
               }
             ],
             "fontFamily": "SimSun",
@@ -1428,6 +1533,8 @@
                 "width": 0.25
               }
             },
+            "bodyAlign": "",
+            "bodyVAlign": "",
             "summary": {
               "columns": {
                 "0": {
@@ -1699,7 +1806,7 @@
             "background": "transparent",
             "color": "#282522",
             "fontFamily": "SimSun",
-            "fontSize": 10,
+            "fontSize": 7.5,
             "fontStyle": "normal",
             "fontWeight": "400",
             "letterSpacing": 0,
@@ -1728,7 +1835,7 @@
             "background": "transparent",
             "color": "#a3785c",
             "fontFamily": "SimSun",
-            "fontSize": 8,
+            "fontSize": 7.5,
             "fontStyle": "normal",
             "fontWeight": "400",
             "letterSpacing": 0,
@@ -2380,15 +2487,15 @@
           "visible": true,
           "width": 0,
           "x": 11.4,
-          "y": 111,
+          "y": 111.25,
           "points": [
             {
               "x": 11.4,
-              "y": 111
+              "y": 111.25
             },
             {
               "x": 11.4,
-              "y": 131
+              "y": 131.25
             }
           ]
         }
@@ -2407,6 +2514,7 @@
       "width": 240
     }
   ],
+  "parserVersion": "1.0.0",
   "repeatGroups": [],
   "templates": [
     {
@@ -3161,6 +3269,8 @@
                   "width": 0.25
                 }
               },
+              "bodyAlign": "",
+              "bodyVAlign": "",
               "summary": {
                 "borders": {
                   "inner": {

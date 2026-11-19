@@ -15,6 +15,7 @@ import DesignerField from '../forms/designer-field.vue'
 
 const props = defineProps<{
   bindings?: Record<string, string>
+  embedded?: boolean
   propsObject: Record<string, unknown>
 }>()
 const emit = defineEmits<{
@@ -33,6 +34,15 @@ const columns = computed(() => {
 })
 const rowsBinding = computed(() => {
   return props.bindings?.rows
+})
+
+const sectionProps = computed(() => {
+  return props.embedded
+    ? {}
+    : {
+        hint: trans('elements.tableElement.mergeRulesHint'),
+        title: trans('elements.tableElement.mergeRulesLabel'),
+      }
 })
 
 function syncFromProps(): void {
@@ -166,17 +176,13 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
 </script>
 
 <template>
-  <form-block
-    class="field-table__merge-section"
-    :title="trans('elements.tableElement.mergeRulesLabel')"
-    :hint="trans('elements.tableElement.mergeRulesHint')"
-  >
-    <template #actions>
+  <component :is="embedded ? 'div' : FormBlock" v-bind="sectionProps">
+    <div class="flex justify-end">
       <t-button variant="outline" size="small" @click="addMergeRule">
         <template #icon><icon name="plus" class="h-3.5 w-3.5" /></template>
         {{ trans('elements.tableElement.mergeAddLabel') }}
       </t-button>
-    </template>
+    </div>
     <div class="field-table__merge-rules flex flex-col gap-2 min-w-0">
       <div
         v-for="(rule, ruleIndex) in mergeRules"
@@ -294,7 +300,7 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
       @apply="applyMergeFieldBinding"
       @close="closeMergeFieldBinding"
     />
-  </form-block>
+  </component>
 </template>
 
 <style scoped>

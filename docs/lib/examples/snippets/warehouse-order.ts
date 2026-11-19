@@ -79,9 +79,10 @@ export function buildWarehouseOrder(studio: Designer): void {
       columns: [
         {
           title: '序号',
-          bind: '$index',
+          rowNumber: true,
           width: 1,
           align: 'center',
+          bodyStyle: { align: 'center' },
           format: { type: 'number', digits: 0 },
         },
         { title: '品名', bind: 'name', width: 4, align: 'left' },
@@ -91,6 +92,7 @@ export function buildWarehouseOrder(studio: Designer): void {
           bind: 'quantity',
           width: 1,
           align: 'right',
+          bodyStyle: { align: 'right' },
           format: { type: 'number', digits: 0 },
         },
         { title: '出库人', bind: 'operator', width: 2, align: 'left' },

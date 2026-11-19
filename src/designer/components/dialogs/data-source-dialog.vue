@@ -162,8 +162,25 @@ const sourceValues = computed<SFormValues>({
   },
 })
 
+const sourceTypeOptions = computed(() => {
+  return SCHEMA_FIELD_TYPES.map((type) => {
+    return {
+      label: trans(`designer.schemaTreeEditor.${type}Type`),
+      value: type,
+    }
+  })
+})
+
 const sourceSchema = computed<SFormSchema>(() => {
   return [
+    {
+      field: 'type',
+      label: trans('designer.dataSourceDialog.typeLabel'),
+      props: {
+        options: sourceTypeOptions.value,
+      },
+      type: 'select',
+    },
     {
       field: 'key',
       itemProps: {
@@ -198,19 +215,6 @@ const sourceSchema = computed<SFormSchema>(() => {
         placeholder: trans('designer.dataSourceDialog.descriptionPlaceholder'),
       },
       type: 'input',
-    },
-    {
-      field: 'type',
-      label: trans('designer.dataSourceDialog.typeLabel'),
-      props: {
-        options: SCHEMA_FIELD_TYPES.map((type) => {
-          return {
-            label: trans(`designer.schemaTreeEditor.${type}Type`),
-            value: type,
-          }
-        }),
-      },
-      type: 'select',
     },
   ]
 })
@@ -751,18 +755,45 @@ watch(
               <hint-text class="shrink-0">
                 {{ trans('designer.dataSourceDialog.basicInfoHint') }}
               </hint-text>
-              <designer-form v-model="sourceValues" :schema="sourceSchema" />
-              <div class="flex gap-2">
+              <div class="flex items-start gap-2">
+                <designer-form
+                  v-model="sourceValues"
+                  class="min-w-0 flex-1"
+                  :schema="sourceSchema"
+                />
                 <t-button
                   v-if="canEditSchema"
+                  class="mt-1 shrink-0"
                   variant="outline"
+                  size="small"
                   @click="activeTab = 'schema'"
                 >
                   {{ trans('designer.dataSourceDialog.editSchemaButton') }}
                 </t-button>
-                <t-button variant="text" @click="activeTab = 'sample'">
-                  {{ trans('designer.dataSourceDialog.pasteSampleButton') }}
-                </t-button>
+              </div>
+              <div class="rounded-md border border-accent/30 bg-accent/5 p-3">
+                <div class="flex items-start gap-2">
+                  <icon
+                    name="file"
+                    class="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                  />
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-medium text-ink">
+                      {{ trans('designer.dataSourceDialog.sampleEntryTitle') }}
+                    </div>
+                    <p class="mt-1 text-xs leading-relaxed text-ink-dim">
+                      {{ trans('designer.dataSourceDialog.sampleDataPurpose') }}
+                    </p>
+                    <t-button
+                      class="mt-2"
+                      variant="outline"
+                      size="small"
+                      @click="activeTab = 'sample'"
+                    >
+                      {{ trans('designer.dataSourceDialog.pasteSampleButton') }}
+                    </t-button>
+                  </div>
+                </div>
               </div>
             </div>
           </t-tab-panel>
@@ -787,6 +818,9 @@ watch(
               <form-block
                 :title="trans('designer.dataSourceDialog.sampleDataLabel')"
               >
+                <hint-text class="mb-3">
+                  {{ trans('designer.dataSourceDialog.sampleDataPurpose') }}
+                </hint-text>
                 <div class="mb-2 flex flex-wrap items-center gap-2">
                   <t-button variant="outline" @click="validateSample(false)">
                     {{ trans('designer.dataSourceDialog.validateButton') }}

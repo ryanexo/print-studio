@@ -14,13 +14,15 @@ import { defaultTableBorderStyle } from '@/elements/table/table-style'
 import { trans } from '@/locales/runtime'
 
 import FieldColor from './field-color.vue'
+import FieldInheritanceMode from './field-inheritance-mode.vue'
 
 /**
  * 表格边框组合控件：full 模式编辑整个 TableBorders（模式 + 外框 + 内线 +
  * 四边独立覆盖）；sideMode 模式编辑单个 TableBorderStyle（如表头底部边框）。
  */
-defineProps<{
+const props = defineProps<{
   inheritable?: boolean
+  inheritedBorders?: TableBorders
   /** 单边模式：只编辑一个 TableBorderStyle 对象 */
   sideMode?: string
 }>()
@@ -66,6 +68,9 @@ const single = computed<TableBorderStyle>(() => {
 
 const borders = computed<TableBorders>(() => {
   if (!isPlainObject(model.value)) {
+    if (props.inheritedBorders) {
+      return { ...props.inheritedBorders }
+    }
     return {
       inner: { ...fallback },
       mode: 'all',
@@ -179,17 +184,13 @@ function updateSide(
     class="field-borders"
     :class="{ 'field-borders--wide': layout === 'wide' }"
   >
-    <designer-field
+    <field-inheritance-mode
       v-if="inheritable"
       class="field-borders__inherit"
-      :label="trans('designer.elementWorkspace.inheritBorders')"
-    >
-      <t-switch
-        :aria-label="trans('designer.elementWorkspace.inheritBorders')"
-        :model-value="!model"
-        @update:model-value="commitModel($event ? undefined : borders)"
-      />
-    </designer-field>
+      :inherit-label="trans('designer.elementWorkspace.inheritBorders')"
+      :model-value="!model"
+      @update:model-value="commitModel($event ? undefined : borders)"
+    />
     <template v-if="!inheritable || model">
       <designer-field
         class="field-borders__row"

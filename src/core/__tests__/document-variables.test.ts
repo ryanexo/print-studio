@@ -132,11 +132,11 @@ describe('document variables', () => {
     const warnings = new WarningCollector()
     expect(
       resolveTemplateString(
-        '{{ customer }} / {{ name }} / {{ $index }} / {{ $document.pageNumber }}',
+        '{{ customer }} / {{ name }} / {{ $index }} / {{ $rowNumber }} / {{ $document.pageNumber }}',
         context,
         warnings,
       ),
-    ).toBe('Alice / Item / 2 / {{ $document.pageNumber }}')
+    ).toBe('Alice / Item / 2 / 3 / {{ $document.pageNumber }}')
     expect(warnings.list()).toEqual([])
   })
 

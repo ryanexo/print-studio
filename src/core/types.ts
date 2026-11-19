@@ -300,6 +300,7 @@ export interface InspectorFieldTypeRegistry {
   tableContinuationLayout: true
   /** 表格数据预览（只读，按 bindings.rows 解析示例数据） */
   tableDataPreview: true
+  tableInheritedStyle: true
   textarea: true
 }
 

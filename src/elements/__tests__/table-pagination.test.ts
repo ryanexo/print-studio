@@ -109,6 +109,73 @@ describe('table merge rules', () => {
   })
 })
 
+describe('table row numbers', () => {
+  it.each([true, false])(
+    'generates numbers independently of column bindings (bound: %s)',
+    (bound) => {
+      const node = createElement('table', {
+        bindings: bound ? { rows: 'items' } : undefined,
+        props: {
+          columns: [
+            { bind: 'missing', rowNumber: true, title: 'No.', width: 1 },
+            { bind: '$rowNumber', title: 'Legacy', width: 1 },
+            { bind: 'name', title: 'Name', width: 1 },
+          ],
+          rows: [
+            ['{{ missing }}', 'old', 'A'],
+            ['old', 'old', 'B'],
+          ],
+        },
+      })
+      const warnings = new WarningCollector()
+      const resolved = resolveElementNode(
+        node,
+        createDataContext({ items: [{ name: 'A' }, { name: 'B' }] }),
+        warnings,
+      )
+      expect(resolved.props.rows).toEqual([
+        ['1', '1', 'A'],
+        ['2', '2', 'B'],
+      ])
+      expect(resolved.props.columns).toMatchObject([
+        { bind: 'missing', rowNumber: true },
+        { bind: undefined, rowNumber: true },
+        { bind: 'name' },
+      ])
+      expect(warnings.list()).toEqual([])
+    },
+  )
+
+  it('preserves sequence across pages without numbering fill rows', () => {
+    const page = createPage(100, 80)
+    page.elements.push(
+      createElement('table', {
+        props: {
+          columns: [{ rowNumber: true, title: 'No.', width: 1 }],
+          pagination: {
+            crossPage: true,
+            fillEmptyRows: true,
+            fixedRows: true,
+            rowsPerPage: 2,
+          },
+          rows: [[''], [''], ['']],
+        },
+        width: 80,
+      }),
+    )
+    const { document } = expandDocument(
+      { name: 'Test', pages: [page], version: '1.0' },
+      {},
+    )
+    expect(document.pages.map((entry) => entry.elements[0].props.rows)).toEqual(
+      [
+        [['1'], ['2']],
+        [['3'], ['']],
+      ],
+    )
+  })
+})
+
 describe('table pagination and headers', () => {
   it('skips an unrenderable table without adding pages or changing healthy elements', () => {
     const page = createPage(100, 50)

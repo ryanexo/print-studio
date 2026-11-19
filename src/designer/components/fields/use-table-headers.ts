@@ -73,7 +73,7 @@ export function useTableHeaders(options: {
       }
       let bind = column.bind
       const binding = options.getRowsBinding()
-      if (!bind && binding) {
+      if (!column.rowNumber && !bind && binding) {
         const collection = resolvePath(
           createDataContext(options.getInput()),
           binding,

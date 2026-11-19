@@ -7,6 +7,7 @@ import { resolvePageExtensionNode } from '@/core/page-extensions'
 import { useEditorContext } from '@/designer/context/editor-context'
 
 import FieldTableDataSource from '../fields/field-table-data-source.vue'
+import FieldTableMergeRules from '../fields/field-table-merge-rules.vue'
 import FieldTableStructure from '../fields/field-table-structure.vue'
 import FieldTable from '../fields/field-table.vue'
 
@@ -16,7 +17,13 @@ const props = withDefaults(
     bindings?: Record<string, string>
     node?: ElementNode
     tableMode?:
-      'columns' | 'headers' | 'layout' | 'rows' | 'structure' | 'summary'
+      | 'columns'
+      | 'headers'
+      | 'layout'
+      | 'mergeRules'
+      | 'rows'
+      | 'structure'
+      | 'summary'
   }>(),
   { bindings: undefined, node: undefined, tableMode: 'rows' },
 )
@@ -69,6 +76,13 @@ function commit(): void {
       :width-only="tableMode === 'layout'"
       :bindings="tableMode === 'layout' ? structureNode?.bindings : bindings"
       :node="structureNode"
+      @commit="commit"
+    />
+    <field-table-merge-rules
+      v-else-if="tableMode === 'mergeRules'"
+      v-model:props-object="model"
+      :bindings="bindings"
+      embedded
       @commit="commit"
     />
     <field-table

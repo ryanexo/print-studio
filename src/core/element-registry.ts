@@ -224,7 +224,7 @@ export interface ElementDefinition {
   }) => { props: Record<string, unknown>; skipKeys?: ReadonlySet<string> }
   /** 独立画布预览属性；声明后跳过数据绑定和表达式求值。 */
   resolvePreviewProps?: (ctx: ElementMinSizeContext) => Record<string, unknown>
-  settingsDialog?: { layout: 'workspace' }
+  settingsDialog?: { basicTab?: string; layout: 'workspace' }
   /** 主工具快捷键（无修饰键） */
   shortcut?: string
   /**

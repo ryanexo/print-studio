@@ -415,6 +415,7 @@ function table(context: ElementContext): ElementNode {
       return {
         align,
         bind: stringValue(column.field).trim(),
+        bodyStyle: align === 'left' ? undefined : { align },
         title: stringValue(column.title),
         width: width > 0 ? ptToMm(width) : 1,
         widthMode: width > 0 ? 'fixed' : 'weight',
@@ -426,6 +427,7 @@ function table(context: ElementContext): ElementNode {
       columns.push({
         align: 'left',
         bind: stringValue(field.field).trim(),
+        bodyStyle: undefined,
         title: stringValue(field.text || field.title || field.field),
         width: 1,
         widthMode: 'weight',

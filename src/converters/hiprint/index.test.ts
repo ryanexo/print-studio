@@ -42,7 +42,7 @@ const template = {
           options: {
             columns: [
               [
-                { field: 'name', title: 'Name', width: 50 },
+                { align: 'right', field: 'name', title: 'Name', width: 50 },
                 { checked: false, field: 'hidden', title: 'Hidden', width: 50 },
               ],
             ],
@@ -122,7 +122,13 @@ describe('convertHiprintTemplate', () => {
     expect(vertical.points?.[1].y).toBeCloseTo((150 * 25.4) / 72)
     expect(table.bindings).toEqual({ rows: 'items' })
     expect(table.props.columns).toMatchObject([
-      { bind: 'name', title: 'Name', widthMode: 'fixed' },
+      {
+        align: 'right',
+        bind: 'name',
+        bodyStyle: { align: 'right' },
+        title: 'Name',
+        widthMode: 'fixed',
+      },
     ])
     expect(barcode).toMatchObject({
       props: { displayValue: false, value: '{{ code }}' },

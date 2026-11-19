@@ -50,7 +50,9 @@ export function resolveTableMerges(props: TableProps): TableCellMerge[] {
       )
     }
     const columnIndex = props.columns.findIndex((column) => {
-      return column.bind === field || column.title === field
+      return (
+        (!column.rowNumber && column.bind === field) || column.title === field
+      )
     })
     const index = columnIndex >= 0 ? columnIndex : Number(field)
     return rows[rowIndex]?.[index]
@@ -67,7 +69,10 @@ export function resolveTableMerges(props: TableProps): TableCellMerge[] {
     if (column.mergeSame) {
       rules.push({
         columns: [col],
-        fields: props.sourceRows && column.bind ? [column.bind] : [],
+        fields:
+          props.sourceRows && !column.rowNumber && column.bind
+            ? [column.bind]
+            : [],
         type: 'fields',
       })
     }

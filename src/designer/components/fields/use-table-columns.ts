@@ -15,11 +15,11 @@ export function useTableColumns(options: TableColumnEditingOptions) {
   const dragColumnIndex = ref<null | number>(null)
   const dragOverColumnIndex = ref<null | number>(null)
 
-  function applyOrder(order: number[]): boolean {
+  function applyOrder(order: number[], insertedColumn?: TableColumn): boolean {
     const result = reindexTableColumns(
       options.getProps(),
       order,
-      options.createColumn(order.length),
+      insertedColumn,
     )
     if (!result) {
       options.onBlocked()
@@ -30,7 +30,9 @@ export function useTableColumns(options: TableColumnEditingOptions) {
   }
 
   function addColumn(): boolean {
-    return applyOrder([...columnOrder(), -1])
+    const order = columnOrder()
+    order.push(-1)
+    return applyOrder(order, options.createColumn(order.length))
   }
 
   function removeColumn(index: number): boolean {

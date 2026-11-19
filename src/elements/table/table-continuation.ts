@@ -11,6 +11,10 @@ import { defaultTablePagination, normalizeTableProps } from './table-style'
 
 export const CONTINUATION_PRESENTATION_KEYS: ReadonlySet<string> = new Set([
   'background',
+  'bodyAlign',
+  'bodyBold',
+  'bodyVAlign',
+  'bodyWrap',
   'borders',
   'borders.headerBottom',
   'color',
@@ -63,8 +67,17 @@ export function updateTableContinuationPresentation(
     : {}
   const updatedValue = getPropsPath(nextProps, fieldKey)
 
-  if (fieldKey === 'headerBold' && updatedValue === undefined) {
-    delete overrides[fieldKey]
+  if (
+    updatedValue === undefined &&
+    [
+      'headerBold',
+      'headerBorders',
+      'headerFontFamily',
+      'headerFontSize',
+      'headerPaddingMm',
+    ].includes(fieldKey)
+  ) {
+    overrides[fieldKey] = null
   } else {
     overrides[fieldKey] = updatedValue
   }

@@ -21,6 +21,7 @@ export interface UiRestoreState {
   }
   dialog?: DialogState
   menu?: string
+  section?: string
   select?: string
   tab?: string
   values?: Record<string, unknown>

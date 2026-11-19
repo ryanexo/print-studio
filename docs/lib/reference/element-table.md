@@ -4,9 +4,17 @@
 
 在元素设置的「结构与列」中拖拽表头分隔线可调整相邻列宽，达到下限时显示提示。预览为每列保留操作空间，其余空间按实际列宽分配；极窄列不会放大整张预览表。需要更窄的列时，可在「列设置」中手动设置列宽。
 
-「数据行」中的「数据来源」可选择静态数据或动态数据。选择动态数据会立即打开数组字段选择器，确认后清除静态行及其合并、单元格样式；取消选择保留原状态。动态模式显示数据源名称与绑定路径，可通过「更换」重新选择；切回静态数据会解除行绑定。切换操作可撤销。
+「基本设置 > 数据源」中的「数据来源」可选择静态数据或动态数据。选择动态数据会立即打开数组字段选择器，确认后清除静态行及其合并、单元格样式；取消选择保留原状态。动态模式显示数据源名称与绑定路径，可通过「更换」重新选择；切回静态数据会解除行绑定。切换操作可撤销。
 
-「列设置 > 本列表头」默认继承「表头样式」。关闭继承后可独立设置背景、字体、字号、加粗、文字颜色、水平与垂直对齐、内边距及自动换行；重新开启继承会移除该列的表头样式覆盖。
+「表格样式」设置表格背景、边框、共用字体、字号和内边距。「表体样式」设置表体文字、对齐、换行和隔行背景；「表头样式」设置表头外观。表头字体、字号、内边距可跟随表格或独立设置；表头边框也可跟随表格或独立设置。表头水平对齐和加粗可跟随列，垂直对齐、自动换行和表头高度默认分别为居中、开启和自动。
+
+在「结构与列 > 列设置」中，列可跟随对应的表头或表体样式，也可独立设置。切换为独立设置时以当前生效样式作为初始值；切回跟随后恢复使用对应区域的样式。列的独立设置优先于表头或表体样式；已有单元格覆盖的优先级更高。
+
+「结构与列 > 列与表头」始终显示当前列设置；点击列或数据单元格可切换当前列，点击表头可选择并编辑表头。
+
+「结构与列 > 动态合并规则」可为多列指定共同的分组字段；未指定字段时，各列按自身的非空值分别合并。「列设置 > 相同值合并」只按该列的值合并。两者均只合并相邻数据行，合并后的单元格仅显示首行的值。在「结构与列 > 列设置」中启用「序号列」，该列会为静态或动态数据生成从 1 开始的明细行号，跨页连续编号。启用期间隐藏该列的绑定字段；关闭后恢复原绑定。
+
+「列设置」中可配置单元格格式、空值处理和列宽限制。单元格格式按数据源字段类型筛选；静态列按非空值推断，混合类型或空列按文本处理。已有格式与当前类型不匹配时会提示重新选择，不会自动改写模板。
 
 ## 基本用法
 
@@ -19,11 +27,17 @@ page.elements.add({
   props: {
     columns: [
       { title: '商品', width: 3, align: 'left' },
-      { title: '数量', width: 1, align: 'right' },
+      {
+        title: '数量',
+        width: 1,
+        align: 'right',
+        bodyStyle: { align: 'right' },
+      },
       {
         title: '金额',
         width: 2,
         align: 'right',
+        bodyStyle: { align: 'right' },
         format: { type: 'currency', digits: 2 },
       },
     ],
@@ -45,9 +59,9 @@ page.elements.add({
 
 ## 属性
 
-单元格样式按三级优先级合并：单元格覆盖（cellOverrides / 汇总行样式）> 列样式 > 表格默认样式。
+已有模板中的单元格覆盖（cellOverrides / 汇总列样式）仍按单元格覆盖 > 列样式 > 表格默认样式的优先级渲染；设置界面不提供单个单元格样式编辑。
 
-表头使用独立的 `columns[].headerStyle` 覆盖表格表头样式，不影响该列的数据单元格。
+`columns[].headerStyle` 和 `columns[].bodyStyle` 分别覆盖表头和表体。旧模板若将表体样式直接写在列上，需将这些样式移入 `bodyStyle`；列上的 `align` 和 `bold` 仍可作为表头回退值。共用边框优先使用列覆盖。若两侧均有覆盖，使用较宽的可见线，等宽时使用先出现的边。
 
 <ApiParams
   label="属性"
@@ -61,6 +75,10 @@ page.elements.add({
     { name: 'minRowHeightMm', type: 'number', default: '0', description: '最小行高；mm；仅 auto 模式参与行高计算' },
     { name: 'background', type: 'string', default: &quot;'#ffffff'&quot;, description: '表格实际区域的背景色；定界框内表格之外的区域保持透明' },
     { name: 'color', type: 'string', default: &quot;'#222222'&quot;, description: '单元格文字颜色' },
+    { name: 'bodyAlign', type: 'string', default: &quot;''&quot;, description: &quot;表体统一水平对齐；'' 默认为左对齐；可设 'left' / 'center' / 'right'&quot; },
+    { name: 'bodyVAlign', type: 'string', default: &quot;''&quot;, description: &quot;表体统一垂直对齐；'' 默认为居中；可设 'top' / 'middle' / 'bottom'&quot; },
+    { name: 'bodyBold', type: 'boolean', description: '表体统一加粗；未设置时不加粗' },
+    { name: 'bodyWrap', type: 'boolean', description: '表体统一自动换行；未设置时开启' },
     { name: 'headerVisible', type: 'boolean', default: 'true', description: '显示表头' },
     { name: 'headerBackground', type: 'string', default: &quot;'#f0f0f0'&quot;, description: '表头背景' },
     { name: 'headerColor', type: 'string', default: &quot;'#111111'&quot;, description: '表头文字色' },
@@ -80,22 +98,23 @@ page.elements.add({
 ```ts
 interface TableColumn {
   title: string // 表头文字
-  bind?: string // 绑定字段，相对于 bindings.rows 的每行对象；行绑定未启用时忽略
+  bind?: string // 绑定字段，相对于 bindings.rows 的每行对象；未绑定行或启用序号列时忽略
+  rowNumber?: boolean // 从 1 开始自动生成行号；旧模板的 bind: '$rowNumber' 会转换为此配置
   width: number // 权重 / 百分比 / 毫米，含义由 widthMode 决定；非正数归一化为 1
   widthMode?: 'weight' | 'percent' | 'fixed' // 默认 'weight'
-  align?: 'left' | 'center' | 'right' // 默认 'left'
-  vAlign?: 'top' | 'middle' | 'bottom'
-  bold?: boolean
-  color?: string
-  background?: string // 列级背景：覆盖表格默认，被单元格覆盖
-  fontSize?: number
-  headerStyle?: TableCellOverride // 本列表头样式；省略时继承表头样式，字段与 cellOverrides 的样式相同
-  wrap?: boolean // 自动换行；false 时单行显示、超出裁剪
+  align?: 'left' | 'center' | 'right' // 表头未统一对齐时的回退值
+  bold?: boolean // 表头未统一设置加粗时的回退值
+  bodyStyle?: TableColumnStyle // 未配置时继承表体统一设置
+  headerStyle?: TableColumnStyle // 本列表头样式；省略时继承表头样式
   format?: TableCellFormat
   mergeSame?: boolean // 纵向动态合并：相邻行取值相同时按列合并单元格
   nullText?: string // 该列取值为空时的替代文本；缺省回退表级 nullText
   minWidthMm?: number
   maxWidthMm?: number
+}
+
+interface TableColumnStyle extends TableCellOverride {
+  borders?: TableBorders // 列区域的边框，内分隔线用于行与行之间
 }
 
 interface TableCellFormat {
@@ -165,13 +184,27 @@ page.elements.add({
   bindings: { rows: 'items' }, // 结构化绑定：数组路径
   props: {
     columns: [
+      {
+        title: '序号',
+        rowNumber: true,
+        width: 0.8,
+        align: 'center',
+        bodyStyle: { align: 'center' },
+      },
       { title: '商品', bind: 'name', width: 3, align: 'left' },
-      { title: '数量', bind: 'quantity', width: 1, align: 'right' },
+      {
+        title: '数量',
+        bind: 'quantity',
+        width: 1,
+        align: 'right',
+        bodyStyle: { align: 'right' },
+      },
       {
         title: '金额',
         bind: 'amount',
         width: 2,
         align: 'right',
+        bodyStyle: { align: 'right' },
         format: { type: 'currency', digits: 2 },
       },
     ],

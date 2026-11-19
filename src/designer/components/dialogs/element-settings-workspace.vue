@@ -11,17 +11,26 @@ import {
 import { buildSampleInput } from '@/core/data-source'
 import { iterateElementContainers } from '@/core/document-model'
 import { PX_PER_MM } from '@/core/units'
+import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
 import InspectorFieldPanel from '../panels/inspector-field.vue'
 import FormBlock from '../ui/form-block.vue'
 
-const props = defineProps<{ node: ElementNode; sections: InspectorSection[] }>()
+const BASIC_TAB = '__basic__'
+const OVERVIEW_SECTION = '__overview__'
+
+const props = defineProps<{
+  basicTab?: string
+  node: ElementNode
+  sections: InspectorSection[]
+}>()
 const active = defineModel<string>({ required: true })
 const ctx = useEditorContext()
 const store = ctx.store()
 const search = ref('')
+const activeSection = ref('')
 const zoom = ref(100)
 const zoomOptions = [50, 80, 100, 125].map((value) => {
   return { label: `${value}%`, value }
@@ -39,13 +48,36 @@ const groups = computed(() => {
     }
   })
 })
+const basicLabel = computed(() => {
+  return props.basicTab ?? trans('designer.elementDialog.basicTab')
+})
+const activeGroup = computed(() => {
+  const name = active.value === BASIC_TAB ? props.basicTab : active.value
+  return groups.value.find((group) => group.name === name)
+})
+const currentSection = computed(() => {
+  const sections = activeGroup.value?.sections ?? []
+  if (
+    active.value === BASIC_TAB &&
+    (!activeSection.value || activeSection.value === OVERVIEW_SECTION)
+  ) {
+    return OVERVIEW_SECTION
+  }
+  return sections.some((section) => section.title === activeSection.value)
+    ? activeSection.value
+    : sections[0]?.title
+})
 const visibleSections = computed(() => {
   const query = search.value.trim().toLocaleLowerCase()
+  if (!query) {
+    return (
+      activeGroup.value?.sections.filter(
+        (section) => section.title === currentSection.value,
+      ) ?? []
+    )
+  }
   return props.sections.filter((section) => {
-    if (!query) {
-      return (section.tab ?? section.title) === active.value
-    }
-    return `${section.tab} ${section.title} ${section.fields.map((field) => field.label).join(' ')}`
+    return `${section.tab ?? ''} ${section.title} ${section.fields.map((field) => field.label).join(' ')}`
       .toLocaleLowerCase()
       .includes(query)
   })
@@ -100,7 +132,16 @@ function restoreHistory(direction: 'redo' | 'undo'): void {
 function selectGroup(name: string): void {
   search.value = ''
   active.value = name
+  activeSection.value = ''
 }
+
+function selectSection(name: string): void {
+  search.value = ''
+  activeSection.value = name
+}
+useRestoredUiState('section', (section) => {
+  activeSection.value = section ?? ''
+})
 </script>
 
 <template>
@@ -111,16 +152,19 @@ function selectGroup(name: string): void {
     >
       <button
         class="settings-workspace__navigation-button"
+        :data-settings-group="basicLabel"
         :class="{
           'settings-workspace__navigation-button--active':
-            active === '__basic__' && !search,
+            active === BASIC_TAB && !search,
         }"
-        @click="selectGroup('__basic__')"
+        @click="selectGroup(BASIC_TAB)"
       >
-        {{ trans('designer.elementDialog.basicTab') }}
+        {{ basicLabel }}
       </button>
       <button
-        v-for="group in groups"
+        v-for="group in groups.filter(
+          (group) => !props.basicTab || group.name !== basicLabel,
+        )"
         :key="group.name"
         :data-settings-group="group.name"
         class="settings-workspace__navigation-button"
@@ -132,9 +176,43 @@ function selectGroup(name: string): void {
         @click="selectGroup(group.name)"
       >
         {{ group.name }}
-        <span>{{ group.sections.length }}</span>
       </button>
     </aside>
+    <nav
+      class="settings-workspace__secondary"
+      :aria-label="trans('designer.elementWorkspace.categories')"
+    >
+      <button
+        v-if="active === BASIC_TAB"
+        class="settings-workspace__navigation-button"
+        :class="{
+          'settings-workspace__navigation-button--active':
+            currentSection === OVERVIEW_SECTION && !search,
+        }"
+        :aria-current="
+          currentSection === OVERVIEW_SECTION && !search ? 'page' : undefined
+        "
+        @click="selectSection(OVERVIEW_SECTION)"
+      >
+        {{ trans('designer.elementDialog.basicTab') }}
+      </button>
+      <button
+        v-for="section in activeGroup?.sections ?? []"
+        :key="section.title"
+        :data-settings-section="section.title"
+        class="settings-workspace__navigation-button"
+        :class="{
+          'settings-workspace__navigation-button--active':
+            currentSection === section.title && !search,
+        }"
+        :aria-current="
+          currentSection === section.title && !search ? 'page' : undefined
+        "
+        @click="selectSection(section.title)"
+      >
+        {{ section.title }}
+      </button>
+    </nav>
     <main class="settings-workspace__editor">
       <div class="settings-workspace__toolbar">
         <t-input
@@ -145,7 +223,13 @@ function selectGroup(name: string): void {
         />
       </div>
       <div class="settings-workspace__scroll flex-1 min-h-0 overflow-auto">
-        <slot v-if="active === '__basic__' && !search" />
+        <slot
+          v-if="
+            active === BASIC_TAB &&
+            currentSection === OVERVIEW_SECTION &&
+            !search
+          "
+        />
         <template v-else>
           <form-block
             v-for="section in visibleSections"
@@ -232,17 +316,21 @@ function selectGroup(name: string): void {
 <style scoped>
 .settings-workspace {
   display: grid;
-  grid-template-columns: 154px minmax(360px, 1fr) minmax(300px, 0.85fr);
+  grid-template-columns: 140px 150px minmax(320px, 1fr) minmax(200px, 0.57fr);
   flex: 1;
   min-height: 0;
 }
-.settings-workspace__navigation {
+.settings-workspace__navigation,
+.settings-workspace__secondary {
   display: flex;
   flex-direction: column;
   gap: 5px;
   padding: 18px 10px;
   border-right: 1px solid var(--color-edge);
   overflow-y: auto;
+}
+.settings-workspace__secondary {
+  background: var(--td-bg-color-secondarycontainer);
 }
 .settings-workspace__navigation-button {
   display: flex;
@@ -325,12 +413,12 @@ function selectGroup(name: string): void {
 }
 @media (max-width: 1100px) {
   .settings-workspace {
-    grid-template-columns: 130px minmax(320px, 1fr) minmax(240px, 0.65fr);
+    grid-template-columns: 120px 130px minmax(280px, 1fr) minmax(160px, 0.43fr);
   }
 }
 @media (max-width: 800px) {
   .settings-workspace {
-    grid-template-columns: 110px minmax(0, 1fr);
+    grid-template-columns: 100px 120px minmax(0, 1fr);
   }
   .settings-workspace__preview {
     display: none;
