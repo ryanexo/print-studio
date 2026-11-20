@@ -33,7 +33,7 @@ const tools = computed(() => {
       :key="command.id"
       :data-tutorial="`tool-${tool.id}`"
       type="button"
-      class="tool-bar__tool"
+      class="tool-bar__tool flex items-center justify-center rounded-xs bg-transparent text-ink cursor-pointer [flex:0_0_auto] w-8 h-8 p-0 [border:1px_solid_transparent] focus-visible:[outline:1px_solid_var(--color-ink-dim)] focus-visible:[outline-offset:1px] hover:bg-edge hover:text-ink"
       :class="{ 'tool-bar__tool--active': store.view.activeTool === tool.id }"
       :title="tool.label"
       :aria-label="tool.label"
@@ -46,37 +46,12 @@ const tools = computed(() => {
 </template>
 
 <style scoped>
-.tool-bar__tool {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 2px;
-  background: transparent;
-  color: var(--color-ink);
-  cursor: pointer;
-}
-
-.tool-bar__tool:hover {
-  background: var(--color-edge);
-  color: var(--color-ink);
-}
-
 /* 激活态与 icon-button 的 primary 惯例一致：accent 底 + anti 白字，两主题均可读 */
 .tool-bar__tool--active,
 .tool-bar__tool--active:hover {
   border-color: transparent;
   background: var(--color-accent);
   color: var(--td-text-color-anti);
-}
-
-.tool-bar__tool:focus-visible {
-  outline: 1px solid var(--color-ink-dim);
-  outline-offset: 1px;
 }
 
 .tool-bar__icon {

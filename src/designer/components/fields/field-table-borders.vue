@@ -135,7 +135,10 @@ function updateSide(
 
 <template>
   <!-- 单边模式（如表头底部边框）：仅 颜色 / 粗细 / 线型 -->
-  <div v-if="sideMode" class="field-borders field-borders--single">
+  <div
+    v-if="sideMode"
+    class="field-borders field-borders--single flex flex-col gap-2 w-full min-w-0"
+  >
     <designer-field
       class="field-borders__row"
       :label="trans('designer.fieldBorders.colorTitle')"
@@ -181,7 +184,7 @@ function updateSide(
   <!-- 完整模式：模式 + 外框 + 内线 + 四边独立 -->
   <div
     v-else
-    class="field-borders"
+    class="field-borders flex flex-col gap-2 w-full min-w-0"
     :class="{ 'field-borders--wide': layout === 'wide' }"
   >
     <field-inheritance-mode
@@ -378,13 +381,6 @@ function updateSide(
 </template>
 
 <style scoped>
-.field-borders {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-}
 .field-borders__row {
   margin-bottom: 0;
 }

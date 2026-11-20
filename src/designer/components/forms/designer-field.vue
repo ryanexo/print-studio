@@ -32,7 +32,7 @@ const fieldLabelWidth = computed(() => {
     :label-align="stacked ? 'top' : designerFormProps.labelAlign"
     :help="help"
   >
-    <div class="designer-field__body">
+    <div class="designer-field__body flex w-full min-w-0 items-start gap-2">
       <div class="designer-field__control"><slot /></div>
       <div v-if="$slots.actions" class="designer-field__actions">
         <slot name="actions" />

@@ -76,7 +76,7 @@ function cellValue(item: unknown, index: number, bind?: string): string {
 </script>
 
 <template>
-  <div class="field-data-preview">
+  <div class="field-data-preview flex min-h-16 min-w-0 w-full flex-col gap-2">
     <hint-text
       v-if="!rowsBinding"
       :text="trans('designer.fieldDataPreview.unboundTitle')"
@@ -86,14 +86,16 @@ function cellValue(item: unknown, index: number, bind?: string): string {
       :text="trans('designer.fieldDataPreview.emptyTitle')"
     />
     <template v-else>
-      <div class="field-data-preview__table border border-edge overflow-hidden">
+      <div
+        class="field-data-preview__table border border-edge overflow-hidden rounded-[var(--td-radius-default)]"
+      >
         <div
-          class="field-data-preview__row field-data-preview__row--head text-ink-dim text-compact"
+          class="field-data-preview__row field-data-preview__row--head grid min-h-6 min-w-0 items-center text-ink-dim text-compact bg-(--td-bg-color-secondarycontainer) [grid-template-columns:repeat(auto-fit,_minmax(0,_1fr))]"
         >
           <span
             v-for="(column, index) in columns"
             :key="index"
-            class="field-data-preview__cell text-compact overflow-hidden whitespace-nowrap"
+            class="field-data-preview__cell text-compact overflow-hidden whitespace-nowrap text-ellipsis [padding:3px_6px]"
             :title="column.title"
           >
             {{
@@ -105,12 +107,12 @@ function cellValue(item: unknown, index: number, bind?: string): string {
         <div
           v-for="(item, rowIndex) in preview"
           :key="rowIndex"
-          class="field-data-preview__row"
+          class="field-data-preview__row grid min-h-6 min-w-0 items-center [grid-template-columns:repeat(auto-fit,_minmax(0,_1fr))]"
         >
           <span
             v-for="(column, colIndex) in columns"
             :key="colIndex"
-            class="field-data-preview__cell text-compact overflow-hidden whitespace-nowrap"
+            class="field-data-preview__cell text-compact overflow-hidden whitespace-nowrap text-ellipsis [padding:3px_6px]"
             :title="cellValue(item, rowIndex, column.bind)"
           >
             {{ cellValue(item, rowIndex, column.bind) }}
@@ -130,32 +132,7 @@ function cellValue(item: unknown, index: number, bind?: string): string {
 </template>
 
 <style scoped>
-.field-data-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
-  min-height: 64px;
-}
-.field-data-preview__table {
-  border-radius: var(--td-radius-default);
-}
-.field-data-preview__row {
-  display: grid;
-  align-items: center;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  min-width: 0;
-  min-height: 24px;
-}
 .field-data-preview__row + .field-data-preview__row {
   border-top: 1px solid var(--color-edge);
-}
-.field-data-preview__row--head {
-  background: var(--td-bg-color-secondarycontainer);
-}
-.field-data-preview__cell {
-  padding: 3px 6px;
-  text-overflow: ellipsis;
 }
 </style>

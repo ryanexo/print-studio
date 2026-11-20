@@ -51,6 +51,11 @@ export function useBindingExpression(
     rejectedHintKey.value = ''
     rejectedField.value = field
     if (!canSelect(field)) {
+      if (options.mode === 'collection') {
+        selectedPath.value = ''
+        selectedField.value = null
+        unsupportedFormat.value = false
+      }
       rejectedHintKey.value =
         options.mode === 'collection'
           ? 'designer.bindingPicker.arrayRequiredMessage'

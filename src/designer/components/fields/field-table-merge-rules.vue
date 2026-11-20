@@ -187,12 +187,12 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
       <div
         v-for="(rule, ruleIndex) in mergeRules"
         :key="ruleIndex"
-        class="field-table__merge-rule"
+        class="field-table__merge-rule min-w-0 border-b border-edge"
       >
         <div class="field-table__merge-toolbar flex items-center gap-2 min-w-0">
           <button
             type="button"
-            class="field-table__merge-toggle"
+            class="field-table__merge-toggle flex flex-1 items-center gap-2 min-w-0 border-0 bg-transparent text-ink text-left cursor-pointer min-h-9 [padding:6px_0] focus-visible:[outline:2px_solid_var(--td-brand-color)] focus-visible:[outline-offset:-2px]"
             :aria-expanded="expandedRuleIndex === ruleIndex"
             :aria-controls="`${ruleId}-${ruleIndex}`"
             @click="toggleMergeRule(ruleIndex)"
@@ -213,7 +213,7 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
               }}
             </span>
             <span
-              class="field-table__merge-summary min-w-0 overflow-hidden whitespace-nowrap text-ink-dim text-compact"
+              class="field-table__merge-summary min-w-0 overflow-hidden whitespace-nowrap text-ink-dim text-compact text-ellipsis"
               :title="ruleSummary(rule)"
             >
               {{ ruleSummary(rule) }}
@@ -234,9 +234,11 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
         <div
           v-show="expandedRuleIndex === ruleIndex"
           :id="`${ruleId}-${ruleIndex}`"
-          class="field-table__merge-content flex flex-col gap-3"
+          class="field-table__merge-content flex flex-col gap-3 [padding:8px_0_12px]"
         >
-          <div class="field-table__merge-fields">
+          <div
+            class="field-table__merge-fields grid [grid-template-columns:minmax(0,_1fr)] [gap:12px_16px]"
+          >
             <designer-field
               stacked
               :label="trans('elements.tableElement.mergeColumnsLabel')"
@@ -307,44 +309,16 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
 .field-table__merge-rules {
   container: merge-rules / inline-size;
 }
-.field-table__merge-rule {
-  min-width: 0;
-  border-bottom: 1px solid var(--color-edge);
-}
+
 .field-table__merge-toggle {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 36px;
-  padding: 6px 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-ink);
   font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
-.field-table__merge-toggle:focus-visible {
-  outline: 2px solid var(--td-brand-color);
-  outline-offset: -2px;
-}
+
 .field-table__merge-title,
 .field-table__merge-remove {
   flex-shrink: 0;
 }
-.field-table__merge-summary {
-  text-overflow: ellipsis;
-}
-.field-table__merge-content {
-  padding: 8px 0 12px;
-}
-.field-table__merge-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px 16px;
-}
+
 .field-table__merge-fields > .designer-field {
   margin-bottom: 0;
 }

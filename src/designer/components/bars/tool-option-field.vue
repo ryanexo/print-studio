@@ -118,7 +118,7 @@ onBeforeUnmount(commit)
 
 <template>
   <div
-    class="tool-option-field"
+    class="tool-option-field flex shrink-0 items-center gap-2"
     :class="{
       'tool-option-field--image': field.type === 'image',
       'tool-option-field--disabled': disabled,
@@ -139,12 +139,6 @@ onBeforeUnmount(commit)
 </template>
 
 <style scoped>
-.tool-option-field {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 6px;
-}
 .tool-option-field__control {
   width: 112px;
 }

@@ -111,7 +111,7 @@ function createParamOptions(param: FormatterParam) {
 </script>
 
 <template>
-  <div class="variable-formatter" role="dialog">
+  <div class="variable-formatter flex flex-col gap-2 w-65 p-3" role="dialog">
     <div class="variable-formatter__heading flex items-center gap-1.5 text-xs">
       <icon name="link" class="h-3.5 w-3.5 text-accent" />
       <strong class="min-w-0 truncate">
@@ -119,7 +119,7 @@ function createParamOptions(param: FormatterParam) {
       </strong>
       <span
         v-if="field?.type"
-        class="variable-formatter__type border border-edge text-caption text-ink-dim"
+        class="variable-formatter__type border border-edge text-caption text-ink-dim [padding:1px_6px] [border-radius:3px]"
       >
         {{ trans(`designer.fieldTree.${field.type}`) }}
       </span>
@@ -195,17 +195,3 @@ function createParamOptions(param: FormatterParam) {
     </div>
   </div>
 </template>
-
-<style scoped>
-.variable-formatter {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 260px;
-  padding: 12px;
-}
-.variable-formatter__type {
-  padding: 1px 6px;
-  border-radius: 3px;
-}
-</style>

@@ -285,7 +285,10 @@ watch(
     :help="feedback?.help ?? field.help"
     v-bind="presentationProps"
   >
-    <div v-if="binding && stacked" class="inspector-field__binding">
+    <div
+      v-if="binding && stacked"
+      class="inspector-field__binding flex flex-wrap items-center [gap:6px_12px] mb-2"
+    >
       <t-button
         variant="outline"
         theme="primary"
@@ -299,7 +302,7 @@ watch(
       </t-button>
     </div>
     <div
-      class="inspector-field__input"
+      class="inspector-field__input relative"
       @focusout="captureTextSelection"
       @select="captureTextSelection"
     >
@@ -311,7 +314,7 @@ watch(
       <span
         v-if="changeNotice"
         :key="noticeRevision"
-        class="inspector-field__highlight absolute pointer-events-none"
+        class="inspector-field__highlight absolute pointer-events-none rounded-[var(--td-radius-default)] [inset:0]"
         aria-hidden="true"
       ></span>
     </div>
@@ -385,15 +388,10 @@ watch(
 </template>
 
 <style scoped>
-.inspector-field__input {
-  position: relative;
-}
 .inspector-field__input :deep(.t-form__item) {
   margin-bottom: 0;
 }
 .inspector-field__highlight {
-  inset: 0;
-  border-radius: var(--td-radius-default);
   animation: inspector-field-highlight 700ms ease-out 1;
 }
 @keyframes inspector-field-highlight {
@@ -412,13 +410,7 @@ watch(
     animation: none;
   }
 }
-.inspector-field__binding {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  margin-bottom: 8px;
-}
+
 .inspector-field__binding > .t-button {
   flex-shrink: 0;
 }

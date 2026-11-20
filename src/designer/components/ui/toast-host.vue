@@ -26,18 +26,18 @@ function resumeToast(id: number, event: Event): void {
   <teleport to="body">
     <div
       v-show="store.ui.toasts.length > 0"
-      class="designer-feedback"
+      class="designer-feedback fixed inset-0 flex items-start justify-center box-border overflow-hidden pointer-events-none px-4 py-6"
       :style="{ zIndex }"
     >
       <transition-group
         name="designer-feedback"
         tag="div"
-        class="designer-feedback__list"
+        class="designer-feedback__list flex flex-col items-center gap-2 box-border w-full max-w-110 max-h-full overflow-y-auto p-2 pointer-events-auto"
       >
         <div
           v-for="item in store.ui.toasts"
           :key="item.id"
-          class="designer-feedback__item"
+          class="designer-feedback__item shrink-0 max-w-full"
           :class="`designer-feedback__item--${item.kind}`"
           @mouseenter="store.ui.pauseToast(item.id)"
           @mouseleave="resumeToast(item.id, $event)"
@@ -57,7 +57,7 @@ function resumeToast(id: number, event: Event): void {
             <template #close-btn>
               <button
                 type="button"
-                class="designer-feedback__close"
+                class="designer-feedback__close inline-flex items-center justify-center border-0 rounded-[var(--td-radius-default)] bg-transparent text-ink-dim cursor-pointer w-5.5 h-5.5 p-0 focus-visible:[outline:1px_solid_var(--color-accent)] hover:bg-panel-3 hover:text-ink"
                 :aria-label="trans('components.baseDialog.closeLabel')"
               >
                 <close-icon />
@@ -77,7 +77,7 @@ function resumeToast(id: number, event: Event): void {
             <template #close-btn>
               <button
                 type="button"
-                class="designer-feedback__close"
+                class="designer-feedback__close inline-flex items-center justify-center border-0 rounded-[var(--td-radius-default)] bg-transparent text-ink-dim cursor-pointer w-5.5 h-5.5 p-0 focus-visible:[outline:1px_solid_var(--color-accent)] hover:bg-panel-3 hover:text-ink"
                 :aria-label="trans('components.baseDialog.closeLabel')"
               >
                 <close-icon />
@@ -92,36 +92,12 @@ function resumeToast(id: number, event: Event): void {
 
 <style scoped>
 .designer-feedback {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  box-sizing: border-box;
-  padding: 24px 16px;
-  overflow: hidden;
-  pointer-events: none;
   --td-bg-color-container: var(--color-panel-2);
   --td-font-title-medium: 600 13px / 20px var(--td-font-family);
   --td-error-color-6: var(--color-danger);
 }
 
-.designer-feedback__list {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  box-sizing: border-box;
-  width: min(440px, 100%);
-  max-height: 100%;
-  overflow-y: auto;
-  padding: 12px;
-  pointer-events: auto;
-}
-
 .designer-feedback__item {
-  flex-shrink: 0;
-  max-width: 100%;
   --feedback-color: var(--td-brand-color);
 }
 
@@ -164,29 +140,6 @@ function resumeToast(id: number, event: Event): void {
   overflow: visible;
   -webkit-line-clamp: unset;
   white-space: pre-wrap;
-}
-
-.designer-feedback__close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--td-radius-default);
-  background: transparent;
-  color: var(--color-ink-dim);
-  cursor: pointer;
-}
-
-.designer-feedback__close:hover {
-  background: var(--color-panel-3);
-  color: var(--color-ink);
-}
-
-.designer-feedback__close:focus-visible {
-  outline: 1px solid var(--color-accent);
 }
 
 .designer-feedback-enter-active,

@@ -80,7 +80,7 @@ function clear(): void {
 <template>
   <div class="flex flex-col gap-2">
     <div
-      class="field-image__source"
+      class="field-image__source flex flex-wrap items-center gap-2"
       :class="{ 'field-image__source--compact': compact }"
     >
       <t-input
@@ -108,13 +108,6 @@ function clear(): void {
 </template>
 
 <style scoped>
-.field-image__source {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
 .field-image__source > .t-input__wrap {
   flex: 1 1 140px;
   min-width: 0;

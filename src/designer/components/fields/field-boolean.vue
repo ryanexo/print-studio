@@ -45,7 +45,10 @@ function toggle(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <div ref="controlRef" class="field-boolean">
+  <div
+    ref="controlRef"
+    class="field-boolean inline-flex min-h-[var(--td-comp-size-m)] items-center gap-2"
+  >
     <t-checkbox
       v-if="mixed"
       indeterminate
@@ -81,12 +84,6 @@ function toggle(event: KeyboardEvent): void {
 </template>
 
 <style scoped>
-.field-boolean {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--td-comp-size-m);
-}
 .field-boolean:focus-within {
   outline: 1px solid var(--color-accent);
   outline-offset: 2px;

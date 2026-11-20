@@ -43,6 +43,22 @@ describe('shared designer field layout', () => {
     wrapper.unmount()
   })
 
+  it('aligns horizontal labels to the control height', () => {
+    const wrapper = mount(DesignerField, {
+      attachTo: document.body,
+      global: { components: { TFormItem: FormItem } },
+      props: { label: 'Field' },
+      slots: { default: () => h(Input) },
+    })
+
+    const label = getComputedStyle(wrapper.get('.t-form__label').element)
+    expect(label.display).toBe('flex')
+    expect(label.alignItems).toBe('center')
+    expect(label.justifyContent).toBe('flex-end')
+    expect(label.minHeight).toBe('32px')
+    wrapper.unmount()
+  })
+
   it.each([false, true])(
     'centers controls without inline baselines when stacked is %s',
     (stacked) => {

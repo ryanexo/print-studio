@@ -214,8 +214,10 @@ onBeforeUnmount(commitText)
 </script>
 
 <template>
-  <div class="table-rows">
-    <div class="table-rows__controls sticky p-3 border border-edge bg-panel">
+  <div class="table-rows flex flex-col gap-2 min-w-0">
+    <div
+      class="table-rows__controls sticky p-3 border border-edge bg-panel rounded-[var(--td-radius-default)] [top:calc(var(--form-block-sticky-offset,_0px)_+_8px)] [z-index:2] [box-shadow:0_2px_6px_rgb(0_0_0_/_6%)]"
+    >
       <div class="table-rows__toolbar flex flex-wrap gap-1.5 mb-2">
         <t-button
           size="small"
@@ -248,7 +250,7 @@ onBeforeUnmount(commitText)
       </div>
       <div class="table-rows__formula flex items-center gap-2 min-w-0">
         <span
-          class="table-rows__address text-center"
+          class="table-rows__address text-center [flex:0_0_52px] tabular-nums [color:var(--td-brand-color)]"
           :title="trans('designer.fieldTable.currentCell')"
         >
           {{ activeAddress }}
@@ -262,7 +264,10 @@ onBeforeUnmount(commitText)
           :placeholder="trans('designer.fieldTable.selectCell')"
           @commit="commitText"
         />
-        <span v-else class="table-rows__editing text-ink-dim text-xs min-h-8">
+        <span
+          v-else
+          class="table-rows__editing text-ink-dim text-xs min-h-8 [line-height:32px]"
+        >
           {{ trans('designer.fieldTable.inlineEditing') }}
         </span>
       </div>
@@ -270,7 +275,7 @@ onBeforeUnmount(commitText)
     <div class="table-rows__viewport overflow-x-auto">
       <div
         ref="grid"
-        class="table-rows__grid"
+        class="table-rows__grid grid border-t border-edge border-l border-edge select-none [grid-auto-rows:minmax(36px,_auto)] outline-none focus-visible:[outline:2px_solid_var(--td-brand-color)] focus-visible:[outline-offset:2px]"
         role="grid"
         tabindex="0"
         :aria-label="trans('designer.fieldTable.dataGrid')"
@@ -279,18 +284,22 @@ onBeforeUnmount(commitText)
         aria-multiselectable="true"
         :style="{ gridTemplateColumns: gridColumns }"
       >
-        <span class="table-rows__heading">#</span>
+        <span
+          class="table-rows__heading bg-(--td-bg-color-secondarycontainer) text-ink-dim text-compact overflow-hidden text-ellipsis whitespace-nowrap border-r border-edge border-b border-edge min-w-0"
+        >
+          #
+        </span>
         <span
           v-for="(column, col) in columns"
           :key="`title-${col}`"
-          class="table-rows__heading"
+          class="table-rows__heading bg-(--td-bg-color-secondarycontainer) text-ink-dim text-compact overflow-hidden text-ellipsis whitespace-nowrap border-r border-edge border-b border-edge min-w-0"
           :title="column.title"
         >
           {{ address(0, col).replace(/1$/, '') }} · {{ column.title }}
         </span>
         <template v-for="(row, rowIndex) in rows" :key="rowIndex">
           <button
-            class="table-rows__index"
+            class="table-rows__index text-ink-dim text-compact cursor-pointer border-r border-edge border-b border-edge min-w-0"
             tabindex="-1"
             :style="{ gridRow: rowIndex + 2, gridColumn: 1 }"
             @click="cells.select(rowIndex, 0)"
@@ -300,7 +309,7 @@ onBeforeUnmount(commitText)
           <template v-for="(_, colIndex) in columns" :key="colIndex">
             <div
               v-if="!cells.coveredCells.value.has(`${rowIndex}:${colIndex}`)"
-              class="table-rows__cell"
+              class="table-rows__cell flex items-center text-xs overflow-hidden cursor-cell wrap-anywhere border-r border-edge border-b border-edge min-w-0"
               role="gridcell"
               :class="{
                 'table-rows__cell--selected': cells.contains(
@@ -360,67 +369,12 @@ onBeforeUnmount(commitText)
 </template>
 
 <style scoped>
-.table-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-.table-rows__controls {
-  top: calc(var(--form-block-sticky-offset, 0px) + 8px);
-  z-index: 2;
-  border-radius: var(--td-radius-default);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 6%);
-}
-.table-rows__address {
-  flex: 0 0 52px;
-  font-variant-numeric: tabular-nums;
-  color: var(--td-brand-color);
-}
-.table-rows__editing {
-  line-height: 32px;
-}
-.table-rows__grid {
-  display: grid;
-  grid-auto-rows: minmax(36px, auto);
-  border-top: 1px solid var(--color-edge);
-  border-left: 1px solid var(--color-edge);
-  outline: none;
-  user-select: none;
-}
-.table-rows__grid:focus-visible {
-  outline: 2px solid var(--td-brand-color);
-  outline-offset: 2px;
-}
 .table-rows__heading,
 .table-rows__index,
 .table-rows__cell {
-  border-right: 1px solid var(--color-edge);
-  border-bottom: 1px solid var(--color-edge);
   padding: 8px;
-  min-width: 0;
 }
-.table-rows__heading {
-  background: var(--td-bg-color-secondarycontainer);
-  color: var(--color-ink-dim);
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.table-rows__index {
-  color: var(--color-ink-dim);
-  font-size: 11px;
-  cursor: pointer;
-}
-.table-rows__cell {
-  display: flex;
-  align-items: center;
-  font-size: 12px;
-  overflow: hidden;
-  cursor: cell;
-  overflow-wrap: anywhere;
-}
+
 .table-rows__cell > span {
   display: -webkit-box;
   -webkit-line-clamp: 2;

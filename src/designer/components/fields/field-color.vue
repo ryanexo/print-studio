@@ -92,7 +92,7 @@ function setNone(): void {
         :aria-label="trans('designer.canvasColorDialog.colorLabel')"
       >
         <span
-          class="field-color__swatch block w-5 h-5 overflow-hidden"
+          class="field-color__swatch block w-5 h-5 overflow-hidden [border:1px_solid_var(--color-edge-2)] [border-radius:var(--td-radius-small)] [background:repeating-conic-gradient(#fff_0%_25%,_#ccc_0%_50%)_0_0_/_8px_8px]"
           aria-hidden="true"
         >
           <span
@@ -138,11 +138,3 @@ function setNone(): void {
     </t-button>
   </div>
 </template>
-
-<style scoped>
-.field-color__swatch {
-  border: 1px solid var(--color-edge-2);
-  border-radius: var(--td-radius-small);
-  background: repeating-conic-gradient(#fff 0% 25%, #ccc 0% 50%) 0 0 / 8px 8px;
-}
-</style>

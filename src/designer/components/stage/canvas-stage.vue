@@ -170,20 +170,22 @@ function canvasMenuItems(cursor: Point): ContextMenuItem[] {
     <div
       v-if="!isTemplateEditing"
       ref="locateGroupRef"
-      class="canvas-locator absolute bottom-3 right-3 z-canvas-tools"
+      class="canvas-locator absolute bottom-3 right-3 z-canvas-tools flex items-stretch [border-radius:3px] border border-edge [background:color-mix(in_oklab,_var(--color-panel-2)_92%,_transparent)]"
     >
       <button
         type="button"
-        class="canvas-locator__button"
+        class="canvas-locator__button flex h-7 w-7 items-center justify-center text-ink-dim hover:bg-panel-3 hover:text-ink"
         :title="trans('designer.canvasStage.locateCurrentPageTitle')"
         @click="execute('view.centerPages')"
       >
         <icon name="locate" class="h-4 w-4" />
       </button>
-      <div class="canvas-locator__divider w-px"></div>
+      <div
+        class="canvas-locator__divider w-px [margin:5px_0] [background:var(--color-edge)]"
+      ></div>
       <button
         type="button"
-        class="canvas-locator__button"
+        class="canvas-locator__button flex h-7 w-7 items-center justify-center text-ink-dim hover:bg-panel-3 hover:text-ink"
         :title="trans('designer.canvasStage.selectPageTitle')"
         @click="setPageMenuOpen(!pageMenuOpen)"
       >
@@ -193,13 +195,13 @@ function canvasMenuItems(cursor: Point): ContextMenuItem[] {
       <!-- 页面选择下拉：点击定位到指定页面 -->
       <div
         v-if="pageMenuOpen"
-        class="canvas-locator__menu absolute right-0 min-w-52.5 max-h-60 overflow-y-auto border border-edge bg-panel-2"
+        class="canvas-locator__menu absolute right-0 min-w-52.5 max-h-60 overflow-y-auto border border-edge bg-panel-2 [bottom:calc(100%_+_6px)] [padding:4px_0] [border-radius:3px] [box-shadow:0_8px_24px_rgb(0_0_0_/_0.45)]"
       >
         <button
           v-for="(layout, index) in store.view.pageLayouts"
           :key="layout.page.id"
           type="button"
-          class="canvas-locator__item"
+          class="canvas-locator__item flex w-full items-center gap-1.5 [padding:5px_10px] text-xs text-left text-ink whitespace-nowrap hover:bg-accent hover:[color:#fff]"
           @click="locateToPage(layout.page)"
         >
           <icon name="locate" class="h-3.5 w-3.5 shrink-0" />
@@ -257,57 +259,10 @@ function canvasMenuItems(cursor: Point): ContextMenuItem[] {
 <style scoped>
 /* 定位 split button：主按钮（定位）+ 箭头（选择页面），一体外框 */
 .canvas-locator {
-  display: flex;
-  align-items: stretch;
-  border-radius: 3px;
-  border: 1px solid var(--color-edge);
-  background: color-mix(in oklab, var(--color-panel-2) 92%, transparent);
   backdrop-filter: blur(2px);
 }
 
-.canvas-locator__button {
-  display: flex;
-  height: 28px;
-  width: 28px;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-ink-dim);
-}
-
-.canvas-locator__button:hover {
-  background: var(--color-panel-3);
-  color: var(--color-ink);
-}
-
-.canvas-locator__divider {
-  margin: 5px 0;
-  background: var(--color-edge);
-}
-
 /* 页面选择下拉：贴按钮上方右对齐 */
-.canvas-locator__menu {
-  bottom: calc(100% + 6px);
-  padding: 4px 0;
-  border-radius: 3px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
-}
-
-.canvas-locator__item {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  font-size: 12px;
-  text-align: left;
-  color: var(--color-ink);
-  white-space: nowrap;
-}
-
-.canvas-locator__item:hover {
-  background: var(--color-accent);
-  color: #fff;
-}
 
 .canvas-locator__item:hover .text-accent {
   color: #fff;
