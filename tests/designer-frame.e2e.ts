@@ -29,9 +29,9 @@ test('installs prepared SaaS services in an embedded designer', async ({
   await page.goto('/')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const result = await page.evaluate(async () => {
-    const designerModule = await import('/src/create-designer.ts')
-    const saasModule = await import('/src/plugins/saas/index.ts')
-    const modelModule = await import('/src/core/document-model.ts')
+    const designerModule = await import('/@sdk/create-designer.ts')
+    const saasModule = await import('/@sdk/plugins/saas/index.ts')
+    const modelModule = await import('/@sdk/core/document-model.ts')
     const workspace = modelModule.createSeedDocument()
     workspace.name = 'Embedded SaaS'
     const saveCalls: number[] = []
@@ -81,9 +81,9 @@ test('keeps the plugin workspace and export lifecycle on the designer event bus'
   await page.goto('/')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const result = await page.evaluate(async () => {
-    const { createSaasClient } = await import('/src/plugins/saas/index.ts')
+    const { createSaasClient } = await import('/@sdk/plugins/saas/index.ts')
     const target = window as unknown as {
-      __designer: import('../src/designer/context/editor-context').EditorContext
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
     }
     const events: string[] = []
     const off = target.__designer.events.on('*', (name) =>
@@ -130,7 +130,7 @@ test('covers the entire minimum workspace when scrolling a small viewport', asyn
   ).toBeHidden()
   await page.evaluate(() => {
     const target = window as unknown as {
-      __designer: import('../src/designer/context/editor-context').EditorContext
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
     }
     target.__designer.commands.invoke('file.templateLibrary')
   })
@@ -235,7 +235,7 @@ test('covers the minimum workspace in a small embedded designer', async ({
   await expect(workspace).toBeVisible()
   await page.evaluate(async () => {
     const target = window as unknown as {
-      __designer: import('../src/designer/context/editor-context').EditorContext
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       designer: { ready: Promise<void> }
     }
     await target.designer.ready
@@ -284,7 +284,7 @@ test('keeps the template library inside the workspace when its height changes', 
   })
   await page.evaluate(() => {
     const target = window as unknown as {
-      __designer: import('../src/designer/context/editor-context').EditorContext
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
     }
     target.__designer.commands.invoke('file.templateLibrary')
   })
@@ -327,7 +327,7 @@ test('keeps the template library inside the workspace when its height changes', 
 
   await page.evaluate(() => {
     const target = window as unknown as {
-      __designer: import('../src/designer/context/editor-context').EditorContext
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
     }
     target.__designer.store().ui.closeDialog()
     target.__designer.store().ui.openDialog('page')
@@ -361,7 +361,7 @@ test('joins follow members through commands with observable events and undo', as
   ).toBeHidden()
   await page.evaluate(() => {
     const target = window as unknown as {
-      __designer: import('../src/designer/context/editor-context').EditorContext
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       stopFollowEvents?: () => void
     }
     const ctx = target.__designer
@@ -396,7 +396,7 @@ test('joins follow members through commands with observable events and undo', as
   await page.getByRole('button', { exact: true, name: '确定' }).click()
   const result = await page.evaluate(() => {
     const target = window as unknown as {
-      __designer: import('../src/designer/context/editor-context').EditorContext
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       stopFollowEvents?: () => void
     }
     const store = target.__designer.store()
@@ -449,7 +449,7 @@ test('finalizes a freely drawn table before publishing its creation event', asyn
   ).toBeHidden()
   await page.evaluate(() => {
     const target = window as unknown as {
-      __designer: import('../src/designer/context/editor-context').EditorContext
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       addedTableHeight?: number
     }
     const ctx = target.__designer
@@ -484,7 +484,7 @@ test('finalizes a freely drawn table before publishing its creation event', asyn
   await page.mouse.move(start.x - 60, start.y - 15, { steps: 5 })
   const draft = await page.evaluate(() => {
     const target = window as unknown as {
-      __designer: import('../src/designer/context/editor-context').EditorContext
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
     }
     const store = target.__designer.store()
     return {
@@ -502,7 +502,7 @@ test('finalizes a freely drawn table before publishing its creation event', asyn
 
   const result = await page.evaluate(() => {
     const target = window as unknown as {
-      __designer: import('../src/designer/context/editor-context').EditorContext
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       addedTableHeight?: number
     }
     const ctx = target.__designer
@@ -556,7 +556,7 @@ test('commits canvas variable text through the shared history and event flow', a
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const nodeId = await page.evaluate(() => {
     const target = window as unknown as {
-      __designer: import('../src/designer/context/editor-context').EditorContext
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
     }
     const ctx = target.__designer
     ctx.events.on('*', console.log)
@@ -585,7 +585,7 @@ test('commits canvas variable text through the shared history and event flow', a
   )
   await page.evaluate(() => {
     const target = window as unknown as {
-      __designer: import('../src/designer/context/editor-context').EditorContext
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
     }
     target.__designer.store().history.undo()
   })
@@ -620,7 +620,7 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
     await expect(frame.locator('[data-designer-shell]')).toBeVisible()
     await page.evaluate(async () => {
       const target = window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
         designer: { ready: Promise<void> }
         stopEventLogging?: () => void
       }
@@ -686,7 +686,7 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
     })
     await page.evaluate(() => {
       const target = window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
       target.__designer.store().ui.toast('Frame feedback', 'success')
     })
@@ -694,7 +694,7 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
     await expect(page.getByText('Frame feedback')).toHaveCount(0)
     await page.evaluate(() => {
       const target = window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
       const tutorial = target.__designer.store().tutorial
       tutorial.open()
@@ -703,7 +703,7 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
     await expect(frame.locator('.tutorial-guide__transport')).toBeVisible()
     await page.evaluate(() => {
       const target = window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
       const tutorial = target.__designer.store().tutorial
       while (tutorial.phase === 'running') {
@@ -742,7 +742,7 @@ test('keeps dialogs inside the embedded viewport on a small screen', async ({
   await expect(frame.locator('[data-designer-shell]')).toBeVisible()
   await page.evaluate(async () => {
     const target = window as unknown as {
-      __designer: import('../src/designer/context/editor-context').EditorContext
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       designer: { ready: Promise<void> }
     }
     await target.designer.ready
@@ -768,12 +768,13 @@ for (const mode of ['body', 'container'] as const) {
   }) => {
     await page.goto('/tests/standalone-print-preview.html')
     const result = await page.evaluate(async (mode) => {
-      const { createDesigner } = await import('/src/create-designer.ts')
-      const { createElement, createPage } =
-        await import('/src/core/document-model.ts')
-      const { getDesignerContext } =
-        await import('/src/designer/facade/bindings.ts')
-      const { registerBuiltinElements } = await import('/src/elements/index.ts')
+      const {
+        createDesigner,
+        createElement,
+        createPage,
+        getDesignerContext,
+        registerBuiltinElements,
+      } = await import('/tests/sdk-context.ts')
       registerBuiltinElements()
       const printPage = createPage()
       printPage.elements.push(
@@ -797,7 +798,7 @@ for (const mode of ['body', 'container'] as const) {
       const container = mode === 'container' ? target : undefined
       const handle = await studio.preview(
         { customer: '独立预览客户' },
-        { container, mode: 'designer' },
+        { container, designer: { showPrintData: true }, mode: 'designer' },
       )
       const frame = document.querySelector<HTMLIFrameElement>(
         '.print-studio-preview > iframe',
@@ -835,8 +836,8 @@ for (const mode of ['body', 'container'] as const) {
     await expect(page.locator('.print-studio-preview')).toHaveCount(0)
     await page.evaluate(() => {
       const target = window as unknown as {
-        previewHandle: import('../src/runtime/browser-output').PreviewHandle
-        previewStudio: import('../src/designer-types').Designer
+        previewHandle: import('../packages/print-studio/src/runtime/browser-output').PreviewHandle
+        previewStudio: import('../packages/print-studio/src/designer-types').Designer
       }
       target.previewHandle.close()
       target.previewStudio.dispose()
@@ -849,10 +850,10 @@ test('standalone previews keep separate data and are released by studio disposal
 }) => {
   await page.goto('/tests/standalone-print-preview.html')
   const result = await page.evaluate(async () => {
-    const { createDesigner } = await import('/src/create-designer.ts')
+    const { createDesigner } = await import('/@sdk/create-designer.ts')
     const { createElement, createPage } =
-      await import('/src/core/document-model.ts')
-    const { registerBuiltinElements } = await import('/src/elements/index.ts')
+      await import('/@sdk/core/document-model.ts')
+    const { registerBuiltinElements } = await import('/@sdk/elements/index.ts')
     registerBuiltinElements()
     const printPage = createPage()
     printPage.elements.push(
@@ -890,9 +891,9 @@ test('standalone preview cleans up on abort, timeout, render failure and disposa
 }) => {
   await page.goto('/tests/standalone-print-preview.html')
   const results = await page.evaluate(async () => {
-    const { createDesigner } = await import('/src/create-designer.ts')
-    const { createPage } = await import('/src/core/document-model.ts')
-    await import('/src/designer/mount-print-preview.ts')
+    const { createDesigner } = await import('/@sdk/create-designer.ts')
+    const { createPage } = await import('/@sdk/core/document-model.ts')
+    await import('/@sdk/designer/mount-print-preview.ts')
     const results: { failed: boolean; mode: string; remaining: number }[] = []
     for (const mode of ['abort', 'timeout', 'failure', 'dispose']) {
       const controller = new AbortController()
@@ -992,6 +993,148 @@ test('standalone preview also works from the built library entry', async ({
   expect(result.remaining).toBe(0)
 })
 
+test('embeds and renders a saved pen template with only built library entries', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone-print-preview.html')
+  const result = await page.evaluate(async () => {
+    const { configureAppI18n, createDesigner, setLocale } =
+      await import('/dist/lib/index.js')
+    const { createPrinter, deserializeDocument } =
+      await import('/dist/lib/printer.js')
+    document.documentElement.lang = 'fr'
+    configureAppI18n({
+      loaders: [
+        async () => {
+          return { elements: { penElement: { tool: 'Embedded Pen' } } }
+        },
+      ],
+    })
+    const el = document.querySelector<HTMLElement>('#preview')
+    if (!el) {
+      throw new Error('Missing preview container')
+    }
+
+    const studio = createDesigner()
+    const printer = createPrinter()
+    const stages: string[] = []
+    try {
+      const mounting = studio.mount({
+        el,
+        startup: { onStageChange: (stage) => stages.push(stage) },
+      })
+      const loadingBeforeReady = Boolean(el.querySelector('[role="status"]'))
+      await mounting
+      await setLocale('en-US')
+      const frame = el.querySelector('iframe')
+      if (!frame) {
+        throw new Error('Missing designer frame')
+      }
+      const embeddedRoot = frame.contentDocument?.querySelector('.print-studio')
+      const designerLocale = embeddedRoot?.getAttribute('lang')
+      const toolNames = Array.from(
+        embeddedRoot?.querySelectorAll('button') ?? [],
+        (button) =>
+          button.getAttribute('aria-label') ?? button.textContent ?? '',
+      )
+      studio.page.active.elements.clear()
+      studio.page.active.elements.add({
+        props: {
+          anchors: [
+            { x: 0, y: 0 },
+            { x: 10, y: 10 },
+          ].map((point) => {
+            return { incoming: point, outgoing: point, point }
+          }),
+          viewHeight: 10,
+          viewWidth: 10,
+        },
+        type: 'pen-path',
+      })
+      const { document: template, skippedTypes } = deserializeDocument(
+        JSON.parse(studio.export.json()),
+        printer.elements,
+      )
+      const html = await printer.toHTML(template, {})
+      const pdf = await printer.toPDF(template, {})
+      studio.unmount()
+      const remounting = studio.mount({ el, startup: { showLoading: false } })
+      const hiddenLoading = !el.querySelector('[role="status"]')
+      await remounting
+      studio.unmount()
+      const preview = await printer.preview(template, {}, { container: el })
+      const previewPath = preview.element.contentDocument
+        ?.querySelector('path')
+        ?.getAttribute('d')
+      preview.close()
+      let printPath: null | string | undefined
+      // Observe the browser print handoff without opening a system dialog.
+      function interceptPrint(event: Event): void {
+        const frame = event.target
+        if (!(frame instanceof HTMLIFrameElement) || !frame.srcdoc) {
+          return
+        }
+        const view = frame.contentWindow
+        if (!view) {
+          return
+        }
+        view.print = () => {
+          printPath = view.document.querySelector('path')?.getAttribute('d')
+          view.dispatchEvent(new Event('afterprint'))
+        }
+      }
+      el.addEventListener('load', interceptPrint, true)
+      let printWarnings: string[]
+      try {
+        const printed = await printer.print(template, {}, { container: el })
+        printWarnings = printed.warnings
+      } finally {
+        el.removeEventListener('load', interceptPrint, true)
+      }
+      return {
+        designerLocale,
+        hiddenLoading,
+        hostLocale: document.documentElement.lang,
+        htmlPath: html.html.includes('M 0 0 C 0 0 10 10 10 10'),
+        loadingBeforeReady,
+        pdfHeader: await pdf.blob.slice(0, 5).text(),
+        previewPath,
+        printPath,
+        remainingFrames: el.querySelectorAll('iframe').length,
+        skippedTypes,
+        stages,
+        translatedTool: toolNames.some((label) =>
+          label.includes('Embedded Pen'),
+        ),
+        warnings: [
+          ...html.warnings,
+          ...pdf.warnings,
+          ...preview.warnings,
+          ...printWarnings,
+        ],
+      }
+    } finally {
+      studio.dispose()
+      printer.dispose()
+    }
+  })
+  expect(result).toEqual({
+    designerLocale: 'en-US',
+    hiddenLoading: true,
+    hostLocale: 'fr',
+    htmlPath: true,
+    loadingBeforeReady: true,
+    pdfHeader: '%PDF-',
+    previewPath: 'M 0 0 C 0 0 10 10 10 10',
+    printPath: 'M 0 0 C 0 0 10 10 10 10',
+    remainingFrames: 0,
+    skippedTypes: [],
+    stages: ['modules', 'designer', 'workspace', 'ready'],
+    translatedTool: true,
+    warnings: [],
+  })
+})
+
 for (const entry of ['source', 'lib']) {
   test(`standalone preview preserves designer state, extensions and error reporting (${entry})`, async ({
     page,
@@ -1011,7 +1154,7 @@ for (const entry of ['source', 'lib']) {
     await expect(designer.locator('[data-designer-shell]')).toBeVisible()
     await page.evaluate(async () => {
       const target = window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
         designer: { ready: Promise<void> }
       }
       await target.designer.ready
@@ -1047,8 +1190,8 @@ for (const entry of ['source', 'lib']) {
       const handle = (await ctx.commands.invoke(
         'output.preview',
         { value: 'Standalone input' },
-        { mode: 'designer' },
-      )) as import('../src/runtime/browser-output').PreviewHandle
+        { designer: { showPrintData: true }, mode: 'designer' },
+      )) as import('../packages/print-studio/src/runtime/browser-output').PreviewHandle
       Object.assign(window, {
         captured,
         documentBefore,
@@ -1120,7 +1263,7 @@ for (const entry of ['source', 'lib']) {
     await designer.getByRole('button', { exact: true, name: '打印' }).click()
     const result = await page.evaluate(() => {
       const target = window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
         documentBefore: string
         printCalls: { sameContext: boolean; text: string }[]
       }

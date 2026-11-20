@@ -7,7 +7,7 @@ test('protects internal layout dependencies through commands and observes store 
   await page.waitForFunction(() => Boolean(window.__designer))
   const result = await page.evaluate(async () => {
     const { createElement, createTemplate } =
-      await import('/src/core/document-model.ts')
+      await import('/@sdk/core/document-model.ts')
     const ctx = window.__designer
     const stopLogging = ctx.events.on('*', console.log)
     const events: string[] = []

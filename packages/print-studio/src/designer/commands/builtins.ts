@@ -1,0 +1,1578 @@
+import { nextTick } from 'vue'
+
+import type { AlignMode, AlignOptions, SpacingDirection } from '@/core/align'
+/**
+ * 内置命令全集：与既有快捷键 / 菜单行为逐条对应（1:1 迁移）。
+ * 设计器外壳（designer-shell）不再硬编码任何按键或菜单动作——
+ * 全部经命令注册表分发，扩展可注册同 id 命令整条替换内置行为。
+ *
+ * 快捷键触发行为保持：preventDefault 仅在原有调用了 preventDefault 的按键上生效；
+ * 复制/剪切/粘贴、工具字母键、Esc 放行浏览器默认行为（preventDefault: false）。
+ */
+import type { ElementDefinition } from '@/core/element-registry'
+import type { CommandDefinition } from '@/designer/commands/types'
+import type { EditorContext } from '@/designer/context/editor-context'
+
+import { iterateElementContainers } from '@/core/document-model'
+import { pxToMm } from '@/core/units'
+import { CANVAS_BACKGROUND_PRESETS } from '@/designer/config/canvas-background'
+import {
+  THEME_COMMANDS,
+  themeCommandId,
+} from '@/designer/config/theme-commands'
+import { useDocumentActions } from '@/designer/services/document-actions'
+import { getStageService } from '@/designer/services/stage-service'
+import { buildToolList } from '@/designer/tools'
+import { trans } from '@/locales/runtime'
+
+import { installDomainCommands } from './domain-commands'
+import { createPasteVariantCommands, runPaste } from './paste-commands'
+
+/** 选区谓词：与原菜单禁用逻辑一致 */
+function selectionLocked(ctx: EditorContext): boolean {
+  return ctx.store().selection.hasLocked
+}
+
+const ALIGN_COMMANDS: { mode: AlignMode; title: string }[] = [
+  { mode: 'left', title: 'designer.builtins.alignLeftTitle' },
+  { mode: 'hcenter', title: 'designer.builtins.alignCenterTitle' },
+  { mode: 'right', title: 'designer.builtins.alignRightTitle' },
+  { mode: 'top', title: 'designer.builtins.alignTopTitle' },
+  { mode: 'vcenter', title: 'designer.builtins.alignMiddleTitle' },
+  { mode: 'bottom', title: 'designer.builtins.alignBottomTitle' },
+]
+
+const DISTRIBUTE_COMMANDS: { mode: AlignMode; title: string }[] = [
+  { mode: 'left', title: 'designer.builtins.distributeLeftTitle' },
+  { mode: 'hcenter', title: 'designer.builtins.distributeCenterTitle' },
+  { mode: 'right', title: 'designer.builtins.distributeRightTitle' },
+  { mode: 'top', title: 'designer.builtins.distributeTopTitle' },
+  { mode: 'vcenter', title: 'designer.builtins.distributeMiddleTitle' },
+  { mode: 'bottom', title: 'designer.builtins.distributeBottomTitle' },
+]
+
+const SPACING_COMMANDS: { direction: SpacingDirection; title: string }[] = [
+  {
+    direction: 'h',
+    title: 'designer.builtins.distributeSpacingHorizontallyTitle',
+  },
+  {
+    direction: 'v',
+    title: 'designer.builtins.distributeSpacingVerticallyTitle',
+  },
+]
+
+/** 读取对齐面板当前的对齐基准与关键对象，供对齐 / 分布命令使用 */
+function readAlignPanelOptions(ctx: EditorContext): AlignOptions {
+  const { target } = ctx.store().view.alignPanel
+  return { keyId: ctx.store().selection.keyId ?? '', target }
+}
+
+export function installBuiltinCommands(ctx: EditorContext): () => void {
+  const disposeDomains = installDomainCommands(ctx, true)
+  const store = () => ctx.store()
+  const actions = () => useDocumentActions(ctx)
+  const hasSelection = () => !store().selection.isEmpty
+  function scaleCanvas(factor: number): void {
+    const editor = store()
+    const value = editor.view.zoom * factor
+    const stage = getStageService(editor).getStageController()
+    if (stage?.zoomTo) {
+      stage.zoomTo(value)
+    } else {
+      editor.view.setZoom(value)
+    }
+  }
+
+  function centerElements(ids: string[]): void {
+    const scroll = getStageService(store()).getScrollElement()
+    if (!scroll) {
+      return
+    }
+    const elements = [
+      ...scroll.querySelectorAll<HTMLElement>('[data-element-id]'),
+    ].filter((element) => ids.includes(element.dataset.elementId ?? ''))
+    if (!elements.length) {
+      return
+    }
+    const rects = elements.map((element) => element.getBoundingClientRect())
+    const viewport = scroll.getBoundingClientRect()
+    const left = Math.min(...rects.map((rect) => rect.left))
+    const right = Math.max(...rects.map((rect) => rect.right))
+    const top = Math.min(...rects.map((rect) => rect.top))
+    const bottom = Math.max(...rects.map((rect) => rect.bottom))
+    scroll.scrollTo({
+      behavior: 'smooth',
+      left:
+        scroll.scrollLeft + (left + right - viewport.left - viewport.right) / 2,
+      top:
+        scroll.scrollTop + (top + bottom - viewport.top - viewport.bottom) / 2,
+    })
+  }
+
+  function targetNode(...args: unknown[]) {
+    return typeof args[0] === 'string'
+      ? store().element.get(args[0])
+      : store().selection.primary
+  }
+
+  function resolveFollowBlock(...args: unknown[]) {
+    const editor = store()
+    if (editor.template.editingId) {
+      return undefined
+    }
+
+    return typeof args[0] === 'string'
+      ? editor.followBlock.find(args[0])
+      : editor.followBlock.selected
+  }
+
+  function canJoinFollow(): boolean {
+    const editor = store()
+    return (
+      !editor.template.editingId &&
+      !editor.selection.hasLocked &&
+      editor.followBlock.getJoinable(editor.selection.ids).length > 0
+    )
+  }
+
+  const commands: CommandDefinition[] = [
+    {
+      group: 'help',
+      icon: 'help',
+      id: 'help.tutorials',
+      order: 1,
+      run: (ctx_) => ctx_.store().tutorial.open(),
+      get title() {
+        return trans('designer.tutorial.menuItem')
+      },
+    },
+    /* ---------------- 文件 ---------------- */
+    {
+      group: 'file',
+      icon: 'file',
+      id: 'file.new',
+      order: 1,
+      run: (ctx_) => {
+        const store = ctx_.store()
+        const hasElements = iterateElementContainers(store.document.data).some(
+          (page) => page.elements.length > 0,
+        )
+        if (hasElements) {
+          store.ui.openDialog('new-document')
+          return
+        }
+
+        return ctx_.commands.invoke('document.create')
+      },
+      get title() {
+        return trans('designer.builtins.newDocumentTitle')
+      },
+    },
+    {
+      icon: 'sliders',
+      id: 'template.pageSetup',
+      run: (ctx_, ...args) => {
+        const pageId =
+          (args[0] as string | undefined) ??
+          ctx_.store().template.editingPage?.id
+        const template = ctx_.store().template.getByPage(pageId ?? '')
+        if (pageId && template) {
+          if (ctx_.store().template.editingId !== template.id) {
+            ctx_.store().template.enterEdit(template.id)
+          }
+          ctx_.store().scope.activate(pageId)
+          ctx_.store().ui.openDialog('page', pageId)
+        }
+      },
+      get title() {
+        return trans('designer.builtins.pageSettingsTitle')
+      },
+    },
+    {
+      group: 'file',
+      icon: 'upload',
+      id: 'file.open',
+      order: 2,
+      run: () => actions().openJson(),
+      shortcut: 'Ctrl+O',
+      get title() {
+        return trans('designer.builtins.openDocumentTitle')
+      },
+    },
+    {
+      group: 'file',
+      icon: 'download',
+      id: 'file.save',
+      order: 3,
+      run: () => actions().saveJson(),
+      shortcut: 'Ctrl+S',
+      get title() {
+        return trans(
+          store().document.hasSaveHandler
+            ? 'designer.builtins.saveTemplateTitle'
+            : 'designer.builtins.saveDocumentTitle',
+        )
+      },
+    },
+    {
+      dividerBefore: true,
+      group: 'page',
+      icon: 'sliders',
+      id: 'file.pageSetup',
+      order: 10,
+      run: (ctx_, ...args) =>
+        ctx_
+          .store()
+          .ui.openDialog(
+            'page',
+            (args[0] as string | undefined) ?? ctx_.store().scope.active.id,
+          ),
+      get title() {
+        return trans('designer.builtins.pageSettingsTitle')
+      },
+    },
+
+    /* ---------------- 编辑 ---------------- */
+    {
+      enabled: () => store().history.canUndo,
+      group: 'edit',
+      icon: 'undo',
+      id: 'edit.undo',
+      order: 1,
+      run: (ctx_) => ctx_.store().history.undo(),
+      shortcut: 'Ctrl+Z',
+      get title() {
+        return trans('designer.builtins.undoTitle')
+      },
+    },
+    {
+      enabled: () => store().history.canRedo,
+      group: 'edit',
+      icon: 'redo',
+      id: 'edit.redo',
+      order: 2,
+      run: (ctx_) => ctx_.store().history.redo(),
+      shortcut: ['Ctrl+Shift+Z', 'Ctrl+Y'],
+      get title() {
+        return trans('designer.builtins.redoTitle')
+      },
+    },
+    {
+      dividerBefore: true,
+      enabled: hasSelection,
+      group: 'edit',
+      icon: 'copy',
+      id: 'edit.copy',
+      order: 10,
+      preventDefault: false,
+      run: (ctx_) => ctx_.store().clipboard.copy(),
+      shortcut: 'Ctrl+C',
+      get title() {
+        return trans('designer.builtins.copyTitle')
+      },
+    },
+    {
+      enabled: hasSelection,
+      group: 'edit',
+      icon: 'cut',
+      id: 'edit.cut',
+      order: 11,
+      preventDefault: false,
+      run: (ctx_) => ctx_.store().clipboard.cut(),
+      shortcut: 'Ctrl+X',
+      get title() {
+        return trans('designer.builtins.cutTitle')
+      },
+    },
+    {
+      enabled: () => !store().clipboard.isEmpty,
+      group: 'edit',
+      icon: 'paste',
+      id: 'edit.paste',
+      order: 12,
+      preventDefault: false,
+      run: runPaste,
+      shortcut: 'Ctrl+V',
+      get title() {
+        return trans('designer.builtins.pasteTitle')
+      },
+    },
+    ...createPasteVariantCommands(ctx),
+    {
+      danger: true,
+      // 选中参考线时同样可删（同 PS：选中参考线按 Delete），锁定参考线除外
+      enabled: () => {
+        const editor = store()
+        if (editor.selection.selectedGuide) {
+          return !editor.view.settings.guidesLocked
+        }
+        return hasSelection() && !selectionLocked(ctx)
+      },
+      group: 'edit',
+      icon: 'trash',
+      id: 'edit.delete',
+      order: 14,
+      run: async (ctx_, ...args) => {
+        const editor = ctx_.store()
+        const nodeId = args[0]
+        if (typeof nodeId === 'string') {
+          editor.element.removeIds([nodeId])
+          return
+        }
+        // 参考线优先：参考线与元素选择互斥，二者不会同时存在
+        if (editor.selection.selectedGuide) {
+          await ctx_.commands.execute('guide.delete')
+          return
+        }
+        editor.element.removeSelected()
+      },
+      shortcut: ['Delete', 'Backspace'],
+      get title() {
+        return trans('designer.builtins.deleteTitle')
+      },
+    },
+    {
+      dividerBefore: true,
+      group: 'edit',
+      icon: 'select-all',
+      id: 'edit.selectAll',
+      order: 20,
+      run: (ctx_) => ctx_.store().selection.all(),
+      shortcut: 'Ctrl+A',
+      get title() {
+        return trans('designer.builtins.selectAllTitle')
+      },
+    },
+    {
+      id: 'edit.cancel',
+      preventDefault: false,
+      run: (ctx_) => {
+        const editor = ctx_.store()
+        if (editor.view.activeTool !== 'select') {
+          editor.view.setTool('select')
+          return
+        }
+        editor.element.cancelDraft()
+        editor.selection.setEditingId(null)
+        editor.selection.clear()
+      },
+      shortcut: 'Escape',
+      get title() {
+        return trans('designer.builtins.cancelTitle')
+      },
+    },
+    {
+      danger: true,
+      dividerBefore: true,
+      group: 'page',
+      icon: 'clear',
+      id: 'edit.clearPage',
+      order: 40,
+      run: () => actions().clearActivePage(),
+      get title() {
+        return trans('designer.builtins.clearPageTitle')
+      },
+    },
+    {
+      enabled: () => hasSelection() && !selectionLocked(ctx),
+      group: 'edit',
+      icon: 'copy',
+      id: 'edit.duplicate',
+      label: () => {
+        const count = store().selection.ids.length
+        return count > 1
+          ? trans('designer.builtins.duplicateSelectionTitle', {
+              count: count,
+            })
+          : trans('designer.builtins.duplicateTitle')
+      },
+      order: 13,
+      run: (ctx_) => ctx_.store().element.duplicate(ctx_.store().selection.ids),
+      shortcut: 'Ctrl+D',
+      get title() {
+        return trans('designer.builtins.duplicateTitle')
+      },
+    },
+
+    /* ---------------- 视图 ---------------- */
+    {
+      group: 'view',
+      icon: 'zoom',
+      id: 'view.zoomIn',
+      order: 1,
+      run: () => scaleCanvas(1.25),
+      shortcut: 'Ctrl+=',
+      get title() {
+        return trans('designer.builtins.zoomInTitle')
+      },
+    },
+    {
+      group: 'view',
+      icon: 'zoom-out',
+      id: 'view.zoomOut',
+      order: 2,
+      run: () => scaleCanvas(1 / 1.25),
+      shortcut: 'Ctrl+-',
+      get title() {
+        return trans('designer.builtins.zoomOutTitle')
+      },
+    },
+    {
+      group: 'view',
+      icon: 'fit',
+      id: 'view.zoomFit',
+      order: 3,
+      run: () => getStageService(store()).getStageController()?.fitToViewport(),
+      shortcut: 'Ctrl+0',
+      get title() {
+        return trans('designer.builtins.fitToWindowTitle')
+      },
+    },
+    {
+      group: 'view',
+      icon: 'zoom',
+      id: 'view.zoomActual',
+      order: 4,
+      run: () => getStageService(store()).getStageController()?.zoomReset(),
+      shortcut: 'Ctrl+1',
+      get title() {
+        return trans('designer.builtins.actualSizeTitle')
+      },
+    },
+    {
+      group: 'view',
+      get help() {
+        return trans('designer.builtins.locatePageHelp')
+      },
+      icon: 'locate',
+      // 带参命令：args = [pageId]；缺省定位当前页（视图菜单与画布定位按钮共用）
+      id: 'view.centerPages',
+      order: 5,
+      run: (ctx_, ...args) => {
+        const pageId = args[0] as string | undefined
+        const page = pageId
+          ? ctx_.store().page.get(pageId)
+          : ctx_.store().page.active
+        if (page) {
+          getStageService(store()).getStageController()?.centerPages(page)
+        }
+      },
+      get title() {
+        return trans('designer.builtins.locatePageTitle')
+      },
+    },
+    {
+      checked: () => store().view.settings.showRulers,
+      dividerBefore: true,
+      group: 'view',
+      icon: 'ruler',
+      id: 'view.toggleRulers',
+      order: 10,
+      run: (ctx_) => {
+        ctx_.store().view.updateSettings({
+          showRulers: !ctx_.store().view.settings.showRulers,
+        })
+      },
+      get title() {
+        return trans('designer.builtins.showRulersTitle')
+      },
+    },
+    {
+      checked: () => store().view.settings.showGrid,
+      group: 'view',
+      icon: 'grid',
+      id: 'view.toggleGrid',
+      order: 11,
+      run: (ctx_) => {
+        ctx_.store().view.updateSettings({
+          showGrid: !ctx_.store().view.settings.showGrid,
+        })
+      },
+      get title() {
+        return trans('designer.builtins.showGridTitle')
+      },
+    },
+    {
+      checked: () => store().view.settings.showGuides,
+      dividerBefore: true,
+      group: 'view',
+      icon: 'line',
+      id: 'view.toggleGuides',
+      order: 20,
+      run: (ctx_) => {
+        ctx_.store().view.updateSettings({
+          showGuides: !ctx_.store().view.settings.showGuides,
+        })
+      },
+      get title() {
+        return trans('designer.builtins.showGuidesTitle')
+      },
+    },
+    {
+      checked: () => store().view.settings.guidesLocked,
+      group: 'view',
+      icon: 'lock',
+      id: 'view.toggleGuidesLock',
+      order: 21,
+      run: (ctx_) => {
+        ctx_.store().view.updateSettings({
+          guidesLocked: !ctx_.store().view.settings.guidesLocked,
+        })
+      },
+      shortcut: 'Ctrl+Alt+;',
+      get title() {
+        return trans('designer.builtins.lockGuidesTitle')
+      },
+    },
+    {
+      group: 'view',
+      icon: 'plus',
+      id: 'view.newGuide',
+      order: 22,
+      run: (ctx_) =>
+        ctx_.store().ui.openDialog('guide', ctx_.store().scope.active?.id),
+      get title() {
+        return trans('designer.builtins.addGuideTitle')
+      },
+    },
+    {
+      checked: () => store().view.settings.showMargins,
+      group: 'view',
+      icon: 'rect',
+      id: 'view.toggleMargins',
+      order: 12,
+      run: (ctx_) => {
+        ctx_.store().view.updateSettings({
+          showMargins: !ctx_.store().view.settings.showMargins,
+        })
+      },
+      get title() {
+        return trans('designer.builtins.showMarginsTitle')
+      },
+    },
+    ...(
+      [
+        ['vertical', 'designer.builtins.verticalPageLayoutTitle', 'dist-v'],
+        ['horizontal', 'designer.builtins.horizontalPageLayoutTitle', 'dist-h'],
+        ['grid', 'designer.builtins.gridPageLayoutTitle', 'grid'],
+      ] as const
+    ).map(([mode, title, icon], index) => {
+      return {
+        checked: () => store().view.settings.pageLayoutMode === mode,
+        dividerBefore: index === 0,
+        group: 'view' as const,
+        icon,
+        id: `view.pageLayout.${mode}`,
+        order: 30 + index,
+        run: (ctx_: EditorContext) => {
+          ctx_.store().view.updateSettings({ pageLayoutMode: mode })
+        },
+        get title() {
+          return trans(title)
+        },
+      }
+    }),
+    {
+      enabled: () => store().guide.hasAny,
+      group: 'view',
+      icon: 'clear',
+      id: 'view.clearGuides',
+      order: 23,
+      run: (ctx_) => ctx_.store().guide.clear(),
+      get title() {
+        return trans('designer.builtins.clearGuidesTitle')
+      },
+    },
+
+    ...THEME_COMMANDS.map(({ icon, mode }) => {
+      return {
+        checked: () => store().ui.themeMode === mode,
+        icon,
+        id: themeCommandId(mode),
+        run: (ctx_: EditorContext) => {
+          ctx_.store().ui.setThemeMode(mode)
+        },
+        get title() {
+          return trans(`designer.theme.${mode}`)
+        },
+      }
+    }),
+
+    /* ---------------- 画布背景（页面外虚无区域，PS pasteboard 同款；无 group = 只进右键菜单不进顶栏） ---------------- */
+    ...CANVAS_BACKGROUND_PRESETS.map((preset) => {
+      return {
+        checked: () => store().view.canvasBackgroundPreset === preset.id,
+        get help() {
+          return trans('designer.builtins.canvasBackgroundHelp')
+        },
+        icon: 'palette',
+        id: `canvas.background.${preset.id}`,
+        run: (ctx_: EditorContext) => {
+          ctx_.store().view.setCanvasBackground(preset.id)
+        },
+        get title() {
+          return preset.label
+        },
+      }
+    }),
+    {
+      checked: () => store().view.canvasBackgroundPreset === 'custom',
+      get help() {
+        return trans('designer.builtins.customCanvasColorHelp')
+      },
+      // 自定义颜色：打开颜色对话框，确定后以 'custom' 预设生效
+      icon: 'palette',
+      id: 'canvas.background.custom',
+      run: (ctx_) => ctx_.store().ui.openDialog('canvas-color'),
+      get title() {
+        return trans('designer.builtins.customCanvasColorTitle')
+      },
+    },
+
+    /* ---------------- 参考线单条操作（右键菜单 / Delete 键，带参命令） ---------------- */
+    {
+      danger: true,
+      icon: 'trash',
+      // 删除单条参考线：args = [pageId, guideId]；缺省时删除当前选中的参考线
+      //（edit.delete 在参考线选中时转发到这里，替换本命令即可整体改掉两条路径）
+      id: 'guide.delete',
+      run: (ctx_, ...args) => {
+        const editor = ctx_.store()
+        const [pageId, guideId] = args as [
+          string | undefined,
+          string | undefined,
+        ]
+        const selected = editor.selection.selectedGuide
+        let target: null | { guideId: string; pageId: string } = null
+        if (pageId && guideId) {
+          target = { guideId, pageId }
+        } else if (selected) {
+          target = { guideId: selected.guide.id, pageId: selected.page.id }
+        }
+        if (!target) {
+          return
+        }
+        editor.guide.remove(target.pageId, target.guideId)
+        editor.selection.selectGuide(null)
+      },
+      get title() {
+        return trans('designer.builtins.deleteGuideTitle')
+      },
+    },
+    {
+      icon: 'sliders',
+      // 编辑单条参考线精确位置：args = [pageId, guideId]（同双击参考线）
+      id: 'guide.edit',
+      run: (ctx_, ...args) => {
+        const [pageId, guideId] = args as [
+          string | undefined,
+          string | undefined,
+        ]
+        ctx_.store().ui.openDialog('guide', pageId, undefined, guideId)
+      },
+      get title() {
+        return trans('designer.builtins.editGuideTitle')
+      },
+    },
+
+    /* ---------------- 页面 ---------------- */
+    {
+      group: 'page',
+      icon: 'plus',
+      id: 'page.add',
+      order: 1,
+      run: (ctx_) => ctx_.store().ui.openDialog('page'),
+      get title() {
+        return trans('designer.builtins.addPageTitle')
+      },
+    },
+    {
+      group: 'page',
+      icon: 'copy',
+      id: 'page.copy',
+      order: 2,
+      run: (ctx_, ...args) => {
+        const editor = ctx_.store()
+        const pageId = (args[0] as string | undefined) ?? editor.page.activeId
+        if (pageId) {
+          editor.page.copy(pageId)
+        }
+      },
+      get title() {
+        return trans('designer.builtins.duplicatePageTitle')
+      },
+    },
+    {
+      danger: true,
+      enabled: () => store().page.canRemove,
+      group: 'page',
+      icon: 'trash',
+      id: 'page.remove',
+      order: 3,
+      run: (ctx_, ...args) => {
+        const editor = ctx_.store()
+        const pageId = (args[0] as string | undefined) ?? editor.page.activeId
+        if (pageId) {
+          editor.page.remove(pageId)
+        }
+      },
+      get title() {
+        return trans('designer.builtins.deletePageTitle')
+      },
+    },
+    {
+      dividerBefore: true,
+      group: 'page',
+      icon: 'apply-template',
+      id: 'page.applyTemplate',
+      order: 20,
+      run: (ctx_, ...args) => {
+        const editor = ctx_.store()
+        // 预设目标页：显式传入或当前活动页（对话框据此填起止页）
+        const pageId = (args[0] as string | undefined) ?? editor.page.activeId
+        ctx_.store().ui.openDialog('apply-template', pageId)
+      },
+      get title() {
+        return trans('designer.builtins.applyTemplateTitle')
+      },
+    },
+
+    {
+      group: 'page',
+      icon: 'unlink',
+      id: 'page.detachTemplate',
+      order: 21,
+      run: (context, ...args) => {
+        const editor = context.store()
+        const pageId =
+          typeof args[0] === 'string' ? args[0] : editor.page.activeId
+        if (pageId) {
+          context.commands.invoke('template.detach', pageId)
+        }
+      },
+      get title() {
+        return trans('designer.templateBanner.detachTitle')
+      },
+    },
+
+    /* ---------------- 数据 ---------------- */
+    {
+      enabled: () => {
+        const editor = store()
+        return (
+          !editor.template.editingId &&
+          hasSelection() &&
+          !selectionLocked(ctx) &&
+          editor.selection.nodes.every((node) =>
+            editor.scope.active.elements.some((entry) => entry.id === node.id),
+          ) &&
+          editor.repeatGroup.getByElements(editor.selection.ids).length === 0 &&
+          editor.followBlock.getByElements(editor.selection.ids).length === 0
+        )
+      },
+      icon: 'link',
+      id: 'data.createFollow',
+      order: 4,
+      run: (context, ...args) => {
+        const editor = context.store()
+        if (
+          editor.template.editingId ||
+          (args[0] !== 'follow-manager' && editor.selection.isEmpty) ||
+          (args[0] !== 'follow-manager' && editor.selection.hasLocked)
+        ) {
+          return
+        }
+        editor.ui.openDialog('follow', undefined, undefined, undefined, {
+          returnDialog:
+            args[0] === 'follow-manager' ? 'follow-manager' : undefined,
+        })
+      },
+      get title() {
+        return trans('designer.followBlock.createTitle')
+      },
+    },
+    {
+      enabled: canJoinFollow,
+      icon: 'link',
+      id: 'data.joinFollow',
+      run: (context) => {
+        if (canJoinFollow()) {
+          context.store().ui.openDialog('follow-join')
+        }
+      },
+      get title() {
+        return trans('designer.followBlock.joinTitle')
+      },
+    },
+    {
+      enabled: (...args) => Boolean(resolveFollowBlock(...args)),
+      icon: 'link',
+      id: 'data.editFollow',
+      order: 5,
+      run: (context, ...args) => {
+        const editor = context.store()
+        const block = resolveFollowBlock(...args)
+        if (block) {
+          editor.ui.openDialog('follow', undefined, block.id, undefined, {
+            returnDialog:
+              args[1] === 'follow-manager' ? 'follow-manager' : undefined,
+          })
+        }
+      },
+      get title() {
+        return trans('designer.followBlock.settingsTitle')
+      },
+    },
+    {
+      enabled: (...args) => Boolean(resolveFollowBlock(...args)),
+      icon: 'unlink',
+      id: 'data.removeFollow',
+      order: 6,
+      run: (context, ...args) => {
+        const block = resolveFollowBlock(...args)
+        if (block) {
+          context.commands.invoke('followBlock.remove', block.id)
+        }
+      },
+      get title() {
+        return trans('designer.followBlock.removeTitle')
+      },
+    },
+    {
+      enabled: () =>
+        store().followBlock.getByElements(store().selection.ids).length > 0,
+      icon: 'unlink',
+      id: 'data.removeFollowMembers',
+      run: (context) => {
+        context.commands.invoke('followBlock.removeMembers', [
+          ...context.store().selection.ids,
+        ])
+      },
+      get title() {
+        return trans('designer.followBlock.removeTitle')
+      },
+    },
+    {
+      icon: 'locate',
+      id: 'data.locateFollowElements',
+      run: async (context, ...args) => {
+        const editor = context.store()
+        const pageId = String(args[0] ?? '')
+        const ids = Array.isArray(args[1])
+          ? args[1].filter((id): id is string => typeof id === 'string')
+          : []
+        if (!editor.page.get(pageId) || !ids.length) {
+          return
+        }
+        editor.template.exitEdit()
+        editor.scope.activate(pageId)
+        editor.selection.set(ids)
+        editor.ui.closeDialog()
+        await nextTick()
+        centerElements(ids)
+      },
+      get title() {
+        return trans('designer.repeatManager.locateLabel')
+      },
+    },
+    {
+      dividerBefore: true,
+      group: 'layout',
+      icon: 'link',
+      id: 'data.manageFollowBlocks',
+      order: 40,
+      run: (context) => context.store().ui.openDialog('follow-manager'),
+      get title() {
+        return trans('designer.followManager.dialogTitle')
+      },
+    },
+    {
+      icon: 'locate',
+      id: 'data.locateFollow',
+      run: async (context, ...args) => {
+        const editor = context.store()
+        const block = editor.followBlock.find(String(args[0] ?? ''))
+        if (!block || !editor.page.get(block.pageId)) {
+          return
+        }
+        editor.template.exitEdit()
+        editor.scope.activate(block.pageId)
+        editor.selection.set([...block.elementIds])
+        editor.ui.closeDialog()
+        await nextTick()
+        centerElements(block.elementIds)
+      },
+      get title() {
+        return trans('designer.repeatManager.locateLabel')
+      },
+    },
+    {
+      group: 'data',
+      icon: 'database',
+      id: 'data.manage',
+      order: 1,
+      run: (ctx_) => ctx_.store().ui.openDialog('datasource'),
+      get title() {
+        return trans('designer.builtins.dataSourcesTitle')
+      },
+    },
+    {
+      enabled: hasSelection,
+      get help() {
+        return trans('designer.builtins.createRepeatGroupHelp')
+      },
+      icon: 'loop',
+      id: 'data.createRepeat',
+      order: 2,
+      run: (ctx_) => {
+        const editor = ctx_.store()
+        if (editor.selection.isEmpty) {
+          editor.ui.toast(trans('designer.builtins.selectRepeatMembersHint'))
+          return
+        }
+        const group = editor.repeatGroup.selected
+        editor.ui.openDialog('repeat', undefined, group?.id)
+      },
+      get title() {
+        return trans('designer.builtins.createRepeatGroupTitle')
+      },
+    },
+    {
+      dividerBefore: true,
+      group: 'data',
+      icon: 'loop',
+      id: 'data.manageRepeatGroups',
+      order: 3,
+      run: (context) => context.store().ui.openDialog('repeat-manager'),
+      get title() {
+        return trans('designer.repeatManager.dialogTitle')
+      },
+    },
+    {
+      icon: 'loop',
+      id: 'data.editRepeatGroup',
+      run: (context, ...args) => {
+        const editor = context.store()
+        const groupId = typeof args[0] === 'string' ? args[0] : ''
+        if (!editor.repeatGroup.find(groupId)) {
+          return
+        }
+        editor.ui.openDialog('repeat', undefined, groupId, undefined, {
+          returnDialog:
+            args[1] === 'repeat-manager' ? 'repeat-manager' : undefined,
+        })
+      },
+      get title() {
+        return trans('designer.builtins.repeatGroupSettingsTitle')
+      },
+    },
+    {
+      icon: 'locate',
+      id: 'data.locateRepeatGroup',
+      run: async (context, ...args) => {
+        const editor = context.store()
+        const groupId = typeof args[0] === 'string' ? args[0] : ''
+        const group = editor.repeatGroup.find(groupId)
+        if (!group || !editor.page.get(group.pageId)) {
+          return
+        }
+        editor.template.exitEdit()
+        editor.scope.activate(group.pageId)
+        editor.selection.set([...group.elementIds])
+        editor.ui.closeDialog()
+        await nextTick()
+        await context.commands.execute('view.centerPages', group.pageId)
+      },
+      get title() {
+        return trans('designer.repeatManager.locateLabel')
+      },
+    },
+    {
+      icon: 'close',
+      id: 'data.removeRepeatGroup',
+      run: (ctx_, ...args) =>
+        ctx_.commands.invoke('repeatGroup.remove', args[0]),
+      get title() {
+        return trans('designer.builtins.ungroupRepeatGroupTitle')
+      },
+    },
+    {
+      danger: true,
+      enabled: () => store().repeatGroup.activePageGroups.length > 0,
+      icon: 'trash',
+      id: 'data.removePageGroups',
+      order: 20,
+      run: (ctx_) => {
+        const editor = ctx_.store()
+        const groups = editor.repeatGroup.activePageGroups
+        if (groups.length === 0) {
+          editor.ui.toast(trans('designer.builtins.noRepeatGroupsHint'))
+          return
+        }
+        for (const group of groups) {
+          ctx_.commands.invoke('repeatGroup.remove', group.id)
+        }
+      },
+      get title() {
+        return trans('designer.builtins.deletePageRepeatGroupsTitle')
+      },
+    },
+
+    /* ---------------- 导出 ---------------- */
+    {
+      dividerBefore: true,
+      group: 'file',
+      icon: 'eye',
+      id: 'export.preview',
+      order: 20,
+      run: (ctx_) => ctx_.store().ui.openDialog('preview'),
+      get title() {
+        return trans('designer.builtins.printPreviewTitle')
+      },
+    },
+    {
+      group: 'file',
+      icon: 'printer',
+      id: 'export.print',
+      order: 21,
+      run: () => actions().printDocument(),
+      shortcut: 'Ctrl+P',
+      get title() {
+        return trans('designer.builtins.printTitle')
+      },
+    },
+    {
+      group: 'export',
+      icon: 'download',
+      id: 'export.html',
+      order: 10,
+      run: () => actions().exportHtml(),
+      get title() {
+        return trans('designer.builtins.exportHtmlTitle')
+      },
+    },
+    {
+      group: 'export',
+      icon: 'download',
+      id: 'export.pdf',
+      order: 11,
+      run: () => actions().exportPdf(),
+      get title() {
+        return trans('designer.builtins.exportPdfTitle')
+      },
+    },
+    {
+      enabled: () =>
+        store().rendering.active && store().rendering.paused === false,
+      icon: 'close',
+      id: 'export.pause',
+      order: 12,
+      run: () => actions().pauseExport(),
+      get title() {
+        return trans('designer.builtins.pauseExportTitle')
+      },
+    },
+    {
+      enabled: () =>
+        store().rendering.active && store().rendering.paused === true,
+      icon: 'refresh',
+      id: 'export.resume',
+      order: 13,
+      run: () => actions().resumeExport(),
+      get title() {
+        return trans('designer.builtins.resumeExportTitle')
+      },
+    },
+    {
+      enabled: () => store().rendering.active,
+      icon: 'close',
+      id: 'export.cancel',
+      order: 14,
+      run: () => actions().cancelExport(),
+      get title() {
+        return trans('designer.builtins.cancelExportTitle')
+      },
+    },
+
+    /* ---------------- 层级（右键菜单 + Ctrl+[ / ]） ---------------- */
+    {
+      enabled: () => store().selection.sameType,
+      get help() {
+        return trans('designer.builtins.elementSettingsHelp')
+      },
+      icon: 'sliders',
+      id: 'element.openSettings',
+      run: (ctx_) => {
+        if (ctx_.store().selection.sameType) {
+          ctx_.store().ui.openDialog('element')
+        }
+      },
+      get title() {
+        return trans('designer.builtins.elementSettingsTitle')
+      },
+    },
+    {
+      enabled: () => {
+        const editor = store()
+        return editor.selection.nodes.some((node) => {
+          return (
+            !node.locked &&
+            ctx.elements.get(node.type)?.canResetAutoSize?.(node)
+          )
+        })
+      },
+      icon: 'refresh',
+      id: 'element.resetPreviewSize',
+      run: (ctx_) => {
+        const editor = ctx_.store()
+        const patches = editor.selection.unlockedNodes.flatMap((node) => {
+          const found = editor.element.find(node.id)
+          if (
+            !found ||
+            !ctx_.elements.get(node.type)?.canResetAutoSize?.(node)
+          ) {
+            return []
+          }
+          const measured = editor.canvas.resolve(found.page, [node], {
+            resetSize: true,
+            withData: true,
+          })[0]
+          return measured.visible &&
+            Number.isFinite(measured.height) &&
+            measured.height > 0
+            ? [{ id: node.id, patch: { height: measured.height } }]
+            : []
+        })
+        if (patches.length > 0) {
+          editor.element.updateMany(patches)
+        }
+      },
+      get title() {
+        return trans('designer.builtins.resetPreviewSizeTitle')
+      },
+    },
+    {
+      dividerBefore: true,
+      enabled: () => hasSelection() && !selectionLocked(ctx),
+      group: 'layout',
+      icon: 'layer-up',
+      id: 'element.bringForward',
+      order: 20,
+      run: (ctx_) => ctx_.commands.invoke('element.reorder', 1),
+      shortcut: 'Ctrl+]',
+      submenu: {
+        icon: 'layers',
+        id: 'layer',
+        get label() {
+          return trans('designer.menuBar.layerSubmenu')
+        },
+      },
+      get title() {
+        return trans('designer.builtins.bringForwardTitle')
+      },
+    },
+    {
+      enabled: () => hasSelection() && !selectionLocked(ctx),
+      group: 'layout',
+      icon: 'layer-down',
+      id: 'element.sendBackward',
+      order: 21,
+      run: (ctx_) => ctx_.commands.invoke('element.reorder', -1),
+      shortcut: 'Ctrl+[',
+      submenu: {
+        icon: 'layers',
+        id: 'layer',
+        get label() {
+          return trans('designer.menuBar.layerSubmenu')
+        },
+      },
+      get title() {
+        return trans('designer.builtins.sendBackwardTitle')
+      },
+    },
+    {
+      enabled: () => hasSelection() && !selectionLocked(ctx),
+      group: 'layout',
+      icon: 'front',
+      id: 'element.bringFront',
+      order: 22,
+      run: (ctx_) => ctx_.commands.invoke('element.sendTo', 'front'),
+      submenu: {
+        icon: 'layers',
+        id: 'layer',
+        get label() {
+          return trans('designer.menuBar.layerSubmenu')
+        },
+      },
+      get title() {
+        return trans('designer.builtins.bringToFrontTitle')
+      },
+    },
+    {
+      enabled: () => hasSelection() && !selectionLocked(ctx),
+      group: 'layout',
+      icon: 'back',
+      id: 'element.sendBack',
+      order: 23,
+      run: (ctx_) => ctx_.commands.invoke('element.sendTo', 'back'),
+      submenu: {
+        icon: 'layers',
+        id: 'layer',
+        get label() {
+          return trans('designer.menuBar.layerSubmenu')
+        },
+      },
+      get title() {
+        return trans('designer.builtins.sendToBackTitle')
+      },
+    },
+
+    /* ---------------- 关键对象（对齐基准） ---------------- */
+    {
+      dividerBefore: true,
+      enabled: () => store().selection.ids.length > 1,
+      group: 'layout',
+      icon: 'key-object',
+      id: 'element.setKeyObject',
+      order: 23.5,
+      run: (ctx_, ...args) => {
+        const id =
+          typeof args[0] === 'string'
+            ? args[0]
+            : ctx_.getSelection().primary?.id
+
+        if (id) {
+          ctx_.store().selection.setKeyId(id)
+        }
+      },
+      get title() {
+        return trans('designer.builtins.setKeyObjectTitle')
+      },
+    },
+    {
+      enabled: () => store().selection.keyId !== null,
+      group: 'layout',
+      icon: 'clear',
+      id: 'element.clearKeyObject',
+      order: 23.6,
+      run: (ctx_) => {
+        ctx_.store().selection.setKeyId(null)
+      },
+      get title() {
+        return trans('designer.builtins.clearKeyObjectTitle')
+      },
+    },
+
+    /* ---------------- 图层组 ---------------- */
+    {
+      dividerBefore: true,
+      enabled: hasSelection,
+      group: 'layout',
+      icon: 'folder',
+      id: 'element.group',
+      order: 24,
+      run: (ctx_) => {
+        ctx_.store().elementGroup.create()
+      },
+      shortcut: 'Ctrl+G',
+      submenu: {
+        icon: 'folder',
+        id: 'group',
+        get label() {
+          return trans('designer.menuBar.groupSubmenu')
+        },
+      },
+      get title() {
+        return trans('designer.builtins.groupTitle')
+      },
+    },
+    {
+      enabled: () => store().elementGroup.selected !== null,
+      group: 'layout',
+      icon: 'folder-open',
+      id: 'element.ungroup',
+      order: 25,
+      run: (ctx_) => {
+        const target = ctx_.store().elementGroup.selected
+        if (target) {
+          ctx_.store().elementGroup.ungroup(target.id)
+        }
+      },
+      shortcut: 'Ctrl+Shift+G',
+      submenu: {
+        icon: 'folder',
+        id: 'group',
+        get label() {
+          return trans('designer.menuBar.groupSubmenu')
+        },
+      },
+      get title() {
+        return trans('designer.builtins.ungroupTitle')
+      },
+    },
+
+    /* ---------------- 元素旗标（右键菜单） ---------------- */
+    {
+      enabled: hasSelection,
+      icon: 'rename',
+      id: 'element.rename',
+      run: (context, ...args) => {
+        const id =
+          (args[0] as string | undefined) ?? context.getSelection().primary?.id
+        if (id) {
+          context.store().selection.setRenamingId(id)
+        }
+      },
+      get title() {
+        return trans('designer.builtins.renameTitle')
+      },
+    },
+    {
+      enabled: hasSelection,
+      icon: (...args) => (targetNode(...args)?.locked ? 'unlock' : 'lock'),
+      id: 'element.toggleLock',
+      label: (...args) =>
+        targetNode(...args)?.locked
+          ? trans('designer.builtins.unlockTitle')
+          : trans('designer.builtins.lockTitle'),
+      run: (ctx_, ...args) => {
+        const editor = ctx_.store()
+        const id =
+          (args[0] as string | undefined) ?? editor.selection.primary?.id
+        if (id) {
+          editor.element.toggleFlag(id, 'locked')
+        }
+      },
+      get title() {
+        return trans('designer.builtins.toggleLockTitle')
+      },
+    },
+    {
+      enabled: hasSelection,
+      icon: (...args) => (targetNode(...args)?.visible ? 'eye-off' : 'eye'),
+      id: 'element.toggleVisibility',
+      label: (...args) =>
+        targetNode(...args)?.visible
+          ? trans('designer.layersPanel.hideLabel')
+          : trans('designer.layersPanel.showLabel'),
+      run: (ctx_, ...args) => {
+        const editor = ctx_.store()
+        const id =
+          (args[0] as string | undefined) ?? editor.selection.primary?.id
+        if (id) {
+          editor.element.toggleFlag(id, 'visible')
+        }
+      },
+      get title() {
+        return trans('designer.builtins.hideTitle')
+      },
+    },
+
+    /* ---------------- 对齐、分布对象与分布间距（Illustrator Align 面板） ---------------- */
+    ...ALIGN_COMMANDS.map(({ mode, title }, index) => {
+      return {
+        enabled: hasSelection,
+        group: 'layout' as const,
+        icon: `align-${mode}`,
+        id: `element.align.${mode}`,
+        order: 1 + index,
+        run: (ctx_: EditorContext) =>
+          ctx_.commands.invoke(
+            'element.align',
+            mode,
+            readAlignPanelOptions(ctx_),
+          ),
+        submenu: {
+          icon: 'align-left',
+          id: 'align',
+          get label() {
+            return trans('designer.menuBar.alignSubmenu')
+          },
+        },
+        get title() {
+          return trans('designer.builtins.alignElementsTitle', {
+            alignment: trans(title),
+          })
+        },
+      }
+    }),
+    ...DISTRIBUTE_COMMANDS.map(({ mode, title }, index) => {
+      return {
+        dividerBefore: index === 0,
+        enabled: hasSelection,
+        group: 'layout' as const,
+        icon: `dist-${mode}`,
+        id: `element.distribute.${mode}`,
+        order: 10 + index,
+        run: (ctx_: EditorContext) =>
+          ctx_.commands.invoke(
+            'element.distribute',
+            mode,
+            readAlignPanelOptions(ctx_),
+          ),
+        submenu: {
+          icon: 'dist-h',
+          id: 'distribute',
+          get label() {
+            return trans('designer.menuBar.distributeSubmenu')
+          },
+        },
+        get title() {
+          return trans(title)
+        },
+      }
+    }),
+    ...SPACING_COMMANDS.map(({ direction, title }, index) => {
+      return {
+        dividerBefore: index === 0,
+        enabled: hasSelection,
+        group: 'layout' as const,
+        icon: `space-${direction}`,
+        id: `element.distributeSpacing.${direction}`,
+        order: 20 + index,
+        run: (ctx_: EditorContext) =>
+          ctx_.commands.invoke('element.distributeSpacing', direction, {
+            ...readAlignPanelOptions(ctx_),
+            spacing: ctx_.store().view.alignPanel.spacing,
+          }),
+        submenu: {
+          icon: 'dist-h',
+          id: 'distribute',
+          get label() {
+            return trans('designer.menuBar.distributeSubmenu')
+          },
+        },
+        get title() {
+          return trans(title)
+        },
+      }
+    }),
+
+    /* ---------------- 方向键微移（保留 Shift 步进语义） ---------------- */
+    {
+      id: 'element.nudge',
+      run: (ctx_, ...args) => {
+        const event = args[0]
+        if (typeof event === 'number' && typeof args[1] === 'number') {
+          ctx_.store().element.nudge(event, args[1])
+          return
+        }
+        if (!(event instanceof KeyboardEvent)) {
+          return
+        }
+        const step = pxToMm(event.shiftKey ? 5 : 1, ctx_.store().view.zoom)
+        const key = event.key.toLowerCase()
+        const offsets: Record<string, { x: number; y: number }> = {
+          arrowdown: { x: 0, y: step },
+          arrowleft: { x: -step, y: 0 },
+          arrowright: { x: step, y: 0 },
+          arrowup: { x: 0, y: -step },
+        }
+        const { x: deltaX = 0, y: deltaY = 0 } = offsets[key] ?? {}
+        if (deltaX !== 0 || deltaY !== 0) {
+          ctx_.store().element.nudge(deltaX, deltaY)
+        }
+      },
+      shortcut: [
+        'ArrowUp',
+        'ArrowDown',
+        'ArrowLeft',
+        'ArrowRight',
+        'Shift+ArrowUp',
+        'Shift+ArrowDown',
+        'Shift+ArrowLeft',
+        'Shift+ArrowRight',
+      ],
+      get title() {
+        return trans('designer.builtins.nudgeSelectionTitle')
+      },
+    },
+  ]
+
+  const pluginCommandIds = new Set(
+    [
+      'designer.commands',
+      'designer.menu',
+      'designer.commands.override',
+    ].flatMap((point) => {
+      return ctx.extensions
+        .list<{ id: string }>(point)
+        .map((entry) => entry.value.id)
+    }),
+  )
+  const disposeCommands = ctx.commands.registerScoped(
+    commands.filter((command) => !pluginCommandIds.has(command.id)),
+  )
+  const disposeFallbacks = ctx.commands.registerFallbackScoped(
+    commands.filter((command) => pluginCommandIds.has(command.id)),
+  )
+  const disposeTools = installToolCommands(ctx)
+
+  return () => {
+    disposeTools()
+    disposeCommands()
+    disposeFallbacks()
+    disposeDomains()
+  }
+}
+
+/** 工具切换命令随元素注册表变化；插件命令保持覆盖优先级。 */
+function installToolCommands(ctx: EditorContext): () => void {
+  const owned = new Map<
+    string,
+    { definition: ElementDefinition | undefined; release: () => void }
+  >()
+
+  function sync(): void {
+    const tools = buildToolList(ctx.elements)
+    const ids = new Set(tools.map((tool) => `tool.use.${tool.id}`))
+    for (const [id, entry] of owned) {
+      if (!ids.has(id)) {
+        entry.release()
+        owned.delete(id)
+        if (
+          `tool.use.${ctx.store().view.activeTool}` === id &&
+          !ctx.commands.has(id)
+        ) {
+          ctx.store().view.setTool('select')
+        }
+      }
+    }
+    for (const tool of tools) {
+      const id = `tool.use.${tool.id}`
+      const definition = tool.elementType
+        ? ctx.elements.get(tool.elementType)
+        : undefined
+      const entry = owned.get(id)
+      if (entry && entry.definition === definition) {
+        continue
+      }
+      entry?.release()
+      const release = ctx.commands.registerFallbackScoped([
+        {
+          id,
+          preventDefault: false,
+          run: (context) => context.store().view.setTool(tool.id),
+          shortcut: tool.shortcut,
+          get title() {
+            return trans('designer.builtins.useToolTitle', {
+              toolName: tool.label,
+            })
+          },
+          tool,
+        },
+      ])
+      owned.set(id, { definition, release })
+    }
+  }
+
+  sync()
+  const unsubscribe = ctx.events.on('elements:changed', sync)
+  return () => {
+    unsubscribe()
+    for (const entry of owned.values()) {
+      entry.release()
+    }
+  }
+}

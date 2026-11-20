@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { OutputActions, RunnerLog } from './runner-frame.vue'
 
-import { useKeyboardShortcuts } from '../../../../src/composables/use-keyboard-shortcuts'
+import { useKeyboardShortcuts } from '../../../../packages/print-studio/src/composables/use-keyboard-shortcuts'
 import sandboxHtml from '../public/runner.html?raw'
 import { downloadBlob } from '../snippets/output'
 import { editorExamples } from './editor-examples'

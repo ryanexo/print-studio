@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["../../packages/print-studio/src/*"]
+    }
+  },
+  "include": [
+    "*.ts",
+    "../../packages/print-studio/src/designer/frame/virtual.d.ts"
+  ]
+}

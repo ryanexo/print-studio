@@ -15,8 +15,9 @@ import type { Printer, PrinterOptions } from '@printstack/print-studio/printer'
   label="选项"
   :rows="[
     { name: 'errors', type: 'ErrorRuntime', description: '错误运行时；默认创建独立实例；业务提示经规则接入' },
-    { name: 'elements', type: 'ElementDefinition[]', description: '元素集合；省略时使用全部内置元素，传入后只注册该集合' },
+    { name: 'elements', type: 'ElementDefinition[]', description: '元素集合；传入后不自动注册内置元素；仍会注册 resources 中的元素' },
     { name: 'parsers', type: 'DocumentParser[]', description: '自定义解析器；补充或覆盖同 ID 解析器' },
+    { name: 'resources', type: 'PluginResources[]', description: '共享资源包；在内置元素和解析器的基础上注册共享资源，可与设计器使用同一资源包' },
     { name: 'rendering', type: '{ fonts?; imageLoadTimeoutMs?; worker?; workerTimeoutMs? }', description: '渲染配置；imageLoadTimeoutMs 默认 15000（ms），控制单张图片加载与解码等待；worker 默认 false，workerTimeoutMs 默认 60000（ms）；fonts 同 Designer' },
   ]"
 />
@@ -38,7 +39,7 @@ import type { Printer, PrinterOptions } from '@printstack/print-studio/printer'
 
 `template` 必填（`PrintDocument`），`input` 必填（`Record<string, unknown>`；无数据时显式传 `{}`，不会自动用示例数据替代）。
 
-所有输出入口在准备资源前，按当前元素注册表补全缺失或为 `undefined` 的属性并执行元素的 `normalizeProps`；页面模板中的元素遵循同一规则，传入模板不被修改。外部 JSON 的页面结构校验与未注册类型处理仍使用 `deserializeDocument`。
+所有输出入口在准备资源前，按当前元素注册表补全缺失或为 `undefined` 的属性并执行元素的 `normalizeProps`；页面模板中的元素遵循同一规则，传入模板不被修改。外部 JSON 应使用 `deserializeDocument(rawJson, printer.elements)` 读取，并检查 `skippedTypes`。内置元素包括钢笔路径；扩展元素需在读取前随 `resources` 或 `elements` 注册。
 
 ## 完整示例
 

@@ -1,29 +1,11 @@
 {
   "extends": "../../tsconfig.json",
   "include": [
-    "../../dist/lib/**/*.d.ts",
     "./designer/**/*.ts",
     "./examples/**/*.ts",
     "./examples/**/*.vue",
     "./playground/**/*.ts",
     "./playground/**/*.vue",
     "./.vitepress/components/**/*.vue"
-  ],
-  "exclude": [],
-  "compilerOptions": {
-    "types": [],
-    "paths": {
-      "@printstack/print-studio": ["dist/lib/index.d.ts"],
-      "@printstack/print-studio/core": ["dist/lib/core/index.d.ts"],
-      "@printstack/print-studio/designer": ["dist/lib/designer.d.ts"],
-      "@printstack/print-studio/runtime": [
-        "dist/lib/runtime/print-renderer.d.ts"
-      ],
-      "@printstack/print-studio/printer": ["dist/lib/printer.d.ts"],
-      "@printstack/print-studio/hiprint": [
-        "dist/lib/converters/hiprint/index.d.ts"
-      ],
-      "@printstack/print-studio/vue": ["dist/lib/vue.d.ts"]
-    }
-  }
+  ]
 }

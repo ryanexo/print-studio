@@ -37,17 +37,16 @@ const watermark = defineElement({
 })
 ```
 
-两种装配方式：
+常用装配方式：
 
 ```ts
-// 1. 实例级：创建时传入；附加元素与内置元素同 id 时覆盖内置定义
-import {
-  builtinElements,
-  createPrinter,
-} from '@printstack/print-studio/printer'
+// 1. 设计器和独立打印器共用元素定义
+import { createDesigner } from '@printstack/print-studio'
+import { createPrinter } from '@printstack/print-studio/printer'
 
-const studio = createDesigner({ elements: [watermark] })
-const renderer = createPrinter({ elements: [...builtinElements, watermark] })
+const resources = [{ elements: () => [watermark] }]
+const studio = createDesigner({ resources })
+const renderer = createPrinter({ resources })
 
 // 2. 插件内注册（可获得画布预览组件等视图能力）
 const plugin = definePlugin({
@@ -66,6 +65,10 @@ const plugin = definePlugin({
 `ElementDefinition` 完整能力：`createProps / normalizeProps / inspectorSections / toHtml / toPdf / measureSize / canPaginate / paginate / recoverPagination / overflow / pointBased / inlineEditable / fileDrop / resolveBindings / getMinSize / getResources / worker` 等。核心字段说明见 [table 元素页](./element-table) 的能力清单。
 
 创建、导入和输出统一先合并 `createProps()` 默认属性（缺失或 `undefined` 使用默认值），再调用 `normalizeProps`。嵌套配置的补全与校验由元素的 `normalizeProps` 负责；该钩子应保持幂等。输出在字体收集、绑定解析、尺寸测量及 worker 分发之前完成属性归一化，不修改传入模板。
+
+`PluginResources` 还可通过 `parsers()` 和 `locales` 提供解析器与插件语言包。资源先于初始文档反序列化注册；实例销毁时释放自己的语言注册。若只需为已注册元素补充画布预览，使用 `ctx.canvas.registerElementPreview(type, component)`（需 `canvas` 与 `document:write` 权限）；已有预览时保持原定义。使用 `ctx.canvas.registerElement(definition, { replace: true })` 覆盖时，注册和清理不会让元素类型短暂缺失。
+
+若元素依赖插件完成创建，可在定义中设置 `toolEnabled: false`。这不影响文档加载、预览和输出；插件通过 `ctx.canvas.registerElementTool(type)`（同样需 `canvas` 与 `document:write` 权限）启用创建工具及快捷键，停用后释放该注册。
 
 元素定义可选的 `toolOptions` 按字段 key 顺序声明工具选项栏中的快捷设置，复用 `inspectorSections` 的控件、约束、显隐和读写逻辑，例如 `toolOptions: ['fontSize', 'color']`。该顺序同时决定空间不足时的展示优先级，末尾字段收入「更多属性」，仍使用同一字段控件。未声明时自动取前三个数值、颜色、选择或布尔字段；声明空数组可隐藏快捷设置。多选仅展示 `batchEditable` 字段。
 

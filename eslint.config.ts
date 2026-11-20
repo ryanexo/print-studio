@@ -171,7 +171,10 @@ export default defineConfig(
   oxlint.configs['flat/recommended'],
 
   {
-    files: ['src/**/*.{ts,tsx,vue}'],
+    files: [
+      'packages/print-studio/src/**/*.{ts,tsx,vue}',
+      'apps/designer-web/src/**/*.{ts,tsx,vue}',
+    ],
     rules: {
       curly: ['error', 'all'],
       'no-nested-ternary': 'error',
@@ -199,7 +202,10 @@ export default defineConfig(
   },
 
   {
-    files: ['src/**/*.vue'],
+    files: [
+      'packages/print-studio/src/**/*.vue',
+      'apps/designer-web/src/**/*.vue',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -233,7 +239,7 @@ export default defineConfig(
   },
 
   {
-    files: ['src/designer/interactions/**/*.ts'],
+    files: ['packages/print-studio/src/designer/interactions/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -251,7 +257,10 @@ export default defineConfig(
   },
 
   {
-    files: ['src/core/**/*.ts', 'src/parser/**/*.ts'],
+    files: [
+      'packages/print-studio/src/core/**/*.ts',
+      'packages/print-studio/src/parser/**/*.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',

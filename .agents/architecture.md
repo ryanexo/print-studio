@@ -1,6 +1,6 @@
 # 架构约束
 
-本文件是 [AGENTS.md](../AGENTS.md) 的架构细则，适用于整个项目。下述源码路径均相对于 `../src`。
+本文件是 [AGENTS.md](../AGENTS.md) 的架构细则，适用于整个项目。下述源码路径均相对于 `../packages/print-studio/src`。
 
 ## 分层与依赖
 
@@ -11,7 +11,7 @@
 - `core` / `parser` 禁止引入 `designer` 或 Vue 组件，解析器必须能够脱离设计器使用。
 - `plugins` 存放可选业务与外部服务集成；每个插件按独立目录组织，通过 `designer/plugins/types.ts` 的插件契约访问宿主能力。插件可以依赖 `core`、`designer` 的公开契约和运行时服务，但 `core` 不得反向依赖插件。
 - `designer/plugins` 仅存放设计器内置插件、插件管理器和扩展点实现；业务集成插件不得混入该目录。
-- 国际化统一通过 `src/locales/runtime.ts` 使用全局唯一的 vue-i18n 实例；该共享运行时可在未挂载 Vue 应用时使用，不引入设计器或组件依赖。
+- 国际化统一通过 `packages/print-studio/src/locales/runtime.ts` 使用全局唯一的 vue-i18n 实例；该共享运行时可在未挂载 Vue 应用时使用，不引入设计器或组件依赖。
 - 元素差异通过注册表和能力契约表达，禁止用 `if (type === 'xxx')` 硬编码元素分支。
 
 ## 状态管理

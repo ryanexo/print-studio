@@ -29,10 +29,10 @@ test('isolates an untrusted plugin and revokes its commands on unload', async ({
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const result = await page.evaluate(async () => {
     const { createSandboxedPlugin } =
-      await import('/src/designer/plugins/sandbox-plugin.ts')
+      await import('/@sdk/designer/plugins/sandbox-plugin.ts')
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
     const events: string[] = []
@@ -80,10 +80,9 @@ test('preserves a one-line SaaS installation across mounting and unmounting', as
   await page.goto('/')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const result = await page.evaluate(async () => {
-    const { createDesigner } = await import('/src/create-designer.ts')
-    const { createSaasClient } = await import('/src/plugins/saas/index.ts')
-    const { getDesignerContext } =
-      await import('/src/designer/facade/bindings.ts')
+    const { createDesigner, getDesignerContext } =
+      await import('/tests/sdk-context.ts')
+    const { createSaasClient } = await import('/@sdk/plugins/saas/index.ts')
     const studio = createDesigner()
     const saves: number[] = []
     const saas = createSaasClient({

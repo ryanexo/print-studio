@@ -59,11 +59,12 @@ try {
     })
     await page.evaluate(
       async ({ family, mode }) => {
-        const { createPrinter } = await import('/src/runtime/print-renderer.ts')
+        const { createPrinter } =
+          await import('/@sdk/runtime/print-renderer.ts')
         const { createElement, createPage } =
-          await import('/src/core/document-model.ts')
+          await import('/@sdk/core/document-model.ts')
         const { elementRegistry } =
-          await import('/src/core/element-registry.ts')
+          await import('/@sdk/core/element-registry.ts')
         const textDefinition = elementRegistry.get('text')
         const state = {
           done: false,
@@ -230,7 +231,7 @@ try {
         ctx.store().config.configure({ rendering: { fonts: [] } })
         return { size: result.blob.size, type: result.blob.type }
       }
-      const { createPrinter } = await import('/src/runtime/print-renderer.ts')
+      const { createPrinter } = await import('/@sdk/runtime/print-renderer.ts')
       const renderer = createPrinter({ rendering: state.rendering })
       try {
         const result = await renderer.toPDF(state.template, {

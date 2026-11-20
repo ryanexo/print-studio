@@ -1,0 +1,26 @@
+{
+  "name": "@printstack/docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm api && pnpm playground && pnpm designer && vitepress build .",
+    "dev": "pnpm api && pnpm playground && pnpm designer && vitepress dev .",
+    "api": "vue-tsc --noEmit",
+    "playground": "vite build --config playground/vite.config.mts && vite build --config playground/vendor.vite.config.mts",
+    "designer": "vite build --config designer/vite.config.mts",
+    "preview": "vitepress preview ."
+  },
+  "dependencies": {
+    "monaco-editor": "^0.52.2",
+    "vue": "^3.5.45",
+    "@printstack/print-studio": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "typescript": "~5.9.3",
+    "vite": "^8.3.8",
+    "vitepress": "^1.6.4",
+    "vue-tsc": "^3.3.14"
+  }
+}

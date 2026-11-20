@@ -27,7 +27,7 @@ Agent 开发约束集中存放于 `.agents/`，`docs/` 用于项目使用指南�
 ## 核心架构约束
 
 - `core` 保持框架无关；`core` / `parser` 禁止引入 `designer` 或 Vue 组件。
-- 编辑器全局状态由 `src/designer/stores/editor-store.ts` 聚合领域子 store，文档数据与历史记录各保持唯一来源；组件通过命名空间 action 修改。
+- 编辑器全局状态由 `packages/print-studio/src/designer/stores/editor-store.ts` 聚合领域子 store，文档数据与历史记录各保持唯一来源；组件通过命名空间 action 修改。
 - 不得绕过事件、命令、插件系统另搞直连；不得硬编码元素类型分支。
 - 异常分类处理并统一汇入 `ctx.errors`，不得在组件或服务中吞错。
 
