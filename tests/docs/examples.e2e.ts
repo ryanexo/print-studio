@@ -303,6 +303,38 @@ for (const alias of [
   })
 }
 
+test('designer 预览在直接调用和文档嵌套时不滚动宿主页面', async ({ page }) => {
+  for (const embedded of [false, true]) {
+    await page.goto(
+      embedded ? '/tutorial/preview' : '/playground/index.html?example=preview',
+    )
+    if (!embedded) {
+      await page.evaluate(() => {
+        const spacer = document.createElement('div')
+        spacer.style.height = '2000px'
+        document.body.append(spacer)
+      })
+    }
+    const example = embedded
+      ? page.frameLocator('iframe[title="第 8 课：打印预览两种模式"]')
+      : page
+    const button = example.getByRole('button', {
+      exact: true,
+      name: 'designer 模式完整打印预览',
+    })
+    await expect(button).toBeVisible()
+    await button.scrollIntoViewIfNeeded()
+    const initialScroll = await page.evaluate(() => window.scrollY)
+    await button.evaluate((element: HTMLButtonElement) => element.click())
+    await expect(example.getByRole('status')).toContainText('designer 模式', {
+      timeout: 30000,
+    })
+    const designer = example.frameLocator('iframe.print-studio-frame')
+    await expect(designer.locator('.preview-dialog__page-input')).toBeEnabled()
+    expect(await page.evaluate(() => window.scrollY)).toBe(initialScroll)
+  }
+})
+
 test('预览案例支持遮罩、容器与 designer 模式并正确释放', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))

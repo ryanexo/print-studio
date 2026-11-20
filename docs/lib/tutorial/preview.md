@@ -21,8 +21,11 @@
 const handle = await studio.preview({ customer: { name: '张女士' } })
 handle.close()
 
-// 独立挂载完整打印预览，无需挂载设计器
-await studio.preview({ customer: { name: '张女士' } }, { mode: 'designer' })
+// 独立挂载完整打印预览，默认隐藏「打印数据」
+await studio.preview(
+  { customer: { name: '张女士' } },
+  { mode: 'designer', designer: { themeMode: 'light' } },
+)
 
 // 嵌入指定容器
 const embedded = await studio.preview(
@@ -38,6 +41,7 @@ console.log(embedded.warnings)
   :rows="[
     { name: 'container', type: 'HTMLElement', summary: '嵌入容器', description: '需明确高度；缺省全屏遮罩' },
     { name: 'mode', type: &quot;'iframe' | 'designer'&quot;, summary: '预览方式', default: &quot;'iframe'&quot;, description: 'designer 独立挂载完整打印预览，支持 container、signal 与 timeoutMs' },
+    { name: 'designer', type: 'object', summary: '设计器预览配置', description: '仅 designer 模式可传；包含 themeMode 和 showPrintData，详见输出 API' },
     { name: 'timeoutMs', type: 'number', summary: '等待上限', default: '60000', description: '覆盖渲染与 iframe 资源就绪' },
     { name: 'signal', type: 'AbortSignal', summary: '取消' },
   ]"

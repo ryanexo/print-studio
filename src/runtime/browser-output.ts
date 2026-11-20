@@ -10,8 +10,6 @@ export interface PreviewHandle {
 
 export interface BrowserOutputOptions {
   container?: HTMLElement
-  /** 仅 studio.preview() 使用，其他浏览器输出入口忽略此选项。 */
-  mode?: 'designer' | 'iframe'
   signal?: AbortSignal
   timeoutMs?: number
 }

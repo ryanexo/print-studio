@@ -31,6 +31,7 @@ await studio.preview(input, { mode: 'designer' })
 // 无需 studio.mount()，在指定容器内展示完整打印预览
 await studio.preview(input, {
   mode: 'designer',
+  designer: { themeMode: 'light' },
   container: document.getElementById('pv')!,
 })
 
@@ -51,17 +52,28 @@ console.log(embedded.element, embedded.warnings)
   ]"
 />
 
+仅 `mode: 'designer'` 可传入 `designer` 对象：
+
+<ApiParams
+  label="designer"
+  :rows="[
+    { name: 'showPrintData', type: 'boolean', default: 'false', description: '设为 true 显示「打印数据」入口，可查看和编辑本次输入 JSON' },
+    { name: 'themeMode', type: 'light | dark | system', description: '本次预览窗口主题，system 跟随系统。省略时沿用设计器主题偏好，不影响打印内容' },
+  ]"
+/>
+
 `PreviewHandle`：`element: HTMLIFrameElement`（sandbox 限制脚本）、`warnings: string[]`、`close()`。
 
-`mode: 'designer'` 独立挂载 Designer 的打印预览，复用页面导航、缩放、打印数据编辑与打印功能。省略 `input` 时使用示例数据：
+`mode: 'designer'` 独立挂载 Designer 的打印预览，提供页面导航、缩放与打印功能。省略 `input` 时使用示例数据：
 
+- 设计器内从菜单打开预览时，默认可查看和编辑「打印数据」；`studio.preview()` 默认隐藏该功能。传入 `designer: { showPrintData: true }` 可显式开启。隐藏面板不影响模板使用 `input` 渲染。
 - 无需调用 `studio.mount()`；指定 `container` 时在容器内展示，缺省挂载到 `body`。界面样式由独立 iframe 隔离。
 - 每次调用使用调用时的文档与输入数据快照，不占用已挂载设计器的弹窗状态。
 - 元素与解析器沿用当前工作区的注册表；预览中的打印操作通过当前工作区的 `preview.print` 命令执行，支持命令替换及 `command:*` 事件订阅。
 - `signal` 与 `timeoutMs` 控制首轮渲染和资源就绪等待；Promise 在首轮预览就绪后 resolve，`element` 指向显示打印内容的 iframe，`warnings` 包含渲染和资源告警。
 - 关闭窗口、调用 `close()` 或 `studio.dispose()` 会释放预览界面与预览渲染会话。`close()` 可以重复调用。
 
-`PreviewOptions.mode` 仅用于 `studio.preview()`；`renderer.preview()` 和 `print()` 的选项仍为 `BrowserOutputOptions`。
+`mode` 和 `designer` 仅用于 `studio.preview()`；`renderer.preview()` 和 `print()` 的 `BrowserOutputOptions` 只包含 `container`、`signal`、`timeoutMs`。
 
 ## print()
 
@@ -138,7 +150,7 @@ container.appendChild(iframe)
 | --- | --- | --- | --- |
 | 模板编辑视图 | `studio.mount({ el })` | 编辑 | 设计器画布，编辑态（示例数据或空白） |
 | 数据预览 | `settings.previewWithData` | 预览 | 画布按数据源 `sampleData` 解析绑定 |
-| 打印预览 | `studio.preview(input)` / `studio.preview(input, { mode: 'designer' })` | 预览 | iframe 模式查看注入数据后的输出效果；Designer 模式提供分页导航、缩放、数据编辑与打印操作 |
+| 打印预览 | `studio.preview(input)` / `studio.preview(input, { mode: 'designer' })` | 预览 | iframe 模式查看注入数据后的输出效果；Designer 模式提供分页导航、缩放与打印操作，可选开启数据编辑 |
 | 浏览器打印 | `studio.print(input)` | 打印 | 调起浏览器打印对话框，不是预览 |
 | 自定义展示 | `studio.toHTML(input)` | 导出 | 生成 HTML，自行嵌入页面或弹窗展示 |
 | PDF 导出 | `studio.toPDF(input)` | 导出 | 生成 PDF Blob，由宿主下载或上传 |

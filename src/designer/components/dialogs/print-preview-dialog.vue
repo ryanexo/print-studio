@@ -66,9 +66,11 @@ const busy = computed(() => loading.value || inputPending.value)
 const canPrint = computed(
   () => ready.value && !busy.value && !renderError.value && !jsonErrorKey.value,
 )
+const showPrintData = computed(() => props.source.showPrintData ?? true)
 const headerActions = computed<ActionProps[]>(() => {
-  return [
-    {
+  const actions: ActionProps[] = []
+  if (showPrintData.value) {
+    actions.push({
       id: 'toggle-data',
       slots: {
         icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'database' })],
@@ -76,16 +78,17 @@ const headerActions = computed<ActionProps[]>(() => {
       text: trans('designer.previewDialog.printDataButton'),
       theme: dataPanelOpen.value ? 'primary' : 'default',
       variant: 'outline',
+    })
+  }
+  actions.push({
+    disabled: !canPrint.value,
+    id: 'print',
+    slots: {
+      icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'printer' })],
     },
-    {
-      disabled: !canPrint.value,
-      id: 'print',
-      slots: {
-        icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'printer' })],
-      },
-      text: trans('designer.previewDialog.printButton'),
-    },
-  ]
+    text: trans('designer.previewDialog.printButton'),
+  })
+  return actions
 })
 const statusKey = computed(() => {
   if (jsonErrorKey.value || renderError.value) {
@@ -101,7 +104,7 @@ const statusKey = computed(() => {
 })
 
 function onHeaderClick(context: ButtonGroupClickContext): void {
-  if (context.id === 'toggle-data') {
+  if (context.id === 'toggle-data' && showPrintData.value) {
     dataPanelOpen.value = !dataPanelOpen.value
   } else if (context.id === 'print' && canPrint.value) {
     printFrame()
@@ -467,7 +470,7 @@ watch(
       </main>
 
       <aside
-        v-if="dataPanelOpen"
+        v-if="showPrintData && dataPanelOpen"
         class="preview-dialog__data flex shrink-0 flex-col bg-(--td-bg-color-container) w-80 [max-width:45%] [border-left:1px_solid_var(--td-border-level-1-color)]"
       >
         <div

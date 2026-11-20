@@ -20,6 +20,7 @@ import type {
   PluginManager,
   PluginPolicy,
 } from './designer/plugins/plugin-manager'
+import type { ThemeMode } from './designer/stores/types'
 import type { DesignerMountOptions } from './designer/types'
 import type {
   HtmlParseOptions,
@@ -35,7 +36,17 @@ import type { RegistryOptions } from './runtime/registries'
 
 export type { DesignerMountOptions }
 
-export type PreviewOptions = BrowserOutputOptions
+export interface DesignerPreviewOptions extends BrowserOutputOptions {
+  designer?: {
+    showPrintData?: boolean
+    themeMode?: ThemeMode
+  }
+  mode: 'designer'
+}
+
+export type PreviewOptions =
+  | (BrowserOutputOptions & { designer?: never; mode?: 'iframe' })
+  | DesignerPreviewOptions
 
 export type PastePosition =
   'cursor' | 'in-place' | 'same-page-position' | 'viewport'

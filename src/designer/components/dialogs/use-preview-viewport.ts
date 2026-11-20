@@ -69,7 +69,14 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
     }
     currentPage.value = clamp(Math.round(value), 1, pages.value.length)
     updateScreen()
-    elements[currentPage.value - 1]?.scrollIntoView?.({ block: 'start' })
+    const element = elements[currentPage.value - 1]
+    const target = frame.value?.contentWindow
+    if (element && target) {
+      target.scrollBy({
+        behavior: 'instant',
+        top: element.getBoundingClientRect().top,
+      })
+    }
   }
 
   function setZoom(value: number, anchor?: { x: number; y: number }): void {

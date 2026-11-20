@@ -30,6 +30,10 @@ function mountViewport() {
   if (!document) {
     throw new Error('Missing frame document')
   }
+  if (!document.defaultView) {
+    throw new Error('Missing frame window')
+  }
+  vi.spyOn(document.defaultView, 'scrollBy').mockImplementation(() => {})
   document.body.innerHTML =
     '<section class="print-page" style="width:210mm;height:297mm">First</section><section class="print-page" style="width:148mm;height:210mm">Second</section>'
   Object.defineProperty(document.documentElement, 'clientWidth', { value: 900 })
@@ -41,6 +45,28 @@ function mountViewport() {
 }
 
 describe('preview viewport', () => {
+  it('scrolls only the preview window when navigating pages', () => {
+    const { document, viewport, wrapper } = mountViewport()
+    try {
+      const target = document.defaultView
+      const page = document.querySelectorAll<HTMLElement>('.print-page')[1]
+      if (!target || !page) {
+        throw new Error('Missing preview page or window')
+      }
+      vi.spyOn(page, 'getBoundingClientRect').mockReturnValue({
+        top: 420,
+      } as DOMRect)
+      viewport.selectPage(2)
+      expect(target.scrollBy).toHaveBeenLastCalledWith({
+        behavior: 'instant',
+        top: 420,
+      })
+      expect(viewport.currentPage.value).toBe(2)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('applies the shared scrollbar theme only to the active preview', () => {
     const { document, viewport, wrapper } = mountViewport()
     try {

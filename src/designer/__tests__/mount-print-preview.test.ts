@@ -1,12 +1,13 @@
-import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, shallowMount } from '@vue/test-utils'
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
-import type { Designer } from '@/designer-types'
+import type { Designer, PreviewOptions } from '@/designer-types'
 import type { DesignerFrameProps } from '@/designer/frame/view'
-import type { BrowserOutputOptions } from '@/runtime/browser-output'
 
 import { createDesigner } from '@/create-designer'
+import PrintPreviewDialog from '@/designer/components/dialogs/print-preview-dialog.vue'
+import { createDocumentPreviewSource } from '@/designer/components/dialogs/use-document-preview'
 import { usePrintPreview } from '@/designer/components/dialogs/use-print-preview'
 import { getDesignerContext } from '@/designer/facade/bindings'
 // @vitest-environment jsdom
@@ -78,12 +79,105 @@ function getPreview() {
   return preview
 }
 
+function mountPreviewDialog(source: ReturnType<typeof getPreview>['source']) {
+  return shallowMount(PrintPreviewDialog, {
+    global: {
+      renderStubDefaultSlot: true,
+      stubs: {
+        BaseDialog: {
+          template: '<div><slot name="header-actions" /><slot /></div>',
+        },
+      },
+    },
+    props: { source },
+  })
+}
+
 describe('standalone print preview extension contracts', () => {
+  it('accepts designer settings only in designer mode', () => {
+    type DesignerSettings = { designer: { themeMode: 'light' } }
+    expectTypeOf<
+      DesignerSettings & { mode: 'designer' }
+    >().toExtend<PreviewOptions>()
+    expectTypeOf<
+      DesignerSettings & { mode: 'iframe' }
+    >().not.toExtend<PreviewOptions>()
+    expectTypeOf<DesignerSettings>().not.toExtend<PreviewOptions>()
+  })
+
+  it.each(['light', 'dark', 'system', undefined] as const)(
+    'uses the requested theme or preserves the studio preference (%s)',
+    async (themeMode) => {
+      const preferenceStorage = { get: () => 'light', set: vi.fn() }
+      const studio = createDesigner({
+        persistPreferences: true,
+        preferenceStorage,
+        storage: false,
+      })
+      studios.push(studio)
+
+      await studio.preview({}, { designer: { themeMode }, mode: 'designer' })
+
+      expect(getPreview().themeMode).toBe(themeMode ?? 'light')
+      expect(getDesignerContext(studio).store().ui.themeMode).toBe('light')
+      expect(preferenceStorage.set).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([undefined, false, true])(
+    'controls the print data panel with showPrintData=%s',
+    async (showPrintData) => {
+      const studio = createStudio()
+      const input = { customer: { name: 'Rendered name' } }
+      const handle = await studio.preview(input, {
+        ...(showPrintData === undefined ? {} : { designer: { showPrintData } }),
+        mode: 'designer',
+      })
+      const wrapper = mountPreviewDialog(getPreview().source)
+      try {
+        expect(handle.element.srcdoc).toContain('Rendered name')
+        const buttons = wrapper.getComponent({ name: 'ButtonGroup' })
+        const actionIds = buttons
+          .props('actions')
+          .map(({ id }: { id: string }) => id)
+        expect(actionIds).toEqual(
+          showPrintData ? ['toggle-data', 'print'] : ['print'],
+        )
+        buttons.vm.$emit('click', { id: 'toggle-data' })
+        await flushPromises()
+        expect(wrapper.find('.preview-dialog__data').exists()).toBe(
+          showPrintData === true,
+        )
+      } finally {
+        wrapper.unmount()
+        handle.close()
+      }
+    },
+  )
+
+  it('keeps print data available by default in the editor dialog', async () => {
+    const studio = createStudio()
+    const ctx = getDesignerContext(studio)
+    ctx.store().ui.openDialog('preview')
+    const wrapper = mountPreviewDialog(createDocumentPreviewSource(ctx))
+    try {
+      const buttons = wrapper.getComponent({ name: 'ButtonGroup' })
+      expect(buttons.props('actions')).toContainEqual(
+        expect.objectContaining({ id: 'toggle-data' }),
+      )
+      buttons.vm.$emit('click', { id: 'toggle-data' })
+      await flushPromises()
+      expect(wrapper.find('.preview-dialog__data').exists()).toBe(true)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('snapshots document and input before loading the preview view', async () => {
     const studio = createStudio()
     const input = { customer: { name: 'Original input' } }
     studio.document.rename('Original document')
-    const options: BrowserOutputOptions = { mode: 'designer' }
+    const options: PreviewOptions = { mode: 'designer' }
     const opening = studio.preview(input, options)
     input.customer.name = 'Changed input'
     studio.document.rename('Changed document')
