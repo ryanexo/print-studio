@@ -129,11 +129,12 @@ page.elements.add({
   props: {
     columns: [
       { title: '商品', width: 3, align: 'left' },
-      { title: '数量', width: 1, align: 'right' },
+      { title: '数量', width: 1, align: 'right', bodyStyle: { align: 'right' } },
       {
         title: '金额',
         width: 2,
         align: 'right',
+        bodyStyle: { align: 'right' },
         format: { type: 'currency', digits: 2 },
       },
     ],

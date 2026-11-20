@@ -271,28 +271,28 @@ onBeforeUnmount(() => {
           :y1="anchor.incoming.y"
           :x2="anchor.outgoing.x"
           :y2="anchor.outgoing.y"
-          stroke="#287dff"
+          stroke="var(--color-pen-control)"
           :stroke-width="1 / pxPerMm"
         />
         <circle
           :cx="anchor.incoming.x"
           :cy="anchor.incoming.y"
           :r="2 / pxPerMm"
-          fill="#287dff"
+          fill="var(--color-pen-control)"
         />
         <circle
           :cx="anchor.outgoing.x"
           :cy="anchor.outgoing.y"
           :r="2 / pxPerMm"
-          fill="#287dff"
+          fill="var(--color-pen-control)"
         />
         <rect
           :x="anchor.point.x - 3 / pxPerMm"
           :y="anchor.point.y - 3 / pxPerMm"
           :width="6 / pxPerMm"
           :height="6 / pxPerMm"
-          fill="white"
-          stroke="#287dff"
+          fill="var(--color-handle)"
+          stroke="var(--color-pen-control)"
           :stroke-width="1 / pxPerMm"
         />
       </g>

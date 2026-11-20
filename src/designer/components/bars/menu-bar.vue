@@ -160,7 +160,7 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
         <!-- fixed 定位：脱离外层 overflow-hidden 裁剪上下文，按按钮位置弹出 -->
         <div
           v-if="openIndex === index"
-          class="fixed min-w-48 rounded-sm border border-edge bg-panel-2 py-1 shadow-xl"
+          class="fixed min-w-48 rounded-(--studio-menu-radius) border border-edge bg-menu-surface py-1 [box-shadow:var(--td-shadow-2)]"
           :style="{ ...menuStyle, zIndex }"
         >
           <menu-items :items="menu.items" @select="onItemClick" />

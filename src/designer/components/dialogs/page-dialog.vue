@@ -9,7 +9,10 @@ import type { SFormSchema, SFormValues } from '@/components/s-form'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
-import { resolveTemplateBackground } from '@/core/document-model'
+import {
+  NO_TEMPLATE_ID,
+  resolveTemplateBackground,
+} from '@/core/document-model'
 import { DesignerException } from '@/core/errors'
 import { getPageContentRect, resolvePageMargins } from '@/core/page-layout'
 import { PAGE_PRESETS } from '@/core/types'
@@ -39,6 +42,7 @@ const values = ref<SFormValues>({
   marginTop: 0,
   name: '',
   preset: '',
+  templateMode: 'default',
   width: 210,
 })
 
@@ -49,6 +53,7 @@ const schema = computed<SFormSchema>(() => {
       label: trans('designer.pageDialog.nameLabel'),
       type: 'input',
     },
+    ...(editingPage.value ? [] : [templateField.value]),
     {
       field: 'preset',
       label: trans('designer.pageDialog.presetLabel'),
@@ -137,25 +142,71 @@ const editingPage = computed(() => {
   return store.scope.get(pageId) ?? store.page.get(pageId) ?? null
 })
 
+const defaultTemplate = computed(() => {
+  return store.template.resolveFor({}, store.document.data.pages.length + 1)
+})
+
+const templateField = computed<SFormSchema[number]>(() => {
+  return {
+    field: 'templateMode',
+    label: trans('designer.applyTemplateDialog.templateLabel'),
+    props: {
+      options: [
+        ...(defaultTemplate.value
+          ? [{ label: defaultTemplate.value.name, value: 'default' }]
+          : []),
+        {
+          label: trans('designer.pageDialog.noTemplateOption'),
+          value: NO_TEMPLATE_ID,
+        },
+      ],
+    },
+    type: 'select',
+  }
+})
+
 const inheritedTemplate = computed(() => {
+  if (!editingPage.value) {
+    return values.value.templateMode === NO_TEMPLATE_ID
+      ? undefined
+      : defaultTemplate.value
+  }
   if (editingPage.value && store.template.isContainer(editingPage.value.id)) {
     return undefined
   }
-  return store.template.resolveFor(
-    editingPage.value ?? { templateId: undefined },
-    editingPage.value ? undefined : store.document.data.pages.length + 1,
-  )
+  return store.template.resolveFor(editingPage.value)
 })
 
 const formValues = computed<SFormValues>({
   get() {
     const template = inheritedTemplate.value
-    return template
-      ? { ...values.value, background: resolveTemplateBackground(template) }
-      : values.value
+    if (!template) {
+      return values.value
+    }
+    const { height, width } = template.page
+    const margins = resolvePageMargins(template.page.margins)
+    return {
+      ...values.value,
+      background: resolveTemplateBackground(template),
+      height,
+      marginBottom: margins.bottom,
+      marginLeft: margins.left,
+      marginRight: margins.right,
+      marginTop: margins.top,
+      preset: getPreset(width, height),
+      width,
+    }
   },
   set(value) {
-    values.value = value
+    if (inheritedTemplate.value) {
+      values.value = {
+        ...values.value,
+        name: value.name,
+        templateMode: value.templateMode,
+      }
+    } else {
+      values.value = value
+    }
   },
 })
 
@@ -223,17 +274,18 @@ function toCombo(width: unknown, height: unknown): string {
   return `${Number(width) || 0}x${Number(height) || 0}`
 }
 
+function getPreset(width: unknown, height: unknown): string {
+  const combo = toCombo(width, height)
+  return PAGE_PRESETS.some((item) => {
+    return toCombo(item.width, item.height) === combo
+  })
+    ? combo
+    : ''
+}
+
 /** 宽高变化后回推 preset 字段：命中预设显示预设，否则回到「自定义」 */
 function syncPreset(width: unknown, height: unknown): void {
-  const combo = `${width}x${height}`
-  values.value = {
-    ...values.value,
-    preset: PAGE_PRESETS.some((item) => {
-      return toCombo(item.width, item.height) === combo
-    })
-      ? combo
-      : '',
-  }
+  values.value = { ...values.value, preset: getPreset(width, height) }
 }
 
 function onPresetChange(value: unknown): void {
@@ -288,6 +340,7 @@ function apply(): void {
     ctx.commands.invoke('page.create', width, height, name, {
       ...backgroundPatch,
       margins,
+      templateId: inheritedTemplate.value ? undefined : NO_TEMPLATE_ID,
     })
   }
   store.ui.closeDialog()
@@ -310,7 +363,7 @@ watch(
     }
     validationRequested.value = false
     const page = editingPage.value
-    const layout = inheritedTemplate.value?.page ?? page
+    const layout = page
     const width = layout ? layout.width : 210
     const height = layout ? layout.height : 297
     const margins = resolvePageMargins(layout?.margins)
@@ -326,15 +379,9 @@ watch(
         : trans('designer.pageDialog.numberedPageName', {
             pageNumber: store.document.data.pages.length + 1,
           }),
-      preset: '',
+      preset: getPreset(width, height),
+      templateMode: defaultTemplate.value ? 'default' : NO_TEMPLATE_ID,
       width,
-    }
-    // 命中预设的宽高回显预设项
-    const preset = PAGE_PRESETS.find((item) => {
-      return toCombo(item.width, item.height) === toCombo(width, height)
-    })
-    if (preset) {
-      values.value.preset = toCombo(preset.width, preset.height)
     }
   },
   { immediate: true },

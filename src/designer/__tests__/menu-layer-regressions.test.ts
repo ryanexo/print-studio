@@ -327,23 +327,53 @@ describe('file menu and layer renaming regressions', () => {
     ).toEqual(['Edit template', 'Apply range', 'Remove template'])
   })
 
-  it('disables deleting the last page and preserves its icon action', async () => {
+  it('shows template creation actions only on the templates tab', async () => {
+    const store = ctx.store()
     const wrapper = mount(PagesPanel)
     disposers.push(() => wrapper.unmount())
-    await wrapper.get('.group.cursor-pointer').trigger('contextmenu')
-    const removal = ctx.store().ui.contextMenu.items.at(-1)
+    const templatesTab = wrapper.get('[data-pages-tab="templates"]')
+    const panelId = templatesTab.attributes('aria-controls')
+    const templatesPanel = wrapper.get<HTMLElement>(`[id="${panelId}"]`)
+    const empty = templatesPanel.get('[data-tutorial="new-template"]')
+    const fromPage = templatesPanel.get(
+      `button[aria-label="${trans('designer.pagesPanel.addTemplateFromPageTitle')}"]`,
+    )
+
+    expect(templatesTab.attributes('aria-selected')).toBe('false')
+    expect(templatesPanel.element.style.display).toBe('none')
+    await templatesTab.trigger('click')
+    expect(templatesTab.attributes('aria-selected')).toBe('true')
+    expect(templatesPanel.element.style.display).toBe('')
+
+    const initialTemplates = store.template.list.length
+    await fromPage.trigger('click')
+    expect(store.template.list).toHaveLength(initialTemplates + 1)
+    await empty.trigger('click')
+    expect(store.template.list).toHaveLength(initialTemplates + 2)
+  })
+
+  it('opens both page menus without allowing the last page to be deleted', async () => {
+    const wrapper = mount(PagesPanel)
+    disposers.push(() => wrapper.unmount())
+    const row = wrapper.get('[data-page-row]')
+    const ui = ctx.store().ui
+    await row.trigger('contextmenu', { clientX: 24, clientY: 48 })
+    expect(ui.contextMenu).toMatchObject({ x: 24, y: 48 })
+    const removal = ui.contextMenu.items.at(-1)
     expect(removal).toMatchObject({
       danger: true,
       disabled: true,
+      icon: 'trash',
       type: 'item',
     })
-    expect(
-      wrapper
-        .get(
-          `button[aria-label="${trans('designer.builtins.deletePageTitle')}"]`,
-        )
-        .attributes('disabled'),
-    ).toBeDefined()
+    ui.closeContextMenu()
+    const button = row.get('button[aria-haspopup="menu"]')
+    vi.spyOn(button.element, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(120, 240, 28, 28),
+    )
+    await button.trigger('click', { detail: 0 })
+    expect(ui.contextMenu).toMatchObject({ x: 120, y: 268 })
+    expect(ui.contextMenu.items.at(-1)).toMatchObject({ disabled: true })
   })
 
   it('keeps template removal behind confirmation and omits it for builtin templates', async () => {
@@ -353,14 +383,17 @@ describe('file menu and layer renaming regressions', () => {
       global: { stubs: { BaseDialog: true } },
     })
     disposers.push(() => wrapper.unmount())
-    const rows = wrapper.findAll('.group')
-    await wrapper.get('.group').trigger('contextmenu')
+    await wrapper.get('[data-pages-tab="templates"]').trigger('click')
+    const builtin = store.template.list.find((item) => item.builtin)
+    if (!builtin) {
+      throw new Error('Missing builtin template')
+    }
+    await wrapper
+      .get(`[data-template-id="${builtin.id}"]`)
+      .trigger('contextmenu')
     expect(store.ui.contextMenu.items).toHaveLength(2)
 
-    const row = rows.find((item) => item.text().includes(template.name))
-    if (!row) {
-      throw new Error('Missing template row')
-    }
+    const row = wrapper.get(`[data-template-id="${template.id}"]`)
     await row.trigger('contextmenu')
     expect(
       store.ui.contextMenu.items.map((item) => {

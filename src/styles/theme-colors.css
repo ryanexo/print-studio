@@ -1,0 +1,247 @@
+/* 设计方案的原始色值；应用语义和亮色覆盖见下方。 */
+:root {
+  /* Background */
+  --dark-bg-deep: #0f141c;
+  --dark-bg-canvas: #454e5a;
+  --dark-bg-base: #141b26;
+  --dark-bg-elevated: #1a2330;
+  --dark-bg-surface: #202b3a;
+  --dark-bg-surface-hover: #29374a;
+  --dark-bg-surface-active: #30435c;
+  --dark-bg-overlay: #080c13cc;
+  --dark-bg-input: #171f2b;
+  --dark-bg-disabled: #1b2431;
+
+  /* Primary */
+  --dark-primary: #1677ff;
+  --dark-primary-hover: #4096ff;
+  --dark-primary-active: #0958d9;
+  --dark-primary-focus: #69b1ff;
+  --dark-primary-disabled: #334155;
+  --dark-primary-light: #1e3a5f;
+  --dark-primary-subtle: #172d4d;
+  --dark-primary-border: #245aa5;
+
+  /* Success */
+  --dark-success: #22c55e;
+  --dark-success-hover: #4ade80;
+  --dark-success-active: #16a34a;
+  --dark-success-focus: #86efac;
+  --dark-success-disabled: #1f4535;
+  --dark-success-light: #153b2c;
+  --dark-success-subtle: #102d23;
+  --dark-success-border: #166534;
+
+  /* Warning */
+  --dark-warning: #f59e0b;
+  --dark-warning-hover: #fbbf24;
+  --dark-warning-active: #d97706;
+  --dark-warning-focus: #fcd34d;
+  --dark-warning-disabled: #49351c;
+  --dark-warning-light: #493318;
+  --dark-warning-subtle: #302416;
+  --dark-warning-border: #92400e;
+
+  /* Danger */
+  --dark-danger: #ef4444;
+  --dark-danger-hover: #f87171;
+  --dark-danger-active: #dc2626;
+  --dark-danger-focus: #fca5a5;
+  --dark-danger-disabled: #48262b;
+  --dark-danger-light: #482126;
+  --dark-danger-subtle: #301a20;
+  --dark-danger-border: #991b1b;
+
+  /* 实底与浅色文字成对使用，独立于描边和提示的语义色。 */
+  --dark-primary-solid: #155bd7;
+  --dark-primary-solid-hover: #1765e0;
+  --dark-primary-solid-active: #1248b5;
+  --dark-danger-solid: #c52535;
+  --dark-danger-solid-hover: #d32939;
+  --dark-danger-solid-active: #a91d2c;
+
+  /* Border */
+  --dark-border-strong: #3a4759;
+  --dark-border-base: #2a3545;
+  --dark-border-weak: #222d3c;
+  --dark-border-subtle: #1c2634;
+  --dark-border-disabled: #1e2937;
+  --dark-border-focus: #4096ff;
+  --dark-border-selected: #1677ff;
+
+  /* Text */
+  --dark-text-primary: #f1f5f9;
+  --dark-text-secondary: #cbd5e1;
+  --dark-text-muted: #94a3b8;
+  --dark-text-placeholder: #8290a6;
+  --dark-text-disabled: #475569;
+  --dark-text-inverse: #0f172a;
+  --dark-text-link: #60a5fa;
+  --dark-text-on-primary: #ffffff;
+  --dark-text-success: #4ade80;
+  --dark-text-warning: #fbbf24;
+  --dark-text-danger: #f87171;
+
+  /* Focus Ring */
+  --dark-focus-ring-color: #1677ff33;
+  --dark-focus-ring: 0 0 0 3px var(--dark-focus-ring-color);
+  --dark-focus-ring-success: 0 0 0 3px #22c55e33;
+  --dark-focus-ring-warning: 0 0 0 3px #f59e0b33;
+  --dark-focus-ring-danger: 0 0 0 3px #ef444433;
+
+  /* Shadow */
+  --dark-shadow-sm: 0 2px 6px #00000026;
+  --dark-shadow-md: 0 6px 16px #00000033;
+  --dark-shadow-lg: 0 12px 32px #0000004d;
+  --dark-shadow-primary: 0 0 16px #1677ff33;
+
+  /* Radius */
+  --dark-radius-sm: 4px;
+  --dark-radius-md: 6px;
+  --dark-radius-lg: 8px;
+  --dark-radius-xl: 12px;
+}
+
+/* 始终输出运行时读取的色板变量；TDesign 映射见 tdesign-theme.css。 */
+@theme static {
+  --color-app: var(--dark-bg-base);
+  --color-panel: var(--dark-bg-elevated);
+  --color-panel-2: var(--dark-bg-surface);
+  --color-panel-3: var(--dark-bg-surface-hover);
+  --color-edge: var(--dark-border-base);
+  --color-edge-2: var(--dark-border-strong);
+  --color-ink: var(--dark-text-primary);
+  --color-ink-dim: var(--dark-text-secondary);
+  --color-ink-muted: var(--dark-text-muted);
+  --color-ink-disabled: var(--dark-text-disabled);
+  --color-accent: var(--dark-primary);
+  --color-accent-solid: var(--dark-primary-solid);
+  --color-accent-dim: var(--dark-primary-active);
+  --color-accent-soft: var(--dark-primary-light);
+  --color-accent-subtle: var(--dark-primary-subtle);
+  --color-accent-pulse: var(--dark-primary-light);
+  --color-on-accent: var(--dark-text-on-primary);
+  --color-canvas: var(--dark-bg-canvas);
+  --color-danger: var(--dark-text-danger);
+  --color-danger-pulse: var(--dark-danger-light);
+  --color-on-danger: var(--dark-text-inverse);
+  --color-warning: var(--dark-text-warning);
+  --color-success: var(--dark-text-success);
+  --color-on-success: var(--dark-text-inverse);
+  --color-on-warning: var(--dark-text-inverse);
+  --color-guide: #62cbe0;
+  --color-grid: rgb(105 155 220 / 22%);
+  --color-snap: #ed8fc4;
+  --color-handle: var(--dark-text-primary);
+  --color-pen-control: var(--dark-primary-focus);
+  --color-follow: var(--dark-success-border);
+  --color-on-follow: var(--dark-text-on-primary);
+  --color-paper: #ffffff;
+  --color-paper-ink: #000000;
+  --color-variable-chip-bg: #e2eeff;
+  --color-variable-chip-ink: #174a8b;
+  --color-variable-chip-invalid-ink: #a61b29;
+  --color-preview-canvas: var(--dark-bg-deep);
+  --color-preview-scrollbar: var(--dark-border-strong);
+  --color-preview-scrollbar-hover: var(--color-ink-muted);
+  --color-floating-panel: var(--dark-bg-elevated);
+  --color-shadow-soft: #00000026;
+  --color-shadow: #00000033;
+  --color-shadow-strong: #0000004d;
+  --color-mask: var(--dark-bg-overlay);
+  --color-menu-surface: var(--dark-bg-elevated);
+  --color-menu-hover: var(--dark-bg-surface-hover);
+  --color-menu-selected: var(--dark-primary-light);
+  --color-menu-foreground: var(--dark-text-primary);
+  --color-menu-selected-ink: var(--dark-text-link);
+  --color-menu-danger-hover: var(--dark-danger-light);
+  --color-menu-danger-ink: var(--dark-text-danger);
+  --color-selection-border: var(--dark-border-selected);
+  --color-focus-border: var(--dark-border-focus);
+}
+
+:root[theme-mode='light'] {
+  --studio-menu-radius: var(--radius-sm);
+  --color-app: #f3f4f6;
+  --color-panel: #ffffff;
+  --color-panel-2: #f8f9fb;
+  --color-panel-3: #eef0f3;
+  --color-edge: #d7dbe2;
+  --color-edge-2: #bcc3ce;
+  --color-ink: #1f2937;
+  --color-ink-dim: #667085;
+  --color-ink-muted: #8b95a5;
+  --color-ink-disabled: #8b95a5;
+  --color-accent: #1473e6;
+  --color-accent-solid: var(--color-accent);
+  --color-variable-chip-bg: var(--color-accent-soft);
+  --color-variable-chip-ink: var(--color-accent);
+  --color-variable-chip-invalid-ink: var(--color-danger);
+  --color-accent-dim: #0d5cc4;
+  --color-canvas: #d9dde5;
+  --color-danger: #d92d20;
+  --color-warning: #895813;
+  --color-success: #26704d;
+  --color-on-accent: #ffffff;
+  --color-on-danger: #ffffff;
+  --color-on-success: #ffffff;
+  --color-on-warning: #ffffff;
+  --color-accent-soft: color-mix(
+    in oklab,
+    var(--color-accent) 24%,
+    transparent
+  );
+  --color-handle: #ffffff;
+  --color-guide: #22d3ee;
+  --color-grid: rgb(120 120 255 / 16%);
+  --color-snap: #f472b6;
+  --color-pen-control: #287dff;
+  --color-follow: #047857;
+  --color-preview-canvas: #e6e8eb;
+  --color-preview-scrollbar: #666666;
+  --color-preview-scrollbar-hover: #4d4d4d;
+  --color-shadow-soft: rgb(31 41 55 / 10%);
+  --color-shadow: rgb(31 41 55 / 16%);
+  --color-shadow-strong: rgb(31 41 55 / 25%);
+  --color-mask: rgb(0 0 0 / 60%);
+  --color-accent-subtle: color-mix(
+    in oklab,
+    var(--color-accent) 7%,
+    transparent
+  );
+  --color-accent-pulse: color-mix(
+    in oklab,
+    var(--color-accent) 15%,
+    transparent
+  );
+  --color-danger-pulse: color-mix(
+    in oklab,
+    var(--color-danger) 15%,
+    transparent
+  );
+  --color-on-follow: #ffffff;
+  --color-floating-panel: color-mix(
+    in oklab,
+    var(--color-panel-2) 92%,
+    transparent
+  );
+  --color-menu-surface: var(--color-panel-2);
+  --color-menu-hover: var(--color-accent);
+  --color-menu-selected: var(--color-accent);
+  --color-menu-foreground: var(--color-on-accent);
+  --color-menu-selected-ink: var(--color-on-accent);
+  --color-menu-danger-hover: var(--color-danger);
+  --color-menu-danger-ink: var(--color-on-danger);
+  --color-selection-border: var(--color-accent);
+  --color-focus-border: var(--color-accent);
+}
+
+:root:not([theme-mode='light']) {
+  --studio-dialog-border: 1px solid var(--dark-border-base);
+  --studio-control-radius-sm: 3px;
+  --studio-control-radius-md: 5px;
+  --studio-control-radius-lg: 7px;
+  --studio-control-radius-xl: 10px;
+  --studio-dialog-radius: var(--studio-control-radius-xl);
+  --studio-menu-radius: var(--dark-radius-lg);
+}

@@ -1,32 +1,9 @@
+// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
-import { createPinia, disposePinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { h } from 'vue'
 
-// @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-
-import { installDomainCommands } from '../commands/domain-commands'
-import PagesPanel from '../components/panels/pages-panel.vue'
 import FormBlock from '../components/ui/form-block.vue'
-import { getEditorContext } from '../context/editor-context'
-
-registerBuiltinElements()
-
-let pinia: ReturnType<typeof createPinia>
-let disposeCommands: () => void
-
-beforeEach(() => {
-  localStorage.clear()
-  pinia = createPinia()
-  setActivePinia(pinia)
-  disposeCommands = installDomainCommands(getEditorContext())
-})
-
-afterEach(() => {
-  disposePinia(pinia)
-  disposeCommands()
-})
 
 describe('form block', () => {
   it('groups all actions separately from the title and scrolling content', () => {
@@ -70,31 +47,6 @@ describe('form block', () => {
     expect(
       wrapper.get('[data-content]').element.parentElement?.classList,
     ).toContain('flex-1')
-    wrapper.unmount()
-  })
-
-  it('keeps page sections in normal flow and groups working template actions', async () => {
-    const store = getEditorContext().store()
-    store.document.create()
-    const wrapper = mount(PagesPanel)
-    const sections = wrapper.findAllComponents(FormBlock)
-
-    expect(sections).toHaveLength(2)
-    for (const section of sections) {
-      expect(section.classes()).not.toContain('sticky')
-      expect(section.classes()).not.toContain('z-panel-heading')
-    }
-    const actions = sections[0].get('.form-block__actions').findAll('button')
-    expect(actions).toHaveLength(2)
-
-    const initialTemplates = store.template.list.length
-    await actions[1].trigger('click')
-    expect(store.template.list).toHaveLength(initialTemplates + 1)
-    await actions[0].trigger('click')
-    expect(store.template.list).toHaveLength(initialTemplates + 2)
-    expect(
-      sections[1].get('.form-block__actions').findAll('button'),
-    ).toHaveLength(1)
     wrapper.unmount()
   })
 })

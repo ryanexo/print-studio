@@ -62,24 +62,89 @@ export function useStageViewport(options: {
     const rect = element.getBoundingClientRect()
     const viewportX = event.clientX - rect.left
     const viewportY = event.clientY - rect.top
-    const point = {
-      x: (element.scrollLeft + viewportX) / store.view.pxPerMm,
-      y: (element.scrollTop + viewportY) / store.view.pxPerMm,
+    zoomTo(store.view.zoom * Math.exp(-event.deltaY * 0.0018), {
+      x: viewportX,
+      y: viewportY,
+    })
+  }
+
+  function zoomTo(value: number, anchor?: Point): void {
+    const element = scrollEl.value
+    if (!element || !contentEl.value) {
+      store.view.setZoom(value)
+      return
     }
-    const zoom = clamp(
-      store.view.zoom * Math.exp(-event.deltaY * 0.0018),
-      0.05,
-      8,
-    )
-    store.view.setZoom(zoom)
-    void nextTick(() =>
-      getStageService(store).scrollToContentPoint(
-        point,
-        viewportX,
-        viewportY,
-        zoom,
-      ),
-    )
+    const inset = rulerPadding()
+    const top = inset + bannerPadding()
+    const viewport = element.getBoundingClientRect()
+    const service = getStageService(store)
+    const toContent = (point: Point) =>
+      service.contentMmFromClient(
+        viewport.left + point.x,
+        viewport.top + point.y,
+        store.view.zoom,
+      )
+    let position = anchor ?? {
+      x: (inset + element.clientWidth) / 2,
+      y: (top + element.clientHeight) / 2,
+    }
+    let point = toContent(position)
+    if (!anchor) {
+      const layouts = store.view.pageLayouts
+      const active = store.view.getLayout(store.page.activeId) ?? layouts[0]
+      const centerOnPage = layouts.some(({ page, x, y }) => {
+        return (
+          point.x >= x &&
+          point.x <= x + page.width &&
+          point.y >= y &&
+          point.y <= y + page.height
+        )
+      })
+      if (!centerOnPage && active) {
+        const start = toContent({ x: inset, y: top })
+        const end = toContent({
+          x: element.clientWidth,
+          y: element.clientHeight,
+        })
+        const visible = [active, ...layouts].find(({ page, x, y }) => {
+          return (
+            x < end.x &&
+            x + page.width > start.x &&
+            y < end.y &&
+            y + page.height > start.y
+          )
+        })
+        if (visible) {
+          const { page, x, y } = visible
+          const visibleCenter = {
+            x: (Math.max(x, start.x) + Math.min(x + page.width, end.x)) / 2,
+            y: (Math.max(y, start.y) + Math.min(y + page.height, end.y)) / 2,
+          }
+          position = {
+            x: position.x + (visibleCenter.x - point.x) * store.view.pxPerMm,
+            y: position.y + (visibleCenter.y - point.y) * store.view.pxPerMm,
+          }
+          point = visibleCenter
+        } else {
+          point = {
+            x: active.x + active.page.width / 2,
+            y: active.y + active.page.height / 2,
+          }
+        }
+      }
+    }
+    const previousZoom = store.view.zoom
+    store.view.setZoom(value)
+    if (previousZoom !== store.view.zoom) {
+      void nextTick(() =>
+        service.scrollToContentPoint(
+          point,
+          position.x,
+          position.y,
+          store.view.zoom,
+        ),
+      )
+    }
   }
 
   function fitToViewport(): void {
@@ -199,6 +264,7 @@ export function useStageViewport(options: {
       fitToViewport,
       scrollToPage,
       zoomReset,
+      zoomTo,
     })
     const element = scrollEl.value
     if (element) {

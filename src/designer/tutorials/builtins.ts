@@ -11,10 +11,8 @@ import { trans } from '@/locales/runtime'
 
 import type { TutorialDefinition, TutorialEditor, TutorialStep } from './types'
 
-export const builtinTutorials: TutorialDefinition[] = [
+export const builtinTutorials: readonly TutorialDefinition[] = [
   { height: 297, id: 'delivery', itemCount: 40, width: 210 },
-  { height: 148, id: 'purchase', itemCount: 20, width: 210 },
-  { height: 210, id: 'expense', itemCount: 22, width: 148 },
 ]
 
 export function createTutorialDocument(): PrintDocument {

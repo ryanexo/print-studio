@@ -177,7 +177,7 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
       role="menu"
       :aria-label="themeLabel"
       :style="{ zIndex }"
-      class="absolute right-0 top-full mt-1 min-w-32 rounded-sm border border-edge bg-panel-2 py-1 shadow-xl"
+      class="absolute right-0 top-full mt-1 min-w-32 rounded-(--studio-menu-radius) border border-edge bg-menu-surface py-1 [box-shadow:var(--td-shadow-2)]"
     >
       <button
         v-for="option in options"
@@ -187,8 +187,9 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
         tabindex="-1"
         :data-command="option.commandId"
         :aria-checked="option.checked ?? false"
+        :class="{ 'bg-menu-selected text-menu-selected-ink': option.checked }"
         :disabled="option.disabled"
-        class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-ink hover:bg-accent hover:text-white focus-visible:bg-accent focus-visible:text-white disabled:cursor-not-allowed disabled:opacity-50"
+        class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-ink enabled:hover:bg-menu-hover enabled:hover:text-menu-foreground focus-visible:bg-menu-hover focus-visible:text-menu-foreground disabled:cursor-not-allowed disabled:text-ink-disabled"
         @click="selectOption(option)"
       >
         <icon :name="option.icon ?? 'palette'" class="h-4 w-4" />

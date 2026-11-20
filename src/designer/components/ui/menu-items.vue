@@ -14,13 +14,12 @@ const emit = defineEmits<{ select: [item: MenuItemAction] }>()
 
 function menuItemClass(item: MenuItemAction): string {
   if (item.disabled) {
-    // 对齐主题禁用色基准（--td-text-color-disabled = ink-dim 50%）
-    return 'cursor-not-allowed text-ink-dim/50'
+    return 'cursor-not-allowed text-(--td-text-color-disabled)'
   }
   if (item.danger) {
-    return 'text-danger hover:bg-danger hover:text-white'
+    return 'text-danger hover:bg-menu-danger-hover hover:text-menu-danger-ink'
   }
-  return 'text-ink hover:bg-accent hover:text-white'
+  return 'text-ink hover:bg-menu-hover hover:text-menu-foreground'
 }
 
 function onSelect(item: MenuItemAction): void {
@@ -53,7 +52,7 @@ function onSelect(item: MenuItemAction): void {
           :data-command="option.commandId"
           :disabled="option.disabled"
           :aria-pressed="option.checked"
-          class="menu-items__option rounded-xs text-ink-dim [padding:3px_7px] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:[outline-offset:2px] hover:bg-panel-2 hover:text-ink"
+          class="menu-items__option rounded-xs text-ink-dim disabled:text-ink-disabled [padding:3px_7px] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:[outline-offset:2px] hover:bg-panel-2 hover:text-ink"
           :class="{ 'menu-items__option--checked': option.checked }"
           @click="onSelect(option)"
         >
@@ -80,14 +79,14 @@ function onSelect(item: MenuItemAction): void {
       </span>
       <span
         v-else-if="item.shortcut"
-        class="menu-items__shortcut text-caption text-ink-dim/60"
+        class="menu-items__shortcut text-caption text-ink-muted"
       >
         {{ item.shortcut }}
       </span>
     </button>
     <div v-else class="group/menu relative">
       <button
-        class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-ink hover:bg-accent hover:text-white"
+        class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-ink hover:bg-menu-hover hover:text-menu-foreground"
         aria-haspopup="true"
       >
         <icon :name="item.icon ?? 'dots'" class="h-3.5 w-3.5 shrink-0" />
@@ -95,7 +94,7 @@ function onSelect(item: MenuItemAction): void {
         <span aria-hidden="true">›</span>
       </button>
       <div
-        class="invisible absolute left-full top-0 z-10 min-w-48 rounded-sm border border-edge bg-panel-2 py-1 shadow-xl group-hover/menu:visible group-has-[:focus-visible]/menu:visible"
+        class="invisible absolute left-full top-0 z-10 min-w-48 rounded-(--studio-menu-radius) border border-edge bg-menu-surface py-1 [box-shadow:var(--td-shadow-2)] group-hover/menu:visible group-has-[:focus-visible]/menu:visible"
       >
         <menu-items :items="item.items" @select="onSelect" />
       </div>
@@ -106,14 +105,13 @@ function onSelect(item: MenuItemAction): void {
 <style scoped>
 .menu-items__option--checked,
 .menu-items__option--checked:hover {
-  background: var(--color-accent);
-  color: #fff;
+  background: var(--color-menu-selected);
+  color: var(--color-menu-selected-ink);
 }
 
-/* hover 时按钮底色切换为 accent/danger，自带色值的子元素须同步翻白，
-   否则同色叠加不可见（勾选 ✓、快捷键）；禁用项无 hover 底色变化，排除 */
+/* 悬停时勾选和快捷键沿用菜单项前景色。 */
 .menu-items__item:not(:disabled):hover .menu-items__check,
 .menu-items__item:not(:disabled):hover .menu-items__shortcut {
-  color: var(--td-text-color-anti);
+  color: inherit;
 }
 </style>

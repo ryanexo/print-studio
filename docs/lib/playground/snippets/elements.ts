@@ -168,8 +168,8 @@ export function addStaticTableDemo(page: PageHandle): ShowcaseElement {
     props: {
       columns: [
         { title: '项目', width: 2, align: 'left' },
-        { title: '数量', width: 1, align: 'right' },
-        { title: '金额', width: 1, align: 'right' },
+        { title: '数量', width: 1, align: 'right', bodyStyle: { align: 'right' } },
+        { title: '金额', width: 1, align: 'right', bodyStyle: { align: 'right' } },
       ],
       rows: [
         ['纸张', '2', '100'],
@@ -213,13 +213,14 @@ export function configureDynamicTable(
         width: 3,
         widthMode: 'weight',
         align: 'left',
-        wrap: true,
+        bodyStyle: { wrap: true },
       },
       {
         title: '数量',
         bind: 'quantity',
         width: 1,
         align: 'right',
+        bodyStyle: { align: 'right' },
         format: { type: 'number', digits: 0 },
       },
       {
@@ -228,6 +229,7 @@ export function configureDynamicTable(
         width: 25,
         widthMode: 'percent',
         align: 'right',
+        bodyStyle: { align: 'right' },
         format: { type: 'currency', digits: 2 },
         nullText: '-',
       },

@@ -215,7 +215,7 @@ function onRotateDown(event: PointerEvent): void {
         <div
           v-for="(point, index) in pointPoints"
           :key="index"
-          class="pointer-events-auto absolute z-canvas-selection-handle h-2.5 w-2.5 border border-accent bg-white hover:bg-accent/20"
+          class="pointer-events-auto absolute z-canvas-selection-handle h-2.5 w-2.5 border border-accent bg-handle hover:bg-accent/20"
           :style="pointHandleStyle(point)"
           :title="trans('designer.selectionOverlay.dragEndpointTitle')"
           @pointerdown.stop.prevent="onPointDown($event, index)"
@@ -249,7 +249,7 @@ function onRotateDown(event: PointerEvent): void {
         <div
           v-for="handleId in HANDLES"
           :key="handleId"
-          class="pointer-events-auto absolute h-2 w-2 border border-accent bg-white"
+          class="pointer-events-auto absolute h-2 w-2 border border-accent bg-handle"
           :style="handleStyle(handleId)"
           @pointerdown.stop.prevent="onResizeDown($event, handleId)"
         ></div>
@@ -259,7 +259,7 @@ function onRotateDown(event: PointerEvent): void {
           :style="{ top: 0, marginLeft: '-0.5px' }"
         >
           <div
-            class="pointer-events-auto absolute h-4 w-4 -translate-x-1/2 -translate-y-6 cursor-grab rounded-full border border-accent bg-white hover:bg-accent/20"
+            class="pointer-events-auto absolute h-4 w-4 -translate-x-1/2 -translate-y-6 cursor-grab rounded-full border border-accent bg-handle hover:bg-accent/20"
             :style="{ left: 0, top: 0 }"
             :title="trans('designer.selectionOverlay.rotateTitle')"
             @pointerdown.stop.prevent="onRotateDown"
@@ -299,7 +299,7 @@ function onRotateDown(event: PointerEvent): void {
       <div
         v-for="handleId in handActive ? [] : CORNER_HANDLES"
         :key="handleId"
-        class="pointer-events-auto absolute h-2 w-2 border border-accent bg-white"
+        class="pointer-events-auto absolute h-2 w-2 border border-accent bg-handle"
         :style="handleStyle(handleId)"
         @pointerdown.stop.prevent="onResizeDown($event, handleId)"
       ></div>

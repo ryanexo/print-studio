@@ -230,7 +230,7 @@ watch(
             <path
               d="M2 2 21 17 12 18 8 26Z"
               fill="currentColor"
-              stroke="white"
+              stroke="var(--color-handle)"
               stroke-width="2"
             />
           </svg>
@@ -409,12 +409,12 @@ watch(
   height: 32px;
   border: 3px solid var(--color-accent);
   border-radius: 50%;
-  background: color-mix(in oklab, var(--color-accent) 15%, transparent);
+  background: var(--color-accent-pulse);
   animation: tutorial-guide-pulse 1.4s ease-out infinite;
 }
 .tutorial-guide__pulse--right {
   border-color: var(--color-danger);
-  background: color-mix(in oklab, var(--color-danger) 15%, transparent);
+  background: var(--color-danger-pulse);
 }
 .tutorial-guide__gesture {
   position: absolute;
@@ -422,8 +422,8 @@ watch(
   bottom: calc(100% + 8px);
   padding: 3px 8px;
   border-radius: 4px;
-  background: var(--color-accent);
-  color: var(--td-text-color-anti);
+  background: var(--color-accent-solid);
+  color: var(--color-on-accent);
   white-space: nowrap;
   font-size: 12px;
 }
@@ -432,7 +432,7 @@ watch(
   z-index: 20000;
   pointer-events: none;
   border: 2px dashed var(--color-accent);
-  background: color-mix(in oklab, var(--color-accent) 7%, transparent);
+  background: var(--color-accent-subtle);
 }
 .tutorial-guide__cursor {
   position: absolute;
@@ -459,7 +459,7 @@ watch(
   padding: 10px 16px;
   border: 1px solid var(--color-edge);
   border-radius: 8px;
-  box-shadow: 0 4px 24px #0003;
+  box-shadow: 0 4px 24px var(--color-shadow);
   background: var(--color-panel);
   color: var(--color-ink);
   font-size: 12px;

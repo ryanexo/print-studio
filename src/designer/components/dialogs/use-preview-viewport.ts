@@ -6,6 +6,13 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { clamp, mmToPx } from '@/core/units'
 import scrollbarStyles from '@/styles/scrollbar.css?raw'
 
+const PREVIEW_THEME_PROPERTIES = [
+  '--color-preview-canvas',
+  '--color-preview-scrollbar',
+  '--color-preview-scrollbar-hover',
+  '--color-shadow-soft',
+] as const
+
 interface PreviewPage {
   height: number
   thumbnail: string
@@ -154,7 +161,7 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
       return {
         height,
         thumbnail: `<!doctype html><html><head>${styles}<style>
-          html, body { margin: 0; padding: 0; background: white; overflow: hidden; }
+          html, body { margin: 0; padding: 0; overflow: hidden; }
           .print-page { margin: 0; box-shadow: none; zoom: ${scale}; }
         </style></head><body>${element.outerHTML}</body></html>`,
         width,
@@ -170,18 +177,36 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
     style.textContent = `@media screen {
       ${scrollbarStyles}
       html {
-        --scrollbar-track: #d0d0d0;
-        --scrollbar-thumb: #666;
-        --scrollbar-thumb-hover: #4d4d4d;
-        background: #e6e8eb;
+        --scrollbar-track: var(--color-preview-canvas);
+        --scrollbar-thumb: var(--color-preview-scrollbar);
+        --scrollbar-thumb-hover: var(--color-preview-scrollbar-hover);
+        background: var(--color-preview-canvas);
         overflow-anchor: none;
       }
       body { background: transparent; padding: 32px; width: max-content; min-width: 100%; }
-      .print-page { zoom: var(--preview-zoom, 1); margin: 0 auto 24px; box-shadow: 0 2px 10px #00000020; }
+      .print-page { zoom: var(--preview-zoom, 1); margin: 0 auto 24px; box-shadow: 0 2px 10px var(--color-shadow-soft); }
       .print-page:last-child { margin-bottom: 0; }
       .print-page.preview-hidden { display: none; }
     }`
     document.head.append(style)
+    const previewRoot = document.documentElement
+
+    function syncTheme(): void {
+      const colors = getComputedStyle(window.document.documentElement)
+      for (const property of PREVIEW_THEME_PROPERTIES) {
+        previewRoot.style.setProperty(
+          property,
+          colors.getPropertyValue(property).trim(),
+        )
+      }
+    }
+
+    syncTheme()
+    const themeObserver = new MutationObserver(syncTheme)
+    themeObserver.observe(window.document.documentElement, {
+      attributeFilter: ['theme-mode'],
+      attributes: true,
+    })
     updateScreen()
     selectPage(currentPage.value)
     target.addEventListener('scroll', syncCurrentPage, { passive: true })
@@ -189,6 +214,10 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
     disposeListeners = () => {
       target.removeEventListener('scroll', syncCurrentPage)
       target.removeEventListener('wheel', onWheel)
+      themeObserver.disconnect()
+      for (const property of PREVIEW_THEME_PROPERTIES) {
+        previewRoot.style.removeProperty(property)
+      }
       style.remove()
     }
   }

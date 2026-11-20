@@ -56,7 +56,7 @@ export function usePanelInteractions(store: EditorStore) {
 
   function startDrag(
     event: PointerEvent,
-    source: Omit<PanelDragState, 'target' | 'x' | 'y'>,
+    source: Omit<PanelDragState, 'sectionHeight' | 'target' | 'x' | 'y'>,
   ): void {
     if (event.button !== 0) {
       return
@@ -67,17 +67,14 @@ export function usePanelInteractions(store: EditorStore) {
     const column = handle.closest<HTMLElement>('[data-dock-column]')
     const group = handle.closest<HTMLElement>('[data-dock-group]')
     const surface = handle.closest<HTMLElement>('[data-panel-surface]')
-    const sourceColumn = store.panel.findColumn(source.columnId)
-    if (!sourceColumn) {
-      return
-    }
-    const wholeColumn =
-      store.panel.isWholeColumnDrag(source) &&
-      !surface?.classList.contains('panel-group__surface--popout')
+    const wholeColumn = !source.groupId
+    const fromPopout = surface?.classList.contains(
+      'panel-group__surface--popout',
+    )
     const collapsed = Boolean(
       column?.classList.contains('panel-column--collapsed') && !surface,
     )
-    let origin = surface ?? group
+    let origin = fromPopout ? surface : group
     if (wholeColumn) {
       origin = column
     } else if (collapsed && source.panelId) {
@@ -88,14 +85,9 @@ export function usePanelInteractions(store: EditorStore) {
       return
     }
     const width = rect.width
-    let height = rect.height
-    let headerOffset = 0
-    if (!wholeColumn) {
-      headerOffset = collapsed ? 22 : 18
-      height = rect.height + headerOffset
-    }
+    const height = rect.height
     const offsetX = Math.min(startX - rect.left, width)
-    const offsetY = startY - rect.top + headerOffset
+    const offsetY = startY - rect.top
     event.preventDefault()
     let started = false
     track(
@@ -104,9 +96,15 @@ export function usePanelInteractions(store: EditorStore) {
         if (!started) {
           started = true
           store.panel.beginDrag(
-            { ...source, x: startX, y: startY },
+            {
+              ...source,
+              sectionHeight: wholeColumn ? undefined : height,
+              x: startX,
+              y: startY,
+            },
             {
               collapsed,
+              fromPopout,
               height,
               width,
               x: rect.left,

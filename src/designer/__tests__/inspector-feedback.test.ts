@@ -72,7 +72,7 @@ describe('inspector field feedback', () => {
       const notice = version.get('[role="status"]')
       expect(notice.text()).toContain('已自动调整')
       expect(notice.text()).toContain('最低版本 2')
-      expect(notice.attributes('theme')).toBe('info')
+      expect(notice.get('.hint-text').attributes('theme')).toBe('info')
       expect(version.find('.inspector-field__highlight').exists()).toBe(true)
       expect(version.find('[role="alert"]').exists()).toBe(false)
     }
@@ -129,7 +129,7 @@ describe('inspector field feedback', () => {
     })
     const alert = wrapper.get('[role="alert"]')
     expect(alert.text()).toContain('至少 2')
-    expect(alert.attributes('theme')).toBe('error')
+    expect(alert.get('.hint-text').attributes('theme')).toBe('error')
 
     node.props.version = 0
     await nextTick()

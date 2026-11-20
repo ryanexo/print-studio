@@ -4,14 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Print Studio</title>
+    <link rel="stylesheet" href="/src/styles/login-theme.css" />
     <style>
       body {
         margin: 0;
         min-height: 100vh;
         display: grid;
         place-items: center;
-        background: #f4f6fa;
-        color: #202631;
+        background: var(--color-login-background);
+        color: var(--color-login-ink);
         font:
           15px system-ui,
           sans-serif;
@@ -19,9 +20,9 @@
       form {
         width: min(340px, calc(100vw - 64px));
         padding: 32px;
-        background: white;
+        background: var(--color-login-panel);
         border-radius: 12px;
-        box-shadow: 0 10px 40px #17213d1a;
+        box-shadow: 0 10px 40px var(--color-login-shadow);
       }
       h1 {
         font-size: 22px;
@@ -35,7 +36,7 @@
         box-sizing: border-box;
         width: 100%;
         padding: 10px;
-        border: 1px solid #b8c0cc;
+        border: 1px solid var(--color-login-edge);
         border-radius: 5px;
         font: inherit;
       }
@@ -45,8 +46,8 @@
         padding: 11px;
         border: 0;
         border-radius: 5px;
-        background: #366fea;
-        color: white;
+        background: var(--color-login-accent);
+        color: var(--color-login-on-accent);
         font: inherit;
         cursor: pointer;
       }
@@ -54,7 +55,7 @@
         opacity: 0.6;
       }
       p {
-        color: #b33a3a;
+        color: var(--color-login-danger);
         min-height: 1.4em;
       }
     </style>

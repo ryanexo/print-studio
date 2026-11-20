@@ -50,6 +50,6 @@ const lineStyle = computed(() => {
     v-if="dragGuide"
     class="pointer-events-none absolute inset-0 z-canvas-guide overflow-hidden"
   >
-    <div class="absolute bg-cyan-400/80" :style="lineStyle"></div>
+    <div class="absolute bg-guide/80" :style="lineStyle"></div>
   </div>
 </template>

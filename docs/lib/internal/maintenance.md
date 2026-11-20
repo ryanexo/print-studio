@@ -17,7 +17,11 @@ pnpm docs:build
 
 ## 设计器主题
 
-警告（琥珀色）与成功（绿色）在 `src/styles/main.css` 定义亮暗主题基色，由 `src/styles/tdesign-theme.css` 映射为 TDesign 色阶和交互状态。`t-alert` 在共享主题层使用低饱和底色、语义色边线和常规正文色，底色不复用焦点色。
+深色主题使用 `data-theme="dark"`。`theme-mode` 仍用于 TDesign 的深浅色模式；浅色模式标记为 `data-theme="daylight-blue"`，沿用现有浅色配色。背景、文字、边框、语义色、画布辅助标记及预览背景等颜色统一在 `src/styles/theme-colors.css` 定义，由 `src/styles/tdesign-theme.css` 映射为 TDesign 色阶和交互状态。打印预览将所需色板同步到预览 iframe，并随主题切换更新；纸张与打印内容使用文档自身的颜色。`t-alert` 使用低饱和底色、语义色边线和常规正文色。深色的输入框占位文字使用 `#8290A6`；实底主操作和危险操作使用独立底色配白字，按钮在默认、悬停、键盘聚焦和按下时均保持白字；实底警告继续使用亮琥珀底配深色文字。TDesign 的紧凑控件、普通控件、浮层和弹窗圆角分别收紧至 3、5、7、10px。
+
+深色主题下，文本变量标签在画布展示和编辑时均使用浅蓝底、深色文字；无效变量使用深红文字。
+
+打印预览从计算样式读取色板变量，因此 `theme-colors.css` 使用 `@theme static` 保留未生成 Tailwind 工具类的变量。独立登录页使用 `src/styles/login-theme.css` 的浅色色板和原生控件配色，不随设计器主题切换。
 
 ## 示例容器与浏览器检查
 

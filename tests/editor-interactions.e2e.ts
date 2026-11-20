@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 
@@ -59,6 +59,9 @@ test('pastes at the right-click position and emits the clipboard event', async (
     button: 'right',
     position: { x: 60 * scale, y: 75 * scale },
   })
+  await expect(
+    page.locator('[data-context-menu] [data-command="edit.selectAll"]'),
+  ).toBeVisible()
   await page
     .locator('[data-context-menu]')
     .getByRole('button', { name: /粘贴到光标位置/ })
@@ -74,6 +77,151 @@ test('pastes at the right-click position and emits the clipboard event', async (
   })
   expect(Math.abs(position.x - 55)).toBeLessThan(1)
   expect(Math.abs(position.y - 70)).toBeLessThan(1)
+})
+
+test('keeps canvas background settings separate from page editing', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(async () => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    await ctx.commands.execute('view.theme.dark')
+    await ctx.commands.execute('canvas.setBackground', 'default')
+  })
+
+  const canvas = page.locator('[data-tutorial-control="canvas-background"]')
+  const background = canvas.locator('..')
+  const surface = page.locator('[data-page-surface]').first()
+  await expect(background).toHaveCSS('background-color', 'rgb(69, 78, 90)')
+  const paperColor = await surface.evaluate((element) => {
+    return getComputedStyle(element).backgroundColor
+  })
+  const selectedId = await page.evaluate(() => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const store = ctx.store()
+    const node = store.element.add('rect', {
+      height: 10,
+      width: 10,
+      x: 25,
+      y: 25,
+    })
+    if (!node) {
+      throw new Error('Could not create the test element')
+    }
+    store.selection.set([node.id])
+    ctx.commands.invoke('edit.copy')
+    return node.id
+  })
+
+  await canvas.click({ button: 'right', position: { x: 50, y: 50 } })
+  const menu = page.locator('[data-context-menu]')
+  await expect(menu.locator('[data-command]')).toHaveCount(6)
+  await expect(
+    menu.locator('[data-command^="canvas.background."]'),
+  ).toHaveCount(6)
+  const changedEvent = page.waitForEvent('console', {
+    predicate: (message) =>
+      message.text().startsWith('canvas:background-changed '),
+  })
+  await menu.locator('[data-command="canvas.background.medium-gray"]').click()
+  await changedEvent
+  await expect(background).toHaveCSS('background-color', 'rgb(94, 94, 94)')
+
+  await canvas.click({ button: 'right', position: { x: 50, y: 50 } })
+  await menu.locator('[data-command="canvas.background.default"]').click()
+  await expect(background).toHaveCSS('background-color', 'rgb(69, 78, 90)')
+  expect(
+    await page.evaluate((id) => {
+      const ctx = (window as unknown as { __designer: EditorContext })
+        .__designer
+      return ctx.store().selection.has(id)
+    }, selectedId),
+  ).toBe(true)
+  await page.evaluate(async () => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    await ctx.commands.execute('view.theme.light')
+  })
+  await expect(background).toHaveCSS('background-color', 'rgb(217, 221, 229)')
+  await expect(surface).toHaveCSS('background-color', paperColor)
+})
+
+test('applies the dark palette and control states', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(async () => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    await ctx.commands.execute('view.theme.dark')
+    await ctx.commands.execute('data.manage')
+  })
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('body')).toHaveCSS(
+    'background-color',
+    'rgb(20, 27, 38)',
+  )
+  await page.getByRole('button', { exact: true, name: '新建' }).click()
+  const dialog = page.locator('.base-dialog:visible')
+  await expect(dialog).toHaveCSS('background-color', 'rgb(26, 35, 48)')
+  await expect(dialog).toHaveCSS('border-radius', '10px')
+  const input = page.getByPlaceholder('例如：data 或 items')
+  const field = input.locator(
+    'xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " t-input ")][1]',
+  )
+  await expect(field).toHaveCSS('background-color', 'rgb(23, 31, 43)')
+  await expect(field).toHaveCSS('border-radius', '5px')
+  expect(
+    await input.evaluate(
+      (element) => getComputedStyle(element, '::placeholder').color,
+    ),
+  ).toBe('rgb(130, 144, 166)')
+  await field.hover()
+  await expect(field).toHaveCSS('background-color', 'rgb(32, 43, 58)')
+  await input.focus()
+  await expect(field).toHaveCSS('border-top-color', 'rgb(64, 150, 255)')
+  await expect(field).toHaveCSS(
+    'box-shadow',
+    'rgba(22, 119, 255, 0.2) 0px 0px 0px 3px',
+  )
+  await input.fill('demo')
+
+  const primary = page.getByRole('button', { exact: true, name: '创建' })
+  await expect(primary).toHaveCSS('border-radius', '5px')
+  await expectSolidButton(primary, [
+    '21, 91, 215',
+    '23, 101, 224',
+    '18, 72, 181',
+  ])
+
+  await page.getByRole('button', { name: /删除.*demo/ }).click()
+  const danger = page.getByRole('button', { exact: true, name: '删除' })
+  await expectSolidButton(danger, ['197, 37, 53', '211, 41, 57', '169, 29, 44'])
+
+  async function expectSolidButton(
+    button: Locator,
+    [normal, hover, active]: [string, string, string],
+  ) {
+    async function expectColors(background: string) {
+      await expect(button).toHaveCSS('background-color', `rgb(${background})`)
+      await expect(button).toHaveCSS('border-top-color', `rgb(${background})`)
+      await expect(button).toHaveCSS('color', 'rgb(255, 255, 255)')
+    }
+
+    await page.mouse.move(0, 0)
+    await button.evaluate((element) => element.blur())
+    await expectColors(normal)
+    await page.keyboard.press('Shift')
+    await button.focus()
+    await expect(button).toBeFocused()
+    await expectColors(hover)
+    await button.evaluate((element) => element.blur())
+    await button.hover()
+    await expectColors(hover)
+    await page.mouse.down()
+    try {
+      await expectColors(active)
+    } finally {
+      await page.mouse.up()
+    }
+  }
 })
 
 for (const mode of ['light', 'dark'] as const) {
@@ -148,6 +296,63 @@ for (const mode of ['light', 'dark'] as const) {
   })
 }
 
+test('updates the print preview workspace when switching themes', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(async () => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    await ctx.commands.execute('view.theme.dark')
+    await ctx.commands.execute('export.preview')
+  })
+
+  const frame = page.locator<HTMLIFrameElement>('.preview-dialog__frame')
+  await expect(frame).toBeVisible()
+  async function previewColors() {
+    return frame.evaluate((element) => {
+      const document = element.contentDocument
+      const paper = document?.querySelector<HTMLElement>('.print-page')
+      if (!document || !paper) {
+        return undefined
+      }
+      return {
+        background: getComputedStyle(document.documentElement).backgroundColor,
+        paper: getComputedStyle(paper).backgroundColor,
+        scrollbar: document.documentElement.style.getPropertyValue(
+          '--color-preview-scrollbar',
+        ),
+      }
+    })
+  }
+
+  async function previewBackground() {
+    const colors = await previewColors()
+    return colors?.background
+  }
+
+  await expect.poll(previewBackground).toBe('rgb(15, 20, 28)')
+  const dark = await previewColors()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.evaluate(async () => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    await ctx.commands.execute('view.theme.light')
+  })
+  await expect.poll(previewBackground).toBe('rgb(230, 232, 235)')
+  const light = await previewColors()
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-theme',
+    'daylight-blue',
+  )
+  expect(dark?.scrollbar).not.toBe(light?.scrollbar)
+  expect(dark?.paper).toBe(light?.paper)
+
+  await page.evaluate(async () => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    await ctx.commands.execute('view.theme.dark')
+  })
+  await expect.poll(previewBackground).toBe('rgb(15, 20, 28)')
+})
+
 test('switches themes by keyboard through the command registry', async ({
   page,
 }) => {
@@ -187,8 +392,11 @@ test('switches themes by keyboard through the command registry', async ({
 test('opens submenus for hover and keyboard focus without retaining mouse focus', async ({
   page,
 }) => {
-  await page.locator('[data-menu-label="排版"]').click()
-  const trigger = page.getByRole('button', { exact: true, name: '图层' })
+  const menuButton = page.locator('[data-menu-label="排版"]')
+  await menuButton.click()
+  const trigger = menuButton
+    .locator('..')
+    .getByRole('button', { exact: true, name: '图层' })
   const submenuItem = page.locator('[data-command="element.bringForward"]')
 
   await trigger.hover()
@@ -309,6 +517,11 @@ test('keeps inline text editing active when clicking empty space inside its boun
 test('shows a transparent canvas editor with a compact variable button', async ({
   page,
 }) => {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await page.evaluate(async () => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    await ctx.commands.execute('view.theme.dark')
+  })
   const id = await page.evaluate(() => {
     const store = (
       window as unknown as { __designer: EditorContext }
@@ -352,11 +565,17 @@ test('shows a transparent canvas editor with a compact variable button', async (
   await picker.getByRole('button', { name: '当前页码' }).click()
   await picker.getByRole('button', { name: '应用' }).click()
   await expect(editor).toBeFocused()
-  await expect(editor.locator('.variable-text__chip')).toHaveText('当前页码')
+  const chip = editor.locator('.variable-text__chip')
+  await expect(chip).toHaveText('当前页码')
+  await expect(chip).toHaveCSS('background-color', 'rgb(226, 238, 255)')
+  await expect(chip).toHaveCSS('color', 'rgb(23, 74, 139)')
   await editor.press('Control+Enter')
   await expect
     .poll(() => readText(page, id))
     .toBe('Original{{ $document.pageNumber }}')
+  const previewChip = text.locator('.variable-text-preview .variable-text__chip')
+  await expect(previewChip).toHaveCSS('background-color', 'rgb(226, 238, 255)')
+  await expect(previewChip).toHaveCSS('color', 'rgb(23, 74, 139)')
 })
 
 test('keeps continuous and composed text input in element settings', async ({
@@ -496,4 +715,381 @@ test('keeps rotated elements aligned with their controls while dragging at diffe
     expect(restored?.x).toBeCloseTo(start.x, 0)
     expect(restored?.y).toBeCloseTo(start.y, 0)
   }
+})
+
+test('switches Inspector tabs by keyboard and persists section collapse', async ({
+  page,
+}) => {
+  const documentHeader = page.locator('[data-dock-tab="control"]')
+  const documentPanel = page.locator('[data-panel-content="control"]')
+  const pages = page.locator('[data-panel-content="pages"]')
+  const layers = page.locator('[data-panel-content="layers"]')
+  await expect(documentHeader).toHaveText('文档')
+  await expect(documentPanel.getByText('1 页', { exact: true })).toBeVisible()
+  await expect(pages.locator('[aria-current="page"]')).toHaveCount(1)
+
+  await documentPanel.getByRole('button', { name: '关闭操作提示' }).click()
+  await expect(documentPanel.getByRole('note')).toHaveCount(0)
+  const before = await layers.evaluate((element) => element.clientHeight)
+  await documentHeader.click()
+  await expect(documentHeader).toHaveAttribute('aria-expanded', 'false')
+  await expect(documentPanel).toBeHidden()
+  expect(
+    await layers.evaluate((element) => element.clientHeight),
+  ).toBeGreaterThan(before)
+
+  const pageTab = pages.getByRole('tab', { exact: true, name: '页面' })
+  const templateTab = pages.getByRole('tab', { exact: true, name: '模板' })
+  await pageTab.focus()
+  await pageTab.press('ArrowRight')
+  await expect(templateTab).toBeFocused()
+  await expect(templateTab).toHaveAttribute('aria-selected', 'true')
+  await expect(pages.locator('[data-page-row]')).toBeHidden()
+  const addedTemplate = page.waitForEvent('console', {
+    predicate: (message) => message.text().startsWith('template:added '),
+  })
+  await pages.getByRole('button', { exact: true, name: '新建模板' }).click()
+  await addedTemplate
+  await expect(pages.locator('[data-template-id]')).toHaveCount(2)
+
+  await page.reload()
+  await expect(documentHeader).toHaveAttribute('aria-expanded', 'false')
+  await documentHeader.click()
+  await expect(documentPanel).toBeVisible()
+})
+
+test('previews only the dragged Inspector section in its current state', async ({
+  page,
+}) => {
+  const header = page.locator('[data-dock-tab="control"]')
+  const section = page.locator('[data-dock-group]').filter({ has: header })
+  const preview = page.locator('.panel-dock__floating--dragging')
+  for (const expanded of [true, false]) {
+    if (!expanded) {
+      await header.click()
+    }
+    const bounds = await section.boundingBox()
+    const grip = await header.boundingBox()
+    if (!bounds || !grip) {
+      throw new Error('Missing Inspector section bounds')
+    }
+    await page.mouse.move(grip.x + 20, grip.y + grip.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(grip.x - 260, grip.y + 50, { steps: 5 })
+    await expect(preview).toBeVisible()
+    await expect(preview.locator('.panel-column__bar')).toHaveCount(0)
+    await expect(preview.locator('[data-dock-tab="control"]')).toHaveAttribute(
+      'aria-expanded',
+      String(expanded),
+    )
+    const previewContent = preview.locator('[data-panel-content="control"]')
+    if (expanded) {
+      await expect(previewContent).toBeVisible()
+    } else {
+      await expect(previewContent).toBeHidden()
+    }
+    const previewBounds = await preview.boundingBox()
+    expect(previewBounds?.height).toBeCloseTo(bounds.height, 0)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await expect(preview).toHaveCount(0)
+  }
+})
+
+test('paints the dragged Inspector above an overlapping drop target', async ({
+  page,
+}) => {
+  const documentTab = page.locator('[data-dock-tab="control"]')
+  const layersTab = page.locator('[data-dock-tab="layers"]')
+  const target = page.locator('[data-dock-group]').filter({ has: layersTab })
+  const dragged = page.locator('.panel-dock__floating--dragging')
+  const placeholder = page.locator('.panel-dock__preview')
+  const grip = await documentTab.boundingBox()
+  if (!grip) {
+    throw new Error('Missing document panel header')
+  }
+
+  await page.mouse.move(grip.x + 50, grip.y + grip.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(grip.x - 240, grip.y + 50, { steps: 5 })
+  await expect(dragged).toBeVisible()
+  const bounds = await target.boundingBox()
+  if (!bounds) {
+    throw new Error('Missing layers drop target')
+  }
+
+  const position = { x: bounds.x + bounds.width / 2, y: bounds.y + 90 }
+  await page.mouse.move(position.x, position.y, { steps: 5 })
+  await expect(placeholder).toBeVisible()
+  await expect(placeholder).not.toHaveClass(/--insertion/)
+  await expect(dragged.locator('[data-dock-tab="control"]')).toHaveText('文档')
+  await expect(placeholder).toHaveCSS('pointer-events', 'none')
+  await expect(dragged).toHaveCSS('pointer-events', 'none')
+
+  const paintOrder = await page.evaluate(({ x, y }) => {
+    const draggedPanel = document.querySelector<HTMLElement>(
+      '.panel-dock__floating--dragging',
+    )
+    const dropTarget = document.querySelector<HTMLElement>(
+      '.panel-dock__preview',
+    )
+    if (!draggedPanel || !dropTarget) {
+      throw new Error('Missing overlapping drag feedback')
+    }
+    draggedPanel.style.pointerEvents = 'auto'
+    dropTarget.style.pointerEvents = 'auto'
+    try {
+      return document
+        .elementsFromPoint(x, y)
+        .filter((element) => {
+          return element === draggedPanel || element === dropTarget
+        })
+        .map((element) => (element === draggedPanel ? 'panel' : 'target'))
+    } finally {
+      draggedPanel.style.removeProperty('pointer-events')
+      dropTarget.style.removeProperty('pointer-events')
+    }
+  }, position)
+  expect(paintOrder).toEqual(['panel', 'target'])
+
+  await page.mouse.up()
+  await expect(placeholder).toHaveCount(0)
+  await expect(target.locator('[data-dock-tab="control"]')).toBeVisible()
+})
+
+test('resizes the document and layers sections, preserves the minimum, and resets height', async ({
+  page,
+}) => {
+  const handles = page.locator('.panel-column__row-resize')
+  await expect(handles).toHaveCount(3)
+  const section = page
+    .locator('[data-dock-group]')
+    .filter({ has: page.locator('[data-dock-tab="control"]') })
+  const first = handles.first()
+  const before = await section.boundingBox()
+  const start = await first.boundingBox()
+  if (!before || !start) {
+    throw new Error('Missing row resize geometry')
+  }
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(start.x + start.width / 2, start.y - 180, { steps: 5 })
+  await page.mouse.up()
+  await expect(section).toHaveCSS('height', '120px')
+  await page.reload()
+  await expect(section).toHaveCSS('height', '120px')
+  await first.dblclick()
+  const resetSection = await section.boundingBox()
+  expect(resetSection?.height).toBeCloseTo(before.height, 0)
+
+  const layers = page
+    .locator('[data-dock-group]')
+    .filter({ has: page.locator('[data-dock-tab="layers"]') })
+  const layerHeight = await layers.boundingBox()
+  const last = await handles.last().boundingBox()
+  if (!last || !layerHeight) {
+    throw new Error('Missing layers resize geometry')
+  }
+  await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(
+    last.x + last.width / 2,
+    last.y + last.height / 2 - 60,
+    { steps: 5 },
+  )
+  await page.mouse.up()
+  const resizedLayers = await layers.boundingBox()
+  expect(resizedLayers?.height).toBeCloseTo(layerHeight.height - 60, 0)
+})
+
+test('keeps the page in view when changing the hand tool zoom', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    ctx.commands.invoke('view.zoomFit')
+  })
+  await page.getByRole('button', { name: '抓手（H）' }).click()
+  const canvas = page.locator('[data-tutorial-control="canvas-background"]')
+  const paper = canvas.locator('[data-page-surface]').first()
+  const bounds = await paper.boundingBox()
+  if (!bounds) {
+    throw new Error('Missing canvas page')
+  }
+  await page.mouse.move(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  )
+  await page.mouse.down()
+  await page.mouse.move(
+    bounds.x + bounds.width / 2 + 70,
+    bounds.y + bounds.height / 2 + 50,
+    { steps: 5 },
+  )
+  await page.mouse.up()
+  const before = await canvas.evaluate((element) => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const view = ctx.store().view
+    return {
+      x: (element.scrollLeft + element.clientWidth / 2) / view.pxPerMm,
+      y: (element.scrollTop + element.clientHeight / 2) / view.pxPerMm,
+    }
+  })
+  const zoom = page.locator('.options-bar input').first()
+  await zoom.fill('125')
+  await zoom.press('Tab')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as { __designer: EditorContext }
+          ).__designer.store().view.zoom,
+      ),
+    )
+    .toBe(1.25)
+  await expect(paper).toBeInViewport()
+  const after = await canvas.evaluate((element) => {
+    const view = (
+      window as unknown as { __designer: EditorContext }
+    ).__designer.store().view
+    return {
+      x: (element.scrollLeft + element.clientWidth / 2) / view.pxPerMm,
+      y: (element.scrollTop + element.clientHeight / 2) / view.pxPerMm,
+    }
+  })
+  expect(Math.abs(after.x - before.x)).toBeLessThan(3)
+  expect(Math.abs(after.y - before.y)).toBeLessThan(3)
+})
+
+test('adds an independent page without first applying a template', async ({
+  page,
+}) => {
+  const pages = page.locator('[data-panel-content="pages"]')
+  await pages.getByRole('button', { exact: true, name: '添加页面…' }).click()
+  const dialog = page.getByRole('dialog', { name: '添加页面' })
+  await expect(dialog.getByText(/由模板/)).toBeVisible()
+  await dialog.locator('.t-select').first().click()
+  await page.getByText('不使用模板', { exact: true }).click()
+  await expect(dialog.getByText(/由模板/)).toBeHidden()
+  const width = dialog.locator('.t-input-number input').first()
+  await expect(width).toBeEnabled()
+  await width.fill('123')
+  await width.press('Tab')
+  const added = page.waitForEvent('console', {
+    predicate: (message) => message.text().startsWith('page:added '),
+  })
+  await dialog.getByRole('button', { exact: true, name: '添加' }).click()
+  await added
+  const created = await page.evaluate(() => {
+    const { page, template } = (
+      window as unknown as { __designer: EditorContext }
+    ).__designer.store()
+    return {
+      elements: page.active.elements.length,
+      hasTemplate: Boolean(template.resolveFor(page.active)),
+      templateId: page.active.templateId,
+      width: page.active.width,
+    }
+  })
+  expect(created).toEqual({
+    elements: 0,
+    hasTemplate: false,
+    templateId: 'template-none',
+    width: 123,
+  })
+})
+
+test('filters nested layers and edits opacity through the Inspector', async ({
+  page,
+}) => {
+  const ids = await page.evaluate(() => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const store = ctx.store()
+    const text = store.element.add('text', { name: '过滤目标' })
+    const line = store.element.add('line', { name: '备用图层', visible: false })
+    const other = store.element.add('rect', { name: '独立图层' })
+    if (!text || !line || !other) {
+      throw new Error('Could not add test layers')
+    }
+    const group = store.elementGroup.create([text.id, line.id], '测试图层组')
+    if (!group) {
+      throw new Error('Could not group test layers')
+    }
+    store.elementGroup.setCollapsed(group.id, true)
+    store.selection.set([])
+    return { group: group.id, line: line.id, other: other.id, text: text.id }
+  })
+  const layers = page.locator('[data-panel-content="layers"]')
+  const group = layers.locator(`[data-layer-group-id="${ids.group}"]`)
+  const text = layers.locator(`[data-layer-id="${ids.text}"]`)
+  const line = layers.locator(`[data-layer-id="${ids.line}"]`)
+  const other = layers.locator(`[data-layer-id="${ids.other}"]`)
+  const opacity = layers.getByRole('spinbutton', { name: '不透明度（百分比）' })
+  const search = layers.getByRole('searchbox')
+  await expect(group).toBeVisible()
+  await expect(text).toHaveCount(0)
+  await expect(opacity).toBeDisabled()
+
+  await search.fill('文本')
+  await expect(text).toBeVisible()
+  await expect(text).toHaveAttribute('draggable', 'false')
+  await expect(line).toHaveCount(0)
+  await expect(other).toHaveCount(0)
+  await search.clear()
+  await expect(text).toHaveCount(0)
+  await layers.getByRole('button', { exact: true, name: '筛选图层' }).click()
+  await page
+    .locator('[data-context-menu]')
+    .getByRole('button', { name: '隐藏图层' })
+    .click()
+  await expect(line).toBeVisible()
+  await expect(other).toHaveCount(0)
+  await search.fill('无匹配')
+  await expect(layers.getByText('没有匹配的图层')).toBeVisible()
+  await layers.getByRole('button', { name: '清除搜索和筛选' }).click()
+  await expect(
+    group.getByRole('button', { name: '展开图层组' }),
+  ).toHaveAttribute('aria-expanded', 'false')
+  await expect(other).toHaveAttribute('draggable', 'true')
+
+  await other.getByRole('button', { exact: true, name: '独立图层' }).click()
+  await expect(opacity).toHaveValue('100')
+  const updated = page.waitForEvent('console', {
+    predicate: (message) => message.text().startsWith('element:updated '),
+  })
+  await opacity.fill('72')
+  await opacity.press('Tab')
+  await updated
+  expect(
+    await page.evaluate((id) => {
+      const ctx = (window as unknown as { __designer: EditorContext })
+        .__designer
+      return ctx.store().element.get(id)?.opacity
+    }, ids.other),
+  ).toBeCloseTo(0.72)
+  await page.evaluate(() => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    ctx.commands.invoke('edit.undo')
+    ctx.store().selection.set([])
+  })
+  await other.getByRole('button', { exact: true, name: '独立图层' }).click()
+  await expect(opacity).toHaveValue('100')
+
+  const slider = layers.getByRole('slider', { name: '不透明度' })
+  const committed = page.waitForEvent('console', {
+    predicate: (message) => message.text().startsWith('action:history.commit '),
+  })
+  await slider.press('ArrowLeft')
+  await committed
+  await expect(opacity).toHaveValue('99')
+  await expect(slider).toHaveAttribute('aria-valuetext', '99%')
+
+  await other.getByRole('button', { name: '更多操作：独立图层' }).click()
+  await expect(
+    page.locator('[data-context-menu] [data-command="edit.duplicate"]'),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await other.getByRole('button', { exact: true, name: '锁定' }).click()
+  await expect(opacity).toBeDisabled()
 })

@@ -41,10 +41,12 @@ const presentations = computed(() => {
 
 function floatingStyle(column: PanelColumn): Record<string, string> {
   const width = column.collapsed ? column.railWidth : column.width
+  const sectionHeight =
+    panel.drag?.columnId === column.id ? panel.drag.sectionHeight : undefined
   return {
     height: column.collapsed
       ? 'auto'
-      : `${Math.min(column.height, viewportHeight.value - 32)}px`,
+      : `${Math.min(sectionHeight ?? column.height, viewportHeight.value - 32)}px`,
     left: `${Math.max(0, Math.min(column.x, viewportWidth.value - width))}px`,
     top: `${Math.max(0, Math.min(column.y, viewportHeight.value - 180))}px`,
   }
@@ -111,23 +113,27 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
           :column="column"
           :collapsed="column.collapsed"
           :width="column.collapsed ? column.railWidth : column.width"
+          :section-preview="
+            panel.drag?.columnId === column.id &&
+            panel.drag.sectionHeight !== undefined
+          "
           :interactions="interactions"
         />
+        <div
+          v-if="interactions.preview.value"
+          class="panel-dock__preview fixed pointer-events-none"
+          :class="{
+            'panel-dock__preview--insertion':
+              interactions.preview.value.insertion,
+          }"
+          :style="{
+            left: `${interactions.preview.value.left}px`,
+            top: `${interactions.preview.value.top}px`,
+            width: `${interactions.preview.value.width}px`,
+            height: `${interactions.preview.value.height}px`,
+          }"
+        ></div>
       </div>
-      <div
-        v-if="interactions.preview.value"
-        class="panel-dock__preview fixed pointer-events-none [z-index:calc(var(--z-index-panel-float)_+_3)] [background:var(--color-accent-soft)] [outline:2px_solid_var(--color-accent)]"
-        :class="{
-          'panel-dock__preview--insertion':
-            interactions.preview.value.insertion,
-        }"
-        :style="{
-          left: `${interactions.preview.value.left}px`,
-          top: `${interactions.preview.value.top}px`,
-          width: `${interactions.preview.value.width}px`,
-          height: `${interactions.preview.value.height}px`,
-        }"
-      ></div>
     </teleport>
   </div>
 </template>
@@ -139,15 +145,17 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
   pointer-events: auto;
 }
 .panel-dock__floating--dragging {
-  z-index: 1;
+  z-index: 2;
   pointer-events: none;
-  opacity: 0.9;
   outline: 1px solid var(--color-accent);
 }
 .panel-dock__floating--dragging :deep(*) {
   pointer-events: none !important;
 }
 .panel-dock__preview {
+  z-index: 1;
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  outline: 2px solid var(--color-accent);
   outline-offset: -2px;
 }
 .panel-dock__preview--insertion {

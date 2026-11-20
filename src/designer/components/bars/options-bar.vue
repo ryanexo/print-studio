@@ -12,6 +12,7 @@ import { getContextInspectorSections } from '@/core/inspector'
 import { resolvePageExtensionNode } from '@/core/page-extensions'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { useElementDefinition } from '@/designer/context/use-element-definition'
+import { getStageService } from '@/designer/services/stage-service'
 import { findToolById } from '@/designer/tools'
 import { trans } from '@/locales/runtime'
 
@@ -168,7 +169,13 @@ const zoomValues = computed<SFormValues>({
   },
   set(values) {
     if (typeof values.zoom === 'number') {
-      store.view.setZoom(values.zoom / 100)
+      const value = values.zoom / 100
+      const stage = getStageService(store).getStageController()
+      if (stage?.zoomTo) {
+        stage.zoomTo(value)
+      } else {
+        store.view.setZoom(value)
+      }
     }
   },
 })

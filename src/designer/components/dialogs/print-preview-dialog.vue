@@ -360,7 +360,7 @@ watch(
             @click="selectPage(index + 1)"
           >
             <span
-              class="preview-dialog__thumbnail-paper block box-border max-w-full overflow-hidden bg-white [width:min(128px,_100%)] max-h-90 [border:1px_solid_var(--td-border-level-1-color)] [box-shadow:0_1px_4px_#00000014]"
+              class="preview-dialog__thumbnail-paper block box-border max-w-full overflow-hidden bg-paper [width:min(128px,_100%)] max-h-90 [border:1px_solid_var(--td-border-level-1-color)] [box-shadow:0_1px_4px_var(--color-shadow-soft)]"
               :style="{ aspectRatio: `${page.width} / ${page.height}` }"
             >
               <iframe
@@ -397,7 +397,7 @@ watch(
       </aside>
 
       <main
-        class="preview-dialog__stage relative flex-1 min-w-0 min-h-0 [background:#e6e8eb]"
+        class="preview-dialog__stage relative flex-1 min-w-0 min-h-0 bg-preview-canvas"
         :aria-busy="busy"
       >
         <iframe
@@ -598,8 +598,8 @@ watch(
   color: var(--td-brand-color);
 }
 .preview-dialog__icon-button:disabled {
-  cursor: default;
-  opacity: 0.35;
+  cursor: not-allowed;
+  color: var(--td-text-color-disabled);
 }
 .preview-dialog__icon-button:focus-visible,
 .preview-dialog__thumbnail:focus-visible {
@@ -757,7 +757,7 @@ watch(
     inset: 0 0 0 auto;
     width: min(320px, 100%);
     max-width: 100%;
-    box-shadow: -4px 0 16px #00000015;
+    box-shadow: -4px 0 16px var(--color-shadow-soft);
   }
   .preview-dialog__toolbar {
     padding: 6px 8px;

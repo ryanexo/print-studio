@@ -123,7 +123,7 @@ function cancel(): void {
   </base-dialog>
   <aside
     v-if="store.ui.exportDialog?.minimized"
-    class="export-progress-dialog__minimized fixed right-5 bottom-12 flex items-center gap-3 p-3.5 border border-edge bg-panel text-ink rounded-lg [z-index:var(--z-index-context-menu,_2000)] [box-shadow:0_6px_24px_rgb(0_0_0_/_25%)]"
+    class="export-progress-dialog__minimized fixed right-5 bottom-12 flex items-center gap-3 p-3.5 border border-edge bg-panel text-ink rounded-lg [z-index:var(--z-index-context-menu,_2000)] [box-shadow:0_6px_24px_var(--color-shadow)]"
     :aria-label="title"
   >
     <button

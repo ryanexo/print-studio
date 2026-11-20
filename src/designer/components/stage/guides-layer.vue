@@ -137,7 +137,7 @@ function lineStyle(guide: Guide): Record<string, string> {
         :class="
           store.selection.selectedGuideId === guide.id
             ? 'bg-accent'
-            : 'bg-cyan-400/80'
+            : 'bg-guide/80'
         "
         :style="lineStyle(guide)"
       ></div>
