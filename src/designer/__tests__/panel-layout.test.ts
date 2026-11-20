@@ -14,6 +14,7 @@ import panelDockSource from '../components/panels/panel-dock.vue?raw'
 import { getEditorContext } from '../context/editor-context'
 import { bindStoreEvents } from '../events/store-event-bindings'
 import { useEditorStore } from '../stores/editor-store'
+import { PANEL_WIDTH_DEFAULT } from '../stores/types'
 
 registerBuiltinElements()
 
@@ -322,9 +323,14 @@ describe('panel layout', () => {
     expect(panel.openGroupId).toBe(first.id)
     panel.activate(first.id, 'two', true)
     expect(panel.openGroupId).toBeNull()
-    panel.resizeGroups(column.id, first.id, column.groups[1].id, 0.3, 2)
-    expect(first.weight).toBeCloseTo(0.6)
-    expect(column.groups[1].weight).toBeCloseTo(1.4)
+    panel.resizeGroups(column.id, {
+      [column.groups[1].id]: 240,
+      [first.id]: 60,
+    })
+    expect(first.height).toBe(120)
+    expect(column.groups[1].height).toBe(240)
+    panel.resizeGroups(column.id, { [first.id]: null })
+    expect(first.height).toBeUndefined()
   })
 
   it('persists layout independently of document history and restores it on startup', () => {
@@ -332,7 +338,9 @@ describe('panel layout', () => {
     const column = getColumn()
     const before = JSON.stringify(useEditorStore().document.data)
     panel.toggleColumn(column.id)
+    panel.toggleGroup(column.id, column.groups[1].id)
     panel.resizeColumn(column.id, 45)
+    panel.resizeGroups(column.id, { [column.groups[1].id]: 178 })
     panel.persist()
     const saved = JSON.stringify(panel.layout)
     expect(JSON.stringify(useEditorStore().document.data)).toBe(before)
@@ -342,6 +350,9 @@ describe('panel layout', () => {
     const restored = registerPanels()
     expect(JSON.stringify(restored.layout)).toBe(saved)
     expect(allPanelIds()).toEqual(['one', 'two', 'three'])
+    expect(getColumn().groups[1].collapsed).toBe(true)
+    restored.ensureVisible('two')
+    expect(getColumn().groups[1].collapsed).toBeUndefined()
   })
 
   it('sanitizes corrupted sizes, duplicate panels and stale active tabs', () => {
@@ -531,11 +542,14 @@ describe('panel layout', () => {
         '.panel-dock__floating--dragging',
       )
       expect(floating).not.toBeNull()
+      expect(Boolean(floating?.querySelector('.panel-column__bar'))).toBe(
+        source === 'column',
+      )
       expect(floating?.querySelectorAll('input')).toHaveLength(
         source === 'column' ? 3 : 1,
       )
       expect(floating?.style.left).toBe('150px')
-      expect(floating?.style.top).toBe(source === 'column' ? '100px' : '82px')
+      expect(floating?.style.top).toBe('100px')
       expect(document.querySelector('.panel-dock__preview')).toBeNull()
       expect(panel.floatingColumns).toHaveLength(1)
       expect(localStorage.getItem('print-studio:panel-layout')).toBe(saved)
@@ -543,7 +557,7 @@ describe('panel layout', () => {
       dispatchPointer(window, 'pointermove', 250, 150)
       await nextTick()
       expect(floating?.style.left).toBe('200px')
-      expect(floating?.style.top).toBe(source === 'column' ? '130px' : '112px')
+      expect(floating?.style.top).toBe('130px')
       dispatchPointer(window, 'pointercancel')
       await nextTick()
       expect(JSON.stringify(panel.layout)).toBe(before)
@@ -589,7 +603,8 @@ describe('panel layout', () => {
       )
       expect(floating?.classList).toContain('panel-column--collapsed')
       expect(floating?.style.width).toBe(`${railWidth}px`)
-      expect(floating?.style.top).toBe('178px')
+      expect(floating?.style.top).toBe('200px')
+      expect(floating?.querySelector('.panel-column__bar')).toBeNull()
       expect(floating?.querySelector('[data-panel-surface]')).toBeNull()
       expect(floating?.querySelectorAll('[data-dock-tab]')).toHaveLength(1)
       expect(Boolean(floating?.querySelector('.panel-group__label'))).toBe(
@@ -633,7 +648,7 @@ describe('panel layout', () => {
     disposers.push(() => wrapper.unmount())
     const surface = wrapper.get('[data-panel-surface]')
     vi.spyOn(surface.element, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(400, 100, 280, 400),
+      new DOMRect(400, 100, PANEL_WIDTH_DEFAULT, 400),
     )
     const originalElementFromPoint = document.elementFromPoint
     document.elementFromPoint = vi.fn(() => document.body)
@@ -651,7 +666,7 @@ describe('panel layout', () => {
     const floating = document.querySelector('.panel-dock__floating--dragging')
     expect(floating?.classList).not.toContain('panel-column--collapsed')
     expect(floating?.querySelectorAll('input')).toHaveLength(1)
-    expect(panel.floatingColumns[0].width).toBe(280)
+    expect(panel.floatingColumns[0].width).toBe(PANEL_WIDTH_DEFAULT)
     expect(panel.openGroupId).toBeNull()
     dispatchPointer(window, 'pointercancel')
   })
@@ -727,7 +742,14 @@ describe('panel layout', () => {
         throw new Error('Missing floating panel')
       }
       input.value = 'retained'
-      vi.spyOn(floating, 'getBoundingClientRect').mockReturnValue(
+      const origin =
+        source === 'column'
+          ? floating
+          : floating.querySelector('[data-dock-group]')
+      if (!origin) {
+        throw new Error('Missing drag origin')
+      }
+      vi.spyOn(origin, 'getBoundingClientRect').mockReturnValue(
         new DOMRect(120, 90, 280, 480),
       )
       const originalElementFromPoint = document.elementFromPoint

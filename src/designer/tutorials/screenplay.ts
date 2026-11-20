@@ -518,6 +518,10 @@ export function buildTutorialOperations(
 
   begin()
   click(
+    { id: 'pages.templates-tab' },
+    trans('designer.tutorialPlayback.templatesTabHint'),
+  )
+  click(
     { id: 'pages.new-template' },
     trans('designer.tutorialPlayback.newTemplateHint'),
   )

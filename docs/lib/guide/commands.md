@@ -114,6 +114,8 @@ studio.use(myCommands)
 
 视口中心、鼠标位置或原始文档坐标可以落在其他页面；若该页面容得下完整选区，粘贴后该页面将成为活动页。粘贴位置不可用，或没有页面容得下指定位置的选区包围盒时，改为在当前页面居中粘贴，不缩放元素。
 
+页面空白处右键提供粘贴和全选；页面外的画布右键提供背景预设及自定义颜色。
+
 ### 页面（page）
 
 | 命令 id               | 说明                                     |
@@ -166,7 +168,7 @@ studio.use(myCommands)
 
 | 命令 id | 说明 |
 | --- | --- |
-| `view.zoomIn` / `view.zoomOut` | 放大 / 缩小画布 |
+| `view.zoomIn` / `view.zoomOut` | 围绕当前视图放大 / 缩小画布，优先保留可见页面 |
 | `view.zoomFit` | 缩放至适配窗口 |
 | `view.zoomActual` | 恢复 100% |
 | `view.centerPages` | 视图居中页面 |
@@ -189,13 +191,13 @@ studio.use(myCommands)
 
 ### 帮助与右键
 
-| 命令 id                       | 说明                                       |
-| ----------------------------- | ------------------------------------------ |
-| `help.tutorials`              | 打开新手引导                               |
-| `element.openSettings`        | 打开元素设置对话框（仅同类型选区可用）     |
-| `element.resetPreviewSize`    | 重置自适应元素为实测高度                   |
-| `template.pageSetup`          | 打开模板编辑中的页面设置；参数 `[pageId?]` |
-| `guide.delete` / `guide.edit` | 参考线右键菜单：删除 / 编辑                |
+| 命令 id | 说明 |
+| --- | --- |
+| `help.tutorials` | 打开「学习使用 Print Studio」，仅提供「销售送货单」教程 |
+| `element.openSettings` | 打开元素设置对话框（仅同类型选区可用） |
+| `element.resetPreviewSize` | 重置自适应元素为实测高度 |
+| `template.pageSetup` | 打开模板编辑中的页面设置；参数 `[pageId?]` |
+| `guide.delete` / `guide.edit` | 参考线右键菜单：删除 / 编辑 |
 
 ### 动态命令（按模式生成）
 
@@ -230,7 +232,8 @@ studio.use(myCommands)
 | `file.templateLibrary` | 打开模板库对话框 |
 | `templateLibrary.apply` / `.create` / `.upload` / `.update` / `.delete` | 模板库操作：选用 / 存入当前文档 / 上传 JSON / 更新 / 删除；Provider 未实现对应能力时提示只读 |
 | `view.resetPanels` | 重置面板布局 |
-| `tutorial.start` / `tutorial.activateEvenPage` / `tutorial.next` / `tutorial.exit` / `tutorial.finish` | 新手引导流程控制 |
+| `tutorial.start` | 从教程对话框启动「销售送货单」；参数仅接受 `delivery`，其他值不会启动播放 |
+| `tutorial.activateEvenPage` / `tutorial.next` / `tutorial.exit` / `tutorial.finish` | 新手引导流程控制 |
 
 ## 相关阅读
 

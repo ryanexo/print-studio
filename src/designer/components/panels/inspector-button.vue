@@ -1,0 +1,41 @@
+<script setup lang="ts">
+import Icon from '../ui/icon.vue'
+
+const props = defineProps<{
+  active?: boolean
+  disabled?: boolean
+  icon: string
+  label: string
+  stopPropagation?: boolean
+}>()
+
+const emit = defineEmits<{ click: [event: MouseEvent] }>()
+
+function onClick(event: MouseEvent): void {
+  if (props.stopPropagation) {
+    event.stopPropagation()
+  }
+
+  emit('click', event)
+}
+</script>
+
+<template>
+  <button
+    type="button"
+    class="inline-flex size-7 shrink-0 items-center justify-center rounded-sm focus-visible:[outline:1px_solid_var(--color-focus-border)] focus-visible:[outline-offset:-2px]! enabled:hover:bg-panel-3 enabled:hover:text-ink enabled:active:bg-accent-soft enabled:active:text-ink"
+    :class="{
+      'bg-accent-soft': active && !disabled,
+      'text-ink': active && !disabled,
+      'text-ink-dim': !active && !disabled,
+      'text-ink-disabled': disabled,
+    }"
+    :title="label"
+    :aria-label="label"
+    :disabled="disabled"
+    @click="onClick"
+    @dblclick.stop
+  >
+    <icon :name="icon" class="size-4" />
+  </button>
+</template>

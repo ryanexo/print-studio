@@ -22,11 +22,13 @@ const theme = computed(() => {
 </script>
 
 <template>
-  <t-alert
-    class="hint-text min-w-0 max-w-full text-start"
-    :close-btn="false"
-    :theme="theme"
-  >
-    <slot>{{ text }}</slot>
-  </t-alert>
+  <div class="max-w-full">
+    <t-alert
+      class="hint-text min-w-0 max-w-full text-start"
+      :close-btn="false"
+      :theme="theme"
+    >
+      <slot>{{ text }}</slot>
+    </t-alert>
+  </div>
 </template>

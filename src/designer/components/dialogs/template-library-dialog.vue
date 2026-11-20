@@ -614,7 +614,7 @@ onScopeDispose(() => {
                   v-for="entry in section.entries"
                   :key="`${section.providerId}:${entry.id}`"
                   type="button"
-                  class="template-library__card relative flex flex-col min-w-0 overflow-hidden border border-edge rounded-lg bg-panel text-ink text-left cursor-pointer p-0 hover:[border-color:var(--td-brand-color)] hover:[transform:translateY(-2px)] hover:[box-shadow:0_5px_16px_#00000012]"
+                  class="template-library__card relative flex flex-col min-w-0 overflow-hidden border border-edge rounded-lg bg-panel text-ink text-left cursor-pointer p-0 hover:[border-color:var(--td-brand-color)] hover:[transform:translateY(-2px)] hover:[box-shadow:0_5px_16px_var(--color-shadow-soft)]"
                   :class="{
                     'template-library__card--active': selectedEntry === entry,
                   }"
@@ -649,7 +649,7 @@ onScopeDispose(() => {
                   </span>
                   <span
                     v-if="selectedEntry === entry"
-                    class="template-library__selected absolute top-2 right-2 text-caption rounded text-white [padding:3px_6px] [background:var(--td-brand-color)]"
+                    class="template-library__selected absolute top-2 right-2 text-caption rounded text-on-accent [padding:3px_6px] bg-accent-solid"
                   >
                     {{ trans('designer.templateLibrary.selected') }}
                   </span>

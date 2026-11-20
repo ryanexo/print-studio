@@ -309,7 +309,7 @@ onBeforeUnmount(restoreFocus)
 
 <style>
 .base-dialog-host {
-  --td-mask-active: rgb(0 0 0 / 60%);
+  --td-mask-active: var(--color-mask);
 }
 
 .base-dialog-host .t-dialog__mask {
@@ -330,7 +330,8 @@ onBeforeUnmount(restoreFocus)
   max-height: 100%;
   padding: 0;
   overflow: hidden;
-  border-radius: var(--td-radius-default);
+  border: var(--studio-dialog-border, 0);
+  border-radius: var(--studio-dialog-radius, var(--td-radius-default));
   box-shadow: var(--td-shadow-3);
 }
 

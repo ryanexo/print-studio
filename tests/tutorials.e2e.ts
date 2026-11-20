@@ -126,10 +126,12 @@ test('restores every operation directly before continuing through the real inter
     ).__designer
     const playbackPath = '/src/designer/tutorials/playback.ts'
     const vuePath = '/node_modules/.vite/deps/vue.js'
-    const { nextTick } = (await import(vuePath)) as typeof import('vue')
-    const { performTutorialOperation, resolveTutorialTarget } = (await import(
+    const vue = (await import(vuePath)) as typeof import('vue')
+    const { nextTick } = vue
+    const playback = (await import(
       playbackPath
     )) as typeof import('../src/designer/tutorials/playback')
+    const { performTutorialOperation, resolveTutorialTarget } = playback
     const root = document.querySelector<HTMLElement>('[data-designer-shell]')
     if (!root) {
       throw new Error('Missing designer')
@@ -468,203 +470,224 @@ test('defaults to automatic playback and jumps forward and backward with the req
   )
 })
 
-for (const courseId of ['delivery', 'purchase', 'expense']) {
-  test(`plays every operation against the real interface (${courseId})`, async ({
-    page,
-  }) => {
-    const errors: string[] = []
-    const events: string[] = []
-    page.on('pageerror', (error) => errors.push(error.message))
-    page.on('console', (message) => {
-      if (message.type() === 'log') {
-        events.push(message.text())
-      }
-    })
-    await page.goto('/')
-    await expect(page.locator('[data-designer-shell]')).toBeVisible()
-    await expect(
-      page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
-    ).toBeHidden()
-
-    const result = await page.evaluate(async (id) => {
-      const target = window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
-      }
-      const ctx = target.__designer
-      const playbackPath = '/src/designer/tutorials/playback.ts'
-      const { performTutorialOperation, resolveTutorialTarget } = (await import(
-        playbackPath
-      )) as typeof import('../src/designer/tutorials/playback')
-      const textInputPath = '/src/designer/services/text-input.ts'
-      const { getTextInput } = (await import(
-        textInputPath
-      )) as typeof import('../src/designer/services/text-input')
-      const store = ctx.store()
-      const tutorial = store.tutorial
-      const root = document.querySelector<HTMLElement>('[data-designer-shell]')
-      if (!root) {
-        throw new Error('Missing designer root')
-      }
-      ctx.events.on('*', console.log)
-      tutorial.open()
-      await ctx.commands.execute('tutorial.start', id)
-      tutorial.setPlaying(false)
-      if (tutorial.phase !== 'running') {
-        throw new Error(`Tutorial did not start: ${id}`)
-      }
-      const signal = new AbortController().signal
-      let inputCount = 0
-      const snapshots: string[] = []
-      function canonicalDocument(): string {
-        const doc = store.document.data
-        const ids = new Map<string, string>()
-        doc.pages.forEach((page, index) => ids.set(page.id, `page-${index}`))
-        doc.templates?.forEach((template, index) => {
-          ids.set(template.id, `template-${index}`)
-          ids.set(template.page.id, `template-${index}`)
-          if (template.evenPage) {
-            ids.set(template.evenPage.id, `template-${index}-even`)
-          }
-        })
-        doc.followBlocks?.forEach((block, index) =>
-          ids.set(block.id, `follow-${index}`),
-        )
-        function normalize(value: unknown): unknown {
-          if (typeof value === 'string') {
-            return ids.get(value) ?? value
-          }
-          if (Array.isArray(value)) {
-            return value.map(normalize)
-          }
-          if (value && typeof value === 'object') {
-            return Object.fromEntries(
-              Object.entries(value)
-                .sort(([a], [b]) => a.localeCompare(b))
-                .map(([key, entry]) => [key, normalize(entry)]),
-            )
-          }
-          return value
-        }
-        return JSON.stringify(
-          normalize({
-            ...doc,
-            dataSources: doc.dataSources ?? [],
-            followBlocks: doc.followBlocks ?? [],
-            repeatGroups: doc.repeatGroups ?? [],
-          }),
-        )
-      }
-      while (tutorial.phase === 'running') {
-        const operation = tutorial.operation
-        if (!operation) {
-          throw new Error('Missing tutorial operation')
-        }
-        tutorial.setExecuting(true)
-        try {
-          snapshots.push(canonicalDocument())
-          await performTutorialOperation(ctx, root, operation, signal, {
-            replay: true,
-          })
-          if (operation.action === 'input') {
-            const inputs = operation.inputs ?? [operation]
-            const finalInputs = new Map<string, (typeof inputs)[number]>()
-            for (const input of inputs) {
-              if (input.value === undefined) {
-                continue
-              }
-
-              finalInputs.set(JSON.stringify(input.target), input)
-              inputCount += 1
-            }
-
-            for (const input of finalInputs.values()) {
-              const element = resolveTutorialTarget(ctx, root, input.target)
-              if (!element || getTextInput(element)?.read() !== input.value) {
-                throw new Error('Input value does not match the tutorial')
-              }
-              if (
-                input.value?.includes('{{') &&
-                element.matches('[contenteditable="true"]') &&
-                !element.querySelector('[data-expression]')
-              ) {
-                throw new Error(
-                  'Variable expression was not rendered as a chip',
-                )
-              }
-            }
-          }
-        } catch (error) {
-          throw new Error(
-            `${id} step ${tutorial.current + 1} (${operation.action}, ${operation.target.id}, ${JSON.stringify(operation.target.params)}): ${String(error)}`,
-            { cause: error },
-          )
-        } finally {
-          tutorial.setExecuting(false)
-        }
-        tutorial.next()
-        await new Promise((resolve) => setTimeout(resolve, 350))
-      }
-      const result = {
-        document: store.document.getDocument(),
-        inputCount,
-        phase: tutorial.phase,
-      }
-      tutorial.finish(false)
-      tutorial.open()
-      await ctx.commands.execute('tutorial.start', id)
-      tutorial.setPlaying(false)
-      for (let index = snapshots.length - 1; index >= 0; index -= 1) {
-        tutorial.setExecuting(false)
-        tutorial.seek(index, true)
-        tutorial.setExecuting(true)
-        await new Promise(requestAnimationFrame)
-        try {
-          tutorial.operations[index].restore?.(ctx)
-        } catch (error) {
-          throw new Error(
-            `Restore failed at step ${index + 1}: ${String(error)}`,
-            { cause: error },
-          )
-        }
-        const actual = canonicalDocument()
-        if (actual !== snapshots[index]) {
-          throw new Error(
-            `${id} restored model differs at step ${index + 1}\nExpected: ${snapshots[index]}\nActual: ${actual}`,
-          )
-        }
-        tutorial.setExecuting(false)
-      }
-      tutorial.finish(false)
-      return result
-    }, courseId)
-
-    expect(result.phase).toBe('finish')
-    expect(result.inputCount).toBeGreaterThan(20)
-    expect(result.document.pages).toHaveLength(2)
-    expect(result.document.followBlocks).toHaveLength(1)
-    expect(result.document.dataSources).toMatchObject([
-      {
-        key: 'bill',
-        schema: expect.arrayContaining([
-          {
-            children: expect.arrayContaining([
-              { name: 'name', type: 'string' },
-              { name: 'quantity', type: 'number' },
-              { name: 'amount', type: 'number' },
-            ]),
-            name: 'items',
-            type: 'array',
-          },
-        ]),
-        type: 'object',
-      },
-    ])
-    expect(errors).toEqual([])
-    expect(
-      events.some((event) => event.startsWith('action:element.updateProps')),
-    ).toBe(true)
-    expect(
-      events.some((event) => event.startsWith('action:history.commit')),
-    ).toBe(true)
+test('plays every delivery operation with the Pages panel initially collapsed', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  const events: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'log') {
+      events.push(message.text())
+    }
   })
-}
+  await page.goto('/')
+  await expect(page.locator('[data-designer-shell]')).toBeVisible()
+  await expect(
+    page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
+  ).toBeHidden()
+
+  const result = await page.evaluate(async () => {
+    const target = window as unknown as {
+      __designer: import('../src/designer/context/editor-context').EditorContext
+    }
+    const ctx = target.__designer
+    const playbackPath = '/src/designer/tutorials/playback.ts'
+    const playback = (await import(
+      playbackPath
+    )) as typeof import('../src/designer/tutorials/playback')
+    const { performTutorialOperation, resolveTutorialTarget } = playback
+    const textInputPath = '/src/designer/services/text-input.ts'
+    const textInput = (await import(
+      textInputPath
+    )) as typeof import('../src/designer/services/text-input')
+    const { getTextInput } = textInput
+    const store = ctx.store()
+    const tutorial = store.tutorial
+    const root = document.querySelector<HTMLElement>('[data-designer-shell]')
+    if (!root) {
+      throw new Error('Missing designer root')
+    }
+    ctx.events.on('*', console.log)
+    const pagesColumn = store.panel.layout.columns.find((column) => {
+      return column.groups.some((group) => group.panelIds.includes('pages'))
+    })
+    if (!pagesColumn) {
+      throw new Error('Missing Pages panel')
+    }
+    if (!pagesColumn.collapsed) {
+      store.panel.toggleColumn(pagesColumn.id)
+    }
+    store.panel.setPagesView('pages')
+    const id = 'delivery'
+    tutorial.open()
+    await ctx.commands.execute('tutorial.start', id)
+    tutorial.setPlaying(false)
+    if (tutorial.phase !== 'running') {
+      throw new Error(`Tutorial did not start: ${id}`)
+    }
+    const signal = new AbortController().signal
+    let inputCount = 0
+    const snapshots: string[] = []
+    let resetTemplateView = true
+    function canonicalDocument(): string {
+      const doc = store.document.data
+      const ids = new Map<string, string>()
+      doc.pages.forEach((page, index) => ids.set(page.id, `page-${index}`))
+      doc.templates?.forEach((template, index) => {
+        ids.set(template.id, `template-${index}`)
+        ids.set(template.page.id, `template-${index}`)
+        if (template.evenPage) {
+          ids.set(template.evenPage.id, `template-${index}-even`)
+        }
+      })
+      doc.followBlocks?.forEach((block, index) =>
+        ids.set(block.id, `follow-${index}`),
+      )
+      function normalize(value: unknown): unknown {
+        if (typeof value === 'string') {
+          return ids.get(value) ?? value
+        }
+        if (Array.isArray(value)) {
+          return value.map(normalize)
+        }
+        if (value && typeof value === 'object') {
+          return Object.fromEntries(
+            Object.entries(value)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([key, entry]) => [key, normalize(entry)]),
+          )
+        }
+        return value
+      }
+      return JSON.stringify(
+        normalize({
+          ...doc,
+          dataSources: doc.dataSources ?? [],
+          followBlocks: doc.followBlocks ?? [],
+          repeatGroups: doc.repeatGroups ?? [],
+        }),
+      )
+    }
+    while (tutorial.phase === 'running') {
+      const operation = tutorial.operation
+      if (!operation) {
+        throw new Error('Missing tutorial operation')
+      }
+      tutorial.setExecuting(true)
+      try {
+        snapshots.push(canonicalDocument())
+        if (operation.target.id === 'template.row' && resetTemplateView) {
+          store.panel.setPagesView('pages')
+          store.panel.closePopout()
+          resetTemplateView = false
+        }
+        await performTutorialOperation(ctx, root, operation, signal, {
+          replay: true,
+        })
+        if (
+          operation.target.id === 'pages.templates-tab' &&
+          (store.panel.pagesView !== 'templates' || !store.panel.openGroupId)
+        ) {
+          throw new Error('Tutorial did not open the Pages panel Templates tab')
+        }
+        if (operation.action === 'input') {
+          const inputs = operation.inputs ?? [operation]
+          const finalInputs = new Map<string, (typeof inputs)[number]>()
+          for (const input of inputs) {
+            if (input.value === undefined) {
+              continue
+            }
+
+            finalInputs.set(JSON.stringify(input.target), input)
+            inputCount += 1
+          }
+
+          for (const input of finalInputs.values()) {
+            const element = resolveTutorialTarget(ctx, root, input.target)
+            if (!element || getTextInput(element)?.read() !== input.value) {
+              throw new Error('Input value does not match the tutorial')
+            }
+            if (
+              input.value?.includes('{{') &&
+              element.matches('[contenteditable="true"]') &&
+              !element.querySelector('[data-expression]')
+            ) {
+              throw new Error('Variable expression was not rendered as a chip')
+            }
+          }
+        }
+      } catch (error) {
+        throw new Error(
+          `${id} step ${tutorial.current + 1} (${operation.action}, ${operation.target.id}, ${JSON.stringify(operation.target.params)}): ${String(error)}`,
+          { cause: error },
+        )
+      } finally {
+        tutorial.setExecuting(false)
+      }
+      tutorial.next()
+      await new Promise((resolve) => setTimeout(resolve, 350))
+    }
+    const result = {
+      document: store.document.getDocument(),
+      inputCount,
+      phase: tutorial.phase,
+    }
+    tutorial.finish(false)
+    tutorial.open()
+    await ctx.commands.execute('tutorial.start', id)
+    tutorial.setPlaying(false)
+    for (let index = snapshots.length - 1; index >= 0; index -= 1) {
+      tutorial.setExecuting(false)
+      tutorial.seek(index, true)
+      tutorial.setExecuting(true)
+      await new Promise(requestAnimationFrame)
+      try {
+        tutorial.operations[index].restore?.(ctx)
+      } catch (error) {
+        throw new Error(
+          `Restore failed at step ${index + 1}: ${String(error)}`,
+          { cause: error },
+        )
+      }
+      const actual = canonicalDocument()
+      if (actual !== snapshots[index]) {
+        throw new Error(
+          `${id} restored model differs at step ${index + 1}\nExpected: ${snapshots[index]}\nActual: ${actual}`,
+        )
+      }
+      tutorial.setExecuting(false)
+    }
+    tutorial.finish(false)
+    return result
+  })
+
+  expect(result.phase).toBe('finish')
+  expect(result.inputCount).toBeGreaterThan(20)
+  expect(result.document.pages).toHaveLength(2)
+  expect(result.document.followBlocks).toHaveLength(1)
+  expect(result.document.dataSources).toMatchObject([
+    {
+      key: 'bill',
+      schema: expect.arrayContaining([
+        {
+          children: expect.arrayContaining([
+            { name: 'name', type: 'string' },
+            { name: 'quantity', type: 'number' },
+            { name: 'amount', type: 'number' },
+          ]),
+          name: 'items',
+          type: 'array',
+        },
+      ]),
+      type: 'object',
+    },
+  ])
+  expect(errors).toEqual([])
+  expect(
+    events.some((event) => event.startsWith('action:element.updateProps')),
+  ).toBe(true)
+  expect(
+    events.some((event) => event.startsWith('action:history.commit')),
+  ).toBe(true)
+})

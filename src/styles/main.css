@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './scrollbar.css';
+@import './theme-colors.css';
 
 @layer base {
   :where(
@@ -38,7 +39,7 @@
   --designer-min-height: 640px;
 }
 
-/* 主题色板：默认深色，主题模式由 html[theme-mode] 控制 */
+/* 字号与层级配置；主题色板见 theme-colors.css。 */
 @theme {
   /* 紧凑界面中需要保留的字号，其余字号使用 Tailwind 默认刻度。 */
   --text-micro: 9px;
@@ -60,50 +61,16 @@
   --z-index-canvas-selection-handle: 8;
   --z-index-canvas-marquee: 8;
   --z-index-canvas-snap: 9;
-  --color-app: #1e1e1e;
-  --color-panel: #262626;
-  --color-panel-2: #2e2e2e;
-  --color-panel-3: #383838;
-  --color-edge: #3d3d3d;
-  --color-edge-2: #4d4d4d;
-  --color-ink: #d6d6d6;
-  --color-ink-dim: #969696;
-  --color-accent: #1473e6;
-  --color-accent-dim: #0d5cc4;
-  --color-accent-soft: color-mix(
-    in oklab,
-    var(--color-accent) 24%,
-    transparent
-  );
-  --color-canvas: #4d4d4d;
-  --color-danger: #e34850;
-  --color-warning: #d4a458;
-  --color-success: #72ba94;
-  --color-shadow: rgb(0 0 0 / 50%);
-}
-
-:root[theme-mode='light'] {
-  --color-app: #f3f4f6;
-  --color-panel: #ffffff;
-  --color-panel-2: #f8f9fb;
-  --color-panel-3: #eef0f3;
-  --color-edge: #d7dbe2;
-  --color-edge-2: #bcc3ce;
-  --color-ink: #1f2937;
-  --color-ink-dim: #667085;
-  --color-accent: #1473e6;
-  --color-accent-dim: #0d5cc4;
-  --color-canvas: #d9dde5;
-  --color-danger: #d92d20;
-  --color-warning: #895813;
-  --color-success: #26704d;
-  --color-shadow: rgb(31 41 55 / 16%);
 }
 
 html,
 body,
 #app {
   height: 100%;
+}
+
+html {
+  background: var(--color-canvas);
 }
 
 #app {
@@ -180,4 +147,23 @@ html.theme-transition--active::view-transition-new(root) {
 
 html.theme-transition--active::view-transition {
   pointer-events: none;
+}
+
+/* 原生控件和组合控件共用键盘焦点样式。 */
+:root:not([theme-mode='light'])
+  :where(
+    button,
+    a[href],
+    select,
+    summary,
+    [role='tab'],
+    [role='treeitem'],
+    [role^='menuitem'],
+    input[type='checkbox'],
+    input[type='radio'],
+    input[type='number']
+  ):focus-visible:not(:disabled) {
+  outline: 1px solid var(--color-focus-border);
+  outline-offset: 1px;
+  box-shadow: var(--dark-focus-ring);
 }

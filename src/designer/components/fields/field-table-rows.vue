@@ -216,7 +216,7 @@ onBeforeUnmount(commitText)
 <template>
   <div class="table-rows flex flex-col gap-2 min-w-0">
     <div
-      class="table-rows__controls sticky p-3 border border-edge bg-panel rounded-[var(--td-radius-default)] [top:calc(var(--form-block-sticky-offset,_0px)_+_8px)] [z-index:2] [box-shadow:0_2px_6px_rgb(0_0_0_/_6%)]"
+      class="table-rows__controls sticky p-3 border border-edge bg-panel rounded-[var(--td-radius-default)] [top:calc(var(--form-block-sticky-offset,_0px)_+_8px)] [z-index:2] [box-shadow:0_2px_6px_var(--color-shadow-soft)]"
     >
       <div class="table-rows__toolbar flex flex-wrap gap-1.5 mb-2">
         <t-button

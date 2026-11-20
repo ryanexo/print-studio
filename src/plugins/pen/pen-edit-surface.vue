@@ -218,7 +218,7 @@ onBeforeUnmount(() => {
       <path
         :d="penPathData(pageAnchors, node.props.closed === true)"
         fill="none"
-        stroke="#287dff"
+        stroke="var(--color-pen-control)"
         :stroke-width="1 / pxPerMm"
       />
       <g v-for="(anchor, index) in pageAnchors" :key="index">
@@ -227,7 +227,7 @@ onBeforeUnmount(() => {
           :y1="anchor.incoming.y"
           :x2="anchor.outgoing.x"
           :y2="anchor.outgoing.y"
-          stroke="#287dff"
+          stroke="var(--color-pen-control)"
           :stroke-width="1 / pxPerMm"
         />
         <circle
@@ -239,8 +239,8 @@ onBeforeUnmount(() => {
           :cx="anchor[control].x"
           :cy="anchor[control].y"
           :r="4 / pxPerMm"
-          fill="white"
-          stroke="#287dff"
+          fill="var(--color-handle)"
+          stroke="var(--color-pen-control)"
           :stroke-width="1 / pxPerMm"
           @pointerdown="safelyRun(() => onPointerDown($event, index, control))"
         />
@@ -252,8 +252,8 @@ onBeforeUnmount(() => {
           :y="anchor.point.y - 4 / pxPerMm"
           :width="8 / pxPerMm"
           :height="8 / pxPerMm"
-          fill="#287dff"
-          stroke="white"
+          fill="var(--color-pen-control)"
+          stroke="var(--color-handle)"
           :stroke-width="1 / pxPerMm"
           @pointerdown="safelyRun(() => onPointerDown($event, index, 'point'))"
         />

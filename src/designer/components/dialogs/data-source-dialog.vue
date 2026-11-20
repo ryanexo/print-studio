@@ -818,7 +818,7 @@ watch(
               <form-block
                 :title="trans('designer.dataSourceDialog.sampleDataLabel')"
               >
-                <hint-text class="mb-3">
+                <hint-text class="mb-2">
                   {{ trans('designer.dataSourceDialog.sampleDataPurpose') }}
                 </hint-text>
                 <div class="mb-2 flex flex-wrap items-center gap-2">

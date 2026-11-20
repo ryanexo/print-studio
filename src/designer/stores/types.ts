@@ -82,14 +82,20 @@ export interface DialogState {
   returnDialog?: 'follow-manager' | 'repeat-manager'
 }
 
-export const PANEL_WIDTH_DEFAULT = 280
+export const PANEL_WIDTH_DEFAULT = 320
 export const PANEL_WIDTH_MIN = 240
 export const PANEL_WIDTH_MAX = 560
 export const PANEL_RAIL_MIN = 36
 export const PANEL_RAIL_DEFAULT = 112
+export const PANEL_GROUP_HEIGHT_MIN = 120
+export const PANEL_GROUP_HEIGHT_MAX = 2000
+
+export type PagesPanelView = 'pages' | 'templates'
 
 export interface PanelGroup {
   activeId: string
+  collapsed?: boolean
+  height?: number
   id: string
   panelIds: string[]
   weight: number
@@ -126,6 +132,7 @@ export interface PanelDragState {
   columnId: string
   groupId?: string
   panelId?: string
+  sectionHeight?: number
   target: null | PanelDropTarget
   x: number
   y: number

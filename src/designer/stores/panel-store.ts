@@ -9,6 +9,7 @@ import { createId } from '@/core/document-model'
 import { clamp } from '@/core/units'
 
 import type {
+  PagesPanelView,
   PanelColumn,
   PanelDragState,
   PanelDropTarget,
@@ -17,6 +18,8 @@ import type {
 } from './types'
 
 import {
+  PANEL_GROUP_HEIGHT_MAX,
+  PANEL_GROUP_HEIGHT_MIN,
   PANEL_RAIL_DEFAULT,
   PANEL_RAIL_MIN,
   PANEL_WIDTH_DEFAULT,
@@ -28,6 +31,8 @@ export interface PanelDefinition {
   component: Component
   icon: string
   id: string
+  sectionTitle?: () => string
+  sizing?: 'content'
   title: () => string
 }
 
@@ -116,7 +121,20 @@ function restoreLayout(value: unknown): PanelLayout {
       group.activeId = ids.includes(groupEntry.activeId)
         ? groupEntry.activeId
         : ids[0]
+      if (groupEntry.collapsed === true) {
+        group.collapsed = true
+      }
       group.weight = finiteSize(groupEntry.weight, 1, 0.05, 100)
+      if (
+        typeof groupEntry.height === 'number' &&
+        Number.isFinite(groupEntry.height)
+      ) {
+        group.height = clamp(
+          groupEntry.height,
+          PANEL_GROUP_HEIGHT_MIN,
+          PANEL_GROUP_HEIGHT_MAX,
+        )
+      }
       column.groups.push(group)
     }
     if (!column.groups.length) {
@@ -236,6 +254,8 @@ export function createPanelStore(
     const layout = ref<PanelLayout>(
       persistPreferences ? loadLayout(storage) : { columns: [], version: 1 },
     )
+    const documentHintDismissed = ref(false)
+    const pagesView = ref<PagesPanelView>('pages')
     const openGroupId = ref<null | string>(null)
     const drag = ref<null | PanelDragState>(null)
     const dragLayout = ref<null | PanelLayout>(null)
@@ -366,6 +386,7 @@ export function createPanelStore(
         }
 
         group.activeId = panelId
+        delete group.collapsed
         openGroupId.value = group.id
         if (column.floating) {
           bringToFront(column.id)
@@ -374,6 +395,30 @@ export function createPanelStore(
         return true
       }
       return false
+    }
+
+    function dismissDocumentHint(): void {
+      documentHintDismissed.value = true
+    }
+
+    function setPagesView(view: PagesPanelView): void {
+      pagesView.value = view
+    }
+
+    function toggleGroup(columnId: string, groupId: string): void {
+      const group = findColumn.value(columnId)?.groups.find((entry) => {
+        return entry.id === groupId
+      })
+      if (!group) {
+        return
+      }
+
+      if (group.collapsed) {
+        delete group.collapsed
+      } else {
+        group.collapsed = true
+      }
+      persist()
     }
 
     function toggleColumn(id: string): void {
@@ -418,23 +463,19 @@ export function createPanelStore(
 
     function resizeGroups(
       columnId: string,
-      groupId: string,
-      nextId: string,
-      ratio: number,
-      total: number,
+      heights: Record<string, null | number>,
     ): void {
       const column = findColumn.value(columnId)
-      const group = column?.groups.find((entry) => {
-        return entry.id === groupId
-      })
-      const next = column?.groups.find((entry) => {
-        return entry.id === nextId
-      })
-      if (!group || !next) {
-        return
+      for (const group of column?.groups ?? []) {
+        const height = heights[group.id]
+        if (height === null) {
+          delete group.height
+        } else if (Number.isFinite(height)) {
+          group.height = Math.round(
+            clamp(height, PANEL_GROUP_HEIGHT_MIN, PANEL_GROUP_HEIGHT_MAX),
+          )
+        }
       }
-      group.weight = total * clamp(ratio, 0.1, 0.9)
-      next.weight = total - group.weight
     }
 
     function resizeFloating(id: string, width: number, height: number): void {
@@ -452,7 +493,12 @@ export function createPanelStore(
 
     function beginDrag(
       state: Omit<PanelDragState, 'target'>,
-      bounds?: Pick<PanelColumn, 'collapsed' | 'height' | 'width' | 'x' | 'y'>,
+      bounds?: Pick<
+        PanelColumn,
+        'collapsed' | 'height' | 'width' | 'x' | 'y'
+      > & {
+        fromPopout?: boolean
+      },
     ): void {
       cancelDrag()
       const column = findColumn.value(state.columnId)
@@ -473,6 +519,7 @@ export function createPanelStore(
           version: 1,
         }
         let floating = column
+        const detachedHeight = Math.max(180, bounds.height + 53)
         if (!isWholeColumnDrag.value(state)) {
           movePanels(state, { placement: 'float', x: bounds.x, y: bounds.y })
           const moved = floatingColumns.value.at(-1)
@@ -481,9 +528,13 @@ export function createPanelStore(
             return
           }
           floating = moved
-          floating.height = bounds.collapsed ? column.height : bounds.height
+          floating.height = bounds.collapsed ? column.height : detachedHeight
         } else if (!column.floating && !bounds.collapsed) {
-          column.height = bounds.height
+          column.height =
+            state.sectionHeight === undefined ? bounds.height : detachedHeight
+        }
+        if (bounds.fromPopout) {
+          delete floating.groups[0]?.collapsed
         }
         floating.collapsed = bounds.collapsed
         if (bounds.collapsed) {
@@ -496,6 +547,7 @@ export function createPanelStore(
         floating.y = bounds.y
         drag.value = {
           columnId: floating.id,
+          sectionHeight: state.sectionHeight,
           target: null,
           x: state.x,
           y: state.y,
@@ -603,12 +655,14 @@ export function createPanelStore(
         }
         if (target.placement === 'tab' && targetGroup) {
           mergeTabs(groups, ids, targetGroup, target.panelId)
+          delete targetGroup.collapsed
         } else {
-          const movedGroups = source.panelId
-            ? [createGroup(ids)]
-            : groups.map((group) => {
-                return { ...group, panelIds: [...group.panelIds] }
-              })
+          const movedGroups =
+            source.panelId && groups[0].panelIds.length > 1
+              ? [{ ...createGroup(ids), collapsed: groups[0].collapsed }]
+              : groups.map((group) => {
+                  return { ...group, panelIds: [...group.panelIds] }
+                })
           removePanels(groups, ids)
           if (
             (target.placement === 'top' || target.placement === 'bottom') &&
@@ -677,7 +731,9 @@ export function createPanelStore(
       cancelDrag,
       closePopout,
       definitions,
+      dismissDocumentHint,
       dockedColumns,
+      documentHintDismissed,
       drag,
       dragLayout,
       ensureVisible,
@@ -689,6 +745,7 @@ export function createPanelStore(
       moveDrag,
       movePanels,
       openGroupId,
+      pagesView,
       persist,
       register,
       resetLayout,
@@ -696,7 +753,9 @@ export function createPanelStore(
       resizeFloating,
       resizeGroups,
       restorePreferences,
+      setPagesView,
       toggleColumn,
+      toggleGroup,
       updateDrag,
     }
   })()

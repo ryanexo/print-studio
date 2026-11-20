@@ -559,6 +559,32 @@ describe('task tutorials', () => {
     }
   })
 
+  it('only starts the delivery tutorial through the command and store', () => {
+    const ctx = createEditorRuntime()
+    ctx.plugins.trustHostPlugin(tutorialsPlugin)
+    ctx.plugins.use(tutorialsPlugin)
+    const store = ctx.store()
+    const document = store.document.getDocument()
+
+    try {
+      expect(builtinTutorials.map((course) => course.id)).toEqual(['delivery'])
+      store.tutorial.open()
+      for (const id of ['purchase', 'expense', 'unknown']) {
+        ctx.commands.invoke('tutorial.start', id)
+        store.tutorial.start(id)
+        expect(store.tutorial.phase).toBe('list')
+        expect(store.tutorial.course).toBeUndefined()
+        expect(store.document.getDocument()).toEqual(document)
+      }
+
+      ctx.commands.invoke('tutorial.start', 'delivery')
+      expect(store.tutorial.phase).toBe('running')
+      expect(store.tutorial.course?.id).toBe('delivery')
+    } finally {
+      ctx.dispose?.()
+    }
+  })
+
   it('updates playback instructions when the locale changes without resetting progress', () => {
     const ctx = createEditorRuntime()
     ctx.plugins.trustHostPlugin(tutorialsPlugin)

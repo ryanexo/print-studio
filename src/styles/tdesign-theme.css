@@ -1,6 +1,6 @@
 /* ============================================================
  * TDesign token 覆盖层 —— 以设计器现有风格为唯一基准
- * （12px 紧凑布局，浅色与深色色板见 main.css）
+ * （12px 紧凑布局，浅色与深色色板见 theme-colors.css）
  *
  * 规则：
  * 1. 优先覆盖 --td-* design token；未暴露专用 token 的样式在文件末尾集中调整。
@@ -62,7 +62,7 @@
   --td-comp-margin-xxl: 10px;
   --td-comp-margin-xxxl: 24px;
 
-  /* ---------- 品牌色：Adobe 蓝 10 档色阶（从 --color-accent 动态派生） ---------- */
+  /* ---------- 品牌色：从 --color-accent 动态派生 10 档色阶 ---------- */
   --td-brand-color-1: color-mix(
     in oklab,
     var(--color-accent) 14%,
@@ -96,11 +96,9 @@
   /* 语义品牌色（组件实际引用层） */
   --td-brand-color: var(--color-accent);
   --td-brand-color-hover: color-mix(in oklab, var(--color-accent) 85%, #ffffff);
-  /* 现有风格聚焦只有 border 变色、无光晕（输入框 focus 同此） */
   --td-brand-color-focus: transparent;
   --td-brand-color-active: var(--color-accent-dim);
-  /* 禁用态主题色：accent 占比需足够高，避免在亮 accent 下显得浑暗难辨；
-     同时保留灰底掺入（降低饱和）并保证其上白字对比 ≥ 6:1 */
+  /* 禁用态保留品牌色相，并与控件背景融合。 */
   --td-brand-color-disabled: color-mix(
     in oklab,
     var(--color-accent) 60%,
@@ -131,7 +129,7 @@
   --td-text-color-brand: var(--color-accent);
   --td-text-color-link: var(--color-accent);
 
-  /* ---------- 背景层级 → 现有灰阶 ---------- */
+  /* ---------- 背景层级 → 主题面板色阶 ---------- */
   /* page < container(面板) < secondarycontainer < component(控件) */
   --td-bg-color-page: var(--color-app);
   --td-bg-color-container: var(--color-panel);
@@ -159,7 +157,7 @@
   --td-bg-color-component-disabled: var(--color-panel-2);
   --td-bg-color-specialcomponent: var(--color-panel-3);
 
-  /* ---------- 边框 → 现有 edge 灰阶 ---------- */
+  /* ---------- 边框 → 主题边框色阶 ---------- */
   --td-border-level-1-color: var(--color-edge);
   --td-component-stroke: var(--color-edge);
   --td-border-level-2-color: var(--color-edge-2);
@@ -305,14 +303,16 @@
   --td-success-color-light-hover: var(--td-success-color-2);
 
   /* ---------- 阴影（深色，弱化扩散） ---------- */
-  --td-shadow-1: 0 1px 6px rgba(0, 0, 0, 0.3), 0 2px 12px rgba(0, 0, 0, 0.25);
-  --td-shadow-2: 0 2px 8px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.35);
-  --td-shadow-3: 0 8px 32px rgba(0, 0, 0, 0.45);
+  --td-shadow-1:
+    0 1px 6px var(--color-shadow-soft), 0 2px 12px var(--color-shadow-soft);
+  --td-shadow-2:
+    0 2px 8px var(--color-shadow-soft), 0 6px 20px var(--color-shadow);
+  --td-shadow-3: 0 8px 32px var(--color-shadow-strong);
   --td-shadow-inset-top: inset 0 0.5px 0 var(--color-edge-2);
   --td-shadow-inset-right: inset 0.5px 0 0 var(--color-edge-2);
   --td-shadow-inset-bottom: inset 0 -0.5px 0 var(--color-edge-2);
   --td-shadow-inset-left: inset -0.5px 0 0 var(--color-edge-2);
-  --td-table-shadow-color: rgba(0, 0, 0, 0.5);
+  --td-table-shadow-color: var(--color-shadow);
 
   /* ---------- 滚动条 → 现有 ::-webkit-scrollbar 配色 ---------- */
   --td-scrollbar-color: var(--color-edge);
@@ -324,7 +324,7 @@
   --td-scroll-track-color: transparent;
 
   /* ---------- 遮罩 ---------- */
-  --td-mask-active: rgba(0, 0, 0, 0.4);
+  --td-mask-active: var(--color-mask);
 }
 
 :root[theme-mode='light'] {
@@ -340,21 +340,371 @@
   --td-scrollbar-hover-color: var(--color-ink-dim);
 }
 
-/* 深色主题的实底状态控件使用深色文字，不影响描边和轻底变体。 */
+/* 深色色阶覆盖组件库中直接使用的基础色与语义状态。 */
+:root:not([theme-mode='light']) {
+  --td-font-white-1: var(--dark-text-primary);
+  --td-gray-color-1: var(--dark-text-primary);
+  --td-gray-color-2: var(--dark-text-secondary);
+  --td-gray-color-3: var(--dark-text-secondary);
+  --td-gray-color-4: var(--dark-text-muted);
+  --td-gray-color-5: var(--dark-text-muted);
+  --td-gray-color-6: var(--dark-text-placeholder);
+  --td-gray-color-7: var(--dark-text-disabled);
+  --td-gray-color-8: var(--dark-border-strong);
+  --td-gray-color-9: var(--dark-bg-surface-active);
+  --td-gray-color-10: var(--dark-border-base);
+  --td-gray-color-11: var(--dark-bg-surface);
+  --td-gray-color-12: var(--dark-bg-elevated);
+  --td-gray-color-13: var(--dark-bg-base);
+  --td-gray-color-14: var(--dark-bg-deep);
+  --td-text-color-placeholder: var(--dark-text-placeholder);
+  --td-text-color-disabled: var(--dark-text-disabled);
+  --td-text-color-anti: var(--dark-text-on-primary);
+  --td-text-color-brand: var(--dark-text-link);
+  --td-text-color-link: var(--dark-text-link);
+  --td-bg-color-page: var(--dark-bg-base);
+  --td-bg-color-container: var(--dark-bg-elevated);
+  --td-bg-color-container-hover: var(--dark-bg-surface);
+  --td-bg-color-container-active: var(--dark-bg-surface-active);
+  --td-bg-color-container-select: var(--dark-primary-light);
+  --td-bg-color-secondarycontainer: var(--dark-bg-surface);
+  --td-bg-color-secondarycontainer-hover: var(--dark-bg-surface-hover);
+  --td-bg-color-secondarycontainer-active: var(--dark-bg-surface-active);
+  --td-bg-color-component: var(--dark-bg-surface);
+  --td-bg-color-component-hover: var(--dark-bg-surface-hover);
+  --td-bg-color-component-active: var(--dark-bg-surface-active);
+  --td-bg-color-secondarycomponent: var(--dark-bg-surface);
+  --td-bg-color-secondarycomponent-hover: var(--dark-bg-surface-hover);
+  --td-bg-color-secondarycomponent-active: var(--dark-bg-surface-active);
+  --td-bg-color-component-disabled: var(--dark-bg-disabled);
+  --td-bg-color-specialcomponent: var(--dark-bg-input);
+  --td-border-level-1-color: var(--dark-border-base);
+  --td-border-level-2-color: var(--dark-border-base);
+  --td-component-stroke: var(--dark-border-weak);
+  --td-component-border: var(--dark-border-base);
+  --td-scrollbar-color: var(--dark-border-strong);
+  --td-scrollbar-hover-color: var(--dark-text-muted);
+  --td-mask-active: var(--dark-bg-overlay);
+  --td-shadow-1: var(--dark-shadow-sm);
+  --td-shadow-2: var(--dark-shadow-md);
+  --td-shadow-3: var(--dark-shadow-lg);
+  --td-radius-small: var(--studio-control-radius-sm);
+  --td-radius-default: var(--studio-control-radius-md);
+  --td-radius-medium: var(--studio-control-radius-lg);
+  --td-radius-large: var(--studio-control-radius-xl);
+  --td-brand-color: var(--dark-primary);
+  --td-brand-color-hover: var(--dark-primary-hover);
+  --td-brand-color-active: var(--dark-primary-active);
+  --td-brand-color-focus: var(--dark-primary-focus);
+  --td-brand-color-disabled: var(--dark-primary-disabled);
+  --td-brand-color-light: var(--dark-primary-light);
+  --td-brand-color-light-hover: var(--dark-primary-light);
+  --td-brand-color-1: var(--dark-primary-subtle);
+  --td-brand-color-2: var(--dark-primary-light);
+  --td-brand-color-3: var(--dark-primary-disabled);
+  --td-brand-color-4: var(--dark-primary-border);
+  --td-brand-color-5: var(--dark-primary-active);
+  --td-brand-color-6: var(--dark-primary);
+  --td-brand-color-7: var(--dark-primary-hover);
+  --td-brand-color-8: var(--dark-primary-focus);
+  --td-brand-color-9: var(--dark-primary-focus);
+  --td-brand-color-10: var(--dark-primary-focus);
+  --td-success-color: var(--dark-success);
+  --td-success-color-hover: var(--dark-success-hover);
+  --td-success-color-active: var(--dark-success-active);
+  --td-success-color-focus: var(--dark-success-focus);
+  --td-success-color-disabled: var(--dark-success-disabled);
+  --td-success-color-light: var(--dark-success-light);
+  --td-success-color-light-hover: var(--dark-success-light);
+  --td-success-color-1: var(--dark-success-subtle);
+  --td-success-color-2: var(--dark-success-light);
+  --td-success-color-3: var(--dark-success-disabled);
+  --td-success-color-4: var(--dark-success-border);
+  --td-success-color-5: var(--dark-success);
+  --td-success-color-6: var(--dark-success-hover);
+  --td-success-color-7: var(--dark-success-focus);
+  --td-success-color-8: var(--dark-success-focus);
+  --td-success-color-9: var(--dark-success-focus);
+  --td-success-color-10: var(--dark-success-focus);
+  --td-warning-color: var(--dark-warning);
+  --td-warning-color-hover: var(--dark-warning-hover);
+  --td-warning-color-active: var(--dark-warning-active);
+  --td-warning-color-focus: var(--dark-warning-focus);
+  --td-warning-color-disabled: var(--dark-warning-disabled);
+  --td-warning-color-light: var(--dark-warning-light);
+  --td-warning-color-light-hover: var(--dark-warning-light);
+  --td-warning-color-1: var(--dark-warning-subtle);
+  --td-warning-color-2: var(--dark-warning-light);
+  --td-warning-color-3: var(--dark-warning-disabled);
+  --td-warning-color-4: var(--dark-warning-border);
+  --td-warning-color-5: var(--dark-warning);
+  --td-warning-color-6: var(--dark-warning-hover);
+  --td-warning-color-7: var(--dark-warning-focus);
+  --td-warning-color-8: var(--dark-warning-focus);
+  --td-warning-color-9: var(--dark-warning-focus);
+  --td-warning-color-10: var(--dark-warning-focus);
+  --td-error-color: var(--dark-danger);
+  --td-error-color-hover: var(--dark-danger-hover);
+  --td-error-color-active: var(--dark-danger-active);
+  --td-error-color-focus: var(--dark-danger-focus);
+  --td-error-color-disabled: var(--dark-danger-disabled);
+  --td-error-color-light: var(--dark-danger-light);
+  --td-error-color-light-hover: var(--dark-danger-light);
+  --td-error-color-1: var(--dark-danger-subtle);
+  --td-error-color-2: var(--dark-danger-light);
+  --td-error-color-3: var(--dark-danger-disabled);
+  --td-error-color-4: var(--dark-danger-border);
+  --td-error-color-5: var(--dark-danger);
+  --td-error-color-6: var(--dark-danger-hover);
+  --td-error-color-7: var(--dark-danger-focus);
+  --td-error-color-8: var(--dark-danger-focus);
+  --td-error-color-9: var(--dark-danger-focus);
+  --td-error-color-10: var(--dark-danger-focus);
+  --td-font-white-2: var(--color-ink-dim);
+  --td-font-white-3: var(--color-ink-muted);
+  --td-font-white-4: var(--color-ink-disabled);
+  --td-text-color-watermark: color-mix(
+    in oklab,
+    var(--color-ink) 10%,
+    transparent
+  );
+  --td-mask-disabled: var(--dark-bg-overlay);
+  --td-mask-background: var(--dark-bg-elevated);
+  --td-mask-gradient: transparent;
+}
+
+/* TDesign 会在不同控件间共享变量，以下规则补齐设计方案中的差异。 */
+:root:not([theme-mode='light'])
+  :is(.t-input, .t-textarea__inner):not(.t-is-disabled):hover {
+  background-color: var(--dark-bg-surface);
+}
+
+:root:not([theme-mode='light'])
+  .t-select-input
+  .t-input:not(.t-is-disabled):hover {
+  background-color: var(--dark-bg-surface-hover);
+}
+
+:root:not([theme-mode='light'])
+  :is(.t-input:focus, .t-input--focused, .t-textarea__inner:focus) {
+  --studio-field-focus-border: var(--dark-border-focus);
+  --studio-field-focus-ring: var(--dark-focus-ring);
+  border-color: var(--studio-field-focus-border);
+  box-shadow: var(--studio-field-focus-ring);
+}
+
+:root:not([theme-mode='light'])
+  :is(.t-is-success, .t-input--success):is(
+    .t-input--focused,
+    .t-input:focus,
+    .t-textarea__inner:focus
+  ),
+:root:not([theme-mode='light'])
+  .t-form--success-border.t-is-success
+  :is(.t-input--focused, .t-textarea__inner:focus) {
+  --studio-field-focus-border: var(--dark-success-focus);
+  --studio-field-focus-ring: var(--dark-focus-ring-success);
+  border-color: var(--studio-field-focus-border);
+  box-shadow: var(--studio-field-focus-ring);
+}
+
+:root:not([theme-mode='light'])
+  :is(.t-is-warning, .t-input--warning):is(
+    .t-input--focused,
+    .t-input:focus,
+    .t-textarea__inner:focus
+  ),
+:root:not([theme-mode='light'])
+  .t-form__controls.t-is-warning
+  :is(.t-input--focused, .t-textarea__inner:focus) {
+  --studio-field-focus-border: var(--dark-warning-focus);
+  --studio-field-focus-ring: var(--dark-focus-ring-warning);
+  border-color: var(--studio-field-focus-border);
+  box-shadow: var(--studio-field-focus-ring);
+}
+
+:root:not([theme-mode='light'])
+  :is(.t-is-error, .t-input--error):is(
+    .t-input--focused,
+    .t-input:focus,
+    .t-textarea__inner:focus
+  ),
+:root:not([theme-mode='light'])
+  .t-form__controls.t-is-error
+  :is(.t-input--focused, .t-textarea__inner:focus) {
+  --studio-field-focus-border: var(--dark-danger-focus);
+  --studio-field-focus-ring: var(--dark-focus-ring-danger);
+  border-color: var(--studio-field-focus-border);
+  box-shadow: var(--studio-field-focus-ring);
+}
+
+:root:not([theme-mode='light'])
+  :is(.t-input, .t-textarea__inner).t-is-disabled {
+  border-color: var(--dark-border-disabled);
+}
+
+:root:not([theme-mode='light'])
+  .t-checkbox:not(.t-is-checked, .t-is-indeterminate, .t-is-disabled)
+  .t-checkbox__input {
+  background-color: var(--dark-bg-surface);
+}
+
+:root:not([theme-mode='light'])
+  .t-checkbox:not(.t-is-checked, .t-is-indeterminate, .t-is-disabled):hover
+  .t-checkbox__input {
+  background-color: var(--dark-bg-surface-hover);
+}
+
+:root:not([theme-mode='light']) .t-checkbox__input {
+  border-radius: var(--studio-control-radius-sm);
+}
+
+:root:not([theme-mode='light']) .t-checkbox.t-is-disabled .t-checkbox__input {
+  border-color: var(--dark-border-disabled);
+}
+
+:root:not([theme-mode='light']) .t-tabs__nav-item.t-is-active {
+  color: var(--dark-text-link);
+}
+
+:root:not([theme-mode='light']) .t-button--theme-default {
+  --studio-button-active: var(--dark-bg-surface-active);
+}
+
+:root:not([theme-mode='light']) .t-button--theme-primary {
+  --studio-button-active: var(--dark-primary-solid-active);
+}
+
+:root:not([theme-mode='light']) .t-button--theme-success {
+  --studio-button-active: var(--dark-success-active);
+}
+
+:root:not([theme-mode='light']) .t-button--theme-warning {
+  --studio-button-active: var(--dark-warning-active);
+}
+
+:root:not([theme-mode='light']) .t-button--theme-danger {
+  --studio-button-active: var(--dark-danger-solid-active);
+}
+
+:root:not([theme-mode='light'])
+  .t-button--variant-base:not(
+    .t-button--ghost,
+    .t-is-disabled,
+    .t-is-loading
+  ):active {
+  background-color: var(--studio-button-active);
+  border-color: var(--studio-button-active);
+}
+
+:root:not([theme-mode='light']) .t-alert {
+  --alert-accent: var(--dark-text-link);
+  --alert-surface: var(--dark-primary-subtle);
+  --alert-edge: var(--dark-primary-border);
+}
+
+:root:not([theme-mode='light']) .t-alert--success {
+  --alert-accent: var(--dark-text-success);
+  --alert-surface: var(--dark-success-subtle);
+  --alert-edge: var(--dark-success-border);
+}
+
+:root:not([theme-mode='light']) .t-alert--warning {
+  --alert-accent: var(--dark-text-warning);
+  --alert-surface: var(--dark-warning-subtle);
+  --alert-edge: var(--dark-warning-border);
+}
+
+:root:not([theme-mode='light']) .t-alert--error {
+  --alert-accent: var(--dark-text-danger);
+  --alert-surface: var(--dark-danger-subtle);
+  --alert-edge: var(--dark-danger-border);
+}
+
+/* 实底控件局部映射底色，保留其他变体使用的亮色语义色。 */
 :root:not([theme-mode='light'])
   :is(
-    .t-button--variant-base:not(
+    .t-button--theme-primary.t-button--variant-base:not(
         .t-button--ghost,
         .t-is-disabled,
         .t-is-loading
-      ):is(.t-button--theme-warning, .t-button--theme-success),
-    :is(.t-tag--warning, .t-tag--success):not(
+      ),
+    .t-tag--primary:not(
       .t-tag--outline,
       .t-tag--light,
-      .t-tag--light-outline
+      .t-tag--light-outline,
+      .t-tag--disabled
+    ),
+    .t-pagination__number.t-is-current:not(.t-is-disabled),
+    .t-radio-group--primary-filled .t-radio-group__bg-block,
+    .t-date-picker__cell--active .t-date-picker__cell-inner,
+    .t-steps-item--process .t-steps-item__icon--number
+  ) {
+  --td-brand-color: var(--color-accent-solid);
+  --td-brand-color-hover: var(--dark-primary-solid-hover);
+  --td-text-color-anti: var(--color-on-accent);
+}
+
+:root:not([theme-mode='light'])
+  :is(
+    .t-button--theme-danger.t-button--variant-base:not(
+        .t-button--ghost,
+        .t-is-disabled,
+        .t-is-loading
+      ),
+    .t-tag--danger:not(
+      .t-tag--outline,
+      .t-tag--light,
+      .t-tag--light-outline,
+      .t-tag--disabled
     )
   ) {
-  --td-text-color-anti: var(--color-app);
+  --td-error-color: var(--dark-danger-solid);
+  --td-error-color-hover: var(--dark-danger-solid-hover);
+  --td-text-color-anti: var(--dark-text-on-primary);
+}
+
+/* 成功和警告实底按各自语义色使用深色文字。 */
+:root:not([theme-mode='light'])
+  :is(
+    .t-button--theme-success.t-button--variant-base:not(
+        .t-button--ghost,
+        .t-is-disabled
+      ),
+    .t-tag--success:not(.t-tag--outline, .t-tag--light, .t-tag--light-outline)
+  ) {
+  --td-text-color-anti: var(--color-on-success);
+}
+
+:root:not([theme-mode='light'])
+  :is(
+    .t-button--theme-warning.t-button--variant-base:not(
+        .t-button--ghost,
+        .t-is-disabled
+      ),
+    .t-tag--warning:not(.t-tag--outline, .t-tag--light, .t-tag--light-outline)
+  ) {
+  --td-text-color-anti: var(--color-on-warning);
+}
+
+:root:not([theme-mode='light'])
+  .t-button--variant-base.t-is-disabled:not(.t-button--ghost):is(
+    .t-button--theme-primary,
+    .t-button--theme-danger,
+    .t-button--theme-warning,
+    .t-button--theme-success
+  ) {
+  --td-text-color-anti: var(--td-text-color-disabled);
+}
+
+:root:not([theme-mode='light'])
+  .t-button--variant-base.t-is-loading:not(.t-button--ghost, .t-is-disabled):is(
+    .t-button--theme-primary,
+    .t-button--theme-danger,
+    .t-button--theme-warning,
+    .t-button--theme-success
+  ) {
+  --td-text-color-anti: var(--color-ink);
 }
 
 /* Alert 的底色不再借用控件的 focus token。 */
@@ -378,7 +728,10 @@
   padding-block: 4px;
   padding-inline: 8px 6px;
   border: 1px solid
-    color-mix(in oklab, var(--alert-accent) 24%, var(--color-edge));
+    var(
+      --alert-edge,
+      color-mix(in oklab, var(--alert-accent) 24%, var(--color-edge))
+    );
   border-inline-start: 2px solid var(--alert-accent);
   background-color: var(--alert-surface);
 }
@@ -397,7 +750,14 @@
   --alert-accent: var(--td-error-color);
 }
 
-.t-alert .t-alert__icon {
+.t-alert:is(
+    .t-alert--info,
+    .t-alert--warning,
+    .t-alert--success,
+    .t-alert--error
+  )
+  .t-alert__icon {
+  color: var(--alert-accent);
   margin-block-start: 0;
   font-size: 14px;
 }

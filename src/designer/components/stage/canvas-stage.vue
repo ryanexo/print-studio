@@ -2,18 +2,15 @@
 import { onClickOutside, useElementSize } from '@vueuse/core'
 import { computed, ref } from 'vue'
 
-import type { Point } from '@/core/geometry'
 import type { PageNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { divider } from '@/designer/commands/menu-types'
-import { pasteMenuEntries } from '@/designer/commands/paste-commands'
 import { CANVAS_BACKGROUND_PRESETS } from '@/designer/config/canvas-background'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { beginMarqueeDrag } from '@/designer/interactions/marquee'
-import { getStageService } from '@/designer/services/stage-service'
 import { trans } from '@/locales/runtime'
 
 import Icon from '../ui/icon.vue'
@@ -112,22 +109,11 @@ function onStageContextMenu(event: MouseEvent): void {
     return
   }
   event.preventDefault()
-  const cursor = getStageService(store).contentMmFromClient(
-    event.clientX,
-    event.clientY,
-    store.view.zoom,
-  )
-  store.ui.openContextMenu(
-    event.clientX,
-    event.clientY,
-    canvasMenuItems(cursor),
-  )
+  store.ui.openContextMenu(event.clientX, event.clientY, canvasMenuItems())
 }
 
-function canvasMenuItems(cursor: Point): ContextMenuItem[] {
+function canvasMenuItems(): ContextMenuItem[] {
   return [
-    ...commandMenuItems(commands, pasteMenuEntries(cursor), execute),
-    divider(),
     ...commandMenuItems(
       commands,
       CANVAS_BACKGROUND_PRESETS.map((preset) => {
@@ -161,7 +147,7 @@ function canvasMenuItems(cursor: Point): ContextMenuItem[] {
     <div
       v-if="isTemplateEditing"
       ref="bannerRef"
-      class="absolute left-8 top-7 z-canvas-tools flex w-120 max-w-[calc(100%-44px)] flex-wrap items-center gap-x-3 gap-y-2 rounded border border-edge bg-panel-2 px-3 py-2 shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
+      class="absolute left-8 top-7 z-canvas-tools flex w-120 max-w-[calc(100%-44px)] flex-wrap items-center gap-x-3 gap-y-2 rounded border border-edge bg-panel-2 px-3 py-2 [box-shadow:0_6px_20px_var(--color-shadow)]"
     >
       <template-editing-banner />
     </div>
@@ -170,7 +156,7 @@ function canvasMenuItems(cursor: Point): ContextMenuItem[] {
     <div
       v-if="!isTemplateEditing"
       ref="locateGroupRef"
-      class="canvas-locator absolute bottom-3 right-3 z-canvas-tools flex items-stretch [border-radius:3px] border border-edge [background:color-mix(in_oklab,_var(--color-panel-2)_92%,_transparent)]"
+      class="canvas-locator absolute bottom-3 right-3 z-canvas-tools flex items-stretch [border-radius:3px] border border-edge bg-floating-panel"
     >
       <button
         type="button"
@@ -195,13 +181,13 @@ function canvasMenuItems(cursor: Point): ContextMenuItem[] {
       <!-- 页面选择下拉：点击定位到指定页面 -->
       <div
         v-if="pageMenuOpen"
-        class="canvas-locator__menu absolute right-0 min-w-52.5 max-h-60 overflow-y-auto border border-edge bg-panel-2 [bottom:calc(100%_+_6px)] [padding:4px_0] [border-radius:3px] [box-shadow:0_8px_24px_rgb(0_0_0_/_0.45)]"
+        class="canvas-locator__menu absolute right-0 min-w-52.5 max-h-60 overflow-y-auto border border-edge bg-panel-2 [bottom:calc(100%_+_6px)] [padding:4px_0] [border-radius:3px] [box-shadow:0_8px_24px_var(--color-shadow)]"
       >
         <button
           v-for="(layout, index) in store.view.pageLayouts"
           :key="layout.page.id"
           type="button"
-          class="canvas-locator__item flex w-full items-center gap-1.5 [padding:5px_10px] text-xs text-left text-ink whitespace-nowrap hover:bg-accent hover:[color:#fff]"
+          class="canvas-locator__item flex w-full items-center gap-1.5 [padding:5px_10px] text-xs text-left text-ink whitespace-nowrap hover:bg-menu-hover hover:text-menu-foreground"
           @click="locateToPage(layout.page)"
         >
           <icon name="locate" class="h-3.5 w-3.5 shrink-0" />
@@ -265,6 +251,6 @@ function canvasMenuItems(cursor: Point): ContextMenuItem[] {
 /* 页面选择下拉：贴按钮上方右对齐 */
 
 .canvas-locator__item:hover .text-accent {
-  color: #fff;
+  color: var(--color-menu-foreground);
 }
 </style>

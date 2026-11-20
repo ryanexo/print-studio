@@ -68,6 +68,14 @@ function ensurePanel(
   return Promise.resolve(context.editor.store().panel.ensureVisible(panelId))
 }
 
+function ensureTemplates(context: GuideTargetContext): Promise<boolean> {
+  const panel = context.editor.store().panel
+  if (panel.pagesView !== 'templates') {
+    panel.setPagesView('templates')
+  }
+  return ensurePanel('pages', context)
+}
+
 function queryPage(context: GuideTargetContext): HTMLElement | null {
   const pageId = context.editor.store().scope.active.id
   return query(context.root, `[data-page-surface="${pageId}"]`)
@@ -151,8 +159,8 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
   register(
     ctx,
     {
-      ensureMounted: (context) => ensurePanel('pages', context),
-      ensureVisible: (context) => ensurePanel('pages', context),
+      ensureMounted: ensureTemplates,
+      ensureVisible: ensureTemplates,
       getElement: ({ editor, params, root }) => {
         const requestedId = params.id ? String(params.id) : undefined
         const templates = editor.store().template.list.filter((entry) => {
@@ -180,6 +188,17 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
     {
       ensureMounted: (context) => ensurePanel('pages', context),
       ensureVisible: (context) => ensurePanel('pages', context),
+      getElement: ({ root }) => query(root, '[data-pages-tab="templates"]'),
+      id: 'pages.templates-tab',
+      selector: '[data-pages-tab="templates"]',
+    },
+    disposers,
+  )
+  register(
+    ctx,
+    {
+      ensureMounted: ensureTemplates,
+      ensureVisible: ensureTemplates,
       getElement: ({ root }) => query(root, '[data-tutorial="new-template"]'),
       id: 'pages.new-template',
       selector: '[data-tutorial="new-template"]',

@@ -321,7 +321,7 @@ useRestoredUiState('section', (section) => {
         <!-- HTML is produced by the registered element renderer, shared with print output. -->
         <!-- eslint-disable vue/no-v-html -->
         <div
-          class="settings-workspace__paper bg-white text-black [box-shadow:0_2px_12px_#00000012]"
+          class="settings-workspace__paper bg-paper text-paper-ink [box-shadow:0_2px_12px_var(--color-shadow-soft)]"
           :style="{
             width: `${preview.width * PX_PER_MM}px`,
             minHeight: `${preview.height * PX_PER_MM}px`,

@@ -206,6 +206,8 @@ await studio.use(myPlugin) // 安装并启用；已安装时重新启用
   ]"
 />
 
+`panels.register` / `tabs.register` 的面板定义可提供 `sectionTitle()`，用作单面板区块标题；停靠栏折叠时仍使用 `title()`。`sizing: 'content'` 让同栏中的多区块布局优先按内容安排该面板高度，未指定时按剩余空间分配。
+
 ## 远程模板库
 
 `@printstack/print-studio/designer` 提供 `createRemoteTemplateProvider(options)`，把自建模板服务接入模板库；在插件 `setup` 中经 `ctx.templateLibrary.register(provider)` 注册（清单需 `templates` 权限）：

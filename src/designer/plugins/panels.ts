@@ -12,8 +12,15 @@ export const panelsPlugin: DesignerPlugin = {
     const disposers = [
       panel.register({
         component: ControlPanel,
-        icon: 'sliders',
+        icon: 'file',
         id: 'control',
+        sectionTitle: function () {
+          const key = ctx.getSelection().primary
+            ? 'panelTitle'
+            : 'documentSection'
+          return trans(`designer.controlPanel.${key}`)
+        },
+        sizing: 'content',
         title: function () {
           return trans('designer.controlPanel.panelTitle')
         },
@@ -22,6 +29,7 @@ export const panelsPlugin: DesignerPlugin = {
         component: PagesPanel,
         icon: 'file',
         id: 'pages',
+        sizing: 'content',
         title: function () {
           return trans('designer.pagesPanel.panelTitle')
         },

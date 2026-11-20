@@ -94,7 +94,6 @@ function resumeToast(id: number, event: Event): void {
 .designer-feedback {
   --td-bg-color-container: var(--color-panel-2);
   --td-font-title-medium: 600 13px / 20px var(--td-font-family);
-  --td-error-color-6: var(--color-danger);
 }
 
 .designer-feedback__item {
@@ -117,7 +116,7 @@ function resumeToast(id: number, event: Event): void {
   border: 1px solid var(--color-edge-2);
   border-left: 3px solid var(--feedback-color);
   border-radius: var(--td-radius-default);
-  box-shadow: 0 2px 8px -2px rgb(0 0 0 / 24%);
+  box-shadow: 0 2px 8px -2px var(--color-shadow);
   overflow-wrap: anywhere;
   user-select: text;
 }

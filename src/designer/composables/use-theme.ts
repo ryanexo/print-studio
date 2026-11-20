@@ -16,6 +16,8 @@ export function useTheme(
 
   function applyTheme(theme: 'dark' | 'light'): void {
     document.documentElement.setAttribute('theme-mode', theme)
+    document.documentElement.dataset.theme =
+      theme === 'dark' ? 'dark' : 'daylight-blue'
     document.documentElement.style.colorScheme = theme
   }
 

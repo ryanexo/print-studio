@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import type { GroupMovePlacement, GroupTreeKey } from '@/core/element-group'
+import type {
+  GroupDisplayRow,
+  GroupMovePlacement,
+  GroupTreeKey,
+} from '@/core/element-group'
 import type { ElementGroup, ElementNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
+import { buildGroupDisplayRows } from '@/core/element-group'
+import { clamp } from '@/core/units'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { divider, menuItem } from '@/designer/commands/menu-types'
 import { useEditorContext } from '@/designer/context/editor-context'
@@ -15,10 +21,25 @@ import type { LayerRowApi, LayerRowData } from './layer-row-types'
 
 import Icon from '../ui/icon.vue'
 import PanelFrame from '../ui/panel-frame.vue'
+import InspectorButton from './inspector-button.vue'
 import LayerRow from './layer-row.vue'
+import { resolveMenuAnchor } from './menu-anchor'
 
-const store = useEditorContext().store()
 const ctx = useEditorContext()
+const store = ctx.store()
+const filterLabels = {
+  all: 'designer.layersPanel.filterAll',
+  hidden: 'designer.layersPanel.filterHidden',
+  locked: 'designer.layersPanel.filterLocked',
+  unlocked: 'designer.layersPanel.filterUnlocked',
+  visible: 'designer.layersPanel.filterVisible',
+} as const
+const filter = ref<keyof typeof filterLabels>('all')
+const search = ref('')
+const query = computed(() => search.value.trim().toLocaleLowerCase())
+const isFiltered = computed(
+  () => Boolean(query.value) || filter.value !== 'all',
+)
 
 const dragKey = ref<GroupTreeKey | null>(null)
 const dropTarget = ref<null | {
@@ -75,7 +96,12 @@ const displayList = computed<LayerRowData[]>(() => {
   if (!page) {
     return []
   }
-  return store.elementGroup.getRows(page.id).map((row) => {
+  const rows = isFiltered.value
+    ? filterRows(
+        buildGroupDisplayRows(store.elementGroup.getTree(page.id), () => false),
+      )
+    : store.elementGroup.getRows(page.id)
+  return rows.map((row) => {
     if (row.kind === 'group') {
       return {
         depth: row.depth,
@@ -98,27 +124,14 @@ const singleSelected = computed<ElementNode | null>(() => {
   return store.selection.single
 })
 
-/** 快速不透明度行：仅恰好选中一个元素时可用，无选中 / 多选一律禁用而非隐藏 */
+/** 快速不透明度行：仅恰好选中一个未锁定的元素时可用 */
 const quickOpacityEnabled = computed(() => {
-  return singleSelected.value !== null
+  return singleSelected.value !== null && !singleSelected.value.locked
 })
 
-/** 禁用时的滑杆占位值（仅用于展示，不写回任何节点） */
-const quickOpacityValue = computed(() => {
+const quickOpacityPercent = computed(() => {
   const node = singleSelected.value
-  if (!node) {
-    return 1
-  }
-  return node.opacity
-})
-
-/** 禁用时百分比显示占位符，避免暗示多个元素存在统一值 */
-const quickOpacityText = computed(() => {
-  const node = singleSelected.value
-  if (!node) {
-    return '—'
-  }
-  return `${Math.round(node.opacity * 100)}%`
+  return node ? Math.round(node.opacity * 100) : ''
 })
 
 /** 元素设置按钮提示：禁用时解释原因而非仅标灰 */
@@ -148,12 +161,100 @@ const rowApi: LayerRowApi = {
   updateRenameText,
 }
 
-function onQuickOpacityInput(value: number | number[]): void {
+function filterRows(rows: GroupDisplayRow[]): GroupDisplayRow[] {
+  // 自底向上保留匹配项的祖先，不改写图层组原有的折叠偏好。
+  const matchedParents = new Set<string>()
+  const matches: GroupDisplayRow[] = []
+  for (let index = rows.length - 1; index >= 0; index--) {
+    const row = rows[index]
+    let matched: boolean
+    if (row.kind === 'group') {
+      matched =
+        matchedParents.has(row.group.id) ||
+        (filter.value === 'all' &&
+          row.group.name.toLocaleLowerCase().includes(query.value))
+    } else {
+      const label = ctx.elements.get(row.node.type)?.label ?? ''
+      matched =
+        matchesFilter(row.node) &&
+        [row.node.name, label].some((name) => {
+          return name.toLocaleLowerCase().includes(query.value)
+        })
+    }
+    if (matched) {
+      matches.push(row)
+      if (row.parentId) {
+        matchedParents.add(row.parentId)
+      }
+    }
+  }
+  return matches.reverse()
+}
+
+function matchesFilter(node: ElementNode): boolean {
+  switch (filter.value) {
+    case 'hidden':
+      return !node.visible
+    case 'locked':
+      return node.locked
+    case 'unlocked':
+      return !node.locked
+    case 'visible':
+      return node.visible
+    default:
+      return true
+  }
+}
+
+function clearFilters(): void {
+  search.value = ''
+  filter.value = 'all'
+}
+
+function openFilterMenu(event: MouseEvent): void {
+  const { x, y } = resolveMenuAnchor(event)
+  const items = (
+    Object.keys(filterLabels) as (keyof typeof filterLabels)[]
+  ).map((id) => {
+    return menuItem(
+      trans(filterLabels[id]),
+      () => {
+        filter.value = id
+      },
+      { checked: filter.value === id },
+    )
+  })
+  store.ui.openContextMenu(x, y, items)
+}
+
+function onQuickOpacityPercentChange(event: Event): void {
   const node = singleSelected.value
-  if (!node) {
+  const input = event.currentTarget as HTMLInputElement
+  if (!node || !quickOpacityEnabled.value) {
     return
   }
-  store.element.update(node.id, { opacity: Number(value) }, { transient: true })
+  if (!Number.isFinite(input.valueAsNumber)) {
+    input.value = String(quickOpacityPercent.value)
+    return
+  }
+
+  const percent = clamp(Math.round(input.valueAsNumber), 0, 100)
+  input.value = String(percent)
+  store.element.update(node.id, { opacity: percent / 100 })
+}
+
+function onQuickOpacityInput(event: Event): void {
+  const node = singleSelected.value
+  if (!node || !quickOpacityEnabled.value) {
+    return
+  }
+
+  const input = event.currentTarget as HTMLInputElement
+  store.element.update(
+    node.id,
+    { opacity: input.valueAsNumber / 100 },
+    { transient: true },
+  )
 }
 
 function isGroupSelected(group: ElementGroup): boolean {
@@ -246,6 +347,9 @@ function rowTreeKey(row: LayerRowData): GroupTreeKey {
 }
 
 function onDragStart(row: LayerRowData): void {
+  if (isFiltered.value) {
+    return
+  }
   dragKey.value = rowTreeKey(row)
 }
 
@@ -297,7 +401,7 @@ function onDrop(): void {
   const page = store.scope.active
   const target = dropTarget.value
   const row = displayList.value.find((item) => item.key === target?.rowKey)
-  if (!moving || !page || !target || !row) {
+  if (isFiltered.value || !moving || !page || !target || !row) {
     clearDragState()
     return
   }
@@ -311,6 +415,16 @@ function onDrop(): void {
   clearDragState()
 }
 
+function onListDragLeave(event: DragEvent): void {
+  const list = event.currentTarget as HTMLElement
+  if (
+    !(event.relatedTarget instanceof Node) ||
+    !list.contains(event.relatedTarget)
+  ) {
+    dropTarget.value = null
+  }
+}
+
 function clearDragState(): void {
   dragKey.value = null
   dropTarget.value = null
@@ -320,8 +434,13 @@ function onRowContextMenu(event: MouseEvent, node: ElementNode): void {
   if (!store.selection.has(node.id)) {
     store.selection.set([node.id])
   }
-  store.ui.openContextMenu(event.clientX, event.clientY, [
-    ...menuCommands(['element.openSettings', 'element.rename']),
+  const { x, y } = resolveMenuAnchor(event)
+  store.ui.openContextMenu(x, y, [
+    ...menuCommands([
+      'element.openSettings',
+      'element.rename',
+      'edit.duplicate',
+    ]),
     { type: 'divider' },
     // 层级条目引用命令注册表，与画布元素右键菜单保持同一份图标 / 快捷键 / 禁用逻辑
     ...menuCommands([
@@ -351,7 +470,8 @@ function onGroupContextMenu(event: MouseEvent, group: ElementGroup): void {
   }
   const visible = store.elementGroup.isVisible(group.id)
   const locked = store.elementGroup.isLocked(group.id)
-  store.ui.openContextMenu(event.clientX, event.clientY, [
+  const { x, y } = resolveMenuAnchor(event)
+  store.ui.openContextMenu(x, y, [
     menuItem(
       trans('designer.builtins.renameTitle'),
       () => {
@@ -404,6 +524,7 @@ function execute(id: string, ...args: unknown[]): void {
   void ctx.commands.dispatch(id, ...args)
 }
 
+watch([filter, query, sourceContainer], clearDragState)
 watch(
   renamingId,
   (id) => {
@@ -415,71 +536,189 @@ watch(
 
 <template>
   <panel-frame
-    class="min-h-40"
     panel-id="layers"
     :title="trans('designer.layersPanel.panelTitle')"
   >
-    <template #actions>
-      <span class="text-caption text-ink-dim/70">
-        {{ sourceContainerName }}
-      </span>
-    </template>
-
-    <!-- 快速不透明度：整栏常驻，仅恰好选中一个元素时可用，避免隐藏 / 显示造成布局跳动 -->
-    <div class="flex items-center gap-2 border-b border-edge px-3 py-1.5">
-      <span class="shrink-0 text-compact text-ink-dim">
-        {{ trans('designer.layersPanel.opacityLabel') }}
-      </span>
-      <t-slider
-        :min="0"
-        :max="1"
-        :step="0.05"
-        :value="quickOpacityValue"
-        :disabled="!quickOpacityEnabled"
-        class="min-w-0 flex-1"
-        :aria-label="trans('designer.layersPanel.opacityLabel')"
-        @change="onQuickOpacityInput"
-        @change-end="store.history.commit()"
-      />
-      <span class="w-8 shrink-0 text-right text-caption text-ink-dim">
-        {{ quickOpacityText }}
-      </span>
-      <t-button
-        variant="text"
-        shape="square"
-        size="small"
-        type="button"
-        class="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-ink-dim hover:bg-panel-3 hover:text-ink disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-ink-dim"
-        :class="{ 'opacity-40': !store.selection.sameType }"
-        :title="trans(elementSettingsTitleKey)"
-        :disabled="!store.selection.sameType"
-        @click="execute('element.openSettings')"
-      >
-        <icon name="sliders" class="h-3.5 w-3.5" />
-      </t-button>
+    <div
+      class="flex shrink-0 flex-col gap-1 border-b border-edge px-2.5 py-1.5"
+    >
+      <div class="flex items-center gap-1.5">
+        <label
+          class="layers-panel__search flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-edge bg-(--td-bg-color-specialcomponent) px-2 text-ink-dim"
+        >
+          <icon name="search" class="size-4 shrink-0" />
+          <input
+            v-model="search"
+            type="search"
+            class="h-full w-full min-w-0 bg-transparent text-xs text-ink outline-none placeholder:text-ink-muted"
+            :aria-label="trans('designer.layersPanel.searchPlaceholder')"
+            :placeholder="trans('designer.layersPanel.searchPlaceholder')"
+          />
+        </label>
+        <inspector-button
+          icon="filter"
+          :active="filter !== 'all'"
+          :label="trans('designer.layersPanel.filterTitle')"
+          :aria-description="trans(filterLabels[filter])"
+          aria-haspopup="menu"
+          @click="openFilterMenu"
+        />
+      </div>
+      <div class="flex h-8 items-center gap-2" :title="sourceContainerName">
+        <span class="shrink-0 text-xs text-ink-dim">
+          {{ trans('designer.layersPanel.opacityLabel') }}
+        </span>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          class="layers-panel__slider h-6 min-w-0 flex-1 cursor-pointer rounded-sm disabled:cursor-not-allowed"
+          :aria-label="trans('designer.layersPanel.opacityLabel')"
+          :aria-valuetext="
+            quickOpacityEnabled ? `${quickOpacityPercent}%` : undefined
+          "
+          :value="quickOpacityPercent === '' ? 100 : quickOpacityPercent"
+          :style="{
+            '--layers-opacity-progress': `${quickOpacityPercent || 0}%`,
+          }"
+          :disabled="!quickOpacityEnabled"
+          @input="onQuickOpacityInput"
+          @change="store.history.commit()"
+        />
+        <label
+          class="layers-panel__opacity flex h-7 w-17 shrink-0 items-center gap-0.5 rounded-md border border-edge bg-(--td-bg-color-specialcomponent) pr-1.5 text-xs tabular-nums has-disabled:text-ink-disabled"
+        >
+          <input
+            type="number"
+            min="0"
+            max="100"
+            step="1"
+            class="h-full min-w-0 flex-1 bg-transparent pl-1.5 text-ink outline-none placeholder:text-ink-disabled disabled:text-ink-disabled"
+            :aria-label="trans('designer.layersPanel.opacityPercentLabel')"
+            :value="quickOpacityPercent"
+            :disabled="!quickOpacityEnabled"
+            :placeholder="trans('designer.layersPanel.opacityUnavailable')"
+            @change="onQuickOpacityPercentChange"
+          />
+          <span class="pointer-events-none text-caption" aria-hidden="true">
+            %
+          </span>
+        </label>
+        <inspector-button
+          icon="sliders"
+          :label="trans(elementSettingsTitleKey)"
+          :disabled="!store.selection.sameType"
+          @click="execute('element.openSettings')"
+        />
+      </div>
     </div>
 
     <div
-      class="min-h-0 flex-1 overflow-y-auto"
+      class="min-h-12 flex-1 overflow-y-auto px-1"
       @dragover.prevent
+      @dragleave="onListDragLeave"
       @drop="onDrop"
     >
-      <template v-for="row in displayList" :key="row.key">
-        <layer-row
-          :api="rowApi"
-          :drop-indicator="dropIndicatorStyle(row)"
-          :rename-text="renameText"
-          :renaming-group-id="renamingGroupId"
-          :row="row"
-        />
-      </template>
+      <layer-row
+        v-for="row in displayList"
+        :key="row.key"
+        :api="rowApi"
+        :drop-indicator="dropIndicatorStyle(row)"
+        :filtered="isFiltered"
+        :rename-text="renameText"
+        :renaming-group-id="renamingGroupId"
+        :row="row"
+      />
 
       <div
         v-if="displayList.length === 0"
-        class="px-3 py-6 text-center text-compact text-ink-dim/60"
+        class="px-3 py-4 text-center text-xs text-ink-dim"
       >
-        {{ trans('designer.layersPanel.noElementsMessage') }}
+        <p>
+          {{
+            trans(
+              isFiltered
+                ? 'designer.layersPanel.noMatches'
+                : 'designer.layersPanel.noElementsMessage',
+            )
+          }}
+        </p>
+        <button
+          v-if="isFiltered"
+          type="button"
+          class="mt-1 cursor-pointer rounded-sm text-xs underline"
+          @click="clearFilters"
+        >
+          {{ trans('designer.layersPanel.clearFilters') }}
+        </button>
       </div>
     </div>
   </panel-frame>
 </template>
+
+<style scoped>
+.layers-panel__slider {
+  appearance: none;
+  background: transparent;
+  --layers-opacity-track: linear-gradient(
+    to right,
+    var(--color-accent) var(--layers-opacity-progress),
+    var(--color-edge-2) var(--layers-opacity-progress)
+  );
+}
+
+.layers-panel__slider:disabled {
+  --layers-opacity-track: var(--color-edge);
+}
+
+.layers-panel__slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--layers-opacity-track);
+}
+
+.layers-panel__slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--layers-opacity-track);
+}
+
+.layers-panel__slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border: 1px solid var(--color-accent);
+  border-radius: 50%;
+  background: var(--color-on-accent);
+}
+
+.layers-panel__slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--color-accent);
+  border-radius: 50%;
+  background: var(--color-on-accent);
+}
+
+.layers-panel__slider:disabled::-webkit-slider-thumb {
+  visibility: hidden;
+}
+
+.layers-panel__slider:disabled::-moz-range-thumb {
+  visibility: hidden;
+}
+
+.layers-panel__slider:focus-visible,
+.layers-panel__search:focus-within,
+.layers-panel__opacity:focus-within {
+  border-color: var(--color-focus-border);
+  outline: 1px solid var(--color-focus-border);
+}
+
+.layers-panel__opacity input:enabled::-webkit-inner-spin-button {
+  opacity: 1;
+}
+</style>

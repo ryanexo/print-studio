@@ -46,12 +46,12 @@ const tools = computed(() => {
 </template>
 
 <style scoped>
-/* 激活态与 icon-button 的 primary 惯例一致：accent 底 + anti 白字，两主题均可读 */
+/* 激活态与 icon-button 的 primary 保持一致。 */
 .tool-bar__tool--active,
 .tool-bar__tool--active:hover {
   border-color: transparent;
-  background: var(--color-accent);
-  color: var(--td-text-color-anti);
+  background: var(--color-accent-solid);
+  color: var(--color-on-accent);
 }
 
 .tool-bar__icon {

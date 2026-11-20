@@ -140,7 +140,7 @@ const snapLinesHere = computed(() => {
 const gridStyle = computed(() => {
   const sizePx = store.view.settings.gridSize * props.pxPerMm
   return {
-    backgroundImage: `linear-gradient(to right, rgba(120, 120, 255, 0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(120, 120, 255, 0.16) 1px, transparent 1px)`,
+    backgroundImage: `linear-gradient(to right, var(--color-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--color-grid) 1px, transparent 1px)`,
     backgroundSize: `${sizePx}px ${sizePx}px`,
   }
 })
@@ -306,10 +306,10 @@ async function onFileDrop(event: DragEvent): Promise<void> {
     </div>
 
     <div
-      class="page-surface absolute inset-0 isolate shadow-[0_2px_18px_rgba(0,0,0,0.45)]"
+      class="page-surface absolute inset-0 isolate [box-shadow:0_2px_18px_var(--color-shadow)]"
       :data-page-surface="page.id"
       :class="{
-        'outline outline-1 outline-accent': isActivePage,
+        'outline outline-1 outline-selection-border': isActivePage,
       }"
       :style="{ background: resolvePageBackground(surfaceBackground) }"
       @pointerdown="onSurfacePointerDown"
@@ -388,7 +388,7 @@ async function onFileDrop(event: DragEvent): Promise<void> {
               top: 0,
               bottom: 0,
               width: '1px',
-              background: '#f472b6',
+              background: 'var(--color-snap)',
             }"
           ></div>
           <div
@@ -400,7 +400,7 @@ async function onFileDrop(event: DragEvent): Promise<void> {
               left: 0,
               right: 0,
               height: '1px',
-              background: '#f472b6',
+              background: 'var(--color-snap)',
             }"
           ></div>
         </template>

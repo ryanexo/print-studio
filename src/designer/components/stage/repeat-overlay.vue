@@ -94,11 +94,11 @@ function moveGroup(event: PointerEvent, group: RepeatGroup): void {
     <!-- 角标：显示名称与绑定集合，点击选中区块成员 -->
     <button
       type="button"
-      class="absolute z-canvas-repeat-label flex h-4.5 cursor-move items-center gap-1 rounded-sm px-1.5 text-caption shadow-sm"
+      class="repeat-overlay__label absolute z-canvas-repeat-label flex h-4.5 cursor-move items-center gap-1 rounded-sm px-1.5 text-caption shadow-sm"
       :class="
         isSelected(group)
-          ? 'bg-accent text-white'
-          : 'bg-accent/85 text-white hover:bg-accent'
+          ? 'repeat-overlay__label--selected bg-accent text-on-accent'
+          : 'bg-accent/85 text-on-accent hover:bg-accent'
       "
       :style="badgeStyle(group)"
       :title="trans('designer.repeatOverlay.moveMembersTitle')"
@@ -107,7 +107,7 @@ function moveGroup(event: PointerEvent, group: RepeatGroup): void {
     >
       <icon name="loop" class="h-3 w-3" />
       <span class="max-w-40 truncate">{{ group.name }}</span>
-      <span class="max-w-30 truncate opacity-80">
+      <span class="repeat-overlay__collection max-w-30 truncate opacity-80">
         {{
           group.collection || trans('designer.repeatOverlay.unboundCollection')
         }}
@@ -115,3 +115,23 @@ function moveGroup(event: PointerEvent, group: RepeatGroup): void {
     </button>
   </template>
 </template>
+
+<style>
+:root:not([theme-mode='light']) .repeat-overlay__label {
+  background-color: var(--color-accent-solid);
+}
+
+:root:not([theme-mode='light'])
+  .repeat-overlay__label:is(:hover, :focus-visible) {
+  background-color: var(--dark-primary-solid-hover);
+}
+
+:root:not([theme-mode='light'])
+  .repeat-overlay__label:is(.repeat-overlay__label--selected, :active) {
+  background-color: var(--dark-primary-solid-active);
+}
+
+:root:not([theme-mode='light']) .repeat-overlay__collection {
+  opacity: 1;
+}
+</style>

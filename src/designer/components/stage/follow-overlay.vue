@@ -115,7 +115,7 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
       :class="
         isSelected(block)
           ? 'z-canvas-selection-member border-2 border-accent'
-          : 'z-canvas-repeat border border-emerald-600/60'
+          : 'z-canvas-repeat border border-follow/60'
       "
       :style="{
         left: `${bounds.x * pxPerMm}px`,
@@ -127,7 +127,7 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
     <div
       v-for="node in isSelected(block) ? targetNodes(block) : []"
       :key="node.id"
-      class="pointer-events-none absolute z-canvas-repeat outline outline-2 outline-amber-500"
+      class="pointer-events-none absolute z-canvas-repeat outline outline-2 outline-warning"
       :style="{
         left: `${node.x * pxPerMm}px`,
         top: `${node.y * pxPerMm}px`,
@@ -138,7 +138,7 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
     ></div>
     <div
       v-if="bounds"
-      class="follow-overlay__badge cursor-move absolute z-canvas-repeat-label flex h-4.5 max-w-90 items-center gap-1 rounded-sm bg-emerald-700 px-1.5 text-caption text-white"
+      class="follow-overlay__badge cursor-move absolute z-canvas-repeat-label flex h-4.5 max-w-90 items-center gap-1 rounded-sm bg-follow px-1.5 text-caption text-on-follow"
       :style="blockBadgeStyle(bounds, pxPerMm)"
       :title="`${block.name} · ${trans('designer.followBlock.targetBadge', { name: targetName(block) })} — ${trans('designer.followBlock.selectGroupTitle')}`"
       @pointerdown.stop="moveGroup($event, block)"

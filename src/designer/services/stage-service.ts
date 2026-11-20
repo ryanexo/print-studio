@@ -64,12 +64,17 @@ export function createStageService() {
     zoom: number,
   ): void {
     const scrollEl = scrollElRef.value
-    if (!scrollEl) {
+    const contentEl = contentElRef.value
+    if (!scrollEl || !contentEl) {
       return
     }
+    const viewport = scrollEl.getBoundingClientRect()
+    const content = contentEl.getBoundingClientRect()
     const scale = PX_PER_MM * zoom
-    scrollEl.scrollLeft = pointMm.x * scale - viewportX
-    scrollEl.scrollTop = pointMm.y * scale - viewportY
+    scrollEl.scrollLeft +=
+      content.left - viewport.left + pointMm.x * scale - viewportX
+    scrollEl.scrollTop +=
+      content.top - viewport.top + pointMm.y * scale - viewportY
   }
 
   return {
@@ -92,6 +97,7 @@ export interface StageController {
   scrollToPage(page: PageNode): void
   /** 缩放复位为 1:1 */
   zoomReset(): void
+  zoomTo?(value: number): void
 }
 
 const services = new WeakMap<object, ReturnType<typeof createStageService>>()

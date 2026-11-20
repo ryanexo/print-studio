@@ -14,6 +14,7 @@ import { trans } from '@/locales/runtime'
 import type { PanelInteractions } from './use-panel-interactions'
 
 import FallbackBlock from '../ui/fallback-block.vue'
+import InspectorButton from './inspector-button.vue'
 
 const props = defineProps<{
   collapsed: boolean
@@ -39,6 +40,14 @@ const activeId = computed(() => {
     ? props.group.activeId
     : panels.value[0]?.id
 })
+const sectionCollapsed = computed(
+  () => !props.collapsed && props.group.collapsed === true,
+)
+const sectionTitle = computed(() =>
+  panels.value
+    .find((definition) => definition.id === activeId.value)
+    ?.sectionTitle?.(),
+)
 const isOpen = computed(() => {
   return props.collapsed && panel.openGroupId === props.group.id
 })
@@ -78,7 +87,8 @@ useKeyboardShortcuts(
   {
     filter: function (event) {
       return (
-        event.target instanceof Element && event.target.matches('[role="tab"]')
+        event.target instanceof HTMLElement &&
+        Boolean(event.target.dataset.dockTab)
       )
     },
     target: root,
@@ -108,8 +118,9 @@ function navigateTabs(event: KeyboardEvent): void {
     definition.id,
     props.collapsed && !isOpen.value,
   )
-  const buttons =
-    root.value?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+  const buttons = root.value?.querySelectorAll<HTMLButtonElement>(
+    '[role="tab"][data-dock-tab]',
+  )
   const button = Array.from(buttons ?? []).find((element) => {
     return (
       element.dataset.dockTab === definition.id && element.offsetParent !== null
@@ -137,6 +148,14 @@ function startGroupDrag(event: PointerEvent): void {
   })
 }
 
+function activateSection(panelId: string): void {
+  if (!props.collapsed && panels.value.length === 1) {
+    panel.toggleGroup(props.column.id, props.group.id)
+    return
+  }
+  panel.activate(props.group.id, panelId)
+}
+
 function dockGroup(): void {
   panel.movePanels(
     { columnId: props.column.id, groupId: props.group.id },
@@ -149,8 +168,12 @@ function dockGroup(): void {
   <section
     v-if="panels.length"
     ref="root"
-    class="panel-group flex flex-col min-h-0 min-w-0 overflow-hidden"
-    :class="{ 'panel-group--collapsed': collapsed }"
+    class="panel-group flex flex-col min-w-0 overflow-hidden"
+    :class="
+      collapsed
+        ? 'panel-group--collapsed'
+        : 'panel-group--section rounded-md border border-edge'
+    "
     :data-dock-group="group.id"
   >
     <div
@@ -194,67 +217,105 @@ function dockGroup(): void {
       data-panel-surface
     >
       <header
-        class="panel-group__header flex items-center h-7.5 shrink-0 bg-panel-2 border-b border-edge cursor-move"
+        class="panel-group__header flex items-center h-8.5 shrink-0 bg-panel-2 border-b border-edge cursor-move"
         @pointerdown.self="startGroupDrag"
       >
         <div
-          class="panel-group__tabs flex min-w-0 overflow-x-auto [max-width:calc(100%_-_30px)] [align-self:stretch]"
-          role="tablist"
+          class="panel-group__tabs flex min-w-0 overflow-x-auto [align-self:stretch]"
+          :class="
+            !collapsed && panels.length === 1 ? 'flex-1' : 'gap-0.5 p-0.5'
+          "
+          :role="collapsed || panels.length > 1 ? 'tablist' : undefined"
         >
           <button
             v-for="definition in panels"
             :id="`panel-tab-${group.id}-${definition.id}`"
             :key="definition.id"
             type="button"
-            role="tab"
-            class="panel-group__tab flex items-center gap-2 shrink-0 border-r border-edge text-ink-dim cursor-grab text-compact [padding:0_10px] [border-top:2px_solid_transparent]"
-            :class="{ 'panel-group__tab--active': activeId === definition.id }"
+            :role="collapsed || panels.length > 1 ? 'tab' : undefined"
+            class="panel-group__tab flex items-center gap-1.5 shrink-0 cursor-pointer px-2 text-xs text-ink-dim hover:bg-panel-3"
+            :aria-expanded="
+              collapsed || panels.length > 1 ? undefined : !sectionCollapsed
+            "
+            :class="{
+              'panel-group__tab--active': activeId === definition.id,
+              'flex-1': !collapsed && panels.length === 1,
+              'rounded border border-transparent':
+                collapsed || panels.length > 1,
+            }"
             :data-dock-tab="definition.id"
-            :title="definition.title()"
-            :aria-selected="activeId === definition.id"
+            :title="
+              !collapsed && panels.length === 1
+                ? (sectionTitle ?? definition.title())
+                : definition.title()
+            "
+            :aria-selected="
+              collapsed || panels.length > 1
+                ? activeId === definition.id
+                : undefined
+            "
             :aria-controls="`panel-content-${group.id}-${definition.id}`"
             :tabindex="activeId === definition.id ? 0 : -1"
             @pointerdown.stop="startTabDrag($event, definition.id)"
-            @click="panel.activate(group.id, definition.id)"
+            @click="activateSection(definition.id)"
           >
-            <icon :name="definition.icon" class="h-3.5 w-3.5 shrink-0" />
-            {{ definition.title() }}
+            <icon
+              v-if="!collapsed && panels.length === 1"
+              name="chevron-down"
+              class="size-3 shrink-0 text-ink-dim"
+              :class="{ '-rotate-90': sectionCollapsed }"
+            />
+            <icon
+              :name="definition.icon"
+              class="size-4 shrink-0 text-ink-dim"
+            />
+            {{
+              !collapsed && panels.length === 1
+                ? (sectionTitle ?? definition.title())
+                : definition.title()
+            }}
           </button>
         </div>
         <div
-          class="panel-group__grip flex items-center justify-end flex-1 min-w-4 pr-1 h-full text-ink-dim"
+          class="panel-group__grip flex items-center justify-end min-w-6 pr-1.5 h-full text-ink-dim"
+          :class="{ 'flex-1': collapsed || panels.length > 1 }"
           :title="trans('designer.panelDock.moveGroupTitle')"
           @pointerdown="startGroupDrag"
         >
           <icon name="drag" class="h-3 w-3" />
         </div>
-        <button
+        <inspector-button
+          v-if="!collapsed && panels.length > 1"
+          :icon="sectionCollapsed ? 'chevron-right' : 'chevron-down'"
+          :label="
+            trans(
+              sectionCollapsed
+                ? 'designer.panelFrame.expandTitle'
+                : 'designer.panelFrame.collapseTitle',
+            )
+          "
+          :aria-expanded="!sectionCollapsed"
+          @click="panel.toggleGroup(column.id, group.id)"
+        />
+        <inspector-button
           v-if="column.floating"
-          class="panel-group__button flex items-center justify-center shrink-0 cursor-pointer w-6 h-6 hover:bg-panel-3"
-          type="button"
-          :title="trans('designer.panelFrame.dockTitle')"
-          :aria-label="trans('designer.panelFrame.dockTitle')"
+          icon="panel-dock"
+          :label="trans('designer.panelFrame.dockTitle')"
           @click="dockGroup"
-        >
-          <icon name="panel-dock" class="h-3.5 w-3.5" />
-        </button>
-        <button
+        />
+        <inspector-button
           v-if="collapsed"
-          class="panel-group__button flex items-center justify-center shrink-0 cursor-pointer w-6 h-6 hover:bg-panel-3"
-          type="button"
-          :title="trans('designer.panelDock.closeTitle')"
-          :aria-label="trans('designer.panelDock.closeTitle')"
+          icon="close"
+          :label="trans('designer.panelDock.closeTitle')"
           @click="panel.closePopout"
-        >
-          <icon name="close" class="h-3.5 w-3.5" />
-        </button>
+        />
       </header>
       <template v-for="definition in panels" :key="definition.id">
         <div
-          v-show="activeId === definition.id"
+          v-show="!sectionCollapsed && activeId === definition.id"
           :id="`panel-content-${group.id}-${definition.id}`"
           class="panel-group__content flex flex-1 min-h-0 min-w-0 overflow-hidden"
-          role="tabpanel"
+          :role="collapsed || panels.length > 1 ? 'tabpanel' : 'region'"
           :aria-labelledby="`panel-tab-${group.id}-${definition.id}`"
         >
           <error-boundary :runtime="ctx.errors">
@@ -274,6 +335,16 @@ function dockGroup(): void {
 </template>
 
 <style scoped>
+.panel-group--section {
+  min-height: 36px;
+}
+
+.panel-group__tab:focus-visible,
+.panel-group__rail-tab:focus-visible {
+  outline: 1px solid var(--color-focus-border);
+  outline-offset: -2px;
+}
+
 .panel-group--collapsed {
   flex: none;
   overflow: visible;
@@ -296,9 +367,13 @@ function dockGroup(): void {
   scrollbar-width: thin;
 }
 
+.panel-group__tab[role='tab'].panel-group__tab--active {
+  border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  background: var(--color-accent-soft);
+}
+
 .panel-group__tab--active {
   color: var(--color-ink);
-  background: var(--color-panel);
-  border-top-color: var(--color-accent);
+  font-weight: 600;
 }
 </style>

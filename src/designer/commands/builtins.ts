@@ -13,7 +13,7 @@ import type { CommandDefinition } from '@/designer/commands/types'
 import type { EditorContext } from '@/designer/context/editor-context'
 
 import { iterateElementContainers } from '@/core/document-model'
-import { clamp, pxToMm } from '@/core/units'
+import { pxToMm } from '@/core/units'
 import { CANVAS_BACKGROUND_PRESETS } from '@/designer/config/canvas-background'
 import {
   THEME_COMMANDS,
@@ -72,6 +72,17 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
   const store = () => ctx.store()
   const actions = () => useDocumentActions(ctx)
   const hasSelection = () => !store().selection.isEmpty
+  function scaleCanvas(factor: number): void {
+    const editor = store()
+    const value = editor.view.zoom * factor
+    const stage = getStageService(editor).getStageController()
+    if (stage?.zoomTo) {
+      stage.zoomTo(value)
+    } else {
+      editor.view.setZoom(value)
+    }
+  }
+
   function centerElements(ids: string[]): void {
     const scroll = getStageService(store()).getScrollElement()
     if (!scroll) {
@@ -389,10 +400,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       icon: 'zoom',
       id: 'view.zoomIn',
       order: 1,
-      run: (ctx_) =>
-        ctx_
-          .store()
-          .view.setZoom(clamp(ctx_.store().view.zoom * 1.25, 0.05, 8)),
+      run: () => scaleCanvas(1.25),
       shortcut: 'Ctrl+=',
       get title() {
         return trans('designer.builtins.zoomInTitle')
@@ -403,10 +411,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       icon: 'zoom-out',
       id: 'view.zoomOut',
       order: 2,
-      run: (ctx_) =>
-        ctx_
-          .store()
-          .view.setZoom(clamp(ctx_.store().view.zoom / 1.25, 0.05, 8)),
+      run: () => scaleCanvas(1 / 1.25),
       shortcut: 'Ctrl+-',
       get title() {
         return trans('designer.builtins.zoomOutTitle')
