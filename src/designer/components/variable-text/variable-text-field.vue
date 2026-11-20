@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { CSSProperties } from 'vue'
+
 import { onClickOutside } from '@vueuse/core'
 import {
   computed,
@@ -29,6 +31,7 @@ import { useVariableTextEditor } from './use-variable-text-editor'
 import VariableFormatterEditor from './variable-formatter-editor.vue'
 
 const props = defineProps<{
+  actionsStyle?: CSSProperties
   ariaLabel?: string
   disabled?: boolean
   inline?: boolean
@@ -257,7 +260,11 @@ onClickOutside(wrapperRef, onOutsideClick, {
   ignore: [formatterRef, '.t-popup'],
 })
 
-defineExpose({ focus: editor.focus, select: editor.select })
+defineExpose({
+  focus: editor.focus,
+  focusEnd: editor.focusEnd,
+  select: editor.select,
+})
 
 watch(() => model.value, editor.syncFromValue)
 watch(
@@ -324,6 +331,7 @@ onBeforeUnmount(() => {
     <div
       v-if="editable"
       class="variable-text__actions absolute flex items-center justify-center top-0.25 right-0.25 bottom-0.25 w-8 [border-left:1px_solid_var(--td-border-level-2-color,_var(--color-edge))]"
+      :style="actionsStyle"
       @pointerdown.stop
     >
       <t-button

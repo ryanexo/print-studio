@@ -132,9 +132,17 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
     if (layout.value !== 'continuous') {
       return
     }
-    const index = elements.findIndex(
-      (element) => element.getBoundingClientRect().bottom > 48,
-    )
+    const viewport = frame.value?.contentDocument?.scrollingElement
+    const maxScrollTop = viewport
+      ? viewport.scrollHeight - viewport.clientHeight
+      : 0
+    const atEnd =
+      viewport && maxScrollTop > 0 && viewport.scrollTop >= maxScrollTop - 1
+    const index = atEnd
+      ? elements.length - 1
+      : elements.findIndex(
+          (element) => element.getBoundingClientRect().bottom > 48,
+        )
     if (index >= 0 && currentPage.value !== index + 1) {
       currentPage.value = index + 1
     }

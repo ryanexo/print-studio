@@ -402,6 +402,7 @@ watch(editing, (value) => {
       <inline-text-editor
         v-model="editText"
         :variable-text="definition?.inlineEditable?.variableText"
+        :px-per-mm="pxPerMm"
         :style="editStyle"
         @leave="commitEdit"
       />

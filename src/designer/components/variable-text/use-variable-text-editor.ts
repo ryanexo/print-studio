@@ -254,6 +254,28 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
     options.setValue(serialize())
   }
 
+  function focusEnd(): void {
+    const root = getRoot()
+    if (!root) {
+      return
+    }
+
+    root.focus()
+    const range = document.createRange()
+    const sentinel = root.lastElementChild
+    if (sentinel?.hasAttribute('data-sentinel')) {
+      range.setStartBefore(sentinel)
+    } else {
+      range.selectNodeContents(root)
+    }
+    range.collapse(false)
+    const selection = document.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+    savedRange = range.cloneRange()
+    root.scrollTop = root.scrollHeight
+  }
+
   /** 聚焦会把光标重置到开头，先取原位置，聚焦后再还原 */
   function focus(): void {
     const range = resolveInsertionRange()?.cloneRange()
@@ -412,6 +434,7 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
   return {
     commitChange,
     focus,
+    focusEnd,
     insertLineBreak,
     insertText,
     onCopy,

@@ -296,6 +296,47 @@ for (const mode of ['light', 'dark'] as const) {
   })
 }
 
+test('keeps the active thumbnail visible when scrolling the print preview', async ({
+  page,
+}) => {
+  const count = 12
+  await page.evaluate(async (count) => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    for (let index = 1; index < count; index++) {
+      ctx.store().page.add(210, index === count - 1 ? 50 : 297)
+    }
+    await ctx.commands.execute('export.preview')
+  }, count)
+
+  const list = page.locator('.preview-dialog__page-list')
+  const thumbnails = list.locator('.preview-dialog__thumbnail')
+  const frame = page.locator<HTMLIFrameElement>('.preview-dialog__frame')
+  await expect(thumbnails).toHaveCount(count)
+  await expect(thumbnails.first()).toHaveAttribute('aria-current', 'page')
+
+  await frame.evaluate((element) => {
+    element.contentWindow?.scrollTo(
+      0,
+      element.contentDocument?.body.scrollHeight ?? 0,
+    )
+  })
+  await expect(thumbnails.last()).toHaveAttribute('aria-current', 'page')
+  await expect
+    .poll(() =>
+      list.evaluate((element) => {
+        return element.scrollTop > 0
+      }),
+    )
+    .toBe(true)
+  await expect(thumbnails.last()).toBeInViewport({ ratio: 0.9 })
+
+  await frame.evaluate((element) => {
+    element.contentWindow?.scrollTo(0, 0)
+  })
+  await expect(thumbnails.first()).toHaveAttribute('aria-current', 'page')
+  await expect(thumbnails.first()).toBeInViewport({ ratio: 0.9 })
+})
+
 test('updates the print preview workspace when switching themes', async ({
   page,
 }) => {
@@ -493,11 +534,17 @@ test('keeps inline text editing active when clicking empty space inside its boun
     if (!bounds) {
       throw new Error('Missing text geometry')
     }
-    const offset = verticalAlign === 'bottom' ? 0.2 : 0.8
-    await page.mouse.click(
-      bounds.x + bounds.width / 2,
-      bounds.y + bounds.height * offset,
-    )
+    const position = {
+      x: bounds.x + bounds.width / 2,
+      y: bounds.y + bounds.height * (verticalAlign === 'bottom' ? 0.2 : 0.8),
+    }
+    expect(
+      await editor.evaluate((element, { x, y }) => {
+        const hit = document.elementFromPoint(x, y)
+        return hit === element && getComputedStyle(element).cursor === 'text'
+      }, position),
+    ).toBe(true)
+    await page.mouse.click(position.x, position.y)
     await expect(editor).toBeFocused()
     await expect
       .poll(() =>
@@ -512,6 +559,40 @@ test('keeps inline text editing active when clicking empty space inside its boun
     await page.mouse.click(bounds.x - 15, bounds.y - 15)
     await expect.poll(() => readText(page, id)).toBe(`Edited ${verticalAlign}`)
   }
+})
+
+test('opens inline text editing at the visible end of overflowing content', async ({
+  page,
+}) => {
+  const source = 'Line of text\n'.repeat(25) + '{{ $document.pageNumber }}\n'
+  const id = await page.evaluate((text) => {
+    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const store = ctx.store()
+    const node = store.element.add('text', {
+      height: 18,
+      width: 80,
+      x: 20,
+      y: 20,
+    })
+    if (!node) {
+      throw new Error('Missing text fixture')
+    }
+    store.element.updateProps(node.id, { text, verticalAlign: 'bottom' })
+    return node.id
+  }, source)
+  const text = page.locator(`[data-element-id="${id}"]`)
+  await text.dblclick()
+  const editor = text.locator('[contenteditable="true"]')
+  await expect(editor).toBeFocused()
+  expect(
+    await editor.evaluate((element) => {
+      const end = element.scrollHeight - element.clientHeight
+      return end > 0 && Math.abs(element.scrollTop - end) <= 1
+    }),
+  ).toBe(true)
+  await page.keyboard.insertText('Appended')
+  await editor.press('Control+Enter')
+  await expect.poll(() => readText(page, id)).toBe(source + 'Appended')
 })
 
 test('shows a transparent canvas editor with a compact variable button', async ({
@@ -540,6 +621,7 @@ test('shows a transparent canvas editor with a compact variable button', async (
       text: 'Original',
     })
     store.selection.set([node.id])
+    store.view.setZoom(1)
     return node.id
   })
   const text = page.locator(`[data-element-id="${id}"]`)
@@ -558,7 +640,23 @@ test('shows a transparent canvas editor with a compact variable button', async (
   expect(actionsBounds.y + actionsBounds.height).toBeLessThanOrEqual(
     fieldBounds.y + 1,
   )
-  await editor.press('End')
+  for (const zoom of [0.5, 1.5, 1]) {
+    await page.evaluate((zoom) => {
+      const ctx = (window as unknown as { __designer: EditorContext })
+        .__designer
+      ctx.store().view.setZoom(zoom)
+    }, zoom)
+    const bounds = await actions.boundingBox()
+    const fieldBounds = await field.boundingBox()
+    if (!bounds || !fieldBounds) {
+      throw new Error('Missing zoomed canvas editor geometry')
+    }
+    expect(bounds.height).toBeCloseTo(actionsBounds.height * zoom)
+    expect(bounds.width).toBeCloseTo(actionsBounds.width * zoom)
+    expect(bounds.x + bounds.width).toBeCloseTo(
+      fieldBounds.x + fieldBounds.width - 1,
+    )
+  }
   await field.getByRole('button', { name: '插入变量' }).click()
   const picker = page.locator('.binding-picker')
   await expect(picker).toBeVisible()
@@ -573,7 +671,9 @@ test('shows a transparent canvas editor with a compact variable button', async (
   await expect
     .poll(() => readText(page, id))
     .toBe('Original{{ $document.pageNumber }}')
-  const previewChip = text.locator('.variable-text-preview .variable-text__chip')
+  const previewChip = text.locator(
+    '.variable-text-preview .variable-text__chip',
+  )
   await expect(previewChip).toHaveCSS('background-color', 'rgb(226, 238, 255)')
   await expect(previewChip).toHaveCSS('color', 'rgb(23, 74, 139)')
 })
