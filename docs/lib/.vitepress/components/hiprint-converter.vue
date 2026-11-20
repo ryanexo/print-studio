@@ -564,12 +564,14 @@ function saveOutput(): void {
   gap: 16px;
 }
 
-.hiprint-converter h2 {
-  margin-top: 5px;
+.hiprint-converter .hiprint-converter__card-header h2,
+.hiprint-converter .hiprint-converter__warning-heading h2 {
+  margin: 0;
   padding-top: 0;
   border-top: 0;
   font-size: 16px;
   letter-spacing: -0.02em;
+  line-height: 1.5;
 }
 
 .hiprint-converter__source-caption {
@@ -891,10 +893,8 @@ function saveOutput(): void {
   margin-bottom: 8px;
 }
 
-.hiprint-converter__warning-heading h2 {
-  margin: 0;
+.hiprint-converter .hiprint-converter__warning-heading h2 {
   font-size: 14px;
-  line-height: 1.5;
 }
 
 .hiprint-converter__warning-list {

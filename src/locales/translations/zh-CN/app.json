@@ -29,7 +29,7 @@
     "copied": "已复制 PrintDocument JSON",
     "copyButton": "复制 JSON",
     "copyFailed": "复制失败，请手动选择结果文本复制。",
-    "inputDescription": "粘贴或导入 hiprint 导出的 JSON，转换为可在设计器中编辑的模板。",
+    "inputDescription": "粘贴或导入 hiprint 导出的 JSON，转换为可在设计器中编辑的模板。转换器根据 vue-plugin-hiprint 实现，可能与官方原版存在差异。",
     "downloadButton": "保存文件",
     "elements": "元素",
     "emptyOutput": "转换结果会显示在这里",
