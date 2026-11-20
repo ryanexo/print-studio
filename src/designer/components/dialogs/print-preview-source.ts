@@ -20,4 +20,5 @@ export interface PrintPreviewSource {
   ): Promise<{ html: string; warnings: string[] }>
   readonly request: undefined | { previewInput?: Record<string, unknown> }
   readonly revision: number
+  readonly showPrintData?: boolean
 }

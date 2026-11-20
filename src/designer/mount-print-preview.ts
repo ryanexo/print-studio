@@ -1,10 +1,8 @@
 import { cloneDeep } from 'es-toolkit'
 
+import type { DesignerPreviewOptions } from '@/designer-types'
 import type { EditorContext } from '@/designer/context/editor-context'
-import type {
-  BrowserOutputOptions,
-  PreviewHandle,
-} from '@/runtime/browser-output'
+import type { PreviewHandle } from '@/runtime/browser-output'
 
 import { buildSampleInput } from '@/core/data-source'
 import { runResourceTask } from '@/core/render/resource-task'
@@ -20,7 +18,7 @@ import { createDesignerFrame } from './frame/host'
 export function mountPrintPreview(
   source: EditorContext,
   snapshot: PrintPreviewSnapshot,
-  options: BrowserOutputOptions = {},
+  options: DesignerPreviewOptions,
 ): Promise<PreviewHandle> {
   return runResourceTask(async (signal) => {
     const store = source.store()
@@ -89,6 +87,7 @@ export function mountPrintPreview(
       },
       request: { previewInput: snapshot.input },
       revision: 0,
+      showPrintData: options.designer?.showPrintData ?? false,
     }
 
     try {
@@ -113,7 +112,7 @@ export function mountPrintPreview(
               resolve()
             },
             source: previewSource,
-            themeMode: store.ui.themeMode,
+            themeMode: options.designer?.themeMode ?? store.ui.themeMode,
             timeoutMs: options.timeoutMs,
           },
         })

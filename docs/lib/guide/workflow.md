@@ -233,7 +233,7 @@ handle.close()
 await studio.preview(input, { container: document.getElementById('pv')! })
 
 // 独立挂载完整打印预览：无需先挂载设计器
-// 预览界面提供分页导航、缩放、数据编辑和打印操作
+// 提供分页导航、缩放和打印，默认隐藏「打印数据」
 await studio.preview(input, {
   mode: 'designer',
   container: document.getElementById('pv')!,
