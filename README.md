@@ -129,6 +129,16 @@ export async function exportOrderPdf(template, orderNo) {
 
 提交前必须通过 `pnpm build`。开发约束和扩展方式见 [AGENTS.md](AGENTS.md)。
 
+### 前后端业务示例
+
+仓库提供了一个可直接演示的生产报工后台示例，位于 [`example/`](example/)。它通过 Express API 维护订单、模板和模板组件，前端提供模板设计、保存、订单筛选、多选打印、分页预览和浏览器打印完整链路。
+
+```bash
+pnpm example:dev
+```
+
+启动后访问 `http://127.0.0.1:5189/example/`。详细 API 和演示步骤见 [`example/README.md`](example/README.md)。
+
 ## 项目结构
 
 | 路径            | 说明                                         |

@@ -7,6 +7,7 @@ import components from './translations/zh-CN/components.json'
 import core from './translations/zh-CN/core.json'
 import designer from './translations/zh-CN/designer.json'
 import elements from './translations/zh-CN/elements.json'
+import example from './translations/zh-CN/example.json'
 import parser from './translations/zh-CN/parser.json'
 
 export type TranslationParameters = Record<string, unknown>
@@ -19,6 +20,7 @@ export const defaultMessages = {
   core,
   designer,
   elements,
+  example,
   parser,
 }
 
