@@ -7,7 +7,7 @@ import { createSharedConfig } from '../../packages/print-studio/build/shared-con
 
 export default defineConfig(({ command, isPreview }) =>
   mergeConfig(
-    createSharedConfig(command === 'serve' && !isPreview),
+    createSharedConfig(),
     defineConfig({
       base: './',
       build: {
@@ -15,7 +15,6 @@ export default defineConfig(({ command, isPreview }) =>
         emptyOutDir: true,
         outDir: '../../dist/web',
         rolldownOptions: {
-          input: { login: 'login.html', main: 'index.html' },
           output: {
             codeSplitting: {
               groups: [
@@ -38,14 +37,48 @@ export default defineConfig(({ command, isPreview }) =>
         vueDevTools({ launchEditor: 'webstorm' }),
       ],
       resolve: {
-        alias: {
-          '/@sdk': fileURLToPath(
-            new URL('../../packages/print-studio/src', import.meta.url),
-          ),
-          '/dist/lib': fileURLToPath(
-            new URL('../../packages/print-studio/dist', import.meta.url),
-          ),
-        },
+        alias: [
+          ...(command === 'serve' && !isPreview
+            ? [
+                {
+                  find: /^@printstack\/print-studio\/core$/,
+                  replacement: fileURLToPath(
+                    new URL(
+                      '../../packages/print-studio/src/core/index.ts',
+                      import.meta.url,
+                    ),
+                  ),
+                },
+                {
+                  find: /^@printstack\/print-studio$/,
+                  replacement: fileURLToPath(
+                    new URL(
+                      '../../packages/print-studio/src/index.ts',
+                      import.meta.url,
+                    ),
+                  ),
+                },
+              ]
+            : []),
+          {
+            find: '/@saas',
+            replacement: fileURLToPath(
+              new URL('../../packages/saas/src', import.meta.url),
+            ),
+          },
+          {
+            find: '/@sdk',
+            replacement: fileURLToPath(
+              new URL('../../packages/print-studio/src', import.meta.url),
+            ),
+          },
+          {
+            find: '/dist/lib',
+            replacement: fileURLToPath(
+              new URL('../../packages/print-studio/dist', import.meta.url),
+            ),
+          },
+        ],
         dedupe: ['vue', 'pinia', 'vue-i18n'],
       },
       server: {

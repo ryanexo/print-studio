@@ -350,20 +350,7 @@ export function createHttpServer({ config, database, jobs, webRoot }) {
       throw new HttpError(404, 'Not found')
     }
     try {
-      let content = await readFile(path)
-      if (pathname === '/index.html') {
-        const settings = JSON.stringify({
-          enabled: true,
-          plugin: config.features,
-        }).replaceAll('<', '\\u003c')
-        const html = content.toString('utf8')
-        content = Buffer.from(
-          html.replace(
-            '</head>',
-            `<script>window.__PRINT_STUDIO_SAAS__=${settings}</script></head>`,
-          ),
-        )
-      }
+      const content = await readFile(path)
       response.writeHead(200, {
         'Content-Type': MIME_TYPES[extname(path)] ?? 'application/octet-stream',
         'X-Content-Type-Options': 'nosniff',

@@ -7,7 +7,11 @@ import { isTranslations, isValidLocale, mergeTranslations } from './utils'
 export interface PluginLocale {
   readonly id: string
   readonly messages: Record<string, Translations>
-  trans(key: string, parameters?: TranslationParameters | unknown[]): string
+  trans(
+    key: string,
+    parameters?: TranslationParameters | unknown[],
+    fallback?: string,
+  ): string
 }
 
 interface LocaleRegistration {
@@ -40,8 +44,8 @@ export function createPluginLocale(
   return {
     id,
     messages,
-    trans(key, parameters) {
-      return trans(`${namespace}.${key}`, parameters)
+    trans(key, parameters, fallback) {
+      return trans(`${namespace}.${key}`, parameters, fallback)
     },
   }
 }

@@ -175,7 +175,7 @@ await studio.use(myPlugin) // 安装并启用；已安装时重新启用
 - 内置插件使用 `DesignerPlugin`（setup 接收编辑器上下文），由宿主装配层登记；业务插件必须带 `manifest`。
 - 权限：`ctx` 各能力按清单 `permissions` 放行，全集为 `canvas / commands / data / document:read / document:write / events / locales / panels / preferences / rendering / templates / ui`。例如 `ctx.canvas.registerElement` 需要 `canvas` + `document:write`。
 - 沙箱：`createSandboxedPlugin({ manifest, url, timeoutMs? })` 把插件隔离到 opaque-origin iframe 执行（`url` 须为 HTTP(S) 模块地址），只通过结构化消息注册命令、执行授权命令和访问文档快照。
-- 插件文案：`createPluginLocale(id, messages)` 创建语言包，`id` 必须与清单一致，在 `setup` 中经 `ctx.locales.register(resource)` 注册，作用域语言包随插件装载生效。
+- 插件文案：`createPluginLocale(id, messages)` 创建语言包，`id` 必须与清单一致，在 `setup` 中经 `ctx.locales.register(resource)` 注册，作用域语言包随插件装载生效。注册前需要文案时，可用 `resource.trans(key, params, fallback)` 指定找不到译文时的默认文案。
 - 插件状态事件：`plugin:registered` / `plugin:disposed` / `plugin:state-changed`，payload 含插件名。
 
 ### PluginContext 能力
@@ -316,10 +316,10 @@ interface TemplateLibraryEntry {
 
 ## SaaS 集成
 
-`createSaasClient / createSaasPlugin / createSaasTemplateProvider / SaasHttpError` 从主入口导出：
+`createSaasClient / createSaasPlugin / createSaasTemplateProvider / SaasHttpError` 从独立包 `@printstack/saas` 导出：
 
 ```ts
-import { createSaasClient, createSaasPlugin } from '@printstack/print-studio'
+import { createSaasClient, createSaasPlugin } from '@printstack/saas'
 
 const client = createSaasClient({/* SaasClientOptions */})
 const plugin = createSaasPlugin(client, {
@@ -337,11 +337,13 @@ const plugin = createSaasPlugin(client, {
     { name: 'templates', type: 'boolean', description: '启用 SaaS 模板库（经 createSaasTemplateProvider 接入）' },
     { name: 'exports', type: 'boolean', description: '启用导出命令（导出作业轮询）' },
     { name: 'preferences', type: 'boolean', description: '启用偏好持久化' },
-    { name: 'logout', type: 'boolean', description: '注册退出登录命令，缺省启用' },
+    { name: 'logout', type: 'boolean', description: '注册退出登录命令，缺省关闭' },
     { name: 'saveDelayMs', type: 'number', description: '自动保存防抖延迟（ms），缺省 800' },
     { name: 'initialSnapshot', type: 'PrintDocument', description: '实例初始文档快照；传入后跳过远端初始化，以其为基线' },
     { name: 'initialRevision', type: 'number', description: '实例初始版本号，缺省 0' },
   ]"
 />
+
+安装 `@printstack/saas` 和兼容版本的 `@printstack/print-studio`。宿主负责登录、认证凭据与未授权处理；`prepare()` 默认不检查会话，设置 `authenticate: true` 可调用服务端会话接口。可通过 `headers`、`credentials`、`fetcher`、`api` 和 `hooks` 自定义认证及传输。
 
 `createSaasTemplateProvider` 供模板库来源使用；`SaasHttpError` 为 HTTP 失败异常类型。渲染管线依赖浏览器环境 API，不支持 Node SSR。

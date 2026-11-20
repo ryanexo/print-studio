@@ -1,5 +1,4 @@
-import type { PluginContext } from '@/designer/plugins/plugin-context'
-import type { PluginDefinition } from '@/designer/plugins/types'
+import type { PluginContext, PluginDefinition } from '@printstack/print-studio'
 
 import type {
   PreparedSaas,
@@ -69,7 +68,7 @@ export function createSaasClient(
     if (config && config.mode !== 'saas') {
       throw new Error('The service is not configured for SaaS')
     }
-    if (settings.authenticate !== false) {
+    if (settings.authenticate) {
       await client.getSession()
     }
     const workspaceEnabled =

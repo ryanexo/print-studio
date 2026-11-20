@@ -104,14 +104,35 @@ describe('embedded designer', () => {
     expect(store.page.active?.name).not.toBe('Outside change')
   })
 
-  it('does not restore or autosave to the host localStorage by default', async () => {
+  it('does not restore or autosave document drafts to the host localStorage by default', async () => {
     const get = vi.spyOn(Storage.prototype, 'getItem')
     const set = vi.spyOn(Storage.prototype, 'setItem')
     const ctx = createContext()
     ctx.store().document.rename('Changed')
     await nextTick()
-    expect(get).not.toHaveBeenCalled()
-    expect(set).not.toHaveBeenCalled()
+    expect(get).not.toHaveBeenCalledWith('print-studio:document')
+    expect(set).not.toHaveBeenCalledWith(
+      'print-studio:document',
+      expect.any(String),
+    )
+  })
+
+  it('restores interface preferences from localStorage by default and respects opt-out', () => {
+    const key = 'print-studio:theme-mode'
+    localStorage.setItem(key, 'light')
+    try {
+      const defaultContext = createContext()
+      expect(defaultContext.store().ui.themeMode).toBe('light')
+      defaultContext.store().ui.setThemeMode('system')
+      expect(localStorage.getItem(key)).toBe('system')
+
+      const isolatedContext = createContext({ persistPreferences: false })
+      expect(isolatedContext.store().ui.themeMode).toBe('dark')
+      isolatedContext.store().ui.setThemeMode('light')
+      expect(localStorage.getItem(key)).toBe('system')
+    } finally {
+      localStorage.removeItem(key)
+    }
   })
 
   it('preserves saved data sources until a preset is explicitly selected', async () => {

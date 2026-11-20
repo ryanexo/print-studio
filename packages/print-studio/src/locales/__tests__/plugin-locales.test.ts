@@ -55,6 +55,16 @@ describe('plugin locales', () => {
     expect(i18n.global.getLocaleMessage('zh-CN')).toEqual(original)
   })
 
+  it('uses the explicit fallback before registration and the translation after registration', () => {
+    const locale = createPluginLocale('test:defaults', {
+      'zh-CN': { title: '你好 {name}' },
+    })
+    const title = () => locale.trans('title', { name: 'Ada' }, 'Hello {name}')
+    expect(title()).toBe('Hello Ada')
+    releases.push(registerPluginLocale(locale))
+    expect(title()).toBe('你好 Ada')
+  })
+
   it('keeps translations reactive across host locale loading and fallback', async () => {
     const locale = createPluginLocale('test:language', {
       en: { title: 'Hello {name}' },

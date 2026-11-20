@@ -1,0 +1,12 @@
+{
+  "services": {
+    "conflict": "文档已在其他会话修改，自动保存已停止。请先导出当前文档，再刷新页面。",
+    "downloadJson": "下载文档 JSON",
+    "exportFailed": "服务端导出失败",
+    "logout": "退出登录",
+    "requestFailed": "服务请求失败，请稍后重试。",
+    "saveFailed": "自动保存失败，正在重试；请保持页面打开。",
+    "templateFailed": "无法加载模板文档。",
+    "templateSource": "我的模板"
+  }
+}

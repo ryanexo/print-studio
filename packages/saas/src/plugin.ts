@@ -1,13 +1,16 @@
+import type {
+  PluginContext,
+  PluginDefinition,
+  PrintDocument,
+} from '@printstack/print-studio'
+import type { TemplateLibraryProvider } from '@printstack/print-studio/designer'
+
+import { trans } from '@printstack/print-studio'
+import {
+  buildSampleInput,
+  DesignerException,
+} from '@printstack/print-studio/core'
 import { cloneDeep } from 'es-toolkit'
-
-import type { PrintDocument } from '@/core/types'
-import type { PluginContext } from '@/designer/plugins/plugin-context'
-import type { PluginDefinition } from '@/designer/plugins/types'
-import type { TemplateLibraryProvider } from '@/designer/template-library/types'
-
-import { buildSampleInput } from '@/core/data-source'
-import { DesignerException } from '@/core/errors'
-import { trans } from '@/locales/runtime'
 
 import type {
   SaasClient,
@@ -17,6 +20,7 @@ import type {
 } from './types'
 
 import { SaasHttpError } from './errors'
+import { locale, transSaas } from './locale'
 import { createSaasPreferenceStorage } from './preferences'
 
 function toTemplateEntry(client: SaasClient, record: SaasTemplateRecord) {
@@ -27,7 +31,7 @@ function toTemplateEntry(client: SaasClient, record: SaasTemplateRecord) {
         ? record
         : await client.getTemplate(record.id)
       if (!template.document) {
-        throw new DesignerException(trans('app.saas.templateFailed'), {
+        throw new DesignerException(transSaas('templateFailed'), {
           code: 'saas.template-missing',
         })
       }
@@ -55,15 +59,19 @@ export function createSaasTemplateProvider(
       const records = await client.listTemplates()
       return records.map((record) => toTemplateEntry(client, record))
     },
-    title: () => trans('app.saas.templateSource'),
+    title: () => transSaas('templateSource'),
   }
 }
 
 export interface SaasPluginOptions {
+  authenticate?: boolean
+  awaitWorkspace?: boolean
+  discoverFeatures?: boolean
   exports?: boolean
   initialRevision?: number
   initialSnapshot?: PrintDocument
   logout?: boolean
+  onError?: (error: unknown) => void
   preferences?: boolean
   saveDelayMs?: number
   templates?: boolean
@@ -104,7 +112,7 @@ async function waitForExport(
     current = await client.getExport(current.id)
   }
   if (current.status !== 'completed') {
-    throw new DesignerException(trans('app.saas.exportFailed'), {
+    throw new DesignerException(transSaas('exportFailed'), {
       code: 'saas.export-failed',
       detail: current.error,
     })
@@ -190,7 +198,7 @@ function createWorkspacePersistence(
       JSON.stringify(ctx.document.getPersistentDocument()) !== initialDocument
     ) {
       conflict = true
-      throw new DesignerException(trans('app.saas.conflict'), {
+      throw new DesignerException(transSaas('conflict'), {
         code: 'saas.conflict',
       })
     }
@@ -223,8 +231,8 @@ function createWorkspacePersistence(
           conflict = isHttpStatus(error, 409)
         }
         const message = isHttpStatus(error, 409)
-          ? trans('app.saas.conflict')
-          : trans('app.saas.saveFailed')
+          ? transSaas('conflict')
+          : transSaas('saveFailed')
         void ctx.errors.capture(
           new DesignerException(message, {
             cause: error,
@@ -249,7 +257,7 @@ function createWorkspacePersistence(
       throw initialFailure
     }
     if (conflict) {
-      throw new DesignerException(trans('app.saas.conflict'), {
+      throw new DesignerException(transSaas('conflict'), {
         code: 'saas.conflict',
       })
     }
@@ -260,7 +268,7 @@ function createWorkspacePersistence(
       return
     }
     if (failed) {
-      throw new DesignerException(trans('app.saas.saveFailed'), {
+      throw new DesignerException(transSaas('saveFailed'), {
         code: 'saas.save-failed',
       })
     }
@@ -339,6 +347,7 @@ function createWorkspacePersistence(
         dispose()
       }
     },
+    initialized,
     async save() {
       clearTimeout(timer)
       await saveWorkspace()
@@ -495,7 +504,11 @@ export function createSaasPlugin(
   options: SaasPluginOptions = {},
 ): PluginDefinition {
   const service = createSaasServicePlugin(client, options)
-  if (!options.preferences) {
+  if (
+    !options.preferences &&
+    !options.authenticate &&
+    !options.discoverFeatures
+  ) {
     return service
   }
   return {
@@ -504,16 +517,46 @@ export function createSaasPlugin(
       permissions: [...(service.manifest.permissions ?? []), 'preferences'],
     },
     async setup(ctx) {
-      const initial = await client.getPreferences()
+      const config = options.discoverFeatures
+        ? await client.getConfig()
+        : undefined
+      if (config && config.mode !== 'saas') {
+        throw new Error('The service is not configured for SaaS')
+      }
+      if (options.authenticate) {
+        await client.getSession()
+      }
       ctx.signal.throwIfAborted()
-      const storage = createSaasPreferenceStorage(client, initial, (error) => {
-        if (!ctx.signal.aborted) {
-          void ctx.errors.capture(error, { source: 'saas.preferences' })
-        }
-      })
-      ctx.onDispose(storage.dispose)
-      ctx.preferences.register(storage)
-      return service.setup(ctx)
+      const workspace = options.workspace ?? config?.features.workspace ?? true
+      if (options.preferences ?? (options.discoverFeatures && workspace)) {
+        const initial = await client.getPreferences()
+        ctx.signal.throwIfAborted()
+        const storage = createSaasPreferenceStorage(
+          client,
+          initial,
+          (error) => {
+            if (ctx.signal.aborted) {
+              return
+            }
+            if (options.onError) {
+              options.onError(error)
+            } else {
+              void ctx.errors.capture(error, { source: 'saas.preferences' })
+            }
+          },
+        )
+        ctx.onDispose(storage.dispose)
+        ctx.preferences.register(storage)
+      }
+      if (!config) {
+        return service.setup(ctx)
+      }
+      return createSaasServicePlugin(client, {
+        ...options,
+        exports: options.exports ?? config.features.exports,
+        templates: options.templates ?? config.features.templates,
+        workspace,
+      }).setup(ctx)
     },
   }
 }
@@ -529,6 +572,7 @@ export function createSaasServicePlugin(
       id: 'saas:services',
       permissions: [
         'commands',
+        'locales',
         'events',
         'templates',
         'document:read',
@@ -541,6 +585,7 @@ export function createSaasServicePlugin(
     setup(ctx) {
       const disposers: (() => void)[] = []
       try {
+        disposers.push(ctx.locales.register(locale))
         const persistence = options.workspace
           ? createWorkspacePersistence(ctx, client, options, preparedWorkspace)
           : undefined
@@ -569,13 +614,13 @@ export function createSaasServicePlugin(
                   )
                 },
                 get title() {
-                  return trans('app.saas.downloadJson')
+                  return transSaas('downloadJson')
                 },
               },
             ]),
           )
         }
-        if (options.logout !== false) {
+        if (options.logout) {
           disposers.push(
             ctx.commands.registerScoped([
               {
@@ -587,7 +632,7 @@ export function createSaasServicePlugin(
                   await client.logout()
                 },
                 get title() {
-                  return trans('app.saas.logout')
+                  return transSaas('logout')
                 },
               },
             ]),
@@ -596,11 +641,16 @@ export function createSaasServicePlugin(
         if (options.exports) {
           disposers.push(registerExportCommands(ctx, client))
         }
-        return () => {
-          for (const dispose of disposers.reverse()) {
-            dispose()
+        function dispose(): void {
+          for (const release of disposers.splice(0).reverse()) {
+            release()
           }
         }
+        if (options.awaitWorkspace && persistence) {
+          ctx.onDispose(dispose)
+          return persistence.initialized.then(() => undefined)
+        }
+        return dispose
       } catch (error) {
         for (const dispose of disposers.reverse()) {
           dispose()

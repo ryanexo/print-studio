@@ -1,4 +1,4 @@
-import type { PreferenceStorage } from '@/designer-types'
+import type { PreferenceStorage } from '@printstack/print-studio'
 
 import type { SaasClient } from './types'
 

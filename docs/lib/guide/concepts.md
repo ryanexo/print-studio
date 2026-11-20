@@ -10,7 +10,7 @@ core（框架无关：文档模型 · 几何 · 数据上下文 · 事件 · 注
   ├─ elements  八种内置元素定义
   ├─ designer  可视化设计器（状态 · 命令 · 插件 · 视图）
   ├─ parser    文档展开与 HTML / PDF 解析器、渲染运行时
-  └─ plugins   可选业务插件（如 SaaS 服务集成）
+  └─ 外部插件  独立 package（如 SaaS 服务集成）
 ```
 
 - `core` 不依赖任何上层模块。
@@ -24,7 +24,7 @@ core（框架无关：文档模型 · 几何 · 数据上下文 · 事件 · 注
 | elements | 内置元素定义：属性 Schema、渲染、测量与分页能力 | Designer 默认全量；Printer 默认全量，也支持显式集合 |
 | designer | 设计器界面、状态管理、命令与事件、插件系统、挂载入口 | `/designer`、`/vue` |
 | parser | 渲染前文档展开、HTML / PDF 解析器、渲染运行时 | 随主入口、`/runtime` |
-| plugins | 可选业务插件与外部服务集成 | `/saas` |
+| 外部插件 | 可选业务插件与外部服务集成 | `@printstack/saas` |
 
 ## 模块之间的关系
 

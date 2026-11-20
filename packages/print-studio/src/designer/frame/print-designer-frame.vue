@@ -31,14 +31,19 @@ const context =
       : undefined,
     elements: props.elements,
     initialDocument: props.initialDocument,
+    locale: props.locale,
+    localeMessages: props.localeMessages,
     onSave: props.onSave ? saveDocument : undefined,
     parsers: props.parsers,
+    persistPreferences: props.persistPreferences,
+    preferenceStorage: props.preferenceStorage,
     rendering: props.rendering,
     resources: props.resources,
     storage: props.storage ?? false,
   })
 let disposeFrame: (() => void) | undefined
 let disposed = false
+const offError = context.errors.subscribe(({ error }) => emit('error', error))
 const offDispose = props.studio
   ? onDesignerDispose(props.studio, dispose)
   : undefined
@@ -62,6 +67,7 @@ function dispose(): void {
   }
   disposed = true
   offDispose?.()
+  offError()
   disposeFrame?.()
   if (!props.context && !props.studio) {
     context.dispose?.()
@@ -96,10 +102,16 @@ async function save(): Promise<void> {
 
 function captureError(error: unknown): void {
   void context.errors.capture(error, { source: 'designer.frame' })
-  emit('error', error)
 }
 
-defineExpose({ context, getDocument, isDirty, loadDocument, save })
+defineExpose({
+  context,
+  getDocument,
+  isDirty,
+  loadDocument,
+  save,
+  setLocale: context.locale.set,
+})
 
 watch(
   () => props.initialDocument,
@@ -115,15 +127,18 @@ watch(
     viewProps.ui = ui
   },
 )
-onMounted(() => {
+onMounted(async () => {
   if (!container.value || disposed) {
     return
   }
   try {
     disposeFrame = createDesignerFrame(container.value, viewProps)
   } catch (error) {
-    captureError(error)
-    dispose()
+    try {
+      await context.errors.capture(error, { source: 'designer.frame' })
+    } finally {
+      dispose()
+    }
   }
 })
 onBeforeUnmount(dispose)

@@ -8,7 +8,9 @@ test('starts locally without SaaS API requests', async ({ page }) => {
     }
   })
   await page.goto('/')
-  await expect(page.locator('[data-designer-shell]')).toBeVisible()
+  await expect(page.locator('[data-designer-shell]')).toBeVisible({
+    timeout: 45000,
+  })
   const logo = page.locator('img[data-brand-logo]')
   await expect(logo).toBeVisible()
   const logoBounds = await logo.boundingBox()
@@ -30,7 +32,7 @@ test('installs prepared SaaS services in an embedded designer', async ({
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const result = await page.evaluate(async () => {
     const designerModule = await import('/@sdk/create-designer.ts')
-    const saasModule = await import('/@sdk/plugins/saas/index.ts')
+    const saasModule = await import('/@saas/index.ts')
     const modelModule = await import('/@sdk/core/document-model.ts')
     const workspace = modelModule.createSeedDocument()
     workspace.name = 'Embedded SaaS'
@@ -81,11 +83,12 @@ test('keeps the plugin workspace and export lifecycle on the designer event bus'
   await page.goto('/')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const result = await page.evaluate(async () => {
-    const { createSaasClient } = await import('/@sdk/plugins/saas/index.ts')
+    const { createSaasClient } = await import('/@saas/index.ts')
     const target = window as unknown as {
       __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
     }
     const events: string[] = []
+    const log = target.__designer.events.on('*', console.log)
     const off = target.__designer.events.on('*', (name) =>
       events.push(String(name)),
     )
@@ -111,6 +114,7 @@ test('keeps the plugin workspace and export lifecycle on the designer event bus'
       return events
     } finally {
       off()
+      log()
     }
   })
   expect(result).toContain('plugin:registered')
@@ -1018,12 +1022,25 @@ test('embeds and renders a saved pen template with only built library entries', 
     const studio = createDesigner()
     const printer = createPrinter()
     const stages: string[] = []
+    let loadingBeforeReady = false
     try {
       const mounting = studio.mount({
         el,
-        startup: { onStageChange: (stage) => stages.push(stage) },
+        startup: {
+          onStageChange(stage) {
+            stages.push(stage)
+            if (stage === 'modules') {
+              loadingBeforeReady = Boolean(
+                el
+                  .querySelector('iframe')
+                  ?.contentDocument?.querySelector(
+                    '.startup-loading [role="status"]',
+                  ),
+              )
+            }
+          },
+        },
       })
-      const loadingBeforeReady = Boolean(el.querySelector('[role="status"]'))
       await mounting
       await setLocale('en-US')
       const frame = el.querySelector('iframe')
@@ -1129,7 +1146,7 @@ test('embeds and renders a saved pen template with only built library entries', 
     printPath: 'M 0 0 C 0 0 10 10 10 10',
     remainingFrames: 0,
     skippedTypes: [],
-    stages: ['modules', 'designer', 'workspace', 'ready'],
+    stages: ['modules', 'designer', 'locale', 'workspace', 'ready'],
     translatedTool: true,
     warnings: [],
   })

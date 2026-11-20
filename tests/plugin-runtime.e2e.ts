@@ -82,7 +82,7 @@ test('preserves a one-line SaaS installation across mounting and unmounting', as
   const result = await page.evaluate(async () => {
     const { createDesigner, getDesignerContext } =
       await import('/tests/sdk-context.ts')
-    const { createSaasClient } = await import('/@sdk/plugins/saas/index.ts')
+    const { createSaasClient } = await import('/@saas/index.ts')
     const studio = createDesigner()
     const saves: number[] = []
     const saas = createSaasClient({

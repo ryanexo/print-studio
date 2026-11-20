@@ -4,8 +4,6 @@ import { markRaw } from 'vue'
 import type { FollowBlock, PageTemplate, RepeatGroup } from '@/core/types'
 import type { Designer, DesignerOptions } from '@/designer-types'
 
-import { trans } from '@/locales/runtime'
-
 import type { EditorContext } from '../context/editor-context'
 import type { DesignerMountOptions, MountedDesigner } from '../types'
 import type { EntityReference } from './entities'
@@ -36,7 +34,6 @@ export function createDesignerFacade(
   let mountedDesigner: MountedDesigner | undefined
   let mountPending = false
   let mountCancelled = false
-  let removeMountLoading: (() => void) | undefined
   const access = createFacadeAccess(ctx)
   const stateFacade = createStateFacade(ctx, access)
   const defaultElementType = options.defaultElementType ?? 'text'
@@ -170,7 +167,6 @@ export function createDesignerFacade(
     if (!target && mountPending) {
       // 视图尚未创建（挂载实现仍在异步加载），记录取消意图，由挂载流程消费
       mountCancelled = true
-      removeMountLoading?.()
       return
     }
 
@@ -195,26 +191,13 @@ export function createDesignerFacade(
     mountPending = true
 
     let viewStarted = false
-    let removeLoading: (() => void) | undefined
     try {
-      if (options.startup?.showLoading !== false) {
-        const status = target.ownerDocument.createElement('div')
-        status.setAttribute('role', 'status')
-        status.className = 'print-studio-mount-loading'
-        status.textContent = trans('app.startup.modules')
-        target.append(status)
-        removeLoading = () => status.remove()
-        removeMountLoading = removeLoading
-      }
-      options.startup?.onStageChange?.('modules')
-
       const { attachDesigner } = await import('../mount-print-designer')
 
       if (disposed || mountCancelled) {
         throw new DOMException('Designer unmounted before ready', 'AbortError')
       }
 
-      removeLoading?.()
       const mounted = attachDesigner(target, { ...options, studio })
       viewStarted = true
       mountedDesigner = mounted
@@ -223,7 +206,13 @@ export function createDesignerFacade(
     } catch (error) {
       mountPending = false
       mountCancelled = false
-      unmountDesigner()
+      if (
+        !viewStarted ||
+        !options.startup?.onRetry ||
+        options.startup.showLoading === false
+      ) {
+        unmountDesigner()
+      }
       if (
         !viewStarted &&
         !(error instanceof DOMException && error.name === 'AbortError')
@@ -232,11 +221,6 @@ export function createDesignerFacade(
         options.onError?.(error)
       }
       throw error
-    } finally {
-      removeLoading?.()
-      if (removeMountLoading === removeLoading) {
-        removeMountLoading = undefined
-      }
     }
   }
 
@@ -396,6 +380,10 @@ export function createDesignerFacade(
         )
       },
       update: repeatGroups.update,
+    },
+    setLocale(locale) {
+      access.store()
+      return ctx.locale.set(locale)
     },
     state: stateFacade.state,
     template: {

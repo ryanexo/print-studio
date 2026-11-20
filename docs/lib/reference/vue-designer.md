@@ -66,6 +66,8 @@ const studio = useDesigner({ storage: false })
 | `context` | `EditorContext`；已有上下文的进阶接入；`studio` 优先 |
 | `initialDocument` | `PrintDocument`；自行创建上下文时的初始文档 |
 | `onSave` | `(document: PrintDocument) => Promise<void>`；自行创建时配置保存 |
+| `locale` / `localeMessages` | 自行创建时指定初始语言及语言包；通过 `studio.setLocale()` 或组件 ref 的 `setLocale()` 切换 |
+| `persistPreferences` / `preferenceStorage` | 自行创建时配置偏好存储，默认使用 `localStorage` |
 | `storage` | `DocumentStorage \| false`；自行创建时的草稿策略，默认 `false` |
 | `rendering` | 输出执行配置；自行创建上下文时使用 |
 | `elements` / `parsers` / `resources` | 自定义元素、解析器及共享资源包；自行创建上下文时使用 |
@@ -79,7 +81,7 @@ const studio = useDesigner({ storage: false })
 Props 更新规则：
 
 - `studio` / `context` 创建时选择，**不支持热切换**；切换用 `key` 重建组件。
-- 传入已有实例后，`onSave/storage/rendering/elements/parsers/resources` 应在实例创建处配置，组件上的同名配置被忽略。
+- 传入已有实例后，`locale/localeMessages/persistPreferences/preferenceStorage/onSave/storage/rendering/elements/parsers/resources` 应在实例创建处配置，组件上的同名配置被忽略。
 - `initialDocument` 有独立 watcher：即使传入 `studio`，后续更新该 prop 也会加载文档。为避免两处驱动文档，推荐统一使用 `studio.document.load/loadJson`。
 
 自行创建上下文时，初始文档优先使用 `initialDocument`，其次恢复 `storage` 中的草稿；两者均不可用时，提供 `presets` 则创建预设文档，否则打开内置欢迎模板。
@@ -101,6 +103,7 @@ Props 更新规则：
 | `getDocument()`          | 读取当前文档快照           |
 | `loadDocument(document)` | 加载文档                   |
 | `save()`                 | 触发保存                   |
+| `setLocale(locale)`      | 切换语言并保存偏好         |
 | `isDirty()`              | 查询未保存状态             |
 
 ## attachDesigner 低阶入口
@@ -124,7 +127,7 @@ await mounted.ready // 界面与插件就绪
 // mounted.unmount() —— 卸载视图；自建实例时连带 dispose
 ```
 
-组件和 `attachDesigner()` 通过 `startup.onStageChange` 报告 `designer`、`workspace`、`ready`；初始化期间卸载会停止后续阶段通知。设 `showLoading: false` 可隐藏内置加载页。视图保留在失败状态时，可通过 `onRetry` 提供重试动作。
+组件和 `attachDesigner()` 通过 `startup.onStageChange` 报告 `modules`、`designer`、`locale`、`workspace`、`ready`；初始化期间卸载会停止后续阶段通知。设 `showLoading: false` 可隐藏内置加载页。视图保留在失败状态时，可通过 `onRetry` 提供重试动作。
 
 同一容器重复挂载抛错。推荐优先使用 `studio.mount({ el })`（实例统一入口）。
 

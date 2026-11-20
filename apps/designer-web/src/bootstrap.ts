@@ -1,36 +1,24 @@
-import type { AppBootstrapOptions, AppHandle } from './startup/context'
+import type { DesignerMountOptions } from '@printstack/print-studio'
 
-import { StartupContext } from './startup/context'
-import { StartupPipeline } from './startup/pipeline'
-import {
-  initializePageStage,
-  installDesignerStage,
-  installPluginsStage,
-  loadApplicationStage,
-  mountWorkspaceStage,
-  prepareIntegrationStage,
-  restoreLocaleStage,
-  revealWorkspaceStage,
-} from './startup/stages'
+import { createDesigner } from '@printstack/print-studio'
 
-export type { AppBootstrapOptions } from './startup/context'
+const DOCUMENT_STORAGE_KEY = 'print-studio:document'
 
-export async function createApp(
-  options: AppBootstrapOptions = {},
-): Promise<AppHandle> {
-  const context = new StartupContext(options)
-  const pipeline = new StartupPipeline([
-    initializePageStage,
-    loadApplicationStage,
-    prepareIntegrationStage,
-    installDesignerStage,
-    installPluginsStage,
-    restoreLocaleStage,
-    mountWorkspaceStage,
-    revealWorkspaceStage,
-  ])
-
-  await pipeline.run(context)
-
-  return { dispose: () => context.lifecycle.dispose() }
+export function createApp(el: HTMLElement) {
+  const studio = createDesigner({
+    rendering: { worker: true },
+    storage: {
+      get: () => localStorage.getItem(DOCUMENT_STORAGE_KEY),
+      set: (document: string) =>
+        localStorage.setItem(DOCUMENT_STORAGE_KEY, document),
+    },
+  })
+  const options: DesignerMountOptions = {
+    el,
+    mode: 'standalone',
+    startup: {
+      onRetry: () => window.location.reload(),
+    },
+  }
+  return { dispose: studio.dispose, ready: studio.mount(options) }
 }

@@ -67,30 +67,5 @@
     "warnings": "提示",
     "warningsHeading": "转换提示",
     "warningsLabel": "转换提示列表"
-  },
-  "saas": {
-    "templateSource": "我的模板",
-    "createTemplate": "保存当前文档",
-    "uploadTemplate": "上传模板",
-    "updateTemplate": "更新选中模板",
-    "deleteTemplate": "删除选中模板",
-    "confirmDelete": "确定删除所选模板吗？",
-    "exportFailed": "服务端导出失败",
-    "saveFailed": "自动保存失败，正在重试；请保持页面打开。",
-    "conflict": "文档已在其他会话修改，自动保存已停止。请先导出当前文档，再刷新页面。",
-    "downloadJson": "下载文档 JSON",
-    "logout": "退出登录",
-    "requestFailed": "服务请求失败，请稍后重试。",
-    "templateFailed": "无法加载模板文档。",
-    "logoutFailed": "退出登录失败，请稍后重试。",
-    "loginTitle": "登录 · Print Studio",
-    "loginHeading": "登录 Print Studio",
-    "tenantLabel": "租户",
-    "loginLabel": "用户名",
-    "passwordLabel": "密码",
-    "loginButton": "登录",
-    "loginRateLimited": "登录尝试过于频繁，请稍后重试。",
-    "loginInvalid": "租户、用户名或密码不正确。",
-    "loginUnavailable": "无法连接服务器，请稍后重试。"
   }
 }

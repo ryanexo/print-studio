@@ -16,7 +16,7 @@
     "docs:preview": "pnpm --filter @printstack/docs preview",
     "typecheck": "turbo run typecheck",
     "build": "turbo run build",
-    "build:web": "pnpm --filter @printstack/designer-web build",
+    "build:web": "turbo run build --filter=@printstack/designer-web",
     "build:lib": "pnpm --filter @printstack/print-studio build",
     "build:server-render": "pnpm --filter @printstack/saas-server build",
     "server": "pnpm build:server-render && node apps/saas-server/index.mjs",

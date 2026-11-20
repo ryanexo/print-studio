@@ -23,7 +23,8 @@ export function createStartupLoading(
   onRetry?: () => Promise<void> | void,
 ) {
   const startedAt = performance.now()
-  const loading = document.createElement('div')
+  const owner = parent.ownerDocument
+  const loading = owner.createElement('div')
   loading.className = 'startup-loading'
 
   if (isFullscreen) {

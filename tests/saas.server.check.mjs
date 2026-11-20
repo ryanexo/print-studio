@@ -74,14 +74,11 @@ after(async () => {
   database.close()
 })
 
-test('server explicitly enables the client plugin with its configured features', async () => {
+test('serves the standalone designer without injecting SaaS configuration', async () => {
   const response = await request('/', null)
   assert.equal(response.status, 200)
   const html = await response.text()
-  assert.match(html, /window\.__PRINT_STUDIO_SAAS__=/)
-  assert.match(html, /"workspace":true/)
-  assert.match(html, /"templates":true/)
-  assert.match(html, /"exports":true/)
+  assert.doesNotMatch(html, /__PRINT_STUDIO_SAAS__/)
 })
 
 test('workspace is user and tenant scoped and rejects stale updates', async () => {

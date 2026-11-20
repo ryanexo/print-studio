@@ -168,8 +168,18 @@ export function addStaticTableDemo(page: PageHandle): ShowcaseElement {
     props: {
       columns: [
         { title: '项目', width: 2, align: 'left' },
-        { title: '数量', width: 1, align: 'right', bodyStyle: { align: 'right' } },
-        { title: '金额', width: 1, align: 'right', bodyStyle: { align: 'right' } },
+        {
+          title: '数量',
+          width: 1,
+          align: 'right',
+          bodyStyle: { align: 'right' },
+        },
+        {
+          title: '金额',
+          width: 1,
+          align: 'right',
+          bodyStyle: { align: 'right' },
+        },
       ],
       rows: [
         ['纸张', '2', '100'],

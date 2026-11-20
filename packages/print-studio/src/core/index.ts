@@ -1,3 +1,4 @@
+export { buildSampleInput } from './data-source'
 export {
   createElement,
   createPage,

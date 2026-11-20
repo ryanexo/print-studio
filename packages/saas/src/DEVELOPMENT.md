@@ -2,18 +2,17 @@
 
 本文档说明当前 SaaS 插件的前端集成方式、可扩展边界、后端 HTTP 契约，以及如何替换或重新实现现有测试后端。
 
-文档对应的代码目录是 `packages/print-studio/src/plugins/saas`。当前参考后端位于 `apps/saas-server/`，服务端集成测试位于 `tests/saas.server.check.mjs`。
+文档对应的代码目录是 `packages/saas/src`。当前参考后端位于 `apps/saas-server/`，服务端集成测试位于 `tests/saas.server.check.mjs`。
 
 ## 1. 功能分层
 
-SaaS 功能分为四层：
+SaaS 功能分为三层：
 
 | 层 | 代码 | 职责 |
 | --- | --- | --- |
 | HTTP 客户端 | `client.ts` | 将 REST 接口转换为 `SaasClient` 方法，处理认证凭据、请求头、错误和路径配置 |
 | 集成入口 | `integration.ts` | 创建客户端、发现服务能力、认证、预加载工作区和偏好设置 |
 | 设计器插件 | `plugin.ts` | 将工作区持久化、模板库、导出命令、退出命令接入设计器插件系统 |
-| 应用启动适配 | `app/index.ts`、`app/login.ts` | 配置 SaaS 模式启动、未授权跳转和登录页行为 |
 
 `types.ts` 是前后端共享的前端契约入口。新增能力时，先判断它属于 HTTP 客户端方法、插件能力还是应用启动逻辑，再在对应层扩展。
 
@@ -29,7 +28,7 @@ SaaS 功能分为四层：
 ### 2.1 使用默认 HTTP 客户端
 
 ```ts
-import { createSaasClient } from '@/plugins/saas'
+import { createSaasClient } from '@printstack/saas'
 
 const saas = createSaasClient()
 const prepared = await saas.prepare({
@@ -46,25 +45,30 @@ const studioOptions = {
 `prepare()` 会按配置执行以下流程：
 
 1. 可选调用 `GET /api/config`，读取服务端功能开关。
-2. 默认调用 `GET /api/session`，确认登录会话。
+2. 显式设置 `authenticate: true` 时调用 `GET /api/session`。
 3. 工作区启用时调用 `GET /api/workspace`。
 4. 偏好设置启用时调用 `GET /api/preferences`。
 5. 返回设计器选项和一个待安装的 SaaS 插件。
 
-如果使用 `createSaasAppOptions()`，应用启动器会自动完成上述准备并安装插件：
+宿主负责认证、凭据管理和未授权处理；独立设计器不会自动接入 SaaS。可以在挂载时安装插件：
 
 ```ts
-import { createSaasAppOptions } from './saas'
+import { createDesigner } from '@printstack/print-studio'
+import { createSaasClient } from '@printstack/saas'
 
-const appOptions = createSaasAppOptions({
-  enabled: true,
-  plugin: {
-    discoverFeatures: true,
+const studio = createDesigner({ persistPreferences: false, storage: false })
+const client = createSaasClient()
+await studio.mount({
+  el: '#designer',
+  setup({ use }) {
+    return use(client, {
+      authenticate: true,
+      discoverFeatures: true,
+      awaitWorkspace: true,
+    })
   },
 })
 ```
-
-独立设计器的 SaaS 装配实现位于 `apps/designer-web/src/saas/`。生产页面通过 `window.__PRINT_STUDIO_SAAS__` 提供这个配置。当前服务端访问 `/` 时会把 SaaS 配置注入 `index.html`。
 
 ### 2.2 直接安装插件
 
@@ -95,7 +99,7 @@ context.plugins.use(
 | `templates` | 由服务端能力决定，否则默认开启 | 注册 SaaS 模板库来源 `saas` |
 | `exports` | 由服务端能力决定，否则默认开启 | 接管 `export.html` 和 `export.pdf` 命令，提交服务端导出任务 |
 | `preferences` | 工作区开启时默认开启 | 将偏好设置读写映射到服务端 |
-| `logout` | 默认开启 | 注册 `saas.logout` 命令 |
+| `logout` | 默认关闭 | 注册 `saas.logout` 命令 |
 | `saveDelayMs` | 800 ms | 文档变更后的自动保存延迟 |
 | `initialRevision` | 0 | 已知工作区版本，适合宿主提前加载数据 |
 | `initialSnapshot` | 无 | 已知的初始文档快照，防止准备期间覆盖本地编辑 |
@@ -145,16 +149,17 @@ const client = createSaasClient({
 const client = createSaasClient({
   baseUrl: 'https://saas.example.com',
   credentials: 'include',
-  headers: async () => ({
-    Authorization: `Bearer ${await getAccessToken()}`,
-  }),
+  async headers() {
+    const token = await getAccessToken()
+    return { Authorization: `Bearer ${token}` }
+  },
   paths: {
     session: '/v2/session',
     workspace: '/v2/workspace',
   },
   hooks: {
     async onUnauthorized() {
-      window.location.assign('/login.html')
+      await handleUnauthorized()
     },
     async onLogout() {
       await clearLocalAuth()
@@ -268,7 +273,7 @@ const client = createSaasClient({
 适合组件测试、插件测试和快速开发。实现完整或部分 `SaasClient`：
 
 ```ts
-import type { SaasClient } from '@/plugins/saas'
+import type { SaasClient } from '@printstack/saas'
 
 export function createMemorySaasApi(): Partial<SaasClient> {
   let revision = 0
@@ -332,7 +337,7 @@ GraphQL、RPC 或桌面桥接层仍应返回 `SaasClient` 约定的记录、版�
 4. 不支持的文档版本返回 `400`。
 5. 导出任务可以从创建到完成，并能下载正确格式的文件。
 6. 跨站 mutation 请求返回 `403`。
-7. `/` 注入正确的 `window.__PRINT_STUDIO_SAAS__` 配置。
+7. 静态资源正常返回。
 
 可以使用不同数据库或内存存储，但不要改变这些外部行为。若服务端不提供导出功能，应在 `/api/config` 返回 `exports: false`，并确保客户端不会注册导出命令。
 
@@ -347,7 +352,7 @@ pnpm server:user -- demo alice
 pnpm server
 ```
 
-默认地址是 `http://127.0.0.1:5188`。数据库默认位于 `.saas-data/printer.sqlite`。
+默认地址是 `http://127.0.0.1:5188`。数据库默认位于 `.saas-data/printer.sqlite`。独立设计器不自动连接此服务；使用 SaaS 时需由宿主接入插件并处理认证。
 
 常用环境变量：
 
@@ -375,7 +380,7 @@ pnpm test:server
 ### 7.3 前端 SaaS 测试
 
 ```powershell
-pnpm vitest run packages/print-studio/src/plugins/saas/__tests__
+pnpm exec vitest run packages/saas/src/__tests__
 pnpm typecheck
 pnpm build:web
 ```
@@ -414,7 +419,7 @@ window.__designer.events.on('*', console.log)
 
 ### 更换登录方式
 
-保留 `getSession()`、`logout()` 和 `onUnauthorized` 的语义。可以通过 `headers` 注入 Bearer token，也可以通过 `api` 替换会话方法。登录页只负责收集凭据和跳转，不应承担工作区或模板逻辑。
+保留 `getSession()`、`logout()` 和 `onUnauthorized` 的语义。可以通过 `headers` 注入 Bearer token，也可以通过 `api` 替换会话方法。认证界面与凭据管理由宿主实现。
 
 ### 增加租户级数据
 

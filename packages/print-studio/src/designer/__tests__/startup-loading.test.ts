@@ -5,7 +5,7 @@ import { getDesignerContext } from '@/designer/facade/bindings'
 import PrintDesigner from '@/designer/print-designer.vue'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
-import { createDesigner } from '@/index'
+import { createDesigner, setLocale, trans } from '@/index'
 
 registerBuiltinElements()
 
@@ -25,7 +25,7 @@ beforeEach(() => {
   })
 })
 
-afterEach(() => {
+afterEach(async () => {
   for (const wrapper of wrappers.splice(0)) {
     wrapper.unmount()
   }
@@ -33,6 +33,8 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  localStorage.clear()
+  await setLocale('zh-CN')
 })
 
 function mountDesigner(
@@ -92,12 +94,12 @@ describe('embedded startup loading', () => {
     })
 
     expect(wrapper.find('.startup-loading').exists()).toBe(true)
-    expect(wrapper.find('.t-progress').attributes('aria-valuenow')).toBe('60')
+    expect(wrapper.find('.t-progress').attributes('aria-valuenow')).toBe('10')
     expect(wrapper.find('[data-workspace]').exists()).toBe(false)
     expect(setup).not.toHaveBeenCalled()
     expect(wrapper.emitted('ready')).toBeUndefined()
 
-    await vi.advanceTimersByTimeAsync(50)
+    await vi.advanceTimersByTimeAsync(150)
 
     expect(setup).toHaveBeenCalledOnce()
     expect(wrapper.find('[data-workspace]').exists()).toBe(true)
@@ -108,6 +110,55 @@ describe('embedded startup loading', () => {
 
     expect(wrapper.find('.startup-loading').exists()).toBe(false)
     expect(wrapper.emitted('ready')).toHaveLength(1)
+  })
+
+  it('waits for host .use registrations before restoring language and mounting the workspace', async () => {
+    let release: () => void = () => {}
+    const pending = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const stages: string[] = []
+    const studio = createDesigner({
+      locale: 'en-US',
+      localeMessages: {
+        'en-US': { app: { startup: { productName: 'Localized studio' } } },
+      },
+      persistPreferences: false,
+    })
+    mountDesigner({
+      setup(host) {
+        void host.use({
+          manifest: {
+            apiVersion: '1.0',
+            id: 'test:host-setup',
+            version: '1.0.0',
+          },
+          setup: () => pending,
+        })
+      },
+      startup: { onStageChange: (stage) => stages.push(stage) },
+      studio,
+    })
+
+    try {
+      await vi.advanceTimersByTimeAsync(100)
+      expect(stages).toEqual(['modules', 'designer'])
+      release()
+      await vi.advanceTimersByTimeAsync(1300)
+      expect(stages).toEqual([
+        'modules',
+        'designer',
+        'locale',
+        'workspace',
+        'ready',
+      ])
+      expect(trans('app.startup.productName')).toBe('Localized studio')
+      expect(localStorage.getItem('print-studio.locale')).toBeNull()
+      await studio.setLocale('zh-CN')
+      expect(trans('app.startup.productName')).toBe('Print Studio')
+    } finally {
+      studio.dispose()
+    }
   })
 
   it('isolates concurrent instances and cancels startup when unmounted', async () => {
@@ -163,7 +214,7 @@ describe('embedded startup loading', () => {
     await vi.advanceTimersByTimeAsync(1300)
 
     expect(capture).toHaveBeenCalledWith(error, { source: 'designer.startup' })
-    expect(wrapper.emitted('error')).toEqual([[error]])
+    expect(wrapper.emitted('startupFailure')).toEqual([[error]])
     expect(wrapper.emitted('ready')).toBeUndefined()
     expect(wrapper.find('.t-progress').exists()).toBe(false)
     await wrapper.get('.startup-loading__retry').trigger('click')

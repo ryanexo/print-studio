@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
 
 import type { Designer } from '@/designer-types'
 import type { MountedDesigner } from '@/designer/types'
@@ -10,7 +11,7 @@ import PrintDesignerFrame from '@/designer/frame/print-designer-frame.vue'
 import { attachDesigner } from '@/designer/mount-print-designer'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
-import { createDesigner, createErrorRuntime } from '@/index'
+import { createDesigner, createErrorRuntime, trans } from '@/index'
 
 registerBuiltinElements()
 
@@ -40,8 +41,21 @@ vi.mock('@/designer/frame/host', async () => {
   }
 })
 
+const shell = vi.hoisted(() => {
+  return { error: undefined as string | undefined }
+})
+
 vi.mock('@/designer/components/designer-shell.vue', () => {
-  return { default: { template: '<div data-workspace />' } }
+  return {
+    default: {
+      render() {
+        if (shell.error) {
+          throw shell.error
+        }
+        return h('div', { 'data-workspace': '' })
+      },
+    },
+  }
 })
 
 const designers: MountedDesigner[] = []
@@ -69,6 +83,7 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  shell.error = undefined
 })
 
 function createStudio() {
@@ -288,7 +303,7 @@ describe('framework independent designer mounting', () => {
     await vi.advanceTimersByTimeAsync(1300)
     expect(cleanup).toHaveBeenCalledOnce()
     expect(nextSetup).not.toHaveBeenCalled()
-    expect(onStageChange.mock.calls).toEqual([['designer']])
+    expect(onStageChange.mock.calls).toEqual([['modules'], ['designer']])
   })
 
   it('unmounts before the external studio is disposed, including during startup', async () => {
@@ -558,10 +573,12 @@ describe('studio unified mounting', () => {
     const studio = createStudio()
     const container = createContainer()
     const mounting = studio.mount({ el: container })
-    expect(container.querySelector('[role=status]')).not.toBeNull()
+    const cancelled = expect(mounting).rejects.toMatchObject({
+      name: 'AbortError',
+    })
     studio.unmount()
     expect(container.children).toHaveLength(0)
-    await expect(mounting).rejects.toMatchObject({ name: 'AbortError' })
+    await cancelled
     expect(container.children).toHaveLength(0)
     await mountAndWait(studio, { el: container })
     assertWorkspace(container)
@@ -578,6 +595,29 @@ describe('studio unified mounting', () => {
     assertWorkspace(container)
     studio.unmount()
     expect(container.children).toHaveLength(0)
+  })
+
+  it('keeps the embedded root fallback visible when the first workspace render fails', async () => {
+    const studio = createStudio()
+    const container = createContainer()
+    const error = 'Root render failed'
+    const onError = vi.fn()
+    shell.error = error
+    studio.document.rename('Keep this document')
+
+    const mounting = studio.mount({ el: container, onError })
+    await vi.advanceTimersByTimeAsync(1300)
+    await mounting
+
+    const owner = container.querySelector('iframe')?.contentDocument
+    const fallback = owner?.querySelector('[data-designer-fallback]')
+    expect(fallback?.textContent).toContain(error)
+    expect(onError).toHaveBeenCalledExactlyOnceWith(error)
+    shell.error = undefined
+    fallback?.querySelector('button')?.click()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(owner?.querySelector('[data-workspace]')).not.toBeNull()
+    expect(studio.document.data.name).toBe('Keep this document')
   })
 
   it('rejects and cleans up when the view fails to start, then allows remount', async () => {
@@ -608,6 +648,68 @@ describe('studio unified mounting', () => {
     assertWorkspace(container)
     studio.unmount()
     expect(container.children).toHaveLength(0)
+  })
+
+  it('does not retain a failed view when the retry UI is hidden', async () => {
+    const studio = createStudio()
+    const container = createContainer()
+    const onRetry = vi.fn()
+    const error = new Error('Setup failed')
+    const mounting = studio.mount({
+      el: container,
+      setup() {
+        throw error
+      },
+      startup: { onRetry, showLoading: false },
+    })
+    const failed = expect(mounting).rejects.toBe(error)
+    await vi.advanceTimersByTimeAsync(0)
+    await failed
+
+    expect(container.children).toHaveLength(0)
+    expect(onRetry).not.toHaveBeenCalled()
+  })
+
+  it('restores the host document when unmounting a standalone designer', async () => {
+    const studio = createStudio()
+    const root = document.documentElement
+    root.lang = 'fr'
+    root.style.colorScheme = 'light'
+    document.title = 'Host'
+    try {
+      await studio.mount({
+        el: createContainer(),
+        mode: 'standalone',
+        startup: { showLoading: false },
+      })
+      expect(document.title).toBe(trans('app.app.browserTitle'))
+      expect(root.lang).not.toBe('fr')
+      expect(root.getAttribute('theme-mode')).toBe('dark')
+      root.style.colorScheme = 'dark'
+
+      const onError = vi.fn()
+      const second = createStudio()
+      await expect(
+        second.mount({
+          el: createContainer(),
+          mode: 'standalone',
+          onError,
+        }),
+      ).rejects.toThrow('A standalone designer is already mounted')
+      expect(onError).toHaveBeenCalledOnce()
+
+      studio.unmount()
+      expect(document.title).toBe('Host')
+      expect(root.lang).toBe('fr')
+      expect(root.getAttribute('theme-mode')).toBeNull()
+      expect(root.getAttribute('data-theme')).toBeNull()
+      expect(root.style.colorScheme).toBe('light')
+    } finally {
+      studio.unmount()
+      root.removeAttribute('lang')
+      root.style.removeProperty('color-scheme')
+      document.title = ''
+    }
   })
 
   it('unmounts the mounted view when the studio is disposed', async () => {
