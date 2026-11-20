@@ -435,7 +435,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
               :search="search"
               @select="onSelect"
             />
-            <hint-text v-else>
+            <hint-text v-else class="my-2">
               {{ trans(treeHintKey, { collection: relativeTo }) }}
             </hint-text>
           </div>

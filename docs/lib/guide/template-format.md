@@ -239,7 +239,7 @@ try {
 
 ## hiprint 模板转换
 
-将 `vue-plugin-hiprint` 的 `getJson()` 或 `getJsonTid()` 结果转换为可编辑的 `PrintDocument`。转换不依赖 hiprint 运行时。
+将 `vue-plugin-hiprint` 的 `getJson()` 或 `getJsonTid()` 结果转换为可编辑的 `PrintDocument`。转换器根据 `vue-plugin-hiprint` 实现，可能与官方原版存在差异；转换不依赖 hiprint 运行时。
 
 ### 选择转换方式
 
