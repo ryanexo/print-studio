@@ -1,23 +1,26 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import VariableTextField from './variable-text-field.vue'
+import VariableTextField from '../variable-text/variable-text-field.vue'
+import { canvasControlStyle } from './canvas-control-style'
 
 const emit = defineEmits<{ leave: [] }>()
+defineProps<{ pxPerMm: number }>()
 const model = defineModel<string>({ required: true })
 const fieldRef = ref<InstanceType<typeof VariableTextField>>()
 
-function select(): void {
-  fieldRef.value?.select()
+function focusEnd(): void {
+  fieldRef.value?.focusEnd()
 }
 
-defineExpose({ select })
+defineExpose({ focusEnd })
 </script>
 
 <template>
   <variable-text-field
     ref="fieldRef"
     v-model="model"
+    :actions-style="canvasControlStyle(pxPerMm, 'right')"
     class="variable-text-canvas-editor"
     inline
     multiline
@@ -31,13 +34,17 @@ defineExpose({ select })
   border: 1px dashed var(--color-accent);
   background: transparent;
   overflow: visible !important;
+  cursor: text;
 }
 .variable-text-canvas-editor :deep(.variable-text__editor) {
-  flex: 0 1 auto;
+  position: absolute;
+  inset: 0;
+  align-content: inherit;
   width: 100%;
-  min-height: 1lh;
-  max-height: 100%;
-  padding: 0;
+  min-height: 0;
+  height: 100%;
+  max-height: none;
+  padding: inherit;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -55,6 +62,5 @@ defineExpose({ select })
   border: 1px solid var(--color-edge);
   border-radius: var(--td-radius-default);
   background: var(--color-panel);
-  transform: translateY(-100%);
 }
 </style>

@@ -23,6 +23,7 @@ const emit = defineEmits<{
   ready: [element: HTMLIFrameElement, warnings: string[]]
 }>()
 const navigationOpen = ref(true)
+const pageListRef = ref<HTMLElement>()
 const {
   dataPanelOpen,
   formatInput,
@@ -115,6 +116,27 @@ function onPageChange(event: Event): void {
   selectPage(Number((event.target as HTMLInputElement).value))
 }
 
+function revealCurrentThumbnail(): void {
+  const list = pageListRef.value
+  const thumbnail = list?.querySelector('[aria-current="page"]')
+  if (!list || !thumbnail) {
+    return
+  }
+
+  const viewportTop = list.getBoundingClientRect().top + list.clientTop
+  const viewportBottom = viewportTop + list.clientHeight
+  const item = thumbnail.getBoundingClientRect()
+  if (item.top <= viewportTop && item.bottom >= viewportBottom) {
+    return
+  }
+
+  if (item.top < viewportTop) {
+    list.scrollTop += item.top - viewportTop
+  } else if (item.bottom > viewportBottom) {
+    list.scrollTop += item.bottom - viewportBottom
+  }
+}
+
 function onZoomChange(event: Event): void {
   const value = (event.target as HTMLSelectElement).value
   if (value === 'page' || value === 'width') {
@@ -123,6 +145,10 @@ function onZoomChange(event: Event): void {
     setZoom(Number(value))
   }
 }
+
+watch([currentPage, pageListRef, pages], revealCurrentThumbnail, {
+  flush: 'post',
+})
 
 watch(loading, async (value) => {
   if (value) {
@@ -346,6 +372,7 @@ watch(
           </span>
         </div>
         <div
+          ref="pageListRef"
           class="preview-dialog__page-list flex flex-col gap-3 overflow-auto [padding:14px_10px]"
         >
           <button

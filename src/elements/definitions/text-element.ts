@@ -348,7 +348,8 @@ export const textElement = defineElement({
       return typeof node.props.text === 'string' ? node.props.text : ''
     },
     style(node, pxPerMm) {
-      return buildTextStyle(node.props as unknown as TextProps, pxPerMm)
+      const style = buildTextStyle(node.props as unknown as TextProps, pxPerMm)
+      return { ...style, alignContent: `safe ${style.justifyContent}` }
     },
     variableText: true,
     write(node, text) {
