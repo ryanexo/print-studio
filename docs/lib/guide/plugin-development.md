@@ -1,18 +1,19 @@
 # 插件开发实战：钢笔插件
 
-钢笔插件（`src/plugins/pen/`，id `print-studio:pen-tool`）在页面上绘制可编辑的贝塞尔路径：单击添加锚点、按住拖动拉出控制柄、点击起点闭合，完成后生成 `pen-path` 元素，选中后可再次进入锚点编辑，路径参与 HTML 与 PDF 输出。
+钢笔插件（`packages/print-studio/src/plugins/pen/`，id `print-studio:pen-tool`）在页面上绘制可编辑的贝塞尔路径：单击添加锚点、按住拖动拉出控制柄、点击起点闭合，完成后生成 `pen-path` 元素，选中后可再次进入锚点编辑，路径参与 HTML 与 PDF 输出。
 
 插件契约（清单、权限、`PluginContext` 能力表）见[插件与扩展](/reference/plugins)。
 
 ## 目录结构
 
+相对路径默认位于 `plugins/pen/`；以 `elements/` 开头的路径相对于 SDK 的 `src/`。
+
 | 文件 | 职责 |
 | --- | --- |
-| `geometry.ts` | 路径数据模型（`PenAnchor`）、SVG path 生成、包围盒定界（`createPenPatch`） |
-| `element.ts` | `pen-path` 元素定义：属性面板、`toHtml`、`toPdf` |
+| `elements/pen/geometry.ts` | 路径数据模型（`PenAnchor`）、SVG path 生成、包围盒定界（`createPenPatch`） |
+| `elements/definitions/pen-element.ts` | `pen-path` 元素定义：属性面板、`toHtml`、`toPdf` |
 | `editing-geometry.ts` | 页面坐标 ↔ 路径归一化坐标的双向换算、锚点编辑补丁 |
-| `locale.ts` + `locales/zh-CN.json` | 插件语言包与文案访问 |
-| `resources.ts` | 无上下文时的纯数据资源（元素定义 + 语言包） |
+| `locale.ts` | 读取共享 `elements.penElement` 文案 |
 | `pen-plugin.ts` | 插件入口：清单、装配、预设 |
 | `pen-overlay.vue` | 覆盖层调度：把绘制 / 编辑表面投递到每个页面 |
 | `pen-surface.vue` | 绘制交互：锚点采集、控制柄拖拽、快捷键 |
@@ -48,10 +49,7 @@
 ### 问题 5：元素定义与 Vue 组件的分离
 
 - **约束**：内置元素定义不导入 Vue 组件，保证解析器可脱离设计器使用。
-- **方案**：
-  - `previewComponent: markRaw(PenPreview)` 放在插件 `setup` 里，与 `createPenElement()` 合并后再 `ctx.canvas.registerElement(…, { replace: true })`。
-  - `resources.ts` 登记不带组件的纯定义，供文档反序列化前使用（`plugin-bootstrap.ts` 的 `preparePluginRegistries`）。
-- **注意**：`replace: true` 表示内置已注册同名类型时先注销再覆盖，卸载时自动恢复原定义。
+- **方案**：`pen-path` 由内置元素注册表提供，初始文档反序列化和独立打印器不依赖钢笔插件。画布预览由 `designer/plugins/element-previews.ts` 装配；钢笔插件只启用创建工具并提供绘制、锚点编辑覆盖层。
 
 ### 问题 6：拖拽中途出错或元素被删
 
@@ -73,7 +71,7 @@
 
 ## 实现分解
 
-以下代码均摘自 `src/plugins/pen/`，可对照阅读。
+以下片段可与 SDK 源码对照阅读。
 
 ### 插件入口（`pen-plugin.ts`）
 
@@ -82,32 +80,22 @@ import { markRaw } from 'vue'
 
 import type { DesignerPlugin, PluginDefinition } from '@/designer/plugins/types'
 
-import { createPenElement } from './element'
-import { penLocale } from './locale'
+import { PEN_ELEMENT_TYPE } from './element'
 import PenOverlay from './pen-overlay.vue'
-import PenPreview from './pen-preview.vue'
 
 export const penToolPlugin: PluginDefinition = {
   manifest: {
     apiVersion: '1.0',
     id: 'print-studio:pen-tool',
-    permissions: ['canvas', 'commands', 'document:write', 'locales', 'panels'],
+    permissions: ['canvas', 'commands', 'document:write', 'panels'],
     version: '1.0.0',
   },
   setup(context) {
-    context.locales.register(penLocale)
-    const releaseElement = context.canvas.registerElement(
-      {
-        ...createPenElement(),
-        previewComponent: markRaw(PenPreview),
-      },
-      { replace: true },
-    )
+    context.canvas.registerElementTool(PEN_ELEMENT_TYPE)
     context.slots.add('designer.shell.after', 'pen.overlay', {
       component: markRaw(PenOverlay),
       props: { context },
     })
-    return releaseElement
   },
 }
 
@@ -128,15 +116,14 @@ export const penToolPreset: DesignerPlugin = {
 
 权限与能力的对应关系：
 
-| 权限             | 对应能力                            |
-| ---------------- | ----------------------------------- |
-| `canvas`         | 注册元素、读取工具状态与页面表面    |
-| `commands`       | 作用域命令                          |
-| `document:write` | `canvas.add` / `beginEdit` 内部需要 |
-| `locales`        | 语言包                              |
-| `panels`         | slot 投稿                           |
+| 权限             | 对应能力                                    |
+| ---------------- | ------------------------------------------- |
+| `canvas`         | 启用元素工具、读取工具状态与页面表面        |
+| `commands`       | 作用域命令                                  |
+| `document:write` | `registerElementTool` / `add` / `beginEdit` |
+| `panels`         | slot 投稿                                   |
 
-### 路径数据模型与几何（`geometry.ts`）
+### 路径数据模型与几何（`elements/pen/geometry.ts`）
 
 数据模型：每个锚点由节点坐标与两侧控制柄组成，路径附带一份归一化视图尺寸。
 
@@ -337,7 +324,7 @@ export function penStrokeWidth(props: Record<string, unknown>): number {
 }
 ```
 
-### 元素定义（`element.ts`）
+### 元素定义（`elements/definitions/pen-element.ts`）
 
 ```ts
 export const PEN_ELEMENT_TYPE = 'pen-path'
@@ -367,14 +354,14 @@ export function createPenElement(): ElementDefinition {
           {
             key: 'stroke',
             get label() {
-              return penTrans('stroke')
+              return trans('elements.penElement.stroke')
             },
             type: 'color',
           },
           {
             key: 'strokeWidth',
             get label() {
-              return penTrans('strokeWidth')
+              return trans('elements.penElement.strokeWidth')
             },
             min: 0.1,
             step: 0.1,
@@ -384,26 +371,26 @@ export function createPenElement(): ElementDefinition {
           {
             key: 'closed',
             get label() {
-              return penTrans('closed')
+              return trans('elements.penElement.closed')
             },
             type: 'boolean',
           },
           {
             key: 'fill',
             get label() {
-              return penTrans('fill')
+              return trans('elements.penElement.fill')
             },
             showIf: (props) => props.closed === true,
             type: 'color',
           },
         ],
         get title() {
-          return penTrans('path')
+          return trans('elements.penElement.path')
         },
       },
     ],
     get label() {
-      return penTrans('tool')
+      return trans('elements.penElement.tool')
     },
     order: 45,
     shortcut: 'p',
@@ -412,12 +399,13 @@ export function createPenElement(): ElementDefinition {
       const fill = path.closed ? String(props.fill ?? 'none') : 'none'
       return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${path.viewWidth} ${path.viewHeight}" preserveAspectRatio="none" style="overflow:visible"><path d="${penPathData(path.anchors, path.closed)}" fill="${escapeHtml(fill)}" stroke="${escapeHtml(props.stroke ?? '#333333')}" stroke-width="${penStrokeWidth(props)}" stroke-linecap="round" stroke-linejoin="round" /></svg>`
     },
+    toolEnabled: false,
     toolHints: {
       get create() {
-        return penTrans('help')
+        return trans('elements.penElement.help')
       },
       get edit() {
-        return penTrans('editHelp')
+        return trans('elements.penElement.editHelp')
       },
     },
     toPdf({ draw, node, pdf, props }) {
@@ -485,7 +473,7 @@ export function createPenElement(): ElementDefinition {
 
 - **HTML 输出**：`viewBox` 用归一化视图尺寸 + `preserveAspectRatio="none"`，路径跟随包围盒缩放；描边等属性经 `escapeHtml` 转义。
 - **PDF 输出**：锚点换算回页面坐标（`scaleX / scaleY`）后构造 `m / c / h` 操作序列，经 `pdf.path(operations)` 输出；按闭合与颜色组合选择 `fill / stroke / fillStroke`。
-- **属性面板**：填充字段仅在 `closed` 时显示（`showIf`）；所有 label 经 `penTrans` 取语言包文案。
+- **属性面板**：填充字段仅在 `closed` 时显示（`showIf`）；所有 label 经 `trans` 取共享文案。
 
 ### 页面坐标换算与锚点编辑（`editing-geometry.ts`）
 
@@ -584,62 +572,13 @@ export function createPenEditPatch(
 }
 ```
 
-### 语言包（`locale.ts` + `locales/zh-CN.json`）
+### 文案（`locale.ts`）
 
-```ts
-import { createPluginLocale } from '@/locales/plugin-locales'
-
-import messages from './locales/zh-CN.json'
-
-export const penLocale = createPluginLocale('print-studio:pen-tool', {
-  'zh-CN': messages,
-})
-
-export function penTrans(key: keyof typeof messages): string {
-  return penLocale.trans(key)
-}
-```
-
-```json
-{
-  "tool": "钢笔",
-  "path": "钢笔路径",
-  "stroke": "描边颜色",
-  "strokeWidth": "描边宽度",
-  "closed": "闭合路径",
-  "fill": "填充颜色",
-  "finish": "完成路径",
-  "cancel": "取消路径",
-  "removeAnchor": "删除最后一个锚点",
-  "finishEdit": "完成锚点拖动",
-  "cancelEdit": "取消锚点拖动",
-  "editHelp": "拖动方形锚点移动节点，拖动圆形控制柄调整曲线；Alt 拖动锚点拉出控制柄，Alt 拖动控制柄独立调整，Esc 取消当前拖动。",
-  "help": "单击添加锚点，按住拖动创建曲线；点击起点闭合，双击或 Enter 完成，Backspace 回退，Esc 取消。"
-}
-```
-
-### 纯数据资源（`resources.ts`）
-
-```ts
-import type { PluginResources } from '@/designer/plugins/types'
-
-import { createPenElement } from './element'
-import { penLocale } from './locale'
-
-export const penPluginResources: PluginResources = {
-  elements: () => [createPenElement()],
-  locales: [penLocale],
-}
-```
-
-装配时机分两段：
-
-1. **编辑器创建前**：`plugin-bootstrap.ts` 的 `preparePluginRegistries` 把资源并入元素注册表——文档反序列化需要 `pen-path` 定义可用，此时插件上下文尚未就绪。
-2. **上下文就绪后**：交互能力（覆盖层、命令）由插件管理器装配。
+钢笔文案由 SDK 的 `locales/translations/zh-CN/elements.json` 提供，命名空间为 `elements.penElement`。元素定义直接通过 `trans` 读取，交互组件复用 `penTrans`；无需在插件生命周期中注册语言包。
 
 ### 覆盖层调度（`pen-overlay.vue`）
 
-唯一的常驻投稿组件：根据工具与选区状态决定渲染绘制表面还是编辑表面，向每个页面 Teleport 一份，并用 `MutationObserver` 跟踪页面增删。操作提示由元素定义的 `toolHints.create` / `toolHints.edit` 提供，在设计器工具提示栏统一显示；动态文案使用 getter 调用 `penTrans`。
+唯一的常驻投稿组件：根据工具与选区状态决定渲染绘制表面还是编辑表面，向每个页面 Teleport 一份，并用 `MutationObserver` 跟踪页面增删。操作提示由元素定义的 `toolHints.create` / `toolHints.edit` 提供，在设计器工具提示栏统一显示；动态文案由元素定义通过 getter 调用 `trans`。
 
 ```vue
 <script setup lang="ts">
@@ -654,7 +593,10 @@ import {
 
 import type { PluginContext } from '@/designer/plugins/plugin-context'
 
-import { PEN_ELEMENT_TYPE, PEN_TOOL_ID } from './element'
+import {
+  PEN_ELEMENT_TYPE,
+  PEN_TOOL_ID,
+} from '@/elements/definitions/pen-element'
 import PenEditSurface from './pen-edit-surface.vue'
 import PenSurface from './pen-surface.vue'
 
@@ -1168,7 +1110,7 @@ onBeforeUnmount(() => {
 
 ### 画布预览（`pen-preview.vue`）
 
-预览组件与元素定义分离，仅在插件装配层合并：
+预览组件由内置画布预览插件装配，不随钢笔工具插件停用：
 
 ```vue
 <script setup lang="ts">
@@ -1176,7 +1118,11 @@ import { computed } from 'vue'
 
 import type { ElementNode } from '@/core/types'
 
-import { penPathData, penStrokeWidth, readPenPath } from './geometry'
+import {
+  penPathData,
+  penStrokeWidth,
+  readPenPath,
+} from '@/elements/pen/geometry'
 
 const props = defineProps<{ node: ElementNode; pxPerMm: number }>()
 const path = computed(() => readPenPath(props.node.props))
@@ -1189,7 +1135,7 @@ const data = computed(() => penPathData(path.value.anchors, path.value.closed))
     height="100%"
     :viewBox="`0 0 ${path.viewWidth} ${path.viewHeight}`"
     preserveAspectRatio="none"
-    class="pen-preview"
+    class="pen-preview overflow-visible"
   >
     <path
       :d="data"
@@ -1207,10 +1153,10 @@ const data = computed(() => penPathData(path.value.anchors, path.value.closed))
 
 ### 默认装配（内置）
 
-钢笔插件是内置插件，宿主无需任何代码即可使用。装配点有两处：
+钢笔插件是内置插件，宿主无需任何代码即可使用。装配点如下：
 
 - `designer/plugins/builtins.ts` 登记 `penToolPreset`——一个 `DesignerPlugin` 包装，装配时检查 `context.plugins.has(penToolPlugin.manifest.id)` 防止重复安装，卸载时 `context.plugins.dispose` 反向清理。
-- `designer/plugins/plugin-bootstrap.ts` 把 `penPluginResources` 预注册进元素注册表与语言包，保证文档加载前 `pen-path` 可解析。
+- `elements/index.ts` 默认注册 `pen-path`，`designer/plugins/element-previews.ts` 安装画布预览，不依赖交互插件的启停。
 
 ### 单独安装
 
@@ -1220,9 +1166,9 @@ const data = computed(() => penPathData(path.value.anchors, path.value.closed))
 const studio = createDesigner({})
 await studio.use(penToolPlugin) // 安装并启用
 // 运行时管理
-studio.plugins.disable('print-studio:pen-tool') // 停用，覆盖层与元素预览回收
+studio.plugins.disable('print-studio:pen-tool') // 停用，移除工具、快捷键与覆盖层
 studio.plugins.enable('print-studio:pen-tool') // 重新启用
-studio.plugins.uninstall('print-studio:pen-tool') // 卸载，恢复被替换的定义
+studio.plugins.uninstall('print-studio:pen-tool') // 卸载，保留已有路径的预览与打印能力
 ```
 
 状态变化派发 `plugin:registered` / `plugin:state-changed` / `plugin:disposed` 事件。
@@ -1236,9 +1182,9 @@ studio.plugins.uninstall('print-studio:pen-tool') // 卸载，恢复被替换的
 - [ ] 缩放、旋转路径后再次编辑，未拖动的锚点不发生页面位移。
 - [ ] 平移画布（空格 + 拖动）时钢笔覆盖层不拦截指针。
 - [ ] 导出 HTML / PDF，路径形状与画布一致（含闭合填充）。
-- [ ] 停用插件后工具与覆盖层消失；已绘路径保留在文档中。
+- [ ] 停用插件后工具、快捷键与覆盖层消失；已绘路径仍可预览和输出。
 
-端到端验收参考 `src/plugins/pen/__tests__/pen.e2e.ts`，其中演示了经 `ctx.plugins.dispose('print-studio:pen-tool')` 的卸载路径。
+端到端验收参考 `packages/print-studio/src/plugins/pen/__tests__/pen.e2e.ts`，其中验证了经 `ctx.plugins.disable('print-studio:pen-tool')` 停用及重新启用的流程。
 
 ## 自查清单
 

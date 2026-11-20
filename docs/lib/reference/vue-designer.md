@@ -68,7 +68,8 @@ const studio = useDesigner({ storage: false })
 | `onSave` | `(document: PrintDocument) => Promise<void>`；自行创建时配置保存 |
 | `storage` | `DocumentStorage \| false`；自行创建时的草稿策略，默认 `false` |
 | `rendering` | 输出执行配置；自行创建上下文时使用 |
-| `elements` / `parsers` | 自定义元素 / 解析器；自行创建上下文时使用 |
+| `elements` / `parsers` / `resources` | 自定义元素、解析器及共享资源包；自行创建上下文时使用 |
+| `startup` | 控制加载页，接收阶段变化并提供重试动作 |
 | `plugins` | `DesignerPlugin[]`；初始化时安装 |
 | `presets` | `DesignerPresets`（`dataSources` / `pageTemplates` 预设） |
 | `settings` | 部分 `DesignerSettings`；如 `previewWithData`、`showMargins` |
@@ -78,7 +79,7 @@ const studio = useDesigner({ storage: false })
 Props 更新规则：
 
 - `studio` / `context` 创建时选择，**不支持热切换**；切换用 `key` 重建组件。
-- 传入已有实例后，`onSave/storage/rendering/elements/parsers` 应在实例创建处配置，组件上的同名配置被忽略。
+- 传入已有实例后，`onSave/storage/rendering/elements/parsers/resources` 应在实例创建处配置，组件上的同名配置被忽略。
 - `initialDocument` 有独立 watcher：即使传入 `studio`，后续更新该 prop 也会加载文档。为避免两处驱动文档，推荐统一使用 `studio.document.load/loadJson`。
 
 自行创建上下文时，初始文档优先使用 `initialDocument`，其次恢复 `storage` 中的草稿；两者均不可用时，提供 `presets` 则创建预设文档，否则打开内置欢迎模板。
@@ -122,6 +123,8 @@ await mounted.ready // 界面与插件就绪
 // mounted.studio —— 实例（未传 studio 时自建）
 // mounted.unmount() —— 卸载视图；自建实例时连带 dispose
 ```
+
+组件和 `attachDesigner()` 通过 `startup.onStageChange` 报告 `designer`、`workspace`、`ready`；初始化期间卸载会停止后续阶段通知。设 `showLoading: false` 可隐藏内置加载页。视图保留在失败状态时，可通过 `onRetry` 提供重试动作。
 
 同一容器重复挂载抛错。推荐优先使用 `studio.mount({ el })`（实例统一入口）。
 

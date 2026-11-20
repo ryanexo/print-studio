@@ -1,4 +1,4 @@
-import { fileURLToPath, URL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
 
 export default defineConfig({
@@ -6,7 +6,7 @@ export default defineConfig({
   description:
     'Print Studio：轻量级 Web 打印解决方案——可视化模板设计、动态数据绑定与打印输出，支持独立使用或嵌入业务系统',
   lang: 'zh-CN',
-  outDir: '../../dist/docs',
+  outDir: fileURLToPath(new URL('../../../dist/docs', import.meta.url)),
   srcExclude: [
     '**/AGENTS.md',
     'api/**',
@@ -221,22 +221,6 @@ export default defineConfig({
   vite: {
     optimizeDeps: {
       entries: [],
-    },
-    resolve: {
-      alias: [
-        {
-          find: /^@printstack\/print-studio$/,
-          replacement: fileURLToPath(
-            new URL('../../../dist/lib/index.js', import.meta.url),
-          ),
-        },
-        {
-          find: '@printstack/print-studio/hiprint',
-          replacement: fileURLToPath(
-            new URL('../../../dist/lib/hiprint.js', import.meta.url),
-          ),
-        },
-      ],
     },
   },
 })

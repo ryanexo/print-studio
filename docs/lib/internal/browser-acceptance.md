@@ -13,7 +13,7 @@ pnpm build
 pnpm docs:test
 ```
 
-测试使用构建后的文档站及 `dist/lib` 公共入口，不用源码别名替代包。配置位于 `tests/docs/playwright.config.ts`；失败保留 trace，可用 `pnpm exec playwright show-trace <trace.zip>` 查看。默认自动启动端口 4174 的预览服务。
+测试使用构建后的文档站及 `packages/print-studio/dist` 公共入口，不用源码别名替代包。配置位于 `tests/docs/playwright.config.ts`；失败保留 trace 至 `tests/docs/test-results/`，可用 `pnpm exec playwright show-trace <trace.zip>` 查看。默认自动启动端口 4174 的预览服务。
 
 | 验收项       | 检查结果                                                     |
 | ------------ | ------------------------------------------------------------ |

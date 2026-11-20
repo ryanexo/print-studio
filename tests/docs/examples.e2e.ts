@@ -21,7 +21,10 @@ test('独立设计器首次打开欢迎模板并恢复保存的文档', async ({
 
   const saved = JSON.parse(
     await readFile(
-      'src/designer/template-library/builtin/welcome.json',
+      new URL(
+        '../../packages/print-studio/src/designer/template-library/builtin/welcome.json',
+        import.meta.url,
+      ),
       'utf8',
     ),
   )

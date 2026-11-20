@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-import costSheet from '../src/designer/template-library/builtin/cost-sheet.json' with { type: 'json' }
-import invoice from '../src/designer/template-library/builtin/invoice.json' with { type: 'json' }
+import costSheet from '../packages/print-studio/src/designer/template-library/builtin/cost-sheet.json' with { type: 'json' }
+import invoice from '../packages/print-studio/src/designer/template-library/builtin/invoice.json' with { type: 'json' }
 
 test('guides cost sheet row source selection and applies an array source', async ({
   page,
@@ -17,12 +17,14 @@ test('guides cost sheet row source selection and applies an array source', async
   await target.evaluate((document) => {
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
     ctx.events.on('*', console.log)
     const store = ctx.store()
-    store.document.load(document as import('../src/core/types').PrintDocument)
+    store.document.load(
+      document as import('../packages/print-studio/src/core/types').PrintDocument,
+    )
     const node = store.document.data.pages
       .flatMap((page) => page.elements)
       .find((entry) => entry.name === '成本明细表')
@@ -68,7 +70,7 @@ test('opens and resizes table structure without resize observer errors', async (
   await target.evaluate(() => {
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
     const store = ctx.store()
@@ -134,7 +136,7 @@ test('switches row data sources atomically and edits independent column header a
   await target.evaluate(() => {
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
     ctx.events.on('*', console.log)
@@ -410,12 +412,14 @@ test('reflects inherited and independent invoice column body styles', async ({
   const customBodyStyles = await target.evaluate((document) => {
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
     ctx.events.on('*', console.log)
     const store = ctx.store()
-    store.document.load(document as import('../src/core/types').PrintDocument)
+    store.document.load(
+      document as import('../packages/print-studio/src/core/types').PrintDocument,
+    )
     const node = store.document.data.pages
       .flatMap((page) => page.elements)
       .find((entry) => Array.isArray(entry.props.columns))
@@ -454,7 +458,7 @@ test('reflects inherited and independent invoice column body styles', async ({
   const inheritedColumn = await target.evaluate((index) => {
     const store = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer.store()
     const node = store.document.data.pages
@@ -486,13 +490,13 @@ for (const fixed of [false, true]) {
       ({ document, fixed }) => {
         const ctx = (
           window as unknown as {
-            __designer: import('../src/designer/context/editor-context').EditorContext
+            __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
           }
         ).__designer
         ctx.events.on('*', console.log)
         const store = ctx.store()
         store.document.load(
-          document as import('../src/core/types').PrintDocument,
+          document as import('../packages/print-studio/src/core/types').PrintDocument,
         )
         const node = store.document.data.pages
           .flatMap((page) => page.elements)
@@ -614,7 +618,7 @@ test('limits column dragging and keeps variable text clear of its actions', asyn
   await target.evaluate(() => {
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
     ctx.events.on('*', console.log)
@@ -702,7 +706,7 @@ test('previews, resets, cancels and confirms every element settings dialog', asy
     await target.evaluate((type) => {
       const ctx = (
         window as unknown as {
-          __designer: import('../src/designer/context/editor-context').EditorContext
+          __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
         }
       ).__designer
       ctx.events.on('*', console.log)
@@ -726,7 +730,7 @@ test('previews, resets, cancels and confirms every element settings dialog', asy
         target.evaluate(() => {
           const store = (
             window as unknown as {
-              __designer: import('../src/designer/context/editor-context').EditorContext
+              __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
             }
           ).__designer.store()
           return {
@@ -743,7 +747,7 @@ test('previews, resets, cancels and confirms every element settings dialog', asy
     await target.evaluate(() => {
       const store = (
         window as unknown as {
-          __designer: import('../src/designer/context/editor-context').EditorContext
+          __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
         }
       ).__designer.store()
       if (store.document.data.pages[0].elements[0].name !== 'Original') {
@@ -756,7 +760,7 @@ test('previews, resets, cancels and confirms every element settings dialog', asy
     await target.evaluate(() => {
       const store = (
         window as unknown as {
-          __designer: import('../src/designer/context/editor-context').EditorContext
+          __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
         }
       ).__designer.store()
       if (store.document.data.pages[0].elements[0].name !== 'Original') {
@@ -770,7 +774,7 @@ test('previews, resets, cancels and confirms every element settings dialog', asy
     await target.evaluate(() => {
       const store = (
         window as unknown as {
-          __designer: import('../src/designer/context/editor-context').EditorContext
+          __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
         }
       ).__designer.store()
       if (
@@ -810,7 +814,7 @@ test('edits table settings with navigation, search, live feedback and undo', asy
     Boolean(
       (
         window as unknown as {
-          __designer: import('../src/designer/context/editor-context').EditorContext
+          __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
         }
       ).__designer,
     ),
@@ -818,7 +822,7 @@ test('edits table settings with navigation, search, live feedback and undo', asy
   await target.evaluate(() => {
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
     ctx.events.on('*', console.log)
@@ -915,7 +919,7 @@ test('returns from continuation layout to the original settings workspace', asyn
   await target.evaluate(() => {
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
     ctx.events.on('*', console.log)
@@ -945,7 +949,7 @@ test('returns from continuation layout to the original settings workspace', asyn
   await target.evaluate(() => {
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
     ctx.store().element.add('text')
@@ -985,7 +989,7 @@ test('batch edits common settings with mixed values and preserves exclusive prop
   await target.evaluate(() => {
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
     ctx.events.on('*', console.log)
@@ -1023,7 +1027,7 @@ test('batch edits common settings with mixed values and preserves exclusive prop
   const values = await target.evaluate(() => {
     const store = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer.store()
     const values = store.selection.nodes.map((node) => {

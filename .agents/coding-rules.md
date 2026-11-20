@@ -42,7 +42,7 @@
 
 ## 界面文案与国际化
 
-- 界面文案集中存放于 `src/locales/translations/<locale>/<namespace>.json`，key 使用多段点分小驼峰命名，如 `designer.pageDialog.applyButton`。
+- 界面文案集中存放于 `packages/print-studio/src/locales/translations/<locale>/<namespace>.json`，key 使用多段点分小驼峰命名，如 `designer.pageDialog.applyButton`。
 - 国际化在 `script` 使用时，必须保证响应性。
 - 全局仅创建一个 vue-i18n 实例，统一通过 `trans` 使用该实例。
 - 避免不必要的辅助标签与说明，让布局本身发挥解释作用

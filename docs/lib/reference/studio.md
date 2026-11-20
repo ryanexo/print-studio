@@ -37,6 +37,7 @@ Vue 项目可改用 `useDesigner()`（见 [Vue 集成](./vue-designer)）；已�
     { name: 'strictInitialDocument', type: 'boolean', description: '严格校验初始文档；true 时初始文档含未注册元素类型直接抛 document.unsupported-elements 异常' },
     { name: 'elements', type: 'ElementDefinition[]', description: '自定义元素；补充或覆盖同类型内置元素，经注册表生效' },
     { name: 'parsers', type: 'DocumentParser[]', description: '自定义解析器；补充或覆盖同 ID 解析器' },
+    { name: 'resources', type: 'PluginResources[]', description: '共享资源包；一次提供 elements、parsers、locales，设计器与纯输出打印器都使用同一注册资源；资源在初始文档反序列化前注册' },
     { name: 'rendering', type: '{ fonts?; imageLoadTimeoutMs?; worker?; workerTimeoutMs? }', description: '渲染配置；imageLoadTimeoutMs 默认 15000（ms），控制单张图片加载与解码等待；worker 默认 false，workerTimeoutMs 默认 60000（ms），fonts 配置自定义字体，见[字体与资源](./output#字体与资源)' },
   ]"
 />
@@ -132,6 +133,7 @@ interface DesignerMountOptions {
   plugins?: PluginInput[]
   presets?: DesignerPresets // { dataSources?; pageTemplates? }
   settings?: Partial<DesignerSettings>
+  startup?: DesignerStartupOptions
   ui?: { infoBar?; menuBar?; optionsBar?; panels?; toolBar? } // 全 boolean
   zIndex?: number
   onDirtyChange?: (dirty: boolean) => void
@@ -140,6 +142,12 @@ interface DesignerMountOptions {
 ```
 
 设计器视图按需加载：调用 `mount()` 时才拉取视图模块，纯输出用法不加载设计器代码。样式无需手动导入。
+
+默认在挂载容器内显示加载状态。设置 `startup.showLoading: false` 可由宿主自行展示进度；`onStageChange` 依次收到 `modules`（加载视图代码）、`designer`、`workspace`、`ready`。挂载失败时 `mount()` 清理容器并拒绝 Promise，宿主可捕获后重试。
+
+## 国际化
+
+库共享一套语言状态，内置简体中文（`zh-CN`）。从主入口导入 `configureAppI18n({ loaders, storage })` 可配置语言加载与存储，`setLocale(locale)` 切换语言，`restoreLocale()` 恢复偏好。嵌入视图跟随库的语言，宿主页面的 `<html lang>` 由宿主管理。
 
 ## 输出 API 签名
 

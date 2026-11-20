@@ -4,11 +4,11 @@ import { writeFile } from 'node:fs/promises'
 test('aligns PDF text baselines with browser line boxes', async ({ page }) => {
   await page.goto('/')
   const results = await page.evaluate(async () => {
-    const { PdfDraw } = await import('/src/core/render/pdf-draw.ts')
-    const { loadJspdf } = await import('/src/core/render/jspdf-loader.ts')
+    const { PdfDraw } = await import('/@sdk/core/render/pdf-draw.ts')
+    const { loadJspdf } = await import('/@sdk/core/render/jspdf-loader.ts')
     const { buildTextStyle } =
-      await import('/src/elements/shared/text-style.ts')
-    const { PX_PER_MM } = await import('/src/core/units.ts')
+      await import('/@sdk/elements/shared/text-style.ts')
+    const { PX_PER_MM } = await import('/@sdk/core/units.ts')
     const jspdf = await loadJspdf()
     const results = []
 
@@ -124,12 +124,12 @@ test('aligns PDF text baselines with browser line boxes', async ({ page }) => {
 test('exports the invoice with sample data', async ({ page }, testInfo) => {
   await page.goto('/')
   const result = await page.evaluate(async () => {
-    const { registerBuiltinElements } = await import('/src/elements/index.ts')
-    const { deserializeDocument } = await import('/src/core/document-model.ts')
-    const { buildSampleInput } = await import('/src/core/data-source.ts')
-    const { renderPrintTemplatePdf } = await import('/src/parser/index.ts')
+    const { registerBuiltinElements } = await import('/@sdk/elements/index.ts')
+    const { deserializeDocument } = await import('/@sdk/core/document-model.ts')
+    const { buildSampleInput } = await import('/@sdk/core/data-source.ts')
+    const { renderPrintTemplatePdf } = await import('/@sdk/parser/index.ts')
     const invoice =
-      await import('/src/designer/template-library/builtin/invoice.json')
+      await import('/@sdk/designer/template-library/builtin/invoice.json')
     registerBuiltinElements()
     const { document } = deserializeDocument(invoice.default)
     const { blob, warnings } = await renderPrintTemplatePdf(

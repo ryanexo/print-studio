@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 
-import type { EditorContext } from '../src/designer/context/editor-context'
+import type { EditorContext } from '../packages/print-studio/src/designer/context/editor-context'
 
 async function readText(page: Page, id: string) {
   return page.evaluate((id) => {

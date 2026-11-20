@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import type { TemplateRecord } from '../../example/shared/contracts'
+import type { TemplateRecord } from '../../packages/example-contracts/src'
 
 test('validates writes and resolves remote template library documents', async ({
   request,
@@ -134,4 +134,30 @@ test('opens the designer and saves a new template to the API', async ({
   await expect(
     page.getByRole('heading', { name: '端到端打印模板' }),
   ).toBeVisible()
+})
+
+test('shows the designer startup page after the template finishes loading', async ({
+  page,
+}) => {
+  let releaseRequest: () => void = () => {}
+  const pending = new Promise<void>((resolve) => {
+    releaseRequest = resolve
+  })
+  await page.route('**/api/template-default', async (route) => {
+    const response = await route.fetch()
+    await pending
+    await route.fulfill({ response })
+  })
+
+  await page.goto('/example/')
+  await page.getByRole('button', { name: '新增模板' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('.example-dialog__loading')).toBeVisible()
+  releaseRequest()
+
+  const frame = dialog.frameLocator('iframe')
+  await expect(frame.locator('.startup-loading')).toBeVisible()
+  await expect(dialog.locator('.example-dialog__loading')).toHaveCount(0)
+  await expect(frame.getByRole('button', { name: '钢笔（P）' })).toBeVisible()
+  await expect(frame.locator('.startup-loading')).toHaveCount(0)
 })

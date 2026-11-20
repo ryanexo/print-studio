@@ -5,13 +5,13 @@ test('leaves an oversized cell blank while preserving adjacent values and source
 }) => {
   await page.goto('/')
   const result = await page.evaluate(async () => {
-    const { registerBuiltinElements } = await import('/src/elements/index.ts')
+    const { registerBuiltinElements } = await import('/@sdk/elements/index.ts')
     const { createElement, createPage } =
-      await import('/src/core/document-model.ts')
-    const { expandDocument } = await import('/src/core/document-expand.ts')
-    const { HtmlParser } = await import('/src/parser/html/html-parser.ts')
+      await import('/@sdk/core/document-model.ts')
+    const { expandDocument } = await import('/@sdk/core/document-expand.ts')
+    const { HtmlParser } = await import('/@sdk/parser/html/html-parser.ts')
     const { buildTableLayout } =
-      await import('/src/elements/table/table-layout.ts')
+      await import('/@sdk/elements/table/table-layout.ts')
     registerBuiltinElements()
     const sheet = createPage(100, 70)
     const table = createElement('table', {
@@ -74,15 +74,16 @@ for (const scope of ['all', 'remaining'] as const) {
   }) => {
     await page.goto('/')
     const result = await page.evaluate(async (scope) => {
-      const { registerBuiltinElements } = await import('/src/elements/index.ts')
+      const { registerBuiltinElements } =
+        await import('/@sdk/elements/index.ts')
       const { createElement, createPage, createTemplate } =
-        await import('/src/core/document-model.ts')
-      const { expandDocument } = await import('/src/core/document-expand.ts')
+        await import('/@sdk/core/document-model.ts')
+      const { expandDocument } = await import('/@sdk/core/document-expand.ts')
       const { buildTableLayout } =
-        await import('/src/elements/table/table-layout.ts')
+        await import('/@sdk/elements/table/table-layout.ts')
       const { normalizeTableProps } =
-        await import('/src/elements/table/table-style.ts')
-      const { HtmlParser } = await import('/src/parser/html/html-parser.ts')
+        await import('/@sdk/elements/table/table-style.ts')
+      const { HtmlParser } = await import('/@sdk/parser/html/html-parser.ts')
       registerBuiltinElements()
       const sheet = createPage(160, 240)
       const detail = createTemplate('Details')
@@ -237,11 +238,11 @@ test('keeps the built-in invoice and its following bands on the ticket after ove
 }) => {
   await page.goto('/')
   const result = await page.evaluate(async () => {
-    const { registerBuiltinElements } = await import('/src/elements/index.ts')
+    const { registerBuiltinElements } = await import('/@sdk/elements/index.ts')
     const { default: template } =
-      await import('/src/designer/template-library/builtin/invoice.json')
-    const { buildSampleInput } = await import('/src/core/data-source.ts')
-    const { expandDocument } = await import('/src/core/document-expand.ts')
+      await import('/@sdk/designer/template-library/builtin/invoice.json')
+    const { buildSampleInput } = await import('/@sdk/core/data-source.ts')
+    const { expandDocument } = await import('/@sdk/core/document-expand.ts')
     registerBuiltinElements()
     const expanded = expandDocument(template, buildSampleInput(template))
     return {
@@ -271,11 +272,11 @@ test('exports invoice continuation tables at full width across multiple pages', 
   await page.goto('/')
   const result = await page.evaluate(async () => {
     const { default: template } =
-      await import('/src/designer/template-library/builtin/invoice.json')
-    const { buildSampleInput } = await import('/src/core/data-source.ts')
+      await import('/@sdk/designer/template-library/builtin/invoice.json')
+    const { buildSampleInput } = await import('/@sdk/core/data-source.ts')
     const { createRenderRuntime } =
-      await import('/src/parser/render-runtime.ts')
-    const { createRuntimeConfig } = await import('/src/core/runtime-config.ts')
+      await import('/@sdk/parser/render-runtime.ts')
+    const { createRuntimeConfig } = await import('/@sdk/core/runtime-config.ts')
     const input = structuredClone(buildSampleInput(template))
     const invoice = input.invoice as { items: unknown[] }
     invoice.items = Array.from({ length: 3 }, () => invoice.items).flat()
@@ -335,14 +336,14 @@ test('measures wrapped rows before pagination and preserves every printed row', 
 }) => {
   await page.goto('/')
   const result = await page.evaluate(async () => {
-    const { registerBuiltinElements } = await import('/src/elements/index.ts')
+    const { registerBuiltinElements } = await import('/@sdk/elements/index.ts')
     const { createElement, createPage } =
-      await import('/src/core/document-model.ts')
-    const { expandDocument } = await import('/src/core/document-expand.ts')
-    const { HtmlParser } = await import('/src/parser/html/html-parser.ts')
+      await import('/@sdk/core/document-model.ts')
+    const { expandDocument } = await import('/@sdk/core/document-expand.ts')
+    const { HtmlParser } = await import('/@sdk/parser/html/html-parser.ts')
     const { createRenderRuntime } =
-      await import('/src/parser/render-runtime.ts')
-    const { createRuntimeConfig } = await import('/src/core/runtime-config.ts')
+      await import('/@sdk/parser/render-runtime.ts')
+    const { createRuntimeConfig } = await import('/@sdk/core/runtime-config.ts')
     registerBuiltinElements()
     const sheet = createPage(100, 100)
     const table = createElement('table', {
@@ -566,7 +567,7 @@ test('keeps canvas expressions and data out of layout while printing actual valu
     const displayed = store.canvas
       .getPage(store.page.activeId)
       ?.elements.find((item) => item.id === node.id)
-    const { renderPrintTemplate } = await import('/src/parser/index.ts')
+    const { renderPrintTemplate } = await import('/@sdk/parser/index.ts')
     const output = await renderPrintTemplate(store.document.data, {
       data: { name: 'ACTUAL VALUE' },
     })
@@ -608,7 +609,7 @@ for (const heightMode of ['auto', 'fixed'] as const) {
     await expect(page.locator('[data-page-surface]').first()).toBeAttached()
     const result = await page.evaluate(async (heightMode) => {
       const { createResizeStrategy } =
-        await import('/src/designer/interactions/resize-strategies.ts')
+        await import('/@sdk/designer/interactions/resize-strategies.ts')
       const ctx = window.__designer
       const stopLogging = ctx.events.on('*', console.log)
       const store = ctx.store()
@@ -758,9 +759,9 @@ test('keeps automatic text height stable across measurement scales', async ({
   await page.goto('/')
   const heights = await page.evaluate(async () => {
     const { textElement } =
-      await import('/src/elements/definitions/text-element.ts')
+      await import('/@sdk/elements/definitions/text-element.ts')
     const { measureTextHeightMm } =
-      await import('/src/elements/shared/text-style.ts')
+      await import('/@sdk/elements/shared/text-style.ts')
     const props = {
       ...textElement.createProps(),
       padding: 2,
@@ -781,12 +782,12 @@ test('fits built-in text in design and sample-data views', async ({ page }) => {
   await page.goto('/')
   const issues = await page.evaluate(async () => {
     const { createBuiltinTemplateProvider } =
-      await import('/src/designer/template-library/builtin-templates.ts')
-    const { registerBuiltinElements } = await import('/src/elements/index.ts')
-    const { buildSampleInput } = await import('/src/core/data-source.ts')
-    const { expandDocument } = await import('/src/core/document-expand.ts')
+      await import('/@sdk/designer/template-library/builtin-templates.ts')
+    const { registerBuiltinElements } = await import('/@sdk/elements/index.ts')
+    const { buildSampleInput } = await import('/@sdk/core/data-source.ts')
+    const { expandDocument } = await import('/@sdk/core/document-expand.ts')
     const { stripTemplateExpressions } =
-      await import('/src/core/data-context.ts')
+      await import('/@sdk/core/data-context.ts')
     registerBuiltinElements()
     const entries = await createBuiltinTemplateProvider().list()
     const failures: string[] = []

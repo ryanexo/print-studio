@@ -1,6 +1,6 @@
 # Print Studio
 
-Print Studio 是一个 Web 打印模板设计与输出工具。通过可视化设计器创建模板、绑定业务数据，即可预览、打印或导出 HTML 和 PDF。它既可以作为独立应用使用，也可以嵌入业务系统，适用于标签、面单、订单和报表等场景。
+Print Studio 是一个开源打印模板设计与输出库。通过可视化设计器创建模板、绑定业务数据，即可预览、打印或导出 HTML 和 PDF。它既可以作为独立应用使用，也可以嵌入业务系统，适用于标签、面单、订单和报表等场景。
 
 [在线体验](https://print-studio-docs.github.io/playground/index.html) · [快速开始](https://print-studio-docs.github.io/guide/getting-started) · [完整文档](https://print-studio-docs.github.io/) · [官方QQ群1128218276](https://qm.qq.com/q/NZeGxPpT6C)
 
@@ -9,16 +9,17 @@ Print Studio 是一个 Web 打印模板设计与输出工具。通过可视化�
 ## 功能
 
 - **可视化设计**：支持多页面、参考线、对齐吸附、撤销重做及模板库。
-- **打印元素**：内置文本、矩形、圆形、线条、图片、条形码、二维码和表格。
+- **打印元素**：内置文本、矩形、圆形、线条、图片、条形码、二维码、表格和钢笔路径。
 - **数据驱动**：使用数据绑定和循环区块生成标签、单据及批量打印内容，支持自动分页。
 - **预览与输出**：支持打印预览、浏览器打印以及 HTML、PDF 导出。
-- **灵活接入**：可嵌入设计器，也可使用纯输出运行时；通过插件、元素和解析器注册机制扩展。
+- **库优先**：核心文档模型、元素注册、HTML/PDF 解析器、预览与打印运行时均由发布库提供；Web 应用只是可选的设计器宿主。
+- **灵活接入**：可嵌入设计器，也可使用纯输出运行时；通过插件、元素、解析器和共享资源包扩展。
 
 模板以 JSON 文档保存，业务系统负责提供模板和打印数据。浏览器端设计和输出无需部署服务端；仓库也包含用于模板管理和服务端输出的可选服务。
 
 ## 快速开始
 
-需要 Node.js 22.12 或更高版本以及 pnpm。
+开发环境建议使用 Node.js 24（与 CI 一致）和 `pnpm@12.6.0`。
 
 ```bash
 pnpm install
@@ -111,7 +112,7 @@ export async function exportOrderPdf(template, orderNo) {
 
 页面或组件卸载时调用 `printer.dispose()`，不要在提交打印任务后立即销毁实例。保存、加载模板及打印数据的完整接入方式见[快速开始](https://print-studio-docs.github.io/guide/getting-started)和[纯输出运行时](https://print-studio-docs.github.io/reference/renderer)。
 
-发布包采用 ESM，模板渲染依赖浏览器环境；服务端输出需要无头浏览器等宿主。更多安装与兼容性说明见 [lib/README.md](lib/README.md)。
+发布包采用 ESM，模板渲染依赖浏览器环境；服务端输出需要无头浏览器等宿主。更多安装与兼容性说明见 [packages/print-studio/README.md](packages/print-studio/README.md)。
 
 从 hiprint 迁移已有模板时，可使用[模板转换器](https://print-studio-docs.github.io/guide/template-converter)或调用 `@printstack/print-studio/hiprint` 的 `convertHiprintTemplate`。
 
@@ -120,7 +121,7 @@ export async function exportOrderPdf(template, orderNo) {
 | 命令 | 说明 |
 | --- | --- |
 | `pnpm dev` | 启动独立设计器开发服务 |
-| `pnpm build` | 类型检查并构建 Web、库、服务端渲染和文档站 |
+| `pnpm build` | 类型检查并构建 Web、SDK、服务端渲染、业务示例和文档站 |
 | `pnpm build:web` / `pnpm build:lib` | 分别构建 Web 应用或发布库 |
 | `pnpm typecheck` | 执行类型检查 |
 | `pnpm test` | 运行单元测试 |
@@ -131,24 +132,27 @@ export async function exportOrderPdf(template, orderNo) {
 
 ### 前后端业务示例
 
-仓库提供了一个可直接演示的生产报工后台示例，位于 [`example/`](example/)。它通过 Express API 维护订单、模板和模板组件，前端提供模板设计、保存、订单筛选、多选打印、分页预览和浏览器打印完整链路。
+仓库提供了一个可直接演示的生产报工后台示例，由 [`apps/example-frontend/`](apps/example-frontend/) 和 [`apps/example-backend/`](apps/example-backend/) 组成。它通过 Express API 维护订单、模板和模板组件，前端提供模板设计、保存、订单筛选、多选打印、分页预览和浏览器打印完整链路。
 
 ```bash
 pnpm example:dev
 ```
 
-启动后访问 `http://127.0.0.1:5189/example/`。详细 API 和演示步骤见 [`example/README.md`](example/README.md)。
+启动后访问 `http://127.0.0.1:5189/example/`。详细 API 和演示步骤见 [`apps/example-backend/README.md`](apps/example-backend/README.md)。
 
 ## 项目结构
 
-| 路径            | 说明                                         |
-| --------------- | -------------------------------------------- |
-| `src/`          | 核心模型、设计器、元素、解析器、运行时和插件 |
-| `server/`       | 可选服务端及渲染入口                         |
-| `build/`        | 构建插件与库发布清单生成                     |
-| `lib/README.md` | npm 发布包使用说明                           |
-| `docs/lib/`     | 文档站源码                                   |
-| `tests/`        | 端到端、服务端及文档测试                     |
+| 路径 | 说明 |
+| --- | --- |
+| `apps/designer-web/` | 独立设计器 Web 应用 |
+| `apps/saas-server/` | SaaS 服务端及浏览器渲染入口 |
+| `apps/example-frontend/`、`apps/example-backend/` | 生产报工业务示例 |
+| `packages/print-studio/` | SDK 源码、构建与 npm 发布说明 |
+| `packages/example-contracts/` | 示例前后端共享的私有类型契约 |
+| `docs/lib/` | 文档站、Playground 和在线设计器 |
+| `tests/` | 端到端、服务端及文档测试 |
+
+在仓库根目录运行 `pnpm install --frozen-lockfile`。Turborepo 按 workspace 依赖安排构建并复用本地缓存。部署产物仍在根目录的 `dist/web`、`dist/server-render` 和 `dist/docs`。SDK 版本由 `packages/print-studio/package.json` 管理，`pnpm pack:lib` 和 `pnpm publish:lib:dry-run` 仍使用 `dist/lib` 的发布产物。
 
 ## 文档
 

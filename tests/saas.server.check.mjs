@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { after, before, test } from 'node:test'
 
-import { openDatabase } from '../server/database.mjs'
-import { createHttpServer } from '../server/http.mjs'
-import { createJobProcessor } from '../server/jobs.mjs'
+import { openDatabase } from '../apps/saas-server/database.mjs'
+import { createHttpServer } from '../apps/saas-server/http.mjs'
+import { createJobProcessor } from '../apps/saas-server/jobs.mjs'
 
 let database
 let jobs

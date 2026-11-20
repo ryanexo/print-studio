@@ -22,7 +22,7 @@ test('locks highlighted controls and restores the previous step for replay', asy
   const index = await page.evaluate(async () => {
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
     ctx.events.on('*', console.log)
@@ -121,17 +121,14 @@ test('restores every operation directly before continuing through the real inter
   const result = await page.evaluate(async () => {
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
-    const playbackPath = '/src/designer/tutorials/playback.ts'
-    const vuePath = '/node_modules/.vite/deps/vue.js'
-    const vue = (await import(vuePath)) as typeof import('vue')
-    const { nextTick } = vue
-    const playback = (await import(
-      playbackPath
-    )) as typeof import('../src/designer/tutorials/playback')
-    const { performTutorialOperation, resolveTutorialTarget } = playback
+    const modulePath = '/tests/sdk-tutorial.ts'
+    const { nextTick, performTutorialOperation, resolveTutorialTarget } =
+      (await import(
+        modulePath
+      )) as typeof import('../apps/designer-web/tests/sdk-tutorial')
     const root = document.querySelector<HTMLElement>('[data-designer-shell]')
     if (!root) {
       throw new Error('Missing designer')
@@ -211,7 +208,7 @@ test('stops an active demonstration before seeking and shows loading while rebui
   await page.evaluate(async () => {
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
     ctx.events.on('*', console.log)
@@ -222,7 +219,7 @@ test('stops an active demonstration before seeking and shows loading while rebui
   await page.waitForFunction(() => {
     const tutorial = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer.store().tutorial
     return tutorial.executing && tutorial.current === 1
@@ -281,7 +278,7 @@ test('defaults to automatic playback and jumps forward and backward with the req
   const original = await page.evaluate(async () => {
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
     ctx.events.on('*', console.log)
@@ -310,7 +307,7 @@ test('defaults to automatic playback and jumps forward and backward with the req
       page.evaluate(() => {
         const ctx = (
           window as unknown as {
-            __designer: import('../src/designer/context/editor-context').EditorContext
+            __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
           }
         ).__designer
         return ctx.store().tutorial.interval
@@ -320,7 +317,7 @@ test('defaults to automatic playback and jumps forward and backward with the req
   const positions = await page.evaluate(() => {
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
     const operations = ctx.store().tutorial.operations
@@ -358,13 +355,13 @@ test('defaults to automatic playback and jumps forward and backward with the req
         return page.evaluate(async () => {
           const ctx = (
             window as unknown as {
-              __designer: import('../src/designer/context/editor-context').EditorContext
+              __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
             }
           ).__designer
-          const path = '/src/designer/tutorials/playback.ts'
+          const modulePath = '/tests/sdk-tutorial.ts'
           const { resolveTutorialTarget } = (await import(
-            path
-          )) as typeof import('../src/designer/tutorials/playback')
+            modulePath
+          )) as typeof import('../apps/designer-web/tests/sdk-tutorial')
           const root = document.querySelector<HTMLElement>(
             '[data-designer-shell]',
           )
@@ -458,7 +455,7 @@ test('defaults to automatic playback and jumps forward and backward with the req
   const restored = await page.evaluate(() => {
     const ctx = (
       window as unknown as {
-        __designer: import('../src/designer/context/editor-context').EditorContext
+        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
       }
     ).__designer
     return ctx.store().document.getDocument()
@@ -489,19 +486,14 @@ test('plays every delivery operation with the Pages panel initially collapsed', 
 
   const result = await page.evaluate(async () => {
     const target = window as unknown as {
-      __designer: import('../src/designer/context/editor-context').EditorContext
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
     }
     const ctx = target.__designer
-    const playbackPath = '/src/designer/tutorials/playback.ts'
-    const playback = (await import(
-      playbackPath
-    )) as typeof import('../src/designer/tutorials/playback')
-    const { performTutorialOperation, resolveTutorialTarget } = playback
-    const textInputPath = '/src/designer/services/text-input.ts'
-    const textInput = (await import(
-      textInputPath
-    )) as typeof import('../src/designer/services/text-input')
-    const { getTextInput } = textInput
+    const modulePath = '/tests/sdk-tutorial.ts'
+    const { getTextInput, performTutorialOperation, resolveTutorialTarget } =
+      (await import(
+        modulePath
+      )) as typeof import('../apps/designer-web/tests/sdk-tutorial')
     const store = ctx.store()
     const tutorial = store.tutorial
     const root = document.querySelector<HTMLElement>('[data-designer-shell]')

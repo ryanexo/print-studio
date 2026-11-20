@@ -1,6 +1,6 @@
 # 扩展指南
 
-本文件是 [AGENTS.md](../AGENTS.md) 的扩展细则，适用于整个项目。下述源码路径均相对于 `../src`。
+本文件是 [AGENTS.md](../AGENTS.md) 的扩展细则，适用于整个项目。下述源码路径均相对于 `../packages/print-studio/src`。
 
 ## 扩展入口
 
@@ -12,7 +12,7 @@
 ## 插件
 
 - 设计器内置插件、插件管理器和扩展点位于 `designer/plugins/`；业务与外部服务集成插件位于顶层 `plugins/<name>/`，例如 SaaS 插件位于 `plugins/saas/`。
-- 每个业务插件目录集中放置其客户端、插件实现、类型、应用适配器和就近测试；对外入口通过目录内的 `index.ts` 暴露。
+- 每个业务插件目录集中放置其客户端、插件实现、类型和就近测试；对外入口通过目录内的 `index.ts` 暴露。应用启动适配器放在对应 app 内，例如 `apps/designer-web/src/saas/`。
 - 业务集成实现 `PluginDefinition`，通过 `manifest` 声明标识、版本、API 版本和权限，`setup(ctx)` 接收 `PluginContext`。`DesignerPlugin` 保留给需要完整 `EditorContext` 的内置插件。
 - 使用 `ctx.plugins.use(...)` 安装插件。
 - 在 `setup(ctx)` 中注册相关能力，并返回清理函数。
@@ -30,7 +30,7 @@
 - 声明 `segment: { id, label, icon? }` 将同组相关命令合并为一行分段选择器；通过 `checked` 表达选中态，点击后保持菜单展开。
 - 禁止在组件中硬编码 keydown 分支，禁止菜单回调直接调用 store。
 - `designer-shell.vue` 通过 `useCommandShortcuts` 接入快捷键；按键状态统一使用 VueUse `useMagicKeys`，输入 / 弹窗守卫、空格平移及命令分发集中在该 composable 中。
-- 按键匹配统一复用 `src/composables/use-keyboard-shortcuts.ts`，全局命令由 `useCommandShortcuts` 适配；弹窗、菜单、内联编辑等局部键盘交互声明作用域和回调，不自行监听键盘事件。局部交互不得穿透到全局命令；通用组件不得依赖设计器上下文。
+- 按键匹配统一复用 `packages/print-studio/src/composables/use-keyboard-shortcuts.ts`，全局命令由 `useCommandShortcuts` 适配；弹窗、菜单、内联编辑等局部键盘交互声明作用域和回调，不自行监听键盘事件。局部交互不得穿透到全局命令；通用组件不得依赖设计器上下文。
 
 ## 工具提示栏
 
@@ -60,13 +60,13 @@
 
 - 复合属性包含多个子字段时，使用 `InspectorField.presentation: 'group'`，由通用 `designer-field-group.vue` 渲染分组标题，子项沿用 `DesignerField` 默认标签宽度；需要独立内部布局时使用 `'inset'`，以带边界的容器分隔。手写表单复用同一组件，使用 `variant="plain"` / `"inset"`，不另写局部标题、缩进或标签宽度补丁。
 - 新元素复用 `ElementDefinition` 契约，参考 `elements/definitions/rect-element.ts`，在 `elements/index.ts` 注册。
-- 内置元素定义不导入 Vue 预览组件，设计器预览由 `designer/plugins/element-previews.ts` 装配，保证解析器可脱离设计器与 Vue 组件使用。自定义纯解析元素可以省略 `previewComponent`。
+- 内置元素定义不导入 Vue 预览组件，设计器预览由 `designer/plugins/element-previews.ts` 装配，保证解析器可脱离设计器与 Vue 组件使用。自定义纯解析元素可以省略 `previewComponent`。依赖插件创建的元素通过 `toolEnabled: false` 关闭默认创建工具，由插件在作用域内调用 `ctx.canvas.registerElementTool(type)` 启用。
 - 预览组件只定义图形及几何命中区；锁定、草稿及工具模式下的交互权限由 `element-renderer.vue` 统一控制，覆盖子级显式声明的 `pointer-events`，各预览不得重复实现权限判断。
 - 锚定在画布对象上方、需要随画布同比例缩放的控件，统一复用 `designer/components/stage/canvas-control-style.ts` 的 `canvasControlStyle`，以 `pxPerMm` 计算缩放比例，并指定左侧或右侧锚点。控件的基准尺寸及与锚点的间距按 100% 缩放时的 CSS 像素定义；不对设计器面板或固定屏幕尺寸的操作柄应用该规则。
 - 元素专属结构化绑定通过 `ElementDefinition.resolveBindings` 声明，返回求值后的 `props` 与可选 `skipKeys`，避免通用表达式解析重复处理已生成的数据。
 - 元素差异通过定义及能力钩子表达，禁止添加 `if (type === 'xxx')` 分支。
 - 元素属性统一通过 `core/element-props.ts` 合并 `createProps()` 默认值并执行 `normalizeProps`；创建、导入与输出共用。缺失及 `undefined` 使用默认值，嵌套配置由元素的幂等 `normalizeProps` 补全；输出必须在资源收集、尺寸测量与 worker 分发之前归一化，不在组件或字体处理器中另设默认值。
-- 新解析器实现 `DocumentParser` 接口，并通过 `parserRegistry.register(...)` 注册。国际化统一复用 `src/locales/runtime.ts` 的全局 vue-i18n 实例；该依赖不要求挂载 Vue 应用。
+- 新解析器实现 `DocumentParser` 接口，并通过 `parserRegistry.register(...)` 注册。国际化统一复用 `packages/print-studio/src/locales/runtime.ts` 的全局 vue-i18n 实例；该依赖不要求挂载 Vue 应用。
 - 解析器只依赖核心契约与渲染能力，不依赖设计器或 Vue 组件。
 - 注册机制、能力说明和使用示例见官方文档「插件与扩展」章节（`/reference/plugins`）。
 

@@ -1,5 +1,4 @@
 dist/
-/lib/
 pnpm-lock.yaml
 package-lock.json
 auto-imports.d.ts
@@ -7,3 +6,5 @@ components.d.ts
 docs/lib/api/
 docs/lib/.vitepress/cache/
 docs/lib/.vitepress/dist/
+
+.turbo/

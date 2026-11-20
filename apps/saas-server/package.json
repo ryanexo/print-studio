@@ -1,0 +1,21 @@
+{
+  "name": "@printstack/saas-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vue-tsc --noEmit && vite build --config render.vite.config.ts",
+    "start": "node index.mjs",
+    "user": "node user.mjs",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "playwright": "1.65.0",
+    "@printstack/print-studio": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "~5.9.3",
+    "vite": "^8.3.8",
+    "vue-tsc": "^3.3.14"
+  }
+}

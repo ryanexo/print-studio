@@ -14,7 +14,7 @@
 
 | 标准术语 | 英文 / 代码映射 | 含义与边界 |
 | --- | --- | --- |
-| 设计器 | Designer / `src/designer/` | 编辑打印文档的完整交互界面，不是输出解析器。 |
+| 设计器 | Designer / `packages/print-studio/src/designer/` | 编辑打印文档的完整交互界面，不是输出解析器。 |
 | 编辑器上下文 | Editor Context / `EditorContext` | 访问状态、事件、命令、插件和注册表的统一运行时入口。 |
 | 文档 | Document / `PrintDocument` | 保存页面、元素、数据源与循环区块的 JSON 模型。 |
 | 模板 | Template / `renderPrintTemplate` | 文档作为可注入业务数据的打印模板时的称呼，不是另一份编辑状态。 |
@@ -28,7 +28,7 @@
 | 点驱动元素 | Point-based Element / `pointBased`、`points` | 几何由页面坐标顶点表达；包围盒为派生值，节点 `rotation` 恒为 0。 |
 | 循环区块 | Repeat Group / `RepeatGroup`、`store.repeatGroup` | 同一页面上一组元素绑定数组后重复排布；不是普通分组或嵌套容器。 |
 
-内置元素名称以 `src/elements/definitions/` 的 `label` 为准：
+内置元素名称以 `packages/print-studio/src/elements/definitions/` 的 `label` 为准：
 
 | 标准名称 | 类型标识  | 别名与边界                                           |
 | -------- | --------- | ---------------------------------------------------- |
@@ -45,20 +45,20 @@
 
 | 标准术语 | 代码入口 | 含义与边界 |
 | --- | --- | --- |
-| 菜单栏 | `src/designer/components/bars/menu-bar.vue` | 顶部命令菜单。 |
+| 菜单栏 | `packages/print-studio/src/designer/components/bars/menu-bar.vue` | 顶部命令菜单。 |
 | 主题 | Theme / `ThemeMode`、`store.ui.themeMode` | 设计器与打印预览界面的浅色、深色或跟随系统外观设置，不改变打印页面内容与颜色。 |
-| 工具栏 | `src/designer/components/bars/tool-bar.vue` | 选择、抓手及元素创建工具，不指顶部菜单。 |
-| 工具选项栏 | `src/designer/components/bars/options-bar.vue` | 当前工具及编辑选项区域。 |
-| 属性面板 | `src/designer/components/panels/control-panel.vue` | 右侧属性编辑区域；“控制栏”为历史称呼。 |
-| 元素设置 | `src/designer/components/dialogs/element-dialog.vue` | 单元素的独立属性弹窗，与属性面板复用字段；“弹窗设置”为现有入口文案。 |
-| 图层面板 | `src/designer/components/panels/layers-panel.vue` | 元素列表、叠放顺序、显隐与锁定操作区域。 |
-| 信息栏 | `src/designer/components/panels/info-bar.vue` | 底部坐标、选区尺寸、页码与缩放信息。 |
-| 工具提示栏 | Tool Hint Bar / `src/designer/components/panels/status-hints.vue` | 信息栏上方固定预留的操作提示区域，根据当前工具与选区显示提示；插件可临时覆盖提示内容。不同于工具选项栏和信息栏。 |
-| 标尺 | `src/designer/components/stage/ruler.vue` | 展示毫米刻度，零点为活动页面左上角，可拖出参考线。 |
+| 工具栏 | `packages/print-studio/src/designer/components/bars/tool-bar.vue` | 选择、抓手及元素创建工具，不指顶部菜单。 |
+| 工具选项栏 | `packages/print-studio/src/designer/components/bars/options-bar.vue` | 当前工具及编辑选项区域。 |
+| 属性面板 | `packages/print-studio/src/designer/components/panels/control-panel.vue` | 右侧属性编辑区域；“控制栏”为历史称呼。 |
+| 元素设置 | `packages/print-studio/src/designer/components/dialogs/element-dialog.vue` | 单元素的独立属性弹窗，与属性面板复用字段；“弹窗设置”为现有入口文案。 |
+| 图层面板 | `packages/print-studio/src/designer/components/panels/layers-panel.vue` | 元素列表、叠放顺序、显隐与锁定操作区域。 |
+| 信息栏 | `packages/print-studio/src/designer/components/panels/info-bar.vue` | 底部坐标、选区尺寸、页码与缩放信息。 |
+| 工具提示栏 | Tool Hint Bar / `packages/print-studio/src/designer/components/panels/status-hints.vue` | 信息栏上方固定预留的操作提示区域，根据当前工具与选区显示提示；插件可临时覆盖提示内容。不同于工具选项栏和信息栏。 |
+| 标尺 | `packages/print-studio/src/designer/components/stage/ruler.vue` | 展示毫米刻度，零点为活动页面左上角，可拖出参考线。 |
 
 ## 变换与编辑
 
-共享变换字段入口：`src/designer/components/panels/transform-fields.ts`。属性面板与元素设置必须复用此处定义。
+共享变换字段入口：`packages/print-studio/src/designer/components/panels/transform-fields.ts`。属性面板与元素设置必须复用此处定义。
 
 | 标准术语 / 字段文案 | 英文 / 代码映射 | 含义与边界 |
 | --- | --- | --- |
@@ -113,7 +113,7 @@
 
 | 标准术语 | 英文 / 代码映射 | 含义与边界 |
 | --- | --- | --- |
-| 插件目录 | Plugin Directory / `src/plugins/` | 存放可选业务能力与外部服务集成插件；每个插件使用独立子目录组织，不等同于设计器内置插件目录。 |
+| 插件目录 | Plugin Directory / `packages/print-studio/src/plugins/` | 存放可选业务能力与外部服务集成插件；每个插件使用独立子目录组织，不等同于设计器内置插件目录。 |
 | 注册表 | Registry / `elementRegistry`、`parserRegistry` | 按标识注册和查找能力，不通过硬编码类型分支扩展。 |
 | 插件 | Plugin / `PluginDefinition`、`DesignerPlugin` | 安装一组相关能力并负责卸载清理；业务集成使用 `PluginDefinition` 与受权限约束的 `PluginContext`，内置插件使用 `DesignerPlugin`。 |
 | 命令 | Command / `CommandRegistry` | 菜单、快捷键等动作的统一执行入口，ID 如 `edit.undo`。 |

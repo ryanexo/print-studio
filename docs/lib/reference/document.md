@@ -26,11 +26,14 @@
 
 ```ts
 import {
+  createBuiltinElementRegistry,
   deserializeDocument,
-  elementRegistry,
 } from '@printstack/print-studio/core'
 
-const { document, skippedTypes } = deserializeDocument(rawJson, elementRegistry)
+const { document, skippedTypes } = deserializeDocument(
+  rawJson,
+  createBuiltinElementRegistry(),
+)
 if (skippedTypes.length > 0) {
   console.warn('跳过的未注册元素类型：', skippedTypes)
 }
