@@ -623,7 +623,7 @@ GraphQL、RPC 或桌面桥接层仍应返回 `SaasClient` 约定的记录、版�
 ### 7.1 启动当前后端
 
 ```powershell
-pnpm build:web
+pnpm web:build
 $env:PRINTER_USER_PASSWORD = 'local-demo-password'
 pnpm server:user -- demo alice
 Remove-Item Env:PRINTER_USER_PASSWORD
@@ -662,7 +662,7 @@ Invoke-RestMethod http://127.0.0.1:5188/api/workspace -WebSession $session
 ### 7.2 服务端契约测试
 
 ```powershell
-pnpm test:server
+pnpm server:test
 ```
 
 该测试使用内存 SQLite 和替身 renderer，不依赖真实浏览器导出，因此适合持续集成。
@@ -672,7 +672,7 @@ pnpm test:server
 ```powershell
 pnpm exec vitest run packages/saas/src/__tests__
 pnpm typecheck
-pnpm build:web
+pnpm web:build
 ```
 
 前端测试重点覆盖：
@@ -691,8 +691,8 @@ pnpm build:web
 
 ```powershell
 pnpm typecheck
-pnpm build:web
-pnpm test:server
+pnpm web:build
+pnpm server:test
 ```
 
 涉及完整发布构建时执行 `pnpm build`。涉及事件流时，在开发者控制台观察：
@@ -731,5 +731,5 @@ window.__designer.events.on('*', console.log)
 - [ ] 插件卸载能清理监听器、定时器、命令和未完成任务。
 - [ ] 用户和租户隔离有服务端测试。
 - [ ] 认证失败、冲突、无效文档和导出失败都进入统一错误出口。
-- [ ] `pnpm typecheck`、`pnpm build:web` 和 `pnpm test:server` 通过。
+- [ ] `pnpm typecheck`、`pnpm web:build` 和 `pnpm server:test` 通过。
 - [ ] 若涉及事件流，已在开发者控制台观察事件结果。

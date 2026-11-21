@@ -6,16 +6,10 @@ import type {
 } from '@printstack/print-studio'
 import type { Ref } from 'vue'
 
-import { trans } from '@printstack/print-studio'
-
 import type { ApiTemplate, ApiTemplateSummary } from '../api'
 
-import {
-  deleteTemplate,
-  getDefaultTemplate,
-  getTemplate,
-  saveTemplate,
-} from '../api'
+import { templateApi } from '../api'
+import { trans } from '../locales'
 import {
   createDesignerForTemplate,
   createRemoteTemplatePlugin,
@@ -69,17 +63,17 @@ export function useTemplateEditor(dependencies: Dependencies) {
     return async (document: PrintDocument) => {
       const name = editorName.value.trim()
       if (!name) {
-        throw new Error(trans('example.editor.nameRequired'))
+        throw new Error(trans('editor.nameRequired'))
       }
 
       saving = true
       try {
-        record = await saveTemplate({
+        record = await templateApi.save({
           description: record.description,
           document,
           id: record.id || undefined,
           name,
-        })
+        }).result
         if (session.signal.aborted) {
           return
         }
@@ -87,7 +81,7 @@ export function useTemplateEditor(dependencies: Dependencies) {
         if (editorName.value.trim() === name) {
           editorName.value = savedName
         }
-        showNotice(trans('example.editor.saved'))
+        showNotice(trans('editor.saved'))
         await refreshTemplates()
       } finally {
         saving = false
@@ -108,8 +102,8 @@ export function useTemplateEditor(dependencies: Dependencies) {
 
     try {
       const record = templateId
-        ? await getTemplate(templateId, session.signal)
-        : await getDefaultTemplate(session.signal)
+        ? await templateApi.get(templateId, { signal: session.signal }).result
+        : await templateApi.getDefault({ signal: session.signal }).result
       if (!designerConfig.value) {
         await loadDesignerConfig()
       }
@@ -161,7 +155,7 @@ export function useTemplateEditor(dependencies: Dependencies) {
     }
     if (
       (designer?.document.dirty || editorName.value !== savedName) &&
-      !window.confirm(trans('example.editor.confirmDiscard'))
+      !window.confirm(trans('editor.confirmDiscard'))
     ) {
       return
     }
@@ -174,17 +168,15 @@ export function useTemplateEditor(dependencies: Dependencies) {
 
   async function removeTemplate(template: ApiTemplateSummary): Promise<void> {
     if (
-      !window.confirm(
-        trans('example.templates.confirmDelete', { name: template.name }),
-      )
+      !window.confirm(trans('templates.confirmDelete', { name: template.name }))
     ) {
       return
     }
     clearError()
     try {
-      await deleteTemplate(template.id)
+      await templateApi.remove(template.id).result
       await refreshTemplates()
-      showNotice(trans('example.templates.deleted'))
+      showNotice(trans('templates.deleted'))
     } catch (error) {
       await errors.capture(error, { source: 'example.templates.delete' })
     }

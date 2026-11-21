@@ -14,7 +14,7 @@ export function createHttpApp(
   app.disable('x-powered-by')
   app.use('/api', express.json({ limit: '3mb' }))
   app.get('/api/health', (_request, response) => {
-    response.json({ ok: true, service: 'ryan-printer-example-api' })
+    response.json({ ok: true, service: 'print-studio-example-api' })
   })
   app.get('/api/orders', (request, response) => {
     const items = application.listOrders(

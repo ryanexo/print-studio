@@ -8,7 +8,7 @@
     "system": "生产管理系统",
     "demo": "生产报工演示",
     "dismissError": "关闭错误提示",
-    "htmlTitle": "生产报工管理 · Ryan Printer 示例"
+    "htmlTitle": "生产报工管理 · Print Studio 示例"
   },
   "editor": {
     "editTitle": "编辑模板：{name}",
@@ -102,6 +102,8 @@
   },
   "errors": {
     "httpFailure": "请求失败：{status}",
-    "invalidApiResponse": "示例 API 返回了非 JSON 数据，请检查后端是否启动以及 EXAMPLE_API_PORT 是否被其他程序占用。"
+    "invalidApiResponse": "示例 API 返回了非 JSON 数据，请检查后端是否启动以及 EXAMPLE_API_PORT 是否被其他程序占用。",
+    "invalidJsonResponse": "示例 API 返回了无效的 JSON 数据。",
+    "networkFailure": "网络请求失败，请检查后端服务是否可用"
   }
 }

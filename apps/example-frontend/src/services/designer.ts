@@ -1,7 +1,9 @@
 import type { ErrorRuntime, PrintDocument } from '@printstack/print-studio'
 
-import { createDesigner, definePlugin, trans } from '@printstack/print-studio'
+import { createDesigner, definePlugin } from '@printstack/print-studio'
 import { createRemoteTemplateProvider } from '@printstack/print-studio/designer'
+
+import { trans } from '../locales'
 
 export function createRemoteTemplatePlugin(
   manifestUrl: string,
@@ -17,7 +19,7 @@ export function createRemoteTemplatePlugin(
       const provider = createRemoteTemplateProvider({
         id: 'example:remote-template-library',
         manifestUrl,
-        title: () => trans('example.editor.libraryTitle'),
+        title: () => trans('editor.libraryTitle'),
       })
       return context.templateLibrary.register(provider)
     },

@@ -11,13 +11,13 @@ pnpm docs:dev
 pnpm docs:build
 ```
 
-`docs:api` 构建库并对 `docs/lib/designer`、`docs/lib/examples`、`docs/lib/playground` 中的 TS / Vue 示例进行类型检查。示例从 `@printstack/print-studio`、`@printstack/print-studio/vue`、`@printstack/print-studio/designer`、`@printstack/print-studio/core`、`@printstack/print-studio/printer` 公共入口导入，对照当前构建产物验证。
+`pnpm typecheck` 在构建库后对 `docs/lib/designer`、`docs/lib/examples`、`docs/lib/playground` 中的 TS / Vue 示例进行类型检查。示例从 `@printstack/print-studio`、`@printstack/print-studio/vue`、`@printstack/print-studio/designer`、`@printstack/print-studio/core`、`@printstack/print-studio/printer` 公共入口导入，对照当前构建产物验证。
 
 `docs:build` 先执行上述检查，再构建示例容器和 VitePress 站点。产物为 `dist/docs/`；部署子路径时设置 `DOCS_BASE` 后重新构建。`pnpm build` 包含项目、库与文档站构建。
 
 ## 设计器主题
 
-深色主题使用 `data-theme="dark"`。`theme-mode` 仍用于 TDesign 的深浅色模式；浅色模式标记为 `data-theme="daylight-blue"`，使用浅灰蓝背景、白色表面和蓝色主操作色。背景、文字、边框、语义色、画布辅助标记及预览背景等颜色统一在 `src/styles/theme-colors.css` 定义，由 `src/styles/tdesign-theme.css` 映射为 TDesign 色阶和交互状态。打印预览将所需色板同步到预览 iframe，并随主题切换更新；纸张与打印内容使用文档自身的颜色。`t-alert` 使用低饱和底色、语义色边线和常规正文色。深色的输入框占位文字使用 `#8290A6`；实底主操作和危险操作使用独立底色配白字，按钮在默认、悬停、键盘聚焦和按下时均保持白字；实底警告继续使用亮琥珀底配深色文字。浅色 TDesign 圆角使用 4、6、8、12px。深浅主题复用键盘焦点规则，输入控件的焦点边框和光环随校验状态变化。
+深色主题使用 `data-theme="dark"`。`theme-mode` 仍用于 TDesign 的深浅色模式；浅色模式标记为 `data-theme="daylight-blue"`，使用浅灰蓝背景、白色表面和蓝色主操作色。背景、文字、边框、语义色及画布辅助标记等颜色在 `src/styles/theme-colors.css` 定义，预览背景色在 `src/styles/preview-colors.css` 定义；`src/styles/tdesign-theme.css` 将设计器色板映射为 TDesign 色阶和交互状态。完整打印预览将所需色板同步到预览 iframe；普通 iframe 预览复用预览背景色板。两者均随所在文档的主题切换更新；纸张与打印内容使用文档自身的颜色。`t-alert` 使用低饱和底色、语义色边线和常规正文色。深色的输入框占位文字使用 `#8290A6`；实底主操作和危险操作使用独立底色配白字，按钮在默认、悬停、键盘聚焦和按下时均保持白字；实底警告继续使用亮琥珀底配深色文字。浅色 TDesign 圆角使用 4、6、8、12px。深浅主题复用键盘焦点规则，输入控件的焦点边框和光环随校验状态变化。
 
 深色主题下，文本变量标签在画布展示和编辑时均使用浅蓝底、深色文字；无效变量使用深红文字。
 

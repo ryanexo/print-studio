@@ -25,6 +25,7 @@
 - 实例方法调用失败由调用方接 Promise；统一上报经 `studio.errors`（`capture` 记录、`addRule` 定制规则）。
 - 输出 `warnings` 必须检查：绑定取值失败、资源加载失败不中断输出，但会体现在 warnings 中。
 - 领域错误类型为 `DesignerException`（`@printstack/print-studio/core`），按 `error.code` 分支。
+- Vue 宿主可从 `@printstack/print-studio` 导入 `installVueErrors(app, runtime)` 和 `installBrowserErrors(runtime, options?)`，将宿主组件异常和浏览器未捕获异常汇入同一个 `ErrorRuntime`。两个方法均返回卸载函数；应用卸载时调用。
 - 外部异步失败调用 `studio.errors.capture(error, context)`，交由统一错误处理展示，不要在业务代码中静默丢弃。
 
 ## 事件使用

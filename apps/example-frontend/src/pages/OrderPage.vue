@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { trans } from '@printstack/print-studio'
-
 import { useWorkspaceContext } from '../composables/workspace-context'
+import { trans } from '../locales'
 
 const {
   allOrdersSelected,
@@ -23,8 +22,8 @@ const {
   <section class="example-page example-orders">
     <div class="example-page__toolbar flex justify-between items-center">
       <div class="example-page__copy">
-        <h2>{{ trans('example.orders.orderPageTitle') }}</h2>
-        <p>{{ trans('example.orders.orderPageDescription') }}</p>
+        <h2>{{ trans('orders.orderPageTitle') }}</h2>
+        <p>{{ trans('orders.orderPageDescription') }}</p>
       </div>
       <div class="example-page__actions flex items-center">
         <button
@@ -33,7 +32,7 @@ const {
           @click="openPrintDialog"
         >
           {{
-            trans('example.orders.printSelected', {
+            trans('orders.printSelected', {
               count: selectedOrderIds.length,
             })
           }}
@@ -42,7 +41,7 @@ const {
           class="example-button example-button--primary"
           @click="printAll"
         >
-          {{ trans('example.orders.printAll') }}
+          {{ trans('orders.printAll') }}
         </button>
       </div>
     </div>
@@ -51,34 +50,34 @@ const {
         <span>⌕</span>
         <input
           v-model="orderKeyword"
-          :placeholder="trans('example.orders.search')"
+          :placeholder="trans('orders.search')"
           @keyup.enter="loadOrders"
         />
       </label>
       <select v-model="statusFilter" @change="loadOrders">
-        <option value="">{{ trans('example.orders.allStatuses') }}</option>
-        <option value="已报工">{{ trans('example.orders.reported') }}</option>
-        <option value="已完成">{{ trans('example.orders.finished') }}</option>
-        <option value="生产中">{{ trans('example.orders.inProgress') }}</option>
-        <option value="待复核">{{ trans('example.orders.review') }}</option>
+        <option value="">{{ trans('orders.allStatuses') }}</option>
+        <option value="已报工">{{ trans('orders.reported') }}</option>
+        <option value="已完成">{{ trans('orders.finished') }}</option>
+        <option value="生产中">{{ trans('orders.inProgress') }}</option>
+        <option value="待复核">{{ trans('orders.review') }}</option>
       </select>
       <button
         class="example-button example-button--outline"
         @click="loadOrders"
       >
-        {{ trans('example.orders.query') }}
+        {{ trans('orders.query') }}
       </button>
       <button class="example-button example-button--text" @click="resetOrders">
-        {{ trans('example.orders.reset') }}
+        {{ trans('orders.reset') }}
       </button>
     </div>
     <div class="example-panel example-panel--table">
       <div class="example-panel__heading flex justify-between items-center">
         <div>
-          <h3>{{ trans('example.orders.list') }}</h3>
+          <h3>{{ trans('orders.list') }}</h3>
           <span>
             {{
-              trans('example.orders.count', {
+              trans('orders.count', {
                 total: orders.length,
                 selected: selectedOrderIds.length,
               })
@@ -86,7 +85,7 @@ const {
           </span>
         </div>
         <span class="example-panel__label">
-          {{ trans('example.orders.orderDataLabel') }}
+          {{ trans('orders.orderDataLabel') }}
         </span>
       </div>
       <div class="example-orders__table w-full overflow-auto">
@@ -96,23 +95,23 @@ const {
               <th class="example-orders__checkbox text-center">
                 <input
                   type="checkbox"
-                  :aria-label="trans('example.orders.selectAll')"
+                  :aria-label="trans('orders.selectAll')"
                   :checked="allOrdersSelected"
                   @change="toggleAllOrders"
                 />
               </th>
               <th class="example-orders__index">
-                {{ trans('example.orders.index') }}
+                {{ trans('orders.index') }}
               </th>
-              <th>{{ trans('example.orders.number') }}</th>
-              <th>{{ trans('example.orders.product') }}</th>
-              <th>{{ trans('example.orders.location') }}</th>
-              <th>{{ trans('example.orders.operator') }}</th>
-              <th>{{ trans('example.orders.planned') }}</th>
-              <th>{{ trans('example.orders.completed') }}</th>
-              <th>{{ trans('example.orders.defect') }}</th>
-              <th>{{ trans('example.orders.status') }}</th>
-              <th>{{ trans('example.orders.time') }}</th>
+              <th>{{ trans('orders.number') }}</th>
+              <th>{{ trans('orders.product') }}</th>
+              <th>{{ trans('orders.location') }}</th>
+              <th>{{ trans('orders.operator') }}</th>
+              <th>{{ trans('orders.planned') }}</th>
+              <th>{{ trans('orders.completed') }}</th>
+              <th>{{ trans('orders.defect') }}</th>
+              <th>{{ trans('orders.status') }}</th>
+              <th>{{ trans('orders.time') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -121,7 +120,7 @@ const {
                 <input
                   type="checkbox"
                   :aria-label="
-                    trans('example.orders.selectOne', { number: order.orderNo })
+                    trans('orders.selectOne', { number: order.orderNo })
                   "
                   :checked="selectedOrderIds.includes(order.id)"
                   @change="toggleOrder(order.id)"
@@ -160,7 +159,7 @@ const {
             </tr>
             <tr v-if="orders.length === 0">
               <td colspan="11" class="example-orders__empty">
-                {{ trans('example.orders.empty') }}
+                {{ trans('orders.empty') }}
               </td>
             </tr>
           </tbody>

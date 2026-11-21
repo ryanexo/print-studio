@@ -11,7 +11,7 @@
 - `core` / `parser` 禁止引入 `designer` 或 Vue 组件，解析器必须能够脱离设计器使用。
 - 可选业务与外部服务集成以独立 package 组织，通过公开插件契约访问宿主能力；主包不得反向依赖业务插件。
 - `designer/plugins` 仅存放设计器内置插件、插件管理器和扩展点实现；业务集成插件不得混入该目录。
-- 国际化统一通过 `packages/print-studio/src/locales/runtime.ts` 使用全局唯一的 vue-i18n 实例；该共享运行时可在未挂载 Vue 应用时使用，不引入设计器或组件依赖。
+- 国际化统一通过 `packages/print-studio/src/locales/runtime.ts` 使用全局唯一的 vue-i18n 实例；该共享运行时可在未挂载 Vue 应用时使用，不引入设计器或组件依赖。宿主应用独立管理其 vue-i18n 实例和文案。
 - 元素差异通过注册表和能力契约表达，禁止用 `if (type === 'xxx')` 硬编码元素分支。
 
 ## 状态管理

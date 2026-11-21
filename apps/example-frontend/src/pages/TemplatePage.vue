@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { trans } from '@printstack/print-studio'
-
 import { useWorkspaceContext } from '../composables/workspace-context'
+import { trans } from '../locales'
 
 const {
   components,
@@ -18,58 +17,58 @@ const {
   <section class="example-page">
     <div class="example-page__toolbar flex justify-between items-center">
       <div class="example-page__copy">
-        <h2>{{ trans('example.templates.templatePageTitle') }}</h2>
-        <p>{{ trans('example.templates.templatePageDescription') }}</p>
+        <h2>{{ trans('templates.templatePageTitle') }}</h2>
+        <p>{{ trans('templates.templatePageDescription') }}</p>
       </div>
       <div class="example-page__actions flex items-center">
         <label class="example-search flex items-center">
           <span>⌕</span>
           <input
             v-model="templateKeyword"
-            :placeholder="trans('example.templates.search')"
+            :placeholder="trans('templates.search')"
           />
         </label>
         <button
           class="example-button example-button--primary"
           @click="createTemplate"
         >
-          {{ trans('example.templates.add') }}
+          {{ trans('templates.add') }}
         </button>
       </div>
     </div>
 
     <div class="example-stats grid">
       <div class="example-stats__card relative">
-        <span>{{ trans('example.templates.total') }}</span>
+        <span>{{ trans('templates.total') }}</span>
         <strong>{{ templates.length }}</strong>
-        <small>{{ trans('example.templates.maintained') }}</small>
+        <small>{{ trans('templates.maintained') }}</small>
       </div>
       <div class="example-stats__card relative example-stats__card--blue">
-        <span>{{ trans('example.templates.availableComponents') }}</span>
+        <span>{{ trans('templates.availableComponents') }}</span>
         <strong>{{ components.length }}</strong>
-        <small>{{ trans('example.templates.fromApi') }}</small>
+        <small>{{ trans('templates.fromApi') }}</small>
       </div>
       <div class="example-stats__card relative example-stats__card--green">
-        <span>{{ trans('example.templates.workflow') }}</span>
-        <strong>{{ trans('example.templates.stepCount') }}</strong>
-        <small>{{ trans('example.templates.steps') }}</small>
+        <span>{{ trans('templates.workflow') }}</span>
+        <strong>{{ trans('templates.stepCount') }}</strong>
+        <small>{{ trans('templates.steps') }}</small>
       </div>
     </div>
 
     <div class="example-panel example-panel--table">
       <div class="example-panel__heading flex justify-between items-center">
         <div>
-          <h3>{{ trans('example.templates.list') }}</h3>
+          <h3>{{ trans('templates.list') }}</h3>
           <span>
             {{
-              trans('example.templates.count', {
+              trans('templates.count', {
                 count: filteredTemplates.length,
               })
             }}
           </span>
         </div>
         <span class="example-panel__label">
-          {{ trans('example.templates.remote') }}
+          {{ trans('templates.remote') }}
         </span>
       </div>
       <div class="example-template-grid grid">
@@ -95,7 +94,7 @@ const {
               <div class="example-paper__footer"></div>
             </div>
             <span class="example-template-card__badge absolute">
-              {{ trans('example.templates.category') }}
+              {{ trans('templates.category') }}
             </span>
           </div>
           <div class="example-template-card__body">
@@ -108,7 +107,7 @@ const {
             <div class="example-template-card__meta flex justify-between">
               <span>
                 {{
-                  trans('example.templates.updated', {
+                  trans('templates.updated', {
                     time: template.updatedAt,
                   })
                 }}
@@ -121,13 +120,13 @@ const {
                 class="example-button example-button--outline"
                 @click="openTemplateEditor(template.id)"
               >
-                {{ trans('example.templates.edit') }}
+                {{ trans('templates.edit') }}
               </button>
               <button
                 class="example-button example-button--text example-button--danger"
                 @click="removeTemplate(template)"
               >
-                {{ trans('example.templates.delete') }}
+                {{ trans('templates.delete') }}
               </button>
             </div>
           </div>
@@ -136,7 +135,7 @@ const {
           v-if="filteredTemplates.length === 0"
           class="example-template-grid__empty text-center"
         >
-          {{ trans('example.templates.empty') }}
+          {{ trans('templates.empty') }}
         </div>
       </div>
     </div>
@@ -144,11 +143,11 @@ const {
     <div class="example-panel example-panel--components">
       <div class="example-panel__heading flex justify-between items-center">
         <div>
-          <h3>{{ trans('example.templates.components') }}</h3>
-          <span>{{ trans('example.templates.componentsSource') }}</span>
+          <h3>{{ trans('templates.components') }}</h3>
+          <span>{{ trans('templates.componentsSource') }}</span>
         </div>
         <span class="example-panel__tip">
-          {{ trans('example.templates.componentsTip') }}
+          {{ trans('templates.componentsTip') }}
         </span>
       </div>
       <div class="example-catalog flex">

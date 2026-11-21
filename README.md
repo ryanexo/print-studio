@@ -118,15 +118,25 @@ export async function exportOrderPdf(template, orderNo) {
 
 ## 开发
 
+命令命名遵循「目标:动作」：`docs:`、`example:`、`server:`、`lib:`（SDK 发布产物）、`web:`（独立设计器）为场景前缀；`dev`、`build`、`test`、`e2e`、`typecheck`、`lint`、`format` 为全局入口。
+
 | 命令 | 说明 |
 | --- | --- |
 | `pnpm dev` | 启动独立设计器开发服务 |
-| `pnpm build` | 类型检查并构建 Web、SDK、服务端渲染、业务示例和文档站 |
-| `pnpm build:web` / `pnpm build:lib` | 构建独立部署及其库依赖，或只构建发布库 |
-| `pnpm typecheck` | 检查项目及测试脚本的类型 |
+| `pnpm example:dev` / `pnpm example:serve` | 构建发布库后并行启动示例前后端；或仅启动示例后端 |
+| `pnpm docs:dev` / `pnpm docs:preview` | 构建发布库后启动文档站；或预览已构建文档 |
+| `pnpm server` / `pnpm server:user` | 构建渲染产物并启动本地 SaaS 服务；创建用户 |
+| `pnpm build` | 全量构建（Turborepo 按依赖编排） |
+| `pnpm web:build` / `pnpm lib:build` / `pnpm server:build` | 单独构建独立设计器（`dist/web`）、SDK 发布产物（`dist/lib`）或服务端渲染（`dist/server-render`） |
+| `pnpm example:build` / `pnpm docs:build` | 构建示例前端并检查后端类型，或构建文档站（`dist/docs`） |
+| `pnpm docs:playground` / `pnpm docs:designer` | 构建 Playground 或在线设计器页面产物 |
 | `pnpm test` | 运行单元测试 |
-| `pnpm lint` | 执行 ESLint |
-| `pnpm docs:dev` / `pnpm docs:build` | 启动或构建文档站 |
+| `pnpm e2e` | 顺序运行 `tests/` 下全部 Playwright 配置 |
+| `pnpm example:test` / `pnpm docs:test` / `pnpm server:test` | 运行示例、文档站 e2e 或服务端冒烟测试 |
+| `pnpm typecheck` | 检查项目、文档示例及测试脚本的类型 |
+| `pnpm lint` | 执行 oxlint 与 ESLint |
+| `pnpm format` / `pnpm format:check` | Prettier 格式化或检查 |
+| `pnpm lib:pack` / `pnpm lib:publish` / `pnpm lib:publish:dry-run` | 打包或发布 `dist/lib` 发布产物 |
 
 提交前必须通过 `pnpm build`。开发约束和扩展方式见 [AGENTS.md](AGENTS.md)。
 
@@ -153,7 +163,7 @@ pnpm example:dev
 | `docs/lib/` | 文档站、Playground 和在线设计器 |
 | `tests/` | 端到端、服务端及文档测试 |
 
-在仓库根目录运行 `pnpm install --frozen-lockfile`。Turborepo 按 workspace 依赖安排构建并复用本地缓存。部署产物仍在根目录的 `dist/web`、`dist/server-render` 和 `dist/docs`。SDK 版本由 `packages/print-studio/package.json` 管理，`pnpm pack:lib` 和 `pnpm publish:lib:dry-run` 仍使用 `dist/lib` 的发布产物。
+在仓库根目录运行 `pnpm install --frozen-lockfile`。Turborepo 按 workspace 依赖安排构建并复用本地缓存。部署产物仍在根目录的 `dist/web`、`dist/server-render` 和 `dist/docs`。SDK 版本由 `packages/print-studio/package.json` 管理，`pnpm lib:pack` 和 `pnpm lib:publish:dry-run` 仍使用 `dist/lib` 的发布产物。
 
 ## 文档
 

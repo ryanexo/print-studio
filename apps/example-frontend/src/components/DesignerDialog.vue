@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { trans } from '@printstack/print-studio'
-
 import { useWorkspaceContext } from '../composables/workspace-context'
+import { trans } from '../locales'
 
 const {
   closeTemplateEditor,
@@ -24,19 +23,19 @@ const {
     <div class="example-dialog__header flex items-center">
       <div>
         <strong>{{ editorTitle }}</strong>
-        <span>{{ trans('example.editor.subtitle') }}</span>
+        <span>{{ trans('editor.subtitle') }}</span>
       </div>
       <label
         v-if="!designerLoading"
         class="example-editor__name flex items-center"
       >
-        {{ trans('example.editor.templateNameLabel') }}
+        {{ trans('editor.templateNameLabel') }}
         <input v-model="editorName" />
       </label>
       <button
         class="example-dialog__close"
         type="button"
-        :aria-label="trans('example.common.close')"
+        :aria-label="trans('common.close')"
         @click="closeTemplateEditor"
       >
         ×
@@ -50,7 +49,7 @@ const {
       v-if="designerLoading"
       class="example-dialog__loading absolute grid place-items-center"
     >
-      {{ trans('example.editor.loading') }}
+      {{ trans('editor.loading') }}
     </div>
   </div>
 </template>

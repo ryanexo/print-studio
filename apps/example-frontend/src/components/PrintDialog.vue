@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { trans } from '@printstack/print-studio'
-
 import { useWorkspaceContext } from '../composables/workspace-context'
+import { trans } from '../locales'
 
 const {
   closePreview,
@@ -24,20 +23,20 @@ const {
     v-if="printDialogVisible"
     role="dialog"
     aria-modal="true"
-    :aria-label="trans('example.print.dialogTitle')"
+    :aria-label="trans('print.dialogTitle')"
     class="example-dialog fixed inset-0 flex flex-col"
   >
     <div class="example-dialog__header flex items-center">
       <div>
-        <strong>{{ trans('example.print.dialogTitle') }}</strong>
+        <strong>{{ trans('print.dialogTitle') }}</strong>
         <span>
-          {{ trans('example.print.count', { count: printOrders.length }) }}
+          {{ trans('print.count', { count: printOrders.length }) }}
         </span>
       </div>
       <button
         class="example-dialog__close"
         type="button"
-        :aria-label="trans('example.common.close')"
+        :aria-label="trans('common.close')"
         @click="closePrintDialog"
       >
         ×
@@ -45,9 +44,9 @@ const {
     </div>
     <div class="example-print flex flex-1 min-h-0">
       <div class="example-print__config overflow-auto">
-        <h3>{{ trans('example.print.settings') }}</h3>
+        <h3>{{ trans('print.settings') }}</h3>
         <label>
-          {{ trans('example.print.template') }}
+          {{ trans('print.template') }}
           <select v-model="selectedTemplateId" @change="closePreview">
             <option
               v-for="template in templates"
@@ -60,16 +59,14 @@ const {
         </label>
         <div class="example-print__summary">
           <div>
-            <span>{{ trans('example.print.recordCount') }}</span>
+            <span>{{ trans('print.recordCount') }}</span>
             <strong>
-              {{
-                trans('example.print.quantity', { count: printOrders.length })
-              }}
+              {{ trans('print.quantity', { count: printOrders.length }) }}
             </strong>
           </div>
         </div>
         <div class="example-print__records">
-          <h4>{{ trans('example.print.records') }}</h4>
+          <h4>{{ trans('print.records') }}</h4>
           <div
             v-for="order in printOrders"
             :key="order.id"
@@ -84,28 +81,24 @@ const {
           :disabled="printLoading || !selectedTemplateId"
           @click="renderPrintPreview"
         >
-          {{
-            trans(
-              printLoading ? 'example.print.loading' : 'example.print.generate',
-            )
-          }}
+          {{ trans(printLoading ? 'print.loading' : 'print.generate') }}
         </button>
         <button
           class="example-button example-button--primary example-button--full block w-full"
           :disabled="printLoading || !selectedTemplateId"
           @click="printSelected"
         >
-          {{ trans('example.print.print') }}
+          {{ trans('print.print') }}
         </button>
         <p class="example-print__hint">
-          {{ trans('example.print.hint') }}
+          {{ trans('print.hint') }}
         </p>
         <div
           v-if="previewWarnings.length"
           class="example-print__warnings"
           role="alert"
         >
-          <strong>{{ trans('example.print.warnings') }}</strong>
+          <strong>{{ trans('print.warnings') }}</strong>
           <p v-for="warning in previewWarnings" :key="warning">
             {{ warning }}
           </p>
@@ -117,8 +110,8 @@ const {
           class="example-preview__placeholder absolute inset-0 flex flex-col items-center justify-center"
         >
           <div class="example-preview__icon">▤</div>
-          <strong>{{ trans('example.print.preview') }}</strong>
-          <span>{{ trans('example.print.previewPlaceholder') }}</span>
+          <strong>{{ trans('print.preview') }}</strong>
+          <span>{{ trans('print.previewPlaceholder') }}</span>
         </div>
         <div
           ref="previewContainer"

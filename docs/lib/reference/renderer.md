@@ -29,7 +29,7 @@ import type { Printer, PrinterOptions } from '@printstack/print-studio/printer'
   :rows="[
     { name: 'toHTML(template, input, options?, execution?)', type: 'Promise<HtmlResult>', description: '生成 HTML；options 为 HtmlParseOptions，见 [预览 / 打印 / 导出](./output)' },
     { name: 'toPDF(template, input, options?, execution?)', type: 'Promise<PdfResult>', description: '生成 PDF；options 为 PdfParseOptions，见 [预览 / 打印 / 导出](./output)' },
-    { name: 'preview(template, input, options?)', type: 'Promise<PreviewHandle>', description: '浏览器预览' },
+    { name: 'preview(template, input, options?)', type: 'Promise<PreviewHandle>', description: '浏览器 iframe 预览；画布主题见 [预览 / 打印 / 导出](./output#preview)' },
     { name: 'print(template, input, options?)', type: 'Promise<{ warnings }>', description: '浏览器打印' },
     { name: 'errors', type: 'ErrorRuntime', description: '统一错误运行时' },
     { name: 'elements / parsers', type: 'ElementRegistry / ParserRegistry', description: '渲染器注册表；elements 也用于 deserializeDocument 反序列化' },
