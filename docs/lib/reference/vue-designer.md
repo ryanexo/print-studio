@@ -127,7 +127,7 @@ await mounted.ready // 界面与插件就绪
 // mounted.unmount() —— 卸载视图；自建实例时连带 dispose
 ```
 
-组件和 `attachDesigner()` 通过 `startup.onStageChange` 报告 `modules`、`designer`、`locale`、`workspace`、`ready`；初始化期间卸载会停止后续阶段通知。设 `showLoading: false` 可隐藏内置加载页。视图保留在失败状态时，可通过 `onRetry` 提供重试动作。
+组件和 `attachDesigner()` 通过 `startup.onStageChange` 报告 `modules`、`designer`、`locale`、`workspace`、`ready`；初始化期间卸载会停止后续阶段通知，并取消加载页待执行的计时和淡出动画。设 `showLoading: false` 可隐藏内置加载页。视图保留在失败状态时，可通过 `onRetry` 提供重试动作。
 
 同一容器重复挂载抛错。推荐优先使用 `studio.mount({ el })`（实例统一入口）。
 

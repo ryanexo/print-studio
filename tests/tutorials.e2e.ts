@@ -561,7 +561,11 @@ test('plays every delivery operation with the Pages panel initially collapsed', 
         }),
       )
     }
-    while (tutorial.phase === 'running') {
+    function getPhase(): typeof tutorial.phase {
+      return tutorial.phase
+    }
+
+    while (getPhase() === 'running') {
       const operation = tutorial.operation
       if (!operation) {
         throw new Error('Missing tutorial operation')
@@ -623,7 +627,7 @@ test('plays every delivery operation with the Pages panel initially collapsed', 
     const result = {
       document: store.document.getDocument(),
       inputCount,
-      phase: tutorial.phase,
+      phase: getPhase(),
     }
     tutorial.finish(false)
     tutorial.open()

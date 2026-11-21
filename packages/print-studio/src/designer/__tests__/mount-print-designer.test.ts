@@ -66,6 +66,7 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     return setTimeout(() => callback(performance.now()), 16)
   })
+  vi.stubGlobal('cancelAnimationFrame', (frame: number) => clearTimeout(frame))
   vi.stubGlobal('matchMedia', () => {
     return { matches: true }
   })

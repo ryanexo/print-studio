@@ -722,13 +722,13 @@ for (const example of [
     const pages = runner.locator('.print-page')
     if (example.pages !== undefined) {
       await expect(pages).toHaveCount(example.pages)
+      if (example.id === 'multi-page-report') {
+        await expect(runner.getByText('本页小计', { exact: true })).toHaveCount(
+          example.pages,
+        )
+      }
     }
     await expect(runner.locator('body')).toContainText(example.text)
-    if (example.id === 'multi-page-report') {
-      await expect(runner.getByText('本页小计', { exact: true })).toHaveCount(
-        example.pages,
-      )
-    }
     await expect(
       playground.getByRole('button', { exact: true, name: '打印' }),
     ).toBeVisible()

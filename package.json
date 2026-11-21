@@ -14,7 +14,7 @@
     "docs:playground": "pnpm --filter @printstack/docs playground",
     "docs:test": "playwright test --config tests/docs/playwright.config.ts",
     "docs:preview": "pnpm --filter @printstack/docs preview",
-    "typecheck": "turbo run typecheck",
+    "typecheck": "turbo run typecheck && vue-tsc --noEmit -p packages/saas/tsconfig.json && vue-tsc --noEmit -p tests/tsconfig.json",
     "build": "turbo run build",
     "build:web": "turbo run build --filter=@printstack/designer-web",
     "build:lib": "pnpm --filter @printstack/print-studio build",

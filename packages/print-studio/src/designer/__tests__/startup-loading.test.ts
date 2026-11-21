@@ -1,9 +1,10 @@
+// @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createStartupLoading } from '@/designer/components/startup/startup-loading'
 import { getDesignerContext } from '@/designer/facade/bindings'
 import PrintDesigner from '@/designer/print-designer.vue'
-// @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
 import { createDesigner, setLocale, trans } from '@/index'
 
@@ -20,6 +21,7 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     return setTimeout(() => callback(performance.now()), 16)
   })
+  vi.stubGlobal('cancelAnimationFrame', (frame: number) => clearTimeout(frame))
   vi.stubGlobal('matchMedia', () => {
     return { matches: true }
   })
@@ -258,6 +260,122 @@ describe('embedded startup loading', () => {
       expect(wrapper.emitted('ready')).toBeUndefined()
     } finally {
       Reflect.deleteProperty(HTMLElement.prototype, 'animate')
+    }
+  })
+})
+
+describe('startup loading lifecycle', () => {
+  it.each([0, 16])(
+    'cancels a pending stage paint at %i ms',
+    async (elapsed) => {
+      const parent = document.createElement('div')
+      parent.style.position = 'static'
+      const existingStyles = document.head.querySelectorAll('style').length
+      const loading = createStartupLoading(parent)
+      const paint = loading.showStage('designer')
+      vi.advanceTimersByTime(elapsed)
+      const cancelPendingPaint = vi.spyOn(
+        globalThis,
+        elapsed === 0 ? 'cancelAnimationFrame' : 'clearTimeout',
+      )
+
+      loading.dispose()
+      await paint
+
+      expect(cancelPendingPaint).toHaveBeenCalledOnce()
+      expect(parent.childElementCount).toBe(0)
+      expect(parent.style.position).toBe('static')
+      expect(document.head.querySelectorAll('style')).toHaveLength(
+        existingStyles,
+      )
+    },
+  )
+
+  it('shares a pending dismissal and cancels its minimum display timer on dispose', async () => {
+    const parent = document.createElement('div')
+    const loading = createStartupLoading(parent)
+    const cancelTimer = vi.spyOn(globalThis, 'clearTimeout')
+    const first = loading.dismiss()
+    const second = loading.dismiss()
+
+    expect(second).toBe(first)
+    loading.dispose()
+    await Promise.all([first, second])
+
+    expect(cancelTimer).toHaveBeenCalledOnce()
+    expect(parent.childElementCount).toBe(0)
+  })
+
+  it('preserves the final fade frame until the view is removed', async () => {
+    const parent = document.createElement('div')
+    const loading = createStartupLoading(parent)
+    const element = parent.querySelector<HTMLElement>('.startup-loading')
+    if (!element) {
+      throw new Error('Missing loading view')
+    }
+
+    const cancel = vi.fn(() => {
+      expect(element.style.opacity).toBe('0')
+    })
+    vi.stubGlobal('matchMedia', () => {
+      return { matches: false }
+    })
+    Object.defineProperty(element, 'animate', {
+      value: () => {
+        return { cancel, finished: Promise.resolve() }
+      },
+    })
+
+    try {
+      const dismissal = loading.dismiss()
+      await vi.advanceTimersByTimeAsync(1200)
+      await dismissal
+
+      expect(cancel).toHaveBeenCalledOnce()
+      expect(parent.childElementCount).toBe(0)
+    } finally {
+      loading.dispose()
+    }
+  })
+
+  it('propagates fade failures and leaves the failure view available for retry', async () => {
+    const parent = document.createElement('div')
+    const onRetry = vi.fn()
+    const loading = createStartupLoading(parent, false, onRetry)
+    const element = parent.querySelector<HTMLElement>('.startup-loading')
+    if (!element) {
+      throw new Error('Missing loading view')
+    }
+
+    const failure = new Error('Fade failed')
+    vi.stubGlobal('matchMedia', () => {
+      return { matches: false }
+    })
+    Object.defineProperty(element, 'animate', {
+      value: () => {
+        return { cancel: vi.fn(), finished: Promise.reject(failure) }
+      },
+    })
+
+    try {
+      const result = expect(loading.dismiss()).rejects.toBe(failure)
+      await vi.advanceTimersByTimeAsync(1200)
+      await result
+      loading.fail()
+
+      const retry = parent.querySelector<HTMLButtonElement>(
+        '.startup-loading__retry',
+      )
+      if (!retry) {
+        throw new Error('Missing retry button')
+      }
+
+      expect(element.inert).toBe(false)
+      expect(retry.hidden).toBe(false)
+      retry.click()
+      expect(onRetry).toHaveBeenCalledOnce()
+    } finally {
+      loading.dispose()
     }
   })
 })

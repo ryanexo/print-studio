@@ -123,7 +123,7 @@ export async function exportOrderPdf(template, orderNo) {
 | `pnpm dev` | 启动独立设计器开发服务 |
 | `pnpm build` | 类型检查并构建 Web、SDK、服务端渲染、业务示例和文档站 |
 | `pnpm build:web` / `pnpm build:lib` | 构建独立部署及其库依赖，或只构建发布库 |
-| `pnpm typecheck` | 执行类型检查 |
+| `pnpm typecheck` | 检查项目及测试脚本的类型 |
 | `pnpm test` | 运行单元测试 |
 | `pnpm lint` | 执行 ESLint |
 | `pnpm docs:dev` / `pnpm docs:build` | 启动或构建文档站 |

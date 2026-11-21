@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["../print-studio/src/*"],
+      "@printstack/print-studio": ["../print-studio/src/index.ts"],
+      "@printstack/print-studio/core": ["../print-studio/src/core/index.ts"],
+      "@printstack/print-studio/designer": ["../print-studio/src/designer.ts"]
+    }
+  },
+  "include": [
+    "src",
+    "../print-studio/src/vite-env.d.ts",
+    "../print-studio/src/designer/frame/virtual.d.ts"
+  ]
+}

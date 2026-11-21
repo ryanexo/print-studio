@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+import type { TableProps } from '../packages/print-studio/src/elements/table/table-style'
+
 test('leaves an oversized cell blank while preserving adjacent values and source data', async ({
   page,
 }) => {
@@ -43,10 +45,13 @@ test('leaves an oversized cell blank while preserving adjacent values and source
         entry.elements
           .filter((node) => node.type === 'table')
           .every((node) => {
-            const layout = buildTableLayout(node.props, {
-              elementHeightMm: node.height,
-              elementWidthMm: node.width,
-            })
+            const layout = buildTableLayout(
+              node.props as unknown as TableProps,
+              {
+                elementHeightMm: node.height,
+                elementWidthMm: node.width,
+              },
+            )
             return node.y + layout.heightMm <= entry.height + 0.001
           }),
       ),
@@ -151,7 +156,7 @@ for (const scope of ['all', 'remaining'] as const) {
       }
       const expanded = expandDocument(template, input)
       const home = expanded.document.pages[0].elements[0]
-      const props = normalizeTableProps(home.props)
+      const props = normalizeTableProps(home.props) as unknown as TableProps
       const options = {
         elementHeightMm: home.height,
         elementWidthMm: home.width,
@@ -239,11 +244,12 @@ test('keeps the built-in invoice and its following bands on the ticket after ove
   await page.goto('/')
   const result = await page.evaluate(async () => {
     const { registerBuiltinElements } = await import('/@sdk/elements/index.ts')
-    const { default: template } =
-      await import('/@sdk/designer/template-library/builtin/invoice.json')
+    const { loadBuiltinDocument } =
+      await import('/@sdk/designer/template-library/builtin-templates.ts')
     const { buildSampleInput } = await import('/@sdk/core/data-source.ts')
     const { expandDocument } = await import('/@sdk/core/document-expand.ts')
     registerBuiltinElements()
+    const template = await loadBuiltinDocument('invoice')
     const expanded = expandDocument(template, buildSampleInput(template))
     return {
       bottoms: expanded.document.pages[0].elements.map(
@@ -271,12 +277,13 @@ test('exports invoice continuation tables at full width across multiple pages', 
 }, testInfo) => {
   await page.goto('/')
   const result = await page.evaluate(async () => {
-    const { default: template } =
-      await import('/@sdk/designer/template-library/builtin/invoice.json')
+    const { loadBuiltinDocument } =
+      await import('/@sdk/designer/template-library/builtin-templates.ts')
     const { buildSampleInput } = await import('/@sdk/core/data-source.ts')
     const { createRenderRuntime } =
       await import('/@sdk/parser/render-runtime.ts')
     const { createRuntimeConfig } = await import('/@sdk/core/runtime-config.ts')
+    const template = await loadBuiltinDocument('invoice')
     const input = structuredClone(buildSampleInput(template))
     const invoice = input.invoice as { items: unknown[] }
     invoice.items = Array.from({ length: 3 }, () => invoice.items).flat()

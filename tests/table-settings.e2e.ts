@@ -787,7 +787,9 @@ test('previews, resets, cancels and confirms every element settings dialog', asy
         throw new Error('Confirmation was not a single undo step')
       }
       store.history.redo()
-      if (store.document.data.pages[0].elements[0].name !== 'Confirmed') {
+      if (
+        store.document.getDocument().pages[0].elements[0].name !== 'Confirmed'
+      ) {
         throw new Error('Redo did not restore confirmation')
       }
     })
@@ -984,14 +986,10 @@ test('batch edits common settings with mixed values and preserves exclusive prop
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
   await target.waitForFunction(() =>
-    Boolean((window as unknown as { __designer?: unknown }).__designer),
+    window.__designer?.commands.has('element.openSettings'),
   )
   await target.evaluate(() => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     ctx.events.on('*', console.log)
     const store = ctx.store()
     store.document.create()
