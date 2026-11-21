@@ -1,20 +1,16 @@
 <script setup lang="ts">
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  shallowRef,
-  watch,
-} from 'vue'
+import { cloneDeep } from 'es-toolkit'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
 import type { Point } from '@/core/geometry'
 import type { ElementNode } from '@/core/types'
-import type { PluginElementEdit } from '@/designer/plugins/plugin-canvas'
-import type { PluginContext } from '@/designer/plugins/plugin-context'
+import type { CanvasElementEdit } from '@/designer/interactions/canvas-element'
 import type { PenAnchor } from '@/elements/pen/geometry'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
+import { clientToGlobal } from '@/core/coordinate-space'
+import { useEditorContext } from '@/designer/context/editor-context'
+import { beginCanvasElementEdit } from '@/designer/interactions/canvas-element'
 import { penPathData, readPenPath } from '@/elements/pen/geometry'
 
 import type { PenControl } from './editing-geometry'
@@ -28,22 +24,23 @@ import {
 import { penTrans } from './locale'
 
 const props = defineProps<{
-  context: PluginContext
   node: ElementNode
   surface: HTMLElement
 }>()
+const ctx = useEditorContext()
+const store = ctx.store()
 const svg = ref<SVGSVGElement>()
 const drag = shallowRef<{
   anchors: PenAnchor[]
   control: PenControl
-  edit: PluginElementEdit
+  edit: CanvasElementEdit
   index: number
   node: ElementNode
   origin: Point
   pointerId: number
   pullHandles: boolean
 }>()
-const pxPerMm = computed(() => props.context.canvas.pxPerMm)
+const pxPerMm = computed(() => store.view.pxPerMm)
 const pageAnchors = computed(() => {
   return readPenPath(props.node.props).anchors.map((anchor) => {
     return {
@@ -65,15 +62,15 @@ useKeyboardShortcuts(
 )
 
 function execute(action: string): void {
-  void props.context.commands.execute(`${commandPrefix}.${action}`)
+  void ctx.commands.dispatch(`${commandPrefix}.${action}`)
 }
 
 function pagePoint(event: PointerEvent): Point {
-  const rect = props.surface.getBoundingClientRect()
-  return {
-    x: (event.clientX - rect.left) / pxPerMm.value,
-    y: (event.clientY - rect.top) / pxPerMm.value,
-  }
+  return clientToGlobal(
+    props.surface.getBoundingClientRect(),
+    { x: event.clientX, y: event.clientY },
+    pxPerMm.value,
+  )
 }
 
 function releasePointer(pointerId: number): void {
@@ -88,12 +85,15 @@ function finish(keep: boolean): void {
     return
   }
   drag.value = undefined
-  if (keep) {
-    current.edit.finish()
-  } else {
-    current.edit.cancel()
+  try {
+    if (keep) {
+      current.edit.finish()
+    } else {
+      current.edit.cancel()
+    }
+  } finally {
+    releasePointer(current.pointerId)
   }
-  releasePointer(current.pointerId)
 }
 
 function onPointerDown(
@@ -101,13 +101,12 @@ function onPointerDown(
   index: number,
   control: PenControl,
 ): void {
-  if (event.button !== 0 || props.context.canvas.panning) {
+  if (event.button !== 0 || store.view.spacePanning || drag.value) {
     return
   }
   event.preventDefault()
   event.stopPropagation()
-  finish(false)
-  const edit = props.context.canvas.beginEdit(props.node.id)
+  const edit = beginCanvasElementEdit(store, props.node.id)
   if (!edit) {
     return
   }
@@ -117,7 +116,7 @@ function onPointerDown(
     control: pullHandles ? 'outgoing' : control,
     edit,
     index,
-    node: props.node,
+    node: cloneDeep(props.node),
     origin: penPointFromPage(props.node, pagePoint(event)),
     pointerId: event.pointerId,
     pullHandles,
@@ -131,7 +130,7 @@ function onPointerMove(event: PointerEvent): void {
   if (
     !current ||
     event.pointerId !== current.pointerId ||
-    props.context.canvas.panning
+    store.view.spacePanning
   ) {
     return
   }
@@ -162,21 +161,26 @@ function onPointerUp(event: PointerEvent): void {
   }
 }
 
+function onPointerCancel(event: PointerEvent): void {
+  if (event.pointerId === drag.value?.pointerId) {
+    finish(false)
+  }
+}
+
 function safelyRun(action: () => void): void {
   try {
     action()
   } catch (error) {
-    finish(false)
-    void props.context.errors.capture(error, { source: 'plugin.pen.edit' })
+    try {
+      finish(false)
+    } finally {
+      void ctx.errors.capture(error, { source: 'canvas.pen.edit' })
+    }
   }
 }
 
-watch(
-  () => props.context.canvas.panning,
-  () => finish(false),
-)
 onMounted(() => {
-  releaseCommands = props.context.commands.registerScoped([
+  releaseCommands = ctx.commands.registerScoped([
     {
       id: `${commandPrefix}.cancel`,
       run: () => finish(false),
@@ -194,8 +198,11 @@ onMounted(() => {
   ])
 })
 onBeforeUnmount(() => {
-  finish(false)
-  releaseCommands?.()
+  try {
+    finish(false)
+  } finally {
+    releaseCommands?.()
+  }
 })
 </script>
 
@@ -210,8 +217,8 @@ onBeforeUnmount(() => {
     :aria-label="penTrans('editHelp')"
     @pointermove="safelyRun(() => onPointerMove($event))"
     @pointerup="onPointerUp"
-    @pointercancel="finish(false)"
-    @lostpointercapture="finish(false)"
+    @pointercancel="onPointerCancel"
+    @lostpointercapture="onPointerCancel"
   >
     <title>{{ penTrans('editHelp') }}</title>
     <g :transform="`scale(${pxPerMm})`">

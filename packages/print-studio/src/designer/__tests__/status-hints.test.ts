@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 import { nextTick, ref } from 'vue'
 
 import { i18n } from '@/locales/runtime'
-import { penToolPlugin } from '@/plugins/pen/pen-plugin'
 
 import StatusHints from '../components/panels/status-hints.vue'
 import {
@@ -15,7 +14,6 @@ import {
 describe('status hints', () => {
   it('follows tool hints and selection capabilities', async () => {
     const context = createEditorRuntime({ persistPreferences: false })
-    context.use(penToolPlugin)
     const store = context.store()
     const wrapper = mount(StatusHints, {
       global: { provide: { [EditorContextKey as symbol]: context } },

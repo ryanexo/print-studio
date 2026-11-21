@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ElementNode } from '@/core/types'
-import type { PluginCanvas } from '@/designer/plugins/plugin-canvas'
+import type { PluginContext } from '@/designer/plugins/plugin-context'
 
 import { createElement, createSeedDocument } from '@/core/document-model'
 import { createEditorRuntime } from '@/designer/context/editor-runtime'
-// @vitest-environment jsdom
+import {
+  addCanvasElement,
+  beginCanvasElementEdit,
+} from '@/designer/interactions/canvas-element'
 import {
   createBuiltinElementRegistry,
   registerBuiltinElements,
 } from '@/elements'
+import { createPenElement } from '@/elements/definitions/pen-element'
+import {
+  createAnchor,
+  createPenPatch,
+  readPenPath,
+} from '@/elements/pen/geometry'
 
 import {
   createPenEditPatch,
@@ -17,8 +26,6 @@ import {
   penPointFromPage,
   penPointToPage,
 } from '../editing-geometry'
-import { createPenElement } from '../element'
-import { createAnchor, createPenPatch, readPenPath } from '../geometry'
 
 registerBuiltinElements()
 
@@ -37,39 +44,17 @@ function pathNode(): ElementNode {
   )
 }
 
-function installCanvas(
-  context: ReturnType<typeof createEditorRuntime>,
-): PluginCanvas {
-  let canvas: PluginCanvas | undefined
-  context.use({
-    manifest: {
-      apiVersion: '1.0',
-      id: 'test:pen-edit',
-      permissions: ['canvas', 'document:write'],
-      version: '1.0.0',
-    },
-    setup(api) {
-      canvas = api.canvas
-    },
-  })
-  if (!canvas) {
-    throw new Error('Canvas was not installed')
-  }
-  return canvas
-}
-
 describe('pen editing and startup resources', () => {
   it.each([false, true])(
     'selects a created path and respects continuous placement: %s',
     (continuous) => {
       const context = createEditorRuntime()
       try {
-        const canvas = installCanvas(context)
         const store = context.store()
         const node = pathNode()
         store.view.setTool(`element:${node.type}`)
         store.view.updateSettings({ clickToCreate: continuous })
-        canvas.add(node.type, node, store.scope.active.id)
+        addCanvasElement(store, node.type, node, store.scope.active.id)
 
         const created = store.scope.active.elements.at(-1)
         expect(store.selection.ids).toEqual([created?.id])
@@ -82,7 +67,7 @@ describe('pen editing and startup resources', () => {
     },
   )
 
-  it('preserves paths restored from storage before the UI plugin is installed', () => {
+  it('preserves paths restored from storage without designer UI', () => {
     const document = createSeedDocument()
     const node = pathNode()
     document.pages[0].elements = [node]
@@ -162,10 +147,9 @@ describe('pen editing and startup resources', () => {
     ).toEqual(anchor.incoming)
   })
 
-  it('commits a multi-step drag once and cancels edits on plugin unload', () => {
+  it('commits a multi-step drag once and rolls back a cancelled edit', () => {
     const context = createEditorRuntime()
     try {
-      const canvas = installCanvas(context)
       const store = context.store()
       const node = pathNode()
       const added = store.element.add(node.type, node)
@@ -173,7 +157,7 @@ describe('pen editing and startup resources', () => {
         throw new Error('Missing path')
       }
       const original = store.document.getDocument().pages
-      const edit = canvas.beginEdit(added.id)
+      const edit = beginCanvasElementEdit(store, added.id)
       edit?.update({ x: 40 })
       edit?.update({ x: 55 })
       edit?.finish()
@@ -181,11 +165,45 @@ describe('pen editing and startup resources', () => {
       expect(store.document.getDocument().pages).toEqual(original)
       store.history.redo()
       expect(store.element.get(added.id)?.x).toBe(55)
-      const pending = canvas.beginEdit(added.id)
+      const pending = beginCanvasElementEdit(store, added.id)
       pending?.update({ x: 99 })
-      context.plugins.dispose('test:pen-edit')
+      pending?.cancel()
       expect(store.element.get(added.id)?.x).toBe(55)
-      expect(() => pending?.update({ x: 100 })).toThrow()
+      expect(pending?.update({ x: 100 })).toBe(false)
+    } finally {
+      context.dispose?.()
+    }
+  })
+
+  it('rolls back an in-progress canvas edit when its plugin unloads', () => {
+    const context = createEditorRuntime()
+    const pluginId = 'test:canvas-edit'
+    let canvas: PluginContext['canvas'] | undefined
+    try {
+      context.use({
+        manifest: {
+          apiVersion: '1.0',
+          id: pluginId,
+          permissions: ['canvas', 'document:write'],
+          version: '1.0.0',
+        },
+        setup(api) {
+          canvas = api.canvas
+        },
+      })
+      const store = context.store()
+      const node = pathNode()
+      const added = store.element.add(node.type, node)
+      const edit = added && canvas?.beginEdit(added.id)
+      if (!added || !edit) {
+        throw new Error('Missing plugin canvas edit')
+      }
+
+      expect(edit.update({ x: 99 })).toBe(true)
+      expect(store.element.get(added.id)?.x).toBe(99)
+      context.plugins.dispose(pluginId)
+      expect(store.element.get(added.id)?.x).toBe(node.x)
+      expect(() => edit.update({ x: 100 })).toThrow()
     } finally {
       context.dispose?.()
     }
@@ -194,14 +212,13 @@ describe('pen editing and startup resources', () => {
   it('does not restore an obsolete drag snapshot after document replacement', () => {
     const context = createEditorRuntime()
     try {
-      const canvas = installCanvas(context)
       const store = context.store()
       const node = pathNode()
       const added = store.element.add(node.type, node)
       if (!added) {
         throw new Error('Missing path')
       }
-      const edit = canvas.beginEdit(added.id)
+      const edit = beginCanvasElementEdit(store, added.id)
       edit?.update({ x: 999 })
       store.document.create()
       edit?.cancel()

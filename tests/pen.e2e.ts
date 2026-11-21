@@ -2,16 +2,12 @@ import type { Locator, Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 
-import { penPointToPage } from '../editing-geometry'
-import { readPenPath } from '../geometry'
+import { penPointToPage } from '../packages/print-studio/src/designer/pen/editing-geometry'
+import { readPenPath } from '../packages/print-studio/src/elements/pen/geometry'
 
 async function readPath(page: Page, id: string) {
   return page.evaluate((id) => {
-    const context = (
-      window as unknown as {
-        __designer: import('../../../designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const context = window.__designer
     return context.store().element.get(id)
   }, id)
 }
@@ -38,7 +34,7 @@ async function dragControl(
   await page.mouse.up()
 }
 
-test('draws curves and polygons through plugin commands with one history entry', async ({
+test('draws curves and polygons through designer commands with one history entry', async ({
   page,
 }) => {
   const errors: string[] = []
@@ -50,11 +46,7 @@ test('draws curves and polygons through plugin commands with one history entry',
     timeout: 30000,
   })
   await page.evaluate(() => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../../../designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     ctx.events.on('*', console.log)
     ctx.store().document.create()
   })
@@ -70,6 +62,19 @@ test('draws curves and polygons through plugin commands with one history entry',
   const y = box.y + 80
   await page.mouse.move(x, y)
   await page.mouse.down()
+  await overlay.dispatchEvent('pointerdown', {
+    bubbles: true,
+    button: 0,
+    clientX: x + 75,
+    clientY: y + 75,
+    pointerId: 42,
+    pointerType: 'touch',
+  })
+  await overlay.dispatchEvent('pointercancel', {
+    bubbles: true,
+    pointerId: 42,
+    pointerType: 'touch',
+  })
   await page.mouse.move(x + 35, y - 20, { steps: 5 })
   await page.mouse.up()
   await page.mouse.click(x + 130, y + 50)
@@ -77,11 +82,7 @@ test('draws curves and polygons through plugin commands with one history entry',
   await page.keyboard.press('Enter')
   await expect(page.locator('[data-pen-edit-overlay]')).toBeVisible()
   const result = await page.evaluate(() => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../../../designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     const store = ctx.store()
     const created = store.scope.active?.elements.at(-1)
     const activeTool = store.view.activeTool
@@ -91,8 +92,20 @@ test('draws curves and polygons through plugin commands with one history entry',
     const undone = store.scope.active?.elements.length
     store.history.redo()
     const redone = store.scope.active?.elements.at(-1)
-    return { activeTool, before, created, redone, selection, undone }
+    const hasPenPlugin =
+      ctx.plugins.has('print-studio:pen-tool') ||
+      ctx.plugins.has('builtin:pen-tool')
+    return {
+      activeTool,
+      before,
+      created,
+      hasPenPlugin,
+      redone,
+      selection,
+      undone,
+    }
   })
+  expect(result.hasPenPlugin).toBe(false)
   expect(result.created?.type).toBe('pen-path')
   expect(result.activeTool).toBe('select')
   expect(result.selection).toEqual([result.created?.id])
@@ -115,55 +128,21 @@ test('draws curves and polygons through plugin commands with one history entry',
   await page.mouse.click(x + 80, y + 240)
   await page.mouse.click(x + 20, y + 160)
   const closed = await page.evaluate(() => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../../../designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     return ctx.store().scope.active?.elements.at(-1)?.props.closed
   })
   expect(closed).toBe(true)
   await page.mouse.click(x + 20, y + 270)
   await page.keyboard.press('Escape')
   await expect(overlay.locator('rect')).toHaveCount(0)
-  const registryEvents: string[] = []
-  page.on('console', (message) => {
-    if (message.type() === 'log') {
-      registryEvents.push(message.text())
-    }
-  })
-  await page.evaluate(() => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../../../designer/context/editor-context').EditorContext
-      }
-    ).__designer
-    ctx.events.on('*', console.log)
-    ctx.plugins.disable('print-studio:pen-tool')
-  })
-  await expect(page.locator('[data-pen-overlay]')).toHaveCount(0)
-  const tool = page.getByRole('button', { exact: true, name: '钢笔（P）' })
-  await expect(tool).toHaveCount(0)
+  await page.keyboard.press('v')
+  await expect(overlay).toHaveCount(0)
   await expect(
     page.locator('[data-element-id] .pen-preview path').first(),
   ).toBeVisible()
   await page.keyboard.press('p')
-  await expect(page.getByRole('button', { name: /选择.*V/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-  expect(
-    registryEvents.filter((message) => message.startsWith('elements:changed')),
-  ).toHaveLength(1)
-  await page.evaluate(async () => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../../../designer/context/editor-context').EditorContext
-      }
-    ).__designer
-    await ctx.plugins.enable('print-studio:pen-tool')
-  })
-  await expect(tool).toBeVisible()
+  await expect(overlay).toBeVisible()
+  await expect(overlay.locator('rect')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -177,11 +156,7 @@ test('edits transformed anchors, cancels drags, and restores paths after reload'
     timeout: 30000,
   })
   await page.evaluate(() => {
-    const context = (
-      window as unknown as {
-        __designer: import('../../../designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const context = window.__designer
     context.events.on('*', console.log)
     context.store().document.create()
   })
@@ -201,11 +176,7 @@ test('edits transformed anchors, cancels drags, and restores paths after reload'
   await page.keyboard.press('Enter')
   await page.keyboard.press('v')
   const metadata = await page.evaluate(() => {
-    const context = (
-      window as unknown as {
-        __designer: import('../../../designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const context = window.__designer
     const store = context.store()
     const node = store.scope.active?.elements.at(-1)
     if (!node) {
@@ -255,21 +226,13 @@ test('edits transformed anchors, cancels drags, and restores paths after reload'
   expect(unchangedPoint.x).toBeCloseTo(otherPoint.x, 1)
   expect(unchangedPoint.y).toBeCloseTo(otherPoint.y, 1)
   await page.evaluate((id) => {
-    const context = (
-      window as unknown as {
-        __designer: import('../../../designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const context = window.__designer
     context.store().history.undo()
     context.store().selection.set([id])
   }, metadata.id)
   expect(await readPath(page, metadata.id)).toEqual(original)
   await page.evaluate((id) => {
-    const context = (
-      window as unknown as {
-        __designer: import('../../../designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const context = window.__designer
     context.store().history.redo()
     context.store().selection.set([id])
   }, metadata.id)
@@ -314,7 +277,7 @@ test('edits transformed anchors, cancels drags, and restores paths after reload'
         }
         const document = JSON.parse(
           raw,
-        ) as import('../../../core/types').PrintDocument
+        ) as import('../packages/print-studio/src/core/types').PrintDocument
         return document.pages
           .flatMap((page) => page.elements)
           .find((node) => node.id === id)

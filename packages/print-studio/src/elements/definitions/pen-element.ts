@@ -10,7 +10,6 @@ import {
 import { trans } from '@/locales/runtime'
 
 export const PEN_ELEMENT_TYPE = 'pen-path'
-export const PEN_TOOL_ID = `element:${PEN_ELEMENT_TYPE}`
 
 export function createPenElement(): ElementDefinition {
   return {
@@ -81,7 +80,6 @@ export function createPenElement(): ElementDefinition {
       const fill = path.closed ? String(props.fill ?? 'none') : 'none'
       return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${path.viewWidth} ${path.viewHeight}" preserveAspectRatio="none" style="overflow:visible"><path d="${penPathData(path.anchors, path.closed)}" fill="${escapeHtml(fill)}" stroke="${escapeHtml(props.stroke ?? '#333333')}" stroke-width="${penStrokeWidth(props)}" stroke-linecap="round" stroke-linejoin="round" /></svg>`
     },
-    toolEnabled: false,
     toolHints: {
       get create() {
         return trans('elements.penElement.help')

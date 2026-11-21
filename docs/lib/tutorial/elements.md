@@ -188,7 +188,7 @@ page.elements.add({
 })
 ```
 
-`strokeWidth` 单位为 mm。设置 `closed: true` 后可通过 `fill` 填色；开放路径只绘制描边。工具和锚点交互的实现见[钢笔插件开发实战](../guide/plugin-development)。
+`strokeWidth` 单位为 mm。设置 `closed: true` 后可通过 `fill` 填色；开放路径只绘制描边。钢笔工具和锚点编辑均由设计器内置，无需安装插件。
 
 ## 元素更新与删除
 

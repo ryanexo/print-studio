@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { Point } from '@/core/geometry'
 import type { ElementNode, PageNode } from '@/core/types'
 
+import { clientToGlobal } from '@/core/coordinate-space'
 import {
   resolveTemplateBackground,
   resolveTemplateBase,
@@ -29,6 +30,7 @@ import GuidesLayer from './guides-layer.vue'
 import MarqueeOverlay from './marquee-overlay.vue'
 import RepeatOverlay from './repeat-overlay.vue'
 import SelectionOverlay from './selection-overlay.vue'
+import { useElementSurfaces } from './use-element-surfaces'
 
 const props = defineProps<{
   offsetX: number
@@ -40,6 +42,8 @@ const props = defineProps<{
 const ctx = useEditorContext()
 const store = ctx.store()
 const { commands } = ctx
+const surface = ref<HTMLElement>()
+const { creationSurface, editSurface } = useElementSurfaces(() => props.page)
 
 /** 页面标题基准尺寸（zoom = 1 时的 CSS 像素），随 pxPerMm 与画布同比例缩放 */
 const LABEL_FONT_BASE_PX = 10
@@ -175,6 +179,9 @@ function onSurfacePointerDown(event: PointerEvent): void {
   }
   const activeTool = findToolById(store.view.activeTool, ctx.elements)
   if (activeTool?.kind === 'element' && activeTool.elementType) {
+    if (creationSurface.value) {
+      return
+    }
     // 选区操作优先于任何工具：指针位于选中元素本体上时只触发移动
     // （缩放/旋转由选框手柄自行处理；线等点驱动元素按图形本体命中而非包围盒）
     const target = pageSelectionNodes().find((node) => {
@@ -196,12 +203,13 @@ function pageSelectionNodes(): ElementNode[] {
 }
 
 /** 指针事件 → 页面毫米坐标 */
-function pagePointFromEvent(event: PointerEvent): Point {
+function pagePointFromEvent(event: MouseEvent): Point {
   const rectBox = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  return {
-    x: (event.clientX - rectBox.left) / props.pxPerMm,
-    y: (event.clientY - rectBox.top) / props.pxPerMm,
-  }
+  return clientToGlobal(
+    rectBox,
+    { x: event.clientX, y: event.clientY },
+    props.pxPerMm,
+  )
 }
 
 function onSurfaceContextMenu(event: MouseEvent): void {
@@ -255,11 +263,7 @@ async function onFileDrop(event: DragEvent): Promise<void> {
     return
   }
   event.preventDefault()
-  const surface = event.currentTarget as HTMLElement
-  const rectBox = surface.getBoundingClientRect()
-  const x = (event.clientX - rectBox.left) / props.pxPerMm
-  const y = (event.clientY - rectBox.top) / props.pxPerMm
-  await importElementFile(ctx, file, props.page, { x, y })
+  await importElementFile(ctx, file, props.page, pagePointFromEvent(event))
 }
 </script>
 
@@ -305,6 +309,7 @@ async function onFileDrop(event: DragEvent): Promise<void> {
     </div>
 
     <div
+      ref="surface"
       class="page-surface absolute inset-0 isolate [box-shadow:0_2px_18px_var(--color-shadow)]"
       :data-page-surface="page.id"
       :class="{
@@ -412,6 +417,22 @@ async function onFileDrop(event: DragEvent): Promise<void> {
         :page="page"
         :px-per-mm="pxPerMm"
       />
+      <template v-if="surface">
+        <component
+          :is="creationSurface.component"
+          v-if="creationSurface"
+          :key="creationSurface.type"
+          :page-id="page.id"
+          :surface="surface"
+        />
+        <component
+          :is="editSurface.component"
+          v-else-if="editSurface"
+          :key="editSurface.node.id"
+          :node="editSurface.node"
+          :surface="surface"
+        />
+      </template>
     </div>
   </div>
 </template>

@@ -122,11 +122,6 @@ export default defineConfig({
         },
         {
           collapsed: false,
-          items: [{ link: '/guide/plugin-development', text: '插件开发实战' }],
-          text: '插件开发',
-        },
-        {
-          collapsed: false,
           items: [{ link: '/guide/troubleshooting', text: '常见问题' }],
           text: '帮助',
         },

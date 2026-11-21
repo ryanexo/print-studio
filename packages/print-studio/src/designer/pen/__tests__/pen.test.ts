@@ -9,19 +9,17 @@ import { installBuiltinCommands } from '@/designer/commands/builtins'
 import { createEditorRuntime } from '@/designer/context/editor-runtime'
 import { elementPreviewsPlugin } from '@/designer/plugins/element-previews'
 import { registerBuiltinElements } from '@/elements'
-
-import { createPenElement } from '../element'
+import { createPenElement } from '@/elements/definitions/pen-element'
 import {
   createAnchor,
   createPenPatch,
   penPathData,
   readPenPath,
-} from '../geometry'
-import { penToolPlugin } from '../pen-plugin'
+} from '@/elements/pen/geometry'
 
 registerBuiltinElements()
 
-describe('pen plugin', () => {
+describe('built-in pen path', () => {
   it('uses tool appearance while preserving the drawn geometry', () => {
     const patch = createPenPatch(
       [createAnchor({ x: 10, y: 10 }), createAnchor({ x: 30, y: 30 })],
@@ -62,8 +60,8 @@ describe('pen plugin', () => {
       const previous = context.elements.get(definition.type)
       const preview = previous?.previewComponent
       expect(preview).toBeDefined()
-      context.use(penToolPlugin)
-      context.plugins.dispose(penToolPlugin.manifest.id)
+      context.store().view.setTool(`element:${definition.type}`)
+      context.store().view.setTool('select')
       expect(context.elements.get(definition.type)).toBe(previous)
       expect(context.elements.get(definition.type)?.previewComponent).toBe(
         preview,
@@ -149,61 +147,18 @@ describe('pen plugin', () => {
     expect(html).toContain('preserveAspectRatio="none"')
   })
 
-  it('revokes canvas access and removes registrations on unload', () => {
-    const context = createEditorRuntime()
-    const disposeCommands = installBuiltinCommands(context)
-    try {
-      context.use(penToolPlugin)
-      expect(context.commands.get('tool.use.element:pen-path')?.shortcut).toBe(
-        'p',
-      )
-      expect(context.elements.get('pen-path')).toBeDefined()
-      expect(context.extensions.list('designer.shell.after')).toHaveLength(1)
-      context.store().view.setTool('element:pen-path')
-      context.plugins.dispose(penToolPlugin.manifest.id)
-      expect(context.store().view.activeTool).toBe('select')
-      expect(context.commands.has('tool.use.element:pen-path')).toBe(false)
-      expect(context.elements.get('pen-path')?.toHtml).toBeTypeOf('function')
-      expect(context.extensions.list('designer.shell.after')).toHaveLength(0)
-    } finally {
-      disposeCommands()
-      context.dispose?.()
-    }
-  })
-
-  it('leaves an overridden command installed but deselects an unavailable tool', () => {
+  it('registers the pen tool and its shortcut without installing a pen plugin', async () => {
     const context = createEditorRuntime()
     const disposeCommands = installBuiltinCommands(context)
     const id = 'tool.use.element:pen-path'
     try {
-      context.use(penToolPlugin)
-      context.use({
-        manifest: {
-          apiVersion: '1.0',
-          id: 'test:tool-command-override',
-          permissions: ['canvas', 'commands'],
-          version: '1.0.0',
-        },
-        setup(api) {
-          api.commands.register({
-            id,
-            run(context) {
-              context.canvas.setTool('element:pen-path')
-            },
-            title: 'Override',
-          })
-        },
-      })
-      context.store().view.setTool('element:pen-path')
-      context.plugins.dispose(penToolPlugin.manifest.id)
-
-      expect(context.store().view.activeTool).toBe('select')
-      expect(context.commands.get(id)?.title).toBe('Override')
-      expect(
-        context.elements
-          .listCreatable()
-          .some((item) => item.type === 'pen-path'),
-      ).toBe(false)
+      expect(context.elements.getCreatable('pen-path')).toBeDefined()
+      expect(context.commands.get(id)?.shortcut).toBe('p')
+      await context.commands.execute(id)
+      expect(context.store().view.activeTool).toBe('element:pen-path')
+      expect(context.plugins.has('print-studio:pen-tool')).toBe(false)
+      expect(context.plugins.has('builtin:pen-tool')).toBe(false)
+      expect(context.extensions.list('designer.shell.after')).toHaveLength(0)
     } finally {
       disposeCommands()
       context.dispose?.()

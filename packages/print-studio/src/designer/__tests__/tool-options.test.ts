@@ -3,8 +3,6 @@ import { shallowMount } from '@vue/test-utils'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 
-import { penToolPlugin } from '@/plugins/pen/pen-plugin'
-
 import { installBuiltinCommands } from '../commands/builtins'
 import OptionsBar from '../components/bars/options-bar.vue'
 import ToolOptionField from '../components/bars/tool-option-field.vue'
@@ -16,7 +14,6 @@ import {
 
 const context = createEditorRuntime({ persistPreferences: false })
 installBuiltinCommands(context)
-context.use(penToolPlugin)
 const store = context.store()
 const wrappers: ReturnType<typeof shallowMount>[] = []
 
