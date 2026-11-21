@@ -11,9 +11,10 @@ export function createDesignerLocale(
   errors: ErrorRuntime,
   options: Pick<DesignerOptions, 'locale' | 'localeMessages'> = {},
 ) {
-  if (options.localeMessages) {
-    registerLocaleMessages(options.localeMessages)
-  }
+  const lifetime = new AbortController()
+  const releaseMessages = options.localeMessages
+    ? registerLocaleMessages(options.localeMessages)
+    : undefined
 
   const localeOptions = {
     onError(error: unknown) {
@@ -27,11 +28,20 @@ export function createDesignerLocale(
   let initialLocale = options.locale
 
   return {
+    dispose() {
+      lifetime.abort()
+      releaseMessages?.()
+    },
     async initialize(signal?: AbortSignal): Promise<void> {
-      const operation = { ...localeOptions, signal }
+      const operation = {
+        ...localeOptions,
+        signal: signal
+          ? AbortSignal.any([signal, lifetime.signal])
+          : lifetime.signal,
+      }
       if (initialLocale !== undefined) {
         await applyLocale(initialLocale, operation)
-        if (!signal?.aborted) {
+        if (!operation.signal.aborted) {
           initialLocale = undefined
         }
       } else {
@@ -40,7 +50,7 @@ export function createDesignerLocale(
     },
     set(locale: string): Promise<boolean> {
       initialLocale = undefined
-      return applyLocale(locale, localeOptions)
+      return applyLocale(locale, { ...localeOptions, signal: lifetime.signal })
     },
   }
 }

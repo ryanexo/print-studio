@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-  nextTick,
   onBeforeUnmount,
   onMounted,
   provide,
@@ -10,12 +9,7 @@ import {
 } from 'vue'
 
 import type { PrintDocument } from '@/core/types'
-import type { Designer } from '@/designer-types'
-import type {
-  DesignerPluginFactory,
-  PluginInput,
-} from '@/designer/plugins/types'
-import type { PrintDesignerProps, StartupStage } from '@/designer/types'
+import type { PrintDesignerProps } from '@/designer/types'
 
 import { ErrorBoundary } from '@/components/error-fallback'
 import { PopupContainerKey } from '@/components/popup-layer/container'
@@ -28,21 +22,24 @@ import {
 } from '@/designer/context/editor-context'
 import { i18n, trans } from '@/locales/runtime'
 
-import { createStartupLoading } from './components/startup/startup-loading'
+import type {
+  DesignerBootstrapOptions,
+  StartupWorkspace,
+} from './startup/bootstrap'
+
 import FallbackBlock from './components/ui/fallback-block.vue'
 import Icon from './components/ui/icon.vue'
 import { bindEditorView } from './context/editor-view'
 import { getDesignerContext, onDesignerDispose } from './facade/bindings'
-import { installBuiltinPlugins } from './plugins/builtins'
-import { createPresetDocument, createPresetsPlugin } from './presets'
-import { StartupLifecycle } from './startup/lifecycle'
-import { StartupPipeline } from './startup/pipeline'
+import { createPresetDocument } from './presets'
+import { createDesignerBootstrap } from './startup/bootstrap'
+import { initializeDesigner } from './startup/initialize'
 
 const props = defineProps<
-  PrintDesignerProps & {
-    setup?: (host: Pick<Designer, 'use'>) => Promise<void> | void
-    standalone?: boolean
-  }
+  PrintDesignerProps &
+    DesignerBootstrapOptions & {
+      registerWorkspace?: (workspace: StartupWorkspace) => void
+    }
 >()
 const emit = defineEmits<{
   'dirty-change': [dirty: boolean]
@@ -74,10 +71,8 @@ const ctx =
   })
 const store = ctx.store()
 let disposeDragScope: (() => void) | undefined
-let loading: ReturnType<typeof createStartupLoading> | undefined
+let bootstrap: ReturnType<typeof createDesignerBootstrap> | undefined
 let isDisposed = false
-const lifecycle = new StartupLifecycle()
-const startupAbort = new AbortController()
 const releaseView = bindEditorView(ctx, {
   dispose: disposeDesigner,
   root: () => root.value,
@@ -86,91 +81,21 @@ const offDesignerDispose = props.studio
   ? onDesignerDispose(props.studio, disposeDesigner)
   : undefined
 
-async function initializeDesigner(): Promise<void> {
-  installBuiltinPlugins(ctx, (plugin) => {
-    const dispose = ctx.plugins.useScoped(plugin)
-    lifecycle.defer(dispose)
-  })
-
-  if (props.settings) {
-    store.view.updateSettings(props.settings)
-  }
-  if (props.zIndex !== undefined) {
-    store.zIndex.configure(props.zIndex)
-  }
-
-  const presetsPlugin = createPresetsPlugin(props.presets ?? {})
-  await usePlugin(presetsPlugin)
-  for (const plugin of props.plugins ?? []) {
-    if (isDisposed) {
-      return
-    }
-
-    await usePlugin(plugin)
-  }
-}
-
-async function setupHost(): Promise<void> {
-  const setup = props.setup
-  if (!setup) {
-    return
-  }
-  let pending = Promise.resolve()
-  let isRegistering = true
-  function use<Options>(
-    extension: DesignerPluginFactory<Options> | PluginInput,
-    options?: Options,
-  ): Promise<void> {
-    if (!isRegistering) {
-      throw new Error('The designer startup setup has finished')
-    }
-    pending = pending.then(() => usePlugin(extension, options))
-    void pending.catch(() => {})
-    return pending
-  }
-  try {
-    await setup({ use })
-    await pending
-  } finally {
-    isRegistering = false
-  }
-}
-
-async function usePlugin<Options>(
-  extension: DesignerPluginFactory<Options> | PluginInput,
-  options?: Options,
-): Promise<void> {
-  startupAbort.signal.throwIfAborted()
-  const plugin =
-    'createPlugin' in extension ? extension.createPlugin(options) : extension
-  if (!('manifest' in plugin)) {
-    ctx.plugins.trustHostPlugin(plugin)
-  }
-  await ctx.plugins.useScoped(plugin, (dispose) => lifecycle.defer(dispose))
-}
-
 function disposeDesigner(): void {
   if (isDisposed) {
     return
   }
 
   isDisposed = true
-  startupAbort.abort()
   isInitialized.value = false
   emit('dispose')
-  loading?.dispose()
+  bootstrap?.dispose()
   offDesignerDispose?.()
   disposeDragScope?.()
 
-  try {
-    lifecycle.dispose()
-  } catch (error) {
-    void ctx.errors.capture(error, { source: 'designer.cleanup' })
-  } finally {
-    releaseView()
-    if (!props.context && !props.studio) {
-      ctx.dispose?.()
-    }
+  releaseView()
+  if (!props.context && !props.studio) {
+    ctx.dispose?.()
   }
 }
 
@@ -178,79 +103,38 @@ async function saveDocument(document: PrintDocument): Promise<void> {
   await props.onSave?.(document)
 }
 
-async function showStartupStage(stage: StartupStage): Promise<void> {
-  props.startup?.onStageChange?.(stage)
-  await loading?.showStage(stage)
-}
-
-async function retryStartup(): Promise<void> {
-  try {
-    await props.startup?.onRetry?.()
-  } catch (error) {
-    await ctx.errors.capture(error, { source: 'designer.startup.retry' })
-  }
-}
-
 function reload(): void {
   window.location.reload()
 }
 
-async function startDesigner(): Promise<void> {
-  if (!root.value) {
+async function startDesigner(parent: HTMLElement): Promise<void> {
+  const workspace: StartupWorkspace = {
+    initialize(options, signal, lifecycle) {
+      return initializeDesigner(ctx, options, signal, lifecycle)
+    },
+    async load() {
+      const { default: DesignerShell } =
+        await import('./components/designer-shell.vue')
+      shell.value = DesignerShell
+    },
+    show(visible) {
+      isInitialized.value = visible
+    },
+  }
+  if (props.registerWorkspace) {
+    props.registerWorkspace(workspace)
     return
   }
 
+  bootstrap = createDesignerBootstrap(ctx, parent, props)
   try {
-    if (props.startup?.showLoading !== false) {
-      const retry = props.startup?.onRetry ? retryStartup : undefined
-      loading = createStartupLoading(root.value, props.standalone, retry)
+    await bootstrap.run(() => workspace)
+    if (!isDisposed) {
+      emit('ready', ctx)
     }
-
-    const pipeline = new StartupPipeline([
-      {
-        async run() {
-          const { default: DesignerShell } =
-            await import('./components/designer-shell.vue')
-          shell.value = DesignerShell
-        },
-        stage: 'modules',
-      },
-      {
-        async run() {
-          await initializeDesigner()
-          startupAbort.signal.throwIfAborted()
-          await setupHost()
-        },
-        stage: 'designer',
-      },
-      {
-        run: () => ctx.locale.initialize(startupAbort.signal),
-        stage: 'locale',
-      },
-      {
-        async run() {
-          isInitialized.value = true
-          await nextTick()
-        },
-        stage: 'workspace',
-      },
-      { run: () => loading?.dismiss(), stage: 'ready' },
-    ])
-    await pipeline.run(showStartupStage, startupAbort.signal)
-    emit('ready', ctx)
   } catch (error) {
-    if (isDisposed) {
-      return
-    }
-
-    startupAbort.abort()
-    isInitialized.value = false
-    loading?.fail()
-    try {
-      lifecycle.rollback(error)
-    } catch (failure) {
-      await ctx.errors.capture(failure, { source: 'designer.startup' })
-      emit('startupFailure', failure)
+    if (!isDisposed) {
+      emit('startupFailure', error)
     }
   }
 }
@@ -301,9 +185,8 @@ watch(
 onMounted(() => {
   if (root.value) {
     disposeDragScope = registerDragScope(root.value, ctx.events)
+    void startDesigner(root.value)
   }
-
-  void startDesigner()
 })
 onBeforeUnmount(() => {
   disposeDesigner()

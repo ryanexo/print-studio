@@ -67,9 +67,9 @@ export function createEditorRuntime(
   const extensions = new ExtensionPointRegistry()
   const guides = new GuideRegistry()
   const preferences = new PreferenceStorageRegistry(
-    options.persistPreferences === false
-      ? undefined
-      : (options.preferenceStorage ?? createLocalPreferenceStorage()),
+    options.persistPreferences
+      ? (options.preferenceStorage ?? createLocalPreferenceStorage())
+      : undefined,
   )
   let ctx: EditorContext | undefined
   let output: ReturnType<typeof createBrowserOutput> | undefined
@@ -107,6 +107,7 @@ export function createEditorRuntime(
         }
         disposeEditorView(context)
         context.plugins.close()
+        context.locale.dispose()
         releaseResourceLocales?.()
         browserOutput.dispose()
         events.offAll()

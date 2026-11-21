@@ -10,8 +10,9 @@
  */
 
 import type { Point } from '@/core/geometry'
-import type { DragSession } from '@/core/pointer-drag'
+import type { DragSession, PointerDragOptions } from '@/core/pointer-drag'
 import type { PageNode } from '@/core/types'
+import type { EditorContext } from '@/designer/context/editor-context'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { globalToLocal } from '@/core/coordinate-space'
@@ -21,7 +22,6 @@ import {
   pointsNodePatch,
 } from '@/core/geometry'
 import { clamp, round } from '@/core/units'
-import { getEditorElements } from '@/designer/services/editor-resources'
 import { getStageService } from '@/designer/services/stage-service'
 import { finishElementCreation } from '@/designer/tools'
 
@@ -75,9 +75,10 @@ export function beginCreateDrag(
   event: PointerEvent,
   type: string,
   page: PageNode,
+  ctx: Pick<EditorContext, 'elements' | 'events'>,
 ): void {
-  const elements = getEditorElements(store)
-  const definition = elements.get(type)
+  const elements = ctx.elements
+  const definition = elements.getCreatable(type)
   if (!definition) {
     return
   }
@@ -104,9 +105,26 @@ export function beginCreateDrag(
   const startY = clamp(snappedStart.y, 0, page.height)
   const startPoint: Point = { x: startX, y: startY }
 
+  let cancelled = false
+  let unsubscribe: () => void = () => {}
+
   function cancelCreation(): void {
+    cancelled = true
+    unsubscribe()
     clearSnapLines()
     store.element.cancelDraft()
+  }
+
+  function startCreationDrag(options: PointerDragOptions): void {
+    const drag = startStagePointerDrag(store, options)
+    function checkAvailability(): void {
+      if (!elements.getCreatable(type)) {
+        cancelled = true
+        drag.cancel()
+      }
+    }
+    unsubscribe = ctx.events.on('elements:changed', checkAvailability)
+    checkAvailability()
   }
 
   // ---- 点驱动元素：两点式创建 ----
@@ -122,9 +140,13 @@ export function beginCreateDrag(
       }
     }
 
-    startStagePointerDrag(store, {
+    startCreationDrag({
       onCancel: cancelCreation,
       onEnd(_session, moved) {
+        unsubscribe()
+        if (cancelled) {
+          return
+        }
         clearSnapLines()
         if (!moved) {
           if (!store.view.settings.clickToCreate) {
@@ -141,6 +163,9 @@ export function beginCreateDrag(
         }
       },
       onMove(session: DragSession) {
+        if (cancelled) {
+          return
+        }
         const current = getStageService(store).contentMmFromClient(
           session.event.clientX,
           session.event.clientY,
@@ -199,9 +224,13 @@ export function beginCreateDrag(
     })
   }
 
-  startStagePointerDrag(store, {
+  startCreationDrag({
     onCancel: cancelCreation,
     onEnd(_session, moved) {
+      unsubscribe()
+      if (cancelled) {
+        return
+      }
       clearSnapLines()
       if (!moved) {
         if (!store.view.settings.clickToCreate) {
@@ -232,6 +261,9 @@ export function beginCreateDrag(
       }
     },
     onMove(session: DragSession) {
+      if (cancelled) {
+        return
+      }
       const current = getStageService(store).contentMmFromClient(
         session.event.clientX,
         session.event.clientY,

@@ -135,9 +135,10 @@ function sharedRuntimePlugin(): Plugin {
 }
 
 export function designerFramePlugin(): Plugin {
-  let source: Promise<string> | undefined
+  let source: Promise<{ css: string; script: string }> | undefined
+  let isDevelopment = false
 
-  async function bundleFrame(): Promise<string> {
+  async function bundleFrame(): Promise<{ css: string; script: string }> {
     const output = await build(
       mergeConfig(createSharedConfig(), {
         base: './',
@@ -176,20 +177,39 @@ export function designerFramePlugin(): Plugin {
     if (!script || script.type !== 'chunk') {
       throw new Error('Missing designer iframe runtime')
     }
-    return `export default ${JSON.stringify({ css, script: script.code })}`
+    return { css, script: script.code }
   }
 
   return {
+    configResolved(config) {
+      isDevelopment = config.command === 'serve'
+    },
     load(id) {
       if (id === '\0virtual:print-studio-frame') {
         source ??= bundleFrame()
-        return source
+        return source.then((frame) => `export default ${JSON.stringify(frame)}`)
+      }
+      if (id === '\0virtual:print-studio-standalone-styles') {
+        if (isDevelopment) {
+          const entry = fileURLToPath(
+            new URL(
+              '../src/designer/frame/standalone-styles.ts',
+              import.meta.url,
+            ),
+          )
+          return `export { default } from ${JSON.stringify(entry)}`
+        }
+        source ??= bundleFrame()
+        return source.then(({ css }) => `export default ${JSON.stringify(css)}`)
       }
     },
     name: 'print-studio-designer-frame',
     resolveId(id) {
       if (id === 'virtual:print-studio-frame') {
         return '\0virtual:print-studio-frame'
+      }
+      if (id === 'virtual:print-studio-standalone-styles') {
+        return '\0virtual:print-studio-standalone-styles'
       }
     },
   }

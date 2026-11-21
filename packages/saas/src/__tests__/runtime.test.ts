@@ -57,6 +57,7 @@ describe('SaaS runtime', () => {
     contexts.push(context)
     context.use(createSaasClient({ api: { getWorkspace: async () => null } }), {
       exports: true,
+      preferences: false,
       workspace: true,
     })
     const save = context.commands.get('file.save')
@@ -88,7 +89,11 @@ describe('SaaS runtime', () => {
         setPreference,
       },
     })
-    await context.use(saas, { logout: false, preferences: true })
+    await context.use(saas, {
+      logout: false,
+      preferences: true,
+      workspace: false,
+    })
     expect(context.store().view.customCanvasColor).toBe('#123456')
     expect(context.store().ui.themeMode).toBe('system')
     context.store().ui.setThemeMode('light')

@@ -3,6 +3,7 @@ import { computed, defineComponent, ref } from 'vue'
 
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
+import { rectElement } from '@/elements/definitions/rect-element'
 
 import type { PluginContext } from '../plugins/plugin-context'
 import type { PluginDefinition } from '../plugins/types'
@@ -43,6 +44,42 @@ afterEach(() => {
 })
 
 describe('plugin runtime', () => {
+  it('removes an element when its owner unloads before its preview provider', () => {
+    const context = editor()
+    const preview = {}
+    const definition = { ...rectElement, type: 'test:scoped-element' }
+    const manifest: Omit<PluginDefinition['manifest'], 'id'> = {
+      apiVersion: '1.0',
+      permissions: ['canvas', 'document:write'],
+      version: '1.0.0',
+    }
+    context.use({
+      manifest: { ...manifest, id: 'test:element-owner' },
+      setup(api) {
+        api.canvas.registerElement(definition)
+      },
+    })
+    context.use({
+      manifest: { ...manifest, id: 'test:preview-owner' },
+      setup(api) {
+        api.canvas.registerElementPreview(definition.type, preview)
+      },
+    })
+    expect(context.elements.get(definition.type)?.previewComponent).toBe(
+      preview,
+    )
+
+    context.plugins.dispose('test:element-owner')
+    expect(context.elements.get(definition.type)).toBeUndefined()
+    expect(
+      context.elements
+        .listCreatable()
+        .some((item) => item.type === definition.type),
+    ).toBe(false)
+    context.plugins.dispose('test:preview-owner')
+    expect(context.elements.get(definition.type)).toBeUndefined()
+  })
+
   it('keeps command titles reactive through plugin registration and metadata access', () => {
     const context = editor()
     const title = ref('Initial title')

@@ -8,11 +8,8 @@ import type { EditorContext } from '../context/editor-context'
 import type { DesignerMountOptions, MountedDesigner } from '../types'
 import type { EntityReference } from './entities'
 
-import {
-  bindDesignerContext,
-  getDesignerContext,
-  unbindDesignerContext,
-} from './bindings'
+import { mountDesignerHost } from '../mount-designer-host'
+import { bindDesignerContext, unbindDesignerContext } from './bindings'
 import { createEditingFacade } from './editing'
 import { createElementsFacade } from './elements'
 import {
@@ -32,8 +29,6 @@ export function createDesignerFacade(
 ): Designer {
   let disposed = false
   let mountedDesigner: MountedDesigner | undefined
-  let mountPending = false
-  let mountCancelled = false
   const access = createFacadeAccess(ctx)
   const stateFacade = createStateFacade(ctx, access)
   const defaultElementType = options.defaultElementType ?? 'text'
@@ -163,65 +158,26 @@ export function createDesignerFacade(
     onDispose?.()
   }
 
-  function unmountDesigner(target = mountedDesigner): void {
-    if (!target && mountPending) {
-      // 视图尚未创建（挂载实现仍在异步加载），记录取消意图，由挂载流程消费
-      mountCancelled = true
-      return
-    }
-
-    target?.unmount()
-
-    if (mountedDesigner === target) {
-      mountedDesigner = undefined
-    }
+  function unmountDesigner(): void {
+    const mounted = mountedDesigner
+    mountedDesigner = undefined
+    mounted?.unmount()
   }
 
-  /** 统一挂载入口：视图运行时延迟加载，纯输出用法不进入设计器加载图 */
+  /** 统一挂载入口：纯输出用法不加载视图运行时。 */
   async function mountDesigner(options: DesignerMountOptions): Promise<void> {
     if (disposed) {
       throw new Error('Designer has been disposed')
     }
-
-    if (mountPending || getDesignerContext(studio).root) {
+    if (mountedDesigner) {
       throw new Error('A view is already mounted for this designer')
     }
 
     const target = resolveMountTarget(options.el)
-    mountPending = true
-
-    let viewStarted = false
-    try {
-      const { attachDesigner } = await import('../mount-print-designer')
-
-      if (disposed || mountCancelled) {
-        throw new DOMException('Designer unmounted before ready', 'AbortError')
-      }
-
-      const mounted = attachDesigner(target, { ...options, studio })
-      viewStarted = true
-      mountedDesigner = mounted
-      await mounted.ready
-      mountPending = false
-    } catch (error) {
-      mountPending = false
-      mountCancelled = false
-      if (
-        !viewStarted ||
-        !options.startup?.onRetry ||
-        options.startup.showLoading === false
-      ) {
-        unmountDesigner()
-      }
-      if (
-        !viewStarted &&
-        !(error instanceof DOMException && error.name === 'AbortError')
-      ) {
-        await ctx.errors.capture(error, { source: 'designer.mount' })
-        options.onError?.(error)
-      }
-      throw error
-    }
+    mountedDesigner = mountDesignerHost(studio, target, options, () => {
+      mountedDesigner = undefined
+    })
+    await mountedDesigner.ready
   }
 
   function resolveMountTarget(el: HTMLElement | string): HTMLElement {

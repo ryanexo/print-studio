@@ -101,6 +101,7 @@
     "close": "关闭"
   },
   "errors": {
-    "httpFailure": "请求失败：{status}"
+    "httpFailure": "请求失败：{status}",
+    "invalidApiResponse": "示例 API 返回了非 JSON 数据，请检查后端是否启动以及 EXAMPLE_API_PORT 是否被其他程序占用。"
   }
 }

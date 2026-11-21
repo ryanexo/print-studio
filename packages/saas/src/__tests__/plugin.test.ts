@@ -26,6 +26,7 @@ describe('SaaS persistence', () => {
       createSaasPlugin(client, {
         initialRevision: 7,
         initialSnapshot: initial,
+        preferences: false,
         saveDelayMs: 100,
         workspace: true,
       }),

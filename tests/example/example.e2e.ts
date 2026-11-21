@@ -128,8 +128,11 @@ test('opens the designer and saves a new template to the API', async ({
   )
   await designer.getByRole('button', { name: '文件' }).click()
   await designer.locator('[data-command="file.save"]').click()
-  expect((await saved).ok()).toBeTruthy()
-  await expect(page.getByRole('status')).toHaveText('模板已保存到后端 API')
+  const response = await saved
+  expect(response.ok()).toBeTruthy()
+  await expect(
+    page.getByRole('status').filter({ hasText: '模板已保存到后端 API' }),
+  ).toBeVisible()
   await dialog.getByRole('button', { name: '关闭' }).click()
   await expect(
     page.getByRole('heading', { name: '端到端打印模板' }),
@@ -155,9 +158,10 @@ test('shows the designer startup page after the template finishes loading', asyn
   await expect(dialog.locator('.example-dialog__loading')).toBeVisible()
   releaseRequest()
 
-  const frame = dialog.frameLocator('iframe')
-  await expect(frame.locator('.startup-loading')).toBeVisible()
+  const loading = dialog.locator('.example-editor__host > .startup-loading')
+  await expect(loading.getByRole('progressbar')).toBeVisible()
   await expect(dialog.locator('.example-dialog__loading')).toHaveCount(0)
+  const frame = dialog.frameLocator('iframe')
   await expect(frame.getByRole('button', { name: '钢笔（P）' })).toBeVisible()
-  await expect(frame.locator('.startup-loading')).toHaveCount(0)
+  await expect(loading).toHaveCount(0)
 })

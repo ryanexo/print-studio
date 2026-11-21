@@ -31,7 +31,7 @@ Vue 项目可改用 `useDesigner()`（见 [Vue 集成](./vue-designer)）；已�
     { name: 'onSave', type: '(document: PrintDocument) => Promise<void>', description: '保存回调；配置后 document.save() 把当前文档对象交给宿主处理（如 JSON.stringify 后上传服务端），未配置时 save() 抛错，见 [studio.document](./document)' },
     { name: 'defaultElementType', type: 'string', default: &quot;'text'&quot;, description: '默认元素类型；画布点击创建的元素类型' },
     { name: 'errors', type: 'ErrorRuntime', description: '错误运行时；不传时自动创建独立实例' },
-    { name: 'persistPreferences', type: 'boolean', default: 'true', description: '默认使用 localStorage 持久化主题、画布背景、面板布局和语言；设为 false 关闭宿主配置的持久化，插件仍可注册自己的后端' },
+    { name: 'persistPreferences', type: 'boolean', default: 'false', description: '设为 true 后使用 localStorage 持久化主题、画布背景、面板布局和语言；关闭宿主配置的持久化时插件仍可注册自己的后端' },
     { name: 'locale', type: 'string', description: '首次挂载时使用的语言，优先于已保存的语言' },
     { name: 'localeMessages', type: 'Record<string, Translations>', description: '按语言代码注册翻译，与内置及自定义加载器的翻译合并' },
     { name: 'preferenceStorage', type: 'PreferenceStorage', description: '偏好存储实现；自定义偏好读写位置，形状为 { get(key): string | null; set(key, value): void }，仅在 persistPreferences 启用时生效' },
@@ -145,15 +145,15 @@ interface DesignerMountOptions {
 }
 ```
 
-设计器视图按需加载：调用 `mount()` 时才拉取视图模块，纯输出用法不加载设计器代码。样式无需手动导入。
+设计器视图按需加载。`mount()` 会先显示库内置的加载页，宿主无需使用 Vue、手动导入样式或接管加载页。仅使用输出 API 时不会加载设计器视图。
 
-默认在 iframe 内挂载并显示加载页。独立部署可指定 `mode: 'standalone'`，由设计器接管页面主题、标题与语言，卸载时恢复原值，并显示全屏加载页。每个页面只能同时挂载一个独立设计器。两种模式共用启动流水线：`modules`（载入界面）、`designer`（装配内置及宿主插件）、`locale`（初始化语言）、`workspace`（挂载工作区）、`ready`（关闭加载页）。`startup.onStageChange` 可观察进度，`startup.showLoading: false` 可隐藏内置加载页。
+默认在 iframe 内挂载工作区，加载页覆盖挂载容器。独立部署可指定 `mode: 'standalone'` 显示全屏加载页，并由设计器接管页面主题、标题与语言，卸载时恢复原值。每个页面只能同时挂载一个独立设计器。两种模式共用启动流水线：`modules`（载入界面，10%）、`designer`（装配内置及宿主插件，60%）、`locale`（初始化语言，80%）、`workspace`（挂载工作区，95%）、`ready`（完成，100%）。`mount()` 在加载页关闭后完成；浏览器启用减少动态效果时直接关闭，无淡出动画。`startup.onStageChange` 可观察进度，`startup.showLoading: false` 可隐藏内置加载页。
 
 在 `setup({ use })` 中注册的插件按调用顺序安装，库会等待安装完成再进入 `locale` 阶段；卸载或启动失败会释放此次启动安装的插件。运行中可通过 `studio.use(...)` 安装插件。`mount()` 启动失败时拒绝 Promise；默认清理视图，配置 `startup.onRetry` 且未隐藏加载页时保留加载失败界面以便宿主接管重试。工作区发生根级渲染错误时可重置界面，当前文档和历史保留。
 
 ## 国际化
 
-库共享一套语言状态，默认简体中文（`zh-CN`）。通过 `locale` 指定初始语言，用 `localeMessages` 提供或补充语言包；未指定初始语言时，挂载会从偏好存储恢复语言。`await studio.setLocale(locale)` 切换共享语言并使用该实例的偏好存储。iframe 模式不修改宿主页面的 `<html lang>`。
+库共享一套语言状态，默认简体中文（`zh-CN`）。通过 `locale` 指定初始语言，用 `localeMessages` 提供或补充语言包；多个实例的语言包按注册顺序合并，实例销毁时移除其贡献并恢复其余翻译。未指定初始语言且已配置偏好存储时，挂载会从偏好存储恢复语言。`await studio.setLocale(locale)` 切换共享语言并使用该实例的偏好存储。iframe 模式不修改宿主页面的 `<html lang>`。
 
 ```ts
 const studio = createDesigner({

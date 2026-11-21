@@ -124,7 +124,7 @@ function createWorkspacePersistence(
   ctx: PluginContext,
   client: SaasClient,
   options: SaasPluginOptions,
-  preparedWorkspace?: null | SaasWorkspaceRecord,
+  lifecycle: WorkspaceLifecycle,
 ) {
   const disposers: (() => void)[] = []
   disposers.push(ctx.document.suspendPersistence())
@@ -140,10 +140,18 @@ function createWorkspacePersistence(
   let initialFailure: unknown
   let ready = false
   let timer: ReturnType<typeof setTimeout> | undefined
+  let queuedChanges = false
   const initialDocument = JSON.stringify(ctx.document.getPersistentDocument())
   let initialized: Promise<void>
-  if (preparedWorkspace !== undefined) {
-    initializePreparedWorkspace(preparedWorkspace)
+  if (lifecycle.preparedWorkspace !== undefined) {
+    try {
+      initializePreparedWorkspace(lifecycle.preparedWorkspace)
+    } catch (error) {
+      for (const dispose of disposers.reverse()) {
+        dispose()
+      }
+      throw error
+    }
     ready = true
     initialized = Promise.resolve()
   } else if (options.initialRevision !== undefined || options.initialSnapshot) {
@@ -187,20 +195,23 @@ function createWorkspacePersistence(
   }
 
   async function initializeWorkspace(): Promise<void> {
+    if (lifecycle.waitForPreviousSave) {
+      await lifecycle.waitForPreviousSave
+      if (disposed) {
+        return
+      }
+    }
     const workspace = await client.getWorkspace()
     if (disposed) {
       return
     }
+    if (workspace || lifecycle.validateExistingWorkspace) {
+      assertWorkspaceMatches(
+        JSON.stringify(ctx.document.getPersistentDocument()),
+      )
+    }
     if (!workspace) {
       return
-    }
-    if (
-      JSON.stringify(ctx.document.getPersistentDocument()) !== initialDocument
-    ) {
-      conflict = true
-      throw new DesignerException(transSaas('conflict'), {
-        code: 'saas.conflict',
-      })
     }
     const result = ctx.document.normalize(workspace.document)
     if (result.skippedTypes.length > 0) {
@@ -211,13 +222,32 @@ function createWorkspacePersistence(
         { code: 'document.unsupported-elements' },
       )
     }
+    if (lifecycle.validateExistingWorkspace) {
+      assertWorkspaceMatches(JSON.stringify(result.document))
+      revision = workspace.revision
+      savedSnapshot = initialDocument
+      return
+    }
     ctx.document.load(result.document)
     revision = workspace.revision
     savedSnapshot = JSON.stringify(ctx.document.getPersistentDocument())
   }
 
+  function assertWorkspaceMatches(snapshot: string): void {
+    if (snapshot !== initialDocument) {
+      conflict = true
+      throw new DesignerException(transSaas('conflict'), {
+        code: 'saas.conflict',
+      })
+    }
+  }
+
   function scheduleSave(): void {
     if (disposed || failed) {
+      return
+    }
+    if (!ready) {
+      queuedChanges = true
       return
     }
     clearTimeout(timer)
@@ -284,6 +314,7 @@ function createWorkspacePersistence(
       retryDelay = 1000
     })()
     saving = operation
+    lifecycle.onSaveStarted?.(operation)
     try {
       await operation
     } finally {
@@ -294,7 +325,8 @@ function createWorkspacePersistence(
   disposers.push(ctx.events.on('document:changed', scheduleSave))
   void initialized.then(
     () => {
-      if (!options.initialSnapshot && savedSnapshot === '') {
+      if (queuedChanges || (!options.initialSnapshot && savedSnapshot === '')) {
+        queuedChanges = false
         scheduleSave()
       }
     },
@@ -503,18 +535,23 @@ export function createSaasPlugin(
   client: SaasClient,
   options: SaasPluginOptions = {},
 ): PluginDefinition {
-  const service = createSaasServicePlugin(client, options)
-  if (
-    !options.preferences &&
-    !options.authenticate &&
-    !options.discoverFeatures
-  ) {
+  const workspace = options.workspace ?? true
+  const service = createSaasServicePlugin(client, {
+    ...options,
+    exports: options.exports ?? true,
+    templates: options.templates ?? true,
+    workspace,
+  })
+  const preferences = options.preferences ?? workspace
+  if (!preferences && !options.authenticate && !options.discoverFeatures) {
     return service
   }
   return {
     manifest: {
       ...service.manifest,
-      permissions: [...(service.manifest.permissions ?? []), 'preferences'],
+      permissions: preferences
+        ? [...(service.manifest.permissions ?? []), 'preferences']
+        : service.manifest.permissions,
     },
     async setup(ctx) {
       const config = options.discoverFeatures
@@ -528,7 +565,7 @@ export function createSaasPlugin(
       }
       ctx.signal.throwIfAborted()
       const workspace = options.workspace ?? config?.features.workspace ?? true
-      if (options.preferences ?? (options.discoverFeatures && workspace)) {
+      if (options.preferences ?? workspace) {
         const initial = await client.getPreferences()
         ctx.signal.throwIfAborted()
         const storage = createSaasPreferenceStorage(
@@ -561,10 +598,17 @@ export function createSaasPlugin(
   }
 }
 
+interface WorkspaceLifecycle {
+  onSaveStarted?: (save: Promise<void>) => void
+  preparedWorkspace?: null | SaasWorkspaceRecord
+  validateExistingWorkspace?: boolean
+  waitForPreviousSave?: Promise<void>
+}
+
 export function createSaasServicePlugin(
   client: SaasClient,
   options: SaasPluginOptions = {},
-  preparedWorkspace?: null | SaasWorkspaceRecord,
+  lifecycle: WorkspaceLifecycle = {},
 ): PluginDefinition {
   return {
     manifest: {
@@ -587,7 +631,7 @@ export function createSaasServicePlugin(
       try {
         disposers.push(ctx.locales.register(locale))
         const persistence = options.workspace
-          ? createWorkspacePersistence(ctx, client, options, preparedWorkspace)
+          ? createWorkspacePersistence(ctx, client, options, lifecycle)
           : undefined
         if (persistence) {
           disposers.push(persistence.dispose)

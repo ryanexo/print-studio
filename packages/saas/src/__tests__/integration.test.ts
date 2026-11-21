@@ -11,6 +11,7 @@ import { createEditorContext } from '@/designer/context/editor-context'
 import type { SaasClient } from '../types'
 
 import { createSaasClient } from '../integration'
+import { createSaasPreferenceStorage } from '../preferences'
 
 function json(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), {
@@ -26,6 +27,345 @@ afterEach(() => {
 })
 
 describe('optional SaaS integration', () => {
+  it('cancels queued preference writes without treating them as saved', async () => {
+    const setPreference = vi.fn(async () => {})
+    const client = createSaasClient({ api: { setPreference } })
+    const storage = createSaasPreferenceStorage(
+      client,
+      { theme: 'light' },
+      vi.fn(),
+    )
+    storage.set('theme', 'dark')
+    storage.deactivate()
+    storage.activate()
+    storage.set('theme', 'dark')
+    await vi.waitFor(() => expect(setPreference).toHaveBeenCalledOnce())
+    expect(setPreference).toHaveBeenCalledWith('theme', 'dark')
+    expect(storage.get('theme')).toBe('dark')
+    storage.dispose()
+  })
+
+  it('restores the requested preference after a pending write completes', async () => {
+    let finishFirst: () => void = () => {}
+    const first = new Promise<void>((resolve) => {
+      finishFirst = resolve
+    })
+    const setPreference = vi
+      .fn<(key: string, value: string) => Promise<void>>()
+      .mockReturnValueOnce(first)
+      .mockResolvedValue(undefined)
+    const client = createSaasClient({ api: { setPreference } })
+    const storage = createSaasPreferenceStorage(
+      client,
+      { theme: 'light' },
+      vi.fn(),
+    )
+
+    storage.set('theme', 'dark')
+    await vi.waitFor(() => expect(setPreference).toHaveBeenCalledOnce())
+    storage.set('theme', 'blue')
+    storage.deactivate()
+    storage.activate()
+    storage.set('theme', 'light')
+    finishFirst()
+
+    await vi.waitFor(() => expect(setPreference).toHaveBeenCalledTimes(2))
+    expect(setPreference.mock.calls).toEqual([
+      ['theme', 'dark'],
+      ['theme', 'light'],
+    ])
+    expect(storage.get('theme')).toBe('light')
+    storage.dispose()
+  })
+
+  it('does not roll back a newer preference when an older write fails', async () => {
+    let failFirst: (error: Error) => void = () => {}
+    const first = new Promise<void>((_resolve, reject) => {
+      failFirst = reject
+    })
+    const setPreference = vi
+      .fn<(key: string, value: string) => Promise<void>>()
+      .mockReturnValueOnce(first)
+      .mockResolvedValue(undefined)
+    const onError = vi.fn()
+    const client = createSaasClient({ api: { setPreference } })
+    const storage = createSaasPreferenceStorage(
+      client,
+      { theme: 'light' },
+      onError,
+    )
+
+    storage.set('theme', 'dark')
+    await vi.waitFor(() => expect(setPreference).toHaveBeenCalledOnce())
+    storage.deactivate()
+    storage.activate()
+    storage.set('theme', 'dark')
+    failFirst(new Error('first write failed'))
+
+    await vi.waitFor(() => expect(setPreference).toHaveBeenCalledTimes(2))
+    expect(onError).toHaveBeenCalledOnce()
+    expect(storage.get('theme')).toBe('dark')
+    storage.dispose()
+  })
+
+  it('tracks a completed write when a later queued preference was canceled', async () => {
+    let finishFirst: () => void = () => {}
+    const first = new Promise<void>((resolve) => {
+      finishFirst = resolve
+    })
+    const setPreference = vi
+      .fn<(key: string, value: string) => Promise<void>>()
+      .mockReturnValueOnce(first)
+      .mockResolvedValue(undefined)
+    const client = createSaasClient({ api: { setPreference } })
+    const storage = createSaasPreferenceStorage(
+      client,
+      { theme: 'light' },
+      vi.fn(),
+    )
+
+    storage.set('theme', 'dark')
+    await vi.waitFor(() => expect(setPreference).toHaveBeenCalledOnce())
+    storage.set('theme', 'blue')
+    storage.deactivate()
+    finishFirst()
+    await vi.waitFor(() => expect(storage.get('theme')).toBe('dark'))
+    storage.activate()
+    storage.set('theme', 'blue')
+
+    await vi.waitFor(() => expect(setPreference).toHaveBeenCalledTimes(2))
+    expect(setPreference).toHaveBeenLastCalledWith('theme', 'blue')
+    storage.dispose()
+  })
+
+  it('merges partial defaults and respects discovered and explicitly disabled capabilities', async () => {
+    const getWorkspace = vi.fn(async () => null)
+    const getPreferences = vi.fn(async () => {
+      return {}
+    })
+    const client = createSaasClient({
+      api: {
+        getConfig: async () => {
+          return {
+            features: { exports: false, templates: false, workspace: true },
+            mode: 'saas',
+          }
+        },
+        getPreferences,
+        getWorkspace,
+      },
+    })
+    const first = createEditorContext()
+    const second = createEditorContext()
+    try {
+      await first.use(client, { workspace: true })
+      expect(getWorkspace).toHaveBeenCalledTimes(1)
+      expect(getPreferences).toHaveBeenCalledTimes(1)
+      expect(first.templateLibrary.get('saas')).toBeDefined()
+
+      await second.use(client, { discoverFeatures: true, preferences: false })
+      expect(getWorkspace).toHaveBeenCalledTimes(2)
+      expect(getPreferences).toHaveBeenCalledTimes(1)
+      expect(second.templateLibrary.get('saas')).toBeUndefined()
+    } finally {
+      first.dispose?.()
+      second.dispose?.()
+    }
+  })
+
+  it('waits for a previous workspace save before revalidating a prepared plugin', async () => {
+    let remote = { document: createSeedDocument(), revision: 3, updatedAt: 1 }
+    let finishSave: () => void = () => {}
+    const saving = new Promise<void>((resolve) => {
+      finishSave = resolve
+    })
+    const getWorkspace = vi.fn(async () => structuredClone(remote))
+    const saveWorkspace = vi.fn(
+      async (revision: number, document: PrintDocument) => {
+        await saving
+        remote = {
+          document: structuredClone(document),
+          revision: revision + 1,
+          updatedAt: 2,
+        }
+        return { revision: remote.revision, updatedAt: remote.updatedAt }
+      },
+    )
+    const prepared = await createSaasClient({
+      api: { getWorkspace, saveWorkspace },
+    }).prepare({ exports: false, preferences: false, templates: false })
+    const studio = createDesigner(prepared.designerOptions)
+    try {
+      await studio.use(prepared.plugin)
+      studio.document.rename('Pending save')
+      const save = studio.document.save()
+      await vi.waitFor(() => expect(saveWorkspace).toHaveBeenCalledOnce())
+      studio.plugins.disable('saas:services')
+      const enabling = studio.plugins.enable('saas:services')
+      await Promise.resolve()
+      expect(getWorkspace).toHaveBeenCalledTimes(1)
+
+      finishSave()
+      await save
+      await enabling
+      expect(getWorkspace).toHaveBeenCalledTimes(2)
+      expect(studio.plugins.status('saas:services')).toBe('enabled')
+    } finally {
+      finishSave()
+      studio.dispose()
+      prepared.dispose()
+    }
+  })
+
+  it('rechecks the remote revision when a prepared plugin is re-enabled', async () => {
+    vi.useFakeTimers()
+    let remote = { document: createSeedDocument(), revision: 3, updatedAt: 1 }
+    const getWorkspace = vi.fn(async () => structuredClone(remote))
+    const saveWorkspace = vi.fn(
+      async (revision: number, document: PrintDocument) => {
+        remote = {
+          document: structuredClone(document),
+          revision: revision + 1,
+          updatedAt: 2,
+        }
+        return { revision: remote.revision, updatedAt: remote.updatedAt }
+      },
+    )
+    const setPreference = vi.fn(async () => {})
+    const client = createSaasClient({
+      api: {
+        getPreferences: async () => {
+          return {}
+        },
+        getWorkspace,
+        saveWorkspace,
+        setPreference,
+      },
+    })
+    const prepared = await client.prepare({
+      exports: false,
+      saveDelayMs: 10000,
+      templates: false,
+    })
+    const studio = createDesigner(prepared.designerOptions)
+    try {
+      await studio.use(prepared.plugin)
+      studio.document.rename('Saved once')
+      await studio.document.save()
+      expect(saveWorkspace.mock.calls[0][0]).toBe(3)
+      studio.plugins.disable('saas:services')
+      prepared.designerOptions.preferenceStorage?.set('theme', 'ignored')
+      await Promise.resolve()
+      expect(setPreference).not.toHaveBeenCalled()
+
+      await studio.plugins.enable('saas:services')
+      prepared.designerOptions.preferenceStorage?.set('theme', 'dark')
+      await Promise.resolve()
+      expect(setPreference).toHaveBeenCalledWith('theme', 'dark')
+      studio.document.rename('Saved twice')
+      await studio.document.save()
+      expect(saveWorkspace.mock.calls[1][0]).toBe(4)
+      expect(getWorkspace).toHaveBeenCalledTimes(2)
+
+      studio.plugins.disable('saas:services')
+      studio.document.rename('Local changes while disabled')
+      await expect(
+        studio.plugins.enable('saas:services'),
+      ).rejects.toMatchObject({
+        code: 'saas.conflict',
+      })
+      expect(studio.document.data.name).toBe('Local changes while disabled')
+      expect(saveWorkspace).toHaveBeenCalledTimes(2)
+      studio.document.load(remote.document)
+      await studio.plugins.enable('saas:services')
+      studio.plugins.uninstall('saas:services')
+      await studio.use(prepared.plugin)
+      expect(studio.plugins.status('saas:services')).toBe('enabled')
+    } finally {
+      studio.dispose()
+      prepared.dispose()
+    }
+  })
+
+  it('blocks preference writes while a prepared workspace is being revalidated', async () => {
+    const remote = { document: createSeedDocument(), revision: 3, updatedAt: 1 }
+    let complete: (value: typeof remote) => void = () => {}
+    const pending = new Promise<typeof remote>((resolve) => {
+      complete = resolve
+    })
+    const getWorkspace = vi
+      .fn()
+      .mockResolvedValueOnce(remote)
+      .mockReturnValueOnce(pending)
+    const setPreference = vi.fn(async () => {})
+    const prepared = await createSaasClient({
+      api: {
+        getPreferences: async () => {
+          return {}
+        },
+        getWorkspace,
+        setPreference,
+      },
+    }).prepare({ exports: false, templates: false })
+    const studio = createDesigner(prepared.designerOptions)
+    try {
+      const storage = prepared.designerOptions.preferenceStorage
+      storage?.set('theme', 'before install')
+      await studio.use(prepared.plugin)
+      studio.plugins.disable('saas:services')
+      const enabling = studio.plugins.enable('saas:services')
+      storage?.set('theme', 'while checking workspace')
+      await Promise.resolve()
+      expect(setPreference).not.toHaveBeenCalled()
+
+      complete(remote)
+      await enabling
+      storage?.set('theme', 'dark')
+      await vi.waitFor(() => expect(setPreference).toHaveBeenCalledOnce())
+      expect(setPreference).toHaveBeenCalledWith('theme', 'dark')
+    } finally {
+      studio.dispose()
+      prepared.dispose()
+    }
+  })
+
+  it('re-enables an unchanged new workspace before its first save', async () => {
+    let remote: null | {
+      document: PrintDocument
+      revision: number
+      updatedAt: number
+    } = null
+    const getWorkspace = vi.fn(async () => remote)
+    const saveWorkspace = vi.fn(
+      async (_revision: number, document: PrintDocument) => {
+        remote = { document, revision: 1, updatedAt: 1 }
+        return { revision: 1, updatedAt: 1 }
+      },
+    )
+    const prepared = await createSaasClient({
+      api: { getWorkspace, saveWorkspace },
+    }).prepare({
+      exports: false,
+      preferences: false,
+      saveDelayMs: 10000,
+      templates: false,
+    })
+    const studio = createDesigner(prepared.designerOptions)
+    try {
+      await studio.use(prepared.plugin)
+      studio.plugins.disable('saas:services')
+      await studio.plugins.enable('saas:services')
+      expect(studio.plugins.status('saas:services')).toBe('enabled')
+      expect(getWorkspace).toHaveBeenCalledTimes(2)
+      await studio.document.save()
+      expect(saveWorkspace).toHaveBeenCalledOnce()
+      expect(saveWorkspace.mock.calls[0][0]).toBe(0)
+    } finally {
+      studio.dispose()
+      prepared.dispose()
+    }
+  })
+
   it('does not contact SaaS when creating the client or a normal editor', () => {
     const fetcher = vi.fn<typeof fetch>()
     const client = createSaasClient({ fetcher })
@@ -146,6 +486,7 @@ describe('optional SaaS integration', () => {
         exports: true,
         logout: false,
         templates: true,
+        workspace: false,
       })
       expect(fetcher).not.toHaveBeenCalled()
       expect(context.templateLibrary.get('saas')).toBeDefined()
@@ -167,7 +508,11 @@ describe('optional SaaS integration', () => {
     const original = context.commands.get('export.html')
     const later = { id: 'export.html', run: vi.fn(), title: 'Host export' }
     try {
-      context.plugins.use(client, { exports: true, logout: false })
+      context.plugins.use(client, {
+        exports: true,
+        logout: false,
+        workspace: false,
+      })
       context.plugins.use({
         manifest: {
           apiVersion: '1.0',
@@ -208,7 +553,11 @@ describe('optional SaaS integration', () => {
     })
     const context = createEditorContext()
     try {
-      context.plugins.use(client, { exports: true, logout: false })
+      context.plugins.use(client, {
+        exports: true,
+        logout: false,
+        workspace: false,
+      })
       const exporting = context.commands.execute('export.html')
       const rejection = expect(exporting).rejects.toMatchObject({
         name: 'AbortError',
@@ -330,6 +679,7 @@ describe('optional SaaS integration', () => {
     try {
       context.plugins.use(client, {
         logout: false,
+        preferences: false,
         saveDelayMs: 20,
         workspace: true,
       })
@@ -370,7 +720,7 @@ describe('optional SaaS integration', () => {
     const context = createEditorContext()
     const name = context.store().document.data.name
     try {
-      context.plugins.use(client, { workspace: true })
+      context.plugins.use(client, { preferences: false, workspace: true })
       context.plugins.dispose('saas:services')
       const document = createSeedDocument()
       document.name = 'Remote'
@@ -393,6 +743,7 @@ describe('optional SaaS integration', () => {
         context.plugins.use(client, {
           exports: true,
           initialRevision: 0,
+          preferences: false,
           templates: true,
           workspace: true,
         }),

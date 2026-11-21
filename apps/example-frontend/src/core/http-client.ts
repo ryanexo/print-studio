@@ -1,5 +1,10 @@
 import { trans } from '@printstack/print-studio'
 
+function hasJsonContent(response: Response): boolean {
+  const mediaType = response.headers.get('content-type')?.split(';', 1)[0]
+  return /^application\/(?:[\w.+-]+\+)?json$/i.test(mediaType?.trim() ?? '')
+}
+
 export async function request(
   url: string,
   init?: RequestInit,
@@ -10,7 +15,7 @@ export async function request(
   }
 
   let message = trans('example.errors.httpFailure', { status: response.status })
-  if (response.headers.get('content-type')?.includes('application/json')) {
+  if (hasJsonContent(response)) {
     const body: unknown = await response.json()
     if (
       body &&
@@ -29,5 +34,8 @@ export async function requestJson<T>(
   init?: RequestInit,
 ): Promise<T> {
   const response = await request(url, init)
+  if (!hasJsonContent(response)) {
+    throw new Error(trans('example.errors.invalidApiResponse'))
+  }
   return response.json()
 }

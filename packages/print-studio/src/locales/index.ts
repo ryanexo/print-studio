@@ -33,7 +33,31 @@ let loaders = [createLocalLocaleLoader()]
 let requestId = 0
 const loaded = new Set([DEFAULT_LOCALE])
 const pending = new Map<string, Promise<LocaleLoadResult>>()
-const registeredMessages = new Map<string, Translations>()
+const baseMessages = new Map<string, Translations>([
+  [DEFAULT_LOCALE, defaultMessages],
+])
+const registrations: Record<string, Translations>[] = []
+
+function composeMessages(locale: string, base: Translations): Translations {
+  return mergeTranslations([
+    base,
+    ...registrations.flatMap((registration) => {
+      return registration[locale] ? [registration[locale]] : []
+    }),
+  ])
+}
+
+function refreshRegisteredMessages(locales: string[]): void {
+  for (const locale of locales) {
+    const base =
+      baseMessages.get(locale) ??
+      (locale === DEFAULT_LOCALE ? defaultMessages : {})
+    i18n.global.setLocaleMessage(
+      locale,
+      withPluginLocaleMessages(locale, composeMessages(locale, base)),
+    )
+  }
+}
 
 export function configureAppI18n(options: AppI18nOptions): void {
   if ('storage' in options) {
@@ -49,7 +73,10 @@ export function configureAppI18n(options: AppI18nOptions): void {
       : [createLocalLocaleLoader()]
     loaded.clear()
     pending.clear()
-    if (!options.loaders && !registeredMessages.has(DEFAULT_LOCALE)) {
+    baseMessages.clear()
+    if (!options.loaders) {
+      baseMessages.set(DEFAULT_LOCALE, defaultMessages)
+      refreshRegisteredMessages([DEFAULT_LOCALE])
       loaded.add(DEFAULT_LOCALE)
     }
   }
@@ -57,20 +84,26 @@ export function configureAppI18n(options: AppI18nOptions): void {
 
 export function registerLocaleMessages(
   packs: Record<string, Translations>,
-): void {
+): () => void {
   const entries = Object.entries(packs)
+  const registration: Record<string, Translations> = {}
   for (const [locale, messages] of entries) {
     if (!isValidLocale(locale) || !isTranslations(messages)) {
       throw new Error(`Invalid locale messages: ${locale}`)
     }
+    registration[locale] = mergeTranslations([messages])
   }
-  for (const [locale, messages] of entries) {
-    registeredMessages.set(
-      locale,
-      mergeTranslations([registeredMessages.get(locale) ?? {}, messages]),
-    )
-    loaded.delete(locale)
-    pending.delete(locale)
+  registrations.push(registration)
+  const locales = Object.keys(registration)
+  refreshRegisteredMessages(locales)
+  let active = true
+  return () => {
+    if (!active) {
+      return
+    }
+    active = false
+    registrations.splice(registrations.indexOf(registration), 1)
+    refreshRegisteredMessages(locales)
   }
 }
 
@@ -118,20 +151,7 @@ function load(locale: string): Promise<LocaleLoadResult> {
         }
       }
 
-      const registered = registeredMessages.get(locale)
-      if (registered) {
-        sources.push(registered)
-      }
       const messages = mergeTranslations(sources)
-      if (!hasTranslationMessages(messages)) {
-        if (failures.length === 1) {
-          throw failures[0]
-        }
-        if (failures.length > 1) {
-          throw new AggregateError(failures, `Failed to load locale: ${locale}`)
-        }
-        throw new Error(`No locale messages found for ${locale}`)
-      }
       return { failures, messages }
     })
     .finally(() => {
@@ -158,19 +178,39 @@ export async function applyLocale(
     if (!isValidLocale(locale)) {
       throw new Error(`Invalid locale: ${locale}`)
     }
+    const registeredMessages = composeMessages(
+      locale,
+      baseMessages.get(locale) ?? {},
+    )
+    if (loaded.has(locale) && !hasTranslationMessages(registeredMessages)) {
+      loaded.delete(locale)
+    }
     if (!loaded.has(locale)) {
       const result = await load(locale)
       if (options.signal?.aborted || currentRequest !== requestId) {
         return false
       }
+      const base =
+        locale === DEFAULT_LOCALE
+          ? mergeTranslations([defaultMessages, result.messages])
+          : result.messages
+      const messages = composeMessages(locale, base)
+      if (!hasTranslationMessages(messages)) {
+        if (result.failures.length === 1) {
+          throw result.failures[0]
+        }
+        if (result.failures.length > 1) {
+          throw new AggregateError(
+            result.failures,
+            `Failed to load locale: ${locale}`,
+          )
+        }
+        throw new Error(`No locale messages found for ${locale}`)
+      }
+      baseMessages.set(locale, base)
       i18n.global.setLocaleMessage(
         locale,
-        withPluginLocaleMessages(
-          locale,
-          locale === DEFAULT_LOCALE
-            ? mergeTranslations([defaultMessages, result.messages])
-            : result.messages,
-        ),
+        withPluginLocaleMessages(locale, messages),
       )
       failures.push(...result.failures)
       if (result.failures.length === 0) {
@@ -208,6 +248,10 @@ export async function restoreLocale(
   fallback = DEFAULT_LOCALE,
   options: LocaleOperationOptions = { onError, storage },
 ): Promise<boolean> {
+  if (options.signal?.aborted) {
+    return false
+  }
+
   let stored: unknown
   try {
     stored = options.storage?.get()

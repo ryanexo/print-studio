@@ -20,6 +20,7 @@ import { beginMarqueeDrag } from '@/designer/interactions/marquee'
 import { beginMoveDrag } from '@/designer/interactions/move'
 import { importElementFile } from '@/designer/services/element-drop'
 import { getStageService } from '@/designer/services/stage-service'
+import { findToolById } from '@/designer/tools'
 import { trans } from '@/locales/runtime'
 
 import ElementRenderer from './element-renderer.vue'
@@ -172,10 +173,8 @@ function onSurfacePointerDown(event: PointerEvent): void {
     beginMarqueeDrag(store, event, props.page)
     return
   }
-  const toolDefinition = store.view.activeTool.startsWith('element:')
-    ? ctx.elements.get(store.view.activeTool.slice('element:'.length))
-    : undefined
-  if (toolDefinition) {
+  const activeTool = findToolById(store.view.activeTool, ctx.elements)
+  if (activeTool?.kind === 'element' && activeTool.elementType) {
     // 选区操作优先于任何工具：指针位于选中元素本体上时只触发移动
     // （缩放/旋转由选框手柄自行处理；线等点驱动元素按图形本体命中而非包围盒）
     const target = pageSelectionNodes().find((node) => {
@@ -185,7 +184,7 @@ function onSurfacePointerDown(event: PointerEvent): void {
       beginMoveDrag(store, event, target.id, props.page)
       return
     }
-    beginCreateDrag(store, event, toolDefinition.type, props.page)
+    beginCreateDrag(store, event, activeTool.elementType, props.page, ctx)
   }
 }
 

@@ -7,6 +7,7 @@ import { createErrorRuntime } from '@/components/error-fallback/core'
 import { PX_PER_MM } from '@/core/units'
 import { registerBuiltinElements } from '@/elements'
 
+import { getEditorContext } from '../context/editor-context'
 import { beginCreateDrag } from '../interactions/create'
 import { beginGuideDrag } from '../interactions/guides'
 import { beginMarqueeDrag } from '../interactions/marquee'
@@ -281,6 +282,7 @@ describe('creation snapping', () => {
         pointerEvent('pointerdown', 20.3, 80),
         type,
         store.page.active,
+        getEditorContext(),
       )
       dispatchPointer('pointermove', 59.7, 50.3)
 
@@ -313,6 +315,7 @@ describe('creation snapping', () => {
       pointerEvent('pointerdown', 80, 90),
       'line',
       store.page.active,
+      getEditorContext(),
     )
     dispatchPointer('pointermove', 59.8, 40.2, true)
     const points = requireValue(requireValue(store.element.draftElement).points)
@@ -324,7 +327,13 @@ describe('creation snapping', () => {
     const page = store.page.active
     store.view.updateSettings({ snapToElements: true })
     store.element.add('rect', { height: 30, width: 40, x: 20, y: 20 })
-    beginCreateDrag(store, pointerEvent('pointerdown', 10, 80), 'line', page)
+    beginCreateDrag(
+      store,
+      pointerEvent('pointerdown', 10, 80),
+      'line',
+      page,
+      getEditorContext(),
+    )
     dispatchPointer('pointermove', 59.7, 50.3)
     expect(store.view.snapLines.v).toEqual([60])
     dispatchPointer('pointercancel', 60, 50)
@@ -503,7 +512,7 @@ describe('dragging across viewport changes', () => {
         store.element.add('rect', { height: 5, width: 5, x: 30, y: 35 })
         beginMarqueeDrag(store, begin, page)
       } else {
-        beginCreateDrag(store, begin, type, page)
+        beginCreateDrag(store, begin, type, page, getEditorContext())
       }
       dispatchPointer('pointermove', 50, 60)
       const layout = requireValue(store.view.getLayout(page.id))

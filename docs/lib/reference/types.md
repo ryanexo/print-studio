@@ -196,7 +196,7 @@ interface PreferenceStorage {
 }
 ```
 
-自动草稿与界面偏好的存储契约：`storage: false` 关闭自动草稿，`preferenceStorage` 仅在 `persistPreferences: true` 时使用（缺省为 localStorage 实现），用于保存主题、画布背景与面板布局偏好。
+自动草稿与界面偏好的存储契约：`storage: false` 关闭自动草稿；偏好持久化默认关闭，`preferenceStorage` 仅在 `persistPreferences: true` 时使用（缺省为 localStorage 实现），用于保存主题、画布背景、面板布局与语言偏好。
 
 ## 反序列化
 

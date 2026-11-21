@@ -3,6 +3,7 @@ import { createApp, h } from 'vue'
 import type { Designer } from '@/designer-types'
 
 import type { PrintPreviewSource } from '../components/dialogs/print-preview-source'
+import type { StartupWorkspace } from '../startup/bootstrap'
 import type { ThemeMode } from '../stores/types'
 import type { PrintDesignerProps } from '../types'
 
@@ -13,8 +14,7 @@ export interface DesignerFrameProps extends PrintDesignerProps {
   'onDirty-change'?: (dirty: boolean) => void
   onDispose(): void
   onError(error: unknown): void
-  onReady(): void
-  onStartupFailure?(error: unknown): void
+  onReady?(): void
   preview?: {
     onError(error: unknown): void
     onReady(element: HTMLIFrameElement, warnings: string[]): void
@@ -22,6 +22,7 @@ export interface DesignerFrameProps extends PrintDesignerProps {
     themeMode?: ThemeMode
     timeoutMs?: number
   }
+  registerWorkspace?(workspace: StartupWorkspace): void
   setup?: (host: Pick<Designer, 'use'>) => Promise<void> | void
   standalone?: boolean
 }
@@ -40,7 +41,6 @@ export function mountDesignerView(
   })
   app.config.errorHandler = (error) => {
     props.onError(error)
-    props.onStartupFailure?.(error)
   }
 
   try {

@@ -172,7 +172,7 @@ studio.use(myTemplateLibrary)
 | 配置项 | 默认行为 | 关闭 | 自定义存储 |
 | --- | --- | --- | --- |
 | **草稿（未保存的模板数据）** | 默认关闭；传入 `storage` 后自动保存和恢复 | `storage: false` | `storage: { get(): string \| null, set(json) }`，实现 `DocumentStorage` 接口 |
-| **偏好设置（主题等界面偏好）** | 默认从 `localStorage` 读取，变更时写回 | `persistPreferences: false` | `preferenceStorage: { get(key), set(key, value) }`，实现 `PreferenceStorage` 接口 |
+| **偏好设置（主题等界面偏好）** | 默认关闭；设置 `persistPreferences: true` 后从 `localStorage` 读取并写回 | `persistPreferences: false` | 启用后传入 `preferenceStorage: { get(key), set(key, value) }`，实现 `PreferenceStorage` 接口 |
 
 宿主系统统一管理模板时，保持草稿关闭并配置 `onSave` 即可。
 

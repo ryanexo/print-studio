@@ -20,7 +20,7 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5189,
     proxy: {
-      '/api': `http://127.0.0.1:${process.env.EXAMPLE_API_PORT ?? 4310}`,
+      '/api': `http://127.0.0.1:${process.env.EXAMPLE_API_PORT ?? 14310}`,
     },
     strictPort: true,
   },
