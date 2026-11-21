@@ -38,7 +38,6 @@ import { useEditorStore } from '@/designer/stores/editor-store'
 import { TemplateLibraryRegistry } from '@/designer/template-library/registry'
 import { GuideRegistry } from '@/designer/tutorials/guide-registry'
 import { registerBuiltinGuideTargets } from '@/designer/tutorials/guide-targets'
-import { createDesignerLocale } from '@/locales/designer-locale'
 import { parserRegistry } from '@/parser'
 import { createBrowserOutput } from '@/runtime/browser-output'
 
@@ -73,7 +72,6 @@ export interface EditorContext {
   getSelection(): SelectionSnapshot
   /** 教程和宿主扩展共享的语义目标注册中心 */
   readonly guides: GuideRegistry
-  readonly locale: ReturnType<typeof createDesignerLocale>
   output?: ReturnType<typeof createBrowserOutput>
   /** 解析器注册中心（复用既有单例） */
   readonly parsers: typeof parserRegistry
@@ -125,7 +123,6 @@ export function getEditorContext(): EditorContext {
       }
     },
     guides,
-    locale: createDesignerLocale(preferences, errors),
     parsers: parserRegistry,
     plugins: new PluginManager(() => ctx),
     preferences,

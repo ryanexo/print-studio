@@ -1,5 +1,7 @@
 # @printstack/saas
 
+SaaS 插件会注册包内语言资源，并在插件卸载时释放自己的注册；多个实例共用时，剩余插件的注册仍然生效。语言由 `@printstack/print-studio` 的全局 `setLocale()` 设置。
+
 Print Studio 的可选 SaaS 插件。安装此包和兼容版本的 `@printstack/print-studio`：
 
 ```sh

@@ -10,7 +10,6 @@ import { hasInjectionContext } from 'vue'
 
 import type { DesignerEventMap } from '@/core/events'
 import type { RuntimeConfigOptions } from '@/core/runtime-config'
-import type { DesignerOptions } from '@/designer-types'
 import type { PluginPolicy } from '@/designer/plugins/plugin-manager'
 import type { DocumentStoreOptions } from '@/designer/stores/document-store'
 import type { RegistryOptions } from '@/runtime/registries'
@@ -35,7 +34,6 @@ import { TemplateLibraryRegistry } from '@/designer/template-library/registry'
 import { GuideRegistry } from '@/designer/tutorials/guide-registry'
 import { registerBuiltinGuideTargets } from '@/designer/tutorials/guide-targets'
 import { builtinElements } from '@/elements'
-import { createDesignerLocale } from '@/locales/designer-locale'
 import { createBrowserOutput } from '@/runtime/browser-output'
 import { createRegistries } from '@/runtime/registries'
 
@@ -50,7 +48,6 @@ export type EditorRuntimeOptions = Omit<
   DocumentStoreOptions,
   'elements' | 'parsers'
 > &
-  Pick<DesignerOptions, 'locale' | 'localeMessages'> &
   RegistryOptions &
   RuntimeConfigOptions & {
     pluginPolicy?: PluginPolicy
@@ -73,14 +70,12 @@ export function createEditorRuntime(
   )
   let ctx: EditorContext | undefined
   let output: ReturnType<typeof createBrowserOutput> | undefined
-  let releaseResourceLocales: (() => void) | undefined
 
   try {
     const registries = createRegistries({
       ...options,
       builtinElements,
     })
-    releaseResourceLocales = registries.releaseResourceLocales
     const useStore = defineEditorStore({
       ...options,
       ...registries,
@@ -107,8 +102,6 @@ export function createEditorRuntime(
         }
         disposeEditorView(context)
         context.plugins.close()
-        context.locale.dispose()
-        releaseResourceLocales?.()
         browserOutput.dispose()
         events.offAll()
         disposePinia(pinia)
@@ -127,7 +120,6 @@ export function createEditorRuntime(
         }
       },
       guides,
-      locale: createDesignerLocale(preferences, errors, options),
       output: browserOutput,
       parsers: registries.parsers,
       plugins: new PluginManager(() => context, options.pluginPolicy),
@@ -160,7 +152,6 @@ export function createEditorRuntime(
     if (ctx) {
       ctx.dispose?.()
     } else {
-      releaseResourceLocales?.()
       output?.dispose()
       events.offAll()
       disposePinia(pinia)

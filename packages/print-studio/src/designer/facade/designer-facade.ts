@@ -337,10 +337,6 @@ export function createDesignerFacade(
       },
       update: repeatGroups.update,
     },
-    setLocale(locale) {
-      access.store()
-      return ctx.locale.set(locale)
-    },
     state: stateFacade.state,
     template: {
       apply(reference: EntityReference, pages: EntityReference[]) {

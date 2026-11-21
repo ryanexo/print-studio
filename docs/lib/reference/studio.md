@@ -31,15 +31,13 @@ Vue 项目可改用 `useDesigner()`（见 [Vue 集成](./vue-designer)）；已�
     { name: 'onSave', type: '(document: PrintDocument) => Promise<void>', description: '保存回调；配置后 document.save() 把当前文档对象交给宿主处理（如 JSON.stringify 后上传服务端），未配置时 save() 抛错，见 [studio.document](./document)' },
     { name: 'defaultElementType', type: 'string', default: &quot;'text'&quot;, description: '默认元素类型；画布点击创建的元素类型' },
     { name: 'errors', type: 'ErrorRuntime', description: '错误运行时；不传时自动创建独立实例' },
-    { name: 'persistPreferences', type: 'boolean', default: 'false', description: '设为 true 后使用 localStorage 持久化主题、画布背景、面板布局和语言；关闭宿主配置的持久化时插件仍可注册自己的后端' },
-    { name: 'locale', type: 'string', description: '首次挂载时使用的语言，优先于已保存的语言' },
-    { name: 'localeMessages', type: 'Record<string, Translations>', description: '按语言代码注册翻译，与内置及自定义加载器的翻译合并' },
+    { name: 'persistPreferences', type: 'boolean', default: 'false', description: '设为 true 后使用 localStorage 持久化主题、画布背景和面板布局；关闭宿主配置的持久化时插件仍可注册自己的后端' },
     { name: 'preferenceStorage', type: 'PreferenceStorage', description: '偏好存储实现；自定义偏好读写位置，形状为 { get(key): string | null; set(key, value): void }，仅在 persistPreferences 启用时生效' },
     { name: 'pluginPolicy', type: 'PluginPolicy', description: '插件装载策略；{ permissions? } 为宿主授予业务插件的最大权限集合' },
     { name: 'strictInitialDocument', type: 'boolean', description: '严格校验初始文档；true 时初始文档含未注册元素类型直接抛 document.unsupported-elements 异常' },
     { name: 'elements', type: 'ElementDefinition[]', description: '自定义元素；补充或覆盖同类型内置元素，经注册表生效' },
     { name: 'parsers', type: 'DocumentParser[]', description: '自定义解析器；补充或覆盖同 ID 解析器' },
-    { name: 'resources', type: 'PluginResources[]', description: '共享资源包；一次提供 elements、parsers、locales，设计器与纯输出打印器都使用同一注册资源；资源在初始文档反序列化前注册' },
+    { name: 'resources', type: 'PluginResources[]', description: '共享资源包；一次提供 elements、parsers，设计器与纯输出打印器都使用同一注册资源；资源在初始文档反序列化前注册' },
     { name: 'rendering', type: '{ fonts?; imageLoadTimeoutMs?; worker?; workerTimeoutMs? }', description: '渲染配置；imageLoadTimeoutMs 默认 15000（ms），控制单张图片加载与解码等待；worker 默认 false，workerTimeoutMs 默认 60000（ms），fonts 配置自定义字体，见[字体与资源](./output#字体与资源)' },
   ]"
 />
@@ -147,26 +145,25 @@ interface DesignerMountOptions {
 
 设计器视图按需加载。`mount()` 会先显示库内置的加载页，宿主无需使用 Vue、手动导入样式或接管加载页。仅使用输出 API 时不会加载设计器视图。
 
-默认在 iframe 内挂载工作区，加载页覆盖挂载容器。独立部署可指定 `mode: 'standalone'` 显示全屏加载页，并由设计器接管页面主题、标题与语言，卸载时恢复原值。每个页面只能同时挂载一个独立设计器。两种模式共用启动流水线：`modules`（载入界面，10%）、`designer`（装配内置及宿主插件，60%）、`locale`（初始化语言，80%）、`workspace`（挂载工作区，95%）、`ready`（完成，100%）。`mount()` 在加载页关闭后完成；浏览器启用减少动态效果时直接关闭，无淡出动画。`startup.onStageChange` 可观察进度，`startup.showLoading: false` 可隐藏内置加载页。
+默认在 iframe 内挂载工作区，加载页覆盖挂载容器。独立部署可指定 `mode: 'standalone'` 显示全屏加载页，并由设计器接管页面主题、标题与语言，卸载时恢复原值。每个页面只能同时挂载一个独立设计器。两种模式共用启动流水线：`modules`（载入界面，10%）、`designer`（装配内置及宿主插件，60%）、`workspace`（挂载工作区，95%）、`ready`（完成，100%）。`mount()` 在加载页关闭后完成；浏览器启用减少动态效果时直接关闭，无淡出动画。`startup.onStageChange` 可观察进度，`startup.showLoading: false` 可隐藏内置加载页。
 
-在 `setup({ use })` 中注册的插件按调用顺序安装，库会等待安装完成再进入 `locale` 阶段；卸载或启动失败会释放此次启动安装的插件。运行中可通过 `studio.use(...)` 安装插件。`mount()` 启动失败时拒绝 Promise；默认清理视图，配置 `startup.onRetry` 且未隐藏加载页时保留加载失败界面以便宿主接管重试。工作区发生根级渲染错误时可重置界面，当前文档和历史保留。
+在 `setup({ use })` 中注册的插件按调用顺序安装，库会等待安装完成再挂载工作区；卸载或启动失败会释放此次启动安装的插件。运行中可通过 `studio.use(...)` 安装插件。`mount()` 启动失败时拒绝 Promise；默认清理视图，配置 `startup.onRetry` 且未隐藏加载页时保留加载失败界面以便宿主接管重试。工作区发生根级渲染错误时可重置界面，当前文档和历史保留。
 
 ## 国际化
 
-库共享一套语言状态，默认简体中文（`zh-CN`）。通过 `locale` 指定初始语言，用 `localeMessages` 提供或补充语言包；多个实例的语言包按注册顺序合并，实例销毁时移除其贡献并恢复其余翻译。未指定初始语言且已配置偏好存储时，挂载会从偏好存储恢复语言。`await studio.setLocale(locale)` 切换共享语言并使用该实例的偏好存储。iframe 模式不修改宿主页面的 `<html lang>`。
+库共享一套语言状态，默认简体中文（`zh-CN`）。通过 `registerLocaleMessages()` 注册全局语言包，通过 `await setLocale(locale)` 切换所有设计器和打印器的语言。注册返回的函数可移除该贡献；同一 key 按注册顺序覆盖。实例创建、挂载和销毁不改变语言，也不移除通过 `registerLocaleMessages()` 直接注册的语言包；插件注册的语言包随插件生命周期释放。iframe 模式不修改宿主页面的 `<html lang>`。
 
 ```ts
-const studio = createDesigner({
-  locale: 'en-US',
-  localeMessages: {
-    'en-US': { app: { app: { browserTitle: 'Print Studio' } } },
-  },
+import { registerLocaleMessages, setLocale } from '@printstack/print-studio'
+
+const unregister = registerLocaleMessages({
+  'en-US': { app: { app: { browserTitle: 'Print Studio' } } },
 })
-await studio.mount({ el: '#designer' })
-await studio.setLocale('zh-CN')
+await setLocale('en-US')
+// 不再需要该语言包时调用 unregister()
 ```
 
-可用 `createLocalPreferenceStorage()` 创建默认的 `PreferenceStorage` 适配器，或传入自定义 `preferenceStorage`。从主入口导入的 `configureAppI18n({ loaders, storage })` 仍可配置共享加载器及模块级 `setLocale()` / `restoreLocale()` 的存储。
+需要加载器、语言存储或错误处理时，通过 `configureAppI18n({ loaders, storage, onError })` 配置；调用 `restoreLocale()` 显式恢复存储的语言。语言存储与设计器的 `persistPreferences` / `preferenceStorage` 独立。并发切换时最后一次请求生效，被后续请求覆盖的调用返回 `false`；仅由插件提供译文的语言也可切换；未获取到任何译文或语言代码无效时，回退至默认语言。加载器出错时会报告或抛出错误；若仍有可用译文，则应用这些译文。
 
 ## 输出 API 签名
 

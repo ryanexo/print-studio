@@ -18,9 +18,7 @@ export interface AppI18nOptions {
   storage?: LocaleStorage
 }
 
-type LocaleOperationOptions = Pick<AppI18nOptions, 'onError' | 'storage'> & {
-  signal?: AbortSignal
-}
+type LocaleOperationOptions = Pick<AppI18nOptions, 'onError' | 'storage'>
 
 interface LocaleLoadResult {
   failures: unknown[]
@@ -73,7 +71,6 @@ export function configureAppI18n(options: AppI18nOptions): void {
       : [createLocalLocaleLoader()]
     loaded.clear()
     pending.clear()
-    baseMessages.clear()
     if (!options.loaders) {
       baseMessages.set(DEFAULT_LOCALE, defaultMessages)
       refreshRegisteredMessages([DEFAULT_LOCALE])
@@ -163,13 +160,10 @@ function load(locale: string): Promise<LocaleLoadResult> {
   return task
 }
 
-export async function applyLocale(
+async function applyLocale(
   locale: string,
   options: LocaleOperationOptions = { onError, storage },
 ): Promise<boolean> {
-  if (options.signal?.aborted) {
-    return false
-  }
   const currentRequest = ++requestId
   let target = locale
   let success = true
@@ -178,23 +172,23 @@ export async function applyLocale(
     if (!isValidLocale(locale)) {
       throw new Error(`Invalid locale: ${locale}`)
     }
-    const registeredMessages = composeMessages(
-      locale,
-      baseMessages.get(locale) ?? {},
-    )
-    if (loaded.has(locale) && !hasTranslationMessages(registeredMessages)) {
+    if (
+      !loaded.has(locale) ||
+      !hasTranslationMessages(i18n.global.getLocaleMessage(locale))
+    ) {
       loaded.delete(locale)
-    }
-    if (!loaded.has(locale)) {
       const result = await load(locale)
-      if (options.signal?.aborted || currentRequest !== requestId) {
+      if (currentRequest !== requestId) {
         return false
       }
       const base =
         locale === DEFAULT_LOCALE
           ? mergeTranslations([defaultMessages, result.messages])
           : result.messages
-      const messages = composeMessages(locale, base)
+      const messages = withPluginLocaleMessages(
+        locale,
+        composeMessages(locale, base),
+      )
       if (!hasTranslationMessages(messages)) {
         if (result.failures.length === 1) {
           throw result.failures[0]
@@ -208,24 +202,21 @@ export async function applyLocale(
         throw new Error(`No locale messages found for ${locale}`)
       }
       baseMessages.set(locale, base)
-      i18n.global.setLocaleMessage(
-        locale,
-        withPluginLocaleMessages(locale, messages),
-      )
+      i18n.global.setLocaleMessage(locale, messages)
       failures.push(...result.failures)
       if (result.failures.length === 0) {
         loaded.add(locale)
       }
     }
   } catch (error) {
-    if (options.signal?.aborted || currentRequest !== requestId) {
+    if (currentRequest !== requestId) {
       return false
     }
     target = DEFAULT_LOCALE
     success = false
     failures.push(error)
   }
-  if (options.signal?.aborted || currentRequest !== requestId) {
+  if (currentRequest !== requestId) {
     return false
   }
 
@@ -246,11 +237,8 @@ export function setLocale(locale: string): Promise<boolean> {
 
 export async function restoreLocale(
   fallback = DEFAULT_LOCALE,
-  options: LocaleOperationOptions = { onError, storage },
 ): Promise<boolean> {
-  if (options.signal?.aborted) {
-    return false
-  }
+  const options: LocaleOperationOptions = { onError, storage }
 
   let stored: unknown
   try {

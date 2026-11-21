@@ -5,8 +5,7 @@ import type { EditorContext } from './context/editor-context'
 import type { PluginInput } from './plugins/types'
 import type { DesignerPresets } from './presets'
 
-export type StartupStage =
-  'designer' | 'locale' | 'modules' | 'ready' | 'workspace'
+export type StartupStage = 'designer' | 'modules' | 'ready' | 'workspace'
 
 export interface DesignerStartupOptions {
   /** Optional action for the failure button when the failed view remains mounted. */
@@ -38,8 +37,6 @@ export interface PrintDesignerProps
       DesignerOptions,
       | 'elements'
       | 'initialDocument'
-      | 'locale'
-      | 'localeMessages'
       | 'onSave'
       | 'parsers'
       | 'persistPreferences'
@@ -55,7 +52,7 @@ export interface PrintDesignerProps
 interface DesignerHostOptions {
   /** Standalone mode owns the page and applies the design system to it. */
   mode?: 'iframe' | 'standalone'
-  /** Install host integrations after built-ins and before language and workspace initialization. */
+  /** Install host integrations after built-ins and before workspace initialization. */
   setup?: (host: Pick<Designer, 'use'>) => Promise<void> | void
 }
 

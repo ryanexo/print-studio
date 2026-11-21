@@ -70,7 +70,6 @@ export function createDesignerBootstrap(
         run: () => workspace?.initialize(options, abort.signal, lifecycle),
         stage: 'designer',
       },
-      { run: () => ctx.locale.initialize(abort.signal), stage: 'locale' },
       {
         async run() {
           workspace?.show(true)

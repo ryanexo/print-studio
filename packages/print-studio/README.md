@@ -74,7 +74,7 @@ const studio = useDesigner()
 
 ### 语言与界面偏好
 
-通过 `createDesigner({ locale, localeMessages })` 指定首次挂载的语言和自定义语言包，通过 `await studio.setLocale(locale)` 切换。界面偏好默认不持久化；设置 `persistPreferences: true` 后使用 `localStorage`，也可同时传入 `preferenceStorage` 更换存储。文档草稿需单独配置 `storage`。
+语言全局共享：从 `@printstack/print-studio` 导入 `registerLocaleMessages` 注册自定义语言包，并通过 `await setLocale(locale)` 切换。界面偏好默认不持久化；设置 `persistPreferences: true` 后使用 `localStorage`，也可同时传入 `preferenceStorage` 更换存储。语言持久化通过 `configureAppI18n({ storage })` 单独配置，并显式调用 `restoreLocale()` 恢复。文档草稿需单独配置 `storage`。
 
 加载页由库显示和关闭；宿主无需导入 Vue 或加载页样式。独立部署可使用 `studio.mount({ el, mode: 'standalone', setup })`，在 `setup({ use })` 中装配可选插件。
 

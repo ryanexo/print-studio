@@ -9,7 +9,6 @@ import { mountLoadingView } from './startup-loading-view'
 
 const STAGE_PROGRESS: Record<StartupStage, number> = {
   designer: 60,
-  locale: 80,
   modules: 10,
   ready: 100,
   workspace: 95,

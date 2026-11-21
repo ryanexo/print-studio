@@ -1,35 +1,24 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
 import type { PluginContext } from '@/designer/plugins/plugin-context'
 
 import { createEditorRuntime } from '@/designer/context/editor-runtime'
-import { createPrinter } from '@/runtime/print-renderer'
 
 import { configureAppI18n, setLocale } from '../index'
 import { createPluginLocale, registerPluginLocale } from '../plugin-locales'
 import { defaultMessages, i18n, trans } from '../runtime'
 
 const releases: (() => void)[] = []
-const contexts: ReturnType<typeof createEditorRuntime>[] = []
 
 afterEach(() => {
-  for (const context of contexts.splice(0).reverse()) {
-    context.dispose?.()
-  }
   for (const release of releases.splice(0).reverse()) {
     release()
   }
-  configureAppI18n({ loaders: undefined })
+  configureAppI18n({ loaders: undefined, onError: undefined })
   i18n.global.locale.value = 'zh-CN'
 })
-
-function editor() {
-  const context = createEditorRuntime()
-  contexts.push(context)
-  return context
-}
 
 describe('plugin locales', () => {
   it('isolates plugin messages from host keys and other plugin namespaces', () => {
@@ -89,6 +78,30 @@ describe('plugin locales', () => {
     expect(title.value).toBe('你好 Ada')
   })
 
+  it('selects a language provided only by a plugin and revalidates it after release', async () => {
+    const locale = createPluginLocale('test:plugin-only', {
+      'en-US': { title: 'Plugin translation' },
+    })
+    const onError = vi.fn()
+    const loader = vi.fn(async () => {
+      return {}
+    })
+    configureAppI18n({ loaders: [loader], onError })
+    const release = registerPluginLocale(locale)
+    releases.push(release)
+
+    expect(await setLocale('en-US')).toBe(true)
+    expect(locale.trans('title')).toBe('Plugin translation')
+    expect(await setLocale('en-US')).toBe(true)
+    expect(loader).toHaveBeenCalledOnce()
+    expect(onError).not.toHaveBeenCalled()
+
+    release()
+    expect(await setLocale('en-US')).toBe(false)
+    expect(i18n.global.locale.value).toBe('zh-CN')
+    expect(onError).toHaveBeenCalledOnce()
+  })
+
   it('restores previous registrations when overrides unload in either order', () => {
     const original = i18n.global.getLocaleMessage('zh-CN')
     const first = createPluginLocale('test:overrides', {
@@ -112,48 +125,45 @@ describe('plugin locales', () => {
     expect(i18n.global.getLocaleMessage('zh-CN')).toEqual(original)
   })
 
-  it('checks permissions and ownership and revokes registration after unload', () => {
-    const context = editor()
-    const locale = createPluginLocale('test:scoped-locale', {
+  it('keeps a plugin locale until the last designer plugin is disposed', () => {
+    const original = i18n.global.getLocaleMessage('zh-CN')
+    const locale = createPluginLocale('test:shared', {
+      'zh-CN': { title: 'Shared plugin' },
+    })
+    const plugin = {
+      manifest: {
+        apiVersion: '1.0' as const,
+        id: locale.id,
+        permissions: ['locales' as const],
+        version: '1.0.0',
+      },
+      setup(ctx: PluginContext) {
+        ctx.locales.register(locale)
+      },
+    }
+    const first = createEditorRuntime()
+    const second = createEditorRuntime()
+    try {
+      first.use(plugin)
+      second.use(plugin)
+      expect(locale.trans('title')).toBe('Shared plugin')
+      first.dispose?.()
+      expect(locale.trans('title')).toBe('Shared plugin')
+      second.plugins.dispose(locale.id)
+      expect(i18n.global.getLocaleMessage('zh-CN')).toEqual(original)
+    } finally {
+      first.dispose?.()
+      second.dispose?.()
+    }
+  })
+
+  it('checks plugin locale permissions, ownership and lifetime', () => {
+    const context = createEditorRuntime()
+    const locale = createPluginLocale('test:scoped', {
       'zh-CN': { title: 'Scoped' },
     })
     let api: PluginContext | undefined
-    context.use({
-      manifest: {
-        apiVersion: '1.0',
-        id: locale.id,
-        permissions: ['locales'],
-        version: '1.0.0',
-      },
-      setup(plugin) {
-        api = plugin
-        plugin.locales.register(locale)
-      },
-    })
-    expect(locale.trans('title')).toBe('Scoped')
-    expect(() =>
-      api?.locales.register(createPluginLocale('test:other', {})),
-    ).toThrow('must match')
-    context.plugins.dispose(locale.id)
-    expect(() => api?.locales.register(locale)).toThrow()
-
-    expect(() =>
-      context.use({
-        manifest: { apiVersion: '1.0', id: locale.id, version: '1.0.0' },
-        setup(plugin) {
-          plugin.locales.register(locale)
-        },
-      }),
-    ).toThrow('not allowed')
-  })
-
-  it('rolls back messages when plugin setup fails', () => {
-    const context = editor()
-    const original = i18n.global.getLocaleMessage('zh-CN')
-    const locale = createPluginLocale('test:failed-locale', {
-      'zh-CN': { title: 'Failed' },
-    })
-    expect(() =>
+    try {
       context.use({
         manifest: {
           apiVersion: '1.0',
@@ -162,29 +172,54 @@ describe('plugin locales', () => {
           version: '1.0.0',
         },
         setup(plugin) {
+          api = plugin
           plugin.locales.register(locale)
-          throw new Error('Setup failed')
         },
-      }),
-    ).toThrow('Setup failed')
-    expect(i18n.global.getLocaleMessage('zh-CN')).toEqual(original)
+      })
+      expect(locale.trans('title')).toBe('Scoped')
+      expect(() =>
+        api?.locales.register(createPluginLocale('test:other', {})),
+      ).toThrow('must match')
+      context.plugins.dispose(locale.id)
+      expect(() => api?.locales.register(locale)).toThrow()
+      expect(() =>
+        context.use({
+          manifest: { apiVersion: '1.0', id: locale.id, version: '1.0.0' },
+          setup(plugin) {
+            plugin.locales.register(locale)
+          },
+        }),
+      ).toThrow('not allowed')
+    } finally {
+      context.dispose?.()
+    }
   })
 
-  it('keeps shared resource locales until the last consumer disposes', () => {
+  it('rolls back a locale registration when plugin setup fails', () => {
+    const context = createEditorRuntime()
     const original = i18n.global.getLocaleMessage('zh-CN')
-    const locale = createPluginLocale('test:startup-resource', {
-      'zh-CN': { title: 'Shared' },
+    const locale = createPluginLocale('test:failed', {
+      'zh-CN': { title: 'Failed' },
     })
-    const resources = [{ locales: [locale] }]
-    const designer = createEditorRuntime({ resources })
-    contexts.push(designer)
-    const printer = createPrinter({ resources })
-    releases.push(printer.dispose)
-    expect(locale.trans('title')).toBe('Shared')
-    designer.dispose?.()
-    expect(locale.trans('title')).toBe('Shared')
-    printer.dispose()
-    expect(i18n.global.getLocaleMessage('zh-CN')).toEqual(original)
+    try {
+      expect(() =>
+        context.use({
+          manifest: {
+            apiVersion: '1.0',
+            id: locale.id,
+            permissions: ['locales'],
+            version: '1.0.0',
+          },
+          setup(plugin) {
+            plugin.locales.register(locale)
+            throw new Error('Setup failed')
+          },
+        }),
+      ).toThrow('Setup failed')
+      expect(i18n.global.getLocaleMessage('zh-CN')).toEqual(original)
+    } finally {
+      context.dispose?.()
+    }
   })
 
   it('validates the entire message bundle before changing shared messages', () => {

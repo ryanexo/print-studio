@@ -1129,6 +1129,74 @@ test('standalone preview also works from the built library entry', async ({
   expect(result.remaining).toBe(0)
 })
 
+test('shares global locale across concurrent designer frames and survives disposal', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone-print-preview.html')
+  const result = await page.evaluate(async () => {
+    const {
+      configureAppI18n,
+      createDesigner,
+      registerLocaleMessages,
+      setLocale,
+    } = await import('/dist/lib/index.js')
+    let finish: (messages: {
+      elements: { penElement: { tool: string } }
+    }) => void = () => {}
+    configureAppI18n({
+      loaders: [
+        () =>
+          new Promise((resolve) => {
+            finish = resolve
+          }),
+      ],
+    })
+    const unregister = registerLocaleMessages({
+      'en-US': { app: { startup: { productName: 'Global message' } } },
+    })
+    const firstHost = document.createElement('div')
+    const secondHost = document.createElement('div')
+    firstHost.style.height = '600px'
+    secondHost.style.height = '600px'
+    document.body.append(firstHost, secondHost)
+    const first = createDesigner()
+    const second = createDesigner()
+    try {
+      const loading = setLocale('en-US')
+      await Promise.all([
+        first.mount({ el: firstHost }),
+        second.mount({ el: secondHost }),
+      ])
+      first.dispose()
+      finish({ elements: { penElement: { tool: 'Shared Pen' } } })
+      const applied = await loading
+      const frame = secondHost.querySelector('iframe')
+      const root = frame?.contentDocument?.querySelector('.print-studio')
+      return {
+        applied,
+        language: root?.getAttribute('lang'),
+        toolNames: Array.from(
+          root?.querySelectorAll('button') ?? [],
+          (button) =>
+            button.getAttribute('aria-label') ?? button.textContent ?? '',
+        ),
+      }
+    } finally {
+      first.dispose()
+      second.dispose()
+      unregister()
+      configureAppI18n({ loaders: undefined })
+      firstHost.remove()
+      secondHost.remove()
+    }
+  })
+  expect(result.applied).toBe(true)
+  expect(result.language).toBe('en-US')
+  expect(result.toolNames.some((label) => label.includes('Shared Pen'))).toBe(
+    true,
+  )
+})
+
 test('embeds and renders a saved pen template with only built library entries', async ({
   page,
 }) => {
@@ -1274,7 +1342,7 @@ test('embeds and renders a saved pen template with only built library entries', 
     printPath: 'M 0 0 C 0 0 10 10 10 10',
     remainingFrames: 0,
     skippedTypes: [],
-    stages: ['modules', 'designer', 'locale', 'workspace', 'ready'],
+    stages: ['modules', 'designer', 'workspace', 'ready'],
     translatedTool: true,
     warnings: [],
   })

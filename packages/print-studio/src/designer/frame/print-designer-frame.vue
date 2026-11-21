@@ -31,8 +31,6 @@ const context =
       : undefined,
     elements: props.elements,
     initialDocument: props.initialDocument,
-    locale: props.locale,
-    localeMessages: props.localeMessages,
     onSave: props.onSave ? saveDocument : undefined,
     parsers: props.parsers,
     persistPreferences: props.persistPreferences,
@@ -110,7 +108,6 @@ defineExpose({
   isDirty,
   loadDocument,
   save,
-  setLocale: context.locale.set,
 })
 
 watch(
