@@ -300,6 +300,107 @@ test('covers the entire minimum workspace when scrolling a small viewport', asyn
   expect(hitMask).toBe(true)
 })
 
+test('keeps dialog header action icons sized and aligned inside their buttons', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.locator('[data-designer-shell]')).toBeVisible({
+    timeout: 45000,
+  })
+  await expect(
+    page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
+  ).toBeHidden()
+  await page.evaluate(() => {
+    const target = window as unknown as {
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
+    }
+    return target.__designer.commands.invoke('file.templateLibrary')
+  })
+
+  const library = page.getByRole('dialog', { name: '模板库' })
+  const refresh = library.getByRole('button', { name: '重新加载模板列表' })
+  const refreshIcon = refresh.locator('.t-icon')
+  await expect(refresh).toBeEnabled()
+  await expect(refreshIcon).toHaveCSS('font-size', '12px')
+  await expect(refreshIcon).toHaveCSS('margin-right', '0px')
+  const geometry = await refreshIcon.evaluate((icon) => {
+    const button = icon.closest('button')
+    if (!button) {
+      throw new Error('Missing refresh button')
+    }
+
+    const iconBounds = icon.getBoundingClientRect()
+    const buttonBounds = button.getBoundingClientRect()
+
+    return {
+      buttonCenter: (buttonBounds.left + buttonBounds.right) / 2,
+      buttonRight: buttonBounds.right,
+      iconCenter: (iconBounds.left + iconBounds.right) / 2,
+      iconRight: iconBounds.right,
+    }
+  })
+  expect(geometry.iconRight).toBeLessThan(geometry.buttonRight)
+  expect(geometry.iconCenter).toBeCloseTo(geometry.buttonCenter, 0)
+
+  await library.getByRole('button', { name: '关闭' }).click()
+  await page.evaluate(() => {
+    const target = window as unknown as {
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
+    }
+    return target.__designer.commands.invoke('export.preview')
+  })
+  const preview = page.getByRole('dialog', { name: '打印预览' })
+  const printDataIcon = preview
+    .getByRole('button', { name: '打印数据' })
+    .locator('.t-icon')
+  await expect(printDataIcon).toHaveCSS('font-size', '12px')
+  await expect(printDataIcon).toHaveCSS('margin-right', '0px')
+})
+
+test('keeps keyboard focus and invalid field styles visible in the light theme', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.locator('[data-designer-shell]')).toBeVisible({
+    timeout: 45000,
+  })
+  await expect(
+    page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
+  ).toBeHidden()
+
+  const themeSelector = page.getByRole('button', { name: /^主题:/ })
+  await themeSelector.click()
+  await page.getByRole('menuitemradio', { name: '浅色' }).click()
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-theme',
+    'daylight-blue',
+  )
+  await page.keyboard.press('Tab')
+  await themeSelector.focus()
+  await expect(themeSelector).toHaveCSS('outline-style', 'solid')
+  await expect(themeSelector).not.toHaveCSS('box-shadow', 'none')
+
+  await page.evaluate(() => {
+    const target = window as unknown as {
+      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
+    }
+    return target.__designer.commands.invoke('export.preview')
+  })
+  const preview = page.getByRole('dialog', { name: '打印预览' })
+  await expect(preview.locator('.base-dialog')).toHaveCSS(
+    'border-radius',
+    '12px',
+  )
+  await preview.getByRole('button', { exact: true, name: '打印数据' }).click()
+
+  const printData = preview.getByRole('textbox')
+  await printData.focus()
+  await expect(printData).toHaveCSS('border-top-color', 'rgb(9, 88, 217)')
+  await printData.fill('{')
+  await expect(preview.getByText(/^JSON 解析失败/).first()).toBeVisible()
+  await expect(printData).toHaveCSS('border-top-color', 'rgb(220, 38, 38)')
+})
+
 for (const isMobile of [false, true]) {
   test.describe(`workspace scrolling (isMobile: ${isMobile})`, () => {
     test.use({ isMobile })

@@ -365,15 +365,30 @@ onBeforeUnmount(restoreFocus)
   gap: 8px;
 }
 
-/* TDesign 会把 .t-dialog__header 内的 .t-icon 当作标题图标放大，
-   header-actions 是操作按钮区域，还原为按钮自身的图标尺寸 */
-.base-dialog__header-actions .t-button .t-icon {
+/* 标题图标规则也会匹配操作按钮；恢复按钮的图标尺寸及间距。 */
+.base-dialog-host
+  .t-dialog__header
+  .base-dialog__header-actions
+  .t-button
+  .t-icon {
   font-size: var(--td-font-size-body-large);
+  margin-right: 0;
 }
 
-/* 同一标题规则还会给 .t-icon 附加 margin-right，图标按钮内会使图标偏离居中 */
-.base-dialog__header-actions .t-button--icon-only .t-icon {
-  margin-right: 0;
+.base-dialog-host
+  .t-dialog__header
+  .base-dialog__header-actions
+  .t-button.t-size-s
+  .t-icon {
+  font-size: var(--td-font-size-body-medium);
+}
+
+.base-dialog-host
+  .t-dialog__header
+  .base-dialog__header-actions
+  .t-button.t-size-l
+  .t-icon {
+  font-size: var(--td-font-size-title-large);
 }
 
 .base-dialog__close {

@@ -328,16 +328,91 @@
 }
 
 :root[theme-mode='light'] {
-  --td-shadow-1: 0 1px 6px rgb(31 41 55 / 8%), 0 2px 12px rgb(31 41 55 / 6%);
-  --td-shadow-2: 0 2px 8px rgb(31 41 55 / 10%), 0 6px 20px rgb(31 41 55 / 8%);
-  --td-shadow-3: 0 8px 32px rgb(31 41 55 / 16%);
-  --td-table-shadow-color: rgb(31 41 55 / 12%);
-  /* 上方 :root 层的 hover 公式为暗色调性（向白色掺入提亮）；
-     浅色下 hover 须压暗才可感知，改用灰阶直接映射 */
-  --td-bg-color-container-hover: var(--color-panel-3);
-  --td-bg-color-component-hover: var(--color-edge);
-  --td-bg-color-secondarycomponent-active: var(--color-edge-2);
+  --td-shadow-1: var(--light-shadow-sm);
+  --td-shadow-2: var(--light-shadow-md);
+  --td-shadow-3: var(--light-shadow-lg);
+  --td-table-shadow-color: var(--color-shadow);
+  --td-radius-small: 4px;
+  --td-radius-default: 6px;
+  --td-radius-medium: 8px;
+  --td-radius-large: 12px;
+  --td-text-color-placeholder: var(--light-text-placeholder);
+  --td-text-color-disabled: var(--light-text-disabled);
+  --td-bg-color-container-hover: var(--light-bg-hover);
+  --td-bg-color-container-active: var(--light-bg-active);
+  --td-bg-color-secondarycontainer: var(--light-bg-subtle);
+  --td-bg-color-secondarycontainer-hover: var(--light-bg-hover);
+  --td-bg-color-secondarycontainer-active: var(--light-bg-active);
+  --td-bg-color-component: var(--light-bg-control);
+  --td-bg-color-component-hover: var(--light-bg-control-hover);
+  --td-bg-color-component-active: var(--light-bg-active);
+  --td-bg-color-secondarycomponent: var(--light-bg-control);
+  --td-bg-color-secondarycomponent-hover: var(--light-bg-control-hover);
+  --td-bg-color-secondarycomponent-active: var(--light-bg-active);
+  --td-bg-color-component-disabled: var(--light-bg-disabled);
+  --td-bg-color-specialcomponent: var(--light-bg-surface);
   --td-scrollbar-hover-color: var(--color-ink-dim);
+  --td-brand-color: var(--light-primary);
+  --td-brand-color-hover: var(--light-primary-hover);
+  --td-brand-color-active: var(--light-primary-active);
+  --td-brand-color-focus: var(--light-primary-focus);
+  --td-brand-color-disabled: var(--light-primary-disabled);
+  --td-brand-color-light: var(--light-bg-active);
+  --td-brand-color-light-hover: var(--light-bg-hover);
+  --td-success-color: var(--light-success);
+  --td-success-color-hover: var(--light-success-hover);
+  --td-success-color-active: var(--light-success-active);
+  --td-success-color-focus: var(--light-success-focus);
+  --td-success-color-disabled: var(--light-success-disabled);
+  --td-success-color-light: var(--light-success-light);
+  --td-success-color-light-hover: var(--light-success-subtle);
+  --td-warning-color: var(--light-warning);
+  --td-warning-color-hover: var(--light-warning-hover);
+  --td-warning-color-active: var(--light-warning-active);
+  --td-warning-color-focus: var(--light-warning-focus);
+  --td-warning-color-disabled: var(--light-warning-disabled);
+  --td-warning-color-light: var(--light-warning-light);
+  --td-warning-color-light-hover: var(--light-warning-subtle);
+  --td-error-color: var(--light-danger);
+  --td-error-color-hover: var(--light-danger-hover);
+  --td-error-color-active: var(--light-danger-active);
+  --td-error-color-focus: var(--light-danger-focus);
+  --td-error-color-disabled: var(--light-danger-disabled);
+  --td-error-color-light: var(--light-danger-light);
+  --td-error-color-light-hover: var(--light-danger-subtle);
+
+  --studio-field-hover: var(--light-bg-input-hover);
+  --studio-select-hover: var(--light-bg-subtle);
+  --studio-field-success-focus-border: var(--light-success);
+  --studio-field-success-focus-ring: var(--light-focus-ring-success);
+  --studio-field-warning-focus-border: var(--light-warning);
+  --studio-field-warning-focus-ring: var(--light-focus-ring-warning);
+  --studio-field-danger-focus-border: var(--light-danger);
+  --studio-field-danger-focus-ring: var(--light-focus-ring-danger);
+}
+
+:root[theme-mode='light'] .t-alert {
+  --alert-accent: var(--light-primary);
+  --alert-surface: var(--light-primary-subtle);
+  --alert-edge: var(--light-primary-border);
+}
+
+:root[theme-mode='light'] .t-alert--success {
+  --alert-accent: var(--light-success-hover);
+  --alert-surface: var(--light-success-subtle);
+  --alert-edge: var(--light-success-focus);
+}
+
+:root[theme-mode='light'] .t-alert--warning {
+  --alert-accent: var(--light-warning-hover);
+  --alert-surface: var(--light-warning-subtle);
+  --alert-edge: var(--light-warning-focus);
+}
+
+:root[theme-mode='light'] .t-alert--error {
+  --alert-accent: var(--light-danger-hover);
+  --alert-surface: var(--light-danger-subtle);
+  --alert-edge: var(--light-danger-focus);
 }
 
 /* 深色色阶覆盖组件库中直接使用的基础色与语义状态。 */
@@ -471,71 +546,68 @@
   --td-mask-disabled: var(--dark-bg-overlay);
   --td-mask-background: var(--dark-bg-elevated);
   --td-mask-gradient: transparent;
+
+  --studio-field-hover: var(--dark-bg-surface);
+  --studio-select-hover: var(--dark-bg-surface-hover);
+  --studio-field-success-focus-border: var(--dark-success-focus);
+  --studio-field-success-focus-ring: var(--dark-focus-ring-success);
+  --studio-field-warning-focus-border: var(--dark-warning-focus);
+  --studio-field-warning-focus-ring: var(--dark-focus-ring-warning);
+  --studio-field-danger-focus-border: var(--dark-danger-focus);
+  --studio-field-danger-focus-ring: var(--dark-focus-ring-danger);
 }
 
 /* TDesign 会在不同控件间共享变量，以下规则补齐设计方案中的差异。 */
-:root:not([theme-mode='light'])
-  :is(.t-input, .t-textarea__inner):not(.t-is-disabled):hover {
-  background-color: var(--dark-bg-surface);
+:root :is(.t-input, .t-textarea__inner):not(.t-is-disabled):hover {
+  background-color: var(--studio-field-hover);
 }
 
-:root:not([theme-mode='light'])
-  .t-select-input
-  .t-input:not(.t-is-disabled):hover {
-  background-color: var(--dark-bg-surface-hover);
+:root .t-select-input .t-input:not(.t-is-disabled):hover {
+  background-color: var(--studio-select-hover);
 }
 
-:root:not([theme-mode='light'])
-  :is(.t-input:focus, .t-input--focused, .t-textarea__inner:focus) {
-  --studio-field-focus-border: var(--dark-border-focus);
-  --studio-field-focus-ring: var(--dark-focus-ring);
-  border-color: var(--studio-field-focus-border);
-  box-shadow: var(--studio-field-focus-ring);
+:root :is(.t-input:focus, .t-input--focused, .t-textarea__inner:focus) {
+  border-color: var(--color-focus-border);
+  box-shadow: var(--studio-focus-ring);
 }
 
-:root:not([theme-mode='light'])
+:root
   :is(.t-is-success, .t-input--success):is(
     .t-input--focused,
     .t-input:focus,
     .t-textarea__inner:focus
   ),
-:root:not([theme-mode='light'])
+:root
   .t-form--success-border.t-is-success
   :is(.t-input--focused, .t-textarea__inner:focus) {
-  --studio-field-focus-border: var(--dark-success-focus);
-  --studio-field-focus-ring: var(--dark-focus-ring-success);
-  border-color: var(--studio-field-focus-border);
-  box-shadow: var(--studio-field-focus-ring);
+  border-color: var(--studio-field-success-focus-border);
+  box-shadow: var(--studio-field-success-focus-ring);
 }
 
-:root:not([theme-mode='light'])
+:root
   :is(.t-is-warning, .t-input--warning):is(
     .t-input--focused,
     .t-input:focus,
     .t-textarea__inner:focus
   ),
-:root:not([theme-mode='light'])
+:root
   .t-form__controls.t-is-warning
   :is(.t-input--focused, .t-textarea__inner:focus) {
-  --studio-field-focus-border: var(--dark-warning-focus);
-  --studio-field-focus-ring: var(--dark-focus-ring-warning);
-  border-color: var(--studio-field-focus-border);
-  box-shadow: var(--studio-field-focus-ring);
+  border-color: var(--studio-field-warning-focus-border);
+  box-shadow: var(--studio-field-warning-focus-ring);
 }
 
-:root:not([theme-mode='light'])
+:root
   :is(.t-is-error, .t-input--error):is(
     .t-input--focused,
     .t-input:focus,
     .t-textarea__inner:focus
   ),
-:root:not([theme-mode='light'])
+:root
   .t-form__controls.t-is-error
   :is(.t-input--focused, .t-textarea__inner:focus) {
-  --studio-field-focus-border: var(--dark-danger-focus);
-  --studio-field-focus-ring: var(--dark-focus-ring-danger);
-  border-color: var(--studio-field-focus-border);
-  box-shadow: var(--studio-field-focus-ring);
+  border-color: var(--studio-field-danger-focus-border);
+  box-shadow: var(--studio-field-danger-focus-ring);
 }
 
 :root:not([theme-mode='light'])
