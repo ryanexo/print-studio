@@ -4,17 +4,15 @@ import type {
   TemplateComponent,
 } from '@printstack/example-contracts'
 
-import { createErrorRuntime, trans } from '@printstack/print-studio'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import type { ApiTemplateSummary } from '../api'
+import type { OrderListResult } from '../api/order/types/params'
+import type { QueryResult } from '../core/http-client'
 
-import {
-  getDesignerConfig,
-  listComponents,
-  listOrders,
-  listTemplates,
-} from '../api'
+import { componentApi, designerConfigApi, orderApi, templateApi } from '../api'
+import { errorMessage, errorRuntime } from '../core/errors/runtime'
+import { trans } from '../locales'
 import { usePrintWorkflow } from './use-print-workflow'
 import { useTemplateEditor } from './use-template-editor'
 
@@ -26,7 +24,6 @@ export function useWorkspace() {
   const components = ref<TemplateComponent[]>([])
   const orders = ref<ProductionOrder[]>([])
   const notice = ref('')
-  const errorMessage = ref('')
   const templateKeyword = ref('')
   const orderKeyword = ref('')
   const statusFilter = ref('')
@@ -43,22 +40,8 @@ export function useWorkspace() {
   const previewWarnings = ref<string[]>([])
   const designerConfig = ref<DesignerConfig>()
   const editorName = ref('')
-  let orderRequest: AbortController | undefined
+  let orderRequest: QueryResult<OrderListResult> | undefined
   let noticeTimer: number | undefined
-
-  const errors = createErrorRuntime({
-    report(event) {
-      if (
-        event.error instanceof DOMException &&
-        event.error.name === 'AbortError'
-      ) {
-        return
-      }
-
-      errorMessage.value =
-        event.error instanceof Error ? event.error.message : String(event.error)
-    },
-  })
 
   const filteredTemplates = computed(() => {
     const keyword = templateKeyword.value.trim().toLowerCase()
@@ -104,41 +87,38 @@ export function useWorkspace() {
   }
 
   async function loadTemplates(): Promise<void> {
-    const items = await listTemplates()
-    templates.value = items
-    if (!items.some((item) => item.id === selectedTemplateId.value)) {
-      selectedTemplateId.value = items[0]?.id ?? ''
+    const result = await templateApi.list().result
+    templates.value = result.items
+    if (!result.items.some((item) => item.id === selectedTemplateId.value)) {
+      selectedTemplateId.value = result.items[0]?.id ?? ''
     }
   }
 
   async function refreshOrders(): Promise<void> {
     orderRequest?.abort()
-    const request = new AbortController()
-    orderRequest = request
+    const query = orderApi.list({
+      keyword: orderKeyword.value,
+      status: statusFilter.value,
+    })
+    orderRequest = query
     clearError()
 
     try {
-      const items = await listOrders(
-        {
-          keyword: orderKeyword.value,
-          status: statusFilter.value,
-        },
-        request.signal,
-      )
-      if (request.signal.aborted) {
+      const result = await query.result
+      if (query.signal.aborted) {
         return
       }
-      const matchingIds = new Set(items.map((order) => order.id))
-      orders.value = items
+      const matchingIds = new Set(result.items.map((order) => order.id))
+      orders.value = result.items
       selectedOrderIds.value = selectedOrderIds.value.filter((id) =>
         matchingIds.has(id),
       )
     } catch (error) {
-      if (!request.signal.aborted) {
-        await errors.capture(error, { source: 'example.orders' })
+      if (!query.signal.aborted) {
+        await errorRuntime.capture(error, { source: 'example.orders' })
       }
     } finally {
-      if (orderRequest === request) {
+      if (orderRequest === query) {
         orderRequest = undefined
       }
     }
@@ -151,11 +131,12 @@ export function useWorkspace() {
   }
 
   async function loadComponents(): Promise<void> {
-    components.value = await listComponents()
+    const result = await componentApi.list().result
+    components.value = result.items
   }
 
   async function loadDesignerConfig(): Promise<void> {
-    designerConfig.value = await getDesignerConfig()
+    designerConfig.value = await designerConfigApi.get().result
   }
 
   async function loadData(): Promise<void> {
@@ -168,7 +149,7 @@ export function useWorkspace() {
         loadDesignerConfig(),
       ])
     } catch (error) {
-      await errors.capture(error, { source: 'example.workspace' })
+      await errorRuntime.capture(error, { source: 'example.workspace' })
     }
   }
 
@@ -186,7 +167,7 @@ export function useWorkspace() {
     editorContainer,
     editorName,
     editorVisible,
-    errors,
+    errors: errorRuntime,
     loadDesignerConfig,
     loadTemplates,
     showNotice,
@@ -202,7 +183,7 @@ export function useWorkspace() {
   const printActions = usePrintWorkflow({
     allOrdersSelected,
     clearError,
-    errors,
+    errors: errorRuntime,
     orders,
     previewContainer,
     previewVisible,
@@ -256,8 +237,8 @@ export function useWorkspace() {
     editorName,
     editorTitle: computed(() =>
       editorName.value
-        ? trans('example.editor.editTitle', { name: editorName.value })
-        : trans('example.editor.newTitle'),
+        ? trans('editor.editTitle', { name: editorName.value })
+        : trans('editor.newTitle'),
     ),
     editorVisible,
     errorMessage,

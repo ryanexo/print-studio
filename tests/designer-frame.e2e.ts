@@ -144,6 +144,36 @@ test('installs prepared SaaS services in an embedded designer', async ({
   expect(result).toEqual({ initialName: 'Embedded SaaS', saveCalls: [5] })
 })
 
+test('themes the iframe print preview and follows host theme changes', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone-print-preview.html')
+  const colors = await page.evaluate(async () => {
+    const { createPrinter } = await import('/@sdk/runtime/print-renderer.ts')
+    const { createSeedDocument } = await import('/@sdk/core/document-model.ts')
+    const printer = createPrinter()
+    document.documentElement.setAttribute('theme-mode', 'dark')
+    const preview = await printer.preview(createSeedDocument(), {})
+    const previewDocument = preview.element.contentDocument
+    const previewPaper = previewDocument?.querySelector('.print-page')
+    if (!previewDocument || !previewPaper) {
+      throw new Error('Missing preview document or paper')
+    }
+    const dark = getComputedStyle(previewDocument.body).backgroundColor
+    const paper = getComputedStyle(previewPaper).backgroundColor
+    document.documentElement.setAttribute('theme-mode', 'light')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const light = getComputedStyle(previewDocument.body).backgroundColor
+    const lightPaper = getComputedStyle(previewPaper).backgroundColor
+    preview.close()
+    printer.dispose()
+    return { dark, light, lightPaper, paper }
+  })
+  expect(colors.dark).toBe('rgb(15, 20, 28)')
+  expect(colors.light).toBe('rgb(240, 242, 245)')
+  expect(colors.paper).toBe(colors.lightPaper)
+})
+
 test('remounts a prepared SaaS plugin after an unsaved edit without overwriting it', async ({
   page,
 }) => {

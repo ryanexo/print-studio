@@ -27,7 +27,7 @@ const config = {
 
 if (!existsSync(webRoot)) {
   throw new Error(
-    `Web root does not exist: ${webRoot}. Run pnpm build:web first.`,
+    `Web root does not exist: ${webRoot}. Run pnpm web:build first.`,
   )
 }
 

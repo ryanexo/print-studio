@@ -1,9 +1,11 @@
+export { installBrowserErrors } from './components/error-fallback/browser'
 export { createErrorRuntime } from './components/error-fallback/core'
 export type {
   ErrorEvent,
   ErrorRule,
   ErrorRuntime,
 } from './components/error-fallback/core'
+export { installVueErrors } from './components/error-fallback/vue'
 export { convertHiprintTemplate } from './converters/hiprint'
 export type {
   HiprintConversionOptions,

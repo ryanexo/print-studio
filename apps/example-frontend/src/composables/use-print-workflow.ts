@@ -3,12 +3,12 @@ import type { ErrorRuntime } from '@printstack/print-studio'
 import type { PreviewHandle } from '@printstack/print-studio/printer'
 import type { ComputedRef, Ref } from 'vue'
 
-import { trans } from '@printstack/print-studio'
 import { createPrinter } from '@printstack/print-studio/printer'
 
 import type { ApiTemplateSummary } from '../api'
 
-import { getTemplate, listOrders } from '../api'
+import { orderApi, templateApi } from '../api'
+import { trans } from '../locales'
 
 interface Dependencies {
   allOrdersSelected: ComputedRef<boolean>
@@ -74,7 +74,7 @@ export function usePrintWorkflow(dependencies: Dependencies) {
 
   function openPrintDialog(): void {
     if (selectedOrders.value.length === 0) {
-      showNotice(trans('example.print.selectOrders'))
+      showNotice(trans('print.selectOrders'))
       return
     }
     allOrdersRequest?.abort()
@@ -88,15 +88,16 @@ export function usePrintWorkflow(dependencies: Dependencies) {
     clearError()
 
     try {
-      const items = await listOrders({}, request.signal)
+      const result = await orderApi.list(undefined, { signal: request.signal })
+        .result
       if (request.signal.aborted) {
         return
       }
-      if (items.length === 0) {
-        showNotice(trans('example.print.noOrders'))
+      if (result.items.length === 0) {
+        showNotice(trans('print.noOrders'))
         return
       }
-      showPrintDialog(items)
+      showPrintDialog(result.items)
     } catch (error) {
       if (!request.signal.aborted) {
         await errors.capture(error, { source: 'example.print.orders' })
@@ -127,7 +128,7 @@ export function usePrintWorkflow(dependencies: Dependencies) {
     const template = selectedTemplate.value
     const records = printOrders.value
     if (!template || records.length === 0) {
-      showNotice(trans('example.print.selectTemplateAndOrders'))
+      showNotice(trans('print.selectTemplateAndOrders'))
       return
     }
     if (printRequest) {
@@ -143,7 +144,9 @@ export function usePrintWorkflow(dependencies: Dependencies) {
     clearError()
 
     try {
-      const fullTemplate = await getTemplate(template.id, request.signal)
+      const fullTemplate = await templateApi.get(template.id, {
+        signal: request.signal,
+      }).result
       request.signal.throwIfAborted()
       if (mode === 'print') {
         const result = await printer.print(
@@ -153,7 +156,7 @@ export function usePrintWorkflow(dependencies: Dependencies) {
         )
         if (!request.signal.aborted) {
           previewWarnings.value = result.warnings
-          showNotice(trans('example.print.dialogOpened'))
+          showNotice(trans('print.dialogOpened'))
         }
         return
       }

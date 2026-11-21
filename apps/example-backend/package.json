@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit",
+    "build": "pnpm typecheck",
     "dev": "node --watch --import tsx src/main.ts",
     "start": "tsx src/main.ts",
     "typecheck": "tsc --noEmit"

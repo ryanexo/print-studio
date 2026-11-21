@@ -141,7 +141,7 @@ test('keeps canvas background settings separate from page editing', async ({
     const ctx = (window as unknown as { __designer: EditorContext }).__designer
     await ctx.commands.execute('view.theme.light')
   })
-  await expect(background).toHaveCSS('background-color', 'rgb(217, 221, 229)')
+  await expect(background).toHaveCSS('background-color', 'rgb(240, 242, 245)')
   await expect(surface).toHaveCSS('background-color', paperColor)
 })
 
@@ -299,6 +299,7 @@ for (const mode of ['light', 'dark'] as const) {
 test('keeps the active thumbnail visible when scrolling the print preview', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const count = 12
   await page.evaluate(async (count) => {
     const ctx = (window as unknown as { __designer: EditorContext }).__designer
@@ -313,6 +314,7 @@ test('keeps the active thumbnail visible when scrolling the print preview', asyn
   const frame = page.locator('iframe.preview-dialog__frame')
   await expect(thumbnails).toHaveCount(count)
   await expect(thumbnails.first()).toHaveAttribute('aria-current', 'page')
+  await thumbnails.first().click({ trial: true })
 
   await frame.evaluate((frame: HTMLIFrameElement) => {
     frame.contentWindow?.scrollTo(
@@ -378,7 +380,7 @@ test('updates the print preview workspace when switching themes', async ({
     const ctx = (window as unknown as { __designer: EditorContext }).__designer
     await ctx.commands.execute('view.theme.light')
   })
-  await expect.poll(previewBackground).toBe('rgb(230, 232, 235)')
+  await expect.poll(previewBackground).toBe('rgb(240, 242, 245)')
   const light = await previewColors()
   await expect(page.locator('html')).toHaveAttribute(
     'data-theme',

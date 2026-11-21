@@ -64,6 +64,8 @@ console.log(embedded.element, embedded.warnings)
 
 `PreviewHandle`：`element: HTMLIFrameElement`（sandbox 限制脚本）、`warnings: string[]`、`close()`。
 
+`mode: 'iframe'` 与 `createPrinter().preview()` 的 iframe 画布背景跟随宿主文档根元素的 `theme-mode` 属性（`light` 为浅色，其余为深色）；主题切换不改变打印页面颜色。
+
 `mode: 'designer'` 独立挂载 Designer 的打印预览，提供页面导航、缩放与打印功能。省略 `input` 时使用示例数据：
 
 - 设计器内从菜单打开预览时，默认可查看和编辑「打印数据」；`studio.preview()` 默认隐藏该功能。传入 `designer: { showPrintData: true }` 可显式开启。隐藏面板不影响模板使用 `input` 渲染。

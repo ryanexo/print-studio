@@ -1,7 +1,6 @@
 /* 设计方案的原始色值；应用语义和亮色覆盖见下方。 */
 :root {
   /* Background */
-  --dark-bg-deep: #0f141c;
   --dark-bg-canvas: #454e5a;
   --dark-bg-base: #141b26;
   --dark-bg-elevated: #1a2330;
@@ -141,7 +140,7 @@
   --color-variable-chip-bg: #e2eeff;
   --color-variable-chip-ink: #174a8b;
   --color-variable-chip-invalid-ink: #a61b29;
-  --color-preview-canvas: var(--dark-bg-deep);
+  --color-preview-canvas: var(--preview-canvas-background);
   --color-preview-scrollbar: var(--dark-border-strong);
   --color-preview-scrollbar-hover: var(--color-ink-muted);
   --color-floating-panel: var(--dark-bg-elevated);
@@ -162,7 +161,6 @@
 }
 
 :root[theme-mode='light'] {
-  --light-bg-deep: #f0f2f5;
   --light-bg-base: #f5f7fa;
   --light-bg-surface: #ffffff;
   --light-bg-input-hover: #fafbfc;
@@ -248,7 +246,6 @@
   --color-snap: #f472b6;
   --color-pen-control: var(--light-primary-focus);
   --color-follow: #047857;
-  --color-preview-canvas: var(--light-bg-deep);
   --color-preview-scrollbar: var(--light-border-strong);
   --color-preview-scrollbar-hover: var(--light-text-muted);
   --color-shadow-soft: #0f172a0d;

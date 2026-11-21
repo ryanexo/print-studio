@@ -42,9 +42,9 @@
 
 ## 界面文案与国际化
 
-- 主包界面文案集中存放于 `packages/print-studio/src/locales/translations/<locale>/<namespace>.json`，插件文案存放于各自插件包内；key 使用多段点分小驼峰命名，如 `designer.pageDialog.applyButton`。
+- 主包界面文案集中存放于 `packages/print-studio/src/locales/translations/<locale>/<namespace>.json`，插件文案存放于各自插件包内，宿主应用界面文案存放于各自应用包内，不进入主包语言包；key 使用多段点分小驼峰命名，如 `designer.pageDialog.applyButton`。
 - 国际化在 `script` 使用时，必须保证响应性。
-- 全局仅创建一个 vue-i18n 实例，统一通过 `trans` 使用该实例。
+- 主包全局仅创建一个 vue-i18n 实例，统一通过 `trans` 使用该实例；宿主应用在各自包内创建自己的 vue-i18n 实例并自行维护文案。
 - 避免不必要的辅助标签与说明，让布局本身发挥解释作用
 
 ## 逻辑

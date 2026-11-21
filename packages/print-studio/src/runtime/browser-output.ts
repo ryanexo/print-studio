@@ -1,6 +1,7 @@
 import { DesignerException } from '@/core/errors'
 import { loadFrameHtml } from '@/core/render/frame'
 import { trans } from '@/locales/runtime'
+import previewColors from '@/styles/preview-colors.css?raw'
 
 export interface PreviewHandle {
   close(): void
@@ -16,6 +17,40 @@ export interface BrowserOutputOptions {
 
 /** afterprint 事件未触达时，打印窗口的兜底清理延迟 */
 const PRINT_CLEANUP_FALLBACK_MS = 60_000
+
+function installPreviewTheme(
+  frame: HTMLIFrameElement,
+): (() => void) | undefined {
+  const previewDocument = frame.contentDocument
+  if (!previewDocument) {
+    return undefined
+  }
+
+  const style = previewDocument.createElement('style')
+  style.textContent = `${previewColors}
+@media screen { body { background: var(--preview-canvas-background); } }`
+  previewDocument.head.append(style)
+
+  const hostRoot = frame.ownerDocument.documentElement
+  const previewRoot = previewDocument.documentElement
+
+  function syncTheme(): void {
+    const mode = hostRoot.getAttribute('theme-mode')
+    if (mode === null) {
+      previewRoot.removeAttribute('theme-mode')
+    } else {
+      previewRoot.setAttribute('theme-mode', mode)
+    }
+  }
+
+  syncTheme()
+  const observer = new MutationObserver(syncTheme)
+  observer.observe(hostRoot, { attributeFilter: ['theme-mode'] })
+
+  return function disposePreviewTheme() {
+    observer.disconnect()
+  }
+}
 
 export function createBrowserOutput(getImageLoadTimeoutMs?: () => number) {
   const handles = new Set<PreviewHandle>()
@@ -81,9 +116,11 @@ export function createBrowserOutput(getImageLoadTimeoutMs?: () => number) {
       ? 'position:fixed;width:0;height:0;border:0;visibility:hidden'
       : 'width:100%;height:100%;border:0;background:white'
     let overlay: HTMLDivElement | undefined
+    let disposePreviewTheme: (() => void) | undefined
     const handle: PreviewHandle = {
       close() {
         controller.abort()
+        disposePreviewTheme?.()
         frame.remove()
         overlay?.remove()
         handles.delete(handle)
@@ -116,6 +153,9 @@ export function createBrowserOutput(getImageLoadTimeoutMs?: () => number) {
         timeoutMs: options.timeoutMs,
       })
       controller.signal.throwIfAborted()
+      if (!hidden) {
+        disposePreviewTheme = installPreviewTheme(frame)
+      }
       return handle
     } catch (error) {
       handle.close()
