@@ -310,14 +310,14 @@ test('keeps the active thumbnail visible when scrolling the print preview', asyn
 
   const list = page.locator('.preview-dialog__page-list')
   const thumbnails = list.locator('.preview-dialog__thumbnail')
-  const frame = page.locator<HTMLIFrameElement>('.preview-dialog__frame')
+  const frame = page.locator('iframe.preview-dialog__frame')
   await expect(thumbnails).toHaveCount(count)
   await expect(thumbnails.first()).toHaveAttribute('aria-current', 'page')
 
-  await frame.evaluate((element) => {
-    element.contentWindow?.scrollTo(
+  await frame.evaluate((frame: HTMLIFrameElement) => {
+    frame.contentWindow?.scrollTo(
       0,
-      element.contentDocument?.body.scrollHeight ?? 0,
+      frame.contentDocument?.body.scrollHeight ?? 0,
     )
   })
   await expect(thumbnails.last()).toHaveAttribute('aria-current', 'page')
@@ -330,8 +330,8 @@ test('keeps the active thumbnail visible when scrolling the print preview', asyn
     .toBe(true)
   await expect(thumbnails.last()).toBeInViewport({ ratio: 0.9 })
 
-  await frame.evaluate((element) => {
-    element.contentWindow?.scrollTo(0, 0)
+  await frame.evaluate((frame: HTMLIFrameElement) => {
+    frame.contentWindow?.scrollTo(0, 0)
   })
   await expect(thumbnails.first()).toHaveAttribute('aria-current', 'page')
   await expect(thumbnails.first()).toBeInViewport({ ratio: 0.9 })
@@ -347,11 +347,11 @@ test('updates the print preview workspace when switching themes', async ({
     await ctx.commands.execute('export.preview')
   })
 
-  const frame = page.locator<HTMLIFrameElement>('.preview-dialog__frame')
+  const frame = page.locator('iframe.preview-dialog__frame')
   await expect(frame).toBeVisible()
   async function previewColors() {
-    return frame.evaluate((element) => {
-      const document = element.contentDocument
+    return frame.evaluate((frame: HTMLIFrameElement) => {
+      const document = frame.contentDocument
       const paper = document?.querySelector<HTMLElement>('.print-page')
       if (!document || !paper) {
         return undefined
