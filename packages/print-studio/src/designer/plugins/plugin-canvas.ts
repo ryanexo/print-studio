@@ -5,7 +5,6 @@ import type { ElementNode, PageNode } from '@/core/types'
 import type { ElementPatch } from '@/designer-types'
 import type { EditorContext } from '@/designer/context/editor-context'
 
-import { cloneElementDefinition } from '@/core/element-registry'
 import { finishElementCreation } from '@/designer/tools'
 
 import type { PluginScope } from './plugin-scope'
@@ -132,15 +131,7 @@ export function createPluginCanvas(
     registerElementPreview(type: string, component: unknown): () => void {
       assert('canvas')
       assert('document:write')
-      const previous = host.elements.get(type)
-      if (!previous || previous.previewComponent !== undefined) {
-        return () => {}
-      }
-
-      const definition = cloneElementDefinition(previous, {
-        previewComponent: component,
-      })
-      return registerElement(definition, { replace: true })
+      return scope.track(host.elements.registerPreview(type, component))
     },
     registerElementTool(type: string): () => void {
       assert('canvas')

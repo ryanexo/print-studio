@@ -28,6 +28,7 @@ SaaS 功能分为三层：
 ### 2.1 使用默认 HTTP 客户端
 
 ```ts
+import { createDesigner } from '@printstack/print-studio'
 import { createSaasClient } from '@printstack/saas'
 
 const saas = createSaasClient()
@@ -36,10 +37,13 @@ const prepared = await saas.prepare({
   authenticate: true,
 })
 
-const studioOptions = {
-  ...prepared.designerOptions,
-  plugins: [prepared.plugin],
-}
+const studio = createDesigner(prepared.designerOptions)
+await studio.mount({ el: '#designer', plugins: [prepared.plugin] })
+
+// 不再需要时，先卸载视图及其插件，再释放准备对象。
+studio.unmount()
+prepared.dispose()
+studio.dispose()
 ```
 
 `prepare()` 会按配置执行以下流程：
@@ -118,6 +122,7 @@ context.dispose?.()
 ```
 
 如果插件仍处于安装状态，调用 `prepared.dispose()` 会抛错，这是为了避免留下活动的保存任务或偏好设置队列。
+准备后的插件可以禁用并重新启用；偏好写入仅在插件成功启用后生效。重新启用时会等待此前已开始的工作区保存完成，再读取当前远端工作区；如果本地与远端文档不同，插件报告冲突并保留本地文档，宿主需要先处理冲突。显式调用 `prepared.dispose()` 后不能再次启用。
 
 ## 4. 前端功能扩展
 

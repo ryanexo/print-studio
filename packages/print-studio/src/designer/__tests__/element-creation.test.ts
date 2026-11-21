@@ -5,15 +5,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Point } from '@/core/geometry'
 
 import { createElement } from '@/core/document-model'
+import {
+  cloneElementDefinition,
+  elementRegistry,
+} from '@/core/element-registry'
 import { getElementMinSize } from '@/core/element-transform'
 import { PX_PER_MM, round } from '@/core/units'
 import { registerBuiltinElements } from '@/elements'
 
+import { getEditorContext } from '../context/editor-context'
+import { bindElementRegistryEvents } from '../events/store-event-bindings'
 import { beginCreateDrag } from '../interactions/create'
 import { registerStageElements } from '../services/stage-service'
 import { useEditorStore } from '../stores/editor-store'
 
 let pinia: ReturnType<typeof createPinia>
+let unbindElements: () => void
 
 beforeEach(() => {
   // 拖拽移动在生产中按帧合并；测试按同步派发断言，这里让帧回调立即执行
@@ -26,12 +33,15 @@ beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
   registerBuiltinElements()
+  const ctx = getEditorContext()
+  unbindElements = bindElementRegistryEvents(ctx.elements, ctx.events)
   useEditorStore().document.create()
   registerStageElements(null, document.createElement('div'))
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  unbindElements()
   registerStageElements(null, null)
   disposePinia(pinia)
 })
@@ -55,7 +65,7 @@ function simulateElementCreation(
     currentTarget: document.createElement('div'),
     pointerId: 1,
   } as unknown as PointerEvent
-  beginCreateDrag(store, event, type, page)
+  beginCreateDrag(store, event, type, page, getEditorContext())
 
   const delta =
     typeof dragDistance === 'number'
@@ -85,6 +95,39 @@ function getPage() {
 }
 
 describe('click element creation', () => {
+  it.each(['rect', 'line'])(
+    'cancels a %s drag if its tool is disabled and re-enabled before release',
+    (type) => {
+      const store = useEditorStore()
+      store.history.reset()
+      const original = elementRegistry.get(type)
+      if (!original) {
+        throw new Error('Missing element definition')
+      }
+      const definition = cloneElementDefinition(original, {
+        toolEnabled: false,
+      })
+      const releaseDefinition = elementRegistry.registerScoped(definition, true)
+      const releaseTool = elementRegistry.enableTool(type)
+      let releaseAgain: (() => void) | undefined
+      try {
+        simulateElementCreation(type, 100, 100, 40, {
+          beforeRelease() {
+            releaseTool()
+            releaseAgain = elementRegistry.enableTool(type)
+          },
+        })
+        expect(getPage().elements).toHaveLength(0)
+        expect(store.element.draftElement).toBeNull()
+        expect(store.history.canUndo).toBe(false)
+      } finally {
+        releaseAgain?.()
+        releaseTool()
+        releaseDefinition()
+      }
+    },
+  )
+
   it.each(['rect', 'line', 'table', 'qrcode'])(
     'ignores clicks and small pointer movements for %s by default',
     (type) => {
@@ -262,6 +305,36 @@ describe('drag creation size constraints', () => {
     expect(store.view.activeTool).toBe('element:table')
     expect(store.history.canUndo).toBe(false)
   })
+
+  it.each(['rect', 'line'])(
+    'discards a %s draft if its creation tool is disabled mid-drag',
+    (type) => {
+      const store = useEditorStore()
+      const original = elementRegistry.get(type)
+      if (!original) {
+        throw new Error('Missing element definition')
+      }
+      const definition = cloneElementDefinition(original, {
+        toolEnabled: false,
+      })
+      const releaseDefinition = elementRegistry.registerScoped(definition, true)
+      const releaseTool = elementRegistry.enableTool(type)
+      try {
+        simulateElementCreation(type, 100, 100, 40, {
+          beforeRelease() {
+            expect(store.element.draftElement).not.toBeNull()
+            releaseTool()
+          },
+        })
+        expect(getPage().elements).toHaveLength(0)
+        expect(store.element.draftElement).toBeNull()
+        expect(store.history.canUndo).toBe(false)
+      } finally {
+        releaseTool()
+        releaseDefinition()
+      }
+    },
+  )
 
   it.each([
     { height: 1, pointCount: undefined, type: 'rect' },

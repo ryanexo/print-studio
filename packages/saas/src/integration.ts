@@ -95,50 +95,70 @@ export function createSaasClient(
         }
       },
     )
-    const servicePlugin = createSaasServicePlugin(
-      integration,
-      {
-        exports: settings.exports ?? config?.features.exports ?? true,
-        logout: settings.logout,
-        saveDelayMs: settings.saveDelayMs,
-        templates: settings.templates ?? config?.features.templates ?? true,
-        workspace: workspaceEnabled,
-      },
-      workspace,
-    )
+    preferenceStorage.deactivate()
+    const serviceOptions = {
+      exports: settings.exports ?? config?.features.exports ?? true,
+      logout: settings.logout,
+      saveDelayMs: settings.saveDelayMs,
+      templates: settings.templates ?? config?.features.templates ?? true,
+      workspace: workspaceEnabled,
+    }
+    let pendingSave: Promise<void> | undefined
+    // 等待已发出的写入结束后再读取服务端，原调用者仍负责处理写入失败。
+    function trackSave(save: Promise<void>): void {
+      const settled = save.then(
+        () => {},
+        () => {},
+      )
+      pendingSave = settled
+      void settled.then(() => {
+        if (pendingSave === settled) {
+          pendingSave = undefined
+        }
+      })
+    }
+    const initialPlugin = createSaasServicePlugin(integration, serviceOptions, {
+      onSaveStarted: trackSave,
+      preparedWorkspace: workspace,
+    })
+    let initialized = false
     const plugin: PluginDefinition = {
-      manifest: servicePlugin.manifest,
+      manifest: initialPlugin.manifest,
       setup(ctx) {
         if (disposed || installed) {
           throw new Error('Prepared SaaS integration has already been used')
         }
         installed = true
         errors = ctx.errors
+        ctx.onDispose(() => {
+          installed = false
+          preferenceStorage.deactivate()
+          errors = undefined
+        })
         for (const error of pendingErrors.splice(0)) {
           void errors.capture(error, { source: 'saas.preferences' })
         }
-        let dispose: (() => void) | void
-        try {
-          const result = servicePlugin.setup(ctx)
-          if (result instanceof Promise) {
-            throw new Error('Prepared SaaS setup must be synchronous')
-          }
-          dispose = result
-        } catch (error) {
-          disposed = true
-          preferenceStorage.dispose()
-          errors = undefined
-          throw error
+        const service = initialized
+          ? createSaasServicePlugin(
+              integration,
+              { ...serviceOptions, awaitWorkspace: true },
+              {
+                onSaveStarted: trackSave,
+                validateExistingWorkspace: true,
+                waitForPreviousSave: pendingSave,
+              },
+            )
+          : initialPlugin
+        const result = service.setup(ctx)
+        initialized = true
+        if (result instanceof Promise) {
+          return result.then(() => {
+            ctx.signal.throwIfAborted()
+            preferenceStorage.activate()
+          })
         }
-        return () => {
-          try {
-            dispose?.()
-          } finally {
-            disposed = true
-            preferenceStorage.dispose()
-            errors = undefined
-          }
-        }
+        preferenceStorage.activate()
+        return result
       },
     }
     return {
@@ -150,7 +170,7 @@ export function createSaasClient(
         strictInitialDocument: workspaceEnabled,
       },
       dispose() {
-        if (installed && !disposed) {
+        if (installed) {
           throw new Error(
             'Remove the SaaS plugin before disposing its preparation',
           )
@@ -165,15 +185,7 @@ export function createSaasClient(
   const integration: SaasIntegration = {
     ...client,
     createPlugin(settings) {
-      return createSaasPlugin(
-        integration,
-        settings ?? {
-          exports: true,
-          preferences: true,
-          templates: true,
-          workspace: true,
-        },
-      )
+      return createSaasPlugin(integration, settings)
     },
     async logout() {
       await client.logout()

@@ -28,6 +28,7 @@ import { registerInspectorControl } from '../components/forms/inspector-schema'
 import InspectorFieldPanel from '../components/panels/inspector-field.vue'
 import { transformFieldsFor } from '../components/panels/transform-fields'
 import ElementRenderer from '../components/stage/element-renderer.vue'
+import PageView from '../components/stage/page-view.vue'
 import { getEditorContext } from '../context/editor-context'
 import { bindElementRegistryEvents } from '../events/store-event-bindings'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
@@ -258,6 +259,40 @@ describe('inspector extension contracts', () => {
 })
 
 describe('designer extension lifecycle', () => {
+  it('updates an existing element preview when its contribution is registered or released', async () => {
+    const definition = { ...rectElement, type: 'contract-preview' }
+    const releaseElement = ctx.elements.registerScoped(definition)
+    disposers.push(releaseElement)
+    const node = addNode(definition.type)
+    const wrapper = mount(ElementRenderer, {
+      props: { index: 0, node, page: ctx.store().page.active, pxPerMm: 4 },
+    })
+    wrappers.push(wrapper)
+    const preview = defineComponent({
+      render: () => h('div', { class: 'contract-preview' }),
+    })
+    const releasePreview = ctx.elements.registerPreview(
+      definition.type,
+      preview,
+    )
+    disposers.push(releasePreview)
+    await nextTick()
+    expect(wrapper.find('.contract-preview').exists()).toBe(true)
+
+    const releaseReplacement = ctx.elements.registerScoped(
+      { ...definition, label: 'Replacement' },
+      true,
+    )
+    await nextTick()
+    expect(wrapper.find('.contract-preview').exists()).toBe(false)
+    releaseReplacement()
+    await nextTick()
+    expect(wrapper.find('.contract-preview').exists()).toBe(true)
+    releasePreview()
+    await nextTick()
+    expect(wrapper.find('.contract-preview').exists()).toBe(false)
+  })
+
   it('adds and removes tool commands, shortcuts, and toolbar entries after installation', async () => {
     disposers.push(installBuiltinCommands(ctx))
     const wrapper = mount(ToolBar)
@@ -305,6 +340,66 @@ describe('designer extension lifecycle', () => {
     await nextTick()
     await wrapper.get('button[aria-label="矩形（R）"]').trigger('click')
     expect(run).toHaveBeenCalledOnce()
+  })
+
+  it('does not expose or create a disabled element tool through a command override', async () => {
+    disposers.push(installBuiltinCommands(ctx))
+    const type = 'contract-disabled-tool'
+    const definition = {
+      ...rectElement,
+      label: 'Disabled tool',
+      toolEnabled: false,
+      type,
+    }
+    const releaseElement = ctx.elements.registerScoped(definition)
+    const releaseTool = ctx.elements.enableTool(type)
+    const tool = {
+      elementType: type,
+      icon: 'rect',
+      id: `element:${type}`,
+      kind: 'element' as const,
+      label: 'Disabled tool',
+    }
+    const id = `tool.use.${tool.id}`
+    const releaseCommand = ctx.commands.registerScoped([
+      {
+        id,
+        run: (context) => context.store().view.setTool(tool.id),
+        title: 'Override',
+        tool,
+      },
+    ])
+    disposers.push(releaseElement, releaseTool, releaseCommand)
+    const toolbar = mount(ToolBar)
+    const page = ctx.store().page.active
+    const pageView = mount(PageView, {
+      props: { offsetX: 0, offsetY: 0, page, pxPerMm: 4 },
+    })
+    wrappers.push(toolbar, pageView)
+    ctx.store().view.setTool(tool.id)
+    releaseTool()
+    await nextTick()
+
+    expect(ctx.store().view.activeTool).toBe('select')
+    expect(ctx.commands.has(id)).toBe(true)
+    expect(
+      toolbar.find(`button[data-tutorial="tool-${tool.id}"]`).exists(),
+    ).toBe(false)
+    const releaseAgain = ctx.elements.enableTool(type)
+    await nextTick()
+    expect(
+      toolbar.find(`button[data-tutorial="tool-${tool.id}"]`).exists(),
+    ).toBe(true)
+    releaseAgain()
+    await nextTick()
+    expect(
+      toolbar.find(`button[data-tutorial="tool-${tool.id}"]`).exists(),
+    ).toBe(false)
+    await ctx.commands.execute(id)
+    await pageView
+      .get('.page-surface')
+      .trigger('pointerdown', { button: 0, pointerId: 1 })
+    expect(ctx.store().element.draftElement).toBeNull()
   })
 
   it('tracks command replacement and removal in computed consumers', () => {

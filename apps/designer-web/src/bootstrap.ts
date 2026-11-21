@@ -6,6 +6,7 @@ const DOCUMENT_STORAGE_KEY = 'print-studio:document'
 
 export function createApp(el: HTMLElement) {
   const studio = createDesigner({
+    persistPreferences: true,
     rendering: { worker: true },
     storage: {
       get: () => localStorage.getItem(DOCUMENT_STORAGE_KEY),

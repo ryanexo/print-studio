@@ -103,7 +103,7 @@ describe('interaction store injection', () => {
 
       switch (interaction) {
         case 'create':
-          beginCreateDrag(store, event, 'rect', page)
+          beginCreateDrag(store, event, 'rect', page, getEditorContext())
           break
         case 'guide':
           beginGuideDrag(store, event, page, guide)

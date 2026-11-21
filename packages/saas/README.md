@@ -25,4 +25,6 @@ await studio.use(client, {
 
 宿主负责登录及凭据管理。`headers`、`credentials`、`fetcher` 和 `api` 可自定义认证与传输；`hooks.onUnauthorized` 处理 401。`prepare()` 默认不检查会话，设置 `authenticate: true` 可显式调用 `getSession()`；退出命令默认关闭，设置 `logout: true` 可启用。可用 `api.logout` 和 `hooks.onLogout` 自定义退出行为。插件不提供登录页面。
 
+工作区、模板和导出默认开启；偏好设置默认跟随工作区。传入部分选项不会关闭其余默认功能，启用 `discoverFeatures` 时未显式指定的功能由服务端配置决定。
+
 更多集成选项及参考服务端接口见仓库中的 `src/DEVELOPMENT.md`。

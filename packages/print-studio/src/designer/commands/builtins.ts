@@ -1531,10 +1531,7 @@ function installToolCommands(ctx: EditorContext): () => void {
       if (!ids.has(id)) {
         entry.release()
         owned.delete(id)
-        if (
-          `tool.use.${ctx.store().view.activeTool}` === id &&
-          !ctx.commands.has(id)
-        ) {
+        if (`tool.use.${ctx.store().view.activeTool}` === id) {
           ctx.store().view.setTool('select')
         }
       }

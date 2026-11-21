@@ -1,11 +1,10 @@
-import { h, ref, render, watchEffect } from 'vue'
+import { watchEffect } from 'vue'
 
 import type { StartupStage } from '@/designer/types'
 
-import './startup-loading.css'
-import StartupLoadingView from './startup-loading-view.vue'
+import { trans } from '@/locales/runtime'
 
-export type { StartupStage } from '@/designer/types'
+import { mountLoadingView } from './startup-loading-view'
 
 const MINIMUM_LOADING_DURATION_MS = 1200
 
@@ -19,45 +18,34 @@ const stages: Record<StartupStage, number> = {
 
 export function createStartupLoading(
   parent: HTMLElement,
-  isFullscreen = false,
+  fullscreen = false,
   onRetry?: () => Promise<void> | void,
 ) {
   const startedAt = performance.now()
-  const owner = parent.ownerDocument
-  const loading = owner.createElement('div')
-  loading.className = 'startup-loading'
+  const view = mountLoadingView(parent, fullscreen, onRetry)
+  let stage: StartupStage = 'modules'
+  let failed = false
+  let disposed = false
+  let animation: Animation | undefined
+  const stopViewSync = watchEffect(update)
 
-  if (isFullscreen) {
-    loading.classList.add('startup-loading--fullscreen')
+  function update(): void {
+    view.update({
+      failed,
+      hint: trans('app.startup.hint'),
+      percentage: stages[stage],
+      productName: trans('app.startup.productName'),
+      retry: trans(fullscreen ? 'app.app.reloadButton' : 'app.startup.retry'),
+      status: trans(failed ? 'app.startup.failed' : `app.startup.${stage}`),
+    })
   }
 
-  const currentStage = ref<StartupStage>('modules')
-  const hasFailed = ref(false)
-  let isDisposed = false
-  let animation: Animation | undefined
-  const stopViewSync = watchEffect(
-    () => {
-      render(
-        h(StartupLoadingView, {
-          hasFailed: hasFailed.value,
-          onRetry,
-          percentage: stages[currentStage.value],
-          stage: currentStage.value,
-        }),
-        loading,
-      )
-    },
-    { flush: 'sync' },
-  )
-  parent.append(loading)
-
-  async function showStage(stage: StartupStage): Promise<void> {
-    if (isDisposed) {
+  async function showStage(nextStage: StartupStage): Promise<void> {
+    if (disposed) {
       return
     }
-
-    currentStage.value = stage
-
+    stage = nextStage
+    update()
     await new Promise<void>((resolve) => {
       requestAnimationFrame(() => {
         setTimeout(resolve, 0)
@@ -66,58 +54,47 @@ export function createStartupLoading(
   }
 
   function dispose(): void {
-    if (isDisposed) {
+    if (disposed) {
       return
     }
-
-    isDisposed = true
+    disposed = true
     animation?.cancel()
     stopViewSync()
-    render(null, loading)
-    loading.remove()
+    view.dispose()
   }
 
   async function dismiss(): Promise<void> {
-    if (isDisposed) {
-      return
-    }
-
-    const remainingDuration =
+    const remaining =
       MINIMUM_LOADING_DURATION_MS - (performance.now() - startedAt)
-
-    if (remainingDuration > 0) {
+    if (remaining > 0 && !disposed) {
       await new Promise<void>((resolve) => {
-        setTimeout(resolve, remainingDuration)
+        setTimeout(resolve, remaining)
       })
     }
-    if (isDisposed) {
+    if (disposed) {
       return
     }
-
-    loading.inert = true
-
+    view.element.inert = true
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      animation = loading.animate([{ opacity: 1 }, { opacity: 0 }], {
+      animation = view.element.animate([{ opacity: 1 }, { opacity: 0 }], {
         duration: 360,
         easing: 'ease-in-out',
         fill: 'forwards',
       })
       await animation.finished.catch((error: unknown) => {
-        if (!isDisposed) {
+        if (!disposed) {
           throw error
         }
       })
     }
-
     dispose()
   }
 
   function fail(): void {
-    if (isDisposed) {
-      return
+    if (!disposed) {
+      failed = true
+      update()
     }
-
-    hasFailed.value = true
   }
 
   return { dismiss, dispose, fail, showStage }

@@ -4,8 +4,10 @@
   z-index: 2147483647;
   display: grid;
   place-items: center;
-  background: var(--color-app);
-  color: var(--color-ink);
+  -webkit-user-select: none;
+  user-select: none;
+  background: var(--color-app, #141b26);
+  color: var(--color-ink, #f1f5f9);
   font:
     14px/1.6 'Segoe UI',
     'Microsoft YaHei',
@@ -26,6 +28,7 @@
 
 .startup-loading__title {
   margin: 20px 0 28px;
+  color: inherit;
   font-size: 24px;
   font-weight: 500;
   letter-spacing: -0.5px;
@@ -39,33 +42,44 @@
 }
 
 .startup-loading__percentage {
-  color: var(--td-brand-color);
+  color: var(--td-brand-color, #1677ff);
   font-variant-numeric: tabular-nums;
 }
 
 .startup-loading__progress {
   width: 100%;
+  height: 4px;
   margin: 12px 0 16px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--td-bg-color-component, #202b3a);
+}
+
+.startup-loading__progress-bar {
+  height: 100%;
+  background: var(--td-brand-color, #1677ff);
+  border-radius: 999px;
+  transition: width 0.2s cubic-bezier(0.38, 0, 0.24, 1);
 }
 
 .startup-loading__hint {
-  color: var(--color-ink-dim);
+  color: var(--color-ink-dim, #cbd5e1);
   font-size: 12px;
 }
 
 .startup-loading__retry {
   margin-top: 16px;
   padding: 6px 16px;
-  border: 1px solid var(--color-edge-2);
+  border: 1px solid var(--color-edge-2, #2a3545);
   border-radius: 4px;
-  background: var(--color-panel);
+  background: var(--color-panel, #202b3a);
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .startup-loading__progress .t-progress__inner {
+  .startup-loading__progress-bar {
     transition: none;
   }
 }

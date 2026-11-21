@@ -94,7 +94,9 @@ describe('embedded startup loading', () => {
     })
 
     expect(wrapper.find('.startup-loading').exists()).toBe(true)
-    expect(wrapper.find('.t-progress').attributes('aria-valuenow')).toBe('10')
+    expect(wrapper.find('[role=progressbar]').attributes('aria-valuenow')).toBe(
+      '10',
+    )
     expect(wrapper.find('[data-workspace]').exists()).toBe(false)
     expect(setup).not.toHaveBeenCalled()
     expect(wrapper.emitted('ready')).toBeUndefined()
@@ -103,7 +105,9 @@ describe('embedded startup loading', () => {
 
     expect(setup).toHaveBeenCalledOnce()
     expect(wrapper.find('[data-workspace]').exists()).toBe(true)
-    expect(wrapper.find('.t-progress').attributes('aria-valuenow')).toBe('100')
+    expect(wrapper.find('[role=progressbar]').attributes('aria-valuenow')).toBe(
+      '100',
+    )
     expect(wrapper.emitted('ready')).toBeUndefined()
 
     await vi.advanceTimersByTimeAsync(1200)
@@ -216,7 +220,7 @@ describe('embedded startup loading', () => {
     expect(capture).toHaveBeenCalledWith(error, { source: 'designer.startup' })
     expect(wrapper.emitted('startupFailure')).toEqual([[error]])
     expect(wrapper.emitted('ready')).toBeUndefined()
-    expect(wrapper.find('.t-progress').exists()).toBe(false)
+    expect(wrapper.find('[role=progressbar]').isVisible()).toBe(false)
     await wrapper.get('.startup-loading__retry').trigger('click')
     expect(onRetry).toHaveBeenCalledOnce()
   })

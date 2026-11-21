@@ -22,8 +22,13 @@ const application = createApplication({
 const staticDirectory = fileURLToPath(
   new URL('../../example-frontend/dist', import.meta.url),
 )
-const port = Number(process.env.EXAMPLE_API_PORT ?? 4310)
+const port = Number(process.env.EXAMPLE_API_PORT ?? 14310)
 const app = createHttpApp(application, staticDirectory)
-app.listen(port, '127.0.0.1', () => {
+app.listen(port, '127.0.0.1', (error?: Error) => {
+  if (error) {
+    console.error(`Example API could not listen on 127.0.0.1:${port}:`, error)
+    process.exitCode = 1
+    return
+  }
   console.log(`Example API listening on http://127.0.0.1:${port}`)
 })

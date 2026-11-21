@@ -274,6 +274,7 @@ interface ElementRegistration {
 
 export class ElementRegistry {
   private listeners = new Set<() => void>()
+  private previews = new WeakMap<ElementRegistration, ElementDefinition>()
   private registrations = new Map<string, ElementRegistration>()
   private toolEnablers = new Map<string, number>()
 
@@ -307,13 +308,27 @@ export class ElementRegistry {
   }
 
   get(type: string): ElementDefinition | undefined {
-    return this.registrations.get(type)?.definition
+    const registration = this.registrations.get(type)
+    if (!registration) {
+      return undefined
+    }
+    return this.previews.get(registration) ?? registration.definition
+  }
+
+  getCreatable(type: string): ElementDefinition | undefined {
+    const definition = this.get(type)
+    if (definition && this.isCreatable(definition)) {
+      return definition
+    }
+    return undefined
   }
 
   /** 稳定排序的全部定义（按 order，再按 type） */
   list(): ElementDefinition[] {
     return [...this.registrations.values()]
-      .map((registration) => registration.definition)
+      .map((registration) => {
+        return this.previews.get(registration) ?? registration.definition
+      })
       .sort((a, b) => {
         if (a.order !== b.order) {
           return a.order - b.order
@@ -323,16 +338,35 @@ export class ElementRegistry {
   }
 
   listCreatable(): ElementDefinition[] {
-    return this.list().filter((definition) => {
-      return (
-        definition.toolEnabled !== false ||
-        this.toolEnablers.has(definition.type)
-      )
-    })
+    return this.list().filter((definition) => this.isCreatable(definition))
   }
 
   register(definition: ElementDefinition): void {
     this.addRegistration(definition, false)
+  }
+
+  /** 预览只附着于当前定义，不改变元素注册本身的生命周期。 */
+  registerPreview(type: string, component: unknown): () => void {
+    const registration = this.registrations.get(type)
+    if (!registration || this.get(type)?.previewComponent !== undefined) {
+      return () => {}
+    }
+
+    const definition = cloneElementDefinition(registration.definition, {
+      previewComponent: component,
+    })
+    this.previews.set(registration, definition)
+    this.notify()
+
+    return () => {
+      if (this.previews.get(registration) !== definition) {
+        return
+      }
+      this.previews.delete(registration)
+      if (this.registrations.get(type) === registration) {
+        this.notify()
+      }
+    }
   }
 
   /** 覆盖与恢复各通知一次；提前清理被覆盖的定义时不影响当前定义。 */
@@ -410,6 +444,12 @@ export class ElementRegistry {
     this.registrations.set(definition.type, registration)
     this.notify()
     return registration
+  }
+
+  private isCreatable(definition: ElementDefinition): boolean {
+    return (
+      definition.toolEnabled !== false || this.toolEnablers.has(definition.type)
+    )
   }
 
   private notify(): void {

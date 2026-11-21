@@ -55,6 +55,65 @@ describe('element registry', () => {
     expect(notify).toHaveBeenCalledTimes(2)
   })
 
+  it('attaches previews to the current registration without extending its lifetime', () => {
+    const registry = new ElementRegistry()
+    const definition = Object.freeze(cloneElementDefinition(rectElement))
+    const releaseElement = registry.registerScoped(definition)
+    const preview = {}
+    const notify = vi.fn()
+    registry.subscribe(notify)
+
+    const releasePreview = registry.registerPreview(definition.type, preview)
+    expect(registry.get(definition.type)?.previewComponent).toBe(preview)
+    expect(registry.list()[0]).toBe(registry.get(definition.type))
+    expect(definition.previewComponent).toBeUndefined()
+
+    releaseElement()
+    expect(registry.get(definition.type)).toBeUndefined()
+    expect(registry.list()).toEqual([])
+    const replacement = cloneElementDefinition(rectElement, { label: 'New' })
+    const releaseReplacement = registry.registerScoped(replacement)
+    releasePreview()
+    releasePreview()
+    expect(registry.get(definition.type)).toBe(replacement)
+    expect(registry.get(definition.type)?.previewComponent).toBeUndefined()
+    expect(notify).toHaveBeenCalledTimes(3)
+    releaseReplacement()
+  })
+
+  it('restores only the preview owned by the restored element registration', () => {
+    const registry = new ElementRegistry()
+    const first = cloneElementDefinition(rectElement)
+    registry.register(first)
+    const firstPreview = {}
+    const releaseFirstPreview = registry.registerPreview(
+      first.type,
+      firstPreview,
+    )
+    const second = cloneElementDefinition(rectElement, { label: 'Replacement' })
+    const releaseSecond = registry.registerScoped(second, true)
+    const secondPreview = {}
+    const releaseSecondPreview = registry.registerPreview(
+      second.type,
+      secondPreview,
+    )
+    expect(registry.get(first.type)?.previewComponent).toBe(secondPreview)
+
+    releaseFirstPreview()
+    expect(registry.get(first.type)?.previewComponent).toBe(secondPreview)
+    releaseSecond()
+    expect(registry.get(first.type)).toBe(first)
+    releaseSecondPreview()
+    expect(registry.get(first.type)).toBe(first)
+
+    const releaseRestored = registry.registerPreview(first.type, firstPreview)
+    const releaseIgnored = registry.registerPreview(first.type, {})
+    releaseIgnored()
+    expect(registry.get(first.type)?.previewComponent).toBe(firstPreview)
+    releaseRestored()
+    expect(registry.get(first.type)).toBe(first)
+  })
+
   it('adds preview metadata to a frozen definition without evaluating its label', () => {
     const readLabel = vi.fn(() => 'Live label')
     const definition = Object.freeze({

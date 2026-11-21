@@ -117,19 +117,78 @@ describe('embedded designer', () => {
     )
   })
 
-  it('restores interface preferences from localStorage by default and respects opt-out', () => {
+  it('does not read or write host preferences by default', async () => {
     const key = 'print-studio:theme-mode'
     localStorage.setItem(key, 'light')
+    const get = vi.spyOn(Storage.prototype, 'getItem')
+    const set = vi.spyOn(Storage.prototype, 'setItem')
     try {
-      const defaultContext = createContext()
-      expect(defaultContext.store().ui.themeMode).toBe('light')
-      defaultContext.store().ui.setThemeMode('system')
-      expect(localStorage.getItem(key)).toBe('system')
+      const context = createContext()
+      expect(context.store().ui.themeMode).toBe('dark')
+      context.store().ui.setThemeMode('system')
+      context.store().view.setCanvasBackground('custom', '#123456')
+      context
+        .store()
+        .panel.toggleColumn(context.store().panel.layout.columns[0].id)
+      await context.locale.initialize()
+      await context.locale.set('zh-CN')
+      expect(get).not.toHaveBeenCalled()
+      expect(set).not.toHaveBeenCalled()
+    } finally {
+      localStorage.removeItem(key)
+    }
+  })
 
-      const isolatedContext = createContext({ persistPreferences: false })
-      expect(isolatedContext.store().ui.themeMode).toBe('dark')
-      isolatedContext.store().ui.setThemeMode('light')
-      expect(localStorage.getItem(key)).toBe('system')
+  it('persists preferences when enabled, using either local or custom storage', async () => {
+    const key = 'print-studio:theme-mode'
+    localStorage.setItem(key, 'light')
+    const get = vi.spyOn(Storage.prototype, 'getItem')
+    const set = vi.spyOn(Storage.prototype, 'setItem')
+    try {
+      const context = createContext({ persistPreferences: true })
+      expect(context.store().ui.themeMode).toBe('light')
+      context.store().ui.setThemeMode('system')
+      expect(set).toHaveBeenCalledWith(key, 'system')
+
+      const preferences = new Map([[key, 'light']])
+      const custom = createContext({
+        persistPreferences: true,
+        preferenceStorage: {
+          get: (name) => preferences.get(name) ?? null,
+          set: (name, value) => {
+            preferences.set(name, value)
+          },
+        },
+      })
+      expect(custom.store().ui.themeMode).toBe('light')
+      custom.store().ui.setThemeMode('dark')
+      custom.store().view.setCanvasBackground('custom', '#abcdef')
+      custom
+        .store()
+        .panel.toggleColumn(custom.store().panel.layout.columns[0].id)
+      await custom.locale.initialize()
+      await custom.locale.set('zh-CN')
+      expect(preferences.get(key)).toBe('dark')
+      expect(preferences.has('print-studio:canvas-background')).toBe(true)
+      expect(preferences.has('print-studio:panel-layout')).toBe(true)
+      expect(preferences.get('print-studio.locale')).toBe('zh-CN')
+
+      get.mockClear()
+      set.mockClear()
+      const ignored = createContext({
+        persistPreferences: false,
+        preferenceStorage: {
+          get: () => {
+            throw new Error('Should not read')
+          },
+          set: () => {
+            throw new Error('Should not write')
+          },
+        },
+      })
+      ignored.store().ui.setThemeMode('light')
+      expect(get).not.toHaveBeenCalled()
+      expect(set).not.toHaveBeenCalled()
     } finally {
       localStorage.removeItem(key)
     }

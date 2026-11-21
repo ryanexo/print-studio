@@ -67,12 +67,12 @@ const studio = useDesigner({ storage: false })
 | `initialDocument` | `PrintDocument`；自行创建上下文时的初始文档 |
 | `onSave` | `(document: PrintDocument) => Promise<void>`；自行创建时配置保存 |
 | `locale` / `localeMessages` | 自行创建时指定初始语言及语言包；通过 `studio.setLocale()` 或组件 ref 的 `setLocale()` 切换 |
-| `persistPreferences` / `preferenceStorage` | 自行创建时配置偏好存储，默认使用 `localStorage` |
+| `persistPreferences` / `preferenceStorage` | 自行创建时配置偏好存储，默认关闭；启用后默认使用 `localStorage` |
 | `storage` | `DocumentStorage \| false`；自行创建时的草稿策略，默认 `false` |
 | `rendering` | 输出执行配置；自行创建上下文时使用 |
 | `elements` / `parsers` / `resources` | 自定义元素、解析器及共享资源包；自行创建上下文时使用 |
 | `startup` | 控制加载页，接收阶段变化并提供重试动作 |
-| `plugins` | `DesignerPlugin[]`；初始化时安装 |
+| `plugins` | `PluginInput[]`；初始化时安装 |
 | `presets` | `DesignerPresets`（`dataSources` / `pageTemplates` 预设） |
 | `settings` | 部分 `DesignerSettings`；如 `previewWithData`、`showMargins` |
 | `ui` | `menuBar/toolBar/optionsBar/panels/infoBar` 布尔值，默认全 `true` |
@@ -97,14 +97,14 @@ Props 更新规则：
 
 ### ref 暴露
 
-| 成员                     | 说明                       |
-| ------------------------ | -------------------------- |
-| `context`                | 组件使用的 `EditorContext` |
-| `getDocument()`          | 读取当前文档快照           |
-| `loadDocument(document)` | 加载文档                   |
-| `save()`                 | 触发保存                   |
-| `setLocale(locale)`      | 切换语言并保存偏好         |
-| `isDirty()`              | 查询未保存状态             |
+| 成员                     | 说明                           |
+| ------------------------ | ------------------------------ |
+| `context`                | 组件使用的 `EditorContext`     |
+| `getDocument()`          | 读取当前文档快照               |
+| `loadDocument(document)` | 加载文档                       |
+| `save()`                 | 触发保存                       |
+| `setLocale(locale)`      | 切换语言并在配置偏好存储时保存 |
+| `isDirty()`              | 查询未保存状态                 |
 
 ## attachDesigner 低阶入口
 

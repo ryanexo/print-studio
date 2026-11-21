@@ -59,20 +59,21 @@ interface DesignerHostOptions {
   setup?: (host: Pick<Designer, 'use'>) => Promise<void> | void
 }
 
-export interface MountDesignerOptions
-  extends DesignerHostOptions, DesignerOptions, DesignerViewOptions {
+export interface DesignerHostViewOptions
+  extends DesignerHostOptions, DesignerViewOptions {
   onDirtyChange?: (dirty: boolean) => void
   onError?: (error: unknown) => void
+}
+
+export interface MountDesignerOptions
+  extends DesignerHostViewOptions, DesignerOptions {
   studio?: Designer
 }
 
 /** 设计器界面挂载选项；工作区创建选项在工作区创建时配置 */
-export interface DesignerMountOptions
-  extends DesignerHostOptions, DesignerViewOptions {
+export interface DesignerMountOptions extends DesignerHostViewOptions {
   /** 挂载容器元素或 CSS 选择器；容器需要有明确高度 */
   el: HTMLElement | string
-  onDirtyChange?: (dirty: boolean) => void
-  onError?: (error: unknown) => void
 }
 
 export interface MountedDesigner {

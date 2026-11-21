@@ -1,5 +1,72 @@
 import { expect, test } from '@playwright/test'
 
+test('shows loading immediately and does not build the iframe for standalone startup', async ({
+  page,
+}) => {
+  let releaseModule: () => void = () => {}
+  let moduleRequested: () => void = () => {}
+  const blocked = new Promise<void>((resolve) => {
+    releaseModule = resolve
+  })
+  const requested = new Promise<void>((resolve) => {
+    moduleRequested = resolve
+  })
+  const frameRequests: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('virtual:print-studio-frame')) {
+      frameRequests.push(request.url())
+    }
+  })
+  await page.route('**/designer/frame/standalone.ts', async (route) => {
+    moduleRequested()
+    await blocked
+    await route.continue()
+  })
+  try {
+    const navigation = page.goto('/', { waitUntil: 'commit' })
+    await requested
+    const loading = page.locator('#app > .startup-loading')
+    await expect(loading).toBeVisible()
+    await expect(loading.getByRole('status')).toHaveText(
+      '正在加载界面与渲染模块',
+    )
+    await expect(loading.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '10',
+    )
+    await expect(loading.getByRole('status')).toHaveCSS('user-select', 'none')
+    await expect(loading.getByText('10%')).toHaveCSS('user-select', 'none')
+    const overlay = await loading.elementHandle()
+    releaseModule()
+    await navigation
+    await expect(loading.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '100',
+    )
+    expect(await overlay?.evaluate((element) => element.isConnected)).toBe(true)
+    await expect(page.locator('[data-designer-shell]')).toBeVisible({
+      timeout: 45000,
+    })
+    await expect(loading).toHaveCount(0)
+    expect(frameRequests).toEqual([])
+  } finally {
+    releaseModule()
+  }
+})
+
+test('shows a reload action when the standalone view module fails to load', async ({
+  page,
+}) => {
+  await page.route('**/designer/frame/standalone.ts', (route) => route.abort())
+  await page.goto('/')
+  const loading = page.locator('#app > .startup-loading')
+  await expect(loading.getByRole('status')).toHaveText(
+    '加载失败，请检查网络后重新加载',
+  )
+  await expect(loading.getByRole('button', { name: '重新加载' })).toBeVisible()
+  await expect(loading.getByRole('progressbar')).toBeHidden()
+})
+
 test('starts locally without SaaS API requests', async ({ page }) => {
   const apiRequests: string[] = []
   page.on('request', (request) => {
@@ -77,6 +144,70 @@ test('installs prepared SaaS services in an embedded designer', async ({
   expect(result).toEqual({ initialName: 'Embedded SaaS', saveCalls: [5] })
 })
 
+test('remounts a prepared SaaS plugin after an unsaved edit without overwriting it', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone-print-preview.html')
+  const result = await page.evaluate(async () => {
+    const { createDesigner } = await import('/@sdk/create-designer.ts')
+    const { createSaasClient } = await import('/@saas/index.ts')
+    const { createSeedDocument } = await import('/@sdk/core/document-model.ts')
+    let remote = { document: createSeedDocument(), revision: 3, updatedAt: 1 }
+    const revisions: number[] = []
+    const client = createSaasClient({
+      api: {
+        async getWorkspace() {
+          return structuredClone(remote)
+        },
+        async saveWorkspace(revision, document) {
+          revisions.push(revision)
+          remote = {
+            document: structuredClone(document),
+            revision: revision + 1,
+            updatedAt: 2,
+          }
+          return { revision: remote.revision, updatedAt: remote.updatedAt }
+        },
+      },
+    })
+    const prepared = await client.prepare({
+      exports: false,
+      preferences: false,
+      saveDelayMs: 10000,
+      templates: false,
+    })
+    const studio = createDesigner(prepared.designerOptions)
+    const container = document.createElement('div')
+    container.style.cssText = 'width:1024px;height:640px'
+    document.body.append(container)
+    try {
+      await studio.mount({
+        el: container,
+        plugins: [prepared.plugin],
+        startup: { showLoading: false },
+      })
+      studio.document.rename('Unsaved edit')
+      studio.unmount()
+      let failed = false
+      try {
+        await studio.mount({
+          el: container,
+          plugins: [prepared.plugin],
+          startup: { showLoading: false },
+        })
+      } catch {
+        failed = true
+      }
+      return { failed, name: studio.document.data.name, revisions }
+    } finally {
+      studio.dispose()
+      prepared.dispose()
+      container.remove()
+    }
+  })
+  expect(result).toEqual({ failed: true, name: 'Unsaved edit', revisions: [] })
+})
+
 test('keeps the plugin workspace and export lifecycle on the designer event bus', async ({
   page,
 }) => {
@@ -105,6 +236,7 @@ test('keeps the plugin workspace and export lifecycle on the designer event bus'
         initialRevision: 2,
         initialSnapshot: current,
         logout: false,
+        preferences: false,
         saveDelayMs: 20,
         workspace: true,
       })
@@ -1031,11 +1163,7 @@ test('embeds and renders a saved pen template with only built library entries', 
             stages.push(stage)
             if (stage === 'modules') {
               loadingBeforeReady = Boolean(
-                el
-                  .querySelector('iframe')
-                  ?.contentDocument?.querySelector(
-                    '.startup-loading [role="status"]',
-                  ),
+                el.querySelector('.startup-loading [role="status"]'),
               )
             }
           },

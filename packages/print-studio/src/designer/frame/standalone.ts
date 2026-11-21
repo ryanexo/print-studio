@@ -1,4 +1,4 @@
-import frameSource from 'virtual:print-studio-frame'
+import css from 'virtual:print-studio-standalone-styles'
 import { watchEffect } from 'vue'
 
 import { installBrowserErrors } from '@/components/error-fallback/browser'
@@ -20,7 +20,7 @@ export function mountStandaloneView(
   }
 
   const style = owner.createElement('style')
-  style.textContent = frameSource.css
+  style.textContent = css
   owner.head.append(style)
   const root = owner.documentElement
   const originalAttributes = new Map(
@@ -46,6 +46,9 @@ export function mountStandaloneView(
   if (import.meta.env.DEV && view && context) {
     Object.assign(view, { __designer: context })
   }
+  const workspace = owner.createElement('div')
+  workspace.style.height = '100%'
+  container.append(workspace)
   let disposeView: (() => void) | undefined
   function dispose(): void {
     try {
@@ -54,6 +57,7 @@ export function mountStandaloneView(
       stopErrors?.()
       activeDocuments.delete(owner)
       stopTitleSync()
+      workspace.remove()
       style.remove()
       for (const [name, value] of originalAttributes) {
         if (value === null) {
@@ -75,7 +79,7 @@ export function mountStandaloneView(
   }
   activeDocuments.add(owner)
   try {
-    disposeView = mountDesignerView(container, props)
+    disposeView = mountDesignerView(workspace, props)
     return dispose
   } catch (error) {
     dispose()

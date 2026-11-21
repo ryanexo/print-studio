@@ -32,15 +32,9 @@ export const elementPreviewsPlugin: DesignerPlugin = {
     function sync(): void {
       for (const [type, component] of previews) {
         const definition = ctx.elements.get(type)
-        if (!definition || definition.previewComponent !== undefined) {
-          continue
+        if (definition && definition.previewComponent === undefined) {
+          disposers.push(ctx.elements.registerPreview(type, component))
         }
-        definition.previewComponent = component
-        disposers.push(() => {
-          if (definition.previewComponent === component) {
-            delete definition.previewComponent
-          }
-        })
       }
     }
     sync()

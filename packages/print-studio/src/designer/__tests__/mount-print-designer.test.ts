@@ -573,6 +573,7 @@ describe('studio unified mounting', () => {
     const studio = createStudio()
     const container = createContainer()
     const mounting = studio.mount({ el: container })
+    expect(container.querySelector('.startup-loading')).not.toBeNull()
     const cancelled = expect(mounting).rejects.toMatchObject({
       name: 'AbortError',
     })
@@ -583,6 +584,39 @@ describe('studio unified mounting', () => {
     await mountAndWait(studio, { el: container })
     assertWorkspace(container)
     studio.unmount()
+  })
+
+  it('allows the first progress callback to cancel mounting', async () => {
+    const studio = createStudio()
+    const container = createContainer()
+    const stages: string[] = []
+    const mounting = studio.mount({
+      el: container,
+      startup: {
+        onStageChange(stage) {
+          stages.push(stage)
+          studio.unmount()
+        },
+      },
+    })
+    await expect(mounting).rejects.toMatchObject({ name: 'AbortError' })
+    expect(stages).toEqual(['modules'])
+    expect(container.children).toHaveLength(0)
+  })
+
+  it('allows the host to suppress the initial loading indicator', async () => {
+    const studio = createStudio()
+    const container = createContainer()
+    const mounting = studio.mount({
+      el: container,
+      startup: { showLoading: false },
+    })
+    const cancelled = expect(mounting).rejects.toMatchObject({
+      name: 'AbortError',
+    })
+    expect(container.querySelector('.startup-loading')).toBeNull()
+    studio.unmount()
+    await cancelled
   })
 
   it('rejects a missing mount target and keeps the studio usable', async () => {
@@ -689,13 +723,16 @@ describe('studio unified mounting', () => {
 
       const onError = vi.fn()
       const second = createStudio()
-      await expect(
-        second.mount({
-          el: createContainer(),
-          mode: 'standalone',
-          onError,
-        }),
-      ).rejects.toThrow('A standalone designer is already mounted')
+      const conflictingMount = second.mount({
+        el: createContainer(),
+        mode: 'standalone',
+        onError,
+      })
+      const failed = expect(conflictingMount).rejects.toThrow(
+        'A standalone designer is already mounted',
+      )
+      await vi.advanceTimersByTimeAsync(100)
+      await failed
       expect(onError).toHaveBeenCalledOnce()
 
       studio.unmount()

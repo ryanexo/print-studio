@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import { useEditorContext } from '@/designer/context/editor-context'
+import { useElementRegistryQuery } from '@/designer/context/use-element-definition'
 import { buildToolList } from '@/designer/tools'
 
 import ToolIcon from '../ui/tool-icon.vue'
@@ -9,14 +8,18 @@ import ToolIcon from '../ui/tool-icon.vue'
 const ctx = useEditorContext()
 const store = ctx.store()
 const { commands } = ctx
-const tools = computed(() => {
-  const builtins = buildToolList(ctx.elements).flatMap((tool) => {
+const tools = useElementRegistryQuery((elements) => {
+  const availableTools = buildToolList(elements)
+  const builtins = availableTools.flatMap((tool) => {
     const command = commands.get(`tool.use.${tool.id}`)
     return command ? [{ command, tool }] : []
   })
+  const availableIds = new Set(availableTools.map((tool) => tool.id))
   const existing = new Set(builtins.map(({ command }) => command.id))
   const extensions = commands.list().flatMap((command) => {
-    return command.tool && !existing.has(command.id)
+    return command.tool &&
+      !existing.has(command.id) &&
+      (command.tool.kind !== 'element' || availableIds.has(command.tool.id))
       ? [{ command, tool: command.tool }]
       : []
   })

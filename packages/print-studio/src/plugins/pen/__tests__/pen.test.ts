@@ -170,4 +170,43 @@ describe('pen plugin', () => {
       context.dispose?.()
     }
   })
+
+  it('leaves an overridden command installed but deselects an unavailable tool', () => {
+    const context = createEditorRuntime()
+    const disposeCommands = installBuiltinCommands(context)
+    const id = 'tool.use.element:pen-path'
+    try {
+      context.use(penToolPlugin)
+      context.use({
+        manifest: {
+          apiVersion: '1.0',
+          id: 'test:tool-command-override',
+          permissions: ['canvas', 'commands'],
+          version: '1.0.0',
+        },
+        setup(api) {
+          api.commands.register({
+            id,
+            run(context) {
+              context.canvas.setTool('element:pen-path')
+            },
+            title: 'Override',
+          })
+        },
+      })
+      context.store().view.setTool('element:pen-path')
+      context.plugins.dispose(penToolPlugin.manifest.id)
+
+      expect(context.store().view.activeTool).toBe('select')
+      expect(context.commands.get(id)?.title).toBe('Override')
+      expect(
+        context.elements
+          .listCreatable()
+          .some((item) => item.type === 'pen-path'),
+      ).toBe(false)
+    } finally {
+      disposeCommands()
+      context.dispose?.()
+    }
+  })
 })
