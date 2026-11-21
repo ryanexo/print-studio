@@ -1,12 +1,10 @@
 import type { ElementDefinition } from '@/core/element-registry'
-import type { PluginLocale } from '@/locales/plugin-locales'
 import type { DocumentParser } from '@/parser/types'
 
 import {
   cloneElementDefinition,
   ElementRegistry,
 } from '@/core/element-registry'
-import { registerPluginLocale } from '@/locales/plugin-locales'
 import { HtmlParser } from '@/parser/html/html-parser'
 import { PdfParser } from '@/parser/pdf/pdf-parser'
 import { ParserRegistry } from '@/parser/types'
@@ -14,7 +12,6 @@ import { ParserRegistry } from '@/parser/types'
 /** 构造工作区或打印器时预先注册的输出资源。 */
 export interface PluginResources {
   elements?(): ElementDefinition[]
-  locales?: readonly PluginLocale[]
   parsers?(): DocumentParser<unknown, unknown>[]
 }
 
@@ -51,29 +48,5 @@ export function createRegistries(options: RegistryOptions = {}) {
   return {
     elements,
     parsers,
-    releaseResourceLocales: registerPluginResourceLocales(options.resources),
-  }
-}
-
-function registerPluginResourceLocales(
-  resources: readonly PluginResources[] = [],
-): () => void {
-  const releases: (() => void)[] = []
-  try {
-    for (const resource of resources) {
-      for (const locale of resource.locales ?? []) {
-        releases.push(registerPluginLocale(locale))
-      }
-    }
-  } catch (error) {
-    for (const release of releases.splice(0).reverse()) {
-      release()
-    }
-    throw error
-  }
-  return () => {
-    for (const release of releases.splice(0).reverse()) {
-      release()
-    }
   }
 }

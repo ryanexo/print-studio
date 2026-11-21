@@ -10,7 +10,7 @@
 | 新输出格式 | `DocumentParser` 注册（`createDesigner({ parsers })`） |
 | 界面按钮 / 面板 / 命令 | 插件 `PluginDefinition` |
 | 教程目标及其恢复逻辑 | `designer.guide.target` 扩展点 |
-| 文案 | `createPluginLocale(id, messages)` |
+| 文案 | `createPluginLocale(id, messages)` 和插件的 `ctx.locales.register(resource)` |
 
 ## 自定义元素
 
@@ -66,7 +66,7 @@ const plugin = definePlugin({
 
 创建、导入和输出统一先合并 `createProps()` 默认属性（缺失或 `undefined` 使用默认值），再调用 `normalizeProps`。嵌套配置的补全与校验由元素的 `normalizeProps` 负责；该钩子应保持幂等。输出在字体收集、绑定解析、尺寸测量及 worker 分发之前完成属性归一化，不修改传入模板。
 
-`PluginResources` 还可通过 `parsers()` 和 `locales` 提供解析器与插件语言包。资源先于初始文档反序列化注册；实例销毁时释放自己的语言注册。若只需为已注册元素补充画布预览，使用 `ctx.canvas.registerElementPreview(type, component)`（需 `canvas` 与 `document:write` 权限）；已有预览时保持原定义。预览附属于调用时的元素定义，元素被替换或移除时不会延长该定义的生命周期。使用 `ctx.canvas.registerElement(definition, { replace: true })` 覆盖时，注册和清理不会让元素类型短暂缺失。
+`PluginResources` 还可通过 `parsers()` 提供解析器。资源先于初始文档反序列化注册。若只需为已注册元素补充画布预览，使用 `ctx.canvas.registerElementPreview(type, component)`（需 `canvas` 与 `document:write` 权限）；已有预览时保持原定义。预览附属于调用时的元素定义，元素被替换或移除时不会延长该定义的生命周期。使用 `ctx.canvas.registerElement(definition, { replace: true })` 覆盖时，注册和清理不会让元素类型短暂缺失。
 
 若元素依赖插件完成创建，可在定义中设置 `toolEnabled: false`。这不影响文档加载、预览和输出；插件通过 `ctx.canvas.registerElementTool(type)`（同样需 `canvas` 与 `document:write` 权限）启用创建工具及快捷键，停用后释放该注册。当前使用的元素工具不可用时自动切回选择工具，并取消正在进行的创建，同 ID 的覆盖命令仍归其注册者所有。
 
@@ -175,7 +175,31 @@ await studio.use(myPlugin) // 安装并启用；已安装时重新启用
 - 内置插件使用 `DesignerPlugin`（setup 接收编辑器上下文），由宿主装配层登记；业务插件必须带 `manifest`。
 - 权限：`ctx` 各能力按清单 `permissions` 放行，全集为 `canvas / commands / data / document:read / document:write / events / locales / panels / preferences / rendering / templates / ui`。例如 `ctx.canvas.registerElement` 需要 `canvas` + `document:write`。
 - 沙箱：`createSandboxedPlugin({ manifest, url, timeoutMs? })` 把插件隔离到 opaque-origin iframe 执行（`url` 须为 HTTP(S) 模块地址），只通过结构化消息注册命令、执行授权命令和访问文档快照。
-- 插件文案：`createPluginLocale(id, messages)` 创建语言包，`id` 必须与清单一致，在 `setup` 中经 `ctx.locales.register(resource)` 注册，作用域语言包随插件装载生效。注册前需要文案时，可用 `resource.trans(key, params, fallback)` 指定找不到译文时的默认文案。
+- 插件文案：插件可在自身包内保存 JSON，用 `createPluginLocale(id, messages)` 创建命名空间语言包；`id` 必须与插件清单一致。插件在 `setup` 中通过 `ctx.locales.register(resource)` 注册（需 `locales` 权限），插件停用或卸载时自动释放该注册。同一插件的其他注册仍然有效；同 ID 语言包以最后注册的该语言包为准。也可通过 `registerPluginLocale(resource)` 独立注册，调用其返回函数注销。`resource.trans(key, params, fallback)` 可指定找不到译文时的默认文案。
+
+```ts
+import { createPluginLocale, definePlugin } from '@printstack/print-studio'
+import zhCN from './locales/zh-CN.json'
+import enUS from './locales/en-US.json'
+
+const locale = createPluginLocale('my-company:example', {
+  'zh-CN': zhCN,
+  'en-US': enUS,
+})
+
+export const plugin = definePlugin({
+  manifest: {
+    apiVersion: '1.0',
+    id: 'my-company:example',
+    permissions: ['locales'],
+    version: '1.0.0',
+  },
+  setup(ctx) {
+    ctx.locales.register(locale)
+  },
+})
+```
+
 - 插件状态事件：`plugin:registered` / `plugin:disposed` / `plugin:state-changed`，payload 含插件名。
 
 ### PluginContext 能力
@@ -192,7 +216,7 @@ await studio.use(myPlugin) // 安装并启用；已安装时重新启用
     { name: 'errors', type: '{ capture }', description: '异常统一汇入' },
     { name: 'events / hooks', type: '{ on }', description: '订阅设计器事件（需 events 权限）' },
     { name: 'extensions', type: '{ contribute }', description: '向宿主扩展点投稿' },
-    { name: 'locales', type: '{ register(resource) }', description: '注册插件语言包，资源 id 必须与清单一致' },
+    { name: 'locales', type: '{ register(resource) }', description: '注册插件语言包（需 locales 权限），资源 id 必须与清单一致' },
     { name: 'menu', type: '{ add(definition) }', description: '注册菜单命令' },
     { name: 'onDispose(dispose)', type: '(dispose: PluginDisposer) => PluginDisposer', description: '登记卸载清理函数' },
     { name: 'output', type: '{ download(filename, blob) }', description: '下载文件（需 ui 权限）' },

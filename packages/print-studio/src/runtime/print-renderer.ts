@@ -28,7 +28,7 @@ export interface PrinterOptions extends RegistryOptions, RuntimeConfigOptions {
 export function createPrinter(options: PrinterOptions = {}) {
   const config = createRuntimeConfig(options)
   const errors = options.errors ?? createErrorRuntime()
-  const { elements, parsers, releaseResourceLocales } = createRegistries({
+  const { elements, parsers } = createRegistries({
     ...options,
     builtinElements: options.elements ? [] : builtinElements,
   })
@@ -120,7 +120,6 @@ export function createPrinter(options: PrinterOptions = {}) {
     disposed = true
     runtime.dispose()
     browser.dispose()
-    releaseResourceLocales()
   }
 
   return { dispose, elements, errors, parsers, preview, print, toHTML, toPDF }

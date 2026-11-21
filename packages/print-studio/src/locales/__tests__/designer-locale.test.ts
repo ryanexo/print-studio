@@ -1,87 +1,63 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
-import { createErrorRuntime } from '@/components/error-fallback/core'
-import { createDesigner } from '@/create-designer'
-import { createLocalPreferenceStorage } from '@/designer/services/preference-storage'
+import {
+  configureAppI18n,
+  createDesigner,
+  createPluginLocale,
+  createPrinter,
+  registerLocaleMessages,
+  registerPluginLocale,
+  setLocale,
+  trans,
+} from '@/index'
 
-import { createDesignerLocale } from '../designer-locale'
-import { configureAppI18n, i18n, setLocale, trans } from '../index'
-import { createPluginLocale, registerPluginLocale } from '../plugin-locales'
-import { defaultMessages } from '../runtime'
+import type { Translations } from '../types'
 
-const key = 'print-studio.locale'
+import { i18n } from '../runtime'
 
-beforeEach(() => {
-  localStorage.clear()
-  configureAppI18n({ loaders: undefined })
-  i18n.global.locale.value = 'zh-CN'
-  i18n.global.setLocaleMessage('zh-CN', defaultMessages)
-})
-
-afterEach(() => {
-  localStorage.clear()
-  document.documentElement.removeAttribute('lang')
-  vi.restoreAllMocks()
-})
-
-describe('designer locale', () => {
-  it('does not reuse an instance-only locale after its messages are removed', async () => {
-    configureAppI18n({
-      loaders: [
-        async () => {
-          return {}
-        },
-      ],
-    })
-    const studio = createDesigner({
-      localeMessages: { 'en-GB': { title: 'Instance only' } },
-    })
-    try {
-      await expect(studio.setLocale('en-GB')).resolves.toBe(true)
-      studio.dispose()
-      await expect(setLocale('en-GB')).rejects.toThrow(
-        'No locale messages found',
-      )
-      expect(i18n.global.locale.value).toBe('zh-CN')
-    } finally {
-      studio.dispose()
-    }
+afterEach(async () => {
+  configureAppI18n({
+    loaders: undefined,
+    onError: undefined,
+    storage: undefined,
   })
+  await setLocale('zh-CN')
+})
 
-  it('restores active instance messages in either disposal order without losing plugin messages', async () => {
-    const original = trans('app.app.browserTitle')
-    const messages = (title: string) => {
-      return { 'zh-CN': { app: { app: { browserTitle: title } } } }
-    }
-    const first = createDesigner({ localeMessages: messages('First') })
-    const second = createDesigner({ localeMessages: messages('Second') })
-    const plugin = createPluginLocale('test:instance-messages', {
-      'zh-CN': { title: 'Plugin' },
+describe('global locale ownership', () => {
+  it('keeps registered messages and the current locale after instances are disposed', async () => {
+    const release = registerLocaleMessages({
+      'en-US': { custom: { title: 'Global title' } },
+    })
+    const plugin = createPluginLocale('test:global', {
+      'en-US': { title: 'Global plugin' },
     })
     const releasePlugin = registerPluginLocale(plugin)
+    const first = createDesigner()
+    const second = createDesigner()
+    const printer = createPrinter()
     try {
-      expect(trans('app.app.browserTitle')).toBe('Second')
-      second.dispose()
-      expect(trans('app.app.browserTitle')).toBe('First')
-      const third = createDesigner({ localeMessages: messages('Third') })
+      expect(await setLocale('en-US')).toBe(true)
       first.dispose()
-      expect(trans('app.app.browserTitle')).toBe('Third')
-      expect(plugin.trans('title')).toBe('Plugin')
-      third.dispose()
-      expect(trans('app.app.browserTitle')).toBe(original)
-      expect(plugin.trans('title')).toBe('Plugin')
-      await setLocale('zh-CN')
-      expect(trans('app.app.browserTitle')).toBe(original)
+      printer.dispose()
+      expect(i18n.global.locale.value).toBe('en-US')
+      expect(trans('custom.title')).toBe('Global title')
+      expect(plugin.trans('title')).toBe('Global plugin')
+      second.dispose()
+      expect(trans('custom.title')).toBe('Global title')
+      expect(plugin.trans('title')).toBe('Global plugin')
     } finally {
       first.dispose()
       second.dispose()
+      printer.dispose()
       releasePlugin()
+      release()
     }
   })
 
-  it('uses the registrations still active when an asynchronous locale load finishes', async () => {
-    let finish: (value: { title: string }) => void = () => {}
+  it('does not cancel a global locale load when a designer is disposed', async () => {
+    let finish: (value: { custom: { title: string } }) => void = () => {}
     configureAppI18n({
       loaders: [
         () =>
@@ -90,143 +66,76 @@ describe('designer locale', () => {
           }),
       ],
     })
-    const first = createDesigner({ localeMessages: { en: { title: 'First' } } })
-    const second = createDesigner({
-      localeMessages: { en: { title: 'Second' } },
-    })
+    const first = createDesigner()
+    const second = createDesigner()
     try {
-      const loading = first.setLocale('en')
-      second.dispose()
-      finish({ title: 'Base' })
-      await loading
-      expect(trans('title')).toBe('First')
+      const loading = setLocale('en-US')
       first.dispose()
-      expect(trans('title')).toBe('Base')
+      finish({ custom: { title: 'Loaded globally' } })
+      expect(await loading).toBe(true)
+      expect(trans('custom.title')).toBe('Loaded globally')
     } finally {
       first.dispose()
       second.dispose()
     }
   })
 
-  it('removes a registered message after loaders are reconfigured', async () => {
-    const studio = createDesigner({
-      localeMessages: { en: { title: 'Instance' } },
-    })
-    try {
-      await studio.setLocale('en')
-      expect(trans('title')).toBe('Instance')
-      configureAppI18n({
-        loaders: [
-          async () => {
-            return { title: 'New loader' }
-          },
-        ],
-      })
-      studio.dispose()
-      expect(i18n.global.getLocaleMessage('en')).toEqual({})
-      await setLocale('en')
-      expect(trans('title')).toBe('New loader')
-    } finally {
-      studio.dispose()
-    }
-  })
-
-  it('does not apply a locale or persist it after the requesting designer is disposed', async () => {
-    let complete: (value: { title: string }) => void = () => {}
-    const messages = new Promise<{ title: string }>((resolve) => {
-      complete = resolve
-    })
-    configureAppI18n({ loaders: [() => messages] })
-    const set = vi.fn()
-    const studio = createDesigner({
-      localeMessages: { en: { title: 'Instance' } },
-      persistPreferences: true,
-      preferenceStorage: { get: () => null, set },
-    })
-    try {
-      const loading = studio.setLocale('en')
-      studio.dispose()
-      complete({ title: 'Base' })
-      await expect(loading).resolves.toBe(false)
-      expect(i18n.global.locale.value).toBe('zh-CN')
-      expect(set).not.toHaveBeenCalled()
-    } finally {
-      studio.dispose()
-    }
-  })
-
-  it('retains default messages when registered overrides are removed after loader reconfiguration', async () => {
-    const original = trans('app.app.browserTitle')
-    const studio = createDesigner({
-      localeMessages: {
-        'zh-CN': { app: { app: { browserTitle: 'Instance' } } },
-      },
-    })
+  it('preserves active loader messages when a registration is released after reconfiguration', async () => {
     configureAppI18n({
       loaders: [
         async () => {
-          return {}
+          return { custom: { title: 'Loaded title' } }
         },
       ],
     })
-    studio.dispose()
-    expect(trans('app.app.browserTitle')).toBe(original)
-  })
-
-  it('leaves the host document language to the host when using the library runtime', async () => {
-    document.documentElement.lang = 'fr'
-    await setLocale('zh-CN')
-    expect(document.documentElement.lang).toBe('fr')
-  })
-
-  it('waits for the persisted locale to load before resolving', async () => {
-    localStorage.setItem(key, 'en')
-    const messages = { app: { app: { browserTitle: 'English studio' } } }
-    let finishLoading: ((value: typeof messages) => void) | undefined
-    configureAppI18n({
-      loaders: [
-        () =>
-          new Promise<typeof messages>((resolve) => {
-            finishLoading = resolve
-          }),
-      ],
+    const release = registerLocaleMessages({
+      'en-US': { custom: { title: 'Override' } },
     })
-    const locale = createDesignerLocale(
-      createLocalPreferenceStorage(),
-      createErrorRuntime(),
-    )
-    const ready = vi.fn()
-    const initializing = locale.initialize().then(ready)
+    try {
+      expect(await setLocale('en-US')).toBe(true)
+      expect(trans('custom.title')).toBe('Override')
 
-    expect(ready).not.toHaveBeenCalled()
-    finishLoading?.(messages)
-    await initializing
-
-    expect(ready).toHaveBeenCalledOnce()
-    expect(i18n.global.locale.value).toBe('en')
-    expect(trans('app.app.browserTitle')).toBe('English studio')
-    configureAppI18n({ loaders: undefined })
-    await locale.set('zh-CN')
-    expect(localStorage.getItem(key)).toBe('zh-CN')
+      configureAppI18n({
+        loaders: [
+          async () => {
+            return { custom: { title: 'New title' } }
+          },
+        ],
+      })
+      release()
+      expect(trans('custom.title')).toBe('Loaded title')
+      expect(await setLocale('en-US')).toBe(true)
+      expect(trans('custom.title')).toBe('New title')
+    } finally {
+      release()
+    }
   })
 
-  it('reports storage read failures and continues startup', async () => {
-    const error = new Error('Storage is unavailable')
-    const report = vi.fn()
-    const locale = createDesignerLocale(
-      {
-        get() {
-          throw error
-        },
-        set: vi.fn(),
-      },
-      createErrorRuntime({ report }),
-    )
-
-    await locale.initialize()
-
-    expect(report).toHaveBeenCalledOnce()
-    expect(report.mock.calls[0]?.[0]).toMatchObject({ error })
-    expect(i18n.global.locale.value).toBe('zh-CN')
+  it('restores global registrations in order and validates them before changing messages', () => {
+    const original = trans('app.app.browserTitle')
+    const first = registerLocaleMessages({
+      'zh-CN': { app: { app: { browserTitle: 'First' } } },
+    })
+    const second = registerLocaleMessages({
+      'zh-CN': { app: { app: { browserTitle: 'Second' } } },
+    })
+    try {
+      expect(trans('app.app.browserTitle')).toBe('Second')
+      const invalidMessages = Object.fromEntries<Translations>([
+        ['zh-CN', { app: { app: { browserTitle: 'Invalid registration' } } }],
+        ['invalid_locale', { title: 'Invalid' }],
+      ])
+      expect(() => registerLocaleMessages(invalidMessages)).toThrow(
+        'Invalid locale messages',
+      )
+      expect(trans('app.app.browserTitle')).toBe('Second')
+      second()
+      expect(trans('app.app.browserTitle')).toBe('First')
+      first()
+      expect(trans('app.app.browserTitle')).toBe(original)
+    } finally {
+      first()
+      second()
+    }
   })
 })

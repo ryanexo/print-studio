@@ -130,8 +130,6 @@ describe('embedded designer', () => {
       context
         .store()
         .panel.toggleColumn(context.store().panel.layout.columns[0].id)
-      await context.locale.initialize()
-      await context.locale.set('zh-CN')
       expect(get).not.toHaveBeenCalled()
       expect(set).not.toHaveBeenCalled()
     } finally {
@@ -166,12 +164,10 @@ describe('embedded designer', () => {
       custom
         .store()
         .panel.toggleColumn(custom.store().panel.layout.columns[0].id)
-      await custom.locale.initialize()
-      await custom.locale.set('zh-CN')
       expect(preferences.get(key)).toBe('dark')
       expect(preferences.has('print-studio:canvas-background')).toBe(true)
       expect(preferences.has('print-studio:panel-layout')).toBe(true)
-      expect(preferences.get('print-studio.locale')).toBe('zh-CN')
+      expect(preferences.has('print-studio.locale')).toBe(false)
 
       get.mockClear()
       set.mockClear()

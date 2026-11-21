@@ -65,11 +65,15 @@ export {
   createLocalLocaleLoader,
   createRemoteLocaleLoader,
   DEFAULT_LOCALE,
+  registerLocaleMessages,
   restoreLocale,
   setLocale,
 } from './locales'
 export type { AppI18nOptions } from './locales'
-export { createPluginLocale } from './locales/plugin-locales'
+export {
+  createPluginLocale,
+  registerPluginLocale,
+} from './locales/plugin-locales'
 export type { PluginLocale } from './locales/plugin-locales'
 export { trans } from './locales/runtime'
 export type { LocaleLoader, LocaleStorage, Translations } from './locales/types'

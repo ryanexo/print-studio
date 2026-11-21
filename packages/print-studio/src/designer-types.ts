@@ -22,7 +22,6 @@ import type {
 } from './designer/plugins/plugin-manager'
 import type { ThemeMode } from './designer/stores/types'
 import type { DesignerMountOptions } from './designer/types'
-import type { Translations } from './locales/types'
 import type {
   HtmlParseOptions,
   PdfParseOptions,
@@ -67,8 +66,6 @@ export interface DesignerOptions extends RegistryOptions, RuntimeConfigOptions {
   defaultElementType?: string
   errors?: ErrorRuntime
   initialDocument?: PrintDocument
-  locale?: string
-  localeMessages?: Record<string, Translations>
   onSave?: (document: PrintDocument) => Promise<void>
   persistPreferences?: boolean
   pluginPolicy?: PluginPolicy
@@ -283,7 +280,6 @@ export interface Designer {
     readonly nodes: ElementNode[]
     set(references: EntityReference[]): void
   }
-  setLocale(locale: string): Promise<boolean>
   readonly state: {
     getSnapshot(): DesignerSnapshot
     subscribe(listener: () => void): () => void

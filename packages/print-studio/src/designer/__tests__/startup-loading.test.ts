@@ -6,7 +6,13 @@ import { createStartupLoading } from '@/designer/components/startup/startup-load
 import { getDesignerContext } from '@/designer/facade/bindings'
 import PrintDesigner from '@/designer/print-designer.vue'
 import { registerBuiltinElements } from '@/elements'
-import { createDesigner, setLocale, trans } from '@/index'
+import {
+  configureAppI18n,
+  createDesigner,
+  registerLocaleMessages,
+  setLocale,
+  trans,
+} from '@/index'
 
 registerBuiltinElements()
 
@@ -118,19 +124,17 @@ describe('embedded startup loading', () => {
     expect(wrapper.emitted('ready')).toHaveLength(1)
   })
 
-  it('waits for host .use registrations before restoring language and mounting the workspace', async () => {
+  it('waits for host .use registrations before mounting the workspace', async () => {
     let release: () => void = () => {}
     const pending = new Promise<void>((resolve) => {
       release = resolve
     })
     const stages: string[] = []
-    const studio = createDesigner({
-      locale: 'en-US',
-      localeMessages: {
-        'en-US': { app: { startup: { productName: 'Localized studio' } } },
-      },
-      persistPreferences: false,
+    const releaseMessages = registerLocaleMessages({
+      'en-US': { app: { startup: { productName: 'Localized studio' } } },
     })
+    await setLocale('en-US')
+    const studio = createDesigner()
     mountDesigner({
       setup(host) {
         void host.use({
@@ -151,19 +155,43 @@ describe('embedded startup loading', () => {
       expect(stages).toEqual(['modules', 'designer'])
       release()
       await vi.advanceTimersByTimeAsync(1300)
-      expect(stages).toEqual([
-        'modules',
-        'designer',
-        'locale',
-        'workspace',
-        'ready',
-      ])
+      expect(stages).toEqual(['modules', 'designer', 'workspace', 'ready'])
       expect(trans('app.startup.productName')).toBe('Localized studio')
       expect(localStorage.getItem('print-studio.locale')).toBeNull()
-      await studio.setLocale('zh-CN')
+      await setLocale('zh-CN')
       expect(trans('app.startup.productName')).toBe('Print Studio')
     } finally {
       studio.dispose()
+      releaseMessages()
+    }
+  })
+
+  it('keeps a global locale request active during concurrent designer startup and disposal', async () => {
+    let finish: (value: {
+      app: { startup: { productName: string } }
+    }) => void = () => {}
+    configureAppI18n({
+      loaders: [
+        () =>
+          new Promise((resolve) => {
+            finish = resolve
+          }),
+      ],
+    })
+    const loading = setLocale('en-US')
+    const first = mountDesigner()
+    const second = mountDesigner()
+    try {
+      await vi.advanceTimersByTimeAsync(1300)
+      expect(first.emitted('ready')).toHaveLength(1)
+      expect(second.emitted('ready')).toHaveLength(1)
+      first.unmount()
+      finish({ app: { startup: { productName: 'Shared language' } } })
+      expect(await loading).toBe(true)
+      expect(trans('app.startup.productName')).toBe('Shared language')
+      expect(second.emitted('ready')).toHaveLength(1)
+    } finally {
+      configureAppI18n({ loaders: undefined })
     }
   })
 
