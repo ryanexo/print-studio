@@ -2,19 +2,18 @@ import { cloneDeep } from 'es-toolkit'
 
 import type { ElementDefinition } from '@/core/element-registry'
 import type { ElementNode, PageNode } from '@/core/types'
-import type { ElementPatch } from '@/designer-types'
 import type { EditorContext } from '@/designer/context/editor-context'
+import type { CanvasElementEdit } from '@/designer/interactions/canvas-element'
 
-import { finishElementCreation } from '@/designer/tools'
+import {
+  addCanvasElement,
+  beginCanvasElementEdit,
+} from '@/designer/interactions/canvas-element'
 
 import type { PluginScope } from './plugin-scope'
 import type { PluginPermission } from './types'
 
-export interface PluginElementEdit {
-  cancel(): void
-  finish(): void
-  update(patch: ElementPatch): boolean
-}
+export type PluginElementEdit = CanvasElementEdit
 
 /** 插件画布适配器：几何交互由插件实现，文档修改仍经过宿主 action。 */
 export function createPluginCanvas(
@@ -45,65 +44,28 @@ export function createPluginCanvas(
     add(type: string, patch: Partial<ElementNode>, pageId: string): void {
       assert('canvas')
       assert('document:write')
-      const node = host.store().element.add(type, cloneDeep(patch), pageId)
-      if (node) {
-        host.store().selection.set([node.id])
-        finishElementCreation(host.store(), type)
-      }
+      addCanvasElement(host.store(), type, patch, pageId)
     },
     beginEdit(id: string): PluginElementEdit | undefined {
       assert('canvas')
       assert('document:write')
-      const store = host.store()
-      const node = store.element.get(id)
-      if (
-        !node ||
-        node.locked ||
-        !node.visible ||
-        store.view.settings.previewWithData
-      ) {
+      const edit = beginCanvasElementEdit(host.store(), id)
+      if (!edit) {
         return undefined
       }
-      const original = cloneDeep(node)
-      const changedKeys = new Set<keyof ElementPatch>()
-      let active = true
-
-      function isCurrentEdit(): boolean {
-        return active && store.element.get(id) === node
-      }
-
-      const release = scope.track(() => {
-        if (isCurrentEdit()) {
-          const patch = Object.fromEntries(
-            [...changedKeys].map((key) => [key, cloneDeep(original[key])]),
-          ) as ElementPatch
-          store.element.update(id, patch, { transient: true })
-        }
-        active = false
-      })
-
+      const release = scope.track(edit.cancel)
       return {
         cancel: release,
         finish() {
           assert('canvas')
           assert('document:write')
-          if (isCurrentEdit() && changedKeys.size > 0) {
-            store.history.commit()
-          }
-          active = false
+          edit.finish()
           release()
         },
         update(patch) {
           assert('canvas')
           assert('document:write')
-          if (!isCurrentEdit() || node.locked || !node.visible) {
-            return false
-          }
-          for (const key of Object.keys(patch) as (keyof ElementPatch)[]) {
-            changedKeys.add(key)
-          }
-          store.element.update(id, cloneDeep(patch), { transient: true })
-          return true
+          return edit.update(patch)
         },
       }
     },

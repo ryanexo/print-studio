@@ -16,7 +16,6 @@ import { panelsPlugin } from '@/designer/plugins/panels'
 import { tdesignFormsPlugin } from '@/designer/plugins/tdesign-forms'
 import { templateLibraryPlugin } from '@/designer/plugins/template-library'
 import { trans } from '@/locales/runtime'
-import { penToolPreset } from '@/plugins/pen/pen-plugin'
 
 import { installDomainPlugins } from './domain-builtins'
 import { tutorialsPlugin } from './tutorials'
@@ -50,7 +49,6 @@ export function installBuiltinPlugins(
     templateLibraryPlugin,
     panelsPlugin,
     elementPreviewsPlugin,
-    penToolPreset,
     tdesignFormsPlugin,
     builtinContextMenuGuardPlugin,
   ]) {

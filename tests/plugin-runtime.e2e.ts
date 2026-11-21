@@ -8,11 +8,7 @@ test('keeps element tools and previews scoped to their providers', async ({
   const result = await page.evaluate(async () => {
     const { rectElement } =
       await import('/@sdk/elements/definitions/rect-element.ts')
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     const eventNames: string[] = []
     const log = ctx.events.on('*', console.log)
     const off = ctx.events.on('*', (name) => {
@@ -20,10 +16,33 @@ test('keeps element tools and previews scoped to their providers', async ({
     })
     const nextFrame = () =>
       new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-    const id = 'tool.use.element:pen-path'
     const type = 'test:browser-element'
+    const id = `tool.use.element:${type}`
     let finishDrag: (() => void) | undefined
     try {
+      const manifest = {
+        apiVersion: '1.0' as const,
+        permissions: ['canvas', 'document:write'] as (
+          'canvas' | 'document:write'
+        )[],
+        version: '1.0.0',
+      }
+      ctx.use({
+        manifest: { ...manifest, id: 'test:browser-tool-owner' },
+        setup(api) {
+          api.canvas.registerElement({
+            ...rectElement,
+            toolEnabled: false,
+            type,
+          })
+        },
+      })
+      ctx.use({
+        manifest: { ...manifest, id: 'test:browser-tool-enabler' },
+        setup(api) {
+          api.canvas.registerElementTool(type)
+        },
+      })
       ctx.use({
         manifest: {
           apiVersion: '1.0',
@@ -35,31 +54,25 @@ test('keeps element tools and previews scoped to their providers', async ({
           api.commands.register({
             id,
             run(context) {
-              context.canvas.setTool('element:pen-path')
+              context.canvas.setTool(`element:${type}`)
             },
             title: 'Browser override',
           })
         },
       })
-      ctx.store().view.setTool('element:pen-path')
+      ctx.store().view.setTool(`element:${type}`)
       await nextFrame()
-      ctx.plugins.dispose('print-studio:pen-tool')
+      ctx.plugins.dispose('test:browser-tool-enabler')
       await nextFrame()
       const tool = {
         active: ctx.store().view.activeTool,
         command: ctx.commands.get(id)?.title,
         creatable: ctx.elements
           .listCreatable()
-          .some((item) => item.type === 'pen-path'),
+          .some((item) => item.type === type),
       }
 
-      const manifest = {
-        apiVersion: '1.0' as const,
-        permissions: ['canvas', 'document:write'] as (
-          'canvas' | 'document:write'
-        )[],
-        version: '1.0.0',
-      }
+      ctx.plugins.dispose('test:browser-tool-owner')
       ctx.use({
         manifest: { ...manifest, id: 'test:browser-element-owner' },
         setup(api) {
@@ -148,6 +161,8 @@ test('keeps element tools and previews scoped to their providers', async ({
       return { drag, eventNames, hadPreview, removed, tool }
     } finally {
       finishDrag?.()
+      ctx.plugins.dispose('test:browser-tool-enabler')
+      ctx.plugins.dispose('test:browser-tool-owner')
       ctx.plugins.dispose('test:browser-drag-owner')
       ctx.plugins.dispose('test:browser-preview-owner')
       ctx.plugins.dispose('test:browser-element-owner')

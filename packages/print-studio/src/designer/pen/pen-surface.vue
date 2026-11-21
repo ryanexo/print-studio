@@ -1,15 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import type { Point } from '@/core/geometry'
-import type { PluginContext } from '@/designer/plugins/plugin-context'
 import type { PenAnchor } from '@/elements/pen/geometry'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
-import {
-  PEN_ELEMENT_TYPE,
-  PEN_TOOL_ID,
-} from '@/elements/definitions/pen-element'
+import { clientToGlobal } from '@/core/coordinate-space'
+import { useEditorContext } from '@/designer/context/editor-context'
+import { addCanvasElement } from '@/designer/interactions/canvas-element'
+import { PEN_ELEMENT_TYPE } from '@/elements/definitions/pen-element'
 import {
   createAnchor,
   createPenPatch,
@@ -20,20 +19,21 @@ import {
 import { penTrans } from './locale'
 
 const props = defineProps<{
-  context: PluginContext
   pageId: string
   surface: HTMLElement
 }>()
+const ctx = useEditorContext()
+const store = ctx.store()
 const svg = ref<SVGSVGElement>()
 const anchors = ref<PenAnchor[]>([])
 const cursor = ref<Point>()
 const dragging = ref<number>()
 const pointerId = ref<number>()
 const closeCandidate = ref(false)
-const pxPerMm = computed(() => props.context.canvas.pxPerMm)
-const panning = computed(() => props.context.canvas.panning)
+const pxPerMm = computed(() => store.view.pxPerMm)
+const panning = computed(() => store.view.spacePanning)
 const toolProps = computed(() => {
-  return props.context.canvas.getToolProps(PEN_ELEMENT_TYPE)
+  return store.element.getToolProps(PEN_ELEMENT_TYPE)
 })
 const path = computed(() => {
   const preview = [...anchors.value]
@@ -58,15 +58,15 @@ useKeyboardShortcuts(
 )
 
 function execute(action: string): void {
-  void props.context.commands.execute(`${commandPrefix}.${action}`)
+  void ctx.commands.dispatch(`${commandPrefix}.${action}`)
 }
 
 function pointFromEvent(event: PointerEvent): Point {
-  const rect = props.surface.getBoundingClientRect()
-  return {
-    x: (event.clientX - rect.left) / pxPerMm.value,
-    y: (event.clientY - rect.top) / pxPerMm.value,
-  }
+  return clientToGlobal(
+    props.surface.getBoundingClientRect(),
+    { x: event.clientX, y: event.clientY },
+    pxPerMm.value,
+  )
 }
 
 function isNearFirst(point: Point): boolean {
@@ -79,14 +79,13 @@ function isNearFirst(point: Point): boolean {
 }
 
 function releasePointer(): void {
-  if (
-    pointerId.value !== undefined &&
-    svg.value?.hasPointerCapture(pointerId.value)
-  ) {
-    svg.value.releasePointerCapture(pointerId.value)
-  }
+  const id = pointerId.value
   pointerId.value = undefined
   dragging.value = undefined
+
+  if (id !== undefined && svg.value?.hasPointerCapture(id)) {
+    svg.value.releasePointerCapture(id)
+  }
 }
 
 function cancel(): void {
@@ -101,12 +100,16 @@ function finish(closed = false): void {
     cancel()
     return
   }
-  props.context.canvas.add(
-    PEN_ELEMENT_TYPE,
-    createPenPatch(anchors.value, closed, toolProps.value),
-    props.pageId,
-  )
-  cancel()
+  try {
+    addCanvasElement(
+      store,
+      PEN_ELEMENT_TYPE,
+      createPenPatch(anchors.value, closed, toolProps.value),
+      props.pageId,
+    )
+  } finally {
+    cancel()
+  }
 }
 
 function removeAnchor(): void {
@@ -119,13 +122,14 @@ function removeAnchor(): void {
 }
 
 function onPointerDown(event: PointerEvent): void {
-  if (event.button !== 0 || panning.value) {
+  if (event.button !== 0 || panning.value || pointerId.value !== undefined) {
     return
   }
   event.preventDefault()
   event.stopPropagation()
   svg.value?.focus({ preventScroll: true })
-  props.context.canvas.activate(props.pageId)
+  store.scope.activate(props.pageId)
+  store.ui.closeContextMenu()
   const point = pointFromEvent(event)
   if (isNearFirst(point)) {
     finish(true)
@@ -177,6 +181,12 @@ function onPointerUp(event: PointerEvent): void {
   }
 }
 
+function onPointerCancel(event: PointerEvent): void {
+  if (event.pointerId === pointerId.value) {
+    cancel()
+  }
+}
+
 function onPointerLeave(): void {
   if (dragging.value === undefined) {
     cursor.value = undefined
@@ -185,7 +195,7 @@ function onPointerLeave(): void {
 }
 
 function captureError(error: unknown): void {
-  void props.context.errors.capture(error, { source: 'plugin.pen' })
+  void ctx.errors.capture(error, { source: 'canvas.pen' })
 }
 
 function safelyRun(action: () => void): void {
@@ -197,17 +207,8 @@ function safelyRun(action: () => void): void {
   }
 }
 
-watch(
-  () => props.context.canvas.activeTool,
-  (tool) => {
-    if (tool !== PEN_TOOL_ID) {
-      cancel()
-    }
-  },
-)
-
 onMounted(() => {
-  releaseCommands = props.context.commands.registerScoped([
+  releaseCommands = ctx.commands.registerScoped([
     {
       id: `${commandPrefix}.finish`,
       run: () => finish(),
@@ -253,8 +254,8 @@ onBeforeUnmount(() => {
     @pointerdown="safelyRun(() => onPointerDown($event))"
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
-    @pointercancel="cancel"
-    @lostpointercapture="onPointerUp"
+    @pointercancel="onPointerCancel"
+    @lostpointercapture="onPointerCancel"
     @pointerleave="onPointerLeave"
     @dblclick.stop.prevent="execute('finish')"
     @contextmenu.stop.prevent="execute('cancel')"
