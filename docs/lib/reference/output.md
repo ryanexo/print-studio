@@ -92,8 +92,8 @@ const { html, warnings, execution } = await studio.toHTML(input, {
 const { blob } = await studio.toPDF(input, undefined, { timeoutMs: 30000 })
 ```
 
-- `HtmlParseOptions`：`title?`（输出 `<title>`，默认文档名）、`fontCss?`（补充字体 CSS）、`signal?`。
-- `PdfParseOptions`：`rasterPxPerMm?`（旋转元素光栅化密度，默认 `300/25.4`）、`fontCss?`、`signal?`。
+- `HtmlParseOptions`：`title?`（输出 `<title>`，默认文档名）、`fontCss?`（补充字体 CSS）、`imageLoadTimeoutMs?`、`onProgress?`、`onWarning?`、`waitIfPaused?`、`signal?`。
+- `PdfParseOptions`：`rasterPxPerMm?`（旋转元素光栅化密度，默认 `300/25.4`）、`fontCss?`、`imageLoadTimeoutMs?`、`onProgress?`、`onWarning?`、`waitIfPaused?`、`signal?`。
 - `execution`（`RenderExecutionOptions`）：`signal?` + `timeoutMs?`（默认 60000，必须为有限正数）；同步计算阶段无法被立即中断。
 
 结果类型：

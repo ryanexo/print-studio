@@ -263,13 +263,14 @@ function cubicValue(
 }
 ```
 
-定界与落盘补丁：输入页面坐标锚点，输出完整元素补丁——绘制完成与锚点编辑共用的落盘格式。
+定界与落盘补丁：输入页面坐标锚点，输出完整元素补丁——绘制完成与锚点编辑共用的落盘格式。绘制时通过 `context.canvas.getToolProps` 读取描边和线宽，并作为 `appearance` 传入；未提供的键使用默认值。编辑锚点时保留元素的现有外观。
 
 ```ts
 /** 按实际路径定界，控制手柄可以位于局部定界框外。 */
 export function createPenPatch(
   anchors: PenAnchor[],
   closed: boolean,
+  appearance: Record<string, unknown> = {},
 ): Pick<ElementNode, 'height' | 'props' | 'rotation' | 'width' | 'x' | 'y'> {
   const points = anchors.map((anchor) => anchor.point)
   const count = closed ? anchors.length : anchors.length - 1
@@ -306,9 +307,9 @@ export function createPenPatch(
         }
       }),
       closed,
-      fill: 'none',
-      stroke: '#333333',
-      strokeWidth: 0.4,
+      fill: appearance.fill ?? 'none',
+      stroke: appearance.stroke ?? '#333333',
+      strokeWidth: appearance.strokeWidth ?? 0.4,
       viewHeight: height,
       viewWidth: width,
     },
@@ -616,6 +617,9 @@ const editableNode = computed(() => {
     : undefined
 })
 const editPageId = computed(() => {
+  if (!editableNode.value) {
+    return undefined
+  }
   return props.context.canvas.pages.find((page) => {
     return page.elements.some((node) => node.id === editableNode.value?.id)
   })?.id
@@ -623,6 +627,12 @@ const editPageId = computed(() => {
 let observer: MutationObserver | undefined
 
 function syncSurfaces(): void {
+  if (!active.value && !editableNode.value) {
+    if (surfaces.value.length > 0) {
+      surfaces.value = []
+    }
+    return
+  }
   const root = marker.value?.closest<HTMLElement>('[data-designer-shell]')
   const next = props.context.canvas.pages.flatMap((page) => {
     const target = props.context.canvas.surface(page.id, root ?? undefined)
@@ -685,7 +695,10 @@ onBeforeUnmount(() => observer?.disconnect())
 
 ```vue
 <script setup lang="ts">
-// …imports、props、pxPerMm/panning/path 计算属性见源文件
+// …imports、props、pxPerMm、panning、path 计算属性见源文件
+const toolProps = computed(() => {
+  return props.context.canvas.getToolProps(PEN_ELEMENT_TYPE)
+})
 
 const commandPrefix = `pen.${props.pageId}`
 let releaseCommands: (() => void) | undefined
@@ -737,7 +750,7 @@ function finish(closed = false): void {
   }
   props.context.canvas.add(
     PEN_ELEMENT_TYPE,
-    createPenPatch(anchors.value, closed),
+    createPenPatch(anchors.value, closed, toolProps.value),
     props.pageId,
   )
   cancel()
@@ -898,8 +911,8 @@ onBeforeUnmount(() => {
       <path
         :d="path"
         fill="none"
-        stroke="#287dff"
-        :stroke-width="1.5 / pxPerMm"
+        :stroke="String(toolProps.stroke ?? '#333333')"
+        :stroke-width="penStrokeWidth(toolProps)"
       />
       <g v-for="(anchor, index) in anchors" :key="index">
         <line
@@ -907,28 +920,28 @@ onBeforeUnmount(() => {
           :y1="anchor.incoming.y"
           :x2="anchor.outgoing.x"
           :y2="anchor.outgoing.y"
-          stroke="#287dff"
+          stroke="var(--color-pen-control)"
           :stroke-width="1 / pxPerMm"
         />
         <circle
           :cx="anchor.incoming.x"
           :cy="anchor.incoming.y"
           :r="2 / pxPerMm"
-          fill="#287dff"
+          fill="var(--color-pen-control)"
         />
         <circle
           :cx="anchor.outgoing.x"
           :cy="anchor.outgoing.y"
           :r="2 / pxPerMm"
-          fill="#287dff"
+          fill="var(--color-pen-control)"
         />
         <rect
           :x="anchor.point.x - 3 / pxPerMm"
           :y="anchor.point.y - 3 / pxPerMm"
           :width="6 / pxPerMm"
           :height="6 / pxPerMm"
-          fill="white"
-          stroke="#287dff"
+          fill="var(--color-handle)"
+          stroke="var(--color-pen-control)"
           :stroke-width="1 / pxPerMm"
         />
       </g>
@@ -1158,20 +1171,16 @@ const data = computed(() => penPathData(path.value.anchors, path.value.closed))
 - `designer/plugins/builtins.ts` 登记 `penToolPreset`——一个 `DesignerPlugin` 包装，装配时检查 `context.plugins.has(penToolPlugin.manifest.id)` 防止重复安装，卸载时 `context.plugins.dispose` 反向清理。
 - `elements/index.ts` 默认注册 `pen-path`，`designer/plugins/element-previews.ts` 安装画布预览，不依赖交互插件的启停。
 
-### 单独安装
+### 管理内置钢笔工具
 
-业务集成拿到 `penToolPlugin`（带清单的 `PluginDefinition`）后走标准插件生命周期：
+设计器挂载后，可通过公开的插件 API 管理钢笔工具。`penToolPlugin` 是库内部实现，不需要从 npm 包导入：
 
 ```ts
-const studio = createDesigner({})
-await studio.use(penToolPlugin) // 安装并启用
-// 运行时管理
-studio.plugins.disable('print-studio:pen-tool') // 停用，移除工具、快捷键与覆盖层
-studio.plugins.enable('print-studio:pen-tool') // 重新启用
-studio.plugins.uninstall('print-studio:pen-tool') // 卸载，保留已有路径的预览与打印能力
+studio.plugins.disable('print-studio:pen-tool') // 移除工具、快捷键与覆盖层
+await studio.plugins.enable('print-studio:pen-tool') // 重新启用
 ```
 
-状态变化派发 `plugin:registered` / `plugin:state-changed` / `plugin:disposed` 事件。
+停用只影响交互工具，已有钢笔路径仍可预览和打印。启停状态通过 `plugin:state-changed` 事件通知。
 
 ### 验证清单
 

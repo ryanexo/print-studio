@@ -104,9 +104,9 @@ defineElement()、definePlugin() 注册自定义元素、解析器、命令与�
 
 <div class="ps-home-card ps-home-card--compact">
 
-### 八种内置打印元素
+### 九种内置打印元素
 
-文本、矩形、圆形、线条、图片、条形码、二维码、表格开箱即用，均经注册表驱动。
+文本、矩形、圆形、线条、图片、条形码、二维码、表格和钢笔路径开箱即用，均经注册表驱动。
 
 [元素 API](./reference/element)
 

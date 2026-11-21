@@ -1,6 +1,6 @@
 # 元素操作 API
 
-页面与页面模板的内容容器都暴露 `elements` 集合（`pageHandle.elements` / `templateHandle.page.elements`）。八种内置元素的 `props` 字段见各元素页：[text](./element-text) / [rect](./element-rect) / [ellipse](./element-ellipse) / [line](./element-line) / [image](./element-image) / [barcode](./element-barcode) / [qrcode](./element-qrcode) / [table](./element-table)。
+页面与页面模板的内容容器都暴露 `elements` 集合（`pageHandle.elements` / `templateHandle.page.elements`）。内置元素的 `props` 字段见各元素页：[text](./element-text) / [rect](./element-rect) / [ellipse](./element-ellipse) / [line](./element-line) / [image](./element-image) / [barcode](./element-barcode) / [qrcode](./element-qrcode) / [table](./element-table)；钢笔路径（`pen-path`）见[创建钢笔路径](../tutorial/elements#钢笔路径-pen-path)。
 
 <ApiParams
   label="成员"

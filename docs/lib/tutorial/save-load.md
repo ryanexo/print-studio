@@ -79,7 +79,7 @@ export async function renderStoredTemplate(
 
 ## 注意事项
 
-- 加载会**重置历史**（撤销栈清空）并触发 `document:loaded` 事件。
+- 加载会**重置历史**（撤销栈清空）；`loadJson()` 成功后触发 `document:loaded` 事件（`load()` 不触发）。
 - HTML / PDF 是渲染结果，不能当模板 JSON 重新加载。
 - `version` 标识文档格式，`parserVersion` 选择解析器版本；不提供历史文档格式迁移。
 - 自动草稿默认不启用：给 `storage` 传入实现 `get` / `set` 的存储对象后，文档变更自动写入并在下次打开时恢复；缺省或传 `false` 均不启用。

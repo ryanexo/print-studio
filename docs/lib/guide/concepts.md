@@ -7,7 +7,7 @@
 ```text
 core（框架无关：文档模型 · 几何 · 数据上下文 · 事件 · 注册表）
   ▲
-  ├─ elements  八种内置元素定义
+  ├─ elements  九种内置元素定义
   ├─ designer  可视化设计器（状态 · 命令 · 插件 · 视图）
   ├─ parser    文档展开与 HTML / PDF 解析器、渲染运行时
   └─ 外部插件  独立 package（如 SaaS 服务集成）
@@ -71,9 +71,9 @@ core（框架无关：文档模型 · 几何 · 数据上下文 · 事件 · 注
 
 ## 元素（ElementNode）
 
-页面内容的原子单元：`text / rect / ellipse / line / image / barcode / qrcode / table` 八种内置类型。通用字段（位置、尺寸、旋转、不透明度、锁定、显隐）+ 类型专属 `props`。所有元素经注册表驱动，新增类型即注册 `ElementDefinition`。
+页面内容的原子单元：`text / rect / ellipse / line / image / barcode / qrcode / table / pen-path` 九种内置类型。通用字段（位置、尺寸、旋转、不透明度、锁定、显隐）+ 类型专属 `props`。所有元素经注册表驱动，新增类型即注册 `ElementDefinition`。
 
-**线条是点驱动元素**：几何由 `points`（页面坐标中的两端点）定义，包围盒为派生值，`rotation` 恒为 0。
+**线条是点驱动元素**：几何由 `points`（页面坐标中的两端点）定义，包围盒为派生值，`rotation` 恒为 0。钢笔路径的锚点和控制柄则保存在路径局部坐标中，元素仍通过定界框定位、缩放和旋转。
 
 ## 页面模板（PageTemplate）——不是「模板库」
 

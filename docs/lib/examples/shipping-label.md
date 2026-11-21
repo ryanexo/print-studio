@@ -36,6 +36,6 @@
 
 ## 要点
 
-- 面单模板由 `createShippingLabelDocument()` 独立构建并返回 JSON——可存服务端，输出时 `initialDocument` 或 `document.loadJson` 装载。
+- 面单模板由 `createShippingLabelDocument()` 独立构建并返回 `PrintDocument` 对象——序列化后可存服务端，输出时经 `initialDocument`（文档对象）或 `document.loadJson`（JSON 字符串）装载。
 - 批量导出见 [PDF 批量导出](./batch-pdf)：同一模板循环 `toPDF()` 逐份生成。
 - 地址行 `autoHeight: true` 长地址自动换行撑高。

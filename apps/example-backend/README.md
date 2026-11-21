@@ -38,7 +38,7 @@ pnpm example:test
 
 - `apps/example-frontend/src/api` 封装业务 API，`core` 提供 HTTP 客户端；`services` 适配设计器，`composables` 编排工作区、模板编辑和打印流程，`pages` 与 `components` 负责界面。
 - `apps/example-backend/src/domain` 定义仓储契约，`application` 实现业务操作，`infrastructure` 提供内存仓储和示例数据，`http` 适配 Express。`main.ts` 负责创建依赖并注入应用及 HTTP 入口；替换存储时实现仓储契约并在入口装配。
-- `shared` 存放前后端共享的数据契约。示例使用仓库根目录的依赖，不需要分别安装前后端依赖。
+- `packages/example-contracts` 存放前后端共享的数据契约。示例使用仓库根目录的依赖，不需要分别安装前后端依赖。
 
 ## 演示路径
 

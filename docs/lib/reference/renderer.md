@@ -115,7 +115,7 @@ const printer = createPrinter({ elements: [...builtinElements, watermark] })
 
 ::: warning
 
-参数方向不能互换 `studio.toHTML(input)` 只接收数据；`renderer.toHTML(template, input)` 模板在前。创建选项也不同：`PrinterOptions` 仅含 `errors / elements / parsers / rendering`，不含文档、保存与挂载相关选项。
+参数方向不能互换 `studio.toHTML(input)` 只接收数据；`renderer.toHTML(template, input)` 模板在前。创建选项也不同：`PrinterOptions` 仅含 `errors / elements / parsers / resources / rendering`，不含文档、保存与挂载相关选项。
 
 :::
 
