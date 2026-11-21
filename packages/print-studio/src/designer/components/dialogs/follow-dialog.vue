@@ -7,10 +7,12 @@ import type {
 } from '@/components/button-group'
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 import type { FollowBlock, LayoutTarget } from '@/core/types'
+import type { DialogSession } from '@/designer/stores/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
 import { getFollowBlockIssue, layoutTargetKey } from '@/core/follow-block'
+import { useDialogSession } from '@/designer/composables/use-dialog-session'
 import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
@@ -19,8 +21,13 @@ import DesignerField from '../forms/designer-field.vue'
 import DesignerForm from '../forms/designer-form.vue'
 import Icon from '../ui/icon.vue'
 
+const props = defineProps<{ session?: DialogSession }>()
 const ctx = useEditorContext()
 const store = ctx.store()
+const { cancel, confirm, dialog, isActive, sessionId } = useDialogSession(
+  ['follow', 'follow-join'],
+  () => props.session,
+)
 const values = ref<SFormValues>({ gap: 2, name: '', target: '' })
 const meta = ref({ elementIds: [] as string[], id: '', pageId: '' })
 const targetPopupVisible = ref(false)
@@ -29,7 +36,7 @@ const memberOptions = computed(() => {
     return { label: node.name, value: node.id }
   })
 })
-const isJoining = computed(() => store.ui.activeDialog.name === 'follow-join')
+const isJoining = computed(() => dialog.value.name === 'follow-join')
 const joinableBlocks = computed(() =>
   store.followBlock.getJoinable(meta.value.elementIds),
 )
@@ -163,14 +170,6 @@ function availableMembers(pageId: string) {
   )
 }
 
-function close(): void {
-  if (store.ui.activeDialog.returnDialog === 'follow-manager') {
-    store.ui.openDialog('follow-manager')
-    return
-  }
-  store.ui.closeDialog()
-}
-
 function joinSelectedElements(): void {
   const block = joinableBlocks.value.find(
     (entry) => entry.id === values.value.group,
@@ -186,7 +185,7 @@ function joinSelectedElements(): void {
     meta.value.elementIds,
   )
   if (saved) {
-    close()
+    confirm({ groupId: block.id, operation: 'saved' })
   }
 }
 
@@ -206,13 +205,21 @@ function getPreferredJoinBlockId(): string {
 }
 
 async function onFooterClick(event: ButtonGroupClickContext): Promise<void> {
-  if (event.id === 'cancel') {
-    close()
+  if (!isActive.value) {
+    return
+  }
+  if (
+    event.id === 'cancel' ||
+    (meta.value.id && !store.followBlock.find(meta.value.id))
+  ) {
+    cancel()
     return
   }
   if (event.id === 'remove') {
-    await ctx.commands.execute('data.removeFollow', meta.value.id)
-    close()
+    const id = sessionId.value
+    const groupId = meta.value.id
+    await ctx.commands.execute('data.removeFollow', groupId)
+    store.ui.dialogs.confirm(id, { groupId, operation: 'removed' })
     return
   }
   if (isJoining.value) {
@@ -240,44 +247,54 @@ async function onFooterClick(event: ButtonGroupClickContext): Promise<void> {
       trans('designer.followBlock.defaultName'),
     target: candidate.target,
   }
-  const saved = meta.value.id
-    ? ctx.commands.invoke('followBlock.update', meta.value.id, {
-        ...patch,
-        gap: patch.gap ?? store.followBlock.find(meta.value.id)?.gap ?? 0,
-      })
-    : ctx.commands.invoke(
-        'followBlock.create',
-        meta.value.pageId,
-        meta.value.elementIds,
-        patch.target,
-        patch.gap,
-        patch.name,
-      )
-  if (saved) {
-    close()
+  const id = meta.value.id
+  if (id) {
+    const saved = ctx.commands.invoke('followBlock.update', id, {
+      ...patch,
+      gap: patch.gap ?? store.followBlock.find(id)?.gap ?? 0,
+    })
+    if (saved) {
+      confirm({ groupId: id, operation: 'saved' })
+    }
+    return
+  }
+
+  const group = ctx.commands.invoke(
+    'followBlock.create',
+    meta.value.pageId,
+    meta.value.elementIds,
+    patch.target,
+    patch.gap,
+    patch.name,
+  ) as FollowBlock | undefined
+  if (group) {
+    confirm({ groupId: group.id, operation: 'saved' })
   }
 }
 
 useRestoredUiState('values', (restored) => {
-  if (
-    restored &&
-    (store.ui.activeDialog.name === 'follow' || isJoining.value)
-  ) {
+  if (restored && isActive.value) {
     values.value = { ...values.value, ...restored }
   }
 })
 useRestoredUiState('select', (field) => {
   targetPopupVisible.value =
-    store.ui.activeDialog.name === 'follow' && field === 'target'
+    isActive.value && !isJoining.value && field === 'target'
 })
 
 watch(
-  () => [store.ui.activeDialog.name, store.ui.activeDialog.groupId],
+  [() => dialog.value.name, () => dialog.value.groupId],
   () => {
-    if (store.ui.activeDialog.name !== 'follow' && !isJoining.value) {
+    if (dialog.value.name !== 'follow' && !isJoining.value) {
       return
     }
-    const block = store.followBlock.find(store.ui.activeDialog.groupId ?? '')
+    const { groupId } = dialog.value
+    const block = store.followBlock.find(groupId ?? '')
+    if (groupId && !block) {
+      cancel()
+      return
+    }
+
     const availableIds = new Set(
       availableMembers(store.scope.active.id).map((node) => node.id),
     )
@@ -319,10 +336,10 @@ watch(
 <template>
   <base-dialog
     :key="store.ui.restoreRevision"
-    :visible="store.ui.activeDialog.name === 'follow' || isJoining"
+    :visible="isActive"
     :title="title"
     :width="430"
-    @close="close"
+    @close="cancel"
   >
     <designer-field
       v-if="!isJoining"

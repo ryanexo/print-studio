@@ -152,11 +152,13 @@ payload 类型名对应[类型定义](../reference/types)；`{}` 表示无业务
 
 | 事件 | payload | 说明 |
 | --- | --- | --- |
-| `dialog:opened` | `{ dialog: DesignerDialogState }` | 打开对话框后；`dialog.name` 见 `DesignerDialogName`（`page` / `datasource` / `preview` / `template-library` / `new-document` 等） |
-| `dialog:closed` | `{}` | 关闭对话框后 |
+| `dialog:opened` | `{ dialog: DesignerDialogState }` | 打开或从栈中恢复对话框后；`dialog.name` 见 `DesignerDialogName`（`page` / `datasource` / `preview` / `template-library` / `new-document` 等） |
+| `dialog:closed` | `{}` | 当前对话框关闭或挂起后；不代表该会话已结束 |
 | `context-menu:opened` | `{ x: number; y: number }` | 打开右键菜单；坐标为视口 CSS px |
 | `context-menu:closed` | `{}` | 关闭右键菜单后 |
 | `toast:shown` | `{ kind: 'error' \| 'info' \| 'success'; text: string }` | 展示提示后 |
+
+`DesignerDialogState` 不再包含 `returnDialog`；父对话框的恢复由会话栈管理。
 
 ### 状态汇总
 

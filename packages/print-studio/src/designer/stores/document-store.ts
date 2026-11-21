@@ -182,10 +182,19 @@ export function createDocumentStore(
       { deep: true },
     )
 
+    // A closing editor dialog must not roll its preview back into a replacement document.
+    function discardPreviews(): void {
+      while (previewDocuments.value.length) {
+        previewDocuments.value.pop()
+        deps.finishPreviewHistory(false)
+      }
+    }
+
     function newDocument(): void {
       const nextDocument = deps.createDocument?.() ?? createSeedDocument()
       assertDocumentHasPages(nextDocument)
 
+      discardPreviews()
       documentGeneration += 1
       document.value = nextDocument
       document.value.pages[0].elements = []
@@ -216,6 +225,7 @@ export function createDocumentStore(
         parsed,
         deps.elements,
       )
+      discardPreviews()
       documentGeneration += 1
       document.value = doc
       savedSnapshot.value = JSON.stringify(doc)
@@ -301,6 +311,7 @@ export function createDocumentStore(
         document: getDocument(),
         savedSnapshot: savedSnapshot.value,
       }
+      discardPreviews()
       documentGeneration += 1
       document.value = cloneDeep(value)
       deps.resetSession()
@@ -313,6 +324,7 @@ export function createDocumentStore(
         return
       }
 
+      discardPreviews()
       documentGeneration += 1
       if (!keep) {
         document.value = session.document

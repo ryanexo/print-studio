@@ -7,9 +7,11 @@ import type {
 } from '@/components/button-group'
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 import type { RepeatGroup } from '@/core/types'
+import type { DialogSession } from '@/designer/stores/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
+import { useDialogSession } from '@/designer/composables/use-dialog-session'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -18,8 +20,13 @@ import DesignerForm from '../forms/designer-form.vue'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
 
+const props = defineProps<{ session?: DialogSession }>()
 const ctx = useEditorContext()
 const store = ctx.store()
+const { cancel, confirm, dialog, isActive } = useDialogSession(
+  'repeat',
+  () => props.session,
+)
 const pickerOpen = ref(false)
 const ready = ref(false)
 
@@ -156,7 +163,7 @@ const dialogTitle = computed(() => {
 })
 
 const editingGroup = computed<null | RepeatGroup>(() => {
-  const groupId = store.ui.activeDialog.groupId
+  const groupId = dialog.value.groupId
   return groupId ? (store.repeatGroup.find(groupId) ?? null) : null
 })
 
@@ -229,7 +236,7 @@ function save(): void {
         ? ('flow' as const)
         : ('fixed' as const),
   }
-  const id = meta.value.id
+  let id = meta.value.id
   if (id) {
     ctx.commands.invoke('repeatGroup.update', id, patch)
   } else {
@@ -242,46 +249,50 @@ function save(): void {
     if (!group) {
       return
     }
+    id = group.id
   }
   store.ui.toast(
     trans('designer.repeatDialog.groupSavedMessage', { groupName: patch.name }),
     'success',
   )
-  close()
+  confirm({ groupId: id, operation: 'saved' })
 }
 
 function onFooterClick(context: ButtonGroupClickContext): void {
+  if (!isActive.value) {
+    return
+  }
+  if (meta.value.id && !editingGroup.value) {
+    cancel()
+    return
+  }
+
   if (context.id === 'ungroup') {
     const id = meta.value.id
     if (id) {
       ctx.commands.invoke('repeatGroup.remove', id)
       store.ui.toast(trans('designer.repeatDialog.ungroupedMessage'), 'success')
+      confirm({ groupId: id, operation: 'removed' })
     }
-    close()
   } else if (context.id === 'cancel') {
-    close()
+    cancel()
   } else if (context.id === 'confirm') {
     save()
   }
 }
 
-function close(): void {
-  if (store.ui.activeDialog.returnDialog === 'repeat-manager') {
-    store.ui.openDialog('repeat-manager')
-    return
-  }
-  store.ui.closeDialog()
-}
-
 watch(
-  () => {
-    return store.ui.activeDialog.name
-  },
-  (name) => {
+  [() => dialog.value.name, () => dialog.value.groupId],
+  ([name, groupId]) => {
     if (name !== 'repeat') {
       return
     }
+
     const group = editingGroup.value
+    if (groupId && !group) {
+      cancel()
+      return
+    }
     if (group) {
       values.value = {
         collection: group.collection,
@@ -312,7 +323,7 @@ watch(
         trans('designer.repeatDialog.selectMembersMessage'),
         'error',
       )
-      store.ui.closeDialog()
+      cancel()
       return
     }
     ready.value = true
@@ -323,10 +334,10 @@ watch(
 
 <template>
   <base-dialog
-    :visible="store.ui.activeDialog.name === 'repeat'"
+    :visible="isActive"
     :title="dialogTitle"
     :width="430"
-    @close="close"
+    @close="cancel"
   >
     <template #header>
       <icon name="loop" class="h-4 w-4 text-accent" />

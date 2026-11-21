@@ -32,6 +32,13 @@
 - `designer-shell.vue` 通过 `useCommandShortcuts` 接入快捷键；按键状态统一使用 VueUse `useMagicKeys`，输入 / 弹窗守卫、空格平移及命令分发集中在该 composable 中。
 - 按键匹配统一复用 `packages/print-studio/src/composables/use-keyboard-shortcuts.ts`，全局命令由 `useCommandShortcuts` 适配；弹窗、菜单、内联编辑等局部键盘交互声明作用域和回调，不自行监听键盘事件。局部交互不得穿透到全局命令；通用组件不得依赖设计器上下文。
 
+## 设计器对话框
+
+- 参与弹窗栈的组件通过 `DialogSessionHost` 按会话 ID 挂载，使用 `useDialogSession` 读取参数、判断可见性及确认或取消。筛选和未提交表单留在原会话组件中，不在返回时重新初始化。
+- `store.ui.dialogs.open(name, props)` 在当前编辑上下文替换旧对话框链；`push(name, props)` 挂起父会话并返回结果 Promise。用 `confirm(sessionId, value)` 或 `cancel(sessionId)` 结束当前会话；异步操作须在等待前捕获会话 ID。Promise 在恢复有效父会话后完成，结果为 `confirmed`、`cancelled` 或带原因的 `aborted`，取消和中止均不抛异常。
+- 命令若只负责打开对话框，不返回结果 Promise，以保持打开后的 `command:after` 时序。需要结果的流程可以直接 `await store.ui.dialogs.push(...)`。
+- 跨画布编辑使用 `store.navigation.enterTemplate(id)`；返回的句柄可等待 `result`。关闭模板设置不会结束模板编辑；在模板编辑结束时才恢复画布、有效选区及仍有有效目标的父对话框。文档替换和编辑器销毁会中止待处理会话。可最小化的导出任务不进入此栈。
+
 ## 工具提示栏
 
 - 工具提示栏由设计器统一渲染并固定预留高度；提示内容不得由画布覆盖层或外壳插槽另建提示条。

@@ -41,6 +41,30 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       parsers: options.parsers,
     })
     const ui = createUiStore({
+      canRestoreDialog({ dialog, elementId, elementIds = [] }) {
+        if (
+          dialog.pageId &&
+          !scope.get(dialog.pageId) &&
+          !page.get(dialog.pageId)
+        ) {
+          return false
+        }
+        if (dialog.groupId) {
+          if (dialog.name === 'follow' && !followBlock.find(dialog.groupId)) {
+            return false
+          }
+          if (dialog.name === 'repeat' && !repeatGroup.find(dialog.groupId)) {
+            return false
+          }
+        }
+
+        return (
+          dialog.name !== 'element' ||
+          (elementId === selection.primary?.id &&
+            elementIds.length === selection.ids.length &&
+            elementIds.every((id) => selection.has(id)))
+        )
+      },
       capturePreferenceError(error) {
         void (options.errors ?? getErrorRuntime()).capture(error, {
           source: 'ui.preferences',
@@ -258,8 +282,7 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
 
     function resetSession(activateFirstPage: boolean): void {
       if (activateFirstPage) {
-        navigation.reset()
-        ui.closeDialog()
+        navigation.reset('document-changed')
       }
 
       const templateId = template.editingId

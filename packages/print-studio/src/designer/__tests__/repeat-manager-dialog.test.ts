@@ -85,6 +85,22 @@ function mountDialog(component = RepeatManagerDialog): VueWrapper {
 }
 
 describe('repeat group manager', () => {
+  it('aborts suspended settings when the repeat group is removed', async () => {
+    const store = ctx.store()
+    const group = addGroup('Settings target')
+    const template = store.template.create()
+    const result = store.ui.dialogs.push('repeat', { groupId: group.id })
+    store.navigation.enterTemplate(template.id)
+    store.repeatGroup.remove(group.id)
+    store.navigation.returnFromTemplate()
+
+    expect(store.ui.activeDialog.name).toBeNull()
+    expect(await result).toEqual({
+      reason: 'invalid-context',
+      status: 'aborted',
+    })
+  })
+
   it('moves bulk removal into the manager and confirms removal of the active page only', async () => {
     const store = ctx.store()
     const firstGroup = addGroup('第一页区块')
@@ -135,7 +151,6 @@ describe('repeat group manager', () => {
     expect(ctx.store().ui.activeDialog).toMatchObject({
       groupId: group.id,
       name: 'repeat',
-      returnDialog: undefined,
     })
   })
 
@@ -260,13 +275,12 @@ describe('repeat group manager', () => {
     await ctx.commands.execute(
       'data.editRepeatGroup',
       group.id,
-      'repeat-manager',
+      ctx.store().ui.dialogSessionId,
     )
     expect(onEvent).toHaveBeenCalledWith('dialog:opened', {
       dialog: expect.objectContaining({
         groupId: group.id,
         name: 'repeat',
-        returnDialog: 'repeat-manager',
       }),
     })
     await ctx.commands.execute('data.removeRepeatGroup', group.id)

@@ -12,6 +12,7 @@ import type { AlignMode, AlignOptions, SpacingDirection } from '@/core/align'
 import type { ElementDefinition } from '@/core/element-registry'
 import type { CommandDefinition } from '@/designer/commands/types'
 import type { EditorContext } from '@/designer/context/editor-context'
+import type { DialogName, DialogState } from '@/designer/stores/types'
 
 import { iterateElementContainers } from '@/core/document-model'
 import { pxToMm } from '@/core/units'
@@ -73,6 +74,22 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
   const store = () => ctx.store()
   const actions = () => useDocumentActions(ctx)
   const hasSelection = () => !store().selection.isEmpty
+  function openBlockDialog(
+    name: DialogName,
+    props: Omit<DialogState, 'name'>,
+    parentSessionId: unknown,
+  ): void {
+    const ui = store().ui
+    if (parentSessionId === undefined) {
+      ui.dialogs.open(name, props)
+    } else if (
+      ui.dialogSessionId !== 0 &&
+      ui.dialogSessionId === parentSessionId
+    ) {
+      void ui.dialogs.push(name, props)
+    }
+  }
+
   function scaleCanvas(factor: number): void {
     const editor = store()
     const value = editor.view.zoom * factor
@@ -172,18 +189,25 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     {
       icon: 'sliders',
       id: 'template.pageSetup',
-      run: (ctx_, ...args) => {
+      run: (context, targetPageId) => {
+        const editor = context.store()
         const pageId =
-          (args[0] as string | undefined) ??
-          ctx_.store().template.editingPage?.id
-        const template = ctx_.store().template.getByPage(pageId ?? '')
-        if (pageId && template) {
-          if (ctx_.store().template.editingId !== template.id) {
-            ctx_.store().template.enterEdit(template.id)
-          }
-          ctx_.store().scope.activate(pageId)
-          ctx_.store().ui.openDialog('page', pageId)
+          typeof targetPageId === 'string'
+            ? targetPageId
+            : editor.template.editingPage?.id
+        if (!pageId) {
+          return
         }
+        const template = editor.template.getByPage(pageId)
+        if (!template) {
+          return
+        }
+
+        if (editor.template.editingId !== template.id) {
+          editor.navigation.enterTemplate(template.id)
+        }
+        editor.scope.activate(pageId)
+        editor.ui.dialogs.open('page', { pageId })
       },
       get title() {
         return trans('designer.builtins.pageSettingsTitle')
@@ -774,19 +798,19 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       icon: 'link',
       id: 'data.createFollow',
       order: 4,
-      run: (context, ...args) => {
+      run: (context, parentSessionId) => {
         const editor = context.store()
+        const fromManager =
+          editor.ui.activeDialog.name === 'follow-manager' &&
+          editor.ui.dialogSessionId === parentSessionId
         if (
           editor.template.editingId ||
-          (args[0] !== 'follow-manager' && editor.selection.isEmpty) ||
-          (args[0] !== 'follow-manager' && editor.selection.hasLocked)
+          (!fromManager &&
+            (editor.selection.isEmpty || editor.selection.hasLocked))
         ) {
           return
         }
-        editor.ui.openDialog('follow', undefined, undefined, undefined, {
-          returnDialog:
-            args[0] === 'follow-manager' ? 'follow-manager' : undefined,
-        })
+        openBlockDialog('follow', {}, parentSessionId)
       },
       get title() {
         return trans('designer.followBlock.createTitle')
@@ -810,14 +834,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       icon: 'link',
       id: 'data.editFollow',
       order: 5,
-      run: (context, ...args) => {
-        const editor = context.store()
+      run: (_context, ...args) => {
         const block = resolveFollowBlock(...args)
         if (block) {
-          editor.ui.openDialog('follow', undefined, block.id, undefined, {
-            returnDialog:
-              args[1] === 'follow-manager' ? 'follow-manager' : undefined,
-          })
+          openBlockDialog('follow', { groupId: block.id }, args[1])
         }
       },
       get title() {
@@ -865,10 +885,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         if (!editor.page.get(pageId) || !ids.length) {
           return
         }
+        editor.navigation.reset()
         editor.template.exitEdit()
         editor.scope.activate(pageId)
         editor.selection.set(ids)
-        editor.ui.closeDialog()
         await nextTick()
         centerElements(ids)
       },
@@ -896,10 +916,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         if (!block || !editor.page.get(block.pageId)) {
           return
         }
+        editor.navigation.reset()
         editor.template.exitEdit()
         editor.scope.activate(block.pageId)
         editor.selection.set([...block.elementIds])
-        editor.ui.closeDialog()
         await nextTick()
         centerElements(block.elementIds)
       },
@@ -958,10 +978,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         if (!editor.repeatGroup.find(groupId)) {
           return
         }
-        editor.ui.openDialog('repeat', undefined, groupId, undefined, {
-          returnDialog:
-            args[1] === 'repeat-manager' ? 'repeat-manager' : undefined,
-        })
+        openBlockDialog('repeat', { groupId }, args[1])
       },
       get title() {
         return trans('designer.builtins.repeatGroupSettingsTitle')
@@ -977,10 +994,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         if (!group || !editor.page.get(group.pageId)) {
           return
         }
+        editor.navigation.reset()
         editor.template.exitEdit()
         editor.scope.activate(group.pageId)
         editor.selection.set([...group.elementIds])
-        editor.ui.closeDialog()
         await nextTick()
         await context.commands.execute('view.centerPages', group.pageId)
       },

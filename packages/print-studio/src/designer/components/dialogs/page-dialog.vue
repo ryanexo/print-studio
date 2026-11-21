@@ -6,6 +6,7 @@ import type {
   ButtonGroupClickContext,
 } from '@/components/button-group'
 import type { SFormSchema, SFormValues } from '@/components/s-form'
+import type { DialogSession } from '@/designer/stores/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
@@ -16,6 +17,7 @@ import {
 import { DesignerException } from '@/core/errors'
 import { getPageContentRect, resolvePageMargins } from '@/core/page-layout'
 import { PAGE_PRESETS } from '@/core/types'
+import { useDialogSession } from '@/designer/composables/use-dialog-session'
 import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
@@ -25,8 +27,13 @@ import DesignerForm from '../forms/designer-form.vue'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
 
+const props = defineProps<{ session?: DialogSession }>()
 const ctx = useEditorContext()
 const store = ctx.store()
+const { cancel, confirm, dialog, isActive } = useDialogSession(
+  'page',
+  () => props.session,
+)
 const validationRequested = ref(false)
 
 /**
@@ -42,7 +49,7 @@ const values = ref<SFormValues>({
   marginTop: 0,
   name: '',
   preset: '',
-  templateMode: 'default',
+  templateMode: NO_TEMPLATE_ID,
   width: 210,
 })
 
@@ -53,7 +60,7 @@ const schema = computed<SFormSchema>(() => {
       label: trans('designer.pageDialog.nameLabel'),
       type: 'input',
     },
-    ...(editingPage.value ? [] : [templateField.value]),
+    ...(isTemplatePage.value ? [] : [templateField.value]),
     {
       field: 'preset',
       label: trans('designer.pageDialog.presetLabel'),
@@ -135,15 +142,34 @@ const schema = computed<SFormSchema>(() => {
 })
 
 const editingPage = computed(() => {
-  const pageId = store.ui.activeDialog.pageId
+  const pageId = dialog.value.pageId
   if (!pageId) {
     return null
   }
   return store.scope.get(pageId) ?? store.page.get(pageId) ?? null
 })
 
-const defaultTemplate = computed(() => {
-  return store.template.resolveFor({}, store.document.data.pages.length + 1)
+const isTemplatePage = computed(() => {
+  return !!editingPage.value && store.template.isContainer(editingPage.value.id)
+})
+
+const appliedTemplate = computed(() => {
+  return editingPage.value && !isTemplatePage.value
+    ? store.template.resolveFor(editingPage.value)
+    : undefined
+})
+
+const availableTemplate = computed(() => {
+  if (isTemplatePage.value) {
+    return undefined
+  }
+  return (
+    appliedTemplate.value ??
+    store.template.resolveFor(
+      { id: editingPage.value?.id },
+      editingPage.value ? undefined : store.document.data.pages.length + 1,
+    )
+  )
 })
 
 const templateField = computed<SFormSchema[number]>(() => {
@@ -152,8 +178,13 @@ const templateField = computed<SFormSchema[number]>(() => {
     label: trans('designer.applyTemplateDialog.templateLabel'),
     props: {
       options: [
-        ...(defaultTemplate.value
-          ? [{ label: defaultTemplate.value.name, value: 'default' }]
+        ...(availableTemplate.value
+          ? [
+              {
+                label: availableTemplate.value.name,
+                value: availableTemplate.value.id,
+              },
+            ]
           : []),
         {
           label: trans('designer.pageDialog.noTemplateOption'),
@@ -166,15 +197,9 @@ const templateField = computed<SFormSchema[number]>(() => {
 })
 
 const inheritedTemplate = computed(() => {
-  if (!editingPage.value) {
-    return values.value.templateMode === NO_TEMPLATE_ID
-      ? undefined
-      : defaultTemplate.value
-  }
-  if (editingPage.value && store.template.isContainer(editingPage.value.id)) {
-    return undefined
-  }
-  return store.template.resolveFor(editingPage.value)
+  return values.value.templateMode === availableTemplate.value?.id
+    ? availableTemplate.value
+    : undefined
 })
 
 const formValues = computed<SFormValues>({
@@ -303,7 +328,7 @@ function onPresetChange(value: unknown): void {
 
 function onFooterClick(context: ButtonGroupClickContext): void {
   if (context.id === 'cancel') {
-    store.ui.closeDialog()
+    cancel()
   } else if (context.id === 'apply') {
     apply()
   }
@@ -317,6 +342,16 @@ function editTemplate(): void {
 }
 
 function apply(): void {
+  if (!isActive.value) {
+    return
+  }
+
+  const page = editingPage.value
+  if (dialog.value.pageId !== undefined && !page) {
+    cancel()
+    return
+  }
+
   validationRequested.value = true
   if (layoutError.value) {
     return
@@ -330,11 +365,19 @@ function apply(): void {
     ? {}
     : { background: String(values.value.background || '#ffffff') }
   const patch = { ...backgroundPatch, height, margins, name, width }
-  if (editingPage.value) {
-    if (store.scope.get(editingPage.value.id)) {
-      ctx.commands.invoke('scope.updatePage', editingPage.value.id, patch)
+  if (page) {
+    if (
+      !isTemplatePage.value &&
+      inheritedTemplate.value?.id !== appliedTemplate.value?.id
+    ) {
+      ctx.commands.invoke('page.update', page.id, {
+        ...patch,
+        templateId: inheritedTemplate.value ? undefined : NO_TEMPLATE_ID,
+      })
+    } else if (store.scope.get(page.id)) {
+      ctx.commands.invoke('scope.updatePage', page.id, patch)
     } else {
-      ctx.commands.invoke('page.update', editingPage.value.id, patch)
+      ctx.commands.invoke('page.update', page.id, patch)
     }
   } else {
     ctx.commands.invoke('page.create', width, height, name, {
@@ -343,32 +386,32 @@ function apply(): void {
       templateId: inheritedTemplate.value ? undefined : NO_TEMPLATE_ID,
     })
   }
-  store.ui.closeDialog()
+  confirm()
 }
 
 useRestoredUiState('values', (restored) => {
-  if (restored && store.ui.activeDialog.name === 'page') {
+  if (restored && isActive.value) {
     values.value = { ...values.value, ...restored }
     syncPreset(values.value.width, values.value.height)
   }
 })
 
 watch(
-  () => {
-    return [store.ui.activeDialog.name, store.ui.activeDialog.pageId]
-  },
+  [() => dialog.value.name, () => dialog.value.pageId],
   ([name]) => {
     if (name !== 'page') {
       return
     }
     validationRequested.value = false
     const page = editingPage.value
-    const layout = page
+    const layout = appliedTemplate.value?.page ?? page
     const width = layout ? layout.width : 210
     const height = layout ? layout.height : 297
     const margins = resolvePageMargins(layout?.margins)
     values.value = {
-      background: page?.background ?? '#ffffff',
+      background: appliedTemplate.value
+        ? resolveTemplateBackground(appliedTemplate.value)
+        : (page?.background ?? '#ffffff'),
       height,
       marginBottom: margins.bottom,
       marginLeft: margins.left,
@@ -380,8 +423,20 @@ watch(
             pageNumber: store.document.data.pages.length + 1,
           }),
       preset: getPreset(width, height),
-      templateMode: defaultTemplate.value ? 'default' : NO_TEMPLATE_ID,
+      templateMode:
+        (page ? appliedTemplate.value?.id : availableTemplate.value?.id) ??
+        NO_TEMPLATE_ID,
       width,
+    }
+  },
+  { immediate: true },
+)
+
+watch(
+  [isActive, () => dialog.value.pageId, editingPage],
+  ([active, pageId, page]) => {
+    if (active && pageId !== undefined && !page) {
+      cancel()
     }
   },
   { immediate: true },
@@ -391,19 +446,18 @@ watch(
 <template>
   <base-dialog
     :key="store.ui.restoreRevision"
-    :visible="store.ui.activeDialog.name === 'page'"
+    :visible="isActive"
     :title="
       editingPage
         ? trans('designer.pageDialog.editTitle')
         : trans('designer.pageDialog.createTitle')
     "
     :width="320"
-    @close="store.ui.closeDialog()"
+    @close="cancel"
   >
     <designer-field
       v-if="inheritedTemplate"
       class="page-dialog__inheritance"
-      :label="trans('designer.applyTemplateDialog.templateLabel')"
       :help="
         trans('designer.pageDialog.inheritedLayoutMessage', {
           templateName: inheritedTemplate.name,

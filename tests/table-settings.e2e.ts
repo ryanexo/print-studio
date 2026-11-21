@@ -970,7 +970,7 @@ test('returns from continuation layout to the original settings workspace', asyn
     events.some((event) => event.startsWith('action:navigation.enterTemplate')),
   ).toBe(true)
   expect(
-    events.some((event) => event.startsWith('action:ui.resumeDialog')),
+    events.some((event) => event.startsWith('action:ui.leaveDialogContext')),
   ).toBe(true)
   expect(errors).toEqual([])
 })

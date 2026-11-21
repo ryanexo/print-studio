@@ -106,7 +106,7 @@ export function bindStoreEvents(
     selection: {},
     template: createTemplateBindings(bus),
     tutorial: {},
-    ui: createUiBindings(store, bus),
+    ui: createUiBindings(bus),
     view: {},
     zIndex: {},
   } satisfies {
@@ -183,6 +183,18 @@ function bindActionEvents(
 
 function bindStateEvents(store: EditorStore, bus: EventBus): (() => void)[] {
   return [
+    watch(
+      () => store.ui.activeDialog,
+      (dialog, previous) => {
+        if (previous.name) {
+          bus.emit('dialog:closed', {})
+        }
+        if (dialog.name) {
+          bus.emit('dialog:opened', { dialog: { ...dialog } })
+        }
+      },
+      { flush: 'sync' },
+    ),
     watch(
       () => [
         store.page.active?.id,
@@ -609,15 +621,11 @@ function createTemplateBindings(
 }
 
 function createUiBindings(
-  store: EditorStore,
   bus: EventBus,
 ): ActionEventBindings<EditorStore['ui']> {
   return {
     closeContextMenu: () => () => bus.emit('context-menu:closed', {}),
-    closeDialog: () => () => bus.emit('dialog:closed', {}),
     openContextMenu: (x, y) => () => bus.emit('context-menu:opened', { x, y }),
-    openDialog: () => () =>
-      bus.emit('dialog:opened', { dialog: { ...store.ui.activeDialog } }),
     toast: (text, kind) => () =>
       bus.emit('toast:shown', { kind: kind ?? 'info', text }),
   }

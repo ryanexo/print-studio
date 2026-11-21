@@ -178,15 +178,28 @@ onMounted(() => {
     <context-menu />
     <toast-host />
     <preview-dialog />
-    <page-dialog />
+    <dialog-session-host v-slot="{ session }" name="page">
+      <page-dialog :session="session" />
+    </dialog-session-host>
     <apply-template-dialog />
     <new-document-dialog />
     <data-source-dialog />
     <export-progress-dialog />
-    <repeat-dialog />
-    <follow-dialog />
-    <follow-manager-dialog />
-    <repeat-manager-dialog />
+    <dialog-session-host v-slot="{ session }" name="repeat">
+      <repeat-dialog :session="session" />
+    </dialog-session-host>
+    <dialog-session-host v-slot="{ session }" name="follow">
+      <follow-dialog :session="session" />
+    </dialog-session-host>
+    <dialog-session-host v-slot="{ session }" name="follow-join">
+      <follow-dialog :session="session" />
+    </dialog-session-host>
+    <dialog-session-host v-slot="{ session }" name="follow-manager">
+      <follow-manager-dialog :session="session" />
+    </dialog-session-host>
+    <dialog-session-host v-slot="{ session }" name="repeat-manager">
+      <repeat-manager-dialog :session="session" />
+    </dialog-session-host>
     <dialog-session-host v-slot="{ session }" name="element">
       <element-dialog :session="session" />
     </dialog-session-host>

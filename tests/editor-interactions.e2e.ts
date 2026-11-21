@@ -27,6 +27,104 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+test('keeps page title text fixed when zooming and hides it before overlap', async ({
+  page,
+}) => {
+  const { bottomId, topId } = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const top = store.page.active
+    const bottom = store.page.add(100, 50, 'Lower page')
+    store.page.move(top.id, { x: 500, y: 500 })
+    store.page.move(bottom.id, { x: 500, y: 500 + top.height + 15 })
+    return { bottomId: bottom.id, topId: top.id }
+  })
+
+  const topSurface = page.locator(`[data-page-surface="${topId}"]`)
+  const bottomSurface = page.locator(`[data-page-surface="${bottomId}"]`)
+  const title = bottomSurface.locator('..').locator('[title="Lower page"]')
+
+  for (const zoom of [1, 0.5, 0.25, 2]) {
+    await page.evaluate(
+      (zoom) => window.__designer.store().view.setZoom(zoom),
+      zoom,
+    )
+    if (zoom === 0.25) {
+      await expect(title).toBeHidden()
+      continue
+    }
+
+    await expect(title).toHaveCSS('font-size', '14px')
+    const titleBox = await title.boundingBox()
+    const topBox = await topSurface.boundingBox()
+    const bottomBox = await bottomSurface.boundingBox()
+    if (!titleBox || !topBox || !bottomBox) {
+      throw new Error('Expected the page title and both pages to be rendered')
+    }
+    expect(titleBox.y).toBeGreaterThan(topBox.y + topBox.height)
+    expect(titleBox.y + titleBox.height).toBeLessThan(bottomBox.y)
+  }
+})
+
+test('opens settings for the double-clicked page title', async ({ page }) => {
+  const targetId = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const target = store.page.add(100, 50, 'Settings target')
+    store.page.add(100, 50, 'Active page')
+    store.view.setZoom(1)
+    return target.id
+  })
+  const surface = page.locator(`[data-page-surface="${targetId}"]`)
+  const title = surface.locator('..').locator('[title="Settings target"]')
+  const command = page.waitForEvent('console', {
+    predicate: (message) =>
+      message.text().startsWith('command:after ') &&
+      message.text().includes('file.pageSetup'),
+  })
+  await title.dblclick()
+  await command
+  const dialog = page.getByRole('dialog', { name: '页面设置' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('textbox').first()).toHaveValue(
+    'Settings target',
+  )
+})
+
+test('restores the page settings draft after editing its template', async ({
+  page,
+}) => {
+  const sessionId = await page.evaluate(async () => {
+    const ctx = window.__designer
+    await ctx.commands.execute('file.pageSetup', ctx.store().page.activeId)
+    return ctx.store().ui.dialogSessionId
+  })
+  const dialog = page.getByRole('dialog', { name: '页面设置' })
+  const editTemplate = dialog.getByRole('button', { name: '修改模板设置' })
+  await dialog.getByRole('textbox').first().fill('页面草稿')
+  await editTemplate.click()
+
+  const done = page.locator('[data-tutorial-control="template-done"]')
+  await expect(done).toBeVisible()
+  await expect(dialog).toHaveCount(1)
+  await expect(editTemplate).toBeHidden()
+  await dialog.getByRole('button', { exact: true, name: '应用' }).click()
+  await expect(dialog).toBeHidden()
+  await done.click()
+
+  await expect(dialog.getByRole('textbox').first()).toHaveValue('页面草稿')
+  expect(
+    await page.evaluate(() => window.__designer.store().ui.dialogSessionId),
+  ).toBe(sessionId)
+
+  await dialog.locator('.t-select').first().click()
+  await page.getByText('不使用模板', { exact: true }).click()
+  await expect(dialog.locator('.t-input-number input').first()).toBeEnabled()
+  await dialog.getByRole('button', { exact: true, name: '应用' }).click()
+  await expect(dialog).toBeHidden()
+  expect(
+    await page.evaluate(() => window.__designer.store().page.active.templateId),
+  ).toBe('template-none')
+})
+
 test('pastes at the right-click position and emits the clipboard event', async ({
   page,
 }) => {

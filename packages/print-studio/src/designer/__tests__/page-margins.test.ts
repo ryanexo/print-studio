@@ -16,6 +16,7 @@ import { registerBuiltinElements } from '@/elements'
 import { trans } from '@/locales/runtime'
 
 import { installBuiltinCommands } from '../commands/builtins'
+import DialogSessionHost from '../components/dialogs/dialog-session-host.vue'
 import PageDialog from '../components/dialogs/page-dialog.vue'
 import DesignerForm from '../components/forms/designer-form.vue'
 import PageView from '../components/stage/page-view.vue'
@@ -66,8 +67,12 @@ afterEach(() => {
 })
 
 function mountDialog(): VueWrapper {
-  const wrapper = mount(PageDialog, {
+  const wrapper = mount(DialogSessionHost, {
     global: { stubs: { BaseDialog: dialogStub } },
+    props: { name: 'page' },
+    slots: {
+      default: ({ session }) => h(PageDialog, { session }),
+    },
   })
   wrappers.push(wrapper)
   return wrapper
@@ -268,7 +273,6 @@ describe('page margin editing', () => {
     expect(wrapper.text()).toContain(template.name)
     const inheritance = wrapper.get('.page-dialog__inheritance')
     expect(inheritance.classes()).toContain('designer-field')
-    expect(inheritance.get('.t-form__label--right').text()).toBe('模板')
     expect(inheritance.get('.t-input__help').text()).toContain(template.name)
     expect(inheritance.get('.designer-field__control button').text()).toBe(
       '修改模板设置',
@@ -308,6 +312,13 @@ describe('page margin editing', () => {
     expect(store.page.active.background).toBe('#ffffff')
     await ctx.commands.execute('file.pageSetup')
     await nextTick()
+    const originalSession = store.ui.dialogSessionId
+    const pageForm = wrapper.getComponent(DesignerForm)
+    pageForm.vm.$emit('update:modelValue', {
+      ...pageForm.props('modelValue'),
+      name: 'Unsaved page name',
+    })
+    await nextTick()
     const editButton = wrapper
       .findAllComponents({ name: 'TButton' })
       .find((button) => button.text().includes('修改模板设置'))
@@ -320,22 +331,111 @@ describe('page margin editing', () => {
     expect(store.template.editingPage?.id).toBe(templateEvenPage.id)
     expect(store.ui.activeDialog.pageId).toBe(templateEvenPage.id)
     expect(wrapper.find('.page-dialog__inheritance').exists()).toBe(false)
-    expect(form.props('modelValue')).toMatchObject({ marginLeft: 40 })
+    const templateForm = wrapper.getComponent(DesignerForm)
+    expect(templateForm.props('modelValue')).toMatchObject({ marginLeft: 40 })
+    const templateSchema = templateForm.props('schema')
     expect(
-      form
-        .props('schema')
-        .find((item) => 'field' in item && item.field === 'marginLeft'),
+      templateSchema.some(
+        (item) => 'field' in item && item.field === 'templateMode',
+      ),
+    ).toBe(false)
+    expect(
+      templateSchema.find(
+        (item) => 'field' in item && item.field === 'marginLeft',
+      ),
     ).toMatchObject({
       props: { disabled: false },
     })
-    form.vm.$emit('update:modelValue', {
-      ...form.props('modelValue'),
+    templateForm.vm.$emit('update:modelValue', {
+      ...templateForm.props('modelValue'),
       marginLeft: 45,
     })
     await nextTick()
     wrapper.getComponent(ButtonGroup).vm.$emit('click', { id: 'apply' })
     expect(template.evenPage?.margins?.left).toBe(45)
     expect(store.page.active.margins?.left).toBe(45)
+    expect(store.ui.activeDialog.name).toBeNull()
+
+    await ctx.commands.execute('template.exitEdit')
+    await nextTick()
+    expect(store.template.editingId).toBeNull()
+    expect(store.ui.dialogSessionId).toBe(originalSession)
+    expect(store.ui.activeDialog.pageId).toBe(store.page.active.id)
+    expect(
+      wrapper.getComponent(DesignerForm).props('modelValue'),
+    ).toMatchObject({
+      marginLeft: 45,
+      name: 'Unsaved page name',
+    })
+  })
+
+  it('closes page settings when the target page is removed', async () => {
+    const store = ctx.store()
+    const target = store.page.add(210, 297, 'Settings target')
+    await ctx.commands.execute('file.pageSetup', target.id)
+    const wrapper = mountDialog()
+    expect(wrapper.findComponent(DesignerForm).exists()).toBe(true)
+
+    store.page.remove(target.id)
+    await nextTick()
+
+    expect(store.ui.activeDialog.name).toBeNull()
+    expect(wrapper.findComponent(DesignerForm).exists()).toBe(false)
+    expect(store.page.list).toHaveLength(1)
+  })
+
+  it('lets existing pages stop using a template and edit their own layout', async () => {
+    const store = ctx.store()
+    const page = store.page.active
+    const template = store.template.create()
+    store.template.applyToPages([page.id], template.id)
+    store.history.reset()
+    await ctx.commands.execute('file.pageSetup')
+    const wrapper = mountDialog()
+    const form = wrapper.getComponent(DesignerForm)
+    const templateField = form
+      .props('schema')
+      .find((item) => 'field' in item && item.field === 'templateMode')
+    expect(templateField).toMatchObject({
+      props: {
+        options: [
+          { label: template.name, value: template.id },
+          {
+            label: trans('designer.pageDialog.noTemplateOption'),
+            value: NO_TEMPLATE_ID,
+          },
+        ],
+      },
+    })
+    expect(form.props('modelValue')).toMatchObject({
+      templateMode: template.id,
+    })
+    form.vm.$emit('update:modelValue', {
+      ...form.props('modelValue'),
+      templateMode: NO_TEMPLATE_ID,
+    })
+    await nextTick()
+    expect(page.templateId).toBe(template.id)
+    expect(
+      form
+        .props('schema')
+        .find((item) => 'field' in item && item.field === 'width'),
+    ).toMatchObject({ props: { disabled: false } })
+    form.vm.$emit('update:modelValue', {
+      ...form.props('modelValue'),
+      background: '#123456',
+      width: 180,
+    })
+    await nextTick()
+    wrapper.getComponent(ButtonGroup).vm.$emit('click', { id: 'apply' })
+    expect(page).toMatchObject({
+      background: '#123456',
+      templateId: NO_TEMPLATE_ID,
+      width: 180,
+    })
+    expect(template.page.width).not.toBe(180)
+    store.history.undo()
+    expect(store.page.active.templateId).toBe(template.id)
   })
 
   it('uses the correct default template side for newly added pages', async () => {

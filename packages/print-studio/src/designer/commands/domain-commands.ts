@@ -112,7 +112,9 @@ export function installDomainCommands(
     createDomainCommand(
       'continuation.editLayout',
       templateTitle,
-      (store) => store.navigation.enterTemplate,
+      (store) => (id: string) => {
+        store.navigation.enterTemplate(id)
+      },
     ),
     createDomainCommand(
       'template.create',
@@ -153,7 +155,9 @@ export function installDomainCommands(
     createDomainCommand(
       'template.enterEdit',
       () => trans('designer.pagesPanel.editTemplateTitle'),
-      (store) => store.navigation.enterTemplate,
+      (store) => (id: string) => {
+        store.navigation.enterTemplate(id)
+      },
       { icon: 'rename' },
     ),
     createDomainCommand(
