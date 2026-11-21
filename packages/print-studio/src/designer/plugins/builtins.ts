@@ -33,7 +33,7 @@ export const builtinCommandsPlugin: DesignerPlugin = {
   },
 }
 
-/** main.ts 的 installDesigner() 调用：按依赖顺序安装内置插件 */
+/** 按依赖顺序安装设计器内置插件。 */
 export function installBuiltinPlugins(
   ctx: EditorContext,
   use: (plugin: DesignerPlugin) => void = (plugin) => ctx.plugins.use(plugin),

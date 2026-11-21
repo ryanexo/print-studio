@@ -33,7 +33,7 @@ export function attachDesigner(
           : undefined),
     })
   let isUnmounted = false
-  let disposeFrame: (() => void) | undefined
+  let disposeView: (() => void) | undefined
   let isReady = false
   let resolveReady: () => void
   let rejectReady: (error: unknown) => void
@@ -61,6 +61,9 @@ export function attachDesigner(
     if (!isReady) {
       rejectReady(error)
     }
+  }
+
+  function captureError(error: unknown): void {
     void studio.errors.capture(error, { source: 'designer.mount' })
   }
 
@@ -76,7 +79,7 @@ export function attachDesigner(
         new DOMException('Designer unmounted before ready', 'AbortError'),
       )
     }
-    disposeFrame?.()
+    disposeView?.()
     containers.delete(container)
     if (!options.studio) {
       studio.dispose()
@@ -85,20 +88,55 @@ export function attachDesigner(
 
   void ready.catch(() => {})
   containers.set(container, designer)
+  const standalone = options.mode === 'standalone'
+  const viewOptions = {
+    context,
+    'onDirty-change': options.onDirtyChange,
+    onDispose: unmount,
+    onError: captureError,
+    onReady: finishStartup,
+    onStartupFailure: failStartup,
+    plugins: options.plugins,
+    presets: options.presets,
+    settings: options.settings,
+    setup: options.setup,
+    standalone,
+    startup: options.startup,
+    ui: options.ui,
+    zIndex: options.zIndex,
+  }
+
+  async function mountStandalone(): Promise<void> {
+    try {
+      const { mountStandaloneView } = await import('./frame/standalone')
+      if (!isUnmounted) {
+        disposeView = mountStandaloneView(container, viewOptions)
+        if (isUnmounted) {
+          disposeView()
+        }
+      }
+    } catch (error) {
+      const reported = studio.errors.capture(error, {
+        source: 'designer.mount',
+      })
+      failStartup(error)
+      try {
+        await reported
+      } finally {
+        unmount()
+      }
+    }
+  }
+
   try {
-    disposeFrame = createDesignerFrame(container, {
-      context,
-      'onDirty-change': options.onDirtyChange,
-      onDispose: unmount,
-      onError: failStartup,
-      onReady: finishStartup,
-      plugins: options.plugins,
-      presets: options.presets,
-      settings: options.settings,
-      startup: options.startup,
-      ui: options.ui,
-      zIndex: options.zIndex,
-    })
+    if (standalone) {
+      void mountStandalone()
+    } else {
+      disposeView = createDesignerFrame(container, viewOptions)
+      if (isUnmounted) {
+        disposeView()
+      }
+    }
     return designer
   } catch (error) {
     unmount()

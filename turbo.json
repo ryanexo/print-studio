@@ -6,6 +6,10 @@
     "@printstack/print-studio#build": {
       "outputs": ["dist/**", "$TURBO_ROOT$/dist/lib/**"]
     },
+    "@printstack/saas#build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
     "@printstack/designer-web#build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "!auto-imports.d.ts", "!components.d.ts"],

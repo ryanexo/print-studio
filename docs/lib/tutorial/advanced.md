@@ -127,13 +127,13 @@ await studio.use(stampPlugin)
 ## SaaS 后端集成
 
 ```ts
-import { createSaasClient, createSaasPlugin } from '@printstack/print-studio'
+import { createSaasClient, createSaasPlugin } from '@printstack/saas'
 
 const client = createSaasClient({ baseUrl: '/api' })
 await studio.use(createSaasPlugin(client, { templates: true }))
 ```
 
-SaaS 插件提供模板云存储、保存同步等能力；远程模板库可经 `createSaasTemplateProvider` 或 `createRemoteTemplateProvider`（`@printstack/print-studio/designer`）构建。
+单独安装 `@printstack/saas`；认证凭据和登录流程由宿主管理。SaaS 插件提供模板云存储、保存同步等能力；远程模板库可经 `createSaasTemplateProvider` 或 `createRemoteTemplateProvider`（`@printstack/print-studio/designer`）构建。
 
 ## Worker 渲染
 

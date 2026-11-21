@@ -1,9 +1,9 @@
-import type { PrintDocument } from '@/core/types'
-import type { DesignerOptions } from '@/designer-types'
 import type {
+  DesignerOptions,
   DesignerPluginFactory,
   PluginDefinition,
-} from '@/designer/plugins/types'
+  PrintDocument,
+} from '@printstack/print-studio'
 
 import type { SaasPluginOptions } from './plugin'
 
@@ -107,15 +107,10 @@ export interface SaasClientOptions {
   paths?: Partial<SaasPaths>
 }
 
-export interface SaasPreparationOptions extends Omit<
+export type SaasPreparationOptions = Omit<
   SaasPluginOptions,
-  'initialRevision' | 'initialSnapshot'
-> {
-  authenticate?: boolean
-  discoverFeatures?: boolean
-  onError?: (error: unknown) => void
-  preferences?: boolean
-}
+  'awaitWorkspace' | 'initialRevision' | 'initialSnapshot'
+>
 
 export interface PreparedSaas {
   designerOptions: Pick<

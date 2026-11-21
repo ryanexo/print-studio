@@ -10,6 +10,7 @@ import { hasInjectionContext } from 'vue'
 
 import type { DesignerEventMap } from '@/core/events'
 import type { RuntimeConfigOptions } from '@/core/runtime-config'
+import type { DesignerOptions } from '@/designer-types'
 import type { PluginPolicy } from '@/designer/plugins/plugin-manager'
 import type { DocumentStoreOptions } from '@/designer/stores/document-store'
 import type { RegistryOptions } from '@/runtime/registries'
@@ -24,13 +25,17 @@ import {
   bindEditorElements,
   bindEditorErrors,
 } from '@/designer/services/editor-resources'
-import { PreferenceStorageRegistry } from '@/designer/services/preference-storage'
+import {
+  createLocalPreferenceStorage,
+  PreferenceStorageRegistry,
+} from '@/designer/services/preference-storage'
 import { bindStageService } from '@/designer/services/stage-service'
 import { defineEditorStore } from '@/designer/stores/editor-store'
 import { TemplateLibraryRegistry } from '@/designer/template-library/registry'
 import { GuideRegistry } from '@/designer/tutorials/guide-registry'
 import { registerBuiltinGuideTargets } from '@/designer/tutorials/guide-targets'
 import { builtinElements } from '@/elements'
+import { createDesignerLocale } from '@/locales/designer-locale'
 import { createBrowserOutput } from '@/runtime/browser-output'
 import { createRegistries } from '@/runtime/registries'
 
@@ -45,8 +50,11 @@ export type EditorRuntimeOptions = Omit<
   DocumentStoreOptions,
   'elements' | 'parsers'
 > &
+  Pick<DesignerOptions, 'locale' | 'localeMessages'> &
   RegistryOptions &
-  RuntimeConfigOptions & { pluginPolicy?: PluginPolicy }
+  RuntimeConfigOptions & {
+    pluginPolicy?: PluginPolicy
+  }
 
 export function createEditorRuntime(
   options: EditorRuntimeOptions = {},
@@ -59,12 +67,9 @@ export function createEditorRuntime(
   const extensions = new ExtensionPointRegistry()
   const guides = new GuideRegistry()
   const preferences = new PreferenceStorageRegistry(
-    options.persistPreferences
-      ? (options.preferenceStorage ?? {
-          get: (key) => localStorage.getItem(key),
-          set: (key, value) => localStorage.setItem(key, value),
-        })
-      : undefined,
+    options.persistPreferences === false
+      ? undefined
+      : (options.preferenceStorage ?? createLocalPreferenceStorage()),
   )
   let ctx: EditorContext | undefined
   let output: ReturnType<typeof createBrowserOutput> | undefined
@@ -121,6 +126,7 @@ export function createEditorRuntime(
         }
       },
       guides,
+      locale: createDesignerLocale(preferences, errors, options),
       output: browserOutput,
       parsers: registries.parsers,
       plugins: new PluginManager(() => context, options.pluginPolicy),

@@ -1,0 +1,84 @@
+import frameSource from 'virtual:print-studio-frame'
+import { watchEffect } from 'vue'
+
+import { installBrowserErrors } from '@/components/error-fallback/browser'
+import { i18n, trans } from '@/locales/runtime'
+
+import type { DesignerFrameProps } from './view'
+
+import { mountDesignerView } from './view'
+
+const activeDocuments = new WeakSet<Document>()
+
+export function mountStandaloneView(
+  container: HTMLElement,
+  props: DesignerFrameProps,
+): () => void {
+  const owner = container.ownerDocument
+  if (activeDocuments.has(owner)) {
+    throw new Error('A standalone designer is already mounted in this document')
+  }
+
+  const style = owner.createElement('style')
+  style.textContent = frameSource.css
+  owner.head.append(style)
+  const root = owner.documentElement
+  const originalAttributes = new Map(
+    ['lang', 'theme-mode', 'data-theme'].map((name) => [
+      name,
+      root.getAttribute(name),
+    ]),
+  )
+  const originalTitle = owner.title
+  const originalColorScheme = root.style.colorScheme
+  root.setAttribute('theme-mode', 'dark')
+  root.dataset.theme = 'dark'
+  const stopTitleSync = watchEffect(() => {
+    root.lang = i18n.global.locale.value
+    owner.title = trans('app.app.browserTitle')
+  })
+  const context = props.context
+  const view = owner.defaultView
+  const stopErrors =
+    context && view
+      ? installBrowserErrors(context.errors, { target: view })
+      : undefined
+  if (import.meta.env.DEV && view && context) {
+    Object.assign(view, { __designer: context })
+  }
+  let disposeView: (() => void) | undefined
+  function dispose(): void {
+    try {
+      disposeView?.()
+    } finally {
+      stopErrors?.()
+      activeDocuments.delete(owner)
+      stopTitleSync()
+      style.remove()
+      for (const [name, value] of originalAttributes) {
+        if (value === null) {
+          root.removeAttribute(name)
+        } else {
+          root.setAttribute(name, value)
+        }
+      }
+      owner.title = originalTitle
+      root.style.colorScheme = originalColorScheme
+      if (
+        import.meta.env.DEV &&
+        view &&
+        Reflect.get(view, '__designer') === context
+      ) {
+        Reflect.deleteProperty(view, '__designer')
+      }
+    }
+  }
+  activeDocuments.add(owner)
+  try {
+    disposeView = mountDesignerView(container, props)
+    return dispose
+  } catch (error) {
+    dispose()
+    throw error
+  }
+}

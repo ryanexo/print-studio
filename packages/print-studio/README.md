@@ -72,6 +72,12 @@ const studio = useDesigner()
 </template>
 ```
 
+### 语言与界面偏好
+
+通过 `createDesigner({ locale, localeMessages })` 指定首次挂载的语言和自定义语言包，通过 `await studio.setLocale(locale)` 切换。界面偏好默认使用 `localStorage`，可传入 `preferenceStorage` 更换存储，或通过 `persistPreferences: false` 关闭默认持久化。文档草稿需单独配置 `storage`。
+
+独立部署可使用 `studio.mount({ el, mode: 'standalone', setup })`，在 `setup({ use })` 中装配可选插件。加载进度与异常恢复由库提供。
+
 ---
 
 ### 不挂载设计器：打印与导出 PDF

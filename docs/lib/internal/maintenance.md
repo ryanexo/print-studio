@@ -21,7 +21,7 @@ pnpm docs:build
 
 深色主题下，文本变量标签在画布展示和编辑时均使用浅蓝底、深色文字；无效变量使用深红文字。
 
-打印预览从计算样式读取色板变量，因此 `theme-colors.css` 使用 `@theme static` 保留未生成 Tailwind 工具类的变量。独立登录页使用 `src/styles/login-theme.css` 的浅色色板和原生控件配色，不随设计器主题切换。
+打印预览从计算样式读取色板变量，因此 `theme-colors.css` 使用 `@theme static` 保留未生成 Tailwind 工具类的变量。
 
 ## 示例容器与浏览器检查
 

@@ -11,8 +11,8 @@
 
 ## 插件
 
-- 设计器内置插件、插件管理器和扩展点位于 `designer/plugins/`；业务与外部服务集成插件位于顶层 `plugins/<name>/`，例如 SaaS 插件位于 `plugins/saas/`。
-- 每个业务插件目录集中放置其客户端、插件实现、类型和就近测试；对外入口通过目录内的 `index.ts` 暴露。应用启动适配器放在对应 app 内，例如 `apps/designer-web/src/saas/`。
+- 设计器内置插件、插件管理器和扩展点位于 `designer/plugins/`；业务与外部服务集成插件位于独立 package，例如 SaaS 插件位于 `packages/saas/`。
+- 每个业务插件集中放置其客户端、插件实现、类型和就近测试，并通过 package 入口暴露。
 - 业务集成实现 `PluginDefinition`，通过 `manifest` 声明标识、版本、API 版本和权限，`setup(ctx)` 接收 `PluginContext`。`DesignerPlugin` 保留给需要完整 `EditorContext` 的内置插件。
 - 使用 `ctx.plugins.use(...)` 安装插件。
 - 在 `setup(ctx)` 中注册相关能力，并返回清理函数。

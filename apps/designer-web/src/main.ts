@@ -1,10 +1,9 @@
 import { createApp } from './bootstrap'
 
-import 'tdesign-vue-next/es/style/index.css'
-
-import '@/styles/tdesign-theme.css'
-import '@/styles/main.css'
-
-void createApp().then((app) => {
-  import.meta.hot?.dispose(app.dispose)
-})
+const container = document.getElementById('app')
+if (!container) {
+  throw new Error('Application mount target #app was not found')
+}
+const app = createApp(container)
+import.meta.hot?.dispose(app.dispose)
+void app.ready.catch(console.error)

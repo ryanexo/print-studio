@@ -32,10 +32,6 @@
       "types": "./dist/runtime/print-renderer.d.ts",
       "import": "./dist/runtime.js"
     },
-    "./saas": {
-      "types": "./dist/plugins/saas/index.d.ts",
-      "import": "./dist/saas.js"
-    },
     "./style.css": "./dist/style.css",
     "./vue": {
       "types": "./dist/vue.d.ts",

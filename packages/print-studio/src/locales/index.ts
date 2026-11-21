@@ -18,6 +18,10 @@ export interface AppI18nOptions {
   storage?: LocaleStorage
 }
 
+type LocaleOperationOptions = Pick<AppI18nOptions, 'onError' | 'storage'> & {
+  signal?: AbortSignal
+}
+
 interface LocaleLoadResult {
   failures: unknown[]
   messages: Translations
@@ -29,6 +33,7 @@ let loaders = [createLocalLocaleLoader()]
 let requestId = 0
 const loaded = new Set([DEFAULT_LOCALE])
 const pending = new Map<string, Promise<LocaleLoadResult>>()
+const registeredMessages = new Map<string, Translations>()
 
 export function configureAppI18n(options: AppI18nOptions): void {
   if ('storage' in options) {
@@ -44,13 +49,35 @@ export function configureAppI18n(options: AppI18nOptions): void {
       : [createLocalLocaleLoader()]
     loaded.clear()
     pending.clear()
-    if (!options.loaders) {
+    if (!options.loaders && !registeredMessages.has(DEFAULT_LOCALE)) {
       loaded.add(DEFAULT_LOCALE)
     }
   }
 }
 
-function reportFailures(failures: unknown[]): void {
+export function registerLocaleMessages(
+  packs: Record<string, Translations>,
+): void {
+  const entries = Object.entries(packs)
+  for (const [locale, messages] of entries) {
+    if (!isValidLocale(locale) || !isTranslations(messages)) {
+      throw new Error(`Invalid locale messages: ${locale}`)
+    }
+  }
+  for (const [locale, messages] of entries) {
+    registeredMessages.set(
+      locale,
+      mergeTranslations([registeredMessages.get(locale) ?? {}, messages]),
+    )
+    loaded.delete(locale)
+    pending.delete(locale)
+  }
+}
+
+function reportFailures(
+  failures: unknown[],
+  onError: AppI18nOptions['onError'],
+): void {
   if (onError) {
     for (const error of failures) {
       onError(error)
@@ -91,6 +118,10 @@ function load(locale: string): Promise<LocaleLoadResult> {
         }
       }
 
+      const registered = registeredMessages.get(locale)
+      if (registered) {
+        sources.push(registered)
+      }
       const messages = mergeTranslations(sources)
       if (!hasTranslationMessages(messages)) {
         if (failures.length === 1) {
@@ -112,7 +143,13 @@ function load(locale: string): Promise<LocaleLoadResult> {
   return task
 }
 
-export async function setLocale(locale: string): Promise<boolean> {
+export async function applyLocale(
+  locale: string,
+  options: LocaleOperationOptions = { onError, storage },
+): Promise<boolean> {
+  if (options.signal?.aborted) {
+    return false
+  }
   const currentRequest = ++requestId
   let target = locale
   let success = true
@@ -123,7 +160,7 @@ export async function setLocale(locale: string): Promise<boolean> {
     }
     if (!loaded.has(locale)) {
       const result = await load(locale)
-      if (currentRequest !== requestId) {
+      if (options.signal?.aborted || currentRequest !== requestId) {
         return false
       }
       i18n.global.setLocaleMessage(
@@ -141,38 +178,43 @@ export async function setLocale(locale: string): Promise<boolean> {
       }
     }
   } catch (error) {
-    if (currentRequest !== requestId) {
+    if (options.signal?.aborted || currentRequest !== requestId) {
       return false
     }
     target = DEFAULT_LOCALE
     success = false
     failures.push(error)
   }
-  if (currentRequest !== requestId) {
+  if (options.signal?.aborted || currentRequest !== requestId) {
     return false
   }
 
   i18n.global.locale.value = target
   try {
-    storage?.set(target)
+    options.storage?.set(target)
   } catch (error) {
     failures.push(error)
   }
   await nextTick()
-  reportFailures(failures)
+  reportFailures(failures, options.onError)
   return success
+}
+
+export function setLocale(locale: string): Promise<boolean> {
+  return applyLocale(locale)
 }
 
 export async function restoreLocale(
   fallback = DEFAULT_LOCALE,
+  options: LocaleOperationOptions = { onError, storage },
 ): Promise<boolean> {
   let stored: unknown
   try {
-    stored = storage?.get()
+    stored = options.storage?.get()
   } catch (error) {
-    reportFailures([error])
+    reportFailures([error], options.onError)
   }
-  return setLocale(isValidLocale(stored) ? stored : fallback)
+  return applyLocale(isValidLocale(stored) ? stored : fallback, options)
 }
 
 export {

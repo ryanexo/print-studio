@@ -39,9 +39,14 @@ export const i18n = createI18n({
 export function trans(
   key: string,
   parameters: TranslationParameters | unknown[] = {},
+  fallback?: string,
 ): string {
   if (Array.isArray(parameters)) {
-    return i18n.global.t(key, parameters)
+    return fallback === undefined
+      ? i18n.global.t(key, parameters)
+      : i18n.global.t(key, parameters, fallback)
   }
-  return i18n.global.t(key, parameters)
+  return fallback === undefined
+    ? i18n.global.t(key, parameters)
+    : i18n.global.t(key, parameters, fallback)
 }

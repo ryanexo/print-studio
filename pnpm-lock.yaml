@@ -487,6 +487,22 @@ importers:
         specifier: ^3.3.14
         version: 3.3.14(typescript@5.9.3)
 
+  packages/saas:
+    dependencies:
+      es-toolkit:
+        specifier: ^1.53.2
+        version: 1.53.2
+    devDependencies:
+      '@printstack/print-studio':
+        specifier: workspace:*
+        version: link:../print-studio
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+      vite:
+        specifier: ^8.3.8
+        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+
 packages:
 
   '@algolia/abtesting@1.31.0':

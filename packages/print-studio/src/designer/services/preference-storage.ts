@@ -1,5 +1,19 @@
 import type { PreferenceStorage } from '@/designer-types'
 
+export function createLocalPreferenceStorage(
+  storage?: Storage,
+): PreferenceStorage {
+  return {
+    get(key) {
+      return (storage ?? globalThis.localStorage)?.getItem(key) ?? null
+    },
+    set(key, value) {
+      const backend = storage ?? globalThis.localStorage
+      backend?.setItem(key, value)
+    },
+  }
+}
+
 export class PreferenceStorageRegistry implements PreferenceStorage {
   #backends: PreferenceStorage[] = []
 

@@ -122,7 +122,7 @@ export async function exportOrderPdf(template, orderNo) {
 | --- | --- |
 | `pnpm dev` | 启动独立设计器开发服务 |
 | `pnpm build` | 类型检查并构建 Web、SDK、服务端渲染、业务示例和文档站 |
-| `pnpm build:web` / `pnpm build:lib` | 分别构建 Web 应用或发布库 |
+| `pnpm build:web` / `pnpm build:lib` | 构建独立部署及其库依赖，或只构建发布库 |
 | `pnpm typecheck` | 执行类型检查 |
 | `pnpm test` | 运行单元测试 |
 | `pnpm lint` | 执行 ESLint |
@@ -144,7 +144,8 @@ pnpm example:dev
 
 | 路径 | 说明 |
 | --- | --- |
-| `apps/designer-web/` | 独立设计器 Web 应用 |
+| `apps/designer-web/` | 通过库公开入口部署独立设计器 |
+| `packages/saas/` | 独立发布的 SaaS 集成插件 |
 | `apps/saas-server/` | SaaS 服务端及浏览器渲染入口 |
 | `apps/example-frontend/`、`apps/example-backend/` | 生产报工业务示例 |
 | `packages/print-studio/` | SDK 源码、构建与 npm 发布说明 |

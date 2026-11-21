@@ -39,6 +39,25 @@ describe('optional SaaS integration', () => {
     }
   })
 
+  it('leaves authentication and logout to the host by default', async () => {
+    const getSession = vi.fn(async () => {
+      return { user: null }
+    })
+    const client = createSaasClient({ api: { getSession } })
+    const prepared = await client.prepare({
+      preferences: false,
+      workspace: false,
+    })
+    const context = createEditorContext(prepared.designerOptions)
+    try {
+      context.plugins.use(prepared.plugin)
+      expect(getSession).not.toHaveBeenCalled()
+      expect(context.commands.has('saas.logout')).toBe(false)
+    } finally {
+      context.dispose?.()
+    }
+  })
+
   it('does not require a fetch implementation until a request is made', () => {
     vi.stubGlobal('fetch', undefined)
     expect(() => createSaasClient()).not.toThrow()
@@ -74,6 +93,7 @@ describe('optional SaaS integration', () => {
       fetcher: vi.fn<typeof fetch>(),
     })
     const prepared = await client.prepare({
+      authenticate: true,
       exports: false,
       logout: false,
       saveDelayMs: 100,

@@ -1,12 +1,13 @@
-import { DesignerException } from '@/core/errors'
-import { trans } from '@/locales/runtime'
+import { DesignerException } from '@printstack/print-studio/core'
+
+import { transSaas } from './locale'
 
 export class SaasHttpError extends DesignerException {
   constructor(
     readonly status: number,
     message: string,
   ) {
-    super(trans('app.saas.requestFailed'), {
+    super(transSaas('requestFailed'), {
       code: 'saas.http-failed',
       detail: message,
     })

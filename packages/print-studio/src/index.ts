@@ -45,6 +45,7 @@ export { createSandboxedPlugin } from './designer/plugins/sandbox-plugin'
 export type { SandboxedPluginOptions } from './designer/plugins/sandbox-plugin'
 export { definePlugin } from './designer/plugins/types'
 export type {
+  DesignerPluginFactory,
   LazyPlugin,
   PluginDefinition,
   PluginDependency,
@@ -55,6 +56,7 @@ export type {
   PluginResources,
   PluginStatus,
 } from './designer/plugins/types'
+export { createLocalPreferenceStorage } from './designer/services/preference-storage'
 export type { DesignerStartupOptions, StartupStage } from './designer/types'
 export { builtinElements } from './elements'
 export { penElement } from './elements/definitions/pen-element'
@@ -77,13 +79,6 @@ export type {
   RenderExecutionOptions,
 } from './parser'
 export type { DocumentParser, ParserRegistry } from './parser/types'
-export {
-  createSaasClient,
-  createSaasPlugin,
-  createSaasTemplateProvider,
-  SaasHttpError,
-} from './plugins/saas'
-export type * from './plugins/saas'
 export type {
   BrowserOutputOptions,
   PreviewHandle,
