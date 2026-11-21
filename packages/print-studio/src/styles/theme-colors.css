@@ -158,82 +158,118 @@
   --color-menu-danger-ink: var(--dark-text-danger);
   --color-selection-border: var(--dark-border-selected);
   --color-focus-border: var(--dark-border-focus);
+  --studio-focus-ring: var(--dark-focus-ring);
 }
 
 :root[theme-mode='light'] {
-  --studio-menu-radius: var(--radius-sm);
-  --color-app: #f3f4f6;
-  --color-panel: #ffffff;
-  --color-panel-2: #f8f9fb;
-  --color-panel-3: #eef0f3;
-  --color-edge: #d7dbe2;
-  --color-edge-2: #bcc3ce;
-  --color-ink: #1f2937;
-  --color-ink-dim: #667085;
-  --color-ink-muted: #8b95a5;
-  --color-ink-disabled: #8b95a5;
-  --color-accent: #1473e6;
+  --light-bg-deep: #f0f2f5;
+  --light-bg-base: #f5f7fa;
+  --light-bg-surface: #ffffff;
+  --light-bg-input-hover: #fafbfc;
+  --light-bg-control: #e8edf4;
+  --light-bg-control-hover: #dee7f3;
+  --light-bg-hover: #f2f6fc;
+  --light-bg-active: #e6f0ff;
+  --light-bg-subtle: #f8fafc;
+  --light-bg-disabled: #f2f3f5;
+  --light-primary: #0958d9;
+  --light-primary-hover: #084bbf;
+  --light-primary-active: #003eb3;
+  --light-primary-focus: #69b1ff;
+  --light-primary-disabled: #a6c8ff;
+  --light-primary-subtle: #f0f6ff;
+  --light-primary-border: #91c0ff;
+  --light-success: #15803d;
+  --light-success-hover: #166534;
+  --light-success-active: #14532d;
+  --light-success-focus: #86efac;
+  --light-success-disabled: #a7ddbb;
+  --light-success-light: #dcfce7;
+  --light-success-subtle: #f0fdf4;
+  --light-warning: #a44a08;
+  --light-warning-hover: #92400e;
+  --light-warning-active: #78350f;
+  --light-warning-focus: #fcd34d;
+  --light-warning-disabled: #e9c995;
+  --light-warning-light: #fef3c7;
+  --light-warning-subtle: #fffbeb;
+  --light-danger: #dc2626;
+  --light-danger-hover: #b91c1c;
+  --light-danger-active: #991b1b;
+  --light-danger-focus: #fca5a5;
+  --light-danger-disabled: #e8a8a8;
+  --light-danger-light: #fee2e2;
+  --light-danger-subtle: #fef2f2;
+  --light-border: #e5e7eb;
+  --light-border-strong: #c9d2df;
+  --light-text-primary: #1f2937;
+  --light-text-secondary: #4b5563;
+  --light-text-muted: #86909c;
+  --light-text-placeholder: #9ca3af;
+  --light-text-disabled: #c0c4cc;
+  --light-focus-ring: 0 0 0 3px #1677ff26;
+  --light-focus-ring-success: 0 0 0 3px #16a34a26;
+  --light-focus-ring-warning: 0 0 0 3px #d9770626;
+  --light-focus-ring-danger: 0 0 0 3px #dc262626;
+  --light-shadow-sm: 0 1px 3px #0f172a0d;
+  --light-shadow-md: 0 4px 12px #0f172a14;
+  --light-shadow-lg: 0 12px 28px #0f172a1f;
+  --studio-dialog-border: 1px solid var(--light-border);
+  --studio-dialog-radius: 12px;
+  --studio-menu-radius: 8px;
+  --color-app: var(--light-bg-base);
+  --color-panel: var(--light-bg-surface);
+  --color-panel-2: var(--light-bg-subtle);
+  --color-panel-3: var(--light-bg-hover);
+  --color-edge: var(--light-border);
+  --color-edge-2: var(--light-border-strong);
+  --color-ink: var(--light-text-primary);
+  --color-ink-dim: var(--light-text-secondary);
+  --color-ink-muted: var(--light-text-muted);
+  --color-ink-disabled: var(--light-text-disabled);
+  --color-accent: var(--light-primary);
   --color-accent-solid: var(--color-accent);
   --color-variable-chip-bg: var(--color-accent-soft);
   --color-variable-chip-ink: var(--color-accent);
   --color-variable-chip-invalid-ink: var(--color-danger);
-  --color-accent-dim: #0d5cc4;
-  --color-canvas: #d9dde5;
-  --color-danger: #d92d20;
-  --color-warning: #895813;
-  --color-success: #26704d;
+  --color-accent-dim: var(--light-primary-active);
+  --color-canvas: var(--light-bg-deep);
+  --color-danger: var(--light-danger-hover);
+  --color-warning: var(--light-warning-hover);
+  --color-success: var(--light-success-hover);
   --color-on-accent: #ffffff;
   --color-on-danger: #ffffff;
   --color-on-success: #ffffff;
   --color-on-warning: #ffffff;
-  --color-accent-soft: color-mix(
-    in oklab,
-    var(--color-accent) 24%,
-    transparent
-  );
+  --color-accent-soft: var(--light-bg-active);
   --color-handle: #ffffff;
   --color-guide: #22d3ee;
   --color-grid: rgb(120 120 255 / 16%);
   --color-snap: #f472b6;
-  --color-pen-control: #287dff;
+  --color-pen-control: var(--light-primary-focus);
   --color-follow: #047857;
-  --color-preview-canvas: #e6e8eb;
-  --color-preview-scrollbar: #666666;
-  --color-preview-scrollbar-hover: #4d4d4d;
-  --color-shadow-soft: rgb(31 41 55 / 10%);
-  --color-shadow: rgb(31 41 55 / 16%);
-  --color-shadow-strong: rgb(31 41 55 / 25%);
-  --color-mask: rgb(0 0 0 / 60%);
-  --color-accent-subtle: color-mix(
-    in oklab,
-    var(--color-accent) 7%,
-    transparent
-  );
-  --color-accent-pulse: color-mix(
-    in oklab,
-    var(--color-accent) 15%,
-    transparent
-  );
-  --color-danger-pulse: color-mix(
-    in oklab,
-    var(--color-danger) 15%,
-    transparent
-  );
+  --color-preview-canvas: var(--light-bg-deep);
+  --color-preview-scrollbar: var(--light-border-strong);
+  --color-preview-scrollbar-hover: var(--light-text-muted);
+  --color-shadow-soft: #0f172a0d;
+  --color-shadow: #0f172a14;
+  --color-shadow-strong: #0f172a1f;
+  --color-mask: #0f172a66;
+  --color-accent-subtle: var(--light-primary-subtle);
+  --color-accent-pulse: var(--light-bg-active);
+  --color-danger-pulse: var(--light-danger-light);
   --color-on-follow: #ffffff;
-  --color-floating-panel: color-mix(
-    in oklab,
-    var(--color-panel-2) 92%,
-    transparent
-  );
-  --color-menu-surface: var(--color-panel-2);
-  --color-menu-hover: var(--color-accent);
-  --color-menu-selected: var(--color-accent);
-  --color-menu-foreground: var(--color-on-accent);
-  --color-menu-selected-ink: var(--color-on-accent);
-  --color-menu-danger-hover: var(--color-danger);
-  --color-menu-danger-ink: var(--color-on-danger);
+  --color-floating-panel: var(--light-bg-surface);
+  --color-menu-surface: var(--light-bg-surface);
+  --color-menu-hover: var(--light-bg-hover);
+  --color-menu-selected: var(--light-bg-active);
+  --color-menu-foreground: var(--light-text-primary);
+  --color-menu-selected-ink: var(--light-primary);
+  --color-menu-danger-hover: var(--light-danger-light);
+  --color-menu-danger-ink: var(--light-danger-hover);
   --color-selection-border: var(--color-accent);
   --color-focus-border: var(--color-accent);
+  --studio-focus-ring: var(--light-focus-ring);
 }
 
 :root:not([theme-mode='light']) {

@@ -844,7 +844,6 @@ watch(
                 </div>
                 <designer-field
                   :label-width="0"
-                  :validate-status="sampleErrorKey ? 'error' : undefined"
                   :tips="
                     sampleErrorKey
                       ? trans(sampleErrorKey, {
@@ -859,6 +858,7 @@ watch(
                 >
                   <t-textarea
                     v-model="sampleJson"
+                    :status="sampleErrorKey ? 'error' : undefined"
                     :aria-label="
                       trans('designer.dataSourceDialog.sampleDataLabel')
                     "

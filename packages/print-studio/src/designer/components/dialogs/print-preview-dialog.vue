@@ -523,7 +523,6 @@ watch(
             class="preview-dialog__data-field"
             stacked
             :label="trans('designer.previewDialog.printDataLabel')"
-            :validate-status="jsonErrorKey ? 'error' : undefined"
             :tips="
               jsonErrorKey
                 ? trans(jsonErrorKey, {
@@ -536,6 +535,7 @@ watch(
           >
             <t-textarea
               v-model="inputJson"
+              :status="jsonErrorKey ? 'error' : undefined"
               class="preview-dialog__json"
               :autosize="false"
               :spellcheck="false"
