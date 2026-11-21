@@ -1,10 +1,14 @@
 import { defineStore } from 'pinia'
-import { computed, onScopeDispose, ref } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 
 import type { PreferenceStorage } from '@/designer-types'
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
 import type {
+  DialogAbortReason,
+  DialogContextHandle,
+  DialogName,
+  DialogResult,
   DialogSession,
   DialogState,
   ExportDialogState,
@@ -12,6 +16,20 @@ import type {
   ToastItem,
   UiRestoreState,
 } from './types'
+
+type DialogEntry =
+  { id: number; kind: 'context' } | { kind: 'dialog'; session: DialogSession }
+
+function findContextIndex(stack: readonly DialogEntry[]): number {
+  for (let i = stack.length - 1; i >= 0; i -= 1) {
+    if (stack[i].kind === 'context') {
+      return i
+    }
+  }
+  return -1
+}
+
+const EMPTY_DIALOG: DialogState = { name: null }
 
 const THEME_MODE_KEY = 'print-studio:theme-mode'
 
@@ -33,6 +51,7 @@ function readThemeMode(
 }
 
 export function createUiStore(deps: {
+  canRestoreDialog?(session: DialogSession): boolean
   capturePreferenceError(error: unknown): void
   getElementId(): string | undefined
   getElementIds?(): string[]
@@ -105,28 +124,25 @@ export function createUiStore(deps: {
       exportDialog.value = null
     }
 
-    const activeDialog = ref<DialogState>({ name: null })
-    const suspendedDialogs = ref<DialogSession[]>([])
-    const dialogSessionId = ref(0)
-    const dialogElementId = ref<string>()
-    const dialogElementIds = ref<string[]>([])
-    let nextDialogSessionId = 0
+    const dialogStack = shallowRef<DialogEntry[]>([])
+    const dialogResolvers = new Map<number, (result: DialogResult) => void>()
+    let nextDialogId = 0
+    const activeSession = computed(() => {
+      const entry = dialogStack.value.at(-1)
+      return entry?.kind === 'dialog' ? entry.session : undefined
+    })
+    const activeDialog = computed(
+      () => activeSession.value?.dialog ?? EMPTY_DIALOG,
+    )
+    const dialogSessionId = computed(() => activeSession.value?.id ?? 0)
+    const dialogElementId = computed(() => activeSession.value?.elementId)
     const dialogSessions = computed(() => {
-      return function getDialogSessions(
-        name: DialogState['name'],
-      ): DialogSession[] {
-        const sessions = suspendedDialogs.value.filter(
-          (session) => session.dialog.name === name,
-        )
-        if (activeDialog.value.name === name) {
-          sessions.push({
-            dialog: activeDialog.value,
-            elementId: dialogElementId.value,
-            elementIds: dialogElementIds.value,
-            id: dialogSessionId.value,
-          })
-        }
-        return sessions
+      return function getDialogSessions(name: DialogName): DialogSession[] {
+        return dialogStack.value.flatMap((entry) => {
+          return entry.kind === 'dialog' && entry.session.dialog.name === name
+            ? [entry.session]
+            : []
+        })
       }
     })
     const restoredState = ref<UiRestoreState>({})
@@ -145,6 +161,7 @@ export function createUiStore(deps: {
         clearTimeout(timer)
       }
       toastTimers.clear()
+      clearDialogs('disposed')
     })
 
     function toast(text: string, kind: ToastItem['kind'] = 'info'): void {
@@ -191,89 +208,183 @@ export function createUiStore(deps: {
       contextMenu.value = { ...contextMenu.value, open: false }
     }
 
+    function createDialogEntry(
+      name: DialogName,
+      props: Omit<DialogState, 'name'>,
+    ): Extract<DialogEntry, { kind: 'dialog' }> {
+      return {
+        kind: 'dialog',
+        session: {
+          dialog: { ...props, name },
+          elementId: deps.getElementId(),
+          elementIds: deps.getElementIds?.() ?? [],
+          id: ++nextDialogId,
+        },
+      }
+    }
+
+    function waitForResult(id: number): Promise<DialogResult> {
+      return new Promise((resolve) => {
+        dialogResolvers.set(id, resolve)
+      })
+    }
+
+    function resolveDialog(id: number, result: DialogResult): void {
+      const resolve = dialogResolvers.get(id)
+      dialogResolvers.delete(id)
+      resolve?.(result)
+    }
+
+    function abortEntries(
+      entries: readonly DialogEntry[],
+      reason: DialogAbortReason,
+    ): void {
+      for (const entry of entries) {
+        resolveDialog(entry.kind === 'dialog' ? entry.session.id : entry.id, {
+          reason,
+          status: 'aborted',
+        })
+      }
+    }
+
+    function openDialogState(
+      name: DialogName,
+      props: Omit<DialogState, 'name'> = {},
+    ): void {
+      const stack = dialogStack.value
+      const start = findContextIndex(stack) + 1
+      const entry = createDialogEntry(name, props)
+      restoredState.value = {}
+      dialogStack.value = [...stack.slice(0, start), entry]
+      abortEntries(stack.slice(start), 'replaced')
+    }
+
     function openDialog(
       name: DialogState['name'],
       pageId?: string,
       groupId?: string,
       guideId?: string,
-      extra?: Partial<DialogState>,
+      extra?: Omit<DialogState, 'name'>,
     ): void {
-      dialogSessionId.value = ++nextDialogSessionId
-      dialogElementId.value = deps.getElementId()
-      dialogElementIds.value = deps.getElementIds?.() ?? []
-      activeDialog.value = { groupId, guideId, name, pageId, ...extra }
+      if (name) {
+        openDialogState(name, { groupId, guideId, pageId, ...extra })
+      } else {
+        closeDialog()
+      }
     }
 
-    function suspendDialog(): number | undefined {
-      if (!activeDialog.value.name) {
-        return undefined
-      }
-
-      const id = dialogSessionId.value
-      suspendedDialogs.value.push({
-        dialog: { ...activeDialog.value },
-        elementId: dialogElementId.value,
-        elementIds: dialogElementIds.value,
-        id,
-      })
-      activeDialog.value = { name: null }
-      return id
+    function pushDialog(
+      name: DialogName,
+      props: Omit<DialogState, 'name'> = {},
+    ): Promise<DialogResult> {
+      const entry = createDialogEntry(name, props)
+      const result = waitForResult(entry.session.id)
+      restoredState.value = {}
+      dialogStack.value = [...dialogStack.value, entry]
+      return result
     }
 
-    function resumeDialog(id: number): void {
-      const session = suspendedDialogs.value.find((item) => item.id === id)
-      if (!session) {
-        return
+    function finishDialog(sessionId: number, result: DialogResult): boolean {
+      if (activeSession.value?.id !== sessionId) {
+        return false
       }
 
-      discardSuspendedDialog(id)
-      const selectedIds = deps.getElementIds?.() ?? []
-      const hasChangedSelection =
-        session.elementId !== deps.getElementId() ||
-        Boolean(
-          session.elementIds?.length &&
-          (session.elementIds.length !== selectedIds.length ||
-            session.elementIds.some(
-              (elementId) => !selectedIds.includes(elementId),
-            )),
-        )
-
-      if (session.dialog.name === 'element' && hasChangedSelection) {
-        return
-      }
-
-      activeDialog.value = session.dialog
-      dialogElementId.value = session.elementId
-      dialogElementIds.value = session.elementIds ?? []
-      dialogSessionId.value = session.id
+      restoreDialogStack(dialogStack.value.slice(0, -1))
+      resolveDialog(sessionId, result)
+      return true
     }
 
-    const discardSuspendedDialog = action((id: number): void => {
-      suspendedDialogs.value = suspendedDialogs.value.filter(
-        (item) => item.id !== id,
-      )
-    }, 'discardSuspendedDialog')
+    function confirmDialog(sessionId: number, value?: unknown): boolean {
+      return finishDialog(sessionId, { status: 'confirmed', value })
+    }
 
-    function clearSuspendedDialogs(): void {
-      suspendedDialogs.value = []
+    function cancelDialog(sessionId: number): boolean {
+      return finishDialog(sessionId, { status: 'cancelled' })
     }
 
     function closeDialog(): void {
-      activeDialog.value = { name: null }
+      cancelDialog(dialogSessionId.value)
+    }
+
+    function enterDialogContext(): DialogContextHandle {
+      const id = ++nextDialogId
+      const result = waitForResult(id)
       restoredState.value = {}
+      dialogStack.value = [...dialogStack.value, { id, kind: 'context' }]
+      return { id, result }
+    }
+
+    function restoreDialogStack(
+      stack: DialogEntry[],
+      restoreParent = true,
+    ): void {
+      const start = findContextIndex(stack) + 1
+      let end = stack.length
+      if (!restoreParent) {
+        end = start
+      } else {
+        const invalidIndex = stack.findIndex((entry, index) => {
+          return (
+            index >= start &&
+            entry.kind === 'dialog' &&
+            deps.canRestoreDialog?.(entry.session) === false
+          )
+        })
+        if (invalidIndex !== -1) {
+          end = invalidIndex
+        }
+      }
+
+      restoredState.value = {}
+      dialogStack.value = stack.slice(0, end)
+      abortEntries(stack.slice(end), 'invalid-context')
+    }
+
+    function leaveDialogContext(
+      id: number,
+      restoreParent: boolean,
+      result: DialogResult,
+    ): void {
+      const stack = dialogStack.value
+      const index = findContextIndex(stack)
+      const context = stack[index]
+      if (context?.kind !== 'context' || context.id !== id) {
+        return
+      }
+
+      restoreDialogStack(stack.slice(0, index), restoreParent)
+      abortEntries(stack.slice(index + 1), 'context-ended')
+      resolveDialog(id, result)
+    }
+
+    function clearDialogs(reason: DialogAbortReason): void {
+      const stack = dialogStack.value
+      restoredState.value = {}
+      dialogStack.value = []
+      abortEntries(stack, reason)
+    }
+
+    const dialogs = {
+      cancel: action(cancelDialog, 'cancelDialog'),
+      clear: action(clearDialogs, 'clearDialogs'),
+      confirm: action(confirmDialog, 'confirmDialog'),
+      enterContext: action(enterDialogContext, 'enterDialogContext'),
+      leaveContext: action(leaveDialogContext, 'leaveDialogContext'),
+      open: action(openDialogState, 'openDialogState'),
+      push: action(pushDialog, 'pushDialog'),
     }
 
     return {
       activeDialog,
-      clearSuspendedDialogs,
       closeContextMenu,
       closeDialog,
       completeExportDialog,
       contextMenu,
       dialogElementId,
+      dialogs,
       dialogSessionId,
       dialogSessions,
-      discardSuspendedDialog,
+      dialogStack,
       dismissToast,
       exportDialog,
       finishExportDialog,
@@ -286,11 +397,8 @@ export function createUiStore(deps: {
       restorePreferences,
       restoreRevision,
       restoreState,
-      resumeDialog,
       resumeToast,
       setThemeMode,
-      suspendDialog,
-      suspendedDialogs,
       themeMode,
       toast,
       toasts,

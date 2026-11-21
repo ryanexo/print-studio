@@ -41,7 +41,7 @@ describe('editor architecture', () => {
     const template = store.template.create()
     const count = store.page.list.length
     disposers.push(installBuiltinCommands(ctx))
-    await ctx.commands.execute('template.pageSetup', template.id)
+    await ctx.commands.execute('template.pageSetup', template.page.id)
     expect(store.template.editingId).toBe(template.id)
     expect(store.scope.active?.id).toBe(template.page.id)
     expect(store.ui.activeDialog.pageId).toBe(template.page.id)
@@ -76,9 +76,12 @@ describe('editor architecture', () => {
     expect(store.scope.active?.id).toBe(original.page.id)
     expect(store.selection.ids).toEqual([node.id])
     expect(store.ui.activeDialog.name).toBe('element')
-    expect(onEvent.mock.calls.map(([name]) => name)).toContain(
-      'action:ui.discardSuspendedDialog',
-    )
+    const eventNames = onEvent.mock.calls.map(([name]) => name)
+    expect(eventNames.filter((name) => name.startsWith('dialog:'))).toEqual([
+      'dialog:closed',
+      'dialog:opened',
+    ])
+    expect(eventNames).toContain('action:ui.leaveDialogContext')
   })
 
   it('discards invalid destinations and stale element dialogs on return', () => {

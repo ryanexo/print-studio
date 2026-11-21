@@ -1,18 +1,25 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { FollowBlock } from '@/core/types'
+import type { DialogSession } from '@/designer/stores/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { resolveLayoutTarget } from '@/core/follow-block'
+import { useDialogSession } from '@/designer/composables/use-dialog-session'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
 import EmptyState from '../ui/empty-state.vue'
 import Icon from '../ui/icon.vue'
 
+const props = defineProps<{ session?: DialogSession }>()
 const ctx = useEditorContext()
 const store = ctx.store()
+const { cancel, isActive, sessionId } = useDialogSession(
+  'follow-manager',
+  () => props.session,
+)
 const search = ref('')
 const pageId = ref('')
 const pageOptions = computed(() => {
@@ -95,26 +102,16 @@ function locateTarget(block: FollowBlock): void {
 function execute(id: string, ...args: unknown[]): void {
   void ctx.commands.dispatch(id, ...args)
 }
-
-watch(
-  () => store.ui.activeDialog.name,
-  (name, previousName) => {
-    if (name === 'follow-manager' && previousName !== 'follow') {
-      search.value = ''
-      pageId.value = ''
-    }
-  },
-)
 </script>
 
 <template>
   <base-dialog
-    :visible="store.ui.activeDialog.name === 'follow-manager'"
+    :visible="isActive"
     :title="trans('designer.followManager.dialogTitle')"
     :width="900"
     :height="540"
     :body-padding="false"
-    @close="store.ui.closeDialog()"
+    @close="cancel()"
   >
     <div class="flex min-h-0 flex-1 flex-col">
       <div class="flex shrink-0 flex-wrap gap-3 border-b border-edge p-3">
@@ -290,9 +287,7 @@ watch(
                     variant="text"
                     :title="trans('designer.followBlock.settingsTitle')"
                     :aria-label="trans('designer.followBlock.settingsTitle')"
-                    @click="
-                      execute('data.editFollow', block.id, 'follow-manager')
-                    "
+                    @click="execute('data.editFollow', block.id, sessionId)"
                   >
                     <template #icon>
                       <icon name="sliders" class="h-4 w-4" />
@@ -322,10 +317,10 @@ watch(
           trans('designer.followManager.countLabel', { count: blocks.length })
         }}
       </span>
-      <t-button @click="execute('data.createFollow', 'follow-manager')">
+      <t-button @click="execute('data.createFollow', sessionId)">
         {{ trans('designer.followBlock.createTitle') }}
       </t-button>
-      <t-button variant="outline" @click="store.ui.closeDialog()">
+      <t-button variant="outline" @click="cancel()">
         {{ trans('designer.repeatManager.closeButton') }}
       </t-button>
     </template>

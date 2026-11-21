@@ -251,7 +251,6 @@ describe('follow block editor', () => {
     expect(store.ui.activeDialog).toMatchObject({
       groupId: block.id,
       name: 'follow',
-      returnDialog: 'follow-manager',
     })
     const cancel = required(
       settings.findAll('button').find((button) => button.text() === '取消'),

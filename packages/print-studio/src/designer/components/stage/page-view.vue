@@ -12,7 +12,6 @@ import {
 import { hitTestNode } from '@/core/element-registry'
 import { getPageContentRect } from '@/core/page-layout'
 import { resolvePageBackground } from '@/core/render/color'
-import { PX_PER_MM } from '@/core/units'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { pasteMenuEntries } from '@/designer/commands/paste-commands'
 import { useEditorContext } from '@/designer/context/editor-context'
@@ -45,24 +44,37 @@ const { commands } = ctx
 const surface = ref<HTMLElement>()
 const { creationSurface, editSurface } = useElementSurfaces(() => props.page)
 
-/** 页面标题基准尺寸（zoom = 1 时的 CSS 像素），随 pxPerMm 与画布同比例缩放 */
-const LABEL_FONT_BASE_PX = 10
-const LABEL_TOP_BASE_PX = 16
+const LABEL_HEIGHT_PX = 17
+const LABEL_PAGE_GAP_PX = 2
+const labelStyle = {
+  bottom: `calc(100% + ${LABEL_PAGE_GAP_PX}px)`,
+  height: `${LABEL_HEIGHT_PX}px`,
+  lineHeight: `${LABEL_HEIGHT_PX}px`,
+}
 
-/** 标题字号随缩放等比变化，避免低倍率时标签盖住上方页面、高倍率时相对页面过小 */
-const labelFontSizePx = computed(() => {
-  if (isTemplateEditing.value) {
-    return 11
+const labelClearanceMm = computed(() => {
+  const { offsetX, offsetY, page } = props
+  let clearance = offsetY
+
+  for (const layout of store.view.pageLayouts) {
+    if (
+      layout.y >= offsetY ||
+      layout.x >= offsetX + page.width ||
+      layout.x + layout.page.width <= offsetX
+    ) {
+      continue
+    }
+
+    clearance = Math.min(clearance, offsetY - layout.y - layout.page.height)
   }
-  return (LABEL_FONT_BASE_PX * props.pxPerMm) / PX_PER_MM
+
+  return clearance
 })
 
-/** 标题与页面顶部的间距同比例缩放，保证任何倍率下都落在页面间隙内 */
-const labelTopPx = computed(() => {
-  if (isTemplateEditing.value) {
-    return -24
-  }
-  return (-LABEL_TOP_BASE_PX * props.pxPerMm) / PX_PER_MM
+const showPageLabel = computed(() => {
+  // Keep the fixed-size label clear of both page outlines.
+  const requiredHeight = LABEL_HEIGHT_PX + 2 * LABEL_PAGE_GAP_PX
+  return labelClearanceMm.value * props.pxPerMm >= requiredHeight
 })
 
 /**
@@ -257,6 +269,16 @@ function execute(id: string, ...args: unknown[]): void {
   void commands.dispatch(id, ...args)
 }
 
+function onLabelPointerDown(event: PointerEvent): void {
+  if (
+    event.button === 0 &&
+    !store.view.spacePanning &&
+    store.view.activeTool !== 'hand'
+  ) {
+    event.stopPropagation()
+  }
+}
+
 async function onFileDrop(event: DragEvent): Promise<void> {
   const file = event.dataTransfer?.files?.[0]
   if (!file) {
@@ -278,20 +300,19 @@ async function onFileDrop(event: DragEvent): Promise<void> {
     }"
   >
     <div
-      class="absolute left-0 right-0 flex items-center justify-between gap-2 px-0.5 text-ink-dim"
-      :style="{ top: `${labelTopPx}px`, fontSize: `${labelFontSizePx}px` }"
+      v-if="showPageLabel"
+      class="absolute inset-x-0 flex cursor-pointer items-center justify-between gap-2 overflow-hidden px-0.5 text-[14px] text-ink-dim select-none"
+      :style="labelStyle"
+      :title="pageLabel"
+      @pointerdown="onLabelPointerDown"
+      @dblclick.stop="
+        execute(
+          isTemplateEditing ? 'template.pageSetup' : 'file.pageSetup',
+          page.id,
+        )
+      "
     >
-      <span
-        class="min-w-0 cursor-pointer truncate"
-        :class="{ 'text-accent': isActivePage }"
-        :title="pageLabel"
-        @dblclick.stop="
-          execute(
-            isTemplateEditing ? 'template.pageSetup' : 'file.pageSetup',
-            page.id,
-          )
-        "
-      >
+      <span class="min-w-0 truncate" :class="{ 'text-accent': isActivePage }">
         {{
           trans('designer.pageView.pageSummary', {
             pageName: pageLabel,

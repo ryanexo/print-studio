@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { DialogState } from '@/designer/stores/types'
+import type { DialogName } from '@/designer/stores/types'
 
 import { useEditorContext } from '@/designer/context/editor-context'
 
-const props = defineProps<{ name: DialogState['name'] }>()
+const props = defineProps<{ name: DialogName }>()
 const store = useEditorContext().store()
 </script>
 

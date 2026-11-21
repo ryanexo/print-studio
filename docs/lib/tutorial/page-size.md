@@ -66,6 +66,8 @@ console.log(studio.page.list.map((item) => item.data?.name))
 
 每页可以有不同尺寸（如订单页 A4 + 标签页 100×150）。共用的页眉页脚放[页面模板与共用样式层](./style-layout#页面模板与共用样式层)。
 
+画布上的页面标题字号固定，不随画布缩放。页面上方空间不足时，标题暂时隐藏，以免遮挡其他页面。双击标题可打开对应页面的设置。
+
 ## 检查点
 
 - `studio.page.list` 包含新建的页面，`item.data.width` / `item.data.height` 与设置一致。

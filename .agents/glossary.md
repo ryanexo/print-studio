@@ -50,8 +50,8 @@
 | 主题 | Theme / `ThemeMode`、`store.ui.themeMode` | 设计器与打印预览界面的浅色、深色或跟随系统外观设置，不改变打印页面内容与颜色。 |
 | 工具栏 | `packages/print-studio/src/designer/components/bars/tool-bar.vue` | 选择、抓手及元素创建工具，不指顶部菜单。 |
 | 工具选项栏 | `packages/print-studio/src/designer/components/bars/options-bar.vue` | 当前工具及编辑选项区域。 |
-| 属性面板 | `packages/print-studio/src/designer/components/panels/control-panel.vue` | 右侧属性编辑区域；“控制栏”为历史称呼。 |
-| 元素设置 | `packages/print-studio/src/designer/components/dialogs/element-dialog.vue` | 单元素的独立属性弹窗，与属性面板复用字段；“弹窗设置”为现有入口文案。 |
+| 属性面板 | `packages/print-studio/src/designer/components/panels/control-panel.vue` | 右侧属性编辑区域；“属性检查器”为别名。 |
+| 元素设置 | `packages/print-studio/src/designer/components/dialogs/element-dialog.vue` | 单元素的独立属性弹窗，与属性面板复用字段；“弹窗设置”为别名。 |
 | 图层面板 | `packages/print-studio/src/designer/components/panels/layers-panel.vue` | 元素列表、叠放顺序、显隐与锁定操作区域。 |
 | 信息栏 | `packages/print-studio/src/designer/components/panels/info-bar.vue` | 底部坐标、选区尺寸、页码与缩放信息。 |
 | 工具提示栏 | Tool Hint Bar / `packages/print-studio/src/designer/components/panels/status-hints.vue` | 信息栏上方固定预留的操作提示区域，根据当前工具与选区显示提示；插件可临时覆盖提示内容。不同于工具选项栏和信息栏。 |

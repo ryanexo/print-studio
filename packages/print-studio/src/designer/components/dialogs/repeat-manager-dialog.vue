@@ -1,15 +1,23 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
+
+import type { DialogSession } from '@/designer/stores/types'
 
 import { BaseDialog } from '@/components/base-dialog'
+import { useDialogSession } from '@/designer/composables/use-dialog-session'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
 import EmptyState from '../ui/empty-state.vue'
 import Icon from '../ui/icon.vue'
 
+const props = defineProps<{ session?: DialogSession }>()
 const ctx = useEditorContext()
 const store = ctx.store()
+const { cancel, isActive, sessionId } = useDialogSession(
+  'repeat-manager',
+  () => props.session,
+)
 const search = ref('')
 const pageId = ref('')
 const pendingRemovalId = ref<null | string>(null)
@@ -54,28 +62,16 @@ async function removePageGroups(): Promise<void> {
   await ctx.commands.execute('data.removePageGroups')
   removingPage.value = false
 }
-
-watch(
-  () => store.ui.activeDialog.name,
-  (name, previousName) => {
-    pendingRemovalId.value = null
-    removingPage.value = false
-    if (name === 'repeat-manager' && previousName !== 'repeat') {
-      search.value = ''
-      pageId.value = ''
-    }
-  },
-)
 </script>
 
 <template>
   <base-dialog
-    :visible="store.ui.activeDialog.name === 'repeat-manager'"
+    :visible="isActive"
     :title="trans('designer.repeatManager.dialogTitle')"
     :width="760"
     :height="540"
     :body-padding="false"
-    @close="store.ui.closeDialog()"
+    @close="cancel()"
   >
     <div class="flex min-h-0 flex-1 flex-col">
       <div class="flex gap-2 border-b border-edge p-3">
@@ -156,11 +152,7 @@ watch(
                     :title="trans('designer.repeatManager.editLabel')"
                     :aria-label="trans('designer.repeatManager.editLabel')"
                     @click="
-                      execute(
-                        'data.editRepeatGroup',
-                        group.id,
-                        'repeat-manager',
-                      )
+                      execute('data.editRepeatGroup', group.id, sessionId)
                     "
                   >
                     <template #icon>
@@ -211,7 +203,7 @@ watch(
       >
         {{ trans('designer.builtins.deletePageRepeatGroupsTitle') }}
       </t-button>
-      <t-button variant="outline" @click="store.ui.closeDialog()">
+      <t-button variant="outline" @click="cancel()">
         <template #icon><icon name="close" class="h-3.5 w-3.5" /></template>
         {{ trans('designer.repeatManager.closeButton') }}
       </t-button>

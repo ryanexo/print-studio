@@ -177,6 +177,8 @@ await studio.use(myCommands)
 | `data.removeRepeatGroup`    | 删除循环区块；参数 `[groupId?]` |
 | `data.removePageGroups`     | 删除当前页全部区块              |
 
+`data.createFollow`、`data.editFollow`、`data.editRepeatGroup` 可在最后传入当前对话框的 `parentSessionId`（数字），将设置对话框压入父会话上方。会话 ID 已失效时不打开新对话框。
+
 ### 视图（view）
 
 | 命令 id | 说明 |
@@ -209,7 +211,7 @@ await studio.use(myCommands)
 | `help.tutorials` | 打开「学习使用 Print Studio」，仅提供「销售送货单」教程 |
 | `element.openSettings` | 打开元素设置对话框（仅同类型选区可用） |
 | `element.resetPreviewSize` | 重置自适应元素为实测高度 |
-| `template.pageSetup` | 打开模板编辑中的页面设置；参数 `[pageId?]` |
+| `template.pageSetup` | 打开模板编辑中的页面设置；参数 `[pageId?]`。切换到其他编辑上下文时，结束模板编辑后会恢复仍有效的原对话框 |
 | `guide.delete` / `guide.edit` | 参考线右键菜单：删除 / 编辑 |
 
 ### 动态命令（按模式生成）

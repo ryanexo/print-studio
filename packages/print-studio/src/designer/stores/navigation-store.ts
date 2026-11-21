@@ -1,10 +1,14 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 import type { createScopeStore } from './scope-store'
 import type { createSelectionStore } from './selection-store'
 import type { createTemplateStore } from './template-store'
-import type { EditingContext } from './types'
+import type {
+  DialogAbortReason,
+  DialogContextHandle,
+  EditingContext,
+} from './types'
 import type { createUiStore } from './ui-store'
 
 export function createNavigationStore(deps: {
@@ -17,55 +21,41 @@ export function createNavigationStore(deps: {
     ReturnType<typeof createTemplateStore>,
     'editingId' | 'enterEdit' | 'exitEdit' | 'get'
   >
-  ui: Pick<
-    ReturnType<typeof createUiStore>,
-    | 'clearSuspendedDialogs'
-    | 'closeDialog'
-    | 'discardSuspendedDialog'
-    | 'resumeDialog'
-    | 'suspendDialog'
-  >
+  ui: Pick<ReturnType<typeof createUiStore>, 'closeDialog' | 'dialogs'>
 }) {
   return defineStore('editor-navigation', () => {
     const contexts = ref<EditingContext[]>([])
 
-    function enterTemplate(id: string): void {
+    function enterTemplate(id: string): DialogContextHandle | undefined {
       if (!deps.template.get(id) || deps.template.editingId === id) {
-        return
+        return undefined
       }
 
-      contexts.value.push({
-        dialogSessionId: deps.ui.suspendDialog(),
+      const origin = {
         pageId: deps.scope.active?.id ?? '',
         selectionIds: [...deps.selection.ids],
         templateId: deps.template.editingId,
+      }
+      const context = deps.ui.dialogs.enterContext()
+      contexts.value.push({
+        ...origin,
+        dialogContextId: context.id,
+        targetTemplateId: id,
       })
       deps.template.enterEdit(id)
+      return context
     }
 
-    function returnFromTemplate(): void {
-      const context = contexts.value.pop()
-      deps.ui.closeDialog()
-      deps.template.exitEdit()
-      if (!context) {
-        return
-      }
-
+    function restoreContext(context: EditingContext): boolean {
       if (context.templateId) {
         if (!deps.template.get(context.templateId)) {
-          if (context.dialogSessionId !== undefined) {
-            deps.ui.discardSuspendedDialog(context.dialogSessionId)
-          }
-          return
+          return false
         }
         deps.template.enterEdit(context.templateId)
       }
 
       if (!deps.scope.get(context.pageId)) {
-        if (context.dialogSessionId !== undefined) {
-          deps.ui.discardSuspendedDialog(context.dialogSessionId)
-        }
-        return
+        return false
       }
 
       deps.scope.activate(context.pageId)
@@ -73,15 +63,47 @@ export function createNavigationStore(deps: {
         return deps.scope.active?.elements.some((node) => node.id === id)
       })
       deps.selection.set(selectionIds)
-      if (context.dialogSessionId !== undefined) {
-        deps.ui.resumeDialog(context.dialogSessionId)
-      }
+      return true
     }
 
-    function reset(): void {
-      contexts.value = []
-      deps.ui.clearSuspendedDialogs()
+    function returnFromTemplate(): void {
+      const context = contexts.value.pop()
+      deps.template.exitEdit()
+      if (!context) {
+        deps.ui.closeDialog()
+        return
+      }
+
+      const restored = restoreContext(context)
+      const completed =
+        restored && !!deps.template.get(context.targetTemplateId)
+      deps.ui.dialogs.leaveContext(
+        context.dialogContextId,
+        restored,
+        completed
+          ? { status: 'confirmed' }
+          : { reason: 'invalid-context', status: 'aborted' },
+      )
     }
+
+    function reset(reason: DialogAbortReason = 'context-changed'): void {
+      contexts.value = []
+      deps.ui.dialogs.clear(reason)
+    }
+
+    watch(
+      () => {
+        const context = contexts.value.at(-1)
+        return context && !deps.template.get(context.targetTemplateId)
+          ? context.dialogContextId
+          : undefined
+      },
+      (id) => {
+        if (id !== undefined) {
+          returnFromTemplate()
+        }
+      },
+    )
 
     return { contexts, enterTemplate, reset, returnFromTemplate }
   })()

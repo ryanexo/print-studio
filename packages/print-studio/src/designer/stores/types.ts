@@ -54,14 +54,35 @@ export interface ExportDialogState {
 }
 
 export interface EditingContext {
-  dialogSessionId?: number
+  dialogContextId: number
   pageId: string
   selectionIds: string[]
+  targetTemplateId: string
   templateId: null | string
 }
 
+export type DialogName = NonNullable<DesignerDialogName>
+
+export type DialogAbortReason =
+  | 'context-changed'
+  | 'context-ended'
+  | 'disposed'
+  | 'document-changed'
+  | 'invalid-context'
+  | 'replaced'
+
+export type DialogResult =
+  | { reason: DialogAbortReason; status: 'aborted' }
+  | { status: 'cancelled' }
+  | { status: 'confirmed'; value?: unknown }
+
+export interface DialogContextHandle {
+  id: number
+  result: Promise<DialogResult>
+}
+
 export interface DialogSession {
-  dialog: DialogState
+  dialog: DialogState & { name: DialogName }
   elementId?: string
   elementIds?: string[]
   id: number
@@ -79,7 +100,6 @@ export interface DialogState {
   pageId?: string
   /** preview 对话框使用的外部打印数据 */
   previewInput?: Record<string, unknown>
-  returnDialog?: 'follow-manager' | 'repeat-manager'
 }
 
 export const PANEL_WIDTH_DEFAULT = 320

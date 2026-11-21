@@ -13,6 +13,7 @@ import {
   getVisibleInspectorSections,
 } from '@/core/inspector'
 import { resolvePageExtensionNode } from '@/core/page-extensions'
+import { useDialogSession } from '@/designer/composables/use-dialog-session'
 import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { provideInspectorLayout } from '@/designer/context/inspector-layout'
@@ -38,13 +39,10 @@ const BASIC_TAB_VALUE = '__basic__'
 const props = defineProps<{ session?: DialogSession }>()
 const ctx = useEditorContext()
 const store = ctx.store()
-
-const isActive = computed(() => {
-  return (
-    store.ui.activeDialog.name === 'element' &&
-    (!props.session || props.session.id === store.ui.dialogSessionId)
-  )
-})
+const { cancel, confirm, isActive } = useDialogSession(
+  'element',
+  () => props.session,
+)
 
 const nodes = computed<ElementNode[]>(() => {
   if (!props.session && !isActive.value) {
@@ -179,14 +177,20 @@ function resetPreview(): void {
 }
 
 function cancelDialog(): void {
+  if (!isActive.value) {
+    return
+  }
   finishPreview(false)
-  store.ui.closeDialog()
+  cancel()
 }
 
 function confirmDialog(): void {
+  if (!isActive.value) {
+    return
+  }
   store.history.commit()
   finishPreview(true)
-  store.ui.closeDialog()
+  confirm()
 }
 
 // 弹窗为宽容器：复合属性控件（如表格）据此切换宽版布局
@@ -239,7 +243,7 @@ watch(
         value.length !== store.selection.nodes.length ||
         value.some((selected) => !store.selection.has(selected.id)))
     ) {
-      store.ui.closeDialog()
+      cancel()
     }
   },
   { immediate: true },

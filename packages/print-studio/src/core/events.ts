@@ -70,7 +70,6 @@ export interface DesignerDialogState {
   guideId?: string
   name: DesignerDialogName
   pageId?: string
-  returnDialog?: 'follow-manager' | 'repeat-manager'
 }
 
 export type DesignerToastKind = 'error' | 'info' | 'success'
