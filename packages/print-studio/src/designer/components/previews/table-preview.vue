@@ -1,16 +1,24 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { ElementNode } from '@/core/types'
+import type { ElementNode, PageNode } from '@/core/types'
 
 import type { TableProps } from '../../../elements/table/table-style'
 
-import { createTablePreviewProps } from '../../../elements/table/table-preview'
-import { renderTableHtml } from '../../../elements/table/table-render'
+import { renderTableLayoutHtml } from '../../../elements/table/table-html'
+import { buildTableLayout } from '../../../elements/table/table-layout'
+import {
+  createTablePreviewProps,
+  getTableRemainingPageHeight,
+  measureTablePreview,
+  resolveTablePreviewCapacity,
+  tableShowsCapacity,
+} from '../../../elements/table/table-preview'
 import { normalizeTableProps } from '../../../elements/table/table-style'
 
 const props = defineProps<{
   node: ElementNode
+  page: PageNode
   pxPerMm: number
 }>()
 
@@ -22,13 +30,33 @@ const html = computed(() => {
   const tableProps = normalizeTableProps(
     props.node.props,
   ) as unknown as TableProps
-  return renderTableHtml(
-    createTablePreviewProps(tableProps),
-    {
-      elementHeightMm: props.node.height,
-      elementWidthMm: props.node.width,
-    },
+  const preview = createTablePreviewProps(tableProps)
+  const { height, width, y } = props.node
+  const options = { elementHeightMm: height, elementWidthMm: width }
+  const showsCapacity = tableShowsCapacity(tableProps)
+
+  if (showsCapacity) {
+    const availableHeightMm = Math.min(
+      height,
+      getTableRemainingPageHeight(props.page, y),
+    )
+    const capacity = resolveTablePreviewCapacity(
+      measureTablePreview(preview, width),
+      availableHeightMm,
+      tableProps.pagination.rowsPerPage,
+    )
+    preview.rows = Array.from({ length: capacity }, () => {
+      return preview.columns.map(() => '')
+    })
+  }
+
+  const layout = buildTableLayout(preview, options)
+  return renderTableLayoutHtml(
+    preview,
+    options,
+    layout,
     props.pxPerMm,
+    showsCapacity ? 1 : undefined,
   )
 })
 </script>

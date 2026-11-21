@@ -227,6 +227,14 @@ export interface ElementDefinition {
   settingsDialog?: { basicTab?: string; layout: 'workspace' }
   /** 主工具快捷键（无修饰键） */
   shortcut?: string
+  /** 未旋转的元素在单选底边自由缩放时，提供阈值内的目标高度（mm）。 */
+  snapResizeHeight?: (ctx: {
+    height: number
+    node: ElementNode
+    page: PageNode
+    threshold: number
+    width: number
+  }) => number | undefined
   /**
    * 输出该元素的 HTML 片段（元素内部内容，不含定位外壳）。
    * 必须是合法的 XHTML 片段（标签闭合、属性引号），因为 PDF 解析器

@@ -387,6 +387,7 @@ watch(editing, (value) => {
       :is="previewComponent"
       v-if="previewComponent && !editing"
       :node="node"
+      :page="page"
       :px-per-mm="pxPerMm"
       :hovered="hovered"
       :selected="selected"
