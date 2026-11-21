@@ -32,7 +32,7 @@ interface CommandDefinition {
 
 ## 宿主如何调用与扩展命令
 
-设计器实例不直接暴露命令注册表，宿主通过**插件**访问（manifest 需声明 `commands` 权限）：
+设计器实例不直接暴露命令注册表，宿主通过**插件**访问。以下示例在已有的 `studio` 实例上安装插件：
 
 ```ts
 import { definePlugin } from '@printstack/print-studio'
@@ -40,14 +40,14 @@ import { definePlugin } from '@printstack/print-studio'
 const myCommands = definePlugin({
   manifest: {
     apiVersion: '1.0',
-    id: 'my-company:commands',
-    version: '1.0.0',
-    permissions: ['commands', 'document:read'],
     commands: ['edit.undo'],
+    id: 'my-company:commands',
+    permissions: ['commands', 'document:read', 'ui'],
+    version: '1.0.0',
   },
-  setup(ctx) {
+  async setup(ctx) {
     // 编程调用内置命令（与点击菜单等效）
-    void ctx.commands.execute('edit.undo')
+    await ctx.commands.execute('edit.undo')
 
     // 注册新命令（自动进菜单，可声明快捷键）
     ctx.commands.register({
@@ -65,19 +65,32 @@ const myCommands = definePlugin({
     })
 
     // 整条替换内置命令
-    ctx.commands.register({
+    ctx.overrides.command({
+      group: 'file',
       id: 'file.save',
+      order: 3,
+      shortcut: 'Ctrl+S',
       title: '保存',
-      run: () => mySystemSave(),
+      async run() {
+        const response = await fetch('/api/templates/current', {
+          body: JSON.stringify(ctx.document.getDocument()),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'PUT',
+        })
+        if (!response.ok) {
+          throw new Error(`保存模板失败：${response.status}`)
+        }
+      },
     })
   },
 })
 
-studio.use(myCommands)
+await studio.use(myCommands)
 ```
 
-- `ctx.commands.execute(id, ...args)` 成功返回 `Promise<true>`；未注册命令会抛出异常。调用宿主命令还需在 manifest 的 `commands` 中声明命令 ID。
-- `ctx.overrides.command()` 也可声明覆盖式命令；插件命令 API 细节见[插件与扩展](../reference/plugins)。
+- 覆盖保存命令前，先将示例中的 `/api/templates/current` 替换为宿主的保存接口。`commands`、`document:read` 和 `ui` 权限分别用于命令、文档读取和下载。
+- `ctx.commands.execute(id, ...args)` 返回 `Promise<boolean>`，成功时解析为 `true`；未注册命令会抛出异常。调用宿主命令还需在 manifest 的 `commands` 中声明命令 ID。
+- `ctx.overrides.command()` 替换整条命令；如需保留菜单位置和快捷键，在新定义中显式声明。插件命令 API 细节见[插件与扩展](../reference/plugins)。
 - 未挂载设计器的纯输出场景，直接用实例方法（`studio.print()` 等），无需命令层。
 
 ## 内置命令目录

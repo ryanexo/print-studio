@@ -1,6 +1,6 @@
 # 4. 绘制内置元素
 
-八种内置元素统一经 `page.elements.add({ type, x, y, width, height, props })` 创建；`props` 字段随类型不同。完整属性表见 [API 参考 / 内置元素](../reference/element-text)。
+内置元素统一经 `page.elements.add({ type, x, y, width, height, props })` 创建；`props` 字段随类型不同。各元素的属性说明见[元素操作 API](../reference/element)。
 
 前置：第 2 课创建的 `Designer` 实例与活动页面句柄 `page`。
 
@@ -154,6 +154,41 @@ page.elements.add({
 ```
 
 行数据也可来自数组绑定（`bindings.rows` + 列的 `bind`），动态取值见[第 6 课](./data-binding)。表格是能力最完整的元素（跨页延续、合计行、补空行），专页详解见 [table 表格元素](../reference/element-table)。
+
+## 钢笔路径 pen-path
+
+在画布上，可用「钢笔」（`P`）加锚点，按 `Enter` 完成开放路径，或点击起点闭合。通过 API 创建时，`props.anchors` 中的锚点、入柄和出柄均使用路径局部坐标；`viewWidth` 和 `viewHeight` 定义局部坐标范围，元素的 `width` 和 `height` 决定它在页面上的尺寸。
+
+```ts
+page.elements.add({
+  type: 'pen-path',
+  x: 10,
+  y: 10,
+  width: 40,
+  height: 20,
+  props: {
+    anchors: [
+      {
+        incoming: { x: 0, y: 20 },
+        outgoing: { x: 10, y: 20 },
+        point: { x: 0, y: 20 },
+      },
+      {
+        incoming: { x: 25, y: 0 },
+        outgoing: { x: 40, y: 0 },
+        point: { x: 40, y: 0 },
+      },
+    ],
+    closed: false,
+    stroke: '#333333',
+    strokeWidth: 0.4,
+    viewHeight: 20,
+    viewWidth: 40,
+  },
+})
+```
+
+`strokeWidth` 单位为 mm。设置 `closed: true` 后可通过 `fill` 填色；开放路径只绘制描边。工具和锚点交互的实现见[钢笔插件开发实战](../guide/plugin-development)。
 
 ## 元素更新与删除
 

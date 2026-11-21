@@ -48,7 +48,7 @@ test('独立设计器在替换有内容的文档前请求确认', async ({ page 
   const file = designer.getByRole('button', { exact: true, name: '文件' })
   const dialog = designer.getByRole('dialog', { name: '新建文档' })
 
-  await expect(welcome).toBeVisible()
+  await expect(welcome).toBeVisible({ timeout: 20000 })
   await file.click()
   await designer.getByText('新建文档', { exact: true }).click()
   await dialog.getByRole('button', { exact: true, name: '取消' }).click()

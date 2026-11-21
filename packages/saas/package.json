@@ -5,8 +5,7 @@
   "description": "SaaS integration plugin for Print Studio",
   "files": [
     "dist",
-    "README.md",
-    "src/DEVELOPMENT.md"
+    "README.md"
   ],
   "exports": {
     ".": {
