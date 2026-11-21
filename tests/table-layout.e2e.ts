@@ -512,6 +512,69 @@ test('keeps canvas height and row count stable when data preview is enabled', as
   expect(result.rows).toBe(1)
 })
 
+test('shows only whole capacity rows inside the table box and page margins', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await expect(page.locator('[data-page-surface]').first()).toBeAttached()
+  const ids = await page.evaluate(async () => {
+    const { NO_TEMPLATE_ID } = await import('/@sdk/core/document-model.ts')
+    const store = window.__designer.store()
+    store.document.create()
+    store.view.setZoom(1)
+    const sheet = store.page.active
+    store.page.update(sheet.id, {
+      height: 140,
+      margins: { bottom: 30, left: 0, right: 0, top: 0 },
+      templateId: NO_TEMPLATE_ID,
+      width: 200,
+    })
+    const props = {
+      columns: [{ title: '品名', width: 1 }],
+      headerHeightMm: 8,
+      headerHeightMode: 'fixed',
+      minRowHeightMm: 10,
+      padding: 1,
+      pagination: {
+        crossPage: true,
+        fillEmptyRows: true,
+        fixedRows: true,
+        rowsPerPage: 10,
+      },
+      summary: { enabled: true },
+    }
+    const automatic = store.element.add('table', {
+      height: 80,
+      props,
+      width: 60,
+      x: 5,
+      y: 60,
+    })
+    const fixed = store.element.add('table', {
+      height: 80,
+      props: { ...props, heightMode: 'fixed' },
+      width: 60,
+      x: 90,
+      y: 60,
+    })
+    if (!automatic || !fixed) {
+      throw new Error('Missing canvas tables')
+    }
+    return { automatic: automatic.id, fixed: fixed.id }
+  })
+  const automatic = page.locator(`[data-element-id="${ids.automatic}"]`)
+  const rows = automatic.locator('table > tbody > tr')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.first()).toHaveCSS('opacity', '1')
+  await expect(rows.nth(1)).toHaveCSS('opacity', '0.35')
+  await expect(automatic.locator('tfoot tr')).toHaveCSS('opacity', '1')
+  const fixed = page.locator(
+    `[data-element-id="${ids.fixed}"] table > tbody > tr`,
+  )
+  await expect(fixed).toHaveCount(1)
+})
+
 test('keeps canvas expressions and data out of layout while printing actual values', async ({
   page,
 }) => {

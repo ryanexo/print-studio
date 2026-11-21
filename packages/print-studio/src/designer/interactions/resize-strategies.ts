@@ -45,7 +45,12 @@ function applyEdgeSnapToRect(
   next: Rect,
   options: ResizeOptions,
   minimum: { height: number; width: number },
-): { hLines: number[]; rect: Rect; vLines: number[] } {
+): {
+  hasVerticalSnap: boolean
+  hLines: number[]
+  rect: Rect
+  vLines: number[]
+} {
   const directions = HANDLE_DIRS[options.handle]
   let movingX: null | number = null
   let movingY: null | number = null
@@ -91,6 +96,10 @@ function applyEdgeSnapToRect(
   }
 
   return {
+    hasVerticalSnap:
+      movingY !== null &&
+      (snap.hLines.length > 0 ||
+        (options.snap.snapGrid && options.snap.gridSize > 0)),
     hLines: snap.hLines,
     rect: {
       height: round(rect.height),
@@ -108,9 +117,8 @@ function createSingleResizeStrategy(
 ): ResizeStrategy {
   const start = nodeGeometrySnapshot(node)
   const minimum = getElementMinSize(node, options.elements)
-  const aspectRatio = (options.elements ?? elementRegistry).get(
-    node.type,
-  )?.aspectRatio
+  const definition = (options.elements ?? elementRegistry).get(node.type)
+  const aspectRatio = definition?.aspectRatio
 
   return function resizeSingle(
     mouse,
@@ -133,7 +141,34 @@ function createSingleResizeStrategy(
     const snapped =
       node.rotation === 0
         ? applyEdgeSnapToRect(next, options, minimum)
-        : { hLines: [], rect: next, vLines: [] }
+        : { hasVerticalSnap: false, hLines: [], rect: next, vLines: [] }
+    if (
+      node.rotation === 0 &&
+      HANDLE_DIRS[options.handle].v === 1 &&
+      !aspectRatio &&
+      !keepRatio &&
+      !snapped.hasVerticalSnap &&
+      definition?.snapResizeHeight
+    ) {
+      const threshold = options.snap.threshold
+      const target = definition.snapResizeHeight({
+        height: next.height,
+        node,
+        page: options.page,
+        threshold,
+        width: snapped.rect.width,
+      })
+      if (target !== undefined) {
+        const height = round(target)
+        if (
+          Number.isFinite(height) &&
+          height >= minimum.height &&
+          Math.abs(height - next.height) <= threshold
+        ) {
+          snapped.rect.height = height
+        }
+      }
+    }
     if ((aspectRatio || keepRatio) && node.rotation === 0) {
       const directions = HANDLE_DIRS[options.handle]
       snapped.rect = resizeRectByHandle(

@@ -46,7 +46,13 @@ import {
 import { resolveTableMerges, sliceTableMerges } from '../table/table-merges'
 import { resolveTableOverflow } from '../table/table-overflow'
 import { renderTablePdf } from '../table/table-pdf-render'
-import { createTablePreviewProps } from '../table/table-preview'
+import {
+  createTablePreviewProps,
+  getTableRemainingPageHeight,
+  measureTablePreview,
+  resolveTablePreviewCapacity,
+  tableShowsCapacity,
+} from '../table/table-preview'
 import { renderTableHtml } from '../table/table-render'
 import {
   normalizeTableProps,
@@ -1498,7 +1504,11 @@ export const tableElement = defineElement({
     return { props: { ...props, rows, sourceRows: collection }, skipKeys }
   },
   resolvePreviewProps({ props }) {
-    return { ...createTablePreviewProps(asTableProps(props)) }
+    const tableProps = asTableProps(props)
+    return {
+      ...createTablePreviewProps(tableProps),
+      heightMode: tableProps.heightMode,
+    }
   },
   settingsDialog: {
     get basicTab() {
@@ -1507,6 +1517,33 @@ export const tableElement = defineElement({
     layout: 'workspace',
   },
   shortcut: 'g',
+  snapResizeHeight({ height, node, page, threshold, width }) {
+    const tableProps = asTableProps(node.props)
+    if (!tableShowsCapacity(tableProps)) {
+      return undefined
+    }
+    const availableHeightMm = getTableRemainingPageHeight(page, node.y)
+    const metrics = measureTablePreview(
+      createTablePreviewProps(tableProps),
+      width,
+    )
+    const { baseHeightMm, rowHeightMm } = metrics
+    const capacity = resolveTablePreviewCapacity(
+      metrics,
+      Math.floor(availableHeightMm * 100) / 100,
+      tableProps.pagination.rowsPerPage,
+    )
+    const rows = Math.min(
+      capacity,
+      Math.max(1, 1 + Math.round((height - baseHeightMm) / rowHeightMm)),
+    )
+    const target =
+      Math.ceil((baseHeightMm + (rows - 1) * rowHeightMm) * 100) / 100
+    if (target > availableHeightMm || Math.abs(target - height) > threshold) {
+      return undefined
+    }
+    return target
+  },
   toHtml(ctx) {
     const props = asTableProps(ctx.props)
     // 样式必须经共享 styleToString 序列化：fontFamily 含双引号，未经转义

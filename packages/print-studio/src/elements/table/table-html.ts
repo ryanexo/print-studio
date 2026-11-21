@@ -92,6 +92,7 @@ export function renderTableLayoutHtml(
   options: TableLayoutOptions,
   layout: TableLayout,
   pxPerMm: number = PX_PER_MM,
+  mutedBodyRowsFrom?: number,
 ): string {
   const totalWidthMm =
     layout.widthMm > 0 ? layout.widthMm : Math.max(0.1, options.elementWidthMm)
@@ -136,7 +137,17 @@ export function renderTableLayoutHtml(
         )
       })
       .join('')
-    rowsHtml += `<tr style="height:${(row.heightMm * pxPerMm).toFixed(3)}px">${cells}</tr>`
+    const muted =
+      row.kind === 'body' &&
+      mutedBodyRowsFrom !== undefined &&
+      row.sourceRowIndex >= mutedBodyRowsFrom
+    const style: Record<string, string> = {
+      height: `${(row.heightMm * pxPerMm).toFixed(3)}px`,
+    }
+    if (muted) {
+      style.opacity = '0.35'
+    }
+    rowsHtml += `<tr style="${styleToString(style)}">${cells}</tr>`
   }
   if (currentKind !== null) {
     sections.push(

@@ -17,7 +17,11 @@ import {
   resolveColumnWidthsMm,
   splitTableChunks,
 } from '../table/table-layout'
-import { createTablePreviewProps } from '../table/table-preview'
+import {
+  createTablePreviewProps,
+  measureTablePreview,
+  resolveTablePreviewCapacity,
+} from '../table/table-preview'
 import { renderTableHtml } from '../table/table-render'
 import {
   normalizeTableProps,
@@ -354,6 +358,52 @@ describe('table border sizing', () => {
 })
 
 describe('table static preview', () => {
+  it('calculates whole blank rows within height and fixed row limit', () => {
+    const props = createProps()
+    props.summary.enabled = true
+    props.pagination.fixedRows = true
+    props.pagination.rowsPerPage = 4
+    const metrics = measureTablePreview(createTablePreviewProps(props), 120)
+    const threeRows = metrics.baseHeightMm + metrics.rowHeightMm * 2
+    expect(resolveTablePreviewCapacity(metrics, 0, 4)).toBe(1)
+    expect(resolveTablePreviewCapacity(metrics, threeRows - 0.01, 4)).toBe(2)
+    expect(resolveTablePreviewCapacity(metrics, threeRows + 0.001, 4)).toBe(3)
+    expect(resolveTablePreviewCapacity(metrics, threeRows + 100, 4)).toBe(4)
+    props.pagination.crossPage = true
+    props.pagination.fillEmptyRows = true
+    props.rows = []
+    const chunks = splitTableChunks(
+      props,
+      threeRows + 0.01,
+      undefined,
+      undefined,
+      120,
+    )
+    expect(chunks?.[0].rows).toHaveLength(3)
+  })
+
+  it('keeps static data cell overrides and merges off added capacity rows', () => {
+    const props = createProps()
+    props.cellOverrides = {
+      '0:0': { color: '#123456' },
+      '1:2': { fontSize: 72 },
+    }
+    props.merges = [{ col: 0, colspan: 2, row: 0, rowspan: 2 }]
+    const preview = createTablePreviewProps(props)
+    const blankRow = preview.rows[0]
+    preview.rows.push(blankRow)
+    const options = { elementHeightMm: 40, elementWidthMm: 120 }
+    const layout = buildTableLayout(preview, options)
+    const body = layout.rows.filter((row) => row.kind === 'body')
+    expect(body[0].cells[0]).toMatchObject({
+      colSpan: 2,
+      override: { color: '#123456' },
+      rowSpan: 1,
+    })
+    expect(body[1].cells).toHaveLength(props.columns.length)
+    expect(body[1].cells[2].override).toBeUndefined()
+  })
+
   it('keeps styles and static labels while removing data, placeholders and cached totals', () => {
     const props = createProps()
     props.columns[0].title = '名称 {{ data.name }}'
