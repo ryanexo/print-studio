@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
+import {
+  createDesigner,
+  createEditorContext,
+  createEditorRuntime,
+  installBuiltinCommands,
+} from '@printstack/print-studio'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-
-import { createDesigner } from '@/create-designer'
-import { installBuiltinCommands } from '@/designer/commands/builtins'
-import { createEditorContext } from '@/designer/context/editor-context'
-import { createEditorRuntime } from '@/designer/context/editor-runtime'
-import { registerBuiltinElements } from '@/elements'
 
 import { createSaasClient } from '../integration'
 
-registerBuiltinElements()
 const contexts: ReturnType<typeof createEditorRuntime>[] = []
 function editor() {
   const context = createEditorContext()

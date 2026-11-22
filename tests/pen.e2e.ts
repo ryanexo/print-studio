@@ -1,9 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
-
-import { penPointToPage } from '../packages/print-studio/src/designer/pen/editing-geometry'
-import { readPenPath } from '../packages/print-studio/src/elements/pen/geometry'
+import { penPointToPage, readPenPath } from '@printstack/print-studio'
 
 async function readPath(page: Page, id: string) {
   return page.evaluate((id) => {
@@ -277,7 +275,7 @@ test('edits transformed anchors, cancels drags, and restores paths after reload'
         }
         const document = JSON.parse(
           raw,
-        ) as import('../packages/print-studio/src/core/types').PrintDocument
+        ) as import('@printstack/print-studio').PrintDocument
         return document.pages
           .flatMap((page) => page.elements)
           .find((node) => node.id === id)

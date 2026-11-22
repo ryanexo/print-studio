@@ -1,6 +1,6 @@
-import { createApp, h } from 'vue'
+import type { EditorContext } from '@printstack/print-studio/vue'
 
-import type { EditorContext } from '@/designer/context/editor-context'
+import { createApp, h } from 'vue'
 
 const container = document.querySelector<HTMLElement>('#designer')
 if (!container) {
@@ -22,9 +22,10 @@ const entry = parameters.has('lib') ? '/dist/lib/' : '/@sdk/'
 let designer: { ready: Promise<void>; unmount(): void }
 
 if (mode === 'vue') {
-  const { PrintDesigner }: typeof import('@/vue') = await import(
-    /* @vite-ignore */ `${entry}vue.${parameters.has('lib') ? 'js' : 'ts'}`
-  )
+  const { PrintDesigner }: typeof import('@printstack/print-studio/vue') =
+    await import(
+      /* @vite-ignore */ `${entry}vue.${parameters.has('lib') ? 'js' : 'ts'}`
+    )
   let resolveReady: () => void
   const ready = new Promise<void>((resolve) => {
     resolveReady = resolve
@@ -37,9 +38,10 @@ if (mode === 'vue') {
   app.mount(container)
   designer = { ready, unmount: () => app.unmount() }
 } else {
-  const { attachDesigner }: typeof import('@/designer') = await import(
-    /* @vite-ignore */ `${entry}designer.${parameters.has('lib') ? 'js' : 'ts'}`
-  )
+  const { attachDesigner }: typeof import('@printstack/print-studio/designer') =
+    await import(
+      /* @vite-ignore */ `${entry}designer.${parameters.has('lib') ? 'js' : 'ts'}`
+    )
   designer = attachDesigner(container, options)
 }
 

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="DataSourceManagerImpl" format="xml" multifile-model="true">
-    <data-source source="LOCAL" name="printer" uuid="847009eb-5822-4819-b564-59a87f59aba9">
+    <data-source source="LOCAL" name="print-studio" uuid="847009eb-5822-4819-b564-59a87f59aba9">
       <driver-ref>sqlite.xerial</driver-ref>
       <synchronize>true</synchronize>
       <jdbc-driver>org.sqlite.JDBC</jdbc-driver>

@@ -1,13 +1,19 @@
 import { expect, test } from '@playwright/test'
 
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await expect(
+    page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
+  ).toBeHidden()
+})
+
 test('protects internal layout dependencies through commands and observes store events', async ({
   page,
 }) => {
-  await page.goto('/')
-  await page.waitForFunction(() => Boolean(window.__designer))
   const result = await page.evaluate(async () => {
     const { createElement, createTemplate } =
-      await import('/@sdk/core/document-model.ts')
+      await import('/@sdk/core/index.ts')
     const ctx = window.__designer
     const stopLogging = ctx.events.on('*', console.log)
     const events: string[] = []
@@ -50,12 +56,13 @@ test('protects internal layout dependencies through commands and observes store 
       protectedTarget: Boolean(protectedTarget?.visible),
       templateId: template.id,
       visibleTemplates,
-      warnings: store.ui.toasts.map((item) => item.text),
     }
   })
   expect(result.protectedTarget).toBe(true)
   expect(result.visibleTemplates).not.toContain(result.templateId)
-  expect(result.warnings.join()).toContain('必要元素')
+  await expect(
+    page.getByRole('alert').filter({ hasText: '必要元素' }),
+  ).toBeVisible()
   expect(result.events).toContain('command:error')
   expect(result.events).toContain('action:element.updateProps')
 })
@@ -63,8 +70,6 @@ test('protects internal layout dependencies through commands and observes store 
 test('switches row modes and creates a bound layout without table selectors', async ({
   page,
 }) => {
-  await page.goto('/')
-  await page.waitForFunction(() => Boolean(window.__designer))
   await page.evaluate(async () => {
     const ctx = window.__designer
     const store = ctx.store()

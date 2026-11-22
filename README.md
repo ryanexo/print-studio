@@ -131,7 +131,7 @@ export async function exportOrderPdf(template, orderNo) {
 | `pnpm example:build` / `pnpm docs:build` | 构建示例前端并检查后端类型，或构建文档站（`dist/docs`） |
 | `pnpm docs:playground` / `pnpm docs:designer` | 构建 Playground 或在线设计器页面产物 |
 | `pnpm test` | 运行单元测试 |
-| `pnpm e2e` | 顺序运行 `tests/` 下全部 Playwright 配置 |
+| `pnpm e2e` | 在 `pnpm build` 后顺序运行 `tests/` 下全部 Playwright 配置 |
 | `pnpm example:test` / `pnpm docs:test` / `pnpm server:test` | 运行示例、文档站 e2e 或服务端冒烟测试 |
 | `pnpm typecheck` | 检查项目、文档示例及测试脚本的类型 |
 | `pnpm lint` | 执行 oxlint 与 ESLint |

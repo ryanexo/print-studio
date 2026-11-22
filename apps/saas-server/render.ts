@@ -1,7 +1,7 @@
-import type { PrintDocument } from '@/core/types'
+import type { PrintDocument } from '@printstack/print-studio/printer'
 
-import { buildSampleInput } from '@/core/data-source'
-import { createPrinter } from '@/runtime/print-renderer'
+import { buildSampleInput } from '@printstack/print-studio/core'
+import { createPrinter } from '@printstack/print-studio/printer'
 
 async function render(
   format: 'html' | 'pdf',

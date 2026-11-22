@@ -1,4 +1,4 @@
-import type { EditorContext } from '../packages/print-studio/src/designer/context/editor-context'
+import type { EditorContext } from '@printstack/print-studio/vue'
 
 declare global {
   interface Window {

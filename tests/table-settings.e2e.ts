@@ -1,30 +1,21 @@
 import { expect, test } from '@playwright/test'
-
-import costSheet from '../packages/print-studio/src/designer/template-library/builtin/cost-sheet.json' with { type: 'json' }
-import invoice from '../packages/print-studio/src/designer/template-library/builtin/invoice.json' with { type: 'json' }
+import { loadBuiltinDocument } from '@printstack/print-studio'
 
 test('guides cost sheet row source selection and applies an array source', async ({
   page,
 }) => {
+  const costSheet = await loadBuiltinDocument('costSheet')
   const events: string[] = []
   page.on('console', (message) => events.push(message.text()))
   await page.goto('/')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
-  await target.waitForFunction(() =>
-    Boolean((window as unknown as { __designer?: unknown }).__designer),
-  )
+  await target.waitForFunction(() => Boolean(window.__designer))
   await target.evaluate((document) => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     ctx.events.on('*', console.log)
     const store = ctx.store()
-    store.document.load(
-      document as import('../packages/print-studio/src/core/types').PrintDocument,
-    )
+    store.document.load(document)
     const node = store.document.data.pages
       .flatMap((page) => page.elements)
       .find((entry) => entry.name === '成本明细表')
@@ -64,15 +55,9 @@ test('opens and resizes table structure without resize observer errors', async (
   await page.goto('/')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
-  await target.waitForFunction(() =>
-    Boolean((window as unknown as { __designer?: unknown }).__designer),
-  )
+  await target.waitForFunction(() => Boolean(window.__designer))
   await target.evaluate(() => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     const store = ctx.store()
     store.document.create()
     const node = store.element.add('table')
@@ -130,15 +115,9 @@ test('switches row data sources atomically and edits independent column header a
   await page.goto('/')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
-  await target.waitForFunction(() =>
-    Boolean((window as unknown as { __designer?: unknown }).__designer),
-  )
+  await target.waitForFunction(() => Boolean(window.__designer))
   await target.evaluate(() => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     ctx.events.on('*', console.log)
     const store = ctx.store()
     store.document.create()
@@ -403,23 +382,16 @@ test('switches row data sources atomically and edits independent column header a
 test('reflects inherited and independent invoice column body styles', async ({
   page,
 }) => {
+  const invoice = await loadBuiltinDocument('invoice')
   await page.goto('/')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
-  await target.waitForFunction(() =>
-    Boolean((window as unknown as { __designer?: unknown }).__designer),
-  )
+  await target.waitForFunction(() => Boolean(window.__designer))
   const customBodyStyles = await target.evaluate((document) => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     ctx.events.on('*', console.log)
     const store = ctx.store()
-    store.document.load(
-      document as import('../packages/print-studio/src/core/types').PrintDocument,
-    )
+    store.document.load(document)
     const node = store.document.data.pages
       .flatMap((page) => page.elements)
       .find((entry) => Array.isArray(entry.props.columns))
@@ -456,11 +428,7 @@ test('reflects inherited and independent invoice column body styles', async ({
     bodyStyle.getByRole('radio', { name: '跟随表体样式' }),
   ).toBeChecked()
   const inheritedColumn = await target.evaluate((index) => {
-    const store = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer.store()
+    const store = window.__designer.store()
     const node = store.document.data.pages
       .flatMap((page) => page.elements)
       .find((entry) => Array.isArray(entry.props.columns))
@@ -476,6 +444,7 @@ for (const fixed of [false, true]) {
   test(`keeps cost sheet columns bounded after adding, dragging and manual widths (fixed: ${fixed})`, async ({
     page,
   }) => {
+    const costSheet = await loadBuiltinDocument('costSheet')
     const events: string[] = []
     const errors: string[] = []
     page.on('console', (message) => events.push(message.text()))
@@ -483,21 +452,13 @@ for (const fixed of [false, true]) {
     await page.goto('/')
     const target =
       page.frames().find((frame) => frame.url().includes('designer')) ?? page
-    await target.waitForFunction(() =>
-      Boolean((window as unknown as { __designer?: unknown }).__designer),
-    )
+    await target.waitForFunction(() => Boolean(window.__designer))
     await target.evaluate(
       ({ document, fixed }) => {
-        const ctx = (
-          window as unknown as {
-            __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-          }
-        ).__designer
+        const ctx = window.__designer
         ctx.events.on('*', console.log)
         const store = ctx.store()
-        store.document.load(
-          document as import('../packages/print-studio/src/core/types').PrintDocument,
-        )
+        store.document.load(document)
         const node = store.document.data.pages
           .flatMap((page) => page.elements)
           .find(
@@ -612,15 +573,9 @@ test('limits column dragging and keeps variable text clear of its actions', asyn
   await page.goto('/')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
-  await target.waitForFunction(() =>
-    Boolean((window as unknown as { __designer?: unknown }).__designer),
-  )
+  await target.waitForFunction(() => Boolean(window.__designer))
   await target.evaluate(() => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     ctx.events.on('*', console.log)
     const store = ctx.store()
     const node = store.element.add('table')
@@ -689,9 +644,7 @@ test('previews, resets, cancels and confirms every element settings dialog', asy
   await page.goto('/')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
-  await target.waitForFunction(() =>
-    Boolean((window as unknown as { __designer?: unknown }).__designer),
-  )
+  await target.waitForFunction(() => Boolean(window.__designer))
 
   for (const type of [
     'text',
@@ -704,11 +657,7 @@ test('previews, resets, cancels and confirms every element settings dialog', asy
     'table',
   ]) {
     await target.evaluate((type) => {
-      const ctx = (
-        window as unknown as {
-          __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-        }
-      ).__designer
+      const ctx = window.__designer
       ctx.events.on('*', console.log)
       const store = ctx.store()
       store.document.create()
@@ -728,11 +677,7 @@ test('previews, resets, cancels and confirms every element settings dialog', asy
     await expect
       .poll(() =>
         target.evaluate(() => {
-          const store = (
-            window as unknown as {
-              __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-            }
-          ).__designer.store()
+          const store = window.__designer.store()
           return {
             committed: store.document.getDocument().pages[0].elements[0].name,
             live: store.document.data.pages[0].elements[0].name,
@@ -745,11 +690,7 @@ test('previews, resets, cancels and confirms every element settings dialog', asy
     await name.fill('Cancelled')
     await dialog.getByRole('button', { exact: true, name: '取消' }).click()
     await target.evaluate(() => {
-      const store = (
-        window as unknown as {
-          __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-        }
-      ).__designer.store()
+      const store = window.__designer.store()
       if (store.document.data.pages[0].elements[0].name !== 'Original') {
         throw new Error('Cancel did not restore initial state')
       }
@@ -758,11 +699,7 @@ test('previews, resets, cancels and confirms every element settings dialog', asy
     await name.fill('Closed')
     await dialog.locator('.base-dialog__close').click()
     await target.evaluate(() => {
-      const store = (
-        window as unknown as {
-          __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-        }
-      ).__designer.store()
+      const store = window.__designer.store()
       if (store.document.data.pages[0].elements[0].name !== 'Original') {
         throw new Error('Close did not restore initial state')
       }
@@ -772,11 +709,7 @@ test('previews, resets, cancels and confirms every element settings dialog', asy
     await name.fill('Confirmed')
     await dialog.getByRole('button', { exact: true, name: '确认' }).click()
     await target.evaluate(() => {
-      const store = (
-        window as unknown as {
-          __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-        }
-      ).__designer.store()
+      const store = window.__designer.store()
       if (
         store.document.getDocument().pages[0].elements[0].name !== 'Confirmed'
       ) {
@@ -812,21 +745,9 @@ test('edits table settings with navigation, search, live feedback and undo', asy
   await page.goto('/')
   const frame = page.frames().find((frame) => frame.url().includes('designer'))
   const target = frame ?? page
-  await target.waitForFunction(() =>
-    Boolean(
-      (
-        window as unknown as {
-          __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-        }
-      ).__designer,
-    ),
-  )
+  await target.waitForFunction(() => Boolean(window.__designer))
   await target.evaluate(() => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     ctx.events.on('*', console.log)
     const store = ctx.store()
     const node = store.element.add('table')
@@ -915,15 +836,9 @@ test('returns from continuation layout to the original settings workspace', asyn
   await page.goto('/')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
-  await target.waitForFunction(() =>
-    Boolean((window as unknown as { __designer?: unknown }).__designer),
-  )
+  await target.waitForFunction(() => Boolean(window.__designer))
   await target.evaluate(() => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     ctx.events.on('*', console.log)
     const store = ctx.store()
     const node = store.element.add('table')
@@ -949,11 +864,7 @@ test('returns from continuation layout to the original settings workspace', asyn
   const banner = target.locator('[data-tutorial-control="template-done"]')
   await expect(banner).toBeVisible()
   await target.evaluate(() => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     ctx.store().element.add('text')
   })
   await banner.click()
@@ -1023,11 +934,7 @@ test('batch edits common settings with mixed values and preserves exclusive prop
   await expect(size).toHaveValue('32')
   await dialog.getByRole('button', { exact: true, name: '确认' }).click()
   const values = await target.evaluate(() => {
-    const store = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer.store()
+    const store = window.__designer.store()
     const values = store.selection.nodes.map((node) => {
       return {
         size: node.props.fontSize,

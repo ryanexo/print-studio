@@ -221,11 +221,7 @@ test('isolates an untrusted plugin and revokes its commands on unload', async ({
   const result = await page.evaluate(async () => {
     const { createSandboxedPlugin } =
       await import('/@sdk/designer/plugins/sandbox-plugin.ts')
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     const events: string[] = []
     const log = ctx.events.on('*', console.log)
     const off = ctx.events.on('plugin:state-changed', ({ name, status }) => {

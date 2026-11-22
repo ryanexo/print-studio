@@ -15,6 +15,11 @@
   ]"
 />
 
+## 创建模板文档
+
+- `@printstack/print-studio/core` 的 `createSeedDocument()` 创建包含空白 A4 页面和内置示例数据源的新文档。
+- `@printstack/print-studio` 的 `loadBuiltinDocument(key)` 异步读取一份可独立修改的内置模板，支持 `welcome`、`costSheet`、`invoice` 和 `purchaseOrder`。
+
 ## 反序列化行为
 
 `document.load / loadJson` 内部经 `@printstack/print-studio/core` 的 `deserializeDocument`：

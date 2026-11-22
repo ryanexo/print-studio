@@ -2,26 +2,21 @@ import type { Locator, Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 
-import type { EditorContext } from '../packages/print-studio/src/designer/context/editor-context'
-
 async function readText(page: Page, id: string) {
   return page.evaluate((id) => {
-    const context = (window as unknown as { __designer: EditorContext })
-      .__designer
+    const context = window.__designer
     return context.store().element.get(id)?.props.text
   }, id)
 }
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
-  await page.waitForFunction(() =>
-    Boolean((window as unknown as { __designer?: unknown }).__designer),
-  )
+  await page.waitForFunction(() => Boolean(window.__designer))
   await expect(
     page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
   ).toBeHidden()
   await page.evaluate(() => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     ctx.events.on('*', console.log)
     ctx.store().document.create()
   })
@@ -129,7 +124,7 @@ test('pastes at the right-click position and emits the clipboard event', async (
   page,
 }) => {
   const pageId = await page.evaluate(() => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     const store = ctx.store()
     const node = store.element.add('rect', {
       height: 10,
@@ -147,7 +142,7 @@ test('pastes at the right-click position and emits the clipboard event', async (
   const surface = page.locator(`[data-page-surface="${pageId}"]`)
   await surface.scrollIntoViewIfNeeded()
   const scale = await page.evaluate(() => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     return ctx.store().view.pxPerMm
   })
   const pastedEvent = page.waitForEvent('console', {
@@ -166,7 +161,7 @@ test('pastes at the right-click position and emits the clipboard event', async (
     .click()
   await pastedEvent
   const position = await page.evaluate(() => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     const node = ctx.store().selection.primary
     if (!node) {
       throw new Error('Expected a pasted element')
@@ -182,7 +177,7 @@ test('keeps canvas background settings separate from page editing', async ({
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(async () => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     await ctx.commands.execute('view.theme.dark')
     await ctx.commands.execute('canvas.setBackground', 'default')
   })
@@ -195,7 +190,7 @@ test('keeps canvas background settings separate from page editing', async ({
     return getComputedStyle(element).backgroundColor
   })
   const selectedId = await page.evaluate(() => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     const store = ctx.store()
     const node = store.element.add('rect', {
       height: 10,
@@ -230,13 +225,12 @@ test('keeps canvas background settings separate from page editing', async ({
   await expect(background).toHaveCSS('background-color', 'rgb(69, 78, 90)')
   expect(
     await page.evaluate((id) => {
-      const ctx = (window as unknown as { __designer: EditorContext })
-        .__designer
+      const ctx = window.__designer
       return ctx.store().selection.has(id)
     }, selectedId),
   ).toBe(true)
   await page.evaluate(async () => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     await ctx.commands.execute('view.theme.light')
   })
   await expect(background).toHaveCSS('background-color', 'rgb(240, 242, 245)')
@@ -246,7 +240,7 @@ test('keeps canvas background settings separate from page editing', async ({
 test('applies the dark palette and control states', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(async () => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     await ctx.commands.execute('view.theme.dark')
     await ctx.commands.execute('data.manage')
   })
@@ -326,8 +320,7 @@ for (const mode of ['light', 'dark'] as const) {
   test(`uses themed data-source alerts in ${mode} mode`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.evaluate(async (mode) => {
-      const ctx = (window as unknown as { __designer: EditorContext })
-        .__designer
+      const ctx = window.__designer
       await ctx.commands.execute(`view.theme.${mode}`)
       await ctx.commands.execute('data.manage')
     }, mode)
@@ -400,7 +393,7 @@ test('keeps the active thumbnail visible when scrolling the print preview', asyn
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const count = 12
   await page.evaluate(async (count) => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     for (let index = 1; index < count; index++) {
       ctx.store().page.add(210, index === count - 1 ? 50 : 297)
     }
@@ -442,7 +435,7 @@ test('updates the print preview workspace when switching themes', async ({
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(async () => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     await ctx.commands.execute('view.theme.dark')
     await ctx.commands.execute('export.preview')
   })
@@ -475,7 +468,7 @@ test('updates the print preview workspace when switching themes', async ({
   const dark = await previewColors()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.evaluate(async () => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     await ctx.commands.execute('view.theme.light')
   })
   await expect.poll(previewBackground).toBe('rgb(240, 242, 245)')
@@ -488,7 +481,7 @@ test('updates the print preview workspace when switching themes', async ({
   expect(dark?.paper).toBe(light?.paper)
 
   await page.evaluate(async () => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     await ctx.commands.execute('view.theme.dark')
   })
   await expect.poll(previewBackground).toBe('rgb(15, 20, 28)')
@@ -555,9 +548,7 @@ test('saves inline text on selection changes and keeps cancel and undo working',
   page,
 }) => {
   const ids = await page.evaluate(() => {
-    const store = (
-      window as unknown as { __designer: EditorContext }
-    ).__designer.store()
+    const store = window.__designer.store()
     const text = store.element.add('text', { x: 20, y: 20 })
     const other = store.element.add('rect', { x: 20, y: 50 })
     if (!text || !other) {
@@ -574,16 +565,12 @@ test('saves inline text on selection changes and keeps cancel and undo working',
   await page.locator(`[data-element-id="${ids.other}"]`).click()
   await expect.poll(() => readText(page, ids.text)).toBe('修改后的文本')
   await page.evaluate(() => {
-    const store = (
-      window as unknown as { __designer: EditorContext }
-    ).__designer.store()
+    const store = window.__designer.store()
     store.history.undo()
   })
   expect(await readText(page, ids.text)).toBe('Original')
   await page.evaluate(() => {
-    ;(window as unknown as { __designer: EditorContext }).__designer
-      .store()
-      .history.redo()
+    window.__designer.store().history.redo()
   })
   await text.dblclick()
   await editor.fill('Cancelled')
@@ -599,9 +586,7 @@ test('keeps inline text editing active when clicking empty space inside its boun
   page,
 }) => {
   const id = await page.evaluate(() => {
-    const store = (
-      window as unknown as { __designer: EditorContext }
-    ).__designer.store()
+    const store = window.__designer.store()
     const node = store.element.add('text', {
       height: 50,
       width: 80,
@@ -622,9 +607,7 @@ test('keeps inline text editing active when clicking empty space inside its boun
   for (const verticalAlign of ['top', 'middle', 'bottom']) {
     await page.evaluate(
       ({ id, verticalAlign }) => {
-        const store = (
-          window as unknown as { __designer: EditorContext }
-        ).__designer.store()
+        const store = window.__designer.store()
         store.element.updateProps(id, { verticalAlign })
       },
       { id, verticalAlign },
@@ -649,9 +632,7 @@ test('keeps inline text editing active when clicking empty space inside its boun
     await expect
       .poll(() =>
         page.evaluate(() => {
-          return (
-            window as unknown as { __designer: EditorContext }
-          ).__designer.store().selection.editingId
+          return window.__designer.store().selection.editingId
         }),
       )
       .toBe(id)
@@ -666,7 +647,7 @@ test('opens inline text editing at the visible end of overflowing content', asyn
 }) => {
   const source = 'Line of text\n'.repeat(25) + '{{ $document.pageNumber }}\n'
   const id = await page.evaluate((text) => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     const store = ctx.store()
     const node = store.element.add('text', {
       height: 18,
@@ -700,13 +681,11 @@ test('shows a transparent canvas editor with a compact variable button', async (
 }) => {
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
   await page.evaluate(async () => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     await ctx.commands.execute('view.theme.dark')
   })
   const id = await page.evaluate(() => {
-    const store = (
-      window as unknown as { __designer: EditorContext }
-    ).__designer.store()
+    const store = window.__designer.store()
     const node = store.element.add('text', {
       height: 60,
       width: 90,
@@ -742,8 +721,7 @@ test('shows a transparent canvas editor with a compact variable button', async (
   )
   for (const zoom of [0.5, 1.5, 1]) {
     await page.evaluate((zoom) => {
-      const ctx = (window as unknown as { __designer: EditorContext })
-        .__designer
+      const ctx = window.__designer
       ctx.store().view.setZoom(zoom)
     }, zoom)
     const bounds = await actions.boundingBox()
@@ -782,9 +760,7 @@ test('keeps continuous and composed text input in element settings', async ({
   page,
 }) => {
   const id = await page.evaluate(() => {
-    const store = (
-      window as unknown as { __designer: EditorContext }
-    ).__designer.store()
+    const store = window.__designer.store()
     const node = store.element.add('text')
     if (!node) {
       throw new Error('Missing text fixture')
@@ -835,9 +811,7 @@ test('keeps continuous and composed text input in element settings', async ({
   await dialog.getByRole('button', { exact: true, name: '确认' }).click()
   expect(await readText(page, id)).toBe(expected)
   await page.evaluate(() => {
-    ;(window as unknown as { __designer: EditorContext }).__designer
-      .store()
-      .history.undo()
+    window.__designer.store().history.undo()
   })
   expect(await readText(page, id)).toBe('Original')
 })
@@ -846,9 +820,7 @@ test('keeps rotated elements aligned with their controls while dragging at diffe
   page,
 }) => {
   const id = await page.evaluate(() => {
-    const store = (
-      window as unknown as { __designer: EditorContext }
-    ).__designer.store()
+    const store = window.__designer.store()
     const node = store.element.add('rect', {
       height: 16,
       rotation: 27,
@@ -871,9 +843,7 @@ test('keeps rotated elements aligned with their controls while dragging at diffe
   for (const zoom of [0.75, 1.25]) {
     await page.evaluate(
       ({ id, zoom }) => {
-        const store = (
-          window as unknown as { __designer: EditorContext }
-        ).__designer.store()
+        const store = window.__designer.store()
         store.selection.set([id])
         store.view.setZoom(zoom)
       },
@@ -907,9 +877,7 @@ test('keeps rotated elements aligned with their controls while dragging at diffe
     expect(controls.width).toBeCloseTo(moved.width, 0)
     expect(controls.height).toBeCloseTo(moved.height, 0)
     await page.evaluate(() => {
-      ;(window as unknown as { __designer: EditorContext }).__designer
-        .store()
-        .history.undo()
+      window.__designer.store().history.undo()
     })
     const restored = await element.boundingBox()
     expect(restored?.x).toBeCloseTo(start.x, 0)
@@ -1106,7 +1074,7 @@ test('keeps the page in view when changing the hand tool zoom', async ({
   page,
 }) => {
   await page.evaluate(() => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     ctx.commands.invoke('view.zoomFit')
   })
   await page.getByRole('button', { name: '抓手（H）' }).click()
@@ -1128,7 +1096,7 @@ test('keeps the page in view when changing the hand tool zoom', async ({
   )
   await page.mouse.up()
   const before = await canvas.evaluate((element) => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     const view = ctx.store().view
     return {
       x: (element.scrollLeft + element.clientWidth / 2) / view.pxPerMm,
@@ -1139,20 +1107,11 @@ test('keeps the page in view when changing the hand tool zoom', async ({
   await zoom.fill('125')
   await zoom.press('Tab')
   await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          (
-            window as unknown as { __designer: EditorContext }
-          ).__designer.store().view.zoom,
-      ),
-    )
+    .poll(() => page.evaluate(() => window.__designer.store().view.zoom))
     .toBe(1.25)
   await expect(paper).toBeInViewport()
   const after = await canvas.evaluate((element) => {
-    const view = (
-      window as unknown as { __designer: EditorContext }
-    ).__designer.store().view
+    const view = window.__designer.store().view
     return {
       x: (element.scrollLeft + element.clientWidth / 2) / view.pxPerMm,
       y: (element.scrollTop + element.clientHeight / 2) / view.pxPerMm,
@@ -1182,9 +1141,7 @@ test('adds an independent page without first applying a template', async ({
   await dialog.getByRole('button', { exact: true, name: '添加' }).click()
   await added
   const created = await page.evaluate(() => {
-    const { page, template } = (
-      window as unknown as { __designer: EditorContext }
-    ).__designer.store()
+    const { page, template } = window.__designer.store()
     return {
       elements: page.active.elements.length,
       hasTemplate: Boolean(template.resolveFor(page.active)),
@@ -1204,7 +1161,7 @@ test('filters nested layers and edits opacity through the Inspector', async ({
   page,
 }) => {
   const ids = await page.evaluate(() => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     const store = ctx.store()
     const text = store.element.add('text', { name: '过滤目标' })
     const line = store.element.add('line', { name: '备用图层', visible: false })
@@ -1263,13 +1220,12 @@ test('filters nested layers and edits opacity through the Inspector', async ({
   await updated
   expect(
     await page.evaluate((id) => {
-      const ctx = (window as unknown as { __designer: EditorContext })
-        .__designer
+      const ctx = window.__designer
       return ctx.store().element.get(id)?.opacity
     }, ids.other),
   ).toBeCloseTo(0.72)
   await page.evaluate(() => {
-    const ctx = (window as unknown as { __designer: EditorContext }).__designer
+    const ctx = window.__designer
     ctx.commands.invoke('edit.undo')
     ctx.store().selection.set([])
   })

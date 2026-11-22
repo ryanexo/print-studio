@@ -13,7 +13,7 @@
     "build": "turbo run build",
     "web:build": "turbo run build --filter=@printstack/designer-web",
     "lib:build": "pnpm --filter @printstack/print-studio build",
-    "server:build": "pnpm --filter @printstack/saas-server build",
+    "server:build": "turbo run build --filter=@printstack/saas-server",
     "example:build": "turbo run build --filter=@printstack/example-frontend --filter=@printstack/example-backend",
     "docs:build": "turbo run build --filter=@printstack/docs",
     "docs:playground": "pnpm --filter @printstack/docs playground",
@@ -34,6 +34,8 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.65.0",
+    "@printstack/example-contracts": "workspace:*",
+    "@printstack/print-studio": "workspace:*",
     "@types/node": "^24.19.2",
     "axios": "^1.13.6",
     "concurrently": "^9.2.5",

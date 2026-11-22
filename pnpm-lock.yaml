@@ -172,6 +172,12 @@ importers:
       '@playwright/test':
         specifier: 1.65.0
         version: 1.65.0
+      '@printstack/example-contracts':
+        specifier: workspace:*
+        version: link:packages/example-contracts
+      '@printstack/print-studio':
+        specifier: workspace:*
+        version: link:packages/print-studio
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2

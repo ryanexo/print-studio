@@ -66,3 +66,7 @@ const node = createElement('barcode', {
 ## 自定义元素
 
 通过插件 `context.canvas.registerElement(definition, { replace? })` 注册，见 [插件与扩展](./plugins)。
+
+## 钢笔路径几何
+
+从 `@printstack/print-studio` 导入 `readPenPath(props)` 读取钢笔路径的锚点、控制点和视框；`penPointToPage(node, point)` 将路径局部坐标按元素的位置、尺寸和旋转转换为页面坐标。

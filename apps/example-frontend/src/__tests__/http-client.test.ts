@@ -3,18 +3,12 @@ import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { AxiosError, CanceledError } from 'axios'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { HttpResponse } from '../../apps/example-frontend/src/core/http-client'
+import type { HttpResponse } from '../core/http-client'
 
-import { orderApi } from '../../apps/example-frontend/src/api'
-import { templateApi } from '../../apps/example-frontend/src/api/template'
-import {
-  HttpRequestException,
-  HttpResponseException,
-} from '../../apps/example-frontend/src/core/errors'
-import {
-  createHttpClient,
-  defineQuery,
-} from '../../apps/example-frontend/src/core/http-client'
+import { orderApi } from '../api'
+import { templateApi } from '../api/template'
+import { HttpRequestException, HttpResponseException } from '../core/errors'
+import { createHttpClient, defineQuery } from '../core/http-client'
 
 function createJsonAdapter(data: unknown, mediaType = 'application/json') {
   return vi.fn(

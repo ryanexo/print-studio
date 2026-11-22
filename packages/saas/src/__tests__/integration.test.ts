@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
+import type { PrintDocument } from '@printstack/print-studio'
+
+import { createDesigner, createEditorContext } from '@printstack/print-studio'
+import { createSeedDocument } from '@printstack/print-studio/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-
-import type { PrintDocument } from '@/core/types'
-
-import { createSeedDocument } from '@/core/document-model'
-import { createDesigner } from '@/create-designer'
-import { createEditorContext } from '@/designer/context/editor-context'
 
 import type { SaasClient } from '../types'
 

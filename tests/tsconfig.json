@@ -2,24 +2,16 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "paths": {
-      "@/*": ["../packages/print-studio/src/*"],
-      "@printstack/print-studio": ["../packages/print-studio/src/index.ts"],
-      "@printstack/print-studio/core": [
-        "../packages/print-studio/src/core/index.ts"
+      // Playwright 在浏览器中按 Vite URL 加载模块；此处仅解析类型。
+      // SDK 源码 URL 与构建 URL 共用发布产物的声明，避免重复的类型身份。
+      "/@sdk/*": ["../packages/print-studio/dist/*"],
+      "/@sdk/designer/template-library/builtin/*.json": [
+        "../packages/print-studio/src/designer/template-library/builtin/*.json"
       ],
-      "@printstack/print-studio/designer": [
-        "../packages/print-studio/src/designer.ts"
-      ],
-      "/@sdk/*": ["../packages/print-studio/src/*"],
       "/@saas/*": ["../packages/saas/src/*"],
       "/tests/*": ["../apps/designer-web/tests/*"],
       "/dist/lib/*": ["../packages/print-studio/dist/*"]
     }
   },
-  "include": [
-    "**/*.ts",
-    "../vitest.config.ts",
-    "../packages/print-studio/src/vite-env.d.ts",
-    "../packages/print-studio/src/designer/frame/virtual.d.ts"
-  ]
+  "include": ["**/*.ts", "../vitest.config.ts"]
 }
