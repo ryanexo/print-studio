@@ -1,5 +1,8 @@
-import type { Point } from '@/core/geometry'
+import type { Point, Rect } from '@/core/geometry'
 import type { ElementNode } from '@/core/types'
+
+import { pointsAabb } from '@/core/geometry'
+import { isNoColor } from '@/core/render/color'
 
 export interface PenAnchor {
   incoming: Point
@@ -124,11 +127,7 @@ function cubicExtrema(
 }
 
 /** 按实际路径定界，控制手柄可以位于局部定界框外。 */
-export function createPenPatch(
-  anchors: PenAnchor[],
-  closed: boolean,
-  appearance: Record<string, unknown> = {},
-): Pick<ElementNode, 'height' | 'props' | 'rotation' | 'width' | 'x' | 'y'> {
+function penPathBounds(anchors: PenAnchor[], closed: boolean): Rect {
   const points = anchors.map((anchor) => anchor.point)
   const count = closed ? anchors.length : anchors.length - 1
   for (let index = 0; index < count; index += 1) {
@@ -145,11 +144,82 @@ export function createPenPatch(
       }
     }
   }
+  return pointsAabb(points)
+}
+
+export function createPenPageTransform(
+  node: ElementNode,
+  path: Pick<PenPath, 'viewHeight' | 'viewWidth'>,
+) {
+  const radians = (node.rotation * Math.PI) / 180
+  const scaleX = node.width / path.viewWidth
+  const scaleY = node.height / path.viewHeight
+  const cos = Math.cos(radians)
+  const sin = Math.sin(radians)
+
+  function toPage(point: Point): Point {
+    const x = (point.x - path.viewWidth / 2) * scaleX
+    const y = (point.y - path.viewHeight / 2) * scaleY
+    return {
+      x: node.x + node.width / 2 + x * cos - y * sin,
+      y: node.y + node.height / 2 + x * sin + y * cos,
+    }
+  }
+
+  return { cos, scaleX, scaleY, sin, toPage }
+}
+
+export function penPointToPage(node: ElementNode, point: Point): Point {
+  return createPenPageTransform(node, readPenPath(node.props)).toPage(point)
+}
+
+export function getPenLayoutBounds(node: ElementNode): Rect | undefined {
+  const path = readPenPath(node.props)
+  const hasStroke = !isNoColor(node.props.stroke ?? '#333333')
+  const hasFill = path.closed && !isNoColor(node.props.fill)
+  if ((!hasStroke && !hasFill) || path.anchors.length < (path.closed ? 1 : 2)) {
+    return undefined
+  }
+
+  const { cos, scaleX, scaleY, sin, toPage } = createPenPageTransform(
+    node,
+    path,
+  )
+  const anchors = path.anchors.map(({ incoming, outgoing, point }) => {
+    return {
+      incoming: toPage(incoming),
+      outgoing: toPage(outgoing),
+      point: toPage(point),
+    }
+  })
+  const bounds = penPathBounds(anchors, path.closed)
+  if (!hasStroke) {
+    return bounds
+  }
+
+  // 圆端点和圆连接的描边随 SVG 视口缩放和旋转，圆在页面上成为椭圆。
+  const radius = penStrokeWidth(node.props) / 2
+  const padX = radius * Math.hypot(scaleX * cos, scaleY * sin)
+  const padY = radius * Math.hypot(scaleX * sin, scaleY * cos)
+  return {
+    height: bounds.height + 2 * padY,
+    width: bounds.width + 2 * padX,
+    x: bounds.x - padX,
+    y: bounds.y - padY,
+  }
+}
+
+export function createPenPatch(
+  anchors: PenAnchor[],
+  closed: boolean,
+  appearance: Record<string, unknown> = {},
+): Pick<ElementNode, 'height' | 'props' | 'rotation' | 'width' | 'x' | 'y'> {
+  const bounds = penPathBounds(anchors, closed)
   const padding = 0.5
-  const x = Math.min(...points.map((point) => point.x)) - padding
-  const y = Math.min(...points.map((point) => point.y)) - padding
-  const width = Math.max(...points.map((point) => point.x)) - x + padding
-  const height = Math.max(...points.map((point) => point.y)) - y + padding
+  const x = bounds.x - padding
+  const y = bounds.y - padding
+  const width = bounds.width + 2 * padding
+  const height = bounds.height + 2 * padding
   function local(point: Point): Point {
     return { x: point.x - x, y: point.y - y }
   }

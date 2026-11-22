@@ -17,6 +17,7 @@ const elementManifest = new Map(
         canExpand: definition.worker?.canExpand,
         canPaginate: definition.canPaginate,
         definition,
+        getLayoutBounds: definition.getLayoutBounds,
         html: definition.worker?.html,
         measureSize: definition.measureSize,
         overflow: definition.overflow,
@@ -56,6 +57,7 @@ export function getWorkerCapabilities(
       if (
         !definition ||
         !manifest ||
+        (expand && definition.getLayoutBounds !== manifest.getLayoutBounds) ||
         definition.measureSize !== manifest.measureSize ||
         definition.paginate !== manifest.paginate ||
         definition.canPaginate !== manifest.canPaginate ||

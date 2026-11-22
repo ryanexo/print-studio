@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import type { FollowBlock, PageNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
 import { resolveLayoutTarget } from '@/core/follow-block'
-import { getLayoutBounds } from '@/core/follow-layout'
+import { getLayoutBounds } from '@/core/layout-bounds'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { useElementRegistryQuery } from '@/designer/context/use-element-definition'
 import { beginMoveDrag } from '@/designer/interactions/move'
 import { trans } from '@/locales/runtime'
 
@@ -16,7 +15,7 @@ import { blockBadgeStyle } from './block-badge-style'
 
 const props = defineProps<{ page: PageNode; pxPerMm: number }>()
 const ctx = useEditorContext()
-const blocks = computed(() => {
+const blocks = useElementRegistryQuery((elements) => {
   return ctx
     .store()
     .followBlock.getByPage(props.page.id)
@@ -27,6 +26,7 @@ const blocks = computed(() => {
           props.page.elements.filter((node) =>
             block.elementIds.includes(node.id),
           ),
+          elements,
         ),
       }
     })

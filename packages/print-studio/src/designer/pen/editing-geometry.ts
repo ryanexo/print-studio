@@ -3,20 +3,13 @@ import type { ElementNode } from '@/core/types'
 import type { ElementPatch } from '@/designer-types'
 import type { PenAnchor } from '@/elements/pen/geometry'
 
-import { createPenPatch, readPenPath } from '@/elements/pen/geometry'
+import {
+  createPenPageTransform,
+  createPenPatch,
+  readPenPath,
+} from '@/elements/pen/geometry'
 
 export type PenControl = keyof PenAnchor
-
-export function penPointToPage(node: ElementNode, point: Point): Point {
-  const path = readPenPath(node.props)
-  const radians = (node.rotation * Math.PI) / 180
-  const x = (point.x / path.viewWidth - 0.5) * node.width
-  const y = (point.y / path.viewHeight - 0.5) * node.height
-  return {
-    x: node.x + node.width / 2 + x * Math.cos(radians) - y * Math.sin(radians),
-    y: node.y + node.height / 2 + x * Math.sin(radians) + y * Math.cos(radians),
-  }
-}
 
 export function penPointFromPage(node: ElementNode, point: Point): Point {
   const path = readPenPath(node.props)
@@ -69,7 +62,8 @@ export function createPenEditPatch(
 ): ElementPatch {
   const path = readPenPath(node.props)
   const patch = createPenPatch(anchors, path.closed)
-  const center = penPointToPage(node, {
+  const { toPage } = createPenPageTransform(node, path)
+  const center = toPage({
     x: patch.x + patch.width / 2,
     y: patch.y + patch.height / 2,
   })

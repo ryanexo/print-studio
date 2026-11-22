@@ -5,7 +5,7 @@ import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest'
 import type { PastePosition } from '@/designer-types'
 
 import { NO_TEMPLATE_ID } from '@/core/document-model'
-import { getLayoutBounds } from '@/core/follow-layout'
+import { getLayoutBounds } from '@/core/layout-bounds'
 import { registerBuiltinElements } from '@/elements'
 
 import { defineEditorStore } from '../stores/editor-store'

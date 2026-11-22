@@ -1,10 +1,11 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createElement, createPage } from '@/core/document-model'
 import { ElementRegistry } from '@/core/element-registry'
-// @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
 import { rectElement } from '@/elements/definitions/rect-element'
+import { createAnchor } from '@/elements/pen/geometry'
 
 import { HtmlParser } from '../html/html-parser'
 import { PdfParser } from '../pdf/pdf-parser'
@@ -35,6 +36,41 @@ describe('parser error propagation', () => {
     ).resolves.toBeInstanceOf(Blob)
     expect(warnings).toHaveLength(1)
     expect(drawElement).not.toHaveBeenCalled()
+  })
+
+  it('allocates raster space for a rotated pen stroke outside the node box', async () => {
+    const sizes: number[][] = []
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+      function (this: HTMLCanvasElement) {
+        sizes.push([this.width, this.height])
+        return null
+      },
+    )
+    const page = createPage()
+    page.elements.push(
+      createElement('pen-path', {
+        height: 20,
+        props: {
+          anchors: [
+            createAnchor({ x: 0, y: 5 }),
+            createAnchor({ x: 20, y: 5 }),
+          ],
+          strokeWidth: 4,
+          viewHeight: 10,
+          viewWidth: 20,
+        },
+        rotation: 90,
+        width: 20,
+        x: 15,
+        y: 20,
+      }),
+    )
+
+    await new PdfParser().parse(
+      { name: 'Pen', pages: [page], version: '1.0' },
+      { rasterPxPerMm: 10 },
+    )
+    expect(sizes).toContainEqual([200, 240])
   })
 
   it.each(['html', 'pdf', 'rotatedPdf'] as const)(

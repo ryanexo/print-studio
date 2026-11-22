@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 
+import type { ElementRegistry } from '@/core/element-registry'
 import type { FollowBlock, LayoutTarget } from '@/core/types'
 
 import { createId } from '@/core/document-model'
@@ -9,7 +10,8 @@ import {
   pruneFollowBlocks,
   resolveLayoutTarget,
 } from '@/core/follow-block'
-import { computeFollowGapUpdates, getLayoutBounds } from '@/core/follow-layout'
+import { computeFollowGapUpdates } from '@/core/follow-layout'
+import { getLayoutBounds } from '@/core/layout-bounds'
 import { trans } from '@/locales/runtime'
 
 import type { createDocumentStore } from './document-store'
@@ -19,6 +21,7 @@ import type { createUiStore } from './ui-store'
 
 export function createFollowBlockStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
+  elements?: ElementRegistry
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
   selection: Pick<ReturnType<typeof createSelectionStore>, 'ids'>
   ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
@@ -98,6 +101,7 @@ export function createFollowBlockStore(deps: {
         deps.document.data,
         movedElementIds,
         reshapedElementIds,
+        deps.elements,
       )) {
         const block = find.value(id)
         if (block) {
@@ -137,9 +141,11 @@ export function createFollowBlockStore(deps: {
         resolveLayoutTarget(document, pageId, target)?.elementIds ?? []
       const bounds = getLayoutBounds(
         (page?.elements ?? []).filter((node) => elementIds.includes(node.id)),
+        deps.elements,
       )
       const targetBounds = getLayoutBounds(
         (page?.elements ?? []).filter((node) => targetIds.includes(node.id)),
+        deps.elements,
       )
 
       if (!bounds || !targetBounds) {

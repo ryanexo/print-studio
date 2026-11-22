@@ -12,8 +12,9 @@ import {
   resolvePath,
 } from './data-context'
 import { cloneElement } from './document-model'
-import { getLayoutBounds } from './follow-layout'
+import { resolveElementRegistry } from './element-registry'
 import { translateNodePatch } from './geometry'
+import { getLayoutBounds } from './layout-bounds'
 import { getRepeatColumnCount, layoutRepeatItems } from './repeat-layout'
 
 export interface MaterializedPlacement extends RepeatLayoutCursor {
@@ -41,6 +42,7 @@ export function* expandRepeatGroup(options: {
     return
   }
 
+  const registry = resolveElementRegistry(context)
   const resolvedItems = items.map((item, index) => {
     const child = createChildContext(context, {
       collectionPath: group.collection,
@@ -52,7 +54,7 @@ export function* expandRepeatGroup(options: {
     })
 
     return {
-      bounds: getLayoutBounds(elements) ?? options.bounds,
+      bounds: getLayoutBounds(elements, registry) ?? options.bounds,
       elements,
     }
   })

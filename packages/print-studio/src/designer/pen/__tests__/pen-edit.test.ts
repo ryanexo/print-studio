@@ -17,6 +17,7 @@ import { createPenElement } from '@/elements/definitions/pen-element'
 import {
   createAnchor,
   createPenPatch,
+  penPointToPage,
   readPenPath,
 } from '@/elements/pen/geometry'
 
@@ -24,7 +25,6 @@ import {
   createPenEditPatch,
   movePenControl,
   penPointFromPage,
-  penPointToPage,
 } from '../editing-geometry'
 
 registerBuiltinElements()

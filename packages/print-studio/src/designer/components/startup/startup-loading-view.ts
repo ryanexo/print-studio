@@ -1,4 +1,4 @@
-import logoUrl from '@/assets/logo.png?inline'
+import logoUrl from '@/assets/logo.png?url'
 
 import css from './startup-loading.css?inline'
 
