@@ -19,17 +19,42 @@ import { createRenderRuntime } from '@/parser'
 
 import type { createConfigStore } from './config-store'
 
+/**
+ * 渲染 store：HTML / PDF 渲染任务的执行、取消与暂停控制。
+ *
+ * 职责：
+ * - `html(document, input, options, execution)` / `pdf(...)`：以文档与打印数据的快照执行渲染，
+ *   返回 `{ output, warnings, execution }`，进度经 `progress` 暴露并透传 `onProgress` 回调；
+ * - 任务互斥：已有任务运行时再次发起抛出 `InvalidStateError`；
+ * - 取消：`cancel()` 中止当前任务；`execution.signal` 中止时任务一并取消；
+ * - 暂停 / 恢复：`pause()` / `resume()` 让任务在阶段边界等待；内置渲染任务可暂停（`pausable`），
+ *   外部任务经 `runExternal` 执行时不可暂停；
+ * - `lastExecution`：最近一次任务的执行信息。
+ *
+ * 渲染配置（含 worker 开关）来自 config store；store 销毁时取消任务并释放渲染运行时。
+ * 经聚合入口装配依赖，通过 `store.rendering.*` 命名空间访问。
+ *
+ * @example
+ * ```ts
+ * const { output } = await store.rendering.html(store.document.data)
+ * ```
+ */
 export function createRenderingStore(deps: {
   config: Pick<ReturnType<typeof createConfigStore>, 'data'>
   elements?: ElementRegistry
   parsers?: ParserRegistry
 }) {
   return defineStore('editor-rendering', () => {
+    /** 最近一次渲染任务的执行信息。 */
     const lastExecution = ref<null | RenderExecution>(null)
     const activeController = ref<AbortController | null>(null)
+    /** 是否有渲染任务正在执行。 */
     const active = ref(false)
+    /** 当前任务是否处于暂停等待。 */
     const paused = ref(false)
+    /** 当前任务是否支持暂停。 */
     const pausable = ref(true)
+    /** 当前任务的渲染进度。 */
     const progress = ref<RenderProgress>({
       completed: 0,
       stage: 'prepare',
@@ -102,6 +127,11 @@ export function createRenderingStore(deps: {
       })
     }
 
+    /**
+     * 在渲染任务的取消信号保护下执行外部异步任务。
+     *
+     * 占用渲染任务槽（互斥）且不可暂停；任务通过 `signal` 感知取消。
+     */
     function runExternal<Result>(
       task: (signal: AbortSignal) => Promise<Result>,
     ): Promise<Result> {
@@ -158,18 +188,21 @@ export function createRenderingStore(deps: {
       }
     }
 
+    /** 中止当前渲染任务；任务暂停等待时一并唤醒。 */
     function cancel(): void {
       activeController.value?.abort(new SilentException('Render cancelled'))
       pausedResolve?.()
       pausedResolve = undefined
     }
 
+    /** 暂停当前可暂停的渲染任务，任务在下一阶段边界等待。 */
     function pause(): void {
       if (activeController.value && pausable.value) {
         paused.value = true
       }
     }
 
+    /** 恢复暂停中的渲染任务。 */
     function resume(): void {
       paused.value = false
       pausedResolve?.()

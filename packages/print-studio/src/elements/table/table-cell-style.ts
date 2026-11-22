@@ -7,6 +7,7 @@ import type {
   TableVAlign,
 } from './table-style'
 
+/** 解析后的单元格最终样式，HTML / PDF 渲染直接消费；字号单位 pt，内边距单位 mm。 */
 export interface ResolvedTableCellStyle {
   align: TableHAlign
   background: string
@@ -19,9 +20,15 @@ export interface ResolvedTableCellStyle {
   wrap: boolean
 }
 
+/** 留空单元格渲染时使用的字号（pt）。 */
 export const TABLE_BLANK_CELL_FONT_SIZE_PT = 2
+/** 留空单元格渲染时使用的内边距（mm）。 */
 export const TABLE_BLANK_CELL_PADDING_MM = 0
 
+/**
+ * 解析表头单元格生效样式：列 headerStyle 逐属性优先，
+ * 其后回退表头统一配置（headerXxx）与列基础属性，缺省加粗、垂直居中。
+ */
 export function resolveTableHeaderStyle(
   props: TableProps,
   column: TableColumn,
@@ -40,6 +47,12 @@ export function resolveTableHeaderStyle(
   }
 }
 
+/**
+ * 解析表体单元格生效样式：列 bodyStyle 逐属性优先，
+ * 其后回退表体统一配置（bodyXxx），缺省左对齐、垂直居中。
+ *
+ * @param background - 基础背景（如斑马纹底色）；列样式未设置背景时使用。
+ */
 export function resolveTableBodyStyle(
   props: TableProps,
   column?: TableColumn,
@@ -59,6 +72,10 @@ export function resolveTableBodyStyle(
   }
 }
 
+/**
+ * 按布局单元格解析最终样式：行类型决定表头 / 表体基准，
+ * 叠加斑马纹背景与单元格级覆盖（override），留空单元格使用占位字号与内边距。
+ */
 export function resolveTableCellStyle(
   props: TableProps,
   cell: TableLayoutCell,

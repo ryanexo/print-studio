@@ -22,6 +22,24 @@ import { createOutputFacade } from './output'
 import { createPagesFacade } from './pages'
 import { createStateFacade } from './state'
 
+/**
+ * 将编辑器上下文组装为 {@link Designer} 门面：把命令与 store 能力按域
+ * （document / page / template / edit / selection / output / state 等）
+ * 暴露为集成 API，并通过 `mount()` 挂载可视化界面。
+ *
+ * @param ctx - 编辑器上下文，门面操作的执行后端。
+ * @param options - 门面配置；`defaultElementType` 为集成 API 创建元素时
+ * 省略 `type` 的缺省元素类型。
+ * @param onDispose - 门面释放后的回调。
+ * @returns 设计器门面；释放经 `dispose()`，视图挂载 / 卸载经 `mount()` / `unmount()`。
+ *
+ * @example
+ * ```ts
+ * const context = createEditorContext({ storage: false })
+ * const studio = createDesignerFacade(context)
+ * await studio.mount({ el: container })
+ * ```
+ */
 export function createDesignerFacade(
   ctx: EditorContext,
   options: Pick<DesignerOptions, 'defaultElementType'> = {},
@@ -56,6 +74,7 @@ export function createDesignerFacade(
     },
   })
 
+  /** 校验循环区块成员：元素须位于同一文档页面、互不重复且未被其他循环区块占用。 */
   function validateRepeatMembers(
     pageId: string,
     elementIds: string[],
@@ -94,6 +113,7 @@ export function createDesignerFacade(
     },
   })
 
+  /** 取模板页句柄；`side` 指定主页或偶数页，模板缺失或未启用双面时返回 `undefined`。 */
   function templatePage(
     reference: EntityReference,
     side: 'even' | 'odd' = 'odd',
@@ -125,6 +145,7 @@ export function createDesignerFacade(
     }
   }
 
+  /** 取模板句柄：实体句柄附带主页（`page`）与偶数页（`evenPage`）访问。 */
   function getTemplate(reference: EntityReference) {
     const handle = templates.get(reference)
     if (!handle) {
@@ -158,13 +179,14 @@ export function createDesignerFacade(
     onDispose?.()
   }
 
+  /** 卸载已挂载的设计器视图；未挂载时无操作。 */
   function unmountDesigner(): void {
     const mounted = mountedDesigner
     mountedDesigner = undefined
     mounted?.unmount()
   }
 
-  /** 统一挂载入口：纯输出用法不加载视图运行时。 */
+  /** 统一挂载入口：把设计器视图挂载到目标容器并等待就绪。 */
   async function mountDesigner(options: DesignerMountOptions): Promise<void> {
     if (disposed) {
       throw new Error('Designer has been disposed')
@@ -180,6 +202,7 @@ export function createDesignerFacade(
     await mountedDesigner.ready
   }
 
+  /** 解析挂载目标：接受元素或 CSS 选择器；目标不存在时抛错。 */
   function resolveMountTarget(el: HTMLElement | string): HTMLElement {
     if (typeof document === 'undefined') {
       throw new Error('A designer requires an HTML container in a browser')

@@ -19,6 +19,27 @@ import type { createHistoryStore } from './history-store'
 import type { createSelectionStore } from './selection-store'
 import type { createUiStore } from './ui-store'
 
+/**
+ * 跟随块（FollowBlock）领域 store：成员元素排布在目标下方并保持固定垂直间距。
+ *
+ * 职责与语义：
+ * - 创建（`create`）、更新（`update`）、删除（`remove`）与成员增减
+ *   （`addMembers` / `removeMembers`），成员空缺的区块会被自动修剪；
+ * - 写入前校验跟随链（`getSaveIssue`），冲突时提示原因并拒绝保存；
+ * - `syncGaps` 在元素被移动或重塑后按跟随链重算并回写间距；
+ * - 查询：`find` 按 id、`getByPage` / `getByElements` 返回集合、
+ *   `selected` 返回完整覆盖当前选区的区块、`getJoinable` 返回可并入
+ *   当前选中元素的区块。
+ *
+ * 经 `store.followBlock.*` 命名空间访问：
+ *
+ * @example
+ * ```ts
+ * const editor = useEditorStore()
+ * editor.followBlock.create(pageId, memberIds, { id: targetId, kind: 'element' })
+ * editor.followBlock.update(blockId, { gap: 6 })
+ * ```
+ */
 export function createFollowBlockStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   elements?: ElementRegistry
@@ -76,6 +97,7 @@ export function createFollowBlockStore(deps: {
       }
     }
 
+    /** 校验候选区块写入后的整条跟随链，返回冲突问题的翻译键。 */
     function getSaveIssue(block: FollowBlock): string | undefined {
       const candidate = {
         ...deps.document.data,
@@ -93,6 +115,7 @@ export function createFollowBlockStore(deps: {
       return undefined
     }
 
+    /** 元素被移动或重塑后，按跟随链重算并回写各区块的间距。 */
     function syncGaps(
       movedElementIds: readonly string[],
       reshapedElementIds: readonly string[] = [],

@@ -7,12 +7,14 @@ import type {
 
 import { pruneElementGroups } from './element-group'
 
+/** 与一组元素关联的跨元素布局结构快照：元素组、跟随块与循环区块。 */
 export interface LayoutReferences {
   elementGroups: ElementGroup[]
   followBlocks: FollowBlock[]
   repeatGroups: RepeatGroup[]
 }
 
+/** 从文档中摘取完全由指定元素构成的布局引用（深拷贝），供复制元素时随行携带。 */
 export function captureLayoutReferences(
   document: PrintDocument,
   elementIds: string[],
@@ -33,6 +35,14 @@ export function captureLayoutReferences(
   )
 }
 
+/**
+ * 把捕获的布局引用写入目标文档：各结构 id 重新生成，成员元素与跟随块目标
+ * 按 `elementIds` / 各 id 映射重定向到目标页面；目标链断裂的跟随块被丢弃。
+ *
+ * @param elementIds 原元素 id → 新元素 id 的映射
+ * @param pageId 副本落在的目标页面
+ * @param createId 新 id 工厂
+ */
 export function copyLayoutReferences(
   document: PrintDocument,
   references: LayoutReferences,

@@ -29,8 +29,8 @@ export function getErrorRuntime(): ErrorRuntime {
 }
 
 /**
- * report 钩子：决策 report !== false 时必经。dev 下保留完整堆栈便于定位，
- * prod 暂不输出（接上报 / 告警时只改此函数，宿主自行负责脱敏与采样）。
+ * report 回调：处理决定 `report !== false` 时调用。dev 输出错误与完整堆栈到
+ * console 便于定位；生产环境不输出。
  */
 function reportCapturedError(event: ErrorEvent, decision: ErrorDecision): void {
   if (import.meta.env.DEV) {
@@ -111,6 +111,13 @@ function createUnexpectedErrorRule(ctx: EditorContext): ErrorRule {
   }
 }
 
+/**
+ * 异常展示策略插件：设计器异常展示的统一生效处。
+ *
+ * 在错误运行时前置领域异常规则（携带 `userMessage` 的 DesignerException 直接
+ * toast，同文案 2 秒内去重）与意外错误兜底规则（限流通用提示），并把
+ * `command:error` 事件桥接进错误运行时。
+ */
 export const errorHandlingPlugin: DesignerPlugin = {
   get description() {
     return trans('designer.errorHandling.pluginDescription')

@@ -6,13 +6,24 @@ import type { InspectorField, InspectorSection } from '@/core/types'
 import { isNoColor } from '@/core/render/color'
 import { trans } from '@/locales/runtime'
 
+/** 形状类元素（矩形 / 椭圆 / 线条）的公共外观属性。 */
 export interface ShapeProps {
+  /** 边框线型：`solid` / `dashed` / `dotted`。 */
   dash: string
+  /** 填充色；`transparent` 表示不填充。 */
   fill: string
+  /** 边框色；`transparent` 表示无边框。 */
   stroke: string
+  /** 边框宽度（mm）。 */
   strokeWidth: number
 }
 
+/**
+ * 形状类元素共用的「样式」属性面板区块：填充色、边框色、边框宽度、边框线型，
+ * 并把 extra 中的元素专属字段追加到区块末尾。
+ *
+ * @param extra - 元素专属的附加字段（如矩形的圆角）。
+ */
 export const shapeColorSections = (
   extra: InspectorField[] = [],
 ): InspectorSection[] => [

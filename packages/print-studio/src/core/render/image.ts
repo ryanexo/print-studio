@@ -9,6 +9,15 @@ export { DEFAULT_IMAGE_LOAD_TIMEOUT_MS } from '../runtime-config'
  * PDF 解析器需要把图片转为 dataURL（http 图片尝试 fetch，失败返回 null）。
  */
 
+/**
+ * 加载图片元素：http(s) 图片自动启用跨域加载，支持超时与取消。
+ *
+ * @param src - 图片地址。
+ * @param signal - 取消信号；中止后以 `signal.reason` 拒绝。
+ * @param imageLoadTimeoutMs - 加载超时（毫秒）；传 `null` 表示不限时。
+ * @returns 加载完成的图片元素。
+ * @throws 加载失败时以错误对象拒绝，超时以 TimeoutError 拒绝。
+ */
 export function loadImageElement(
   src: string,
   signal?: AbortSignal,

@@ -4,6 +4,22 @@ import { defineComponent, ErrorCodes, onErrorCaptured, shallowRef } from 'vue'
 
 import type { ErrorRuntime } from './core'
 
+/**
+ * 错误边界组件：捕获子组件树的渲染错误并汇入错误运行时，渲染降级内容。
+ *
+ * 子树错误经 `runtime.capture` 汇入，并通过 `fallback` 插槽渲染降级内容
+ * （插槽参数为 `error` 与 `reset`）；事件处理器中的错误只汇入运行时，不触发降级内容。
+ *
+ * @example
+ * ```vue
+ * <ErrorBoundary :runtime="errors">
+ *   <EditorView />
+ *   <template #fallback="{ error, reset }">
+ *     <button @click="reset">重试</button>
+ *   </template>
+ * </ErrorBoundary>
+ * ```
+ */
 export const ErrorBoundary = defineComponent({
   name: 'ErrorBoundary',
   props: {

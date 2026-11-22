@@ -2,13 +2,16 @@
  * 颜色工具：属性中统一存储 hex 字符串（#rrggbb），渲染时按需转换。
  */
 
+/** RGB 颜色通道值（0–255）。 */
 export interface Rgb {
   b: number
   g: number
   r: number
 }
 
+/** 带透明度的 RGB 颜色。 */
 export interface Rgba extends Rgb {
+  /** 透明度（0–1）。 */
   alpha: number
 }
 
@@ -34,6 +37,10 @@ export function parseHexColor(value: unknown): null | Rgb {
   }
 }
 
+/**
+ * 解析 CSS 颜色值：支持 `#rgb` / `#rgba` / `#rrggbb` / `#rrggbbaa`
+ * 与 `rgb()` / `rgba()` 函数（含百分比、空格或逗号分隔）；无效返回 `null`。
+ */
 export function parseCssColor(value: unknown): null | Rgba {
   if (typeof value !== 'string') {
     return null
@@ -91,6 +98,7 @@ export function parseCssColor(value: unknown): null | Rgba {
   return { alpha, b: values[2], g: values[1], r: values[0] }
 }
 
+/** 解析 CSS 颜色并按 alpha 与白色混合，返回不透明的 `#rrggbb` 值；无效返回 `null`。 */
 export function resolvePdfColor(value: unknown): null | string {
   const color = parseCssColor(value)
   if (!color) {
@@ -116,10 +124,12 @@ export function isNoColor(value: unknown): boolean {
   )
 }
 
+/** 将 RGB 值序列化为 `rgb(r, g, b)` 字符串。 */
 export function rgbToCss(rgb: Rgb): string {
   return `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`
 }
 
+/** 解析页面背景色：无色或缺省时返回白色 `#ffffff`；解析失败的值原样返回。 */
 export function resolvePageBackground(value: string | undefined): string {
   if (value === undefined || isNoColor(value)) {
     return '#ffffff'

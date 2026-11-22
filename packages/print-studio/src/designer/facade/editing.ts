@@ -12,6 +12,13 @@ import type { EntityReference, FacadeAccess } from './entities'
 
 import { entityId } from './entities'
 
+/**
+ * 创建编辑操作与选区门面：对应 `Designer` 的 `edit` 与 `selection` 域。
+ * `edit` 面向当前选中元素执行对齐、分布、复制粘贴与图层调整；
+ * `selection` 提供选中元素的读取与设置。
+ *
+ * @param access - 门面访问层。
+ */
 export function createEditingFacade(access: FacadeAccess) {
   return {
     edit: {

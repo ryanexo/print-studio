@@ -9,6 +9,7 @@ import { createRenderCanvas, getRenderContext } from './canvas'
  * 保证所见即所得。
  */
 
+/** 文本元素可选字体族列表：`label` 为本地化显示名，`value` 为 CSS font-family 值。 */
 export const FONT_FAMILIES = [
   {
     get label() {
@@ -84,7 +85,7 @@ const CJK_FAMILIES = new Set([
   'SimSun',
 ])
 
-/** jsPDF 内置字体映射 */
+/** CSS 字体族到 jsPDF 内置字体名的映射；未列出的字族按 helvetica 处理。 */
 export const PDF_BUILTIN_FONT: Record<string, string> = {
   Arial: 'helvetica',
   'Courier New': 'courier',
@@ -94,6 +95,7 @@ export const PDF_BUILTIN_FONT: Record<string, string> = {
   'Times New Roman': 'times',
 }
 
+/** 文本样式的最小字段集，供本模块的测量与换行函数使用。 */
 export interface TextStyleLike {
   fontFamily: string
   fontSize: number
@@ -102,10 +104,12 @@ export interface TextStyleLike {
   letterSpacing?: number
 }
 
+/** 判断文本是否仅含拉丁字符（含 Latin-1 扩充），可用于 jsPDF 内置字体的矢量路径。 */
 export function isLatinOnly(text: string): boolean {
   return LATIN_ONLY.test(text)
 }
 
+/** 判断字体族是否为中文字族；中文字族的文本在 PDF 端按光栅化路径渲染。 */
 export function isCjkFamily(family: string): boolean {
   return CJK_FAMILIES.has(family)
 }
@@ -130,6 +134,9 @@ function getMeasureContext() {
   return measureContext
 }
 
+/**
+ * 测量单行文本宽度（CSS 像素），含字间距（除最后一个字符外逐字符累加）。
+ */
 export function measureTextWidth(
   text: string,
   fontCss: string,

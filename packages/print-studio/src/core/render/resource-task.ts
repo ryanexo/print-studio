@@ -1,11 +1,25 @@
 import { DesignerException } from '@/core/errors'
 import { trans } from '@/locales/runtime'
 
+/** 资源任务执行选项。 */
 export interface ResourceExecutionOptions {
+  /** 外部取消信号；中止后任务以中止原因拒绝。 */
   signal?: AbortSignal
+  /** 超时毫秒数；缺省为 60000，须为正的有限数。 */
   timeoutMs?: number
 }
 
+/**
+ * 运行带超时与取消的异步资源任务。
+ *
+ * 任务自身的取消信号在超时或外部中止时触发，供 `operation` 内部中断；
+ * 超时以领域异常（code `render.resource-timeout`）拒绝，中止以
+ * `options.signal.reason` 拒绝。
+ *
+ * @param operation - 资源加载操作，接收任务自身的取消信号。
+ * @param options - 执行选项。
+ * @throws DesignerException 超时或外部中止时抛出。
+ */
 export async function runResourceTask<Result>(
   operation: (signal: AbortSignal) => Promise<Result>,
   options: ResourceExecutionOptions = {},

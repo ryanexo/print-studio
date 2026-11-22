@@ -25,6 +25,7 @@ import { getElementLayoutBounds, getLayoutBounds } from './layout-bounds'
 import { getPageContentRect } from './page-layout'
 import { expandRepeatGroup } from './repeat-expand'
 
+/** expandFlowPage 的选项。 */
 interface FlowExpandContext {
   context: DataContext
   document: PrintDocument
@@ -34,12 +35,18 @@ interface FlowExpandContext {
   warnings: WarningCollector
 }
 
+/** 流式排布的根项：循环区块或可分页元素，携带展开方法与设计起始 Y。 */
 interface FlowRoot {
   expand: (cursor: RepeatLayoutCursor) => Iterable<MaterializedPlacement>
   target: LayoutTarget
   y: number
 }
 
+/**
+ * 流式展开页面：把循环区块、跟随块与可分页元素按设计 Y 顺序串联排布，
+ * 依序向下流动、页尾自动换页，跟随块挂接到目标落点之后；其余静态元素仅保留在首页。
+ * 返回各输出页的元素列表（已按设计时元素顺序排序）。
+ */
 export function expandFlowPage(options: FlowExpandContext): ElementNode[][] {
   const { context, document, page, warnings } = options
   const groups = (document.repeatGroups ?? []).filter(
@@ -125,6 +132,7 @@ export function expandFlowPage(options: FlowExpandContext): ElementNode[][] {
   })
 }
 
+/** 构建流式排布的根项：循环区块与可分页元素，按设计起始 Y 升序排列。 */
 function createFlowRoots(
   options: FlowExpandContext,
   groups: RepeatGroup[],
@@ -166,6 +174,7 @@ function createFlowRoots(
   return roots.sort((first, second) => first.y - second.y)
 }
 
+/** 把跟随块成员平移到目标落点下方（间隔 gap），放不下时换页；成员横向保持原位。 */
 function placeFollowBlock(
   options: FlowExpandContext,
   block: FollowBlock,
@@ -208,7 +217,7 @@ function placeFollowBlock(
       copy.visible = false
       return copy
     }
-    // 成员无法在单页内完整容纳时保持原样溢出，不再分块
+    // 成员无法在单页内完整容纳时保持原样溢出，按整块输出
     if (chunks?.length === 1) {
       Object.assign(copy, {
         height: chunks[0].height,
@@ -220,6 +229,7 @@ function placeFollowBlock(
   return { bottomY: top + bounds.height, draftIndex, elements }
 }
 
+/** 把单个可分页元素放到游标下方：支持分页的元素逐块产出，否则整块产出。 */
 function* placeFlowElement(
   options: FlowExpandContext,
   source: ElementNode,
@@ -268,6 +278,7 @@ function* placeFlowElement(
   }
 }
 
+/** 整块放置元素：当前页放不下时移到下一页内容区顶部。 */
 function placeWholeElement(
   node: ElementNode,
   draftIndex: number,

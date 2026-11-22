@@ -6,17 +6,23 @@
 
 import JsBarcode from 'jsbarcode'
 
+/** 条形码绘制参数。 */
 export interface BarcodeOptions {
+  /** 背景色。 */
   background: string
+  /** 是否在条码下方显示文本值。 */
   displayValue: boolean
   /** 字号（pt） */
   fontSize: number
+  /** 条码格式，如 `'CODE128'`、`'EAN13'`。 */
   format: string
+  /** 条码颜色。 */
   lineColor: string
   /** 静默区边距（mm） */
   margin: number
 }
 
+/** 条形码渲染结果。 */
 export interface BarcodeRenderResult {
   height: number
   /** SVG 标记，width/height 属性为原始渲染尺寸（CSS px） */
@@ -40,7 +46,12 @@ function barcodeRenderOptions(options: BarcodeOptions) {
   }
 }
 
-/** 渲染失败（值与格式不匹配等）返回 null，调用方显示占位提示 */
+/**
+ * 将条形码渲染为 SVG 标记（HTML 端使用，矢量打印质量更好）。
+ *
+ * @returns SVG 字符串与内容宽高（CSS px）；值为空、与格式不匹配等渲染失败时
+ * 返回 `null`，调用方显示占位提示。
+ */
 export function renderBarcodeSvg(
   value: string,
   options: BarcodeOptions,
@@ -62,7 +73,16 @@ export function renderBarcodeSvg(
   }
 }
 
-/** 渲染到 canvas（同步），scale 为物理像素放大倍数，提高打印清晰度 */
+/**
+ * 将条形码渲染为 Canvas（PDF 端使用）：保持纵横比居中放入目标框。
+ *
+ * @param value - 条码内容。
+ * @param options - 条码绘制参数。
+ * @param targetWidthPx - 目标框宽度（CSS px）。
+ * @param targetHeightPx - 目标框高度（CSS px）。
+ * @param scale - 物理像素放大倍数，提高打印清晰度；缺省为 3。
+ * @returns 渲染后的 Canvas；值为空或渲染失败时返回 `null`。
+ */
 export function renderBarcodeCanvas(
   value: string,
   options: BarcodeOptions,

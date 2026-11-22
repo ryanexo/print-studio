@@ -25,6 +25,7 @@ const previews: [string, Component][] = [
   ['text', TextPreview],
 ]
 
+/** 内置元素预览插件：为未声明预览组件的元素注册画布预览，元素注册表变化时补齐。 */
 export const elementPreviewsPlugin: DesignerPlugin = {
   name: 'builtin:element-previews',
   setup(ctx) {

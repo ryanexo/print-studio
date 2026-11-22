@@ -9,22 +9,27 @@ export const PX_PER_MM = 96 / 25.4
 /** 1 磅 = 1/72 英寸 */
 export const MM_PER_PT = 25.4 / 72
 
+/** 毫米 → CSS 像素；`zoom` 为画布缩放比例。 */
 export function mmToPx(mm: number, zoom = 1): number {
   return mm * PX_PER_MM * zoom
 }
 
+/** CSS 像素 → 毫米；`zoom` 为画布缩放比例。 */
 export function pxToMm(px: number, zoom = 1): number {
   return px / (PX_PER_MM * zoom)
 }
 
+/** 磅 → 毫米。 */
 export function ptToMm(pt: number): number {
   return pt * MM_PER_PT
 }
 
+/** 磅 → CSS 像素；`zoom` 为画布缩放比例。 */
 export function ptToPx(pt: number, zoom = 1): number {
   return pt * (96 / 72) * zoom
 }
 
+/** 把数值夹取到 `[min, max]` 区间。 */
 export function clamp(value: number, min: number, max: number): number {
   if (value < min) {
     return min

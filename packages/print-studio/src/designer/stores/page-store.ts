@@ -28,6 +28,24 @@ import type { createDocumentStore } from './document-store'
 import type { createHistoryStore } from './history-store'
 import type { createUiStore } from './ui-store'
 
+/**
+ * 页面领域 store：页面（PageNode）的增删改查与活动页管理。
+ *
+ * 有效文档至少包含一页，`active`、`activeId`、`activeIndex` 均从同一
+ * 有效活动页派生（选定页缺失时回退到首页）。复制页面会一并克隆元素、
+ * 参考线与布局关系（元素组 / 循环区块 / 跟随块）；删除页面会清理
+ * 该页的元素组与循环区块并修剪悬空的跟随块。写操作统一提交历史。
+ *
+ * 经 `store.page.*` 命名空间访问：
+ *
+ * @example
+ * ```ts
+ * const editor = useEditorStore()
+ * editor.page.add(210, 297)              // 新增 A4 页并设为活动页
+ * editor.page.setActive(editor.page.list[0].id)
+ * editor.page.update(editor.page.activeId, { name: '封面' })
+ * ```
+ */
 export function createPageStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   elements?: ElementRegistry

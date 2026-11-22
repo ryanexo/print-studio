@@ -4,11 +4,13 @@ import type { RepeatGroup } from './types'
 
 import { getPageContentRect } from './page-layout'
 
+/** 排布游标：当前草稿页索引与该页已占用的底部 Y（mm）。 */
 export interface RepeatLayoutCursor {
   bottomY: number
   draftIndex: number
 }
 
+/** 单个循环副本的落点：所在草稿页索引、平移量与该行底部 Y（mm）。 */
 export interface RepeatPlacement {
   bottomY: number
   draftIndex: number
@@ -16,6 +18,10 @@ export interface RepeatPlacement {
   offsetY: number
 }
 
+/**
+ * 计算网格方向的列数：按页面内容宽度与副本宽度、列间距推算可容纳列数，
+ * 取设计列数与可容纳列数的较小值；非网格方向返回 1。
+ */
 export function getRepeatColumnCount(
   bounds: Rect,
   group: RepeatGroup,
@@ -36,6 +42,14 @@ export function getRepeatColumnCount(
   return Math.max(1, Math.min(requested, available))
 }
 
+/**
+ * 逐项计算循环副本的落点：
+ *
+ * - `'page'`：每条数据独占一页，保持设计位置。
+ * - `'vertical'` / `'grid'`：按行向下排布，当前页放不下时换页；`'grid'` 一行多列
+ *   （列数由 getRepeatColumnCount 决定），`'vertical'` 每行一列。换页时
+ *   `positionMode: 'fixed'` 回到设计起始 Y，`'flow'` 从内容区顶部续排。
+ */
 export function* layoutRepeatItems(
   bounds: Rect,
   group: RepeatGroup,

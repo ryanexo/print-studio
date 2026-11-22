@@ -5,6 +5,7 @@ import LayersPanel from '@/designer/components/panels/layers-panel.vue'
 import PagesPanel from '@/designer/components/panels/pages-panel.vue'
 import { trans } from '@/locales/runtime'
 
+/** 内置面板插件：注册属性、页面、图层三个停靠面板与「重置面板布局」命令。 */
 export const panelsPlugin: DesignerPlugin = {
   name: 'builtin:panels',
   setup(ctx) {

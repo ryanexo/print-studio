@@ -20,6 +20,7 @@ import type {
 type DialogEntry =
   { id: number; kind: 'context' } | { kind: 'dialog'; session: DialogSession }
 
+/** 自栈顶向下查找最近的编辑上下文标记位置；无上下文时返回 -1。 */
 function findContextIndex(stack: readonly DialogEntry[]): number {
   for (let i = stack.length - 1; i >= 0; i -= 1) {
     if (stack[i].kind === 'context') {
@@ -33,6 +34,7 @@ const EMPTY_DIALOG: DialogState = { name: null }
 
 const THEME_MODE_KEY = 'print-studio:theme-mode'
 
+/** 读取持久化的主题偏好；值无效或读取失败时回退 `'dark'`。 */
 function readThemeMode(
   storage: PreferenceStorage | undefined,
   capture: (error: unknown) => void,
@@ -50,6 +52,25 @@ function readThemeMode(
   }
 }
 
+/**
+ * UI 状态 store：主题（ThemeMode）、全局通知（toast）、右键菜单、导出进度与对话框会话栈。
+ *
+ * 职责：
+ * - 主题：`themeMode`（浅色 / 深色 / 跟随系统外观），经 `setThemeMode` 修改并持久化，`restorePreferences` 重新读取；
+ * - 通知：`toast(text, kind)` 弹出自动消失的全局通知，支持 `pauseToast` / `resumeToast` / `dismissToast`；
+ * - 对话框会话：经 `dialogs` 命名空间打开、推进与结束会话（见 `dialogs` 注释），会话绑定当前编辑上下文；
+ * - 会话恢复：`restoreState` 记录界面状态快照（`restoredState` / `restoreRevision`）；
+ * - 右键菜单 `contextMenu` 与导出进度对话框 `exportDialog` 状态。
+ *
+ * 经聚合入口装配依赖，通过 `store.ui.*` 命名空间访问。
+ *
+ * @example
+ * ```ts
+ * store.ui.toast('已保存', 'success')
+ * const result = await store.ui.dialogs.push('repeat', { groupId })
+ * if (result.status === 'confirmed') applyRepeat(result.value)
+ * ```
+ */
 export function createUiStore(deps: {
   canRestoreDialog?(session: DialogSession): boolean
   capturePreferenceError(error: unknown): void
@@ -59,6 +80,7 @@ export function createUiStore(deps: {
   preferenceStorage?: PreferenceStorage
 }) {
   return defineStore('editor-ui', ({ action }) => {
+    /** 当前主题：`'light'` / `'dark'` / `'system'`（跟随系统外观设置）。 */
     const themeMode = ref<ThemeMode>(
       deps.persistPreferences === false
         ? 'dark'
@@ -72,6 +94,7 @@ export function createUiStore(deps: {
           : readThemeMode(deps.preferenceStorage, deps.capturePreferenceError)
     }
 
+    /** 设置主题并持久化到界面偏好存储。 */
     function setThemeMode(mode: ThemeMode): void {
       themeMode.value = mode
 
@@ -124,6 +147,7 @@ export function createUiStore(deps: {
       exportDialog.value = null
     }
 
+    /** 对话框会话栈：编辑上下文标记与对话框会话按打开顺序排列。 */
     const dialogStack = shallowRef<DialogEntry[]>([])
     const dialogResolvers = new Map<number, (result: DialogResult) => void>()
     let nextDialogId = 0
@@ -131,11 +155,13 @@ export function createUiStore(deps: {
       const entry = dialogStack.value.at(-1)
       return entry?.kind === 'dialog' ? entry.session : undefined
     })
+    /** 当前会话的对话框状态；无会话时 `name` 为 `null`。 */
     const activeDialog = computed(
       () => activeSession.value?.dialog ?? EMPTY_DIALOG,
     )
     const dialogSessionId = computed(() => activeSession.value?.id ?? 0)
     const dialogElementId = computed(() => activeSession.value?.elementId)
+    /** 按名称获取栈内全部同名对话框会话。 */
     const dialogSessions = computed(() => {
       return function getDialogSessions(name: DialogName): DialogSession[] {
         return dialogStack.value.flatMap((entry) => {
@@ -151,6 +177,7 @@ export function createUiStore(deps: {
     const toasts = ref<ToastItem[]>([])
     const toastTimers = new Map<number, ReturnType<typeof setTimeout>>()
 
+    /** 记录界面状态恢复快照，`restoreRevision` 随之递增以驱动消费方响应。 */
     function restoreState(state: UiRestoreState): void {
       restoreRevision.value += 1
       restoredState.value = state
@@ -164,6 +191,7 @@ export function createUiStore(deps: {
       clearDialogs('disposed')
     })
 
+    /** 弹出全局通知，自动消失（错误 8 秒，其余 5 秒）。 */
     function toast(text: string, kind: ToastItem['kind'] = 'info'): void {
       const id = Date.now() + Math.random()
       toasts.value.push({ id, kind, text })
@@ -259,6 +287,14 @@ export function createUiStore(deps: {
       abortEntries(stack.slice(start), 'replaced')
     }
 
+    /**
+     * 按位置参数打开对话框；`name` 为空时关闭当前对话框。
+     *
+     * @param pageId - 预设的目标页 id
+     * @param groupId - 预设的循环区块 id
+     * @param guideId - 预设的参考线 id
+     * @param extra - 其余对话框状态字段
+     */
     function openDialog(
       name: DialogState['name'],
       pageId?: string,
@@ -302,6 +338,7 @@ export function createUiStore(deps: {
       return finishDialog(sessionId, { status: 'cancelled' })
     }
 
+    /** 关闭当前对话框会话，以 `cancelled` 结束。 */
     function closeDialog(): void {
       cancelDialog(dialogSessionId.value)
     }
@@ -364,6 +401,18 @@ export function createUiStore(deps: {
       abortEntries(stack, reason)
     }
 
+    /**
+     * 对话框会话 API（命名空间 action）：
+     * - `open(name, props)`：在当前编辑上下文打开对话框，替换同上下文内的旧对话框链；
+     * - `push(name, props)`：挂起父会话并在其上打开新对话框，返回结果 Promise；
+     * - `confirm(sessionId, value)` / `cancel(sessionId)`：结束当前会话，结果为 `confirmed` / `cancelled`；
+     * - `enterContext()` / `leaveContext(id, restoreParent, result)`：标记编辑上下文边界，
+     *   离开时结束该上下文内的会话并按 `restoreParent` 决定是否恢复外层会话；
+     * - `clear(reason)`：按原因清空全部会话。
+     *
+     * Promise 在存在有效父会话恢复后完成，结果为 `confirmed`、`cancelled`
+     * 或带原因的 `aborted`；取消与中止均不抛异常。
+     */
     const dialogs = {
       cancel: action(cancelDialog, 'cancelDialog'),
       clear: action(clearDialogs, 'clearDialogs'),

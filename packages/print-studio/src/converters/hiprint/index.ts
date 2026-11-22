@@ -22,35 +22,55 @@ import { MM_PER_PT, ptToMm } from '@/core/units'
 import { createBuiltinElementRegistry } from '@/elements'
 import { trans } from '@/locales/runtime'
 
-/** A JSON-compatible hiprint element type or provider definition. */
+/**
+ * hiprint 元素类型定义（JSON 兼容）。
+ *
+ * 对应模板中 `printElementType` 的内容，或通过 {@link HiprintConversionOptions.types}
+ * 传入的 provider 定义；字段值保持原始 JSON 结构，由各类型适配器按需读取。
+ */
 export interface HiprintElementType extends Record<string, unknown> {
+  /** 表格列定义。 */
   columns?: unknown
+  /** 数据绑定字段名。 */
   field?: unknown
+  /** 类型标识，如 `defaultModule.text` 或自定义 provider 的 tid。 */
   tid?: unknown
+  /** 元素标题；未绑定字段时作为静态文本内容。 */
   title?: unknown
+  /** hiprint 元素类型名，如 `'text'`、`'table'`，决定使用哪个类型适配器。 */
   type?: unknown
 }
 
+/** 单条转换提示，描述源模板中未完整转换的部分。 */
 export interface HiprintConversionWarning {
+  /** 提示分类机器码，如 `'table-layout'`。 */
   code: string
+  /** 面向使用者的说明文案。 */
   message: string
+  /** 源模板中的位置路径，如 `panels[0].printElements[2]`。 */
   path: string
 }
 
+/** hiprint 模板转换选项。 */
 export interface HiprintConversionOptions {
+  /** 转换后文档的名称；缺省使用内置的导入默认名。 */
   name?: string
-  /** Definitions keyed by tid, needed when getJsonTid() omits printElementType. */
+  /** 按 tid 索引的自定义类型定义；`getJsonTid()` 模板省略 `printElementType` 时据此还原类型。 */
   types?: Record<string, HiprintElementType>
 }
 
+/** 转换结果：设计器文档与转换提示列表。 */
 export interface HiprintConversionResult {
+  /** 转换生成的设计器文档。 */
   document: PrintDocument
+  /** 未完整转换部分的提示列表。 */
   warnings: HiprintConversionWarning[]
 }
 
 type RecordValue = Record<string, unknown>
 type ElementAdapter = (context: ElementContext) => ElementNode
 
+/** 单个 hiprint 元素的转换上下文，由类型适配器消费。 */
 interface ElementContext {
   collectField: (
     path: string,
@@ -64,6 +84,7 @@ interface ElementContext {
   warn: (code: string, path: string, message: string) => void
 }
 
+/** hiprint 内置类型（`defaultModule.` 前缀）到设计器元素类型的映射。 */
 const builtinTypes: Record<string, string> = {
   barcode: 'barcode',
   customText: 'text',
@@ -133,6 +154,7 @@ function valueOf(context: ElementContext): string {
       )
 }
 
+/** 从 options 读取元素位置与尺寸（pt 转 mm），生成元素几何属性。 */
 function geometry(
   context: ElementContext,
 ): Pick<
@@ -153,6 +175,7 @@ function geometry(
   }
 }
 
+/** 按适配结果创建设计器元素；有字段绑定时登记数据源字段。 */
 function createNode(
   context: ElementContext,
   type: string,
@@ -170,6 +193,7 @@ function createNode(
   return node
 }
 
+/** 文本元素适配：拼接字段绑定或静态标题，映射字体、颜色等样式属性。 */
 function text(context: ElementContext): ElementNode {
   const o = context.options
   const field = binding(context)
@@ -215,6 +239,7 @@ function text(context: ElementContext): ElementNode {
   return createNode(context, 'text', props)
 }
 
+/** 条码 / 二维码元素适配：映射取值、颜色与格式，渲染差异生成提示。 */
 function code(
   context: ElementContext,
   type: 'barcode' | 'qrcode',
@@ -245,6 +270,7 @@ function code(
   return createNode(context, type, props)
 }
 
+/** 图片元素适配：图片地址取字段绑定或静态 src。 */
 function image(context: ElementContext): ElementNode {
   const field = binding(context)
   return createNode(context, 'image', {
@@ -255,6 +281,7 @@ function image(context: ElementContext): ElementNode {
   })
 }
 
+/** 矩形 / 椭圆元素适配：映射边框颜色、宽度与线型。 */
 function shape(context: ElementContext, type: 'ellipse' | 'rect'): ElementNode {
   const o = context.options
   const props: RecordValue = {
@@ -271,6 +298,7 @@ function shape(context: ElementContext, type: 'ellipse' | 'rect'): ElementNode {
   return createNode(context, type, props)
 }
 
+/** 横线 / 竖线元素适配：按方向生成线段端点；旋转线段生成提示。 */
 function line(context: ElementContext, vertical: boolean): ElementNode {
   const o = context.options
   const g = geometry(context)
@@ -308,6 +336,7 @@ function line(context: ElementContext, vertical: boolean): ElementNode {
   return node
 }
 
+/** 表头网格中的单元格：源定义与展开后的行列跨度。 */
 interface HeaderCell {
   col: number
   colspan: number
@@ -320,6 +349,7 @@ interface HeaderCell {
 const maxHeaderRows = 128
 const maxHeaderColumns = 256
 
+/** 解析表格多级表头为对齐网格；结构非法或超出边界时返回 undefined。 */
 function readTableHeader(rows: unknown[]): HeaderCell[][] | undefined {
   if (rows.length > maxHeaderRows) {
     return undefined
@@ -375,6 +405,7 @@ function readTableHeader(rows: unknown[]): HeaderCell[][] | undefined {
   return grid
 }
 
+/** 将表头网格转换为表头行文本与合并单元格描述。 */
 function convertHeaderLayout(grid: HeaderCell[][]): RecordValue {
   const merges: Omit<HeaderCell, 'source'>[] = []
   const rows = grid.map((cells, row) => {
@@ -391,6 +422,7 @@ function convertHeaderLayout(grid: HeaderCell[][]): RecordValue {
   return { headerMerges: merges, headerRows: rows }
 }
 
+/** 表格元素适配：映射列定义、分页行为与多级表头，布局差异生成提示。 */
 function table(context: ElementContext): ElementNode {
   const o = context.options
   const sourceColumns = Array.isArray(o.columns)
@@ -502,6 +534,7 @@ function table(context: ElementContext): ElementNode {
   return node
 }
 
+/** hiprint 元素类型名到转换适配器的映射。 */
 const adapters: Record<string, ElementAdapter> = {
   barcode: (context) => code(context, 'barcode'),
   hline: (context) => line(context, false),
@@ -528,6 +561,7 @@ const adapters: Record<string, ElementAdapter> = {
   vline: (context) => line(context, true),
 }
 
+/** 视为行为配置的属性名集合，转换时逐项生成不支持提示。 */
 const behavioralKeys = new Set([
   'backgroundImage',
   'barAutoWidth',
@@ -586,6 +620,7 @@ const behavioralKeys = new Set([
   'zIndex',
 ])
 
+/** 递归检查配置中的函数与行为属性，逐项生成不支持提示。 */
 function inspectBehavior(
   value: unknown,
   path: string,
@@ -638,6 +673,7 @@ function inspectBehavior(
   visit(value, path, 0)
 }
 
+/** 合并同一字段的多次类型声明，数组与对象类型优先。 */
 function mergeFieldType(
   current: SchemaFieldType,
   incoming: SchemaFieldType,
@@ -654,6 +690,7 @@ function mergeFieldType(
   return incoming
 }
 
+/** 创建字段收集器：将字段绑定路径归并为数据源字段树，非法路径生成提示。 */
 function createFieldCollector(warn: ElementContext['warn']): {
   add: ElementContext['collectField']
   toDataSources: () => DataSource[]
@@ -717,6 +754,7 @@ function createFieldCollector(warn: ElementContext['warn']): {
   return { add, toDataSources }
 }
 
+/** 按面板配置创建页码文本元素，页码关闭时返回 undefined。 */
 function createPageNumber(
   panel: RecordValue,
   page: PageNode,
@@ -772,6 +810,7 @@ function createPageNumber(
   return node
 }
 
+/** 转换单个 hiprint 元素：合并 tid 与内嵌类型定义后分发到适配器，类型不支持时返回 undefined。 */
 function convertElement(
   rawElement: unknown,
   elementPath: string,
@@ -820,6 +859,7 @@ function convertElement(
   return adapter(context)
 }
 
+/** 转换所有 panel 为设计器页面，处理页面尺寸校验、页码模板与元素列表。 */
 function convertPanels(
   panels: unknown[],
   templates: PageTemplate[],
@@ -886,7 +926,28 @@ function convertPanels(
   })
 }
 
-/** Convert a hiprint getJson()/getJsonTid() template without executing source functions. */
+/**
+ * 将 hiprint 模板（`getJson()` / `getJsonTid()` 的输出）转换为设计器文档。
+ *
+ * 按元素的类型定义分发到各类型适配器，并从字段绑定收集文档数据源；
+ * 模板中的函数与行为配置按原样保留为提示，不执行源函数。
+ *
+ * @param input - hiprint 模板对象或 JSON 字符串。
+ * @param options - 转换选项。
+ * @returns 转换结果，包含设计器文档与提示列表。
+ * @throws DesignerException JSON 无效（`hiprint.invalid-json`）、缺少 `panels`
+ *   （`hiprint.invalid-template`）或 panel 尺寸非法（`hiprint.invalid-panel`）时抛出。
+ *
+ * @example
+ * ```ts
+ * import { convertHiprintTemplate } from '@printstack/print-studio/hiprint'
+ *
+ * const { document, warnings } = convertHiprintTemplate(hiprintJson, {
+ *   name: '迁移模板',
+ * })
+ * console.log(warnings) // 按 path 检查未完整转换的部分
+ * ```
+ */
 export function convertHiprintTemplate(
   input: unknown,
   options: HiprintConversionOptions = {},

@@ -21,10 +21,32 @@ import { createBrowserOutput } from './browser-output'
 import { createDocumentOutput } from './document-output'
 import { createRegistries } from './registries'
 
+/** 创建打印器的配置项：在注册表选项与渲染配置基础上指定错误出口。 */
 export interface PrinterOptions extends RegistryOptions, RuntimeConfigOptions {
+  /** 宿主提供的错误运行时；缺省时使用内置的全局错误出口。 */
   errors?: ErrorRuntime
 }
 
+/**
+ * 创建面向宿主的高层打印器：注入打印数据 input 后输出 HTML / PDF、
+ * 打开预览或调起浏览器打印。不加载任何编辑 UI，适合业务系统集成。
+ *
+ * 每次调用都对模板与数据做深拷贝，输出方法互不影响；错误统一捕获后
+ * 经 `errors.capture` 上报并原样抛出。实例用完调用 `dispose()` 释放。
+ *
+ * @returns 打印器实例：`toHTML` / `toPDF` / `preview` / `print` 输出方法，
+ * `elements` / `parsers` 注册表、`errors` 错误出口与 `dispose`。
+ *
+ * @example
+ * ```ts
+ * const printer = createPrinter()
+ * try {
+ *   const { html, warnings } = await printer.toHTML(template, input)
+ * } finally {
+ *   printer.dispose()
+ * }
+ * ```
+ */
 export function createPrinter(options: PrinterOptions = {}) {
   const config = createRuntimeConfig(options)
   const errors = options.errors ?? createErrorRuntime()
@@ -46,6 +68,7 @@ export function createPrinter(options: PrinterOptions = {}) {
     }
   })
 
+  /** 统一执行输出操作：实例已释放时抛错，异常经错误运行时捕获后原样抛出。 */
   async function execute<Result>(
     source: string,
     operation: () => Promise<Result>,
@@ -61,6 +84,7 @@ export function createPrinter(options: PrinterOptions = {}) {
     }
   }
 
+  /** 模板 + 打印数据 → 注入数据后的 HTML 文本（含告警与执行信息）。 */
   function toHTML(
     template: PrintDocument,
     data: Record<string, unknown>,
@@ -77,6 +101,7 @@ export function createPrinter(options: PrinterOptions = {}) {
     )
   }
 
+  /** 模板 + 打印数据 → PDF Blob（含告警与执行信息）。 */
   function toPDF(
     template: PrintDocument,
     data: Record<string, unknown>,
@@ -93,6 +118,7 @@ export function createPrinter(options: PrinterOptions = {}) {
     )
   }
 
+  /** 在 iframe 中打开打印预览，返回可嵌入页面并持有 `close()` 的预览句柄。 */
   function preview(
     template: PrintDocument,
     data: Record<string, unknown>,
@@ -103,6 +129,7 @@ export function createPrinter(options: PrinterOptions = {}) {
     )
   }
 
+  /** 渲染后在隐藏 iframe 中调起浏览器打印对话框，返回渲染与加载告警。 */
   function print(
     template: PrintDocument,
     data: Record<string, unknown>,
@@ -113,6 +140,7 @@ export function createPrinter(options: PrinterOptions = {}) {
     )
   }
 
+  /** 释放打印器：关闭预览句柄、中止进行中的输出并终止渲染运行时；重复调用无副作用。 */
   function dispose(): void {
     if (disposed) {
       return
@@ -125,4 +153,5 @@ export function createPrinter(options: PrinterOptions = {}) {
   return { dispose, elements, errors, parsers, preview, print, toHTML, toPDF }
 }
 
+/** 打印器实例：{@link createPrinter} 的返回值。 */
 export type Printer = ReturnType<typeof createPrinter>

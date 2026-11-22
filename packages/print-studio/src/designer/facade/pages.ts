@@ -10,6 +10,13 @@ import { createEntityCollection, entityId, requireResult } from './entities'
 
 export type { PageOptions, PagePatch } from '@/designer-types'
 
+/**
+ * 创建页面集合门面：对应 `Designer` 的 `page` 域，句柄附带页面内的
+ * `elements` 元素集合门面；`active` 指向当前活动页面。
+ *
+ * @param access - 门面访问层。
+ * @param defaultElementType - 页面元素门面创建元素时的缺省元素类型。
+ */
 export function createPagesFacade(
   access: FacadeAccess,
   defaultElementType: string,

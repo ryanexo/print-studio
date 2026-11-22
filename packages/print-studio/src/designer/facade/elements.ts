@@ -13,6 +13,14 @@ import { createEntityCollection, entityId, requireResult } from './entities'
 
 export type { ElementOptions, ElementPatch } from '@/designer-types'
 
+/**
+ * 创建指定页面的元素集合门面：在页面范围内创建、查询与编辑元素，
+ * 对应 `Designer` 中页面句柄的 `elements` 域。
+ *
+ * @param access - 门面访问层。
+ * @param pageId - 元素所属页面 ID。
+ * @param defaultElementType - `add()` 省略 `type` 时使用的缺省元素类型。
+ */
 export function createElementsFacade(
   access: FacadeAccess,
   pageId: string,

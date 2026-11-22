@@ -11,9 +11,15 @@ import type { Rect } from './geometry'
 
 import { unionRects } from './geometry'
 
+/**
+ * 对齐 / 分布模式：
+ * - `'left'` / `'right'` / `'top'` / `'bottom'`：对齐到参照范围的对应边缘；
+ * - `'hcenter'` / `'vcenter'`：对齐到参照范围的水平 / 垂直中心。
+ */
 export type AlignMode =
   'bottom' | 'hcenter' | 'left' | 'right' | 'top' | 'vcenter'
 
+/** 对齐 / 分布计算作用的坐标轴。 */
 export type AlignAxis = 'x' | 'y'
 
 /** 间距分布方向：h 为水平间距，v 为垂直间距 */
@@ -22,19 +28,24 @@ export type SpacingDirection = 'h' | 'v'
 /** 对齐基准：选区范围 / 页面（画板）/ 关键对象 */
 export type AlignTarget = 'key' | 'page' | 'selection'
 
+/** 参与对齐 / 分布计算的对象。 */
 export interface AlignItem {
+  /** 轴对齐包围盒（页面局部坐标，mm）。 */
   box: Rect
   id: string
 }
 
+/** 对齐与分布的公共选项。 */
 export interface AlignOptions {
   /** `key` 基准的关键对象 ID；不在参与对象内时退化为选区 */
   keyId?: string
   /** `page` 基准的页面范围 */
   pageBounds?: Rect
+  /** 对齐基准；缺省为 `'selection'`。 */
   target?: AlignTarget
 }
 
+/** 分布间距的选项。 */
 export interface DistributeSpacingOptions extends AlignOptions {
   /** 固定间距（mm，可为负）；缺省按范围自动计算 */
   spacing?: null | number
@@ -54,10 +65,12 @@ const MODE_AXIS: Record<AlignMode, AlignAxis> = {
 
 const EPSILON = 1e-6
 
+/** 返回对齐 / 分布模式作用的坐标轴。 */
 export function alignModeAxis(mode: AlignMode): AlignAxis {
   return MODE_AXIS[mode]
 }
 
+/** 返回间距分布方向作用的坐标轴。 */
 export function spacingDirectionAxis(direction: SpacingDirection): AlignAxis {
   return direction === 'h' ? 'x' : 'y'
 }

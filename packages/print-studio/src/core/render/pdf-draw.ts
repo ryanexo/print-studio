@@ -27,41 +27,75 @@ import {
   wrapTextLines,
 } from './text-layout'
 
+/** 默认光栅化密度：每毫米对应的物理像素数（300 dpi）。 */
 export const RASTER_PX_PER_MM = 300 / 25.4
 
 /** CSS 参考密度：浏览器中 1 CSS px = 1/96 in。foreignObject 内的 mm 尺寸按此换算为 px。 */
 export const CSS_PX_PER_MM = 96 / 25.4
 
+/** 文本块绘制参数：位置与尺寸单位为毫米，排版语义与 CSS 对应。 */
 export interface PdfTextOptions {
+  /** 水平对齐方式；`'justify'` 按 `'left'` 绘制。 */
   align: 'center' | 'justify' | 'left' | 'right'
+  /** 文本颜色（CSS 颜色值）；无色时跳过绘制。 */
   color: string
+  /** 字体族名称。 */
   fontFamily: string
+  /** 字号（pt）。 */
   fontSizePt: number
+  /** 字体样式，如 `'italic'`。 */
   fontStyle?: string
+  /** 字重，如 `400`、`'bold'`。 */
   fontWeight: number | string
+  /** 文本盒高度（mm）。 */
   height: number
+  /** 字间距（pt）。 */
   letterSpacingPt: number
+  /** 行高倍数；不大于 0 时按 1.2 处理。 */
   lineHeight: number
+  /** 内边距（mm），收缩可绘制区域；缺省为 0。 */
   paddingMm?: number
   /** 单行模式：不换行，超宽以省略号截断（对应 CSS nowrap + ellipsis） */
   singleLine?: boolean
+  /** 文本内容。 */
   text: string
+  /** 文本装饰：下划线或删除线。 */
   textDecoration?: 'line-through' | 'none' | 'underline'
+  /** 垂直对齐方式。 */
   verticalAlign: 'bottom' | 'middle' | 'top'
+  /** 文本盒宽度（mm）。 */
   width: number
   /** 文本盒（mm），含内边距 */
   x: number
   y: number
 }
 
+/** 矢量形状绘制参数：颜色取值与 CSS 一致，尺寸单位为毫米。 */
 export interface PdfShapeOptions {
+  /** 虚线样式（毫米 dash 数组）；空数组为实线。 */
   dashMm?: number[]
+  /** 填充色；无色时不填充。 */
   fill?: string
+  /** 圆角半径（mm）。 */
   radiusMm?: number
+  /** 描边色；无色时不描边。 */
   stroke?: string
+  /** 描边宽度（mm）；为 0 时不描边。 */
   strokeWidthMm?: number
 }
 
+/**
+ * jsPDF 的绘制封装：坐标与尺寸单位为毫米，供解析器与元素定义的
+ * `toPdf` 钩子绘制页面内容。
+ *
+ * @example
+ * ```ts
+ * const jspdf = await loadJspdf()
+ * const pdf = new jspdf.jsPDF({ unit: 'mm' })
+ * const draw = new PdfDraw(pdf, jspdf.GState)
+ * draw.rect(10, 10, 40, 20, { fill: '#ffffff', strokeWidthMm: 0.5, stroke: '#000000' })
+ * ```
+ */
 export class PdfDraw {
   private elementOpacity = 1
   private readonly webFonts = new Set<string>()
@@ -81,6 +115,7 @@ export class PdfDraw {
     }
   }
 
+  /** 绘制椭圆（参数为外接矩形，mm）；填充与描边均无色时跳过。 */
   ellipse(
     x: number,
     y: number,
@@ -113,6 +148,12 @@ export class PdfDraw {
     this.setDash([])
   }
 
+  /**
+   * 绘制图片。
+   *
+   * @param imageData - 图片 dataURL 字符串或 Canvas 元素。
+   * @param format - jsPDF 图像格式（如 `'PNG'`、`'JPEG'`）；字符串图片缺省时由 jsPDF 自行识别，Canvas 缺省为 `'PNG'`。
+   */
   image(
     imageData: HTMLCanvasElement | string,
     format: null | string,
@@ -132,6 +173,7 @@ export class PdfDraw {
     this.pdf.addImage(imageData, format ?? 'PNG', x, y, width, height)
   }
 
+  /** 绘制线段（mm）；无色或宽度为 0 时跳过。 */
   line(
     x1: number,
     y1: number,
@@ -149,6 +191,7 @@ export class PdfDraw {
     this.setDash([])
   }
 
+  /** 绘制矩形（mm）；`radiusMm` 大于 0 时绘制圆角矩形，填充与描边均无色时跳过。 */
   rect(
     x: number,
     y: number,
@@ -180,11 +223,13 @@ export class PdfDraw {
     this.setDash([])
   }
 
+  /** 将元素透明度重置为不透明。 */
   resetElementOpacity(): void {
     this.elementOpacity = 1
     this.pdf.setGState(new this.gStateCtor({ opacity: 1 }))
   }
 
+  /** 设置虚线样式（毫米 dash 数组）；空数组为实线。 */
   setDash(patternMm: number[]): void {
     if (patternMm.length === 0) {
       this.pdf.setLineDashPattern([], 0)
@@ -193,23 +238,28 @@ export class PdfDraw {
     }
   }
 
+  /** 设置元素整体透明度（限制在 0.02–1），与颜色自身的 alpha 相乘后生效。 */
   setElementOpacity(value: number): void {
     this.elementOpacity = Math.max(0.02, Math.min(1, value))
     this.pdf.setGState(new this.gStateCtor({ opacity: this.elementOpacity }))
   }
 
+  /** 设置填充色。 */
   setFillColor(color: string): void {
     this.applyColor(color, false)
   }
 
+  /** 设置描边色。 */
   setStrokeColor(color: string): void {
     this.applyColor(color, true)
   }
 
+  /** 设置描边宽度（mm），下限 0.05。 */
   setStrokeWidth(mm: number): void {
     this.pdf.setLineWidth(Math.max(0.05, mm))
   }
 
+  /** 设置文本颜色。 */
   setTextColor(color: string): void {
     this.applyColor(color, false, true)
   }

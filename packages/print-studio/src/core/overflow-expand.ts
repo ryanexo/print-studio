@@ -25,6 +25,13 @@ import {
 } from './page-extensions'
 import { elementFailureWarning } from './render/element-warning'
 
+/**
+ * 预处理页面的溢出元素：对声明 overflow 能力的可见元素（如跨页长表格）解析绑定后
+ * 执行该能力，把延续内容请求物化为续排页。
+ *
+ * 返回替换后的页面（溢出元素换为本页输出节点）、续排页列表，
+ * 以及优先复用已解析节点的 resolveNode。
+ */
 export function preparePageOverflow(
   document: PrintDocument,
   page: PageNode,
@@ -82,6 +89,10 @@ export function preparePageOverflow(
   }
 }
 
+/**
+ * 按延续内容请求展开续排页：以请求指定的页面模板为底版，由目标元素承接溢出内容
+ * 并切片，逐块生成续排页（每页含模板公共元素与一块溢出内容）。
+ */
 function expandContinuation(
   document: PrintDocument,
   result: ElementOverflowResult,

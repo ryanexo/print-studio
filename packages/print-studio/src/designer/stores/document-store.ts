@@ -22,21 +22,37 @@ import type { createUiStore } from './ui-store'
 
 const STORAGE_KEY = 'print-studio:document'
 
+/** 文档持久化存储契约的重导出，供文档域配置使用。 */
 export type { DocumentStorage } from '@/designer-types'
 
+/** 文档域 store 的装配选项。 */
 export interface DocumentStoreOptions {
+  /** 新建文档工厂；缺省使用内置种子文档 */
   createDocument?: () => PrintDocument
+  /** 元素注册表：反序列化时识别与跳过未知元素类型 */
   elements?: ElementRegistry
+  /** 错误运行时：加载与自动保存异常的兜底上报通道 */
   errors?: ErrorRuntime
+  /** 初始打印文档：优先于持久化存储加载 */
   initialDocument?: PrintDocument
+  /** 保存处理器：配置后启用 `save()`，接收文档快照 */
   onSave?: (document: PrintDocument) => Promise<void>
+  /** 解析器注册表 */
   parsers?: ParserRegistry
+  /** 是否持久化偏好设置 */
   persistPreferences?: boolean
+  /** 偏好设置存储 */
   preferenceStorage?: PreferenceStorage
+  /** 文档自动保存的存储通道；`false` 关闭自动保存，缺省写 localStorage */
   storage?: DocumentStorage | false
+  /** 加载 `initialDocument` 时跳过未知元素类型是否视为错误 */
   strictInitialDocument?: boolean
 }
 
+/**
+ * 解析初始文档：依次尝试 `initialDocument`、持久化存储中的自动保存文档，
+ * 都不可用时回退到 `createDocument` 工厂或内置欢迎模板。
+ */
 function loadInitialDocument(options: DocumentStoreOptions): PrintDocument {
   if (options.initialDocument) {
     const result = deserializeDocument(
@@ -99,6 +115,29 @@ function loadInitialDocument(options: DocumentStoreOptions): PrintDocument {
   return document
 }
 
+/**
+ * 文档领域 store：打印文档数据（PrintDocument）的唯一来源与持久化入口。
+ *
+ * 职责：
+ * - 初始文档加载（注入文档 / 自动恢复 / 欢迎模板）；
+ * - 自动保存：文档变更后防抖写入存储通道；
+ * - 脏标记 `dirty`：当前文档与最近一次保存快照的差异；
+ * - 保存（`save`，需配置 `onSave`）、新建（`create`）、加载（`load` / `loadJson`）；
+ * - 预览（`beginPreview` / `finishPreview`）与临时会话（`beginTemporary` /
+ *   `finishTemporary`），供打印预览和教程等场景临时切换文档。
+ *
+ * 页面、元素、参考线、数据源与循环区块的数据都存于 `document.data`，
+ * 由各领域 store 直接在其上修改，由聚合入口装配依赖，经
+ * `store.document.*` 命名空间访问。
+ *
+ * @example
+ * ```ts
+ * const editor = useEditorStore()
+ * editor.document.data.name          // 读取文档数据
+ * editor.document.rename('报价单')    // 重命名并提交历史
+ * await editor.document.save()       // 触发 onSave 持久化
+ * ```
+ */
 export function createDocumentStore(
   deps: DocumentStoreOptions & {
     beginPreviewHistory(): void
@@ -132,6 +171,7 @@ export function createDocumentStore(
     let saveTimer: ReturnType<typeof setTimeout> | undefined
     let persistenceSuspensions = 0
 
+    /** 暂停自动保存，返回解除暂停的函数；引用计数为 0 后恢复防抖写入。 */
     function suspendPersistence(): () => void {
       persistenceSuspensions += 1
       clearTimeout(saveTimer)

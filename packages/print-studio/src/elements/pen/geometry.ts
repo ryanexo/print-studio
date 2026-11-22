@@ -4,23 +4,37 @@ import type { ElementNode } from '@/core/types'
 import { pointsAabb } from '@/core/geometry'
 import { isNoColor } from '@/core/render/color'
 
+/**
+ * 钢笔路径锚点：锚点位置与两侧控制手柄，
+ * 坐标为路径局部视口坐标（viewWidth × viewHeight，单位 mm）。
+ */
 export interface PenAnchor {
+  /** 进入该锚点的控制手柄位置。 */
   incoming: Point
+  /** 离开该锚点的控制手柄位置。 */
   outgoing: Point
+  /** 锚点位置。 */
   point: Point
 }
 
+/** 归一化后的钢笔路径数据，由元素属性经 {@link readPenPath} 解析校验得出。 */
 export interface PenPath {
+  /** 贝塞尔锚点序列。 */
   anchors: PenAnchor[]
+  /** 是否闭合路径（首尾锚点相连，可按 fill 填充）。 */
   closed: boolean
+  /** 路径局部视口高度（mm），锚点坐标基于该视口。 */
   viewHeight: number
+  /** 路径局部视口宽度（mm），锚点坐标基于该视口。 */
   viewWidth: number
 }
 
+/** 创建控制手柄收拢于锚点自身的初始锚点。 */
 export function createAnchor(point: Point): PenAnchor {
   return { incoming: { ...point }, outgoing: { ...point }, point: { ...point } }
 }
 
+/** 将锚点序列序列化为 SVG `path` 的 `d` 属性（三次贝塞尔曲线命令）。 */
 export function penPathData(anchors: PenAnchor[], closed = false): string {
   const first = anchors[0]
   if (!first) {
@@ -41,6 +55,10 @@ export function penPathData(anchors: PenAnchor[], closed = false): string {
   return commands.join(' ')
 }
 
+/**
+ * 从元素属性读取并校验钢笔路径：过滤非法锚点，
+ * 视口尺寸非法时回退 1 × 1 mm，closed 仅在显式 `true` 时成立。
+ */
 export function readPenPath(props: Record<string, unknown>): PenPath {
   const anchors = Array.isArray(props.anchors) ? props.anchors : []
   return {
@@ -147,6 +165,10 @@ function penPathBounds(anchors: PenAnchor[], closed: boolean): Rect {
   return pointsAabb(points)
 }
 
+/**
+ * 创建路径局部坐标 → 页面坐标（mm）的变换：先按节点尺寸相对视口缩放，
+ * 再绕节点中心旋转。返回缩放 / 旋转参数与逐点变换函数 toPage。
+ */
 export function createPenPageTransform(
   node: ElementNode,
   path: Pick<PenPath, 'viewHeight' | 'viewWidth'>,
@@ -169,10 +191,16 @@ export function createPenPageTransform(
   return { cos, scaleX, scaleY, sin, toPage }
 }
 
+/** 把路径局部坐标点换算为页面坐标（mm），计入节点缩放与旋转。 */
 export function penPointToPage(node: ElementNode, point: Point): Point {
   return createPenPageTransform(node, readPenPath(node.props)).toPage(point)
 }
 
+/**
+ * 钢笔路径的排版边界（页面毫米坐标轴对齐包围盒）：按曲线实际极值定界
+ * （控制手柄可位于节点矩形外），有描边时外扩描边半径；
+ * 无可见笔画或锚点数量不足时返回 undefined（回退节点矩形）。
+ */
 export function getPenLayoutBounds(node: ElementNode): Rect | undefined {
   const path = readPenPath(node.props)
   const hasStroke = !isNoColor(node.props.stroke ?? '#333333')
@@ -209,6 +237,11 @@ export function getPenLayoutBounds(node: ElementNode): Rect | undefined {
   }
 }
 
+/**
+ * 由锚点序列生成钢笔元素补丁：按路径实际极值外扩 0.5 mm 余量确定节点
+ * 矩形与局部视口，锚点坐标平移为相对节点左上角的局部坐标，rotation 恒为 0。
+ * 钢笔绘制完成与编辑提交时使用。
+ */
 export function createPenPatch(
   anchors: PenAnchor[],
   closed: boolean,
@@ -247,6 +280,7 @@ export function createPenPatch(
   }
 }
 
+/** 读取描边宽度（mm），非法值回退 0.4。 */
 export function penStrokeWidth(props: Record<string, unknown>): number {
   return positiveNumber(props.strokeWidth, 0.4)
 }

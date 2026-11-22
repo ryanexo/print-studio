@@ -5,8 +5,7 @@
  * 成员关系层。约束只有两条，由本模块的纯函数维护：
  *  - 组的成员在容器 elements 中连续排列；
  *  - 组之间要么嵌套要么互不相交（laminar）。
- * 任何需要「把元素组织到一起」的功能（图层面板、将来的锁定组 / 对齐组等）
- * 复用这里的树操作，而不是各自维护成员列表。
+ * 任何需要「把元素组织到一起」的功能（如图层面板）复用这里的树操作。
  */
 
 import { trans } from '@/locales/runtime'
@@ -20,13 +19,16 @@ import type {
 
 import { iterateElementContainers } from './document-model'
 
+/** 分组树节点：元素叶子或组节点。 */
 export type GroupTreeNode = GroupTreeElement | GroupTreeGroup
 
+/** 分组树中的元素叶子。 */
 export interface GroupTreeElement {
   kind: 'element'
   node: ElementNode
 }
 
+/** 分组树中的组节点。 */
 export interface GroupTreeGroup {
   /** 子节点，顺序与 elements 一致：索引 0 在最底层 */
   children: GroupTreeNode[]
@@ -34,11 +36,13 @@ export interface GroupTreeGroup {
   kind: 'group'
 }
 
+/** 树节点的定位键：元素或组 id。 */
 export interface GroupTreeKey {
   id: string
   kind: 'element' | 'group'
 }
 
+/** 节点移动的落点：锚点上方、下方或组内（仅锚点为组时可用）。 */
 export type GroupMovePlacement = 'above' | 'below' | 'inside'
 
 /** 图层面板等展示用的行：自上而下，含缩进层级 */
@@ -46,6 +50,7 @@ export type GroupDisplayRow =
   | { depth: number; group: ElementGroup; kind: 'group'; parentId?: string }
   | { depth: number; kind: 'element'; node: ElementNode; parentId?: string }
 
+/** 叠放调整模式：置顶 / 置底（edge）或相对偏移（offset）。 */
 export type GroupReorderMode = { edge: 'back' | 'front' } | { offset: number }
 
 /* ------------------------------------------------------------------ */
@@ -84,6 +89,10 @@ function withoutParent(group: ElementGroup): ElementGroup {
   return copy
 }
 
+/**
+ * 清洗单容器的组集合：剔除成员缺失、不连续的组，并迭代剔除父组缺失、成环、
+ * 越出父组或同级相交的组；被剔除组的子组改挂到存活的最近祖先上。
+ */
 function normalizeContainerGroups(
   container: PageNode,
   groups: ElementGroup[],
@@ -250,6 +259,7 @@ export function flattenGroupTree(tree: GroupTreeNode[]): ElementNode[] {
   return result
 }
 
+/** 从树中收集组定义：成员扁平化，子组按树层级重建父子关系。 */
 function collectGroups(
   tree: GroupTreeNode[],
   parentId: string | undefined,
@@ -310,6 +320,7 @@ function matchesKey(entry: GroupTreeNode, key: GroupTreeKey): boolean {
   return current.kind === key.kind && current.id === key.id
 }
 
+/** 在树中定位节点，返回索引、父组与兄弟数组；未找到返回 null。 */
 function locate(
   siblings: GroupTreeNode[],
   key: GroupTreeKey,
@@ -485,6 +496,7 @@ export function ungroupTreeNode(
   return true
 }
 
+/** 按节点的树先序位置对键排序。 */
 function sortByTreeOrder(
   tree: GroupTreeNode[],
   keys: GroupTreeKey[],
@@ -662,6 +674,7 @@ export function buildGroupDisplayRows(
   return rows
 }
 
+/** 创建空元素组：默认名称按容器内已有组数编号，`createId` 注入 id 工厂。 */
 export function createElementGroup(
   document: PrintDocument,
   pageId: string,
@@ -681,6 +694,7 @@ export function createElementGroup(
   }
 }
 
+/** 获取指定容器的全部元素组。 */
 export function getContainerGroups(
   document: PrintDocument,
   containerId: string,

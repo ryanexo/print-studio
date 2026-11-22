@@ -5,7 +5,7 @@ import type { jsPDF } from 'jspdf'
  * 无旋转的元素走元素定义的 toPdf（矢量 / 高质量文本）；
  * 旋转元素统一走光栅化路径：把该元素的 HTML（同一份 toHtml 输出）
  * 经 SVG foreignObject 绘制到离屏 Canvas（默认 300dpi）再嵌入 PDF，
- * 因此任何元素类型旋转后都能正确输出，无需每种元素单独处理旋转。
+ * 任意元素类型旋转后都能正确输出。
  *
  * jspdf 通过 loadJspdf 懒加载，parse 时才拉取，不进入首屏 chunk。
  */
@@ -32,17 +32,25 @@ import { trans } from '@/locales/runtime'
 
 import type { DocumentParser } from '../types'
 
+/** PDF 解析选项。 */
 export interface PdfParseOptions {
+  /** 注入光栅化 HTML 的字体 CSS（如 `prepareFonts` 返回的内嵌 `@font-face`）。 */
   fontCss?: string
+  /** 单张图片加载与解码的等待上限（毫秒）。 */
   imageLoadTimeoutMs?: number
+  /** 渲染进度回调，按页上报 render 阶段、整体上报 serialize 阶段。 */
   onProgress?: (progress: RenderProgress) => void
+  /** 解析告警出口（未注册元素类型、元素渲染失败等）。 */
   onWarning?: (message: string) => void
   /** 光栅化密度（每毫米像素），默认 300dpi */
   rasterPxPerMm?: number
+  /** 外部取消信号；中止后解析以中止原因拒绝。 */
   signal?: AbortSignal
+  /** 暂停等待钩子：在分批渲染间调用，返回的 Promise 兑现后继续。 */
   waitIfPaused?: () => Promise<void>
 }
 
+/** 将光栅化 HTML 片段中的图片地址替换为 dataURL 内嵌，保证 SVG 绘制时图片可用。 */
 async function embedHtmlImages(
   html: string,
   imageLoadTimeoutMs: number | undefined,
@@ -66,6 +74,9 @@ async function embedHtmlImages(
   return new XMLSerializer().serializeToString(fragment.documentElement)
 }
 
+/**
+ * PDF 解析器：把打印文档逐页绘制为 PDF Blob；空文档抛领域异常（code `parse.no-pages`）。
+ */
 export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
   readonly id = 'pdf'
 
@@ -74,6 +85,14 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
   }
   constructor(private elements: ElementRegistry = elementRegistry) {}
 
+  /**
+   * 将文档逐页绘制为 PDF。
+   *
+   * @param document - 待解析的打印文档。
+   * @param options - 解析选项：字体 CSS、光栅化密度、进度、告警、取消与暂停控制。
+   * @returns PDF 二进制内容。
+   * @throws DesignerException 文档无页面时抛出（code `parse.no-pages`）。
+   */
   async parse(
     document: PrintDocument,
     options: PdfParseOptions = {},
@@ -226,6 +245,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     }
   }
 
+  /** 绘制单个页面：先铺页面背景，再按元素绘制（无旋转走 toPdf，有旋转走光栅化）。 */
   private async renderPage(
     pdf: jsPDF,
     draw: PdfDraw,

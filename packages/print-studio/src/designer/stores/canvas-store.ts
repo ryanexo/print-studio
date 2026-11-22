@@ -27,6 +27,22 @@ import type { createScopeStore } from './scope-store'
 import type { createTemplateStore } from './template-store'
 import type { createViewStore } from './view-store'
 
+/**
+ * 画布渲染数据 store：把编辑作用域中的页面解析为可直接绘制的显示副本。
+ *
+ * 职责：
+ * - `getPage(id)`：按 id 获取显示副本页面（元素已按预览设置解析）；
+ * - `resolve(page, nodes, options)`：解析一批元素节点；`resetSize` 把高度归零（供自适应高度测量），`withData` 强制结合示例数据解析。
+ *
+ * 元素按视图设置 `previewWithData` 解析：开启时结合示例打印数据与循环区块集合求值绑定表达式；关闭时仅解析文档变量与元素的静态预览属性。
+ * 经聚合入口装配依赖，通过 `store.canvas.*` 命名空间访问。
+ *
+ * @example
+ * ```ts
+ * const page = store.canvas.getPage(pageId)
+ * const nodes = store.canvas.resolve(page, page.elements)
+ * ```
+ */
 export function createCanvasStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   elements?: ElementRegistry
@@ -76,6 +92,7 @@ export function createCanvasStore(deps: {
 
     const resolve = computed(() => resolveNodes)
 
+    /** 解析页面元素节点：按预览设置求值静态预览属性、文档变量、绑定表达式与循环区块上下文。 */
     function resolveNodes(
       page: PageNode,
       nodes: ElementNode[],
@@ -136,6 +153,7 @@ export function createCanvasStore(deps: {
   })()
 }
 
+/** 解析元素定义的静态预览属性与测量尺寸；元素定义未提供预览解析时返回 `undefined`。 */
 function resolveStaticPreviewNode(
   node: ElementNode,
   elements: ElementRegistry,
@@ -158,6 +176,7 @@ function resolveStaticPreviewNode(
   return { ...preview, ...size }
 }
 
+/** 命中循环区块成员元素时，为其提供集合首项所在的子数据上下文；无集合数据时沿用原上下文。 */
 function resolveRepeatGroupContext(
   node: ElementNode,
   context: DataContext,

@@ -1,13 +1,34 @@
 import type { PluginDefinition, PluginManifest } from './types'
 
+/** 创建沙箱插件的选项。 */
 export interface SandboxedPluginOptions {
+  /** 插件清单。 */
   manifest: PluginManifest
+  /** 等待沙箱模块就绪的超时（ms）；缺省 `10000`。 */
   timeoutMs?: number
   /** 宿主显式选择的模块地址；模块在 opaque-origin iframe 内执行。 */
   url: string
 }
 
-/** 隔离插件只通过结构化消息注册命令、执行授权命令和访问文档快照。 */
+/**
+ * 创建隔离插件：模块加载到 opaque-origin iframe 中执行，只通过结构化消息
+ * 注册命令、执行清单授权的命令和访问文档快照。
+ *
+ * 沙箱内模块的 `setup`（或 `default` 导出）接收受限于 `{ commands.register,
+ * commands.execute, document.getDocument }` 的 API 对象。
+ *
+ * @param options - 清单、模块地址与超时配置。
+ * @returns 插件定义，经 `plugins.use` 安装启用。
+ *
+ * @example
+ * ```ts
+ * const sandboxed = createSandboxedPlugin({
+ *   manifest: { apiVersion: '1.0', id: 'my-company:sandbox', version: '1.0.0', permissions: ['commands'] },
+ *   url: 'https://cdn.example.com/plugin.mjs',
+ * })
+ * await studio.use(sandboxed)
+ * ```
+ */
 export function createSandboxedPlugin(
   options: SandboxedPluginOptions,
 ): PluginDefinition {

@@ -4,6 +4,12 @@ import type { TableCellMerge, TableMergeRule, TableProps } from './table-style'
 
 import { normalizeTableMergeRules } from './table-style'
 
+/**
+ * 求值表格全部生效的合并单元格：手动合并（merges）与字段值合并规则
+ * （mergeRules 及列 mergeSame）生成锚点 + 跨度，输出经越界与重叠校验、
+ * 互不重叠的合并列表。存在 resolvedMerges（跨页切块下发）时直接校验使用，
+ * 跳过规则求值。
+ */
 export function resolveTableMerges(props: TableProps): TableCellMerge[] {
   const rows = props.rows ?? []
   const result: TableCellMerge[] = []
@@ -113,6 +119,10 @@ export function resolveTableMerges(props: TableProps): TableCellMerge[] {
   return result
 }
 
+/**
+ * 把合并列表切取行区间 [start, start + count)：与区间相交的合并裁剪跨度、
+ * 锚点平移为区间内行号，无交集的合并丢弃。跨页切块与溢出承接时使用。
+ */
 export function sliceTableMerges(
   merges: TableCellMerge[],
   start: number,

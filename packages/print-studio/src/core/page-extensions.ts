@@ -13,7 +13,12 @@ import {
 } from './document-model'
 import { DesignerException } from './errors'
 
-/** 从文档关系推导承载元素的角色，不依赖当前设计器编辑状态。 */
+/**
+ * 从文档关系推导承载元素的角色，不依赖当前设计器编辑状态。
+ * `node` 位于某个带所有者的内部模板页面中时，返回所有者元素（`source`）、
+ * 其元素定义的页面扩展能力（`capability`）与用途（`purpose`）；
+ * 普通元素返回 `undefined`。
+ */
 export function getPageExtensionContext(
   document: PrintDocument,
   node: ElementNode,
@@ -47,6 +52,7 @@ export function getPageExtensionContext(
   return { capability, purpose: reference.purpose, source }
 }
 
+/** 解析受管承载元素的实际数据节点（由能力声明的 `resolveTarget` 决定）；非承载元素返回自身。 */
 export function resolvePageExtensionNode(
   document: PrintDocument,
   node: ElementNode,
@@ -62,6 +68,7 @@ export function resolvePageExtensionNode(
   )
 }
 
+/** 使元素的页面扩展与文档一致：受管承载元素同步目标节点的数据，普通元素调用其能力声明的 `reconcile` 钩子。 */
 export function reconcilePageExtensions(
   document: PrintDocument,
   node: ElementNode,
@@ -77,6 +84,7 @@ export function reconcilePageExtensions(
   registry.get(node.type)?.pageExtensions?.reconcile?.(document, node)
 }
 
+/** 模板必需元素不允许移除、隐藏或改换类型，违反时抛出领域异常（code `'template.required-element'`）。 */
 export function assertRequiredElementMutation(
   document: PrintDocument,
   node: ElementNode,
@@ -98,6 +106,7 @@ export function assertRequiredElementMutation(
   }
 }
 
+/** 校验模板声明的必需元素在其页面中存在、可见且类型一致，否则抛出领域异常（code `'template.invalid-dependency'`）。 */
 export function validateTemplateDependencies(template: PageTemplate): void {
   const elements = [
     template.page,
@@ -117,7 +126,13 @@ export function validateTemplateDependencies(template: PageTemplate): void {
   }
 }
 
-/** 复制内部资源并重新绑定引用，避免副本与原元素共享可编辑资源。 */
+/**
+ * 复制元素的页面扩展：其引用的内部模板被克隆（id 与页内元素全部重新生成）
+ * 并重新绑定到 `target`，避免副本与原元素共享可编辑资源；
+ * 位于被克隆模板页内的承载元素只解绑引用，不重复复制。
+ *
+ * @param resources 被引用模板所在的文档，缺省为 `document`
+ */
 export function copyPageExtensions(
   document: PrintDocument,
   source: ElementNode,
@@ -193,6 +208,7 @@ export function copyPageExtensions(
   }
 }
 
+/** 清理孤儿内部模板：所有者元素缺失或元素能力未引用该模板时移除，重复执行直至稳定。 */
 export function prunePageExtensions(
   document: PrintDocument,
   registry?: ElementRegistry,
@@ -225,6 +241,7 @@ export function prunePageExtensions(
   } while (removed)
 }
 
+/** 校验元素的扩展引用与内部模板的所有者信息（所有者 id、用途、必需元素）一致，不一致时抛出领域异常（code `'template.owner-mismatch'`）。 */
 export function assertPageExtensionReferences(
   document: PrintDocument,
   node: ElementNode,

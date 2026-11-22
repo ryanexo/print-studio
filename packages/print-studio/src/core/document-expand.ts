@@ -6,7 +6,7 @@
  *  - 展开循环区块（RepeatGroup）：每个数组元素生成一份副本，按方向平铺，
  *    超出页高自动分页；静态元素只出现在所属页面，跨页公共内容由页面模板提供
  *
- * 输出仍是合法的 PrintDocument，因此现有 HTML / PDF 解析器无需感知数据绑定。
+ * 输出是独立的 PrintDocument（不回写原始模板），解析器按普通文档直接渲染。
  */
 
 import type {
@@ -42,11 +42,20 @@ import { preparePageOverflow } from './overflow-expand'
 import { getPageContentRect, resolvePageLayout } from './page-layout'
 import { expandRepeatGroup } from './repeat-expand'
 
+/** 文档展开结果：展开后的文档与求值告警列表。 */
 export interface ExpandResult {
   document: PrintDocument
   warnings: string[]
 }
 
+/**
+ * 展开文档：以打印输入解析模板中的全部数据绑定，物化循环区块与跟随块并自动分页。
+ *
+ * @example
+ * ```ts
+ * const { document, warnings } = expandDocument(template, input)
+ * ```
+ */
 export function expandDocument(
   template: PrintDocument,
   input: Record<string, unknown>,
@@ -131,6 +140,10 @@ interface PageDraft {
   elements: ElementNode[]
 }
 
+/**
+ * 展开单个页面：静态元素解析绑定后置于首页，循环区块依序向下展开，
+ * 支持分页的静态元素（如表格）切片后的延续内容追加为后续草稿页。
+ */
 function expandPage(
   page: PageNode,
   groups: RepeatGroup[],
@@ -167,6 +180,10 @@ function expandPage(
   })
 }
 
+/**
+ * 对声明了分页能力的静态元素切片：首段留在首页原位，后续段各占一个追加的草稿页；
+ * 返回 SKIP_ELEMENT 时从草稿中移除该元素（交由页面模板输出）。
+ */
 function paginateStaticElements(
   drafts: PageDraft[],
   staticElements: ElementNode[],

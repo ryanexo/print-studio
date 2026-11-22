@@ -75,6 +75,7 @@ function mergeTableProps(
   return { props: merged }
 }
 
+/** 表格结构控件（行 / 列 / 合并规则）共用的值访问器：以整个 props 读写 */
 const tableValue: InspectorValueAccessor = {
   get(node) {
     return node.props
@@ -100,6 +101,7 @@ const summaryValue: InspectorValueAccessor = {
   },
 }
 
+/** 表头加粗的三态访问器：`inherit` 跟随列样式，bold / normal 显式指定 */
 const headerBoldValue: InspectorValueAccessor = {
   get(node) {
     if (node.props.headerBold == null) {
@@ -1147,6 +1149,7 @@ const inspectorSections: InspectorSection[] = [
   },
 ]
 
+/** 把属性面板字段包装为延续页版本：编辑结果经呈现覆盖登记（无绑定） */
 function createContinuationField(field: InspectorField): InspectorField {
   return {
     ...field,
@@ -1192,6 +1195,12 @@ function summaryOf(props: Record<string, unknown>): TableSummary {
   return asTableProps(props).summary
 }
 
+/**
+ * 表格元素定义（type `table`）：行绑定 → 列字段的数据表格，支持多行表头、
+ * 手动 / 字段值合并、序号列（rowNumber）、汇总行、斑马纹与三级样式继承；
+ * 实现结构化绑定（resolveBindings）、打印跨页（paginate）、溢出承接（overflow）
+ * 与内容自适应尺寸（measureSize）。
+ */
 export const tableElement = defineElement({
   canResetAutoSize: (node) => node.props.heightMode === 'auto',
   createProps: () => {
@@ -1431,6 +1440,7 @@ export const tableElement = defineElement({
     })
     return results
   },
+  /** 结构化绑定：展开 rows 行绑定并按列 bind 逐行求值，序号列自动生成行号 */
   resolveBindings({ context, node, warnings }) {
     const tableProps = asTableProps(node.props)
     const props = {

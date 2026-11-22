@@ -23,6 +23,7 @@ Agent 开发约束集中存放于 `.agents/`，`docs/` 用于项目使用指南�
 - [coding-rules.md](.agents/coding-rules.md)：语法、命名、代码风格与类型约束。
 - [extension-guide.md](.agents/extension-guide.md)：插件、命令、事件、元素、解析器及异常展示策略的扩展方式。
 - [glossary.md](.agents/glossary.md)：标准术语、界面命名、代码映射及易混概念，需求描述与实现统一遵循。
+- [comment.md](.agents/comment.md)：函数、方法、类型、接口、枚举、Vue 组件及 Composable 等注释编写约束。
 
 架构背景和能力说明见 [architecture.md](.agents/architecture.md)；约束细则以以上规则文档为准。
 

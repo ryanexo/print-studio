@@ -12,14 +12,19 @@ import {
   mergeTranslations,
 } from './utils'
 
+/** 应用级国际化配置项，通过 {@link configureAppI18n} 传入。 */
 export interface AppI18nOptions {
+  /** 语言包加载器列表；缺省使用内置本地加载器。 */
   loaders?: LocaleLoader[]
+  /** 加载或切换语言出错时的回调；缺省时错误直接抛出。 */
   onError?: (error: unknown) => void
+  /** 语言持久化存储，供 {@link restoreLocale} 读取；缺省不持久化。 */
   storage?: LocaleStorage
 }
 
 type LocaleOperationOptions = Pick<AppI18nOptions, 'onError' | 'storage'>
 
+/** 单次语言包加载的结果：合并后的译文与各加载器的失败原因。 */
 interface LocaleLoadResult {
   failures: unknown[]
   messages: Translations
@@ -36,6 +41,7 @@ const baseMessages = new Map<string, Translations>([
 ])
 const registrations: Record<string, Translations>[] = []
 
+/** 合并基础译文与全部已注册语言包贡献。 */
 function composeMessages(locale: string, base: Translations): Translations {
   return mergeTranslations([
     base,
@@ -45,6 +51,7 @@ function composeMessages(locale: string, base: Translations): Translations {
   ])
 }
 
+/** 重新合成指定语言的译文（含插件贡献）并写入全局 i18n 实例。 */
 function refreshRegisteredMessages(locales: string[]): void {
   for (const locale of locales) {
     const base =
@@ -57,6 +64,26 @@ function refreshRegisteredMessages(locales: string[]): void {
   }
 }
 
+/**
+ * 配置应用级国际化：语言包加载器、语言持久化存储与错误回调。
+ *
+ * 可重复调用，按传入的字段增量更新；重新传入 `loaders` 时重置已加载语言并按新加载器重新加载。
+ *
+ * @example
+ * ```ts
+ * import { configureAppI18n, createRemoteLocaleLoader } from '@printstack/print-studio'
+ *
+ * configureAppI18n({
+ *   loaders: [
+ *     createRemoteLocaleLoader((locale) =>
+ *       fetch(`/locales/${locale}.json`).then((response) => response.json()),
+ *     ),
+ *   ],
+ *   storage: localStorage,
+ *   onError: console.error,
+ * })
+ * ```
+ */
 export function configureAppI18n(options: AppI18nOptions): void {
   if ('storage' in options) {
     storage = options.storage
@@ -79,6 +106,22 @@ export function configureAppI18n(options: AppI18nOptions): void {
   }
 }
 
+/**
+ * 注册全局语言包，供所有设计器与打印器实例共享；同一 key 以最后注册的贡献为准。
+ *
+ * @param packs - 按语言代码索引的语言包。
+ * @returns 移除本次注册的函数；重复调用为空操作。
+ * @throws Error 语言代码或译文结构非法时抛出。
+ *
+ * @example
+ * ```ts
+ * const unregister = registerLocaleMessages({
+ *   'en-US': { app: { app: { browserTitle: 'Print Studio' } } },
+ * })
+ * await setLocale('en-US')
+ * unregister()
+ * ```
+ */
 export function registerLocaleMessages(
   packs: Record<string, Translations>,
 ): () => void {
@@ -104,6 +147,7 @@ export function registerLocaleMessages(
   }
 }
 
+/** 报告失败集合：配置了回调时逐项上报，否则抛出首个错误或 AggregateError。 */
 function reportFailures(
   failures: unknown[],
   onError: AppI18nOptions['onError'],
@@ -122,6 +166,7 @@ function reportFailures(
   }
 }
 
+/** 并发调用所有加载器获取语言包，合并成功译文并收集失败；同一语言共享进行中的请求。 */
 function load(locale: string): Promise<LocaleLoadResult> {
   const existing = pending.get(locale)
   if (existing) {
@@ -160,6 +205,7 @@ function load(locale: string): Promise<LocaleLoadResult> {
   return task
 }
 
+/** 加载并应用目标语言；失败时回退默认语言，被并发请求覆盖时返回 false。 */
 async function applyLocale(
   locale: string,
   options: LocaleOperationOptions = { onError, storage },
@@ -231,10 +277,25 @@ async function applyLocale(
   return success
 }
 
+/**
+ * 切换全局语言，按需通过加载器获取语言包并写入全局 i18n 实例。
+ *
+ * 并发切换时最后一次请求生效，被覆盖的调用返回 `false`；
+ * 切换失败或目标语言无任何可用译文时回退到默认语言。
+ *
+ * @param locale - 目标语言代码，如 `'en-US'`。
+ * @returns 是否成功切换到目标语言。
+ */
 export function setLocale(locale: string): Promise<boolean> {
   return applyLocale(locale)
 }
 
+/**
+ * 从语言存储恢复上次使用的语言；无存储记录或值非法时使用回退语言。
+ *
+ * @param fallback - 回退语言；缺省为默认语言。
+ * @returns 是否成功切换到目标语言。
+ */
 export async function restoreLocale(
   fallback = DEFAULT_LOCALE,
 ): Promise<boolean> {

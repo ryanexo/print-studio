@@ -13,9 +13,17 @@ import {
 import type { PluginScope } from './plugin-scope'
 import type { PluginPermission } from './types'
 
+/** 插件经 `canvas.beginEdit` 取得的画布元素编辑会话。 */
 export type PluginElementEdit = CanvasElementEdit
 
-/** 插件画布适配器：几何交互由插件实现，文档修改仍经过宿主 action。 */
+/**
+ * 插件画布适配器：提供元素注册、创建、编辑会话、页面与选中读取等画布能力，
+ * 文档修改仍经过宿主 action。作为 {@link PluginContext} 的 `canvas` 能力提供。
+ *
+ * @param host - 编辑器宿主上下文。
+ * @param scope - 插件作用域，注册产出纳入其生命周期。
+ * @param assert - 权限校验函数。
+ */
 export function createPluginCanvas(
   host: EditorContext,
   scope: PluginScope,
@@ -119,4 +127,5 @@ export function createPluginCanvas(
   }
 }
 
+/** 插件可用的画布能力集合：{@link PluginContext} 的 `canvas` 成员类型。 */
 export type PluginCanvas = ReturnType<typeof createPluginCanvas>

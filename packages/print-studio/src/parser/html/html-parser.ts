@@ -19,17 +19,30 @@ import { trans } from '@/locales/runtime'
 
 import type { DocumentParser } from '../types'
 
+/** HTML 解析选项。 */
 export interface HtmlParseOptions {
+  /** 注入 `<head>` 的字体 CSS（如 `prepareFonts` 返回的内嵌 `@font-face`）。 */
   fontCss?: string
+  /** 单张图片加载与解码的等待上限（毫秒）。 */
   imageLoadTimeoutMs?: number
+  /** 渲染进度回调，按页上报 render 阶段、整体上报 serialize 阶段。 */
   onProgress?: (progress: RenderProgress) => void
+  /** 解析告警出口（未注册元素类型、元素渲染失败等）。 */
   onWarning?: (message: string) => void
+  /** 外部取消信号；中止后解析以中止原因拒绝。 */
   signal?: AbortSignal
   /** 生成的 <title> */
   title?: string
+  /** 暂停等待钩子：在分批渲染间调用，返回的 Promise 兑现后继续。 */
   waitIfPaused?: () => Promise<void>
 }
 
+/**
+ * HTML 解析器：把打印文档转换为可直接用于 `window.print()` 的完整 HTML 字符串。
+ *
+ * 每个页面输出为按 `@page` 规则设定物理尺寸的 `.print-page` 区块，
+ * 屏幕预览与打印共用同一份输出。空文档抛领域异常（code `parse.no-pages`）。
+ */
 export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
   readonly id = 'html'
 
@@ -38,6 +51,14 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
   }
   constructor(private elements: ElementRegistry = elementRegistry) {}
 
+  /**
+   * 将文档逐页转换为完整 HTML 文本。
+   *
+   * @param document - 待解析的打印文档。
+   * @param options - 解析选项：字体 CSS、进度、告警、取消与暂停控制。
+   * @returns 完整 HTML 文本。
+   * @throws DesignerException 文档无页面时抛出（code `parse.no-pages`）。
+   */
   async parse(
     document: PrintDocument,
     options: HtmlParseOptions = {},
@@ -100,6 +121,7 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     ].join('\n')
   }
 
+  /** 渲染单个元素：由元素定义提供内部内容，解析器生成定位、尺寸与旋转等外壳样式。 */
   private renderElement(
     node: ElementNode,
     index: number,
@@ -142,6 +164,7 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     return `<div style="${styleToString(shellStyle)}">${inner}</div>`
   }
 
+  /** 渲染单个页面为 `.print-page` 区块；元素分批渲染，期间让出主线程并响应暂停。 */
   private async renderPage(
     page: PageNode,
     document: PrintDocument,

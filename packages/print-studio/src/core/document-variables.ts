@@ -2,6 +2,7 @@ import { trans } from '@/locales/runtime'
 
 import type { DataSourceField } from './types'
 
+/** 求值文档变量所需的上下文：文档与页面信息，解析时逐页构建。 */
 export interface DocumentVariableContext {
   documentName: string
   now: Date
@@ -10,6 +11,7 @@ export interface DocumentVariableContext {
   pageNumber: number
 }
 
+/** 文档变量定义：以 `$document.<name>` 作为绑定路径参与表达式求值。 */
 export interface DocumentVariableDefinition {
   label: () => string
   name: string
@@ -17,6 +19,7 @@ export interface DocumentVariableDefinition {
   type: DataSourceField['type']
 }
 
+/** 文档变量注册表：同名可重复注册，查找取最后注册的定义，注销后回退前一个。 */
 class DocumentVariableRegistry {
   private readonly definitions = new Map<
     string,
@@ -52,8 +55,10 @@ class DocumentVariableRegistry {
   }
 }
 
+/** 全局文档变量注册表，模块加载时已注册全部内置变量。 */
 export const documentVariableRegistry = new DocumentVariableRegistry()
 
+/** 内置文档变量：pageNumber / pageCount / now / documentName / pageName。 */
 export const builtinDocumentVariables: readonly DocumentVariableDefinition[] = [
   {
     label: () => trans('designer.documentVariables.pageNumber'),

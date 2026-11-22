@@ -36,6 +36,12 @@ function resolveOverflowCellOverrides(
   return cellOverrides
 }
 
+/**
+ * 溢出承接（ElementDefinition.overflow 钩子）：数据行数超过阈值时，
+ * 把本页表格替换为「保留行（按 scope）+ 合并整行的提示行」，
+ * 并返回延续请求，由指定模板页上的承接表格输出剩余行。
+ * 未启用承接或行数未超阈值时返回 null。
+ */
 export function resolveTableOverflow({
   node,
   page,

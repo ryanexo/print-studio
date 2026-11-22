@@ -3,6 +3,17 @@ import type { LocaleLoader, Translations } from '../types'
 import { DEFAULT_LOCALE, defaultMessages } from '../runtime'
 import { isTranslations, isValidLocale, mergeTranslations } from '../utils'
 
+/**
+ * 创建内置本地语言包加载器：从主包内置译文目录读取语言 JSON。
+ *
+ * 默认语言直接返回内置简体中文文案；其他语言按目录下的
+ * `<命名空间>.json` 文件组成译文树。
+ *
+ * @example
+ * ```ts
+ * configureAppI18n({ loaders: [createLocalLocaleLoader()] })
+ * ```
+ */
 export function createLocalLocaleLoader(): LocaleLoader {
   const files = import.meta.glob<{ default: Translations }>([
     '../translations/**/*.json',
@@ -33,6 +44,19 @@ export function createLocalLocaleLoader(): LocaleLoader {
   }
 }
 
+/**
+ * 创建远程语言包加载器：调用 `fetcher` 获取语言译文并校验结构。
+ *
+ * @param fetcher - 按语言代码请求译文的函数，返回译文树。
+ * @throws Error 语言代码无效或返回结构非法时抛出。
+ *
+ * @example
+ * ```ts
+ * createRemoteLocaleLoader((locale) =>
+ *   fetch(`/locales/${locale}.json`).then((response) => response.json()),
+ * )
+ * ```
+ */
 export function createRemoteLocaleLoader(
   fetcher: (locale: string) => Promise<unknown>,
 ): LocaleLoader {

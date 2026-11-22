@@ -4,6 +4,7 @@ import type { ElementNode } from '../types'
 
 import { describeError } from '../errors'
 
+/** 生成元素渲染失败的告警文案：包含元素名称与错误描述。 */
 export function elementFailureWarning(
   node: ElementNode,
   error: unknown,
@@ -17,6 +18,7 @@ export function elementFailureWarning(
   })
 }
 
+/** 上报元素渲染失败：提供 `onWarning` 时回调，否则输出 `console.warn`。 */
 export function reportElementFailure(
   node: ElementNode,
   error: unknown,

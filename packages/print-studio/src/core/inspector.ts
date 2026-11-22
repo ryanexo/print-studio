@@ -10,6 +10,7 @@ import type {
 import { containsExpression, isPlainObject } from './data-context'
 import { getPageExtensionContext } from './page-extensions'
 
+/** 受管承载元素的属性面板分区：用能力声明字段替换各分区中同 key 的字段；非承载元素原样返回。 */
 export function getContextInspectorSections(
   sections: InspectorSection[],
   document: PrintDocument,
@@ -31,6 +32,7 @@ export function getContextInspectorSections(
   })
 }
 
+/** 属性面板可见分区：在常规过滤的基础上隐藏高级字段。 */
 export function getPanelInspectorSections(
   sections: InspectorSection[],
   node: ElementNode,
@@ -38,6 +40,7 @@ export function getPanelInspectorSections(
   return getVisibleInspectorSections(sections, node, { includeAdvanced: false })
 }
 
+/** 批量编辑面板分区：仅保留声明了 `batchEditable` 的字段，并按常规规则过滤可见性。 */
 export function getBatchInspectorSections(
   sections: InspectorSection[],
   node: ElementNode,
@@ -53,6 +56,10 @@ export function getBatchInspectorSections(
   )
 }
 
+/**
+ * 按可见性规则过滤属性面板分区：剔除 `showIf` 不满足的字段与过滤后为空的分区；
+ * `options.includeAdvanced` 为 `false` 时同时剔除高级字段，缺省保留。
+ */
 export function getVisibleInspectorSections(
   sections: InspectorSection[],
   node: ElementNode,
@@ -76,6 +83,7 @@ export function getVisibleInspectorSections(
     })
 }
 
+/** 读取字段的当前值：字段声明了 `value` 读写器时经其读取，否则按 key（支持点路径）从 `node.props` 读取。 */
 export function readInspectorValue(
   node: ElementNode,
   field: InspectorField,
@@ -89,6 +97,7 @@ export function readInspectorValue(
 /* 点路径属性读写：字段 key 支持 'a.b' 形式访问嵌套 props（如 pagination.crossPage） */
 /* ------------------------------------------------------------------ */
 
+/** 按点路径（`'a.b'`）读取嵌套属性值；中间层级缺失时返回 `undefined`。 */
 export function getPropsPath(
   props: Record<string, unknown>,
   key: string,
@@ -143,6 +152,11 @@ export function usesVariableText(field: InspectorField): boolean {
   )
 }
 
+/**
+ * 表达式绑定的 {@link InspectorBinding} 实现：字段值内嵌 `{{ path }}` 表达式。
+ * `isBound` 检测是否含表达式，`readPaths` 提取去重后的路径，
+ * `write` 支持 `'replace'`（整值替换）与 `'append'`（按选区插入）两种写入模式。
+ */
 export const expressionBinding: Required<
   Pick<InspectorBinding, 'isBound' | 'read' | 'readPaths' | 'write'>
 > = {

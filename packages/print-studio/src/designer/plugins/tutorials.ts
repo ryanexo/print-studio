@@ -5,6 +5,7 @@ import type { DesignerPlugin } from './types'
 import { builtinTutorials } from '../tutorials/builtins'
 import { buildTutorialOperations } from '../tutorials/screenplay'
 
+/** 教程插件：注册教程播放命令（开始、翻页、退出、结束），卸载时结束并关闭进行中的教程。 */
 export const tutorialsPlugin: DesignerPlugin = {
   name: 'builtin:tutorials',
   setup(ctx) {

@@ -52,6 +52,7 @@ export function toMenuItem(
   }
 }
 
+/** 把命令展开为菜单条目：声明 `menuItems` 的多条目命令逐条展开，缺省生成单条。 */
 export function toMenuItems(
   command: CommandDefinition,
   execute: (id: string, ...args: unknown[]) => void,
@@ -61,6 +62,10 @@ export function toMenuItems(
   })
 }
 
+/**
+ * 按条目清单从注册表取命令并渲染为菜单条目；清单项可为命令 id 字符串，
+ * 或带 `id` 与展示覆盖项的对象。未注册的命令跳过。
+ */
 export function commandMenuItems(
   registry: CommandRegistry,
   entries: ((CommandMenuEntry & { id: string }) | string)[],
@@ -78,6 +83,10 @@ export function commandMenuItems(
   })
 }
 
+/**
+ * 将命令列表构建为完整菜单结构：`segment` 相同的命令合并为分段选择器，
+ * `submenu` 相同的命令归入同一子菜单，`dividerBefore` 在条目前插入分隔线。
+ */
 export function buildCommandMenuItems(
   commands: CommandDefinition[],
   execute: (id: string, ...args: unknown[]) => void,

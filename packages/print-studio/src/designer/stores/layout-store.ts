@@ -8,6 +8,25 @@ import { findElement } from '@/core/document-model'
 import type { createDocumentStore } from './document-store'
 import type { LayoutRule } from './types'
 
+/**
+ * 布局领域 store：布局规则（LayoutRule）的注册与统一应用。
+ *
+ * 插件或领域 store 经 `register` 挂接布局规则（如跟随块的间距联动）；
+ * 元素被移动或重塑后，`apply` 依次执行全部规则并把产生的布局补丁写回
+ * 文档，返回实际应用的补丁列表。`register` 返回反注册函数。
+ *
+ * 经 `store.layout.*` 命名空间访问：
+ *
+ * @example
+ * ```ts
+ * const editor = useEditorStore()
+ * const unregister = editor.layout.register('my-rule', (document, moved) => {
+ *   return moved.length ? [{ id: moved[0], patch: { x: 0 } }] : []
+ * })
+ * editor.layout.apply(movedIds, reshapedIds)
+ * unregister()
+ * ```
+ */
 export function createLayoutStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
 }) {

@@ -4,9 +4,16 @@ import type { Translations } from './types'
 import { i18n, trans } from './runtime'
 import { isTranslations, isValidLocale, mergeTranslations } from './utils'
 
+/**
+ * 插件命名空间语言包：由 {@link createPluginLocale} 创建，
+ * 通过插件上下文的 `ctx.locales.register(resource)` 或 {@link registerPluginLocale} 注册。
+ */
 export interface PluginLocale {
+  /** 插件标识，须与插件清单 ID 一致。 */
   readonly id: string
+  /** 按语言代码索引的插件译文。 */
   readonly messages: Record<string, Translations>
+  /** 翻译插件命名空间内的文案，参数含义与主包 {@link trans} 一致。 */
   trans(
     key: string,
     parameters?: TranslationParameters | unknown[],
@@ -32,6 +39,21 @@ function localeNamespace(id: string): string {
   }).join('_')}`
 }
 
+/**
+ * 创建插件命名空间语言包：译文按插件 ID 隔离在全局 i18n 的独立命名空间下。
+ *
+ * @param id - 插件标识，须与插件清单 ID 一致。
+ * @param messages - 按语言代码索引的插件译文。
+ * @throws Error `id` 为空白时抛出。
+ *
+ * @example
+ * ```ts
+ * const locale = createPluginLocale('my-company:example', {
+ *   'zh-CN': zhCN,
+ *   'en-US': enUS,
+ * })
+ * ```
+ */
 export function createPluginLocale(
   id: string,
   messages: Record<string, Translations>,
@@ -70,6 +92,15 @@ function refreshMessages(scope: LocaleScope, locale: string): void {
   i18n.global.setLocaleMessage(locale, messages)
 }
 
+/**
+ * 注册插件语言包，使插件译文参与全局语言状态；调用返回的函数可注销本次注册。
+ *
+ * 同一 `id` 存在多个注册时以最后注册的语言包为准；注销单个注册不影响同 `id` 的其他注册。
+ *
+ * @param resource - {@link createPluginLocale} 创建的语言包资源。
+ * @returns 注销函数；重复调用为空操作。
+ * @throws Error `id` 为空白、语言代码或译文结构非法时抛出。
+ */
 export function registerPluginLocale(resource: PluginLocale): () => void {
   const id = resource.id
   if (!id.trim()) {

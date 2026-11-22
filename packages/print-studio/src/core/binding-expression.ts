@@ -5,16 +5,19 @@ import { EXPRESSION_PATTERN, parseExpression } from './data-context'
 import { findBindingField } from './data-source-path'
 import { documentVariableRegistry } from './document-variables'
 
+/** 绑定变量的结构化表示：绑定路径与可选格式化器及其参数。 */
 export interface BindingVariable {
   args: string[]
   formatter?: string
   path: string
 }
 
+/** 模板字符串的片段：静态文本或绑定变量。 */
 export type TemplateSegment =
   | { expression: string; kind: 'variable'; variable: BindingVariable }
   | { kind: 'text'; text: string }
 
+/** 绑定变量对应的字段信息：展示名与数据类型。 */
 export interface BindingVariableField {
   label: string
   type?: SchemaFieldType
@@ -22,11 +25,13 @@ export interface BindingVariableField {
 
 const DOCUMENT_PREFIX = '$document.'
 
+/** 解析表达式内文（不含 `{{ }}`）为绑定变量结构。 */
 export function parseBindingVariable(raw: string): BindingVariable {
   const parsed: ParsedExpression = parseExpression(raw)
   return { args: parsed.args, formatter: parsed.formatter, path: parsed.path }
 }
 
+/** 将绑定变量序列化为完整的绑定表达式 `{{ 路径 | 格式:参数 }}`。 */
 export function serializeBindingVariable(variable: BindingVariable): string {
   const parts = [variable.path]
   if (variable.formatter) {
@@ -35,6 +40,7 @@ export function serializeBindingVariable(variable: BindingVariable): string {
   return `{{ ${parts.join(' | ')} }}`
 }
 
+/** 构造文档变量的绑定路径：`$document.` 前缀 + 变量名。 */
 export function createDocumentVariablePath(name: string): string {
   return `${DOCUMENT_PREFIX}${name}`
 }

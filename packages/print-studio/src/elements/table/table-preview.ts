@@ -78,6 +78,7 @@ export function resolveTablePreviewCapacity(
   return Math.max(1, Math.min(rowsPerPage, 1 + extraRows))
 }
 
+/** 元素纵向位置 y 到页面内容区底部的剩余高度（mm）。 */
 export function getTableRemainingPageHeight(
   page: PageLayout,
   y: number,
@@ -86,6 +87,7 @@ export function getTableRemainingPageHeight(
   return content.y + content.height - y
 }
 
+/** 当前配置是否按固定容量展示（auto 高度 + 跨页 + 固定行数 + 空白补行）。 */
 export function tableShowsCapacity(props: TableProps): boolean {
   return (
     props.heightMode === 'auto' &&

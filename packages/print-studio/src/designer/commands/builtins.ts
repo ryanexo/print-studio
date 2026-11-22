@@ -2,12 +2,9 @@ import { nextTick } from 'vue'
 
 import type { AlignMode, AlignOptions, SpacingDirection } from '@/core/align'
 /**
- * 内置命令全集：与既有快捷键 / 菜单行为逐条对应（1:1 迁移）。
- * 设计器外壳（designer-shell）不再硬编码任何按键或菜单动作——
- * 全部经命令注册表分发，扩展可注册同 id 命令整条替换内置行为。
- *
- * 快捷键触发行为保持：preventDefault 仅在原有调用了 preventDefault 的按键上生效；
- * 复制/剪切/粘贴、工具字母键、Esc 放行浏览器默认行为（preventDefault: false）。
+ * 设计器内置命令全集：文件、编辑、视图、页面、数据、导出、层级与对齐等
+ * 开箱即用的命令定义，经 {@link installBuiltinCommands} 安装到命令注册表，
+ * 由快捷键、菜单与右键菜单统一分发。扩展注册同 id 命令可整条替换内置行为。
  */
 import type { ElementDefinition } from '@/core/element-registry'
 import type { CommandDefinition } from '@/designer/commands/types'
@@ -29,7 +26,7 @@ import { trans } from '@/locales/runtime'
 import { installDomainCommands } from './domain-commands'
 import { createPasteVariantCommands, runPaste } from './paste-commands'
 
-/** 选区谓词：与原菜单禁用逻辑一致 */
+/** 选区是否包含锁定元素，编辑类命令据此置灰。 */
 function selectionLocked(ctx: EditorContext): boolean {
   return ctx.store().selection.hasLocked
 }
@@ -69,11 +66,23 @@ function readAlignPanelOptions(ctx: EditorContext): AlignOptions {
   return { keyId: ctx.store().selection.keyId ?? '', target }
 }
 
+/**
+ * 安装设计器全部内置命令：菜单 / 快捷键命令、工具切换命令与领域命令，
+ * 已被扩展命令占用的同 id 条目以兜底优先级注册、保持扩展覆盖。
+ * 返回卸载函数，调用后按安装逆序清理，注册表还原到安装前状态。
+ *
+ * @example
+ * ```ts
+ * const dispose = installBuiltinCommands(ctx)
+ * dispose() // 卸载时清理全部内置命令
+ * ```
+ */
 export function installBuiltinCommands(ctx: EditorContext): () => void {
   const disposeDomains = installDomainCommands(ctx, true)
   const store = () => ctx.store()
   const actions = () => useDocumentActions(ctx)
   const hasSelection = () => !store().selection.isEmpty
+  /** 打开区块对话框：无父会话时直接打开，父对话框会话匹配时以子弹层推入。 */
   function openBlockDialog(
     name: DialogName,
     props: Omit<DialogState, 'name'>,
@@ -90,6 +99,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     }
   }
 
+  /** 按倍率缩放画布视图：stage 控制器可用时经控制器缩放，否则直接设置 zoom。 */
   function scaleCanvas(factor: number): void {
     const editor = store()
     const value = editor.view.zoom * factor
@@ -101,6 +111,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     }
   }
 
+  /** 平滑滚动画布容器，使指定元素整体居中于视口。 */
   function centerElements(ids: string[]): void {
     const scroll = getStageService(store()).getScrollElement()
     if (!scroll) {
@@ -127,12 +138,14 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     })
   }
 
+  /** 解析命令目标元素：首参为元素 id 时按 id 取，否则取当前主选中元素。 */
   function targetNode(...args: unknown[]) {
     return typeof args[0] === 'string'
       ? store().element.get(args[0])
       : store().selection.primary
   }
 
+  /** 解析命令目标跟随块：模板编辑态返回 undefined；首参为 id 时按 id 查找，否则取选中跟随块。 */
   function resolveFollowBlock(...args: unknown[]) {
     const editor = store()
     if (editor.template.editingId) {
@@ -144,6 +157,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       : editor.followBlock.selected
   }
 
+  /** 当前选区是否满足合并为跟随块的条件。 */
   function canJoinFollow(): boolean {
     const editor = store()
     return (
@@ -1534,7 +1548,11 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
   }
 }
 
-/** 工具切换命令随元素注册表变化；插件命令保持覆盖优先级。 */
+/**
+ * 为每个已注册工具安装 `tool.use.<工具id>` 切换命令（声明工具的快捷键），
+ * 并随元素注册表变化同步增删；命令以兜底优先级注册，扩展覆盖不受影响。
+ * 返回卸载函数。
+ */
 function installToolCommands(ctx: EditorContext): () => void {
   const owned = new Map<
     string,

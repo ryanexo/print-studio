@@ -112,6 +112,10 @@ function drawCellEdges(
   )
 }
 
+/**
+ * 在 jsPDF 上绘制表格：按布局求值结果依次绘制表格背景、单元格背景、
+ * 四边边框（共边只画一次）与文本，坐标为页面毫米坐标。
+ */
 export function renderTablePdf(
   ctx: PdfElementContext,
   props: TableProps,

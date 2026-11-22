@@ -84,11 +84,13 @@ export function resolveColumnWidthsMm(
 /* 合并                                                                */
 /* ------------------------------------------------------------------ */
 
+/** 合并锚点的跨度（colspan × rowspan）。 */
 export interface TableMergeSpan {
   colspan: number
   rowspan: number
 }
 
+/** 合并地图：锚点跨度与被覆盖单元格的快速查询结构。 */
 export interface TableMergeMap {
   /** 被合并覆盖的非锚点单元格 key（`row:col`） */
   covered: Set<string>
@@ -96,12 +98,14 @@ export interface TableMergeMap {
   spans: Map<string, TableMergeSpan>
 }
 
+/** 生成单元格 key（`row:col`）：合并覆盖与单元格样式覆盖共用该格式。 */
 export function mergeKey(row: number, col: number): string {
   return `${row}:${col}`
 }
 
 /**
- * 合并地图由统一规则求值结果生成。
+ * 由合并求值结果（resolveTableMerges）构建合并地图：
+ * spans 记录锚点跨度，covered 记录被合并覆盖的非锚点单元格。
  */
 export function computeMergeMap(
   columns: TableColumn[],
@@ -211,6 +215,7 @@ export function resolveSummaryValues(
 /* 布局描述（三处渲染共用的单一事实）                                     */
 /* ------------------------------------------------------------------ */
 
+/** 单元格四边实际绘制的边框样式；null 表示该边不画线。 */
 export interface TableEdgeSet {
   bottom: null | TableBorderStyle
   left: null | TableBorderStyle
@@ -218,15 +223,20 @@ export interface TableEdgeSet {
   top: null | TableBorderStyle
 }
 
+/** 表格行类型：表头 / 表体 / 汇总。 */
 export type TableRowKind = 'body' | 'header' | 'summary'
 
+/** 布局单元格：行列位置、跨度、所属列、四边边框与最终文本。 */
 export interface TableLayoutCell {
+  /** 内容留空（blankCells 指定或超限恢复），按占位样式渲染。 */
   blank?: boolean
   col: number
   colSpan: number
   column: TableColumn
+  /** 四边实际绘制的边框样式。 */
   edges: TableEdgeSet
   kind: TableRowKind
+  /** 单元格样式覆盖（汇总行样式或 cellOverrides），优先级最高。 */
   override?: TableCellOverride
   row: number
   rowSpan: number
@@ -235,6 +245,7 @@ export interface TableLayoutCell {
   text: string
 }
 
+/** 布局行：单元格列表与求值后的行高（mm）。 */
 export interface TableLayoutRow {
   cells: TableLayoutCell[]
   heightMm: number
@@ -243,21 +254,30 @@ export interface TableLayoutRow {
   sourceRowIndex: number
 }
 
+/** 完整表格布局结果：列宽、总尺寸与行网格，各渲染端据此直接输出。 */
 export interface TableLayout {
+  /** 各列实际宽度（mm）。 */
   colWidthsMm: number[]
+  /** 表格总高度（mm）。 */
   heightMm: number
+  /** 行网格，行序 = 表头 → 顶部汇总 → 数据 → 底部汇总。 */
   rows: TableLayoutRow[]
+  /** 各列宽度之和（mm）。 */
   widthMm: number
 }
 
+/** 布局求值选项：元素定界框尺寸与可选的输出控制。 */
 export interface TableLayoutOptions {
   elementHeightMm: number
   elementWidthMm: number
+  /** 单个单元格的最大高度（mm）；超出时置空该单元格以保住分页块。 */
   maxCellHeightMm?: number
   onWarning?: (message: string) => void
   /** 覆盖数据行（分页块）；缺省用 props.rows */
   rows?: string[][]
+  /** 是否输出表头；缺省跟随 headerVisible。 */
   showHeader?: boolean
+  /** 是否输出汇总行；缺省跟随 summary.enabled。 */
   showSummary?: boolean
 }
 
@@ -809,12 +829,19 @@ function resolveCellEdges(
 /* 跨页切块                                                            */
 /* ------------------------------------------------------------------ */
 
+/** 跨页切块结果：一块可独立成表的行集、尺寸与表头 / 汇总挂载信息。 */
 export interface TableChunk {
+  /** 本块内容留空的单元格 key（`body:行:列`）。 */
   blankCells?: string[]
+  /** 本块表格总高度（mm）。 */
   heightMm: number
+  /** 本块输出的行（含空白补行）。 */
   rows: string[][]
+  /** 本块是否显示表头。 */
   showHeader: boolean
+  /** 本块是否显示汇总行。 */
   showSummary: boolean
+  /** 本块首行对应的源数据行索引。 */
   startRow: number
 }
 

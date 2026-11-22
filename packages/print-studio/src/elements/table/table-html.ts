@@ -86,6 +86,10 @@ function sectionTag(
  * 渲染表格 HTML：外层裁剪容器保证表格永不溢出定界框
  * （auto 高度禁止跨页时的裁剪、fixed 压缩模式的兜底都依赖它）。
  * 打印输出与画布预览共用，缩放经 pxPerMm 换算。
+ *
+ * @param pxPerMm - 每毫米对应的 CSS 像素数；画布缩放预览传入当前值。
+ * @param mutedBodyRowsFrom - 自该源数据行索引起的表体行以半透明呈现
+ * （容量预览中的空白容量行弱化显示）。
  */
 export function renderTableLayoutHtml(
   props: TableProps,

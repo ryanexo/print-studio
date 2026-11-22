@@ -75,6 +75,32 @@ import type { createSelectionStore } from './selection-store'
 import type { ElementQueryOptions, MutationOptions } from './types'
 import type { createUiStore } from './ui-store'
 
+/**
+ * 元素领域 store：元素（ElementNode）的增删改查、对齐与分布。
+ *
+ * 职责与语义：
+ * - 查询（`get` / `find` / `getMany` / `getByPage`）返回当前模型引用，
+ *   单项缺失返回 `undefined`，集合缺失返回空数组，批量查询按输入 id
+ *   顺序保留并跳过缺失项；
+ * - `add` / `commitDraft` 返回文档中的响应式元素引用，可直接继续修改；
+ * - 写操作（`update` / `updateMany` / `updateProps` / `removeIds` 等）提交
+ *   历史；拖拽、连续输入等中间态传 `{ transient: true }`，完成后统一
+ *   `store.history.commit()`；
+ * - `align` / `distribute` / `distributeSpacing` 作用于当前选区内未锁定
+ *   元素，目标为页面时以页面边界为参照；
+ * - 草稿（`setDraft` / `commitDraft` / `cancelDraft`）与工具默认属性
+ *   （`toolProps`）服务创建工具的拖拽画制流程。
+ *
+ * 经 `store.element.*` 命名空间访问：
+ *
+ * @example
+ * ```ts
+ * const editor = useEditorStore()
+ * const node = editor.element.add('text', { x: 10, y: 10 })
+ * editor.element.updateProps(node.id, { content: 'Hello' })
+ * editor.element.align('left')
+ * ```
+ */
 export function createElementStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   elements?: ElementRegistry

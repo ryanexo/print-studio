@@ -10,6 +10,22 @@ import type { createHistoryStore } from './history-store'
 import type { createScopeStore } from './scope-store'
 import type { MutationOptions } from './types'
 
+/**
+ * 参考线领域 store：页面编辑参考线（Guide）的增删改查。
+ *
+ * 参考线是编辑时的对齐辅助线，不参与打印输出，按页存放于页面的
+ * `guides` 数组；坐标经四舍五入到毫米精度。拖拽等中间态传
+ * `{ transient: true }`，完成后统一提交历史。
+ *
+ * 经 `store.guide.*` 命名空间访问：
+ *
+ * @example
+ * ```ts
+ * const editor = useEditorStore()
+ * editor.guide.add(pageId, 'vertical', 100)
+ * editor.guide.clear(pageId)
+ * ```
+ */
 export function createGuideStore(deps: {
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
   scope: Pick<ReturnType<typeof createScopeStore>, 'get' | 'pages'>

@@ -10,6 +10,7 @@ import { escapeHtml } from '@/core/render/html'
 import { pxToMm } from '@/core/units'
 import { trans } from '@/locales/runtime'
 
+/** 条形码元素属性：内容值、码制、配色与值文本样式。 */
 interface BarcodeProps {
   background: string
   color: string
@@ -175,6 +176,11 @@ const inspectorSections: InspectorSection[] = [
   },
 ]
 
+/**
+ * 条形码元素定义（type `barcode`）：内容值 + 码制（CODE128 / EAN13 等 10 种）+
+ * 配色；HTML 端输出矢量 SVG，PDF 端经 Canvas 光栅化，两端同参渲染；
+ * 内容无法按当前码制编码时输出占位提示。
+ */
 export const barcodeElement = defineElement({
   createProps: () => {
     return {

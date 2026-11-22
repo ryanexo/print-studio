@@ -14,6 +14,11 @@ const scopes = new WeakMap<
   { events: TypedEventBus<DesignerEventMap>; handles: Set<PointerDragHandle> }
 >()
 
+/**
+ * 在根元素上登记拖拽作用域：其子元素发起的拖拽会话会使用该作用域的事件总线
+ * 发射 `drag:start` / `drag:end`（向上逐层查找，找不到时退回全局事件总线）。
+ * 返回的清理函数会取消该作用域下所有进行中的拖拽会话。
+ */
 export function registerDragScope(
   root: Element,
   events: TypedEventBus<DesignerEventMap>,
@@ -28,8 +33,9 @@ export function registerDragScope(
   }
 }
 
+/** 单次拖拽会话的上下文，通过回调参数暴露给调用方。 */
 export interface DragSession {
-  /** 原始 PointerEvent */
+  /** 最近一次触发的 PointerEvent（随 move 更新） */
   event: PointerEvent
   /** 最近一次 move 事件的位置 */
   lastPoint: Point
@@ -37,29 +43,43 @@ export interface DragSession {
   startPoint: Point
 }
 
+/** {@link startPointerDrag} 的选项。 */
 export interface PointerDragOptions {
+  /** 窗口失焦时取消拖拽。 */
   cancelOnBlur?: boolean
+  /** 会话被取消（pointercancel / 失焦 / 手动取消）时调用；未提供时回退 `onEnd`。 */
   onCancel?: (session: DragSession, moved: boolean) => void
+  /** 指针抬起正常结束时调用；`moved` 表示是否真正发生了拖动。 */
   onEnd?: (session: DragSession, moved: boolean) => void
+  /** 越过阈值后每次指针移动调用。 */
   onMove?: (session: DragSession) => void
+  /** 触发拖拽的 `PointerEvent.pointerId`，会话只响应该指针。 */
   pointerId: number
   /** 指针按下时的屏幕坐标，仅用于阈值判定；缺省时退回用 startPoint（毫米）比较 */
   startClient?: Point
-  /** 位置变化阈值（CSS px）：小于该值不触发 onMove，用于区分"点击"与"拖动" */
   startPoint: Point
   /** 交互标识（move / resize / rotate / marquee / create / guide），随 drag 事件广播 */
   tag?: string
   /** 触发拖拽的元素，将对其进行 setPointerCapture */
   target: Element
+  /** 位置变化阈值（CSS px），缺省为 0（立即开始）。 */
   threshold?: number
 }
 
+/**
+ * 拖拽会话句柄：调用即正常结束会话（等同指针抬起），
+ * `cancel()` 强制取消（触发 `onCancel` 而非 `onEnd`）。
+ */
 export interface PointerDragHandle {
   (): void
   cancel(): void
 }
 
-/** 返回幂等结束函数，供调用方在卸载或替换会话时释放监听。 */
+/**
+ * 启动指针拖拽会话：对 `target` 执行 setPointerCapture 并监听 window 级
+ * move / up / cancel 事件，越过阈值时广播 `drag:start`，结束时广播 `drag:end`。
+ * 返回幂等的结束句柄，供调用方在卸载或替换会话时释放监听。
+ */
 export function startPointerDrag(
   options: PointerDragOptions,
 ): PointerDragHandle {

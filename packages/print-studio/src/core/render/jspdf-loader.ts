@@ -4,6 +4,7 @@
  * 首次 PDF 操作时才拉取对应异步分块。
  */
 
+/** 动态加载 jspdf 模块，首次 PDF 操作时才拉取对应异步分块。 */
 export function loadJspdf(): Promise<typeof import('jspdf')> {
   return import('jspdf')
 }

@@ -13,6 +13,31 @@ import type {
 import type { createDocumentStore } from './document-store'
 
 const HISTORY_LIMIT = 100
+/**
+ * 历史领域 store：文档的撤销 / 重做与历史提交。
+ *
+ * 职责与语义：
+ * - `commit` 按当前文档生成快照入栈（上限 {@link HISTORY_LIMIT} 条），
+ *   相同快照跳过；传 `{ coalesce: key }` 时 800ms 内的同键连续提交合并
+ *   为一步（如方向键微调元素）；
+ * - `undo` / `redo` 恢复快照并重置会话状态，`canUndo` / `canRedo` 为可用性；
+ * - 拖拽、连续输入等临时修改传 `{ transient: true }` 跳过提交，操作完成
+ *   后由调用方统一 `commit`；
+ * - 文档加载（`load` / `loadJson`）经 `reset` 清空并重建历史；
+ *   新建文档（`create`）走 `commit`，保留可撤销语义；
+ * - `beginPreview` / `finishPreview` 与 `beginTemporary` / `finishTemporary`
+ *   为打印预览和教程提供独立的历史会话，结束后恢复原栈。
+ *
+ * 经 `store.history.*` 命名空间访问：
+ *
+ * @example
+ * ```ts
+ * const editor = useEditorStore()
+ * editor.element.update(id, patch, { transient: true }) // 拖拽中间态
+ * editor.history.commit()                               // 统一提交一步
+ * editor.history.undo()
+ * ```
+ */
 export function createHistoryStore(deps: {
   applyLayout(): void
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>

@@ -5,6 +5,13 @@ import type { DesignerSnapshot } from '@/designer-types'
 import type { EditorContext } from '../context/editor-context'
 import type { FacadeAccess } from './entities'
 
+/**
+ * 创建核心状态门面：对应 `Designer` 的 `state` 域，提供 {@link DesignerSnapshot}
+ * 只读快照的读取，以及基于 `state:changed` 事件的订阅，用于与外部系统同步状态。
+ *
+ * @param ctx - 编辑器上下文，提供事件总线。
+ * @param access - 门面访问层。
+ */
 export function createStateFacade(ctx: EditorContext, access: FacadeAccess) {
   const store = access.store()
   const disposers = new Set<() => void>()
