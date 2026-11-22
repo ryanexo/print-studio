@@ -1,4 +1,3 @@
-import { trans } from '@/locales/runtime'
 /**
  * 数据上下文（Data Context）：绑定表达式的解析与求值。
  *
@@ -11,9 +10,14 @@ import { trans } from '@/locales/runtime'
  * 纯函数，不依赖 Vue / DOM；展开与渲染管线（document-expand、解析器）共用。
  */
 
+import { Decimal } from 'decimal.js'
+
+import { trans } from '@/locales/runtime'
+
 import type { ElementRegistry } from './element-registry'
 import type { ElementNode } from './types'
 
+import { DEFAULT_DECIMAL_ROUNDING, MAX_DECIMAL_DIGITS } from './decimal-value'
 import { resolveElementRegistry } from './element-registry'
 import { elementFailureWarning } from './render/element-warning'
 /**
@@ -145,7 +149,11 @@ export function resolvePath(context: DataContext, path: string): unknown {
 /* 格式化器                                                            */
 /* ------------------------------------------------------------------ */
 
-type Formatter = (value: unknown, args: string[]) => string
+type Formatter = (
+  value: unknown,
+  args: string[],
+  rounding?: Decimal.Rounding,
+) => string
 
 const FORMATTER_ARGUMENT_PARSERS: Partial<
   Record<string, (raw: string) => string[]>
@@ -154,37 +162,79 @@ const FORMATTER_ARGUMENT_PARSERS: Partial<
 }
 
 const FORMATTERS: Record<string, Formatter> = {
-  currency: (value, args) => {
-    const num = Number(value)
-    if (!Number.isFinite(num)) {
+  currency: (value, args, rounding) => {
+    const num = resolveFormatNumber(value)
+    if (num === undefined) {
       return String(value ?? '')
     }
     const symbol = args[0] !== undefined && args[0] !== '' ? args[0] : '¥'
     const digits = resolveDigits(args[1], 2)
+    if (Decimal.isDecimal(num)) {
+      const rounded = num.toDecimalPlaces(
+        digits,
+        rounding ?? DEFAULT_DECIMAL_ROUNDING,
+      )
+      const text =
+        rounding === undefined
+          ? rounded.toString()
+          : formatFixedDecimal(rounded, digits)
+      return symbol + groupThousands(text)
+    }
     return symbol + FORMATTERS.thousand(num.toFixed(digits), [])
   },
   date: (value, args) => formatDate(value, args[0] ?? 'yyyy-MM-dd'),
   lower: (value) => String(value ?? '').toLowerCase(),
-  number: (value, args) => {
-    const num = Number(value)
-    if (!Number.isFinite(num)) {
+  number: (value, args, rounding) => {
+    const num = resolveFormatNumber(value)
+    if (num === undefined) {
       return String(value ?? '')
     }
-    return num.toFixed(resolveDigits(args[0], 2))
+    return formatFixedNumber(num, resolveDigits(args[0], 2), rounding)
   },
-  thousand: (value, args) => {
-    const num = Number(value)
-    if (!Number.isFinite(num)) {
+  thousand: (value, args, rounding) => {
+    const num = resolveFormatNumber(value)
+    if (num === undefined) {
       return String(value ?? '')
     }
     const digits =
       args[0] !== undefined && args[0] !== '' ? resolveDigits(args[0], -1) : -1
-    const fixed = digits >= 0 ? num.toFixed(digits) : String(num)
-    const [int, frac] = fixed.split('.')
-    const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-    return frac ? `${grouped}.${frac}` : grouped
+    const fixed =
+      digits >= 0 ? formatFixedNumber(num, digits, rounding) : String(num)
+    return groupThousands(fixed)
   },
   upper: (value) => String(value ?? '').toUpperCase(),
+}
+
+function resolveFormatNumber(value: unknown): Decimal | number | undefined {
+  if (Decimal.isDecimal(value)) {
+    return value.isFinite() ? value : undefined
+  }
+  const number = Number(value)
+  return Number.isFinite(number) ? number : undefined
+}
+
+function formatFixedNumber(
+  value: Decimal | number,
+  digits: number,
+  rounding: Decimal.Rounding = DEFAULT_DECIMAL_ROUNDING,
+): string {
+  if (Decimal.isDecimal(value)) {
+    return formatFixedDecimal(value.toDecimalPlaces(digits, rounding), digits)
+  }
+  return value.toFixed(digits)
+}
+
+function formatFixedDecimal(value: Decimal, digits: number): string {
+  return value.e > 308 ? value.toString() : value.toFixed(digits)
+}
+
+function groupThousands(text: string): string {
+  if (text.includes('e')) {
+    return text
+  }
+  const [int, frac] = text.split('.')
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return frac ? `${grouped}.${frac}` : grouped
 }
 
 function resolveDigits(raw: string | undefined, fallback: number): number {
@@ -195,23 +245,28 @@ function resolveDigits(raw: string | undefined, fallback: number): number {
   if (!Number.isFinite(digits)) {
     return fallback
   }
-  return Math.max(0, Math.min(20, Math.trunc(digits)))
+  return Math.max(0, Math.min(MAX_DECIMAL_DIGITS, Math.trunc(digits)))
 }
 
 /**
  * 按名称应用格式化器（number / thousand / currency / date / upper / lower）。
- * 供表格列格式化等无法走内嵌表达式的场景复用；未知格式化器原样返回字符串。
+ * @param value - 待格式化的值。
+ * @param formatter - 格式化器名称，未知名称按原值转为字符串。
+ * @param args - 格式化器的位置参数。
+ * @param rounding - Decimal 的舍入模式。指定时，货币格式也补足小数位。
+ * @example formatValue(1234.5, 'thousand', ['2']) // '1,234.50'
  */
 export function formatValue(
   value: unknown,
   formatter: string,
   args: string[] = [],
+  rounding?: Decimal.Rounding,
 ): string {
   const fn = FORMATTERS[formatter]
   if (!fn) {
     return String(value ?? '')
   }
-  return fn(value, args)
+  return fn(value, args, rounding)
 }
 
 /**

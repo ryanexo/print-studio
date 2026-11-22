@@ -14,7 +14,9 @@ import {
 } from '../table/table-cell-style'
 import {
   buildTableLayout,
+  resolveCellText,
   resolveColumnWidthsMm,
+  resolveSummaryValues,
   splitTableChunks,
 } from '../table/table-layout'
 import {
@@ -34,6 +36,85 @@ import {
 function createProps(): TableProps {
   return tableElement.createProps() as unknown as TableProps
 }
+
+describe('table summary', () => {
+  it('rounds the total using each column setting and keeps its display format', () => {
+    const props = createProps()
+    props.columns[0].format = { digits: 0, type: 'currency' }
+    props.columns[1].format = { type: 'thousand' }
+    props.summary.columns = {
+      '0': { precision: { digits: 2 }, type: 'sum' },
+      '1': { precision: { digits: 2, rounding: 1 }, type: 'sum' },
+      '2': { precision: { digits: 0, rounding: 0 }, type: 'sum' },
+    }
+    expect(
+      resolveSummaryValues(props, [
+        ['1000.004', '-1000.004', '-1.01'],
+        ['0.001', '-0.005', '0'],
+      ]),
+    ).toEqual(['¥1,000.01', '-1,000.00', '-2'])
+  })
+
+  it('uses the column currency format for body cells and automatic totals', () => {
+    const props = createProps()
+    const column = props.columns[0]
+    column.format = { digits: 1, type: 'currency' }
+    props.summary.columns = { '0': { type: 'sum' } }
+
+    expect(resolveCellText('1234.46', column, props)).toBe('¥1,234.5')
+    expect(resolveSummaryValues(props, [['1234.46']])[0]).toBe('¥1,234.5')
+  })
+
+  it('keeps large fixed-precision totals in scientific notation', () => {
+    const props = createProps()
+    props.summary.columns = { '0': { precision: { digits: 2 }, type: 'sum' } }
+
+    expect(resolveSummaryValues(props, [['1e309']])[0]).toBe('1e+309')
+  })
+
+  it('normalizes imported precision settings for sum columns only', () => {
+    const props = normalizeTableProps({
+      ...createProps(),
+      summary: {
+        columns: {
+          '0': { precision: { digits: 20, rounding: 9 }, type: 'sum' },
+          '1': { precision: { digits: 21, rounding: 1 }, type: 'sum' },
+          '2': { precision: { digits: 0, rounding: 0 }, type: 'text' },
+        },
+      },
+    }) as unknown as TableProps
+    expect(props.summary.columns['0'].precision).toEqual({
+      digits: 20,
+      rounding: 4,
+    })
+    expect(props.summary.columns['1'].precision).toBeUndefined()
+    expect(props.summary.columns['2'].precision).toBeUndefined()
+  })
+
+  it('adds decimal values before rounding or applying a column format', () => {
+    const props = createProps()
+    props.columns[0].format = { digits: 2, type: 'currency' }
+    props.columns[1].format = { digits: 2, type: 'number' }
+    props.columns[2].format = { digits: 2, type: 'thousand' }
+    props.summary.columns = {
+      '0': { type: 'sum' },
+      '1': { type: 'sum' },
+      '2': { type: 'sum' },
+    }
+    const rows = [
+      ['1,234.1', '1e100', '1,234.1'],
+      ['0.2', '0.005', '0.2'],
+      ['0.005', '-1e100', '0.005'],
+      ['1,2', 'NaN', 'Infinity'],
+      [],
+    ]
+    expect(resolveSummaryValues(props, rows)).toEqual([
+      '¥1,234.31',
+      '0.01',
+      '1,234.31',
+    ])
+  })
+})
 
 describe('table border sizing', () => {
   it('resolves every column header override across layout and HTML without changing body styles', () => {

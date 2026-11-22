@@ -521,6 +521,48 @@ describe('table pagination and headers', () => {
     }).toThrow('无法安全分页')
   })
 
+  it.each([
+    { scope: 'eachPage', values: ['0.01', '0.01'] },
+    { scope: 'lastPage', values: ['0.03'] },
+  ] as const)(
+    'calculates decimal totals with scope $scope',
+    ({ scope, values }) => {
+      const page = createPage(100, 80)
+      page.elements.push(
+        createElement('table', {
+          props: {
+            pagination: { crossPage: true, fixedRows: true, rowsPerPage: 2 },
+            rows: [['0.008'], ['0.008'], ['0.019'], ['invalid']],
+            summary: {
+              columns: {
+                '0': { precision: { digits: 2, rounding: 1 }, type: 'sum' },
+              },
+              enabled: true,
+              scope,
+            },
+          },
+          width: 80,
+        }),
+      )
+      const { document } = expandDocument(
+        { name: 'Test', pages: [page], version: '1.0' },
+        {},
+      )
+      expect(document.pages).toHaveLength(2)
+      const summaries = document.pages.map((entry) => {
+        const props = normalizeTableProps(
+          entry.elements[0].props,
+        ) as unknown as TableProps
+        return props.summary
+      })
+      expect(
+        summaries
+          .filter((summary) => summary.enabled)
+          .map((summary) => summary.values?.[0]),
+      ).toEqual(values)
+    },
+  )
+
   it('keeps the last-page summary within physical bounds without losing data', () => {
     const props = createProps()
     props.summary.enabled = true

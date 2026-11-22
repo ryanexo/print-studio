@@ -18,6 +18,10 @@ import {
 } from '@/core/data-context'
 import { buildSampleInput, inferSourceSchema } from '@/core/data-source'
 import { findBindingField } from '@/core/data-source-path'
+import {
+  DEFAULT_DECIMAL_ROUNDING,
+  MAX_DECIMAL_DIGITS,
+} from '@/core/decimal-value'
 import HintText from '@/designer/components/ui/hint-text.vue'
 import Icon from '@/designer/components/ui/icon.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
@@ -212,6 +216,37 @@ const summaryTypeOptions = computed(() => {
   ]
 })
 
+const summaryDigitsOptions = computed(() => [
+  {
+    label: trans('designer.fieldTable.summaryDigitsAutoOption'),
+    value: 'auto',
+  },
+  ...Array.from({ length: MAX_DECIMAL_DIGITS + 1 }, (_, digits) => {
+    return { label: String(digits), value: digits }
+  }),
+])
+
+const summaryRoundingKeys = [
+  'designer.fieldTable.summaryRoundingUpOption',
+  'designer.fieldTable.summaryRoundingDownOption',
+  'designer.fieldTable.summaryRoundingCeilOption',
+  'designer.fieldTable.summaryRoundingFloorOption',
+  'designer.fieldTable.summaryRoundingHalfUpOption',
+  'designer.fieldTable.summaryRoundingHalfDownOption',
+  'designer.fieldTable.summaryRoundingHalfEvenOption',
+  'designer.fieldTable.summaryRoundingHalfCeilOption',
+  'designer.fieldTable.summaryRoundingHalfFloorOption',
+]
+
+const summaryRoundingOptions = computed(() =>
+  ([DEFAULT_DECIMAL_ROUNDING, 1, 0, 2, 3, 5, 6, 7, 8] as const).map((mode) => {
+    return {
+      label: trans(summaryRoundingKeys[mode]),
+      value: mode,
+    }
+  }),
+)
+
 function toggleAdvanced(index: number): void {
   expandedColumnIndex.value =
     activeAdvancedColumn.value === index ? null : index
@@ -360,10 +395,44 @@ function summaryEntry(index: number): TableSummary['columns'][string] {
 function setSummaryType(index: number, type: string): void {
   const entry = summaryEntry(index)
   entry.type = type === 'sum' || type === 'text' ? type : 'none'
+  if (entry.type !== 'sum') {
+    delete entry.precision
+  }
   if (entry.type === 'text' && entry.text === undefined) {
     entry.text = ''
   }
   commit()
+}
+
+function setSummaryDigits(index: number, value: unknown): void {
+  const entry = summary.value.columns[String(index)]
+  if (
+    entry?.type !== 'sum' ||
+    !summaryDigitsOptions.value.some((option) => option.value === value)
+  ) {
+    return
+  }
+
+  if (typeof value === 'number') {
+    entry.precision = {
+      digits: value,
+      rounding: entry.precision?.rounding ?? DEFAULT_DECIMAL_ROUNDING,
+    }
+  } else {
+    delete entry.precision
+  }
+  commit()
+}
+
+function setSummaryRounding(index: number, value: unknown): void {
+  const precision = summary.value.columns[String(index)]?.precision
+  const option = summaryRoundingOptions.value.find(
+    (item) => item.value === value,
+  )
+  if (precision && option) {
+    precision.rounding = option.value
+    commit()
+  }
 }
 
 function setSummaryText(index: number, text: string): void {
@@ -750,6 +819,42 @@ function setSummaryText(index: number, text: string): void {
               "
             />
           </designer-field>
+          <template v-if="summary.columns[String(index)]?.type === 'sum'">
+            <designer-field
+              stacked
+              :label="trans('designer.fieldTable.summaryDigitsTitle')"
+            >
+              <t-select
+                :model-value="
+                  summary.columns[String(index)]?.precision?.digits ?? 'auto'
+                "
+                :popup-props="popupProps"
+                :options="summaryDigitsOptions"
+                @popup-visible-change="onVisibleChange"
+                @update:model-value="
+                  (value: unknown) => setSummaryDigits(index, value)
+                "
+              />
+            </designer-field>
+            <designer-field
+              v-if="summary.columns[String(index)]?.precision"
+              stacked
+              :label="trans('designer.fieldTable.summaryRoundingTitle')"
+            >
+              <t-select
+                :model-value="
+                  summary.columns[String(index)]?.precision?.rounding ??
+                  DEFAULT_DECIMAL_ROUNDING
+                "
+                :popup-props="popupProps"
+                :options="summaryRoundingOptions"
+                @popup-visible-change="onVisibleChange"
+                @update:model-value="
+                  (value: unknown) => setSummaryRounding(index, value)
+                "
+              />
+            </designer-field>
+          </template>
           <designer-field
             v-if="summary.columns[String(index)]?.type === 'text'"
             stacked
