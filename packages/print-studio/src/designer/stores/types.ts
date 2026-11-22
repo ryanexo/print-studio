@@ -108,7 +108,6 @@ export const PANEL_WIDTH_MAX = 560
 export const PANEL_RAIL_MIN = 36
 export const PANEL_RAIL_DEFAULT = 112
 export const PANEL_GROUP_HEIGHT_MIN = 120
-export const PANEL_GROUP_HEIGHT_MAX = 2000
 
 export type PagesPanelView = 'pages' | 'templates'
 

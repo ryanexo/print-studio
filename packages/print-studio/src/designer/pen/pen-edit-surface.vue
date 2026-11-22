@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMagicKeys } from '@vueuse/core'
 import { cloneDeep } from 'es-toolkit'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
@@ -23,6 +24,7 @@ import {
   createPenEditPatch,
   movePenControl,
   penPointFromPage,
+  resetPenAnchor,
 } from './editing-geometry'
 import { penTrans } from './locale'
 
@@ -32,9 +34,11 @@ const props = defineProps<{
 }>()
 const ctx = useEditorContext()
 const store = ctx.store()
+const { alt } = useMagicKeys()
 const svg = ref<SVGSVGElement>()
 const drag = shallowRef<{
   anchors: PenAnchor[]
+  captureTarget: SVGElement
   control: PenControl
   edit: CanvasElementEdit
   index: number
@@ -44,6 +48,18 @@ const drag = shallowRef<{
   pullHandles: boolean
 }>()
 const pxPerMm = computed(() => store.view.pxPerMm)
+const dragCursor = computed(() => {
+  if (!drag.value) {
+    return undefined
+  }
+  if (drag.value.pullHandles) {
+    return 'cell'
+  }
+  if (drag.value.control === 'point') {
+    return 'move'
+  }
+  return alt.value ? 'crosshair' : 'grabbing'
+})
 const pageAnchors = computed(() => {
   const path = readPenPath(props.node.props)
   const { toPage } = createPenPageTransform(props.node, path)
@@ -70,18 +86,22 @@ function execute(action: string): void {
   void ctx.commands.dispatch(`${commandPrefix}.${action}`)
 }
 
+function controlCursor(control: PenControl): string {
+  if (dragCursor.value) {
+    return dragCursor.value
+  }
+  if (control === 'point') {
+    return alt.value ? 'cell' : 'move'
+  }
+  return alt.value ? 'crosshair' : 'grab'
+}
+
 function pagePoint(event: PointerEvent): Point {
   return clientToGlobal(
     props.surface.getBoundingClientRect(),
     { x: event.clientX, y: event.clientY },
     pxPerMm.value,
   )
-}
-
-function releasePointer(pointerId: number): void {
-  if (svg.value?.hasPointerCapture(pointerId)) {
-    svg.value.releasePointerCapture(pointerId)
-  }
 }
 
 function finish(keep: boolean): void {
@@ -97,7 +117,9 @@ function finish(keep: boolean): void {
       current.edit.cancel()
     }
   } finally {
-    releasePointer(current.pointerId)
+    if (current.captureTarget.hasPointerCapture(current.pointerId)) {
+      current.captureTarget.releasePointerCapture(current.pointerId)
+    }
   }
 }
 
@@ -106,7 +128,13 @@ function onPointerDown(
   index: number,
   control: PenControl,
 ): void {
-  if (event.button !== 0 || store.view.spacePanning || drag.value) {
+  const captureTarget = event.currentTarget
+  if (
+    event.button !== 0 ||
+    !(captureTarget instanceof SVGElement) ||
+    store.view.spacePanning ||
+    drag.value
+  ) {
     return
   }
   event.preventDefault()
@@ -118,6 +146,7 @@ function onPointerDown(
   const pullHandles = control === 'point' && event.altKey
   drag.value = {
     anchors: readPenPath(props.node.props).anchors,
+    captureTarget,
     control: pullHandles ? 'outgoing' : control,
     edit,
     index,
@@ -127,7 +156,37 @@ function onPointerDown(
     pullHandles,
   }
   svg.value?.focus({ preventScroll: true })
-  svg.value?.setPointerCapture(event.pointerId)
+  captureTarget.setPointerCapture(event.pointerId)
+}
+
+function resetAnchor(index: number): void {
+  if (drag.value || store.view.spacePanning) {
+    return
+  }
+
+  const { anchors } = readPenPath(props.node.props)
+  const anchor = anchors[index]
+  if (!anchor) {
+    return
+  }
+  const reset = resetPenAnchor(anchor)
+  if (reset === anchor) {
+    return
+  }
+
+  const edit = beginCanvasElementEdit(store, props.node.id)
+  if (!edit) {
+    return
+  }
+  try {
+    anchors[index] = reset
+    if (!edit.update(createPenEditPatch(props.node, anchors))) {
+      return
+    }
+    edit.finish()
+  } finally {
+    edit.cancel()
+  }
 }
 
 function onPointerMove(event: PointerEvent): void {
@@ -168,7 +227,7 @@ function onPointerUp(event: PointerEvent): void {
 
 function onPointerCancel(event: PointerEvent): void {
   if (event.pointerId === drag.value?.pointerId) {
-    finish(false)
+    safelyRun(() => finish(false))
   }
 }
 
@@ -216,6 +275,8 @@ onBeforeUnmount(() => {
     ref="svg"
     data-pen-edit-overlay
     class="pen-edit-surface"
+    :class="{ 'pen-edit-surface--dragging': drag }"
+    :style="{ cursor: dragCursor }"
     width="100%"
     height="100%"
     tabindex="-1"
@@ -237,6 +298,14 @@ onBeforeUnmount(() => {
         <line
           :x1="anchor.incoming.x"
           :y1="anchor.incoming.y"
+          :x2="anchor.point.x"
+          :y2="anchor.point.y"
+          stroke="var(--color-pen-control)"
+          :stroke-width="1 / pxPerMm"
+        />
+        <line
+          :x1="anchor.point.x"
+          :y1="anchor.point.y"
           :x2="anchor.outgoing.x"
           :y2="anchor.outgoing.y"
           stroke="var(--color-pen-control)"
@@ -247,7 +316,8 @@ onBeforeUnmount(() => {
           :key="control"
           :data-pen-control="control"
           :data-anchor-index="index"
-          class="pen-edit-surface__control cursor-move"
+          class="pen-edit-surface__control"
+          :style="{ cursor: controlCursor(control) }"
           :cx="anchor[control].x"
           :cy="anchor[control].y"
           :r="4 / pxPerMm"
@@ -259,7 +329,8 @@ onBeforeUnmount(() => {
         <rect
           data-pen-control="point"
           :data-anchor-index="index"
-          class="pen-edit-surface__control cursor-move"
+          class="pen-edit-surface__control"
+          :style="{ cursor: controlCursor('point') }"
           :x="anchor.point.x - 4 / pxPerMm"
           :y="anchor.point.y - 4 / pxPerMm"
           :width="8 / pxPerMm"
@@ -267,6 +338,7 @@ onBeforeUnmount(() => {
           fill="var(--color-pen-control)"
           stroke="var(--color-handle)"
           :stroke-width="1 / pxPerMm"
+          @dblclick.stop.prevent="safelyRun(() => resetAnchor(index))"
           @pointerdown="safelyRun(() => onPointerDown($event, index, 'point'))"
         />
       </g>
@@ -286,5 +358,8 @@ onBeforeUnmount(() => {
 .pen-edit-surface__control {
   pointer-events: all;
   touch-action: none;
+}
+.pen-edit-surface--dragging {
+  pointer-events: all;
 }
 </style>

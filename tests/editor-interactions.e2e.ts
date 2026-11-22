@@ -993,6 +993,7 @@ test('paints the dragged Inspector above an overlapping drop target', async ({
   await expect(dragged.locator('[data-dock-tab="control"]')).toHaveText('文档')
   await expect(placeholder).toHaveCSS('pointer-events', 'none')
   await expect(dragged).toHaveCSS('pointer-events', 'none')
+  await expect(dragged).toHaveCSS('opacity', '0.6')
 
   const paintOrder = await page.evaluate(({ x, y }) => {
     const draggedPanel = document.querySelector<HTMLElement>(
@@ -1025,6 +1026,70 @@ test('paints the dragged Inspector above an overlapping drop target', async ({
   await expect(target.locator('[data-dock-tab="control"]')).toBeVisible()
 })
 
+test('fills a single section in docked and resizable floating panels', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const panel = window.__designer.store().panel
+    const column = panel.dockedColumns[0]
+    const group = column.groups.find((entry) =>
+      entry.panelIds.includes('control'),
+    )
+    if (!group) {
+      throw new Error('Missing document panel group')
+    }
+    panel.resizeGroups(column.id, { [group.id]: 120 })
+    panel.movePanels(
+      { columnId: column.id, groupId: group.id },
+      { placement: 'float', x: 100, y: 100 },
+    )
+  })
+  const floating = page.locator('.panel-dock__floating')
+  const group = floating.locator('[data-dock-group]')
+  const groups = floating.locator('.panel-column__groups')
+  await expect(floating).toBeVisible()
+  await expect(floating.locator('.panel-column__row-resize')).toHaveCount(0)
+
+  async function expectFilled(): Promise<number> {
+    const container = await groups.boundingBox()
+    const section = await group.boundingBox()
+    if (!container || !section) {
+      throw new Error('Missing panel geometry')
+    }
+    expect(section.height).toBeCloseTo(container.height - 12, 0)
+    return section.height
+  }
+
+  const initialHeight = await expectFilled()
+  const corner = await floating.locator('.panel-column__corner').boundingBox()
+  if (!corner) {
+    throw new Error('Missing floating resize handle')
+  }
+  await page.mouse.move(
+    corner.x + corner.width / 2,
+    corner.y + corner.height / 2,
+  )
+  await page.mouse.down()
+  await page.mouse.move(corner.x + corner.width / 2, corner.y + 90, {
+    steps: 5,
+  })
+  await page.mouse.up()
+  expect(await expectFilled()).toBeGreaterThan(initialHeight + 70)
+
+  await group.getByRole('button', { name: '停靠到面板栏' }).click()
+  const docked = page.locator('.panel-column').filter({
+    has: page.locator('[data-dock-tab="control"]'),
+  })
+  const dockedContainer = await docked
+    .locator('.panel-column__groups')
+    .boundingBox()
+  const dockedGroup = await docked.locator('[data-dock-group]').boundingBox()
+  if (!dockedContainer || !dockedGroup) {
+    throw new Error('Missing docked panel geometry')
+  }
+  expect(dockedGroup.height).toBeCloseTo(dockedContainer.height - 12, 0)
+})
+
 test('resizes the document and layers sections, preserves the minimum, and resets height', async ({
   page,
 }) => {
@@ -1044,6 +1109,13 @@ test('resizes the document and layers sections, preserves the minimum, and reset
   await page.mouse.move(start.x + start.width / 2, start.y - 180, { steps: 5 })
   await page.mouse.up()
   await expect(section).toHaveCSS('height', '120px')
+  const layersPreference = await page.evaluate(() => {
+    const { panel } = window.__designer.store()
+    return panel.dockedColumns[0].groups.find((group) =>
+      group.panelIds.includes('layers'),
+    )?.height
+  })
+  expect(layersPreference).toBeUndefined()
   await page.reload()
   await expect(section).toHaveCSS('height', '120px')
   await first.dblclick()
@@ -1068,6 +1140,71 @@ test('resizes the document and layers sections, preserves the minimum, and reset
   await page.mouse.up()
   const resizedLayers = await layers.boundingBox()
   expect(resizedLayers?.height).toBeCloseTo(layerHeight.height - 60, 0)
+
+  const resizedHandle = await handles.last().boundingBox()
+  if (!resizedHandle) {
+    throw new Error('Missing resized layers handle')
+  }
+  const x = resizedHandle.x + resizedHandle.width / 2
+  const y = resizedHandle.y + resizedHandle.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x, y + 500, { steps: 5 })
+  await page.mouse.up()
+  const groupsContainer = page.locator('.panel-column__groups').first()
+  const containerMetrics = await groupsContainer.evaluate((element) => {
+    return {
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+    }
+  })
+  expect(containerMetrics.scrollHeight).toBe(containerMetrics.clientHeight)
+})
+
+test('keeps multiple sections within a shrinking floating panel', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const panel = window.__designer.store().panel
+    const column = panel.dockedColumns[0]
+    const heights: Record<string, number> = {}
+    for (const group of column.groups) {
+      heights[group.id] = 400
+    }
+    panel.resizeGroups(column.id, heights)
+    panel.movePanels(
+      { columnId: column.id },
+      { placement: 'float', x: 100, y: 100 },
+    )
+  })
+  const floating = page.locator('.panel-dock__floating')
+  const groups = floating.locator('.panel-column__groups')
+  const corner = await floating.locator('.panel-column__corner').boundingBox()
+  if (!corner) {
+    throw new Error('Missing floating resize handle')
+  }
+  await page.mouse.move(
+    corner.x + corner.width / 2,
+    corner.y + corner.height / 2,
+  )
+  await page.mouse.down()
+  await page.mouse.move(corner.x + corner.width / 2, corner.y - 250, {
+    steps: 5,
+  })
+  await page.mouse.up()
+  const metrics = await groups.evaluate((element) => {
+    return {
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+    }
+  })
+  expect(metrics.scrollHeight).toBe(metrics.clientHeight)
+  const heights = await floating
+    .locator('[data-dock-group]')
+    .evaluateAll((elements) => {
+      return elements.map((element) => element.getBoundingClientRect().height)
+    })
+  expect(heights.every((height) => height > 0 && height < 120)).toBe(true)
 })
 
 test('keeps the page in view when changing the hand tool zoom', async ({

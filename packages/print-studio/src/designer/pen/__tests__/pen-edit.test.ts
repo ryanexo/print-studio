@@ -25,6 +25,7 @@ import {
   createPenEditPatch,
   movePenControl,
   penPointFromPage,
+  resetPenAnchor,
 } from '../editing-geometry'
 
 registerBuiltinElements()
@@ -145,6 +146,21 @@ describe('pen editing and startup resources', () => {
     expect(
       movePenControl(anchor, 'outgoing', { x: 10, y: 0 }, true).incoming,
     ).toEqual(anchor.incoming)
+  })
+
+  it('resets both curve handles to the anchor point', () => {
+    const anchor = {
+      incoming: { x: 2, y: 4 },
+      outgoing: { x: 8, y: 6 },
+      point: { x: 5, y: 5 },
+    }
+    const reset = resetPenAnchor(anchor)
+    expect(reset).toEqual({
+      incoming: { x: 5, y: 5 },
+      outgoing: { x: 5, y: 5 },
+      point: { x: 5, y: 5 },
+    })
+    expect(resetPenAnchor(reset)).toBe(reset)
   })
 
   it('commits a multi-step drag once and rolls back a cancelled edit', () => {
