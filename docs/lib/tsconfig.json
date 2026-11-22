@@ -6,6 +6,7 @@
     "./examples/**/*.vue",
     "./playground/**/*.ts",
     "./playground/**/*.vue",
+    "./.vitepress/components/**/*.ts",
     "./.vitepress/components/**/*.vue"
   ]
 }

@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test'
+import type { TemplateRecord } from '@printstack/example-contracts'
 
-import type { TemplateRecord } from '../../packages/example-contracts/src'
+import { expect, test } from '@playwright/test'
 
 test('validates writes and resolves remote template library documents', async ({
   request,

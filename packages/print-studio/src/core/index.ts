@@ -2,6 +2,7 @@ export { buildSampleInput } from './data-source'
 export {
   createElement,
   createPage,
+  createSeedDocument,
   createTemplate,
   deserializeDocument,
   DOCUMENT_VERSION,

@@ -31,6 +31,11 @@ export type {
 } from './core/types'
 export { createDesigner } from './create-designer'
 export type * from './designer-types'
+export { installBuiltinCommands } from './designer/commands/builtins'
+export { createEditorContext } from './designer/context/editor-context'
+export { createEditorRuntime } from './designer/context/editor-runtime'
+export { getDesignerContext } from './designer/facade/bindings'
+export { penPointToPage } from './designer/pen/editing-geometry'
 export { PLUGIN_API_VERSION } from './designer/plugins/extension-points'
 export type {
   ExtensionContribution,
@@ -59,9 +64,12 @@ export type {
   PluginStatus,
 } from './designer/plugins/types'
 export { createLocalPreferenceStorage } from './designer/services/preference-storage'
+export { loadBuiltinDocument } from './designer/template-library/builtin-templates'
 export type { DesignerStartupOptions, StartupStage } from './designer/types'
 export { builtinElements } from './elements'
 export { penElement } from './elements/definitions/pen-element'
+export { readPenPath } from './elements/pen/geometry'
+export type { TableProps } from './elements/table/table-style'
 export {
   configureAppI18n,
   createLocalLocaleLoader,

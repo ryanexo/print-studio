@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test'
+import type { TableProps } from '@printstack/print-studio'
 
-import type { TableProps } from '../packages/print-studio/src/elements/table/table-style'
+import { expect, test } from '@playwright/test'
 
 test('leaves an oversized cell blank while preserving adjacent values and source data', async ({
   page,

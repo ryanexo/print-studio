@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 
-import { highlightTs } from '../../docs/lib/.vitepress/components/display/api-highlight'
+import { highlightTs } from '../api-highlight'
 
 describe('API code highlighting', () => {
   it('preserves source text, newlines and HTML-sensitive characters', () => {

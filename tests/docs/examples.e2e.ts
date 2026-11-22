@@ -1,6 +1,7 @@
 import type { Download } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
+import { loadBuiltinDocument } from '@printstack/print-studio'
 import { readFile } from 'node:fs/promises'
 
 async function readDownload(download: Download) {
@@ -19,15 +20,7 @@ test('独立设计器首次打开欢迎模板并恢复保存的文档', async ({
     designer.getByText('欢迎来到', { exact: false }).first(),
   ).toBeVisible({ timeout: 20000 })
 
-  const saved = JSON.parse(
-    await readFile(
-      new URL(
-        '../../packages/print-studio/src/designer/template-library/builtin/welcome.json',
-        import.meta.url,
-      ),
-      'utf8',
-    ),
-  )
+  const saved = await loadBuiltinDocument('welcome')
   saved.name = '已保存的文档'
   await page.evaluate((document) => {
     localStorage.setItem(

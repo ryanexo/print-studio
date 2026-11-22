@@ -20,11 +20,7 @@ test('locks highlighted controls and restores the previous step for replay', asy
     page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
   ).toBeHidden()
   const index = await page.evaluate(async () => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     ctx.events.on('*', console.log)
     ctx.store().tutorial.open()
     await ctx.commands.execute('tutorial.start', 'delivery')
@@ -119,16 +115,9 @@ test('restores every operation directly before continuing through the real inter
     page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
   ).toBeHidden()
   const result = await page.evaluate(async () => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
-    const modulePath = '/tests/sdk-tutorial.ts'
+    const ctx = window.__designer
     const { nextTick, performTutorialOperation, resolveTutorialTarget } =
-      (await import(
-        modulePath
-      )) as typeof import('../apps/designer-web/tests/sdk-tutorial')
+      await import('/tests/sdk-tutorial.ts')
     const root = document.querySelector<HTMLElement>('[data-designer-shell]')
     if (!root) {
       throw new Error('Missing designer')
@@ -206,22 +195,14 @@ test('stops an active demonstration before seeking and shows loading while rebui
     page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
   ).toBeHidden()
   await page.evaluate(async () => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     ctx.events.on('*', console.log)
     ctx.store().tutorial.open()
     ctx.store().tutorial.setInterval(200)
     await ctx.commands.execute('tutorial.start', 'delivery')
   })
   await page.waitForFunction(() => {
-    const tutorial = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer.store().tutorial
+    const tutorial = window.__designer.store().tutorial
     return tutorial.executing && tutorial.current === 1
   })
   const transport = page.locator('.tutorial-guide__transport')
@@ -276,11 +257,7 @@ test('defaults to automatic playback and jumps forward and backward with the req
   ).toBeHidden()
 
   const original = await page.evaluate(async () => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     ctx.events.on('*', console.log)
     const document = ctx.store().document.getDocument()
     ctx.store().tutorial.open()
@@ -305,21 +282,13 @@ test('defaults to automatic playback and jumps forward and backward with the req
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const ctx = (
-          window as unknown as {
-            __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-          }
-        ).__designer
+        const ctx = window.__designer
         return ctx.store().tutorial.interval
       }),
     )
     .toBe(2400)
   const positions = await page.evaluate(() => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     const operations = ctx.store().tutorial.operations
     return {
       canvas: operations.findIndex((operation) => operation.drawing),
@@ -353,15 +322,9 @@ test('defaults to automatic playback and jumps forward and backward with the req
     await expect
       .poll(async () => {
         return page.evaluate(async () => {
-          const ctx = (
-            window as unknown as {
-              __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-            }
-          ).__designer
-          const modulePath = '/tests/sdk-tutorial.ts'
-          const { resolveTutorialTarget } = (await import(
-            modulePath
-          )) as typeof import('../apps/designer-web/tests/sdk-tutorial')
+          const ctx = window.__designer
+          const { resolveTutorialTarget } =
+            await import('/tests/sdk-tutorial.ts')
           const root = document.querySelector<HTMLElement>(
             '[data-designer-shell]',
           )
@@ -453,11 +416,7 @@ test('defaults to automatic playback and jumps forward and backward with the req
     .click()
   await page.getByRole('button', { name: '恢复原状' }).click()
   const restored = await page.evaluate(() => {
-    const ctx = (
-      window as unknown as {
-        __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-      }
-    ).__designer
+    const ctx = window.__designer
     return ctx.store().document.getDocument()
   })
   expect(restored).toEqual(original)
@@ -485,15 +444,10 @@ test('plays every delivery operation with the Pages panel initially collapsed', 
   ).toBeHidden()
 
   const result = await page.evaluate(async () => {
-    const target = window as unknown as {
-      __designer: import('../packages/print-studio/src/designer/context/editor-context').EditorContext
-    }
+    const target = window
     const ctx = target.__designer
-    const modulePath = '/tests/sdk-tutorial.ts'
     const { getTextInput, performTutorialOperation, resolveTutorialTarget } =
-      (await import(
-        modulePath
-      )) as typeof import('../apps/designer-web/tests/sdk-tutorial')
+      await import('/tests/sdk-tutorial.ts')
     const store = ctx.store()
     const tutorial = store.tutorial
     const root = document.querySelector<HTMLElement>('[data-designer-shell]')

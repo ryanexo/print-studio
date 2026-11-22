@@ -20,6 +20,8 @@
 
 ## 基本用法
 
+表格元素的属性类型 `TableProps` 从 `@printstack/print-studio` 导入。
+
 ```ts
 page.elements.add({
   type: 'table',
