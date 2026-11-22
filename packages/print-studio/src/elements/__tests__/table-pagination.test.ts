@@ -591,6 +591,31 @@ describe('table pagination and headers', () => {
       }),
     ).toBe(true)
   })
+
+  it('advances the last data row when blank rows fill the page before the summary', () => {
+    const props = createProps()
+    props.rows = [['示例数据 1', '2', '']]
+    props.padding = 1.5
+    props.headerVisible = false
+    props.summary.enabled = true
+    props.summary.style = { fontSize: 24 }
+    props.summary.columns = {
+      0: { text: '汇总{{ $document.pageName }}', type: 'text' },
+      1: { text: '', type: 'sum' },
+    }
+    props.pagination.fillEmptyRows = true
+    props.pagination.fixedRows = false
+    props.pagination.rowsPerPage = 20
+
+    const chunks = splitTableChunks(props, 18) ?? []
+    expect(
+      chunks.flatMap((chunk) => chunk.rows).filter((row) => row[0]),
+    ).toEqual(props.rows)
+    expect(chunks.filter((chunk) => chunk.showSummary)).toHaveLength(1)
+    expect(chunks.at(-1)?.showSummary).toBe(true)
+    expect(chunks.every((chunk) => chunk.heightMm <= 18.001)).toBe(true)
+  })
+
   it.each(['fixed', 'flow'] as const)(
     'positions %s continuations and clips global merge ranges to each page',
     (mode) => {

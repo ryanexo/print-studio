@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 元素设置弹窗：与属性面板共用 Schema 字段，支持预览、重置及确认修改。
+ */
 import { isEqual } from 'es-toolkit'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
@@ -20,21 +23,18 @@ import { provideInspectorLayout } from '@/designer/context/inspector-layout'
 import { useElementDefinition } from '@/designer/context/use-element-definition'
 import { trans } from '@/locales/runtime'
 
-/**
- * 元素弹窗设置：与右侧属性面板共用同一套 Schema 字段组件，
- * 面向喜欢在独立窗口集中调整单个元素属性 / 样式的场景。
- * 共享文档预览与临时历史，确认时合并为一条正式历史记录。
- */
 import DesignerForm from '../forms/designer-form.vue'
 import InspectorFieldPanel from '../panels/inspector-field.vue'
 import { transformFieldsFor } from '../panels/transform-fields'
 import DialogTabs from '../ui/dialog-tabs.vue'
 import FormBlock from '../ui/form-block.vue'
 import Icon from '../ui/icon.vue'
+import {
+  BASIC_TAB_VALUE,
+  groupInspectorSections,
+  inspectorSectionGroupName,
+} from './element-settings'
 import ElementSettingsWorkspace from './element-settings-workspace.vue'
-
-/** 基础 tab 的内部取值：区别于区块 tab 标题，避免同名冲突 */
-const BASIC_TAB_VALUE = '__basic__'
 
 const props = defineProps<{ session?: DialogSession }>()
 const ctx = useEditorContext()
@@ -62,6 +62,9 @@ const nodes = computed<ElementNode[]>(() => {
 })
 const node = computed(() => nodes.value[0] ?? null)
 const isBatch = computed(() => nodes.value.length > 1)
+const definition = useElementDefinition(() => {
+  return node.value?.type
+})
 const workspaceLayout = computed(() => {
   return (
     !isBatch.value && definition.value?.settingsDialog?.layout === 'workspace'
@@ -83,10 +86,6 @@ const nameSchema = computed<SFormSchema>(() => {
   ]
 })
 let previewStarted = false
-
-const definition = useElementDefinition(() => {
-  return node.value?.type
-})
 
 /** 变换字段按元素几何形态选择：常规宽/高/旋转，点驱动长度/旋转 */
 const transformFields = computed(() => {
@@ -112,20 +111,23 @@ const sections = computed<InspectorSection[]>((previous) => {
       ? getBatchInspectorSections(contextSections, selected)
       : getVisibleInspectorSections(contextSections, selected)
   })
-  const selectionFields = selectionSections.map((sections) => {
-    return sections.flatMap((section) => section.fields)
-  })
-
   const nextSections = selectionSections[0]
     .map((section) => {
       return {
         ...section,
         fields: section.fields.filter((field) => {
-          return selectionFields.every((fields) => {
-            return fields.some((candidateField) => {
+          return selectionSections.every((sections) => {
+            return sections.some((candidateSection) => {
               return (
-                candidateField.key === field.key &&
-                candidateField.type === field.type
+                inspectorSectionGroupName(candidateSection) ===
+                  inspectorSectionGroupName(section) &&
+                candidateSection.title === section.title &&
+                candidateSection.fields.some((candidateField) => {
+                  return (
+                    candidateField.key === field.key &&
+                    candidateField.type === field.type
+                  )
+                })
               )
             })
           })
@@ -137,21 +139,7 @@ const sections = computed<InspectorSection[]>((previous) => {
   return previous && isEqual(previous, nextSections) ? previous : nextSections
 })
 
-const tabGroups = computed(() => {
-  const groups: { name: string; sections: InspectorSection[] }[] = []
-  for (const section of sections.value) {
-    const tab = section.tab ?? section.title
-    const group = groups.find((candidate) => {
-      return candidate.name === tab
-    })
-    if (group) {
-      group.sections.push(section)
-    } else {
-      groups.push({ name: tab, sections: [section] })
-    }
-  }
-  return groups
-})
+const tabGroups = computed(() => groupInspectorSections(sections.value))
 
 function updateName(values: SFormValues): void {
   nameValues.value = values

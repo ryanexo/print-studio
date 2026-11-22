@@ -80,6 +80,8 @@ const plugin = definePlugin({
 
 单选元素可通过 `settingsDialog: { layout: 'workspace' }` 使用带分类导航的元素设置。若 `basicTab` 与某个 `inspectorSections[].tab` 同名，该组区块会归入基本设置，与通用属性同组。
 
+同类型元素的批量设置只显示所有选中元素均可见、且属于相同标签和区块的 `batchEditable` 字段；字段的 key 与类型也必须一致。
+
 自定义绘制覆盖层可通过 `ctx.canvas.getToolProps(type)`（需要 `canvas` 权限）读取元素默认属性与当前会话工具设置合并并经 `normalizeProps` 归一化后的独立副本，用于绘制预览和创建；几何及内容属性仍由绘制流程提供。内置钢笔工具通过此能力同步描边颜色和线宽。
 
 通过 `ctx.canvas.add` 成功创建元素后，宿主选中新元素；当前工具与元素类型匹配且未勾选「连续放置」时，自动切换到选择工具。

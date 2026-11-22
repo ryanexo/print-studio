@@ -1070,7 +1070,8 @@ export function splitTableChunks(
       props.summary.scope === 'lastPage' &&
       rows.length - start <= capacity &&
       !reserveSummary &&
-      capacity > 1
+      capacity > 1 &&
+      rows.length - start > 1
     ) {
       capacity = Math.min(capacity - 1, rows.length - start - 1)
     }
