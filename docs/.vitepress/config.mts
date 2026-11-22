@@ -1,8 +1,16 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
 
+const docsBase = process.env.DOCS_BASE ?? '/'
+
 export default defineConfig({
-  base: process.env.DOCS_BASE ?? '/',
+  base: docsBase,
+  head: [
+    [
+      'link',
+      { href: `${docsBase}favicon.ico`, rel: 'icon', type: 'image/x-icon' },
+    ],
+  ],
   description:
     'Print Studio：轻量级 Web 打印解决方案——可视化模板设计、动态数据绑定与打印输出，支持独立使用或嵌入业务系统',
   lang: 'zh-CN',
