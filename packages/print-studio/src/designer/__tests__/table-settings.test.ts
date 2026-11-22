@@ -449,7 +449,7 @@ describe('table settings', () => {
     expect(summaryBordersField?.stacked).toBe(true)
   })
 
-  it('groups each summary column with stacked fields and conditional text input', async () => {
+  it('shows text or precision controls for the selected summary method', async () => {
     const editor = mount(FieldTable, {
       props: {
         propsObject: {
@@ -487,10 +487,34 @@ describe('table settings', () => {
     await nextTick()
     expect(
       columns[0].findAll('.field-table__summary-fields > .designer-field'),
-    ).toHaveLength(1)
+    ).toHaveLength(2)
     expect(editor.emitted('update:propsObject')?.[0][0]).toMatchObject({
       summary: { columns: { '0': { type: 'sum' } } },
     })
+
+    const selects = () => columns[0].findAllComponents({ name: 'TSelect' })
+    selects()[1].vm.$emit('update:modelValue', 0)
+    await nextTick()
+    expect(selects()).toHaveLength(3)
+    expect(editor.emitted('update:propsObject')?.at(-1)?.[0]).toMatchObject({
+      summary: { columns: { '0': { precision: { digits: 0, rounding: 4 } } } },
+    })
+    expect(selects()[2].props('options')).toContainEqual({
+      label: '截断（向零）',
+      value: 1,
+    })
+    selects()[2].vm.$emit('update:modelValue', 1)
+    selects()[1].vm.$emit('update:modelValue', 2)
+    await nextTick()
+    expect(editor.emitted('update:propsObject')?.at(-1)?.[0]).toMatchObject({
+      summary: { columns: { '0': { precision: { digits: 2, rounding: 1 } } } },
+    })
+    selects()[1].vm.$emit('update:modelValue', 'auto')
+    await nextTick()
+    expect(selects()).toHaveLength(2)
+    expect(
+      editor.emitted('update:propsObject')?.at(-1)?.[0],
+    ).not.toHaveProperty('summary.columns.0.precision')
   })
 
   it('isolates nested column formats until the edit is submitted', async () => {

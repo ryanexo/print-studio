@@ -404,6 +404,9 @@ importers:
       '@vueuse/core':
         specifier: ^15.0.0
         version: 15.0.0(vue@3.5.45(typescript@5.9.3))
+      decimal.js:
+        specifier: ^10.6.0
+        version: 10.6.0
       es-toolkit:
         specifier: ^1.53.2
         version: 1.53.2

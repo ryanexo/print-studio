@@ -4,7 +4,13 @@
  * 保证三处渲染一致。
  */
 
+import type { Decimal } from 'decimal.js'
+
 import { formatValue } from '@/core/data-context'
+import {
+  DEFAULT_DECIMAL_ROUNDING,
+  sumDecimalValues,
+} from '@/core/decimal-value'
 import { DesignerException } from '@/core/errors'
 import { renderUnit } from '@/core/render/render-unit'
 import { ptToMm, PX_PER_MM, round } from '@/core/units'
@@ -12,10 +18,12 @@ import { trans } from '@/locales/runtime'
 
 import type {
   TableBorderStyle,
+  TableCellFormat,
   TableCellMerge,
   TableCellOverride,
   TableColumn,
   TableProps,
+  TableSummaryPrecision,
 } from './table-style'
 
 import { resolveTableCellStyle } from './table-cell-style'
@@ -150,37 +158,53 @@ export function resolveCellText(
   if (!format || format.type === 'none') {
     return String(value)
   }
-  const args: string[] = []
+  return formatTableValue(value, format)
+}
+
+function formatTableValue(
+  value: unknown,
+  format: TableCellFormat,
+  rounding?: Decimal.Rounding,
+): string {
   if (format.type === 'date') {
-    args.push(format.pattern || 'yyyy-MM-dd')
-  } else if (format.digits !== undefined) {
+    return formatValue(value, format.type, [format.pattern || 'yyyy-MM-dd'])
+  }
+
+  const args: string[] = []
+  if (format.digits !== undefined) {
+    if (format.type === 'currency') {
+      args.push('')
+    }
     args.push(String(format.digits))
   }
-  return formatValue(value, format.type, args)
+  return formatValue(value, format.type, args, rounding)
 }
 
-function parseNumeric(value: unknown): number {
-  const num = Number(String(value ?? '').replaceAll(',', ''))
-  return Number.isFinite(num) ? num : 0
-}
-
-function formatTotal(total: number, column: TableColumn | undefined): string {
-  const format = column?.format
+function formatTotal(
+  total: Decimal,
+  column: TableColumn | undefined,
+  precision?: TableSummaryPrecision,
+): string {
+  const columnFormat = column?.format
+  let format: TableCellFormat | undefined
   if (
-    format &&
-    (format.type === 'currency' ||
-      format.type === 'number' ||
-      format.type === 'thousand')
+    columnFormat?.type === 'currency' ||
+    columnFormat?.type === 'number' ||
+    columnFormat?.type === 'thousand'
   ) {
-    const args: string[] = []
-    if (format.type === 'currency' && format.digits !== undefined) {
-      args.push('¥', String(format.digits))
-    } else if (format.digits !== undefined) {
-      args.push(String(format.digits))
-    }
-    return formatValue(total, format.type, args)
+    format = columnFormat
   }
-  return String(Number(total.toFixed(4)))
+  if (precision) {
+    return formatTableValue(
+      total,
+      { digits: precision.digits, type: format?.type ?? 'number' },
+      precision.rounding ?? DEFAULT_DECIMAL_ROUNDING,
+    )
+  }
+  if (format) {
+    return formatTableValue(total, format)
+  }
+  return total.toDecimalPlaces(4, DEFAULT_DECIMAL_ROUNDING).toString()
 }
 
 /** 汇总行各列文本：sum 求数值和 / text 自定义文本；无任何配置时首列显示"合计" */
@@ -196,10 +220,8 @@ export function resolveSummaryValues(
   return columns.map((column, col) => {
     const entry = config[String(col)]
     if (entry?.type === 'sum') {
-      const total = rows.reduce((sum, row) => {
-        return sum + parseNumeric(row[col])
-      }, 0)
-      return formatTotal(total, column)
+      const total = sumDecimalValues(rows.map((row) => row[col]))
+      return formatTotal(total, column, entry.precision)
     }
     if (entry?.type === 'text') {
       return entry.text ?? ''

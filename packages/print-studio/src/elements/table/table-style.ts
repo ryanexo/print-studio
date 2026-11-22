@@ -5,7 +5,13 @@
  * 三级样式优先级：单元格样式（cellOverrides / 汇总行样式）> 列样式 > 表格默认样式。
  */
 
+import type { Decimal } from 'decimal.js'
+
 import { isPlainObject } from '@/core/data-context'
+import {
+  DEFAULT_DECIMAL_ROUNDING,
+  MAX_DECIMAL_DIGITS,
+} from '@/core/decimal-value'
 import { isNoColor } from '@/core/render/color'
 import { ptToMm, PX_PER_MM } from '@/core/units'
 import { trans } from '@/locales/runtime'
@@ -136,13 +142,27 @@ export interface TableMergeRule {
   type: 'fields'
 }
 
+/**
+ * 求和结束后使用的小数位数和 Decimal 舍入模式。
+ * @example { digits: 2, rounding: 1 } // 截断至 2 位小数
+ */
+export interface TableSummaryPrecision {
+  digits: number
+  rounding?: Decimal.Rounding
+}
+
 /** 汇总行（合计行）：列级配置 sum 求和 / text 自定义文本 */
 export interface TableSummary {
   borders?: TableBorders
   /** key 为列索引字符串 */
   columns: Record<
     string,
-    { style?: TableCellOverride; text?: string; type: 'none' | 'sum' | 'text' }
+    {
+      precision?: TableSummaryPrecision
+      style?: TableCellOverride
+      text?: string
+      type: 'none' | 'sum' | 'text'
+    }
   >
   enabled: boolean
   position: 'bottom' | 'top'
@@ -372,6 +392,30 @@ function toColumnStyle(raw: unknown): TableColumnStyle | undefined {
   }
 }
 
+function toSummaryPrecision(raw: unknown): TableSummaryPrecision | undefined {
+  if (
+    !isPlainObject(raw) ||
+    typeof raw.digits !== 'number' ||
+    !Number.isInteger(raw.digits) ||
+    raw.digits < 0 ||
+    raw.digits > MAX_DECIMAL_DIGITS
+  ) {
+    return undefined
+  }
+  const rounding = raw.rounding
+  const validRounding =
+    typeof rounding === 'number' &&
+    Number.isInteger(rounding) &&
+    rounding >= 0 &&
+    rounding <= 8
+  return {
+    digits: raw.digits,
+    rounding: validRounding
+      ? (rounding as Decimal.Rounding)
+      : DEFAULT_DECIMAL_ROUNDING,
+  }
+}
+
 function toSummary(raw: unknown): TableSummary {
   if (!isPlainObject(raw)) {
     return defaultTableSummary()
@@ -383,7 +427,10 @@ function toSummary(raw: unknown): TableSummary {
       if (!isPlainObject(value)) {
         continue
       }
+      const precision =
+        value.type === 'sum' ? toSummaryPrecision(value.precision) : undefined
       columns[key] = {
+        ...(precision ? { precision } : {}),
         style: isPlainObject(value.style)
           ? (value.style as TableCellOverride)
           : undefined,

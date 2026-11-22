@@ -162,7 +162,13 @@ interface TableBorderStyle {
   ]"
 />
 
-## 合计 summary
+## 汇总行 summary
+
+`sum` 使用十进制运算，支持带千分位逗号的十进制数值文本。运算按输入位数保留有效数字，上限为 10,000 位。空值、非数值和非有限值按 0 计入。在「汇总行 → 汇总列配置」中，将某列设为「求和」后，可选择「自动」或指定 0–20 位小数。「自动」沿用列的数字、千分位或货币格式。未设置这些格式时，结果最多保留 4 位小数。
+
+指定位数后，先对当前统计范围内的数据求和，再按所选方式舍入并补足小数位。千分位分隔符和货币符号沿用列格式。指定位数时，指数大于 308 的结果以科学计数法显示。
+
+用 `precision: { digits: 2, rounding: 1 }` 将求和结果截断至 2 位小数。`rounding` 可选，默认 `4`（四舍五入）。可用值为 `0` 远离零、`1` 向零（截断）、`2` 向正无穷、`3` 向负无穷、`4` 中点远离零、`5` 中点向零、`6` 中点取偶数、`7` 中点向正无穷、`8` 中点向负无穷。`4`–`8` 均取最近值，仅中点规则不同。
 
 <ApiParams
   label="属性"
@@ -170,7 +176,7 @@ interface TableBorderStyle {
     { name: 'enabled', type: 'boolean', default: 'false', description: '启用合计行' },
     { name: 'position', type: &quot;'top' | 'bottom'&quot;, default: &quot;'bottom'&quot;, description: '合计行位置' },
     { name: 'scope', type: &quot;'eachPage' | 'lastPage'&quot;, default: &quot;'lastPage'&quot;, description: '统计范围；eachPage 当页小计 / lastPage 全量合计' },
-    { name: 'columns', type: &quot;Record<string, { type: 'sum' | 'text' | 'none'; text?; style? }>&quot;, default: '{}', description: &quot;各列合计策略；键为列索引字符串，如 { '2': { type: 'sum' }, '0': { type: 'text', text: '合计' } }&quot; },
+    { name: 'columns', type: &quot;Record<string, { type: 'sum' | 'text' | 'none'; text?; style?; precision?: TableSummaryPrecision }>&quot;, default: '{}', description: &quot;各列合计策略；键为列索引字符串，如 { '2': { type: 'sum' }, '0': { type: 'text', text: '合计' } }&quot; },
     { name: 'style', type: 'TableCellOverride', description: '合计行整体样式；bold / background / fontSize / paddingMm 等' },
   ]"
 />
