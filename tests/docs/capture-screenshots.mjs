@@ -22,7 +22,7 @@ try {
     await document.fonts.ready
   })
   await page.screenshot({
-    path: 'docs/lib/public/images/designer-first-example.png',
+    path: 'docs/public/images/designer-first-example.png',
   })
   await page.goto(`${exampleUrl}?example=output`)
   await page.getByRole('button', { name: '运行 HTML' }).click()
@@ -32,7 +32,7 @@ try {
     .waitFor()
   await page
     .locator('iframe[title="HTML 输出结果"]')
-    .screenshot({ path: 'docs/lib/public/images/output-empty-example.png' })
+    .screenshot({ path: 'docs/public/images/output-empty-example.png' })
 } finally {
   await browser.close()
 }

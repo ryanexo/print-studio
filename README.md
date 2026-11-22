@@ -4,7 +4,7 @@ Print Studio 是一个开源打印模板设计与输出库。通过可视化设�
 
 [在线体验](https://print-studio-docs.github.io/playground/index.html) · [快速开始](https://print-studio-docs.github.io/guide/getting-started) · [完整文档](https://print-studio-docs.github.io/) · [官方QQ群1128218276](https://qm.qq.com/q/NZeGxPpT6C)
 
-![Print Studio 可视化设计器](docs/lib/public/images/designer-first-example.png)
+![Print Studio 可视化设计器](docs/public/images/designer-first-example.png)
 
 ## 功能
 
@@ -160,7 +160,7 @@ pnpm example:dev
 | `apps/example-frontend/`、`apps/example-backend/` | 生产报工业务示例 |
 | `packages/print-studio/` | SDK 源码、构建与 npm 发布说明 |
 | `packages/example-contracts/` | 示例前后端共享的私有类型契约 |
-| `docs/lib/` | 文档站、Playground 和在线设计器 |
+| `docs/` | 文档站、Playground 和在线设计器 |
 | `tests/` | 端到端、服务端及文档测试 |
 
 在仓库根目录运行 `pnpm install --frozen-lockfile`。Turborepo 按 workspace 依赖安排构建并复用本地缓存。部署产物仍在根目录的 `dist/web`、`dist/server-render` 和 `dist/docs`。SDK 版本由 `packages/print-studio/package.json` 管理，`pnpm lib:pack` 和 `pnpm lib:publish:dry-run` 仍使用 `dist/lib` 的发布产物。

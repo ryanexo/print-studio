@@ -366,11 +366,11 @@ importers:
         specifier: ^3.3.14
         version: 3.3.14(typescript@5.9.3)
 
-  docs/lib:
+  docs:
     dependencies:
       '@printstack/print-studio':
         specifier: workspace:*
-        version: link:../../packages/print-studio
+        version: link:../packages/print-studio
       monaco-editor:
         specifier: ^0.52.2
         version: 0.52.2

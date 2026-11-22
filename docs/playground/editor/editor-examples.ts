@@ -1,6 +1,6 @@
 /**
  * Playground 编辑模式示例库。
- * 全部代码基于 packages/print-studio/dist 真实产物可运行（与 docs/lib/examples 类型检查用例同源）。
+ * 全部代码基于 packages/print-studio/dist 真实产物可运行（与 docs/examples 类型检查用例同源）。
  * 注意：沙箱内 import map 只映射裸导入 `@printstack/print-studio`（聚合主入口 + core +
  * designer + runtime），因此示例统一从 `@printstack/print-studio` 导入。
  */
