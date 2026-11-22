@@ -4,13 +4,10 @@ import { computed } from 'vue'
 import type { HandleId, Point } from '@/core/geometry'
 import type { ElementNode, PageNode } from '@/core/types'
 
-import {
-  HANDLE_IDS,
-  isPointNode,
-  rotatedAabb,
-  unionRects,
-} from '@/core/geometry'
+import { HANDLE_IDS, isPointNode } from '@/core/geometry'
+import { getElementSelectionBox, getLayoutBounds } from '@/core/layout-bounds'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { useElementRegistryQuery } from '@/designer/context/use-element-definition'
 import { beginMoveDrag } from '@/designer/interactions/move'
 import { beginPointDrag } from '@/designer/interactions/point'
 import {
@@ -51,6 +48,17 @@ const pageSelection = computed<ElementNode[]>(() => {
     .filter((node) => node.visible)
 })
 
+const singleBoxStyle = useElementRegistryQuery((elements) => {
+  const [node] = pageSelection.value
+  if (pageSelection.value.length !== 1 || !node) {
+    return {}
+  }
+  return nodeBoxStyle(
+    { ...getElementSelectionBox(node, elements), rotation: node.rotation },
+    props.pxPerMm,
+  )
+})
+
 /** 关键对象：多选时作为对齐 / 分布的不动参照，单独加粗描边 */
 const keyId = computed(() => store.selection.keyId)
 
@@ -80,23 +88,12 @@ const pointSvgStyle = computed<Record<string, string>>(() => {
   }
 })
 
-const multiBounds = computed(() => {
+const multiBoxStyle = useElementRegistryQuery((elements) => {
   if (pageSelection.value.length < 2) {
-    return null
-  }
-  return unionRects(
-    pageSelection.value.map((node) => {
-      return nodeAabb(node)
-    }),
-  )
-})
-
-const multiBoxStyle = computed(() => {
-  const bounds = multiBounds.value
-  if (!bounds) {
     return {}
   }
-  return nodeBoxStyle(bounds, props.pxPerMm)
+  const bounds = getLayoutBounds(pageSelection.value, elements)
+  return bounds ? nodeBoxStyle(bounds, props.pxPerMm) : {}
 })
 
 const HANDLE_POSITIONS: Record<
@@ -145,17 +142,6 @@ function onMoveDown(event: PointerEvent): void {
   beginMoveDrag(store, event, node.id, props.page, { selectKeyObject: false })
 }
 
-function nodeAabb(node: ElementNode) {
-  return rotatedAabb(
-    { height: node.height, width: node.width, x: node.x, y: node.y },
-    node.rotation,
-  )
-}
-
-function boxStyle(node: ElementNode): Record<string, string> {
-  return nodeBoxStyle(node, props.pxPerMm)
-}
-
 function handleStyle(handleId: HandleId): Record<string, string> {
   const position = HANDLE_POSITIONS[handleId]
   return {
@@ -188,7 +174,7 @@ function onRotateDown(event: PointerEvent): void {
         (pageSelection.length > 1 || !pointNode)
       "
       class="selection-overlay__move absolute -z-1 cursor-move"
-      :style="pageSelection.length > 1 ? multiBoxStyle : boxStyle(moveTarget)"
+      :style="pageSelection.length > 1 ? multiBoxStyle : singleBoxStyle"
       @pointerdown="onMoveDown"
     ></div>
   </template>
@@ -227,7 +213,7 @@ function onRotateDown(event: PointerEvent): void {
     <div
       v-else
       class="pointer-events-none absolute z-canvas-selection"
-      :style="boxStyle(pageSelection[0])"
+      :style="singleBoxStyle"
     >
       <svg class="absolute inset-0 h-full w-full overflow-visible">
         <rect

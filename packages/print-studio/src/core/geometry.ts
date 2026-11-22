@@ -263,21 +263,32 @@ export function scalePointsAboutAnchor(
   })
 }
 
+export function rectCenter(rect: Rect): Point {
+  return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+}
+
+/** 旋转位移向量（deg，顺时针为正），保留计算精度。 */
+export function rotateVector(vector: Point, rotationDeg: number): Point {
+  const radians = (rotationDeg * Math.PI) / 180
+  const cos = Math.cos(radians)
+  const sin = Math.sin(radians)
+  return {
+    x: vector.x * cos - vector.y * sin,
+    y: vector.x * sin + vector.y * cos,
+  }
+}
+
 /** 点绕中心旋转（deg，顺时针为正） */
 export function rotatePointAround(
   point: Point,
   center: Point,
   rotationDeg: number,
 ): Point {
-  const rad = (rotationDeg * Math.PI) / 180
-  const cos = Math.cos(rad)
-  const sin = Math.sin(rad)
-  const dx = point.x - center.x
-  const dy = point.y - center.y
-  return {
-    x: round(center.x + dx * cos - dy * sin),
-    y: round(center.y + dx * sin + dy * cos),
-  }
+  const offset = rotateVector(
+    { x: point.x - center.x, y: point.y - center.y },
+    rotationDeg,
+  )
+  return { x: round(center.x + offset.x), y: round(center.y + offset.y) }
 }
 
 /** 点集绕自身包围盒中心整体旋转（deg，顺时针为正），点数不足时不旋转 */

@@ -4,11 +4,12 @@
 
 import type { HandleId, Point } from '@/core/geometry'
 import type { DragSession } from '@/core/pointer-drag'
-import type { PageNode } from '@/core/types'
+import type { ElementNode, PageNode } from '@/core/types'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { globalToLocal } from '@/core/coordinate-space'
-import { normalizeDegrees } from '@/core/geometry'
+import { normalizeDegrees, rectCenter, rotateVector } from '@/core/geometry'
+import { getElementSelectionBox } from '@/core/layout-bounds'
 import { round } from '@/core/units'
 import { getEditorElements } from '@/designer/services/editor-resources'
 import { getStageService } from '@/designer/services/stage-service'
@@ -155,15 +156,20 @@ export function beginRotateDrag(
     layoutOffset,
     zoom,
   )
-  const center: Point = {
-    x: node.x + node.width / 2,
-    y: node.y + node.height / 2,
-  }
+  const box = getElementSelectionBox(node, getEditorElements(store))
+  const center = rectCenter(box)
   const startAngle = Math.atan2(
     startMouse.y - center.y,
     startMouse.x - center.x,
   )
   const startRotation = node.rotation
+  const startNodeCenter = rectCenter(node)
+  const startWidth = node.width
+  const startHeight = node.height
+  const pivotOffset = {
+    x: startNodeCenter.x - center.x,
+    y: startNodeCenter.y - center.y,
+  }
   const updateGeometry = createGeometryUpdater(store, page)
 
   startStagePointerDrag(store, {
@@ -181,15 +187,17 @@ export function beginRotateDrag(
       )
       const angle = Math.atan2(mouse.y - center.y, mouse.x - center.x)
       let degrees = startRotation + ((angle - startAngle) * 180) / Math.PI
-      if (event.shiftKey) {
+      if (session.event.shiftKey) {
         degrees = Math.round(degrees / 15) * 15
       }
-      updateGeometry([
-        {
-          id: node.id,
-          patch: { rotation: round(normalizeDegrees(degrees), 1) },
-        },
-      ])
+      const rotation = round(normalizeDegrees(degrees), 1)
+      const patch: Partial<ElementNode> = { rotation }
+      if (pivotOffset.x !== 0 || pivotOffset.y !== 0) {
+        const nextOffset = rotateVector(pivotOffset, rotation - startRotation)
+        patch.x = round(center.x + nextOffset.x - startWidth / 2)
+        patch.y = round(center.y + nextOffset.y - startHeight / 2)
+      }
+      updateGeometry([{ id: nodeId, patch }])
     },
     pointerId: event.pointerId,
     startClient: { x: event.clientX, y: event.clientY },

@@ -7,10 +7,13 @@ import { nextTick } from 'vue'
 import type { PageNode } from '@/core/types'
 
 import { translateNodePatch } from '@/core/geometry'
+import { getElementLayoutBounds } from '@/core/layout-bounds'
 import { registerBuiltinElements } from '@/elements'
+import { createAnchor } from '@/elements/pen/geometry'
 
 import PageView from '../components/stage/page-view.vue'
 import SelectionOverlay from '../components/stage/selection-overlay.vue'
+import { getEditorElements } from '../services/editor-resources'
 import { getStageService } from '../services/stage-service'
 import { useEditorStore } from '../stores/editor-store'
 
@@ -51,6 +54,69 @@ function addElement(type: string, pageId: string) {
 }
 
 describe('page selection overlay', () => {
+  it('bounds the painted pen stroke without including control handles', async () => {
+    const store = useEditorStore()
+    const page = store.page.active
+    const first = createAnchor({ x: 0, y: 5 })
+    first.incoming = { x: -1000, y: -1000 }
+    const last = createAnchor({ x: 20, y: 5 })
+    last.outgoing = { x: 1000, y: 1000 }
+    const node = store.element.add('pen-path', {
+      height: 20,
+      props: {
+        anchors: [first, last],
+        strokeWidth: 4,
+        viewHeight: 10,
+        viewWidth: 20,
+      },
+      width: 20,
+      x: 15,
+      y: 20,
+    })
+    if (!node) {
+      throw new Error('Missing pen fixture')
+    }
+    store.selection.set([node.id])
+    const wrapper = mountOverlay(page)
+    const box = wrapper.get<HTMLElement>('.z-canvas-selection').element.style
+    expect([box.width, box.height, box.transform]).toEqual([
+      '96px',
+      '32px',
+      'translate3d(52px, 104px, 0px)',
+    ])
+    store.element.updateProps(node.id, { strokeWidth: 8 })
+    await nextTick()
+    expect([box.width, box.height, box.transform]).toEqual([
+      '112px',
+      '64px',
+      'translate3d(44px, 88px, 0px)',
+    ])
+  })
+
+  it('aligns the painted pen edge to the page', () => {
+    const store = useEditorStore()
+    const node = store.element.add('pen-path', {
+      height: 20,
+      props: {
+        anchors: [createAnchor({ x: 0, y: 5 }), createAnchor({ x: 20, y: 5 })],
+        strokeWidth: 4,
+        viewHeight: 10,
+        viewWidth: 20,
+      },
+      rotation: 90,
+      width: 20,
+      x: 15,
+      y: 20,
+    })
+    if (!node) {
+      throw new Error('Missing pen fixture')
+    }
+    store.selection.set([node.id])
+    store.element.align('left', { target: 'page' })
+    expect(
+      getElementLayoutBounds(node, getEditorElements(store)).x,
+    ).toBeCloseTo(0)
+  })
   it.each(['rect', 'line'])(
     'renders selected %s only on its own page and reacts to selection changes',
     async (type) => {

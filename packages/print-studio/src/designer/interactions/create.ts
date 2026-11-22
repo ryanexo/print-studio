@@ -22,6 +22,7 @@ import {
   pointsNodePatch,
 } from '@/core/geometry'
 import { clamp, round } from '@/core/units'
+import { getEditorElements } from '@/designer/services/editor-resources'
 import { getStageService } from '@/designer/services/stage-service'
 import { finishElementCreation } from '@/designer/tools'
 
@@ -37,6 +38,7 @@ function createCreationSnap(store: EditorStore, page: PageNode) {
       store.canvas.getPage(page.id) ?? page,
       excludeIds,
       {
+        elements: getEditorElements(store),
         gridSize: store.view.settings.gridSize,
         snapElements: store.view.settings.snapToElements,
         snapGrid: store.view.settings.snapToGrid,

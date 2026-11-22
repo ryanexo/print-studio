@@ -23,11 +23,29 @@ export function defineQuery<T, R>(
 ) {
   return (data: T, config?: QueryConfig): QueryResult<R> => {
     const controller = new AbortController()
-    const signal = config?.signal
-      ? AbortSignal.any([controller.signal, config.signal])
-      : controller.signal
+    const external = config?.signal
+    const signal = controller.signal
+
+    if (external?.aborted) {
+      forwardAbort()
+    } else {
+      external?.addEventListener('abort', forwardAbort, { once: true })
+    }
+
     const response = execute()
+    if (external && !signal.aborted) {
+      void response.then(removeAbortListener, removeAbortListener)
+    }
+
     let result: Promise<R> | undefined
+
+    function forwardAbort(): void {
+      controller.abort(external?.reason)
+    }
+
+    function removeAbortListener(): void {
+      external?.removeEventListener('abort', forwardAbort)
+    }
 
     async function execute(): Promise<AxiosResponse<R>> {
       return query(httpClient, data, { ...defaultConfig, ...config, signal })
@@ -35,6 +53,7 @@ export function defineQuery<T, R>(
 
     return {
       abort() {
+        removeAbortListener()
         controller.abort()
       },
       response,

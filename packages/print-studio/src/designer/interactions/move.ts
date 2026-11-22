@@ -8,12 +8,9 @@ import type { DragSession } from '@/core/pointer-drag'
 import type { PageNode } from '@/core/types'
 import type { EditorStore } from '@/designer/stores/editor-store'
 
-import {
-  nodeGeometrySnapshot,
-  rotatedAabb,
-  translateNodePatch,
-  unionRects,
-} from '@/core/geometry'
+import { nodeGeometrySnapshot, translateNodePatch } from '@/core/geometry'
+import { getLayoutBounds } from '@/core/layout-bounds'
+import { getEditorElements } from '@/designer/services/editor-resources'
 import { getStageService } from '@/designer/services/stage-service'
 
 import { createGeometryUpdater } from './geometry-update'
@@ -46,13 +43,15 @@ export function beginMoveDrag(
     event.clientY,
     store.view.zoom,
   )
-  let startNodes = store.selection.unlockedNodes.map((node) => {
+  const selected = store.selection.unlockedNodes
+  let startNodes = selected.map((node) => {
     return { geometry: nodeGeometrySnapshot(node), id: node.id }
   })
   if (startNodes.length === 0) {
     return
   }
   const originalNodes = startNodes
+  const elements = getEditorElements(store)
   const originalIds = originalNodes.map((node) => node.id)
   const displayed = new Map(
     (store.canvas.getPage(page.id) ?? page).elements.map((node) => [
@@ -61,11 +60,9 @@ export function beginMoveDrag(
     ]),
   )
   let duplicateIds: string[] = []
-  const startBounds = unionRects(
-    startNodes.map((startNode) => {
-      const geometry = displayed.get(startNode.id) ?? startNode.geometry
-      return rotatedAabb(geometry, geometry.rotation)
-    }),
+  const startBounds = getLayoutBounds(
+    selected.map((node) => displayed.get(node.id) ?? node),
+    elements,
   )
   if (!startBounds) {
     return
@@ -141,6 +138,7 @@ export function beginMoveDrag(
         store.canvas.getPage(page.id) ?? page,
         excludeIds,
         {
+          elements,
           gridSize: store.view.settings.gridSize,
           snapElements: store.view.settings.snapToElements,
           snapGrid: store.view.settings.snapToGrid,
@@ -159,14 +157,14 @@ export function beginMoveDrag(
           }
         }),
       )
-      const effectiveBounds = unionRects(
+      const effectivePage = store.canvas.getPage(page.id)
+      const effectiveBounds = getLayoutBounds(
         store.selection.unlockedNodes.map((node) => {
-          const geometry =
-            store.canvas
-              .getPage(page.id)
-              ?.elements.find((item) => item.id === node.id) ?? node
-          return rotatedAabb(geometry, geometry.rotation)
+          return (
+            effectivePage?.elements.find((item) => item.id === node.id) ?? node
+          )
         }),
+        elements,
       )
       store.view.setSnapLines({
         h:

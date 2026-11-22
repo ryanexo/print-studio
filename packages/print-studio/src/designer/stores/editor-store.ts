@@ -162,7 +162,12 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
       },
     ])
     const guide = createGuideStore({ history, scope })
-    const selection = createSelectionStore({ document, guide, scope })
+    const selection = createSelectionStore({
+      document,
+      elements: options.elements,
+      guide,
+      scope,
+    })
     const view = createViewStore({
       persistPreferences: options.persistPreferences,
       preferenceStorage: options.preferenceStorage,
