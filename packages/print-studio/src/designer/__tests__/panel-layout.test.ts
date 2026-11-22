@@ -327,7 +327,7 @@ describe('panel layout', () => {
       [column.groups[1].id]: 240,
       [first.id]: 60,
     })
-    expect(first.height).toBe(120)
+    expect(first.height).toBe(60)
     expect(column.groups[1].height).toBe(240)
     panel.resizeGroups(column.id, { [first.id]: null })
     expect(first.height).toBeUndefined()
@@ -340,7 +340,7 @@ describe('panel layout', () => {
     panel.toggleColumn(column.id)
     panel.toggleGroup(column.id, column.groups[1].id)
     panel.resizeColumn(column.id, 45)
-    panel.resizeGroups(column.id, { [column.groups[1].id]: 178 })
+    panel.resizeGroups(column.id, { [column.groups[1].id]: 60 })
     panel.persist()
     const saved = JSON.stringify(panel.layout)
     expect(JSON.stringify(useEditorStore().document.data)).toBe(before)

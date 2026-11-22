@@ -4,6 +4,7 @@ import type { ElementPatch } from '@/designer-types'
 import type { PenAnchor } from '@/elements/pen/geometry'
 
 import {
+  createAnchor,
   createPenPageTransform,
   createPenPatch,
   readPenPath,
@@ -53,6 +54,19 @@ export function movePenControl(
     }
   }
   return result
+}
+
+export function resetPenAnchor(anchor: PenAnchor): PenAnchor {
+  const { incoming, outgoing, point } = anchor
+  if (
+    incoming.x === point.x &&
+    incoming.y === point.y &&
+    outgoing.x === point.x &&
+    outgoing.y === point.y
+  ) {
+    return anchor
+  }
+  return createAnchor(point)
 }
 
 /** 重新定界时保持已有缩放和旋转，让未修改的锚点在页面上保持原位。 */

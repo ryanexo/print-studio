@@ -7,7 +7,6 @@ import { clamp } from '@/core/units'
 import Icon from '@/designer/components/ui/icon.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
 import {
-  PANEL_GROUP_HEIGHT_MAX,
   PANEL_GROUP_HEIGHT_MIN,
   PANEL_RAIL_DEFAULT,
   PANEL_WIDTH_DEFAULT,
@@ -35,6 +34,17 @@ const groups = computed(() => {
     })
   })
 })
+const expandedGroups = computed(() => {
+  return groups.value.filter((group) => !group.collapsed)
+})
+const hasFlexibleGroup = computed(() => {
+  return expandedGroups.value.some((group) => {
+    return group.height === undefined && !usesContentHeight(group)
+  })
+})
+const allContentSized = computed(() => {
+  return expandedGroups.value.every(usesContentHeight)
+})
 
 function usesContentHeight(group: PanelGroup): boolean {
   return (
@@ -55,14 +65,14 @@ function groupFlex(group: PanelGroup): string | undefined {
   if (group.collapsed) {
     return '0 0 auto'
   }
-  if (props.sectionPreview) {
+  if (props.sectionPreview || expandedGroups.value.length === 1) {
     return '1 0 0px'
   }
   if (group.height !== undefined) {
-    return `0 0 ${group.height}px`
+    return `${hasFlexibleGroup.value ? 0 : 1} 1 ${group.height}px`
   }
   if (usesContentHeight(group)) {
-    return '0 1 auto'
+    return allContentSized.value ? '1 1 auto' : '0 1 auto'
   }
   return `${group.weight} 1 0px`
 }
@@ -95,41 +105,53 @@ function resetWidth(): void {
 function resizeGroups(event: PointerEvent, group: PanelGroup): void {
   const handle = event.currentTarget as HTMLElement
   const previousRect = handle.previousElementSibling?.getBoundingClientRect()
-  if (!previousRect) {
+  const neighbor = neighboringExpandedGroup(group)
+  if (!previousRect || !neighbor) {
     return
   }
-  const next = nextExpandedGroup(group)
-  const nextRect = next && handle.nextElementSibling?.getBoundingClientRect()
+  const neighborElement = Array.from(handle.parentElement?.children ?? []).find(
+    (element) => element.getAttribute('data-dock-group') === neighbor.id,
+  )
+  const neighborRect = neighborElement?.getBoundingClientRect()
+  if (!neighborRect) {
+    return
+  }
+
   const startY = event.clientY
+  const totalHeight = Math.round(previousRect.height + neighborRect.height)
+  const groupMin = Math.min(
+    PANEL_GROUP_HEIGHT_MIN,
+    Math.floor(previousRect.height),
+  )
+  const neighborMin = Math.min(
+    PANEL_GROUP_HEIGHT_MIN,
+    Math.floor(neighborRect.height),
+  )
+
   props.interactions.startResize(event, (pointer) => {
     const height = previousRect.height + pointer.clientY - startY
-    if (!next || !nextRect) {
-      panel.resizeGroups(props.column.id, { [group.id]: height })
-      return
-    }
-    const totalHeight = Math.round(previousRect.height + nextRect.height)
     const groupHeight = clamp(
       Math.round(height),
-      Math.max(PANEL_GROUP_HEIGHT_MIN, totalHeight - PANEL_GROUP_HEIGHT_MAX),
-      Math.min(PANEL_GROUP_HEIGHT_MAX, totalHeight - PANEL_GROUP_HEIGHT_MIN),
+      groupMin,
+      totalHeight - neighborMin,
     )
     panel.resizeGroups(props.column.id, {
       [group.id]: groupHeight,
-      [next.id]: totalHeight - groupHeight,
+      [neighbor.id]: totalHeight - groupHeight,
     })
   })
 }
 
-function nextExpandedGroup(group: PanelGroup): PanelGroup | undefined {
-  const next = groups.value[groups.value.indexOf(group) + 1]
-  return next?.collapsed ? undefined : next
+function neighboringExpandedGroup(group: PanelGroup): PanelGroup | undefined {
+  const index = expandedGroups.value.indexOf(group)
+  return expandedGroups.value[index + 1] ?? expandedGroups.value[index - 1]
 }
 
 function resetGroupHeight(group: PanelGroup): void {
-  const next = nextExpandedGroup(group)
+  const neighbor = neighboringExpandedGroup(group)
   const heights: Record<string, null> = { [group.id]: null }
-  if (next) {
-    heights[next.id] = null
+  if (neighbor) {
+    heights[neighbor.id] = null
   }
   panel.resizeGroups(props.column.id, heights)
   panel.persist()
@@ -240,18 +262,23 @@ function focusColumn(): void {
           :interactions="interactions"
           :class="{
             'panel-column__content-sized':
-              !collapsed && !group.collapsed && usesContentHeight(group),
+              !collapsed &&
+              !group.collapsed &&
+              expandedGroups.length > 1 &&
+              usesContentHeight(group) &&
+              !allContentSized,
           }"
           :style="{
             flex: groupFlex(group),
-            minHeight:
-              !collapsed && !group.collapsed && !sectionPreview
-                ? `${PANEL_GROUP_HEIGHT_MIN}px`
-                : undefined,
           }"
         />
         <div
-          v-if="!collapsed && !sectionPreview && !group.collapsed"
+          v-if="
+            !collapsed &&
+            !sectionPreview &&
+            !group.collapsed &&
+            expandedGroups.length > 1
+          "
           class="panel-column__row-resize flex h-1.5 shrink-0 cursor-row-resize touch-none items-center justify-center before:h-px before:w-6 before:rounded-full before:bg-edge-2 hover:bg-accent-soft hover:before:bg-accent"
           role="separator"
           aria-orientation="horizontal"

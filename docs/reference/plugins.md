@@ -239,7 +239,7 @@ export const plugin = definePlugin({
   ]"
 />
 
-`panels.register` / `tabs.register` 的面板定义可提供 `sectionTitle()`，用作单面板区块标题；停靠栏折叠时仍使用 `title()`。`sizing: 'content'` 让同栏中的多区块布局优先按内容安排该面板高度，未指定时按剩余空间分配。
+`panels.register` / `tabs.register` 的面板定义可提供 `sectionTitle()`，用作单面板区块标题；停靠栏折叠时仍使用 `title()`。`sizing: 'content'` 让同栏中的多区块布局优先按内容安排该面板高度，未指定时按剩余空间分配。展开区块会在面板当前可用高度内共同分配空间；仅有一个展开区块时占满剩余高度，悬浮面板调整高度时随之伸缩。拖动区块分隔条只修改对应两个展开区块的首选高度，双击分隔条恢复这两个区块的自动分配。
 
 ## 远程模板库
 

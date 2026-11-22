@@ -147,6 +147,7 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
 .panel-dock__floating--dragging {
   z-index: 2;
   pointer-events: none;
+  opacity: 0.6;
   outline: 1px solid var(--color-accent);
 }
 .panel-dock__floating--dragging :deep(*) {

@@ -172,7 +172,7 @@ function dockGroup(): void {
     :class="
       collapsed
         ? 'panel-group--collapsed'
-        : 'panel-group--section rounded-md border border-edge'
+        : 'min-h-9 rounded-md border border-edge'
     "
     :data-dock-group="group.id"
   >
@@ -335,10 +335,6 @@ function dockGroup(): void {
 </template>
 
 <style scoped>
-.panel-group--section {
-  min-height: 36px;
-}
-
 .panel-group__tab:focus-visible,
 .panel-group__rail-tab:focus-visible {
   outline: 1px solid var(--color-focus-border);

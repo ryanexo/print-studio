@@ -18,8 +18,6 @@ import type {
 } from './types'
 
 import {
-  PANEL_GROUP_HEIGHT_MAX,
-  PANEL_GROUP_HEIGHT_MIN,
   PANEL_RAIL_DEFAULT,
   PANEL_RAIL_MIN,
   PANEL_WIDTH_DEFAULT,
@@ -70,6 +68,10 @@ function finiteSize(
   return typeof value === 'number' && Number.isFinite(value)
     ? clamp(value, min, max)
     : fallback
+}
+
+function normalizeGroupHeight(height: number): number {
+  return Math.max(0, Math.round(height))
 }
 
 function restoreLayout(value: unknown): PanelLayout {
@@ -129,11 +131,7 @@ function restoreLayout(value: unknown): PanelLayout {
         typeof groupEntry.height === 'number' &&
         Number.isFinite(groupEntry.height)
       ) {
-        group.height = clamp(
-          groupEntry.height,
-          PANEL_GROUP_HEIGHT_MIN,
-          PANEL_GROUP_HEIGHT_MAX,
-        )
+        group.height = normalizeGroupHeight(groupEntry.height)
       }
       column.groups.push(group)
     }
@@ -471,9 +469,7 @@ export function createPanelStore(
         if (height === null) {
           delete group.height
         } else if (Number.isFinite(height)) {
-          group.height = Math.round(
-            clamp(height, PANEL_GROUP_HEIGHT_MIN, PANEL_GROUP_HEIGHT_MAX),
-          )
+          group.height = normalizeGroupHeight(height)
         }
       }
     }

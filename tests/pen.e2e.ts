@@ -144,6 +144,73 @@ test('draws curves and polygons through designer commands with one history entry
   expect(errors).toEqual([])
 })
 
+test('shows the current anchor and handle editing mode while hovering and dragging', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.locator('[data-designer-shell]')).toBeVisible({
+    timeout: 30000,
+  })
+  await page.evaluate(() => {
+    const context = window.__designer
+    context.events.on('*', console.log)
+    context.store().document.create()
+  })
+  await page.getByRole('button', { exact: true, name: '钢笔（P）' }).click()
+  const box = await page.locator('[data-pen-overlay]').first().boundingBox()
+  if (!box) {
+    throw new Error('Missing pen surface')
+  }
+  await page.mouse.move(box.x + 100, box.y + 100)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 135, box.y + 80, { steps: 5 })
+  await page.mouse.up()
+  await page.mouse.click(box.x + 200, box.y + 150)
+  await page.keyboard.press('Enter')
+
+  const overlay = page.locator('[data-pen-edit-overlay]')
+  const point = overlay.locator(
+    '[data-pen-control="point"][data-anchor-index="0"]',
+  )
+  const handle = overlay.locator(
+    '[data-pen-control="outgoing"][data-anchor-index="0"]',
+  )
+  await point.hover()
+  await expect(point).toHaveCSS('cursor', 'move')
+  await page.keyboard.down('Alt')
+  await expect(point).toHaveCSS('cursor', 'cell')
+  await page.mouse.down()
+  await expect(overlay).toHaveCSS('cursor', 'cell')
+  await page.keyboard.up('Alt')
+  await expect(overlay).toHaveCSS('cursor', 'cell')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(point).toHaveCSS('cursor', 'move')
+
+  await point.hover()
+  await page.mouse.down()
+  await page.mouse.move(box.x + 150, box.y + 120)
+  await expect(overlay).toHaveCSS('cursor', 'move')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+
+  await handle.hover()
+  await expect(handle).toHaveCSS('cursor', 'grab')
+  await page.mouse.down()
+  await page.mouse.move(box.x + 160, box.y + 65)
+  await expect(overlay).toHaveCSS('cursor', 'grabbing')
+  await page.keyboard.down('Alt')
+  await expect(overlay).toHaveCSS('cursor', 'crosshair')
+  await page.keyboard.up('Alt')
+  await expect(overlay).toHaveCSS('cursor', 'grabbing')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await page.keyboard.down('Alt')
+  await expect(handle).toHaveCSS('cursor', 'crosshair')
+  await page.keyboard.up('Alt')
+  await expect(handle).toHaveCSS('cursor', 'grab')
+})
+
 test('edits transformed anchors, cancels drags, and restores paths after reload', async ({
   page,
 }) => {
@@ -266,6 +333,52 @@ test('edits transformed anchors, cancels drags, and restores paths after reload'
   )
   expect(unchangedHandle.x).toBeCloseTo(incoming.x, 1)
   expect(unchangedHandle.y).toBeCloseTo(incoming.y, 1)
+  const anchorGroup = editOverlay
+    .locator('[data-pen-control="point"][data-anchor-index="0"]')
+    .locator('..')
+  const lines = anchorGroup.locator('line')
+  const coordinates = await lines.evaluateAll((elements) => {
+    return elements.map((element) => {
+      return ['x1', 'y1', 'x2', 'y2'].map((name) => element.getAttribute(name))
+    })
+  })
+  expect(coordinates).toHaveLength(2)
+  expect(coordinates[0].slice(2)).toEqual(coordinates[1].slice(0, 2))
+  const anchorBeforeReset = readPenPath(handled.props).anchors[0]
+  const anchorPage = penPointToPage(handled, anchorBeforeReset.point)
+  const otherPage = penPointToPage(
+    handled,
+    readPenPath(handled.props).anchors[2].point,
+  )
+  await anchorGroup.locator('[data-pen-control="point"]').dblclick()
+  const reset = await readPath(page, metadata.id)
+  if (!reset) {
+    throw new Error('Missing reset path')
+  }
+  const resetAnchors = readPenPath(reset.props).anchors
+  expect(resetAnchors[0].incoming).toEqual(resetAnchors[0].point)
+  expect(resetAnchors[0].outgoing).toEqual(resetAnchors[0].point)
+  expect(penPointToPage(reset, resetAnchors[0].point).x).toBeCloseTo(
+    anchorPage.x,
+    8,
+  )
+  expect(penPointToPage(reset, resetAnchors[0].point).y).toBeCloseTo(
+    anchorPage.y,
+    8,
+  )
+  expect(penPointToPage(reset, resetAnchors[2].point).x).toBeCloseTo(
+    otherPage.x,
+    8,
+  )
+  expect(penPointToPage(reset, resetAnchors[2].point).y).toBeCloseTo(
+    otherPage.y,
+    8,
+  )
+  await page.evaluate(() => window.__designer.store().history.undo())
+  expect(await readPath(page, metadata.id)).toEqual(handled)
+  await page.evaluate(() => window.__designer.store().history.redo())
+  expect(await readPath(page, metadata.id)).toEqual(reset)
+  await page.evaluate(() => window.__designer.store().history.undo())
   await expect
     .poll(async () => {
       return page.evaluate((id) => {
@@ -290,4 +403,70 @@ test('edits transformed anchors, cancels drags, and restores paths after reload'
   await page.locator(`[data-element-id="${metadata.id}"]`).click()
   await expect(editOverlay).toBeVisible()
   expect(errors).toEqual([])
+})
+
+test('resets only the double-clicked anchor when anchor hit areas overlap', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.locator('[data-designer-shell]')).toBeVisible()
+  const id = await page.evaluate(() => {
+    const ctx = window.__designer
+    ctx.events.on('*', console.log)
+    const store = ctx.store()
+    store.document.create()
+    const spacing = 4 / store.view.pxPerMm
+    const node = store.element.add('pen-path', {
+      height: 30,
+      props: {
+        anchors: [
+          {
+            incoming: { x: 0, y: 10 },
+            outgoing: { x: 10, y: 0 },
+            point: { x: 0, y: 10 },
+          },
+          {
+            incoming: { x: 15, y: 20 },
+            outgoing: { x: 20, y: 5 },
+            point: { x: spacing, y: 10 },
+          },
+          {
+            incoming: { x: 40, y: 30 },
+            outgoing: { x: 40, y: 30 },
+            point: { x: 40, y: 30 },
+          },
+        ],
+        viewHeight: 30,
+        viewWidth: 40,
+      },
+      width: 40,
+      x: 30,
+      y: 30,
+    })
+    if (!node) {
+      throw new Error('Missing pen path')
+    }
+    store.selection.set([node.id])
+    return node.id
+  })
+  const anchor = page.locator(
+    '[data-pen-edit-overlay] [data-pen-control="point"][data-anchor-index="1"]',
+  )
+  await anchor.dblclick()
+  const node = await readPath(page, id)
+  if (!node) {
+    throw new Error('Missing edited pen path')
+  }
+  const [first, second] = readPenPath(node.props).anchors
+  expect(first.outgoing).not.toEqual(first.point)
+  expect(second.incoming).toEqual(second.point)
+  expect(second.outgoing).toEqual(second.point)
+  await anchor.dblclick()
+  await page.evaluate(() => window.__designer.store().history.undo())
+  const restored = await readPath(page, id)
+  if (!restored) {
+    throw new Error('Missing restored pen path')
+  }
+  const restoredAnchor = readPenPath(restored.props).anchors[1]
+  expect(restoredAnchor.outgoing).not.toEqual(restoredAnchor.point)
 })
