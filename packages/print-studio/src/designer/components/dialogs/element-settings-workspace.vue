@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** 元素设置工作区：提供分组导航、字段搜索与实时预览。 */
 import { computed, ref } from 'vue'
 
 import type { ElementNode, InspectorSection } from '@/core/types'
@@ -13,12 +14,17 @@ import { iterateElementContainers } from '@/core/document-model'
 import { PX_PER_MM } from '@/core/units'
 import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { useElementDefinition } from '@/designer/context/use-element-definition'
 import { trans } from '@/locales/runtime'
 
 import InspectorFieldPanel from '../panels/inspector-field.vue'
 import FormBlock from '../ui/form-block.vue'
+import {
+  BASIC_TAB_VALUE,
+  groupInspectorSections,
+  inspectorSectionGroupName,
+} from './element-settings'
 
-const BASIC_TAB = '__basic__'
 const OVERVIEW_SECTION = '__overview__'
 const navigationButtonClass =
   'flex items-center justify-between rounded-md p-3 text-left text-ink-dim'
@@ -31,36 +37,25 @@ const props = defineProps<{
 const active = defineModel<string>({ required: true })
 const ctx = useEditorContext()
 const store = ctx.store()
+const definition = useElementDefinition(() => props.node.type)
 const search = ref('')
 const activeSection = ref('')
 const zoom = ref(100)
 const zoomOptions = [50, 80, 100, 125].map((value) => {
   return { label: `${value}%`, value }
 })
-const groups = computed(() => {
-  const names = [
-    ...new Set(props.sections.map((section) => section.tab ?? section.title)),
-  ]
-  return names.map((name) => {
-    return {
-      name,
-      sections: props.sections.filter(
-        (section) => (section.tab ?? section.title) === name,
-      ),
-    }
-  })
-})
+const groups = computed(() => groupInspectorSections(props.sections))
 const basicLabel = computed(() => {
   return props.basicTab ?? trans('designer.elementDialog.basicTab')
 })
 const activeGroup = computed(() => {
-  const name = active.value === BASIC_TAB ? props.basicTab : active.value
+  const name = active.value === BASIC_TAB_VALUE ? props.basicTab : active.value
   return groups.value.find((group) => group.name === name)
 })
 const currentSection = computed(() => {
   const sections = activeGroup.value?.sections ?? []
   if (
-    active.value === BASIC_TAB &&
+    active.value === BASIC_TAB_VALUE &&
     (!activeSection.value || activeSection.value === OVERVIEW_SECTION)
   ) {
     return OVERVIEW_SECTION
@@ -97,16 +92,17 @@ const preview = computed(() => {
   const page = iterateElementContainers(store.document.data).find((container) =>
     container.elements.some((element) => element.id === node.id),
   )
-  const definition = ctx.elements.get(node.type)
-  const html =
-    page && node.visible
-      ? (definition?.toHtml({
-          document: store.document.data,
-          node,
-          page,
-          props: node.props,
-        }) ?? '')
-      : ''
+  let html = ''
+  if (page && node.visible && definition.value) {
+    html = definition.value.toHtml({
+      document: store.document.data,
+      node,
+      onWarning: (message) => warnings.add(message),
+      page,
+      props: node.props,
+    })
+  }
+
   return {
     height: node.height,
     html,
@@ -141,6 +137,7 @@ function selectSection(name: string): void {
   search.value = ''
   activeSection.value = name
 }
+
 useRestoredUiState('section', (section) => {
   activeSection.value = section ?? ''
 })
@@ -161,10 +158,14 @@ useRestoredUiState('section', (section) => {
           navigationButtonClass,
           {
             'settings-workspace__navigation-button--active':
-              active === BASIC_TAB && !search,
+              active === BASIC_TAB_VALUE && !search,
           },
         ]"
-        @click="selectGroup(BASIC_TAB)"
+        :aria-current="
+          active === BASIC_TAB_VALUE && !search ? 'page' : undefined
+        "
+        type="button"
+        @click="selectGroup(BASIC_TAB_VALUE)"
       >
         {{ basicLabel }}
       </button>
@@ -182,7 +183,8 @@ useRestoredUiState('section', (section) => {
               active === group.name && !search,
           },
         ]"
-        :aria-current="active === group.name ? 'page' : undefined"
+        :aria-current="active === group.name && !search ? 'page' : undefined"
+        type="button"
         @click="selectGroup(group.name)"
       >
         {{ group.name }}
@@ -193,7 +195,7 @@ useRestoredUiState('section', (section) => {
       :aria-label="trans('designer.elementWorkspace.categories')"
     >
       <button
-        v-if="active === BASIC_TAB"
+        v-if="active === BASIC_TAB_VALUE"
         class="settings-workspace__navigation-button"
         :class="[
           navigationButtonClass,
@@ -205,6 +207,7 @@ useRestoredUiState('section', (section) => {
         :aria-current="
           currentSection === OVERVIEW_SECTION && !search ? 'page' : undefined
         "
+        type="button"
         @click="selectSection(OVERVIEW_SECTION)"
       >
         {{ trans('designer.elementDialog.basicTab') }}
@@ -224,6 +227,7 @@ useRestoredUiState('section', (section) => {
         :aria-current="
           currentSection === section.title && !search ? 'page' : undefined
         "
+        type="button"
         @click="selectSection(section.title)"
       >
         {{ section.title }}
@@ -245,7 +249,7 @@ useRestoredUiState('section', (section) => {
       >
         <slot
           v-if="
-            active === BASIC_TAB &&
+            active === BASIC_TAB_VALUE &&
             currentSection === OVERVIEW_SECTION &&
             !search
           "
@@ -253,7 +257,12 @@ useRestoredUiState('section', (section) => {
         <template v-else>
           <form-block
             v-for="section in visibleSections"
-            :key="section.title"
+            :key="
+              JSON.stringify([
+                inspectorSectionGroupName(section),
+                section.title,
+              ])
+            "
             class="settings-workspace__section"
             :title="section.title"
             :hint="section.hint?.(node)"
@@ -318,7 +327,7 @@ useRestoredUiState('section', (section) => {
       <div
         class="settings-workspace__canvas flex-1 min-h-0 overflow-auto p-6 bg-(--td-bg-color-secondarycontainer)"
       >
-        <!-- HTML is produced by the registered element renderer, shared with print output. -->
+        <!-- HTML 由注册的元素渲染器生成，与打印输出共用。 -->
         <!-- eslint-disable vue/no-v-html -->
         <div
           class="settings-workspace__paper bg-paper text-paper-ink [box-shadow:0_2px_12px_var(--color-shadow-soft)]"
@@ -359,11 +368,6 @@ useRestoredUiState('section', (section) => {
   color: var(--td-brand-color);
   font-weight: 600;
 }
-.settings-workspace__navigation span {
-  font-size: 10px;
-  opacity: 0.6;
-}
-
 .settings-workspace__toolbar :deep(.t-select__wrap) {
   width: 84px;
 }
