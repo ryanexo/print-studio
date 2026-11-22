@@ -9,7 +9,9 @@
 import { isNoColor } from '@/core/render/color'
 import { ptToPx } from '@/core/units'
 
+/** 文本元素属性：内容与排版样式；fontSize / letterSpacing 单位 pt，padding 单位 mm。 */
 export interface TextProps {
+  /** 自动高度：元素高度跟随内容实际渲染高度（measureTextHeightMm）。 */
   autoHeight: boolean
   background: string
   color: string
@@ -26,6 +28,13 @@ export interface TextProps {
   verticalAlign: 'bottom' | 'middle' | 'top'
 }
 
+/**
+ * 构建文本元素的 CSS 样式：字体、行高、对齐、内边距、背景等，
+ * 设计器预览与 HTML 输出共用同一份结果。
+ *
+ * @param pxPerMm - 每毫米对应的 CSS 像素数；画布缩放预览传入当前值，
+ * HTML 输出使用缺省值（CSS 的 mm / pt 本身是物理单位）。
+ */
 export function buildTextStyle(
   props: TextProps,
   pxPerMm = 96 / 25.4,
@@ -73,8 +82,8 @@ export function buildTextStyle(
 }
 
 /**
- * 测量文本自然高度（mm），用于 autoHeight：编辑提交后把元素高度
- * 调整为内容的实际渲染高度，HTML / PDF 端无需再关心自适应。
+ * 测量文本在指定宽度下的自然渲染高度（mm）：按同款样式离屏构建元素，
+ * 量取浏览器实际布局高度。autoHeight 开启时元素高度据此跟随内容调整。
  */
 export function measureTextHeightMm(
   text: string,

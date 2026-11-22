@@ -17,10 +17,12 @@ import type {
 
 import { SCHEMA_FIELD_TYPES } from './types'
 
+/** 判断 schema 字段类型是否含下级字段（object / array）。 */
 export function hasSchemaFields(type: SchemaFieldType): boolean {
   return type === 'object' || type === 'array'
 }
 
+/** 将数据源包装为字段树根节点：字段名为 key，object / array 数据源携带其 schema。 */
 export function sourceAsField(source: DataSource): DataSourceField {
   return {
     children: hasSchemaFields(source.type) ? source.schema : undefined,
@@ -30,13 +32,22 @@ export function sourceAsField(source: DataSource): DataSourceField {
   }
 }
 
-/** 从示例值推断数据源类型及字段（数组根据首项推断）。 */
+/**
+ * 从示例值推断数据源的类型与字段树 schema；数组按首项推断元素字段。
+ *
+ * @example
+ * ```ts
+ * const { type, schema } = inferSourceSchema([{ quantity: 2 }])
+ * // type: 'array'，schema: [{ name: 'quantity', type: 'number' }]
+ * ```
+ */
 export function inferSourceSchema(
   value: unknown,
 ): Pick<DataSource, 'schema' | 'type'> {
   return { schema: inferFieldChildren(value), type: describeValueType(value) }
 }
 
+/** 递归推断子字段列表：数组取首项推断；值非对象时返回 `undefined`，数组元素非对象时返回空列表。 */
 function inferFieldChildren(value: unknown): DataSourceField[] | undefined {
   const item: unknown = Array.isArray(value) ? value[0] : value
   if (!item || typeof item !== 'object' || Array.isArray(item)) {
@@ -51,6 +62,7 @@ function inferFieldChildren(value: unknown): DataSourceField[] | undefined {
   })
 }
 
+/** 按值推断 schema 字段类型；符合日期格式的字符串识别为 `date`，其余对象、标量按 `typeof` 归类。 */
 function describeValueType(value: unknown): SchemaFieldType {
   if (typeof value === 'number') {
     return 'number'
@@ -75,8 +87,14 @@ function isDateString(value: string): boolean {
 }
 
 /**
- * 打印输入构建：合并全部数据源——有 sampleData 用之，
- * 否则按 type 和 schema 生成占位值，保证任何模板都能开箱预览。
+ * 构建打印输入：按数据源 key 合并各数据源的示例值——有 `sampleData` 时直接使用，
+ * 否则按 type 与 schema 生成占位值，保证任何模板都有可渲染的数据。
+ *
+ * @example
+ * ```ts
+ * const input = buildSampleInput(store.document.data)
+ * const ctx = createDataContext(input)
+ * ```
  */
 export function buildSampleInput(
   document: PrintDocument,
@@ -92,17 +110,19 @@ export function buildSampleInput(
   )
 }
 
+/** 按数据源的 type 与 schema 生成该数据源的占位示例值。 */
 export function sampleFromSource(source: DataSource): unknown {
   return sampleFromField(sourceAsField(source))
 }
 
-/** 按 schema 字段树生成占位示例值 */
+/** 按字段树生成占位示例对象：以字段名为键、占位值为值。 */
 export function sampleFromFields(fields: DataSourceField[]): unknown {
   return Object.fromEntries(
     fields.map((field) => [field.name, sampleFromField(field)]),
   )
 }
 
+/** 生成单个字段的占位值：array 为含一个样本元素的数组、object 递归展开，标量按类型取固定值，文本字段优先使用 label。 */
 export function sampleFromField(field: DataSourceField): unknown {
   switch (field.type) {
     case 'array':
@@ -123,7 +143,7 @@ export function sampleFromField(field: DataSourceField): unknown {
   }
 }
 
-/** 数据源扁平字段树 → 绑定选择器用的路径列表（含类型），数组字段标注 isCollection */
+/** 字段树的扁平路径项，供绑定选择器展示与构造绑定路径。 */
 export interface FieldPathOption {
   /** array 元素内的相对路径列表（表格列绑定用） */
   children?: FieldPathOption[]
@@ -134,6 +154,10 @@ export interface FieldPathOption {
   type: SchemaFieldType
 }
 
+/**
+ * 将字段树展开为扁平路径列表：object 子字段展开为带路径前缀的同级项，
+ * array 字段通过 `children` 携带元素内的相对路径项。
+ */
 export function flattenSourceFields(
   fields: DataSourceField[],
   parentPath = '',
@@ -159,15 +183,21 @@ export function flattenSourceFields(
   return options
 }
 
-/** 数据源 key 规范：作为 input 顶层键与表达式首段，仅允许字母数字下划线 */
+/**
+ * 校验数据源 key 是否合法：以字母或下划线开头，其余为字母、数字或下划线。
+ *
+ * key 同时作为打印输入的顶层键与绑定表达式的首段路径。
+ */
 export function isValidSourceKey(key: string): boolean {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(key)
 }
 
+/** 判断值是否为合法的 schema 字段类型。 */
 function isSchemaFieldType(value: unknown): value is SchemaFieldType {
   return SCHEMA_FIELD_TYPES.some((type) => type === value)
 }
 
+/** 规范化原始字段树：剔除缺少合法 name / type 的项，object / array 递归处理子字段。 */
 function normalizeSchema(raw: unknown): DataSourceField[] | undefined {
   if (!Array.isArray(raw)) {
     return undefined
@@ -198,6 +228,7 @@ function normalizeSchema(raw: unknown): DataSourceField[] | undefined {
   return fields
 }
 
+/** 校验并规范化单个原始数据源；key 或 type 非法时返回 `undefined`。 */
 function normalizeDataSource(raw: unknown): DataSource | undefined {
   if (!raw || typeof raw !== 'object') {
     return undefined
@@ -230,7 +261,9 @@ function normalizeDataSource(raw: unknown): DataSource | undefined {
   return normalized
 }
 
-/** 清理导入的数据源：校验类型、规范化字段树并按 key 去重。 */
+/**
+ * 清理导入的原始数据源：逐项校验与规范化，按 key 去重；非数组输入返回空数组。
+ */
 export function normalizeDataSources(raw: unknown): DataSource[] {
   if (!Array.isArray(raw)) {
     return []

@@ -15,13 +15,19 @@ import {
   resolveTableHeaderStyle,
 } from './table-cell-style'
 
+/** 单元格 / 表头 / 汇总行的水平对齐方式。 */
 export type TableHAlign = 'center' | 'left' | 'right'
+/** 单元格 / 表头 / 汇总行的垂直对齐方式。 */
 export type TableVAlign = 'bottom' | 'middle' | 'top'
+/** 表格边框线型。 */
 export type TableLineStyle = 'dashed' | 'dotted' | 'solid'
+/** 列宽模式：weight 按权重分摊剩余宽度 / percent 占元素宽度百分比 / fixed 毫米。 */
 export type TableWidthMode = 'fixed' | 'percent' | 'weight'
+/** 单元格内容格式化类型（由 core 的 formatValue 执行）。 */
 export type TableCellFormatType =
   'currency' | 'date' | 'lower' | 'none' | 'number' | 'thousand' | 'upper'
 
+/** 单条边框样式：颜色、线型与宽度（mm）。 */
 export interface TableBorderStyle {
   color: string
   style: TableLineStyle
@@ -35,14 +41,17 @@ export interface TableBorderStyle {
 export interface TableBorders {
   bottom?: TableBorderStyle
   headerBottom?: TableBorderStyle
+  /** 表头 / 表体区域内部的公共分隔线样式。 */
   inner: TableBorderStyle
   left?: TableBorderStyle
+  /** 分隔线绘制范围：all 全部 / horizontal 横线 / vertical 竖线 / outer 仅外框 / none 无。 */
   mode: 'all' | 'horizontal' | 'none' | 'outer' | 'vertical'
   outer: TableBorderStyle
   right?: TableBorderStyle
   top?: TableBorderStyle
 }
 
+/** 单元格内容格式化配置（金额 / 日期 / 数字等）。 */
 export interface TableCellFormat {
   /** number/thousand/currency 的小数位；date 的 pattern 用 pattern 字段 */
   digits?: number
@@ -64,10 +73,16 @@ export interface TableCellOverride {
   wrap?: boolean
 }
 
+/** 列级样式：单元格样式覆盖 + 该列独立边框。 */
 export interface TableColumnStyle extends TableCellOverride {
+  /** 该列的独立边框模型；缺省沿用表级边框。 */
   borders?: TableBorders
 }
 
+/**
+ * 表格列定义：标题、宽度、数据绑定、格式化与列级样式。
+ * 未显式设置的样式逐属性回退到表级统一样式。
+ */
 export interface TableColumn {
   align?: TableHAlign
   background?: string
@@ -80,10 +95,13 @@ export interface TableColumn {
   fontSize?: number
   /** 单元格内容格式化（金额 / 日期 / 数字…） */
   format?: TableCellFormat
+  /** 表头独立样式；未设置时继承表头统一样式。 */
   headerStyle?: TableColumnStyle
+  /** 列宽上限（mm），对所有宽度模式生效。 */
   maxWidthMm?: number
   /** 纵向动态合并：相邻行取值相同时按列合并单元格 */
   mergeSame?: boolean
+  /** 列宽下限（mm），对所有宽度模式生效。 */
   minWidthMm?: number
   /** 空值处理：该列取值为空时的替代文本；缺省回退表级 nullText */
   nullText?: string
@@ -106,8 +124,14 @@ export interface TableCellMerge {
   rowspan: number
 }
 
+/**
+ * 字段值合并规则：columns 中各列上，相邻行在 fields 字段
+ * （缺省为该列自身单元格值）上的取值相同且非空时合并单元格。
+ */
 export interface TableMergeRule {
+  /** 参与合并的列索引。 */
   columns: number[]
+  /** 比较字段名（相对行数据元素，需配合 sourceRows）；缺省比较该列自身值。 */
   fields?: string[]
   type: 'fields'
 }
@@ -132,23 +156,39 @@ export interface TableSummary {
   values?: string[]
 }
 
+/**
+ * 溢出承接配置：数据行数超过 threshold 时，本页表格截断为
+ * 保留行（按 scope）加一条合并整行的提示行，剩余数据由
+ * 指定模板页上的承接表格元素输出。
+ */
 export interface TableOverflow {
+  /** 承接剩余数据的模板页元素 id。 */
   elementId: string
+  /** 是否启用溢出承接。 */
   enabled: boolean
+  /** 本页提示行文本。 */
   message: string
+  /** 提示行水平对齐；'' 跟随默认。 */
   messageAlign?: '' | TableHAlign
+  /** 提示行垂直对齐；'' 跟随默认。 */
   messageVAlign?: '' | TableVAlign
+  /** all：本页只显示提示行；remaining：本页保留前 threshold 行。 */
   scope: 'all' | 'remaining'
+  /** 提供承接元素的页面模板 id。 */
   templateId: string
+  /** 触发承接的行数阈值：行数超过该值时本页截断。 */
   threshold: number
 }
 
+/** 表格打印分页配置（auto 高度 + 允许跨页时生效）。 */
 export interface TablePagination {
   /** 跨页策略：false 时超出部分裁剪不跨页 */
   crossPage: boolean
   /** 空白补行：数据不足时补空行到每页固定行数（出库单 / 送货单场景） */
   fillEmptyRows: boolean
+  /** 固定行数分页：启用后每页行数取 rowsPerPage。 */
   fixedRows?: boolean
+  /** 延续页表格的纵向位置：fixed 沿用元素原 y / flow 对齐页面内容区顶部。 */
   positionMode?: 'fixed' | 'flow'
   /** 跨页时下一页重复表头 */
   repeatHeader: boolean
@@ -156,6 +196,7 @@ export interface TablePagination {
   rowsPerPage: number
 }
 
+/** 表格元素属性：数据（rows / 行绑定）、列定义、表头、样式与打印分页配置。 */
 export interface TableProps {
   background: string
   /** 本次输出留空的单元格，key 为 kind:源行号:列号；不修改原始值。 */
@@ -191,10 +232,14 @@ export interface TableProps {
   headerColor: string
   headerFontFamily?: string
   headerFontSize?: number
+  /** 固定表头行高（mm），headerHeightMode 为 fixed 时生效。 */
   headerHeightMm?: number
+  /** 表头高度模式：auto 按内容自然高度 / fixed 使用 headerHeightMm。 */
   headerHeightMode?: 'auto' | 'fixed'
+  /** 表头手动合并（锚点 + 跨度），行号为 headerRows 的行索引。 */
   headerMerges?: TableCellMerge[]
   headerPaddingMm?: number
+  /** 自定义表头行文本（多行表头）；缺省由列标题派生单行。 */
   headerRows?: string[][]
   headerVAlign?: TableVAlign
   headerVisible: boolean
@@ -203,7 +248,9 @@ export interface TableProps {
   heightFill?: { bodyRow: number; minHeightMm: number }
   /** 表格高度：auto 按自然行高（支持跨页）；fixed 压缩行高填满定界框 */
   heightMode: 'auto' | 'fixed'
+  /** 按字段值合并的动态规则。 */
   mergeRules?: TableMergeRule[]
+  /** 表体手动合并（锚点 + 跨度），行号为静态数据行索引。 */
   merges?: TableCellMerge[]
   /** 最小行高下限（mm），仅 auto 模式参与行高计算 */
   minRowHeightMm?: number
@@ -213,10 +260,15 @@ export interface TableProps {
   /** 单元格内边距（mm） */
   padding: number
   pagination: TablePagination
+  /** 已求值的合并结果（跨页切块时随块下发）；存在时跳过规则重新求值。 */
   resolvedMerges?: TableCellMerge[]
+  /** 已输出的源数据行数：序号列、斑马纹等按该偏移继续计数。 */
   rowOffset?: number
+  /** 表体行文本矩阵（列序与 columns 对齐）；行绑定求值后由 resolveBindings 写入。 */
   rows: string[][]
+  /** 绑定求值后的原始行对象数组，供字段值合并（mergeRules.fields）取值。 */
   sourceRows?: unknown[]
+  /** 是否显示斑马纹（奇偶数据行交替底色）。 */
   stripe: boolean
   stripeColor: string
   summary: TableSummary
@@ -225,6 +277,7 @@ export interface TableProps {
 /** 单元格行高倍数：预览与 PDF 输出一致，行最小高度据此可确定计算 */
 export const TABLE_LINE_HEIGHT = 1.25
 
+/** 创建默认单条边框样式：实线，颜色与宽度（mm）可定制。 */
 export function defaultTableBorderStyle(
   color = '#999999',
   width = 0.2,
@@ -232,6 +285,7 @@ export function defaultTableBorderStyle(
   return { color, style: 'solid', width }
 }
 
+/** 创建默认边框模型：all 模式 + 内外统一实线。 */
 export function defaultTableBorders(
   color = '#999999',
   width = 0.2,
@@ -243,10 +297,12 @@ export function defaultTableBorders(
   }
 }
 
+/** 创建默认汇总行配置：关闭、置于底部、仅最后一页显示。 */
 export function defaultTableSummary(): TableSummary {
   return { columns: {}, enabled: false, position: 'bottom', scope: 'lastPage' }
 }
 
+/** 创建默认分页配置：跨页开启、重复表头、固定行数关闭。 */
 export function defaultTablePagination(): TablePagination {
   return {
     crossPage: true,
@@ -389,6 +445,7 @@ function toPagination(raw: unknown): TablePagination {
   }
 }
 
+/** 归一化字段值合并规则：过滤非法项，仅保留 type 为 `fields` 且含有效列索引的规则。 */
 export function normalizeTableMergeRules(raw: unknown): TableMergeRule[] {
   if (!Array.isArray(raw)) {
     return []
@@ -646,6 +703,7 @@ export function resolveHeaderHeightMm(props: TableProps): number {
   )
 }
 
+/** 汇总行高度（mm）：取表级 / 列级汇总样式的最大内容高度，计入边框与最小行高。 */
 export function resolveSummaryHeightMm(props: TableProps): number {
   const styles = [
     props.summary.style,

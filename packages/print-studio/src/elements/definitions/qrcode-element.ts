@@ -12,6 +12,7 @@ import { trans } from '@/locales/runtime'
 
 import { getQrCodeFeedback, setQrCodeContent } from '../shared/qrcode-inspector'
 
+/** 二维码元素属性：内容、纠错级别、版本、配色、边框与中心 Logo。 */
 interface QrCodeProps {
   background: string
   borderColor: string
@@ -203,6 +204,11 @@ const inspectorSections: InspectorSection[] = [
   },
 ]
 
+/**
+ * 二维码元素定义（type `qrcode`）：内容 + 纠错级别（L / M / Q / H）+ 版本 +
+ * 配色 + 边框与中心 Logo；固定 1:1 宽高比，HTML 与 PDF 端共用同一 Canvas
+ * 渲染结果；属性面板对内容容量与版本提供实时校验反馈。
+ */
 export const qrcodeElement = defineElement({
   aspectRatio: 1,
   createProps: () => {

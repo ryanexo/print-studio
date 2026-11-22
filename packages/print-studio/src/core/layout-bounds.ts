@@ -50,6 +50,7 @@ export function getElementSelectionBox(
   }
 }
 
+/** 单个元素的排版边界：含旋转的轴对齐包围盒（页面局部坐标，mm）；元素定义可通过 `getLayoutBounds` 自定义。 */
 export function getElementLayoutBounds(
   node: ElementNode,
   elements: ElementRegistry = elementRegistry,
@@ -60,6 +61,7 @@ export function getElementLayoutBounds(
   )
 }
 
+/** 多个元素排版边界的并集（轴对齐包围盒）；空列表返回 `null`。 */
 export function getLayoutBounds(
   nodes: readonly ElementNode[],
   elements: ElementRegistry = elementRegistry,

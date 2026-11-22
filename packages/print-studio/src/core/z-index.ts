@@ -1,32 +1,55 @@
+/** 弹层层级的缺省起始基准。 */
 export const DEFAULT_INITIAL_Z_INDEX = 2000
 
+/** 已登记弹层的信息。 */
 export interface ZIndexEntry {
+  /** 弹层标识，由 {@link ZIndexManager.open} 递增分配。 */
   id: number
+  /** 是否参与「最上层」判定与置顶。 */
   interactive: boolean
+  /** 当前 CSS z-index。 */
   zIndex: number
 }
 
+/** 登记弹层的选项。 */
 export interface ZIndexOptions {
+  /** 是否参与「最上层」判定；缺省为 `true`。 */
   interactive?: boolean
+  /** 指定初始层级；缺省自动分配下一个递增层级。 */
   zIndex?: number
 }
 
+/** 弹层层级的持久化状态：管理器逻辑（{@link ZIndexManager}）与数据的分离载体。 */
 export interface ZIndexState {
+  /** 当前已分配的最大层级。 */
   currentZIndex: number
+  /** 已登记的弹层。 */
   entries: ZIndexEntry[]
+  /** 层级起始基准。 */
   initialZIndex: number
+  /** 弹层 id 发号器。 */
   sequence: number
 }
 
+/** 弹层（对话框、浮层等）z-index 分配与置顶判定的契约。 */
 export interface ZIndexService {
+  /** 把弹层置顶，返回新层级；id 未知时返回 `undefined`。 */
   bringToFront(id: number): number | undefined
+  /** 注销弹层。 */
   close(id: number): void
+  /** 调整层级起始基准，当前层级不会低于新基准。 */
   configure(initialZIndex: number): void
+  /** 当前已分配的最大层级。 */
   readonly currentZIndex: number
+  /** 按 id 查询弹层。 */
   get(id: number): undefined | ZIndexEntry
+  /** 层级起始基准。 */
   readonly initialZIndex: number
+  /** 弹层是否为最上层的可交互（interactive）弹层。 */
   isTop(id: number): boolean
+  /** 分配下一个递增层级。 */
   nextZIndex(): number
+  /** 登记弹层并返回其 id。 */
   open(options?: ZIndexOptions): number
 }
 
@@ -36,6 +59,7 @@ function validateZIndex(value: number): void {
   }
 }
 
+/** 创建弹层层级状态，`initialZIndex` 缺省为 {@link DEFAULT_INITIAL_Z_INDEX}。 */
 export function createZIndexState(
   initialZIndex = DEFAULT_INITIAL_Z_INDEX,
 ): ZIndexState {
@@ -49,6 +73,7 @@ export function createZIndexState(
   }
 }
 
+/** {@link ZIndexService} 的默认实现：围绕 {@link ZIndexState} 的弹层层级管理器。 */
 export class ZIndexManager implements ZIndexService {
   get currentZIndex(): number {
     return this.state.currentZIndex

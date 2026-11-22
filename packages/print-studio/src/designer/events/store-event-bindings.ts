@@ -16,12 +16,12 @@ import type { MutationOptions } from '@/designer/stores/types'
 import { getEventBus } from '@/core/events'
 
 type EventBus = TypedEventBus<DesignerEventMap>
-/**
- * 仅依赖 $onAction 的结构化子 store 类型。
- * pinia 4 下嵌套 store 经 UnwrapRef 展开后不再满足 StoreGeneric（_p.state 被解包），
- * 但 $onAction 签名保持不变，故按实际所需能力收窄类型。
- */
+/** 仅依赖 `$onAction` 的结构化子 store 类型：按实际所需能力收窄。 */
 type ActionEmitter = Pick<StoreGeneric, '$onAction'>
+/**
+ * 动作 → 事件的绑定映射：键为子域 action 名，值为在动作执行前捕获数据的函数，
+ * 返回的回调在动作成功后执行（用于发射语义事件）。未绑定的动作只发泛化事件。
+ */
 type ActionEventBindings<Domain> = {
   [
     Name in keyof Domain as Domain[Name] extends (...args: never[]) => unknown
@@ -31,8 +31,10 @@ type ActionEventBindings<Domain> = {
     ? (...args: Args) => (result: Awaited<Result>) => void
     : never
 }
+/** 擦除泛型后供运行时索引的绑定签名。 */
 type RuntimeActionBinding = (...args: unknown[]) => (result: unknown) => void
 
+/** 订阅元素注册表变化：任何增删改发射 `elements:changed`。返回取消订阅函数。 */
 export function bindElementRegistryEvents(
   registry: ElementRegistry,
   bus: EventBus,
@@ -42,6 +44,20 @@ export function bindElementRegistryEvents(
   })
 }
 
+/**
+ * 把编辑器 store 的状态与动作绑定到事件总线：
+ * 各子 store 的 action 经 `$onAction` 按绑定表派生 `action:<子域>.<动作>` 泛化事件
+ * 与对应语义事件，状态（对话框、选中集、悬停、视图设置等）经 watch 派生事件。
+ * store 自身保持零事件感知；返回统一取消函数。
+ *
+ * @example
+ * ```ts
+ * const dispose = bindStoreEvents(store, bus)
+ * const off = bus.on('selection:changed', (payload) => console.log(payload.ids))
+ * dispose()
+ * off()
+ * ```
+ */
 export function bindStoreEvents(
   store: EditorStore,
   bus: EventBus = getEventBus(),
@@ -130,6 +146,10 @@ export function bindStoreEvents(
   }
 }
 
+/**
+ * 构造区块移除捕获器：调用时快照当前循环区块与跟随块，动作成功后对被移除者
+ * 各发射一次 removed 事件（同一对象只发一次）；`deleteElements` 透传给 `repeat-group:removed`。
+ */
 function createBlockRemovalCapture(store: EditorStore, bus: EventBus) {
   const emittedGroups = new WeakSet<RepeatGroup>()
   const emittedBlocks = new WeakSet<FollowBlock>()
@@ -157,6 +177,10 @@ function createBlockRemovalCapture(store: EditorStore, bus: EventBus) {
 
 type BlockRemovalCapture = ReturnType<typeof createBlockRemovalCapture>
 
+/**
+ * 为单个子 store 订阅 `$onAction`：动作成功后先执行绑定表的语义事件回调，
+ * 再发 `action:<子域>.<动作>` 泛化事件；动作抛错发 `action:failed`。返回取消订阅。
+ */
 function bindActionEvents(
   domain: string,
   child: ActionEmitter,
@@ -181,6 +205,7 @@ function bindActionEvents(
   }, true)
 }
 
+/** 用 watch 把 store 状态派生为 UI / 文档类事件（对话框、选中集、视图设置等），返回各 watch 的停止函数。 */
 function bindStateEvents(store: EditorStore, bus: EventBus): (() => void)[] {
   return [
     watch(
@@ -290,6 +315,7 @@ function createClipboardBindings(
   }
 }
 
+/** 元素动作 → `element:*` 事件；更新类动作统一发 `element:updated`（含 transient 标记）。 */
 function createElementBindings(
   store: EditorStore,
   bus: EventBus,
@@ -415,6 +441,7 @@ function createHistoryBindings(
   }
 }
 
+/** 页面动作 → `page:*` 事件；删页时连带发被移除元素的 `element:removed` 与区块 removed。 */
 function createPageBindings(
   store: EditorStore,
   bus: EventBus,
@@ -504,6 +531,7 @@ function createElementGroupBindings(
   }
 }
 
+/** 循环区块动作 → `repeat-group:*` 事件；移除 / 应用到选区时经移除捕获器补发被移除区块的事件。 */
 function createRepeatGroupBindings(
   bus: EventBus,
   captureRemovedBlocks: BlockRemovalCapture,
@@ -530,6 +558,7 @@ function createRepeatGroupBindings(
   }
 }
 
+/** 跟随块动作 → `follow-block:*` 事件；移除成员与同步间距按前后差异补发 updated / removed。 */
 function createFollowBlockBindings(
   store: EditorStore,
   bus: EventBus,

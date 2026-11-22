@@ -55,6 +55,11 @@ const inspectorSections: InspectorSection[] = [
   },
 ]
 
+/**
+ * 图片元素定义（type `image`）：src 支持 dataURL 或 URL，fit 控制
+ * contain / cover / fill 缩放方式；声明文件拖放创建能力（fileDrop），
+ * PDF 端图片加载失败时绘制占位矩形。
+ */
 export const imageElement = defineElement({
   createProps: () => {
     return {
@@ -158,6 +163,7 @@ export const imageElement = defineElement({
   worker: { canExpand: () => true, html: true },
 })
 
+/** 加载 dataURL 图片并返回自然尺寸（px）；加载失败返回 null。 */
 async function decode(
   dataUrl: string,
   signal?: AbortSignal,

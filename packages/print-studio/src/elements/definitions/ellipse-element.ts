@@ -15,6 +15,10 @@ import { shapeColorSections } from '../shared/shape-props'
 
 const inspectorSections: InspectorSection[] = shapeColorSections()
 
+/**
+ * 椭圆元素定义（type `ellipse`）：填充 / 描边 / 虚线边框。
+ * HTML 端输出圆角 div，PDF 端绘制矢量椭圆，两端同参渲染。
+ */
 export const ellipseElement = defineElement({
   createProps: () => {
     return {

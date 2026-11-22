@@ -8,6 +8,7 @@ import { trans } from '@/locales/runtime'
 
 import type { Point } from './geometry'
 
+/** 元素节点的唯一标识。 */
 export type ElementId = string
 
 /**
@@ -45,6 +46,7 @@ export interface ElementNode {
   width: number
   /** 元素左上角在页面内的 x 坐标（mm） */
   x: number
+  /** 元素左上角在页面内的 y 坐标（mm） */
   y: number
 }
 
@@ -65,11 +67,13 @@ export interface ElementGroup {
   parentId?: string
 }
 
+/** 元素布局更新条目：目标元素 id 与要应用的几何补丁。 */
 export interface ElementLayoutPatch {
   id: ElementId
   patch: Partial<ElementNode>
 }
 
+/** 页面参考线：编辑时的对齐辅助线，不参与打印输出。 */
 export interface Guide {
   id: string
   orientation: 'horizontal' | 'vertical'
@@ -77,6 +81,7 @@ export interface Guide {
   position: number
 }
 
+/** 页面页边距（mm）。 */
 export interface PageMargins {
   bottom: number
   left: number
@@ -84,14 +89,18 @@ export interface PageMargins {
   top: number
 }
 
-/** 单个打印页面 */
+/** 单个打印页面：具有物理尺寸（mm）、背景、元素与参考线的打印单元。 */
 export interface PageNode {
+  /** 页面背景色（CSS 颜色值） */
   background: string
   /** 元素数组，索引顺序即叠放顺序：索引 0 在最底层 */
   elements: ElementNode[]
+  /** 编辑参考线 */
   guides: Guide[]
+  /** 页面高度（mm） */
   height: number
   id: string
+  /** 页边距（mm）；缺省无边距 */
   margins?: PageMargins
   name: string
   /**
@@ -101,6 +110,7 @@ export interface PageNode {
   position?: { x: number; y: number }
   /** 页面模板（PageTemplate，作用同 InDesign 主页）id；缺省 = 内置空白模板 */
   templateId?: string
+  /** 页面宽度（mm） */
   width: number
 }
 
@@ -112,14 +122,19 @@ export interface PageNode {
 export interface PageTemplate {
   /** 模板背景色（实时作用于所有应用页）；缺省 = 沿用模板页面背景 */
   background?: string
+  /** 基准模板 id：继承其元素与背景，形成模板继承链 */
   baseTemplateId?: string
   /** 内置空白模板：不可删除，页面缺省应用 */
   builtin?: boolean
+  /** 偶数页模板页；启用双面布局后偶数页使用 */
   evenPage?: PageNode
+  /** 偶数页是否应用本模板；缺省应用 */
   evenPages?: boolean
+  /** 是否启用双面布局：奇偶页分别使用不同模板页 */
   facingPages?: boolean
   id: string
   name: string
+  /** 奇数页是否应用本模板；缺省应用 */
   oddPages?: boolean
   /** 元素内部资源由所属元素管理，不进入普通模板目录。 */
   owner?: { elementId: string; purpose: string }
@@ -129,34 +144,47 @@ export interface PageTemplate {
   requiredElements?: { elementId: string; type: string }[]
 }
 
-/** 打印文档（设计器的输入与输出、解析器的输入） */
+/** 打印文档（设计器的输入与输出、解析器的输入）。 */
 export interface PrintDocument {
   /** 模板级数据源：定义数据从哪里来、结构是什么（渲染时由 input 注入真实数据） */
   dataSources?: DataSource[]
   /** 元素组（图层组）：成员关系层，不参与渲染输出 */
   elementGroups?: ElementGroup[]
+  /** 跟随块：成员元素跟随目标（元素 / 区块）排布的布局关系 */
   followBlocks?: FollowBlock[]
   name: string
+  /** 页面数组；有效文档至少包含一页 */
   pages: PageNode[]
+  /** 解析器版本标记；缺省使用初始版本 */
   parserVersion?: string
   /** 模板级循环区块：渲染时按绑定的数组展开为多副本 / 多页 */
   repeatGroups?: RepeatGroup[]
   /** 页面模板集合（含内置空白模板）；渲染时被页面实时引用 */
   templates?: PageTemplate[]
+  /** 文档模型版本号 */
   version: string
 }
 
+/** 跟随块的目标引用：单个元素、循环区块或另一个跟随块。 */
 export type LayoutTarget =
   | { id: string; kind: 'element' }
   | { id: string; kind: 'followBlock' }
   | { id: string; kind: 'repeatGroup' }
 
+/**
+ * 跟随块：一组元素始终排布在目标下方、与目标保持固定垂直间距的布局关系。
+ * 目标可以是元素、循环区块或另一个跟随块。
+ */
 export interface FollowBlock {
+  /** 区块成员元素 id（与目标同页） */
   elementIds: string[]
+  /** 与目标的垂直间距（mm） */
   gap: number
   id: string
   name: string
+  /** 所属页面 id */
   pageId: string
+  /** 跟随的目标 */
   target: LayoutTarget
 }
 
@@ -166,6 +194,7 @@ export interface FollowBlock {
 /* 保证没有真实订单数据时设计器依然知道有哪些字段可供绑定。              */
 /* ------------------------------------------------------------------ */
 
+/** 数据源字段类型清单。 */
 export const SCHEMA_FIELD_TYPES = [
   'string',
   'number',
@@ -175,6 +204,7 @@ export const SCHEMA_FIELD_TYPES = [
   'array',
 ] as const
 
+/** 数据源字段类型，取值见 {@link SCHEMA_FIELD_TYPES}。 */
 export type SchemaFieldType = (typeof SCHEMA_FIELD_TYPES)[number]
 
 /** 数据源字段树节点：object / array 通过 children 描述下级结构 */
@@ -188,6 +218,10 @@ export interface DataSourceField {
   type: SchemaFieldType
 }
 
+/**
+ * 数据源：模板级数据声明，`key` 对应打印输入（input）的顶层键。
+ * 可提供示例数据（sampleData）供设计时预览，或仅以 schema 声明结构。
+ */
 export interface DataSource {
   description?: string
   /** 唯一根键，即绑定表达式的首段（input 的顶层键），如 data / customer / items */
@@ -226,13 +260,17 @@ export interface RepeatGroup {
   positionMode?: 'fixed' | 'flow'
 }
 
+/** 纸张尺寸（mm）。 */
 export interface PageSize {
   height: number
   width: number
 }
 
+/** 水平对齐方式。 */
 export type HorizontalAlign = 'center' | 'left' | 'right'
+/** 垂直对齐方式。 */
 export type VerticalAlign = 'bottom' | 'middle' | 'top'
+/** 描边样式：实线、虚线或点线。 */
 export type DashStyle = 'dashed' | 'dotted' | 'solid'
 
 /** 常用纸张预设，页面设置对话框使用；允许运行时扩展 */
@@ -284,9 +322,10 @@ export const PAGE_PRESETS: { height: number; label: string; width: number }[] =
 
 /* ------------------------------------------------------------------ */
 /* 属性面板（Inspector）的 Schema 类型：控制栏完全由 Schema 驱动，       */
-/* 新元素只需声明字段即可获得完整的属性编辑能力，无需编写任何面板代码。   */
+/* 新元素只需声明字段即可获得完整的属性编辑能力。                        */
 /* ------------------------------------------------------------------ */
 
+/** 属性面板支持的控件类型注册表，键名即 {@link InspectorFieldType}。 */
 export interface InspectorFieldTypeRegistry {
   boolean: true
   color: true
@@ -304,25 +343,36 @@ export interface InspectorFieldTypeRegistry {
   textarea: true
 }
 
+/** 属性面板字段控件类型，取值见 {@link InspectorFieldTypeRegistry}。 */
 export type InspectorFieldType = keyof InspectorFieldTypeRegistry
 
+/** 字段自定义取值访问器：字段的读取与写回改由 get / set 实现（返回元素补丁）。 */
 export interface InspectorValueAccessor {
   get: (node: ElementNode) => unknown
   set: (node: ElementNode, value: unknown) => Partial<ElementNode>
 }
 
+/** 文本选区（字符下标区间，`end` 为排他边界）。 */
 export interface InspectorTextSelection {
   end: number
   start: number
 }
 
+/** 字段的数据绑定策略：定制绑定路径的读写与提示；未声明时使用默认表达式绑定。 */
 export interface InspectorBinding {
+  /** 是否允许把绑定表达式追加到现有值；缺省整值替换 */
   appendable?: boolean
+  /** 把绑定路径格式化为提示文案 */
   formatHint?: (path: string) => string
+  /** 判断元素上该字段当前是否存在绑定 */
   isBound?: (node: ElementNode, field: InspectorField) => boolean
+  /** 绑定选择器的选择模式：字段（缺省）或集合 */
   mode?: 'collection' | 'field'
+  /** 读取元素上该字段的主绑定路径 */
   read?: (node: ElementNode, field: InspectorField) => string
+  /** 读取元素上该字段的全部绑定路径 */
   readPaths?: (node: ElementNode, field: InspectorField) => string[]
+  /** 把绑定路径写回元素并返回元素补丁；`mode: 'append'` 时在选区处追加 */
   write?: (
     node: ElementNode,
     field: InspectorField,
@@ -332,11 +382,15 @@ export interface InspectorBinding {
   ) => Partial<ElementNode>
 }
 
+/** `select` 字段的选项。 */
 export interface InspectorFieldOption {
   label: string
   value: number | string
 }
 
+/**
+ * 属性面板字段描述：由元素定义声明，属性面板与工具选项栏据此渲染编辑控件。
+ */
 export interface InspectorField {
   advanced?: boolean
   /** 多选同类型元素时是否允许批量编辑该字段。 */
@@ -375,6 +429,7 @@ export interface InspectorField {
   value?: InspectorValueAccessor
 }
 
+/** 属性面板分区：一组字段的组织单元，由元素定义声明。 */
 export interface InspectorSection {
   advanced?: boolean
   fields: InspectorField[]

@@ -1,11 +1,8 @@
 import { shallowRef } from 'vue'
 /**
- * 命令注册表：命令的唯一存放处。注册 / 注销 / 替换 / 查找 / 执行，
+ * 命令注册表：命令的唯一存放处，提供注册 / 注销 / 替换 / 查找 / 执行，
  * 并把生命周期广播为事件（command:* / commands:changed）。
- *
- * 设计要点：
- * - 同 id 重复注册 = 整条替换（可替换性：内置命令可被覆盖重写）；
- * - version 为 shallowRef：菜单 computed 依赖它，运行时注册的命令即时出现在菜单。
+ * 同 id 重复注册 = 整条替换，内置命令可被覆盖重写。
  */
 
 import type { DesignerEventMap, TypedEventBus } from '@/core/events'
@@ -21,6 +18,21 @@ interface CommandRegistration {
   previous?: CommandRegistration
 }
 
+/**
+ * 命令注册表：注册、查找与执行命令，是快捷键、菜单与编程调用的统一执行入口。
+ *
+ * - 同 id 重复注册整条替换，scoped 注册可在卸载时恢复安装前的定义；
+ * - 执行时发射 `command:before` / `command:after` / `command:error`，
+ *   注册变化发射 `commands:changed`；
+ * - 查询方法可被响应式 computed 追踪，注册变化即时反映到菜单。
+ *
+ * @example
+ * ```ts
+ * const registry = new CommandRegistry(() => ctx)
+ * registry.register({ id: 'order:export', title: '导出订单', run })
+ * await registry.dispatch('order:export')
+ * ```
+ */
 export class CommandRegistry {
   private bus: TypedEventBus<DesignerEventMap>
   private commands = new Map<string, CommandRegistration>()
@@ -49,6 +61,7 @@ export class CommandRegistry {
       )
   }
 
+  /** 执行命令并把异常按 `command` 来源汇入 `ctx.errors` 统一收集，快捷键、菜单等入口用此免自行捕获。 */
   async dispatch(id: string, ...args: unknown[]): Promise<void> {
     try {
       await this.execute(id, ...args)
@@ -84,6 +97,11 @@ export class CommandRegistry {
     return [...this.commands.keys()]
   }
 
+  /**
+   * 同步执行命令：未注册时发 `command:unknown` 并抛错；命中时依次发射
+   * `command:before` / `command:after`，执行异常发射 `command:error` 后原样上抛。
+   * 返回 `run` 的返回值（Promise 原样透传，对应事件在结算时发射）。
+   */
   invoke(id: string, ...args: unknown[]): unknown {
     const command = this.commands.get(id)?.definition
 
@@ -144,7 +162,11 @@ export class CommandRegistry {
     this.touch()
   }
 
-  /** 视图晚于插件装配时，把默认命令置于既有插件覆盖之下。 */
+  /**
+   * 注册一组兜底命令：同 id 已有命令时挂在替换链末端，既有命令移除后自动补位。
+   * 用于视图晚于插件装配时，把默认命令置于既有插件覆盖之下。
+   * 返回恢复函数，调用后从替换链中摘除本组命令并还原安装前状态。
+   */
   registerFallbackScoped(definitions: CommandDefinition[]): () => void {
     const registrations = definitions.map((definition) => {
       const registration: CommandRegistration = { definition }
@@ -167,7 +189,7 @@ export class CommandRegistry {
     }
   }
 
-  /** 安装一组命令，卸载时只恢复仍由本次安装持有的定义 */
+  /** 安装一组命令并返回卸载函数：卸载时移除本次安装的命令；同 id 已被再次覆盖的条目仅从替换链中摘除，保留覆盖者并恢复安装前的定义。 */
   registerScoped(definitions: CommandDefinition[]): () => void {
     const registrations = definitions.map((definition) => {
       const registration: CommandRegistration = {

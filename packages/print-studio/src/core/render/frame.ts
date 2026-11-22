@@ -4,19 +4,47 @@ import { trans } from '@/locales/runtime'
 
 import { copyLoadedFonts } from './fonts'
 
+/** 页面框架内资源的加载进度：已成功加载的图片数与图片总数。 */
 export interface FrameResourceProgress {
   loaded: number
   total: number
 }
 
+/**
+ * 将 HTML 写入 iframe 并等待其渲染资源就绪。
+ *
+ * 解析流程：设置 `frame.srcdoc` 触发加载；加载过程中跟踪图片进度，
+ * 超时或解码失败的图片替换为占位框并通过 `onWarning` 告警；图片全部
+ * 解码、字体就绪后 Promise 完成。
+ *
+ * @param frame - 目标 iframe 元素。
+ * @param html - 要写入的完整 HTML 文档字符串。
+ * @param options - 加载选项。
+ * @throws DesignerException 整体超时（缺省 60 秒）或字体加载失败时抛出。
+ * @throws DOMException `options.signal` 中止时以 AbortError 拒绝。
+ *
+ * @example
+ * ```ts
+ * await loadFrameHtml(frameEl, html, {
+ *   onProgress: (progress) => updateProgress(progress),
+ *   onWarning: (message) => warnings.push(message),
+ *   signal,
+ * })
+ * ```
+ */
 export function loadFrameHtml(
   frame: HTMLIFrameElement,
   html: string,
   options: {
+    /** 单张图片的加载超时（毫秒）；超时后替换为占位框并告警，缺省使用全局图片加载超时。 */
     imageLoadTimeoutMs?: number
+    /** 图片加载进度回调，约每 100 毫秒上报一次。 */
     onProgress?: (progress: FrameResourceProgress) => void
+    /** 告警回调：图片加载失败时收到消息。 */
     onWarning?: (message: string) => void
+    /** 取消信号；中止后 Promise 以 AbortError 拒绝。 */
     signal?: AbortSignal
+    /** 整体加载超时（毫秒）；超时后 Promise 拒绝，缺省为 60000。 */
     timeoutMs?: number
   } = {},
 ): Promise<void> {

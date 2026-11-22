@@ -5,8 +5,10 @@ import type { PageMargins, PageNode } from './types'
 
 import { DesignerException } from './errors'
 
+/** 页面布局子集：尺寸与页边距。 */
 export type PageLayout = Pick<PageNode, 'height' | 'margins' | 'width'>
 
+/** 校验并归一化页面布局：边距经 {@link resolvePageMargins} 归一化，且内容区必须为正，非法时抛 {@link DesignerException}。 */
 export function resolvePageLayout(page: PageLayout): PageLayout {
   getPageContentRect(page)
 
@@ -18,6 +20,7 @@ export function resolvePageLayout(page: PageLayout): PageLayout {
   }
 }
 
+/** 归一化页边距：缺省为零边距；四边必须为非负有限数值，否则抛出领域异常（code `'page.invalid-margins'`）。 */
 export function resolvePageMargins(margins?: PageMargins): PageMargins {
   if (margins === undefined) {
     return { bottom: 0, left: 0, right: 0, top: 0 }
@@ -43,6 +46,7 @@ export function resolvePageMargins(margins?: PageMargins): PageMargins {
   }
 }
 
+/** 计算页面扣除页边距后的内容区矩形（页面局部坐标，mm）；边距非法或内容区非正时抛出领域异常（code `'page.empty-content'`）。 */
 export function getPageContentRect(page: PageLayout): Rect {
   const margins = resolvePageMargins(page.margins)
   const width = page.width - margins.left - margins.right

@@ -1,3 +1,4 @@
+/** 将资源 URL 转为 base64 dataURL；`data:` 地址原样返回，请求失败时抛错。 */
 export async function resourceToDataUrl(
   url: string,
   signal?: AbortSignal,

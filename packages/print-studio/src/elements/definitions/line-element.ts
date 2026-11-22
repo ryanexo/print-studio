@@ -1,8 +1,8 @@
 import type { Point } from '@/core/geometry'
 /**
  * 线条元素：点驱动图形（ElementDefinition.pointBased）。
- * 线的真身是两个端点 node.points（页面坐标 mm），任意方向直接由端点表达，
- * x/y/width/height 只是端点的派生包围盒——不再依赖「水平线 + 旋转」。
+ * 线的几何真身是两个端点 node.points（页面坐标 mm），任意方向直接由端点表达，
+ * x/y/width/height 为端点的派生包围盒，节点 rotation 恒为 0。
  */
 import type { ElementNode, InspectorSection } from '@/core/types'
 
@@ -14,6 +14,7 @@ import { trans } from '@/locales/runtime'
 
 import { lineBorderStyle, lineGeometryStyle } from '../shared/line-style'
 
+/** 线条元素属性：颜色、线型与线宽。 */
 interface LineProps {
   color: string
   dash: string
@@ -91,6 +92,10 @@ export function lineEndpoints(node: ElementNode): [Point, Point] {
   return [first, second]
 }
 
+/**
+ * 线条元素定义（type `line`）：点驱动图形，几何由两个端点（node.points）表达，
+ * 支持颜色、线宽与实线 / 虚线 / 点线样式；命中测试按点到线段的距离而非包围盒。
+ */
 export const lineElement = defineElement({
   createProps: () => {
     return {

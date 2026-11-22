@@ -31,6 +31,28 @@ import type { createSelectionStore } from './selection-store'
 import type { createUiStore } from './ui-store'
 import type { createViewStore } from './view-store'
 
+/**
+ * 剪贴板领域 store：元素的复制、剪切与粘贴。
+ *
+ * 复制（`copy`）捕获元素快照及其页面扩展、布局关系（元素组 / 循环区块 /
+ * 跟随块）和源页面位置；粘贴（`paste`）按落点策略换算偏移后写入选定页面，
+ * 新元素获得新 id，可一并还原布局关系，并把选区切到粘贴结果。
+ *
+ * 落点策略（`position` 参数，见 {@link PastePosition}）：
+ * - `'viewport'`：当前视口中心（缺省）；
+ * - `'cursor'`：当前鼠标光标位置；
+ * - `'in-place'`：复制时元素的原始位置；
+ * - `'same-page-position'`：源元素在其所在页面中的相同坐标。
+ *
+ * 经 `store.clipboard.*` 命名空间访问：
+ *
+ * @example
+ * ```ts
+ * const editor = useEditorStore()
+ * editor.clipboard.copy()
+ * editor.clipboard.paste('cursor')
+ * ```
+ */
 export function createClipboardStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   element: Pick<ReturnType<typeof createElementStore>, 'removeSelected'>

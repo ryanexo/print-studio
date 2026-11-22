@@ -22,6 +22,7 @@ import { tutorialsPlugin } from './tutorials'
 
 export { builtinEventsPlugin } from './domain-builtins'
 
+/** 内置命令插件：注册设计器全部内置命令，快捷键与菜单以其为唯一数据源。 */
 export const builtinCommandsPlugin: DesignerPlugin = {
   get description() {
     return trans('designer.builtins.commandsPluginDescription')
@@ -32,7 +33,12 @@ export const builtinCommandsPlugin: DesignerPlugin = {
   },
 }
 
-/** 按依赖顺序安装设计器内置插件。 */
+/**
+ * 按序安装设计器内置插件：错误兜底最先，领域插件次之，其余基础能力随后。
+ *
+ * @param ctx - 编辑器上下文。
+ * @param use - 插件安装入口，缺省使用 `ctx.plugins.use`；宿主可替换以定制装配。
+ */
 export function installBuiltinPlugins(
   ctx: EditorContext,
   use: (plugin: DesignerPlugin) => void = (plugin) => ctx.plugins.use(plugin),

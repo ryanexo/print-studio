@@ -1,4 +1,8 @@
 import { cloneDeep } from 'es-toolkit'
+/**
+ * 领域命令：把编辑器 store 各子域的 action 以命令形式暴露为 `域.动作` id
+ * （如 `element.add`、`history.commit`、`output.pdf`），供插件与编程调用统一执行。
+ */
 
 import type { PreviewOptions } from '@/designer-types'
 import type { EditorContext } from '@/designer/context/editor-context'
@@ -17,6 +21,7 @@ import type { CommandDefinition } from './types'
 
 import { runPaste } from './paste-commands'
 
+/** 构造直接转发 store action 的命令定义：执行时解析 store 并透传实参。 */
 function createDomainCommand<Args extends unknown[], Result>(
   id: string,
   title: () => string,
@@ -33,6 +38,14 @@ function createDomainCommand<Args extends unknown[], Result>(
   }
 }
 
+/**
+ * 注册领域命令集：文档、页面、模板、数据源、跟随块 / 循环区块、元素、
+ * 元素组、剪贴板、选区与输出（HTML / PDF / 预览 / 打印）等 store 动作的命令封装。
+ *
+ * @param registerMissingOnly - 为 true 时只注册注册表中尚不存在的命令
+ *   （内置命令装配时用于保持扩展已注册定义的优先）。
+ * @returns 卸载函数：移除本次注册的命令并恢复安装前的定义。
+ */
 export function installDomainCommands(
   ctx: EditorContext,
   registerMissingOnly = false,

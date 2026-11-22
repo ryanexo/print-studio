@@ -6,6 +6,7 @@ import type { EditorContext } from '../context/editor-context'
 
 export type { EntityReference } from '@/designer-types'
 
+/** 解包查询结果；实体不存在时抛出错误。 */
 export function requireResult<Result>(result: Result | undefined): Result {
   if (result === undefined) {
     throw new Error('Design entity is unavailable')
@@ -13,10 +14,19 @@ export function requireResult<Result>(result: Result | undefined): Result {
   return result
 }
 
+/** 从实体引用中取 ID：字符串直接使用，对象取其 `id` 字段。 */
 export function entityId(reference: EntityReference): string {
   return typeof reference === 'string' ? reference : reference.id
 }
 
+/**
+ * 创建门面访问层：封装 store 读取、命令分发与错误采集。
+ * 每个最外层操作经 `run` 包装，异常统一汇入 `ctx.errors`（source 形如
+ * `studio.<操作>`）后原样抛出；门面释放后拒绝后续访问。
+ *
+ * @param ctx - 编辑器上下文。
+ * @returns 含 `command` / `run` / `store` / `dispose` 的访问对象。
+ */
 export function createFacadeAccess(ctx: EditorContext) {
   let disposed = false
   let operationDepth = 0
@@ -63,8 +73,17 @@ export function createFacadeAccess(ctx: EditorContext) {
   }
 }
 
+/** 门面访问层类型。 */
 export type FacadeAccess = ReturnType<typeof createFacadeAccess>
 
+/**
+ * 创建同类实体的集合门面：按 {@link EntityReference} 查询、更新与删除，
+ * 句柄的 `data` 为实体的深拷贝快照。
+ *
+ * @param access - 门面访问层。
+ * @param domain - 领域名，用于错误消息与错误采集 source。
+ * @param operations - 底层实体的 list / remove / update 实现。
+ */
 export function createEntityCollection<Model extends { id: string }, Patch>(
   access: FacadeAccess,
   domain: string,

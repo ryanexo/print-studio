@@ -20,6 +20,25 @@ import type { AlignPanelState, GuideDragState, PageLayoutMode } from './types'
 
 import { PAGE_GAP_MM, RULER_THICKNESS_PX, STAGE_MARGIN_MM } from './types'
 
+/**
+ * 视图状态 store：画布缩放、平移、激活工具、视图设置、页面布局与坐标换算。
+ *
+ * 职责：
+ * - 缩放与视口：`zoom`（画布缩放）、`pxPerMm` 换算系数、`viewportCenter`、`scrollPos`、`viewportSize`；
+ * - 页面布局：`pageLayouts` / `getLayout` 按 `settings.pageLayoutMode` 自动布局或显式 `page.position` 计算每个页面在画布全局空间的位置；
+ * - 坐标换算：`originOf(pageId)` 取页面左上角的全局位置，`toLocal` / `toGlobal` 在页面局部坐标与画布全局坐标间换算；
+ * - 视图设置：`settings`（网格、参考线、吸附、多页排列、数据预览等），经 `updateSettings` 修改；
+ * - 画布背景：`setCanvasBackground` 设置预设或自定义颜色，偏好写入界面偏好存储。
+ *
+ * 经聚合入口装配依赖，通过 `store.view.*` 命名空间访问。
+ *
+ * @example
+ * ```ts
+ * editor.view.setZoom(1.5)
+ * editor.view.updateSettings({ showGrid: true })
+ * const origin = editor.view.originOf(pageId)
+ * ```
+ */
 export function createViewStore(deps: {
   persistPreferences?: boolean
   preferenceStorage?: PreferenceStorage
@@ -32,29 +51,36 @@ export function createViewStore(deps: {
   return defineStore('editor-view', () => {
     const { layoutMode, pageGap, pages: scopePages } = toRefs(deps.scope)
 
+    /** 画布缩放比例（1 = 100%）；改变视图显示比例，不改变打印物理尺寸。 */
     const zoom = ref(1)
 
+    /** 当前激活工具 ID：`'select'` / `'hand'` / `'element:<type>'`。 */
     const activeTool = ref('select')
 
+    /** 按住空格临时平移画布的进行中状态。 */
     const spacePanning = ref(false)
 
+    /** 光标在画布内容空间的位置（mm）；光标离开舞台时为 `null`。 */
     const cursorContent = ref<null | Point>(null)
 
     const scrollPos = ref({ left: 0, top: 0 })
 
     const viewportSize = ref({ height: 0, width: 0 })
 
+    /** 框选进行中的状态：目标页面 id 与页面局部坐标（mm）下的框选矩形。 */
     const marquee = ref<null | { pageId: string; rect: Rect }>(null)
 
     /** 拖拽期间由画布级图层呈现的参考线。 */
     const draggingGuide = ref<GuideDragState | null>(null)
 
+    /** 拖拽吸附时展示的对齐参考线：页面 id 与横（h）、纵（v）线位置（页面局部 mm）。 */
     const snapLines = ref<{ h: number[]; pageId: string; v: number[] }>({
       h: [],
       pageId: '',
       v: [],
     })
 
+    /** 视图设置：网格、参考线、吸附、多页排列与数据预览等显示行为；经 `updateSettings` 修改。 */
     const settings = reactive({
       clickToCreate: false,
       gridSize: 5,
@@ -111,6 +137,7 @@ export function createViewStore(deps: {
       preset: CanvasBackgroundId
     }
 
+    /** 读取持久化的画布背景偏好；无数据或数据损坏时回退默认预设。 */
     function loadCanvasBackground(): CanvasBackgroundPreference {
       try {
         let raw: null | string = null
@@ -190,8 +217,10 @@ export function createViewStore(deps: {
       }
     }
 
+    /** 当前缩放下的换算系数：每毫米对应的像素数。 */
     const pxPerMm = computed(() => (96 / 25.4) * zoom.value)
 
+    /** 视口中心的画布内容坐标（mm）；视口尺寸未知时为 `undefined`。 */
     const viewportCenter = computed<Point | undefined>(() => {
       const { height, width } = viewportSize.value
       const ruler = settings.showRulers ? RULER_THICKNESS_PX : 0
@@ -205,6 +234,7 @@ export function createViewStore(deps: {
       }
     })
 
+    /** 按排列模式（纵向堆叠 / 横向一排 / 网格）自动计算各页面在舞台上的位置。 */
     const autoPageLayouts = computed(() => {
       const pages = scopePages.value
       const mode = layoutMode.value ?? settings.pageLayoutMode
@@ -272,6 +302,7 @@ export function createViewStore(deps: {
       )
     })
 
+    /** 按 id 获取页面布局（页面与其全局位置）；页面不在当前范围时为 `undefined`。 */
     const getLayout = computed(() => {
       return function getLayout(pageId: string) {
         return layoutByPageId.value.get(pageId)
@@ -305,6 +336,7 @@ export function createViewStore(deps: {
       }
     })
 
+    /** 舞台内容总尺寸（mm），含四周舞台外边距，供滚动区域使用。 */
     const contentSizeMm = computed(() => {
       const layouts = pageLayouts.value
       if (layouts.length === 0) {
@@ -322,6 +354,7 @@ export function createViewStore(deps: {
       }
     })
 
+    /** 全部页面的包围盒（mm）；当前范围为空时为 `null`。 */
     const pagesBoundsMm = computed<null | Rect>(() => {
       const layouts = pageLayouts.value
       if (layouts.length === 0) {
@@ -339,6 +372,7 @@ export function createViewStore(deps: {
       )
     })
 
+    /** 激活工具；切换到非选择工具时退出正在编辑的元素。 */
     function setTool(tool: string): void {
       activeTool.value = tool
       if (tool !== 'select') {

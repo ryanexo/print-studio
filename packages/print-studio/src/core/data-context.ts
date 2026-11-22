@@ -16,7 +16,12 @@ import type { ElementNode } from './types'
 
 import { resolveElementRegistry } from './element-registry'
 import { elementFailureWarning } from './render/element-warning'
-/** 循环上下文帧：区块展开时注入当前数组元素 */
+/**
+ * 循环上下文帧：循环区块展开时为每个副本注入当前数组元素。
+ *
+ * - `item`：当前数组元素，相对绑定路径在其上取值。
+ * - `index`：当前数组索引（从 0 开始）。
+ */
 export interface LoopFrame {
   /** 绑定的数组路径（如 'items'），便于诊断 */
   collectionPath: string
@@ -24,8 +29,11 @@ export interface LoopFrame {
   item: unknown
 }
 
+/** 数据上下文：绑定表达式求值的环境。 */
 export interface DataContext {
+  /** 延迟求值钩子：对指定路径返回占位字符串时，表达式延后到后续阶段再求值（如文档变量）。 */
   deferExpression?: (path: string, raw: string) => string | undefined
+  /** 元素注册表：供结构化绑定与尺寸测量查找元素定义；缺省回退全局注册表。 */
   elements?: ElementRegistry
   /** 循环帧栈，索引大者为内层 */
   loops: LoopFrame[]
@@ -33,6 +41,15 @@ export interface DataContext {
   root: Record<string, unknown>
 }
 
+/**
+ * 以打印输入根数据创建数据上下文。
+ *
+ * @example
+ * ```ts
+ * const context = createDataContext(buildSampleInput(document))
+ * resolvePath(context, 'customer.name')
+ * ```
+ */
 export function createDataContext(root: Record<string, unknown>): DataContext {
   return { loops: [], root }
 }
@@ -45,6 +62,7 @@ export function createChildContext(
   return { ...parent, loops: [...parent.loops, frame] }
 }
 
+/** 判断值是否为普通对象：原型为 `Object.prototype` 或 `null`（兼容跨 realm 传入的 JSON 对象）。 */
 export function isPlainObject(
   value: unknown,
 ): value is Record<string, unknown> {
@@ -238,6 +256,7 @@ function parseBindingDate(value: unknown): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed
 }
 
+/** 按模式（yyyy / MM / dd / HH / mm / ss）格式化日期值；无法解析时原样返回字符串。 */
 function formatDate(value: unknown, pattern: string): string {
   const date = parseBindingDate(value)
   if (!date) {
@@ -257,14 +276,17 @@ function formatDate(value: unknown, pattern: string): string {
 /* 内嵌表达式 `{{ 路径 | 格式:参数 }}`                                  */
 /* ------------------------------------------------------------------ */
 
+/** 内嵌表达式匹配模式：匹配字符串中的 `{{ 路径 | 格式:参数 }}` 片段。 */
 export const EXPRESSION_PATTERN = /\{\{\s*([^{}]+?)\s*\}\}/g
 
+/** 表达式内文 `路径 | 格式:参数` 的解析结果。 */
 export interface ParsedExpression {
   args: string[]
   formatter?: string
   path: string
 }
 
+/** 解析表达式内文（不含 `{{ }}`）：按 `|` 分离路径与格式化器，格式化器参数按 `:` 分离。 */
 export function parseExpression(raw: string): ParsedExpression {
   const [pathPart, ...pipeParts] = raw.split('|')
   const parsed: ParsedExpression = { args: [], path: pathPart.trim() }
@@ -301,6 +323,16 @@ function applyFormatter(
   return formatter(value, expression.args)
 }
 
+/**
+ * 绑定求值告警收集器：收集求值过程中的告警消息，并按来源去重。
+ *
+ * @example
+ * ```ts
+ * const warnings = new WarningCollector()
+ * warnings.scope('明细表', () => resolveElementNode(node, context, warnings))
+ * for (const message of warnings.list()) console.warn(message)
+ * ```
+ */
 export class WarningCollector {
   private readonly items = new Map<string, string>()
   /** scope() 压入的定位上下文栈（如元素标签），add 时自动附加前缀 */
@@ -385,6 +417,7 @@ export function resolveTemplateString(
   return result
 }
 
+/** 求值单个表达式内文：先走延迟求值钩子，路径缺失时记录告警并返回 `undefined`。 */
 function resolveExpression(
   raw: string,
   context: DataContext,
@@ -421,6 +454,10 @@ export function stripTemplateExpressions(text: string): string {
 /* 属性树解析                                                          */
 /* ------------------------------------------------------------------ */
 
+/**
+ * 递归解析属性树：字符串经 `resolveString` 求值（可返回任意类型），数组与普通对象逐项递归，
+ * `skipKeys` 中的键保持原样，其余值原样返回。
+ */
 export function mapBindingProps(
   value: unknown,
   resolveString: (text: string) => unknown,
@@ -480,6 +517,7 @@ export function resolveElementNode(
   }
 }
 
+/** 解析元素的结构化绑定，并按元素注册定义测量尺寸（mode 传给 measureSize）。 */
 function resolveMeasuredElement(
   node: ElementNode,
   context: DataContext,
@@ -494,6 +532,10 @@ function resolveMeasuredElement(
   return size ? { ...resolvedNode, ...size } : resolvedNode
 }
 
+/**
+ * 解析元素的结构化绑定：调用元素定义的 `resolveBindings` 求值属性并返回新元素副本；
+ * 求值告警自动附加元素定位信息。
+ */
 export function resolveElementBindings(
   node: ElementNode,
   context: DataContext,

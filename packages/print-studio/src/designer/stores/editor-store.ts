@@ -32,6 +32,25 @@ import { createUiStore } from './ui-store'
 import { createViewStore } from './view-store'
 import { createZIndexStore } from './z-index-store'
 
+/**
+ * 定义编辑器聚合 store：编辑器全局状态的统一入口。
+ *
+ * 按领域装配各子 store（文档、页面、元素、参考线、选区、历史等），
+ * 子 store 的依赖经明确接口注入；同时协调文档替换与历史恢复时的
+ * 交互状态清理（选区、草稿、框选、拖拽参考线等），聚合 store 销毁时
+ * 一并销毁全部子 store。
+ *
+ * 外部统一经 `editor.<领域>.<动作>` 命名空间访问各领域：
+ *
+ * @example
+ * ```ts
+ * const editor = useEditorStore()
+ * editor.document.data.pages        // 文档数据唯一来源
+ * editor.page.add(210, 297)         // 页面操作
+ * editor.element.add('text', { x: 10, y: 10 })
+ * editor.history.undo()             // 撤销 / 重做
+ * ```
+ */
 export function defineEditorStore(options: DocumentStoreOptions = {}) {
   return defineStore('editor', () => {
     const config = createConfigStore()
@@ -381,6 +400,8 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
   })
 }
 
+/** 默认配置的编辑器聚合 store：组件与上下文经它访问全部领域状态。 */
 export const useEditorStore = defineEditorStore()
 
+/** 编辑器聚合 store 的实例类型。 */
 export type EditorStore = ReturnType<typeof useEditorStore>

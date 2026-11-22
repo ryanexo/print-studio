@@ -14,7 +14,16 @@ import type {
 
 import { createDesignerFrame } from './frame/host'
 
-/** 单独挂载打印预览：使用文档快照，不占用工作区的设计器视图或弹窗状态。 */
+/**
+ * 单独挂载打印预览：以传入的文档快照渲染预览视图，
+ * 复用编辑器上下文的渲染与错误能力，不占用工作区的设计器视图或弹窗状态。
+ *
+ * @param source - 编辑器上下文，提供渲染配置、命令与错误运行时。
+ * @param snapshot - 打印预览快照（文档与打印输入）。
+ * @param options - 预览选项，见 {@link DesignerPreviewOptions}。
+ * @returns 预览句柄；就绪后可经 `element` 取得 iframe，`close()` 关闭预览。
+ * @throws 挂载失败、就绪前关闭或任务被中止时抛出错误。
+ */
 export function mountPrintPreview(
   source: EditorContext,
   snapshot: PrintPreviewSnapshot,

@@ -18,6 +18,7 @@ import {
 } from './plugin-context'
 import { PluginScope } from './plugin-scope'
 
+/** 插件在管理器中的登记记录：清单、定义或加载器、作用域与当前状态。 */
 interface PluginRecord {
   definition?: PluginInput
   loader?: LazyPlugin['load']
@@ -27,8 +28,9 @@ interface PluginRecord {
   status: PluginStatus
 }
 
+/** 宿主对业务插件的约束策略。 */
 export interface PluginPolicy {
-  /** 宿主授予业务插件的最大权限。 */
+  /** 宿主授予业务插件的最大权限；清单声明超集时安装失败。 */
   permissions?: readonly PluginPermission[]
 }
 
@@ -36,6 +38,21 @@ function isPromise<T>(value: Promise<T> | T): value is Promise<T> {
   return !!value && typeof value === 'object' && 'then' in value
 }
 
+/**
+ * 插件管理器：负责插件的安装、启用、停用与卸载全生命周期。
+ *
+ * 设计器实例经 `studio.plugins` 暴露管理器；宿主策略 {@link PluginPolicy}
+ * 约束业务插件可声明的权限上限。业务插件须携带 {@link PluginManifest}，
+ * 内置插件经 `trustHostPlugin` 登记后安装。
+ *
+ * @example
+ * ```ts
+ * const studio = createDesigner({})
+ * await studio.use(myPlugin) // 安装并启用
+ * studio.plugins.status('my-company:order-tools') // 'enabled'
+ * studio.plugins.dispose('my-company:order-tools') // 卸载
+ * ```
+ */
 export class PluginManager {
   #closed = false
   #hostPlugins = new WeakSet<DesignerPlugin>()
@@ -47,11 +64,13 @@ export class PluginManager {
     private readonly policy: PluginPolicy = {},
   ) {}
 
+  /** 关闭管理器并卸载全部插件；之后 `install` 抛错。 */
   close(): void {
     this.#closed = true
     this.disposeAll()
   }
 
+  /** 停用插件并执行其清理函数；插件被其他启用中的插件依赖时抛错。返回是否执行了停用。 */
   disable(id: string): boolean {
     const record = this.#installed.get(id)
     if (!record || record.status === 'disabled') {
@@ -62,6 +81,7 @@ export class PluginManager {
     return true
   }
 
+  /** 卸载插件：停用并移除记录；插件被其他启用中的插件依赖时抛错。 */
   dispose(id: string): boolean {
     const record = this.#installed.get(id)
     if (!record) {
@@ -74,6 +94,7 @@ export class PluginManager {
     return true
   }
 
+  /** 按安装逆序卸载全部插件。 */
   disposeAll(): void {
     for (const [id, record] of [...this.#installed].reverse()) {
       this.deactivate(record)
@@ -82,6 +103,12 @@ export class PluginManager {
     }
   }
 
+  /**
+   * 启用插件：懒加载插件先加载定义并校验清单一致性，再执行 `setup`。
+   *
+   * 依赖未安装或未启用时将插件标记为 `failed` 并抛错。异步加载或异步 `setup`
+   * 期间返回进行中的 Promise。
+   */
   enable(id: string): Promise<void> | void {
     const record = this.require(id)
     if (record.status === 'enabled') {
@@ -133,10 +160,14 @@ export class PluginManager {
     }
   }
 
+  /** 插件是否已安装。 */
   has(id: string): boolean {
     return this.#installed.has(id)
   }
 
+  /**
+   * 安装插件（校验清单与权限，不启用），返回插件 id；已安装同一 id 时直接返回该 id。
+   */
   install(plugin: LazyPlugin | PluginInput): string {
     if (this.#closed) {
       throw new Error('Plugin manager has been disposed')
@@ -174,15 +205,18 @@ export class PluginManager {
     return manifest.id
   }
 
+  /** 已安装插件的 id 列表。 */
   list(): string[] {
     return [...this.#installed.keys()]
   }
 
+  /** 安装并启用懒加载插件。 */
   async load(plugin: LazyPlugin): Promise<void> {
     const id = this.install(plugin)
     await this.enable(id)
   }
 
+  /** 查询插件状态；未安装返回 `'missing'`。 */
   status(id: string): 'missing' | PluginStatus {
     return this.#installed.get(id)?.status ?? 'missing'
   }
@@ -192,10 +226,16 @@ export class PluginManager {
     this.#hostPlugins.add(plugin)
   }
 
+  /** 卸载插件，与 {@link PluginManager.dispose} 等价。 */
   uninstall(id: string): boolean {
     return this.dispose(id)
   }
 
+  /**
+   * 安装并启用插件；已安装时重新启用。启用失败时移除本次安装。
+   *
+   * @returns 异步定义或异步 `setup` 期间返回进行中的 Promise。
+   */
   use(plugin: DesignerPlugin): void
   use(plugin: PluginDefinition): Promise<void> | void
   use(plugin: PluginInput): Promise<void> | void
@@ -229,6 +269,13 @@ export class PluginManager {
     }
   }
 
+  /**
+   * 安装并启用插件，返回对应的卸载函数；插件已安装时返回空操作。
+   *
+   * @param plugin - 插件输入。
+   * @param onRegister - 卸载函数就绪后的回调（同步场景先于返回触发）。
+   * @returns 卸载函数；异步启用时经 Promise 返回。
+   */
   useScoped(plugin: DesignerPlugin): PluginDisposer
   useScoped(
     plugin: PluginInput,

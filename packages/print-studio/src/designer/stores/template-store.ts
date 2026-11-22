@@ -37,9 +37,26 @@ import type { EditingPagePatch, MutationOptions } from './types'
 import type { createUiStore } from './ui-store'
 
 /**
- * 页面模板（作用同 InDesign 主页）：页面实时引用模板的元素 / 背景，
- * 编辑模板即统一所有应用页。模板内容容器复用 PageNode（约定 page.id === 模板 id），
- * 画布编辑模式下与文档页面共用同一套元素编辑能力。
+ * 页面模板 store（作用同 InDesign 主页）：页面实时引用模板的元素 / 背景，编辑模板即统一所有应用页。
+ *
+ * 模板内容容器复用 PageNode（约定 page.id === 模板 id），画布编辑模式下与文档页面共用同一套元素编辑能力。
+ *
+ * 职责：
+ * - 模板管理：`create` / `import` / `rename` / `update` / `remove`，及批量应用 `applyToPages` 与脱离 `detach`；
+ * - 编辑态：`enterEdit(id)` 进入模板画布编辑（`editingId` / `editingPages` / `editingPage`），`exitEdit()` 退出；
+ * - 解析：`resolveFor` 页面生效模板（沿继承链解析）、`effectiveTemplate` 非空白生效模板、
+ *   `effectiveBackground` 页面有效背景、`getByPage` / `isContainer` 模板容器判断；
+ * - 尺寸同步：模板或页面顺序变化时把模板尺寸同步到引用页面（`syncPageDimensions`）。
+ *
+ * 经聚合入口装配依赖，通过 `store.template.*` 命名空间访问。
+ *
+ * @example
+ * ```ts
+ * store.template.applyToPages([pageId], templateId)
+ * store.template.enterEdit(templateId)
+ * // 编辑结束后：
+ * store.template.exitEdit()
+ * ```
  */
 export function createTemplateStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
@@ -58,6 +75,7 @@ export function createTemplateStore(deps: {
     const editingPageId = ref<null | string>(null)
 
     const all = computed(() => document.value.templates ?? [])
+    /** 可用模板列表（不含内部资源模板）。 */
     const list = computed(() => all.value.filter((template) => !template.owner))
 
     const editingTemplate = computed(() => {
@@ -72,6 +90,7 @@ export function createTemplateStore(deps: {
         ? getTemplatePages(editingTemplate.value)
         : []
     })
+    /** 模板编辑画布的当前页面；缺省为模板主页。 */
     const editingPage = computed<null | PageNode>(() => {
       return (
         editingPages.value.find((page) => page.id === editingPageId.value) ??
@@ -80,6 +99,7 @@ export function createTemplateStore(deps: {
       )
     })
 
+    /** 解析编辑态下模板页（按奇 / 偶页）继承基准模板后的完整模板定义。 */
     function resolveEditingPage(pageId: string): PageTemplate | undefined {
       const template = editingTemplate.value
       if (!template) {
@@ -116,6 +136,7 @@ export function createTemplateStore(deps: {
       return template ? resolveTemplateBackground(template) : page.background
     }
 
+    /** 统计应用了指定模板的页面数量。 */
     function usageCount(id: string): number {
       return document.value.pages.filter((page) => {
         return (page.templateId ?? BLANK_TEMPLATE_ID) === id
@@ -140,6 +161,7 @@ export function createTemplateStore(deps: {
       pushHistory()
     }
 
+    /** 导入模板；已存在同 id 模板时直接返回既有模板。 */
     function importTemplate(source: PageTemplate): PageTemplate {
       const existing = getTemplate(source.id)
       if (existing) {
@@ -155,6 +177,7 @@ export function createTemplateStore(deps: {
       return template
     }
 
+    /** 新建模板：以当前活动页尺寸为基准；指定 id 已被模板或元素容器占用时抛错。 */
     function createTemplateAction(
       options: Partial<Pick<PageTemplate, 'id' | 'name'>> = {},
     ): PageTemplate {
@@ -309,6 +332,7 @@ export function createTemplateStore(deps: {
       }
     }
 
+    /** 删除模板：引用页重置为空白模板语义，子模板解除基准引用；内置与内部资源模板抛领域异常。 */
     function removeTemplate(id: string): void {
       const template = getTemplate(id)
       if (!template) {
@@ -397,6 +421,7 @@ export function createTemplateStore(deps: {
       return updates
     }
 
+    /** 页面顺序变化后同步对页模板（facingPages）页面的尺寸，奇偶页尺寸可能不同。 */
     function syncPageDimensions(pageIds: string[]): void {
       const facingPageIds = pageIds.filter((id) => {
         const page = document.value.pages.find((page) => page.id === id)
@@ -456,6 +481,7 @@ export function createTemplateStore(deps: {
       }
     }
 
+    /** 修改模板页设置，并把模板实际页面尺寸同步到引用页面。 */
     function updatePage(pageId: string, patch: EditingPagePatch): void {
       const template = getByPage(pageId)
       const page = template
@@ -502,6 +528,7 @@ export function createTemplateStore(deps: {
       editingPageId.value = null
     }
 
+    /** 把页面与模板脱离：模板元素与背景拷贝进页面，改用空白模板语义。 */
     function detach(pageId: string): void {
       const page = document.value.pages.find((item) => item.id === pageId)
       if (!page) {

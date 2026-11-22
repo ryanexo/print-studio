@@ -14,9 +14,11 @@ import {
 } from './geometry'
 import { round } from './units'
 
+/** 可通过属性面板 / 集成 API 读写的变换属性键（位置、尺寸、旋转、透明度）。 */
 export type TransformKey =
   'height' | 'opacity' | 'rotation' | 'width' | 'x' | 'y'
 
+/** 查询元素定义的最小尺寸限制（mm）；定义未声明时为 1×1。 */
 export function getElementMinSize(
   node: ElementNode,
   elements: ElementRegistry = elementRegistry,
@@ -31,6 +33,11 @@ export function getElementMinSize(
   }
 }
 
+/**
+ * 按元素定义约束尺寸补丁：定义声明了宽高比时由一边推导另一边，
+ * 并将宽高抬升到最小尺寸（`enforceMinimum: false` 可跳过最小尺寸检查）。
+ * 返回约束后的补丁，原补丁对象不会被修改。
+ */
 export function constrainElementSize(
   node: ElementNode,
   patch: Partial<ElementNode>,
@@ -72,6 +79,7 @@ export function constrainElementSize(
   return constrained
 }
 
+/** 读取元素的变换值；线段类（points）元素的宽与旋转由端点几何推算。 */
 export function readTransformValue(
   node: ElementNode,
   key: TransformKey,
@@ -87,6 +95,11 @@ export function readTransformValue(
   return node[key]
 }
 
+/**
+ * 把变换值转换为元素更新补丁：普通元素经 {@link constrainElementSize} 约束，
+ * 线段类元素按端点几何换算（宽 = 末端点距离、旋转 = 线段方向、高 = 纵向缩放）。
+ * 值不是有限数字时返回空补丁。
+ */
 export function transformValuePatch(
   node: ElementNode,
   key: TransformKey,

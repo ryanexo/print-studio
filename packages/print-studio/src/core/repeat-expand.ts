@@ -17,10 +17,17 @@ import { translateNodePatch } from './geometry'
 import { getLayoutBounds } from './layout-bounds'
 import { getRepeatColumnCount, layoutRepeatItems } from './repeat-layout'
 
+/**
+ * 物化后的循环副本落点：已解析的副本元素及其所在草稿页索引、该页已占用底部 Y。
+ */
 export interface MaterializedPlacement extends RepeatLayoutCursor {
   elements: ElementNode[]
 }
 
+/**
+ * 展开循环区块：按绑定的数组路径逐项生成成员原型的解析副本（每项注入循环上下文），
+ * 依区块方向计算落点并逐个产出；数组路径缺失时记录告警并产出空序列。
+ */
 export function* expandRepeatGroup(options: {
   bounds: Rect
   context: DataContext

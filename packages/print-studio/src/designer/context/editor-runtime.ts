@@ -41,9 +41,14 @@ import type { EditorContext } from './editor-context'
 
 import { disposeEditorView } from './editor-view'
 
+/** 编辑器上下文的 provide / inject 键。 */
 export const EditorContextKey: InjectionKey<EditorContext> =
   Symbol('editor-context')
 
+/**
+ * 编辑器运行时配置项：文档存储选项（不含元素 / 解析器注册表）、注册表与渲染配置。
+ * `pluginPolicy` 为宿主授予业务插件的最大权限。
+ */
 export type EditorRuntimeOptions = Omit<
   DocumentStoreOptions,
   'elements' | 'parsers'
@@ -53,6 +58,18 @@ export type EditorRuntimeOptions = Omit<
     pluginPolicy?: PluginPolicy
   }
 
+/**
+ * 装配编辑器运行时：创建独立的 Pinia 实例、编辑器 store、事件总线、错误运行时、
+ * 元素 / 解析器注册表与浏览器输出能力，并组装为 {@link EditorContext}。
+ * 领域插件（事件绑定与领域命令）安装完成后执行 `install` 回调；
+ * 装配失败时释放已创建的资源并原样抛出错误。
+ *
+ * `installDesigner()` 与 `createEditorContext()` 均基于本函数封装。
+ *
+ * @param options - 运行时配置项，见 {@link EditorRuntimeOptions}。
+ * @param install - 领域插件安装完成后的附加安装回调（如安装内置插件）。
+ * @returns 新的编辑器上下文；调用方经 `context.dispose?.()` 释放资源。
+ */
 export function createEditorRuntime(
   options: EditorRuntimeOptions = {},
   install?: (ctx: EditorContext) => void,

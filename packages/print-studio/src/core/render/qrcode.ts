@@ -5,16 +5,30 @@
 
 import QRCode from 'qrcode'
 
+/** 二维码绘制参数。 */
 export interface QrCodeOptions {
+  /** 背景色。 */
   background: string
+  /** 前景色（模块颜色）。 */
   color: string
+  /** 纠错级别。 */
   level: 'H' | 'L' | 'M' | 'Q'
   /** 静默区（模块数） */
   margin: number
+  /** 编码内容。 */
   value: string
+  /** 指定二维码版本（1–40）；缺省或非正数时自动选择。 */
   version?: number
 }
 
+/**
+ * 将文本渲染为正方形二维码 Canvas。
+ *
+ * @param options - 二维码绘制参数。
+ * @param sizePx - 画布尺寸（CSS px）。
+ * @param scale - 物理像素放大倍数，提高打印清晰度；缺省为 3。
+ * @returns 渲染后的 Canvas；内容为空或编码失败时返回 `null`。
+ */
 export function renderQrCanvas(
   options: QrCodeOptions,
   sizePx: number,
@@ -59,6 +73,7 @@ export function renderQrCanvas(
   }
 }
 
+/** 将二维码 Canvas 序列化为 PNG dataURL。 */
 export function qrCanvasToDataUrl(canvas: HTMLCanvasElement): string {
   return canvas.toDataURL('image/png')
 }

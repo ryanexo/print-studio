@@ -2,6 +2,7 @@ import { trans } from '@/locales/runtime'
 
 import type { SchemaFieldType } from './types'
 
+/** 格式化器参数的下拉选项。 */
 export interface FormatterParamOption {
   label: () => string
   value: string
@@ -13,6 +14,7 @@ interface FormatterParamBase {
   label: () => string
 }
 
+/** 格式化器参数描述：`number` 为带 min / max 的数字输入，`select` 为带 options 的下拉选择。 */
 export type FormatterParam =
   | (FormatterParamBase & {
       kind: 'number'
@@ -35,6 +37,7 @@ export interface BindingFormatterDefinition {
   types: SchemaFieldType[]
 }
 
+/** 格式化器注册表：同名可重复注册，查找取最后注册的定义，注销后回退前一个。 */
 class BindingFormatterRegistry {
   private readonly definitions = new Map<
     string,
@@ -80,8 +83,13 @@ class BindingFormatterRegistry {
   }
 }
 
+/** 全局格式化器注册表，模块加载时已注册全部内置格式化器。 */
 export const bindingFormatterRegistry = new BindingFormatterRegistry()
 
+/**
+ * 判断格式化器是否适用于字段类型：未注册的格式化器返回 `false`，
+ * 字段类型未知（`undefined`）时视为兼容。
+ */
 export function isFormatterCompatible(
   name: string,
   type: SchemaFieldType | undefined,
@@ -104,6 +112,7 @@ export function normalizeFormatterArgs(
   })
 }
 
+/** 生成格式化器的缺省参数列表（全部取参数默认值）。 */
 export function createDefaultFormatterArgs(
   definition: BindingFormatterDefinition,
 ): string[] {
@@ -134,6 +143,7 @@ function createPatternOption(
   }
 }
 
+/** 内置格式化器定义：number / thousand / currency / date / upper / lower。 */
 export const builtinBindingFormatters: readonly BindingFormatterDefinition[] = [
   {
     label: () => trans('designer.formatters.number'),

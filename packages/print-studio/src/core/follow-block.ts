@@ -4,10 +4,17 @@ import type { FollowBlock, LayoutTarget, PrintDocument } from './types'
 
 import { DesignerException } from './errors'
 
+/** 构造排布目标的唯一键（`kind:id`），用于跟随块挂接匹配。 */
 export function layoutTargetKey(target: LayoutTarget): string {
   return `${target.kind}:${target.id}`
 }
 
+/**
+ * 解析排布目标引用的实体，返回其成员元素 id 列表与名称。
+ *
+ * - `'element'`：页面上的单个元素。
+ * - `'repeatGroup'` / `'followBlock'`：对应区块的全部成员元素。
+ */
 export function resolveLayoutTarget(
   document: PrintDocument,
   pageId: string,
@@ -30,6 +37,12 @@ export function resolveLayoutTarget(
   return entry ? { elementIds: entry.elementIds, name: entry.name } : undefined
 }
 
+/**
+ * 校验跟随块配置，返回问题码；配置合法时返回 `undefined`。
+ *
+ * 问题码：`invalidMembers`（成员缺失、重复或 gap 非法）、`memberConflict`（成员被其他区块占用）、
+ * `invalidTarget`（目标不存在、被占用或不可挂接）、`cycle`（跟随链成环）。
+ */
 export function getFollowBlockIssue(
   document: PrintDocument,
   block: FollowBlock,
@@ -99,6 +112,7 @@ export function getFollowBlockIssue(
   }
 }
 
+/** 校验文档中全部跟随块（含 id 重复），存在问题时抛出领域异常。 */
 export function validateFollowBlocks(document: PrintDocument): void {
   const ids = new Set<string>()
   for (const block of document.followBlocks ?? []) {
@@ -114,6 +128,7 @@ export function validateFollowBlocks(document: PrintDocument): void {
   }
 }
 
+/** 原地清理跟随块：剔除已不存在的成员引用与校验不通过的块，循环剔除直至稳定。 */
 export function pruneFollowBlocks(document: PrintDocument): void {
   if (!document.followBlocks) {
     return

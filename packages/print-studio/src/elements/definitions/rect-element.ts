@@ -13,7 +13,9 @@ import type { ShapeProps } from '../shared/shape-props'
 import { rectStyle } from '../shared/rect-style'
 import { shapeColorSections } from '../shared/shape-props'
 
+/** 矩形元素属性：形状公共属性 + 圆角半径。 */
 interface RectProps extends ShapeProps {
+  /** 圆角半径（mm）。 */
   radius: number
 }
 
@@ -33,6 +35,10 @@ const inspectorSections: InspectorSection[] = shapeColorSections([
   },
 ])
 
+/**
+ * 矩形元素定义（type `rect`）：填充 / 描边 / 圆角 / 虚线边框。
+ * HTML 端输出样式化 div，PDF 端绘制矢量矩形，两端同参渲染。
+ */
 export const rectElement = defineElement({
   createProps: () => {
     return {

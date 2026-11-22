@@ -4,6 +4,7 @@
  * 所有标签必须自闭合或显式闭合。
  */
 
+/** 转义 HTML 特殊字符（`& < > " '`）；`null` / `undefined` 输出为空字符串。 */
 export function escapeHtml(value: unknown): string {
   const text = value == null ? '' : String(value)
   return text
@@ -19,6 +20,7 @@ export function escapeMultiline(value: unknown): string {
   return escapeHtml(value).replaceAll('\n', '<br />')
 }
 
+/** 将样式对象序列化为 `key: value; ...` 形式的内联样式字符串；跳过空值。 */
 export function styleToString(
   style: Record<string, number | string | undefined>,
 ): string {

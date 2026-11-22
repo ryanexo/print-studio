@@ -9,6 +9,10 @@ import type { TableProps } from './table-style'
 
 import { defaultTablePagination, normalizeTableProps } from './table-style'
 
+/**
+ * 延续页表格可独立覆盖的呈现类属性键：源表样式同步到延续页时，
+ * 仅这些键中显式调整过的值（continuationOverrides）保持独立，其余跟随源表。
+ */
 export const CONTINUATION_PRESENTATION_KEYS: ReadonlySet<string> = new Set([
   'background',
   'bodyAlign',
@@ -57,6 +61,11 @@ export const CONTINUATION_PRESENTATION_KEYS: ReadonlySet<string> = new Set([
   'summary.style.wrap',
 ])
 
+/**
+ * 把延续页表格属性面板的一次编辑登记到呈现覆盖缓存（continuationOverrides），
+ * 返回携带该覆盖的 props。表头继承类字段被清除时登记 `null` 以表示恢复继承，
+ * 固定行数开关联动登记每页行数。
+ */
 export function updateTableContinuationPresentation(
   props: Record<string, unknown>,
   fieldKey: string,
@@ -92,7 +101,11 @@ export function updateTableContinuationPresentation(
   return { ...nextProps, continuationOverrides: overrides }
 }
 
-/** 清单继承内容和结构，仅保存显式调整过的呈现设置。 */
+/**
+ * 由源表格生成延续页上的承接表格节点：整体继承源表的列定义、绑定与呈现样式，
+ * 仅保留显式调整过的呈现覆盖（continuationOverrides）；列宽沿用承接页现有值，
+ * 清空溢出引用并强制 auto 高度与跨页。
+ */
 export function resolveTableContinuation(
   source: ElementNode,
   target: ElementNode,
@@ -152,6 +165,11 @@ export function resolveTableContinuation(
   }
 }
 
+/**
+ * 校正表格的溢出承接资源（pageExtensions.reconcile 钩子）：
+ * 未启用承接时清空引用；模板仍存在时保持现状；
+ * 模板缺失时按当前表格重建延续页模板与承接元素并回写 overflow 引用。
+ */
 export function reconcileTableContinuation(
   document: PrintDocument,
   node: ElementNode,

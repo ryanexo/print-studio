@@ -14,6 +14,31 @@ import type { createPageStore } from './page-store'
 import type { createSelectionStore } from './selection-store'
 import type { createUiStore } from './ui-store'
 
+/**
+ * 循环区块（RepeatGroup）领域 store：同一页面上一组元素绑定数组后重复排布。
+ *
+ * 职责与语义：
+ * - 创建（`create`）：成员与同页已有组成员重叠时会提示并拒绝，传入
+ *   `applyToSelection` 则合并重叠组后应用；成员与跟随块互斥；
+ * - 更新（`update`）与删除（`remove`，传 `deleteElements: true` 时连同
+ *   成员元素一起删除）；
+ * - 查询：`find` 按 id、`findByElement` 返回包含该元素的区块、
+ *   `getByPage` / `getByElements` / `getApplyTarget` 返回集合，
+ *   `selected` 返回与当前选区完全一致的区块，`activePageGroups` 为活动页区块；
+ * - 查询单项缺失返回 `undefined`，集合缺失返回空数组。
+ *
+ * 经 `store.repeatGroup.*` 命名空间访问：
+ *
+ * @example
+ * ```ts
+ * const editor = useEditorStore()
+ * const group = editor.repeatGroup.create(pageId, elementIds, {
+ *   collection: 'items',
+ *   direction: 'vertical',
+ * })
+ * editor.repeatGroup.update(group.id, { gapY: 4 })
+ * ```
+ */
 export function createRepeatGroupStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   element: Pick<

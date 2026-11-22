@@ -3,21 +3,45 @@ import { trans } from '@/locales/runtime'
 
 import { resourceToDataUrl } from './resource-data'
 
+/**
+ * 自定义打印字体契约：解析器渲染时注入的 `@font-face` 字体源。
+ *
+ * @example
+ * ```ts
+ * const fonts: PrintFont[] = [
+ *   { family: 'Source Han Sans', url: '/fonts/source-han-sans.woff2' },
+ * ]
+ * ```
+ */
 export interface PrintFont {
+  /** 字体族名称，对应 CSS `font-family`。 */
   family: string
+  /** 字体样式（font-style），如 `'italic'`；缺省为 `normal`。 */
   style?: string
+  /** 字体文件地址；相对路径按当前页面解析。 */
   url: string
+  /** 字重（font-weight），如 `'400'`、`'bold'`；缺省为 `normal`。 */
   weight?: string
 }
 
+/**
+ * 字体加载请求：声明某个字体族将用于渲染哪些文本，
+ * 浏览器据此加载覆盖这些字符的字体子集。
+ */
 export interface FontRequest {
+  /** 需要加载的字体族名称。 */
   family: string
+  /** 字体样式（font-style）；缺省为 `normal`。 */
   style?: string
+  /** 使用该字体渲染的文本内容。 */
   text: string
+  /** 字重（font-weight）；缺省为 `400`。 */
   weight?: string
 }
 
+/** 元素声明的渲染资源集合，由元素定义的 `getResources` 钩子返回。 */
 export interface RenderResources {
+  /** 渲染时需要加载的字体请求。 */
   fonts?: FontRequest[]
 }
 
@@ -40,6 +64,7 @@ function normalizeFamily(value: string): string {
     .toLowerCase()
 }
 
+/** 生成字体去重键：族名、样式、字重与 unicode-range 归一化后序列化为 JSON。 */
 function fontKey(family: string, descriptors: FontFaceDescriptors): string {
   return JSON.stringify([
     normalizeFamily(family),
@@ -53,6 +78,7 @@ function fontKey(family: string, descriptors: FontFaceDescriptors): string {
   ])
 }
 
+/** 将字体源中的首个可加载地址转成 dataURL 内嵌，返回替换后的 `@font-face` CSS。 */
 async function embedFontSource(
   font: FontSource,
   signal?: AbortSignal,
@@ -88,6 +114,7 @@ async function embedFontSource(
   return font.css
 }
 
+/** 将 CSS 文本中 `url(...)` 的相对地址改写为基于 base 的绝对地址。 */
 function resolveCssUrls(value: string, base: string): string {
   return value.replace(
     /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/g,
@@ -98,6 +125,7 @@ function resolveCssUrls(value: string, base: string): string {
   )
 }
 
+/** 遍历文档样式表收集 `@font-face` 规则，并追加 `fonts` 声明的自定义字体源。 */
 function collectFontSources(fonts: PrintFont[]): FontSource[] {
   const sources: FontSource[] = []
   const visited = new Set<CSSStyleSheet>()
@@ -172,6 +200,7 @@ function collectFontSources(fonts: PrintFont[]): FontSource[] {
   return sources
 }
 
+/** 按请求加载字体，返回已成功加载字体的去重键集合。 */
 async function loadRequestedFonts(
   requests: FontRequest[],
   signal?: AbortSignal,
@@ -211,6 +240,7 @@ async function loadRequestedFonts(
   return loaded
 }
 
+/** 筛选出已成功加载的字体源，内嵌为 dataURL 后拼接成一段 `@font-face` CSS。 */
 async function embedLoadedFonts(
   sources: FontSource[],
   loaded: Set<string>,
@@ -229,6 +259,23 @@ async function embedLoadedFonts(
   return Array.from(new Set(embedded)).join('\n')
 }
 
+/**
+ * 准备渲染字体：注册 `fonts` 声明的自定义字体、加载 `requests` 覆盖的字符，
+ * 并返回已内嵌 dataURL 的 `@font-face` CSS，供输出 HTML 使用。
+ *
+ * @param requests - 渲染文本的字体加载请求。
+ * @param fonts - 宿主提供的自定义打印字体；相对地址按当前页面解析。
+ * @param signal - 取消信号；中止后停止加载并释放已注册的字体。
+ * @returns 字体 CSS 与释放函数；无字体环境（如非浏览器）或无请求时返回空 CSS。
+ * @throws DesignerException 字体加载失败时抛出领域异常（code `render.font-load-failed`）。
+ *
+ * @example
+ * ```ts
+ * const fonts = await prepareFonts(requests, customFonts, signal)
+ * const result = parseHtml(html, { fontCss: fonts.css })
+ * fonts.dispose()
+ * ```
+ */
 export async function prepareFonts(
   requests: FontRequest[],
   fonts: PrintFont[] = [],
@@ -295,6 +342,10 @@ export async function prepareFonts(
   }
 }
 
+/**
+ * 将当前文档中已加载的字体面复制到目标文档，
+ * 供 iframe 等独立文档复用同一份字体，避免重新加载。
+ */
 export function copyLoadedFonts(target: Document): void {
   if (
     typeof document === 'undefined' ||

@@ -12,6 +12,26 @@ import {
   tutorialSteps,
 } from '../tutorials/builtins'
 
+/**
+ * 教程 store：内置教程课程的选择、步骤推进与播放控制。
+ *
+ * 职责：
+ * - 阶段状态机 `phase`：`idle` → `list`（课程列表）→ `running`（播放）→ `finish`（结束确认）→ `idle`；
+ * - `open()` / `close()`：打开与关闭课程列表；
+ * - `start(id, script)`：开始课程——经宿主会话钩子（`beginSession` / `finishSession`）进入教程环境，
+ *   文档重命名为课程标题并切换到教学视图设置；
+ * - 步骤推进：`next()` 前进一步；`seek(index)` 跳转到指定步骤（重建教程会话）；
+ * - 自动播放：`playing` 控制播放开关，`setInterval` 设置步进间隔；`requestFinish()` 进入结束确认；
+ * - `finish(keep)`：结束课程，按 `keep` 决定是否保留教程环境，并恢复开始前的视图设置。
+ *
+ * 经聚合入口装配依赖，通过 `store.tutorial.*` 命名空间访问。
+ *
+ * @example
+ * ```ts
+ * store.tutorial.open()
+ * store.tutorial.start('delivery-basics')
+ * ```
+ */
 export function createTutorialStore(
   deps: TutorialEditor & {
     beginSession(): boolean
@@ -35,7 +55,9 @@ export function createTutorialStore(
     const playing = ref(false)
     const executing = ref(false)
     const transition = ref<'idle' | 'seeking' | 'stopping'>('idle')
+    /** 自动播放的步进间隔（ms），下限 200。 */
     const interval = ref(1200)
+    /** 当前步骤不可用的提示文案；步骤可执行时为 `null`。 */
     const unavailable = ref<null | string>(null)
     const operation = computed(() => operations.value[current.value])
     const previousSettings = ref<null | typeof deps.view.settings>(null)
@@ -56,6 +78,7 @@ export function createTutorialStore(
       }
     }
 
+    /** 开始指定课程；仅在课程列表阶段有效，宿主会话不可进入时忽略。 */
     function start(id: string, script: TutorialScript = []): void {
       const selected = builtinTutorials.find((item) => item.id === id)
       if (!selected || phase.value !== 'list') {
@@ -112,6 +135,7 @@ export function createTutorialStore(
       }
     }
 
+    /** 跳转到指定步骤：重建教程会话并重放前序状态；播放中调用时先暂停。 */
     function seek(index: number, restoreCurrent = false): void {
       if (
         phase.value !== 'running' ||
@@ -138,6 +162,7 @@ export function createTutorialStore(
       unavailable.value = null
     }
 
+    /** 结束课程：按 `keep` 决定是否保留教程环境，并恢复开始前的视图设置。 */
     function finish(keep: boolean): void {
       if (phase.value !== 'running' && phase.value !== 'finish') {
         return

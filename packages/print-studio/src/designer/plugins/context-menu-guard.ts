@@ -15,6 +15,7 @@ import type { DesignerPlugin } from '@/designer/plugins/types'
 
 import { trans } from '@/locales/runtime'
 
+/** 右键守卫插件：设计器整体屏蔽浏览器原生右键菜单，行为详见模块头注释。 */
 export const builtinContextMenuGuardPlugin: DesignerPlugin = {
   get description() {
     return trans('designer.contextMenuGuard.pluginDescription')

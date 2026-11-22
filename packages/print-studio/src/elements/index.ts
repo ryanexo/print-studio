@@ -21,6 +21,7 @@ import { textElement } from './definitions/text-element'
 
 let registered = false
 
+/** 全部内置元素定义：文本、矩形、椭圆、线条、钢笔路径、图片、条形码、二维码、表格。 */
 export const builtinElements = [
   textElement,
   rectElement,
@@ -33,6 +34,16 @@ export const builtinElements = [
   tableElement,
 ]
 
+/**
+ * 把全部内置元素定义注册到全局元素注册表（幂等，重复调用只生效一次）。
+ *
+ * @example
+ * ```ts
+ * import { registerBuiltinElements } from '@/elements'
+ *
+ * registerBuiltinElements()
+ * ```
+ */
 export function registerBuiltinElements(): void {
   if (registered) {
     return
@@ -43,6 +54,16 @@ export function registerBuiltinElements(): void {
   }
 }
 
+/**
+ * 创建一个包含全部内置元素定义的独立注册表：定义经克隆注入，
+ * 与全局注册表互不影响。供文档导入转换等需要局部注册表的场景使用。
+ *
+ * @example
+ * ```ts
+ * const registry = createBuiltinElementRegistry()
+ * deserializeDocument(document, registry)
+ * ```
+ */
 export function createBuiltinElementRegistry(): ElementRegistry {
   const registry = new ElementRegistry()
   for (const definition of builtinElements) {

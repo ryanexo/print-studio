@@ -21,12 +21,29 @@ import type { createHistoryStore } from './history-store'
 import type { createScopeStore } from './scope-store'
 import type { createSelectionStore } from './selection-store'
 
+/** 图层组可批量切换的成员标志。 */
 export type ElementGroupFlag = 'locked' | 'visible'
 
 /**
- * 元素组（图层组）领域 store：通用的「把元素组织到一起」能力。
- * 图层面板只是它的使用方之一；组的显隐 / 锁定直接落到成员元素的既有标志上，
- * 因此渲染、导出与交互权限无需感知分组。折叠状态属于界面状态，不进入文档历史。
+ * 图层组（元素组）领域 store：容器内一组元素的成员关系管理。
+ *
+ * 职责与语义：
+ * - 创建 / 解散 / 重命名图层组（`create` / `ungroup` / `rename`），组的
+ *   显隐与锁定（`toggleFlag`）直接落到成员元素的既有标志上；
+ * - 图层面板的行数据（`getRows` / `getTree`）与折叠状态（`setCollapsed`，
+ *   属界面状态，不进入文档历史）；
+ * - 查询：`find` 按 id、`findByElement` 返回包含该元素的最内层组、
+ *   `selected` 返回当前选区所属的最内层公共组；
+ * - `remove` 缺省仅解散分组，传 `deleteElements: true` 时连同成员一起删除。
+ *
+ * 经 `store.elementGroup.*` 命名空间访问：
+ *
+ * @example
+ * ```ts
+ * const editor = useEditorStore()
+ * const group = editor.elementGroup.create(editor.selection.ids, '表头')
+ * editor.elementGroup.toggleFlag(group.id, 'visible')
+ * ```
  */
 export function createElementGroupStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>

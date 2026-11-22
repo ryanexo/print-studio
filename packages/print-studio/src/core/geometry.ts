@@ -7,11 +7,13 @@ import type { ElementNode } from './types'
 
 import { clamp, round } from './units'
 
+/** 页面坐标点（mm）。 */
 export interface Point {
   x: number
   y: number
 }
 
+/** 轴对齐矩形（mm）：x/y 为左上角。 */
 export interface Rect {
   height: number
   width: number
@@ -19,6 +21,7 @@ export interface Rect {
   y: number
 }
 
+/** 八向缩放手柄标识：四角与四边。 */
 export const HANDLE_IDS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
 export type HandleId = (typeof HANDLE_IDS)[number]
 
@@ -34,6 +37,7 @@ export const HANDLE_DIRS: Record<HandleId, { u: number; v: number }> = {
   w: { u: -1, v: 0 },
 }
 
+/** 判断两个矩形是否严格相交（仅边界接触不算）。 */
 export function rectsIntersect(a: Rect, b: Rect): boolean {
   return (
     a.x < b.x + b.width &&
@@ -43,6 +47,7 @@ export function rectsIntersect(a: Rect, b: Rect): boolean {
   )
 }
 
+/** 判断点是否在矩形内（含边界）。 */
 export function rectContainsPoint(rect: Rect, point: Point): boolean {
   return (
     point.x >= rect.x &&
@@ -74,6 +79,7 @@ export function rotatedAabb(rect: Rect, rotationDeg: number): Rect {
   }
 }
 
+/** 合并矩形集为包围矩形；空数组返回 null。 */
 export function unionRects(rects: Rect[]): null | Rect {
   if (rects.length === 0) {
     return null
@@ -105,10 +111,15 @@ export function resizeRectByHandle(
   mouse: Point,
   startMouse: Point,
   options: {
+    /** 固定宽高比；提供时优先于 keepRatio */
     aspectRatio?: number
+    /** 保持起始宽高比 */
     keepRatio?: boolean
+    /** 最小高度（mm）；缺省 1 */
     minHeight?: number
+    /** minWidth / minHeight 的统一回退值 */
     minSize?: number
+    /** 最小宽度（mm）；缺省 1 */
     minWidth?: number
   } = {},
 ): Rect {
@@ -200,6 +211,7 @@ export function rotateHandleAnchor(
   }
 }
 
+/** 把矩形约束到 [1, maxWidth] × [1, maxHeight] 内，位置随之钳制使矩形不越界。 */
 export function clampRectToSize(
   rect: Rect,
   maxWidth: number,
@@ -235,6 +247,7 @@ export function pointsAabb(points: Point[]): Rect {
   return { height: maxY - minY, width: maxX - minX, x: minX, y: minY }
 }
 
+/** 平移点集（结果按两位小数舍入）。 */
 export function translatePoints(
   points: Point[],
   dx: number,
@@ -263,6 +276,7 @@ export function scalePointsAboutAnchor(
   })
 }
 
+/** 矩形中心点。 */
 export function rectCenter(rect: Rect): Point {
   return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
 }

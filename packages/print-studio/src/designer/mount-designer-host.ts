@@ -6,9 +6,24 @@ import type { DesignerHostViewOptions, MountedDesigner } from './types'
 import { getDesignerContext, onDesignerDispose } from './facade/bindings'
 import { createDesignerBootstrap } from './startup/bootstrap'
 
+/** 容器与设计器的挂载占用记录，用于防止重复挂载。 */
 const containers = new WeakMap<HTMLElement, MountedDesigner>()
+/** 已挂载过视图的设计器实例记录，用于防止同一实例重复挂载视图。 */
 const studios = new WeakSet<Designer>()
 
+/**
+ * 将设计器门面的可视化视图挂载到容器，驱动启动流水线并交付句柄。
+ *
+ * 调用方通常经 `createDesigner().mount()` 或 `attachDesigner()` 间接触发；
+ * 同一容器或同一门面同时只允许一个视图。
+ *
+ * @param studio - 设计器门面。
+ * @param container - 挂载容器元素。
+ * @param options - 视图与启动选项。
+ * @param onUnmount - 视图卸载（含启动失败自动卸载）后的回调。
+ * @returns 已挂载的设计器句柄；启动失败时 `ready` reject 并自动卸载。
+ * @throws 容器重复挂载、容器无效或该门面已有视图时抛出错误。
+ */
 export function mountDesignerHost(
   studio: Designer,
   container: HTMLElement,

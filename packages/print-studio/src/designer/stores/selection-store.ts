@@ -26,6 +26,28 @@ function isSameIdSequence(firstIds: string[], secondIds: string[]): boolean {
   return firstIds.every((id, index) => secondIds[index] === id)
 }
 
+/**
+ * 选区领域 store：元素选区（Selection）及随附的交互状态。
+ *
+ * 职责与语义：
+ * - `set` 设置选区（`additive` 时对传入 id 做切换合并），`all` 全选当前
+ *   容器内可见且未锁定元素，`clear` 清空；
+ * - 派生状态：`nodes` / `primary` / `single` / `bounds` / `hasLocked` /
+ *   `unlockedNodes` 均从 id 列表与文档模型实时派生；
+ * - 多选时的关键对象（`keyId` / `setKeyId`）：对齐以「关键对象」为不动参照；
+ * - 参考线选择（`selectGuide` / `selectedGuide`）与元素选区互斥；
+ * - `hoverId` / `renamingId` / `editingId` 记录悬停、重命名与编辑中的元素；
+ * - `reset` 在文档或编辑范围切换时清空全部交互状态。
+ *
+ * 经 `store.selection.*` 命名空间访问：
+ *
+ * @example
+ * ```ts
+ * const editor = useEditorStore()
+ * editor.selection.set([node.id])
+ * editor.selection.bounds // 选区包围盒（无选区时为 null）
+ * ```
+ */
 export function createSelectionStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   elements?: ElementRegistry

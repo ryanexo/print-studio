@@ -25,6 +25,10 @@ const variants = [
   },
 ] as const
 
+/**
+ * 构造右键菜单的粘贴条目清单：默认粘贴 + 全部粘贴变体。
+ * 「粘贴到光标位置」条目携带光标坐标作为命令实参。
+ */
 export function pasteMenuEntries(
   cursor: Point,
 ): ((CommandMenuEntry & { id: string }) | string)[] {
@@ -53,6 +57,13 @@ function isPoint(value: unknown): value is Point {
   )
 }
 
+/**
+ * 执行粘贴：按位置变体转发到剪贴板 store 的 `paste`。
+ *
+ * @param position - 粘贴位置变体（'in-place' / 'cursor' / 'same-page-position' /
+ *   'viewport'）；缺省走默认粘贴行为。
+ * @param cursor - position 为 'cursor' 时的光标坐标。
+ */
 export function runPaste(
   ctx: EditorContext,
   position?: unknown,
@@ -71,6 +82,7 @@ export function runPaste(
   ctx.store().clipboard.paste()
 }
 
+/** 创建粘贴变体命令（原位 / 光标位置 / 同页同位置），归入编辑菜单分组。 */
 export function createPasteVariantCommands(
   ctx: EditorContext,
 ): CommandDefinition[] {

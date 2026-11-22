@@ -2,6 +2,7 @@ import { round } from '@/core/units'
 
 import type { TableCellMerge, TableColumn, TableProps } from './table-style'
 
+/** 表头行文本：headerRows 存在时直接返回，否则由列标题派生单行。 */
 export function tableHeaderRows(props: TableProps): string[][] {
   if (props.headerRows?.length) {
     return props.headerRows
@@ -13,6 +14,10 @@ export function tableHeaderRows(props: TableProps): string[][] {
   ]
 }
 
+/**
+ * 切换自定义表头模式：custom 时把当前表头物化为可编辑的 headerRows
+ * 并清空表头合并；否则移除 headerRows / headerMerges，回到列标题派生。
+ */
 export function changeTableHeaderMode(
   props: TableProps,
   custom: boolean,
@@ -28,6 +33,12 @@ export function changeTableHeaderMode(
   return { headerMerges: undefined, headerRows: undefined }
 }
 
+/**
+ * 按新列顺序映射手动合并：跨度内的列保持连续时平移锚点，
+ * 列被删除导致跨度断裂时返回 null（调用方应放弃本次重排）。
+ *
+ * @param order - 新列位次 → 旧列索引的映射。
+ */
 export function remapTableMerges(
   merges: TableCellMerge[],
   order: number[],
@@ -52,6 +63,13 @@ export function remapTableMerges(
   return result
 }
 
+/**
+ * 按新列顺序重排表格的全部列相关状态：列定义、表头行、手动合并、
+ * 字段值合并规则、汇总列配置、单元格覆盖与行数据。
+ * insertedColumn 用于填充新插入位置的列定义；合并无法映射时返回 null。
+ *
+ * @param order - 新列位次 → 旧列索引的映射。
+ */
 export function reindexTableColumns(
   props: TableProps,
   order: number[],
@@ -120,6 +138,10 @@ export function reindexTableColumns(
   }
 }
 
+/**
+ * 把表头上的起止选区扩展为一个合并区域：反复吸收与之相交的既有合并，
+ * 返回结果合并的锚点与跨度。表头框选合并时使用。
+ */
 export function tableHeaderSelection(
   start: { col: number; row: number },
   end: { col: number; row: number },
@@ -161,6 +183,10 @@ export function tableHeaderSelection(
   return { col: left, colspan: right - left, row: top, rowspan: bottom - top }
 }
 
+/**
+ * 拖动第 index 与 index + 1 列之间分隔线时的宽度调整：两列总宽不变、
+ * 按 deltaMm 此消彼长，受两列 min/max 约束钳制，结果写为 fixed 宽度（mm）。
+ */
 export function resizeTableColumnPair(
   columns: TableColumn[],
   widths: number[],

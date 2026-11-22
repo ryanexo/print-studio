@@ -41,12 +41,20 @@ import {
 import { INITIAL_PARSER_VERSION, resolveParserVersion } from './parser-version'
 import { round } from './units'
 
+/** 当前文档模型版本号。 */
 export const DOCUMENT_VERSION = '1.0'
 
+/** 生成带前缀的 UUIDv7 唯一标识。 */
 export function createId(prefix = 'id'): string {
   return `${prefix}-${uuidv7()}`
 }
 
+/**
+ * 创建页面节点：缺省 A4 纵向（210×297mm）、白色背景，页边距经归一化校验。
+ *
+ * @param name 页面名称；缺省使用国际化默认名
+ * @param overrides 覆盖页面字段的补丁
+ */
 export function createPage(
   width = 210,
   height = 297,
@@ -74,6 +82,7 @@ export function createPage(
 
 /** 内置空白模板 id：页面 templateId 缺省即应用它 */
 export const BLANK_TEMPLATE_ID = 'template-blank'
+/** 显式不应用模板的页面 templateId 标记值。 */
 export const NO_TEMPLATE_ID = 'template-none'
 
 /** 内置空白模板：不可删除，初始无内容，可被编辑 */
@@ -90,6 +99,12 @@ export function createBlankTemplate(): PageTemplate {
   return template
 }
 
+/**
+ * 解析模板继承：沿 `baseTemplateId` 向上收集基准模板（检测继承环与内部资源
+ * 模板，违反时抛 DesignerException），返回合并后的模板视图。
+ * 背景取继承链上首个声明的背景；元素按「基准在前、自身在后」合并，使基准
+ * 内容渲染在下方；奇偶页停用的祖先在该页码上不参与合并。原模板不被修改。
+ */
 export function resolveTemplateInheritance(
   doc: PrintDocument,
   template: PageTemplate,
@@ -136,6 +151,7 @@ export function resolveTemplateInheritance(
   }
 }
 
+/** 模板在该页码上是否启用：页码 ≤ 0 恒启用，其余按奇偶由 oddPages / evenPages 决定。 */
 function isTemplateEnabled(
   template: PageTemplate,
   pageNumber: number,
@@ -146,6 +162,7 @@ function isTemplateEnabled(
   )
 }
 
+/** 获取模板在指定页码启用的基准模板（已解析其自身继承）；未设置或被停用时返回 undefined。 */
 export function resolveTemplateBase(
   doc: PrintDocument,
   template: PageTemplate,
@@ -165,6 +182,7 @@ export function resolveTemplateBackground(template: PageTemplate): string {
   return template.background ?? template.page.background
 }
 
+/** 模板的全部模板页：启用双面布局时返回 [偶数页, 主页]，否则仅返回主页。 */
 export function getTemplatePages(template: PageTemplate): PageNode[] {
   if (template.facingPages && template.evenPage) {
     return [template.evenPage, template.page]
@@ -172,6 +190,7 @@ export function getTemplatePages(template: PageTemplate): PageNode[] {
   return [template.page]
 }
 
+/** 取模板在指定页码（1 起算）使用的模板页：偶数页且启用双面布局时返回偶数页（边距缺省继承主页），否则返回主页。 */
 export function getTemplatePage(
   template: PageTemplate,
   pageNumber: number,
@@ -187,6 +206,7 @@ export function getTemplatePage(
   return template.page
 }
 
+/** 页面未声明边距时沿用参考布局的边距（用于偶数页继承主页边距）。 */
 function inheritPageMargins(page: PageNode, reference: PageLayout): PageNode {
   if (page.margins !== undefined || reference.margins === undefined) {
     return page
@@ -214,6 +234,10 @@ export function createTemplate(
   return template
 }
 
+/**
+ * 按元素定义创建元素节点：应用默认尺寸与属性、归一化 props、初始化点驱动
+ * 点集并按内容修正尺寸，overrides 覆盖任意字段；类型未注册时抛出错误。
+ */
 export function createElement(
   type: string,
   overrides: Partial<ElementNode> = {},
@@ -291,6 +315,7 @@ export function normalizeNodePoints(
   return node
 }
 
+/** 克隆元素节点：props 深拷贝，点驱动元素深拷贝点集；id 等其余字段原样保留，由调用方按需改写。 */
 export function cloneElement(node: ElementNode): ElementNode {
   return {
     ...node,
@@ -306,6 +331,7 @@ export function cloneElement(node: ElementNode): ElementNode {
   }
 }
 
+/** 按 id 在全部元素容器（页面与页面模板容器）中查找元素，返回元素、所在容器与索引；未找到返回 null。 */
 export function findElement(
   doc: PrintDocument,
   id: string,
@@ -358,6 +384,7 @@ export function resolveDocumentTemplate(
   return resolveTemplateInheritance(doc, template, pageNumber)
 }
 
+/** 解析页面布局：应用页面模板（含继承与奇偶页变体）后计算页面几何（尺寸与边距）。 */
 export function resolveDocumentPageLayout(
   doc: PrintDocument,
   page: PageLayout & Partial<Pick<PageNode, 'id' | 'templateId'>>,
@@ -542,6 +569,7 @@ function createSeedDataSources(): DataSource[] {
   ]
 }
 
+/** 校验文档至少包含一页；违反时抛出 DesignerException（`document.no-pages`）。 */
 export function assertDocumentHasPages(
   document: Partial<PrintDocument>,
 ): asserts document is Partial<PrintDocument> & { pages: PageNode[] } {
@@ -631,6 +659,7 @@ export function deserializeDocument(
   return { document, skippedTypes }
 }
 
+/** 宽容恢复跟随块：丢弃缺字段或目标无效的条目，成员 id 去重。 */
 function deserializeFollowBlocks(raw: unknown): FollowBlock[] {
   if (!Array.isArray(raw)) {
     return []
@@ -666,6 +695,7 @@ function deserializeFollowBlocks(raw: unknown): FollowBlock[] {
   return blocks
 }
 
+/** 宽容恢复单个页面：字段缺省补全，元素逐个反序列化。 */
 function deserializePage(
   raw: null | Partial<PageNode>,
   index: number,
@@ -827,6 +857,7 @@ function deserializeGuides(raw: unknown): Guide[] {
   return guides
 }
 
+/** 宽容恢复单个元素：未注册类型记入 skippedTypes 并跳过。 */
 function deserializeElement(
   raw: unknown,
   skippedTypes: string[],
@@ -884,6 +915,7 @@ function deserializeElement(
   return node
 }
 
+/** 宽容恢复结构化绑定：仅保留值为字符串的条目。 */
 function deserializeBindings(raw: unknown): ElementNode['bindings'] {
   if (!raw || typeof raw !== 'object') {
     return undefined
@@ -896,6 +928,7 @@ function deserializeBindings(raw: unknown): ElementNode['bindings'] {
   )
 }
 
+/** 恢复点驱动节点点集：无效输入回退默认点集并同步包围盒。 */
 function restoreNodePoints(node: ElementNode, raw: unknown): void {
   const rawPoints = Array.isArray(raw) ? raw : []
   const points = rawPoints

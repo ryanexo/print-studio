@@ -5,6 +5,10 @@ import type { ElementNode } from '@/core/types'
 import { containsExpression } from '@/core/data-context'
 import { trans } from '@/locales/runtime'
 
+/**
+ * 写入二维码内容或纠错级别：手动版本（version）小于当前内容所需的
+ * 最小版本时，自动抬升到最小可用版本。属性面板 value / level 字段的写入器。
+ */
 export function setQrCodeContent(
   node: ElementNode,
   key: 'level' | 'value',
@@ -25,6 +29,7 @@ export function setQrCodeContent(
   return { props }
 }
 
+/** 当前内容在指定纠错级别下所需的最小版本号；内容为空、含表达式或无法编码时返回 undefined。 */
 function getMinimumVersion(props: Record<string, unknown>): number | undefined {
   const value = String(props.value ?? '')
   if (!value || containsExpression(value)) {
@@ -39,6 +44,13 @@ function getMinimumVersion(props: Record<string, unknown>): number | undefined {
   }
 }
 
+/**
+ * 计算二维码的属性面板校验反馈：版本越界、内容为空或超出容量时返回 error；
+ * 内容含绑定表达式时提示容量随数据变化；版本低于内容所需最小版本时
+ * 返回 error 与最小版本说明。属性面板 value / version 字段的 feedback 回调。
+ *
+ * @param previousNode - 修改前的节点；版本被自动抬升时据此生成 info 提示。
+ */
 export function getQrCodeFeedback(
   node: ElementNode,
   previousNode?: ElementNode,

@@ -52,6 +52,10 @@ const weightOptions = [
   },
 ]
 
+/**
+ * 文本元素属性面板 Schema：内容、字体（族 / 号 / 重 / 斜体 / 字距 / 行高）、
+ * 对齐与颜色、布局（内边距 / 自动高度）四个区块。
+ */
 export const inspectorSections: InspectorSection[] = [
   {
     fields: [
@@ -310,6 +314,11 @@ export const inspectorSections: InspectorSection[] = [
   },
 ]
 
+/**
+ * 文本元素定义（type `text`）：字体（号 / 重 / 斜体 / 字距，单位 pt）、对齐、
+ * 颜色、背景与内边距（mm）；支持 autoHeight 自适应高度（measureSize）、
+ * 画布内联编辑（inlineEditable）与渲染字体收集（getResources）。
+ */
 export const textElement = defineElement({
   createProps: () => {
     return {

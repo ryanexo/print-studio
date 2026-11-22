@@ -9,6 +9,12 @@ import type { createDocumentOutput } from '@/runtime/document-output'
 
 import type { FacadeAccess } from './entities'
 
+/**
+ * 创建输出门面：对应 `Designer` 的 `toHTML` / `toPDF` / `export` / `preview` /
+ * `print` 域，按打印输入把文档渲染为 HTML、PDF、JSON 或触发打印预览。
+ *
+ * @param access - 门面访问层。
+ */
 export function createOutputFacade(access: FacadeAccess) {
   function toHTML(
     input?: Record<string, unknown>,

@@ -25,12 +25,31 @@ import {
   PANEL_WIDTH_MIN,
 } from './types'
 
+/**
+ * 面板注册定义。
+ *
+ * @example
+ * ```ts
+ * store.panel.register({
+ *   id: 'my-panel',
+ *   icon: 'edit',
+ *   component: MyPanel,
+ *   title: () => trans('designer.myPanel.title'),
+ * })
+ * ```
+ */
 export interface PanelDefinition {
+  /** 面板内容组件。 */
   component: Component
+  /** 面板图标名。 */
   icon: string
+  /** 面板唯一标识。 */
   id: string
+  /** 面板内容区的分区标题，返回当前语言文案；缺省沿用 `title`。 */
   sectionTitle?: () => string
+  /** 面板高度随内容自适应（作用于自动高度的组）。 */
   sizing?: 'content'
+  /** 面板标题，返回当前语言文案。 */
   title: () => string
 }
 
@@ -59,6 +78,7 @@ function createColumn(groups: PanelGroup[]): PanelColumn {
   }
 }
 
+/** 读取有限数值并夹取到区间内，非法值回退默认值。 */
 function finiteSize(
   value: unknown,
   fallback: number,
@@ -74,6 +94,7 @@ function normalizeGroupHeight(height: number): number {
   return Math.max(0, Math.round(height))
 }
 
+/** 校验并还原持久化的面板布局；结构不符时返回空布局。 */
 function restoreLayout(value: unknown): PanelLayout {
   const fallback: PanelLayout = { columns: [], version: 1 }
   if (
@@ -160,6 +181,7 @@ function restoreLayout(value: unknown): PanelLayout {
   return fallback
 }
 
+/** 从偏好存储读取面板布局；无数据或解析失败时返回空布局。 */
 function loadLayout(storage?: PreferenceStorage): PanelLayout {
   try {
     return restoreLayout(
@@ -188,6 +210,7 @@ function removePanels(
   }
 }
 
+/** 把面板并入目标组页签，可插入到指定面板之前，并从其他组移除。 */
 function mergeTabs(
   groups: PanelGroup[],
   ids: string[],
@@ -204,6 +227,7 @@ function mergeTabs(
   target.activeId = ids[0]
 }
 
+/** 清理布局：移除空组与空列，修正组内失效的活动面板。 */
 function compactLayout(layout: PanelLayout): void {
   for (const column of layout.columns) {
     column.groups = column.groups.filter((group) => {
@@ -220,6 +244,7 @@ function compactLayout(layout: PanelLayout): void {
   })
 }
 
+/** 按拖放目标创建移动后的面板列，保留原列尺寸；悬浮放置时计算屏幕内位置。 */
 function createMovedColumn(
   source: PanelColumn,
   groups: PanelGroup[],
@@ -242,6 +267,31 @@ function createMovedColumn(
   return column
 }
 
+/**
+ * 面板 store：面板注册与可拖拽停靠布局（停靠列、页签组、悬浮窗）。
+ *
+ * 职责：
+ * - `register(definition)`：注册面板，首次出现自动加入停靠布局，返回注销函数；
+ * - 布局数据 `layout`，派生 `dockedColumns` / `floatingColumns` / `findColumn`；
+ * - 布局操作：`activate`、`toggleGroup`、`toggleColumn`、`bringToFront`、`resetLayout` 等；
+ * - 拖拽：`beginDrag` / `updateDrag` / `moveDrag` / `finishDrag` / `cancelDrag`，落点经 `movePanels` 应用；
+ * - 尺寸调整：`resizeColumn` / `resizeGroups` / `resizeFloating`；
+ * - 布局持久化到界面偏好存储，`restorePreferences` 重新加载；
+ * - 页面面板视图 `pagesView`、弹出组 `openGroupId` 与文档提示 `documentHintDismissed`。
+ *
+ * 经聚合入口装配，通过 `store.panel.*` 命名空间访问。
+ *
+ * @example
+ * ```ts
+ * const unregister = store.panel.register({
+ *   id: 'my-panel',
+ *   icon: 'edit',
+ *   component: MyPanel,
+ *   title: () => trans('designer.myPanel.title'),
+ * })
+ * store.panel.ensureVisible('my-panel')
+ * ```
+ */
 export function createPanelStore(
   persistPreferences = true,
   storage?: PreferenceStorage,
@@ -256,6 +306,7 @@ export function createPanelStore(
     const pagesView = ref<PagesPanelView>('pages')
     const openGroupId = ref<null | string>(null)
     const drag = ref<null | PanelDragState>(null)
+    /** 拖拽预览用的布局快照；取消拖拽时用于还原布局。 */
     const dragLayout = ref<null | PanelLayout>(null)
     const dockedColumns = computed(() => {
       return layout.value.columns.filter((column) => {
@@ -274,6 +325,7 @@ export function createPanelStore(
         })
       }
     })
+    /** 判断拖拽源是否为整列拖拽：未指定组，或该列仅有一个组且（无指定面板或组内只有一个面板）。 */
     const isWholeColumnDrag = computed(() => {
       return function (
         source: Pick<PanelDragState, 'columnId' | 'groupId' | 'panelId'>,
@@ -291,6 +343,7 @@ export function createPanelStore(
       }
     })
 
+    /** 把当前布局写入界面偏好存储；偏好持久化关闭或拖拽进行中时跳过。 */
     function persist(): void {
       if (!persistPreferences || dragLayout.value) {
         return
@@ -306,6 +359,13 @@ export function createPanelStore(
       }
     }
 
+    /**
+     * 注册面板；面板 id 首次出现在布局中时自动创建面板组加入第一个停靠列。
+     *
+     * 同一 id 可重复注册，后注册的定义覆盖先注册的；注销后回退到上一个注册。
+     *
+     * @returns 注销函数：移除该注册的定义。
+     */
     function register(definition: PanelDefinition): () => void {
       const registered = {
         ...definition,
@@ -350,6 +410,7 @@ export function createPanelStore(
       }
     }
 
+    /** 激活组内面板；`popout` 时以弹出窗打开，对已弹出的组再次激活则关闭弹出窗。 */
     function activate(groupId: string, panelId: string, popout = false): void {
       for (const column of layout.value.columns) {
         const group = column.groups.find((entry) => {
@@ -374,6 +435,7 @@ export function createPanelStore(
       openGroupId.value = null
     }
 
+    /** 确保面板可见：激活并展开所在组；面板未注册时返回 `false`。 */
     function ensureVisible(panelId: string): boolean {
       for (const column of layout.value.columns) {
         const group = column.groups.find((entry) => {
@@ -429,6 +491,7 @@ export function createPanelStore(
       persist()
     }
 
+    /** 把悬浮列置顶（移到布局末尾），非悬浮列或已置顶时忽略。 */
     function bringToFront(id: string): void {
       const column = findColumn.value(id)
       if (!column?.floating || layout.value.columns.at(-1) === column) {
@@ -441,6 +504,7 @@ export function createPanelStore(
       persist()
     }
 
+    /** 调整列宽：折叠态调整停靠栏宽度，展开态调整列宽度。 */
     function resizeColumn(
       id: string,
       width: number,
@@ -459,6 +523,7 @@ export function createPanelStore(
       }
     }
 
+    /** 批量设置列内组高度；传 `null` 恢复该组的自动高度。 */
     function resizeGroups(
       columnId: string,
       heights: Record<string, null | number>,
@@ -487,6 +552,7 @@ export function createPanelStore(
       )
     }
 
+    /** 开始面板拖拽；提供位置时先快照布局并把拖拽源 detach 为悬浮列随拖拽预览。 */
     function beginDrag(
       state: Omit<PanelDragState, 'target'>,
       bounds?: Pick<
@@ -572,6 +638,7 @@ export function createPanelStore(
       column.y = y
     }
 
+    /** 取消拖拽并还原拖拽前的布局。 */
     function cancelDrag(): void {
       if (dragLayout.value) {
         layout.value = dragLayout.value
@@ -580,6 +647,10 @@ export function createPanelStore(
       drag.value = null
     }
 
+    /**
+     * 按放置目标移动面板：并入目标组页签、插入目标组上下，或形成新的停靠列 / 悬浮列；
+     * 移动后清理空组与空列并持久化布局，非法落点忽略。
+     */
     const movePanels = action(
       (
         source: Omit<PanelDragState, 'target' | 'x' | 'y'>,
@@ -693,6 +764,7 @@ export function createPanelStore(
       'movePanels',
     )
 
+    /** 结束拖拽：有放置目标时应用移动，否则还原布局。 */
     function finishDrag(): void {
       const state = drag.value
       if (!state?.target) {
@@ -704,6 +776,7 @@ export function createPanelStore(
       drag.value = null
     }
 
+    /** 重置布局：清空现有列，按注册顺序为每个面板建立独立组的单列布局。 */
     function resetLayout(): void {
       layout.value = { columns: [], version: 1 }
       const ids = Object.keys(definitions)

@@ -2,8 +2,7 @@ import type { EditorContext } from '@/designer/context/editor-context'
 import type { ToolItem } from '@/designer/tools'
 /**
  * 命令层类型：命令是"可被命名的动作"——快捷键、菜单项、右键菜单、插件调用
- * 都指向同一条命令。扩展新增功能 = 注册一条命令，自动获得快捷键与菜单能力，
- * 无需修改任何现有组件。
+ * 都指向同一条命令。扩展新增功能 = 注册一条命令，自动获得快捷键与菜单能力。
  */
 
 import { trans } from '@/locales/runtime'
@@ -12,6 +11,7 @@ import { trans } from '@/locales/runtime'
 export type CommandGroup =
   'data' | 'edit' | 'export' | 'file' | 'help' | 'layout' | 'page' | 'view'
 
+/** 各菜单分组的展示标题（每次读取时求值翻译，跟随当前语言）。 */
 export const COMMAND_GROUP_LABELS: Record<CommandGroup, string> = {
   get data() {
     return trans('designer.types.data')
@@ -39,19 +39,42 @@ export const COMMAND_GROUP_LABELS: Record<CommandGroup, string> = {
   },
 }
 
+/** 菜单条目对命令默认展示的覆盖项（定制单个菜单条目时传入）。 */
 export interface CommandMenuEntry {
+  /** 传给命令执行体的实参。 */
   args?: unknown[]
+  /** 覆盖悬停帮助文案。 */
   help?: string
+  /** 覆盖菜单图标名。 */
   icon?: string
+  /** 覆盖菜单展示标题。 */
   label?: string
 }
 
+/** 子菜单 / 分段选择器的归组与展示信息。 */
 export interface CommandSubmenu {
   icon?: string
+  /** 归组键：相同 id 的命令合并进同一子菜单 / 分段选择器。 */
   id: string
   label: string
 }
 
+/**
+ * 命令定义：一条可执行动作及其菜单、快捷键展示配置。
+ *
+ * 经 `ctx.commands.register(...)` 注册到命令注册表；同 id 重复注册整条替换，
+ * 可覆盖内置命令。`group` / `order` / `submenu` / `segment` 控制菜单呈现，
+ * `shortcut` 声明键盘触发。
+ *
+ * @example
+ * ```ts
+ * ctx.commands.register({
+ *   id: 'order:export',
+ *   title: '导出订单',
+ *   run: (ctx) => ctx.store().ui.toast('导出完成'),
+ * })
+ * ```
+ */
 export interface CommandDefinition {
   /** 菜单勾选态（视图开关类命令） */
   checked?: (...args: unknown[]) => boolean

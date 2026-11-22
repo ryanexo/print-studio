@@ -1,4 +1,7 @@
-/** 隔离一次渲染操作；元素可在自己的最小渲染单元上复用。恢复只执行一次。 */
+/**
+ * 隔离执行一次渲染操作：失败时上报错误并返回恢复函数的降级结果，
+ * 使局部失败不影响整体渲染。
+ */
 export function renderUnit<T>(
   render: () => T,
   onFailure: (error: unknown) => void,

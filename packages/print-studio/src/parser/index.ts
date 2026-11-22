@@ -22,7 +22,15 @@ export type { RenderExecutionOptions, RenderRuntime } from './render-runtime'
 export { buildSampleInput } from '@/core/data-source'
 export { expandDocument } from '@/core/document-expand'
 
-/** 文档 → 可直接 window.print() 的完整 HTML 字符串（不解析数据绑定，原始模板直出） */
+/**
+ * 文档 → 可直接 `window.print()` 的完整 HTML 字符串。
+ *
+ * 原始模板直出：绑定表达式与循环区块保持原样，不注入打印数据。
+ *
+ * @param document - 待转换的打印文档。
+ * @param options - HTML 解析选项。
+ * @returns 完整 HTML 文本。
+ */
 export async function parseToHtml(
   document: PrintDocument,
   options?: HtmlParseOptions,
@@ -36,7 +44,15 @@ export async function parseToHtml(
   }
 }
 
-/** 文档 → PDF Blob（可直接下载 / 上传 / 打印，不解析数据绑定） */
+/**
+ * 文档 → PDF Blob，可直接下载、上传或保存。
+ *
+ * 原始模板直出：绑定表达式与循环区块保持原样，不注入打印数据。
+ *
+ * @param document - 待转换的打印文档。
+ * @param options - PDF 解析选项。
+ * @returns PDF 二进制内容。
+ */
 export async function parseToPdfBlob(
   document: PrintDocument,
   options?: PdfParseOptions,
@@ -51,9 +67,21 @@ export async function parseToPdfBlob(
 }
 
 /**
- * 打印渲染主入口：模板 + 打印输入 → 注入数据后的 HTML。
- * 先经数据上下文展开（解析绑定表达式、物化循环区块），再交给 HTML 解析器，
- * 返回展开告警（取值失败 / 格式化器未知等）供调用方提示。
+ * 打印渲染主入口：模板 + 打印数据 input → 注入数据后的 HTML。
+ *
+ * 先经数据上下文展开（解析绑定表达式、物化循环区块），再交给 HTML 解析器。
+ *
+ * @param template - 打印模板文档。
+ * @param input - 渲染模板时注入的实际业务数据。
+ * @param options - HTML 解析选项。
+ * @returns HTML 文本与展开告警（取值失败、格式化器未知等），供调用方提示。
+ *
+ * @example
+ * ```ts
+ * const { html, warnings } = await renderPrintTemplate(template, {
+ *   order: { number: 'SO-001' },
+ * })
+ * ```
  */
 export async function renderPrintTemplate(
   template: PrintDocument,
@@ -69,7 +97,16 @@ export async function renderPrintTemplate(
   }
 }
 
-/** 打印渲染主入口（PDF）：模板 + 打印输入 → PDF Blob */
+/**
+ * 打印渲染主入口（PDF）：模板 + 打印数据 input → PDF Blob。
+ *
+ * 展开流程与 {@link renderPrintTemplate} 一致，输出为 PDF。
+ *
+ * @param template - 打印模板文档。
+ * @param input - 渲染模板时注入的实际业务数据。
+ * @param options - PDF 解析选项。
+ * @returns PDF 二进制内容与展开告警。
+ */
 export async function renderPrintTemplatePdf(
   template: PrintDocument,
   input: Record<string, unknown>,

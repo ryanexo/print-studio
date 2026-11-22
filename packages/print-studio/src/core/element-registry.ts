@@ -7,8 +7,7 @@ import type { jsPDF } from 'jspdf'
  *  - 解析器侧：toHtml / toPdf 两个序列化钩子
  *
  * 设计器的工具栏、画布渲染、属性面板，以及 HTML / PDF 解析器全部由注册表
- * 驱动：注册新定义即可获得全部能力，删除定义即从整个系统消失，没有任何
- * 硬编码的 if-else 分支。
+ * 驱动：注册新定义即可获得全部能力，删除定义即从整个系统消失。
  */
 
 import { trans } from '@/locales/runtime'
@@ -30,44 +29,68 @@ import { rectContainsPoint, rotatedAabb } from './geometry'
 import { elementFailureWarning } from './render/element-warning'
 import { renderUnit } from './render/render-unit'
 
+/** HTML 输出上下文：元素定义的 `toHtml` 钩子接收的渲染信息。 */
 export interface HtmlElementContext {
+  /** 当前文档 */
   document: PrintDocument
+  /** 待输出的元素节点 */
   node: ElementNode
+  /** 输出过程中的告警回调 */
   onWarning?: (message: string) => void
+  /** 元素所在页面 */
   page: PageNode
+  /** 归一化后的元素属性 */
   props: Record<string, unknown>
 }
 
+/** PDF 输出上下文：元素定义的 `toPdf` 钩子接收的绘制信息。 */
 export interface PdfElementContext {
+  /** 当前文档 */
   document: PrintDocument
   /** PDF 绘制助手（颜色 / 文本 / 图片等） */
   draw: PdfDraw
   /** 单张图片加载与解码的等待上限（毫秒）。 */
   imageLoadTimeoutMs?: number
+  /** 待输出的元素节点 */
   node: ElementNode
+  /** 输出告警回调 */
   onWarning?: (message: string) => void
+  /** 元素所在页面 */
   page: PageNode
   /** jsPDF 实例，单位 mm，坐标原点为页面左上角；仅处理无旋转状态 */
   pdf: jsPDF
+  /** 归一化后的元素属性 */
   props: Record<string, unknown>
+  /** 取消渲染的信号 */
   signal?: AbortSignal
 }
 
+/** 内容溢出检测上下文：文档展开前判断元素是否产生延续内容。 */
 export interface ElementOverflowContext {
+  /** 已解析数据绑定后的元素节点 */
   node: ElementNode
+  /** 页面布局（可用内容区域） */
   page: PageLayout
+  /** 告警收集器 */
   warnings: WarningCollector
 }
 
+/** 溢出处理结果：本页输出的节点与延续内容请求。 */
 export interface ElementOverflowResult {
+  /** 延续内容请求：由指定模板页上的目标元素承接剩余内容 */
   continuation: {
+    /** 承接延续内容的模板页元素 id */
     elementId: string
+    /** 把承接元素准备为延续内容的函数（如切片后的 rows） */
     prepare: (target: ElementNode) => ElementNode
+    /** 提供延续页内容的页面模板 id */
     templateId: string
   }
+  /** 本页输出的元素节点（如截断后的表格） */
   node: ElementNode
 }
 
+/** 元素最小尺寸计算上下文。 */
 export interface ElementMinSizeContext {
   node: ElementNode
   props: Record<string, unknown>
@@ -90,14 +113,24 @@ export interface ElementPaginateContext {
   warnings: WarningCollector
 }
 
+/** 分页切块：`paginate` 返回的单块内容，展开时逐块生成延续页。 */
 export interface ElementPaginateChunk {
   /** 该块高度（mm），展开时写回节点 height */
   height: number
   /** 该块的属性片段（如切片后的 rows），展开时写回节点 props */
   props: Record<string, unknown>
+  /** 该块在延续页上的起始 y（mm）；缺省沿用元素原 y */
   y?: number
 }
 
+/**
+ * 分页能力的返回值。
+ *
+ * - 块列表：按块切片继续输出。
+ * - `null`：不分页。
+ * - `undefined`：未声明分页能力。
+ * - {@link SKIP_ELEMENT}：跳过该元素。
+ */
 export type ElementPaginateResult =
   ElementPaginateChunk[] | null | typeof SKIP_ELEMENT | undefined
 
@@ -124,16 +157,25 @@ export interface PointBasedCapability {
   }) => boolean
 }
 
+/** 画布内联编辑能力：双击元素时在画布上直接编辑文本。 */
 export interface InlineEditCapability {
+  /** 该节点是否允许进入内联编辑；缺省允许 */
   enabled?: (node: ElementNode) => boolean
+  /** 读取待编辑文本 */
   read: (node: ElementNode) => string
+  /** 编辑框样式，按 pxPerMm（每毫米 CSS 像素数）换算尺寸 */
   style?: (node: ElementNode, pxPerMm: number) => Record<string, string>
+  /** 是否使用变量文本编辑器（支持插入变量与格式化） */
   variableText?: boolean
+  /** 把编辑后的文本写回元素，返回元素补丁 */
   write: (node: ElementNode, value: string) => Partial<ElementNode>
 }
 
+/** 文件拖放能力：把外部文件拖入画布时创建该类型元素。 */
 export interface FileDropCapability {
+  /** 是否接受拖入的文件 */
   accepts: (file: File) => boolean
+  /** 由拖入文件生成元素补丁 */
   create: (context: {
     file: File
     imageLoadTimeoutMs?: number
@@ -143,6 +185,7 @@ export interface FileDropCapability {
 }
 
 export interface ElementDefinition {
+  /** 固定宽高比（宽 / 高）；声明后调整尺寸按该比例约束 */
   aspectRatio?: number
   /** 当前实例是否启用分页；用于流式布局识别，缺省随 paginate 能力启用。 */
   canPaginate?: (node: ElementNode) => boolean
@@ -152,6 +195,7 @@ export interface ElementDefinition {
   createProps: () => Record<string, unknown>
   /** 拖拽创建时的默认尺寸（mm） */
   defaultSize: { height: number; width: number }
+  /** 文件拖放创建能力，见 {@link FileDropCapability} */
   fileDrop?: FileDropCapability
   /** 页面毫米坐标中的排版 AABB；未声明或返回 undefined 时使用旋转后的节点矩形。 */
   getLayoutBounds?: (node: ElementNode) => Rect | undefined
@@ -160,6 +204,7 @@ export interface ElementDefinition {
    * 例如表格不能缩小到行内容高度以下。未提供时使用全局默认最小值。
    */
   getMinSize?: (ctx: ElementMinSizeContext) => { height: number; width: number }
+  /** 声明渲染所需资源（字体、图片等），输出前统一收集 */
   getResources?: (ctx: ElementMeasureContext) => RenderResources
   /** 图标名称，见 designer/components/ui/icons.ts */
   icon: string
@@ -213,12 +258,17 @@ export interface ElementDefinition {
   pointBased?: PointBasedCapability
   /** 画布内的设计时预览组件 */
   previewComponent?: unknown
+  /** 设计时静态预览中跳过文档变量解析的 props 键 */
   previewExpressionKeys?: readonly string[]
   /** 分页失败后尝试一次专属恢复；未声明或恢复失败时跳过元素。 */
   recoverPagination?: (
     ctx: ElementPaginateContext,
     error: unknown,
   ) => ElementPaginateChunk[] | null
+  /**
+   * 元素专属结构化绑定：求值绑定并返回最终 props；skipKeys 交给通用
+   * 表达式解析跳过，避免对已生成的数据重复求值。
+   */
   resolveBindings?: (ctx: {
     context: DataContext
     node: ElementNode
@@ -226,6 +276,7 @@ export interface ElementDefinition {
   }) => { props: Record<string, unknown>; skipKeys?: ReadonlySet<string> }
   /** 独立画布预览属性；声明后跳过数据绑定和表达式求值。 */
   resolvePreviewProps?: (ctx: ElementMinSizeContext) => Record<string, unknown>
+  /** 元素设置弹窗配置：`layout: 'workspace'` 以工作区形态打开，`basicTab` 自定义"基础"设置页标题。 */
   settingsDialog?: { basicTab?: string; layout: 'workspace' }
   /** 主工具快捷键（无修饰键） */
   shortcut?: string
@@ -251,17 +302,26 @@ export interface ElementDefinition {
   toolOptions?: readonly string[]
   /** 在 jsPDF 上绘制该元素（仅在无旋转时调用，旋转由解析器统一光栅化处理） */
   toPdf: (ctx: PdfElementContext) => Promise<void> | void
+  /** 覆盖属性面板「变换」区块的字段；缺省使用通用变换字段 */
   transformFields?: InspectorField[]
   /** 全局唯一类型标识 */
   type: string
   /** 选择框复用未旋转的排版边界；边界须随节点矩形在各局部轴上同步缩放。 */
   useLayoutBoundsForSelection?: boolean
+  /**
+   * Worker 渲染能力声明：`canExpand` 判断节点能否在 Worker 中展开，
+   * `html` 声明输出是否可直接复用 HTML；文档含不满足条件的元素时回退主线程渲染。
+   */
   worker?: {
     canExpand: (node: ElementNode) => boolean
     html: boolean
   }
 }
 
+/**
+ * 浅克隆元素定义并合并覆盖项：保留源定义的属性描述符（getter 等访问器
+ * 语义不变），仅覆盖项中给定的属性被替换；返回的定义与源定义互不影响。
+ */
 export function cloneElementDefinition(
   definition: ElementDefinition,
   overrides: Partial<ElementDefinition> = {},
@@ -284,12 +344,22 @@ interface ElementRegistration {
   previous?: ElementRegistration
 }
 
+/**
+ * 元素定义注册表：按类型注册、查找和替换 {@link ElementDefinition}。
+ *
+ * 变更（注册、注销、覆盖、预览附着与工具启停）通过 subscribe() 通知；
+ * 同类型重复注册默认抛错，作用域内覆盖使用 registerScoped()。
+ */
 export class ElementRegistry {
   private listeners = new Set<() => void>()
   private previews = new WeakMap<ElementRegistration, ElementDefinition>()
   private registrations = new Map<string, ElementRegistration>()
   private toolEnablers = new Map<string, number>()
 
+  /**
+   * 临时启用 `toolEnabled: false` 元素的创建工具（引用计数）。
+   * 返回释放函数，全部释放后工具恢复关闭；类型未注册时返回空函数。
+   */
   enableTool(type: string): () => void {
     if (!this.get(type)) {
       return () => {}
@@ -319,6 +389,7 @@ export class ElementRegistry {
     }
   }
 
+  /** 按类型获取元素定义；存在预览附着时返回预览定义，未注册返回 `undefined`。 */
   get(type: string): ElementDefinition | undefined {
     const registration = this.registrations.get(type)
     if (!registration) {
@@ -327,6 +398,7 @@ export class ElementRegistry {
     return this.previews.get(registration) ?? registration.definition
   }
 
+  /** 获取当前可创建的定义：定义存在且创建工具已启用，否则返回 `undefined`。 */
   getCreatable(type: string): ElementDefinition | undefined {
     const definition = this.get(type)
     if (definition && this.isCreatable(definition)) {
@@ -349,10 +421,12 @@ export class ElementRegistry {
       })
   }
 
+  /** 当前可创建的定义列表，排序规则同 {@link ElementRegistry.list}。 */
   listCreatable(): ElementDefinition[] {
     return this.list().filter((definition) => this.isCreatable(definition))
   }
 
+  /** 注册元素定义；同类型已注册时抛出重复类型错误。 */
   register(definition: ElementDefinition): void {
     this.addRegistration(definition, false)
   }
@@ -406,6 +480,7 @@ export class ElementRegistry {
     }
   }
 
+  /** 订阅注册表变更（注册、注销、覆盖、预览附着与工具启停）；返回解绑函数。 */
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener)
     return () => {
@@ -432,6 +507,7 @@ export class ElementRegistry {
     })
   }
 
+  /** 注销元素定义；返回是否存在该类型并被删除。 */
   unregister(type: string): boolean {
     const removed = this.registrations.delete(type)
     if (removed) {
@@ -510,6 +586,10 @@ export function hitTestNode(
   )
 }
 
+/**
+ * 执行元素分页能力：元素不可见或 `canPaginate` 返回 false 时返回 null。
+ * 能力执行异常时先尝试 `recoverPagination`，仍失败则记录告警并返回 SKIP_ELEMENT。
+ */
 export function paginateElement(
   registry: ElementRegistry,
   context: ElementPaginateContext,

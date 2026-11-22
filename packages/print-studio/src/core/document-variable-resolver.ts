@@ -12,6 +12,7 @@ import {
 import { createId } from './document-model'
 import { documentVariableRegistry } from './document-variables'
 
+/** 以 `$document` 为根键创建上下文：每个变量经 getter 惰性求值，读取时才调用 resolve。 */
 function createVariableContext(
   variables: DocumentVariableContext,
 ): DataContext {
@@ -25,6 +26,12 @@ function createVariableContext(
   return createDataContext({ $document: values })
 }
 
+/**
+ * 创建支持文档变量的打印数据上下文。
+ *
+ * - 传入 `variables`：文档变量立即求值并合入根数据。
+ * - 未传入：`$document.*` 表达式在求值时保持原样，交由后续阶段处理。
+ */
 export function createDocumentDataContext(
   input: Record<string, unknown>,
   variables?: DocumentVariableContext,
@@ -45,6 +52,7 @@ function isDocumentVariablePath(path: string): boolean {
   return path.startsWith('$document.')
 }
 
+/** 解析节点的字符串属性并以告警定位来源，返回新节点副本。 */
 function mapNodeStrings(
   node: ElementNode,
   resolveString: (text: string) => unknown,
@@ -62,6 +70,7 @@ function mapNodeStrings(
   })
 }
 
+/** 解析单个元素中的文档变量表达式：仅求值 `$document.*` 路径，其余绑定表达式保持原样。 */
 export function resolveDocumentVariableNode(
   node: ElementNode,
   variables: DocumentVariableContext,
@@ -78,6 +87,7 @@ export function resolveDocumentVariableNode(
   )
 }
 
+/** 逐页构建文档变量上下文（页码、页数、当前时间等）并对页面元素应用 resolveNode。 */
 function mapDocumentVariables(
   document: PrintDocument,
   resolveNode: (
@@ -104,6 +114,14 @@ function mapDocumentVariables(
   }
 }
 
+/**
+ * 解析文档中全部元素的文档变量表达式，返回新文档。
+ *
+ * @example
+ * ```ts
+ * const resolved = resolveDocumentVariables(document, new WarningCollector())
+ * ```
+ */
 export function resolveDocumentVariables(
   document: PrintDocument,
   warnings = new WarningCollector(),
@@ -116,6 +134,10 @@ export function resolveDocumentVariables(
   )
 }
 
+/**
+ * 创建文档变量的两阶段绑定会话：第一阶段上下文把 `$document.*` 表达式替换为占位标记，
+ * 使其余绑定先行求值；第二阶段 `resolve()` 在展开后的文档上逐页求值这些表达式并回填结果。
+ */
 export function createDocumentBindingSession(input: Record<string, unknown>) {
   const context = createDocumentDataContext(input)
   const prefix = `\u0000${createId('binding')}:`

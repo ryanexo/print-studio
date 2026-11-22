@@ -10,8 +10,15 @@ import {
 } from '@/elements/pen/geometry'
 import { trans } from '@/locales/runtime'
 
+/** 钢笔路径元素类型标识（type `pen-path`）。 */
 export const PEN_ELEMENT_TYPE = 'pen-path'
 
+/**
+ * 创建钢笔路径元素定义：点驱动的贝塞尔曲线图形，几何真身是锚点序列
+ * （props.anchors，路径局部视口坐标），支持闭合与填充；
+ * 排版边界按曲线实际极值与描边计算（getLayoutBounds）。
+ * 每次调用返回全新定义实例，供需要独立副本的装配场景使用。
+ */
 export function createPenElement(): ElementDefinition {
   return {
     createProps() {
@@ -152,4 +159,5 @@ export function createPenElement(): ElementDefinition {
   }
 }
 
+/** 内置钢笔路径元素定义（type `pen-path`）。 */
 export const penElement = createPenElement()

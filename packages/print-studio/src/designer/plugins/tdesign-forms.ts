@@ -75,6 +75,7 @@ function releaseShared(): void {
   }
 }
 
+/** TDesign 表单扩展插件：向共享 s-form 注册表注册设计器专属控件与检查器控件。 */
 export const tdesignFormsPlugin: DesignerPlugin = {
   get description() {
     return trans('designer.tdesignForms.pluginDescription')
