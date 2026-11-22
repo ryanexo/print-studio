@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { Decimal } from 'decimal.js'
+import { computed, h, ref } from 'vue'
 
 import type { SchemaFieldType } from '@/core/types'
 import type {
@@ -8,24 +9,27 @@ import type {
   TableSummary,
 } from '@/elements/table/table-style'
 
+import PopupLayerTooltip from '@/components/popup-layer/popup-layer-tooltip.vue'
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
 import { isFormatterCompatible } from '@/core/binding-formatters'
 import {
   createChildContext,
   createDataContext,
+  formatValue,
   guessColumnBind,
   resolvePath,
 } from '@/core/data-context'
 import { buildSampleInput, inferSourceSchema } from '@/core/data-source'
 import { findBindingField } from '@/core/data-source-path'
-import {
-  DEFAULT_DECIMAL_ROUNDING,
-  MAX_DECIMAL_DIGITS,
-} from '@/core/decimal-value'
+import { DEFAULT_DECIMAL_ROUNDING } from '@/core/decimal-value'
 import HintText from '@/designer/components/ui/hint-text.vue'
 import Icon from '@/designer/components/ui/icon.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { useInspectorLayout } from '@/designer/context/inspector-layout'
+import {
+  DEFAULT_TABLE_SUMMARY_DIGITS,
+  MAX_TABLE_SUMMARY_DIGITS,
+} from '@/elements/table/table-style'
 import { trans } from '@/locales/runtime'
 
 import BindingPicker from '../binding/binding-picker.vue'
@@ -216,12 +220,23 @@ const summaryTypeOptions = computed(() => {
   ]
 })
 
+const summaryMenuPopupProps = computed(() => {
+  return { ...popupProps.value, destroyOnClose: true }
+})
+
+const summaryDigitsAutoHint = computed(() => {
+  return trans('designer.fieldTable.summaryDigitsAutoHint', {
+    digits: DEFAULT_TABLE_SUMMARY_DIGITS,
+  })
+})
+
 const summaryDigitsOptions = computed(() => [
-  {
-    label: trans('designer.fieldTable.summaryDigitsAutoOption'),
-    value: 'auto',
-  },
-  ...Array.from({ length: MAX_DECIMAL_DIGITS + 1 }, (_, digits) => {
+  createSummaryHintOption(
+    'auto',
+    trans('designer.fieldTable.summaryDigitsAutoOption'),
+    summaryDigitsAutoHint.value,
+  ),
+  ...Array.from({ length: MAX_TABLE_SUMMARY_DIGITS + 1 }, (_, digits) => {
     return { label: String(digits), value: digits }
   }),
 ])
@@ -238,14 +253,58 @@ const summaryRoundingKeys = [
   'designer.fieldTable.summaryRoundingHalfFloorOption',
 ]
 
+const summaryRoundingExample = {
+  digits: 1,
+  negativeInput: new Decimal('-123456.25'),
+  positiveInput: new Decimal('123456.25'),
+}
+
 const summaryRoundingOptions = computed(() =>
   ([DEFAULT_DECIMAL_ROUNDING, 1, 0, 2, 3, 5, 6, 7, 8] as const).map((mode) => {
-    return {
-      label: trans(summaryRoundingKeys[mode]),
-      value: mode,
-    }
+    const { digits, negativeInput, positiveInput } = summaryRoundingExample
+    const args = [String(digits)]
+    const hint = trans('designer.fieldTable.summaryRoundingExample', {
+      digits,
+      negative: formatValue(negativeInput, 'number', args, mode),
+      negativeInput: negativeInput.toString(),
+      positive: formatValue(positiveInput, 'number', args, mode),
+      positiveInput: positiveInput.toString(),
+    })
+
+    return createSummaryHintOption(mode, trans(summaryRoundingKeys[mode]), hint)
   }),
 )
+
+/**
+ * 构建带工具提示的汇总设置选项，选中后仍显示普通标签。
+ * @param value - 选项值。
+ * @param label - 选项及选中值的标签。
+ * @param hint - 悬停时展示的说明。
+ * @example createSummaryHintOption('auto', '自动', summaryDigitsAutoHint.value)
+ */
+function createSummaryHintOption<T extends number | string>(
+  value: T,
+  label: string,
+  hint: string,
+) {
+  return {
+    class: 'field-table__summary-option',
+    content: () => {
+      return h(PopupLayerTooltip, { content: hint }, () => {
+        return h(
+          'span',
+          {
+            class: 'field-table__summary-option-label flex w-full items-center',
+          },
+          label,
+        )
+      })
+    },
+    label,
+    title: '',
+    value,
+  }
+}
 
 function toggleAdvanced(index: number): void {
   expandedColumnIndex.value =
@@ -824,17 +883,22 @@ function setSummaryText(index: number, text: string): void {
               stacked
               :label="trans('designer.fieldTable.summaryDigitsTitle')"
             >
-              <t-select
-                :model-value="
-                  summary.columns[String(index)]?.precision?.digits ?? 'auto'
-                "
-                :popup-props="popupProps"
-                :options="summaryDigitsOptions"
-                @popup-visible-change="onVisibleChange"
-                @update:model-value="
-                  (value: unknown) => setSummaryDigits(index, value)
-                "
-              />
+              <popup-layer-tooltip
+                :content="summaryDigitsAutoHint"
+                :disabled="Boolean(summary.columns[String(index)]?.precision)"
+              >
+                <t-select
+                  :model-value="
+                    summary.columns[String(index)]?.precision?.digits ?? 'auto'
+                  "
+                  :popup-props="summaryMenuPopupProps"
+                  :options="summaryDigitsOptions"
+                  @popup-visible-change="onVisibleChange"
+                  @update:model-value="
+                    (value: unknown) => setSummaryDigits(index, value)
+                  "
+                />
+              </popup-layer-tooltip>
             </designer-field>
             <designer-field
               v-if="summary.columns[String(index)]?.precision"
@@ -846,7 +910,7 @@ function setSummaryText(index: number, text: string): void {
                   summary.columns[String(index)]?.precision?.rounding ??
                   DEFAULT_DECIMAL_ROUNDING
                 "
-                :popup-props="popupProps"
+                :popup-props="summaryMenuPopupProps"
                 :options="summaryRoundingOptions"
                 @popup-visible-change="onVisibleChange"
                 @update:model-value="
@@ -944,5 +1008,26 @@ function setSummaryText(index: number, text: string): void {
   .field-table__summary-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+</style>
+
+<style>
+.field-table__summary-option.t-select-option {
+  padding: 0;
+}
+
+.field-table__summary-option.t-select-option > span {
+  width: 100%;
+  min-height: inherit;
+}
+
+.field-table__summary-option-label {
+  min-height: inherit;
+  padding: 0 var(--td-comp-paddingLR-s);
+  box-sizing: border-box;
+}
+
+.field-table__summary-option.t-size-l .field-table__summary-option-label {
+  padding: 0 var(--td-comp-paddingLR-m);
 }
 </style>

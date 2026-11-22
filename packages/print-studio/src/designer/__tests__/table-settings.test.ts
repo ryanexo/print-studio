@@ -492,17 +492,60 @@ describe('table settings', () => {
       summary: { columns: { '0': { type: 'sum' } } },
     })
 
-    const selects = () => columns[0].findAllComponents({ name: 'TSelect' })
+    function selects() {
+      return columns[0].findAllComponents({ name: 'TSelect' })
+    }
+
+    const tooltip = { name: 'TTooltip' }
+    const digitsOptions = selects()[1].props('options') as Array<{
+      content?: () => ReturnType<typeof import('vue').h>
+      value: number | string
+    }>
+    expect(digitsOptions.map((option) => option.value)).toEqual([
+      'auto',
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+    ])
+    const autoTooltip = columns[0].getComponent(tooltip)
+    expect(autoTooltip.props('content')).toContain('最多保留 4 位小数')
+    expect(autoTooltip.props('disabled')).toBe(false)
+    const autoOption = mount({ render: digitsOptions[0].content })
+    wrappers.push(autoOption)
+    expect(autoOption.getComponent(tooltip).props('content')).toContain(
+      '最多保留 4 位小数',
+    )
     selects()[1].vm.$emit('update:modelValue', 0)
     await nextTick()
     expect(selects()).toHaveLength(3)
     expect(editor.emitted('update:propsObject')?.at(-1)?.[0]).toMatchObject({
       summary: { columns: { '0': { precision: { digits: 0, rounding: 4 } } } },
     })
-    expect(selects()[2].props('options')).toContainEqual({
-      label: '截断（向零）',
-      value: 1,
-    })
+    expect(autoTooltip.props('disabled')).toBe(true)
+    const roundingOptions = selects()[2].props('options') as Array<{
+      class?: string
+      content: () => ReturnType<typeof import('vue').h>
+      value: number
+    }>
+    expect(roundingOptions).toHaveLength(9)
+    for (const option of roundingOptions) {
+      const optionWrapper = mount({ render: option.content })
+      wrappers.push(optionWrapper)
+      const content = optionWrapper.getComponent(tooltip).props('content')
+      expect(content).toContain('舍入后为')
+      if (option.value === 2) {
+        expect(content).toContain('-123456.25 舍入后为 -123456.2')
+      }
+      if (option.value === 3) {
+        expect(content).toContain('-123456.25 舍入后为 -123456.3')
+      }
+    }
     selects()[2].vm.$emit('update:modelValue', 1)
     selects()[1].vm.$emit('update:modelValue', 2)
     await nextTick()

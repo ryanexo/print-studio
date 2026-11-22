@@ -8,10 +8,7 @@
 import type { Decimal } from 'decimal.js'
 
 import { isPlainObject } from '@/core/data-context'
-import {
-  DEFAULT_DECIMAL_ROUNDING,
-  MAX_DECIMAL_DIGITS,
-} from '@/core/decimal-value'
+import { DEFAULT_DECIMAL_ROUNDING } from '@/core/decimal-value'
 import { isNoColor } from '@/core/render/color'
 import { ptToMm, PX_PER_MM } from '@/core/units'
 import { trans } from '@/locales/runtime'
@@ -141,6 +138,12 @@ export interface TableMergeRule {
   fields?: string[]
   type: 'fields'
 }
+
+/** 未指定汇总精度且列无数字格式时，结果最多保留的小数位数。 */
+export const DEFAULT_TABLE_SUMMARY_DIGITS = 4
+
+/** 汇总列显式指定的小数位数上限。 */
+export const MAX_TABLE_SUMMARY_DIGITS = 8
 
 /**
  * 求和结束后使用的小数位数和 Decimal 舍入模式。
@@ -398,7 +401,7 @@ function toSummaryPrecision(raw: unknown): TableSummaryPrecision | undefined {
     typeof raw.digits !== 'number' ||
     !Number.isInteger(raw.digits) ||
     raw.digits < 0 ||
-    raw.digits > MAX_DECIMAL_DIGITS
+    raw.digits > MAX_TABLE_SUMMARY_DIGITS
   ) {
     return undefined
   }

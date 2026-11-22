@@ -129,4 +129,4 @@
 - “给图片元素增加可绑定属性，通过元素定义声明字段，复用数据绑定和属性面板机制。”
 - “为循环区块增加排布能力，复用文档展开流程，不引入第二份文档状态。”
 
-提交前检查：标准名称是否一致、是否复用共享字段或注册入口、是否误改 JSON/API 标识、是否将显示名称相同误解为底层几何完全相同。架构与扩展约束仍以 [architecture.md](architecture.md)、[coding-rules.md](coding-rules.md)、[extension-guide.md](extension-guide.md) 为准。
+提交前检查：标准名称是否一致、是否复用共享字段或注册入口、是否误改 JSON/API 标识、是否将显示名称相同误解为底层几何完全相同。架构与扩展约束仍以 [architecture.md](architecture.md)、[coding-rules.md](rules.md)、[extension-guide.md](extension.md) 为准。

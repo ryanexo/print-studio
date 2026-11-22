@@ -28,6 +28,21 @@ pnpm dev
 
 启动后访问终端显示的地址，即可使用独立设计器。也可以直接打开[在线演练场](https://print-studio-docs.github.io/playground/index.html)体验。
 
+### 前后端业务示例
+
+仓库提供了一个可直接演示的生产报工后台示例：
+
+- [`apps/example-frontend/`](apps/example-frontend/)：基于 Vue 3、Vite 和 TypeScript，演示模板设计与保存、订单筛选、多选打印、分页预览和浏览器打印。
+- [`apps/example-backend/`](apps/example-backend/)：基于 Node.js、Express 和 TypeScript，提供订单、模板和模板组件等 API，使用内存中的示例数据。
+
+```bash
+pnpm example:dev
+```
+
+启动后访问 `http://127.0.0.1:5189/example/` 
+
+详细 API 和演示步骤见 [`apps/example-backend/README.md`](apps/example-backend/README.md)。
+
 ## 集成到业务系统
 
 安装发布包：
@@ -90,7 +105,7 @@ const studio = useDesigner()
 
 ---
 
-### 不挂载设计器：打印与导出 PDF
+### 不挂载设计器，直接输出
 
 有现成模板时，任何前端项目都可以直接使用 `/printer` 入口。以下两个函数接收 `PrintDocument` 模板对象；`orderNo` 是示例数据键，应按模板中的数据绑定替换。
 
@@ -116,9 +131,7 @@ export async function exportOrderPdf(template, orderNo) {
 
 从 hiprint 迁移已有模板时，可使用[模板转换器](https://print-studio-docs.github.io/guide/template-converter)或调用 `@printstack/print-studio/hiprint` 的 `convertHiprintTemplate`。
 
-## 开发
-
-命令命名遵循「目标:动作」：`docs:`、`example:`、`server:`、`lib:`（SDK 发布产物）、`web:`（独立设计器）为场景前缀；`dev`、`build`、`test`、`e2e`、`typecheck`、`lint`、`format` 为全局入口。
+## 命令
 
 | 命令 | 说明 |
 | --- | --- |
@@ -138,18 +151,6 @@ export async function exportOrderPdf(template, orderNo) {
 | `pnpm format` / `pnpm format:check` | Prettier 格式化或检查 |
 | `pnpm lib:pack` / `pnpm lib:publish` / `pnpm lib:publish:dry-run` | 打包或发布 `dist/lib` 发布产物 |
 
-提交前必须通过 `pnpm build`。开发约束和扩展方式见 [AGENTS.md](AGENTS.md)。
-
-### 前后端业务示例
-
-仓库提供了一个可直接演示的生产报工后台示例，由 [`apps/example-frontend/`](apps/example-frontend/) 和 [`apps/example-backend/`](apps/example-backend/) 组成。它通过 Express API 维护订单、模板和模板组件，前端提供模板设计、保存、订单筛选、多选打印、分页预览和浏览器打印完整链路。
-
-```bash
-pnpm example:dev
-```
-
-启动后访问 `http://127.0.0.1:5189/example/`。详细 API 和演示步骤见 [`apps/example-backend/README.md`](apps/example-backend/README.md)。
-
 ## 项目结构
 
 | 路径 | 说明 |
@@ -157,13 +158,12 @@ pnpm example:dev
 | `apps/designer-web/` | 通过库公开入口部署独立设计器 |
 | `packages/saas/` | 独立发布的 SaaS 集成插件 |
 | `apps/saas-server/` | SaaS 服务端及浏览器渲染入口 |
-| `apps/example-frontend/`、`apps/example-backend/` | 生产报工业务示例 |
+| [`apps/example-frontend/`](apps/example-frontend/) | 生产报工业务示例前端 |
+| [`apps/example-backend/`](apps/example-backend/) | 生产报工业务示例后端 |
 | `packages/print-studio/` | SDK 源码、构建与 npm 发布说明 |
 | `packages/example-contracts/` | 示例前后端共享的私有类型契约 |
 | `docs/` | 文档站、Playground 和在线设计器 |
 | `tests/` | 端到端、服务端及文档测试 |
-
-在仓库根目录运行 `pnpm install --frozen-lockfile`。Turborepo 按 workspace 依赖安排构建并复用本地缓存。部署产物仍在根目录的 `dist/web`、`dist/server-render` 和 `dist/docs`。SDK 版本由 `packages/print-studio/package.json` 管理，`pnpm lib:pack` 和 `pnpm lib:publish:dry-run` 仍使用 `dist/lib` 的发布产物。
 
 ## 文档
 
