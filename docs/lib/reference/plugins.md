@@ -62,7 +62,9 @@ const plugin = definePlugin({
 })
 ```
 
-`ElementDefinition` 完整能力：`createProps / normalizeProps / inspectorSections / toHtml / toPdf / measureSize / canPaginate / paginate / recoverPagination / overflow / pointBased / inlineEditable / fileDrop / resolveBindings / getMinSize / snapResizeHeight / getResources / worker` 等。核心字段说明见 [table 元素页](./element-table) 的能力清单。
+`ElementDefinition` 完整能力：`createProps / normalizeProps / inspectorSections / toHtml / toPdf / measureSize / canPaginate / paginate / recoverPagination / overflow / pointBased / inlineEditable / fileDrop / resolveBindings / getLayoutBounds / getMinSize / snapResizeHeight / getResources / worker` 等。核心字段说明见 [table 元素页](./element-table) 的能力清单。
+
+`getLayoutBounds(node)` 可为异形元素提供页面坐标系中的轴对齐排版包围盒（毫米）。返回值应计入元素的缩放、旋转和超出节点矩形的可见内容；未声明或返回 `undefined` 时，使用旋转后的节点矩形。循环区块和跟随块复用此能力，选框和操作手柄不受影响。PDF 输出旋转元素时，光栅化区域同时覆盖此边界和旋转后的节点矩形。
 
 `snapResizeHeight({ height, node, page, threshold, width })` 可在未旋转的单选元素自由缩放底边时提供自定义高度（单位为毫米）。垂直方向未命中现有吸附目标时才调用；返回 `undefined` 保留原高度。
 

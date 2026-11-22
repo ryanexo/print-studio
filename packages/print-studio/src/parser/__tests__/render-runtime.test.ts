@@ -177,6 +177,23 @@ describe('render execution routing', () => {
     expect(getWorkerCapabilities(document, false).html).toBe(true)
   })
 
+  it('keeps custom layout bounds on the same thread as document expansion', () => {
+    const release = elementRegistry.registerScoped(
+      {
+        ...rectElement,
+        getLayoutBounds(node) {
+          return { height: 2, width: 5, x: node.x, y: node.y }
+        },
+      },
+      true,
+    )
+    disposers.push(release)
+
+    const document = documentWith('rect')
+    expect(getWorkerCapabilities(document, true).expand).toBe(false)
+    expect(getWorkerCapabilities(document, false).html).toBe(true)
+  })
+
   it('checks inherited template elements as well as page elements', () => {
     const document = documentWith('rect')
     const page = createPage()

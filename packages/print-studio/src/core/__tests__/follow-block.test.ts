@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { registerBuiltinElements } from '@/elements'
+import { createAnchor } from '@/elements/pen/geometry'
 import * as textStyle from '@/elements/shared/text-style'
 
 import type { FollowBlock, PrintDocument } from '../types'
@@ -455,6 +456,33 @@ describe('follow blocks', () => {
     expect(
       nodes.find((node) => node.props.text === 'Declaration')?.y,
     ).toBeCloseTo(fragment.y + fragment.height + 2)
+  })
+
+  it('places a follow target below the previous repeat using its painted top', () => {
+    const { block, document, footer, page } = fixture()
+    page.elements[0].height = 35
+    const pen = createElement('pen-path', {
+      height: 20,
+      props: {
+        anchors: [createAnchor({ x: 0, y: 5 }), createAnchor({ x: 20, y: 5 })],
+        strokeWidth: 4,
+        viewHeight: 10,
+        viewWidth: 20,
+      },
+      rotation: 90,
+      width: 20,
+      x: 15,
+      y: 40,
+    })
+    page.elements.push(pen)
+    block.target = { id: pen.id, kind: 'element' }
+
+    const result = expandDocument(document, { items: [{ name: 'Item' }] })
+    expect(result.warnings).toEqual([])
+    expect(result.document.pages).toHaveLength(1)
+    const nodes = result.document.pages[0].elements
+    expect(nodes.find((node) => node.id === pen.id)?.y).toBe(47)
+    expect(nodes.find((node) => node.id === footer.id)?.y).toBe(71)
   })
 
   it('uses rotated target bounds and preserves point coordinates on continuation', () => {

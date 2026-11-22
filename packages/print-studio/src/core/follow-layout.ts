@@ -1,31 +1,28 @@
+import type { ElementRegistry } from './element-registry'
 import type { Rect } from './geometry'
-import type {
-  ElementLayoutPatch,
-  ElementNode,
-  FollowBlock,
-  PrintDocument,
-} from './types'
+import type { ElementLayoutPatch, FollowBlock, PrintDocument } from './types'
 
+import { elementRegistry } from './element-registry'
 import { validateFollowBlocks } from './follow-block'
-import { rotatedAabb, translateNodePatch, unionRects } from './geometry'
-
-export function getLayoutBounds(nodes: ElementNode[]): null | Rect {
-  return unionRects(nodes.map((node) => rotatedAabb(node, node.rotation)))
-}
+import { translateNodePatch } from './geometry'
+import { getLayoutBounds } from './layout-bounds'
 
 export function computeFollowLayout(
   document: PrintDocument,
+  elements: ElementRegistry = elementRegistry,
 ): ElementLayoutPatch[] {
-  return resolveFollowLayout(document).patches
+  return resolveFollowLayout(document, elements).patches
 }
 
 export function computeFollowGapUpdates(
   document: PrintDocument,
   movedElementIds: readonly string[],
   reshapedElementIds: readonly string[] = [],
+  elements: ElementRegistry = elementRegistry,
 ): { gap: number; id: string }[] {
   return resolveFollowLayout(
     document,
+    elements,
     new Set(movedElementIds),
     new Set(reshapedElementIds),
   ).gaps
@@ -33,6 +30,7 @@ export function computeFollowGapUpdates(
 
 function resolveFollowLayout(
   document: PrintDocument,
+  elements: ElementRegistry,
   movedElementIds = new Set<string>(),
   reshapedElementIds = new Set<string>(),
 ): { gaps: { gap: number; id: string }[]; patches: ElementLayoutPatch[] } {
@@ -61,6 +59,7 @@ function resolveFollowLayout(
           const node = nodes.get(id)
           return node ? [node] : []
         }),
+        elements,
       )
     }
 

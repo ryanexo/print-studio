@@ -6,8 +6,9 @@ import { nextTick } from 'vue'
 import type { ElementNode, FollowBlock, PrintDocument } from '@/core/types'
 
 import { expandDocument } from '@/core/document-expand'
-import { computeFollowLayout, getLayoutBounds } from '@/core/follow-layout'
+import { computeFollowLayout } from '@/core/follow-layout'
 import { translateNodePatch } from '@/core/geometry'
+import { getLayoutBounds } from '@/core/layout-bounds'
 import { registerBuiltinElements } from '@/elements'
 
 import { getEditorContext } from '../context/editor-context'

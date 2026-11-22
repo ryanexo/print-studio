@@ -16,7 +16,7 @@ import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
 
 import { elementRegistry } from '@/core/element-registry'
 import { DesignerException } from '@/core/errors'
-import { rotatedAabb } from '@/core/geometry'
+import { rotatedAabb, unionRects } from '@/core/geometry'
 import { resolvePageBackground } from '@/core/render/color'
 import { reportElementFailure } from '@/core/render/element-warning'
 import { escapeHtml, styleToString } from '@/core/render/html'
@@ -157,10 +157,12 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       options.imageLoadTimeoutMs,
       options.signal,
     )
-    const aabb = rotatedAabb(
-      { height: node.height, width: node.width, x: node.x, y: node.y },
-      node.rotation,
-    )
+    const rotatedBounds = rotatedAabb(node, node.rotation)
+    const layoutBounds = definition.getLayoutBounds?.(node)
+    // 异形元素可能绘制到节点矩形外，不让光栅画布裁掉该部分。
+    const aabb = layoutBounds
+      ? (unionRects([rotatedBounds, layoutBounds]) ?? rotatedBounds)
+      : rotatedBounds
     // 参数 document（PrintDocument）遮蔽了全局 document，DOM 访问走 globalThis
     const canvas = globalThis.document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(aabb.width * rasterPxPerMm))

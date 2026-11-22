@@ -11,7 +11,11 @@ import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { clientToGlobal } from '@/core/coordinate-space'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { beginCanvasElementEdit } from '@/designer/interactions/canvas-element'
-import { penPathData, readPenPath } from '@/elements/pen/geometry'
+import {
+  createPenPageTransform,
+  penPathData,
+  readPenPath,
+} from '@/elements/pen/geometry'
 
 import type { PenControl } from './editing-geometry'
 
@@ -19,7 +23,6 @@ import {
   createPenEditPatch,
   movePenControl,
   penPointFromPage,
-  penPointToPage,
 } from './editing-geometry'
 import { penTrans } from './locale'
 
@@ -42,11 +45,13 @@ const drag = shallowRef<{
 }>()
 const pxPerMm = computed(() => store.view.pxPerMm)
 const pageAnchors = computed(() => {
-  return readPenPath(props.node.props).anchors.map((anchor) => {
+  const path = readPenPath(props.node.props)
+  const { toPage } = createPenPageTransform(props.node, path)
+  return path.anchors.map((anchor) => {
     return {
-      incoming: penPointToPage(props.node, anchor.incoming),
-      outgoing: penPointToPage(props.node, anchor.outgoing),
-      point: penPointToPage(props.node, anchor.point),
+      incoming: toPage(anchor.incoming),
+      outgoing: toPage(anchor.outgoing),
+      point: toPage(anchor.point),
     }
   })
 })

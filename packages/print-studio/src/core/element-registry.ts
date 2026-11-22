@@ -14,7 +14,7 @@ import type { jsPDF } from 'jspdf'
 import { trans } from '@/locales/runtime'
 
 import type { DataContext, WarningCollector } from './data-context'
-import type { Point } from './geometry'
+import type { Point, Rect } from './geometry'
 import type { PageLayout } from './page-layout'
 import type { RenderResources } from './render/fonts'
 import type { PdfDraw } from './render/pdf-draw'
@@ -153,6 +153,8 @@ export interface ElementDefinition {
   /** 拖拽创建时的默认尺寸（mm） */
   defaultSize: { height: number; width: number }
   fileDrop?: FileDropCapability
+  /** 页面毫米坐标中的排版 AABB；未声明或返回 undefined 时使用旋转后的节点矩形。 */
+  getLayoutBounds?: (node: ElementNode) => Rect | undefined
   /**
    * 元素的固有最小尺寸（mm）：画布缩放手柄 / 多选整体缩放的下限，
    * 例如表格不能缩小到行内容高度以下。未提供时使用全局默认最小值。

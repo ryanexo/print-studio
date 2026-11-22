@@ -3,6 +3,7 @@ import type { ElementDefinition } from '@/core/element-registry'
 import { isNoColor } from '@/core/render/color'
 import { escapeHtml } from '@/core/render/html'
 import {
+  getPenLayoutBounds,
   penPathData,
   penStrokeWidth,
   readPenPath,
@@ -25,6 +26,7 @@ export function createPenElement(): ElementDefinition {
       }
     },
     defaultSize: { height: 20, width: 40 },
+    getLayoutBounds: getPenLayoutBounds,
     getMinSize: () => {
       return { height: 0.1, width: 0.1 }
     },

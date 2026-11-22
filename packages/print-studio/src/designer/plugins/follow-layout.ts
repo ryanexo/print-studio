@@ -13,7 +13,7 @@ export const followLayoutPlugin: DesignerPlugin = {
           store.followBlock.syncGaps(movedElementIds, reshapedElementIds)
         }
 
-        return computeFollowLayout(document)
+        return computeFollowLayout(document, ctx.elements)
       },
     )
     store.layout.apply()

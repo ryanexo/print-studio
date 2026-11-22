@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
+import type { Rect } from '@/core/geometry'
 import type { PageNode, RepeatGroup } from '@/core/types'
 
-import { unionRects } from '@/core/geometry'
+import { getLayoutBounds } from '@/core/layout-bounds'
 import { useEditorContext } from '@/designer/context/editor-context'
+import { useElementRegistryQuery } from '@/designer/context/use-element-definition'
 import { beginMoveDrag } from '@/designer/interactions/move'
 import { trans } from '@/locales/runtime'
 
@@ -16,28 +16,19 @@ const props = defineProps<{
   pxPerMm: number
 }>()
 
-const store = useEditorContext().store()
+const ctx = useEditorContext()
+const store = ctx.store()
 
-const pageGroups = computed<RepeatGroup[]>(() => {
-  return store.repeatGroup.getByPage(props.page.id)
+const pageGroups = useElementRegistryQuery((elements) => {
+  return store.repeatGroup.getByPage(props.page.id).map((group) => {
+    return {
+      bounds: getLayoutBounds(store.repeatGroup.getMembers(group.id), elements),
+      group,
+    }
+  })
 })
 
-function memberBounds(group: RepeatGroup) {
-  const members = store.repeatGroup.getMembers(group.id)
-  return unionRects(
-    members.map((node) => {
-      return {
-        height: node.height,
-        width: node.width,
-        x: node.x,
-        y: node.y,
-      }
-    }),
-  )
-}
-
-function boundsStyle(group: RepeatGroup): Record<string, string> {
-  const bounds = memberBounds(group)
+function boundsStyle(bounds: null | Rect): Record<string, string> {
   if (!bounds) {
     return { display: 'none' }
   }
@@ -49,8 +40,7 @@ function boundsStyle(group: RepeatGroup): Record<string, string> {
   }
 }
 
-function badgeStyle(group: RepeatGroup): Record<string, string> {
-  const bounds = memberBounds(group)
+function badgeStyle(bounds: null | Rect): Record<string, string> {
   if (!bounds) {
     return { display: 'none' }
   }
@@ -82,14 +72,14 @@ function moveGroup(event: PointerEvent, group: RepeatGroup): void {
 </script>
 
 <template>
-  <template v-for="group in pageGroups" :key="group.id">
+  <template v-for="{ bounds, group } in pageGroups" :key="group.id">
     <!-- 区块包围盒（虚线框，不拦截元素交互） -->
     <div
       class="pointer-events-none absolute z-canvas-repeat rounded-sm border border-dashed"
       :class="
         isSelected(group) ? 'border-accent bg-accent/5' : 'border-accent/40'
       "
-      :style="boundsStyle(group)"
+      :style="boundsStyle(bounds)"
     ></div>
     <!-- 角标：显示名称与绑定集合，点击选中区块成员 -->
     <button
@@ -100,7 +90,7 @@ function moveGroup(event: PointerEvent, group: RepeatGroup): void {
           ? 'repeat-overlay__label--selected bg-accent text-on-accent'
           : 'bg-accent/85 text-on-accent hover:bg-accent'
       "
-      :style="badgeStyle(group)"
+      :style="badgeStyle(bounds)"
       :title="trans('designer.repeatOverlay.moveMembersTitle')"
       @pointerdown.stop="moveGroup($event, group)"
       @click.stop="selectGroup(group)"

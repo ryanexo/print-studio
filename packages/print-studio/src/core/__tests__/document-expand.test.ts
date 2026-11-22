@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { registerBuiltinElements } from '@/elements'
+import {
+  createBuiltinElementRegistry,
+  registerBuiltinElements,
+} from '@/elements'
+import { rectElement } from '@/elements/definitions/rect-element'
 import { tableElement } from '@/elements/definitions/table-element'
+import { createAnchor } from '@/elements/pen/geometry'
 
 import type { ElementNode, PrintDocument, RepeatGroup } from '../types'
 
@@ -11,6 +16,7 @@ import {
   createPage,
   deserializeDocument,
 } from '../document-model'
+import { getLayoutBounds } from '../layout-bounds'
 
 beforeEach(() => {
   registerBuiltinElements()
@@ -64,6 +70,95 @@ function createNodes(): ElementNode[] {
 }
 
 describe('document expansion', () => {
+  it('falls back to rotated node boxes for ordinary and undeclared geometry', () => {
+    const rect = createElement('rect', {
+      height: 10,
+      rotation: 90,
+      width: 20,
+      x: 10,
+      y: 20,
+    })
+    const pen = createElement('pen-path', {
+      height: 10,
+      width: 20,
+      x: 30,
+      y: 30,
+    })
+    expect(getLayoutBounds([])).toBeNull()
+    expect(getLayoutBounds([rect, pen])).toEqual({
+      height: 25,
+      width: 35,
+      x: 15,
+      y: 15,
+    })
+  })
+
+  it('uses isolated registry geometry for mixed repeat members', () => {
+    const registry = createBuiltinElementRegistry()
+    registry.register({
+      ...rectElement,
+      getLayoutBounds(node) {
+        return { height: 2, width: 5, x: node.x, y: node.y }
+      },
+      type: 'custom-layout-element',
+    })
+    const custom = createElement(
+      'custom-layout-element',
+      {
+        height: 38,
+        width: 25,
+        x: 36,
+        y: 25,
+      },
+      registry,
+    )
+    const start = createAnchor({ x: 0, y: 0 })
+    const end = createAnchor({ x: 20, y: 0 })
+    start.outgoing = { x: 0, y: 20 }
+    end.incoming = { x: 20, y: 20 }
+    const pen = createElement(
+      'pen-path',
+      {
+        height: 40,
+        props: {
+          anchors: [start, end],
+          strokeWidth: '{{ strokeWidth }}',
+          viewHeight: 20,
+          viewWidth: 20,
+        },
+        rotation: 90,
+        width: 20,
+        x: 35,
+        y: 10,
+      },
+      registry,
+    )
+    const bounds = getLayoutBounds([pen, custom], registry)
+    expect(bounds?.x).toBeCloseTo(34.6)
+    expect(bounds?.y).toBeCloseTo(19.8)
+    expect(bounds?.width).toBeCloseTo(30.8)
+    expect(bounds?.height).toBeCloseTo(20.4)
+
+    const template = createTemplate(
+      [custom, pen],
+      [{ elementIds: [custom.id, pen.id], positionMode: 'flow' }],
+    )
+    template.pages[0].width = 100
+    template.pages[0].height = 100
+    const result = expandDocument(
+      template,
+      { items: [{ strokeWidth: 4 }, { strokeWidth: 8 }] },
+      registry,
+    )
+    expect(result.warnings).toEqual([])
+    const pens = result.document.pages[0].elements.filter(
+      (node) => node.type === pen.type,
+    )
+    expect(pens).toHaveLength(2)
+    expect(pens[0].y).toBeCloseTo(11.8)
+    expect(pens[1].y).toBeCloseTo(39.8)
+  })
+
   it('renders 100 records on separate pages at their designed positions', () => {
     const template = createTemplate(createNodes(), [{ direction: 'page' }])
     const original = JSON.stringify(template)

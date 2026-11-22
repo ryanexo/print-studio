@@ -1,4 +1,5 @@
 import type { DataContext, WarningCollector } from './data-context'
+import type { ElementRegistry } from './element-registry'
 import type { PageLayout } from './page-layout'
 import type { MaterializedPlacement } from './repeat-expand'
 import type { RepeatLayoutCursor } from './repeat-layout'
@@ -19,8 +20,8 @@ import {
   SKIP_ELEMENT,
 } from './element-registry'
 import { layoutTargetKey } from './follow-block'
-import { getLayoutBounds } from './follow-layout'
 import { translateNodePatch } from './geometry'
+import { getElementLayoutBounds, getLayoutBounds } from './layout-bounds'
 import { getPageContentRect } from './page-layout'
 import { expandRepeatGroup } from './repeat-expand'
 
@@ -38,8 +39,6 @@ interface FlowRoot {
   target: LayoutTarget
   y: number
 }
-
-export { getLayoutBounds } from './follow-layout'
 
 export function expandFlowPage(options: FlowExpandContext): ElementNode[][] {
   const { context, document, page, warnings } = options
@@ -131,12 +130,13 @@ function createFlowRoots(
   groups: RepeatGroup[],
   nodes: ElementNode[],
 ): FlowRoot[] {
+  const registry = resolveElementRegistry(options.context)
   const roots: FlowRoot[] = []
   for (const group of groups) {
     const prototypes = options.page.elements.filter((node) =>
       group.elementIds.includes(node.id),
     )
-    const bounds = getLayoutBounds(prototypes)
+    const bounds = getLayoutBounds(prototypes, registry)
     if (!bounds) {
       continue
     }
@@ -156,10 +156,11 @@ function createFlowRoots(
     })
   }
   for (const node of nodes) {
+    const top = getElementLayoutBounds(node, registry).y
     roots.push({
-      expand: (cursor) => placeFlowElement(options, node, cursor),
+      expand: (cursor) => placeFlowElement(options, node, top, cursor),
       target: { id: node.id, kind: 'element' },
-      y: node.y,
+      y: top,
     })
   }
   return roots.sort((first, second) => first.y - second.y)
@@ -178,7 +179,7 @@ function placeFollowBlock(
         options.resolveNode?.(node) ??
         resolveElementNode(node, context, warnings),
     )
-  const bounds = getLayoutBounds(members)
+  const bounds = getLayoutBounds(members, resolveElementRegistry(context))
   if (!bounds) {
     return
   }
@@ -222,6 +223,7 @@ function placeFollowBlock(
 function* placeFlowElement(
   options: FlowExpandContext,
   source: ElementNode,
+  top: number,
   cursor: RepeatLayoutCursor,
 ): Generator<MaterializedPlacement> {
   const { getPage, warnings } = options
@@ -229,9 +231,10 @@ function* placeFlowElement(
   const draftIndex = cursor.draftIndex
   Object.assign(
     node,
-    translateNodePatch(node, 0, Math.max(node.y, cursor.bottomY) - node.y),
+    translateNodePatch(node, 0, Math.max(0, cursor.bottomY - top)),
   )
-  const chunks = paginateElement(resolveElementRegistry(options.context), {
+  const registry = resolveElementRegistry(options.context)
+  const chunks = paginateElement(registry, {
     getPage: (index) => getPage(draftIndex + index),
     node,
     page: getPage(draftIndex),
@@ -242,7 +245,7 @@ function* placeFlowElement(
     return
   }
   if (!chunks?.length) {
-    yield placeWholeElement(node, draftIndex, getPage)
+    yield placeWholeElement(node, draftIndex, getPage, registry)
     return
   }
 
@@ -256,8 +259,9 @@ function* placeFlowElement(
       translateNodePatch(copy, 0, (chunk.y ?? node.y) - node.y),
       { height: chunk.height, props: chunk.props },
     )
+    const bounds = getElementLayoutBounds(copy, registry)
     yield {
-      bottomY: copy.y + copy.height,
+      bottomY: bounds.y + bounds.height,
       draftIndex: draftIndex + index,
       elements: [copy],
     }
@@ -268,17 +272,15 @@ function placeWholeElement(
   node: ElementNode,
   draftIndex: number,
   getPage: (draftIndex: number) => PageLayout,
+  registry: ElementRegistry,
 ): MaterializedPlacement {
   let content = getPageContentRect(getPage(draftIndex))
-  let bounds = getLayoutBounds([node])
-  if (!bounds) {
-    throw new Error(`Missing element bounds: ${node.id}`)
-  }
+  let bounds = getElementLayoutBounds(node, registry)
   if (bounds.y + bounds.height > content.y + content.height + 0.000001) {
     draftIndex += 1
     content = getPageContentRect(getPage(draftIndex))
     Object.assign(node, translateNodePatch(node, 0, content.y - bounds.y))
-    bounds = getLayoutBounds([node]) ?? bounds
+    bounds = getElementLayoutBounds(node, registry)
   }
   return { bottomY: bounds.y + bounds.height, draftIndex, elements: [node] }
 }
