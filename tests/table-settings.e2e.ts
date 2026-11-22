@@ -826,6 +826,78 @@ test('edits table settings with navigation, search, live feedback and undo', asy
   expect(errors).toEqual([])
 })
 
+test('shows summary precision and rounding hints without blocking option selection', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const target =
+    page.frames().find((frame) => frame.url().includes('designer')) ?? page
+  await target.waitForFunction(() => Boolean(window.__designer))
+  await target.evaluate(() => {
+    const ctx = window.__designer
+    ctx.events.on('*', console.log)
+    const store = ctx.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.element.updateProps(node.id, {
+      summary: { columns: { '0': { type: 'sum' } }, enabled: true },
+    })
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+
+  const workspace = target.locator('.settings-workspace')
+  await workspace.getByRole('button', { exact: true, name: '汇总行' }).click()
+  await workspace.getByRole('button', { name: '汇总列配置' }).click()
+  const column = workspace.locator('.field-table__summary-column').first()
+  const digitsField = column
+    .locator('.designer-field')
+    .filter({ hasText: '小数位数' })
+  const options = target.locator('.t-select-option:visible')
+  const autoHint = target.getByText(
+    '沿用列的数字、千分位或货币格式；未设置时最多保留 4 位小数。',
+    { exact: true },
+  )
+
+  await digitsField.locator('.t-select').hover()
+  await expect(autoHint).toBeVisible()
+  await digitsField.locator('.t-select').click()
+  await expect(options).toHaveText([
+    '自动',
+    '0',
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+    '6',
+    '7',
+    '8',
+  ])
+  await options.getByText('自动', { exact: true }).hover()
+  await expect(autoHint).toBeVisible()
+  await options.getByText('8', { exact: true }).click()
+  await expect(options).toHaveCount(0)
+
+  const roundingField = column
+    .locator('.designer-field')
+    .filter({ hasText: '舍入方式' })
+  await roundingField.locator('.t-select').click()
+  const truncate = options.filter({ hasText: '截断（向零）' })
+  const roundingHint = target.getByText(
+    '保留 1 位小数：123456.25 舍入后为 123456.2；-123456.25 舍入后为 -123456.2',
+    { exact: true },
+  )
+  await truncate.hover()
+  await expect(roundingHint).toBeVisible()
+  await truncate.click()
+  await expect(options).toHaveCount(0)
+  await expect(roundingField.locator('input')).toHaveValue('截断（向零）')
+  await expect(roundingHint).toHaveCount(0)
+})
+
 test('returns from continuation layout to the original settings workspace', async ({
   page,
 }) => {

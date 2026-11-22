@@ -44,7 +44,7 @@
 | `core/pointer-drag.ts` | 发射 `drag:*` 事件 |
 | `CommandRegistry` | 发射 `command:*` 事件 |
 
-禁止在 store 或组件里直接 emit，也不得为扩展另建直连通道。监听使用 `ctx.events.on(...)`，必须保存返回的解绑函数并在卸载时清理。扩展步骤见 [extension-guide.md](extension-guide.md)。
+禁止在 store 或组件里直接 emit，也不得为扩展另建直连通道。监听使用 `ctx.events.on(...)`，必须保存返回的解绑函数并在卸载时清理。扩展步骤见 [extension-guide.md](extension.md)。
 
 插件生命周期由 `store.plugin.add` / `store.plugin.remove` action 派生；插件管理器不直接发射事件。事件绑定层统一订阅各子 store 的 `$onAction`，泛化动作名称使用 `<子域>.<动作>`，如 `action:guide.add`。子 store 内部需要被观察的组合调用通过 Pinia 的 action 包装保持可观察性。命令插件卸载时清理自身仍持有的命令，保留后续扩展覆盖项并恢复安装前被替换的定义。
 
@@ -71,4 +71,4 @@
 - 组件树错误经 ErrorBoundary / Vue errorHandler 汇入。
 - 独立异步任务，如定时器、回调，显式调用 `ctx.errors.capture(...)`。
 - 深异步链中已提示过、无需上报的中止使用 `SilentException`。
-- 展示策略通过规则扩展，不修改内核，具体方式见 [extension-guide.md](extension-guide.md)。
+- 展示策略通过规则扩展，不修改内核，具体方式见 [extension-guide.md](extension.md)。

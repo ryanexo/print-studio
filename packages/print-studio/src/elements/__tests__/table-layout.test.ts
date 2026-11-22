@@ -65,6 +65,18 @@ describe('table summary', () => {
     expect(resolveSummaryValues(props, [['1234.46']])[0]).toBe('¥1,234.5')
   })
 
+  it('keeps the column precision independent of the explicit summary limit', () => {
+    const props = createProps()
+    const column = props.columns[0]
+    column.format = { digits: 20, type: 'number' }
+    props.summary.columns = { '0': { type: 'sum' } }
+
+    expect(resolveCellText(0.5, column, props)).toBe('0.50000000000000000000')
+    expect(resolveSummaryValues(props, [['0.5']])[0]).toBe(
+      '0.50000000000000000000',
+    )
+  })
+
   it('keeps large fixed-precision totals in scientific notation', () => {
     const props = createProps()
     props.summary.columns = { '0': { precision: { digits: 2 }, type: 'sum' } }
@@ -77,14 +89,14 @@ describe('table summary', () => {
       ...createProps(),
       summary: {
         columns: {
-          '0': { precision: { digits: 20, rounding: 9 }, type: 'sum' },
-          '1': { precision: { digits: 21, rounding: 1 }, type: 'sum' },
+          '0': { precision: { digits: 8, rounding: 9 }, type: 'sum' },
+          '1': { precision: { digits: 9, rounding: 1 }, type: 'sum' },
           '2': { precision: { digits: 0, rounding: 0 }, type: 'text' },
         },
       },
     }) as unknown as TableProps
     expect(props.summary.columns['0'].precision).toEqual({
-      digits: 20,
+      digits: 8,
       rounding: 4,
     })
     expect(props.summary.columns['1'].precision).toBeUndefined()

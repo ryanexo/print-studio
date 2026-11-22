@@ -30,6 +30,7 @@ import { resolveTableCellStyle } from './table-cell-style'
 import { renderTableLayoutHtml } from './table-html'
 import { resolveTableMerges, sliceTableMerges } from './table-merges'
 import {
+  DEFAULT_TABLE_SUMMARY_DIGITS,
   isVisibleColor,
   resolveHeaderHeightMm,
   resolveRowHeightMm,
@@ -204,7 +205,9 @@ function formatTotal(
   if (format) {
     return formatTableValue(total, format)
   }
-  return total.toDecimalPlaces(4, DEFAULT_DECIMAL_ROUNDING).toString()
+  return total
+    .toDecimalPlaces(DEFAULT_TABLE_SUMMARY_DIGITS, DEFAULT_DECIMAL_ROUNDING)
+    .toString()
 }
 
 /** 汇总行各列文本：sum 求数值和 / text 自定义文本；无任何配置时首列显示"合计" */
