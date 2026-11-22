@@ -18,6 +18,7 @@ export default defineConfig(
     '**/dist/**',
     '**/dist-ssr/**',
     '**/lib/**',
+    'docs/**',
     '**/coverage/**',
     '**/test-results/**',
     '**/playwright-report/**',

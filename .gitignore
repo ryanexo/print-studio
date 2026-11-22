@@ -7,11 +7,11 @@ dist
 .zcode
 
 *.zip
-docs/lib/api/
-docs/lib/.vitepress/cache/
-docs/lib/.vitepress/dist/
-docs/lib/public/playground/
-docs/lib/public/designer/
+docs/api/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+docs/public/playground/
+docs/public/designer/
 test-results/
 playwright-report/
 .saas-data/

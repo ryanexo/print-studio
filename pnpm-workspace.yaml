@@ -1,7 +1,7 @@
 packages:
   - apps/*
   - packages/*
-  - docs/lib
+  - docs
 
 allowBuilds:
   core-js: false

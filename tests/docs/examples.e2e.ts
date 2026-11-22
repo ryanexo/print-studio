@@ -695,7 +695,7 @@ for (const example of [
     )
     if (example.id === 'shelf-label') {
       const source = await readFile(
-        'docs/lib/examples/snippets/shelf-label.ts',
+        'docs/examples/snippets/shelf-label.ts',
         'utf8',
       )
       const downloading = page.waitForEvent('download')
