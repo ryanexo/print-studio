@@ -50,7 +50,8 @@ import {
   getElementMinSize,
 } from '@/core/element-transform'
 import { pruneFollowBlocks } from '@/core/follow-block'
-import { rotatedAabb, translateNodePatch } from '@/core/geometry'
+import { translateNodePatch } from '@/core/geometry'
+import { getElementLayoutBounds } from '@/core/layout-bounds'
 import {
   captureLayoutReferences,
   copyLayoutReferences,
@@ -674,10 +675,7 @@ export function createElementStore(deps: {
       return {
         items: nodes.map((node) => {
           return {
-            box: rotatedAabb(
-              { height: node.height, width: node.width, x: node.x, y: node.y },
-              node.rotation,
-            ),
+            box: getElementLayoutBounds(node, elements),
             id: node.id,
           }
         }),

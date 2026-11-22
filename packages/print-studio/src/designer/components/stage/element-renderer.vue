@@ -7,10 +7,14 @@ import type { ElementNode, PageNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
+import { getElementUnrotatedSelectionBox } from '@/core/layout-bounds'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { divider } from '@/designer/commands/menu-types'
 import { useEditorContext } from '@/designer/context/editor-context'
-import { useElementDefinition } from '@/designer/context/use-element-definition'
+import {
+  useElementDefinition,
+  useElementRegistryQuery,
+} from '@/designer/context/use-element-definition'
 import { beginMoveDrag } from '@/designer/interactions/move'
 import { toolOwnsInlineEdit } from '@/designer/tools'
 import { trans } from '@/locales/runtime'
@@ -27,8 +31,8 @@ const props = defineProps<{
   readOnly?: boolean
 }>()
 
-const store = useEditorContext().store()
 const ctx = useEditorContext()
+const store = ctx.store()
 
 const definition = useElementDefinition(() => {
   return props.node.type
@@ -72,6 +76,16 @@ const selected = computed(() => {
   return store.selection.has(props.node.id)
 })
 
+const hoverBoxStyle = useElementRegistryQuery((elements) => {
+  const bounds = getElementUnrotatedSelectionBox(props.node, elements)
+  return {
+    height: `${bounds.height * props.pxPerMm}px`,
+    left: `${(bounds.x - props.node.x) * props.pxPerMm}px`,
+    top: `${(bounds.y - props.node.y) * props.pxPerMm}px`,
+    width: `${bounds.width * props.pxPerMm}px`,
+  }
+})
+
 const wrapperStyle = computed(() => {
   const style: Record<string, string> = {
     ...nodeBoxStyle(props.node, props.pxPerMm),
@@ -101,15 +115,6 @@ const wrapperClass = computed(() => {
     classes.push(
       store.view.activeTool === 'hand' ? 'cursor-grab' : 'cursor-move',
     )
-  }
-  if (
-    hovered.value &&
-    !pointElement.value &&
-    !store.selection.has(props.node.id)
-  ) {
-    // 负偏移让高亮框画在元素边界内侧：线条描边顶满元素框，
-    // 外侧 outline 会在右端比线条多出 1px，导致无法对齐选择框调整长度
-    classes.push('outline outline-1 outline-accent/60 -outline-offset-1')
   }
   return classes
 })
@@ -408,6 +413,11 @@ watch(editing, (value) => {
         @leave="commitEdit"
       />
     </div>
+    <div
+      v-if="hovered && !pointElement && !selected"
+      class="element-renderer__hover pointer-events-none absolute outline outline-1 outline-accent/60 -outline-offset-1"
+      :style="hoverBoxStyle"
+    ></div>
   </div>
 </template>
 

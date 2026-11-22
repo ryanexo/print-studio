@@ -6,14 +6,16 @@
  *   供拖动选择框 / 定界框手柄时使用。
  */
 
+import type { ElementRegistry } from '@/core/element-registry'
 import type { Rect } from '@/core/geometry'
 import type { PageNode } from '@/core/types'
 
-import { rotatedAabb } from '@/core/geometry'
+import { getElementLayoutBounds } from '@/core/layout-bounds'
 import { getPageContentRect } from '@/core/page-layout'
 import { round } from '@/core/units'
 
 export interface SnapOptions {
+  elements?: ElementRegistry
   gridSize: number
   snapElements: boolean
   snapGrid: boolean
@@ -62,10 +64,7 @@ function collectTargets(
       if (excludeIds.has(node.id) || !node.visible) {
         continue
       }
-      const aabb = rotatedAabb(
-        { height: node.height, width: node.width, x: node.x, y: node.y },
-        node.rotation,
-      )
+      const aabb = getElementLayoutBounds(node, options.elements)
       v.push(aabb.x, aabb.x + aabb.width / 2, aabb.x + aabb.width)
       h.push(aabb.y, aabb.y + aabb.height / 2, aabb.y + aabb.height)
     }

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { registerBuiltinElements } from '@/elements'
+import { createAnchor } from '@/elements/pen/geometry'
 
 import ElementRenderer from '../components/stage/element-renderer.vue'
 import { getEditorContext } from '../context/editor-context'
@@ -143,6 +144,51 @@ describe('draft preview frame', () => {
   it('point-based draft (line) shows its own shape without bounding frame', () => {
     const { wrapper } = mountElement('line', true)
     expect(wrapper.classes()).not.toContain('element-draft-frame')
+  })
+})
+
+describe('hover frame', () => {
+  it('follows the painted pen bounds while excluding control handles', async () => {
+    const { node, store, wrapper } = mountElement('pen-path')
+    const first = createAnchor({ x: 0, y: 5 })
+    first.incoming = { x: -1000, y: -1000 }
+    const last = createAnchor({ x: 20, y: 5 })
+    last.outgoing = { x: 1000, y: 1000 }
+    store.element.update(node.id, {
+      height: 20,
+      props: {
+        ...node.props,
+        anchors: [first, last],
+        strokeWidth: 4,
+        viewHeight: 10,
+        viewWidth: 20,
+      },
+      rotation: 45,
+      width: 20,
+      x: 15,
+      y: 20,
+    })
+    await wrapper.trigger('pointerenter')
+    const frame = wrapper.get<HTMLElement>('.element-renderer__hover').element
+    expect([
+      frame.style.left,
+      frame.style.top,
+      frame.style.width,
+      frame.style.height,
+    ]).toEqual(['-8px', '24px', '96px', '32px'])
+    expect(wrapper.element.style.transform).toContain('rotate(45deg)')
+
+    store.element.updateProps(node.id, { strokeWidth: 8 })
+    await nextTick()
+    expect([
+      frame.style.left,
+      frame.style.top,
+      frame.style.width,
+      frame.style.height,
+    ]).toEqual(['-16px', '8px', '112px', '64px'])
+    store.selection.set([node.id])
+    await nextTick()
+    expect(wrapper.find('.element-renderer__hover').exists()).toBe(false)
   })
 })
 

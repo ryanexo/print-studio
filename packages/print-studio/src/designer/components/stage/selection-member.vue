@@ -4,6 +4,8 @@ import { computed } from 'vue'
 import type { ElementNode, PageNode } from '@/core/types'
 
 import { isPointNode } from '@/core/geometry'
+import { getElementSelectionBox } from '@/core/layout-bounds'
+import { useElementRegistryQuery } from '@/designer/context/use-element-definition'
 
 import { nodeBoxStyle } from './node-style'
 
@@ -17,6 +19,9 @@ const props = defineProps<{
   page: PageNode
   pxPerMm: number
 }>()
+const selectionBox = useElementRegistryQuery((elements) => {
+  return getElementSelectionBox(props.node, elements)
+})
 
 /** 高亮线 SVG：铺满整个页面 surface，线按页面像素坐标绘制（避免退化包围盒的 viewBox 问题） */
 const pointSvgStyle = computed<Record<string, string>>(() => {
@@ -29,7 +34,10 @@ const pointSvgStyle = computed<Record<string, string>>(() => {
 })
 
 function boxStyle(node: ElementNode): Record<string, string> {
-  return nodeBoxStyle(node, props.pxPerMm)
+  return nodeBoxStyle(
+    { ...selectionBox.value, rotation: node.rotation },
+    props.pxPerMm,
+  )
 }
 </script>
 

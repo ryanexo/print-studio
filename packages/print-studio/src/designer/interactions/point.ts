@@ -12,6 +12,7 @@ import type { EditorStore } from '@/designer/stores/editor-store'
 
 import { globalToLocal } from '@/core/coordinate-space'
 import { constrainPointToAngle, pointsNodePatch } from '@/core/geometry'
+import { getEditorElements } from '@/designer/services/editor-resources'
 import { getStageService } from '@/designer/services/stage-service'
 
 import type { SnapOptions } from './snap'
@@ -53,6 +54,7 @@ export function beginPointDrag(
     startSnapshot[pointIndex === 0 ? 1 : 0] ?? startSnapshot[pointIndex]
   const excludeIds = new Set([nodeId])
   const snapOptions: SnapOptions = {
+    elements: getEditorElements(store),
     gridSize: store.view.settings.gridSize,
     snapElements: store.view.settings.snapToElements,
     snapGrid: store.view.settings.snapToGrid,

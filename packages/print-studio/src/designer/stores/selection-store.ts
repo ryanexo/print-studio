@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
-import { computed, ref, toRefs, watch } from 'vue'
+import { computed, onScopeDispose, ref, toRefs, watch } from 'vue'
 
+import type { ElementRegistry } from '@/core/element-registry'
 import type { Rect } from '@/core/geometry'
 import type { ElementNode } from '@/core/types'
 
@@ -8,7 +9,8 @@ import {
   findElementContainer,
   iterateElementContainers,
 } from '@/core/document-model'
-import { rotatedAabb, unionRects } from '@/core/geometry'
+import { elementRegistry } from '@/core/element-registry'
+import { getLayoutBounds } from '@/core/layout-bounds'
 
 import type { createDocumentStore } from './document-store'
 import type { createGuideStore } from './guide-store'
@@ -26,10 +28,17 @@ function isSameIdSequence(firstIds: string[], secondIds: string[]): boolean {
 
 export function createSelectionStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
+  elements?: ElementRegistry
   guide: Pick<ReturnType<typeof createGuideStore>, 'find'>
   scope: Pick<ReturnType<typeof createScopeStore>, 'active'>
 }) {
   return defineStore('editor-selection', ({ action }) => {
+    const elements = deps.elements ?? elementRegistry
+    const elementsRevision = ref(0)
+    const unsubscribe = elements.subscribe(() => {
+      elementsRevision.value += 1
+    })
+    onScopeDispose(unsubscribe)
     const { data: document } = toRefs(deps.document)
     const { active: activeContainer } = toRefs(deps.scope)
 
@@ -110,18 +119,12 @@ export function createSelectionStore(deps: {
     })
 
     const selectionBounds = computed<null | Rect>(() => {
+      void elementsRevision.value
       const nodes = selectedNodes.value
       if (nodes.length === 0) {
         return null
       }
-      return unionRects(
-        nodes.map((node) =>
-          rotatedAabb(
-            { height: node.height, width: node.width, x: node.x, y: node.y },
-            node.rotation,
-          ),
-        ),
-      )
+      return getLayoutBounds(nodes, elements)
     })
 
     /** 多选时的关键对象：对齐基准为「关键对象」时作为不动参照。 */

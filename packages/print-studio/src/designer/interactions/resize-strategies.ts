@@ -10,10 +10,12 @@ import {
 import {
   HANDLE_DIRS,
   nodeGeometrySnapshot,
+  rectCenter,
   resizeRectByHandle,
+  rotateVector,
   scaleNodePatch,
-  unionRects,
 } from '@/core/geometry'
+import { getElementSelectionBox, getLayoutBounds } from '@/core/layout-bounds'
 import { round } from '@/core/units'
 
 import type { SnapOptions } from './snap'
@@ -66,7 +68,7 @@ function applyEdgeSnapToRect(
     movingY,
     options.page,
     options.excludeIds,
-    options.snap,
+    { ...options.snap, elements: options.elements ?? options.snap.elements },
   )
   let rect = next
   if (movingX !== null && snap.dx !== 0) {
@@ -111,14 +113,57 @@ function applyEdgeSnapToRect(
   }
 }
 
+/** 沿局部轴将缩放后的选择框映射回节点矩形。 */
+function createSelectionResizeMapping(node: ElementNode, box: Rect) {
+  const nodeCenter = rectCenter(node)
+  const boxCenter = rectCenter(box)
+  const offset = rotateVector(
+    { x: nodeCenter.x - boxCenter.x, y: nodeCenter.y - boxCenter.y },
+    -node.rotation,
+  )
+  const widthFactor = box.width / node.width
+  const heightFactor = box.height / node.height
+
+  function toNodeRect(rect: Rect): Rect {
+    const center = rectCenter(rect)
+    const width = rect.width / widthFactor
+    const height = rect.height / heightFactor
+    const scaledOffset = rotateVector(
+      {
+        x: offset.x * (rect.width / box.width),
+        y: offset.y * (rect.height / box.height),
+      },
+      node.rotation,
+    )
+    return {
+      height,
+      width,
+      x: center.x + scaledOffset.x - width / 2,
+      y: center.y + scaledOffset.y - height / 2,
+    }
+  }
+
+  return { heightFactor, toNodeRect, widthFactor }
+}
+
 function createSingleResizeStrategy(
   node: ElementNode,
   options: ResizeOptions,
 ): ResizeStrategy {
-  const start = nodeGeometrySnapshot(node)
   const minimum = getElementMinSize(node, options.elements)
   const definition = (options.elements ?? elementRegistry).get(node.type)
-  const aspectRatio = definition?.aspectRatio
+  const box = getElementSelectionBox(node, options.elements)
+  const mapping =
+    box === node ? undefined : createSelectionResizeMapping(node, box)
+  const widthFactor = mapping?.widthFactor ?? 1
+  const heightFactor = mapping?.heightFactor ?? 1
+  const aspectRatio =
+    definition?.aspectRatio &&
+    (definition.aspectRatio * widthFactor) / heightFactor
+  const resizeMinimum = {
+    height: minimum.height * heightFactor,
+    width: minimum.width * widthFactor,
+  }
 
   return function resizeSingle(
     mouse,
@@ -126,7 +171,7 @@ function createSingleResizeStrategy(
     keepRatio = options.keepRatio,
   ) {
     const next = resizeRectByHandle(
-      start,
+      box,
       node.rotation,
       options.handle,
       mouse,
@@ -134,13 +179,13 @@ function createSingleResizeStrategy(
       {
         aspectRatio,
         keepRatio,
-        minHeight: minimum.height,
-        minWidth: minimum.width,
+        minHeight: resizeMinimum.height,
+        minWidth: resizeMinimum.width,
       },
     )
     const snapped =
       node.rotation === 0
-        ? applyEdgeSnapToRect(next, options, minimum)
+        ? applyEdgeSnapToRect(next, options, resizeMinimum)
         : { hasVerticalSnap: false, hLines: [], rect: next, vLines: [] }
     if (
       node.rotation === 0 &&
@@ -152,17 +197,17 @@ function createSingleResizeStrategy(
     ) {
       const threshold = options.snap.threshold
       const target = definition.snapResizeHeight({
-        height: next.height,
+        height: next.height / heightFactor,
         node,
         page: options.page,
         threshold,
-        width: snapped.rect.width,
+        width: snapped.rect.width / widthFactor,
       })
       if (target !== undefined) {
-        const height = round(target)
+        const height = round(target) * heightFactor
         if (
           Number.isFinite(height) &&
-          height >= minimum.height &&
+          height >= resizeMinimum.height &&
           Math.abs(height - next.height) <= threshold
         ) {
           snapped.rect.height = height
@@ -172,32 +217,49 @@ function createSingleResizeStrategy(
     if ((aspectRatio || keepRatio) && node.rotation === 0) {
       const directions = HANDLE_DIRS[options.handle]
       snapped.rect = resizeRectByHandle(
-        start,
+        box,
         0,
         options.handle,
         {
-          x: startPoint.x + directions.u * (snapped.rect.width - start.width),
-          y: startPoint.y + directions.v * (snapped.rect.height - start.height),
+          x: startPoint.x + directions.u * (snapped.rect.width - box.width),
+          y: startPoint.y + directions.v * (snapped.rect.height - box.height),
         },
         startPoint,
         {
           aspectRatio,
           keepRatio,
-          minHeight: minimum.height,
-          minWidth: minimum.width,
+          minHeight: resizeMinimum.height,
+          minWidth: resizeMinimum.width,
         },
       )
     }
 
-    const patch = constrainElementSize(node, snapped.rect, options.elements)
-    if (
-      HANDLE_DIRS[options.handle].v === -1 &&
-      typeof patch.height === 'number'
-    ) {
-      const extraHeight = patch.height - snapped.rect.height
-      const radians = (node.rotation * Math.PI) / 180
-      patch.x = snapped.rect.x + (Math.sin(radians) * extraHeight) / 2
-      patch.y = snapped.rect.y - ((1 + Math.cos(radians)) * extraHeight) / 2
+    const rect = mapping?.toNodeRect(snapped.rect) ?? snapped.rect
+    const patch = constrainElementSize(node, { ...rect }, options.elements)
+    const directions = HANDLE_DIRS[options.handle]
+    if (mapping) {
+      const widthDelta = (patch.width ?? rect.width) - rect.width
+      const heightDelta = (patch.height ?? rect.height) - rect.height
+      const boxOffset = rotateVector(
+        {
+          x: (directions.u * widthDelta * widthFactor) / 2,
+          y: (directions.v * heightDelta * heightFactor) / 2,
+        },
+        node.rotation,
+      )
+      const constrained = mapping.toNodeRect({
+        height: snapped.rect.height + heightDelta * heightFactor,
+        width: snapped.rect.width + widthDelta * widthFactor,
+        x: snapped.rect.x + boxOffset.x - (widthDelta * widthFactor) / 2,
+        y: snapped.rect.y + boxOffset.y - (heightDelta * heightFactor) / 2,
+      })
+      patch.x = constrained.x
+      patch.y = constrained.y
+    } else if (directions.v === -1 && typeof patch.height === 'number') {
+      const extraHeight = patch.height - rect.height
+      const offset = rotateVector({ x: 0, y: -extraHeight / 2 }, node.rotation)
+      patch.x = rect.x + offset.x
+      patch.y = rect.y + offset.y - extraHeight / 2
     }
     return {
       hLines: snapped.hLines,
@@ -214,7 +276,7 @@ function createGroupResizeStrategy(
   const snapshots = nodes.map((node) => {
     return { geometry: nodeGeometrySnapshot(node), node }
   })
-  const bounds = unionRects(snapshots.map((snapshot) => snapshot.geometry))
+  const bounds = getLayoutBounds(nodes, options.elements)
   if (!bounds) {
     return undefined
   }
@@ -240,8 +302,12 @@ function createGroupResizeStrategy(
       { minSize: 2 },
     )
     const snapped = applyEdgeSnapToRect(next, options, { height: 2, width: 2 })
-    let scaleX = Math.max(snapped.rect.width / bounds.width, minimumScale.x)
-    let scaleY = Math.max(snapped.rect.height / bounds.height, minimumScale.y)
+    let scaleX = getGroupScale(snapped.rect.width, bounds.width, minimumScale.x)
+    let scaleY = getGroupScale(
+      snapped.rect.height,
+      bounds.height,
+      minimumScale.y,
+    )
     if (keepRatio) {
       const scale = Math.max(scaleX, scaleY)
       scaleX = Math.max(scale, minimumScale.x)
@@ -263,6 +329,10 @@ function createGroupResizeStrategy(
       vLines: snapped.vLines,
     }
   }
+}
+
+function getGroupScale(size: number, start: number, minimum: number): number {
+  return Math.max(start > 0 ? size / start : 1, minimum)
 }
 
 function getMinimumGroupScale(

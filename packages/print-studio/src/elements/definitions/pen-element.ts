@@ -148,6 +148,7 @@ export function createPenElement(): ElementDefinition {
       pdf.restoreGraphicsState()
     },
     type: PEN_ELEMENT_TYPE,
+    useLayoutBoundsForSelection: true,
   }
 }
 

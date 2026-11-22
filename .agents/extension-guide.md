@@ -72,7 +72,7 @@
 - 预览组件只定义图形及几何命中区；锁定、草稿及工具模式下的交互权限由 `element-renderer.vue` 统一控制，覆盖子级显式声明的 `pointer-events`，各预览不得重复实现权限判断。
 - 锚定在画布对象上方、需要随画布同比例缩放的控件，统一复用 `designer/components/stage/canvas-control-style.ts` 的 `canvasControlStyle`，以 `pxPerMm` 计算缩放比例，并指定左侧或右侧锚点。控件的基准尺寸及与锚点的间距按 100% 缩放时的 CSS 像素定义；不对设计器面板或固定屏幕尺寸的操作柄应用该规则。
 - 元素专属结构化绑定通过 `ElementDefinition.resolveBindings` 声明，返回求值后的 `props` 与可选 `skipKeys`，避免通用表达式解析重复处理已生成的数据。
-- 节点矩形不足以表达排版边界时，在元素定义中实现 `getLayoutBounds(node)`，返回页面毫米坐标中的轴对齐包围盒。循环区块和跟随块共用核心排版边界计算，不在覆盖层重复推导。
+- 节点矩形不足以表达排版边界时，在元素定义中实现 `getLayoutBounds(node)`，返回页面毫米坐标中的轴对齐包围盒。循环区块、跟随块、对齐、吸附和多选整体包围盒共用核心排版边界计算。局部绘制边界随节点宽高同步缩放的元素，可声明 `useLayoutBoundsForSelection: true` 供悬停框和单选框复用。
 - 元素差异通过定义及能力钩子表达，禁止添加 `if (type === 'xxx')` 分支。
 - 元素属性统一通过 `core/element-props.ts` 合并 `createProps()` 默认值并执行 `normalizeProps`；创建、导入与输出共用。缺失及 `undefined` 使用默认值，嵌套配置由元素的幂等 `normalizeProps` 补全；输出必须在资源收集、尺寸测量与 worker 分发之前归一化，不在组件或字体处理器中另设默认值。
 - 新解析器实现 `DocumentParser` 接口，并通过 `parserRegistry.register(...)` 注册。国际化统一复用 `packages/print-studio/src/locales/runtime.ts` 的全局 vue-i18n 实例；该依赖不要求挂载 Vue 应用。

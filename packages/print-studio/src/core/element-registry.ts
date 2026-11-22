@@ -254,6 +254,8 @@ export interface ElementDefinition {
   transformFields?: InspectorField[]
   /** 全局唯一类型标识 */
   type: string
+  /** 选择框复用未旋转的排版边界；边界须随节点矩形在各局部轴上同步缩放。 */
+  useLayoutBoundsForSelection?: boolean
   worker?: {
     canExpand: (node: ElementNode) => boolean
     html: boolean

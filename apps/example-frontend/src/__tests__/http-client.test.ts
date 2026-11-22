@@ -206,6 +206,33 @@ describe('example HTTP client', () => {
     expect(query.signal.aborted).toBe(true)
   })
 
+  it('rejects a query created with an already-aborted external signal', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const adapter = vi.fn(createJsonAdapter({ code: '00000', data: {} }))
+    const query = orderApi.list({}, { adapter, signal: controller.signal })
+
+    expect(query.signal.aborted).toBe(true)
+    await expect(query.result).rejects.toThrow()
+    expect(adapter).not.toHaveBeenCalled()
+  })
+
+  it('releases the external abort listener after a successful query', async () => {
+    const controller = new AbortController()
+    const removeListener = vi.spyOn(controller.signal, 'removeEventListener')
+    const adapter = createJsonAdapter({
+      code: '00000',
+      data: { total: 0 },
+      msg: 'ok',
+    })
+    const query = orderApi.list({}, { adapter, signal: controller.signal })
+
+    await expect(query.result).resolves.toEqual({ total: 0 })
+    expect(removeListener).toHaveBeenCalledWith('abort', expect.any(Function))
+    controller.abort()
+    expect(query.signal.aborted).toBe(false)
+  })
+
   it('honours an injected validator policy over the default one', async () => {
     const adapter = createJsonAdapter({ code: 'X', data: { ok: true } })
     const client = createHttpClient(
