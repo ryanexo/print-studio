@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useEventListener, useStyleTag, useWindowSize } from '@vueuse/core'
-import { computed, inject } from 'vue'
+import { computed, inject, normalizeClass } from 'vue'
 
 import type { PanelColumn } from '@/designer/stores/types'
 
@@ -109,6 +109,17 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
         <panel-column-view
           v-for="column in panel.floatingColumns"
           :key="column.id"
+          :data-component="
+            normalizeClass([
+              [
+                'panel-dock__floating',
+                {
+                  ['panel-dock__floating--dragging']:
+                    panel.drag?.columnId === column.id,
+                },
+              ],
+            ])
+          "
           :class="[
             bem('panel-dock__floating'),
             {
@@ -128,6 +139,17 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
         />
         <div
           v-if="interactions.preview.value"
+          :data-component="
+            normalizeClass([
+              [
+                'panel-dock__preview',
+                {
+                  ['panel-dock__preview--insertion']:
+                    interactions.preview.value.insertion,
+                },
+              ],
+            ])
+          "
           class="fixed pointer-events-none"
           :class="[
             bem('panel-dock__preview'),
@@ -149,27 +171,27 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
 </template>
 
 <style scoped>
-.ps-panel-dock__floating {
+[data-component~='panel-dock__floating'] {
   position: absolute;
   isolation: isolate;
   pointer-events: auto;
 }
-.ps-panel-dock__floating--dragging {
+[data-component~='panel-dock__floating--dragging'] {
   z-index: 2;
   pointer-events: none;
   opacity: 0.6;
   outline: 1px solid var(--color-accent);
 }
-.ps-panel-dock__floating--dragging :deep(*) {
+[data-component~='panel-dock__floating--dragging'] :deep(*) {
   pointer-events: none !important;
 }
-.ps-panel-dock__preview {
+[data-component~='panel-dock__preview'] {
   z-index: 1;
   background: color-mix(in srgb, var(--color-accent) 16%, transparent);
   outline: 2px solid var(--color-accent);
   outline-offset: -2px;
 }
-.ps-panel-dock__preview--insertion {
+[data-component~='panel-dock__preview--insertion'] {
   background: var(--color-accent);
   outline: none;
 }

@@ -37,7 +37,7 @@ describe('overflow row', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
       function (this: HTMLElement) {
         return {
-          width: this.classList.contains('ps-overflow-row__trigger')
+          width: this.matches('[data-component~="overflow-row__trigger"]')
             ? 60
             : fieldWidth,
         } as DOMRect
@@ -73,15 +73,18 @@ describe('overflow row', () => {
     await nextTick()
     expect(
       wrapper
-        .findAll('.ps-overflow-row > .ps-overflow-row__item input')
+        .findAll(
+          '[data-component~="overflow-row"] > [data-component~="overflow-row__item"] input',
+        )
         .map((input) => input.attributes('data-field')),
     ).toEqual(['first'])
-    const second = wrapper.get('.ps-overflow-row__popup [data-field="second"]')
-      .element as HTMLInputElement
+    const second = wrapper.get(
+      '[data-component~="overflow-row__popup"] [data-field="second"]',
+    ).element as HTMLInputElement
     second.value = 'unfinished edit'
     expect(
       wrapper
-        .findAll('.ps-overflow-row__popup input')
+        .findAll('[data-component~="overflow-row__popup"] input')
         .map((input) => input.attributes('data-field')),
     ).toEqual(['second', 'third'])
     availableWidth = 70
@@ -89,21 +92,25 @@ describe('overflow row', () => {
     await nextTick()
     expect(
       wrapper
-        .findAll('.ps-overflow-row__popup input')
+        .findAll('[data-component~="overflow-row__popup"] input')
         .map((input) => input.attributes('data-field')),
     ).toEqual(['first', 'second', 'third'])
     availableWidth = 400
     observer.measure()
     await nextTick()
     expect(
-      wrapper.findAll('.ps-overflow-row > .ps-overflow-row__item input'),
+      wrapper.findAll(
+        '[data-component~="overflow-row"] > [data-component~="overflow-row__item"] input',
+      ),
     ).toHaveLength(3)
     expect(wrapper.get('[data-field="second"]').element).toBe(second)
     expect(second.value).toBe('unfinished edit')
     availableWidth = 70
     observer.measure()
     await nextTick()
-    expect(wrapper.findAll('.ps-overflow-row__popup input')).toHaveLength(3)
+    expect(
+      wrapper.findAll('[data-component~="overflow-row__popup"] input'),
+    ).toHaveLength(3)
     expect(mounted).toBe(3)
     expect(unmounted).toBe(0)
 
@@ -113,7 +120,9 @@ describe('overflow row', () => {
     await nextTick()
     expect(
       wrapper
-        .findAll('.ps-overflow-row > .ps-overflow-row__item input')
+        .findAll(
+          '[data-component~="overflow-row"] > [data-component~="overflow-row__item"] input',
+        )
         .map((input) => input.attributes('data-field')),
     ).toEqual(['first'])
     expect(wrapper.get('[data-field="second"]').element).toBe(second)

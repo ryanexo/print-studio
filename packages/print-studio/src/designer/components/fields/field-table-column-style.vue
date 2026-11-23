@@ -97,6 +97,7 @@ function updateBorders(value: unknown): void {
 
 <template>
   <designer-field-group
+    data-test-part="table-column-style"
     :class="bem('table-column-style')"
     :label="
       trans(
@@ -120,6 +121,7 @@ function updateBorders(value: unknown): void {
     />
     <div
       v-if="!inherited"
+      data-test-part="table-column-style__grid"
       class="mt-3 flex flex-col gap-2"
       :class="bem('table-column-style__grid')"
     >

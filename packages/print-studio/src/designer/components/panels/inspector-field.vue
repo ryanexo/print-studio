@@ -290,6 +290,7 @@ watch(
   >
     <div
       v-if="binding && stacked"
+      data-component="inspector-field__binding"
       class="flex flex-wrap items-center [gap:6px_12px] mb-2"
       :class="bem('inspector-field__binding')"
     >
@@ -306,6 +307,7 @@ watch(
       </t-button>
     </div>
     <div
+      data-component="inspector-field__input"
       class="relative"
       :class="bem('inspector-field__input')"
       @focusout="captureTextSelection"
@@ -319,6 +321,7 @@ watch(
       <span
         v-if="changeNotice"
         :key="noticeRevision"
+        data-component="inspector-field__highlight"
         class="absolute pointer-events-none rounded-[var(--td-radius-default)] [inset:0]"
         :class="bem('inspector-field__highlight')"
         aria-hidden="true"
@@ -349,6 +352,7 @@ watch(
       fieldVisible &&
       (changeNotice || feedback?.error || (isBound && currentBindingPath))
     "
+    data-test-part="inspector-field__hints"
     class="flex flex-col gap-1 min-w-0 mb-2"
     :class="bem('inspector-field__hints')"
   >
@@ -395,10 +399,10 @@ watch(
 </template>
 
 <style scoped>
-.ps-inspector-field__input :deep(.t-form__item) {
+[data-component~='inspector-field__input'] :deep(.t-form__item) {
   margin-bottom: 0;
 }
-.ps-inspector-field__highlight {
+[data-component~='inspector-field__highlight'] {
   animation: inspector-field-highlight 700ms ease-out 1;
 }
 @keyframes inspector-field-highlight {
@@ -413,12 +417,12 @@ watch(
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ps-inspector-field__highlight {
+  [data-component~='inspector-field__highlight'] {
     animation: none;
   }
 }
 
-.ps-inspector-field__binding > .t-button {
+[data-component~='inspector-field__binding'] > .t-button {
   flex-shrink: 0;
 }
 </style>

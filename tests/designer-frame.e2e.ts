@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('uses matching BEM and TDesign prefixes in concurrent views and preview', async ({
+test('keeps custom BEM prefixes and TDesign styles in concurrent views and preview', async ({
   page,
 }) => {
   await page.goto('/tests/standalone-print-preview.html')
@@ -40,7 +40,7 @@ test('uses matching BEM and TDesign prefixes in concurrent views and preview', a
         const root = frame?.contentDocument?.querySelector(
           '[data-print-studio]',
         )
-        const button = root?.querySelector<HTMLElement>(`.${expected}-button`)
+        const button = root?.querySelector<HTMLElement>('.t-button')
         const view = frame?.contentWindow
         if (!frame || !root || !button || !view) {
           throw new Error(`Missing ${expected} designer elements`)
@@ -62,7 +62,7 @@ test('uses matching BEM and TDesign prefixes in concurrent views and preview', a
       const previewFrame = previewHost?.querySelector('iframe')
       const previewRoot =
         previewFrame?.contentDocument?.querySelector('.ps3-print-preview')
-      const previewButton = previewRoot?.querySelector('.ps3-button')
+      const previewButton = previewRoot?.querySelector('.t-button')
       const previewClasses = {
         button: Boolean(previewButton),
         frame: previewFrame?.className,
@@ -80,7 +80,7 @@ test('uses matching BEM and TDesign prefixes in concurrent views and preview', a
   for (const [index, prefix] of ['ps', 'ps2', 'ps3'].entries()) {
     expect(result.views[index]?.frameClass).toBe(`${prefix}-print-studio-frame`)
     expect(result.views[index]?.rootClass).toContain(`${prefix}-print-studio`)
-    expect(result.views[index]?.buttonClass).toContain(`${prefix}-button`)
+    expect(result.views[index]?.buttonClass).toContain('t-button')
     expect(result.views[index]?.style).toEqual(result.views[0]?.style)
   }
   expect(result.preview).toEqual({
@@ -113,7 +113,7 @@ test('styles custom prefixes in standalone development views', async ({
 
   const dialog = page.getByRole('dialog', { name: '模板库' })
   const panel = dialog.locator('[data-dialog-panel]')
-  const header = panel.locator('.ps2-dialog__header')
+  const header = panel.locator('.t-dialog__header')
   const refresh = dialog.getByRole('button', { name: '重新加载模板列表' })
   await expect(panel).toHaveClass(/\bps2-base-dialog\b/)
   await expect(panel).toHaveCSS('display', 'flex')
@@ -423,7 +423,7 @@ test('covers the entire minimum workspace when scrolling a small viewport', asyn
     window.__designer.commands.invoke('file.templateLibrary')
   })
   const mask = page.locator(
-    '[data-dialog-host][data-dialog-active="true"] .ps-dialog__mask',
+    '[data-dialog-host][data-dialog-active="true"] .t-dialog__mask',
   )
   await expect(mask).toBeVisible()
   const workspaceBounds = await workspace.boundingBox()
@@ -447,7 +447,7 @@ test('covers the entire minimum workspace when scrolling a small viewport', asyn
       window.innerWidth - 10,
       window.innerHeight - 10,
     )
-    return target?.classList.contains('ps-dialog__mask') ?? false
+    return target?.classList.contains('t-dialog__mask') ?? false
   })
   expect(hitMask).toBe(true)
 })
@@ -610,7 +610,7 @@ test('covers the minimum workspace in a small embedded designer', async ({
 }) => {
   await page.setViewportSize({ height: 900, width: 430 })
   await page.goto('/tests/designer-frame.html')
-  const frame = page.frameLocator('iframe.ps-print-studio-frame')
+  const frame = page.frameLocator('iframe[title="Print Studio"]')
   const workspace = frame.locator('[data-designer-shell]')
   await expect(workspace).toBeVisible()
   await page.evaluate(async () => {
@@ -621,7 +621,7 @@ test('covers the minimum workspace in a small embedded designer', async ({
     target.__designer.commands.invoke('file.templateLibrary')
   })
   const mask = frame.locator(
-    '[data-dialog-host][data-dialog-active="true"] .ps-dialog__mask',
+    '[data-dialog-host][data-dialog-active="true"] .t-dialog__mask',
   )
   await expect(mask).toBeVisible()
   const workspaceBounds = await workspace.boundingBox()
@@ -643,7 +643,7 @@ test('covers the minimum workspace in a small embedded designer', async ({
     )
     return (
       view.scrollX > 0 &&
-      (target?.classList.contains('ps-dialog__mask') ?? false)
+      (target?.classList.contains('t-dialog__mask') ?? false)
     )
   })
   expect(hitMask).toBe(true)
@@ -936,24 +936,24 @@ test('commits canvas variable text through the shared history and event flow', a
     return node.id
   })
   const element = page.locator(`[data-element-id="${nodeId}"]`)
-  await expect(element.locator('.ps-variable-text-preview')).toContainText(
-    '当前页码',
-  )
+  await expect(
+    element.locator('[data-test-part~="variable-text-preview"]'),
+  ).toContainText('当前页码')
   await element.dblclick()
-  const editor = element.locator('.ps-variable-text__editor')
+  const editor = element.locator('[data-component~="variable-text__editor"]')
   await expect(editor).toBeFocused()
   await editor.fill('Updated {{ $document.pageCount }}')
   await editor.press('Control+Enter')
   await expect(editor).toHaveCount(0)
-  await expect(element.locator('.ps-variable-text-preview')).toContainText(
-    'Updated',
-  )
+  await expect(
+    element.locator('[data-test-part~="variable-text-preview"]'),
+  ).toContainText('Updated')
   await page.evaluate(() => {
     window.__designer.store().history.undo()
   })
-  await expect(element.locator('.ps-variable-text-preview')).toHaveText(
-    '当前页码',
-  )
+  await expect(
+    element.locator('[data-test-part~="variable-text-preview"]'),
+  ).toHaveText('当前页码')
   expect(
     eventMessages.some((message) =>
       message.startsWith('action:element.update'),
@@ -980,7 +980,7 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
     await page.goto(
       `/tests/designer-frame.html?mode=${mode.replace('-lib', '')}${source}`,
     )
-    const frame = page.frameLocator('iframe.ps-print-studio-frame')
+    const frame = page.frameLocator('iframe[title="Print Studio"]')
     await expect(frame.locator('[data-designer-shell]')).toBeVisible()
     await page.evaluate(async () => {
       const target = window as unknown as Window & {
@@ -994,18 +994,24 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
     await expect(
       frame.getByText('学习使用 Print Studio', { exact: true }),
     ).toBeVisible()
-    await expect(page.locator('.ps-dialog__mask')).toHaveCount(0)
+    await expect(page.locator('.t-dialog__mask')).toHaveCount(0)
     await frame.getByRole('button', { name: '开始教程' }).click()
-    await expect(frame.locator('.ps-tutorial-guide__transport')).toBeVisible()
-    const tutorialPopup = frame.locator('.ps-tutorial-guide__popup')
+    await expect(
+      frame.locator('[data-component~="tutorial-guide__transport"]'),
+    ).toBeVisible()
+    const tutorialPopup = frame.locator(
+      '[data-component~="tutorial-guide__popup"]',
+    )
     await expect(tutorialPopup).toBeVisible()
     await tutorialPopup.locator('button[aria-pressed]').click()
-    await expect(
-      tutorialPopup.locator('.ps-tutorial-guide__content > strong'),
-    ).toHaveCSS('font-size', '13px')
-    await expect(
-      tutorialPopup.locator('.ps-tutorial-guide__content > p'),
-    ).toHaveCSS('font-size', '13px')
+    await expect(tutorialPopup.locator(':scope > strong')).toHaveCSS(
+      'font-size',
+      '13px',
+    )
+    await expect(tutorialPopup.locator(':scope > p')).toHaveCSS(
+      'font-size',
+      '13px',
+    )
     const next = tutorialPopup.getByRole('button', {
       exact: true,
       name: '知道了，下一步',
@@ -1021,9 +1027,14 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
       path: `test-results/designer-frame-tutorial-${mode}.png`,
     })
     await expect(
-      frame.locator('.ps-tutorial-guide__transport button').first(),
+      frame
+        .locator('[data-component~="tutorial-guide__transport"] button')
+        .first(),
     ).not.toHaveCSS('background-color', 'rgb(255, 0, 0)')
-    await frame.locator('.ps-tutorial-guide__transport button').last().click()
+    await frame
+      .locator('[data-component~="tutorial-guide__transport"] button')
+      .last()
+      .click()
     await expect(
       frame.getByText('如何处理教程中的设计？', { exact: true }),
     ).toBeVisible()
@@ -1057,7 +1068,9 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
       tutorial.open()
       window.__designer.commands.invoke('tutorial.start', 'delivery')
     })
-    await expect(frame.locator('.ps-tutorial-guide__transport')).toBeVisible()
+    await expect(
+      frame.locator('[data-component~="tutorial-guide__transport"]'),
+    ).toBeVisible()
     await page.evaluate(() => {
       const tutorial = window.__designer.store().tutorial
       while (tutorial.phase === 'running') {
@@ -1083,7 +1096,7 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
       target.stopEventLogging?.()
       target.designer.unmount()
     })
-    await expect(page.locator('iframe.ps-print-studio-frame')).toHaveCount(0)
+    await expect(page.locator('iframe[title="Print Studio"]')).toHaveCount(0)
   })
 }
 
@@ -1092,7 +1105,7 @@ test('keeps dialogs inside the embedded viewport on a small screen', async ({
 }) => {
   await page.setViewportSize({ height: 844, width: 390 })
   await page.goto('/tests/designer-frame.html')
-  const frame = page.frameLocator('iframe.ps-print-studio-frame')
+  const frame = page.frameLocator('iframe[title="Print Studio"]')
   await expect(frame.locator('[data-designer-shell]')).toBeVisible()
   await page.evaluate(async () => {
     const target = window as unknown as Window & {
@@ -1168,7 +1181,9 @@ for (const mode of ['body', 'container'] as const) {
         parent: frame.parentElement?.parentElement?.id || 'body',
         shell: Boolean(root.querySelector('[data-designer-shell]')),
         text: handle.element.contentDocument?.body.textContent,
-        toolbar: Boolean(root.querySelector('.ps-preview-dialog__toolbar')),
+        toolbar: Boolean(
+          root.querySelector('[data-component~="preview-dialog__toolbar"]'),
+        ),
         warnings: handle.warnings,
       }
     }, mode)
@@ -1331,7 +1346,9 @@ test('standalone preview also works from the built library entry', async ({
         '[data-print-studio-preview] > iframe',
       )
       const hasToolbar = Boolean(
-        frame?.contentDocument?.querySelector('.ps-preview-dialog__toolbar'),
+        frame?.contentDocument?.querySelector(
+          '[data-component~="preview-dialog__toolbar"]',
+        ),
       )
       handle.close()
       return {

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, normalizeClass } from 'vue'
 
 import type { PanelColumn, PanelGroup } from '@/designer/stores/types'
 
+import { mergeStudioParts } from '@/composables/studio-part-attrs'
 import { useClassPrefix } from '@/composables/use-class-prefix'
 import { clamp } from '@/core/units'
 import Icon from '@/designer/components/ui/icon.vue'
@@ -18,6 +19,8 @@ import type { PanelInteractions } from './use-panel-interactions'
 
 import InspectorButton from './inspector-button.vue'
 import PanelGroupView from './panel-group.vue'
+
+defineOptions({ inheritAttrs: false })
 
 const bem = useClassPrefix()
 
@@ -188,6 +191,21 @@ function focusColumn(): void {
 <template>
   <aside
     v-if="groups.length"
+    data-test-part="panel-column"
+    v-bind="$attrs"
+    :data-component="
+      mergeStudioParts(
+        $attrs['data-component'],
+        normalizeClass([
+          [
+            {
+              ['panel-column--collapsed']: collapsed,
+              ['panel-column--floating']: column.floating,
+            },
+          ],
+        ]),
+      )
+    "
     class="relative flex flex-col shrink-0 min-h-0 h-full border-l border-edge bg-panel"
     :class="[
       bem('panel-column'),
@@ -203,6 +221,7 @@ function focusColumn(): void {
   >
     <div
       v-if="!sectionPreview"
+      data-test-part="panel-column__bar"
       class="flex items-center shrink-0 bg-panel border-b border-edge cursor-move"
       :class="[
         bem('panel-column__bar'),
@@ -211,6 +230,7 @@ function focusColumn(): void {
       @pointerdown.self="startColumnDrag"
     >
       <div
+        data-test-part="panel-column__grip"
         class="flex items-center flex-1 h-full min-w-0 text-ink-dim pl-1.5"
         :class="bem('panel-column__grip')"
         :title="trans('designer.panelDock.moveColumnTitle')"
@@ -232,6 +252,7 @@ function focusColumn(): void {
         @click="commands.dispatch('file.templateLibrary')"
       />
       <button
+        data-component="panel-column__toggle"
         class="flex items-center justify-center shrink-0 cursor-pointer rounded-sm hover:bg-panel-3"
         :class="[
           bem('panel-column__toggle'),
@@ -264,6 +285,7 @@ function focusColumn(): void {
       </button>
     </div>
     <div
+      data-component="panel-column__groups"
       class="flex flex-col flex-1 min-h-0 overflow-y-auto"
       :class="[
         bem('panel-column__groups'),
@@ -272,6 +294,18 @@ function focusColumn(): void {
     >
       <template v-for="group in groups" :key="group.id">
         <panel-group-view
+          :data-component="
+            normalizeClass([
+              {
+                ['panel-column__content-sized']:
+                  !collapsed &&
+                  !group.collapsed &&
+                  expandedGroups.length > 1 &&
+                  usesContentHeight(group) &&
+                  !allContentSized,
+              },
+            ])
+          "
           :column="column"
           :group="group"
           :collapsed="collapsed"
@@ -296,6 +330,7 @@ function focusColumn(): void {
             !group.collapsed &&
             expandedGroups.length > 1
           "
+          data-test-part="panel-column__row-resize"
           class="flex h-1.5 shrink-0 cursor-row-resize touch-none items-center justify-center before:h-px before:w-6 before:rounded-full before:bg-edge-2 hover:bg-accent-soft hover:before:bg-accent"
           :class="bem('panel-column__row-resize')"
           role="separator"
@@ -320,6 +355,7 @@ function focusColumn(): void {
     ></div>
     <div
       v-if="column.floating && !collapsed && !sectionPreview"
+      data-test-part="panel-column__corner"
       class="absolute right-0 bottom-0 w-3.5 h-3.5 [cursor:nwse-resize] [background:linear-gradient(135deg,_transparent_60%,_var(--color-edge-2)_60%)]"
       :class="bem('panel-column__corner')"
       :title="trans('designer.panelDock.resizeFloatingTitle')"
@@ -329,21 +365,22 @@ function focusColumn(): void {
 </template>
 
 <style scoped>
-.ps-panel-column__content-sized {
+[data-component~='panel-column__content-sized'] {
   max-height: max(108px, 40%);
 }
 
-.ps-panel-column__toggle:focus-visible {
+[data-component~='panel-column__toggle']:focus-visible {
   outline: 1px solid var(--color-focus-border);
   outline-offset: -1px;
 }
 
-.ps-panel-column--floating {
+[data-component~='panel-column--floating'] {
   border: 1px solid var(--color-edge-2);
   box-shadow: 0 10px 28px var(--color-shadow);
 }
 
-.ps-panel-column--collapsed .ps-panel-column__groups {
+[data-component~='panel-column--collapsed']
+  [data-component~='panel-column__groups'] {
   overflow: auto;
   scrollbar-width: none;
 }

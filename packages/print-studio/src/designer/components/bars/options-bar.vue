@@ -239,10 +239,12 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
 
 <template>
   <div
+    data-test-part="options-bar"
     class="flex h-10 min-w-0 shrink-0 items-center gap-2 border-b border-edge bg-panel pl-3 pr-2"
     :class="bem('options-bar')"
   >
     <span
+      data-test-part="options-bar__context"
       class="max-w-44 shrink truncate text-compact text-ink-dim min-w-0"
       :class="bem('options-bar__context')"
       :title="optionContextLabel"

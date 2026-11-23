@@ -1,6 +1,5 @@
 import logoUrl from '@/assets/logo.png?url'
 import { createBem, resolveClassPrefix } from '@/core/bem'
-import { prefixStyles } from '@/designer/frame/class-prefix-styles'
 
 import css from './startup-loading.css?inline'
 
@@ -22,7 +21,7 @@ export function mountLoadingView(
   const prefix = resolveClassPrefix(classPrefix)
   const elements = buildLoadingView(parent.ownerDocument, fullscreen, prefix)
   const { element, retry } = elements
-  const unmount = attachLoadingView(parent, element, fullscreen, prefix)
+  const unmount = attachLoadingView(parent, element, fullscreen)
   retry.addEventListener('click', requestRetry)
 
   function requestRetry(): void {
@@ -54,6 +53,7 @@ function buildLoadingView(
     const element = owner.createElement(tag)
     if (part) {
       element.className = bem(part)
+      element.dataset.component = `startup-loading__${part}`
     }
     return element
   }
@@ -63,6 +63,9 @@ function buildLoadingView(
     bem(),
     fullscreen ? bem(undefined, 'fullscreen') : '',
   ].join(' ')
+  element.dataset.component = fullscreen
+    ? 'startup-loading startup-loading--fullscreen'
+    : 'startup-loading'
   element.dataset.startupLoading = ''
   const content = create('div', 'content')
 
@@ -108,11 +111,10 @@ function attachLoadingView(
   parent: HTMLElement,
   element: HTMLElement,
   fullscreen: boolean,
-  prefix: string,
 ): () => void {
   const owner = parent.ownerDocument
   const style = owner.createElement('style')
-  style.textContent = prefixStyles(css, prefix)
+  style.textContent = css
   owner.head.append(style)
 
   const originalPosition = parent.style.position

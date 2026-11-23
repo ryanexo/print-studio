@@ -94,11 +94,13 @@ function setNone(): void {
         :aria-label="trans('designer.canvasColorDialog.colorLabel')"
       >
         <span
+          data-test-part="field-color__swatch"
           class="block w-5 h-5 overflow-hidden [border:1px_solid_var(--color-edge-2)] [border-radius:var(--td-radius-small)] [background:repeating-conic-gradient(#fff_0%_25%,_#ccc_0%_50%)_0_0_/_8px_8px]"
           :class="bem('field-color__swatch')"
           aria-hidden="true"
         >
           <span
+            data-test-part="field-color__fill"
             class="block w-full h-full"
             :class="bem('field-color__fill')"
             :style="{ backgroundColor: mixed ? undefined : swatchValue }"

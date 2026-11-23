@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { normalizeClass } from 'vue'
+
 import type { Rect } from '@/core/geometry'
 import type { PageNode, RepeatGroup } from '@/core/types'
 
@@ -86,6 +88,14 @@ function moveGroup(event: PointerEvent, group: RepeatGroup): void {
     ></div>
     <!-- 角标：显示名称与绑定集合，点击选中区块成员 -->
     <button
+      :data-component="
+        normalizeClass([
+          [
+            'repeat-overlay__label',
+            isSelected(group) ? 'repeat-overlay__label--selected' : '',
+          ],
+        ])
+      "
       type="button"
       class="absolute z-canvas-repeat-label flex h-4.5 cursor-move items-center gap-1 rounded-sm px-1.5 text-caption shadow-sm"
       :class="[
@@ -102,6 +112,7 @@ function moveGroup(event: PointerEvent, group: RepeatGroup): void {
       <icon name="loop" class="h-3 w-3" />
       <span class="max-w-40 truncate">{{ group.name }}</span>
       <span
+        data-component="repeat-overlay__collection"
         class="max-w-30 truncate opacity-80"
         :class="bem('repeat-overlay__collection')"
       >
@@ -114,21 +125,24 @@ function moveGroup(event: PointerEvent, group: RepeatGroup): void {
 </template>
 
 <style>
-:root:not([theme-mode='light']) .ps-repeat-overlay__label {
+:root:not([theme-mode='light']) [data-component~='repeat-overlay__label'] {
   background-color: var(--color-accent-solid);
 }
 
 :root:not([theme-mode='light'])
-  .ps-repeat-overlay__label:is(:hover, :focus-visible) {
+  [data-component~='repeat-overlay__label']:is(:hover, :focus-visible) {
   background-color: var(--dark-primary-solid-hover);
 }
 
 :root:not([theme-mode='light'])
-  .ps-repeat-overlay__label:is(.ps-repeat-overlay__label--selected, :active) {
+  [data-component~='repeat-overlay__label']:is(
+    [data-component~='repeat-overlay__label--selected'],
+    :active
+  ) {
   background-color: var(--dark-primary-solid-active);
 }
 
-:root:not([theme-mode='light']) .ps-repeat-overlay__collection {
+:root:not([theme-mode='light']) [data-component~='repeat-overlay__collection'] {
   opacity: 1;
 }
 </style>

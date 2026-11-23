@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mergeStudioParts } from '@/composables/studio-part-attrs'
 import { useClassPrefix } from '@/composables/use-class-prefix'
 
 /**
@@ -7,6 +8,8 @@ import { useClassPrefix } from '@/composables/use-class-prefix'
  * 头部相对最近的滚动容器吸附；flush 供调用方自管内边距的场景（如整栏布局）。
  */
 import HintText from './hint-text.vue'
+
+defineOptions({ inheritAttrs: false })
 
 const bem = useClassPrefix()
 
@@ -23,12 +26,19 @@ withDefaults(
 </script>
 
 <template>
-  <div class="flex min-w-0 shrink-0 flex-col" :class="bem('form-block')">
+  <div
+    v-bind="$attrs"
+    :data-component="mergeStudioParts($attrs['data-component'], 'form-block')"
+    class="flex min-w-0 shrink-0 flex-col"
+    :class="bem('form-block')"
+  >
     <div
+      data-component="form-block__header"
       class="sticky top-0 flex shrink-0 items-center gap-2 border-b border-edge bg-panel-2 text-ink text-xs font-semibold [z-index:var(--z-index-panel-heading)] min-h-7.5 [padding:4px_12px] [border-top:1px_solid_var(--color-edge-2)]"
       :class="bem('form-block__header')"
     >
       <span
+        data-test-part="form-block__title"
         class="min-w-0 overflow-hidden whitespace-nowrap text-ellipsis"
         :class="bem('form-block__title')"
         :title="title"
@@ -38,17 +48,24 @@ withDefaults(
       <!-- 右侧操作区（可选）：标题行内嵌的小按钮等 -->
       <div
         v-if="$slots.actions"
+        data-test-part="form-block__actions"
         class="flex shrink-0 items-center gap-2 ml-auto"
         :class="bem('form-block__actions')"
       >
         <slot name="actions" />
       </div>
     </div>
-    <div v-if="hint" class="px-3 pt-2" :class="bem('form-block__hint')">
+    <div
+      v-if="hint"
+      data-component="form-block__hint"
+      class="px-3 pt-2"
+      :class="bem('form-block__hint')"
+    >
       <hint-text class="whitespace-pre-line" :text="hint" />
     </div>
     <!-- flush：纵向整栏布局并铺满剩余空间，供内部自带滚动的面板使用 -->
     <div
+      data-component="form-block__content"
       class="relative [z-index:0]"
       :class="[
         bem('form-block__content'),
@@ -61,15 +78,18 @@ withDefaults(
 </template>
 
 <style scoped>
-.ps-form-block {
+[data-component~='form-block'] {
   --form-block-sticky-offset: 30px;
 }
 
 /* 层级由嵌套结构决定，跨字段组件、插槽与面板统一生效。 */
-.ps-form-block :deep(.ps-form-block) {
+[data-component~='form-block'] :deep([data-component~='form-block']) {
   --form-block-sticky-offset: 0px;
 }
-.ps-form-block :deep(.ps-form-block > .ps-form-block__header) {
+[data-component~='form-block']
+  :deep(
+    [data-component~='form-block'] > [data-component~='form-block__header']
+  ) {
   position: static;
   z-index: auto;
   min-height: 26px;
@@ -81,8 +101,12 @@ withDefaults(
   font-size: 11px;
   font-weight: 500;
 }
-.ps-form-block :deep(.ps-form-block > .ps-form-block__hint),
-.ps-form-block :deep(.ps-form-block > .ps-form-block__content) {
+[data-component~='form-block']
+  :deep([data-component~='form-block'] > [data-component~='form-block__hint']),
+[data-component~='form-block']
+  :deep(
+    [data-component~='form-block'] > [data-component~='form-block__content']
+  ) {
   padding-right: 0;
   padding-left: 0;
 }

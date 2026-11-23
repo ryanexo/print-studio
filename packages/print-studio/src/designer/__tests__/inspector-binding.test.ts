@@ -59,7 +59,9 @@ function addNode(type = 'text'): ElementNode {
 }
 
 async function insertVariable(wrapper: VueWrapper): Promise<void> {
-  await wrapper.get('.ps-variable-text__insert').trigger('click')
+  await wrapper
+    .get('[data-test-part~="variable-text__insert"]')
+    .trigger('click')
   wrapper.getComponent(BindingPicker).vm.$emit('apply', 'order.id')
   await nextTick()
   await nextTick()
@@ -70,7 +72,9 @@ function selectEditorText(
   startOffset: number,
   endOffset: number,
 ): void {
-  const editor = wrapper.get('.ps-variable-text__editor').element
+  const editor = wrapper.get(
+    '[data-component~="variable-text__editor"]',
+  ).element
   const range = document.createRange()
   range.setStart(editor.firstChild as Text, startOffset)
   range.setEnd(editor.firstChild as Text, endOffset)
@@ -94,7 +98,7 @@ describe('inspector binding hints', () => {
         stacked,
         type: 'textarea',
       })
-      const chips = wrapper.findAll('.ps-variable-text__chip')
+      const chips = wrapper.findAll('[data-component~="variable-text__chip"]')
       expect(chips).toHaveLength(4)
       expect(
         chips.every((chip) => chip.attributes('contenteditable') === 'false'),
@@ -116,8 +120,12 @@ describe('inspector binding hints', () => {
       label: 'Rows',
       type: 'string',
     })
-    expect(wrapper.get('.ps-hint-text').text()).toContain('orders')
-    expect(wrapper.get('.ps-hint-text').text()).not.toContain('unrelated')
+    expect(wrapper.get('[data-component~="hint-text"]').text()).toContain(
+      'orders',
+    )
+    expect(wrapper.get('[data-component~="hint-text"]').text()).not.toContain(
+      'unrelated',
+    )
   })
 })
 

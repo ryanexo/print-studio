@@ -246,7 +246,9 @@ describe('inspector presentation', () => {
       const search = workspace.findComponent({ name: 'TInput' })
       search.vm.$emit('update:modelValue', 'header')
       await nextTick()
-      const scroll = workspace.get('.ps-settings-workspace__scroll').element
+      const scroll = workspace.get(
+        '[data-test-part~="settings-workspace__scroll"]',
+      ).element
       scroll.scrollTop = 120
       await ctx.commands.execute('continuation.editLayout', target.id)
       await nextTick()

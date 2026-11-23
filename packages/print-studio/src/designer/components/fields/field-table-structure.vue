@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useResizeObserver } from '@vueuse/core'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, normalizeClass, onBeforeUnmount, ref } from 'vue'
 
 import type { ElementNode } from '@/core/types'
 import type { TableProps } from '@/elements/table/table-style'
@@ -271,6 +271,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
+    data-component="table-structure"
     class="flex w-full min-w-0 flex-col gap-2"
     :class="bem('table-structure')"
     data-table-structure
@@ -353,10 +354,12 @@ onBeforeUnmount(() => {
         </div>
         <div
           ref="viewport"
+          data-test-part="table-structure__viewport"
           class="overflow-x-auto max-w-full"
           :class="bem('table-structure__viewport')"
         >
           <table
+            data-component="table-structure__table"
             class="w-full min-w-70 table-fixed border-collapse"
             :class="bem('table-structure__table')"
             :style="{ width: `${previewLayout.width}px` }"
@@ -379,6 +382,7 @@ onBeforeUnmount(() => {
                   @drop.prevent="!widthOnly && dropColumn(index)"
                 >
                   <button
+                    data-component="table-structure__column-button"
                     type="button"
                     class="flex-wrap flex items-center gap-2 w-full text-ink text-left bg-transparent border-0 cursor-pointer wrap-anywhere pr-2.5"
                     :class="bem('table-structure__column-button')"
@@ -414,6 +418,7 @@ onBeforeUnmount(() => {
                     placement="top"
                   >
                     <button
+                      data-test-part="table-structure__resize"
                       type="button"
                       class="absolute h-full border-0 text-ink-dim bg-transparent top-0 -right-1.75 [z-index:1] w-3.5 p-0 cursor-col-resize touch-none"
                       :class="bem('table-structure__resize')"
@@ -437,6 +442,14 @@ onBeforeUnmount(() => {
                   >
                     <th
                       v-if="!headerMap.covered.has(`${rowIndex}:${colIndex}`)"
+                      :data-component="
+                        normalizeClass([
+                          {
+                            ['table-structure__header--selected']:
+                              isHeaderSelected(rowIndex, colIndex),
+                          },
+                        ])
+                      "
                       :colspan="headerSpan(rowIndex, colIndex).colspan"
                       :rowspan="headerSpan(rowIndex, colIndex).rowspan"
                       :data-header-row="rowIndex"
@@ -455,6 +468,7 @@ onBeforeUnmount(() => {
                       </span>
                       <div
                         v-else
+                        data-component="table-structure__header-input"
                         :class="bem('table-structure__header-input')"
                         @click.shift="selectHeader(rowIndex, colIndex, true)"
                       >
@@ -488,6 +502,7 @@ onBeforeUnmount(() => {
                   :rowspan="cell.rowSpan"
                 >
                   <button
+                    data-component="table-structure__data"
                     type="button"
                     class="flex items-center gap-2 w-full text-ink text-left bg-transparent border-0 cursor-pointer wrap-anywhere"
                     :class="bem('table-structure__data')"
@@ -564,38 +579,42 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.ps-table-structure {
+[data-component~='table-structure'] {
   container-type: inline-size;
 }
 
-.ps-table-structure__header--selected {
+[data-component~='table-structure__header--selected'] {
   background: var(--td-brand-color-light);
   box-shadow: inset 0 0 0 1px var(--td-brand-color);
 }
-.ps-table-structure__header--selected :deep(.ps-variable-text) {
+[data-component~='table-structure__header--selected']
+  [data-component~='table-structure__header-input']
+  :deep([data-component~='variable-text']) {
   background: transparent;
 }
 
-.ps-table-structure__table th,
-.ps-table-structure__table td {
+[data-component~='table-structure__table'] th,
+[data-component~='table-structure__table'] td {
   padding: 4px;
   border: 1px solid var(--color-edge);
   font-weight: normal;
 }
-.ps-table-structure__column-button,
-.ps-table-structure__data {
+[data-component~='table-structure__column-button'],
+[data-component~='table-structure__data'] {
   min-height: 28px;
   padding: 4px;
 }
-.ps-table-structure__column-button[aria-pressed='true'] {
+[data-component~='table-structure__column-button'][aria-pressed='true'] {
   color: var(--td-brand-color);
   background: var(--td-brand-color-light);
 }
 
-.ps-table-structure__header-input :deep(.ps-variable-text) {
+[data-component~='table-structure__header-input']
+  :deep([data-component~='variable-text']) {
   background: var(--td-bg-color-specialcomponent);
 }
-.ps-table-structure__header-input :deep(.ps-variable-text__editor) {
+[data-component~='table-structure__header-input']
+  :deep([data-component~='variable-text__editor']) {
   font: inherit;
 }
 </style>

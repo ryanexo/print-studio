@@ -186,20 +186,24 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
       </t-button>
     </div>
     <div
+      data-component="field-table__merge-rules"
       class="flex flex-col gap-2 min-w-0"
       :class="bem('field-table__merge-rules')"
     >
       <div
         v-for="(rule, ruleIndex) in mergeRules"
         :key="ruleIndex"
+        data-test-part="field-table__merge-rule"
         class="min-w-0 border-b border-edge"
         :class="bem('field-table__merge-rule')"
       >
         <div
+          data-test-part="field-table__merge-toolbar"
           class="flex items-center gap-2 min-w-0"
           :class="bem('field-table__merge-toolbar')"
         >
           <button
+            data-component="field-table__merge-toggle"
             type="button"
             class="flex flex-1 items-center gap-2 min-w-0 border-0 bg-transparent text-ink text-left cursor-pointer min-h-9 [padding:6px_0] focus-visible:[outline:2px_solid_var(--td-brand-color)] focus-visible:[outline-offset:-2px]"
             :class="bem('field-table__merge-toggle')"
@@ -215,7 +219,10 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
               "
               class="h-3.5 w-3.5 shrink-0"
             />
-            <span :class="bem('field-table__merge-title')">
+            <span
+              data-component="field-table__merge-title"
+              :class="bem('field-table__merge-title')"
+            >
               {{
                 trans('elements.tableElement.mergeRuleTitle', {
                   number: ruleIndex + 1,
@@ -223,6 +230,7 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
               }}
             </span>
             <span
+              data-test-part="field-table__merge-summary"
               class="min-w-0 overflow-hidden whitespace-nowrap text-ink-dim text-compact text-ellipsis"
               :class="bem('field-table__merge-summary')"
               :title="ruleSummary(rule)"
@@ -231,6 +239,7 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
             </span>
           </button>
           <t-button
+            data-component="field-table__merge-remove"
             :class="bem('field-table__merge-remove')"
             variant="text"
             theme="danger"
@@ -245,10 +254,12 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
         <div
           v-show="expandedRuleIndex === ruleIndex"
           :id="`${ruleId}-${ruleIndex}`"
+          data-test-part="field-table__merge-content"
           class="flex flex-col gap-3 [padding:8px_0_12px]"
           :class="bem('field-table__merge-content')"
         >
           <div
+            data-component="field-table__merge-fields"
             class="grid [grid-template-columns:minmax(0,_1fr)] [gap:12px_16px]"
             :class="bem('field-table__merge-fields')"
           >
@@ -319,24 +330,25 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
 </template>
 
 <style scoped>
-.ps-field-table__merge-rules {
+[data-component~='field-table__merge-rules'] {
   container: merge-rules / inline-size;
 }
 
-.ps-field-table__merge-toggle {
+[data-component~='field-table__merge-toggle'] {
   font: inherit;
 }
 
-.ps-field-table__merge-title,
-.ps-field-table__merge-remove {
+[data-component~='field-table__merge-title'],
+[data-component~='field-table__merge-remove'] {
   flex-shrink: 0;
 }
 
-.ps-field-table__merge-fields > .ps-designer-field {
+[data-component~='field-table__merge-fields']
+  > [data-component~='designer-field'] {
   margin-bottom: 0;
 }
 @container merge-rules (min-width: 520px) {
-  .ps-field-table__merge-fields {
+  [data-component~='field-table__merge-fields'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

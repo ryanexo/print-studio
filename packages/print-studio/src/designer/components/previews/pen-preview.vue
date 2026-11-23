@@ -18,6 +18,7 @@ const data = computed(() => penPathData(path.value.anchors, path.value.closed))
 
 <template>
   <svg
+    data-test-part="pen-preview"
     width="100%"
     height="100%"
     :viewBox="`0 0 ${path.viewWidth} ${path.viewHeight}`"

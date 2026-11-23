@@ -29,15 +29,18 @@ provide(PopupContainerKey, () => root.value)
 </script>
 
 <template>
-  <div ref="root" class="relative w-full h-full" :class="bem('print-preview')">
-    <t-config-provider :global-config="{ classPrefix }">
-      <print-preview-dialog
-        v-if="props.preview"
-        :source="props.preview.source"
-        :timeout-ms="props.preview?.timeoutMs"
-        @ready="props.preview?.onReady"
-        @error="props.preview.onError"
-      />
-    </t-config-provider>
+  <div
+    ref="root"
+    data-print-studio
+    class="relative w-full h-full"
+    :class="bem('print-preview')"
+  >
+    <print-preview-dialog
+      v-if="props.preview"
+      :source="props.preview.source"
+      :timeout-ms="props.preview?.timeoutMs"
+      @ready="props.preview?.onReady"
+      @error="props.preview.onError"
+    />
   </div>
 </template>

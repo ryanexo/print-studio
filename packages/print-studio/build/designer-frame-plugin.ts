@@ -2,8 +2,10 @@ import type { Plugin } from 'vite'
 
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import postcss from 'postcss'
 import { build, mergeConfig } from 'vite'
 
+import { scopeToPrintStudio } from './scoped-css-plugin.ts'
 import { createSharedConfig } from './shared-config.ts'
 
 const sharedModules: Record<string, { exports: string[]; key: string }> = {
@@ -204,7 +206,12 @@ export function designerFramePlugin(): Plugin {
           return `export { default } from ${JSON.stringify(entry)}`
         }
         source ??= bundleFrame()
-        return source.then(({ css }) => `export default ${JSON.stringify(css)}`)
+        return source.then(async ({ css }) => {
+          const result = await postcss([scopeToPrintStudio()]).process(css, {
+            from: undefined,
+          })
+          return `export default ${JSON.stringify(result.css)}`
+        })
       }
     },
     name: 'print-studio-designer-frame',

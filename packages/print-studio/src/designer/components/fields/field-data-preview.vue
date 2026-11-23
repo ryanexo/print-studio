@@ -96,6 +96,7 @@ function cellValue(item: unknown, index: number, bind?: string): string {
         :class="bem('field-data-preview__table')"
       >
         <div
+          data-component="field-data-preview__row"
           class="grid min-h-6 min-w-0 items-center text-ink-dim text-compact bg-(--td-bg-color-secondarycontainer) [grid-template-columns:repeat(auto-fit,_minmax(0,_1fr))]"
           :class="[
             bem('field-data-preview__row'),
@@ -118,6 +119,7 @@ function cellValue(item: unknown, index: number, bind?: string): string {
         <div
           v-for="(item, rowIndex) in preview"
           :key="rowIndex"
+          data-component="field-data-preview__row"
           class="grid min-h-6 min-w-0 items-center [grid-template-columns:repeat(auto-fit,_minmax(0,_1fr))]"
           :class="bem('field-data-preview__row')"
         >
@@ -145,7 +147,8 @@ function cellValue(item: unknown, index: number, bind?: string): string {
 </template>
 
 <style scoped>
-.ps-field-data-preview__row + .ps-field-data-preview__row {
+[data-component~='field-data-preview__row']
+  + [data-component~='field-data-preview__row'] {
   border-top: 1px solid var(--color-edge);
 }
 </style>

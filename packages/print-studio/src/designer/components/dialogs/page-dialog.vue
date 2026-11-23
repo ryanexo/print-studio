@@ -459,6 +459,7 @@ watch(
   >
     <designer-field
       v-if="inheritedTemplate"
+      data-test-part="page-dialog__inheritance"
       :class="bem('page-dialog__inheritance')"
       :help="
         trans('designer.pageDialog.inheritedLayoutMessage', {

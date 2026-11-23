@@ -25,7 +25,7 @@ Vue 项目可改用 `useDesigner()`（见 [Vue 集成](./vue-designer)）；已�
 <ApiParams
   label="选项"
   :rows="[
-    { name: 'classPrefix', type: 'string', default: &quot;'ps'&quot;, description: '设计器 BEM 与 TDesign 组件类名前缀；以小写字母开头，允许小写字母、数字及单个连字符分隔的非空段' },
+    { name: 'classPrefix', type: 'string', default: &quot;'ps'&quot;, description: '设计器自有 BEM 类名前缀；以小写字母开头，允许小写字母、数字及单个连字符分隔的非空段' },
     { name: 'initialDocument', type: 'PrintDocument', description: '初始文档；传入完整文档对象作为初始内容，优先于自动草稿，仅在未提供该选项时读取草稿' },
     { name: 'createDocument', type: '() => PrintDocument', description: '自定义新建文档工厂；用于「新建文档」与无 initialDocument 且无存储文档时的初始文档工厂，两个场景均缺省时，新建为种子文档、初始为内置欢迎模板，工厂返回的文档必须至少包含一页' },
     { name: 'storage', type: 'DocumentStorage | false', default: 'false', description: '自动草稿存储；默认 false 不启用，传入存储对象启用，形状为 { get(): string | null; set(document: string): void }，草稿以 JSON 字符串读写' },
@@ -147,7 +147,7 @@ interface DesignerMountOptions {
 
 设计器视图按需加载。`mount()` 会先显示库内置的加载页，宿主无需使用 Vue、手动导入样式或接管加载页。仅使用输出 API 时不会加载设计器视图。
 
-`classPrefix` 默认沿用创建实例时的配置，挂载时可覆盖当前视图，例如 `studio.mount({ el, classPrefix: 'ps2' })`。视图和 TDesign 组件使用相同前缀，独立设计器预览沿用当前视图的前缀；修改前缀需重新挂载视图。
+`classPrefix` 默认沿用创建实例时的配置，挂载时可覆盖当前视图，例如 `studio.mount({ el, classPrefix: 'ps2' })`。该配置仅影响设计器自有 BEM 类名；TDesign 组件保留 `t-` 前缀。独立设计器预览沿用当前视图的前缀；修改前缀需重新挂载视图。
 
 默认在 iframe 内挂载工作区，加载页覆盖挂载容器。独立部署可指定 `mode: 'standalone'` 显示全屏加载页，并由设计器接管页面主题、标题与语言，卸载时恢复原值。每个页面只能同时挂载一个独立设计器。两种模式共用启动流水线：`modules`（载入界面，10%）、`designer`（装配内置及宿主插件，60%）、`workspace`（挂载工作区，95%）、`ready`（完成，100%）。`mount()` 在加载页关闭后完成；浏览器启用减少动态效果时直接关闭，无淡出动画。`startup.onStageChange` 可观察进度，`startup.showLoading: false` 可隐藏内置加载页。
 

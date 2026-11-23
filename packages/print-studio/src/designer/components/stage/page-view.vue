@@ -334,6 +334,7 @@ async function onFileDrop(event: DragEvent): Promise<void> {
 
     <div
       ref="surface"
+      data-test-part="page-surface"
       class="absolute inset-0 isolate [box-shadow:0_2px_18px_var(--color-shadow)]"
       :data-page-surface="page.id"
       :class="[
@@ -356,6 +357,7 @@ async function onFileDrop(event: DragEvent): Promise<void> {
       />
 
       <div
+        data-test-part="page-view__content"
         class="absolute inset-0 overflow-hidden"
         :class="bem('page-view__content')"
       >
@@ -405,6 +407,7 @@ async function onFileDrop(event: DragEvent): Promise<void> {
 
         <div
           v-if="store.view.settings.showMargins && page.margins"
+          data-test-part="page-view__margins"
           class="pointer-events-none absolute z-canvas-guide border border-dashed border-accent/60"
           :class="bem('page-view__margins')"
           :style="marginStyle"

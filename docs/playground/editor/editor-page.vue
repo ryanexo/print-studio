@@ -332,6 +332,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <span
+          data-test-part="pg-editor__status"
           class="ps-pg-editor__status"
           :class="`ps-pg-editor__status--${lastStatus}`"
         >
@@ -389,6 +390,7 @@ onBeforeUnmount(() => {
             </span>
             <span
               v-else-if="store.isReadOnly(name)"
+              data-test-part="pg-editor__file-ro"
               class="ps-pg-editor__file-ro"
               title="沙盒文件（只读）"
             >
@@ -398,7 +400,11 @@ onBeforeUnmount(() => {
         </ul>
       </aside>
 
-      <section v-show="layout !== 'preview'" class="ps-pg-editor__code">
+      <section
+        v-show="layout !== 'preview'"
+        data-test-part="pg-editor__code"
+        class="ps-pg-editor__code"
+      >
         <MonacoView
           :file-name="state.activeFile"
           :files="state.files"
@@ -473,6 +479,7 @@ onBeforeUnmount(() => {
         <div
           v-for="(log, index) in logs"
           :key="index"
+          data-test-part="pg-editor__log"
           class="ps-pg-editor__log"
           :class="`ps-pg-editor__log--${log.level}`"
         >

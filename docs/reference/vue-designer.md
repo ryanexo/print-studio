@@ -64,7 +64,7 @@ const studio = useDesigner({ storage: false })
 | --- | --- |
 | `studio` | `Designer`；推荐传入的业务实例 |
 | `context` | `EditorContext`；已有上下文的进阶接入；`studio` 优先 |
-| `classPrefix` | `string`；当前视图的 BEM 与 TDesign 类名前缀，默认沿用实例配置（缺省为 `ps`），例如 `class-prefix="ps2"` |
+| `classPrefix` | `string`；当前视图的自有 BEM 类名前缀（TDesign 组件保留 `t-` 前缀），默认沿用实例配置（缺省为 `ps`），例如 `class-prefix="ps2"` |
 | `initialDocument` | `PrintDocument`；自行创建上下文时的初始文档 |
 | `onSave` | `(document: PrintDocument) => Promise<void>`；自行创建时配置保存 |
 | `persistPreferences` / `preferenceStorage` | 自行创建时配置偏好存储，默认关闭；启用后默认使用 `localStorage` |

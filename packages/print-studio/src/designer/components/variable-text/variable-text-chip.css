@@ -1,4 +1,4 @@
-.ps-variable-text__chip {
+[data-component~='variable-text__chip'] {
   display: inline;
   margin: 0 1px;
   padding: 0.1em 0.35em;
@@ -10,8 +10,9 @@
   vertical-align: baseline;
   white-space: nowrap;
   box-decoration-break: clone;
+  user-select: none;
 }
 
-.ps-variable-text__chip--invalid {
+[data-component~='variable-text__chip--invalid'] {
   color: var(--color-variable-chip-invalid-ink);
 }

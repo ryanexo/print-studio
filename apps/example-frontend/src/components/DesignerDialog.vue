@@ -43,10 +43,12 @@ const {
     </div>
     <div
       ref="editorContainer"
+      data-test-part="example-editor__host"
       class="ps-example-editor__host flex-1 min-h-0"
     ></div>
     <div
       v-if="designerLoading"
+      data-test-part="example-dialog__loading"
       class="ps-example-dialog__loading absolute grid place-items-center"
     >
       {{ trans('editor.loading') }}

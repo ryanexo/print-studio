@@ -136,7 +136,9 @@ test('draws curves and polygons through designer commands with one history entry
   await page.keyboard.press('v')
   await expect(overlay).toHaveCount(0)
   await expect(
-    page.locator('[data-element-id] .ps-pen-preview path').first(),
+    page
+      .locator('[data-element-id] [data-test-part~="pen-preview"] path')
+      .first(),
   ).toBeVisible()
   await page.keyboard.press('p')
   await expect(overlay).toBeVisible()

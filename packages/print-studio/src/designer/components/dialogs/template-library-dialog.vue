@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { SearchIcon } from 'tdesign-icons-vue-next'
-import { computed, h, onScopeDispose, ref, watch } from 'vue'
+import { computed, h, normalizeClass, onScopeDispose, ref, watch } from 'vue'
 
 import type {
   ActionProps,
@@ -396,6 +396,9 @@ onScopeDispose(() => {
       >
         <template #icon>
           <icon
+            :data-component="
+              normalizeClass([{ ['template-library__spin']: loading }])
+            "
             name="loop"
             class="h-3.5 w-3.5"
             :class="{ [bem('template-library__spin')]: loading }"
@@ -405,6 +408,14 @@ onScopeDispose(() => {
     </template>
 
     <div
+      :data-component="
+        normalizeClass([
+          [
+            'template-library',
+            { ['template-library--mobile-preview']: mobilePreview },
+          ],
+        ])
+      "
       class="flex flex-1 min-h-0 overflow-hidden"
       :class="[
         bem('template-library'),
@@ -412,16 +423,32 @@ onScopeDispose(() => {
       ]"
     >
       <aside
+        data-component="template-library__filters"
         class="overflow-auto border-r border-edge bg-panel-2 [flex:0_0_190px] [padding:20px_12px]"
         :class="bem('template-library__filters')"
         :aria-label="trans('designer.templateLibrary.filtersTitle')"
       >
         <h3>{{ trans('designer.templateLibrary.filtersTitle') }}</h3>
-        <div class="mb-6" :class="bem('template-library__filter-group')">
+        <div
+          data-component="template-library__filter-group"
+          class="mb-6"
+          :class="bem('template-library__filter-group')"
+        >
           <h4>{{ trans('designer.templateLibrary.sourcesTitle') }}</h4>
           <button
             v-for="option in providerOptions"
             :key="option.value"
+            :data-component="
+              normalizeClass([
+                [
+                  'template-library__filter',
+                  {
+                    ['template-library__filter--active']:
+                      providerFilter === option.value,
+                  },
+                ],
+              ])
+            "
             type="button"
             class="flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
             :class="[
@@ -440,11 +467,23 @@ onScopeDispose(() => {
         </div>
         <div
           v-if="categoryOptions.length"
+          data-component="template-library__filter-group"
           class="mb-6"
           :class="bem('template-library__filter-group')"
         >
           <h4>{{ trans('designer.templateLibrary.categoriesTitle') }}</h4>
           <button
+            :data-component="
+              normalizeClass([
+                [
+                  'template-library__filter',
+                  {
+                    ['template-library__filter--active']:
+                      categoryFilter === null,
+                  },
+                ],
+              ])
+            "
             type="button"
             class="flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
             :class="[
@@ -463,6 +502,17 @@ onScopeDispose(() => {
           <button
             v-for="option in categoryOptions"
             :key="option.label"
+            :data-component="
+              normalizeClass([
+                [
+                  'template-library__filter',
+                  {
+                    ['template-library__filter--active']:
+                      categoryFilter === option.label,
+                  },
+                ],
+              ])
+            "
             type="button"
             class="flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
             :class="[
@@ -482,6 +532,7 @@ onScopeDispose(() => {
       </aside>
 
       <section
+        data-component="template-library__browse"
         class="flex flex-col min-w-0 min-h-0 p-5 [flex:1_1_480px]"
         :class="bem('template-library__browse')"
       >
@@ -493,10 +544,14 @@ onScopeDispose(() => {
             :aria-label="trans('designer.templateLibrary.searchPlaceholder')"
           >
             <template #prefix-icon>
-              <search-icon :class="bem('template-library__search-icon')" />
+              <search-icon
+                data-component="template-library__search-icon"
+                :class="bem('template-library__search-icon')"
+              />
             </template>
           </t-input>
           <div
+            data-component="template-library__compact-filters"
             class="hidden gap-2 mt-2.5"
             :class="bem('template-library__compact-filters')"
           >
@@ -549,11 +604,21 @@ onScopeDispose(() => {
               {{ trans('designer.templateLibrary.clearFilter') }}
             </button>
             <div
+              data-component="template-library__view-switch"
               class="flex border border-edge [margin-left:auto] p-0.75 [border-radius:7px]"
               :class="bem('template-library__view-switch')"
               :aria-label="trans('designer.templateLibrary.viewLabel')"
             >
               <button
+                :data-component="
+                  normalizeClass([
+                    [
+                      {
+                        ['template-library__view--active']: viewMode === 'grid',
+                      },
+                    ],
+                  ])
+                "
                 type="button"
                 :aria-pressed="viewMode === 'grid'"
                 :class="[
@@ -568,6 +633,15 @@ onScopeDispose(() => {
                 {{ trans('designer.templateLibrary.gridView') }}
               </button>
               <button
+                :data-component="
+                  normalizeClass([
+                    [
+                      {
+                        ['template-library__view--active']: viewMode === 'list',
+                      },
+                    ],
+                  ])
+                "
                 type="button"
                 :aria-pressed="viewMode === 'list'"
                 :class="[
@@ -590,16 +664,22 @@ onScopeDispose(() => {
         >
           <div
             v-if="loading"
+            data-component="template-library__loading"
             class="flex flex-1 flex-col items-center justify-center gap-2 text-center"
             :class="bem('template-library__loading')"
             role="status"
           >
-            <icon name="loop" :class="bem('template-library__spinner')" />
+            <icon
+              data-component="template-library__spinner"
+              name="loop"
+              :class="bem('template-library__spinner')"
+            />
             {{ trans('designer.templateLibrary.loading') }}
           </div>
           <template v-else>
             <div
               v-if="filteredSections.length === 0"
+              data-component="template-library__empty"
               class="flex flex-1 flex-col items-center justify-center gap-2 text-center"
               :class="bem('template-library__empty')"
             >
@@ -636,6 +716,7 @@ onScopeDispose(() => {
               :class="bem('template-library__section')"
             >
               <h4
+                data-component="template-library__section-title"
                 class="flex gap-2 items-center [margin:4px_0_10px] [font-size:13px]"
                 :class="bem('template-library__section-title')"
               >
@@ -643,6 +724,15 @@ onScopeDispose(() => {
                 <span>{{ section.entries.length }}</span>
               </h4>
               <div
+                :data-component="
+                  normalizeClass([
+                    [
+                      {
+                        ['template-library__cards--list']: viewMode === 'list',
+                      },
+                    ],
+                  ])
+                "
                 class="grid gap-2 [grid-template-columns:repeat(auto-fill,_minmax(170px,_1fr))]"
                 :class="[
                   bem('template-library__cards'),
@@ -654,6 +744,17 @@ onScopeDispose(() => {
                 <button
                   v-for="entry in section.entries"
                   :key="`${section.providerId}:${entry.id}`"
+                  :data-component="
+                    normalizeClass([
+                      [
+                        'template-library__card',
+                        {
+                          ['template-library__card--active']:
+                            selectedEntry === entry,
+                        },
+                      ],
+                    ])
+                  "
                   type="button"
                   class="relative flex flex-col min-w-0 overflow-hidden border border-edge rounded-lg bg-panel text-ink text-left cursor-pointer p-0 hover:[border-color:var(--td-brand-color)] hover:[transform:translateY(-2px)] hover:[box-shadow:0_5px_16px_var(--color-shadow-soft)]"
                   :class="[
@@ -667,12 +768,14 @@ onScopeDispose(() => {
                   @click="selectEntry(entry)"
                 >
                   <span
+                    data-component="template-library__card-art"
                     class="grid w-full [place-items:center] h-26.5 [color:var(--td-brand-color)]"
                     :class="bem('template-library__card-art')"
                   >
                     <icon name="template" />
                   </span>
                   <span
+                    data-component="template-library__card-body"
                     class="flex flex-1 flex-col min-w-0 gap-1.75 p-3"
                     :class="bem('template-library__card-body')"
                   >
@@ -684,12 +787,14 @@ onScopeDispose(() => {
                     </span>
                     <span
                       v-if="entry.description"
+                      data-component="template-library__card-description"
                       class="overflow-hidden text-ink-dim text-compact [display:-webkit-box]"
                       :class="bem('template-library__card-description')"
                     >
                       {{ entry.description }}
                     </span>
                     <span
+                      data-component="template-library__card-meta"
                       class="flex flex-wrap gap-2 text-ink-dim text-caption [margin-top:auto]"
                       :class="bem('template-library__card-meta')"
                     >
@@ -734,6 +839,7 @@ onScopeDispose(() => {
         </div>
         <p
           v-if="!loading && totalCount > 0"
+          data-component="template-library__summary"
           :class="bem('template-library__summary')"
         >
           {{
@@ -746,11 +852,13 @@ onScopeDispose(() => {
       </section>
 
       <section
+        data-component="template-library__preview"
         class="flex flex-col gap-2 min-h-0 border-l border-edge bg-panel-2 [flex:0_1_42%] min-w-75 p-5"
         :class="bem('template-library__preview')"
         :aria-label="trans('designer.templateLibrary.previewTitle')"
       >
         <button
+          data-component="template-library__back"
           type="button"
           class="border-0 bg-transparent cursor-pointer hidden [align-self:flex-start] [padding:5px_0] [color:var(--td-brand-color)]"
           :class="bem('template-library__back')"
@@ -783,6 +891,7 @@ onScopeDispose(() => {
               {{ selectedEntry.description }}
             </p>
             <div
+              data-component="template-library__preview-meta"
               class="flex flex-wrap gap-2 text-ink-dim text-compact"
               :class="bem('template-library__preview-meta')"
             >
@@ -824,17 +933,23 @@ onScopeDispose(() => {
             ></iframe>
             <div
               v-if="previewLoading"
+              data-component="template-library__state"
               class="flex flex-1 flex-col items-center justify-center gap-2 text-center"
               :class="bem('template-library__state')"
               role="status"
             >
-              <icon name="loop" :class="bem('template-library__spinner')" />
+              <icon
+                data-component="template-library__spinner"
+                name="loop"
+                :class="bem('template-library__spinner')"
+              />
               <span>
                 {{ trans('designer.templateLibrary.previewLoading') }}
               </span>
             </div>
             <div
               v-else-if="previewError"
+              data-component="template-library__state"
               class="text-danger flex flex-1 flex-col items-center justify-center gap-2 text-center"
               :class="[
                 bem('template-library__state'),
@@ -850,6 +965,7 @@ onScopeDispose(() => {
           </div>
           <div
             v-if="!previewLoading && !previewError && pageCount"
+            data-component="template-library__preview-controls"
             class="flex flex-wrap items-center gap-2 text-ink-dim text-compact"
             :class="bem('template-library__preview-controls')"
           >
@@ -898,6 +1014,7 @@ onScopeDispose(() => {
         </template>
         <div
           v-else
+          data-component="template-library__state"
           class="flex flex-1 flex-col items-center justify-center gap-2 text-center"
           :class="bem('template-library__state')"
         >
@@ -932,41 +1049,44 @@ onScopeDispose(() => {
 </template>
 
 <style scoped>
-.ps-template-library__filters h3 {
+[data-component~='template-library__filters'] h3 {
   margin: 0 8px 20px;
   font-size: 14px;
 }
 
-.ps-template-library__filter-group h4 {
+[data-component~='template-library__filter-group'] h4 {
   margin: 0 8px 8px;
   color: var(--color-ink-dim);
   font-size: 11px;
 }
 
-.ps-template-library__filter span:first-child {
+[data-component~='template-library__filter'] span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ps-template-library__filter + .ps-template-library__filter {
+[data-component~='template-library__filter']
+  + [data-component~='template-library__filter'] {
   margin-top: 4px;
 }
-.ps-template-library__filter:not(.ps-template-library__filter--active):hover {
+[data-component~='template-library__filter']:not(
+    [data-component~='template-library__filter--active']
+  ):hover {
   background: var(--td-bg-color-container-hover);
   color: var(--color-ink);
 }
-.ps-template-library__filter--active {
+[data-component~='template-library__filter--active'] {
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
 }
 
-.ps-template-library__search-icon {
+[data-component~='template-library__search-icon'] {
   width: 16px;
   height: 16px;
   color: var(--color-ink-dim);
 }
 
-.ps-template-library__compact-filters select {
+[data-component~='template-library__compact-filters'] select {
   min-width: 0;
   flex: 1;
   padding: 6px;
@@ -976,8 +1096,8 @@ onScopeDispose(() => {
   color: var(--color-ink);
 }
 
-.ps-template-library__view-switch button,
-.ps-template-library__preview-controls button {
+[data-component~='template-library__view-switch'] button,
+[data-component~='template-library__preview-controls'] button {
   padding: 5px 8px;
   border: 0;
   border-radius: 4px;
@@ -985,89 +1105,93 @@ onScopeDispose(() => {
   color: var(--color-ink-dim);
   cursor: pointer;
 }
-.ps-template-library__view-switch .ps-template-library__view--active {
+[data-component~='template-library__view-switch']
+  [data-component~='template-library__view--active'] {
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
 }
 
-.ps-template-library__section-title span {
+[data-component~='template-library__section-title'] span {
   color: var(--color-ink-dim);
   font-size: 11px;
   font-weight: 400;
 }
 
-.ps-template-library__cards--list {
+[data-component~='template-library__cards--list'] {
   grid-template-columns: 1fr;
 }
-.ps-template-library__card {
+[data-component~='template-library__card'] {
   transition:
     border-color 0.15s,
     box-shadow 0.15s,
     transform 0.15s;
 }
 
-.ps-template-library__card--active {
+[data-component~='template-library__card--active'] {
   border-color: var(--td-brand-color);
   box-shadow: 0 0 0 1px var(--td-brand-color);
 }
-.ps-template-library__card:focus-visible,
-.ps-template-library__filter:focus-visible,
-.ps-template-library button:focus-visible,
-.ps-template-library select:focus-visible {
+[data-component~='template-library__card']:focus-visible,
+[data-component~='template-library__filter']:focus-visible,
+[data-component~='template-library'] button:focus-visible,
+[data-component~='template-library'] select:focus-visible {
   outline: 2px solid var(--td-brand-color);
   outline-offset: 2px;
 }
-.ps-template-library__card-art {
+[data-component~='template-library__card-art'] {
   background: linear-gradient(
     135deg,
     var(--td-brand-color-light),
     var(--color-panel-2)
   );
 }
-.ps-template-library__card-art svg {
+[data-component~='template-library__card-art'] svg {
   width: 32px;
   height: 32px;
   opacity: 0.7;
 }
 
-.ps-template-library__card-description {
+[data-component~='template-library__card-description'] {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-.ps-template-library__card-meta span,
-.ps-template-library__preview-meta span {
+[data-component~='template-library__card-meta'] span,
+[data-component~='template-library__preview-meta'] span {
   padding: 3px 7px;
   border-radius: 4px;
   background: var(--color-panel-2);
 }
 
-.ps-template-library__cards--list .ps-template-library__card {
+[data-component~='template-library__cards--list']
+  [data-component~='template-library__card'] {
   flex-direction: row;
   align-items: stretch;
 }
-.ps-template-library__cards--list .ps-template-library__card-art {
+[data-component~='template-library__cards--list']
+  [data-component~='template-library__card-art'] {
   flex: 0 0 78px;
   width: 78px;
   height: auto;
   min-height: 78px;
 }
-.ps-template-library__cards--list .ps-template-library__card-body {
+[data-component~='template-library__cards--list']
+  [data-component~='template-library__card-body'] {
   padding-right: 60px;
 }
 
-.ps-template-library__empty,
-.ps-template-library__loading,
-.ps-template-library__state {
+[data-component~='template-library__empty'],
+[data-component~='template-library__loading'],
+[data-component~='template-library__state'] {
   padding: 24px;
   color: var(--color-ink-dim);
 }
-.ps-template-library__empty p,
-.ps-template-library__state p {
+[data-component~='template-library__empty'] p,
+[data-component~='template-library__state'] p {
   margin: 0;
 }
 
-.ps-template-library__summary {
+[data-component~='template-library__summary'] {
   flex: none;
   margin: 0;
   padding-top: 12px;
@@ -1075,21 +1199,21 @@ onScopeDispose(() => {
   font-size: 11px;
 }
 
-.ps-template-library__preview-meta span {
+[data-component~='template-library__preview-meta'] span {
   background: var(--color-panel);
 }
 
-.ps-template-library__preview-controls button:hover {
+[data-component~='template-library__preview-controls'] button:hover {
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
 }
-.ps-template-library__preview-controls button:disabled {
+[data-component~='template-library__preview-controls'] button:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
-.ps-template-library__spinner,
-.ps-template-library__spin {
+[data-component~='template-library__spinner'],
+[data-component~='template-library__spin'] {
   animation: template-library-spin 1s linear infinite;
 }
 @keyframes template-library-spin {
@@ -1098,43 +1222,45 @@ onScopeDispose(() => {
   }
 }
 @media (max-width: 1100px) {
-  .ps-template-library__filters {
+  [data-component~='template-library__filters'] {
     display: none;
   }
-  .ps-template-library__compact-filters {
+  [data-component~='template-library__compact-filters'] {
     display: flex;
   }
 }
 @media (max-width: 700px) {
-  .ps-template-library__browse {
+  [data-component~='template-library__browse'] {
     padding: 14px;
   }
-  .ps-template-library__preview {
+  [data-component~='template-library__preview'] {
     display: none;
     flex: 1;
     min-width: 0;
     border-left: 0;
     padding: 14px;
   }
-  .ps-template-library--mobile-preview .ps-template-library__browse {
+  [data-component~='template-library--mobile-preview']
+    [data-component~='template-library__browse'] {
     display: none;
   }
-  .ps-template-library--mobile-preview .ps-template-library__preview {
+  [data-component~='template-library--mobile-preview']
+    [data-component~='template-library__preview'] {
     display: flex;
   }
-  .ps-template-library__back {
+  [data-component~='template-library__back'] {
     display: block;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ps-template-library__card {
+  [data-component~='template-library__card'] {
     transition: none;
   }
-  .ps-template-library__card:hover {
+  [data-component~='template-library__card']:hover {
     transform: none;
   }
-  .ps-template-library__spinner,
-  .ps-template-library__spin {
+  [data-component~='template-library__spinner'],
+  [data-component~='template-library__spin'] {
     animation: none;
   }
 }

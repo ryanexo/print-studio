@@ -15,7 +15,7 @@ async function readDownload(download: Download) {
 
 test('独立设计器首次打开欢迎模板并恢复保存的文档', async ({ page }) => {
   await page.goto('/designer/index.html')
-  const designer = page.frameLocator('iframe.ps-print-studio-frame')
+  const designer = page.frameLocator('iframe[title="Print Studio"]')
   await expect(
     designer.getByText('欢迎来到', { exact: false }).first(),
   ).toBeVisible({ timeout: 20000 })
@@ -36,7 +36,7 @@ test('独立设计器首次打开欢迎模板并恢复保存的文档', async ({
 
 test('独立设计器在替换有内容的文档前请求确认', async ({ page }) => {
   await page.goto('/designer/index.html')
-  const designer = page.frameLocator('iframe.ps-print-studio-frame')
+  const designer = page.frameLocator('iframe[title="Print Studio"]')
   const welcome = designer.getByText('欢迎来到', { exact: false }).first()
   const file = designer.getByRole('button', { exact: true, name: '文件' })
   const dialog = designer.getByRole('dialog', { name: '新建文档' })
@@ -59,7 +59,7 @@ test('首例可保存恢复，且页面卸载后可以重新创建', async ({ pa
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/playground/index.html')
-  const designer = page.frameLocator('iframe.ps-print-studio-frame')
+  const designer = page.frameLocator('iframe[title="Print Studio"]')
   await expect(
     page.getByRole('button', { exact: true, name: '保存模板' }),
   ).toBeVisible({ timeout: 20000 })
@@ -168,7 +168,7 @@ test('预览可关闭并重新打开，PDF 下载包含实际文件', async ({ p
 
 test('自定义属性、布局面板和分页输出', async ({ page }) => {
   await page.goto('/playground/index.html?example=extension')
-  const designer = page.frameLocator('iframe.ps-print-studio-frame')
+  const designer = page.frameLocator('iframe[title="Print Studio"]')
   await expect(
     designer.getByText('当前选中 1 个元素', { exact: true }),
   ).toBeVisible({ timeout: 20000 })
@@ -190,7 +190,7 @@ test('自定义属性、布局面板和分页输出', async ({ page }) => {
     /width:100mm;height:120mm/,
   )
   const rowsInput = designer
-    .locator('.ps-designer-field')
+    .locator('[data-component~="designer-field"]')
     .filter({ has: designer.getByText('色带数量', { exact: true }) })
     .getByRole('textbox')
   await rowsInput.fill('25')
@@ -199,7 +199,7 @@ test('自定义属性、布局面板和分页输出', async ({ page }) => {
   await expect(result.locator('[data-print-page]')).toHaveCount(3)
   await expect(result.locator('div[style*="border-bottom"]')).toHaveCount(25)
   const yInput = designer
-    .locator('.ps-designer-field')
+    .locator('[data-component~="designer-field"]')
     .filter({ has: designer.getByText('Y', { exact: true }) })
     .getByRole('textbox')
   await yInput.fill('0')
@@ -294,10 +294,12 @@ for (const alias of [
 ]) {
   test(`案例 id 正确解析：${alias.id}`, async ({ page }) => {
     await page.goto(`/playground/index.html?example=${alias.id}`)
-    await expect(page.locator('select.ps-pg-select')).toHaveValue(alias.id)
-    await expect(page.locator('select.ps-pg-select option:checked')).toHaveText(
-      alias.label,
-    )
+    await expect(
+      page.locator('select[data-test-part="pg-select"]'),
+    ).toHaveValue(alias.id)
+    await expect(
+      page.locator('select[data-test-part="pg-select"] option:checked'),
+    ).toHaveText(alias.label)
   })
 }
 
@@ -327,9 +329,9 @@ test('designer 预览在直接调用和文档嵌套时不滚动宿主页面', as
     await expect(example.getByRole('status')).toContainText('designer 模式', {
       timeout: 30000,
     })
-    const designer = example.frameLocator('iframe.ps-print-studio-frame')
+    const designer = example.frameLocator('iframe[title="Print Studio"]')
     await expect(
-      designer.locator('.ps-preview-dialog__page-input'),
+      designer.locator('[data-component~="preview-dialog__page-input"]'),
     ).toBeEnabled()
     expect(await page.evaluate(() => window.scrollY)).toBe(initialScroll)
   }
@@ -429,10 +431,10 @@ test('命令式挂载案例可挂载与卸载设计器', async ({ page }) => {
   await expect(
     page.getByText('设计器已挂载；控制台输出状态快照', { exact: true }),
   ).toBeVisible({ timeout: 30000 })
-  await expect(page.locator('iframe.ps-print-studio-frame')).toHaveCount(1)
+  await expect(page.locator('iframe[title="Print Studio"]')).toHaveCount(1)
   await page.getByRole('button', { exact: true, name: '卸载' }).click()
   await expect(page.getByText('设计器已卸载', { exact: true })).toBeVisible()
-  await expect(page.locator('iframe.ps-print-studio-frame')).toHaveCount(0)
+  await expect(page.locator('iframe[title="Print Studio"]')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -468,7 +470,7 @@ test('设计器状态案例实时更新状态面板', async ({ page }) => {
 
 test('Playground 编辑模式可运行示例并输出控制台日志', async ({ page }) => {
   await page.goto('/playground/index.html?mode=editor&example=quick-start')
-  const code = page.locator('.ps-pg-monaco .view-line')
+  const code = page.locator('[data-test-part="pg-monaco"] .view-line')
   await expect(code.first()).toContainText('createDesigner', {
     timeout: 30000,
   })
@@ -476,10 +478,12 @@ test('Playground 编辑模式可运行示例并输出控制台日志', async ({ 
   await expect(runner.locator('[data-print-page]')).toBeVisible({
     timeout: 60000,
   })
-  await expect(page.locator('.ps-pg-editor__status')).toContainText('运行完成')
-  await expect(page.locator('.ps-pg-editor__log').first()).toContainText(
-    '模板 JSON',
-  )
+  await expect(
+    page.locator('[data-test-part="pg-editor__status"]'),
+  ).toContainText('运行完成')
+  await expect(
+    page.locator('[data-test-part="pg-editor__log"]').first(),
+  ).toContainText('模板 JSON')
 })
 
 // 案例与示例统一：全部案例 id 在编辑模式都有可运行的同名示例。
@@ -499,15 +503,14 @@ for (const example of [
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     await page.goto(`/playground/index.html?mode=editor&example=${example.id}`)
-    await expect(page.locator('.ps-pg-editor__status')).toContainText(
-      '运行完成',
-      {
-        timeout: 60000,
-      },
-    )
+    await expect(
+      page.locator('[data-test-part="pg-editor__status"]'),
+    ).toContainText('运行完成', {
+      timeout: 60000,
+    })
     await expect(
       page
-        .locator('.ps-pg-editor__log')
+        .locator('[data-test-part="pg-editor__log"]')
         .filter({ hasText: example.log })
         .first(),
     ).toBeVisible({ timeout: 30000 })
@@ -532,7 +535,7 @@ test('案例页提供查看代码入口并跳转同名编辑示例', async ({ pa
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/playground/index.html?example=document')
-  const viewCode = page.locator('.ps-app-shell__nav a.ps-pg-button')
+  const viewCode = page.locator('[data-test-part="view-code"]')
   await expect(viewCode).toHaveText('查看代码')
   await expect(viewCode).toHaveAttribute(
     'href',
@@ -540,12 +543,11 @@ test('案例页提供查看代码入口并跳转同名编辑示例', async ({ pa
   )
   // 新窗口打开即为同 id 的编辑模式示例
   await page.goto('/playground/index.html?mode=editor&example=document')
-  await expect(page.locator('.ps-pg-editor__status')).toContainText(
-    '运行完成',
-    {
-      timeout: 60000,
-    },
-  )
+  await expect(
+    page.locator('[data-test-part="pg-editor__status"]'),
+  ).toContainText('运行完成', {
+    timeout: 60000,
+  })
   expect(errors).toEqual([])
 })
 
@@ -560,7 +562,7 @@ for (const example of [
     page.on('pageerror', (error) => errors.push(error.message))
     await page.goto(`/playground/index.html?mode=editor&example=${example.id}`)
     const runner = page.frameLocator('iframe[title="Playground 运行预览"]')
-    const designerFrame = runner.locator('iframe.ps-print-studio-frame')
+    const designerFrame = runner.locator('iframe[title="Print Studio"]')
     await expect(designerFrame).toBeVisible({ timeout: 60000 })
     const fillsViewport = await designerFrame.evaluate((frame) => {
       const sandbox = frame.ownerDocument.documentElement
@@ -569,7 +571,7 @@ for (const example of [
       )
     })
     expect(fillsViewport).toBe(true)
-    const designer = runner.frameLocator('iframe.ps-print-studio-frame')
+    const designer = runner.frameLocator('iframe[title="Print Studio"]')
     await expect(
       designer.getByText(example.text, { exact: false }).first(),
     ).toBeVisible({ timeout: 30000 })
@@ -579,14 +581,15 @@ for (const example of [
 
 test('编辑器沙盒只读文件不可覆盖，示例修改可恢复', async ({ page }) => {
   await page.goto('/playground/index.html?mode=editor&example=code-first')
-  await expect(page.locator('.ps-pg-editor__status')).toContainText(
-    '运行完成',
-    {
-      timeout: 60000,
-    },
-  )
+  await expect(
+    page.locator('[data-test-part="pg-editor__status"]'),
+  ).toContainText('运行完成', {
+    timeout: 60000,
+  })
   await page.getByRole('button', { exact: true, name: 'index.html' }).click()
-  await expect(page.locator('.ps-pg-editor__file-ro')).toHaveText('只读')
+  await expect(
+    page.locator('[data-test-part="pg-editor__file-ro"]'),
+  ).toHaveText('只读')
   await expect(page.locator('.monaco-editor')).toHaveAttribute(
     'data-uri',
     /index\.html$/,
@@ -637,12 +640,11 @@ test('编辑器沙盒只读文件不可覆盖，示例修改可恢复', async ({
 for (const example of ['order', 'output', 'extension']) {
   test('编辑模式 PDF 按钮可用：' + example, async ({ page }) => {
     await page.goto('/playground/index.html?mode=editor&example=' + example)
-    await expect(page.locator('.ps-pg-editor__status')).toContainText(
-      '运行完成',
-      {
-        timeout: 60000,
-      },
-    )
+    await expect(
+      page.locator('[data-test-part="pg-editor__status"]'),
+    ).toContainText('运行完成', {
+      timeout: 60000,
+    })
     const runner = page.frameLocator('iframe[title="Playground 运行预览"]')
     const downloading = page.waitForEvent('download')
     await runner.getByRole('button', { name: /导出.*PDF/ }).click()
@@ -700,16 +702,17 @@ for (const example of [
     const embed = page.locator('iframe[src*="mode=editor"]')
     await embed.scrollIntoViewIfNeeded()
     const playground = embed.contentFrame()
-    await expect(playground.locator('.ps-pg-editor__status')).toContainText(
-      '运行完成',
-      {
-        timeout: 60000,
-      },
-    )
+    await expect(
+      playground.locator('[data-test-part="pg-editor__status"]'),
+    ).toContainText('运行完成', {
+      timeout: 60000,
+    })
     await expect(
       playground.getByRole('button', { exact: true, name: '分栏' }),
     ).toHaveAttribute('data-active', 'true')
-    await expect(playground.locator('.ps-pg-editor__code')).toBeVisible()
+    await expect(
+      playground.locator('[data-test-part="pg-editor__code"]'),
+    ).toBeVisible()
     await expect(playground.locator('.monaco-editor')).toHaveAttribute(
       'data-uri',
       `file:///project/${example.file ?? `${example.id}.ts`}`,

@@ -28,6 +28,7 @@ const theme = computed(() => {
 <template>
   <div class="max-w-full">
     <t-alert
+      data-component="hint-text"
       class="min-w-0 max-w-full text-start"
       :class="bem('hint-text')"
       :close-btn="false"

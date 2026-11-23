@@ -159,10 +159,12 @@ function canvasMenuItems(): ContextMenuItem[] {
     <div
       v-if="!isTemplateEditing"
       ref="locateGroupRef"
+      data-component="canvas-locator"
       class="absolute bottom-3 right-3 z-canvas-tools flex items-stretch [border-radius:3px] border border-edge bg-floating-panel"
       :class="bem('canvas-locator')"
     >
       <button
+        data-test-part="canvas-locator__button"
         type="button"
         class="flex h-7 w-7 items-center justify-center text-ink-dim hover:bg-panel-3 hover:text-ink"
         :class="bem('canvas-locator__button')"
@@ -176,6 +178,7 @@ function canvasMenuItems(): ContextMenuItem[] {
         :class="bem('canvas-locator__divider')"
       ></div>
       <button
+        data-test-part="canvas-locator__button"
         type="button"
         class="flex h-7 w-7 items-center justify-center text-ink-dim hover:bg-panel-3 hover:text-ink"
         :class="bem('canvas-locator__button')"
@@ -194,6 +197,7 @@ function canvasMenuItems(): ContextMenuItem[] {
         <button
           v-for="(layout, index) in store.view.pageLayouts"
           :key="layout.page.id"
+          data-component="canvas-locator__item"
           type="button"
           class="flex w-full items-center gap-1.5 [padding:5px_10px] text-xs text-left text-ink whitespace-nowrap hover:bg-menu-hover hover:text-menu-foreground"
           :class="bem('canvas-locator__item')"
@@ -253,13 +257,13 @@ function canvasMenuItems(): ContextMenuItem[] {
 
 <style scoped>
 /* 定位 split button：主按钮（定位）+ 箭头（选择页面），一体外框 */
-.ps-canvas-locator {
+[data-component~='canvas-locator'] {
   backdrop-filter: blur(2px);
 }
 
 /* 页面选择下拉：贴按钮上方右对齐 */
 
-.ps-canvas-locator__item:hover .text-accent {
+[data-component~='canvas-locator__item']:hover .text-accent {
   color: var(--color-menu-foreground);
 }
 </style>

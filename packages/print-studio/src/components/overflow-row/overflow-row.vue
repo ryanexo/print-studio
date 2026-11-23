@@ -2,7 +2,7 @@
 import type { ComponentPublicInstance } from 'vue'
 
 import { useResizeObserver } from '@vueuse/core'
-import { computed, ref, shallowReactive, watch } from 'vue'
+import { computed, normalizeClass, ref, shallowReactive, watch } from 'vue'
 
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
 import { useClassPrefix } from '@/composables/use-class-prefix'
@@ -101,7 +101,7 @@ useResizeObserver(observedElements, measure)
 </script>
 
 <template>
-  <div ref="root" :class="bem('overflow-row')">
+  <div ref="root" data-component="overflow-row" :class="bem('overflow-row')">
     <teleport
       v-for="(item, index) in items"
       :key="item.key"
@@ -110,6 +110,17 @@ useResizeObserver(observedElements, measure)
     >
       <div
         :ref="(element) => setItemElement(item.key, element)"
+        :data-component="
+          normalizeClass([
+            [
+              'overflow-row__item',
+              {
+                ['overflow-row__item--measuring']:
+                  index >= visibleCount && !overflowHosts.has(item.key),
+              },
+            ],
+          ])
+        "
         :class="[
           bem('overflow-row__item'),
           {
@@ -129,6 +140,17 @@ useResizeObserver(observedElements, measure)
     </teleport>
     <div
       ref="trigger"
+      :data-component="
+        normalizeClass([
+          [
+            'overflow-row__trigger',
+            {
+              ['overflow-row__trigger--measuring']:
+                visibleCount === items.length,
+            },
+          ],
+        ])
+      "
       :class="[
         bem('overflow-row__trigger'),
         {
@@ -151,6 +173,7 @@ useResizeObserver(observedElements, measure)
         </t-button>
         <template #content>
           <div
+            data-component="overflow-row__popup"
             class="flex flex-col items-start gap-3 overflow-auto p-2"
             :class="bem('overflow-row__popup')"
           >
@@ -158,6 +181,7 @@ useResizeObserver(observedElements, measure)
               v-for="item in items"
               :key="item.key"
               :ref="(element) => setOverflowHost(item.key, element)"
+              data-component="overflow-row__host"
               :class="bem('overflow-row__host')"
             ></div>
           </div>
@@ -168,7 +192,7 @@ useResizeObserver(observedElements, measure)
 </template>
 
 <style scoped>
-.ps-overflow-row {
+[data-component~='overflow-row'] {
   position: relative;
   display: flex;
   min-width: 0;
@@ -176,24 +200,24 @@ useResizeObserver(observedElements, measure)
   gap: 8px;
   overflow: hidden;
 }
-.ps-overflow-row__item,
-.ps-overflow-row__trigger {
+[data-component~='overflow-row__item'],
+[data-component~='overflow-row__trigger'] {
   flex-shrink: 0;
   width: max-content;
 }
-.ps-overflow-row__item--measuring,
-.ps-overflow-row__trigger--measuring {
+[data-component~='overflow-row__item--measuring'],
+[data-component~='overflow-row__trigger--measuring'] {
   position: fixed;
   top: 0;
   left: 0;
   visibility: hidden;
   pointer-events: none;
 }
-.ps-overflow-row__popup {
+[data-component~='overflow-row__popup'] {
   max-width: calc(100vw - 48px);
   max-height: min(480px, 70vh);
 }
-.ps-overflow-row__host:empty {
+[data-component~='overflow-row__host']:empty {
   display: none;
 }
 </style>

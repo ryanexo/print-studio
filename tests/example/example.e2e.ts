@@ -157,14 +157,18 @@ test('shows the designer startup page after the template finishes loading', asyn
   await page.goto('/example/')
   await page.getByRole('button', { name: '新增模板' }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.locator('.ps-example-dialog__loading')).toBeVisible()
+  await expect(
+    dialog.locator('[data-test-part="example-dialog__loading"]'),
+  ).toBeVisible()
   releaseRequest()
 
   const loading = dialog.locator(
-    '.ps-example-editor__host > [data-startup-loading]',
+    '[data-test-part="example-editor__host"] > [data-startup-loading]',
   )
   await expect(loading.getByRole('progressbar')).toBeVisible()
-  await expect(dialog.locator('.ps-example-dialog__loading')).toHaveCount(0)
+  await expect(
+    dialog.locator('[data-test-part="example-dialog__loading"]'),
+  ).toHaveCount(0)
   const frame = dialog.frameLocator('iframe')
   await expect(frame.getByRole('button', { name: '钢笔（P）' })).toBeVisible()
   await expect(loading).toHaveCount(0)

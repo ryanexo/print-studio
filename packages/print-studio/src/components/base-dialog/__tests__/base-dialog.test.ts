@@ -53,7 +53,9 @@ describe('BaseDialog', () => {
       closable: false,
       closeOnOverlayClick: true,
     })
-    expect(document.querySelector('.ps-base-dialog__close')).toBeNull()
+    expect(
+      document.querySelector('[data-component~="base-dialog__close"]'),
+    ).toBeNull()
     wrapper.findComponent(Dialog).vm.$emit('close', { trigger: 'overlay' })
     document.activeElement?.dispatchEvent(
       new KeyboardEvent('keydown', {
@@ -251,7 +253,9 @@ describe('BaseDialog', () => {
     expect(wrapper.emitted('confirm')).toHaveLength(1)
     await wrapper.setProps({ confirmLoading: false })
     const textarea = document.createElement('textarea')
-    document.querySelector('.ps-base-dialog__content')?.append(textarea)
+    document
+      .querySelector('[data-component~="base-dialog__content"]')
+      ?.append(textarea)
     textarea.dispatchEvent(
       new KeyboardEvent('keydown', {
         bubbles: true,
@@ -395,15 +399,19 @@ describe('BaseDialog', () => {
     disposers.push(() => wrapper.unmount())
     await flushPromises()
 
-    expect(document.querySelector('.ps-base-dialog-host--flush')).not.toBeNull()
     expect(
-      document.querySelector('.ps-base-dialog')?.getAttribute('style'),
+      document.querySelector('[data-component~="base-dialog-host--flush"]'),
+    ).not.toBeNull()
+    expect(
+      document.querySelector('[data-dialog-panel]')?.getAttribute('style'),
     ).toContain('height: 500px')
     expect(
-      document.querySelector('.ps-base-dialog__heading')?.textContent,
+      document.querySelector('[data-component~="base-dialog__heading"]')
+        ?.textContent,
     ).toBe('Custom title')
     expect(
-      document.querySelector('.ps-base-dialog__header-actions')?.textContent,
+      document.querySelector('[data-component~="base-dialog__header-actions"]')
+        ?.textContent,
     ).toBe('Print')
     expect(document.querySelector('.t-dialog__footer')?.textContent).toBe(
       'Save',

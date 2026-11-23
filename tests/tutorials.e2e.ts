@@ -35,20 +35,24 @@ test('locks highlighted controls and restores the previous step for replay', asy
         ),
       )
   })
-  const transport = page.locator('.ps-tutorial-guide__transport')
-  const popup = page.locator('.ps-tutorial-guide__popup')
-  const steps = transport.locator('.ps-tutorial-guide__step-select')
+  const transport = page.locator(
+    '[data-component~="tutorial-guide__transport"]',
+  )
+  const popup = page.locator('[data-component~="tutorial-guide__popup"]')
+  const steps = transport.locator(
+    '[data-component~="tutorial-guide__step-select"]',
+  )
   await expect(
     transport.getByRole('button', { exact: true, name: '上一步' }),
   ).toBeDisabled()
   await steps.click()
   await transport
-    .locator('.ps-select-option:visible')
+    .locator('.t-select-option:visible')
     .filter({ hasText: new RegExp(`^${index + 1}\\. `) })
     .click()
   await expect(transport).toHaveAttribute('aria-busy', 'false')
   await expect(
-    transport.locator('.ps-tutorial-guide__step-options:visible'),
+    transport.locator('[data-tutorial-step-options] .t-popup__content:visible'),
   ).toBeHidden()
   await expect(popup).toContainText('设置四边页边距')
   const input = page.locator(
@@ -205,11 +209,15 @@ test('stops an active demonstration before seeking and shows loading while rebui
     const tutorial = window.__designer.store().tutorial
     return tutorial.executing && tutorial.current === 1
   })
-  const transport = page.locator('.ps-tutorial-guide__transport')
-  const steps = transport.locator('.ps-tutorial-guide__step-select')
+  const transport = page.locator(
+    '[data-component~="tutorial-guide__transport"]',
+  )
+  const steps = transport.locator(
+    '[data-component~="tutorial-guide__step-select"]',
+  )
   await steps.click()
   await transport
-    .locator('.ps-select-option:visible')
+    .locator('.t-select-option:visible')
     .filter({ hasText: /^5\. / })
     .click()
   await expect(transport.locator('button[aria-pressed]')).toHaveAttribute(
@@ -221,7 +229,7 @@ test('stops an active demonstration before seeking and shows loading while rebui
   await expect(steps.locator('input')).toHaveValue(/^5\. /)
   await expect(
     page
-      .locator('.ps-tutorial-guide__popup')
+      .locator('[data-component~="tutorial-guide__popup"]')
       .getByText('设置纸张尺寸', { exact: true }),
   ).toBeVisible()
   await page.waitForTimeout(800)
@@ -265,19 +273,25 @@ test('defaults to automatic playback and jumps forward and backward with the req
     return document
   })
   const automatic = page.locator(
-    '.ps-tutorial-guide__popup button[aria-pressed]',
+    '[data-component~="tutorial-guide__popup"] button[aria-pressed]',
   )
   await expect(automatic).toHaveAttribute('aria-pressed', 'true')
   await automatic.click()
   await expect(automatic).toHaveAttribute('aria-pressed', 'false')
 
-  const transport = page.locator('.ps-tutorial-guide__transport')
-  const steps = transport.locator('.ps-tutorial-guide__step-select')
-  const speed = transport.locator('.ps-tutorial-guide__speed-select')
+  const transport = page.locator(
+    '[data-component~="tutorial-guide__transport"]',
+  )
+  const steps = transport.locator(
+    '[data-component~="tutorial-guide__step-select"]',
+  )
+  const speed = transport.locator(
+    '[data-component~="tutorial-guide__speed-select"]',
+  )
   await expect(transport.locator('select')).toHaveCount(0)
   await speed.click()
   await transport
-    .locator('.ps-select-option:visible')
+    .locator('.t-select-option:visible')
     .getByText('慢速', { exact: true })
     .click()
   await expect(speed.locator('input')).toHaveValue('慢速')
@@ -308,20 +322,22 @@ test('defaults to automatic playback and jumps forward and backward with the req
     expect(index).toBeGreaterThanOrEqual(0)
     await steps.click()
     const options = transport.locator(
-      '.ps-tutorial-guide__step-options:visible',
+      '[data-tutorial-step-options] .t-popup__content:visible',
     )
     await expect(options).toBeVisible()
     const optionsBounds = await options.boundingBox()
     expect(optionsBounds?.width).toBeLessThanOrEqual(360)
     await transport
-      .locator('.ps-select-option:visible')
+      .locator('.t-select-option:visible')
       .filter({ hasText: new RegExp(`^${index + 1}\\. `) })
       .click()
     await expect(steps.locator('input')).toBeEnabled({ timeout: 5000 })
     await expect(steps.locator('input')).toHaveValue(
       new RegExp(`^${index + 1}\\. `),
     )
-    await expect(page.locator('.ps-tutorial-guide__popup')).toBeVisible()
+    await expect(
+      page.locator('[data-component~="tutorial-guide__popup"]'),
+    ).toBeVisible()
     await expect(automatic).toHaveAttribute('aria-pressed', 'false')
     await expect
       .poll(async () => {
@@ -337,10 +353,14 @@ test('defaults to automatic playback and jumps forward and backward with the req
             return false
           }
           const target = resolveTutorialTarget(ctx, root, operation.target)
-          const focus = document.querySelector('.ps-tutorial-guide__focus')
-          const popup = document.querySelector('.ps-tutorial-guide__popup')
+          const focus = document.querySelector(
+            '[data-component~="tutorial-guide__focus"]',
+          )
+          const popup = document.querySelector(
+            '[data-component~="tutorial-guide__popup"]',
+          )
           const transport = document.querySelector(
-            '.ps-tutorial-guide__transport',
+            '[data-component~="tutorial-guide__transport"]',
           )
           if (!target || !focus || !popup || !transport) {
             return false
@@ -367,7 +387,7 @@ test('defaults to automatic playback and jumps forward and backward with the req
     path: 'test-results/tutorial-navigation-desktop.png',
   })
   await page.setViewportSize({ height: 844, width: 390 })
-  const popup = page.locator('.ps-tutorial-guide__content')
+  const popup = page.locator('[data-component~="tutorial-guide__content"]')
   await expect(transport).toBeVisible()
   await expect(popup).toBeVisible()
   for (const surface of [transport, popup]) {
@@ -388,7 +408,7 @@ test('defaults to automatic playback and jumps forward and backward with the req
   )
   await steps.click()
   const mobileOptions = transport.locator(
-    '.ps-tutorial-guide__step-options:visible',
+    '[data-tutorial-step-options] .t-popup__content:visible',
   )
   await expect(mobileOptions).toBeVisible()
   const mobileOptionsBounds = await mobileOptions.boundingBox()
@@ -404,7 +424,7 @@ test('defaults to automatic playback and jumps forward and backward with the req
     animations: 'disabled',
     path: 'test-results/tutorial-step-options-mobile.png',
   })
-  await mobileOptions.locator('.ps-select-option').first().click()
+  await mobileOptions.locator('.t-select-option').first().click()
   await expect(mobileOptions).toBeHidden()
   await page.screenshot({
     animations: 'disabled',
@@ -412,12 +432,12 @@ test('defaults to automatic playback and jumps forward and backward with the req
   })
   await page.setViewportSize({ height: 1000, width: 1440 })
   await page
-    .locator('.ps-tutorial-guide__popup')
+    .locator('[data-component~="tutorial-guide__popup"]')
     .getByRole('button', { exact: true, name: '知道了，下一步' })
     .click()
   await expect(steps.locator('input')).toHaveValue(/^2\. /)
   await page
-    .locator('.ps-tutorial-guide__transport')
+    .locator('[data-component~="tutorial-guide__transport"]')
     .getByRole('button', { name: '退出教程' })
     .click()
   await page.getByRole('button', { name: '恢复原状' }).click()

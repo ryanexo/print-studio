@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { normalizeClass } from 'vue'
+
 import type {
   ContextMenuItem,
   MenuItemAction,
@@ -52,6 +54,11 @@ function onSelect(item: MenuItemAction): void {
         <button
           v-for="option in item.items"
           :key="option.commandId"
+          :data-component="
+            normalizeClass([
+              [{ ['menu-items__option--checked']: option.checked }],
+            ])
+          "
           type="button"
           :data-command="option.commandId"
           :disabled="option.disabled"
@@ -69,6 +76,7 @@ function onSelect(item: MenuItemAction): void {
     </div>
     <button
       v-else-if="item.type === 'item'"
+      data-component="menu-items__item"
       :data-command="item.commandId"
       class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs"
       :class="[bem('menu-items__item'), menuItemClass(item)]"
@@ -80,6 +88,7 @@ function onSelect(item: MenuItemAction): void {
       <span class="flex-1">{{ item.label }}</span>
       <span
         v-if="item.checked !== undefined"
+        data-component="menu-items__check"
         class="text-caption text-accent"
         :class="bem('menu-items__check')"
       >
@@ -87,6 +96,7 @@ function onSelect(item: MenuItemAction): void {
       </span>
       <span
         v-else-if="item.shortcut"
+        data-component="menu-items__shortcut"
         class="text-caption text-ink-muted"
         :class="bem('menu-items__shortcut')"
       >
@@ -112,15 +122,17 @@ function onSelect(item: MenuItemAction): void {
 </template>
 
 <style scoped>
-.ps-menu-items__option--checked,
-.ps-menu-items__option--checked:hover {
+[data-component~='menu-items__option--checked'],
+[data-component~='menu-items__option--checked']:hover {
   background: var(--color-menu-selected);
   color: var(--color-menu-selected-ink);
 }
 
 /* 悬停时勾选和快捷键沿用菜单项前景色。 */
-.ps-menu-items__item:not(:disabled):hover .ps-menu-items__check,
-.ps-menu-items__item:not(:disabled):hover .ps-menu-items__shortcut {
+[data-component~='menu-items__item']:not(:disabled):hover
+  [data-component~='menu-items__check'],
+[data-component~='menu-items__item']:not(:disabled):hover
+  [data-component~='menu-items__shortcut'] {
   color: inherit;
 }
 </style>

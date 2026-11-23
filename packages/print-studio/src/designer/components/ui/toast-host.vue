@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { CloseIcon } from 'tdesign-icons-vue-next'
-import { computed } from 'vue'
+import { computed, inject, normalizeClass } from 'vue'
 
+import { PopupContainerKey } from '@/components/popup-layer/container'
 import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
 const bem = useClassPrefix()
+const popupContainer = inject(PopupContainerKey, undefined)
 
 const ctx = useEditorContext()
 const store = ctx.store()
@@ -26,15 +28,16 @@ function resumeToast(id: number, event: Event): void {
 </script>
 
 <template>
-  <teleport to="body">
+  <teleport :to="popupContainer?.() ?? 'body'">
     <div
       v-show="store.ui.toasts.length > 0"
+      data-component="designer-feedback"
       class="fixed inset-0 flex items-start justify-center box-border overflow-hidden pointer-events-none px-4 py-6"
       :class="bem('designer-feedback')"
       :style="{ zIndex }"
     >
       <transition-group
-        :name="bem('designer-feedback')"
+        name="designer-feedback"
         tag="div"
         class="flex flex-col items-center gap-2 box-border w-full max-w-110 max-h-full overflow-y-auto p-2 pointer-events-auto"
         :class="bem('designer-feedback__list')"
@@ -42,6 +45,12 @@ function resumeToast(id: number, event: Event): void {
         <div
           v-for="item in store.ui.toasts"
           :key="item.id"
+          :data-component="
+            normalizeClass([
+              'designer-feedback__item',
+              `designer-feedback__item--${item.kind}`,
+            ])
+          "
           class="shrink-0 max-w-full"
           :class="[
             bem('designer-feedback__item'),
@@ -54,6 +63,7 @@ function resumeToast(id: number, event: Event): void {
         >
           <t-notification
             v-if="item.kind === 'error'"
+            data-component="designer-feedback__notification"
             :class="bem('designer-feedback__notification')"
             theme="error"
             :title="trans('designer.toastHost.errorTitle')"
@@ -75,6 +85,7 @@ function resumeToast(id: number, event: Event): void {
           </t-notification>
           <t-message
             v-else
+            data-component="designer-feedback__message"
             :class="bem('designer-feedback__message')"
             :theme="item.kind"
             :content="item.text"
@@ -101,26 +112,26 @@ function resumeToast(id: number, event: Event): void {
 </template>
 
 <style scoped>
-.ps-designer-feedback {
+[data-component~='designer-feedback'] {
   --td-bg-color-container: var(--color-panel-2);
   --td-font-title-medium: 600 13px / 20px var(--td-font-family);
 }
 
-.ps-designer-feedback__item {
+[data-component~='designer-feedback__item'] {
   --feedback-color: var(--td-brand-color);
 }
 
-.ps-designer-feedback__item--success {
+[data-component~='designer-feedback__item--success'] {
   --feedback-color: var(--td-success-color);
 }
 
-.ps-designer-feedback__item--error {
+[data-component~='designer-feedback__item--error'] {
   width: 100%;
   --feedback-color: var(--td-error-color);
 }
 
-.ps-designer-feedback__message,
-.ps-designer-feedback__notification {
+[data-component~='designer-feedback__message'],
+[data-component~='designer-feedback__notification'] {
   width: 100%;
   max-width: 100%;
   border: 1px solid var(--color-edge-2);
@@ -131,19 +142,21 @@ function resumeToast(id: number, event: Event): void {
   user-select: text;
 }
 
-.ps-designer-feedback__message {
+[data-component~='designer-feedback__message'] {
   padding: 12px 14px;
 }
 
-.ps-designer-feedback__notification {
+[data-component~='designer-feedback__notification'] {
   padding: 14px;
 }
 
-.ps-designer-feedback__notification :deep(.t-notification__main) {
+[data-component~='designer-feedback__notification']
+  :deep(.t-notification__main) {
   min-width: 0;
 }
 
-.ps-designer-feedback__notification :deep(.t-notification__content) {
+[data-component~='designer-feedback__notification']
+  :deep(.t-notification__content) {
   display: block;
   max-height: none;
   overflow: visible;
@@ -151,22 +164,22 @@ function resumeToast(id: number, event: Event): void {
   white-space: pre-wrap;
 }
 
-.ps-designer-feedback-enter-active,
-.ps-designer-feedback-leave-active {
+.designer-feedback-enter-active,
+.designer-feedback-leave-active {
   transition:
     opacity 160ms ease,
     transform 160ms ease;
 }
 
-.ps-designer-feedback-enter-from,
-.ps-designer-feedback-leave-to {
+.designer-feedback-enter-from,
+.designer-feedback-leave-to {
   opacity: 0;
   transform: translateY(-8px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ps-designer-feedback-enter-active,
-  .ps-designer-feedback-leave-active {
+  .designer-feedback-enter-active,
+  .designer-feedback-leave-active {
     transition: none;
   }
 }
