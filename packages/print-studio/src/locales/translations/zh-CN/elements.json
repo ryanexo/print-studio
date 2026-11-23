@@ -11,7 +11,10 @@
     "removeAnchor": "删除最后一个锚点",
     "finishEdit": "完成锚点拖动",
     "cancelEdit": "取消锚点拖动",
-    "editHelp": "拖动方形锚点移动节点，拖动圆形控制柄调整曲线；Alt 拖动锚点拉出控制柄，Alt 拖动控制柄独立调整，双击锚点收回两侧控制柄，Esc 取消当前拖动。",
+    "deleteAnchor": "删除选中锚点",
+    "openAnchorMinimum": "开放路径至少保留两个锚点。",
+    "closedAnchorMinimum": "闭合路径至少保留三个锚点。",
+    "editHelp": "单击路径添加锚点，选中锚点后按 Delete 或 Backspace 删除；拖动方形锚点或圆形控制柄调整曲线，Alt 拖动锚点拉出控制柄，Alt 拖动控制柄独立调整，双击锚点收回两侧控制柄，Esc 取消当前拖动或锚点选择。",
     "help": "单击添加锚点，按住拖动创建曲线；点击起点闭合，双击或 Enter 完成，Backspace 回退，Esc 取消。"
   },
   "barcodeElement": {

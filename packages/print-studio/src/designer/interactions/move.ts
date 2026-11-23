@@ -17,12 +17,20 @@ import { createGeometryUpdater } from './geometry-update'
 import { startStagePointerDrag } from './pointer-drag'
 import { computeSnap, snapThresholdMm } from './snap'
 
+/**
+ * 启动选中元素的移动交互。
+ * @param store - 编辑器状态。
+ * @param event - 发起移动的指针按下事件。
+ * @param nodeId - 指针命中的元素标识。
+ * @param page - 元素所属页面。
+ * @param options - 点击行为选项。`onClick` 在指针抬起且未达到拖动阈值时调用。
+ */
 export function beginMoveDrag(
   store: EditorStore,
   event: PointerEvent,
   nodeId: string,
   page: PageNode,
-  options: { selectKeyObject?: boolean } = {},
+  options: { onClick?: () => void; selectKeyObject?: boolean } = {},
 ): void {
   const additive = event.shiftKey
   const alreadySelected = store.selection.has(nodeId)
@@ -97,6 +105,9 @@ export function beginMoveDrag(
       if (!moved && shouldSetKeyObject) {
         store.selection.setKeyId(nodeId)
         store.view.updateAlignPanel({ target: 'key' })
+      }
+      if (!moved) {
+        options.onClick?.()
       }
     },
     onMove(session: DragSession) {

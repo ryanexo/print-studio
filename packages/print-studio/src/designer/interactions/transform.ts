@@ -171,6 +171,8 @@ export function beginRotateDrag(
     y: startNodeCenter.y - center.y,
   }
   const updateGeometry = createGeometryUpdater(store, page)
+  let shiftPressed = event.shiftKey
+  let lastPointerEvent: PointerEvent | undefined
 
   startStagePointerDrag(store, {
     onEnd(_session, moved) {
@@ -179,6 +181,10 @@ export function beginRotateDrag(
       }
     },
     onMove(session) {
+      if (session.event !== lastPointerEvent) {
+        lastPointerEvent = session.event
+        shiftPressed = session.event.shiftKey
+      }
       const mouse = pagePointFromEvent(
         session,
         store,
@@ -187,7 +193,7 @@ export function beginRotateDrag(
       )
       const angle = Math.atan2(mouse.y - center.y, mouse.x - center.x)
       let degrees = startRotation + ((angle - startAngle) * 180) / Math.PI
-      if (session.event.shiftKey) {
+      if (shiftPressed) {
         degrees = Math.round(degrees / 15) * 15
       }
       const rotation = round(normalizeDegrees(degrees), 1)
@@ -198,6 +204,9 @@ export function beginRotateDrag(
         patch.y = round(center.y + nextOffset.y - startHeight / 2)
       }
       updateGeometry([{ id: nodeId, patch }])
+    },
+    onShiftChange(pressed) {
+      shiftPressed = pressed
     },
     pointerId: event.pointerId,
     startClient: { x: event.clientX, y: event.clientY },

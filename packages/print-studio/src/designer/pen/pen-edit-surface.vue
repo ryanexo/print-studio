@@ -13,19 +13,22 @@ import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { clientToGlobal } from '@/core/coordinate-space'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { beginCanvasElementEdit } from '@/designer/interactions/canvas-element'
+import { beginMoveDrag } from '@/designer/interactions/move'
 import {
   createPenPageTransform,
   penPathData,
   readPenPath,
 } from '@/elements/pen/geometry'
 
-import type { PenControl } from './editing-geometry'
+import type { PenControl, PenSegmentHit } from './editing-geometry'
 
 import {
+  closestPenSegment,
   createPenEditPatch,
   movePenControl,
   penPointFromPage,
   resetPenAnchor,
+  splitPenSegment,
 } from './editing-geometry'
 import { penTrans } from './locale'
 
@@ -39,6 +42,8 @@ const ctx = useEditorContext()
 const store = ctx.store()
 const { alt } = useMagicKeys()
 const svg = ref<SVGSVGElement>()
+const selectedAnchor = ref<number>()
+const hoveredSegment = shallowRef<PenSegmentHit>()
 const drag = shallowRef<{
   anchors: PenAnchor[]
   captureTarget: SVGElement
@@ -63,8 +68,9 @@ const dragCursor = computed(() => {
   }
   return alt.value ? 'crosshair' : 'grabbing'
 })
+const penPath = computed(() => readPenPath(props.node.props))
 const pageAnchors = computed(() => {
-  const path = readPenPath(props.node.props)
+  const path = penPath.value
   const { toPage } = createPenPageTransform(props.node, path)
   return path.anchors.map((anchor) => {
     return {
@@ -74,6 +80,9 @@ const pageAnchors = computed(() => {
     }
   })
 })
+const pathData = computed(() =>
+  penPathData(pageAnchors.value, penPath.value.closed),
+)
 const commandPrefix = `pen.edit.${props.node.id}`
 let releaseCommands: (() => void) | undefined
 
@@ -81,8 +90,12 @@ useKeyboardShortcuts(
   [
     { run: () => execute('cancel'), shortcut: 'Escape' },
     { run: () => execute('finish'), shortcut: 'Enter' },
+    { run: () => execute('deleteAnchor'), shortcut: ['Delete', 'Backspace'] },
   ],
-  { enabled: () => !!drag.value, target: svg },
+  {
+    enabled: () => !!drag.value || selectedAnchor.value !== undefined,
+    target: svg,
+  },
 )
 
 function execute(action: string): void {
@@ -142,6 +155,10 @@ function onPointerDown(
   }
   event.preventDefault()
   event.stopPropagation()
+  if (control === 'point') {
+    selectedAnchor.value = index
+  }
+  hoveredSegment.value = undefined
   const edit = beginCanvasElementEdit(store, props.node.id)
   if (!edit) {
     return
@@ -160,6 +177,101 @@ function onPointerDown(
   }
   svg.value?.focus({ preventScroll: true })
   captureTarget.setPointerCapture(event.pointerId)
+}
+
+function findInsertionPoint(event: PointerEvent): PenSegmentHit | undefined {
+  const hit = closestPenSegment(
+    pageAnchors.value,
+    penPath.value.closed,
+    pagePoint(event),
+  )
+  if (hit && hit.t > 0 && hit.t < 1) {
+    return hit
+  }
+  return undefined
+}
+
+function onPathPointerMove(event: PointerEvent): void {
+  if (!drag.value && !store.view.spacePanning) {
+    hoveredSegment.value = findInsertionPoint(event)
+  }
+}
+
+function onPathPointerDown(event: PointerEvent): void {
+  if (event.button !== 0 || store.view.spacePanning || drag.value) {
+    return
+  }
+  const page = store.element.find(props.node.id)?.page
+  if (!page) {
+    return
+  }
+  const path = penPath.value
+  const anchors = pageAnchors.value
+  const canInsert = !(
+    event.altKey ||
+    event.shiftKey ||
+    event.ctrlKey ||
+    event.metaKey
+  )
+  const hit = canInsert ? findInsertionPoint(event) : undefined
+  event.stopPropagation()
+  hoveredSegment.value = undefined
+  beginMoveDrag(store, event, props.node.id, page, {
+    onClick: () => {
+      if (hit && pageAnchors.value === anchors) {
+        safelyRun(() => insertAnchor(path.anchors, hit))
+      }
+    },
+  })
+}
+
+function insertAnchor(anchors: PenAnchor[], { index, t }: PenSegmentHit): void {
+  const edit = beginCanvasElementEdit(store, props.node.id)
+  if (!edit) {
+    return
+  }
+  try {
+    if (
+      edit.update(
+        createPenEditPatch(props.node, splitPenSegment(anchors, index, t)),
+      )
+    ) {
+      edit.finish()
+      selectedAnchor.value = index + 1
+      svg.value?.focus({ preventScroll: true })
+    }
+  } finally {
+    edit.cancel()
+  }
+}
+
+function deleteAnchor(): void {
+  const index = selectedAnchor.value
+  const path = readPenPath(props.node.props)
+  if (index === undefined || !path.anchors[index] || drag.value) {
+    return
+  }
+  if (path.anchors.length <= (path.closed ? 3 : 2)) {
+    store.ui.toast(
+      penTrans(path.closed ? 'closedAnchorMinimum' : 'openAnchorMinimum'),
+    )
+    return
+  }
+  const edit = beginCanvasElementEdit(store, props.node.id)
+  if (!edit) {
+    return
+  }
+  try {
+    const anchors = path.anchors.filter(
+      (_, anchorIndex) => anchorIndex !== index,
+    )
+    if (edit.update(createPenEditPatch(props.node, anchors))) {
+      edit.finish()
+      selectedAnchor.value = undefined
+    }
+  } finally {
+    edit.cancel()
+  }
 }
 
 function resetAnchor(index: number): void {
@@ -250,9 +362,22 @@ onMounted(() => {
   releaseCommands = ctx.commands.registerScoped([
     {
       id: `${commandPrefix}.cancel`,
-      run: () => finish(false),
+      run: () => {
+        if (drag.value) {
+          finish(false)
+        } else {
+          selectedAnchor.value = undefined
+        }
+      },
       get title() {
         return penTrans('cancelEdit')
+      },
+    },
+    {
+      id: `${commandPrefix}.deleteAnchor`,
+      run: deleteAnchor,
+      get title() {
+        return penTrans('deleteAnchor')
       },
     },
     {
@@ -288,6 +413,7 @@ onBeforeUnmount(() => {
     height="100%"
     tabindex="-1"
     :aria-label="penTrans('editHelp')"
+    @blur="selectedAnchor = undefined"
     @pointermove="safelyRun(() => onPointerMove($event))"
     @pointerup="onPointerUp"
     @pointercancel="onPointerCancel"
@@ -296,10 +422,31 @@ onBeforeUnmount(() => {
     <title>{{ penTrans('editHelp') }}</title>
     <g :transform="`scale(${pxPerMm})`">
       <path
-        :d="penPathData(pageAnchors, node.props.closed === true)"
+        :d="pathData"
         fill="none"
         stroke="var(--color-pen-control)"
         :stroke-width="1 / pxPerMm"
+      />
+      <path
+        data-test-part="pen-path-hit"
+        class="touch-none cursor-crosshair [pointer-events:stroke]"
+        :d="pathData"
+        fill="none"
+        stroke="transparent"
+        :stroke-width="14 / pxPerMm"
+        @pointermove="onPathPointerMove"
+        @pointerleave="hoveredSegment = undefined"
+        @pointerdown="onPathPointerDown"
+      />
+      <circle
+        v-if="hoveredSegment"
+        :cx="hoveredSegment.point.x"
+        :cy="hoveredSegment.point.y"
+        :r="4 / pxPerMm"
+        fill="var(--color-handle)"
+        stroke="var(--color-pen-control)"
+        :stroke-width="1 / pxPerMm"
+        class="pointer-events-none"
       />
       <g v-for="(anchor, index) in pageAnchors" :key="index">
         <line
@@ -338,14 +485,23 @@ onBeforeUnmount(() => {
           data-component="pen-edit-surface__control"
           data-pen-control="point"
           :data-anchor-index="index"
+          :data-selected="selectedAnchor === index"
           :class="bem('pen-edit-surface__control')"
           :style="{ cursor: controlCursor('point') }"
           :x="anchor.point.x - 4 / pxPerMm"
           :y="anchor.point.y - 4 / pxPerMm"
           :width="8 / pxPerMm"
           :height="8 / pxPerMm"
-          fill="var(--color-pen-control)"
-          stroke="var(--color-handle)"
+          :fill="
+            selectedAnchor === index
+              ? 'var(--color-handle)'
+              : 'var(--color-pen-control)'
+          "
+          :stroke="
+            selectedAnchor === index
+              ? 'var(--color-pen-control)'
+              : 'var(--color-handle)'
+          "
           :stroke-width="1 / pxPerMm"
           @dblclick.stop.prevent="safelyRun(() => resetAnchor(index))"
           @pointerdown="safelyRun(() => onPointerDown($event, index, 'point'))"

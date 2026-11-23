@@ -365,6 +365,54 @@ describe('resize modifiers', () => {
   })
 })
 
+describe('rotation modifiers', () => {
+  it.each([false, true])(
+    'updates the rotation immediately when Shift changes (initially pressed: %s)',
+    async (initialShift) => {
+      const page = store.page.active
+      const node = requireValue(
+        store.element.add('rect', { height: 20, width: 20, x: 10, y: 10 }),
+      )
+      const commit = vi.spyOn(store.history, 'commit')
+
+      beginRotateDrag(
+        store,
+        pointerEvent('pointerdown', 30, 20, initialShift),
+        node.id,
+        page,
+      )
+      dispatchPointer('pointermove', 30, 25, initialShift)
+      expect(node.rotation).toBe(initialShift ? 30 : 26.6)
+
+      window.dispatchEvent(
+        new KeyboardEvent(initialShift ? 'keyup' : 'keydown', {
+          key: 'Shift',
+          shiftKey: !initialShift,
+        }),
+      )
+      expect(node.rotation).toBe(initialShift ? 26.6 : 30)
+
+      store.view.setZoom(2)
+      await nextTick()
+      await nextTick()
+      store.view.setZoom(1)
+      await nextTick()
+      await nextTick()
+      expect(node.rotation).toBe(initialShift ? 26.6 : 30)
+
+      dispatchPointer('pointerup', 30, 25, !initialShift)
+      expect(commit).toHaveBeenCalledTimes(1)
+      window.dispatchEvent(
+        new KeyboardEvent(initialShift ? 'keydown' : 'keyup', {
+          key: 'Shift',
+          shiftKey: initialShift,
+        }),
+      )
+      expect(node.rotation).toBe(initialShift ? 26.6 : 30)
+    },
+  )
+})
+
 describe('guide dragging', () => {
   it('discards a ruler click without losing the redo history', () => {
     store.guide.add(store.page.active.id, 'vertical', 20)

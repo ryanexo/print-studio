@@ -22,10 +22,12 @@ import {
 } from '@/elements/pen/geometry'
 
 import {
+  closestPenSegment,
   createPenEditPatch,
   movePenControl,
   penPointFromPage,
   resetPenAnchor,
+  splitPenSegment,
 } from '../editing-geometry'
 
 registerBuiltinElements()
@@ -46,6 +48,82 @@ function pathNode(): ElementNode {
 }
 
 describe('pen editing and startup resources', () => {
+  it('splits cubic segments without changing their geometry, including the closing segment', () => {
+    const anchors = [
+      {
+        incoming: { x: -2, y: 1 },
+        outgoing: { x: 3, y: 9 },
+        point: { x: 0, y: 0 },
+      },
+      {
+        incoming: { x: 7, y: -4 },
+        outgoing: { x: 11, y: 5 },
+        point: { x: 10, y: 2 },
+      },
+      {
+        incoming: { x: 18, y: 8 },
+        outgoing: { x: 15, y: 12 },
+        point: { x: 20, y: 10 },
+      },
+    ]
+    function evaluate(
+      start: (typeof anchors)[number],
+      end: (typeof anchors)[number],
+      t: number,
+    ) {
+      const inverse = 1 - t
+      return {
+        x:
+          inverse ** 3 * start.point.x +
+          3 * inverse ** 2 * t * start.outgoing.x +
+          3 * inverse * t ** 2 * end.incoming.x +
+          t ** 3 * end.point.x,
+        y:
+          inverse ** 3 * start.point.y +
+          3 * inverse ** 2 * t * start.outgoing.y +
+          3 * inverse * t ** 2 * end.incoming.y +
+          t ** 3 * end.point.y,
+      }
+    }
+    for (const index of [0, 2]) {
+      const split = 0.37
+      const result = splitPenSegment(anchors, index, split)
+      const start = anchors[index]
+      const end = anchors[(index + 1) % anchors.length]
+      const splitStart = result[index]
+      const inserted = result[index + 1]
+      const splitEnd = result[(index + 2) % result.length]
+      for (const t of [0, 0.2, 0.37, 0.6, 1]) {
+        const expected = evaluate(start, end, t)
+        const actual =
+          t <= split
+            ? evaluate(splitStart, inserted, t / split)
+            : evaluate(inserted, splitEnd, (t - split) / (1 - split))
+        expect(actual.x).toBeCloseTo(expected.x, 9)
+        expect(actual.y).toBeCloseTo(expected.y, 9)
+      }
+    }
+    const closingPoint = evaluate(anchors[2], anchors[0], 0.4)
+    const hit = closestPenSegment(anchors, true, closingPoint)
+    expect(hit?.index).toBe(2)
+    expect(hit?.t).toBeCloseTo(0.4, 4)
+    expect(anchors).toHaveLength(3)
+  })
+  it('finds the exact endpoint and skips collapsed segments', () => {
+    const start = { x: 10, y: 20 }
+    const end = { x: 30, y: 20 }
+    const first = { incoming: start, outgoing: start, point: start }
+    const last = { incoming: end, outgoing: end, point: end }
+    const anchors = [first, first, last]
+
+    expect(closestPenSegment(anchors, false, { x: 8, y: 21 })).toEqual({
+      index: 1,
+      point: start,
+      t: 0,
+    })
+    expect(closestPenSegment([first, first], false, start)).toBeUndefined()
+  })
+
   it.each([false, true])(
     'selects a created path and respects continuous placement: %s',
     (continuous) => {
