@@ -104,7 +104,7 @@ export const imageElement = defineElement({
     }
     // fill（拉伸）直接铺满；contain/cover 通过绘制前裁剪实现
     if (fit === 'fill') {
-      ctx.draw.image(
+      await ctx.draw.image(
         dataUrl,
         null,
         ctx.node.x,
@@ -116,7 +116,7 @@ export const imageElement = defineElement({
     }
     const image = await decode(dataUrl, ctx.signal, ctx.imageLoadTimeoutMs)
     if (!image) {
-      ctx.draw.image(
+      await ctx.draw.image(
         dataUrl,
         null,
         ctx.node.x,
@@ -135,22 +135,18 @@ export const imageElement = defineElement({
     const offsetX = (ctx.node.width - drawWidth) / 2
     const offsetY = (ctx.node.height - drawHeight) / 2
     if (fit === 'cover') {
-      // 超出部分用 jsPDF 内置裁剪矩形裁掉
-      ctx.pdf.saveGraphicsState()
-      ctx.pdf.rect(ctx.node.x, ctx.node.y, ctx.node.width, ctx.node.height)
-      ctx.pdf.clip()
-      ctx.draw.image(
+      await ctx.draw.image(
         dataUrl,
         null,
         ctx.node.x + offsetX,
         ctx.node.y + offsetY,
         drawWidth,
         drawHeight,
+        ctx.node,
       )
-      ctx.pdf.restoreGraphicsState()
       return
     }
-    ctx.draw.image(
+    await ctx.draw.image(
       dataUrl,
       null,
       ctx.node.x + offsetX,

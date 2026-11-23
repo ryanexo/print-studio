@@ -73,7 +73,7 @@ export const FONT_FAMILIES = [
   },
 ]
 
-/** 仅含拉丁字符（含 Latin-1 扩充）的文本可走 jsPDF 内置字体（矢量） */
+/** 仅含拉丁字符（含 Latin-1 扩充）的文本可使用 PDF 内置字体。 */
 const LATIN_ONLY = /^[\t\n\r\x20-\x7E\u00A0-\u00FF]*$/
 
 /** 需要系统字体（必然非拉丁内置字体）的字族 */
@@ -85,7 +85,7 @@ const CJK_FAMILIES = new Set([
   'SimSun',
 ])
 
-/** CSS 字体族到 jsPDF 内置字体名的映射；未列出的字族按 helvetica 处理。 */
+/** CSS 字体族到 PDF 内置字体名的映射。 */
 export const PDF_BUILTIN_FONT: Record<string, string> = {
   Arial: 'helvetica',
   'Courier New': 'courier',
@@ -104,7 +104,7 @@ export interface TextStyleLike {
   letterSpacing?: number
 }
 
-/** 判断文本是否仅含拉丁字符（含 Latin-1 扩充），可用于 jsPDF 内置字体的矢量路径。 */
+/** 判断文本是否仅含拉丁字符（含 Latin-1 扩充）。 */
 export function isLatinOnly(text: string): boolean {
   return LATIN_ONLY.test(text)
 }

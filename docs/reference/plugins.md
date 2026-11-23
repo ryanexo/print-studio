@@ -31,11 +31,27 @@ const watermark = defineElement({
     const { text, color } = ctx.props as { text: string; color: string }
     return `<div style="color:${color}">${text}</div>`
   },
-  toPdf(ctx) {
-    /* jsPDF 绘制；返回 void */
+  async toPdf(ctx) {
+    await ctx.draw.text({
+      x: ctx.node.x,
+      y: ctx.node.y,
+      width: ctx.node.width,
+      height: ctx.node.height,
+      text: String(ctx.props.text),
+      color: String(ctx.props.color),
+      fontFamily: 'Arial',
+      fontSizePt: 12,
+      fontWeight: 400,
+      align: 'left',
+      verticalAlign: 'top',
+      lineHeight: 1.2,
+      letterSpacingPt: 0,
+    })
   },
 })
 ```
+
+`toPdf` 可通过 `ctx.draw` 使用毫米坐标绘制；图片和文本方法需等待完成。`ctx.pdf` 与 `ctx.pdfPage` 分别是 pdf-lib 的文档和页面实例，页面使用左下角原点和 pt 单位。`ctx.draw` 会将颜色的不透明度与元素不透明度相乘。直接调用页面绘制方法时，默认继承元素不透明度；若显式指定填充或描边的不透明度，应先与元素不透明度相乘。
 
 常用装配方式：
 

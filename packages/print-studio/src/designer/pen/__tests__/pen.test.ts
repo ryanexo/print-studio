@@ -1,4 +1,4 @@
-import { GState, jsPDF } from 'jspdf'
+import * as pdfLib from 'pdf-lib'
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 
@@ -114,7 +114,7 @@ describe('built-in pen path', () => {
     expect(closed.height).toBe(76)
   })
 
-  it('exports escaped SVG and vector PDF with fill and stroke', () => {
+  it('exports escaped SVG and vector PDF with fill and stroke', async () => {
     const definition = createPenElement()
     const registry = new ElementRegistry()
     registry.register(definition)
@@ -128,15 +128,34 @@ describe('built-in pen path', () => {
     )
     const node = createElement(definition.type, patch, registry)
     node.props.fill = '#ff0000'
-    const pdf = new jsPDF()
-    const draw = new PdfDraw(pdf, GState)
+    const pdf = await pdfLib.PDFDocument.create()
+    const pdfPage = pdf.addPage()
+    const draw = new PdfDraw(pdf, pdfPage, pdfLib)
     const document = {
       pages: [],
     } as unknown as import('@/core/types').PrintDocument
     const page = {} as import('@/core/types').PageNode
-    definition.toPdf({ document, draw, node, page, pdf, props: node.props })
-    expect(pdf.output()).toContain(' c\n')
-    expect(pdf.output()).toContain('\nB\n')
+    await definition.toPdf({
+      document,
+      draw,
+      node,
+      page,
+      pdf,
+      pdfPage,
+      props: node.props,
+    })
+    const bytes = await pdf.save()
+    const saved = await pdfLib.PDFDocument.load(bytes)
+    const streams = saved.getPage(0).node.Contents()
+    if (!(streams instanceof pdfLib.PDFArray)) {
+      throw new Error('Missing PDF content streams')
+    }
+    const stream = streams.lookup(0, pdfLib.PDFRawStream)
+    const content = new TextDecoder().decode(
+      pdfLib.decodePDFRawStream(stream).decode(),
+    )
+    expect(content).toContain(' c\n')
+    expect(content).toContain('\nB\n')
     const html = definition.toHtml({
       document,
       node,

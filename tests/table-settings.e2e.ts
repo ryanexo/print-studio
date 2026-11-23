@@ -7,7 +7,7 @@ test('guides cost sheet row source selection and applies an array source', async
   const costSheet = await loadBuiltinDocument('costSheet')
   const events: string[] = []
   page.on('console', (message) => events.push(message.text()))
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
   await target.waitForFunction(() => Boolean(window.__designer))
@@ -54,7 +54,7 @@ test('opens and resizes table structure without resize observer errors', async (
 }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
   await target.waitForFunction(() => Boolean(window.__designer))
@@ -118,7 +118,7 @@ test('switches row data sources atomically and edits independent column header a
   const events: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => events.push(message.text()))
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
   await target.waitForFunction(() => Boolean(window.__designer))
@@ -420,7 +420,7 @@ test('reflects inherited and independent invoice column body styles', async ({
   page,
 }) => {
   const invoice = await loadBuiltinDocument('invoice')
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
   await target.waitForFunction(() => Boolean(window.__designer))
@@ -488,7 +488,7 @@ for (const fixed of [false, true]) {
     const errors: string[] = []
     page.on('console', (message) => events.push(message.text()))
     page.on('pageerror', (error) => errors.push(error.message))
-    await page.goto('/')
+    await page.goto('/tests/standalone.html')
     const target =
       page.frames().find((frame) => frame.url().includes('designer')) ?? page
     await target.waitForFunction(() => Boolean(window.__designer))
@@ -613,7 +613,7 @@ for (const fixed of [false, true]) {
 test('limits column dragging and keeps variable text clear of its actions', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
   await target.waitForFunction(() => Boolean(window.__designer))
@@ -686,7 +686,7 @@ test('previews, resets, cancels and confirms every element settings dialog', asy
   const events: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => events.push(message.text()))
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
   await target.waitForFunction(() => Boolean(window.__designer))
@@ -787,7 +787,7 @@ test('edits table settings with navigation, search, live feedback and undo', asy
     events.push(message.text())
   })
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const frame = page.frames().find((frame) => frame.url().includes('designer'))
   const target = frame ?? page
   await target.waitForFunction(() => Boolean(window.__designer))
@@ -875,7 +875,7 @@ test('edits table settings with navigation, search, live feedback and undo', asy
 test('shows summary precision and rounding hints without blocking option selection', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
   await target.waitForFunction(() => Boolean(window.__designer))
@@ -953,7 +953,7 @@ test('returns from continuation layout to the original settings workspace', asyn
   const events: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => events.push(message.text()))
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
   await target.waitForFunction(() => Boolean(window.__designer))
@@ -1019,7 +1019,7 @@ test('batch edits common settings with mixed values and preserves exclusive prop
   const events: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => events.push(message.text()))
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
   await target.waitForFunction(() =>

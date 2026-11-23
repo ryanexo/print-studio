@@ -1,7 +1,4 @@
-import 'tdesign-vue-next/dist/tdesign.css'
-
-import '@/styles/tdesign-theme.css'
-import '@/styles/main.css'
+import '@/styles/design-system.css'
 
 import type { DesignerFrameBridge } from './host'
 

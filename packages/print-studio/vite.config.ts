@@ -21,7 +21,6 @@ export default mergeConfig(
           index: 'src/index.ts',
           printer: 'src/printer.ts',
           runtime: 'src/runtime/print-renderer.ts',
-          styles: 'src/styles/lib.ts',
           vue: 'src/vue.ts',
         },
         formats: ['es'],

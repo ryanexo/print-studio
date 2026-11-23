@@ -129,7 +129,7 @@ describe('table summary', () => {
 })
 
 describe('table border sizing', () => {
-  it('resolves every column header override across layout and HTML without changing body styles', () => {
+  it('resolves every column header override across layout and HTML without changing body styles', async () => {
     const props = createProps()
     props.headerBold = true
     props.headerWrap = true
@@ -169,7 +169,7 @@ describe('table border sizing', () => {
     expect(html).toContain('#aabbcc')
     expect(html).toContain(`font-size: ${ptToPx(22)}px`)
     const text = vi.fn()
-    tableElement.toPdf({
+    await tableElement.toPdf({
       draw: { line: vi.fn(), rect: vi.fn(), text },
       node: { height: 40, width: 120, x: 0, y: 0 },
       props,
@@ -188,7 +188,7 @@ describe('table border sizing', () => {
     })
   })
 
-  it('uses independent column borders in layout, HTML and PDF', () => {
+  it('uses independent column borders in layout, HTML and PDF', async () => {
     const props = createProps()
     const line = { color: '#aa1234', style: 'dashed' as const, width: 0.8 }
     props.columns[0].bodyStyle = {
@@ -204,7 +204,7 @@ describe('table border sizing', () => {
       /border-left: [^;]+dashed #aa1234/,
     )
     const drawLine = vi.fn()
-    tableElement.toPdf({
+    await tableElement.toPdf({
       draw: { line: drawLine, rect: vi.fn(), text: vi.fn() },
       node: { height: 40, width: 120, x: 0, y: 0 },
       props,
@@ -313,7 +313,7 @@ describe('table border sizing', () => {
     ['#00ff00', 'transparent', undefined],
   ])(
     'shares background precedence across HTML and PDF',
-    (columnBackground, cellBackground, expected) => {
+    async (columnBackground, cellBackground, expected) => {
       const props = createProps()
       props.background = 'transparent'
       props.headerVisible = false
@@ -341,7 +341,7 @@ describe('table border sizing', () => {
         /(?:^|; )background: ([^;]*)/,
       )?.[1]
       const rect = vi.fn()
-      tableElement.toPdf({
+      await tableElement.toPdf({
         draw: { line: vi.fn(), rect, text: vi.fn() },
         node: { height: 30, width: 120, x: 0, y: 0 },
         props,
@@ -356,7 +356,7 @@ describe('table border sizing', () => {
     },
   )
 
-  it('limits the background to the actual table in HTML and PDF', () => {
+  it('limits the background to the actual table in HTML and PDF', async () => {
     const props = createProps()
     expect(props.background).toBe('#ffffff')
     props.background = '#ffeecc'
@@ -374,7 +374,7 @@ describe('table border sizing', () => {
       node: { height: 60, width: 120, x: 10, y: 20 },
       props,
     } as unknown as PdfElementContext
-    tableElement.toPdf(context)
+    await tableElement.toPdf(context)
     expect(rect.mock.calls[0]).toEqual([
       10,
       20,
@@ -387,7 +387,7 @@ describe('table border sizing', () => {
       renderTableHtml(props, { elementHeightMm: 30, elementWidthMm: 120 }),
     ).toContain('background: transparent')
     rect.mockClear()
-    tableElement.toPdf(context)
+    await tableElement.toPdf(context)
     expect(rect).toHaveBeenCalledTimes(layout.rows[0].cells.length)
     expect(rect.mock.calls.map((call) => call[4].fill)).toEqual(
       layout.rows[0].cells.map(() => props.headerBackground),
@@ -580,7 +580,7 @@ describe('table binding measurement', () => {
 })
 
 describe('table design and output sizing', () => {
-  it('uses the filled body height for PDF cell borders and text without enlarging the summary', () => {
+  it('uses the filled body height for PDF cell borders and text without enlarging the summary', async () => {
     const props = createProps()
     props.rows = [['See detail list', '']]
     props.summary.enabled = true
@@ -588,7 +588,7 @@ describe('table design and output sizing', () => {
     const naturalRowHeight = resolveRowHeightMm(props)
     const text = vi.fn()
     const line = vi.fn()
-    tableElement.toPdf({
+    await tableElement.toPdf({
       draw: { line, rect: vi.fn(), text },
       node: { height: 80, width: 120, x: 0, y: 0 },
       props,
@@ -651,7 +651,7 @@ describe('table design and output sizing', () => {
 })
 
 describe('table column wrap switch', () => {
-  it('renders non-wrapping columns as single-line ellipsis in HTML and PDF', () => {
+  it('renders non-wrapping columns as single-line ellipsis in HTML and PDF', async () => {
     const props = createProps()
     props.columns = props.columns.map((column, index) => {
       return {
@@ -668,7 +668,7 @@ describe('table column wrap switch', () => {
     expect(html).toContain('text-overflow: ellipsis')
 
     const text = vi.fn()
-    tableElement.toPdf({
+    await tableElement.toPdf({
       draw: { line: vi.fn(), rect: vi.fn(), text },
       node: { height: 40, width: 120, x: 0, y: 0 },
       props,
@@ -681,7 +681,7 @@ describe('table column wrap switch', () => {
 })
 
 describe('table region styles', () => {
-  it('preserves independent region borders and per summary cell styles through normalization', () => {
+  it('preserves independent region borders and per summary cell styles through normalization', async () => {
     const border = { color: '#1256ab', style: 'dashed' as const, width: 0.7 }
     const raw = createProps()
     raw.headerBorders = { inner: border, mode: 'all', outer: border }
@@ -714,7 +714,7 @@ describe('table region styles', () => {
     expect(html).toContain('#00ff00')
     expect(html).toContain('text-align: right')
     const text = vi.fn()
-    tableElement.toPdf({
+    await tableElement.toPdf({
       draw: { line: vi.fn(), rect: vi.fn(), text },
       node: { height: 100, width: 120, x: 0, y: 0 },
       props,

@@ -234,7 +234,7 @@ export const barcodeElement = defineElement({
     return `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:${bg}">${svg}</div>`
   },
   toolOptions: ['format', 'displayValue', 'fontSize', 'color', 'background'],
-  toPdf(ctx) {
+  async toPdf(ctx) {
     const props = ctx.props as unknown as BarcodeProps
     const rendered = renderBarcodeCanvas(
       props.value ?? '',
@@ -258,7 +258,7 @@ export const barcodeElement = defineElement({
       })
       return
     }
-    ctx.pdf.addImage(
+    await ctx.draw.image(
       rendered,
       'PNG',
       ctx.node.x,

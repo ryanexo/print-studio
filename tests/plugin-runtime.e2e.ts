@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('keeps element tools and previews scoped to their providers', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const result = await page.evaluate(async () => {
     const { rectElement } =
@@ -216,7 +216,7 @@ test('isolates an untrusted plugin and revokes its commands on unload', async ({
       headers: { 'Access-Control-Allow-Origin': '*' },
     }),
   )
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const result = await page.evaluate(async () => {
     const { createSandboxedPlugin } =
@@ -264,7 +264,7 @@ test('isolates an untrusted plugin and revokes its commands on unload', async ({
 test('preserves a one-line SaaS installation across mounting and unmounting', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const result = await page.evaluate(async () => {
     const { createDesigner, getDesignerContext } =

@@ -4,7 +4,6 @@
  * （elementRegistry 等全局单例必须唯一）；attachDesigner 未传 studio 时自建实例。
  */
 import { attachDesigner } from '@printstack/print-studio/designer'
-import '@printstack/print-studio/style.css'
 
 import './styles.css'
 

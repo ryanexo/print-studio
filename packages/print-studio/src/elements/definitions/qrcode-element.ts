@@ -289,7 +289,7 @@ export const qrcodeElement = defineElement({
     const sizeMm = Math.min(ctx.node.width, ctx.node.height)
     const offsetX = ctx.node.x + (ctx.node.width - sizeMm) / 2
     const offsetY = ctx.node.y + (ctx.node.height - sizeMm) / 2
-    ctx.pdf.addImage(canvas, 'PNG', offsetX, offsetY, sizeMm, sizeMm)
+    await ctx.draw.image(canvas, 'PNG', offsetX, offsetY, sizeMm, sizeMm)
     if (props.borderWidth > 0 && props.borderColor !== 'transparent') {
       const inset = props.borderWidth / 2
       ctx.draw.rect(
@@ -326,7 +326,7 @@ export const qrcodeElement = defineElement({
           logoSize / Math.max(image.naturalWidth, image.naturalHeight, 1)
         const width = image.naturalWidth * scale
         const height = image.naturalHeight * scale
-        ctx.draw.image(
+        await ctx.draw.image(
           logo,
           null,
           logoX + (logoSize - width) / 2,

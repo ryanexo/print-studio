@@ -405,7 +405,7 @@ export const textElement = defineElement({
     'color',
     'textAlign',
   ],
-  toPdf(ctx) {
+  async toPdf(ctx) {
     const props = ctx.props as unknown as TextProps
     // 背景色与 HTML 端（buildTextStyle）同语义：无色跳过，有色先铺底再画文字
     if (!isNoColor(props.background)) {
@@ -413,7 +413,7 @@ export const textElement = defineElement({
         fill: props.background,
       })
     }
-    ctx.draw.text({
+    await ctx.draw.text({
       align: props.textAlign,
       color: props.color,
       fontFamily: props.fontFamily,

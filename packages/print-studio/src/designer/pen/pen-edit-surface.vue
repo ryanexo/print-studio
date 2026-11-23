@@ -482,6 +482,17 @@ onBeforeUnmount(() => {
           @pointerdown="safelyRun(() => onPointerDown($event, index, control))"
         />
         <rect
+          v-if="selectedAnchor === index"
+          class="pointer-events-none"
+          :x="anchor.point.x - 7 / pxPerMm"
+          :y="anchor.point.y - 7 / pxPerMm"
+          :width="14 / pxPerMm"
+          :height="14 / pxPerMm"
+          fill="none"
+          stroke="var(--color-pen-anchor-selected)"
+          :stroke-width="2 / pxPerMm"
+        />
+        <rect
           data-component="pen-edit-surface__control"
           data-pen-control="point"
           :data-anchor-index="index"
@@ -494,15 +505,15 @@ onBeforeUnmount(() => {
           :height="8 / pxPerMm"
           :fill="
             selectedAnchor === index
-              ? 'var(--color-handle)'
+              ? 'var(--color-pen-anchor-selected)'
               : 'var(--color-pen-control)'
           "
           :stroke="
             selectedAnchor === index
-              ? 'var(--color-pen-control)'
+              ? 'var(--color-pen-anchor-selected-border)'
               : 'var(--color-handle)'
           "
-          :stroke-width="1 / pxPerMm"
+          :stroke-width="(selectedAnchor === index ? 2 : 1) / pxPerMm"
           @dblclick.stop.prevent="safelyRun(() => resetAnchor(index))"
           @pointerdown="safelyRun(() => onPointerDown($event, index, 'point'))"
         />

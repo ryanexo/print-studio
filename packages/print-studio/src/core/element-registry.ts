@@ -1,4 +1,4 @@
-import type { jsPDF } from 'jspdf'
+import type { PDFDocument, PDFPage } from 'pdf-lib'
 /**
  * 元素注册中心 —— 整个组件最核心的扩展点。
  *
@@ -57,8 +57,10 @@ export interface PdfElementContext {
   onWarning?: (message: string) => void
   /** 元素所在页面 */
   page: PageNode
-  /** jsPDF 实例，单位 mm，坐标原点为页面左上角；仅处理无旋转状态 */
-  pdf: jsPDF
+  /** pdf-lib 文档实例。 */
+  pdf: PDFDocument
+  /** pdf-lib 页面实例，原点位于页面左下角，单位为 pt。 */
+  pdfPage: PDFPage
   /** 归一化后的元素属性 */
   props: Record<string, unknown>
   /** 取消渲染的信号 */
@@ -300,7 +302,7 @@ export interface ElementDefinition {
   toolHints?: { create?: string; edit?: string }
   /** 工具选项栏快捷字段，按 key 顺序复用 inspectorSections 中的字段。 */
   toolOptions?: readonly string[]
-  /** 在 jsPDF 上绘制该元素（仅在无旋转时调用，旋转由解析器统一光栅化处理） */
+  /** 绘制未旋转元素；旋转元素由解析器统一光栅化。 */
   toPdf: (ctx: PdfElementContext) => Promise<void> | void
   /** 覆盖属性面板「变换」区块的字段；缺省使用通用变换字段 */
   transformFields?: InspectorField[]

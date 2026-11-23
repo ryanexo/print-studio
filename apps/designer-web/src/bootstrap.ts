@@ -4,7 +4,11 @@ import { createDesigner } from '@printstack/print-studio'
 
 const DOCUMENT_STORAGE_KEY = 'print-studio:document'
 
-export function createApp(el: HTMLElement) {
+/** 使用 Web 应用的存储和启动选项挂载设计器。 */
+export function createApp(
+  el: HTMLElement,
+  mode: DesignerMountOptions['mode'] = 'iframe',
+) {
   const studio = createDesigner({
     persistPreferences: true,
     rendering: { worker: true },
@@ -16,7 +20,7 @@ export function createApp(el: HTMLElement) {
   })
   const options: DesignerMountOptions = {
     el,
-    mode: 'standalone',
+    mode,
     startup: {
       onRetry: () => window.location.reload(),
     },

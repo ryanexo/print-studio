@@ -1,5 +1,140 @@
 import { expect, test } from '@playwright/test'
 
+for (const mode of ['iframe', 'standalone'] as const) {
+  test(`keeps startup progress styles stable in ${mode} mode`, async ({
+    page,
+  }) => {
+    await page.goto('/tests/standalone-print-preview.html')
+    const styles = await page.evaluate(async (mode) => {
+      const { createDesigner } = await import('/@sdk/index.ts')
+      const container = document.querySelector<HTMLElement>('#preview')
+      if (!container) {
+        throw new Error('Missing designer container')
+      }
+      document.documentElement.style.setProperty('--td-brand-color', '#0052d9')
+      document.documentElement.style.setProperty(
+        '--td-bg-color-component',
+        '#e8e8e8',
+      )
+
+      function readProgressStyle() {
+        const track = container?.querySelector<HTMLElement>(
+          '[data-component="startup-loading__progress"]',
+        )
+        const bar = container?.querySelector<HTMLElement>(
+          '[data-component="startup-loading__progress-bar"]',
+        )
+        const percentage = container?.querySelector<HTMLElement>(
+          '[data-component="startup-loading__percentage"]',
+        )
+        if (!track || !bar || !percentage) {
+          throw new Error('Missing startup progress')
+        }
+        const trackStyle = getComputedStyle(track)
+        const barStyle = getComputedStyle(bar)
+        return {
+          barColor: barStyle.backgroundColor,
+          barRadius: barStyle.borderRadius,
+          percentageColor: getComputedStyle(percentage).color,
+          trackColor: trackStyle.backgroundColor,
+          trackRadius: trackStyle.borderRadius,
+        }
+      }
+
+      const studio = createDesigner({ storage: false })
+      let initialized: ReturnType<typeof readProgressStyle> | undefined
+      try {
+        const ready = studio.mount({
+          el: container,
+          mode,
+          startup: {
+            onStageChange(stage) {
+              if (stage === 'designer') {
+                initialized = readProgressStyle()
+              }
+            },
+          },
+        })
+        const initial = readProgressStyle()
+        await ready
+        return { initial, initialized }
+      } finally {
+        studio.dispose()
+      }
+    }, mode)
+
+    const expected = {
+      barColor: 'rgb(22, 119, 255)',
+      barRadius: '999px',
+      percentageColor: 'rgb(22, 119, 255)',
+      trackColor: 'rgb(32, 43, 58)',
+      trackRadius: '4px',
+    }
+    expect(styles.initial).toEqual(expected)
+    expect(styles.initialized).toEqual(expected)
+  })
+}
+
+for (const mode of ['iframe', 'standalone'] as const) {
+  for (const entry of ['source', 'lib'] as const) {
+    test(`applies dialog themes in ${mode} mode from ${entry}`, async ({
+      page,
+    }) => {
+      await page.addInitScript(
+        ({ entry, mode }) => {
+          if (window.top !== window) {
+            return
+          }
+          window.addEventListener('DOMContentLoaded', async () => {
+            const path =
+              entry === 'source' ? '/@sdk/designer.ts' : '/dist/lib/designer.js'
+            const { attachDesigner } = await import(path)
+            const container = document.querySelector<HTMLElement>('#preview')
+            if (!container) {
+              throw new Error('Missing designer container')
+            }
+            const designer = attachDesigner(container, {
+              mode,
+              startup: { showLoading: false },
+              storage: false,
+            })
+            await designer.ready
+          })
+        },
+        { entry, mode },
+      )
+      await page.goto('/tests/standalone-print-preview.html')
+
+      const view =
+        mode === 'iframe'
+          ? page.frameLocator('iframe[title="Print Studio"]')
+          : page
+      const shell = view.locator('[data-designer-shell]')
+      await expect(shell).toBeVisible()
+      await expect(shell).toHaveCSS('display', 'flex')
+
+      for (const [theme, background, radius] of [
+        ['dark', 'rgb(26, 35, 48)', '10px'],
+        ['light', 'rgb(255, 255, 255)', '12px'],
+      ]) {
+        if (theme === 'light') {
+          await view.getByRole('button', { name: /^主题:/ }).click()
+          await view.getByRole('menuitemradio', { name: '浅色' }).click()
+        }
+
+        await view.getByRole('button', { exact: true, name: '模板库' }).click()
+        const dialog = view.getByRole('dialog', { exact: true, name: '模板库' })
+        const panel = dialog.locator('[data-dialog-panel]')
+        await expect(panel).toBeVisible()
+        await expect(panel).toHaveCSS('background-color', background)
+        await expect(panel).toHaveCSS('border-radius', radius)
+        await dialog.getByRole('button', { exact: true, name: '关闭' }).click()
+        await expect(dialog).toBeHidden()
+      }
+    })
+  }
+}
+
 test('keeps custom BEM prefixes and TDesign styles in concurrent views and preview', async ({
   page,
 }) => {
@@ -149,7 +284,9 @@ test('shows loading immediately and does not build the iframe for standalone sta
     },
   )
   try {
-    const navigation = page.goto('/', { waitUntil: 'commit' })
+    const navigation = page.goto('/tests/standalone.html', {
+      waitUntil: 'commit',
+    })
     await requested
     const loading = page.locator('#app > [data-startup-loading]')
     await expect(loading).toBeVisible()
@@ -187,7 +324,7 @@ test('shows a reload action when the standalone view module fails to load', asyn
     /[/\\]designer[/\\]frame[/\\]standalone\.ts(?:\?.*)?$/,
     (route) => route.abort(),
   )
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const loading = page.locator('#app > [data-startup-loading]')
   await expect(loading.getByRole('status')).toHaveText(
     '加载失败，请检查网络后重新加载',
@@ -204,10 +341,11 @@ test('starts locally without SaaS API requests', async ({ page }) => {
     }
   })
   await page.goto('/')
-  await expect(page.locator('[data-designer-shell]')).toBeVisible({
+  const view = page.frameLocator('iframe[title="Print Studio"]')
+  await expect(view.locator('[data-designer-shell]')).toBeVisible({
     timeout: 45000,
   })
-  const logo = page.locator('img[data-brand-logo]')
+  const logo = view.locator('img[data-brand-logo]')
   await expect(logo).toBeVisible()
   const logoBounds = await logo.boundingBox()
   if (!logoBounds) {
@@ -224,7 +362,7 @@ test('starts locally without SaaS API requests', async ({ page }) => {
 test('installs prepared SaaS services in an embedded designer', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const result = await page.evaluate(async () => {
     const designerModule = await import('/@sdk/create-designer.ts')
@@ -370,7 +508,7 @@ test('remounts a prepared SaaS plugin after an unsaved edit without overwriting 
 test('keeps the plugin workspace and export lifecycle on the designer event bus', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const result = await page.evaluate(async () => {
     const { createSaasClient } = await import('/@saas/index.ts')
@@ -413,7 +551,7 @@ test('covers the entire minimum workspace when scrolling a small viewport', asyn
   page,
 }) => {
   await page.setViewportSize({ height: 400, width: 430 })
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const workspace = page.locator('[data-designer-shell]')
   await expect(workspace).toBeVisible()
   await expect(
@@ -455,7 +593,7 @@ test('covers the entire minimum workspace when scrolling a small viewport', asyn
 test('keeps dialog header action icons sized and aligned inside their buttons', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible({
     timeout: 45000,
   })
@@ -506,7 +644,7 @@ test('keeps dialog header action icons sized and aligned inside their buttons', 
 test('keeps keyboard focus and invalid field styles visible in the light theme', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible({
     timeout: 45000,
   })
@@ -552,7 +690,7 @@ for (const isMobile of [false, true]) {
       page,
     }) => {
       await page.setViewportSize({ height: 1200, width: 390 })
-      await page.goto('/')
+      await page.goto('/tests/standalone.html')
       const app = page.locator('#app')
       const workspace = page.locator('[data-designer-shell]')
       await expect(workspace).toBeVisible()
@@ -653,7 +791,7 @@ test('keeps the template library inside the workspace when its height changes', 
   page,
 }) => {
   await page.setViewportSize({ height: 1400, width: 1200 })
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   await expect(
     page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
@@ -729,7 +867,7 @@ test('joins follow members through commands with observable events and undo', as
       eventMessages.push(message.text())
     }
   })
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   await expect(
     page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
@@ -815,7 +953,7 @@ test('finalizes a freely drawn table before publishing its creation event', asyn
       eventMessages.push(message.text())
     }
   })
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   await expect(
     page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
@@ -920,7 +1058,7 @@ test('commits canvas variable text through the shared history and event flow', a
       eventMessages.push(message.text())
     }
   })
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const nodeId = await page.evaluate(() => {
     const ctx = window.__designer

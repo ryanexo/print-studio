@@ -1,21 +1,13 @@
 /**
- * PDF 绘制原语：对 jsPDF 的一层封装，提供与 HTML/CSS 语义对应的绘制
- * 方法（颜色 / 虚线 / 透明度 / 图片 / 文本块）。元素定义的 toPdf 钩子
- * 只面对这层 API，不直接操作 jsPDF 细节。
- *
- * 文本策略：
- *  - 纯拉丁文本 + 非中文字族 → jsPDF 内置字体（矢量，可选中，打印锐利）
- *  - 含中文 / 中文字族 → 离屏 Canvas 光栅化（300dpi），保证中文字形正确
- * 两种路径共用同一套测量与换行逻辑（core/render/text-layout），排版一致。
- *
- * jspdf 保持懒加载：jsPDF 实例与 GState 构造器由调用方在
- * `loadJspdf()` 完成后注入，模块静态图不包含 jspdf。
+ * PDF 绘制原语：以页面左上角为原点，使用毫米坐标绘制形状、图片和文本。
+ * 内置拉丁字体输出矢量文本，其他字体通过 Canvas 光栅化。
  */
 
-import type { GState, jsPDF } from 'jspdf'
+import type { Color, PDFDocument, PDFFont, PDFPage } from 'pdf-lib'
 
-import { ptToMm, ptToPx, PX_PER_MM } from '../units'
+import { clamp, mmToPt, ptToMm, ptToPx, PX_PER_MM } from '../units'
 import { isNoColor, parseCssColor } from './color'
+import { dataUrlFormat } from './image'
 import {
   buildFontCss,
   ellipsizeTextLine,
@@ -27,15 +19,16 @@ import {
   wrapTextLines,
 } from './text-layout'
 
+type PdfLib = typeof import('pdf-lib')
+
+const documentFonts = new WeakMap<PDFDocument, Map<string, Promise<PDFFont>>>()
+
 /** 默认光栅化密度：每毫米对应的物理像素数（300 dpi）。 */
 export const RASTER_PX_PER_MM = 300 / 25.4
 
-/** CSS 参考密度：浏览器中 1 CSS px = 1/96 in。foreignObject 内的 mm 尺寸按此换算为 px。 */
-export const CSS_PX_PER_MM = 96 / 25.4
-
 /** 文本块绘制参数：位置与尺寸单位为毫米，排版语义与 CSS 对应。 */
 export interface PdfTextOptions {
-  /** 水平对齐方式；`'justify'` 按 `'left'` 绘制。 */
+  /** 水平对齐方式；'justify' 按 'left' 绘制。 */
   align: 'center' | 'justify' | 'left' | 'right'
   /** 文本颜色（CSS 颜色值）；无色时跳过绘制。 */
   color: string
@@ -43,9 +36,9 @@ export interface PdfTextOptions {
   fontFamily: string
   /** 字号（pt）。 */
   fontSizePt: number
-  /** 字体样式，如 `'italic'`。 */
+  /** 字体样式，如 'italic'。 */
   fontStyle?: string
-  /** 字重，如 `400`、`'bold'`。 */
+  /** 字重，如 400、'bold'。 */
   fontWeight: number | string
   /** 文本盒高度（mm）。 */
   height: number
@@ -53,20 +46,21 @@ export interface PdfTextOptions {
   letterSpacingPt: number
   /** 行高倍数；不大于 0 时按 1.2 处理。 */
   lineHeight: number
-  /** 内边距（mm），收缩可绘制区域；缺省为 0。 */
+  /** 内边距（mm），缺省为 0。 */
   paddingMm?: number
-  /** 单行模式：不换行，超宽以省略号截断（对应 CSS nowrap + ellipsis） */
+  /** 单行模式：不换行，超宽以省略号截断。 */
   singleLine?: boolean
   /** 文本内容。 */
   text: string
-  /** 文本装饰：下划线或删除线。 */
+  /** 文本装饰。 */
   textDecoration?: 'line-through' | 'none' | 'underline'
   /** 垂直对齐方式。 */
   verticalAlign: 'bottom' | 'middle' | 'top'
   /** 文本盒宽度（mm）。 */
   width: number
-  /** 文本盒（mm），含内边距 */
+  /** 文本盒左上角横坐标（mm）。 */
   x: number
+  /** 文本盒左上角纵坐标（mm）。 */
   y: number
 }
 
@@ -84,26 +78,31 @@ export interface PdfShapeOptions {
   strokeWidthMm?: number
 }
 
-/**
- * jsPDF 的绘制封装：坐标与尺寸单位为毫米，供解析器与元素定义的
- * `toPdf` 钩子绘制页面内容。
- *
- * @example
- * ```ts
- * const jspdf = await loadJspdf()
- * const pdf = new jspdf.jsPDF({ unit: 'mm' })
- * const draw = new PdfDraw(pdf, jspdf.GState)
- * draw.rect(10, 10, 40, 20, { fill: '#ffffff', strokeWidthMm: 0.5, stroke: '#000000' })
- * ```
- */
+/** 图片裁剪范围，坐标和尺寸单位为毫米。 */
+export interface PdfImageClip {
+  height: number
+  width: number
+  x: number
+  y: number
+}
+
+/** PDF 绘制助手，供解析器与元素定义的 toPdf 钩子使用。 */
 export class PdfDraw {
   private elementOpacity = 1
+  private readonly fonts: Map<string, Promise<PDFFont>>
   private readonly webFonts = new Set<string>()
 
   constructor(
-    public pdf: jsPDF,
-    private readonly gStateCtor: typeof GState,
+    readonly pdf: PDFDocument,
+    readonly page: PDFPage,
+    readonly pdfLib: PdfLib,
   ) {
+    let fonts = documentFonts.get(pdf)
+    if (!fonts) {
+      fonts = new Map()
+      documentFonts.set(pdf, fonts)
+    }
+    this.fonts = fonts
     if (typeof document !== 'undefined') {
       document.fonts?.forEach((face) => {
         if (face.status === 'loaded') {
@@ -115,7 +114,7 @@ export class PdfDraw {
     }
   }
 
-  /** 绘制椭圆（参数为外接矩形，mm）；填充与描边均无色时跳过。 */
+  /** 绘制椭圆，参数为外接矩形。 */
   ellipse(
     x: number,
     y: number,
@@ -123,57 +122,67 @@ export class PdfDraw {
     height: number,
     options: PdfShapeOptions,
   ): void {
-    const hasFill = !isNoColor(options.fill)
-    const hasStroke =
-      !isNoColor(options.stroke) && (options.strokeWidthMm ?? 0) > 0
-    if (!hasFill && !hasStroke) {
+    const style = this.shapeStyle(options)
+    if (!style) {
       return
     }
-    this.setDash(options.dashMm ?? [])
-    if (hasStroke) {
-      this.setStrokeColor(options.stroke as string)
-      this.setStrokeWidth(options.strokeWidthMm as number)
-    }
-    if (hasFill) {
-      this.setFillColor(options.fill as string)
-    }
-    const style = shapeStyle(hasFill, hasStroke)
-    this.pdf.ellipse(
-      x + width / 2,
-      y + height / 2,
-      width / 2,
-      height / 2,
-      style,
-    )
-    this.setDash([])
+    this.page.drawEllipse({
+      ...style,
+      x: mmToPt(x + width / 2),
+      xScale: mmToPt(width / 2),
+      y: this.page.getHeight() - mmToPt(y + height / 2),
+      yScale: mmToPt(height / 2),
+    })
   }
 
-  /**
-   * 绘制图片。
-   *
-   * @param imageData - 图片 dataURL 字符串或 Canvas 元素。
-   * @param format - jsPDF 图像格式（如 `'PNG'`、`'JPEG'`）；字符串图片缺省时由 jsPDF 自行识别，Canvas 缺省为 `'PNG'`。
-   */
-  image(
+  /** 绘制 PNG 或 JPEG 图片，可指定裁剪范围。 */
+  async image(
     imageData: HTMLCanvasElement | string,
     format: null | string,
     x: number,
     y: number,
     width: number,
     height: number,
-  ): void {
-    if (typeof imageData === 'string') {
-      if (format) {
-        this.pdf.addImage(imageData, format, x, y, width, height)
-      } else {
-        this.pdf.addImage(imageData, x, y, width, height)
-      }
-      return
+    clip?: PdfImageClip,
+  ): Promise<void> {
+    const data =
+      typeof imageData === 'string'
+        ? imageData
+        : imageData.toDataURL('image/png')
+    const imageFormat = format?.toUpperCase() ?? dataUrlFormat(data)
+    const image =
+      imageFormat === 'JPEG' || imageFormat === 'JPG'
+        ? await this.pdf.embedJpg(data)
+        : await this.pdf.embedPng(data)
+    if (clip) {
+      this.page.pushOperators(
+        this.pdfLib.pushGraphicsState(),
+        this.pdfLib.rectangle(
+          mmToPt(clip.x),
+          this.page.getHeight() - mmToPt(clip.y + clip.height),
+          mmToPt(clip.width),
+          mmToPt(clip.height),
+        ),
+        this.pdfLib.clip(),
+        this.pdfLib.endPath(),
+      )
     }
-    this.pdf.addImage(imageData, format ?? 'PNG', x, y, width, height)
+    try {
+      this.page.drawImage(image, {
+        height: mmToPt(height),
+        opacity: this.elementOpacity,
+        width: mmToPt(width),
+        x: mmToPt(x),
+        y: this.page.getHeight() - mmToPt(y + height),
+      })
+    } finally {
+      if (clip) {
+        this.page.pushOperators(this.pdfLib.popGraphicsState())
+      }
+    }
   }
 
-  /** 绘制线段（mm）；无色或宽度为 0 时跳过。 */
+  /** 绘制线段，无色或宽度为 0 时跳过。 */
   line(
     x1: number,
     y1: number,
@@ -181,17 +190,45 @@ export class PdfDraw {
     y2: number,
     options: { color: string; dashMm?: number[]; widthMm: number },
   ): void {
-    if (isNoColor(options.color) || options.widthMm <= 0) {
+    const color = this.color(options.color)
+    if (!color || options.widthMm <= 0) {
       return
     }
-    this.setStrokeColor(options.color)
-    this.setStrokeWidth(options.widthMm)
-    this.setDash(options.dashMm ?? [])
-    this.pdf.line(x1, y1, x2, y2)
-    this.setDash([])
+    this.page.drawLine({
+      color: color.value,
+      dashArray: options.dashMm?.map(mmToPt),
+      end: { x: mmToPt(x2), y: this.page.getHeight() - mmToPt(y2) },
+      opacity: color.opacity,
+      start: { x: mmToPt(x1), y: this.page.getHeight() - mmToPt(y1) },
+      thickness: mmToPt(Math.max(0.05, options.widthMm)),
+    })
   }
 
-  /** 绘制矩形（mm）；`radiusMm` 大于 0 时绘制圆角矩形，填充与描边均无色时跳过。 */
+  /** 绘制 SVG 路径，路径坐标和描边尺寸均以毫米表示。 */
+  path(pathData: string, options: PdfShapeOptions): void {
+    const style = this.shapeStyle(options)
+    if (!style) {
+      return
+    }
+    this.page.pushOperators(
+      this.pdfLib.pushGraphicsState(),
+      this.pdfLib.setLineJoin(this.pdfLib.LineJoinStyle.Round),
+    )
+    try {
+      this.page.drawSvgPath(pathData, {
+        ...style,
+        borderDashArray: options.dashMm,
+        borderLineCap: this.pdfLib.LineCapStyle.Round,
+        borderWidth: ptToMm(style.borderWidth),
+        scale: mmToPt(1),
+        y: this.page.getHeight(),
+      })
+    } finally {
+      this.page.pushOperators(this.pdfLib.popGraphicsState())
+    }
+  }
+
+  /** 绘制矩形，radiusMm 大于 0 时绘制圆角矩形。 */
   rect(
     x: number,
     y: number,
@@ -199,76 +236,79 @@ export class PdfDraw {
     height: number,
     options: PdfShapeOptions,
   ): void {
-    const hasFill = !isNoColor(options.fill)
-    const hasStroke =
-      !isNoColor(options.stroke) && (options.strokeWidthMm ?? 0) > 0
-    if (!hasFill && !hasStroke) {
+    const radius = Math.min(
+      Math.max(0, options.radiusMm ?? 0),
+      width / 2,
+      height / 2,
+    )
+    if (radius > 0) {
+      const right = x + width
+      const bottom = y + height
+      const curve = radius * 0.5522847498
+      this.path(
+        [
+          ['M', x + radius, y].join(' '),
+          ['L', right - radius, y].join(' '),
+          [
+            'C',
+            right - radius + curve,
+            y,
+            right,
+            y + radius - curve,
+            right,
+            y + radius,
+          ].join(' '),
+          ['L', right, bottom - radius].join(' '),
+          [
+            'C',
+            right,
+            bottom - radius + curve,
+            right - radius + curve,
+            bottom,
+            right - radius,
+            bottom,
+          ].join(' '),
+          ['L', x + radius, bottom].join(' '),
+          [
+            'C',
+            x + radius - curve,
+            bottom,
+            x,
+            bottom - radius + curve,
+            x,
+            bottom - radius,
+          ].join(' '),
+          ['L', x, y + radius].join(' '),
+          [
+            'C',
+            x,
+            y + radius - curve,
+            x + radius - curve,
+            y,
+            x + radius,
+            y,
+          ].join(' '),
+          'Z',
+        ].join(' '),
+        options,
+      )
       return
     }
-    this.setDash(options.dashMm ?? [])
-    if (hasStroke) {
-      this.setStrokeColor(options.stroke as string)
-      this.setStrokeWidth(options.strokeWidthMm as number)
+    const style = this.shapeStyle(options)
+    if (!style) {
+      return
     }
-    if (hasFill) {
-      this.setFillColor(options.fill as string)
-    }
-    const style = shapeStyle(hasFill, hasStroke)
-    const radius = Math.max(0, options.radiusMm ?? 0)
-    if (radius > 0) {
-      this.pdf.roundedRect(x, y, width, height, radius, radius, style)
-    } else {
-      this.pdf.rect(x, y, width, height, style)
-    }
-    this.setDash([])
+    this.page.drawRectangle({
+      ...style,
+      height: mmToPt(height),
+      width: mmToPt(width),
+      x: mmToPt(x),
+      y: this.page.getHeight() - mmToPt(y + height),
+    })
   }
 
-  /** 将元素透明度重置为不透明。 */
-  resetElementOpacity(): void {
-    this.elementOpacity = 1
-    this.pdf.setGState(new this.gStateCtor({ opacity: 1 }))
-  }
-
-  /** 设置虚线样式（毫米 dash 数组）；空数组为实线。 */
-  setDash(patternMm: number[]): void {
-    if (patternMm.length === 0) {
-      this.pdf.setLineDashPattern([], 0)
-    } else {
-      this.pdf.setLineDashPattern(patternMm, 0)
-    }
-  }
-
-  /** 设置元素整体透明度（限制在 0.02–1），与颜色自身的 alpha 相乘后生效。 */
-  setElementOpacity(value: number): void {
-    this.elementOpacity = Math.max(0.02, Math.min(1, value))
-    this.pdf.setGState(new this.gStateCtor({ opacity: this.elementOpacity }))
-  }
-
-  /** 设置填充色。 */
-  setFillColor(color: string): void {
-    this.applyColor(color, false)
-  }
-
-  /** 设置描边色。 */
-  setStrokeColor(color: string): void {
-    this.applyColor(color, true)
-  }
-
-  /** 设置描边宽度（mm），下限 0.05。 */
-  setStrokeWidth(mm: number): void {
-    this.pdf.setLineWidth(Math.max(0.05, mm))
-  }
-
-  /** 设置文本颜色。 */
-  setTextColor(color: string): void {
-    this.applyColor(color, false, true)
-  }
-
-  /**
-   * 绘制一个完整文本块：换行、对齐、行高、字间距、下划线/删除线。
-   * 自动决定矢量路径或光栅路径（详见文件头注释）。
-   */
-  text(options: PdfTextOptions): void {
+  /** 绘制完整文本块，支持换行、对齐、字间距和文本装饰。 */
+  async text(options: PdfTextOptions): Promise<void> {
     if (isNoColor(options.color) || !options.text) {
       return
     }
@@ -277,191 +317,176 @@ export class PdfDraw {
     const boxY = options.y + padding
     const boxW = Math.max(2, options.width - padding * 2)
     const boxH = Math.max(2, options.height - padding * 2)
-    const text = options.text
     const fontSizePt = Math.max(1, options.fontSizePt)
     const letterSpacingPx = ptToPx(options.letterSpacingPt)
     const lineHeight = options.lineHeight > 0 ? options.lineHeight : 1.2
+    const fontCss = buildFontCss(
+      {
+        fontFamily: options.fontFamily,
+        fontSize: fontSizePt,
+        fontStyle: options.fontStyle,
+        fontWeight: options.fontWeight,
+      },
+      ptToPx(fontSizePt),
+    )
     const maxWidthPx = boxW * PX_PER_MM
-
+    const lines = options.singleLine
+      ? [ellipsizeTextLine(options.text, fontCss, maxWidthPx, letterSpacingPx)]
+      : wrapTextLines(options.text, fontCss, maxWidthPx, letterSpacingPx)
     const useNative =
-      isLatinOnly(text) &&
+      lines.every((line) => isLatinOnly(line) && !/[\t\r\n]/.test(line)) &&
       !isCjkFamily(options.fontFamily) &&
       options.fontFamily in PDF_BUILTIN_FONT &&
       !this.webFonts.has(options.fontFamily.toLowerCase())
+    const lineAdvMm = ptToMm(fontSizePt * lineHeight)
+    const baselineOffsetMm =
+      measureTextBaselinePx(fontCss, ptToPx(fontSizePt), lineHeight) / PX_PER_MM
+    const startY = verticalStartY(
+      options.verticalAlign,
+      boxY,
+      boxH,
+      lines.length * lineAdvMm,
+    )
+
     if (useNative) {
-      this.drawTextNative(
+      await this.drawTextNative(
         options,
-        text,
+        lines,
         boxX,
-        boxY,
         boxW,
-        boxH,
+        fontSizePt,
+        startY,
+        lineAdvMm,
+        baselineOffsetMm,
+      )
+    } else {
+      await this.drawTextRaster(
+        options,
+        lines,
+        boxX,
+        boxW,
+        fontCss,
         fontSizePt,
         letterSpacingPx,
-        maxWidthPx,
-        lineHeight,
+        startY,
+        lineAdvMm,
+        baselineOffsetMm,
       )
-      return
-    }
-    this.drawTextRaster(
-      options,
-      text,
-      boxX,
-      boxY,
-      boxW,
-      boxH,
-      fontSizePt,
-      letterSpacingPx,
-      maxWidthPx,
-      lineHeight,
-    )
-  }
-
-  private applyColor(color: string, stroke: boolean, text = false): void {
-    const parsed = parseCssColor(color)
-    if (!parsed) {
-      return
-    }
-    this.pdf.setGState(
-      new this.gStateCtor({ opacity: this.elementOpacity * parsed.alpha }),
-    )
-    if (text) {
-      this.pdf.setTextColor(parsed.r, parsed.g, parsed.b)
-    } else if (stroke) {
-      this.pdf.setDrawColor(parsed.r, parsed.g, parsed.b)
-    } else {
-      this.pdf.setFillColor(parsed.r, parsed.g, parsed.b)
     }
   }
 
-  private drawDecorationPdf(
-    options: PdfTextOptions,
-    line: string,
-    xPos: number,
-    align: 'center' | 'left' | 'right',
-    baselineY: number,
-    fontSizePt: number,
-    lineTopMm: number,
-    lineBottomMm: number,
-  ): void {
-    const decoration = options.textDecoration ?? 'none'
-    if (decoration === 'none') {
-      return
-    }
-    const widthMm = this.pdf.getTextWidth(line)
-    const startX = textStartX(align, xPos, widthMm)
-    const y =
-      decoration === 'underline'
-        ? baselineY + ptToMm(fontSizePt * 0.12)
-        : (lineTopMm + lineBottomMm) / 2
-    this.pdf.setLineWidth(ptToMm(Math.max(0.5, fontSizePt / 14)))
-    this.pdf.line(startX, y, startX + widthMm, y)
-  }
-
-  private drawTextNative(
-    options: PdfTextOptions,
-    text: string,
-    boxX: number,
-    boxY: number,
-    boxW: number,
-    boxH: number,
-    fontSizePt: number,
-    letterSpacingPx: number,
-    maxWidthPx: number,
-    lineHeight: number,
-  ): void {
-    const fontCss = buildFontCss(
-      {
-        fontFamily: options.fontFamily,
-        fontSize: fontSizePt,
-        fontStyle: options.fontStyle,
-        fontWeight: options.fontWeight,
-      },
-      ptToPx(fontSizePt),
-    )
-    const lines = options.singleLine
-      ? [ellipsizeTextLine(text, fontCss, maxWidthPx, letterSpacingPx)]
-      : wrapTextLines(text, fontCss, maxWidthPx, letterSpacingPx)
-    const builtin = PDF_BUILTIN_FONT[options.fontFamily] ?? 'helvetica'
-    const pdf = this.pdf
-    pdf.setFont(builtin, this.nativeFontStyle(options))
-    pdf.setFontSize(fontSizePt)
-    this.setTextColor(options.color)
-
-    const lineAdvMm = ptToMm(fontSizePt * lineHeight)
-    const baselineOffsetMm =
-      measureTextBaselinePx(fontCss, ptToPx(fontSizePt), lineHeight) / PX_PER_MM
-    const blockHeightMm = lines.length * lineAdvMm
-    const startY = verticalStartY(
-      options.verticalAlign,
-      boxY,
-      boxH,
-      blockHeightMm,
-    )
-    const charSpaceMm = ptToMm(options.letterSpacingPt)
-
-    lines.forEach((line, index) => {
-      if (line === '') {
-        return
-      }
-      const baselineY = startY + index * lineAdvMm + baselineOffsetMm
-      const alignForPdf = options.align === 'justify' ? 'left' : options.align
-      const xPos = alignX(options.align, boxX, boxW)
-      pdf.text(line, xPos, baselineY, {
-        align: alignForPdf,
-        charSpace: charSpaceMm,
+  /** 在独立图形状态中绘制元素，结束后恢复绘制状态。 */
+  async withElementOpacity(
+    value: number,
+    render: () => Promise<void>,
+  ): Promise<void> {
+    const previousOpacity = this.elementOpacity
+    const opacity = clamp(value, 0, 1)
+    this.page.pushOperators(this.pdfLib.pushGraphicsState())
+    try {
+      this.elementOpacity = opacity
+      const state = this.pdf.context.obj({
+        CA: opacity,
+        ca: opacity,
+        Type: 'ExtGState',
       })
-      this.drawDecorationPdf(
-        options,
-        line,
-        xPos,
-        alignForPdf,
-        baselineY,
-        fontSizePt,
-        startY + index * lineAdvMm,
-        startY + (index + 1) * lineAdvMm,
-      )
-    })
+      const key = this.page.node.newExtGState('ElementOpacity', state)
+      this.page.pushOperators(this.pdfLib.setGraphicsState(key))
+      await render()
+    } finally {
+      this.page.pushOperators(this.pdfLib.popGraphicsState())
+      this.elementOpacity = previousOpacity
+    }
   }
 
-  private drawTextRaster(
+  private color(
+    value: string | undefined,
+  ): null | { opacity: number; value: Color } {
+    if (isNoColor(value)) {
+      return null
+    }
+    const parsed = parseCssColor(value)
+    if (!parsed) {
+      return null
+    }
+    return {
+      opacity: this.elementOpacity * parsed.alpha,
+      value: this.pdfLib.rgb(parsed.r / 255, parsed.g / 255, parsed.b / 255),
+    }
+  }
+
+  private async drawTextNative(
     options: PdfTextOptions,
-    text: string,
+    lines: string[],
     boxX: number,
-    boxY: number,
     boxW: number,
-    boxH: number,
+    fontSizePt: number,
+    startY: number,
+    lineAdvMm: number,
+    baselineOffsetMm: number,
+  ): Promise<void> {
+    const color = this.color(options.color)
+    if (!color) {
+      return
+    }
+    const font = await this.nativeFont(options)
+    for (const [index, line] of lines.entries()) {
+      if (!line) {
+        continue
+      }
+      const textWidthPt =
+        font.widthOfTextAtSize(line, fontSizePt) +
+        Math.max(0, Array.from(line).length - 1) * options.letterSpacingPt
+      const xPos = alignX(options.align, boxX, boxW)
+      const startX = textStartX(options.align, mmToPt(xPos), textWidthPt)
+      const baselineY = startY + index * lineAdvMm + baselineOffsetMm
+      this.page.pushOperators(
+        this.pdfLib.pushGraphicsState(),
+        this.pdfLib.setCharacterSpacing(options.letterSpacingPt),
+      )
+      try {
+        this.page.drawText(line, {
+          color: color.value,
+          font,
+          opacity: color.opacity,
+          size: fontSizePt,
+          x: startX,
+          y: this.page.getHeight() - mmToPt(baselineY),
+        })
+      } finally {
+        this.page.pushOperators(this.pdfLib.popGraphicsState())
+      }
+      if (options.textDecoration && options.textDecoration !== 'none') {
+        const decorationY =
+          options.textDecoration === 'underline'
+            ? baselineY + ptToMm(fontSizePt * 0.12)
+            : startY + (index + 0.5) * lineAdvMm
+        this.line(
+          ptToMm(startX),
+          decorationY,
+          ptToMm(startX + textWidthPt),
+          decorationY,
+          {
+            color: options.color,
+            widthMm: ptToMm(Math.max(0.5, fontSizePt / 14)),
+          },
+        )
+      }
+    }
+  }
+
+  private async drawTextRaster(
+    options: PdfTextOptions,
+    lines: string[],
+    boxX: number,
+    boxW: number,
+    fontCss: string,
     fontSizePt: number,
     letterSpacingPx: number,
-    maxWidthPx: number,
-    lineHeight: number,
-  ): void {
-    const fontCss = buildFontCss(
-      {
-        fontFamily: options.fontFamily,
-        fontSize: fontSizePt,
-        fontStyle: options.fontStyle,
-        fontWeight: options.fontWeight,
-      },
-      ptToPx(fontSizePt),
-    )
-    const lines = options.singleLine
-      ? [ellipsizeTextLine(text, fontCss, maxWidthPx, letterSpacingPx)]
-      : wrapTextLines(text, fontCss, maxWidthPx, letterSpacingPx)
-    const lineAdvMm = ptToMm(fontSizePt * lineHeight)
-    const baselineOffsetMm =
-      measureTextBaselinePx(fontCss, ptToPx(fontSizePt), lineHeight) / PX_PER_MM
-    const blockHeightMm = lines.length * lineAdvMm
-    // canvas 原点是元素左上角，绘制坐标必须从页面坐标平移到元素局部坐标
-    const localBoxX = boxX - options.x
-    const localBoxY = boxY - options.y
-    const startY = verticalStartY(
-      options.verticalAlign,
-      localBoxY,
-      boxH,
-      blockHeightMm,
-    )
-
+    startY: number,
+    lineAdvMm: number,
+    baselineOffsetMm: number,
+  ): Promise<void> {
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(options.width * RASTER_PX_PER_MM))
     canvas.height = Math.max(1, Math.round(options.height * RASTER_PX_PER_MM))
@@ -469,46 +494,39 @@ export class PdfDraw {
     if (!ctx) {
       return
     }
-    // 字体使用与测量相同的 CSS 像素，避免毫米字号过小时的字体度量舍入。
     ctx.scale(RASTER_PX_PER_MM / PX_PER_MM, RASTER_PX_PER_MM / PX_PER_MM)
     ctx.font = fontCss
-    try {
-      ;(
-        ctx as CanvasRenderingContext2D & { letterSpacing: string }
-      ).letterSpacing = `${letterSpacingPx}px`
-    } catch {
-      // 旧浏览器不支持 letterSpacing，忽略
+    if ('letterSpacing' in ctx) {
+      ctx.letterSpacing = `${letterSpacingPx}px`
     }
     ctx.fillStyle = options.color
     ctx.textBaseline = 'alphabetic'
-
-    lines.forEach((line, index) => {
-      if (line === '') {
-        return
+    for (const [index, line] of lines.entries()) {
+      if (!line) {
+        continue
       }
-      const baselineY = startY + index * lineAdvMm + baselineOffsetMm
-      const xPos = alignX(options.align, localBoxX, boxW)
+      const baselineY =
+        startY - options.y + index * lineAdvMm + baselineOffsetMm
+      const xPos = alignX(options.align, boxX - options.x, boxW)
       ctx.textAlign = options.align === 'justify' ? 'left' : options.align
       ctx.fillText(line, xPos * PX_PER_MM, baselineY * PX_PER_MM)
-      const decoration = options.textDecoration ?? 'none'
-      if (decoration !== 'none') {
-        const lineW =
+      if (options.textDecoration && options.textDecoration !== 'none') {
+        const lineWidth =
           measureTextWidth(line, fontCss, letterSpacingPx) / PX_PER_MM
-        const startX = textStartX(options.align, xPos, lineW)
-        const decoY =
-          decoration === 'underline'
+        const startX = textStartX(options.align, xPos, lineWidth)
+        const decorationY =
+          options.textDecoration === 'underline'
             ? baselineY + ptToMm(fontSizePt * 0.12)
-            : startY + (index + 0.5) * lineAdvMm
+            : startY - options.y + (index + 0.5) * lineAdvMm
         ctx.fillRect(
           startX * PX_PER_MM,
-          (decoY - ptToMm(Math.max(0.5, fontSizePt / 28))) * PX_PER_MM,
-          lineW * PX_PER_MM,
+          (decorationY - ptToMm(Math.max(0.5, fontSizePt / 28))) * PX_PER_MM,
+          lineWidth * PX_PER_MM,
           ptToPx(Math.max(0.5, fontSizePt / 14)),
         )
       }
-    })
-
-    this.pdf.addImage(
+    }
+    await this.image(
       canvas,
       'PNG',
       options.x,
@@ -518,21 +536,68 @@ export class PdfDraw {
     )
   }
 
-  private nativeFontStyle(options: PdfTextOptions): string {
+  private nativeFont(options: PdfTextOptions): Promise<PDFFont> {
+    const family = PDF_BUILTIN_FONT[options.fontFamily] ?? 'helvetica'
     const bold =
-      String(options.fontWeight) === '700' ||
-      String(options.fontWeight) === 'bold'
+      String(options.fontWeight) === '700' || options.fontWeight === 'bold'
     const italic = options.fontStyle === 'italic'
+    let suffix: 'bold' | 'boldItalic' | 'italic' | 'normal' = 'normal'
     if (bold && italic) {
-      return 'bolditalic'
+      suffix = 'boldItalic'
+    } else if (bold) {
+      suffix = 'bold'
+    } else if (italic) {
+      suffix = 'italic'
     }
-    if (bold) {
-      return 'bold'
+    const key = family + ':' + suffix
+    let font = this.fonts.get(key)
+    if (!font) {
+      const standardFonts = this.pdfLib.StandardFonts
+      const families = {
+        courier: {
+          bold: standardFonts.CourierBold,
+          boldItalic: standardFonts.CourierBoldOblique,
+          italic: standardFonts.CourierOblique,
+          normal: standardFonts.Courier,
+        },
+        helvetica: {
+          bold: standardFonts.HelveticaBold,
+          boldItalic: standardFonts.HelveticaBoldOblique,
+          italic: standardFonts.HelveticaOblique,
+          normal: standardFonts.Helvetica,
+        },
+        times: {
+          bold: standardFonts.TimesRomanBold,
+          boldItalic: standardFonts.TimesRomanBoldItalic,
+          italic: standardFonts.TimesRomanItalic,
+          normal: standardFonts.TimesRoman,
+        },
+      }
+      const variants =
+        families[family as keyof typeof families] ?? families.helvetica
+      font = this.pdf.embedFont(variants[suffix])
+      this.fonts.set(key, font)
     }
-    if (italic) {
-      return 'italic'
+    return font
+  }
+
+  private shapeStyle(options: PdfShapeOptions) {
+    const fill = this.color(options.fill)
+    const stroke =
+      (options.strokeWidthMm ?? 0) > 0 ? this.color(options.stroke) : null
+    if (!fill && !stroke) {
+      return null
     }
-    return 'normal'
+    return {
+      borderColor: stroke?.value,
+      borderDashArray: options.dashMm?.map(mmToPt),
+      borderOpacity: stroke?.opacity,
+      borderWidth: stroke
+        ? mmToPt(Math.max(0.05, options.strokeWidthMm ?? 0))
+        : 0,
+      color: fill?.value,
+      opacity: fill?.opacity,
+    }
   }
 }
 
@@ -561,19 +626,12 @@ function alignX(align: string, boxX: number, boxW: number): number {
   return boxX
 }
 
-function shapeStyle(hasFill: boolean, hasStroke: boolean): 'F' | 'FD' | 'S' {
-  if (hasFill && hasStroke) {
-    return 'FD'
-  }
-  return hasFill ? 'F' : 'S'
-}
-
 function textStartX(align: string, position: number, width: number): number {
-  if (align === 'left') {
-    return position
-  }
   if (align === 'center') {
     return position - width / 2
   }
-  return position - width
+  if (align === 'right') {
+    return position - width
+  }
+  return position
 }
