@@ -599,12 +599,14 @@ GraphQL、RPC 或桌面桥接层仍应返回 `SaasClient` 约定的记录、版�
 
 当前参考后端的启动入口：
 
-- `apps/saas-server/index.mjs`：读取环境变量、打开数据库、创建渲染器和 HTTP 服务。
-- `apps/saas-server/database.mjs`：SQLite 表结构、认证、租户隔离、版本控制和任务存储。
-- `apps/saas-server/http.mjs`：静态资源和 `/api/*` 路由。
-- `apps/saas-server/jobs.mjs`：导出任务队列、取消和恢复。
-- `apps/saas-server/renderer.mjs`：使用 Playwright 加载 `dist/server-render` 并调用浏览器渲染。
-- `apps/saas-server/user.mjs`：创建测试用户。
+- `apps/saas-server/src/index.ts`：读取环境变量并装配服务。
+- `apps/saas-server/src/domain/types.ts`：存储、渲染器和任务处理契约。
+- `apps/saas-server/src/storage/sqlite.ts`：SQLite 表结构、认证、租户隔离、版本控制和任务存储。
+- `apps/saas-server/src/transport/http.ts`：静态资源、认证及路由调度；`handlers` 可注入已认证的 API 处理器，返回 `false` 时继续匹配。
+- `apps/saas-server/src/transport/routes/`：工作区、偏好、模板和导出路由。
+- `apps/saas-server/src/application/jobs.ts`：导出任务队列、取消和恢复。
+- `apps/saas-server/src/infrastructure/renderer.ts`：使用 Playwright 加载 `dist/server-render` 并调用浏览器渲染。
+- `apps/saas-server/src/user.ts`：创建测试用户。
 
 如果要替换整个测试后端，建议保留 `SaasClient` 契约和 `tests/saas.server.check.mjs` 的行为断言，只替换测试启动脚本或 HTTP 服务实现。至少必须验证：
 
@@ -630,7 +632,7 @@ Remove-Item Env:PRINTER_USER_PASSWORD
 pnpm server
 ```
 
-默认地址是 `http://127.0.0.1:5188`。数据库默认位于 `.saas-data/printer.sqlite`。参考后端需要仓库的构建产物；请在仓库根目录运行上述命令。启用导出时需先执行 `pnpm exec playwright install chromium`，或配置 `PRINTER_CHROMIUM_PATH`。
+默认地址是 `http://127.0.0.1:5188`。数据库默认位于 `.saas-data/printer.sqlite`。参考后端直接运行 TypeScript，要求 Node.js 24 或更新版本，并需要仓库的构建产物；请在仓库根目录运行上述命令。启用导出时需先执行 `pnpm exec playwright install chromium`，或配置 `PRINTER_CHROMIUM_PATH`。
 
 默认根页面是独立设计器，不会自动接入 SaaS。要验证完整集成，请用 2.1 的示例搭建宿主页面，并让该页面通过同源反向代理转发 `/api` 至参考后端。登录表单向同源 `POST /api/session` 发送 JSON `tenant: demo`、`login: alice` 和创建用户时设置的 `password`；成功后再挂载设计器。也可先在终端验证参考后端：
 

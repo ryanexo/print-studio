@@ -1,12 +1,12 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { openDatabase } from './database.mjs'
-import { createHttpServer } from './http.mjs'
-import { createJobProcessor } from './jobs.mjs'
-import { createRenderer } from './renderer.mjs'
+import { createJobProcessor } from './application/jobs.ts'
+import { createRenderer } from './infrastructure/renderer.ts'
+import { openDatabase } from './storage/sqlite.ts'
+import { createHttpServer } from './transport/http.ts'
 
-const root = resolve(import.meta.dirname, '../..')
+const root = resolve(import.meta.dirname, '../../..')
 const webRoot = process.env.PRINTER_WEB_ROOT
   ? resolve(process.env.PRINTER_WEB_ROOT)
   : resolve(root, 'dist/web')
@@ -44,7 +44,9 @@ const renderer = config.features.exports
       executablePath: process.env.PRINTER_CHROMIUM_PATH,
     })
   : {
-      async close() {},
+      async close() {
+        return
+      },
       async render() {
         throw new Error('Server export is disabled')
       },

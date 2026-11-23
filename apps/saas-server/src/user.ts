@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 
-import { openDatabase } from './database.mjs'
+import { openDatabase } from './storage/sqlite.ts'
 
 const [tenant, login, suppliedPassword] = process.argv.slice(2)
 const password = process.env.PRINTER_USER_PASSWORD ?? suppliedPassword
@@ -11,7 +11,7 @@ if (!tenant || !login || !password) {
 }
 const database = openDatabase(
   process.env.PRINTER_DATABASE ??
-    resolve(import.meta.dirname, '../../.saas-data/printer.sqlite'),
+    resolve(import.meta.dirname, '../../../.saas-data/printer.sqlite'),
 )
 try {
   database.createUser(tenant, login, password)

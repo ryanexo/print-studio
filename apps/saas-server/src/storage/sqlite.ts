@@ -9,24 +9,39 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
+import type {
+  ExportFormat,
+  ExportJob,
+  ExportPayload,
+  Owner,
+  QueuedJob,
+  SaasStore,
+  StoredDocument,
+  Template,
+  TemplateSummary,
+  Workspace,
+} from '../domain/types.ts'
+
 const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000
 
-function hashToken(token) {
+function hashToken(token: string) {
   return createHash('sha256').update(token).digest('hex')
 }
 
-function passwordDigest(password, salt) {
+function passwordDigest(password: string, salt: string) {
   return scryptSync(password, salt, 64)
 }
 
-function parseRecord(row) {
+function parseRecord(
+  row: Record<string, import('node:sqlite').SQLOutputValue> | undefined,
+) {
   if (!row) {
     return null
   }
-  return { ...row, document: JSON.parse(row.document) }
+  return { ...row, document: JSON.parse(String(row.document)) }
 }
 
-export function openDatabase(path) {
+export function openDatabase(path: string): SaasStore {
   if (path !== ':memory:') {
     mkdirSync(dirname(path), { recursive: true })
   }
@@ -67,7 +82,7 @@ export function openDatabase(path) {
     CREATE INDEX IF NOT EXISTS export_jobs_owner ON export_jobs (tenant_id, user_id, created_at);
   `)
 
-  function createUser(tenant, login, password) {
+  function createUser(tenant: string, login: string, password: string) {
     if (!tenant.trim() || !login.trim() || password.length < 12) {
       throw new Error(
         'Tenant, login, and a password of at least 12 characters are required',
@@ -82,10 +97,11 @@ export function openDatabase(path) {
       .run(randomUUID(), tenant.trim(), login.trim().toLowerCase(), salt, hash)
   }
 
-  function authenticate(tenant, login, password) {
+  function authenticate(tenant: string, login: string, password: string) {
     const user = database
       .prepare('SELECT * FROM users WHERE tenant_id = ? AND login = ?')
-      .get(tenant, login.toLowerCase())
+      .get(tenant, login.toLowerCase()) as
+      undefined | { id: string; password_hash: string; salt: string }
     const salt = user?.salt ?? '0'.repeat(64)
     const expected = user
       ? Buffer.from(user.password_hash, 'hex')
@@ -103,22 +119,23 @@ export function openDatabase(path) {
     return token
   }
 
-  function session(token) {
+  function session(token: string): null | Owner {
     if (!token || token.length > 256) {
       return null
     }
     return (
-      database
+      (database
         .prepare(
           `SELECT users.id AS userId, users.tenant_id AS tenantId, users.login
       FROM sessions JOIN users ON users.id = sessions.user_id
       WHERE sessions.token_hash = ? AND sessions.expires_at > ?`,
         )
-        .get(hashToken(token), Date.now()) ?? null
+        .get(hashToken(token), Date.now()) as unknown as Owner | undefined) ??
+      null
     )
   }
 
-  function logout(token) {
+  function logout(token: string) {
     if (token) {
       database
         .prepare('DELETE FROM sessions WHERE token_hash = ?')
@@ -126,7 +143,7 @@ export function openDatabase(path) {
     }
   }
 
-  function getWorkspace(owner) {
+  function getWorkspace(owner: Owner): null | Workspace {
     return parseRecord(
       database
         .prepare(
@@ -134,10 +151,14 @@ export function openDatabase(path) {
       WHERE tenant_id = ? AND user_id = ?`,
         )
         .get(owner.tenantId, owner.userId),
-    )
+    ) as null | Workspace
   }
 
-  function saveWorkspace(owner, revision, document) {
+  function saveWorkspace(
+    owner: Owner,
+    revision: number,
+    document: StoredDocument,
+  ) {
     const now = Date.now()
     const serialized = JSON.stringify(document)
     if (revision === 0) {
@@ -158,25 +179,27 @@ export function openDatabase(path) {
     return result.changes ? { revision: revision + 1, updatedAt: now } : null
   }
 
-  function listTemplates(owner) {
+  function listTemplates(owner: Owner): TemplateSummary[] {
     return database
       .prepare(
         `SELECT id, name, revision, created_at AS createdAt, updated_at AS updatedAt
       FROM templates WHERE tenant_id = ? AND user_id = ? ORDER BY updated_at DESC`,
       )
-      .all(owner.tenantId, owner.userId)
+      .all(owner.tenantId, owner.userId) as unknown as TemplateSummary[]
   }
 
-  function getPreferences(owner) {
+  function getPreferences(owner: Owner): Record<string, string> {
     const rows = database
       .prepare(
         'SELECT key, value FROM preferences WHERE tenant_id = ? AND user_id = ?',
       )
       .all(owner.tenantId, owner.userId)
-    return Object.fromEntries(rows.map((row) => [row.key, row.value]))
+    return Object.fromEntries(
+      rows.map((row) => [String(row.key), String(row.value)]),
+    )
   }
 
-  function setPreference(owner, key, value) {
+  function setPreference(owner: Owner, key: string, value: string) {
     database
       .prepare(
         `INSERT INTO preferences (tenant_id, user_id, key, value) VALUES (?, ?, ?, ?)
@@ -185,7 +208,7 @@ export function openDatabase(path) {
       .run(owner.tenantId, owner.userId, key, value)
   }
 
-  function getTemplate(owner, id) {
+  function getTemplate(owner: Owner, id: string): null | Template {
     return parseRecord(
       database
         .prepare(
@@ -193,10 +216,10 @@ export function openDatabase(path) {
       FROM templates WHERE tenant_id = ? AND user_id = ? AND id = ?`,
         )
         .get(owner.tenantId, owner.userId, id),
-    )
+    ) as null | Template
   }
 
-  function createTemplate(owner, document) {
+  function createTemplate(owner: Owner, document: StoredDocument) {
     const id = randomUUID()
     const now = Date.now()
     database
@@ -216,7 +239,12 @@ export function openDatabase(path) {
     return getTemplate(owner, id)
   }
 
-  function updateTemplate(owner, id, revision, document) {
+  function updateTemplate(
+    owner: Owner,
+    id: string,
+    revision: number,
+    document: StoredDocument,
+  ) {
     const result = database
       .prepare(
         `UPDATE templates SET revision = revision + 1, name = ?, document = ?, updated_at = ?
@@ -234,7 +262,7 @@ export function openDatabase(path) {
     return result.changes ? getTemplate(owner, id) : null
   }
 
-  function deleteTemplate(owner, id, revision) {
+  function deleteTemplate(owner: Owner, id: string, revision: number) {
     const result = database
       .prepare(
         'DELETE FROM templates WHERE tenant_id = ? AND user_id = ? AND id = ? AND revision = ?',
@@ -243,7 +271,12 @@ export function openDatabase(path) {
     return Boolean(result.changes)
   }
 
-  function createJob(owner, format, payload, lifetime) {
+  function createJob(
+    owner: Owner,
+    format: ExportFormat,
+    payload: ExportPayload,
+    lifetime: number,
+  ) {
     const id = randomUUID()
     const now = Date.now()
     database
@@ -264,7 +297,7 @@ export function openDatabase(path) {
     return getJob(owner, id)
   }
 
-  function getJob(owner, id) {
+  function getJob(owner: Owner, id: string): ExportJob | null {
     const row = database
       .prepare(
         `SELECT id, status, format, warnings, error, created_at AS createdAt,
@@ -275,21 +308,28 @@ export function openDatabase(path) {
     if (!row) {
       return null
     }
-    return { ...row, warnings: row.warnings ? JSON.parse(row.warnings) : [] }
+    return {
+      ...row,
+      warnings: row.warnings ? JSON.parse(String(row.warnings)) : [],
+    } as unknown as ExportJob
   }
 
-  function getJobResult(owner, id) {
+  function getJobResult(
+    owner: Owner,
+    id: string,
+  ): null | { format: ExportFormat; result: Uint8Array } {
     return (
-      database
+      (database
         .prepare(
           `SELECT format, result FROM export_jobs
       WHERE tenant_id = ? AND user_id = ? AND id = ? AND status = 'completed' AND expires_at > ?`,
         )
-        .get(owner.tenantId, owner.userId, id, Date.now()) ?? null
+        .get(owner.tenantId, owner.userId, id, Date.now()) as unknown as
+        undefined | { format: ExportFormat; result: Uint8Array }) ?? null
     )
   }
 
-  function cancelJob(owner, id) {
+  function cancelJob(owner: Owner, id: string) {
     const result = database
       .prepare(
         `UPDATE export_jobs SET status = 'cancelled', payload = '', result = NULL, updated_at = ?
@@ -299,18 +339,18 @@ export function openDatabase(path) {
     return Boolean(result.changes)
   }
 
-  function nextJob() {
+  function nextJob(): null | QueuedJob {
     return (
-      database
+      (database
         .prepare(
           `SELECT id, format, payload FROM export_jobs
       WHERE status = 'queued' AND expires_at > ? ORDER BY created_at LIMIT 1`,
         )
-        .get(Date.now()) ?? null
+        .get(Date.now()) as unknown as QueuedJob | undefined) ?? null
     )
   }
 
-  function startJob(id) {
+  function startJob(id: string) {
     return Boolean(
       database
         .prepare(
@@ -320,7 +360,7 @@ export function openDatabase(path) {
     )
   }
 
-  function finishJob(id, result, warnings) {
+  function finishJob(id: string, result: Uint8Array, warnings: unknown[]) {
     database
       .prepare(
         `UPDATE export_jobs SET status = 'completed', result = ?, warnings = ?, payload = '', updated_at = ?
@@ -329,7 +369,7 @@ export function openDatabase(path) {
       .run(result, JSON.stringify(warnings), Date.now(), id)
   }
 
-  function failJob(id, message) {
+  function failJob(id: string, message: string) {
     database
       .prepare(
         `UPDATE export_jobs SET status = 'failed', error = ?, payload = '', updated_at = ?

@@ -3,7 +3,7 @@ import type { PrintDocument } from '@printstack/print-studio/printer'
 import { buildSampleInput } from '@printstack/print-studio/core'
 import { createPrinter } from '@printstack/print-studio/printer'
 
-async function render(
+export async function render(
   format: 'html' | 'pdf',
   document: PrintDocument,
   input?: Record<string, unknown>,
@@ -28,3 +28,9 @@ async function render(
 }
 
 Object.assign(window, { renderServerDocument: render })
+
+declare global {
+  interface Window {
+    renderServerDocument: typeof render
+  }
+}

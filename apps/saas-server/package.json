@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "vue-tsc --noEmit && vite build --config render.vite.config.ts",
-    "start": "node index.mjs",
-    "user": "node user.mjs",
+    "start": "node src/index.ts",
+    "user": "node src/user.ts",
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {

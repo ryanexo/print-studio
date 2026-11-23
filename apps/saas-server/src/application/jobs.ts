@@ -1,9 +1,21 @@
-export function createJobProcessor(database, renderer, options = {}) {
+import type {
+  ExportPayload,
+  ExportRenderer,
+  JobProcessor,
+  Owner,
+  SaasStore,
+} from '../domain/types.ts'
+
+export function createJobProcessor(
+  database: SaasStore,
+  renderer: ExportRenderer,
+  options: { cleanupIntervalMs?: number } = {},
+): JobProcessor {
   let working = false
   let stopped = false
-  let active
-  let currentJob
-  let controller
+  let active: Promise<void> | undefined
+  let currentJob: string | undefined
+  let controller: AbortController | undefined
   const cleanupTimer = setInterval(
     () => database.cleanup(),
     options.cleanupIntervalMs ?? 60000,
@@ -30,7 +42,7 @@ export function createJobProcessor(database, renderer, options = {}) {
         try {
           const result = await renderer.render(
             job.format,
-            JSON.parse(job.payload),
+            JSON.parse(job.payload) as ExportPayload,
             controller.signal,
           )
           database.finishJob(job.id, result.bytes, result.warnings)
@@ -59,7 +71,7 @@ export function createJobProcessor(database, renderer, options = {}) {
     return active
   }
 
-  function cancel(owner, id) {
+  function cancel(owner: Owner, id: string) {
     const cancelled = database.cancelJob(owner, id)
     if (cancelled && currentJob === id) {
       controller?.abort()
