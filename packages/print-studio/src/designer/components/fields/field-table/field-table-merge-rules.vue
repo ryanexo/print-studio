@@ -11,8 +11,8 @@ import { useEditorContext } from '@/designer/context/editor-context'
 import { normalizeTableMergeRules } from '@/elements/table/table-style'
 import { trans } from '@/locales/runtime'
 
-import BindingPicker from '../binding/binding-picker.vue'
-import DesignerField from '../forms/designer-field.vue'
+import BindingPicker from '../../binding/binding-picker.vue'
+import DesignerField from '../../forms/designer-field.vue'
 
 const bem = useClassPrefix()
 const props = defineProps<{
