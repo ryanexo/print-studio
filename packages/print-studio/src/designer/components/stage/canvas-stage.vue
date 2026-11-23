@@ -257,13 +257,13 @@ function canvasMenuItems(): ContextMenuItem[] {
 
 <style scoped>
 /* 定位 split button：主按钮（定位）+ 箭头（选择页面），一体外框 */
-[data-component~='canvas-locator'] {
+[data-component='canvas-locator'] {
   backdrop-filter: blur(2px);
 }
 
 /* 页面选择下拉：贴按钮上方右对齐 */
 
-[data-component~='canvas-locator__item']:hover .text-accent {
+[data-component='canvas-locator__item']:hover .text-accent {
   color: var(--color-menu-foreground);
 }
 </style>

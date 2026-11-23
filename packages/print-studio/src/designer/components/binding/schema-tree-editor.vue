@@ -258,11 +258,11 @@ function addNewField(): void {
 </template>
 
 <style scoped>
-[data-component~='schema-tree-editor'] :deep(.t-tree__label) {
+[data-component='schema-tree-editor'] :deep(.t-tree__label) {
   flex: 1;
   min-width: 0;
 }
-[data-component~='schema-tree-editor'] :deep(.t-tree__item) {
+[data-component='schema-tree-editor'] :deep(.t-tree__item) {
   height: auto;
   min-height: 36px;
 }

@@ -1026,7 +1026,7 @@ watch(
 </template>
 
 <style scoped>
-[data-component~='data-source-manager__source'] {
+[data-component='data-source-manager__source'] {
   transition:
     background-color 150ms,
     border-color 150ms;

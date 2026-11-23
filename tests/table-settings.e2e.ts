@@ -25,24 +25,24 @@ test('guides cost sheet row source selection and applies an array source', async
     store.selection.set([node.id])
     store.ui.openDialog('element')
   }, costSheet)
-  const workspace = target.locator('[data-component~="settings-workspace"]')
+  const workspace = target.locator('[data-component="settings-workspace"]')
   await workspace.getByRole('button', { exact: true, name: '数据源' }).click()
   await workspace.getByRole('button', { exact: true, name: '更换' }).click()
-  const picker = target.locator('[data-test-part~="binding-picker"]')
+  const picker = target.locator('[data-test-part="binding-picker"]')
   await picker.getByRole('button', { name: /核算单位/ }).click()
   await expect(picker.getByRole('alert')).toContainText('「核算单位」不是数组')
   await expect(picker.locator('#replace')).toBeDisabled()
   await expect(
-    picker.locator('[data-component~="binding-picker__expression"]'),
+    picker.locator('[data-component="binding-picker__expression"]'),
   ).toHaveText('—')
   await picker.getByRole('button', { name: /成本汇总/ }).click()
   await expect(
-    picker.locator('[data-component~="binding-picker__expression"]'),
+    picker.locator('[data-component="binding-picker__expression"]'),
   ).toHaveText('costSummary')
   await picker.locator('#replace').click()
   await expect(picker).toHaveCount(0)
   await expect(
-    workspace.locator('[data-test-part~="table-data-source__binding"]'),
+    workspace.locator('[data-test-part="table-data-source__binding"]'),
   ).toContainText('costSummary')
   expect(
     events.some((event) => event.startsWith('action:element.update')),
@@ -70,9 +70,9 @@ test('opens and resizes table structure without resize observer errors', async (
     store.ui.openDialog('element')
   })
 
-  const workspace = target.locator('[data-component~="settings-workspace"]')
+  const workspace = target.locator('[data-component="settings-workspace"]')
   const navigation = workspace.locator(
-    '[data-component~="settings-workspace__navigation"]',
+    '[data-component="settings-workspace__navigation"]',
   )
   const basicTab = navigation.getByRole('button', { name: '基本设置' })
   const structureTab = navigation.getByRole('button', { name: '结构与列' })
@@ -85,9 +85,9 @@ test('opens and resizes table structure without resize observer errors', async (
   }
   await workspace.getByRole('button', { name: '结构与列' }).click()
   const viewport = workspace.locator(
-    '[data-test-part~="table-structure__viewport"]',
+    '[data-test-part="table-structure__viewport"]',
   )
-  const table = viewport.locator('[data-component~="table-structure__table"]')
+  const table = viewport.locator('[data-component="table-structure__table"]')
   await expect(table).toBeVisible()
   for (const width of [1200, 800, 1440]) {
     await page.setViewportSize({ height: 1000, width })
@@ -159,9 +159,9 @@ test('switches row data sources atomically and edits independent column header a
     store.selection.set([node.id])
     store.ui.openDialog('element')
   })
-  const workspace = target.locator('[data-component~="settings-workspace"]')
+  const workspace = target.locator('[data-component="settings-workspace"]')
   const preview = workspace.locator(
-    '[data-test-part~="settings-workspace__paper"]',
+    '[data-test-part="settings-workspace__paper"]',
   )
   await workspace.getByRole('button', { exact: true, name: '基本设置' }).click()
   await expect(
@@ -169,7 +169,7 @@ test('switches row data sources atomically and edits independent column header a
   ).toBeVisible()
   await workspace.getByRole('button', { exact: true, name: '数据源' }).click()
   const dataSource = workspace.locator(
-    '[data-test-part~="table-data-source"]:visible',
+    '[data-test-part="table-data-source"]:visible',
   )
   await expect(dataSource).toBeVisible()
   await expect
@@ -181,11 +181,11 @@ test('switches row data sources atomically and edits independent column header a
     })
     .toBe('8px 12px')
   const dataSourceField = workspace.locator(
-    '[data-test-part~="table-data-source"] [data-component~="designer-field"]',
+    '[data-test-part="table-data-source"] [data-component="designer-field"]',
   )
   const dataSourceLabel = dataSourceField.locator('.t-form__label')
   const dataSourceContent = dataSourceField.locator(
-    '[data-test-part~="table-data-source__content"]',
+    '[data-test-part="table-data-source__content"]',
   )
   await expect(dataSourceLabel).toBeVisible()
   await expect(dataSourceContent).toBeVisible()
@@ -203,7 +203,7 @@ test('switches row data sources atomically and edits independent column header a
   ).toHaveCount(0)
   await expect(workspace).not.toContainText('行数据绑定：')
   await workspace.getByText('动态数据', { exact: true }).click()
-  let picker = target.locator('[data-test-part~="binding-picker"]')
+  let picker = target.locator('[data-test-part="binding-picker"]')
   await expect(picker).toBeVisible()
   await target
     .getByRole('dialog', { name: '选择行数据源' })
@@ -219,7 +219,7 @@ test('switches row data sources atomically and edits independent column header a
   ).toBeVisible()
   await expect(preview).toContainText('静态商品')
   await workspace.getByText('动态数据', { exact: true }).click()
-  picker = target.locator('[data-test-part~="binding-picker"]')
+  picker = target.locator('[data-test-part="binding-picker"]')
   await picker.getByRole('button', { name: /订单数据/ }).click()
   await picker.locator('button[title="order.items"]').click()
   await picker.locator('#replace').click()
@@ -228,10 +228,10 @@ test('switches row data sources atomically and edits independent column header a
     0,
   )
   await expect(
-    workspace.locator('[data-test-part~="table-data-source__binding"]'),
+    workspace.locator('[data-test-part="table-data-source__binding"]'),
   ).toContainText('订单数据')
   await expect(
-    workspace.locator('[data-test-part~="table-data-source__binding"]'),
+    workspace.locator('[data-test-part="table-data-source__binding"]'),
   ).toContainText('order.items')
   const sourceContentGap = await dataSourceContent.evaluate((element) => {
     return getComputedStyle(element).rowGap
@@ -254,7 +254,7 @@ test('switches row data sources atomically and edits independent column header a
     workspace.getByRole('grid', { name: '数据行网格' }),
   ).toBeVisible()
   await expect(
-    workspace.locator('[data-test-part~="table-data-source__binding"]'),
+    workspace.locator('[data-test-part="table-data-source__binding"]'),
   ).toHaveCount(0)
   await workspace.getByRole('button', { exact: true, name: '撤销' }).click()
   await expect(preview).toContainText('动态商品')
@@ -263,7 +263,7 @@ test('switches row data sources atomically and edits independent column header a
   )
   await workspace.getByRole('button', { name: '结构与列' }).click()
   const structureDataSource = workspace.locator(
-    '[data-test-part~="table-data-source"]:visible',
+    '[data-test-part="table-data-source"]:visible',
   )
   await expect(structureDataSource).toBeVisible()
   await expect(
@@ -273,14 +273,14 @@ test('switches row data sources atomically and edits independent column header a
     }),
   ).resolves.toBe('8px 12px')
   await workspace
-    .locator('[data-component~="table-structure__column-button"]')
+    .locator('[data-component="table-structure__column-button"]')
     .first()
     .click()
   const selectedColumn = workspace.locator(
-    '[data-test-part~="field-table__entry--sortable"]:visible',
+    '[data-test-part="field-table__entry"][data-sortable="true"]:visible',
   )
   const configuration = selectedColumn.locator(
-    '[data-component~="field-table__configuration"]',
+    '[data-component="field-table__configuration"]',
   )
   await expect(
     configuration.getByText('第 1 列', { exact: true }),
@@ -292,7 +292,7 @@ test('switches row data sources atomically and edits independent column header a
     configuration.getByRole('button', { name: '更多列设置' }),
   ).toHaveCount(0)
   const controls = configuration.locator(
-    '[data-component~="field-table__advanced"]',
+    '[data-component="field-table__advanced"]',
   )
   await expect(controls.getByText('单元格格式', { exact: true })).toBeVisible()
   await expect(controls.getByText('最小宽度', { exact: true })).toBeVisible()
@@ -301,7 +301,7 @@ test('switches row data sources atomically and edits independent column header a
   await controls.locator('.t-select__wrap').click()
   await expect(formatMenu).toHaveText(['无', '大写', '小写'])
   await workspace
-    .locator('[data-component~="table-structure__column-button"]')
+    .locator('[data-component="table-structure__column-button"]')
     .nth(1)
     .click()
   await expect(
@@ -310,23 +310,23 @@ test('switches row data sources atomically and edits independent column header a
   await controls.locator('.t-select__wrap').click()
   await expect(formatMenu).toHaveText(['无', '数字', '千分位', '金额'])
   await workspace
-    .locator('[data-component~="table-structure__column-button"]')
+    .locator('[data-component="table-structure__column-button"]')
     .first()
     .click()
   const bindingField = selectedColumn
-    .locator('[data-component~="designer-field"]')
+    .locator('[data-component="designer-field"]')
     .filter({
       has: target.getByText('绑定字段', { exact: true }),
     })
   const rowNumber = selectedColumn
-    .locator('[data-component~="designer-field"]')
+    .locator('[data-component="designer-field"]')
     .filter({
       has: target.getByText('序号列', { exact: true }),
     })
     .getByRole('switch')
   await expect(bindingField.locator('input')).toHaveValue('name')
   const rowNumberField = selectedColumn
-    .locator('[data-component~="designer-field"]')
+    .locator('[data-component="designer-field"]')
     .filter({
       has: target.getByText('序号列', { exact: true }),
     })
@@ -349,7 +349,7 @@ test('switches row data sources atomically and edits independent column header a
   await expect(bindingField).toHaveCount(0)
   await expect(preview.locator('tbody td').first()).toHaveText('1')
   await expect(
-    workspace.locator('[data-component~="table-structure__data"]').first(),
+    workspace.locator('[data-component="table-structure__data"]').first(),
   ).toHaveText('1')
   await rowNumber.click()
   await expect(bindingField.locator('input')).toHaveValue('name')
@@ -362,22 +362,22 @@ test('switches row data sources atomically and edits independent column header a
   })
   const inherit = style.getByText('跟随表头样式', { exact: true })
   await expect(
-    style.locator('[data-test-part~="table-column-style__grid"]'),
+    style.locator('[data-test-part="table-column-style__grid"]'),
   ).toHaveCount(0)
   await style.getByText('独立设置', { exact: true }).click()
   await expect(
     style.locator(
-      '[data-test-part~="table-column-style__grid"] > [data-component~="designer-field"]',
+      '[data-test-part="table-column-style__grid"] > [data-component="designer-field"]',
     ),
   ).toHaveCount(9)
   await expect(
     bodyStyle.getByRole('radio', { name: '跟随表体样式' }),
   ).toBeChecked()
   await expect(
-    bodyStyle.locator('[data-test-part~="table-column-style__grid"]'),
+    bodyStyle.locator('[data-test-part="table-column-style__grid"]'),
   ).toHaveCount(0)
   const size = style
-    .locator('[data-component~="designer-field"]')
+    .locator('[data-component="designer-field"]')
     .filter({ has: target.getByText('字号', { exact: true }) })
     .locator('input')
   await size.fill('22')
@@ -394,9 +394,7 @@ test('switches row data sources atomically and edits independent column header a
   await expect(preview.locator('th').first()).toHaveCSS('font-size', '16px')
   await bodyStyle.getByText('独立设置', { exact: true }).click()
   await bodyStyle.getByText('边框', { exact: true }).click()
-  const outer = bodyStyle
-    .locator('[data-component~="field-borders__group"]')
-    .first()
+  const outer = bodyStyle.locator('[data-part="field-borders__group"]').first()
   const borderWidth = outer.locator('.t-input-number input')
   await borderWidth.fill('1')
   await borderWidth.blur()
@@ -442,10 +440,10 @@ test('reflects inherited and independent invoice column body styles', async ({
     const columns = node.props.columns as Array<Record<string, unknown>>
     return columns.map((column) => Boolean(column.bodyStyle))
   }, invoice)
-  const workspace = target.locator('[data-component~="settings-workspace"]')
+  const workspace = target.locator('[data-component="settings-workspace"]')
   await workspace.getByRole('button', { name: '结构与列' }).click()
   const columns = workspace.locator(
-    '[data-component~="table-structure__column-button"]',
+    '[data-component="table-structure__column-button"]',
   )
   const count = await columns.count()
   expect(customBodyStyles).toContain(false)
@@ -526,13 +524,11 @@ for (const fixed of [false, true]) {
       },
       { document: costSheet, fixed },
     )
-    const workspace = target.locator('[data-component~="settings-workspace"]')
+    const workspace = target.locator('[data-component="settings-workspace"]')
     await workspace.getByRole('button', { name: '结构与列' }).click()
-    const table = workspace.locator(
-      '[data-component~="table-structure__table"]',
-    )
+    const table = workspace.locator('[data-component="table-structure__table"]')
     const viewport = workspace.locator(
-      '[data-test-part~="table-structure__viewport"]',
+      '[data-test-part="table-structure__viewport"]',
     )
     const columnCount = await table.locator('col').count()
     for (let added = 1; added <= 3; added++) {
@@ -556,7 +552,7 @@ for (const fixed of [false, true]) {
         .toBeLessThanOrEqual(2)
     }
     const widthInput = workspace.locator(
-      '[data-test-part~="field-table__entry"]:visible [data-test-part~="field-table__width"] .t-input-number input',
+      '[data-test-part="field-table__entry"]:visible [data-test-part="field-table__width"] .t-input-number input',
     )
     await widthInput.fill('0.2')
     await widthInput.press('Tab')
@@ -566,7 +562,7 @@ for (const fixed of [false, true]) {
 
     for (const delta of [-2000, 2000, -2000]) {
       const handle = table
-        .locator('[data-test-part~="table-structure__resize"]')
+        .locator('[data-test-part="table-structure__resize"]')
         .nth(5)
       await handle.scrollIntoViewIfNeeded()
       const bounds = await handle.boundingBox()
@@ -640,11 +636,11 @@ test('limits column dragging and keeps variable text clear of its actions', asyn
     store.selection.set([node.id])
     store.ui.openDialog('element')
   })
-  const workspace = target.locator('[data-component~="settings-workspace"]')
+  const workspace = target.locator('[data-component="settings-workspace"]')
   await workspace.getByRole('button', { name: '结构与列' }).click()
-  const table = workspace.locator('[data-component~="table-structure__table"]')
+  const table = workspace.locator('[data-component="table-structure__table"]')
   const resize = table
-    .locator('[data-test-part~="table-structure__resize"]')
+    .locator('[data-test-part="table-structure__resize"]')
     .nth(5)
   await resize.scrollIntoViewIfNeeded()
   const initialWidth = await table.evaluate(
@@ -670,12 +666,12 @@ test('limits column dragging and keeps variable text clear of its actions', asyn
   ).toBeLessThanOrEqual(initialWidth + 2)
   await page.mouse.up()
 
-  const field = table.locator('[data-component~="variable-text"]').first()
-  const editor = field.locator('[data-component~="variable-text__editor"]')
+  const field = table.locator('[data-component="variable-text"]').first()
+  const editor = field.locator('[data-component="variable-text__editor"]')
   await editor.fill('一段很长的表头文字，用于检查输入区域是否被按钮遮挡')
   const editorBox = await editor.boundingBox()
   const actionsBox = await field
-    .locator('[data-component~="variable-text__actions"]')
+    .locator('[data-component="variable-text__actions"]')
     .boundingBox()
   if (!editorBox || !actionsBox) {
     throw new Error('Missing variable text geometry')
@@ -746,7 +742,7 @@ test('previews, resets, cancels and confirms every element settings dialog', asy
       store.ui.openDialog('element')
     })
     await name.fill('Closed')
-    await dialog.locator('[data-component~="base-dialog__close"]').click()
+    await dialog.locator('[data-component="base-dialog__close"]').click()
     await target.evaluate(() => {
       const store = window.__designer.store()
       if (store.document.data.pages[0].elements[0].name !== 'Original') {
@@ -812,7 +808,7 @@ test('edits table settings with navigation, search, live feedback and undo', asy
     store.selection.set([node.id])
     store.ui.openDialog('element')
   })
-  const workspace = target.locator('[data-component~="settings-workspace"]')
+  const workspace = target.locator('[data-component="settings-workspace"]')
   await expect(workspace).toBeVisible()
   await expect
     .poll(async () => {
@@ -846,19 +842,19 @@ test('edits table settings with navigation, search, live feedback and undo', asy
   await headerBorders.getByText('独立设置', { exact: true }).click()
   await expect(customBorders).toBeChecked()
   await expect(
-    headerBorders.locator('[data-component~="field-borders__group"]').first(),
+    headerBorders.locator('[data-part="field-borders__group"]').first(),
   ).toBeVisible()
   await headerBorders.getByText('跟随表格', { exact: true }).click()
   await expect(inheritBorders).toBeChecked()
   await expect(
-    headerBorders.locator('[data-component~="field-borders__group"]'),
+    headerBorders.locator('[data-part="field-borders__group"]'),
   ).toHaveCount(0)
   await workspace.getByPlaceholder('搜索设置名称').fill('汇总行')
   await expect(workspace.getByText('汇总行边框', { exact: true })).toBeVisible()
   await workspace.getByRole('button', { exact: true, name: '汇总行' }).click()
   await workspace.getByRole('button', { name: '汇总列配置' }).click()
   await expect(
-    workspace.locator('[data-test-part~="settings-workspace__paper"] tfoot'),
+    workspace.locator('[data-test-part="settings-workspace__paper"] tfoot'),
   ).toContainText('合计')
   await workspace.getByRole('switch', { name: '开' }).first().click()
   await expect(
@@ -898,14 +894,14 @@ test('shows summary precision and rounding hints without blocking option selecti
     store.ui.openDialog('element')
   })
 
-  const workspace = target.locator('[data-component~="settings-workspace"]')
+  const workspace = target.locator('[data-component="settings-workspace"]')
   await workspace.getByRole('button', { exact: true, name: '汇总行' }).click()
   await workspace.getByRole('button', { name: '汇总列配置' }).click()
   const column = workspace
-    .locator('[data-test-part~="field-table__summary-column"]')
+    .locator('[data-test-part="field-table__summary-column"]')
     .first()
   const digitsField = column
-    .locator('[data-component~="designer-field"]')
+    .locator('[data-component="designer-field"]')
     .filter({ hasText: '小数位数' })
   const options = target.locator('.t-select-option:visible')
   const autoHint = target.getByText(
@@ -934,7 +930,7 @@ test('shows summary precision and rounding hints without blocking option selecti
   await expect(options).toHaveCount(0)
 
   const roundingField = column
-    .locator('[data-component~="designer-field"]')
+    .locator('[data-component="designer-field"]')
     .filter({ hasText: '舍入方式' })
   await roundingField.locator('.t-select').click()
   const truncate = options.filter({ hasText: '截断（向零）' })
@@ -976,12 +972,12 @@ test('returns from continuation layout to the original settings workspace', asyn
     store.ui.openDialog('element')
   })
   const workspace = target.locator(
-    '[data-component~="settings-workspace"]:visible',
+    '[data-component="settings-workspace"]:visible',
   )
   await workspace.getByRole('button', { name: '打印与分页' }).click()
   await workspace.getByRole('button', { name: '明细超限附页' }).click()
   const editor = workspace.locator(
-    '[data-test-part~="settings-workspace__scroll"]',
+    '[data-test-part="settings-workspace__scroll"]',
   )
   await editor.evaluate((element) => {
     element.scrollTop = 80
@@ -999,7 +995,7 @@ test('returns from continuation layout to the original settings workspace', asyn
   await expect(workspace).toBeVisible()
   await expect(
     workspace.locator(
-      '[data-component~="settings-workspace__navigation"] [aria-current="page"]',
+      '[data-component="settings-workspace__navigation"] [aria-current="page"]',
     ),
   ).toContainText('打印与分页')
   expect(await editor.evaluate((element) => element.scrollTop)).toBe(scrollTop)

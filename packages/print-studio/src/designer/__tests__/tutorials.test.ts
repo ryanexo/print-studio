@@ -363,7 +363,7 @@ describe('task tutorials', () => {
           multiline: true,
         },
       })
-      const editor = wrapper.get('[data-component~="variable-text__editor"]')
+      const editor = wrapper.get('[data-component="variable-text__editor"]')
         .element as HTMLElement
       editor.scrollIntoView = scroll
       const blur = vi.fn()
@@ -397,7 +397,7 @@ describe('task tutorials', () => {
           ])
           if (operation.value?.includes('{{')) {
             expect(
-              wrapper.findAll('[data-component~="variable-text__chip"]').length,
+              wrapper.findAll('[data-component="variable-text__chip"]').length,
             ).toBeGreaterThan(0)
           }
         }
@@ -432,7 +432,7 @@ describe('task tutorials', () => {
           action: index === 0 ? ('input' as const) : ('inspect' as const),
           target: {
             input: true,
-            selector: '[data-component~="variable-text"]',
+            selector: '[data-component="variable-text"]',
           },
           value: 'Page {{ $document.pageNumber }}',
         }
@@ -456,7 +456,7 @@ describe('task tutorials', () => {
       },
       props: { modelValue: '', multiline: true },
     })
-    const editor = wrapper.get('[data-component~="variable-text__editor"]')
+    const editor = wrapper.get('[data-component="variable-text__editor"]')
     const editorElement = editor.element as HTMLElement
     editorElement.scrollIntoView = vi.fn()
     vi.spyOn(editorElement, 'getBoundingClientRect').mockReturnValue(

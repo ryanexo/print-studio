@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, normalizeClass } from 'vue'
+import { computed } from 'vue'
 
 import type {
   TableBorders,
@@ -143,7 +143,7 @@ function updateSide(
     :class="[bem('field-borders--single'), bem('field-borders')]"
   >
     <designer-field
-      data-component="field-borders__row"
+      data-part="field-borders__row"
       :class="bem('field-borders__row')"
       :label="trans('designer.fieldBorders.colorTitle')"
     >
@@ -156,7 +156,7 @@ function updateSide(
       />
     </designer-field>
     <designer-field
-      data-component="field-borders__row"
+      data-part="field-borders__row"
       :class="bem('field-borders__row')"
       :label="trans('designer.fieldBorders.widthTitle')"
     >
@@ -172,7 +172,7 @@ function updateSide(
       />
     </designer-field>
     <designer-field
-      data-component="field-borders__row"
+      data-part="field-borders__row"
       :class="bem('field-borders__row')"
       :label="trans('designer.fieldBorders.styleTitle')"
     >
@@ -190,9 +190,8 @@ function updateSide(
   <!-- 完整模式：模式 + 外框 + 内线 + 四边独立 -->
   <div
     v-else
-    :data-component="
-      normalizeClass([[{ ['field-borders--wide']: layout === 'wide' }]])
-    "
+    data-component="field-borders"
+    :data-layout="layout"
     class="flex flex-col gap-2 w-full min-w-0"
     :class="[
       bem('field-borders'),
@@ -209,7 +208,7 @@ function updateSide(
     />
     <template v-if="!inheritable || model">
       <designer-field
-        data-component="field-borders__row"
+        data-part="field-borders__row"
         :class="bem('field-borders__row')"
         :label="trans('designer.fieldBorders.modeTitle')"
       >
@@ -223,12 +222,12 @@ function updateSide(
         />
       </designer-field>
       <form-block
-        data-component="field-borders__group"
+        data-part="field-borders__group"
         :class="bem('field-borders__group')"
         :title="trans('designer.fieldBorders.outerSection')"
       >
         <designer-field
-          data-component="field-borders__row"
+          data-part="field-borders__row"
           :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.colorTitle')"
         >
@@ -244,7 +243,7 @@ function updateSide(
           />
         </designer-field>
         <designer-field
-          data-component="field-borders__row"
+          data-part="field-borders__row"
           :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.widthTitle')"
         >
@@ -264,7 +263,7 @@ function updateSide(
           />
         </designer-field>
         <designer-field
-          data-component="field-borders__row"
+          data-part="field-borders__row"
           :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.styleTitle')"
         >
@@ -284,12 +283,12 @@ function updateSide(
         </designer-field>
       </form-block>
       <form-block
-        data-component="field-borders__group"
+        data-part="field-borders__group"
         :class="bem('field-borders__group')"
         :title="trans('designer.fieldBorders.innerSection')"
       >
         <designer-field
-          data-component="field-borders__row"
+          data-part="field-borders__row"
           :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.colorTitle')"
         >
@@ -306,7 +305,7 @@ function updateSide(
           />
         </designer-field>
         <designer-field
-          data-component="field-borders__row"
+          data-part="field-borders__row"
           :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.widthTitle')"
         >
@@ -326,7 +325,7 @@ function updateSide(
           />
         </designer-field>
         <designer-field
-          data-component="field-borders__row"
+          data-part="field-borders__row"
           :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.styleTitle')"
         >
@@ -348,12 +347,12 @@ function updateSide(
       <form-block
         v-for="side in sideEntries"
         :key="side.key"
-        data-component="field-borders__group"
+        data-part="field-borders__group"
         :class="bem('field-borders__group')"
         :title="side.label"
       >
         <designer-field
-          data-component="field-borders__row"
+          data-part="field-borders__row"
           :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.colorTitle')"
         >
@@ -368,7 +367,7 @@ function updateSide(
           />
         </designer-field>
         <designer-field
-          data-component="field-borders__row"
+          data-part="field-borders__row"
           :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.widthTitle')"
         >
@@ -386,7 +385,7 @@ function updateSide(
           />
         </designer-field>
         <designer-field
-          data-component="field-borders__row"
+          data-part="field-borders__row"
           :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.styleTitle')"
         >
@@ -407,31 +406,31 @@ function updateSide(
 </template>
 
 <style scoped>
-[data-component~='field-borders__row'] {
+[data-part='field-borders__row'] {
   margin-bottom: 0;
 }
-[data-component~='field-borders__inherit'] {
+[data-component='field-borders__inherit'] {
   margin-bottom: 0;
 }
-[data-component~='field-borders__group'] {
+[data-part='field-borders__group'] {
   min-width: 0;
 }
-[data-component~='field-borders__group']
-  :deep([data-component~='form-block__content']) {
+[data-part='field-borders__group']
+  :deep([data-component='form-block__content']) {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-[data-component~='field-borders--wide'] {
+[data-component='field-borders'][data-layout='wide'] {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 12px;
 }
-[data-component~='field-borders--wide']
-  > [data-component~='field-borders__row'],
-[data-component~='field-borders--wide']
-  > [data-component~='field-borders__inherit'] {
+[data-component='field-borders'][data-layout='wide']
+  > [data-part='field-borders__row'],
+[data-component='field-borders'][data-layout='wide']
+  > [data-component='field-borders__inherit'] {
   grid-column: 1 / -1;
 }
 </style>

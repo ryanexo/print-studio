@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, normalizeClass, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 
 import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
@@ -334,22 +334,9 @@ onBeforeUnmount(commitText)
           <template v-for="(_, colIndex) in columns" :key="colIndex">
             <div
               v-if="!cells.coveredCells.value.has(`${rowIndex}:${colIndex}`)"
-              :data-component="
-                normalizeClass([
-                  [
-                    'table-rows__cell',
-                    {
-                      ['table-rows__cell--selected']: cells.contains(
-                        rowIndex,
-                        colIndex,
-                      ),
-                      ['table-rows__cell--merged']: Boolean(
-                        cells.mergedCellTitle(rowIndex, colIndex),
-                      ),
-                    },
-                  ],
-                ])
-              "
+              data-component="table-rows__cell"
+              :data-selected="cells.contains(rowIndex, colIndex)"
+              :data-merged="Boolean(cells.mergedCellTitle(rowIndex, colIndex))"
               class="flex items-center text-xs overflow-hidden cursor-cell wrap-anywhere border-r border-edge border-b border-edge min-w-0"
               role="gridcell"
               :class="[
@@ -414,27 +401,27 @@ onBeforeUnmount(commitText)
 </template>
 
 <style scoped>
-[data-component~='table-rows__heading'],
-[data-component~='table-rows__index'],
-[data-component~='table-rows__cell'] {
+[data-component='table-rows__heading'],
+[data-component='table-rows__index'],
+[data-component='table-rows__cell'] {
   padding: 8px;
 }
 
-[data-component~='table-rows__cell'] > span {
+[data-component='table-rows__cell'] > span {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   white-space: pre-wrap;
 }
-[data-component~='table-rows__cell--merged'] {
+[data-component='table-rows__cell'][data-merged='true'] {
   background: var(--td-bg-color-secondarycontainer);
 }
-[data-component~='table-rows__cell--selected'] {
+[data-component='table-rows__cell'][data-selected='true'] {
   background: var(--td-brand-color-1);
   box-shadow: inset 0 0 0 1px var(--td-brand-color);
 }
-[data-component~='table-rows__cell']:has([data-component~='variable-text']) {
+[data-component='table-rows__cell']:has([data-component='variable-text']) {
   padding: 0;
   user-select: text;
 }

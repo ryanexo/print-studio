@@ -37,11 +37,14 @@ afterEach(() => {
 describe('shared designer field layout', () => {
   it('does not reserve label space for an unlabeled composite field', () => {
     const wrapper = mount(DesignerField, {
+      attrs: { 'data-part': 'test-field' },
       global: { components: { TFormItem: FormItem } },
       props: { label: '', stacked: true },
       slots: { default: () => h(Input) },
     })
 
+    expect(wrapper.attributes('data-component')).toBe('designer-field')
+    expect(wrapper.attributes('data-part')).toBe('test-field')
     expect(wrapper.find('.t-form__label').exists()).toBe(false)
     const controls = wrapper.get('.t-form__controls').element as HTMLElement
     expect(controls.style.marginLeft).toBe('')
@@ -77,7 +80,7 @@ describe('shared designer field layout', () => {
         },
       })
 
-      const control = wrapper.get('[data-component~="designer-field__control"]')
+      const control = wrapper.get('[data-component="designer-field__control"]')
       const layout = getComputedStyle(control.element)
       expect(layout.display).toBe('grid')
       expect(layout.alignItems).toBe('center')
@@ -88,7 +91,7 @@ describe('shared designer field layout', () => {
       expect(control.element.children).toHaveLength(3)
       expect(control.text()).toBe('Feedback')
       expect(
-        wrapper.get('[data-component~="designer-field__actions"]').text(),
+        wrapper.get('[data-component="designer-field__actions"]').text(),
       ).toBe('Action')
       expect(wrapper.get('.t-input__help').text()).toBe('Field help')
       wrapper.unmount()

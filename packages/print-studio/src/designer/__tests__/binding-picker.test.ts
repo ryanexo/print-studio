@@ -84,13 +84,13 @@ describe('binding picker', () => {
     })
     await wrapper.get('input[placeholder="搜索数据源"]').setValue('核算信息')
     expect(
-      wrapper.findAll('[data-component~="binding-picker__source"]'),
+      wrapper.findAll('[data-component="binding-picker__source"]'),
     ).toHaveLength(1)
     expect(
-      wrapper.get('[data-component~="binding-picker__source"]').text(),
+      wrapper.get('[data-component="binding-picker__source"]').text(),
     ).toContain('单位')
     expect(
-      wrapper.get('[data-component~="binding-picker__overview"]').text(),
+      wrapper.get('[data-component="binding-picker__overview"]').text(),
     ).toContain('订单')
     await wrapper.get('input[placeholder="搜索数据源"]').setValue('不存在')
     expect(wrapper.text()).toContain('没有匹配的数据源')
@@ -99,19 +99,17 @@ describe('binding picker', () => {
   it('shows one actionable empty state when no collection sources exist', () => {
     const wrapper = mountPicker({ mode: 'collection', sources: [] })
     expect(
-      wrapper.find('[data-component~="binding-picker__source"]').exists(),
+      wrapper.find('[data-component="binding-picker__source"]').exists(),
     ).toBe(false)
     expect(
-      wrapper.get('[data-component~="binding-picker__fields"]').text(),
+      wrapper.get('[data-component="binding-picker__fields"]').text(),
     ).toContain('暂无数据源，请在「数据源管理」中创建。')
     expect(wrapper.text().match(/暂无数据源/g)).toHaveLength(1)
     expect(
-      wrapper.find('[data-test-part~="binding-picker__search"]').exists(),
+      wrapper.find('[data-test-part="binding-picker__search"]').exists(),
     ).toBe(false)
     expect(
-      wrapper
-        .find('[data-test-part~="binding-picker__source-search"]')
-        .exists(),
+      wrapper.find('[data-test-part="binding-picker__source-search"]').exists(),
     ).toBe(false)
   })
 
@@ -119,12 +117,12 @@ describe('binding picker', () => {
     const wrapper = mountPicker({ sources: [] })
     expect(
       wrapper
-        .get('[data-component~="binding-picker__sources"]')
+        .get('[data-component="binding-picker__sources"]')
         .text()
         .match(/数据源/g),
     ).toHaveLength(1)
     expect(
-      wrapper.findAll('[data-component~="binding-picker__variable"]').length,
+      wrapper.findAll('[data-component="binding-picker__variable"]').length,
     ).toBeGreaterThan(0)
     expect(wrapper.text().match(/暂无数据源/g)).toHaveLength(1)
   })
@@ -133,7 +131,7 @@ describe('binding picker', () => {
     const wrapper = mountPicker()
     expect(wrapper.findAll('input')).toHaveLength(3)
     expect(
-      wrapper.get('[data-component~="binding-picker__expression"]').element
+      wrapper.get('[data-component="binding-picker__expression"]').element
         .tagName,
     ).toBe('CODE')
     wrapper
@@ -143,7 +141,7 @@ describe('binding picker', () => {
     wrapper.getComponent({ name: 'TSelect' }).vm.$emit('change', 'cny')
     await nextTick()
     expect(
-      wrapper.get('[data-component~="binding-picker__expression"]').text(),
+      wrapper.get('[data-component="binding-picker__expression"]').text(),
     ).toBe('orders[0].amount | currency:¥:2')
     expect(wrapper.get('output').text()).toBe('¥1,234.5')
     await clickButton(wrapper, '应用')
@@ -162,7 +160,7 @@ describe('binding picker', () => {
       'thousand',
     )
     expect(
-      wrapper.findAll('[data-test-part~="field-tree__row"]').some((row) => {
+      wrapper.findAll('[data-test-part="field-tree__row"]').some((row) => {
         return row.attributes('title') === 'orders[0].amount'
       }),
     ).toBe(true)
@@ -184,7 +182,7 @@ describe('binding picker', () => {
     const wrapper = mountPicker({ sources: [] })
     await clickButton(wrapper, '输出时间')
     expect(
-      wrapper.get('[data-component~="binding-picker__expression"]').text(),
+      wrapper.get('[data-component="binding-picker__expression"]').text(),
     ).toBe('$document.now | date:yyyy-MM-dd HH:mm:ss')
     await clickButton(wrapper, '应用')
     expect(wrapper.emitted('apply')?.[0]).toEqual([
@@ -198,7 +196,7 @@ describe('binding picker', () => {
     wrapper.getComponent({ name: 'TSelect' }).vm.$emit('change', 'missing')
     await nextTick()
     expect(
-      wrapper.get('[data-component~="binding-picker__expression"]').text(),
+      wrapper.get('[data-component="binding-picker__expression"]').text(),
     ).toBe('orders[0].amount')
   })
 
@@ -229,12 +227,12 @@ describe('binding picker', () => {
       sources: [...sources, { key: 'other', label: 'Other', type: 'object' }],
     })
     expect(
-      wrapper.findAll('[data-component~="binding-picker__source"]'),
+      wrapper.findAll('[data-component="binding-picker__source"]'),
     ).toHaveLength(1)
     expect(wrapper.findComponent({ name: 'TSelect' }).exists()).toBe(false)
     expect(wrapper.get('output').text()).toBe('1234.5')
     expect(
-      wrapper.get('[data-component~="binding-picker__preview"]').text(),
+      wrapper.get('[data-component="binding-picker__preview"]').text(),
     ).toContain('第 1 项示例数据')
     await clickButton(wrapper, '应用')
     expect(wrapper.emitted('apply')?.[0]).toEqual(['amount', 'replace'])
@@ -283,26 +281,26 @@ describe('binding picker', () => {
       ],
     })
     await wrapper
-      .findAll('[data-component~="binding-picker__source"]')[1]
+      .findAll('[data-component="binding-picker__source"]')[1]
       .trigger('click')
     expect(
-      wrapper.get('[data-component~="binding-picker__expression"]').text(),
+      wrapper.get('[data-component="binding-picker__expression"]').text(),
     ).toBe('orders')
     expect(wrapper.get('output').text()).toBe('数组 · 1 项')
     expect(wrapper.emitted('apply')).toBeUndefined()
     await wrapper
-      .findAll('[data-component~="binding-picker__source"]')[0]
+      .findAll('[data-component="binding-picker__source"]')[0]
       .trigger('click')
     expect(wrapper.get('[role="alert"]').text()).toContain(
       '「核算单位」不是数组',
     )
     expect(
-      wrapper.get('[data-component~="binding-picker__expression"]').text(),
+      wrapper.get('[data-component="binding-picker__expression"]').text(),
     ).toBe('—')
     expect(wrapper.get('#replace').attributes('disabled')).toBeDefined()
     expect(wrapper.emitted('apply')).toBeUndefined()
     await wrapper
-      .findAll('[data-component~="binding-picker__source"]')[1]
+      .findAll('[data-component="binding-picker__source"]')[1]
       .trigger('click')
     await clickButton(wrapper, '应用')
     expect(wrapper.emitted('apply')?.[0]).toEqual(['orders', 'replace'])
@@ -314,11 +312,11 @@ describe('binding picker', () => {
       sources: [{ key: 'items', label: '明细', type: 'array' }],
     })
     expect(
-      wrapper.find('[data-test-part~="binding-picker__search"]').exists(),
+      wrapper.find('[data-test-part="binding-picker__search"]').exists(),
     ).toBe(false)
     expect(wrapper.get('#replace').attributes('disabled')).toBeDefined()
     await wrapper
-      .get('[data-component~="binding-picker__source"]')
+      .get('[data-component="binding-picker__source"]')
       .trigger('click')
     await clickButton(wrapper, '应用')
     expect(wrapper.emitted('apply')?.[0]).toEqual(['items', 'replace'])
@@ -337,7 +335,7 @@ describe('binding picker', () => {
       ],
     })
     await wrapper
-      .get('[data-component~="binding-picker__source"]')
+      .get('[data-component="binding-picker__source"]')
       .trigger('click')
     expect(wrapper.text()).toContain('可在中间的字段列表中选择数组字段')
     await wrapper.get('button[title="order.items"]').trigger('click')
@@ -373,12 +371,12 @@ describe('binding picker', () => {
     const wrapper = mountPicker()
     await wrapper.get('input[placeholder="搜索字段名称"]').setValue('客户名称')
     expect(
-      wrapper.findAll('[data-test-part~="field-tree__row"]').some((row) => {
+      wrapper.findAll('[data-test-part="field-tree__row"]').some((row) => {
         return row.text().includes('客户名称')
       }),
     ).toBe(true)
     expect(
-      wrapper.findAll('[data-test-part~="field-tree__row"]').some((row) => {
+      wrapper.findAll('[data-test-part="field-tree__row"]').some((row) => {
         return row.text().includes('金额')
       }),
     ).toBe(false)
@@ -414,7 +412,7 @@ describe('binding picker', () => {
       ],
     })
     expect(wrapper.get('output').text()).toBe(`${'a'.repeat(200)}…`)
-    const preview = wrapper.get('[data-component~="binding-picker__preview"]')
+    const preview = wrapper.get('[data-component="binding-picker__preview"]')
     expect(preview.text()).toContain(
       '仅显示部分内容，完整内容共 1000000 个字符',
     )
@@ -487,7 +485,7 @@ describe('binding picker', () => {
     })
     expect(relative.get('output').text()).toBe('无示例数据')
     expect(
-      relative.get('[data-component~="binding-picker__preview"]').text(),
+      relative.get('[data-component="binding-picker__preview"]').text(),
     ).not.toContain('第 1 项示例数据')
   })
 

@@ -88,7 +88,7 @@ function toggle(event: KeyboardEvent): void {
 </template>
 
 <style scoped>
-[data-component~='field-boolean']:focus-within {
+[data-component='field-boolean']:focus-within {
   outline: 1px solid var(--color-accent);
   outline-offset: 2px;
   border-radius: var(--td-radius-default);

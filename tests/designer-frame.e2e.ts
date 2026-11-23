@@ -937,22 +937,22 @@ test('commits canvas variable text through the shared history and event flow', a
   })
   const element = page.locator(`[data-element-id="${nodeId}"]`)
   await expect(
-    element.locator('[data-test-part~="variable-text-preview"]'),
+    element.locator('[data-test-part="variable-text-preview"]'),
   ).toContainText('当前页码')
   await element.dblclick()
-  const editor = element.locator('[data-component~="variable-text__editor"]')
+  const editor = element.locator('[data-component="variable-text__editor"]')
   await expect(editor).toBeFocused()
   await editor.fill('Updated {{ $document.pageCount }}')
   await editor.press('Control+Enter')
   await expect(editor).toHaveCount(0)
   await expect(
-    element.locator('[data-test-part~="variable-text-preview"]'),
+    element.locator('[data-test-part="variable-text-preview"]'),
   ).toContainText('Updated')
   await page.evaluate(() => {
     window.__designer.store().history.undo()
   })
   await expect(
-    element.locator('[data-test-part~="variable-text-preview"]'),
+    element.locator('[data-test-part="variable-text-preview"]'),
   ).toHaveText('当前页码')
   expect(
     eventMessages.some((message) =>
@@ -997,10 +997,10 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
     await expect(page.locator('.t-dialog__mask')).toHaveCount(0)
     await frame.getByRole('button', { name: '开始教程' }).click()
     await expect(
-      frame.locator('[data-component~="tutorial-guide__transport"]'),
+      frame.locator('[data-component="tutorial-guide__transport"]'),
     ).toBeVisible()
     const tutorialPopup = frame.locator(
-      '[data-component~="tutorial-guide__popup"]',
+      '[data-component="tutorial-guide__popup"]',
     )
     await expect(tutorialPopup).toBeVisible()
     await tutorialPopup.locator('button[aria-pressed]').click()
@@ -1028,11 +1028,11 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
     })
     await expect(
       frame
-        .locator('[data-component~="tutorial-guide__transport"] button')
+        .locator('[data-component="tutorial-guide__transport"] button')
         .first(),
     ).not.toHaveCSS('background-color', 'rgb(255, 0, 0)')
     await frame
-      .locator('[data-component~="tutorial-guide__transport"] button')
+      .locator('[data-component="tutorial-guide__transport"] button')
       .last()
       .click()
     await expect(
@@ -1069,7 +1069,7 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
       window.__designer.commands.invoke('tutorial.start', 'delivery')
     })
     await expect(
-      frame.locator('[data-component~="tutorial-guide__transport"]'),
+      frame.locator('[data-component="tutorial-guide__transport"]'),
     ).toBeVisible()
     await page.evaluate(() => {
       const tutorial = window.__designer.store().tutorial
@@ -1182,7 +1182,7 @@ for (const mode of ['body', 'container'] as const) {
         shell: Boolean(root.querySelector('[data-designer-shell]')),
         text: handle.element.contentDocument?.body.textContent,
         toolbar: Boolean(
-          root.querySelector('[data-component~="preview-dialog__toolbar"]'),
+          root.querySelector('[data-component="preview-dialog__toolbar"]'),
         ),
         warnings: handle.warnings,
       }
@@ -1347,7 +1347,7 @@ test('standalone preview also works from the built library entry', async ({
       )
       const hasToolbar = Boolean(
         frame?.contentDocument?.querySelector(
-          '[data-component~="preview-dialog__toolbar"]',
+          '[data-component="preview-dialog__toolbar"]',
         ),
       )
       handle.close()

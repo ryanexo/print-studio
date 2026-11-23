@@ -1,4 +1,4 @@
-[data-component~='startup-loading'] {
+[data-component='startup-loading'] {
   position: absolute;
   inset: 0;
   z-index: 2147483647;
@@ -14,11 +14,11 @@
     sans-serif;
 }
 
-[data-component~='startup-loading__content'] {
+[data-component='startup-loading__content'] {
   width: min(400px, calc(100% - 48px));
 }
 
-[data-component~='startup-loading__mark'] {
+[data-component='startup-loading__mark'] {
   width: 48px;
   height: 48px;
   display: block;
@@ -26,7 +26,7 @@
   object-fit: cover;
 }
 
-[data-component~='startup-loading__title'] {
+[data-component='startup-loading__title'] {
   margin: 20px 0 28px;
   color: inherit;
   font-size: 24px;
@@ -34,19 +34,19 @@
   letter-spacing: -0.5px;
 }
 
-[data-component~='startup-loading__status'] {
+[data-component='startup-loading__status'] {
   display: flex;
   justify-content: space-between;
   gap: 16px;
   min-height: 23px;
 }
 
-[data-component~='startup-loading__percentage'] {
+[data-component='startup-loading__percentage'] {
   color: var(--td-brand-color, #1677ff);
   font-variant-numeric: tabular-nums;
 }
 
-[data-component~='startup-loading__progress'] {
+[data-component='startup-loading__progress'] {
   width: 100%;
   height: 4px;
   margin: 12px 0 16px;
@@ -55,19 +55,19 @@
   background: var(--td-bg-color-component, #202b3a);
 }
 
-[data-component~='startup-loading__progress-bar'] {
+[data-component='startup-loading__progress-bar'] {
   height: 100%;
   background: var(--td-brand-color, #1677ff);
   border-radius: 999px;
   transition: width 0.2s cubic-bezier(0.38, 0, 0.24, 1);
 }
 
-[data-component~='startup-loading__hint'] {
+[data-component='startup-loading__hint'] {
   color: var(--color-ink-dim, #cbd5e1);
   font-size: 12px;
 }
 
-[data-component~='startup-loading__retry'] {
+[data-component='startup-loading__retry'] {
   margin-top: 16px;
   padding: 6px 16px;
   border: 1px solid var(--color-edge-2, #2a3545);
@@ -79,11 +79,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-component~='startup-loading__progress-bar'] {
+  [data-component='startup-loading__progress-bar'] {
     transition: none;
   }
 }
 
-[data-component~='startup-loading--fullscreen'] {
+[data-component='startup-loading'][data-fullscreen='true'] {
   position: fixed;
 }

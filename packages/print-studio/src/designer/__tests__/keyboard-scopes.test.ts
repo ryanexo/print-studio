@@ -153,7 +153,7 @@ describe('keyboard scopes', () => {
         ctx.store().ui.openContextMenu(10, 10, [])
       } else {
         await wrapper
-          .find('[data-test-part~="canvas-locator__button"]:last-of-type')
+          .find('[data-test-part="canvas-locator__button"]:last-of-type')
           .trigger('click')
       }
       await nextTick()
@@ -219,7 +219,7 @@ describe('keyboard scopes', () => {
     store.selection.setEditingId(node.id)
     await nextTick()
     await nextTick()
-    const input = wrapper.get('[data-component~="variable-text__editor"]')
+    const input = wrapper.get('[data-component="variable-text__editor"]')
     input.element.textContent = 'Draft'
     await input.trigger('input')
     const range = document.createRange()
@@ -238,7 +238,7 @@ describe('keyboard scopes', () => {
       store.selection.setEditingId(node.id)
       await nextTick()
       await nextTick()
-      const reopened = wrapper.get('[data-component~="variable-text__editor"]')
+      const reopened = wrapper.get('[data-component="variable-text__editor"]')
       reopened.element.textContent = modifier
       await reopened.trigger('input')
       pressKey(reopened.element, 'Enter', { [modifier]: true })
@@ -265,12 +265,12 @@ describe('keyboard scopes', () => {
     })
     await wrapper.get('[data-element-id]').trigger('dblclick')
     await nextTick()
-    const chip = wrapper.get('[data-component~="variable-text__chip"]')
+    const chip = wrapper.get('[data-component="variable-text__chip"]')
     expect(chip.attributes('contenteditable')).toBe('false')
     expect(chip.text()).toBe('当前页码')
     await chip.trigger('click')
     await wrapper
-      .get('[data-component~="variable-text__editor"]')
+      .get('[data-component="variable-text__editor"]')
       .trigger('blur')
     await nextTick()
     expect(store.selection.editingId).toBe(node.id)
@@ -284,7 +284,7 @@ describe('keyboard scopes', () => {
     await nextTick()
     expect(node.props.text).toBe(originalText)
     pressKey(
-      wrapper.get('[data-component~="variable-text__editor"]').element,
+      wrapper.get('[data-component="variable-text__editor"]').element,
       'Enter',
       {
         ctrlKey: true,

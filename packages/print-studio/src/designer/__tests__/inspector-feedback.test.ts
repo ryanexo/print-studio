@@ -73,10 +73,10 @@ describe('inspector field feedback', () => {
       expect(notice.text()).toContain('已自动调整')
       expect(notice.text()).toContain('最低版本 2')
       expect(
-        notice.get('[data-component~="hint-text"]').attributes('theme'),
+        notice.get('[data-component="hint-text"]').attributes('theme'),
       ).toBe('info')
       expect(
-        version.find('[data-component~="inspector-field__highlight"]').exists(),
+        version.find('[data-component="inspector-field__highlight"]').exists(),
       ).toBe(true)
       expect(version.find('[role="alert"]').exists()).toBe(false)
     }
@@ -133,7 +133,7 @@ describe('inspector field feedback', () => {
     })
     const alert = wrapper.get('[role="alert"]')
     expect(alert.text()).toContain('至少 2')
-    expect(alert.get('[data-component~="hint-text"]').attributes('theme')).toBe(
+    expect(alert.get('[data-component="hint-text"]').attributes('theme')).toBe(
       'error',
     )
 

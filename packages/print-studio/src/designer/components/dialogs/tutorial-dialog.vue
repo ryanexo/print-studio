@@ -2,7 +2,7 @@
 import type { PopupInstanceFunctions, PopupProps } from 'tdesign-vue-next'
 
 import { useElementBounding, useWindowSize } from '@vueuse/core'
-import { computed, inject, nextTick, normalizeClass, ref, watch } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { PopupContainerKey } from '@/components/popup-layer/container'
@@ -150,7 +150,8 @@ watch(
     >
       <template #content>
         <div
-          data-component="tutorial-guide__popup tutorial-guide__content"
+          data-component="tutorial-guide__popup"
+          data-part="tutorial-guide__content"
           :class="bem('tutorial-guide__content')"
           data-tutorial-popup
           data-menu-keep-open
@@ -219,17 +220,8 @@ watch(
           aria-hidden="true"
         >
           <span
-            :data-component="
-              normalizeClass([
-                [
-                  'tutorial-guide__pulse',
-                  {
-                    ['tutorial-guide__pulse--right']:
-                      tutorial.operation?.action === 'contextmenu',
-                  },
-                ],
-              ])
-            "
+            data-component="tutorial-guide__pulse"
+            :data-right="tutorial.operation?.action === 'contextmenu'"
             :class="[
               bem('tutorial-guide__pulse'),
               {
@@ -251,14 +243,8 @@ watch(
         </div>
         <div
           v-if="tutorial.operation?.drawing && playback.target.value"
-          :data-component="
-            normalizeClass([
-              [
-                'tutorial-guide__drawing',
-                { ['tutorial-guide__drawing--active']: tutorial.executing },
-              ],
-            ])
-          "
+          data-component="tutorial-guide__drawing"
+          :data-active="tutorial.executing"
           :class="[
             bem('tutorial-guide__drawing'),
             { [bem('tutorial-guide__drawing--active')]: tutorial.executing },
@@ -395,7 +381,7 @@ watch(
 </template>
 
 <style>
-[data-component~='tutorial-guide__popup'] {
+[data-component='tutorial-guide__popup'] {
   --td-font-title-small: 13px / 22px var(--td-font-family);
   --td-font-body-small: 13px / 20px var(--td-font-family);
   --td-font-body-medium: 13px / 20px var(--td-font-family);
@@ -411,12 +397,12 @@ watch(
   overflow-wrap: anywhere;
 }
 
-[data-component~='tutorial-guide__intro'] {
+[data-component='tutorial-guide__intro'] {
   margin-bottom: 16px;
   color: var(--color-ink-dim);
   line-height: 1.8;
 }
-[data-component~='tutorial-guide__content'] {
+[data-part='tutorial-guide__content'] {
   width: 440px;
   max-width: calc(100vw - 48px);
   padding: 12px;
@@ -424,28 +410,28 @@ watch(
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
-[data-component~='tutorial-guide__content'] p {
+[data-part='tutorial-guide__content'] p {
   margin: 8px 0 16px;
 }
-[data-component~='tutorial-guide__actions'] {
+[data-component='tutorial-guide__actions'] {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
-[data-component~='tutorial-guide__shield'] {
+[data-component='tutorial-guide__shield'] {
   position: fixed;
   inset: 0;
   z-index: 19999;
   touch-action: none;
 }
-[data-component~='tutorial-guide__focus'] {
+[data-component='tutorial-guide__focus'] {
   position: fixed;
   z-index: 20000;
   pointer-events: none;
 }
-[data-component~='tutorial-guide__focus']::before {
+[data-component='tutorial-guide__focus']::before {
   content: '';
   position: absolute;
   inset: -6px;
@@ -453,7 +439,7 @@ watch(
   border: 2px solid var(--color-accent);
   border-radius: var(--td-radius-default);
 }
-[data-component~='tutorial-guide__pulse'] {
+[data-component='tutorial-guide__pulse'] {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -464,11 +450,11 @@ watch(
   background: var(--color-accent-pulse);
   animation: tutorial-guide-pulse 1.4s ease-out infinite;
 }
-[data-component~='tutorial-guide__pulse--right'] {
+[data-component='tutorial-guide__pulse'][data-right='true'] {
   border-color: var(--color-danger);
   background: var(--color-danger-pulse);
 }
-[data-component~='tutorial-guide__gesture'] {
+[data-component='tutorial-guide__gesture'] {
   position: absolute;
   left: 0;
   bottom: calc(100% + 8px);
@@ -479,24 +465,24 @@ watch(
   white-space: nowrap;
   font-size: 12px;
 }
-[data-component~='tutorial-guide__drawing'] {
+[data-component='tutorial-guide__drawing'] {
   position: fixed;
   z-index: 20000;
   pointer-events: none;
   border: 2px dashed var(--color-accent);
   background: var(--color-accent-subtle);
 }
-[data-component~='tutorial-guide__cursor'] {
+[data-component='tutorial-guide__cursor'] {
   position: absolute;
   left: 0;
   top: 0;
   color: var(--color-accent);
 }
-[data-component~='tutorial-guide__drawing--active']
-  [data-component~='tutorial-guide__cursor'] {
+[data-component='tutorial-guide__drawing'][data-active='true']
+  [data-component='tutorial-guide__cursor'] {
   animation: tutorial-guide-drag 650ms ease-in-out forwards;
 }
-[data-component~='tutorial-guide__transport'] {
+[data-component='tutorial-guide__transport'] {
   position: fixed;
   z-index: 20002;
   bottom: 20px;
@@ -517,19 +503,19 @@ watch(
   color: var(--color-ink);
   font-size: 12px;
 }
-[data-component~='tutorial-guide__transport']
-  [data-component~='tutorial-guide__step-select'] {
+[data-component='tutorial-guide__transport']
+  [data-component='tutorial-guide__step-select'] {
   width: 220px;
   max-width: 100%;
   min-width: 0;
   text-overflow: ellipsis;
 }
-[data-component~='tutorial-guide__transport']
-  [data-component~='tutorial-guide__speed-select'] {
+[data-component='tutorial-guide__transport']
+  [data-component='tutorial-guide__speed-select'] {
   width: 100px;
   flex-shrink: 0;
 }
-[data-component~='tutorial-guide__transport'] button {
+[data-component='tutorial-guide__transport'] button {
   flex-shrink: 0;
   padding: 6px 10px;
   border: 1px solid var(--color-edge);
@@ -537,7 +523,7 @@ watch(
   background: var(--color-panel-2);
   cursor: pointer;
 }
-[data-component~='tutorial-guide__transport'] button:disabled {
+[data-component='tutorial-guide__transport'] button:disabled {
   opacity: 0.5;
   cursor: wait;
 }
@@ -557,22 +543,22 @@ watch(
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-component~='tutorial-guide__pulse'] {
+  [data-component='tutorial-guide__pulse'] {
     animation: none;
     transform: translate(-50%, -50%);
   }
-  [data-component~='tutorial-guide__drawing--active']
-    [data-component~='tutorial-guide__cursor'] {
+  [data-component='tutorial-guide__drawing'][data-active='true']
+    [data-component='tutorial-guide__cursor'] {
     animation-duration: 1ms;
   }
 }
 @media (max-width: 800px) {
-  [data-component~='tutorial-guide__transport'] {
+  [data-component='tutorial-guide__transport'] {
     flex-wrap: wrap;
     justify-content: center;
     width: max-content;
   }
-  [data-component~='tutorial-guide__transport'] strong {
+  [data-component='tutorial-guide__transport'] strong {
     display: none;
   }
 }

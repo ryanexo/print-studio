@@ -6,7 +6,6 @@ import { computed, useSlots } from 'vue'
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 
 import { SForm } from '@/components/s-form'
-import { mergeStudioParts } from '@/composables/studio-part-attrs'
 import { useClassPrefix } from '@/composables/use-class-prefix'
 
 import { designerFormProps } from './form-presentation'
@@ -35,9 +34,7 @@ const mergedFormProps = computed(() => {
   <s-form
     v-bind="$attrs"
     v-model="model"
-    :data-component="
-      mergeStudioParts($attrs['data-component'], 'designer-form')
-    "
+    data-component="designer-form"
     :class="bem('designer-form')"
     :schema="schema"
     :form-props="mergedFormProps"

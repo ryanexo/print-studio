@@ -84,8 +84,8 @@ describe('designer form controls', () => {
     })
     wrappers.push(wrapper)
 
-    const swatch = wrapper.get('[data-test-part~="field-color__swatch"]')
-    const fill = wrapper.get('[data-test-part~="field-color__fill"]')
+    const swatch = wrapper.get('[data-test-part="field-color__swatch"]')
+    const fill = wrapper.get('[data-test-part="field-color__fill"]')
     expect(swatch.find('svg').exists()).toBe(false)
     expect(fill.attributes('style')).toContain(
       'background-color: rgb(255, 0, 0)',
@@ -265,14 +265,14 @@ describe('designer form controls', () => {
 
     expect(
       wrapper
-        .findAll('[data-component~="designer-field__actions"]')
+        .findAll('[data-component="designer-field__actions"]')
         .every((actions) => {
           return (
-            actions.element.closest('[data-test-part~="field-table"]') !== null
+            actions.element.closest('[data-test-part="field-table"]') !== null
           )
         }),
     ).toBe(true)
-    const toolbar = wrapper.get('[data-test-part~="table-data-source"]')
+    const toolbar = wrapper.get('[data-test-part="table-data-source"]')
     expect(toolbar.text()).toContain('数据来源')
     expect(toolbar.findComponent(FieldTable).exists()).toBe(false)
     expect(wrapper.findComponent(FieldTable).exists()).toBe(true)
@@ -287,7 +287,7 @@ describe('designer form controls', () => {
     expect(node.bindings?.rows).toBe('data.items')
     expect(toolbar.text()).toContain('data.items')
     expect(
-      wrapper.find('[data-test-part~="inspector-field__hints"]').exists(),
+      wrapper.find('[data-test-part="inspector-field__hints"]').exists(),
     ).toBe(false)
     expect(wrapper.findComponent({ name: 'binding-picker' }).exists()).toBe(
       false,

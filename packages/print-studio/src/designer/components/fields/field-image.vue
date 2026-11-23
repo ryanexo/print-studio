@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, normalizeClass, ref } from 'vue'
+import { computed, h, ref } from 'vue'
 
 import type { ActionProps } from '@/components/button-group'
 
@@ -82,14 +82,8 @@ function clear(): void {
 <template>
   <div class="flex flex-col gap-2">
     <div
-      :data-component="
-        normalizeClass([
-          [
-            'field-image__source',
-            { ['field-image__source--compact']: compact },
-          ],
-        ])
-      "
+      data-component="field-image__source"
+      :data-compact="compact"
       class="flex flex-wrap items-center gap-2"
       :class="[
         bem('field-image__source'),
@@ -121,12 +115,12 @@ function clear(): void {
 </template>
 
 <style scoped>
-[data-component~='field-image__source'] > .t-input__wrap {
+[data-component='field-image__source'] > .t-input__wrap {
   flex: 1 1 140px;
   min-width: 0;
 }
 
-[data-component~='field-image__source--compact'] {
+[data-component='field-image__source'][data-compact='true'] {
   flex-wrap: nowrap;
 }
 </style>

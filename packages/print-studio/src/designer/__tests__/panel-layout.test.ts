@@ -87,6 +87,7 @@ function dispatchPointer(
     clientY,
   })
   Object.defineProperty(event, 'pointerId', { value: 1 })
+  Object.defineProperty(event, '_vts', { value: Date.now() + 1 })
   target.dispatchEvent(event)
 }
 
@@ -102,7 +103,11 @@ describe('panel layout', () => {
     await nextTick()
     expect(panel.openGroupId).toBe(column.groups[1].id)
     expect(
-      wrapper.find('[data-component~="panel-group__surface--popout"]').exists(),
+      wrapper
+        .find(
+          '[data-component="panel-group__surface"][data-panel-popout="true"]',
+        )
+        .exists(),
     ).toBe(true)
     expect(panel.ensureVisible('two')).toBe(true)
     expect(panel.openGroupId).toBe(column.groups[1].id)
@@ -152,7 +157,7 @@ describe('panel layout', () => {
 
     const floatingPanels = Array.from(
       document.querySelectorAll<HTMLElement>(
-        '[data-component~="panel-dock__floating"]',
+        '[data-part="panel-dock__floating"]',
       ),
     )
     expect(floatingPanels).toHaveLength(2)
@@ -175,7 +180,7 @@ describe('panel layout', () => {
 
     expect(
       Array.from(
-        document.querySelectorAll('[data-component~="panel-dock__floating"]'),
+        document.querySelectorAll('[data-part="panel-dock__floating"]'),
       ),
     ).toEqual([floatingPanels[1], floatingPanels[0]])
   })
@@ -531,8 +536,8 @@ describe('panel layout', () => {
         document.elementFromPoint = originalElementFromPoint
       })
       const selectors = {
-        column: '[data-test-part~="panel-column__grip"]',
-        group: '[data-test-part~="panel-group__grip"]',
+        column: '[data-test-part="panel-column__grip"]',
+        group: '[data-test-part="panel-group__grip"]',
         tab: '[data-dock-tab="one"]',
       }
       dispatchPointer(
@@ -545,12 +550,12 @@ describe('panel layout', () => {
       await nextTick()
 
       const floating = document.querySelector<HTMLElement>(
-        '[data-component~="panel-dock__floating--dragging"]',
+        '[data-part="panel-dock__floating"][data-dragging="true"]',
       )
       expect(floating).not.toBeNull()
       expect(
         Boolean(
-          floating?.querySelector('[data-test-part~="panel-column__bar"]'),
+          floating?.querySelector('[data-test-part="panel-column__bar"]'),
         ),
       ).toBe(source === 'column')
       expect(floating?.querySelectorAll('input')).toHaveLength(
@@ -559,7 +564,7 @@ describe('panel layout', () => {
       expect(floating?.style.left).toBe('150px')
       expect(floating?.style.top).toBe('100px')
       expect(
-        document.querySelector('[data-component~="panel-dock__preview"]'),
+        document.querySelector('[data-component="panel-dock__preview"]'),
       ).toBeNull()
       expect(panel.floatingColumns).toHaveLength(1)
       expect(localStorage.getItem('print-studio:panel-layout')).toBe(saved)
@@ -574,7 +579,7 @@ describe('panel layout', () => {
       expect(localStorage.getItem('print-studio:panel-layout')).toBe(saved)
       expect(
         document.querySelector(
-          '[data-component~="panel-dock__floating--dragging"]',
+          '[data-part="panel-dock__floating"][data-dragging="true"]',
         ),
       ).toBeNull()
     },
@@ -611,21 +616,20 @@ describe('panel layout', () => {
       await nextTick()
 
       const floating = document.querySelector<HTMLElement>(
-        '[data-component~="panel-dock__floating--dragging"]',
+        '[data-part="panel-dock__floating"][data-dragging="true"]',
       )
-      expect(floating?.getAttribute('data-component')?.split(' ')).toContain(
-        'panel-column--collapsed',
-      )
+      expect(floating?.getAttribute('data-component')).toBe('panel-column')
+      expect(floating?.getAttribute('data-dock-collapsed')).toBe('true')
       expect(floating?.style.width).toBe(`${railWidth}px`)
       expect(floating?.style.top).toBe('200px')
       expect(
-        floating?.querySelector('[data-test-part~="panel-column__bar"]'),
+        floating?.querySelector('[data-test-part="panel-column__bar"]'),
       ).toBeNull()
       expect(floating?.querySelector('[data-panel-surface]')).toBeNull()
       expect(floating?.querySelectorAll('[data-dock-tab]')).toHaveLength(1)
       expect(
         Boolean(
-          floating?.querySelector('[data-test-part~="panel-group__label"]'),
+          floating?.querySelector('[data-test-part="panel-group__label"]'),
         ),
       ).toBe(railWidth >= 76)
       expect(panel.floatingColumns[0].width).toBe(column.width)
@@ -640,6 +644,8 @@ describe('panel layout', () => {
       dispatchPointer(restoredTab.element, 'pointerdown', 720, 115)
       dispatchPointer(window, 'pointermove', 620, 215)
       await nextTick()
+      expect(panel.drag?.target?.placement).toBe('float')
+      expect(panel.floatingColumns).toHaveLength(1)
       dispatchPointer(window, 'pointerup', 620, 215)
       await nextTick()
       expect(panel.floatingColumns[0]).toMatchObject({
@@ -653,7 +659,7 @@ describe('panel layout', () => {
       expect(panel.floatingColumns[0].height).toBeGreaterThanOrEqual(180)
       expect(
         document.querySelector(
-          '[data-component~="panel-dock__floating"] [data-panel-surface]',
+          '[data-part="panel-dock__floating"] [data-panel-surface]',
         ),
       ).not.toBeNull()
     },
@@ -684,7 +690,7 @@ describe('panel layout', () => {
     dispatchPointer(window, 'pointermove', 330, 215)
     await nextTick()
     const floating = document.querySelector(
-      '[data-component~="panel-dock__floating--dragging"]',
+      '[data-part="panel-dock__floating"][data-dragging="true"]',
     )
     expect(floating?.classList).not.toContain('panel-column--collapsed')
     expect(floating?.querySelectorAll('input')).toHaveLength(1)
@@ -731,7 +737,7 @@ describe('panel layout', () => {
       placement: 'tab',
     })
     const preview = document.querySelector<HTMLElement>(
-      '[data-component~="panel-dock__preview"]',
+      '[data-component="panel-dock__preview"]',
     )
     expect(preview?.style.width).toBe('36px')
     expect(preview?.style.height).toBe('4px')
@@ -753,11 +759,11 @@ describe('panel layout', () => {
       const wrapper = mount(PanelDock, { attachTo: document.body })
       disposers.push(() => wrapper.unmount())
       const floating = document.querySelector<HTMLElement>(
-        '[data-component~="panel-dock__floating"]',
+        '[data-part="panel-dock__floating"]',
       )
       const selectors = {
-        column: '[data-test-part~="panel-column__grip"]',
-        group: '[data-test-part~="panel-group__grip"]',
+        column: '[data-test-part="panel-column__grip"]',
+        group: '[data-test-part="panel-group__grip"]',
         tab: '[data-dock-tab="one"]',
       }
       const handle = floating?.querySelector(selectors[source])
@@ -789,7 +795,7 @@ describe('panel layout', () => {
       expect(floating.querySelector('input')).toBe(input)
       expect(input.value).toBe('retained')
       expect(
-        document.querySelector('[data-component~="panel-dock__preview"]'),
+        document.querySelector('[data-component="panel-dock__preview"]'),
       ).toBeNull()
       dispatchPointer(window, 'pointerup', 270, 150)
       await nextTick()
@@ -818,7 +824,7 @@ describe('panel layout', () => {
       const wrapper = mount(PanelDock, { attachTo: document.body })
       disposers.push(() => wrapper.unmount())
       const handle = document.querySelector(
-        '[data-component~="panel-dock__floating"] [data-test-part~="panel-column__grip"]',
+        '[data-part="panel-dock__floating"] [data-test-part="panel-column__grip"]',
       )
       if (!handle) {
         throw new Error('Missing floating handle')
@@ -874,7 +880,7 @@ describe('panel layout', () => {
     dispatchPointer(window, 'pointerup', 200, 200)
     await nextTick()
     expect(panel.floatingColumns).toHaveLength(1)
-    const toggle = wrapper.get('[data-component~="panel-column__toggle"]')
+    const toggle = wrapper.get('[data-component="panel-column__toggle"]')
     dispatchPointer(toggle.element, 'pointerdown')
     await toggle.trigger('click')
     expect(getColumn().collapsed).toBe(true)
@@ -917,12 +923,13 @@ describe('panel layout', () => {
       dispatchPointer(window, 'pointermove', 800, clientY)
       await nextTick()
       const preview = document.querySelector<HTMLElement>(
-        '[data-component~="panel-dock__preview"]',
+        '[data-component="panel-dock__preview"]',
       )
       expect(panel.drag?.target?.placement).toBe(placement)
-      expect(preview?.getAttribute('data-component')?.split(' ')).toContain(
-        'panel-dock__preview--insertion',
+      expect(preview?.getAttribute('data-component')).toBe(
+        'panel-dock__preview',
       )
+      expect(preview?.getAttribute('data-insertion')).toBe('true')
       expect(preview?.style.height).toBe('4px')
       expect(preview?.style.top).toBe(top)
       expect(preview?.style.width).toBe('280px')
@@ -933,7 +940,7 @@ describe('panel layout', () => {
     expect(panel.drag?.target?.placement).toBe('tab')
     expect(
       document.querySelector(
-        '[data-component~="panel-dock__preview--insertion"]',
+        '[data-component="panel-dock__preview"][data-insertion="true"]',
       ),
     ).toBeNull()
 
@@ -941,11 +948,10 @@ describe('panel layout', () => {
     dispatchPointer(window, 'pointermove', 750, 210)
     await nextTick()
     const preview = document.querySelector<HTMLElement>(
-      '[data-component~="panel-dock__preview"]',
+      '[data-component="panel-dock__preview"]',
     )
-    expect(preview?.getAttribute('data-component')?.split(' ')).toContain(
-      'panel-dock__preview--insertion',
-    )
+    expect(preview?.getAttribute('data-component')).toBe('panel-dock__preview')
+    expect(preview?.getAttribute('data-insertion')).toBe('true')
     expect(preview?.style.width).toBe('4px')
     expect(preview?.style.height).toBe('30px')
     expect(preview?.style.left).toBe('700px')
@@ -961,8 +967,8 @@ describe('panel layout', () => {
       const column = getColumn()
       const targetGroup = wrapper.findAll('[data-dock-group]')[0]
       const selectors = {
-        grip: '[data-test-part~="panel-group__grip"]',
-        header: '[data-test-part~="panel-group__header"]',
+        grip: '[data-test-part="panel-group__grip"]',
+        header: '[data-test-part="panel-group__header"]',
         tab: '[data-dock-tab]',
       }
       const hit = targetGroup.get(selectors[target]).element
@@ -993,7 +999,7 @@ describe('panel layout', () => {
         placement: 'top',
       })
       const preview = document.querySelector<HTMLElement>(
-        '[data-component~="panel-dock__preview--insertion"]',
+        '[data-component="panel-dock__preview"][data-insertion="true"]',
       )
       expect(preview?.style.top).toBe('18px')
       expect(preview?.style.height).toBe('4px')
@@ -1004,7 +1010,7 @@ describe('panel layout', () => {
       expect(allPanelIds()).toEqual(['three', 'one', 'two'])
       expect(panel.drag).toBeNull()
       expect(
-        document.querySelector('[data-component~="panel-dock__preview"]'),
+        document.querySelector('[data-component="panel-dock__preview"]'),
       ).toBeNull()
     },
   )
@@ -1026,21 +1032,27 @@ describe('panel layout', () => {
     await wrapper.get('[data-dock-tab="one"]').trigger('click')
     expect((inputs[0].element as HTMLInputElement).value).toBe('retained')
     await wrapper
-      .get('[data-component~="panel-column__toggle"]')
+      .get('[data-component="panel-column__toggle"]')
       .trigger('click')
     expect(wrapper.find('[data-panel-surface]').exists()).toBe(false)
     await wrapper.get('[data-dock-tab="one"]').trigger('click')
     expect(
-      wrapper.find('[data-component~="panel-group__surface--popout"]').exists(),
+      wrapper
+        .find(
+          '[data-component="panel-group__surface"][data-panel-popout="true"]',
+        )
+        .exists(),
     ).toBe(true)
     await wrapper
       .get(
-        '[data-component~="panel-group__surface--popout"] [data-dock-tab="two"]',
+        '[data-component="panel-group__surface"][data-panel-popout="true"] [data-dock-tab="two"]',
       )
       .trigger('click')
     expect(panel.openGroupId).toBe(column.groups[0].id)
     wrapper
-      .get('[data-component~="panel-group__surface--popout"] input')
+      .get(
+        '[data-component="panel-group__surface"][data-panel-popout="true"] input',
+      )
       .element.dispatchEvent(
         new KeyboardEvent('keydown', {
           bubbles: true,

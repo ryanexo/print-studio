@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 元素设置工作区：提供分组导航、字段搜索与实时预览。 */
-import { computed, normalizeClass, ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { ElementNode, InspectorSection } from '@/core/types'
 
@@ -158,19 +158,8 @@ useRestoredUiState('section', (section) => {
       :aria-label="trans('designer.elementDialog.defaultTitle')"
     >
       <button
-        :data-component="
-          normalizeClass([
-            [
-              'settings-workspace__navigation-button',
-              [
-                {
-                  ['settings-workspace__navigation-button--active']:
-                    active === BASIC_TAB_VALUE && !search,
-                },
-              ],
-            ],
-          ])
-        "
+        data-component="settings-workspace__navigation-button"
+        :data-active="active === BASIC_TAB_VALUE && !search"
         :data-settings-group="basicLabel"
         :class="[
           bem('settings-workspace__navigation-button'),
@@ -195,19 +184,8 @@ useRestoredUiState('section', (section) => {
           (group) => !props.basicTab || group.name !== basicLabel,
         )"
         :key="group.name"
-        :data-component="
-          normalizeClass([
-            [
-              'settings-workspace__navigation-button',
-              [
-                {
-                  ['settings-workspace__navigation-button--active']:
-                    active === group.name && !search,
-                },
-              ],
-            ],
-          ])
-        "
+        data-component="settings-workspace__navigation-button"
+        :data-active="active === group.name && !search"
         :data-settings-group="group.name"
         :class="[
           bem('settings-workspace__navigation-button'),
@@ -234,19 +212,8 @@ useRestoredUiState('section', (section) => {
     >
       <button
         v-if="active === BASIC_TAB_VALUE"
-        :data-component="
-          normalizeClass([
-            [
-              'settings-workspace__navigation-button',
-              [
-                {
-                  ['settings-workspace__navigation-button--active']:
-                    currentSection === OVERVIEW_SECTION && !search,
-                },
-              ],
-            ],
-          ])
-        "
+        data-component="settings-workspace__navigation-button"
+        :data-active="currentSection === OVERVIEW_SECTION && !search"
         :class="[
           bem('settings-workspace__navigation-button'),
           [
@@ -268,19 +235,8 @@ useRestoredUiState('section', (section) => {
       <button
         v-for="section in activeGroup?.sections ?? []"
         :key="section.title"
-        :data-component="
-          normalizeClass([
-            [
-              'settings-workspace__navigation-button',
-              [
-                {
-                  ['settings-workspace__navigation-button--active']:
-                    currentSection === section.title && !search,
-                },
-              ],
-            ],
-          ])
-        "
+        data-component="settings-workspace__navigation-button"
+        :data-active="currentSection === section.title && !search"
         :data-settings-section="section.title"
         :class="[
           bem('settings-workspace__navigation-button'),
@@ -338,7 +294,7 @@ useRestoredUiState('section', (section) => {
                 section.title,
               ])
             "
-            data-component="settings-workspace__section"
+            data-part="settings-workspace__section"
             :class="bem('settings-workspace__section')"
             :title="section.title"
             :hint="section.hint?.(node)"
@@ -443,42 +399,42 @@ useRestoredUiState('section', (section) => {
 </template>
 
 <style scoped>
-[data-component~='settings-workspace__navigation'],
-[data-component~='settings-workspace__secondary'] {
+[data-component='settings-workspace__navigation'],
+[data-component='settings-workspace__secondary'] {
   padding: 18px 10px;
 }
 
-[data-component~='settings-workspace__navigation-button']:hover,
-[data-component~='settings-workspace__navigation-button']:focus-visible {
+[data-component='settings-workspace__navigation-button']:hover,
+[data-component='settings-workspace__navigation-button']:focus-visible {
   background: var(--td-brand-color-1);
 }
-[data-component~='settings-workspace__navigation-button--active'] {
+[data-component='settings-workspace__navigation-button'][data-active='true'] {
   background: var(--color-selected);
   color: var(--color-on-selected);
   font-weight: 600;
 }
-[data-component~='settings-workspace__toolbar'] :deep(.t-select__wrap) {
+[data-component='settings-workspace__toolbar'] :deep(.t-select__wrap) {
   width: 84px;
 }
 
-[data-component~='settings-workspace__section'] {
+[data-part='settings-workspace__section'] {
   margin-bottom: 12px;
 }
 
-[data-component~='settings-workspace__feedback'] span {
+[data-component='settings-workspace__feedback'] span {
   margin-right: auto;
 }
 
 @media (max-width: 1100px) {
-  [data-component~='settings-workspace'] {
+  [data-component='settings-workspace'] {
     grid-template-columns: 120px 130px minmax(280px, 1fr) minmax(160px, 0.43fr);
   }
 }
 @media (max-width: 800px) {
-  [data-component~='settings-workspace'] {
+  [data-component='settings-workspace'] {
     grid-template-columns: 100px 120px minmax(0, 1fr);
   }
-  [data-component~='settings-workspace__preview'] {
+  [data-component='settings-workspace__preview'] {
     display: none;
   }
 }

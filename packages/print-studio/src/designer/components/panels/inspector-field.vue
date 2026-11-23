@@ -399,10 +399,10 @@ watch(
 </template>
 
 <style scoped>
-[data-component~='inspector-field__input'] :deep(.t-form__item) {
+[data-component='inspector-field__input'] :deep(.t-form__item) {
   margin-bottom: 0;
 }
-[data-component~='inspector-field__highlight'] {
+[data-component='inspector-field__highlight'] {
   animation: inspector-field-highlight 700ms ease-out 1;
 }
 @keyframes inspector-field-highlight {
@@ -417,12 +417,12 @@ watch(
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-component~='inspector-field__highlight'] {
+  [data-component='inspector-field__highlight'] {
     animation: none;
   }
 }
 
-[data-component~='inspector-field__binding'] > .t-button {
+[data-component='inspector-field__binding'] > .t-button {
   flex-shrink: 0;
 }
 </style>

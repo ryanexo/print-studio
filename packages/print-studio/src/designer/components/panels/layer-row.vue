@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, normalizeClass } from 'vue'
+import { computed } from 'vue'
 
 import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useEditorContext } from '@/designer/context/editor-context'
@@ -120,9 +120,8 @@ function openMenu(event: MouseEvent): void {
 
 <template>
   <div
-    :data-component="
-      normalizeClass([['layer-row', { ['layer-row--selected']: isSelected }]])
-    "
+    data-component="layer-row"
+    :data-selected="isSelected"
     :data-layer-id="row.kind === 'element' ? row.node.id : undefined"
     :data-layer-group-id="row.kind === 'group' ? row.group.id : undefined"
     :draggable="!filtered && !isRenaming"
@@ -255,22 +254,22 @@ function openMenu(event: MouseEvent): void {
 </template>
 
 <style scoped>
-[data-component~='layer-row'] {
+[data-component='layer-row'] {
   content-visibility: auto;
   contain-intrinsic-size: auto 36px;
 }
 
-[data-component~='layer-row--selected'] {
+[data-component='layer-row'][data-selected='true'] {
   background: var(--color-selected);
   color: var(--color-on-selected);
 }
 
-[data-component~='layer-row--selected'] > :deep(button),
-[data-component~='layer-row--selected'] > span {
+[data-component='layer-row'][data-selected='true'] > :deep(button),
+[data-component='layer-row'][data-selected='true'] > span {
   color: inherit;
 }
 
-[data-component~='layer-row__name']:focus-visible {
+[data-component='layer-row__name']:focus-visible {
   outline: 1px solid var(--color-focus-border);
   outline-offset: -2px;
 }

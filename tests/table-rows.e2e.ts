@@ -36,7 +36,7 @@ test('edits a lightweight grid and preserves merged content through undo', async
   await expect(grid.getByRole('gridcell')).toHaveCount(300)
   await expect(
     page.locator(
-      '[data-test-part~="table-rows"] [data-component~="variable-text"]',
+      '[data-test-part="table-rows"] [data-component="variable-text"]',
     ),
   ).toHaveCount(1)
   await cell('A1').click()
@@ -56,7 +56,7 @@ test('edits a lightweight grid and preserves merged content through undo', async
   await expect(inline).toBeFocused()
   await expect(
     page.locator(
-      '[data-test-part~="table-rows"] [data-component~="variable-text"]',
+      '[data-test-part="table-rows"] [data-component="variable-text"]',
     ),
   ).toHaveCount(1)
   await inline.fill('新的内容')
@@ -79,7 +79,7 @@ test('edits a lightweight grid and preserves merged content through undo', async
   await cell('A1').click()
   await page.keyboard.press('ArrowRight')
   await expect(
-    page.locator('[data-test-part~="table-rows__address"]'),
+    page.locator('[data-test-part="table-rows__address"]'),
   ).toHaveText('B1')
   await page.keyboard.type('new')
   await expect(inline).toHaveText('new')
@@ -102,17 +102,17 @@ test('edits a lightweight grid and preserves merged content through undo', async
   ).toBe(true)
   await cell('D1').click()
   const formula = page
-    .locator('[data-test-part~="table-rows__formula"]')
+    .locator('[data-test-part="table-rows__formula"]')
     .getByRole('textbox')
   await formula.fill('{{ missing.path }}')
   await cell('E1').click()
   await expect(
-    cell('D1').locator('[data-component~="variable-text__chip"]'),
+    cell('D1').locator('[data-component="variable-text__chip"]'),
   ).toBeVisible()
   await page.getByRole('button', { exact: true, name: '+ 添加行' }).click()
   await expect(grid).toHaveAttribute('aria-rowcount', '51')
   await expect(
-    page.locator('[data-test-part~="table-rows__address"]'),
+    page.locator('[data-test-part="table-rows__address"]'),
   ).toHaveText('A51')
   await page.getByRole('button', { exact: true, name: '删除行' }).click()
   await expect(grid).toHaveAttribute('aria-rowcount', '50')

@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { useWindowSize } from '@vueuse/core'
-import { computed, normalizeClass, ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { PanelColumn, PanelGroup } from '@/designer/stores/types'
 
 import { ErrorBoundary } from '@/components/error-fallback'
-import { mergeStudioParts } from '@/composables/studio-part-attrs'
 import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { describeError } from '@/core/errors'
@@ -175,12 +174,8 @@ function dockGroup(): void {
     v-if="panels.length"
     v-bind="$attrs"
     ref="root"
-    :data-component="
-      mergeStudioParts(
-        $attrs['data-component'],
-        normalizeClass([[collapsed ? ['panel-group--collapsed'] : '']]),
-      )
-    "
+    data-component="panel-group"
+    :data-collapsed="collapsed"
     class="flex flex-col min-w-0 overflow-hidden"
     :class="[
       bem('panel-group'),
@@ -200,17 +195,8 @@ function dockGroup(): void {
       <button
         v-for="definition in panels"
         :key="definition.id"
-        :data-component="
-          normalizeClass([
-            [
-              'panel-group__rail-tab',
-              {
-                ['panel-group__rail-tab--active']:
-                  isOpen && activeId === definition.id,
-              },
-            ],
-          ])
-        "
+        data-component="panel-group__rail-tab"
+        :data-active="isOpen && activeId === definition.id"
         class="flex items-center gap-2 shrink-0 cursor-grab text-left h-8.5 [padding:0_8px] [border-left:2px_solid_transparent] hover:bg-panel-3"
         :class="[
           bem('panel-group__rail-tab'),
@@ -243,9 +229,7 @@ function dockGroup(): void {
     </div>
     <div
       v-if="!collapsed || isOpen"
-      :data-component="
-        normalizeClass([[{ ['panel-group__surface--popout']: collapsed }]])
-      "
+      data-component="panel-group__surface"
       class="flex flex-1 flex-col min-w-0 min-h-0 overflow-hidden bg-panel"
       :class="[
         bem('panel-group__surface'),
@@ -275,14 +259,8 @@ function dockGroup(): void {
             v-for="definition in panels"
             :id="`panel-tab-${group.id}-${definition.id}`"
             :key="definition.id"
-            :data-component="
-              normalizeClass([
-                [
-                  'panel-group__tab',
-                  { ['panel-group__tab--active']: activeId === definition.id },
-                ],
-              ])
-            "
+            data-component="panel-group__tab"
+            :data-active="activeId === definition.id"
             type="button"
             :role="collapsed || panels.length > 1 ? 'tab' : undefined"
             class="flex items-center gap-1.5 shrink-0 cursor-pointer px-2 text-xs text-ink-dim hover:bg-panel-3"
@@ -395,48 +373,47 @@ function dockGroup(): void {
 </template>
 
 <style scoped>
-[data-component~='panel-group__tab']:focus-visible,
-[data-component~='panel-group__rail-tab']:focus-visible {
+[data-component='panel-group__tab']:focus-visible,
+[data-component='panel-group__rail-tab']:focus-visible {
   outline: 1px solid var(--color-focus-border);
   outline-offset: -2px;
 }
 
-[data-component~='panel-group--collapsed'] {
+[data-component='panel-group'][data-collapsed='true'] {
   flex: none;
   overflow: visible;
   border-bottom: 1px solid var(--color-edge);
   padding: 4px 0;
 }
 
-[data-component~='panel-group__rail-tab--active'],
-[data-component~='panel-group__rail-tab--active']:hover {
+[data-component='panel-group__rail-tab'][data-active='true'],
+[data-component='panel-group__rail-tab'][data-active='true']:hover {
   background: var(--color-selected);
   border-left-color: var(--color-accent);
   color: var(--color-on-selected);
 }
 
-[data-component~='panel-group__surface--popout'] {
+[data-component='panel-group__surface'][data-panel-popout='true'] {
   position: fixed;
   z-index: calc(var(--z-index-panel-float) + 2);
   border: 1px solid var(--color-edge-2);
   box-shadow: 0 8px 24px var(--color-shadow);
 }
-[data-component~='panel-group__tabs'] {
+[data-component='panel-group__tabs'] {
   scrollbar-width: thin;
 }
 
-[data-component~='panel-group__tab'][role='tab'][data-component~='panel-group__tab--active'] {
+[data-component='panel-group__tab'][role='tab'][data-active='true'] {
   border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
   background: var(--color-selected);
   color: var(--color-on-selected);
 }
 
-[data-component~='panel-group__tab'][role='tab'][data-component~='panel-group__tab--active']
-  :deep(svg) {
+[data-component='panel-group__tab'][role='tab'][data-active='true'] :deep(svg) {
   color: inherit;
 }
 
-[data-component~='panel-group__tab--active'] {
+[data-component='panel-group__tab'][data-active='true'] {
   color: var(--color-ink);
   font-weight: 600;
 }

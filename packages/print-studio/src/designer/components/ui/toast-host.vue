@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CloseIcon } from 'tdesign-icons-vue-next'
-import { computed, inject, normalizeClass } from 'vue'
+import { computed, inject } from 'vue'
 
 import { PopupContainerKey } from '@/components/popup-layer/container'
 import { useClassPrefix } from '@/composables/use-class-prefix'
@@ -45,12 +45,8 @@ function resumeToast(id: number, event: Event): void {
         <div
           v-for="item in store.ui.toasts"
           :key="item.id"
-          :data-component="
-            normalizeClass([
-              'designer-feedback__item',
-              `designer-feedback__item--${item.kind}`,
-            ])
-          "
+          data-component="designer-feedback__item"
+          :data-kind="item.kind"
           class="shrink-0 max-w-full"
           :class="[
             bem('designer-feedback__item'),
@@ -112,26 +108,26 @@ function resumeToast(id: number, event: Event): void {
 </template>
 
 <style scoped>
-[data-component~='designer-feedback'] {
+[data-component='designer-feedback'] {
   --td-bg-color-container: var(--color-panel-2);
   --td-font-title-medium: 600 13px / 20px var(--td-font-family);
 }
 
-[data-component~='designer-feedback__item'] {
+[data-component='designer-feedback__item'] {
   --feedback-color: var(--td-brand-color);
 }
 
-[data-component~='designer-feedback__item--success'] {
+[data-component='designer-feedback__item'][data-kind='success'] {
   --feedback-color: var(--td-success-color);
 }
 
-[data-component~='designer-feedback__item--error'] {
+[data-component='designer-feedback__item'][data-kind='error'] {
   width: 100%;
   --feedback-color: var(--td-error-color);
 }
 
-[data-component~='designer-feedback__message'],
-[data-component~='designer-feedback__notification'] {
+[data-component='designer-feedback__message'],
+[data-component='designer-feedback__notification'] {
   width: 100%;
   max-width: 100%;
   border: 1px solid var(--color-edge-2);
@@ -142,20 +138,20 @@ function resumeToast(id: number, event: Event): void {
   user-select: text;
 }
 
-[data-component~='designer-feedback__message'] {
+[data-component='designer-feedback__message'] {
   padding: 12px 14px;
 }
 
-[data-component~='designer-feedback__notification'] {
+[data-component='designer-feedback__notification'] {
   padding: 14px;
 }
 
-[data-component~='designer-feedback__notification']
+[data-component='designer-feedback__notification']
   :deep(.t-notification__main) {
   min-width: 0;
 }
 
-[data-component~='designer-feedback__notification']
+[data-component='designer-feedback__notification']
   :deep(.t-notification__content) {
   display: block;
   max-height: none;

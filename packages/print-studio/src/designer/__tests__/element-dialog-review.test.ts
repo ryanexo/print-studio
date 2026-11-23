@@ -125,7 +125,7 @@ describe('element settings dialog', () => {
     })
     try {
       const navigation = workspace.get(
-        '[data-component~="settings-workspace__navigation"]',
+        '[data-component="settings-workspace__navigation"]',
       )
       expect(navigation.get('button').attributes('aria-current')).toBe('page')
 
@@ -141,7 +141,7 @@ describe('element settings dialog', () => {
       await nextTick()
       expect(navigation.find('[aria-current]').exists()).toBe(false)
       const results = workspace.findAll(
-        '[data-component~="settings-workspace__section"]',
+        '[data-part="settings-workspace__section"]',
       )
       expect(results).toHaveLength(2)
       const secondResult = results[1].element
@@ -149,11 +149,10 @@ describe('element settings dialog', () => {
       search.vm.$emit('update:modelValue', 'Target')
       await nextTick()
       expect(
-        workspace.findAll('[data-component~="settings-workspace__section"]'),
+        workspace.findAll('[data-part="settings-workspace__section"]'),
       ).toHaveLength(1)
       expect(
-        workspace.get('[data-component~="settings-workspace__section"]')
-          .element,
+        workspace.get('[data-part="settings-workspace__section"]').element,
       ).toBe(secondResult)
     } finally {
       workspace.unmount()
@@ -196,22 +195,20 @@ describe('element settings dialog', () => {
     try {
       await nextTick()
       expect(
-        workspace.get('[data-test-part~="settings-workspace__paper"]').text(),
+        workspace.get('[data-test-part="settings-workspace__paper"]').text(),
       ).toBe('Replacement preview')
       expect(
-        workspace
-          .get('[data-test-part~="settings-workspace__warnings"]')
-          .text(),
+        workspace.get('[data-test-part="settings-workspace__warnings"]').text(),
       ).toContain('Renderer warning')
 
       release()
       await nextTick()
       expect(
-        workspace.get('[data-test-part~="settings-workspace__paper"]').text(),
+        workspace.get('[data-test-part="settings-workspace__paper"]').text(),
       ).toBe('Original preview')
       expect(
         workspace
-          .find('[data-test-part~="settings-workspace__warnings"]')
+          .find('[data-test-part="settings-workspace__warnings"]')
           .exists(),
       ).toBe(false)
     } finally {

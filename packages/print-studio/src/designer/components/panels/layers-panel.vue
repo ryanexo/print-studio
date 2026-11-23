@@ -667,7 +667,7 @@ watch(
 </template>
 
 <style scoped>
-[data-component~='layers-panel__slider'] {
+[data-component='layers-panel__slider'] {
   appearance: none;
   background: transparent;
   --layers-opacity-track: linear-gradient(
@@ -677,23 +677,23 @@ watch(
   );
 }
 
-[data-component~='layers-panel__slider']:disabled {
+[data-component='layers-panel__slider']:disabled {
   --layers-opacity-track: var(--color-edge);
 }
 
-[data-component~='layers-panel__slider']::-webkit-slider-runnable-track {
+[data-component='layers-panel__slider']::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
   background: var(--layers-opacity-track);
 }
 
-[data-component~='layers-panel__slider']::-moz-range-track {
+[data-component='layers-panel__slider']::-moz-range-track {
   height: 4px;
   border-radius: 2px;
   background: var(--layers-opacity-track);
 }
 
-[data-component~='layers-panel__slider']::-webkit-slider-thumb {
+[data-component='layers-panel__slider']::-webkit-slider-thumb {
   appearance: none;
   width: 12px;
   height: 12px;
@@ -703,7 +703,7 @@ watch(
   background: var(--color-on-accent);
 }
 
-[data-component~='layers-panel__slider']::-moz-range-thumb {
+[data-component='layers-panel__slider']::-moz-range-thumb {
   box-sizing: border-box;
   width: 12px;
   height: 12px;
@@ -712,22 +712,22 @@ watch(
   background: var(--color-on-accent);
 }
 
-[data-component~='layers-panel__slider']:disabled::-webkit-slider-thumb {
+[data-component='layers-panel__slider']:disabled::-webkit-slider-thumb {
   visibility: hidden;
 }
 
-[data-component~='layers-panel__slider']:disabled::-moz-range-thumb {
+[data-component='layers-panel__slider']:disabled::-moz-range-thumb {
   visibility: hidden;
 }
 
-[data-component~='layers-panel__slider']:focus-visible,
-[data-component~='layers-panel__search']:focus-within,
-[data-component~='layers-panel__opacity']:focus-within {
+[data-component='layers-panel__slider']:focus-visible,
+[data-component='layers-panel__search']:focus-within,
+[data-component='layers-panel__opacity']:focus-within {
   border-color: var(--color-focus-border);
   outline: 1px solid var(--color-focus-border);
 }
 
-[data-component~='layers-panel__opacity']
+[data-component='layers-panel__opacity']
   input:enabled::-webkit-inner-spin-button {
   opacity: 1;
 }

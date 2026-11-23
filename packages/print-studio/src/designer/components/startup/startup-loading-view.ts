@@ -63,9 +63,8 @@ function buildLoadingView(
     bem(),
     fullscreen ? bem(undefined, 'fullscreen') : '',
   ].join(' ')
-  element.dataset.component = fullscreen
-    ? 'startup-loading startup-loading--fullscreen'
-    : 'startup-loading'
+  element.dataset.component = 'startup-loading'
+  element.dataset.fullscreen = String(fullscreen)
   element.dataset.startupLoading = ''
   const content = create('div', 'content')
 

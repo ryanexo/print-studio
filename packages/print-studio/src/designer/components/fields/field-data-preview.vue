@@ -147,8 +147,8 @@ function cellValue(item: unknown, index: number, bind?: string): string {
 </template>
 
 <style scoped>
-[data-component~='field-data-preview__row']
-  + [data-component~='field-data-preview__row'] {
+[data-component='field-data-preview__row']
+  + [data-component='field-data-preview__row'] {
   border-top: 1px solid var(--color-edge);
 }
 </style>

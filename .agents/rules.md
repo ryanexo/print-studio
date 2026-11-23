@@ -16,6 +16,7 @@
 - 条件类变量的名称应清晰表达判断含义。
 - CSS 自定义 Class 必须遵循 BEM。
 - CSS 样式优先使用 Tailwind CSS，仅在必要的情况下使用自定义 Class。
+- `data-component`、`data-part` 和 `data-test-part` 各使用固定的单值结构标识；动态状态使用独立的 `data-*` 属性或已有的语义属性。
 
 ## 代码风格与类型
 

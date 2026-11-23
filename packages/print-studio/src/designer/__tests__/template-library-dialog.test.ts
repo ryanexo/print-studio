@@ -194,13 +194,13 @@ describe('template library dialog', () => {
     await clickButton(wrapper, '列表')
     expect(
       wrapper
-        .find('[data-component~="template-library__cards--list"]')
+        .find('[data-component="template-library__cards"][data-view="list"]')
         .exists(),
     ).toBe(true)
     await clickButton(wrapper, '卡片')
     expect(
       wrapper
-        .find('[data-component~="template-library__cards--list"]')
+        .find('[data-component="template-library__cards"][data-view="list"]')
         .exists(),
     ).toBe(false)
   })
