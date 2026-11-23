@@ -1,9 +1,11 @@
 import frameSource from 'virtual:print-studio-frame'
 
+import { prefixBem, resolveClassPrefix } from '@/core/bem'
 import { guardDocumentUnload } from '@/designer/services/document-unload-guard'
 
 import type { DesignerFrameProps, mountDesignerView } from './view'
 
+import { prefixStyles } from './class-prefix-styles'
 import { frameShared } from './shared'
 
 export interface DesignerFrameBridge {
@@ -16,8 +18,11 @@ export function createDesignerFrame(
   props: DesignerFrameProps,
 ): () => void {
   const frame = container.ownerDocument.createElement('iframe')
+  const classPrefix = resolveClassPrefix(
+    props.classPrefix ?? props.context?.classPrefix,
+  )
   frame.title = 'Print Studio'
-  frame.className = 'print-studio-frame'
+  frame.className = prefixBem('print-studio-frame', classPrefix)
   frame.style.cssText = 'display:block;width:100%;height:100%;border:0'
   let disposeView: (() => void) | undefined
   let disposed = false
@@ -66,7 +71,7 @@ export function createDesignerFrame(
           return
         }
 
-        disposeView = mount(owner.body, props)
+        disposeView = mount(owner.body, { ...props, classPrefix })
       },
     }
     owner.open()
@@ -74,7 +79,7 @@ export function createDesignerFrame(
     view.addEventListener('error', captureError)
     view.addEventListener('unhandledrejection', captureRejection)
     owner.write(
-      `<!doctype html><html><head><meta charset="utf-8"><style>${frameSource.css.replaceAll('</style', '<\\/style')}</style></head><body><script>${frameSource.script.replaceAll('</script', '<\\/script')}</script></body></html>`,
+      `<!doctype html><html><head><meta charset="utf-8"><style>${prefixStyles(frameSource.css, classPrefix).replaceAll('</style', '<\\/style')}</style></head><body><script>${frameSource.script.replaceAll('</script', '<\\/script')}</script></body></html>`,
     )
     owner.close()
     if (!disposeView) {

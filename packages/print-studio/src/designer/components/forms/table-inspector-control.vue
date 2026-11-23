@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import type { ElementNode } from '@/core/types'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { resolvePageExtensionNode } from '@/core/page-extensions'
 import { useEditorContext } from '@/designer/context/editor-context'
 
@@ -11,6 +12,7 @@ import FieldTableMergeRules from '../fields/field-table-merge-rules.vue'
 import FieldTableStructure from '../fields/field-table-structure.vue'
 import FieldTable from '../fields/field-table.vue'
 
+const bem = useClassPrefix()
 const props = withDefaults(
   defineProps<{
     /** 节点数据绑定（表格控件据此派生行绑定状态与相对绑定根路径） */
@@ -63,7 +65,7 @@ function commit(): void {
 </script>
 
 <template>
-  <div class="table-inspector-control min-w-0 w-full">
+  <div class="min-w-0 w-full" :class="bem('table-inspector-control')">
     <field-table-data-source
       v-if="node && (tableMode === 'rows' || tableMode === 'structure')"
       :node="node"

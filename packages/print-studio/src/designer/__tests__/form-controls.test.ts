@@ -84,8 +84,8 @@ describe('designer form controls', () => {
     })
     wrappers.push(wrapper)
 
-    const swatch = wrapper.get('.field-color__swatch')
-    const fill = wrapper.get('.field-color__fill')
+    const swatch = wrapper.get('.ps-field-color__swatch')
+    const fill = wrapper.get('.ps-field-color__fill')
     expect(swatch.find('svg').exists()).toBe(false)
     expect(fill.attributes('style')).toContain(
       'background-color: rgb(255, 0, 0)',
@@ -264,11 +264,11 @@ describe('designer form controls', () => {
     wrappers.push(wrapper)
 
     expect(
-      wrapper.findAll('.designer-field__actions').every((actions) => {
-        return actions.element.closest('.field-table') !== null
+      wrapper.findAll('.ps-designer-field__actions').every((actions) => {
+        return actions.element.closest('.ps-field-table') !== null
       }),
     ).toBe(true)
-    const toolbar = wrapper.get('.table-data-source')
+    const toolbar = wrapper.get('.ps-table-data-source')
     expect(toolbar.text()).toContain('数据来源')
     expect(toolbar.findComponent(FieldTable).exists()).toBe(false)
     expect(wrapper.findComponent(FieldTable).exists()).toBe(true)
@@ -282,7 +282,7 @@ describe('designer form controls', () => {
 
     expect(node.bindings?.rows).toBe('data.items')
     expect(toolbar.text()).toContain('data.items')
-    expect(wrapper.find('.inspector-field__hints').exists()).toBe(false)
+    expect(wrapper.find('.ps-inspector-field__hints').exists()).toBe(false)
     expect(wrapper.findComponent({ name: 'binding-picker' }).exists()).toBe(
       false,
     )

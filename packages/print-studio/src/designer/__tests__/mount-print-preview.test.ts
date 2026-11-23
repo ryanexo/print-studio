@@ -9,6 +9,7 @@ import { createDesigner } from '@/create-designer'
 import PrintPreviewDialog from '@/designer/components/dialogs/print-preview-dialog.vue'
 import { createDocumentPreviewSource } from '@/designer/components/dialogs/use-document-preview'
 import { usePrintPreview } from '@/designer/components/dialogs/use-print-preview'
+import { bindEditorView } from '@/designer/context/editor-view'
 import { getDesignerContext } from '@/designer/facade/bindings'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
@@ -94,6 +95,34 @@ function mountPreviewDialog(source: ReturnType<typeof getPreview>['source']) {
 }
 
 describe('standalone print preview extension contracts', () => {
+  it('inherits the studio prefix and an active view override', async () => {
+    const studio = createDesigner({ classPrefix: 'ps2', storage: false })
+    studios.push(studio)
+    const context = getDesignerContext(studio)
+    const first = await studio.preview({}, { mode: 'designer' })
+    expect(frames.at(-1)?.classPrefix).toBe('ps2')
+    expect(
+      document.querySelector('[data-print-studio-preview]')?.className,
+    ).toBe('ps2-print-studio-preview')
+    first.close()
+
+    const release = bindEditorView(context, {
+      classPrefix: 'ps3',
+      dispose() {},
+      root: () => undefined,
+    })
+    try {
+      const second = await studio.preview({}, { mode: 'designer' })
+      expect(frames.at(-1)?.classPrefix).toBe('ps3')
+      expect(
+        document.querySelector('[data-print-studio-preview]')?.className,
+      ).toBe('ps3-print-studio-preview')
+      second.close()
+    } finally {
+      release()
+    }
+  })
+
   it('accepts designer settings only in designer mode', () => {
     type DesignerSettings = { designer: { themeMode: 'light' } }
     expectTypeOf<
@@ -145,7 +174,7 @@ describe('standalone print preview extension contracts', () => {
         )
         buttons.vm.$emit('click', { id: 'toggle-data' })
         await flushPromises()
-        expect(wrapper.find('.preview-dialog__data').exists()).toBe(
+        expect(wrapper.find('.ps-preview-dialog__data').exists()).toBe(
           showPrintData === true,
         )
       } finally {
@@ -167,7 +196,7 @@ describe('standalone print preview extension contracts', () => {
       )
       buttons.vm.$emit('click', { id: 'toggle-data' })
       await flushPromises()
-      expect(wrapper.find('.preview-dialog__data').exists()).toBe(true)
+      expect(wrapper.find('.ps-preview-dialog__data').exists()).toBe(true)
     } finally {
       wrapper.unmount()
     }
@@ -288,7 +317,7 @@ describe('standalone print preview extension contracts', () => {
     expect(ctx.parsers.get('html')?.label).toBe('Updated')
     ctx.parsers.unregister('html')
     await expect(studio.preview({}, { mode: 'designer' })).rejects.toThrow()
-    expect(document.querySelector('.print-studio-preview')).toBeNull()
+    expect(document.querySelector('[data-print-studio-preview]')).toBeNull()
     expect(ctx.parsers.get('html')).toBeUndefined()
   })
 
@@ -351,7 +380,7 @@ describe('standalone print preview extension contracts', () => {
       ctx.parsers,
     ]).toEqual(services)
     studio.dispose()
-    expect(document.querySelector('.print-studio-preview')).toBeNull()
+    expect(document.querySelector('[data-print-studio-preview]')).toBeNull()
     second.close()
   })
 })

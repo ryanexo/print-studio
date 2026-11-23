@@ -220,7 +220,7 @@ export function loadFrameHtml(
         imageUrl: image.currentSrc || image.getAttribute('src') || '',
       })
       const placeholder = image.ownerDocument.createElement('div')
-      placeholder.className = 'print-image__failure'
+      placeholder.dataset.printImageFailure = ''
       placeholder.style.cssText = image.style.cssText
       Object.assign(placeholder.style, {
         alignItems: 'center',

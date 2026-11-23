@@ -15,80 +15,80 @@ const converters = [
 </script>
 
 <template>
-  <div class="converter-directory">
-    <header class="converter-directory__header">
-      <span class="converter-directory__eyebrow">TEMPLATE CONVERTERS</span>
+  <div class="ps-converter-directory">
+    <header class="ps-converter-directory__header">
+      <span class="ps-converter-directory__eyebrow">TEMPLATE CONVERTERS</span>
       <h1>模板转换器</h1>
       <p>选择原有模板的格式，转换为 Print Studio 文档，延续已有的打印工作。</p>
     </header>
 
-    <div class="converter-directory__heading">
+    <div class="ps-converter-directory__heading">
       <div>
-        <span class="converter-directory__section-label">选择来源</span>
+        <span class="ps-converter-directory__section-label">选择来源</span>
         <h2>从哪里迁移？</h2>
       </div>
-      <span class="converter-directory__count">
+      <span class="ps-converter-directory__count">
         {{ converters.length }} 个转换器可用
       </span>
     </div>
 
-    <div class="converter-directory__grid">
+    <div class="ps-converter-directory__grid">
       <a
         v-for="converter in converters"
         :key="converter.href"
-        class="converter-directory__card"
+        class="ps-converter-directory__card"
         :href="withBase(converter.href)"
       >
-        <div class="converter-directory__card-top">
-          <span class="converter-directory__icon" aria-hidden="true">
+        <div class="ps-converter-directory__card-top">
+          <span class="ps-converter-directory__icon" aria-hidden="true">
             {{ converter.icon }}
           </span>
-          <span class="converter-directory__number">
+          <span class="ps-converter-directory__number">
             {{ converter.number }}
           </span>
         </div>
-        <div class="converter-directory__card-body">
-          <span class="converter-directory__format">
+        <div class="ps-converter-directory__card-body">
+          <span class="ps-converter-directory__format">
             {{ converter.format }}
           </span>
           <h3>{{ converter.name }}</h3>
           <p>{{ converter.description }}</p>
         </div>
-        <span class="converter-directory__link">
+        <span class="ps-converter-directory__link">
           打开转换器
           <span aria-hidden="true">↗</span>
         </span>
       </a>
 
       <div
-        class="converter-directory__card converter-directory__card--future"
+        class="ps-converter-directory__card ps-converter-directory__card--future"
         aria-disabled="true"
       >
-        <div class="converter-directory__card-top">
+        <div class="ps-converter-directory__card-top">
           <span
-            class="converter-directory__icon converter-directory__icon--future"
+            class="ps-converter-directory__icon ps-converter-directory__icon--future"
             aria-hidden="true"
           >
             ···
           </span>
-          <span class="converter-directory__number">NEXT</span>
+          <span class="ps-converter-directory__number">NEXT</span>
         </div>
-        <div class="converter-directory__card-body">
-          <span class="converter-directory__format">COMING SOON</span>
+        <div class="ps-converter-directory__card-body">
+          <span class="ps-converter-directory__format">COMING SOON</span>
           <h3>更多转换器</h3>
           <p>暂未提供其他模板格式。</p>
         </div>
-        <span class="converter-directory__future-label">敬请期待</span>
+        <span class="ps-converter-directory__future-label">敬请期待</span>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.converter-directory {
+.ps-converter-directory {
   padding: 24px 0 56px;
 }
-.converter-directory__header {
+.ps-converter-directory__header {
   position: relative;
   overflow: hidden;
   padding: 48px;
@@ -102,51 +102,51 @@ const converters = [
     ),
     var(--vp-c-bg-soft);
 }
-.converter-directory__eyebrow,
-.converter-directory__section-label,
-.converter-directory__format,
-.converter-directory__number {
+.ps-converter-directory__eyebrow,
+.ps-converter-directory__section-label,
+.ps-converter-directory__format,
+.ps-converter-directory__number {
   color: var(--vp-c-brand-1);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
 }
-.converter-directory__header h1 {
+.ps-converter-directory__header h1 {
   margin: 14px 0 12px;
   font-size: clamp(32px, 5vw, 46px);
   letter-spacing: -0.04em;
 }
-.converter-directory__header p {
+.ps-converter-directory__header p {
   max-width: 560px;
   margin: 0;
   color: var(--vp-c-text-2);
   font-size: 16px;
   line-height: 1.8;
 }
-.converter-directory__heading {
+.ps-converter-directory__heading {
   display: flex;
   align-items: end;
   justify-content: space-between;
   gap: 20px;
   margin: 48px 0 20px;
 }
-.converter-directory__heading h2 {
+.ps-converter-directory__heading h2 {
   margin: 6px 0 0;
   padding: 0;
   border: 0;
   font-size: 24px;
 }
-.converter-directory__count,
-.converter-directory__future-label {
+.ps-converter-directory__count,
+.ps-converter-directory__future-label {
   color: var(--vp-c-text-3);
   font-size: 13px;
 }
-.converter-directory__grid {
+.ps-converter-directory__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: 18px;
 }
-.converter-directory__card {
+.ps-converter-directory__card {
   display: flex;
   min-height: 260px;
   flex-direction: column;
@@ -171,16 +171,16 @@ a.converter-directory__card:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: 3px;
 }
-.converter-directory__card--future {
+.ps-converter-directory__card--future {
   border-style: dashed;
   background: transparent;
 }
-.converter-directory__card-top {
+.ps-converter-directory__card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.converter-directory__icon {
+.ps-converter-directory__icon {
   display: grid;
   width: 46px;
   height: 46px;
@@ -191,25 +191,25 @@ a.converter-directory__card:focus-visible {
   font-size: 20px;
   font-weight: 800;
 }
-.converter-directory__icon--future {
+.ps-converter-directory__icon--future {
   background: var(--vp-c-default-soft);
   color: var(--vp-c-text-3);
 }
-.converter-directory__card-body {
+.ps-converter-directory__card-body {
   flex: 1;
   margin-top: 28px;
 }
-.converter-directory__card-body h3 {
+.ps-converter-directory__card-body h3 {
   margin: 5px 0 8px;
   font-size: 22px;
 }
-.converter-directory__card-body p {
+.ps-converter-directory__card-body p {
   margin: 0 0 22px;
   color: var(--vp-c-text-2);
   font-size: 14px;
   line-height: 1.7;
 }
-.converter-directory__link {
+.ps-converter-directory__link {
   display: flex;
   justify-content: space-between;
   color: var(--vp-c-brand-1);
@@ -217,17 +217,17 @@ a.converter-directory__card:focus-visible {
   font-weight: 600;
 }
 @media (max-width: 600px) {
-  .converter-directory__header {
+  .ps-converter-directory__header {
     padding: 30px 24px;
   }
-  .converter-directory__heading {
+  .ps-converter-directory__heading {
     align-items: start;
     flex-direction: column;
     gap: 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .converter-directory__card {
+  .ps-converter-directory__card {
     transition: none;
   }
 }

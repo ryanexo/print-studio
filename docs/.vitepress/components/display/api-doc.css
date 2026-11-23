@@ -55,18 +55,18 @@
 }
 
 /* ---- 结构基类 ---- */
-.api-doc {
+.ps-api-doc {
   font-size: 14px;
   line-height: 1.7;
   color: var(--api-text-1);
 }
 
-.api-doc code {
+.ps-api-doc code {
   font-family: var(--vp-font-family-mono);
 }
 
 /* 模块标题行：小号加粗、字距收紧 */
-.api-doc__heading {
+.ps-api-doc__heading {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -78,7 +78,7 @@
   text-transform: uppercase;
 }
 
-.api-doc__heading::before {
+.ps-api-doc__heading::before {
   content: '';
   width: 3px;
   height: 14px;
@@ -87,7 +87,7 @@
 }
 
 /* 标签：类型 / 版本，低饱和底色 */
-.api-doc__tag {
+.ps-api-doc__tag {
   display: inline-block;
   padding: 1px 8px;
   border-radius: 4px;
@@ -98,23 +98,23 @@
   white-space: nowrap;
 }
 
-.api-doc__tag--type {
+.ps-api-doc__tag--type {
   background: var(--api-tag-type-bg);
   color: var(--api-tag-type-text);
 }
 
-.api-doc__tag--version {
+.ps-api-doc__tag--version {
   background: var(--api-tag-version-bg);
   color: var(--api-tag-version-text);
 }
 
-.api-doc__tag--required {
+.ps-api-doc__tag--required {
   background: var(--api-tag-type-bg);
   color: var(--api-required);
 }
 
 /* 代码面板：统一内边距、行高与横向滚动 */
-.api-doc__code {
+.ps-api-doc__code {
   margin: 0;
   padding: 12px 16px;
   background: var(--api-bg-code);
@@ -127,45 +127,45 @@
   color: var(--api-text-1);
 }
 
-.api-doc__code code {
+.ps-api-doc__code code {
   font-family: inherit;
 }
 
 /* 高亮 token */
-.api-highlight__keyword {
+.ps-api-highlight__keyword {
   color: var(--api-hl-keyword);
 }
-.api-highlight__type {
+.ps-api-highlight__type {
   color: var(--api-hl-type);
 }
-.api-highlight__string {
+.ps-api-highlight__string {
   color: var(--api-hl-string);
 }
-.api-highlight__comment {
+.ps-api-highlight__comment {
   color: var(--api-hl-comment);
   font-style: italic;
 }
-.api-highlight__punctuation {
+.ps-api-highlight__punctuation {
   color: var(--api-hl-punct);
 }
 
 /* 紧凑表格基类 */
-.api-doc__table-wrap {
+.ps-api-doc__table-wrap {
   margin: 0;
   border: 1px solid var(--api-border);
   border-radius: 8px;
   overflow-x: auto;
 }
 
-.api-doc__table {
+.ps-api-doc__table {
   width: 100%;
   margin: 0;
   border-collapse: collapse;
   font-size: 13.5px;
 }
 
-.api-doc__table th,
-.api-doc__table td {
+.ps-api-doc__table th,
+.ps-api-doc__table td {
   padding: 8px 12px;
   border: 0;
   border-bottom: 1px solid var(--api-border);
@@ -173,11 +173,11 @@
   vertical-align: top;
 }
 
-.api-doc__table tbody tr:last-child td {
+.ps-api-doc__table tbody tr:last-child td {
   border-bottom: 0;
 }
 
-.api-doc__table thead th {
+.ps-api-doc__table thead th {
   background: var(--api-bg-soft);
   color: var(--api-text-2);
   font-size: 12px;
@@ -185,36 +185,36 @@
   white-space: nowrap;
 }
 
-.api-doc__table tbody tr:hover td {
+.ps-api-doc__table tbody tr:hover td {
   background: var(--api-brand-soft);
 }
 
-.api-doc__table code {
+.ps-api-doc__table code {
   font-size: 12.5px;
   white-space: nowrap;
 }
 
 /* 类型列（第 2 列）保底宽度，避免长类型逐字竖排换行 */
-.api-doc__table td:nth-child(2) {
+.ps-api-doc__table td:nth-child(2) {
   min-width: 120px;
 }
 
-.api-doc__table td:nth-child(2) code,
-.api-doc__table td:nth-child(2) .api-doc__tag--type {
+.ps-api-doc__table td:nth-child(2) code,
+.ps-api-doc__table td:nth-child(2) .ps-api-doc__tag--type {
   white-space: normal;
   word-break: break-word;
 }
 
-.api-doc__desc {
+.ps-api-doc__desc {
   color: var(--api-text-2);
 }
 
 @media (max-width: 768px) {
-  .api-doc {
+  .ps-api-doc {
     font-size: 13.5px;
   }
 
-  .api-doc__table {
+  .ps-api-doc__table {
     min-width: 480px;
   }
 }

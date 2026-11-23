@@ -10,6 +10,8 @@ import {
   ref,
 } from 'vue'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
+
 import type {
   SFormGridItemLayout,
   SFormGridLayoutProps,
@@ -59,6 +61,7 @@ export default defineComponent({
     maxRows: { default: undefined, type: Number },
   },
   setup(props, { expose }) {
+    const bem = useClassPrefix()
     const rootRef = ref<HTMLDivElement>()
     const { width } = useElementSize(rootRef)
     const expanded = ref(false)
@@ -135,7 +138,7 @@ export default defineComponent({
         rowGap,
       }
       return (
-        <div class="s-form-grid" ref={rootRef} style={containerStyle}>
+        <div class={bem('s-form-grid')} ref={rootRef} style={containerStyle}>
           {placements.value.map((placement) => {
             const rendered = placement.item.render()
             if (!isVNode(rendered)) {
@@ -160,7 +163,10 @@ export default defineComponent({
             })
           })}
           {showToggle.value && (
-            <div class="s-form-grid__toggle" style={{ gridColumn: '1 / -1' }}>
+            <div
+              class={bem('s-form-grid__toggle')}
+              style={{ gridColumn: '1 / -1' }}
+            >
               <CollapseToggle
                 collapsed={collapsed.value}
                 onToggle={() => {

@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
+
 import VariableTextField from '../variable-text/variable-text-field.vue'
 import { canvasControlStyle } from './canvas-control-style'
+
+const bem = useClassPrefix()
 
 const emit = defineEmits<{ leave: [] }>()
 defineProps<{ pxPerMm: number }>()
@@ -21,7 +25,7 @@ defineExpose({ focusEnd })
     ref="fieldRef"
     v-model="model"
     :actions-style="canvasControlStyle(pxPerMm, 'right')"
-    class="variable-text-canvas-editor"
+    :class="bem('variable-text-canvas-editor')"
     inline
     multiline
     @leave="emit('leave')"
@@ -29,14 +33,14 @@ defineExpose({ focusEnd })
 </template>
 
 <style scoped>
-.variable-text-canvas-editor {
+.ps-variable-text-canvas-editor {
   height: 100%;
   border: 1px dashed var(--color-accent);
   background: transparent;
   overflow: visible !important;
   cursor: text;
 }
-.variable-text-canvas-editor :deep(.variable-text__editor) {
+.ps-variable-text-canvas-editor :deep(.ps-variable-text__editor) {
   position: absolute;
   inset: 0;
   align-content: inherit;
@@ -53,7 +57,7 @@ defineExpose({ focusEnd })
   line-height: inherit;
   box-shadow: none;
 }
-.variable-text-canvas-editor :deep(.variable-text__actions) {
+.ps-variable-text-canvas-editor :deep(.ps-variable-text__actions) {
   top: 0;
   right: 0;
   bottom: auto;

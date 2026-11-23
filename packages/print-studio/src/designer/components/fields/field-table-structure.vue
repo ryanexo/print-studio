@@ -6,6 +6,7 @@ import type { ElementNode } from '@/core/types'
 import type { TableProps } from '@/elements/table/table-style'
 
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import {
   createDataContext,
   resolveElementNode,
@@ -35,6 +36,7 @@ import { useTableColumns } from './use-table-columns'
 import { useTableHeaderSelection } from './use-table-header-selection'
 import { useTableHeaders } from './use-table-headers'
 
+const bem = useClassPrefix()
 const props = defineProps<{
   bindings?: Record<string, string>
   node?: ElementNode
@@ -268,12 +270,20 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="table-structure flex w-full min-w-0 flex-col gap-2">
+  <div
+    class="flex w-full min-w-0 flex-col gap-2"
+    :class="bem('table-structure')"
+    data-table-structure
+  >
     <form-block :title="trans('designer.tableStructure.headerSection')">
-      <div class="table-structure__section-content flex flex-col min-w-0 gap-2">
+      <div
+        class="flex flex-col min-w-0 gap-2"
+        :class="bem('table-structure__section-content')"
+      >
         <div
           v-if="!widthOnly"
-          class="table-structure__options flex flex-wrap [gap:8px_16px]"
+          class="flex flex-wrap [gap:8px_16px]"
+          :class="bem('table-structure__options')"
         >
           <designer-field
             :label="trans('elements.tableElement.showHeaderLabel')"
@@ -287,7 +297,8 @@ onBeforeUnmount(() => {
         </div>
         <div
           v-if="!widthOnly"
-          class="table-structure__toolbar flex flex-wrap gap-2"
+          class="flex flex-wrap gap-2"
+          :class="bem('table-structure__toolbar')"
         >
           <t-button
             variant="outline"
@@ -342,10 +353,12 @@ onBeforeUnmount(() => {
         </div>
         <div
           ref="viewport"
-          class="table-structure__viewport overflow-x-auto max-w-full"
+          class="overflow-x-auto max-w-full"
+          :class="bem('table-structure__viewport')"
         >
           <table
-            class="table-structure__table w-full min-w-70 table-fixed border-collapse"
+            class="w-full min-w-70 table-fixed border-collapse"
+            :class="bem('table-structure__table')"
             :style="{ width: `${previewLayout.width}px` }"
           >
             <colgroup>
@@ -360,13 +373,16 @@ onBeforeUnmount(() => {
                 <th
                   v-for="(column, index) in tableProps.columns"
                   :key="index"
-                  class="table-structure__column relative"
+                  class="relative"
+                  :class="bem('table-structure__column')"
                   @dragover.prevent
                   @drop.prevent="!widthOnly && dropColumn(index)"
                 >
                   <button
                     type="button"
-                    class="table-structure__column-button flex-wrap flex items-center gap-2 w-full text-ink text-left bg-transparent border-0 cursor-pointer wrap-anywhere pr-2.5"
+                    class="flex-wrap flex items-center gap-2 w-full text-ink text-left bg-transparent border-0 cursor-pointer wrap-anywhere pr-2.5"
+                    :class="bem('table-structure__column-button')"
+                    :data-table-column-button="index"
                     :draggable="!widthOnly"
                     :aria-pressed="selectedColumnIndex === index"
                     @click="selectColumn(index)"
@@ -377,13 +393,15 @@ onBeforeUnmount(() => {
                     <span>{{ columnLabel(index) }}</span>
                     <span
                       v-if="column.rowNumber"
-                      class="table-structure__binding w-full text-ink-dim text-compact"
+                      class="w-full text-ink-dim text-compact"
+                      :class="bem('table-structure__binding')"
                     >
                       {{ trans('designer.fieldTable.rowNumberLabel') }}
                     </span>
                     <span
                       v-else-if="column.bind"
-                      class="table-structure__binding w-full text-ink-dim text-compact"
+                      class="w-full text-ink-dim text-compact"
+                      :class="bem('table-structure__binding')"
                     >
                       {{ column.bind }}
                     </span>
@@ -397,7 +415,8 @@ onBeforeUnmount(() => {
                   >
                     <button
                       type="button"
-                      class="table-structure__resize absolute h-full border-0 text-ink-dim bg-transparent top-0 -right-1.75 [z-index:1] w-3.5 p-0 cursor-col-resize touch-none"
+                      class="absolute h-full border-0 text-ink-dim bg-transparent top-0 -right-1.75 [z-index:1] w-3.5 p-0 cursor-col-resize touch-none"
+                      :class="bem('table-structure__resize')"
                       :aria-label="
                         trans('designer.tableStructure.resizeColumn')
                       "
@@ -423,10 +442,8 @@ onBeforeUnmount(() => {
                       :data-header-row="rowIndex"
                       :data-header-col="colIndex"
                       :class="{
-                        'table-structure__header--selected': isHeaderSelected(
-                          rowIndex,
-                          colIndex,
-                        ),
+                        [bem('table-structure__header--selected')]:
+                          isHeaderSelected(rowIndex, colIndex),
                       }"
                       @pointerdown="
                         !widthOnly &&
@@ -438,7 +455,7 @@ onBeforeUnmount(() => {
                       </span>
                       <div
                         v-else
-                        class="table-structure__header-input"
+                        :class="bem('table-structure__header-input')"
                         @click.shift="selectHeader(rowIndex, colIndex, true)"
                       >
                         <variable-text-field
@@ -472,7 +489,8 @@ onBeforeUnmount(() => {
                 >
                   <button
                     type="button"
-                    class="table-structure__data flex items-center gap-2 w-full text-ink text-left bg-transparent border-0 cursor-pointer wrap-anywhere"
+                    class="flex items-center gap-2 w-full text-ink text-left bg-transparent border-0 cursor-pointer wrap-anywhere"
+                    :class="bem('table-structure__data')"
                     :aria-label="columnLabel(cell.col)"
                     @click="selectColumn(cell.col)"
                   >
@@ -490,7 +508,10 @@ onBeforeUnmount(() => {
       v-if="tableProps.columns.length"
       :title="trans('designer.tableStructure.columnSection')"
     >
-      <div class="table-structure__section-content flex flex-col min-w-0 gap-2">
+      <div
+        class="flex flex-col min-w-0 gap-2"
+        :class="bem('table-structure__section-content')"
+      >
         <field-table
           :props-object="model"
           :bindings="bindings"
@@ -543,38 +564,38 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.table-structure {
+.ps-table-structure {
   container-type: inline-size;
 }
 
-.table-structure__header--selected {
+.ps-table-structure__header--selected {
   background: var(--td-brand-color-light);
   box-shadow: inset 0 0 0 1px var(--td-brand-color);
 }
-.table-structure__header--selected :deep(.variable-text) {
+.ps-table-structure__header--selected :deep(.ps-variable-text) {
   background: transparent;
 }
 
-.table-structure__table th,
-.table-structure__table td {
+.ps-table-structure__table th,
+.ps-table-structure__table td {
   padding: 4px;
   border: 1px solid var(--color-edge);
   font-weight: normal;
 }
-.table-structure__column-button,
-.table-structure__data {
+.ps-table-structure__column-button,
+.ps-table-structure__data {
   min-height: 28px;
   padding: 4px;
 }
-.table-structure__column-button[aria-pressed='true'] {
+.ps-table-structure__column-button[aria-pressed='true'] {
   color: var(--td-brand-color);
   background: var(--td-brand-color-light);
 }
 
-.table-structure__header-input :deep(.variable-text) {
-  background: var(--color-panel-3);
+.ps-table-structure__header-input :deep(.ps-variable-text) {
+  background: var(--td-bg-color-specialcomponent);
 }
-.table-structure__header-input :deep(.variable-text__editor) {
+.ps-table-structure__header-input :deep(.ps-variable-text__editor) {
   font: inherit;
 }
 </style>

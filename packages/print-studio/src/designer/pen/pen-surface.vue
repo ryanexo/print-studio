@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Point } from '@/core/geometry'
 import type { PenAnchor } from '@/elements/pen/geometry'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { clientToGlobal } from '@/core/coordinate-space'
 import { useEditorContext } from '@/designer/context/editor-context'
@@ -17,6 +18,8 @@ import {
 } from '@/elements/pen/geometry'
 
 import { penTrans } from './locale'
+
+const bem = useClassPrefix()
 
 const props = defineProps<{
   pageId: string
@@ -242,11 +245,13 @@ onBeforeUnmount(() => {
   <svg
     ref="svg"
     data-pen-overlay
-    class="pen-surface"
-    :class="{
-      'pen-surface--panning': panning,
-      'pen-surface--closing': closeCandidate,
-    }"
+    :class="[
+      bem('pen-surface'),
+      {
+        [bem('pen-surface--panning')]: panning,
+        [bem('pen-surface--closing')]: closeCandidate,
+      },
+    ]"
     width="100%"
     height="100%"
     tabindex="-1"
@@ -304,7 +309,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.pen-surface {
+.ps-pen-surface {
   position: absolute;
   inset: 0;
   z-index: var(--z-index-canvas-selection-handle, 100);
@@ -313,10 +318,10 @@ onBeforeUnmount(() => {
   cursor: crosshair;
   touch-action: none;
 }
-.pen-surface--panning {
+.ps-pen-surface--panning {
   pointer-events: none;
 }
-.pen-surface--closing {
+.ps-pen-surface--closing {
   cursor: cell;
 }
 </style>

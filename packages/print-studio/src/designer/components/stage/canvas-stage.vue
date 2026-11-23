@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import type { PageNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { divider } from '@/designer/commands/menu-types'
@@ -20,6 +21,8 @@ import Ruler from './ruler.vue'
 import TemplateEditingBanner from './template-editing-banner.vue'
 import { useStagePan } from './use-stage-pan'
 import { useStageViewport } from './use-stage-viewport'
+
+const bem = useClassPrefix()
 
 const store = useEditorContext().store()
 const { commands } = useEditorContext()
@@ -85,7 +88,7 @@ function onCanvasPointerDown(event: PointerEvent): void {
     !store.view.spacePanning &&
     store.view.activeTool !== 'hand' &&
     (!(event.target instanceof Element) ||
-      !event.target.closest('.page-surface'))
+      !event.target.closest('[data-page-surface]'))
   ) {
     if (store.view.activeTool === 'select') {
       store.ui.closeContextMenu()
@@ -104,7 +107,7 @@ function onStageContextMenu(event: MouseEvent): void {
   // 页面表面（含其内部参考线/元素）自带右键菜单（只 prevent 不 stop，事件会冒泡至此），虚无区域才归画布菜单
   if (
     event.target instanceof Element &&
-    event.target.closest('.page-surface')
+    event.target.closest('[data-page-surface]')
   ) {
     return
   }
@@ -156,22 +159,26 @@ function canvasMenuItems(): ContextMenuItem[] {
     <div
       v-if="!isTemplateEditing"
       ref="locateGroupRef"
-      class="canvas-locator absolute bottom-3 right-3 z-canvas-tools flex items-stretch [border-radius:3px] border border-edge bg-floating-panel"
+      class="absolute bottom-3 right-3 z-canvas-tools flex items-stretch [border-radius:3px] border border-edge bg-floating-panel"
+      :class="bem('canvas-locator')"
     >
       <button
         type="button"
-        class="canvas-locator__button flex h-7 w-7 items-center justify-center text-ink-dim hover:bg-panel-3 hover:text-ink"
+        class="flex h-7 w-7 items-center justify-center text-ink-dim hover:bg-panel-3 hover:text-ink"
+        :class="bem('canvas-locator__button')"
         :title="trans('designer.canvasStage.locateCurrentPageTitle')"
         @click="execute('view.centerPages')"
       >
         <icon name="locate" class="h-4 w-4" />
       </button>
       <div
-        class="canvas-locator__divider w-px [margin:5px_0] [background:var(--color-edge)]"
+        class="w-px [margin:5px_0] [background:var(--color-edge)]"
+        :class="bem('canvas-locator__divider')"
       ></div>
       <button
         type="button"
-        class="canvas-locator__button flex h-7 w-7 items-center justify-center text-ink-dim hover:bg-panel-3 hover:text-ink"
+        class="flex h-7 w-7 items-center justify-center text-ink-dim hover:bg-panel-3 hover:text-ink"
+        :class="bem('canvas-locator__button')"
         :title="trans('designer.canvasStage.selectPageTitle')"
         @click="setPageMenuOpen(!pageMenuOpen)"
       >
@@ -181,13 +188,15 @@ function canvasMenuItems(): ContextMenuItem[] {
       <!-- 页面选择下拉：点击定位到指定页面 -->
       <div
         v-if="pageMenuOpen"
-        class="canvas-locator__menu absolute right-0 min-w-52.5 max-h-60 overflow-y-auto border border-edge bg-panel-2 [bottom:calc(100%_+_6px)] [padding:4px_0] [border-radius:3px] [box-shadow:0_8px_24px_var(--color-shadow)]"
+        class="absolute right-0 min-w-52.5 max-h-60 overflow-y-auto border border-edge bg-panel-2 [bottom:calc(100%_+_6px)] [padding:4px_0] [border-radius:3px] [box-shadow:0_8px_24px_var(--color-shadow)]"
+        :class="bem('canvas-locator__menu')"
       >
         <button
           v-for="(layout, index) in store.view.pageLayouts"
           :key="layout.page.id"
           type="button"
-          class="canvas-locator__item flex w-full items-center gap-1.5 [padding:5px_10px] text-xs text-left text-ink whitespace-nowrap hover:bg-menu-hover hover:text-menu-foreground"
+          class="flex w-full items-center gap-1.5 [padding:5px_10px] text-xs text-left text-ink whitespace-nowrap hover:bg-menu-hover hover:text-menu-foreground"
+          :class="bem('canvas-locator__item')"
           @click="locateToPage(layout.page)"
         >
           <icon name="locate" class="h-3.5 w-3.5 shrink-0" />
@@ -244,13 +253,13 @@ function canvasMenuItems(): ContextMenuItem[] {
 
 <style scoped>
 /* 定位 split button：主按钮（定位）+ 箭头（选择页面），一体外框 */
-.canvas-locator {
+.ps-canvas-locator {
   backdrop-filter: blur(2px);
 }
 
 /* 页面选择下拉：贴按钮上方右对齐 */
 
-.canvas-locator__item:hover .text-accent {
+.ps-canvas-locator__item:hover .text-accent {
   color: var(--color-menu-foreground);
 }
 </style>

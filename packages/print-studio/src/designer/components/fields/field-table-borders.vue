@@ -6,6 +6,7 @@ import type {
   TableBorderStyle,
 } from '@/elements/table/table-style'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { isPlainObject } from '@/core/data-context'
 import DesignerField from '@/designer/components/forms/designer-field.vue'
 import FormBlock from '@/designer/components/ui/form-block.vue'
@@ -20,6 +21,7 @@ import FieldInheritanceMode from './field-inheritance-mode.vue'
  * 表格边框组合控件：full 模式编辑整个 TableBorders（模式 + 外框 + 内线 +
  * 四边独立覆盖）；sideMode 模式编辑单个 TableBorderStyle（如表头底部边框）。
  */
+const bem = useClassPrefix()
 const props = defineProps<{
   inheritable?: boolean
   inheritedBorders?: TableBorders
@@ -137,10 +139,11 @@ function updateSide(
   <!-- 单边模式（如表头底部边框）：仅 颜色 / 粗细 / 线型 -->
   <div
     v-if="sideMode"
-    class="field-borders field-borders--single flex flex-col gap-2 w-full min-w-0"
+    class="flex flex-col gap-2 w-full min-w-0"
+    :class="[bem('field-borders--single'), bem('field-borders')]"
   >
     <designer-field
-      class="field-borders__row"
+      :class="bem('field-borders__row')"
       :label="trans('designer.fieldBorders.colorTitle')"
     >
       <field-color
@@ -152,7 +155,7 @@ function updateSide(
       />
     </designer-field>
     <designer-field
-      class="field-borders__row"
+      :class="bem('field-borders__row')"
       :label="trans('designer.fieldBorders.widthTitle')"
     >
       <t-input-number
@@ -167,7 +170,7 @@ function updateSide(
       />
     </designer-field>
     <designer-field
-      class="field-borders__row"
+      :class="bem('field-borders__row')"
       :label="trans('designer.fieldBorders.styleTitle')"
     >
       <t-select
@@ -184,19 +187,22 @@ function updateSide(
   <!-- 完整模式：模式 + 外框 + 内线 + 四边独立 -->
   <div
     v-else
-    class="field-borders flex flex-col gap-2 w-full min-w-0"
-    :class="{ 'field-borders--wide': layout === 'wide' }"
+    class="flex flex-col gap-2 w-full min-w-0"
+    :class="[
+      bem('field-borders'),
+      { [bem('field-borders--wide')]: layout === 'wide' },
+    ]"
   >
     <field-inheritance-mode
       v-if="inheritable"
-      class="field-borders__inherit"
+      :class="bem('field-borders__inherit')"
       :inherit-label="trans('designer.elementWorkspace.inheritBorders')"
       :model-value="!model"
       @update:model-value="commitModel($event ? undefined : borders)"
     />
     <template v-if="!inheritable || model">
       <designer-field
-        class="field-borders__row"
+        :class="bem('field-borders__row')"
         :label="trans('designer.fieldBorders.modeTitle')"
       >
         <t-select
@@ -209,11 +215,11 @@ function updateSide(
         />
       </designer-field>
       <form-block
-        class="field-borders__group"
+        :class="bem('field-borders__group')"
         :title="trans('designer.fieldBorders.outerSection')"
       >
         <designer-field
-          class="field-borders__row"
+          :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.colorTitle')"
         >
           <field-color
@@ -228,7 +234,7 @@ function updateSide(
           />
         </designer-field>
         <designer-field
-          class="field-borders__row"
+          :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.widthTitle')"
         >
           <t-input-number
@@ -247,7 +253,7 @@ function updateSide(
           />
         </designer-field>
         <designer-field
-          class="field-borders__row"
+          :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.styleTitle')"
         >
           <t-select
@@ -266,11 +272,11 @@ function updateSide(
         </designer-field>
       </form-block>
       <form-block
-        class="field-borders__group"
+        :class="bem('field-borders__group')"
         :title="trans('designer.fieldBorders.innerSection')"
       >
         <designer-field
-          class="field-borders__row"
+          :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.colorTitle')"
         >
           <field-color
@@ -286,7 +292,7 @@ function updateSide(
           />
         </designer-field>
         <designer-field
-          class="field-borders__row"
+          :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.widthTitle')"
         >
           <t-input-number
@@ -305,7 +311,7 @@ function updateSide(
           />
         </designer-field>
         <designer-field
-          class="field-borders__row"
+          :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.styleTitle')"
         >
           <t-select
@@ -326,11 +332,11 @@ function updateSide(
       <form-block
         v-for="side in sideEntries"
         :key="side.key"
-        class="field-borders__group"
+        :class="bem('field-borders__group')"
         :title="side.label"
       >
         <designer-field
-          class="field-borders__row"
+          :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.colorTitle')"
         >
           <field-color
@@ -344,7 +350,7 @@ function updateSide(
           />
         </designer-field>
         <designer-field
-          class="field-borders__row"
+          :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.widthTitle')"
         >
           <t-input-number
@@ -361,7 +367,7 @@ function updateSide(
           />
         </designer-field>
         <designer-field
-          class="field-borders__row"
+          :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.styleTitle')"
         >
           <t-select
@@ -381,28 +387,28 @@ function updateSide(
 </template>
 
 <style scoped>
-.field-borders__row {
+.ps-field-borders__row {
   margin-bottom: 0;
 }
-.field-borders__inherit {
+.ps-field-borders__inherit {
   margin-bottom: 0;
 }
-.field-borders__group {
+.ps-field-borders__group {
   min-width: 0;
 }
-.field-borders__group :deep(.form-block__content) {
+.ps-field-borders__group :deep(.ps-form-block__content) {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.field-borders--wide {
+.ps-field-borders--wide {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 12px;
 }
-.field-borders--wide > .field-borders__row,
-.field-borders--wide > .field-borders__inherit {
+.ps-field-borders--wide > .ps-field-borders__row,
+.ps-field-borders--wide > .ps-field-borders__inherit {
   grid-column: 1 / -1;
 }
 </style>

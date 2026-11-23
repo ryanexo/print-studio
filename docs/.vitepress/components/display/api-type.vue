@@ -33,23 +33,23 @@ const html = computed(() => (props.code ? highlightTs(props.code) : ''))
 </script>
 
 <template>
-  <section class="api-doc api-type">
-    <div class="api-doc__heading">
+  <section class="ps-api-doc ps-api-type">
+    <div class="ps-api-doc__heading">
       类型
-      <code class="api-type__name">{{ props.name }}</code>
-      <span v-if="props.from" class="api-type__from">{{ props.from }}</span>
+      <code class="ps-api-type__name">{{ props.name }}</code>
+      <span v-if="props.from" class="ps-api-type__from">{{ props.from }}</span>
     </div>
 
-    <pre v-if="html" class="api-doc__code" v-html="html"></pre>
+    <pre v-if="html" class="ps-api-doc__code" v-html="html"></pre>
 
-    <div v-else-if="props.members?.length" class="api-doc__table-wrap">
-      <table class="api-doc__table">
+    <div v-else-if="props.members?.length" class="ps-api-doc__table-wrap">
+      <table class="ps-api-doc__table">
         <thead>
           <tr>
             <th>属性</th>
             <th>类型</th>
             <th>必填</th>
-            <th class="api-type__desc">说明</th>
+            <th class="ps-api-type__desc">说明</th>
           </tr>
         </thead>
         <tbody>
@@ -58,18 +58,21 @@ const html = computed(() => (props.code ? highlightTs(props.code) : ''))
               <code>{{ member.name }}</code>
             </td>
             <td>
-              <span v-if="member.type" class="api-doc__tag api-doc__tag--type">
+              <span
+                v-if="member.type"
+                class="ps-api-doc__tag ps-api-doc__tag--type"
+              >
                 {{ member.type }}
               </span>
-              <span v-else class="api-type__empty">—</span>
+              <span v-else class="ps-api-type__empty">—</span>
             </td>
             <td>
-              <span v-if="member.required" class="api-type__required">
+              <span v-if="member.required" class="ps-api-type__required">
                 必填
               </span>
-              <span v-else class="api-type__empty">可选</span>
+              <span v-else class="ps-api-type__empty">可选</span>
             </td>
-            <td class="api-type__desc api-doc__desc">
+            <td class="ps-api-type__desc ps-api-doc__desc">
               {{ member.description ?? '' }}
             </td>
           </tr>
@@ -80,33 +83,33 @@ const html = computed(() => (props.code ? highlightTs(props.code) : ''))
 </template>
 
 <style scoped>
-.api-type__name {
+.ps-api-type__name {
   font-size: 13px;
   font-weight: 600;
   color: var(--api-text-1);
 }
 
-.api-type__from {
+.ps-api-type__from {
   color: var(--api-text-3);
   font-size: 12px;
   letter-spacing: 0;
   text-transform: none;
 }
 
-.api-type__required {
+.ps-api-type__required {
   color: var(--api-required);
   font-weight: 600;
 }
 
-.api-type__empty {
+.ps-api-type__empty {
   color: var(--api-text-3);
 }
 
-.api-type__desc {
+.ps-api-type__desc {
   min-width: 200px;
 }
 
-.api-doc__tag--type {
+.ps-api-doc__tag--type {
   word-break: break-all;
   white-space: normal;
 }

@@ -1,5 +1,128 @@
 import { expect, test } from '@playwright/test'
 
+test('uses matching BEM and TDesign prefixes in concurrent views and preview', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone-print-preview.html')
+  const result = await page.evaluate(async () => {
+    const { createDesigner } = await import('/dist/lib/index.js')
+    const configurations = [
+      { prefix: 'ps', viewPrefix: undefined },
+      { prefix: 'ps2', viewPrefix: undefined },
+      { prefix: 'ps2', viewPrefix: 'ps3' },
+    ]
+    const studios = configurations.map(({ prefix }) =>
+      createDesigner({ classPrefix: prefix, storage: false }),
+    )
+    const containers = configurations.map(() => {
+      const container = document.createElement('div')
+      container.style.cssText = 'width:1024px;height:640px'
+      document.body.append(container)
+      return container
+    })
+    try {
+      await Promise.all(
+        studios.map((studio, index) => {
+          const container = containers[index]
+          if (!container) {
+            throw new Error('Missing designer container')
+          }
+          return studio.mount({
+            classPrefix: configurations[index]?.viewPrefix,
+            el: container,
+            startup: { showLoading: false },
+          })
+        }),
+      )
+      const views = configurations.map(({ prefix, viewPrefix }, index) => {
+        const expected = viewPrefix ?? prefix
+        const frame = containers[index]?.querySelector('iframe')
+        const root = frame?.contentDocument?.querySelector(
+          '[data-print-studio]',
+        )
+        const button = root?.querySelector<HTMLElement>(`.${expected}-button`)
+        const view = frame?.contentWindow
+        if (!frame || !root || !button || !view) {
+          throw new Error(`Missing ${expected} designer elements`)
+        }
+        const style = view.getComputedStyle(button)
+        return {
+          buttonClass: button.className,
+          frameClass: frame.className,
+          rootClass: root.className,
+          style: [style.borderRadius, style.fontSize, style.lineHeight],
+        }
+      })
+      const previewStudio = studios[2]
+      if (!previewStudio) {
+        throw new Error('Missing preview studio')
+      }
+      const preview = await previewStudio.preview({}, { mode: 'designer' })
+      const previewHost = document.querySelector('[data-print-studio-preview]')
+      const previewFrame = previewHost?.querySelector('iframe')
+      const previewRoot =
+        previewFrame?.contentDocument?.querySelector('.ps3-print-preview')
+      const previewButton = previewRoot?.querySelector('.ps3-button')
+      const previewClasses = {
+        button: Boolean(previewButton),
+        frame: previewFrame?.className,
+        host: previewHost?.className,
+        root: Boolean(previewRoot),
+      }
+      preview.close()
+      return { preview: previewClasses, views }
+    } finally {
+      studios.forEach((studio) => studio.dispose())
+      containers.forEach((container) => container.remove())
+    }
+  })
+
+  for (const [index, prefix] of ['ps', 'ps2', 'ps3'].entries()) {
+    expect(result.views[index]?.frameClass).toBe(`${prefix}-print-studio-frame`)
+    expect(result.views[index]?.rootClass).toContain(`${prefix}-print-studio`)
+    expect(result.views[index]?.buttonClass).toContain(`${prefix}-button`)
+    expect(result.views[index]?.style).toEqual(result.views[0]?.style)
+  }
+  expect(result.preview).toEqual({
+    button: true,
+    frame: 'ps3-print-studio-frame',
+    host: 'ps3-print-studio-preview',
+    root: true,
+  })
+})
+
+test('styles custom prefixes in standalone development views', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone-print-preview.html')
+  await page.evaluate(async () => {
+    const { attachDesigner } = await import('/@sdk/designer.ts')
+    const container = document.querySelector<HTMLElement>('#preview')
+    if (!container) {
+      throw new Error('Missing designer container')
+    }
+    const designer = attachDesigner(container, {
+      classPrefix: 'ps2',
+      mode: 'standalone',
+      startup: { showLoading: false },
+      storage: false,
+    })
+    await designer.ready
+    window.__designer.commands.invoke('file.templateLibrary')
+  })
+
+  const dialog = page.getByRole('dialog', { name: '模板库' })
+  const panel = dialog.locator('[data-dialog-panel]')
+  const header = panel.locator('.ps2-dialog__header')
+  const refresh = dialog.getByRole('button', { name: '重新加载模板列表' })
+  await expect(panel).toHaveClass(/\bps2-base-dialog\b/)
+  await expect(panel).toHaveCSS('display', 'flex')
+  await expect(header).toHaveCSS('min-height', '40px')
+  await expect(refresh.locator('.t-icon')).toHaveCSS('font-size', '12px')
+  await dialog.getByRole('button', { name: '关闭' }).click()
+  await expect(dialog).toBeHidden()
+})
+
 test('shows loading immediately and does not build the iframe for standalone startup', async ({
   page,
 }) => {
@@ -17,15 +140,18 @@ test('shows loading immediately and does not build the iframe for standalone sta
       frameRequests.push(request.url())
     }
   })
-  await page.route('**/designer/frame/standalone.ts', async (route) => {
-    moduleRequested()
-    await blocked
-    await route.continue()
-  })
+  await page.route(
+    /[/\\]designer[/\\]frame[/\\]standalone\.ts(?:\?.*)?$/,
+    async (route) => {
+      moduleRequested()
+      await blocked
+      await route.continue()
+    },
+  )
   try {
     const navigation = page.goto('/', { waitUntil: 'commit' })
     await requested
-    const loading = page.locator('#app > .startup-loading')
+    const loading = page.locator('#app > [data-startup-loading]')
     await expect(loading).toBeVisible()
     await expect(loading.getByRole('status')).toHaveText(
       '正在加载界面与渲染模块',
@@ -57,9 +183,12 @@ test('shows loading immediately and does not build the iframe for standalone sta
 test('shows a reload action when the standalone view module fails to load', async ({
   page,
 }) => {
-  await page.route('**/designer/frame/standalone.ts', (route) => route.abort())
+  await page.route(
+    /[/\\]designer[/\\]frame[/\\]standalone\.ts(?:\?.*)?$/,
+    (route) => route.abort(),
+  )
   await page.goto('/')
-  const loading = page.locator('#app > .startup-loading')
+  const loading = page.locator('#app > [data-startup-loading]')
   await expect(loading.getByRole('status')).toHaveText(
     '加载失败，请检查网络后重新加载',
   )
@@ -155,7 +284,7 @@ test('themes the iframe print preview and follows host theme changes', async ({
     document.documentElement.setAttribute('theme-mode', 'dark')
     const preview = await printer.preview(createSeedDocument(), {})
     const previewDocument = preview.element.contentDocument
-    const previewPaper = previewDocument?.querySelector('.print-page')
+    const previewPaper = previewDocument?.querySelector('[data-print-page]')
     if (!previewDocument || !previewPaper) {
       throw new Error('Missing preview document or paper')
     }
@@ -294,7 +423,7 @@ test('covers the entire minimum workspace when scrolling a small viewport', asyn
     window.__designer.commands.invoke('file.templateLibrary')
   })
   const mask = page.locator(
-    '.base-dialog-host[data-dialog-active="true"] .t-dialog__mask',
+    '[data-dialog-host][data-dialog-active="true"] .ps-dialog__mask',
   )
   await expect(mask).toBeVisible()
   const workspaceBounds = await workspace.boundingBox()
@@ -318,7 +447,7 @@ test('covers the entire minimum workspace when scrolling a small viewport', asyn
       window.innerWidth - 10,
       window.innerHeight - 10,
     )
-    return target?.classList.contains('t-dialog__mask') ?? false
+    return target?.classList.contains('ps-dialog__mask') ?? false
   })
   expect(hitMask).toBe(true)
 })
@@ -401,7 +530,7 @@ test('keeps keyboard focus and invalid field styles visible in the light theme',
     return window.__designer.commands.invoke('export.preview')
   })
   const preview = page.getByRole('dialog', { name: '打印预览' })
-  await expect(preview.locator('.base-dialog')).toHaveCSS(
+  await expect(preview.locator('[data-dialog-panel]')).toHaveCSS(
     'border-radius',
     '12px',
   )
@@ -481,7 +610,7 @@ test('covers the minimum workspace in a small embedded designer', async ({
 }) => {
   await page.setViewportSize({ height: 900, width: 430 })
   await page.goto('/tests/designer-frame.html')
-  const frame = page.frameLocator('iframe.print-studio-frame')
+  const frame = page.frameLocator('iframe.ps-print-studio-frame')
   const workspace = frame.locator('[data-designer-shell]')
   await expect(workspace).toBeVisible()
   await page.evaluate(async () => {
@@ -492,7 +621,7 @@ test('covers the minimum workspace in a small embedded designer', async ({
     target.__designer.commands.invoke('file.templateLibrary')
   })
   const mask = frame.locator(
-    '.base-dialog-host[data-dialog-active="true"] .t-dialog__mask',
+    '[data-dialog-host][data-dialog-active="true"] .ps-dialog__mask',
   )
   await expect(mask).toBeVisible()
   const workspaceBounds = await workspace.boundingBox()
@@ -514,7 +643,7 @@ test('covers the minimum workspace in a small embedded designer', async ({
     )
     return (
       view.scrollX > 0 &&
-      (target?.classList.contains('t-dialog__mask') ?? false)
+      (target?.classList.contains('ps-dialog__mask') ?? false)
     )
   })
   expect(hitMask).toBe(true)
@@ -538,7 +667,7 @@ test('keeps the template library inside the workspace when its height changes', 
 
   const workspace = page.locator('[data-designer-shell]')
   const dialog = page.locator(
-    '.base-dialog-host[data-dialog-active="true"] .base-dialog',
+    '[data-dialog-host][data-dialog-active="true"] [data-dialog-panel]',
   )
   await expect(dialog).toBeVisible()
 
@@ -579,7 +708,9 @@ test('keeps the template library inside the workspace when its height changes', 
   const pageDialog = page.getByRole('dialog', { name: '添加页面' })
   await expect(pageDialog).toBeVisible()
   const workspaceBounds = await workspace.boundingBox()
-  const dialogBounds = await pageDialog.locator('.base-dialog').boundingBox()
+  const dialogBounds = await pageDialog
+    .locator('[data-dialog-panel]')
+    .boundingBox()
   if (!workspaceBounds || !dialogBounds) {
     throw new Error('Missing page dialog bounds')
   }
@@ -805,22 +936,24 @@ test('commits canvas variable text through the shared history and event flow', a
     return node.id
   })
   const element = page.locator(`[data-element-id="${nodeId}"]`)
-  await expect(element.locator('.variable-text-preview')).toContainText(
+  await expect(element.locator('.ps-variable-text-preview')).toContainText(
     '当前页码',
   )
   await element.dblclick()
-  const editor = element.locator('.variable-text__editor')
+  const editor = element.locator('.ps-variable-text__editor')
   await expect(editor).toBeFocused()
   await editor.fill('Updated {{ $document.pageCount }}')
   await editor.press('Control+Enter')
   await expect(editor).toHaveCount(0)
-  await expect(element.locator('.variable-text-preview')).toContainText(
+  await expect(element.locator('.ps-variable-text-preview')).toContainText(
     'Updated',
   )
   await page.evaluate(() => {
     window.__designer.store().history.undo()
   })
-  await expect(element.locator('.variable-text-preview')).toHaveText('当前页码')
+  await expect(element.locator('.ps-variable-text-preview')).toHaveText(
+    '当前页码',
+  )
   expect(
     eventMessages.some((message) =>
       message.startsWith('action:element.update'),
@@ -847,7 +980,7 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
     await page.goto(
       `/tests/designer-frame.html?mode=${mode.replace('-lib', '')}${source}`,
     )
-    const frame = page.frameLocator('iframe.print-studio-frame')
+    const frame = page.frameLocator('iframe.ps-print-studio-frame')
     await expect(frame.locator('[data-designer-shell]')).toBeVisible()
     await page.evaluate(async () => {
       const target = window as unknown as Window & {
@@ -861,17 +994,17 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
     await expect(
       frame.getByText('学习使用 Print Studio', { exact: true }),
     ).toBeVisible()
-    await expect(page.locator('.t-dialog__mask')).toHaveCount(0)
+    await expect(page.locator('.ps-dialog__mask')).toHaveCount(0)
     await frame.getByRole('button', { name: '开始教程' }).click()
-    await expect(frame.locator('.tutorial-guide__transport')).toBeVisible()
-    const tutorialPopup = frame.locator('.tutorial-guide__popup')
+    await expect(frame.locator('.ps-tutorial-guide__transport')).toBeVisible()
+    const tutorialPopup = frame.locator('.ps-tutorial-guide__popup')
     await expect(tutorialPopup).toBeVisible()
     await tutorialPopup.locator('button[aria-pressed]').click()
     await expect(
-      tutorialPopup.locator('.tutorial-guide__content > strong'),
+      tutorialPopup.locator('.ps-tutorial-guide__content > strong'),
     ).toHaveCSS('font-size', '13px')
     await expect(
-      tutorialPopup.locator('.tutorial-guide__content > p'),
+      tutorialPopup.locator('.ps-tutorial-guide__content > p'),
     ).toHaveCSS('font-size', '13px')
     const next = tutorialPopup.getByRole('button', {
       exact: true,
@@ -888,9 +1021,9 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
       path: `test-results/designer-frame-tutorial-${mode}.png`,
     })
     await expect(
-      frame.locator('.tutorial-guide__transport button').first(),
+      frame.locator('.ps-tutorial-guide__transport button').first(),
     ).not.toHaveCSS('background-color', 'rgb(255, 0, 0)')
-    await frame.locator('.tutorial-guide__transport button').last().click()
+    await frame.locator('.ps-tutorial-guide__transport button').last().click()
     await expect(
       frame.getByText('如何处理教程中的设计？', { exact: true }),
     ).toBeVisible()
@@ -899,7 +1032,7 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
       fullPage: true,
       path: `test-results/designer-frame-finish-${mode}.png`,
     })
-    await expect(page.locator('.base-dialog-host')).toHaveCount(0)
+    await expect(page.locator('[data-dialog-host]')).toHaveCount(0)
     await page.locator('#host-button').click()
     await expect(page.locator('body')).toHaveCSS(
       'background-color',
@@ -924,7 +1057,7 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
       tutorial.open()
       window.__designer.commands.invoke('tutorial.start', 'delivery')
     })
-    await expect(frame.locator('.tutorial-guide__transport')).toBeVisible()
+    await expect(frame.locator('.ps-tutorial-guide__transport')).toBeVisible()
     await page.evaluate(() => {
       const tutorial = window.__designer.store().tutorial
       while (tutorial.phase === 'running') {
@@ -950,7 +1083,7 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
       target.stopEventLogging?.()
       target.designer.unmount()
     })
-    await expect(page.locator('iframe.print-studio-frame')).toHaveCount(0)
+    await expect(page.locator('iframe.ps-print-studio-frame')).toHaveCount(0)
   })
 }
 
@@ -959,7 +1092,7 @@ test('keeps dialogs inside the embedded viewport on a small screen', async ({
 }) => {
   await page.setViewportSize({ height: 844, width: 390 })
   await page.goto('/tests/designer-frame.html')
-  const frame = page.frameLocator('iframe.print-studio-frame')
+  const frame = page.frameLocator('iframe.ps-print-studio-frame')
   await expect(frame.locator('[data-designer-shell]')).toBeVisible()
   await page.evaluate(async () => {
     const target = window as unknown as Window & {
@@ -1021,7 +1154,7 @@ for (const mode of ['body', 'container'] as const) {
         { container, designer: { showPrintData: true }, mode: 'designer' },
       )
       const frame = document.querySelector<HTMLIFrameElement>(
-        '.print-studio-preview > iframe',
+        '[data-print-studio-preview] > iframe',
       )
       const root = frame?.contentDocument
       if (!root || !frame) {
@@ -1035,7 +1168,7 @@ for (const mode of ['body', 'container'] as const) {
         parent: frame.parentElement?.parentElement?.id || 'body',
         shell: Boolean(root.querySelector('[data-designer-shell]')),
         text: handle.element.contentDocument?.body.textContent,
-        toolbar: Boolean(root.querySelector('.preview-dialog__toolbar')),
+        toolbar: Boolean(root.querySelector('.ps-preview-dialog__toolbar')),
         warnings: handle.warnings,
       }
     }, mode)
@@ -1046,14 +1179,14 @@ for (const mode of ['body', 'container'] as const) {
     expect(result.toolbar).toBe(true)
     expect(result.parent).toBe(mode === 'container' ? 'preview' : 'body')
     expect(result.warnings).toEqual([])
-    const preview = page.frameLocator('.print-studio-preview > iframe')
+    const preview = page.frameLocator('[data-print-studio-preview] > iframe')
     await expect(
       preview.getByRole('button', { exact: true, name: '打印' }),
     ).toBeEnabled()
     await preview.getByRole('button', { exact: true, name: '打印数据' }).click()
     await expect(preview.locator('textarea')).toHaveValue(/独立预览客户/)
     await preview.getByRole('button', { exact: true, name: '关闭' }).click()
-    await expect(page.locator('.print-studio-preview')).toHaveCount(0)
+    await expect(page.locator('[data-print-studio-preview]')).toHaveCount(0)
     await page.evaluate(() => {
       const target = window as unknown as {
         previewHandle: import('@printstack/print-studio').PreviewHandle
@@ -1095,7 +1228,8 @@ test('standalone previews keep separate data and are released by studio disposal
     const retained = second.element.isConnected
     studio.dispose()
     return {
-      remaining: document.querySelectorAll('.print-studio-preview').length,
+      remaining: document.querySelectorAll('[data-print-studio-preview]')
+        .length,
       retained,
       texts,
     }
@@ -1146,7 +1280,7 @@ test('standalone preview cleans up on abort, timeout, render failure and disposa
           () => true,
         )
       if (mode === 'abort' || mode === 'dispose') {
-        while (!document.querySelector('.print-studio-preview')) {
+        while (!document.querySelector('[data-print-studio-preview]')) {
           await new Promise<void>((resolve) =>
             requestAnimationFrame(() => resolve()),
           )
@@ -1162,7 +1296,8 @@ test('standalone preview cleans up on abort, timeout, render failure and disposa
       results.push({
         failed,
         mode,
-        remaining: document.querySelectorAll('.print-studio-preview').length,
+        remaining: document.querySelectorAll('[data-print-studio-preview]')
+          .length,
       })
       studio.dispose()
     }
@@ -1193,15 +1328,16 @@ test('standalone preview also works from the built library entry', async ({
       )
       const text = handle.element.contentDocument?.body.textContent
       const frame = document.querySelector<HTMLIFrameElement>(
-        '.print-studio-preview > iframe',
+        '[data-print-studio-preview] > iframe',
       )
       const hasToolbar = Boolean(
-        frame?.contentDocument?.querySelector('.preview-dialog__toolbar'),
+        frame?.contentDocument?.querySelector('.ps-preview-dialog__toolbar'),
       )
       handle.close()
       return {
         hasToolbar,
-        remaining: document.querySelectorAll('.print-studio-preview').length,
+        remaining: document.querySelectorAll('[data-print-studio-preview]')
+          .length,
         text,
       }
     } finally {
@@ -1255,7 +1391,7 @@ test('shares global locale across concurrent designer frames and survives dispos
       finish({ elements: { penElement: { tool: 'Shared Pen' } } })
       const applied = await loading
       const frame = secondHost.querySelector('iframe')
-      const root = frame?.contentDocument?.querySelector('.print-studio')
+      const root = frame?.contentDocument?.querySelector('[data-print-studio]')
       return {
         applied,
         language: root?.getAttribute('lang'),
@@ -1315,7 +1451,7 @@ test('embeds and renders a saved pen template with only built library entries', 
             stages.push(stage)
             if (stage === 'modules') {
               loadingBeforeReady = Boolean(
-                el.querySelector('.startup-loading [role="status"]'),
+                el.querySelector('[data-startup-loading] [role="status"]'),
               )
             }
           },
@@ -1327,7 +1463,9 @@ test('embeds and renders a saved pen template with only built library entries', 
       if (!frame) {
         throw new Error('Missing designer frame')
       }
-      const embeddedRoot = frame.contentDocument?.querySelector('.print-studio')
+      const embeddedRoot = frame.contentDocument?.querySelector(
+        '[data-print-studio]',
+      )
       const designerLocale = embeddedRoot?.getAttribute('lang')
       const toolNames = Array.from(
         embeddedRoot?.querySelectorAll('button') ?? [],
@@ -1498,7 +1636,7 @@ for (const entry of ['source', 'lib']) {
     await expect(
       designer.getByRole('dialog', { exact: true, name: '打印预览' }),
     ).toBeVisible()
-    const standalone = page.frameLocator('.print-studio-preview > iframe')
+    const standalone = page.frameLocator('[data-print-studio-preview] > iframe')
     await standalone
       .getByRole('button', { exact: true, name: '打印数据' })
       .click()
@@ -1525,7 +1663,7 @@ for (const entry of ['source', 'lib']) {
       ])
     await page.evaluate(() => {
       const view = document.querySelector<HTMLIFrameElement>(
-        '.print-studio-preview > iframe',
+        '[data-print-studio-preview] > iframe',
       )?.contentWindow
       if (!view) {
         throw new Error('Missing standalone preview window')
@@ -1555,7 +1693,7 @@ for (const entry of ['source', 'lib']) {
         ]),
       )
     await standalone.getByRole('button', { exact: true, name: '关闭' }).click()
-    await expect(page.locator('.print-studio-preview')).toHaveCount(0)
+    await expect(page.locator('[data-print-studio-preview]')).toHaveCount(0)
     await designer.getByRole('button', { exact: true, name: '打印' }).click()
     const result = await page.evaluate(() => {
       const target = window as unknown as Window & {

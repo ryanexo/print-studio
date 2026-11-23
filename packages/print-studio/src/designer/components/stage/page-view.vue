@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import type { Point } from '@/core/geometry'
 import type { ElementNode, PageNode } from '@/core/types'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { clientToGlobal } from '@/core/coordinate-space'
 import {
   resolveTemplateBackground,
@@ -30,6 +31,8 @@ import MarqueeOverlay from './marquee-overlay.vue'
 import RepeatOverlay from './repeat-overlay.vue'
 import SelectionOverlay from './selection-overlay.vue'
 import { useElementSurfaces } from './use-element-surfaces'
+
+const bem = useClassPrefix()
 
 const props = defineProps<{
   offsetX: number
@@ -331,11 +334,14 @@ async function onFileDrop(event: DragEvent): Promise<void> {
 
     <div
       ref="surface"
-      class="page-surface absolute inset-0 isolate [box-shadow:0_2px_18px_var(--color-shadow)]"
+      class="absolute inset-0 isolate [box-shadow:0_2px_18px_var(--color-shadow)]"
       :data-page-surface="page.id"
-      :class="{
-        'outline outline-1 outline-selection-border': isActivePage,
-      }"
+      :class="[
+        bem('page-surface'),
+        {
+          'outline outline-1 outline-selection-border': isActivePage,
+        },
+      ]"
       :style="{ background: resolvePageBackground(surfaceBackground) }"
       @pointerdown="onSurfacePointerDown"
       @contextmenu.prevent="onSurfaceContextMenu"
@@ -349,7 +355,10 @@ async function onFileDrop(event: DragEvent): Promise<void> {
         :px-per-mm="pxPerMm"
       />
 
-      <div class="page-view__content absolute inset-0 overflow-hidden">
+      <div
+        class="absolute inset-0 overflow-hidden"
+        :class="bem('page-view__content')"
+      >
         <div
           v-if="store.view.settings.showGrid"
           class="pointer-events-none absolute inset-0"
@@ -396,7 +405,8 @@ async function onFileDrop(event: DragEvent): Promise<void> {
 
         <div
           v-if="store.view.settings.showMargins && page.margins"
-          class="page-view__margins pointer-events-none absolute z-canvas-guide border border-dashed border-accent/60"
+          class="pointer-events-none absolute z-canvas-guide border border-dashed border-accent/60"
+          :class="bem('page-view__margins')"
           :style="marginStyle"
         ></div>
 

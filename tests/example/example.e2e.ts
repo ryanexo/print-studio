@@ -72,13 +72,15 @@ test('filters orders and previews selected or all records', async ({
   const dialog = page.getByRole('dialog', { name: '打印报工记录' })
   const frame = dialog.frameLocator('iframe')
   await dialog.getByRole('button', { name: '生成打印预览' }).click()
-  await expect(frame.locator('.print-page')).toHaveCount(1)
-  await expect(frame.locator('.print-page')).toContainText('MO-20261120-001')
+  await expect(frame.locator('[data-print-page]')).toHaveCount(1)
+  await expect(frame.locator('[data-print-page]')).toContainText(
+    'MO-20261120-001',
+  )
   await dialog.getByRole('button', { name: '关闭' }).click()
 
   await page.getByRole('button', { name: '打印全部' }).click()
   await dialog.getByRole('button', { name: '生成打印预览' }).click()
-  await expect(frame.locator('.print-page')).toHaveCount(6)
+  await expect(frame.locator('[data-print-page]')).toHaveCount(6)
 })
 
 test('keeps a closed preview closed when its template request returns', async ({
@@ -155,12 +157,14 @@ test('shows the designer startup page after the template finishes loading', asyn
   await page.goto('/example/')
   await page.getByRole('button', { name: '新增模板' }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.locator('.example-dialog__loading')).toBeVisible()
+  await expect(dialog.locator('.ps-example-dialog__loading')).toBeVisible()
   releaseRequest()
 
-  const loading = dialog.locator('.example-editor__host > .startup-loading')
+  const loading = dialog.locator(
+    '.ps-example-editor__host > [data-startup-loading]',
+  )
   await expect(loading.getByRole('progressbar')).toBeVisible()
-  await expect(dialog.locator('.example-dialog__loading')).toHaveCount(0)
+  await expect(dialog.locator('.ps-example-dialog__loading')).toHaveCount(0)
   const frame = dialog.frameLocator('iframe')
   await expect(frame.getByRole('button', { name: '钢笔（P）' })).toBeVisible()
   await expect(loading).toHaveCount(0)

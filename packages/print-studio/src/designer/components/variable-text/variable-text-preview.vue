@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { parseTemplateSegments } from '@/core/binding-expression'
 
 import { useVariableTextBindings } from './use-variable-text-bindings'
+
+const bem = useClassPrefix()
 
 const props = defineProps<{
   relativeTo?: string
@@ -22,12 +25,17 @@ const segments = computed(() => {
 </script>
 
 <template>
-  <div class="variable-text-preview whitespace-pre-wrap wrap-anywhere">
+  <div
+    class="whitespace-pre-wrap wrap-anywhere"
+    :class="bem('variable-text-preview')"
+  >
     <template v-for="(segment, index) in segments" :key="index">
       <span
         v-if="segment.variable"
-        class="variable-text__chip"
-        :class="{ 'variable-text__chip--invalid': segment.variable.invalid }"
+        :class="[
+          bem('variable-text__chip'),
+          { [bem('variable-text__chip--invalid')]: segment.variable.invalid },
+        ]"
         :title="segment.variable.title"
       >
         {{ segment.variable.label }}

@@ -78,6 +78,8 @@ const studio = useDesigner()
 
 加载页由库显示和关闭；宿主无需导入 Vue 或加载页样式。独立部署可使用 `studio.mount({ el, mode: 'standalone', setup })`，在 `setup({ use })` 中装配可选插件。
 
+设计器的 BEM 类名和 TDesign 组件类名默认使用 `ps` 前缀。可在创建时传入 `createDesigner({ classPrefix: 'ps2' })`，或在挂载视图时传入 `studio.mount({ el, classPrefix: 'ps2' })` 覆盖该视图的前缀；Vue 组件也支持 `class-prefix` prop。前缀以小写字母开头，仅允许小写字母、数字和由连字符分隔的非空段；修改配置需重新挂载视图。
+
 ---
 
 ### 不挂载设计器：打印与导出 PDF

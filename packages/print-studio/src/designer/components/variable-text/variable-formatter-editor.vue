@@ -8,6 +8,7 @@ import type {
 import type { FormatterParam } from '@/core/binding-formatters'
 
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import {
   bindingFormatterRegistry,
   createDefaultFormatterArgs,
@@ -19,6 +20,8 @@ import { trans } from '@/locales/runtime'
 import DesignerField from '../forms/designer-field.vue'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
+
+const bem = useClassPrefix()
 
 const props = defineProps<{
   field?: BindingVariableField
@@ -111,21 +114,30 @@ function createParamOptions(param: FormatterParam) {
 </script>
 
 <template>
-  <div class="variable-formatter flex flex-col gap-2 w-65 p-3" role="dialog">
-    <div class="variable-formatter__heading flex items-center gap-1.5 text-xs">
+  <div
+    class="flex flex-col gap-2 w-65 p-3"
+    :class="bem('variable-formatter')"
+    role="dialog"
+  >
+    <div
+      class="flex items-center gap-1.5 text-xs"
+      :class="bem('variable-formatter__heading')"
+    >
       <icon name="link" class="h-3.5 w-3.5 text-accent" />
       <strong class="min-w-0 truncate">
         {{ field?.label ?? variable.path }}
       </strong>
       <span
         v-if="field?.type"
-        class="variable-formatter__type border border-edge text-caption text-ink-dim [padding:1px_6px] [border-radius:3px]"
+        class="border border-edge text-caption text-ink-dim [padding:1px_6px] [border-radius:3px]"
+        :class="bem('variable-formatter__type')"
       >
         {{ trans(`designer.fieldTree.${field.type}`) }}
       </span>
     </div>
     <code
-      class="variable-formatter__path wrap-anywhere text-compact text-ink-dim"
+      class="wrap-anywhere text-compact text-ink-dim"
+      :class="bem('variable-formatter__path')"
     >
       {{ variable.path }}
     </code>
@@ -177,7 +189,10 @@ function createParamOptions(param: FormatterParam) {
       </designer-field>
     </template>
 
-    <div class="variable-formatter__actions flex justify-between gap-2">
+    <div
+      class="flex justify-between gap-2"
+      :class="bem('variable-formatter__actions')"
+    >
       <t-button
         theme="danger"
         variant="outline"

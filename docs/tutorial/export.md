@@ -38,7 +38,7 @@ PDF 输出要点：
 
 ```ts
 const { html, warnings } = await studio.toHTML(input, { title: '销售订单' })
-// html 是自包含文档：<style> + @page 规则 + .print-page 分节
+// html 是自包含文档：<style> + @page 规则 + [data-print-page] 分节
 console.log(warnings)
 ```
 

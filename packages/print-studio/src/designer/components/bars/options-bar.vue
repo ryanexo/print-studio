@@ -7,6 +7,7 @@ import type { SFormSchema, SFormValues } from '@/components/s-form'
 import { ButtonGroup } from '@/components/button-group'
 import OverflowRow from '@/components/overflow-row/overflow-row.vue'
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { createElement } from '@/core/document-model'
 import { getContextInspectorSections } from '@/core/inspector'
 import { resolvePageExtensionNode } from '@/core/page-extensions'
@@ -25,6 +26,7 @@ import Icon from '../ui/icon.vue'
 import CheckToggle from './check-toggle.vue'
 import ToolOptionField from './tool-option-field.vue'
 
+const bem = useClassPrefix()
 const toolFormProps = { labelWidth: 36 }
 const ctx = useEditorContext()
 const store = ctx.store()
@@ -237,10 +239,12 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
 
 <template>
   <div
-    class="options-bar flex h-10 min-w-0 shrink-0 items-center gap-2 border-b border-edge bg-panel pl-3 pr-2"
+    class="flex h-10 min-w-0 shrink-0 items-center gap-2 border-b border-edge bg-panel pl-3 pr-2"
+    :class="bem('options-bar')"
   >
     <span
-      class="options-bar__context max-w-44 shrink truncate text-compact text-ink-dim min-w-0"
+      class="max-w-44 shrink truncate text-compact text-ink-dim min-w-0"
+      :class="bem('options-bar__context')"
       :title="optionContextLabel"
     >
       {{ optionContextLabel }}
@@ -271,7 +275,10 @@ function settingModel<Key extends keyof typeof store.view.settings>(key: Key) {
         />
       </template>
     </div>
-    <div class="options-bar__actions flex shrink-0 items-center gap-2">
+    <div
+      class="flex shrink-0 items-center gap-2"
+      :class="bem('options-bar__actions')"
+    >
       <template
         v-if="activeTool?.kind === 'select' && !store.selection.isEmpty"
       >

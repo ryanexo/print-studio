@@ -38,6 +38,7 @@ export function createDesignerBootstrap(
           parent,
           options.standalone,
           options.startup?.onRetry ? retry : undefined,
+          options.classPrefix ?? ctx.classPrefix,
         )
 
   async function retry(): Promise<void> {

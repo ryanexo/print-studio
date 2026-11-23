@@ -267,8 +267,11 @@ function saveOutput(): void {
 </script>
 
 <template>
-  <section class="hiprint-converter" aria-labelledby="hiprint-converter-title">
-    <header class="hiprint-converter__intro">
+  <section
+    class="ps-hiprint-converter"
+    aria-labelledby="hiprint-converter-title"
+  >
+    <header class="ps-hiprint-converter__intro">
       <h1 id="hiprint-converter-title">
         {{ trans('app.templateConverter.pageTitle') }}
       </h1>
@@ -278,16 +281,18 @@ function saveOutput(): void {
       </p>
     </header>
 
-    <div class="hiprint-converter__workspace">
-      <section class="hiprint-converter__card hiprint-converter__card--input">
-        <div class="hiprint-converter__card-header">
+    <div class="ps-hiprint-converter__workspace">
+      <section
+        class="ps-hiprint-converter__card ps-hiprint-converter__card--input"
+      >
+        <div class="ps-hiprint-converter__card-header">
           <div>
             <h2>{{ trans('app.templateConverter.inputHeading') }}</h2>
           </div>
-          <div class="hiprint-converter__toolbar">
+          <div class="ps-hiprint-converter__toolbar">
             <button
               type="button"
-              class="hiprint-converter__ghost-button"
+              class="ps-hiprint-converter__ghost-button"
               :disabled="!inputJson.trim()"
               @click="formatInput"
             >
@@ -295,38 +300,38 @@ function saveOutput(): void {
             </button>
             <button
               type="button"
-              class="hiprint-converter__ghost-button"
+              class="ps-hiprint-converter__ghost-button"
               @click="loadSample"
             >
               {{ trans('app.templateConverter.sampleButton') }}
             </button>
             <button
               type="button"
-              class="hiprint-converter__ghost-button"
+              class="ps-hiprint-converter__ghost-button"
               @click="openFilePicker"
             >
               {{ trans('app.templateConverter.importButton') }}
             </button>
             <button
               type="button"
-              class="hiprint-converter__ghost-button"
+              class="ps-hiprint-converter__ghost-button"
               @click="resetInput"
             >
               {{ trans('app.templateConverter.clearButton') }}
             </button>
             <input
               ref="fileInput"
-              class="hiprint-converter__file-input"
+              class="ps-hiprint-converter__file-input"
               type="file"
               accept="application/json,.json"
               @change="handleFilePicked"
             />
           </div>
         </div>
-        <div class="hiprint-converter__editor-wrap">
+        <div class="ps-hiprint-converter__editor-wrap">
           <textarea
             v-model="inputJson"
-            class="hiprint-converter__editor"
+            class="ps-hiprint-converter__editor"
             spellcheck="false"
             :aria-label="trans('app.templateConverter.inputLabel')"
             :placeholder="trans('app.templateConverter.inputPlaceholder')"
@@ -334,28 +339,30 @@ function saveOutput(): void {
             @keydown.ctrl.enter.prevent="convertTemplate"
             @keydown.meta.enter.prevent="convertTemplate"
           ></textarea>
-          <span class="hiprint-converter__editor-hint">
+          <span class="ps-hiprint-converter__editor-hint">
             {{ trans('app.templateConverter.shortcutHint') }}
           </span>
         </div>
         <div
           v-if="inputError"
-          class="hiprint-converter__input-error"
+          class="ps-hiprint-converter__input-error"
           role="alert"
         >
           {{ inputError }}
         </div>
       </section>
 
-      <section class="hiprint-converter__card hiprint-converter__card--output">
-        <div class="hiprint-converter__card-header">
+      <section
+        class="ps-hiprint-converter__card ps-hiprint-converter__card--output"
+      >
+        <div class="ps-hiprint-converter__card-header">
           <div>
             <h2>{{ trans('app.templateConverter.outputHeading') }}</h2>
           </div>
-          <div class="hiprint-converter__toolbar">
+          <div class="ps-hiprint-converter__toolbar">
             <button
               type="button"
-              class="hiprint-converter__ghost-button"
+              class="ps-hiprint-converter__ghost-button"
               :disabled="!outputJson"
               @click="copyOutput"
             >
@@ -363,7 +370,7 @@ function saveOutput(): void {
             </button>
             <button
               type="button"
-              class="hiprint-converter__primary-button hiprint-converter__primary-button--compact"
+              class="ps-hiprint-converter__primary-button ps-hiprint-converter__primary-button--compact"
               :disabled="!outputJson"
               @click="saveOutput"
             >
@@ -371,37 +378,37 @@ function saveOutput(): void {
             </button>
           </div>
         </div>
-        <div v-if="outputJson" class="hiprint-converter__output-wrap">
+        <div v-if="outputJson" class="ps-hiprint-converter__output-wrap">
           <pre
-            class="hiprint-converter__output"
+            class="ps-hiprint-converter__output"
           ><code>{{ outputJson }}</code></pre>
         </div>
-        <div v-else class="hiprint-converter__empty-output">
-          <div class="hiprint-converter__empty-icon">↗</div>
+        <div v-else class="ps-hiprint-converter__empty-output">
+          <div class="ps-hiprint-converter__empty-icon">↗</div>
           <strong>{{ trans('app.templateConverter.emptyOutput') }}</strong>
           <span>{{ trans('app.templateConverter.emptyOutputHint') }}</span>
         </div>
       </section>
     </div>
 
-    <div class="hiprint-converter__action-row">
+    <div class="ps-hiprint-converter__action-row">
       <div
-        class="hiprint-converter__status"
-        :class="`hiprint-converter__status--${status}`"
+        class="ps-hiprint-converter__status"
+        :class="`ps-hiprint-converter__status--${status}`"
         aria-live="polite"
       >
-        <span class="hiprint-converter__status-dot"></span>
+        <span class="ps-hiprint-converter__status-dot"></span>
         <span>{{ statusLabel }}</span>
       </div>
       <button
-        class="hiprint-converter__primary-button"
+        class="ps-hiprint-converter__primary-button"
         type="button"
         :disabled="status === 'converting' || !canConvert"
         @click="convertTemplate"
       >
         <span
           v-if="status === 'converting'"
-          class="hiprint-converter__spinner"
+          class="ps-hiprint-converter__spinner"
           aria-hidden="true"
         ></span>
         {{
@@ -414,17 +421,17 @@ function saveOutput(): void {
 
     <div
       v-if="status === 'success'"
-      class="hiprint-converter__result-bar"
+      class="ps-hiprint-converter__result-bar"
       role="status"
     >
-      <div class="hiprint-converter__result-icon">✓</div>
-      <div class="hiprint-converter__result-copy">
+      <div class="ps-hiprint-converter__result-icon">✓</div>
+      <div class="ps-hiprint-converter__result-copy">
         <strong>
           {{ feedback || trans('app.templateConverter.successStatus') }}
         </strong>
         <span>{{ trans('app.templateConverter.checkResult') }}</span>
       </div>
-      <div class="hiprint-converter__stats">
+      <div class="ps-hiprint-converter__stats">
         <span>
           <b>{{ pageCount }}</b>
           {{ trans('app.templateConverter.pages') }}
@@ -442,10 +449,10 @@ function saveOutput(): void {
 
     <div
       v-if="status === 'error'"
-      class="hiprint-converter__error-bar"
+      class="ps-hiprint-converter__error-bar"
       role="alert"
     >
-      <div class="hiprint-converter__error-icon">!</div>
+      <div class="ps-hiprint-converter__error-icon">!</div>
       <div>
         <strong>{{ trans('app.templateConverter.errorHeading') }}</strong>
         <span>
@@ -454,10 +461,10 @@ function saveOutput(): void {
       </div>
     </div>
 
-    <section v-if="warnings.length" class="hiprint-converter__warnings">
-      <div class="hiprint-converter__warning-heading">
+    <section v-if="warnings.length" class="ps-hiprint-converter__warnings">
+      <div class="ps-hiprint-converter__warning-heading">
         <h2>{{ trans('app.templateConverter.warningsHeading') }}</h2>
-        <span class="hiprint-converter__source-caption">
+        <span class="ps-hiprint-converter__source-caption">
           {{
             trans('app.templateConverter.warningCount', {
               count: warnings.length,
@@ -466,7 +473,7 @@ function saveOutput(): void {
         </span>
       </div>
       <div
-        class="hiprint-converter__warning-list"
+        class="ps-hiprint-converter__warning-list"
         role="region"
         :aria-label="trans('app.templateConverter.warningsLabel')"
         tabindex="0"
@@ -474,7 +481,7 @@ function saveOutput(): void {
         <details
           v-for="(warning, index) in warnings"
           :key="index"
-          class="hiprint-converter__warning"
+          class="ps-hiprint-converter__warning"
         >
           <summary>
             <span>{{ warning.message }}</span>
@@ -486,7 +493,7 @@ function saveOutput(): void {
 
     <p
       v-if="feedback && status !== 'success'"
-      class="hiprint-converter__feedback"
+      class="ps-hiprint-converter__feedback"
       aria-live="polite"
     >
       {{ feedback }}
@@ -495,7 +502,7 @@ function saveOutput(): void {
 </template>
 
 <style>
-.hiprint-converter {
+.ps-hiprint-converter {
   --converter-ink: #1f2a37;
   --converter-muted: #718096;
   --converter-line: #dce4ef;
@@ -507,23 +514,23 @@ function saveOutput(): void {
   color: var(--converter-ink);
 }
 
-.hiprint-converter__intro {
+.ps-hiprint-converter__intro {
   margin-bottom: 24px;
 }
 
-.hiprint-converter .hiprint-converter__intro h1 {
+.ps-hiprint-converter .ps-hiprint-converter__intro h1 {
   margin: 0 0 12px;
   font-size: 30px;
 }
 
-.hiprint-converter .hiprint-converter__intro p {
+.ps-hiprint-converter .ps-hiprint-converter__intro p {
   margin: 6px 0;
   color: var(--converter-muted);
   font-size: 14px;
   line-height: 1.6;
 }
 
-.dark .hiprint-converter {
+.dark .ps-hiprint-converter {
   --converter-ink: #e3e9f2;
   --converter-muted: #a8b6c6;
   --converter-line: #344052;
@@ -533,39 +540,39 @@ function saveOutput(): void {
   --converter-danger: #ff9393;
 }
 
-.dark .hiprint-converter__empty-output {
+.dark .ps-hiprint-converter__empty-output {
   background: #171e28;
 }
 
-.dark .hiprint-converter__result-bar {
+.dark .ps-hiprint-converter__result-bar {
   border-color: #27644f;
   background: #18342c;
 }
 
-.dark .hiprint-converter__error-bar {
+.dark .ps-hiprint-converter__error-bar {
   border-color: #7b454a;
   background: #3b2228;
 }
 
-.hiprint-converter__warnings {
+.ps-hiprint-converter__warnings {
   padding: 24px;
   border: 1px solid var(--converter-line);
   border-radius: 14px;
   background: var(--vp-c-bg);
 }
 
-.hiprint-converter__card-header,
-.hiprint-converter__action-row,
-.hiprint-converter__result-bar,
-.hiprint-converter__error-bar {
+.ps-hiprint-converter__card-header,
+.ps-hiprint-converter__action-row,
+.ps-hiprint-converter__result-bar,
+.ps-hiprint-converter__error-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
 
-.hiprint-converter .hiprint-converter__card-header h2,
-.hiprint-converter .hiprint-converter__warning-heading h2 {
+.ps-hiprint-converter .ps-hiprint-converter__card-header h2,
+.ps-hiprint-converter .ps-hiprint-converter__warning-heading h2 {
   margin: 0;
   padding-top: 0;
   border-top: 0;
@@ -574,27 +581,27 @@ function saveOutput(): void {
   line-height: 1.5;
 }
 
-.hiprint-converter__source-caption {
+.ps-hiprint-converter__source-caption {
   color: var(--converter-muted);
   font-size: 12px;
 }
 
-.hiprint-converter button:focus-visible,
-.hiprint-converter__editor:focus-visible,
-.hiprint-converter__warning-list:focus-visible,
-.hiprint-converter__warning summary:focus-visible {
+.ps-hiprint-converter button:focus-visible,
+.ps-hiprint-converter__editor:focus-visible,
+.ps-hiprint-converter__warning-list:focus-visible,
+.ps-hiprint-converter__warning summary:focus-visible {
   outline: 2px solid var(--converter-brand);
   outline-offset: 2px;
 }
 
-.hiprint-converter__workspace {
+.ps-hiprint-converter__workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
   margin-top: 16px;
 }
 
-.hiprint-converter__card {
+.ps-hiprint-converter__card {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--converter-line);
@@ -602,25 +609,25 @@ function saveOutput(): void {
   background: var(--vp-c-bg);
 }
 
-.hiprint-converter__card-header {
+.ps-hiprint-converter__card-header {
   padding: 18px 20px;
   border-bottom: 1px solid var(--converter-line);
   background: var(--vp-c-bg-soft);
 }
 
-.hiprint-converter__toolbar {
+.ps-hiprint-converter__toolbar {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 7px;
 }
 
-.hiprint-converter button {
+.ps-hiprint-converter button {
   font: inherit;
 }
 
-.hiprint-converter__ghost-button,
-.hiprint-converter__primary-button {
+.ps-hiprint-converter__ghost-button,
+.ps-hiprint-converter__primary-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -633,18 +640,18 @@ function saveOutput(): void {
   transition: 0.18s ease;
 }
 
-.hiprint-converter__ghost-button {
+.ps-hiprint-converter__ghost-button {
   border: 1px solid var(--converter-line);
   background: var(--vp-c-bg);
   color: var(--converter-muted);
 }
 
-.hiprint-converter__ghost-button:hover:not(:disabled) {
+.ps-hiprint-converter__ghost-button:hover:not(:disabled) {
   border-color: #9bbfff;
   color: var(--converter-brand);
 }
 
-.hiprint-converter__primary-button {
+.ps-hiprint-converter__primary-button {
   min-width: 126px;
   border: 1px solid var(--converter-brand);
   background: var(--converter-brand);
@@ -652,33 +659,33 @@ function saveOutput(): void {
   box-shadow: 0 8px 18px rgba(20, 108, 250, 0.2);
 }
 
-.hiprint-converter__primary-button:hover:not(:disabled) {
+.ps-hiprint-converter__primary-button:hover:not(:disabled) {
   background: #075bdd;
   transform: translateY(-1px);
 }
 
-.hiprint-converter__primary-button--compact {
+.ps-hiprint-converter__primary-button--compact {
   min-width: auto;
 }
 
-.hiprint-converter button:disabled {
+.ps-hiprint-converter button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
   box-shadow: none;
 }
 
-.hiprint-converter__file-input {
+.ps-hiprint-converter__file-input {
   display: none;
 }
 
-.hiprint-converter__editor-wrap,
-.hiprint-converter__output-wrap {
+.ps-hiprint-converter__editor-wrap,
+.ps-hiprint-converter__output-wrap {
   position: relative;
   height: 395px;
 }
 
-.hiprint-converter__editor,
-.hiprint-converter__output {
+.ps-hiprint-converter__editor,
+.ps-hiprint-converter__output {
   display: block;
   width: 100%;
   height: 100%;
@@ -695,17 +702,17 @@ function saveOutput(): void {
   tab-size: 2;
 }
 
-.hiprint-converter__output {
+.ps-hiprint-converter__output {
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
-.hiprint-converter__editor::placeholder {
+.ps-hiprint-converter__editor::placeholder {
   color: #65758b;
 }
 
-.hiprint-converter__editor-hint {
+.ps-hiprint-converter__editor-hint {
   position: absolute;
   right: 16px;
   bottom: 12px;
@@ -714,14 +721,14 @@ function saveOutput(): void {
   pointer-events: none;
 }
 
-.hiprint-converter__input-error {
+.ps-hiprint-converter__input-error {
   padding: 10px 20px;
   background: var(--vp-c-bg-soft);
   color: var(--converter-danger);
   font-size: 12px;
 }
 
-.hiprint-converter__empty-output {
+.ps-hiprint-converter__empty-output {
   display: grid;
   place-items: center;
   align-content: center;
@@ -733,16 +740,16 @@ function saveOutput(): void {
   text-align: center;
 }
 
-.hiprint-converter__empty-output strong {
+.ps-hiprint-converter__empty-output strong {
   color: var(--converter-ink);
   font-size: 13px;
 }
 
-.hiprint-converter__empty-output span {
+.ps-hiprint-converter__empty-output span {
   font-size: 11px;
 }
 
-.hiprint-converter__empty-icon {
+.ps-hiprint-converter__empty-icon {
   display: grid;
   place-items: center;
   width: 42px;
@@ -754,7 +761,7 @@ function saveOutput(): void {
   font-size: 22px;
 }
 
-.hiprint-converter__action-row {
+.ps-hiprint-converter__action-row {
   margin-top: 16px;
   padding: 13px 16px 13px 18px;
   border: 1px solid var(--converter-line);
@@ -762,7 +769,7 @@ function saveOutput(): void {
   background: var(--vp-c-bg-soft);
 }
 
-.hiprint-converter__status {
+.ps-hiprint-converter__status {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -771,37 +778,37 @@ function saveOutput(): void {
   font-weight: 700;
 }
 
-.hiprint-converter__status-dot {
+.ps-hiprint-converter__status-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: #a9b7c7;
 }
 
-.hiprint-converter__status--converting .hiprint-converter__status-dot {
+.ps-hiprint-converter__status--converting .ps-hiprint-converter__status-dot {
   background: #e2a43b;
   box-shadow: 0 0 0 4px rgba(226, 164, 59, 0.14);
 }
 
-.hiprint-converter__status--success {
+.ps-hiprint-converter__status--success {
   color: var(--converter-success);
 }
 
-.hiprint-converter__status--success .hiprint-converter__status-dot {
+.ps-hiprint-converter__status--success .ps-hiprint-converter__status-dot {
   background: var(--converter-success);
   box-shadow: 0 0 0 4px rgba(21, 149, 112, 0.13);
 }
 
-.hiprint-converter__status--error {
+.ps-hiprint-converter__status--error {
   color: var(--converter-danger);
 }
 
-.hiprint-converter__status--error .hiprint-converter__status-dot {
+.ps-hiprint-converter__status--error .ps-hiprint-converter__status-dot {
   background: var(--converter-danger);
   box-shadow: 0 0 0 4px rgba(217, 74, 74, 0.13);
 }
 
-.hiprint-converter__spinner {
+.ps-hiprint-converter__spinner {
   width: 13px;
   height: 13px;
   border: 2px solid rgba(255, 255, 255, 0.4);
@@ -810,27 +817,27 @@ function saveOutput(): void {
   animation: hiprint-converter-spin 0.7s linear infinite;
 }
 
-.hiprint-converter__result-bar,
-.hiprint-converter__error-bar {
+.ps-hiprint-converter__result-bar,
+.ps-hiprint-converter__error-bar {
   justify-content: flex-start;
   margin-top: 12px;
   padding: 14px 16px;
   border-radius: 10px;
 }
 
-.hiprint-converter__result-bar {
+.ps-hiprint-converter__result-bar {
   border: 1px solid #b9eadb;
   background: #f0fcf8;
 }
 
-.hiprint-converter__error-bar {
+.ps-hiprint-converter__error-bar {
   border: 1px solid #f2c2c2;
   background: #fff6f6;
   color: var(--converter-danger);
 }
 
-.hiprint-converter__result-icon,
-.hiprint-converter__error-icon {
+.ps-hiprint-converter__result-icon,
+.ps-hiprint-converter__error-icon {
   display: grid;
   flex: 0 0 auto;
   place-items: center;
@@ -840,34 +847,34 @@ function saveOutput(): void {
   font-weight: 800;
 }
 
-.hiprint-converter__result-icon {
+.ps-hiprint-converter__result-icon {
   background: #c9f3e7;
   color: var(--converter-success);
 }
 
-.hiprint-converter__error-icon {
+.ps-hiprint-converter__error-icon {
   background: #fbd6d6;
 }
 
-.hiprint-converter__result-copy,
-.hiprint-converter__error-bar > div:last-child {
+.ps-hiprint-converter__result-copy,
+.ps-hiprint-converter__error-bar > div:last-child {
   display: grid;
   gap: 3px;
   min-width: 0;
 }
 
-.hiprint-converter__result-copy strong,
-.hiprint-converter__error-bar strong {
+.ps-hiprint-converter__result-copy strong,
+.ps-hiprint-converter__error-bar strong {
   font-size: 12px;
 }
 
-.hiprint-converter__result-copy span,
-.hiprint-converter__error-bar span {
+.ps-hiprint-converter__result-copy span,
+.ps-hiprint-converter__error-bar span {
   color: var(--converter-muted);
   font-size: 11px;
 }
 
-.hiprint-converter__stats {
+.ps-hiprint-converter__stats {
   display: flex;
   gap: 17px;
   margin-left: auto;
@@ -875,17 +882,17 @@ function saveOutput(): void {
   font-size: 11px;
 }
 
-.hiprint-converter__stats b {
+.ps-hiprint-converter__stats b {
   color: var(--converter-ink);
   font-size: 15px;
 }
 
-.hiprint-converter__warnings {
+.ps-hiprint-converter__warnings {
   margin-top: 14px;
   padding: 12px;
 }
 
-.hiprint-converter__warning-heading {
+.ps-hiprint-converter__warning-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -893,11 +900,11 @@ function saveOutput(): void {
   margin-bottom: 8px;
 }
 
-.hiprint-converter .hiprint-converter__warning-heading h2 {
+.ps-hiprint-converter .ps-hiprint-converter__warning-heading h2 {
   font-size: 14px;
 }
 
-.hiprint-converter__warning-list {
+.ps-hiprint-converter__warning-list {
   display: grid;
   gap: 6px;
   max-height: min(220px, 35vh);
@@ -906,13 +913,13 @@ function saveOutput(): void {
   scrollbar-gutter: stable;
 }
 
-.hiprint-converter__warning {
+.ps-hiprint-converter__warning {
   border: 1px solid var(--converter-line);
   border-radius: 8px;
   background: var(--vp-c-bg-soft);
 }
 
-.hiprint-converter .hiprint-converter__warning summary {
+.ps-hiprint-converter .ps-hiprint-converter__warning summary {
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -925,11 +932,11 @@ function saveOutput(): void {
   list-style: none;
 }
 
-.hiprint-converter__warning summary::-webkit-details-marker {
+.ps-hiprint-converter__warning summary::-webkit-details-marker {
   display: none;
 }
 
-.hiprint-converter .hiprint-converter__warning code {
+.ps-hiprint-converter .ps-hiprint-converter__warning code {
   display: block;
   margin: 0;
   padding: 0 8px 6px;
@@ -941,7 +948,7 @@ function saveOutput(): void {
   line-height: 1.45;
 }
 
-.hiprint-converter__feedback {
+.ps-hiprint-converter__feedback {
   margin-top: 10px !important;
   color: var(--converter-muted);
   font-size: 11px;
@@ -955,26 +962,26 @@ function saveOutput(): void {
 }
 
 @media (max-width: 760px) {
-  .hiprint-converter__workspace {
+  .ps-hiprint-converter__workspace {
     grid-template-columns: 1fr;
   }
 
-  .hiprint-converter__card-header,
-  .hiprint-converter__action-row,
-  .hiprint-converter__result-bar {
+  .ps-hiprint-converter__card-header,
+  .ps-hiprint-converter__action-row,
+  .ps-hiprint-converter__result-bar {
     align-items: flex-start;
     flex-direction: column;
   }
 
-  .hiprint-converter__toolbar {
+  .ps-hiprint-converter__toolbar {
     justify-content: flex-start;
   }
 
-  .hiprint-converter__stats {
+  .ps-hiprint-converter__stats {
     margin-left: 0;
   }
 
-  .hiprint-converter__primary-button {
+  .ps-hiprint-converter__primary-button {
     width: 100%;
   }
 }

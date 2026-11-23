@@ -24,19 +24,19 @@ const props = defineProps<{
 </script>
 
 <template>
-  <section class="api-doc api-params">
-    <div class="api-doc__heading">
+  <section class="ps-api-doc ps-api-params">
+    <div class="ps-api-doc__heading">
       {{ props.label ?? '参数' }}
     </div>
-    <div class="api-doc__table-wrap">
-      <table class="api-doc__table">
+    <div class="ps-api-doc__table-wrap">
+      <table class="ps-api-doc__table">
         <thead>
           <tr>
             <th>{{ props.label ?? '参数' }}</th>
             <th>类型</th>
             <th>必填</th>
             <th>默认值</th>
-            <th class="api-params__desc">说明</th>
+            <th class="ps-api-params__desc">说明</th>
           </tr>
         </thead>
         <tbody>
@@ -45,20 +45,25 @@ const props = defineProps<{
               <code>{{ row.name }}</code>
             </td>
             <td>
-              <span v-if="row.type" class="api-doc__tag api-doc__tag--type">
+              <span
+                v-if="row.type"
+                class="ps-api-doc__tag ps-api-doc__tag--type"
+              >
                 {{ row.type }}
               </span>
-              <span v-else class="api-params__empty">—</span>
+              <span v-else class="ps-api-params__empty">—</span>
             </td>
             <td>
-              <span v-if="row.required" class="api-params__required">必填</span>
-              <span v-else class="api-params__empty">可选</span>
+              <span v-if="row.required" class="ps-api-params__required">
+                必填
+              </span>
+              <span v-else class="ps-api-params__empty">可选</span>
             </td>
             <td>
               <code v-if="row.default">{{ row.default }}</code>
-              <span v-else class="api-params__empty">—</span>
+              <span v-else class="ps-api-params__empty">—</span>
             </td>
-            <td class="api-params__desc api-doc__desc">
+            <td class="ps-api-params__desc ps-api-doc__desc">
               {{ row.description ?? '' }}
             </td>
           </tr>
@@ -69,20 +74,20 @@ const props = defineProps<{
 </template>
 
 <style scoped>
-.api-params__required {
+.ps-api-params__required {
   color: var(--api-required);
   font-weight: 600;
 }
 
-.api-params__empty {
+.ps-api-params__empty {
   color: var(--api-text-3);
 }
 
-.api-params__desc {
+.ps-api-params__desc {
   min-width: 160px;
 }
 
-.api-doc__tag--type {
+.ps-api-doc__tag--type {
   word-break: break-all;
   white-space: normal;
 }

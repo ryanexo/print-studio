@@ -83,15 +83,15 @@ test('switches row modes and creates a bound layout without table selectors', as
     await ctx.commands.execute('element.openSettings')
   })
   const dialog = page.locator(
-    '.base-dialog-host[data-dialog-active="true"] .base-dialog',
+    '[data-dialog-host][data-dialog-active="true"] [data-dialog-panel]',
   )
   await expect(dialog).toBeVisible({ timeout: 5000 })
   await dialog
-    .locator('.settings-workspace__navigation')
+    .locator('.ps-settings-workspace__navigation')
     .getByRole('button', { exact: true, name: '打印与分页' })
     .click({ timeout: 5000 })
   await dialog
-    .locator('.settings-workspace__secondary')
+    .locator('.ps-settings-workspace__secondary')
     .getByRole('button', { exact: true, name: '打印与分页' })
     .click()
   const rowInput = dialog
@@ -129,8 +129,8 @@ test('switches row modes and creates a bound layout without table selectors', as
   await dialog
     .getByRole('button', { exact: true, name: '明细超限附页' })
     .click()
-  const layout = dialog.locator('.continuation-layout')
-  await expect(layout.locator('.t-select')).toHaveCount(0)
+  const layout = dialog.locator('.ps-continuation-layout')
+  await expect(layout.locator('.ps-select')).toHaveCount(0)
   await expect(layout.getByRole('button', { name: /编辑/ })).toBeEnabled()
   expect(events).toContain('action:element.updateProps')
   const internal = await page.evaluate(() => {

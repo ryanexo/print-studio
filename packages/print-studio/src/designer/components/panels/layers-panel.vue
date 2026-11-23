@@ -9,6 +9,7 @@ import type {
 import type { ElementGroup, ElementNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { buildGroupDisplayRows } from '@/core/element-group'
 import { clamp } from '@/core/units'
@@ -24,6 +25,8 @@ import PanelFrame from '../ui/panel-frame.vue'
 import InspectorButton from './inspector-button.vue'
 import LayerRow from './layer-row.vue'
 import { resolveMenuAnchor } from './menu-anchor'
+
+const bem = useClassPrefix()
 
 const ctx = useEditorContext()
 const store = ctx.store()
@@ -544,7 +547,8 @@ watch(
     >
       <div class="flex items-center gap-1.5">
         <label
-          class="layers-panel__search flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-edge bg-(--td-bg-color-specialcomponent) px-2 text-ink-dim"
+          class="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-edge bg-(--td-bg-color-specialcomponent) px-2 text-ink-dim"
+          :class="bem('layers-panel__search')"
         >
           <icon name="search" class="size-4 shrink-0" />
           <input
@@ -573,7 +577,8 @@ watch(
           min="0"
           max="100"
           step="1"
-          class="layers-panel__slider h-6 min-w-0 flex-1 cursor-pointer rounded-sm disabled:cursor-not-allowed"
+          class="h-6 min-w-0 flex-1 cursor-pointer rounded-sm disabled:cursor-not-allowed"
+          :class="bem('layers-panel__slider')"
           :aria-label="trans('designer.layersPanel.opacityLabel')"
           :aria-valuetext="
             quickOpacityEnabled ? `${quickOpacityPercent}%` : undefined
@@ -587,7 +592,8 @@ watch(
           @change="store.history.commit()"
         />
         <label
-          class="layers-panel__opacity flex h-7 w-17 shrink-0 items-center gap-0.5 rounded-md border border-edge bg-(--td-bg-color-specialcomponent) pr-1.5 text-xs tabular-nums has-disabled:text-ink-disabled"
+          class="flex h-7 w-17 shrink-0 items-center gap-0.5 rounded-md border border-edge bg-(--td-bg-color-specialcomponent) pr-1.5 text-xs tabular-nums has-disabled:text-ink-disabled"
+          :class="bem('layers-panel__opacity')"
         >
           <input
             type="number"
@@ -658,7 +664,7 @@ watch(
 </template>
 
 <style scoped>
-.layers-panel__slider {
+.ps-layers-panel__slider {
   appearance: none;
   background: transparent;
   --layers-opacity-track: linear-gradient(
@@ -668,23 +674,23 @@ watch(
   );
 }
 
-.layers-panel__slider:disabled {
+.ps-layers-panel__slider:disabled {
   --layers-opacity-track: var(--color-edge);
 }
 
-.layers-panel__slider::-webkit-slider-runnable-track {
+.ps-layers-panel__slider::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
   background: var(--layers-opacity-track);
 }
 
-.layers-panel__slider::-moz-range-track {
+.ps-layers-panel__slider::-moz-range-track {
   height: 4px;
   border-radius: 2px;
   background: var(--layers-opacity-track);
 }
 
-.layers-panel__slider::-webkit-slider-thumb {
+.ps-layers-panel__slider::-webkit-slider-thumb {
   appearance: none;
   width: 12px;
   height: 12px;
@@ -694,7 +700,7 @@ watch(
   background: var(--color-on-accent);
 }
 
-.layers-panel__slider::-moz-range-thumb {
+.ps-layers-panel__slider::-moz-range-thumb {
   box-sizing: border-box;
   width: 12px;
   height: 12px;
@@ -703,22 +709,22 @@ watch(
   background: var(--color-on-accent);
 }
 
-.layers-panel__slider:disabled::-webkit-slider-thumb {
+.ps-layers-panel__slider:disabled::-webkit-slider-thumb {
   visibility: hidden;
 }
 
-.layers-panel__slider:disabled::-moz-range-thumb {
+.ps-layers-panel__slider:disabled::-moz-range-thumb {
   visibility: hidden;
 }
 
-.layers-panel__slider:focus-visible,
-.layers-panel__search:focus-within,
-.layers-panel__opacity:focus-within {
+.ps-layers-panel__slider:focus-visible,
+.ps-layers-panel__search:focus-within,
+.ps-layers-panel__opacity:focus-within {
   border-color: var(--color-focus-border);
   outline: 1px solid var(--color-focus-border);
 }
 
-.layers-panel__opacity input:enabled::-webkit-inner-spin-button {
+.ps-layers-panel__opacity input:enabled::-webkit-inner-spin-button {
   opacity: 1;
 }
 </style>

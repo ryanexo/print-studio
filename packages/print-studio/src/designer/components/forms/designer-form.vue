@@ -6,9 +6,12 @@ import { computed, useSlots } from 'vue'
 import type { SFormSchema, SFormValues } from '@/components/s-form'
 
 import { SForm } from '@/components/s-form'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 
 import { designerFormProps } from './form-presentation'
 import './form-presentation.css'
+
+const bem = useClassPrefix()
 
 const props = defineProps<{
   formProps?: Record<string, unknown>
@@ -28,7 +31,7 @@ const mergedFormProps = computed(() => {
 <template>
   <s-form
     v-model="model"
-    class="designer-form"
+    :class="bem('designer-form')"
     :schema="schema"
     :form-props="mergedFormProps"
   >

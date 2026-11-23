@@ -68,11 +68,9 @@ export function usePanelInteractions(store: EditorStore) {
     const group = handle.closest<HTMLElement>('[data-dock-group]')
     const surface = handle.closest<HTMLElement>('[data-panel-surface]')
     const wholeColumn = !source.groupId
-    const fromPopout = surface?.classList.contains(
-      'panel-group__surface--popout',
-    )
+    const fromPopout = surface?.dataset.panelPopout === 'true'
     const collapsed = Boolean(
-      column?.classList.contains('panel-column--collapsed') && !surface,
+      column?.dataset.dockCollapsed === 'true' && !surface,
     )
     let origin = fromPopout ? surface : group
     if (wholeColumn) {

@@ -36,7 +36,11 @@ const sharedModules: Record<string, { exports: string[]; key: string }> = {
     key: 'editorRuntime',
   },
   'designer/context/editor-view': {
-    exports: ['bindEditorView', 'disposeEditorView'],
+    exports: [
+      'bindEditorView',
+      'disposeEditorView',
+      'getEditorViewClassPrefix',
+    ],
     key: 'editorView',
   },
   'designer/context/inspector-layout': {

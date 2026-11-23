@@ -26,7 +26,7 @@ export function useTableCells(options: {
       }
     },
     merges,
-    rootSelector: '.table-rows__grid',
+    rootSelector: '[data-table-rows-grid]',
     rows,
     tag: 'table-row-selection',
   })

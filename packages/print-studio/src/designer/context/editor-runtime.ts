@@ -15,6 +15,7 @@ import type { DocumentStoreOptions } from '@/designer/stores/document-store'
 import type { RegistryOptions } from '@/runtime/registries'
 
 import { createErrorRuntime } from '@/components/error-fallback/core'
+import { resolveClassPrefix } from '@/core/bem'
 import { TypedEventBus } from '@/core/events'
 import { CommandRegistry } from '@/designer/commands/command-registry'
 import { installDomainPlugins } from '@/designer/plugins/domain-builtins'
@@ -55,6 +56,7 @@ export type EditorRuntimeOptions = Omit<
 > &
   RegistryOptions &
   RuntimeConfigOptions & {
+    classPrefix?: string
     pluginPolicy?: PluginPolicy
   }
 
@@ -112,6 +114,7 @@ export function createEditorRuntime(
     output = browserOutput
     let disposed = false
     const context: EditorContext = {
+      classPrefix: resolveClassPrefix(options.classPrefix),
       commands: new CommandRegistry(() => context, events),
       dispose() {
         if (disposed) {

@@ -87,7 +87,7 @@ async function clickButton(wrapper: VueWrapper, text: string): Promise<void> {
 describe('data source dialog', () => {
   it('renders the basic data source guidance with the shared hint style', () => {
     const wrapper = mountDialog()
-    const hint = wrapper.findAll('.hint-text').find((element) => {
+    const hint = wrapper.findAll('.ps-hint-text').find((element) => {
       return element.text().includes('键名对应打印数据的顶层键')
     })
 
@@ -205,7 +205,7 @@ describe('data source dialog', () => {
     await clickButton(wrapper, '新建')
     expect(wrapper.findComponent(EmptyState).exists()).toBe(false)
 
-    const draftItem = wrapper.get('.data-source-manager__draft')
+    const draftItem = wrapper.get('.ps-data-source-manager__draft')
     expect(draftItem.text()).toContain('未命名数据源')
     expect(draftItem.text()).toContain('草稿')
     wrapper.getComponent(DesignerForm).vm.$emit('update:modelValue', {
@@ -227,8 +227,10 @@ describe('data source dialog', () => {
       .get('input[placeholder="搜索名称、键名或说明"]')
       .setValue('missing')
 
-    expect(wrapper.find('.data-source-manager__source').exists()).toBe(false)
-    expect(wrapper.get('.data-source-manager__draft').text()).toContain('草稿')
+    expect(wrapper.find('.ps-data-source-manager__source').exists()).toBe(false)
+    expect(wrapper.get('.ps-data-source-manager__draft').text()).toContain(
+      '草稿',
+    )
     expect(wrapper.getComponent(EmptyState).text()).toBe(
       '没有匹配的已保存数据源，请调整搜索条件',
     )
@@ -365,15 +367,17 @@ describe('data source dialog', () => {
     await nextTick()
     const search = wrapper.get('input[placeholder="搜索名称、键名或说明"]')
     await search.setValue('CUSTOMER')
-    expect(wrapper.findAll('.data-source-manager__source')).toHaveLength(1)
-    expect(wrapper.get('.data-source-manager__source').text()).toContain('客户')
+    expect(wrapper.findAll('.ps-data-source-manager__source')).toHaveLength(1)
+    expect(wrapper.get('.ps-data-source-manager__source').text()).toContain(
+      '客户',
+    )
     expect(
       wrapper.getComponent(DesignerForm).props('modelValue'),
     ).toMatchObject({ key: 'data' })
     await search.setValue('missing')
     expect(wrapper.text()).toContain('没有匹配的已保存数据源')
     await search.setValue('')
-    expect(wrapper.findAll('.data-source-manager__source')).toHaveLength(2)
+    expect(wrapper.findAll('.ps-data-source-manager__source')).toHaveLength(2)
   })
 
   it('keeps the draft when saving before a transition fails validation', async () => {

@@ -48,10 +48,10 @@ onScopeDispose(() => {
 </script>
 
 <template>
-  <main class="preview-case pg-page">
-    <div class="pg-toolbar">
+  <main class="ps-preview-case ps-pg-page">
+    <div class="ps-pg-toolbar">
       <button
-        class="pg-button"
+        class="ps-pg-button"
         :disabled="busy"
         type="button"
         @click="openPreview('iframe', false)"
@@ -59,7 +59,7 @@ onScopeDispose(() => {
         预览（全屏遮罩）
       </button>
       <button
-        class="pg-button"
+        class="ps-pg-button"
         :disabled="busy"
         type="button"
         @click="openPreview('iframe', true)"
@@ -67,7 +67,7 @@ onScopeDispose(() => {
         预览（嵌入容器）
       </button>
       <button
-        class="pg-button pg-button--primary"
+        class="ps-pg-button ps-pg-button--primary"
         :disabled="busy"
         type="button"
         @click="openPreview('designer', true)"
@@ -75,7 +75,7 @@ onScopeDispose(() => {
         designer 模式完整打印预览
       </button>
       <button
-        class="pg-button pg-button--ghost"
+        class="ps-pg-button ps-pg-button--ghost"
         :disabled="busy"
         type="button"
         @click="closePreview"
@@ -83,8 +83,8 @@ onScopeDispose(() => {
         关闭预览
       </button>
     </div>
-    <p class="pg-status" role="status">
-      <span class="pg-status__dot" />
+    <p class="ps-pg-status" role="status">
+      <span class="ps-pg-status__dot" />
       {{ status }}
     </p>
     <div ref="previewHost" data-testid="preview-container" />
@@ -92,7 +92,7 @@ onScopeDispose(() => {
 </template>
 
 <style scoped>
-.preview-case > [data-testid='preview-container'] {
+.ps-preview-case > [data-testid='preview-container'] {
   position: relative;
   flex: 1 1 0;
   min-height: 420px;

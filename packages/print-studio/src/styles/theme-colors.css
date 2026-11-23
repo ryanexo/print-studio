@@ -120,6 +120,8 @@
   --color-accent-subtle: var(--dark-primary-subtle);
   --color-accent-pulse: var(--dark-primary-light);
   --color-on-accent: var(--dark-text-on-primary);
+  --color-selected: var(--dark-primary-solid);
+  --color-on-selected: var(--dark-text-on-primary);
   --color-canvas: var(--dark-bg-canvas);
   --color-danger: var(--dark-text-danger);
   --color-danger-pulse: var(--dark-danger-light);
@@ -150,9 +152,9 @@
   --color-mask: var(--dark-bg-overlay);
   --color-menu-surface: var(--dark-bg-elevated);
   --color-menu-hover: var(--dark-bg-surface-hover);
-  --color-menu-selected: var(--dark-primary-light);
+  --color-menu-selected: var(--color-selected);
   --color-menu-foreground: var(--dark-text-primary);
-  --color-menu-selected-ink: var(--dark-text-link);
+  --color-menu-selected-ink: var(--color-on-selected);
   --color-menu-danger-hover: var(--dark-danger-light);
   --color-menu-danger-ink: var(--dark-text-danger);
   --color-selection-border: var(--dark-border-selected);
@@ -240,6 +242,8 @@
   --color-on-success: #ffffff;
   --color-on-warning: #ffffff;
   --color-accent-soft: var(--light-bg-active);
+  --color-selected: var(--light-bg-active);
+  --color-on-selected: var(--light-text-primary);
   --color-handle: #ffffff;
   --color-guide: #22d3ee;
   --color-grid: rgb(120 120 255 / 16%);

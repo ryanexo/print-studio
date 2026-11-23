@@ -49,13 +49,13 @@ describe('tool options', () => {
     }
     store.selection.set([node.id])
     const wrapper = mountOptions()
-    expect(wrapper.get('.options-bar__context').text()).toContain('编辑选区')
+    expect(wrapper.get('.ps-options-bar__context').text()).toContain('编辑选区')
     store.view.setTool('element:text')
     await nextTick()
-    expect(wrapper.get('.options-bar__context').text()).toContain('编辑选区')
+    expect(wrapper.get('.ps-options-bar__context').text()).toContain('编辑选区')
     store.view.setTool('element:rect')
     await nextTick()
-    expect(wrapper.get('.options-bar__context').text()).toBe(
+    expect(wrapper.get('.ps-options-bar__context').text()).toBe(
       '矩形 · 创建默认值',
     )
     expect(wrapper.find('[data-tool-option="fontSize"]').exists()).toBe(false)
@@ -76,7 +76,7 @@ describe('tool options', () => {
     store.selection.set([text.id, rect.id])
     const wrapper = mountOptions()
     expect(wrapper.findAllComponents(ToolOptionField)).toHaveLength(0)
-    expect(wrapper.get('.options-bar__context').text()).toContain('2')
+    expect(wrapper.get('.ps-options-bar__context').text()).toContain('2')
   })
   it('isolates nested tool defaults from created document elements', () => {
     store.element.updateToolProps('table', { pagination: { crossPage: false } })

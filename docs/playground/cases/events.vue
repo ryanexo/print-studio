@@ -56,32 +56,36 @@ onScopeDispose(() => {
 </script>
 
 <template>
-  <main class="events-demo pg-page">
-    <div class="pg-toolbar">
-      <button class="pg-button" type="button" @click="addPage">新增页面</button>
-      <button class="pg-button" type="button" @click="addText">添加文本</button>
-      <button class="pg-button" type="button" @click="undo">撤销</button>
-      <span class="pg-toolbar__spacer" />
+  <main class="ps-events-demo ps-pg-page">
+    <div class="ps-pg-toolbar">
+      <button class="ps-pg-button" type="button" @click="addPage">
+        新增页面
+      </button>
+      <button class="ps-pg-button" type="button" @click="addText">
+        添加文本
+      </button>
+      <button class="ps-pg-button" type="button" @click="undo">撤销</button>
+      <span class="ps-pg-toolbar__spacer" />
       <button
-        class="pg-button pg-button--ghost"
+        class="ps-pg-button ps-pg-button--ghost"
         type="button"
         @click="clearLogs"
       >
         清空日志
       </button>
     </div>
-    <p class="pg-status" role="status">
-      <span class="pg-status__dot" />
+    <p class="ps-pg-status" role="status">
+      <span class="ps-pg-status__dot" />
       页面、文本与撤销操作会触发下方事件日志
     </p>
-    <pre class="pg-log pg-log--fill events-demo__log">{{
+    <pre class="ps-pg-log ps-pg-log--fill ps-events-demo__log">{{
       logs.join('\n')
     }}</pre>
   </main>
 </template>
 
 <style scoped>
-.events-demo__log:empty::after {
+.ps-events-demo__log:empty::after {
   content: '等待事件…';
   color: var(--pg-text-tertiary);
 }

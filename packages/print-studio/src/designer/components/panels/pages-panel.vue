@@ -3,6 +3,7 @@ import { computed, ref, useId } from 'vue'
 
 import type { PagesPanelView } from '@/designer/stores/types'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
 import { useEditorContext } from '@/designer/context/editor-context'
@@ -12,6 +13,8 @@ import Icon from '../ui/icon.vue'
 import PanelFrame from '../ui/panel-frame.vue'
 import InspectorButton from './inspector-button.vue'
 import { resolveMenuAnchor } from './menu-anchor'
+
+const bem = useClassPrefix()
 
 const ctx = useEditorContext()
 const store = ctx.store()
@@ -176,12 +179,13 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
         :aria-selected="store.panel.pagesView === tab.id"
         :aria-controls="`${tabsId}-panel-${tab.id}`"
         :tabindex="store.panel.pagesView === tab.id ? 0 : -1"
-        class="pages-panel__tab flex h-7 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded border px-2 text-xs font-medium"
-        :class="
+        class="flex h-7 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded border px-2 text-xs font-medium"
+        :class="[
+          bem('pages-panel__tab'),
           store.panel.pagesView === tab.id
-            ? 'border-accent/40 bg-accent-soft font-semibold text-ink'
-            : 'border-transparent text-ink-dim hover:bg-panel-3 hover:text-ink active:bg-accent-subtle'
-        "
+            ? 'border-accent/40 bg-selected font-semibold text-on-selected'
+            : 'border-transparent text-ink-dim hover:bg-panel-3 hover:text-ink active:bg-accent-subtle',
+        ]"
         @click="store.panel.setPagesView(tab.id)"
       >
         <icon :name="tab.icon" class="size-4" />
@@ -210,17 +214,19 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
           v-for="row in pageRows"
           :key="row.id"
           :data-page-row="row.id"
-          class="pages-panel__row group flex h-9 items-center gap-1.5 border-b border-edge px-1.5 text-xs last:border-b-0"
-          :class="
-            row.active ? 'bg-accent-solid text-on-accent' : 'hover:bg-panel-3'
-          "
+          class="group flex h-9 items-center gap-1.5 border-b border-edge px-1.5 text-xs last:border-b-0"
+          :class="[
+            bem('pages-panel__row'),
+            row.active ? 'bg-accent-solid text-on-accent' : 'hover:bg-panel-3',
+          ]"
           @click="execute('page.activate', row.id)"
           @dblclick="execute('file.pageSetup', row.id)"
           @contextmenu.stop.prevent="onPageContextMenu($event, row.id)"
         >
           <button
             type="button"
-            class="pages-panel__primary flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left"
+            class="flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left"
+            :class="bem('pages-panel__primary')"
             :aria-current="row.active ? 'page' : undefined"
             :title="row.summary"
           >
@@ -234,7 +240,8 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
             :class="{
               'bg-white/15': row.active,
               'bg-accent-soft text-ink': !row.active && row.usesCustomTemplate,
-              'bg-panel-3 text-ink-dim': !row.active && !row.usesCustomTemplate,
+              'bg-(--td-bg-color-specialcomponent) text-ink-dim':
+                !row.active && !row.usesCustomTemplate,
             }"
             :title="
               trans('designer.pagesPanel.appliedTemplateTitle', {
@@ -289,13 +296,17 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
           v-for="row in templateRows"
           :key="row.id"
           :data-template-id="row.id"
-          class="pages-panel__row group flex h-9 items-center gap-1.5 border-b border-edge px-1.5 text-xs last:border-b-0"
-          :class="row.editing ? 'bg-accent-soft' : 'hover:bg-panel-3'"
+          class="group flex h-9 items-center gap-1.5 border-b border-edge px-1.5 text-xs last:border-b-0"
+          :class="[
+            bem('pages-panel__row'),
+            row.editing ? 'bg-accent-soft' : 'hover:bg-panel-3',
+          ]"
           @contextmenu.stop.prevent="onTemplateContextMenu($event, row.id)"
         >
           <button
             type="button"
-            class="pages-panel__primary flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm px-1.5 text-left"
+            class="flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm px-1.5 text-left"
+            :class="bem('pages-panel__primary')"
             :aria-current="row.editing ? 'true' : undefined"
             :title="row.name"
             @click="execute('template.enterEdit', row.id)"
@@ -304,7 +315,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
             <span class="truncate font-medium">{{ row.name }}</span>
           </button>
           <span
-            class="shrink-0 rounded-sm bg-panel-3 px-1.5 py-0.5 text-caption text-ink-dim"
+            class="shrink-0 rounded-sm bg-(--td-bg-color-specialcomponent) px-1.5 py-0.5 text-caption text-ink-dim"
           >
             {{
               row.builtin
@@ -346,8 +357,8 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
 </template>
 
 <style scoped>
-.pages-panel__tab:focus-visible,
-.pages-panel__primary:focus-visible {
+.ps-pages-panel__tab:focus-visible,
+.ps-pages-panel__primary:focus-visible {
   outline: 1px solid var(--color-focus-border);
   outline-offset: -2px;
 }

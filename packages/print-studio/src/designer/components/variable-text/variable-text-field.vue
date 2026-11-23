@@ -15,6 +15,7 @@ import {
 import type { BindingVariable } from '@/core/binding-expression'
 
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import {
   parseBindingVariable,
@@ -29,6 +30,8 @@ import Icon from '../ui/icon.vue'
 import { useVariableTextBindings } from './use-variable-text-bindings'
 import { useVariableTextEditor } from './use-variable-text-editor'
 import VariableFormatterEditor from './variable-formatter-editor.vue'
+
+const bem = useClassPrefix()
 
 const props = defineProps<{
   actionsStyle?: CSSProperties
@@ -140,7 +143,7 @@ function onEditorClick(event: MouseEvent): void {
   const target = event.target
   const chip =
     target instanceof Element
-      ? target.closest<HTMLElement>('.variable-text__chip')
+      ? target.closest<HTMLElement>('[data-expression]')
       : null
   if (!chip || !editorRef.value?.contains(chip)) {
     closeFormatterEditor()
@@ -253,11 +256,11 @@ useKeyboardShortcuts(
 )
 
 onClickOutside(formatterRef, closeFormatterEditor, {
-  ignore: [editorRef, '.t-popup'],
+  ignore: [editorRef, '[data-td-popup]'],
 })
 
 onClickOutside(wrapperRef, onOutsideClick, {
-  ignore: [formatterRef, '.t-popup'],
+  ignore: [formatterRef, '[data-td-popup]'],
 })
 
 defineExpose({
@@ -296,19 +299,23 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="wrapperRef"
-    class="variable-text relative w-full min-w-0 rounded-[var(--td-radius-default)] [border:1px_solid_var(--td-border-level-2-color,_var(--color-edge))] [background:var(--td-bg-color-specialcomponent,_var(--color-app))] hover:[border-color:var(--color-accent)]"
-    :class="{
-      'variable-text--disabled': disabled,
-      'variable-text--editable': editable,
-      'variable-text--inline': inline,
-      'variable-text--multiline': multiline,
-    }"
+    class="relative w-full min-w-0 rounded-[var(--td-radius-default)] [border:1px_solid_var(--td-border-level-2-color,_var(--color-edge))] [background:var(--td-bg-color-specialcomponent,_var(--color-app))] hover:[border-color:var(--color-accent)]"
+    :class="[
+      bem('variable-text'),
+      {
+        [bem('variable-text--disabled')]: disabled,
+        [bem('variable-text--editable')]: editable,
+        [bem('variable-text--inline')]: inline,
+        [bem('variable-text--multiline')]: multiline,
+      },
+    ]"
     @focusout="checkFocusOutside"
     @pointerdown.self="onWrapperPointerDown"
   >
     <div
       ref="editorRef"
-      class="variable-text__editor box-border border-0 bg-transparent text-ink text-xs whitespace-nowrap overflow-hidden [min-height:calc(var(--td-comp-size-m)_-_2px)] [padding:4px_8px] [line-height:22px] outline-none [cursor:text]"
+      class="box-border border-0 bg-transparent text-ink text-xs whitespace-nowrap overflow-hidden [min-height:calc(var(--td-comp-size-m)_-_2px)] [padding:4px_8px] [line-height:22px] outline-none [cursor:text]"
+      :class="bem('variable-text__editor')"
       role="textbox"
       spellcheck="false"
       :contenteditable="editable"
@@ -330,12 +337,13 @@ onBeforeUnmount(() => {
     ></div>
     <div
       v-if="editable"
-      class="variable-text__actions absolute flex items-center justify-center top-0.25 right-0.25 bottom-0.25 w-8 [border-left:1px_solid_var(--td-border-level-2-color,_var(--color-edge))]"
+      class="absolute flex items-center justify-center top-0.25 right-0.25 bottom-0.25 w-8 [border-left:1px_solid_var(--td-border-level-2-color,_var(--color-edge))]"
+      :class="bem('variable-text__actions')"
       :style="actionsStyle"
       @pointerdown.stop
     >
       <t-button
-        class="variable-text__insert"
+        :class="bem('variable-text__insert')"
         variant="text"
         theme="primary"
         shape="square"
@@ -356,7 +364,8 @@ onBeforeUnmount(() => {
       placement="bottom-left"
     >
       <span
-        class="variable-text__anchor absolute pointer-events-none"
+        class="absolute pointer-events-none"
+        :class="bem('variable-text__anchor')"
         :style="anchorStyle"
         aria-hidden="true"
       ></span>
@@ -389,10 +398,10 @@ onBeforeUnmount(() => {
 <style src="./variable-text-chip.css"></style>
 
 <style scoped>
-.variable-text--editable .variable-text__editor {
+.ps-variable-text--editable .ps-variable-text__editor {
   width: calc(100% - 32px);
 }
-.variable-text--multiline .variable-text__editor {
+.ps-variable-text--multiline .ps-variable-text__editor {
   min-height: 72px;
   max-height: 200px;
   overflow-y: auto;
@@ -400,25 +409,26 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 
-.variable-text:focus-within {
+.ps-variable-text:focus-within {
   border-color: var(--color-accent);
   box-shadow: 0 0 0 2px var(--color-accent-soft);
 }
-.variable-text__editor[data-empty='true']::before {
+.ps-variable-text__editor[data-empty='true']::before {
   content: attr(data-placeholder);
   color: var(--color-ink-dim);
   pointer-events: none;
 }
-.variable-text--disabled .variable-text__editor {
+.ps-variable-text--disabled .ps-variable-text__editor {
   opacity: 0.6;
   cursor: not-allowed;
 }
-.variable-text__editor :deep(.variable-text__chip) {
+.ps-variable-text__editor :deep(.ps-variable-text__chip) {
   user-select: all;
   cursor: pointer;
 }
 
-.variable-text--multiline:not(.variable-text--inline) .variable-text__actions {
+.ps-variable-text--multiline:not(.ps-variable-text--inline)
+  .ps-variable-text__actions {
   bottom: auto;
   height: 32px;
   border-left: 0;

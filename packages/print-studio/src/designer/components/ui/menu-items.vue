@@ -4,10 +4,12 @@ import type {
   MenuItemAction,
 } from '@/designer/commands/menu-types'
 
-import { MENU_KEEP_OPEN_CLASS } from '@/designer/commands/menu-interaction'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { trans } from '@/locales/runtime'
 
 import Icon from './icon.vue'
+
+const bem = useClassPrefix()
 
 defineProps<{ items: ContextMenuItem[] }>()
 const emit = defineEmits<{ select: [item: MenuItemAction] }>()
@@ -35,13 +37,15 @@ function onSelect(item: MenuItemAction): void {
     <div v-if="item.type === 'divider'" class="my-1 h-px bg-edge"></div>
     <div
       v-else-if="item.type === 'segment'"
-      class="menu-items__segment flex items-center gap-2 px-2 py-2 whitespace-nowrap"
-      :class="MENU_KEEP_OPEN_CLASS"
+      class="flex items-center gap-2 px-2 py-2 whitespace-nowrap"
+      :class="bem('menu-items__segment')"
+      data-menu-keep-open
     >
       <icon :name="item.icon ?? 'dots'" class="h-3.5 w-3.5 shrink-0" />
       <span>{{ item.label }}</span>
       <div
-        class="menu-items__segments inline-flex ml-auto p-0.5 border border-edge bg-panel-3 rounded"
+        class="inline-flex ml-auto p-0.5 border border-edge bg-panel-2 rounded"
+        :class="bem('menu-items__segments')"
         role="group"
         :aria-label="item.label"
       >
@@ -52,8 +56,11 @@ function onSelect(item: MenuItemAction): void {
           :data-command="option.commandId"
           :disabled="option.disabled"
           :aria-pressed="option.checked"
-          class="menu-items__option rounded-xs text-ink-dim disabled:text-ink-disabled [padding:3px_7px] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:[outline-offset:2px] hover:bg-panel-2 hover:text-ink"
-          :class="{ 'menu-items__option--checked': option.checked }"
+          class="rounded-xs text-ink-dim disabled:text-ink-disabled [padding:3px_7px] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:[outline-offset:2px] hover:bg-panel-3 hover:text-ink"
+          :class="[
+            bem('menu-items__option'),
+            { [bem('menu-items__option--checked')]: option.checked },
+          ]"
           @click="onSelect(option)"
         >
           {{ option.label }}
@@ -63,8 +70,8 @@ function onSelect(item: MenuItemAction): void {
     <button
       v-else-if="item.type === 'item'"
       :data-command="item.commandId"
-      class="menu-items__item flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs"
-      :class="menuItemClass(item)"
+      class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs"
+      :class="[bem('menu-items__item'), menuItemClass(item)]"
       :title="item.help"
       :disabled="item.disabled"
       @click="onSelect(item)"
@@ -73,13 +80,15 @@ function onSelect(item: MenuItemAction): void {
       <span class="flex-1">{{ item.label }}</span>
       <span
         v-if="item.checked !== undefined"
-        class="menu-items__check text-caption text-accent"
+        class="text-caption text-accent"
+        :class="bem('menu-items__check')"
       >
         {{ item.checked ? trans('designer.menuBar.checkedIndicator') : '' }}
       </span>
       <span
         v-else-if="item.shortcut"
-        class="menu-items__shortcut text-caption text-ink-muted"
+        class="text-caption text-ink-muted"
+        :class="bem('menu-items__shortcut')"
       >
         {{ item.shortcut }}
       </span>
@@ -103,15 +112,15 @@ function onSelect(item: MenuItemAction): void {
 </template>
 
 <style scoped>
-.menu-items__option--checked,
-.menu-items__option--checked:hover {
+.ps-menu-items__option--checked,
+.ps-menu-items__option--checked:hover {
   background: var(--color-menu-selected);
   color: var(--color-menu-selected-ink);
 }
 
 /* 悬停时勾选和快捷键沿用菜单项前景色。 */
-.menu-items__item:not(:disabled):hover .menu-items__check,
-.menu-items__item:not(:disabled):hover .menu-items__shortcut {
+.ps-menu-items__item:not(:disabled):hover .ps-menu-items__check,
+.ps-menu-items__item:not(:disabled):hover .ps-menu-items__shortcut {
   color: inherit;
 }
 </style>

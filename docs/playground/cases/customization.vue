@@ -47,15 +47,17 @@ onScopeDispose(() => studio.dispose())
 </script>
 
 <template>
-  <main class="customization-demo pg-page">
-    <div class="pg-toolbar">
-      <button class="pg-button" type="button" @click="addBrandBlock">
+  <main class="ps-customization-demo ps-pg-page">
+    <div class="ps-pg-toolbar">
+      <button class="ps-pg-button" type="button" @click="addBrandBlock">
         添加品牌色块
       </button>
-      <button class="pg-button" type="button" @click="addText">添加文本</button>
-      <span class="pg-toolbar__spacer" />
+      <button class="ps-pg-button" type="button" @click="addText">
+        添加文本
+      </button>
+      <span class="ps-pg-toolbar__spacer" />
       <button
-        class="pg-button pg-button--primary"
+        class="ps-pg-button ps-pg-button--primary"
         :disabled="busy"
         type="button"
         @click="renderHtml"
@@ -63,17 +65,17 @@ onScopeDispose(() => studio.dispose())
         输出 HTML
       </button>
     </div>
-    <p class="pg-status" role="status">
-      <span class="pg-status__dot" />
+    <p class="ps-pg-status" role="status">
+      <span class="ps-pg-status__dot" />
       {{ status }}
     </p>
-    <div class="pg-designer-frame customization-demo__designer">
+    <div class="ps-pg-designer-frame ps-customization-demo__designer">
       <PrintDesigner :studio="studio" :plugins="plugins" />
     </div>
-    <section v-if="html" class="customization-demo__result">
+    <section v-if="html" class="ps-customization-demo__result">
       <iframe
         :srcdoc="html"
-        class="customization-demo__frame"
+        class="ps-customization-demo__frame"
         sandbox=""
         title="自定义元素 HTML 输出"
       />
@@ -82,7 +84,7 @@ onScopeDispose(() => studio.dispose())
 </template>
 
 <style scoped>
-.customization-demo__result {
+.ps-customization-demo__result {
   flex: none;
   height: 240px;
   border: 1px solid var(--pg-border);
@@ -91,7 +93,7 @@ onScopeDispose(() => studio.dispose())
   overflow: hidden;
 }
 
-.customization-demo__frame {
+.ps-customization-demo__frame {
   display: block;
   width: 100%;
   height: 100%;

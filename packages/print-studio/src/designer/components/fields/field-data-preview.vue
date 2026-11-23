@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import type { ElementNode } from '@/core/types'
 import type { TableColumn } from '@/elements/table/table-style'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import {
   createChildContext,
   createDataContext,
@@ -15,6 +16,7 @@ import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
 /** 数据预览行数上限：面板内示意前几行即可 */
+const bem = useClassPrefix()
 const PREVIEW_ROW_LIMIT = 5
 
 const props = defineProps<{
@@ -76,7 +78,10 @@ function cellValue(item: unknown, index: number, bind?: string): string {
 </script>
 
 <template>
-  <div class="field-data-preview flex min-h-16 min-w-0 w-full flex-col gap-2">
+  <div
+    class="flex min-h-16 min-w-0 w-full flex-col gap-2"
+    :class="bem('field-data-preview')"
+  >
     <hint-text
       v-if="!rowsBinding"
       :text="trans('designer.fieldDataPreview.unboundTitle')"
@@ -87,15 +92,21 @@ function cellValue(item: unknown, index: number, bind?: string): string {
     />
     <template v-else>
       <div
-        class="field-data-preview__table border border-edge overflow-hidden rounded-[var(--td-radius-default)]"
+        class="border border-edge overflow-hidden rounded-[var(--td-radius-default)]"
+        :class="bem('field-data-preview__table')"
       >
         <div
-          class="field-data-preview__row field-data-preview__row--head grid min-h-6 min-w-0 items-center text-ink-dim text-compact bg-(--td-bg-color-secondarycontainer) [grid-template-columns:repeat(auto-fit,_minmax(0,_1fr))]"
+          class="grid min-h-6 min-w-0 items-center text-ink-dim text-compact bg-(--td-bg-color-secondarycontainer) [grid-template-columns:repeat(auto-fit,_minmax(0,_1fr))]"
+          :class="[
+            bem('field-data-preview__row'),
+            bem('field-data-preview__row--head'),
+          ]"
         >
           <span
             v-for="(column, index) in columns"
             :key="index"
-            class="field-data-preview__cell text-compact overflow-hidden whitespace-nowrap text-ellipsis [padding:3px_6px]"
+            class="text-compact overflow-hidden whitespace-nowrap text-ellipsis [padding:3px_6px]"
+            :class="bem('field-data-preview__cell')"
             :title="column.title"
           >
             {{
@@ -107,12 +118,14 @@ function cellValue(item: unknown, index: number, bind?: string): string {
         <div
           v-for="(item, rowIndex) in preview"
           :key="rowIndex"
-          class="field-data-preview__row grid min-h-6 min-w-0 items-center [grid-template-columns:repeat(auto-fit,_minmax(0,_1fr))]"
+          class="grid min-h-6 min-w-0 items-center [grid-template-columns:repeat(auto-fit,_minmax(0,_1fr))]"
+          :class="bem('field-data-preview__row')"
         >
           <span
             v-for="(column, colIndex) in columns"
             :key="colIndex"
-            class="field-data-preview__cell text-compact overflow-hidden whitespace-nowrap text-ellipsis [padding:3px_6px]"
+            class="text-compact overflow-hidden whitespace-nowrap text-ellipsis [padding:3px_6px]"
+            :class="bem('field-data-preview__cell')"
             :title="cellValue(item, rowIndex, column.bind)"
           >
             {{ cellValue(item, rowIndex, column.bind) }}
@@ -132,7 +145,7 @@ function cellValue(item: unknown, index: number, bind?: string): string {
 </template>
 
 <style scoped>
-.field-data-preview__row + .field-data-preview__row {
+.ps-field-data-preview__row + .ps-field-data-preview__row {
   border-top: 1px solid var(--color-edge);
 }
 </style>

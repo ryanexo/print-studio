@@ -61,8 +61,8 @@ async function print() {
 </script>
 
 <template>
-  <main class="quick-start">
-    <div class="quick-start__actions">
+  <main class="ps-quick-start">
+    <div class="ps-quick-start__actions">
       <button :disabled="busy" @click="save">保存模板</button>
       <button :disabled="busy" @click="restore">恢复模板</button>
       <button :disabled="busy" @click="preview">预览</button>
@@ -74,7 +74,7 @@ async function print() {
 </template>
 
 <style scoped>
-.quick-start {
+.ps-quick-start {
   box-sizing: border-box;
   height: 90vh;
   min-width: 800px;
@@ -94,14 +94,14 @@ async function print() {
     sans-serif;
 }
 
-.quick-start__actions {
+.ps-quick-start__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.quick-start__actions button {
+.ps-quick-start__actions button {
   height: 30px;
   padding: 0 14px;
   background: #fff;
@@ -116,17 +116,17 @@ async function print() {
     background-color 0.15s;
 }
 
-.quick-start__actions button:hover:not(:disabled) {
+.ps-quick-start__actions button:hover:not(:disabled) {
   border-color: #1473e6;
   color: #1473e6;
 }
 
-.quick-start__actions button:disabled {
+.ps-quick-start__actions button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.quick-start__status {
+.ps-quick-start__status {
   margin-left: auto;
   color: #646a73;
   font-weight: 400;

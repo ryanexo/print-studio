@@ -236,17 +236,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="pg-editor">
-    <header class="pg-editor__toolbar">
-      <div class="pg-editor__brand">
-        <span class="pg-editor__logo" aria-hidden="true">P</span>
-        <span class="pg-editor__name">Print Studio Playground</span>
+  <div class="ps-pg-editor">
+    <header class="ps-pg-editor__toolbar">
+      <div class="ps-pg-editor__brand">
+        <span class="ps-pg-editor__logo" aria-hidden="true">P</span>
+        <span class="ps-pg-editor__name">Print Studio Playground</span>
       </div>
-      <div class="pg-editor__actions">
-        <label class="pg-editor__field">
+      <div class="ps-pg-editor__actions">
+        <label class="ps-pg-editor__field">
           示例
           <select
-            class="pg-editor__select"
+            class="ps-pg-editor__select"
             :disabled="isChangingExample"
             :value="state.exampleId"
             @change="switchExample"
@@ -261,7 +261,7 @@ onBeforeUnmount(() => {
           </select>
         </label>
         <button
-          class="pg-editor__button pg-editor__button--primary"
+          class="ps-pg-editor__button ps-pg-editor__button--primary"
           type="button"
           :disabled="state.running || !editorReady || isChangingExample"
           @click="runNow"
@@ -269,24 +269,32 @@ onBeforeUnmount(() => {
           ▶ 运行
           <kbd>Ctrl+↵</kbd>
         </button>
-        <label class="pg-editor__toggle">
+        <label class="ps-pg-editor__toggle">
           <input v-model="state.autoRun" type="checkbox" />
           自动运行
         </label>
-        <button class="pg-editor__button" type="button" @click="resetExample">
+        <button
+          class="ps-pg-editor__button"
+          type="button"
+          @click="resetExample"
+        >
           重置
         </button>
-        <button class="pg-editor__button" type="button" @click="copyCurrent">
+        <button class="ps-pg-editor__button" type="button" @click="copyCurrent">
           复制
         </button>
         <button
-          class="pg-editor__button"
+          class="ps-pg-editor__button"
           type="button"
           @click="fileInput?.click()"
         >
           导入
         </button>
-        <button class="pg-editor__button" type="button" @click="exportCurrent">
+        <button
+          class="ps-pg-editor__button"
+          type="button"
+          @click="exportCurrent"
+        >
           导出
         </button>
         <input
@@ -297,9 +305,9 @@ onBeforeUnmount(() => {
           @change="importFile"
         />
         <!-- 布局切换固定在工具栏：预览面板隐藏后仍可恢复原始布局 -->
-        <div class="pg-editor__layout">
+        <div class="ps-pg-editor__layout">
           <button
-            :class="{ 'is-active': layout === 'editor' }"
+            :data-active="layout === 'editor'"
             type="button"
             title="仅编辑器"
             @click="layout = 'editor'"
@@ -307,7 +315,7 @@ onBeforeUnmount(() => {
             代码
           </button>
           <button
-            :class="{ 'is-active': layout === 'split' }"
+            :data-active="layout === 'split'"
             type="button"
             title="分栏"
             @click="layout = 'split'"
@@ -315,7 +323,7 @@ onBeforeUnmount(() => {
             分栏
           </button>
           <button
-            :class="{ 'is-active': layout === 'preview' }"
+            :data-active="layout === 'preview'"
             type="button"
             title="仅预览"
             @click="layout = 'preview'"
@@ -324,20 +332,20 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <span
-          class="pg-editor__status"
-          :class="`pg-editor__status--${lastStatus}`"
+          class="ps-pg-editor__status"
+          :class="`ps-pg-editor__status--${lastStatus}`"
         >
           {{ statusText }}
         </span>
       </div>
     </header>
 
-    <div class="pg-editor__main" :class="`pg-editor__main--${layout}`">
-      <aside class="pg-editor__files">
-        <div class="pg-editor__files-head">
+    <div class="ps-pg-editor__main" :class="`ps-pg-editor__main--${layout}`">
+      <aside class="ps-pg-editor__files">
+        <div class="ps-pg-editor__files-head">
           <span>文件</span>
           <button
-            class="pg-editor__icon"
+            class="ps-pg-editor__icon"
             type="button"
             title="新建文件"
             @click="promptCreate"
@@ -345,14 +353,14 @@ onBeforeUnmount(() => {
             ＋
           </button>
         </div>
-        <ul class="pg-editor__file-list">
+        <ul class="ps-pg-editor__file-list">
           <li
             v-for="name in store.fileList.value"
             :key="name"
-            :class="{ 'is-active': name === state.activeFile }"
+            :data-active="name === state.activeFile"
           >
             <button
-              class="pg-editor__file"
+              class="ps-pg-editor__file"
               type="button"
               @click="state.activeFile = name"
             >
@@ -360,10 +368,10 @@ onBeforeUnmount(() => {
             </button>
             <span
               v-if="!store.isReadOnly(name) && name !== 'main.js'"
-              class="pg-editor__file-ops"
+              class="ps-pg-editor__file-ops"
             >
               <button
-                class="pg-editor__icon"
+                class="ps-pg-editor__icon"
                 type="button"
                 title="重命名"
                 @click="promptRename(name)"
@@ -371,7 +379,7 @@ onBeforeUnmount(() => {
                 ✎
               </button>
               <button
-                class="pg-editor__icon"
+                class="ps-pg-editor__icon"
                 type="button"
                 title="删除"
                 @click="promptDelete(name)"
@@ -381,7 +389,7 @@ onBeforeUnmount(() => {
             </span>
             <span
               v-else-if="store.isReadOnly(name)"
-              class="pg-editor__file-ro"
+              class="ps-pg-editor__file-ro"
               title="沙盒文件（只读）"
             >
               只读
@@ -390,7 +398,7 @@ onBeforeUnmount(() => {
         </ul>
       </aside>
 
-      <section v-show="layout !== 'preview'" class="pg-editor__code">
+      <section v-show="layout !== 'preview'" class="ps-pg-editor__code">
         <MonacoView
           :file-name="state.activeFile"
           :files="state.files"
@@ -402,11 +410,11 @@ onBeforeUnmount(() => {
         />
       </section>
 
-      <section v-show="layout !== 'editor'" class="pg-editor__preview">
-        <div class="pg-editor__preview-head">
+      <section v-show="layout !== 'editor'" class="ps-pg-editor__preview">
+        <div class="ps-pg-editor__preview-head">
           <span>预览</span>
         </div>
-        <div class="pg-editor__preview-body">
+        <div class="ps-pg-editor__preview-body">
           <RunnerFrame
             ref="runnerRef"
             @log="onLog"
@@ -416,11 +424,11 @@ onBeforeUnmount(() => {
           />
           <div
             v-if="outputActions?.print || outputActions?.pdf"
-            class="pg-editor__floating-actions"
+            class="ps-pg-editor__floating-actions"
           >
             <button
               v-if="outputActions?.print"
-              class="pg-editor__floating-button"
+              class="ps-pg-editor__floating-button"
               type="button"
               @click="printOutput"
             >
@@ -428,7 +436,7 @@ onBeforeUnmount(() => {
             </button>
             <button
               v-if="outputActions?.pdf"
-              class="pg-editor__floating-button"
+              class="ps-pg-editor__floating-button"
               type="button"
               @click="exportPdf"
             >
@@ -439,37 +447,34 @@ onBeforeUnmount(() => {
       </section>
     </div>
 
-    <footer
-      class="pg-editor__console"
-      :class="{ 'is-collapsed': !consoleOpen }"
-    >
-      <div class="pg-editor__console-head">
+    <footer class="ps-pg-editor__console" :data-collapsed="!consoleOpen">
+      <div class="ps-pg-editor__console-head">
         <button
-          class="pg-editor__console-toggle"
+          class="ps-pg-editor__console-toggle"
           type="button"
           @click="consoleOpen = !consoleOpen"
         >
           控制台
-          <span v-if="errorCount > 0" class="pg-editor__badge">
+          <span v-if="errorCount > 0" class="ps-pg-editor__badge">
             {{ errorCount }}
           </span>
-          <span class="pg-editor__console-arrow">
+          <span class="ps-pg-editor__console-arrow">
             {{ consoleOpen ? '▾' : '▸' }}
           </span>
         </button>
-        <button class="pg-editor__button" type="button" @click="clearLogs">
+        <button class="ps-pg-editor__button" type="button" @click="clearLogs">
           清空
         </button>
       </div>
-      <div v-show="consoleOpen" class="pg-editor__console-body">
-        <div v-if="logs.length === 0" class="pg-editor__console-empty">
+      <div v-show="consoleOpen" class="ps-pg-editor__console-body">
+        <div v-if="logs.length === 0" class="ps-pg-editor__console-empty">
           暂无日志。console 输出与运行错误将显示在这里。
         </div>
         <div
           v-for="(log, index) in logs"
           :key="index"
-          class="pg-editor__log"
-          :class="`pg-editor__log--${log.level}`"
+          class="ps-pg-editor__log"
+          :class="`ps-pg-editor__log--${log.level}`"
         >
           {{ log.text }}
         </div>
@@ -479,7 +484,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.pg-editor {
+.ps-pg-editor {
   /* 根节点直接挂在 #app 下，用 100% 高度而非 flex:1 */
   height: 100%;
   min-height: 0;
@@ -490,7 +495,7 @@ onBeforeUnmount(() => {
 }
 
 /* ---- 工具栏 ---- */
-.pg-editor__toolbar {
+.ps-pg-editor__toolbar {
   flex: none;
   display: flex;
   align-items: center;
@@ -502,13 +507,13 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--pg-border);
 }
 
-.pg-editor__brand {
+.ps-pg-editor__brand {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.pg-editor__logo {
+.ps-pg-editor__logo {
   width: 22px;
   height: 22px;
   display: flex;
@@ -521,19 +526,19 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
-.pg-editor__name {
+.ps-pg-editor__name {
   font-size: 14px;
   font-weight: 600;
 }
 
-.pg-editor__actions {
+.ps-pg-editor__actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.pg-editor__field {
+.ps-pg-editor__field {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -541,7 +546,7 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 
-.pg-editor__select {
+.ps-pg-editor__select {
   height: 28px;
   padding: 0 8px;
   border: 1px solid var(--pg-border-strong);
@@ -551,7 +556,7 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 
-.pg-editor__button {
+.ps-pg-editor__button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -570,34 +575,34 @@ onBeforeUnmount(() => {
     background-color 0.15s;
 }
 
-.pg-editor__button:hover {
+.ps-pg-editor__button:hover {
   border-color: var(--pg-accent);
   color: var(--pg-accent-strong);
 }
 
-.pg-editor__button--primary {
+.ps-pg-editor__button--primary {
   background: var(--pg-accent);
   border-color: var(--pg-accent);
   color: #fff;
 }
 
-.pg-editor__button--primary:hover {
+.ps-pg-editor__button--primary:hover {
   background: var(--pg-accent-strong);
   color: #fff;
 }
 
-.pg-editor__button:disabled {
+.ps-pg-editor__button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
-.pg-editor__button kbd {
+.ps-pg-editor__button kbd {
   font-family: var(--pg-mono);
   font-size: 10px;
   opacity: 0.75;
 }
 
-.pg-editor__toggle {
+.ps-pg-editor__toggle {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -606,25 +611,25 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.pg-editor__status {
+.ps-pg-editor__status {
   font-size: 12px;
   color: var(--pg-text-tertiary);
 }
 
-.pg-editor__status--done {
+.ps-pg-editor__status--done {
   color: var(--pg-success);
 }
 
-.pg-editor__status--error {
+.ps-pg-editor__status--error {
   color: var(--pg-danger);
 }
 
-.pg-editor__status--running {
+.ps-pg-editor__status--running {
   color: var(--pg-accent-strong);
 }
 
 /* ---- 主区 ---- */
-.pg-editor__main {
+.ps-pg-editor__main {
   flex: 1;
   min-height: 0;
   display: grid;
@@ -633,25 +638,25 @@ onBeforeUnmount(() => {
   padding: 8px 10px;
 }
 
-.pg-editor__main--editor {
+.ps-pg-editor__main--editor {
   grid-template-columns: 170px minmax(0, 1fr);
 }
 
-.pg-editor__main--editor .pg-editor__preview {
+.ps-pg-editor__main--editor .ps-pg-editor__preview {
   display: none;
 }
 
-.pg-editor__main--preview {
+.ps-pg-editor__main--preview {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.pg-editor__main--preview .pg-editor__files,
-.pg-editor__main--preview .pg-editor__code {
+.ps-pg-editor__main--preview .ps-pg-editor__files,
+.ps-pg-editor__main--preview .ps-pg-editor__code {
   display: none;
 }
 
 /* ---- 文件树 ---- */
-.pg-editor__files {
+.ps-pg-editor__files {
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -661,7 +666,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-.pg-editor__files-head {
+.ps-pg-editor__files-head {
   flex: none;
   display: flex;
   align-items: center;
@@ -672,7 +677,7 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--pg-border);
 }
 
-.pg-editor__file-list {
+.ps-pg-editor__file-list {
   flex: 1;
   margin: 0;
   padding: 4px;
@@ -680,17 +685,17 @@ onBeforeUnmount(() => {
   overflow-y: auto;
 }
 
-.pg-editor__file-list li {
+.ps-pg-editor__file-list li {
   display: flex;
   align-items: center;
   border-radius: var(--pg-radius-small);
 }
 
-.pg-editor__file-list li.is-active {
+.ps-pg-editor__file-list li[data-active='true'] {
   background: var(--pg-accent-soft);
 }
 
-.pg-editor__file {
+.ps-pg-editor__file {
   flex: 1;
   min-width: 0;
   padding: 5px 8px;
@@ -706,23 +711,23 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.pg-editor__file-ops {
+.ps-pg-editor__file-ops {
   display: none;
   gap: 2px;
   padding-right: 4px;
 }
 
-.pg-editor__file-ro {
+.ps-pg-editor__file-ro {
   padding-right: 6px;
   color: var(--pg-text-tertiary);
   font-size: 10px;
 }
 
-.pg-editor__file-list li:hover .pg-editor__file-ops {
+.ps-pg-editor__file-list li:hover .ps-pg-editor__file-ops {
   display: inline-flex;
 }
 
-.pg-editor__icon {
+.ps-pg-editor__icon {
   width: 20px;
   height: 20px;
   display: inline-flex;
@@ -736,13 +741,13 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.pg-editor__icon:hover {
+.ps-pg-editor__icon:hover {
   background: var(--pg-panel-hover);
   color: var(--pg-text);
 }
 
 /* ---- 代码区 ---- */
-.pg-editor__code {
+.ps-pg-editor__code {
   min-height: 0;
   min-width: 0;
   border: 1px solid var(--pg-border);
@@ -752,7 +757,7 @@ onBeforeUnmount(() => {
 }
 
 /* ---- 预览区 ---- */
-.pg-editor__preview {
+.ps-pg-editor__preview {
   min-height: 0;
   min-width: 0;
   display: flex;
@@ -763,7 +768,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-.pg-editor__preview-head {
+.ps-pg-editor__preview-head {
   flex: none;
   display: flex;
   align-items: center;
@@ -774,12 +779,12 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--pg-border);
 }
 
-.pg-editor__layout {
+.ps-pg-editor__layout {
   display: inline-flex;
   gap: 2px;
 }
 
-.pg-editor__layout button {
+.ps-pg-editor__layout button {
   height: 22px;
   padding: 0 8px;
   border: 1px solid transparent;
@@ -790,19 +795,19 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.pg-editor__layout button.is-active {
+.ps-pg-editor__layout button[data-active='true'] {
   border-color: var(--pg-border-strong);
   background: var(--pg-panel-hover);
   color: var(--pg-text);
 }
 
-.pg-editor__preview-body {
+.ps-pg-editor__preview-body {
   position: relative;
   flex: 1;
   min-height: 0;
 }
 
-.pg-editor__floating-actions {
+.ps-pg-editor__floating-actions {
   position: absolute;
   right: 16px;
   bottom: 16px;
@@ -816,7 +821,7 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(10px);
 }
 
-.pg-editor__floating-button {
+.ps-pg-editor__floating-button {
   height: 30px;
   padding: 0 12px;
   border: 0;
@@ -827,13 +832,13 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.pg-editor__floating-button:hover {
+.ps-pg-editor__floating-button:hover {
   background: var(--pg-accent);
   color: #fff;
 }
 
 /* ---- 控制台 ---- */
-.pg-editor__console {
+.ps-pg-editor__console {
   flex: none;
   height: 170px;
   display: flex;
@@ -843,11 +848,11 @@ onBeforeUnmount(() => {
   transition: height 0.15s;
 }
 
-.pg-editor__console.is-collapsed {
+.ps-pg-editor__console[data-collapsed='true'] {
   height: 34px;
 }
 
-.pg-editor__console-head {
+.ps-pg-editor__console-head {
   flex: none;
   display: flex;
   align-items: center;
@@ -855,7 +860,7 @@ onBeforeUnmount(() => {
   padding: 4px 10px;
 }
 
-.pg-editor__console-toggle {
+.ps-pg-editor__console-toggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -867,11 +872,11 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.pg-editor__console-arrow {
+.ps-pg-editor__console-arrow {
   color: var(--pg-text-tertiary);
 }
 
-.pg-editor__badge {
+.ps-pg-editor__badge {
   min-width: 16px;
   height: 16px;
   display: inline-flex;
@@ -884,7 +889,7 @@ onBeforeUnmount(() => {
   font-size: 10px;
 }
 
-.pg-editor__console-body {
+.ps-pg-editor__console-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -894,37 +899,37 @@ onBeforeUnmount(() => {
   line-height: 1.55;
 }
 
-.pg-editor__console-empty {
+.ps-pg-editor__console-empty {
   color: var(--pg-text-tertiary);
 }
 
-.pg-editor__log {
+.ps-pg-editor__log {
   white-space: pre-wrap;
   word-break: break-all;
   color: var(--pg-text-secondary);
 }
 
-.pg-editor__log--warn {
+.ps-pg-editor__log--warn {
   color: #e3b341;
 }
 
-.pg-editor__log--error {
+.ps-pg-editor__log--error {
   color: var(--pg-danger);
 }
 
 /* ---- 移动端 ---- */
 @media (max-width: 900px) {
-  .pg-editor__main {
+  .ps-pg-editor__main {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   }
 
-  .pg-editor__main .pg-editor__files {
+  .ps-pg-editor__main .ps-pg-editor__files {
     display: none;
   }
 
-  .pg-editor__main--editor,
-  .pg-editor__main--preview {
+  .ps-pg-editor__main--editor,
+  .ps-pg-editor__main--preview {
     grid-template-rows: minmax(0, 1fr);
   }
 }

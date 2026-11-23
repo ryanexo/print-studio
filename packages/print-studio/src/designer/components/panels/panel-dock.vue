@@ -5,12 +5,15 @@ import { computed, inject } from 'vue'
 import type { PanelColumn } from '@/designer/stores/types'
 
 import { PopupContainerKey } from '@/components/popup-layer/container'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { PANEL_RAIL_MIN } from '@/designer/stores/types'
 
 import PanelColumnView from './panel-column.vue'
 import { usePanelInteractions } from './use-panel-interactions'
+
+const bem = useClassPrefix()
 
 const panel = useEditorContext().store().panel
 const popupContainer = inject(PopupContainerKey, undefined)
@@ -86,7 +89,8 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
 
 <template>
   <div
-    class="panel-dock relative flex shrink-0 min-h-0 h-full [z-index:var(--z-index-panel-dock)] min-w-1.5"
+    class="relative flex shrink-0 min-h-0 h-full [z-index:var(--z-index-panel-dock)] min-w-1.5"
+    :class="bem('panel-dock')"
     data-panel-workspace
   >
     <panel-column-view
@@ -99,16 +103,19 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
     />
     <teleport :to="popupContainer?.() ?? 'body'">
       <div
-        class="panel-dock__floating-layer fixed pointer-events-none [inset:0] [z-index:var(--z-index-panel-float)]"
+        class="fixed pointer-events-none [inset:0] [z-index:var(--z-index-panel-float)]"
+        :class="bem('panel-dock__floating-layer')"
       >
         <panel-column-view
           v-for="column in panel.floatingColumns"
           :key="column.id"
-          class="panel-dock__floating"
-          :class="{
-            'panel-dock__floating--dragging':
-              panel.drag?.columnId === column.id,
-          }"
+          :class="[
+            bem('panel-dock__floating'),
+            {
+              [bem('panel-dock__floating--dragging')]:
+                panel.drag?.columnId === column.id,
+            },
+          ]"
           :style="floatingStyle(column)"
           :column="column"
           :collapsed="column.collapsed"
@@ -121,11 +128,14 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
         />
         <div
           v-if="interactions.preview.value"
-          class="panel-dock__preview fixed pointer-events-none"
-          :class="{
-            'panel-dock__preview--insertion':
-              interactions.preview.value.insertion,
-          }"
+          class="fixed pointer-events-none"
+          :class="[
+            bem('panel-dock__preview'),
+            {
+              [bem('panel-dock__preview--insertion')]:
+                interactions.preview.value.insertion,
+            },
+          ]"
           :style="{
             left: `${interactions.preview.value.left}px`,
             top: `${interactions.preview.value.top}px`,
@@ -139,27 +149,27 @@ useEventListener(window, 'click', interactions.captureClick, { capture: true })
 </template>
 
 <style scoped>
-.panel-dock__floating {
+.ps-panel-dock__floating {
   position: absolute;
   isolation: isolate;
   pointer-events: auto;
 }
-.panel-dock__floating--dragging {
+.ps-panel-dock__floating--dragging {
   z-index: 2;
   pointer-events: none;
   opacity: 0.6;
   outline: 1px solid var(--color-accent);
 }
-.panel-dock__floating--dragging :deep(*) {
+.ps-panel-dock__floating--dragging :deep(*) {
   pointer-events: none !important;
 }
-.panel-dock__preview {
+.ps-panel-dock__preview {
   z-index: 1;
   background: color-mix(in srgb, var(--color-accent) 16%, transparent);
   outline: 2px solid var(--color-accent);
   outline-offset: -2px;
 }
-.panel-dock__preview--insertion {
+.ps-panel-dock__preview--insertion {
   background: var(--color-accent);
   outline: none;
 }

@@ -2,6 +2,7 @@
 import type { FollowBlock, PageNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { resolveLayoutTarget } from '@/core/follow-block'
 import { getLayoutBounds } from '@/core/layout-bounds'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
@@ -12,6 +13,8 @@ import { trans } from '@/locales/runtime'
 
 import Icon from '../ui/icon.vue'
 import { blockBadgeStyle } from './block-badge-style'
+
+const bem = useClassPrefix()
 
 const props = defineProps<{ page: PageNode; pxPerMm: number }>()
 const ctx = useEditorContext()
@@ -111,12 +114,13 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
   <template v-for="{ block, bounds } in blocks" :key="block.id">
     <div
       v-if="bounds"
-      class="follow-overlay__bounds pointer-events-none absolute border-dashed"
-      :class="
+      class="pointer-events-none absolute border-dashed"
+      :class="[
+        bem('follow-overlay__bounds'),
         isSelected(block)
           ? 'z-canvas-selection-member border-2 border-accent'
-          : 'z-canvas-repeat border border-follow/60'
-      "
+          : 'z-canvas-repeat border border-follow/60',
+      ]"
       :style="{
         left: `${bounds.x * pxPerMm}px`,
         top: `${bounds.y * pxPerMm}px`,
@@ -138,7 +142,8 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
     ></div>
     <div
       v-if="bounds"
-      class="follow-overlay__badge cursor-move absolute z-canvas-repeat-label flex h-4.5 max-w-90 items-center gap-1 rounded-sm bg-follow px-1.5 text-caption text-on-follow"
+      class="cursor-move absolute z-canvas-repeat-label flex h-4.5 max-w-90 items-center gap-1 rounded-sm bg-follow px-1.5 text-caption text-on-follow"
+      :class="bem('follow-overlay__badge')"
       :style="blockBadgeStyle(bounds, pxPerMm)"
       :title="`${block.name} · ${trans('designer.followBlock.targetBadge', { name: targetName(block) })} — ${trans('designer.followBlock.selectGroupTitle')}`"
       @pointerdown.stop="moveGroup($event, block)"

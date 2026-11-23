@@ -13,7 +13,9 @@ import type { PrintDesignerProps } from '@/designer/types'
 
 import { ErrorBoundary } from '@/components/error-fallback'
 import { PopupContainerKey } from '@/components/popup-layer/container'
+import { ClassPrefixKey } from '@/composables/use-class-prefix'
 import { ZIndexKey } from '@/composables/use-z-index'
+import { prefixBem, resolveClassPrefix } from '@/core/bem'
 import { describeError } from '@/core/errors'
 import { registerDragScope } from '@/core/pointer-drag'
 import {
@@ -56,6 +58,7 @@ const isInitialized = ref(false)
 const ctx =
   (props.studio ? getDesignerContext(props.studio) : props.context) ??
   createEditorContext({
+    classPrefix: props.classPrefix,
     createDocument: props.presets ? createInitialDocument : undefined,
     elements: props.elements,
     initialDocument: props.initialDocument,
@@ -68,10 +71,13 @@ const ctx =
     storage: props.storage ?? false,
   })
 const store = ctx.store()
+const classPrefix = resolveClassPrefix(props.classPrefix ?? ctx.classPrefix)
+const bem = (name: string) => prefixBem(name, classPrefix)
 let disposeDragScope: (() => void) | undefined
 let bootstrap: ReturnType<typeof createDesignerBootstrap> | undefined
 let isDisposed = false
 const releaseView = bindEditorView(ctx, {
+  classPrefix,
   dispose: disposeDesigner,
   root: () => root.value,
 })
@@ -165,6 +171,7 @@ function isDirty(): boolean {
 defineExpose({ context: ctx, getDocument, isDirty, loadDocument, save })
 
 provide(EditorContextKey, ctx)
+provide(ClassPrefixKey, classPrefix)
 provide(ZIndexKey, ctx.zIndex)
 provide(PopupContainerKey, () => root.value)
 
@@ -194,48 +201,54 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="root"
-    class="print-studio relative h-full"
+    class="relative h-full"
+    :class="bem('print-studio')"
+    data-print-studio
     :lang="i18n.global.locale.value"
     tabindex="-1"
   >
-    <error-boundary :runtime="ctx.errors">
-      <component :is="shell" v-if="isInitialized" v-bind="props.ui" />
-      <template #fallback="{ error, reset }">
-        <div
-          class="flex h-full flex-col items-center justify-center gap-4 bg-app text-ink"
-          data-designer-fallback
-        >
-          <fallback-block
-            class="h-auto"
-            :detail="describeError(error)"
-            :retry-text="
-              trans(
-                props.standalone
-                  ? 'app.app.reloadButton'
-                  : 'app.app.resetInterfaceButton',
-              )
-            "
-            :title="trans('app.app.fatalErrorTitle')"
-            @retry="props.standalone ? reload() : reset()"
-          />
-          <t-button
-            v-if="props.standalone"
-            variant="text"
-            class="text-xs text-ink-dim underline-offset-2 hover:text-accent hover:underline"
-            type="button"
-            @click="reset"
+    <t-config-provider :global-config="{ classPrefix }">
+      <error-boundary :runtime="ctx.errors">
+        <component :is="shell" v-if="isInitialized" v-bind="props.ui" />
+        <template #fallback="{ error, reset }">
+          <div
+            class="flex h-full flex-col items-center justify-center gap-4 bg-app text-ink"
+            data-designer-fallback
           >
-            <template #icon><icon name="loop" class="h-3.5 w-3.5" /></template>
-            {{ trans('app.app.resetInterfaceButton') }}
-          </t-button>
-        </div>
-      </template>
-    </error-boundary>
+            <fallback-block
+              class="h-auto"
+              :detail="describeError(error)"
+              :retry-text="
+                trans(
+                  props.standalone
+                    ? 'app.app.reloadButton'
+                    : 'app.app.resetInterfaceButton',
+                )
+              "
+              :title="trans('app.app.fatalErrorTitle')"
+              @retry="props.standalone ? reload() : reset()"
+            />
+            <t-button
+              v-if="props.standalone"
+              variant="text"
+              class="text-xs text-ink-dim underline-offset-2 hover:text-accent hover:underline"
+              type="button"
+              @click="reset"
+            >
+              <template #icon>
+                <icon name="loop" class="h-3.5 w-3.5" />
+              </template>
+              {{ trans('app.app.resetInterfaceButton') }}
+            </t-button>
+          </div>
+        </template>
+      </error-boundary>
+    </t-config-provider>
   </div>
 </template>
 
 <style scoped>
-.print-studio {
+[data-print-studio] {
   --popup-mask-min-width: var(--designer-min-width, 0px);
   --popup-mask-min-height: var(--designer-min-height, 0px);
   isolation: isolate;

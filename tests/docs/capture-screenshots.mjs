@@ -8,12 +8,14 @@ try {
     viewport: { height: 1000, width: 1440 },
   })
   await page.goto(exampleUrl)
-  const designer = page.frameLocator('iframe.print-studio-frame')
+  const designer = page.frameLocator('iframe.ps-print-studio-frame')
   await designer
     .getByText('您好，customer.name', { exact: true })
     .first()
     .waitFor()
-  await designer.locator('.startup-loading').waitFor({ state: 'detached' })
+  await designer
+    .locator('[data-startup-loading]')
+    .waitFor({ state: 'detached' })
   await designer
     .getByText('您好，customer.name', { exact: true })
     .first()

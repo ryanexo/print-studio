@@ -6,6 +6,7 @@ import { Button, Dropdown } from 'tdesign-vue-next'
 import { defineComponent } from 'vue'
 
 import { withPopupLayer } from '@/components/popup-layer/with-popup-layer'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 
 import type {
   ActionProps,
@@ -176,6 +177,7 @@ const ButtonGroup = defineComponent({
     },
   },
   setup(props, { emit }) {
+    const bem = useClassPrefix()
     function createActionClickHandler(action: ActionProps) {
       return (payload: ButtonGroupActionClickContext) => {
         emit('click', buildClickContext(payload, action.id))
@@ -188,7 +190,7 @@ const ButtonGroup = defineComponent({
       return (
         <div
           class={[
-            'button-group',
+            bem('button-group'),
             'flex',
             props.wrap ? 'flex-wrap' : 'flex-nowrap',
           ]}

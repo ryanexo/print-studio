@@ -48,14 +48,14 @@ export function useTheme(
       !document.startViewTransition ||
       reducedMotion.value === 'reduce'
     ) {
-      document.documentElement.classList.remove('theme-transition--active')
+      delete document.documentElement.dataset.themeTransition
       transition = undefined
       applyTheme(theme)
       return
     }
 
     const root = document.documentElement
-    root.classList.add('theme-transition--active')
+    root.dataset.themeTransition = 'active'
     const active = document.startViewTransition(async () => {
       if (disposed || currentRevision !== revision) {
         return
@@ -93,7 +93,7 @@ export function useTheme(
       } finally {
         animation?.cancel()
         if (currentRevision === revision) {
-          root.classList.remove('theme-transition--active')
+          delete root.dataset.themeTransition
           transition = undefined
         }
       }
@@ -118,6 +118,6 @@ export function useTheme(
     disposed = true
     revision += 1
     transition?.skipTransition()
-    document.documentElement.classList.remove('theme-transition--active')
+    delete document.documentElement.dataset.themeTransition
   })
 }

@@ -3,13 +3,13 @@ import AdvancedDesignerDemo from '../snippets/advanced-designer.vue'
 </script>
 
 <template>
-  <div class="extension-host">
+  <div class="ps-extension-host">
     <AdvancedDesignerDemo />
   </div>
 </template>
 
 <style scoped>
-.extension-host {
+.ps-extension-host {
   flex: 1;
   min-height: 0;
   min-width: 0;
@@ -19,7 +19,7 @@ import AdvancedDesignerDemo from '../snippets/advanced-designer.vue'
 
 /* advanced-designer.vue 是文档中直接复制的教学源码，保持 90vh 默认；
    playground 容器内改为铺满视口，避免 iframe 内出现页面级滚动 */
-.extension-host :deep(.advanced-demo) {
+.ps-extension-host :deep(.ps-advanced-demo) {
   height: 100%;
   min-width: 0;
   flex: 1;

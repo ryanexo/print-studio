@@ -1,4 +1,6 @@
 import logoUrl from '@/assets/logo.png?url'
+import { createBem, resolveClassPrefix } from '@/core/bem'
+import { prefixStyles } from '@/designer/frame/class-prefix-styles'
 
 import css from './startup-loading.css?inline'
 
@@ -15,10 +17,12 @@ export function mountLoadingView(
   parent: HTMLElement,
   fullscreen: boolean,
   onRetry?: () => Promise<void> | void,
+  classPrefix?: string,
 ) {
-  const elements = buildLoadingView(parent.ownerDocument, fullscreen)
+  const prefix = resolveClassPrefix(classPrefix)
+  const elements = buildLoadingView(parent.ownerDocument, fullscreen, prefix)
   const { element, retry } = elements
-  const unmount = attachLoadingView(parent, element, fullscreen)
+  const unmount = attachLoadingView(parent, element, fullscreen, prefix)
   retry.addEventListener('click', requestRetry)
 
   function requestRetry(): void {
@@ -37,21 +41,29 @@ export function mountLoadingView(
   return { dispose, element, update }
 }
 
-function buildLoadingView(owner: Document, fullscreen: boolean) {
+function buildLoadingView(
+  owner: Document,
+  fullscreen: boolean,
+  prefix: string,
+) {
+  const bem = createBem('startup-loading', prefix)
   function create<K extends keyof HTMLElementTagNameMap>(
     tag: K,
     part?: string,
   ): HTMLElementTagNameMap[K] {
     const element = owner.createElement(tag)
     if (part) {
-      element.className = `startup-loading__${part}`
+      element.className = bem(part)
     }
     return element
   }
 
   const element = create('div')
-  element.className = 'startup-loading'
-  element.classList.toggle('startup-loading--fullscreen', fullscreen)
+  element.className = [
+    bem(),
+    fullscreen ? bem(undefined, 'fullscreen') : '',
+  ].join(' ')
+  element.dataset.startupLoading = ''
   const content = create('div', 'content')
 
   const logo = create('img', 'mark')
@@ -96,10 +108,11 @@ function attachLoadingView(
   parent: HTMLElement,
   element: HTMLElement,
   fullscreen: boolean,
+  prefix: string,
 ): () => void {
   const owner = parent.ownerDocument
   const style = owner.createElement('style')
-  style.textContent = css
+  style.textContent = prefixStyles(css, prefix)
   owner.head.append(style)
 
   const originalPosition = parent.style.position

@@ -171,7 +171,7 @@ function resolveFormItemHelp(
   return () =>
     h(
       'div',
-      lines.map((line) => h('div', { class: 's-form__help-line' }, line)),
+      lines.map((line) => h('div', line)),
     )
 }
 

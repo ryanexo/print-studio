@@ -16,23 +16,23 @@ const props = defineProps<{
 </script>
 
 <template>
-  <ol class="wf-steps">
+  <ol class="ps-wf-steps">
     <li
       v-for="(step, index) in props.steps"
       :key="step.title"
-      class="wf-steps__item"
+      class="ps-wf-steps__item"
       :class="{
-        'wf-steps__item--current': props.current === index + 1,
+        'ps-wf-steps__item--current': props.current === index + 1,
       }"
     >
-      <span class="wf-steps__dot">{{ index + 1 }}</span>
-      <a v-if="step.link" class="wf-steps__link" :href="step.link">
+      <span class="ps-wf-steps__dot">{{ index + 1 }}</span>
+      <a v-if="step.link" class="ps-wf-steps__link" :href="step.link">
         {{ step.title }}
       </a>
-      <span v-else class="wf-steps__text">{{ step.title }}</span>
+      <span v-else class="ps-wf-steps__text">{{ step.title }}</span>
       <span
         v-if="index < props.steps.length - 1"
-        class="wf-steps__arrow"
+        class="ps-wf-steps__arrow"
         aria-hidden="true"
       >
         →
@@ -42,7 +42,7 @@ const props = defineProps<{
 </template>
 
 <style scoped>
-.wf-steps {
+.ps-wf-steps {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -56,13 +56,13 @@ const props = defineProps<{
   font-size: 13px;
 }
 
-.wf-steps__item {
+.ps-wf-steps__item {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.wf-steps__dot {
+.ps-wf-steps__dot {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -76,23 +76,23 @@ const props = defineProps<{
   flex: none;
 }
 
-.wf-steps__item--current .wf-steps__dot {
+.ps-wf-steps__item--current .ps-wf-steps__dot {
   background: var(--vp-c-brand-1);
   color: #fff;
 }
 
-.wf-steps__link,
-.wf-steps__text {
+.ps-wf-steps__link,
+.ps-wf-steps__text {
   color: var(--vp-c-text-1);
   font-weight: 500;
   text-decoration: none;
 }
 
-.wf-steps__link:hover {
+.ps-wf-steps__link:hover {
   color: var(--vp-c-brand-1);
 }
 
-.wf-steps__arrow {
+.ps-wf-steps__arrow {
   margin: 0 8px;
   color: var(--vp-c-text-3);
 }

@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue'
 import type { ElementNode, PageNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { getElementUnrotatedSelectionBox } from '@/core/layout-bounds'
 import { commandMenuItems } from '@/designer/commands/menu-adapter'
@@ -21,6 +22,8 @@ import { trans } from '@/locales/runtime'
 
 import InlineTextEditor from './inline-text-editor.vue'
 import { nodeBoxStyle } from './node-style'
+
+const bem = useClassPrefix()
 
 const props = defineProps<{
   index: number
@@ -104,10 +107,10 @@ const wrapperClass = computed(() => {
   if (props.isDraft && !pointElement.value) {
     // 拖拽创建预览：点驱动元素本体即轮廓（线自身可见），其余元素画虚线定界框，
     // 空内容元素（新建文本）否则在拖动过程中完全不可见
-    classes.push('element-draft-frame')
+    classes.push(bem('element-draft-frame'))
   }
   if (!interactive.value) {
-    classes.push('element-interaction-disabled', 'pointer-events-none')
+    classes.push(bem('element-interaction-disabled'), 'pointer-events-none')
   } else if (pointElement.value) {
     // 点驱动元素：外壳不拦截指针，事件来自图形描边命中区并冒泡回外壳
     classes.push('pointer-events-none')
@@ -415,19 +418,20 @@ watch(editing, (value) => {
     </div>
     <div
       v-if="hovered && !pointElement && !selected"
-      class="element-renderer__hover pointer-events-none absolute outline outline-1 outline-accent/60 -outline-offset-1"
+      class="pointer-events-none absolute outline outline-1 outline-accent/60 -outline-offset-1"
+      :class="bem('element-renderer__hover')"
       :style="hoverBoxStyle"
     ></div>
   </div>
 </template>
 
 <style scoped>
-.element-interaction-disabled,
-.element-interaction-disabled :deep(*) {
+.ps-element-interaction-disabled,
+.ps-element-interaction-disabled :deep(*) {
   pointer-events: none !important;
 }
 
-.element-draft-frame::after {
+.ps-element-draft-frame::after {
   position: absolute;
   z-index: 1;
   inset: 0;

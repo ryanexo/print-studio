@@ -37,10 +37,10 @@ onScopeDispose(() => {
 </script>
 
 <template>
-  <main class="mount-demo pg-page">
-    <div class="pg-toolbar">
+  <main class="ps-mount-demo ps-pg-page">
+    <div class="ps-pg-toolbar">
       <button
-        class="pg-button pg-button--primary"
+        class="ps-pg-button ps-pg-button--primary"
         :disabled="busy || handle !== undefined"
         type="button"
         @click="mount"
@@ -48,25 +48,28 @@ onScopeDispose(() => {
         挂载设计器
       </button>
       <button
-        class="pg-button"
+        class="ps-pg-button"
         :disabled="!handle"
         type="button"
         @click="close"
       >
         卸载
       </button>
-      <span class="pg-toolbar__spacer" />
-      <p class="pg-status" role="status">
-        <span class="pg-status__dot" />
+      <span class="ps-pg-toolbar__spacer" />
+      <p class="ps-pg-status" role="status">
+        <span class="ps-pg-status__dot" />
         {{ status }}
       </p>
     </div>
-    <div ref="container" class="mount-demo__container pg-designer-frame"></div>
+    <div
+      ref="container"
+      class="ps-mount-demo__container ps-pg-designer-frame"
+    ></div>
   </main>
 </template>
 
 <style scoped>
-.mount-demo__container {
+.ps-mount-demo__container {
   min-height: 0;
 }
 </style>

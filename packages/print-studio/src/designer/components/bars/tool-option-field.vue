@@ -5,12 +5,14 @@ import { computed, onBeforeUnmount } from 'vue'
 import type { SFormValues } from '@/components/s-form'
 import type { ElementNode, InspectorField } from '@/core/types'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { readInspectorValue, writePropsPatch } from '@/core/inspector'
 import { useEditorContext } from '@/designer/context/editor-context'
 
 import DesignerForm from '../forms/designer-form.vue'
 import { createInspectorSchema } from '../forms/inspector-schema'
 
+const bem = useClassPrefix()
 const props = defineProps<{
   defaults: boolean
   field: InspectorField
@@ -118,20 +120,26 @@ onBeforeUnmount(commit)
 
 <template>
   <div
-    class="tool-option-field flex shrink-0 items-center gap-2"
-    :class="{
-      'tool-option-field--image': field.type === 'image',
-      'tool-option-field--disabled': disabled,
-    }"
+    class="flex shrink-0 items-center gap-2"
+    :class="[
+      bem('tool-option-field'),
+      {
+        [bem('tool-option-field--image')]: field.type === 'image',
+        [bem('tool-option-field--disabled')]: disabled,
+      },
+    ]"
     :data-tool-option="field.key"
     :inert="disabled"
   >
-    <span class="tool-option-field__label text-compact text-ink-dim">
+    <span
+      class="text-compact text-ink-dim"
+      :class="bem('tool-option-field__label')"
+    >
       {{ field.label }}
     </span>
     <designer-form
       v-model="values"
-      class="tool-option-field__control"
+      :class="bem('tool-option-field__control')"
       :schema="schema"
       :form-props="formProps"
     />
@@ -139,16 +147,16 @@ onBeforeUnmount(commit)
 </template>
 
 <style scoped>
-.tool-option-field__control {
+.ps-tool-option-field__control {
   width: 112px;
 }
-.tool-option-field__control :deep(.t-form__item) {
+.ps-tool-option-field__control :deep(.t-form__item) {
   margin-bottom: 0;
 }
-.tool-option-field--image .tool-option-field__control {
+.ps-tool-option-field--image .ps-tool-option-field__control {
   width: 320px;
 }
-.tool-option-field--disabled {
+.ps-tool-option-field--disabled {
   opacity: 0.5;
 }
 </style>

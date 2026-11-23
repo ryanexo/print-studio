@@ -59,7 +59,7 @@ export function useCommandShortcuts(ctx: EditorContext): void {
           target.closest('[contenteditable]:not([contenteditable="false"])') !==
             null)) ||
       Array.from(
-        (root ?? document).querySelectorAll<HTMLElement>('.base-dialog-host'),
+        (root ?? document).querySelectorAll<HTMLElement>('[data-dialog-host]'),
       ).some((dialog) => dialog.getClientRects().length > 0)
     )
   }

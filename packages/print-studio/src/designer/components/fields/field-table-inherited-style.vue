@@ -4,12 +4,14 @@ import { computed } from 'vue'
 import type { ElementNode } from '@/core/types'
 
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { FONT_FAMILIES } from '@/core/render/text-layout'
 import { normalizeTableProps } from '@/elements/table/table-style'
 import { trans } from '@/locales/runtime'
 
 import FieldInheritanceMode from './field-inheritance-mode.vue'
 
+const bem = useClassPrefix()
 const props = defineProps<{
   fallbackKey: 'fontFamily' | 'fontSize' | 'padding'
   kind: 'font' | 'number'
@@ -40,7 +42,7 @@ function update(value: number | string): void {
 </script>
 
 <template>
-  <div class="table-inherited-style flex flex-col gap-2">
+  <div class="flex flex-col gap-2" :class="bem('table-inherited-style')">
     <field-inheritance-mode
       :inherit-label="trans('elements.tableElement.followTableOption')"
       :model-value="inherited"

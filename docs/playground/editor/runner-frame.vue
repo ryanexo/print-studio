@@ -113,13 +113,13 @@ onBeforeUnmount(() => {
     ref="frame"
     :src="`runner.html?g=${generation}&v=${vendorVersion}`"
     title="Playground 运行预览"
-    class="runner-frame"
+    class="ps-runner-frame"
     sandbox="allow-scripts allow-same-origin allow-modals allow-downloads allow-popups"
   ></iframe>
 </template>
 
 <style scoped>
-.runner-frame {
+.ps-runner-frame {
   display: block;
   width: 100%;
   height: 100%;

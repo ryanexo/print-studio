@@ -22,44 +22,48 @@ watchEffect(() => {
 })
 </script>
 <template>
-  <div class="example-app flex">
-    <aside class="example-sidebar flex flex-col">
-      <div class="example-sidebar__brand flex items-center">
-        <div class="example-sidebar__brand-mark grid place-items-center">P</div>
+  <div class="ps-example-app flex">
+    <aside class="ps-example-sidebar flex flex-col">
+      <div class="ps-example-sidebar__brand flex items-center">
+        <div class="ps-example-sidebar__brand-mark grid place-items-center">
+          P
+        </div>
         <div>
           <strong>Print Studio</strong>
           <span>{{ trans('app.subtitle') }}</span>
         </div>
       </div>
-      <div class="example-sidebar__caption">
+      <div class="ps-example-sidebar__caption">
         {{ trans('app.systemMenu') }}
       </div>
       <button
-        class="example-sidebar__item flex items-center w-full"
-        :class="{ 'example-sidebar__item--active': activePage === 'templates' }"
+        class="ps-example-sidebar__item flex items-center w-full"
+        :class="{
+          'ps-example-sidebar__item--active': activePage === 'templates',
+        }"
         @click="selectPage('templates')"
       >
-        <span class="example-sidebar__icon text-center">▤</span>
+        <span class="ps-example-sidebar__icon text-center">▤</span>
         {{ trans('app.templates') }}
       </button>
       <button
-        class="example-sidebar__item flex items-center w-full"
-        :class="{ 'example-sidebar__item--active': activePage === 'orders' }"
+        class="ps-example-sidebar__item flex items-center w-full"
+        :class="{ 'ps-example-sidebar__item--active': activePage === 'orders' }"
         @click="selectPage('orders')"
       >
-        <span class="example-sidebar__icon text-center">▦</span>
+        <span class="ps-example-sidebar__icon text-center">▦</span>
         {{ trans('app.orders') }}
       </button>
-      <div class="example-sidebar__footer flex items-center">
-        <div class="example-sidebar__status-dot"></div>
+      <div class="ps-example-sidebar__footer flex items-center">
+        <div class="ps-example-sidebar__status-dot"></div>
         <span>{{ trans('app.localService') }}</span>
       </div>
     </aside>
 
-    <main class="example-app__main flex-1 min-w-0">
-      <header class="example-app__topbar flex items-center justify-between">
+    <main class="ps-example-app__main flex-1 min-w-0">
+      <header class="ps-example-app__topbar flex items-center justify-between">
         <div>
-          <div class="example-app__breadcrumb">
+          <div class="ps-example-app__breadcrumb">
             {{ trans('app.system') }} /
             {{ pageTitle }}
           </div>
@@ -67,8 +71,8 @@ watchEffect(() => {
             {{ pageTitle }}
           </h1>
         </div>
-        <div class="example-app__meta flex items-center">
-          <span class="example-app__live-chip flex items-center">
+        <div class="ps-example-app__meta flex items-center">
+          <span class="ps-example-app__live-chip flex items-center">
             <i></i>
             {{ trans('app.demo') }}
           </span>
@@ -77,14 +81,14 @@ watchEffect(() => {
 
       <div
         v-if="notice"
-        class="example-notice fixed example-notice--success"
+        class="ps-example-notice fixed ps-example-notice--success"
         role="status"
       >
         {{ notice }}
       </div>
       <div
         v-if="errorMessage"
-        class="example-notice fixed example-notice--error"
+        class="ps-example-notice fixed ps-example-notice--error"
         role="alert"
       >
         {{ errorMessage }}

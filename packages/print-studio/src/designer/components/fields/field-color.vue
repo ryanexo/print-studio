@@ -4,11 +4,13 @@ import type { ColorPickerProps } from 'tdesign-vue-next'
 import { computed } from 'vue'
 
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { DesignerException } from '@/core/errors'
 import Icon from '@/designer/components/ui/icon.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+const bem = useClassPrefix()
 const props = withDefaults(
   defineProps<{
     allowNone?: boolean
@@ -92,11 +94,13 @@ function setNone(): void {
         :aria-label="trans('designer.canvasColorDialog.colorLabel')"
       >
         <span
-          class="field-color__swatch block w-5 h-5 overflow-hidden [border:1px_solid_var(--color-edge-2)] [border-radius:var(--td-radius-small)] [background:repeating-conic-gradient(#fff_0%_25%,_#ccc_0%_50%)_0_0_/_8px_8px]"
+          class="block w-5 h-5 overflow-hidden [border:1px_solid_var(--color-edge-2)] [border-radius:var(--td-radius-small)] [background:repeating-conic-gradient(#fff_0%_25%,_#ccc_0%_50%)_0_0_/_8px_8px]"
+          :class="bem('field-color__swatch')"
           aria-hidden="true"
         >
           <span
-            class="field-color__fill block w-full h-full"
+            class="block w-full h-full"
+            :class="bem('field-color__fill')"
             :style="{ backgroundColor: mixed ? undefined : swatchValue }"
           ></span>
         </span>

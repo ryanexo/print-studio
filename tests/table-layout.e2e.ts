@@ -310,7 +310,7 @@ test('exports invoice continuation tables at full width across multiple pages', 
   expect(result.unchanged).toBe(true)
   expect(result.warnings).toEqual([])
   await page.setContent(result.html)
-  const tables = page.locator('.print-page table')
+  const tables = page.locator('[data-print-page] table')
   const rendered = await tables.all()
   expect(rendered.length).toBeGreaterThan(2)
   for (const table of rendered.slice(1)) {

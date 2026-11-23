@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import type { PanelColumn, PanelGroup } from '@/designer/stores/types'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { clamp } from '@/core/units'
 import Icon from '@/designer/components/ui/icon.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
@@ -17,6 +18,8 @@ import type { PanelInteractions } from './use-panel-interactions'
 
 import InspectorButton from './inspector-button.vue'
 import PanelGroupView from './panel-group.vue'
+
+const bem = useClassPrefix()
 
 const props = defineProps<{
   collapsed: boolean
@@ -185,23 +188,31 @@ function focusColumn(): void {
 <template>
   <aside
     v-if="groups.length"
-    class="panel-column relative flex flex-col shrink-0 min-h-0 h-full border-l border-edge bg-panel"
-    :class="{
-      'panel-column--collapsed': collapsed,
-      'panel-column--floating': column.floating,
-    }"
+    class="relative flex flex-col shrink-0 min-h-0 h-full border-l border-edge bg-panel"
+    :class="[
+      bem('panel-column'),
+      {
+        [bem('panel-column--collapsed')]: collapsed,
+        [bem('panel-column--floating')]: column.floating,
+      },
+    ]"
     :style="{ width: `${width}px` }"
     :data-dock-column="column.id"
+    :data-dock-collapsed="collapsed"
     @pointerdown.capture="focusColumn"
   >
     <div
       v-if="!sectionPreview"
-      class="panel-column__bar flex items-center shrink-0 bg-panel border-b border-edge cursor-move"
-      :class="collapsed ? 'h-4.5' : 'h-10 px-2 gap-1'"
+      class="flex items-center shrink-0 bg-panel border-b border-edge cursor-move"
+      :class="[
+        bem('panel-column__bar'),
+        collapsed ? 'h-4.5' : 'h-10 px-2 gap-1',
+      ]"
       @pointerdown.self="startColumnDrag"
     >
       <div
-        class="panel-column__grip flex items-center flex-1 h-full min-w-0 text-ink-dim pl-1.5"
+        class="flex items-center flex-1 h-full min-w-0 text-ink-dim pl-1.5"
+        :class="bem('panel-column__grip')"
         :title="trans('designer.panelDock.moveColumnTitle')"
         @pointerdown="startColumnDrag"
       >
@@ -221,8 +232,11 @@ function focusColumn(): void {
         @click="commands.dispatch('file.templateLibrary')"
       />
       <button
-        class="panel-column__toggle flex items-center justify-center shrink-0 cursor-pointer rounded-sm hover:bg-panel-3"
-        :class="collapsed ? 'h-4.25 w-6.25' : 'size-7 text-ink-dim'"
+        class="flex items-center justify-center shrink-0 cursor-pointer rounded-sm hover:bg-panel-3"
+        :class="[
+          bem('panel-column__toggle'),
+          collapsed ? 'h-4.25 w-6.25' : 'size-7 text-ink-dim',
+        ]"
         type="button"
         :title="
           collapsed
@@ -250,8 +264,11 @@ function focusColumn(): void {
       </button>
     </div>
     <div
-      class="panel-column__groups flex flex-col flex-1 min-h-0 overflow-y-auto"
-      :class="{ 'gap-0.5 bg-app p-1.5': !collapsed && !sectionPreview }"
+      class="flex flex-col flex-1 min-h-0 overflow-y-auto"
+      :class="[
+        bem('panel-column__groups'),
+        { 'gap-0.5 bg-app p-1.5': !collapsed && !sectionPreview },
+      ]"
     >
       <template v-for="group in groups" :key="group.id">
         <panel-group-view
@@ -261,7 +278,7 @@ function focusColumn(): void {
           :icons-only="width < 76"
           :interactions="interactions"
           :class="{
-            'panel-column__content-sized':
+            [bem('panel-column__content-sized')]:
               !collapsed &&
               !group.collapsed &&
               expandedGroups.length > 1 &&
@@ -279,7 +296,8 @@ function focusColumn(): void {
             !group.collapsed &&
             expandedGroups.length > 1
           "
-          class="panel-column__row-resize flex h-1.5 shrink-0 cursor-row-resize touch-none items-center justify-center before:h-px before:w-6 before:rounded-full before:bg-edge-2 hover:bg-accent-soft hover:before:bg-accent"
+          class="flex h-1.5 shrink-0 cursor-row-resize touch-none items-center justify-center before:h-px before:w-6 before:rounded-full before:bg-edge-2 hover:bg-accent-soft hover:before:bg-accent"
+          :class="bem('panel-column__row-resize')"
           role="separator"
           aria-orientation="horizontal"
           :aria-label="trans('designer.panelDock.resizeGroupTitle')"
@@ -291,7 +309,8 @@ function focusColumn(): void {
     </div>
     <div
       v-if="!column.floating"
-      class="panel-column__resize absolute [z-index:var(--z-index-panel-handle)] top-0 bottom-0 -left-0.75 w-1.5 cursor-col-resize hover:bg-accent"
+      class="absolute [z-index:var(--z-index-panel-handle)] top-0 bottom-0 -left-0.75 w-1.5 cursor-col-resize hover:bg-accent"
+      :class="bem('panel-column__resize')"
       role="separator"
       aria-orientation="vertical"
       :aria-label="trans('designer.designerShell.resizePanelTitle')"
@@ -301,7 +320,8 @@ function focusColumn(): void {
     ></div>
     <div
       v-if="column.floating && !collapsed && !sectionPreview"
-      class="panel-column__corner absolute right-0 bottom-0 w-3.5 h-3.5 [cursor:nwse-resize] [background:linear-gradient(135deg,_transparent_60%,_var(--color-edge-2)_60%)]"
+      class="absolute right-0 bottom-0 w-3.5 h-3.5 [cursor:nwse-resize] [background:linear-gradient(135deg,_transparent_60%,_var(--color-edge-2)_60%)]"
+      :class="bem('panel-column__corner')"
       :title="trans('designer.panelDock.resizeFloatingTitle')"
       @pointerdown="resizeFloating"
     ></div>
@@ -309,21 +329,21 @@ function focusColumn(): void {
 </template>
 
 <style scoped>
-.panel-column__content-sized {
+.ps-panel-column__content-sized {
   max-height: max(108px, 40%);
 }
 
-.panel-column__toggle:focus-visible {
+.ps-panel-column__toggle:focus-visible {
   outline: 1px solid var(--color-focus-border);
   outline-offset: -1px;
 }
 
-.panel-column--floating {
+.ps-panel-column--floating {
   border: 1px solid var(--color-edge-2);
   box-shadow: 0 10px 28px var(--color-shadow);
 }
 
-.panel-column--collapsed .panel-column__groups {
+.ps-panel-column--collapsed .ps-panel-column__groups {
   overflow: auto;
   scrollbar-width: none;
 }

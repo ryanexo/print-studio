@@ -30,17 +30,17 @@ function frameSrc() {
 </script>
 
 <template>
-  <section class="demo-frame">
-    <header class="demo-frame__header">
-      <div class="demo-frame__heading">
-        <span class="demo-frame__title">{{ props.title }}</span>
-        <span v-if="props.description" class="demo-frame__description">
+  <section class="ps-demo-frame">
+    <header class="ps-demo-frame__header">
+      <div class="ps-demo-frame__heading">
+        <span class="ps-demo-frame__title">{{ props.title }}</span>
+        <span v-if="props.description" class="ps-demo-frame__description">
           {{ props.description }}
         </span>
       </div>
-      <div class="demo-frame__actions">
+      <div class="ps-demo-frame__actions">
         <a
-          class="demo-frame__action demo-frame__action--brand"
+          class="ps-demo-frame__action ps-demo-frame__action--brand"
           :href="
             withBase(
               `/playground/index.html?mode=editor&example=${props.example}`,
@@ -52,14 +52,14 @@ function frameSrc() {
           在 Playground 中编辑
         </a>
         <a
-          class="demo-frame__action"
+          class="ps-demo-frame__action"
           :href="withBase(`/playground/index.html?example=${props.example}`)"
           target="_blank"
           rel="noopener"
         >
           在新窗口练习
         </a>
-        <button class="demo-frame__action" type="button" @click="reset">
+        <button class="ps-demo-frame__action" type="button" @click="reset">
           重置运行状态
         </button>
       </div>
@@ -69,7 +69,7 @@ function frameSrc() {
         :key="generation"
         :src="frameSrc()"
         :title="props.title"
-        class="demo-frame__content"
+        class="ps-demo-frame__content"
         :style="{ height: `${props.height}px` }"
         loading="lazy"
       />
@@ -78,7 +78,7 @@ function frameSrc() {
 </template>
 
 <style scoped>
-.demo-frame {
+.ps-demo-frame {
   margin: 16px 0;
   border: 1px solid var(--vp-c-divider);
   border-radius: 10px;
@@ -89,7 +89,7 @@ function frameSrc() {
     0 8px 24px rgba(0, 0, 0, 0.05);
 }
 
-.demo-frame__header {
+.ps-demo-frame__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -100,13 +100,13 @@ function frameSrc() {
   background: var(--vp-c-bg-soft);
 }
 
-.demo-frame__heading {
+.ps-demo-frame__heading {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.demo-frame__title {
+.ps-demo-frame__title {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -115,7 +115,7 @@ function frameSrc() {
   color: var(--vp-c-text-1);
 }
 
-.demo-frame__title::before {
+.ps-demo-frame__title::before {
   content: '';
   width: 8px;
   height: 8px;
@@ -123,18 +123,18 @@ function frameSrc() {
   background: var(--vp-c-brand-1);
 }
 
-.demo-frame__description {
+.ps-demo-frame__description {
   font-size: 12px;
   color: var(--vp-c-text-3);
 }
 
-.demo-frame__actions {
+.ps-demo-frame__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.demo-frame__action {
+.ps-demo-frame__action {
   display: inline-flex;
   align-items: center;
   height: 28px;
@@ -152,17 +152,17 @@ function frameSrc() {
     border-color 0.15s;
 }
 
-.demo-frame__action:hover {
+.ps-demo-frame__action:hover {
   border-color: var(--vp-c-brand-1);
   color: var(--vp-c-brand-1);
 }
 
-.demo-frame__action--brand {
+.ps-demo-frame__action--brand {
   border-color: var(--vp-c-brand-1);
   color: var(--vp-c-brand-1);
 }
 
-.demo-frame__content {
+.ps-demo-frame__content {
   display: block;
   width: 100%;
   border: 0;

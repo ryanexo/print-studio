@@ -4,7 +4,7 @@ import type { EditorContext } from '../context/editor-context'
 import type { GuideTarget, GuideTargetContext } from './guide-registry'
 
 function query(root: HTMLElement, selector: string): HTMLElement | null {
-  const container = root.closest<HTMLElement>('.print-studio') ?? root
+  const container = root.closest<HTMLElement>('[data-print-studio]') ?? root
   return container.querySelector<HTMLElement>(selector)
 }
 
@@ -22,11 +22,11 @@ function visible(element: Element | null): Element | null {
 function activeDialog(context: GuideTargetContext): HTMLElement | null {
   const container =
     context.editor.root?.() ??
-    context.root.closest<HTMLElement>('.print-studio') ??
+    context.root.closest<HTMLElement>('[data-print-studio]') ??
     context.root.ownerDocument
   const dialogs = [
     ...container.querySelectorAll<HTMLElement>(
-      '.base-dialog-host[data-dialog-active="true"] .base-dialog',
+      '[data-dialog-host][data-dialog-active="true"] [data-dialog-panel]',
     ),
   ]
   return dialogs.filter((dialog) => visible(dialog)).at(-1) ?? null
@@ -98,7 +98,7 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
       getElement: (context) => {
         return dialogQuery(
           context,
-          `[data-inspector-key="rows"] .t-radio-button:has(input[value="dynamic"])`,
+          `[data-inspector-key="rows"] label:has(input[value="dynamic"])`,
         )
       },
       id: 'dialog.dynamic-rows',
@@ -255,7 +255,7 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
         const id = String(params.id ?? '')
         const container =
           editor.root?.() ??
-          root.closest<HTMLElement>('.print-studio') ??
+          root.closest<HTMLElement>('[data-print-studio]') ??
           root.ownerDocument
         return container.querySelector<HTMLElement>(`[data-command="${id}"]`)
       },
@@ -339,22 +339,22 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
       getElement: (context) => {
         return textQuery(
           activeDialog(context)?.querySelectorAll<HTMLElement>(
-            '.t-tabs__nav-item',
+            '[data-dialog-tab]',
           ) ?? [],
           params(context, 'text'),
         )
       },
       id: 'dialog.tab',
-      selector: '$dialog .t-tabs__nav-item',
+      selector: '$dialog [data-dialog-tab]',
     },
     disposers,
   )
   register(
     ctx,
     {
-      getElement: (context) => dialogQuery(context, '.base-dialog__close'),
+      getElement: (context) => dialogQuery(context, '[data-dialog-close]'),
       id: 'dialog.close',
-      selector: '$dialog .base-dialog__close',
+      selector: '$dialog [data-dialog-close]',
     },
     disposers,
   )
@@ -378,13 +378,13 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
       getElement: (context) => {
         return textQuery(
           activeDialog(context)?.querySelectorAll<HTMLElement>(
-            '.t-dialog__footer button',
+            '[data-dialog-action], [data-dialog-footer] button',
           ) ?? [],
           params(context, 'text'),
         )
       },
       id: 'dialog.footer-button',
-      selector: '$dialog .t-dialog__footer button',
+      selector: '$dialog [data-dialog-action], [data-dialog-footer] button',
     },
     disposers,
   )
@@ -392,9 +392,9 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
     ctx,
     {
       getElement: (context) =>
-        dialogQuery(context, '.t-dialog__footer .t-button--theme-primary'),
+        dialogQuery(context, '[data-dialog-action="confirm"]'),
       id: 'dialog.footer-primary',
-      selector: '$dialog .t-dialog__footer .t-button--theme-primary',
+      selector: '$dialog [data-dialog-action="confirm"]',
     },
     disposers,
   )
@@ -424,11 +424,11 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
       getElement: (context) => {
         return dialogQuery(
           context,
-          `[data-sform-field="${params(context, 'key')}"] .t-select`,
+          `[data-sform-field="${params(context, 'key')}"] input`,
         )
       },
       id: 'dialog.select-field',
-      selector: '$dialog [data-sform-field="${key}"] .t-select',
+      selector: '$dialog [data-sform-field="${key}"] input',
     },
     disposers,
   )
@@ -438,11 +438,11 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
       getElement: (context) => {
         return dialogQuery(
           context,
-          `[data-sform-field="${params(context, 'key')}"] .t-select input`,
+          `[data-sform-field="${params(context, 'key')}"] input`,
         )
       },
       id: 'dialog.select-field-input',
-      selector: '$dialog [data-sform-field="${key}"] .t-select input',
+      selector: '$dialog [data-sform-field="${key}"] input',
     },
     disposers,
   )
@@ -452,13 +452,13 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
       getElement: (context) => {
         return textQuery(
           context.root.ownerDocument.querySelectorAll<HTMLElement>(
-            '.t-select-option',
+            '[data-select-option]',
           ),
           params(context, 'text'),
         )
       },
       id: 'select.option',
-      selector: '.t-select-option',
+      selector: '[data-select-option]',
     },
     disposers,
   )
@@ -479,9 +479,9 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
   register(
     ctx,
     {
-      getElement: (context) => dialogQuery(context, '.table-structure'),
+      getElement: (context) => dialogQuery(context, '[data-table-structure]'),
       id: 'dialog.table-structure',
-      selector: '$dialog .table-structure',
+      selector: '$dialog [data-table-structure]',
     },
     disposers,
   )
@@ -490,14 +490,10 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
     {
       getElement: (context) => {
         const index = Number(params(context, 'index')) + 1
-        return dialogQuery(
-          context,
-          `.table-structure__column:nth-child(${index}) .table-structure__column-button`,
-        )
+        return dialogQuery(context, `[data-table-column-button="${index - 1}"]`)
       },
       id: 'dialog.column-button',
-      selector:
-        '$dialog .table-structure__column:nth-child(${index}) .table-structure__column-button',
+      selector: '$dialog [data-table-column-button="${index}"]',
     },
     disposers,
   )
@@ -505,9 +501,9 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
     ctx,
     {
       getElement: (context) =>
-        dialogQuery(context, '.field-table__entry-body input'),
+        dialogQuery(context, '[data-table-entry-body] input'),
       id: 'dialog.field-table-input',
-      selector: '$dialog .field-table__entry-body input',
+      selector: '$dialog [data-table-entry-body] input',
     },
     disposers,
   )

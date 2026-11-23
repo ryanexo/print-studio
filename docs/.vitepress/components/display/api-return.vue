@@ -15,22 +15,22 @@ const html = computed(() => highlightTs(props.type))
 </script>
 
 <template>
-  <section class="api-doc api-return">
-    <div class="api-doc__heading">返回值</div>
-    <pre class="api-return__type api-doc__code" v-html="html"></pre>
-    <div class="api-return__desc api-doc__desc">
+  <section class="ps-api-doc ps-api-return">
+    <div class="ps-api-doc__heading">返回值</div>
+    <pre class="ps-api-return__type ps-api-doc__code" v-html="html"></pre>
+    <div class="ps-api-return__desc ps-api-doc__desc">
       <slot />
     </div>
   </section>
 </template>
 
 <style scoped>
-.api-return__type {
+.ps-api-return__type {
   border-radius: 8px 8px 0 0;
   padding-bottom: 10px;
 }
 
-.api-return__desc {
+.ps-api-return__desc {
   padding: 10px 16px 12px;
   border: 1px solid var(--api-border);
   border-top: 0;
@@ -38,15 +38,15 @@ const html = computed(() => highlightTs(props.type))
   font-size: 13.5px;
 }
 
-.api-return__desc:empty {
+.ps-api-return__desc:empty {
   display: none;
 }
 
-.api-return__type:not(:has(+ .api-return__desc:not(:empty))) {
+.ps-api-return__type:not(:has(+ .ps-api-return__desc:not(:empty))) {
   border-radius: 8px;
 }
 
-.api-return__desc :deep(p) {
+.ps-api-return__desc :deep(p) {
   margin: 0;
   line-height: 1.7;
 }

@@ -8,6 +8,7 @@ import type { ElementNode } from '@/core/types'
 import type { CanvasElementEdit } from '@/designer/interactions/canvas-element'
 import type { PenAnchor } from '@/elements/pen/geometry'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { clientToGlobal } from '@/core/coordinate-space'
 import { useEditorContext } from '@/designer/context/editor-context'
@@ -27,6 +28,8 @@ import {
   resetPenAnchor,
 } from './editing-geometry'
 import { penTrans } from './locale'
+
+const bem = useClassPrefix()
 
 const props = defineProps<{
   node: ElementNode
@@ -274,8 +277,10 @@ onBeforeUnmount(() => {
   <svg
     ref="svg"
     data-pen-edit-overlay
-    class="pen-edit-surface"
-    :class="{ 'pen-edit-surface--dragging': drag }"
+    :class="[
+      bem('pen-edit-surface'),
+      { [bem('pen-edit-surface--dragging')]: drag },
+    ]"
     :style="{ cursor: dragCursor }"
     width="100%"
     height="100%"
@@ -316,7 +321,7 @@ onBeforeUnmount(() => {
           :key="control"
           :data-pen-control="control"
           :data-anchor-index="index"
-          class="pen-edit-surface__control"
+          :class="bem('pen-edit-surface__control')"
           :style="{ cursor: controlCursor(control) }"
           :cx="anchor[control].x"
           :cy="anchor[control].y"
@@ -329,7 +334,7 @@ onBeforeUnmount(() => {
         <rect
           data-pen-control="point"
           :data-anchor-index="index"
-          class="pen-edit-surface__control"
+          :class="bem('pen-edit-surface__control')"
           :style="{ cursor: controlCursor('point') }"
           :x="anchor.point.x - 4 / pxPerMm"
           :y="anchor.point.y - 4 / pxPerMm"
@@ -347,7 +352,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.pen-edit-surface {
+.ps-pen-edit-surface {
   position: absolute;
   inset: 0;
   z-index: calc(var(--z-index-canvas-selection-handle, 8) + 1);
@@ -355,11 +360,11 @@ onBeforeUnmount(() => {
   outline: none;
   pointer-events: none;
 }
-.pen-edit-surface__control {
+.ps-pen-edit-surface__control {
   pointer-events: all;
   touch-action: none;
 }
-.pen-edit-surface--dragging {
+.ps-pen-edit-surface--dragging {
   pointer-events: all;
 }
 </style>

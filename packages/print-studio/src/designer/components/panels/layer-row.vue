@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
@@ -15,6 +16,8 @@ import InspectorButton from './inspector-button.vue'
  * 将选区依赖隔离到行组件，减少选区变化时的列表渲染。
  * 交互处理器（点击 / 拖拽 / 重命名提交）由面板经 api 注入，逻辑保持单一来源。
  */
+const bem = useClassPrefix()
+
 const props = defineProps<{
   api: LayerRowApi
   dropIndicator: Record<string, string>
@@ -120,12 +123,15 @@ function openMenu(event: MouseEvent): void {
     :data-layer-id="row.kind === 'element' ? row.node.id : undefined"
     :data-layer-group-id="row.kind === 'group' ? row.group.id : undefined"
     :draggable="!filtered && !isRenaming"
-    class="layer-row group flex h-9 cursor-pointer items-center gap-0.5 border-b border-edge/60 pr-1 text-xs"
-    :class="{
-      'layer-row--selected': isSelected,
-      'hover:bg-panel-3': !isSelected,
-      'bg-panel-2': isHovered && !isSelected,
-    }"
+    class="group flex h-9 cursor-pointer items-center gap-0.5 border-b border-edge/60 pr-1 text-xs"
+    :class="[
+      bem('layer-row'),
+      {
+        [bem('layer-row--selected')]: isSelected,
+        'hover:bg-panel-3': !isSelected,
+        'bg-panel-2': isHovered && !isSelected,
+      },
+    ]"
     :style="{
       paddingLeft: `${4 + Math.min(row.depth, 5) * 12}px`,
       ...dropIndicator,
@@ -205,11 +211,14 @@ function openMenu(event: MouseEvent): void {
     <button
       v-else
       type="button"
-      class="layer-row__name h-7 min-w-0 flex-1 cursor-pointer truncate rounded-sm px-0.5 text-left"
-      :class="{
-        'font-medium': isSelected || row.kind === 'group',
-        'text-ink-dim': !visible && !isSelected,
-      }"
+      class="h-7 min-w-0 flex-1 cursor-pointer truncate rounded-sm px-0.5 text-left"
+      :class="[
+        bem('layer-row__name'),
+        {
+          'font-medium': isSelected || row.kind === 'group',
+          'text-ink-dim': !visible && !isSelected,
+        },
+      ]"
       :aria-pressed="isSelected"
       :title="name"
     >
@@ -242,20 +251,22 @@ function openMenu(event: MouseEvent): void {
 </template>
 
 <style scoped>
-.layer-row {
+.ps-layer-row {
   content-visibility: auto;
   contain-intrinsic-size: auto 36px;
 }
 
-.layer-row--selected {
-  background: color-mix(
-    in srgb,
-    var(--color-accent-soft) 85%,
-    var(--color-panel)
-  );
+.ps-layer-row--selected {
+  background: var(--color-selected);
+  color: var(--color-on-selected);
 }
 
-.layer-row__name:focus-visible {
+.ps-layer-row--selected > :deep(button),
+.ps-layer-row--selected > span {
+  color: inherit;
+}
+
+.ps-layer-row__name:focus-visible {
   outline: 1px solid var(--color-focus-border);
   outline-offset: -2px;
 }

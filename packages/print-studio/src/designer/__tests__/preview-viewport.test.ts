@@ -35,7 +35,7 @@ function mountViewport() {
   }
   vi.spyOn(document.defaultView, 'scrollBy').mockImplementation(() => {})
   document.body.innerHTML =
-    '<section class="print-page" style="width:210mm;height:297mm">First</section><section class="print-page" style="width:148mm;height:210mm">Second</section>'
+    '<section data-print-page style="width:210mm;height:297mm">First</section><section data-print-page style="width:148mm;height:210mm">Second</section>'
   Object.defineProperty(document.documentElement, 'clientWidth', { value: 900 })
   Object.defineProperty(document.documentElement, 'clientHeight', {
     value: 700,
@@ -49,7 +49,8 @@ describe('preview viewport', () => {
     const { document, viewport, wrapper } = mountViewport()
     try {
       const target = document.defaultView
-      const page = document.querySelectorAll<HTMLElement>('.print-page')[1]
+      const page =
+        document.querySelectorAll<HTMLElement>('[data-print-page]')[1]
       if (!target || !page) {
         throw new Error('Missing preview page or window')
       }
@@ -88,7 +89,7 @@ describe('preview viewport', () => {
   it('keeps continuous fit stable when scrolling from a smaller page to a larger page', () => {
     const { document, viewport, wrapper } = mountViewport()
     try {
-      const pages = document.querySelectorAll<HTMLElement>('.print-page')
+      const pages = document.querySelectorAll<HTMLElement>('[data-print-page]')
       const firstPage = pages[0]
       const secondPage = pages[1]
       const target = document.defaultView
@@ -128,7 +129,7 @@ describe('preview viewport', () => {
       try {
         viewport.setZoom(1)
         const target = document.defaultView
-        const page = document.querySelector<HTMLElement>('.print-page')
+        const page = document.querySelector<HTMLElement>('[data-print-page]')
         if (!target || !page) {
           throw new Error('Missing preview page or window')
         }
@@ -206,11 +207,11 @@ describe('preview viewport', () => {
       viewport.setZoom(0.01)
       expect(viewport.zoom.value).toBe(0.1)
       expect(
-        document.querySelector<HTMLElement>('.print-page')?.style.width,
+        document.querySelector<HTMLElement>('[data-print-page]')?.style.width,
       ).toBe('210mm')
       const style = document.head.lastElementChild?.textContent
       expect(style).toContain('@media screen')
-      expect(style).toContain('.print-page.preview-hidden')
+      expect(style).toContain('[data-print-page][data-preview-hidden]')
     } finally {
       wrapper.unmount()
     }
@@ -221,11 +222,11 @@ describe('preview viewport', () => {
     try {
       viewport.setLayout('single')
       viewport.selectPage(2)
-      const pages = document.querySelectorAll('.print-page')
-      expect(pages[0].classList.contains('preview-hidden')).toBe(true)
-      expect(pages[1].classList.contains('preview-hidden')).toBe(false)
+      const pages = document.querySelectorAll('[data-print-page]')
+      expect(pages[0].hasAttribute('data-preview-hidden')).toBe(true)
+      expect(pages[1].hasAttribute('data-preview-hidden')).toBe(false)
       viewport.setLayout('continuous')
-      expect(document.querySelectorAll('.preview-hidden')).toHaveLength(0)
+      expect(document.querySelectorAll('[data-preview-hidden]')).toHaveLength(0)
       viewport.reset()
       expect(viewport.ready.value).toBe(false)
       expect(viewport.pages.value).toEqual([])

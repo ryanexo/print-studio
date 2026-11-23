@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import type { DataSourceField, SchemaFieldType } from '@/core/types'
 
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { hasSchemaFields } from '@/core/data-source'
 import { SCHEMA_FIELD_TYPES } from '@/core/types'
 import Icon from '@/designer/components/ui/icon.vue'
@@ -15,6 +16,7 @@ interface SchemaTreeNode {
   value: string
 }
 
+const bem = useClassPrefix()
 const props = defineProps<{
   fields: DataSourceField[]
 }>()
@@ -145,8 +147,8 @@ function addNewField(): void {
 </script>
 
 <template>
-  <div class="schema-tree-editor flex min-w-0 flex-col gap-2">
-    <div class="schema-tree-editor__scroll overflow-x-auto">
+  <div class="flex min-w-0 flex-col gap-2" :class="bem('schema-tree-editor')">
+    <div class="overflow-x-auto" :class="bem('schema-tree-editor__scroll')">
       <t-tree
         :data="nodes"
         :expand-on-click-node="false"
@@ -156,7 +158,8 @@ function addNewField(): void {
       >
         <template #label="{ node }">
           <div
-            class="schema-tree-editor__node grid items-center gap-2 py-2 [grid-template-columns:minmax(100px,_1fr)_minmax(90px,_1fr)_90px]"
+            class="grid items-center gap-2 py-2 [grid-template-columns:minmax(100px,_1fr)_minmax(90px,_1fr)_90px]"
+            :class="bem('schema-tree-editor__node')"
             @click.stop
           >
             <t-input
@@ -200,7 +203,8 @@ function addNewField(): void {
         </template>
         <template #operations="{ node }">
           <div
-            class="schema-tree-editor__actions flex items-center justify-end w-16 ml-2"
+            class="flex items-center justify-end w-16 ml-2"
+            :class="bem('schema-tree-editor__actions')"
             @click.stop
           >
             <t-button
@@ -250,11 +254,11 @@ function addNewField(): void {
 </template>
 
 <style scoped>
-.schema-tree-editor :deep(.t-tree__label) {
+.ps-schema-tree-editor :deep(.t-tree__label) {
   flex: 1;
   min-width: 0;
 }
-.schema-tree-editor :deep(.t-tree__item) {
+.ps-schema-tree-editor :deep(.t-tree__item) {
   height: auto;
   min-height: 36px;
 }

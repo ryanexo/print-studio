@@ -15,7 +15,6 @@ import {
   commandMenuItems,
   toMenuItems,
 } from '../commands/menu-adapter'
-import { MENU_KEEP_OPEN_CLASS } from '../commands/menu-interaction'
 import MenuBar from '../components/bars/menu-bar.vue'
 import FieldColor from '../components/fields/field-color.vue'
 import LayersPanel from '../components/panels/layers-panel.vue'
@@ -153,7 +152,7 @@ describe('file menu and layer renaming regressions', () => {
     await wrapper.get('.fixed').trigger('click')
     expect(wrapper.find('.fixed').exists()).toBe(true)
     const playbackControl = document.createElement('div')
-    playbackControl.className = MENU_KEEP_OPEN_CLASS
+    playbackControl.dataset.menuKeepOpen = ''
     const playbackButton = document.createElement('button')
     playbackControl.append(playbackButton)
     document.body.append(playbackControl)

@@ -64,21 +64,21 @@ async function runCase(kase: RunnerCase) {
 </script>
 
 <template>
-  <main class="case-runner pg-page">
-    <div class="pg-toolbar">
+  <main class="ps-case-runner ps-pg-page">
+    <div class="ps-pg-toolbar">
       <button
         v-for="kase in props.cases"
         :key="kase.id"
-        class="pg-button"
+        class="ps-pg-button"
         :disabled="busy"
         type="button"
         @click="runCase(kase)"
       >
         {{ kase.label }}
       </button>
-      <span class="pg-toolbar__spacer" />
+      <span class="ps-pg-toolbar__spacer" />
       <button
-        class="pg-button pg-button--ghost"
+        class="ps-pg-button ps-pg-button--ghost"
         :disabled="busy"
         type="button"
         @click="clearOutput"
@@ -86,26 +86,32 @@ async function runCase(kase: RunnerCase) {
         清空输出
       </button>
     </div>
-    <p class="pg-status" :class="`pg-status--${statusTone}`" role="status">
-      <span class="pg-status__dot" />
+    <p
+      class="ps-pg-status"
+      :class="`ps-pg-status--${statusTone}`"
+      role="status"
+    >
+      <span class="ps-pg-status__dot" />
       {{ status }}
     </p>
-    <pre v-if="lines.length > 0" class="pg-log">{{ lines.join('\n') }}</pre>
-    <section class="case-runner__result">
+    <pre v-if="lines.length > 0" class="ps-pg-log">{{ lines.join('\n') }}</pre>
+    <section class="ps-case-runner__result">
       <iframe
         v-if="html"
         :srcdoc="html"
-        class="case-runner__frame"
+        class="ps-case-runner__frame"
         sandbox=""
         title="HTML 输出结果"
       />
-      <p v-else class="case-runner__placeholder">运行案例后在此查看输出结果</p>
+      <p v-else class="ps-case-runner__placeholder">
+        运行案例后在此查看输出结果
+      </p>
     </section>
   </main>
 </template>
 
 <style scoped>
-.case-runner__result {
+.ps-case-runner__result {
   position: relative;
   flex: 1 1 0;
   min-height: 120px;
@@ -115,14 +121,14 @@ async function runCase(kase: RunnerCase) {
   overflow: hidden;
 }
 
-.case-runner__frame {
+.ps-case-runner__frame {
   display: block;
   width: 100%;
   height: 100%;
   border: 0;
 }
 
-.case-runner__placeholder {
+.ps-case-runner__placeholder {
   position: absolute;
   inset: 0;
   display: flex;

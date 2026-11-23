@@ -148,8 +148,8 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
           class="flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs"
           :class="
             openIndex === index
-              ? 'bg-edge text-ink'
-              : 'text-ink-dim hover:bg-edge hover:text-ink'
+              ? 'bg-selected text-on-selected'
+              : 'text-ink-dim hover:bg-panel-3 hover:text-ink'
           "
           @click="toggleMenu(index)"
           @mouseenter="hoverMenu(index)"

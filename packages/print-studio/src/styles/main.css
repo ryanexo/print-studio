@@ -134,21 +134,21 @@ input[type='color']::-webkit-color-swatch {
 }
 
 /* 保留旧画面，用圆形裁剪揭示新画面，取消默认交叉淡入。 */
-html.theme-transition--active::view-transition-old(root),
-html.theme-transition--active::view-transition-new(root) {
+html[data-theme-transition='active']::view-transition-old(root),
+html[data-theme-transition='active']::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
 }
 
-html.theme-transition--active::view-transition-old(root) {
+html[data-theme-transition='active']::view-transition-old(root) {
   z-index: 1;
 }
 
-html.theme-transition--active::view-transition-new(root) {
+html[data-theme-transition='active']::view-transition-new(root) {
   z-index: 2;
 }
 
-html.theme-transition--active::view-transition {
+html[data-theme-transition='active']::view-transition {
   pointer-events: none;
 }
 

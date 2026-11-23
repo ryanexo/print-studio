@@ -56,8 +56,8 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
       String(zoom.value),
     )
     elements.forEach((element, index) => {
-      element.classList.toggle(
-        'preview-hidden',
+      element.toggleAttribute(
+        'data-preview-hidden',
         layout.value === 'single' && index !== currentPage.value - 1,
       )
     })
@@ -83,7 +83,7 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
     const element = anchor
       ? elements.find(
           (item) =>
-            !item.classList.contains('preview-hidden') &&
+            !item.hasAttribute('data-preview-hidden') &&
             item.getBoundingClientRect().bottom > anchor.y,
         ) || elements[currentPage.value - 1]
       : undefined
@@ -165,7 +165,9 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
     }
 
     disposeListeners?.()
-    elements = Array.from(document.querySelectorAll<HTMLElement>('.print-page'))
+    elements = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-print-page]'),
+    )
     const styles = Array.from(document.querySelectorAll('style'))
       .map((style) => style.outerHTML)
       .join('')
@@ -177,7 +179,7 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
         height,
         thumbnail: `<!doctype html><html><head>${styles}<style>
           html, body { margin: 0; padding: 0; overflow: hidden; }
-          .print-page { margin: 0; box-shadow: none; zoom: ${scale}; }
+          [data-print-page] { margin: 0; box-shadow: none; zoom: ${scale}; }
         </style></head><body>${element.outerHTML}</body></html>`,
         width,
       }
@@ -199,9 +201,9 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
         overflow-anchor: none;
       }
       body { background: transparent; padding: 32px; width: max-content; min-width: 100%; }
-      .print-page { zoom: var(--preview-zoom, 1); margin: 0 auto 24px; box-shadow: 0 2px 10px var(--color-shadow-soft); }
-      .print-page:last-child { margin-bottom: 0; }
-      .print-page.preview-hidden { display: none; }
+      [data-print-page] { zoom: var(--preview-zoom, 1); margin: 0 auto 24px; box-shadow: 0 2px 10px var(--color-shadow-soft); }
+      [data-print-page]:last-child { margin-bottom: 0; }
+      [data-print-page][data-preview-hidden] { display: none; }
     }`
     document.head.append(style)
     const previewRoot = document.documentElement

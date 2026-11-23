@@ -18,22 +18,22 @@ const {
     role="dialog"
     aria-modal="true"
     :aria-label="editorTitle"
-    class="example-dialog example-editor fixed inset-0 flex flex-col"
+    class="ps-example-dialog ps-example-editor fixed inset-0 flex flex-col"
   >
-    <div class="example-dialog__header flex items-center">
+    <div class="ps-example-dialog__header flex items-center">
       <div>
         <strong>{{ editorTitle }}</strong>
         <span>{{ trans('editor.subtitle') }}</span>
       </div>
       <label
         v-if="!designerLoading"
-        class="example-editor__name flex items-center"
+        class="ps-example-editor__name flex items-center"
       >
         {{ trans('editor.templateNameLabel') }}
         <input v-model="editorName" />
       </label>
       <button
-        class="example-dialog__close"
+        class="ps-example-dialog__close"
         type="button"
         :aria-label="trans('common.close')"
         @click="closeTemplateEditor"
@@ -43,11 +43,11 @@ const {
     </div>
     <div
       ref="editorContainer"
-      class="example-editor__host flex-1 min-h-0"
+      class="ps-example-editor__host flex-1 min-h-0"
     ></div>
     <div
       v-if="designerLoading"
-      class="example-dialog__loading absolute grid place-items-center"
+      class="ps-example-dialog__loading absolute grid place-items-center"
     >
       {{ trans('editor.loading') }}
     </div>

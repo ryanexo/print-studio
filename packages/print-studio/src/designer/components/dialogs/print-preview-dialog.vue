@@ -8,6 +8,7 @@ import type {
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { trans } from '@/locales/runtime'
 
 import type { PrintPreviewSource } from './print-preview-source'
@@ -17,6 +18,7 @@ import Icon from '../ui/icon.vue'
 import { usePreviewViewport } from './use-preview-viewport'
 import { usePrintPreview } from './use-print-preview'
 
+const bem = useClassPrefix()
 const props = defineProps<{ source: PrintPreviewSource; timeoutMs?: number }>()
 const emit = defineEmits<{
   error: [error: unknown]
@@ -184,11 +186,15 @@ watch(
   >
     <template #header>
       <icon name="printer" class="h-4 w-4 text-accent" />
-      <span class="preview-dialog__title shrink-0 text-sm font-semibold">
+      <span
+        class="shrink-0 text-sm font-semibold"
+        :class="bem('preview-dialog__title')"
+      >
         {{ trans('designer.previewDialog.dialogTitle') }}
       </span>
       <span
-        class="preview-dialog__document min-w-0 ml-2.5 overflow-hidden text-xs whitespace-nowrap text-ellipsis [color:var(--td-text-color-secondary)]"
+        class="min-w-0 ml-2.5 overflow-hidden text-xs whitespace-nowrap text-ellipsis [color:var(--td-text-color-secondary)]"
+        :class="bem('preview-dialog__document')"
       >
         {{ props.source.name }}
       </span>
@@ -198,12 +204,19 @@ watch(
     </template>
 
     <div
-      class="preview-dialog__toolbar flex shrink-0 flex-wrap items-center justify-between gap-2 bg-(--td-bg-color-container) [padding:8px_12px] [border-bottom:1px_solid_var(--td-border-level-1-color)]"
+      class="flex shrink-0 flex-wrap items-center justify-between gap-2 bg-(--td-bg-color-container) [padding:8px_12px] [border-bottom:1px_solid_var(--td-border-level-1-color)]"
+      :class="bem('preview-dialog__toolbar')"
     >
-      <div class="preview-dialog__controls flex items-center gap-2">
+      <div
+        class="flex items-center gap-2"
+        :class="bem('preview-dialog__controls')"
+      >
         <button
-          class="preview-dialog__icon-button inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
-          :class="{ 'preview-dialog__icon-button--active': navigationOpen }"
+          class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
+          :class="[
+            bem('preview-dialog__icon-button'),
+            { [bem('preview-dialog__icon-button--active')]: navigationOpen },
+          ]"
           :title="trans('designer.previewDialog.pagesLabel')"
           :aria-label="trans('designer.previewDialog.pagesLabel')"
           :aria-pressed="navigationOpen"
@@ -212,10 +225,15 @@ watch(
           <icon name="layers" />
         </button>
         <span
-          class="preview-dialog__divider w-px h-4 [margin:0_6px] [background:var(--td-border-level-1-color)]"
+          class="w-px h-4 [margin:0_6px] [background:var(--td-border-level-1-color)]"
+          :class="bem('preview-dialog__divider')"
         ></span>
         <button
-          class="preview-dialog__icon-button preview-dialog__previous inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
+          class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
+          :class="[
+            bem('preview-dialog__icon-button'),
+            bem('preview-dialog__previous'),
+          ]"
           :disabled="!ready || currentPage <= 1 || busy"
           :title="trans('designer.previewDialog.previousPage')"
           :aria-label="trans('designer.previewDialog.previousPage')"
@@ -224,7 +242,8 @@ watch(
           <icon name="chevron-right" />
         </button>
         <input
-          class="preview-dialog__page-input text-center rounded bg-(--td-bg-color-container) text-xs w-12 [padding:0_4px]"
+          class="text-center rounded bg-(--td-bg-color-container) text-xs w-12 [padding:0_4px]"
+          :class="bem('preview-dialog__page-input')"
           type="number"
           min="1"
           :max="pages.length || 1"
@@ -234,7 +253,8 @@ watch(
           @change="onPageChange"
         />
         <span
-          class="preview-dialog__count text-compact [color:var(--td-text-color-secondary)] tabular-nums"
+          class="text-compact [color:var(--td-text-color-secondary)] tabular-nums"
+          :class="bem('preview-dialog__count')"
         >
           {{
             trans('designer.previewDialog.pageCountSuffix', {
@@ -243,7 +263,8 @@ watch(
           }}
         </span>
         <button
-          class="preview-dialog__icon-button inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
+          class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
+          :class="bem('preview-dialog__icon-button')"
           :disabled="!ready || currentPage >= pages.length || busy"
           :title="trans('designer.previewDialog.nextPage')"
           :aria-label="trans('designer.previewDialog.nextPage')"
@@ -252,9 +273,13 @@ watch(
           <icon name="chevron-right" />
         </button>
       </div>
-      <div class="preview-dialog__controls flex items-center gap-2">
+      <div
+        class="flex items-center gap-2"
+        :class="bem('preview-dialog__controls')"
+      >
         <button
-          class="preview-dialog__icon-button inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
+          class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
+          :class="bem('preview-dialog__icon-button')"
           :disabled="!ready || zoom <= 0.1 || busy"
           :title="trans('designer.builtins.zoomOutTitle')"
           :aria-label="trans('designer.builtins.zoomOutTitle')"
@@ -263,7 +288,8 @@ watch(
           <icon name="minus" />
         </button>
         <select
-          class="preview-dialog__zoom-select rounded bg-(--td-bg-color-container) text-xs w-28 [padding:0_6px]"
+          class="rounded bg-(--td-bg-color-container) text-xs w-28 [padding:0_6px]"
+          :class="bem('preview-dialog__zoom-select')"
           :value="fitMode === 'manual' ? String(zoom) : fitMode"
           :disabled="!ready || busy"
           :aria-label="trans('designer.previewDialog.zoomLabel')"
@@ -298,7 +324,8 @@ watch(
           </option>
         </select>
         <button
-          class="preview-dialog__icon-button inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
+          class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
+          :class="bem('preview-dialog__icon-button')"
           :disabled="!ready || zoom >= 3 || busy"
           :title="trans('designer.builtins.zoomInTitle')"
           :aria-label="trans('designer.builtins.zoomInTitle')"
@@ -307,17 +334,23 @@ watch(
           <icon name="plus" />
         </button>
         <span
-          class="preview-dialog__divider w-px h-4 [margin:0_6px] [background:var(--td-border-level-1-color)]"
+          class="w-px h-4 [margin:0_6px] [background:var(--td-border-level-1-color)]"
+          :class="bem('preview-dialog__divider')"
         ></span>
         <div
-          class="preview-dialog__modes flex items-center gap-2"
+          class="flex items-center gap-2"
+          :class="bem('preview-dialog__modes')"
           :aria-label="trans('designer.previewDialog.layoutLabel')"
         >
           <button
-            class="preview-dialog__icon-button inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
-            :class="{
-              'preview-dialog__icon-button--active': layout === 'single',
-            }"
+            class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
+            :class="[
+              bem('preview-dialog__icon-button'),
+              {
+                [bem('preview-dialog__icon-button--active')]:
+                  layout === 'single',
+              },
+            ]"
             :disabled="!ready || busy"
             :aria-pressed="layout === 'single'"
             :title="trans('designer.previewDialog.singlePage')"
@@ -327,10 +360,14 @@ watch(
             <icon name="file" />
           </button>
           <button
-            class="preview-dialog__icon-button inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
-            :class="{
-              'preview-dialog__icon-button--active': layout === 'continuous',
-            }"
+            class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
+            :class="[
+              bem('preview-dialog__icon-button'),
+              {
+                [bem('preview-dialog__icon-button--active')]:
+                  layout === 'continuous',
+              },
+            ]"
             :disabled="!ready || busy"
             :aria-pressed="layout === 'continuous'"
             :title="trans('designer.previewDialog.continuousPages')"
@@ -341,10 +378,12 @@ watch(
           </button>
         </div>
         <span
-          class="preview-dialog__divider w-px h-4 [margin:0_6px] [background:var(--td-border-level-1-color)]"
+          class="w-px h-4 [margin:0_6px] [background:var(--td-border-level-1-color)]"
+          :class="bem('preview-dialog__divider')"
         ></span>
         <button
-          class="preview-dialog__icon-button inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
+          class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
+          :class="bem('preview-dialog__icon-button')"
           :disabled="busy"
           :title="trans('designer.previewDialog.refreshPreview')"
           :aria-label="trans('designer.previewDialog.refreshPreview')"
@@ -355,33 +394,44 @@ watch(
       </div>
     </div>
 
-    <div class="preview-dialog__workspace flex flex-1 min-w-0 min-h-0">
+    <div
+      class="flex flex-1 min-w-0 min-h-0"
+      :class="bem('preview-dialog__workspace')"
+    >
       <aside
         v-if="navigationOpen"
-        class="preview-dialog__navigation flex w-45 shrink-0 flex-col bg-(--td-bg-color-container) [border-right:1px_solid_var(--td-border-level-1-color)]"
+        class="flex w-45 shrink-0 flex-col bg-(--td-bg-color-container) [border-right:1px_solid_var(--td-border-level-1-color)]"
+        :class="bem('preview-dialog__navigation')"
         :aria-label="trans('designer.previewDialog.pagesLabel')"
       >
         <div
-          class="preview-dialog__section-heading flex shrink-0 items-center justify-between gap-2 text-xs font-semibold min-h-10.5 [padding:8px_14px] [border-bottom:1px_solid_var(--td-border-level-1-color)]"
+          class="flex shrink-0 items-center justify-between gap-2 text-xs font-semibold min-h-10.5 [padding:8px_14px] [border-bottom:1px_solid_var(--td-border-level-1-color)]"
+          :class="bem('preview-dialog__section-heading')"
         >
           <span>{{ trans('designer.previewDialog.pagesLabel') }}</span>
           <span
-            class="preview-dialog__count text-compact [color:var(--td-text-color-secondary)] tabular-nums"
+            class="text-compact [color:var(--td-text-color-secondary)] tabular-nums"
+            :class="bem('preview-dialog__count')"
           >
             {{ pages.length }}
           </span>
         </div>
         <div
           ref="pageListRef"
-          class="preview-dialog__page-list flex flex-col gap-3 overflow-auto [padding:14px_10px]"
+          class="flex flex-col gap-3 overflow-auto [padding:14px_10px]"
+          :class="bem('preview-dialog__page-list')"
         >
           <button
             v-for="(page, index) in pages"
             :key="index"
-            class="preview-dialog__thumbnail flex box-border w-full min-w-0 shrink-0 flex-col items-center gap-2 rounded bg-transparent text-compact cursor-pointer [padding:10px_8px] [border:1px_solid_transparent] [color:var(--td-text-color-primary)] hover:[background:var(--td-bg-color-container-hover)]"
-            :class="{
-              'preview-dialog__thumbnail--active': currentPage === index + 1,
-            }"
+            class="flex box-border w-full min-w-0 shrink-0 flex-col items-center gap-2 rounded bg-transparent text-compact cursor-pointer [padding:10px_8px] [border:1px_solid_transparent] [color:var(--td-text-color-primary)] hover:[background:var(--td-bg-color-container-hover)]"
+            :class="[
+              bem('preview-dialog__thumbnail'),
+              {
+                [bem('preview-dialog__thumbnail--active')]:
+                  currentPage === index + 1,
+              },
+            ]"
             :aria-current="currentPage === index + 1 ? 'page' : undefined"
             :aria-label="
               trans('designer.previewDialog.pageLabel', { number: index + 1 })
@@ -390,7 +440,8 @@ watch(
             @click="selectPage(index + 1)"
           >
             <span
-              class="preview-dialog__thumbnail-paper block box-border max-w-full overflow-hidden bg-paper [width:min(128px,_100%)] max-h-90 [border:1px_solid_var(--td-border-level-1-color)] [box-shadow:0_1px_4px_var(--color-shadow-soft)]"
+              class="block box-border max-w-full overflow-hidden bg-paper [width:min(128px,_100%)] max-h-90 [border:1px_solid_var(--td-border-level-1-color)] [box-shadow:0_1px_4px_var(--color-shadow-soft)]"
+              :class="bem('preview-dialog__thumbnail-paper')"
               :style="{ aspectRatio: `${page.width} / ${page.height}` }"
             >
               <iframe
@@ -413,7 +464,8 @@ watch(
               }}
             </span>
             <span
-              class="preview-dialog__dimensions text-caption [color:var(--td-text-color-secondary)] tabular-nums"
+              class="text-caption [color:var(--td-text-color-secondary)] tabular-nums"
+              :class="bem('preview-dialog__dimensions')"
             >
               {{
                 trans('designer.previewDialog.pageDimensions', {
@@ -427,7 +479,8 @@ watch(
       </aside>
 
       <main
-        class="preview-dialog__stage relative flex-1 min-w-0 min-h-0 bg-preview-canvas"
+        class="relative flex-1 min-w-0 min-h-0 bg-preview-canvas"
+        :class="bem('preview-dialog__stage')"
         :aria-busy="busy"
       >
         <iframe
@@ -435,15 +488,21 @@ watch(
           ref="frameRef"
           data-designer-preview-frame
           :title="trans('designer.previewDialog.dialogTitle')"
-          class="preview-dialog__frame w-full h-full border-0"
+          class="w-full h-full border-0"
+          :class="bem('preview-dialog__frame')"
           sandbox="allow-same-origin allow-modals"
         ></iframe>
         <div
           v-if="loading"
-          class="preview-dialog__message absolute flex flex-col items-center justify-center gap-2 text-xs text-center wrap-anywhere [inset:0] p-6 [color:var(--td-text-color-secondary)]"
+          class="absolute flex flex-col items-center justify-center gap-2 text-xs text-center wrap-anywhere [inset:0] p-6 [color:var(--td-text-color-secondary)]"
+          :class="bem('preview-dialog__message')"
           role="status"
         >
-          <icon name="loop" class="preview-dialog__spinner w-6 h-6" />
+          <icon
+            name="loop"
+            class="w-6 h-6"
+            :class="bem('preview-dialog__spinner')"
+          />
           <span v-if="resourceProgress">
             {{ trans('designer.previewDialog.loadingResourcesMessage') }}
             <span v-if="resourceProgress.total > 0">
@@ -456,7 +515,7 @@ watch(
             </span>
             <t-progress
               v-if="resourceProgress.total > 0"
-              class="preview-dialog__resource-progress"
+              :class="bem('preview-dialog__resource-progress')"
               :percentage="
                 (resourceProgress.loaded / resourceProgress.total) * 100
               "
@@ -476,7 +535,11 @@ watch(
         </div>
         <div
           v-else-if="renderError"
-          class="preview-dialog__message preview-dialog__message--error absolute flex flex-col items-center justify-center gap-2 text-xs text-center wrap-anywhere [color:var(--td-error-color)] [inset:0] p-6 [color:var(--td-text-color-secondary)]"
+          class="absolute flex flex-col items-center justify-center gap-2 text-xs text-center wrap-anywhere [color:var(--td-error-color)] [inset:0] p-6 [color:var(--td-text-color-secondary)]"
+          :class="[
+            bem('preview-dialog__message'),
+            bem('preview-dialog__message--error'),
+          ]"
           role="alert"
         >
           <icon name="file" />
@@ -498,17 +561,20 @@ watch(
 
       <aside
         v-if="showPrintData && dataPanelOpen"
-        class="preview-dialog__data flex shrink-0 flex-col bg-(--td-bg-color-container) w-80 [max-width:45%] [border-left:1px_solid_var(--td-border-level-1-color)]"
+        class="flex shrink-0 flex-col bg-(--td-bg-color-container) w-80 [max-width:45%] [border-left:1px_solid_var(--td-border-level-1-color)]"
+        :class="bem('preview-dialog__data')"
       >
         <div
-          class="preview-dialog__section-heading flex shrink-0 items-center justify-between gap-2 text-xs font-semibold min-h-10.5 [padding:8px_14px] [border-bottom:1px_solid_var(--td-border-level-1-color)]"
+          class="flex shrink-0 items-center justify-between gap-2 text-xs font-semibold min-h-10.5 [padding:8px_14px] [border-bottom:1px_solid_var(--td-border-level-1-color)]"
+          :class="bem('preview-dialog__section-heading')"
         >
           <span>
             <icon name="database" />
             {{ trans('designer.previewDialog.printDataButton') }}
           </span>
           <button
-            class="preview-dialog__icon-button inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
+            class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
+            :class="bem('preview-dialog__icon-button')"
             :title="trans('designer.previewDialog.closeData')"
             :aria-label="trans('designer.previewDialog.closeData')"
             @click="dataPanelOpen = false"
@@ -517,10 +583,11 @@ watch(
           </button>
         </div>
         <div
-          class="preview-dialog__data-content flex flex-1 min-h-0 flex-col p-3.5 overflow-hidden"
+          class="flex flex-1 min-h-0 flex-col p-3.5 overflow-hidden"
+          :class="bem('preview-dialog__data-content')"
         >
           <designer-field
-            class="preview-dialog__data-field"
+            :class="bem('preview-dialog__data-field')"
             stacked
             :label="trans('designer.previewDialog.printDataLabel')"
             :tips="
@@ -536,13 +603,14 @@ watch(
             <t-textarea
               v-model="inputJson"
               :status="jsonErrorKey ? 'error' : undefined"
-              class="preview-dialog__json"
+              :class="bem('preview-dialog__json')"
               :autosize="false"
               :spellcheck="false"
             />
           </designer-field>
           <div
-            class="preview-dialog__data-actions flex shrink-0 flex-wrap gap-2 mt-3"
+            class="flex shrink-0 flex-wrap gap-2 mt-3"
+            :class="bem('preview-dialog__data-actions')"
           >
             <t-button variant="outline" @click="formatInput">
               <template #icon>
@@ -563,7 +631,8 @@ watch(
 
     <details
       v-if="warnings.length"
-      class="preview-dialog__warnings shrink-0 text-compact [border-top:1px_solid_var(--td-warning-color-3)] [background:var(--td-warning-color-1)] [color:var(--td-warning-color-7)]"
+      class="shrink-0 text-compact [border-top:1px_solid_var(--td-warning-color-3)] [background:var(--td-warning-color-1)] [color:var(--td-warning-color-7)]"
+      :class="bem('preview-dialog__warnings')"
     >
       <summary>
         {{
@@ -578,19 +647,23 @@ watch(
       </ol>
     </details>
     <footer
-      class="preview-dialog__statusbar flex min-h-8 shrink-0 flex-wrap items-center gap-4 text-compact bg-(--td-bg-color-container) [padding:6px_14px] [border-top:1px_solid_var(--td-border-level-1-color)] [color:var(--td-text-color-secondary)] tabular-nums"
+      class="flex min-h-8 shrink-0 flex-wrap items-center gap-4 text-compact bg-(--td-bg-color-container) [padding:6px_14px] [border-top:1px_solid_var(--td-border-level-1-color)] [color:var(--td-text-color-secondary)] tabular-nums"
+      :class="bem('preview-dialog__statusbar')"
     >
       <span
-        class="preview-dialog__status inline-flex flex-1 items-center gap-2"
-        :class="{
-          'preview-dialog__status--error': jsonErrorKey || renderError,
-        }"
+        class="inline-flex flex-1 items-center gap-2"
+        :class="[
+          bem('preview-dialog__status'),
+          {
+            [bem('preview-dialog__status--error')]: jsonErrorKey || renderError,
+          },
+        ]"
         role="status"
       >
         <span></span>
         {{ trans(statusKey) }}
       </span>
-      <span v-if="activePage" class="preview-dialog__page-meta">
+      <span v-if="activePage" :class="bem('preview-dialog__page-meta')">
         {{
           trans('designer.previewDialog.pageDimensions', {
             width: activePage.width,
@@ -603,7 +676,7 @@ watch(
           trans('designer.previewDialog.totalPages', { count: pages.length })
         }}
       </span>
-      <span class="preview-dialog__scale min-w-8.5 text-right">
+      <span class="min-w-8.5 text-right" :class="bem('preview-dialog__scale')">
         {{
           trans('designer.infoBar.zoomPercentage', {
             percent: Math.round(zoom * 100),
@@ -615,55 +688,55 @@ watch(
 </template>
 
 <style scoped>
-.preview-dialog__icon-button :deep(svg) {
+.ps-preview-dialog__icon-button :deep(svg) {
   width: 16px;
   height: 16px;
 }
-.preview-dialog__icon-button:hover:not(:disabled) {
+.ps-preview-dialog__icon-button:hover:not(:disabled) {
   background: var(--td-bg-color-container-hover);
   color: var(--td-text-color-primary);
 }
-.preview-dialog__icon-button--active {
+.ps-preview-dialog__icon-button--active {
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
 }
-.preview-dialog__icon-button:disabled {
+.ps-preview-dialog__icon-button:disabled {
   cursor: not-allowed;
   color: var(--td-text-color-disabled);
 }
-.preview-dialog__icon-button:focus-visible,
-.preview-dialog__thumbnail:focus-visible {
+.ps-preview-dialog__icon-button:focus-visible,
+.ps-preview-dialog__thumbnail:focus-visible {
   outline: 2px solid var(--td-brand-color);
   outline-offset: 2px;
 }
-.preview-dialog__previous :deep(svg) {
+.ps-preview-dialog__previous :deep(svg) {
   transform: rotate(180deg);
 }
 
-.preview-dialog__page-input,
-.preview-dialog__zoom-select {
+.ps-preview-dialog__page-input,
+.ps-preview-dialog__zoom-select {
   height: 28px;
   border: 1px solid var(--td-border-level-2-color);
   color: var(--td-text-color-primary);
 }
 
-.preview-dialog__section-heading > span {
+.ps-preview-dialog__section-heading > span {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.preview-dialog__thumbnail--active {
+.ps-preview-dialog__thumbnail--active {
   border-color: var(--td-brand-color);
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
 }
-.preview-dialog__thumbnail:disabled {
+.ps-preview-dialog__thumbnail:disabled {
   cursor: default;
   opacity: 0.5;
 }
 
-.preview-dialog__thumbnail-paper iframe {
+.ps-preview-dialog__thumbnail-paper iframe {
   display: block;
   width: 100%;
   height: 100%;
@@ -671,38 +744,38 @@ watch(
   pointer-events: none;
 }
 
-.preview-dialog__resource-progress {
+.ps-preview-dialog__resource-progress {
   width: 100%;
   margin-top: 8px;
 }
 
-.preview-dialog__spinner {
+.ps-preview-dialog__spinner {
   animation: preview-spin 1s linear infinite;
 }
 
-.preview-dialog__data-field,
-.preview-dialog__data-field :deep(.t-form__controls),
-.preview-dialog__data-field :deep(.t-form__controls-content),
-.preview-dialog__data-field :deep(.designer-field__body),
-.preview-dialog__data-field :deep(.designer-field__control) {
+.ps-preview-dialog__data-field,
+.ps-preview-dialog__data-field :deep(.t-form__controls),
+.ps-preview-dialog__data-field :deep(.t-form__controls-content),
+.ps-preview-dialog__data-field :deep(.ps-designer-field__body),
+.ps-preview-dialog__data-field :deep(.ps-designer-field__control) {
   display: flex;
   flex: 1;
   min-height: 0;
   flex-direction: column;
   align-items: stretch;
 }
-.preview-dialog__data-field {
+.ps-preview-dialog__data-field {
   margin-bottom: 0;
 }
-.preview-dialog__data-field :deep(.t-form__label),
-.preview-dialog__data-field :deep(.t-input__extra) {
+.ps-preview-dialog__data-field :deep(.t-form__label),
+.ps-preview-dialog__data-field :deep(.t-input__extra) {
   flex-shrink: 0;
 }
-.preview-dialog__json {
+.ps-preview-dialog__json {
   flex: 1;
   min-height: 0;
 }
-.preview-dialog__json :deep(textarea) {
+.ps-preview-dialog__json :deep(textarea) {
   height: 100%;
   min-height: 0;
   resize: none;
@@ -712,7 +785,7 @@ watch(
   line-height: 1.7;
 }
 
-.preview-dialog__warnings summary {
+.ps-preview-dialog__warnings summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -720,7 +793,7 @@ watch(
   padding: 8px 14px;
   cursor: pointer;
 }
-.preview-dialog__warnings ol {
+.ps-preview-dialog__warnings ol {
   max-height: 120px;
   margin: 0;
   padding: 0 24px 10px 32px;
@@ -728,18 +801,18 @@ watch(
   list-style: decimal;
   overflow-wrap: anywhere;
 }
-.preview-dialog__warnings li + li {
+.ps-preview-dialog__warnings li + li {
   margin-top: 5px;
 }
 
-.preview-dialog__status > span {
+.ps-preview-dialog__status > span {
   width: 6px;
   height: 6px;
   flex-shrink: 0;
   border-radius: 50%;
   background: var(--td-success-color);
 }
-.preview-dialog__status--error > span {
+.ps-preview-dialog__status--error > span {
   background: var(--td-error-color);
 }
 @keyframes preview-spin {
@@ -748,40 +821,40 @@ watch(
   }
 }
 @media (max-width: 900px) {
-  .preview-dialog__navigation {
+  .ps-preview-dialog__navigation {
     width: 156px;
   }
-  .preview-dialog__data {
+  .ps-preview-dialog__data {
     width: 280px;
   }
 }
 @media (max-width: 640px) {
-  .preview-dialog__workspace {
+  .ps-preview-dialog__workspace {
     position: relative;
   }
-  .preview-dialog__navigation {
+  .ps-preview-dialog__navigation {
     width: 104px;
   }
-  .preview-dialog__page-list {
+  .ps-preview-dialog__page-list {
     padding: 8px 4px;
   }
-  .preview-dialog__thumbnail {
+  .ps-preview-dialog__thumbnail {
     padding: 6px 2px;
   }
-  .preview-dialog__thumbnail-paper {
+  .ps-preview-dialog__thumbnail-paper {
     width: 80px;
   }
-  .preview-dialog__thumbnail-paper iframe {
+  .ps-preview-dialog__thumbnail-paper iframe {
     transform: scale(0.625);
     transform-origin: top left;
     height: 160%;
   }
-  .preview-dialog__dimensions,
-  .preview-dialog__document,
-  .preview-dialog__page-meta {
+  .ps-preview-dialog__dimensions,
+  .ps-preview-dialog__document,
+  .ps-preview-dialog__page-meta {
     display: none;
   }
-  .preview-dialog__data {
+  .ps-preview-dialog__data {
     position: absolute;
     z-index: 1;
     inset: 0 0 0 auto;
@@ -789,12 +862,12 @@ watch(
     max-width: 100%;
     box-shadow: -4px 0 16px var(--color-shadow-soft);
   }
-  .preview-dialog__toolbar {
+  .ps-preview-dialog__toolbar {
     padding: 6px 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .preview-dialog__spinner {
+  .ps-preview-dialog__spinner {
     animation: none;
   }
 }

@@ -64,6 +64,7 @@ const studio = useDesigner({ storage: false })
 | --- | --- |
 | `studio` | `Designer`；推荐传入的业务实例 |
 | `context` | `EditorContext`；已有上下文的进阶接入；`studio` 优先 |
+| `classPrefix` | `string`；当前视图的 BEM 与 TDesign 类名前缀，默认沿用实例配置（缺省为 `ps`），例如 `class-prefix="ps2"` |
 | `initialDocument` | `PrintDocument`；自行创建上下文时的初始文档 |
 | `onSave` | `(document: PrintDocument) => Promise<void>`；自行创建时配置保存 |
 | `persistPreferences` / `preferenceStorage` | 自行创建时配置偏好存储，默认关闭；启用后默认使用 `localStorage` |
@@ -80,6 +81,7 @@ const studio = useDesigner({ storage: false })
 Props 更新规则：
 
 - `studio` / `context` 创建时选择，**不支持热切换**；切换用 `key` 重建组件。
+- `classPrefix` 在挂载时确定；修改前缀时用 `key` 重建组件。
 - 传入已有实例后，`persistPreferences/preferenceStorage/onSave/storage/rendering/elements/parsers/resources` 应在实例创建处配置，组件上的同名配置被忽略。
 - `initialDocument` 有独立 watcher：即使传入 `studio`，后续更新该 prop 也会加载文档。为避免两处驱动文档，推荐统一使用 `studio.document.load/loadJson`。
 

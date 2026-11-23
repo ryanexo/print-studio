@@ -250,7 +250,7 @@ try {
   }
   const { html } = await studio.toHTML(input)
   document.body.innerHTML = html
-  console.log('渲染页数:', document.querySelectorAll('.print-page').length)
+  console.log('渲染页数:', document.querySelectorAll('[data-print-page]').length)
 } finally {
   studio.dispose()
 }
@@ -946,7 +946,7 @@ try {
   )
   const { html } = await booklet.toHTML({})
   document.body.innerHTML = html
-  console.log('双面报告渲染页数:', document.querySelectorAll('.print-page').length)
+  console.log('双面报告渲染页数:', document.querySelectorAll('[data-print-page]').length)
 } finally {
   booklet.dispose()
 }
@@ -1227,7 +1227,7 @@ try {
   document.body.innerHTML = html
   console.log(
     '订单文档输出完成；页数:',
-    document.querySelectorAll('.print-page').length,
+    document.querySelectorAll('[data-print-page]').length,
     '；告警',
     warnings.length,
     '条',
@@ -1373,7 +1373,7 @@ try {
           '场景',
           scenario.label,
           '完成；页数:',
-          outputBox.querySelectorAll('.print-page').length,
+          outputBox.querySelectorAll('[data-print-page]').length,
           '；告警',
           warnings.length,
           '条',
@@ -1411,7 +1411,7 @@ try {
   outputBox.innerHTML = html
   console.log(
     '跨页明细页数:',
-    outputBox.querySelectorAll('.print-page').length,
+    outputBox.querySelectorAll('[data-print-page]').length,
     '；点击按钮切换数据场景',
   )
 } catch (error) {
