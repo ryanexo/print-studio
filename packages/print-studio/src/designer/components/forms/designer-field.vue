@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
+
 import { designerFormProps } from './form-presentation'
 import './form-presentation.css'
+
+const bem = useClassPrefix()
 
 const props = defineProps<{
   help?: string
@@ -26,15 +30,18 @@ const fieldLabelWidth = computed(() => {
 
 <template>
   <t-form-item
-    class="designer-field"
+    :class="bem('designer-field')"
     :label="label"
     :label-width="fieldLabelWidth"
     :label-align="stacked ? 'top' : designerFormProps.labelAlign"
     :help="help"
   >
-    <div class="designer-field__body flex w-full min-w-0 items-start gap-2">
-      <div class="designer-field__control"><slot /></div>
-      <div v-if="$slots.actions" class="designer-field__actions">
+    <div
+      class="flex w-full min-w-0 items-start gap-2"
+      :class="bem('designer-field__body')"
+    >
+      <div :class="bem('designer-field__control')"><slot /></div>
+      <div v-if="$slots.actions" :class="bem('designer-field__actions')">
         <slot name="actions" />
       </div>
     </div>

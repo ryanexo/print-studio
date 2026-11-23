@@ -15,8 +15,8 @@ const html = computed(() => highlightTs(props.signature))
 </script>
 
 <template>
-  <section class="api-doc api-signature">
-    <div class="api-doc__heading">签名</div>
-    <pre class="api-doc__code" v-html="html"></pre>
+  <section class="ps-api-doc ps-api-signature">
+    <div class="ps-api-doc__heading">签名</div>
+    <pre class="ps-api-doc__code" v-html="html"></pre>
   </section>
 </template>

@@ -9,6 +9,7 @@ import type { DataSource } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { sourceAsField } from '@/core/data-source'
 import { sourceContainsCollection } from '@/core/data-source-path'
 import { documentVariableRegistry } from '@/core/document-variables'
@@ -23,6 +24,7 @@ import { useBindingPreview } from './use-binding-preview'
 import { useBindingSources } from './use-binding-sources'
 import { useBindingSubmission } from './use-binding-submission'
 
+const bem = useClassPrefix()
 const props = defineProps<{
   /** 追加模式：提供「追加 / 替换」两个动作（内容类属性绑定用）；缺省仅替换 */
   appendable?: boolean
@@ -264,15 +266,20 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
       </span>
     </template>
 
-    <div class="binding-picker flex flex-1 flex-col min-h-0 min-w-0">
-      <div class="binding-picker__main grid flex-1 min-h-0">
+    <div
+      class="flex flex-1 flex-col min-h-0 min-w-0"
+      :class="bem('binding-picker')"
+    >
+      <div class="grid flex-1 min-h-0" :class="bem('binding-picker__main')">
         <!-- 第一层：选择数据源 -->
         <div
-          class="binding-picker__sources flex flex-col min-w-0 min-h-0 bg-panel-2 border-r border-edge"
+          class="flex flex-col min-w-0 min-h-0 bg-panel-2 border-r border-edge"
+          :class="bem('binding-picker__sources')"
         >
           <div
             v-if="availableSources.length"
-            class="binding-picker__source-search px-3 pt-4 pb-2.5"
+            class="px-3 pt-4 pb-2.5"
+            :class="bem('binding-picker__source-search')"
           >
             <t-input
               v-model="sourceSearch"
@@ -294,11 +301,14 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
                 v-for="variable in documentVariables"
                 :key="variable.name"
                 type="button"
-                class="binding-picker__variable flex items-center gap-2 w-full rounded text-left text-xs cursor-pointer hover:bg-panel-3"
-                :class="{
-                  'binding-picker__variable--selected':
-                    selectedPath === `$document.${variable.name}`,
-                }"
+                class="flex items-center gap-2 w-full rounded text-left text-xs cursor-pointer hover:bg-panel-3"
+                :class="[
+                  bem('binding-picker__variable'),
+                  {
+                    [bem('binding-picker__variable--selected')]:
+                      selectedPath === `$document.${variable.name}`,
+                  },
+                ]"
                 :aria-pressed="selectedPath === `$document.${variable.name}`"
                 @click="selectDocumentVariable(variable.expression)"
               >
@@ -316,16 +326,17 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
               v-for="source in filteredSources"
               :key="source.key"
               type="button"
-              class="binding-picker__source flex items-center gap-2 w-full rounded text-left text-xs cursor-pointer"
+              class="flex items-center gap-2 w-full rounded text-left text-xs cursor-pointer"
               :aria-pressed="activeSource?.key === source.key"
-              :class="
+              :class="[
+                bem('binding-picker__source'),
                 activeSource?.key === source.key
                   ? 'bg-accent/15 text-accent'
-                  : 'text-ink hover:bg-panel-3'
-              "
+                  : 'text-ink hover:bg-panel-3',
+              ]"
               @click="selectSource(source)"
             >
-              <span class="binding-picker__source-icon">
+              <span :class="bem('binding-picker__source-icon')">
                 <icon name="database" class="h-4 w-4" />
               </span>
               <span class="min-w-0 flex-1">
@@ -337,7 +348,8 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
                 </span>
               </span>
               <span
-                class="binding-picker__count border border-edge text-caption text-ink-dim"
+                class="border border-edge text-caption text-ink-dim"
+                :class="bem('binding-picker__count')"
               >
                 {{
                   mode === 'collection'
@@ -356,22 +368,25 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
         </div>
 
         <!-- 第二层：展开字段树 -->
-        <div class="binding-picker__fields flex flex-col min-w-0 min-h-0">
-          <div v-if="activeSource" class="binding-picker__overview">
-            <span class="binding-picker__overview-icon">
+        <div
+          class="flex flex-col min-w-0 min-h-0"
+          :class="bem('binding-picker__fields')"
+        >
+          <div v-if="activeSource" :class="bem('binding-picker__overview')">
+            <span :class="bem('binding-picker__overview-icon')">
               <icon name="database" class="h-7 w-7" />
             </span>
             <div class="min-w-0 flex-1">
-              <strong class="binding-picker__overview-title">
+              <strong :class="bem('binding-picker__overview-title')">
                 {{ activeSource.label || activeSource.key }}
               </strong>
               <p
                 v-if="activeSource.description"
-                class="binding-picker__overview-description"
+                :class="bem('binding-picker__overview-description')"
               >
                 {{ activeSource.description }}
               </p>
-              <div class="binding-picker__metadata">
+              <div :class="bem('binding-picker__metadata')">
                 <code>{{ activeSource.key }}</code>
                 <span>
                   {{ trans(`designer.fieldTree.${activeSource.type}`) }}
@@ -391,7 +406,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
               </div>
             </div>
           </div>
-          <div class="binding-picker__fields-heading">
+          <div :class="bem('binding-picker__fields-heading')">
             <strong>
               {{
                 relativeTo
@@ -405,7 +420,11 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
               {{ trans('designer.bindingPicker.collectionSelectionHint') }}
             </p>
           </div>
-          <div v-if="hasTree" class="binding-picker__search px-4 py-3">
+          <div
+            v-if="hasTree"
+            class="px-4 py-3"
+            :class="bem('binding-picker__search')"
+          >
             <t-input
               v-model="search"
               clearable
@@ -414,7 +433,8 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
             />
           </div>
           <div
-            class="binding-picker__tree min-h-0 flex-1 overflow-y-auto [padding:0_10px_12px]"
+            class="min-h-0 flex-1 overflow-y-auto [padding:0_10px_12px]"
+            :class="bem('binding-picker__tree')"
           >
             <field-tree
               v-if="hasTree"
@@ -441,32 +461,39 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
           </div>
         </div>
         <div
-          class="binding-picker__details border-l border-edge bg-panel-2 flex flex-col min-w-0 min-h-0"
+          class="border-l border-edge bg-panel-2 flex flex-col min-w-0 min-h-0"
+          :class="bem('binding-picker__details')"
         >
           <div
-            class="binding-picker__detail-heading flex items-center gap-2 min-h-11 border-b border-edge [padding:0_16px]"
+            class="flex items-center gap-2 min-h-11 border-b border-edge [padding:0_16px]"
+            :class="bem('binding-picker__detail-heading')"
           >
             <icon name="link" class="h-4 w-4 text-accent" />
             {{ trans('designer.bindingPicker.bindingSettings') }}
           </div>
           <div
-            class="binding-picker__detail-body flex flex-1 flex-col gap-4.5 min-h-0 overflow-y-auto p-4"
+            class="flex flex-1 flex-col gap-4.5 min-h-0 overflow-y-auto p-4"
+            :class="bem('binding-picker__detail-body')"
           >
             <div
-              class="binding-picker__selection flex flex-col items-start gap-2"
+              class="flex flex-col items-start gap-2"
+              :class="bem('binding-picker__selection')"
             >
-              <span class="binding-picker__caption text-ink-dim text-compact">
+              <span
+                class="text-ink-dim text-compact"
+                :class="bem('binding-picker__caption')"
+              >
                 {{ trans('designer.bindingPicker.selectedField') }}
               </span>
-              <div class="binding-picker__selection-card">
-                <span class="binding-picker__selection-icon">
+              <div :class="bem('binding-picker__selection-card')">
+                <span :class="bem('binding-picker__selection-icon')">
                   <icon name="link" class="h-4 w-4" />
                 </span>
                 <span class="min-w-0 flex-1">
                   <strong>{{ selectedFieldLabel }}</strong>
                   <code>{{ selectedPath || '—' }}</code>
                 </span>
-                <span v-if="selectedField" class="binding-picker__type">
+                <span v-if="selectedField" :class="bem('binding-picker__type')">
                   {{ trans(`designer.fieldTree.${selectedField.type}`) }}
                 </span>
               </div>
@@ -489,15 +516,20 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
               stacked
             >
               <code
-                class="binding-picker__expression block w-full border border-edge bg-app text-ink wrap-anywhere whitespace-pre-wrap select-text text-compact p-2.5 min-h-13.5 [border-left:2px_solid_var(--color-accent)] [border-radius:3px]"
+                class="block w-full border border-edge bg-app text-ink wrap-anywhere whitespace-pre-wrap select-text text-compact p-2.5 min-h-13.5 [border-left:2px_solid_var(--color-accent)] [border-radius:3px]"
+                :class="bem('binding-picker__expression')"
               >
                 {{ expression || '—' }}
               </code>
             </designer-field>
             <div
-              class="binding-picker__preview flex flex-col gap-2 border-t border-edge pt-4"
+              class="flex flex-col gap-2 border-t border-edge pt-4"
+              :class="bem('binding-picker__preview')"
             >
-              <span class="binding-picker__caption text-ink-dim text-compact">
+              <span
+                class="text-ink-dim text-compact"
+                :class="bem('binding-picker__caption')"
+              >
                 {{ trans('designer.bindingPicker.samplePreview') }}
               </span>
               <output>
@@ -531,7 +563,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
             </div>
             <div
               v-if="canSubmit && !rejectedHintKey"
-              class="binding-picker__valid"
+              :class="bem('binding-picker__valid')"
               role="status"
             >
               <icon name="check" class="h-4 w-4 shrink-0" />
@@ -570,10 +602,11 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
           </div>
         </div>
       </div>
-      <div class="binding-picker__actions">
+      <div :class="bem('binding-picker__actions')">
         <div
           v-if="confirmingReplace"
-          class="binding-picker__confirmation flex flex-wrap gap-2.5 w-full p-2.5 wrap-anywhere rounded [border:1px_solid_var(--color-danger)]"
+          class="flex flex-wrap gap-2.5 w-full p-2.5 wrap-anywhere rounded [border:1px_solid_var(--color-danger)]"
+          :class="bem('binding-picker__confirmation')"
         >
           <icon name="swap" class="h-3.5 w-3.5 shrink-0 text-danger" />
           <span class="min-w-0 text-compact text-ink" :title="currentContent">
@@ -585,7 +618,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
           </span>
           <button-group :actions="confirmActions" @click="onConfirmClick" />
         </div>
-        <div class="binding-picker__action-buttons">
+        <div :class="bem('binding-picker__action-buttons')">
           <t-button variant="outline" @click="emit('close')">
             {{ trans('designer.bindingPicker.cancelButton') }}
           </t-button>
@@ -597,16 +630,16 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
 </template>
 
 <style scoped>
-.binding-picker__main {
+.ps-binding-picker__main {
   grid-template-columns: minmax(0, 230px) minmax(0, 1fr) minmax(0, 300px);
 }
-.binding-picker__source,
-.binding-picker__variable {
+.ps-binding-picker__source,
+.ps-binding-picker__variable {
   margin-bottom: 5px;
   padding: 10px 8px;
 }
-.binding-picker__source-icon,
-.binding-picker__selection-icon {
+.ps-binding-picker__source-icon,
+.ps-binding-picker__selection-icon {
   display: flex;
   width: 34px;
   height: 34px;
@@ -617,12 +650,12 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   background: var(--color-accent-soft);
   color: var(--color-accent);
 }
-.binding-picker__variable--selected {
+.ps-binding-picker__variable--selected {
   color: var(--color-accent);
   background: var(--color-accent-soft);
 }
-.binding-picker__count,
-.binding-picker__type {
+.ps-binding-picker__count,
+.ps-binding-picker__type {
   flex-shrink: 0;
   padding: 2px 6px;
   border: 1px solid var(--color-edge);
@@ -630,7 +663,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   color: var(--color-ink-dim);
   font-size: 10px;
 }
-.binding-picker__overview {
+.ps-binding-picker__overview {
   display: flex;
   flex-shrink: 0;
   gap: 14px;
@@ -641,7 +674,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   border-radius: 8px;
   background: var(--color-panel-2);
 }
-.binding-picker__overview-icon {
+.ps-binding-picker__overview-icon {
   display: flex;
   width: 50px;
   height: 50px;
@@ -652,18 +685,18 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   background: var(--color-accent-soft);
   color: var(--color-accent);
 }
-.binding-picker__overview-title {
+.ps-binding-picker__overview-title {
   display: block;
   overflow-wrap: anywhere;
   font-size: 15px;
 }
-.binding-picker__overview-description {
+.ps-binding-picker__overview-description {
   margin: 4px 0 0;
   color: var(--color-ink-dim);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-.binding-picker__metadata {
+.ps-binding-picker__metadata {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 12px;
@@ -672,19 +705,19 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   font-size: 11px;
   overflow-wrap: anywhere;
 }
-.binding-picker__fields-heading {
+.ps-binding-picker__fields-heading {
   padding: 16px 16px 12px;
   border-bottom: 1px solid var(--color-edge);
 }
-.binding-picker__fields-heading strong {
+.ps-binding-picker__fields-heading strong {
   font-size: 13px;
 }
-.binding-picker__fields-heading p {
+.ps-binding-picker__fields-heading p {
   margin: 6px 0 0;
   color: var(--color-ink-dim);
   font-size: 11px;
 }
-.binding-picker__selection-card {
+.ps-binding-picker__selection-card {
   display: flex;
   width: 100%;
   align-items: center;
@@ -694,23 +727,23 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   border-radius: 6px;
   background: var(--color-panel);
 }
-.binding-picker__selection-card strong,
-.binding-picker__selection-card code {
+.ps-binding-picker__selection-card strong,
+.ps-binding-picker__selection-card code {
   display: block;
   overflow-wrap: anywhere;
 }
-.binding-picker__selection-card strong {
+.ps-binding-picker__selection-card strong {
   font-size: 13px;
   font-weight: 600;
 }
-.binding-picker__selection-card code,
-.binding-picker__expression {
+.ps-binding-picker__selection-card code,
+.ps-binding-picker__expression {
   margin-top: 4px;
   color: var(--color-ink-dim);
   font-size: 11px;
   user-select: text;
 }
-.binding-picker__preview output {
+.ps-binding-picker__preview output {
   min-height: 48px;
   max-height: 160px;
   overflow-y: auto;
@@ -723,7 +756,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   user-select: text;
   font-size: 13px;
 }
-.binding-picker__valid {
+.ps-binding-picker__valid {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -733,7 +766,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   color: var(--td-success-color);
   font-size: 12px;
 }
-.binding-picker__actions {
+.ps-binding-picker__actions {
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
@@ -743,26 +776,26 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   border-top: 1px solid var(--color-edge);
   background: var(--color-panel-2);
 }
-.binding-picker__action-buttons {
+.ps-binding-picker__action-buttons {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
 }
 @media (max-width: 800px) {
-  .binding-picker__main {
+  .ps-binding-picker__main {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 3fr);
   }
 }
 @media (max-width: 560px) {
-  .binding-picker__main {
+  .ps-binding-picker__main {
     display: flex;
     flex-direction: column;
     overflow-y: auto;
   }
 
-  .binding-picker__sources,
-  .binding-picker__fields,
-  .binding-picker__details {
+  .ps-binding-picker__sources,
+  .ps-binding-picker__fields,
+  .ps-binding-picker__details {
     flex: none;
     max-height: 360px;
   }

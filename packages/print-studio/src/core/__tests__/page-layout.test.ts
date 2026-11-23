@@ -247,9 +247,7 @@ describe('page content area', () => {
     const draw = vi.spyOn(definition, 'toPdf')
     const htmlResult = await renderPrintTemplate(document, input)
     const pdfResult = await renderPrintTemplatePdf(document, input)
-    expect(htmlResult.html.match(/<section class="print-page"/g)).toHaveLength(
-      2,
-    )
+    expect(htmlResult.html.match(/<section data-print-page/g)).toHaveLength(2)
     expect(htmlResult.html).toContain('@page { size: 100mm 100mm; margin: 0; }')
     expect(htmlResult.html).toMatch(/top:\s*30mm/)
     expect(htmlResult.html).toMatch(/top:\s*10mm/)

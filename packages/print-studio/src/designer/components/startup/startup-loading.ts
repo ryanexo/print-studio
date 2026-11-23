@@ -18,6 +18,7 @@ export function createStartupLoading(
   parent: HTMLElement,
   fullscreen = false,
   onRetry?: () => Promise<void> | void,
+  classPrefix?: string,
 ) {
   const startedAt = performance.now()
   const lifetime = new AbortController()
@@ -26,7 +27,7 @@ export function createStartupLoading(
   let failed = false
   let dismissal: Promise<void> | undefined
 
-  const view = mountLoadingView(parent, fullscreen, onRetry)
+  const view = mountLoadingView(parent, fullscreen, onRetry, classPrefix)
   const stopViewSync = watchEffect(syncView)
 
   function syncView(): void {

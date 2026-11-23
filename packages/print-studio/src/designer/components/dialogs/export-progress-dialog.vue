@@ -2,9 +2,11 @@
 import { computed } from 'vue'
 
 import { BaseDialog } from '@/components/base-dialog'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+const bem = useClassPrefix()
 const ctx = useEditorContext()
 const store = ctx.store()
 const title = computed(() =>
@@ -77,9 +79,9 @@ function cancel(): void {
         {{ trans('designer.exportProgressDialog.minimize') }}
       </t-button>
     </template>
-    <div class="export-progress-dialog grid gap-2">
+    <div class="grid gap-2" :class="bem('export-progress-dialog')">
       <div
-        class="export-progress-dialog__status"
+        :class="bem('export-progress-dialog__status')"
         role="status"
         aria-live="polite"
       >
@@ -91,13 +93,20 @@ function cancel(): void {
         :label="completed"
       />
       <t-loading v-else :loading="!store.rendering.paused" size="small" />
-      <div v-if="detail" class="export-progress-dialog__detail text-ink-dim">
+      <div
+        v-if="detail"
+        class="text-ink-dim"
+        :class="bem('export-progress-dialog__detail')"
+      >
         {{ detail }}
       </div>
-      <p class="export-progress-dialog__hint text-ink-dim m-0">
+      <p class="text-ink-dim m-0" :class="bem('export-progress-dialog__hint')">
         {{ trans('designer.exportProgressDialog.hint') }}
       </p>
-      <div class="export-progress-dialog__actions flex gap-2 justify-end">
+      <div
+        class="flex gap-2 justify-end"
+        :class="bem('export-progress-dialog__actions')"
+      >
         <t-button
           theme="default"
           variant="outline"
@@ -123,12 +132,14 @@ function cancel(): void {
   </base-dialog>
   <aside
     v-if="store.ui.exportDialog?.minimized"
-    class="export-progress-dialog__minimized fixed right-5 bottom-12 flex items-center gap-3 p-3.5 border border-edge bg-panel text-ink rounded-lg [z-index:var(--z-index-context-menu,_2000)] [box-shadow:0_6px_24px_var(--color-shadow)]"
+    class="fixed right-5 bottom-12 flex items-center gap-3 p-3.5 border border-edge bg-panel text-ink rounded-lg [z-index:var(--z-index-context-menu,_2000)] [box-shadow:0_6px_24px_var(--color-shadow)]"
+    :class="bem('export-progress-dialog__minimized')"
     :aria-label="title"
   >
     <button
       type="button"
-      class="export-progress-dialog__restore grid gap-2 border-0 bg-transparent text-left cursor-pointer p-0 [color:inherit]"
+      class="grid gap-2 border-0 bg-transparent text-left cursor-pointer p-0 [color:inherit]"
+      :class="bem('export-progress-dialog__restore')"
       :title="trans('designer.exportProgressDialog.expand')"
       @click="restore"
     >
@@ -164,12 +175,12 @@ function cancel(): void {
 </template>
 
 <style scoped>
-.export-progress-dialog__detail,
-.export-progress-dialog__hint {
+.ps-export-progress-dialog__detail,
+.ps-export-progress-dialog__hint {
   font-size: 13px;
 }
 
-.export-progress-dialog__restore span {
+.ps-export-progress-dialog__restore span {
   font-size: 12px;
   color: var(--color-ink-dim);
 }

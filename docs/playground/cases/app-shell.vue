@@ -15,18 +15,18 @@ function switchExample(event: Event) {
 </script>
 
 <template>
-  <div class="app-shell">
-    <header v-if="!props.embedded" class="app-shell__header">
-      <div class="app-shell__brand">
-        <span class="app-shell__logo" aria-hidden="true">P</span>
-        <span class="app-shell__name">Print Studio</span>
-        <span class="app-shell__badge">示例练习</span>
+  <div class="ps-app-shell">
+    <header v-if="!props.embedded" class="ps-app-shell__header">
+      <div class="ps-app-shell__brand">
+        <span class="ps-app-shell__logo" aria-hidden="true">P</span>
+        <span class="ps-app-shell__name">Print Studio</span>
+        <span class="ps-app-shell__badge">示例练习</span>
       </div>
-      <div class="app-shell__nav">
-        <label class="pg-field">
+      <div class="ps-app-shell__nav">
+        <label class="ps-pg-field">
           案例
           <select
-            class="pg-select"
+            class="ps-pg-select"
             :value="props.example"
             @change="switchExample"
           >
@@ -41,7 +41,7 @@ function switchExample(event: Event) {
         </label>
         <!-- 编辑模式示例与案例同 id：案例代码在该示例中查看与修改 -->
         <a
-          class="pg-button"
+          class="ps-pg-button"
           :href="`?mode=editor&example=${props.example}`"
           target="_blank"
           rel="noopener"
@@ -50,21 +50,21 @@ function switchExample(event: Event) {
         </a>
       </div>
     </header>
-    <main class="app-shell__body">
+    <main class="ps-app-shell__body">
       <slot />
     </main>
   </div>
 </template>
 
 <style scoped>
-.app-shell {
+.ps-app-shell {
   height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-.app-shell__header {
+.ps-app-shell__header {
   flex: none;
   display: flex;
   align-items: center;
@@ -75,13 +75,13 @@ function switchExample(event: Event) {
   border-bottom: 1px solid var(--pg-border);
 }
 
-.app-shell__brand {
+.ps-app-shell__brand {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.app-shell__logo {
+.ps-app-shell__logo {
   width: 22px;
   height: 22px;
   display: flex;
@@ -94,12 +94,12 @@ function switchExample(event: Event) {
   font-weight: 600;
 }
 
-.app-shell__name {
+.ps-app-shell__name {
   font-size: 14px;
   font-weight: 600;
 }
 
-.app-shell__badge {
+.ps-app-shell__badge {
   padding: 1px 8px;
   border: 1px solid rgba(20, 115, 230, 0.45);
   border-radius: 999px;
@@ -108,13 +108,13 @@ function switchExample(event: Event) {
   font-size: 12px;
 }
 
-.app-shell__nav {
+.ps-app-shell__nav {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.app-shell__body {
+.ps-app-shell__body {
   flex: 1;
   min-height: 0;
   display: flex;

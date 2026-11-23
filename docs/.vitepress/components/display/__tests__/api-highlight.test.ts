@@ -13,7 +13,7 @@ describe('API code highlighting', () => {
     expect(container.textContent).toBe(source)
     expect(container.querySelector('script')).toBeNull()
     expect(
-      container.querySelector('.api-highlight__keyword')?.textContent,
+      container.querySelector('.ps-api-highlight__keyword')?.textContent,
     ).toBe('function')
   })
 })

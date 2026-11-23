@@ -10,6 +10,7 @@ import type { DialogSession } from '@/designer/stores/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import {
   NO_TEMPLATE_ID,
   resolveTemplateBackground,
@@ -27,6 +28,7 @@ import DesignerForm from '../forms/designer-form.vue'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
 
+const bem = useClassPrefix()
 const props = defineProps<{ session?: DialogSession }>()
 const ctx = useEditorContext()
 const store = ctx.store()
@@ -457,7 +459,7 @@ watch(
   >
     <designer-field
       v-if="inheritedTemplate"
-      class="page-dialog__inheritance"
+      :class="bem('page-dialog__inheritance')"
       :help="
         trans('designer.pageDialog.inheritedLayoutMessage', {
           templateName: inheritedTemplate.name,
@@ -472,7 +474,8 @@ watch(
     <designer-form v-model="formValues" :schema="schema" />
     <hint-text
       v-if="validationRequested && layoutError"
-      class="page-dialog__validation mt-2"
+      class="mt-2"
+      :class="bem('page-dialog__validation')"
       role="alert"
       variant="danger"
       :text="layoutError"

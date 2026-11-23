@@ -31,49 +31,51 @@ onScopeDispose(() => dispose())
 </script>
 
 <template>
-  <main class="state-demo pg-page">
-    <div class="pg-toolbar">
-      <button class="pg-button" type="button" @click="addText">添加文本</button>
-      <button class="pg-button" type="button" @click="undo">撤销</button>
-      <span class="pg-toolbar__spacer" />
-      <p class="pg-status" role="status">
-        <span class="pg-status__dot" />
+  <main class="ps-state-demo ps-pg-page">
+    <div class="ps-pg-toolbar">
+      <button class="ps-pg-button" type="button" @click="addText">
+        添加文本
+      </button>
+      <button class="ps-pg-button" type="button" @click="undo">撤销</button>
+      <span class="ps-pg-toolbar__spacer" />
+      <p class="ps-pg-status" role="status">
+        <span class="ps-pg-status__dot" />
         右侧面板实时反映 studio 查询属性
       </p>
     </div>
-    <div class="state-demo__layout">
-      <div class="pg-designer-frame state-demo__designer">
+    <div class="ps-state-demo__layout">
+      <div class="ps-pg-designer-frame ps-state-demo__designer">
         <PrintDesigner :studio="studio" />
       </div>
-      <aside class="state-demo__panel">
-        <h2 class="state-demo__title">工作区状态</h2>
-        <dl class="state-demo__list">
-          <div class="state-demo__row">
+      <aside class="ps-state-demo__panel">
+        <h2 class="ps-state-demo__title">工作区状态</h2>
+        <dl class="ps-state-demo__list">
+          <div class="ps-state-demo__row">
             <dt>页面数</dt>
             <dd>{{ pageCount }}</dd>
           </div>
-          <div class="state-demo__row">
+          <div class="ps-state-demo__row">
             <dt>当前页</dt>
-            <dd class="state-demo__value--text">{{ activePageName }}</dd>
+            <dd class="ps-state-demo__value--text">{{ activePageName }}</dd>
           </div>
-          <div class="state-demo__row">
+          <div class="ps-state-demo__row">
             <dt>未保存</dt>
             <dd data-testid="state-dirty">{{ dirtyLabel }}</dd>
           </div>
-          <div class="state-demo__row">
+          <div class="ps-state-demo__row">
             <dt>可撤销</dt>
             <dd data-testid="state-can-undo">{{ canUndoLabel }}</dd>
           </div>
-          <div class="state-demo__row">
+          <div class="ps-state-demo__row">
             <dt>可重做</dt>
             <dd data-testid="state-can-redo">{{ canRedoLabel }}</dd>
           </div>
-          <div class="state-demo__row">
+          <div class="ps-state-demo__row">
             <dt>选中元素</dt>
             <dd data-testid="state-selection">{{ selectionCount }} 个</dd>
           </div>
         </dl>
-        <p class="state-demo__hint">
+        <p class="ps-state-demo__hint">
           页面对应的源码是
           <code>playground/snippets/context.ts</code>
           ：业务代码通过
@@ -86,18 +88,18 @@ onScopeDispose(() => dispose())
 </template>
 
 <style scoped>
-.state-demo__layout {
+.ps-state-demo__layout {
   flex: 1;
   min-height: 0;
   display: flex;
   gap: 10px;
 }
 
-.state-demo__designer {
+.ps-state-demo__designer {
   min-width: 0;
 }
 
-.state-demo__panel {
+.ps-state-demo__panel {
   flex: none;
   box-sizing: border-box;
   width: 224px;
@@ -111,20 +113,20 @@ onScopeDispose(() => dispose())
   overflow: auto;
 }
 
-.state-demo__title {
+.ps-state-demo__title {
   margin: 0;
   font-size: 13px;
   font-weight: 600;
 }
 
-.state-demo__list {
+.ps-state-demo__list {
   margin: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.state-demo__row {
+.ps-state-demo__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -134,33 +136,33 @@ onScopeDispose(() => dispose())
   border-radius: var(--pg-radius-small);
 }
 
-.state-demo__row:nth-child(odd) {
+.ps-state-demo__row:nth-child(odd) {
   background: var(--pg-bg-raised);
 }
 
-.state-demo__row dt {
+.ps-state-demo__row dt {
   color: var(--pg-text-secondary);
 }
 
-.state-demo__row dd {
+.ps-state-demo__row dd {
   margin: 0;
   font-family: var(--pg-mono);
   font-weight: 600;
 }
 
-.state-demo__value--text {
+.ps-state-demo__value--text {
   font-family: var(--pg-font);
   font-weight: 400;
 }
 
-.state-demo__hint {
+.ps-state-demo__hint {
   margin: auto 0 0;
   color: var(--pg-text-tertiary);
   font-size: 12px;
   line-height: 1.7;
 }
 
-.state-demo__hint code {
+.ps-state-demo__hint code {
   font-family: var(--pg-mono);
   color: var(--pg-text-secondary);
 }

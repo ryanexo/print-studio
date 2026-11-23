@@ -38,7 +38,7 @@ const showDefaults = computed(() => props.defaults)
 </script>
 
 <template>
-  <div class="api-table">
+  <div class="ps-api-table">
     <table>
       <thead>
         <tr>
@@ -47,7 +47,7 @@ const showDefaults = computed(() => props.defaults)
           <th>类型</th>
           <th>必填</th>
           <th v-if="showDefaults">默认值</th>
-          <th class="api-table__desc-col">说明</th>
+          <th class="ps-api-table__desc-col">说明</th>
         </tr>
       </thead>
       <tbody>
@@ -57,11 +57,15 @@ const showDefaults = computed(() => props.defaults)
           </td>
           <td v-if="showSummary">{{ row.summary ?? '—' }}</td>
           <td>
-            <code v-if="row.type" class="api-table__type">{{ row.type }}</code>
+            <code v-if="row.type" class="ps-api-table__type">
+              {{ row.type }}
+            </code>
             <span v-else>—</span>
           </td>
           <td>
-            <span :class="row.required ? 'api-table__yes' : 'api-table__no'">
+            <span
+              :class="row.required ? 'ps-api-table__yes' : 'ps-api-table__no'"
+            >
               {{ row.required ? '是' : '否' }}
             </span>
           </td>
@@ -69,7 +73,7 @@ const showDefaults = computed(() => props.defaults)
             <code v-if="row.default">{{ row.default }}</code>
             <span v-else>—</span>
           </td>
-          <td class="api-table__desc-col">{{ row.description ?? '' }}</td>
+          <td class="ps-api-table__desc-col">{{ row.description ?? '' }}</td>
         </tr>
       </tbody>
     </table>
@@ -77,12 +81,12 @@ const showDefaults = computed(() => props.defaults)
 </template>
 
 <style scoped>
-.api-table {
+.ps-api-table {
   margin: 16px 0;
   overflow-x: auto;
 }
 
-.api-table table {
+.ps-api-table table {
   display: table;
   width: 100%;
   margin: 0;
@@ -90,44 +94,44 @@ const showDefaults = computed(() => props.defaults)
   font-size: 13.5px;
 }
 
-.api-table th,
-.api-table td {
+.ps-api-table th,
+.ps-api-table td {
   padding: 9px 12px;
   border: 1px solid var(--vp-c-divider);
   text-align: left;
   vertical-align: top;
 }
 
-.api-table thead th {
+.ps-api-table thead th {
   background: var(--vp-c-bg-soft);
   font-weight: 600;
   white-space: nowrap;
 }
 
-.api-table tbody tr:hover {
+.ps-api-table tbody tr:hover {
   background: var(--vp-c-bg-soft);
 }
 
-.api-table__type {
+.ps-api-table__type {
   word-break: break-all;
   white-space: normal;
 }
 
-.api-table__yes {
+.ps-api-table__yes {
   color: #d54941;
   font-weight: 600;
 }
 
-.api-table__no {
+.ps-api-table__no {
   color: var(--vp-c-text-3);
 }
 
-.api-table__desc-col {
+.ps-api-table__desc-col {
   min-width: 200px;
 }
 
 @media (max-width: 768px) {
-  .api-table table {
+  .ps-api-table table {
     display: block;
     overflow-x: auto;
   }

@@ -11,6 +11,7 @@ import type { DataSource, DataSourceField } from '@/core/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import {
   hasSchemaFields,
   inferSourceSchema,
@@ -35,6 +36,7 @@ import { useDataSourceSample } from './use-data-source-sample'
 
 type DataSourceTab = 'basic' | 'preview' | 'sample' | 'schema'
 
+const bem = useClassPrefix()
 const jsonAutosize = { maxRows: 12, minRows: 6 }
 const ctx = useEditorContext()
 const store = ctx.store()
@@ -553,7 +555,7 @@ watch(
       </span>
     </template>
 
-    <div class="data-source-manager flex min-h-0 flex-1">
+    <div class="flex min-h-0 flex-1" :class="bem('data-source-manager')">
       <div class="flex w-60 shrink-0 flex-col border-r border-edge bg-panel-2">
         <div class="space-y-3 border-b border-edge p-3">
           <div class="flex items-center justify-between gap-2">
@@ -584,7 +586,8 @@ watch(
         <div class="min-h-0 flex-1 overflow-y-auto p-2">
           <div
             v-if="draft && editingKey === null"
-            class="data-source-manager__draft mb-1 flex w-full flex-col items-start gap-0.5 rounded-md border border-dashed border-accent/50 bg-accent/10 px-2 py-2 text-left text-accent"
+            class="mb-1 flex w-full flex-col items-start gap-0.5 rounded-md border border-dashed border-accent/50 bg-accent/10 px-2 py-2 text-left text-accent"
+            :class="bem('data-source-manager__draft')"
           >
             <span class="flex w-full min-w-0 items-center gap-1.5 text-xs">
               <icon name="database" class="h-3.5 w-3.5 shrink-0" />
@@ -614,13 +617,14 @@ watch(
             v-for="source in filteredSources"
             :key="source.key"
             type="button"
-            class="data-source-manager__source mb-1 flex w-full flex-col items-start gap-0.5 rounded-md border px-2 py-2 text-left focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:[outline-offset:-2px]"
+            class="mb-1 flex w-full flex-col items-start gap-0.5 rounded-md border px-2 py-2 text-left focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:[outline-offset:-2px]"
             :aria-pressed="editingKey === source.key"
-            :class="
+            :class="[
+              bem('data-source-manager__source'),
               editingKey === source.key
                 ? 'border-accent/40 bg-accent/10 text-accent'
-                : 'border-transparent text-ink hover:bg-panel-3'
-            "
+                : 'border-transparent text-ink hover:bg-panel-3',
+            ]"
             @click="requestSelection(source.key)"
           >
             <span class="flex w-full items-center gap-1.5 text-xs">
@@ -751,6 +755,11 @@ watch(
             value="basic"
             :label="trans('designer.dataSourceDialog.basicInfoTab')"
           >
+            <template #label>
+              <span data-dialog-tab>
+                {{ trans('designer.dataSourceDialog.basicInfoTab') }}
+              </span>
+            </template>
             <div class="flex h-full flex-col gap-4 overflow-y-auto px-3 py-3">
               <hint-text class="shrink-0">
                 {{ trans('designer.dataSourceDialog.basicInfoHint') }}
@@ -802,6 +811,11 @@ watch(
             value="schema"
             :label="trans('designer.dataSourceDialog.schemaTab')"
           >
+            <template #label>
+              <span data-dialog-tab>
+                {{ trans('designer.dataSourceDialog.schemaTab') }}
+              </span>
+            </template>
             <div class="h-full overflow-y-auto">
               <form-block
                 :title="trans('designer.dataSourceDialog.schemaLabel')"
@@ -814,6 +828,11 @@ watch(
             value="sample"
             :label="trans('designer.dataSourceDialog.sampleTab')"
           >
+            <template #label>
+              <span data-dialog-tab>
+                {{ trans('designer.dataSourceDialog.sampleTab') }}
+              </span>
+            </template>
             <div class="h-full overflow-y-auto">
               <form-block
                 :title="trans('designer.dataSourceDialog.sampleDataLabel')"
@@ -884,6 +903,11 @@ watch(
             value="preview"
             :label="trans('designer.dataSourceDialog.previewTab')"
           >
+            <template #label>
+              <span data-dialog-tab>
+                {{ trans('designer.dataSourceDialog.previewTab') }}
+              </span>
+            </template>
             <div class="h-full overflow-y-auto text-xs">
               <p class="px-3 py-2 leading-relaxed text-ink-dim">
                 {{ trans('designer.dataSourceDialog.previewHint') }}
@@ -1000,7 +1024,7 @@ watch(
 </template>
 
 <style scoped>
-.data-source-manager__source {
+.ps-data-source-manager__source {
   transition:
     background-color 150ms,
     border-color 150ms;

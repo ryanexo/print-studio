@@ -1,4 +1,4 @@
-.startup-loading {
+.ps-startup-loading {
   position: absolute;
   inset: 0;
   z-index: 2147483647;
@@ -14,11 +14,11 @@
     sans-serif;
 }
 
-.startup-loading__content {
+.ps-startup-loading__content {
   width: min(400px, calc(100% - 48px));
 }
 
-.startup-loading__mark {
+.ps-startup-loading__mark {
   width: 48px;
   height: 48px;
   display: block;
@@ -26,7 +26,7 @@
   object-fit: cover;
 }
 
-.startup-loading__title {
+.ps-startup-loading__title {
   margin: 20px 0 28px;
   color: inherit;
   font-size: 24px;
@@ -34,19 +34,19 @@
   letter-spacing: -0.5px;
 }
 
-.startup-loading__status {
+.ps-startup-loading__status {
   display: flex;
   justify-content: space-between;
   gap: 16px;
   min-height: 23px;
 }
 
-.startup-loading__percentage {
+.ps-startup-loading__percentage {
   color: var(--td-brand-color, #1677ff);
   font-variant-numeric: tabular-nums;
 }
 
-.startup-loading__progress {
+.ps-startup-loading__progress {
   width: 100%;
   height: 4px;
   margin: 12px 0 16px;
@@ -55,19 +55,19 @@
   background: var(--td-bg-color-component, #202b3a);
 }
 
-.startup-loading__progress-bar {
+.ps-startup-loading__progress-bar {
   height: 100%;
   background: var(--td-brand-color, #1677ff);
   border-radius: 999px;
   transition: width 0.2s cubic-bezier(0.38, 0, 0.24, 1);
 }
 
-.startup-loading__hint {
+.ps-startup-loading__hint {
   color: var(--color-ink-dim, #cbd5e1);
   font-size: 12px;
 }
 
-.startup-loading__retry {
+.ps-startup-loading__retry {
   margin-top: 16px;
   padding: 6px 16px;
   border: 1px solid var(--color-edge-2, #2a3545);
@@ -79,11 +79,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .startup-loading__progress-bar {
+  .ps-startup-loading__progress-bar {
     transition: none;
   }
 }
 
-.startup-loading--fullscreen {
+.ps-startup-loading--fullscreen {
   position: fixed;
 }

@@ -331,7 +331,7 @@ describe('渲染规则', () => {
       actions: [{ id: 'save', text: '保存' }],
     })
 
-    expect(wrapper.find('.button-group').classes()).toContain('flex-wrap')
+    expect(wrapper.find('.ps-button-group').classes()).toContain('flex-wrap')
   })
 
   it('wrap=false 单行不换行（工具条场景）', () => {
@@ -340,7 +340,7 @@ describe('渲染规则', () => {
       wrap: false,
     })
 
-    const classes = wrapper.find('.button-group').classes()
+    const classes = wrapper.find('.ps-button-group').classes()
 
     expect(classes).toContain('flex-nowrap')
     expect(classes).not.toContain('flex-wrap')
@@ -387,7 +387,7 @@ describe('渲染规则', () => {
     const wrapper = mountGroup({
       actions: [{ id: 'save', text: '保存' }],
     })
-    const container = wrapper.find('.button-group')
+    const container = wrapper.find('.ps-button-group')
 
     expect(container.attributes('role')).toBe('group')
     expect(container.attributes('style')).toContain('0.5rem')
@@ -397,7 +397,7 @@ describe('渲染规则', () => {
       gap: 4,
     })
 
-    expect(wideWrapper.find('.button-group').attributes('style')).toContain(
+    expect(wideWrapper.find('.ps-button-group').attributes('style')).toContain(
       '1rem',
     )
   })

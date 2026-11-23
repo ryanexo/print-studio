@@ -4,6 +4,7 @@ import { computed, h, ref } from 'vue'
 import type { ActionProps } from '@/components/button-group'
 
 import { ButtonGroup } from '@/components/button-group'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { DesignerException } from '@/core/errors'
 import Icon from '@/designer/components/ui/icon.vue'
 import { readFile } from '@/designer/services/file-reader'
@@ -11,6 +12,7 @@ import { trans } from '@/locales/runtime'
 
 defineProps<{ compact?: boolean }>()
 
+const bem = useClassPrefix()
 const emit = defineEmits<{
   blur: [value: unknown]
   commit: []
@@ -80,8 +82,11 @@ function clear(): void {
 <template>
   <div class="flex flex-col gap-2">
     <div
-      class="field-image__source flex flex-wrap items-center gap-2"
-      :class="{ 'field-image__source--compact': compact }"
+      class="flex flex-wrap items-center gap-2"
+      :class="[
+        bem('field-image__source'),
+        { [bem('field-image__source--compact')]: compact },
+      ]"
     >
       <t-input
         v-model="model"
@@ -93,7 +98,7 @@ function clear(): void {
     </div>
     <div
       v-if="model && !compact"
-      class="flex h-20 items-center justify-center rounded-sm border border-edge bg-panel-3 p-1"
+      class="flex h-20 items-center justify-center rounded-sm border border-edge bg-(--td-bg-color-specialcomponent) p-1"
     >
       <img :src="model" class="h-full w-full object-contain" />
     </div>
@@ -108,12 +113,12 @@ function clear(): void {
 </template>
 
 <style scoped>
-.field-image__source > .t-input__wrap {
+.ps-field-image__source > .t-input__wrap {
   flex: 1 1 140px;
   min-width: 0;
 }
 
-.field-image__source--compact {
+.ps-field-image__source--compact {
   flex-wrap: nowrap;
 }
 </style>

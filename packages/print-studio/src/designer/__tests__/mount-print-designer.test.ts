@@ -574,7 +574,7 @@ describe('studio unified mounting', () => {
     const studio = createStudio()
     const container = createContainer()
     const mounting = studio.mount({ el: container })
-    expect(container.querySelector('.startup-loading')).not.toBeNull()
+    expect(container.querySelector('.ps-startup-loading')).not.toBeNull()
     const cancelled = expect(mounting).rejects.toMatchObject({
       name: 'AbortError',
     })
@@ -615,7 +615,7 @@ describe('studio unified mounting', () => {
     const cancelled = expect(mounting).rejects.toMatchObject({
       name: 'AbortError',
     })
-    expect(container.querySelector('.startup-loading')).toBeNull()
+    expect(container.querySelector('.ps-startup-loading')).toBeNull()
     studio.unmount()
     await cancelled
   })

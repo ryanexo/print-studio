@@ -53,6 +53,8 @@ export interface SelectionSnapshot {
  * 扩展通过 `context.store()` 读取状态，通过 `getSelection()` 读取当前选中元素。
  */
 export interface EditorContext {
+  /** 设计器实例的类名前缀。 */
+  readonly classPrefix?: string
   /** 命令注册表（快捷键 / 菜单 / 编程调用的统一分发层）。 */
   readonly commands: CommandRegistry
   /** 释放上下文持有的资源（视图、插件、输出与 store）；仅由运行时创建的上下文提供。 */

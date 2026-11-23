@@ -13,6 +13,7 @@ export type {
   HiprintConversionWarning,
   HiprintElementType,
 } from './converters/hiprint'
+export { createBem, DEFAULT_CLASS_PREFIX } from './core/bem'
 export { INITIAL_PARSER_VERSION } from './core/parser-version'
 export type {
   FontRequest,

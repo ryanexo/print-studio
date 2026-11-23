@@ -14,18 +14,21 @@ const props = defineProps<{
 </script>
 
 <template>
-  <section class="api-doc">
-    <header class="api-doc__header">
-      <h3 class="api-doc__name">
+  <section class="ps-api-doc">
+    <header class="ps-api-doc__header">
+      <h3 class="ps-api-doc__name">
         <code>{{ props.name }}</code>
-        <span v-if="props.kind" class="api-doc__tag api-doc__tag--type">
+        <span v-if="props.kind" class="ps-api-doc__tag ps-api-doc__tag--type">
           {{ props.kind }}
         </span>
-        <span v-if="props.since" class="api-doc__tag api-doc__tag--version">
+        <span
+          v-if="props.since"
+          class="ps-api-doc__tag ps-api-doc__tag--version"
+        >
           since v{{ props.since }}
         </span>
       </h3>
-      <div class="api-doc__intro">
+      <div class="ps-api-doc__intro">
         <slot />
       </div>
     </header>
@@ -34,18 +37,18 @@ const props = defineProps<{
 </template>
 
 <style scoped>
-.api-doc {
+.ps-api-doc {
   margin: 32px 0;
 }
 
-.api-doc__header {
+.ps-api-doc__header {
   padding: 14px 16px;
   background: var(--api-bg-soft);
   border: 1px solid var(--api-border);
   border-radius: 8px 8px 0 0;
 }
 
-.api-doc__name {
+.ps-api-doc__name {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -56,19 +59,19 @@ const props = defineProps<{
   line-height: 1.6;
 }
 
-.api-doc__name code {
+.ps-api-doc__name code {
   color: var(--api-text-1);
   font-size: 16px;
   font-weight: 600;
 }
 
-.api-doc__intro {
+.ps-api-doc__intro {
   margin-top: 6px;
   color: var(--api-text-2);
   font-size: 13.5px;
 }
 
-.api-doc__intro :deep(p) {
+.ps-api-doc__intro :deep(p) {
   margin: 0;
   line-height: 1.7;
 }

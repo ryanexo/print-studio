@@ -9,6 +9,7 @@ import type {
   InspectorTextSelection,
 } from '@/core/types'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import {
   expressionBinding,
   readInspectorValue,
@@ -26,6 +27,8 @@ import DesignerForm from '../forms/designer-form.vue'
 import { createInspectorSchema } from '../forms/inspector-schema'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
+
+const bem = useClassPrefix()
 
 const props = defineProps<{
   field: InspectorField
@@ -287,7 +290,8 @@ watch(
   >
     <div
       v-if="binding && stacked"
-      class="inspector-field__binding flex flex-wrap items-center [gap:6px_12px] mb-2"
+      class="flex flex-wrap items-center [gap:6px_12px] mb-2"
+      :class="bem('inspector-field__binding')"
     >
       <t-button
         variant="outline"
@@ -302,7 +306,8 @@ watch(
       </t-button>
     </div>
     <div
-      class="inspector-field__input relative"
+      class="relative"
+      :class="bem('inspector-field__input')"
       @focusout="captureTextSelection"
       @select="captureTextSelection"
     >
@@ -314,7 +319,8 @@ watch(
       <span
         v-if="changeNotice"
         :key="noticeRevision"
-        class="inspector-field__highlight absolute pointer-events-none rounded-[var(--td-radius-default)] [inset:0]"
+        class="absolute pointer-events-none rounded-[var(--td-radius-default)] [inset:0]"
+        :class="bem('inspector-field__highlight')"
         aria-hidden="true"
       ></span>
     </div>
@@ -343,7 +349,8 @@ watch(
       fieldVisible &&
       (changeNotice || feedback?.error || (isBound && currentBindingPath))
     "
-    class="inspector-field__hints flex flex-col gap-1 min-w-0 mb-2"
+    class="flex flex-col gap-1 min-w-0 mb-2"
+    :class="bem('inspector-field__hints')"
   >
     <hint-text
       v-if="changeNotice && !feedback?.error"
@@ -388,10 +395,10 @@ watch(
 </template>
 
 <style scoped>
-.inspector-field__input :deep(.t-form__item) {
+.ps-inspector-field__input :deep(.t-form__item) {
   margin-bottom: 0;
 }
-.inspector-field__highlight {
+.ps-inspector-field__highlight {
   animation: inspector-field-highlight 700ms ease-out 1;
 }
 @keyframes inspector-field-highlight {
@@ -406,12 +413,12 @@ watch(
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .inspector-field__highlight {
+  .ps-inspector-field__highlight {
     animation: none;
   }
 }
 
-.inspector-field__binding > .t-button {
+.ps-inspector-field__binding > .t-button {
   flex-shrink: 0;
 }
 </style>

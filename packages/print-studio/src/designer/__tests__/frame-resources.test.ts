@@ -109,7 +109,7 @@ describe('frame resource readiness', () => {
     await vi.advanceTimersByTimeAsync(15200)
     await pending
     const placeholder = test.content.querySelector<HTMLElement>(
-      '.print-image__failure',
+      '[data-print-image-failure]',
     )
     expect(placeholder?.textContent).toBe('Product photo')
     expect(placeholder?.style.left).toBe('12px')
@@ -170,7 +170,7 @@ describe('frame resource readiness', () => {
       '图片加载失败：https://example.com/slow.png',
     )
     const placeholder = test.content.querySelector<HTMLElement>(
-      '.print-image__failure',
+      '[data-print-image-failure]',
     )
     expect(placeholder?.textContent).toBe('图片加载失败')
     expect(placeholder?.style.width).toBe('100%')
@@ -193,7 +193,9 @@ describe('frame resource readiness', () => {
     expect(test.content.querySelector('img')).toBe(test.image)
     await vi.advanceTimersByTimeAsync(101)
     await pending
-    expect(test.content.querySelector('.print-image__failure')).not.toBeNull()
+    expect(
+      test.content.querySelector('[data-print-image-failure]'),
+    ).not.toBeNull()
   })
 
   it('rejects failed font faces even when the font ready promise resolves', async () => {
@@ -223,7 +225,7 @@ describe('frame resource readiness', () => {
     test.loaded()
     await expect(pending).resolves.toBeUndefined()
     expect(
-      test.content.querySelector('.print-image__failure')?.textContent,
+      test.content.querySelector('[data-print-image-failure]')?.textContent,
     ).toBe('图片加载失败')
   })
 

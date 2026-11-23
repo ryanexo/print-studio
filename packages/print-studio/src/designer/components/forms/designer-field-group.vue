@@ -1,5 +1,9 @@
 <script setup lang="ts">
+import { useClassPrefix } from '@/composables/use-class-prefix'
+
 import HintText from '../ui/hint-text.vue'
+
+const bem = useClassPrefix()
 
 withDefaults(
   defineProps<{
@@ -13,34 +17,41 @@ withDefaults(
 
 <template>
   <fieldset
-    class="designer-field-group my-2 min-w-0 w-full border-0 border-t border-edge pt-2"
-    :class="{ 'designer-field-group--inset': variant === 'inset' }"
+    class="my-2 min-w-0 w-full border-0 border-t border-edge pt-2"
+    :class="[
+      bem('designer-field-group'),
+      { [bem('designer-field-group--inset')]: variant === 'inset' },
+    ]"
   >
     <legend
       v-if="label"
-      class="designer-field-group__title max-w-full pr-2 text-xs font-medium text-ink wrap-anywhere [line-height:20px]"
+      class="max-w-full pr-2 text-xs font-medium text-ink wrap-anywhere [line-height:20px]"
+      :class="bem('designer-field-group__title')"
     >
       {{ label }}
     </legend>
     <div
       v-if="$slots.actions"
-      class="designer-field-group__actions flex justify-end gap-2 mb-2"
+      class="flex justify-end gap-2 mb-2"
+      :class="bem('designer-field-group__actions')"
     >
       <slot name="actions" />
     </div>
-    <div class="designer-field-group__content min-w-0"><slot /></div>
+    <div class="min-w-0" :class="bem('designer-field-group__content')">
+      <slot />
+    </div>
     <hint-text v-if="help" :text="help" />
   </fieldset>
 </template>
 
 <style scoped>
-.designer-field-group--inset {
+.ps-designer-field-group--inset {
   padding: 8px 12px 12px;
   border: 1px solid var(--color-edge);
   border-radius: var(--td-radius-default);
   background: var(--color-panel);
 }
-.designer-field-group--inset > .designer-field-group__title {
+.ps-designer-field-group--inset > .ps-designer-field-group__title {
   padding: 0 6px;
 }
 </style>

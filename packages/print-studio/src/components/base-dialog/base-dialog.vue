@@ -5,6 +5,7 @@ import { CheckIcon, CloseIcon } from 'tdesign-icons-vue-next'
 import { computed, h, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { PopupContainerKey } from '@/components/popup-layer/container'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useZIndex } from '@/composables/use-z-index'
 import { trans } from '@/locales/runtime'
@@ -13,6 +14,7 @@ import type { BaseDialogProps } from './types'
 
 defineOptions({ inheritAttrs: false })
 
+const bem = useClassPrefix()
 const props = withDefaults(defineProps<BaseDialogProps>(), {
   bodyPadding: true,
   closable: true,
@@ -53,6 +55,7 @@ const confirmButton = computed(() => {
     props.confirmBtn,
     trans('components.baseDialog.confirmButton'),
     CheckIcon,
+    'confirm',
   )
 })
 const cancelButton = computed(() => {
@@ -60,6 +63,7 @@ const cancelButton = computed(() => {
     props.cancelBtn,
     trans('components.baseDialog.cancelButton'),
     CloseIcon,
+    'cancel',
   )
 })
 let previousFocus: HTMLElement | null = null
@@ -80,18 +84,33 @@ function resolveButton(
   button: BaseDialogProps['confirmBtn'],
   content: string,
   icon: typeof CheckIcon,
+  action: 'cancel' | 'confirm',
 ): BaseDialogProps['confirmBtn'] {
   if (button === null || typeof button === 'function') {
     return button
   }
   if (typeof button === 'object') {
-    return { icon: () => h(icon), ...button }
+    const result = {
+      icon: () => h(icon),
+      ...button,
+      'data-dialog-action': action,
+    }
+    return result
   }
-  return { content: button ?? content, icon: () => h(icon) }
+  const result = {
+    content: button ?? content,
+    'data-dialog-action': action,
+    icon: () => h(icon),
+  }
+  return result
 }
 
 function getHost(): HTMLElement | null {
-  return contentRef.value?.closest<HTMLElement>('.base-dialog-host') ?? null
+  return contentRef.value?.closest<HTMLElement>('[data-dialog-host]') ?? null
+}
+
+function getPanel(): HTMLElement | null {
+  return contentRef.value?.parentElement?.parentElement ?? null
 }
 
 function getFocusable(host: HTMLElement): HTMLElement[] {
@@ -183,10 +202,7 @@ function trapFocus(event: KeyboardEvent): void {
 }
 
 function onMousedown(event: MouseEvent): void {
-  if (
-    event.target instanceof Element &&
-    !event.target.closest('.base-dialog')
-  ) {
+  if (event.target instanceof Node && !getPanel()?.contains(event.target)) {
     event.preventDefault()
   }
 }
@@ -231,7 +247,10 @@ watch(
   { immediate: true },
 )
 
-watch(contentRef, focusDialog)
+watch(contentRef, () => {
+  getPanel()?.setAttribute('data-dialog-panel', '')
+  void focusDialog()
+})
 
 onBeforeUnmount(restoreFocus)
 </script>
@@ -239,10 +258,13 @@ onBeforeUnmount(restoreFocus)
 <template>
   <t-dialog
     v-bind="$attrs"
-    class="base-dialog-host"
+    data-dialog-host
     :data-dialog-active="dialogVisible"
-    :class="{ 'base-dialog-host--flush': !bodyPadding }"
-    dialog-class-name="base-dialog"
+    :class="[
+      bem('base-dialog-host'),
+      { [bem('base-dialog-host--flush')]: !bodyPadding },
+    ]"
+    :dialog-class-name="bem('base-dialog')"
     :dialog-style="dialogStyle"
     :visible="dialogVisible"
     :lazy="true"
@@ -276,12 +298,12 @@ onBeforeUnmount(restoreFocus)
     @closed="emit('closed')"
   >
     <template #header>
-      <div class="base-dialog__heading">
+      <div :class="bem('base-dialog__heading')">
         <slot name="header">{{ title }}</slot>
       </div>
       <div
         v-if="$slots['header-actions']"
-        class="base-dialog__header-actions"
+        :class="bem('base-dialog__header-actions')"
         @mousedown.stop
       >
         <slot name="header-actions" />
@@ -291,39 +313,42 @@ onBeforeUnmount(restoreFocus)
       <button
         v-if="closable"
         type="button"
-        class="base-dialog__close"
+        :class="bem('base-dialog__close')"
+        data-dialog-close
         :aria-label="trans('components.baseDialog.closeLabel')"
         :title="trans('components.baseDialog.closeLabel')"
       >
         <close-icon />
       </button>
     </template>
-    <div ref="contentRef" class="base-dialog__content">
+    <div ref="contentRef" :class="bem('base-dialog__content')">
       <slot />
     </div>
     <template v-if="$slots.footer" #footer>
-      <slot name="footer" />
+      <div data-dialog-footer style="display: contents">
+        <slot name="footer" />
+      </div>
     </template>
   </t-dialog>
 </template>
 
 <style>
-.base-dialog-host {
+.ps-base-dialog-host {
   --td-mask-active: var(--color-mask);
 }
 
-.base-dialog-host .t-dialog__mask {
+.ps-base-dialog-host .t-dialog__mask {
   min-width: var(--popup-mask-min-width, 0px);
   min-height: var(--popup-mask-min-height, 0px);
 }
 
-.base-dialog-host .t-dialog__position {
+.ps-base-dialog-host .t-dialog__position {
   height: 100%;
   min-height: 0;
   padding: 16px;
 }
 
-.base-dialog-host .base-dialog {
+.ps-base-dialog-host .ps-base-dialog {
   display: flex;
   flex-direction: column;
   max-width: 100%;
@@ -335,7 +360,7 @@ onBeforeUnmount(restoreFocus)
   box-shadow: var(--td-shadow-3);
 }
 
-.base-dialog-host .t-dialog__header {
+.ps-base-dialog-host .t-dialog__header {
   flex-shrink: 0;
   min-height: 40px;
   padding: 8px 12px;
@@ -343,13 +368,13 @@ onBeforeUnmount(restoreFocus)
   font: var(--td-font-body-medium);
 }
 
-.base-dialog-host .t-dialog__header-content {
+.ps-base-dialog-host .t-dialog__header-content {
   min-width: 0;
   align-items: center;
   gap: 8px;
 }
 
-.base-dialog__heading {
+.ps-base-dialog__heading {
   display: flex;
   flex: 1;
   min-width: 0;
@@ -358,7 +383,7 @@ onBeforeUnmount(restoreFocus)
   overflow-wrap: anywhere;
 }
 
-.base-dialog__header-actions {
+.ps-base-dialog__header-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -366,32 +391,32 @@ onBeforeUnmount(restoreFocus)
 }
 
 /* 标题图标规则也会匹配操作按钮；恢复按钮的图标尺寸及间距。 */
-.base-dialog-host
+.ps-base-dialog-host
   .t-dialog__header
-  .base-dialog__header-actions
+  .ps-base-dialog__header-actions
   .t-button
   .t-icon {
   font-size: var(--td-font-size-body-large);
   margin-right: 0;
 }
 
-.base-dialog-host
+.ps-base-dialog-host
   .t-dialog__header
-  .base-dialog__header-actions
+  .ps-base-dialog__header-actions
   .t-button.t-size-s
   .t-icon {
   font-size: var(--td-font-size-body-medium);
 }
 
-.base-dialog-host
+.ps-base-dialog-host
   .t-dialog__header
-  .base-dialog__header-actions
+  .ps-base-dialog__header-actions
   .t-button.t-size-l
   .t-icon {
   font-size: var(--td-font-size-title-large);
 }
 
-.base-dialog__close {
+.ps-base-dialog__close {
   display: flex;
   width: 24px;
   height: 24px;
@@ -404,16 +429,16 @@ onBeforeUnmount(restoreFocus)
   cursor: pointer;
 }
 
-.base-dialog__close:hover {
+.ps-base-dialog__close:hover {
   background: var(--td-bg-color-container-hover);
   color: var(--td-text-color-primary);
 }
 
-.base-dialog__close:focus-visible {
+.ps-base-dialog__close:focus-visible {
   outline: 1px solid var(--td-brand-color);
 }
 
-.base-dialog-host .t-dialog__body {
+.ps-base-dialog-host .t-dialog__body {
   display: flex;
   flex: 1;
   min-height: 0;
@@ -421,7 +446,7 @@ onBeforeUnmount(restoreFocus)
   color: var(--td-text-color-primary);
 }
 
-.base-dialog__content {
+.ps-base-dialog__content {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -430,11 +455,11 @@ onBeforeUnmount(restoreFocus)
   padding: 12px 16px;
 }
 
-.base-dialog-host--flush .base-dialog__content {
+.ps-base-dialog-host--flush .ps-base-dialog__content {
   padding: 0;
 }
 
-.base-dialog-host .t-dialog__footer {
+.ps-base-dialog-host .t-dialog__footer {
   display: flex;
   flex-shrink: 0;
   justify-content: flex-end;

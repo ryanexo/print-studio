@@ -1,20 +1,20 @@
-.designer-form,
-.designer-field {
+.ps-designer-form,
+.ps-designer-field {
   --designer-field-gap: 8px;
   --designer-field-height: var(--td-comp-size-m);
   min-width: 0;
   width: 100%;
 }
 
-.designer-form .t-form__item,
-.designer-field.t-form__item {
+.ps-designer-form .t-form__item,
+.ps-designer-field.t-form__item {
   display: flow-root;
   margin-bottom: var(--designer-field-gap);
   margin-right: 0;
 }
 
-.designer-form .t-form__label,
-.designer-field > .t-form__label {
+.ps-designer-form .t-form__label,
+.ps-designer-field > .t-form__label {
   display: flex;
   align-items: center;
   min-height: var(--designer-field-height);
@@ -26,61 +26,61 @@
   overflow-wrap: anywhere;
 }
 
-.designer-form .t-form__label--right,
-.designer-field > .t-form__label--right {
+.ps-designer-form .t-form__label--right,
+.ps-designer-field > .t-form__label--right {
   justify-content: flex-end;
 }
 
-.designer-form .t-form__controls,
-.designer-field > .t-form__controls {
+.ps-designer-form .t-form__controls,
+.ps-designer-field > .t-form__controls {
   min-width: 0;
   line-height: var(--designer-field-height);
 }
 
-.designer-form .t-form__controls-content,
-.designer-field > .t-form__controls > .t-form__controls-content {
+.ps-designer-form .t-form__controls-content,
+.ps-designer-field > .t-form__controls > .t-form__controls-content {
   width: 100%;
   min-width: 0;
   min-height: var(--designer-field-height);
 }
 
-.designer-form .t-form__label--top,
-.designer-field > .t-form__label--top {
+.ps-designer-form .t-form__label--top,
+.ps-designer-field > .t-form__label--top {
   display: block;
   min-height: 0;
   padding: 0 0 8px;
 }
 
-.designer-form .t-form__controls-content > :first-child {
+.ps-designer-form .t-form__controls-content > :first-child {
   width: 100%;
   min-width: 0;
 }
 
-.designer-form .t-input-number,
-.designer-form .t-select__wrap,
-.designer-field .t-input-number,
-.designer-field .t-select__wrap {
+.ps-designer-form .t-input-number,
+.ps-designer-form .t-select__wrap,
+.ps-designer-field .t-input-number,
+.ps-designer-field .t-select__wrap {
   width: 100%;
   min-width: 0;
 }
 
-.designer-form .t-input__help,
-.designer-field .t-input__help,
-.designer-form .t-input__extra,
-.designer-field .t-input__extra {
+.ps-designer-form .t-input__help,
+.ps-designer-field .t-input__help,
+.ps-designer-form .t-input__extra,
+.ps-designer-field .t-input__extra {
   font-size: 11px;
   line-height: 18px;
   overflow-wrap: anywhere;
 }
 
-.designer-form .t-input__extra,
-.designer-field .t-input__extra {
+.ps-designer-form .t-input__extra,
+.ps-designer-field .t-input__extra {
   position: static;
   white-space: normal;
   overflow: visible;
 }
 
-.designer-field__control {
+.ps-designer-field__control {
   display: grid;
   flex: 1;
   align-items: center;
@@ -89,15 +89,15 @@
   min-width: 0;
 }
 
-.designer-field__control > .t-switch {
+.ps-designer-field__control > .t-switch {
   justify-self: start;
 }
 
-.designer-field__control > .designer-form .t-form__item {
+.ps-designer-field__control > .ps-designer-form .t-form__item {
   margin-bottom: 0;
 }
 
-.designer-field__actions {
+.ps-designer-field__actions {
   display: flex;
   flex: none;
   align-items: center;

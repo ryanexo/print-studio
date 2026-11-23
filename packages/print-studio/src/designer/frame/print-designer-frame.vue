@@ -26,6 +26,7 @@ const container = ref<HTMLElement>()
 const context =
   (props.studio ? getDesignerContext(props.studio) : props.context) ??
   createEditorRuntime({
+    classPrefix: props.classPrefix,
     createDocument: props.presets
       ? () => createPresetDocument(props.presets)
       : undefined,
@@ -46,6 +47,7 @@ const offDispose = props.studio
   ? onDesignerDispose(props.studio, dispose)
   : undefined
 const viewProps = shallowReactive<DesignerFrameProps>({
+  classPrefix: props.classPrefix ?? context.classPrefix,
   context,
   'onDirty-change': (dirty) => emit('dirty-change', dirty),
   onDispose: dispose,

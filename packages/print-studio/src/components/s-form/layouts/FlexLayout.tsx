@@ -10,6 +10,8 @@ import {
   ref,
 } from 'vue'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
+
 import type {
   SFormFlexItemLayout,
   SFormFlexLayoutProps,
@@ -152,6 +154,7 @@ export default defineComponent({
     maxRows: { default: undefined, type: Number },
   },
   setup(props, { expose }) {
+    const bem = useClassPrefix()
     const rootRef = ref<HTMLDivElement>()
     const { width } = useElementSize(rootRef)
     const expanded = ref(false)
@@ -262,7 +265,7 @@ export default defineComponent({
         rowGap,
       }
       return (
-        <div class="s-form-flex" ref={rootRef} style={containerStyle}>
+        <div class={bem('s-form-flex')} ref={rootRef} style={containerStyle}>
           {placements.value.map((placement) => {
             const config = placement.item.layoutConfig as
               SFormFlexItemLayout | undefined
@@ -291,7 +294,10 @@ export default defineComponent({
             })
           })}
           {showToggle.value && (
-            <div class="s-form-flex__toggle" style={{ flexBasis: '100%' }}>
+            <div
+              class={bem('s-form-flex__toggle')}
+              style={{ flexBasis: '100%' }}
+            >
               <CollapseToggle
                 collapsed={collapsed.value}
                 onToggle={() => {

@@ -115,6 +115,7 @@ export function mountDesignerHost(
 
     let workspace: StartupWorkspace | undefined
     disposeView = mount(container, {
+      classPrefix: options.classPrefix,
       context,
       'onDirty-change': options.onDirtyChange,
       onDispose: unmount,

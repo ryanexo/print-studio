@@ -1,6 +1,6 @@
 /** 教程自身的操作区域（播放面板与引导气泡），任何时候都可交互 */
 const TUTORIAL_SURFACE_SELECTOR =
-  '.tutorial-guide__transport, .tutorial-guide__popup'
+  '[data-tutorial-transport], [data-tutorial-popup]'
 
 /** 教程播放期间需要拦截的全部用户输入事件。 */
 export const TUTORIAL_GUARDED_EVENTS = [

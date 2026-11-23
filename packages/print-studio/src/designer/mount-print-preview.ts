@@ -4,6 +4,7 @@ import type { DesignerPreviewOptions } from '@/designer-types'
 import type { EditorContext } from '@/designer/context/editor-context'
 import type { PreviewHandle } from '@/runtime/browser-output'
 
+import { prefixBem } from '@/core/bem'
 import { buildSampleInput } from '@/core/data-source'
 import { runResourceTask } from '@/core/render/resource-task'
 
@@ -12,6 +13,7 @@ import type {
   PrintPreviewSource,
 } from './components/dialogs/print-preview-source'
 
+import { getEditorViewClassPrefix } from './context/editor-view'
 import { createDesignerFrame } from './frame/host'
 
 /**
@@ -31,9 +33,11 @@ export function mountPrintPreview(
 ): Promise<PreviewHandle> {
   return runResourceTask(async (signal) => {
     const store = source.store()
+    const classPrefix = getEditorViewClassPrefix(source) ?? source.classPrefix
     const container = options.container ?? document.body
     const host = container.ownerDocument.createElement('div')
-    host.className = 'print-studio-preview'
+    host.className = prefixBem('print-studio-preview', classPrefix)
+    host.dataset.printStudioPreview = ''
     host.style.cssText = options.container
       ? 'width:100%;height:100%;position:relative'
       : 'position:fixed;inset:0;z-index:2147483647'
@@ -107,6 +111,7 @@ export function mountPrintPreview(
       await new Promise<void>((resolve, reject) => {
         rejectReady = reject
         disposeFrame = createDesignerFrame(host, {
+          classPrefix,
           onDispose: close,
           onError(error) {
             reject(error)

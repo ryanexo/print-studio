@@ -1,4 +1,4 @@
-.variable-text__chip {
+.ps-variable-text__chip {
   display: inline;
   margin: 0 1px;
   padding: 0.1em 0.35em;
@@ -12,6 +12,6 @@
   box-decoration-break: clone;
 }
 
-.variable-text__chip--invalid {
+.ps-variable-text__chip--invalid {
   color: var(--color-variable-chip-invalid-ink);
 }

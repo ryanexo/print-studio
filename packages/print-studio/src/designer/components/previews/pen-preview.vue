@@ -3,12 +3,14 @@ import { computed } from 'vue'
 
 import type { ElementNode } from '@/core/types'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import {
   penPathData,
   penStrokeWidth,
   readPenPath,
 } from '@/elements/pen/geometry'
 
+const bem = useClassPrefix()
 const props = defineProps<{ node: ElementNode; pxPerMm: number }>()
 const path = computed(() => readPenPath(props.node.props))
 const data = computed(() => penPathData(path.value.anchors, path.value.closed))
@@ -20,7 +22,8 @@ const data = computed(() => penPathData(path.value.anchors, path.value.closed))
     height="100%"
     :viewBox="`0 0 ${path.viewWidth} ${path.viewHeight}`"
     preserveAspectRatio="none"
-    class="pen-preview overflow-visible"
+    class="overflow-visible"
+    :class="bem('pen-preview')"
   >
     <path
       :d="data"

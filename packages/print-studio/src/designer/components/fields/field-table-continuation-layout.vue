@@ -4,10 +4,12 @@ import { computed } from 'vue'
 import type { ElementNode } from '@/core/types'
 import type { TableOverflow } from '@/elements/table/table-style'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import HintText from '@/designer/components/ui/hint-text.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
 
+const bem = useClassPrefix()
 const props = defineProps<{
   modelValue?: TableOverflow
   node: ElementNode
@@ -47,7 +49,10 @@ function editLayout(): void {
 </script>
 
 <template>
-  <div class="continuation-layout flex flex-col items-start gap-2 min-w-0">
+  <div
+    class="flex flex-col items-start gap-2 min-w-0"
+    :class="bem('continuation-layout')"
+  >
     <t-button
       size="small"
       variant="outline"
@@ -70,7 +75,7 @@ function editLayout(): void {
 </template>
 
 <style scoped>
-.continuation-layout :deep(.hint-text) {
+.ps-continuation-layout :deep(.ps-hint-text) {
   width: 100%;
 }
 </style>

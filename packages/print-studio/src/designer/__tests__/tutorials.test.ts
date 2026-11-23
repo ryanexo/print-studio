@@ -344,7 +344,7 @@ describe('task tutorials', () => {
       const ctx = createEditorRuntime()
       const root = document.createElement('div')
       root.innerHTML =
-        '<div class="base-dialog-host" data-dialog-active="true"><div class="base-dialog"><div data-inspector-key="text"></div></div></div>'
+        '<div data-dialog-host data-dialog-active="true"><div data-dialog-panel><div data-inspector-key="text"></div></div></div>'
       document.body.append(root)
       const visible = vi
         .spyOn(HTMLElement.prototype, 'getClientRects')
@@ -363,7 +363,7 @@ describe('task tutorials', () => {
           multiline: true,
         },
       })
-      const editor = wrapper.get('.variable-text__editor')
+      const editor = wrapper.get('.ps-variable-text__editor')
         .element as HTMLElement
       editor.scrollIntoView = scroll
       const blur = vi.fn()
@@ -397,7 +397,7 @@ describe('task tutorials', () => {
           ])
           if (operation.value?.includes('{{')) {
             expect(
-              wrapper.findAll('.variable-text__chip').length,
+              wrapper.findAll('.ps-variable-text__chip').length,
             ).toBeGreaterThan(0)
           }
         }
@@ -430,7 +430,7 @@ describe('task tutorials', () => {
         return {
           ...operation,
           action: index === 0 ? ('input' as const) : ('inspect' as const),
-          target: { input: true, selector: '.variable-text' },
+          target: { input: true, selector: '.ps-variable-text' },
           value: 'Page {{ $document.pageNumber }}',
         }
       })
@@ -453,7 +453,7 @@ describe('task tutorials', () => {
       },
       props: { modelValue: '', multiline: true },
     })
-    const editor = wrapper.get('.variable-text__editor')
+    const editor = wrapper.get('.ps-variable-text__editor')
     const editorElement = editor.element as HTMLElement
     editorElement.scrollIntoView = vi.fn()
     vi.spyOn(editorElement, 'getBoundingClientRect').mockReturnValue(
@@ -493,7 +493,7 @@ describe('task tutorials', () => {
       .spyOn(root, 'getBoundingClientRect')
       .mockReturnValue(new DOMRect(40, 30, 800, 600))
     root.innerHTML =
-      '<div class="base-dialog-host" data-dialog-active="true"><button></button></div>'
+      '<div data-dialog-host data-dialog-active="true"><button></button></div>'
     document.body.append(root)
     const button = root.querySelector('button')
     if (!button) {
@@ -772,7 +772,7 @@ describe('task tutorials', () => {
     const ctx = createEditorRuntime()
     const root = document.createElement('div')
     root.innerHTML =
-      '<div class="base-dialog-host" data-dialog-active="true"><div class="base-dialog"><input id="name"><svg id="close"></svg><button id="close"></button></div></div><div class="base-dialog-host" data-dialog-active="false"><div class="base-dialog"><input id="name"></div></div>'
+      '<div data-dialog-host data-dialog-active="true"><div data-dialog-panel><input id="name"><svg id="close"></svg><button id="close"></button></div></div><div data-dialog-host data-dialog-active="false"><div data-dialog-panel><input id="name"></div></div>'
     document.body.append(root)
     const visible = vi
       .spyOn(HTMLElement.prototype, 'getClientRects')
@@ -785,7 +785,7 @@ describe('task tutorials', () => {
     ).toBe(root.querySelector('button'))
     expect(
       resolveTutorialTarget(ctx, root, {
-        selector: '.base-dialog-host[data-dialog-active="false"] input',
+        selector: '[data-dialog-host][data-dialog-active="false"] input',
       }),
     ).toBeUndefined()
     visible.mockRestore()

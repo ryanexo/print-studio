@@ -6,7 +6,7 @@ import selectorParser from 'postcss-selector-parser'
 
 /**
  * 产物 CSS 作用域插件：全局选择器（:host / :root / body / html / #app）重写为
- * .print-studio，其余选择器统一前置 .print-studio，使样式随宿主挂载节点生效
+ * [data-print-studio]，其余选择器统一前置该属性，使样式随宿主挂载节点生效
  * 而不污染宿主页面。
  */
 export function scopedCssPlugin(): Plugin {
@@ -28,7 +28,7 @@ export function scopedCssPlugin(): Plugin {
   }
 }
 
-/** postcss 选择器改写：全局根选择器替换为 .print-studio，其余统一加前缀 */
+/** postcss 选择器改写：全局根选择器替换为设计器根属性，其余统一限定作用域。 */
 function scopeToPrintStudio(): AcceptedPlugin {
   return {
     postcssPlugin: 'print-studio-scope',
@@ -49,14 +49,22 @@ function scopeToPrintStudio(): AcceptedPlugin {
               (node.type === 'id' && node.value === 'app')
             ) {
               node.replaceWith(
-                selectorParser.className({ value: 'print-studio' }),
+                selectorParser.attribute({
+                  attribute: 'data-print-studio',
+                  raws: {},
+                  value: undefined,
+                }),
               )
             }
           })
-          if (!selector.toString().trim().startsWith('.print-studio')) {
+          if (!selector.toString().trim().startsWith('[data-print-studio]')) {
             selector.prepend(selectorParser.combinator({ value: ' ' }))
             selector.prepend(
-              selectorParser.className({ value: 'print-studio' }),
+              selectorParser.attribute({
+                attribute: 'data-print-studio',
+                raws: {},
+                value: undefined,
+              }),
             )
           }
         })

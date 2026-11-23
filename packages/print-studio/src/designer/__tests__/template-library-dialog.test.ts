@@ -192,9 +192,13 @@ describe('template library dialog', () => {
     expect(wrapper.text()).toContain('找到 1 个模板')
 
     await clickButton(wrapper, '列表')
-    expect(wrapper.find('.template-library__cards--list').exists()).toBe(true)
+    expect(wrapper.find('.ps-template-library__cards--list').exists()).toBe(
+      true,
+    )
     await clickButton(wrapper, '卡片')
-    expect(wrapper.find('.template-library__cards--list').exists()).toBe(false)
+    expect(wrapper.find('.ps-template-library__cards--list').exists()).toBe(
+      false,
+    )
   })
 
   it('shows a retryable failure block for broken providers without hiding others', async () => {

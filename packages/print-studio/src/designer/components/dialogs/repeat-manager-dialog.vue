@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import type { DialogSession } from '@/designer/stores/types'
 
 import { BaseDialog } from '@/components/base-dialog'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useDialogSession } from '@/designer/composables/use-dialog-session'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { trans } from '@/locales/runtime'
@@ -11,6 +12,7 @@ import { trans } from '@/locales/runtime'
 import EmptyState from '../ui/empty-state.vue'
 import Icon from '../ui/icon.vue'
 
+const bem = useClassPrefix()
 const props = defineProps<{ session?: DialogSession }>()
 const ctx = useEditorContext()
 const store = ctx.store()
@@ -92,7 +94,10 @@ async function removePageGroups(): Promise<void> {
         </div>
       </div>
       <div class="min-h-0 flex-1 overflow-auto">
-        <table class="block-manager w-full table-fixed text-left text-xs">
+        <table
+          class="w-full table-fixed text-left text-xs"
+          :class="bem('block-manager')"
+        >
           <thead class="sticky top-0 z-10 bg-panel-2 text-ink-dim">
             <tr>
               <th class="px-3 py-2 font-normal">

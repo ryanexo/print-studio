@@ -120,7 +120,11 @@ const schema = computed<SFormSchema>(() => {
           targetPopupVisible.value = visible
         },
         options: targets.value.map((entry) => {
-          return { label: entry.label, value: layoutTargetKey(entry.target) }
+          return {
+            'data-select-option': '',
+            label: entry.label,
+            value: layoutTargetKey(entry.target),
+          }
         }),
         popupVisible: targetPopupVisible.value,
       },

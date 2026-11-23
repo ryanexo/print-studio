@@ -1,3 +1,4 @@
+export { createBem, DEFAULT_CLASS_PREFIX } from './bem'
 export { buildSampleInput } from './data-source'
 export {
   createElement,

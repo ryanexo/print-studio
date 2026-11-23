@@ -38,33 +38,33 @@ async function copy() {
 </script>
 
 <template>
-  <section class="type-block">
-    <header class="type-block__header">
-      <span class="type-block__title">
+  <section class="ps-type-block">
+    <header class="ps-type-block__header">
+      <span class="ps-type-block__title">
         {{ props.title ?? 'Type Definition' }}
       </span>
       <button
-        class="type-block__copy"
-        :class="{ 'type-block__copy--error': copyFailed }"
+        class="ps-type-block__copy"
+        :class="{ 'ps-type-block__copy--error': copyFailed }"
         type="button"
         @click="copy"
       >
         {{ buttonText }}
       </button>
     </header>
-    <pre class="type-block__code"><code>{{ props.code }}</code></pre>
+    <pre class="ps-type-block__code"><code>{{ props.code }}</code></pre>
   </section>
 </template>
 
 <style scoped>
-.type-block {
+.ps-type-block {
   margin: 16px 0;
   border: 1px solid var(--vp-c-divider);
   border-radius: 10px;
   overflow: hidden;
 }
 
-.type-block__header {
+.ps-type-block__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -73,14 +73,14 @@ async function copy() {
   border-bottom: 1px solid var(--vp-c-divider);
 }
 
-.type-block__title {
+.ps-type-block__title {
   font-family: var(--vp-font-family-mono);
   font-size: 13px;
   font-weight: 600;
   color: var(--vp-c-brand-1);
 }
 
-.type-block__copy {
+.ps-type-block__copy {
   height: 26px;
   padding: 0 12px;
   border: 1px solid var(--vp-c-divider);
@@ -94,17 +94,17 @@ async function copy() {
     border-color 0.15s;
 }
 
-.type-block__copy:hover {
+.ps-type-block__copy:hover {
   border-color: var(--vp-c-brand-1);
   color: var(--vp-c-brand-1);
 }
 
-.type-block__copy--error {
+.ps-type-block__copy--error {
   border-color: var(--vp-c-danger-1, #d54941);
   color: var(--vp-c-danger-1, #d54941);
 }
 
-.type-block__code {
+.ps-type-block__code {
   margin: 0;
   padding: 14px 16px;
   background: var(--vp-c-bg-soft);

@@ -98,6 +98,8 @@ export interface PreferenceStorage {
  * ```
  */
 export interface DesignerOptions extends RegistryOptions, RuntimeConfigOptions {
+  /** 自定义 BEM 与 TDesign 组件类名前缀；缺省为 `ps`。 */
+  classPrefix?: string
   /** `document.create()` 新建文档时使用的文档工厂；缺省时使用内置种子文档。 */
   createDocument?: () => PrintDocument
   /** 集成 API 创建元素时省略 `type` 的缺省元素类型；缺省为 `'text'`。 */

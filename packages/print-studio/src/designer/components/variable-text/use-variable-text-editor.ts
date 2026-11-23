@@ -4,6 +4,7 @@ import { useEventListener } from '@vueuse/core'
 
 import type { BindingVariable } from '@/core/binding-expression'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import {
   parseBindingVariable,
   parseTemplateSegments,
@@ -74,6 +75,7 @@ function serializeChildren(children: Iterable<Node>): string {
  * 字符串模型始终是唯一数据来源，DOM 仅为其投影。
  */
 export function useVariableTextEditor(options: VariableTextEditorOptions) {
+  const bem = useClassPrefix()
   let savedRange: null | Range = null
 
   function getRoot(): HTMLElement | undefined {
@@ -94,14 +96,14 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
     chip.textContent = description.label
     chip.title = description.title
     chip.classList.toggle(
-      'variable-text__chip--invalid',
+      bem('variable-text__chip--invalid'),
       Boolean(description.invalid),
     )
   }
 
   function createChip(expression: string): HTMLElement {
     const chip = document.createElement('span')
-    chip.className = 'variable-text__chip'
+    chip.className = bem('variable-text__chip')
     chip.setAttribute('contenteditable', 'false')
     chip.setAttribute('role', 'button')
     chip.setAttribute('draggable', 'false')

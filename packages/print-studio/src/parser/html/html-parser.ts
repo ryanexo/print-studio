@@ -40,7 +40,7 @@ export interface HtmlParseOptions {
 /**
  * HTML 解析器：把打印文档转换为可直接用于 `window.print()` 的完整 HTML 字符串。
  *
- * 每个页面输出为按 `@page` 规则设定物理尺寸的 `.print-page` 区块，
+ * 每个页面输出为按 `@page` 规则设定物理尺寸的页面区块，
  * 屏幕预览与打印共用同一份输出。空文档抛领域异常（code `parse.no-pages`）。
  */
 export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
@@ -106,11 +106,11 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
       ...pageRules,
       '*, *::before, *::after { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }',
       'html, body { margin: 0; padding: 0; background: #ffffff; }',
-      '.print-page { position: relative; overflow: hidden; break-after: page; page-break-after: always; }',
-      '.print-page:last-child { break-after: auto; page-break-after: auto; }',
+      '[data-print-page] { position: relative; overflow: hidden; break-after: page; page-break-after: always; }',
+      '[data-print-page]:last-child { break-after: auto; page-break-after: auto; }',
       '@media screen {',
       '  body { background: #525659; padding: 24px 0; }',
-      '  .print-page { margin: 0 auto 24px; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.45); }',
+      '  [data-print-page] { margin: 0 auto 24px; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.45); }',
       '}',
       '</style>',
       '</head>',
@@ -164,7 +164,7 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     return `<div style="${styleToString(shellStyle)}">${inner}</div>`
   }
 
-  /** 渲染单个页面为 `.print-page` 区块；元素分批渲染，期间让出主线程并响应暂停。 */
+  /** 渲染单个页面；元素分批渲染，期间让出主线程并响应暂停。 */
   private async renderPage(
     page: PageNode,
     document: PrintDocument,
@@ -196,7 +196,7 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     }
     const elementsHtml = renderedElements.join('\n')
     return [
-      `<section class="print-page" style="page:printPage${pageIndex};width:${round(page.width)}mm;height:${round(page.height)}mm;background:${resolvePageBackground(page.background)}">`,
+      `<section data-print-page style="page:printPage${pageIndex};width:${round(page.width)}mm;height:${round(page.height)}mm;background:${resolvePageBackground(page.background)}">`,
       elementsHtml,
       '</section>',
     ].join('\n')

@@ -20,6 +20,8 @@ export interface DesignerStartupOptions {
 
 /** 设计器视图选项：控制挂载界面的能力与外观。 */
 export interface DesignerViewOptions {
+  /** 当前视图的类名前缀；缺省沿用设计器配置，默认为 `ps`。 */
+  classPrefix?: string
   /** 启动时安装的插件列表。 */
   plugins?: PluginInput[]
   /** 预置数据源与页面模板。 */

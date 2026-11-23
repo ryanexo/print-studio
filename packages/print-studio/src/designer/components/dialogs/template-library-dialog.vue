@@ -10,6 +10,7 @@ import type { TemplateLibraryEntry } from '@/designer/template-library/types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { i18n, trans } from '@/locales/runtime'
 
@@ -17,6 +18,7 @@ import Icon from '../ui/icon.vue'
 import { useTemplateCatalog } from './use-template-catalog'
 import { useTemplatePreview } from './use-template-preview'
 
+const bem = useClassPrefix()
 const ctx = useEditorContext()
 const store = ctx.store()
 
@@ -396,32 +398,39 @@ onScopeDispose(() => {
           <icon
             name="loop"
             class="h-3.5 w-3.5"
-            :class="{ 'template-library__spin': loading }"
+            :class="{ [bem('template-library__spin')]: loading }"
           />
         </template>
       </t-button>
     </template>
 
     <div
-      class="template-library flex flex-1 min-h-0 overflow-hidden"
-      :class="{ 'template-library--mobile-preview': mobilePreview }"
+      class="flex flex-1 min-h-0 overflow-hidden"
+      :class="[
+        bem('template-library'),
+        { [bem('template-library--mobile-preview')]: mobilePreview },
+      ]"
     >
       <aside
-        class="template-library__filters overflow-auto border-r border-edge bg-panel-2 [flex:0_0_190px] [padding:20px_12px]"
+        class="overflow-auto border-r border-edge bg-panel-2 [flex:0_0_190px] [padding:20px_12px]"
+        :class="bem('template-library__filters')"
         :aria-label="trans('designer.templateLibrary.filtersTitle')"
       >
         <h3>{{ trans('designer.templateLibrary.filtersTitle') }}</h3>
-        <div class="template-library__filter-group mb-6">
+        <div class="mb-6" :class="bem('template-library__filter-group')">
           <h4>{{ trans('designer.templateLibrary.sourcesTitle') }}</h4>
           <button
             v-for="option in providerOptions"
             :key="option.value"
             type="button"
-            class="template-library__filter flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
-            :class="{
-              'template-library__filter--active':
-                providerFilter === option.value,
-            }"
+            class="flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
+            :class="[
+              bem('template-library__filter'),
+              {
+                [bem('template-library__filter--active')]:
+                  providerFilter === option.value,
+              },
+            ]"
             :aria-pressed="providerFilter === option.value"
             @click="providerFilter = option.value"
           >
@@ -431,15 +440,20 @@ onScopeDispose(() => {
         </div>
         <div
           v-if="categoryOptions.length"
-          class="template-library__filter-group mb-6"
+          class="mb-6"
+          :class="bem('template-library__filter-group')"
         >
           <h4>{{ trans('designer.templateLibrary.categoriesTitle') }}</h4>
           <button
             type="button"
-            class="template-library__filter flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
-            :class="{
-              'template-library__filter--active': categoryFilter === null,
-            }"
+            class="flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
+            :class="[
+              bem('template-library__filter'),
+              {
+                [bem('template-library__filter--active')]:
+                  categoryFilter === null,
+              },
+            ]"
             :aria-pressed="categoryFilter === null"
             @click="categoryFilter = null"
           >
@@ -450,11 +464,14 @@ onScopeDispose(() => {
             v-for="option in categoryOptions"
             :key="option.label"
             type="button"
-            class="template-library__filter flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
-            :class="{
-              'template-library__filter--active':
-                categoryFilter === option.label,
-            }"
+            class="flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
+            :class="[
+              bem('template-library__filter'),
+              {
+                [bem('template-library__filter--active')]:
+                  categoryFilter === option.label,
+              },
+            ]"
             :aria-pressed="categoryFilter === option.label"
             @click="categoryFilter = option.label"
           >
@@ -465,9 +482,10 @@ onScopeDispose(() => {
       </aside>
 
       <section
-        class="template-library__browse flex flex-col min-w-0 min-h-0 p-5 [flex:1_1_480px]"
+        class="flex flex-col min-w-0 min-h-0 p-5 [flex:1_1_480px]"
+        :class="bem('template-library__browse')"
       >
-        <div class="template-library__toolbar flex-none">
+        <div class="flex-none" :class="bem('template-library__toolbar')">
           <t-input
             v-model="query"
             clearable
@@ -475,10 +493,13 @@ onScopeDispose(() => {
             :aria-label="trans('designer.templateLibrary.searchPlaceholder')"
           >
             <template #prefix-icon>
-              <search-icon class="template-library__search-icon" />
+              <search-icon :class="bem('template-library__search-icon')" />
             </template>
           </t-input>
-          <div class="template-library__compact-filters hidden gap-2 mt-2.5">
+          <div
+            class="hidden gap-2 mt-2.5"
+            :class="bem('template-library__compact-filters')"
+          >
             <select
               v-model="providerFilter"
               :aria-label="trans('designer.templateLibrary.sourcesTitle')"
@@ -508,7 +529,8 @@ onScopeDispose(() => {
             </select>
           </div>
           <div
-            class="template-library__result-bar flex items-center gap-3 min-h-12.5 text-ink-dim text-xs"
+            class="flex items-center gap-3 min-h-12.5 text-ink-dim text-xs"
+            :class="bem('template-library__result-bar')"
           >
             <span role="status">
               {{
@@ -520,33 +542,41 @@ onScopeDispose(() => {
             <button
               v-if="filtering"
               type="button"
-              class="template-library__text-button p-0 border-0 bg-transparent cursor-pointer [color:var(--td-brand-color)]"
+              class="p-0 border-0 bg-transparent cursor-pointer [color:var(--td-brand-color)]"
+              :class="bem('template-library__text-button')"
               @click="clearFilters"
             >
               {{ trans('designer.templateLibrary.clearFilter') }}
             </button>
             <div
-              class="template-library__view-switch flex border border-edge [margin-left:auto] p-0.75 [border-radius:7px]"
+              class="flex border border-edge [margin-left:auto] p-0.75 [border-radius:7px]"
+              :class="bem('template-library__view-switch')"
               :aria-label="trans('designer.templateLibrary.viewLabel')"
             >
               <button
                 type="button"
-                class="template-library__view"
                 :aria-pressed="viewMode === 'grid'"
-                :class="{
-                  'template-library__view--active': viewMode === 'grid',
-                }"
+                :class="[
+                  bem('template-library__view'),
+                  {
+                    [bem('template-library__view--active')]:
+                      viewMode === 'grid',
+                  },
+                ]"
                 @click="viewMode = 'grid'"
               >
                 {{ trans('designer.templateLibrary.gridView') }}
               </button>
               <button
                 type="button"
-                class="template-library__view"
                 :aria-pressed="viewMode === 'list'"
-                :class="{
-                  'template-library__view--active': viewMode === 'list',
-                }"
+                :class="[
+                  bem('template-library__view'),
+                  {
+                    [bem('template-library__view--active')]:
+                      viewMode === 'list',
+                  },
+                ]"
                 @click="viewMode = 'list'"
               >
                 {{ trans('designer.templateLibrary.listView') }}
@@ -554,23 +584,29 @@ onScopeDispose(() => {
             </div>
           </div>
         </div>
-        <div class="template-library__items flex-1 min-h-0 overflow-auto">
+        <div
+          class="flex-1 min-h-0 overflow-auto"
+          :class="bem('template-library__items')"
+        >
           <div
             v-if="loading"
-            class="template-library__loading flex flex-1 flex-col items-center justify-center gap-2 text-center"
+            class="flex flex-1 flex-col items-center justify-center gap-2 text-center"
+            :class="bem('template-library__loading')"
             role="status"
           >
-            <icon name="loop" class="template-library__spinner" />
+            <icon name="loop" :class="bem('template-library__spinner')" />
             {{ trans('designer.templateLibrary.loading') }}
           </div>
           <template v-else>
             <div
               v-if="filteredSections.length === 0"
-              class="template-library__empty flex flex-1 flex-col items-center justify-center gap-2 text-center"
+              class="flex flex-1 flex-col items-center justify-center gap-2 text-center"
+              :class="bem('template-library__empty')"
             >
               <icon
                 name="template"
-                class="template-library__empty-icon w-9 h-9 opacity-50"
+                class="w-9 h-9 opacity-50"
+                :class="bem('template-library__empty-icon')"
               />
               <p v-if="filtering && query.trim()">
                 {{
@@ -596,52 +632,66 @@ onScopeDispose(() => {
             <div
               v-for="section in filteredSections"
               :key="section.providerId"
-              class="template-library__section mb-6"
+              class="mb-6"
+              :class="bem('template-library__section')"
             >
               <h4
-                class="template-library__section-title flex gap-2 items-center [margin:4px_0_10px] [font-size:13px]"
+                class="flex gap-2 items-center [margin:4px_0_10px] [font-size:13px]"
+                :class="bem('template-library__section-title')"
               >
                 {{ section.title }}
                 <span>{{ section.entries.length }}</span>
               </h4>
               <div
-                class="template-library__cards grid gap-2 [grid-template-columns:repeat(auto-fill,_minmax(170px,_1fr))]"
-                :class="{
-                  'template-library__cards--list': viewMode === 'list',
-                }"
+                class="grid gap-2 [grid-template-columns:repeat(auto-fill,_minmax(170px,_1fr))]"
+                :class="[
+                  bem('template-library__cards'),
+                  {
+                    [bem('template-library__cards--list')]: viewMode === 'list',
+                  },
+                ]"
               >
                 <button
                   v-for="entry in section.entries"
                   :key="`${section.providerId}:${entry.id}`"
                   type="button"
-                  class="template-library__card relative flex flex-col min-w-0 overflow-hidden border border-edge rounded-lg bg-panel text-ink text-left cursor-pointer p-0 hover:[border-color:var(--td-brand-color)] hover:[transform:translateY(-2px)] hover:[box-shadow:0_5px_16px_var(--color-shadow-soft)]"
-                  :class="{
-                    'template-library__card--active': selectedEntry === entry,
-                  }"
+                  class="relative flex flex-col min-w-0 overflow-hidden border border-edge rounded-lg bg-panel text-ink text-left cursor-pointer p-0 hover:[border-color:var(--td-brand-color)] hover:[transform:translateY(-2px)] hover:[box-shadow:0_5px_16px_var(--color-shadow-soft)]"
+                  :class="[
+                    bem('template-library__card'),
+                    {
+                      [bem('template-library__card--active')]:
+                        selectedEntry === entry,
+                    },
+                  ]"
                   :aria-pressed="selectedEntry === entry"
                   @click="selectEntry(entry)"
                 >
                   <span
-                    class="template-library__card-art grid w-full [place-items:center] h-26.5 [color:var(--td-brand-color)]"
+                    class="grid w-full [place-items:center] h-26.5 [color:var(--td-brand-color)]"
+                    :class="bem('template-library__card-art')"
                   >
                     <icon name="template" />
                   </span>
                   <span
-                    class="template-library__card-body flex flex-1 flex-col min-w-0 gap-1.75 p-3"
+                    class="flex flex-1 flex-col min-w-0 gap-1.75 p-3"
+                    :class="bem('template-library__card-body')"
                   >
                     <span
-                      class="template-library__card-name font-semibold wrap-anywhere"
+                      class="font-semibold wrap-anywhere"
+                      :class="bem('template-library__card-name')"
                     >
                       {{ entry.name }}
                     </span>
                     <span
                       v-if="entry.description"
-                      class="template-library__card-description overflow-hidden text-ink-dim text-compact [display:-webkit-box]"
+                      class="overflow-hidden text-ink-dim text-compact [display:-webkit-box]"
+                      :class="bem('template-library__card-description')"
                     >
                       {{ entry.description }}
                     </span>
                     <span
-                      class="template-library__card-meta flex flex-wrap gap-2 text-ink-dim text-caption [margin-top:auto]"
+                      class="flex flex-wrap gap-2 text-ink-dim text-caption [margin-top:auto]"
+                      :class="bem('template-library__card-meta')"
                     >
                       <span v-if="entry.category">{{ entry.category }}</span>
                       <span>{{ section.title }}</span>
@@ -649,7 +699,8 @@ onScopeDispose(() => {
                   </span>
                   <span
                     v-if="selectedEntry === entry"
-                    class="template-library__selected absolute top-2 right-2 text-caption rounded text-on-accent [padding:3px_6px] bg-accent-solid"
+                    class="absolute top-2 right-2 text-caption rounded text-on-accent [padding:3px_6px] bg-accent-solid"
+                    :class="bem('template-library__selected')"
                   >
                     {{ trans('designer.templateLibrary.selected') }}
                   </span>
@@ -659,7 +710,8 @@ onScopeDispose(() => {
             <div
               v-for="failure in catalog.failures"
               :key="failure.providerId"
-              class="template-library__failure flex items-center justify-between gap-2 text-danger rounded-md [margin:8px_0] [padding:8px_12px] [border:1px_solid_var(--color-danger)]"
+              class="flex items-center justify-between gap-2 text-danger rounded-md [margin:8px_0] [padding:8px_12px] [border:1px_solid_var(--color-danger)]"
+              :class="bem('template-library__failure')"
               role="alert"
             >
               <span>
@@ -680,7 +732,10 @@ onScopeDispose(() => {
             </div>
           </template>
         </div>
-        <p v-if="!loading && totalCount > 0" class="template-library__summary">
+        <p
+          v-if="!loading && totalCount > 0"
+          :class="bem('template-library__summary')"
+        >
           {{
             trans('designer.templateLibrary.summary', {
               count: totalCount,
@@ -691,36 +746,45 @@ onScopeDispose(() => {
       </section>
 
       <section
-        class="template-library__preview flex flex-col gap-2 min-h-0 border-l border-edge bg-panel-2 [flex:0_1_42%] min-w-75 p-5"
+        class="flex flex-col gap-2 min-h-0 border-l border-edge bg-panel-2 [flex:0_1_42%] min-w-75 p-5"
+        :class="bem('template-library__preview')"
         :aria-label="trans('designer.templateLibrary.previewTitle')"
       >
         <button
           type="button"
-          class="template-library__back border-0 bg-transparent cursor-pointer hidden [align-self:flex-start] [padding:5px_0] [color:var(--td-brand-color)]"
+          class="border-0 bg-transparent cursor-pointer hidden [align-self:flex-start] [padding:5px_0] [color:var(--td-brand-color)]"
+          :class="bem('template-library__back')"
           @click="mobilePreview = false"
         >
           {{ trans('designer.templateLibrary.backToResults') }}
         </button>
         <template v-if="selectedEntry">
           <header
-            class="template-library__preview-header flex-none overflow-auto [max-height:35%]"
+            class="flex-none overflow-auto [max-height:35%]"
+            :class="bem('template-library__preview-header')"
           >
-            <span class="template-library__eyebrow text-ink-dim text-compact">
+            <span
+              class="text-ink-dim text-compact"
+              :class="bem('template-library__eyebrow')"
+            >
               {{ trans('designer.templateLibrary.previewTitle') }}
             </span>
             <h4
-              class="template-library__preview-name wrap-anywhere [margin:6px_0] [font-size:17px]"
+              class="wrap-anywhere [margin:6px_0] [font-size:17px]"
+              :class="bem('template-library__preview-name')"
             >
               {{ selectedEntry.name }}
             </h4>
             <p
               v-if="selectedEntry.description"
-              class="template-library__preview-description text-ink-dim text-xs [margin:0_0_10px]"
+              class="text-ink-dim text-xs [margin:0_0_10px]"
+              :class="bem('template-library__preview-description')"
             >
               {{ selectedEntry.description }}
             </p>
             <div
-              class="template-library__preview-meta flex flex-wrap gap-2 text-ink-dim text-compact"
+              class="flex flex-wrap gap-2 text-ink-dim text-compact"
+              :class="bem('template-library__preview-meta')"
             >
               <span v-if="selectedSectionTitle">
                 {{ selectedSectionTitle }}
@@ -746,29 +810,36 @@ onScopeDispose(() => {
             </div>
           </header>
           <div
-            class="template-library__viewport relative flex flex-1 min-h-0 overflow-hidden border border-edge bg-panel rounded-lg"
+            class="relative flex flex-1 min-h-0 overflow-hidden border border-edge bg-panel rounded-lg"
+            :class="bem('template-library__viewport')"
           >
             <iframe
               v-show="!previewLoading && !previewError"
               ref="frameRef"
               :title="selectedEntry.name"
-              class="template-library__frame w-full h-full border-0 [background:var(--color-canvas)]"
+              class="w-full h-full border-0 [background:var(--color-canvas)]"
+              :class="bem('template-library__frame')"
               tabindex="-1"
               sandbox="allow-same-origin allow-modals"
             ></iframe>
             <div
               v-if="previewLoading"
-              class="template-library__state flex flex-1 flex-col items-center justify-center gap-2 text-center"
+              class="flex flex-1 flex-col items-center justify-center gap-2 text-center"
+              :class="bem('template-library__state')"
               role="status"
             >
-              <icon name="loop" class="template-library__spinner" />
+              <icon name="loop" :class="bem('template-library__spinner')" />
               <span>
                 {{ trans('designer.templateLibrary.previewLoading') }}
               </span>
             </div>
             <div
               v-else-if="previewError"
-              class="template-library__state template-library__state--error text-danger flex flex-1 flex-col items-center justify-center gap-2 text-center"
+              class="text-danger flex flex-1 flex-col items-center justify-center gap-2 text-center"
+              :class="[
+                bem('template-library__state'),
+                bem('template-library__state--error'),
+              ]"
               role="alert"
             >
               <span>{{ trans('designer.templateLibrary.previewFailed') }}</span>
@@ -779,7 +850,8 @@ onScopeDispose(() => {
           </div>
           <div
             v-if="!previewLoading && !previewError && pageCount"
-            class="template-library__preview-controls flex flex-wrap items-center gap-2 text-ink-dim text-compact"
+            class="flex flex-wrap items-center gap-2 text-ink-dim text-compact"
+            :class="bem('template-library__preview-controls')"
           >
             <button
               type="button"
@@ -796,7 +868,10 @@ onScopeDispose(() => {
             >
               {{ trans('designer.templateLibrary.nextPage') }}
             </button>
-            <span class="template-library__control-spacer flex-1"></span>
+            <span
+              class="flex-1"
+              :class="bem('template-library__control-spacer')"
+            ></span>
             <button
               type="button"
               :aria-label="trans('designer.templateLibrary.zoomOut')"
@@ -823,11 +898,13 @@ onScopeDispose(() => {
         </template>
         <div
           v-else
-          class="template-library__state flex flex-1 flex-col items-center justify-center gap-2 text-center"
+          class="flex flex-1 flex-col items-center justify-center gap-2 text-center"
+          :class="bem('template-library__state')"
         >
           <icon
             name="template"
-            class="template-library__empty-icon w-9 h-9 opacity-50"
+            class="w-9 h-9 opacity-50"
+            :class="bem('template-library__empty-icon')"
           />
           <p>{{ trans('designer.templateLibrary.previewEmptyHint') }}</p>
         </div>
@@ -855,41 +932,41 @@ onScopeDispose(() => {
 </template>
 
 <style scoped>
-.template-library__filters h3 {
+.ps-template-library__filters h3 {
   margin: 0 8px 20px;
   font-size: 14px;
 }
 
-.template-library__filter-group h4 {
+.ps-template-library__filter-group h4 {
   margin: 0 8px 8px;
   color: var(--color-ink-dim);
   font-size: 11px;
 }
 
-.template-library__filter span:first-child {
+.ps-template-library__filter span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.template-library__filter + .template-library__filter {
+.ps-template-library__filter + .ps-template-library__filter {
   margin-top: 4px;
 }
-.template-library__filter:not(.template-library__filter--active):hover {
+.ps-template-library__filter:not(.ps-template-library__filter--active):hover {
   background: var(--td-bg-color-container-hover);
   color: var(--color-ink);
 }
-.template-library__filter--active {
+.ps-template-library__filter--active {
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
 }
 
-.template-library__search-icon {
+.ps-template-library__search-icon {
   width: 16px;
   height: 16px;
   color: var(--color-ink-dim);
 }
 
-.template-library__compact-filters select {
+.ps-template-library__compact-filters select {
   min-width: 0;
   flex: 1;
   padding: 6px;
@@ -899,8 +976,8 @@ onScopeDispose(() => {
   color: var(--color-ink);
 }
 
-.template-library__view-switch button,
-.template-library__preview-controls button {
+.ps-template-library__view-switch button,
+.ps-template-library__preview-controls button {
   padding: 5px 8px;
   border: 0;
   border-radius: 4px;
@@ -908,89 +985,89 @@ onScopeDispose(() => {
   color: var(--color-ink-dim);
   cursor: pointer;
 }
-.template-library__view-switch .template-library__view--active {
+.ps-template-library__view-switch .ps-template-library__view--active {
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
 }
 
-.template-library__section-title span {
+.ps-template-library__section-title span {
   color: var(--color-ink-dim);
   font-size: 11px;
   font-weight: 400;
 }
 
-.template-library__cards--list {
+.ps-template-library__cards--list {
   grid-template-columns: 1fr;
 }
-.template-library__card {
+.ps-template-library__card {
   transition:
     border-color 0.15s,
     box-shadow 0.15s,
     transform 0.15s;
 }
 
-.template-library__card--active {
+.ps-template-library__card--active {
   border-color: var(--td-brand-color);
   box-shadow: 0 0 0 1px var(--td-brand-color);
 }
-.template-library__card:focus-visible,
-.template-library__filter:focus-visible,
-.template-library button:focus-visible,
-.template-library select:focus-visible {
+.ps-template-library__card:focus-visible,
+.ps-template-library__filter:focus-visible,
+.ps-template-library button:focus-visible,
+.ps-template-library select:focus-visible {
   outline: 2px solid var(--td-brand-color);
   outline-offset: 2px;
 }
-.template-library__card-art {
+.ps-template-library__card-art {
   background: linear-gradient(
     135deg,
     var(--td-brand-color-light),
     var(--color-panel-2)
   );
 }
-.template-library__card-art svg {
+.ps-template-library__card-art svg {
   width: 32px;
   height: 32px;
   opacity: 0.7;
 }
 
-.template-library__card-description {
+.ps-template-library__card-description {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-.template-library__card-meta span,
-.template-library__preview-meta span {
+.ps-template-library__card-meta span,
+.ps-template-library__preview-meta span {
   padding: 3px 7px;
   border-radius: 4px;
   background: var(--color-panel-2);
 }
 
-.template-library__cards--list .template-library__card {
+.ps-template-library__cards--list .ps-template-library__card {
   flex-direction: row;
   align-items: stretch;
 }
-.template-library__cards--list .template-library__card-art {
+.ps-template-library__cards--list .ps-template-library__card-art {
   flex: 0 0 78px;
   width: 78px;
   height: auto;
   min-height: 78px;
 }
-.template-library__cards--list .template-library__card-body {
+.ps-template-library__cards--list .ps-template-library__card-body {
   padding-right: 60px;
 }
 
-.template-library__empty,
-.template-library__loading,
-.template-library__state {
+.ps-template-library__empty,
+.ps-template-library__loading,
+.ps-template-library__state {
   padding: 24px;
   color: var(--color-ink-dim);
 }
-.template-library__empty p,
-.template-library__state p {
+.ps-template-library__empty p,
+.ps-template-library__state p {
   margin: 0;
 }
 
-.template-library__summary {
+.ps-template-library__summary {
   flex: none;
   margin: 0;
   padding-top: 12px;
@@ -998,21 +1075,21 @@ onScopeDispose(() => {
   font-size: 11px;
 }
 
-.template-library__preview-meta span {
+.ps-template-library__preview-meta span {
   background: var(--color-panel);
 }
 
-.template-library__preview-controls button:hover {
+.ps-template-library__preview-controls button:hover {
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
 }
-.template-library__preview-controls button:disabled {
+.ps-template-library__preview-controls button:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
-.template-library__spinner,
-.template-library__spin {
+.ps-template-library__spinner,
+.ps-template-library__spin {
   animation: template-library-spin 1s linear infinite;
 }
 @keyframes template-library-spin {
@@ -1021,43 +1098,43 @@ onScopeDispose(() => {
   }
 }
 @media (max-width: 1100px) {
-  .template-library__filters {
+  .ps-template-library__filters {
     display: none;
   }
-  .template-library__compact-filters {
+  .ps-template-library__compact-filters {
     display: flex;
   }
 }
 @media (max-width: 700px) {
-  .template-library__browse {
+  .ps-template-library__browse {
     padding: 14px;
   }
-  .template-library__preview {
+  .ps-template-library__preview {
     display: none;
     flex: 1;
     min-width: 0;
     border-left: 0;
     padding: 14px;
   }
-  .template-library--mobile-preview .template-library__browse {
+  .ps-template-library--mobile-preview .ps-template-library__browse {
     display: none;
   }
-  .template-library--mobile-preview .template-library__preview {
+  .ps-template-library--mobile-preview .ps-template-library__preview {
     display: flex;
   }
-  .template-library__back {
+  .ps-template-library__back {
     display: block;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .template-library__card {
+  .ps-template-library__card {
     transition: none;
   }
-  .template-library__card:hover {
+  .ps-template-library__card:hover {
     transform: none;
   }
-  .template-library__spinner,
-  .template-library__spin {
+  .ps-template-library__spinner,
+  .ps-template-library__spin {
     animation: none;
   }
 }

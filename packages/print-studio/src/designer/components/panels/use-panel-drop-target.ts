@@ -35,11 +35,11 @@ function resolveColumnDrop(
   }
 
   const tab = element.closest<HTMLElement>('[data-dock-tab]')
-  const header = element.closest<HTMLElement>('.panel-group__header')
+  const header = element.closest<HTMLElement>('[data-panel-header]')
   const groupRect = group.getBoundingClientRect()
   const topDistance = y - groupRect.top
   const topDropZone = Math.min(42, groupRect.height / 2)
-  const collapsed = column.classList.contains('panel-column--collapsed')
+  const collapsed = column.dataset.dockCollapsed === 'true'
   const isTopEdge = !collapsed && topDistance < Math.min(8, topDropZone)
   let placement: PanelDropTarget['placement'] = 'tab'
   if (isTopEdge || (!tab && !header && topDistance < topDropZone)) {

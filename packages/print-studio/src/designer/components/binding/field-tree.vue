@@ -3,6 +3,7 @@ import { computed, reactive, watch } from 'vue'
 
 import type { DataSource, DataSourceField, SchemaFieldType } from '@/core/types'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { sourceAsField } from '@/core/data-source'
 import { trans } from '@/locales/runtime'
 
@@ -13,6 +14,7 @@ interface TreeNode {
   path: string
 }
 
+const bem = useClassPrefix()
 const props = defineProps<{
   compact?: boolean
   fields?: DataSourceField[]
@@ -113,11 +115,14 @@ watch(
     <li v-for="node in nodes" :key="node.path">
       <button
         type="button"
-        class="field-tree__row flex items-center gap-2 w-full rounded text-left cursor-pointer text-xs min-h-11.5 p-1.5 focus-visible:[outline:1px_solid_var(--color-accent)] focus-visible:[outline-offset:-1px] hover:bg-panel-3"
-        :class="{
-          'bg-accent/15 text-accent': selected === node.path,
-          'field-tree__row--compact': compact,
-        }"
+        class="flex items-center gap-2 w-full rounded text-left cursor-pointer text-xs min-h-11.5 p-1.5 focus-visible:[outline:1px_solid_var(--color-accent)] focus-visible:[outline-offset:-1px] hover:bg-panel-3"
+        :class="[
+          bem('field-tree__row'),
+          {
+            'bg-accent/15 text-accent': selected === node.path,
+            [bem('field-tree__row--compact')]: compact,
+          },
+        ]"
         :title="node.path"
         :aria-pressed="selected === node.path"
         :aria-expanded="
@@ -141,12 +146,16 @@ watch(
           />
         </span>
         <span v-else class="h-4 w-4 shrink-0"></span>
-        <span class="field-tree__label min-w-0 flex-1 truncate text-ink">
-          <span class="field-tree__name">
+        <span
+          class="min-w-0 flex-1 truncate text-ink"
+          :class="bem('field-tree__label')"
+        >
+          <span :class="bem('field-tree__name')">
             {{ node.field.label || node.field.name }}
           </span>
           <span
-            class="field-tree__path block text-ink-dim text-caption overflow-hidden text-ellipsis mt-0.75"
+            class="block text-ink-dim text-caption overflow-hidden text-ellipsis mt-0.75"
+            :class="bem('field-tree__path')"
           >
             {{ node.path }}
           </span>
@@ -159,7 +168,7 @@ watch(
         </span>
         <span
           v-else
-          class="shrink-0 rounded-sm bg-panel-3 px-1.5 py-0.5 text-micro text-ink-dim"
+          class="shrink-0 rounded-sm bg-(--td-bg-color-specialcomponent) px-1.5 py-0.5 text-micro text-ink-dim"
         >
           {{ trans(typeLabelKeys[node.field.type]) }}
         </span>
@@ -180,7 +189,8 @@ watch(
     </li>
     <li
       v-if="search?.trim() && nodes.length === 0"
-      class="field-tree__empty text-center text-ink-dim [padding:24px_8px]"
+      class="text-center text-ink-dim [padding:24px_8px]"
+      :class="bem('field-tree__empty')"
     >
       {{ trans('designer.bindingPicker.noSearchResults') }}
     </li>
@@ -188,16 +198,16 @@ watch(
 </template>
 
 <style scoped>
-.field-tree__row--compact {
+.ps-field-tree__row--compact {
   min-height: 28px;
   padding: 4px 6px;
 }
-.field-tree__row--compact .field-tree__label {
+.ps-field-tree__row--compact .ps-field-tree__label {
   display: flex;
   align-items: baseline;
   gap: 8px;
 }
-.field-tree__row--compact .field-tree__path {
+.ps-field-tree__row--compact .ps-field-tree__path {
   min-width: 0;
   margin-top: 0;
 }

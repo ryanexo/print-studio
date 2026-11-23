@@ -46,8 +46,8 @@ describe('tutorial interaction guard', () => {
     'allows %s on tutorial controls and their attached select options',
     (type) => {
       document.body.innerHTML = `
-        <div class="tutorial-guide__popup"><button><span>Previous</span></button></div>
-        <div class="tutorial-guide__transport">
+        <div data-tutorial-popup><button><span>Previous</span></button></div>
+        <div data-tutorial-transport>
           <button>Pause</button>
           <div class="t-select-option"><span>Step 5</span></div>
         </div>

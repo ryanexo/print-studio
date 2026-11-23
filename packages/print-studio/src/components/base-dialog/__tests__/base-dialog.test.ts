@@ -53,7 +53,7 @@ describe('BaseDialog', () => {
       closable: false,
       closeOnOverlayClick: true,
     })
-    expect(document.querySelector('.base-dialog__close')).toBeNull()
+    expect(document.querySelector('.ps-base-dialog__close')).toBeNull()
     wrapper.findComponent(Dialog).vm.$emit('close', { trigger: 'overlay' })
     document.activeElement?.dispatchEvent(
       new KeyboardEvent('keydown', {
@@ -70,8 +70,35 @@ describe('BaseDialog', () => {
 
   it('adds icons to the default footer buttons', async () => {
     await mountDialog()
+    expect(document.querySelector('[data-dialog-host]')).not.toBeNull()
+    expect(
+      document.querySelector('[data-dialog-action="confirm"]'),
+    ).not.toBeNull()
+    expect(
+      document.querySelector('[data-dialog-action="cancel"]'),
+    ).not.toBeNull()
     expect(document.querySelector('.t-dialog__confirm svg')).not.toBeNull()
     expect(document.querySelector('.t-dialog__cancel svg')).not.toBeNull()
+  })
+
+  it('prevents mask mousedown without blocking the dialog panel', async () => {
+    await mountDialog()
+    const host = document.querySelector<HTMLElement>('[data-dialog-host]')
+    const panel = document.querySelector<HTMLElement>('[data-dialog-panel]')
+    expect(host).not.toBeNull()
+    expect(panel).not.toBeNull()
+    const maskEvent = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+    })
+    const panelEvent = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+    })
+    host?.dispatchEvent(maskEvent)
+    panel?.dispatchEvent(panelEvent)
+    expect(maskEvent.defaultPrevented).toBe(true)
+    expect(panelEvent.defaultPrevented).toBe(false)
   })
 
   it('adds icons while preserving custom footer labels and button props', async () => {
@@ -224,7 +251,7 @@ describe('BaseDialog', () => {
     expect(wrapper.emitted('confirm')).toHaveLength(1)
     await wrapper.setProps({ confirmLoading: false })
     const textarea = document.createElement('textarea')
-    document.querySelector('.base-dialog__content')?.append(textarea)
+    document.querySelector('.ps-base-dialog__content')?.append(textarea)
     textarea.dispatchEvent(
       new KeyboardEvent('keydown', {
         bubbles: true,
@@ -368,19 +395,22 @@ describe('BaseDialog', () => {
     disposers.push(() => wrapper.unmount())
     await flushPromises()
 
-    expect(document.querySelector('.base-dialog-host--flush')).not.toBeNull()
+    expect(document.querySelector('.ps-base-dialog-host--flush')).not.toBeNull()
     expect(
-      document.querySelector('.base-dialog')?.getAttribute('style'),
+      document.querySelector('.ps-base-dialog')?.getAttribute('style'),
     ).toContain('height: 500px')
-    expect(document.querySelector('.base-dialog__heading')?.textContent).toBe(
-      'Custom title',
-    )
     expect(
-      document.querySelector('.base-dialog__header-actions')?.textContent,
+      document.querySelector('.ps-base-dialog__heading')?.textContent,
+    ).toBe('Custom title')
+    expect(
+      document.querySelector('.ps-base-dialog__header-actions')?.textContent,
     ).toBe('Print')
     expect(document.querySelector('.t-dialog__footer')?.textContent).toBe(
       'Save',
     )
+    expect(
+      document.querySelector('[data-dialog-footer] button')?.textContent,
+    ).toBe('Save')
     expect(document.querySelector('.t-dialog__confirm')).toBeNull()
   })
 })

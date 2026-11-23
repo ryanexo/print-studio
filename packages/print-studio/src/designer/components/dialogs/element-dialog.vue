@@ -326,6 +326,11 @@ onBeforeUnmount(() => {
           :value="BASIC_TAB_VALUE"
           :label="trans('designer.elementDialog.basicTab')"
         >
+          <template #label>
+            <span data-dialog-tab>
+              {{ trans('designer.elementDialog.basicTab') }}
+            </span>
+          </template>
           <div class="h-full overflow-y-auto">
             <form-block
               v-if="!isBatch"
@@ -357,6 +362,9 @@ onBeforeUnmount(() => {
           :value="group.name"
           :label="group.name"
         >
+          <template #label>
+            <span data-dialog-tab>{{ group.name }}</span>
+          </template>
           <div class="h-full overflow-y-auto">
             <form-block
               v-for="section in group.sections"

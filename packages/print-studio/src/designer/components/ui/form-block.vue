@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import { useClassPrefix } from '@/composables/use-class-prefix'
+
 /**
  * 统一表单区块：父级 sticky 标题条，嵌套子级使用轻量标题与分隔线。
  * 区块标题与内容内边距在此收口，调用方不再手工组合标题条与内边距 div；
  * 头部相对最近的滚动容器吸附；flush 供调用方自管内边距的场景（如整栏布局）。
  */
 import HintText from './hint-text.vue'
+
+const bem = useClassPrefix()
 
 withDefaults(
   defineProps<{
@@ -19,12 +23,14 @@ withDefaults(
 </script>
 
 <template>
-  <div class="form-block flex min-w-0 shrink-0 flex-col">
+  <div class="flex min-w-0 shrink-0 flex-col" :class="bem('form-block')">
     <div
-      class="form-block__header sticky top-0 flex shrink-0 items-center gap-2 border-b border-edge bg-panel-3 text-ink text-xs font-semibold [z-index:var(--z-index-panel-heading)] min-h-7.5 [padding:4px_12px] [border-top:1px_solid_var(--color-edge-2)]"
+      class="sticky top-0 flex shrink-0 items-center gap-2 border-b border-edge bg-panel-2 text-ink text-xs font-semibold [z-index:var(--z-index-panel-heading)] min-h-7.5 [padding:4px_12px] [border-top:1px_solid_var(--color-edge-2)]"
+      :class="bem('form-block__header')"
     >
       <span
-        class="form-block__title min-w-0 overflow-hidden whitespace-nowrap text-ellipsis"
+        class="min-w-0 overflow-hidden whitespace-nowrap text-ellipsis"
+        :class="bem('form-block__title')"
         :title="title"
       >
         {{ title }}
@@ -32,18 +38,22 @@ withDefaults(
       <!-- 右侧操作区（可选）：标题行内嵌的小按钮等 -->
       <div
         v-if="$slots.actions"
-        class="form-block__actions flex shrink-0 items-center gap-2 ml-auto"
+        class="flex shrink-0 items-center gap-2 ml-auto"
+        :class="bem('form-block__actions')"
       >
         <slot name="actions" />
       </div>
     </div>
-    <div v-if="hint" class="form-block__hint px-3 pt-2">
+    <div v-if="hint" class="px-3 pt-2" :class="bem('form-block__hint')">
       <hint-text class="whitespace-pre-line" :text="hint" />
     </div>
     <!-- flush：纵向整栏布局并铺满剩余空间，供内部自带滚动的面板使用 -->
     <div
-      class="form-block__content relative [z-index:0]"
-      :class="flush ? 'flex min-h-0 flex-1 flex-col' : 'px-3 py-2'"
+      class="relative [z-index:0]"
+      :class="[
+        bem('form-block__content'),
+        flush ? 'flex min-h-0 flex-1 flex-col' : 'px-3 py-2',
+      ]"
     >
       <slot />
     </div>
@@ -51,15 +61,15 @@ withDefaults(
 </template>
 
 <style scoped>
-.form-block {
+.ps-form-block {
   --form-block-sticky-offset: 30px;
 }
 
 /* 层级由嵌套结构决定，跨字段组件、插槽与面板统一生效。 */
-.form-block :deep(.form-block) {
+.ps-form-block :deep(.ps-form-block) {
   --form-block-sticky-offset: 0px;
 }
-.form-block :deep(.form-block > .form-block__header) {
+.ps-form-block :deep(.ps-form-block > .ps-form-block__header) {
   position: static;
   z-index: auto;
   min-height: 26px;
@@ -71,8 +81,8 @@ withDefaults(
   font-size: 11px;
   font-weight: 500;
 }
-.form-block :deep(.form-block > .form-block__hint),
-.form-block :deep(.form-block > .form-block__content) {
+.ps-form-block :deep(.ps-form-block > .ps-form-block__hint),
+.ps-form-block :deep(.ps-form-block > .ps-form-block__content) {
   padding-right: 0;
   padding-left: 0;
 }

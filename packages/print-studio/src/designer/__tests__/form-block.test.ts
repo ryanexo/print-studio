@@ -22,12 +22,14 @@ describe('form block', () => {
       },
     })
 
-    const header = wrapper.get('.form-block__header')
-    expect(header.get('.form-block__title').text()).toBe('Section title')
-    expect(header.get('.form-block__actions').findAll('button')).toHaveLength(2)
+    const header = wrapper.get('.ps-form-block__header')
+    expect(header.get('.ps-form-block__title').text()).toBe('Section title')
+    expect(
+      header.get('.ps-form-block__actions').findAll('button'),
+    ).toHaveLength(2)
     expect(header.find('input').exists()).toBe(false)
     expect(header.text()).not.toContain('Section hint')
-    const content = wrapper.get('.form-block__content')
+    const content = wrapper.get('.ps-form-block__content')
     expect(content.classes()).toContain('py-2')
     expect(content.find('input').exists()).toBe(true)
     expect(wrapper.get('input').attributes('aria-label')).toBe(
@@ -42,8 +44,10 @@ describe('form block', () => {
       slots: { default: '<div data-content />' },
     })
 
-    expect(wrapper.find('.form-block__actions').exists()).toBe(false)
-    expect(wrapper.get('.form-block__content').classes()).not.toContain('py-2')
+    expect(wrapper.find('.ps-form-block__actions').exists()).toBe(false)
+    expect(wrapper.get('.ps-form-block__content').classes()).not.toContain(
+      'py-2',
+    )
     expect(
       wrapper.get('[data-content]').element.parentElement?.classList,
     ).toContain('flex-1')

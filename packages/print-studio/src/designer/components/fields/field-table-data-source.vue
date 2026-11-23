@@ -3,6 +3,7 @@ import { computed, ref, useId } from 'vue'
 
 import type { ElementNode } from '@/core/types'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { splitPath } from '@/core/data-context'
 import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
 import { useEditorContext } from '@/designer/context/editor-context'
@@ -11,6 +12,7 @@ import { trans } from '@/locales/runtime'
 import BindingPicker from '../binding/binding-picker.vue'
 import DesignerField from '../forms/designer-field.vue'
 
+const bem = useClassPrefix()
 const props = defineProps<{
   node: ElementNode
   propsObject: Record<string, unknown>
@@ -65,9 +67,12 @@ useRestoredUiState('binding', (state) => {
 </script>
 
 <template>
-  <div class="table-data-source min-w-0 pt-2 pb-3">
+  <div class="min-w-0 pt-2 pb-3" :class="bem('table-data-source')">
     <designer-field :label="trans('designer.fieldTable.dataSourceLabel')">
-      <div class="table-data-source__content flex flex-col gap-3 min-w-0">
+      <div
+        class="flex flex-col gap-3 min-w-0"
+        :class="bem('table-data-source__content')"
+      >
         <t-radio-group
           :name="sourceInputName"
           :value="pickerOpen || rowsBinding ? 'dynamic' : 'static'"
@@ -83,10 +88,12 @@ useRestoredUiState('binding', (state) => {
         </t-radio-group>
         <div
           v-if="rowsBinding"
-          class="table-data-source__binding flex items-center justify-between gap-3 p-3 border border-edge rounded-[var(--td-radius-default)] bg-panel"
+          class="flex items-center justify-between gap-3 p-3 border border-edge rounded-[var(--td-radius-default)] bg-panel"
+          :class="bem('table-data-source__binding')"
         >
           <div
-            class="table-data-source__details flex flex-col gap-1 leading-[18px] min-w-0 wrap-anywhere"
+            class="flex flex-col gap-1 leading-[18px] min-w-0 wrap-anywhere"
+            :class="bem('table-data-source__details')"
           >
             <span v-if="source">{{ source.label || source.key }}</span>
             <code class="text-ink-dim">{{ rowsBinding }}</code>

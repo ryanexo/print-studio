@@ -18,7 +18,7 @@ const pageCount = computed(() => {
   }
   return new DOMParser()
     .parseFromString(html.value, 'text/html')
-    .querySelectorAll('.print-page').length
+    .querySelectorAll('[data-print-page]').length
 })
 let preview: ReturnType<typeof createPreviewController> | undefined
 
@@ -117,13 +117,13 @@ onScopeDispose(() => {
 </script>
 
 <template>
-  <main class="output-lab pg-page">
-    <div class="pg-toolbar">
-      <label class="pg-field">
+  <main class="ps-output-lab ps-pg-page">
+    <div class="ps-pg-toolbar">
+      <label class="ps-pg-field">
         数据场景
         <select
           v-model="selected"
-          class="pg-select"
+          class="ps-pg-select"
           :disabled="busy"
           @change="selectCase"
         >
@@ -136,9 +136,9 @@ onScopeDispose(() => {
           </option>
         </select>
       </label>
-      <span class="pg-toolbar__spacer" />
+      <span class="ps-pg-toolbar__spacer" />
       <button
-        class="pg-button pg-button--primary"
+        class="ps-pg-button ps-pg-button--primary"
         :disabled="busy"
         type="button"
         @click="render"
@@ -146,7 +146,7 @@ onScopeDispose(() => {
         运行 HTML
       </button>
       <button
-        class="pg-button"
+        class="ps-pg-button"
         :disabled="busy"
         type="button"
         @click="showPreview"
@@ -154,7 +154,7 @@ onScopeDispose(() => {
         打开 iframe 预览
       </button>
       <button
-        class="pg-button"
+        class="ps-pg-button"
         :disabled="busy"
         type="button"
         @click="showDesignerPreview"
@@ -162,7 +162,7 @@ onScopeDispose(() => {
         打开完整打印预览
       </button>
       <button
-        class="pg-button"
+        class="ps-pg-button"
         :disabled="busy"
         type="button"
         @click="closePreview"
@@ -170,7 +170,7 @@ onScopeDispose(() => {
         关闭预览
       </button>
       <button
-        class="pg-button"
+        class="ps-pg-button"
         :disabled="busy"
         type="button"
         @click="exportPdf"
@@ -178,29 +178,29 @@ onScopeDispose(() => {
         导出 PDF
       </button>
     </div>
-    <p class="pg-status" role="status">
-      <span class="pg-status__dot" />
+    <p class="ps-pg-status" role="status">
+      <span class="ps-pg-status__dot" />
       {{ status }} · 输出页数：
       <span data-testid="page-count">{{ pageCount }}</span>
     </p>
-    <label class="pg-field output-lab__editor-label">
+    <label class="ps-pg-field ps-output-lab__editor-label">
       打印数据（JSON）
       <textarea
         v-model="inputText"
-        class="pg-textarea output-lab__input"
+        class="ps-pg-textarea ps-output-lab__input"
         :disabled="busy"
         spellcheck="false"
       />
     </label>
-    <section class="output-lab__result">
+    <section class="ps-output-lab__result">
       <iframe
         v-if="html"
         :srcdoc="html"
-        class="output-lab__frame"
+        class="ps-output-lab__frame"
         sandbox=""
         title="HTML 输出结果"
       />
-      <p v-else class="output-lab__placeholder">
+      <p v-else class="ps-output-lab__placeholder">
         选择数据场景并运行，在此查看输出结果
       </p>
     </section>
@@ -209,19 +209,19 @@ onScopeDispose(() => {
 </template>
 
 <style scoped>
-.output-lab__editor-label {
+.ps-output-lab__editor-label {
   flex: none;
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
 }
 
-.output-lab__input {
+.ps-output-lab__input {
   width: 100%;
   height: 140px;
 }
 
-.output-lab__result {
+.ps-output-lab__result {
   position: relative;
   flex: 1 1 0;
   min-height: 120px;
@@ -231,14 +231,14 @@ onScopeDispose(() => {
   overflow: hidden;
 }
 
-.output-lab__frame {
+.ps-output-lab__frame {
   display: block;
   width: 100%;
   height: 100%;
   border: 0;
 }
 
-.output-lab__placeholder {
+.ps-output-lab__placeholder {
   position: absolute;
   inset: 0;
   display: flex;
@@ -250,7 +250,7 @@ onScopeDispose(() => {
   font-size: 13px;
 }
 
-.output-lab > [data-testid='preview-container'] {
+.ps-output-lab > [data-testid='preview-container'] {
   position: relative;
   flex: 1 1 0;
   min-height: 360px;

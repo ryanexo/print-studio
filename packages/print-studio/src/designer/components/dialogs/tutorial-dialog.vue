@@ -5,12 +5,13 @@ import { useElementBounding, useWindowSize } from '@vueuse/core'
 import { computed, nextTick, ref, watch } from 'vue'
 
 import { BaseDialog } from '@/components/base-dialog'
-import { MENU_KEEP_OPEN_CLASS } from '@/designer/commands/menu-interaction'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { tutorialCourseLabel } from '@/designer/tutorials/builtins'
 import { useTutorialPlayback } from '@/designer/tutorials/use-tutorial-playback'
 import { trans } from '@/locales/runtime'
 
+const bem = useClassPrefix()
 const ctx = useEditorContext()
 const store = ctx.store()
 const tutorial = store.tutorial
@@ -63,12 +64,12 @@ const speedOptions = computed(() => {
   ]
 })
 const selectPopupProps: PopupProps = {
-  attach: '.tutorial-guide__transport',
+  attach: '[data-tutorial-transport]',
   zIndex: 20004,
 }
 const stepPopupProps: PopupProps = {
   ...selectPopupProps,
-  overlayInnerClassName: 'tutorial-guide__step-options',
+  overlayInnerClassName: bem('tutorial-guide__step-options'),
   overlayInnerStyle: {
     maxWidth: 'calc(100vw - 48px)',
     width: '360px',
@@ -109,7 +110,7 @@ watch(
 </script>
 
 <template>
-  <div ref="host" class="tutorial-guide">
+  <div ref="host" :class="bem('tutorial-guide')">
     <base-dialog
       :visible="tutorial.phase === 'list'"
       :title="trans('designer.tutorial.menuItem')"
@@ -119,7 +120,7 @@ watch(
       @cancel="tutorial.close()"
       @close="tutorial.close()"
     >
-      <p class="tutorial-guide__intro">
+      <p :class="bem('tutorial-guide__intro')">
         {{ trans('designer.tutorial.intro') }}
       </p>
     </base-dialog>
@@ -132,22 +133,24 @@ watch(
       :key="tutorial.current"
       ref="popup"
       :visible="true"
-      trigger-element=".tutorial-guide__focus"
+      trigger-element="[data-tutorial-focus]"
       placement="bottom-left"
-      :overlay-class-name="['tutorial-guide__popup', MENU_KEEP_OPEN_CLASS]"
+      :overlay-class-name="bem('tutorial-guide__popup')"
       :popper-options="popupOptions"
       :z-index="20003"
     >
       <template #content>
         <div
-          class="tutorial-guide__content"
+          :class="bem('tutorial-guide__content')"
+          data-tutorial-popup
+          data-menu-keep-open
           @keydown.stop
           @keypress.stop
           @keyup.stop
         >
           <strong>{{ tutorial.operation?.title }}</strong>
           <p>{{ tutorial.operation?.body }}</p>
-          <div class="tutorial-guide__actions">
+          <div :class="bem('tutorial-guide__actions')">
             <t-button variant="text" @click="exit">
               {{ trans('designer.tutorial.exit') }}
             </t-button>
@@ -188,25 +191,28 @@ watch(
     <teleport to="body">
       <template v-if="tutorial.phase === 'running'">
         <div
-          class="tutorial-guide__shield"
-          :class="MENU_KEEP_OPEN_CLASS"
+          :class="bem('tutorial-guide__shield')"
+          data-menu-keep-open
           aria-hidden="true"
         ></div>
         <div
           v-if="playback.target.value"
           :key="tutorial.current"
-          class="tutorial-guide__focus"
+          :class="bem('tutorial-guide__focus')"
+          data-tutorial-focus
           :style="playback.ringStyle.value"
           aria-hidden="true"
         >
           <span
-            class="tutorial-guide__pulse"
-            :class="{
-              'tutorial-guide__pulse--right':
-                tutorial.operation?.action === 'contextmenu',
-            }"
+            :class="[
+              bem('tutorial-guide__pulse'),
+              {
+                [bem('tutorial-guide__pulse--right')]:
+                  tutorial.operation?.action === 'contextmenu',
+              },
+            ]"
           ></span>
-          <span class="tutorial-guide__gesture">
+          <span :class="bem('tutorial-guide__gesture')">
             {{
               trans(
                 `designer.tutorialPlayback.${tutorial.operation?.action}Gesture`,
@@ -216,13 +222,15 @@ watch(
         </div>
         <div
           v-if="tutorial.operation?.drawing && playback.target.value"
-          class="tutorial-guide__drawing"
-          :class="{ 'tutorial-guide__drawing--active': tutorial.executing }"
+          :class="[
+            bem('tutorial-guide__drawing'),
+            { [bem('tutorial-guide__drawing--active')]: tutorial.executing },
+          ]"
           :style="playback.drawingStyle.value"
           aria-hidden="true"
         >
           <svg
-            class="tutorial-guide__cursor"
+            :class="bem('tutorial-guide__cursor')"
             width="24"
             height="28"
             viewBox="0 0 24 28"
@@ -237,8 +245,9 @@ watch(
         </div>
         <div
           ref="transport"
-          class="tutorial-guide__transport"
-          :class="MENU_KEEP_OPEN_CLASS"
+          :class="bem('tutorial-guide__transport')"
+          data-tutorial-transport
+          data-menu-keep-open
           role="region"
           :aria-busy="tutorial.executing || tutorial.transition !== 'idle'"
           :aria-label="trans('designer.tutorialPlayback.transportLabel')"
@@ -270,7 +279,7 @@ watch(
           </span>
           <t-loading :loading="tutorial.transition === 'seeking'" size="small">
             <t-select
-              class="tutorial-guide__step-select"
+              :class="bem('tutorial-guide__step-select')"
               :value="tutorial.current"
               :options="stepOptions"
               :popup-props="stepPopupProps"
@@ -316,7 +325,7 @@ watch(
             }}
           </t-button>
           <t-select
-            class="tutorial-guide__speed-select"
+            :class="bem('tutorial-guide__speed-select')"
             :value="tutorial.interval"
             :options="speedOptions"
             :popup-props="selectPopupProps"
@@ -343,28 +352,28 @@ watch(
 </template>
 
 <style>
-.tutorial-guide__popup {
+.ps-tutorial-guide__popup {
   --td-font-title-small: 13px / 22px var(--td-font-family);
   --td-font-body-small: 13px / 20px var(--td-font-family);
   --td-font-body-medium: 13px / 20px var(--td-font-family);
   --td-comp-size-m: 32px;
 }
 
-.tutorial-guide__step-options .t-select-option {
+.ps-tutorial-guide__step-options .t-select-option {
   height: auto;
   min-height: var(--td-comp-size-m);
 }
-.tutorial-guide__step-options .t-select-option > span {
+.ps-tutorial-guide__step-options .t-select-option > span {
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.tutorial-guide__intro {
+.ps-tutorial-guide__intro {
   margin-bottom: 16px;
   color: var(--color-ink-dim);
   line-height: 1.8;
 }
-.tutorial-guide__content {
+.ps-tutorial-guide__content {
   width: 440px;
   max-width: calc(100vw - 48px);
   padding: 12px;
@@ -372,28 +381,28 @@ watch(
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
-.tutorial-guide__content p {
+.ps-tutorial-guide__content p {
   margin: 8px 0 16px;
 }
-.tutorial-guide__actions {
+.ps-tutorial-guide__actions {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
-.tutorial-guide__shield {
+.ps-tutorial-guide__shield {
   position: fixed;
   inset: 0;
   z-index: 19999;
   touch-action: none;
 }
-.tutorial-guide__focus {
+.ps-tutorial-guide__focus {
   position: fixed;
   z-index: 20000;
   pointer-events: none;
 }
-.tutorial-guide__focus::before {
+.ps-tutorial-guide__focus::before {
   content: '';
   position: absolute;
   inset: -6px;
@@ -401,7 +410,7 @@ watch(
   border: 2px solid var(--color-accent);
   border-radius: var(--td-radius-default);
 }
-.tutorial-guide__pulse {
+.ps-tutorial-guide__pulse {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -412,11 +421,11 @@ watch(
   background: var(--color-accent-pulse);
   animation: tutorial-guide-pulse 1.4s ease-out infinite;
 }
-.tutorial-guide__pulse--right {
+.ps-tutorial-guide__pulse--right {
   border-color: var(--color-danger);
   background: var(--color-danger-pulse);
 }
-.tutorial-guide__gesture {
+.ps-tutorial-guide__gesture {
   position: absolute;
   left: 0;
   bottom: calc(100% + 8px);
@@ -427,23 +436,23 @@ watch(
   white-space: nowrap;
   font-size: 12px;
 }
-.tutorial-guide__drawing {
+.ps-tutorial-guide__drawing {
   position: fixed;
   z-index: 20000;
   pointer-events: none;
   border: 2px dashed var(--color-accent);
   background: var(--color-accent-subtle);
 }
-.tutorial-guide__cursor {
+.ps-tutorial-guide__cursor {
   position: absolute;
   left: 0;
   top: 0;
   color: var(--color-accent);
 }
-.tutorial-guide__drawing--active .tutorial-guide__cursor {
+.ps-tutorial-guide__drawing--active .ps-tutorial-guide__cursor {
   animation: tutorial-guide-drag 650ms ease-in-out forwards;
 }
-.tutorial-guide__transport {
+.ps-tutorial-guide__transport {
   position: fixed;
   z-index: 20002;
   bottom: 20px;
@@ -464,17 +473,17 @@ watch(
   color: var(--color-ink);
   font-size: 12px;
 }
-.tutorial-guide__transport .tutorial-guide__step-select {
+.ps-tutorial-guide__transport .ps-tutorial-guide__step-select {
   width: 220px;
   max-width: 100%;
   min-width: 0;
   text-overflow: ellipsis;
 }
-.tutorial-guide__transport .tutorial-guide__speed-select {
+.ps-tutorial-guide__transport .ps-tutorial-guide__speed-select {
   width: 100px;
   flex-shrink: 0;
 }
-.tutorial-guide__transport button {
+.ps-tutorial-guide__transport button {
   flex-shrink: 0;
   padding: 6px 10px;
   border: 1px solid var(--color-edge);
@@ -482,7 +491,7 @@ watch(
   background: var(--color-panel-2);
   cursor: pointer;
 }
-.tutorial-guide__transport button:disabled {
+.ps-tutorial-guide__transport button:disabled {
   opacity: 0.5;
   cursor: wait;
 }
@@ -502,21 +511,21 @@ watch(
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tutorial-guide__pulse {
+  .ps-tutorial-guide__pulse {
     animation: none;
     transform: translate(-50%, -50%);
   }
-  .tutorial-guide__drawing--active .tutorial-guide__cursor {
+  .ps-tutorial-guide__drawing--active .ps-tutorial-guide__cursor {
     animation-duration: 1ms;
   }
 }
 @media (max-width: 800px) {
-  .tutorial-guide__transport {
+  .ps-tutorial-guide__transport {
     flex-wrap: wrap;
     justify-content: center;
     width: max-content;
   }
-  .tutorial-guide__transport strong {
+  .ps-tutorial-guide__transport strong {
     display: none;
   }
 }

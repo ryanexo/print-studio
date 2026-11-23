@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { trans } from '@/locales/runtime'
 
+const bem = useClassPrefix()
 const props = defineProps<{
   disabled?: boolean
   mixed?: boolean
@@ -47,7 +49,8 @@ function toggle(event: KeyboardEvent): void {
 <template>
   <div
     ref="controlRef"
-    class="field-boolean inline-flex min-h-[var(--td-comp-size-m)] items-center gap-2"
+    class="inline-flex min-h-[var(--td-comp-size-m)] items-center gap-2"
+    :class="bem('field-boolean')"
   >
     <t-checkbox
       v-if="mixed"
@@ -84,7 +87,7 @@ function toggle(event: KeyboardEvent): void {
 </template>
 
 <style scoped>
-.field-boolean:focus-within {
+.ps-field-boolean:focus-within {
   outline: 1px solid var(--color-accent);
   outline-offset: 2px;
   border-radius: var(--td-radius-default);

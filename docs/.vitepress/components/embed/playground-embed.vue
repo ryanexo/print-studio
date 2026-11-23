@@ -42,24 +42,24 @@ function reset() {
 </script>
 
 <template>
-  <section class="pg-embed">
-    <header class="pg-embed__header">
-      <div class="pg-embed__heading">
-        <span class="pg-embed__title">{{ props.title }}</span>
-        <span v-if="props.description" class="pg-embed__description">
+  <section class="ps-pg-embed">
+    <header class="ps-pg-embed__header">
+      <div class="ps-pg-embed__heading">
+        <span class="ps-pg-embed__title">{{ props.title }}</span>
+        <span v-if="props.description" class="ps-pg-embed__description">
           {{ props.description }}
         </span>
       </div>
-      <div class="pg-embed__actions">
+      <div class="ps-pg-embed__actions">
         <a
-          class="pg-embed__action pg-embed__action--brand"
+          class="ps-pg-embed__action ps-pg-embed__action--brand"
           :href="standaloneSrc"
           target="_blank"
           rel="noopener"
         >
           在新窗口打开
         </a>
-        <button class="pg-embed__action" type="button" @click="reset">
+        <button class="ps-pg-embed__action" type="button" @click="reset">
           重置编辑状态
         </button>
       </div>
@@ -69,7 +69,7 @@ function reset() {
         :key="generation"
         :src="frameSrc"
         :title="props.title"
-        class="pg-embed__content"
+        class="ps-pg-embed__content"
         :style="{ height: `${props.height}px` }"
         loading="lazy"
       />
@@ -78,7 +78,7 @@ function reset() {
 </template>
 
 <style scoped>
-.pg-embed {
+.ps-pg-embed {
   margin: 16px 0;
   border: 1px solid var(--vp-c-divider);
   border-radius: 10px;
@@ -89,7 +89,7 @@ function reset() {
     0 8px 24px rgba(0, 0, 0, 0.05);
 }
 
-.pg-embed__header {
+.ps-pg-embed__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -100,13 +100,13 @@ function reset() {
   background: var(--vp-c-bg-soft);
 }
 
-.pg-embed__heading {
+.ps-pg-embed__heading {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.pg-embed__title {
+.ps-pg-embed__title {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -115,7 +115,7 @@ function reset() {
   color: var(--vp-c-text-1);
 }
 
-.pg-embed__title::before {
+.ps-pg-embed__title::before {
   content: '';
   width: 8px;
   height: 8px;
@@ -123,17 +123,17 @@ function reset() {
   background: var(--vp-c-brand-1);
 }
 
-.pg-embed__description {
+.ps-pg-embed__description {
   font-size: 12px;
   color: var(--vp-c-text-3);
 }
 
-.pg-embed__actions {
+.ps-pg-embed__actions {
   display: flex;
   gap: 8px;
 }
 
-.pg-embed__action {
+.ps-pg-embed__action {
   display: inline-flex;
   align-items: center;
   height: 28px;
@@ -151,17 +151,17 @@ function reset() {
     border-color 0.15s;
 }
 
-.pg-embed__action:hover {
+.ps-pg-embed__action:hover {
   border-color: var(--vp-c-brand-1);
   color: var(--vp-c-brand-1);
 }
 
-.pg-embed__action--brand {
+.ps-pg-embed__action--brand {
   border-color: var(--vp-c-brand-1);
   color: var(--vp-c-brand-1);
 }
 
-.pg-embed__content {
+.ps-pg-embed__content {
   display: block;
   width: 100%;
   border: 0;

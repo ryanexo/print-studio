@@ -17,19 +17,19 @@ const html = computed(() => highlightTs(props.code))
 </script>
 
 <template>
-  <section class="api-doc api-example">
-    <div class="api-doc__heading">
+  <section class="ps-api-doc ps-api-example">
+    <div class="ps-api-doc__heading">
       示例
-      <span v-if="props.title" class="api-example__title">
+      <span v-if="props.title" class="ps-api-example__title">
         {{ props.title }}
       </span>
     </div>
-    <pre class="api-doc__code" v-html="html"></pre>
+    <pre class="ps-api-doc__code" v-html="html"></pre>
   </section>
 </template>
 
 <style scoped>
-.api-example__title {
+.ps-api-example__title {
   color: var(--api-text-3);
   font-size: 12px;
   font-weight: 500;

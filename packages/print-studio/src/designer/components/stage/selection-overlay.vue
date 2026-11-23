@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import type { HandleId, Point } from '@/core/geometry'
 import type { ElementNode, PageNode } from '@/core/types'
 
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { HANDLE_IDS, isPointNode } from '@/core/geometry'
 import { getElementSelectionBox, getLayoutBounds } from '@/core/layout-bounds'
 import { useEditorContext } from '@/designer/context/editor-context'
@@ -18,6 +19,8 @@ import { trans } from '@/locales/runtime'
 
 import { nodeBoxStyle } from './node-style'
 import SelectionMember from './selection-member.vue'
+
+const bem = useClassPrefix()
 
 const props = defineProps<{
   displayNodes?: ElementNode[]
@@ -173,7 +176,8 @@ function onRotateDown(event: PointerEvent): void {
         !store.view.spacePanning &&
         (pageSelection.length > 1 || !pointNode)
       "
-      class="selection-overlay__move absolute -z-1 cursor-move"
+      class="absolute -z-1 cursor-move"
+      :class="bem('selection-overlay__move')"
       :style="pageSelection.length > 1 ? multiBoxStyle : singleBoxStyle"
       @pointerdown="onMoveDown"
     ></div>

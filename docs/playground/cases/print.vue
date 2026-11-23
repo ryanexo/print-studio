@@ -29,10 +29,10 @@ onScopeDispose(() => studio.dispose())
 </script>
 
 <template>
-  <main class="print-case pg-page">
-    <div class="pg-toolbar">
+  <main class="ps-print-case ps-pg-page">
+    <div class="ps-pg-toolbar">
       <button
-        class="pg-button pg-button--primary"
+        class="ps-pg-button ps-pg-button--primary"
         :disabled="busy"
         type="button"
         @click="runPrint"
@@ -40,11 +40,11 @@ onScopeDispose(() => studio.dispose())
         调起浏览器打印对话框
       </button>
     </div>
-    <p class="pg-status" role="status">
-      <span class="pg-status__dot" />
+    <p class="ps-pg-status" role="status">
+      <span class="ps-pg-status__dot" />
       {{ status }}
     </p>
-    <p class="print-case__note">
+    <p class="ps-print-case__note">
       打印对话框由浏览器提供：print() resolve
       只代表任务已提交，用户确认与设备出纸 API
       无法感知。打印前的效果确认请使用打印预览。
@@ -53,7 +53,7 @@ onScopeDispose(() => studio.dispose())
 </template>
 
 <style scoped>
-.print-case__note {
+.ps-print-case__note {
   margin: 0;
   padding: 10px 14px;
   border: 1px solid var(--pg-border);

@@ -62,7 +62,7 @@ export function resolveTutorialTarget(
   if (selector.startsWith('$dialog')) {
     const dialogs = [
       ...owner.querySelectorAll<HTMLElement>(
-        '.base-dialog-host[data-dialog-active="true"] .base-dialog',
+        '[data-dialog-host][data-dialog-active="true"] [data-dialog-panel]',
       ),
     ].filter(isVisible)
     const dialog = dialogs.at(-1)
@@ -84,7 +84,7 @@ export function resolveTutorialTarget(
   } else if (selector === '$evenPage') {
     selector = `[data-page-surface="${store.template.editingTemplate?.evenPage?.id}"]`
   } else if (
-    selector.startsWith('.t-select-option') ||
+    selector.startsWith('[data-select-option]') ||
     selector.startsWith('[data-context-menu]') ||
     selector.startsWith('[data-command=')
   ) {
@@ -108,7 +108,7 @@ function isVisible(element: Element): boolean {
   return (
     element instanceof Element &&
     element.isConnected &&
-    !element.closest('.base-dialog-host[data-dialog-active="false"]') &&
+    !element.closest('[data-dialog-host][data-dialog-active="false"]') &&
     element.getClientRects().length > 0 &&
     getComputedStyle(element).visibility !== 'hidden'
   )

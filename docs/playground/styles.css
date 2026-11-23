@@ -2,7 +2,7 @@
  * Playground 全局样式 —— 与设计器暗色主题保持同一观感
  * 品牌色对齐设计器 --color-accent（#1473e6，Adobe 蓝）
  * 滚动策略：html/body/#app 恒为视口高度、不滚动；
- * 每个 demo 根节点 .pg-page 占满剩余空间，内部区域各自滚动，
+ * 每个 demo 根节点 .ps-pg-page 占满剩余空间，内部区域各自滚动，
  * 保证 iframe 内同一时刻最多出现一条滚动条。
  * ============================================================ */
 
@@ -48,7 +48,7 @@ body {
 
 /* ---------- 布局 ---------- */
 
-.pg-page {
+.ps-pg-page {
   flex: 1;
   min-height: 0;
   min-width: 0;
@@ -61,7 +61,7 @@ body {
 /* 设计器等满幅内容的外框：卡片圆角 + 边框，内部交给组件自行铺满。
    设计器运行时会把组件根节点替换为普通 div 包裹的隔离 iframe，
    因此让直接子元素拉伸来适配，不依赖设计器内部类名。 */
-.pg-designer-frame {
+.ps-pg-designer-frame {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -71,7 +71,7 @@ body {
   background: var(--pg-bg-raised);
 }
 
-.pg-designer-frame > * {
+.ps-pg-designer-frame > * {
   flex: 1;
   min-height: 0;
   min-width: 0;
@@ -79,7 +79,7 @@ body {
 
 /* ---------- 工具条 ---------- */
 
-.pg-toolbar {
+.ps-pg-toolbar {
   flex: none;
   display: flex;
   flex-wrap: wrap;
@@ -87,13 +87,13 @@ body {
   gap: 8px;
 }
 
-.pg-toolbar__spacer {
+.ps-pg-toolbar__spacer {
   flex: 1;
 }
 
 /* ---------- 按钮 ---------- */
 
-.pg-button {
+.ps-pg-button {
   appearance: none;
   display: inline-flex;
   align-items: center;
@@ -116,52 +116,52 @@ body {
     background-color 0.15s;
 }
 
-.pg-button:hover:not(:disabled) {
+.ps-pg-button:hover:not(:disabled) {
   border-color: var(--pg-accent);
   color: var(--pg-accent-strong);
 }
 
-.pg-button:focus-visible {
+.ps-pg-button:focus-visible {
   outline: none;
   border-color: var(--pg-accent);
   box-shadow: 0 0 0 2px var(--pg-accent-soft);
 }
 
-.pg-button:active:not(:disabled) {
+.ps-pg-button:active:not(:disabled) {
   background: var(--pg-panel-hover);
 }
 
-.pg-button:disabled {
+.ps-pg-button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-.pg-button--primary {
+.ps-pg-button--primary {
   background: var(--pg-accent);
   border-color: transparent;
   color: #fff;
 }
 
-.pg-button--primary:hover:not(:disabled) {
+.ps-pg-button--primary:hover:not(:disabled) {
   background: var(--pg-accent-strong);
   border-color: transparent;
   color: #fff;
 }
 
-.pg-button--ghost {
+.ps-pg-button--ghost {
   background: transparent;
   border-color: transparent;
   color: var(--pg-text-secondary);
 }
 
-.pg-button--ghost:hover:not(:disabled) {
+.ps-pg-button--ghost:hover:not(:disabled) {
   border-color: transparent;
   color: var(--pg-accent-strong);
 }
 
 /* ---------- 表单控件 ---------- */
 
-.pg-field {
+.ps-pg-field {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -169,7 +169,7 @@ body {
   font-size: 13px;
 }
 
-.pg-select {
+.ps-pg-select {
   height: 30px;
   max-width: 240px;
   padding: 0 10px;
@@ -181,7 +181,7 @@ body {
   cursor: pointer;
 }
 
-.pg-textarea {
+.ps-pg-textarea {
   box-sizing: border-box;
   padding: 8px 10px;
   background: var(--pg-bg-raised);
@@ -192,8 +192,8 @@ body {
   resize: vertical;
 }
 
-.pg-select:focus-visible,
-.pg-textarea:focus-visible {
+.ps-pg-select:focus-visible,
+.ps-pg-textarea:focus-visible {
   outline: none;
   border-color: var(--pg-accent);
   box-shadow: 0 0 0 2px var(--pg-accent-soft);
@@ -201,7 +201,7 @@ body {
 
 /* ---------- 状态条 ---------- */
 
-.pg-status {
+.ps-pg-status {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -218,7 +218,7 @@ body {
   margin: 0;
 }
 
-.pg-status__dot {
+.ps-pg-status__dot {
   flex: none;
   width: 8px;
   height: 8px;
@@ -226,21 +226,21 @@ body {
   background: var(--pg-text-tertiary);
 }
 
-.pg-status--success .pg-status__dot {
+.ps-pg-status--success .ps-pg-status__dot {
   background: var(--pg-success);
 }
 
-.pg-status--error .pg-status__dot {
+.ps-pg-status--error .ps-pg-status__dot {
   background: var(--pg-danger);
 }
 
-.pg-status--busy .pg-status__dot {
+.ps-pg-status--busy .ps-pg-status__dot {
   background: var(--pg-accent);
 }
 
 /* ---------- 输出日志 ---------- */
 
-.pg-log {
+.ps-pg-log {
   flex: 0 1 auto;
   min-height: 0;
   max-height: 30%;
@@ -257,7 +257,7 @@ body {
   word-break: break-all;
 }
 
-.pg-log--fill {
+.ps-pg-log--fill {
   flex: 1 1 0;
   max-height: none;
 }

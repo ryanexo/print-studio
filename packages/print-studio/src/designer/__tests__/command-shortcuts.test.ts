@@ -253,7 +253,7 @@ describe('command shortcuts', () => {
     dispatchKey('r', 'KeyR', { isComposing: true })
     releaseKeys()
     const dialog = document.createElement('div')
-    dialog.className = 'base-dialog-host'
+    dialog.dataset.dialogHost = ''
     vi.spyOn(dialog, 'getClientRects').mockReturnValue(
       Object.assign([new DOMRect()], { item: () => null }),
     )

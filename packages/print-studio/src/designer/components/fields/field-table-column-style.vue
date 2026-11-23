@@ -10,6 +10,7 @@ import type {
 } from '@/elements/table/table-style'
 
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '@/composables/use-class-prefix'
 import { FONT_FAMILIES } from '@/core/render/text-layout'
 import {
   resolveTableBodyStyle,
@@ -24,6 +25,7 @@ import FieldColor from './field-color.vue'
 import FieldInheritanceMode from './field-inheritance-mode.vue'
 import FieldTableBorders from './field-table-borders.vue'
 
+const bem = useClassPrefix()
 const props = defineProps<{
   column: TableColumn
   kind: 'body' | 'header'
@@ -95,7 +97,7 @@ function updateBorders(value: unknown): void {
 
 <template>
   <designer-field-group
-    class="table-column-style"
+    :class="bem('table-column-style')"
     :label="
       trans(
         isHeader
@@ -118,7 +120,8 @@ function updateBorders(value: unknown): void {
     />
     <div
       v-if="!inherited"
-      class="table-column-style__grid mt-3 flex flex-col gap-2"
+      class="mt-3 flex flex-col gap-2"
+      :class="bem('table-column-style__grid')"
     >
       <designer-field :label="trans('designer.fieldTable.backgroundTitle')">
         <field-color

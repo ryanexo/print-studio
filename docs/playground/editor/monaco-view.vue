@@ -218,11 +218,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="container" class="pg-monaco"></div>
+  <div ref="container" class="ps-pg-monaco"></div>
 </template>
 
 <style scoped>
-.pg-monaco {
+.ps-pg-monaco {
   height: 100%;
   min-height: 0;
 }
