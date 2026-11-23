@@ -472,3 +472,110 @@ test('resets only the double-clicked anchor when anchor hit areas overlap', asyn
   const restoredAnchor = readPenPath(restored.props).anchors[1]
   expect(restoredAnchor.outgoing).not.toEqual(restoredAnchor.point)
 })
+
+test('adds and deletes anchors while preserving path movement and history', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.locator('[data-designer-shell]')).toBeVisible()
+  const id = await page.evaluate(() => {
+    const ctx = window.__designer
+    ctx.events.on('*', console.log)
+    const store = ctx.store()
+    store.document.create()
+    const node = store.element.add('pen-path', {
+      height: 40,
+      props: {
+        anchors: [
+          {
+            incoming: { x: 10, y: 20 },
+            outgoing: { x: 10, y: 20 },
+            point: { x: 10, y: 20 },
+          },
+          {
+            incoming: { x: 70, y: 20 },
+            outgoing: { x: 70, y: 20 },
+            point: { x: 70, y: 20 },
+          },
+        ],
+        viewHeight: 40,
+        viewWidth: 80,
+      },
+      width: 80,
+      x: 30,
+      y: 30,
+    })
+    if (!node) {
+      throw new Error('Missing pen path')
+    }
+    store.selection.set([node.id])
+    return node.id
+  })
+  const surface = page.locator('[data-page-surface]').first()
+  const box = await surface.boundingBox()
+  if (!box) {
+    throw new Error('Missing page surface')
+  }
+  const scale = await page.evaluate(
+    () => window.__designer.store().view.pxPerMm,
+  )
+  const x = box.x + 70 * scale
+  const y = box.y + 50 * scale
+  const overlay = page.locator('[data-pen-edit-overlay]')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        ({ x, y }) =>
+          document
+            .elementFromPoint(x, y)
+            ?.matches('[data-test-part="pen-path-hit"]'),
+        { x, y },
+      ),
+    )
+    .toBe(true)
+  await page.mouse.move(x, y)
+  await page.mouse.click(x, y)
+  await expect(overlay.locator('[data-pen-control="point"]')).toHaveCount(3)
+  await expect(
+    overlay.locator('[data-pen-control="point"][data-selected="true"]'),
+  ).toHaveCount(1)
+  await page.keyboard.press('Delete')
+  await expect(overlay.locator('[data-pen-control="point"]')).toHaveCount(2)
+  await page.evaluate(() => window.__designer.store().history.undo())
+  await page.evaluate(
+    (nodeId) => window.__designer.store().selection.set([nodeId]),
+    id,
+  )
+  await expect(overlay.locator('[data-pen-control="point"]')).toHaveCount(3)
+  await page.evaluate(() => window.__designer.store().history.undo())
+  await page.evaluate(
+    (nodeId) => window.__designer.store().selection.set([nodeId]),
+    id,
+  )
+  await expect(overlay.locator('[data-pen-control="point"]')).toHaveCount(2)
+  const anchor = overlay.locator('[data-pen-control="point"]').first()
+  await anchor.click()
+  await page.keyboard.press('Backspace')
+  await expect(page.getByText('开放路径至少保留两个锚点。')).toBeVisible()
+  await expect(overlay.locator('[data-pen-control="point"]')).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await expect(overlay.locator('[data-selected="true"]')).toHaveCount(0)
+  const before = await readPath(page, id)
+  const dragStart = page.waitForEvent('console', {
+    predicate: (message) => message.text().startsWith('drag:start'),
+  })
+  const dragEnd = page.waitForEvent('console', {
+    predicate: (message) => message.text().startsWith('drag:end'),
+  })
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 30, y + 15, { steps: 8 })
+  await page.mouse.up()
+  await Promise.all([dragStart, dragEnd])
+  const after = await readPath(page, id)
+  if (!before || !after) {
+    throw new Error('Missing pen path during movement')
+  }
+  expect(after.x).not.toBe(before.x)
+  expect(readPenPath(after.props).anchors).toHaveLength(2)
+})

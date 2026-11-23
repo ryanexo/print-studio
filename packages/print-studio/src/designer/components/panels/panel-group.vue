@@ -197,7 +197,7 @@ function dockGroup(): void {
         :key="definition.id"
         data-component="panel-group__rail-tab"
         :data-active="isOpen && activeId === definition.id"
-        class="flex items-center gap-2 shrink-0 cursor-grab text-left h-8.5 [padding:0_8px] [border-left:2px_solid_transparent] hover:bg-panel-3"
+        class="flex items-center gap-2 shrink-0 cursor-pointer text-left h-8.5 [padding:0_8px] [border-left:2px_solid_transparent] hover:bg-panel-3"
         :class="[
           bem('panel-group__rail-tab'),
           {
