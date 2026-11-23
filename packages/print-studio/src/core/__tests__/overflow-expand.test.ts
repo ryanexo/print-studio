@@ -184,7 +184,7 @@ describe('overflow detail layouts', () => {
 
   it.each(['all', 'remaining'] as const)(
     'applies independent message alignment in %s scope through HTML and PDF',
-    (scope) => {
+    async (scope) => {
       const { document, table } = fixture(scope)
       table.height = 120
       const settings = table.props.overflow as TableProps['overflow']
@@ -234,7 +234,7 @@ describe('overflow detail layouts', () => {
         expect(html).toContain(`text-align: ${align}`)
         expect(html).toContain(`vertical-align: ${vAlign}`)
         const text = vi.fn()
-        tableElement.toPdf({
+        await tableElement.toPdf({
           draw: { line: vi.fn(), rect: vi.fn(), text },
           node: home,
           props,

@@ -25,7 +25,7 @@ export function createLibManifest(version: string) {
     dependencies: {
       '@vueuse/core': '^15.0.0',
       ...externalDependencies,
-      jspdf: '^4.2.1',
+      'pdf-lib': '^1.17.1',
       'tdesign-vue-next': '^1.20.11',
     },
     description:
@@ -43,7 +43,6 @@ export function createLibManifest(version: string) {
         './runtime.js',
         './runtime/print-renderer.d.ts',
       ),
-      './style.css': './style.css',
       './vue': createLibExport('./vue.js', './vue.d.ts'),
     },
     files: ['**/*'],
@@ -60,7 +59,7 @@ export function createLibManifest(version: string) {
     main: './index.js',
     module: './index.js',
     name: '@printstack/print-studio',
-    sideEffects: ['./style.css'],
+    sideEffects: false,
     type: 'module',
     types: './index.d.ts',
     version,

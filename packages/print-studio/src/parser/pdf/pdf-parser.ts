@@ -1,16 +1,18 @@
-import type { jsPDF } from 'jspdf'
 /**
- * PDF 解析器：把打印文档绘制为 PDF（jsPDF，毫米坐标）。
+ * PDF 解析器：把打印文档绘制为 PDF（毫米坐标）。
  *
  * 无旋转的元素走元素定义的 toPdf（矢量 / 高质量文本）；
  * 旋转元素统一走光栅化路径：把该元素的 HTML（同一份 toHtml 输出）
  * 经 SVG foreignObject 绘制到离屏 Canvas（默认 300dpi）再嵌入 PDF，
  * 任意元素类型旋转后都能正确输出。
  *
- * jspdf 通过 loadJspdf 懒加载，parse 时才拉取，不进入首屏 chunk。
+ * pdf-lib 在解析时懒加载。
  */
 
-import type { ElementRegistry } from '@/core/element-registry'
+import type {
+  ElementDefinition,
+  ElementRegistry,
+} from '@/core/element-registry'
 import type { RenderProgress } from '@/core/render/render-task'
 import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
 
@@ -21,13 +23,10 @@ import { resolvePageBackground } from '@/core/render/color'
 import { reportElementFailure } from '@/core/render/element-warning'
 import { escapeHtml, styleToString } from '@/core/render/html'
 import { imageToDataUrl, loadImageElement } from '@/core/render/image'
-import { loadJspdf } from '@/core/render/jspdf-loader'
-import {
-  CSS_PX_PER_MM,
-  PdfDraw,
-  RASTER_PX_PER_MM,
-} from '@/core/render/pdf-draw'
+import { PdfDraw, RASTER_PX_PER_MM } from '@/core/render/pdf-draw'
+import { loadPdfLib } from '@/core/render/pdf-lib-loader'
 import { waitIfRenderPaused, yieldRenderTask } from '@/core/render/render-task'
+import { mmToPt, mmToPx, round } from '@/core/units'
 import { trans } from '@/locales/runtime'
 
 import type { DocumentParser } from '../types'
@@ -57,7 +56,7 @@ async function embedHtmlImages(
   signal?: AbortSignal,
 ): Promise<string> {
   const fragment = new DOMParser().parseFromString(
-    `<div xmlns="http://www.w3.org/1999/xhtml">${html}</div>`,
+    `<div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%">${html}</div>`,
     'application/xhtml+xml',
   )
   for (const image of Array.from(fragment.querySelectorAll('img'))) {
@@ -105,25 +104,14 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     }
     const rasterPxPerMm = options.rasterPxPerMm ?? RASTER_PX_PER_MM
     options.signal?.throwIfAborted()
-    const first = document.pages[0]
-    const jspdf = await loadJspdf()
-    const pdf = new jspdf.jsPDF({
-      compress: true,
-      format: [first.width, first.height],
-      orientation: first.width > first.height ? 'landscape' : 'portrait',
-      unit: 'mm',
-    })
-    const draw = new PdfDraw(pdf, jspdf.GState)
+    const pdfLib = await loadPdfLib()
+    const pdf = await pdfLib.PDFDocument.create()
 
     for (const [pageIndex, page] of document.pages.entries()) {
       options.signal?.throwIfAborted()
-      if (pageIndex > 0) {
-        pdf.addPage(
-          [page.width, page.height],
-          page.width > page.height ? 'landscape' : 'portrait',
-        )
-      }
-      await this.renderPage(pdf, draw, page, document, rasterPxPerMm, options)
+      const pdfPage = pdf.addPage([mmToPt(page.width), mmToPt(page.height)])
+      const draw = new PdfDraw(pdf, pdfPage, pdfLib)
+      await this.renderPage(draw, page, document, rasterPxPerMm, options)
       options.onProgress?.({
         completed: pageIndex + 1,
         stage: 'render',
@@ -133,26 +121,21 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       await yieldRenderTask(options.signal)
     }
     options.onProgress?.({ completed: 1, stage: 'serialize', total: 1 })
-    return pdf.output('blob')
+    const bytes = await pdf.save()
+    options.signal?.throwIfAborted()
+    return new Blob([new Uint8Array(bytes)], { type: 'application/pdf' })
   }
 
   /** 旋转元素：同一份 toHtml 输出 → SVG foreignObject → Canvas → PDF */
   private async drawRotated(
-    pdf: jsPDF,
+    draw: PdfDraw,
+    definition: ElementDefinition,
     node: ElementNode,
     page: PageNode,
     document: PrintDocument,
     rasterPxPerMm: number,
     options: PdfParseOptions,
   ): Promise<void> {
-    const definition = this.elements.get(node.type)
-    if (!definition) {
-      throw new Error(
-        trans('core.documentModel.unregisteredElementType', {
-          elementType: node.type,
-        }),
-      )
-    }
     let inner: string
     try {
       inner = definition.toHtml({
@@ -197,9 +180,6 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       )
     }
     ctx.scale(rasterPxPerMm, rasterPxPerMm)
-    // 透明度由 renderPage 的页面级 GState 统一施加一次，canvas 保持不透明，
-    // 避免与 GState 叠加造成透明度平方（0.5 → 0.25）
-
     // 元素在包围盒内的相对位置（保持旋转中心一致）
     const shellStyle: Record<string, string> = {
       height: `${round(node.height)}mm`,
@@ -218,11 +198,11 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     // SVG 视口 = 光栅像素（rasterPxPerMm），viewBox = CSS 像素：foreignObject
     // 内的 mm 长度按 CSS 参考密度（96dpi）布局，映射进 viewBox 后恰好铺满
     // 整个视口，再经 drawImage 以光栅密度绘制到 PDF，内容尺寸与 HTML 端一致。
-    const viewWidth = Math.max(1, round(aabb.width * CSS_PX_PER_MM))
-    const viewHeight = Math.max(1, round(aabb.height * CSS_PX_PER_MM))
+    const viewWidth = Math.max(1, round(mmToPx(aabb.width)))
+    const viewHeight = Math.max(1, round(mmToPx(aabb.height)))
     const svg = [
       `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${viewWidth} ${viewHeight}">`,
-      `<foreignObject width="100%" height="100%">${host}</foreignObject>`,
+      `<foreignObject width="${viewWidth}" height="${viewHeight}">${host}</foreignObject>`,
       '</svg>',
     ].join('')
 
@@ -233,7 +213,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
         options.imageLoadTimeoutMs,
       )
       ctx.drawImage(image, 0, 0, aabb.width, aabb.height)
-      pdf.addImage(canvas, 'PNG', aabb.x, aabb.y, aabb.width, aabb.height)
+      await draw.image(canvas, 'PNG', aabb.x, aabb.y, aabb.width, aabb.height)
     } catch (error) {
       throw new DesignerException(
         trans('parser.pdfParser.rotatedElementRasterizationFailed', {
@@ -247,7 +227,6 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
 
   /** 绘制单个页面：先铺页面背景，再按元素绘制（无旋转走 toPdf，有旋转走光栅化）。 */
   private async renderPage(
-    pdf: jsPDF,
     draw: PdfDraw,
     page: PageNode,
     document: PrintDocument,
@@ -276,19 +255,20 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
         )
         continue
       }
-      pdf.saveGraphicsState()
       try {
-        draw.setElementOpacity(node.opacity)
-        if (Math.abs(node.rotation) > 0.01) {
-          await this.drawRotated(
-            pdf,
-            node,
-            page,
-            document,
-            rasterPxPerMm,
-            options,
-          )
-        } else {
+        await draw.withElementOpacity(node.opacity, async () => {
+          if (Math.abs(node.rotation) > 0.01) {
+            await this.drawRotated(
+              draw,
+              definition,
+              node,
+              page,
+              document,
+              rasterPxPerMm,
+              options,
+            )
+            return
+          }
           await definition.toPdf({
             document,
             draw,
@@ -296,17 +276,15 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
             node,
             onWarning: options.onWarning,
             page,
-            pdf,
+            pdf: draw.pdf,
+            pdfPage: draw.page,
             props: node.props,
             signal: options.signal,
           })
-        }
+        })
       } catch (error) {
         options.signal?.throwIfAborted()
         reportElementFailure(node, error, options.onWarning)
-      } finally {
-        pdf.restoreGraphicsState()
-        draw.resetElementOpacity()
       }
       if (index % 4 === 3) {
         await waitIfRenderPaused(options.waitIfPaused)
@@ -314,8 +292,4 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
       }
     }
   }
-}
-
-function round(value: number): number {
-  return Math.round(value * 100) / 100
 }

@@ -2,7 +2,7 @@
   "name": "@printstack/print-studio",
   "private": true,
   "type": "module",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "scripts": {
     "build": "vue-tsc --noEmit && vite build && node build/copy-release.mjs",
     "typecheck": "vue-tsc --noEmit"
@@ -32,7 +32,6 @@
       "types": "./dist/runtime/print-renderer.d.ts",
       "import": "./dist/runtime.js"
     },
-    "./style.css": "./dist/style.css",
     "./vue": {
       "types": "./dist/vue.d.ts",
       "import": "./dist/vue.js"
@@ -43,8 +42,8 @@
     "decimal.js": "^10.6.0",
     "es-toolkit": "^1.53.2",
     "jsbarcode": "^3.12.3",
-    "jspdf": "^4.2.1",
     "mitt": "^3.0.1",
+    "pdf-lib": "^1.17.1",
     "pinia": "^4.1.0",
     "qrcode": "^1.5.4",
     "tdesign-icons-vue-next": "^0.4.12",

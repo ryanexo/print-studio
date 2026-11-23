@@ -10,7 +10,7 @@ async function readText(page: Page, id: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await page.waitForFunction(() => Boolean(window.__designer))
   await expect(
     page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),

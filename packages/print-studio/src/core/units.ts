@@ -24,6 +24,11 @@ export function ptToMm(pt: number): number {
   return pt * MM_PER_PT
 }
 
+/** 毫米 → 磅。 */
+export function mmToPt(mm: number): number {
+  return mm / MM_PER_PT
+}
+
 /** 磅 → CSS 像素；`zoom` 为画布缩放比例。 */
 export function ptToPx(pt: number, zoom = 1): number {
   return pt * (96 / 72) * zoom

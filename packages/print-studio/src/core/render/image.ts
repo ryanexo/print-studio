@@ -67,7 +67,7 @@ export function loadImageElement(
   })
 }
 
-/** 判断 dataURL 的图片格式（jsPDF 只直接支持 PNG / JPEG） */
+/** 判断 dataURL 是否为 PNG 或 JPEG 图片。 */
 export function dataUrlFormat(src: string): 'JPEG' | 'PNG' | null {
   const match = /^data:image\/(png|jpe?g)/i.exec(src)
   if (!match) {

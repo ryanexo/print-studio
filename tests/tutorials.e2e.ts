@@ -14,7 +14,7 @@ test('locks highlighted controls and restores the previous step for replay', asy
       events.push(message.text())
     }
   })
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   await expect(
     page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
@@ -111,7 +111,7 @@ test('locks highlighted controls and restores the previous step for replay', asy
 test('restores every operation directly before continuing through the real interface', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   await expect(
     page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
@@ -191,7 +191,7 @@ test('stops an active demonstration before seeking and shows loading while rebui
       events.push(message.text())
     }
   })
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   await expect(
     page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
@@ -254,7 +254,7 @@ test('defaults to automatic playback and jumps forward and backward with the req
       errors.push(message.text())
     }
   })
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   await expect(
     page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
@@ -457,7 +457,7 @@ test('plays every delivery operation with the Pages panel initially collapsed', 
       events.push(message.text())
     }
   })
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   await expect(
     page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),

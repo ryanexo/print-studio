@@ -3,11 +3,8 @@
  * （12px 紧凑布局，浅色与深色色板见 theme-colors.css）
  *
  * 规则：
- * 1. 优先覆盖 --td-* design token；未暴露专用 token 的样式在文件末尾集中调整。
+ * 优先覆盖 --td-* design token；未暴露专用 token 的样式在文件末尾集中调整。
  *    组件色彩从设计器色板派生，主题改动自动联动。
- * 2. 必须在 tdesign-vue-next/es/style/index.css 之后引入（同优先级靠顺序取胜），
- *    并配合 html[theme-mode] 切换未覆盖 token 的官方主题基线。
- * 3. 选择器 :root + [theme-mode] 双保险：无论基线是亮是暗，本层恒生效。
  *
  * 基准换算（现有 → token）：
  *   控件高度  field-input / dialog-btn ≈ 24px   → --td-comp-size-m
@@ -17,9 +14,9 @@
  *   圆角     3px（输入）/ 4px（按钮）           → --td-radius-default / -medium
  * ============================================================ */
 
-:root,
-:root[theme-mode='light'],
-:root[theme-mode='dark'] {
+html:root,
+html:root[theme-mode='light'],
+html:root[theme-mode='dark'] {
   /* ---------- 字体 ---------- */
   --td-font-family:
     'Segoe UI', 'PingFang SC', 'Microsoft YaHei', -apple-system, system-ui,
@@ -327,7 +324,7 @@
   --td-mask-active: var(--color-mask);
 }
 
-:root[theme-mode='light'] {
+html:root[theme-mode='light'] {
   --td-shadow-1: var(--light-shadow-sm);
   --td-shadow-2: var(--light-shadow-md);
   --td-shadow-3: var(--light-shadow-lg);
@@ -416,7 +413,7 @@
 }
 
 /* 深色色阶覆盖组件库中直接使用的基础色与语义状态。 */
-:root:not([theme-mode='light']) {
+html:root:not([theme-mode='light']) {
   --td-font-white-1: var(--dark-text-primary);
   --td-gray-color-1: var(--dark-text-primary);
   --td-gray-color-2: var(--dark-text-secondary);
@@ -780,7 +777,7 @@
 }
 
 /* Alert 的底色不再借用控件的 focus token。 */
-.t-alert {
+:root .t-alert {
   --alert-accent: var(--td-brand-color);
   --alert-surface: color-mix(
     in oklab,
@@ -789,12 +786,13 @@
   );
 }
 
-.t-alert:is(
-  .t-alert--info,
-  .t-alert--warning,
-  .t-alert--success,
-  .t-alert--error
-) {
+:root
+  .t-alert:is(
+    .t-alert--info,
+    .t-alert--warning,
+    .t-alert--success,
+    .t-alert--error
+  ) {
   align-items: center;
   gap: 8px;
   padding-block: 4px;
@@ -808,21 +806,22 @@
   background-color: var(--alert-surface);
 }
 
-.t-alert--warning {
+:root .t-alert--warning {
   --alert-accent: var(--td-warning-color);
   --alert-surface: var(--td-warning-color-light);
 }
 
-.t-alert--success {
+:root .t-alert--success {
   --alert-accent: var(--td-success-color);
   --alert-surface: var(--td-success-color-light);
 }
 
-.t-alert--error {
+:root .t-alert--error {
   --alert-accent: var(--td-error-color);
 }
 
-.t-alert:is(
+:root
+  .t-alert:is(
     .t-alert--info,
     .t-alert--warning,
     .t-alert--success,
@@ -834,22 +833,22 @@
   font-size: 14px;
 }
 
-.t-alert .t-alert__icon + .t-alert__content {
+:root .t-alert .t-alert__icon + .t-alert__content {
   margin-inline-start: 0;
 }
 
-.t-alert .t-alert__message {
+:root .t-alert .t-alert__message {
   align-items: center;
   gap: 8px;
 }
 
-.t-alert .t-alert__description {
+:root .t-alert .t-alert__description {
   min-width: 0;
   color: var(--td-text-color-primary);
   overflow-wrap: anywhere;
 }
 
-.t-alert .t-alert__operation {
+:root .t-alert .t-alert__operation {
   margin-inline-start: auto;
   padding: 0;
 }

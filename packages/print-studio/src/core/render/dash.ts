@@ -1,5 +1,5 @@
 /**
- * 虚线样式：HTML（SVG stroke-dasharray）与 PDF（setLineDashPattern）
+ * 虚线样式：HTML（SVG stroke-dasharray）与 PDF
  * 都以毫米为单位解释，保证两端渲染一致。
  */
 

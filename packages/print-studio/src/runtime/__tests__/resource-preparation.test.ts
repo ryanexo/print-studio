@@ -1,10 +1,10 @@
-import { jsPDF } from 'jspdf'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PrintDocument } from '@/core/types'
 
 import { createElement, createPage } from '@/core/document-model'
 import { elementRegistry } from '@/core/element-registry'
+import { PdfDraw } from '@/core/render/pdf-draw'
 import { createEditorRuntime } from '@/designer/context/editor-runtime'
 import { useDocumentActions } from '@/designer/services/document-actions'
 // @vitest-environment jsdom
@@ -79,10 +79,7 @@ function rendererWithMeasurement(
 
 describe('output resource preparation', () => {
   it('fills omitted text properties before font collection in every output entry', async () => {
-    vi.spyOn(
-      jsPDF.API as unknown as Record<string, (...args: unknown[]) => unknown>,
-      'addImage',
-    ).mockReturnThis()
+    vi.spyOn(PdfDraw.prototype, 'image').mockResolvedValue(undefined)
     const fonts = installFonts()
     const renderer = createPrinter()
     disposers.push(renderer.dispose)

@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 test('leaves an oversized cell blank while preserving adjacent values and source data', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const result = await page.evaluate(async () => {
     const { registerBuiltinElements } = await import('/@sdk/elements/index.ts')
     const { createElement, createPage } =
@@ -77,7 +77,7 @@ for (const scope of ['all', 'remaining'] as const) {
   test(`preserves overflow home height and real row geometry for ${scope}`, async ({
     page,
   }) => {
-    await page.goto('/')
+    await page.goto('/tests/standalone.html')
     const result = await page.evaluate(async (scope) => {
       const { registerBuiltinElements } =
         await import('/@sdk/elements/index.ts')
@@ -241,7 +241,7 @@ for (const scope of ['all', 'remaining'] as const) {
 test('keeps the built-in invoice and its following bands on the ticket after overflow', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const result = await page.evaluate(async () => {
     const { registerBuiltinElements } = await import('/@sdk/elements/index.ts')
     const { loadBuiltinDocument } =
@@ -275,7 +275,7 @@ test('keeps the built-in invoice and its following bands on the ticket after ove
 test('exports invoice continuation tables at full width across multiple pages', async ({
   page,
 }, testInfo) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const result = await page.evaluate(async () => {
     const { loadBuiltinDocument } =
       await import('/@sdk/designer/template-library/builtin-templates.ts')
@@ -341,7 +341,7 @@ test('exports invoice continuation tables at full width across multiple pages', 
 test('measures wrapped rows before pagination and preserves every printed row', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const result = await page.evaluate(async () => {
     const { registerBuiltinElements } = await import('/@sdk/elements/index.ts')
     const { createElement, createPage } =
@@ -439,7 +439,7 @@ test('measures wrapped rows before pagination and preserves every printed row', 
 test('keeps canvas height and row count stable when data preview is enabled', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await page.waitForFunction(() => Boolean(window.__designer))
   await expect(page.locator('[data-page-surface]').first()).toBeAttached()
   const result = await page.evaluate(async () => {
@@ -515,7 +515,7 @@ test('keeps canvas height and row count stable when data preview is enabled', as
 test('shows only whole capacity rows inside the table box and page margins', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await page.waitForFunction(() => Boolean(window.__designer))
   await expect(page.locator('[data-page-surface]').first()).toBeAttached()
   const ids = await page.evaluate(async () => {
@@ -578,7 +578,7 @@ test('shows only whole capacity rows inside the table box and page margins', asy
 test('keeps canvas expressions and data out of layout while printing actual values', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await page.waitForFunction(() => Boolean(window.__designer))
   await expect(page.locator('[data-page-surface]').first()).toBeAttached()
   const result = await page.evaluate(async () => {
@@ -674,7 +674,7 @@ for (const heightMode of ['auto', 'fixed'] as const) {
   test(`recalculates wrapped header and summary minimum during ${heightMode} resizing`, async ({
     page,
   }) => {
-    await page.goto('/')
+    await page.goto('/tests/standalone.html')
     await page.waitForFunction(() => Boolean(window.__designer))
     await expect(page.locator('[data-page-surface]').first()).toBeAttached()
     const result = await page.evaluate(async (heightMode) => {
@@ -754,7 +754,7 @@ for (const heightMode of ['auto', 'fixed'] as const) {
 test('resets inflated automatic table heights with one undo and preserves fixed heights', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await page.waitForFunction(() => Boolean(window.__designer))
   await expect(page.locator('[data-page-surface]').first()).toBeAttached()
   const result = await page.evaluate(async () => {
@@ -826,7 +826,7 @@ test('resets inflated automatic table heights with one undo and preserves fixed 
 test('keeps automatic text height stable across measurement scales', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const heights = await page.evaluate(async () => {
     const { textElement } =
       await import('/@sdk/elements/definitions/text-element.ts')
@@ -849,7 +849,7 @@ test('keeps automatic text height stable across measurement scales', async ({
 })
 
 test('fits built-in text in design and sample-data views', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const issues = await page.evaluate(async () => {
     const { createBuiltinTemplateProvider } =
       await import('/@sdk/designer/template-library/builtin-templates.ts')

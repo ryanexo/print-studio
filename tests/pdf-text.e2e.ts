@@ -2,14 +2,14 @@ import { expect, test } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 
 test('aligns PDF text baselines with browser line boxes', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const results = await page.evaluate(async () => {
     const { PdfDraw } = await import('/@sdk/core/render/pdf-draw.ts')
-    const { loadJspdf } = await import('/@sdk/core/render/jspdf-loader.ts')
+    const { loadPdfLib } = await import('/@sdk/core/render/pdf-lib-loader.ts')
     const { buildTextStyle } =
       await import('/@sdk/elements/shared/text-style.ts')
     const { PX_PER_MM } = await import('/@sdk/core/units.ts')
-    const jspdf = await loadJspdf()
+    const pdfLib = await loadPdfLib()
     const results = []
 
     for (const fontFamily of ['SimSun', 'Microsoft YaHei', 'Arial']) {
@@ -53,8 +53,9 @@ test('aligns PDF text baselines with browser line boxes', async ({ page }) => {
               host.getBoundingClientRect().top
             host.remove()
 
-            const pdf = new jspdf.jsPDF()
-            const draw = new PdfDraw(pdf, jspdf.GState)
+            const pdf = await pdfLib.PDFDocument.create()
+            const pdfPage = pdf.addPage()
+            const draw = new PdfDraw(pdf, pdfPage, pdfLib)
             const baselines: number[] = []
             const originalFillText = CanvasRenderingContext2D.prototype.fillText
             CanvasRenderingContext2D.prototype.fillText = function (
@@ -65,12 +66,14 @@ test('aligns PDF text baselines with browser line boxes', async ({ page }) => {
               baselines.push(y)
               originalFillText.call(this, text, x, y)
             }
-            pdf.text = function (_text, _x, y) {
-              baselines.push(y * PX_PER_MM)
-              return pdf
+            pdfPage.drawText = function (_text, options) {
+              baselines.push(
+                ((pdfPage.getHeight() - (options?.y ?? 0)) * 25.4 * PX_PER_MM) /
+                  72,
+              )
             }
             try {
-              draw.text({
+              await draw.text({
                 align: props.textAlign,
                 color: props.color,
                 fontFamily,
@@ -121,8 +124,187 @@ test('aligns PDF text baselines with browser line boxes', async ({ page }) => {
   }
 })
 
+test('exports opacity, clipped images and visible rotated content', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  const result = await page.evaluate(async () => {
+    const { registerBuiltinElements } = await import('/@sdk/elements/index.ts')
+    const { createElement, createPage } =
+      await import('/@sdk/core/document-model.ts')
+    const { loadPdfLib } = await import('/@sdk/core/render/pdf-lib-loader.ts')
+    const { PdfParser } = await import('/@sdk/parser/pdf/pdf-parser.ts')
+    const pdfLib = await loadPdfLib()
+    registerBuiltinElements()
+    const canvas = document.createElement('canvas')
+    canvas.width = 40
+    canvas.height = 20
+    const context = canvas.getContext('2d')
+    if (!context) {
+      throw new Error('Canvas unavailable')
+    }
+    context.fillStyle = 'red'
+    context.fillRect(10, 0, 20, 20)
+    const sheet = createPage(100, 100)
+    sheet.elements = [
+      createElement('rect', {
+        height: 20,
+        props: { fill: '#0000ff', stroke: 'none' },
+        width: 20,
+        x: 5,
+        y: 5,
+      }),
+      createElement('rect', {
+        height: 20,
+        opacity: 0.5,
+        props: { fill: 'rgba(255, 0, 0, 0.5)', stroke: 'none' },
+        width: 20,
+        x: 5,
+        y: 5,
+      }),
+      createElement('rect', {
+        height: 20,
+        props: { fill: '#0000ff', stroke: 'none' },
+        width: 20,
+        x: 35,
+        y: 5,
+      }),
+      createElement('image', {
+        height: 20,
+        opacity: 0.5,
+        props: { fit: 'cover', src: canvas.toDataURL() },
+        width: 20,
+        x: 35,
+        y: 5,
+      }),
+      createElement('rect', {
+        height: 20,
+        props: { fill: '#0000ff', stroke: 'none' },
+        width: 20,
+        x: 65,
+        y: 5,
+      }),
+      createElement('rect', {
+        height: 20,
+        opacity: 0.5,
+        props: { fill: '#ff0000', stroke: 'none' },
+        rotation: 45,
+        width: 20,
+        x: 65,
+        y: 5,
+      }),
+      createElement('rect', {
+        height: 20,
+        props: { fill: '#0000ff', stroke: 'none' },
+        width: 20,
+        x: 5,
+        y: 35,
+      }),
+      createElement('rect', {
+        height: 20,
+        opacity: 0,
+        props: { fill: '#ff0000', stroke: 'none' },
+        width: 20,
+        x: 5,
+        y: 35,
+      }),
+      createElement('rect', {
+        height: 20,
+        props: { fill: '#0000ff', stroke: 'none' },
+        width: 20,
+        x: 35,
+        y: 35,
+      }),
+      createElement('rect', {
+        height: 20,
+        opacity: 0.5,
+        props: { fill: 'none', stroke: 'rgba(255, 0, 0, 0.5)', strokeWidth: 4 },
+        width: 20,
+        x: 35,
+        y: 35,
+      }),
+    ]
+    const warnings: string[] = []
+    const blob = await new PdfParser().parse(
+      { name: 'Opacity', pages: [sheet], version: '1.0' },
+      { onWarning: (warning) => warnings.push(warning) },
+    )
+    const bytes = new Uint8Array(await blob.arrayBuffer())
+    const pdf = await pdfLib.PDFDocument.load(bytes)
+    const outputPage = pdf.getPage(0)
+    const resources = outputPage.node.Resources()
+    const contents = outputPage.node.Contents()
+    if (!resources || !(contents instanceof pdfLib.PDFArray)) {
+      throw new Error('Missing PDF resources')
+    }
+    const contentStream = contents.lookup(0, pdfLib.PDFRawStream)
+    const content = new TextDecoder().decode(
+      pdfLib.decodePDFRawStream(contentStream).decode(),
+    )
+    const states = resources.lookup(
+      pdfLib.PDFName.of('ExtGState'),
+      pdfLib.PDFDict,
+    )
+    const opacity = states.entries().map(([, object]) => {
+      const state = pdf.context.lookup(object, pdfLib.PDFDict)
+      return {
+        fill: state
+          .lookupMaybe(pdfLib.PDFName.of('ca'), pdfLib.PDFNumber)
+          ?.asNumber(),
+        stroke: state
+          .lookupMaybe(pdfLib.PDFName.of('CA'), pdfLib.PDFNumber)
+          ?.asNumber(),
+      }
+    })
+    const objects = resources.lookup(
+      pdfLib.PDFName.of('XObject'),
+      pdfLib.PDFDict,
+    )
+    const images = objects.entries().map(([, object]) => {
+      const image = pdf.context.lookup(object)
+      if (!(image instanceof pdfLib.PDFRawStream)) {
+        throw new Error('Missing image')
+      }
+      const width = image.dict
+        .lookup(pdfLib.PDFName.of('Width'), pdfLib.PDFNumber)
+        .asNumber()
+      const height = image.dict
+        .lookup(pdfLib.PDFName.of('Height'), pdfLib.PDFNumber)
+        .asNumber()
+      const mask = image.dict.lookup(pdfLib.PDFName.of('SMask'))
+      if (!(mask instanceof pdfLib.PDFRawStream)) {
+        throw new Error('Missing image alpha mask')
+      }
+      const rgb = pdfLib.decodePDFRawStream(image).decode()
+      const alpha = pdfLib.decodePDFRawStream(mask).decode()
+      const center = Math.floor(height / 2) * width + Math.floor(width / 2)
+      return {
+        pixel: [...rgb.slice(center * 3, center * 3 + 3), alpha[center]],
+        width,
+      }
+    })
+    return {
+      content,
+      header: new TextDecoder().decode(bytes.slice(0, 8)),
+      images,
+      opacity,
+      warnings,
+    }
+  })
+  expect(result.warnings).toEqual([])
+  expect(result.header).toBe('%PDF-1.7')
+  expect(result.content).toMatch(/ re\s+W\s+n/)
+  expect(result.images[0]).toEqual({ pixel: [255, 0, 0, 255], width: 40 })
+  expect(result.images[1].width).toBeGreaterThan(40)
+  expect(result.images[1].pixel).toEqual([255, 0, 0, 255])
+  expect(result.opacity).toContainEqual({ fill: 0.25, stroke: undefined })
+  expect(result.opacity).toContainEqual({ fill: undefined, stroke: 0.25 })
+  expect(result.opacity).toContainEqual({ fill: 0.5, stroke: undefined })
+  expect(result.opacity).toContainEqual({ fill: 0, stroke: 0 })
+})
+
 test('exports the invoice with sample data', async ({ page }, testInfo) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const result = await page.evaluate(async () => {
     const { registerBuiltinElements } = await import('/@sdk/elements/index.ts')
     const { deserializeDocument } = await import('/@sdk/core/document-model.ts')

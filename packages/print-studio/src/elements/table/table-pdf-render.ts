@@ -2,8 +2,6 @@ import type { PdfElementContext } from '@/core/element-registry'
 import type { Rect } from '@/core/geometry'
 import type { PdfDraw } from '@/core/render/pdf-draw'
 
-import { renderUnit } from '@/core/render/render-unit'
-
 import type { TableLayout, TableLayoutCell } from './table-layout'
 import type { TableBorderStyle, TableProps } from './table-style'
 
@@ -113,13 +111,13 @@ function drawCellEdges(
 }
 
 /**
- * 在 jsPDF 上绘制表格：按布局求值结果依次绘制表格背景、单元格背景、
+ * 绘制表格：按布局求值结果依次绘制表格背景、单元格背景、
  * 四边边框（共边只画一次）与文本，坐标为页面毫米坐标。
  */
-export function renderTablePdf(
+export async function renderTablePdf(
   ctx: PdfElementContext,
   props: TableProps,
-): void {
+): Promise<void> {
   const { draw, node } = ctx
   const layout = buildTableLayout(props, {
     elementHeightMm: node.height,
@@ -146,29 +144,29 @@ export function renderTablePdf(
     drawCellEdges(drawEdge, cell, cellRect(cell))
   }
   for (const cell of cells) {
+    ctx.signal?.throwIfAborted()
     if (!cell.text) {
       continue
     }
-    renderUnit(
-      () => {
-        const style = resolveTableCellStyle(props, cell)
-        draw.text({
-          ...cellRect(cell),
-          align: style.align,
-          color: style.color,
-          fontFamily: style.fontFamily,
-          fontSizePt: style.fontSizePt,
-          fontWeight: style.bold ? '700' : '400',
-          letterSpacingPt: 0,
-          lineHeight: TABLE_LINE_HEIGHT,
-          paddingMm: style.paddingMm,
-          singleLine: !style.wrap,
-          text: cell.text,
-          verticalAlign: style.vAlign,
-        })
-      },
-      (error) => reportTableCellFailure(cell, error, ctx.onWarning),
-      () => undefined,
-    )
+    try {
+      const style = resolveTableCellStyle(props, cell)
+      await draw.text({
+        ...cellRect(cell),
+        align: style.align,
+        color: style.color,
+        fontFamily: style.fontFamily,
+        fontSizePt: style.fontSizePt,
+        fontWeight: style.bold ? '700' : '400',
+        letterSpacingPt: 0,
+        lineHeight: TABLE_LINE_HEIGHT,
+        paddingMm: style.paddingMm,
+        singleLine: !style.wrap,
+        text: cell.text,
+        verticalAlign: style.vAlign,
+      })
+    } catch (error) {
+      ctx.signal?.throwIfAborted()
+      reportTableCellFailure(cell, error, ctx.onWarning)
+    }
   }
 }

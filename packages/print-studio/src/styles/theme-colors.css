@@ -135,6 +135,8 @@
   --color-snap: #ed8fc4;
   --color-handle: var(--dark-text-primary);
   --color-pen-control: var(--dark-primary-focus);
+  --color-pen-anchor-selected: #f59e0b;
+  --color-pen-anchor-selected-border: #78350f;
   --color-follow: var(--dark-success-border);
   --color-on-follow: var(--dark-text-on-primary);
   --color-paper: #ffffff;

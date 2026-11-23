@@ -1,4 +1,3 @@
-import { jsPDF } from 'jspdf'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PrintDocument } from '@/core/types'
@@ -30,10 +29,7 @@ beforeEach(() => {
       }
     },
   })
-  vi.spyOn(
-    jsPDF.API as unknown as Record<string, (...args: unknown[]) => unknown>,
-    'addImage',
-  ).mockReturnThis()
+  vi.spyOn(PdfDraw.prototype, 'image').mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -113,5 +109,14 @@ describe('bound text output', () => {
     expect(blob.type).toBe('application/pdf')
     expect(warnings).toEqual([])
     expect(fillText.mock.calls.map((call) => call[0])).toEqual(['1', '0', '20'])
+  })
+
+  it('renders tabbed Latin text without a standard-font encoding error', async () => {
+    const template = createTemplate('Arial')
+    template.pages[0].elements[0].props.text = 'A\tB'
+    const { blob, warnings } = await renderPrintTemplatePdf(template, {})
+    expect(blob.size).toBeGreaterThan(0)
+    expect(warnings).toEqual([])
+    expect(fillText.mock.calls.map((call) => call[0])).toContain('A\tB')
   })
 })

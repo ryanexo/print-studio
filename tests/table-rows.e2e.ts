@@ -7,7 +7,7 @@ test('edits a lightweight grid and preserves merged content through undo', async
   const events: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => events.push(message.text()))
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await page.waitForFunction(() => Boolean(window.__designer))
   const id = await page.evaluate(() => {
     const ctx = window.__designer

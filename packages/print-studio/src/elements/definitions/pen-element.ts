@@ -98,61 +98,36 @@ export function createPenElement(): ElementDefinition {
       },
     },
     toolOptions: ['stroke', 'strokeWidth'],
-    toPdf({ draw, node, pdf, props }) {
+    toPdf({ draw, node, props }) {
       const path = readPenPath(props)
-      const first = path.anchors[0]
       const hasFill = path.closed && !isNoColor(props.fill)
       const hasStroke = !isNoColor(props.stroke)
-      if (!first || (!hasFill && !hasStroke)) {
+      if (!path.anchors.length || (!hasFill && !hasStroke)) {
         return
       }
       const scaleX = node.width / path.viewWidth
       const scaleY = node.height / path.viewHeight
-      const operations = [
-        {
-          c: [node.x + first.point.x * scaleX, node.y + first.point.y * scaleY],
-          op: 'm',
-        },
-      ]
-      const count = path.closed ? path.anchors.length : path.anchors.length - 1
-      for (let index = 0; index < count; index += 1) {
-        const start = path.anchors[index]
-        const end = path.anchors[(index + 1) % path.anchors.length]
-        operations.push({
-          c: [
-            node.x + start.outgoing.x * scaleX,
-            node.y + start.outgoing.y * scaleY,
-            node.x + end.incoming.x * scaleX,
-            node.y + end.incoming.y * scaleY,
-            node.x + end.point.x * scaleX,
-            node.y + end.point.y * scaleY,
-          ],
-          op: 'c',
-        })
-      }
-      if (path.closed) {
-        operations.push({ c: [], op: 'h' })
-      }
-      pdf.saveGraphicsState()
-      draw.setDash([])
-      draw.setStrokeWidth(penStrokeWidth(props) * Math.sqrt(scaleX * scaleY))
-      pdf.setLineCap('round')
-      pdf.setLineJoin('round')
-      if (hasFill) {
-        draw.setFillColor(String(props.fill))
-      }
-      if (hasStroke) {
-        draw.setStrokeColor(String(props.stroke))
-      }
-      pdf.path(operations)
-      if (hasFill && hasStroke) {
-        pdf.fillStroke()
-      } else if (hasFill) {
-        pdf.fill()
-      } else {
-        pdf.stroke()
-      }
-      pdf.restoreGraphicsState()
+      const anchors = path.anchors.map((anchor) => {
+        return {
+          incoming: {
+            x: node.x + anchor.incoming.x * scaleX,
+            y: node.y + anchor.incoming.y * scaleY,
+          },
+          outgoing: {
+            x: node.x + anchor.outgoing.x * scaleX,
+            y: node.y + anchor.outgoing.y * scaleY,
+          },
+          point: {
+            x: node.x + anchor.point.x * scaleX,
+            y: node.y + anchor.point.y * scaleY,
+          },
+        }
+      })
+      draw.path(penPathData(anchors, path.closed), {
+        fill: hasFill ? String(props.fill) : undefined,
+        stroke: hasStroke ? String(props.stroke) : undefined,
+        strokeWidthMm: penStrokeWidth(props) * Math.sqrt(scaleX * scaleY),
+      })
     },
     type: PEN_ELEMENT_TYPE,
     useLayoutBoundsForSelection: true,

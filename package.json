@@ -28,8 +28,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lib:pack": "pnpm lib:build && npm pack ./dist/lib",
-    "lib:publish": "pnpm lib:build && npm publish ./dist/lib --access public --registry=https://registry.npmjs.org/",
-    "lib:publish:dry-run": "pnpm lib:build && npm publish ./dist/lib --dry-run --access public --registry=https://registry.npmjs.org/"
+    "lib:publish": "pnpm lib:build && npm publish ./dist/lib --access public --registry=https://registry.npmjs.com/",
+    "lib:publish:dry-run": "pnpm lib:build && npm publish ./dist/lib --dry-run --access public --registry=https://registry.npmjs.com/"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

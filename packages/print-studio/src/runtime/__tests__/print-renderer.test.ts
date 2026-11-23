@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { inflateSync } from 'node:zlib'
+import * as pdfLib from 'pdf-lib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PrintDocument } from '@/core/types'
@@ -69,18 +69,17 @@ describe('print renderer runtime', () => {
       expect(html.html).toContain('<path d="M ')
       expect(html.warnings).toEqual([])
       expect(pdf.warnings).toEqual([])
-      const bytes = Buffer.from(await pdf.blob.arrayBuffer())
-      const content = bytes
-        .toString('latin1')
-        .match(
-          /\/Filter \/FlateDecode\s*>>\s*stream\r?\n([\s\S]*?)\r?\nendstream/,
-        )?.[1]
-      if (content === undefined) {
-        throw new Error('Missing PDF content stream')
+      const bytes = new Uint8Array(await pdf.blob.arrayBuffer())
+      const output = await pdfLib.PDFDocument.load(bytes)
+      const streams = output.getPage(0).node.Contents()
+      if (!(streams instanceof pdfLib.PDFArray)) {
+        throw new Error('Missing PDF content streams')
       }
-      expect(inflateSync(Buffer.from(content, 'latin1')).toString()).toMatch(
-        / c\r?\n/,
+      const stream = streams.lookup(0, pdfLib.PDFRawStream)
+      const content = new TextDecoder().decode(
+        pdfLib.decodePDFRawStream(stream).decode(),
       )
+      expect(content).toMatch(/ c\r?\n/)
     } finally {
       studio.dispose()
     }

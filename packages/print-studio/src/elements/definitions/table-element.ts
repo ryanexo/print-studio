@@ -1571,8 +1571,8 @@ export const tableElement = defineElement({
     'headerBackground',
     'stripe',
   ],
-  toPdf(ctx) {
-    renderTablePdf(ctx, asTableProps(ctx.props))
+  async toPdf(ctx) {
+    await renderTablePdf(ctx, asTableProps(ctx.props))
   },
   type: 'table',
   worker: {

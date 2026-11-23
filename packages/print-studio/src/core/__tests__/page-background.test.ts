@@ -1,3 +1,4 @@
+import * as pdfLib from 'pdf-lib'
 import { describe, expect, it, vi } from 'vitest'
 
 import { HtmlParser } from '@/parser/html/html-parser'
@@ -64,16 +65,26 @@ describe('page background rendering', () => {
       ],
     })
     const fills: string[] = []
-    const original = PdfDraw.prototype.rect
+    const original = pdfLib.PDFPage.prototype.drawRectangle
     const rect = vi
-      .spyOn(PdfDraw.prototype, 'rect')
-      .mockImplementation(function (this: PdfDraw, ...args) {
-        original.apply(this, args)
-        fills.push(this.pdf.getFillColor())
+      .spyOn(pdfLib.PDFPage.prototype, 'drawRectangle')
+      .mockImplementation(function (this: pdfLib.PDFPage, options = {}) {
+        original.call(this, options)
+        if (options.color?.type === 'RGB') {
+          fills.push(
+            [options.color.red, options.color.green, options.color.blue]
+              .map((channel) =>
+                Math.round(channel * 255)
+                  .toString(16)
+                  .padStart(2, '0'),
+              )
+              .join(''),
+          )
+        }
       })
     try {
       await new PdfParser().parse(document)
-      expect(fills).toEqual(['#0000ff', '#ffb2b2'])
+      expect(fills).toEqual(['0000ff', 'ffb2b2'])
     } finally {
       rect.mockRestore()
     }

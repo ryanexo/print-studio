@@ -39,7 +39,7 @@ test('draws curves and polygons through designer commands with one history entry
   const events: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => events.push(message.text()))
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible({
     timeout: 30000,
   })
@@ -149,7 +149,7 @@ test('draws curves and polygons through designer commands with one history entry
 test('shows the current anchor and handle editing mode while hovering and dragging', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible({
     timeout: 30000,
   })
@@ -218,7 +218,7 @@ test('edits transformed anchors, cancels drags, and restores paths after reload'
 }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible({
     timeout: 30000,
   })
@@ -410,7 +410,7 @@ test('edits transformed anchors, cancels drags, and restores paths after reload'
 test('resets only the double-clicked anchor when anchor hit areas overlap', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const id = await page.evaluate(() => {
     const ctx = window.__designer
@@ -476,7 +476,7 @@ test('resets only the double-clicked anchor when anchor hit areas overlap', asyn
 test('adds and deletes anchors while preserving path movement and history', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   await expect(page.locator('[data-designer-shell]')).toBeVisible()
   const id = await page.evaluate(() => {
     const ctx = window.__designer
