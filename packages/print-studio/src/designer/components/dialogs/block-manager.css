@@ -1,12 +1,12 @@
-[data-component~='block-manager'] :deep(.t-button--variant-text:hover),
-[data-component~='block-manager'] :deep(.t-button--variant-text:focus-visible) {
+[data-component='block-manager'] :deep(.t-button--variant-text:hover),
+[data-component='block-manager'] :deep(.t-button--variant-text:focus-visible) {
   color: var(--color-accent);
   background: var(--td-brand-color-light-hover);
   box-shadow: inset 0 0 0 1px var(--color-accent);
 }
 
-[data-component~='block-manager'] :deep(.t-button--theme-danger:hover),
-[data-component~='block-manager'] :deep(.t-button--theme-danger:focus-visible) {
+[data-component='block-manager'] :deep(.t-button--theme-danger:hover),
+[data-component='block-manager'] :deep(.t-button--theme-danger:focus-visible) {
   color: var(--color-danger);
   background: var(--td-error-color-light-hover);
   box-shadow: inset 0 0 0 1px var(--color-danger);

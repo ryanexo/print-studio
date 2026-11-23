@@ -35,12 +35,10 @@ test('locks highlighted controls and restores the previous step for replay', asy
         ),
       )
   })
-  const transport = page.locator(
-    '[data-component~="tutorial-guide__transport"]',
-  )
-  const popup = page.locator('[data-component~="tutorial-guide__popup"]')
+  const transport = page.locator('[data-component="tutorial-guide__transport"]')
+  const popup = page.locator('[data-component="tutorial-guide__popup"]')
   const steps = transport.locator(
-    '[data-component~="tutorial-guide__step-select"]',
+    '[data-component="tutorial-guide__step-select"]',
   )
   await expect(
     transport.getByRole('button', { exact: true, name: '上一步' }),
@@ -209,11 +207,9 @@ test('stops an active demonstration before seeking and shows loading while rebui
     const tutorial = window.__designer.store().tutorial
     return tutorial.executing && tutorial.current === 1
   })
-  const transport = page.locator(
-    '[data-component~="tutorial-guide__transport"]',
-  )
+  const transport = page.locator('[data-component="tutorial-guide__transport"]')
   const steps = transport.locator(
-    '[data-component~="tutorial-guide__step-select"]',
+    '[data-component="tutorial-guide__step-select"]',
   )
   await steps.click()
   await transport
@@ -229,7 +225,7 @@ test('stops an active demonstration before seeking and shows loading while rebui
   await expect(steps.locator('input')).toHaveValue(/^5\. /)
   await expect(
     page
-      .locator('[data-component~="tutorial-guide__popup"]')
+      .locator('[data-component="tutorial-guide__popup"]')
       .getByText('设置纸张尺寸', { exact: true }),
   ).toBeVisible()
   await page.waitForTimeout(800)
@@ -273,20 +269,18 @@ test('defaults to automatic playback and jumps forward and backward with the req
     return document
   })
   const automatic = page.locator(
-    '[data-component~="tutorial-guide__popup"] button[aria-pressed]',
+    '[data-component="tutorial-guide__popup"] button[aria-pressed]',
   )
   await expect(automatic).toHaveAttribute('aria-pressed', 'true')
   await automatic.click()
   await expect(automatic).toHaveAttribute('aria-pressed', 'false')
 
-  const transport = page.locator(
-    '[data-component~="tutorial-guide__transport"]',
-  )
+  const transport = page.locator('[data-component="tutorial-guide__transport"]')
   const steps = transport.locator(
-    '[data-component~="tutorial-guide__step-select"]',
+    '[data-component="tutorial-guide__step-select"]',
   )
   const speed = transport.locator(
-    '[data-component~="tutorial-guide__speed-select"]',
+    '[data-component="tutorial-guide__speed-select"]',
   )
   await expect(transport.locator('select')).toHaveCount(0)
   await speed.click()
@@ -336,7 +330,7 @@ test('defaults to automatic playback and jumps forward and backward with the req
       new RegExp(`^${index + 1}\\. `),
     )
     await expect(
-      page.locator('[data-component~="tutorial-guide__popup"]'),
+      page.locator('[data-component="tutorial-guide__popup"]'),
     ).toBeVisible()
     await expect(automatic).toHaveAttribute('aria-pressed', 'false')
     await expect
@@ -354,13 +348,13 @@ test('defaults to automatic playback and jumps forward and backward with the req
           }
           const target = resolveTutorialTarget(ctx, root, operation.target)
           const focus = document.querySelector(
-            '[data-component~="tutorial-guide__focus"]',
+            '[data-component="tutorial-guide__focus"]',
           )
           const popup = document.querySelector(
-            '[data-component~="tutorial-guide__popup"]',
+            '[data-component="tutorial-guide__popup"]',
           )
           const transport = document.querySelector(
-            '[data-component~="tutorial-guide__transport"]',
+            '[data-component="tutorial-guide__transport"]',
           )
           if (!target || !focus || !popup || !transport) {
             return false
@@ -387,7 +381,7 @@ test('defaults to automatic playback and jumps forward and backward with the req
     path: 'test-results/tutorial-navigation-desktop.png',
   })
   await page.setViewportSize({ height: 844, width: 390 })
-  const popup = page.locator('[data-component~="tutorial-guide__content"]')
+  const popup = page.locator('[data-part="tutorial-guide__content"]')
   await expect(transport).toBeVisible()
   await expect(popup).toBeVisible()
   for (const surface of [transport, popup]) {
@@ -432,12 +426,12 @@ test('defaults to automatic playback and jumps forward and backward with the req
   })
   await page.setViewportSize({ height: 1000, width: 1440 })
   await page
-    .locator('[data-component~="tutorial-guide__popup"]')
+    .locator('[data-component="tutorial-guide__popup"]')
     .getByRole('button', { exact: true, name: '知道了，下一步' })
     .click()
   await expect(steps.locator('input')).toHaveValue(/^2\. /)
   await page
-    .locator('[data-component~="tutorial-guide__transport"]')
+    .locator('[data-component="tutorial-guide__transport"]')
     .getByRole('button', { name: '退出教程' })
     .click()
   await page.getByRole('button', { name: '恢复原状' }).click()

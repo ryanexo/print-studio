@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Decimal } from 'decimal.js'
-import { computed, h, normalizeClass, ref } from 'vue'
+import { computed, h, ref } from 'vue'
 
 import type { SchemaFieldType } from '@/core/types'
 import type {
@@ -516,19 +516,12 @@ function setSummaryText(index: number, text: string): void {
         v-for="(column, index) in columns"
         v-show="columnIndex === undefined || columnIndex === index"
         :key="index"
-        data-test-part="field-table__entry field-table__entry--sortable"
-        :data-component="
-          normalizeClass([
-            [
-              {
-                ['field-table__entry--embedded']: embedded,
-                ['field-table__entry--drop']:
-                  dragOverColumnIndex === index && dragColumnIndex !== index,
-                ['field-table__entry--dragging']: dragColumnIndex === index,
-              },
-            ],
-          ])
-        "
+        data-test-part="field-table__entry"
+        data-sortable="true"
+        data-component="field-table__entry"
+        :data-embedded="embedded"
+        :data-drop="dragOverColumnIndex === index && dragColumnIndex !== index"
+        :data-dragging="dragColumnIndex === index"
         class="relative border border-edge rounded-[var(--td-radius-default)] p-2 pl-6"
         :class="[
           bem('field-table__entry'),
@@ -626,7 +619,7 @@ function setSummaryText(index: number, text: string): void {
           >
             <designer-field
               v-if="!embedded"
-              data-component="field-table__column-title"
+              data-part="field-table__column-title"
               :stacked="!embedded"
               :label="trans('designer.fieldTable.columnTitleLabel')"
               :class="bem('field-table__column-title')"
@@ -673,7 +666,7 @@ function setSummaryText(index: number, text: string): void {
               </template>
             </designer-field>
             <designer-field
-              data-component="field-table__width-field"
+              data-part="field-table__width-field"
               :class="bem('field-table__width-field')"
               :stacked="!embedded"
               :label="trans('designer.fieldTable.widthModeTitle')"
@@ -1021,87 +1014,85 @@ function setSummaryText(index: number, text: string): void {
 </template>
 
 <style scoped>
-[data-component~='field-table__entry--embedded'] {
+[data-component='field-table__entry'][data-embedded='true'] {
   padding: 0;
   border: 0;
 }
-[data-component~='field-table__entry--embedded']
-  [data-component~='field-table__configuration'] {
+[data-component='field-table__entry'][data-embedded='true']
+  [data-component='field-table__configuration'] {
   padding: 12px;
   border: 1px solid var(--color-edge);
   border-radius: var(--td-radius-default);
   background: var(--color-panel);
 }
 /* 可排序列卡片的拖拽手柄位于左缘。 */
-[data-component~='field-table__entry--dragging'] {
+[data-component='field-table__entry'][data-dragging='true'] {
   opacity: 0.5;
 }
-[data-component~='field-table__entry--drop'] {
+[data-component='field-table__entry'][data-drop='true'] {
   box-shadow: inset 0 2px 0 var(--td-brand-color);
 }
-[data-component~='field-table__configuration'] {
+[data-component='field-table__configuration'] {
   container: table-column / inline-size;
 }
-[data-component~='field-table__entry-body'],
-[data-component~='field-table__settings-grid'],
-[data-component~='field-table__advanced'] {
+[data-component='field-table__entry-body'],
+[data-component='field-table__settings-grid'],
+[data-component='field-table__advanced'] {
   grid-template-columns: minmax(0, 1fr);
   gap: 8px 12px;
 }
 
-[data-component~='field-table__width-field'] {
+[data-part='field-table__width-field'] {
   grid-column: 1 / -1;
 }
 
-[data-component~='field-table__entry-body']
-  > [data-component~='designer-field'],
-[data-component~='field-table__settings-grid']
-  > [data-component~='designer-field'] {
+[data-component='field-table__entry-body'] > [data-component='designer-field'],
+[data-component='field-table__settings-grid']
+  > [data-component='designer-field'] {
   margin: 0;
 }
-[data-component~='field-table__column-title'] {
+[data-part='field-table__column-title'] {
   grid-column: 1 / -1;
 }
 
-[data-component~='field-table__width-mode'] {
+[data-component='field-table__width-mode'] {
   flex-shrink: 0;
   width: 84px;
 }
-[data-component~='field-table__summary'] {
+[data-component='field-table__summary'] {
   container: table-summary / inline-size;
 }
 
-[data-component~='field-table__summary-fields']
-  > [data-component~='designer-field'] {
+[data-component='field-table__summary-fields']
+  > [data-component='designer-field'] {
   min-width: 0;
   margin-bottom: 0;
 }
 @container table-summary (min-width: 480px) {
-  [data-component~='field-table__summary-fields'] {
+  [data-component='field-table__summary-fields'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>
 
 <style>
-.t-select-option:has([data-component~='field-table__summary-option-label']) {
+.t-select-option:has([data-component='field-table__summary-option-label']) {
   padding: 0;
 }
 
-.t-select-option:has([data-component~='field-table__summary-option-label'])
+.t-select-option:has([data-component='field-table__summary-option-label'])
   > span {
   width: 100%;
   min-height: inherit;
 }
 
-[data-component~='field-table__summary-option-label'] {
+[data-component='field-table__summary-option-label'] {
   min-height: inherit;
   padding: 0 var(--td-comp-paddingLR-s);
   box-sizing: border-box;
 }
 
-.t-select-option.t-size-l
-  [data-component~='field-table__summary-option-label'] {
+.t-select-option.t-size-l [data-component='field-table__summary-option-label'] {
   padding: 0 var(--td-comp-paddingLR-m);
 }
 </style>

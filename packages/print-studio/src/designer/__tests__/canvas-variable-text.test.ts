@@ -87,9 +87,9 @@ describe('canvas variable text', () => {
         text: '{{ $document.pageCount }}',
       })
       await nextTick()
-      expect(
-        wrapper.get('[data-component~="variable-text__chip"]').text(),
-      ).toBe('总页数')
+      expect(wrapper.get('[data-component="variable-text__chip"]').text()).toBe(
+        '总页数',
+      )
 
       const resolved = resolveDocumentVariableNode(
         {
@@ -117,18 +117,16 @@ describe('canvas variable text', () => {
     const source = '单号：{{ data.orderNo }}\n第 {{ $document.pageNumber }} 页'
     const { node, wrapper } = mountCanvas(source)
     const element = wrapper.get(`[data-element-id="${node.id}"]`)
-    const preview = element.get('[data-test-part~="variable-text-preview"]')
+    const preview = element.get('[data-test-part="variable-text-preview"]')
     const labels = preview
-      .findAll('[data-component~="variable-text__chip"]')
+      .findAll('[data-component="variable-text__chip"]')
       .map((chip) => chip.text())
     expect(labels).toEqual(['单号', '当前页码'])
     expect(preview.find('[contenteditable]').exists()).toBe(false)
     expect(
-      preview.find('[data-test-part~="variable-text__insert"]').exists(),
+      preview.find('[data-test-part="variable-text__insert"]').exists(),
     ).toBe(false)
-    await preview
-      .get('[data-component~="variable-text__chip"]')
-      .trigger('click')
+    await preview.get('[data-component="variable-text__chip"]').trigger('click')
     expect(
       wrapper.findComponent({ name: 'VariableFormatterEditor' }).exists(),
     ).toBe(false)
@@ -137,16 +135,16 @@ describe('canvas variable text', () => {
     await nextTick()
     expect(
       element
-        .findAll('[data-component~="variable-text__chip"]')
+        .findAll('[data-component="variable-text__chip"]')
         .map((chip) => chip.text()),
     ).toEqual(labels)
     expect(
       element
-        .get('[data-component~="variable-text__editor"]')
+        .get('[data-component="variable-text__editor"]')
         .attributes('contenteditable'),
     ).toBe('true')
     await element
-      .get('[data-component~="variable-text__editor"]')
+      .get('[data-component="variable-text__editor"]')
       .trigger('keydown', {
         code: 'Enter',
         ctrlKey: true,
@@ -155,7 +153,7 @@ describe('canvas variable text', () => {
     expect(node.props.text).toBe(source)
     expect(
       element
-        .findAll('[data-component~="variable-text__chip"]')
+        .findAll('[data-component="variable-text__chip"]')
         .map((chip) => chip.text()),
     ).toEqual(labels)
   })
@@ -169,7 +167,7 @@ describe('canvas variable text', () => {
       type: 'object',
     })
     await nextTick()
-    expect(wrapper.get('[data-component~="variable-text__chip"]').text()).toBe(
+    expect(wrapper.get('[data-component="variable-text__chip"]').text()).toBe(
       '订单编号',
     )
   })
@@ -183,7 +181,7 @@ describe('canvas variable text', () => {
     await nextTick()
     const element = wrapper.get(`[data-element-id="${node.id}"]`)
     await element.trigger('dblclick')
-    const editor = element.get('[data-component~="variable-text__editor"]')
+    const editor = element.get('[data-component="variable-text__editor"]')
     editor.element.textContent = 'Edited {{ data.orderNo }}'
     await editor.trigger('input')
 
@@ -203,7 +201,7 @@ describe('canvas variable text', () => {
     const { node, wrapper } = mountCanvas('Original')
     const element = wrapper.get(`[data-element-id="${node.id}"]`)
     await element.trigger('dblclick')
-    const editor = element.get('[data-component~="variable-text__editor"]')
+    const editor = element.get('[data-component="variable-text__editor"]')
     editor.element.textContent = 'Cancelled'
     await editor.trigger('input')
     await editor.trigger('keydown', { code: 'Escape', key: 'Escape' })
@@ -217,7 +215,7 @@ describe('canvas variable text', () => {
     const replacement = store.document.getDocument()
     const element = wrapper.get(`[data-element-id="${node.id}"]`)
     await element.trigger('dblclick')
-    const editor = element.get('[data-component~="variable-text__editor"]')
+    const editor = element.get('[data-component="variable-text__editor"]')
     editor.element.textContent = 'Stale draft'
     await editor.trigger('input')
 
@@ -234,7 +232,7 @@ describe('canvas variable text', () => {
     await nextTick()
     const element = wrapper.get(`[data-element-id="${node.id}"]`)
     expect(
-      element.find('[data-test-part~="variable-text-preview"]').exists(),
+      element.find('[data-test-part="variable-text-preview"]').exists(),
     ).toBe(false)
     expect(element.text()).toBe('{{ literal }} / 1')
     expect(node.props.text).toBe(source)
@@ -242,7 +240,7 @@ describe('canvas variable text', () => {
     ctx.store().view.updateSettings({ previewWithData: false })
     await nextTick()
     expect(
-      element.findAll('[data-component~="variable-text__chip"]'),
+      element.findAll('[data-component="variable-text__chip"]'),
     ).toHaveLength(2)
   })
 

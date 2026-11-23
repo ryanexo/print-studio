@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, normalizeClass, reactive, watch } from 'vue'
+import { computed, reactive, watch } from 'vue'
 
 import type { DataSource, DataSourceField, SchemaFieldType } from '@/core/types'
 
@@ -115,9 +115,8 @@ watch(
     <li v-for="node in nodes" :key="node.path">
       <button
         data-test-part="field-tree__row"
-        :data-component="
-          normalizeClass([[{ ['field-tree__row--compact']: compact }]])
-        "
+        data-component="field-tree__row"
+        :data-compact="compact"
         type="button"
         class="flex items-center gap-2 w-full rounded text-left cursor-pointer text-xs min-h-11.5 p-1.5 focus-visible:[outline:1px_solid_var(--color-accent)] focus-visible:[outline-offset:-1px] hover:bg-panel-3"
         :class="[
@@ -204,18 +203,18 @@ watch(
 </template>
 
 <style scoped>
-[data-component~='field-tree__row--compact'] {
+[data-component='field-tree__row'][data-compact='true'] {
   min-height: 28px;
   padding: 4px 6px;
 }
-[data-component~='field-tree__row--compact']
-  [data-component~='field-tree__label'] {
+[data-component='field-tree__row'][data-compact='true']
+  [data-component='field-tree__label'] {
   display: flex;
   align-items: baseline;
   gap: 8px;
 }
-[data-component~='field-tree__row--compact']
-  [data-component~='field-tree__path'] {
+[data-component='field-tree__row'][data-compact='true']
+  [data-component='field-tree__path'] {
   min-width: 0;
   margin-top: 0;
 }

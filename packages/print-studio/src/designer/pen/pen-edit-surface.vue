@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import { useMagicKeys } from '@vueuse/core'
 import { cloneDeep } from 'es-toolkit'
-import {
-  computed,
-  normalizeClass,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  shallowRef,
-} from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
 import type { Point } from '@/core/geometry'
 import type { ElementNode } from '@/core/types'
@@ -283,11 +276,8 @@ onBeforeUnmount(() => {
 <template>
   <svg
     ref="svg"
-    :data-component="
-      normalizeClass([
-        ['pen-edit-surface', { ['pen-edit-surface--dragging']: drag }],
-      ])
-    "
+    data-component="pen-edit-surface"
+    :data-dragging="Boolean(drag)"
     data-pen-edit-overlay
     :class="[
       bem('pen-edit-surface'),
@@ -366,7 +356,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-[data-component~='pen-edit-surface'] {
+[data-component='pen-edit-surface'] {
   position: absolute;
   inset: 0;
   z-index: calc(var(--z-index-canvas-selection-handle, 8) + 1);
@@ -374,11 +364,11 @@ onBeforeUnmount(() => {
   outline: none;
   pointer-events: none;
 }
-[data-component~='pen-edit-surface__control'] {
+[data-component='pen-edit-surface__control'] {
   pointer-events: all;
   touch-action: none;
 }
-[data-component~='pen-edit-surface--dragging'] {
+[data-component='pen-edit-surface'][data-dragging='true'] {
   pointer-events: all;
 }
 </style>

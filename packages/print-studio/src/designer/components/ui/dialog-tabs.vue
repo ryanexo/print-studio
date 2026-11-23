@@ -20,12 +20,12 @@ const bem = useClassPrefix()
 </template>
 
 <style scoped>
-[data-component~='dialog-tabs'] :deep(.t-tabs__content) {
+[data-component='dialog-tabs'] :deep(.t-tabs__content) {
   flex: 1;
   min-height: 0;
 }
 
-[data-component~='dialog-tabs'] :deep(.t-tab-panel) {
+[data-component='dialog-tabs'] :deep(.t-tab-panel) {
   height: 100%;
 }
 </style>

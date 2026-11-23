@@ -92,9 +92,8 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
       expression.replace(/^\{\{|\}\}$/g, ''),
     )
     const description = options.describe(variable)
-    chip.dataset.component = description.invalid
-      ? 'variable-text__chip variable-text__chip--invalid'
-      : 'variable-text__chip'
+    chip.dataset.component = 'variable-text__chip'
+    chip.dataset.invalid = String(Boolean(description.invalid))
     chip.dataset.expression = expression
     chip.textContent = description.label
     chip.title = description.title

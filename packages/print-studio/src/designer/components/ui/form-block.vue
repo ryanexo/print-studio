@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { mergeStudioParts } from '@/composables/studio-part-attrs'
 import { useClassPrefix } from '@/composables/use-class-prefix'
 
 /**
@@ -28,7 +27,7 @@ withDefaults(
 <template>
   <div
     v-bind="$attrs"
-    :data-component="mergeStudioParts($attrs['data-component'], 'form-block')"
+    data-component="form-block"
     class="flex min-w-0 shrink-0 flex-col"
     :class="bem('form-block')"
   >
@@ -78,18 +77,16 @@ withDefaults(
 </template>
 
 <style scoped>
-[data-component~='form-block'] {
+[data-component='form-block'] {
   --form-block-sticky-offset: 30px;
 }
 
 /* 层级由嵌套结构决定，跨字段组件、插槽与面板统一生效。 */
-[data-component~='form-block'] :deep([data-component~='form-block']) {
+[data-component='form-block'] :deep([data-component='form-block']) {
   --form-block-sticky-offset: 0px;
 }
-[data-component~='form-block']
-  :deep(
-    [data-component~='form-block'] > [data-component~='form-block__header']
-  ) {
+[data-component='form-block']
+  :deep([data-component='form-block'] > [data-component='form-block__header']) {
   position: static;
   z-index: auto;
   min-height: 26px;
@@ -101,11 +98,11 @@ withDefaults(
   font-size: 11px;
   font-weight: 500;
 }
-[data-component~='form-block']
-  :deep([data-component~='form-block'] > [data-component~='form-block__hint']),
-[data-component~='form-block']
+[data-component='form-block']
+  :deep([data-component='form-block'] > [data-component='form-block__hint']),
+[data-component='form-block']
   :deep(
-    [data-component~='form-block'] > [data-component~='form-block__content']
+    [data-component='form-block'] > [data-component='form-block__content']
   ) {
   padding-right: 0;
   padding-left: 0;

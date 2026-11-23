@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { normalizeClass } from 'vue'
-
 import type {
   ContextMenuItem,
   MenuItemAction,
@@ -54,11 +52,8 @@ function onSelect(item: MenuItemAction): void {
         <button
           v-for="option in item.items"
           :key="option.commandId"
-          :data-component="
-            normalizeClass([
-              [{ ['menu-items__option--checked']: option.checked }],
-            ])
-          "
+          data-component="menu-items__option"
+          :data-checked="option.checked"
           type="button"
           :data-command="option.commandId"
           :disabled="option.disabled"
@@ -122,17 +117,17 @@ function onSelect(item: MenuItemAction): void {
 </template>
 
 <style scoped>
-[data-component~='menu-items__option--checked'],
-[data-component~='menu-items__option--checked']:hover {
+[data-component='menu-items__option'][data-checked='true'],
+[data-component='menu-items__option'][data-checked='true']:hover {
   background: var(--color-menu-selected);
   color: var(--color-menu-selected-ink);
 }
 
 /* 悬停时勾选和快捷键沿用菜单项前景色。 */
-[data-component~='menu-items__item']:not(:disabled):hover
-  [data-component~='menu-items__check'],
-[data-component~='menu-items__item']:not(:disabled):hover
-  [data-component~='menu-items__shortcut'] {
+[data-component='menu-items__item']:not(:disabled):hover
+  [data-component='menu-items__check'],
+[data-component='menu-items__item']:not(:disabled):hover
+  [data-component='menu-items__shortcut'] {
   color: inherit;
 }
 </style>

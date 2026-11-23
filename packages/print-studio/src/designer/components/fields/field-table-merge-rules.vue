@@ -330,25 +330,25 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
 </template>
 
 <style scoped>
-[data-component~='field-table__merge-rules'] {
+[data-component='field-table__merge-rules'] {
   container: merge-rules / inline-size;
 }
 
-[data-component~='field-table__merge-toggle'] {
+[data-component='field-table__merge-toggle'] {
   font: inherit;
 }
 
-[data-component~='field-table__merge-title'],
-[data-component~='field-table__merge-remove'] {
+[data-component='field-table__merge-title'],
+[data-component='field-table__merge-remove'] {
   flex-shrink: 0;
 }
 
-[data-component~='field-table__merge-fields']
-  > [data-component~='designer-field'] {
+[data-component='field-table__merge-fields']
+  > [data-component='designer-field'] {
   margin-bottom: 0;
 }
 @container merge-rules (min-width: 520px) {
-  [data-component~='field-table__merge-fields'] {
+  [data-component='field-table__merge-fields'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

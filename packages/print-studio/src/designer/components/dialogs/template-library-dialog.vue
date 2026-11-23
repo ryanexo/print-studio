@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { SearchIcon } from 'tdesign-icons-vue-next'
-import { computed, h, normalizeClass, onScopeDispose, ref, watch } from 'vue'
+import { computed, h, onScopeDispose, ref, watch } from 'vue'
 
 import type {
   ActionProps,
@@ -396,9 +396,8 @@ onScopeDispose(() => {
       >
         <template #icon>
           <icon
-            :data-component="
-              normalizeClass([{ ['template-library__spin']: loading }])
-            "
+            data-component="template-library__spin"
+            :data-spinning="loading"
             name="loop"
             class="h-3.5 w-3.5"
             :class="{ [bem('template-library__spin')]: loading }"
@@ -408,14 +407,8 @@ onScopeDispose(() => {
     </template>
 
     <div
-      :data-component="
-        normalizeClass([
-          [
-            'template-library',
-            { ['template-library--mobile-preview']: mobilePreview },
-          ],
-        ])
-      "
+      data-component="template-library"
+      :data-mobile-preview="mobilePreview"
       class="flex flex-1 min-h-0 overflow-hidden"
       :class="[
         bem('template-library'),
@@ -438,17 +431,8 @@ onScopeDispose(() => {
           <button
             v-for="option in providerOptions"
             :key="option.value"
-            :data-component="
-              normalizeClass([
-                [
-                  'template-library__filter',
-                  {
-                    ['template-library__filter--active']:
-                      providerFilter === option.value,
-                  },
-                ],
-              ])
-            "
+            data-component="template-library__filter"
+            :data-active="providerFilter === option.value"
             type="button"
             class="flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
             :class="[
@@ -473,17 +457,8 @@ onScopeDispose(() => {
         >
           <h4>{{ trans('designer.templateLibrary.categoriesTitle') }}</h4>
           <button
-            :data-component="
-              normalizeClass([
-                [
-                  'template-library__filter',
-                  {
-                    ['template-library__filter--active']:
-                      categoryFilter === null,
-                  },
-                ],
-              ])
-            "
+            data-component="template-library__filter"
+            :data-active="categoryFilter === null"
             type="button"
             class="flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
             :class="[
@@ -502,17 +477,8 @@ onScopeDispose(() => {
           <button
             v-for="option in categoryOptions"
             :key="option.label"
-            :data-component="
-              normalizeClass([
-                [
-                  'template-library__filter',
-                  {
-                    ['template-library__filter--active']:
-                      categoryFilter === option.label,
-                  },
-                ],
-              ])
-            "
+            data-component="template-library__filter"
+            :data-active="categoryFilter === option.label"
             type="button"
             class="flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
             :class="[
@@ -610,15 +576,8 @@ onScopeDispose(() => {
               :aria-label="trans('designer.templateLibrary.viewLabel')"
             >
               <button
-                :data-component="
-                  normalizeClass([
-                    [
-                      {
-                        ['template-library__view--active']: viewMode === 'grid',
-                      },
-                    ],
-                  ])
-                "
+                data-component="template-library__view"
+                :data-active="viewMode === 'grid'"
                 type="button"
                 :aria-pressed="viewMode === 'grid'"
                 :class="[
@@ -633,15 +592,8 @@ onScopeDispose(() => {
                 {{ trans('designer.templateLibrary.gridView') }}
               </button>
               <button
-                :data-component="
-                  normalizeClass([
-                    [
-                      {
-                        ['template-library__view--active']: viewMode === 'list',
-                      },
-                    ],
-                  ])
-                "
+                data-component="template-library__view"
+                :data-active="viewMode === 'list'"
                 type="button"
                 :aria-pressed="viewMode === 'list'"
                 :class="[
@@ -724,15 +676,8 @@ onScopeDispose(() => {
                 <span>{{ section.entries.length }}</span>
               </h4>
               <div
-                :data-component="
-                  normalizeClass([
-                    [
-                      {
-                        ['template-library__cards--list']: viewMode === 'list',
-                      },
-                    ],
-                  ])
-                "
+                data-component="template-library__cards"
+                :data-view="viewMode"
                 class="grid gap-2 [grid-template-columns:repeat(auto-fill,_minmax(170px,_1fr))]"
                 :class="[
                   bem('template-library__cards'),
@@ -744,17 +689,8 @@ onScopeDispose(() => {
                 <button
                   v-for="entry in section.entries"
                   :key="`${section.providerId}:${entry.id}`"
-                  :data-component="
-                    normalizeClass([
-                      [
-                        'template-library__card',
-                        {
-                          ['template-library__card--active']:
-                            selectedEntry === entry,
-                        },
-                      ],
-                    ])
-                  "
+                  data-component="template-library__card"
+                  :data-active="selectedEntry === entry"
                   type="button"
                   class="relative flex flex-col min-w-0 overflow-hidden border border-edge rounded-lg bg-panel text-ink text-left cursor-pointer p-0 hover:[border-color:var(--td-brand-color)] hover:[transform:translateY(-2px)] hover:[box-shadow:0_5px_16px_var(--color-shadow-soft)]"
                   :class="[
@@ -1049,44 +985,44 @@ onScopeDispose(() => {
 </template>
 
 <style scoped>
-[data-component~='template-library__filters'] h3 {
+[data-component='template-library__filters'] h3 {
   margin: 0 8px 20px;
   font-size: 14px;
 }
 
-[data-component~='template-library__filter-group'] h4 {
+[data-component='template-library__filter-group'] h4 {
   margin: 0 8px 8px;
   color: var(--color-ink-dim);
   font-size: 11px;
 }
 
-[data-component~='template-library__filter'] span:first-child {
+[data-component='template-library__filter'] span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-[data-component~='template-library__filter']
-  + [data-component~='template-library__filter'] {
+[data-component='template-library__filter']
+  + [data-component='template-library__filter'] {
   margin-top: 4px;
 }
-[data-component~='template-library__filter']:not(
-    [data-component~='template-library__filter--active']
+[data-component='template-library__filter']:not(
+    [data-component='template-library__filter'][data-active='true']
   ):hover {
   background: var(--td-bg-color-container-hover);
   color: var(--color-ink);
 }
-[data-component~='template-library__filter--active'] {
+[data-component='template-library__filter'][data-active='true'] {
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
 }
 
-[data-component~='template-library__search-icon'] {
+[data-component='template-library__search-icon'] {
   width: 16px;
   height: 16px;
   color: var(--color-ink-dim);
 }
 
-[data-component~='template-library__compact-filters'] select {
+[data-component='template-library__compact-filters'] select {
   min-width: 0;
   flex: 1;
   padding: 6px;
@@ -1096,8 +1032,8 @@ onScopeDispose(() => {
   color: var(--color-ink);
 }
 
-[data-component~='template-library__view-switch'] button,
-[data-component~='template-library__preview-controls'] button {
+[data-component='template-library__view-switch'] button,
+[data-component='template-library__preview-controls'] button {
   padding: 5px 8px;
   border: 0;
   border-radius: 4px;
@@ -1105,93 +1041,93 @@ onScopeDispose(() => {
   color: var(--color-ink-dim);
   cursor: pointer;
 }
-[data-component~='template-library__view-switch']
-  [data-component~='template-library__view--active'] {
+[data-component='template-library__view-switch']
+  [data-component='template-library__view'][data-active='true'] {
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
 }
 
-[data-component~='template-library__section-title'] span {
+[data-component='template-library__section-title'] span {
   color: var(--color-ink-dim);
   font-size: 11px;
   font-weight: 400;
 }
 
-[data-component~='template-library__cards--list'] {
+[data-component='template-library__cards'][data-view='list'] {
   grid-template-columns: 1fr;
 }
-[data-component~='template-library__card'] {
+[data-component='template-library__card'] {
   transition:
     border-color 0.15s,
     box-shadow 0.15s,
     transform 0.15s;
 }
 
-[data-component~='template-library__card--active'] {
+[data-component='template-library__card'][data-active='true'] {
   border-color: var(--td-brand-color);
   box-shadow: 0 0 0 1px var(--td-brand-color);
 }
-[data-component~='template-library__card']:focus-visible,
-[data-component~='template-library__filter']:focus-visible,
-[data-component~='template-library'] button:focus-visible,
-[data-component~='template-library'] select:focus-visible {
+[data-component='template-library__card']:focus-visible,
+[data-component='template-library__filter']:focus-visible,
+[data-component='template-library'] button:focus-visible,
+[data-component='template-library'] select:focus-visible {
   outline: 2px solid var(--td-brand-color);
   outline-offset: 2px;
 }
-[data-component~='template-library__card-art'] {
+[data-component='template-library__card-art'] {
   background: linear-gradient(
     135deg,
     var(--td-brand-color-light),
     var(--color-panel-2)
   );
 }
-[data-component~='template-library__card-art'] svg {
+[data-component='template-library__card-art'] svg {
   width: 32px;
   height: 32px;
   opacity: 0.7;
 }
 
-[data-component~='template-library__card-description'] {
+[data-component='template-library__card-description'] {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-[data-component~='template-library__card-meta'] span,
-[data-component~='template-library__preview-meta'] span {
+[data-component='template-library__card-meta'] span,
+[data-component='template-library__preview-meta'] span {
   padding: 3px 7px;
   border-radius: 4px;
   background: var(--color-panel-2);
 }
 
-[data-component~='template-library__cards--list']
-  [data-component~='template-library__card'] {
+[data-component='template-library__cards'][data-view='list']
+  [data-component='template-library__card'] {
   flex-direction: row;
   align-items: stretch;
 }
-[data-component~='template-library__cards--list']
-  [data-component~='template-library__card-art'] {
+[data-component='template-library__cards'][data-view='list']
+  [data-component='template-library__card-art'] {
   flex: 0 0 78px;
   width: 78px;
   height: auto;
   min-height: 78px;
 }
-[data-component~='template-library__cards--list']
-  [data-component~='template-library__card-body'] {
+[data-component='template-library__cards'][data-view='list']
+  [data-component='template-library__card-body'] {
   padding-right: 60px;
 }
 
-[data-component~='template-library__empty'],
-[data-component~='template-library__loading'],
-[data-component~='template-library__state'] {
+[data-component='template-library__empty'],
+[data-component='template-library__loading'],
+[data-component='template-library__state'] {
   padding: 24px;
   color: var(--color-ink-dim);
 }
-[data-component~='template-library__empty'] p,
-[data-component~='template-library__state'] p {
+[data-component='template-library__empty'] p,
+[data-component='template-library__state'] p {
   margin: 0;
 }
 
-[data-component~='template-library__summary'] {
+[data-component='template-library__summary'] {
   flex: none;
   margin: 0;
   padding-top: 12px;
@@ -1199,21 +1135,21 @@ onScopeDispose(() => {
   font-size: 11px;
 }
 
-[data-component~='template-library__preview-meta'] span {
+[data-component='template-library__preview-meta'] span {
   background: var(--color-panel);
 }
 
-[data-component~='template-library__preview-controls'] button:hover {
+[data-component='template-library__preview-controls'] button:hover {
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
 }
-[data-component~='template-library__preview-controls'] button:disabled {
+[data-component='template-library__preview-controls'] button:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
-[data-component~='template-library__spinner'],
-[data-component~='template-library__spin'] {
+[data-component='template-library__spinner'],
+[data-component='template-library__spin'][data-spinning='true'] {
   animation: template-library-spin 1s linear infinite;
 }
 @keyframes template-library-spin {
@@ -1222,45 +1158,45 @@ onScopeDispose(() => {
   }
 }
 @media (max-width: 1100px) {
-  [data-component~='template-library__filters'] {
+  [data-component='template-library__filters'] {
     display: none;
   }
-  [data-component~='template-library__compact-filters'] {
+  [data-component='template-library__compact-filters'] {
     display: flex;
   }
 }
 @media (max-width: 700px) {
-  [data-component~='template-library__browse'] {
+  [data-component='template-library__browse'] {
     padding: 14px;
   }
-  [data-component~='template-library__preview'] {
+  [data-component='template-library__preview'] {
     display: none;
     flex: 1;
     min-width: 0;
     border-left: 0;
     padding: 14px;
   }
-  [data-component~='template-library--mobile-preview']
-    [data-component~='template-library__browse'] {
+  [data-component='template-library'][data-mobile-preview='true']
+    [data-component='template-library__browse'] {
     display: none;
   }
-  [data-component~='template-library--mobile-preview']
-    [data-component~='template-library__preview'] {
+  [data-component='template-library'][data-mobile-preview='true']
+    [data-component='template-library__preview'] {
     display: flex;
   }
-  [data-component~='template-library__back'] {
+  [data-component='template-library__back'] {
     display: block;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-component~='template-library__card'] {
+  [data-component='template-library__card'] {
     transition: none;
   }
-  [data-component~='template-library__card']:hover {
+  [data-component='template-library__card']:hover {
     transform: none;
   }
-  [data-component~='template-library__spinner'],
-  [data-component~='template-library__spin'] {
+  [data-component='template-library__spinner'],
+  [data-component='template-library__spin'][data-spinning='true'] {
     animation: none;
   }
 }

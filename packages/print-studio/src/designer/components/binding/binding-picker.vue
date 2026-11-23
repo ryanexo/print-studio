@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, normalizeClass, ref } from 'vue'
+import { computed, h, ref } from 'vue'
 
 import type {
   ActionProps,
@@ -307,17 +307,8 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
               <button
                 v-for="variable in documentVariables"
                 :key="variable.name"
-                :data-component="
-                  normalizeClass([
-                    [
-                      'binding-picker__variable',
-                      {
-                        ['binding-picker__variable--selected']:
-                          selectedPath === `$document.${variable.name}`,
-                      },
-                    ],
-                  ])
-                "
+                data-component="binding-picker__variable"
+                :data-selected="selectedPath === `$document.${variable.name}`"
                 type="button"
                 class="flex items-center gap-2 w-full rounded text-left text-xs cursor-pointer hover:bg-panel-3"
                 :class="[
@@ -692,16 +683,16 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
 </template>
 
 <style scoped>
-[data-component~='binding-picker__main'] {
+[data-component='binding-picker__main'] {
   grid-template-columns: minmax(0, 230px) minmax(0, 1fr) minmax(0, 300px);
 }
-[data-component~='binding-picker__source'],
-[data-component~='binding-picker__variable'] {
+[data-component='binding-picker__source'],
+[data-component='binding-picker__variable'] {
   margin-bottom: 5px;
   padding: 10px 8px;
 }
-[data-component~='binding-picker__source-icon'],
-[data-component~='binding-picker__selection-icon'] {
+[data-component='binding-picker__source-icon'],
+[data-component='binding-picker__selection-icon'] {
   display: flex;
   width: 34px;
   height: 34px;
@@ -712,12 +703,12 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   background: var(--color-accent-soft);
   color: var(--color-accent);
 }
-[data-component~='binding-picker__variable--selected'] {
+[data-component='binding-picker__variable'][data-selected='true'] {
   color: var(--color-accent);
   background: var(--color-accent-soft);
 }
-[data-component~='binding-picker__count'],
-[data-component~='binding-picker__type'] {
+[data-component='binding-picker__count'],
+[data-component='binding-picker__type'] {
   flex-shrink: 0;
   padding: 2px 6px;
   border: 1px solid var(--color-edge);
@@ -725,7 +716,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   color: var(--color-ink-dim);
   font-size: 10px;
 }
-[data-component~='binding-picker__overview'] {
+[data-component='binding-picker__overview'] {
   display: flex;
   flex-shrink: 0;
   gap: 14px;
@@ -736,7 +727,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   border-radius: 8px;
   background: var(--color-panel-2);
 }
-[data-component~='binding-picker__overview-icon'] {
+[data-component='binding-picker__overview-icon'] {
   display: flex;
   width: 50px;
   height: 50px;
@@ -747,18 +738,18 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   background: var(--color-accent-soft);
   color: var(--color-accent);
 }
-[data-component~='binding-picker__overview-title'] {
+[data-component='binding-picker__overview-title'] {
   display: block;
   overflow-wrap: anywhere;
   font-size: 15px;
 }
-[data-component~='binding-picker__overview-description'] {
+[data-component='binding-picker__overview-description'] {
   margin: 4px 0 0;
   color: var(--color-ink-dim);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-[data-component~='binding-picker__metadata'] {
+[data-component='binding-picker__metadata'] {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 12px;
@@ -767,19 +758,19 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   font-size: 11px;
   overflow-wrap: anywhere;
 }
-[data-component~='binding-picker__fields-heading'] {
+[data-component='binding-picker__fields-heading'] {
   padding: 16px 16px 12px;
   border-bottom: 1px solid var(--color-edge);
 }
-[data-component~='binding-picker__fields-heading'] strong {
+[data-component='binding-picker__fields-heading'] strong {
   font-size: 13px;
 }
-[data-component~='binding-picker__fields-heading'] p {
+[data-component='binding-picker__fields-heading'] p {
   margin: 6px 0 0;
   color: var(--color-ink-dim);
   font-size: 11px;
 }
-[data-component~='binding-picker__selection-card'] {
+[data-component='binding-picker__selection-card'] {
   display: flex;
   width: 100%;
   align-items: center;
@@ -789,23 +780,23 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   border-radius: 6px;
   background: var(--color-panel);
 }
-[data-component~='binding-picker__selection-card'] strong,
-[data-component~='binding-picker__selection-card'] code {
+[data-component='binding-picker__selection-card'] strong,
+[data-component='binding-picker__selection-card'] code {
   display: block;
   overflow-wrap: anywhere;
 }
-[data-component~='binding-picker__selection-card'] strong {
+[data-component='binding-picker__selection-card'] strong {
   font-size: 13px;
   font-weight: 600;
 }
-[data-component~='binding-picker__selection-card'] code,
-[data-component~='binding-picker__expression'] {
+[data-component='binding-picker__selection-card'] code,
+[data-component='binding-picker__expression'] {
   margin-top: 4px;
   color: var(--color-ink-dim);
   font-size: 11px;
   user-select: text;
 }
-[data-component~='binding-picker__preview'] output {
+[data-component='binding-picker__preview'] output {
   min-height: 48px;
   max-height: 160px;
   overflow-y: auto;
@@ -818,7 +809,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   user-select: text;
   font-size: 13px;
 }
-[data-component~='binding-picker__valid'] {
+[data-component='binding-picker__valid'] {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -828,7 +819,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   color: var(--td-success-color);
   font-size: 12px;
 }
-[data-component~='binding-picker__actions'] {
+[data-component='binding-picker__actions'] {
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
@@ -838,26 +829,26 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   border-top: 1px solid var(--color-edge);
   background: var(--color-panel-2);
 }
-[data-component~='binding-picker__action-buttons'] {
+[data-component='binding-picker__action-buttons'] {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
 }
 @media (max-width: 800px) {
-  [data-component~='binding-picker__main'] {
+  [data-component='binding-picker__main'] {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 3fr);
   }
 }
 @media (max-width: 560px) {
-  [data-component~='binding-picker__main'] {
+  [data-component='binding-picker__main'] {
     display: flex;
     flex-direction: column;
     overflow-y: auto;
   }
 
-  [data-component~='binding-picker__sources'],
-  [data-component~='binding-picker__fields'],
-  [data-component~='binding-picker__details'] {
+  [data-component='binding-picker__sources'],
+  [data-component='binding-picker__fields'],
+  [data-component='binding-picker__details'] {
     flex: none;
     max-height: 360px;
   }

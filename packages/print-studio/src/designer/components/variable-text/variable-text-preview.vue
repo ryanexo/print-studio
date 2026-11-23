@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, normalizeClass } from 'vue'
+import { computed } from 'vue'
 
 import { useClassPrefix } from '@/composables/use-class-prefix'
 import { parseTemplateSegments } from '@/core/binding-expression'
@@ -33,14 +33,8 @@ const segments = computed(() => {
     <template v-for="(segment, index) in segments" :key="index">
       <span
         v-if="segment.variable"
-        :data-component="
-          normalizeClass([
-            [
-              'variable-text__chip',
-              { ['variable-text__chip--invalid']: segment.variable.invalid },
-            ],
-          ])
-        "
+        data-component="variable-text__chip"
+        :data-invalid="segment.variable.invalid"
         :class="[
           bem('variable-text__chip'),
           { [bem('variable-text__chip--invalid')]: segment.variable.invalid },

@@ -54,7 +54,7 @@ describe('BaseDialog', () => {
       closeOnOverlayClick: true,
     })
     expect(
-      document.querySelector('[data-component~="base-dialog__close"]'),
+      document.querySelector('[data-component="base-dialog__close"]'),
     ).toBeNull()
     wrapper.findComponent(Dialog).vm.$emit('close', { trigger: 'overlay' })
     document.activeElement?.dispatchEvent(
@@ -254,7 +254,7 @@ describe('BaseDialog', () => {
     await wrapper.setProps({ confirmLoading: false })
     const textarea = document.createElement('textarea')
     document
-      .querySelector('[data-component~="base-dialog__content"]')
+      .querySelector('[data-component="base-dialog__content"]')
       ?.append(textarea)
     textarea.dispatchEvent(
       new KeyboardEvent('keydown', {
@@ -400,17 +400,19 @@ describe('BaseDialog', () => {
     await flushPromises()
 
     expect(
-      document.querySelector('[data-component~="base-dialog-host--flush"]'),
+      document.querySelector(
+        '[data-component="base-dialog-host"][data-flush="true"]',
+      ),
     ).not.toBeNull()
     expect(
       document.querySelector('[data-dialog-panel]')?.getAttribute('style'),
     ).toContain('height: 500px')
     expect(
-      document.querySelector('[data-component~="base-dialog__heading"]')
+      document.querySelector('[data-component="base-dialog__heading"]')
         ?.textContent,
     ).toBe('Custom title')
     expect(
-      document.querySelector('[data-component~="base-dialog__header-actions"]')
+      document.querySelector('[data-component="base-dialog__header-actions"]')
         ?.textContent,
     ).toBe('Print')
     expect(document.querySelector('.t-dialog__footer')?.textContent).toBe(

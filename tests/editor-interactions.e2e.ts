@@ -254,10 +254,10 @@ test('uses themed surfaces and selection colors across the designer', async ({
 
   const selectedLayer = page.locator(`[data-layer-id="${nodeId}"]`)
   const selectedTab = page.locator(
-    '[data-component~="pages-panel__tab"][aria-selected="true"]',
+    '[data-component="pages-panel__tab"][aria-selected="true"]',
   )
   const heading = page
-    .locator('[data-component~="form-block__header"]:visible')
+    .locator('[data-component="form-block__header"]:visible')
     .first()
   const menu = page.locator('[data-menu-label="排版"]')
   for (const selection of [selectedLayer, selectedTab]) {
@@ -278,9 +278,9 @@ test('uses themed surfaces and selection colors across the designer', async ({
     store.selection.set([table.id])
     store.ui.openDialog('element')
   })
-  const settings = page.locator('[data-component~="settings-workspace"]')
+  const settings = page.locator('[data-component="settings-workspace"]')
   const selectedSetting = settings.locator(
-    '[data-component~="settings-workspace__navigation"] [aria-current="page"]',
+    '[data-component="settings-workspace__navigation"] [aria-current="page"]',
   )
   await expect(selectedSetting).toHaveCSS(
     'background-color',
@@ -461,11 +461,11 @@ test('keeps the active thumbnail visible when scrolling the print preview', asyn
     await ctx.commands.execute('export.preview')
   }, count)
 
-  const list = page.locator('[data-component~="preview-dialog__page-list"]')
+  const list = page.locator('[data-component="preview-dialog__page-list"]')
   const thumbnails = list.locator(
-    '[data-component~="preview-dialog__thumbnail"]',
+    '[data-component="preview-dialog__thumbnail"]',
   )
-  const frame = page.locator('iframe[data-test-part~="preview-dialog__frame"]')
+  const frame = page.locator('iframe[data-test-part="preview-dialog__frame"]')
   await expect(thumbnails).toHaveCount(count)
   await expect(thumbnails.first()).toHaveAttribute('aria-current', 'page')
   await thumbnails.first().click({ trial: true })
@@ -503,7 +503,7 @@ test('updates the print preview workspace when switching themes', async ({
     await ctx.commands.execute('export.preview')
   })
 
-  const frame = page.locator('iframe[data-test-part~="preview-dialog__frame"]')
+  const frame = page.locator('iframe[data-test-part="preview-dialog__frame"]')
   await expect(frame).toBeVisible()
   async function previewColors() {
     return frame.evaluate((frame: HTMLIFrameElement) => {
@@ -605,6 +605,58 @@ test('opens submenus for hover and keyboard focus without retaining mouse focus'
   await page.keyboard.press('Tab')
   await trigger.focus()
   await expect(submenuItem).toBeVisible()
+})
+
+test('lets clicks pass through locked elements and restores them after unlocking', async ({
+  page,
+}) => {
+  const ids = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const bounds = { height: 35, width: 60, x: 20, y: 20 }
+    const lower = store.element.add('rect', bounds)
+    const upper = store.element.add('line', {
+      points: [
+        { x: 20, y: 37.5 },
+        { x: 80, y: 37.5 },
+      ],
+    })
+    if (!lower || !upper) {
+      throw new Error('Missing overlapping element fixtures')
+    }
+    store.element.update(upper.id, { locked: true })
+    store.selection.clear()
+    return { lower: lower.id, upper: upper.id }
+  })
+  const lower = page.locator(`[data-element-id="${ids.lower}"]`)
+  const upper = page.locator(`[data-element-id="${ids.upper}"]`)
+  const lowerBounds = await lower.boundingBox()
+  const lineBounds = await upper.locator('div').last().boundingBox()
+  if (!lowerBounds || !lineBounds) {
+    throw new Error('Missing overlapping element bounds')
+  }
+  expect(lowerBounds.x + lowerBounds.width / 2).toBeCloseTo(
+    lineBounds.x + lineBounds.width / 2,
+    0,
+  )
+  expect(lowerBounds.y + lowerBounds.height / 2).toBeCloseTo(
+    lineBounds.y + lineBounds.height / 2,
+    0,
+  )
+
+  await lower.click()
+  await expect
+    .poll(() => page.evaluate(() => window.__designer.store().selection.ids))
+    .toEqual([ids.lower])
+
+  await page.evaluate((id) => {
+    const store = window.__designer.store()
+    store.selection.clear()
+    store.element.toggleFlag(id, 'locked')
+  }, ids.upper)
+  await upper.locator('div').last().click()
+  await expect
+    .poll(() => page.evaluate(() => window.__designer.store().selection.ids))
+    .toEqual([ids.upper])
 })
 
 test('saves inline text on selection changes and keeps cancel and undo working', async ({
@@ -768,9 +820,9 @@ test('shows a transparent canvas editor with a compact variable button', async (
   })
   const text = page.locator(`[data-element-id="${id}"]`)
   await text.dblclick()
-  const field = text.locator('[data-component~="variable-text-canvas-editor"]')
-  const editor = field.locator('[data-component~="variable-text__editor"]')
-  const actions = field.locator('[data-component~="variable-text__actions"]')
+  const field = text.locator('[data-part="variable-text-canvas-editor"]')
+  const editor = field.locator('[data-component="variable-text__editor"]')
+  const actions = field.locator('[data-component="variable-text__actions"]')
   await expect(field).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect(editor).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   const fieldBounds = await field.boundingBox()
@@ -799,12 +851,12 @@ test('shows a transparent canvas editor with a compact variable button', async (
     )
   }
   await field.getByRole('button', { name: '插入变量' }).click()
-  const picker = page.locator('[data-test-part~="binding-picker"]')
+  const picker = page.locator('[data-test-part="binding-picker"]')
   await expect(picker).toBeVisible()
   await picker.getByRole('button', { name: '当前页码' }).click()
   await picker.getByRole('button', { name: '应用' }).click()
   await expect(editor).toBeFocused()
-  const chip = editor.locator('[data-component~="variable-text__chip"]')
+  const chip = editor.locator('[data-component="variable-text__chip"]')
   await expect(chip).toHaveText('当前页码')
   await expect(chip).toHaveCSS('background-color', 'rgb(226, 238, 255)')
   await expect(chip).toHaveCSS('color', 'rgb(23, 74, 139)')
@@ -813,7 +865,7 @@ test('shows a transparent canvas editor with a compact variable button', async (
     .poll(() => readText(page, id))
     .toBe('Original{{ $document.pageNumber }}')
   const previewChip = text.locator(
-    '[data-test-part~="variable-text-preview"] [data-component~="variable-text__chip"]',
+    '[data-test-part="variable-text-preview"] [data-component="variable-text__chip"]',
   )
   await expect(previewChip).toHaveCSS('background-color', 'rgb(226, 238, 255)')
   await expect(previewChip).toHaveCSS('color', 'rgb(23, 74, 139)')
@@ -839,7 +891,7 @@ test('keeps continuous and composed text input in element settings', async ({
     '[data-inspector-key="text"] [contenteditable="true"]',
   )
   const field = editor.locator('..')
-  const actions = field.locator('[data-component~="variable-text__actions"]')
+  const actions = field.locator('[data-component="variable-text__actions"]')
   const actionsBounds = await actions.boundingBox()
   expect(actionsBounds?.height).toBeLessThanOrEqual(32)
   await editor.fill('')
@@ -995,7 +1047,7 @@ test('previews only the dragged Inspector section in its current state', async (
   const header = page.locator('[data-dock-tab="control"]')
   const section = page.locator('[data-dock-group]').filter({ has: header })
   const preview = page.locator(
-    '[data-component~="panel-dock__floating--dragging"]',
+    '[data-part="panel-dock__floating"][data-dragging="true"]',
   )
   for (const expanded of [true, false]) {
     if (!expanded) {
@@ -1011,7 +1063,7 @@ test('previews only the dragged Inspector section in its current state', async (
     await page.mouse.move(grip.x - 260, grip.y + 50, { steps: 5 })
     await expect(preview).toBeVisible()
     await expect(
-      preview.locator('[data-test-part~="panel-column__bar"]'),
+      preview.locator('[data-test-part="panel-column__bar"]'),
     ).toHaveCount(0)
     await expect(preview.locator('[data-dock-tab="control"]')).toHaveAttribute(
       'aria-expanded',
@@ -1038,9 +1090,9 @@ test('paints the dragged Inspector above an overlapping drop target', async ({
   const layersTab = page.locator('[data-dock-tab="layers"]')
   const target = page.locator('[data-dock-group]').filter({ has: layersTab })
   const dragged = page.locator(
-    '[data-component~="panel-dock__floating--dragging"]',
+    '[data-part="panel-dock__floating"][data-dragging="true"]',
   )
-  const placeholder = page.locator('[data-component~="panel-dock__preview"]')
+  const placeholder = page.locator('[data-component="panel-dock__preview"]')
   const grip = await documentTab.boundingBox()
   if (!grip) {
     throw new Error('Missing document panel header')
@@ -1066,10 +1118,10 @@ test('paints the dragged Inspector above an overlapping drop target', async ({
 
   const paintOrder = await page.evaluate(({ x, y }) => {
     const draggedPanel = document.querySelector<HTMLElement>(
-      '[data-component~="panel-dock__floating--dragging"]',
+      '[data-part="panel-dock__floating"][data-dragging="true"]',
     )
     const dropTarget = document.querySelector<HTMLElement>(
-      '[data-component~="panel-dock__preview"]',
+      '[data-component="panel-dock__preview"]',
     )
     if (!draggedPanel || !dropTarget) {
       throw new Error('Missing overlapping drag feedback')
@@ -1113,12 +1165,12 @@ test('fills a single section in docked and resizable floating panels', async ({
       { placement: 'float', x: 100, y: 100 },
     )
   })
-  const floating = page.locator('[data-component~="panel-dock__floating"]')
+  const floating = page.locator('[data-part="panel-dock__floating"]')
   const group = floating.locator('[data-dock-group]')
-  const groups = floating.locator('[data-component~="panel-column__groups"]')
+  const groups = floating.locator('[data-component="panel-column__groups"]')
   await expect(floating).toBeVisible()
   await expect(
-    floating.locator('[data-test-part~="panel-column__row-resize"]'),
+    floating.locator('[data-test-part="panel-column__row-resize"]'),
   ).toHaveCount(0)
 
   async function expectFilled(): Promise<number> {
@@ -1133,7 +1185,7 @@ test('fills a single section in docked and resizable floating panels', async ({
 
   const initialHeight = await expectFilled()
   const corner = await floating
-    .locator('[data-test-part~="panel-column__corner"]')
+    .locator('[data-test-part="panel-column__corner"]')
     .boundingBox()
   if (!corner) {
     throw new Error('Missing floating resize handle')
@@ -1150,11 +1202,11 @@ test('fills a single section in docked and resizable floating panels', async ({
   expect(await expectFilled()).toBeGreaterThan(initialHeight + 70)
 
   await group.getByRole('button', { name: '停靠到面板栏' }).click()
-  const docked = page.locator('[data-test-part~="panel-column"]').filter({
+  const docked = page.locator('[data-test-part="panel-column"]').filter({
     has: page.locator('[data-dock-tab="control"]'),
   })
   const dockedContainer = await docked
-    .locator('[data-component~="panel-column__groups"]')
+    .locator('[data-component="panel-column__groups"]')
     .boundingBox()
   const dockedGroup = await docked.locator('[data-dock-group]').boundingBox()
   if (!dockedContainer || !dockedGroup) {
@@ -1166,7 +1218,7 @@ test('fills a single section in docked and resizable floating panels', async ({
 test('resizes the document and layers sections, preserves the minimum, and resets height', async ({
   page,
 }) => {
-  const handles = page.locator('[data-test-part~="panel-column__row-resize"]')
+  const handles = page.locator('[data-test-part="panel-column__row-resize"]')
   await expect(handles).toHaveCount(3)
   const section = page
     .locator('[data-dock-group]')
@@ -1225,7 +1277,7 @@ test('resizes the document and layers sections, preserves the minimum, and reset
   await page.mouse.move(x, y + 500, { steps: 5 })
   await page.mouse.up()
   const groupsContainer = page
-    .locator('[data-component~="panel-column__groups"]')
+    .locator('[data-component="panel-column__groups"]')
     .first()
   const containerMetrics = await groupsContainer.evaluate((element) => {
     return {
@@ -1252,10 +1304,10 @@ test('keeps multiple sections within a shrinking floating panel', async ({
       { placement: 'float', x: 100, y: 100 },
     )
   })
-  const floating = page.locator('[data-component~="panel-dock__floating"]')
-  const groups = floating.locator('[data-component~="panel-column__groups"]')
+  const floating = page.locator('[data-part="panel-dock__floating"]')
+  const groups = floating.locator('[data-component="panel-column__groups"]')
   const corner = await floating
-    .locator('[data-test-part~="panel-column__corner"]')
+    .locator('[data-test-part="panel-column__corner"]')
     .boundingBox()
   if (!corner) {
     throw new Error('Missing floating resize handle')
@@ -1317,7 +1369,7 @@ test('keeps the page in view when changing the hand tool zoom', async ({
       y: (element.scrollTop + element.clientHeight / 2) / view.pxPerMm,
     }
   })
-  const zoom = page.locator('[data-test-part~="options-bar"] input').first()
+  const zoom = page.locator('[data-test-part="options-bar"] input').first()
   await zoom.fill('125')
   await zoom.press('Tab')
   await expect

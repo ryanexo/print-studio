@@ -360,8 +360,8 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
 </template>
 
 <style scoped>
-[data-component~='pages-panel__tab']:focus-visible,
-[data-component~='pages-panel__primary']:focus-visible {
+[data-component='pages-panel__tab']:focus-visible,
+[data-component='pages-panel__primary']:focus-visible {
   outline: 1px solid var(--color-focus-border);
   outline-offset: -2px;
 }

@@ -63,11 +63,26 @@ function mountFormatterEditor(
 }
 
 describe('variable text field', () => {
+  it('keeps component identities fixed while state changes', async () => {
+    const wrapper = mountField('{{ missing.value }}')
+    const chip = wrapper.get('[data-component="variable-text__chip"]')
+
+    expect(wrapper.attributes('data-component')).toBe('variable-text')
+    expect(chip.attributes('data-invalid')).toBe('true')
+    await wrapper.setProps({ disabled: true, multiline: true })
+
+    expect(wrapper.attributes('data-component')).toBe('variable-text')
+    expect(wrapper.attributes('data-disabled')).toBe('true')
+    expect(wrapper.attributes('data-multiline')).toBe('true')
+    expect(chip.attributes('data-component')).toBe('variable-text__chip')
+    expect(chip.attributes('data-invalid')).toBe('true')
+  })
+
   it('replaces the complete value including chips, multiline text and empty input', async () => {
     const wrapper = mountField('Old {{ $document.pageNumber }}', {
       multiline: true,
     })
-    const element = wrapper.get('[data-component~="variable-text__editor"]')
+    const element = wrapper.get('[data-component="variable-text__editor"]')
       .element as HTMLElement
     const control = getTextInput(element)
     const value = 'New\n{{ $document.pageCount }}'
@@ -76,14 +91,14 @@ describe('variable text field', () => {
     control?.write(value)
     await nextTick()
     expect(control?.read()).toBe(value)
-    expect(wrapper.get('[data-component~="variable-text__chip"]').text()).toBe(
+    expect(wrapper.get('[data-component="variable-text__chip"]').text()).toBe(
       '总页数',
     )
     control?.write('')
     await nextTick()
     expect(control?.read()).toBe('')
     expect(
-      wrapper.findAll('[data-component~="variable-text__chip"]'),
+      wrapper.findAll('[data-component="variable-text__chip"]'),
     ).toHaveLength(0)
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([''])
   })
@@ -93,7 +108,7 @@ describe('variable text field', () => {
     (mode) => {
       const source = 'Original {{ $document.pageNumber }}'
       const wrapper = mountField(source, { [mode]: true })
-      const element = wrapper.get('[data-component~="variable-text__editor"]')
+      const element = wrapper.get('[data-component="variable-text__editor"]')
         .element as HTMLElement
       const control = getTextInput(element)
       expect(control?.editable()).toBe(false)
@@ -108,7 +123,7 @@ describe('variable text field', () => {
     async (mode) => {
       const source = 'A {{ $document.pageNumber }}'
       const wrapper = mountField(source, { [mode]: true })
-      const editor = wrapper.get('[data-component~="variable-text__editor"]')
+      const editor = wrapper.get('[data-component="variable-text__editor"]')
       const range = document.createRange()
       range.selectNodeContents(editor.element)
       document.getSelection()?.removeAllRanges()
@@ -122,15 +137,15 @@ describe('variable text field', () => {
       await editor.trigger('paste', { clipboardData })
 
       expect(wrapper.emitted('update:modelValue')).toBeUndefined()
-      expect(
-        wrapper.get('[data-component~="variable-text__chip"]').text(),
-      ).toBe('当前页码')
+      expect(wrapper.get('[data-component="variable-text__chip"]').text()).toBe(
+        '当前页码',
+      )
     },
   )
 
   it('leaves when clicking a non-focusable surface outside the focused editor', async () => {
     const wrapper = mountField('Draft')
-    const editor = wrapper.get('[data-component~="variable-text__editor"]')
+    const editor = wrapper.get('[data-component="variable-text__editor"]')
     ;(editor.element as HTMLElement).focus()
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
     document.body.dispatchEvent(
@@ -143,7 +158,7 @@ describe('variable text field', () => {
 
   it('renders variables as non-editable atomic chips and keeps the string model', () => {
     const wrapper = mountField('A {{ $document.pageNumber }} B')
-    const chip = wrapper.get('[data-component~="variable-text__chip"]')
+    const chip = wrapper.get('[data-component="variable-text__chip"]')
 
     expect(chip.attributes('contenteditable')).toBe('false')
     expect(chip.attributes('data-expression')).toBe(
@@ -164,9 +179,9 @@ describe('variable text field', () => {
       i18n.global.locale.value = 'en'
       await nextTick()
 
-      expect(
-        wrapper.get('[data-component~="variable-text__chip"]').text(),
-      ).toBe('Page number')
+      expect(wrapper.get('[data-component="variable-text__chip"]').text()).toBe(
+        'Page number',
+      )
       expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     } finally {
       i18n.global.locale.value = previousLocale
@@ -177,7 +192,7 @@ describe('variable text field', () => {
 
   it('removes a whole chip with one Backspace and never edits its characters', async () => {
     const wrapper = mountField('A{{ $document.pageNumber }}B')
-    const editor = wrapper.get('[data-component~="variable-text__editor"]')
+    const editor = wrapper.get('[data-component="variable-text__editor"]')
     const trailing = editor.element.lastChild as Text
     const range = document.createRange()
     range.setStart(trailing, 0)
@@ -190,14 +205,14 @@ describe('variable text field', () => {
     await nextTick()
 
     expect(
-      wrapper.find('[data-component~="variable-text__chip"]').exists(),
+      wrapper.find('[data-component="variable-text__chip"]').exists(),
     ).toBe(false)
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['AB'])
   })
 
   it('restores pasted expressions as chips and strips newlines in single-line mode', async () => {
     const wrapper = mountField('')
-    const editor = wrapper.get('[data-component~="variable-text__editor"]')
+    const editor = wrapper.get('[data-component="variable-text__editor"]')
     const clipboardData = {
       getData: () => 'x\n{{ $document.pageCount }}',
     }
@@ -205,7 +220,7 @@ describe('variable text field', () => {
     await editor.trigger('paste', { clipboardData })
 
     expect(
-      wrapper.findAll('[data-component~="variable-text__chip"]'),
+      wrapper.findAll('[data-component="variable-text__chip"]'),
     ).toHaveLength(1)
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([
       'x {{ $document.pageCount }}',
@@ -214,9 +229,7 @@ describe('variable text field', () => {
 
   it('updates the chip expression when its formatter changes', async () => {
     const wrapper = mountField('{{ $document.now }}')
-    await wrapper
-      .get('[data-component~="variable-text__chip"]')
-      .trigger('click')
+    await wrapper.get('[data-component="variable-text__chip"]').trigger('click')
     const formatter = wrapper.getComponent(VariableFormatterEditor)
 
     formatter.vm.$emit('update:variable', {
@@ -229,7 +242,7 @@ describe('variable text field', () => {
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([
       '{{ $document.now | date:HH:mm }}',
     ])
-    expect(wrapper.get('[data-component~="variable-text__chip"]').text()).toBe(
+    expect(wrapper.get('[data-component="variable-text__chip"]').text()).toBe(
       '输出时间 · 日期时间',
     )
   })

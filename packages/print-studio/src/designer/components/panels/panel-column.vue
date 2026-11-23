@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, normalizeClass } from 'vue'
+import { computed } from 'vue'
 
 import type { PanelColumn, PanelGroup } from '@/designer/stores/types'
 
-import { mergeStudioParts } from '@/composables/studio-part-attrs'
 import { useClassPrefix } from '@/composables/use-class-prefix'
 import { clamp } from '@/core/units'
 import Icon from '@/designer/components/ui/icon.vue'
@@ -193,19 +192,8 @@ function focusColumn(): void {
     v-if="groups.length"
     data-test-part="panel-column"
     v-bind="$attrs"
-    :data-component="
-      mergeStudioParts(
-        $attrs['data-component'],
-        normalizeClass([
-          [
-            {
-              ['panel-column--collapsed']: collapsed,
-              ['panel-column--floating']: column.floating,
-            },
-          ],
-        ]),
-      )
-    "
+    data-component="panel-column"
+    :data-floating="column.floating"
     class="relative flex flex-col shrink-0 min-h-0 h-full border-l border-edge bg-panel"
     :class="[
       bem('panel-column'),
@@ -294,17 +282,12 @@ function focusColumn(): void {
     >
       <template v-for="group in groups" :key="group.id">
         <panel-group-view
-          :data-component="
-            normalizeClass([
-              {
-                ['panel-column__content-sized']:
-                  !collapsed &&
-                  !group.collapsed &&
-                  expandedGroups.length > 1 &&
-                  usesContentHeight(group) &&
-                  !allContentSized,
-              },
-            ])
+          :data-content-sized="
+            !collapsed &&
+            !group.collapsed &&
+            expandedGroups.length > 1 &&
+            usesContentHeight(group) &&
+            !allContentSized
           "
           :column="column"
           :group="group"
@@ -365,22 +348,22 @@ function focusColumn(): void {
 </template>
 
 <style scoped>
-[data-component~='panel-column__content-sized'] {
+[data-component='panel-group'][data-content-sized='true'] {
   max-height: max(108px, 40%);
 }
 
-[data-component~='panel-column__toggle']:focus-visible {
+[data-component='panel-column__toggle']:focus-visible {
   outline: 1px solid var(--color-focus-border);
   outline-offset: -1px;
 }
 
-[data-component~='panel-column--floating'] {
+[data-component='panel-column'][data-floating='true'] {
   border: 1px solid var(--color-edge-2);
   box-shadow: 0 10px 28px var(--color-shadow);
 }
 
-[data-component~='panel-column--collapsed']
-  [data-component~='panel-column__groups'] {
+[data-component='panel-column'][data-dock-collapsed='true']
+  [data-component='panel-column__groups'] {
   overflow: auto;
   scrollbar-width: none;
 }

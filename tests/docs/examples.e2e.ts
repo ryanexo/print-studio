@@ -190,7 +190,7 @@ test('自定义属性、布局面板和分页输出', async ({ page }) => {
     /width:100mm;height:120mm/,
   )
   const rowsInput = designer
-    .locator('[data-component~="designer-field"]')
+    .locator('[data-component="designer-field"]')
     .filter({ has: designer.getByText('色带数量', { exact: true }) })
     .getByRole('textbox')
   await rowsInput.fill('25')
@@ -199,7 +199,7 @@ test('自定义属性、布局面板和分页输出', async ({ page }) => {
   await expect(result.locator('[data-print-page]')).toHaveCount(3)
   await expect(result.locator('div[style*="border-bottom"]')).toHaveCount(25)
   const yInput = designer
-    .locator('[data-component~="designer-field"]')
+    .locator('[data-component="designer-field"]')
     .filter({ has: designer.getByText('Y', { exact: true }) })
     .getByRole('textbox')
   await yInput.fill('0')
@@ -331,7 +331,7 @@ test('designer 预览在直接调用和文档嵌套时不滚动宿主页面', as
     })
     const designer = example.frameLocator('iframe[title="Print Studio"]')
     await expect(
-      designer.locator('[data-component~="preview-dialog__page-input"]'),
+      designer.locator('[data-component="preview-dialog__page-input"]'),
     ).toBeEnabled()
     expect(await page.evaluate(() => window.scrollY)).toBe(initialScroll)
   }

@@ -252,7 +252,7 @@ describe('embedded startup loading', () => {
     expect(wrapper.emitted('ready')).toBeUndefined()
     expect(wrapper.find('[role=progressbar]').isVisible()).toBe(false)
     await wrapper
-      .get('[data-component~="startup-loading__retry"]')
+      .get('[data-component="startup-loading__retry"]')
       .trigger('click')
     expect(onRetry).toHaveBeenCalledOnce()
   })
@@ -295,6 +295,19 @@ describe('embedded startup loading', () => {
 })
 
 describe('startup loading lifecycle', () => {
+  it.each([false, true])(
+    'keeps the loading identity fixed when fullscreen is %s',
+    (fullscreen) => {
+      const parent = document.createElement('div')
+      const loading = createStartupLoading(parent, fullscreen)
+      const element = parent.querySelector('[data-startup-loading]')
+
+      expect(element?.getAttribute('data-component')).toBe('startup-loading')
+      expect(element?.getAttribute('data-fullscreen')).toBe(String(fullscreen))
+      loading.dispose()
+    },
+  )
+
   it.each([0, 16])(
     'cancels a pending stage paint at %i ms',
     async (elapsed) => {
@@ -394,7 +407,7 @@ describe('startup loading lifecycle', () => {
       loading.fail()
 
       const retry = parent.querySelector<HTMLButtonElement>(
-        '[data-component~="startup-loading__retry"]',
+        '[data-component="startup-loading__retry"]',
       )
       if (!retry) {
         throw new Error('Missing retry button')

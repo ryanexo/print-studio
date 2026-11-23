@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, nextTick, normalizeClass, ref, watch } from 'vue'
+import { computed, h, nextTick, ref, watch } from 'vue'
 
 import type {
   ActionProps,
@@ -214,14 +214,8 @@ watch(
         :class="bem('preview-dialog__controls')"
       >
         <button
-          :data-component="
-            normalizeClass([
-              [
-                'preview-dialog__icon-button',
-                { ['preview-dialog__icon-button--active']: navigationOpen },
-              ],
-            ])
-          "
+          data-component="preview-dialog__icon-button"
+          :data-active="navigationOpen"
           class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
           :class="[
             bem('preview-dialog__icon-button'),
@@ -239,11 +233,8 @@ watch(
           :class="bem('preview-dialog__divider')"
         ></span>
         <button
-          :data-component="
-            normalizeClass([
-              ['preview-dialog__icon-button', 'preview-dialog__previous'],
-            ])
-          "
+          data-component="preview-dialog__icon-button"
+          data-part="preview-dialog__previous"
           class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
           :class="[
             bem('preview-dialog__icon-button'),
@@ -363,17 +354,8 @@ watch(
           :aria-label="trans('designer.previewDialog.layoutLabel')"
         >
           <button
-            :data-component="
-              normalizeClass([
-                [
-                  'preview-dialog__icon-button',
-                  {
-                    ['preview-dialog__icon-button--active']:
-                      layout === 'single',
-                  },
-                ],
-              ])
-            "
+            data-component="preview-dialog__icon-button"
+            :data-active="layout === 'single'"
             class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
             :class="[
               bem('preview-dialog__icon-button'),
@@ -391,17 +373,8 @@ watch(
             <icon name="file" />
           </button>
           <button
-            :data-component="
-              normalizeClass([
-                [
-                  'preview-dialog__icon-button',
-                  {
-                    ['preview-dialog__icon-button--active']:
-                      layout === 'continuous',
-                  },
-                ],
-              ])
-            "
+            data-component="preview-dialog__icon-button"
+            :data-active="layout === 'continuous'"
             class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
             :class="[
               bem('preview-dialog__icon-button'),
@@ -471,17 +444,8 @@ watch(
           <button
             v-for="(page, index) in pages"
             :key="index"
-            :data-component="
-              normalizeClass([
-                [
-                  'preview-dialog__thumbnail',
-                  {
-                    ['preview-dialog__thumbnail--active']:
-                      currentPage === index + 1,
-                  },
-                ],
-              ])
-            "
+            data-component="preview-dialog__thumbnail"
+            :data-active="currentPage === index + 1"
             class="flex box-border w-full min-w-0 shrink-0 flex-col items-center gap-2 rounded bg-transparent text-compact cursor-pointer [padding:10px_8px] [border:1px_solid_transparent] [color:var(--td-text-color-primary)] hover:[background:var(--td-bg-color-container-hover)]"
             :class="[
               bem('preview-dialog__thumbnail'),
@@ -653,7 +617,7 @@ watch(
           :class="bem('preview-dialog__data-content')"
         >
           <designer-field
-            data-component="preview-dialog__data-field"
+            data-part="preview-dialog__data-field"
             :class="bem('preview-dialog__data-field')"
             stacked
             :label="trans('designer.previewDialog.printDataLabel')"
@@ -720,16 +684,8 @@ watch(
       :class="bem('preview-dialog__statusbar')"
     >
       <span
-        :data-component="
-          normalizeClass([
-            [
-              'preview-dialog__status',
-              {
-                ['preview-dialog__status--error']: jsonErrorKey || renderError,
-              },
-            ],
-          ])
-        "
+        data-component="preview-dialog__status"
+        :data-error="Boolean(jsonErrorKey || renderError)"
         class="inline-flex flex-1 items-center gap-2"
         :class="[
           bem('preview-dialog__status'),
@@ -771,55 +727,55 @@ watch(
 </template>
 
 <style scoped>
-[data-component~='preview-dialog__icon-button'] :deep(svg) {
+[data-component='preview-dialog__icon-button'] :deep(svg) {
   width: 16px;
   height: 16px;
 }
-[data-component~='preview-dialog__icon-button']:hover:not(:disabled) {
+[data-component='preview-dialog__icon-button']:hover:not(:disabled) {
   background: var(--td-bg-color-container-hover);
   color: var(--td-text-color-primary);
 }
-[data-component~='preview-dialog__icon-button--active'] {
+[data-component='preview-dialog__icon-button'][data-active='true'] {
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
 }
-[data-component~='preview-dialog__icon-button']:disabled {
+[data-component='preview-dialog__icon-button']:disabled {
   cursor: not-allowed;
   color: var(--td-text-color-disabled);
 }
-[data-component~='preview-dialog__icon-button']:focus-visible,
-[data-component~='preview-dialog__thumbnail']:focus-visible {
+[data-component='preview-dialog__icon-button']:focus-visible,
+[data-component='preview-dialog__thumbnail']:focus-visible {
   outline: 2px solid var(--td-brand-color);
   outline-offset: 2px;
 }
-[data-component~='preview-dialog__previous'] :deep(svg) {
+[data-part='preview-dialog__previous'] :deep(svg) {
   transform: rotate(180deg);
 }
 
-[data-component~='preview-dialog__page-input'],
-[data-component~='preview-dialog__zoom-select'] {
+[data-component='preview-dialog__page-input'],
+[data-component='preview-dialog__zoom-select'] {
   height: 28px;
   border: 1px solid var(--td-border-level-2-color);
   color: var(--td-text-color-primary);
 }
 
-[data-component~='preview-dialog__section-heading'] > span {
+[data-component='preview-dialog__section-heading'] > span {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-[data-component~='preview-dialog__thumbnail--active'] {
+[data-component='preview-dialog__thumbnail'][data-active='true'] {
   border-color: var(--td-brand-color);
   background: var(--td-brand-color-light);
   color: var(--td-brand-color);
 }
-[data-component~='preview-dialog__thumbnail']:disabled {
+[data-component='preview-dialog__thumbnail']:disabled {
   cursor: default;
   opacity: 0.5;
 }
 
-[data-component~='preview-dialog__thumbnail-paper'] iframe {
+[data-component='preview-dialog__thumbnail-paper'] iframe {
   display: block;
   width: 100%;
   height: 100%;
@@ -827,40 +783,40 @@ watch(
   pointer-events: none;
 }
 
-[data-component~='preview-dialog__resource-progress'] {
+[data-component='preview-dialog__resource-progress'] {
   width: 100%;
   margin-top: 8px;
 }
 
-[data-component~='preview-dialog__spinner'] {
+[data-component='preview-dialog__spinner'] {
   animation: preview-spin 1s linear infinite;
 }
 
-[data-component~='preview-dialog__data-field'],
-[data-component~='preview-dialog__data-field'] :deep(.t-form__controls),
-[data-component~='preview-dialog__data-field'] :deep(.t-form__controls-content),
-[data-component~='preview-dialog__data-field']
-  :deep([data-component~='designer-field__body']),
-[data-component~='preview-dialog__data-field']
-  :deep([data-component~='designer-field__control']) {
+[data-part='preview-dialog__data-field'],
+[data-part='preview-dialog__data-field'] :deep(.t-form__controls),
+[data-part='preview-dialog__data-field'] :deep(.t-form__controls-content),
+[data-part='preview-dialog__data-field']
+  :deep([data-component='designer-field__body']),
+[data-part='preview-dialog__data-field']
+  :deep([data-component='designer-field__control']) {
   display: flex;
   flex: 1;
   min-height: 0;
   flex-direction: column;
   align-items: stretch;
 }
-[data-component~='preview-dialog__data-field'] {
+[data-part='preview-dialog__data-field'] {
   margin-bottom: 0;
 }
-[data-component~='preview-dialog__data-field'] :deep(.t-form__label),
-[data-component~='preview-dialog__data-field'] :deep(.t-input__extra) {
+[data-part='preview-dialog__data-field'] :deep(.t-form__label),
+[data-part='preview-dialog__data-field'] :deep(.t-input__extra) {
   flex-shrink: 0;
 }
-[data-component~='preview-dialog__json'] {
+[data-component='preview-dialog__json'] {
   flex: 1;
   min-height: 0;
 }
-[data-component~='preview-dialog__json'] :deep(textarea) {
+[data-component='preview-dialog__json'] :deep(textarea) {
   height: 100%;
   min-height: 0;
   resize: none;
@@ -870,7 +826,7 @@ watch(
   line-height: 1.7;
 }
 
-[data-component~='preview-dialog__warnings'] summary {
+[data-component='preview-dialog__warnings'] summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -878,7 +834,7 @@ watch(
   padding: 8px 14px;
   cursor: pointer;
 }
-[data-component~='preview-dialog__warnings'] ol {
+[data-component='preview-dialog__warnings'] ol {
   max-height: 120px;
   margin: 0;
   padding: 0 24px 10px 32px;
@@ -886,18 +842,18 @@ watch(
   list-style: decimal;
   overflow-wrap: anywhere;
 }
-[data-component~='preview-dialog__warnings'] li + li {
+[data-component='preview-dialog__warnings'] li + li {
   margin-top: 5px;
 }
 
-[data-component~='preview-dialog__status'] > span {
+[data-component='preview-dialog__status'] > span {
   width: 6px;
   height: 6px;
   flex-shrink: 0;
   border-radius: 50%;
   background: var(--td-success-color);
 }
-[data-component~='preview-dialog__status--error'] > span {
+[data-component='preview-dialog__status'][data-error='true'] > span {
   background: var(--td-error-color);
 }
 @keyframes preview-spin {
@@ -906,40 +862,40 @@ watch(
   }
 }
 @media (max-width: 900px) {
-  [data-component~='preview-dialog__navigation'] {
+  [data-component='preview-dialog__navigation'] {
     width: 156px;
   }
-  [data-component~='preview-dialog__data'] {
+  [data-component='preview-dialog__data'] {
     width: 280px;
   }
 }
 @media (max-width: 640px) {
-  [data-component~='preview-dialog__workspace'] {
+  [data-component='preview-dialog__workspace'] {
     position: relative;
   }
-  [data-component~='preview-dialog__navigation'] {
+  [data-component='preview-dialog__navigation'] {
     width: 104px;
   }
-  [data-component~='preview-dialog__page-list'] {
+  [data-component='preview-dialog__page-list'] {
     padding: 8px 4px;
   }
-  [data-component~='preview-dialog__thumbnail'] {
+  [data-component='preview-dialog__thumbnail'] {
     padding: 6px 2px;
   }
-  [data-component~='preview-dialog__thumbnail-paper'] {
+  [data-component='preview-dialog__thumbnail-paper'] {
     width: 80px;
   }
-  [data-component~='preview-dialog__thumbnail-paper'] iframe {
+  [data-component='preview-dialog__thumbnail-paper'] iframe {
     transform: scale(0.625);
     transform-origin: top left;
     height: 160%;
   }
-  [data-component~='preview-dialog__dimensions'],
-  [data-component~='preview-dialog__document'],
-  [data-component~='preview-dialog__page-meta'] {
+  [data-component='preview-dialog__dimensions'],
+  [data-component='preview-dialog__document'],
+  [data-component='preview-dialog__page-meta'] {
     display: none;
   }
-  [data-component~='preview-dialog__data'] {
+  [data-component='preview-dialog__data'] {
     position: absolute;
     z-index: 1;
     inset: 0 0 0 auto;
@@ -947,12 +903,12 @@ watch(
     max-width: 100%;
     box-shadow: -4px 0 16px var(--color-shadow-soft);
   }
-  [data-component~='preview-dialog__toolbar'] {
+  [data-component='preview-dialog__toolbar'] {
     padding: 6px 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-component~='preview-dialog__spinner'] {
+  [data-component='preview-dialog__spinner'] {
     animation: none;
   }
 }

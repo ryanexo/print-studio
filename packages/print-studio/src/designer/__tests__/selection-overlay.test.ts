@@ -181,13 +181,13 @@ describe('page selection overlay', () => {
     disposers.push(() => wrapper.unmount())
     await nextTick()
 
-    const surface = wrapper.get('[data-test-part~="page-surface"]')
-    const content = wrapper.get('[data-test-part~="page-view__content"]')
+    const surface = wrapper.get('[data-test-part="page-surface"]')
+    const content = wrapper.get('[data-test-part="page-view__content"]')
     const selection = wrapper.get('.z-canvas-selection')
     expect(surface.classes()).not.toContain('overflow-hidden')
     expect(content.classes()).toContain('overflow-hidden')
     expect(content.findComponent(SelectionOverlay).exists()).toBe(false)
-    const moveArea = wrapper.get('[data-test-part~="selection-overlay__move"]')
+    const moveArea = wrapper.get('[data-test-part="selection-overlay__move"]')
     expect(moveArea.element.parentElement).toBe(surface.element)
     expect(moveArea.classes()).toContain('-z-1')
     expect(selection.element.parentElement).toBe(surface.element)
@@ -234,7 +234,7 @@ describe('page selection overlay', () => {
       )
       const moveArea = wrapper.get(
         target === 'center'
-          ? '[data-test-part~="selection-overlay__move"]'
+          ? '[data-test-part="selection-overlay__move"]'
           : '.z-canvas-selection svg rect, .z-canvas-selection line',
       )
       const initialX = store.element.get(node.id)?.x ?? 0
@@ -285,7 +285,7 @@ describe('page selection overlay', () => {
       await nextTick()
 
       expect(
-        wrapper.find('[data-test-part~="selection-overlay__move"]').exists(),
+        wrapper.find('[data-test-part="selection-overlay__move"]').exists(),
       ).toBe(false)
     },
   )

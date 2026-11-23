@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { normalizeClass } from 'vue'
-
 import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { useElementRegistryQuery } from '@/designer/context/use-element-definition'
@@ -38,11 +36,8 @@ const tools = useElementRegistryQuery((elements) => {
     <button
       v-for="{ command, tool } in tools"
       :key="command.id"
-      :data-component="
-        normalizeClass([
-          [{ ['tool-bar__tool--active']: store.view.activeTool === tool.id }],
-        ])
-      "
+      data-component="tool-bar__tool"
+      :data-active="store.view.activeTool === tool.id"
       :data-tutorial="`tool-${tool.id}`"
       type="button"
       class="flex items-center justify-center rounded-xs bg-transparent text-ink cursor-pointer [flex:0_0_auto] w-8 h-8 p-0 [border:1px_solid_transparent] focus-visible:[outline:1px_solid_var(--color-ink-dim)] focus-visible:[outline-offset:1px] hover:bg-edge hover:text-ink"
@@ -66,14 +61,14 @@ const tools = useElementRegistryQuery((elements) => {
 
 <style scoped>
 /* 激活态与 icon-button 的 primary 保持一致。 */
-[data-component~='tool-bar__tool--active'],
-[data-component~='tool-bar__tool--active']:hover {
+[data-component='tool-bar__tool'][data-active='true'],
+[data-component='tool-bar__tool'][data-active='true']:hover {
   border-color: transparent;
   background: var(--color-accent-solid);
   color: var(--color-on-accent);
 }
 
-[data-component~='tool-bar__icon'] {
+[data-component='tool-bar__icon'] {
   width: 20px;
   height: 20px;
 }

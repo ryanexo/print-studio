@@ -194,7 +194,7 @@ describe('inspector extension contracts', () => {
       type: 'textarea',
     })
     await wrapper
-      .get('[data-test-part~="variable-text__insert"]')
+      .get('[data-test-part="variable-text__insert"]')
       .trigger('click')
     wrapper.getComponent(BindingPicker).vm.$emit('apply', 'order.id')
     await nextTick()
@@ -219,7 +219,7 @@ describe('inspector extension contracts', () => {
     })
     const original = node.name
     await wrapper
-      .get('[data-test-part~="variable-text__insert"]')
+      .get('[data-test-part="variable-text__insert"]')
       .trigger('click')
     wrapper.getComponent(BindingPicker).vm.$emit('apply', 'order.id')
     await nextTick()
@@ -401,7 +401,7 @@ describe('designer extension lifecycle', () => {
     ).toBe(false)
     await ctx.commands.execute(id)
     await pageView
-      .get('[data-test-part~="page-surface"]')
+      .get('[data-test-part="page-surface"]')
       .trigger('pointerdown', { button: 0, pointerId: 1 })
     expect(ctx.store().element.draftElement).toBeNull()
   })

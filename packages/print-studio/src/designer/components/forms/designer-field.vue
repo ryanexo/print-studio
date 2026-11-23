@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { mergeStudioParts } from '@/composables/studio-part-attrs'
 import { useClassPrefix } from '@/composables/use-class-prefix'
 
 import { designerFormProps } from './form-presentation'
@@ -34,9 +33,7 @@ const fieldLabelWidth = computed(() => {
 <template>
   <t-form-item
     v-bind="$attrs"
-    :data-component="
-      mergeStudioParts($attrs['data-component'], 'designer-field')
-    "
+    data-component="designer-field"
     :class="bem('designer-field')"
     :label="label"
     :label-width="fieldLabelWidth"

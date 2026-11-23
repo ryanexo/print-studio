@@ -181,12 +181,12 @@ function cancel(): void {
 </template>
 
 <style scoped>
-[data-component~='export-progress-dialog__detail'],
-[data-component~='export-progress-dialog__hint'] {
+[data-component='export-progress-dialog__detail'],
+[data-component='export-progress-dialog__hint'] {
   font-size: 13px;
 }
 
-[data-component~='export-progress-dialog__restore'] span {
+[data-component='export-progress-dialog__restore'] span {
   font-size: 12px;
   color: var(--color-ink-dim);
 }

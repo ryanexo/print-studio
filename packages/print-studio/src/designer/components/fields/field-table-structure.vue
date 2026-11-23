@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useResizeObserver } from '@vueuse/core'
-import { computed, normalizeClass, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 
 import type { ElementNode } from '@/core/types'
 import type { TableProps } from '@/elements/table/table-style'
@@ -442,14 +442,8 @@ onBeforeUnmount(() => {
                   >
                     <th
                       v-if="!headerMap.covered.has(`${rowIndex}:${colIndex}`)"
-                      :data-component="
-                        normalizeClass([
-                          {
-                            ['table-structure__header--selected']:
-                              isHeaderSelected(rowIndex, colIndex),
-                          },
-                        ])
-                      "
+                      data-component="table-structure__header"
+                      :data-selected="isHeaderSelected(rowIndex, colIndex)"
                       :colspan="headerSpan(rowIndex, colIndex).colspan"
                       :rowspan="headerSpan(rowIndex, colIndex).rowspan"
                       :data-header-row="rowIndex"
@@ -579,42 +573,42 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-[data-component~='table-structure'] {
+[data-component='table-structure'] {
   container-type: inline-size;
 }
 
-[data-component~='table-structure__header--selected'] {
+[data-component='table-structure__header'][data-selected='true'] {
   background: var(--td-brand-color-light);
   box-shadow: inset 0 0 0 1px var(--td-brand-color);
 }
-[data-component~='table-structure__header--selected']
-  [data-component~='table-structure__header-input']
-  :deep([data-component~='variable-text']) {
+[data-component='table-structure__header'][data-selected='true']
+  [data-component='table-structure__header-input']
+  :deep([data-component='variable-text']) {
   background: transparent;
 }
 
-[data-component~='table-structure__table'] th,
-[data-component~='table-structure__table'] td {
+[data-component='table-structure__table'] th,
+[data-component='table-structure__table'] td {
   padding: 4px;
   border: 1px solid var(--color-edge);
   font-weight: normal;
 }
-[data-component~='table-structure__column-button'],
-[data-component~='table-structure__data'] {
+[data-component='table-structure__column-button'],
+[data-component='table-structure__data'] {
   min-height: 28px;
   padding: 4px;
 }
-[data-component~='table-structure__column-button'][aria-pressed='true'] {
+[data-component='table-structure__column-button'][aria-pressed='true'] {
   color: var(--td-brand-color);
   background: var(--td-brand-color-light);
 }
 
-[data-component~='table-structure__header-input']
-  :deep([data-component~='variable-text']) {
+[data-component='table-structure__header-input']
+  :deep([data-component='variable-text']) {
   background: var(--td-bg-color-specialcomponent);
 }
-[data-component~='table-structure__header-input']
-  :deep([data-component~='variable-text__editor']) {
+[data-component='table-structure__header-input']
+  :deep([data-component='variable-text__editor']) {
   font: inherit;
 }
 </style>
