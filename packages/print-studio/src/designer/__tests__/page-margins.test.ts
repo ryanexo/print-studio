@@ -96,7 +96,8 @@ describe('page margin editing', () => {
       props: { offsetX: 0, offsetY: 0, page: store.page.active, pxPerMm: 2 },
     })
     wrappers.push(wrapper)
-    const surface = wrapper.get('.ps-page-surface').element as HTMLElement
+    const surface = wrapper.get('[data-test-part~="page-surface"]')
+      .element as HTMLElement
     expect(surface.style.background).toBe('rgb(255, 178, 178)')
     expect(store.page.active.background).toBe('rgba(255, 5, 5, 0.31)')
 
@@ -271,12 +272,18 @@ describe('page margin editing', () => {
     const wrapper = mountDialog()
     const form = wrapper.getComponent(DesignerForm)
     expect(wrapper.text()).toContain(template.name)
-    const inheritance = wrapper.get('.ps-page-dialog__inheritance')
-    expect(inheritance.classes()).toContain('ps-designer-field')
-    expect(inheritance.get('.t-input__help').text()).toContain(template.name)
-    expect(inheritance.get('.ps-designer-field__control button').text()).toBe(
-      '修改模板设置',
+    const inheritance = wrapper.get(
+      '[data-test-part~="page-dialog__inheritance"]',
     )
+    expect(inheritance.attributes('data-component')?.split(' ')).toContain(
+      'designer-field',
+    )
+    expect(inheritance.get('.t-input__help').text()).toContain(template.name)
+    expect(
+      inheritance
+        .get('[data-component~="designer-field__control"] button')
+        .text(),
+    ).toBe('修改模板设置')
     expect(form.props('modelValue')).toMatchObject({
       background: '#abcdef',
       marginLeft: 40,
@@ -330,7 +337,9 @@ describe('page margin editing', () => {
     await nextTick()
     expect(store.template.editingPage?.id).toBe(templateEvenPage.id)
     expect(store.ui.activeDialog.pageId).toBe(templateEvenPage.id)
-    expect(wrapper.find('.ps-page-dialog__inheritance').exists()).toBe(false)
+    expect(
+      wrapper.find('[data-test-part~="page-dialog__inheritance"]').exists(),
+    ).toBe(false)
     const templateForm = wrapper.getComponent(DesignerForm)
     expect(templateForm.props('modelValue')).toMatchObject({ marginLeft: 40 })
     const templateSchema = templateForm.props('schema')
@@ -528,7 +537,7 @@ describe('page margin editing', () => {
       props: { offsetX: 0, offsetY: 0, page: store.page.active, pxPerMm: 2 },
     })
     wrappers.push(wrapper)
-    const boundary = wrapper.get('.ps-page-view__margins')
+    const boundary = wrapper.get('[data-test-part~="page-view__margins"]')
       .element as HTMLElement
     expect(boundary.style.left).toBe('20px')
     expect(boundary.style.top).toBe('50px')
@@ -538,7 +547,9 @@ describe('page margin editing', () => {
     disposers.push(ctx.events.on('*', onEvent))
     await ctx.commands.execute('view.toggleMargins')
     await nextTick()
-    expect(wrapper.find('.ps-page-view__margins').exists()).toBe(false)
+    expect(
+      wrapper.find('[data-test-part~="page-view__margins"]').exists(),
+    ).toBe(false)
     expect(store.view.settings.snapToMargins).toBe(true)
     expect(store.page.active.margins).toEqual(margins)
     expect(onEvent).toHaveBeenCalledWith('settings:changed', {

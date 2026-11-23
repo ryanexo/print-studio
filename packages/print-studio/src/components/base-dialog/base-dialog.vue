@@ -5,6 +5,7 @@ import { CheckIcon, CloseIcon } from 'tdesign-icons-vue-next'
 import { computed, h, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { PopupContainerKey } from '@/components/popup-layer/container'
+import { mergeStudioParts } from '@/composables/studio-part-attrs'
 import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { useZIndex } from '@/composables/use-z-index'
@@ -248,7 +249,14 @@ watch(
 )
 
 watch(contentRef, () => {
-  getPanel()?.setAttribute('data-dialog-panel', '')
+  const panel = getPanel()
+  panel?.setAttribute('data-dialog-panel', '')
+  if (panel) {
+    panel.setAttribute(
+      'data-component',
+      mergeStudioParts(panel.getAttribute('data-component'), 'base-dialog'),
+    )
+  }
   void focusDialog()
 })
 
@@ -258,6 +266,14 @@ onBeforeUnmount(restoreFocus)
 <template>
   <t-dialog
     v-bind="$attrs"
+    :data-component="
+      mergeStudioParts(
+        $attrs['data-component'],
+        bodyPadding
+          ? 'base-dialog-host'
+          : 'base-dialog-host base-dialog-host--flush',
+      )
+    "
     data-dialog-host
     :data-dialog-active="dialogVisible"
     :class="[
@@ -298,11 +314,15 @@ onBeforeUnmount(restoreFocus)
     @closed="emit('closed')"
   >
     <template #header>
-      <div :class="bem('base-dialog__heading')">
+      <div
+        data-component="base-dialog__heading"
+        :class="bem('base-dialog__heading')"
+      >
         <slot name="header">{{ title }}</slot>
       </div>
       <div
         v-if="$slots['header-actions']"
+        data-component="base-dialog__header-actions"
         :class="bem('base-dialog__header-actions')"
         @mousedown.stop
       >
@@ -312,6 +332,7 @@ onBeforeUnmount(restoreFocus)
     <template #close-btn>
       <button
         v-if="closable"
+        data-component="base-dialog__close"
         type="button"
         :class="bem('base-dialog__close')"
         data-dialog-close
@@ -321,7 +342,11 @@ onBeforeUnmount(restoreFocus)
         <close-icon />
       </button>
     </template>
-    <div ref="contentRef" :class="bem('base-dialog__content')">
+    <div
+      ref="contentRef"
+      data-component="base-dialog__content"
+      :class="bem('base-dialog__content')"
+    >
       <slot />
     </div>
     <template v-if="$slots.footer" #footer>
@@ -333,22 +358,22 @@ onBeforeUnmount(restoreFocus)
 </template>
 
 <style>
-.ps-base-dialog-host {
+[data-component~='base-dialog-host'] {
   --td-mask-active: var(--color-mask);
 }
 
-.ps-base-dialog-host .t-dialog__mask {
+[data-component~='base-dialog-host'] .t-dialog__mask {
   min-width: var(--popup-mask-min-width, 0px);
   min-height: var(--popup-mask-min-height, 0px);
 }
 
-.ps-base-dialog-host .t-dialog__position {
+[data-component~='base-dialog-host'] .t-dialog__position {
   height: 100%;
   min-height: 0;
   padding: 16px;
 }
 
-.ps-base-dialog-host .ps-base-dialog {
+[data-component~='base-dialog-host'] [data-component~='base-dialog'] {
   display: flex;
   flex-direction: column;
   max-width: 100%;
@@ -360,7 +385,7 @@ onBeforeUnmount(restoreFocus)
   box-shadow: var(--td-shadow-3);
 }
 
-.ps-base-dialog-host .t-dialog__header {
+[data-component~='base-dialog-host'] .t-dialog__header {
   flex-shrink: 0;
   min-height: 40px;
   padding: 8px 12px;
@@ -368,13 +393,13 @@ onBeforeUnmount(restoreFocus)
   font: var(--td-font-body-medium);
 }
 
-.ps-base-dialog-host .t-dialog__header-content {
+[data-component~='base-dialog-host'] .t-dialog__header-content {
   min-width: 0;
   align-items: center;
   gap: 8px;
 }
 
-.ps-base-dialog__heading {
+[data-component~='base-dialog__heading'] {
   display: flex;
   flex: 1;
   min-width: 0;
@@ -383,7 +408,7 @@ onBeforeUnmount(restoreFocus)
   overflow-wrap: anywhere;
 }
 
-.ps-base-dialog__header-actions {
+[data-component~='base-dialog__header-actions'] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -391,32 +416,32 @@ onBeforeUnmount(restoreFocus)
 }
 
 /* 标题图标规则也会匹配操作按钮；恢复按钮的图标尺寸及间距。 */
-.ps-base-dialog-host
+[data-component~='base-dialog-host']
   .t-dialog__header
-  .ps-base-dialog__header-actions
+  [data-component~='base-dialog__header-actions']
   .t-button
   .t-icon {
   font-size: var(--td-font-size-body-large);
   margin-right: 0;
 }
 
-.ps-base-dialog-host
+[data-component~='base-dialog-host']
   .t-dialog__header
-  .ps-base-dialog__header-actions
+  [data-component~='base-dialog__header-actions']
   .t-button.t-size-s
   .t-icon {
   font-size: var(--td-font-size-body-medium);
 }
 
-.ps-base-dialog-host
+[data-component~='base-dialog-host']
   .t-dialog__header
-  .ps-base-dialog__header-actions
+  [data-component~='base-dialog__header-actions']
   .t-button.t-size-l
   .t-icon {
   font-size: var(--td-font-size-title-large);
 }
 
-.ps-base-dialog__close {
+[data-component~='base-dialog__close'] {
   display: flex;
   width: 24px;
   height: 24px;
@@ -429,16 +454,16 @@ onBeforeUnmount(restoreFocus)
   cursor: pointer;
 }
 
-.ps-base-dialog__close:hover {
+[data-component~='base-dialog__close']:hover {
   background: var(--td-bg-color-container-hover);
   color: var(--td-text-color-primary);
 }
 
-.ps-base-dialog__close:focus-visible {
+[data-component~='base-dialog__close']:focus-visible {
   outline: 1px solid var(--td-brand-color);
 }
 
-.ps-base-dialog-host .t-dialog__body {
+[data-component~='base-dialog-host'] .t-dialog__body {
   display: flex;
   flex: 1;
   min-height: 0;
@@ -446,7 +471,7 @@ onBeforeUnmount(restoreFocus)
   color: var(--td-text-color-primary);
 }
 
-.ps-base-dialog__content {
+[data-component~='base-dialog__content'] {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -455,11 +480,12 @@ onBeforeUnmount(restoreFocus)
   padding: 12px 16px;
 }
 
-.ps-base-dialog-host--flush .ps-base-dialog__content {
+[data-component~='base-dialog-host--flush']
+  [data-component~='base-dialog__content'] {
   padding: 0;
 }
 
-.ps-base-dialog-host .t-dialog__footer {
+[data-component~='base-dialog-host'] .t-dialog__footer {
   display: flex;
   flex-shrink: 0;
   justify-content: flex-end;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { isEqual } from 'es-toolkit'
-import { computed, onBeforeUnmount } from 'vue'
+import { computed, normalizeClass, onBeforeUnmount } from 'vue'
 
 import type { SFormValues } from '@/components/s-form'
 import type { ElementNode, InspectorField } from '@/core/types'
@@ -120,6 +120,16 @@ onBeforeUnmount(commit)
 
 <template>
   <div
+    :data-component="
+      normalizeClass([
+        [
+          {
+            ['tool-option-field--image']: field.type === 'image',
+            ['tool-option-field--disabled']: disabled,
+          },
+        ],
+      ])
+    "
     class="flex shrink-0 items-center gap-2"
     :class="[
       bem('tool-option-field'),
@@ -139,6 +149,7 @@ onBeforeUnmount(commit)
     </span>
     <designer-form
       v-model="values"
+      data-component="tool-option-field__control"
       :class="bem('tool-option-field__control')"
       :schema="schema"
       :form-props="formProps"
@@ -147,16 +158,17 @@ onBeforeUnmount(commit)
 </template>
 
 <style scoped>
-.ps-tool-option-field__control {
+[data-component~='tool-option-field__control'] {
   width: 112px;
 }
-.ps-tool-option-field__control :deep(.t-form__item) {
+[data-component~='tool-option-field__control'] :deep(.t-form__item) {
   margin-bottom: 0;
 }
-.ps-tool-option-field--image .ps-tool-option-field__control {
+[data-component~='tool-option-field--image']
+  [data-component~='tool-option-field__control'] {
   width: 320px;
 }
-.ps-tool-option-field--disabled {
+[data-component~='tool-option-field--disabled'] {
   opacity: 0.5;
 }
 </style>

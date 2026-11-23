@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 元素设置工作区：提供分组导航、字段搜索与实时预览。 */
-import { computed, ref } from 'vue'
+import { computed, normalizeClass, ref } from 'vue'
 
 import type { ElementNode, InspectorSection } from '@/core/types'
 
@@ -147,15 +147,30 @@ useRestoredUiState('section', (section) => {
 
 <template>
   <div
+    data-component="settings-workspace"
     class="grid flex-1 min-h-0 [grid-template-columns:140px_150px_minmax(320px,_1fr)_minmax(200px,_0.57fr)]"
     :class="bem('settings-workspace')"
   >
     <aside
+      data-component="settings-workspace__navigation"
       class="flex flex-col gap-2 border-r border-edge overflow-y-auto"
       :class="bem('settings-workspace__navigation')"
       :aria-label="trans('designer.elementDialog.defaultTitle')"
     >
       <button
+        :data-component="
+          normalizeClass([
+            [
+              'settings-workspace__navigation-button',
+              [
+                {
+                  ['settings-workspace__navigation-button--active']:
+                    active === BASIC_TAB_VALUE && !search,
+                },
+              ],
+            ],
+          ])
+        "
         :data-settings-group="basicLabel"
         :class="[
           bem('settings-workspace__navigation-button'),
@@ -180,6 +195,19 @@ useRestoredUiState('section', (section) => {
           (group) => !props.basicTab || group.name !== basicLabel,
         )"
         :key="group.name"
+        :data-component="
+          normalizeClass([
+            [
+              'settings-workspace__navigation-button',
+              [
+                {
+                  ['settings-workspace__navigation-button--active']:
+                    active === group.name && !search,
+                },
+              ],
+            ],
+          ])
+        "
         :data-settings-group="group.name"
         :class="[
           bem('settings-workspace__navigation-button'),
@@ -199,12 +227,26 @@ useRestoredUiState('section', (section) => {
       </button>
     </aside>
     <nav
+      data-component="settings-workspace__secondary"
       class="bg-(--td-bg-color-secondarycontainer) flex flex-col gap-2 border-r border-edge overflow-y-auto"
       :class="bem('settings-workspace__secondary')"
       :aria-label="trans('designer.elementWorkspace.categories')"
     >
       <button
         v-if="active === BASIC_TAB_VALUE"
+        :data-component="
+          normalizeClass([
+            [
+              'settings-workspace__navigation-button',
+              [
+                {
+                  ['settings-workspace__navigation-button--active']:
+                    currentSection === OVERVIEW_SECTION && !search,
+                },
+              ],
+            ],
+          ])
+        "
         :class="[
           bem('settings-workspace__navigation-button'),
           [
@@ -226,6 +268,19 @@ useRestoredUiState('section', (section) => {
       <button
         v-for="section in activeGroup?.sections ?? []"
         :key="section.title"
+        :data-component="
+          normalizeClass([
+            [
+              'settings-workspace__navigation-button',
+              [
+                {
+                  ['settings-workspace__navigation-button--active']:
+                    currentSection === section.title && !search,
+                },
+              ],
+            ],
+          ])
+        "
         :data-settings-section="section.title"
         :class="[
           bem('settings-workspace__navigation-button'),
@@ -251,6 +306,7 @@ useRestoredUiState('section', (section) => {
       :class="bem('settings-workspace__editor')"
     >
       <div
+        data-component="settings-workspace__toolbar"
         class="flex items-center justify-between gap-2 border-b border-edge min-h-14 [padding:10px_16px]"
         :class="bem('settings-workspace__toolbar')"
       >
@@ -262,6 +318,7 @@ useRestoredUiState('section', (section) => {
         />
       </div>
       <div
+        data-test-part="settings-workspace__scroll"
         class="flex-1 min-h-0 overflow-auto [padding:6px_12px_24px]"
         :class="bem('settings-workspace__scroll')"
       >
@@ -281,6 +338,7 @@ useRestoredUiState('section', (section) => {
                 section.title,
               ])
             "
+            data-component="settings-workspace__section"
             :class="bem('settings-workspace__section')"
             :title="section.title"
             :hint="section.hint?.(node)"
@@ -303,6 +361,7 @@ useRestoredUiState('section', (section) => {
         </template>
       </div>
       <div
+        data-component="settings-workspace__feedback"
         class="flex items-center gap-2 border-t border-edge text-ink-dim text-compact [padding:10px_16px]"
         :class="bem('settings-workspace__feedback')"
         role="status"
@@ -327,10 +386,12 @@ useRestoredUiState('section', (section) => {
       </div>
     </main>
     <aside
+      data-component="settings-workspace__preview"
       class="border-l border-edge flex flex-col min-w-0 min-h-0"
       :class="bem('settings-workspace__preview')"
     >
       <div
+        data-component="settings-workspace__toolbar"
         class="flex items-center justify-between gap-2 border-b border-edge min-h-14 [padding:10px_16px]"
         :class="bem('settings-workspace__toolbar')"
       >
@@ -354,6 +415,7 @@ useRestoredUiState('section', (section) => {
         <!-- HTML 由注册的元素渲染器生成，与打印输出共用。 -->
         <!-- eslint-disable vue/no-v-html -->
         <div
+          data-test-part="settings-workspace__paper"
           class="bg-paper text-paper-ink [box-shadow:0_2px_12px_var(--color-shadow-soft)]"
           :class="bem('settings-workspace__paper')"
           :style="{
@@ -367,6 +429,7 @@ useRestoredUiState('section', (section) => {
       </div>
       <ul
         v-if="preview.warnings.length"
+        data-test-part="settings-workspace__warnings"
         class="max-h-35 overflow-auto text-compact [padding:12px_20px] [color:var(--td-warning-color)]"
         :class="bem('settings-workspace__warnings')"
         role="status"
@@ -380,42 +443,42 @@ useRestoredUiState('section', (section) => {
 </template>
 
 <style scoped>
-.ps-settings-workspace__navigation,
-.ps-settings-workspace__secondary {
+[data-component~='settings-workspace__navigation'],
+[data-component~='settings-workspace__secondary'] {
   padding: 18px 10px;
 }
 
-.ps-settings-workspace__navigation-button:hover,
-.ps-settings-workspace__navigation-button:focus-visible {
+[data-component~='settings-workspace__navigation-button']:hover,
+[data-component~='settings-workspace__navigation-button']:focus-visible {
   background: var(--td-brand-color-1);
 }
-.ps-settings-workspace__navigation-button--active {
+[data-component~='settings-workspace__navigation-button--active'] {
   background: var(--color-selected);
   color: var(--color-on-selected);
   font-weight: 600;
 }
-.ps-settings-workspace__toolbar :deep(.t-select__wrap) {
+[data-component~='settings-workspace__toolbar'] :deep(.t-select__wrap) {
   width: 84px;
 }
 
-.ps-settings-workspace__section {
+[data-component~='settings-workspace__section'] {
   margin-bottom: 12px;
 }
 
-.ps-settings-workspace__feedback span {
+[data-component~='settings-workspace__feedback'] span {
   margin-right: auto;
 }
 
 @media (max-width: 1100px) {
-  .ps-settings-workspace {
+  [data-component~='settings-workspace'] {
     grid-template-columns: 120px 130px minmax(280px, 1fr) minmax(160px, 0.43fr);
   }
 }
 @media (max-width: 800px) {
-  .ps-settings-workspace {
+  [data-component~='settings-workspace'] {
     grid-template-columns: 100px 120px minmax(0, 1fr);
   }
-  .ps-settings-workspace__preview {
+  [data-component~='settings-workspace__preview'] {
     display: none;
   }
 }

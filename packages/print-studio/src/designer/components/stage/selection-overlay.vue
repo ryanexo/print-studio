@@ -176,6 +176,7 @@ function onRotateDown(event: PointerEvent): void {
         !store.view.spacePanning &&
         (pageSelection.length > 1 || !pointNode)
       "
+      data-test-part="selection-overlay__move"
       class="absolute -z-1 cursor-move"
       :class="bem('selection-overlay__move')"
       :style="pageSelection.length > 1 ? multiBoxStyle : singleBoxStyle"

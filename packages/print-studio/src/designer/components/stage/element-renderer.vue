@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 
-import { computed, ref, watch } from 'vue'
+import { computed, normalizeClass, ref, watch } from 'vue'
 
 import type { ElementNode, PageNode } from '@/core/types'
 import type { ContextMenuItem } from '@/designer/commands/menu-types'
@@ -382,6 +382,12 @@ watch(editing, (value) => {
   <div
     v-if="node.visible"
     :data-element-id="node.id"
+    :data-component="
+      normalizeClass({
+        'element-draft-frame': isDraft && !pointElement,
+        'element-interaction-disabled': !interactive,
+      })
+    "
     class="absolute"
     :style="wrapperStyle"
     :class="wrapperClass"
@@ -418,6 +424,7 @@ watch(editing, (value) => {
     </div>
     <div
       v-if="hovered && !pointElement && !selected"
+      data-test-part="element-renderer__hover"
       class="pointer-events-none absolute outline outline-1 outline-accent/60 -outline-offset-1"
       :class="bem('element-renderer__hover')"
       :style="hoverBoxStyle"
@@ -426,12 +433,12 @@ watch(editing, (value) => {
 </template>
 
 <style scoped>
-.ps-element-interaction-disabled,
-.ps-element-interaction-disabled :deep(*) {
+[data-component~='elementinteraction-disabled'],
+[data-component~='elementinteraction-disabled'] :deep(*) {
   pointer-events: none !important;
 }
 
-.ps-element-draft-frame::after {
+[data-component~='elementdraft-frame']::after {
   position: absolute;
   z-index: 1;
   inset: 0;

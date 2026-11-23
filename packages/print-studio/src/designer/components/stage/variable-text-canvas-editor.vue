@@ -24,6 +24,7 @@ defineExpose({ focusEnd })
   <variable-text-field
     ref="fieldRef"
     v-model="model"
+    data-component="variable-text-canvas-editor"
     :actions-style="canvasControlStyle(pxPerMm, 'right')"
     :class="bem('variable-text-canvas-editor')"
     inline
@@ -33,14 +34,15 @@ defineExpose({ focusEnd })
 </template>
 
 <style scoped>
-.ps-variable-text-canvas-editor {
+[data-component~='variable-text-canvas-editor'] {
   height: 100%;
   border: 1px dashed var(--color-accent);
   background: transparent;
   overflow: visible !important;
   cursor: text;
 }
-.ps-variable-text-canvas-editor :deep(.ps-variable-text__editor) {
+[data-component~='variable-text-canvas-editor']
+  :deep([data-component~='variable-text__editor']) {
   position: absolute;
   inset: 0;
   align-content: inherit;
@@ -57,7 +59,8 @@ defineExpose({ focusEnd })
   line-height: inherit;
   box-shadow: none;
 }
-.ps-variable-text-canvas-editor :deep(.ps-variable-text__actions) {
+[data-component~='variable-text-canvas-editor']
+  :deep([data-component~='variable-text__actions']) {
   top: 0;
   right: 0;
   bottom: auto;

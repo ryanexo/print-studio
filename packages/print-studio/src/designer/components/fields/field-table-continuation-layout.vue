@@ -50,6 +50,7 @@ function editLayout(): void {
 
 <template>
   <div
+    data-component="continuation-layout"
     class="flex flex-col items-start gap-2 min-w-0"
     :class="bem('continuation-layout')"
   >
@@ -63,19 +64,15 @@ function editLayout(): void {
     </t-button>
     <hint-text
       v-if="!selected"
+      class="w-full"
       variant="danger"
       :text="trans('designer.continuationLayout.missingLayout')"
     />
     <hint-text
       v-else-if="dependencyWarning"
+      class="w-full"
       variant="danger"
       :text="dependencyWarning"
     />
   </div>
 </template>
-
-<style scoped>
-.ps-continuation-layout :deep(.ps-hint-text) {
-  width: 100%;
-}
-</style>

@@ -95,12 +95,17 @@ function cancel(): void {
       <t-loading v-else :loading="!store.rendering.paused" size="small" />
       <div
         v-if="detail"
+        data-component="export-progress-dialog__detail"
         class="text-ink-dim"
         :class="bem('export-progress-dialog__detail')"
       >
         {{ detail }}
       </div>
-      <p class="text-ink-dim m-0" :class="bem('export-progress-dialog__hint')">
+      <p
+        data-component="export-progress-dialog__hint"
+        class="text-ink-dim m-0"
+        :class="bem('export-progress-dialog__hint')"
+      >
         {{ trans('designer.exportProgressDialog.hint') }}
       </p>
       <div
@@ -137,6 +142,7 @@ function cancel(): void {
     :aria-label="title"
   >
     <button
+      data-component="export-progress-dialog__restore"
       type="button"
       class="grid gap-2 border-0 bg-transparent text-left cursor-pointer p-0 [color:inherit]"
       :class="bem('export-progress-dialog__restore')"
@@ -175,12 +181,12 @@ function cancel(): void {
 </template>
 
 <style scoped>
-.ps-export-progress-dialog__detail,
-.ps-export-progress-dialog__hint {
+[data-component~='export-progress-dialog__detail'],
+[data-component~='export-progress-dialog__hint'] {
   font-size: 13px;
 }
 
-.ps-export-progress-dialog__restore span {
+[data-component~='export-progress-dialog__restore'] span {
   font-size: 12px;
   color: var(--color-ink-dim);
 }

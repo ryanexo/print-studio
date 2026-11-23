@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { normalizeClass } from 'vue'
+
 import { useClassPrefix } from '@/composables/use-class-prefix'
 
 import HintText from '../ui/hint-text.vue'
@@ -17,6 +19,11 @@ withDefaults(
 
 <template>
   <fieldset
+    :data-component="
+      normalizeClass([
+        [{ ['designer-field-group--inset']: variant === 'inset' }],
+      ])
+    "
     class="my-2 min-w-0 w-full border-0 border-t border-edge pt-2"
     :class="[
       bem('designer-field-group'),
@@ -25,6 +32,7 @@ withDefaults(
   >
     <legend
       v-if="label"
+      data-component="designer-field-group__title"
       class="max-w-full pr-2 text-xs font-medium text-ink wrap-anywhere [line-height:20px]"
       :class="bem('designer-field-group__title')"
     >
@@ -45,13 +53,14 @@ withDefaults(
 </template>
 
 <style scoped>
-.ps-designer-field-group--inset {
+[data-component~='designer-field-group--inset'] {
   padding: 8px 12px 12px;
   border: 1px solid var(--color-edge);
   border-radius: var(--td-radius-default);
   background: var(--color-panel);
 }
-.ps-designer-field-group--inset > .ps-designer-field-group__title {
+[data-component~='designer-field-group--inset']
+  > [data-component~='designer-field-group__title'] {
   padding: 0 6px;
 }
 </style>

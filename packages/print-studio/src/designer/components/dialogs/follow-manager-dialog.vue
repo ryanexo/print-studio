@@ -144,6 +144,7 @@ function execute(id: string, ...args: unknown[]): void {
       </p>
       <div class="min-h-0 flex-1 overflow-auto">
         <table
+          data-component="block-manager"
           class="w-full table-fixed text-left text-xs"
           :class="bem('block-manager')"
         >

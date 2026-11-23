@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { useWindowSize } from '@vueuse/core'
-import { computed, ref } from 'vue'
+import { computed, normalizeClass, ref } from 'vue'
 
 import type { PanelColumn, PanelGroup } from '@/designer/stores/types'
 
 import { ErrorBoundary } from '@/components/error-fallback'
+import { mergeStudioParts } from '@/composables/studio-part-attrs'
 import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { describeError } from '@/core/errors'
@@ -16,6 +17,8 @@ import type { PanelInteractions } from './use-panel-interactions'
 
 import FallbackBlock from '../ui/fallback-block.vue'
 import InspectorButton from './inspector-button.vue'
+
+defineOptions({ inheritAttrs: false })
 
 const bem = useClassPrefix()
 
@@ -170,7 +173,14 @@ function dockGroup(): void {
 <template>
   <section
     v-if="panels.length"
+    v-bind="$attrs"
     ref="root"
+    :data-component="
+      mergeStudioParts(
+        $attrs['data-component'],
+        normalizeClass([[collapsed ? ['panel-group--collapsed'] : '']]),
+      )
+    "
     class="flex flex-col min-w-0 overflow-hidden"
     :class="[
       bem('panel-group'),
@@ -190,6 +200,17 @@ function dockGroup(): void {
       <button
         v-for="definition in panels"
         :key="definition.id"
+        :data-component="
+          normalizeClass([
+            [
+              'panel-group__rail-tab',
+              {
+                ['panel-group__rail-tab--active']:
+                  isOpen && activeId === definition.id,
+              },
+            ],
+          ])
+        "
         class="flex items-center gap-2 shrink-0 cursor-grab text-left h-8.5 [padding:0_8px] [border-left:2px_solid_transparent] hover:bg-panel-3"
         :class="[
           bem('panel-group__rail-tab'),
@@ -212,6 +233,7 @@ function dockGroup(): void {
         <icon :name="definition.icon" class="h-4 w-4 shrink-0" />
         <span
           v-if="!iconsOnly"
+          data-test-part="panel-group__label"
           class="overflow-hidden whitespace-nowrap text-ellipsis"
           :class="bem('panel-group__label')"
         >
@@ -221,6 +243,9 @@ function dockGroup(): void {
     </div>
     <div
       v-if="!collapsed || isOpen"
+      :data-component="
+        normalizeClass([[{ ['panel-group__surface--popout']: collapsed }]])
+      "
       class="flex flex-1 flex-col min-w-0 min-h-0 overflow-hidden bg-panel"
       :class="[
         bem('panel-group__surface'),
@@ -231,12 +256,14 @@ function dockGroup(): void {
       :data-panel-popout="collapsed"
     >
       <header
+        data-test-part="panel-group__header"
         class="flex items-center h-8.5 shrink-0 bg-panel-2 border-b border-edge cursor-move"
         :class="bem('panel-group__header')"
         data-panel-header
         @pointerdown.self="startGroupDrag"
       >
         <div
+          data-component="panel-group__tabs"
           class="flex min-w-0 overflow-x-auto [align-self:stretch]"
           :class="[
             bem('panel-group__tabs'),
@@ -248,6 +275,14 @@ function dockGroup(): void {
             v-for="definition in panels"
             :id="`panel-tab-${group.id}-${definition.id}`"
             :key="definition.id"
+            :data-component="
+              normalizeClass([
+                [
+                  'panel-group__tab',
+                  { ['panel-group__tab--active']: activeId === definition.id },
+                ],
+              ])
+            "
             type="button"
             :role="collapsed || panels.length > 1 ? 'tab' : undefined"
             class="flex items-center gap-1.5 shrink-0 cursor-pointer px-2 text-xs text-ink-dim hover:bg-panel-3"
@@ -297,6 +332,7 @@ function dockGroup(): void {
           </button>
         </div>
         <div
+          data-test-part="panel-group__grip"
           class="flex items-center justify-end min-w-6 pr-1.5 h-full text-ink-dim"
           :class="[
             bem('panel-group__grip'),
@@ -359,47 +395,48 @@ function dockGroup(): void {
 </template>
 
 <style scoped>
-.ps-panel-group__tab:focus-visible,
-.ps-panel-group__rail-tab:focus-visible {
+[data-component~='panel-group__tab']:focus-visible,
+[data-component~='panel-group__rail-tab']:focus-visible {
   outline: 1px solid var(--color-focus-border);
   outline-offset: -2px;
 }
 
-.ps-panel-group--collapsed {
+[data-component~='panel-group--collapsed'] {
   flex: none;
   overflow: visible;
   border-bottom: 1px solid var(--color-edge);
   padding: 4px 0;
 }
 
-.ps-panel-group__rail-tab--active,
-.ps-panel-group__rail-tab--active:hover {
+[data-component~='panel-group__rail-tab--active'],
+[data-component~='panel-group__rail-tab--active']:hover {
   background: var(--color-selected);
   border-left-color: var(--color-accent);
   color: var(--color-on-selected);
 }
 
-.ps-panel-group__surface--popout {
+[data-component~='panel-group__surface--popout'] {
   position: fixed;
   z-index: calc(var(--z-index-panel-float) + 2);
   border: 1px solid var(--color-edge-2);
   box-shadow: 0 8px 24px var(--color-shadow);
 }
-.ps-panel-group__tabs {
+[data-component~='panel-group__tabs'] {
   scrollbar-width: thin;
 }
 
-.ps-panel-group__tab[role='tab'].ps-panel-group__tab--active {
+[data-component~='panel-group__tab'][role='tab'][data-component~='panel-group__tab--active'] {
   border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
   background: var(--color-selected);
   color: var(--color-on-selected);
 }
 
-.ps-panel-group__tab[role='tab'].ps-panel-group__tab--active :deep(svg) {
+[data-component~='panel-group__tab'][role='tab'][data-component~='panel-group__tab--active']
+  :deep(svg) {
   color: inherit;
 }
 
-.ps-panel-group__tab--active {
+[data-component~='panel-group__tab--active'] {
   color: var(--color-ink);
   font-weight: 600;
 }

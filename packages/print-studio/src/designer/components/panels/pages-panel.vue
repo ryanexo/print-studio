@@ -173,6 +173,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
         v-for="tab in tabs"
         :id="`${tabsId}-tab-${tab.id}`"
         :key="tab.id"
+        data-component="pages-panel__tab"
         type="button"
         role="tab"
         :data-pages-tab="tab.id"
@@ -224,6 +225,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
           @contextmenu.stop.prevent="onPageContextMenu($event, row.id)"
         >
           <button
+            data-component="pages-panel__primary"
             type="button"
             class="flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left"
             :class="bem('pages-panel__primary')"
@@ -304,6 +306,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
           @contextmenu.stop.prevent="onTemplateContextMenu($event, row.id)"
         >
           <button
+            data-component="pages-panel__primary"
             type="button"
             class="flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm px-1.5 text-left"
             :class="bem('pages-panel__primary')"
@@ -357,8 +360,8 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
 </template>
 
 <style scoped>
-.ps-pages-panel__tab:focus-visible,
-.ps-pages-panel__primary:focus-visible {
+[data-component~='pages-panel__tab']:focus-visible,
+[data-component~='pages-panel__primary']:focus-visible {
   outline: 1px solid var(--color-focus-border);
   outline-offset: -2px;
 }

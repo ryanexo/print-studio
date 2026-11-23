@@ -29,7 +29,7 @@ export function scopedCssPlugin(): Plugin {
 }
 
 /** postcss 选择器改写：全局根选择器替换为设计器根属性，其余统一限定作用域。 */
-function scopeToPrintStudio(): AcceptedPlugin {
+export function scopeToPrintStudio(): AcceptedPlugin {
   return {
     postcssPlugin: 'print-studio-scope',
     Rule(rule) {
@@ -41,7 +41,49 @@ function scopeToPrintStudio(): AcceptedPlugin {
       }
       rule.selector = selectorParser((selectors) => {
         selectors.each((selector) => {
+          let scoped = false
           selector.walk((node) => {
+            if (
+              ((node.type === 'pseudo' && node.value === ':root') ||
+                (node.type === 'tag' && node.value === 'html')) &&
+              node.parent === selector &&
+              !selector.nodes.some(
+                (candidate) =>
+                  candidate.type === 'pseudo' &&
+                  candidate.value.startsWith('::'),
+              )
+            ) {
+              let end = node.next()
+              let hasCondition = false
+              while (end && end.type !== 'combinator') {
+                if (
+                  end.type === 'attribute' ||
+                  (end.type === 'pseudo' && end.value === ':not')
+                ) {
+                  hasCondition = true
+                }
+                end = end.next()
+              }
+              if (hasCondition) {
+                const scope = selectorParser.attribute({
+                  attribute: 'data-print-studio',
+                  raws: {},
+                  value: undefined,
+                })
+                if (end) {
+                  selector.insertBefore(
+                    end,
+                    selectorParser.combinator({ value: ' ' }),
+                  )
+                  selector.insertBefore(end, scope)
+                } else {
+                  selector.append(selectorParser.combinator({ value: ' ' }))
+                  selector.append(scope)
+                }
+                scoped = true
+                return false
+              }
+            }
             if (
               (node.type === 'pseudo' &&
                 [':host', ':root'].includes(node.value)) ||
@@ -57,7 +99,10 @@ function scopeToPrintStudio(): AcceptedPlugin {
               )
             }
           })
-          if (!selector.toString().trim().startsWith('[data-print-studio]')) {
+          if (
+            !scoped &&
+            !selector.toString().trim().startsWith('[data-print-studio]')
+          ) {
             selector.prepend(selectorParser.combinator({ value: ' ' }))
             selector.prepend(
               selectorParser.attribute({

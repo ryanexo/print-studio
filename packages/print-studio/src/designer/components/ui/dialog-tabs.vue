@@ -10,23 +10,22 @@ const bem = useClassPrefix()
 </script>
 
 <template>
-  <t-tabs :class="bem('dialog-tabs')">
+  <t-tabs
+    data-component="dialog-tabs"
+    class="flex flex-col"
+    :class="bem('dialog-tabs')"
+  >
     <slot />
   </t-tabs>
 </template>
 
 <style scoped>
-.ps-dialog-tabs {
-  display: flex;
-  flex-direction: column;
-}
-
-.ps-dialog-tabs :deep(.t-tabs__content) {
+[data-component~='dialog-tabs'] :deep(.t-tabs__content) {
   flex: 1;
   min-height: 0;
 }
 
-.ps-dialog-tabs :deep(.t-tab-panel) {
+[data-component~='dialog-tabs'] :deep(.t-tab-panel) {
   height: 100%;
 }
 </style>

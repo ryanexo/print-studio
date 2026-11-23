@@ -193,7 +193,9 @@ describe('inspector extension contracts', () => {
       label: 'Caption',
       type: 'textarea',
     })
-    await wrapper.get('.ps-variable-text__insert').trigger('click')
+    await wrapper
+      .get('[data-test-part~="variable-text__insert"]')
+      .trigger('click')
     wrapper.getComponent(BindingPicker).vm.$emit('apply', 'order.id')
     await nextTick()
     expect(node.props.caption).toBe('Prefix {{ order.id }}')
@@ -216,7 +218,9 @@ describe('inspector extension contracts', () => {
       },
     })
     const original = node.name
-    await wrapper.get('.ps-variable-text__insert').trigger('click')
+    await wrapper
+      .get('[data-test-part~="variable-text__insert"]')
+      .trigger('click')
     wrapper.getComponent(BindingPicker).vm.$emit('apply', 'order.id')
     await nextTick()
     expect(node.name).toBe(`${original}{{ order.id }}`)
@@ -397,7 +401,7 @@ describe('designer extension lifecycle', () => {
     ).toBe(false)
     await ctx.commands.execute(id)
     await pageView
-      .get('.ps-page-surface')
+      .get('[data-test-part~="page-surface"]')
       .trigger('pointerdown', { button: 0, pointerId: 1 })
     expect(ctx.store().element.draftElement).toBeNull()
   })

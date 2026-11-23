@@ -218,7 +218,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="container" class="ps-pg-monaco"></div>
+  <div ref="container" data-test-part="pg-monaco" class="ps-pg-monaco"></div>
 </template>
 
 <style scoped>

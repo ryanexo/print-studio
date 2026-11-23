@@ -174,9 +174,9 @@ describe('standalone print preview extension contracts', () => {
         )
         buttons.vm.$emit('click', { id: 'toggle-data' })
         await flushPromises()
-        expect(wrapper.find('.ps-preview-dialog__data').exists()).toBe(
-          showPrintData === true,
-        )
+        expect(
+          wrapper.find('[data-component~="preview-dialog__data"]').exists(),
+        ).toBe(showPrintData === true)
       } finally {
         wrapper.unmount()
         handle.close()
@@ -196,7 +196,9 @@ describe('standalone print preview extension contracts', () => {
       )
       buttons.vm.$emit('click', { id: 'toggle-data' })
       await flushPromises()
-      expect(wrapper.find('.ps-preview-dialog__data').exists()).toBe(true)
+      expect(
+        wrapper.find('[data-component~="preview-dialog__data"]').exists(),
+      ).toBe(true)
     } finally {
       wrapper.unmount()
     }

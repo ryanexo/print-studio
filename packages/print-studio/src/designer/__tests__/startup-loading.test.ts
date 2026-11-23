@@ -101,7 +101,7 @@ describe('embedded startup loading', () => {
       ],
     })
 
-    expect(wrapper.find('.ps-startup-loading').exists()).toBe(true)
+    expect(wrapper.find('[data-startup-loading]').exists()).toBe(true)
     expect(wrapper.find('[role=progressbar]').attributes('aria-valuenow')).toBe(
       '10',
     )
@@ -120,7 +120,7 @@ describe('embedded startup loading', () => {
 
     await vi.advanceTimersByTimeAsync(1200)
 
-    expect(wrapper.find('.ps-startup-loading').exists()).toBe(false)
+    expect(wrapper.find('[data-startup-loading]').exists()).toBe(false)
     expect(wrapper.emitted('ready')).toHaveLength(1)
   })
 
@@ -218,8 +218,8 @@ describe('embedded startup loading', () => {
     expect(setup).not.toHaveBeenCalled()
     expect(first.emitted('ready')).toBeUndefined()
     expect(second.emitted('ready')).toHaveLength(1)
-    expect(second.find('.ps-startup-loading').exists()).toBe(false)
-    expect(document.querySelector('.ps-startup-loading')).toBeNull()
+    expect(second.find('[data-startup-loading]').exists()).toBe(false)
+    expect(document.querySelector('[data-startup-loading]')).toBeNull()
   })
 
   it('reports initialization failures through the instance error runtime', async () => {
@@ -251,7 +251,9 @@ describe('embedded startup loading', () => {
     expect(wrapper.emitted('startupFailure')).toEqual([[error]])
     expect(wrapper.emitted('ready')).toBeUndefined()
     expect(wrapper.find('[role=progressbar]').isVisible()).toBe(false)
-    await wrapper.get('.ps-startup-loading__retry').trigger('click')
+    await wrapper
+      .get('[data-component~="startup-loading__retry"]')
+      .trigger('click')
     expect(onRetry).toHaveBeenCalledOnce()
   })
 
@@ -337,7 +339,7 @@ describe('startup loading lifecycle', () => {
   it('preserves the final fade frame until the view is removed', async () => {
     const parent = document.createElement('div')
     const loading = createStartupLoading(parent)
-    const element = parent.querySelector<HTMLElement>('.ps-startup-loading')
+    const element = parent.querySelector<HTMLElement>('[data-startup-loading]')
     if (!element) {
       throw new Error('Missing loading view')
     }
@@ -370,7 +372,7 @@ describe('startup loading lifecycle', () => {
     const parent = document.createElement('div')
     const onRetry = vi.fn()
     const loading = createStartupLoading(parent, false, onRetry)
-    const element = parent.querySelector<HTMLElement>('.ps-startup-loading')
+    const element = parent.querySelector<HTMLElement>('[data-startup-loading]')
     if (!element) {
       throw new Error('Missing loading view')
     }
@@ -392,7 +394,7 @@ describe('startup loading lifecycle', () => {
       loading.fail()
 
       const retry = parent.querySelector<HTMLButtonElement>(
-        '.ps-startup-loading__retry',
+        '[data-component~="startup-loading__retry"]',
       )
       if (!retry) {
         throw new Error('Missing retry button')

@@ -26,6 +26,7 @@ function switchExample(event: Event) {
         <label class="ps-pg-field">
           案例
           <select
+            data-test-part="pg-select"
             class="ps-pg-select"
             :value="props.example"
             @change="switchExample"
@@ -41,6 +42,7 @@ function switchExample(event: Event) {
         </label>
         <!-- 编辑模式示例与案例同 id：案例代码在该示例中查看与修改 -->
         <a
+          data-test-part="view-code"
           class="ps-pg-button"
           :href="`?mode=editor&example=${props.example}`"
           target="_blank"

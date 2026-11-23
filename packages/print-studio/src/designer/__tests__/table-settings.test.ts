@@ -292,7 +292,7 @@ describe('table settings', () => {
     await editor.setProps({ bindings: node.bindings, modelValue: node.props })
     expect(node.bindings).toEqual({ name: 'title', rows: 'orders' })
     expect(node.props.rows).toEqual([])
-    expect(editor.find('.ps-table-rows').exists()).toBe(false)
+    expect(editor.find('[data-test-part~="table-rows"]').exists()).toBe(false)
     expect(sourceEditor.text()).toContain('订单')
     expect(sourceEditor.text()).toContain('orders')
     expect(editor.text()).not.toContain('行数据绑定：')
@@ -307,7 +307,9 @@ describe('table settings', () => {
 
   it('starts independent header styles from inherited values and resets to inheritance', async () => {
     const { editor, node } = mountStructure()
-    await editor.get('.ps-table-structure__column-button').trigger('click')
+    await editor
+      .get('[data-component~="table-structure__column-button"]')
+      .trigger('click')
     ctx.store().element.updateProps(node.id, {
       headerBold: false,
       headerFontSize: 16,
@@ -317,9 +319,9 @@ describe('table settings', () => {
     await nextTick()
     const styleEditor = editor.getComponent(FieldTableColumnStyle)
     const toggle = styleEditor.getComponent({ name: 'TRadioGroup' })
-    expect(styleEditor.find('.ps-table-column-style__grid').exists()).toBe(
-      false,
-    )
+    expect(
+      styleEditor.find('[data-test-part~="table-column-style__grid"]').exists(),
+    ).toBe(false)
     toggle.vm.$emit('update:modelValue', 'custom')
     await nextTick()
     const columns = node.props.columns as { headerStyle?: unknown }[]
@@ -331,7 +333,9 @@ describe('table settings', () => {
     })
     expect(columns[1].headerStyle).toBeUndefined()
     expect(
-      styleEditor.findAll('.ps-table-column-style__grid > .ps-designer-field'),
+      styleEditor.findAll(
+        '[data-test-part~="table-column-style__grid"] > [data-component~="designer-field"]',
+      ),
     ).toHaveLength(9)
     const size = styleEditor.findAllComponents({ name: 'TInputNumber' })[0]
     size.vm.$emit('update:modelValue', 20)
@@ -344,13 +348,15 @@ describe('table settings', () => {
     expect(
       (node.props.columns as { headerStyle?: unknown }[])[0].headerStyle,
     ).toBeUndefined()
-    expect(styleEditor.find('.ps-table-column-style__grid').exists()).toBe(
-      false,
-    )
+    expect(
+      styleEditor.find('[data-test-part~="table-column-style__grid"]').exists(),
+    ).toBe(false)
   })
   it('defaults all columns to inherited body styles and can reset a customization', async () => {
     const { editor, node } = mountStructure()
-    await editor.get('.ps-table-structure__column-button').trigger('click')
+    await editor
+      .get('[data-component~="table-structure__column-button"]')
+      .trigger('click')
     const styles = editor.findAllComponents(FieldTableColumnStyle)
     for (const body of styles.filter(
       (style) => style.props('kind') === 'body',
@@ -358,25 +364,33 @@ describe('table settings', () => {
       expect(
         body.getComponent({ name: 'TRadioGroup' }).props('modelValue'),
       ).toBe('inherit')
-      expect(body.find('.ps-table-column-style__grid').exists()).toBe(false)
+      expect(
+        body.find('[data-test-part~="table-column-style__grid"]').exists(),
+      ).toBe(false)
     }
     const [, body] = styles
     const mode = body.getComponent({ name: 'TRadioGroup' })
     mode.vm.$emit('update:modelValue', 'custom')
     await nextTick()
     expect(mode.props('modelValue')).toBe('custom')
-    expect(body.find('.ps-table-column-style__grid').exists()).toBe(true)
+    expect(
+      body.find('[data-test-part~="table-column-style__grid"]').exists(),
+    ).toBe(true)
 
     mode.vm.$emit('update:modelValue', 'inherit')
     await nextTick()
     expect(mode.props('modelValue')).toBe('inherit')
     expect(node.props.columns).toMatchObject([{}, {}, {}])
-    expect(body.find('.ps-table-column-style__grid').exists()).toBe(false)
+    expect(
+      body.find('[data-test-part~="table-column-style__grid"]').exists(),
+    ).toBe(false)
   })
 
   it('ignores legacy column body fields when deciding inheritance', async () => {
     const { editor, node } = mountStructure()
-    await editor.get('.ps-table-structure__column-button').trigger('click')
+    await editor
+      .get('[data-component~="table-structure__column-button"]')
+      .trigger('click')
     const columns = (node.props.columns as { align?: string }[]).map(
       (column, index) => {
         return index === 0 ? { ...column, align: 'center' } : column
@@ -390,7 +404,9 @@ describe('table settings', () => {
     const [, body] = editor.findAllComponents(FieldTableColumnStyle)
     const mode = body.getComponent({ name: 'TRadioGroup' })
     expect(mode.props('modelValue')).toBe('inherit')
-    expect(body.find('.ps-table-column-style__grid').exists()).toBe(false)
+    expect(
+      body.find('[data-test-part~="table-column-style__grid"]').exists(),
+    ).toBe(false)
 
     mode.vm.$emit('update:modelValue', 'custom')
     await nextTick()
@@ -467,20 +483,24 @@ describe('table settings', () => {
       },
     })
     wrappers.push(editor)
-    const columns = editor.findAll('.ps-field-table__summary-column')
-    expect(columns).toHaveLength(3)
-    expect(columns[0].get('.ps-field-table__summary-title').text()).toBe('名称')
-    expect(columns[0].get('.ps-field-table__summary-fields').text()).toContain(
-      '汇总方式',
+    const columns = editor.findAll(
+      '[data-test-part~="field-table__summary-column"]',
     )
+    expect(columns).toHaveLength(3)
+    expect(
+      columns[0].get('[data-test-part~="field-table__summary-title"]').text(),
+    ).toBe('名称')
+    expect(
+      columns[0].get('[data-component~="field-table__summary-fields"]').text(),
+    ).toContain('汇总方式')
     expect(
       columns[0].findAll(
-        '.ps-field-table__summary-fields > .ps-designer-field',
+        '[data-component~="field-table__summary-fields"] > [data-component~="designer-field"]',
       ),
     ).toHaveLength(2)
     expect(
       columns[1].findAll(
-        '.ps-field-table__summary-fields > .ps-designer-field',
+        '[data-component~="field-table__summary-fields"] > [data-component~="designer-field"]',
       ),
     ).toHaveLength(1)
     expect(
@@ -495,7 +515,7 @@ describe('table settings', () => {
     await nextTick()
     expect(
       columns[0].findAll(
-        '.ps-field-table__summary-fields > .ps-designer-field',
+        '[data-component~="field-table__summary-fields"] > [data-component~="designer-field"]',
       ),
     ).toHaveLength(2)
     expect(editor.emitted('update:propsObject')?.[0][0]).toMatchObject({
@@ -632,10 +652,10 @@ describe('table settings', () => {
     })
     wrappers.push(editor)
     await getButton(editor, '更多列设置').trigger('click')
-    const advanced = editor.get('.ps-field-table__advanced')
+    const advanced = editor.get('[data-component~="field-table__advanced"]')
     const format = advanced.getComponent({ name: 'TSelect' })
     const bindingInput = editor.get(
-      '.ps-field-table__entry-body input[spellcheck="false"]',
+      '[data-component~="field-table__entry-body"] input[spellcheck="false"]',
     )
     function optionValues() {
       return (format.props('options') as { value: string }[]).map(
@@ -691,7 +711,7 @@ describe('table settings', () => {
     wrappers.push(editor)
     await getButton(editor, '更多列设置').trigger('click')
     const format = editor
-      .get('.ps-field-table__advanced')
+      .get('[data-component~="field-table__advanced"]')
       .getComponent({ name: 'TSelect' })
     const options = format.props('options') as { value: string }[]
     expect(options.map(({ value }) => value)).toEqual(expected)
@@ -740,25 +760,37 @@ describe('table settings', () => {
 
   it('shows column styles and merge rules in separate categories', async () => {
     const { wrapper } = mountStructureWorkspace()
-    await wrapper.get('.ps-table-structure__column-button').trigger('click')
-    const sections = wrapper.findAll('.ps-settings-workspace__section')
-    expect(
-      sections.map((section) => section.get('.ps-form-block__title').text()),
-    ).toEqual(['列与表头'])
-    expect(sections[0].find('.ps-table-structure__viewport').exists()).toBe(
-      true,
+    await wrapper
+      .get('[data-component~="table-structure__column-button"]')
+      .trigger('click')
+    const sections = wrapper.findAll(
+      '[data-component~="settings-workspace__section"]',
     )
+    expect(
+      sections.map((section) =>
+        section.get('[data-test-part~="form-block__title"]').text(),
+      ),
+    ).toEqual(['列与表头'])
+    expect(
+      sections[0]
+        .find('[data-test-part~="table-structure__viewport"]')
+        .exists(),
+    ).toBe(true)
     expect(sections[0].findComponent(FieldTableMergeRules).exists()).toBe(false)
     const columnStyles = sections[0]
-      .findAll('.ps-table-column-style')
+      .findAll('[data-test-part~="table-column-style"]')
       .filter((group) => group.isVisible())
     expect(columnStyles.map((group) => group.get('legend').text())).toEqual([
       '表头样式',
       '表体样式',
     ])
     await getButton(wrapper, '动态合并规则').trigger('click')
-    const rules = wrapper.get('.ps-settings-workspace__section')
-    expect(rules.find('.ps-form-block .ps-form-block').exists()).toBe(false)
+    const rules = wrapper.get('[data-component~="settings-workspace__section"]')
+    expect(
+      rules
+        .find('[data-component~="form-block"] [data-component~="form-block"]')
+        .exists(),
+    ).toBe(false)
     expect(getButton(rules, '添加合并规则').exists()).toBe(true)
   })
 
@@ -769,15 +801,21 @@ describe('table settings', () => {
     })
     await nextTick()
     expect(editor.find('.table-structure__object-tabs').exists()).toBe(false)
-    expect(editor.find('.ps-field-table__advanced').exists()).toBe(true)
+    expect(
+      editor.find('[data-component~="field-table__advanced"]').exists(),
+    ).toBe(true)
     expect(editor.text()).not.toContain('更多列设置')
     await editor
-      .findAll('.ps-table-structure__column-button')[1]
+      .findAll('[data-component~="table-structure__column-button"]')[1]
       .trigger('click')
     expect(editor.text()).toContain('第 2 列')
     await editor.get('[data-header-col="0"] [role="textbox"]').trigger('focus')
-    expect(editor.find('.ps-field-table__advanced').exists()).toBe(true)
-    await editor.get('.ps-table-structure__data').trigger('click')
+    expect(
+      editor.find('[data-component~="field-table__advanced"]').exists(),
+    ).toBe(true)
+    await editor
+      .get('[data-component~="table-structure__data"]')
+      .trigger('click')
     expect(editor.text()).toContain('第 1 列')
     expect(editor.find('.table-cell-style').exists()).toBe(false)
     expect(node.props.cellOverrides).toEqual({ '0:0': { bold: true } })
@@ -802,8 +840,12 @@ describe('table settings', () => {
     })
     wrappers.push(rulesEditor)
     ctx.store().history.reset()
-    const toggles = rulesEditor.findAll('.ps-field-table__merge-toggle')
-    const contents = rulesEditor.findAll('.ps-field-table__merge-content')
+    const toggles = rulesEditor.findAll(
+      '[data-component~="field-table__merge-toggle"]',
+    )
+    const contents = rulesEditor.findAll(
+      '[data-test-part~="field-table__merge-content"]',
+    )
     expect(toggles[0].text()).toContain('规则 1')
     expect(toggles[0].text()).toContain('第 1, 2 列 · orderId, customer')
     expect(toggles[1].text()).toContain('第 3 列 · 按各列相同值')
@@ -834,39 +876,57 @@ describe('table settings', () => {
     const rulesEditor = wrapper.getComponent(FieldTableMergeRules)
     await getButton(rulesEditor, '添加合并规则').trigger('click')
     await getButton(rulesEditor, '添加合并规则').trigger('click')
-    let rules = rulesEditor.findAll('.ps-field-table__merge-rule')
-    expect(rules[0].get('.ps-field-table__merge-content').isVisible()).toBe(
-      false,
+    let rules = rulesEditor.findAll(
+      '[data-test-part~="field-table__merge-rule"]',
     )
-    expect(rules[1].get('.ps-field-table__merge-content').isVisible()).toBe(
-      true,
-    )
+    expect(
+      rules[0]
+        .get('[data-test-part~="field-table__merge-content"]')
+        .isVisible(),
+    ).toBe(false)
+    expect(
+      rules[1]
+        .get('[data-test-part~="field-table__merge-content"]')
+        .isVisible(),
+    ).toBe(true)
 
     const input = rules[1].get(
       'input[placeholder="字段路径，多个字段用逗号分隔"]',
     )
     await input.setValue('customer')
     await input.trigger('blur')
-    expect(rules[1].get('.ps-field-table__merge-summary').text()).toContain(
-      'customer',
-    )
-    expect(rules[1].get('.ps-field-table__merge-content').isVisible()).toBe(
-      true,
-    )
+    expect(
+      rules[1].get('[data-test-part~="field-table__merge-summary"]').text(),
+    ).toContain('customer')
+    expect(
+      rules[1]
+        .get('[data-test-part~="field-table__merge-content"]')
+        .isVisible(),
+    ).toBe(true)
 
-    await rules[0].get('.ps-field-table__merge-remove').trigger('click')
-    rules = rulesEditor.findAll('.ps-field-table__merge-rule')
+    await rules[0]
+      .get('[data-component~="field-table__merge-remove"]')
+      .trigger('click')
+    rules = rulesEditor.findAll('[data-test-part~="field-table__merge-rule"]')
     expect(rules).toHaveLength(1)
     expect(
-      rules[0].get('.ps-field-table__merge-toggle').attributes('aria-expanded'),
+      rules[0]
+        .get('[data-component~="field-table__merge-toggle"]')
+        .attributes('aria-expanded'),
     ).toBe('true')
     expect(node.props.mergeRules).toMatchObject([{ fields: ['customer'] }])
-    await rules[0].get('.ps-field-table__merge-remove').trigger('click')
-    expect(rulesEditor.findAll('.ps-field-table__merge-rule')).toHaveLength(0)
+    await rules[0]
+      .get('[data-component~="field-table__merge-remove"]')
+      .trigger('click')
+    expect(
+      rulesEditor.findAll('[data-test-part~="field-table__merge-rule"]'),
+    ).toHaveLength(0)
     await getButton(rulesEditor, '添加合并规则').trigger('click')
-    expect(rulesEditor.get('.ps-field-table__merge-content').isVisible()).toBe(
-      true,
-    )
+    expect(
+      rulesEditor
+        .get('[data-test-part~="field-table__merge-content"]')
+        .isVisible(),
+    ).toBe(true)
   })
 
   it('edits headers independently of body rows and binding', async () => {
@@ -1002,7 +1062,7 @@ describe('table settings', () => {
     const { editor } = mountStructure()
     const insertButton = editor
       .get('[data-header-col="0"]')
-      .get('.ps-variable-text__insert')
+      .get('[data-test-part~="variable-text__insert"]')
 
     insertButton.element.dispatchEvent(
       new MouseEvent('pointerdown', { bubbles: true, button: 0 }),
@@ -1025,14 +1085,18 @@ describe('table settings', () => {
     })
     ctx.store().element.update(node.id, { bindings: { rows: 'items' } })
     await nextTick()
-    expect(editor.find('.ps-table-structure__data').text()).toBe('Product A')
+    expect(
+      editor.find('[data-component~="table-structure__data"]').text(),
+    ).toBe('Product A')
     await setHeaderValue(editor.get('[data-header-col="0"]'), '产品')
     expect(node.props.columns).toMatchObject([
       { bind: '名称', title: '产品' },
       {},
       {},
     ])
-    expect(editor.find('.ps-table-structure__data').text()).toBe('Product A')
+    expect(
+      editor.find('[data-component~="table-structure__data"]').text(),
+    ).toBe('Product A')
   })
 
   it('edits single and multiple header rows without a mode switch and supports undo', async () => {
@@ -1070,7 +1134,7 @@ describe('table settings', () => {
     ctx.store().element.updateProps(node.id, { headerRows: [['A', 'B', 'C']] })
     await nextTick()
     const inputs = editor.findAll(
-      '.ps-table-structure__header-input [role="textbox"]',
+      '[data-component~="table-structure__header-input"] [role="textbox"]',
     )
     await inputs[0].trigger('focus')
     await inputs[1].trigger('click', { shiftKey: true })
@@ -1078,11 +1142,15 @@ describe('table settings', () => {
     expect(node.props.headerMerges).toEqual([
       { col: 0, colspan: 2, row: 0, rowspan: 1 },
     ])
-    expect(editor.findAll('.ps-table-structure__header-input')).toHaveLength(2)
+    expect(
+      editor.findAll('[data-component~="table-structure__header-input"]'),
+    ).toHaveLength(2)
     expect(node.props.headerRows).toEqual([['A', 'B', 'C']])
     await getButton(editor, '拆分单元格').trigger('click')
     expect(node.props.headerMerges).toEqual([])
-    expect(editor.findAll('.ps-table-structure__header-input')).toHaveLength(3)
+    expect(
+      editor.findAll('[data-component~="table-structure__header-input"]'),
+    ).toHaveLength(3)
   })
 
   it('blocks destructive column operations and preserves hidden header settings', async () => {
@@ -1092,7 +1160,9 @@ describe('table settings', () => {
       headerRows: [['Group', '', 'Notes']],
     })
     await nextTick()
-    await editor.get('.ps-table-structure__column-button').trigger('click')
+    await editor
+      .get('[data-component~="table-structure__column-button"]')
+      .trigger('click')
     await editor.get('button[title="向右移动列"]').trigger('click')
     expect(node.props.headerRows).toEqual([['Group', '', 'Notes']])
     expect(ctx.store().ui.toasts.at(-1)?.text).toContain('请先拆分')
@@ -1102,13 +1172,15 @@ describe('table settings', () => {
       .getComponent({ name: 'TSwitch' })
       .vm.$emit('update:modelValue', false)
     await nextTick()
-    expect(editor.find('.ps-table-structure__header-input').exists()).toBe(
-      false,
-    )
+    expect(
+      editor.find('[data-component~="table-structure__header-input"]').exists(),
+    ).toBe(false)
     expect(node.props.headerMerges).toHaveLength(1)
     editor.getComponent({ name: 'TSwitch' }).vm.$emit('update:modelValue', true)
     await nextTick()
-    expect(editor.findAll('.ps-table-structure__header-input')).toHaveLength(2)
+    expect(
+      editor.findAll('[data-component~="table-structure__header-input"]'),
+    ).toHaveLength(2)
   })
 
   it('adds and deletes header rows without changing body data', async () => {
@@ -1163,8 +1235,8 @@ describe('table settings', () => {
     wrappers.push(editor)
 
     expect(editor.text()).toContain('仅纵向合并相邻数据行，不影响表头')
-    const rule = editor.get('.ps-field-table__merge-rule')
-    const fields = rule.findAll('.ps-designer-field')
+    const rule = editor.get('[data-test-part~="field-table__merge-rule"]')
+    const fields = rule.findAll('[data-component~="designer-field"]')
     expect(fields[0].text()).toContain('要合并的列')
     expect(fields[0].text()).toContain(
       '输入 1,2，表示分别对第 1 列和第 2 列执行纵向合并',
@@ -1177,7 +1249,7 @@ describe('table settings', () => {
     expect(rule.text()).toContain(
       '合并后仅显示首行的值，不保留其他行的不同内容，也不计算合计值',
     )
-    expect(rule.findAll('.ps-hint-text')).toHaveLength(1)
+    expect(rule.findAll('[data-component~="hint-text"]')).toHaveLength(1)
     expect(editor.emitted('commit')).toBeUndefined()
 
     expect(rule.findComponent({ name: 'TSelect' }).exists()).toBe(false)
@@ -1199,15 +1271,17 @@ describe('table settings', () => {
     })
     wrappers.push(editor)
     await getButton(editor, '添加合并规则').trigger('click')
-    const rule = editor.get('.ps-field-table__merge-rule')
-    const toolbar = rule.get('.ps-field-table__merge-toolbar')
+    const rule = editor.get('[data-test-part~="field-table__merge-rule"]')
+    const toolbar = rule.get('[data-test-part~="field-table__merge-toolbar"]')
     expect(toolbar.text()).toContain('规则 1')
     expect(toolbar.findComponent({ name: 'TSelect' }).exists()).toBe(false)
     expect(
       toolbar.get('button[aria-label="删除合并规则"]').classes(),
     ).toContain('t-button--icon-only')
     expect(
-      rule.get('.ps-field-table__merge-fields').findAll('.ps-designer-field'),
+      rule
+        .get('[data-component~="field-table__merge-fields"]')
+        .findAll('[data-component~="designer-field"]'),
     ).toHaveLength(2)
     expect(
       rule.findAll('.t-form__label').every((label) => {
@@ -1223,9 +1297,15 @@ describe('table settings', () => {
     ])
 
     await getButton(editor, '添加合并规则').trigger('click')
-    expect(editor.findAll('.ps-field-table__merge-rule')).toHaveLength(2)
-    await editor.get('.ps-field-table__merge-remove').trigger('click')
-    expect(editor.findAll('.ps-field-table__merge-rule')).toHaveLength(1)
+    expect(
+      editor.findAll('[data-test-part~="field-table__merge-rule"]'),
+    ).toHaveLength(2)
+    await editor
+      .get('[data-component~="field-table__merge-remove"]')
+      .trigger('click')
+    expect(
+      editor.findAll('[data-test-part~="field-table__merge-rule"]'),
+    ).toHaveLength(1)
     expect(editor.props('propsObject').mergeRules).toMatchObject([
       { columns: [0], type: 'fields' },
     ])
@@ -1272,7 +1352,7 @@ describe('table settings', () => {
       },
     })
     wrappers.push(editor)
-    const rules = editor.findAll('.ps-field-table__merge-rule')
+    const rules = editor.findAll('[data-test-part~="field-table__merge-rule"]')
     const button = rules[1].get('button[aria-label="从数据源选取字段"]')
     await button.trigger('click')
     const picker = editor.getComponent({ name: 'binding-picker' })
@@ -1318,7 +1398,7 @@ describe('table settings', () => {
     })
     wrappers.push(editor)
     const button = editor.get(
-      '.ps-field-table__merge-rule button[aria-label="从数据源选取字段"]',
+      '[data-test-part~="field-table__merge-rule"] button[aria-label="从数据源选取字段"]',
     )
     expect(button.attributes('disabled')).toBeDefined()
     expect(button.attributes('title')).toContain('绑定行数据源')

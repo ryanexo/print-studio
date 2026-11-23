@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, normalizeClass, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import type { Point } from '@/core/geometry'
 import type { PenAnchor } from '@/elements/pen/geometry'
@@ -244,6 +244,17 @@ onBeforeUnmount(() => {
 <template>
   <svg
     ref="svg"
+    :data-component="
+      normalizeClass([
+        [
+          'pen-surface',
+          {
+            ['pen-surface--panning']: panning,
+            ['pen-surface--closing']: closeCandidate,
+          },
+        ],
+      ])
+    "
     data-pen-overlay
     :class="[
       bem('pen-surface'),
@@ -309,7 +320,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.ps-pen-surface {
+[data-component~='pen-surface'] {
   position: absolute;
   inset: 0;
   z-index: var(--z-index-canvas-selection-handle, 100);
@@ -318,10 +329,10 @@ onBeforeUnmount(() => {
   cursor: crosshair;
   touch-action: none;
 }
-.ps-pen-surface--panning {
+[data-component~='pen-surface--panning'] {
   pointer-events: none;
 }
-.ps-pen-surface--closing {
+[data-component~='pen-surface--closing'] {
   cursor: cell;
 }
 </style>

@@ -67,9 +67,14 @@ useRestoredUiState('binding', (state) => {
 </script>
 
 <template>
-  <div class="min-w-0 pt-2 pb-3" :class="bem('table-data-source')">
+  <div
+    data-test-part="table-data-source"
+    class="min-w-0 pt-2 pb-3"
+    :class="bem('table-data-source')"
+  >
     <designer-field :label="trans('designer.fieldTable.dataSourceLabel')">
       <div
+        data-test-part="table-data-source__content"
         class="flex flex-col gap-3 min-w-0"
         :class="bem('table-data-source__content')"
       >
@@ -88,6 +93,7 @@ useRestoredUiState('binding', (state) => {
         </t-radio-group>
         <div
           v-if="rowsBinding"
+          data-test-part="table-data-source__binding"
           class="flex items-center justify-between gap-3 p-3 border border-edge rounded-[var(--td-radius-default)] bg-panel"
           :class="bem('table-data-source__binding')"
         >

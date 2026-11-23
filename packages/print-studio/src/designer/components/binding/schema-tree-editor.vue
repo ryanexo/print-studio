@@ -147,7 +147,11 @@ function addNewField(): void {
 </script>
 
 <template>
-  <div class="flex min-w-0 flex-col gap-2" :class="bem('schema-tree-editor')">
+  <div
+    data-component="schema-tree-editor"
+    class="flex min-w-0 flex-col gap-2"
+    :class="bem('schema-tree-editor')"
+  >
     <div class="overflow-x-auto" :class="bem('schema-tree-editor__scroll')">
       <t-tree
         :data="nodes"
@@ -254,11 +258,11 @@ function addNewField(): void {
 </template>
 
 <style scoped>
-.ps-schema-tree-editor :deep(.t-tree__label) {
+[data-component~='schema-tree-editor'] :deep(.t-tree__label) {
   flex: 1;
   min-width: 0;
 }
-.ps-schema-tree-editor :deep(.t-tree__item) {
+[data-component~='schema-tree-editor'] :deep(.t-tree__item) {
   height: auto;
   min-height: 36px;
 }

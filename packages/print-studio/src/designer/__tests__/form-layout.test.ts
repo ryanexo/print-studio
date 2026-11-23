@@ -77,7 +77,7 @@ describe('shared designer field layout', () => {
         },
       })
 
-      const control = wrapper.get('.ps-designer-field__control')
+      const control = wrapper.get('[data-component~="designer-field__control"]')
       const layout = getComputedStyle(control.element)
       expect(layout.display).toBe('grid')
       expect(layout.alignItems).toBe('center')
@@ -87,7 +87,9 @@ describe('shared designer field layout', () => {
       ).toBe('start')
       expect(control.element.children).toHaveLength(3)
       expect(control.text()).toBe('Feedback')
-      expect(wrapper.get('.ps-designer-field__actions').text()).toBe('Action')
+      expect(
+        wrapper.get('[data-component~="designer-field__actions"]').text(),
+      ).toBe('Action')
       expect(wrapper.get('.t-input__help').text()).toBe('Field help')
       wrapper.unmount()
     },

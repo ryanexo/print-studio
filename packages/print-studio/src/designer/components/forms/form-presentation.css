@@ -1,20 +1,20 @@
-.ps-designer-form,
-.ps-designer-field {
+[data-component~='designer-form'],
+[data-component~='designer-field'] {
   --designer-field-gap: 8px;
   --designer-field-height: var(--td-comp-size-m);
   min-width: 0;
   width: 100%;
 }
 
-.ps-designer-form .t-form__item,
-.ps-designer-field.t-form__item {
+[data-component~='designer-form'] .t-form__item,
+[data-component~='designer-field'].t-form__item {
   display: flow-root;
   margin-bottom: var(--designer-field-gap);
   margin-right: 0;
 }
 
-.ps-designer-form .t-form__label,
-.ps-designer-field > .t-form__label {
+[data-component~='designer-form'] .t-form__label,
+[data-component~='designer-field'] > .t-form__label {
   display: flex;
   align-items: center;
   min-height: var(--designer-field-height);
@@ -26,61 +26,63 @@
   overflow-wrap: anywhere;
 }
 
-.ps-designer-form .t-form__label--right,
-.ps-designer-field > .t-form__label--right {
+[data-component~='designer-form'] .t-form__label--right,
+[data-component~='designer-field'] > .t-form__label--right {
   justify-content: flex-end;
 }
 
-.ps-designer-form .t-form__controls,
-.ps-designer-field > .t-form__controls {
+[data-component~='designer-form'] .t-form__controls,
+[data-component~='designer-field'] > .t-form__controls {
   min-width: 0;
   line-height: var(--designer-field-height);
 }
 
-.ps-designer-form .t-form__controls-content,
-.ps-designer-field > .t-form__controls > .t-form__controls-content {
+[data-component~='designer-form'] .t-form__controls-content,
+[data-component~='designer-field']
+  > .t-form__controls
+  > .t-form__controls-content {
   width: 100%;
   min-width: 0;
   min-height: var(--designer-field-height);
 }
 
-.ps-designer-form .t-form__label--top,
-.ps-designer-field > .t-form__label--top {
+[data-component~='designer-form'] .t-form__label--top,
+[data-component~='designer-field'] > .t-form__label--top {
   display: block;
   min-height: 0;
   padding: 0 0 8px;
 }
 
-.ps-designer-form .t-form__controls-content > :first-child {
+[data-component~='designer-form'] .t-form__controls-content > :first-child {
   width: 100%;
   min-width: 0;
 }
 
-.ps-designer-form .t-input-number,
-.ps-designer-form .t-select__wrap,
-.ps-designer-field .t-input-number,
-.ps-designer-field .t-select__wrap {
+[data-component~='designer-form'] .t-input-number,
+[data-component~='designer-form'] .t-select__wrap,
+[data-component~='designer-field'] .t-input-number,
+[data-component~='designer-field'] .t-select__wrap {
   width: 100%;
   min-width: 0;
 }
 
-.ps-designer-form .t-input__help,
-.ps-designer-field .t-input__help,
-.ps-designer-form .t-input__extra,
-.ps-designer-field .t-input__extra {
+[data-component~='designer-form'] .t-input__help,
+[data-component~='designer-field'] .t-input__help,
+[data-component~='designer-form'] .t-input__extra,
+[data-component~='designer-field'] .t-input__extra {
   font-size: 11px;
   line-height: 18px;
   overflow-wrap: anywhere;
 }
 
-.ps-designer-form .t-input__extra,
-.ps-designer-field .t-input__extra {
+[data-component~='designer-form'] .t-input__extra,
+[data-component~='designer-field'] .t-input__extra {
   position: static;
   white-space: normal;
   overflow: visible;
 }
 
-.ps-designer-field__control {
+[data-component~='designer-field__control'] {
   display: grid;
   flex: 1;
   align-items: center;
@@ -89,15 +91,17 @@
   min-width: 0;
 }
 
-.ps-designer-field__control > .t-switch {
+[data-component~='designer-field__control'] > .t-switch {
   justify-self: start;
 }
 
-.ps-designer-field__control > .ps-designer-form .t-form__item {
+[data-component~='designer-field__control']
+  > [data-component~='designer-form']
+  .t-form__item {
   margin-bottom: 0;
 }
 
-.ps-designer-field__actions {
+[data-component~='designer-field__actions'] {
   display: flex;
   flex: none;
   align-items: center;

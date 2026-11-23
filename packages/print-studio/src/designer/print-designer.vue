@@ -207,43 +207,41 @@ onBeforeUnmount(() => {
     :lang="i18n.global.locale.value"
     tabindex="-1"
   >
-    <t-config-provider :global-config="{ classPrefix }">
-      <error-boundary :runtime="ctx.errors">
-        <component :is="shell" v-if="isInitialized" v-bind="props.ui" />
-        <template #fallback="{ error, reset }">
-          <div
-            class="flex h-full flex-col items-center justify-center gap-4 bg-app text-ink"
-            data-designer-fallback
+    <error-boundary :runtime="ctx.errors">
+      <component :is="shell" v-if="isInitialized" v-bind="props.ui" />
+      <template #fallback="{ error, reset }">
+        <div
+          class="flex h-full flex-col items-center justify-center gap-4 bg-app text-ink"
+          data-designer-fallback
+        >
+          <fallback-block
+            class="h-auto"
+            :detail="describeError(error)"
+            :retry-text="
+              trans(
+                props.standalone
+                  ? 'app.app.reloadButton'
+                  : 'app.app.resetInterfaceButton',
+              )
+            "
+            :title="trans('app.app.fatalErrorTitle')"
+            @retry="props.standalone ? reload() : reset()"
+          />
+          <t-button
+            v-if="props.standalone"
+            variant="text"
+            class="text-xs text-ink-dim underline-offset-2 hover:text-accent hover:underline"
+            type="button"
+            @click="reset"
           >
-            <fallback-block
-              class="h-auto"
-              :detail="describeError(error)"
-              :retry-text="
-                trans(
-                  props.standalone
-                    ? 'app.app.reloadButton'
-                    : 'app.app.resetInterfaceButton',
-                )
-              "
-              :title="trans('app.app.fatalErrorTitle')"
-              @retry="props.standalone ? reload() : reset()"
-            />
-            <t-button
-              v-if="props.standalone"
-              variant="text"
-              class="text-xs text-ink-dim underline-offset-2 hover:text-accent hover:underline"
-              type="button"
-              @click="reset"
-            >
-              <template #icon>
-                <icon name="loop" class="h-3.5 w-3.5" />
-              </template>
-              {{ trans('app.app.resetInterfaceButton') }}
-            </t-button>
-          </div>
-        </template>
-      </error-boundary>
-    </t-config-provider>
+            <template #icon>
+              <icon name="loop" class="h-3.5 w-3.5" />
+            </template>
+            {{ trans('app.app.resetInterfaceButton') }}
+          </t-button>
+        </div>
+      </template>
+    </error-boundary>
   </div>
 </template>
 

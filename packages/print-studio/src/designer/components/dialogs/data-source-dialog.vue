@@ -586,6 +586,7 @@ watch(
         <div class="min-h-0 flex-1 overflow-y-auto p-2">
           <div
             v-if="draft && editingKey === null"
+            data-test-part="data-source-manager__draft"
             class="mb-1 flex w-full flex-col items-start gap-0.5 rounded-md border border-dashed border-accent/50 bg-accent/10 px-2 py-2 text-left text-accent"
             :class="bem('data-source-manager__draft')"
           >
@@ -616,6 +617,7 @@ watch(
           <button
             v-for="source in filteredSources"
             :key="source.key"
+            data-component="data-source-manager__source"
             type="button"
             class="mb-1 flex w-full flex-col items-start gap-0.5 rounded-md border px-2 py-2 text-left focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:[outline-offset:-2px]"
             :aria-pressed="editingKey === source.key"
@@ -1024,7 +1026,7 @@ watch(
 </template>
 
 <style scoped>
-.ps-data-source-manager__source {
+[data-component~='data-source-manager__source'] {
   transition:
     background-color 150ms,
     border-color 150ms;

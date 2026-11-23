@@ -2,12 +2,10 @@ import css from 'virtual:print-studio-standalone-styles'
 import { watchEffect } from 'vue'
 
 import { installBrowserErrors } from '@/components/error-fallback/browser'
-import { resolveClassPrefix } from '@/core/bem'
 import { i18n, trans } from '@/locales/runtime'
 
 import type { DesignerFrameProps } from './view'
 
-import { mirrorDevelopmentStyles, prefixStyles } from './class-prefix-styles'
 import { mountDesignerView } from './view'
 
 const activeDocuments = new WeakSet<Document>()
@@ -21,15 +19,9 @@ export function mountStandaloneView(
     throw new Error('A standalone designer is already mounted in this document')
   }
 
-  const classPrefix = resolveClassPrefix(
-    props.classPrefix ?? props.context?.classPrefix,
-  )
   const style = owner.createElement('style')
-  style.textContent = prefixStyles(css, classPrefix)
+  style.textContent = css
   owner.head.append(style)
-  const stopDevelopmentStyles = import.meta.env.DEV
-    ? mirrorDevelopmentStyles(owner, classPrefix)
-    : undefined
   const root = owner.documentElement
   const originalAttributes = new Map(
     ['lang', 'theme-mode', 'data-theme'].map((name) => [
@@ -66,7 +58,6 @@ export function mountStandaloneView(
       activeDocuments.delete(owner)
       stopTitleSync()
       workspace.remove()
-      stopDevelopmentStyles?.()
       style.remove()
       for (const [name, value] of originalAttributes) {
         if (value === null) {

@@ -81,7 +81,9 @@ describe.each(['line', 'rect', 'text'])('%s canvas interaction', (type) => {
       }
       await nextTick()
 
-      expect(wrapper.classes()).toContain('ps-element-interaction-disabled')
+      expect(wrapper.attributes('data-component')?.split(' ')).toContain(
+        'element-interaction-disabled',
+      )
       const target = wrapper.find('svg line:last-child').exists()
         ? wrapper.find('svg line:last-child')
         : wrapper
@@ -104,11 +106,15 @@ describe.each(['line', 'rect', 'text'])('%s canvas interaction', (type) => {
     const { node, store, wrapper } = mountElement(type)
     store.element.update(node.id, { locked: true })
     await nextTick()
-    expect(wrapper.classes()).toContain('ps-element-interaction-disabled')
+    expect(wrapper.attributes('data-component')?.split(' ')).toContain(
+      'element-interaction-disabled',
+    )
 
     store.element.toggleFlag(node.id, 'locked')
     await nextTick()
-    expect(wrapper.classes()).not.toContain('ps-element-interaction-disabled')
+    expect(wrapper.attributes('data-component')?.split(' ')).not.toContain(
+      'element-interaction-disabled',
+    )
     await wrapper.trigger('pointerenter')
     wrapper.element.dispatchEvent(
       new MouseEvent('pointerdown', { bubbles: true, button: 0 }),
@@ -124,7 +130,9 @@ describe.each(['line', 'rect', 'text'])('%s canvas interaction', (type) => {
     store.view.setTool('element:rect')
     await nextTick()
 
-    expect(wrapper.classes()).not.toContain('ps-element-interaction-disabled')
+    expect(wrapper.attributes('data-component')?.split(' ')).not.toContain(
+      'element-interaction-disabled',
+    )
     wrapper.element.dispatchEvent(
       new MouseEvent('pointerdown', { bubbles: true, button: 0 }),
     )
@@ -137,13 +145,17 @@ describe('draft preview frame', () => {
     '%s draft shows dashed bounding frame while creating',
     (type) => {
       const { wrapper } = mountElement(type, true)
-      expect(wrapper.classes()).toContain('ps-element-draft-frame')
+      expect(wrapper.attributes('data-component')?.split(' ')).toContain(
+        'element-draft-frame',
+      )
     },
   )
 
   it('point-based draft (line) shows its own shape without bounding frame', () => {
     const { wrapper } = mountElement('line', true)
-    expect(wrapper.classes()).not.toContain('ps-element-draft-frame')
+    expect(wrapper.attributes('data-component')?.split(' ')).not.toContain(
+      'element-draft-frame',
+    )
   })
 })
 
@@ -170,7 +182,7 @@ describe('hover frame', () => {
     })
     await wrapper.trigger('pointerenter')
     const frame = wrapper.get<HTMLElement>(
-      '.ps-element-renderer__hover',
+      '[data-test-part~="element-renderer__hover"]',
     ).element
     expect([
       frame.style.left,
@@ -190,7 +202,9 @@ describe('hover frame', () => {
     ]).toEqual(['-16px', '8px', '112px', '64px'])
     store.selection.set([node.id])
     await nextTick()
-    expect(wrapper.find('.ps-element-renderer__hover').exists()).toBe(false)
+    expect(
+      wrapper.find('[data-test-part~="element-renderer__hover"]').exists(),
+    ).toBe(false)
   })
 })
 

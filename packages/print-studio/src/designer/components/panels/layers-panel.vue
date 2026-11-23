@@ -547,6 +547,7 @@ watch(
     >
       <div class="flex items-center gap-1.5">
         <label
+          data-component="layers-panel__search"
           class="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-edge bg-(--td-bg-color-specialcomponent) px-2 text-ink-dim"
           :class="bem('layers-panel__search')"
         >
@@ -573,6 +574,7 @@ watch(
           {{ trans('designer.layersPanel.opacityLabel') }}
         </span>
         <input
+          data-component="layers-panel__slider"
           type="range"
           min="0"
           max="100"
@@ -592,6 +594,7 @@ watch(
           @change="store.history.commit()"
         />
         <label
+          data-component="layers-panel__opacity"
           class="flex h-7 w-17 shrink-0 items-center gap-0.5 rounded-md border border-edge bg-(--td-bg-color-specialcomponent) pr-1.5 text-xs tabular-nums has-disabled:text-ink-disabled"
           :class="bem('layers-panel__opacity')"
         >
@@ -664,7 +667,7 @@ watch(
 </template>
 
 <style scoped>
-.ps-layers-panel__slider {
+[data-component~='layers-panel__slider'] {
   appearance: none;
   background: transparent;
   --layers-opacity-track: linear-gradient(
@@ -674,23 +677,23 @@ watch(
   );
 }
 
-.ps-layers-panel__slider:disabled {
+[data-component~='layers-panel__slider']:disabled {
   --layers-opacity-track: var(--color-edge);
 }
 
-.ps-layers-panel__slider::-webkit-slider-runnable-track {
+[data-component~='layers-panel__slider']::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
   background: var(--layers-opacity-track);
 }
 
-.ps-layers-panel__slider::-moz-range-track {
+[data-component~='layers-panel__slider']::-moz-range-track {
   height: 4px;
   border-radius: 2px;
   background: var(--layers-opacity-track);
 }
 
-.ps-layers-panel__slider::-webkit-slider-thumb {
+[data-component~='layers-panel__slider']::-webkit-slider-thumb {
   appearance: none;
   width: 12px;
   height: 12px;
@@ -700,7 +703,7 @@ watch(
   background: var(--color-on-accent);
 }
 
-.ps-layers-panel__slider::-moz-range-thumb {
+[data-component~='layers-panel__slider']::-moz-range-thumb {
   box-sizing: border-box;
   width: 12px;
   height: 12px;
@@ -709,22 +712,23 @@ watch(
   background: var(--color-on-accent);
 }
 
-.ps-layers-panel__slider:disabled::-webkit-slider-thumb {
+[data-component~='layers-panel__slider']:disabled::-webkit-slider-thumb {
   visibility: hidden;
 }
 
-.ps-layers-panel__slider:disabled::-moz-range-thumb {
+[data-component~='layers-panel__slider']:disabled::-moz-range-thumb {
   visibility: hidden;
 }
 
-.ps-layers-panel__slider:focus-visible,
-.ps-layers-panel__search:focus-within,
-.ps-layers-panel__opacity:focus-within {
+[data-component~='layers-panel__slider']:focus-visible,
+[data-component~='layers-panel__search']:focus-within,
+[data-component~='layers-panel__opacity']:focus-within {
   border-color: var(--color-focus-border);
   outline: 1px solid var(--color-focus-border);
 }
 
-.ps-layers-panel__opacity input:enabled::-webkit-inner-spin-button {
+[data-component~='layers-panel__opacity']
+  input:enabled::-webkit-inner-spin-button {
   opacity: 1;
 }
 </style>

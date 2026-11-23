@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { useMagicKeys } from '@vueuse/core'
 import { cloneDeep } from 'es-toolkit'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import {
+  computed,
+  normalizeClass,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+} from 'vue'
 
 import type { Point } from '@/core/geometry'
 import type { ElementNode } from '@/core/types'
@@ -276,6 +283,11 @@ onBeforeUnmount(() => {
 <template>
   <svg
     ref="svg"
+    :data-component="
+      normalizeClass([
+        ['pen-edit-surface', { ['pen-edit-surface--dragging']: drag }],
+      ])
+    "
     data-pen-edit-overlay
     :class="[
       bem('pen-edit-surface'),
@@ -319,6 +331,7 @@ onBeforeUnmount(() => {
         <circle
           v-for="control in ['incoming', 'outgoing'] as const"
           :key="control"
+          data-component="pen-edit-surface__control"
           :data-pen-control="control"
           :data-anchor-index="index"
           :class="bem('pen-edit-surface__control')"
@@ -332,6 +345,7 @@ onBeforeUnmount(() => {
           @pointerdown="safelyRun(() => onPointerDown($event, index, control))"
         />
         <rect
+          data-component="pen-edit-surface__control"
           data-pen-control="point"
           :data-anchor-index="index"
           :class="bem('pen-edit-surface__control')"
@@ -352,7 +366,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.ps-pen-edit-surface {
+[data-component~='pen-edit-surface'] {
   position: absolute;
   inset: 0;
   z-index: calc(var(--z-index-canvas-selection-handle, 8) + 1);
@@ -360,11 +374,11 @@ onBeforeUnmount(() => {
   outline: none;
   pointer-events: none;
 }
-.ps-pen-edit-surface__control {
+[data-component~='pen-edit-surface__control'] {
   pointer-events: all;
   touch-action: none;
 }
-.ps-pen-edit-surface--dragging {
+[data-component~='pen-edit-surface--dragging'] {
   pointer-events: all;
 }
 </style>

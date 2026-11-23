@@ -49,6 +49,7 @@ function toggle(event: KeyboardEvent): void {
 <template>
   <div
     ref="controlRef"
+    data-component="field-boolean"
     class="inline-flex min-h-[var(--td-comp-size-m)] items-center gap-2"
     :class="bem('field-boolean')"
   >
@@ -87,7 +88,7 @@ function toggle(event: KeyboardEvent): void {
 </template>
 
 <style scoped>
-.ps-field-boolean:focus-within {
+[data-component~='field-boolean']:focus-within {
   outline: 1px solid var(--color-accent);
   outline-offset: 2px;
   border-radius: var(--td-radius-default);
