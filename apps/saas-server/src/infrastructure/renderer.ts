@@ -1,9 +1,18 @@
+import type { PrintDocument } from '@printstack/print-studio/printer'
+import type { Browser } from 'playwright'
+
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname, resolve, sep } from 'node:path'
 import { chromium } from 'playwright'
 
-const MIME_TYPES = {
+import type {
+  ExportFormat,
+  ExportPayload,
+  ExportRenderer,
+} from '../domain/types.ts'
+
+const MIME_TYPES: Record<string, string> = {
   '.css': 'text/css',
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -11,12 +20,19 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2',
 }
 
-export async function createRenderer(root, options = {}) {
+export async function createRenderer(
+  root: string,
+  options: {
+    allowedOrigins?: string[]
+    executablePath?: string
+    timeoutMs?: number
+  } = {},
+): Promise<ExportRenderer> {
   const directory = resolve(root)
   const server = createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(
-        new URL(request.url, 'http://localhost').pathname,
+        new URL(request.url ?? '/', 'http://localhost').pathname,
       )
       const path = resolve(directory, `.${pathname}`)
       if (!path.startsWith(directory + sep)) {
@@ -32,16 +48,23 @@ export async function createRenderer(root, options = {}) {
       response.writeHead(404).end()
     }
   })
-  await new Promise((resolveListen, reject) => {
+  await new Promise<void>((resolveListen, reject) => {
     server.once('error', reject)
     server.listen(0, '127.0.0.1', resolveListen)
   })
   const address = server.address()
+  if (!address || typeof address === 'string') {
+    throw new Error('Renderer server did not bind to a TCP port')
+  }
   const origin = `http://127.0.0.1:${address.port}`
   const allowedOrigins = new Set(options.allowedOrigins ?? [])
-  let browser
+  let browser: Browser | undefined
 
-  async function render(format, payload, signal) {
+  async function render(
+    format: ExportFormat,
+    payload: ExportPayload,
+    signal?: AbortSignal,
+  ) {
     signal?.throwIfAborted()
     browser ??= await chromium.launch({
       executablePath: options.executablePath,
@@ -77,7 +100,11 @@ export async function createRenderer(root, options = {}) {
       const result = await page.evaluate(
         ({ document, format: outputFormat, input }) =>
           window.renderServerDocument(outputFormat, document, input),
-        { document: payload.document, format, input: payload.input },
+        {
+          document: payload.document as unknown as PrintDocument,
+          format,
+          input: payload.input,
+        },
       )
       return {
         bytes: Buffer.from(
@@ -95,10 +122,16 @@ export async function createRenderer(root, options = {}) {
 
   async function close() {
     await browser?.close()
-    await new Promise((resolveClose, reject) =>
-      server.close((error) => (error ? reject(error) : resolveClose())),
-    )
+    await new Promise<void>((resolveClose, reject) => {
+      server.close((error) => {
+        if (error) {
+          reject(error)
+        } else {
+          resolveClose()
+        }
+      })
+    })
   }
 
-  return { close, origin, render }
+  return { close, render }
 }

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { after, before, test } from 'node:test'
 
-import { openDatabase } from '../apps/saas-server/database.mjs'
-import { createHttpServer } from '../apps/saas-server/http.mjs'
-import { createJobProcessor } from '../apps/saas-server/jobs.mjs'
+import { createJobProcessor } from '../apps/saas-server/src/application/jobs.ts'
+import { openDatabase } from '../apps/saas-server/src/storage/sqlite.ts'
+import { createHttpServer } from '../apps/saas-server/src/transport/http.ts'
 
 let database
 let jobs
@@ -57,6 +57,16 @@ before(async () => {
       jobLifetimeMs: 60000,
     },
     database,
+    handlers: [
+      async (_request, response, path, method, owner) => {
+        if (path !== '/api/custom' || method !== 'GET') {
+          return false
+        }
+        response.writeHead(200, { 'Content-Type': 'application/json' })
+        response.end(JSON.stringify({ tenant: owner.tenantId }))
+        return true
+      },
+    ],
     jobs,
     webRoot: 'dist/web',
   })
@@ -72,6 +82,13 @@ after(async () => {
   await new Promise((resolve) => server.close(resolve))
   await jobs.close()
   database.close()
+})
+
+test('registered API handlers receive the authenticated owner', async () => {
+  const unauthenticated = await request('/api/custom')
+  assert.equal(unauthenticated.status, 401)
+  const response = await request('/api/custom', firstCookie)
+  assert.deepEqual(await response.json(), { tenant: 'tenant-a' })
 })
 
 test('serves the standalone designer without injecting SaaS configuration', async () => {
