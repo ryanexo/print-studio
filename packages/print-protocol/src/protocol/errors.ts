@@ -4,8 +4,6 @@ const messages = {
   AUTHENTICATION_FAILED: 'Authentication failed',
   AUTHENTICATION_REQUIRED: 'Authentication required',
   HANDSHAKE_REQUIRED: 'Handshake required',
-  IDEMPOTENCY_CONFLICT:
-    'Idempotency key already belongs to a different request',
   INTERNAL_ERROR: 'Request failed',
   INVALID_PARAMS: 'Invalid parameters',
   INVALID_REQUEST: 'Invalid request',

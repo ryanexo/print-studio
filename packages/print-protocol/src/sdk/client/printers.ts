@@ -13,7 +13,7 @@ export interface Printer extends PrinterInfo {
   /**
    * 向此打印机提交任务。
    *
-   * @param options - 打印模板、输入数据及可选的份数和去重键。
+   * @param options - 打印模板、输入数据及可选的份数。
    * @returns 已接收的任务快照。
    */
   submit(options: PrintOptions): Promise<PrintJob>

@@ -1,5 +1,5 @@
 import type { ServiceLimits } from '../../protocol/limits.js'
-import type { PrintRequest } from '../../protocol/print.js'
+import type { PrintPayload } from '../../protocol/print.js'
 import type { MethodAccess, Procedure } from '../../protocol/procedure.js'
 import type { RpcClient } from '../../rpc/client.js'
 import type { TextTransport } from '../../rpc/transport.js'
@@ -12,7 +12,7 @@ import type {
   PrintOptions,
 } from './types.js'
 
-import { getJob, submitJob } from '../../protocol/methods/jobs.js'
+import { getJob, reserveJob, submitJob } from '../../protocol/methods/jobs.js'
 import { listPrinters, selectPrinter } from '../../protocol/methods/printers.js'
 import {
   authenticate,
@@ -21,9 +21,9 @@ import {
   ping,
   status,
 } from '../../protocol/methods/session.js'
-import { parsePrintRequest } from '../../protocol/print.js'
+import { parsePrintPayload } from '../../protocol/print.js'
 import { PROTOCOL_VERSION } from '../../protocol/version.js'
-import { createRpcClient } from '../../rpc/client.js'
+import { createRpcClient, RpcClientError } from '../../rpc/client.js'
 import { createErrorReporter } from '../diagnostics.js'
 import { PAIRING_TTL_MS, PRINTER_SELECTION_TTL_MS } from '../session-policy.js'
 import { createCredentials } from './credentials.js'
@@ -425,25 +425,54 @@ export function createDesktopSession(
   function preparePrint(
     options: PrintOptions,
     printerName: string,
-  ): PrintRequest {
+  ): PrintPayload {
     try {
-      return parsePrintRequest({
+      if (Object.hasOwn(options, 'idempotencyKey')) {
+        throw new Error('Unsupported print option')
+      }
+      const payload = parsePrintPayload({
         copies: options.copies ?? 1,
         document: options.template,
-        idempotencyKey:
-          options.idempotencyKey ?? globalThis.crypto.randomUUID(),
         input: options.input,
         printerName,
       })
+      // 固定首次提交与重试使用的 JSON 内容。
+      const serialized = JSON.stringify(payload)
+      return parsePrintPayload(JSON.parse(serialized))
     } catch (cause) {
       throw new DesktopClientError(message('invalidParams'), { cause })
     }
   }
 
+  /** 使用桌面签发的令牌提交，并在传输失败时复用同一令牌重试一次。 */
+  async function submitPrepared(current: ReadySession, request: PrintPayload) {
+    const { token } = await invoke(current.rpc, reserveJob, {})
+    assertActive(current.attempt)
+    try {
+      return await invoke(current.rpc, submitJob, { request, token })
+    } catch (error) {
+      if (
+        !(error instanceof DesktopClientError) ||
+        !(error.cause instanceof RpcClientError) ||
+        (error.cause.code !== 'disconnected' &&
+          error.cause.code !== 'timeout') ||
+        (current.attempt.controller.signal.aborted &&
+          options.autoReconnect === false)
+      ) {
+        throw error
+      }
+      const next = current.attempt.controller.signal.aborted
+        ? await authorized()
+        : current
+      return invoke(next.rpc, submitJob, { request, token })
+    }
+  }
+
   /** 向指定打印机提交任务。 */
-  function submitToPrinter(printerName: string, options: PrintOptions) {
+  async function submitToPrinter(printerName: string, options: PrintOptions) {
     const printRequest = preparePrint(options, printerName)
-    return request(submitJob, { request: printRequest })
+    const current = await authorized()
+    return submitPrepared(current, printRequest)
   }
 
   return {
@@ -539,8 +568,9 @@ export function createDesktopSession(
         )
         assertActive(current.attempt)
       }
-      return invoke(current.rpc, submitJob, {
-        request: { ...printRequest, printerName: printer.name },
+      return submitPrepared(current, {
+        ...printRequest,
+        printerName: printer.name,
       })
     },
     subscribe(listener) {

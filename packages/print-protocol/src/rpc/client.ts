@@ -75,7 +75,7 @@ export interface RpcClient {
  * @example
  * ```ts
  * const client = createRpcClient(transport, console.error)
- * const result = await client.invoke(hello, { protocol: 2 }, { timeout: 5000 })
+ * const result = await client.invoke(hello, { protocol: PROTOCOL_VERSION }, { timeout: 5000 })
  * ```
  */
 export function createRpcClient(

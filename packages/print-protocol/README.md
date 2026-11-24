@@ -18,7 +18,7 @@ Print Studio 与桌面客户端共用的打印协议和 SDK。业务网页可通
 - `src/rpc/` 处理文本信封、请求关联、超时、发送限制和分派。`parseRequest()` 解析信封，方法注册和访问条件在分派时检查。宿主返回值违反契约时，服务返回 `INTERNAL_ERROR` 并报告诊断。
 - `src/sdk/` 组装会话和打印能力。在 `sdk/server/handlers.ts` 绑定新方法的处理器，并按需为客户端添加操作。`src/adapters/` 负责 WebSocket 及浏览器存储。
 
-WebSocket 信封、方法表、版本和错误码见[桌面打印连接 API](../../apps/client/api.md#websocket-协议-v2)。
+WebSocket 信封、方法表、版本和错误码见[桌面打印连接 API](../../apps/client/api.md#websocket-协议-v3)。
 
 ## 初始化限制
 

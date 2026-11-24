@@ -17,8 +17,9 @@ export type {
   PrintDocument,
   PrinterInfo,
   PrintJob,
+  PrintPayload,
   PrintRequest,
 } from './protocol/print.js'
-export { parsePrintRequest } from './protocol/print.js'
+export { parsePrintPayload, parsePrintRequest } from './protocol/print.js'
 export type { MethodAccess, Procedure } from './protocol/procedure.js'
 export { PROTOCOL_VERSION } from './protocol/version.js'
