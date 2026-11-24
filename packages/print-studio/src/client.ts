@@ -6,9 +6,12 @@ export type {
 } from './client/connection'
 export type {
   JobStatus,
+  PrintDocument,
   PrinterInfo,
   PrintJob,
+  PrintLimits,
   PrintRequest,
+  ServiceLimits,
 } from './client/contracts'
 export { createDesktopClient } from './client/transport'
 export {
@@ -16,7 +19,10 @@ export {
   DesktopClientResponseError,
 } from './client/transport'
 export type {
+  ClientTimingOptions,
   ConnectionSnapshot,
   ConnectionState,
+  DesktopClient,
   DesktopClientOptions,
+  PairingResult,
 } from './client/transport'

@@ -18,11 +18,17 @@ const messages = {
   QUEUE_FULL: 'Print queue is full',
 }
 
-/** 可以通过 WebSocket 返回的错误码。 */
+/** 可在线上失败响应中传递的稳定错误码。用它做分支判断，错误消息则用于展示或诊断。 */
 export type ProtocolErrorCode = keyof typeof messages
 
-/** 带稳定错误码的协议错误。 */
+/** 协议解码、会话校验或宿主处理失败时可抛出的错误；分派器可将其转换为线上失败响应。 */
 export class ProtocolError extends Error {
+  /**
+   * 创建可按 `code` 识别的协议错误。
+   *
+   * @param code - 失败原因；调用方可通过实例的 `code` 读取。
+   * @param message - 可随响应传给对端的说明，省略时使用该错误码对应的默认消息。
+   */
   constructor(
     readonly code: ProtocolErrorCode,
     message = messages[code],

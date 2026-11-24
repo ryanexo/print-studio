@@ -1,0 +1,100 @@
+import type { Method, Result } from '../../protocol/methods/index.js'
+import type { RpcHandler } from '../../rpc/server.js'
+import type { createPairingManager } from './pairing.js'
+import type { ServerSession, SessionContexts } from './session.js'
+import type { DesktopServiceOptions } from './types.js'
+
+import { ProtocolError } from '../../protocol/errors.js'
+import { getJob, submitJob } from '../../protocol/methods/jobs.js'
+import { listPrinters } from '../../protocol/methods/printers.js'
+import {
+  authenticate,
+  hello,
+  pair,
+  ping,
+  status,
+} from '../../protocol/methods/session.js'
+import { PROTOCOL_VERSION } from '../../protocol/version.js'
+import { createHandlerBinder } from '../../rpc/server.js'
+
+type Handlers = { [Name in Method]: RpcHandler<SessionContexts, Name> }
+
+interface HandlerDependencies {
+  heartbeat: { time: null | number }
+  isActive: (session: ServerSession) => boolean
+  log: (message: string) => void
+  options: DesktopServiceOptions
+  pairing: ReturnType<typeof createPairingManager>
+  service: () => Result<'hello'>
+}
+
+/** 组装会话和打印方法，在此绑定宿主操作及协议定义。 */
+export function createDesktopHandlers({
+  heartbeat,
+  isActive,
+  log,
+  options,
+  pairing,
+  service,
+}: HandlerDependencies): Handlers {
+  const bind = createHandlerBinder<SessionContexts>()
+
+  return {
+    [authenticate.name]: bind(authenticate, ({ token }, session) => {
+      const trust = options.trust.authenticate(session.origin, token)
+      if (!trust) {
+        throw new ProtocolError('AUTHENTICATION_FAILED')
+      }
+
+      session.authenticate(trust)
+      log(`认证成功：${session.origin}`)
+      return { trustId: trust.id }
+    }),
+    [getJob.name]: bind(getJob, async ({ id }, trust) => {
+      const job = await options.getJob(trust.id, id)
+      if (!job) {
+        throw new ProtocolError('JOB_NOT_FOUND')
+      }
+
+      return job
+    }),
+    [hello.name]: bind(hello, ({ protocol }, session) => {
+      if (protocol !== PROTOCOL_VERSION) {
+        throw new ProtocolError('PROTOCOL_MISMATCH')
+      }
+
+      session.markReady()
+      return service()
+    }),
+    [listPrinters.name]: bind(listPrinters, () => options.listPrinters()),
+    [pair.name]: bind(pair, async ({ account, code }, session) => {
+      session.beginPairing()
+
+      try {
+        return await pairing.grant(
+          code,
+          { account, origin: session.origin },
+          () => isActive(session),
+          () => {
+            const { record, token } = options.trust.add(session.origin, account)
+            session.authenticate(record)
+            log(`配对成功：${session.origin}`)
+            return { token, trustId: record.id }
+          },
+        )
+      } finally {
+        session.finishPairing()
+      }
+    }),
+    [ping.name]: bind(ping, () => {
+      heartbeat.time = Date.now()
+      return { time: heartbeat.time }
+    }),
+    [status.name]: bind(status, () => {
+      return { ...service(), lastHeartbeat: heartbeat.time }
+    }),
+    [submitJob.name]: bind(submitJob, ({ request }, trust) =>
+      options.submitJob(trust.id, request),
+    ),
+  }
+}

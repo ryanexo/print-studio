@@ -1,15 +1,47 @@
 # Print Protocol
 
-Print Studio 和桌面客户端共用的 WebSocket 协议 SDK。业务网页通过 `@printstack/print-studio/client` 使用打印连接、配对界面和状态订阅。
+Print Studio 与桌面客户端共用的打印协议和 SDK。业务网页可通过 `@printstack/print-studio/client` 使用打印连接和配对界面。
 
 | 入口 | 用途 |
 | --- | --- |
-| `@printstack/print-protocol` | 方法定义、请求和响应校验、打印数据类型与错误码 |
-| `@printstack/print-protocol/web` | 浏览器连接、配对、凭据恢复、心跳、重连和打印操作 |
-| `@printstack/print-protocol/server` | Node HTTP(S) 和 WebSocket 监听、来源校验、配对审批流程、认证与请求分派 |
+| `@printstack/print-protocol` | 方法目录、请求和响应信封、打印数据类型、协议版本和错误码 |
+| `@printstack/print-protocol/web` | `createDesktopClient()` 装配浏览器 WebSocket 和凭据存储，`createDesktopSession()` 接受自定义文本传输 |
+| `@printstack/print-protocol/server` | `createConnectionServer()` 装配 Node HTTP(S) 和 WebSocket，`createDesktopService()` 接受已校验来源的自定义文本连接 |
 
-浏览器入口通过 `createDesktopClient({ url, storage, autoReconnect })` 创建连接。桌面入口通过 `createConnectionServer(options)` 启动服务，由宿主提供配对审批、信任存储、打印机枚举及任务查询和提交。服务的 `createPairing()`、`info()`、`revoke()` 和 `close()` 供桌面管理界面使用。应用版本由宿主传入。
+浏览器连接支持配对、凭据恢复、心跳、重连和打印操作。`pair()` 返回 `{ trustId, persisted }`。凭据写入失败时，`persisted` 为 `false`，当前实例继续使用内存凭据。`onError` 接收存储和状态订阅异常，默认为控制台输出。
 
-每条 WebSocket 连接通过 `hello` 校验协议版本。地址、信封、方法表和错误码见[桌面打印连接 API](../../apps/client/api.md#websocket-协议-v2)。更改请求或响应结构时在本包更新方法表，并同步验证两端。
+服务端宿主提供配对审批、信任存储、打印机枚举和任务操作。打印操作支持同步与异步实现。管理句柄提供 `createPairing()`、`info()`、`revoke()` 与 `close()`。使用自定义服务端传输时，由适配器验证来源，由宿主提供六位配对码生成器。
 
-`pnpm protocol:pack` 构建 SDK 并生成 npm 包。Print Studio 的发布清单引用本包的确切版本，发布时先发布该版本的 SDK。
+## 扩展协议
+
+- `src/protocol/methods/` 按功能声明方法名、访问条件和参数及结果解码器。`handshake` 可在握手前调用，`negotiated` 要求已握手且当前没有认证或待审批配对，`authenticated` 要求有效信任。
+- `src/rpc/` 处理文本信封、请求关联、超时和分派。`parseRequest()` 解析信封，方法注册和访问条件在分派时检查。宿主返回值违反契约时，服务返回 `INTERNAL_ERROR` 并报告诊断。
+- `src/sdk/` 组装会话和打印能力。在 `sdk/server/handlers.ts` 绑定新方法的处理器，并按需为客户端添加操作。`src/adapters/` 负责 WebSocket 及浏览器存储。
+
+WebSocket 信封、方法表、版本和错误码见[桌面打印连接 API](../../apps/client/api.md#websocket-协议-v1)。
+
+## 初始化限制
+
+桌面服务 `createConnectionServer({ ...options, limits })` 和 `createDesktopService({ ...options, limits })` 接受以下正整数；未提供的项使用默认值。`maxMessageBytes` 最大为 2147483647。
+
+| 字段 | 默认值 | 含义 |
+| --- | --- | --- |
+| `maxConnections` | 100 | 同时存在的连接数，包含未认证连接 |
+| `maxInFlightRequests` | 32 | 整个服务正在处理的请求数，包含断开后仍未完成的宿主调用 |
+| `maxMessageBytes` | 5242880 | 单条传入文本消息的 UTF-8 字节数 |
+| `maxPairingAttempts` | 5 | 单个配对码允许的错误次数 |
+
+超出连接上限时拒绝连接；消息过大或待处理请求达到上限时关闭相应连接。`info().limits` 和握手结果均反映生效配置。自定义传输应自行限制接收缓冲，SDK 在收到完整文本后也会校验大小。
+
+桌面应用装配队列时可使用 `createJobQueue(repository, executor, { limits })` 设置 `maxJobs`（默认 500，含终态任务）、`maxJobBytes`（默认 5242880）、`maxPages`（默认 500）及 `maxCopies`（默认 100）。连接服务通过 `printLimits: () => queue.limits` 取得队列的实际限制，网页可在 `connect()` 后通过 `getStatus().limits` 查看，也可在认证后通过 `getRemoteStatus()` 刷新；断开时本地快照清空。自定义宿主应确保提供的 `printLimits` 与其队列实际配置一致，并自行执行打印限制；省略时不发布打印限制。网页请求同时受完整 WebSocket 信封大小和打印请求大小约束。
+
+桌面应用开发者可在 `apps/client/src/main/main.ts` 的启动调用传入统一配置，例如 `start({ limits: { print: { maxJobs: 500 }, service: { maxConnections: 100 } } })`；服务自动从队列读取打印限制。
+
+网页 SDK 可通过 `timing` 设置 `connectTimeoutMs`（默认 10000）、`requestTimeoutMs`（15000）、`pairingTimeoutMs`（125000）、`heartbeatIntervalMs`（15000）和 `reconnectDelayMs`（3000），均为毫秒正整数。这些是网页本地等待时间，不改变桌面服务的限制。
+
+## 0.2 接入变更
+
+- `DEFAULT_URL` 从 `/web` 导入。`DEFAULT_HOST`、`DEFAULT_PORT`、`SOCKET_PATH` 和 `MAX_MESSAGE_BYTES` 从 `/server` 导入。`MAX_MESSAGE_BYTES` 是默认消息上限；实际生效值由服务 `limits.maxMessageBytes` 决定。配对有效期由 SDK 管理。
+- `PrintRequest.document` 使用 `PrintDocument` 类型，要求包含页面集合。宿主解释页面内容。
+
+在仓库根目录运行 `pnpm exec vitest run packages/print-protocol/tests` 验证包内测试。`pnpm protocol:pack` 构建 SDK 并生成 npm 包。Print Studio 的发布清单引用本包的确切版本，发布时先发布该版本的 SDK。

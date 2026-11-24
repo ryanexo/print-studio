@@ -1,6 +1,5 @@
 import type { BrowserWindow } from 'electron'
 
-import { parsePrintRequest } from '@printstack/print-protocol'
 import { app, dialog, ipcMain } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
@@ -53,9 +52,7 @@ export function registerDesktopIpc(options: {
   handle('jobs:list', () => queue.list())
   handle('logs:list', diagnostics.list)
   handle('jobs:remove', (id) => typeof id === 'string' && queue.remove(id))
-  handle('jobs:submit', (request) =>
-    queue.submit(OWNER, parsePrintRequest(request)),
-  )
+  handle('jobs:submit', (request) => queue.submit(OWNER, request))
   handle('document:open', async () => {
     const result = await dialog.showOpenDialog({
       filters: [{ extensions: ['json'], name: 'Print Studio JSON' }],

@@ -34,11 +34,11 @@ const printers = await connection.listPrinters()
 unsubscribe()
 ```
 
-`subscribe()` 立即回调当前快照，后续状态变化时再次回调。状态为 `disconnected`、`connecting`、`pairing-required` 或 `connected`；`lastHeartbeat` 是最近一次成功心跳的毫秒时间戳，`lastError` 是最近连接错误或 `null`。`reconnect()` 立即重连。`getRemoteStatus()` 查询已认证客户端的名称、应用版本、协议版本和服务端最近心跳。仅需无界面通信时，可从同一入口使用 `createDesktopClient()`。
+`subscribe()` 立即回调当前快照，后续状态变化时再次回调。状态为 `disconnected`、`connecting`、`pairing-required` 或 `connected`；`lastHeartbeat` 是当前连接最近一次成功心跳的毫秒时间戳，断开时清空，`lastError` 是最近连接错误或 `null`。`limits` 是最近一次握手或远端状态查询取得的服务限制，断开时为 `null`。`reconnect()` 立即重连。`getRemoteStatus()` 查询已认证客户端的名称、版本、限制和服务端最近心跳。仅需无界面通信时，可从同一入口使用 `createDesktopClient()`。
 
-创建连接时可设置 `url`、`storage` 和 `autoReconnect`。默认地址为 `ws://127.0.0.1:17890/v1`，断线后每三秒重试；`autoReconnect: false` 禁用重试。账号标识仅供客户端确认时显示，平台自行验证用户身份。
+创建连接时可设置 `url`、`storage`、`autoReconnect`、`onError` 和 `timing`。`timing` 可调整本地超时、心跳与重连间隔。`onError` 接收状态订阅或凭据存储失败，默认输出到控制台。默认地址为 `ws://127.0.0.1:17890/v1`，断线后每三秒重试；`autoReconnect: false` 禁用重试。`pair()` 返回 `{ trustId, persisted }`。当 `persisted` 为 `false` 时，当前实例仍持有凭据，重新创建实例后可能需要配对。账号标识仅供客户端确认时显示，平台自行验证用户身份。
 
-WebSocket 协议升级到 v2 时需同时更新桌面客户端和部署的 Print Studio。原网页来源和连接地址仍可使用已保存的配对凭据。
+桌面客户端和 Print Studio 均使用 v1 协议，协议版本不一致时握手失败，需同时部署支持 v1 的版本。原网页来源和连接地址仍可使用已保存的配对凭据。
 
 ## 打印任务
 
@@ -53,4 +53,4 @@ const job = await connection.submit({
 const latest = await connection.getJob(job.id)
 ```
 
-提交中断时结果可能未知；可使用相同的 `idempotencyKey` 和完全相同的请求重试。去重范围为单条信任记录，删除终态任务或重新配对后不再保留该去重关系。任务状态表示客户端与系统队列的提交阶段，不能证明实际出纸。
+提交中断时结果可能未知；可使用相同的 `idempotencyKey` 和相同的请求重试，JSON 对象属性顺序不影响去重。去重范围为单条信任记录，删除终态任务或重新配对后不再保留该去重关系。任务状态表示客户端与系统队列的提交阶段，不能证明实际出纸。

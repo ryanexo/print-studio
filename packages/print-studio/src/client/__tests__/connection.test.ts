@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { PROTOCOL_VERSION } from '@printstack/print-protocol'
+import { DEFAULT_SERVICE_LIMITS } from '@printstack/print-protocol'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -51,8 +51,9 @@ class MockSocket {
     let result: unknown = {}
     if (message.method === 'hello') {
       result = {
+        limits: DEFAULT_SERVICE_LIMITS,
         name: 'Print Studio',
-        protocol: PROTOCOL_VERSION,
+        protocol: 1,
         version: '0.1.0',
       }
     } else if (message.method === 'pair') {
@@ -88,6 +89,7 @@ describe('print connection', () => {
     document.body.append(container)
     const modal = connection.open()
     const embedded = connection.open({ container })
+    await vi.waitFor(() => expect(MockSocket.sockets).toHaveLength(1))
     const socket = MockSocket.sockets[0]
 
     expect(MockSocket.sockets).toHaveLength(1)
@@ -149,8 +151,13 @@ describe('print connection', () => {
       states.push(snapshot.state),
     )
     const opening = connection.connect()
+    await vi.waitFor(() => expect(MockSocket.sockets).toHaveLength(1))
     MockSocket.sockets[0].open()
     await opening
+    expect(MockSocket.sockets[0].sent[0]).toMatchObject({
+      method: 'hello',
+      params: { protocol: 1 },
+    })
     expect(states).toEqual(['disconnected', 'connecting', 'pairing-required'])
     await connection.pair('123456', 'alice')
     expect(connection.getStatus().state).toBe('connected')
@@ -178,6 +185,7 @@ describe('print connection', () => {
     vi.stubGlobal('WebSocket', MockSocket)
     const connection = createPrintConnection({ autoReconnect: false })
     const opening = connection.connect()
+    await vi.waitFor(() => expect(MockSocket.sockets).toHaveLength(1))
     MockSocket.sockets[0].open()
     await opening
     const first = connection.reconnect()
@@ -190,7 +198,7 @@ describe('print connection', () => {
     connection.dispose()
   })
 
-  it('displays synchronous discovery failures and allows closing with Escape', async () => {
+  it('displays discovery failures and allows closing with Escape', async () => {
     vi.stubGlobal(
       'WebSocket',
       class {
@@ -201,10 +209,11 @@ describe('print connection', () => {
     )
     const connection = createPrintConnection({ autoReconnect: false })
     const view = connection.open()
-    await nextTick()
-    expect(
-      view.element.shadowRoot?.querySelector('[role="alert"]')?.textContent,
-    ).toBe('Invalid address')
+    await vi.waitFor(() => {
+      expect(
+        view.element.shadowRoot?.querySelector('[role="alert"]')?.textContent,
+      ).toBe('Invalid address')
+    })
     view.element.shadowRoot
       ?.querySelector('[role="dialog"]')
       ?.dispatchEvent(

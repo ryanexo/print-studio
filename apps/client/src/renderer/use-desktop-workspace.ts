@@ -1,6 +1,7 @@
 import type { Designer } from '@printstack/print-studio'
 import type { Ref } from 'vue'
 
+import { parsePrintRequest } from '@printstack/print-protocol'
 import { createDesigner } from '@printstack/print-studio'
 import {
   buildSampleInput,
@@ -175,13 +176,14 @@ export function useDesktopWorkspace(
     const document: unknown = testPage
       ? createTestDocument()
       : JSON.parse(studio.export.json())
-    await desktop.submit({
+    const request = parsePrintRequest({
       copies: testPage ? 1 : copies.value,
       document,
       idempotencyKey: crypto.randomUUID(),
       input: testPage ? {} : buildSampleInput(studio.document.data),
       printerName: selectedPrinter.value,
     })
+    await desktop.submit(request)
     section.value = 'jobs'
     await refresh()
   }

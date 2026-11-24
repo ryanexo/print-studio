@@ -1,5 +1,12 @@
-import { MAX_REQUEST_BYTES } from '@printstack/print-protocol'
-import { createHash, randomUUID } from 'node:crypto'
+import type { PrintLimits } from '@printstack/print-protocol'
+
+import {
+  parsePrintRequest,
+  ProtocolError,
+  resolvePrintLimits,
+} from '@printstack/print-protocol'
+import stringify from 'fast-json-stable-stringify'
+import { randomUUID } from 'node:crypto'
 
 import type {
   PrinterInfo,
@@ -9,7 +16,6 @@ import type {
 
 /** 持久化的任务包含执行所需的内容与调用方身份。 */
 export interface StoredJob {
-  fingerprint: string
   job: PrintJob
   owner: string
   request: PrintRequest
@@ -48,8 +54,13 @@ export class PrintQueueError extends Error {
 export function createJobQueue(
   repository: JobRepository,
   executor: PrintExecutor,
-  onError: (error: unknown) => void = console.error,
+  options: {
+    limits?: Partial<PrintLimits>
+    onError?: (error: unknown) => void
+  } = {},
 ) {
+  const limits = resolvePrintLimits(options.limits)
+  const onError = options.onError ?? console.error
   const jobs = repository.load()
   let running = false
   let stopped = false
@@ -116,21 +127,43 @@ export function createJobQueue(
     return true
   }
 
-  function submit(owner: string, request: PrintRequest): PrintJob {
-    if (Buffer.byteLength(JSON.stringify(request)) > MAX_REQUEST_BYTES) {
-      throw new PrintQueueError('size', 'Print request is too large')
+  /** 以持久化使用的 JSON 表示校验、去重并入队。 */
+  function submit(owner: string, value: unknown): PrintJob {
+    if (stopped) {
+      throw new Error('Print queue is stopped')
     }
-    const fingerprint = createHash('sha256')
-      .update(JSON.stringify(request))
-      .digest('hex')
+    const request = parsePrintRequest(value)
     const existing = jobs.find((entry) => {
       return (
         entry.owner === owner &&
         entry.request.idempotencyKey === request.idempotencyKey
       )
     })
+    if (!existing) {
+      parsePrintRequest(request, limits)
+    }
+
+    let serialized: string
+    try {
+      serialized = JSON.stringify(request)
+    } catch {
+      throw new ProtocolError(
+        'INVALID_PARAMS',
+        'Print request must be JSON serializable',
+      )
+    }
+    if (!existing && Buffer.byteLength(serialized) > limits.maxJobBytes) {
+      throw new PrintQueueError('size', 'Print request is too large')
+    }
+
+    const normalized = parsePrintRequest(
+      JSON.parse(serialized),
+      existing ? undefined : limits,
+    )
     if (existing) {
-      if (existing.fingerprint !== fingerprint) {
+      if (
+        stringify(parsePrintRequest(existing.request)) !== stringify(normalized)
+      ) {
         throw new PrintQueueError(
           'conflict',
           'Idempotency key already belongs to a different request',
@@ -140,11 +173,10 @@ export function createJobQueue(
     }
     const now = Date.now()
     const stored: StoredJob = {
-      fingerprint,
       job: {
         createdAt: now,
         id: randomUUID(),
-        printerName: request.printerName,
+        printerName: normalized.printerName,
         sequence: 1,
         source: owner,
         status: 'queued',
@@ -152,9 +184,9 @@ export function createJobQueue(
         warnings: [],
       },
       owner,
-      request: structuredClone(request),
+      request: normalized,
     }
-    if (jobs.length >= 500) {
+    if (jobs.length >= limits.maxJobs) {
       throw new PrintQueueError('full', 'Print queue is full')
     }
     jobs.push(stored)
@@ -226,6 +258,9 @@ export function createJobQueue(
 
   return {
     get,
+    get limits() {
+      return { ...limits }
+    },
     list,
     remove,
     async stop() {
