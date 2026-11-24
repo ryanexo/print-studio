@@ -2,119 +2,136 @@ import { randomInt } from 'node:crypto'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer as createHttpsServer } from 'node:https'
 import { isIP } from 'node:net'
-import { WebSocket, WebSocketServer } from 'ws'
+import { WebSocketServer } from 'ws'
 
 import type {
-  Method,
-  Params,
-  PrinterInfo,
-  PrintJob,
-  PrintRequest,
-  Response,
-  Result,
-} from './index.js'
+  DesktopServiceOptions,
+  PairingCode,
+  ServiceSnapshot,
+} from './sdk/server/types.js'
 
-import {
-  MAX_REQUEST_BYTES,
-  methods,
-  PAIRING_TTL_MS,
-  parseRequest,
-  PROTOCOL_VERSION,
-  ProtocolError,
-  requestId,
+import { parseOrigin } from './adapters/node/origin.js'
+import { bindNodeWebSocket } from './adapters/node/websocket.js'
+import { SOCKET_PATH } from './adapters/websocket-defaults.js'
+import { resolveServiceLimits } from './protocol/limits.js'
+import { createErrorReporter } from './sdk/diagnostics.js'
+import { createDesktopService } from './sdk/server/service.js'
+
+export { parseOrigin } from './adapters/node/origin.js'
+export {
+  DEFAULT_HOST,
+  DEFAULT_PORT,
+  MAX_MESSAGE_BYTES,
   SOCKET_PATH,
-} from './index.js'
+} from './adapters/websocket-defaults.js'
+export type {
+  TextTransport,
+  TransportClose,
+  TransportListener,
+} from './rpc/transport.js'
+export { createDesktopService } from './sdk/server/service.js'
+export type {
+  DesktopService,
+  DesktopServiceOptions,
+  PairingCode,
+  PrintOperations,
+  ServiceSnapshot,
+  TrustRecord,
+  TrustStore,
+} from './sdk/server/types.js'
 
-/** 客户端持久保存的网页授权信息。 */
-export interface TrustRecord {
-  account: string
-  createdAt: number
-  id: string
-  origin: string
-}
-
-/** 信任凭据由宿主生成、保存及撤销。 */
-export interface TrustStore {
-  add(origin: string, account: string): { record: TrustRecord; token: string }
-  authenticate(origin: string, token: string): TrustRecord | undefined
-  list(): TrustRecord[]
-  remove(id: string): void
-}
-
-/** 监听参数及宿主提供的配对、凭据和打印操作。 */
-export interface ConnectionServerOptions {
+/** HTTP(S) 监听参数和宿主提供的打印能力。 */
+export interface ConnectionServerOptions extends Omit<
+  DesktopServiceOptions,
+  'generatePairingCode'
+> {
+  /** 允许发起连接的规范化网页来源。空数组接受所有通过 `parseOrigin()` 校验的来源。 */
   allowedOrigins: readonly string[]
-  approve: (request: { account: string; origin: string }) => Promise<boolean>
-  getJob: (trustId: string, id: string) => null | PrintJob
+  /** 监听的 IPv4 或 IPv6 地址。仅 `127.0.0.1` 和 `::1` 可省略 TLS。 */
   host: string
-  listPrinters: () => Promise<PrinterInfo[]>
-  log?: (message: string) => void
-  onError?: (error: unknown) => void
+  /** 监听端口，必须为 1–65535 的整数。 */
   port: number
-  service: { name: string; version: string }
-  submitJob: (trustId: string, request: PrintRequest) => PrintJob
+  /** HTTPS 监听使用的证书与私钥内容，配置后客户端通过 `wss:` 连接。 */
   tls?: { cert: Buffer | string; key: Buffer | string }
-  trust: TrustStore
 }
 
-interface Session {
-  origin: string
-  ready: boolean
-  record?: TrustRecord
-  waitingForApproval: boolean
+/** Node 服务的管理快照及 WebSocket 连接地址。 */
+export interface ConnectionServerSnapshot extends ServiceSnapshot {
+  /** 按配置的监听地址、端口及 WebSocket 路径构造的连接地址。 */
+  url: string
 }
 
-type Handlers = {
-  [M in Method]: (params: Params<M>) => Promise<Result<M>> | Result<M>
+/** Node WebSocket 服务的管理句柄。 */
+export interface ConnectionServer {
+  /**
+   * 停止接入并关闭现有会话和监听器。重复调用共享关闭操作。
+   *
+   * @returns 监听器关闭后兑现。
+   * @throws Node 监听器关闭失败时，Promise 拒绝。
+   */
+  close(): Promise<void>
+  /**
+   * 创建六位数字配对码，替换上一枚有效码。
+   *
+   * @returns 供桌面界面展示的验证码及其过期时间。
+   * @throws 服务已关闭时抛出错误。
+   */
+  createPairing(): PairingCode
+  /** 读取管理快照，包含认证连接、配对、授权和 WebSocket 地址。 */
+  info(): ConnectionServerSnapshot
+  /**
+   * 撤销授权并断开该授权下的连接。
+   *
+   * @param id - 来自 `info().trusts` 的信任记录 ID。
+   * @throws 宿主信任存储抛出的异常会传播给调用方。
+   */
+  revoke(id: string): void
 }
 
-const MAX_ATTEMPTS = 5
-const MAX_CONNECTIONS = 100
-const AUTH_TIMEOUT_MS = PAIRING_TTL_MS + 30_000
-
-/** 接受 HTTPS 来源以及供本机开发使用的 HTTP 回环来源。 */
-export function parseOrigin(value: string): string {
-  const url = new URL(value)
-  const loopback = ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)
-  if (
-    url.origin !== value ||
-    (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback))
-  ) {
-    throw new Error('Invalid web origin')
-  }
-  return url.origin
-}
-
-/** 创建来源受限的桌面协议服务。 */
-export async function createConnectionServer(options: ConnectionServerOptions) {
-  const { host, port, trust } = options
+/**
+ * 启动 Node WebSocket 打印服务。入口按配置验证 `Host`、路径和网页来源，再将连接交给 SDK。
+ *
+ * @param options - 监听地址、来源允许列表、可选 TLS 配置及宿主打印能力。
+ * @returns 监听成功后兑现为服务管理句柄，用 `info().url` 获取连接地址。
+ * @throws 地址、来源、TLS 或协议配置无效，或监听失败时，Promise 拒绝。
+ * @example
+ * ```ts
+ * const server = await createConnectionServer({
+ *   ...desktopOptions,
+ *   allowedOrigins: ['http://localhost:5173'],
+ *   host: '127.0.0.1',
+ *   port: 17890,
+ * })
+ * console.log(server.info().url)
+ * ```
+ */
+export async function createConnectionServer(
+  options: ConnectionServerOptions,
+): Promise<ConnectionServer> {
+  const { host, port, tls } = options
+  const limits = resolveServiceLimits(options.limits)
   if (!isIP(host) || !Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('Invalid listen address')
   }
-  if (!options.tls && host !== '127.0.0.1' && host !== '::1') {
+  if (!tls && host !== '127.0.0.1' && host !== '::1') {
     throw new Error('TLS is required for non-loopback listeners')
   }
   const authority = `${host.includes(':') ? `[${host}]` : host}:${port}`
-  const url = `${options.tls ? 'wss' : 'ws'}://${authority}${SOCKET_PATH}`
+  const url = `${tls ? 'wss' : 'ws'}://${authority}${SOCKET_PATH}`
   const allowedOrigins = new Set(options.allowedOrigins.map(parseOrigin))
-  const service = methods.hello.result({
-    ...options.service,
-    protocol: PROTOCOL_VERSION,
+  const report = createErrorReporter(options.onError)
+  const service = createDesktopService({
+    ...options,
+    generatePairingCode: () => String(randomInt(0, 1_000_000)).padStart(6, '0'),
+    limits,
   })
-  const server = options.tls
-    ? createHttpsServer(options.tls)
-    : createHttpServer()
+  const server = tls ? createHttpsServer(tls) : createHttpServer()
   const sockets = new WebSocketServer({
-    maxPayload: MAX_REQUEST_BYTES,
+    maxPayload: limits.maxMessageBytes,
     noServer: true,
     perMessageDeflate: false,
   })
-  const sessions = new Map<WebSocket, Session>()
-  let pairing:
-    | undefined
-    | { attempts: number; code: string; expiresAt: number; pending: boolean }
-  let lastHeartbeat: null | number = null
-  let running = true
+  let closing: Promise<void> | undefined
 
   server.on('request', (_request, response) => {
     response.writeHead(404, { 'Cache-Control': 'no-store' })
@@ -125,10 +142,11 @@ export async function createConnectionServer(options: ConnectionServerOptions) {
     try {
       origin = parseOrigin(request.headers.origin ?? '')
       if (
+        closing ||
         request.headers.host !== authority ||
         request.url !== SOCKET_PATH ||
         (allowedOrigins.size > 0 && !allowedOrigins.has(origin)) ||
-        sessions.size >= MAX_CONNECTIONS
+        sockets.clients.size >= limits.maxConnections
       ) {
         throw new Error('Connection rejected')
       }
@@ -138,263 +156,57 @@ export async function createConnectionServer(options: ConnectionServerOptions) {
       return
     }
     sockets.handleUpgrade(request, socket, head, (websocket) => {
-      attach(websocket, origin)
+      try {
+        service.accept(origin, bindNodeWebSocket(websocket))
+      } catch (error) {
+        report(error)
+        websocket.terminate()
+      }
     })
   })
 
-  function attach(socket: WebSocket, origin: string): void {
-    const session: Session = { origin, ready: false, waitingForApproval: false }
-    sessions.set(socket, session)
-    const authTimer = setTimeout(() => {
-      if (!session.record) {
-        socket.close(1008, 'Authentication timed out')
-      }
-    }, AUTH_TIMEOUT_MS)
-    socket.on('close', () => {
-      clearTimeout(authTimer)
-      sessions.delete(socket)
-      options.log?.(`网页断开：${origin}`)
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(port, host, () => {
+        server.off('error', reject)
+        resolve()
+      })
     })
-    socket.on('error', () => socket.terminate())
-    const handlers = createHandlers(socket, session)
-    socket.on('message', (bytes, binary) => {
-      if (binary) {
-        socket.close(1003, 'Text messages only')
-        return
-      }
-      void handleMessage(socket, session, handlers, bytes.toString()).catch(
-        (error: unknown) => {
-          options.onError?.(error)
-          socket.close(1011, 'Request failed')
-        },
-      )
-    })
-    options.log?.(`网页连接：${origin}`)
+  } catch (error) {
+    service.close()
+    sockets.close()
+    throw error
   }
+  server.on('error', report)
 
-  function createHandlers(socket: WebSocket, session: Session): Handlers {
-    function owner(): string {
-      if (!session.record) {
-        throw new ProtocolError('AUTHENTICATION_REQUIRED')
-      }
-      return session.record.id
-    }
-
-    function ensureUnauthenticated(): void {
-      if (session.record || session.waitingForApproval) {
-        throw new ProtocolError('ALREADY_AUTHENTICATED')
-      }
-    }
-
-    return {
-      authenticate({ token }) {
-        ensureUnauthenticated()
-        const record = trust.authenticate(session.origin, token)
-        if (!record) {
-          throw new ProtocolError('AUTHENTICATION_FAILED')
-        }
-        session.record = record
-        options.log?.(`认证成功：${session.origin}`)
-        return { trustId: record.id }
-      },
-      hello({ protocol }) {
-        if (protocol !== PROTOCOL_VERSION) {
-          throw new ProtocolError('PROTOCOL_MISMATCH')
-        }
-        session.ready = true
-        return service
-      },
-      'jobs.get'({ id }) {
-        const job = options.getJob(owner(), id)
-        if (!job) {
-          throw new ProtocolError('JOB_NOT_FOUND')
-        }
-        return job
-      },
-      'jobs.submit'({ request }) {
-        return options.submitJob(owner(), request)
-      },
-      async pair({ account, code }) {
-        ensureUnauthenticated()
-        const active = pairing
-        if (!active || active.expiresAt <= Date.now() || active.pending) {
-          throw new ProtocolError('PAIRING_INVALID')
-        }
-        if (code !== active.code) {
-          active.attempts++
-          if (active.attempts >= MAX_ATTEMPTS) {
-            pairing = undefined
-          }
-          throw new ProtocolError('PAIRING_INVALID')
-        }
-        active.pending = true
-        session.waitingForApproval = true
-        try {
-          const approved = await options.approve({
-            account,
-            origin: session.origin,
-          })
-          if (
-            !running ||
-            pairing !== active ||
-            active.expiresAt <= Date.now() ||
-            socket.readyState !== WebSocket.OPEN
-          ) {
-            throw new ProtocolError('PAIRING_EXPIRED')
-          }
-          if (!approved) {
-            throw new ProtocolError('PAIRING_DECLINED')
-          }
-          const { record, token } = trust.add(session.origin, account)
-          session.record = record
-          options.log?.(`配对成功：${session.origin}`)
-          return { token, trustId: record.id }
-        } finally {
-          session.waitingForApproval = false
-          if (pairing === active) {
-            pairing = undefined
-          }
-        }
-      },
-      ping() {
-        owner()
-        lastHeartbeat = Date.now()
-        return { time: lastHeartbeat }
-      },
-      'printers.list'() {
-        owner()
-        return options.listPrinters()
-      },
-      status() {
-        owner()
-        return { ...service, lastHeartbeat }
-      },
-    }
-  }
-
-  async function dispatch<M extends Method>(
-    method: M,
-    params: unknown,
-    handlers: Handlers,
-  ) {
-    const decoded = methods[method].params(params) as Params<M>
-    return methods[method].result(await handlers[method](decoded))
-  }
-
-  async function handleMessage(
-    socket: WebSocket,
-    session: Session,
-    handlers: Handlers,
-    raw: string,
-  ): Promise<void> {
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(raw)
-    } catch {
-      socket.close(1002, 'Invalid request')
-      return
-    }
-    const id = requestId(parsed)
-    if (!id) {
-      socket.close(1002, 'Invalid request ID')
-      return
-    }
-    let response: Response
-    try {
-      const { method, params } = parseRequest(parsed)
-      if (!session.ready && method !== 'hello') {
-        throw new ProtocolError('HANDSHAKE_REQUIRED')
-      }
-      const result = await dispatch(method, params, handlers)
-      response = { id, ok: true, result }
-    } catch (error) {
-      if (!(error instanceof ProtocolError)) {
-        options.onError?.(error)
-      }
-      const failure =
-        error instanceof ProtocolError
-          ? error
-          : new ProtocolError('INTERNAL_ERROR')
-      response = {
-        error: { code: failure.code, message: failure.message },
-        id,
-        ok: false,
-      }
-    }
-    if (socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify(response))
-    }
-  }
-
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(port, host, () => {
-      server.off('error', reject)
-      resolve()
-    })
-  })
-  server.on('error', (error) => options.onError?.(error))
-
-  let closing: Promise<void> | undefined
   return {
-    /** 关闭服务及连接，失效尚未使用的配对码。 */
-    close(): Promise<void> {
+    close() {
       if (closing) {
         return closing
       }
-      running = false
-      pairing = undefined
-      for (const socket of sessions.keys()) {
-        socket.terminate()
-      }
-      closing = new Promise((resolve, reject) => {
+      closing = Promise.resolve().then(() => {
+        for (const socket of sockets.clients) {
+          socket.terminate()
+        }
         sockets.close()
-        server.close((error) => {
-          if (error) {
-            reject(error)
-          } else {
-            resolve()
-          }
+        return new Promise<void>((resolve, reject) => {
+          server.close((error) => {
+            if (error) {
+              reject(error)
+            } else {
+              resolve()
+            }
+          })
         })
       })
+      service.close()
       return closing
     },
-    /** 生成面向下一次配对的一次性验证码。 */
-    createPairing() {
-      const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
-      const expiresAt = Date.now() + PAIRING_TTL_MS
-      pairing = { attempts: 0, code, expiresAt, pending: false }
-      return { code, expiresAt }
-    },
-    /** 返回管理端可见的连接和信任快照。 */
+    createPairing: service.createPairing,
     info() {
-      return {
-        connections: [...sessions.values()].filter((session) => session.record)
-          .length,
-        lastHeartbeat,
-        pairing:
-          pairing && pairing.expiresAt > Date.now()
-            ? { code: pairing.code, expiresAt: pairing.expiresAt }
-            : null,
-        trusts: trust.list().map(({ account, createdAt, id, origin }) => {
-          return { account, createdAt, id, origin }
-        }),
-        url,
-      }
+      return { ...service.info(), url }
     },
-    /** 撤销信任并断开对应的现有连接。 */
-    revoke(id: string) {
-      const record = trust.list().find((entry) => entry.id === id)
-      trust.remove(id)
-      if (record) {
-        options.log?.(`撤销信任：${record.origin}`)
-      }
-      for (const [socket, session] of sessions) {
-        if (session.record?.id === id) {
-          delete session.record
-          socket.close(1008, 'Trust revoked')
-        }
-      }
-    },
+    revoke: service.revoke,
   }
 }

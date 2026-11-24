@@ -2,7 +2,7 @@ import type { PluginDefinition } from '@/designer/plugins/types'
 
 import { trans } from '@/locales/runtime'
 
-import type { DesktopClientOptions } from './transport'
+import type { DesktopClient, DesktopClientOptions } from './transport'
 
 import { createConnectionPlugin } from './plugin'
 import { createDesktopClient, DesktopClientError } from './transport'
@@ -16,23 +16,22 @@ export interface ConnectionViewOptions {
   onError?: (error: unknown) => void
 }
 
-/** 已挂载连接界面的句柄。 */
+/** 已挂载连接界面的句柄，用于控制单个界面实例的生命周期。 */
 export interface ConnectionViewHandle {
   /** 关闭当前界面，保留共享连接。 */
   close(): void
-  /** 界面的宿主元素。 */
+  /** 供调用方读取挂载结果的宿主元素。 */
   readonly element: HTMLElement
 }
 
-/** 网页与桌面客户端之间的连接及其可选界面。 */
-export interface PrintConnection extends ReturnType<
-  typeof createDesktopClient
-> {
+/** 在底层打印连接上提供可选界面和设计器插件。调用 `dispose()` 会一并关闭此实例打开的界面。 */
+export interface PrintConnection extends DesktopClient {
   /**
    * 打开连接状态与配对界面。可多次调用，各界面共享同一连接。
    *
    * @param options - 弹窗或容器挂载选项。
    * @returns 可独立关闭的界面句柄。
+   * @throws 连接已释放或界面无法挂载时抛出异常。
    */
   open(options?: ConnectionViewOptions): ConnectionViewHandle
   /** 可选设计器面板，卸载插件不会销毁连接。 */

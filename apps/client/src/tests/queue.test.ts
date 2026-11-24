@@ -71,6 +71,121 @@ describe('print job queue', () => {
     await queue.stop()
   })
 
+  it('compares JSON objects independently of key order across restarts', async () => {
+    const memory = repository()
+    const firstQueue = createJobQueue(memory, executor())
+    const original = {
+      ...request(),
+      input: { first: 1, nested: { alpha: 2, beta: 3 } },
+    }
+    const first = firstQueue.submit('web:a', original)
+    await firstQueue.stop()
+    const restored = createJobQueue(memory, executor())
+    const reordered = {
+      ...request(),
+      input: Object.fromEntries([
+        [
+          'nested',
+          Object.fromEntries([
+            ['beta', 3],
+            ['alpha', 2],
+          ]),
+        ],
+        ['first', 1],
+      ]),
+    }
+    expect(restored.submit('web:a', reordered).id).toBe(first.id)
+    expect(() =>
+      restored.submit('web:a', {
+        ...reordered,
+        input: Object.fromEntries([
+          [
+            'nested',
+            Object.fromEntries([
+              ['beta', 4],
+              ['alpha', 2],
+            ]),
+          ],
+          ['first', 1],
+        ]),
+      }),
+    ).toThrow('Idempotency key already belongs to a different request')
+    await restored.stop()
+  })
+
+  it('executes and deduplicates the same JSON data it persists', async () => {
+    const memory = repository()
+    const execute = executor()
+    execute.prepare = vi.fn(execute.prepare)
+    const queue = createJobQueue(memory, execute)
+    const data = {
+      ...request(),
+      input: { date: new Date('2026-01-01T00:00:00Z'), omitted: undefined },
+    }
+    const job = queue.submit('desktop', data)
+    const normalized = {
+      ...request(),
+      input: { date: '2026-01-01T00:00:00.000Z' },
+    }
+    expect(queue.submit('desktop', normalized).id).toBe(job.id)
+    await vi.waitFor(() =>
+      expect(execute.prepare).toHaveBeenCalledWith(normalized),
+    )
+    expect(memory.load()[0]?.request).toEqual(normalized)
+    expect(() =>
+      queue.submit('desktop', { ...data, input: { amount: 1n } }),
+    ).toThrow('Print request must be JSON serializable')
+    await queue.stop()
+  })
+
+  it('enforces configurable queue and request limits', async () => {
+    const queue = createJobQueue(repository(), executor(), {
+      limits: { maxCopies: 2, maxJobs: 1, maxPages: 1 },
+    })
+    expect(queue.limits).toMatchObject({
+      maxCopies: 2,
+      maxJobs: 1,
+      maxPages: 1,
+    })
+    expect(() => queue.submit('desktop', { ...request(), copies: 3 })).toThrow()
+    expect(() =>
+      queue.submit('desktop', {
+        ...request(),
+        document: { pages: [{}, {}] },
+      }),
+    ).toThrow()
+    const first = queue.submit('desktop', request())
+    expect(queue.submit('desktop', request()).id).toBe(first.id)
+    expect(() =>
+      queue.submit('desktop', { ...request(), idempotencyKey: 'order-2' }),
+    ).toThrow('Print queue is full')
+    await queue.stop()
+    expect(() => queue.submit('desktop', request())).toThrow(
+      'Print queue is stopped',
+    )
+    expect(() =>
+      createJobQueue(repository(), executor(), { limits: { maxJobs: 0 } }),
+    ).toThrow()
+  })
+
+  it('retrieves an existing job when its request exceeds newer limits', async () => {
+    const memory = repository()
+    const firstQueue = createJobQueue(memory, executor(), {
+      limits: { maxCopies: 3 },
+    })
+    const data = { ...request(), copies: 3 }
+    const first = firstQueue.submit('desktop', data)
+    await firstQueue.stop()
+    const restored = createJobQueue(memory, executor(), {
+      limits: { maxCopies: 1, maxJobBytes: 1 },
+    })
+    expect(restored.submit('desktop', data).id).toBe(first.id)
+    expect(() =>
+      restored.submit('desktop', { ...request(), idempotencyKey: 'new-job' }),
+    ).toThrow('Print request is too large')
+    await restored.stop()
+  })
+
   it('stops before printing when the renderer reports a warning', async () => {
     const execute = executor()
     execute.prepare = async () => {

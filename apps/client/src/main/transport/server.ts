@@ -1,3 +1,5 @@
+import type { ServiceLimits } from '@printstack/print-protocol'
+
 import { ProtocolError } from '@printstack/print-protocol'
 import { createConnectionServer as createProtocolServer } from '@printstack/print-protocol/server'
 import { readFileSync } from 'node:fs'
@@ -14,6 +16,7 @@ export async function createConnectionServer(options: {
   approve: (request: { account: string; origin: string }) => Promise<boolean>
   config: ConnectionConfig
   executor: PrintExecutor
+  limits?: Partial<Omit<ServiceLimits, 'print'>>
   log?: (message: string) => void
   queue: ReturnType<typeof createJobQueue>
   trust: TrustStore
@@ -25,6 +28,7 @@ export async function createConnectionServer(options: {
     approve: options.approve,
     getJob: (trustId, id) => options.queue.get(`web:${trustId}`, id),
     host: config.host,
+    limits: options.limits,
     listPrinters: () => options.executor.listPrinters(),
     log: options.log,
     onError(error) {
@@ -32,6 +36,7 @@ export async function createConnectionServer(options: {
       console.error(error)
     },
     port: config.port,
+    printLimits: () => options.queue.limits,
     service: { name: 'Print Studio', version: options.version },
     submitJob(trustId, request) {
       try {

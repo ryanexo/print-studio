@@ -1,0 +1,174 @@
+import type { ServiceLimits } from '../../protocol/limits.js'
+import type { Result } from '../../protocol/methods/index.js'
+import type { PrintRequest } from '../../protocol/print.js'
+import type { OpenTransport } from '../../rpc/transport.js'
+import type { ConnectionMessage } from './errors.js'
+
+/**
+ * 客户端连接状态。`connected` 已认证，可打印；`pairing-required` 已协商，等待配对；
+ * `connecting` 正在打开连接或协商；`disconnected` 当前无可用会话，可能正在等待自动重连。
+ */
+export type ConnectionState =
+  'connected' | 'connecting' | 'disconnected' | 'pairing-required'
+
+/** 当前连接状态的只读快照。 */
+export interface ConnectionSnapshot {
+  /** 最近记录的连接错误文案；没有时为 `null`。 */
+  readonly lastError: null | string
+  /** 最近一次成功心跳返回的服务端 Unix 毫秒时间戳；没有时为 `null`。 */
+  readonly lastHeartbeat: null | number
+  /** 最近一次握手或远端状态查询返回的服务限制；断开时为 `null`。 */
+  readonly limits: null | ServiceLimits
+  /** 决定界面应展示连接、配对还是打印操作的状态。 */
+  readonly state: ConnectionState
+  /** 创建会话时配置的连接地址。 */
+  readonly url: string
+}
+
+/** 读写一个连接地址的配对凭据。 */
+export interface CredentialStore {
+  /** 删除本地址的凭据，例如服务端拒绝原凭据时。 */
+  clear(): void
+  /** 读取本地址保存的凭据；未保存时返回 `undefined`。 */
+  read(): string | undefined
+  /**
+   * 保存服务端签发的凭据，以便新实例恢复认证。存储失败时应抛出异常。
+   *
+   * @param token - 私密认证凭据，请勿展示或记录到日志。
+   */
+  write(token: string): void
+}
+
+/** 网页连接的本地等待与重连时间，单位均为毫秒。 */
+export interface ClientTimingOptions {
+  /** 建立连接和完成认证的最长时间，默认 10000。 */
+  connectTimeoutMs: number
+  /** 连续心跳之间的间隔，默认 15000。 */
+  heartbeatIntervalMs: number
+  /** 等待配对确认的最长时间，默认 125000。 */
+  pairingTimeoutMs: number
+  /** 断线后自动重连的等待时间，默认 3000。 */
+  reconnectDelayMs: number
+  /** 一般请求的最长等待时间，默认 15000。 */
+  requestTimeoutMs: number
+}
+
+/** 实例化客户端会话所需的传输与宿主服务。 */
+export interface DesktopSessionOptions {
+  /** 连接失败或断开后自动尝试重连，默认为 `true`。 */
+  autoReconnect?: boolean
+  /** 可选的同步存储；省略时，凭据仅在当前实例内保存。 */
+  credentials?: CredentialStore
+  /** 根据本地错误键生成文案，默认使用 SDK 的英文文案。 */
+  message?: (key: ConnectionMessage) => string
+  /** 接收状态订阅回调或凭据存储抛出的异常，默认输出到控制台。 */
+  onError?: (error: unknown) => void
+  /** 打开会话所需的文本连接；每次重新连接时调用。 */
+  openTransport: OpenTransport
+  /** 本地超时、心跳和重连参数；各项必须是正整数。 */
+  timing?: Partial<ClientTimingOptions>
+  /** 在连接快照中展示的地址；实际传输端点由 `openTransport` 决定。 */
+  url: string
+}
+
+/** 配对建立的信任，以及凭据是否已写入存储。 */
+export interface PairingResult {
+  /** 是否已写入凭据存储。为 `false` 时配对仍已成功，当前实例仍持有内存凭据。 */
+  readonly persisted: boolean
+  /** 桌面服务分配的信任记录 ID，可用于管理或撤销授权。 */
+  readonly trustId: string
+}
+
+/**
+ * 管理一个桌面打印会话。打印、远端状态和心跳方法会按需连接，并要求会话已认证。
+ * SDK 连接错误可用 `DesktopClientError` 识别，服务端拒绝可用 `DesktopClientResponseError` 的 `code` 处理。
+ */
+export interface DesktopClient {
+  /**
+   * 建立会话，有凭据时尝试恢复认证。并发调用共享当前连接尝试。
+   *
+   * @returns 协议协商完成后兑现；通过 `getStatus()` 区分 `connected` 和 `pairing-required`。
+   * @throws 连接、握手失败或实例已释放时，Promise 拒绝。
+   */
+  connect(): Promise<void>
+  /** 永久释放实例，关闭连接、停止重连并清除订阅。可重复调用；不会删除已持久化的凭据。 */
+  dispose(): void
+  /**
+   * 查询当前认证身份可访问的任务。
+   *
+   * @param id - 提交时返回的任务 ID。
+   * @returns 查询时的任务快照。
+   * @throws 连接未获认证或请求失败时拒绝；任务不可查询时，服务端返回 `JOB_NOT_FOUND`。
+   */
+  getJob(id: string): Promise<Result<'jobs.get'>>
+  /**
+   * 从已认证的服务读取名称、版本、实际限制及服务端最近收到的心跳时间。
+   *
+   * @returns 服务端状态并更新本地限制；尚未收到心跳时，`lastHeartbeat` 为 `null`。
+   * @throws 连接未获认证或请求失败时，Promise 拒绝。
+   */
+  getRemoteStatus(): Promise<Result<'status'>>
+  /** 读取本地状态副本，不发起网络请求；持续观察请使用 `subscribe()`。 */
+  getStatus(): ConnectionSnapshot
+  /**
+   * 枚举桌面宿主提供的打印队列。
+   *
+   * @returns 打印机列表；提交时使用条目的 `name`，而非显示名。
+   * @throws 连接未获认证或请求失败时，Promise 拒绝。
+   */
+  listPrinters(): Promise<Result<'printers.list'>>
+  /**
+   * 向桌面端申请授权。批准后，当前会话进入 `connected`，SDK 尝试保存凭据供以后重连。
+   *
+   * @param code - 桌面端显示的一次性配对码。
+   * @param account - 供桌面端审批与管理时识别账户的标签，默认空字符串。
+   * @returns 信任记录 ID 及凭据持久化结果。
+   * @throws 已认证、配对码无效或过期、审批被拒或请求失败时，Promise 拒绝。
+   * @example
+   * ```ts
+   * await client.connect()
+   * if (client.getStatus().state === 'pairing-required') {
+   *   const { persisted } = await client.pair(code, '前台')
+   *   if (!persisted) console.warn('配对成功，凭据仅在当前实例中保存')
+   * }
+   * ```
+   */
+  pair(code: string, account?: string): Promise<PairingResult>
+  /**
+   * 向已认证的服务主动发送心跳，并更新本地连接快照。
+   *
+   * @returns 对端响应中的 Unix 毫秒时间戳。
+   * @throws 连接未获认证或请求失败时，Promise 拒绝。
+   */
+  ping(): Promise<number>
+  /**
+   * 关闭当前连接、取消待处理请求与重连等待，立即用现有凭据重新连接。
+   *
+   * @returns 新会话协商完成后兑现，仍可能需要配对。
+   * @throws 连接、握手失败或实例已释放时，Promise 拒绝。
+   */
+  reconnect(): Promise<void>
+  /**
+   * 向已认证的桌面服务提交任务。返回任务快照不代表纸张已打印。
+   *
+   * @param request - 模板、渲染数据、队列名称、份数与业务去重键。
+   * @returns 宿主返回的任务快照；用其 `id` 调用 `getJob()` 查询进度。
+   * @throws 参数无效、连接未获认证、请求超时或服务端拒绝时，Promise 拒绝。
+   * @example
+   * ```ts
+   * const job = await client.submit({
+   *   copies: 1, document, idempotencyKey: orderId, input, printerName,
+   * })
+   * const current = await client.getJob(job.id)
+   * ```
+   */
+  submit(request: PrintRequest): Promise<Result<'jobs.submit'>>
+  /**
+   * 立即提供当前快照，并在此后状态更新时通知监听器。
+   *
+   * @param listener - 接收连接快照，用于更新界面或记录诊断信息。
+   * @returns 解除订阅函数，可在界面卸载时调用。
+   * @throws `DesktopClientError`，当实例已释放时。
+   */
+  subscribe(listener: (snapshot: ConnectionSnapshot) => void): () => void
+}

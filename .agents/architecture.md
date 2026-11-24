@@ -16,7 +16,7 @@
 
 ## 桌面打印客户端
 
-- `packages/print-protocol` 定义跨端通信契约，浏览器连接与 Node 服务通过各自入口提供，不依赖 Electron 或设计器。
+- `packages/print-protocol` 的 `protocol` 定义线上契约，`rpc` 在文本连接上关联请求和分派方法，`sdk` 管理桌面打印会话，`adapters` 接入浏览器和 Node WebSocket。根入口提供契约，`/web` 与 `/server` 装配各自的默认传输。方法声明访问级别，服务端分派时统一校验。
 - `apps/client` 的主进程入口负责装配。队列通过注入的接口访问存储和打印执行器，连接服务负责监听器切换与退出，IPC 和 WebSocket 分别适配桌面与网页调用。
 - 桌面渲染进程通过受限的 preload API 执行宿主操作。工作区 composable 负责状态和操作编排，侧栏只消费其状态和操作。
 - 网页通过 `@printstack/print-studio/client` 选择独立连接界面或安装设计器插件，插件通过公开面板契约接入。

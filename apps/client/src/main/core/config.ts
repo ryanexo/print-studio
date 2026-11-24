@@ -1,5 +1,8 @@
-import { DEFAULT_HOST, DEFAULT_PORT } from '@printstack/print-protocol'
-import { parseOrigin } from '@printstack/print-protocol/server'
+import {
+  DEFAULT_HOST,
+  DEFAULT_PORT,
+  parseOrigin,
+} from '@printstack/print-protocol/server'
 import { isIP } from 'node:net'
 
 import type { ConnectionConfig } from '../../shared/contracts'

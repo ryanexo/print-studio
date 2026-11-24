@@ -1,4 +1,3 @@
-import { PROTOCOL_VERSION } from '@printstack/print-protocol'
 import { createPrintConnection } from '@printstack/print-studio/client'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -59,6 +58,7 @@ describe('desktop web SDK', () => {
     const queue = createJobQueue(
       { load: () => [], remove() {}, save() {} },
       executor,
+      { limits: { maxCopies: 101, maxJobs: 2, maxPages: 501 } },
     )
     const config = {
       allowedOrigins: [],
@@ -73,6 +73,7 @@ describe('desktop web SDK', () => {
         approve,
         config,
         executor,
+        limits: { maxConnections: 3, maxMessageBytes: 4096 },
         queue,
         trust,
         version: '0.1.0',
@@ -84,12 +85,18 @@ describe('desktop web SDK', () => {
     try {
       await client.connect()
       expect(client.getStatus().state).toBe('pairing-required')
+      expect(client.getStatus().limits).toMatchObject({
+        maxConnections: 3,
+        maxMessageBytes: 4096,
+        print: { maxCopies: 101, maxJobs: 2, maxPages: 501 },
+      })
       const pairing = server.createPairing()
       await client.pair(pairing.code, 'alice')
       expect(client.getStatus().state).toBe('connected')
       expect(await client.listPrinters()).toHaveLength(1)
       expect(await client.getRemoteStatus()).toMatchObject({
-        protocol: PROTOCOL_VERSION,
+        limits: { print: { maxJobs: 2 } },
+        protocol: 1,
       })
       const request = {
         copies: 1,
@@ -101,6 +108,33 @@ describe('desktop web SDK', () => {
       const job = await client.submit(request)
       const duplicate = await client.submit(request)
       expect(duplicate.id).toBe(job.id)
+      const reordered = await client.submit({
+        ...request,
+        document: { pages: [{}] },
+        input: {},
+      })
+      expect(reordered.id).toBe(job.id)
+      const expanded = await client.submit({
+        ...request,
+        copies: 101,
+        document: {
+          pages: Array.from({ length: 501 }, () => {
+            return {}
+          }),
+        },
+        idempotencyKey: 'large-print',
+      })
+      expect(expanded.id).not.toBe(job.id)
+      await expect(
+        client.submit({
+          ...request,
+          copies: 102,
+          idempotencyKey: 'over-limit',
+        }),
+      ).rejects.toMatchObject({ code: 'INVALID_PARAMS' })
+      await expect(
+        client.submit({ ...request, idempotencyKey: 'queue-full' }),
+      ).rejects.toMatchObject({ code: 'QUEUE_FULL' })
       await expect(
         client.submit({ ...request, copies: 2 }),
       ).rejects.toMatchObject({ code: 'IDEMPOTENCY_CONFLICT' })
@@ -110,11 +144,12 @@ describe('desktop web SDK', () => {
           status: 'submitted',
         })
       })
-      expect(submit).toHaveBeenCalledTimes(1)
+      await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(2))
       await server.close()
       await vi.waitFor(() =>
         expect(client.getStatus().state).toBe('disconnected'),
       )
+      expect(client.getStatus().limits).toBeNull()
       server = await start()
       await vi.waitFor(
         () => expect(client.getStatus().state).toBe('connected'),

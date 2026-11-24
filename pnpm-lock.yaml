@@ -253,6 +253,9 @@ importers:
       '@printstack/print-studio':
         specifier: workspace:*
         version: link:../../packages/print-studio
+      fast-json-stable-stringify:
+        specifier: 2.1.0
+        version: 2.1.0
       pinia:
         specifier: ^4.1.0
         version: 4.1.0(@vue/devtools-api@8.2.1)(typescript@5.9.3)(vue@3.5.45(typescript@5.9.3))

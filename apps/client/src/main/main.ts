@@ -1,3 +1,5 @@
+import type { PrintLimits, ServiceLimits } from '@printstack/print-protocol'
+
 import { app, dialog } from 'electron'
 import { join } from 'node:path'
 
@@ -12,8 +14,16 @@ import { openTrustStore } from './storage/trust'
 import { createConnectionServer } from './transport/server'
 import { createDesktopWindow } from './window'
 
+/** 桌面应用启动时的队列和连接服务资源限制。 */
+interface ClientRuntimeOptions {
+  limits?: {
+    print?: Partial<PrintLimits>
+    service?: Partial<Omit<ServiceLimits, 'print'>>
+  }
+}
+
 /** 装配宿主窗口、打印队列与本机通信服务。 */
-async function start(): Promise<void> {
+async function start(options: ClientRuntimeOptions = {}): Promise<void> {
   const root = app.getAppPath()
   const mainFile = join(root, 'dist', 'ui', 'index.html')
   const userData = app.getPath('userData')
@@ -25,9 +35,12 @@ async function start(): Promise<void> {
   const trust = openTrustStore(join(userData, 'trust.sqlite'))
   const configStore = createConfigStore(join(userData, 'connection.json'))
   const diagnostics = createDiagnosticLog()
-  const queue = createJobQueue(repository, executor, (error) => {
-    diagnostics.record(`队列错误：${String(error)}`)
-    console.error(error)
+  const queue = createJobQueue(repository, executor, {
+    limits: options.limits?.print,
+    onError(error) {
+      diagnostics.record(`队列错误：${String(error)}`)
+      console.error(error)
+    },
   })
 
   /** 在宿主窗口确认网页来源和账号标识。 */
@@ -68,6 +81,7 @@ async function start(): Promise<void> {
         approve,
         config,
         executor,
+        limits: options.limits?.service,
         log: diagnostics.record,
         queue,
         trust,
@@ -120,7 +134,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => app.quit())
   void app
     .whenReady()
-    .then(start)
+    .then(() => start())
     .catch((error: unknown) => {
       dialog.showErrorBox('Print Studio', String(error))
       app.quit()

@@ -83,12 +83,14 @@ describe('local web transport', () => {
       await expect(rpc(socket, 'printers.list')).rejects.toMatchObject({
         code: 'HANDSHAKE_REQUIRED',
       })
-      await expect(rpc(socket, 'hello', { protocol: 1 })).rejects.toMatchObject(
-        { code: 'PROTOCOL_MISMATCH' },
-      )
+      for (const protocol of [2, 3]) {
+        await expect(rpc(socket, 'hello', { protocol })).rejects.toMatchObject({
+          code: 'PROTOCOL_MISMATCH',
+        })
+      }
       await expect(
-        rpc(socket, 'hello', { protocol: PROTOCOL_VERSION }),
-      ).resolves.toMatchObject({ protocol: PROTOCOL_VERSION })
+        rpc(socket, 'hello', { protocol: 1 }),
+      ).resolves.toMatchObject({ protocol: 1 })
       await expect(rpc(socket, 'printers.list')).rejects.toMatchObject({
         code: 'AUTHENTICATION_REQUIRED',
       })
@@ -187,6 +189,63 @@ describe('local web transport', () => {
       await expect(
         rpc(socket, 'pair', { account: '', code: pairing.code }),
       ).rejects.toMatchObject({ code: 'PAIRING_INVALID' })
+    } finally {
+      await server.close()
+      trust.close()
+      await queue.stop()
+      rmSync(directory, { force: true, recursive: true })
+    }
+  })
+
+  it('applies configured connection and message limits at the WebSocket boundary', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'print-limits-'))
+    const trust = openTrustStore(join(directory, 'trust.sqlite'))
+    const executor: PrintExecutor = {
+      listPrinters: async () => [],
+      prepare: async () => {
+        return { content: '', warnings: [] }
+      },
+      submit: async () => {},
+    }
+    const queue = createJobQueue(
+      { load: () => [], remove() {}, save() {} },
+      executor,
+    )
+    const server = await createConnectionServer({
+      approve: async () => true,
+      config,
+      executor,
+      limits: { maxConnections: 1, maxMessageBytes: 256 },
+      queue,
+      trust,
+      version: '0.1.0',
+    })
+    try {
+      const socket = await open(server.info().url, 'https://app.example.com')
+      const hello = await rpc<{
+        limits: { maxConnections: number; maxMessageBytes: number }
+      }>(socket, 'hello', { protocol: PROTOCOL_VERSION })
+      expect(hello.limits).toMatchObject({
+        maxConnections: 1,
+        maxMessageBytes: 256,
+      })
+      await expect(
+        open(server.info().url, 'https://app.example.com'),
+      ).rejects.toThrow()
+      const closed = new Promise((resolve) => socket.once('close', resolve))
+      socket.send(
+        JSON.stringify({
+          id: 'large',
+          method: 'hello',
+          params: { data: '界'.repeat(100) },
+        }),
+      )
+      await closed
+      const replacement = await open(
+        server.info().url,
+        'https://app.example.com',
+      )
+      replacement.close()
     } finally {
       await server.close()
       trust.close()

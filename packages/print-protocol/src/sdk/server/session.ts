@@ -1,0 +1,86 @@
+import type { ResolveAccess } from '../../rpc/server.js'
+import type { TrustRecord } from './types.js'
+
+import { ProtocolError } from '../../protocol/errors.js'
+
+type SessionPhase =
+  | { kind: 'authenticated'; trust: TrustRecord }
+  | { kind: 'initial' | 'negotiated' }
+  | { kind: 'pairing'; startedAt: number }
+
+/** 根据方法的访问级别选择可供处理器使用的会话上下文。 */
+export type SessionContexts = {
+  authenticated: TrustRecord
+  handshake: ServerSession
+  negotiated: ServerSession
+}
+
+/** 单条连接的会话状态与访问规则。 */
+export interface ServerSession {
+  readonly access: ResolveAccess<SessionContexts>
+  authenticate(trust: TrustRecord): void
+  beginPairing(): void
+  finishPairing(): void
+  markReady(): void
+  readonly origin: string
+  pairingStartedAt(): number | undefined
+  trustId(): string | undefined
+}
+
+/** 创建握手、配对和认证的会话状态及访问规则。 */
+export function createServerSession(origin: string): ServerSession {
+  let phase: SessionPhase = { kind: 'initial' }
+
+  const session: ServerSession = {
+    access: {
+      authenticated() {
+        requireHandshake()
+        if (phase.kind !== 'authenticated') {
+          throw new ProtocolError('AUTHENTICATION_REQUIRED')
+        }
+        return phase.trust
+      },
+      handshake() {
+        return session
+      },
+      negotiated() {
+        requireHandshake()
+        if (phase.kind !== 'negotiated') {
+          throw new ProtocolError('ALREADY_AUTHENTICATED')
+        }
+        return session
+      },
+    },
+    authenticate(trust: TrustRecord) {
+      phase = { kind: 'authenticated', trust }
+    },
+    beginPairing() {
+      phase = { kind: 'pairing', startedAt: Date.now() }
+    },
+    finishPairing() {
+      if (phase.kind === 'pairing') {
+        phase = { kind: 'negotiated' }
+      }
+    },
+    markReady() {
+      if (phase.kind === 'initial') {
+        phase = { kind: 'negotiated' }
+      }
+    },
+    origin,
+    pairingStartedAt() {
+      return phase.kind === 'pairing' ? phase.startedAt : undefined
+    },
+    trustId() {
+      return phase.kind === 'authenticated' ? phase.trust.id : undefined
+    },
+  }
+
+  function requireHandshake(): void {
+    if (phase.kind === 'initial') {
+      throw new ProtocolError('HANDSHAKE_REQUIRED')
+    }
+  }
+
+  return session
+}
