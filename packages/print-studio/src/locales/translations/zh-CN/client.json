@@ -1,0 +1,37 @@
+{
+  "connection": {
+    "clientTitle": "本地打印客户端",
+    "panelTitle": "打印连接",
+    "open": "查看连接状态",
+    "close": "关闭",
+    "connected": "已连接",
+    "connecting": "正在连接",
+    "disconnected": "未连接",
+    "pairingRequired": "需要配对",
+    "address": "通信地址",
+    "method": "连接方式",
+    "pairingStatus": "配对状态",
+    "trusted": "已信任",
+    "untrusted": "未配对",
+    "heartbeat": "最后心跳",
+    "printers": "可用打印机",
+    "noPrinters": "暂无可用打印机",
+    "pairingCode": "客户端配对码",
+    "account": "账号标识（可选）",
+    "pair": "配对",
+    "pairing": "等待客户端确认…",
+    "pairingHint": "在客户端“连接 > 设备配对”中获取配对码。",
+    "reconnect": "重新连接"
+  },
+  "error": {
+    "invalidResponse": "本地打印客户端返回了无效响应",
+    "protocolMismatch": "本地打印客户端协议版本不匹配",
+    "notConnected": "本地打印客户端未连接",
+    "timeout": "本地打印客户端请求超时",
+    "disposed": "连接已关闭",
+    "disconnected": "本地打印客户端连接已断开",
+    "unavailable": "无法连接本地打印客户端",
+    "pairingRequired": "请先配对打印客户端",
+    "alreadyPaired": "当前连接已配对"
+  }
+}

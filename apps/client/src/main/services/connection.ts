@@ -1,0 +1,105 @@
+import type { ConnectionConfig, ServerInfo } from '../../shared/contracts'
+
+import { parseConnectionConfig } from '../core/config'
+
+interface Listener {
+  close(): Promise<void>
+  createPairing(): { code: string; expiresAt: number }
+  info(): ServerInfo
+  revoke(id: string): void
+}
+
+/** 管理当前监听器，串行变更配置并在退出时等待正在执行的切换。 */
+export async function manageConnection(options: {
+  configStore: {
+    load(): ConnectionConfig
+    save(config: ConnectionConfig): void
+  }
+  create(config: ConnectionConfig): Promise<Listener>
+  log(message: string): void
+}) {
+  let config = options.configStore.load()
+  let server: Listener | undefined = await options.create(config)
+  options.log(`服务启动：${server.info().url}`)
+  let transition: Promise<ServerInfo> | undefined
+  let shutdown: Promise<void> | undefined
+
+  function requireServer(): Listener {
+    if (!server || shutdown) {
+      throw new Error('连接服务未运行')
+    }
+    return server
+  }
+
+  async function replace(
+    next: ConnectionConfig,
+    save: boolean,
+  ): Promise<ServerInfo> {
+    const previous = server
+    server = undefined
+    await previous?.close()
+    let replacement: Listener | undefined
+    try {
+      replacement = await options.create(next)
+      if (save) {
+        options.configStore.save(next)
+      }
+    } catch (error) {
+      try {
+        await replacement?.close()
+        if (!shutdown) {
+          server = await options.create(config)
+        }
+      } catch (rollbackError) {
+        const failure = new AggregateError(
+          [error, rollbackError],
+          `更新连接失败，且无法恢复原配置：${String(rollbackError)}`,
+        )
+        options.log(failure.message)
+        throw failure
+      }
+      throw error
+    }
+    config = next
+    server = replacement
+    const info = replacement.info()
+    options.log(`服务监听：${info.url}`)
+    return info
+  }
+
+  function restart(next: ConnectionConfig, save: boolean): Promise<ServerInfo> {
+    if (shutdown || transition) {
+      throw new Error('连接服务正在切换或关闭')
+    }
+    transition = replace(next, save).finally(() => {
+      transition = undefined
+    })
+    return transition
+  }
+
+  return {
+    close(): Promise<void> {
+      shutdown ??= (async () => {
+        // 配置操作的失败由发起方处理，退出仍须关闭现存监听器。
+        await Promise.allSettled(transition ? [transition] : [])
+        await server?.close()
+      })()
+      return shutdown
+    },
+    configure(value: unknown) {
+      return restart(parseConnectionConfig(value), true)
+    },
+    createPairing() {
+      return requireServer().createPairing()
+    },
+    info() {
+      return requireServer().info()
+    },
+    reconnect() {
+      return restart(config, false)
+    },
+    revoke(id: string) {
+      requireServer().revoke(id)
+    },
+  }
+}

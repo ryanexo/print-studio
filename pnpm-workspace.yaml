@@ -5,6 +5,7 @@ packages:
 
 allowBuilds:
   core-js: false
+  electron-winstaller: false
   esbuild: true
 
 minimumReleaseAge: 0

@@ -1,0 +1,64 @@
+{
+  "name": "@printstack/client",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Print Studio desktop design and printing client",
+  "author": "Print Studio contributors",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "vue-tsc --noEmit && node build.mjs",
+    "dev": "pnpm build && electron .",
+    "dist": "pnpm build && electron-builder",
+    "smoke": "pnpm build && node smoke.mjs",
+    "start": "electron .",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "build": {
+    "appId": "org.printstack.studio.client",
+    "productName": "Print Studio",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.productivity"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    }
+  },
+  "dependencies": {
+    "@printstack/print-protocol": "workspace:*",
+    "@printstack/print-studio": "workspace:*",
+    "pinia": "^4.1.0",
+    "tdesign-vue-next": "^1.20.11",
+    "vue": "^3.5.45",
+    "vue-i18n": "^11.4.22",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/ws": "^8.18.2",
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.3.8",
+    "vue-tsc": "^3.3.14"
+  }
+}

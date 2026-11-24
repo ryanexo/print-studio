@@ -15,6 +15,7 @@ export default mergeConfig(
       lib: {
         cssFileName: 'style',
         entry: {
+          client: 'src/client.ts',
           core: 'src/core/index.ts',
           designer: 'src/designer.ts',
           hiprint: 'src/converters/hiprint/index.ts',

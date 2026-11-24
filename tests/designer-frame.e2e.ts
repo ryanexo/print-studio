@@ -1,5 +1,91 @@
 import { expect, test } from '@playwright/test'
 
+test('opens the shared client connection from the web designer', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const view = page.frameLocator('iframe[title="Print Studio"]')
+  await expect(view.locator('[data-designer-shell]')).toBeVisible({
+    timeout: 40_000,
+  })
+  await view.getByRole('button', { name: '查看连接状态' }).click()
+  const dialog = page.getByRole('dialog', { name: '本地打印客户端' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText('通信地址')
+  await dialog.getByRole('button', { name: '关闭' }).click()
+  await expect(dialog).toHaveCount(0)
+})
+
+test('keeps designer events observable when opening the connection panel', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  await expect(page.locator('[data-designer-shell]')).toBeVisible()
+  await page.waitForFunction(() => Boolean(window.__designer))
+  const panelAction = page.waitForEvent('console', {
+    predicate: (message) =>
+      message.text().startsWith('action:panel.ensureVisible'),
+  })
+  await page.evaluate(() => {
+    const stop = window.__designer.events.on('*', console.log)
+    Object.assign(window, { __stopConnectionTrace: stop })
+    window.__designer.store().panel.ensureVisible('desktop-connection')
+  })
+  await panelAction
+  await page.getByRole('button', { name: '查看连接状态' }).click()
+  const dialog = page.getByRole('dialog', { name: '本地打印客户端' })
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await page.evaluate(() => {
+    const stop = Reflect.get(window, '__stopConnectionTrace') as () => void
+    stop()
+  })
+})
+
+for (const entry of ['source', 'lib'] as const) {
+  test(`mounts connection views without a designer from ${entry}`, async ({
+    page,
+  }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto('/tests/standalone-print-preview.html')
+    const result = await page.evaluate(async (entry) => {
+      const path =
+        entry === 'source' ? '/@sdk/client.ts' : '/dist/lib/client.js'
+      const { createPrintConnection } = await import(path)
+      const container = document.createElement('div')
+      document.body.append(container)
+      const connection = createPrintConnection({ autoReconnect: false })
+      const dialog = connection.open()
+      const embedded = connection.open({ container })
+      const result = {
+        dialog: Boolean(
+          dialog.element.shadowRoot?.querySelector('[role="dialog"]'),
+        ),
+        embedded: Boolean(
+          embedded.element.shadowRoot?.querySelector('[role="region"]'),
+        ),
+        status: connection.getStatus().state,
+      }
+      dialog.close()
+      connection.dispose()
+      return {
+        ...result,
+        cleaned: !dialog.element.isConnected && !embedded.element.isConnected,
+      }
+    }, entry)
+    expect(result).toEqual({
+      cleaned: true,
+      dialog: true,
+      embedded: true,
+      status: 'connecting',
+    })
+    await page.evaluate(() => new Promise(requestAnimationFrame))
+    expect(errors).toEqual([])
+  })
+}
+
 for (const mode of ['iframe', 'standalone'] as const) {
   test(`keeps startup progress styles stable in ${mode} mode`, async ({
     page,

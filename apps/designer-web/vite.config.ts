@@ -41,6 +41,24 @@ export default defineConfig(({ command, isPreview }) =>
           ...(command === 'serve' && !isPreview
             ? [
                 {
+                  find: /^@printstack\/print-protocol\/web$/,
+                  replacement: fileURLToPath(
+                    new URL(
+                      '../../packages/print-protocol/src/web.ts',
+                      import.meta.url,
+                    ),
+                  ),
+                },
+                {
+                  find: /^@printstack\/print-studio\/client$/,
+                  replacement: fileURLToPath(
+                    new URL(
+                      '../../packages/print-studio/src/client.ts',
+                      import.meta.url,
+                    ),
+                  ),
+                },
+                {
                   find: /^@printstack\/print-studio\/core$/,
                   replacement: fileURLToPath(
                     new URL(

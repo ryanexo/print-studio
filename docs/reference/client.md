@@ -1,0 +1,56 @@
+# 桌面打印连接
+
+`@printstack/print-studio/client` 提供网页与桌面客户端的连接、配对、打印任务及可选界面，可独立于设计器使用。
+
+## 连接界面
+
+```ts
+import { createPrintConnection } from '@printstack/print-studio/client'
+
+const connection = createPrintConnection()
+const dialog = connection.open()
+// 嵌入指定位置：const view = connection.open({ container })
+
+// 不再显示时调用 dialog.close()；页面退出时调用 connection.dispose()。
+```
+
+界面打开时自动连接。客户端的「连接 > 设备配对」生成一次性配对码，在界面中输入并在客户端确认来源后建立信任。默认凭据保存在当前网页来源的 `localStorage`，后续连接自动认证；清除存储或撤销信任后需重新配对。
+
+`connection.plugin` 可传入 `studio.use()`，提供设计器「打印连接」面板。插件卸载时关闭由插件打开的界面，连接实例由创建者调用 `dispose()` 销毁。
+
+## 自定义状态展示
+
+```ts
+const unsubscribe = connection.subscribe((status) => {
+  console.log(status.state, status.lastHeartbeat, status.lastError)
+})
+await connection.connect()
+
+if (connection.getStatus().state === 'pairing-required') {
+  await connection.pair(code, '账号显示名称')
+}
+
+const printers = await connection.listPrinters()
+unsubscribe()
+```
+
+`subscribe()` 立即回调当前快照，后续状态变化时再次回调。状态为 `disconnected`、`connecting`、`pairing-required` 或 `connected`；`lastHeartbeat` 是最近一次成功心跳的毫秒时间戳，`lastError` 是最近连接错误或 `null`。`reconnect()` 立即重连。`getRemoteStatus()` 查询已认证客户端的名称、应用版本、协议版本和服务端最近心跳。仅需无界面通信时，可从同一入口使用 `createDesktopClient()`。
+
+创建连接时可设置 `url`、`storage` 和 `autoReconnect`。默认地址为 `ws://127.0.0.1:17890/v1`，断线后每三秒重试；`autoReconnect: false` 禁用重试。账号标识仅供客户端确认时显示，平台自行验证用户身份。
+
+WebSocket 协议升级到 v2 时需同时更新桌面客户端和部署的 Print Studio。原网页来源和连接地址仍可使用已保存的配对凭据。
+
+## 打印任务
+
+```ts
+const job = await connection.submit({
+  copies: 1,
+  document: template,
+  idempotencyKey: businessRequestId,
+  input: printData,
+  printerName: printers[0].name,
+})
+const latest = await connection.getJob(job.id)
+```
+
+提交中断时结果可能未知；可使用相同的 `idempotencyKey` 和完全相同的请求重试。去重范围为单条信任记录，删除终态任务或重新配对后不再保留该去重关系。任务状态表示客户端与系统队列的提交阶段，不能证明实际出纸。

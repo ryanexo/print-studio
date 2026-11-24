@@ -82,6 +82,25 @@ const studio = useDesigner()
 
 ---
 
+### 连接桌面客户端
+
+```js
+import { createPrintConnection } from '@printstack/print-studio/client'
+
+const connection = createPrintConnection()
+const view = connection.open() // 传入 { container } 可嵌入指定元素
+const unsubscribe = connection.subscribe((status) => console.log(status.state))
+
+// 页面卸载时调用。
+function disposeConnection() {
+  view.close()
+  unsubscribe()
+  connection.dispose()
+}
+```
+
+`open()` 显示连接状态、配对和可用打印机；也可不打开界面，调用 `connect()`、`getStatus()`、`pair()` 和 `submit()` 自行集成。需要设计器面板时使用 `studio.use(connection.plugin)`。桌面客户端默认地址为 `ws://127.0.0.1:17890/v1`，配对成功后会在当前网页来源持久保存凭据。更多说明见[桌面打印连接](https://print-studio-docs.github.io/reference/client)。
+
 ### 不挂载设计器：打印与导出 PDF
 
 有现成模板时，任何前端项目都可以直接使用 `/printer` 入口。以下两个函数接收 `PrintDocument` 模板对象；`orderNo` 是示例数据键，应按模板中的数据绑定替换。

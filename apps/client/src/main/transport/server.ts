@@ -1,0 +1,65 @@
+import { ProtocolError } from '@printstack/print-protocol'
+import { createConnectionServer as createProtocolServer } from '@printstack/print-protocol/server'
+import { readFileSync } from 'node:fs'
+
+import type { ConnectionConfig, ServerInfo } from '../../shared/contracts'
+import type { createJobQueue, PrintExecutor } from '../core/queue'
+import type { TrustStore } from '../storage/trust'
+
+import { parseConnectionConfig } from '../core/config'
+import { PrintQueueError } from '../core/queue'
+
+/** 连接桌面配置、审批、信任存储及打印队列与协议服务。 */
+export async function createConnectionServer(options: {
+  approve: (request: { account: string; origin: string }) => Promise<boolean>
+  config: ConnectionConfig
+  executor: PrintExecutor
+  log?: (message: string) => void
+  queue: ReturnType<typeof createJobQueue>
+  trust: TrustStore
+  version: string
+}) {
+  const config = parseConnectionConfig(options.config)
+  const server = await createProtocolServer({
+    allowedOrigins: config.allowedOrigins,
+    approve: options.approve,
+    getJob: (trustId, id) => options.queue.get(`web:${trustId}`, id),
+    host: config.host,
+    listPrinters: () => options.executor.listPrinters(),
+    log: options.log,
+    onError(error) {
+      options.log?.(`通信错误：${String(error)}`)
+      console.error(error)
+    },
+    port: config.port,
+    service: { name: 'Print Studio', version: options.version },
+    submitJob(trustId, request) {
+      try {
+        return options.queue.submit(`web:${trustId}`, request)
+      } catch (error) {
+        if (!(error instanceof PrintQueueError)) {
+          throw error
+        }
+        const codes = {
+          conflict: 'IDEMPOTENCY_CONFLICT',
+          full: 'QUEUE_FULL',
+          size: 'INVALID_PARAMS',
+        } as const
+        throw new ProtocolError(codes[error.reason], error.message)
+      }
+    },
+    tls: config.certificatePath
+      ? {
+          cert: readFileSync(config.certificatePath),
+          key: readFileSync(config.keyPath),
+        }
+      : undefined,
+    trust: options.trust,
+  })
+  return {
+    ...server,
+    info(): ServerInfo {
+      return { ...server.info(), config: structuredClone(config) }
+    },
+  }
+}

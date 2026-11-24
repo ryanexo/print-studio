@@ -4,6 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @printstack/designer-web dev",
+    "client": "pnpm client:dev",
+    "client:dev": "pnpm lib:build && pnpm --filter @printstack/client dev",
+    "client:start": "pnpm --filter @printstack/client start",
     "example:dev": "pnpm lib:build && concurrently -k -n api,web \"pnpm --filter @printstack/example-backend dev\" \"pnpm --filter @printstack/example-frontend dev\"",
     "example:serve": "pnpm --filter @printstack/example-backend start",
     "docs:dev": "pnpm lib:build && pnpm --filter @printstack/docs dev",
@@ -12,7 +15,10 @@
     "server:user": "pnpm --filter @printstack/saas-server user",
     "build": "turbo run build",
     "web:build": "turbo run build --filter=@printstack/designer-web",
-    "lib:build": "pnpm --filter @printstack/print-studio build",
+    "lib:build": "turbo run build --filter=@printstack/print-studio",
+    "client:build": "pnpm lib:build && pnpm --filter @printstack/client build",
+    "client:dist": "pnpm lib:build && pnpm --filter @printstack/client dist",
+    "client:smoke": "pnpm lib:build && pnpm --filter @printstack/client smoke",
     "server:build": "turbo run build --filter=@printstack/saas-server",
     "example:build": "turbo run build --filter=@printstack/example-frontend --filter=@printstack/example-backend",
     "docs:build": "turbo run build --filter=@printstack/docs",
@@ -29,7 +35,8 @@
     "format:check": "prettier --check .",
     "lib:pack": "pnpm lib:build && npm pack ./dist/lib",
     "lib:publish": "pnpm lib:build && npm publish ./dist/lib --access public --registry=https://registry.npmjs.com/",
-    "lib:publish:dry-run": "pnpm lib:build && npm publish ./dist/lib --dry-run --access public --registry=https://registry.npmjs.com/"
+    "lib:publish:dry-run": "pnpm lib:build && npm publish ./dist/lib --dry-run --access public --registry=https://registry.npmjs.com/",
+    "protocol:pack": "pnpm --filter @printstack/print-protocol build && npm pack ./packages/print-protocol"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

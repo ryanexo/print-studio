@@ -1,0 +1,216 @@
+// @vitest-environment jsdom
+import { PROTOCOL_VERSION } from '@printstack/print-protocol'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+
+import { createPrintConnection } from '@/client'
+
+class MockSocket {
+  static readonly CLOSED = 3
+  static readonly CONNECTING = 0
+  static readonly OPEN = 1
+  static readonly sockets: MockSocket[] = []
+  onclose: (() => void) | null = null
+  onerror: (() => void) | null = null
+  onmessage: ((event: { data: string }) => void) | null = null
+  onopen: (() => void) | null = null
+  readyState = MockSocket.CONNECTING
+  readonly sent: {
+    id: string
+    method: string
+    params: Record<string, unknown>
+  }[] = []
+
+  constructor(readonly url: string) {
+    MockSocket.sockets.push(this)
+  }
+
+  addEventListener(name: string, listener: () => void): void {
+    if (name === 'close') {
+      const previous = this.onclose
+      this.onclose = () => {
+        previous?.()
+        listener()
+      }
+    }
+  }
+
+  close(): void {
+    this.readyState = MockSocket.CLOSED
+    this.onclose?.()
+  }
+
+  open(): void {
+    this.readyState = MockSocket.OPEN
+    this.onopen?.()
+  }
+
+  send(raw: string): void {
+    const message = JSON.parse(raw) as (typeof this.sent)[number]
+    this.sent.push(message)
+    let result: unknown = {}
+    if (message.method === 'hello') {
+      result = {
+        name: 'Print Studio',
+        protocol: PROTOCOL_VERSION,
+        version: '0.1.0',
+      }
+    } else if (message.method === 'pair') {
+      result = { token: 'credential', trustId: 'trust-1' }
+    } else if (message.method === 'printers.list') {
+      result = [
+        { description: '', displayName: 'Office printer', name: 'office' },
+      ]
+    }
+    queueMicrotask(() => {
+      this.onmessage?.({
+        data: JSON.stringify({ id: message.id, ok: true, result }),
+      })
+    })
+  }
+}
+
+afterEach(() => {
+  MockSocket.sockets.length = 0
+  document.body.replaceChildren()
+  localStorage.clear()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('print connection', () => {
+  it('shares one connection between standalone and embedded views and closes them independently', async () => {
+    vi.stubGlobal('WebSocket', MockSocket)
+    const connection = createPrintConnection({ autoReconnect: false })
+    const container = document.createElement('div')
+    const retained = document.createElement('span')
+    container.append(retained)
+    document.body.append(container)
+    const modal = connection.open()
+    const embedded = connection.open({ container })
+    const socket = MockSocket.sockets[0]
+
+    expect(MockSocket.sockets).toHaveLength(1)
+    expect(
+      modal.element.shadowRoot?.querySelector('[role="dialog"]'),
+    ).toBeTruthy()
+    expect(
+      embedded.element.shadowRoot?.querySelector('[role="region"]'),
+    ).toBeTruthy()
+    socket.open()
+    await vi.waitFor(() =>
+      expect(connection.getStatus().state).toBe('pairing-required'),
+    )
+    await nextTick()
+
+    const root = modal.element.shadowRoot
+    const input = root?.querySelector<HTMLInputElement>('input')
+    const form = root?.querySelector('form')
+    expect(input).toBeTruthy()
+    expect(form).toBeTruthy()
+    if (!input || !form) {
+      throw new Error('Missing pairing form')
+    }
+    input.value = '123456'
+    input.dispatchEvent(new Event('input'))
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await vi.waitFor(() =>
+      expect(connection.getStatus().state).toBe('connected'),
+    )
+    await vi.waitFor(() =>
+      expect(root?.textContent).toContain('Office printer'),
+    )
+    await vi.waitFor(() =>
+      expect(embedded.element.shadowRoot?.textContent).toContain(
+        'Office printer',
+      ),
+    )
+    expect(
+      socket.sent.filter((message) => message.method === 'pair'),
+    ).toHaveLength(1)
+
+    modal.close()
+    modal.close()
+    expect(modal.element.isConnected).toBe(false)
+    expect(embedded.element.isConnected).toBe(true)
+    expect(connection.getStatus().state).toBe('connected')
+    connection.dispose()
+    expect(embedded.element.isConnected).toBe(false)
+    expect(retained.isConnected).toBe(true)
+    expect(socket.readyState).toBe(MockSocket.CLOSED)
+    expect(() => connection.open()).toThrow()
+  })
+
+  it('exposes state without mounting a designer or view', async () => {
+    vi.stubGlobal('WebSocket', MockSocket)
+    const connection = createPrintConnection({ autoReconnect: false })
+    const states: string[] = []
+    const unsubscribe = connection.subscribe((snapshot) =>
+      states.push(snapshot.state),
+    )
+    const opening = connection.connect()
+    MockSocket.sockets[0].open()
+    await opening
+    expect(states).toEqual(['disconnected', 'connecting', 'pairing-required'])
+    await connection.pair('123456', 'alice')
+    expect(connection.getStatus().state).toBe('connected')
+    expect(await connection.listPrinters()).toHaveLength(1)
+    unsubscribe()
+    connection.dispose()
+    expect(states.at(-1)).toBe('connected')
+    expect(document.querySelector('[data-print-studio-connection]')).toBeNull()
+  })
+
+  it('cleans up pending connection work and rejects reuse after disposal', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('WebSocket', MockSocket)
+    const connection = createPrintConnection()
+    const opening = connection.connect()
+    const rejected = expect(opening).rejects.toThrow()
+    connection.dispose()
+    await rejected
+    expect(vi.getTimerCount()).toBe(0)
+    await expect(connection.reconnect()).rejects.toThrow()
+    expect(() => connection.subscribe(() => {})).toThrow()
+  })
+
+  it('coalesces concurrent reconnect requests on the same socket', async () => {
+    vi.stubGlobal('WebSocket', MockSocket)
+    const connection = createPrintConnection({ autoReconnect: false })
+    const opening = connection.connect()
+    MockSocket.sockets[0].open()
+    await opening
+    const first = connection.reconnect()
+    const second = connection.reconnect()
+    expect(second).toBe(first)
+    await vi.waitFor(() => expect(MockSocket.sockets).toHaveLength(2))
+    MockSocket.sockets[1].open()
+    await Promise.all([first, second])
+    expect(connection.getStatus().state).toBe('pairing-required')
+    connection.dispose()
+  })
+
+  it('displays synchronous discovery failures and allows closing with Escape', async () => {
+    vi.stubGlobal(
+      'WebSocket',
+      class {
+        constructor() {
+          throw new Error('Invalid address')
+        }
+      },
+    )
+    const connection = createPrintConnection({ autoReconnect: false })
+    const view = connection.open()
+    await nextTick()
+    expect(
+      view.element.shadowRoot?.querySelector('[role="alert"]')?.textContent,
+    ).toBe('Invalid address')
+    view.element.shadowRoot
+      ?.querySelector('[role="dialog"]')
+      ?.dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }),
+      )
+    expect(view.element.isConnected).toBe(false)
+    connection.dispose()
+  })
+})

@@ -1,6 +1,7 @@
 import type { DesignerMountOptions } from '@printstack/print-studio'
 
 import { createDesigner } from '@printstack/print-studio'
+import { createPrintConnection } from '@printstack/print-studio/client'
 
 const DOCUMENT_STORAGE_KEY = 'print-studio:document'
 
@@ -18,6 +19,8 @@ export function createApp(
         localStorage.setItem(DOCUMENT_STORAGE_KEY, document),
     },
   })
+  const connection = createPrintConnection()
+  studio.use(connection.plugin)
   const options: DesignerMountOptions = {
     el,
     mode,
@@ -25,5 +28,11 @@ export function createApp(
       onRetry: () => window.location.reload(),
     },
   }
-  return { dispose: studio.dispose, ready: studio.mount(options) }
+  return {
+    dispose() {
+      studio.dispose()
+      connection.dispose()
+    },
+    ready: studio.mount(options),
+  }
 }

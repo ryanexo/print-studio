@@ -28,6 +28,8 @@ pnpm dev
 
 启动后访问终端显示的地址，即可使用独立设计器。也可以直接打开[在线演练场](https://print-studio-docs.github.io/playground/index.html)体验。
 
+桌面客户端支持本地设计、系统打印队列及网页配对接入；网页通过 `@printstack/print-studio/client` 获取连接状态、配对和打印能力。启动、配对与限制见 [`apps/client/README.md`](apps/client/README.md)，网页集成见[通信 API](apps/client/api.md)。
+
 ### 前后端业务示例
 
 仓库提供了一个可直接演示的生产报工后台示例：
@@ -39,7 +41,7 @@ pnpm dev
 pnpm example:dev
 ```
 
-启动后访问 `http://127.0.0.1:5189/example/` 
+启动后访问 `http://127.0.0.1:5189/example/`
 
 详细 API 和演示步骤见 [`apps/example-backend/README.md`](apps/example-backend/README.md)。
 
@@ -136,11 +138,13 @@ export async function exportOrderPdf(template, orderNo) {
 | 命令 | 说明 |
 | --- | --- |
 | `pnpm dev` | 启动独立设计器开发服务 |
+| `pnpm client` / `pnpm client:dev` / `pnpm client:start` | 构建并启动桌面客户端，或启动已构建的客户端 |
 | `pnpm example:dev` / `pnpm example:serve` | 构建发布库后并行启动示例前后端；或仅启动示例后端 |
 | `pnpm docs:dev` / `pnpm docs:preview` | 构建发布库后启动文档站；或预览已构建文档 |
 | `pnpm server` / `pnpm server:user` | 构建渲染产物并启动本地 SaaS 服务；创建用户 |
 | `pnpm build` | 全量构建（Turborepo 按依赖编排） |
 | `pnpm web:build` / `pnpm lib:build` / `pnpm server:build` | 单独构建独立设计器（`dist/web`）、SDK 发布产物（`dist/lib`）或服务端渲染（`dist/server-render`） |
+| `pnpm client:build` / `pnpm client:dist` / `pnpm client:smoke` | 构建桌面客户端、打包当前平台的安装包或执行客户端冒烟检查 |
 | `pnpm example:build` / `pnpm docs:build` | 构建示例前端并检查后端类型，或构建文档站（`dist/docs`） |
 | `pnpm docs:playground` / `pnpm docs:designer` | 构建 Playground 或在线设计器页面产物 |
 | `pnpm test` | 运行单元测试 |
@@ -149,6 +153,7 @@ export async function exportOrderPdf(template, orderNo) {
 | `pnpm typecheck` | 检查项目、文档示例及测试脚本的类型 |
 | `pnpm lint` | 执行 oxlint 与 ESLint |
 | `pnpm format` / `pnpm format:check` | Prettier 格式化或检查 |
+| `pnpm protocol:pack` | 打包双端通信 SDK，发布 Print Studio 前先发布其依赖的协议包版本 |
 | `pnpm lib:pack` / `pnpm lib:publish` / `pnpm lib:publish:dry-run` | 打包或发布 `dist/lib` 发布产物 |
 
 ## 项目结构
@@ -156,6 +161,8 @@ export async function exportOrderPdf(template, orderNo) {
 | 路径 | 说明 |
 | --- | --- |
 | `apps/designer-web/` | 通过库公开入口部署独立设计器 |
+| `packages/print-protocol/` | WebSocket 协议定义、浏览器连接与 Node 服务 SDK |
+| `apps/client/` | 桌面设计、打印与本机网页接入 |
 | `packages/saas/` | 独立发布的 SaaS 集成插件 |
 | `apps/saas-server/` | SaaS 服务端及浏览器渲染入口 |
 | [`apps/example-frontend/`](apps/example-frontend/) | 生产报工业务示例前端 |

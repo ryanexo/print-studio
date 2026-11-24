@@ -1,0 +1,69 @@
+{
+  "client": {
+    "workspace": {
+      "open": "打开模板",
+      "save": "保存模板",
+      "printSettings": "打印设置",
+      "closePanel": "关闭面板",
+      "missingHost": "设计器容器不可用"
+    },
+    "connection": {
+      "title": "连接状态",
+      "connected": "已连接",
+      "waiting": "等待连接",
+      "address": "通信地址",
+      "count": "已连接网页",
+      "lastHeartbeat": "最后心跳",
+      "generatePairing": "生成配对码",
+      "pairingInstructions": "在网页输入一次性配对码",
+      "pairingExpiry": "有效至 {time}，使用后失效",
+      "trustedPlatforms": "已信任的平台",
+      "missingAccount": "未提供账号标识",
+      "revoke": "撤销信任",
+      "empty": "暂无已配对平台"
+    },
+    "configuration": {
+      "title": "连接配置",
+      "loading": "正在读取配置…",
+      "listenAddress": "监听 IPv4",
+      "port": "端口",
+      "certificate": "TLS 证书路径",
+      "certificatePlaceholder": "本机连接可留空",
+      "key": "TLS 私钥路径",
+      "keyPlaceholder": "与证书一起配置",
+      "allowedOrigins": "允许的网页来源（每行一个，留空时由配对确认）",
+      "restartNotice": "非本机监听需要 TLS。保存后服务会重新启动。",
+      "save": "保存配置"
+    },
+    "printers": {
+      "title": "打印机与打印设置",
+      "printer": "打印机",
+      "select": "请选择打印机",
+      "copies": "份数",
+      "printDocument": "打印当前模板",
+      "printTestPage": "打印测试页",
+      "refresh": "刷新打印机",
+      "testDocument": "Print Studio 测试页",
+      "testPage": "测试页",
+      "testContent": "Print Studio 打印测试页"
+    },
+    "jobs": {
+      "history": "打印历史",
+      "jobs": "打印任务",
+      "queue": "打印队列",
+      "remove": "删除记录",
+      "empty": "暂无任务",
+      "status": {
+        "failed": "失败",
+        "queued": "等待中",
+        "rendering": "正在渲染",
+        "submitted": "已提交系统队列",
+        "submitting": "正在提交",
+        "unknown": "状态未知"
+      }
+    },
+    "logs": {
+      "title": "日志查看"
+    }
+  }
+}
