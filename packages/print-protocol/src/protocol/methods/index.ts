@@ -1,4 +1,4 @@
-import { getJob, submitJob } from './jobs.js'
+import { getJob, reserveJob, submitJob } from './jobs.js'
 import { listPrinters, selectPrinter } from './printers.js'
 import { authenticate, hello, pair, ping, status } from './session.js'
 
@@ -24,6 +24,8 @@ export const methods = Object.freeze({
   [pair.name]: pair,
   /** 更新服务端心跳记录并返回服务端当前时间。 */
   [ping.name]: ping,
+  /** 为本次任务签发与信任记录绑定的提交令牌。 */
+  [reserveJob.name]: reserveJob,
   /** 在桌面端选择本次打印使用的打印机。 */
   [selectPrinter.name]: selectPrinter,
   /** 读取服务身份及服务端最近处理心跳的时间。 */

@@ -68,7 +68,7 @@ export interface ServiceSnapshot {
   trusts: TrustRecord[]
 }
 
-/** 由桌面宿主实现的打印能力，支持同步和异步结果。任务隔离和业务去重由宿主负责。 */
+/** 由桌面宿主实现的打印能力，支持同步和异步结果。任务访问隔离由宿主负责。 */
 export interface PrintOperations {
   /**
    * 从当前信任可访问的任务中查询快照。
@@ -99,10 +99,10 @@ export interface PrintOperations {
     signal: AbortSignal,
   ) => null | PrinterInfo | Promise<null | PrinterInfo>
   /**
-   * 接收已通过协议结构校验的请求，按宿主规则执行任务去重和提交。
+   * 接收已通过协议校验的请求，并按宿主规则提交任务。
    *
    * @param trustId - 已认证会话的信任记录 ID。
-   * @param request - 打印模板、数据、目标队列、份数和去重键。
+   * @param request - 打印模板、数据、目标队列、份数和服务端提交标识。
    * @returns 宿主记录的任务快照，供客户端查询后续进度。
    */
   submitJob: (

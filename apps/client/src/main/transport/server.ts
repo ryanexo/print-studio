@@ -45,11 +45,13 @@ export async function createConnectionServer(options: {
       try {
         return options.queue.submit(`web:${trustId}`, request)
       } catch (error) {
-        if (!(error instanceof PrintQueueError)) {
+        if (
+          !(error instanceof PrintQueueError) ||
+          error.reason === 'conflict'
+        ) {
           throw error
         }
         const codes = {
-          conflict: 'IDEMPOTENCY_CONFLICT',
           full: 'QUEUE_FULL',
           size: 'INVALID_PARAMS',
         } as const

@@ -38,7 +38,7 @@ unsubscribe()
 
 创建连接时可设置 `url`、`storage`、`autoReconnect`、`onError` 和 `timing`。`timing` 可调整本地超时、心跳、重连间隔和退避上限。`onError` 接收状态订阅或凭据存储失败，默认输出到控制台。默认地址为 `ws://127.0.0.1:17890/v1`；断线后自动重连，间隔从三秒起随连续失败次数翻倍，最长三十秒，连接成功后恢复，`autoReconnect: false` 禁用重试。`pair()` 返回 `{ trustId, persisted }`。当 `persisted` 为 `false` 时，当前实例仍持有凭据，重新创建实例后可能需要配对。账号标识仅供客户端确认时显示，平台自行验证用户身份。
 
-桌面客户端和 Print Studio 均使用 v2 协议，协议版本不一致时握手失败，需同时部署支持 v2 的版本。原网页来源和连接地址仍可使用已保存的配对凭据。
+桌面客户端和 Print Studio 均使用 v3 协议，协议版本不一致时握手失败，需同时部署支持 v3 的版本。原网页来源和连接地址仍可使用已保存的配对凭据。
 
 ## 打印任务
 
@@ -53,4 +53,4 @@ const latest = await connection.getJob(job.id)
 
 `listPrinters()` 返回可迭代的 `Printers` 数组；`find()` 支持正则匹配系统名称或显示名称，也支持数组谓词；`default()`、`index(index)` 和 `at(index)` 分别获取系统默认打印机或指定位置的打印机，找不到时返回 `undefined`；索引方法支持负数倒数。每台 `Printer` 的 `submit()` 和 `connection.submit()` 接受相同参数。`copies` 默认 1。`connection.submit()` 使用系统默认打印机；没有默认打印机或无法读取默认项时唤起桌面客户端选择，取消或 120 秒内未选择时分别返回 `PRINTER_SELECTION_CANCELLED` 或 `PRINTER_SELECTION_EXPIRED`。选择仅用于本次提交。
 
-提交中断时结果可能未知。每次调用默认生成新的去重键；需要安全重试时，首次提交即显式传入 `idempotencyKey`，并在重试时使用相同内容和指定打印机。JSON 对象属性顺序不影响去重。去重范围为单条信任记录，删除终态任务或重新配对后不再保留该去重关系。任务状态表示客户端与系统队列的提交阶段，不能证明实际出纸。
+SDK 内部使用桌面端签发的提交令牌；提交后等待响应时发生超时或断线，会使用同一令牌自动重试一次。`autoReconnect: false` 时断线不会触发自动重连。若重试仍失败、桌面服务重启或令牌失效，提交结果可能未知，重新调用 `submit()` 可能重复打印，请先在桌面端核查任务。任务状态表示客户端与系统队列的提交阶段，不能证明实际出纸。

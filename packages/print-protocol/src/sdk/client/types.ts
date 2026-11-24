@@ -16,8 +16,6 @@ import type { Printers } from './printers.js'
 export interface PrintOptions {
   /** 打印份数，省略时为 1。 */
   copies?: number
-  /** 本次提交的去重键；省略时为每次调用生成唯一键。 */
-  idempotencyKey?: string
   /** 提供给模板渲染器的打印数据。 */
   input: Record<string, unknown>
   /** 要打印的模板。 */
@@ -182,7 +180,7 @@ export interface DesktopClient {
   /**
    * 使用系统默认打印机提交任务；没有默认打印机时在桌面端选择。
    *
-   * @param options - 模板、打印数据及可选的份数和业务去重键。
+   * @param options - 模板、打印数据及可选的份数。
    * @returns 宿主返回的任务快照；用其 `id` 调用 `getJob()` 查询进度。
    * @throws 参数无效、连接未获认证、选择取消或超时、请求失败时，Promise 拒绝。
    * @example

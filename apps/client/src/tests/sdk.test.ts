@@ -180,23 +180,17 @@ describe('desktop web SDK', () => {
       })
       const request = {
         copies: 1,
-        idempotencyKey: 'print-1',
         input: {},
         template: { pages: [{}] },
       }
       const job = await client.submit(request)
-      const duplicate = await client.submit(request)
-      expect(duplicate.id).toBe(job.id)
-      const reordered = await client.submit({
-        ...request,
-        input: {},
-        template: { pages: [{}] },
+      const forged = { ...request, idempotencyKey: 'print-1' }
+      await expect(client.submit(forged)).rejects.toMatchObject({
+        message: '请求参数无效',
       })
-      expect(reordered.id).toBe(job.id)
       const expanded = await client.submit({
         ...request,
         copies: 101,
-        idempotencyKey: 'large-print',
         template: {
           pages: Array.from({ length: 501 }, () => {
             return {}
@@ -208,15 +202,11 @@ describe('desktop web SDK', () => {
         client.submit({
           ...request,
           copies: 102,
-          idempotencyKey: 'over-limit',
         }),
       ).rejects.toMatchObject({ code: 'INVALID_PARAMS' })
-      await expect(
-        client.submit({ ...request, idempotencyKey: 'queue-full' }),
-      ).rejects.toMatchObject({ code: 'QUEUE_FULL' })
-      await expect(
-        client.submit({ ...request, copies: 2 }),
-      ).rejects.toMatchObject({ code: 'IDEMPOTENCY_CONFLICT' })
+      await expect(client.submit(request)).rejects.toMatchObject({
+        code: 'QUEUE_FULL',
+      })
       await vi.waitFor(async () => {
         expect(await client.getJob(job.id)).toMatchObject({
           id: job.id,

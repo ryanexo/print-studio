@@ -35,18 +35,22 @@ export interface PrintDocument {
   pages: readonly object[]
 }
 
-/** 提交到客户端的模板和打印选项。 */
-export interface PrintRequest {
+/** 打印模板、数据和目标设备。 */
+export interface PrintPayload {
   /** 份数，必须是正整数。 */
   copies: number
   /** 交给宿主渲染的模板。 */
   document: PrintDocument
-  /** 本次业务提交的去重键，长度为 1–128；重试同一提交时复用。 */
-  idempotencyKey: string
   /** 提供给模板渲染器的数据；没有数据时传入空对象。 */
   input: Record<string, unknown>
   /** 从打印机信息的 `name` 字段取得的队列名称，长度为 1–512。 */
   printerName: string
+}
+
+/** 桌面宿主队列使用的打印请求。 */
+export interface PrintRequest extends PrintPayload {
+  /** 宿主提交标识，长度为 1–128。 */
+  idempotencyKey: string
 }
 
 /** 不包含打印内容的任务快照。 */
@@ -82,24 +86,11 @@ function isPrintDocument(
   )
 }
 
-/**
- * 在 IPC 或 RPC 等边界校验打印请求的结构。通过校验不保证模板可渲染或打印机可用。
- *
- * @param value - 待校验的打印参数。
- * @param limits - 可选的宿主份数与页面数上限。
- * @returns 由协议字段组成的请求对象；模板和输入数据保留原对象。
- * @throws 协议错误（`INVALID_PARAMS`），当字段类型、长度、份数或页面集合无效时。
- * @example
- * ```ts
- * const request = parsePrintRequest(JSON.parse(body))
- * console.log(request.printerName, request.copies)
- * ```
- */
-export function parsePrintRequest(
-  value: unknown,
+/** 校验打印请求共有的模板、输入和目标。 */
+function parsePrintDetails(
+  request: Record<string, unknown>,
   limits?: Pick<PrintLimits, 'maxCopies' | 'maxPages'>,
-): PrintRequest {
-  const request = record(value)
+): PrintPayload {
   const document = record(request.document)
   if (
     !isPrintDocument(document) ||
@@ -111,9 +102,53 @@ export function parsePrintRequest(
   return {
     copies: integer(request.copies, 1, limits?.maxCopies),
     document,
-    idempotencyKey: text(request.idempotencyKey, 1, 128),
     input: record(request.input),
     printerName: text(request.printerName, 1, 512),
+  }
+}
+
+/**
+ * 校验网页提交的打印内容。提交标识由桌面服务管理。
+ *
+ * @param value - 待校验的打印内容。
+ * @param limits - 可选的宿主份数与页面数上限。
+ * @returns 由协议字段组成的打印内容，保留模板和输入对象。
+ * @throws 收到提交标识或打印内容无效时抛出 INVALID_PARAMS 协议异常。
+ * @example
+ * const payload = parsePrintPayload({ copies: 1, document, input, printerName })
+ */
+export function parsePrintPayload(
+  value: unknown,
+  limits?: Pick<PrintLimits, 'maxCopies' | 'maxPages'>,
+): PrintPayload {
+  const request = record(value)
+  if (Object.hasOwn(request, 'idempotencyKey')) {
+    invalid()
+  }
+  return parsePrintDetails(request, limits)
+}
+
+/**
+ * 校验桌面宿主队列使用的打印请求结构。
+ *
+ * @param value - 待校验的打印参数。
+ * @param limits - 可选的宿主份数与页面数上限。
+ * @returns 由协议字段组成的请求对象；模板和输入数据保留原对象。
+ * @throws 字段类型、长度、份数或页面集合无效时抛出 `INVALID_PARAMS`。
+ * @example
+ * ```ts
+ * const request = parsePrintRequest(JSON.parse(body))
+ * console.log(request.printerName, request.copies)
+ * ```
+ */
+export function parsePrintRequest(
+  value: unknown,
+  limits?: Pick<PrintLimits, 'maxCopies' | 'maxPages'>,
+): PrintRequest {
+  const request = record(value)
+  return {
+    ...parsePrintDetails(request, limits),
+    idempotencyKey: text(request.idempotencyKey, 1, 128),
   }
 }
 

@@ -2,10 +2,11 @@ import type { Method, Result } from '../../protocol/methods/index.js'
 import type { RpcHandler } from '../../rpc/server.js'
 import type { createPairingManager } from './pairing.js'
 import type { ServerSession, SessionContexts } from './session.js'
+import type { createSubmissionRegistry } from './submissions.js'
 import type { DesktopServiceOptions } from './types.js'
 
 import { ProtocolError } from '../../protocol/errors.js'
-import { getJob, submitJob } from '../../protocol/methods/jobs.js'
+import { getJob, reserveJob, submitJob } from '../../protocol/methods/jobs.js'
 import { listPrinters, selectPrinter } from '../../protocol/methods/printers.js'
 import {
   authenticate,
@@ -27,6 +28,7 @@ interface HandlerDependencies {
   options: DesktopServiceOptions
   pairing: ReturnType<typeof createPairingManager>
   service: () => Result<'hello'>
+  submissions: ReturnType<typeof createSubmissionRegistry>
 }
 
 /** 组装会话和打印方法，在此绑定宿主操作及协议定义。 */
@@ -37,6 +39,7 @@ export function createDesktopHandlers({
   options,
   pairing,
   service,
+  submissions,
 }: HandlerDependencies): Handlers {
   const bind = createHandlerBinder<SessionContexts>()
 
@@ -91,6 +94,9 @@ export function createDesktopHandlers({
       heartbeat.time = Date.now()
       return { time: heartbeat.time }
     }),
+    [reserveJob.name]: bind(reserveJob, (_params, { trust }) => {
+      return { token: submissions.reserve(trust.id) }
+    }),
     [selectPrinter.name]: bind(
       selectPrinter,
       async (_params, { signal, trust }) => {
@@ -138,8 +144,8 @@ export function createDesktopHandlers({
     [status.name]: bind(status, () => {
       return { ...service(), lastHeartbeat: heartbeat.time }
     }),
-    [submitJob.name]: bind(submitJob, ({ request }, { trust }) =>
-      options.submitJob(trust.id, request),
+    [submitJob.name]: bind(submitJob, ({ request, token }, { trust }) =>
+      submissions.submit(trust.id, token, request),
     ),
   }
 }

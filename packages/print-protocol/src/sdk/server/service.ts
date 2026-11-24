@@ -13,6 +13,7 @@ import { PAIRING_TTL_MS } from '../session-policy.js'
 import { createDesktopHandlers } from './handlers.js'
 import { createPairingManager } from './pairing.js'
 import { createServerSession } from './session.js'
+import { createSubmissionRegistry } from './submissions.js'
 
 const AUTH_TIMEOUT_MS = PAIRING_TTL_MS + 30_000
 
@@ -57,6 +58,7 @@ export function createDesktopService(
   service()
   const sessions = new Map<ServerSession, Disconnect>()
   const pairing = createPairingManager(options, limits.maxPairingAttempts)
+  const submissions = createSubmissionRegistry(options.submitJob)
   const report = createErrorReporter(options.onError)
   const heartbeat: { time: null | number } = { time: null }
   let running = true
@@ -69,6 +71,7 @@ export function createDesktopService(
       options,
       pairing,
       service,
+      submissions,
     }),
     report,
   )
@@ -186,6 +189,7 @@ export function createDesktopService(
     close() {
       running = false
       pairing.clear()
+      submissions.clear()
       for (const disconnect of sessions.values()) {
         disconnect()
       }
@@ -214,6 +218,7 @@ export function createDesktopService(
     revoke(id) {
       const trust = options.trust.list().find((entry) => entry.id === id)
       options.trust.remove(id)
+      submissions.revoke(id)
       for (const [session, disconnect] of sessions) {
         if (session.trustId() === id) {
           disconnect({ kind: 'policy', message: 'Trust revoked' })
