@@ -9,11 +9,11 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
+    "@printstack/print-studio": "workspace:*",
     "pinia": "^4.1.0",
     "tdesign-vue-next": "^1.20.11",
     "vue": "^3.5.45",
-    "vue-i18n": "^11.4.22",
-    "@printstack/print-studio": "workspace:*"
+    "vue-i18n": "^11.4.22"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

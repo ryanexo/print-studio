@@ -3,7 +3,11 @@
   "globalDependencies": ["tsconfig.json"],
   "tasks": {
     "build": { "dependsOn": ["^build"] },
+    "@printstack/print-protocol#build": {
+      "outputs": ["dist/**"]
+    },
     "@printstack/print-studio#build": {
+      "dependsOn": ["^build"],
       "outputs": ["dist/**", "$TURBO_ROOT$/dist/lib/**"]
     },
     "@printstack/saas#build": {

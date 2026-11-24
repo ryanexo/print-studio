@@ -171,6 +171,7 @@ export default defineConfig({
             { link: '/reference/template-page', text: '页面模板与布局扩展' },
             { link: '/reference/output', text: '预览 / 打印 / 导出' },
             { link: '/reference/renderer', text: 'createPrinter()' },
+            { link: '/reference/client', text: '桌面打印连接' },
           ],
           text: '数据与输出',
         },

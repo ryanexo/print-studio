@@ -1,0 +1,148 @@
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+body {
+  font:
+    14px system-ui,
+    sans-serif;
+  color: #202938;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button,
+input,
+select,
+textarea {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid #ccd3de;
+  border-radius: 5px;
+  background: white;
+}
+button {
+  cursor: pointer;
+  margin: 3px 4px 3px 0;
+}
+button:hover {
+  border-color: #537cd3;
+}
+.client {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.client__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #dfe4ec;
+}
+.client__toolbar strong {
+  margin-right: 12px;
+}
+.client__workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.client__designer {
+  flex: 1;
+  min-width: 0;
+}
+.client__sidebar {
+  width: 330px;
+  padding: 18px;
+  overflow: auto;
+  border-left: 1px solid #dfe4ec;
+  background: #f8fafc;
+}
+.client__sidebar h2 {
+  margin: 4px 0 16px;
+  font-size: 17px;
+}
+.client__sidebar h3 {
+  margin: 20px 0 10px;
+  font-size: 14px;
+}
+.client__close {
+  float: right;
+  border: 0;
+  background: transparent;
+  font-size: 20px;
+}
+.client__section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.client__badge {
+  padding: 3px 8px;
+  border-radius: 20px;
+  color: #087844;
+  background: #dcf6e8;
+}
+.client__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e6eaf0;
+}
+.client__row span,
+.client__muted,
+.client__item small {
+  color: #687488;
+}
+.client__row strong {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.client__field {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.client__field input,
+.client__field select,
+.client__field textarea {
+  width: 100%;
+}
+.client__pairing {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 16px;
+  border-radius: 8px;
+  background: #eaf2ff;
+}
+.client__pairing strong {
+  font-size: 28px;
+  letter-spacing: 3px;
+}
+.client__item {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e6eaf0;
+  overflow-wrap: anywhere;
+}
+.client__item button {
+  justify-self: start;
+}
+.client__error {
+  padding: 8px 12px;
+  color: #9f2020;
+  background: #fff0f0;
+}

@@ -1,0 +1,237 @@
+import { MAX_REQUEST_BYTES } from '@printstack/print-protocol'
+import { createHash, randomUUID } from 'node:crypto'
+
+import type {
+  PrinterInfo,
+  PrintJob,
+  PrintRequest,
+} from '../../shared/contracts'
+
+/** 持久化的任务包含执行所需的内容与调用方身份。 */
+export interface StoredJob {
+  fingerprint: string
+  job: PrintJob
+  owner: string
+  request: PrintRequest
+}
+
+/** 任务持久化接口；单条更新须在返回前持久提交。 */
+export interface JobRepository {
+  load(): StoredJob[]
+  remove(id: string): void
+  save(job: StoredJob): void
+}
+
+/** 渲染与设备提交由宿主注入，队列负责状态及恢复。 */
+export interface PrintExecutor {
+  listPrinters(): Promise<PrinterInfo[]>
+  prepare(
+    request: PrintRequest,
+  ): Promise<{ content: string; warnings: string[] }>
+  submit(content: string, request: PrintRequest): Promise<void>
+}
+
+/** 在设备调用前确定失败时使用，表示没有产生打印副作用。 */
+export class PrintPreparationError extends Error {}
+
+/** 入队被拒绝，任务未产生打印副作用。 */
+export class PrintQueueError extends Error {
+  constructor(
+    readonly reason: 'conflict' | 'full' | 'size',
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+/** 创建持久任务队列并恢复上次未完成的任务。 */
+export function createJobQueue(
+  repository: JobRepository,
+  executor: PrintExecutor,
+  onError: (error: unknown) => void = console.error,
+) {
+  const jobs = repository.load()
+  let running = false
+  let stopped = false
+  let active: Promise<void> | undefined
+
+  function wake(): void {
+    if (running || stopped) {
+      return
+    }
+    active = processQueue().catch(onError)
+  }
+
+  function update(
+    stored: StoredJob,
+    patch: Partial<Pick<PrintJob, 'error' | 'status' | 'warnings'>>,
+  ): void {
+    const previous = structuredClone(stored.job)
+    Object.assign(stored.job, patch, {
+      sequence: stored.job.sequence + 1,
+      updatedAt: Date.now(),
+    })
+    try {
+      repository.save(stored)
+    } catch (error) {
+      stored.job = previous
+      throw error
+    }
+  }
+
+  function snapshot(stored: StoredJob): PrintJob {
+    return structuredClone(stored.job)
+  }
+
+  function list(owner?: string): PrintJob[] {
+    return jobs
+      .filter((entry) => owner === undefined || entry.owner === owner)
+      .map(snapshot)
+      .reverse()
+  }
+
+  function get(owner: string, id: string): null | PrintJob {
+    const stored = jobs.find(
+      (entry) => entry.owner === owner && entry.job.id === id,
+    )
+    return stored ? snapshot(stored) : null
+  }
+
+  function remove(id: string): boolean {
+    const index = jobs.findIndex((entry) => entry.job.id === id)
+    const stored = jobs[index]
+    if (
+      !stored ||
+      !['failed', 'submitted', 'unknown'].includes(stored.job.status)
+    ) {
+      return false
+    }
+    jobs.splice(index, 1)
+    try {
+      repository.remove(id)
+    } catch (error) {
+      jobs.splice(index, 0, stored)
+      throw error
+    }
+    return true
+  }
+
+  function submit(owner: string, request: PrintRequest): PrintJob {
+    if (Buffer.byteLength(JSON.stringify(request)) > MAX_REQUEST_BYTES) {
+      throw new PrintQueueError('size', 'Print request is too large')
+    }
+    const fingerprint = createHash('sha256')
+      .update(JSON.stringify(request))
+      .digest('hex')
+    const existing = jobs.find((entry) => {
+      return (
+        entry.owner === owner &&
+        entry.request.idempotencyKey === request.idempotencyKey
+      )
+    })
+    if (existing) {
+      if (existing.fingerprint !== fingerprint) {
+        throw new PrintQueueError(
+          'conflict',
+          'Idempotency key already belongs to a different request',
+        )
+      }
+      return snapshot(existing)
+    }
+    const now = Date.now()
+    const stored: StoredJob = {
+      fingerprint,
+      job: {
+        createdAt: now,
+        id: randomUUID(),
+        printerName: request.printerName,
+        sequence: 1,
+        source: owner,
+        status: 'queued',
+        updatedAt: now,
+        warnings: [],
+      },
+      owner,
+      request: structuredClone(request),
+    }
+    if (jobs.length >= 500) {
+      throw new PrintQueueError('full', 'Print queue is full')
+    }
+    jobs.push(stored)
+    try {
+      repository.save(stored)
+    } catch (error) {
+      jobs.pop()
+      throw error
+    }
+    wake()
+    return snapshot(stored)
+  }
+
+  async function processQueue(): Promise<void> {
+    if (running || stopped) {
+      return
+    }
+    running = true
+    try {
+      while (!stopped) {
+        const stored = jobs.find((entry) => entry.job.status === 'queued')
+        if (!stored) {
+          break
+        }
+        try {
+          update(stored, { status: 'rendering' })
+          const printers = await executor.listPrinters()
+          if (
+            !printers.some(
+              (printer) => printer.name === stored.request.printerName,
+            )
+          ) {
+            throw new Error('Selected printer is unavailable')
+          }
+          const prepared = await executor.prepare(stored.request)
+          if (prepared.warnings.length > 0) {
+            update(stored, { warnings: prepared.warnings })
+            throw new Error('Rendering produced warnings; printing was stopped')
+          }
+          update(stored, { status: 'submitting' })
+          await executor.submit(prepared.content, stored.request)
+          update(stored, { status: 'submitted' })
+        } catch (error) {
+          const uncertain =
+            stored.job.status === 'submitting' &&
+            !(error instanceof PrintPreparationError)
+          update(stored, {
+            error: error instanceof Error ? error.message : 'Print failed',
+            status: uncertain ? 'unknown' : 'failed',
+          })
+        }
+      }
+    } finally {
+      running = false
+    }
+  }
+
+  for (const stored of jobs) {
+    if (stored.job.status === 'rendering') {
+      update(stored, { status: 'queued' })
+    } else if (stored.job.status === 'submitting') {
+      update(stored, {
+        error: 'Client stopped while submitting to the system queue',
+        status: 'unknown',
+      })
+    }
+  }
+  queueMicrotask(wake)
+
+  return {
+    get,
+    list,
+    remove,
+    async stop() {
+      stopped = true
+      await active
+    },
+    submit,
+  }
+}

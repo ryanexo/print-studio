@@ -11,6 +11,24 @@ export default mergeConfig(
     resolve: {
       alias: [
         {
+          find: /^@printstack\/print-protocol\/(web|server)$/,
+          replacement: fileURLToPath(
+            new URL('./packages/print-protocol/src/$1.ts', import.meta.url),
+          ),
+        },
+        {
+          find: /^@printstack\/print-protocol$/,
+          replacement: fileURLToPath(
+            new URL('./packages/print-protocol/src/index.ts', import.meta.url),
+          ),
+        },
+        {
+          find: /^@printstack\/print-studio\/client$/,
+          replacement: fileURLToPath(
+            new URL('./packages/print-studio/src/client.ts', import.meta.url),
+          ),
+        },
+        {
           find: '@',
           replacement: fileURLToPath(
             new URL('./packages/print-studio/src', import.meta.url),

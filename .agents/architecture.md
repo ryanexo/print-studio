@@ -14,6 +14,13 @@
 - 国际化统一通过 `packages/print-studio/src/locales/runtime.ts` 使用全局唯一的 vue-i18n 实例；该共享运行时可在未挂载 Vue 应用时使用，不引入设计器或组件依赖。宿主应用独立管理其 vue-i18n 实例和文案。
 - 元素差异通过注册表和能力契约表达，禁止用 `if (type === 'xxx')` 硬编码元素分支。
 
+## 桌面打印客户端
+
+- `packages/print-protocol` 定义跨端通信契约，浏览器连接与 Node 服务通过各自入口提供，不依赖 Electron 或设计器。
+- `apps/client` 的主进程入口负责装配。队列通过注入的接口访问存储和打印执行器，连接服务负责监听器切换与退出，IPC 和 WebSocket 分别适配桌面与网页调用。
+- 桌面渲染进程通过受限的 preload API 执行宿主操作。工作区 composable 负责状态和操作编排，侧栏只消费其状态和操作。
+- 网页通过 `@printstack/print-studio/client` 选择独立连接界面或安装设计器插件，插件通过公开面板契约接入。
+
 ## 状态管理
 
 - `designer/stores/editor-store.ts` 是编辑器状态的统一聚合入口，各领域子 store 共同构成唯一状态来源。
