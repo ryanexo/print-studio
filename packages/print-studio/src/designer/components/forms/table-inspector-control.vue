@@ -8,9 +8,9 @@ import { resolvePageExtensionNode } from '@/core/page-extensions'
 import { useEditorContext } from '@/designer/context/editor-context'
 
 import FieldTableDataSource from '../fields/field-table-data-source.vue'
-import FieldTableMergeRules from '../fields/field-table-merge-rules.vue'
 import FieldTableStructure from '../fields/field-table-structure.vue'
 import FieldTable from '../fields/field-table.vue'
+import FieldTableMergeRules from '../fields/field-table/field-table-merge-rules.vue'
 
 const bem = useClassPrefix()
 const props = withDefaults(

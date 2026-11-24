@@ -5,11 +5,11 @@ import { useClassPrefix } from '@/composables/use-class-prefix'
 import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { trans } from '@/locales/runtime'
 
-import HintText from '../ui/hint-text.vue'
-import VariableTextField from '../variable-text/variable-text-field.vue'
-import VariableTextPreview from '../variable-text/variable-text-preview.vue'
-import { useTableCells } from './use-table-cells'
-import { useTableDraft } from './use-table-draft'
+import HintText from '../../ui/hint-text.vue'
+import VariableTextField from '../../variable-text/variable-text-field.vue'
+import VariableTextPreview from '../../variable-text/variable-text-preview.vue'
+import { useTableCells } from '../use-table-cells'
+import { useTableDraft } from '../use-table-draft'
 
 const bem = useClassPrefix()
 const props = defineProps<{

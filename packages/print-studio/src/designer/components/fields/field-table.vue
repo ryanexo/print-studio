@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { Decimal } from 'decimal.js'
-import { computed, h, ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { SchemaFieldType } from '@/core/types'
 import type {
@@ -9,37 +8,31 @@ import type {
   TableSummary,
 } from '@/elements/table/table-style'
 
-import PopupLayerTooltip from '@/components/popup-layer/popup-layer-tooltip.vue'
 import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
 import { useClassPrefix } from '@/composables/use-class-prefix'
 import { isFormatterCompatible } from '@/core/binding-formatters'
 import {
   createChildContext,
   createDataContext,
-  formatValue,
   guessColumnBind,
   resolvePath,
 } from '@/core/data-context'
 import { buildSampleInput, inferSourceSchema } from '@/core/data-source'
 import { findBindingField } from '@/core/data-source-path'
-import { DEFAULT_DECIMAL_ROUNDING } from '@/core/decimal-value'
 import HintText from '@/designer/components/ui/hint-text.vue'
 import Icon from '@/designer/components/ui/icon.vue'
 import { useEditorContext } from '@/designer/context/editor-context'
 import { useInspectorLayout } from '@/designer/context/inspector-layout'
-import {
-  DEFAULT_TABLE_SUMMARY_DIGITS,
-  MAX_TABLE_SUMMARY_DIGITS,
-} from '@/elements/table/table-style'
 import { trans } from '@/locales/runtime'
 
 import BindingPicker from '../binding/binding-picker.vue'
 import DesignerField from '../forms/designer-field.vue'
 import VariableTextField from '../variable-text/variable-text-field.vue'
 import FieldBoolean from './field-boolean.vue'
-import FieldTableColumnStyle from './field-table-column-style.vue'
-import FieldTableMergeRules from './field-table-merge-rules.vue'
-import FieldTableRows from './field-table-rows.vue'
+import FieldTableColumnStyle from './field-table/field-table-column-style.vue'
+import FieldTableMergeRules from './field-table/field-table-merge-rules.vue'
+import FieldTableRows from './field-table/field-table-rows.vue'
+import FieldTableSummary from './field-table/field-table-summary.vue'
 import { useTableColumns } from './use-table-columns'
 import { useTableDraft } from './use-table-draft'
 
@@ -201,116 +194,6 @@ const pickingColumnBind = computed(() => {
   return columns.value[pickingColumnIndex.value]?.bind ?? ''
 })
 
-/* ------------------------------------------------------------------ */
-/* 汇总列配置模式                                                       */
-/* ------------------------------------------------------------------ */
-
-const summaryTypeOptions = computed(() => {
-  return [
-    {
-      label: trans('designer.fieldTable.summaryTypeNoneOption'),
-      value: 'none',
-    },
-    {
-      label: trans('designer.fieldTable.summaryTypeSumOption'),
-      value: 'sum',
-    },
-    {
-      label: trans('designer.fieldTable.summaryTypeTextOption'),
-      value: 'text',
-    },
-  ]
-})
-
-const summaryMenuPopupProps = computed(() => {
-  return { ...popupProps.value, destroyOnClose: true }
-})
-
-const summaryDigitsAutoHint = computed(() => {
-  return trans('designer.fieldTable.summaryDigitsAutoHint', {
-    digits: DEFAULT_TABLE_SUMMARY_DIGITS,
-  })
-})
-
-const summaryDigitsOptions = computed(() => [
-  createSummaryHintOption(
-    'auto',
-    trans('designer.fieldTable.summaryDigitsAutoOption'),
-    summaryDigitsAutoHint.value,
-  ),
-  ...Array.from({ length: MAX_TABLE_SUMMARY_DIGITS + 1 }, (_, digits) => {
-    return { label: String(digits), value: digits }
-  }),
-])
-
-const summaryRoundingKeys = [
-  'designer.fieldTable.summaryRoundingUpOption',
-  'designer.fieldTable.summaryRoundingDownOption',
-  'designer.fieldTable.summaryRoundingCeilOption',
-  'designer.fieldTable.summaryRoundingFloorOption',
-  'designer.fieldTable.summaryRoundingHalfUpOption',
-  'designer.fieldTable.summaryRoundingHalfDownOption',
-  'designer.fieldTable.summaryRoundingHalfEvenOption',
-  'designer.fieldTable.summaryRoundingHalfCeilOption',
-  'designer.fieldTable.summaryRoundingHalfFloorOption',
-]
-
-const summaryRoundingExample = {
-  digits: 1,
-  negativeInput: new Decimal('-123456.25'),
-  positiveInput: new Decimal('123456.25'),
-}
-
-const summaryRoundingOptions = computed(() =>
-  ([DEFAULT_DECIMAL_ROUNDING, 1, 0, 2, 3, 5, 6, 7, 8] as const).map((mode) => {
-    const { digits, negativeInput, positiveInput } = summaryRoundingExample
-    const args = [String(digits)]
-    const hint = trans('designer.fieldTable.summaryRoundingExample', {
-      digits,
-      negative: formatValue(negativeInput, 'number', args, mode),
-      negativeInput: negativeInput.toString(),
-      positive: formatValue(positiveInput, 'number', args, mode),
-      positiveInput: positiveInput.toString(),
-    })
-
-    return createSummaryHintOption(mode, trans(summaryRoundingKeys[mode]), hint)
-  }),
-)
-
-/**
- * 构建带工具提示的汇总设置选项，选中后仍显示普通标签。
- * @param value - 选项值。
- * @param label - 选项及选中值的标签。
- * @param hint - 悬停时展示的说明。
- * @example createSummaryHintOption('auto', '自动', summaryDigitsAutoHint.value)
- */
-function createSummaryHintOption<T extends number | string>(
-  value: T,
-  label: string,
-  hint: string,
-) {
-  return {
-    content: () => {
-      return h(PopupLayerTooltip, { content: hint }, () => {
-        return h(
-          'span',
-          {
-            class: [
-              bem('field-table__summary-option-label'),
-              'flex w-full items-center',
-            ],
-            'data-component': 'field-table__summary-option-label',
-          },
-          label,
-        )
-      })
-    },
-    label,
-    title: '',
-    value,
-  }
-}
-
 function toggleAdvanced(index: number): void {
   expandedColumnIndex.value =
     activeAdvancedColumn.value === index ? null : index
@@ -404,6 +287,30 @@ function updateBodyStyle(column: TableColumn, value: unknown): void {
   }
 }
 
+/**
+ * 基于当前草稿更新一列的汇总配置，并按交互需要提交。
+ * @param index - 表格列索引。
+ * @param update - 返回新的列配置，返回 undefined 时跳过更新。
+ * @param commitImmediately - 更新后是否立即提交草稿。
+ * @example updateSummaryColumn(0, () => { return { type: 'sum' } }, true)
+ */
+function updateSummaryColumn(
+  index: number,
+  update: (
+    entry: TableSummary['columns'][number] | undefined,
+  ) => TableSummary['columns'][number] | undefined,
+  commitImmediately: boolean,
+): void {
+  const entry = update(summary.value.columns[index])
+  if (!entry) {
+    return
+  }
+  summary.value.columns[index] = entry
+  if (commitImmediately) {
+    commit()
+  }
+}
+
 function submitDraft(value: Record<string, unknown>): void {
   emit('update:propsObject', value)
   emit('commit')
@@ -446,61 +353,6 @@ function applyColumnBinding(path: string): void {
   }
   column.bind = path
   commit()
-}
-
-function summaryEntry(index: number): TableSummary['columns'][string] {
-  const key = String(index)
-  if (!summary.value.columns[key]) {
-    summary.value.columns[key] = { text: '', type: 'none' }
-  }
-  return summary.value.columns[key]
-}
-
-function setSummaryType(index: number, type: string): void {
-  const entry = summaryEntry(index)
-  entry.type = type === 'sum' || type === 'text' ? type : 'none'
-  if (entry.type !== 'sum') {
-    delete entry.precision
-  }
-  if (entry.type === 'text' && entry.text === undefined) {
-    entry.text = ''
-  }
-  commit()
-}
-
-function setSummaryDigits(index: number, value: unknown): void {
-  const entry = summary.value.columns[String(index)]
-  if (
-    entry?.type !== 'sum' ||
-    !summaryDigitsOptions.value.some((option) => option.value === value)
-  ) {
-    return
-  }
-
-  if (typeof value === 'number') {
-    entry.precision = {
-      digits: value,
-      rounding: entry.precision?.rounding ?? DEFAULT_DECIMAL_ROUNDING,
-    }
-  } else {
-    delete entry.precision
-  }
-  commit()
-}
-
-function setSummaryRounding(index: number, value: unknown): void {
-  const precision = summary.value.columns[String(index)]?.precision
-  const option = summaryRoundingOptions.value.find(
-    (item) => item.value === value,
-  )
-  if (precision && option) {
-    precision.rounding = option.value
-    commit()
-  }
-}
-
-function setSummaryText(index: number, text: string): void {
-  summaryEntry(index).text = text
 }
 </script>
 
@@ -896,108 +748,13 @@ function setSummaryText(index: number, text: string): void {
     />
 
     <!-- ============================== 汇总列配置 ============================== -->
-    <div
+    <field-table-summary
       v-else
-      data-component="field-table__summary"
-      class="min-w-0"
-      :class="bem('field-table__summary')"
-    >
-      <div
-        v-for="(column, index) in columns"
-        :key="index"
-        data-test-part="field-table__summary-column"
-        class="flex flex-col gap-2 min-w-0 border-t border-edge [padding:12px_0]"
-        :class="bem('field-table__summary-column')"
-      >
-        <div
-          data-test-part="field-table__summary-title"
-          class="text-ink font-semibold wrap-anywhere"
-          :class="bem('field-table__summary-title')"
-        >
-          {{
-            column.title || trans('designer.fieldTable.columnTitlePlaceholder')
-          }}
-        </div>
-        <div
-          data-component="field-table__summary-fields"
-          class="grid [grid-template-columns:minmax(0,_1fr)] [gap:12px_16px]"
-          :class="bem('field-table__summary-fields')"
-        >
-          <designer-field
-            stacked
-            :label="trans('designer.fieldTable.summaryTypeTitle')"
-          >
-            <t-select
-              :model-value="summary.columns[String(index)]?.type ?? 'none'"
-              :popup-props="popupProps"
-              :options="summaryTypeOptions"
-              @popup-visible-change="onVisibleChange"
-              @update:model-value="
-                (value: unknown) => {
-                  setSummaryType(index, String(value))
-                }
-              "
-            />
-          </designer-field>
-          <template v-if="summary.columns[String(index)]?.type === 'sum'">
-            <designer-field
-              stacked
-              :label="trans('designer.fieldTable.summaryDigitsTitle')"
-            >
-              <popup-layer-tooltip
-                :content="summaryDigitsAutoHint"
-                :disabled="Boolean(summary.columns[String(index)]?.precision)"
-              >
-                <t-select
-                  :model-value="
-                    summary.columns[String(index)]?.precision?.digits ?? 'auto'
-                  "
-                  :popup-props="summaryMenuPopupProps"
-                  :options="summaryDigitsOptions"
-                  @popup-visible-change="onVisibleChange"
-                  @update:model-value="
-                    (value: unknown) => setSummaryDigits(index, value)
-                  "
-                />
-              </popup-layer-tooltip>
-            </designer-field>
-            <designer-field
-              v-if="summary.columns[String(index)]?.precision"
-              stacked
-              :label="trans('designer.fieldTable.summaryRoundingTitle')"
-            >
-              <t-select
-                :model-value="
-                  summary.columns[String(index)]?.precision?.rounding ??
-                  DEFAULT_DECIMAL_ROUNDING
-                "
-                :popup-props="summaryMenuPopupProps"
-                :options="summaryRoundingOptions"
-                @popup-visible-change="onVisibleChange"
-                @update:model-value="
-                  (value: unknown) => setSummaryRounding(index, value)
-                "
-              />
-            </designer-field>
-          </template>
-          <designer-field
-            v-if="summary.columns[String(index)]?.type === 'text'"
-            stacked
-            :label="trans('designer.fieldTable.summaryTextTitle')"
-          >
-            <variable-text-field
-              :model-value="summary.columns[String(index)]?.text ?? ''"
-              @update:model-value="
-                (value: unknown) => {
-                  setSummaryText(index, String(value))
-                }
-              "
-              @commit="commit"
-            />
-          </designer-field>
-        </div>
-      </div>
-    </div>
+      :summary="summary"
+      :columns="columns"
+      @commit="commit"
+      @update:column="updateSummaryColumn"
+    />
 
     <!-- 列绑定选择器：以行数据绑定的数组为根，输出元素字段相对路径 -->
     <binding-picker
@@ -1058,41 +815,5 @@ function setSummaryText(index: number, text: string): void {
 [data-component='field-table__width-mode'] {
   flex-shrink: 0;
   width: 84px;
-}
-[data-component='field-table__summary'] {
-  container: table-summary / inline-size;
-}
-
-[data-component='field-table__summary-fields']
-  > [data-component='designer-field'] {
-  min-width: 0;
-  margin-bottom: 0;
-}
-@container table-summary (min-width: 480px) {
-  [data-component='field-table__summary-fields'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-</style>
-
-<style>
-.t-select-option:has([data-component='field-table__summary-option-label']) {
-  padding: 0;
-}
-
-.t-select-option:has([data-component='field-table__summary-option-label'])
-  > span {
-  width: 100%;
-  min-height: inherit;
-}
-
-[data-component='field-table__summary-option-label'] {
-  min-height: inherit;
-  padding: 0 var(--td-comp-paddingLR-s);
-  box-sizing: border-box;
-}
-
-.t-select-option.t-size-l [data-component='field-table__summary-option-label'] {
-  padding: 0 var(--td-comp-paddingLR-m);
 }
 </style>

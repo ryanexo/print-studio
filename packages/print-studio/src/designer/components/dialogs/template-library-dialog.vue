@@ -15,6 +15,8 @@ import { useEditorContext } from '@/designer/context/editor-context'
 import { i18n, trans } from '@/locales/runtime'
 
 import Icon from '../ui/icon.vue'
+import TemplateLibraryFilters from './template-library/template-library-filters.vue'
+import TemplateLibraryResults from './template-library/template-library-results.vue'
 import { useTemplateCatalog } from './use-template-catalog'
 import { useTemplatePreview } from './use-template-preview'
 
@@ -415,87 +417,13 @@ onScopeDispose(() => {
         { [bem('template-library--mobile-preview')]: mobilePreview },
       ]"
     >
-      <aside
-        data-component="template-library__filters"
-        class="overflow-auto border-r border-edge bg-panel-2 [flex:0_0_190px] [padding:20px_12px]"
-        :class="bem('template-library__filters')"
-        :aria-label="trans('designer.templateLibrary.filtersTitle')"
-      >
-        <h3>{{ trans('designer.templateLibrary.filtersTitle') }}</h3>
-        <div
-          data-component="template-library__filter-group"
-          class="mb-6"
-          :class="bem('template-library__filter-group')"
-        >
-          <h4>{{ trans('designer.templateLibrary.sourcesTitle') }}</h4>
-          <button
-            v-for="option in providerOptions"
-            :key="option.value"
-            data-component="template-library__filter"
-            :data-active="providerFilter === option.value"
-            type="button"
-            class="flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
-            :class="[
-              bem('template-library__filter'),
-              {
-                [bem('template-library__filter--active')]:
-                  providerFilter === option.value,
-              },
-            ]"
-            :aria-pressed="providerFilter === option.value"
-            @click="providerFilter = option.value"
-          >
-            <span>{{ option.label }}</span>
-            <span>{{ option.count }}</span>
-          </button>
-        </div>
-        <div
-          v-if="categoryOptions.length"
-          data-component="template-library__filter-group"
-          class="mb-6"
-          :class="bem('template-library__filter-group')"
-        >
-          <h4>{{ trans('designer.templateLibrary.categoriesTitle') }}</h4>
-          <button
-            data-component="template-library__filter"
-            :data-active="categoryFilter === null"
-            type="button"
-            class="flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
-            :class="[
-              bem('template-library__filter'),
-              {
-                [bem('template-library__filter--active')]:
-                  categoryFilter === null,
-              },
-            ]"
-            :aria-pressed="categoryFilter === null"
-            @click="categoryFilter = null"
-          >
-            <span>{{ trans('designer.templateLibrary.filterAll') }}</span>
-            <span>{{ totalCount }}</span>
-          </button>
-          <button
-            v-for="option in categoryOptions"
-            :key="option.label"
-            data-component="template-library__filter"
-            :data-active="categoryFilter === option.label"
-            type="button"
-            class="flex items-center justify-between gap-2 w-full border-0 rounded-md bg-transparent text-ink-dim text-left cursor-pointer p-2"
-            :class="[
-              bem('template-library__filter'),
-              {
-                [bem('template-library__filter--active')]:
-                  categoryFilter === option.label,
-              },
-            ]"
-            :aria-pressed="categoryFilter === option.label"
-            @click="categoryFilter = option.label"
-          >
-            <span>{{ option.label }}</span>
-            <span>{{ option.count }}</span>
-          </button>
-        </div>
-      </aside>
+      <template-library-filters
+        v-model:category-filter="categoryFilter"
+        v-model:provider-filter="providerFilter"
+        :category-options="categoryOptions"
+        :provider-options="providerOptions"
+        :total-count="totalCount"
+      />
 
       <section
         data-component="template-library__browse"
@@ -610,169 +538,18 @@ onScopeDispose(() => {
             </div>
           </div>
         </div>
-        <div
-          class="flex-1 min-h-0 overflow-auto"
-          :class="bem('template-library__items')"
-        >
-          <div
-            v-if="loading"
-            data-component="template-library__loading"
-            class="flex flex-1 flex-col items-center justify-center gap-2 text-center"
-            :class="bem('template-library__loading')"
-            role="status"
-          >
-            <icon
-              data-component="template-library__spinner"
-              name="loop"
-              :class="bem('template-library__spinner')"
-            />
-            {{ trans('designer.templateLibrary.loading') }}
-          </div>
-          <template v-else>
-            <div
-              v-if="filteredSections.length === 0"
-              data-component="template-library__empty"
-              class="flex flex-1 flex-col items-center justify-center gap-2 text-center"
-              :class="bem('template-library__empty')"
-            >
-              <icon
-                name="template"
-                class="w-9 h-9 opacity-50"
-                :class="bem('template-library__empty-icon')"
-              />
-              <p v-if="filtering && query.trim()">
-                {{
-                  trans('designer.templateLibrary.emptyFiltered', {
-                    query: query.trim(),
-                  })
-                }}
-              </p>
-              <p v-else-if="filtering">
-                {{ trans('designer.templateLibrary.emptyFilters') }}
-              </p>
-              <p v-else>{{ trans('designer.templateLibrary.empty') }}</p>
-              <t-button
-                v-if="filtering"
-                variant="text"
-                theme="primary"
-                size="small"
-                @click="clearFilters"
-              >
-                {{ trans('designer.templateLibrary.clearFilter') }}
-              </t-button>
-            </div>
-            <div
-              v-for="section in filteredSections"
-              :key="section.providerId"
-              class="mb-6"
-              :class="bem('template-library__section')"
-            >
-              <h4
-                data-component="template-library__section-title"
-                class="flex gap-2 items-center [margin:4px_0_10px] [font-size:13px]"
-                :class="bem('template-library__section-title')"
-              >
-                {{ section.title }}
-                <span>{{ section.entries.length }}</span>
-              </h4>
-              <div
-                data-component="template-library__cards"
-                :data-view="viewMode"
-                class="grid gap-2 [grid-template-columns:repeat(auto-fill,_minmax(170px,_1fr))]"
-                :class="[
-                  bem('template-library__cards'),
-                  {
-                    [bem('template-library__cards--list')]: viewMode === 'list',
-                  },
-                ]"
-              >
-                <button
-                  v-for="entry in section.entries"
-                  :key="`${section.providerId}:${entry.id}`"
-                  data-component="template-library__card"
-                  :data-active="selectedEntry === entry"
-                  type="button"
-                  class="relative flex flex-col min-w-0 overflow-hidden border border-edge rounded-lg bg-panel text-ink text-left cursor-pointer p-0 hover:[border-color:var(--td-brand-color)] hover:[transform:translateY(-2px)] hover:[box-shadow:0_5px_16px_var(--color-shadow-soft)]"
-                  :class="[
-                    bem('template-library__card'),
-                    {
-                      [bem('template-library__card--active')]:
-                        selectedEntry === entry,
-                    },
-                  ]"
-                  :aria-pressed="selectedEntry === entry"
-                  @click="selectEntry(entry)"
-                >
-                  <span
-                    data-component="template-library__card-art"
-                    class="grid w-full [place-items:center] h-26.5 [color:var(--td-brand-color)]"
-                    :class="bem('template-library__card-art')"
-                  >
-                    <icon name="template" />
-                  </span>
-                  <span
-                    data-component="template-library__card-body"
-                    class="flex flex-1 flex-col min-w-0 gap-1.75 p-3"
-                    :class="bem('template-library__card-body')"
-                  >
-                    <span
-                      class="font-semibold wrap-anywhere"
-                      :class="bem('template-library__card-name')"
-                    >
-                      {{ entry.name }}
-                    </span>
-                    <span
-                      v-if="entry.description"
-                      data-component="template-library__card-description"
-                      class="overflow-hidden text-ink-dim text-compact [display:-webkit-box]"
-                      :class="bem('template-library__card-description')"
-                    >
-                      {{ entry.description }}
-                    </span>
-                    <span
-                      data-component="template-library__card-meta"
-                      class="flex flex-wrap gap-2 text-ink-dim text-caption [margin-top:auto]"
-                      :class="bem('template-library__card-meta')"
-                    >
-                      <span v-if="entry.category">{{ entry.category }}</span>
-                      <span>{{ section.title }}</span>
-                    </span>
-                  </span>
-                  <span
-                    v-if="selectedEntry === entry"
-                    class="absolute top-2 right-2 text-caption rounded text-on-accent [padding:3px_6px] bg-accent-solid"
-                    :class="bem('template-library__selected')"
-                  >
-                    {{ trans('designer.templateLibrary.selected') }}
-                  </span>
-                </button>
-              </div>
-            </div>
-            <div
-              v-for="failure in catalog.failures"
-              :key="failure.providerId"
-              class="flex items-center justify-between gap-2 text-danger rounded-md [margin:8px_0] [padding:8px_12px] [border:1px_solid_var(--color-danger)]"
-              :class="bem('template-library__failure')"
-              role="alert"
-            >
-              <span>
-                {{
-                  trans('designer.templateLibrary.providerFailed', {
-                    title: failure.title,
-                  })
-                }}
-              </span>
-              <t-button
-                variant="text"
-                theme="primary"
-                size="small"
-                @click="refreshCatalog"
-              >
-                {{ trans('designer.templateLibrary.retryLabel') }}
-              </t-button>
-            </div>
-          </template>
-        </div>
+        <template-library-results
+          :failures="catalog.failures"
+          :filtering="filtering"
+          :loading="loading"
+          :query="query"
+          :sections="filteredSections"
+          :selected-entry="selectedEntry"
+          :view-mode="viewMode"
+          @clear="clearFilters"
+          @refresh="refreshCatalog"
+          @select="selectEntry"
+        />
         <p
           v-if="!loading && totalCount > 0"
           data-component="template-library__summary"
@@ -985,35 +762,10 @@ onScopeDispose(() => {
 </template>
 
 <style scoped>
-[data-component='template-library__filters'] h3 {
-  margin: 0 8px 20px;
-  font-size: 14px;
-}
-
-[data-component='template-library__filter-group'] h4 {
-  margin: 0 8px 8px;
-  color: var(--color-ink-dim);
-  font-size: 11px;
-}
-
-[data-component='template-library__filter'] span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-[data-component='template-library__filter']
-  + [data-component='template-library__filter'] {
-  margin-top: 4px;
-}
-[data-component='template-library__filter']:not(
-    [data-component='template-library__filter'][data-active='true']
-  ):hover {
-  background: var(--td-bg-color-container-hover);
-  color: var(--color-ink);
-}
-[data-component='template-library__filter'][data-active='true'] {
-  background: var(--td-brand-color-light);
-  color: var(--td-brand-color);
+[data-component='template-library'] button:focus-visible,
+[data-component='template-library'] select:focus-visible {
+  outline: 2px solid var(--td-brand-color);
+  outline-offset: 2px;
 }
 
 [data-component='template-library__search-icon'] {
@@ -1047,84 +799,18 @@ onScopeDispose(() => {
   color: var(--td-brand-color);
 }
 
-[data-component='template-library__section-title'] span {
-  color: var(--color-ink-dim);
-  font-size: 11px;
-  font-weight: 400;
-}
-
-[data-component='template-library__cards'][data-view='list'] {
-  grid-template-columns: 1fr;
-}
-[data-component='template-library__card'] {
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s,
-    transform 0.15s;
-}
-
-[data-component='template-library__card'][data-active='true'] {
-  border-color: var(--td-brand-color);
-  box-shadow: 0 0 0 1px var(--td-brand-color);
-}
-[data-component='template-library__card']:focus-visible,
-[data-component='template-library__filter']:focus-visible,
-[data-component='template-library'] button:focus-visible,
-[data-component='template-library'] select:focus-visible {
-  outline: 2px solid var(--td-brand-color);
-  outline-offset: 2px;
-}
-[data-component='template-library__card-art'] {
-  background: linear-gradient(
-    135deg,
-    var(--td-brand-color-light),
-    var(--color-panel-2)
-  );
-}
-[data-component='template-library__card-art'] svg {
-  width: 32px;
-  height: 32px;
-  opacity: 0.7;
-}
-
-[data-component='template-library__card-description'] {
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-[data-component='template-library__card-meta'] span,
-[data-component='template-library__preview-meta'] span {
-  padding: 3px 7px;
-  border-radius: 4px;
-  background: var(--color-panel-2);
-}
-
-[data-component='template-library__cards'][data-view='list']
-  [data-component='template-library__card'] {
-  flex-direction: row;
-  align-items: stretch;
-}
-[data-component='template-library__cards'][data-view='list']
-  [data-component='template-library__card-art'] {
-  flex: 0 0 78px;
-  width: 78px;
-  height: auto;
-  min-height: 78px;
-}
-[data-component='template-library__cards'][data-view='list']
-  [data-component='template-library__card-body'] {
-  padding-right: 60px;
-}
-
-[data-component='template-library__empty'],
-[data-component='template-library__loading'],
 [data-component='template-library__state'] {
   padding: 24px;
   color: var(--color-ink-dim);
 }
-[data-component='template-library__empty'] p,
 [data-component='template-library__state'] p {
   margin: 0;
+}
+
+[data-component='template-library__preview-meta'] span {
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: var(--color-panel-2);
 }
 
 [data-component='template-library__summary'] {
@@ -1148,7 +834,6 @@ onScopeDispose(() => {
   cursor: default;
 }
 
-[data-component='template-library__spinner'],
 [data-component='template-library__spin'][data-spinning='true'] {
   animation: template-library-spin 1s linear infinite;
 }
@@ -1189,13 +874,6 @@ onScopeDispose(() => {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-component='template-library__card'] {
-    transition: none;
-  }
-  [data-component='template-library__card']:hover {
-    transform: none;
-  }
-  [data-component='template-library__spinner'],
   [data-component='template-library__spin'][data-spinning='true'] {
     animation: none;
   }

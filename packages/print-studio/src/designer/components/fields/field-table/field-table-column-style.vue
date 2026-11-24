@@ -18,12 +18,12 @@ import {
 } from '@/elements/table/table-cell-style'
 import { trans } from '@/locales/runtime'
 
-import DesignerFieldGroup from '../forms/designer-field-group.vue'
-import DesignerField from '../forms/designer-field.vue'
-import FieldBoolean from './field-boolean.vue'
-import FieldColor from './field-color.vue'
-import FieldInheritanceMode from './field-inheritance-mode.vue'
-import FieldTableBorders from './field-table-borders.vue'
+import DesignerFieldGroup from '../../forms/designer-field-group.vue'
+import DesignerField from '../../forms/designer-field.vue'
+import FieldBoolean from '../field-boolean.vue'
+import FieldColor from '../field-color.vue'
+import FieldInheritanceMode from '../field-inheritance-mode.vue'
+import FieldTableBorders from '../field-table-borders.vue'
 
 const bem = useClassPrefix()
 const props = defineProps<{
