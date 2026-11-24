@@ -25,6 +25,8 @@
   },
   "error": {
     "invalidResponse": "本地打印客户端返回了无效响应",
+    "invalidParams": "请求参数无效",
+    "tooLarge": "请求超过桌面客户端的消息大小上限",
     "protocolMismatch": "本地打印客户端协议版本不匹配",
     "notConnected": "本地打印客户端未连接",
     "timeout": "本地打印客户端请求超时",

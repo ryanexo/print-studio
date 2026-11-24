@@ -198,6 +198,8 @@ export async function createConnectionServer(
               resolve()
             }
           })
+          // 关闭仍在处理 HTTP 请求或保持空闲的连接，避免它们拖住监听器。
+          server.closeAllConnections()
         })
       })
       service.close()

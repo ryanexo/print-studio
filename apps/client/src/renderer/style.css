@@ -146,3 +146,27 @@ button:hover {
   color: #9f2020;
   background: #fff0f0;
 }
+.client__modal {
+  width: min(calc(100% - 48px), 480px);
+  padding: 24px;
+  border: 0;
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 12px 40px rgb(20 28 42 / 20%);
+}
+.client__modal::backdrop {
+  background: rgb(20 28 42 / 45%);
+}
+.client__modal h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.client__modal p {
+  overflow-wrap: anywhere;
+}
+.client__modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}

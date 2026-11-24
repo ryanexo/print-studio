@@ -11,6 +11,14 @@ export type {
   PrintRequest,
 } from '@printstack/print-protocol'
 
+/** 桌面界面正在处理的网页打印机选择。 */
+export interface PrinterSelection {
+  account: string
+  id: string
+  origin: string
+  printers: PrinterInfo[]
+}
+
 /** 桌面客户端监听与来源限制。 */
 export interface ConnectionConfig {
   allowedOrigins: string[]
@@ -48,13 +56,18 @@ export type MenuAction =
 
 /** 宿主界面可以使用的桌面能力。 */
 export interface DesktopApi {
+  completePrinterSelection(id: string, name: null | string): Promise<boolean>
   configure(config: ConnectionConfig): Promise<ServerInfo>
   createPairing(): Promise<{ code: string; expiresAt: number }>
+  getPrinterSelection(): Promise<null | PrinterSelection>
   listJobs(): Promise<PrintJob[]>
   listLogs(): Promise<string[]>
   listPrinters(): Promise<PrinterInfo[]>
   onMenuAction(listener: (action: MenuAction) => void): () => void
   onOpenDocument(listener: (content: string) => void): () => void
+  onPrinterSelection(
+    listener: (request: null | PrinterSelection) => void,
+  ): () => void
   openDocument(): Promise<null | string>
   reconnect(): Promise<ServerInfo>
   removeJob(id: string): Promise<boolean>

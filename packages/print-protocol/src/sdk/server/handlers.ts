@@ -6,7 +6,7 @@ import type { DesktopServiceOptions } from './types.js'
 
 import { ProtocolError } from '../../protocol/errors.js'
 import { getJob, submitJob } from '../../protocol/methods/jobs.js'
-import { listPrinters } from '../../protocol/methods/printers.js'
+import { listPrinters, selectPrinter } from '../../protocol/methods/printers.js'
 import {
   authenticate,
   hello,
@@ -16,6 +16,7 @@ import {
 } from '../../protocol/methods/session.js'
 import { PROTOCOL_VERSION } from '../../protocol/version.js'
 import { createHandlerBinder } from '../../rpc/server.js'
+import { PRINTER_SELECTION_TTL_MS } from '../session-policy.js'
 
 type Handlers = { [Name in Method]: RpcHandler<SessionContexts, Name> }
 
@@ -50,7 +51,7 @@ export function createDesktopHandlers({
       log(`认证成功：${session.origin}`)
       return { trustId: trust.id }
     }),
-    [getJob.name]: bind(getJob, async ({ id }, trust) => {
+    [getJob.name]: bind(getJob, async ({ id }, { trust }) => {
       const job = await options.getJob(trust.id, id)
       if (!job) {
         throw new ProtocolError('JOB_NOT_FOUND')
@@ -90,10 +91,54 @@ export function createDesktopHandlers({
       heartbeat.time = Date.now()
       return { time: heartbeat.time }
     }),
+    [selectPrinter.name]: bind(
+      selectPrinter,
+      async (_params, { signal, trust }) => {
+        if (!options.selectPrinter) {
+          throw new ProtocolError('PRINTER_SELECTION_UNAVAILABLE')
+        }
+
+        const controller = new AbortController()
+        const stop = () => controller.abort()
+        const timeout = setTimeout(stop, PRINTER_SELECTION_TTL_MS)
+        signal.addEventListener('abort', stop, { once: true })
+        if (signal.aborted) {
+          stop()
+        }
+
+        try {
+          const aborted = new Promise<null>((resolve) => {
+            if (controller.signal.aborted) {
+              resolve(null)
+            } else {
+              controller.signal.addEventListener('abort', () => resolve(null), {
+                once: true,
+              })
+            }
+          })
+          const result = await Promise.race([
+            options.selectPrinter(trust, controller.signal),
+            aborted,
+          ])
+          if (!result) {
+            throw new ProtocolError(
+              controller.signal.aborted
+                ? 'PRINTER_SELECTION_EXPIRED'
+                : 'PRINTER_SELECTION_CANCELLED',
+            )
+          }
+          return result
+        } finally {
+          clearTimeout(timeout)
+          signal.removeEventListener('abort', stop)
+          controller.abort()
+        }
+      },
+    ),
     [status.name]: bind(status, () => {
       return { ...service(), lastHeartbeat: heartbeat.time }
     }),
-    [submitJob.name]: bind(submitJob, ({ request }, trust) =>
+    [submitJob.name]: bind(submitJob, ({ request }, { trust }) =>
       options.submitJob(trust.id, request),
     ),
   }

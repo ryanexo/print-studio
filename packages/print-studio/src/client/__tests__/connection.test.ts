@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { DEFAULT_SERVICE_LIMITS } from '@printstack/print-protocol'
+import {
+  DEFAULT_SERVICE_LIMITS,
+  PROTOCOL_VERSION,
+} from '@printstack/print-protocol'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -10,7 +13,7 @@ class MockSocket {
   static readonly CONNECTING = 0
   static readonly OPEN = 1
   static readonly sockets: MockSocket[] = []
-  onclose: (() => void) | null = null
+  onclose: ((event: { code: number; reason: string }) => void) | null = null
   onerror: (() => void) | null = null
   onmessage: ((event: { data: string }) => void) | null = null
   onopen: (() => void) | null = null
@@ -28,16 +31,16 @@ class MockSocket {
   addEventListener(name: string, listener: () => void): void {
     if (name === 'close') {
       const previous = this.onclose
-      this.onclose = () => {
-        previous?.()
+      this.onclose = (event) => {
+        previous?.(event)
         listener()
       }
     }
   }
 
-  close(): void {
+  close(code = 1000, reason = ''): void {
     this.readyState = MockSocket.CLOSED
-    this.onclose?.()
+    this.onclose?.({ code, reason })
   }
 
   open(): void {
@@ -53,14 +56,19 @@ class MockSocket {
       result = {
         limits: DEFAULT_SERVICE_LIMITS,
         name: 'Print Studio',
-        protocol: 1,
+        protocol: PROTOCOL_VERSION,
         version: '0.1.0',
       }
     } else if (message.method === 'pair') {
       result = { token: 'credential', trustId: 'trust-1' }
     } else if (message.method === 'printers.list') {
       result = [
-        { description: '', displayName: 'Office printer', name: 'office' },
+        {
+          description: '',
+          displayName: 'Office printer',
+          isDefault: true,
+          name: 'office',
+        },
       ]
     }
     queueMicrotask(() => {
@@ -156,7 +164,7 @@ describe('print connection', () => {
     await opening
     expect(MockSocket.sockets[0].sent[0]).toMatchObject({
       method: 'hello',
-      params: { protocol: 1 },
+      params: { protocol: PROTOCOL_VERSION },
     })
     expect(states).toEqual(['disconnected', 'connecting', 'pairing-required'])
     await connection.pair('123456', 'alice')

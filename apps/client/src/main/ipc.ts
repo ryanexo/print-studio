@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url'
 import type { createJobQueue, PrintExecutor } from './core/queue'
 import type { manageConnection } from './services/connection'
 import type { createDiagnosticLog } from './services/diagnostics'
+import type { createPrinterSelection } from './services/printer-selection'
 
 const OWNER = 'desktop'
 
@@ -18,6 +19,7 @@ export function registerDesktopIpc(options: {
   getWindow: () => BrowserWindow | undefined
   mainFile: string
   onRecentChanged: () => void
+  printerSelection: ReturnType<typeof createPrinterSelection>
   queue: ReturnType<typeof createJobQueue>
 }): void {
   const { connection, diagnostics, executor, queue } = options
@@ -49,6 +51,20 @@ export function registerDesktopIpc(options: {
     connection.revoke(id)
   })
   handle('printers:list', executor.listPrinters)
+  handle('printers:selection', options.printerSelection.current)
+  handle('printers:selection:complete', (value) => {
+    if (
+      typeof value !== 'object' ||
+      value === null ||
+      !('id' in value) ||
+      typeof value.id !== 'string' ||
+      !('name' in value) ||
+      (value.name !== null && typeof value.name !== 'string')
+    ) {
+      throw new Error('Invalid printer selection')
+    }
+    return options.printerSelection.complete(value.id, value.name)
+  })
   handle('jobs:list', () => queue.list())
   handle('logs:list', diagnostics.list)
   handle('jobs:remove', (id) => typeof id === 'string' && queue.remove(id))

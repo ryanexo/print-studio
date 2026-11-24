@@ -2,7 +2,7 @@ import { WebSocket } from 'ws'
 
 import type { TextTransport } from '../../rpc/transport.js'
 
-const closeCodes = { internal: 1011, policy: 1008, protocol: 1002 }
+import { closeCodes, toTransportClose } from '../close-codes.js'
 
 /** 将 Node WebSocket 转换为文本传输。 */
 export function bindNodeWebSocket(socket: WebSocket): TextTransport {
@@ -10,7 +10,7 @@ export function bindNodeWebSocket(socket: WebSocket): TextTransport {
   return {
     close(reason) {
       if (reason) {
-        socket.close(closeCodes[reason.kind], reason.message)
+        socket.close(closeCodes.node[reason.kind], reason.message)
       } else {
         socket.close()
       }
@@ -31,10 +31,13 @@ export function bindNodeWebSocket(socket: WebSocket): TextTransport {
           listener.message(bytes.toString())
         }
       }
-      socket.on('close', listener.close)
+      function close(code: number, reason: Buffer): void {
+        listener.close(toTransportClose({ code, reason: reason.toString() }))
+      }
+      socket.on('close', close)
       socket.on('message', message)
       return () => {
-        socket.off('close', listener.close)
+        socket.off('close', close)
         socket.off('message', message)
       }
     },

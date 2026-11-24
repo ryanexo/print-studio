@@ -25,4 +25,7 @@ export type {
   DesktopClient,
   DesktopClientOptions,
   PairingResult,
+  Printer,
+  Printers,
+  PrintOptions,
 } from './client/transport'

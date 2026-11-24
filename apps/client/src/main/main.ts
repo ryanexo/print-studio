@@ -8,6 +8,7 @@ import { registerDesktopIpc } from './ipc'
 import { manageConnection } from './services/connection'
 import { createDiagnosticLog } from './services/diagnostics'
 import { createElectronExecutor } from './services/executor'
+import { createPrinterSelection } from './services/printer-selection'
 import { createConfigStore } from './storage/config'
 import { openJobRepository } from './storage/jobs'
 import { openTrustStore } from './storage/trust'
@@ -28,13 +29,24 @@ async function start(options: ClientRuntimeOptions = {}): Promise<void> {
   const mainFile = join(root, 'dist', 'ui', 'index.html')
   const userData = app.getPath('userData')
   const desktop = createDesktopWindow(root, mainFile)
+  const diagnostics = createDiagnosticLog()
   const executor = createElectronExecutor(
     join(root, 'dist', 'ui', 'render.html'),
+    (error) => {
+      diagnostics.record(`读取默认打印机失败：${String(error)}`)
+      console.error(error)
+    },
   )
+  const printerSelection = createPrinterSelection({
+    activate: desktop.focus,
+    listPrinters: executor.listPrinters,
+    publish(request) {
+      desktop.get()?.webContents.send('printers:selection', request)
+    },
+  })
   const repository = openJobRepository(join(userData, 'jobs.sqlite'))
   const trust = openTrustStore(join(userData, 'trust.sqlite'))
   const configStore = createConfigStore(join(userData, 'connection.json'))
-  const diagnostics = createDiagnosticLog()
   const queue = createJobQueue(repository, executor, {
     limits: options.limits?.print,
     onError(error) {
@@ -83,6 +95,7 @@ async function start(options: ClientRuntimeOptions = {}): Promise<void> {
         executor,
         limits: options.limits?.service,
         log: diagnostics.record,
+        printerSelection,
         queue,
         trust,
         version: app.getVersion(),
@@ -100,6 +113,7 @@ async function start(options: ClientRuntimeOptions = {}): Promise<void> {
     getWindow: desktop.get,
     mainFile,
     onRecentChanged: desktop.updateMenu,
+    printerSelection,
     queue,
   })
   app.on('activate', () => {

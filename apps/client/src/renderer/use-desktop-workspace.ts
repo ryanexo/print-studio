@@ -17,6 +17,7 @@ import type {
   DesktopApi,
   MenuAction,
   PrinterInfo,
+  PrinterSelection,
   PrintJob,
   ServerInfo,
 } from '../shared/contracts'
@@ -63,6 +64,8 @@ export function useDesktopWorkspace(
 ) {
   const printers = ref<PrinterInfo[]>([])
   const selectedPrinter = ref('')
+  const printerSelection = ref<null | PrinterSelection>(null)
+  const selectionPrinter = ref('')
   const copies = ref(1)
   const jobs = ref<PrintJob[]>([])
   const logs = ref<string[]>([])
@@ -85,10 +88,24 @@ export function useDesktopWorkspace(
 
   let refreshVersion = 0
   let printerVersion = 0
+  let selectionVersion = 0
   let disposed = false
 
   function reportError(cause: unknown): void {
     error.value = cause instanceof Error ? cause.message : String(cause)
+  }
+
+  function updatePrinterSelection(request: null | PrinterSelection): void {
+    selectionVersion++
+    printerSelection.value = request
+    selectionPrinter.value = ''
+  }
+
+  async function completePrinterSelection(name: null | string): Promise<void> {
+    const request = printerSelection.value
+    if (request) {
+      await desktop.completePrinterSelection(request.id, name)
+    }
   }
 
   async function refresh(): Promise<void> {
@@ -266,6 +283,13 @@ export function useDesktopWorkspace(
   const offDocument = desktop.onOpenDocument((content) => {
     void run(async () => studio?.document.loadJson(content))
   })
+  const offPrinterSelection = desktop.onPrinterSelection(updatePrinterSelection)
+  const initialSelectionVersion = selectionVersion
+  void desktop.getPrinterSelection().then((request) => {
+    if (!disposed && selectionVersion === initialSelectionVersion) {
+      updatePrinterSelection(request)
+    }
+  }, reportError)
 
   onMounted(() => {
     void refresh().finally(scheduleRefresh)
@@ -282,11 +306,13 @@ export function useDesktopWorkspace(
     clearTimeout(timer)
     offMenu()
     offDocument()
+    offPrinterSelection()
     studio?.dispose()
   })
 
   return {
     allowedOrigins,
+    completePrinterSelection,
     config,
     configure,
     copies,
@@ -298,6 +324,7 @@ export function useDesktopWorkspace(
     open,
     print,
     printers,
+    printerSelection,
     refreshPrinters,
     removeJob,
     revokeTrust,
@@ -305,6 +332,7 @@ export function useDesktopWorkspace(
     save,
     section,
     selectedPrinter,
+    selectionPrinter,
     showPrinters,
   }
 }

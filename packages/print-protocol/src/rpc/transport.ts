@@ -1,15 +1,26 @@
-/** 关闭传输连接的原因，由适配器映射到具体传输。 */
+/**
+ * 连接关闭的原因。关闭连接时由适配器映射到具体传输，连接终止时由适配器从传输还原。
+ *
+ * @example
+ * ```ts
+ * transport.close({ kind: 'policy', message: 'Trust revoked' })
+ * ```
+ */
 export interface TransportClose {
   /** `protocol` 表示消息不符合协议，`policy` 表示策略拒绝，`internal` 表示内部故障。 */
   kind: 'internal' | 'policy' | 'protocol'
-  /** 可由适配器传给对端的原因；不要包含内部堆栈或凭据。 */
+  /** 传给对端或从对端收到的原因说明；不要包含内部堆栈或凭据。 */
   message: string
 }
 
 /** 接收文本消息，并在连接终止时释放对应会话。 */
 export interface TransportListener {
-  /** 通知连接已终止，SDK 据此清理会话和待处理请求。 */
-  close(): void
+  /**
+   * 通知连接已终止，SDK 据此清理会话和待处理请求。
+   *
+   * @param reason - 对端或传输给出的关闭原因；没有可报告的原因时省略。
+   */
+  close(reason?: TransportClose): void
   /**
    * 交付一条完整的文本消息。
    *

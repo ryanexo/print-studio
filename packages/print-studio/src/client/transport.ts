@@ -14,6 +14,10 @@ export type {
   DesktopClient,
   DesktopClientOptions,
   PairingResult,
+  Printer,
+  Printers,
+  PrintOptions,
+  TransportClose,
 } from '@printstack/print-protocol/web'
 export {
   DesktopClientError,

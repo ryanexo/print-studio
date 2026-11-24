@@ -8,3 +8,10 @@ export const listPrinters = defineProcedure(
   empty,
   (value) => array(value, decodePrinter),
 )
+
+export const selectPrinter = defineProcedure(
+  'printers.select',
+  'authenticated',
+  empty,
+  decodePrinter,
+)

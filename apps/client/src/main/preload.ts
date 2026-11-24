@@ -1,13 +1,23 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
-import type { DesktopApi, MenuAction } from '../shared/contracts'
+import type {
+  DesktopApi,
+  MenuAction,
+  PrinterSelection,
+} from '../shared/contracts'
 
 const api: DesktopApi = {
+  completePrinterSelection(id, name) {
+    return ipcRenderer.invoke('printers:selection:complete', { id, name })
+  },
   configure(config) {
     return ipcRenderer.invoke('server:configure', config)
   },
   createPairing() {
     return ipcRenderer.invoke('pairing:create')
+  },
+  getPrinterSelection() {
+    return ipcRenderer.invoke('printers:selection')
   },
   listJobs() {
     return ipcRenderer.invoke('jobs:list')
@@ -29,6 +39,14 @@ const api: DesktopApi = {
       listener(content)
     ipcRenderer.on('document:opened', handler)
     return () => ipcRenderer.removeListener('document:opened', handler)
+  },
+  onPrinterSelection(listener) {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      request: null | PrinterSelection,
+    ) => listener(request)
+    ipcRenderer.on('printers:selection', handler)
+    return () => ipcRenderer.removeListener('printers:selection', handler)
   },
   openDocument() {
     return ipcRenderer.invoke('document:open')

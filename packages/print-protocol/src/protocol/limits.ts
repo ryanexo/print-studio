@@ -16,11 +16,11 @@ export interface PrintLimits {
 export interface ServiceLimits {
   /** 同时存在的连接数，包括未认证连接。 */
   maxConnections: number
-  /** 服务同时处理的最大请求数，包含已断开连接的未完成操作。 */
+  /** 单条连接同时处理的最大请求数；超出时新请求返回 `SERVER_BUSY`，连接保持。 */
   maxInFlightRequests: number
   /** 单条传入消息的最大 UTF-8 字节数。 */
   maxMessageBytes: number
-  /** 单个配对码允许的错误次数。 */
+  /** 单个配对码下，每个网页来源允许的错误配对次数。 */
   maxPairingAttempts: number
   /** 宿主提供时，打印队列使用的限制。 */
   print?: PrintLimits

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 
 import type { ConnectionConfig, ServerInfo } from '../../shared/contracts'
 import type { createJobQueue, PrintExecutor } from '../core/queue'
+import type { createPrinterSelection } from '../services/printer-selection'
 import type { TrustStore } from '../storage/trust'
 
 import { parseConnectionConfig } from '../core/config'
@@ -18,6 +19,7 @@ export async function createConnectionServer(options: {
   executor: PrintExecutor
   limits?: Partial<Omit<ServiceLimits, 'print'>>
   log?: (message: string) => void
+  printerSelection?: ReturnType<typeof createPrinterSelection>
   queue: ReturnType<typeof createJobQueue>
   trust: TrustStore
   version: string
@@ -37,6 +39,7 @@ export async function createConnectionServer(options: {
     },
     port: config.port,
     printLimits: () => options.queue.limits,
+    selectPrinter: options.printerSelection?.select,
     service: { name: 'Print Studio', version: options.version },
     submitJob(trustId, request) {
       try {

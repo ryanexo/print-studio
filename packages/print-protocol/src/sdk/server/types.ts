@@ -88,6 +88,17 @@ export interface PrintOperations {
    */
   listPrinters: () => PrinterInfo[] | Promise<PrinterInfo[]>
   /**
+   * 在宿主界面选择本次打印的目标；取消时返回 `null`，信号中止时关闭选择界面。
+   *
+   * @param trust - 发起选择的网页授权信息。
+   * @param signal - 会话断开或选择超时后中止。
+   * @returns 选中的打印机，或用户取消时返回 `null`。
+   */
+  selectPrinter?: (
+    trust: TrustRecord,
+    signal: AbortSignal,
+  ) => null | PrinterInfo | Promise<null | PrinterInfo>
+  /**
    * 接收已通过协议结构校验的请求，按宿主规则执行任务去重和提交。
    *
    * @param trustId - 已认证会话的信任记录 ID。

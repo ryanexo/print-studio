@@ -1,8 +1,11 @@
-import type { TextTransport, TransportListener } from '../../rpc/transport.js'
+import type {
+  TextTransport,
+  TransportClose,
+  TransportListener,
+} from '../../rpc/transport.js'
 
 import { TransportUnavailable } from '../../sdk/client/errors.js'
-
-const closeCodes = { internal: 4011, policy: 4008, protocol: 4002 }
+import { closeCodes, toTransportClose } from '../close-codes.js'
 
 /** 打开浏览器 WebSocket，并将事件转换为文本传输。 */
 export function openBrowserWebSocket(
@@ -15,23 +18,24 @@ export function openBrowserWebSocket(
     let listener: TransportListener | undefined
     let opened = false
     let closed = false
+    let closeReason: TransportClose | undefined
 
-    function finish(error: unknown): void {
+    function finish(error: unknown, reason?: TransportClose): void {
       if (closed) {
         return
       }
 
       closed = true
+      closeReason = reason
       signal.removeEventListener('abort', abort)
       socket.onmessage = null
       socket.onopen = null
       socket.onclose = null
-      socket.onerror = null
 
       if (opened) {
         const subscription = listener
         listener = undefined
-        subscription?.close()
+        subscription?.close(reason)
       } else {
         reject(error)
       }
@@ -45,7 +49,7 @@ export function openBrowserWebSocket(
     const transport: TextTransport = {
       close(reason) {
         if (reason) {
-          socket.close(closeCodes[reason.kind], reason.message)
+          socket.close(closeCodes.browser[reason.kind], reason.message)
         } else {
           socket.close()
         }
@@ -64,7 +68,7 @@ export function openBrowserWebSocket(
           queueMicrotask(() => {
             if (listener === subscription) {
               listener = undefined
-              subscription.close()
+              subscription.close(closeReason)
             }
           })
         }
@@ -83,10 +87,8 @@ export function openBrowserWebSocket(
       signal.removeEventListener('abort', abort)
       resolve(transport)
     }
-    socket.onclose = () => finish(new TransportUnavailable())
-    socket.onerror = () => {
-      finish(new TransportUnavailable())
-      socket.close()
+    socket.onclose = (event) => {
+      finish(new TransportUnavailable(), toTransportClose(event))
     }
     socket.onmessage = (event) => {
       if (typeof event.data !== 'string') {

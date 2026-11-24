@@ -42,7 +42,14 @@ function repository(initial: StoredJob[] = []): JobRepository {
 function executor(): PrintExecutor {
   return {
     async listPrinters() {
-      return [{ description: '', displayName: 'Printer', name: 'printer' }]
+      return [
+        {
+          description: '',
+          displayName: 'Printer',
+          isDefault: true,
+          name: 'printer',
+        },
+      ]
     },
     async prepare() {
       return { content: '<html></html>', warnings: [] }

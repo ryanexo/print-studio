@@ -1,9 +1,21 @@
 import type { ProtocolErrorCode } from '../../protocol/errors.js'
+import type { TransportClose } from '../../rpc/transport.js'
 
 import { RpcClientError, RpcResponseError } from '../../rpc/client.js'
 
 /** 客户端操作失败的 SDK 基类，例如未配对、连接超时或实例已释放。服务端显式拒绝使用其子类。 */
-export class DesktopClientError extends Error {}
+export class DesktopClientError extends Error {
+  /** 连接因带原因的关闭而失败时，保存适配器还原的关闭原因。 */
+  readonly close?: TransportClose
+
+  constructor(
+    message: string,
+    options?: { cause?: unknown; close?: TransportClose },
+  ) {
+    super(message, options)
+    this.close = options?.close
+  }
+}
 
 /** 桌面打印服务明确拒绝请求时返回的 SDK 错误。用 `code` 做分支判断，`message` 用于提示或诊断。 */
 export class DesktopClientResponseError extends DesktopClientError {
@@ -25,10 +37,12 @@ const messages = {
   alreadyPaired: 'Already paired',
   disconnected: 'Desktop client disconnected',
   disposed: 'Connection was disposed',
+  invalidParams: 'Invalid request parameters',
   invalidResponse: 'Invalid desktop response',
   pairingRequired: 'Pairing required',
   protocolMismatch: 'Unsupported protocol version',
   timeout: 'Request timed out',
+  tooLarge: 'Request exceeds the message size limit',
   unavailable: 'Desktop client is unavailable',
 }
 
@@ -52,7 +66,10 @@ export function toDesktopError(
     return new DesktopClientResponseError(error.code, error.message)
   }
   if (error instanceof RpcClientError) {
-    return new DesktopClientError(message(error.code), { cause: error })
+    return new DesktopClientError(message(error.code), {
+      cause: error,
+      close: error.close,
+    })
   }
   if (error instanceof TransportUnavailable) {
     return new DesktopClientError(message('unavailable'), { cause: error })

@@ -8,6 +8,8 @@ export interface PrinterInfo {
   description: string
   /** 供界面展示的名称。 */
   displayName: string
+  /** 是否为识别出的系统默认打印机；无法读取默认项时为 `false`。 */
+  isDefault: boolean
   /** 系统队列名称，提交时用作 `printerName`。 */
   name: string
 }
@@ -137,6 +139,8 @@ export function decodePrinter(value: unknown): PrinterInfo {
   return {
     description: text(entry.description),
     displayName: text(entry.displayName),
+    isDefault:
+      typeof entry.isDefault === 'boolean' ? entry.isDefault : invalid(),
     name: text(entry.name, 1),
   }
 }
