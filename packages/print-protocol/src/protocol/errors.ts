@@ -14,8 +14,12 @@ const messages = {
   PAIRING_DECLINED: 'Pairing was declined',
   PAIRING_EXPIRED: 'Pairing expired',
   PAIRING_INVALID: 'Pairing code is invalid or expired',
+  PRINTER_SELECTION_CANCELLED: 'Printer selection was cancelled',
+  PRINTER_SELECTION_EXPIRED: 'Printer selection expired',
+  PRINTER_SELECTION_UNAVAILABLE: 'Printer selection is unavailable',
   PROTOCOL_MISMATCH: 'Unsupported protocol version',
   QUEUE_FULL: 'Print queue is full',
+  SERVER_BUSY: 'Too many concurrent requests',
 }
 
 /** 可在线上失败响应中传递的稳定错误码。用它做分支判断，错误消息则用于展示或诊断。 */

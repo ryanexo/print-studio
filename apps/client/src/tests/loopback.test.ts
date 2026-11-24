@@ -83,14 +83,14 @@ describe('local web transport', () => {
       await expect(rpc(socket, 'printers.list')).rejects.toMatchObject({
         code: 'HANDSHAKE_REQUIRED',
       })
-      for (const protocol of [2, 3]) {
+      for (const protocol of [1, PROTOCOL_VERSION + 1]) {
         await expect(rpc(socket, 'hello', { protocol })).rejects.toMatchObject({
           code: 'PROTOCOL_MISMATCH',
         })
       }
       await expect(
-        rpc(socket, 'hello', { protocol: 1 }),
-      ).resolves.toMatchObject({ protocol: 1 })
+        rpc(socket, 'hello', { protocol: PROTOCOL_VERSION }),
+      ).resolves.toMatchObject({ protocol: PROTOCOL_VERSION })
       await expect(rpc(socket, 'printers.list')).rejects.toMatchObject({
         code: 'AUTHENTICATION_REQUIRED',
       })

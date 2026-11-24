@@ -1,3 +1,5 @@
+import type { ServiceLimits } from '../../protocol/limits.js'
+import type { PrintRequest } from '../../protocol/print.js'
 import type { MethodAccess, Procedure } from '../../protocol/procedure.js'
 import type { RpcClient } from '../../rpc/client.js'
 import type { TextTransport } from '../../rpc/transport.js'
@@ -7,10 +9,11 @@ import type {
   ConnectionSnapshot,
   DesktopClient,
   DesktopSessionOptions,
+  PrintOptions,
 } from './types.js'
 
 import { getJob, submitJob } from '../../protocol/methods/jobs.js'
-import { listPrinters } from '../../protocol/methods/printers.js'
+import { listPrinters, selectPrinter } from '../../protocol/methods/printers.js'
 import {
   authenticate,
   hello,
@@ -18,10 +21,11 @@ import {
   ping,
   status,
 } from '../../protocol/methods/session.js'
+import { parsePrintRequest } from '../../protocol/print.js'
 import { PROTOCOL_VERSION } from '../../protocol/version.js'
 import { createRpcClient } from '../../rpc/client.js'
 import { createErrorReporter } from '../diagnostics.js'
-import { PAIRING_TTL_MS } from '../session-policy.js'
+import { PAIRING_TTL_MS, PRINTER_SELECTION_TTL_MS } from '../session-policy.js'
 import { createCredentials } from './credentials.js'
 import {
   defaultMessage,
@@ -29,6 +33,7 @@ import {
   DesktopClientResponseError,
   toDesktopError,
 } from './errors.js'
+import { createPrinters } from './printers.js'
 
 interface Attempt {
   controller: AbortController
@@ -46,6 +51,7 @@ interface ReadySession {
 const DEFAULT_TIMING: ClientTimingOptions = {
   connectTimeoutMs: 10_000,
   heartbeatIntervalMs: 15_000,
+  maxReconnectDelayMs: 30_000,
   pairingTimeoutMs: PAIRING_TTL_MS + 5000,
   reconnectDelayMs: 3000,
   requestTimeoutMs: 15_000,
@@ -80,15 +86,23 @@ export function createDesktopSession(
       )
     }
   }
+  if (timing.maxReconnectDelayMs < timing.reconnectDelayMs) {
+    throw new RangeError(
+      'Client maxReconnectDelayMs must not be less than reconnectDelayMs',
+    )
+  }
+
   const report = createErrorReporter(options.onError)
   const credentials = createCredentials(options.credentials, report)
   const listeners = new Set<(snapshot: ConnectionSnapshot) => void>()
 
   let attempt: Attempt | undefined
+  let failures = 0
   let reconnecting: Promise<void> | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
   let disposed = false
   let snapshot: ConnectionSnapshot = {
+    lastClose: null,
     lastError: null,
     lastHeartbeat: null,
     limits: null,
@@ -113,16 +127,21 @@ export function createDesktopSession(
     }
   }
 
-  /** 返回隔离的连接状态，避免监听器修改其他调用方看到的限制。 */
+  /** 返回服务限制的隔离副本，避免监听器修改其他调用方看到的数值。 */
+  function copyLimits(value: ServiceLimits): ServiceLimits {
+    if (value.print) {
+      return { ...value, print: { ...value.print } }
+    }
+
+    return { ...value }
+  }
+
+  /** 返回隔离的连接状态，避免监听器修改其他调用方看到的限制和关闭原因。 */
   function copySnapshot(value: ConnectionSnapshot): ConnectionSnapshot {
     return {
       ...value,
-      limits: value.limits
-        ? {
-            ...value.limits,
-            ...(value.limits.print ? { print: { ...value.limits.print } } : {}),
-          }
-        : null,
+      lastClose: value.lastClose ? { ...value.lastClose } : null,
+      limits: value.limits ? copyLimits(value.limits) : null,
     }
   }
 
@@ -171,6 +190,8 @@ export function createDesktopSession(
 
     const detail = error instanceof Error ? error.message : String(error)
     update({
+      lastClose:
+        error instanceof DesktopClientError ? (error.close ?? null) : null,
       lastError: shouldRetry && !disposed ? detail : null,
       lastHeartbeat: null,
       limits: null,
@@ -184,12 +205,18 @@ export function createDesktopSession(
       retry === undefined &&
       options.autoReconnect !== false
     ) {
+      // 连续失败时间隔逐次翻倍，服务长期不可达时降低重试频率。
+      const delay = Math.min(
+        timing.reconnectDelayMs * 2 ** failures,
+        timing.maxReconnectDelayMs,
+      )
+      failures += 1
       retry = setTimeout(() => {
         retry = undefined
         void ready().catch(() => {
           /* 连接失败已发布到快照。 */
         })
-      }, timing.reconnectDelayMs)
+      }, delay)
     }
   }
 
@@ -198,7 +225,7 @@ export function createDesktopSession(
     current.controller.signal.throwIfAborted()
   }
 
-  /** 调用 RPC 并转换公开错误类型。 */
+  /** 调用 RPC，按握手取得的限制约束发送，并转换公开错误类型。 */
   async function invoke<Params, Result>(
     rpc: RpcClient,
     procedure: Procedure<string, MethodAccess, Params, Result>,
@@ -206,11 +233,11 @@ export function createDesktopSession(
     timeout?: number,
   ): Promise<Result> {
     try {
-      return await rpc.invoke(
-        procedure,
-        params,
-        timeout ?? timing.requestTimeoutMs,
-      )
+      return await rpc.invoke(procedure, params, {
+        maxBytes: snapshot.limits?.maxMessageBytes,
+        maxInFlight: snapshot.limits?.maxInFlightRequests,
+        timeout: timeout ?? timing.requestTimeoutMs,
+      })
     } catch (error) {
       throw toDesktopError(error, message)
     }
@@ -307,6 +334,9 @@ export function createDesktopSession(
         throw failure('protocolMismatch')
       }
 
+      // 握手成功说明服务可达，之后的断线从初始间隔开始重连。
+      failures = 0
+
       const token = credentials.read()
       assertActive(current)
 
@@ -367,7 +397,7 @@ export function createDesktopSession(
       () => stop(current, failure('timeout'), true),
       timing.connectTimeoutMs,
     )
-    update({ lastError: null, state: 'connecting' })
+    update({ lastClose: null, lastError: null, state: 'connecting' })
     return opening
   }
 
@@ -389,6 +419,31 @@ export function createDesktopSession(
   ): Promise<Result> {
     const current = await authorized()
     return invoke(current.rpc, procedure, params)
+  }
+
+  /** 为一次提交建立完整协议请求。 */
+  function preparePrint(
+    options: PrintOptions,
+    printerName: string,
+  ): PrintRequest {
+    try {
+      return parsePrintRequest({
+        copies: options.copies ?? 1,
+        document: options.template,
+        idempotencyKey:
+          options.idempotencyKey ?? globalThis.crypto.randomUUID(),
+        input: options.input,
+        printerName,
+      })
+    } catch (cause) {
+      throw new DesktopClientError(message('invalidParams'), { cause })
+    }
+  }
+
+  /** 向指定打印机提交任务。 */
+  function submitToPrinter(printerName: string, options: PrintOptions) {
+    const printRequest = preparePrint(options, printerName)
+    return request(submitJob, { request: printRequest })
   }
 
   return {
@@ -422,8 +477,9 @@ export function createDesktopSession(
     getStatus() {
       return copySnapshot(snapshot)
     },
-    listPrinters() {
-      return request(listPrinters, {})
+    async listPrinters() {
+      const printers = await request(listPrinters, {})
+      return createPrinters(printers, submitToPrinter)
     },
     async pair(code, account = '') {
       const current = await ready()
@@ -468,8 +524,24 @@ export function createDesktopSession(
 
       return reconnecting
     },
-    submit(requestData) {
-      return request(submitJob, { request: requestData })
+    async submit(options) {
+      const printRequest = preparePrint(options, 'pending')
+      const current = await authorized()
+      const printers = await invoke(current.rpc, listPrinters, {})
+      assertActive(current.attempt)
+      let printer = printers.find((entry) => entry.isDefault)
+      if (!printer) {
+        printer = await invoke(
+          current.rpc,
+          selectPrinter,
+          {},
+          PRINTER_SELECTION_TTL_MS + 5000,
+        )
+        assertActive(current.attempt)
+      }
+      return invoke(current.rpc, submitJob, {
+        request: { ...printRequest, printerName: printer.name },
+      })
     },
     subscribe(listener) {
       if (disposed) {

@@ -7,9 +7,13 @@ import type { PrinterInfo, PrintRequest } from '../../shared/contracts'
 import type { PrintExecutor } from '../core/queue'
 
 import { PrintPreparationError } from '../core/queue'
+import { getDefaultPrinter } from './default-printer'
 
 /** 创建基于 Electron 和系统打印队列的打印执行器。 */
-export function createElectronExecutor(renderFile: string): PrintExecutor {
+export function createElectronExecutor(
+  renderFile: string,
+  onError: (error: unknown) => void = console.error,
+): PrintExecutor {
   const partition = 'print-renderer'
   const isolatedSession = session.fromPartition(partition)
   isolatedSession.webRequest.onBeforeRequest((details, callback) => {
@@ -55,11 +59,18 @@ export function createElectronExecutor(renderFile: string): PrintExecutor {
   async function listPrinters(): Promise<PrinterInfo[]> {
     const window = createWindow(false)
     try {
-      const printers = await window.webContents.getPrintersAsync()
+      const [printers, defaultPrinter] = await Promise.all([
+        window.webContents.getPrintersAsync(),
+        getDefaultPrinter().catch((error: unknown) => {
+          onError(error)
+          return undefined
+        }),
+      ])
       return printers.map((printer) => {
         return {
           description: printer.description,
           displayName: printer.displayName,
+          isDefault: printer.name === defaultPrinter,
           name: printer.name,
         }
       })

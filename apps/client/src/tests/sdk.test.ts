@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@printstack/print-protocol'
 import { createPrintConnection } from '@printstack/print-studio/client'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -8,6 +9,7 @@ import { WebSocket as NodeWebSocket } from 'ws'
 import type { PrintExecutor } from '../main/core/queue'
 
 import { createJobQueue } from '../main/core/queue'
+import { createPrinterSelection } from '../main/services/printer-selection'
 import { openTrustStore } from '../main/storage/trust'
 import { createConnectionServer } from '../main/transport/server'
 
@@ -41,6 +43,79 @@ function memoryStorage(): Storage {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('desktop web SDK', () => {
+  it('routes a missing-default submission through desktop selection before queuing', async () => {
+    vi.stubGlobal('WebSocket', BrowserSocket)
+    const directory = mkdtempSync(join(tmpdir(), 'print-sdk-selection-'))
+    const trust = openTrustStore(join(directory, 'trust.sqlite'))
+    const printer = {
+      description: '',
+      displayName: 'Printer',
+      isDefault: false,
+      name: 'printer',
+    }
+    const executor: PrintExecutor = {
+      listPrinters: async () => [printer],
+      prepare: async () => {
+        return { content: '', warnings: [] }
+      },
+      submit: async () => {},
+    }
+    const selection = createPrinterSelection({
+      activate() {},
+      listPrinters: executor.listPrinters,
+      publish() {},
+    })
+    const queue = createJobQueue(
+      { load: () => [], remove() {}, save() {} },
+      executor,
+    )
+    const server = await createConnectionServer({
+      approve: async () => true,
+      config: {
+        allowedOrigins: [],
+        certificatePath: '',
+        host: '127.0.0.1',
+        keyPath: '',
+        port: 19843,
+      },
+      executor,
+      printerSelection: selection,
+      queue,
+      trust,
+      version: '0.1.0',
+    })
+    const client = createPrintConnection({
+      storage: memoryStorage(),
+      url: server.info().url,
+    })
+    try {
+      await client.connect()
+      await client.pair(server.createPairing().code, 'Alice')
+      const printers = await client.listPrinters()
+      expect(printers.find(/printer/i)?.name).toBe(printer.name)
+      const submission = client.submit({ input: {}, template: { pages: [{}] } })
+      await vi.waitFor(() =>
+        expect(selection.current()).toMatchObject({ account: 'Alice', origin }),
+      )
+      expect(queue.list()).toHaveLength(0)
+      const request = selection.current()
+      if (!request) {
+        throw new Error('Missing printer selection')
+      }
+      expect(selection.complete(request.id, printer.name)).toBe(true)
+      await expect(submission).resolves.toMatchObject({
+        printerName: printer.name,
+      })
+      expect(queue.list()).toHaveLength(1)
+    } finally {
+      client.dispose()
+      await server.close()
+      await queue.stop()
+      trust.close()
+      rmSync(directory, { force: true, recursive: true })
+    }
+  })
+
   it('restores trust after the service and web connection restart', async () => {
     vi.stubGlobal('WebSocket', BrowserSocket)
     const directory = mkdtempSync(join(tmpdir(), 'print-sdk-'))
@@ -48,7 +123,12 @@ describe('desktop web SDK', () => {
     const submit = vi.fn(async () => {})
     const executor: PrintExecutor = {
       listPrinters: async () => [
-        { description: '', displayName: 'Printer', name: 'printer' },
+        {
+          description: '',
+          displayName: 'Printer',
+          isDefault: true,
+          name: 'printer',
+        },
       ],
       prepare: async () => {
         return { content: '', warnings: [] }
@@ -96,33 +176,32 @@ describe('desktop web SDK', () => {
       expect(await client.listPrinters()).toHaveLength(1)
       expect(await client.getRemoteStatus()).toMatchObject({
         limits: { print: { maxJobs: 2 } },
-        protocol: 1,
+        protocol: PROTOCOL_VERSION,
       })
       const request = {
         copies: 1,
-        document: { pages: [{}] },
         idempotencyKey: 'print-1',
         input: {},
-        printerName: 'printer',
+        template: { pages: [{}] },
       }
       const job = await client.submit(request)
       const duplicate = await client.submit(request)
       expect(duplicate.id).toBe(job.id)
       const reordered = await client.submit({
         ...request,
-        document: { pages: [{}] },
         input: {},
+        template: { pages: [{}] },
       })
       expect(reordered.id).toBe(job.id)
       const expanded = await client.submit({
         ...request,
         copies: 101,
-        document: {
+        idempotencyKey: 'large-print',
+        template: {
           pages: Array.from({ length: 501 }, () => {
             return {}
           }),
         },
-        idempotencyKey: 'large-print',
       })
       expect(expanded.id).not.toBe(job.id)
       await expect(

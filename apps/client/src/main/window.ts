@@ -175,6 +175,9 @@ export function createDesktopWindow(root: string, mainFile: string) {
 
   return {
     focus() {
+      if (mainWindow?.isMinimized()) {
+        mainWindow.restore()
+      }
       mainWindow?.show()
       mainWindow?.focus()
     },

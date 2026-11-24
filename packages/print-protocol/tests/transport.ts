@@ -1,17 +1,21 @@
-import type { TextTransport, TransportListener } from '../src/rpc/transport.js'
+import type {
+  TextTransport,
+  TransportClose,
+  TransportListener,
+} from '../src/rpc/transport.js'
 
-/** 创建一对不依赖 WebSocket 的测试连接。 */
+/** 创建一对不依赖 WebSocket 的测试连接；关闭时把关闭原因转交给两端的监听器。 */
 export function memoryTransport(): [TextTransport, TextTransport] {
   const listeners: (TransportListener | undefined)[] = []
   let closed = false
 
   function endpoint(index: number): TextTransport {
     return {
-      close() {
+      close(reason?: TransportClose) {
         if (!closed) {
           closed = true
           for (const listener of listeners) {
-            listener?.close()
+            listener?.close(reason)
           }
         }
       },

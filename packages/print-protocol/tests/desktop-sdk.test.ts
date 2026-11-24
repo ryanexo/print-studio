@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import type { PrintRequest, Response } from '../src/index.js'
+import type { TextTransport } from '../src/rpc/transport.js'
 import type { DesktopServiceOptions, TrustRecord } from '../src/server.js'
 
 import {
@@ -7,11 +9,40 @@ import {
   PROTOCOL_VERSION,
   resolvePrintLimits,
 } from '../src/index.js'
+import { TransportUnavailable } from '../src/sdk/client/errors.js'
 import { createDesktopService } from '../src/server.js'
-import { createDesktopSession } from '../src/web.js'
+import { createDesktopSession, DesktopClientError } from '../src/web.js'
 import { memoryTransport } from './transport.js'
 
 const origin = 'https://print.example.com'
+
+/** 以原始信封调用服务，用于绕过 SDK 直接验证服务行为。 */
+function createRawClient(transport: TextTransport) {
+  const waiting = new Map<string, (response: Response) => void>()
+  transport.subscribe({
+    close() {
+      for (const resolve of waiting.values()) {
+        resolve({
+          error: { code: 'INTERNAL_ERROR', message: 'Connection closed' },
+          id: '',
+          ok: false,
+        })
+      }
+      waiting.clear()
+    },
+    message(text) {
+      const response = parseResponse(JSON.parse(text))
+      waiting.get(response.id)?.(response)
+    },
+  })
+
+  return (id: string, method: string, params: unknown = {}) => {
+    return new Promise<Response>((resolve) => {
+      waiting.set(id, resolve)
+      transport.send(JSON.stringify({ id, method, params }))
+    })
+  }
+}
 
 /** 以真实会话和内存信任存储构造测试服务。 */
 function makeService(override: Partial<DesktopServiceOptions> = {}) {
@@ -26,7 +57,12 @@ function makeService(override: Partial<DesktopServiceOptions> = {}) {
     generatePairingCode: () => '123456',
     getJob: async () => null,
     listPrinters: () => [
-      { description: '', displayName: 'Office', name: 'office' },
+      {
+        description: '',
+        displayName: 'Office',
+        isDefault: true,
+        name: 'office',
+      },
     ],
     service: { name: 'Test', version: '1.0.0' },
     submitJob: () => {
@@ -56,6 +92,228 @@ function makeService(override: Partial<DesktopServiceOptions> = {}) {
 }
 
 describe('desktop SDK over text transport', () => {
+  it('finds printers and submits to the selected or system default printer', async () => {
+    const submitJob = vi.fn((_trustId: string, request: PrintRequest) => {
+      return {
+        createdAt: 1,
+        id: 'job-1',
+        printerName: request.printerName,
+        sequence: 1,
+        source: 'web',
+        status: 'queued' as const,
+        updatedAt: 1,
+        warnings: [],
+      }
+    })
+    const { openTransport, service } = makeService({
+      listPrinters: () => [
+        {
+          description: '',
+          displayName: 'Office',
+          isDefault: true,
+          name: 'office',
+        },
+        {
+          description: '',
+          displayName: 'Microsoft Print to PDF',
+          isDefault: false,
+          name: 'pdf',
+        },
+      ],
+      submitJob,
+    })
+    const client = createDesktopSession({
+      autoReconnect: false,
+      openTransport,
+      url: 'memory',
+    })
+    try {
+      await client.connect()
+      await client.pair(service.createPairing().code)
+      const printers = await client.listPrinters()
+      expect(printers.default()).toBe(printers[0])
+      expect(printers.at(1)).toBe(printers.find(/microsoft.*pdf/gi))
+      expect(printers.index(1)).toBe(printers[1])
+      expect(printers.index(-1)).toBe(printers[1])
+      expect(printers.index(2)).toBeUndefined()
+      expect(printers.find(/microsoft.*pdf/gi)).toBe(printers[1])
+      expect(printers.find(/pdf/gy)).toBe(printers[1])
+      expect(printers.find(/print/y)).toBeUndefined()
+      expect(printers.find((printer) => printer.name === 'pdf')).toBe(
+        printers[1],
+      )
+      expect(printers.find(/missing/)).toBeUndefined()
+      const options = { input: { order: 1 }, template: { pages: [{}] } }
+      await printers[1].submit(options)
+      await client.submit({ ...options, copies: 2 })
+      expect(submitJob).toHaveBeenNthCalledWith(1, 'trust-1', {
+        copies: 1,
+        document: options.template,
+        idempotencyKey: expect.any(String),
+        input: options.input,
+        printerName: 'pdf',
+      })
+      expect(submitJob).toHaveBeenNthCalledWith(2, 'trust-1', {
+        copies: 2,
+        document: options.template,
+        idempotencyKey: expect.any(String),
+        input: options.input,
+        printerName: 'office',
+      })
+      expect(submitJob.mock.calls[0][1].idempotencyKey).not.toBe(
+        submitJob.mock.calls[1][1].idempotencyKey,
+      )
+    } finally {
+      client.dispose()
+      service.close()
+    }
+  })
+
+  it('waits for desktop selection and reports cancellation without submitting', async () => {
+    const printer = {
+      description: '',
+      displayName: 'Office',
+      isDefault: false,
+      name: 'office',
+    }
+    let choose: ((selected: null | typeof printer) => void) | undefined
+    const selectPrinter = vi.fn((_trust: TrustRecord, _signal: AbortSignal) => {
+      return new Promise<null | typeof printer>((resolve) => {
+        choose = resolve
+      })
+    })
+    const submitJob = vi.fn((_trustId: string, request: PrintRequest) => {
+      return {
+        createdAt: 1,
+        id: 'job-1',
+        printerName: request.printerName,
+        sequence: 1,
+        source: 'web',
+        status: 'queued' as const,
+        updatedAt: 1,
+        warnings: [],
+      }
+    })
+    const { openTransport, service } = makeService({
+      listPrinters: () => [printer],
+      selectPrinter,
+      submitJob,
+    })
+    const client = createDesktopSession({
+      autoReconnect: false,
+      openTransport,
+      url: 'memory',
+    })
+    const options = { input: {}, template: { pages: [{}] } }
+    try {
+      await client.connect()
+      await client.pair(service.createPairing().code, 'Alice')
+      expect((await client.listPrinters()).default()).toBeUndefined()
+      const selected = client.submit(options)
+      await vi.waitFor(() => expect(selectPrinter).toHaveBeenCalledTimes(1))
+      expect(selectPrinter.mock.calls[0][0]).toMatchObject({
+        account: 'Alice',
+        origin,
+      })
+      expect(submitJob).not.toHaveBeenCalled()
+      choose?.(printer)
+      await expect(selected).resolves.toMatchObject({ printerName: 'office' })
+      const cancelled = client.submit(options)
+      await vi.waitFor(() => expect(selectPrinter).toHaveBeenCalledTimes(2))
+      choose?.(null)
+      await expect(cancelled).rejects.toMatchObject({
+        code: 'PRINTER_SELECTION_CANCELLED',
+      })
+      expect(submitJob).toHaveBeenCalledTimes(1)
+    } finally {
+      choose?.(null)
+      client.dispose()
+      service.close()
+    }
+  })
+
+  it('aborts a pending printer selection when the connection closes', async () => {
+    let signal: AbortSignal | undefined
+    const selectPrinter = vi.fn(
+      (_trust: TrustRecord, currentSignal: AbortSignal) => {
+        signal = currentSignal
+        return new Promise<null>(() => {})
+      },
+    )
+    const submitJob = vi.fn(() => {
+      throw new Error('Unexpected job')
+    })
+    const { openTransport, service } = makeService({
+      listPrinters: () => [],
+      selectPrinter,
+      submitJob,
+    })
+    const client = createDesktopSession({
+      autoReconnect: false,
+      openTransport,
+      url: 'memory',
+    })
+    try {
+      await client.connect()
+      await client.pair(service.createPairing().code)
+      const submission = client.submit({ input: {}, template: { pages: [{}] } })
+      const rejected = expect(submission).rejects.toThrow(
+        'Connection was disposed',
+      )
+      await vi.waitFor(() => expect(selectPrinter).toHaveBeenCalled())
+      client.dispose()
+      await rejected
+      expect(signal?.aborted).toBe(true)
+      expect(submitJob).not.toHaveBeenCalled()
+    } finally {
+      client.dispose()
+      service.close()
+    }
+  })
+
+  it('expires a desktop selection without submitting the job', async () => {
+    vi.useFakeTimers()
+    let signal: AbortSignal | undefined
+    const selectPrinter = vi.fn(
+      (_trust: TrustRecord, currentSignal: AbortSignal) => {
+        signal = currentSignal
+        return new Promise<null>(() => {})
+      },
+    )
+    const submitJob = vi.fn(() => {
+      throw new Error('Unexpected job')
+    })
+    const { openTransport, service } = makeService({
+      listPrinters: () => [],
+      selectPrinter,
+      submitJob,
+    })
+    const client = createDesktopSession({
+      autoReconnect: false,
+      openTransport,
+      timing: { heartbeatIntervalMs: 200_000 },
+      url: 'memory',
+    })
+    try {
+      await client.connect()
+      await client.pair(service.createPairing().code)
+      const submission = client.submit({ input: {}, template: { pages: [{}] } })
+      const rejected = expect(submission).rejects.toMatchObject({
+        code: 'PRINTER_SELECTION_EXPIRED',
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(selectPrinter).toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(120_000)
+      await rejected
+      expect(signal?.aborted).toBe(true)
+      expect(submitJob).not.toHaveBeenCalled()
+    } finally {
+      client.dispose()
+      service.close()
+      vi.useRealTimers()
+    }
+  })
+
   it('reports failed credential persistence, keeps the current trust usable and isolates subscribers on disposal', async () => {
     const { openTransport, service } = makeService()
     const storageFailure = new Error('Storage unavailable')
@@ -201,47 +459,369 @@ describe('desktop SDK over text transport', () => {
     }
   })
 
-  it('bounds pending operations across disconnected sessions', async () => {
+  it('answers requests beyond a connection limit with SERVER_BUSY and leaves other connections alone', async () => {
     let release: (() => void) | undefined
-    const listPrinters = vi.fn(
-      () =>
+    const { openTransport, service } = makeService({
+      limits: { maxInFlightRequests: 1 },
+      listPrinters: () =>
         new Promise<[]>((resolve) => {
           release = () => resolve([])
         }),
-    )
-    const { openTransport, service } = makeService({
-      limits: { maxInFlightRequests: 1 },
-      listPrinters,
     })
-    const first = createDesktopSession({
-      autoReconnect: false,
-      openTransport,
-      url: 'memory',
-    })
-    const second = createDesktopSession({
+    const [browser, desktop] = memoryTransport()
+    service.accept(origin, desktop)
+    const send = createRawClient(browser)
+    const other = createDesktopSession({
       autoReconnect: false,
       openTransport,
       url: 'memory',
     })
     try {
-      await first.connect()
-      const { code } = service.createPairing()
-      await first.pair(code)
-      const pending = expect(first.listPrinters()).rejects.toThrow()
-      await vi.waitFor(() => expect(listPrinters).toHaveBeenCalled())
-      first.dispose()
-      await pending
-      await expect(second.connect()).rejects.toThrow()
+      await expect(
+        send('hello', 'hello', { protocol: PROTOCOL_VERSION }),
+      ).resolves.toMatchObject({
+        ok: true,
+      })
+      await expect(
+        send('pair', 'pair', {
+          account: '',
+          code: service.createPairing().code,
+        }),
+      ).resolves.toMatchObject({ ok: true })
+
+      const slow = send('slow', 'printers.list')
+      await expect(send('busy', 'ping')).resolves.toEqual({
+        error: { code: 'SERVER_BUSY', message: 'Too many concurrent requests' },
+        id: 'busy',
+        ok: false,
+      })
+
+      // 另一条连接不受影响，超额的连接在请求完成后恢复可用。
+      await other.connect()
+      await other.pair(service.createPairing().code)
+      await expect(other.ping()).resolves.toBeGreaterThan(0)
       release?.()
-      await vi.waitFor(async () => {
-        await second.connect()
-        expect(second.getStatus().state).toBe('pairing-required')
+      await expect(slow).resolves.toEqual({ id: 'slow', ok: true, result: [] })
+      await expect(send('again', 'ping')).resolves.toMatchObject({ ok: true })
+      expect(service.info().connections).toBe(2)
+    } finally {
+      release?.()
+      browser.close()
+      other.dispose()
+      service.close()
+    }
+  })
+
+  it('rejects a request beyond the negotiated message size without closing the connection', async () => {
+    const submitJob = vi.fn(() => {
+      throw new Error('Unexpected job')
+    })
+    const { openTransport, service } = makeService({
+      limits: { maxMessageBytes: 512 },
+      submitJob,
+    })
+    const client = createDesktopSession({
+      autoReconnect: false,
+      openTransport,
+      url: 'memory',
+    })
+    try {
+      await client.connect()
+      await client.pair(service.createPairing().code)
+
+      const oversized = await client
+        .submit({
+          copies: 1,
+          idempotencyKey: 'large',
+          input: {},
+          template: { pages: [{ pad: '界'.repeat(512) }] },
+        })
+        .catch((error: unknown) => error)
+      expect(oversized).toBeInstanceOf(DesktopClientError)
+      expect(oversized).toMatchObject({
+        message: 'Request exceeds the message size limit',
+      })
+      expect(submitJob).not.toHaveBeenCalled()
+      expect(client.getStatus()).toMatchObject({
+        lastError: null,
+        state: 'connected',
+      })
+      await expect(client.ping()).resolves.toBeGreaterThan(0)
+    } finally {
+      client.dispose()
+      service.close()
+    }
+  })
+
+  it('reports local validation failures as SDK errors without sending them', async () => {
+    const submitJob = vi.fn(() => {
+      throw new Error('Unexpected job')
+    })
+    const { openTransport, service } = makeService({ submitJob })
+    const client = createDesktopSession({
+      autoReconnect: false,
+      openTransport,
+      url: 'memory',
+    })
+    try {
+      await client.connect()
+      await client.pair(service.createPairing().code)
+
+      const missing = await client.getJob('').catch((error: unknown) => error)
+      const empty = await client
+        .submit({
+          copies: 1,
+          idempotencyKey: 'empty',
+          input: {},
+          template: { pages: [] },
+        })
+        .catch((error: unknown) => error)
+      for (const error of [missing, empty]) {
+        expect(error).toBeInstanceOf(DesktopClientError)
+        expect(error).toMatchObject({ message: 'Invalid request parameters' })
+      }
+      expect(submitJob).not.toHaveBeenCalled()
+      expect(client.getStatus().state).toBe('connected')
+    } finally {
+      client.dispose()
+      service.close()
+    }
+  })
+
+  it('queues requests beyond the negotiated in-flight limit instead of losing the connection', async () => {
+    let release: (() => void) | undefined
+    const { openTransport, service } = makeService({
+      limits: { maxInFlightRequests: 1 },
+      listPrinters: () =>
+        new Promise<[]>((resolve) => {
+          release = () => resolve([])
+        }),
+    })
+    const client = createDesktopSession({
+      autoReconnect: false,
+      openTransport,
+      url: 'memory',
+    })
+    try {
+      await client.connect()
+      await client.pair(service.createPairing().code)
+
+      const printers = client.listPrinters()
+      const job = client.getJob('missing')
+      await vi.waitFor(() => expect(release).toBeDefined())
+      release?.()
+      await expect(printers).resolves.toEqual([])
+      await expect(job).rejects.toMatchObject({ code: 'JOB_NOT_FOUND' })
+      expect(client.getStatus()).toMatchObject({
+        lastError: null,
+        state: 'connected',
       })
     } finally {
       release?.()
-      first.dispose()
-      second.dispose()
+      client.dispose()
       service.close()
+    }
+  })
+
+  it('completes a burst larger than the in-flight limit', async () => {
+    const { openTransport, service } = makeService()
+    const client = createDesktopSession({
+      autoReconnect: false,
+      openTransport,
+      url: 'memory',
+    })
+    try {
+      await client.connect()
+      await client.pair(service.createPairing().code)
+
+      const results = await Promise.allSettled(
+        Array.from({ length: 40 }, () => client.getJob('missing')),
+      )
+      for (const result of results) {
+        expect(result).toMatchObject({
+          reason: { code: 'JOB_NOT_FOUND' },
+          status: 'rejected',
+        })
+      }
+      expect(client.getStatus().state).toBe('connected')
+    } finally {
+      client.dispose()
+      service.close()
+    }
+  })
+
+  it('keeps a pairing code for other origins after one origin uses up its attempts', async () => {
+    const { openTransport, service } = makeService({
+      limits: { maxPairingAttempts: 2 },
+    })
+    const [attacker, desktop] = memoryTransport()
+    service.accept('https://attacker.example', desktop)
+    const send = createRawClient(attacker)
+    const client = createDesktopSession({
+      autoReconnect: false,
+      openTransport,
+      url: 'memory',
+    })
+    try {
+      await expect(
+        send('hello', 'hello', { protocol: PROTOCOL_VERSION }),
+      ).resolves.toMatchObject({ ok: true })
+      const { code } = service.createPairing()
+      for (const id of ['wrong-1', 'wrong-2']) {
+        await expect(
+          send(id, 'pair', { account: '', code: '000000' }),
+        ).resolves.toMatchObject({
+          error: { code: 'PAIRING_INVALID' },
+          ok: false,
+        })
+      }
+
+      // 用完次数的来源即使拿到正确的码也不能配对，配对码本身仍然有效。
+      await expect(
+        send('correct', 'pair', { account: '', code }),
+      ).resolves.toMatchObject({
+        error: { code: 'PAIRING_INVALID' },
+        ok: false,
+      })
+      expect(service.info().pairing).not.toBeNull()
+
+      await client.connect()
+      await expect(client.pair(code)).resolves.toMatchObject({
+        trustId: 'trust-1',
+      })
+      expect(service.info().trusts).toMatchObject([{ origin }])
+    } finally {
+      attacker.close()
+      client.dispose()
+      service.close()
+    }
+  })
+
+  it('rejects pairing labels with control characters before sending them', async () => {
+    const approve = vi.fn(async () => true)
+    const { openTransport, service } = makeService({ approve })
+    const client = createDesktopSession({
+      autoReconnect: false,
+      openTransport,
+      url: 'memory',
+    })
+    try {
+      await client.connect()
+      const { code } = service.createPairing()
+      const forged = `alice\n\n${'系'.repeat(100)}\u202E`
+
+      await expect(client.pair(code, forged)).rejects.toMatchObject({
+        message: 'Invalid request parameters',
+      })
+      expect(approve).not.toHaveBeenCalled()
+      expect(service.info().pairing).not.toBeNull()
+
+      await expect(client.pair(code, 'alice')).resolves.toMatchObject({
+        trustId: 'trust-1',
+      })
+      expect(approve).toHaveBeenCalledWith({ account: 'alice', origin })
+    } finally {
+      client.dispose()
+      service.close()
+    }
+  })
+
+  it('records the reason when the service closes the connection', async () => {
+    const { openTransport, service } = makeService()
+    const client = createDesktopSession({
+      autoReconnect: false,
+      openTransport,
+      url: 'memory',
+    })
+    try {
+      await client.connect()
+      const { trustId } = await client.pair(service.createPairing().code)
+
+      service.revoke(trustId)
+      await vi.waitFor(() =>
+        expect(client.getStatus()).toMatchObject({
+          lastClose: { kind: 'policy', message: 'Trust revoked' },
+          lastError: 'Desktop client disconnected',
+          state: 'disconnected',
+        }),
+      )
+
+      // 快照之间相互隔离，监听器修改关闭原因不影响其他调用方。
+      const close = client.getStatus().lastClose
+      if (close) {
+        close.message = 'changed'
+      }
+      expect(client.getStatus().lastClose?.message).toBe('Trust revoked')
+    } finally {
+      client.dispose()
+      service.close()
+    }
+  })
+
+  it('backs off automatic reconnects while the service is unreachable', async () => {
+    vi.useFakeTimers()
+    let attempts = 0
+    const client = createDesktopSession({
+      openTransport: () => {
+        attempts += 1
+        return Promise.reject(new TransportUnavailable())
+      },
+      url: 'memory',
+    })
+    try {
+      await client.connect().catch(() => undefined)
+      const delays = [3000, 6000, 12_000, 24_000, 30_000, 30_000]
+      for (const [index, delay] of delays.entries()) {
+        expect(attempts).toBe(index + 1)
+        await vi.advanceTimersByTimeAsync(delay - 1)
+        expect(attempts).toBe(index + 1)
+        await vi.advanceTimersByTimeAsync(1)
+      }
+
+      expect(attempts).toBe(delays.length + 1)
+      expect(client.getStatus().lastError).toBe('Desktop client is unavailable')
+      client.dispose()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      client.dispose()
+      vi.useRealTimers()
+    }
+  })
+
+  it('restarts from the initial delay after a successful connection', async () => {
+    vi.useFakeTimers()
+    const { openTransport } = makeService()
+    let attempts = 0
+    let transport: TextTransport | undefined
+    const client = createDesktopSession({
+      openTransport: async () => {
+        attempts += 1
+        if (attempts < 3) {
+          throw new TransportUnavailable()
+        }
+
+        transport = await openTransport()
+        return transport
+      },
+      url: 'memory',
+    })
+    try {
+      await client.connect().catch(() => undefined)
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(attempts).toBe(2)
+      await vi.advanceTimersByTimeAsync(6000)
+      expect(attempts).toBe(3)
+      expect(client.getStatus().state).toBe('pairing-required')
+
+      // 握手成功后退避归零，之后的断线仍从初始间隔重连。
+      transport?.close()
+      await vi.advanceTimersByTimeAsync(2999)
+      expect(attempts).toBe(3)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(attempts).toBe(4)
+    } finally {
+      client.dispose()
+      vi.useRealTimers()
     }
   })
 
@@ -423,6 +1003,13 @@ describe('desktop SDK over text transport', () => {
         createDesktopSession({
           openTransport: () => new Promise(() => {}),
           timing: { requestTimeoutMs: 0 },
+          url: 'memory',
+        }),
+      ).toThrow(RangeError)
+      expect(() =>
+        createDesktopSession({
+          openTransport: () => new Promise(() => {}),
+          timing: { maxReconnectDelayMs: 1000 },
           url: 'memory',
         }),
       ).toThrow(RangeError)

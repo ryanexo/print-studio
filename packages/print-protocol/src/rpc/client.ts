@@ -6,11 +6,20 @@ import { parseResponse } from '../protocol/envelope.js'
 
 /** 单条 RPC 连接的本地失败。 */
 export class RpcClientError extends Error {
+  /** 连接因带原因的关闭而终止时，保存适配器还原的关闭原因。 */
+  readonly close?: TransportClose
+
   constructor(
-    readonly code: 'disconnected' | 'invalidResponse' | 'timeout',
-    cause?: unknown,
+    readonly code:
+      | 'disconnected'
+      | 'invalidParams'
+      | 'invalidResponse'
+      | 'timeout'
+      | 'tooLarge',
+    options?: { cause?: unknown; close?: TransportClose },
   ) {
-    super(code, { cause })
+    super(code, options)
+    this.close = options?.close
   }
 }
 
@@ -30,28 +39,58 @@ interface PendingRequest {
   timer: ReturnType<typeof setTimeout>
 }
 
+/** 已通过限制校验、等待在途名额的请求。 */
+interface WaitingRequest {
+  fail(error: unknown): void
+  maxInFlight: number
+  start(): void
+}
+
+/** 单次调用的等待时间和本地发送限制。 */
+export interface RpcInvokeOptions {
+  /** 序列化后的请求信封允许的最大 UTF-8 字节数；省略时不限制。 */
+  maxBytes?: number
+  /** 本连接允许的同时在途请求数；达到后新请求排队，名额释放后按先后顺序发出。 */
+  maxInFlight?: number
+  /** 发出请求后等待响应的毫秒数。 */
+  timeout: number
+}
+
 /** 在单条文本连接上关联 RPC 请求与响应。 */
 export interface RpcClient {
   close(error: unknown): void
   invoke<Params, Result>(
     method: Procedure<string, MethodAccess, Params, Result>,
     params: NoInfer<Params>,
-    timeout?: number,
+    options: RpcInvokeOptions,
   ): Promise<Result>
 }
 
-/** 创建 RPC 客户端。连接结束时同步清理该连接的挂起请求。 */
+/**
+ * 创建 RPC 客户端。连接结束时同步清理该连接的挂起和排队请求。
+ *
+ * @param transport - 已建立的文本连接。
+ * @param onClose - 连接终止时收到本地失败。
+ * @returns 可发起调用的 RPC 客户端。
+ * @example
+ * ```ts
+ * const client = createRpcClient(transport, console.error)
+ * const result = await client.invoke(hello, { protocol: 2 }, { timeout: 5000 })
+ * ```
+ */
 export function createRpcClient(
   transport: TextTransport,
   onClose: (error: RpcClientError) => void,
 ): RpcClient {
   const pending = new Map<string, PendingRequest>()
+  const waiting: WaitingRequest[] = []
   let nextId = 0
   let closed = false
+  let pumping = false
 
   const unsubscribe = transport.subscribe({
-    close() {
-      const error = new RpcClientError('disconnected')
+    close(reason) {
+      const error = new RpcClientError('disconnected', { close: reason })
       if (finish(error)) {
         onClose(error)
       }
@@ -74,6 +113,9 @@ export function createRpcClient(
     }
 
     pending.clear()
+    for (const request of waiting.splice(0)) {
+      request.fail(error)
+    }
     return true
   }
 
@@ -85,6 +127,48 @@ export function createRpcClient(
       } finally {
         onClose(error)
       }
+    }
+  }
+
+  /** 在途名额释放后，按先后顺序发出等待中的请求。 */
+  function pump(): void {
+    if (pumping) {
+      return
+    }
+
+    pumping = true
+    try {
+      while (waiting.length > 0 && pending.size < waiting[0].maxInFlight) {
+        waiting.shift()?.start()
+      }
+    } finally {
+      pumping = false
+    }
+  }
+
+  /** 发送已序列化的请求并登记超时；响应、超时和断开都会结束它在途状态。 */
+  function send(
+    id: string,
+    text: string,
+    complete: PendingRequest['complete'],
+    reject: PendingRequest['reject'],
+    timeout: number,
+  ): void {
+    const timer = setTimeout(() => {
+      pending.delete(id)
+      reject(new RpcClientError('timeout'))
+      pump()
+    }, timeout)
+
+    pending.set(id, { complete, reject, timer })
+
+    try {
+      transport.send(text)
+    } catch (cause) {
+      failConnection(new RpcClientError('disconnected', { cause }), {
+        kind: 'internal',
+        message: 'Send failed',
+      })
     }
   }
 
@@ -107,8 +191,10 @@ export function createRpcClient(
           new RpcResponseError(response.error.code, response.error.message),
         )
       }
+
+      pump()
     } catch (cause) {
-      failConnection(new RpcClientError('invalidResponse', cause), {
+      failConnection(new RpcClientError('invalidResponse', { cause }), {
         kind: 'protocol',
         message: 'Invalid response',
       })
@@ -121,49 +207,57 @@ export function createRpcClient(
         transport.close()
       }
     },
-    async invoke(method, params, timeout = 15_000) {
+    async invoke<Params, Result>(
+      method: Procedure<string, MethodAccess, Params, Result>,
+      params: NoInfer<Params>,
+      options: RpcInvokeOptions,
+    ) {
       if (closed) {
         throw new RpcClientError('disconnected')
       }
 
-      const id = String(nextId++)
-      const text = JSON.stringify({
-        id,
-        method: method.name,
-        params: method.params(params),
-      })
-
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          pending.delete(id)
-          reject(new RpcClientError('timeout'))
-        }, timeout)
-
-        pending.set(id, {
-          complete(value) {
-            try {
-              resolve(method.result(value))
-            } catch (cause) {
-              const error = new RpcClientError('invalidResponse', cause)
-              reject(error)
-              failConnection(error, {
-                kind: 'protocol',
-                message: 'Invalid result',
-              })
-            }
-          },
-          reject,
-          timer,
+      let id: string
+      let text: string
+      try {
+        id = String(nextId++)
+        text = JSON.stringify({
+          id,
+          method: method.name,
+          params: method.params(params),
         })
+      } catch (cause) {
+        throw new RpcClientError('invalidParams', { cause })
+      }
 
-        try {
-          transport.send(text)
-        } catch (cause) {
-          failConnection(new RpcClientError('disconnected', cause), {
-            kind: 'internal',
-            message: 'Send failed',
-          })
+      if (
+        options.maxBytes !== undefined &&
+        new TextEncoder().encode(text).byteLength > options.maxBytes
+      ) {
+        throw new RpcClientError('tooLarge')
+      }
+
+      return new Promise<Result>((resolve, reject) => {
+        function deliver(value: unknown): void {
+          try {
+            resolve(method.result(value))
+          } catch (cause) {
+            const error = new RpcClientError('invalidResponse', { cause })
+            reject(error)
+            failConnection(error, {
+              kind: 'protocol',
+              message: 'Invalid result',
+            })
+          }
         }
+
+        waiting.push({
+          fail: reject,
+          maxInFlight: options.maxInFlight ?? Infinity,
+          start() {
+            send(id, text, deliver, reject, options.timeout)
+          },
+        })
+        pump()
       })
     },
   }

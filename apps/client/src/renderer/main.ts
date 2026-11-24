@@ -2,6 +2,7 @@ import { createApp, defineComponent, h, ref } from 'vue'
 
 import { desktopI18n, trans } from './locales/runtime'
 import { createDesktopPanels } from './panels'
+import { PrinterSelectionDialog } from './printer-selection-dialog'
 import { useDesktopWorkspace } from './use-desktop-workspace'
 import './style.css'
 
@@ -10,7 +11,17 @@ const App = defineComponent({
   setup() {
     const host = ref<HTMLElement>()
     const workspace = useDesktopWorkspace(host, window.desktop)
-    const { error, open, run, save, section, showPrinters } = workspace
+    const {
+      completePrinterSelection,
+      error,
+      open,
+      printerSelection,
+      run,
+      save,
+      section,
+      selectionPrinter,
+      showPrinters,
+    } = workspace
     const panels = createDesktopPanels(workspace)
 
     return () =>
@@ -66,6 +77,18 @@ const App = defineComponent({
                 ...panels[section.value](),
               ]),
         ]),
+        printerSelection.value
+          ? h(PrinterSelectionDialog, {
+              key: printerSelection.value.id,
+              onComplete: (name: null | string) =>
+                void run(() => completePrinterSelection(name)),
+              onSelect: (name: string) => {
+                selectionPrinter.value = name
+              },
+              request: printerSelection.value,
+              selectedName: selectionPrinter.value,
+            })
+          : null,
       ])
   },
 })

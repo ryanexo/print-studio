@@ -1,8 +1,28 @@
 import type { ServiceLimits } from '../../protocol/limits.js'
 import type { Result } from '../../protocol/methods/index.js'
-import type { PrintRequest } from '../../protocol/print.js'
-import type { OpenTransport } from '../../rpc/transport.js'
+import type { PrintDocument } from '../../protocol/print.js'
+import type { OpenTransport, TransportClose } from '../../rpc/transport.js'
 import type { ConnectionMessage } from './errors.js'
+import type { Printers } from './printers.js'
+
+/**
+ * 网页提交打印任务的参数。
+ *
+ * @example
+ * ```ts
+ * const options = { template, input, copies: 2 }
+ * ```
+ */
+export interface PrintOptions {
+  /** 打印份数，省略时为 1。 */
+  copies?: number
+  /** 本次提交的去重键；省略时为每次调用生成唯一键。 */
+  idempotencyKey?: string
+  /** 提供给模板渲染器的打印数据。 */
+  input: Record<string, unknown>
+  /** 要打印的模板。 */
+  template: PrintDocument
+}
 
 /**
  * 客户端连接状态。`connected` 已认证，可打印；`pairing-required` 已协商，等待配对；
@@ -13,6 +33,15 @@ export type ConnectionState =
 
 /** 当前连接状态的只读快照。 */
 export interface ConnectionSnapshot {
+  /**
+   * 最近一次连接终止的原因，包含类别和对端或传输给出的说明；没有可报告的原因时为 `null`。
+   *
+   * @example
+   * ```ts
+   * if (snapshot.lastClose?.message === 'Trust revoked') showPairing()
+   * ```
+   */
+  readonly lastClose: null | TransportClose
   /** 最近记录的连接错误文案；没有时为 `null`。 */
   readonly lastError: null | string
   /** 最近一次成功心跳返回的服务端 Unix 毫秒时间戳；没有时为 `null`。 */
@@ -45,9 +74,11 @@ export interface ClientTimingOptions {
   connectTimeoutMs: number
   /** 连续心跳之间的间隔，默认 15000。 */
   heartbeatIntervalMs: number
+  /** 自动重连退避后的最长间隔，默认 30000；不得小于 `reconnectDelayMs`。 */
+  maxReconnectDelayMs: number
   /** 等待配对确认的最长时间，默认 125000。 */
   pairingTimeoutMs: number
-  /** 断线后自动重连的等待时间，默认 3000。 */
+  /** 断线后首次自动重连的等待时间，默认 3000；连续失败时逐次翻倍，最长为 `maxReconnectDelayMs`。 */
   reconnectDelayMs: number
   /** 一般请求的最长等待时间，默认 15000。 */
   requestTimeoutMs: number
@@ -65,7 +96,7 @@ export interface DesktopSessionOptions {
   onError?: (error: unknown) => void
   /** 打开会话所需的文本连接；每次重新连接时调用。 */
   openTransport: OpenTransport
-  /** 本地超时、心跳和重连参数；各项必须是正整数。 */
+  /** 本地超时、心跳和重连参数；各项必须是正整数，`maxReconnectDelayMs` 不得小于 `reconnectDelayMs`。 */
   timing?: Partial<ClientTimingOptions>
   /** 在连接快照中展示的地址；实际传输端点由 `openTransport` 决定。 */
   url: string
@@ -113,10 +144,10 @@ export interface DesktopClient {
   /**
    * 枚举桌面宿主提供的打印队列。
    *
-   * @returns 打印机列表；提交时使用条目的 `name`，而非显示名。
+   * @returns 关联当前连接的打印机列表，可查找默认打印机或直接提交任务。
    * @throws 连接未获认证或请求失败时，Promise 拒绝。
    */
-  listPrinters(): Promise<Result<'printers.list'>>
+  listPrinters(): Promise<Printers>
   /**
    * 向桌面端申请授权。批准后，当前会话进入 `connected`，SDK 尝试保存凭据供以后重连。
    *
@@ -149,20 +180,18 @@ export interface DesktopClient {
    */
   reconnect(): Promise<void>
   /**
-   * 向已认证的桌面服务提交任务。返回任务快照不代表纸张已打印。
+   * 使用系统默认打印机提交任务；没有默认打印机时在桌面端选择。
    *
-   * @param request - 模板、渲染数据、队列名称、份数与业务去重键。
+   * @param options - 模板、打印数据及可选的份数和业务去重键。
    * @returns 宿主返回的任务快照；用其 `id` 调用 `getJob()` 查询进度。
-   * @throws 参数无效、连接未获认证、请求超时或服务端拒绝时，Promise 拒绝。
+   * @throws 参数无效、连接未获认证、选择取消或超时、请求失败时，Promise 拒绝。
    * @example
    * ```ts
-   * const job = await client.submit({
-   *   copies: 1, document, idempotencyKey: orderId, input, printerName,
-   * })
+   * const job = await client.submit({ template, input })
    * const current = await client.getJob(job.id)
    * ```
    */
-  submit(request: PrintRequest): Promise<Result<'jobs.submit'>>
+  submit(options: PrintOptions): Promise<Result<'jobs.submit'>>
   /**
    * 立即提供当前快照，并在此后状态更新时通知监听器。
    *

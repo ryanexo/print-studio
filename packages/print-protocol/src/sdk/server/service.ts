@@ -1,7 +1,9 @@
+import type { ResolveAccess } from '../../rpc/server.js'
 import type { TextTransport, TransportClose } from '../../rpc/transport.js'
-import type { ServerSession } from './session.js'
+import type { ServerSession, SessionContexts } from './session.js'
 import type { DesktopService, DesktopServiceOptions } from './types.js'
 
+import { ProtocolError } from '../../protocol/errors.js'
 import { resolveServiceLimits } from '../../protocol/limits.js'
 import { hello } from '../../protocol/methods/session.js'
 import { PROTOCOL_VERSION } from '../../protocol/version.js'
@@ -15,6 +17,17 @@ import { createServerSession } from './session.js'
 const AUTH_TIMEOUT_MS = PAIRING_TTL_MS + 30_000
 
 type Disconnect = (reason?: TransportClose) => void
+
+/** 连接的在途请求达到上限后，各访问级别一律以 `SERVER_BUSY` 拒绝新请求。 */
+const busyAccess: ResolveAccess<SessionContexts> = {
+  authenticated: rejectBusy,
+  handshake: rejectBusy,
+  negotiated: rejectBusy,
+}
+
+function rejectBusy(): never {
+  throw new ProtocolError('SERVER_BUSY')
+}
 
 /**
  * 创建与监听器无关的桌面打印服务。SDK 分派协议请求、校验权限并管理配对，宿主提供打印与存储能力。
@@ -46,7 +59,6 @@ export function createDesktopService(
   const pairing = createPairingManager(options, limits.maxPairingAttempts)
   const report = createErrorReporter(options.onError)
   const heartbeat: { time: null | number } = { time: null }
-  let inFlight = 0
   let running = true
 
   const dispatch = createRpcDispatcher(
@@ -78,6 +90,7 @@ export function createDesktopService(
     }
 
     const session = createServerSession(origin)
+    let inFlight = 0
     let timeout = setTimeout(checkAuthentication, AUTH_TIMEOUT_MS)
 
     function checkAuthentication(): void {
@@ -100,7 +113,6 @@ export function createDesktopService(
         close: detach,
         message(text) {
           if (
-            inFlight >= limits.maxInFlightRequests ||
             new TextEncoder().encode(text).byteLength > limits.maxMessageBytes
           ) {
             disconnect({ kind: 'policy', message: 'Resource limit reached' })
@@ -124,6 +136,7 @@ export function createDesktopService(
         return false
       }
 
+      session.close()
       clearTimeout(timeout)
       unsubscribe?.()
       log(`网页断开：${origin}`)
@@ -140,6 +153,7 @@ export function createDesktopService(
       }
     }
 
+    /** 分派一条请求；该连接的在途请求超过上限时，新请求以 `SERVER_BUSY` 应答，连接保持。 */
     async function respond(text: string): Promise<void> {
       if (!sessions.has(session)) {
         return
@@ -148,7 +162,10 @@ export function createDesktopService(
       inFlight += 1
       let result: Awaited<ReturnType<typeof dispatch>>
       try {
-        result = await dispatch(text, session.access)
+        result = await dispatch(
+          text,
+          inFlight > limits.maxInFlightRequests ? busyAccess : session.access,
+        )
       } finally {
         inFlight -= 1
       }

@@ -19,6 +19,7 @@ export {
   DesktopClientError,
   DesktopClientResponseError,
 } from './sdk/client/errors.js'
+export type { Printer, Printers } from './sdk/client/printers.js'
 export { createDesktopSession } from './sdk/client/session.js'
 export type {
   ClientTimingOptions,
@@ -28,6 +29,7 @@ export type {
   DesktopClient,
   DesktopSessionOptions,
   PairingResult,
+  PrintOptions,
 } from './sdk/client/types.js'
 
 /** 浏览器连接、凭据存储与诊断选项。 */

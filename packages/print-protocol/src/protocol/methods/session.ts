@@ -1,4 +1,4 @@
-import { empty, integer, record, text } from '../decode.js'
+import { empty, integer, invalid, record, text } from '../decode.js'
 import { decodeServiceLimits } from '../limits.js'
 import { defineProcedure } from '../procedure.js'
 
@@ -16,6 +16,20 @@ function service(value: unknown) {
 /** 解码相应会话的信任标识。 */
 function authentication(value: unknown) {
   return { trustId: text(record(value).trustId, 1, 128) }
+}
+
+/** 不允许出现在账户标签中的字符：控制字符、行段分隔符，以及会改变显示方向的双向控制符。 */
+const forbiddenLabelCharacters =
+  /[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u
+
+/** 解码供桌面端审批界面展示的账户标签。 */
+function account(value: unknown): string {
+  const label = text(value, 0, 256).trim()
+  if (forbiddenLabelCharacters.test(label)) {
+    invalid()
+  }
+
+  return text(label, 0, 128)
 }
 
 export const hello = defineProcedure(
@@ -42,7 +56,7 @@ export const pair = defineProcedure(
   (value) => {
     const entry = record(value)
     return {
-      account: text(text(entry.account, 0, 256).trim(), 0, 128),
+      account: account(entry.account),
       code: text(entry.code, 0, 32).replace(/\s/g, ''),
     }
   },

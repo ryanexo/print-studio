@@ -35,6 +35,14 @@
       "restartNotice": "非本机监听需要 TLS。保存后服务会重新启动。",
       "save": "保存配置"
     },
+    "selection": {
+      "title": "选择打印机",
+      "origin": "请求来源：{origin}",
+      "account": "账号标识：{account}",
+      "empty": "没有可用的打印机，请安装打印机后重试。",
+      "cancel": "取消",
+      "confirm": "打印"
+    },
     "printers": {
       "title": "打印机与打印设置",
       "printer": "打印机",

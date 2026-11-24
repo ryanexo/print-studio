@@ -10,7 +10,7 @@ type SessionPhase =
 
 /** 根据方法的访问级别选择可供处理器使用的会话上下文。 */
 export type SessionContexts = {
-  authenticated: TrustRecord
+  authenticated: { signal: AbortSignal; trust: TrustRecord }
   handshake: ServerSession
   negotiated: ServerSession
 }
@@ -20,6 +20,7 @@ export interface ServerSession {
   readonly access: ResolveAccess<SessionContexts>
   authenticate(trust: TrustRecord): void
   beginPairing(): void
+  close(): void
   finishPairing(): void
   markReady(): void
   readonly origin: string
@@ -30,6 +31,7 @@ export interface ServerSession {
 /** 创建握手、配对和认证的会话状态及访问规则。 */
 export function createServerSession(origin: string): ServerSession {
   let phase: SessionPhase = { kind: 'initial' }
+  const controller = new AbortController()
 
   const session: ServerSession = {
     access: {
@@ -38,7 +40,7 @@ export function createServerSession(origin: string): ServerSession {
         if (phase.kind !== 'authenticated') {
           throw new ProtocolError('AUTHENTICATION_REQUIRED')
         }
-        return phase.trust
+        return { signal: controller.signal, trust: phase.trust }
       },
       handshake() {
         return session
@@ -56,6 +58,9 @@ export function createServerSession(origin: string): ServerSession {
     },
     beginPairing() {
       phase = { kind: 'pairing', startedAt: Date.now() }
+    },
+    close() {
+      controller.abort()
     },
     finishPairing() {
       if (phase.kind === 'pairing') {

@@ -17,6 +17,15 @@ const double = defineProcedure(
   (value) => integer(value),
 )
 
+const blob = defineProcedure(
+  'test.blob',
+  'authenticated',
+  (value) => record(value),
+  (value) => value,
+)
+
+const immediate = { timeout: 1000 }
+
 afterEach(() => vi.useRealTimers())
 
 describe('RPC over text transport', () => {
@@ -98,14 +107,14 @@ describe('RPC over text transport', () => {
         ids.push(parseRequest(JSON.parse(text)).id)
       },
     })
-    const first = client.invoke(double, { value: 2 })
-    const second = client.invoke(double, { value: 3 })
+    const first = client.invoke(double, { value: 2 }, immediate)
+    const second = client.invoke(double, { value: 3 }, immediate)
     peer.send(JSON.stringify({ id: ids[1], ok: true, result: 6 }))
     peer.send(JSON.stringify({ id: ids[0], ok: true, result: 4 }))
     await expect(Promise.all([first, second])).resolves.toEqual([4, 6])
 
     const expired = expect(
-      client.invoke(double, { value: 2 }, 100),
+      client.invoke(double, { value: 2 }, { timeout: 100 }),
     ).rejects.toMatchObject({ code: 'timeout' })
     await vi.advanceTimersByTimeAsync(100)
     await expired
@@ -113,7 +122,7 @@ describe('RPC over text transport', () => {
     expect(onClose).not.toHaveBeenCalled()
 
     const pending = expect(
-      client.invoke(double, { value: 3 }),
+      client.invoke(double, { value: 3 }, immediate),
     ).rejects.toMatchObject({ code: 'disconnected' })
     peer.close()
     await pending
@@ -134,14 +143,128 @@ describe('RPC over text transport', () => {
       },
     })
     const first = expect(
-      client.invoke(double, { value: 2 }),
+      client.invoke(double, { value: 2 }, immediate),
     ).rejects.toMatchObject({ code: 'invalidResponse' })
     const second = expect(
-      client.invoke(double, { value: 3 }),
+      client.invoke(double, { value: 3 }, immediate),
     ).rejects.toMatchObject({ code: 'invalidResponse' })
     peer.send(JSON.stringify({ id: ids[0], ok: true, result: {} }))
     await Promise.all([first, second])
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('rejects invalid parameters and oversized requests locally and keeps the connection', async () => {
+    const [transport, peer] = memoryTransport()
+    const sent: string[] = []
+    peer.subscribe({
+      close() {},
+      message(text) {
+        sent.push(text)
+      },
+    })
+    const onClose = vi.fn()
+    const client = createRpcClient(transport, onClose)
+    const circular: Record<string, unknown> = {}
+    circular.self = circular
+
+    await expect(client.invoke(double, {}, immediate)).rejects.toMatchObject({
+      code: 'invalidParams',
+    })
+    await expect(
+      client.invoke(blob, circular, immediate),
+    ).rejects.toMatchObject({ code: 'invalidParams' })
+    await expect(
+      client.invoke(double, { value: 2 }, { maxBytes: 10, timeout: 1000 }),
+    ).rejects.toMatchObject({ code: 'tooLarge' })
+    expect(sent).toEqual([])
+    expect(onClose).not.toHaveBeenCalled()
+
+    const reply = client.invoke(
+      double,
+      { value: 2 },
+      { maxBytes: 64, timeout: 1000 },
+    )
+    const request = parseRequest(JSON.parse(sent[0]))
+    peer.send(JSON.stringify({ id: request.id, ok: true, result: 4 }))
+    await expect(reply).resolves.toBe(4)
+  })
+
+  it('queues requests beyond the in-flight limit and starts their timeout once sent', async () => {
+    vi.useFakeTimers()
+    const [transport, peer] = memoryTransport()
+    const client = createRpcClient(transport, vi.fn())
+    const ids: string[] = []
+    peer.subscribe({
+      close() {},
+      message(text) {
+        ids.push(parseRequest(JSON.parse(text)).id)
+      },
+    })
+    const limited = { maxInFlight: 1, timeout: 1000 }
+
+    const first = client.invoke(double, { value: 2 }, limited)
+    const second = client.invoke(double, { value: 3 }, limited)
+    expect(ids).toHaveLength(1)
+
+    // 排队期间不计时，发出后才开始计算超时。
+    await vi.advanceTimersByTimeAsync(900)
+    peer.send(JSON.stringify({ id: ids[0], ok: true, result: 4 }))
+    await expect(first).resolves.toBe(4)
+    expect(ids).toHaveLength(2)
+
+    await vi.advanceTimersByTimeAsync(900)
+    peer.send(
+      JSON.stringify({
+        error: { code: 'INTERNAL_ERROR', message: 'Request failed' },
+        id: ids[1],
+        ok: false,
+      }),
+    )
+    await expect(second).rejects.toMatchObject({ code: 'INTERNAL_ERROR' })
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('keeps later requests behind queued requests with a stricter limit', async () => {
+    const [transport, peer] = memoryTransport()
+    const client = createRpcClient(transport, vi.fn())
+    const ids: string[] = []
+    peer.subscribe({
+      close() {},
+      message(text) {
+        ids.push(parseRequest(JSON.parse(text)).id)
+      },
+    })
+
+    const limited = { maxInFlight: 1, timeout: 1000 }
+    const first = client.invoke(double, { value: 2 }, limited)
+    const second = client.invoke(double, { value: 3 }, limited)
+    const third = client.invoke(double, { value: 4 }, immediate)
+    expect(ids).toEqual(['0'])
+
+    peer.send(JSON.stringify({ id: ids[0], ok: true, result: 4 }))
+    expect(ids).toEqual(['0', '1', '2'])
+    peer.send(JSON.stringify({ id: ids[1], ok: true, result: 6 }))
+    peer.send(JSON.stringify({ id: ids[2], ok: true, result: 8 }))
+    await expect(Promise.all([first, second, third])).resolves.toEqual([
+      4, 6, 8,
+    ])
+  })
+
+  it('fails queued requests with the error that closes the connection', async () => {
+    const [transport, peer] = memoryTransport()
+    const client = createRpcClient(transport, vi.fn())
+    peer.subscribe({ close() {}, message() {} })
+    const limited = { maxInFlight: 1, timeout: 1000 }
+    const reason = new Error('disposed')
+
+    const first = expect(
+      client.invoke(double, { value: 2 }, limited),
+    ).rejects.toBe(reason)
+    const second = expect(
+      client.invoke(double, { value: 3 }, limited),
+    ).rejects.toBe(reason)
+    client.close(reason)
+    await Promise.all([first, second])
   })
 })
