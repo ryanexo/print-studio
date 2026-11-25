@@ -3,6 +3,8 @@ import type { PrintLimits, ServiceLimits } from '@printstack/print-protocol'
 import { app, dialog } from 'electron'
 import { join } from 'node:path'
 
+import type { JobRetention } from '@/main/core/queue'
+
 import { createJobQueue } from '@/main/core/queue'
 
 import { createServiceContainer } from './application/lifecycle'
@@ -23,12 +25,17 @@ import { openTrustStore } from './storage/trust'
 import { createConnectionServer } from './transport/server'
 import { createDesktopWindow } from './window'
 
+/** 关闭时等待服务停止的最长时间；超时后强制退出，在途提交按启动恢复转为 unknown。 */
+const QUIT_FORCE_EXIT_MS = 15_000
+
 /** 桌面应用启动时的队列和连接服务资源限制。 */
 interface ClientRuntimeOptions {
   limits?: {
     print?: Partial<PrintLimits>
     service?: Partial<Omit<ServiceLimits, 'print'>>
   }
+  /** 终态任务的内容与记录保留策略。 */
+  retention?: Partial<JobRetention>
 }
 
 /** 桌面应用运行期间持有的服务。 */
@@ -57,6 +64,7 @@ async function start(options: ClientRuntimeOptions = {}): Promise<void> {
   const services = createServiceContainer<ClientServices>()
   let pairingApprovalService:
     ReturnType<typeof createPairingApproval> | undefined
+  let connectionService: ClientServices['connection'] | undefined
 
   services.register(
     'windows',
@@ -94,7 +102,10 @@ async function start(options: ClientRuntimeOptions = {}): Promise<void> {
       return createDesktopWindow(
         root,
         mainFile,
-        () => pairingApprovalService?.cancelAll(),
+        () => {
+          pairingApprovalService?.cancelAll()
+          app.quit()
+        },
         dependencies.get('windows'),
         dependencies.get('ipc'),
       )
@@ -105,6 +116,8 @@ async function start(options: ClientRuntimeOptions = {}): Promise<void> {
     'executor',
     (dependencies) => {
       const diagnostics = dependencies.get('diagnostics')
+      const preferences = dependencies.get('preferences')
+      const print = preferences.printPreferences()
       return createElectronExecutor(
         join(root, 'dist', 'ui', 'render.html'),
         (error) => {
@@ -112,6 +125,10 @@ async function start(options: ClientRuntimeOptions = {}): Promise<void> {
           console.error(error)
         },
         dependencies.get('windows'),
+        {
+          renderTimeoutMs: print.renderTimeoutMs,
+          submitTimeoutMs: print.submitTimeoutMs,
+        },
       )
     },
     (executor) => executor.dispose(),
@@ -160,18 +177,22 @@ async function start(options: ClientRuntimeOptions = {}): Promise<void> {
     'queue',
     (dependencies) => {
       const diagnostics = dependencies.get('diagnostics')
+      const preferences = dependencies.get('preferences')
       return createJobQueue(
         dependencies.get('repository'),
         dependencies.get('executor'),
         {
           limits: options.limits?.print,
-          onChange() {
+          onChange(owner) {
+            connectionService?.publishJobsChanged(owner)
             dependencies.get('windows').broadcast('jobs:changed', undefined)
           },
           onError(error) {
             diagnostics.record(`队列错误：${String(error)}`)
             console.error(error)
           },
+          retention: options.retention,
+          warningPolicy: preferences.printPreferences().warningPolicy,
         },
       )
     },
@@ -179,11 +200,11 @@ async function start(options: ClientRuntimeOptions = {}): Promise<void> {
   )
   services.register(
     'connection',
-    (dependencies) => {
+    async (dependencies) => {
       const desktop = dependencies.get('desktop')
       const diagnostics = dependencies.get('diagnostics')
       const pairingApproval = dependencies.get('pairingApproval')
-      return manageConnection({
+      connectionService = await manageConnection({
         configStore: dependencies.get('configStore'),
         create: (config) =>
           createConnectionServer({
@@ -212,8 +233,12 @@ async function start(options: ClientRuntimeOptions = {}): Promise<void> {
           }
         },
       })
+      return connectionService
     },
-    (connection) => connection.close(),
+    (connection) => {
+      connectionService = undefined
+      return connection.close()
+    },
   )
 
   await services.start()
@@ -272,9 +297,12 @@ async function start(options: ClientRuntimeOptions = {}): Promise<void> {
       return
     }
     quitState = 'closing'
+    // 队列停止最多等待其宽限期；超时后强制退出，避免在途任务拖住整个应用。
+    const forceExit = setTimeout(() => app.exit(1), QUIT_FORCE_EXIT_MS)
     void services
       .close()
       .then(() => {
+        clearTimeout(forceExit)
         quitState = 'ready'
         app.quit()
       })

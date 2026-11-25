@@ -29,12 +29,26 @@ export async function createConnectionServer(options: {
   version: string
 }) {
   const config = parseConnectionConfig(options.config)
+  const webOwnerPrefix = 'web:'
   const server = await createProtocolServer({
     allowedOrigins: config.allowedOrigins,
     approve: options.approve,
-    getJob: (trustId, id) => options.queue.get(`web:${trustId}`, id),
+    cancelJob: (trustId, id) => {
+      try {
+        return options.queue.cancel(`${webOwnerPrefix}${trustId}`, id)
+      } catch (error) {
+        if (error instanceof PrintQueueError && error.reason === 'conflict') {
+          throw new ProtocolError('JOB_NOT_CANCELLABLE', error.message)
+        }
+        throw error
+      }
+    },
+    getJob: (trustId, id) =>
+      options.queue.get(`${webOwnerPrefix}${trustId}`, id),
     host: config.host,
     limits: options.limits,
+    listJobs: (trustId, params) =>
+      options.queue.listJobs(`${webOwnerPrefix}${trustId}`, params),
     listPrinters: () => options.executor.listPrinters(),
     log: options.log,
     onError(error) {
@@ -47,7 +61,7 @@ export async function createConnectionServer(options: {
     service: { name: 'Print Studio', version: options.version },
     submitJob(trustId, request) {
       try {
-        return options.queue.submit(`web:${trustId}`, request)
+        return options.queue.submit(`${webOwnerPrefix}${trustId}`, request)
       } catch (error) {
         if (
           !(error instanceof PrintQueueError) ||
@@ -74,6 +88,11 @@ export async function createConnectionServer(options: {
     ...server,
     info(): ServerInfo {
       return { ...server.info(), config: structuredClone(config) }
+    },
+    publishJobsChanged(owner: string): void {
+      if (owner.startsWith(webOwnerPrefix)) {
+        server.publishJobsChanged(owner.slice(webOwnerPrefix.length))
+      }
     },
   }
 }

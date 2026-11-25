@@ -169,6 +169,7 @@ export function createWindowManager(root: string) {
         javascript: settings.javascript ?? true,
         nodeIntegration: false,
         partition: settings.partition,
+        plugins: settings.plugins ?? false,
         preload: settings.preload
           ? join(
               root,

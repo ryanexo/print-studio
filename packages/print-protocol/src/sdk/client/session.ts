@@ -1,10 +1,19 @@
 import type { ServiceLimits } from '@/protocol/limits.js'
-import type { PrintPayload } from '@/protocol/print.js'
+import type { PrintPayload, PrintRequest } from '@/protocol/print.js'
 import type { MethodAccess, Procedure } from '@/protocol/procedure.js'
 import type { RpcClient } from '@/rpc/client.js'
 import type { TextTransport } from '@/rpc/transport.js'
 
-import { getJob, reserveJob, submitJob } from '@/protocol/methods/jobs.js'
+import { parseEvent } from '@/protocol/envelope.js'
+import {
+  cancelJob,
+  getJob,
+  listJobs,
+  reserveJob,
+  submitJob,
+  unwatchJobs,
+  watchJobs,
+} from '@/protocol/methods/jobs.js'
 import { listPrinters, selectPrinter } from '@/protocol/methods/printers.js'
 import {
   authenticate,
@@ -23,6 +32,8 @@ import type {
   ConnectionSnapshot,
   DesktopClient,
   DesktopSessionOptions,
+  ListJobsOptions,
+  PendingSubmission,
   PrintOptions,
 } from './types.js'
 
@@ -43,6 +54,7 @@ interface Attempt {
   ready: Promise<ReadySession>
   rpc?: RpcClient
   timeout?: ReturnType<typeof setTimeout>
+  trustId?: string
 }
 
 interface ReadySession {
@@ -57,6 +69,22 @@ const DEFAULT_TIMING: ClientTimingOptions = {
   pairingTimeoutMs: PAIRING_TTL_MS + 5000,
   reconnectDelayMs: 3000,
   requestTimeoutMs: 15_000,
+}
+
+const JOB_POLL_INTERVAL_MS = 2000
+
+/** 为一次逻辑提交生成去重键；提交与自动重试共享同一键。 */
+function generateIdempotencyKey(): string {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID()
+  }
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
 /**
@@ -97,12 +125,15 @@ export function createDesktopSession(
   const report = createErrorReporter(options.onError)
   const credentials = createCredentials(options.credentials, report)
   const listeners = new Set<(snapshot: ConnectionSnapshot) => void>()
+  const pendingSubmissions = new Map<string, Map<string, PendingSubmission>>()
 
   let attempt: Attempt | undefined
   let failures = 0
   let reconnecting: Promise<void> | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
   let disposed = false
+  let watchingJobs = false
+  let jobPolling: ReturnType<typeof setInterval> | undefined
   let snapshot: ConnectionSnapshot = {
     lastClose: null,
     lastError: null,
@@ -178,6 +209,8 @@ export function createDesktopSession(
     attempt = undefined
     clearTimeout(current.timeout)
     clearTimeout(current.heartbeat)
+    clearInterval(jobPolling)
+    jobPolling = undefined
     current.controller.abort(error)
 
     try {
@@ -267,6 +300,51 @@ export function createDesktopSession(
     return result.time
   }
 
+  /** 业务通知失败通过诊断回调报告，连接仍可处理其他消息。 */
+  function notifyJobChanged(): void {
+    try {
+      void Promise.resolve(options.onJobChanged?.()).catch(report)
+    } catch (error) {
+      report(error)
+    }
+  }
+
+  /** 订阅当前会话；服务未提供订阅时，以同一通知入口触发定期查询。 */
+  async function enableJobWatch(
+    current: ReadySession,
+  ): Promise<Record<string, never>> {
+    try {
+      return await invoke(current.rpc, watchJobs, {})
+    } catch (error) {
+      if (
+        !(error instanceof DesktopClientResponseError) ||
+        error.code !== 'METHOD_NOT_FOUND'
+      ) {
+        throw error
+      }
+      if (
+        watchingJobs &&
+        attempt === current.attempt &&
+        !jobPolling &&
+        options.onJobChanged
+      ) {
+        jobPolling = setInterval(notifyJobChanged, JOB_POLL_INTERVAL_MS)
+      }
+      return {}
+    }
+  }
+
+  /** 重连后刷新一次，补齐断线期间未收到的任务变更。 */
+  function restoreJobWatch(current: ReadySession): void {
+    if (watchingJobs && attempt === current.attempt) {
+      void enableJobWatch(current).then(() => {
+        if (watchingJobs && attempt === current.attempt) {
+          notifyJobChanged()
+        }
+      }, report)
+    }
+  }
+
   /** 等待连接或中止；延迟完成的连接立即关闭。 */
   function openTransport(current: Attempt): Promise<TextTransport> {
     const signal = current.controller.signal
@@ -317,9 +395,24 @@ export function createDesktopSession(
 
       let rpc: RpcClient
       try {
-        rpc = createRpcClient(transport, (error) => {
-          stop(current, toDesktopError(error, message), true)
-        })
+        rpc = createRpcClient(
+          transport,
+          (error) => {
+            stop(current, toDesktopError(error, message), true)
+          },
+          {
+            onEvent(value) {
+              const event = parseEvent(value)
+              if (
+                event.event === 'jobs.changed' &&
+                watchingJobs &&
+                attempt === current
+              ) {
+                notifyJobChanged()
+              }
+            },
+          },
+        )
       } catch (error) {
         try {
           transport.close()
@@ -344,12 +437,15 @@ export function createDesktopSession(
 
       if (token) {
         try {
-          await invoke(rpc, authenticate, { token })
+          const { trustId } = await invoke(rpc, authenticate, { token })
           assertActive(current)
+          current.trustId = trustId
           scheduleHeartbeat(current, rpc)
           update({ limits: service.limits, state: 'connected' })
           assertActive(current)
-          return { attempt: current, rpc }
+          const connected = { attempt: current, rpc }
+          restoreJobWatch(connected)
+          return connected
         } catch (error) {
           if (
             !(error instanceof DesktopClientResponseError) ||
@@ -423,51 +519,147 @@ export function createDesktopSession(
     return invoke(current.rpc, procedure, params)
   }
 
-  /** 为一次提交建立完整协议请求。 */
+  /** 为一次提交建立完整协议请求；网页未提供去重键时生成一个。 */
   function preparePrint(
     options: PrintOptions,
     printerName: string,
-  ): PrintPayload {
+  ): PrintRequest {
     try {
-      if (Object.hasOwn(options, 'idempotencyKey')) {
-        throw new Error('Unsupported print option')
+      if (
+        (options.template === undefined) ===
+        (options.content === undefined)
+      ) {
+        throw new Error('Exactly one of template and content is required')
       }
+      const idempotencyKey = options.idempotencyKey ?? generateIdempotencyKey()
       const payload = parsePrintPayload({
         copies: options.copies ?? 1,
-        document: options.template,
+        ...(options.template === undefined
+          ? { content: options.content }
+          : { document: options.template }),
+        idempotencyKey,
         input: options.input,
+        options: options.options,
         printerName,
       })
       // 固定首次提交与重试使用的 JSON 内容。
       const serialized = JSON.stringify(payload)
-      return parsePrintPayload(JSON.parse(serialized))
+      return { ...parsePrintPayload(JSON.parse(serialized)), idempotencyKey }
     } catch (cause) {
       throw new DesktopClientError(message('invalidParams'), { cause })
     }
   }
 
-  /** 使用桌面签发的令牌提交，并在传输失败时复用同一令牌重试一次。 */
-  async function submitPrepared(current: ReadySession, request: PrintPayload) {
+  function trackSubmission(trustId: string, request: PrintRequest): void {
+    const { idempotencyKey, printerName } = request
+    const submissions = pendingSubmissions.get(trustId) ?? new Map()
+    pendingSubmissions.set(trustId, submissions)
+    const entry = { createdAt: Date.now(), idempotencyKey, printerName }
+    if (!submissions.has(idempotencyKey)) {
+      submissions.set(idempotencyKey, entry)
+    }
+    try {
+      options.pendingSubmissions?.write(trustId, entry)
+    } catch (error) {
+      report(error)
+    }
+  }
+
+  function removePendingSubmission(
+    trustId: string,
+    idempotencyKey: string,
+  ): void {
+    const submissions = pendingSubmissions.get(trustId)
+    submissions?.delete(idempotencyKey)
+    if (submissions?.size === 0) {
+      pendingSubmissions.delete(trustId)
+    }
+    try {
+      options.pendingSubmissions?.remove(trustId, idempotencyKey)
+    } catch (error) {
+      report(error)
+    }
+  }
+
+  function getTrustId(current: ReadySession): string {
+    if (!current.attempt.trustId) {
+      throw failure('pairingRequired')
+    }
+    return current.attempt.trustId
+  }
+
+  function isInvalidSubmissionToken(error: unknown): boolean {
+    return (
+      error instanceof DesktopClientResponseError &&
+      error.code === 'SUBMISSION_TOKEN_INVALID'
+    )
+  }
+
+  /** 复用原令牌重试；桌面服务丢失令牌时重新签发，提交去重键保持不变。 */
+  async function retrySubmission(
+    current: ReadySession,
+    request: PrintPayload,
+    token: string,
+    trustId: string,
+    error: unknown,
+  ) {
+    const connectionLost = current.attempt.controller.signal.aborted
+    const tokenInvalid = isInvalidSubmissionToken(error)
+    const responseLost =
+      error instanceof DesktopClientError &&
+      error.cause instanceof RpcClientError &&
+      (error.cause.code === 'disconnected' || error.cause.code === 'timeout')
+    if (
+      (!responseLost && !tokenInvalid) ||
+      (connectionLost && options.autoReconnect === false)
+    ) {
+      throw error
+    }
+
+    const next = connectionLost ? await authorized() : current
+    if (getTrustId(next) !== trustId) {
+      throw failure('disconnected')
+    }
+    if (!tokenInvalid) {
+      try {
+        return await invoke(next.rpc, submitJob, { request, token })
+      } catch (retryError) {
+        if (!isInvalidSubmissionToken(retryError)) {
+          throw retryError
+        }
+      }
+    }
+    const replacement = await invoke(next.rpc, reserveJob, {})
+    assertActive(next.attempt)
+    return invoke(next.rpc, submitJob, { request, token: replacement.token })
+  }
+
+  /** 在发送前保存待确认标识；拿到确定响应后删除。 */
+  async function submitPrepared(current: ReadySession, request: PrintRequest) {
     const { token } = await invoke(current.rpc, reserveJob, {})
     assertActive(current.attempt)
+    const trustId = getTrustId(current)
+    trackSubmission(trustId, request)
+    let result
     try {
-      return await invoke(current.rpc, submitJob, { request, token })
+      result = await invoke(current.rpc, submitJob, { request, token })
     } catch (error) {
       if (
-        !(error instanceof DesktopClientError) ||
-        !(error.cause instanceof RpcClientError) ||
-        (error.cause.code !== 'disconnected' &&
-          error.cause.code !== 'timeout') ||
-        (current.attempt.controller.signal.aborted &&
-          options.autoReconnect === false)
+        (error instanceof DesktopClientResponseError &&
+          error.code !== 'INTERNAL_ERROR' &&
+          !isInvalidSubmissionToken(error)) ||
+        (error instanceof DesktopClientError &&
+          error.cause instanceof RpcClientError &&
+          (error.cause.code === 'invalidParams' ||
+            error.cause.code === 'tooLarge'))
       ) {
+        removePendingSubmission(trustId, request.idempotencyKey)
         throw error
       }
-      const next = current.attempt.controller.signal.aborted
-        ? await authorized()
-        : current
-      return invoke(next.rpc, submitJob, { request, token })
+      result = await retrySubmission(current, request, token, trustId, error)
     }
+    removePendingSubmission(trustId, request.idempotencyKey)
+    return result
   }
 
   /** 向指定打印机提交任务。 */
@@ -478,6 +670,9 @@ export function createDesktopSession(
   }
 
   return {
+    async cancelJob(id) {
+      return request(cancelJob, { id })
+    },
     async connect() {
       await ready()
     },
@@ -493,6 +688,11 @@ export function createDesktopSession(
       }
 
       listeners.clear()
+      pendingSubmissions.clear()
+    },
+    async forgetPendingSubmission(idempotencyKey) {
+      const current = await authorized()
+      removePendingSubmission(getTrustId(current), idempotencyKey)
     },
     getJob(id) {
       return request(getJob, { id })
@@ -507,6 +707,34 @@ export function createDesktopSession(
     },
     getStatus() {
       return copySnapshot(snapshot)
+    },
+    async listJobs(params: ListJobsOptions = {}) {
+      return request(listJobs, {
+        limit: params.limit,
+        status: params.status,
+      })
+    },
+    async listPendingSubmissions() {
+      const current = await authorized()
+      const trustId = getTrustId(current)
+      const submissions = new Map<string, PendingSubmission>()
+      try {
+        for (const entry of options.pendingSubmissions?.read(trustId) ?? []) {
+          submissions.set(entry.idempotencyKey, entry)
+        }
+      } catch (error) {
+        report(error)
+      }
+      for (const [key, entry] of pendingSubmissions.get(trustId) ?? []) {
+        if (!submissions.has(key)) {
+          submissions.set(key, entry)
+        }
+      }
+      return [...submissions.values()]
+        .sort((left, right) => right.createdAt - left.createdAt)
+        .map((entry) => {
+          return { ...entry }
+        })
     },
     async listPrinters() {
       const printers = await request(listPrinters, {})
@@ -526,10 +754,12 @@ export function createDesktopSession(
         timing.pairingTimeoutMs,
       )
       assertActive(current.attempt)
+      current.attempt.trustId = result.trustId
       const persisted = credentials.write(result.token)
       assertActive(current.attempt)
       scheduleHeartbeat(current.attempt, current.rpc)
       update({ state: 'connected' })
+      restoreJobWatch(current)
       return { persisted, trustId: result.trustId }
     },
     async ping() {
@@ -586,6 +816,33 @@ export function createDesktopSession(
       return () => {
         listeners.delete(listener)
       }
+    },
+    async unwatchJobs() {
+      watchingJobs = false
+      if (jobPolling !== undefined) {
+        clearInterval(jobPolling)
+        jobPolling = undefined
+        return {}
+      }
+      if (snapshot.state !== 'connected' && !disposed) {
+        return {}
+      }
+      try {
+        return await request(unwatchJobs, {})
+      } catch (error) {
+        if (
+          error instanceof DesktopClientResponseError &&
+          error.code === 'METHOD_NOT_FOUND'
+        ) {
+          return {}
+        }
+        throw error
+      }
+    },
+    async watchJobs() {
+      const current = await authorized()
+      watchingJobs = true
+      return enableJobWatch(current)
     },
   }
 }

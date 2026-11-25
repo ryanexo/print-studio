@@ -1,5 +1,10 @@
 import type { ServiceLimits } from '@/protocol/limits.js'
-import type { PrinterInfo, PrintJob, PrintRequest } from '@/protocol/print.js'
+import type {
+  JobStatus,
+  PrinterInfo,
+  PrintJob,
+  PrintRequest,
+} from '@/protocol/print.js'
 import type { TextTransport } from '@/rpc/transport.js'
 
 /** 桌面宿主持久保存的网页授权记录，可用于管理界面；不包含认证凭据。 */
@@ -67,6 +72,18 @@ export interface ServiceSnapshot {
 /** 由桌面宿主实现的打印能力，支持同步和异步结果。任务访问隔离由宿主负责。 */
 export interface PrintOperations {
   /**
+   * 取消当前信任可访问的排队或渲染中任务。
+   *
+   * @param trustId - 已认证会话的信任记录 ID。
+   * @param id - 客户端提交的任务 ID。
+   * @returns 取消后的任务快照；不存在或不可访问时返回 `null`。
+   * @throws 任务已进入系统提交阶段或已结束时，宿主应抛出协议错误 `JOB_NOT_CANCELLABLE`。
+   */
+  cancelJob?: (
+    trustId: string,
+    id: string,
+  ) => null | PrintJob | Promise<null | PrintJob>
+  /**
    * 从当前信任可访问的任务中查询快照。
    *
    * @param trustId - 已认证会话的信任记录 ID。
@@ -77,6 +94,17 @@ export interface PrintOperations {
     trustId: string,
     id: string,
   ) => null | PrintJob | Promise<null | PrintJob>
+  /**
+   * 从当前信任可访问的任务中按条件查询快照；省略时宿主可返回空数组以外的全部快照。
+   *
+   * @param trustId - 已认证会话的信任记录 ID。
+   * @param params - 数量与阶段过滤条件。
+   * @returns 按创建时间倒序排列的任务快照，不包含打印内容。
+   */
+  listJobs?: (
+    trustId: string,
+    params: { limit?: number; status?: JobStatus },
+  ) => PrintJob[] | Promise<PrintJob[]>
   /**
    * 枚举宿主可用的打印队列。
    *
@@ -98,7 +126,7 @@ export interface PrintOperations {
    * 接收已通过协议校验的请求，并按宿主规则提交任务。
    *
    * @param trustId - 已认证会话的信任记录 ID。
-   * @param request - 打印模板、数据、目标队列、份数和服务端提交标识。
+   * @param request - 打印模板、数据、目标队列、份数、可选的网页去重键和服务端提交标识。
    * @returns 宿主记录的任务快照，供客户端查询后续进度。
    */
   submitJob: (
@@ -151,6 +179,12 @@ export interface DesktopService {
   createPairing(): PairingCode
   /** 读取当前已认证连接数、心跳、活动配对码和授权记录。 */
   info(): ServiceSnapshot
+  /**
+   * 通知指定信任的任务发生变化。已调用 `jobs.watch` 的同一信任连接会按连接节流合并，
+   * 收到一条不含内容的 `jobs.changed` 事件；详情由网页按需拉取。
+   * @param trustId - 任务所属的信任记录 ID。
+   */
+  publishJobsChanged(trustId: string): void
   /**
    * 从宿主存储撤销授权，并关闭使用该授权的现有会话。
    *

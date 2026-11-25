@@ -6,6 +6,8 @@ interface Listener {
   close(): Promise<void>
   createPairing(): { code: string; expiresAt: number }
   info(): ServerInfo
+  /** 发布指定所有者的任务变更。 */
+  publishJobsChanged(owner: string): void
   revoke(id: string): void
 }
 
@@ -108,6 +110,14 @@ export async function manageConnection(options: {
     },
     info() {
       return requireServer().info()
+    },
+    /** 将指定所有者的任务变更交给当前监听器。 */
+    publishJobsChanged(owner: string) {
+      try {
+        server?.publishJobsChanged(owner)
+      } catch (error) {
+        options.log(`任务变更推送失败：${String(error)}`)
+      }
     },
     reconnect() {
       return restart(config, false)

@@ -82,15 +82,19 @@ export function createSubmissionRegistry(
   ): Promise<PrintJob> {
     const submission = submissions.get(token)
     if (!submission || submission.trustId !== trustId) {
-      throw new ProtocolError('INVALID_PARAMS')
+      throw new ProtocolError('SUBMISSION_TOKEN_INVALID')
     }
     if (submission.expiresAt <= Date.now()) {
       remove(token, submission)
-      throw new ProtocolError('INVALID_PARAMS')
+      throw new ProtocolError('SUBMISSION_TOKEN_INVALID')
     }
 
+    // 网页自带的去重键优先于提交令牌，同一键在宿主队列持久去重。
     submission.result ??= Promise.resolve().then(() =>
-      submitJob(trustId, { ...request, idempotencyKey: token }),
+      submitJob(trustId, {
+        ...request,
+        idempotencyKey: request.idempotencyKey ?? token,
+      }),
     )
     return submission.result
   }

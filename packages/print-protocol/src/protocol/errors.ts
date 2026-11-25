@@ -7,6 +7,7 @@ const messages = {
   INTERNAL_ERROR: 'Request failed',
   INVALID_PARAMS: 'Invalid parameters',
   INVALID_REQUEST: 'Invalid request',
+  JOB_NOT_CANCELLABLE: 'Job is not cancellable',
   JOB_NOT_FOUND: 'Job not found',
   METHOD_NOT_FOUND: 'Unknown method',
   PAIRING_DECLINED: 'Pairing was declined',
@@ -18,6 +19,7 @@ const messages = {
   PROTOCOL_MISMATCH: 'Unsupported protocol version',
   QUEUE_FULL: 'Print queue is full',
   SERVER_BUSY: 'Too many concurrent requests',
+  SUBMISSION_TOKEN_INVALID: 'Submission token is invalid or expired',
 }
 
 /** 可在线上失败响应中传递的稳定错误码。用它做分支判断，错误消息则用于展示或诊断。 */

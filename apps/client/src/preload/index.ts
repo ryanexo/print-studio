@@ -43,14 +43,17 @@ const api: DesktopApi = {
   getPrinterSelection() {
     return ipc.invoke('printers:selection')
   },
+  getPrintPreferences() {
+    return ipc.invoke('preference:get-print')
+  },
   listJobs() {
     return ipc.invoke('jobs:list')
   },
   listLogs() {
     return ipc.invoke('logs:list')
   },
-  listPrinters() {
-    return ipc.invoke('printers:list')
+  listPrinters(refresh) {
+    return ipc.invoke('printers:list', refresh === true)
   },
   onJobsChanged(listener) {
     return ipc.subscribe('jobs:changed', listener)
@@ -75,6 +78,9 @@ const api: DesktopApi = {
   },
   serverInfo() {
     return ipc.invoke('server:info')
+  },
+  setPrintPreferences(value) {
+    return ipc.invoke('preference:set-print', value)
   },
   setTheme(mode) {
     return ipc.invoke('preference:set-theme', mode)

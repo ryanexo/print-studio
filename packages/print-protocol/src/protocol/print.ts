@@ -12,6 +12,8 @@ export interface PrinterInfo {
   isDefault: boolean
   /** 系统队列名称，提交时用作 `printerName`。 */
   name: string
+  /** 平台提供的设备能力键值；键名由平台驱动定义，可能缺省。 */
+  options?: Record<string, string>
 }
 
 export const jobStatuses = [
@@ -37,14 +39,56 @@ export interface PrintDocument {
   pages: readonly object[]
 }
 
-/** 打印模板、数据和目标设备。 */
+/** 不经模板渲染的直接打印内容；与模板互斥。 */
+export interface PrintContent {
+  /** base64 编码的内容：`html` 为 UTF-8 文本，`pdf` 为原始 PDF 字节。 */
+  data: string
+  /** 内容类型。 */
+  type: 'html' | 'pdf'
+}
+
+const paperNames = [
+  'A0',
+  'A1',
+  'A2',
+  'A3',
+  'A4',
+  'A5',
+  'A6',
+  'Legal',
+  'Letter',
+  'Tabloid',
+] as const
+
+/** 宿主可识别的标准纸张名称。 */
+export type PaperName = (typeof paperNames)[number]
+
+/** 网页可指定的执行参数；宿主按平台与设备能力执行。 */
+export interface PrintSettings {
+  /** 双面打印方向；`none` 为单面。 */
+  duplex?: 'long-edge' | 'none' | 'short-edge'
+  /** 页码范围（从 1 开始，含端点）；模板路径会与文档页数交叉校验。 */
+  pageRanges?: { from: number; to: number }[]
+  /** 可选的标准纸张名称；是否支持由实际设备决定。 */
+  paperName?: PaperName
+  /** 缩放百分比，10–200。 */
+  scaleFactor?: number
+}
+
+/** 打印内容、数据和目标设备。 */
 export interface PrintPayload {
+  /** 不经模板渲染的直接打印内容；与 `document` 二选一。 */
+  content?: PrintContent
   /** 份数，必须是正整数。 */
   copies: number
-  /** 交给宿主渲染的模板。 */
-  document: PrintDocument
+  /** 交给宿主渲染的模板；与 `content` 二选一。 */
+  document?: PrintDocument
+  /** 网页提供的提交去重键，长度为 1–128；省略时由提交令牌去重。同一键在宿主队列中永不二次打印。 */
+  idempotencyKey?: string
   /** 提供给模板渲染器的数据；没有数据时传入空对象。 */
   input: Record<string, unknown>
+  /** 可选的执行参数。 */
+  options?: PrintSettings
   /** 从打印机信息的 `name` 字段取得的队列名称，长度为 1–512。 */
   printerName: string
 }
@@ -88,34 +132,115 @@ function isPrintDocument(
   )
 }
 
-/** 校验打印请求共有的模板、输入和目标。 */
+/** 校验可选执行参数。 */
+export function parsePrintSettings(value: unknown): PrintSettings {
+  const settings = record(value)
+  const duplex = settings.duplex
+  return {
+    ...(duplex === undefined
+      ? {}
+      : {
+          duplex:
+            duplex === 'long-edge' ||
+            duplex === 'none' ||
+            duplex === 'short-edge'
+              ? duplex
+              : invalid(),
+        }),
+    ...(settings.pageRanges === undefined
+      ? {}
+      : {
+          pageRanges: array(settings.pageRanges, (item) => {
+            const range = record(item)
+            const from = integer(range.from, 1)
+            const to = integer(range.to, 1)
+            return to < from ? invalid() : { from, to }
+          }),
+        }),
+    ...(settings.paperName === undefined
+      ? {}
+      : {
+          paperName:
+            paperNames.find((name) => name === settings.paperName) ?? invalid(),
+        }),
+    ...(settings.scaleFactor === undefined
+      ? {}
+      : { scaleFactor: integer(settings.scaleFactor, 10, 200) }),
+  }
+}
+
+/** 校验直接打印内容。 */
+function parsePrintContent(value: unknown): PrintContent {
+  const content = record(value)
+  const data = text(content.data, 1)
+  if (data.length % 4 === 1 || /[^A-Za-z0-9+/=]/u.test(data)) {
+    invalid()
+  }
+  const padding = data.indexOf('=')
+  if (
+    padding !== -1 &&
+    (data.length % 4 !== 0 || !/^={1,2}$/u.test(data.slice(padding)))
+  ) {
+    invalid()
+  }
+  return {
+    data,
+    type:
+      content.type === 'html' || content.type === 'pdf'
+        ? content.type
+        : invalid(),
+  }
+}
+
+/** 校验打印请求共有的内容、输入和目标。 */
 function parsePrintDetails(
   request: Record<string, unknown>,
   limits?: Pick<PrintLimits, 'maxCopies' | 'maxPages'>,
 ): PrintPayload {
-  const document = record(request.document)
-  if (
-    !isPrintDocument(document) ||
-    (limits && document.pages.length > limits.maxPages)
-  ) {
+  const hasDocument = Object.hasOwn(request, 'document')
+  const hasContent = Object.hasOwn(request, 'content')
+  if (hasDocument === hasContent) {
+    // 模板与直接内容必须恰好提供其一。
     invalid()
+  }
+  let document: PrintDocument | undefined
+  let content: PrintContent | undefined
+  if (hasDocument) {
+    const candidate = record(request.document)
+    if (
+      !isPrintDocument(candidate) ||
+      (limits && candidate.pages.length > limits.maxPages)
+    ) {
+      invalid()
+    }
+    document = candidate
+  } else {
+    content = parsePrintContent(request.content)
   }
 
   return {
     copies: integer(request.copies, 1, limits?.maxCopies),
-    document,
-    input: record(request.input),
+    ...(document === undefined ? {} : { document }),
+    ...(content === undefined ? {} : { content }),
+    input:
+      content !== undefined && request.input === undefined
+        ? {}
+        : record(request.input),
+    ...(request.options === undefined
+      ? {}
+      : { options: parsePrintSettings(request.options) }),
     printerName: text(request.printerName, 1, 512),
   }
 }
 
 /**
- * 校验网页提交的打印内容。提交标识由桌面服务管理。
+ * 校验网页提交的打印内容。网页可自带提交去重键，省略时由桌面服务按提交令牌去重；
+ * 模板与直接打印内容必须恰好提供其一。
  *
  * @param value - 待校验的打印内容。
  * @param limits - 可选的宿主份数与页面数上限。
- * @returns 由协议字段组成的打印内容，保留模板和输入对象。
- * @throws 收到提交标识或打印内容无效时抛出 INVALID_PARAMS 协议异常。
+ * @returns 由协议字段组成的打印内容，保留模板、直接内容和输入对象。
+ * @throws 打印内容或去重键无效时抛出 INVALID_PARAMS 协议异常。
  * @example
  * const payload = parsePrintPayload({ copies: 1, document, input, printerName })
  */
@@ -124,10 +249,12 @@ export function parsePrintPayload(
   limits?: Pick<PrintLimits, 'maxCopies' | 'maxPages'>,
 ): PrintPayload {
   const request = record(value)
-  if (Object.hasOwn(request, 'idempotencyKey')) {
-    invalid()
+  return {
+    ...parsePrintDetails(request, limits),
+    ...(request.idempotencyKey === undefined
+      ? {}
+      : { idempotencyKey: text(request.idempotencyKey, 1, 128) }),
   }
-  return parsePrintDetails(request, limits)
 }
 
 /**
@@ -135,7 +262,7 @@ export function parsePrintPayload(
  *
  * @param value - 待校验的打印参数。
  * @param limits - 可选的宿主份数与页面数上限。
- * @returns 由协议字段组成的请求对象；模板和输入数据保留原对象。
+ * @returns 由协议字段组成的请求对象；模板、直接内容和输入数据保留原对象。
  * @throws 字段类型、长度、份数或页面集合无效时抛出 `INVALID_PARAMS`。
  * @example
  * ```ts
@@ -179,5 +306,14 @@ export function decodePrinter(value: unknown): PrinterInfo {
     isDefault:
       typeof entry.isDefault === 'boolean' ? entry.isDefault : invalid(),
     name: text(entry.name, 1),
+    ...(entry.options === undefined
+      ? {}
+      : {
+          options: Object.fromEntries(
+            Object.entries(record(entry.options)).map(([key, item]) => {
+              return [key, text(item)]
+            }),
+          ),
+        }),
   }
 }

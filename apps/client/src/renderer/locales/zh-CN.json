@@ -112,7 +112,7 @@
     "configuration": {
       "title": "连接设置",
       "loading": "正在读取配置…",
-      "listenAddress": "监听 IPv4",
+      "listenAddress": "监听地址（IPv4 或 IPv6）",
       "port": "端口",
       "certificate": "TLS 证书路径",
       "certificatePlaceholder": "本机连接可留空",
@@ -131,6 +131,7 @@
       "confirm": "打印"
     },
     "printers": {
+      "capabilities": "设备能力",
       "title": "打印机与本地打印",
       "printer": "打印机",
       "select": "请选择打印机",
@@ -141,6 +142,17 @@
       "testDocument": "Print Studio 测试页",
       "testPage": "测试页",
       "testContent": "Print Studio 打印测试页"
+    },
+    "printSettings": {
+      "title": "打印设置",
+      "description": "调整渲染与提交超时，以及渲染警告的处理方式；保存后重启客户端生效。",
+      "renderTimeout": "渲染超时（毫秒）",
+      "submitTimeout": "提交超时（毫秒）",
+      "warningPolicy": "渲染警告策略",
+      "warningBlock": "阻止打印",
+      "warningAllow": "记录警告并继续打印",
+      "save": "保存打印设置",
+      "saved": "打印设置已保存"
     },
     "devices": {
       "title": "系统打印机",
@@ -154,6 +166,8 @@
       "jobs": "打印任务",
       "queue": "打印队列",
       "remove": "删除记录",
+      "unknownRemoveTitle": "删除状态未知的任务",
+      "unknownRemoveMessage": "无法确认该任务是否已经出纸，删除后将失去唯一的核查依据。确定删除吗？",
       "empty": "暂无任务",
       "filters": "任务筛选",
       "refresh": "刷新",

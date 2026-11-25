@@ -3,7 +3,12 @@ import { validate, version } from 'uuid'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 
-import type { DesktopApi, PrintJob, ServerInfo } from '../shared/contracts'
+import type {
+  DesktopApi,
+  PrintJob,
+  PrintPreferences,
+  ServerInfo,
+} from '../shared/contracts'
 
 import { desktopI18n } from '../renderer/locales/runtime'
 import DesktopPanels from '../renderer/workspace/components/desktop-panels.vue'
@@ -88,6 +93,12 @@ const printers = [
   },
 ]
 
+const printPreferences: PrintPreferences = {
+  renderTimeoutMs: 60000,
+  submitTimeoutMs: 30000,
+  warningPolicy: 'block',
+}
+
 let dispose: (() => void) | undefined
 
 async function createFixture() {
@@ -100,6 +111,9 @@ async function createFixture() {
     }),
     getPairingApproval: vi.fn(async () => null),
     getPrinterSelection: vi.fn(async () => null),
+    getPrintPreferences: vi.fn(async (): Promise<PrintPreferences> => {
+      return printPreferences
+    }),
     listJobs: vi.fn(async () => jobs),
     listLogs: vi.fn(async () => []),
     listPrinters: vi.fn(async () => printers),
@@ -111,12 +125,16 @@ async function createFixture() {
     removeJob: vi.fn(async () => true),
     revokeTrust: vi.fn(async () => {}),
     serverInfo: vi.fn(async () => server),
+    setPrintPreferences: vi.fn(async (value: PrintPreferences) => value),
     setTheme: vi.fn(async () => {}),
     submit: vi.fn(async () => {
       throw new Error('Unexpected print request')
     }),
   }
   const interaction = {
+    dialog: {
+      confirm: vi.fn(async () => true),
+    },
     message: createMessageManager(),
     window: {
       action: vi.fn(async () => {}),
@@ -233,6 +251,34 @@ describe('desktop workspace', () => {
     clickButton(container, '删除记录')
     await vi.waitFor(() => {
       expect(desktop.removeJob).toHaveBeenCalledWith('canceled-job')
+    })
+  })
+
+  it('asks for confirmation before removing an unknown job', async () => {
+    const { container, desktop, interaction, workspace } = await createFixture()
+    vi.mocked(desktop.listJobs).mockResolvedValue([
+      {
+        ...queuedJob,
+        error: 'Client stopped while submitting to the system queue',
+        id: 'unknown-job',
+        status: 'unknown',
+      },
+    ])
+    await workspace.dispatchMenuAction('history')
+    await nextTick()
+    expect(container.textContent).toContain('状态未知')
+
+    vi.mocked(interaction.dialog.confirm).mockResolvedValueOnce(false)
+    clickButton(container, '删除记录')
+    await vi.waitFor(() => {
+      expect(interaction.dialog.confirm).toHaveBeenCalled()
+    })
+    expect(desktop.removeJob).not.toHaveBeenCalled()
+
+    vi.mocked(interaction.dialog.confirm).mockResolvedValueOnce(true)
+    clickButton(container, '删除记录')
+    await vi.waitFor(() => {
+      expect(desktop.removeJob).toHaveBeenCalledWith('unknown-job')
     })
   })
 

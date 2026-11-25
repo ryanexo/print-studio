@@ -1,25 +1,33 @@
-import type { DesktopThemeMode } from '@/shared/preferences'
+import type { DesktopThemeMode, PrintPreferences } from '@/shared/preferences'
 
-import { isDesktopThemeMode } from '@/shared/preferences'
+import {
+  DEFAULT_PRINT_PREFERENCES,
+  isDesktopThemeMode,
+  isPrintPreferences,
+} from '@/shared/preferences'
 
-/** 管理持久化的主题偏好并发布已提交的更改。 */
+import type { StoredPreferences } from '../storage/preferences'
+
+/** 管理持久化的主题与打印偏好并发布已提交的更改。 */
 export function createPreferenceService(options: {
   onError(error: unknown): void
   publish(theme: DesktopThemeMode): void
   store: {
-    load(): DesktopThemeMode | undefined
-    save(theme: DesktopThemeMode): void
+    load(): StoredPreferences | undefined
+    save(patch: StoredPreferences): void
   }
 }) {
-  let saved = options.store.load()
+  const stored = options.store.load()
+  let theme = stored?.theme
+  let print = stored?.print
 
   function set(value: unknown): DesktopThemeMode {
     if (!isDesktopThemeMode(value)) {
       throw new Error('Invalid desktop theme')
     }
-    if (saved !== value) {
-      options.store.save(value)
-      saved = value
+    if (theme !== value) {
+      options.store.save({ theme: value })
+      theme = value
       try {
         options.publish(value)
       } catch (error) {
@@ -29,19 +37,41 @@ export function createPreferenceService(options: {
     return value
   }
 
+  function setPrint(value: unknown): PrintPreferences {
+    if (!isPrintPreferences(value)) {
+      throw new Error('Invalid print preferences')
+    }
+    const next: PrintPreferences = { ...value }
+    const unchanged =
+      print !== undefined &&
+      print.renderTimeoutMs === next.renderTimeoutMs &&
+      print.submitTimeoutMs === next.submitTimeoutMs &&
+      print.warningPolicy === next.warningPolicy
+    if (!unchanged) {
+      options.store.save({ print: next })
+      print = next
+    }
+    return next
+  }
+
   return {
     current(): DesktopThemeMode {
-      return saved ?? 'light'
+      return theme ?? 'light'
     },
     initialize(legacy: unknown): DesktopThemeMode {
       if (legacy !== undefined && !isDesktopThemeMode(legacy)) {
         throw new Error('Invalid desktop theme')
       }
-      if (saved === undefined) {
+      if (theme === undefined) {
         return set(legacy ?? 'light')
       }
-      return saved
+      return theme
+    },
+    /** 读取打印执行偏好；省略的字段使用默认值。 */
+    printPreferences(): PrintPreferences {
+      return { ...DEFAULT_PRINT_PREFERENCES, ...print }
     },
     set,
+    setPrint,
   }
 }

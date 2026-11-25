@@ -104,3 +104,37 @@ export function parseResponse(value: unknown): Response {
 
   throw new ProtocolError('INVALID_REQUEST', 'Invalid response envelope')
 }
+
+/** 服务端主动推送的事件信封；参数结构由事件名称约定，不与请求关联。 */
+export interface EventFrame {
+  /** 线上事件名称，例如 `jobs.changed`。 */
+  event: string
+  /** 事件参数；不携带任务内容，详情由查询方法拉取。 */
+  params: unknown
+}
+
+/**
+ * 校验服务端推送的事件信封。
+ *
+ * @param value - JSON 解码后的值，不是 JSON 文本。
+ * @returns 事件名称和参数。
+ * @throws {@link ProtocolError}（`INVALID_REQUEST`），当信封结构无效时。
+ * @example
+ * ```ts
+ * const event = parseEvent(JSON.parse(text))
+ * if (event.event === 'jobs.changed') refreshJobs()
+ * ```
+ */
+export function parseEvent(value: unknown): EventFrame {
+  if (
+    isRecord(value) &&
+    typeof value.event === 'string' &&
+    value.event.length > 0 &&
+    value.event.length <= 128 &&
+    Object.hasOwn(value, 'params')
+  ) {
+    return { event: value.event, params: value.params }
+  }
+
+  throw new ProtocolError('INVALID_REQUEST', 'Invalid event envelope')
+}

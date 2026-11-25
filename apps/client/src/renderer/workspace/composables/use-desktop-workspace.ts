@@ -17,9 +17,13 @@ import type {
   PrinterInfo,
   PrinterSelection,
   PrintJob,
+  PrintPreferences,
   ServerInfo,
 } from '@/shared/contracts'
-import type { InteractionWindowApi } from '@/shared/interaction'
+import type {
+  InteractionDialogApi,
+  InteractionWindowApi,
+} from '@/shared/interaction'
 
 import type { WorkspaceRoute } from '../routes'
 
@@ -53,6 +57,7 @@ function createTestDocument() {
 export function useDesktopWorkspace(
   desktop: DesktopApi,
   interaction: {
+    dialog: Pick<InteractionDialogApi, 'confirm'>
     message: ReturnType<typeof createMessageManager>
     window: Pick<InteractionWindowApi, 'action'>
   },
@@ -61,6 +66,7 @@ export function useDesktopWorkspace(
   const selectedPrinter = ref('')
   const printerSelection = ref<null | PrinterSelection>(null)
   const pairingApproval = ref<null | PairingApproval>(null)
+  const printSettings = ref<PrintPreferences>()
   const jobs = ref<PrintJob[]>([])
   const jobsStatus = ref<'loading' | 'ready' | 'unavailable'>('loading')
   const logs = ref<string[]>([])
@@ -163,11 +169,11 @@ export function useDesktopWorkspace(
     }
   }
 
-  async function refreshPrinters(): Promise<void> {
+  async function refreshPrinters(refresh = false): Promise<void> {
     const version = ++printerVersion
     let result: PrinterInfo[]
     try {
-      result = await desktop.listPrinters()
+      result = await desktop.listPrinters(refresh)
     } catch (cause) {
       if (disposed || version !== printerVersion) {
         return
@@ -204,9 +210,27 @@ export function useDesktopWorkspace(
     await refresh()
   }
 
-  async function removeJob(id: string): Promise<void> {
-    await desktop.removeJob(id)
+  async function removeJob(job: PrintJob): Promise<void> {
+    if (job.status === 'unknown') {
+      const confirmed = await interaction.dialog.confirm({
+        message: trans('client.jobs.unknownRemoveMessage'),
+        title: trans('client.jobs.unknownRemoveTitle'),
+      })
+      if (!confirmed) {
+        return
+      }
+    }
+    await desktop.removeJob(job.id)
     await refresh()
+  }
+
+  async function loadPrintSettings(): Promise<void> {
+    printSettings.value = await desktop.getPrintPreferences()
+  }
+
+  async function savePrintSettings(value: PrintPreferences): Promise<void> {
+    printSettings.value = await desktop.setPrintPreferences(value)
+    await interaction.message.success(trans('client.printSettings.saved'))
   }
 
   function scheduleRefresh(): void {
@@ -349,7 +373,8 @@ export function useDesktopWorkspace(
 
   onMounted(() => {
     void refresh().finally(scheduleRefresh)
-    void run(refreshPrinters)
+    void run(() => refreshPrinters())
+    void run(loadPrintSettings)
   })
   onBeforeUnmount(() => {
     disposed = true
@@ -373,11 +398,13 @@ export function useDesktopWorkspace(
     info,
     jobs,
     jobsStatus,
+    loadPrintSettings,
     logs,
     pairingApproval,
     printers,
     printerSelection,
     printersStatus,
+    printSettings,
     printTestPage,
     refresh,
     refreshLogs,
@@ -385,6 +412,7 @@ export function useDesktopWorkspace(
     removeJob,
     revokeTrust,
     run,
+    savePrintSettings,
     section,
     selectedPrinter,
     serviceStatus,

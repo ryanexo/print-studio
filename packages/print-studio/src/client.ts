@@ -24,8 +24,13 @@ export type {
   ConnectionState,
   DesktopClient,
   DesktopClientOptions,
+  ListJobsOptions,
   PairingResult,
+  PaperName,
+  PendingSubmission,
+  PrintContent,
   Printer,
   Printers,
   PrintOptions,
+  PrintSettings,
 } from './client/transport'

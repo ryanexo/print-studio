@@ -5,8 +5,9 @@ import type {
 } from '@printstack/print-protocol'
 
 import type { InteractionApi, InteractionPageApi } from './interaction'
-import type { DesktopThemeMode } from './preferences'
+import type { DesktopThemeMode, PrintPreferences } from './preferences'
 
+export type { PrintPreferences } from './preferences'
 export type {
   JobStatus,
   PrinterInfo,
@@ -136,9 +137,11 @@ export interface DesktopApi {
   createPairing(): Promise<{ code: string; expiresAt: number }>
   getPairingApproval(): Promise<null | PairingApproval>
   getPrinterSelection(): Promise<null | PrinterSelection>
+  getPrintPreferences(): Promise<PrintPreferences>
   listJobs(): Promise<PrintJob[]>
   listLogs(): Promise<string[]>
-  listPrinters(): Promise<PrinterInfo[]>
+  /** `refresh` 为 `true` 时穿透打印机列表缓存。 */
+  listPrinters(refresh?: boolean): Promise<PrinterInfo[]>
   onJobsChanged(listener: () => void): () => void
   onPairingApproval(
     listener: (request: null | PairingApproval) => void,
@@ -151,6 +154,7 @@ export interface DesktopApi {
   removeJob(id: string): Promise<boolean>
   revokeTrust(id: string): Promise<void>
   serverInfo(): Promise<ServerInfo>
+  setPrintPreferences(value: PrintPreferences): Promise<PrintPreferences>
   setTheme(mode: DesktopThemeMode): Promise<void>
   submit(request: PrintRequest): Promise<PrintJob>
 }

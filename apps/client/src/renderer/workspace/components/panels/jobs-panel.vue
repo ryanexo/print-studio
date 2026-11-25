@@ -99,7 +99,7 @@ const visible = computed(() =>
             v-if="terminalStatuses.includes(job.status)"
             :label="trans('client.jobs.remove')"
             text
-            @click="run(() => removeJob(job.id))"
+            @click="run(() => removeJob(job))"
           />
         </div>
         <div v-if="job.warnings.length || job.error" class="col-span-full">
