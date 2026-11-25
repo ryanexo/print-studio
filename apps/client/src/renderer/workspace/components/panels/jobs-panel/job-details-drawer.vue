@@ -22,7 +22,7 @@ import {
   jobState,
   jobStatusTheme,
   printerState,
-} from '../../job-console'
+} from '../../../job-console'
 
 /** 显示任务快照、执行记录和重新提交表单。 */
 const props = defineProps<{
@@ -144,7 +144,7 @@ function apply(action: JobAction, job: DesktopJob): void {
       <div class="flex w-full min-w-0 items-start justify-between gap-3">
         <h2
           id="job-details-title"
-          class="job-details-drawer__title m-0 min-w-0 flex-1 text-lg font-semibold"
+          class="m-0 line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere] text-lg font-semibold"
           :title="title"
         >
           {{ title }}
@@ -161,7 +161,7 @@ function apply(action: JobAction, job: DesktopJob): void {
       </div>
     </template>
 
-    <div v-if="job" class="job-drawer grid min-w-0 gap-5 text-sm">
+    <div v-if="job" class="job-drawer @container grid min-w-0 gap-5 text-sm">
       <t-card>
         <div class="grid gap-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -299,7 +299,7 @@ function apply(action: JobAction, job: DesktopJob): void {
         <h3 class="job-drawer__section-title">{{ label('resubmit') }}</h3>
         <div
           v-if="job.canReprint"
-          class="job-drawer__resubmit grid min-w-0 gap-2"
+          class="job-drawer__resubmit grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,104px)] gap-2 @max-[240px]:grid-cols-[minmax(0,1fr)]"
         >
           <label class="grid min-w-0 content-start gap-1">
             {{ label('printer') }}
@@ -442,9 +442,6 @@ function apply(action: JobAction, job: DesktopJob): void {
 </template>
 
 <style scoped>
-.job-drawer {
-  container-type: inline-size;
-}
 .job-drawer > :deep(.t-descriptions),
 .job-drawer__section {
   border-top: 1px solid var(--td-component-border);
@@ -473,20 +470,12 @@ function apply(action: JobAction, job: DesktopJob): void {
   height: auto;
   padding-bottom: 0;
 }
-.job-drawer__resubmit {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 104px);
-}
 .job-drawer__resubmit :deep(.t-select__wrap),
 .job-drawer__resubmit :deep(.t-input-number),
 .job-drawer__resubmit :deep(.t-input__wrap),
 .job-drawer__resubmit :deep(.t-input) {
   min-width: 0;
   max-width: 100%;
-}
-@container (max-width: 240px) {
-  .job-drawer__resubmit {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .job-drawer :deep(.t-descriptions__body) {
@@ -510,12 +499,5 @@ function apply(action: JobAction, job: DesktopJob): void {
 }
 .job-details-drawer .t-drawer__footer .job-details-drawer__actions .t-button {
   margin: 0;
-}
-.job-details-drawer__title {
-  display: -webkit-box;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 </style>

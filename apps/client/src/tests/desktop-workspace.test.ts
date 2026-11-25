@@ -360,7 +360,7 @@ describe('desktop workspace', () => {
     await workspace.dispatchMenuAction('jobs')
     await nextTick()
     const cards = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('.jobs-console__metric'),
+      container.querySelectorAll<HTMLButtonElement>('[data-job-metric]'),
     )
     const card = (name: string) => {
       const element = cards.find((button) =>
@@ -413,7 +413,7 @@ describe('desktop workspace', () => {
       container.querySelector('[data-job-id="canceled"]')?.textContent,
     ).toContain('已取消')
     expect(
-      container.querySelectorAll('.jobs-console__list .t-select'),
+      container.querySelectorAll('[data-job-list] .t-select'),
     ).toHaveLength(2)
   })
 
@@ -478,7 +478,7 @@ describe('desktop workspace', () => {
     vi.mocked(desktop.listJobs).mockResolvedValue([])
     await workspace.dispatchMenuAction('jobs')
     await nextTick()
-    let empty = findControl<HTMLElement>(container, '.jobs-console__empty')
+    let empty = findControl<HTMLElement>(container, '[data-job-empty]')
     expect(empty.querySelector('.t-empty__title')?.textContent).toBe('暂无任务')
     expect(empty.querySelector('.t-empty__description')?.textContent).toContain(
       '从网页提交打印',
@@ -494,7 +494,7 @@ describe('desktop workspace', () => {
     search.value = 'nothing matches'
     search.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
-    empty = findControl<HTMLElement>(container, '.jobs-console__empty')
+    empty = findControl<HTMLElement>(container, '[data-job-empty]')
     expect(empty.querySelector('.t-empty__title')?.textContent).toBe(
       '没有匹配的任务',
     )
@@ -514,7 +514,7 @@ describe('desktop workspace', () => {
     workspace.jobs.value = []
     workspace.jobsStatus.value = 'unavailable'
     await nextTick()
-    empty = findControl<HTMLElement>(container, '.jobs-console__empty')
+    empty = findControl<HTMLElement>(container, '[data-job-empty]')
     expect(
       empty
         .querySelector('button')
@@ -725,6 +725,66 @@ describe('desktop workspace', () => {
     expect(search.value).toBe('packing')
     expect(container.querySelectorAll('tr[data-job-id]')).toHaveLength(1)
     expect(container.querySelector('[role="progressbar"]')).toBeNull()
+  })
+
+  it('restores focus to the row action button after dismissing the menu or details', async () => {
+    const { container, workspace } = await createFixture()
+    await workspace.dispatchMenuAction('jobs')
+    const row = findControl<HTMLElement>(
+      container,
+      'tr[data-job-id="queued-job"]',
+    )
+    const trigger = findControl<HTMLButtonElement>(
+      row,
+      '[aria-controls="job-actions"]',
+    )
+
+    const anchor = findControl<HTMLElement>(container, '[data-job-menu-anchor]')
+    // jsdom 的锚点默认无尺寸，TDesign 会因此关闭弹层。
+    vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(20, 30, 1, 1),
+    )
+
+    const accepted = row.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 20,
+        clientY: 30,
+      }),
+    )
+    expect(accepted).toBe(false)
+    await nextTick()
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    const details = await vi.waitFor(() => {
+      const button = findControl<HTMLButtonElement>(
+        document.body,
+        '#job-actions button',
+      )
+      expect(document.activeElement).toBe(button)
+      return button
+    })
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    details.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }),
+    )
+    await nextTick()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(trigger)
+
+    trigger.click()
+    const menuDetails = await vi.waitFor(() =>
+      findControl<HTMLButtonElement>(document.body, '#job-actions button'),
+    )
+    menuDetails.click()
+    const drawer = await vi.waitFor(() =>
+      findControl<HTMLElement>(document.body, '[role="dialog"]'),
+    )
+    findControl<HTMLButtonElement>(drawer, 'button[aria-label]').click()
+    await vi.waitFor(() => {
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+      expect(document.activeElement).toBe(trigger)
+    })
   })
 
   it('supports reprinting an off-page task selected from workspace search', async () => {

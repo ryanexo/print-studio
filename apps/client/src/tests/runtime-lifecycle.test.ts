@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createServiceContainer } from '../main/application/lifecycle'
+import { createServiceContainer } from '../main/application/service-container'
 
 interface TestServices {
   queue: { stop(): Promise<void> }
@@ -26,19 +26,22 @@ describe('service container lifecycle', () => {
 
     services.register(
       'repository',
+      [],
       () => repository,
       (value) => value.close(),
     )
     services.register(
       'queue',
+      ['repository'],
       (dependencies) => {
-        expect(dependencies.get('repository')).toBe(repository)
+        expect(dependencies.repository).toBe(repository)
         return queue
       },
       (value) => value.stop(),
     )
     services.register(
       'server',
+      [],
       () => server,
       (value) => value.close(),
     )
@@ -65,6 +68,7 @@ describe('service container lifecycle', () => {
 
     services.register(
       'repository',
+      [],
       () => {
         return { close: () => events.push('repository') }
       },
@@ -72,6 +76,7 @@ describe('service container lifecycle', () => {
     )
     services.register(
       'queue',
+      [],
       () => {
         return {
           async stop() {
@@ -81,7 +86,7 @@ describe('service container lifecycle', () => {
       },
       (queue) => queue.stop(),
     )
-    services.register('server', serverFactory)
+    services.register('server', [], serverFactory)
 
     await expect(services.start()).rejects.toBe(startupError)
     expect(serverFactory).toHaveBeenCalledOnce()
@@ -97,6 +102,7 @@ describe('service container lifecycle', () => {
     const services = createServiceContainer<TestServices>()
     services.register(
       'repository',
+      [],
       () => {
         return { close: () => events.push('repository') }
       },
@@ -104,6 +110,7 @@ describe('service container lifecycle', () => {
     )
     services.register(
       'queue',
+      [],
       () => {
         return {
           async stop() {
@@ -114,7 +121,7 @@ describe('service container lifecycle', () => {
       },
       (queue) => queue.stop(),
     )
-    services.register('server', () => {
+    services.register('server', [], () => {
       throw startupError
     })
 
@@ -135,6 +142,7 @@ describe('service container lifecycle', () => {
     const services = createServiceContainer<TestServices>()
     services.register(
       'repository',
+      [],
       () => {
         return { close: () => events.push('repository') }
       },
@@ -142,6 +150,7 @@ describe('service container lifecycle', () => {
     )
     services.register(
       'queue',
+      [],
       () => {
         return {
           async stop() {
@@ -153,6 +162,7 @@ describe('service container lifecycle', () => {
     )
     services.register(
       'server',
+      [],
       () => {
         return {
           async close() {
@@ -187,6 +197,7 @@ describe('service container lifecycle', () => {
     const queueFactory = vi.fn()
     services.register(
       'repository',
+      [],
       async () => {
         started()
         await gate
@@ -194,12 +205,12 @@ describe('service container lifecycle', () => {
       },
       (repository) => repository.close(),
     )
-    services.register('queue', queueFactory)
+    services.register('queue', [], queueFactory)
 
     const startup = services.start()
     await inFactory
     const shutdown = services.close()
-    expect(() => services.register('server', vi.fn())).toThrow(
+    expect(() => services.register('server', [], vi.fn())).toThrow(
       'Cannot register services after startup begins',
     )
     finish()
@@ -209,18 +220,28 @@ describe('service container lifecycle', () => {
     expect(events).toEqual(['repository'])
   })
 
+  it('rejects dependencies that have not been registered yet', () => {
+    const services = createServiceContainer<TestServices>()
+    expect(() => services.register('queue', ['repository'], vi.fn())).toThrow(
+      'Service queue requires an earlier registration: repository',
+    )
+    expect(() => services.register('queue', ['queue'], vi.fn())).toThrow(
+      'Service queue requires an earlier registration: queue',
+    )
+  })
+
   it('rejects duplicate registrations and registration after shutdown', async () => {
     const services = createServiceContainer<TestServices>()
-    services.register('repository', () => {
+    services.register('repository', [], () => {
       return { close() {} }
     })
     expect(() =>
-      services.register('repository', () => {
+      services.register('repository', [], () => {
         return { close() {} }
       }),
     ).toThrow('Service is already registered')
     const shutdown = services.close()
-    expect(() => services.register('queue', vi.fn())).toThrow(
+    expect(() => services.register('queue', [], vi.fn())).toThrow(
       'Cannot register services after startup begins',
     )
     await shutdown

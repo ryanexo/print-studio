@@ -6,7 +6,11 @@ import {
   isPrintPreferences,
 } from '@/shared/preferences'
 
-import type { StoredPreferences } from '../storage/preferences'
+/** 保存于偏好存储的主题和打印配置。 */
+export interface StoredPreferences {
+  print?: PrintPreferences
+  theme?: DesktopThemeMode
+}
 
 /** 管理持久化的主题与打印偏好并发布已提交的更改。 */
 export function createPreferenceService(options: {

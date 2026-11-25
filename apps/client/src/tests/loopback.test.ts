@@ -15,8 +15,8 @@ import type { JobRepository, PrintExecutor } from '../main/core/queue'
 
 import { parseConnectionConfig } from '../main/core/config'
 import { createJobQueue } from '../main/core/queue'
-import { openTrustStore } from '../main/storage/trust'
-import { createConnectionServer } from '../main/transport/server'
+import { openTrustStore } from '../main/infrastructure/storage/trust'
+import { createConnectionServer } from '../main/infrastructure/transport/server'
 
 const config = {
   allowedOrigins: [],

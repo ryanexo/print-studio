@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { getDefaultPrinter } from '../main/services/default-printer'
+import { getDefaultPrinter } from '../main/infrastructure/executor/default-printer'
 
 describe('system default printer', () => {
   it('reads Windows printer names and recognizes an empty default', async () => {

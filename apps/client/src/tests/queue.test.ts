@@ -14,7 +14,7 @@ import type {
 import type { PrintRequest } from '../shared/contracts'
 
 import { createJobQueue, PrintCanceledError } from '../main/core/queue'
-import { openJobRepository } from '../main/storage/jobs'
+import { openJobRepository } from '../main/infrastructure/storage/jobs'
 
 function request(): PrintRequest {
   return {

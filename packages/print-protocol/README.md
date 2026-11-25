@@ -35,7 +35,7 @@ WebSocket 信封、方法表、版本和错误码见[桌面打印连接 API](../
 
 桌面应用装配队列时可使用 `createJobQueue(repository, executor, { limits, retention, warningPolicy })` 设置 `maxJobs`（默认 500，含终态任务）、`maxJobBytes`（默认 5242880）、`maxPages`（默认 500）及 `maxCopies`（默认 100）。队列在终态任务上滚动淘汰：`retention` 接受 `maxTerminalJobs`（默认 200，按更新时间淘汰最老终态记录）和 `terminalTtlMs`（默认 7 天，超期终态任务剥离打印内容仅保留快照）；`warningPolicy` 为 `'block'`（默认，渲染警告阻止打印）或 `'allow'`（记录警告并继续提交）。队列满时先淘汰终态记录，仅当全部任务都在进行中才返回队列已满。连接服务通过 `printLimits: () => queue.limits` 取得队列的实际限制，网页可在 `connect()` 后通过 `getStatus().limits` 查看，也可在认证后通过 `getRemoteStatus()` 刷新；断开时本地快照清空。自定义宿主应确保提供的 `printLimits` 与其队列实际配置一致，并自行执行打印限制；省略时不发布打印限制。网页请求同时受完整 WebSocket 信封大小和打印请求大小约束。
 
-桌面应用开发者可在 `apps/client/src/main/main.ts` 的启动调用传入统一配置，例如 `start({ limits: { print: { maxJobs: 500 }, service: { maxConnections: 100 } } })`；服务自动从队列读取打印限制。
+桌面应用开发者可在 `apps/client/src/main/application/bootstrap.ts` 向 `createClientRuntime` 传入第二个参数，例如 `{ limits: { print: { maxJobs: 500 }, service: { maxConnections: 100 } } }`；服务自动从队列读取打印限制。
 
 网页 SDK 可通过 `timing` 设置 `connectTimeoutMs`（默认 10000）、`requestTimeoutMs`（15000）、`pairingTimeoutMs`（125000）、`heartbeatIntervalMs`（15000）、`reconnectDelayMs`（3000）和 `maxReconnectDelayMs`（30000），均为毫秒正整数，`maxReconnectDelayMs` 不得小于 `reconnectDelayMs`。自动重连从 `reconnectDelayMs` 起，随连续失败次数逐次翻倍，最长为 `maxReconnectDelayMs`；握手成功后恢复初始间隔，`connect()` 和 `reconnect()` 始终立即尝试。这些是网页本地等待时间，不改变桌面服务的限制。
 

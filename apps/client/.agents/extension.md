@@ -4,8 +4,8 @@
 
 ## 主进程能力
 
-- 新增宿主能力先判断是否属于现有服务、interaction manager 或队列；通过接口注入并在 `src/main/main.ts` 统一装配。
-- 新增 IPC：更新 `src/shared/ipc.ts` 和相关 API 类型；工作区与受管页面处理器在 `src/main/ipc.ts` 注册，对话框复用 `dialog-manager.ts`，在对应 preload 中暴露最小 API。
+- 新增宿主能力先判断是否属于现有服务、interaction manager 或队列；通过接口注入并在对应的 `src/main/application/` 装配模块注册；声明直接依赖，并为资源注册释放函数。
+- 新增 IPC：更新 `src/shared/ipc.ts` 和相关 API 类型；工作区与受管页面处理器在 `src/main/interaction/ipc/` 对应领域注册，对话框复用 `dialog-manager.ts`，在对应 preload 中暴露最小 API。
 - 新增网页通信能力遵循 `@printstack/print-protocol` 的服务、权限和消息契约，不在客户端自定义平行协议。
 - 新增持久化能力通过 storage 模块提供 repository/store 接口，服务和队列依赖接口而不是 SQLite 实例。
 

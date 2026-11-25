@@ -1,8 +1,10 @@
 import { PROTOCOL_VERSION } from '@printstack/print-protocol'
+import { execFile } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { _electron as electron } from 'playwright'
 import { WebSocket } from 'ws'
 
@@ -192,6 +194,27 @@ try {
   }, mainWindowId)
   const desktopMenu = window.getByRole('navigation', { name: '主菜单' })
   await window.getByRole('heading', { name: '本地打印，一目了然' }).waitFor()
+  await app.evaluate(({ BrowserWindow }, id) => {
+    BrowserWindow.fromId(id)?.minimize()
+  }, mainWindowId)
+  await promisify(execFile)(
+    await app.evaluate(() => process.execPath),
+    [...(packaged ? [] : ['.']), `--user-data-dir=${data}`],
+    { cwd: join(import.meta.dirname, '..'), timeout: 15_000 },
+  )
+  for (let attempt = 0; ; attempt++) {
+    const restored = await app.evaluate(({ BrowserWindow }, id) => {
+      const desktop = BrowserWindow.fromId(id)
+      return desktop && desktop.isVisible() && !desktop.isMinimized()
+    }, mainWindowId)
+    if (restored) {
+      break
+    }
+    if (attempt === 100) {
+      throw new Error('Second instance did not restore the original window')
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
   const workspaceStyles = await window.evaluate(() => {
     const active = document.querySelector('nav [aria-current="page"]')
     const heading = document.querySelector('.window-titlebar h1')
@@ -276,7 +299,7 @@ try {
   await desktopMenu
     .getByRole('button', { exact: true, name: '打印任务' })
     .click()
-  const noJobs = window.locator('.jobs-console__empty')
+  const noJobs = window.locator('[data-job-empty]')
   await noJobs.getByText('暂无任务', { exact: true }).waitFor()
   const emptyLayout = await noJobs.evaluate((empty) => {
     const image = empty.querySelector('.t-empty__image')
@@ -311,7 +334,7 @@ try {
     has: window.locator(`[data-search-value="${jobId}"]`),
   })
   await row.getByText('系统未找到', { exact: true }).waitFor()
-  const jobsSearch = window.locator('.jobs-console input[type="search"]')
+  const jobsSearch = window.locator('[data-job-list] input[type="search"]')
   await jobsSearch.fill('__no_matching_job__')
   await noJobs.getByText('没有匹配的任务', { exact: true }).waitFor()
   const reset = noJobs.getByRole('button', { name: '清除筛选' })
@@ -350,7 +373,7 @@ try {
   await row.waitFor()
   if (
     !(await window
-      .locator('.jobs-console__metric')
+      .locator('[data-job-metric]')
       .filter({ hasText: '失败' })
       .evaluate((card) => card.getAttribute('aria-pressed') === 'true'))
   ) {
@@ -363,7 +386,7 @@ try {
     .click()
   if (
     !(await window
-      .locator('.jobs-console__metric')
+      .locator('[data-job-metric]')
       .filter({ hasText: '任务总数' })
       .evaluate((card) => card.getAttribute('aria-pressed') === 'true'))
   ) {
@@ -1354,6 +1377,7 @@ try {
       printers: printers.length,
       printerSelection: true,
       rendered: true,
+      singleInstance: true,
       title,
       url: info.url,
     }),

@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { createPreferenceStore } from '../main/infrastructure/storage/preferences'
 import { createPreferenceService } from '../main/services/preferences'
-import { createPreferenceStore } from '../main/storage/preferences'
 
 const directories: string[] = []
 

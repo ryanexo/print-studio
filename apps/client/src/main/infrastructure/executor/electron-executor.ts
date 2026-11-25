@@ -9,11 +9,11 @@ import { v7 as uuidv7 } from 'uuid'
 
 import type { PrinterInfo, PrintRequest } from '@/shared/contracts'
 
-import type { PrintExecutor } from '../core/queue'
+import type { PrintExecutor } from '../../core/queue'
+import type { createWindowManager } from '../../interaction/window-manager'
 
-import { PrintCanceledError, PrintPreparationError } from '../core/queue'
-import { createWindowManager } from '../interaction/window-manager'
-import { PDF_PRINT_PARTITION } from '../interaction/window-registry'
+import { PrintCanceledError, PrintPreparationError } from '../../core/queue'
+import { PDF_PRINT_PARTITION } from '../../interaction/window-registry'
 import { getDefaultPrinter } from './default-printer'
 
 /** 渲染窗口与打印输出窗口的固定复用 ID。 */
@@ -83,9 +83,10 @@ function resolveMaxRenderBytes(value: number | undefined): number {
 export function createElectronExecutor(
   renderFile: string,
   onError: (error: unknown) => void = console.error,
-  windows: ReturnType<typeof createWindowManager> = createWindowManager(
-    resolve(dirname(renderFile), '..', '..'),
-  ),
+  windows: Pick<
+    ReturnType<typeof createWindowManager>,
+    'create' | 'destroy' | 'getNative'
+  >,
   options: ElectronExecutorOptions = {},
 ): PrintExecutor & {
   dispose(): void
@@ -96,6 +97,7 @@ export function createElectronExecutor(
   const maxRenderBytes = resolveMaxRenderBytes(options.maxRenderBytes)
   const uiDirectory = resolve(options.uiDirectory ?? dirname(renderFile))
   const isolatedSession = session.fromPartition('print-renderer')
+  const pdfSession = session.fromPartition(PDF_PRINT_PARTITION)
   isolatedSession.webRequest.onBeforeRequest((details, callback) => {
     let bundledFile = false
     if (details.url.startsWith('file:')) {
@@ -119,17 +121,29 @@ export function createElectronExecutor(
       details.url.startsWith('blob:')
     callback({ cancel: !allowed })
   })
-  const pdfSession = session.fromPartition(PDF_PRINT_PARTITION)
   let activePdfUrl: string | undefined
-  pdfSession.webRequest.onBeforeRequest(({ url }, callback) => {
-    callback({
-      cancel: !(
-        url === activePdfUrl ||
-        url.startsWith(PDF_VIEWER_URL) ||
-        url.startsWith('chrome://resources/')
-      ),
+  try {
+    pdfSession.webRequest.onBeforeRequest(({ url }, callback) => {
+      callback({
+        cancel: !(
+          url === activePdfUrl ||
+          url.startsWith(PDF_VIEWER_URL) ||
+          url.startsWith('chrome://resources/')
+        ),
+      })
     })
-  })
+  } catch (error) {
+    try {
+      isolatedSession.webRequest.onBeforeRequest(null)
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [error, cleanupError],
+        '初始化和释放打印会话失败',
+        { cause: cleanupError },
+      )
+    }
+    throw error
+  }
 
   let printersCache: undefined | { at: number; printers: PrinterInfo[] }
   let defaultPrinterCache: undefined | { at: number; name: string | undefined }
@@ -234,7 +248,9 @@ export function createElectronExecutor(
       printersCache = { at: Date.now(), printers: value }
       return structuredClone(value)
     } finally {
-      window.destroy()
+      if (!window.isDestroyed()) {
+        window.destroy()
+      }
     }
   }
 

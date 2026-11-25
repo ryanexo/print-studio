@@ -86,3 +86,8 @@ export function createIpcManager() {
     },
   }
 }
+
+/** 一组共享工作区发送者校验的请求和消息注册方法。 */
+export type DesktopIpcScope = ReturnType<
+  ReturnType<typeof createIpcManager>['scope']
+>

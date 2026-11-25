@@ -6,7 +6,7 @@ import type { ConnectionConfig } from '@/shared/contracts'
 import {
   DEFAULT_CONNECTION_CONFIG,
   parseConnectionConfig,
-} from '../core/config'
+} from '../../core/config'
 
 /** 读取并原子保存客户端连接配置。 */
 export function createConfigStore(path: string) {
