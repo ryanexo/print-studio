@@ -56,6 +56,17 @@ export interface RpcInvokeOptions {
   timeout: number
 }
 
+/** RPC 客户端的可选事件钩子。 */
+export interface RpcClientHooks {
+  /**
+   * 接收对端主动推送的非请求信封消息（已 JSON 解码）。
+   * 无法解析的事件可抛出协议异常并结束连接；上层负责隔离业务回调。
+   *
+   * @param value - 解码后的事件信封，由上层按协议解析。
+   */
+  onEvent?(value: unknown): void
+}
+
 /** 在单条文本连接上关联 RPC 请求与响应。 */
 export interface RpcClient {
   close(error: unknown): void
@@ -71,6 +82,7 @@ export interface RpcClient {
  *
  * @param transport - 已建立的文本连接。
  * @param onClose - 连接终止时收到本地失败。
+ * @param hooks - 可选的事件钩子，接收对端主动推送的事件帧。
  * @returns 可发起调用的 RPC 客户端。
  * @example
  * ```ts
@@ -81,6 +93,7 @@ export interface RpcClient {
 export function createRpcClient(
   transport: TextTransport,
   onClose: (error: RpcClientError) => void,
+  hooks: RpcClientHooks = {},
 ): RpcClient {
   const pending = new Map<string, PendingRequest>()
   const waiting: WaitingRequest[] = []
@@ -172,10 +185,40 @@ export function createRpcClient(
     }
   }
 
-  /** 路由响应，并忽略已超时请求的迟到响应。 */
+  /** 路由响应，忽略已超时请求的迟到响应，并把事件帧交给上层钩子。 */
   function receive(text: string): void {
+    let value: unknown
     try {
-      const response = parseResponse(JSON.parse(text))
+      value = JSON.parse(text)
+    } catch (cause) {
+      failConnection(new RpcClientError('invalidResponse', { cause }), {
+        kind: 'protocol',
+        message: 'Invalid response',
+      })
+      return
+    }
+    // 不带请求 ID 的事件帧属于服务端推送，由上层按协议解析。
+    if (
+      hooks.onEvent &&
+      typeof value === 'object' &&
+      value !== null &&
+      !Array.isArray(value) &&
+      'event' in value &&
+      !('id' in value)
+    ) {
+      try {
+        hooks.onEvent(value)
+      } catch (cause) {
+        failConnection(new RpcClientError('invalidResponse', { cause }), {
+          kind: 'protocol',
+          message: 'Invalid event',
+        })
+      }
+      return
+    }
+
+    try {
+      const response = parseResponse(value)
       const request = pending.get(response.id)
       if (!request) {
         return

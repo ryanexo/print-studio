@@ -11,7 +11,11 @@ type SessionPhase =
 
 /** 根据方法的访问级别选择可供处理器使用的会话上下文。 */
 export type SessionContexts = {
-  authenticated: { signal: AbortSignal; trust: TrustRecord }
+  authenticated: {
+    session: ServerSession
+    signal: AbortSignal
+    trust: TrustRecord
+  }
   handshake: ServerSession
   negotiated: ServerSession
 }
@@ -43,7 +47,11 @@ export function createServerSession(origin: string): ServerSession {
         if (phase.kind !== 'authenticated') {
           throw new ProtocolError('AUTHENTICATION_REQUIRED')
         }
-        return { signal: controller.signal, trust: phase.trust }
+        return {
+          session,
+          signal: controller.signal,
+          trust: phase.trust,
+        }
       },
       handshake() {
         return session

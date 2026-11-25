@@ -2,12 +2,20 @@ import type { BrowserStorage } from './adapters/browser/credentials.js'
 import type { ConnectionMessage } from './sdk/client/errors.js'
 import type { ClientTimingOptions, DesktopClient } from './sdk/client/types.js'
 
-import { createBrowserCredentials } from './adapters/browser/credentials.js'
+import {
+  createBrowserCredentials,
+  createBrowserPendingSubmissions,
+} from './adapters/browser/credentials.js'
 import { openBrowserWebSocket } from './adapters/browser/websocket.js'
 import { DEFAULT_URL } from './adapters/websocket-defaults.js'
 import { createDesktopSession } from './sdk/client/session.js'
 
 export { DEFAULT_URL } from './adapters/websocket-defaults.js'
+export type {
+  PaperName,
+  PrintContent,
+  PrintSettings,
+} from './protocol/print.js'
 export type {
   OpenTransport,
   TextTransport,
@@ -28,7 +36,10 @@ export type {
   CredentialStore,
   DesktopClient,
   DesktopSessionOptions,
+  ListJobsOptions,
   PairingResult,
+  PendingSubmission,
+  PendingSubmissionStore,
   PrintOptions,
 } from './sdk/client/types.js'
 
@@ -38,7 +49,9 @@ export interface DesktopClientOptions {
   autoReconnect?: boolean
   /** 接收订阅或凭据存储失败，默认为控制台输出。 */
   onError?: (error: unknown) => void
-  /** 保存配对凭据，默认使用当前来源的 `localStorage`。 */
+  /** 接收 `jobs.watch` 订阅后的任务变更推送；事件不含内容。 */
+  onJobChanged?: () => Promise<void> | void
+  /** 保存配对凭据和待确认的提交标识，默认使用当前来源的 `localStorage`。 */
   storage?: BrowserStorage
   /** 本地请求超时、连接超时、心跳和重连间隔。 */
   timing?: Partial<ClientTimingOptions>
@@ -71,7 +84,9 @@ export function createDesktopClient(
     credentials: createBrowserCredentials(url, options.storage),
     message,
     onError: options.onError,
+    onJobChanged: options.onJobChanged,
     openTransport: (signal) => openBrowserWebSocket(url, signal),
+    pendingSubmissions: createBrowserPendingSubmissions(url, options.storage),
     timing: options.timing,
     url,
   })

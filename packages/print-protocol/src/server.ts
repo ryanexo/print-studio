@@ -80,6 +80,11 @@ export interface ConnectionServer {
   /** 读取管理快照，包含认证连接、配对、授权和 WebSocket 地址。 */
   info(): ConnectionServerSnapshot
   /**
+   * 通知指定信任的任务发生变化；该信任下已订阅的连接会按连接节流收到 `jobs.changed` 事件。
+   * @param trustId - 任务所属的信任记录 ID。
+   */
+  publishJobsChanged(trustId: string): void
+  /**
    * 撤销授权并断开该授权下的连接。
    *
    * @param id - 来自 `info().trusts` 的信任记录 ID。
@@ -209,6 +214,7 @@ export async function createConnectionServer(
     info() {
       return { ...service.info(), url }
     },
+    publishJobsChanged: service.publishJobsChanged,
     revoke: service.revoke,
   }
 }

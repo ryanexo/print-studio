@@ -19,6 +19,9 @@ import { createSubmissionRegistry } from './submissions.js'
 
 const AUTH_TIMEOUT_MS = PAIRING_TTL_MS + 30_000
 
+/** 任务变更推送按连接合并的最短间隔。 */
+const JOBS_EVENT_THROTTLE_MS = 200
+
 type Disconnect = (reason?: TransportClose) => void
 
 /** 连接的在途请求达到上限后，各访问级别一律以 `SERVER_BUSY` 拒绝新请求。 */
@@ -59,6 +62,14 @@ export function createDesktopService(
   }
   service()
   const sessions = new Map<ServerSession, Disconnect>()
+  /** 已订阅任务变更的会话及其待发送的节流定时器。 */
+  const jobWatchers = new Set<ServerSession>()
+  const pendingJobEvents = new Map<
+    ServerSession,
+    ReturnType<typeof setTimeout>
+  >()
+  /** 各会话对应的发送函数；会话关闭时移除。 */
+  const senders = new Map<ServerSession, (text: string) => void>()
   const pairing = createPairingManager(options, limits.maxPairingAttempts)
   const submissions = createSubmissionRegistry(options.submitJob)
   const report = createErrorReporter(options.onError)
@@ -73,9 +84,58 @@ export function createDesktopService(
       pairing,
       service,
       submissions,
+      watching: {
+        add(session) {
+          jobWatchers.add(session)
+        },
+        delete(session) {
+          jobWatchers.delete(session)
+        },
+      },
     }),
     report,
   )
+
+  /** 向单个会话发送一条任务变更事件；发送失败按内部错误断开。 */
+  function sendJobEvent(session: ServerSession): void {
+    const send = senders.get(session)
+    if (!send || session.trustId() === undefined) {
+      return
+    }
+    try {
+      send(JSON.stringify({ event: 'jobs.changed', params: {} }))
+    } catch (error) {
+      report(error)
+      sessions.get(session)?.({ kind: 'internal', message: 'Send failed' })
+    }
+  }
+
+  /** 按连接节流合并任务变更通知。 */
+  function scheduleJobEvent(session: ServerSession): void {
+    if (pendingJobEvents.has(session)) {
+      return
+    }
+    pendingJobEvents.set(
+      session,
+      setTimeout(() => {
+        pendingJobEvents.delete(session)
+        if (jobWatchers.has(session)) {
+          sendJobEvent(session)
+        }
+      }, JOBS_EVENT_THROTTLE_MS),
+    )
+  }
+
+  /** 解除会话及其订阅与待发送事件。 */
+  function detachWatcher(session: ServerSession): void {
+    jobWatchers.delete(session)
+    const timer = pendingJobEvents.get(session)
+    if (timer !== undefined) {
+      clearTimeout(timer)
+      pendingJobEvents.delete(session)
+    }
+    senders.delete(session)
+  }
 
   /** 输出宿主诊断日志，隔离回调异常。 */
   function log(message: string): void {
@@ -111,6 +171,7 @@ export function createDesktopService(
     }
     let unsubscribe: () => void
     sessions.set(session, disconnect)
+    senders.set(session, (text) => transport.send(text))
 
     try {
       unsubscribe = transport.subscribe({
@@ -140,6 +201,7 @@ export function createDesktopService(
         return false
       }
 
+      detachWatcher(session)
       session.close()
       clearTimeout(timeout)
       unsubscribe?.()
@@ -214,6 +276,16 @@ export function createDesktopService(
           .map(({ account, createdAt, id, origin }) => {
             return { account, createdAt, id, origin }
           }),
+      }
+    },
+    publishJobsChanged(trustId) {
+      if (!running) {
+        return
+      }
+      for (const session of jobWatchers) {
+        if (session.trustId() === trustId) {
+          scheduleJobEvent(session)
+        }
       }
     },
     revoke(id) {

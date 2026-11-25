@@ -3,12 +3,13 @@ import { pathToFileURL } from 'node:url'
 import type { DesktopDialogRequest, WindowAction } from '../shared/contracts'
 import type { WindowOpenRequest, WindowState } from '../shared/interaction'
 import type { DesktopDialogIpcResult, DesktopIpcRequests } from '../shared/ipc'
-import type { createJobQueue, PrintExecutor } from './core/queue'
+import type { createJobQueue } from './core/queue'
 import type { createIpcManager } from './interaction/ipc-manager'
 import type { createNotificationManager } from './interaction/notification-manager'
 import type { createWindowManager } from './interaction/window-manager'
 import type { manageConnection } from './services/connection'
 import type { createDiagnosticLog } from './services/diagnostics'
+import type { createElectronExecutor } from './services/executor'
 import type { createPairingApproval } from './services/pairing-approval'
 import type { createPreferenceService } from './services/preferences'
 import type { createPrinterSelection } from './services/printer-selection'
@@ -23,7 +24,7 @@ export function registerDesktopIpc(options: {
   connection: Awaited<ReturnType<typeof manageConnection>>
   desktop: ReturnType<typeof createDesktopWindow>
   diagnostics: ReturnType<typeof createDiagnosticLog>
-  executor: PrintExecutor
+  executor: ReturnType<typeof createElectronExecutor>
   getWindow: ReturnType<typeof createDesktopWindow>['get']
   ipc: ReturnType<typeof createIpcManager>
   mainFile: string
@@ -153,7 +154,9 @@ export function registerDesktopIpc(options: {
     }
     connection.revoke(id)
   })
-  handle('printers:list', executor.listPrinters)
+  handle('preference:get-print', options.preferences.printPreferences)
+  handle('preference:set-print', (value) => options.preferences.setPrint(value))
+  handle('printers:list', (refresh) => executor.listPrinters(refresh === true))
   handle('printers:selection', options.printerSelection.current)
   handle('printers:selection:complete', (value) => {
     if (

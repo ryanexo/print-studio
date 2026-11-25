@@ -1,4 +1,12 @@
-import { getJob, reserveJob, submitJob } from './jobs.js'
+import {
+  cancelJob,
+  getJob,
+  listJobs,
+  reserveJob,
+  submitJob,
+  unwatchJobs,
+  watchJobs,
+} from './jobs.js'
 import { listPrinters, selectPrinter } from './printers.js'
 import { authenticate, hello, pair, ping, status } from './session.js'
 
@@ -14,10 +22,14 @@ import { authenticate, hello, pair, ping, status } from './session.js'
 export const methods = Object.freeze({
   /** 在协商完成后用已保存的凭据恢复信任，成功时返回 `trustId`。 */
   [authenticate.name]: authenticate,
+  /** 在已认证的会话中取消排队或渲染中的任务。 */
+  [cancelJob.name]: cancelJob,
   /** 在已认证的会话中按任务 ID 查询快照。 */
   [getJob.name]: getJob,
   /** 协商协议版本并读取服务名称和版本。 */
   [hello.name]: hello,
+  /** 在已认证的会话中按信任隔离查询任务快照。 */
+  [listJobs.name]: listJobs,
   /** 枚举已认证客户端可以提交任务的系统队列。 */
   [listPrinters.name]: listPrinters,
   /** 使用一次性配对码申请信任，获批后返回 `trustId` 和认证凭据。 */
@@ -32,6 +44,10 @@ export const methods = Object.freeze({
   [status.name]: status,
   /** 在已认证的会话中提交任务并返回任务快照。 */
   [submitJob.name]: submitJob,
+  /** 停止接收当前连接的任务变更推送。 */
+  [unwatchJobs.name]: unwatchJobs,
+  /** 订阅当前连接的任务变更推送；详情由 `jobs.get`/`jobs.list` 拉取。 */
+  [watchJobs.name]: watchJobs,
 })
 
 /** {@link methods} 中注册的线上方法名，用于约束接收方法名的 API。 */

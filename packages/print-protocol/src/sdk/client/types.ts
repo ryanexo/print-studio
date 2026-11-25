@@ -1,6 +1,11 @@
 import type { ServiceLimits } from '@/protocol/limits.js'
 import type { Result } from '@/protocol/methods/index.js'
-import type { PrintDocument } from '@/protocol/print.js'
+import type {
+  JobStatus,
+  PrintContent,
+  PrintDocument,
+  PrintSettings,
+} from '@/protocol/print.js'
 import type { OpenTransport, TransportClose } from '@/rpc/transport.js'
 
 import type { ConnectionMessage } from './errors.js'
@@ -11,16 +16,42 @@ import type { Printers } from './printers.js'
  *
  * @example
  * ```ts
- * const options = { template, input, copies: 2 }
+ * const options = { template, input, copies: 2, options: { paperName: 'A4' } } as const
  * ```
  */
-export interface PrintOptions {
+export type PrintOptions = (
+  | {
+      /** 不经模板渲染的直接打印内容。 */
+      content: PrintContent
+      /** 默认使用空对象。 */
+      input?: Record<string, unknown>
+      template?: never
+    }
+  | {
+      content?: never
+      /** 提供给模板渲染器的打印数据。 */
+      input: Record<string, unknown>
+      /** 要打印的模板。 */
+      template: PrintDocument
+    }
+) & {
   /** 打印份数，省略时为 1。 */
   copies?: number
-  /** 提供给模板渲染器的打印数据。 */
-  input: Record<string, unknown>
-  /** 要打印的模板。 */
-  template: PrintDocument
+  /**
+   * 可选的提交去重键，长度 1–128；省略时 SDK 为本次调用生成一个。
+   * 同一信任下，重试同一逻辑提交时复用此键。自动生成的待确认键可通过 `listPendingSubmissions()` 查找。
+   */
+  idempotencyKey?: string
+  /** 双面、页码范围、纸张及缩放等可选的执行参数。 */
+  options?: PrintSettings
+}
+
+/** 任务快照查询参数；省略字段时返回当前信任的全部快照。 */
+export interface ListJobsOptions {
+  /** 最多返回的快照数量，按创建时间倒序。 */
+  limit?: number
+  /** 只返回该阶段的任务。 */
+  status?: JobStatus
 }
 
 /**
@@ -67,6 +98,21 @@ export interface CredentialStore {
   write(token: string): void
 }
 
+/** 等待服务确认的提交标识；恢复时需提供相同的打印机及原始请求。 */
+export interface PendingSubmission {
+  /** 首次发送的 Unix 毫秒时间戳。 */
+  createdAt: number
+  idempotencyKey: string
+  printerName: string
+}
+
+/** 按信任隔离保存待确认的提交标识。 */
+export interface PendingSubmissionStore {
+  read(trustId: string): readonly PendingSubmission[]
+  remove(trustId: string, idempotencyKey: string): void
+  write(trustId: string, entry: PendingSubmission): void
+}
+
 /** 网页连接的本地等待与重连时间，单位均为毫秒。 */
 export interface ClientTimingOptions {
   /** 建立连接和完成认证的最长时间，默认 10000。 */
@@ -93,8 +139,12 @@ export interface DesktopSessionOptions {
   message?: (key: ConnectionMessage) => string
   /** 接收状态订阅回调或凭据存储抛出的异常，默认输出到控制台。 */
   onError?: (error: unknown) => void
+  /** 接收 `jobs.watch` 订阅后的任务变更推送；事件不含内容。 */
+  onJobChanged?: () => Promise<void> | void
   /** 打开会话所需的文本连接；每次重新连接时调用。 */
   openTransport: OpenTransport
+  /** 持久保存待确认的提交标识；省略时仅保存在当前实例内。 */
+  pendingSubmissions?: PendingSubmissionStore
   /** 本地超时、心跳和重连参数；各项必须是正整数，`maxReconnectDelayMs` 不得小于 `reconnectDelayMs`。 */
   timing?: Partial<ClientTimingOptions>
   /** 在连接快照中展示的地址；实际传输端点由 `openTransport` 决定。 */
@@ -115,6 +165,14 @@ export interface PairingResult {
  */
 export interface DesktopClient {
   /**
+   * 取消排队或渲染中的任务；已进入系统提交阶段的任务返回 `JOB_NOT_CANCELLABLE`。
+   *
+   * @param id - 提交时返回的任务 ID。
+   * @returns 取消后的任务快照。
+   * @throws 连接未获认证或请求失败时拒绝；任务不可查询时，服务端返回 `JOB_NOT_FOUND`。
+   */
+  cancelJob(id: string): Promise<Result<'jobs.cancel'>>
+  /**
    * 建立会话，有凭据时尝试恢复认证。并发调用共享当前连接尝试。
    *
    * @returns 协议协商完成后兑现；通过 `getStatus()` 区分 `connected` 和 `pairing-required`。
@@ -123,6 +181,8 @@ export interface DesktopClient {
   connect(): Promise<void>
   /** 永久释放实例，关闭连接、停止重连并清除订阅。可重复调用；不会删除已持久化的凭据。 */
   dispose(): void
+  /** 清除当前信任下的一条待确认标识。用于业务决定放弃恢复时，不改变桌面任务。 */
+  forgetPendingSubmission(idempotencyKey: string): Promise<void>
   /**
    * 查询当前认证身份可访问的任务。
    *
@@ -140,6 +200,16 @@ export interface DesktopClient {
   getRemoteStatus(): Promise<Result<'status'>>
   /** 读取本地状态副本，不发起网络请求；持续观察请使用 `subscribe()`。 */
   getStatus(): ConnectionSnapshot
+  /**
+   * 按条件查询当前认证身份可访问的任务快照，不包含打印内容。
+   *
+   * @param params - 数量与阶段过滤条件；省略时返回全部快照。
+   * @returns 按创建时间倒序排列的快照数组。
+   * @throws 连接未获认证或请求失败时，Promise 拒绝。
+   */
+  listJobs(params?: ListJobsOptions): Promise<Result<'jobs.list'>>
+  /** 读取当前信任下仍待确认的提交标识。使用原打印机、原请求和提供的键重新提交可查询或恢复该次操作。 */
+  listPendingSubmissions(): Promise<PendingSubmission[]>
   /**
    * 枚举桌面宿主提供的打印队列。
    *
@@ -181,7 +251,7 @@ export interface DesktopClient {
   /**
    * 使用系统默认打印机提交任务；没有默认打印机时在桌面端选择。
    *
-   * @param options - 模板、打印数据及可选的份数。
+   * @param options - 模板和数据或直接内容，以及可选的执行参数。
    * @returns 宿主返回的任务快照；用其 `id` 调用 `getJob()` 查询进度。
    * @throws 参数无效、连接未获认证、选择取消或超时、请求失败时，Promise 拒绝。
    * @example
@@ -199,4 +269,18 @@ export interface DesktopClient {
    * @throws `DesktopClientError`，当实例已释放时。
    */
   subscribe(listener: (snapshot: ConnectionSnapshot) => void): () => void
+  /**
+   * 停止接收当前连接的任务变更推送。
+   *
+   * @throws 连接未获认证或请求失败时，Promise 拒绝。
+   */
+  unwatchJobs(): Promise<Result<'jobs.unwatch'>>
+  /**
+   * 订阅当前连接的任务变更推送；宿主队列变化后触发 `onJobChanged`，
+   * 事件不含内容，详情由 `getJob()`/`listJobs()` 拉取。重连后自动恢复，并立即补一次刷新通知。
+   * 服务未提供订阅方法时，定期通知调用方查询。
+   *
+   * @throws 连接未获认证或请求失败时，Promise 拒绝。
+   */
+  watchJobs(): Promise<Result<'jobs.watch'>>
 }

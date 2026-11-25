@@ -259,7 +259,7 @@ async function executeCommand(commandId: WorkspaceCommandId): Promise<void> {
     return
   }
   if (commandId === 'refresh-printers') {
-    await run(workspace.refreshPrinters)
+    await run(() => workspace.refreshPrinters(true))
     return
   }
   await run(() => runMenuAction(commandId))

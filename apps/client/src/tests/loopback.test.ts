@@ -4,6 +4,7 @@ import {
   ProtocolError,
 } from '@printstack/print-protocol'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { validate, version } from 'uuid'
@@ -12,6 +13,7 @@ import { WebSocket } from 'ws'
 
 import type { JobRepository, PrintExecutor } from '../main/core/queue'
 
+import { parseConnectionConfig } from '../main/core/config'
 import { createJobQueue } from '../main/core/queue'
 import { openTrustStore } from '../main/storage/trust'
 import { createConnectionServer } from '../main/transport/server'
@@ -22,6 +24,15 @@ const config = {
   host: '127.0.0.1',
   keyPath: '',
   port: 18791,
+}
+
+function emptyRepository(): JobRepository {
+  return {
+    findRemoved: () => undefined,
+    load: () => [],
+    remove() {},
+    save() {},
+  }
 }
 
 function open(url: string, origin: string): Promise<WebSocket> {
@@ -57,10 +68,66 @@ function rpc<T>(
 }
 
 describe('local web transport', () => {
+  it('accepts IPv6 loopback without TLS and requires TLS for non-loopback IPv6', async () => {
+    expect(() =>
+      parseConnectionConfig({ ...config, host: '2001:db8::1' }),
+    ).toThrow(/TLS/)
+    expect(() =>
+      parseConnectionConfig({ ...config, host: '0:0:0:0:0:0:0:0' }),
+    ).toThrow(/IPv6/)
+    const probe = createServer()
+    const port = await new Promise<number>((resolve, reject) => {
+      probe.once('error', reject)
+      probe.listen(0, '::1', () => {
+        const address = probe.address()
+        probe.close(() => {
+          if (address && typeof address === 'object') {
+            resolve(address.port)
+          } else {
+            reject(new Error('Missing IPv6 address'))
+          }
+        })
+      })
+    })
+    const directory = mkdtempSync(join(tmpdir(), 'print-trust-'))
+    const trust = openTrustStore(join(directory, 'trust.sqlite'))
+    const executor: PrintExecutor = {
+      listPrinters: async () => [],
+      async prepare() {
+        return { content: '', warnings: [] }
+      },
+      submit: async () => {},
+    }
+    const queue = createJobQueue(emptyRepository(), executor)
+    try {
+      const server = await createConnectionServer({
+        approve: async () => true,
+        config: parseConnectionConfig({ ...config, host: '::1', port }),
+        executor,
+        queue,
+        trust,
+        version: '0.1.0',
+      })
+      try {
+        expect(server.info().url).toBe(`ws://[::1]:${port}/v1`)
+        const socket = await open(server.info().url, 'http://[::1]:5173')
+        await expect(
+          rpc(socket, 'hello', { protocol: PROTOCOL_VERSION }),
+        ).resolves.toMatchObject({ protocol: PROTOCOL_VERSION })
+      } finally {
+        await server.close()
+      }
+    } finally {
+      await queue.stop()
+      trust.close()
+      rmSync(directory, { force: true, recursive: true })
+    }
+  })
+
   it('persists an approved trust across restarts and revokes active sessions', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'print-trust-'))
     const path = join(directory, 'trust.sqlite')
-    const repository: JobRepository = { load: () => [], remove() {}, save() {} }
+    const repository = emptyRepository()
     const executor: PrintExecutor = {
       listPrinters: async () => [],
       prepare: async () => {
@@ -84,7 +151,7 @@ describe('local web transport', () => {
       await expect(rpc(socket, 'printers.list')).rejects.toMatchObject({
         code: 'HANDSHAKE_REQUIRED',
       })
-      expect(PROTOCOL_VERSION).toBe(4)
+      expect(PROTOCOL_VERSION).toBe(5)
       for (const protocol of [1, 3, PROTOCOL_VERSION + 1]) {
         await expect(rpc(socket, 'hello', { protocol })).rejects.toMatchObject({
           code: 'PROTOCOL_MISMATCH',
@@ -172,10 +239,7 @@ describe('local web transport', () => {
       },
       submit: async () => {},
     }
-    const queue = createJobQueue(
-      { load: () => [], remove() {}, save() {} },
-      executor,
-    )
+    const queue = createJobQueue(emptyRepository(), executor)
     const server = await createConnectionServer({
       approve: async () => true,
       config,
@@ -215,10 +279,7 @@ describe('local web transport', () => {
       },
       submit: async () => {},
     }
-    const queue = createJobQueue(
-      { load: () => [], remove() {}, save() {} },
-      executor,
-    )
+    const queue = createJobQueue(emptyRepository(), executor)
     const server = await createConnectionServer({
       approve: async () => true,
       config,

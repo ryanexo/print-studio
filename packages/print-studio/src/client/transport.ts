@@ -13,10 +13,15 @@ export type {
   ConnectionState,
   DesktopClient,
   DesktopClientOptions,
+  ListJobsOptions,
   PairingResult,
+  PaperName,
+  PendingSubmission,
+  PrintContent,
   Printer,
   Printers,
   PrintOptions,
+  PrintSettings,
   TransportClose,
 } from '@printstack/print-protocol/web'
 export {

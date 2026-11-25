@@ -7,6 +7,7 @@ interface WindowRoleDefinition {
   frame?: boolean
   javascript?: boolean
   partition?: string
+  plugins?: boolean
   preload?: 'desktop' | 'dialog' | 'page'
   type?: WindowType
 }
@@ -17,6 +18,7 @@ export type WindowRole =
   | 'dialog'
   | 'managed-page'
   | 'print-output'
+  | 'print-pdf'
   | 'print-render'
   | 'printer-enumeration'
   | 'workspace'
@@ -51,6 +53,9 @@ export function canReceiveWindowEvent(
   return roleEvents[role]?.includes(channel) ?? false
 }
 
+/** 内置 PDF 查看器专用的内存会话。 */
+export const PDF_PRINT_PARTITION = 'print-pdf'
+
 /** 每个角色固定其宿主能力和隔离选项。 */
 export const windowRoles: Record<WindowRole, WindowRoleDefinition> = {
   'developer-tools': { type: 'tool' },
@@ -64,6 +69,11 @@ export const windowRoles: Record<WindowRole, WindowRoleDefinition> = {
   'print-output': {
     javascript: false,
     partition: 'print-renderer',
+    type: 'hidden',
+  },
+  'print-pdf': {
+    partition: PDF_PRINT_PARTITION,
+    plugins: true,
     type: 'hidden',
   },
   'print-render': {

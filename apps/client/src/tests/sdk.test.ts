@@ -66,7 +66,7 @@ describe('desktop web SDK', () => {
       publish() {},
     })
     const queue = createJobQueue(
-      { load: () => [], remove() {}, save() {} },
+      { findRemoved: () => undefined, load: () => [], remove() {}, save() {} },
       executor,
     )
     const server = await createConnectionServer({
@@ -139,7 +139,7 @@ describe('desktop web SDK', () => {
       submit,
     }
     const queue = createJobQueue(
-      { load: () => [], remove() {}, save() {} },
+      { findRemoved: () => undefined, load: () => [], remove() {}, save() {} },
       executor,
       { limits: { maxCopies: 101, maxJobs: 2, maxPages: 501 } },
     )
@@ -187,9 +187,11 @@ describe('desktop web SDK', () => {
         template: { pages: [{}] },
       }
       const job = await client.submit(request)
-      const forged = { ...request, idempotencyKey: 'print-1' }
-      await expect(client.submit(forged)).rejects.toMatchObject({
-        message: '请求参数无效',
+      await vi.waitFor(async () => {
+        expect(await client.getJob(job.id)).toMatchObject({
+          id: job.id,
+          status: 'submitted',
+        })
       })
       const expanded = await client.submit({
         ...request,
@@ -207,22 +209,50 @@ describe('desktop web SDK', () => {
           copies: 102,
         }),
       ).rejects.toMatchObject({ code: 'INVALID_PARAMS' })
-      await expect(client.submit(request)).rejects.toMatchObject({
-        code: 'QUEUE_FULL',
-      })
-      await vi.waitFor(async () => {
-        expect(await client.getJob(job.id)).toMatchObject({
-          id: job.id,
-          status: 'submitted',
-        })
-      })
       await vi.waitFor(async () => {
         expect(await client.getJob(expanded.id)).toMatchObject({
           error: 'Print job canceled',
           status: 'canceled',
         })
       })
-      await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(2))
+      // 网页自带的去重键按 v5 协议被接受，并用于宿主队列的持久去重；
+      // 提交时队列已满，最老的终态记录（job）被滚动淘汰。
+      const keyed = await client.submit({
+        ...request,
+        idempotencyKey: 'print-1',
+      })
+      expect(keyed.id).not.toBe(job.id)
+      expect(keyed.id).not.toBe(expanded.id)
+      await expect(client.getJob(job.id)).rejects.toMatchObject({
+        code: 'JOB_NOT_FOUND',
+      })
+      const repeatedKey = await client.submit({
+        ...request,
+        idempotencyKey: 'print-1',
+      })
+      expect(repeatedKey.id).toBe(keyed.id)
+      await vi.waitFor(async () => {
+        expect(await client.getJob(keyed.id)).toMatchObject({
+          status: 'submitted',
+        })
+      })
+      await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(3))
+      // 队列在终态任务上滚动淘汰，最老的记录让位给新任务。
+      const rolling = await client.submit(request)
+      expect(rolling.id).not.toBe(keyed.id)
+      await expect(client.getJob(expanded.id)).rejects.toMatchObject({
+        code: 'JOB_NOT_FOUND',
+      })
+      await vi.waitFor(async () => {
+        expect(await client.getJob(rolling.id)).toMatchObject({
+          status: 'submitted',
+        })
+      })
+      await vi.waitFor(async () => {
+        expect(await client.getJob(keyed.id)).toMatchObject({
+          status: 'submitted',
+        })
+      })
       await server.close()
       await vi.waitFor(() =>
         expect(client.getStatus().state).toBe('disconnected'),

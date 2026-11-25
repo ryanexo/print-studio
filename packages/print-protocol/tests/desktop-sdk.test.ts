@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { PrintRequest, Response } from '../src/index.js'
+import type { PrintJob, PrintRequest, Response } from '../src/index.js'
 import type { TextTransport } from '../src/rpc/transport.js'
 import type { DesktopServiceOptions, TrustRecord } from '../src/server.js'
 
+import { createBrowserPendingSubmissions } from '../src/adapters/browser/credentials.js'
 import {
   parseResponse,
   PROTOCOL_VERSION,
+  ProtocolError,
   resolvePrintLimits,
 } from '../src/index.js'
 import { TransportUnavailable } from '../src/sdk/client/errors.js'
@@ -50,10 +52,16 @@ function createRawClient(transport: TextTransport) {
 /** 以真实会话和内存信任存储构造测试服务。 */
 function makeService(override: Partial<DesktopServiceOptions> = {}) {
   const trusts = new Map<string, TrustRecord>()
+  const tokens = new Map<string, string>()
+  let nextTrust = 0
   const add = vi.fn((origin: string, account: string) => {
-    const record = { account, createdAt: Date.now(), id: 'trust-1', origin }
+    nextTrust += 1
+    const id = `trust-${nextTrust}`
+    const token = nextTrust === 1 ? 'stored-token' : `stored-token-${nextTrust}`
+    const record = { account, createdAt: Date.now(), id, origin }
     trusts.set(record.id, record)
-    return { record, token: 'stored-token' }
+    tokens.set(token, id)
+    return { record, token }
   })
   const service = createDesktopService({
     approve: async () => true,
@@ -74,10 +82,9 @@ function makeService(override: Partial<DesktopServiceOptions> = {}) {
     trust: {
       add,
       authenticate(webOrigin, token) {
-        const trust = trusts.get('trust-1')
-        return trust?.origin === webOrigin && token === 'stored-token'
-          ? trust
-          : undefined
+        const id = tokens.get(token)
+        const trust = id === undefined ? undefined : trusts.get(id)
+        return trust?.origin === webOrigin ? trust : undefined
       },
       list: () => [...trusts.values()],
       remove(id) {
@@ -126,13 +133,13 @@ describe('desktop SDK over text transport', () => {
       )
       now += 120_000
       expect(() => submissions.submit('first', token, request)).toThrow(
-        'Invalid parameters',
+        expect.objectContaining({ code: 'SUBMISSION_TOKEN_INVALID' }),
       )
       expect(submissions.reserve('first')).toBeTruthy()
       const revoked = submissions.reserve('second')
       submissions.revoke('second')
       expect(() => submissions.submit('second', revoked, request)).toThrow(
-        'Invalid parameters',
+        expect.objectContaining({ code: 'SUBMISSION_TOKEN_INVALID' }),
       )
       expect(submitJob).not.toHaveBeenCalled()
     } finally {
@@ -218,14 +225,11 @@ describe('desktop SDK over text transport', () => {
       for (const forged of ['order-1', `${token.slice(0, -1)}!`]) {
         await expect(
           send(`forged-${forged}`, 'jobs.submit', { request, token: forged }),
-        ).resolves.toMatchObject({ error: { code: 'INVALID_PARAMS' } })
+        ).resolves.toMatchObject({
+          error: { code: 'SUBMISSION_TOKEN_INVALID' },
+        })
       }
-      await expect(
-        send('legacy', 'jobs.submit', {
-          request: { ...request, idempotencyKey: 'order-1' },
-          token,
-        }),
-      ).resolves.toMatchObject({ error: { code: 'INVALID_PARAMS' } })
+      // 去重键属于请求体；顶层附带仍被拒绝。
       await expect(
         send('legacy-outer', 'jobs.submit', {
           idempotencyKey: 'order-1',
@@ -235,12 +239,16 @@ describe('desktop SDK over text transport', () => {
       ).resolves.toMatchObject({ error: { code: 'INVALID_PARAMS' } })
       await expect(
         other('cross-trust', 'jobs.submit', { request, token }),
-      ).resolves.toMatchObject({ error: { code: 'INVALID_PARAMS' } })
+      ).resolves.toMatchObject({ error: { code: 'SUBMISSION_TOKEN_INVALID' } })
       expect(submitJob).not.toHaveBeenCalled()
 
-      const first = send('first', 'jobs.submit', { request, token })
+      // 网页自带的去重键优先于提交令牌；同一令牌的重复提交共享首次结果。
+      const first = send('first', 'jobs.submit', {
+        request: { ...request, idempotencyKey: 'order-1' },
+        token,
+      })
       const repeated = send('repeated', 'jobs.submit', {
-        request: { ...request, input: { order: 2 } },
+        request: { ...request, idempotencyKey: 'order-1', input: { order: 2 } },
         token,
       })
       await vi.waitFor(() => expect(submitJob).toHaveBeenCalledTimes(1))
@@ -248,13 +256,13 @@ describe('desktop SDK over text transport', () => {
       await expect(first).resolves.toMatchObject({ ok: true, result: job })
       await expect(repeated).resolves.toMatchObject({ ok: true, result: job })
       expect(submitJob.mock.calls[0][1]).toMatchObject({
-        idempotencyKey: token,
+        idempotencyKey: 'order-1',
       })
 
       now += 120_000
       await expect(
         send('expired', 'jobs.submit', { request, token }),
-      ).resolves.toMatchObject({ error: { code: 'INVALID_PARAMS' } })
+      ).resolves.toMatchObject({ error: { code: 'SUBMISSION_TOKEN_INVALID' } })
       const fresh = await send('fresh', 'jobs.reserve')
       if (!fresh.ok) {
         throw new Error('Could not reserve a new submission')
@@ -271,7 +279,7 @@ describe('desktop SDK over text transport', () => {
       await restored('auth', 'authenticate', { token: 'auth-1' })
       await expect(
         restored('old-token', 'jobs.submit', { request, token: freshToken }),
-      ).resolves.toMatchObject({ error: { code: 'INVALID_PARAMS' } })
+      ).resolves.toMatchObject({ error: { code: 'SUBMISSION_TOKEN_INVALID' } })
       restoredBrowser.close()
       expect(submitJob).toHaveBeenCalledTimes(1)
     } finally {
@@ -283,8 +291,8 @@ describe('desktop SDK over text transport', () => {
     }
   })
 
-  it.each(['disconnect', 'timeout'])(
-    'retries a submission after %s with the same desktop token',
+  it.each(['disconnect', 'timeout', 'restart'])(
+    'retries a submission after %s with the same idempotency key',
     async (failure) => {
       const job = {
         createdAt: 1,
@@ -296,9 +304,35 @@ describe('desktop SDK over text transport', () => {
         updatedAt: 1,
         warnings: [],
       }
-      const submitJob = vi.fn(() => job)
-      const { service } = makeService({ submitJob })
+      const accepted = new Set<string>()
+      const processJob = vi.fn()
+      const submitJob = vi.fn((trustId: string, request: PrintRequest) => {
+        const key = `${trustId}/${request.idempotencyKey}`
+        if (!accepted.has(key)) {
+          accepted.add(key)
+          processJob()
+        }
+        return job
+      })
+      const trust: TrustRecord = {
+        account: '',
+        createdAt: 1,
+        id: 'trust-1',
+        origin,
+      }
+      const host = {
+        submitJob,
+        trust: {
+          add: () => ({ record: trust, token: 'token' }),
+          authenticate: (webOrigin: string, token: string) =>
+            webOrigin === origin && token === 'token' ? trust : undefined,
+          list: () => [trust],
+          remove() {},
+        },
+      }
+      let { service } = makeService(host)
       const submittedTokens: string[] = []
+      const submittedKeys: string[] = []
       let dropped = false
       const openTransport = vi.fn(async () => {
         const [browser, desktop] = memoryTransport()
@@ -314,6 +348,11 @@ describe('desktop SDK over text transport', () => {
               if (failure === 'disconnect') {
                 desktop.close()
               }
+              if (failure === 'restart') {
+                const stopped = service
+                service = makeService(host).service
+                stopped.close()
+              }
               return
             }
             desktop.send(text)
@@ -324,10 +363,15 @@ describe('desktop SDK over text transport', () => {
           send(text: string) {
             const message = JSON.parse(text) as {
               method: string
-              params: { token?: string }
+              params: { request?: PrintRequest; token?: string }
             }
-            if (message.method === 'jobs.submit' && message.params.token) {
+            if (
+              message.method === 'jobs.submit' &&
+              message.params.token &&
+              message.params.request
+            ) {
               submittedTokens.push(message.params.token)
+              submittedKeys.push(message.params.request.idempotencyKey)
             }
             browser.send(text)
           },
@@ -344,11 +388,16 @@ describe('desktop SDK over text transport', () => {
         await expect(
           client.submit({ input: {}, template: { pages: [{}] } }),
         ).resolves.toMatchObject(job)
-        expect(submitJob).toHaveBeenCalledTimes(1)
-        expect(submittedTokens).toHaveLength(2)
+        expect(processJob).toHaveBeenCalledTimes(1)
+        expect(submitJob).toHaveBeenCalledTimes(failure === 'restart' ? 2 : 1)
+        expect(submittedTokens).toHaveLength(failure === 'restart' ? 3 : 2)
         expect(submittedTokens[1]).toBe(submittedTokens[0])
+        if (failure === 'restart') {
+          expect(submittedTokens[2]).not.toBe(submittedTokens[0])
+        }
+        expect(new Set(submittedKeys).size).toBe(1)
         expect(openTransport).toHaveBeenCalledTimes(
-          failure === 'disconnect' ? 2 : 1,
+          failure === 'timeout' ? 1 : 2,
         )
       } finally {
         client.dispose()
@@ -356,6 +405,97 @@ describe('desktop SDK over text transport', () => {
       }
     },
   )
+
+  it('recovers an unconfirmed submission across browser client instances without storing document data', async () => {
+    const { service } = makeService({
+      submitJob: (_trustId, request) => ({
+        createdAt: 1,
+        id: request.idempotencyKey,
+        printerName: request.printerName,
+        sequence: 1,
+        source: 'web',
+        status: 'queued',
+        updatedAt: 1,
+        warnings: [],
+      }),
+    })
+    let credential: string | undefined
+    const credentials = {
+      clear() {
+        credential = undefined
+      },
+      read: () => credential,
+      write(token: string) {
+        credential = token
+      },
+    }
+    const items = new Map<string, string>()
+    const storage = {
+      getItem: (key: string) => items.get(key) ?? null,
+      removeItem: (key: string) => {
+        items.delete(key)
+      },
+      setItem: (key: string, value: string) => {
+        items.set(key, value)
+      },
+    }
+    function openClient(dropResponse: boolean) {
+      return createDesktopSession({
+        autoReconnect: false,
+        credentials,
+        openTransport() {
+          const [browser, desktop] = memoryTransport()
+          service.accept(origin, {
+            ...desktop,
+            send(text) {
+              const value = JSON.parse(text) as {
+                result?: { printerName?: string }
+              }
+              if (dropResponse && value.result?.printerName) {
+                desktop.close()
+              } else {
+                desktop.send(text)
+              }
+            },
+          })
+          return Promise.resolve(browser)
+        },
+        pendingSubmissions: createBrowserPendingSubmissions('memory', storage),
+        url: 'memory',
+      })
+    }
+    const first = openClient(true)
+    const second = openClient(false)
+    const content = { data: 'PGgxPk9yZGVyIDE8L2gxPg==', type: 'html' } as const
+    try {
+      await first.connect()
+      await first.pair(service.createPairing().code)
+      await expect(first.submit({ content })).rejects.toThrow()
+      expect([...items.values()].join('')).not.toContain(content.data)
+      first.dispose()
+
+      const pending = await second.listPendingSubmissions()
+      expect(pending).toEqual([
+        {
+          createdAt: expect.any(Number),
+          idempotencyKey: expect.stringMatching(/^[a-f0-9-]{36}$/u),
+          printerName: 'office',
+        },
+      ])
+      const printers = await second.listPrinters()
+      const printer = printers.default()
+      const { idempotencyKey } = pending[0]
+      await expect(
+        printer?.submit({ content, idempotencyKey }),
+      ).resolves.toMatchObject({ id: idempotencyKey })
+      expect(await second.listPendingSubmissions()).toEqual([])
+      expect(items.size).toBe(0)
+    } finally {
+      first.dispose()
+      second.dispose()
+      service.close()
+    }
+  })
 
   it('finds printers and submits to the selected or system default printer', async () => {
     const submitJob = vi.fn((_trustId: string, request: PrintRequest) => {
@@ -410,7 +550,13 @@ describe('desktop SDK over text transport', () => {
       expect(printers.find(/missing/)).toBeUndefined()
       const options = { input: { order: 1 }, template: { pages: [{}] } }
       await printers[1].submit(options)
-      await client.submit({ ...options, copies: 2 })
+      const settings: NonNullable<PrintRequest['options']> = {
+        duplex: 'long-edge',
+        pageRanges: [{ from: 1, to: 1 }],
+        paperName: 'A4',
+        scaleFactor: 150,
+      }
+      await client.submit({ ...options, copies: 2, options: settings })
       expect(submitJob).toHaveBeenNthCalledWith(1, 'trust-1', {
         copies: 1,
         document: options.template,
@@ -423,11 +569,25 @@ describe('desktop SDK over text transport', () => {
         document: options.template,
         idempotencyKey: expect.any(String),
         input: options.input,
+        options: settings,
         printerName: 'office',
       })
       expect(submitJob.mock.calls[0][1].idempotencyKey).not.toBe(
         submitJob.mock.calls[1][1].idempotencyKey,
       )
+      const content = { data: 'PGgxPm9rPC9oMT4=', type: 'html' } as const
+      await client.submit({ content })
+      expect(submitJob).toHaveBeenNthCalledWith(3, 'trust-1', {
+        content,
+        copies: 1,
+        idempotencyKey: expect.any(String),
+        input: {},
+        printerName: 'office',
+      })
+      await expect(
+        client.submit({ content: { ...content, data: '!invalid' } }),
+      ).rejects.toThrow('Invalid request parameters')
+      expect(submitJob).toHaveBeenCalledTimes(3)
     } finally {
       client.dispose()
       service.close()
@@ -1462,6 +1622,178 @@ describe('desktop SDK over text transport', () => {
     } finally {
       client.dispose()
       vi.useRealTimers()
+    }
+  })
+
+  it('cancels and lists jobs with per-trust isolation', async () => {
+    const canceled: PrintJob = {
+      createdAt: 1,
+      id: 'job-1',
+      printerName: 'office',
+      sequence: 2,
+      source: 'web',
+      status: 'canceled',
+      updatedAt: 2,
+      warnings: [],
+    }
+    const submitting: PrintJob = {
+      createdAt: 3,
+      id: 'job-2',
+      printerName: 'office',
+      sequence: 3,
+      source: 'web',
+      status: 'submitting',
+      updatedAt: 3,
+      warnings: [],
+    }
+    let { openTransport, service } = makeService({
+      cancelJob: (trustId, id) => {
+        if (trustId !== 'trust-1') {
+          return null
+        }
+        if (id === submitting.id) {
+          throw new ProtocolError('JOB_NOT_CANCELLABLE')
+        }
+        return id === canceled.id ? canceled : null
+      },
+      getJob: (trustId, id) => {
+        return trustId === 'trust-1' &&
+          [canceled.id, submitting.id].includes(id)
+          ? id === canceled.id
+            ? canceled
+            : submitting
+          : null
+      },
+      listJobs: (trustId, params) => {
+        const jobs = trustId === 'trust-1' ? [canceled, submitting] : []
+        return params.status
+          ? jobs.filter((entry) => entry.status === params.status)
+          : jobs
+      },
+    })
+    const client = createDesktopSession({
+      autoReconnect: false,
+      openTransport,
+      url: 'memory',
+    })
+    try {
+      await client.connect()
+      await client.pair(service.createPairing().code)
+      await expect(client.listJobs()).resolves.toHaveLength(2)
+      await expect(
+        client.listJobs({ limit: 1, status: 'submitting' }),
+      ).resolves.toEqual([submitting])
+      await expect(client.cancelJob(canceled.id)).resolves.toMatchObject(
+        canceled,
+      )
+      await expect(client.cancelJob(submitting.id)).rejects.toMatchObject({
+        code: 'JOB_NOT_CANCELLABLE',
+      })
+      await expect(client.cancelJob('missing')).rejects.toMatchObject({
+        code: 'JOB_NOT_FOUND',
+      })
+    } finally {
+      client.dispose()
+      service.close()
+    }
+
+    // 宿主未提供可选操作时返回 METHOD_NOT_FOUND。
+    ;({ openTransport, service } = makeService())
+    const bare = createDesktopSession({
+      autoReconnect: false,
+      openTransport,
+      url: 'memory',
+    })
+    try {
+      await bare.connect()
+      await bare.pair(service.createPairing().code)
+      await expect(bare.cancelJob(canceled.id)).rejects.toMatchObject({
+        code: 'METHOD_NOT_FOUND',
+      })
+      await expect(bare.listJobs()).rejects.toMatchObject({
+        code: 'METHOD_NOT_FOUND',
+      })
+    } finally {
+      bare.dispose()
+      service.close()
+    }
+  })
+
+  it('pushes throttled job events only to watchers of the affected trust', async () => {
+    const { openTransport, service } = makeService()
+    const events: number[] = []
+    const watcher = createDesktopSession({
+      autoReconnect: false,
+      onJobChanged() {
+        events.push(Date.now())
+      },
+      openTransport,
+      url: 'memory',
+    })
+    const otherEvents = vi.fn()
+    const otherWatcher = createDesktopSession({
+      autoReconnect: false,
+      onJobChanged: otherEvents,
+      openTransport,
+      url: 'memory',
+    })
+    try {
+      await watcher.connect()
+      const { trustId } = await watcher.pair(service.createPairing().code)
+      const other = await otherWatcher.pair(service.createPairing().code)
+      expect(other.trustId).not.toBe(trustId)
+      await otherWatcher.watchJobs()
+      await expect(watcher.watchJobs()).resolves.toEqual({})
+      await watcher.unwatchJobs()
+      service.publishJobsChanged(trustId)
+      await new Promise((resolve) => setTimeout(resolve, 260))
+      expect(events).toHaveLength(0)
+
+      await watcher.watchJobs()
+      service.publishJobsChanged(trustId)
+      service.publishJobsChanged(trustId)
+      service.publishJobsChanged(trustId)
+      await vi.waitFor(() => expect(events).toHaveLength(1))
+      await new Promise((resolve) => setTimeout(resolve, 260))
+      // 同一连接的多次通知按节流合并为一条事件，退订后不再推送。
+      expect(events).toHaveLength(1)
+      expect(otherEvents).not.toHaveBeenCalled()
+    } finally {
+      watcher.dispose()
+      otherWatcher.dispose()
+      service.close()
+    }
+  })
+
+  it('isolates both synchronous and asynchronous job notification failures', async () => {
+    const { openTransport, service } = makeService()
+    const onError = vi.fn()
+    const syncError = new Error('sync callback failure')
+    const asyncError = new Error('async callback failure')
+    const onJobChanged = vi
+      .fn<() => Promise<void> | void>()
+      .mockImplementationOnce(() => {
+        throw syncError
+      })
+      .mockRejectedValueOnce(asyncError)
+    const client = createDesktopSession({
+      onError,
+      onJobChanged,
+      openTransport,
+      url: 'memory',
+    })
+    try {
+      const { trustId } = await client.pair(service.createPairing().code)
+      await client.watchJobs()
+      service.publishJobsChanged(trustId)
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(syncError))
+      service.publishJobsChanged(trustId)
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(asyncError))
+      expect(client.getStatus().state).toBe('connected')
+      await expect(client.ping()).resolves.toEqual(expect.any(Number))
+    } finally {
+      client.dispose()
+      service.close()
     }
   })
 })

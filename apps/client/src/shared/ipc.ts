@@ -17,7 +17,7 @@ import type {
   WindowOpenRequest,
   WindowState,
 } from './interaction'
-import type { DesktopThemeMode } from './preferences'
+import type { DesktopThemeMode, PrintPreferences } from './preferences'
 
 /** 对话框操作失败时由主进程返回的结果。 */
 export type DesktopDialogIpcResult = DesktopDialogResult | { error: true }
@@ -42,13 +42,15 @@ export interface DesktopIpcRequests {
   >
   'pairing:create': Request<undefined, { code: string; expiresAt: number }>
   'pairing:revoke': Request<string, void>
+  'preference:get-print': Request<undefined, PrintPreferences>
   'preference:get-theme': Request<undefined, DesktopThemeMode>
   'preference:initialize-theme': Request<
     DesktopThemeMode | undefined,
     DesktopThemeMode
   >
+  'preference:set-print': Request<PrintPreferences, PrintPreferences>
   'preference:set-theme': Request<DesktopThemeMode, void>
-  'printers:list': Request<undefined, PrinterInfo[]>
+  'printers:list': Request<boolean | undefined, PrinterInfo[]>
   'printers:selection': Request<undefined, null | PrinterSelection>
   'printers:selection:complete': Request<
     { id: string; name: null | string },

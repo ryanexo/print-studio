@@ -9,13 +9,38 @@ import { WebSocket } from 'ws'
 /** 发送一个 WebSocket 请求并读取对应响应。 */
 function request(socket, id, method, params = {}) {
   return new Promise((resolve, reject) => {
+    const receive = (text) => {
+      const message = JSON.parse(text.toString())
+      if (message.id === id) {
+        socket.off('error', reject)
+        socket.off('message', receive)
+        resolve(message)
+      }
+    }
     socket.once('error', reject)
-    socket.once('message', (text) => {
-      socket.removeListener('error', reject)
-      resolve(JSON.parse(text.toString()))
-    })
+    socket.on('message', receive)
     socket.send(JSON.stringify({ id, method, params }))
   })
+}
+
+/** 构造含一个非空内容页的 PDF，用于验证 Electron 查看器。 */
+function smokePdf() {
+  const stream = '0 0 1 rg 20 20 60 60 re f\n'
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> /Contents 4 0 R >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}endstream`,
+  ]
+  let pdf = '%PDF-1.4\n'
+  const offsets = objects.map((object, index) => {
+    const offset = pdf.length
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`
+    return `${String(offset).padStart(10, '0')} 00000 n \n`
+  })
+  const xrefOffset = pdf.length
+  pdf += `xref\n0 5\n0000000000 65535 f \n${offsets.join('')}trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`
+  return Buffer.from(pdf).toString('base64')
 }
 
 /** 等待客户端创建指定页面的窗口。 */
@@ -269,6 +294,9 @@ try {
     .getByRole('heading', { exact: true, name: '系统打印机' })
     .waitFor()
   await window.getByRole('button', { exact: true, name: '刷新打印机' }).click()
+  await window
+    .getByRole('button', { exact: true, name: '保存打印设置' })
+    .waitFor()
   await desktopMenu.getByRole('button', { exact: true, name: '工作台' }).click()
   await window.getByRole('heading', { name: '本地打印，一目了然' }).waitFor()
   await window.evaluate(() => window.desktop.setTheme('dark'))
@@ -278,7 +306,9 @@ try {
   await desktopMenu
     .getByRole('button', { exact: true, name: '连接设置' })
     .click()
-  const address = window.getByRole('textbox', { name: '监听 IPv4' })
+  const address = window.getByRole('textbox', {
+    name: '监听地址（IPv4 或 IPv6）',
+  })
   await address.selectText()
   await address.click({ button: 'right' })
   const contextMenu = window.getByRole('menu')
@@ -764,6 +794,86 @@ try {
   const paired = await pairingRequest
   if (!hello.ok || !paired.ok) {
     throw new Error('Could not pair smoke test connection')
+  }
+  if (printers.length) {
+    await app.evaluate(({ app }) => {
+      app.on('web-contents-created', (_event, contents) => {
+        const print = contents.print.bind(contents)
+        contents.print = (options, callback) => {
+          if (!contents.getURL().startsWith('data:application/pdf;')) {
+            print(options, callback)
+            return
+          }
+          const viewer = contents.mainFrame.framesInSubtree.find((frame) =>
+            frame.url.startsWith('chrome-extension:'),
+          )
+          void viewer
+            ?.executeJavaScript(
+              `document.querySelector('pdf-viewer')?.documentDimensions?.pageDimensions?.length`,
+            )
+            .then(
+              (pages) =>
+                callback(
+                  pages === 1 && options.pageSize === 'A5',
+                  'PDF page or paper size missing',
+                ),
+              (error) => callback(false, String(error)),
+            )
+          if (!viewer) {
+            callback(false, 'Missing PDF viewer')
+          }
+        }
+      })
+    })
+    const watching = await request(socket, 'watch-jobs', 'jobs.watch')
+    const reservation = await request(socket, 'reserve-pdf', 'jobs.reserve')
+    if (!watching.ok || !reservation.ok) {
+      throw new Error('Could not subscribe or reserve PDF job')
+    }
+    let changeReceived = false
+    const receiveChange = (text) => {
+      changeReceived ||= JSON.parse(text.toString()).event === 'jobs.changed'
+    }
+    socket.on('message', receiveChange)
+    try {
+      const submission = await request(socket, 'submit-pdf', 'jobs.submit', {
+        request: {
+          content: { data: smokePdf(), type: 'pdf' },
+          copies: 1,
+          input: {},
+          options: { paperName: 'A5' },
+          printerName: printers[0].name,
+        },
+        token: reservation.result.token,
+      })
+      if (!submission.ok) {
+        throw new Error(`Could not submit PDF: ${JSON.stringify(submission)}`)
+      }
+      await window.waitForFunction(
+        async (id) => {
+          const jobs = await window.desktop.listJobs()
+          const task = jobs.find((entry) => entry.id === id)
+          if (task?.status === 'failed' || task?.status === 'unknown') {
+            throw new Error(`PDF print failed: ${task.error}`)
+          }
+          return task?.status === 'submitted'
+        },
+        submission.result.id,
+        { timeout: 10000 },
+      )
+      if (!changeReceived) {
+        await new Promise((resolve) => setTimeout(resolve, 250))
+      }
+      if (!changeReceived) {
+        throw new Error('Missing jobs.changed after PDF submission')
+      }
+      const unwatched = await request(socket, 'unwatch-jobs', 'jobs.unwatch')
+      if (!unwatched.ok) {
+        throw new Error('Could not unsubscribe from job changes')
+      }
+    } finally {
+      socket.off('message', receiveChange)
+    }
   }
   if (printers.length) {
     const selecting = request(socket, '3', 'printers.select')
