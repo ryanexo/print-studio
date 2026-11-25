@@ -3,5 +3,11 @@ withDefaults(defineProps<{ empty?: boolean }>(), { empty: false })
 </script>
 
 <template>
-  <p :class="empty ? 'client__empty' : 'client__muted'"><slot /></p>
+  <p
+    :class="
+      empty ? 'm-0 px-3 py-8 text-center text-ink-muted' : 'text-ink-muted'
+    "
+  >
+    <slot />
+  </p>
 </template>

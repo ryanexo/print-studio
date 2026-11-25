@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PairingApproval } from '../../shared/contracts'
+import type { PairingApproval } from '@/shared/contracts'
 
 import { trans } from '../locales/runtime'
 import ClientDialog from './client-dialog.vue'
@@ -16,21 +16,33 @@ const emit = defineEmits<{ complete: [approved: boolean] }>()
     @cancel="emit('complete', false)"
     @confirm="emit('complete', true)"
   >
-    <p class="client__modal-description">
+    <p class="whitespace-pre-line text-ink-dim [overflow-wrap:anywhere]">
       {{ trans('client.approval.description') }}
     </p>
-    <div class="client__approval-details">
-      <div class="client__row">
-        <span>{{ trans('client.approval.origin') }}</span>
-        <strong>{{ request.origin }}</strong>
+    <div class="my-4">
+      <div
+        class="flex items-baseline justify-between gap-4 border-b border-edge py-3"
+      >
+        <span class="text-ink-muted">
+          {{ trans('client.approval.origin') }}
+        </span>
+        <strong class="min-w-0 text-right font-medium [overflow-wrap:anywhere]">
+          {{ request.origin }}
+        </strong>
       </div>
-      <div class="client__row">
-        <span>{{ trans('client.approval.account') }}</span>
-        <strong>
+      <div
+        class="flex items-baseline justify-between gap-4 border-b border-edge py-3"
+      >
+        <span class="text-ink-muted">
+          {{ trans('client.approval.account') }}
+        </span>
+        <strong class="min-w-0 text-right font-medium [overflow-wrap:anywhere]">
           {{ request.account || trans('client.connection.missingAccount') }}
         </strong>
       </div>
     </div>
-    <p class="client__muted">{{ trans('client.approval.permissions') }}</p>
+    <p class="whitespace-pre-line text-ink-muted [overflow-wrap:anywhere]">
+      {{ trans('client.approval.permissions') }}
+    </p>
   </ClientDialog>
 </template>

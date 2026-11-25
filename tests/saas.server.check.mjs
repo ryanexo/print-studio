@@ -19,6 +19,8 @@ const fixture = {
   pages: [{ elements: [], id: 'page' }],
   version: '1.0',
 }
+const uuidV7 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 async function request(path, cookie, options = {}) {
   const headers = { ...(cookie ? { Cookie: cookie } : {}), ...options.headers }
@@ -85,6 +87,9 @@ after(async () => {
 })
 
 test('registered API handlers receive the authenticated owner', async () => {
+  const session = await request('/api/session', firstCookie)
+  const sessionPayload = await session.json()
+  assert.match(sessionPayload.user.userId, uuidV7)
   const unauthenticated = await request('/api/custom')
   assert.equal(unauthenticated.status, 401)
   const response = await request('/api/custom', firstCookie)
@@ -142,6 +147,7 @@ test('templates support creation, revisions, deletion and owner isolation', asyn
   })
   assert.equal(create.status, 201)
   const { template } = await create.json()
+  assert.match(template.id, uuidV7)
   assert.equal(template.document.parserVersion, '1.0.0')
   for (const cookie of [secondCookie, otherTenantCookie]) {
     const list = await request('/api/templates', cookie)
@@ -186,6 +192,7 @@ test('export jobs and preferences are private and files can be downloaded', asyn
   })
   assert.equal(submit.status, 202)
   const { job } = await submit.json()
+  assert.match(job.id, uuidV7)
   const denied = await request(`/api/exports/${job.id}/file`, otherTenantCookie)
   assert.equal(denied.status, 404)
   await jobs.wake()

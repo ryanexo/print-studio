@@ -13,6 +13,7 @@ import type { QueryResult } from '../core/http-client'
 import { componentApi, designerConfigApi, orderApi, templateApi } from '../api'
 import { errorMessage, errorRuntime } from '../core/errors/runtime'
 import { trans } from '../locales'
+import { useDesktopPrint } from './use-desktop-print'
 import { usePrintWorkflow } from './use-print-workflow'
 import { useTemplateEditor } from './use-template-editor'
 
@@ -20,6 +21,7 @@ export function useWorkspace() {
   type PageKey = 'orders' | 'templates'
 
   const activePage = ref<PageKey>('templates')
+  const desktop = useDesktopPrint()
   const templates = ref<ApiTemplateSummary[]>([])
   const components = ref<TemplateComponent[]>([])
   const orders = ref<ProductionOrder[]>([])
@@ -183,6 +185,7 @@ export function useWorkspace() {
   const printActions = usePrintWorkflow({
     allOrdersSelected,
     clearError,
+    desktopClient: desktop.client,
     errors: errorRuntime,
     orders,
     previewContainer,
@@ -199,10 +202,12 @@ export function useWorkspace() {
   const {
     closePreview,
     closePrintDialog,
+    desktopSubmitting,
     disposePrint,
     openPrintDialog,
     printAll,
     printSelected,
+    printWithDesktop,
     renderPrintPreview,
     toggleAllOrders,
     toggleOrder,
@@ -233,6 +238,8 @@ export function useWorkspace() {
     components,
     createTemplate,
     designerLoading,
+    desktop,
+    desktopSubmitting,
     editorContainer,
     editorName,
     editorTitle: computed(() =>
@@ -258,6 +265,7 @@ export function useWorkspace() {
     printLoading,
     printOrders,
     printSelected,
+    printWithDesktop,
     removeTemplate,
     renderPrintPreview,
     resetOrders,

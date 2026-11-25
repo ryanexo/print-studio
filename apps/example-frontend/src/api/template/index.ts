@@ -1,11 +1,11 @@
+import { defineQuery, defineQueryNoData } from '@/core/http-client'
+
 import type {
   ApiTemplate,
   TemplateListResult,
   TemplateSaveParams,
 } from './types/params'
 import type { TemplateApi } from './types/template-api'
-
-import { defineQuery, defineQueryNoData } from '../../core/http-client'
 
 export type { ApiTemplate, ApiTemplateSummary } from './types/params'
 export type { TemplateApi } from './types/template-api'

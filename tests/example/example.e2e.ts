@@ -24,6 +24,9 @@ test('validates writes and resolves remote template library documents', async ({
   })
   expect(created.status()).toBe(201)
   const template: TemplateRecord = await created.json()
+  expect(template.id).toMatch(
+    /^template-[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+  )
   expect(template.name).toBe('接口测试模板')
   const path = `/api/templates/${template.id}`
 
@@ -172,4 +175,120 @@ test('shows the designer startup page after the template finishes loading', asyn
   const frame = dialog.frameLocator('iframe')
   await expect(frame.getByRole('button', { name: '钢笔（P）' })).toBeVisible()
   await expect(loading).toHaveCount(0)
+})
+
+test('connects and pairs with the desktop client before submitting order data', async ({
+  page,
+}) => {
+  let serviceAvailable = false
+  const submissions: unknown[] = []
+  await page.routeWebSocket('ws://127.0.0.1:17890/v1', (socket) => {
+    if (!serviceAvailable) {
+      void socket.close()
+      return
+    }
+
+    socket.onMessage((message) => {
+      const { id, method, params } = JSON.parse(String(message))
+      const reply = (result: unknown) =>
+        socket.send(JSON.stringify({ id, ok: true, result }))
+      switch (method) {
+        case 'authenticate':
+          expect(params.token).toBe('saved-credential')
+          reply({ trustId: 'example-trust' })
+          break
+        case 'hello':
+          expect(params.protocol).toBe(4)
+          reply({
+            limits: {
+              maxConnections: 100,
+              maxInFlightRequests: 32,
+              maxMessageBytes: 5 * 1024 * 1024,
+              maxPairingAttempts: 5,
+            },
+            name: 'Print Studio',
+            protocol: 4,
+            version: '0.2.0',
+          })
+          break
+        case 'jobs.reserve':
+          reply({ token: 'submission-token' })
+          break
+        case 'jobs.submit':
+          submissions.push(params)
+          reply({
+            createdAt: 1,
+            id: 'example-job',
+            printerName: 'example-printer',
+            sequence: 1,
+            source: 'web',
+            status: 'queued',
+            updatedAt: 1,
+            warnings: [],
+          })
+          break
+        case 'pair':
+          expect(params).toEqual({ account: '生产报工演示', code: '012345' })
+          reply({ token: 'saved-credential', trustId: 'example-trust' })
+          break
+        case 'ping':
+          reply({ time: Date.now() })
+          break
+        case 'printers.list':
+          reply([
+            {
+              description: '',
+              displayName: '示例打印机',
+              isDefault: true,
+              name: 'example-printer',
+            },
+          ])
+          break
+        default:
+          throw new Error('Unexpected desktop request: ' + method)
+      }
+    })
+  })
+
+  await page.goto('/example/')
+  const sidebarStatus = page.getByRole('complementary').getByRole('status')
+  await expect(sidebarStatus).toHaveText('打印客户端未连接')
+  await page.getByRole('button', { name: '生产订单管理' }).click()
+  await page.getByRole('checkbox', { name: '选择订单 MO-20261120-001' }).check()
+  await page.getByRole('button', { name: '打印选中（1）' }).click()
+
+  const dialog = page.getByRole('dialog', { name: '打印报工记录' })
+  const print = dialog.getByRole('button', { name: '使用客户端打印' })
+  await expect(print).toBeDisabled()
+  await expect(
+    dialog.getByRole('button', { name: '调起浏览器打印' }),
+  ).toBeEnabled()
+
+  serviceAvailable = true
+  await expect(sidebarStatus).toHaveText('打印客户端待配对')
+  await expect(print).toBeDisabled()
+  await dialog.getByLabel('六位配对码').fill('012345')
+  await dialog.getByRole('button', { name: '配对客户端' }).click()
+  await expect(sidebarStatus).toHaveText('打印客户端已连接')
+  await print.click()
+  await expect(
+    page.getByText('客户端已接收打印任务（example-job）'),
+  ).toBeVisible()
+
+  expect(submissions).toEqual([
+    {
+      request: {
+        copies: 1,
+        document: expect.objectContaining({ pages: expect.any(Array) }),
+        input: {
+          records: [expect.objectContaining({ orderNo: 'MO-20261120-001' })],
+        },
+        printerName: 'example-printer',
+      },
+      token: 'submission-token',
+    },
+  ])
+
+  await page.reload()
+  await expect(sidebarStatus).toHaveText('打印客户端已连接')
 })

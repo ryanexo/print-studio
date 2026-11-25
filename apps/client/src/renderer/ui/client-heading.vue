@@ -5,10 +5,10 @@ withDefaults(defineProps<{ description?: string; title: string }>(), {
 </script>
 
 <template>
-  <div class="client__card-heading">
+  <div class="flex items-center justify-between gap-3">
     <div>
-      <h2>{{ title }}</h2>
-      <p v-if="description" class="client__card-description">
+      <h2 class="m-0 text-[14px] font-semibold">{{ title }}</h2>
+      <p v-if="description" class="mt-1 mb-0 text-[12px] text-ink-muted">
         {{ description }}
       </p>
     </div>

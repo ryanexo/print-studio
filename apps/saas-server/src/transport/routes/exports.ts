@@ -5,7 +5,7 @@ import type {
   Owner,
   SaasStore,
   ServerConfig,
-} from '../../domain/types.ts'
+} from '@/domain/types.ts'
 
 import { documentValue, HttpError, readJson, sendJson } from '../shared.ts'
 

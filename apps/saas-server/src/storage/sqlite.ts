@@ -1,13 +1,13 @@
 import {
   createHash,
   randomBytes,
-  randomUUID,
   scryptSync,
   timingSafeEqual,
 } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { v7 as uuidv7 } from 'uuid'
 
 import type {
   ExportFormat,
@@ -94,7 +94,7 @@ export function openDatabase(path: string): SaasStore {
       .prepare(
         'INSERT INTO users (id, tenant_id, login, salt, password_hash) VALUES (?, ?, ?, ?, ?)',
       )
-      .run(randomUUID(), tenant.trim(), login.trim().toLowerCase(), salt, hash)
+      .run(uuidv7(), tenant.trim(), login.trim().toLowerCase(), salt, hash)
   }
 
   function authenticate(tenant: string, login: string, password: string) {
@@ -220,7 +220,7 @@ export function openDatabase(path: string): SaasStore {
   }
 
   function createTemplate(owner: Owner, document: StoredDocument) {
-    const id = randomUUID()
+    const id = uuidv7()
     const now = Date.now()
     database
       .prepare(
@@ -277,7 +277,7 @@ export function openDatabase(path: string): SaasStore {
     payload: ExportPayload,
     lifetime: number,
   ) {
-    const id = randomUUID()
+    const id = uuidv7()
     const now = Date.now()
     database
       .prepare(

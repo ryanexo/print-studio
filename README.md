@@ -34,7 +34,7 @@ pnpm dev
 
 仓库提供了一个可直接演示的生产报工后台示例：
 
-- [`apps/example-frontend/`](apps/example-frontend/)：基于 Vue 3、Vite 和 TypeScript，演示模板设计与保存、订单筛选、多选打印、分页预览和浏览器打印。
+- [`apps/example-frontend/`](apps/example-frontend/)：基于 Vue 3、Vite 和 TypeScript，演示模板设计与保存、订单筛选、分页预览、浏览器打印，以及通过 `print-protocol` 连接桌面客户端并提交打印任务。
 - [`apps/example-backend/`](apps/example-backend/)：基于 Node.js、Express 和 TypeScript，提供订单、模板和模板组件等 API，使用内存中的示例数据。
 
 ```bash

@@ -1,3 +1,4 @@
+import { validate, version } from 'uuid'
 import { describe, expect, it, vi } from 'vitest'
 
 import type {
@@ -61,11 +62,39 @@ function executor(): PrintExecutor {
 }
 
 describe('print job queue', () => {
+  it('publishes job changes only after their repository write succeeds', async () => {
+    const memory = repository()
+    const onChange = vi.fn(() => {
+      expect(memory.load()).toHaveLength(1)
+    })
+    const queue = createJobQueue(memory, executor(), { onChange })
+    queue.submit('desktop', request())
+    expect(onChange).toHaveBeenCalled()
+    await queue.stop()
+
+    const failed = createJobQueue(
+      {
+        load: () => [],
+        remove() {},
+        save: () => {
+          throw new Error('storage failed')
+        },
+      },
+      executor(),
+      { onChange },
+    )
+    onChange.mockClear()
+    expect(() => failed.submit('desktop', request())).toThrow('storage failed')
+    expect(onChange).not.toHaveBeenCalled()
+    await failed.stop()
+  })
+
   it('deduplicates requests for each owner and never exposes their contents', async () => {
     const execute = executor()
     execute.submit = vi.fn(execute.submit)
     const queue = createJobQueue(repository(), execute)
     const first = queue.submit('web:a', request())
+    expect(validate(first.id) && version(first.id) === 7).toBe(true)
     const repeated = queue.submit('web:a', request())
     expect(repeated.id).toBe(first.id)
     expect(queue.get('web:b', first.id)).toBeNull()

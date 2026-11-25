@@ -1,8 +1,8 @@
 import type { DesignerConfig } from '@printstack/example-contracts'
 
-import type { DesignerConfigApi } from './types/designer-config-api'
+import { defineQueryNoData } from '@/core/http-client'
 
-import { defineQueryNoData } from '../../core/http-client'
+import type { DesignerConfigApi } from './types/designer-config-api'
 
 export type { DesignerConfigApi } from './types/designer-config-api'
 

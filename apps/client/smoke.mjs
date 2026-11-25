@@ -51,6 +51,16 @@ async function finishDialog(page, action) {
   ])
 }
 
+/** 从命令面板执行工作区命令。 */
+async function runCommand(page, label) {
+  await page.keyboard.press(
+    process.platform === 'darwin' ? 'Meta+K' : 'Control+K',
+  )
+  const palette = page.getByRole('dialog', { name: '命令面板' })
+  await palette.getByRole('combobox', { name: '搜索工作区' }).fill(label)
+  await palette.getByRole('option', { name: new RegExp(label) }).click()
+}
+
 const data = await mkdtemp(join(tmpdir(), 'print-studio-client-'))
 const listener = createServer()
 await new Promise((resolve, reject) => {
@@ -153,6 +163,71 @@ try {
   }, mainWindowId)
   const desktopMenu = window.getByRole('navigation', { name: '主菜单' })
   await window.getByRole('heading', { name: '本地打印，一目了然' }).waitFor()
+  const workspaceStyles = await window.evaluate(() => {
+    const active = document.querySelector('nav [aria-current="page"]')
+    const heading = document.querySelector('.window-titlebar h1')
+    const status = document.querySelector('.window-titlebar__actions button')
+    if (!active || !heading || !status) {
+      throw new Error('Workspace elements are missing')
+    }
+    return {
+      activeBackground: getComputedStyle(active).backgroundColor,
+      activeWeight: getComputedStyle(active).fontWeight,
+      headingSize: getComputedStyle(heading).fontSize,
+      statusSize: getComputedStyle(status).fontSize,
+    }
+  })
+  if (
+    workspaceStyles.activeBackground === 'rgba(0, 0, 0, 0)' ||
+    workspaceStyles.activeWeight !== '600' ||
+    workspaceStyles.headingSize !== '14px' ||
+    workspaceStyles.statusSize !== '11px'
+  ) {
+    throw new Error(
+      `Unexpected workspace styles: ${JSON.stringify(workspaceStyles)}`,
+    )
+  }
+  await window.keyboard.press(
+    process.platform === 'darwin' ? 'Meta+B' : 'Control+B',
+  )
+  if (
+    !(await desktopMenu.getByRole('button', { name: '展开侧栏' }).isVisible())
+  ) {
+    throw new Error('Sidebar did not collapse')
+  }
+  await desktopMenu.getByRole('button', { name: '展开侧栏' }).click()
+  await window.keyboard.press(
+    process.platform === 'darwin' ? 'Meta+K' : 'Control+K',
+  )
+  const palette = window.getByRole('dialog', { name: '命令面板' })
+  const commandSearch = palette.getByRole('combobox', {
+    name: '搜索工作区',
+  })
+  await commandSearch.fill('打印任务')
+  await commandSearch.press('Enter')
+  await window.getByRole('group', { name: '任务筛选' }).waitFor()
+  const searchablePrinters = await window.evaluate(() =>
+    window.desktop.listPrinters(),
+  )
+  if (searchablePrinters.length) {
+    const printer = searchablePrinters[0]
+    await window.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+K' : 'Control+K',
+    )
+    await commandSearch.fill(printer.name)
+    await palette
+      .getByRole('option')
+      .filter({ hasText: printer.displayName || printer.name })
+      .first()
+      .click()
+    await window.waitForFunction((name) => {
+      const selected = document.querySelector(
+        '[data-search-kind="printer"][aria-pressed="true"]',
+      )
+      return selected?.getAttribute('data-search-value') === name
+    }, printer.name)
+  }
+  await desktopMenu.getByRole('button', { exact: true, name: '工作台' }).click()
   if (await desktopMenu.getByRole('button', { name: '模板文件' }).count()) {
     throw new Error('Template design navigation is still available')
   }
@@ -179,6 +254,15 @@ try {
     if ((await filter.getAttribute('aria-pressed')) !== 'true') {
       throw new Error(`Job filter did not become active: ${label}`)
     }
+    const style = await filter.evaluate((element) => {
+      const computed = getComputedStyle(element)
+      return { border: computed.borderBottomColor, weight: computed.fontWeight }
+    })
+    if (style.border === 'rgba(0, 0, 0, 0)' || style.weight !== '600') {
+      throw new Error(
+        `Job filter has no active style: ${JSON.stringify(style)}`,
+      )
+    }
   }
   await desktopMenu.getByRole('button', { exact: true, name: '打印机' }).click()
   await window
@@ -187,13 +271,7 @@ try {
   await window.getByRole('button', { exact: true, name: '刷新打印机' }).click()
   await desktopMenu.getByRole('button', { exact: true, name: '工作台' }).click()
   await window.getByRole('heading', { name: '本地打印，一目了然' }).waitFor()
-  await window.evaluate(() => {
-    localStorage.setItem('print-studio:theme-mode', 'dark')
-    window.dispatchEvent(new Event('desktop-theme-changed'))
-  })
-  await desktopMenu
-    .getByRole('button', { exact: true, name: '网页连接' })
-    .click()
+  await window.evaluate(() => window.desktop.setTheme('dark'))
   await desktopMenu
     .getByRole('button', { exact: true, name: '连接与配对' })
     .click()
@@ -227,11 +305,18 @@ try {
   await desktopMenu
     .getByRole('button', { exact: true, name: '连接与配对' })
     .click()
-  await desktopMenu.getByRole('button', { exact: true, name: '系统' }).click()
-  await desktopMenu
-    .getByRole('button', { exact: true, name: '版本信息' })
-    .click()
+  await runCommand(window, '版本信息')
   const versionWindow = await waitForDialogWindow(app, errors)
+  const versionRequest = await versionWindow.evaluate(() =>
+    window.desktopDialog.getRequest(),
+  )
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      versionRequest.id,
+    )
+  ) {
+    throw new Error('Dialog request did not use a UUID v7')
+  }
   await versionWindow.waitForFunction(
     () => document.documentElement.getAttribute('theme-mode') === 'dark',
   )
@@ -243,9 +328,17 @@ try {
       throw new Error('Dialog close button is missing')
     }
     const bounds = button.getBoundingClientRect()
-    return { right: bounds.right, width: window.innerWidth }
+    const header = button.closest('.window-titlebar')
+    return {
+      height: header && getComputedStyle(header).height,
+      right: bounds.right,
+      width: window.innerWidth,
+    }
   })
-  if (closePosition.width - closePosition.right > 32) {
+  if (
+    closePosition.height !== '42px' ||
+    closePosition.width - closePosition.right > 32
+  ) {
     throw new Error(
       `Dialog close button is misplaced: ${JSON.stringify(closePosition)}`,
     )
@@ -396,11 +489,11 @@ try {
     window.interaction.window.open({
       data: { value: 1 },
       id: 'interaction-test',
+      page: 'render',
       parentId: 'main',
       singleton: true,
       title: 'Interaction test',
       type: 'page',
-      url: 'render.html',
     }),
   )
   const interactionPage = await waitForClientWindow(app, 'render.html')
@@ -410,25 +503,29 @@ try {
   await interactionPage.locator('.window-titlebar').waitFor()
   await interactionPage.waitForFunction(() => {
     const titlebar = document.querySelector('.window-titlebar')
+    const button = titlebar?.querySelector('.window-titlebar__control')
+    const actions = titlebar?.querySelector('.window-titlebar__actions')
     return (
       titlebar &&
-      getComputedStyle(titlebar).height === '56px' &&
+      button &&
+      actions &&
+      getComputedStyle(titlebar).display === 'flex' &&
+      getComputedStyle(titlebar).height === '48px' &&
+      getComputedStyle(titlebar).getPropertyValue('-webkit-app-region') ===
+        'drag' &&
+      getComputedStyle(actions).getPropertyValue('-webkit-app-region') ===
+        'no-drag' &&
+      getComputedStyle(button).width === '46px' &&
       getComputedStyle(document.documentElement)
         .getPropertyValue('--color-panel')
         .trim() !== ''
     )
   })
-  await window.evaluate(() => {
-    localStorage.setItem('print-studio:theme-mode', 'light')
-    window.dispatchEvent(new Event('desktop-theme-changed'))
-  })
+  await window.evaluate(() => window.desktop.setTheme('light'))
   await interactionPage.waitForFunction(
     () => document.documentElement.getAttribute('theme-mode') === 'light',
   )
-  await window.evaluate(() => {
-    localStorage.setItem('print-studio:theme-mode', 'dark')
-    window.dispatchEvent(new Event('desktop-theme-changed'))
-  })
+  await window.evaluate(() => window.desktop.setTheme('dark'))
   await interactionPage.waitForFunction(
     () => document.documentElement.getAttribute('theme-mode') === 'dark',
   )
@@ -474,9 +571,9 @@ try {
     window.interaction.window.open({
       data: { value: 4 },
       id: 'interaction-test',
+      page: 'render',
       singleton: true,
       type: 'page',
-      url: 'render.html',
     }),
   )
   await interactionPage.waitForFunction(() => window.receivedData?.value === 4)
@@ -484,8 +581,8 @@ try {
     try {
       await window.interaction.window.open({
         id: 'invalid',
+        page: '../main.cjs',
         type: 'page',
-        url: '../main.cjs',
       })
       return false
     } catch {
@@ -527,12 +624,12 @@ try {
   if ((await window.evaluate(() => window.closedDialog)) !== null) {
     throw new Error('Closing the native window did not cancel the dialog')
   }
-  const devtools = desktopMenu.getByRole('button', {
-    exact: true,
-    name: '开发者工具',
+  const developer = await window.evaluate(async () => {
+    const state = await window.interaction.window.getShellState()
+    return state.developer
   })
-  if (await devtools.count()) {
-    await devtools.click()
+  if (developer) {
+    await runCommand(window, '开发者工具')
     let inspectorId
     for (let attempt = 0; attempt < 50 && !inspectorId; attempt++) {
       inspectorId = await app.evaluate(({ BrowserWindow }, id) => {
@@ -629,7 +726,7 @@ try {
     }, mainWindowId)
   }
   await desktopMenu
-    .getByRole('button', { exact: true, name: '网页连接' })
+    .getByRole('button', { exact: true, name: '连接与配对' })
     .click()
   const info = await window.evaluate(() => window.desktop.serverInfo())
   const printers = await window.evaluate(() => window.desktop.listPrinters())
@@ -706,6 +803,20 @@ try {
   })
   let failureTimeout
   try {
+    const dialogFailure = await window.evaluate(async () => {
+      try {
+        await window.interaction.dialog.alert({
+          message: 'failure',
+          title: 'failure',
+        })
+        return null
+      } catch (error) {
+        return error.message
+      }
+    })
+    if (dialogFailure !== '无法打开对话框，请查看诊断日志。') {
+      throw new Error(`Unexpected dialog failure: ${dialogFailure}`)
+    }
     const failedSelection = await Promise.race([
       request(socket, '5', 'printers.select'),
       new Promise((resolve, reject) => {
@@ -719,6 +830,14 @@ try {
       failedSelection.error.code !== 'PRINTER_SELECTION_CANCELLED'
     ) {
       throw new Error('Dialog failure did not cancel the printer request')
+    }
+    await window
+      .getByRole('alert')
+      .getByText('无法打开对话框，请查看诊断日志。')
+      .waitFor()
+    const logs = await window.evaluate(() => window.desktop.listLogs())
+    if (!logs.some((entry) => entry.includes('Injected dialog load failure'))) {
+      throw new Error('Dialog failure was not recorded in diagnostics')
     }
   } finally {
     clearTimeout(failureTimeout)
@@ -784,6 +903,27 @@ try {
     throw new Error(
       `Unexpected native dialogs: ${JSON.stringify(nativePrompts)}`,
     )
+  }
+  const restarted = await electron.launch(
+    packaged
+      ? {
+          args: [`--user-data-dir=${data}`],
+          executablePath: join(
+            import.meta.dirname,
+            'release',
+            'win-unpacked',
+            'Print Studio.exe',
+          ),
+        }
+      : { args: ['.', `--user-data-dir=${data}`], cwd: import.meta.dirname },
+  )
+  try {
+    const restoredWindow = await restarted.firstWindow()
+    await restoredWindow.waitForFunction(
+      () => document.documentElement.getAttribute('theme-mode') === 'dark',
+    )
+  } finally {
+    await restarted.close()
   }
   console.log(
     JSON.stringify({

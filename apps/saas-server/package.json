@@ -9,8 +9,9 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
+    "@printstack/print-studio": "workspace:*",
     "playwright": "1.65.0",
-    "@printstack/print-studio": "workspace:*"
+    "uuid": "^14.0.3"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

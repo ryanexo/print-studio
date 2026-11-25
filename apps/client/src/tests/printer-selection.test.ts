@@ -1,3 +1,4 @@
+import { validate, version } from 'uuid'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createPrinterSelection } from '../main/services/printer-selection'
@@ -41,6 +42,7 @@ describe('desktop printer selection', () => {
     if (!firstId) {
       throw new Error('Missing first selection')
     }
+    expect(validate(firstId) && version(firstId) === 7).toBe(true)
     expect(selection.complete(firstId, 'unknown')).toBe(false)
     expect(selection.complete(firstId, null)).toBe(true)
     await expect(first).resolves.toBeNull()

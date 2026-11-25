@@ -1,22 +1,24 @@
-import type { Method, Result } from '../../protocol/methods/index.js'
-import type { RpcHandler } from '../../rpc/server.js'
-import type { createPairingManager } from './pairing.js'
-import type { SessionContexts } from './session.js'
-import type { createSubmissionRegistry } from './submissions.js'
-import type { DesktopServiceOptions } from './types.js'
+import type { Method, Result } from '@/protocol/methods/index.js'
+import type { RpcHandler } from '@/rpc/server.js'
 
-import { ProtocolError } from '../../protocol/errors.js'
-import { getJob, reserveJob, submitJob } from '../../protocol/methods/jobs.js'
-import { listPrinters, selectPrinter } from '../../protocol/methods/printers.js'
+import { ProtocolError } from '@/protocol/errors.js'
+import { getJob, reserveJob, submitJob } from '@/protocol/methods/jobs.js'
+import { listPrinters, selectPrinter } from '@/protocol/methods/printers.js'
 import {
   authenticate,
   hello,
   pair,
   ping,
   status,
-} from '../../protocol/methods/session.js'
-import { PROTOCOL_VERSION } from '../../protocol/version.js'
-import { createHandlerBinder } from '../../rpc/server.js'
+} from '@/protocol/methods/session.js'
+import { PROTOCOL_VERSION } from '@/protocol/version.js'
+import { createHandlerBinder } from '@/rpc/server.js'
+
+import type { createPairingManager } from './pairing.js'
+import type { SessionContexts } from './session.js'
+import type { createSubmissionRegistry } from './submissions.js'
+import type { DesktopServiceOptions } from './types.js'
+
 import { PRINTER_SELECTION_TTL_MS } from '../session-policy.js'
 
 type Handlers = { [Name in Method]: RpcHandler<SessionContexts, Name> }

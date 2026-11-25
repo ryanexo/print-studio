@@ -1,8 +1,8 @@
 import { pathToFileURL } from 'node:url'
 
-import type { WindowAction } from '../shared/contracts'
-import type { WindowOpenRequest } from '../shared/interaction'
-import type { DesktopIpcChannel } from '../shared/ipc'
+import type { DesktopDialogRequest, WindowAction } from '../shared/contracts'
+import type { WindowOpenRequest, WindowState } from '../shared/interaction'
+import type { DesktopDialogIpcResult, DesktopIpcRequests } from '../shared/ipc'
 import type { createJobQueue, PrintExecutor } from './core/queue'
 import type { createIpcManager } from './interaction/ipc-manager'
 import type { createNotificationManager } from './interaction/notification-manager'
@@ -10,8 +10,11 @@ import type { createWindowManager } from './interaction/window-manager'
 import type { manageConnection } from './services/connection'
 import type { createDiagnosticLog } from './services/diagnostics'
 import type { createPairingApproval } from './services/pairing-approval'
+import type { createPreferenceService } from './services/preferences'
 import type { createPrinterSelection } from './services/printer-selection'
 import type { createDesktopWindow } from './window'
+
+import { isManagedPageId } from './interaction/window-registry'
 
 const OWNER = 'desktop'
 
@@ -26,6 +29,7 @@ export function registerDesktopIpc(options: {
   mainFile: string
   notifications: ReturnType<typeof createNotificationManager>
   pairingApproval: ReturnType<typeof createPairingApproval>
+  preferences: ReturnType<typeof createPreferenceService>
   printerSelection: ReturnType<typeof createPrinterSelection>
   queue: ReturnType<typeof createJobQueue>
   windows: ReturnType<typeof createWindowManager>
@@ -48,10 +52,7 @@ export function registerDesktopIpc(options: {
   function isPublicWindow(id: string): boolean {
     return id === 'main' || id.startsWith('client:')
   }
-  function publicState(state: ReturnType<typeof options.windows.get>) {
-    if (!state) {
-      return undefined
-    }
+  function publicState(state: WindowState): WindowState {
     return {
       ...state,
       id: state.id.startsWith('client:') ? state.id.slice(7) : state.id,
@@ -64,6 +65,12 @@ export function registerDesktopIpc(options: {
   }
   options.ipc.handlePage('window:page-data', identifyPage, (id) =>
     options.windows.getData(id),
+  )
+  options.ipc.handlePage(
+    'preference:get-theme',
+    (event) =>
+      options.windows.getPreferenceSender(event.sender, event.senderFrame),
+    () => options.preferences.current(),
   )
   options.ipc.handlePage('window:page-action', identifyPage, (id, action) => {
     const window = options.windows.getNative(id)
@@ -96,14 +103,33 @@ export function registerDesktopIpc(options: {
     }
     options.windows.send(id, windowId(value.id), value.data)
   })
-  function handle(
-    channel: DesktopIpcChannel,
-    action: (value: unknown) => unknown,
+  function handle<Channel extends keyof DesktopIpcRequests>(
+    channel: Channel,
+    action: (
+      value: unknown,
+    ) =>
+      | DesktopIpcRequests[Channel]['output']
+      | Promise<DesktopIpcRequests[Channel]['output']>,
   ): void {
     scope.handle(channel, action)
   }
 
+  async function openDialog(
+    request: DesktopDialogRequest,
+  ): Promise<DesktopDialogIpcResult> {
+    try {
+      return await options.desktop.dialogs.open(request)
+    } catch (error) {
+      diagnostics.record(`对话框打开失败：${String(error)}`)
+      return { error: true }
+    }
+  }
+
   handle('server:info', connection.info)
+  handle('preference:initialize-theme', options.preferences.initialize)
+  handle('preference:set-theme', (value) => {
+    options.preferences.set(value)
+  })
   handle('server:configure', connection.configure)
   handle('server:reconnect', connection.reconnect)
   handle('pairing:create', connection.createPairing)
@@ -160,123 +186,122 @@ export function registerDesktopIpc(options: {
     }
     options.notifications.show({ body: value.body, title: value.title })
   })
-  handle('window:manage', async (value) => {
-    if (typeof value !== 'object' || value === null || !('action' in value)) {
-      throw new Error('Invalid window request')
+  handle('window:get-all', () =>
+    options.windows
+      .getAll()
+      .filter((window) => isPublicWindow(window.id))
+      .map(publicState),
+  )
+  handle('window:close-all', () => options.windows.closeAll(isPublicWindow))
+  handle('window:open', async (value) => {
+    if (typeof value !== 'object' || value === null) {
+      throw new Error('Invalid window options')
     }
-    if (value.action === 'getAll') {
-      return options.windows
-        .getAll()
-        .filter((window) => isPublicWindow(window.id))
-        .map(publicState)
+    const request = value as Record<string, unknown>
+    if (
+      typeof request.id !== 'string' ||
+      !/^[\w-]+$/.test(request.id) ||
+      request.id === 'main' ||
+      typeof request.type !== 'string' ||
+      !['drawer', 'page', 'popup', 'tool'].includes(request.type) ||
+      !isManagedPageId(request.page) ||
+      (request.parentId !== undefined &&
+        (typeof request.parentId !== 'string' ||
+          !/^[\w-]+$/.test(request.parentId))) ||
+      (request.title !== undefined && typeof request.title !== 'string') ||
+      (request.singleton !== undefined &&
+        typeof request.singleton !== 'boolean') ||
+      (request.reuse !== undefined && typeof request.reuse !== 'boolean') ||
+      (request.show !== undefined && typeof request.show !== 'boolean') ||
+      (request.modal !== undefined && typeof request.modal !== 'boolean') ||
+      (request.modal === true && request.parentId === undefined) ||
+      (request.resizable !== undefined &&
+        typeof request.resizable !== 'boolean') ||
+      (request.maximizable !== undefined &&
+        typeof request.maximizable !== 'boolean') ||
+      (request.width !== undefined &&
+        (!Number.isInteger(request.width) ||
+          Number(request.width) < 200 ||
+          Number(request.width) > 3000)) ||
+      (request.height !== undefined &&
+        (!Number.isInteger(request.height) ||
+          Number(request.height) < 100 ||
+          Number(request.height) > 3000)) ||
+      (request.minWidth !== undefined &&
+        (!Number.isInteger(request.minWidth) ||
+          Number(request.minWidth) < 100 ||
+          Number(request.minWidth) > 3000)) ||
+      (request.minHeight !== undefined &&
+        (!Number.isInteger(request.minHeight) ||
+          Number(request.minHeight) < 100 ||
+          Number(request.minHeight) > 3000)) ||
+      (request.data !== undefined &&
+        (typeof request.data !== 'object' ||
+          request.data === null ||
+          Array.isArray(request.data)))
+    ) {
+      throw new Error('Invalid window options')
     }
-    if (value.action === 'closeAll') {
-      options.windows.closeAll(isPublicWindow)
-      return
+    const safe: WindowOpenRequest = {
+      data: request.data as Record<string, unknown> | undefined,
+      height: request.height as number | undefined,
+      id: windowId(request.id),
+      maximizable: request.maximizable as boolean | undefined,
+      minHeight: request.minHeight as number | undefined,
+      minWidth: request.minWidth as number | undefined,
+      modal: request.modal as boolean | undefined,
+      page: request.page,
+      parentId:
+        typeof request.parentId === 'string'
+          ? windowId(request.parentId)
+          : undefined,
+      resizable: request.resizable as boolean | undefined,
+      reuse: request.reuse as boolean | undefined,
+      show: request.show as boolean | undefined,
+      singleton: request.singleton as boolean | undefined,
+      title: request.title as string | undefined,
+      type: request.type as WindowOpenRequest['type'],
+      width: request.width as number | undefined,
     }
-    if (value.action === 'open') {
-      if (
-        !('options' in value) ||
-        typeof value.options !== 'object' ||
-        value.options === null
-      ) {
-        throw new Error('Invalid window options')
-      }
-      const request = value.options as Record<string, unknown>
-      if (
-        typeof request.id !== 'string' ||
-        !/^[\w-]+$/.test(request.id) ||
-        request.id === 'main' ||
-        typeof request.type !== 'string' ||
-        !['drawer', 'page', 'popup', 'tool'].includes(request.type) ||
-        typeof request.url !== 'string' ||
-        (request.parentId !== undefined &&
-          (typeof request.parentId !== 'string' ||
-            !/^[\w-]+$/.test(request.parentId))) ||
-        (request.title !== undefined && typeof request.title !== 'string') ||
-        (request.singleton !== undefined &&
-          typeof request.singleton !== 'boolean') ||
-        (request.reuse !== undefined && typeof request.reuse !== 'boolean') ||
-        (request.show !== undefined && typeof request.show !== 'boolean') ||
-        (request.modal !== undefined && typeof request.modal !== 'boolean') ||
-        (request.modal === true && request.parentId === undefined) ||
-        (request.resizable !== undefined &&
-          typeof request.resizable !== 'boolean') ||
-        (request.maximizable !== undefined &&
-          typeof request.maximizable !== 'boolean') ||
-        (request.width !== undefined &&
-          (!Number.isInteger(request.width) ||
-            Number(request.width) < 200 ||
-            Number(request.width) > 3000)) ||
-        (request.height !== undefined &&
-          (!Number.isInteger(request.height) ||
-            Number(request.height) < 100 ||
-            Number(request.height) > 3000)) ||
-        (request.minWidth !== undefined &&
-          (!Number.isInteger(request.minWidth) ||
-            Number(request.minWidth) < 100 ||
-            Number(request.minWidth) > 3000)) ||
-        (request.minHeight !== undefined &&
-          (!Number.isInteger(request.minHeight) ||
-            Number(request.minHeight) < 100 ||
-            Number(request.minHeight) > 3000)) ||
-        (request.data !== undefined &&
-          (typeof request.data !== 'object' ||
-            request.data === null ||
-            Array.isArray(request.data)))
-      ) {
-        throw new Error('Invalid window options')
-      }
-      const safe: WindowOpenRequest & { url: string } = {
-        data: request.data as Record<string, unknown> | undefined,
-        height: request.height as number | undefined,
-        id: windowId(request.id),
-        maximizable: request.maximizable as boolean | undefined,
-        minHeight: request.minHeight as number | undefined,
-        minWidth: request.minWidth as number | undefined,
-        modal: request.modal as boolean | undefined,
-        parentId:
-          typeof request.parentId === 'string'
-            ? windowId(request.parentId)
-            : undefined,
-        resizable: request.resizable as boolean | undefined,
-        reuse: request.reuse as boolean | undefined,
-        show: request.show as boolean | undefined,
-        singleton: request.singleton as boolean | undefined,
-        title: request.title as string | undefined,
-        type: request.type as WindowOpenRequest['type'],
-        url: request.url,
-        width: request.width as number | undefined,
-      }
-      const state = await options.windows.open(safe)
-      return publicState(state)
-    }
-    if (!('id' in value) || typeof value.id !== 'string') {
+    const state = await options.windows.open(safe)
+    return publicState(state)
+  })
+  function checkedWindowId(value: unknown): string {
+    if (typeof value !== 'string') {
       throw new Error('Invalid window ID')
     }
-    const id = windowId(value.id)
-    if (value.action === 'get') {
-      return publicState(options.windows.get(id))
-    }
-    if (value.action === 'send' && 'data' in value) {
-      options.windows.send('main', id, value.data)
-      return
-    }
-    if (value.action === 'destroy' && id.startsWith('client:')) {
-      options.windows.destroy(id)
-      return
-    }
-    if (
-      value.action === 'close' ||
-      value.action === 'focus' ||
-      value.action === 'hide' ||
-      value.action === 'show'
-    ) {
-      options.windows[value.action](id)
-      return
-    }
-    throw new Error('Invalid window action')
+    return windowId(value)
+  }
+  handle('window:get', (value) => {
+    const state = options.windows.get(checkedWindowId(value))
+    return state ? publicState(state) : undefined
   })
+  handle('window:send', (value) => {
+    if (
+      typeof value !== 'object' ||
+      value === null ||
+      !('id' in value) ||
+      !('data' in value)
+    ) {
+      throw new Error('Invalid window message')
+    }
+    options.windows.send('main', checkedWindowId(value.id), value.data)
+  })
+  handle('window:destroy', (value) => {
+    const id = checkedWindowId(value)
+    if (!id.startsWith('client:')) {
+      throw new Error('Invalid window action')
+    }
+    options.windows.destroy(id)
+  })
+  handle('window:close', (value) =>
+    options.windows.close(checkedWindowId(value)),
+  )
+  handle('window:focus', (value) =>
+    options.windows.focus(checkedWindowId(value)),
+  )
+  handle('window:hide', (value) => options.windows.hide(checkedWindowId(value)))
+  handle('window:show', (value) => options.windows.show(checkedWindowId(value)))
   handle('dialog:dismiss', (id) => {
     if (typeof id !== 'string') {
       throw new Error('Invalid dialog ID')
@@ -328,13 +353,13 @@ export function registerDesktopIpc(options: {
         width: request.width as number | undefined,
       }
       if (request.kind === 'notice' && typeof request.message === 'string') {
-        return options.desktop.dialogs.open({
+        return openDialog({
           ...common,
           kind: 'notice',
           message: request.message,
         })
       }
-      return options.desktop.dialogs.open({
+      return openDialog({
         ...common,
         defaultValue: request.defaultValue as string | undefined,
         kind: 'prompt',
@@ -350,7 +375,7 @@ export function registerDesktopIpc(options: {
       if (!approval || approval.id !== request.requestId) {
         return null
       }
-      return options.desktop.dialogs.open({
+      return openDialog({
         id: request.id,
         kind: 'pairing',
         request: approval,
@@ -362,7 +387,7 @@ export function registerDesktopIpc(options: {
       if (!selection || selection.id !== request.requestId) {
         return null
       }
-      return options.desktop.dialogs.open({
+      return openDialog({
         id: request.id,
         kind: 'printer',
         request: selection,

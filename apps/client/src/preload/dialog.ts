@@ -2,20 +2,12 @@ import { contextBridge } from 'electron'
 
 import type { DesktopDialogApi } from '../shared/contracts'
 
-import { installDesktopTheme } from '../renderer/desktop-theme'
 import { createPreloadIpc } from './ipc'
+import { installPreloadTheme } from './theme'
 
 const ipc = createPreloadIpc()
 
-function installTheme(): void {
-  installDesktopTheme(window, (theme) => ipc.send('dialog:theme', theme))
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', installTheme, { once: true })
-} else {
-  installTheme()
-}
+installPreloadTheme('dialog', (theme) => ipc.send('dialog:theme', theme))
 
 const api: DesktopDialogApi = {
   complete(result) {

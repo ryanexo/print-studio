@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto'
+import { v7 as uuidv7 } from 'uuid'
 
-import type { PrinterInfo, PrinterSelection } from '../../shared/contracts'
+import type { PrinterInfo, PrinterSelection } from '@/shared/contracts'
 
 interface PendingSelection {
   abort: () => void
@@ -51,7 +51,7 @@ export function createPrinterSelection(options: {
     return new Promise((resolve) => {
       const entry: PendingSelection = {
         abort: () => finish(entry, null),
-        request: { ...trust, id: randomUUID(), printers },
+        request: { ...trust, id: uuidv7(), printers },
         resolve,
         signal,
       }

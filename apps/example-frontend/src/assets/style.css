@@ -116,6 +116,18 @@ input[type='checkbox'] {
   display: inline-block;
 }
 
+.ps-example-sidebar__status-dot {
+  flex: none;
+  background: #94a3b8;
+}
+.ps-example-sidebar__status-dot[data-state='connected'] {
+  background: #3acb8a;
+}
+.ps-example-sidebar__status-dot[data-state='connecting'],
+.ps-example-sidebar__status-dot[data-state='pairing-required'] {
+  background: #fbbf24;
+}
+
 .ps-example-app__topbar {
   height: 94px;
   background: #fff;
@@ -694,6 +706,24 @@ small.example-orders__detail {
   font-size: 10px;
   line-height: 1.7;
   margin-top: 15px;
+}
+.ps-example-desktop-print {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e5ebf3;
+  color: #354b68;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.ps-example-desktop-print form {
+  display: grid;
+  gap: 8px;
+}
+.ps-example-desktop-print__code {
+  display: block;
+  margin-top: 6px;
 }
 .ps-example-print__warnings {
   margin-top: 14px;

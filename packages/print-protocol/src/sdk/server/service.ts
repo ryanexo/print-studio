@@ -1,13 +1,15 @@
-import type { ResolveAccess } from '../../rpc/server.js'
-import type { TextTransport, TransportClose } from '../../rpc/transport.js'
+import type { ResolveAccess } from '@/rpc/server.js'
+import type { TextTransport, TransportClose } from '@/rpc/transport.js'
+
+import { ProtocolError } from '@/protocol/errors.js'
+import { resolveServiceLimits } from '@/protocol/limits.js'
+import { hello } from '@/protocol/methods/session.js'
+import { PROTOCOL_VERSION } from '@/protocol/version.js'
+import { createRpcDispatcher } from '@/rpc/server.js'
+
 import type { ServerSession, SessionContexts } from './session.js'
 import type { DesktopService, DesktopServiceOptions } from './types.js'
 
-import { ProtocolError } from '../../protocol/errors.js'
-import { resolveServiceLimits } from '../../protocol/limits.js'
-import { hello } from '../../protocol/methods/session.js'
-import { PROTOCOL_VERSION } from '../../protocol/version.js'
-import { createRpcDispatcher } from '../../rpc/server.js'
 import { createErrorReporter } from '../diagnostics.js'
 import { PAIRING_TTL_MS } from '../session-policy.js'
 import { createDesktopHandlers } from './handlers.js'

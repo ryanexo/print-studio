@@ -5,6 +5,7 @@ import type {
 } from '@printstack/print-protocol'
 
 import type { InteractionApi, InteractionPageApi } from './interaction'
+import type { DesktopThemeMode } from './preferences'
 
 export type {
   JobStatus,
@@ -138,16 +139,19 @@ export interface DesktopApi {
   listJobs(): Promise<PrintJob[]>
   listLogs(): Promise<string[]>
   listPrinters(): Promise<PrinterInfo[]>
+  onJobsChanged(listener: () => void): () => void
   onPairingApproval(
     listener: (request: null | PairingApproval) => void,
   ): () => void
   onPrinterSelection(
     listener: (request: null | PrinterSelection) => void,
   ): () => void
+  onServerChanged(listener: () => void): () => void
   reconnect(): Promise<ServerInfo>
   removeJob(id: string): Promise<boolean>
   revokeTrust(id: string): Promise<void>
   serverInfo(): Promise<ServerInfo>
+  setTheme(mode: DesktopThemeMode): Promise<void>
   submit(request: PrintRequest): Promise<PrintJob>
 }
 

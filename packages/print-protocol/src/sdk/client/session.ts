@@ -1,8 +1,22 @@
-import type { ServiceLimits } from '../../protocol/limits.js'
-import type { PrintPayload } from '../../protocol/print.js'
-import type { MethodAccess, Procedure } from '../../protocol/procedure.js'
-import type { RpcClient } from '../../rpc/client.js'
-import type { TextTransport } from '../../rpc/transport.js'
+import type { ServiceLimits } from '@/protocol/limits.js'
+import type { PrintPayload } from '@/protocol/print.js'
+import type { MethodAccess, Procedure } from '@/protocol/procedure.js'
+import type { RpcClient } from '@/rpc/client.js'
+import type { TextTransport } from '@/rpc/transport.js'
+
+import { getJob, reserveJob, submitJob } from '@/protocol/methods/jobs.js'
+import { listPrinters, selectPrinter } from '@/protocol/methods/printers.js'
+import {
+  authenticate,
+  hello,
+  pair,
+  ping,
+  status,
+} from '@/protocol/methods/session.js'
+import { parsePrintPayload } from '@/protocol/print.js'
+import { PROTOCOL_VERSION } from '@/protocol/version.js'
+import { createRpcClient, RpcClientError } from '@/rpc/client.js'
+
 import type { ConnectionMessage } from './errors.js'
 import type {
   ClientTimingOptions,
@@ -12,18 +26,6 @@ import type {
   PrintOptions,
 } from './types.js'
 
-import { getJob, reserveJob, submitJob } from '../../protocol/methods/jobs.js'
-import { listPrinters, selectPrinter } from '../../protocol/methods/printers.js'
-import {
-  authenticate,
-  hello,
-  pair,
-  ping,
-  status,
-} from '../../protocol/methods/session.js'
-import { parsePrintPayload } from '../../protocol/print.js'
-import { PROTOCOL_VERSION } from '../../protocol/version.js'
-import { createRpcClient, RpcClientError } from '../../rpc/client.js'
 import { createErrorReporter } from '../diagnostics.js'
 import { PAIRING_TTL_MS, PRINTER_SELECTION_TTL_MS } from '../session-policy.js'
 import { createCredentials } from './credentials.js'

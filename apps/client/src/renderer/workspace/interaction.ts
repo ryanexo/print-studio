@@ -1,7 +1,7 @@
 import { MessagePlugin } from 'tdesign-vue-next'
 import { ref } from 'vue'
 
-import type { InteractionApi } from '../../shared/interaction'
+import type { InteractionApi } from '@/shared/interaction'
 
 /** 管理工作区消息及持久错误状态。 */
 export function createMessageManager() {

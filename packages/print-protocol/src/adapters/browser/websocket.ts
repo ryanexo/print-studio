@@ -2,9 +2,10 @@ import type {
   TextTransport,
   TransportClose,
   TransportListener,
-} from '../../rpc/transport.js'
+} from '@/rpc/transport.js'
 
-import { TransportUnavailable } from '../../sdk/client/errors.js'
+import { TransportUnavailable } from '@/sdk/client/errors.js'
+
 import { closeCodes, toTransportClose } from '../close-codes.js'
 
 /** 打开浏览器 WebSocket，并将事件转换为文本传输。 */

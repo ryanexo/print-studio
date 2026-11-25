@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
+import { validate, version } from 'uuid'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 
 import type { DesktopApi, PrintJob, ServerInfo } from '../shared/contracts'
 
 import { desktopI18n } from '../renderer/locales/runtime'
-import DesktopPanels from '../renderer/workspace/desktop-panels.vue'
+import DesktopPanels from '../renderer/workspace/components/desktop-panels.vue'
+import { useDesktopWorkspace } from '../renderer/workspace/composables/use-desktop-workspace'
 import { createMessageManager } from '../renderer/workspace/interaction'
-import { useDesktopWorkspace } from '../renderer/workspace/use-desktop-workspace'
+import { createWorkspaceRouter } from '../renderer/workspace/routes'
 
 vi.mock('@printstack/print-studio/core', () => {
   return {
@@ -88,7 +90,7 @@ const printers = [
 
 let dispose: (() => void) | undefined
 
-function createFixture() {
+async function createFixture() {
   const desktop: DesktopApi = {
     completePairingApproval: vi.fn(async () => true),
     completePrinterSelection: vi.fn(async () => true),
@@ -101,12 +103,15 @@ function createFixture() {
     listJobs: vi.fn(async () => jobs),
     listLogs: vi.fn(async () => []),
     listPrinters: vi.fn(async () => printers),
+    onJobsChanged: vi.fn(() => () => {}),
     onPairingApproval: vi.fn(() => () => {}),
     onPrinterSelection: vi.fn(() => () => {}),
+    onServerChanged: vi.fn(() => () => {}),
     reconnect: vi.fn(async () => server),
     removeJob: vi.fn(async () => true),
     revokeTrust: vi.fn(async () => {}),
     serverInfo: vi.fn(async () => server),
+    setTheme: vi.fn(async () => {}),
     submit: vi.fn(async () => {
       throw new Error('Unexpected print request')
     }),
@@ -129,12 +134,14 @@ function createFixture() {
   )
   const container = document.createElement('div')
   document.body.append(container)
-  app.use(desktopI18n).mount(container)
+  const router = createWorkspaceRouter()
+  await router.replace({ name: 'overview' })
+  app.use(desktopI18n).use(router).mount(container)
   dispose = () => {
     app.unmount()
     container.remove()
   }
-  return { container, desktop, interaction, workspace }
+  return { container, desktop, interaction, router, workspace }
 }
 
 function clickButton(container: HTMLElement, label: string): void {
@@ -153,8 +160,36 @@ afterEach(() => {
 })
 
 describe('desktop workspace', () => {
+  it('uses route navigation for workspace pages and task views', async () => {
+    const { container, router, workspace } = await createFixture()
+    await workspace.dispatchMenuAction('history')
+    expect(router.currentRoute.value.path).toBe('/jobs/history')
+    expect(workspace.section.value).toBe('history')
+    await workspace.dispatchMenuAction('printers')
+    expect(router.currentRoute.value.path).toBe('/printers')
+    expect(
+      container.querySelector('[data-search-kind="printer"]'),
+    ).not.toBeNull()
+  })
+
+  it('refreshes on a job event and releases subscriptions on unmount', async () => {
+    const { desktop } = await createFixture()
+    await vi.waitFor(() => expect(desktop.listJobs).toHaveBeenCalled())
+    const calls = vi.mocked(desktop.listJobs).mock.calls.length
+    const listener = vi.mocked(desktop.onJobsChanged).mock.calls[0]?.[0]
+    expect(listener).toBeDefined()
+    listener?.()
+    await vi.waitFor(() =>
+      expect(desktop.listJobs).toHaveBeenCalledTimes(calls + 1),
+    )
+    dispose?.()
+    dispose = undefined
+    listener?.()
+    await nextTick()
+    expect(desktop.listJobs).toHaveBeenCalledTimes(calls + 1)
+  })
   it('prints a test page on the selected printer', async () => {
-    const { desktop, workspace } = createFixture()
+    const { desktop, workspace } = await createFixture()
     vi.mocked(desktop.submit).mockResolvedValueOnce(queuedJob)
     workspace.selectedPrinter.value = 'office'
     await workspace.printTestPage()
@@ -166,10 +201,13 @@ describe('desktop workspace', () => {
         printerName: 'office',
       }),
     )
+    const submitted = vi.mocked(desktop.submit).mock.calls[0]?.[0]
+    const id = submitted?.idempotencyKey
+    expect(id && validate(id) && version(id) === 7).toBe(true)
   })
 
   it('shows the empty state when there are no recent jobs', async () => {
-    const { container, desktop, workspace } = createFixture()
+    const { container, desktop, workspace } = await createFixture()
     vi.mocked(desktop.listJobs).mockResolvedValue([])
     await workspace.refresh()
     await nextTick()
@@ -179,7 +217,7 @@ describe('desktop workspace', () => {
   })
 
   it('shows a canceled job as a removable history record', async () => {
-    const { container, desktop, workspace } = createFixture()
+    const { container, desktop, workspace } = await createFixture()
     vi.mocked(desktop.listJobs).mockResolvedValue([
       {
         ...queuedJob,
@@ -199,7 +237,7 @@ describe('desktop workspace', () => {
   })
 
   it('shows unavailable service instead of retaining a stale running status', async () => {
-    const { container, desktop, workspace } = createFixture()
+    const { container, desktop, workspace } = await createFixture()
     await vi.waitFor(() =>
       expect(workspace.serviceStatus.value).toBe('running'),
     )
@@ -238,7 +276,7 @@ describe('desktop workspace', () => {
   })
 
   it('keeps the service loading while a restart is in progress', async () => {
-    const { desktop, workspace } = createFixture()
+    const { desktop, workspace } = await createFixture()
     await vi.waitFor(() =>
       expect(workspace.serviceStatus.value).toBe('running'),
     )
@@ -266,7 +304,7 @@ describe('desktop workspace', () => {
   })
 
   it('ignores a failed printer request superseded by a successful refresh', async () => {
-    const { desktop, workspace } = createFixture()
+    const { desktop, workspace } = await createFixture()
     await vi.waitFor(() => expect(workspace.printersStatus.value).toBe('ready'))
     let rejectFirst: ((reason: Error) => void) | undefined
     vi.mocked(desktop.listPrinters).mockImplementationOnce(() => {
@@ -286,7 +324,7 @@ describe('desktop workspace', () => {
   })
 
   it('filters one task list and selects a system printer', async () => {
-    const { container, desktop, workspace } = createFixture()
+    const { container, desktop, workspace } = await createFixture()
     await vi.waitFor(() => expect(workspace.jobsStatus.value).toBe('ready'))
     await workspace.dispatchMenuAction('jobs')
     await nextTick()

@@ -1,9 +1,11 @@
 import type { ProductionOrder } from '@printstack/example-contracts'
+import type { DesktopClient } from '@printstack/print-protocol/web'
 import type { ErrorRuntime } from '@printstack/print-studio'
 import type { PreviewHandle } from '@printstack/print-studio/printer'
 import type { ComputedRef, Ref } from 'vue'
 
 import { createPrinter } from '@printstack/print-studio/printer'
+import { ref } from 'vue'
 
 import type { ApiTemplateSummary } from '../api'
 
@@ -13,6 +15,7 @@ import { trans } from '../locales'
 interface Dependencies {
   allOrdersSelected: ComputedRef<boolean>
   clearError(): void
+  desktopClient: DesktopClient
   errors: ErrorRuntime
   orders: Ref<ProductionOrder[]>
   previewContainer: Ref<HTMLElement | undefined>
@@ -31,6 +34,7 @@ export function usePrintWorkflow(dependencies: Dependencies) {
   const {
     allOrdersSelected,
     clearError,
+    desktopClient,
     errors,
     orders,
     previewContainer,
@@ -45,6 +49,7 @@ export function usePrintWorkflow(dependencies: Dependencies) {
     showNotice,
   } = dependencies
   const printer = createPrinter({ errors })
+  const desktopSubmitting = ref(false)
   let previewHandle: PreviewHandle | undefined
   let printRequest: AbortController | undefined
   let allOrdersRequest: AbortController | undefined
@@ -124,14 +129,19 @@ export function usePrintWorkflow(dependencies: Dependencies) {
     printLoading.value = false
   }
 
-  async function runOutput(mode: 'preview' | 'print'): Promise<void> {
+  async function runOutput(
+    mode: 'desktop' | 'preview' | 'print',
+  ): Promise<void> {
     const template = selectedTemplate.value
     const records = printOrders.value
     if (!template || records.length === 0) {
       showNotice(trans('print.selectTemplateAndOrders'))
       return
     }
-    if (printRequest) {
+    if (
+      printRequest ||
+      (mode === 'desktop' && desktopClient.getStatus().state !== 'connected')
+    ) {
       return
     }
 
@@ -141,6 +151,7 @@ export function usePrintWorkflow(dependencies: Dependencies) {
     const request = new AbortController()
     printRequest = request
     printLoading.value = true
+    desktopSubmitting.value = mode === 'desktop'
     clearError()
 
     try {
@@ -148,6 +159,17 @@ export function usePrintWorkflow(dependencies: Dependencies) {
         signal: request.signal,
       }).result
       request.signal.throwIfAborted()
+      if (mode === 'desktop') {
+        const job = await desktopClient.submit({
+          input: { records },
+          template: fullTemplate.document,
+        })
+        if (!request.signal.aborted) {
+          previewWarnings.value = job.warnings
+          showNotice(trans('desktop.jobAccepted', { id: job.id }))
+        }
+        return
+      }
       if (mode === 'print') {
         const result = await printer.print(
           fullTemplate.document,
@@ -185,6 +207,7 @@ export function usePrintWorkflow(dependencies: Dependencies) {
       if (printRequest === request) {
         printRequest = undefined
         printLoading.value = false
+        desktopSubmitting.value = false
       }
     }
   }
@@ -197,6 +220,10 @@ export function usePrintWorkflow(dependencies: Dependencies) {
     return runOutput('print')
   }
 
+  function printWithDesktop(): Promise<void> {
+    return runOutput('desktop')
+  }
+
   function disposePrint(): void {
     allOrdersRequest?.abort()
     closePrintDialog()
@@ -206,10 +233,12 @@ export function usePrintWorkflow(dependencies: Dependencies) {
   return {
     closePreview,
     closePrintDialog,
+    desktopSubmitting,
     disposePrint,
     openPrintDialog,
     printAll,
     printSelected,
+    printWithDesktop,
     renderPrintPreview,
     toggleAllOrders,
     toggleOrder,

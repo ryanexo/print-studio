@@ -6,23 +6,30 @@ import type {
   WindowOpenRequest,
   WindowState,
   WindowType,
-} from '../../shared/interaction'
+} from '@/shared/interaction'
+import type { DesktopIpcEvents } from '@/shared/ipc'
 
-interface NativeWindowOptions extends Omit<WindowOpenRequest, 'type' | 'url'> {
-  frame?: boolean
-  javascript?: boolean
+import type { WindowRole } from './window-registry'
+
+import {
+  canReadWindowPreferences,
+  canReceiveWindowEvent,
+  isManagedPageId,
+  managedPages,
+  windowRoles,
+} from './window-registry'
+
+interface NativeWindowOptions extends Omit<WindowOpenRequest, 'page' | 'type'> {
   maximizable?: boolean
   minHeight?: number
   minimizable?: boolean
   minWidth?: number
   modal?: boolean
-  partition?: string
-  preload?: 'desktop' | 'dialog' | 'page'
   resizable?: boolean
   reuse?: boolean
+  role: WindowRole
   show?: boolean
-  type: WindowType
-  url?: string
+  type?: WindowType
   useContentSize?: boolean
 }
 
@@ -41,7 +48,6 @@ const windowPresets: Record<WindowType, Partial<NativeWindowOptions>> = {
   drawer: { height: 700, resizable: false, width: 420 },
   hidden: { show: false },
   main: {
-    frame: false,
     height: 900,
     minHeight: 600,
     minWidth: 960,
@@ -61,6 +67,7 @@ const windowPresets: Record<WindowType, Partial<NativeWindowOptions>> = {
 interface WindowEntry {
   data?: Record<string, unknown>
   id: string
+  role: WindowRole
   type: WindowType
   url?: string
   window: BrowserWindow
@@ -71,6 +78,26 @@ export function createWindowManager(root: string) {
   const entries = new Map<string, WindowEntry>()
   const opening = new Map<string, Promise<WindowState>>()
   const uiDirectory = resolve(root, 'dist', 'ui')
+  let disposed = false
+
+  function getSenderId(
+    sender: Electron.WebContents,
+    frame: Electron.WebFrameMain | null,
+    allowed: (role: WindowRole) => boolean,
+  ): string | undefined {
+    for (const entry of entries.values()) {
+      if (
+        allowed(entry.role) &&
+        entry.window.webContents === sender &&
+        frame === sender.mainFrame &&
+        frame?.url === entry.url &&
+        !entry.window.isDestroyed()
+      ) {
+        return entry.id
+      }
+    }
+    return undefined
+  }
 
   function getNative(id: string): BrowserWindow | undefined {
     const window = entries.get(id)?.window
@@ -78,12 +105,22 @@ export function createWindowManager(root: string) {
   }
 
   function create(options: NativeWindowOptions): BrowserWindow {
+    if (disposed) {
+      throw new Error('Window manager is disposed')
+    }
     if (!options.id) {
       throw new Error('Window ID is required')
     }
     const existing = getNative(options.id)
     if (existing) {
       if (options.singleton || options.reuse) {
+        const entry = entries.get(options.id)
+        if (
+          entry?.role !== options.role ||
+          (options.type && entry.type !== options.type)
+        ) {
+          throw new Error('Window ID belongs to a different role')
+        }
         return existing
       }
       throw new Error(`Window already exists: ${options.id}`)
@@ -91,7 +128,16 @@ export function createWindowManager(root: string) {
     const defined = Object.fromEntries(
       Object.entries(options).filter(([, value]) => value !== undefined),
     ) as Partial<NativeWindowOptions>
-    const settings = { ...windowPresets[options.type], ...defined }
+    const role = windowRoles[options.role]
+    const type = role?.type ?? options.type
+    if (
+      !role ||
+      !type ||
+      (role.type && options.type && role.type !== options.type)
+    ) {
+      throw new Error('Invalid window role')
+    }
+    const settings = { ...windowPresets[type], ...defined, ...role, type }
     const parent = settings.parentId ? getNative(settings.parentId) : undefined
     if (settings.parentId && !parent) {
       throw new Error(`Parent window is unavailable: ${settings.parentId}`)
@@ -139,7 +185,11 @@ export function createWindowManager(root: string) {
     entries.set(options.id, {
       data: options.data,
       id: options.id,
-      type: options.type,
+      role: options.role,
+      type,
+      url: role.file
+        ? pathToFileURL(join(uiDirectory, role.file)).href
+        : undefined,
       window,
     })
     window.webContents.setWindowOpenHandler(() => {
@@ -181,6 +231,19 @@ export function createWindowManager(root: string) {
   }
 
   return {
+    broadcast<Channel extends keyof DesktopIpcEvents>(
+      channel: Channel,
+      value: DesktopIpcEvents[Channel],
+    ): void {
+      for (const entry of entries.values()) {
+        if (
+          canReceiveWindowEvent(entry.role, channel) &&
+          !entry.window.isDestroyed()
+        ) {
+          entry.window.webContents.send(channel, value)
+        }
+      }
+    },
     close(id: string): void {
       requireWindow(id).close()
     },
@@ -194,6 +257,18 @@ export function createWindowManager(root: string) {
     create,
     destroy(id: string): void {
       requireWindow(id).destroy()
+    },
+    async dispose(): Promise<void> {
+      disposed = true
+      const pending = Array.from(opening.values())
+      for (const entry of Array.from(entries.values()).reverse()) {
+        if (!entry.window.isDestroyed()) {
+          entry.window.destroy()
+        }
+      }
+      await Promise.allSettled(pending)
+      entries.clear()
+      opening.clear()
     },
     focus(id: string): void {
       requireWindow(id).focus()
@@ -213,31 +288,31 @@ export function createWindowManager(root: string) {
       sender: Electron.WebContents,
       frame: Electron.WebFrameMain | null,
     ): string | undefined {
-      for (const entry of entries.values()) {
-        if (
-          entry.id.startsWith('client:') &&
-          entry.window.webContents === sender &&
-          frame === sender.mainFrame &&
-          frame?.url === entry.url &&
-          !entry.window.isDestroyed()
-        ) {
-          return entry.id
-        }
-      }
-      return undefined
+      const id = getSenderId(sender, frame, (role) => role === 'managed-page')
+      return id?.startsWith('client:') ? id : undefined
+    },
+    getPreferenceSender(
+      sender: Electron.WebContents,
+      frame: Electron.WebFrameMain | null,
+    ): string | undefined {
+      return getSenderId(sender, frame, canReadWindowPreferences)
     },
     hide(id: string): void {
       requireWindow(id).hide()
     },
-    async open(
-      options: WindowOpenRequest & { url: string },
-    ): Promise<WindowState> {
+    async open(options: WindowOpenRequest): Promise<WindowState> {
+      if (disposed) {
+        throw new Error('Window manager is disposed')
+      }
       const pending = opening.get(options.id)
       if (pending) {
         if (!options.singleton && !options.reuse) {
           throw new Error(`Window already exists: ${options.id}`)
         }
         await pending
+        if (disposed) {
+          throw new Error('Window manager is disposed')
+        }
       }
       const operation = openWindow(options)
       opening.set(options.id, operation)
@@ -266,10 +341,15 @@ export function createWindowManager(root: string) {
     },
   }
 
-  async function openWindow(
-    options: WindowOpenRequest & { url: string },
-  ): Promise<WindowState> {
-    const candidate = resolve(uiDirectory, options.url)
+  async function openWindow(options: WindowOpenRequest): Promise<WindowState> {
+    if (!isManagedPageId(options.page)) {
+      throw new Error('Invalid managed page')
+    }
+    const definition = managedPages[options.page]
+    if (!definition.types.includes(options.type)) {
+      throw new Error('Invalid managed window type')
+    }
+    const candidate = resolve(uiDirectory, definition.file)
     const path = relative(uiDirectory, candidate)
     if (
       !path ||
@@ -291,8 +371,7 @@ export function createWindowManager(root: string) {
     }
     const window = create({
       ...options,
-      frame: false,
-      preload: 'page',
+      role: 'managed-page',
       show: false,
     })
     const entry = entries.get(options.id)
@@ -311,8 +390,13 @@ export function createWindowManager(root: string) {
           event.preventDefault(),
         )
         await window.loadFile(candidate)
+        if (disposed) {
+          throw new Error('Window manager is disposed')
+        }
       } catch (error) {
-        window.destroy()
+        if (!window.isDestroyed()) {
+          window.destroy()
+        }
         throw error
       }
     } else {

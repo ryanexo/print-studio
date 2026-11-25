@@ -1,7 +1,7 @@
-import type { ProtocolErrorCode } from '../../protocol/errors.js'
-import type { TransportClose } from '../../rpc/transport.js'
+import type { ProtocolErrorCode } from '@/protocol/errors.js'
+import type { TransportClose } from '@/rpc/transport.js'
 
-import { RpcClientError, RpcResponseError } from '../../rpc/client.js'
+import { RpcClientError, RpcResponseError } from '@/rpc/client.js'
 
 /** 客户端操作失败的 SDK 基类，例如未配对、连接超时或实例已释放。服务端显式拒绝使用其子类。 */
 export class DesktopClientError extends Error {

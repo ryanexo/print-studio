@@ -10,7 +10,9 @@ import OrderPage from './pages/OrderPage.vue'
 import TemplatePage from './pages/TemplatePage.vue'
 
 const workspace = useWorkspace()
-const { activePage, clearError, errorMessage, notice, selectPage } = workspace
+const { activePage, clearError, desktop, errorMessage, notice, selectPage } =
+  workspace
+const { snapshot: desktopSnapshot } = desktop
 const pageTitle = computed(() =>
   trans(activePage.value === 'templates' ? 'app.templates' : 'app.orders'),
 )
@@ -54,9 +56,13 @@ watchEffect(() => {
         <span class="ps-example-sidebar__icon text-center">▦</span>
         {{ trans('app.orders') }}
       </button>
-      <div class="ps-example-sidebar__footer flex items-center">
-        <div class="ps-example-sidebar__status-dot"></div>
-        <span>{{ trans('app.localService') }}</span>
+      <div class="ps-example-sidebar__footer flex items-center" role="status">
+        <span
+          class="ps-example-sidebar__status-dot"
+          :data-state="desktopSnapshot.state"
+          aria-hidden="true"
+        ></span>
+        <span>{{ trans('desktop.status.' + desktopSnapshot.state) }}</span>
       </div>
     </aside>
 

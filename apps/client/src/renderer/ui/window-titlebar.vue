@@ -5,11 +5,18 @@ import ClientIcon from './client-icon.vue'
 const props = withDefaults(
   defineProps<{
     compact?: boolean
+    mac?: boolean
     maximizable?: boolean
     maximized?: boolean
     title?: string
   }>(),
-  { compact: false, maximizable: true, maximized: false, title: '' },
+  {
+    compact: false,
+    mac: false,
+    maximizable: true,
+    maximized: false,
+    title: '',
+  },
 )
 const emit = defineEmits<{ close: []; maximize: []; minimize: [] }>()
 
@@ -22,22 +29,36 @@ function maximize(): void {
 
 <template>
   <header
-    :class="['window-titlebar', { 'window-titlebar--compact': compact }]"
+    class="window-titlebar flex flex-none items-center justify-between select-none [-webkit-app-region:drag]"
+    :class="[
+      compact
+        ? 'h-10.5 w-full border-0 bg-transparent'
+        : 'h-12 border-b border-edge bg-panel',
+      { 'flex-row-reverse': mac },
+    ]"
     @dblclick="maximize"
   >
-    <div class="window-titlebar__title">
+    <div
+      class="window-titlebar__title h-full min-w-0 flex-1"
+      :class="compact ? 'pl-6' : 'pl-0'"
+    >
       <slot>{{ title }}</slot>
     </div>
-    <div class="window-titlebar__actions" @dblclick.stop>
+    <div
+      class="window-titlebar__actions flex items-center self-stretch [-webkit-app-region:no-drag]"
+      :class="{ 'flex-row-reverse pl-2': mac }"
+      @dblclick.stop
+    >
       <slot name="actions" />
       <template v-if="!compact">
         <button
           :aria-label="trans('client.workspace.minimize')"
-          class="window-titlebar__control"
+          class="window-titlebar__control grid h-full flex-none place-items-center border-0 bg-transparent p-0 text-ink-dim hover:bg-panel-3 hover:text-ink"
+          :class="mac ? 'w-8' : 'w-11.5'"
           type="button"
           @click="emit('minimize')"
         >
-          <ClientIcon name="minimize" />
+          <ClientIcon class="size-4" name="minimize" />
         </button>
         <button
           v-if="maximizable"
@@ -48,20 +69,25 @@ function maximize(): void {
                 : 'client.workspace.maximize',
             )
           "
-          class="window-titlebar__control"
+          class="window-titlebar__control grid h-full flex-none place-items-center border-0 bg-transparent p-0 text-ink-dim hover:bg-panel-3 hover:text-ink"
+          :class="mac ? 'w-8' : 'w-11.5'"
           type="button"
           @click="emit('maximize')"
         >
-          <ClientIcon :name="maximized ? 'restore' : 'maximize'" />
+          <ClientIcon
+            class="size-4"
+            :name="maximized ? 'restore' : 'maximize'"
+          />
         </button>
       </template>
       <button
         :aria-label="trans('client.workspace.closeWindow')"
-        class="window-titlebar__control window-titlebar__control--close"
+        class="window-titlebar__control window-titlebar__control--close grid h-full flex-none place-items-center border-0 bg-transparent p-0 text-ink-dim hover:bg-[var(--td-error-color)] hover:text-[color:var(--dark-text-on-primary)]"
+        :class="mac ? 'w-8' : 'w-11.5'"
         type="button"
         @click="emit('close')"
       >
-        <ClientIcon name="close" />
+        <ClientIcon class="size-4" name="close" />
       </button>
     </div>
   </header>

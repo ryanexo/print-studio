@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-import type { ConnectionConfig } from '../../shared/contracts'
+import type { ConnectionConfig } from '@/shared/contracts'
 
 import {
   DEFAULT_CONNECTION_CONFIG,

@@ -1,4 +1,4 @@
-import type { ConnectionConfig, ServerInfo } from '../../shared/contracts'
+import type { ConnectionConfig, ServerInfo } from '@/shared/contracts'
 
 import { parseConnectionConfig } from '../core/config'
 
@@ -17,12 +17,21 @@ export async function manageConnection(options: {
   }
   create(config: ConnectionConfig): Promise<Listener>
   log(message: string): void
+  onChange?(): void
 }) {
   let config = options.configStore.load()
   let server: Listener | undefined = await options.create(config)
   options.log(`服务启动：${server.info().url}`)
   let transition: Promise<ServerInfo> | undefined
   let shutdown: Promise<void> | undefined
+
+  function publishChange(): void {
+    try {
+      options.onChange?.()
+    } catch (error) {
+      options.log(`连接状态通知失败：${String(error)}`)
+    }
+  }
 
   function requireServer(): Listener {
     if (!server || shutdown) {
@@ -37,6 +46,7 @@ export async function manageConnection(options: {
   ): Promise<ServerInfo> {
     const previous = server
     server = undefined
+    publishChange()
     await previous?.close()
     let replacement: Listener | undefined
     try {
@@ -49,6 +59,7 @@ export async function manageConnection(options: {
         await replacement?.close()
         if (!shutdown) {
           server = await options.create(config)
+          publishChange()
         }
       } catch (rollbackError) {
         const failure = new AggregateError(
@@ -62,6 +73,7 @@ export async function manageConnection(options: {
     }
     config = next
     server = replacement
+    publishChange()
     const info = replacement.info()
     options.log(`服务监听：${info.url}`)
     return info
@@ -90,7 +102,9 @@ export async function manageConnection(options: {
       return restart(parseConnectionConfig(value), true)
     },
     createPairing() {
-      return requireServer().createPairing()
+      const pairing = requireServer().createPairing()
+      publishChange()
+      return pairing
     },
     info() {
       return requireServer().info()
@@ -100,6 +114,7 @@ export async function manageConnection(options: {
     },
     revoke(id: string) {
       requireServer().revoke(id)
+      publishChange()
     },
   }
 }

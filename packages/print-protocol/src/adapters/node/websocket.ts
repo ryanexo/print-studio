@@ -1,6 +1,6 @@
 import { WebSocket } from 'ws'
 
-import type { TextTransport } from '../../rpc/transport.js'
+import type { TextTransport } from '@/rpc/transport.js'
 
 import { closeCodes, toTransportClose } from '../close-codes.js'
 

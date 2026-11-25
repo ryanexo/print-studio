@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto'
 
-import type { PrintJob, PrintPayload } from '../../protocol/print.js'
-import type { PrintOperations } from './types.js'
+import type { PrintJob, PrintPayload } from '@/protocol/print.js'
 
-import { ProtocolError } from '../../protocol/errors.js'
+import { ProtocolError } from '@/protocol/errors.js'
+
+import type { PrintOperations } from './types.js'
 
 const SUBMISSION_TTL_MS = 120_000
 const MAX_SUBMISSIONS = 4096

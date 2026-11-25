@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { useWorkspaceContext } from '../composables/workspace-context'
 import { trans } from '../locales'
+import DesktopPrintControls from './DesktopPrintControls.vue'
 
 const {
   closePreview,
   closePrintDialog,
+  desktopSubmitting,
   previewContainer,
   previewVisible,
   previewWarnings,
@@ -37,6 +39,7 @@ const {
         class="ps-example-dialog__close"
         type="button"
         :aria-label="trans('common.close')"
+        :disabled="desktopSubmitting"
         @click="closePrintDialog"
       >
         ×
@@ -47,7 +50,11 @@ const {
         <h3>{{ trans('print.settings') }}</h3>
         <label>
           {{ trans('print.template') }}
-          <select v-model="selectedTemplateId" @change="closePreview">
+          <select
+            v-model="selectedTemplateId"
+            :disabled="desktopSubmitting"
+            @change="closePreview"
+          >
             <option
               v-for="template in templates"
               :key="template.id"
@@ -93,6 +100,7 @@ const {
         <p class="ps-example-print__hint">
           {{ trans('print.hint') }}
         </p>
+        <DesktopPrintControls />
         <div
           v-if="previewWarnings.length"
           class="ps-example-print__warnings"

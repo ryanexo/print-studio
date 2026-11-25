@@ -6,7 +6,8 @@ import { pathToFileURL } from 'node:url'
 import type {
   DesktopDialogRequest,
   DesktopDialogResult,
-} from '../../shared/contracts'
+} from '@/shared/contracts'
+
 import type { createIpcManager } from './ipc-manager'
 import type { createWindowManager } from './window-manager'
 
@@ -48,16 +49,14 @@ export function createDialogManager(
     let window: BrowserWindow
     try {
       window = windows.create({
-        frame: false,
         height:
           entry.request.kind === 'notice' || entry.request.kind === 'prompt'
             ? (entry.request.height ?? 240)
             : 380,
         id: `dialog:${entry.request.id}`,
         parentId: 'main',
-        preload: 'dialog',
+        role: 'dialog',
         title: entry.request.title,
-        type: 'dialog',
         width:
           entry.request.kind === 'notice' || entry.request.kind === 'prompt'
             ? entry.request.width
@@ -105,7 +104,12 @@ export function createDialogManager(
   const scope = ipc.scope(() => {
     return { url: dialogUrl, window: active?.window }
   })
-  scope.handle('dialog:request', () => active?.request)
+  scope.handle('dialog:request', () => {
+    if (!active) {
+      throw new Error('Dialog is unavailable')
+    }
+    return active.request
+  })
   scope.on('dialog:theme', (theme: unknown) => {
     if (theme === 'dark' || theme === 'light') {
       active?.window?.setBackgroundColor(

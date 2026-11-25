@@ -1,3 +1,4 @@
+import { validate, version } from 'uuid'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createPairingApproval } from '../main/services/pairing-approval'
@@ -26,6 +27,7 @@ describe('desktop pairing approval', () => {
     if (!firstId) {
       throw new Error('Missing first approval')
     }
+    expect(validate(firstId) && version(firstId) === 7).toBe(true)
 
     expect(approval.complete('unknown', true)).toBe(false)
     expect(approval.complete(firstId, true)).toBe(true)

@@ -1,22 +1,38 @@
 import { ipcRenderer } from 'electron'
 
-import type { DesktopIpcChannel } from '../shared/ipc'
+import type {
+  DesktopIpcEvents,
+  DesktopIpcMessages,
+  DesktopIpcRequests,
+} from '../shared/ipc'
 
 /** 创建预加载脚本使用的受控通信适配器。 */
 export function createPreloadIpc() {
   return {
-    invoke<T>(channel: DesktopIpcChannel, value?: unknown): Promise<T> {
-      return ipcRenderer.invoke(channel, value) as Promise<T>
+    invoke<Channel extends keyof DesktopIpcRequests>(
+      channel: Channel,
+      ...args: undefined extends DesktopIpcRequests[Channel]['input']
+        ? [value?: DesktopIpcRequests[Channel]['input']]
+        : [value: DesktopIpcRequests[Channel]['input']]
+    ): Promise<DesktopIpcRequests[Channel]['output']> {
+      return ipcRenderer.invoke(channel, args[0]) as Promise<
+        DesktopIpcRequests[Channel]['output']
+      >
     },
-    send(channel: DesktopIpcChannel, value?: unknown): void {
+    send<Channel extends keyof DesktopIpcMessages>(
+      channel: Channel,
+      value: DesktopIpcMessages[Channel],
+    ): void {
       ipcRenderer.send(channel, value)
     },
-    subscribe<T>(
-      channel: DesktopIpcChannel,
-      listener: (value: T) => void,
+    subscribe<Channel extends keyof DesktopIpcEvents>(
+      channel: Channel,
+      listener: (value: DesktopIpcEvents[Channel]) => void,
     ): () => void {
-      const handler = (_event: Electron.IpcRendererEvent, value: T) =>
-        listener(value)
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        value: DesktopIpcEvents[Channel],
+      ) => listener(value)
       ipcRenderer.on(channel, handler)
       return () => ipcRenderer.removeListener(channel, handler)
     },

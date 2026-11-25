@@ -1,10 +1,6 @@
-import type { ServiceLimits } from '../../protocol/limits.js'
-import type {
-  PrinterInfo,
-  PrintJob,
-  PrintRequest,
-} from '../../protocol/print.js'
-import type { TextTransport } from '../../rpc/transport.js'
+import type { ServiceLimits } from '@/protocol/limits.js'
+import type { PrinterInfo, PrintJob, PrintRequest } from '@/protocol/print.js'
+import type { TextTransport } from '@/rpc/transport.js'
 
 /** 桌面宿主持久保存的网页授权记录，可用于管理界面；不包含认证凭据。 */
 export interface TrustRecord {

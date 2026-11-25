@@ -1,12 +1,8 @@
-import {
-  createHash,
-  randomBytes,
-  randomUUID,
-  timingSafeEqual,
-} from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { v7 as uuidv7 } from 'uuid'
 
 /** 持久信任只保存令牌摘要，明文仅在配对成功时返回一次。 */
 export interface TrustRecord {
@@ -57,7 +53,7 @@ export function openTrustStore(path: string): TrustStore & { close(): void } {
       const record: TrustRecord = {
         account,
         createdAt: Date.now(),
-        id: randomUUID(),
+        id: uuidv7(),
         origin,
         tokenHash: createHash('sha256').update(token).digest('hex'),
       }

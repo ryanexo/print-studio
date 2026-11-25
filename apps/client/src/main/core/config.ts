@@ -5,7 +5,7 @@ import {
 } from '@printstack/print-protocol/server'
 import { isIP } from 'node:net'
 
-import type { ConnectionConfig } from '../../shared/contracts'
+import type { ConnectionConfig } from '@/shared/contracts'
 
 /** 默认仅在本机固定端口接受网页连接。 */
 export const DEFAULT_CONNECTION_CONFIG: ConnectionConfig = {

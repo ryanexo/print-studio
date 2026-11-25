@@ -1,6 +1,7 @@
+import { ProtocolError } from '@/protocol/errors.js'
+
 import type { DesktopServiceOptions, PairingCode } from './types.js'
 
-import { ProtocolError } from '../../protocol/errors.js'
 import { PAIRING_TTL_MS } from '../session-policy.js'
 
 type ActivePairing = {

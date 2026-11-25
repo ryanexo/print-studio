@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto'
+import { v7 as uuidv7 } from 'uuid'
 
-import type { PairingApproval } from '../../shared/contracts'
+import type { PairingApproval } from '@/shared/contracts'
 
 interface PendingApproval {
   abort: () => void
@@ -52,7 +52,7 @@ export function createPairingApproval(options: {
       return new Promise((resolve) => {
         const entry: PendingApproval = {
           abort: () => finish(entry, false),
-          request: { ...request, id: randomUUID() },
+          request: { ...request, id: uuidv7() },
           resolve,
           signal,
         }

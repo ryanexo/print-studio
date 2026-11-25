@@ -46,11 +46,14 @@
   "dependencies": {
     "@printstack/print-protocol": "workspace:*",
     "@printstack/print-studio": "workspace:*",
+    "@printstack/ui": "workspace:*",
     "fast-json-stable-stringify": "2.1.0",
     "pinia": "^4.1.0",
     "tdesign-vue-next": "^1.20.11",
+    "uuid": "^14.0.3",
     "vue": "^3.5.45",
     "vue-i18n": "^11.4.22",
+    "vue-router": "^5.5.1",
     "ws": "^8.23.0"
   },
   "devDependencies": {

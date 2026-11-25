@@ -29,13 +29,13 @@ function handleAction(action: { id: number | string }): void {
   <section
     :aria-label="title"
     aria-modal="true"
-    class="client__modal"
+    class="client__modal flex h-full w-full flex-col overflow-hidden bg-panel text-ink"
     role="dialog"
   >
     <DialogCard :close-btn="false" :footer="true" width="100%">
       <template #header>
         <WindowTitlebar compact @close="emit('cancel')">
-          <h2>{{ title }}</h2>
+          <h2 class="m-0 text-[16px]">{{ title }}</h2>
         </WindowTitlebar>
       </template>
       <slot />

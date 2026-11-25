@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { createJobQueue } from '@/main/core/queue'
 
+import { createServiceContainer } from './application/lifecycle'
 import { createIpcManager } from './interaction/ipc-manager'
 import { createNotificationManager } from './interaction/notification-manager'
 import { createWindowManager } from './interaction/window-manager'
@@ -13,9 +14,11 @@ import { manageConnection } from './services/connection'
 import { createDiagnosticLog } from './services/diagnostics'
 import { createElectronExecutor } from './services/executor'
 import { createPairingApproval } from './services/pairing-approval'
+import { createPreferenceService } from './services/preferences'
 import { createPrinterSelection } from './services/printer-selection'
 import { createConfigStore } from './storage/config'
 import { openJobRepository } from './storage/jobs'
+import { createPreferenceStore } from './storage/preferences'
 import { openTrustStore } from './storage/trust'
 import { createConnectionServer } from './transport/server'
 import { createDesktopWindow } from './window'
@@ -28,138 +31,258 @@ interface ClientRuntimeOptions {
   }
 }
 
+/** 桌面应用运行期间持有的服务。 */
+interface ClientServices {
+  configStore: ReturnType<typeof createConfigStore>
+  connection: Awaited<ReturnType<typeof manageConnection>>
+  desktop: ReturnType<typeof createDesktopWindow>
+  diagnostics: ReturnType<typeof createDiagnosticLog>
+  executor: ReturnType<typeof createElectronExecutor>
+  ipc: ReturnType<typeof createIpcManager>
+  notifications: ReturnType<typeof createNotificationManager>
+  pairingApproval: ReturnType<typeof createPairingApproval>
+  preferences: ReturnType<typeof createPreferenceService>
+  printerSelection: ReturnType<typeof createPrinterSelection>
+  queue: ReturnType<typeof createJobQueue>
+  repository: ReturnType<typeof openJobRepository>
+  trust: ReturnType<typeof openTrustStore>
+  windows: ReturnType<typeof createWindowManager>
+}
+
 /** 装配宿主窗口、打印队列与本机通信服务。 */
 async function start(options: ClientRuntimeOptions = {}): Promise<void> {
   const root = app.getAppPath()
   const mainFile = join(root, 'dist', 'ui', 'index.html')
   const userData = app.getPath('userData')
-  const windows = createWindowManager(root)
-  const ipc = createIpcManager()
-  const notifications = createNotificationManager()
-  const desktop = createDesktopWindow(
-    root,
-    mainFile,
-    () => pairingApproval.cancelAll(),
-    windows,
-    ipc,
+  const services = createServiceContainer<ClientServices>()
+  let pairingApprovalService:
+    ReturnType<typeof createPairingApproval> | undefined
+
+  services.register(
+    'windows',
+    () => createWindowManager(root),
+    (windows) => windows.dispose(),
   )
-  const diagnostics = createDiagnosticLog()
-  const executor = createElectronExecutor(
-    join(root, 'dist', 'ui', 'render.html'),
-    (error) => {
-      diagnostics.record(`读取默认打印机失败：${String(error)}`)
-      console.error(error)
-    },
-    windows,
+  services.register('diagnostics', () => createDiagnosticLog())
+  services.register('preferences', (dependencies) => {
+    const windows = dependencies.get('windows')
+    const diagnostics = dependencies.get('diagnostics')
+    return createPreferenceService({
+      onError(error) {
+        diagnostics.record(`主题通知失败：${String(error)}`)
+        console.error(error)
+      },
+      publish(theme) {
+        windows.broadcast('preference:theme-changed', theme)
+      },
+      store: createPreferenceStore(join(userData, 'preferences.json')),
+    })
+  })
+  services.register(
+    'ipc',
+    () => createIpcManager(),
+    (ipc) => ipc.dispose(),
   )
-  const printerSelection = createPrinterSelection({
-    activate: desktop.focus,
-    listPrinters: executor.listPrinters,
-    publish(request) {
-      desktop.publish('printers:selection', request)
+  services.register(
+    'notifications',
+    () => createNotificationManager(),
+    (notifications) => notifications.closeAll(),
+  )
+  services.register(
+    'desktop',
+    (dependencies) => {
+      return createDesktopWindow(
+        root,
+        mainFile,
+        () => pairingApprovalService?.cancelAll(),
+        dependencies.get('windows'),
+        dependencies.get('ipc'),
+      )
     },
-  })
-  const pairingApproval = createPairingApproval({
-    activate: desktop.focus,
-    publish(request) {
-      desktop.publish('pairing:approval', request)
+    (desktop) => desktop.dispose(),
+  )
+  services.register(
+    'executor',
+    (dependencies) => {
+      const diagnostics = dependencies.get('diagnostics')
+      return createElectronExecutor(
+        join(root, 'dist', 'ui', 'render.html'),
+        (error) => {
+          diagnostics.record(`读取默认打印机失败：${String(error)}`)
+          console.error(error)
+        },
+        dependencies.get('windows'),
+      )
     },
+    (executor) => executor.dispose(),
+  )
+  services.register('printerSelection', (dependencies) => {
+    const desktop = dependencies.get('desktop')
+    return createPrinterSelection({
+      activate: desktop.focus,
+      listPrinters: dependencies.get('executor').listPrinters,
+      publish(request) {
+        desktop.publish('printers:selection', request)
+      },
+    })
   })
-  const repository = openJobRepository(join(userData, 'jobs.sqlite'))
-  const trust = openTrustStore(join(userData, 'trust.sqlite'))
-  const configStore = createConfigStore(join(userData, 'connection.json'))
-  const queue = createJobQueue(repository, executor, {
-    limits: options.limits?.print,
-    onError(error) {
-      diagnostics.record(`队列错误：${String(error)}`)
-      console.error(error)
+  services.register(
+    'pairingApproval',
+    (dependencies) => {
+      const desktop = dependencies.get('desktop')
+      pairingApprovalService = createPairingApproval({
+        activate: desktop.focus,
+        publish(request) {
+          desktop.publish('pairing:approval', request)
+        },
+      })
+      return pairingApprovalService
     },
-  })
-
-  /** 在宿主窗口确认网页来源和账号标识。 */
-  async function approve(
-    { account, origin }: { account: string; origin: string },
-    signal: AbortSignal,
-  ): Promise<boolean> {
-    if (!desktop.isAvailable()) {
-      return false
-    }
-    return pairingApproval.approve({ account, origin }, signal)
-  }
-
-  async function closeStorage(): Promise<void> {
-    await queue.stop()
-    repository.close()
-    trust.close()
-  }
-
-  const connection = await manageConnection({
-    configStore,
-    create: (config) =>
-      createConnectionServer({
-        approve,
-        config,
-        executor,
-        limits: options.limits?.service,
+    (approval) => {
+      approval.cancelAll()
+      pairingApprovalService = undefined
+    },
+  )
+  services.register(
+    'repository',
+    () => openJobRepository(join(userData, 'jobs.sqlite')),
+    (repository) => repository.close(),
+  )
+  services.register(
+    'trust',
+    () => openTrustStore(join(userData, 'trust.sqlite')),
+    (trust) => trust.close(),
+  )
+  services.register('configStore', () =>
+    createConfigStore(join(userData, 'connection.json')),
+  )
+  services.register(
+    'queue',
+    (dependencies) => {
+      const diagnostics = dependencies.get('diagnostics')
+      return createJobQueue(
+        dependencies.get('repository'),
+        dependencies.get('executor'),
+        {
+          limits: options.limits?.print,
+          onChange() {
+            dependencies.get('windows').broadcast('jobs:changed', undefined)
+          },
+          onError(error) {
+            diagnostics.record(`队列错误：${String(error)}`)
+            console.error(error)
+          },
+        },
+      )
+    },
+    (queue) => queue.stop(),
+  )
+  services.register(
+    'connection',
+    (dependencies) => {
+      const desktop = dependencies.get('desktop')
+      const diagnostics = dependencies.get('diagnostics')
+      const pairingApproval = dependencies.get('pairingApproval')
+      return manageConnection({
+        configStore: dependencies.get('configStore'),
+        create: (config) =>
+          createConnectionServer({
+            approve: ({ account, origin }, signal) => {
+              if (!desktop.isAvailable()) {
+                return Promise.resolve(false)
+              }
+              return pairingApproval.approve({ account, origin }, signal)
+            },
+            config,
+            executor: dependencies.get('executor'),
+            limits: options.limits?.service,
+            log: diagnostics.record,
+            printerSelection: dependencies.get('printerSelection'),
+            queue: dependencies.get('queue'),
+            trust: dependencies.get('trust'),
+            version: app.getVersion(),
+          }),
         log: diagnostics.record,
-        printerSelection,
-        queue,
-        trust,
-        version: app.getVersion(),
-      }),
-    log: diagnostics.record,
-  }).catch(async (error: unknown) => {
-    await closeStorage()
-    throw error
-  })
+        onChange() {
+          try {
+            dependencies.get('windows').broadcast('server:changed', undefined)
+          } catch (error) {
+            diagnostics.record(`连接状态通知失败：${String(error)}`)
+            console.error(error)
+          }
+        },
+      })
+    },
+    (connection) => connection.close(),
+  )
 
-  registerDesktopIpc({
-    connection,
-    desktop,
-    diagnostics,
-    executor,
-    getWindow: desktop.get,
-    ipc,
-    mainFile,
-    notifications,
-    pairingApproval,
-    printerSelection,
-    queue,
-    windows,
-  })
+  await services.start()
+  const desktop = services.get('desktop')
+  const ipc = services.get('ipc')
+  const pairingApproval = services.get('pairingApproval')
+
+  try {
+    registerDesktopIpc({
+      connection: services.get('connection'),
+      desktop,
+      diagnostics: services.get('diagnostics'),
+      executor: services.get('executor'),
+      getWindow: desktop.get,
+      ipc,
+      mainFile,
+      notifications: services.get('notifications'),
+      pairingApproval,
+      preferences: services.get('preferences'),
+      printerSelection: services.get('printerSelection'),
+      queue: services.get('queue'),
+      windows: services.get('windows'),
+    })
+    desktop.open()
+  } catch (error) {
+    try {
+      await services.close()
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], '客户端启动和清理失败', {
+        cause: cleanupError,
+      })
+    }
+    throw error
+  }
+  let quitState: 'closing' | 'idle' | 'ready' = 'idle'
   app.on('activate', () => {
-    if (!desktop.isAvailable()) {
+    if (quitState === 'idle' && !desktop.isAvailable()) {
       desktop.open()
     }
   })
-  app.on('second-instance', desktop.focus)
-  app.once('will-quit', () => {
-    notifications.closeAll()
-    ipc.dispose()
+  app.on('second-instance', () => {
+    if (quitState === 'idle') {
+      desktop.focus()
+    }
   })
-  let closing = false
   app.on('before-quit', (event) => {
-    if (closing) {
+    if (quitState === 'ready') {
       return
     }
     event.preventDefault()
+    if (quitState === 'closing') {
+      return
+    }
     if (desktop.isAvailable() && !desktop.isCloseConfirmed()) {
       desktop.requestClose()
       return
     }
-    closing = true
-    pairingApproval.cancelAll()
-    void connection
+    quitState = 'closing'
+    void services
       .close()
-      .catch((error: unknown) => console.error(error))
-      .then(closeStorage)
-      .then(() => app.quit())
+      .then(() => {
+        quitState = 'ready'
+        app.quit()
+      })
       .catch((error: unknown) => {
         console.error(error)
         app.exit(1)
       })
   })
-  desktop.open()
 }
 
 if (!app.requestSingleInstanceLock()) {

@@ -1,0 +1,23 @@
+# 扩展指南
+
+本文件是 [AGENTS.md](AGENTS.md) 的扩展细则，适用于 `apps/client`。
+
+## 主进程能力
+
+- 新增宿主能力先判断是否属于现有服务、interaction manager 或队列；通过接口注入并在 `src/main/main.ts` 统一装配。
+- 新增 IPC：更新 `src/shared/ipc.ts` 和相关 API 类型；工作区与受管页面处理器在 `src/main/ipc.ts` 注册，对话框复用 `dialog-manager.ts`，在对应 preload 中暴露最小 API。
+- 新增网页通信能力遵循 `@printstack/print-protocol` 的服务、权限和消息契约，不在客户端自定义平行协议。
+- 新增持久化能力通过 storage 模块提供 repository/store 接口，服务和队列依赖接口而不是 SQLite 实例。
+
+## 工作区与交互
+
+- 新增导航或快捷操作在 `src/renderer/workspace/commands.ts` 声明，工作区统一分发；不要在组件中散落全局 keydown 分支。
+- 新增工作区状态和刷新、副作用放入 `src/renderer/workspace/composables/use-desktop-workspace.ts`，并在销毁时清理订阅和定时器。
+- 新增对话框复用 `src/renderer/dialogs/` 及 `dialog-manager.ts`；需要主动撤回的请求沿用 `interaction.dialog.open` / `dismiss` 和请求 ID。
+- 新增窗口能力复用 `window-manager`、`interaction.window` 和受管页面 preload，不直接调用 `BrowserWindow`；可打开的页面在 `window-registry.ts` 注册。
+- 新增文案放入 `src/renderer/locales/zh-CN.json` 并通过 `trans` 或响应式 i18n 使用。
+
+## 测试
+
+- 队列、服务和 manager 优先使用依赖注入做单元测试；renderer 工作区行为使用现有 Vitest 配置。
+- 涉及连接、配对、IPC、队列或窗口生命周期时，补充对应 `src/tests/` 测试，并覆盖失败和清理路径。
