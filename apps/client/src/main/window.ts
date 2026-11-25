@@ -1,16 +1,43 @@
-import { app, BrowserWindow, dialog, Menu, session } from 'electron'
-import { readFile } from 'node:fs/promises'
-import { join, resolve, sep } from 'node:path'
+import type { BrowserWindow } from 'electron'
+
+import { app, dialog, Menu, session } from 'electron'
+import { resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import type { MenuAction } from '../shared/contracts'
+import type { DesktopShellState, WindowAction } from '../shared/contracts'
+import type { DesktopIpcChannel } from '../shared/ipc'
+import type { createIpcManager } from './interaction/ipc-manager'
+import type { createWindowManager } from './interaction/window-manager'
 
-/** 管理桌面宿主窗口及原生菜单。 */
-export function createDesktopWindow(root: string, mainFile: string) {
+import { createDialogManager } from './interaction/dialog-manager'
+
+/** 管理自定义桌面窗口和受限的窗口操作。 */
+export function createDesktopWindow(
+  root: string,
+  mainFile: string,
+  onClosed: () => void,
+  windows: ReturnType<typeof createWindowManager>,
+  ipc: ReturnType<typeof createIpcManager>,
+) {
   let mainWindow: BrowserWindow | undefined
-
+  let developerToolsWindow: BrowserWindow | undefined
+  let closeConfirmed = false
+  const dialogs = createDialogManager(root, () => mainWindow, windows, ipc)
   const uiDirectory = `${resolve(root, 'dist', 'ui')}${sep}`.toLowerCase()
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+    const inspector =
+      typeof details.webContentsId === 'number' &&
+      [mainWindow].some((window) => {
+        return (
+          window &&
+          !window.isDestroyed() &&
+          window.webContents.devToolsWebContents?.id === details.webContentsId
+        )
+      })
+    if (inspector) {
+      callback({ cancel: false })
+      return
+    }
     let bundledFile = false
     if (details.url.startsWith('file:')) {
       try {
@@ -31,141 +58,173 @@ export function createDesktopWindow(root: string, mainFile: string) {
     callback({ cancel: !allowed })
   })
 
-  function action(name: MenuAction): void {
-    mainWindow?.show()
-    mainWindow?.focus()
-    mainWindow?.webContents.send('menu:action', name)
+  function shellState(): DesktopShellState {
+    return {
+      developer: !app.isPackaged || process.env.PRINT_STUDIO_DEVELOPER === '1',
+      maximized: Boolean(
+        mainWindow?.isMaximized() || mainWindow?.isFullScreen(),
+      ),
+      version: app.getVersion(),
+    }
   }
 
-  function installMenu(): void {
-    const recent: Electron.MenuItemConstructorOptions[] = (
-      app.getRecentDocuments?.() ?? []
-    ).map((path) => {
-      return {
-        click: () => {
-          void readFile(path, 'utf8')
-            .then((content) => {
-              if (mainWindow && !mainWindow.isDestroyed()) {
-                mainWindow.webContents.send('document:opened', content)
-              }
-            })
-            .catch((error: unknown) =>
-              dialog.showErrorBox('打开模板失败', String(error)),
-            )
-        },
-        label: path,
+  function registerQuitShortcut(window: BrowserWindow): void {
+    window.webContents.on('before-input-event', (event, input) => {
+      const shortcut =
+        process.platform === 'darwin' ? input.meta : input.control
+      if (
+        input.type === 'keyDown' &&
+        input.key.toLowerCase() === 'q' &&
+        shortcut &&
+        !input.alt &&
+        !input.shift
+      ) {
+        event.preventDefault()
+        mainWindow?.close()
       }
     })
-    const template: Electron.MenuItemConstructorOptions[] = [
-      {
-        label: '文件',
-        submenu: [
-          { click: () => action('designer'), label: '打开设计器' },
-          { click: () => action('open'), label: '打开模板' },
-          {
-            label: '最近',
-            submenu: recent.length
-              ? recent
-              : [{ enabled: false, label: '暂无最近模板' }],
-          },
-          { type: 'separator' },
-          { label: '退出', role: 'quit' },
-        ],
-      },
-      {
-        label: '打印',
-        submenu: [
-          { click: () => action('jobs'), label: '打印任务' },
-          { click: () => action('queue'), label: '打印队列' },
-          { click: () => action('history'), label: '打印历史' },
-          { click: () => action('test-page'), label: '打印测试页' },
-          { click: () => action('print-settings'), label: '打印设置' },
-        ],
-      },
-      {
-        label: '连接',
-        submenu: [
-          { click: () => action('connection'), label: '连接 Web 平台' },
-          { click: () => action('connection'), label: '连接状态' },
-          { click: () => action('reconnect'), label: '重新连接' },
-          { click: () => action('pairing'), label: '设备配对' },
-          { click: () => action('configuration'), label: '连接配置' },
-        ],
-      },
-      { click: () => action('printers'), label: '打印机' },
-    ]
-    if (!app.isPackaged || process.env.PRINT_STUDIO_DEVELOPER === '1') {
-      template.push({
-        label: '工具',
-        submenu: [
-          { click: () => action('connection'), label: '通信调试' },
-          {
-            click: () => action('logs'),
-            label: '日志查看',
-          },
-          {
-            click: () => mainWindow?.webContents.openDevTools(),
-            label: '开发者工具',
-          },
-        ],
-      })
+  }
+
+  function performAction(action: WindowAction): void {
+    const window = mainWindow
+    if (!window || window.isDestroyed()) {
+      return
     }
-    template.push({
-      label: '帮助',
-      submenu: [
-        {
-          click: () => {
-            void dialog.showMessageBox({
-              message: `Print Studio ${app.getVersion()}`,
-            })
-          },
-          label: '版本信息',
-        },
-        {
-          click: () => {
-            void dialog.showMessageBox({
-              message: '当前版本请通过发布渠道更新。',
-            })
-          },
-          label: '更新',
-        },
-        {
-          click: () => {
-            void dialog.showMessageBox({
-              message: `Print Studio ${app.getVersion()}\n桌面打印客户端`,
-            })
-          },
-          label: '关于',
-        },
-      ],
+    switch (action) {
+      case 'close':
+        window.close()
+        break
+      case 'confirm-close':
+        closeConfirmed = true
+        dialogs.cancelAll()
+        developerToolsWindow?.close()
+        window.close()
+        break
+      case 'copy':
+      case 'cut':
+      case 'paste':
+      case 'selectAll':
+        window.webContents[action]()
+        break
+      case 'devtools':
+        if (shellState().developer) {
+          openDeveloperTools(window)
+        }
+        break
+      case 'maximize':
+        if (window.isFullScreen()) {
+          window.setFullScreen(false)
+        } else if (window.isMaximized()) {
+          window.unmaximize()
+        } else {
+          window.maximize()
+        }
+        break
+      case 'minimize':
+        window.minimize()
+        break
+      case 'quit':
+        window.close()
+        break
+    }
+  }
+
+  function openDeveloperTools(window: BrowserWindow): void {
+    if (developerToolsWindow && !developerToolsWindow.isDestroyed()) {
+      if (developerToolsWindow.isMinimized()) {
+        developerToolsWindow.restore()
+      }
+      developerToolsWindow.show()
+      developerToolsWindow.focus()
+      return
+    }
+    const inspector = windows.create({
+      id: 'devtools',
+      parentId: 'main',
+      title: '开发者工具',
+      type: 'tool',
     })
-    Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+    developerToolsWindow = inspector
+    inspector.webContents.on('will-navigate', (event, url) => {
+      if (!url.startsWith('devtools:')) {
+        event.preventDefault()
+      }
+    })
+    inspector.on('close', (event) => {
+      event.preventDefault()
+      if (!window.isDestroyed()) {
+        window.webContents.closeDevTools()
+      }
+      if (!inspector.isDestroyed()) {
+        inspector.destroy()
+      }
+    })
+    inspector.on('closed', () => {
+      window.webContents.removeListener('devtools-closed', closeInspector)
+      if (developerToolsWindow === inspector) {
+        developerToolsWindow = undefined
+      }
+    })
+    function closeInspector(): void {
+      if (!inspector.isDestroyed()) {
+        inspector.destroy()
+      }
+    }
+    window.webContents.once('devtools-closed', closeInspector)
+    try {
+      window.webContents.setDevToolsWebContents(inspector.webContents)
+      window.webContents.openDevTools({ mode: 'detach' })
+      inspector.show()
+    } catch (error) {
+      inspector.destroy()
+      throw error
+    }
   }
 
   function openWindow(): void {
-    const window = new BrowserWindow({
-      height: 900,
-      minHeight: 600,
-      minWidth: 960,
+    closeConfirmed = false
+    const window = windows.create({
+      id: 'main',
+      preload: 'desktop',
       title: 'Print Studio',
-      webPreferences: {
-        contextIsolation: true,
-        nodeIntegration: false,
-        preload: join(root, 'dist', 'preload.cjs'),
-        sandbox: true,
-      },
-      width: 1440,
-    })
-    window.webContents.setWindowOpenHandler(() => {
-      return { action: 'deny' }
+      type: 'main',
     })
     window.webContents.on('will-navigate', (event) => event.preventDefault())
-    mainWindow = window
-    window.on('closed', () => {
-      mainWindow = undefined
+    registerQuitShortcut(window)
+    window.webContents.on('will-prevent-unload', (event) => {
+      if (closeConfirmed) {
+        event.preventDefault()
+      }
     })
-    window.on('focus', installMenu)
-    installMenu()
+    mainWindow = window
+    function publishWindowState(): void {
+      window.webContents.send('window:state', shellState().maximized)
+    }
+    window.on('maximize', publishWindowState)
+    window.on('unmaximize', publishWindowState)
+    window.on('enter-full-screen', publishWindowState)
+    window.on('leave-full-screen', publishWindowState)
+    window.on('close', (event) => {
+      if (
+        closeConfirmed ||
+        window.webContents.isLoadingMainFrame() ||
+        window.webContents.isCrashed()
+      ) {
+        dialogs.cancelAll()
+        return
+      }
+      event.preventDefault()
+      developerToolsWindow?.hide()
+      window.show()
+      window.focus()
+      window.webContents.send('window:close-requested')
+    })
+    window.on('closed', () => {
+      dialogs.cancelAll()
+      mainWindow = undefined
+      onClosed()
+    })
+    Menu.setApplicationMenu(null)
     void window.loadFile(mainFile).catch((error: unknown) => {
       if (!window.isDestroyed()) {
         dialog.showErrorBox('打开客户端失败', String(error))
@@ -174,15 +233,30 @@ export function createDesktopWindow(root: string, mainFile: string) {
   }
 
   return {
+    action: performAction,
+    dialogs,
     focus() {
+      developerToolsWindow?.hide()
       if (mainWindow?.isMinimized()) {
         mainWindow.restore()
       }
       mainWindow?.show()
-      mainWindow?.focus()
+      if (!dialogs.focus()) {
+        mainWindow?.focus()
+      }
     },
     get: () => mainWindow,
+    isAvailable: () => Boolean(mainWindow && !mainWindow.isDestroyed()),
+    isCloseConfirmed: () => closeConfirmed,
     open: openWindow,
-    updateMenu: installMenu,
+    publish(channel: DesktopIpcChannel, value: unknown): void {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(channel, value)
+      }
+    },
+    requestClose(): void {
+      mainWindow?.close()
+    },
+    shellState,
   }
 }

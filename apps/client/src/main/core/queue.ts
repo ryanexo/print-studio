@@ -40,6 +40,9 @@ export interface PrintExecutor {
 /** 在设备调用前确定失败时使用，表示没有产生打印副作用。 */
 export class PrintPreparationError extends Error {}
 
+/** 系统已报告打印任务被取消。 */
+export class PrintCanceledError extends Error {}
+
 /** 入队被拒绝，任务未产生打印副作用。 */
 export class PrintQueueError extends Error {
   constructor(
@@ -113,7 +116,9 @@ export function createJobQueue(
     const stored = jobs[index]
     if (
       !stored ||
-      !['failed', 'submitted', 'unknown'].includes(stored.job.status)
+      !['canceled', 'failed', 'submitted', 'unknown'].includes(
+        stored.job.status,
+      )
     ) {
       return false
     }
@@ -230,12 +235,18 @@ export function createJobQueue(
           await executor.submit(prepared.content, stored.request)
           update(stored, { status: 'submitted' })
         } catch (error) {
-          const uncertain =
+          let status: PrintJob['status'] = 'failed'
+          if (error instanceof PrintCanceledError) {
+            status = 'canceled'
+          } else if (
             stored.job.status === 'submitting' &&
             !(error instanceof PrintPreparationError)
+          ) {
+            status = 'unknown'
+          }
           update(stored, {
             error: error instanceof Error ? error.message : 'Print failed',
-            status: uncertain ? 'unknown' : 'failed',
+            status,
           })
         }
       }

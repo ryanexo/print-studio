@@ -1,7 +1,7 @@
 import postcss from 'postcss'
 import { describe, expect, it } from 'vitest'
 
-import { scopeToPrintStudio } from '../build/scoped-css-plugin'
+import { scopeToPrintStudio } from '../scripts/print-studio-build/scoped-css-plugin'
 
 describe('standalone stylesheet scope', () => {
   it('keeps document theme conditions while scoping their declarations', async () => {

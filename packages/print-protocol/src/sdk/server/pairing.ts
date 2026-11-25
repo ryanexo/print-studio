@@ -6,6 +6,7 @@ import { PAIRING_TTL_MS } from '../session-policy.js'
 type ActivePairing = {
   /** 各网页来源在此配对码上已用掉的错误次数。 */
   attempts: Map<string, number>
+  controller: AbortController
   pending: boolean
 } & PairingCode
 
@@ -23,7 +24,9 @@ export function createPairingManager(
 
   return {
     clear() {
+      const active = current
       current = undefined
+      active?.controller.abort()
     },
     create(): PairingCode {
       const code = options.generatePairingCode()
@@ -32,13 +35,21 @@ export function createPairingManager(
       }
 
       const expiresAt = Date.now() + PAIRING_TTL_MS
-      current = { attempts: new Map(), code, expiresAt, pending: false }
+      const previous = current
+      current = {
+        attempts: new Map(),
+        code,
+        controller: new AbortController(),
+        expiresAt,
+        pending: false,
+      }
+      previous?.controller.abort()
       return { code, expiresAt }
     },
     async grant<T>(
       code: string,
       request: { account: string; origin: string },
-      isActive: () => boolean,
+      signal: AbortSignal,
       createTrust: () => T,
     ): Promise<T> {
       const active = current
@@ -54,10 +65,34 @@ export function createPairingManager(
       }
 
       active.pending = true
+      const controller = active.controller
+      const abort = () => controller.abort()
+      const timeout = setTimeout(abort, active.expiresAt - Date.now())
+      signal.addEventListener('abort', abort, { once: true })
+      if (signal.aborted) {
+        abort()
+      }
+      let resolveAbort: () => void = () => {}
+      const aborted = new Promise<boolean>((resolve) => {
+        resolveAbort = () => resolve(false)
+        if (controller.signal.aborted) {
+          resolveAbort()
+        } else {
+          controller.signal.addEventListener('abort', resolveAbort, {
+            once: true,
+          })
+        }
+      })
       try {
-        const approved = await options.approve(request)
+        const approval = Promise.resolve().then(() => {
+          if (controller.signal.aborted) {
+            return false
+          }
+          return options.approve(request, controller.signal)
+        })
+        const approved = await Promise.race([approval, aborted])
         if (
-          !isActive() ||
+          controller.signal.aborted ||
           current !== active ||
           active.expiresAt <= Date.now()
         ) {
@@ -69,9 +104,13 @@ export function createPairingManager(
 
         return createTrust()
       } finally {
+        clearTimeout(timeout)
+        signal.removeEventListener('abort', abort)
+        controller.signal.removeEventListener('abort', resolveAbort)
         if (current === active) {
           current = undefined
         }
+        controller.abort()
       }
     },
     snapshot(): null | PairingCode {

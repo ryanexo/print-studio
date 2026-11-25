@@ -1,18 +1,24 @@
+import type { BrowserWindow } from 'electron'
+
 import { isRecord } from '@printstack/print-protocol'
-import { BrowserWindow, session } from 'electron'
+import { session } from 'electron'
 import { dirname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import type { PrinterInfo, PrintRequest } from '../../shared/contracts'
 import type { PrintExecutor } from '../core/queue'
 
-import { PrintPreparationError } from '../core/queue'
+import { PrintCanceledError, PrintPreparationError } from '../core/queue'
+import { createWindowManager } from '../interaction/window-manager'
 import { getDefaultPrinter } from './default-printer'
 
 /** 创建基于 Electron 和系统打印队列的打印执行器。 */
 export function createElectronExecutor(
   renderFile: string,
   onError: (error: unknown) => void = console.error,
+  windows: ReturnType<typeof createWindowManager> = createWindowManager(
+    resolve(dirname(renderFile), '..', '..'),
+  ),
 ): PrintExecutor {
   const partition = 'print-renderer'
   const isolatedSession = session.fromPartition(partition)
@@ -39,18 +45,12 @@ export function createElectronExecutor(
   })
 
   function createWindow(javascript: boolean): BrowserWindow {
-    const window = new BrowserWindow({
+    const window = windows.create({
+      id: `print:${crypto.randomUUID()}`,
+      javascript,
+      partition,
       show: false,
-      webPreferences: {
-        contextIsolation: true,
-        javascript,
-        nodeIntegration: false,
-        partition,
-        sandbox: true,
-      },
-    })
-    window.webContents.setWindowOpenHandler(() => {
-      return { action: 'deny' }
+      type: 'hidden',
     })
     window.webContents.on('will-navigate', (event) => event.preventDefault())
     return window
@@ -199,6 +199,11 @@ export function createElectronExecutor(
               clearTimeout(timeout)
               if (success) {
                 resolve()
+              } else if (
+                (failureReason ?? '').trim().toLowerCase() ===
+                'print job canceled'
+              ) {
+                reject(new PrintCanceledError(failureReason))
               } else {
                 reject(
                   new Error(failureReason || 'System print request failed'),

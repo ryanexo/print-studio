@@ -98,10 +98,9 @@ function sharedRuntimePlugin(): Plugin {
     vueRequire.resolve('@vue/runtime-dom'),
   )
   const runtimeCore = runtimeDomRequire('@vue/runtime-core')
-  const root = fileURLToPath(new URL('../src/', import.meta.url)).replaceAll(
-    '\\',
-    '/',
-  )
+  const root = fileURLToPath(
+    new URL('../../packages/print-studio/src/', import.meta.url),
+  ).replaceAll('\\', '/')
 
   return {
     enforce: 'pre',
@@ -151,7 +150,10 @@ export function designerFramePlugin(): Plugin {
         build: {
           lib: {
             entry: fileURLToPath(
-              new URL('../src/designer/frame/entry.ts', import.meta.url),
+              new URL(
+                '../../packages/print-studio/src/designer/frame/entry.ts',
+                import.meta.url,
+              ),
             ),
             formats: ['iife'],
             name: 'PrintStudioFrame',
@@ -162,7 +164,9 @@ export function designerFramePlugin(): Plugin {
         configFile: false,
         define: { 'process.env.NODE_ENV': JSON.stringify('production') },
         plugins: [sharedRuntimePlugin()],
-        root: fileURLToPath(new URL('../', import.meta.url)),
+        root: fileURLToPath(
+          new URL('../../packages/print-studio/', import.meta.url),
+        ),
       }),
     )
     const result = Array.isArray(output) ? output[0] : output
@@ -199,7 +203,7 @@ export function designerFramePlugin(): Plugin {
         if (isDevelopment) {
           const entry = fileURLToPath(
             new URL(
-              '../src/designer/frame/standalone-styles.ts',
+              '../../packages/print-studio/src/designer/frame/standalone-styles.ts',
               import.meta.url,
             ),
           )

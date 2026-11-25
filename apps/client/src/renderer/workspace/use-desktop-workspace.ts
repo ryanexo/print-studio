@@ -1,10 +1,5 @@
-import type { Designer } from '@printstack/print-studio'
-import type { Ref } from 'vue'
-
 import { parsePrintRequest } from '@printstack/print-protocol'
-import { createDesigner } from '@printstack/print-studio'
 import {
-  buildSampleInput,
   createBuiltinElementRegistry,
   createElement,
   createPage,
@@ -16,25 +11,28 @@ import type {
   ConnectionConfig,
   DesktopApi,
   MenuAction,
+  PairingApproval,
   PrinterInfo,
   PrinterSelection,
   PrintJob,
   ServerInfo,
-} from '../shared/contracts'
+} from '../../shared/contracts'
+import type { InteractionWindowApi } from '../../shared/interaction'
 
-import { trans } from './locales/runtime'
+import { trans } from '../locales/runtime'
+import { createMessageManager } from './interaction'
 
 type Section =
   | 'configuration'
   | 'connection'
-  | 'designer'
   | 'history'
   | 'jobs'
   | 'logs'
+  | 'overview'
   | 'printers'
   | 'queue'
 
-/** 创建独立的系统打印测试模板，保留当前设计文档。 */
+/** 创建系统打印测试页。 */
 function createTestDocument() {
   const document = createSeedDocument()
   document.name = trans('client.printers.testDocument')
@@ -57,29 +55,33 @@ function createTestDocument() {
   return document
 }
 
-/** 协调设计器、桌面 IPC 操作及工作区状态。 */
+/** 协调桌面 IPC 操作及工作区状态。 */
 export function useDesktopWorkspace(
-  host: Ref<HTMLElement | undefined>,
   desktop: DesktopApi,
+  interaction: {
+    message: ReturnType<typeof createMessageManager>
+    window: Pick<InteractionWindowApi, 'action'>
+  },
 ) {
   const printers = ref<PrinterInfo[]>([])
   const selectedPrinter = ref('')
   const printerSelection = ref<null | PrinterSelection>(null)
-  const selectionPrinter = ref('')
-  const copies = ref(1)
+  const pairingApproval = ref<null | PairingApproval>(null)
   const jobs = ref<PrintJob[]>([])
+  const jobsStatus = ref<'loading' | 'ready' | 'unavailable'>('loading')
   const logs = ref<string[]>([])
   const info = ref<ServerInfo>()
+  const serviceStatus = ref<'loading' | 'running' | 'unavailable'>('loading')
+  const printersStatus = ref<'loading' | 'ready' | 'unavailable'>('loading')
   const config = ref<ConnectionConfig>()
   const allowedOrigins = ref('')
-  const section = ref<Section>('connection')
-  const error = ref('')
-  let studio: Designer | undefined
+  const section = ref<Section>('overview')
+  const error = interaction.message.errorState
   let timer: ReturnType<typeof setTimeout> | undefined
 
   async function run(action: () => Promise<void>): Promise<void> {
     try {
-      error.value = ''
+      interaction.message.clearError()
       await action()
     } catch (cause) {
       reportError(cause)
@@ -87,18 +89,34 @@ export function useDesktopWorkspace(
   }
 
   let refreshVersion = 0
+  let refreshError = ''
   let printerVersion = 0
   let selectionVersion = 0
+  let approvalVersion = 0
+  let serviceTransitions = 0
   let disposed = false
 
   function reportError(cause: unknown): void {
-    error.value = cause instanceof Error ? cause.message : String(cause)
+    interaction.message.setError(
+      cause instanceof Error ? cause.message : String(cause),
+    )
   }
 
   function updatePrinterSelection(request: null | PrinterSelection): void {
     selectionVersion++
     printerSelection.value = request
-    selectionPrinter.value = ''
+  }
+
+  function updatePairingApproval(request: null | PairingApproval): void {
+    approvalVersion++
+    pairingApproval.value = request
+  }
+
+  async function completePairingApproval(approved: boolean): Promise<void> {
+    const request = pairingApproval.value
+    if (request) {
+      await desktop.completePairingApproval(request.id, approved)
+    }
   }
 
   async function completePrinterSelection(name: null | string): Promise<void> {
@@ -109,6 +127,9 @@ export function useDesktopWorkspace(
   }
 
   async function refresh(): Promise<void> {
+    if (disposed || serviceTransitions > 0) {
+      return
+    }
     const version = ++refreshVersion
     const [nextInfo, nextJobs] = await Promise.allSettled([
       desktop.serverInfo(),
@@ -119,26 +140,49 @@ export function useDesktopWorkspace(
     }
     if (nextJobs.status === 'fulfilled') {
       jobs.value = nextJobs.value
+      jobsStatus.value = 'ready'
     } else {
+      jobsStatus.value = 'unavailable'
       reportError(nextJobs.reason)
+      refreshError = error.value
     }
     if (nextInfo.status === 'fulfilled') {
       info.value = nextInfo.value
+      serviceStatus.value = 'running'
       if (!config.value) {
         setConfig(nextInfo.value.config)
       }
     } else {
+      info.value = undefined
+      serviceStatus.value = 'unavailable'
       reportError(nextInfo.reason)
+      refreshError = error.value
+    }
+    if (nextJobs.status === 'fulfilled' && nextInfo.status === 'fulfilled') {
+      if (refreshError && error.value === refreshError) {
+        interaction.message.clearError()
+      }
+      refreshError = ''
     }
   }
 
   async function refreshPrinters(): Promise<void> {
     const version = ++printerVersion
-    const result = await desktop.listPrinters()
+    let result: PrinterInfo[]
+    try {
+      result = await desktop.listPrinters()
+    } catch (cause) {
+      if (disposed || version !== printerVersion) {
+        return
+      }
+      printersStatus.value = 'unavailable'
+      throw cause
+    }
     if (disposed || version !== printerVersion) {
       return
     }
     printers.value = result
+    printersStatus.value = 'ready'
     if (!result.some((printer) => printer.name === selectedPrinter.value)) {
       selectedPrinter.value = ''
     }
@@ -173,31 +217,19 @@ export function useDesktopWorkspace(
     }, 5000)
   }
 
-  async function open(): Promise<void> {
-    const content = await desktop.openDocument()
-    if (content !== null) {
-      studio?.document.loadJson(content)
-    }
+  async function closeWindow(): Promise<void> {
+    await interaction.window.action('confirm-close')
   }
 
-  async function save(): Promise<void> {
-    if (studio) {
-      await desktop.saveDocument(studio.export.json())
-    }
-  }
-
-  async function print(testPage = false): Promise<void> {
-    if (!studio || !selectedPrinter.value) {
+  async function printTestPage(): Promise<void> {
+    if (!selectedPrinter.value) {
       throw new Error(trans('client.printers.select'))
     }
-    const document: unknown = testPage
-      ? createTestDocument()
-      : JSON.parse(studio.export.json())
     const request = parsePrintRequest({
-      copies: testPage ? 1 : copies.value,
-      document,
+      copies: 1,
+      document: createTestDocument(),
       idempotencyKey: crypto.randomUUID(),
-      input: testPage ? {} : buildSampleInput(studio.document.data),
+      input: {},
       printerName: selectedPrinter.value,
     })
     await desktop.submit(request)
@@ -211,23 +243,41 @@ export function useDesktopWorkspace(
     await refresh()
   }
 
+  function markServiceLoading(): void {
+    serviceTransitions++
+    refreshVersion++
+    info.value = undefined
+    serviceStatus.value = 'loading'
+  }
+
+  async function finishServiceTransition(): Promise<void> {
+    serviceTransitions--
+    if (serviceTransitions === 0) {
+      await refresh()
+    }
+  }
+
   async function configure(): Promise<void> {
     if (!config.value) {
       return
     }
-    info.value = await desktop.configure({
-      ...config.value,
-      allowedOrigins: allowedOrigins.value
-        .split('\n')
-        .map((value) => value.trim())
-        .filter(Boolean),
-    })
-    refreshVersion++
-    setConfig(info.value.config)
-    section.value = 'connection'
+    markServiceLoading()
+    try {
+      const result = await desktop.configure({
+        ...config.value,
+        allowedOrigins: allowedOrigins.value
+          .split('\n')
+          .map((value) => value.trim())
+          .filter(Boolean),
+      })
+      setConfig(result.config)
+      section.value = 'connection'
+    } finally {
+      await finishServiceTransition()
+    }
   }
 
-  async function menuAction(action: MenuAction): Promise<void> {
+  async function menuAction(action: 'overview' | MenuAction): Promise<void> {
     switch (action) {
       case 'configuration':
         section.value = 'configuration'
@@ -235,9 +285,6 @@ export function useDesktopWorkspace(
       case 'connection':
         section.value = 'connection'
         await refresh()
-        break
-      case 'designer':
-        section.value = 'designer'
         break
       case 'history':
         section.value = 'history'
@@ -251,8 +298,9 @@ export function useDesktopWorkspace(
         section.value = 'logs'
         logs.value = await desktop.listLogs()
         break
-      case 'open':
-        await open()
+      case 'overview':
+        section.value = 'overview'
+        await refresh()
         break
       case 'pairing':
         await createPairing()
@@ -266,73 +314,74 @@ export function useDesktopWorkspace(
         await refresh()
         break
       case 'reconnect':
-        await desktop.reconnect()
-        await refresh()
+        markServiceLoading()
+        try {
+          await desktop.reconnect()
+        } finally {
+          await finishServiceTransition()
+        }
         section.value = 'connection'
         break
       case 'test-page':
         await showPrinters()
-        await print(true)
+        await printTestPage()
         break
     }
   }
 
-  const offMenu = desktop.onMenuAction(
-    (action) => void run(() => menuAction(action)),
-  )
-  const offDocument = desktop.onOpenDocument((content) => {
-    void run(async () => studio?.document.loadJson(content))
-  })
   const offPrinterSelection = desktop.onPrinterSelection(updatePrinterSelection)
+  const offPairingApproval = desktop.onPairingApproval(updatePairingApproval)
   const initialSelectionVersion = selectionVersion
   void desktop.getPrinterSelection().then((request) => {
     if (!disposed && selectionVersion === initialSelectionVersion) {
       updatePrinterSelection(request)
     }
   }, reportError)
+  const initialApprovalVersion = approvalVersion
+  void desktop.getPairingApproval().then((request) => {
+    if (!disposed && approvalVersion === initialApprovalVersion) {
+      updatePairingApproval(request)
+    }
+  }, reportError)
 
   onMounted(() => {
     void refresh().finally(scheduleRefresh)
-    void run(async () => {
-      if (!host.value) {
-        throw new Error(trans('client.workspace.missingHost'))
-      }
-      studio = createDesigner({ persistPreferences: true })
-      await studio.mount({ el: host.value, mode: 'iframe' })
-    })
+    void run(refreshPrinters)
   })
   onBeforeUnmount(() => {
     disposed = true
     clearTimeout(timer)
-    offMenu()
-    offDocument()
     offPrinterSelection()
-    studio?.dispose()
+    offPairingApproval()
   })
 
   return {
     allowedOrigins,
+    closeWindow,
+    completePairingApproval,
     completePrinterSelection,
     config,
     configure,
-    copies,
     createPairing,
+    dispatchMenuAction: menuAction,
     error,
     info,
     jobs,
+    jobsStatus,
     logs,
-    open,
-    print,
+    pairingApproval,
     printers,
     printerSelection,
+    printersStatus,
+    printTestPage,
+    refresh,
     refreshPrinters,
     removeJob,
     revokeTrust,
     run,
-    save,
     section,
     selectedPrinter,
-    selectionPrinter,
+    serviceStatus,
     showPrinters,
   }
 }

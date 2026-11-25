@@ -636,11 +636,14 @@ describe('desktop SDK over text transport', () => {
 
   it('does not create trust when an approval resolves after its session disconnected', async () => {
     let approvePairing: ((approved: boolean) => void) | undefined
+    let approveSignal: AbortSignal | undefined
     const approve = vi.fn(
-      () =>
-        new Promise<boolean>((resolve) => {
+      (_request: { account: string; origin: string }, signal: AbortSignal) => {
+        approveSignal = signal
+        return new Promise<boolean>((resolve) => {
           approvePairing = resolve
-        }),
+        })
+      },
     )
     const { add, openTransport, service } = makeService({ approve })
     const client = createDesktopSession({
@@ -656,12 +659,80 @@ describe('desktop SDK over text transport', () => {
       )
       await vi.waitFor(() => expect(approve).toHaveBeenCalled())
       client.dispose()
+      expect(approveSignal?.aborted).toBe(true)
       approvePairing?.(true)
       await rejected
       expect(add).not.toHaveBeenCalled()
       expect(service.info().trusts).toEqual([])
     } finally {
       approvePairing?.(false)
+      client.dispose()
+      service.close()
+    }
+  })
+
+  it('aborts an approval when its pairing code expires', async () => {
+    vi.useFakeTimers()
+    let approveSignal: AbortSignal | undefined
+    const { openTransport, service } = makeService({
+      approve: (
+        _request: { account: string; origin: string },
+        signal: AbortSignal,
+      ) => {
+        approveSignal = signal
+        return new Promise<boolean>(() => {})
+      },
+    })
+    const client = createDesktopSession({
+      autoReconnect: false,
+      openTransport,
+      url: 'memory',
+    })
+    try {
+      await client.connect()
+      const pairing = client.pair(service.createPairing().code)
+      const rejected = expect(pairing).rejects.toMatchObject({
+        code: 'PAIRING_EXPIRED',
+      })
+      await vi.advanceTimersByTimeAsync(120_000)
+      await rejected
+      expect(approveSignal?.aborted).toBe(true)
+      expect(service.info().trusts).toEqual([])
+    } finally {
+      client.dispose()
+      service.close()
+      vi.useRealTimers()
+    }
+  })
+
+  it('aborts an approval when a new pairing code replaces it', async () => {
+    let approveSignal: AbortSignal | undefined
+    const { openTransport, service } = makeService({
+      approve: (
+        _request: { account: string; origin: string },
+        signal: AbortSignal,
+      ) => {
+        approveSignal = signal
+        return new Promise<boolean>(() => {})
+      },
+    })
+    const client = createDesktopSession({
+      autoReconnect: false,
+      openTransport,
+      url: 'memory',
+    })
+    try {
+      await client.connect()
+      const first = client.pair(service.createPairing().code)
+      const rejected = expect(first).rejects.toMatchObject({
+        code: 'PAIRING_EXPIRED',
+      })
+      await vi.waitFor(() => expect(approveSignal).toBeDefined())
+      const secondCode = service.createPairing().code
+      await rejected
+      expect(approveSignal?.aborted).toBe(true)
+      expect(service.info().pairing?.code).toBe(secondCode)
+    } finally {
       client.dispose()
       service.close()
     }
@@ -982,7 +1053,10 @@ describe('desktop SDK over text transport', () => {
       await expect(client.pair(code, 'alice')).resolves.toMatchObject({
         trustId: 'trust-1',
       })
-      expect(approve).toHaveBeenCalledWith({ account: 'alice', origin })
+      expect(approve).toHaveBeenCalledWith(
+        { account: 'alice', origin },
+        expect.any(AbortSignal),
+      )
     } finally {
       client.dispose()
       service.close()

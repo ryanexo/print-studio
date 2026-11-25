@@ -1,4 +1,5 @@
-import type { QueryConfig, QueryResult } from '../../../core/http-client'
+import type { QueryConfig, QueryResult } from '@/core/http-client'
+
 import type {
   ApiTemplate,
   TemplateListResult,

@@ -8,7 +8,7 @@ import { WebSocket as NodeWebSocket } from 'ws'
 
 import type { PrintExecutor } from '../main/core/queue'
 
-import { createJobQueue } from '../main/core/queue'
+import { createJobQueue, PrintCanceledError } from '../main/core/queue'
 import { createPrinterSelection } from '../main/services/printer-selection'
 import { openTrustStore } from '../main/storage/trust'
 import { createConnectionServer } from '../main/transport/server'
@@ -120,7 +120,10 @@ describe('desktop web SDK', () => {
     vi.stubGlobal('WebSocket', BrowserSocket)
     const directory = mkdtempSync(join(tmpdir(), 'print-sdk-'))
     const trust = openTrustStore(join(directory, 'trust.sqlite'))
-    const submit = vi.fn(async () => {})
+    const submit = vi
+      .fn(async () => {})
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new PrintCanceledError('Print job canceled'))
     const executor: PrintExecutor = {
       listPrinters: async () => [
         {
@@ -211,6 +214,12 @@ describe('desktop web SDK', () => {
         expect(await client.getJob(job.id)).toMatchObject({
           id: job.id,
           status: 'submitted',
+        })
+      })
+      await vi.waitFor(async () => {
+        expect(await client.getJob(expanded.id)).toMatchObject({
+          error: 'Print job canceled',
+          status: 'canceled',
         })
       })
       await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(2))

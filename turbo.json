@@ -1,6 +1,13 @@
 {
   "$schema": "https://turborepo.com/schema.json",
-  "globalDependencies": ["tsconfig.json"],
+  "globalDependencies": [
+    "tsconfig.json",
+    "scripts/package-alias-resolver.ts",
+    "scripts/package-alias.ts",
+    "scripts/print-studio-build/**",
+    "scripts/register-package-alias.mjs",
+    "scripts/rewrite-package-aliases.mjs"
+  ],
   "tasks": {
     "build": { "dependsOn": ["^build"] },
     "@printstack/print-protocol#build": {

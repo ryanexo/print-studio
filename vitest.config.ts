@@ -1,8 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import { configDefaults, defineConfig, mergeConfig } from 'vitest/config'
 
-import { designerFramePlugin } from './packages/print-studio/build/designer-frame-plugin.ts'
-import { createSharedConfig } from './packages/print-studio/build/shared-config.ts'
+import { designerFramePlugin } from './scripts/print-studio-build/designer-frame-plugin.ts'
+import { createSharedConfig } from './scripts/print-studio-build/shared-config.ts'
 
 export default mergeConfig(
   createSharedConfig(),
@@ -29,12 +29,6 @@ export default mergeConfig(
           ),
         },
         {
-          find: '@',
-          replacement: fileURLToPath(
-            new URL('./packages/print-studio/src', import.meta.url),
-          ),
-        },
-        {
           find: /^@printstack\/print-studio$/,
           replacement: fileURLToPath(
             new URL('./packages/print-studio/src/index.ts', import.meta.url),
@@ -53,6 +47,21 @@ export default mergeConfig(
           find: /^@printstack\/print-studio\/designer$/,
           replacement: fileURLToPath(
             new URL('./packages/print-studio/src/designer.ts', import.meta.url),
+          ),
+        },
+        {
+          find: /^@printstack\/print-studio\/ui$/,
+          replacement: fileURLToPath(
+            new URL('./packages/print-studio/src/ui.ts', import.meta.url),
+          ),
+        },
+        {
+          find: /^@printstack\/print-studio\/design-system\.css$/,
+          replacement: fileURLToPath(
+            new URL(
+              './packages/print-studio/src/styles/design-system.css',
+              import.meta.url,
+            ),
           ),
         },
       ],

@@ -4,6 +4,8 @@
 
 ## 分层与依赖
 
+`apps/*` 与 `packages/*` 的 `@/*` 指向各自的 `src/*`；跨包功能通过包的公开入口访问。包内长相对导入使用包级别名。
+
 `core`（框架无关）← `elements` / `designer` / `parser` / `plugins`。依赖只许自上而下：
 
 - `core` 提供框架无关的模型、契约和通用能力。
@@ -18,7 +20,10 @@
 
 - `packages/print-protocol` 的 `protocol` 定义线上契约，`rpc` 在文本连接上关联请求和分派方法，`sdk` 管理桌面打印会话，`adapters` 接入浏览器和 Node WebSocket。根入口提供契约，`/web` 与 `/server` 装配各自的默认传输。方法声明访问级别，服务端分派时统一校验。
 - `apps/client` 的主进程入口负责装配。队列通过注入的接口访问存储和打印执行器，连接服务负责监听器切换与退出，IPC 和 WebSocket 分别适配桌面与网页调用。
-- 桌面渲染进程通过受限的 preload API 执行宿主操作。工作区 composable 负责状态和操作编排，侧栏只消费其状态和操作。
+- `apps/client/src/preload/` 集中预加载脚本；渲染进程按工作区和对话框组织，共用界面组件位于 `apps/client/src/renderer/ui/`。
+- 桌面渲染进程通过受限的 preload API 执行宿主操作。工作区 composable 负责状态和操作编排，界面组件消费其状态和操作。
+- 桌面窗口共用设计系统、主题偏好和 `WindowTitlebar`；`interaction.window.open` 创建的受管页面由 preload 装配设计系统和标题栏。客户端界面颜色使用主题语义变量，开发者工具使用原生界面。
+- 桌面客户端通过 `@printstack/print-studio/ui` 和 `@printstack/print-studio/design-system.css` 复用表单、按钮组和主题样式；卡片、标题、状态和提示由客户端通用组件提供。对话框原生窗口底色跟随当前主题。
 - 网页通过 `@printstack/print-studio/client` 选择独立连接界面或安装设计器插件，插件通过公开面板契约接入。
 
 ## 状态管理

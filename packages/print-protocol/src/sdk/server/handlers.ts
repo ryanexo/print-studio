@@ -1,7 +1,7 @@
 import type { Method, Result } from '../../protocol/methods/index.js'
 import type { RpcHandler } from '../../rpc/server.js'
 import type { createPairingManager } from './pairing.js'
-import type { ServerSession, SessionContexts } from './session.js'
+import type { SessionContexts } from './session.js'
 import type { createSubmissionRegistry } from './submissions.js'
 import type { DesktopServiceOptions } from './types.js'
 
@@ -23,7 +23,6 @@ type Handlers = { [Name in Method]: RpcHandler<SessionContexts, Name> }
 
 interface HandlerDependencies {
   heartbeat: { time: null | number }
-  isActive: (session: ServerSession) => boolean
   log: (message: string) => void
   options: DesktopServiceOptions
   pairing: ReturnType<typeof createPairingManager>
@@ -34,7 +33,6 @@ interface HandlerDependencies {
 /** 组装会话和打印方法，在此绑定宿主操作及协议定义。 */
 export function createDesktopHandlers({
   heartbeat,
-  isActive,
   log,
   options,
   pairing,
@@ -78,7 +76,7 @@ export function createDesktopHandlers({
         return await pairing.grant(
           code,
           { account, origin: session.origin },
-          () => isActive(session),
+          session.signal,
           () => {
             const { record, token } = options.trust.add(session.origin, account)
             session.authenticate(record)

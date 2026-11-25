@@ -14,7 +14,10 @@ import { PrintQueueError } from '../core/queue'
 
 /** 连接桌面配置、审批、信任存储及打印队列与协议服务。 */
 export async function createConnectionServer(options: {
-  approve: (request: { account: string; origin: string }) => Promise<boolean>
+  approve: (
+    request: { account: string; origin: string },
+    signal: AbortSignal,
+  ) => Promise<boolean>
   config: ConnectionConfig
   executor: PrintExecutor
   limits?: Partial<Omit<ServiceLimits, 'print'>>

@@ -25,6 +25,8 @@ export interface ServerSession {
   markReady(): void
   readonly origin: string
   pairingStartedAt(): number | undefined
+  /** 连接关闭时中止。 */
+  readonly signal: AbortSignal
   trustId(): string | undefined
 }
 
@@ -76,6 +78,7 @@ export function createServerSession(origin: string): ServerSession {
     pairingStartedAt() {
       return phase.kind === 'pairing' ? phase.startedAt : undefined
     },
+    signal: controller.signal,
     trustId() {
       return phase.kind === 'authenticated' ? phase.trust.id : undefined
     },

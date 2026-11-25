@@ -83,7 +83,8 @@ describe('local web transport', () => {
       await expect(rpc(socket, 'printers.list')).rejects.toMatchObject({
         code: 'HANDSHAKE_REQUIRED',
       })
-      for (const protocol of [1, PROTOCOL_VERSION + 1]) {
+      expect(PROTOCOL_VERSION).toBe(4)
+      for (const protocol of [1, 3, PROTOCOL_VERSION + 1]) {
         await expect(rpc(socket, 'hello', { protocol })).rejects.toMatchObject({
           code: 'PROTOCOL_MISMATCH',
         })
@@ -100,10 +101,13 @@ describe('local web transport', () => {
         'pair',
         { account: 'alice', code: pairing.code },
       )
-      expect(approve).toHaveBeenCalledWith({
-        account: 'alice',
-        origin: 'https://app.example.com',
-      })
+      expect(approve).toHaveBeenCalledWith(
+        {
+          account: 'alice',
+          origin: 'https://app.example.com',
+        },
+        expect.any(AbortSignal),
+      )
       expect(await rpc(socket, 'printers.list')).toEqual([])
       await expect(
         rpc(socket, 'jobs.submit', { request: {} }),

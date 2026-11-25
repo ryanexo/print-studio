@@ -7,7 +7,7 @@ import type {
 } from '../main/core/queue'
 import type { PrintRequest } from '../shared/contracts'
 
-import { createJobQueue } from '../main/core/queue'
+import { createJobQueue, PrintCanceledError } from '../main/core/queue'
 
 function request(): PrintRequest {
   return {
@@ -207,6 +207,46 @@ describe('print job queue', () => {
     expect(queue.get('desktop', job.id)?.warnings).toEqual(['Missing image'])
     expect(execute.submit).not.toHaveBeenCalled()
     await queue.stop()
+  })
+
+  it('records an explicit system cancellation and preserves uncertain failures', async () => {
+    const execute = executor()
+    execute.submit = vi
+      .fn()
+      .mockRejectedValueOnce(new PrintCanceledError('Print job canceled'))
+      .mockRejectedValueOnce(new Error('System print request timed out'))
+    const queue = createJobQueue(repository(), execute)
+    const canceled = queue.submit('desktop', request())
+    const uncertain = queue.submit('desktop', {
+      ...request(),
+      idempotencyKey: 'order-2',
+    })
+    await vi.waitFor(() => {
+      expect(queue.get('desktop', canceled.id)?.status).toBe('canceled')
+      expect(queue.get('desktop', uncertain.id)?.status).toBe('unknown')
+    })
+    expect(queue.remove(canceled.id)).toBe(true)
+    await queue.stop()
+  })
+
+  it('preserves uncertain results even when an executor error mentions cancellation', async () => {
+    const memory = repository()
+    const execute = executor()
+    execute.submit = vi.fn().mockRejectedValue(new Error('Print job canceled'))
+    const queue = createJobQueue(memory, execute)
+    const job = queue.submit('desktop', request())
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', job.id)?.status).toBe('unknown'),
+    )
+    await queue.stop()
+
+    const restored = createJobQueue(memory, executor())
+    expect(restored.get('desktop', job.id)).toMatchObject({
+      error: 'Print job canceled',
+      status: 'unknown',
+    })
+    expect(memory.load()[0]?.job.status).toBe('unknown')
+    await restored.stop()
   })
 
   it('preserves an interrupted submission as unknown instead of reprinting', async () => {

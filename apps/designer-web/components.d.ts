@@ -11,8 +11,6 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
-    BaseDialog: typeof import('./../../packages/print-studio/src/components/base-dialog/base-dialog.vue')['default']
-    OverflowRow: typeof import('./../../packages/print-studio/src/components/overflow-row/overflow-row.vue')['default']
     TAlert: typeof import('tdesign-vue-next')['Alert']
     TButton: typeof import('tdesign-vue-next')['Button']
     TCheckbox: typeof import('tdesign-vue-next')['Checkbox']

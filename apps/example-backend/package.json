@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "pnpm typecheck",
-    "dev": "node --watch --import tsx src/main.ts",
-    "start": "tsx src/main.ts",
+    "dev": "node --watch --import ../../scripts/register-package-alias.mjs --import tsx src/main.ts",
+    "start": "node --import ../../scripts/register-package-alias.mjs --import tsx src/main.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

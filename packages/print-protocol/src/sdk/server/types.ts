@@ -113,8 +113,11 @@ export interface PrintOperations {
 
 /** 桌面服务与宿主交互所需的能力。 */
 export interface DesktopServiceOptions extends PrintOperations {
-  /** 根据来源及账户标签审批配对；兑现为 `true` 允许，`false` 拒绝。 */
-  approve: (request: { account: string; origin: string }) => Promise<boolean>
+  /** 根据来源及账户标签审批配对；兑现为 `true` 允许，`false` 拒绝；信号中止时关闭审批界面。 */
+  approve: (
+    request: { account: string; origin: string },
+    signal: AbortSignal,
+  ) => Promise<boolean>
   /** 每次创建配对码时调用，应返回六位数字字符串。 */
   generatePairingCode: () => string
   /** 服务执行的连接限制；宿主队列的限制由 `printLimits` 提供。 */
