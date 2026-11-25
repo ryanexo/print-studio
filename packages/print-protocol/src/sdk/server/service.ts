@@ -66,7 +66,6 @@ export function createDesktopService(
   const dispatch = createRpcDispatcher(
     createDesktopHandlers({
       heartbeat,
-      isActive: (session) => sessions.has(session),
       log,
       options,
       pairing,

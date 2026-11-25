@@ -4,6 +4,8 @@ import type {
   PrintRequest,
 } from '@printstack/print-protocol'
 
+import type { InteractionApi, InteractionPageApi } from './interaction'
+
 export type {
   JobStatus,
   PrinterInfo,
@@ -38,15 +40,13 @@ export interface ServerInfo {
   url: string
 }
 
-/** 原生菜单分发给桌面工作区的操作。 */
+/** 桌面菜单分发给工作区的操作。 */
 export type MenuAction =
   | 'configuration'
   | 'connection'
-  | 'designer'
   | 'history'
   | 'jobs'
   | 'logs'
-  | 'open'
   | 'pairing'
   | 'print-settings'
   | 'printers'
@@ -54,25 +54,99 @@ export type MenuAction =
   | 'reconnect'
   | 'test-page'
 
+/** 自定义窗口使用的宿主状态。 */
+export interface DesktopShellState {
+  developer: boolean
+  maximized: boolean
+  version: string
+}
+
+/** 待用户确认的网页连接请求。 */
+export interface PairingApproval {
+  account: string
+  id: string
+  origin: string
+}
+
+/** 主窗口请求显示的原生模态对话框。 */
+export type DesktopDialogOpenRequest =
+  | {
+      cancelLabel?: string
+      confirmLabel?: string
+      defaultValue?: string
+      height?: number
+      id: string
+      kind: 'prompt'
+      message?: string
+      placeholder?: string
+      title: string
+      width?: number
+    }
+  | {
+      cancelLabel?: string
+      confirmLabel?: string
+      height?: number
+      id: string
+      kind: 'notice'
+      message: string
+      title: string
+      width?: number
+    }
+  | {
+      id: string
+      kind: 'pairing' | 'printer'
+      requestId: string
+      title: string
+    }
+
+/** 模态窗口展示的内容及其关联请求。 */
+export type DesktopDialogRequest =
+  | Extract<DesktopDialogOpenRequest, { kind: 'notice' | 'prompt' }>
+  | { id: string; kind: 'pairing'; request: PairingApproval; title: string }
+  | { id: string; kind: 'printer'; request: PrinterSelection; title: string }
+
+/** 模态窗口的确认结果；关闭或取消时为 null。 */
+export type DesktopDialogResult = null | string | true
+
+/** 模态窗口可使用的受限宿主能力。 */
+export interface DesktopDialogApi {
+  complete(result: DesktopDialogResult): void
+  getRequest(): Promise<DesktopDialogRequest>
+}
+
+/** 窗口和文本编辑操作。 */
+export type WindowAction =
+  | 'close'
+  | 'confirm-close'
+  | 'copy'
+  | 'cut'
+  | 'devtools'
+  | 'maximize'
+  | 'minimize'
+  | 'paste'
+  | 'quit'
+  | 'selectAll'
+
 /** 宿主界面可以使用的桌面能力。 */
 export interface DesktopApi {
+  completePairingApproval(id: string, approved: boolean): Promise<boolean>
   completePrinterSelection(id: string, name: null | string): Promise<boolean>
   configure(config: ConnectionConfig): Promise<ServerInfo>
   createPairing(): Promise<{ code: string; expiresAt: number }>
+  getPairingApproval(): Promise<null | PairingApproval>
   getPrinterSelection(): Promise<null | PrinterSelection>
   listJobs(): Promise<PrintJob[]>
   listLogs(): Promise<string[]>
   listPrinters(): Promise<PrinterInfo[]>
-  onMenuAction(listener: (action: MenuAction) => void): () => void
-  onOpenDocument(listener: (content: string) => void): () => void
+  onPairingApproval(
+    listener: (request: null | PairingApproval) => void,
+  ): () => void
   onPrinterSelection(
     listener: (request: null | PrinterSelection) => void,
   ): () => void
-  openDocument(): Promise<null | string>
   reconnect(): Promise<ServerInfo>
   removeJob(id: string): Promise<boolean>
   revokeTrust(id: string): Promise<void>
-  saveDocument(document: string): Promise<boolean>
   serverInfo(): Promise<ServerInfo>
   submit(request: PrintRequest): Promise<PrintJob>
 }
@@ -81,5 +155,8 @@ export interface DesktopApi {
 declare global {
   interface Window {
     desktop: DesktopApi
+    desktopDialog: DesktopDialogApi
+    interaction: InteractionApi
+    interactionPage: InteractionPageApi
   }
 }

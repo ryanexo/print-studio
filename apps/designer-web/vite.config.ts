@@ -1,9 +1,9 @@
-import { fileURLToPath } from 'node:url'
 import { defineConfig, mergeConfig, searchForWorkspaceRoot } from 'vite'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
-import { designerFramePlugin } from '../../packages/print-studio/build/designer-frame-plugin.ts'
-import { createSharedConfig } from '../../packages/print-studio/build/shared-config.ts'
+import { designerFramePlugin } from '../../scripts/print-studio-build/designer-frame-plugin.ts'
+import { designerWebAliases } from '../../scripts/print-studio-build/designer-web-aliases.ts'
+import { createSharedConfig } from '../../scripts/print-studio-build/shared-config.ts'
 
 export default defineConfig(({ command, isPreview }) =>
   mergeConfig(
@@ -37,66 +37,7 @@ export default defineConfig(({ command, isPreview }) =>
         vueDevTools({ launchEditor: 'webstorm' }),
       ],
       resolve: {
-        alias: [
-          ...(command === 'serve' && !isPreview
-            ? [
-                {
-                  find: /^@printstack\/print-protocol\/web$/,
-                  replacement: fileURLToPath(
-                    new URL(
-                      '../../packages/print-protocol/src/web.ts',
-                      import.meta.url,
-                    ),
-                  ),
-                },
-                {
-                  find: /^@printstack\/print-studio\/client$/,
-                  replacement: fileURLToPath(
-                    new URL(
-                      '../../packages/print-studio/src/client.ts',
-                      import.meta.url,
-                    ),
-                  ),
-                },
-                {
-                  find: /^@printstack\/print-studio\/core$/,
-                  replacement: fileURLToPath(
-                    new URL(
-                      '../../packages/print-studio/src/core/index.ts',
-                      import.meta.url,
-                    ),
-                  ),
-                },
-                {
-                  find: /^@printstack\/print-studio$/,
-                  replacement: fileURLToPath(
-                    new URL(
-                      '../../packages/print-studio/src/index.ts',
-                      import.meta.url,
-                    ),
-                  ),
-                },
-              ]
-            : []),
-          {
-            find: '/@saas',
-            replacement: fileURLToPath(
-              new URL('../../packages/saas/src', import.meta.url),
-            ),
-          },
-          {
-            find: '/@sdk',
-            replacement: fileURLToPath(
-              new URL('../../packages/print-studio/src', import.meta.url),
-            ),
-          },
-          {
-            find: '/dist/lib',
-            replacement: fileURLToPath(
-              new URL('../../packages/print-studio/dist', import.meta.url),
-            ),
-          },
-        ],
+        alias: designerWebAliases(command === 'serve' && !isPreview),
         dedupe: ['vue', 'pinia', 'vue-i18n'],
       },
       server: {

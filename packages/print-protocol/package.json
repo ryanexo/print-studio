@@ -7,11 +7,12 @@
   ],
   "exports": {
     ".": "./dist/index.js",
+    "./package.json": "./package.json",
     "./web": "./dist/web.js",
     "./server": "./dist/server.js"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node ../../scripts/rewrite-package-aliases.mjs dist",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

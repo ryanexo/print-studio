@@ -1,4 +1,3 @@
-export { isRecord } from './protocol/decode.js'
 export type { Request, Response } from './protocol/envelope.js'
 export { parseRequest, parseResponse, requestId } from './protocol/envelope.js'
 export type { ProtocolErrorCode } from './protocol/errors.js'
@@ -23,3 +22,4 @@ export type {
 export { parsePrintPayload, parsePrintRequest } from './protocol/print.js'
 export type { MethodAccess, Procedure } from './protocol/procedure.js'
 export { PROTOCOL_VERSION } from './protocol/version.js'
+export { isRecord } from '@/protocol/decode.js'

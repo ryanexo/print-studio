@@ -2,6 +2,8 @@
   "extends": "../../tsconfig.json",
   "include": ["src", "vite.config.ts"],
   "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@/*": ["./src/*"] },
     "types": ["vite/client", "node"]
   }
 }

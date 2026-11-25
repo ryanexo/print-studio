@@ -1,4 +1,4 @@
-import { createApp } from './bootstrap'
+import { createApp } from '@/bootstrap'
 
 const container = document.getElementById('app')
 if (!container) {

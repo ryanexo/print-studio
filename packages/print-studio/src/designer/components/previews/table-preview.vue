@@ -2,19 +2,18 @@
 import { computed } from 'vue'
 
 import type { ElementNode, PageNode } from '@/core/types'
+import type { TableProps } from '@/elements/table/table-style'
 
-import type { TableProps } from '../../../elements/table/table-style'
-
-import { renderTableLayoutHtml } from '../../../elements/table/table-html'
-import { buildTableLayout } from '../../../elements/table/table-layout'
+import { renderTableLayoutHtml } from '@/elements/table/table-html'
+import { buildTableLayout } from '@/elements/table/table-layout'
 import {
   createTablePreviewProps,
   getTableRemainingPageHeight,
   measureTablePreview,
   resolveTablePreviewCapacity,
   tableShowsCapacity,
-} from '../../../elements/table/table-preview'
-import { normalizeTableProps } from '../../../elements/table/table-style'
+} from '@/elements/table/table-preview'
+import { normalizeTableProps } from '@/elements/table/table-style'
 
 const props = defineProps<{
   node: ElementNode

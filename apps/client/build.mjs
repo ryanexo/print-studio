@@ -1,16 +1,24 @@
+import vue from '@vitejs/plugin-vue'
 import { rm } from 'node:fs/promises'
 import { isBuiltin } from 'node:module'
 import { build } from 'vite'
 
+import { packageAliasPlugin } from '../../scripts/package-alias.ts'
+
 await rm(new URL('./dist', import.meta.url), { force: true, recursive: true })
 await build()
-for (const entry of ['main', 'preload']) {
+for (const [name, entry] of [
+  ['main', 'src/main/main.ts'],
+  ['preload', 'src/preload/index.ts'],
+  ['dialog-preload', 'src/preload/dialog.ts'],
+  ['page-preload', 'src/preload/page.ts'],
+]) {
   await build({
     build: {
       emptyOutDir: false,
       lib: {
-        entry: `src/main/${entry}.ts`,
-        fileName: () => `${entry}.cjs`,
+        entry,
+        fileName: () => `${name}.cjs`,
         formats: ['cjs'],
       },
       outDir: 'dist',
@@ -20,6 +28,7 @@ for (const entry of ['main', 'preload']) {
       target: 'node22',
     },
     configFile: false,
-    resolve: { conditions: ['node', 'production'] },
+    plugins: [packageAliasPlugin(), vue()],
+    resolve: { conditions: ['node', 'production'], tsconfigPaths: true },
   })
 }

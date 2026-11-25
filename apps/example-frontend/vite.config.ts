@@ -5,6 +5,8 @@ import { loadEnvFile } from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
+import { packageAliasPlugin } from '../../scripts/package-alias.ts'
+
 const envFile = fileURLToPath(new URL('../../.env', import.meta.url))
 if (existsSync(envFile)) {
   loadEnvFile(envFile)
@@ -15,7 +17,8 @@ export default defineConfig({
   build: {
     emptyOutDir: true,
   },
-  plugins: [tailwindcss(), vue()],
+  plugins: [packageAliasPlugin(), tailwindcss(), vue()],
+  resolve: { tsconfigPaths: true },
   server: {
     host: '127.0.0.1',
     port: 5189,

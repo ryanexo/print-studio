@@ -15,6 +15,7 @@ export interface PrinterInfo {
 }
 
 export const jobStatuses = [
+  'canceled',
   'failed',
   'queued',
   'rendering',
@@ -25,7 +26,8 @@ export const jobStatuses = [
 
 /**
  * 打印队列可观察的任务阶段。`queued` 等待处理，`rendering` 正在渲染，`submitting` 正在提交给系统。
- * `submitted` 表示系统已接收，并不证明实际出纸。`failed` 表示处理失败，`unknown` 表示提交结果无法确认。
+ * `submitted` 表示系统已接收，并不证明实际出纸。`canceled` 表示系统报告任务已取消；
+ * `failed` 表示处理失败，`unknown` 表示提交结果无法确认。
  */
 export type JobStatus = (typeof jobStatuses)[number]
 

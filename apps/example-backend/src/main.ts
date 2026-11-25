@@ -3,7 +3,8 @@ import { existsSync } from 'node:fs'
 import { loadEnvFile } from 'node:process'
 import { fileURLToPath } from 'node:url'
 
-import { createApplication } from './application/services'
+import { createApplication } from '@/application/services'
+
 import { createHttpApp } from './http/app'
 import { createReportTemplate } from './infrastructure/demo-data'
 import { createMemoryRepositories } from './infrastructure/memory-repositories'

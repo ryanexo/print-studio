@@ -10,7 +10,7 @@ Print Studio 与桌面客户端共用的打印协议和 SDK。业务网页可通
 
 浏览器连接支持配对、凭据恢复、心跳、重连和打印操作。`pair()` 返回 `{ trustId, persisted }`。凭据写入失败时，`persisted` 为 `false`，当前实例继续使用内存凭据。`onError` 接收存储和状态订阅异常，默认为控制台输出。连接终止时，对端或传输给出的关闭原因写入快照的 `lastClose`（类别和说明），没有可报告的原因时为 `null`。
 
-服务端宿主提供配对审批、信任存储、打印机枚举和任务操作。打印机信息包含 `isDefault`；宿主可提供 `selectPrinter(trust, signal)` 在没有默认打印机时显示选择界面，用户取消返回 `null`，信号中止时关闭界面。打印操作支持同步与异步实现。管理句柄提供 `createPairing()`、`info()`、`revoke()` 与 `close()`。使用自定义服务端传输时，由适配器验证来源，由宿主提供六位配对码生成器。
+服务端宿主提供配对审批、信任存储、打印机枚举和任务操作。`approve(request, signal)` 根据来源和账号确认配对；信号中止时关闭审批界面。打印机信息包含 `isDefault`；宿主可提供 `selectPrinter(trust, signal)` 在没有默认打印机时显示选择界面，用户取消返回 `null`，信号中止时关闭界面。打印操作支持同步与异步实现。管理句柄提供 `createPairing()`、`info()`、`revoke()` 与 `close()`。使用自定义服务端传输时，由适配器验证来源，由宿主提供六位配对码生成器。
 
 ## 扩展协议
 
@@ -18,7 +18,7 @@ Print Studio 与桌面客户端共用的打印协议和 SDK。业务网页可通
 - `src/rpc/` 处理文本信封、请求关联、超时、发送限制和分派。`parseRequest()` 解析信封，方法注册和访问条件在分派时检查。宿主返回值违反契约时，服务返回 `INTERNAL_ERROR` 并报告诊断。
 - `src/sdk/` 组装会话和打印能力。在 `sdk/server/handlers.ts` 绑定新方法的处理器，并按需为客户端添加操作。`src/adapters/` 负责 WebSocket 及浏览器存储。
 
-WebSocket 信封、方法表、版本和错误码见[桌面打印连接 API](../../apps/client/api.md#websocket-协议-v3)。
+WebSocket 信封、方法表、版本和错误码见[桌面打印连接 API](../../apps/client/api.md#websocket-协议-v4)。
 
 ## 初始化限制
 

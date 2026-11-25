@@ -1,7 +1,8 @@
 import { createApp } from 'vue'
 
+import { installAppErrorCapturer } from '@/core/error-capturer'
+
 import App from './App.vue'
-import { installAppErrorCapturer } from './core/error-capturer'
 import { errorRuntime } from './core/errors/runtime'
 import './assets/style.css'
 

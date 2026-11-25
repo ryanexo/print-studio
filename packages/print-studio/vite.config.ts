@@ -1,11 +1,11 @@
 import { defineConfig, mergeConfig } from 'vite'
 import dts from 'vite-plugin-dts'
 
-import { designerFramePlugin } from './build/designer-frame-plugin.ts'
+import { designerFramePlugin } from '../../scripts/print-studio-build/designer-frame-plugin.ts'
+import { scopedCssPlugin } from '../../scripts/print-studio-build/scoped-css-plugin.ts'
+import { createSharedConfig } from '../../scripts/print-studio-build/shared-config.ts'
 import { isLibExternal } from './build/lib-manifest.ts'
 import { packagePlugin } from './build/package-plugin.ts'
-import { scopedCssPlugin } from './build/scoped-css-plugin.ts'
-import { createSharedConfig } from './build/shared-config.ts'
 
 export default mergeConfig(
   createSharedConfig(),
@@ -22,6 +22,7 @@ export default mergeConfig(
           index: 'src/index.ts',
           printer: 'src/printer.ts',
           runtime: 'src/runtime/print-renderer.ts',
+          ui: 'src/ui.ts',
           vue: 'src/vue.ts',
         },
         formats: ['es'],

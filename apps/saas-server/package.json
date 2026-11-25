@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "vue-tsc --noEmit && vite build --config render.vite.config.ts",
-    "start": "node src/index.ts",
-    "user": "node src/user.ts",
+    "start": "node --import ../../scripts/register-package-alias.mjs src/index.ts",
+    "user": "node --import ../../scripts/register-package-alias.mjs src/user.ts",
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {

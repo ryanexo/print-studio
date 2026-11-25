@@ -1,4 +1,4 @@
-import protocolManifest from '../../print-protocol/package.json' with { type: 'json' }
+import protocolManifest from '@printstack/print-protocol/package.json' with { type: 'json' }
 
 const externalDependencies = {
   pinia: '^4.1.0',
@@ -29,6 +29,7 @@ export function createLibManifest(version: string) {
       '@vueuse/core': '^15.0.0',
       ...externalDependencies,
       'pdf-lib': '^1.17.1',
+      tailwindcss: '^4.3.5',
       'tdesign-vue-next': '^1.20.11',
     },
     description:
@@ -37,6 +38,7 @@ export function createLibManifest(version: string) {
       '.': createLibExport('./index.js', './index.d.ts'),
       './client': createLibExport('./client.js', './client.d.ts'),
       './core': createLibExport('./core.js', './core/index.d.ts'),
+      './design-system.css': './styles/design-system.css',
       './designer': createLibExport('./designer.js', './designer.d.ts'),
       './hiprint': createLibExport(
         './hiprint.js',
@@ -47,6 +49,7 @@ export function createLibManifest(version: string) {
         './runtime.js',
         './runtime/print-renderer.d.ts',
       ),
+      './ui': createLibExport('./ui.js', './ui.d.ts'),
       './vue': createLibExport('./vue.js', './vue.d.ts'),
     },
     files: ['**/*'],

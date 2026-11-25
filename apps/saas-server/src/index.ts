@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { createJobProcessor } from './application/jobs.ts'
+import { createJobProcessor } from '@/application/jobs.ts'
+
 import { createRenderer } from './infrastructure/renderer.ts'
 import { openDatabase } from './storage/sqlite.ts'
 import { createHttpServer } from './transport/http.ts'

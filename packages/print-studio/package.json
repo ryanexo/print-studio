@@ -36,6 +36,11 @@
       "types": "./dist/runtime/print-renderer.d.ts",
       "import": "./dist/runtime.js"
     },
+    "./ui": {
+      "types": "./dist/ui.d.ts",
+      "import": "./dist/ui.js"
+    },
+    "./design-system.css": "./dist/styles/design-system.css",
     "./vue": {
       "types": "./dist/vue.d.ts",
       "import": "./dist/vue.js"

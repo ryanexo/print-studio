@@ -1,5 +1,7 @@
 import { defineConfig } from 'vite'
 
+import { packageAliasPlugin } from '../../scripts/package-alias.ts'
+
 export default defineConfig({
   build: {
     emptyOutDir: false,
@@ -9,4 +11,6 @@ export default defineConfig({
         id === 'es-toolkit' || id.startsWith('@printstack/print-studio'),
     },
   },
+  plugins: [packageAliasPlugin()],
+  resolve: { tsconfigPaths: true },
 })
