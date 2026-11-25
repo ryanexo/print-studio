@@ -1,7 +1,7 @@
+import { defineQuery } from '@/core/http-client'
+
 import type { OrderApi } from './types/order-api'
 import type { OrderListParams, OrderListResult } from './types/params'
-
-import { defineQuery } from '../../core/http-client'
 
 export type { OrderApi } from './types/order-api'
 

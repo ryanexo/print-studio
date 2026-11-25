@@ -4,8 +4,10 @@ import { isRecord } from '@printstack/print-protocol'
 import { session } from 'electron'
 import { dirname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { v7 as uuidv7 } from 'uuid'
 
-import type { PrinterInfo, PrintRequest } from '../../shared/contracts'
+import type { PrinterInfo, PrintRequest } from '@/shared/contracts'
+
 import type { PrintExecutor } from '../core/queue'
 
 import { PrintCanceledError, PrintPreparationError } from '../core/queue'
@@ -19,7 +21,7 @@ export function createElectronExecutor(
   windows: ReturnType<typeof createWindowManager> = createWindowManager(
     resolve(dirname(renderFile), '..', '..'),
   ),
-): PrintExecutor {
+): PrintExecutor & { dispose(): void } {
   const partition = 'print-renderer'
   const isolatedSession = session.fromPartition(partition)
   isolatedSession.webRequest.onBeforeRequest((details, callback) => {
@@ -44,20 +46,20 @@ export function createElectronExecutor(
     callback({ cancel: !allowed })
   })
 
-  function createWindow(javascript: boolean): BrowserWindow {
+  function createWindow(
+    role: 'print-output' | 'print-render' | 'printer-enumeration',
+  ): BrowserWindow {
     const window = windows.create({
-      id: `print:${crypto.randomUUID()}`,
-      javascript,
-      partition,
+      id: `print:${uuidv7()}`,
+      role,
       show: false,
-      type: 'hidden',
     })
     window.webContents.on('will-navigate', (event) => event.preventDefault())
     return window
   }
 
   async function listPrinters(): Promise<PrinterInfo[]> {
-    const window = createWindow(false)
+    const window = createWindow('printer-enumeration')
     try {
       const [printers, defaultPrinter] = await Promise.all([
         window.webContents.getPrintersAsync(),
@@ -80,7 +82,7 @@ export function createElectronExecutor(
   }
 
   async function prepare(request: PrintRequest) {
-    const window = createWindow(true)
+    const window = createWindow('print-render')
     try {
       await withTimeout(
         window.loadFile(renderFile),
@@ -158,7 +160,7 @@ export function createElectronExecutor(
         'Mixed page sizes require separate print jobs',
       )
     }
-    const window = createWindow(false)
+    const window = createWindow('print-output')
     try {
       try {
         await withTimeout(
@@ -222,7 +224,14 @@ export function createElectronExecutor(
     }
   }
 
-  return { listPrinters, prepare, submit }
+  return {
+    dispose() {
+      isolatedSession.webRequest.onBeforeRequest(null)
+    },
+    listPrinters,
+    prepare,
+    submit,
+  }
 }
 
 async function withTimeout<T>(

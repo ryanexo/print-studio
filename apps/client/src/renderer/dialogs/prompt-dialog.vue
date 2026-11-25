@@ -54,7 +54,9 @@ function update(values: SFormValues): void {
     @cancel="emit('close')"
     @confirm="confirm"
   >
-    <p v-if="message">{{ message }}</p>
+    <p v-if="message" class="whitespace-pre-line [overflow-wrap:anywhere]">
+      {{ message }}
+    </p>
     <ClientForm
       :model-value="{ value }"
       :schema="schema"

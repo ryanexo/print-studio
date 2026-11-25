@@ -6,6 +6,7 @@ import {
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { validate, version } from 'uuid'
 import { describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 
@@ -100,6 +101,9 @@ describe('local web transport', () => {
         socket,
         'pair',
         { account: 'alice', code: pairing.code },
+      )
+      expect(validate(result.trustId) && version(result.trustId) === 7).toBe(
+        true,
       )
       expect(approve).toHaveBeenCalledWith(
         {

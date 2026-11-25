@@ -6,13 +6,9 @@ import {
   resolvePrintLimits,
 } from '@printstack/print-protocol'
 import stringify from 'fast-json-stable-stringify'
-import { randomUUID } from 'node:crypto'
+import { v7 as uuidv7 } from 'uuid'
 
-import type {
-  PrinterInfo,
-  PrintJob,
-  PrintRequest,
-} from '../../shared/contracts'
+import type { PrinterInfo, PrintJob, PrintRequest } from '@/shared/contracts'
 
 /** 持久化的任务包含执行所需的内容与调用方身份。 */
 export interface StoredJob {
@@ -59,6 +55,7 @@ export function createJobQueue(
   executor: PrintExecutor,
   options: {
     limits?: Partial<PrintLimits>
+    onChange?: () => void
     onError?: (error: unknown) => void
   } = {},
 ) {
@@ -68,6 +65,14 @@ export function createJobQueue(
   let running = false
   let stopped = false
   let active: Promise<void> | undefined
+
+  function publishChange(): void {
+    try {
+      options.onChange?.()
+    } catch (error) {
+      onError(error)
+    }
+  }
 
   function wake(): void {
     if (running || stopped) {
@@ -91,6 +96,7 @@ export function createJobQueue(
       stored.job = previous
       throw error
     }
+    publishChange()
   }
 
   function snapshot(stored: StoredJob): PrintJob {
@@ -129,6 +135,7 @@ export function createJobQueue(
       jobs.splice(index, 0, stored)
       throw error
     }
+    publishChange()
     return true
   }
 
@@ -180,7 +187,7 @@ export function createJobQueue(
     const stored: StoredJob = {
       job: {
         createdAt: now,
-        id: randomUUID(),
+        id: uuidv7(),
         printerName: normalized.printerName,
         sequence: 1,
         source: owner,
@@ -201,6 +208,7 @@ export function createJobQueue(
       jobs.pop()
       throw error
     }
+    publishChange()
     wake()
     return snapshot(stored)
   }

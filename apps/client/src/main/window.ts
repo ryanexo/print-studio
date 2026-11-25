@@ -5,11 +5,12 @@ import { resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import type { DesktopShellState, WindowAction } from '../shared/contracts'
-import type { DesktopIpcChannel } from '../shared/ipc'
+import type { DesktopIpcEvents } from '../shared/ipc'
 import type { createIpcManager } from './interaction/ipc-manager'
 import type { createWindowManager } from './interaction/window-manager'
 
 import { createDialogManager } from './interaction/dialog-manager'
+import { canReceiveWindowEvent } from './interaction/window-registry'
 
 /** 管理自定义桌面窗口和受限的窗口操作。 */
 export function createDesktopWindow(
@@ -141,8 +142,8 @@ export function createDesktopWindow(
     const inspector = windows.create({
       id: 'devtools',
       parentId: 'main',
+      role: 'developer-tools',
       title: '开发者工具',
-      type: 'tool',
     })
     developerToolsWindow = inspector
     inspector.webContents.on('will-navigate', (event, url) => {
@@ -185,9 +186,8 @@ export function createDesktopWindow(
     closeConfirmed = false
     const window = windows.create({
       id: 'main',
-      preload: 'desktop',
+      role: 'workspace',
       title: 'Print Studio',
-      type: 'main',
     })
     window.webContents.on('will-navigate', (event) => event.preventDefault())
     registerQuitShortcut(window)
@@ -235,6 +235,10 @@ export function createDesktopWindow(
   return {
     action: performAction,
     dialogs,
+    dispose() {
+      dialogs.cancelAll()
+      session.defaultSession.webRequest.onBeforeRequest(null)
+    },
     focus() {
       developerToolsWindow?.hide()
       if (mainWindow?.isMinimized()) {
@@ -249,8 +253,15 @@ export function createDesktopWindow(
     isAvailable: () => Boolean(mainWindow && !mainWindow.isDestroyed()),
     isCloseConfirmed: () => closeConfirmed,
     open: openWindow,
-    publish(channel: DesktopIpcChannel, value: unknown): void {
-      if (mainWindow && !mainWindow.isDestroyed()) {
+    publish<Channel extends keyof DesktopIpcEvents>(
+      channel: Channel,
+      value: DesktopIpcEvents[Channel],
+    ): void {
+      if (
+        mainWindow &&
+        !mainWindow.isDestroyed() &&
+        canReceiveWindowEvent('workspace', channel)
+      ) {
         mainWindow.webContents.send(channel, value)
       }
     },

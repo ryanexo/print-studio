@@ -1,4 +1,4 @@
-import type { CredentialStore } from '../../sdk/client/types.js'
+import type { CredentialStore } from '@/sdk/client/types.js'
 
 /** 浏览器凭据存储所需的同步 `Storage` 子集。可用来注入 `sessionStorage` 或测试替身。 */
 export type BrowserStorage = Pick<Storage, 'getItem' | 'removeItem' | 'setItem'>

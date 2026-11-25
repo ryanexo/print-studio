@@ -1,4 +1,5 @@
-import type { PrinterInfo, PrintJob } from '../../protocol/print.js'
+import type { PrinterInfo, PrintJob } from '@/protocol/print.js'
+
 import type { PrintOptions } from './types.js'
 
 /**

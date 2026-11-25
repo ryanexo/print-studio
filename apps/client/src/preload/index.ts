@@ -1,16 +1,28 @@
 import { contextBridge } from 'electron'
+import { v7 as uuidv7 } from 'uuid'
 
 import type {
   DesktopApi,
-  PairingApproval,
-  PrinterSelection,
+  DesktopDialogOpenRequest,
+  DesktopDialogResult,
 } from '../shared/contracts'
-import type { InteractionApi, WindowMessage } from '../shared/interaction'
+import type { InteractionApi } from '../shared/interaction'
 
 import { createPreloadIpc } from './ipc'
-import './theme'
+import { installPreloadTheme } from './theme'
 
 const ipc = createPreloadIpc()
+installPreloadTheme('workspace')
+
+async function openDialog(
+  request: DesktopDialogOpenRequest,
+): Promise<DesktopDialogResult> {
+  const result = await ipc.invoke('dialog:open', request)
+  if (typeof result === 'object' && result !== null) {
+    throw new Error('无法打开对话框，请查看诊断日志。')
+  }
+  return result
+}
 
 const api: DesktopApi = {
   completePairingApproval(id, approved) {
@@ -40,14 +52,17 @@ const api: DesktopApi = {
   listPrinters() {
     return ipc.invoke('printers:list')
   },
+  onJobsChanged(listener) {
+    return ipc.subscribe('jobs:changed', listener)
+  },
   onPairingApproval(listener) {
-    return ipc.subscribe<null | PairingApproval>('pairing:approval', listener)
+    return ipc.subscribe('pairing:approval', listener)
   },
   onPrinterSelection(listener) {
-    return ipc.subscribe<null | PrinterSelection>(
-      'printers:selection',
-      listener,
-    )
+    return ipc.subscribe('printers:selection', listener)
+  },
+  onServerChanged(listener) {
+    return ipc.subscribe('server:changed', listener)
   },
   reconnect() {
     return ipc.invoke('server:reconnect')
@@ -61,6 +76,9 @@ const api: DesktopApi = {
   serverInfo() {
     return ipc.invoke('server:info')
   },
+  setTheme(mode) {
+    return ipc.invoke('preference:set-theme', mode)
+  },
   submit(request) {
     return ipc.invoke('jobs:submit', request)
   },
@@ -71,17 +89,17 @@ contextBridge.exposeInMainWorld('desktop', api)
 const interaction: InteractionApi = {
   dialog: {
     async alert(options) {
-      await ipc.invoke('dialog:open', {
+      await openDialog({
         ...options,
-        id: crypto.randomUUID(),
+        id: uuidv7(),
         kind: 'notice',
       })
     },
     async confirm(options) {
-      const result = await ipc.invoke('dialog:open', {
+      const result = await openDialog({
         ...options,
         cancelLabel: options.cancelLabel ?? '取消',
-        id: crypto.randomUUID(),
+        id: uuidv7(),
         kind: 'notice',
       })
       return result === true
@@ -90,12 +108,12 @@ const interaction: InteractionApi = {
       return ipc.invoke('dialog:dismiss', id)
     },
     open(request) {
-      return ipc.invoke('dialog:open', request)
+      return openDialog(request)
     },
     async prompt(options) {
-      const result = await ipc.invoke('dialog:open', {
+      const result = await openDialog({
         ...options,
-        id: crypto.randomUUID(),
+        id: uuidv7(),
         kind: 'prompt',
       })
       return typeof result === 'string' ? result : null
@@ -111,46 +129,46 @@ const interaction: InteractionApi = {
       return ipc.invoke('window:action', action)
     },
     close(id) {
-      return ipc.invoke('window:manage', { action: 'close', id })
+      return ipc.invoke('window:close', id)
     },
     closeAll() {
-      return ipc.invoke('window:manage', { action: 'closeAll' })
+      return ipc.invoke('window:close-all')
     },
     destroy(id) {
-      return ipc.invoke('window:manage', { action: 'destroy', id })
+      return ipc.invoke('window:destroy', id)
     },
     focus(id) {
-      return ipc.invoke('window:manage', { action: 'focus', id })
+      return ipc.invoke('window:focus', id)
     },
     get(id) {
-      return ipc.invoke('window:manage', { action: 'get', id })
+      return ipc.invoke('window:get', id)
     },
     getAll() {
-      return ipc.invoke('window:manage', { action: 'getAll' })
+      return ipc.invoke('window:get-all')
     },
     getShellState() {
       return ipc.invoke('window:state')
     },
     hide(id) {
-      return ipc.invoke('window:manage', { action: 'hide', id })
+      return ipc.invoke('window:hide', id)
     },
     onCloseRequested(listener) {
       return ipc.subscribe('window:close-requested', listener)
     },
     onMessage(listener) {
-      return ipc.subscribe<WindowMessage>('window:message', listener)
+      return ipc.subscribe('window:message', listener)
     },
     onState(listener) {
-      return ipc.subscribe<boolean>('window:state', listener)
+      return ipc.subscribe('window:state', listener)
     },
     open(options) {
-      return ipc.invoke('window:manage', { action: 'open', options })
+      return ipc.invoke('window:open', options)
     },
     send(id, data) {
-      return ipc.invoke('window:manage', { action: 'send', data, id })
+      return ipc.invoke('window:send', { data, id })
     },
     show(id) {
-      return ipc.invoke('window:manage', { action: 'show', id })
+      return ipc.invoke('window:show', id)
     },
   },
 }

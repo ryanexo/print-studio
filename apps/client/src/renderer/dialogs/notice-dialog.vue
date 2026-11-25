@@ -21,6 +21,6 @@ const emit = defineEmits<{ close: []; confirm: [] }>()
     @cancel="emit('close')"
     @confirm="emit('confirm')"
   >
-    <p>{{ message }}</p>
+    <p class="whitespace-pre-line [overflow-wrap:anywhere]">{{ message }}</p>
   </ClientDialog>
 </template>

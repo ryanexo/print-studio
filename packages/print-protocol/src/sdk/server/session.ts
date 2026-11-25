@@ -1,7 +1,8 @@
-import type { ResolveAccess } from '../../rpc/server.js'
-import type { TrustRecord } from './types.js'
+import type { ResolveAccess } from '@/rpc/server.js'
 
-import { ProtocolError } from '../../protocol/errors.js'
+import { ProtocolError } from '@/protocol/errors.js'
+
+import type { TrustRecord } from './types.js'
 
 type SessionPhase =
   | { kind: 'authenticated'; trust: TrustRecord }

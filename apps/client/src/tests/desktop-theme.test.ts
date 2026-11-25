@@ -5,7 +5,7 @@ import {
   desktopThemeChanged,
   desktopThemeKey,
   installDesktopTheme,
-} from '../renderer/desktop-theme'
+} from '../preload/desktop-theme'
 
 describe('desktop window theme', () => {
   afterEach(() => {

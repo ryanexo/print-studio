@@ -15,24 +15,12 @@
 
 **版本号为 0.x.x 时允许一切 breaking change，无需考虑兼容旧版本**
 
-## 规则目录
+## 项目规则
 
-Agent 开发约束集中存放于 `.agents/`，`docs/` 用于项目使用指南与 API 文档。以下文档修改前必须阅读，适用于整个项目：
+修改前阅读对应子项目的开发入口及其规则文档；`docs/` 用于项目使用指南与 API 文档。
 
-- [architecture.md](.agents/architecture.md)：分层与依赖、状态管理、事件机制、异常处理架构。
-- [coding-rules.md](.agents/rules.md)：语法、命名、代码风格与类型约束。
-- [extension-guide.md](.agents/extension.md)：插件、命令、事件、元素、解析器及异常展示策略的扩展方式。
-- [glossary.md](.agents/glossary.md)：标准术语、界面命名、代码映射及易混概念，需求描述与实现统一遵循。
-- [comment.md](.agents/comment.md)：函数、方法、类型、接口、枚举、Vue 组件及 Composable 等注释编写约束。
-
-架构背景和能力说明见 [architecture.md](.agents/architecture.md)；约束细则以以上规则文档为准。
-
-## 核心架构约束
-
-- `core` 保持框架无关；`core` / `parser` 禁止引入 `designer` 或 Vue 组件。
-- 编辑器全局状态由 `packages/print-studio/src/designer/stores/editor-store.ts` 聚合领域子 store，文档数据与历史记录各保持唯一来源；组件通过命名空间 action 修改。
-- 不得绕过事件、命令、插件系统另搞直连；不得硬编码元素类型分支。
-- 异常分类处理并统一汇入 `ctx.errors`，不得在组件或服务中吞错。
+- [Print Studio](packages/print-studio/AGENTS.md)：设计器、核心模型、解析器和扩展机制。
+- [桌面客户端](apps/client/.agents/AGENTS.md)：Electron 主进程、预加载脚本、渲染进程和打印服务。
 
 ## commit 要求
 
@@ -56,4 +44,3 @@ Agent 开发约束集中存放于 `.agents/`，`docs/` 用于项目使用指南�
   - Lint 默认检查改动范围；修改全局 Lint 配置时执行全量检查。
 - **免检规则**：纯分析、纯文档、注释及不影响执行行为的规则文字修改，不执行全量检查。
 - **执行原则**：优先局部验证，避免重复构建和无效检查；如实报告检查结果，未执行不得声称通过。
-- 涉及事件流的修改，在 Dev 控制台用 `window.__designer.events.on('*', console.log)` 观察事件流。

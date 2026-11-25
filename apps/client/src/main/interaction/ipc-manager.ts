@@ -2,7 +2,7 @@ import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 
 import { ipcMain } from 'electron'
 
-import type { DesktopIpcChannel } from '../../shared/ipc'
+import type { DesktopIpcMessages, DesktopIpcRequests } from '@/shared/ipc'
 
 interface IpcScope {
   url: string
@@ -33,10 +33,15 @@ export function createIpcManager() {
         release()
       }
     },
-    handlePage(
-      channel: DesktopIpcChannel,
+    handlePage<Channel extends keyof DesktopIpcRequests>(
+      channel: Channel,
       identify: (event: IpcMainInvokeEvent) => string | undefined,
-      action: (id: string, value: unknown) => unknown,
+      action: (
+        id: string,
+        value: unknown,
+      ) =>
+        | DesktopIpcRequests[Channel]['output']
+        | Promise<DesktopIpcRequests[Channel]['output']>,
     ): void {
       ipcMain.handle(channel, (event, value: unknown) => {
         const id = identify(event)
@@ -49,9 +54,13 @@ export function createIpcManager() {
     },
     scope(resolve: () => IpcScope) {
       return {
-        handle(
-          channel: DesktopIpcChannel,
-          action: (value: unknown) => unknown,
+        handle<Channel extends keyof DesktopIpcRequests>(
+          channel: Channel,
+          action: (
+            value: unknown,
+          ) =>
+            | DesktopIpcRequests[Channel]['output']
+            | Promise<DesktopIpcRequests[Channel]['output']>,
         ): void {
           ipcMain.handle(channel, (event, value: unknown) => {
             if (!authorized(event, resolve())) {
@@ -61,7 +70,10 @@ export function createIpcManager() {
           })
           cleanup.push(() => ipcMain.removeHandler(channel))
         },
-        on(channel: DesktopIpcChannel, action: (value: unknown) => void): void {
+        on<Channel extends keyof DesktopIpcMessages>(
+          channel: Channel,
+          action: (value: unknown) => void,
+        ): void {
           const listener = (event: IpcMainEvent, value: unknown) => {
             if (authorized(event, resolve())) {
               action(value)

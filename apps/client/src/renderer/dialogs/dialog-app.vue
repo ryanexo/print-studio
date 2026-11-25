@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { useKeyboardShortcuts } from '@printstack/print-studio/ui'
+import { useKeyboardShortcuts } from '@printstack/ui'
 import { onMounted, ref } from 'vue'
 
 import type {
   DesktopDialogRequest,
   DesktopDialogResult,
-} from '../../shared/contracts'
+} from '@/shared/contracts'
 
 import NoticeDialog from './notice-dialog.vue'
 import PairingApprovalDialog from './pairing-approval-dialog.vue'

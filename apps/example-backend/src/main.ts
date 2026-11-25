@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { loadEnvFile } from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { v7 as uuidv7 } from 'uuid'
 
 import { createApplication } from '@/application/services'
 
@@ -17,7 +17,7 @@ if (existsSync(envFile)) {
 const application = createApplication({
   ...createMemoryRepositories(),
   createDefaultDocument: createReportTemplate,
-  createId: () => `template-${randomUUID()}`,
+  createId: () => `template-${uuidv7()}`,
   now: () => new Date().toISOString().slice(0, 16).replace('T', ' '),
 })
 const staticDirectory = fileURLToPath(

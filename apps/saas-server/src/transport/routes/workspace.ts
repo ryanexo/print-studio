@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-import type { Owner, SaasStore, ServerConfig } from '../../domain/types.ts'
+import type { Owner, SaasStore, ServerConfig } from '@/domain/types.ts'
 
 import {
   documentValue,

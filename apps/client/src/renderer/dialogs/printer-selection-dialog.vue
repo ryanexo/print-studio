@@ -3,7 +3,7 @@ import type { SFormValues } from '@printstack/print-studio/ui'
 
 import { computed } from 'vue'
 
-import type { PrinterSelection } from '../../shared/contracts'
+import type { PrinterSelection } from '@/shared/contracts'
 
 import { trans } from '../locales/runtime'
 import { ClientForm, ClientHint } from '../ui'
@@ -47,8 +47,13 @@ function select(values: SFormValues): void {
     @cancel="emit('complete', null)"
     @confirm="emit('complete', selectedName)"
   >
-    <p>{{ trans('client.selection.origin', { origin: request.origin }) }}</p>
-    <p v-if="request.account">
+    <p class="whitespace-pre-line [overflow-wrap:anywhere]">
+      {{ trans('client.selection.origin', { origin: request.origin }) }}
+    </p>
+    <p
+      v-if="request.account"
+      class="whitespace-pre-line [overflow-wrap:anywhere]"
+    >
       {{ trans('client.selection.account', { account: request.account }) }}
     </p>
     <ClientForm
@@ -56,7 +61,10 @@ function select(values: SFormValues): void {
       :schema="schema"
       @update:model-value="select"
     />
-    <ClientHint v-if="!request.printers.length">
+    <ClientHint
+      v-if="!request.printers.length"
+      class="whitespace-pre-line [overflow-wrap:anywhere]"
+    >
       {{ trans('client.selection.empty') }}
     </ClientHint>
   </ClientDialog>

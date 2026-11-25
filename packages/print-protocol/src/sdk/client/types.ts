@@ -1,7 +1,8 @@
-import type { ServiceLimits } from '../../protocol/limits.js'
-import type { Result } from '../../protocol/methods/index.js'
-import type { PrintDocument } from '../../protocol/print.js'
-import type { OpenTransport, TransportClose } from '../../rpc/transport.js'
+import type { ServiceLimits } from '@/protocol/limits.js'
+import type { Result } from '@/protocol/methods/index.js'
+import type { PrintDocument } from '@/protocol/print.js'
+import type { OpenTransport, TransportClose } from '@/rpc/transport.js'
+
 import type { ConnectionMessage } from './errors.js'
 import type { Printers } from './printers.js'
 

@@ -8,6 +8,9 @@ import type {
 export type WindowType =
   'dialog' | 'drawer' | 'hidden' | 'main' | 'page' | 'popup' | 'tool'
 
+/** 可由工作区打开的受管页面标识。 */
+export type ManagedPageId = 'render'
+
 export interface WindowOpenRequest {
   data?: Record<string, unknown>
   height?: number
@@ -16,6 +19,7 @@ export interface WindowOpenRequest {
   minHeight?: number
   minWidth?: number
   modal?: boolean
+  page: ManagedPageId
   parentId?: string
   resizable?: boolean
   reuse?: boolean
@@ -23,7 +27,6 @@ export interface WindowOpenRequest {
   singleton?: boolean
   title?: string
   type: Extract<WindowType, 'drawer' | 'page' | 'popup' | 'tool'>
-  url: string
   width?: number
 }
 

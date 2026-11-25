@@ -2,9 +2,10 @@ import type { AxiosInstance, AxiosResponse } from 'axios'
 
 import { isAxiosError, isCancel } from 'axios'
 
+import { trans } from '@/locales'
+
 import type { HttpClientPolicies } from './types/http-client'
 
-import { trans } from '../../locales'
 import { HttpRequestException, HttpResponseException } from '../errors'
 
 export function installInterceptors(

@@ -4,7 +4,8 @@ import { ProtocolError } from '@printstack/print-protocol'
 import { createConnectionServer as createProtocolServer } from '@printstack/print-protocol/server'
 import { readFileSync } from 'node:fs'
 
-import type { ConnectionConfig, ServerInfo } from '../../shared/contracts'
+import type { ConnectionConfig, ServerInfo } from '@/shared/contracts'
+
 import type { createJobQueue, PrintExecutor } from '../core/queue'
 import type { createPrinterSelection } from '../services/printer-selection'
 import type { TrustStore } from '../storage/trust'
