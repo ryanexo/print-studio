@@ -33,5 +33,5 @@ const actions = computed(() => {
 </script>
 
 <template>
-  <ButtonGroup :actions="actions" size="medium" @click="emit('click')" />
+  <button-group :actions="actions" size="medium" @click="emit('click')" />
 </template>

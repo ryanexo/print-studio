@@ -2,8 +2,10 @@
 withDefaults(defineProps<{ tone?: string }>(), { tone: '' })
 
 const toneClasses: Record<string, string | undefined> = {
-  canceled: 'bg-client-warning-bg text-warning',
+  canceled: 'bg-panel-2 text-ink-dim',
+  cancelPending: 'bg-client-warning-bg text-warning',
   failed: 'bg-client-danger-bg text-danger',
+  paused: 'bg-client-warning-bg text-warning',
   rendering: 'bg-accent-soft text-accent',
   submitted: 'bg-client-success-bg text-success',
   submitting: 'bg-accent-soft text-accent',
@@ -14,7 +16,7 @@ const toneClasses: Record<string, string | undefined> = {
 
 <template>
   <span
-    class="flex-none rounded-client-control px-2 py-0.75 text-[11px]"
+    class="flex-none rounded-client-control px-2 py-0.75 text-xs"
     :class="toneClasses[tone] ?? 'bg-panel-2 text-ink-dim'"
   >
     <slot />

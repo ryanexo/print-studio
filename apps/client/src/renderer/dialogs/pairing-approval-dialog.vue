@@ -9,7 +9,7 @@ const emit = defineEmits<{ complete: [approved: boolean] }>()
 </script>
 
 <template>
-  <ClientDialog
+  <client-dialog
     :cancel-label="trans('client.approval.reject')"
     :confirm-label="trans('client.approval.allow')"
     :title="trans('client.approval.title')"
@@ -44,5 +44,5 @@ const emit = defineEmits<{ complete: [approved: boolean] }>()
     <p class="whitespace-pre-line text-ink-muted [overflow-wrap:anywhere]">
       {{ trans('client.approval.permissions') }}
     </p>
-  </ClientDialog>
+  </client-dialog>
 </template>

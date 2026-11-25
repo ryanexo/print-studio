@@ -7,12 +7,12 @@ defineProps<{ workspace: ReturnType<typeof useDesktopWorkspace> }>()
 </script>
 
 <template>
-  <RouterView v-slot="{ Component, route }">
+  <router-view v-slot="{ Component, route }">
     <component
       :is="Component"
       v-if="Component"
-      :mode="route.meta.mode"
+      v-bind="route.meta.mode ? { mode: route.meta.mode } : {}"
       :workspace="workspace"
     />
-  </RouterView>
+  </router-view>
 </template>

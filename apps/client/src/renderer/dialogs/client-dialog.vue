@@ -32,15 +32,15 @@ function handleAction(action: { id: number | string }): void {
     class="client__modal flex h-full w-full flex-col overflow-hidden bg-panel text-ink"
     role="dialog"
   >
-    <DialogCard :close-btn="false" :footer="true" width="100%">
+    <dialog-card :close-btn="false" :footer="true" width="100%">
       <template #header>
-        <WindowTitlebar compact @close="emit('cancel')">
+        <window-titlebar compact @close="emit('cancel')">
           <h2 class="m-0 text-[16px]">{{ title }}</h2>
-        </WindowTitlebar>
+        </window-titlebar>
       </template>
       <slot />
       <template #footer>
-        <ButtonGroup
+        <button-group
           :actions="[
             {
               id: 'dialog-cancel',
@@ -59,6 +59,6 @@ function handleAction(action: { id: number | string }): void {
           @click="handleAction"
         />
       </template>
-    </DialogCard>
+    </dialog-card>
   </section>
 </template>

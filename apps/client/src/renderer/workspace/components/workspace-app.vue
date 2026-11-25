@@ -19,6 +19,7 @@ import { useDesktopWorkspace } from '../composables/use-desktop-workspace'
 import { useInteraction } from '../interaction'
 import CommandPalette from './command-palette.vue'
 import DesktopPanels from './desktop-panels.vue'
+import WorkspacePageLayout from './workspace-page-layout.vue'
 
 const sectionLabels: Record<string, string> = {
   configuration: 'client.configuration.title',
@@ -29,6 +30,23 @@ const sectionLabels: Record<string, string> = {
   overview: 'client.overview.navigation',
   printers: 'client.printers.title',
   queue: 'client.jobs.jobs',
+}
+
+const pageVariants = {
+  configuration: 'compact',
+  connection: 'split',
+  printers: 'split',
+} as const
+
+/** 选择当前工作区页面的内容布局。 */
+function pageVariant(section: string): 'compact' | 'split' | undefined {
+  if (
+    section === 'configuration' ||
+    section === 'connection' ||
+    section === 'printers'
+  ) {
+    return pageVariants[section]
+  }
 }
 const interaction = useInteraction()
 const workspace = useDesktopWorkspace(window.desktop, interaction)
@@ -205,6 +223,10 @@ async function selectSearchResult(
     trust: 'connection',
   } as const
   await run(() => dispatchMenuAction(action[target.kind]))
+  if (target.kind === 'job') {
+    workspace.requestedJobId.value = target.value
+    return
+  }
   if (
     target.kind === 'printer' &&
     workspace.printers.value.some((printer) => printer.name === target.value)
@@ -374,7 +396,7 @@ onBeforeUnmount(() => {
           <span
             class="grid size-7 flex-none place-items-center rounded-desktop bg-accent text-on-accent"
           >
-            <ClientIcon class="size-4" name="print" />
+            <client-icon class="size-4" name="print" />
           </span>
           <div v-if="!sidebarCollapsed" class="grid leading-[1.25]">
             <strong class="text-[14px] font-[650]">Print Studio</strong>
@@ -400,7 +422,7 @@ onBeforeUnmount(() => {
           type="button"
           @click="executeCommand(item.id)"
         >
-          <ClientIcon class="size-4 flex-none" :name="item.icon" />
+          <client-icon class="size-4 flex-none" :name="item.icon" />
           <span v-if="!sidebarCollapsed">{{ trans(item.label) }}</span>
         </button>
         <div class="flex-1"></div>
@@ -415,7 +437,7 @@ onBeforeUnmount(() => {
           type="button"
           @click="executeCommand(item.id)"
         >
-          <ClientIcon class="size-4 flex-none" :name="item.icon" />
+          <client-icon class="size-4 flex-none" :name="item.icon" />
           <span v-if="!sidebarCollapsed">{{ trans(item.label) }}</span>
         </button>
         <button
@@ -439,7 +461,7 @@ onBeforeUnmount(() => {
           type="button"
           @click="toggleSidebar"
         >
-          <ClientIcon class="size-4 flex-none" name="panel" />
+          <client-icon class="size-4 flex-none" name="panel" />
           <span v-if="!sidebarCollapsed">
             {{ trans('client.workspace.collapseSidebar') }}
           </span>
@@ -452,7 +474,7 @@ onBeforeUnmount(() => {
         </p>
       </nav>
       <section class="flex min-h-0 min-w-0 flex-1 flex-col">
-        <WindowTitlebar
+        <window-titlebar
           :maximized="maximized"
           :mac="isMac"
           @close="run(() => interaction.window.action('close'))"
@@ -471,7 +493,7 @@ onBeforeUnmount(() => {
               @click.stop="openPalette"
               @dblclick.stop
             >
-              <ClientIcon class="size-4" name="search" />
+              <client-icon class="size-4" name="search" />
               <span>{{ trans('client.workspace.search') }}</span>
               <kbd
                 class="ml-auto rounded-sm bg-panel-3 px-1.25 py-0.5 font-[inherit] text-[11px] text-ink-muted"
@@ -481,6 +503,16 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <template #actions>
+            <button
+              v-if="section === 'configuration' && shell.developer"
+              class="flex min-h-8 items-center gap-1.5 rounded-client-control border-0 bg-transparent px-[11px] text-[11px] text-ink-dim hover:bg-panel-3 hover:text-accent"
+              type="button"
+              @dblclick.stop
+              @click="executeCommand('devtools')"
+            >
+              <client-icon class="size-3.5" name="tools" />
+              {{ trans('client.menu.devtools') }}
+            </button>
             <button
               class="flex min-h-8 items-center gap-[7px] rounded-client-control border-0 bg-transparent px-[11px] text-[11px] text-ink-dim hover:bg-panel-3 hover:text-accent"
               type="button"
@@ -498,7 +530,7 @@ onBeforeUnmount(() => {
               {{ serviceLabel() }}
             </button>
           </template>
-        </WindowTitlebar>
+        </window-titlebar>
         <div
           v-if="error"
           class="border-b border-client-danger-border bg-client-danger-bg px-7 py-[9px] text-danger"
@@ -509,17 +541,9 @@ onBeforeUnmount(() => {
         <div
           class="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-panel"
         >
-          <section class="min-w-0 flex-1 overflow-auto">
-            <div
-              class="mx-auto grid w-full max-w-[1280px] content-start gap-4 p-6 [@media(max-width:1100px)]:p-5"
-              :class="{
-                'grid-cols-[minmax(0,1fr)_minmax(280px,0.75fr)] items-stretch [@media(max-width:800px)]:grid-cols-1':
-                  section === 'printers' || section === 'connection',
-              }"
-            >
-              <DesktopPanels :workspace="workspace" />
-            </div>
-          </section>
+          <workspace-page-layout :variant="pageVariant(section)">
+            <desktop-panels :workspace="workspace" />
+          </workspace-page-layout>
         </div>
         <footer
           class="flex min-h-7.5 flex-none items-center justify-between gap-3 border-t border-edge bg-panel px-5 text-[11px] text-ink-muted"
@@ -544,7 +568,7 @@ onBeforeUnmount(() => {
         </footer>
       </section>
     </div>
-    <CommandPalette
+    <command-palette
       v-if="commandPaletteOpen"
       :developer="shell.developer"
       :shortcut="commandShortcut"

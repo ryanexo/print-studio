@@ -1,5 +1,8 @@
-@import '@printstack/print-studio/design-system.css';
-@source '../../../../../packages/ui/src';
+@import 'tailwindcss' source(none);
+@import '@printstack/ui/styles.css';
+@import './client-base.css';
+
+@source '../';
 
 @theme {
   --spacing-desktop-sidebar: 210px;
@@ -18,17 +21,6 @@
   --radius-client-panel: var(--td-radius-large);
 }
 
-html:root,
-html:root[theme-mode='light'],
-html:root[theme-mode='dark'] {
-  --td-comp-size-m: 32px;
-  --td-radius-default: 6px;
-  --td-radius-medium: 6px;
-  --td-radius-large: 8px;
-  --td-font-size-body-medium: 13px;
-  --td-font-size-body-large: 13px;
-}
-
 :root[theme-mode='light'] {
   --color-client-accent-border: var(--light-primary-border);
   --color-client-success-bg: var(--light-success-light);
@@ -44,36 +36,6 @@ body,
   height: 100%;
   margin: 0;
   overflow: hidden;
-}
-
-body {
-  background: var(--color-app);
-  color: var(--color-ink);
-  font:
-    13px/1.5 'Segoe UI',
-    'PingFang SC',
-    'Microsoft YaHei',
-    -apple-system,
-    system-ui,
-    sans-serif;
-}
-
-@layer base {
-  button,
-  input,
-  textarea {
-    font: inherit;
-  }
-
-  button {
-    cursor: pointer;
-  }
-}
-
-button:focus-visible {
-  outline: 1px solid var(--color-focus-border);
-  outline-offset: -1px;
-  box-shadow: var(--studio-focus-ring);
 }
 
 .client__modal .t-dialog {
@@ -100,12 +62,12 @@ button:focus-visible {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 12px 24px;
+  padding: 16px 24px;
 }
 
 .client__modal .t-dialog__footer {
   flex: none;
-  padding: 12px 24px 24px;
+  padding: 16px 24px 24px;
 }
 
 .client__modal .t-dialog__footer [role='group'] {

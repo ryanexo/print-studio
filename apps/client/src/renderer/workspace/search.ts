@@ -1,4 +1,4 @@
-import type { PrinterInfo, PrintJob, ServerInfo } from '@/shared/contracts'
+import type { DesktopJob, PrinterInfo, ServerInfo } from '@/shared/contracts'
 
 /** 搜索结果所定位的工作区对象。 */
 export type WorkspaceSearchTarget =
@@ -20,7 +20,7 @@ export function searchWorkspaceData(
   query: string,
   data: {
     info?: ServerInfo
-    jobs: PrintJob[]
+    jobs: DesktopJob[]
     logs: string[]
     printers: PrinterInfo[]
   },
@@ -32,11 +32,11 @@ export function searchWorkspaceData(
   const entries: WorkspaceSearchResult[] = [
     ...data.jobs.map((job) => {
       return {
-        detail: job.id,
+        detail: `${job.printerName} · ${job.id}`,
         group: 'client.jobs.jobs',
         icon: 'task' as const,
         key: `job:${job.id}`,
-        label: job.printerName,
+        label: job.name || job.printerName,
         target: { kind: 'job' as const, value: job.id },
       }
     }),

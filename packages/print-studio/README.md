@@ -78,7 +78,7 @@ const studio = useDesigner()
 
 加载页由库显示和关闭；宿主无需导入 Vue 或加载页样式。独立部署可使用 `studio.mount({ el, mode: 'standalone', setup })`，在 `setup({ use })` 中装配可选插件。
 
-Vue 宿主可从 `@printstack/print-studio/ui` 导入 `SForm`、`ButtonGroup`、表单注册接口及 `useKeyboardShortcuts`，并通过支持 Tailwind CSS 4 的构建工具引入 `@printstack/print-studio/design-system.css` 复用主题样式。表单文案使用 Print Studio 的语言设置。
+Vue 宿主可从 `@printstack/print-studio/ui` 导入 `SForm`、`ButtonGroup`、表单注册接口及 `useKeyboardShortcuts`，并通过支持 Tailwind CSS 4 的构建工具引入 `@printstack/print-studio/design-system.css` 复用主题样式。如宿主自行定义组件密度，可在 Tailwind 入口引入 TDesign 基础样式与 `@printstack/print-studio/theme.css`，只复用语义色和 TDesign 颜色映射。表单文案使用 Print Studio 的语言设置。
 
 设计器的 BEM 类名和 TDesign 组件类名默认使用 `ps` 前缀。可在创建时传入 `createDesigner({ classPrefix: 'ps2' })`，或在挂载视图时传入 `studio.mount({ el, classPrefix: 'ps2' })` 覆盖该视图的前缀；Vue 组件也支持 `class-prefix` prop。前缀以小写字母开头，仅允许小写字母、数字和由连字符分隔的非空段；修改配置需重新挂载视图。
 

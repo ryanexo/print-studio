@@ -1,0 +1,74 @@
+@import 'tdesign-vue-next/dist/tdesign.css';
+@import '@printstack/print-studio/theme.css';
+
+/* 工作区、对话框和受管页面共用桌面端的字号、控件与间距。 */
+html:root,
+html:root[theme-mode='light'],
+html:root[theme-mode='dark'] {
+  --td-font-family:
+    'Segoe UI', 'PingFang SC', 'Microsoft YaHei', -apple-system, system-ui,
+    sans-serif;
+  --td-font-size-body-small: 12px;
+  --td-font-size-body-medium: 13px;
+  --td-font-size-body-large: 14px;
+  --td-line-height-body-small: 18px;
+  --td-line-height-body-medium: 20px;
+  --td-line-height-body-large: 22px;
+  --td-comp-size-xs: 24px;
+  --td-comp-size-s: 28px;
+  --td-comp-size-m: 34px;
+  --td-comp-size-l: 40px;
+  --td-comp-size-xl: 48px;
+  --td-comp-paddingTB-s: 6px;
+  --td-comp-paddingTB-m: 8px;
+  --td-comp-paddingTB-l: 10px;
+  --td-comp-paddingLR-s: 8px;
+  --td-comp-paddingLR-m: 12px;
+  --td-comp-paddingLR-l: 16px;
+  --td-comp-paddingLR-xl: 20px;
+  --td-comp-margin-s: 8px;
+  --td-comp-margin-m: 12px;
+  --td-comp-margin-l: 16px;
+  --td-comp-margin-xxl: 16px;
+  --td-comp-margin-xxxl: var(--td-comp-size-m);
+  --td-radius-small: 4px;
+  --td-radius-default: 6px;
+  --td-radius-medium: 8px;
+  --td-radius-large: 12px;
+}
+
+body {
+  background: var(--color-app);
+  color: var(--color-ink);
+  font: var(--td-font-body-medium);
+}
+
+:root .t-form__label--top {
+  min-height: auto;
+  margin-bottom: 6px;
+  line-height: var(--td-line-height-body-medium);
+}
+
+:root .t-alert {
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+}
+
+:root .t-alert__icon {
+  font-size: 16px;
+  line-height: var(--td-line-height-body-medium);
+}
+
+:root .t-alert__message {
+  gap: 10px;
+}
+
+:where(button, a[href], select, summary, [role='tab']):focus-visible:not(
+    :disabled,
+    [aria-disabled='true']
+  ) {
+  outline: 1px solid var(--color-focus-border);
+  outline-offset: 1px;
+  box-shadow: var(--studio-focus-ring);
+}

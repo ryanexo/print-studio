@@ -93,16 +93,16 @@ function saveSettings(): void {
 </script>
 
 <template>
-  <ClientCard class="min-h-[340px] pt-1 pr-5 pb-3">
-    <ClientHeading
+  <client-card class="min-h-[340px] pt-1 pr-5 pb-3">
+    <client-heading
       :description="trans('client.devices.description')"
       :title="trans('client.devices.title')"
     >
-      <ClientButton
+      <client-button
         :label="trans('client.printers.refresh')"
         @click="run(() => refreshPrinters(true))"
       />
-    </ClientHeading>
+    </client-heading>
     <p
       v-if="printersStatus === 'loading'"
       class="m-0 px-3 py-8 text-center text-ink-muted"
@@ -138,13 +138,13 @@ function saveSettings(): void {
             {{ printer.description || printer.name }}
           </small>
         </span>
-        <ClientBadge v-if="printer.isDefault" tone="success">
+        <client-badge v-if="printer.isDefault" tone="success">
           {{ trans('client.devices.default') }}
-        </ClientBadge>
+        </client-badge>
       </button>
     </div>
-  </ClientCard>
-  <ClientCard
+  </client-card>
+  <client-card
     class="grid min-h-[340px] max-w-[720px] gap-4 border-l border-edge pt-1 pr-5 pb-3 pl-5 [@media(max-width:800px)]:border-t [@media(max-width:800px)]:border-l-0 [@media(max-width:800px)]:pl-0"
   >
     <div>
@@ -175,30 +175,30 @@ function saveSettings(): void {
       </details>
     </div>
     <div class="flex flex-wrap gap-2">
-      <ClientButton
+      <client-button
         :disabled="!selectedPrinter || printersStatus !== 'ready'"
         :label="trans('client.printers.printTestPage')"
         primary
         @click="run(printTestPage)"
       />
     </div>
-    <ClientHeading
+    <client-heading
       :description="trans('client.printSettings.description')"
       :title="trans('client.printSettings.title')"
     />
     <template v-if="draft">
-      <ClientForm
+      <client-form
         :model-value="{ ...draft }"
         :schema="settingsSchema"
         @update:model-value="updateSettings"
       />
       <div class="flex flex-wrap gap-2">
-        <ClientButton
+        <client-button
           :label="trans('client.printSettings.save')"
           primary
           @click="saveSettings"
         />
       </div>
     </template>
-  </ClientCard>
+  </client-card>
 </template>

@@ -58,7 +58,7 @@ function maximize(): void {
           type="button"
           @click="emit('minimize')"
         >
-          <ClientIcon class="size-4" name="minimize" />
+          <client-icon class="size-4" name="minimize" />
         </button>
         <button
           v-if="maximizable"
@@ -74,7 +74,7 @@ function maximize(): void {
           type="button"
           @click="emit('maximize')"
         >
-          <ClientIcon
+          <client-icon
             class="size-4"
             :name="maximized ? 'restore' : 'maximize'"
           />
@@ -87,7 +87,7 @@ function maximize(): void {
         type="button"
         @click="emit('close')"
       >
-        <ClientIcon class="size-4" name="close" />
+        <client-icon class="size-4" name="close" />
       </button>
     </div>
   </header>

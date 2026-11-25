@@ -12,11 +12,13 @@ import { useRouter } from 'vue-router'
 import type {
   ConnectionConfig,
   DesktopApi,
+  DesktopJob,
+  JobAction,
+  JobOverrides,
   MenuAction,
   PairingApproval,
   PrinterInfo,
   PrinterSelection,
-  PrintJob,
   PrintPreferences,
   ServerInfo,
 } from '@/shared/contracts'
@@ -28,7 +30,9 @@ import type {
 import type { WorkspaceRoute } from '../routes'
 
 import { trans } from '../../locales/runtime'
+import { createConnectionDraft } from '../connection-draft'
 import { createMessageManager } from '../interaction'
+import { isListedPrinter, isResubmitAction } from '../job-console'
 
 /** 创建系统打印测试页。 */
 function createTestDocument() {
@@ -67,14 +71,18 @@ export function useDesktopWorkspace(
   const printerSelection = ref<null | PrinterSelection>(null)
   const pairingApproval = ref<null | PairingApproval>(null)
   const printSettings = ref<PrintPreferences>()
-  const jobs = ref<PrintJob[]>([])
+  const jobs = ref<DesktopJob[]>([])
+  const jobsBusy = ref(false)
+  const jobsUpdatedAt = ref<number>()
+  const requestedJobId = ref('')
   const jobsStatus = ref<'loading' | 'ready' | 'unavailable'>('loading')
   const logs = ref<string[]>([])
   const info = ref<ServerInfo>()
   const serviceStatus = ref<'loading' | 'running' | 'unavailable'>('loading')
   const printersStatus = ref<'loading' | 'ready' | 'unavailable'>('loading')
-  const config = ref<ConnectionConfig>()
-  const allowedOrigins = ref('')
+  const savedConfig = ref<ConnectionConfig>()
+  const connectionDraft = ref<ReturnType<typeof createConnectionDraft>>()
+  const configuring = ref(false)
   const router = useRouter()
   const section = computed(
     () => router.currentRoute.value.name as WorkspaceRoute,
@@ -82,7 +90,7 @@ export function useDesktopWorkspace(
   const error = interaction.message.errorState
   let timer: ReturnType<typeof setTimeout> | undefined
 
-  async function run(action: () => Promise<void>): Promise<void> {
+  async function run(action: () => Promise<unknown>): Promise<void> {
     try {
       interaction.message.clearError()
       await action()
@@ -93,6 +101,7 @@ export function useDesktopWorkspace(
 
   let refreshVersion = 0
   let refreshError = ''
+  let jobsVersion = 0
   let printerVersion = 0
   let selectionVersion = 0
   let approvalVersion = 0
@@ -134,25 +143,24 @@ export function useDesktopWorkspace(
       return
     }
     const version = ++refreshVersion
-    const [nextInfo, nextJobs] = await Promise.allSettled([
-      desktop.serverInfo(),
-      desktop.listJobs(),
+    const [nextInfo, jobReadOk] = await Promise.all([
+      desktop.serverInfo().then(
+        (value) => {
+          return { status: 'fulfilled' as const, value }
+        },
+        (reason: unknown) => {
+          return { reason, status: 'rejected' as const }
+        },
+      ),
+      refreshJobs(),
     ])
     if (disposed || version !== refreshVersion) {
       return
     }
-    if (nextJobs.status === 'fulfilled') {
-      jobs.value = nextJobs.value
-      jobsStatus.value = 'ready'
-    } else {
-      jobsStatus.value = 'unavailable'
-      reportError(nextJobs.reason)
-      refreshError = error.value
-    }
     if (nextInfo.status === 'fulfilled') {
       info.value = nextInfo.value
       serviceStatus.value = 'running'
-      if (!config.value) {
+      if (!savedConfig.value) {
         setConfig(nextInfo.value.config)
       }
     } else {
@@ -161,7 +169,7 @@ export function useDesktopWorkspace(
       reportError(nextInfo.reason)
       refreshError = error.value
     }
-    if (nextJobs.status === 'fulfilled' && nextInfo.status === 'fulfilled') {
+    if (jobReadOk && nextInfo.status === 'fulfilled') {
       if (refreshError && error.value === refreshError) {
         interaction.message.clearError()
       }
@@ -169,7 +177,130 @@ export function useDesktopWorkspace(
     }
   }
 
-  async function refreshPrinters(refresh = false): Promise<void> {
+  /** 只更新任务快照，保留工作区其余状态。 */
+  async function refreshJobs(): Promise<boolean> {
+    if (disposed) {
+      return false
+    }
+    const version = ++jobsVersion
+    try {
+      const result = await desktop.listJobs()
+      if (disposed || version !== jobsVersion) {
+        return false
+      }
+      jobs.value = result
+      jobsUpdatedAt.value = Date.now()
+      jobsStatus.value = 'ready'
+      return true
+    } catch {
+      if (!disposed && version === jobsVersion) {
+        jobsStatus.value = 'unavailable'
+      }
+      return false
+    }
+  }
+
+  /** 批量执行当前动作，危险操作统一确认并汇报部分失败。 */
+  async function actOnJobs(
+    action: JobAction,
+    targets: readonly DesktopJob[],
+    overrides?: JobOverrides,
+  ): Promise<void> {
+    if (!targets.length || jobsBusy.value) {
+      return
+    }
+    jobsBusy.value = true
+    try {
+      if (['cancel', 'remove', 'reprint', 'retry'].includes(action)) {
+        const unknown = targets.some((job) => job.status === 'unknown')
+        let messageKey = `client.jobs.confirm.${action}`
+        if (unknown && action === 'remove') {
+          messageKey = 'client.jobs.unknownRemoveMessage'
+        }
+        if (unknown && action === 'retry') {
+          messageKey = 'client.jobs.confirmUnknown'
+        }
+        const confirmed = await interaction.dialog.confirm({
+          message: trans(messageKey, { count: String(targets.length) }),
+          title: trans('client.jobs.confirmTitle', {
+            action: trans(`client.jobs.actions.${action}`),
+          }),
+        })
+        if (!confirmed) {
+          return
+        }
+      }
+      if (isResubmitAction(action)) {
+        let result: PrinterInfo[] | undefined
+        try {
+          result = await refreshPrinters(true)
+        } catch (cause) {
+          reportError(cause)
+          await interaction.message.warning(
+            trans('client.jobs.printersUnavailable'),
+          )
+          return
+        }
+        if (!result || printersStatus.value !== 'ready') {
+          await interaction.message.warning(
+            trans('client.jobs.printersUnavailable'),
+          )
+          return
+        }
+      }
+      let completed = 0
+      let missingPrinters = 0
+      for (const job of targets) {
+        if (
+          isResubmitAction(action) &&
+          !isListedPrinter(
+            overrides?.printerName ?? job.printerName,
+            printers.value,
+            printersStatus.value === 'ready',
+          )
+        ) {
+          missingPrinters++
+          continue
+        }
+        try {
+          const accepted = await desktop.actOnJob(action, job.id, overrides)
+          if (accepted) {
+            completed++
+          }
+        } catch (cause) {
+          // 主进程已记录 IPC 错误；批量操作继续处理其余任务。
+          console.error(cause)
+        }
+      }
+      await refreshJobs()
+      const values = {
+        completed: String(completed),
+        failed: String(targets.length - completed),
+      }
+      if (completed === targets.length) {
+        await interaction.message.success(
+          trans('client.jobs.actionSuccess', values),
+        )
+      } else if (missingPrinters) {
+        await interaction.message.warning(
+          trans('client.jobs.actionMissingPrinters', {
+            ...values,
+            missing: String(missingPrinters),
+          }),
+        )
+      } else {
+        await interaction.message.warning(
+          trans('client.jobs.actionPartial', values),
+        )
+      }
+    } finally {
+      jobsBusy.value = false
+    }
+  }
+
+  async function refreshPrinters(
+    refresh = false,
+  ): Promise<PrinterInfo[] | undefined> {
     const version = ++printerVersion
     let result: PrinterInfo[]
     try {
@@ -189,6 +320,7 @@ export function useDesktopWorkspace(
     if (!result.some((printer) => printer.name === selectedPrinter.value)) {
       selectedPrinter.value = ''
     }
+    return result
   }
 
   async function refreshLogs(): Promise<void> {
@@ -196,8 +328,8 @@ export function useDesktopWorkspace(
   }
 
   function setConfig(next: ConnectionConfig): void {
-    config.value = structuredClone(next)
-    allowedOrigins.value = next.allowedOrigins.join('\n')
+    savedConfig.value = next
+    connectionDraft.value = createConnectionDraft(next)
   }
 
   async function showPrinters(): Promise<void> {
@@ -207,20 +339,6 @@ export function useDesktopWorkspace(
 
   async function revokeTrust(id: string): Promise<void> {
     await desktop.revokeTrust(id)
-    await refresh()
-  }
-
-  async function removeJob(job: PrintJob): Promise<void> {
-    if (job.status === 'unknown') {
-      const confirmed = await interaction.dialog.confirm({
-        message: trans('client.jobs.unknownRemoveMessage'),
-        title: trans('client.jobs.unknownRemoveTitle'),
-      })
-      if (!confirmed) {
-        return
-      }
-    }
-    await desktop.removeJob(job.id)
     await refresh()
   }
 
@@ -247,7 +365,13 @@ export function useDesktopWorkspace(
   }
 
   async function printTestPage(): Promise<void> {
-    if (!selectedPrinter.value) {
+    if (
+      !isListedPrinter(
+        selectedPrinter.value,
+        printers.value,
+        printersStatus.value === 'ready',
+      )
+    ) {
       throw new Error(trans('client.printers.select'))
     }
     const request = parsePrintRequest({
@@ -282,23 +406,48 @@ export function useDesktopWorkspace(
     }
   }
 
-  async function configure(): Promise<void> {
-    if (!config.value) {
-      return
+  /** 提交转换后的配置并提示保存结果，失败时保留草稿。 */
+  async function configure(config: ConnectionConfig): Promise<boolean> {
+    if (configuring.value) {
+      return false
     }
+    configuring.value = true
     markServiceLoading()
+    let result: null | ServerInfo
     try {
-      const result = await desktop.configure({
-        ...config.value,
-        allowedOrigins: allowedOrigins.value
-          .split('\n')
-          .map((value) => value.trim())
-          .filter(Boolean),
-      })
-      setConfig(result.config)
-      await router.push({ name: 'connection' })
+      result = await desktop.configure(config).catch(() => null)
+      if (result) {
+        setConfig(result.config)
+      }
     } finally {
-      await finishServiceTransition()
+      try {
+        await finishServiceTransition()
+      } finally {
+        configuring.value = false
+      }
+    }
+    if (result) {
+      await interaction.message.success(trans('client.configuration.saved'))
+      return true
+    }
+    await interaction.message.error(trans('client.configuration.saveFailed'))
+    return false
+  }
+
+  /** 将选择的 TLS 文件路径填入草稿；取消时保持原值。 */
+  async function selectTlsFile(
+    field: 'certificatePath' | 'keyPath',
+  ): Promise<void> {
+    const path = await desktop.selectTlsFile()
+    if (path && connectionDraft.value) {
+      connectionDraft.value[field] = path
+    }
+  }
+
+  /** 将草稿恢复为最近一次保存的配置。 */
+  function resetConnectionDraft(): void {
+    if (savedConfig.value) {
+      connectionDraft.value = createConnectionDraft(savedConfig.value)
     }
   }
 
@@ -356,7 +505,7 @@ export function useDesktopWorkspace(
 
   const offPrinterSelection = desktop.onPrinterSelection(updatePrinterSelection)
   const offPairingApproval = desktop.onPairingApproval(updatePairingApproval)
-  const offJobsChanged = desktop.onJobsChanged(() => void refresh())
+  const offJobsChanged = desktop.onJobsChanged(() => void refreshJobs())
   const offServerChanged = desktop.onServerChanged(() => void refresh())
   const initialSelectionVersion = selectionVersion
   void desktop.getPrinterSelection().then((request) => {
@@ -386,18 +535,21 @@ export function useDesktopWorkspace(
   })
 
   return {
-    allowedOrigins,
+    actOnJobs,
     closeWindow,
     completePairingApproval,
     completePrinterSelection,
-    config,
     configure,
+    configuring,
+    connectionDraft,
     createPairing,
     dispatchMenuAction: menuAction,
     error,
     info,
     jobs,
+    jobsBusy,
     jobsStatus,
+    jobsUpdatedAt,
     loadPrintSettings,
     logs,
     pairingApproval,
@@ -407,14 +559,18 @@ export function useDesktopWorkspace(
     printSettings,
     printTestPage,
     refresh,
+    refreshJobs,
     refreshLogs,
     refreshPrinters,
-    removeJob,
+    requestedJobId,
+    resetConnectionDraft,
     revokeTrust,
     run,
+    savedConfig,
     savePrintSettings,
     section,
     selectedPrinter,
+    selectTlsFile,
     serviceStatus,
     showPrinters,
   }

@@ -39,7 +39,7 @@ function select(values: SFormValues): void {
 </script>
 
 <template>
-  <ClientDialog
+  <client-dialog
     :cancel-label="trans('client.selection.cancel')"
     :confirm-disabled="!selectedName"
     :confirm-label="trans('client.selection.confirm')"
@@ -56,16 +56,16 @@ function select(values: SFormValues): void {
     >
       {{ trans('client.selection.account', { account: request.account }) }}
     </p>
-    <ClientForm
+    <client-form
       :model-value="{ printer: selectedName }"
       :schema="schema"
       @update:model-value="select"
     />
-    <ClientHint
+    <client-hint
       v-if="!request.printers.length"
       class="whitespace-pre-line [overflow-wrap:anywhere]"
     >
       {{ trans('client.selection.empty') }}
-    </ClientHint>
-  </ClientDialog>
+    </client-hint>
+  </client-dialog>
 </template>

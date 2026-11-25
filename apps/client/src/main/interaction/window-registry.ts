@@ -60,7 +60,7 @@ export const PDF_PRINT_PARTITION = 'print-pdf'
 export const windowRoles: Record<WindowRole, WindowRoleDefinition> = {
   'developer-tools': { type: 'tool' },
   dialog: {
-    file: 'dialog.html',
+    file: 'windows/dialog.html',
     frame: false,
     preload: 'dialog',
     type: 'dialog',
@@ -87,7 +87,7 @@ export const windowRoles: Record<WindowRole, WindowRoleDefinition> = {
     type: 'hidden',
   },
   workspace: {
-    file: 'index.html',
+    file: 'windows/index.html',
     frame: false,
     preload: 'desktop',
     type: 'main',
@@ -99,7 +99,10 @@ export const managedPages: Record<
   ManagedPageId,
   { file: string; types: readonly WindowType[] }
 > = {
-  render: { file: 'render.html', types: ['drawer', 'page', 'popup', 'tool'] },
+  render: {
+    file: 'windows/render.html',
+    types: ['drawer', 'page', 'popup', 'tool'],
+  },
 }
 
 /** 窗口角色是否允许读取桌面主题偏好。 */

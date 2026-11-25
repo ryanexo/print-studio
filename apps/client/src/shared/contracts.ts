@@ -129,16 +129,49 @@ export type WindowAction =
   | 'quit'
   | 'selectAll'
 
+/** 工作区可执行的任务操作。 */
+export type JobAction =
+  'cancel' | 'pause' | 'remove' | 'reprint' | 'resume' | 'retry'
+
+/** 重印时可覆盖的参数。 */
+export interface JobOverrides {
+  copies?: number
+  printerName?: string
+}
+
+/** 不含原始打印内容的工作区任务快照。 */
+export interface DesktopJob extends PrintJob {
+  cancelPending?: boolean
+  canReprint?: boolean
+  copies?: number
+  events?: {
+    at: number
+    state: 'cancelPending' | 'paused' | 'resumed' | PrintJob['status']
+  }[]
+  format?: 'html' | 'pdf' | 'template'
+  name?: string
+  options?: PrintRequest['options']
+  pages?: number
+  paused?: boolean
+  previousJobId?: string
+}
+
 /** 宿主界面可以使用的桌面能力。 */
 export interface DesktopApi {
+  actOnJob(
+    action: JobAction,
+    id: string,
+    overrides?: JobOverrides,
+  ): Promise<boolean>
   completePairingApproval(id: string, approved: boolean): Promise<boolean>
   completePrinterSelection(id: string, name: null | string): Promise<boolean>
-  configure(config: ConnectionConfig): Promise<ServerInfo>
+  /** 保存监听配置；失败时返回 null，详细原因写入诊断日志。 */
+  configure(config: ConnectionConfig): Promise<null | ServerInfo>
   createPairing(): Promise<{ code: string; expiresAt: number }>
   getPairingApproval(): Promise<null | PairingApproval>
   getPrinterSelection(): Promise<null | PrinterSelection>
   getPrintPreferences(): Promise<PrintPreferences>
-  listJobs(): Promise<PrintJob[]>
+  listJobs(): Promise<DesktopJob[]>
   listLogs(): Promise<string[]>
   /** `refresh` 为 `true` 时穿透打印机列表缓存。 */
   listPrinters(refresh?: boolean): Promise<PrinterInfo[]>
@@ -153,6 +186,8 @@ export interface DesktopApi {
   reconnect(): Promise<ServerInfo>
   removeJob(id: string): Promise<boolean>
   revokeTrust(id: string): Promise<void>
+  /** 选择单个 TLS 文件；取消时返回 null。 */
+  selectTlsFile(): Promise<null | string>
   serverInfo(): Promise<ServerInfo>
   setPrintPreferences(value: PrintPreferences): Promise<PrintPreferences>
   setTheme(mode: DesktopThemeMode): Promise<void>

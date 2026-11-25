@@ -1,64 +1,7 @@
-/* ============================================================
- * TDesign token 覆盖层 —— 以设计器现有风格为唯一基准
- * （12px 紧凑布局，浅色与深色色板见 theme-colors.css）
- *
- * 规则：
- * 优先覆盖 --td-* design token；未暴露专用 token 的样式在文件末尾集中调整。
- *    组件色彩从设计器色板派生，主题改动自动联动。
- *
- * 基准换算（现有 → token）：
- *   控件高度  field-input / dialog-btn ≈ 24px   → --td-comp-size-m
- *   控件内边距 px-1.5 / px-2（6 / 8px）        → --td-comp-paddingLR-s / -m
- *   表单行距  gap-2.5（10px）                  → --td-comp-margin-xxl（t-form__item margin-bottom）
- *   控件字号  12px / 紧凑 11px                 → --td-font-size-body-medium / -small
- *   圆角     3px（输入）/ 4px（按钮）           → --td-radius-default / -medium
- * ============================================================ */
-
+/* 将共享语义色映射为 TDesign 色阶和交互状态。 */
 html:root,
 html:root[theme-mode='light'],
 html:root[theme-mode='dark'] {
-  /* ---------- 字体 ---------- */
-  --td-font-family:
-    'Segoe UI', 'PingFang SC', 'Microsoft YaHei', -apple-system, system-ui,
-    sans-serif;
-  /* 字号：全局 12px 基准；size-s 控件与 tips 用 11px（对话框现有紧凑字号）。
-     body-large 同时是输入框前后缀图标的字号基准（16px → 12px）。 */
-  --td-font-size-body-small: 11px;
-  --td-font-size-body-medium: 12px;
-  --td-font-size-body-large: 12px;
-  --td-line-height-body-small: 16px;
-  --td-line-height-body-medium: 18px;
-  --td-line-height-body-large: 18px;
-
-  /* ---------- 圆角 ---------- */
-  /* default 3px 与现状一致（显式声明为基准）；medium 供弹层等（6px → 4px，对齐现有按钮） */
-  --td-radius-small: 2px;
-  --td-radius-default: 3px;
-  --td-radius-medium: 4px;
-  --td-radius-large: 6px;
-
-  /* ---------- 密度：控件高度 ---------- */
-  /* medium=24px 对齐现有 field-input / dialog-btn；各档保持一档 2~4px 的递进 */
-  --td-comp-size-xs: 20px;
-  --td-comp-size-s: 22px;
-  --td-comp-size-m: 24px;
-  --td-comp-size-l: 28px;
-  --td-comp-size-xl: 32px;
-
-  /* ---------- 密度：水平内边距 ---------- */
-  /* s=6px(px-1.5)、m=8px(px-2)；l 供按钮（paddingLR-l -1px ≈ 14px，对齐 dialog-btn）；
-     xl 兼作 t-form label 与控件的右间距（16px → 8px，对齐现有 gap-2） */
-  --td-comp-paddingLR-s: 6px;
-  --td-comp-paddingLR-m: 8px;
-  --td-comp-paddingLR-l: 14px;
-  --td-comp-paddingLR-xl: 8px;
-
-  /* ---------- 密度：垂直节奏 ---------- */
-  /* xxl：t-form__item margin-bottom（默认 16px → 现有行距 10px）；
-     xxxl：t-form__label 的 line-height 基准（须与控件高度一致，保证右对齐 label 垂直居中） */
-  --td-comp-margin-xxl: 10px;
-  --td-comp-margin-xxxl: 24px;
-
   /* ---------- 品牌色：从 --color-accent 动态派生 10 档色阶 ---------- */
   --td-brand-color-1: color-mix(
     in oklab,
@@ -329,10 +272,6 @@ html:root[theme-mode='light'] {
   --td-shadow-2: var(--light-shadow-md);
   --td-shadow-3: var(--light-shadow-lg);
   --td-table-shadow-color: var(--color-shadow);
-  --td-radius-small: 4px;
-  --td-radius-default: 6px;
-  --td-radius-medium: 8px;
-  --td-radius-large: 12px;
   --td-text-color-placeholder: var(--light-text-placeholder);
   --td-text-color-disabled: var(--light-text-disabled);
   --td-bg-color-container-hover: var(--light-bg-hover);
@@ -460,10 +399,6 @@ html:root:not([theme-mode='light']) {
   --td-shadow-1: var(--dark-shadow-sm);
   --td-shadow-2: var(--dark-shadow-md);
   --td-shadow-3: var(--dark-shadow-lg);
-  --td-radius-small: var(--studio-control-radius-sm);
-  --td-radius-default: var(--studio-control-radius-md);
-  --td-radius-medium: var(--studio-control-radius-lg);
-  --td-radius-large: var(--studio-control-radius-xl);
   --td-brand-color: var(--dark-primary);
   --td-brand-color-hover: var(--dark-primary-hover);
   --td-brand-color-active: var(--dark-primary-active);
@@ -622,10 +557,6 @@ html:root:not([theme-mode='light']) {
   .t-checkbox:not(.t-is-checked, .t-is-indeterminate, .t-is-disabled):hover
   .t-checkbox__input {
   background-color: var(--dark-bg-surface-hover);
-}
-
-:root:not([theme-mode='light']) .t-checkbox__input {
-  border-radius: var(--studio-control-radius-sm);
 }
 
 :root:not([theme-mode='light']) .t-checkbox.t-is-disabled .t-checkbox__input {
@@ -793,10 +724,6 @@ html:root:not([theme-mode='light']) {
     .t-alert--success,
     .t-alert--error
   ) {
-  align-items: center;
-  gap: 8px;
-  padding-block: 4px;
-  padding-inline: 8px 6px;
   border: 1px solid
     var(
       --alert-edge,
@@ -829,17 +756,10 @@ html:root:not([theme-mode='light']) {
   )
   .t-alert__icon {
   color: var(--alert-accent);
-  margin-block-start: 0;
-  font-size: 14px;
 }
 
 :root .t-alert .t-alert__icon + .t-alert__content {
   margin-inline-start: 0;
-}
-
-:root .t-alert .t-alert__message {
-  align-items: center;
-  gap: 8px;
 }
 
 :root .t-alert .t-alert__description {

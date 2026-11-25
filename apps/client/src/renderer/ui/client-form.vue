@@ -30,7 +30,7 @@ onUpdated(associateLabels)
 
 <template>
   <div ref="root">
-    <SForm
+    <s-form
       class="client__schema-form"
       :form-props="{ labelAlign: 'top' }"
       :model-value="modelValue"

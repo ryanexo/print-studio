@@ -62,26 +62,26 @@ client.dispose()
 
 `pair(code, account?)` 建立信任并返回 `{ trustId, persisted }`。`persisted` 表示凭据已写入存储。`account` 仅供客户端确认时显示，不能包含控制字符、行段分隔符或双向控制符。`reconnect()` 立即重连。`getRemoteStatus()` 查询已认证客户端的名称、应用版本、协议版本、实际限制和服务端最近心跳。`listJobs({ limit?, status? })` 按创建时间倒序返回当前信任的任务快照。`cancelJob(id)` 取消排队或渲染中的任务，已提交系统的任务返回 `JOB_NOT_CANCELLABLE`。`watchJobs()`/`unwatchJobs()` 订阅任务变更推送；创建连接时传入 `onJobChanged` 回调接收 `jobs.changed` 事件（不含内容，详情由 `getJob()`/`listJobs()` 拉取），SDK 重连后会恢复订阅并通知一次；服务不提供订阅方法时，SDK 定时调用同一回调，由调用方查询快照。仅需无界面通信时也可从同一入口使用 `createDesktopClient()`。Print Studio 在发送前按 `limits` 校验消息大小，超限时本地返回 `DesktopClientError`，连接保持；同时发出的请求超过 `limits.maxInFlightRequests` 时自动排队。SDK 在提交后等待响应时发生超时或断线，会复用同一去重键自动重试一次；旧令牌失效时会重新预留令牌；`autoReconnect: false` 时断线不会触发自动重连。若重试失败或服务重启，携带同一 `idempotencyKey` 的重试会命中桌面队列的持久去重并返回既有任务快照，不会重复打印；结果未确认时，先查询 `listPendingSubmissions()` 取得待确认键，再用原请求及原打印机重试；确认无需恢复时调用 `forgetPendingSubmission(key)`。
 
-## WebSocket 协议 v5
+## WebSocket 协议 v1
 
 连接 `ws://127.0.0.1:17890/v1` 或配置的 `wss://地址:端口/v1`。`/v1` 是发现路径，协议版本由 `hello` 的 `protocol` 字段确认。WebSocket 升级要求合法 `Origin`：HTTPS 来源或 HTTP 本机回环来源；若客户端设置白名单，还须匹配白名单。服务检查 `Host` 与配置的地址和端口一致。仅使用 JSON 文本帧。服务端和打印队列的限制均可在初始化时配置，默认值见 [Print Protocol](../../packages/print-protocol/README.md)。单条传入 WebSocket 消息默认上限为 5 MiB；队列对序列化后的 `PrintRequest` 另执行默认 5 MiB 上限，本地 IPC 和网页提交均适用。队列使用同一 JSON 表示持久化、执行和比较请求。网页消息包含信封，实际可提交的请求还受消息上限约束。
 
 请求和响应通过 `id` 关联：
 
 ```json
-{"id":"1","method":"hello","params":{"protocol":5}}
-{"id":"1","ok":true,"result":{"name":"Print Studio","protocol":5,"version":"0.1.0","limits":{"maxConnections":100,"maxInFlightRequests":32,"maxMessageBytes":5242880,"maxPairingAttempts":5,"print":{"maxCopies":100,"maxJobBytes":5242880,"maxJobs":500,"maxPages":500}}}}
+{"id":"1","method":"hello","params":{"protocol":1}}
+{"id":"1","ok":true,"result":{"name":"Print Studio","protocol":1,"version":"0.1.0","limits":{"maxConnections":100,"maxInFlightRequests":32,"maxMessageBytes":5242880,"maxPairingAttempts":5,"print":{"maxCopies":100,"maxJobBytes":5242880,"maxJobs":500,"maxPages":500}}}}
 ```
 
 失败响应为 `{"id":"1","ok":false,"error":{"code":"AUTHENTICATION_REQUIRED","message":"Authentication required"}}`。每条连接先完成 `hello`，首次用 `pair` 建立信任，后续用 `authenticate` 自动认证。打印机和任务方法仅对已认证连接开放。
 
 服务端可以主动推送不含 `id` 的事件帧：`{"event":"jobs.changed","params":{}}`。事件不含任务内容；已通过 `jobs.watch` 订阅的连接会在所属信任的任务变化后收到按连接节流合并的 `jobs.changed` 事件，详情由 `jobs.get`/`jobs.list` 拉取。重连后须重新订阅。
 
-桌面客户端和 Print Studio 均使用 v5 协议，协议版本不一致时握手失败。沿用原连接地址和网页来源时可以继续使用已保存的配对凭据。`limits` 中的 `maxConnections` 和 `maxMessageBytes` 适用于整个服务，`maxInFlightRequests` 作用于单条连接，`maxPairingAttempts` 按网页来源计数；`print` 由宿主提供，可能缺省。消息过大时连接会关闭，调用结果可能未知；单条连接的在途请求超过上限时，新请求返回 `SERVER_BUSY`，连接保持。
+桌面客户端和 Print Studio 均使用 v1 协议，协议版本不一致时握手失败。沿用原连接地址和网页来源时可以继续使用已保存的配对凭据。`limits` 中的 `maxConnections` 和 `maxMessageBytes` 适用于整个服务，`maxInFlightRequests` 作用于单条连接，`maxPairingAttempts` 按网页来源计数；`print` 由宿主提供，可能缺省。消息过大时连接会关闭，调用结果可能未知；单条连接的在途请求超过上限时，新请求返回 `SERVER_BUSY`，连接保持。
 
 | 方法 | params | result | 认证 |
 | --- | --- | --- | --- |
-| `hello` | `{ "protocol": 5 }` | 客户端名称、协议、版本与实际限制 | 否 |
+| `hello` | `{ "protocol": 1 }` | 客户端名称、协议、版本与实际限制 | 否 |
 | `pair` | `{ "code": "六位码", "account": "显示名称" }` | `{ "token": "凭据", "trustId": "信任 ID" }` | 否；须客户端确认 |
 | `authenticate` | `{ "token": "凭据" }` | `{ "trustId": "信任 ID" }` | 否 |
 | `ping` | `{}` | `{ "time": 毫秒时间戳 }` | 是 |

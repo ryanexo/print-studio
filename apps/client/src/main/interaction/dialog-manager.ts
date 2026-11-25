@@ -27,7 +27,7 @@ export function createDialogManager(
   windows: ReturnType<typeof createWindowManager>,
   ipc: ReturnType<typeof createIpcManager>,
 ) {
-  const dialogFile = join(root, 'dist', 'ui', 'dialog.html')
+  const dialogFile = join(root, 'dist', 'ui', 'windows', 'dialog.html')
   const dialogUrl = pathToFileURL(dialogFile).href
   const pending: PendingDialog[] = []
   let active: PendingDialog | undefined

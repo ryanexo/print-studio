@@ -11,14 +11,14 @@ const { dispatchMenuAction, logs, run } = props.workspace
 </script>
 
 <template>
-  <ClientCard class="p-0">
+  <client-card class="p-0">
     <div
       class="flex min-h-14.5 items-center justify-between gap-3 border-b border-edge"
     >
       <h2 class="m-0 text-[14px] font-semibold">
         {{ trans('client.logs.title') }}
       </h2>
-      <ClientButton
+      <client-button
         :label="trans('client.logs.refresh')"
         @click="run(() => dispatchMenuAction('logs'))"
       />
@@ -37,5 +37,5 @@ const { dispatchMenuAction, logs, run } = props.workspace
     >
       {{ entry }}
     </p>
-  </ClientCard>
+  </client-card>
 </template>

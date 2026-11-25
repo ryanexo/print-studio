@@ -3,7 +3,10 @@ import type {
   DesktopDialogOpenRequest,
   DesktopDialogRequest,
   DesktopDialogResult,
+  DesktopJob,
   DesktopShellState,
+  JobAction,
+  JobOverrides,
   PairingApproval,
   PrinterInfo,
   PrinterSelection,
@@ -30,7 +33,11 @@ export interface DesktopIpcRequests {
   'dialog:dismiss': Request<string, void>
   'dialog:open': Request<DesktopDialogOpenRequest, DesktopDialogIpcResult>
   'dialog:request': Request<undefined, DesktopDialogRequest>
-  'jobs:list': Request<undefined, PrintJob[]>
+  'jobs:action': Request<
+    { action: JobAction; id: string; overrides?: JobOverrides },
+    boolean
+  >
+  'jobs:list': Request<undefined, DesktopJob[]>
   'jobs:remove': Request<string, boolean>
   'jobs:submit': Request<PrintRequest, PrintJob>
   'logs:list': Request<undefined, string[]>
@@ -56,9 +63,10 @@ export interface DesktopIpcRequests {
     { id: string; name: null | string },
     boolean
   >
-  'server:configure': Request<ConnectionConfig, ServerInfo>
+  'server:configure': Request<ConnectionConfig, null | ServerInfo>
   'server:info': Request<undefined, ServerInfo>
   'server:reconnect': Request<undefined, ServerInfo>
+  'server:select-tls-file': Request<undefined, null | string>
   'window:action': Request<WindowAction, void>
   'window:close': Request<string, void>
   'window:close-all': Request<undefined, void>

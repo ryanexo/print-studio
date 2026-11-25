@@ -116,7 +116,7 @@ onMounted(() => input.value?.focus())
       role="dialog"
     >
       <div class="flex min-h-14 items-center gap-3 border-b border-edge px-4">
-        <ClientIcon class="size-4 flex-none text-ink-muted" name="search" />
+        <client-icon class="size-4 flex-none text-ink-muted" name="search" />
         <input
           ref="input"
           v-model="query"
@@ -161,7 +161,7 @@ onMounted(() => input.value?.focus())
           @click="selectResult(index)"
           @mouseenter="selected = index"
         >
-          <ClientIcon
+          <client-icon
             class="size-4 flex-none text-ink-muted"
             :name="result.icon"
           />

@@ -3,9 +3,7 @@ import { rm } from 'node:fs/promises'
 import { isBuiltin } from 'node:module'
 import { build } from 'vite'
 
-import { packageAliasPlugin } from '../../scripts/package-alias.ts'
-
-await rm(new URL('./dist', import.meta.url), { force: true, recursive: true })
+await rm(new URL('../dist', import.meta.url), { force: true, recursive: true })
 await build()
 for (const [name, entry] of [
   ['main', 'src/main/main.ts'],
@@ -28,7 +26,7 @@ for (const [name, entry] of [
       target: 'node22',
     },
     configFile: false,
-    plugins: [packageAliasPlugin(), vue()],
+    plugins: [vue()],
     resolve: { conditions: ['node', 'production'], tsconfigPaths: true },
   })
 }

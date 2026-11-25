@@ -123,12 +123,16 @@ const app = await electron.launch(
         args: [`--user-data-dir=${data}`],
         executablePath: join(
           import.meta.dirname,
+          '..',
           'release',
           'win-unpacked',
           'Print Studio.exe',
         ),
       }
-    : { args: ['.', `--user-data-dir=${data}`], cwd: import.meta.dirname },
+    : {
+        args: ['.', `--user-data-dir=${data}`],
+        cwd: join(import.meta.dirname, '..'),
+      },
 )
 let socket
 let closed = false
@@ -230,7 +234,7 @@ try {
   })
   await commandSearch.fill('打印任务')
   await commandSearch.press('Enter')
-  await window.getByRole('group', { name: '任务筛选' }).waitFor()
+  await window.getByRole('radiogroup', { name: '任务筛选' }).waitFor()
   const searchablePrinters = await window.evaluate(() =>
     window.desktop.listPrinters(),
   )
@@ -272,21 +276,301 @@ try {
   await desktopMenu
     .getByRole('button', { exact: true, name: '打印任务' })
     .click()
-  const filters = window.getByRole('group', { name: '任务筛选' })
-  for (const label of ['进行中', '历史记录', '全部任务']) {
-    const filter = filters.getByRole('button', { exact: true, name: label })
-    await filter.click()
-    if ((await filter.getAttribute('aria-pressed')) !== 'true') {
-      throw new Error(`Job filter did not become active: ${label}`)
+  const noJobs = window.locator('.jobs-console__empty')
+  await noJobs.getByText('暂无任务', { exact: true }).waitFor()
+  const emptyLayout = await noJobs.evaluate((empty) => {
+    const image = empty.querySelector('.t-empty__image')
+    const title = empty.querySelector('.t-empty__title')
+    const description = empty.querySelector('.t-empty__description')
+    if (!image || !title || !description) {
+      return false
     }
-    const style = await filter.evaluate((element) => {
-      const computed = getComputedStyle(element)
-      return { border: computed.borderBottomColor, weight: computed.fontWeight }
+    const imageRect = image.getBoundingClientRect()
+    const titleRect = title.getBoundingClientRect()
+    const descriptionRect = description.getBoundingClientRect()
+    return (
+      parseFloat(getComputedStyle(image).fontSize) >= 48 &&
+      titleRect.top >= imageRect.bottom &&
+      descriptionRect.top >= titleRect.bottom
+    )
+  })
+  if (!emptyLayout) {
+    throw new Error('Job table empty state is cramped or its icon is too small')
+  }
+  const jobId = await window.evaluate(async () => {
+    const job = await window.desktop.submit({
+      content: { data: 'PGJvZHk+VGVzdDwvYm9keT4=', type: 'html' },
+      copies: 1,
+      idempotencyKey: 'smoke-job-console',
+      input: {},
+      printerName: '__missing_smoke_printer__',
     })
-    if (style.border === 'rgba(0, 0, 0, 0)' || style.weight !== '600') {
-      throw new Error(
-        `Job filter has no active style: ${JSON.stringify(style)}`,
+    return job.id
+  })
+  const row = window.getByRole('row').filter({
+    has: window.locator(`[data-search-value="${jobId}"]`),
+  })
+  await row.getByText('系统未找到', { exact: true }).waitFor()
+  const jobsSearch = window.locator('.jobs-console input[type="search"]')
+  await jobsSearch.fill('__no_matching_job__')
+  await noJobs.getByText('没有匹配的任务', { exact: true }).waitFor()
+  const reset = noJobs.getByRole('button', { name: '清除筛选' })
+  if (
+    !(await reset.evaluate((button) =>
+      button.classList.contains('t-button--variant-outline'),
+    ))
+  ) {
+    throw new Error('Empty-state reset action has no visible button treatment')
+  }
+  await reset.click()
+  await row.waitFor()
+  const stateFilter = window.locator('[data-job-state-filter] .t-select')
+  const filterDensity = await stateFilter
+    .locator('.t-input')
+    .evaluate((input) => {
+      const style = getComputedStyle(input)
+      return { fontSize: style.fontSize, height: style.height }
+    })
+  if (filterDensity.height !== '34px' || filterDensity.fontSize !== '13px') {
+    throw new Error(
+      `Unexpected desktop control density: ${JSON.stringify(filterDensity)}`,
+    )
+  }
+  await stateFilter.click()
+  const statusOptions = window.locator('.t-select-option:visible').filter({
+    hasNotText: '全部状态',
+  })
+  await statusOptions.last().waitFor()
+  const optionTexts = await statusOptions.allTextContents()
+  const stateLabels = optionTexts.map((text) => text.trim())
+  if (stateLabels.join('|') !== '执行中|等待中|已提交|失败|状态未知|已取消') {
+    throw new Error(`Unexpected job status options: ${stateLabels.join('|')}`)
+  }
+  await statusOptions.filter({ hasText: '失败' }).click()
+  await row.waitFor()
+  if (
+    !(await window
+      .locator('.jobs-console__metric')
+      .filter({ hasText: '失败' })
+      .evaluate((card) => card.getAttribute('aria-pressed') === 'true'))
+  ) {
+    throw new Error('Job status filter and summary card are not synchronized')
+  }
+  await window.locator('[data-job-state-filter] .t-select').click()
+  await window
+    .locator('.t-select-option:visible')
+    .filter({ hasText: '全部状态' })
+    .click()
+  if (
+    !(await window
+      .locator('.jobs-console__metric')
+      .filter({ hasText: '任务总数' })
+      .evaluate((card) => card.getAttribute('aria-pressed') === 'true'))
+  ) {
+    throw new Error(
+      'All job statuses cannot be restored from the status filter',
+    )
+  }
+  await row.waitFor()
+  await row.getByRole('button', { name: '操作' }).click()
+  const jobActions = window.locator('#job-actions')
+  const menuAlignment = await jobActions
+    .locator('button')
+    .evaluateAll((buttons) =>
+      buttons.map((button) => getComputedStyle(button).justifyContent),
+    )
+  if (
+    !menuAlignment.length ||
+    menuAlignment.some((value) => value !== 'flex-start')
+  ) {
+    throw new Error('Job action menu items are not left aligned')
+  }
+  await jobActions.getByRole('button', { name: '查看详情' }).click()
+  const jobDetails = window.getByRole('dialog', { name: /未命名任务/ })
+  await jobDetails.getByText('异常诊断', { exact: true }).waitFor()
+  await jobDetails.getByText('执行与操作记录', { exact: true }).waitFor()
+  await jobDetails
+    .getByText('原打印机已不在系统列表中。重新提交时请选择其他打印机。')
+    .waitFor()
+  if (
+    !(await jobDetails.getByRole('button', { name: '重试任务' }).isDisabled())
+  ) {
+    throw new Error(
+      'Retry must be disabled until a current printer is selected',
+    )
+  }
+  const detailContentLayout = await jobDetails.evaluate((drawer) => {
+    const body = drawer.querySelector('.t-drawer__body')
+    const form = drawer.querySelector('.job-drawer__resubmit')
+    const timeline = drawer.querySelector('.t-timeline')
+    const marker = timeline?.querySelector('.t-timeline-item__wrapper')
+    if (
+      !(body instanceof HTMLElement) ||
+      !(form instanceof HTMLElement) ||
+      !(timeline instanceof HTMLElement) ||
+      !(marker instanceof HTMLElement)
+    ) {
+      return false
+    }
+    const bodyRect = body.getBoundingClientRect()
+    const formRect = form.getBoundingClientRect()
+    const fields = Array.from(
+      form.querySelectorAll('.t-select__wrap, .t-input-number, .t-input'),
+    )
+    return (
+      body.scrollWidth <= body.clientWidth + 1 &&
+      fields.length > 0 &&
+      fields.every((field) => {
+        const rect = field.getBoundingClientRect()
+        return (
+          rect.left >= formRect.left - 1 &&
+          rect.right <= formRect.right + 1 &&
+          rect.left >= bodyRect.left &&
+          rect.right <= bodyRect.right
+        )
+      }) &&
+      marker.getBoundingClientRect().left -
+        timeline.getBoundingClientRect().left <
+        2
+    )
+  })
+  if (!detailContentLayout) {
+    throw new Error(
+      'Job details form overflows or timeline is not left aligned',
+    )
+  }
+  const detailSectionLayout = await jobDetails.evaluate((drawer) => {
+    const descriptionTitle = drawer.querySelector('.t-descriptions__header')
+    const sections = Array.from(drawer.querySelectorAll('.job-drawer__section'))
+    const timelineItems = Array.from(
+      drawer.querySelectorAll('.job-drawer__timeline .t-timeline-item'),
+    )
+    if (
+      !(descriptionTitle instanceof HTMLElement) ||
+      sections.length !== 2 ||
+      !timelineItems.length
+    ) {
+      return false
+    }
+    const reference = getComputedStyle(descriptionTitle)
+    const titlesMatch = sections.every((section) => {
+      const title = section.querySelector('.job-drawer__section-title')
+      if (!(title instanceof HTMLElement)) {
+        return false
+      }
+      const style = getComputedStyle(title)
+      return (
+        style.fontSize === reference.fontSize &&
+        style.fontWeight === reference.fontWeight &&
+        getComputedStyle(section).borderTopStyle !== 'none'
       )
+    })
+    const dotsAlign = timelineItems.every((item) => {
+      const dot = item.querySelector('.t-timeline-item__dot')
+      const content = item.querySelector('.t-timeline-item__content')
+      if (!(dot instanceof HTMLElement) || !(content instanceof HTMLElement))
+        return false
+      const dotRect = dot.getBoundingClientRect()
+      const contentRect = content.getBoundingClientRect()
+      const lineHeight = parseFloat(getComputedStyle(content).lineHeight)
+      return (
+        Math.abs(
+          dotRect.top + dotRect.height / 2 - contentRect.top - lineHeight / 2,
+        ) <= 1
+      )
+    })
+    return titlesMatch && dotsAlign
+  })
+  if (!detailSectionLayout) {
+    throw new Error(
+      'Job detail section headings or timeline markers are misaligned',
+    )
+  }
+  const drawerLayout = await jobDetails.evaluate((drawer) => {
+    const title = drawer.querySelector('#job-details-title')
+    const close = drawer.querySelector('.t-drawer__header button')
+    const footer = drawer.querySelector('.t-drawer__footer')
+    if (
+      !(title instanceof HTMLElement) ||
+      !(close instanceof HTMLElement) ||
+      !footer
+    ) {
+      return false
+    }
+    const original = title.textContent
+    title.textContent = '超长打印任务名称'.repeat(30)
+    const titleRect = title.getBoundingClientRect()
+    const closeRect = close.getBoundingClientRect()
+    const footerRect = footer.getBoundingClientRect()
+    const buttons = Array.from(footer.querySelectorAll('button'))
+    const fits =
+      titleRect.right <= closeRect.left &&
+      buttons.length > 0 &&
+      buttons.every((button) => {
+        const rect = button.getBoundingClientRect()
+        return rect.left >= footerRect.left && rect.right <= footerRect.right
+      })
+    title.textContent = original
+    return fits
+  })
+  if (!drawerLayout) {
+    throw new Error('Job details header or footer controls overlap or overflow')
+  }
+  await jobDetails.getByRole('button', { name: '关闭' }).press('Escape')
+  await window.locator('.t-drawer').waitFor({ state: 'hidden' })
+  const rowBox = await row.boundingBox()
+  if (!rowBox) {
+    throw new Error('Could not measure the job row for context-menu placement')
+  }
+  const contextPoint = { x: 8, y: 8 }
+  const contextX = rowBox.x + contextPoint.x
+  const contextY = rowBox.y + contextPoint.y
+  await row.click({ button: 'right', position: contextPoint })
+  await jobActions.getByRole('button', { name: '选择打印机' }).waitFor()
+  const contextBox = await jobActions.boundingBox()
+  if (!contextBox || contextBox.x < contextX || contextBox.y < contextY) {
+    throw new Error(
+      'Context menu did not open to the right and below the cursor',
+    )
+  }
+  const edgePosition = await row.evaluate((element) => {
+    const x = window.innerWidth - 8
+    const y = window.innerHeight - 8
+    element.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        button: 2,
+        cancelable: true,
+        clientX: x,
+        clientY: y,
+      }),
+    )
+    return { x, y }
+  })
+  await window.waitForFunction(({ x, y }) => {
+    const menu = document.querySelector('#job-actions')
+    if (!menu) {
+      return false
+    }
+    const rect = menu.getBoundingClientRect()
+    return (
+      rect.right <= x && rect.bottom <= y && rect.left >= 0 && rect.top >= 0
+    )
+  }, edgePosition)
+  await jobActions.getByRole('button', { name: '查看详情' }).press('Escape')
+  await jobActions.waitFor({ state: 'hidden' })
+  await row.getByRole('button', { name: '选择打印机' }).click()
+  await jobDetails.getByRole('button', { name: '重试任务' }).waitFor()
+  await jobDetails.getByRole('button', { name: '关闭' }).press('Escape')
+  await window.locator('.t-drawer').waitFor({ state: 'hidden' })
+  const filters = window.getByRole('radiogroup', { name: '任务筛选' })
+  for (const label of ['进行中', '已结束', '异常', '全部']) {
+    const filter = filters.getByRole('radio', {
+      name: new RegExp(`^${label}\\s`),
+    })
+    await filters.locator('label').filter({ hasText: label }).click()
+    if (!(await filter.isChecked())) {
+      throw new Error(`Job filter did not become active: ${label}`)
     }
   }
   await desktopMenu.getByRole('button', { exact: true, name: '打印机' }).click()
@@ -309,6 +593,26 @@ try {
   const address = window.getByRole('textbox', {
     name: '监听地址（IPv4 或 IPv6）',
   })
+  const isDeveloper = await window.evaluate(async () => {
+    const state = await window.interaction.window.getShellState()
+    return state.developer
+  })
+  await window
+    .getByRole('button', { exact: true, name: '开发者工具' })
+    .waitFor({
+      state: isDeveloper ? 'visible' : 'hidden',
+    })
+  const portInput = window.getByRole('textbox', { exact: true, name: '端口' })
+  await portInput.fill('not-a-port')
+  await window.getByRole('button', { exact: true, name: '保存配置' }).click()
+  await window.getByText('请输入 1–65535 之间的整数端口。').waitFor()
+  if ((await portInput.inputValue()) !== 'not-a-port') {
+    throw new Error('Invalid port input was not preserved for correction')
+  }
+  await window.getByRole('button', { exact: true, name: '撤销更改' }).click()
+  if ((await portInput.inputValue()) !== String(port)) {
+    throw new Error('Reset did not restore the saved port')
+  }
   await address.selectText()
   await address.click({ button: 'right' })
   const contextMenu = window.getByRole('menu')
@@ -973,15 +1277,17 @@ try {
   const renderPath = packaged
     ? join(
         import.meta.dirname,
+        '..',
         'release',
         'win-unpacked',
         'resources',
         'app.asar',
         'dist',
         'ui',
+        'windows',
         'render.html',
       )
-    : join(import.meta.dirname, 'dist', 'ui', 'render.html')
+    : join(import.meta.dirname, '..', 'dist', 'ui', 'windows', 'render.html')
   const rendered = await app.evaluate(async ({ BrowserWindow }, file) => {
     const renderer = new BrowserWindow({
       show: false,
@@ -1004,6 +1310,7 @@ try {
     throw new Error(`Desktop smoke test failed: ${JSON.stringify(errors)}`)
   }
   const title = await window.title()
+  await window.bringToFront()
   await Promise.all([
     app.waitForEvent('close'),
     window.getByRole('button', { exact: true, name: '关闭窗口' }).click(),
@@ -1020,12 +1327,16 @@ try {
           args: [`--user-data-dir=${data}`],
           executablePath: join(
             import.meta.dirname,
+            '..',
             'release',
             'win-unpacked',
             'Print Studio.exe',
           ),
         }
-      : { args: ['.', `--user-data-dir=${data}`], cwd: import.meta.dirname },
+      : {
+          args: ['.', `--user-data-dir=${data}`],
+          cwd: join(import.meta.dirname, '..'),
+        },
   )
   try {
     const restoredWindow = await restarted.firstWindow()

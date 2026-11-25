@@ -20,7 +20,7 @@
 修改前阅读对应子项目的开发入口及其规则文档；`docs/` 用于项目使用指南与 API 文档。
 
 - [Print Studio](packages/print-studio/AGENTS.md)：设计器、核心模型、解析器和扩展机制。
-- [桌面客户端](apps/client/.agents/AGENTS.md)：Electron 主进程、预加载脚本、渲染进程和打印服务。
+- [桌面客户端](apps/client/AGENTS.md)：Electron 主进程、预加载脚本、渲染进程和打印服务。
 
 ## commit 要求
 

@@ -1,6 +1,6 @@
 # 架构约束
 
-本文件是 [AGENTS.md](AGENTS.md) 的架构细则，适用于 `apps/client`。
+本文件是 [AGENTS.md](../AGENTS.md) 的架构细则，适用于 `apps/client`。
 
 ## 进程与目录
 

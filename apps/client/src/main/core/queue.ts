@@ -9,12 +9,20 @@ import stringify from 'fast-json-stable-stringify'
 import { createHash } from 'node:crypto'
 import { v7 as uuidv7 } from 'uuid'
 
-import type { PrinterInfo, PrintJob, PrintRequest } from '@/shared/contracts'
+import type {
+  DesktopJob,
+  JobAction,
+  JobOverrides,
+  PrinterInfo,
+  PrintJob,
+  PrintRequest,
+} from '@/shared/contracts'
 
 /** 持久化的任务包含执行所需的内容与调用方身份。 */
 export interface StoredJob extends JobReceipt {
   /** 渲染结束前收到的取消请求，重启时也必须生效。 */
   cancelRequested?: true
+  desktop?: Omit<DesktopJob, keyof PrintJob>
   /** 执行所需的打印请求；过期终态任务剥离后省略。 */
   request?: PrintRequest
 }
@@ -168,7 +176,31 @@ export function createJobQueue(
       updatedAt: Date.now(),
     }
     const pending = isTerminalStatus(job.status) ? undefined : cancelRequested
-    repository.save({ ...stored, cancelRequested: pending, job })
+    const events: NonNullable<DesktopJob['events']> = [
+      ...(stored.desktop?.events ?? [
+        { at: stored.job.updatedAt, state: stored.job.status },
+      ]),
+    ]
+    const desktop = {
+      ...jobMetadata(stored.request),
+      ...stored.desktop,
+      events,
+      paused: isTerminalStatus(job.status) ? undefined : stored.desktop?.paused,
+    }
+    if (
+      job.status !== stored.job.status ||
+      (pending && !stored.cancelRequested)
+    ) {
+      events.push({
+        at: job.updatedAt,
+        state:
+          pending && job.status === stored.job.status
+            ? 'cancelPending'
+            : job.status,
+      })
+    }
+    repository.save({ ...stored, cancelRequested: pending, desktop, job })
+    stored.desktop = desktop
     stored.job = job
     stored.cancelRequested = pending
     publishChange(stored.owner)
@@ -176,6 +208,141 @@ export function createJobQueue(
 
   function snapshot(stored: JobReceipt): PrintJob {
     return structuredClone(stored.job)
+  }
+
+  /** 返回工作区摘要，不传输原始打印内容。 */
+  function listDesktop(): DesktopJob[] {
+    const now = Date.now()
+    return jobs
+      .map((stored) =>
+        structuredClone({
+          ...(stored.desktop ?? jobMetadata(stored.request)),
+          ...stored.job,
+          cancelPending: Boolean(stored.cancelRequested),
+          canReprint: Boolean(
+            isTerminalStatus(stored.job.status) &&
+            stored.request &&
+            stored.job.updatedAt + retention.terminalTtlMs > now,
+          ),
+        }),
+      )
+      .reverse()
+  }
+
+  /** 提取可在打印内容过期后保留的任务参数。 */
+  function jobMetadata(
+    request?: PrintRequest,
+  ): Omit<DesktopJob, keyof PrintJob> {
+    if (!request) {
+      return {}
+    }
+    const name =
+      request.document && 'name' in request.document
+        ? request.document.name
+        : undefined
+    const pages =
+      request.options?.pageRanges?.reduce(
+        (count, range) => count + range.to - range.from + 1,
+        0,
+      ) ?? request.document?.pages.length
+    return {
+      copies: request.copies,
+      format: request.content?.type ?? 'template',
+      name: typeof name === 'string' ? name.trim().slice(0, 256) : undefined,
+      options: request.options,
+      pages,
+    }
+  }
+
+  /** 持久化等待任务的暂停状态并记录操作。 */
+  function setPaused(stored: StoredJob, paused: boolean): boolean {
+    if (
+      stored.job.status !== 'queued' ||
+      Boolean(stored.desktop?.paused) === paused
+    ) {
+      return false
+    }
+    const at = Date.now()
+    const events: NonNullable<DesktopJob['events']> = [
+      ...(stored.desktop?.events ?? [
+        { at: stored.job.updatedAt, state: stored.job.status },
+      ]),
+      { at, state: paused ? 'paused' : 'resumed' },
+    ]
+    const desktop = {
+      ...jobMetadata(stored.request),
+      ...stored.desktop,
+      events,
+      paused,
+    }
+    const job = {
+      ...stored.job,
+      sequence: stored.job.sequence + 1,
+      updatedAt: at,
+    }
+    repository.save({ ...stored, desktop, job })
+    stored.desktop = desktop
+    stored.job = job
+    publishChange(stored.owner)
+    if (!paused) {
+      wake()
+    }
+    return true
+  }
+
+  /** 在队列中校验并应用工作区操作。 */
+  function actDesktop(
+    owner: string,
+    id: string,
+    action: JobAction,
+    overrides?: JobOverrides,
+  ): boolean {
+    const stored = jobs.find((entry) => entry.job.id === id)
+    if (!stored || stopped) {
+      return false
+    }
+    const { status } = stored.job
+    switch (action) {
+      case 'cancel':
+        if (
+          stored.cancelRequested ||
+          (status !== 'queued' && status !== 'rendering')
+        ) {
+          return false
+        }
+        return Boolean(cancel(stored.owner, id))
+      case 'pause':
+        return setPaused(stored, true)
+      case 'remove':
+        return remove(id)
+      case 'reprint':
+      case 'retry': {
+        const allowed =
+          action === 'retry'
+            ? status === 'failed' || status === 'unknown'
+            : status === 'submitted' || status === 'canceled'
+        if (
+          !allowed ||
+          !stored.request ||
+          stored.job.updatedAt + retention.terminalTtlMs <= Date.now()
+        ) {
+          return false
+        }
+        submit(
+          owner,
+          {
+            ...stored.request,
+            copies: overrides?.copies ?? stored.request.copies,
+            idempotencyKey: uuidv7(),
+            printerName: overrides?.printerName ?? stored.request.printerName,
+          },
+          id,
+        )
+        return true
+      }
+      case 'resume':
+        return setPaused(stored, false)
+    }
   }
 
   function list(owner?: string): PrintJob[] {
@@ -271,7 +438,9 @@ export function createJobQueue(
       ) {
         continue
       }
-      repository.save({ ...stored, request: undefined })
+      const desktop = stored.desktop ?? jobMetadata(stored.request)
+      repository.save({ ...stored, desktop, request: undefined })
+      stored.desktop = desktop
       stored.request = undefined
     }
   }
@@ -334,7 +503,11 @@ export function createJobQueue(
   }
 
   /** 以持久化使用的 JSON 表示校验、去重并入队。 */
-  function submit(owner: string, value: unknown): PrintJob {
+  function submit(
+    owner: string,
+    value: unknown,
+    previousJobId?: string,
+  ): PrintJob {
     if (stopped) {
       throw new Error('Print queue is stopped')
     }
@@ -382,6 +555,11 @@ export function createJobQueue(
     }
     const now = Date.now()
     const stored: StoredJob = {
+      desktop: {
+        ...jobMetadata(normalized),
+        events: [{ at: now, state: 'queued' }],
+        previousJobId,
+      },
       idempotencyKey: normalized.idempotencyKey,
       job: {
         createdAt: now,
@@ -424,7 +602,11 @@ export function createJobQueue(
   function isExecutable(
     entry: StoredJob,
   ): entry is StoredJob & { job: PrintJob; request: PrintRequest } {
-    return entry.job.status === 'queued' && entry.request !== undefined
+    return (
+      entry.job.status === 'queued' &&
+      !entry.desktop?.paused &&
+      entry.request !== undefined
+    )
   }
 
   async function processQueue(): Promise<void> {
@@ -558,12 +740,14 @@ export function createJobQueue(
   }
 
   return {
+    actDesktop,
     cancel,
     get,
     get limits() {
       return { ...limits }
     },
     list,
+    listDesktop,
     listJobs,
     remove,
     get retention() {
