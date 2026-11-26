@@ -1,0 +1,49 @@
+import { pathToFileURL } from 'node:url'
+
+import type { createJobQueue } from '../../core/queue'
+import type { createDiagnosticLog } from '../../infrastructure/diagnostics/log'
+import type { createElectronExecutor } from '../../infrastructure/executor/electron-executor'
+import type { manageConnection } from '../../services/connection'
+import type { createPairingApproval } from '../../services/pairing-approval'
+import type { createPreferenceService } from '../../services/preferences'
+import type { createPrinterSelection } from '../../services/printer-selection'
+import type { createDesktopWindow } from '../desktop-window'
+import type { createIpcManager } from '../ipc-manager'
+import type { createNotificationManager } from '../notification-manager'
+import type { createWindowManager } from '../window-manager'
+
+import { registerConnectionIpc } from './connection'
+import { registerDialogIpc } from './dialogs'
+import { registerPreferenceIpc } from './preferences'
+import { registerPrintingIpc } from './printing'
+import { registerSystemIpc } from './system'
+import { registerWindowIpc } from './windows'
+
+/** 将受限的桌面宿主操作绑定到主窗口的 IPC 请求。 */
+export function registerDesktopIpc(options: {
+  connection: Awaited<ReturnType<typeof manageConnection>>
+  desktop: ReturnType<typeof createDesktopWindow>
+  diagnostics: ReturnType<typeof createDiagnosticLog>
+  executor: ReturnType<typeof createElectronExecutor>
+  ipc: ReturnType<typeof createIpcManager>
+  mainFile: string
+  notifications: ReturnType<typeof createNotificationManager>
+  pairingApproval: ReturnType<typeof createPairingApproval>
+  preferences: ReturnType<typeof createPreferenceService>
+  printerSelection: ReturnType<typeof createPrinterSelection>
+  queue: ReturnType<typeof createJobQueue>
+  windows: ReturnType<typeof createWindowManager>
+}): void {
+  const { desktop, ipc, mainFile } = options
+  const senderUrl = pathToFileURL(mainFile).href
+  const scope = ipc.scope(() => {
+    return { url: senderUrl, window: desktop.get() }
+  })
+  desktop.dialogs.registerIpc(ipc)
+  registerConnectionIpc(scope, options)
+  registerDialogIpc(scope, options)
+  registerPreferenceIpc(scope, options)
+  registerPrintingIpc(scope, options)
+  registerSystemIpc(scope, options)
+  registerWindowIpc(scope, options)
+}

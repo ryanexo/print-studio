@@ -9,9 +9,9 @@ import { WebSocket as NodeWebSocket } from 'ws'
 import type { PrintExecutor } from '../main/core/queue'
 
 import { createJobQueue, PrintCanceledError } from '../main/core/queue'
+import { openTrustStore } from '../main/infrastructure/storage/trust'
+import { createConnectionServer } from '../main/infrastructure/transport/server'
 import { createPrinterSelection } from '../main/services/printer-selection'
-import { openTrustStore } from '../main/storage/trust'
-import { createConnectionServer } from '../main/transport/server'
 
 const origin = 'https://app.example.com'
 const port = 18792
@@ -79,8 +79,8 @@ describe('desktop web SDK', () => {
         port: 19843,
       },
       executor,
-      printerSelection: selection,
       queue,
+      selectPrinter: selection.select,
       trust,
       version: '0.1.0',
     })

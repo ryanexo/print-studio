@@ -4,13 +4,13 @@ import { app, dialog, Menu, session } from 'electron'
 import { resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import type { DesktopShellState, WindowAction } from '../shared/contracts'
-import type { DesktopIpcEvents } from '../shared/ipc'
-import type { createIpcManager } from './interaction/ipc-manager'
-import type { createWindowManager } from './interaction/window-manager'
+import type { DesktopShellState, WindowAction } from '@/shared/contracts'
+import type { DesktopIpcEvents } from '@/shared/ipc'
 
-import { createDialogManager } from './interaction/dialog-manager'
-import { canReceiveWindowEvent } from './interaction/window-registry'
+import type { createWindowManager } from './window-manager'
+
+import { createDialogManager } from './dialog-manager'
+import { canReceiveWindowEvent } from './window-registry'
 
 /** 管理自定义桌面窗口和受限的窗口操作。 */
 export function createDesktopWindow(
@@ -18,12 +18,12 @@ export function createDesktopWindow(
   mainFile: string,
   onClosed: () => void,
   windows: ReturnType<typeof createWindowManager>,
-  ipc: ReturnType<typeof createIpcManager>,
 ) {
   let mainWindow: BrowserWindow | undefined
   let developerToolsWindow: BrowserWindow | undefined
   let closeConfirmed = false
-  const dialogs = createDialogManager(root, () => mainWindow, windows, ipc)
+  let disposed = false
+  const dialogs = createDialogManager(root, () => mainWindow, windows)
   const uiDirectory = `${resolve(root, 'dist', 'ui')}${sep}`.toLowerCase()
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
     const inspector =
@@ -182,7 +182,9 @@ export function createDesktopWindow(
     }
   }
 
-  function openWindow(): void {
+  /** 加载工作区；启动被取消时销毁仍在加载的窗口。 */
+  async function openWindow(signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted()
     closeConfirmed = false
     const window = windows.create({
       id: 'main',
@@ -222,14 +224,30 @@ export function createDesktopWindow(
     window.on('closed', () => {
       dialogs.cancelAll()
       mainWindow = undefined
-      onClosed()
-    })
-    Menu.setApplicationMenu(null)
-    void window.loadFile(mainFile).catch((error: unknown) => {
-      if (!window.isDestroyed()) {
-        dialog.showErrorBox('打开客户端失败', String(error))
+      if (!disposed) {
+        onClosed()
       }
     })
+    let rejectCancellation: (reason: unknown) => void = () => {}
+    const cancellation = new Promise<never>((_resolve, reject) => {
+      rejectCancellation = reject
+    })
+    /** 中断首屏加载，唤醒等待 loadFile 的启动流程。 */
+    function abort(): void {
+      rejectCancellation(signal?.reason)
+    }
+    signal?.addEventListener('abort', abort, { once: true })
+    try {
+      Menu.setApplicationMenu(null)
+      await Promise.race([window.loadFile(mainFile), cancellation])
+    } catch (error) {
+      if (!window.isDestroyed()) {
+        window.destroy()
+      }
+      throw error
+    } finally {
+      signal?.removeEventListener('abort', abort)
+    }
   }
 
   /** 使用主窗口打开系统文件选择器，只返回用户选中的文件路径。 */
@@ -247,6 +265,7 @@ export function createDesktopWindow(
     action: performAction,
     dialogs,
     dispose() {
+      disposed = true
       dialogs.cancelAll()
       session.defaultSession.webRequest.onBeforeRequest(null)
     },

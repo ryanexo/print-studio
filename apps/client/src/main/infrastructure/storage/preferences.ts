@@ -1,15 +1,9 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-import type { DesktopThemeMode, PrintPreferences } from '@/shared/preferences'
-
 import { isDesktopThemeMode, isPrintPreferences } from '@/shared/preferences'
 
-/** 偏好文件的内容；省略的字段由服务回退到默认值。 */
-export interface StoredPreferences {
-  print?: PrintPreferences
-  theme?: DesktopThemeMode
-}
+import type { StoredPreferences } from '../../services/preferences'
 
 /** 读取并原子保存桌面用户偏好；保存与文件中的其他字段合并。 */
 export function createPreferenceStore(path: string) {

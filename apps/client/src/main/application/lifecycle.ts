@@ -1,158 +1,151 @@
-/** 按服务名称读取已经启动的实例。 */
-export interface ServiceResolver<Services extends object> {
-  get<Name extends keyof Services>(name: Name): Services[Name]
+import type { Event } from 'electron'
+
+/** 生命周期协调依赖的 Electron 应用操作。 */
+interface ApplicationHost {
+  exit(code: number): void
+  on(event: 'before-quit', listener: (event: Event) => void): void
+  on(
+    event: 'activate' | 'second-instance' | 'window-all-closed',
+    listener: () => void,
+  ): void
+  quit(): void
+  removeListener(event: 'before-quit', listener: (event: Event) => void): void
+  removeListener(
+    event: 'activate' | 'second-instance' | 'window-all-closed',
+    listener: () => void,
+  ): void
+  whenReady(): Promise<void>
 }
 
-/** 装配和关闭有明确启动顺序的主进程服务。 */
-export function createServiceContainer<Services extends object>() {
-  const registrations: {
-    activate(): Promise<void>
-    name: keyof Services
-  }[] = []
-  const instances = new Map<keyof Services, unknown>()
-  const registered = new Set<keyof Services>()
-  const disposals: {
-    dispose(): Promise<void>
-    name: keyof Services
-  }[] = []
-  let state: 'created' | 'started' | 'starting' | 'stopped' | 'stopping' =
-    'created'
-  let stopRequested = false
-  let startup: Promise<void> | undefined
-  let shutdown: Promise<void> | undefined
-
-  /** 读取已经完成启动且尚未释放的服务。 */
-  function get<Name extends keyof Services>(name: Name): Services[Name] {
-    if (!instances.has(name)) {
-      throw new Error(`Service is unavailable: ${String(name)}`)
-    }
-    return instances.get(name) as Services[Name]
+/** 应用生命周期使用的运行时和工作区操作。 */
+interface ApplicationRuntime {
+  close(): Promise<void>
+  start(): Promise<void>
+  workspace(): {
+    focus(): void
+    isAvailable(): boolean
+    isCloseConfirmed(): boolean
+    open(): Promise<void>
+    requestClose(): void
   }
+}
 
-  const resolver: ServiceResolver<Services> = { get }
+/** 协调 Electron 事件、工作区关闭确认和运行时退出。 */
+export function createApplicationLifecycle(
+  app: ApplicationHost,
+  options: {
+    quitTimeoutMs?: number
+    reportShutdownError(error: unknown): void
+    reportStartupError(error: unknown): void
+  },
+) {
+  let state: 'exiting' | 'running' | 'starting' | 'stopping' = 'starting'
+  let runtime: ApplicationRuntime | undefined
 
-  /** 注册按声明顺序创建的服务及其释放函数。 */
-  function register<Name extends keyof Services>(
-    name: Name,
-    factory: (
-      services: ServiceResolver<Services>,
-    ) => Promise<Services[Name]> | Services[Name],
-    dispose?: (service: Services[Name]) => Promise<void> | void,
-  ): void {
-    if (state !== 'created') {
-      throw new Error('Cannot register services after startup begins')
-    }
-    if (registered.has(name)) {
-      throw new Error(`Service is already registered: ${String(name)}`)
-    }
-    registered.add(name)
-    registrations.push({
-      async activate() {
-        const service = await factory(resolver)
-        instances.set(name, service)
-        disposals.push({
-          async dispose() {
-            await dispose?.(service)
-          },
-          name,
-        })
-      },
-      name,
-    })
-  }
-
-  /** 逆序释放已创建的服务，并汇总全部释放错误。 */
-  async function release(): Promise<void> {
-    const errors: unknown[] = []
-    for (const entry of disposals.splice(0).reverse()) {
-      try {
-        await entry.dispose()
-      } catch (error) {
-        errors.push(error)
-      } finally {
-        instances.delete(entry.name)
-      }
-    }
-    if (errors.length > 0) {
-      throw new AggregateError(errors, 'Failed to release services')
-    }
-  }
-
-  /** 依次启动服务；失败时回滚已经创建的实例。 */
-  async function startServices(): Promise<void> {
-    try {
-      for (const registration of registrations) {
-        if (stopRequested) {
-          throw new ServiceStartCanceled()
-        }
-        await registration.activate()
-      }
-      if (stopRequested) {
-        throw new ServiceStartCanceled()
-      }
-      state = 'started'
-    } catch (error) {
-      try {
-        await release()
-      } catch (cleanupError) {
-        throw new AggregateError(
-          [error, cleanupError],
-          'Failed to start services and release initialized services',
-          { cause: cleanupError },
-        )
-      } finally {
-        state = 'stopped'
-      }
-      throw error
-    }
-  }
-
-  /** 启动所有已注册服务；并发调用共享同一次启动。 */
-  function start(): Promise<void> {
-    if (startup && (state === 'starting' || state === 'started')) {
-      return startup
-    }
-    if (state !== 'created') {
-      return Promise.reject(new Error('Service container has been stopped'))
-    }
-    state = 'starting'
-    startup = Promise.resolve().then(startServices)
-    return startup
-  }
-
-  /** 等待启动结束并逆序释放服务；重复调用共享同一次关闭。 */
-  function close(): Promise<void> {
-    if (shutdown) {
-      return shutdown
-    }
-    stopRequested = true
-    state = 'stopping'
-    shutdown = Promise.resolve().then(async () => {
-      if (startup) {
-        try {
-          await startup
-        } catch (error) {
-          if (error instanceof ServiceStartCanceled) {
-            return
+  /** 重新激活时创建缺失的工作区。 */
+  function activate(): void {
+    if (state === 'running' && runtime) {
+      const workspace = runtime.workspace()
+      if (!workspace.isAvailable()) {
+        void workspace.open().catch((error: unknown) => {
+          if (state === 'running') {
+            options.reportStartupError(error)
           }
-          throw error
-        }
+        })
       }
-      try {
-        await release()
-      } finally {
-        state = 'stopped'
-      }
-    })
-    return shutdown
+    }
   }
 
-  return { close, get, register, start }
-}
+  /** 将第二实例的启动请求转交当前工作区。 */
+  function focus(): void {
+    if (state === 'running') {
+      runtime?.workspace().focus()
+    }
+  }
 
-/** 标识关闭请求中断了尚未完成的启动。 */
-class ServiceStartCanceled extends Error {
-  constructor() {
-    super('Service startup was canceled')
+  /** 保持所有窗口关闭后退出的行为。 */
+  function allWindowsClosed(): void {
+    if (state === 'running') {
+      app.quit()
+    }
+  }
+
+  /** 结束协调并解除 Electron 事件订阅。 */
+  function finish(exitCode?: number): void {
+    state = 'exiting'
+    app.removeListener('activate', activate)
+    app.removeListener('second-instance', focus)
+    app.removeListener('window-all-closed', allWindowsClosed)
+    app.removeListener('before-quit', beforeQuit)
+    if (exitCode === undefined) {
+      app.quit()
+    } else {
+      app.exit(exitCode)
+    }
+  }
+
+  /** 等待运行时释放，达到退出上限时强制结束进程。 */
+  async function stop(): Promise<void> {
+    state = 'stopping'
+    const timeout = setTimeout(() => {
+      options.reportShutdownError(new Error('客户端退出清理超时'))
+      finish(1)
+    }, options.quitTimeoutMs ?? 15_000)
+    try {
+      await runtime?.close()
+      if (state === 'stopping') {
+        finish()
+      }
+    } catch (error) {
+      if (state === 'stopping') {
+        options.reportShutdownError(error)
+        finish(1)
+      }
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+
+  /** 首次退出请求须经过工作区确认，清理期间拦截重复请求。 */
+  function beforeQuit(event: Event): void {
+    event.preventDefault()
+    if (state === 'stopping' || state === 'exiting') {
+      return
+    }
+    if (state === 'running' && runtime) {
+      const workspace = runtime.workspace()
+      if (workspace.isAvailable() && !workspace.isCloseConfirmed()) {
+        workspace.requestClose()
+        return
+      }
+    }
+    void stop()
+  }
+
+  app.on('activate', activate)
+  app.on('second-instance', focus)
+  app.on('window-all-closed', allWindowsClosed)
+  app.on('before-quit', beforeQuit)
+
+  return {
+    /** Electron 就绪后启动运行时，并在启动失败回滚后报告错误。 */
+    async start(createRuntime: () => ApplicationRuntime): Promise<void> {
+      try {
+        await app.whenReady()
+        if (state !== 'starting') {
+          return
+        }
+        runtime = createRuntime()
+        await runtime.start()
+        if (state === 'starting') {
+          state = 'running'
+        }
+      } catch (error) {
+        if (state === 'starting') {
+          options.reportStartupError(error)
+          finish()
+        }
+      }
+    },
   }
 }

@@ -1,17 +1,20 @@
 import type { ServiceLimits } from '@printstack/print-protocol'
+import type { TrustRecord, TrustStore } from '@printstack/print-protocol/server'
 
 import { ProtocolError } from '@printstack/print-protocol'
 import { createConnectionServer as createProtocolServer } from '@printstack/print-protocol/server'
 import { readFileSync } from 'node:fs'
 
-import type { ConnectionConfig, ServerInfo } from '@/shared/contracts'
+import type {
+  ConnectionConfig,
+  PrinterInfo,
+  ServerInfo,
+} from '@/shared/contracts'
 
-import type { createJobQueue, PrintExecutor } from '../core/queue'
-import type { createPrinterSelection } from '../services/printer-selection'
-import type { TrustStore } from '../storage/trust'
+import type { createJobQueue, PrintExecutor } from '../../core/queue'
 
-import { parseConnectionConfig } from '../core/config'
-import { PrintQueueError } from '../core/queue'
+import { parseConnectionConfig } from '../../core/config'
+import { PrintQueueError } from '../../core/queue'
 
 /** 连接桌面配置、审批、信任存储及打印队列与协议服务。 */
 export async function createConnectionServer(options: {
@@ -23,8 +26,11 @@ export async function createConnectionServer(options: {
   executor: PrintExecutor
   limits?: Partial<Omit<ServiceLimits, 'print'>>
   log?: (message: string) => void
-  printerSelection?: ReturnType<typeof createPrinterSelection>
   queue: ReturnType<typeof createJobQueue>
+  selectPrinter?: (
+    trust: TrustRecord,
+    signal: AbortSignal,
+  ) => Promise<null | PrinterInfo>
   trust: TrustStore
   version: string
 }) {
@@ -57,7 +63,7 @@ export async function createConnectionServer(options: {
     },
     port: config.port,
     printLimits: () => options.queue.limits,
-    selectPrinter: options.printerSelection?.select,
+    selectPrinter: options.selectPrinter,
     service: { name: 'Print Studio', version: options.version },
     submitJob(trustId, request) {
       try {

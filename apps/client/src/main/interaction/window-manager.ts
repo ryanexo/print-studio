@@ -325,6 +325,26 @@ export function createWindowManager(root: string) {
         }
       }
     },
+    /** 在受管页面自身窗口上执行已校验发送者的操作。 */
+    pageAction(id: string, action: unknown): void {
+      const window = getNative(id)
+      if (!window) {
+        throw new Error('Window is unavailable')
+      }
+      if (action === 'close') {
+        window.close()
+      } else if (action === 'minimize' && window.isMinimizable()) {
+        window.minimize()
+      } else if (action === 'maximize' && window.isMaximizable()) {
+        if (window.isMaximized()) {
+          window.unmaximize()
+        } else {
+          window.maximize()
+        }
+      } else if (action !== 'minimize' && action !== 'maximize') {
+        throw new Error('Invalid window action')
+      }
+    },
     send(sourceId: string, targetId: string, data: unknown): void {
       if (!(targetId === 'main' || targetId.startsWith('client:'))) {
         throw new Error('Invalid message target')

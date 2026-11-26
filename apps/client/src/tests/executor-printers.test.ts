@@ -4,7 +4,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PrintRequest } from '../shared/contracts'
 
 import { PrintCanceledError, PrintPreparationError } from '../main/core/queue'
-import { createElectronExecutor } from '../main/services/executor'
+import { createElectronExecutor as createExecutor } from '../main/infrastructure/executor/electron-executor'
+import { createWindowManager } from '../main/interaction/window-manager'
+
+/** 为执行器测试提供同一套受管窗口适配。 */
+function createElectronExecutor(
+  renderFile: string,
+  onError?: Parameters<typeof createExecutor>[1],
+  windows = createWindowManager(process.cwd()),
+  options?: Parameters<typeof createExecutor>[3],
+) {
+  return createExecutor(renderFile, onError, windows, options)
+}
 
 const mocks = vi.hoisted(() => {
   return {
@@ -68,7 +79,7 @@ vi.mock('electron', () => {
   }
 })
 
-vi.mock('../main/services/default-printer', () => {
+vi.mock('../main/infrastructure/executor/default-printer', () => {
   return { getDefaultPrinter: mocks.getDefaultPrinter }
 })
 

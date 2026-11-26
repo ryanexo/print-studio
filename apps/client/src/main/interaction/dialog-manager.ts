@@ -25,7 +25,6 @@ export function createDialogManager(
   root: string,
   getParent: () => BrowserWindow | undefined,
   windows: ReturnType<typeof createWindowManager>,
-  ipc: ReturnType<typeof createIpcManager>,
 ) {
   const dialogFile = join(root, 'dist', 'ui', 'windows', 'dialog.html')
   const dialogUrl = pathToFileURL(dialogFile).href
@@ -101,48 +100,51 @@ export function createDialogManager(
     )
   }
 
-  const scope = ipc.scope(() => {
-    return { url: dialogUrl, window: active?.window }
-  })
-  scope.handle('dialog:request', () => {
-    if (!active) {
-      throw new Error('Dialog is unavailable')
-    }
-    return active.request
-  })
-  scope.on('dialog:theme', (theme: unknown) => {
-    if (theme === 'dark' || theme === 'light') {
-      active?.window?.setBackgroundColor(
-        theme === 'dark' ? '#1a2330' : '#ffffff',
-      )
-    }
-  })
-  scope.on('dialog:complete', (result: unknown) => {
-    const entry = active
-    if (!entry) {
-      return
-    }
-    if (
-      result !== null &&
-      !(
-        entry.request.kind !== 'printer' &&
-        entry.request.kind !== 'prompt' &&
-        result === true
-      ) &&
-      !(entry.request.kind === 'prompt' && typeof result === 'string') &&
-      !(
-        entry.request.kind === 'printer' &&
-        typeof result === 'string' &&
-        entry.request.request.printers.some(
-          (printer) => printer.name === result,
+  /** 在运行时 IPC 管理器中注册模态对话框的通道。 */
+  function registerIpc(ipc: ReturnType<typeof createIpcManager>): void {
+    const scope = ipc.scope(() => {
+      return { url: dialogUrl, window: active?.window }
+    })
+    scope.handle('dialog:request', () => {
+      if (!active) {
+        throw new Error('Dialog is unavailable')
+      }
+      return active.request
+    })
+    scope.on('dialog:theme', (theme: unknown) => {
+      if (theme === 'dark' || theme === 'light') {
+        active?.window?.setBackgroundColor(
+          theme === 'dark' ? '#1a2330' : '#ffffff',
         )
-      )
-    ) {
-      return
-    }
-    entry.result = result as DesktopDialogResult
-    entry.window?.close()
-  })
+      }
+    })
+    scope.on('dialog:complete', (result: unknown) => {
+      const entry = active
+      if (!entry) {
+        return
+      }
+      if (
+        result !== null &&
+        !(
+          entry.request.kind !== 'printer' &&
+          entry.request.kind !== 'prompt' &&
+          result === true
+        ) &&
+        !(entry.request.kind === 'prompt' && typeof result === 'string') &&
+        !(
+          entry.request.kind === 'printer' &&
+          typeof result === 'string' &&
+          entry.request.request.printers.some(
+            (printer) => printer.name === result,
+          )
+        )
+      ) {
+        return
+      }
+      entry.result = result as DesktopDialogResult
+      entry.window?.close()
+    })
+  }
 
   return {
     cancelAll(): void {
@@ -182,5 +184,6 @@ export function createDialogManager(
         showNext()
       })
     },
+    registerIpc,
   }
 }
