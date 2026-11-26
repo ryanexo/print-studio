@@ -155,8 +155,29 @@ describe('desktop connection configuration', () => {
         host: '2001:db8::1',
         keyPath: 'key.pem',
         port: 65535,
+        tlsEnabled: true,
       }).port,
     ).toBe(65535)
+  })
+
+  test('retains configured paths with TLS off and requires both paths when enabled', () => {
+    const config = { ...initial, certificatePath: 'cert.pem' }
+    expect(parseConnectionConfig(config)).toEqual(config)
+    expect(() =>
+      parseConnectionConfig({ ...config, tlsEnabled: true }),
+    ).toThrow('TLS')
+    expect(() =>
+      parseConnectionConfig({
+        ...config,
+        host: '2001:db8::1',
+        keyPath: 'key.pem',
+      }),
+    ).toThrow('TLS')
+    const { tlsEnabled, ...legacy } = { ...config, keyPath: 'key.pem' }
+    expect(parseConnectionConfig(legacy).tlsEnabled).toBe(true)
+    expect(parseConnectionConfig({ ...legacy, tlsEnabled }).tlsEnabled).toBe(
+      false,
+    )
   })
 })
 

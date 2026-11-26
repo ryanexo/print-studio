@@ -24,6 +24,7 @@ const config = {
   host: '127.0.0.1',
   keyPath: '',
   port: 18791,
+  tlsEnabled: false,
 }
 
 function emptyRepository(): JobRepository {
@@ -68,7 +69,7 @@ function rpc<T>(
 }
 
 describe('local web transport', () => {
-  it('accepts IPv6 loopback without TLS and requires TLS for non-loopback IPv6', async () => {
+  it('serves IPv6 loopback over plain WebSocket with TLS off even when paths are set', async () => {
     expect(() =>
       parseConnectionConfig({ ...config, host: '2001:db8::1' }),
     ).toThrow(/TLS/)
@@ -102,7 +103,13 @@ describe('local web transport', () => {
     try {
       const server = await createConnectionServer({
         approve: async () => true,
-        config: parseConnectionConfig({ ...config, host: '::1', port }),
+        config: parseConnectionConfig({
+          ...config,
+          certificatePath: join(directory, 'unused-cert.pem'),
+          host: '::1',
+          keyPath: join(directory, 'unused-key.pem'),
+          port,
+        }),
         executor,
         queue,
         trust,

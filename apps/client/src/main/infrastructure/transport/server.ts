@@ -82,7 +82,7 @@ export async function createConnectionServer(options: {
         throw new ProtocolError(codes[error.reason], error.message)
       }
     },
-    tls: config.certificatePath
+    tls: config.tlsEnabled
       ? {
           cert: readFileSync(config.certificatePath),
           key: readFileSync(config.keyPath),

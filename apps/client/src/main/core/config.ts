@@ -19,6 +19,7 @@ export const DEFAULT_CONNECTION_CONFIG: ConnectionConfig = {
   host: DEFAULT_HOST,
   keyPath: '',
   port: DEFAULT_PORT,
+  tlsEnabled: false,
 }
 
 /** 校验监听地址、证书及来源限制。 */
@@ -33,6 +34,8 @@ export function parseConnectionConfig(value: unknown): ConnectionConfig {
     !isListenPort(config.port) ||
     typeof config.certificatePath !== 'string' ||
     typeof config.keyPath !== 'string' ||
+    (config.tlsEnabled !== undefined &&
+      typeof config.tlsEnabled !== 'boolean') ||
     !Array.isArray(config.allowedOrigins) ||
     !config.allowedOrigins.every((origin) => typeof origin === 'string')
   ) {
@@ -40,11 +43,12 @@ export function parseConnectionConfig(value: unknown): ConnectionConfig {
   }
   const hasCertificate = config.certificatePath.trim().length > 0
   const hasKey = config.keyPath.trim().length > 0
+  const tlsEnabled = config.tlsEnabled ?? (hasCertificate && hasKey)
   if (
-    hasCertificate !== hasKey ||
-    (requiresTls(config.host) && !hasCertificate)
+    (tlsEnabled && (!hasCertificate || !hasKey)) ||
+    (!tlsEnabled && requiresTls(config.host))
   ) {
-    throw new Error('非本机监听必须配置 TLS 证书和私钥')
+    throw new Error('启用 TLS 必须配置证书和私钥，非本机监听不得关闭 TLS')
   }
   const allowedOrigins = [...new Set(config.allowedOrigins.map(parseOrigin))]
   return {
@@ -53,5 +57,6 @@ export function parseConnectionConfig(value: unknown): ConnectionConfig {
     host: config.host,
     keyPath: config.keyPath.trim(),
     port: config.port,
+    tlsEnabled,
   }
 }

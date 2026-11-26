@@ -41,6 +41,7 @@ const server: ServerInfo = {
     host: '127.0.0.1',
     keyPath: '',
     port: 17890,
+    tlsEnabled: false,
   },
   connections: 1,
   lastHeartbeat: null,
@@ -276,49 +277,105 @@ describe('desktop workspace', () => {
     expect(container.textContent).toContain('网页连接：https://office.example')
   })
 
-  it('applies only a complete TLS pair and keeps both paths after a failed attempt', async () => {
-    const { container, desktop, router, workspace } = await createFixture()
+  it('requires both paths to enable TLS and retains them when disabling it', async () => {
+    const { container, desktop, interaction, router, workspace } =
+      await createFixture()
     await router.push({ name: 'configuration', query: { tab: 'connection' } })
     const [, certificate, key] =
       container.querySelectorAll<HTMLInputElement>('input')
-    vi.mocked(desktop.selectTlsFile)
-      .mockResolvedValueOnce('C:/tls/cert.pem')
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce('C:/tls/key.pem')
-    vi.mocked(desktop.configure).mockResolvedValueOnce(null)
-    clickButton(container, '选择证书…')
-    await vi.waitFor(() =>
-      expect(key.getAttribute('aria-invalid')).toBe('true'),
-    )
-    expect(desktop.configure).not.toHaveBeenCalled()
-    clickButton(container, '选择私钥…')
-    await vi.waitFor(() => expect(key.disabled).toBe(false))
-    expect(certificate.value).toBe('C:/tls/cert.pem')
+    expect(certificate.readOnly && key.readOnly).toBe(true)
+    const toggle = findControl<HTMLElement>(container, '[role="switch"]')
+    expect(toggle.getAttribute('aria-disabled')).toBe('true')
+    expect(certificate.placeholder).toBe('未选择证书')
+    expect(key.placeholder).toBe('未选择私钥')
+    expect(container.textContent).toContain('选择证书和私钥后可启用 TLS。')
+    toggle.click()
+    await nextTick()
+    expect(certificate.hasAttribute('readonly')).toBe(true)
+    expect(key.hasAttribute('readonly')).toBe(true)
     expect(desktop.configure).not.toHaveBeenCalled()
 
+    vi.mocked(desktop.selectTlsFile)
+      .mockResolvedValueOnce('C:/tls/cert.pem')
+      .mockResolvedValueOnce('C:/tls/key.pem')
+    clickButton(container, '选择证书…')
+    await vi.waitFor(() => expect(certificate.value).toBe('C:/tls/cert.pem'))
+    expect(toggle.getAttribute('aria-disabled')).toBe('true')
+    expect(container.textContent).toContain('还需选择私钥。')
     clickButton(container, '选择私钥…')
+    await vi.waitFor(() => {
+      expect(key.value).toBe('C:/tls/key.pem')
+      expect(toggle.getAttribute('aria-disabled')).toBe('false')
+    })
+    expect(container.textContent).not.toContain('还需选择私钥。')
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    vi.mocked(desktop.configure).mockResolvedValueOnce(null)
+    toggle.click()
     await vi.waitFor(() =>
-      expect(
-        document.querySelector('.t-message.t-is-error')?.textContent,
-      ).toContain('未能应用配置'),
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+        '未能启用 TLS。',
+      ),
     )
-    expect(workspace.savedConfig.value).toEqual(server.config)
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
     expect(certificate.value).toBe('C:/tls/cert.pem')
     expect(key.value).toBe('C:/tls/key.pem')
-    key.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        bubbles: true,
-        code: 'Enter',
-        key: 'Enter',
-      }),
+    toggle.click()
+    await vi.waitFor(() =>
+      expect(toggle.getAttribute('aria-checked')).toBe('true'),
     )
+
+    toggle.click()
+    const request = interaction.dialog.request.value
+    if (request?.kind !== 'notice') {
+      throw new Error('Missing TLS disable confirmation')
+    }
+    interaction.dialog.complete(request.id, true)
+    await vi.waitFor(() =>
+      expect(toggle.getAttribute('aria-checked')).toBe('false'),
+    )
+    expect(workspace.savedConfig.value).toEqual({
+      ...server.config,
+      certificatePath: 'C:/tls/cert.pem',
+      keyPath: 'C:/tls/key.pem',
+    })
+  })
+
+  it('clears just the selected path and confirms first if TLS is enabled', async () => {
+    const { container, desktop, interaction, router, workspace } =
+      await createFixture()
+    workspace.savedConfig.value = {
+      ...server.config,
+      certificatePath: 'C:/tls/cert.pem',
+      keyPath: 'C:/tls/key.pem',
+      tlsEnabled: true,
+    }
+    await router.push({ name: 'configuration', query: { tab: 'connection' } })
+    const clear = () =>
+      findControl<HTMLButtonElement>(
+        container,
+        '[aria-label="清除证书路径"]',
+      ).click()
+    clear()
+    const request = interaction.dialog.request.value
+    if (request?.kind !== 'notice') {
+      throw new Error('Missing TLS clear confirmation')
+    }
+    expect(desktop.configure).not.toHaveBeenCalled()
+    interaction.dialog.complete(request.id, true)
     await vi.waitFor(() =>
       expect(workspace.savedConfig.value).toEqual({
         ...server.config,
-        certificatePath: 'C:/tls/cert.pem',
         keyPath: 'C:/tls/key.pem',
       }),
     )
+    findControl<HTMLButtonElement>(
+      container,
+      '[aria-label="清除私钥路径"]',
+    ).click()
+    await vi.waitFor(() =>
+      expect(workspace.savedConfig.value).toEqual(server.config),
+    )
+    expect(interaction.dialog.request.value).toBeUndefined()
   })
 
   it('validates origins and applies additions or confirmed removals immediately', async () => {
@@ -335,7 +392,12 @@ describe('desktop workspace', () => {
       await nextTick()
     }
     await enterOrigin('https://print.example.com/path')
+    const addButton = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === '添加来源',
+    )
+    addButton?.focus()
     clickButton(container, '添加来源')
+    expect(document.activeElement).toBe(origin)
     await vi.waitFor(() =>
       expect(container.textContent).toContain('请输入不带路径的 HTTPS 来源'),
     )
@@ -356,6 +418,9 @@ describe('desktop workspace', () => {
     clickButton(container, '删除')
     const request = interaction.dialog.request.value
     expect(request).toMatchObject({ confirmTheme: 'danger', kind: 'notice' })
+    await nextTick()
+    expect(addButton?.disabled).toBe(true)
+    expect(origin.disabled).toBe(true)
     expect(request).toHaveProperty(
       'message',
       expect.stringContaining('不限制配对申请来源'),
@@ -375,6 +440,117 @@ describe('desktop workspace', () => {
       expect(workspace.savedConfig.value?.allowedOrigins).toEqual([]),
     )
     expect(desktop.configure).toHaveBeenLastCalledWith(server.config)
+  })
+
+  it('reports failed connection changes only in their own section', async () => {
+    const { container, desktop, interaction, router } = await createFixture()
+    await router.push({ name: 'configuration', query: { tab: 'connection' } })
+    const sections = container.querySelectorAll<HTMLElement>(
+      '[data-component="settings-section"]',
+    )
+    const [, listener, tls, origins] = sections
+    const alert = (section: HTMLElement) =>
+      section.querySelector('[role="alert"]')?.textContent
+
+    vi.mocked(desktop.selectTlsFile).mockResolvedValueOnce(
+      'C:/tls/incorrect.pem',
+    )
+    vi.mocked(desktop.configure).mockResolvedValueOnce(null)
+    clickButton(tls, '选择证书…')
+    await vi.waitFor(() =>
+      expect(alert(tls)).toContain('未能应用所选的 TLS 证书'),
+    )
+    expect(alert(tls)).not.toContain('端口')
+
+    const origin = findControl<HTMLInputElement>(origins, 'input')
+    origin.value = 'https://print.example.com'
+    origin.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    vi.mocked(desktop.configure).mockResolvedValueOnce(null)
+    clickButton(origins, '添加来源')
+    await vi.waitFor(() => expect(alert(origins)).toContain('未能添加网页来源'))
+    expect(origin.value).toBe('https://print.example.com')
+
+    vi.mocked(desktop.configure).mockResolvedValueOnce(null)
+    findControl<HTMLInputElement>(listener, 'input').click()
+    const request = interaction.dialog.request.value
+    if (request?.kind !== 'listener') {
+      throw new Error('Missing listener editor')
+    }
+    interaction.dialog.complete(request.id, { host: '127.0.0.1', port: 17891 })
+    await vi.waitFor(() =>
+      expect(alert(listener)).toContain('未能更新监听地址和端口'),
+    )
+    expect(alert(tls)).toContain('TLS 证书')
+
+    findControl<HTMLButtonElement>(
+      tls,
+      '[role="alert"] button[aria-label="关闭提示"]',
+    ).click()
+    await vi.waitFor(() => expect(alert(tls)).toBeUndefined())
+    expect(alert(listener)).toContain('未能更新监听地址和端口')
+    expect(alert(origins)).toContain('未能添加网页来源')
+
+    clickButton(origins, '添加来源')
+    await vi.waitFor(() => expect(origin.value).toBe(''))
+    expect(alert(origins)).toBeUndefined()
+    expect(alert(listener)).toContain('未能更新监听地址和端口')
+  })
+
+  it('rejects non-loopback endpoints before submitting when TLS is disabled', async () => {
+    const { container, desktop, interaction, router } = await createFixture()
+    await router.push({ name: 'configuration', query: { tab: 'connection' } })
+    const endpoint = findControl<HTMLInputElement>(
+      container,
+      'input[aria-haspopup="dialog"]',
+    )
+    endpoint.click()
+    const request = interaction.dialog.request.value
+    if (request?.kind !== 'listener') {
+      throw new Error('Missing listener editor')
+    }
+    interaction.dialog.complete(request.id, { host: '192.0.2.1', port: 17891 })
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('非本机监听必须启用 TLS'),
+    )
+    expect(desktop.configure).not.toHaveBeenCalled()
+    expect(endpoint.value).toBe('127.0.0.1:17890')
+  })
+
+  it('keeps an invalid timeout visible and saves only once it is corrected', async () => {
+    const { container, desktop, router } = await createFixture()
+    await router.push({ name: 'configuration', query: { tab: 'general' } })
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector('input[inputmode="numeric"]'),
+      ).not.toBeNull(),
+    )
+    const timeout = findControl<HTMLInputElement>(
+      container,
+      'input[inputmode="numeric"]',
+    )
+    timeout.focus()
+    timeout.value = '65000abc'
+    timeout.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    timeout.blur()
+    await vi.waitFor(() =>
+      expect(timeout.getAttribute('aria-invalid')).toBe('true'),
+    )
+    expect(timeout.value).toBe('65000abc')
+    expect(desktop.setPrintPreferences).not.toHaveBeenCalled()
+    timeout.focus()
+    timeout.value = '65000'
+    timeout.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    timeout.blur()
+    await vi.waitFor(() =>
+      expect(desktop.setPrintPreferences).toHaveBeenCalledExactlyOnceWith({
+        ...printPreferences,
+        renderTimeoutMs: 65000,
+      }),
+    )
+    expect(timeout.getAttribute('aria-invalid')).toBe('false')
   })
 
   it('reports listener tests via message and applies a confirmed endpoint without saving', async () => {

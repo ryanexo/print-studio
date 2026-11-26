@@ -77,6 +77,7 @@ describe('desktop web SDK', () => {
         host: '127.0.0.1',
         keyPath: '',
         port: 19843,
+        tlsEnabled: false,
       },
       executor,
       queue,
@@ -149,6 +150,7 @@ describe('desktop web SDK', () => {
       host: '127.0.0.1',
       keyPath: '',
       port,
+      tlsEnabled: false,
     }
     const approve = vi.fn(async () => true)
     const start = () =>
