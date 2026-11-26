@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { Input as TInput } from 'tdesign-vue-next'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 
 import type { GeneralPreferenceChange } from '@/shared/preferences'
 
 import { trans } from '@/renderer/locales/runtime'
 import {
-  ClientButton,
+  ButtonGroup,
   SettingsItem,
   SettingsLoadState,
   SettingsSection,
@@ -20,11 +20,14 @@ import { isDesktopThemeMode } from '@/shared/preferences'
 
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
+import { useInteraction } from '../../interaction'
+
 /** 编辑桌面行为、主题及诊断日志。 */
 const props = defineProps<{
   workspace: ReturnType<typeof useDesktopWorkspace>
 }>()
 const {
+  clearLogs,
   generalSettings: settings,
   loadGeneralSettings,
   openLogDirectory,
@@ -34,32 +37,20 @@ const {
   setTheme,
   themeMode,
 } = props.workspace
+const { dialog, message } = useInteraction()
+const clearing = ref(false)
 const themes = {
   dark: 'themeDark',
   light: 'themeLight',
   system: 'themeSystem',
 } as const
-const directory = ref('')
-const failedDirectory = ref<string>()
-let pendingDirectory: string | undefined
-let directoryVersion = 0
 const loading = ref(true)
 const saving = reactive(new Set<GeneralPreferenceChange['kind']>())
 const choosing = ref(false)
 const opening = ref(false)
 const changingTheme = ref(false)
 const pathDisabled = computed(
-  () => !settings.value?.logging.enabled || choosing.value,
-)
-
-watch(
-  () => settings.value?.logging.directory,
-  (value, previous) => {
-    if (previous === undefined || directory.value === previous) {
-      directory.value = value ?? ''
-    }
-  },
-  { immediate: true },
+  () => !settings.value?.logging.enabled || choosing.value || clearing.value,
 )
 
 /** 读取当前系统及应用设置。 */
@@ -80,57 +71,27 @@ async function apply(change: GeneralPreferenceChange): Promise<void> {
   }
   saving.add(change.kind)
   try {
-    await run(() => saveGeneralSettings(change))
+    await saveGeneralSettings(change)
+  } catch {
+    await message.error(trans('client.configuration.saveGeneralFailed'))
   } finally {
     saving.delete(change.kind)
   }
 }
 
-/** 手输路径在失焦或回车时应用，选择器返回时直接应用。 */
-async function applyDirectory(value: string): Promise<void> {
-  if (!settings.value?.logging.enabled || pendingDirectory === value) {
-    return
-  }
-  const unchanged = value.trim() === settings.value.logging.directory
-  if (pendingDirectory !== undefined || !unchanged) {
-    pendingDirectory = value
-    const version = ++directoryVersion
-    try {
-      await saveGeneralSettings({ kind: 'logDirectory', value })
-    } catch {
-      if (directoryVersion === version) {
-        failedDirectory.value = value
-      }
-      return
-    } finally {
-      if (directoryVersion === version) {
-        pendingDirectory = undefined
-      }
-    }
-    if (directoryVersion !== version) {
-      return
-    }
-  }
-  failedDirectory.value = undefined
-  if (directory.value === value) {
-    directory.value = settings.value.logging.directory
-  }
-}
-
-/** 选择日志目录；取消不更改已生效的路径。 */
+/** 选择并保存日志目录；取消或保存失败时保留已生效的路径。 */
 async function chooseDirectory(): Promise<void> {
   if (pathDisabled.value) {
     return
   }
   choosing.value = true
   try {
-    await run(async () => {
-      const path = await selectLogDirectory()
-      if (path !== null) {
-        directory.value = path
-        await applyDirectory(path)
-      }
-    })
+    const path = await selectLogDirectory()
+    if (path !== null && path !== settings.value?.logging.directory) {
+      await saveGeneralSettings({ kind: 'logDirectory', value: path })
+    }
+  } catch {
+    await message.error(trans('client.configuration.logDirectorySaveFailed'))
   } finally {
     choosing.value = false
   }
@@ -149,6 +110,36 @@ async function openDirectory(): Promise<void> {
   }
 }
 
+/** 确认后清理诊断日志；取消时不触发宿主操作。 */
+async function confirmClearLogs(): Promise<void> {
+  if (clearing.value || choosing.value || saving.has('loggingEnabled')) {
+    return
+  }
+  clearing.value = true
+  try {
+    await run(async () => {
+      const confirmed = await dialog.confirm({
+        confirmLabel: trans('client.configuration.clearLogsConfirm'),
+        confirmTheme: 'danger',
+        message: trans('client.configuration.clearLogsConfirmMessage'),
+        title: trans('client.configuration.clearLogsConfirmTitle'),
+      })
+      if (!confirmed) {
+        return
+      }
+      try {
+        await clearLogs()
+      } catch {
+        await message.error(trans('client.configuration.clearLogsFailed'))
+        return
+      }
+      await message.success(trans('client.configuration.clearLogsSucceeded'))
+    })
+  } finally {
+    clearing.value = false
+  }
+}
+
 /** 将主题切换交给主进程，选中态跟随已提交的主题。 */
 async function changeTheme(value: unknown): Promise<void> {
   if (!isDesktopThemeMode(value) || changingTheme.value) {
@@ -156,25 +147,11 @@ async function changeTheme(value: unknown): Promise<void> {
   }
   changingTheme.value = true
   try {
-    await run(() => setTheme(value))
+    await setTheme(value)
+  } catch {
+    await message.error(trans('client.configuration.saveGeneralFailed'))
   } finally {
     changingTheme.value = false
-  }
-}
-const directoryError = computed(() =>
-  directory.value === failedDirectory.value
-    ? trans('client.configuration.logDirectorySaveFailed')
-    : undefined,
-)
-
-/** 应用当前目录草稿，不触发页面内可能存在的表单提交。 */
-function handleDirectoryEnter(
-  _value: number | string,
-  { e }: { e: KeyboardEvent },
-): void {
-  e.preventDefault()
-  if (!pathDisabled.value) {
-    void applyDirectory(directory.value)
   }
 }
 </script>
@@ -245,7 +222,7 @@ function handleDirectoryEnter(
         :value="themeMode"
         :disabled="changingTheme || !themeMode"
         role="radiogroup"
-        variant="primary-filled"
+        variant="default-filled"
         @change="changeTheme"
       >
         <t-radio-button
@@ -271,13 +248,13 @@ function handleDirectoryEnter(
         v-bind="
           switchAttributes(
             settings.logging.enabled,
-            saving.has('loggingEnabled') || choosing,
+            saving.has('loggingEnabled') || choosing || clearing,
             labelId,
             descriptionIds,
           )
         "
         :value="settings.logging.enabled"
-        :disabled="saving.has('loggingEnabled') || choosing"
+        :disabled="saving.has('loggingEnabled') || choosing || clearing"
         @update:value="
           typeof $event === 'boolean' &&
           apply({ kind: 'loggingEnabled', value: $event })
@@ -289,13 +266,10 @@ function handleDirectoryEnter(
     <settings-item
       v-slot="{ labelId, descriptionIds }"
       :label="trans('client.configuration.logDirectory')"
-      :error="directoryError"
       :description="
-        trans(
-          settings.logging.enabled
-            ? 'client.configuration.logDirectoryHint'
-            : 'client.configuration.logDirectoryDisabled',
-        )
+        settings.logging.enabled
+          ? undefined
+          : trans('client.configuration.logDirectoryDisabled')
       "
     >
       <div class="flex w-92 max-w-full min-w-0 flex-wrap items-center gap-2">
@@ -303,30 +277,44 @@ function handleDirectoryEnter(
           v-input-attributes="{
             'aria-labelledby': labelId,
             'aria-describedby': descriptionIds,
-            'aria-invalid': String(!!directoryError),
           }"
-          :model-value="directory"
+          :model-value="settings.logging.directory"
+          readonly
           class="min-w-[min(100%,10rem)] flex-1"
           :disabled="pathDisabled"
-          :status="directoryError ? 'error' : 'default'"
-          autocomplete="off"
-          :spell-check="false"
-          @update:model-value="directory = String($event)"
-          @blur="!pathDisabled && applyDirectory(directory)"
-          @enter="handleDirectoryEnter"
         />
-        <client-button
+        <t-button
           :disabled="pathDisabled"
-          :label="trans('client.configuration.chooseDirectory')"
+          size="medium"
+          theme="default"
+          variant="outline"
           @click="chooseDirectory"
-        />
+        >
+          {{ trans('client.configuration.chooseDirectory') }}
+        </t-button>
       </div>
     </settings-item>
     <settings-item :label="trans('client.configuration.logFiles')">
-      <client-button
-        :disabled="pathDisabled || opening || !settings.logging.directory"
-        :label="trans('client.configuration.openLogDirectory')"
-        @click="openDirectory"
+      <button-group
+        :actions="[
+          {
+            disabled: pathDisabled || opening || !settings.logging.directory,
+            id: 'logging-open-directory',
+            onClick: openDirectory,
+            text: trans('client.configuration.openLogDirectory'),
+            theme: 'default',
+            variant: 'outline',
+          },
+          {
+            disabled: clearing || choosing || saving.has('loggingEnabled'),
+            id: 'logging-clear',
+            onClick: confirmClearLogs,
+            text: trans('client.configuration.clearLogs'),
+            theme: 'default',
+            variant: 'outline',
+          },
+        ]"
+        size="medium"
       />
     </settings-item>
   </settings-section>

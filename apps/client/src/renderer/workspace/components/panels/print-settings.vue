@@ -9,12 +9,15 @@ import { isMilliseconds, isPrintWarningPolicy } from '@/shared/preferences'
 
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
+import { useInteraction } from '../../interaction'
+
 /** 调整本次运行期间的打印执行偏好。 */
 const props = defineProps<{
   workspace: ReturnType<typeof useDesktopWorkspace>
 }>()
 const { loadPrintSettings, printSettings, run, savePrintSettings } =
   props.workspace
+const { message } = useInteraction()
 const loading = ref(true)
 const id = useId()
 const timeouts = {
@@ -27,7 +30,6 @@ const draft = reactive<Record<TimeoutField, string>>({
   renderTimeoutMs: '',
   submitTimeoutMs: '',
 })
-const invalid = reactive<Partial<Record<TimeoutField, boolean>>>({})
 const pending = reactive(new Set<'warningPolicy' | TimeoutField>())
 watch(
   printSettings,
@@ -38,7 +40,6 @@ watch(
     for (const field of Object.keys(timeouts) as TimeoutField[]) {
       if (next[field] !== previous?.[field]) {
         draft[field] = String(next[field])
-        invalid[field] = false
       }
     }
   },
@@ -63,17 +64,20 @@ async function applyTimeout(field: TimeoutField): Promise<void> {
     return
   }
   if (!isMilliseconds(value) || !/^\d+$/.test(draft[field].trim())) {
-    invalid[field] = true
+    draft[field] = String(printSettings.value[field])
+    await message.error(trans('client.printSettings.invalidTimeout'))
     return
   }
-  invalid[field] = false
   if (value === printSettings.value[field]) {
     draft[field] = String(value)
     return
   }
   pending.add(field)
   try {
-    await run(() => savePrintSettings({ [field]: value }))
+    await savePrintSettings({ [field]: value })
+  } catch {
+    draft[field] = String(printSettings.value[field])
+    await message.error(trans('client.printSettings.saveFailed'))
   } finally {
     pending.delete(field)
   }
@@ -86,7 +90,9 @@ async function applyPolicy(value: unknown): Promise<void> {
   }
   pending.add('warningPolicy')
   try {
-    await run(() => savePrintSettings({ warningPolicy: value }))
+    await savePrintSettings({ warningPolicy: value })
+  } catch {
+    await message.error(trans('client.printSettings.saveFailed'))
   } finally {
     pending.delete('warningPolicy')
   }
@@ -100,10 +106,7 @@ function applyTimeoutOnEnter(field: TimeoutField, event: KeyboardEvent): void {
 </script>
 
 <template>
-  <settings-section
-    :description="trans('client.printSettings.description')"
-    :title="trans('client.printSettings.title')"
-  >
+  <settings-section :title="trans('client.printSettings.title')">
     <settings-load-state
       :ready="!!printSettings"
       :loading="loading"
@@ -114,23 +117,17 @@ function applyTimeoutOnEnter(field: TimeoutField, event: KeyboardEvent): void {
         :key="field"
         v-slot="{ labelId, descriptionIds }"
         :label="trans(`client.printSettings.${label}`)"
-        :error="
-          invalid[field]
-            ? trans('client.printSettings.invalidTimeout')
-            : undefined
-        "
+        :description="trans(`client.printSettings.${label}Hint`)"
       >
         <t-input
           v-input-attributes="{
             'aria-labelledby': labelId,
             'aria-describedby': descriptionIds,
-            'aria-invalid': String(!!invalid[field]),
             inputmode: 'numeric',
           }"
           class="w-40 max-w-full"
           :model-value="draft[field]"
           :disabled="pending.has(field)"
-          :status="invalid[field] ? 'error' : 'default'"
           align="right"
           autocomplete="off"
           :spell-check="false"

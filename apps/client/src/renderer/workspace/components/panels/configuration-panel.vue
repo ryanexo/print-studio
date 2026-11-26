@@ -74,9 +74,6 @@ function changeTab(value: number | string): void {
     <print-settings :workspace="workspace" />
   </div>
   <client-card v-if="active === 'about'" class="grid gap-3 py-3">
-    <client-heading
-      :title="`Print Studio ${version}`"
-      :description="trans('client.menu.aboutDescription')"
-    />
+    <client-heading :title="`Print Studio ${version}`" />
   </client-card>
 </template>

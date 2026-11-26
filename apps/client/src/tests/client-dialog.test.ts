@@ -38,7 +38,7 @@ describe('desktop dialog controls', () => {
     app.unmount()
   })
 
-  it('only confirms a valid listener endpoint and preserves the entered values on failure', async () => {
+  it('reports invalid listener fields and restores their original values', async () => {
     const confirm = vi.fn()
     const container = document.createElement('div')
     document.body.append(container)
@@ -65,15 +65,20 @@ describe('desktop dialog controls', () => {
         input.dispatchEvent(new Event('input', { bubbles: true }))
       }
       await nextTick()
-      button?.click()
+      host.dispatchEvent(new FocusEvent('blur'))
+      port.dispatchEvent(new FocusEvent('blur'))
       await vi.waitFor(() =>
-        expect(document.body.textContent).toContain(
-          '请输入 1–65535 之间的整数端口。',
-        ),
+        expect(
+          document.querySelector('.t-message.t-is-error:last-child')
+            ?.textContent,
+        ).toContain('端口必须是 1–65535 之间的整数'),
       )
       expect(confirm).not.toHaveBeenCalled()
-      expect(document.activeElement).toBe(host)
-      expect(port.value).toBe('12e3')
+      expect(host.value).toBe('127.0.0.1')
+      expect(port.value).toBe('17890')
+      expect(
+        document.querySelector('[role="dialog"]')?.textContent,
+      ).not.toContain('端口必须是 1–65535 之间的整数')
       for (const [input, value] of [
         [host, '::1'],
         [port, '17891'],

@@ -12,14 +12,22 @@ export function registerSystemIpc(
     desktop: Pick<ReturnType<typeof createDesktopWindow>, 'selectLogDirectory'>
     diagnostics: Pick<
       ReturnType<typeof createDiagnosticLog>,
-      'list' | 'settings'
+      'clear' | 'list' | 'settings'
     >
     notifications: Pick<ReturnType<typeof createNotificationManager>, 'show'>
   },
 ): void {
   const { diagnostics } = options
+  handle('logs:clear', () => {
+    try {
+      diagnostics.clear()
+    } catch (error) {
+      console.error('清理诊断日志失败', error)
+      throw new Error('无法清理全部诊断日志', { cause: error })
+    }
+  })
   handle('logs:list', diagnostics.list)
-  /** 关闭日志记录后不允许通过 IPC 访问目录操作。 */
+  /** 选择或打开日志目录前，确认日志记录已启用。 */
   function requireLogging(): string {
     const { directory, enabled } = diagnostics.settings()
     if (!enabled) {

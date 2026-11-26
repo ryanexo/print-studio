@@ -3,8 +3,8 @@ import { computed } from 'vue'
 
 import { trans } from '@/renderer/locales/runtime'
 import {
+  ButtonGroup,
   ClientBadge,
-  ClientButton,
   ClientCard,
   ClientHeading,
   ClientHint,
@@ -36,10 +36,14 @@ const currentPrinter = computed(() =>
       :description="trans('client.devices.description')"
       :title="trans('client.devices.title')"
     >
-      <client-button
-        :label="trans('client.printers.refresh')"
+      <t-button
+        size="medium"
+        theme="default"
+        variant="outline"
         @click="run(() => refreshPrinters(true))"
-      />
+      >
+        {{ trans('client.printers.refresh') }}
+      </t-button>
     </client-heading>
     <p
       v-if="printersStatus === 'loading'"
@@ -113,25 +117,37 @@ const currentPrinter = computed(() =>
       </details>
     </div>
     <div class="flex flex-wrap gap-2">
-      <client-button
+      <t-button
         :disabled="!selectedPrinter || printersStatus !== 'ready'"
-        :label="trans('client.printers.printTestPage')"
-        primary
+        size="medium"
+        theme="primary"
+        variant="base"
         @click="run(printTestPage)"
-      />
+      >
+        {{ trans('client.printers.printTestPage') }}
+      </t-button>
     </div>
     <template v-if="currentPrinter && printersStatus === 'ready'">
       <client-hint>{{ trans('client.printers.deviceStatus') }}</client-hint>
-      <div class="flex flex-wrap gap-2">
-        <client-button
-          :label="trans('client.printers.relatedJobs')"
-          @click="run(() => viewPrinterJobs(selectedPrinter))"
-        />
-        <client-button
-          :label="trans('client.logs.title')"
-          @click="run(() => viewLogs(selectedPrinter))"
-        />
-      </div>
+      <button-group
+        :actions="[
+          {
+            id: 'printer-related-jobs',
+            onClick: () => run(() => viewPrinterJobs(selectedPrinter)),
+            text: trans('client.printers.relatedJobs'),
+            theme: 'default',
+            variant: 'outline',
+          },
+          {
+            id: 'printer-logs',
+            onClick: () => run(() => viewLogs(selectedPrinter)),
+            text: trans('client.logs.title'),
+            theme: 'default',
+            variant: 'outline',
+          },
+        ]"
+        size="medium"
+      />
     </template>
   </client-card>
 </template>

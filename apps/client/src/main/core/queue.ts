@@ -88,19 +88,29 @@ export interface JobRepository {
   save(job: StoredJob): void
 }
 
-/** 渲染与设备提交由宿主注入，队列负责状态及恢复。 */
-export interface PrintExecutor {
+/** 渲染结果及供预览、提交共用的产物。 */
+export interface PreparedPrint {
+  content: string
+  pages?: number
+  warnings: string[]
+}
+
+/** 渲染、预览与设备提交由宿主注入，队列负责状态及恢复。 */
+export interface PrintExecutor<Prepared extends PreparedPrint = PreparedPrint> {
   listPrinters(): Promise<PrinterInfo[]>
-  prepare(
+  prepare(request: PrintRequest): Promise<Prepared>
+  preview(
+    prepared: Prepared,
     request: PrintRequest,
-  ): Promise<{ content: string; warnings: string[] }>
-  submit(content: string, request: PrintRequest): Promise<void>
+    signal: AbortSignal,
+  ): Promise<void>
+  submit(prepared: Prepared, request: PrintRequest): Promise<void>
 }
 
 /** 在设备调用前确定失败时使用，表示没有产生打印副作用。 */
 export class PrintPreparationError extends Error {}
 
-/** 系统已报告打印任务被取消。 */
+/** 用户在预览中取消，或系统报告打印任务已取消。 */
 export class PrintCanceledError extends Error {}
 
 /** 入队被拒绝，任务未产生打印副作用。 */
@@ -124,9 +134,9 @@ function digestRequest(request: PrintRequest): string {
 }
 
 /** 创建持久任务队列并恢复上次未完成的任务。 */
-export function createJobQueue(
+export function createJobQueue<Prepared extends PreparedPrint>(
   repository: JobRepository,
-  executor: PrintExecutor,
+  executor: PrintExecutor<Prepared>,
   options: {
     limits?: Partial<PrintLimits>
     onChange?: (owner: string) => void
@@ -146,6 +156,7 @@ export function createJobQueue(
   let abandoned = false
   let active: Promise<void> | undefined
   let stopping: Promise<void> | undefined
+  let previewAbort: AbortController | undefined
   let retentionTimer: ReturnType<typeof setTimeout> | undefined
 
   function publishChange(owner: string): void {
@@ -167,6 +178,7 @@ export function createJobQueue(
     stored: StoredJob,
     patch: Partial<Pick<PrintJob, 'error' | 'status' | 'warnings'>>,
     cancelRequested = stored.cancelRequested,
+    pages = stored.desktop?.pages,
   ): void {
     const job = {
       ...stored.job,
@@ -184,6 +196,7 @@ export function createJobQueue(
       ...jobMetadata(stored.request),
       ...stored.desktop,
       events,
+      pages,
       paused: isTerminalStatus(job.status) ? undefined : stored.desktop?.paused,
     }
     if (
@@ -239,17 +252,12 @@ export function createJobQueue(
       request.document && 'name' in request.document
         ? request.document.name
         : undefined
-    const pages =
-      request.options?.pageRanges?.reduce(
-        (count, range) => count + range.to - range.from + 1,
-        0,
-      ) ?? request.document?.pages.length
     return {
       copies: request.copies,
       format: request.content?.type ?? 'template',
       name: typeof name === 'string' ? name.trim().slice(0, 256) : undefined,
       options: request.options,
-      pages,
+      pages: request.document?.pages.length,
     }
   }
 
@@ -305,7 +313,9 @@ export function createJobQueue(
       case 'cancel':
         if (
           stored.cancelRequested ||
-          (status !== 'queued' && status !== 'rendering')
+          (status !== 'queued' &&
+            status !== 'rendering' &&
+            status !== 'previewing')
         ) {
           return false
         }
@@ -377,7 +387,7 @@ export function createJobQueue(
   }
 
   /**
-   * 取消排队或渲染中的任务；渲染中的任务在渲染完成后不再提交。
+   * 取消排队、渲染或等待预览确认的任务；渲染完成后不再提交已取消的任务。
    *
    * @returns 取消后的任务快照；任务不存在时返回 `null`。
    * @throws 任务正在提交或已结束，无法取消时抛出 `PrintQueueError('conflict')`。
@@ -393,7 +403,10 @@ export function createJobQueue(
     if (status === 'submitting' || isTerminalStatus(status)) {
       throw new PrintQueueError('conflict', 'Job is no longer cancellable')
     }
-    if (status === 'rendering') {
+    if (status === 'previewing') {
+      update(stored, { status: 'canceled' })
+      previewAbort?.abort()
+    } else if (status === 'rendering') {
       if (!stored.cancelRequested) {
         update(stored, {}, true)
       }
@@ -608,6 +621,26 @@ export function createJobQueue(
     )
   }
 
+  /** 在调用系统前等待用户确认；取消后不产生打印副作用。 */
+  async function confirmPrint(
+    stored: StoredJob & { request: PrintRequest },
+    prepared: Prepared,
+  ): Promise<void> {
+    const controller = new AbortController()
+    previewAbort = controller
+    try {
+      update(
+        stored,
+        { status: 'previewing' },
+        undefined,
+        prepared.pages ?? stored.desktop?.pages,
+      )
+      await executor.preview(prepared, stored.request, controller.signal)
+    } finally {
+      previewAbort = undefined
+    }
+  }
+
   async function processQueue(): Promise<void> {
     if (running || stopped) {
       return
@@ -660,14 +693,40 @@ export function createJobQueue(
             update(stored, { status: 'canceled' })
             continue
           }
-          update(stored, { status: 'submitting' })
-          await executor.submit(prepared.content, stored.request)
+
+          if (stored.request.options?.mode !== 'silent') {
+            if (stopped) {
+              update(stored, { status: 'canceled' })
+              return
+            }
+            await confirmPrint(stored, prepared)
+          }
+          if (abandoned) {
+            return
+          }
+          if (stopped && stored.job.status === 'previewing') {
+            update(stored, { status: 'canceled' })
+            return
+          }
+          if (stored.job.status === 'canceled') {
+            continue
+          }
+          update(
+            stored,
+            { status: 'submitting' },
+            undefined,
+            prepared.pages ?? stored.desktop?.pages,
+          )
+          await executor.submit(prepared, stored.request)
           if (!abandoned) {
             update(stored, { status: 'submitted' })
           }
         } catch (error) {
           if (abandoned) {
             return
+          }
+          if (stored.job.status === 'canceled') {
+            continue
           }
           if (stored.cancelRequested) {
             update(stored, { status: 'canceled' })
@@ -703,6 +762,8 @@ export function createJobQueue(
     }
     if (stored.job.status === 'rendering') {
       update(stored, { status: stored.cancelRequested ? 'canceled' : 'queued' })
+    } else if (stored.job.status === 'previewing') {
+      update(stored, { status: 'canceled' })
     } else if (stored.job.status === 'submitting') {
       update(stored, {
         error: 'Client stopped while submitting to the system queue',
@@ -724,6 +785,7 @@ export function createJobQueue(
       return stopping
     }
     stopped = true
+    previewAbort?.abort()
     clearTimeout(retentionTimer)
     if (!running || graceMs === 0) {
       abandoned = true

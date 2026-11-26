@@ -1,6 +1,6 @@
 import type { Directive } from 'vue'
 
-/** 将属性交给 TDesign Input/Select 内部的实际输入元素，而非外层容器。 */
+/** 将属性交给 TDesign Input/Select/Textarea 内部的实际输入元素，而非外层容器。 */
 function setInputAttributes(
   element: HTMLElement,
   {
@@ -8,7 +8,7 @@ function setInputAttributes(
     value,
   }: { oldValue?: InputAttributes | null; value: InputAttributes },
 ): void {
-  const input = element.querySelector('input')
+  const input = element.querySelector('input, textarea')
   if (!input) {
     return
   }

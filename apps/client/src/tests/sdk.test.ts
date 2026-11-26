@@ -58,6 +58,7 @@ describe('desktop web SDK', () => {
       prepare: async () => {
         return { content: '', warnings: [] }
       },
+      preview: async () => {},
       submit: async () => {},
     }
     const selection = createPrinterSelection({
@@ -137,6 +138,7 @@ describe('desktop web SDK', () => {
       prepare: async () => {
         return { content: '', warnings: [] }
       },
+      preview: async () => {},
       submit,
     }
     const queue = createJobQueue(

@@ -52,7 +52,11 @@ export function jobOverviewState(job: DesktopJob): JobOverviewState {
 
 /** 判断任务是否正在由客户端处理，而非等待或已交给系统。 */
 export function isRunning(job: DesktopJob): boolean {
-  return job.status === 'rendering' || job.status === 'submitting'
+  return (
+    job.status === 'rendering' ||
+    job.status === 'previewing' ||
+    job.status === 'submitting'
+  )
 }
 
 /** 依据队列阶段对任务分组。 */
@@ -83,7 +87,9 @@ export function canActOnJob(job: DesktopJob, action: JobAction): boolean {
     case 'cancel':
       return (
         !job.cancelPending &&
-        (job.status === 'queued' || job.status === 'rendering')
+        (job.status === 'queued' ||
+          job.status === 'rendering' ||
+          job.status === 'previewing')
       )
     case 'pause':
       return jobState(job) === 'queued'
@@ -174,6 +180,7 @@ export function jobStatusTheme(
       return 'warning'
     case 'failed':
       return 'danger'
+    case 'previewing':
     case 'rendering':
     case 'submitting':
       return 'primary'

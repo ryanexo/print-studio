@@ -11,9 +11,12 @@ const emit = defineEmits<{ retry: [] }>()
 <template>
   <slot v-if="ready" />
   <client-hint v-else-if="loading" class="px-4 py-3" role="status">
-    {{ trans('client.workspace.statusLoading') }}
+    {{ trans('client.configuration.preferencesLoading') }}
   </client-hint>
-  <div v-else class="px-4 py-3">
+  <div v-else class="flex flex-wrap items-center gap-2 px-4 py-3">
+    <client-hint role="status">
+      {{ trans('client.configuration.preferencesLoadFailed') }}
+    </client-hint>
     <t-button theme="default" variant="outline" @click="emit('retry')">
       {{ trans('client.logs.refresh') }}
     </t-button>

@@ -69,6 +69,9 @@ function executor(): PrintExecutor {
     async prepare() {
       return { content: '<html></html>', warnings: [] }
     },
+    async preview() {
+      return undefined
+    },
     async submit() {
       return undefined
     },
@@ -76,6 +79,63 @@ function executor(): PrintExecutor {
 }
 
 describe('print job queue', () => {
+  it('waits for explicit preview confirmation by default and bypasses it only for silent jobs', async () => {
+    const execute = executor()
+    let confirm = () => {}
+    execute.preview = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          confirm = resolve
+        }),
+    )
+    execute.submit = vi.fn(execute.submit)
+    const queue = createJobQueue(repository(), execute)
+    const first = queue.submit('desktop', request())
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', first.id)?.status).toBe('previewing'),
+    )
+    expect(execute.submit).not.toHaveBeenCalled()
+    confirm()
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', first.id)?.status).toBe('submitted'),
+    )
+    const second = queue.submit('desktop', {
+      ...request(),
+      idempotencyKey: 'silent',
+      options: { mode: 'silent' },
+    })
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', second.id)?.status).toBe('submitted'),
+    )
+    expect(execute.preview).toHaveBeenCalledOnce()
+    expect(execute.submit).toHaveBeenCalledTimes(2)
+    await queue.stop()
+  })
+
+  it('cancels the active preview and never submits its output', async () => {
+    const execute = executor()
+    execute.preview = vi.fn(
+      (_prepared, _request, signal) =>
+        new Promise<void>((_resolve, reject) => {
+          signal.addEventListener(
+            'abort',
+            () => reject(new PrintCanceledError()),
+            { once: true },
+          )
+        }),
+    )
+    execute.submit = vi.fn(execute.submit)
+    const queue = createJobQueue(repository(), execute)
+    const job = queue.submit('desktop', request())
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', job.id)?.status).toBe('previewing'),
+    )
+    queue.cancel('desktop', job.id)
+    expect(queue.get('desktop', job.id)?.status).toBe('canceled')
+    await queue.stop()
+    expect(execute.submit).not.toHaveBeenCalled()
+  })
+
   it('publishes job changes only after their repository write succeeds', async () => {
     const memory = repository()
     const onChange = vi.fn(() => {
@@ -571,7 +631,11 @@ describe('print job queue', () => {
       expect(() =>
         queue.submit('web:a', { ...nextRequest, copies: 2 }),
       ).toThrow('Idempotency key already belongs to a different request')
-      expect(queue.submit('web:b', request()).id).not.toBe(job.id)
+      const newJob = queue.submit('web:b', request())
+      expect(newJob.id).not.toBe(job.id)
+      await vi.waitFor(() =>
+        expect(queue.get('web:b', newJob.id)?.status).toBe('submitted'),
+      )
       await queue.stop()
       expect(execute.submit).toHaveBeenCalledTimes(2)
     } finally {

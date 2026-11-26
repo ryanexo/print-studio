@@ -23,14 +23,18 @@ export type {
   PrintDocument,
   PrinterInfo,
   PrintJob,
+  PrintPageRange,
   PrintPayload,
   PrintRequest,
+  PrintScaling,
   PrintSettings,
 } from './protocol/print.js'
 export {
+  paperNames,
   parsePrintPayload,
   parsePrintRequest,
   parsePrintSettings,
+  selectPrintPages,
 } from './protocol/print.js'
 export type { MethodAccess, Procedure } from './protocol/procedure.js'
 export { PROTOCOL_VERSION } from './protocol/version.js'

@@ -6,6 +6,7 @@ const toneClasses: Record<string, string | undefined> = {
   cancelPending: 'bg-client-warning-bg text-warning',
   failed: 'bg-client-danger-bg text-danger',
   paused: 'bg-client-warning-bg text-warning',
+  previewing: 'bg-accent-soft text-accent',
   rendering: 'bg-accent-soft text-accent',
   submitted: 'bg-client-success-bg text-success',
   submitting: 'bg-accent-soft text-accent',

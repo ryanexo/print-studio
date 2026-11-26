@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 
 import { trans } from '@/renderer/locales/runtime'
 import {
-  ClientButton,
+  ButtonGroup,
   ClientCard,
   ClientHeading,
   ClientHint,
@@ -65,18 +65,27 @@ function exportLogs(): void {
       :title="trans('client.logs.title')"
       :description="trans('client.logs.scope')"
     >
-      <div class="flex flex-wrap gap-2">
-        <client-button
-          :disabled="logsStatus === 'loading'"
-          :label="trans('client.logs.refresh')"
-          @click="run(refreshLogs)"
-        />
-        <client-button
-          :disabled="logsStatus !== 'ready' || !entries.length"
-          :label="trans('client.logs.export')"
-          @click="exportLogs"
-        />
-      </div>
+      <button-group
+        :actions="[
+          {
+            disabled: logsStatus === 'loading',
+            id: 'logs-refresh',
+            onClick: () => run(refreshLogs),
+            text: trans('client.logs.refresh'),
+            theme: 'default',
+            variant: 'outline',
+          },
+          {
+            disabled: logsStatus !== 'ready' || !entries.length,
+            id: 'logs-export',
+            onClick: exportLogs,
+            text: trans('client.logs.export'),
+            theme: 'default',
+            variant: 'outline',
+          },
+        ]"
+        size="medium"
+      />
     </client-heading>
     <div class="flex flex-wrap items-center gap-2">
       <t-input
@@ -111,6 +120,7 @@ function exportLogs(): void {
         :data-search-value="entry"
         class="border-b border-edge py-3 [overflow-wrap:anywhere] last:border-b-0"
         data-search-kind="log"
+        data-selectable-text
         tabindex="-1"
       >
         {{ entry }}

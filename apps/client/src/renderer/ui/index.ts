@@ -1,5 +1,4 @@
 export { default as ClientBadge } from './client-badge.vue'
-export { default as ClientButton } from './client-button.vue'
 export { default as ClientForm } from './client-form.vue'
 export { default as ClientHeading } from './client-heading.vue'
 export { default as ClientHint } from './client-hint.vue'

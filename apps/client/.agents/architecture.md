@@ -44,6 +44,7 @@
 
 - Renderer 提交的数据一律视为不可信。Main 按操作校验参数结构、范围、目标资源及权限，TypeScript 类型不能替代运行时检查。发送者身份来自实际 `webContents`、主 frame、登记 URL 与窗口角色。禁止接受 Renderer 自报的窗口身份或权限。
 - 窗口保持 `contextIsolation` 和 `sandbox`，禁用 `nodeIntegration`。Preload 通过 `contextBridge` 提供最小业务 API，禁止暴露原始 IPC、Electron 对象或任意执行能力。只向允许接收的角色发送事件。
+- 打印预览使用单独的窗口角色及 preload，仅允许已登记窗口主 frame 读取本次产物、确认打印或报告预览失败；此角色不具有工作区或受管页面的通用 IPC 权限。
 - 工作区和受管页面使用独立的角色与 Preload。当前受管页面从注册表选取打包 HTML 入口，Main 校验页面、窗口和消息目标。外部网页走 WebSocket 协议，禁止加载到具有内部 IPC 权限的窗口。新增 URL 或文件入口必须限制协议、来源、导航和授权范围，并防止路径穿越。
 - 网页打印经本机 WebSocket 协议适配进入任务队列。配对、认证与撤销沿用协议和信任存储。配对成功时按协议发放令牌，SQLite 保存令牌摘要。IPC 返回值只包含调用方所需的数据。禁止在普通诊断日志记录令牌、令牌摘要、私钥或完整凭据。
 

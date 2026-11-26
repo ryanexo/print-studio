@@ -10,6 +10,7 @@ import type { openTrustStore } from '../infrastructure/storage/trust'
 import type { createDesktopWindow } from '../interaction/desktop-window'
 import type { createIpcManager } from '../interaction/ipc-manager'
 import type { createNotificationManager } from '../interaction/notification-manager'
+import type { createPrintPreview } from '../interaction/print-preview'
 import type { createDesktopTray } from '../interaction/tray'
 import type { createWindowManager } from '../interaction/window-manager'
 import type { manageConnection } from '../services/connection'
@@ -41,6 +42,7 @@ export interface ClientServices {
   pairingApproval: ReturnType<typeof createPairingApproval>
   preferences: ReturnType<typeof createPreferenceService>
   printerSelection: ReturnType<typeof createPrinterSelection>
+  printPreview: ReturnType<typeof createPrintPreview>
   queue: ReturnType<typeof createJobQueue>
   repository: ReturnType<typeof openJobRepository>
   tray: ReturnType<typeof createDesktopTray>

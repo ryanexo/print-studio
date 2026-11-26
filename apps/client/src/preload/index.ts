@@ -13,6 +13,9 @@ const api: DesktopApi = {
   actOnJob(action, id, overrides) {
     return ipc.invoke('jobs:action', { action, id, overrides })
   },
+  clearLogs() {
+    return ipc.invoke('logs:clear')
+  },
   completePairingApproval(id, approved) {
     return ipc.invoke('pairing:approval:complete', { approved, id })
   },

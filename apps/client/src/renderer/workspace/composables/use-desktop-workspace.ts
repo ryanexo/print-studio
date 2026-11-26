@@ -1,3 +1,5 @@
+import type { PrintRequest } from '@printstack/print-protocol'
+
 import { parsePrintRequest } from '@printstack/print-protocol'
 import {
   createBuiltinElementRegistry,
@@ -72,6 +74,7 @@ export function useDesktopWorkspace(
 ) {
   const printers = ref<PrinterInfo[]>([])
   const selectedPrinter = ref('')
+  const lastQuickPrint = ref<{ copies: number; printerName: string }>()
   const printerSelection = ref<null | PrinterSelection>(null)
   const pairingApproval = ref<null | PairingApproval>(null)
   const generalSettings = ref<GeneralPreferences>()
@@ -333,6 +336,13 @@ export function useDesktopWorkspace(
     return result
   }
 
+  /** 清理诊断日志后刷新工作区列表及搜索数据。 */
+  async function clearLogs(): Promise<void> {
+    await generalUpdates
+    await desktop.clearLogs()
+    await refreshLogs()
+  }
+
   async function refreshLogs(): Promise<void> {
     const version = ++logsVersion
     logsStatus.value = 'loading'
@@ -444,6 +454,26 @@ export function useDesktopWorkspace(
     await refresh()
   }
 
+  /** 复核打印机后提交本地模板任务；成功入队不代表已经出纸。 */
+  async function submitQuickPrint(request: PrintRequest) {
+    const { copies, printerName } = request
+    const current = await refreshPrinters(true)
+    if (
+      !isListedPrinter(
+        printerName,
+        current ?? printers.value,
+        printersStatus.value === 'ready',
+      ) ||
+      disposed
+    ) {
+      throw new Error(trans('client.jobs.printersUnavailable'))
+    }
+    const job = await desktop.submit(request)
+    lastQuickPrint.value = { copies, printerName }
+    void refreshJobs()
+    return job
+  }
+
   async function createPairing(): Promise<void> {
     await desktop.createPairing()
     await router.push({ name: 'connection' })
@@ -517,6 +547,16 @@ export function useDesktopWorkspace(
     await update
   }
 
+  /** 重新连接监听服务并刷新状态，调用方决定是否切换页面。 */
+  async function reconnectService(): Promise<void> {
+    markServiceLoading()
+    try {
+      await desktop.reconnect()
+    } finally {
+      await finishServiceTransition()
+    }
+  }
+
   async function menuAction(
     action: 'job-issues' | 'overview' | MenuAction,
   ): Promise<void> {
@@ -562,12 +602,7 @@ export function useDesktopWorkspace(
         await refresh()
         break
       case 'reconnect':
-        markServiceLoading()
-        try {
-          await desktop.reconnect()
-        } finally {
-          await finishServiceTransition()
-        }
+        await reconnectService()
         await router.push({ name: 'connection' })
         break
       case 'test-page':
@@ -620,6 +655,7 @@ export function useDesktopWorkspace(
 
   return {
     actOnJobs,
+    clearLogs,
     closeWindow,
     completePairingApproval,
     completePrinterSelection,
@@ -634,6 +670,7 @@ export function useDesktopWorkspace(
     jobsBusy,
     jobsStatus,
     jobsUpdatedAt,
+    lastQuickPrint,
     loadGeneralSettings,
     loadPrintSettings,
     logs,
@@ -649,6 +686,7 @@ export function useDesktopWorkspace(
     printersStatus,
     printSettings,
     printTestPage,
+    reconnectService,
     refresh,
     refreshJobs,
     refreshLogs,
@@ -666,6 +704,7 @@ export function useDesktopWorkspace(
     serviceStatus,
     setTheme: desktop.setTheme,
     showPrinters,
+    submitQuickPrint,
     testListener: desktop.testListener,
     themeMode,
     viewLogs,

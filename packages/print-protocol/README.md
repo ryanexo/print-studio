@@ -14,11 +14,9 @@ Print Studio 与桌面客户端共用的打印协议和 SDK。业务网页可通
 
 ## 扩展协议
 
-- `src/protocol/methods/` 按功能声明方法名、访问条件和参数及结果解码器。`handshake` 可在握手前调用，`negotiated` 要求已握手且当前没有认证或待审批配对，`authenticated` 要求有效信任。
-- `src/rpc/` 处理文本信封、请求关联、超时、发送限制和分派。`parseRequest()` 解析信封，方法注册和访问条件在分派时检查。宿主返回值违反契约时，服务返回 `INTERNAL_ERROR` 并报告诊断。
-- `src/sdk/` 组装会话和打印能力。在 `sdk/server/handlers.ts` 绑定新方法的处理器，并按需为客户端添加操作。`src/adapters/` 负责 WebSocket 及浏览器存储。
+开发约束与扩展流程见 [AGENTS.md](AGENTS.md)。WebSocket 信封、方法表、版本和错误码见[桌面打印连接 API](../../apps/client/api.md#websocket-协议)。
 
-WebSocket 信封、方法表、版本和错误码见[桌面打印连接 API](../../apps/client/api.md#websocket-协议-v1)。
+当前会话的访问级别：`handshake` 可在握手前调用，`negotiated` 要求已握手且当前没有认证或待审批配对，`authenticated` 要求有效信任。宿主返回值违反契约时，服务返回 `INTERNAL_ERROR` 并报告诊断。
 
 ## 初始化限制
 
@@ -39,13 +37,13 @@ WebSocket 信封、方法表、版本和错误码见[桌面打印连接 API](../
 
 网页 SDK 可通过 `timing` 设置 `connectTimeoutMs`（默认 10000）、`requestTimeoutMs`（15000）、`pairingTimeoutMs`（125000）、`heartbeatIntervalMs`（15000）、`reconnectDelayMs`（3000）和 `maxReconnectDelayMs`（30000），均为毫秒正整数，`maxReconnectDelayMs` 不得小于 `reconnectDelayMs`。自动重连从 `reconnectDelayMs` 起，随连续失败次数逐次翻倍，最长为 `maxReconnectDelayMs`；握手成功后恢复初始间隔，`connect()` 和 `reconnect()` 始终立即尝试。这些是网页本地等待时间，不改变桌面服务的限制。
 
-## 0.1 协议 v1 接入变更
+## 接入约定
 
-- `PROTOCOL_VERSION` 升级为 5；握手协议不一致时失败。含 `idempotencyKey` 的打印请求从拒绝改为合法，属 breaking 变化，双端须同版本发布。
-- 新增方法：`jobs.cancel`（取消排队/渲染中的任务，已提交系统的任务返回 `JOB_NOT_CANCELLABLE`）、`jobs.list`（按信任隔离查询快照，支持 `limit`/`status`）、`jobs.watch`/`jobs.unwatch`（订阅/退订 `jobs.changed` 事件帧）。
+- 当前 `PROTOCOL_VERSION` 为 2；握手协议不一致时失败，双端须使用相同协议版本。
+- 任务方法：`jobs.cancel`（取消排队、渲染或等待预览确认的任务，已提交系统的任务返回 `JOB_NOT_CANCELLABLE`）、`jobs.list`（按信任隔离查询快照，支持 `limit`/`status`）、`jobs.watch`/`jobs.unwatch`（订阅/退订 `jobs.changed` 事件帧）。
 - 事件帧：服务端可推送 `{"event":"jobs.changed","params":{}}`；`parseEvent()` 校验信封，`publishJobsChanged(trustId)` 按连接节流合并推送。RPC 客户端把无 `id` 的事件帧交给 `onEvent` 钩子。
 - 幂等键：`PrintPayload.idempotencyKey` 可选（1–128 字符），提交时优先于提交令牌；客户端 `PrintOptions.idempotencyKey` 省略时由 SDK 为每次 `submit()` 生成。自动重试复用原请求与键，收到 `SUBMISSION_TOKEN_INVALID` 时重新预留令牌。浏览器按连接地址和信任保存未确认的键及打印机名称，不保存请求内容。可用 `listPendingSubmissions()` 取得标识，再向原打印机提交原请求并传回该键；确认放弃恢复时调用 `forgetPendingSubmission(key)`。
-- 执行参数：网页 `submit()` 的 `options` 与 `PrintPayload.options` 支持 `duplex`、`pageRanges`（1 起闭区间）、`paperName`（`A0`–`A6`、`Legal`、`Letter`、`Tabloid`）与 `scaleFactor`（10–200），由宿主映射到平台能力。`content` 支持 `html`/`pdf` 直接内容（base64），与模板互斥，直接内容可省略 `input`。
+- 执行参数：`submit()` 的 `options` 使用 `PrintSettings`。协议 v2 支持预览（默认）和静默打印、灰度、页码范围、奇偶页、比例、双面、纸型和方向。原 `scaleFactor` 改为 `scaling: { mode: 'custom', percent }`。完整参数见[打印参数](../../apps/client/api.md#打印参数)。`content` 支持 `html`/`pdf` 直接内容（base64），与模板互斥，直接内容可省略 `input`。
 - 客户端支持 `cancelJob()`、`listJobs()`、`watchJobs()`、`unwatchJobs()` 与 `onJobChanged` 回调。重连后恢复订阅并通知一次；服务未提供 `jobs.watch` 时，SDK 每 2 秒调用同一回调，由调用方查询快照。回调异常交给 `onError`，不关闭连接。`PrinterInfo.options` 携带平台设备能力键值。
 
 ## 0.2 接入变更

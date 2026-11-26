@@ -69,10 +69,10 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
   const uiDirectory = resolve(root, 'dist', 'ui')
   let disposed = false
 
-  /** 解析工作区的固定入口，供加载和 IPC 校验共用。 */
-  function getBuiltinPageUrl(role: 'workspace'): string {
+  /** 解析内置页面的固定入口，供加载和 IPC 校验共用。 */
+  function getBuiltinPageUrl(role: 'print-preview' | 'workspace'): string {
     const { file } = windowRoles[role]
-    return developmentOrigin
+    return role === 'workspace' && developmentOrigin
       ? new URL(file, developmentOrigin).href
       : pathToFileURL(join(uiDirectory, file)).href
   }
@@ -218,7 +218,7 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
       role: options.role,
       type,
       url:
-        options.role === 'workspace'
+        options.role === 'workspace' || options.role === 'print-preview'
           ? getBuiltinPageUrl(options.role)
           : undefined,
       window,
@@ -226,7 +226,10 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
     window.webContents.setWindowOpenHandler(() => {
       return { action: 'deny' }
     })
-    if (developmentOrigin && options.role === 'workspace') {
+    if (options.role === 'print-preview') {
+      window.webContents.on('will-navigate', (event) => event.preventDefault())
+      window.webContents.on('will-redirect', (event) => event.preventDefault())
+    } else if (developmentOrigin && options.role === 'workspace') {
       window.webContents.on('will-redirect', (event) => event.preventDefault())
     }
     window.on('closed', () => {
@@ -332,6 +335,13 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
       frame: Electron.WebFrameMain | null,
     ): string | undefined {
       return getSenderId(sender, frame, canReadWindowPreferences)
+    },
+    /** 只接受已登记预览页面的主 frame。 */
+    getPrintPreviewSender(
+      sender: Electron.WebContents,
+      frame: Electron.WebFrameMain | null,
+    ): string | undefined {
+      return getSenderId(sender, frame, (role) => role === 'print-preview')
     },
     hide(id: string): void {
       requireWindow(id).hide()

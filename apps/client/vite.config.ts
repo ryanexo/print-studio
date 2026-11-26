@@ -17,6 +17,9 @@ export default defineConfig({
         'page-theme': fileURLToPath(
           new URL('./src/renderer/entries/page-theme.ts', import.meta.url),
         ),
+        'print-preview': fileURLToPath(
+          new URL('./windows/print-preview.html', import.meta.url),
+        ),
         render: fileURLToPath(
           new URL('./windows/render.html', import.meta.url),
         ),

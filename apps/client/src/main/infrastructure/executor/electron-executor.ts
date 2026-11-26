@@ -1,6 +1,7 @@
+import type { PrintSettings } from '@printstack/print-protocol'
 import type { BrowserWindow } from 'electron'
 
-import { isRecord } from '@printstack/print-protocol'
+import { DEFAULT_PRINT_LIMITS, isRecord } from '@printstack/print-protocol'
 import { session } from 'electron'
 import { once } from 'node:events'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
@@ -9,18 +10,19 @@ import { v7 as uuidv7 } from 'uuid'
 
 import type { PrinterInfo, PrintRequest } from '@/shared/contracts'
 
-import type { PrintExecutor } from '../../core/queue'
+import type { PreparedPrint, PrintExecutor } from '../../core/queue'
 import type { createWindowManager } from '../../interaction/window-manager'
 
 import { PrintCanceledError, PrintPreparationError } from '../../core/queue'
 import { PDF_PRINT_PARTITION } from '../../interaction/window-registry'
 import { getDefaultPrinter } from './default-printer'
+import { composePrintPdf } from './print-pdf'
 
 /** 渲染窗口与打印输出窗口的固定复用 ID。 */
 const RENDER_WINDOW_ID = 'print:render'
 const OUTPUT_WINDOW_ID = 'print:output'
 const PDF_WINDOW_ID = 'print:pdf'
-const PDF_VIEWER_URL = 'chrome-extension://mhjfbmdgcfjbbpaeojofoefgiehjai/'
+const PDF_VIEWER_URL = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/'
 
 /** 打印机列表缓存时长；手动刷新穿透缓存。 */
 const PRINTERS_TTL_MS = 5000
@@ -33,8 +35,12 @@ const DEFAULT_MAX_RENDER_BYTES = 20 * 1024 * 1024
 
 /** 执行器的超时与产物上限配置；各值为毫秒或字节的正整数。 */
 export interface ElectronExecutorOptions {
+  /** 对实际渲染形成的页面应用上限，包括直打和自动分页。 */
+  maxPages?: number
   /** 渲染产物允许的最大 UTF-8 字节数，默认 20 MiB。 */
   maxRenderBytes?: number
+  /** 在向设备提交前，使用预览交互确认已渲染的产物。 */
+  preview: PrintExecutor['preview']
   /** 在每个执行阶段开始时读取最新的超时。 */
   readTiming?: () => Pick<
     ElectronExecutorOptions,
@@ -49,7 +55,9 @@ export interface ElectronExecutorOptions {
 }
 
 /** 校验并解析执行器超时配置。 */
-function resolveExecutorTiming(options: ElectronExecutorOptions): {
+function resolveExecutorTiming(
+  options: Pick<ElectronExecutorOptions, 'renderTimeoutMs' | 'submitTimeoutMs'>,
+): {
   renderTimeoutMs: number
   submitTimeoutMs: number
 } {
@@ -68,18 +76,10 @@ interface ElectronPrinterInfo extends Electron.PrinterInfo {
   isDefault?: boolean
 }
 
-/** 协议双面取值到 Electron duplexMode 的映射。 */
-const duplexModes = {
-  'long-edge': 'longEdge',
-  none: 'simplex',
-  'short-edge': 'shortEdge',
-} as const
-
 /** 校验并解析渲染产物字节上限。 */
-function resolveMaxRenderBytes(value: number | undefined): number {
-  const limit = value ?? DEFAULT_MAX_RENDER_BYTES
-  if (!Number.isInteger(limit) || limit < 1) {
-    throw new RangeError('Render size limit must be a positive integer')
+function positiveRenderLimit(limit: number, label: string): number {
+  if (!Number.isSafeInteger(limit) || limit < 1) {
+    throw new RangeError(`${label} must be a positive integer`)
   }
   return limit
 }
@@ -92,8 +92,8 @@ export function createElectronExecutor(
     ReturnType<typeof createWindowManager>,
     'create' | 'destroy' | 'getNative'
   >,
-  options: ElectronExecutorOptions = {},
-): PrintExecutor & {
+  options: ElectronExecutorOptions,
+): PrintExecutor<ElectronPreparedPrint> & {
   dispose(): void
   /** 枚举系统打印机；`refresh` 为 `true` 时穿透列表缓存。 */
   listPrinters(refresh?: boolean): Promise<PrinterInfo[]>
@@ -103,7 +103,14 @@ export function createElectronExecutor(
   const readTiming = timingProvider
     ? () => resolveExecutorTiming(timingProvider())
     : () => defaultTiming
-  const maxRenderBytes = resolveMaxRenderBytes(options.maxRenderBytes)
+  const maxRenderBytes = positiveRenderLimit(
+    options.maxRenderBytes ?? DEFAULT_MAX_RENDER_BYTES,
+    'Render byte limit',
+  )
+  const maxPages = positiveRenderLimit(
+    options.maxPages ?? DEFAULT_PRINT_LIMITS.maxPages,
+    'Render page limit',
+  )
   const uiDirectory = resolve(options.uiDirectory ?? dirname(renderFile))
   const isolatedSession = session.fromPartition('print-renderer')
   const pdfSession = session.fromPartition(PDF_PRINT_PARTITION)
@@ -287,15 +294,9 @@ export function createElectronExecutor(
       : decoded.toString('base64')
   }
 
-  async function prepare(request: PrintRequest) {
+  /** 读取模板渲染产物及告警。 */
+  async function renderTemplate(request: PrintRequest): Promise<PreparedPrint> {
     const timing = readTiming()
-    // 直接打印内容跳过模板渲染窗口。
-    if (request.content) {
-      return {
-        content: decodeDirectContent(request.content),
-        warnings: [],
-      }
-    }
     if (!request.document) {
       throw new PrintPreparationError(
         'Print request requires a document or direct content',
@@ -348,188 +349,100 @@ export function createElectronExecutor(
     }
   }
 
-  /** 校验模板路径的页面尺寸并返回 Electron pageSize。 */
-  function resolvePageSize(request: PrintRequest): {
-    height: number
-    width: number
-  } {
-    if (!isRecord(request.document) || !Array.isArray(request.document.pages)) {
-      throw new PrintPreparationError('Invalid document page size')
-    }
-    const sizes = request.document.pages.map((page: unknown) => {
-      if (!isRecord(page)) {
-        throw new PrintPreparationError('Invalid document page size')
-      }
-      const layout = page
-      if (
-        typeof layout.width !== 'number' ||
-        typeof layout.height !== 'number'
-      ) {
-        throw new PrintPreparationError('Invalid document page size')
-      }
-      if (
-        layout.width < 10 ||
-        layout.width > 2000 ||
-        layout.height < 10 ||
-        layout.height > 2000
-      ) {
-        throw new PrintPreparationError('Unsupported document page size')
-      }
-      return {
-        height: Math.round(layout.height * 1000),
-        width: Math.round(layout.width * 1000),
-      }
-    })
-    const pageSize = sizes[0]
-    if (
-      !pageSize ||
-      sizes.some(
-        (size) =>
-          size.width !== pageSize.width || size.height !== pageSize.height,
+  /** 以 CSS 或默认 Letter 纸张分页；目标版面在 PDF 阶段独立调整。 */
+  async function renderHtmlPdf(html: string): Promise<Buffer> {
+    const window = createWindow('print-output', OUTPUT_WINDOW_ID, true)
+    const { renderTimeoutMs } = readTiming()
+    try {
+      const url = `data:text/html;charset=utf-8,${encodeURIComponent(html)}`
+      await withTimeout(
+        window.loadURL(url),
+        renderTimeoutMs,
+        'Print page load timed out',
       )
-    ) {
-      throw new PrintPreparationError(
-        'Mixed page sizes require separate print jobs',
+      return await withTimeout(
+        window.webContents.printToPDF({
+          margins: { bottom: 0, left: 0, right: 0, top: 0 },
+          preferCSSPageSize: true,
+          printBackground: true,
+        }),
+        renderTimeoutMs,
+        'PDF generation timed out',
       )
+    } catch (error) {
+      discardWindow(OUTPUT_WINDOW_ID)
+      throw error
     }
-    return pageSize
   }
 
-  /** 组装 Electron 打印参数；页码范围按 0 基闭区间换算。 */
-  function buildPrintOptions(
+  /** 生成两个打印模式共用的 PDF，确保页码基于实际分页结果。 */
+  async function prepare(
     request: PrintRequest,
-    pageCount: number | undefined,
-  ): Electron.WebContentsPrintOptions {
-    const settings = request.options ?? {}
-    let pageRanges: undefined | { from: number; to: number }[]
-    if (settings.pageRanges !== undefined) {
-      if (pageCount !== undefined) {
-        for (const range of settings.pageRanges) {
-          if (range.to > pageCount) {
-            throw new PrintPreparationError(
-              'Page range exceeds the document pages',
-            )
-          }
-        }
-      }
-      pageRanges = settings.pageRanges.map((range) => {
-        return { from: range.from - 1, to: range.to - 1 }
-      })
+  ): Promise<ElectronPreparedPrint> {
+    const direct = request.content
+    const rendered = direct
+      ? { content: decodeDirectContent(direct), warnings: [] }
+      : await renderTemplate(request)
+    const source =
+      direct?.type === 'pdf'
+        ? Buffer.from(rendered.content, 'base64')
+        : await renderHtmlPdf(rendered.content)
+    if (source.byteLength > maxRenderBytes) {
+      throw new PrintPreparationError('Rendered PDF exceeds the size limit')
+    }
+    const pdf = await composePrintPdf(source, request.options ?? {}, maxPages)
+    if (pdf.bytes.byteLength > maxRenderBytes) {
+      throw new PrintPreparationError('Composed PDF exceeds the size limit')
     }
     return {
-      ...(settings.duplex === undefined
-        ? {}
-        : { duplexMode: duplexModes[settings.duplex] }),
-      ...(pageRanges === undefined ? {} : { pageRanges }),
-      ...(settings.scaleFactor === undefined
-        ? {}
-        : { scaleFactor: settings.scaleFactor }),
+      content: Buffer.from(pdf.bytes).toString('base64'),
+      pages: pdf.pages,
+      sheet: pdf.sheet,
+      warnings: rendered.warnings,
     }
   }
 
-  /** 按内容类型构造加载地址。 */
-  function buildContentUrl(request: PrintRequest, content: string): string {
-    if (request.content?.type === 'pdf') {
-      return `data:application/pdf;base64,${content}`
-    }
-    return `data:text/html;charset=utf-8,${encodeURIComponent(content)}`
-  }
-
-  async function submit(content: string, request: PrintRequest): Promise<void> {
-    const timing = readTiming()
-    const pageSize =
-      request.options?.paperName ??
-      (request.content ? undefined : resolvePageSize(request))
-    let pageCount: number | undefined
-    if (Array.isArray(request.document?.pages)) {
-      pageCount = request.document.pages.length
-    }
-    const printOptions = buildPrintOptions(request, pageCount)
-    const url = buildContentUrl(request, content)
-    const isPdf = request.content?.type === 'pdf'
-    const windowId = isPdf ? PDF_WINDOW_ID : OUTPUT_WINDOW_ID
-    const window = createWindow(
-      isPdf ? 'print-pdf' : 'print-output',
-      windowId,
-      !isPdf,
-    )
-    const pdfLoad = new AbortController()
+  /** 加载已排版的 PDF，只有内置查看器就绪后才可调用设备。 */
+  async function loadOutput(window: BrowserWindow, url: string): Promise<void> {
+    const loading = new AbortController()
     try {
-      try {
-        if (isPdf) {
-          activePdfUrl = url
-        }
-        const pdfReady = isPdf
-          ? once(window.webContents, '-pdf-ready-to-print', {
-              signal: pdfLoad.signal,
-            })
-          : undefined
-        await withTimeout(
-          Promise.all([pdfReady, window.loadURL(url)]),
-          timing.renderTimeoutMs,
-          'Print page load timed out',
-        )
-      } catch (error) {
-        throw new PrintPreparationError(
-          error instanceof Error ? error.message : 'Print page failed to load',
-        )
-      }
-      await new Promise<void>((resolve, reject) => {
-        let settled = false
-        const timeout = setTimeout(() => {
-          if (!settled) {
-            settled = true
-            reject(new Error('System print request timed out'))
-          }
-        }, timing.submitTimeoutMs)
-        try {
-          window.webContents.print(
-            {
-              ...printOptions,
-              copies: request.copies,
-              deviceName: request.printerName,
-              margins: { marginType: 'none' },
-              ...(pageSize === undefined
-                ? { usePrinterDefaultPageSize: true }
-                : { pageSize }),
-              printBackground: true,
-              silent: true,
-            },
-            (success, failureReason) => {
-              if (settled) {
-                return
-              }
-              settled = true
-              clearTimeout(timeout)
-              if (success) {
-                resolve()
-              } else if (
-                (failureReason ?? '').trim().toLowerCase() ===
-                'print job canceled'
-              ) {
-                reject(new PrintCanceledError(failureReason))
-              } else {
-                reject(
-                  new Error(failureReason || 'System print request failed'),
-                )
-              }
-            },
-          )
-        } catch (error) {
-          settled = true
-          clearTimeout(timeout)
-          reject(error)
-        }
+      activePdfUrl = url
+      const ready = once(window.webContents, '-pdf-ready-to-print', {
+        signal: loading.signal,
       })
-    } catch (error) {
-      discardWindow(windowId)
-      throw error
+      await withTimeout(
+        Promise.all([ready, window.loadURL(url)]),
+        readTiming().renderTimeoutMs,
+        'Print page load timed out',
+      )
+    } catch (cause) {
+      const message =
+        cause instanceof Error ? cause.message : 'Print page failed to load'
+      throw new PrintPreparationError(message, { cause })
     } finally {
-      if (isPdf) {
-        pdfLoad.abort()
-        activePdfUrl = undefined
-        discardWindow(windowId)
-      }
+      loading.abort()
+    }
+  }
+
+  /** 使用已确认的文件和设备参数提交，不再次弹出可能覆盖参数的系统对话框。 */
+  async function submit(
+    prepared: ElectronPreparedPrint,
+    request: PrintRequest,
+  ): Promise<void> {
+    const window = createWindow('print-pdf', PDF_WINDOW_ID)
+    const url = `data:application/pdf;base64,${prepared.content}`
+    try {
+      await loadOutput(window, url)
+      const { submitTimeoutMs } = readTiming()
+      const settings = buildPrintOptions(prepared, request)
+      await withTimeout(
+        printWithSystem(window.webContents, settings),
+        submitTimeoutMs,
+        'System print request timed out',
+      )
+    } finally {
+      activePdfUrl = undefined
+      discardWindow(PDF_WINDOW_ID)
     }
   }
 
@@ -543,10 +456,64 @@ export function createElectronExecutor(
     },
     listPrinters,
     prepare,
+    preview: options.preview,
     submit,
   }
 }
 
+/** 已规范化的 PDF 以及驱动所需的纸张尺寸。 */
+interface ElectronPreparedPrint extends PreparedPrint {
+  sheet: { height: number; width: number }
+}
+
+const duplexModes = {
+  'long-edge': 'longEdge',
+  none: 'simplex',
+  'short-edge': 'shortEdge',
+} as const satisfies Record<NonNullable<PrintSettings['duplex']>, string>
+
+/** Electron 纸张尺寸单位为微米；横向由独立标志表达。 */
+function buildPrintOptions(
+  prepared: ElectronPreparedPrint,
+  request: PrintRequest,
+): Electron.WebContentsPrintOptions {
+  const { height, width } = prepared.sheet
+  const micronsPerPoint = 25_400 / 72
+  const shortSide = Math.round(Math.min(width, height) * micronsPerPoint)
+  const longSide = Math.round(Math.max(width, height) * micronsPerPoint)
+  const { options } = request
+  return {
+    color: !options?.grayscale,
+    copies: request.copies,
+    deviceName: request.printerName,
+    duplexMode: duplexModes[options?.duplex ?? 'none'],
+    landscape: width > height,
+    margins: { marginType: 'none' },
+    pageSize: { height: longSide, width: shortSide },
+    printBackground: true,
+    silent: true,
+  }
+}
+
+/** 将 Electron 回调转换为队列可识别的提交结果。 */
+function printWithSystem(
+  contents: Electron.WebContents,
+  settings: Electron.WebContentsPrintOptions,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    contents.print(settings, (success, failureReason) => {
+      if (success) {
+        resolve()
+      } else if (failureReason?.trim().toLowerCase() === 'print job canceled') {
+        reject(new PrintCanceledError(failureReason))
+      } else {
+        reject(new Error(failureReason || 'System print request failed'))
+      }
+    })
+  })
+}
+
+/** 限制异步宿主操作的等待时间，并在结束时清理计时器。 */
 async function withTimeout<T>(
   operation: Promise<T>,
   milliseconds: number,
