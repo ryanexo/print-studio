@@ -1,6 +1,6 @@
 import { PROTOCOL_VERSION } from '@printstack/print-protocol'
 import { execFile } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -23,6 +23,44 @@ function request(socket, id, method, params = {}) {
     socket.on('message', receive)
     socket.send(JSON.stringify({ id, method, params }))
   })
+}
+
+/** 检查每组设置是否为带分隔线的独立行，并验证控件排列。 */
+async function checkSettingsCard(page, title, count, stacked = false) {
+  const content = page
+    .getByRole('heading', { exact: true, name: title })
+    .locator('xpath=ancestor::section[@data-component="settings-section"]')
+    .locator('[data-component="settings-card-rows"]')
+  await content.evaluate(
+    (content, { count, stacked, title }) => {
+      const card = content.parentElement
+      const rows = [
+        ...content.querySelectorAll(':scope > [data-component="settings-row"]'),
+      ]
+      const bounds = card.getBoundingClientRect()
+      const aligned = rows.every((row) => {
+        const [label, control] = [...row.children].map((element) =>
+          element.getBoundingClientRect(),
+        )
+        const ordered = stacked
+          ? label.bottom <= control.top
+          : label.right <= control.left
+        return ordered && control.right < bounds.right
+      })
+      const hasDivider =
+        rows.length === 1 ||
+        parseFloat(getComputedStyle(rows[0]).borderBottomWidth) > 0
+      if (
+        rows.length !== count ||
+        !aligned ||
+        !hasDivider ||
+        parseFloat(getComputedStyle(card).borderTopWidth) === 0
+      ) {
+        throw new Error(`Invalid settings card layout: ${title}`)
+      }
+    },
+    { count, stacked, title },
+  )
 }
 
 /** 构造含一个非空内容页的 PDF，用于验证 Electron 查看器。 */
@@ -59,38 +97,10 @@ async function waitForClientWindow(app, file) {
   throw new Error(`Client window was not created: ${file}`)
 }
 
-/** 等待客户端创建原生模态窗口。 */
-async function waitForDialogWindow(app, errors) {
-  const page = await waitForClientWindow(app, 'dialog.html')
-  page.on('pageerror', (error) => errors.push(error.message))
-  return page
-}
-
-/** 等待对话框操作及其窗口关闭。 */
-async function finishDialog(page, action) {
-  await Promise.all([
-    page.waitForEvent('close'),
-    action().catch((error) => {
-      if (!page.isClosed()) {
-        throw error
-      }
-    }),
-  ])
-}
-
-/** 让未返回的对话框请求限时失败，避免冒烟测试一直等待。 */
-async function waitForDialogFailure(result, message) {
-  let timer
-  try {
-    return await Promise.race([
-      result,
-      new Promise((resolve, reject) => {
-        timer = setTimeout(() => reject(new Error(message)), 10_000)
-      }),
-    ])
-  } finally {
-    clearTimeout(timer)
-  }
+/** 执行弹层操作后等待它从工作区关闭。 */
+async function finishDialog(dialog, action) {
+  await action()
+  await dialog.waitFor({ state: 'hidden' })
 }
 
 /** 从命令面板执行工作区命令。 */
@@ -209,7 +219,7 @@ try {
     BrowserWindow.fromId(id)?.setSize(1440, 900)
   }, mainWindowId)
   const desktopMenu = window.getByRole('navigation', { name: '主菜单' })
-  await window.getByRole('heading', { name: '本地打印，一目了然' }).waitFor()
+  await window.getByRole('heading', { exact: true, name: '本地服务' }).waitFor()
   await app.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.fromId(id)?.minimize()
   }, mainWindowId)
@@ -249,7 +259,7 @@ try {
     workspaceStyles.activeBackground === 'rgba(0, 0, 0, 0)' ||
     workspaceStyles.activeWeight !== '600' ||
     workspaceStyles.headingSize !== '14px' ||
-    workspaceStyles.statusSize !== '11px'
+    parseFloat(workspaceStyles.statusSize) < 12
   ) {
     throw new Error(
       `Unexpected workspace styles: ${JSON.stringify(workspaceStyles)}`,
@@ -263,7 +273,34 @@ try {
   ) {
     throw new Error('Sidebar did not collapse')
   }
-  await desktopMenu.getByRole('button', { name: '展开侧栏' }).click()
+  const overviewLink = desktopMenu.getByRole('button', {
+    exact: true,
+    name: '工作台',
+  })
+  const overviewTooltip = window
+    .locator('.t-tooltip')
+    .filter({ hasText: '工作台' })
+  await window.mouse.move(500, 100)
+  await overviewLink.hover()
+  await overviewTooltip.waitFor()
+  const expandSidebar = desktopMenu.getByRole('button', { name: '展开侧栏' })
+  await expandSidebar.hover()
+  const sidebarTooltip = window
+    .locator('.t-tooltip')
+    .filter({ hasText: '展开侧栏' })
+  await sidebarTooltip.waitFor()
+  await window.mouse.move(500, 100)
+  await sidebarTooltip.waitFor({ state: 'hidden' })
+  await expandSidebar.hover()
+  await sidebarTooltip.waitFor()
+  await expandSidebar.click()
+  await window.locator('.t-tooltip').waitFor({ state: 'hidden' })
+  for (const name of ['工作台', '设置', '折叠侧栏']) {
+    await desktopMenu.getByRole('button', { exact: true, name }).hover()
+    if (await window.locator('.t-tooltip').isVisible()) {
+      throw new Error(`Expanded sidebar showed a tooltip for ${name}`)
+    }
+  }
   await window.keyboard.press(
     process.platform === 'darwin' ? 'Meta+K' : 'Control+K',
   )
@@ -761,26 +798,229 @@ try {
       throw new Error(`Job filter did not become active: ${label}`)
     }
   }
-  await desktopMenu.getByRole('button', { exact: true, name: '打印机' }).click()
+  await desktopMenu
+    .getByRole('button', { exact: true, name: '打印机管理' })
+    .click()
   await window
     .getByRole('heading', { exact: true, name: '系统打印机' })
     .waitFor()
   await window.getByRole('button', { exact: true, name: '刷新打印机' }).click()
-  await window
-    .getByRole('button', { exact: true, name: '保存打印设置' })
-    .waitFor()
+  await desktopMenu.getByRole('button', { exact: true, name: '设置' }).click()
+  const renderTimeout = window.getByRole('textbox', {
+    exact: true,
+    name: '渲染超时',
+  })
+  await renderTimeout.waitFor()
+  if (
+    (await renderTimeout.evaluate(
+      (input) => getComputedStyle(input).textAlign,
+    )) !== 'right'
+  ) {
+    throw new Error('The print timeout must be right aligned')
+  }
+  await window.getByText('毫秒', { exact: true }).first().waitFor()
+  await checkSettingsCard(window, '打印设置', 3)
+  await renderTimeout.fill('65000')
+  await renderTimeout.press('Enter')
+  await window.waitForFunction(
+    async () =>
+      (await window.desktop.getPrintPreferences()).renderTimeoutMs === 65000,
+  )
+  const policySelect = window.locator('.t-select').filter({
+    has: window.getByRole('textbox', { exact: true, name: '渲染警告策略' }),
+  })
+  if (
+    await policySelect.evaluate(
+      (element) => element.getBoundingClientRect().width > 241,
+    )
+  ) {
+    throw new Error('Warning policy select exceeds its compact width')
+  }
+  await policySelect.click()
+  await window.getByText('记录警告并继续打印', { exact: true }).click()
+  await window.waitForFunction(
+    async () =>
+      (await window.desktop.getPrintPreferences()).warningPolicy === 'allow',
+  )
+  await policySelect.click()
+  await window.getByText('阻止打印', { exact: true }).click()
+  await window.waitForFunction(
+    async () =>
+      (await window.desktop.getPrintPreferences()).warningPolicy === 'block',
+  )
+  const logging = window.getByRole('switch', { exact: true, name: '记录日志' })
+  const openLogs = window.getByRole('button', { exact: true, name: '打开目录' })
+  const chooseLogs = window.getByRole('button', {
+    exact: true,
+    name: '选择目录',
+  })
+  await logging.press('Space')
+  await window.waitForFunction(
+    async () => !(await window.desktop.getGeneralPreferences()).logging.enabled,
+  )
+  await Promise.all(
+    [openLogs, chooseLogs].map(async (action) => {
+      if (!(await action.isDisabled()))
+        throw new Error('Log directory action remains enabled')
+    }),
+  )
+  const logDirectory = window.getByRole('textbox', {
+    exact: true,
+    name: '日志目录',
+  })
+  if (!(await logDirectory.isDisabled()))
+    throw new Error('Log directory input remains enabled')
+  const rejectsDirectoryActions = await window.evaluate(async () => {
+    const calls = await Promise.allSettled([
+      window.desktop.openLogDirectory(),
+      window.desktop.selectLogDirectory(),
+      window.desktop.setGeneralPreferences({ kind: 'logDirectory', value: '' }),
+    ])
+    return calls.every((result) => result.status === 'rejected')
+  })
+  if (!rejectsDirectoryActions)
+    throw new Error('Host allowed directory operation with logs disabled')
+  await logging.click()
+  await window.waitForFunction(
+    async () => (await window.desktop.getGeneralPreferences()).logging.enabled,
+  )
+  const invalidLogDirectory = 'relative-log-directory'
+  await logDirectory.fill(invalidLogDirectory)
+  await logDirectory.press('Enter')
+  await window.getByText('无法保存日志目录。', { exact: false }).waitFor()
   await desktopMenu.getByRole('button', { exact: true, name: '工作台' }).click()
-  await window.getByRole('heading', { name: '本地打印，一目了然' }).waitFor()
-  await window.evaluate(() => window.desktop.setTheme('dark'))
+  await desktopMenu.getByRole('button', { exact: true, name: '设置' }).click()
+  if ((await logDirectory.inputValue()) !== invalidLogDirectory) {
+    throw new Error('The log directory draft was lost after leaving settings')
+  }
+  const customLogs = join(data, 'custom-logs')
+  await logDirectory.fill(customLogs)
+  await logDirectory.press('Enter')
+  await window.waitForFunction(
+    async (path) =>
+      (await window.desktop.getGeneralPreferences()).logging.directory === path,
+    customLogs,
+  )
+  await readFile(join(customLogs, 'client.log'), 'utf8')
+  await desktopMenu.getByRole('button', { exact: true, name: '工作台' }).click()
+  await window.getByRole('heading', { exact: true, name: '本地服务' }).waitFor()
+  const recentJobMetadata = window.locator('.client__recent-jobs article small')
+  await recentJobMetadata.first().waitFor()
+  const recentJobTextSizes = await recentJobMetadata.evaluateAll((items) =>
+    items.map((item) => parseFloat(getComputedStyle(item).fontSize)),
+  )
+  if (recentJobTextSizes.some((size) => size < 12)) {
+    throw new Error(`Recent job metadata is below 12px: ${recentJobTextSizes}`)
+  }
   await desktopMenu
-    .getByRole('button', { exact: true, name: '连接与配对' })
+    .getByRole('button', { exact: true, name: '运行日志' })
     .click()
+  await window.getByRole('textbox', { name: '搜索日志内容' }).fill('服务启动')
+  await window
+    .locator('[data-search-kind="log"]')
+    .filter({ hasText: '服务启动' })
+    .waitFor()
+  const logExportPath = join(data, 'smoke-logs.txt')
+  await app.evaluate(
+    ({ BrowserWindow }, { id, path }) => {
+      BrowserWindow.fromId(id)?.webContents.session.once(
+        'will-download',
+        (_event, item) => {
+          item.setSavePath(path)
+          item.once('done', (_doneEvent, state) => {
+            globalThis.logExportState = state
+          })
+        },
+      )
+    },
+    { id: mainWindowId, path: logExportPath },
+  )
+  await window
+    .getByRole('button', { exact: true, name: '导出当前结果' })
+    .click()
+  for (let attempt = 0; attempt < 40; attempt++) {
+    if (await app.evaluate(() => globalThis.logExportState)) {
+      break
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  const logExportState = await app.evaluate(() => globalThis.logExportState)
+  if (logExportState !== 'completed') {
+    throw new Error(`Diagnostic log export state: ${logExportState}`)
+  }
+  const exportedLogs = (await readFile(logExportPath, 'utf8'))
+    .trim()
+    .split(/\r?\n/)
+  if (
+    !exportedLogs.length ||
+    exportedLogs.some((entry) => !entry.includes('服务启动：'))
+  ) {
+    throw new Error('Diagnostic log export did not respect the search filter')
+  }
+  await desktopMenu.getByRole('button', { exact: true, name: '设置' }).click()
+  const themes = window.getByRole('radiogroup', { name: '主题模式' })
+  const primaryThemeHighlight = themes.locator('.t-radio-group__bg-block')
+  /** 校验实际渲染的选中背景使用品牌色，而不是默认控件底色。 */
+  async function checkThemeHighlight() {
+    const highlight = await primaryThemeHighlight.elementHandle()
+    await window.waitForFunction((element) => {
+      const brandSample = document.createElement('span')
+      brandSample.style.color = 'var(--td-brand-color)'
+      element.append(brandSample)
+      try {
+        return (
+          getComputedStyle(element).backgroundColor ===
+          getComputedStyle(brandSample).color
+        )
+      } finally {
+        brandSample.remove()
+      }
+    }, highlight)
+  }
+  await window.waitForFunction(
+    () => document.documentElement.getAttribute('theme-mode') === 'light',
+  )
+  await checkThemeHighlight()
+  await themes.locator('label').filter({ hasText: '深色' }).click()
+  await window.waitForFunction(
+    () => document.documentElement.getAttribute('theme-mode') === 'dark',
+  )
+  if (
+    !(await themes
+      .getByRole('radio', { exact: true, name: '深色' })
+      .isChecked())
+  ) {
+    throw new Error('Theme radio did not update after saving')
+  }
+  await checkThemeHighlight()
   await desktopMenu
-    .getByRole('button', { exact: true, name: '连接设置' })
+    .getByRole('button', { exact: true, name: '网页配对' })
     .click()
-  const address = window.getByRole('textbox', {
+  await desktopMenu.getByRole('button', { exact: true, name: '设置' }).click()
+  await window
+    .locator('.t-tabs__nav-item')
+    .getByText('连接设置', { exact: true })
+    .click()
+  await window.getByRole('button', { exact: true, name: '测试监听' }).click()
+  const messages = window.locator('.t-message')
+  await messages.getByText('本机可连接监听端口', { exact: true }).waitFor()
+  const endpoint = window.getByRole('textbox', { name: '监听地址与端口' })
+  const listenerDialog = window.getByRole('dialog', { name: '编辑网络监听' })
+  const address = listenerDialog.getByRole('textbox', {
     name: '监听地址（IPv4 或 IPv6）',
   })
+  const portInput = listenerDialog.getByRole('textbox', {
+    exact: true,
+    name: '端口',
+  })
+  const confirmListener = listenerDialog.getByRole('button', {
+    exact: true,
+    name: '确认',
+  })
+  await checkSettingsCard(window, '当前监听', 4)
+  await checkSettingsCard(window, '网络监听', 1)
+  await checkSettingsCard(window, 'TLS 加密', 2)
+  await checkSettingsCard(window, '允许的网页来源', 1)
   const isDeveloper = await window.evaluate(async () => {
     const state = await window.interaction.window.getShellState()
     return state.developer
@@ -790,10 +1030,9 @@ try {
     .waitFor({
       state: isDeveloper ? 'visible' : 'hidden',
     })
-  const portInput = window.getByRole('textbox', { exact: true, name: '端口' })
   const originInput = window.getByRole('textbox', {
     exact: true,
-    name: '允许的网页来源',
+    name: '网页来源',
   })
   await originInput.fill('https://print.example.com')
   await originInput.press('Enter')
@@ -801,20 +1040,68 @@ try {
     exact: true,
     name: '删除来源 https://print.example.com',
   })
+  const removeOriginDialog = window.getByRole('dialog', {
+    name: '删除网页来源？',
+  })
+  const confirmRemoveOrigin = removeOriginDialog.getByRole('button', {
+    exact: true,
+    name: '删除',
+  })
   await removeOrigin.click()
+  await removeOriginDialog
+    .getByRole('button', { exact: true, name: '取消' })
+    .click()
+  await removeOrigin.click()
+  await confirmRemoveOrigin.click()
   await removeOrigin.waitFor({ state: 'hidden' })
   await app.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.fromId(id)?.setSize(960, 600)
   }, mainWindowId)
   await window.waitForFunction(() => innerWidth === 960 && innerHeight === 600)
-  const origins = window.getByRole('region', { name: '允许的网页来源' })
+  await app.evaluate(({ BrowserWindow }, id) => {
+    BrowserWindow.fromId(id)?.webContents.setZoomFactor(1.5)
+  }, mainWindowId)
+  await window.waitForFunction(() => innerWidth === 640)
+  await checkSettingsCard(window, '网络监听', 1, true)
+  await checkSettingsCard(window, 'TLS 加密', 2, true)
+  await app.evaluate(({ BrowserWindow }, id) => {
+    BrowserWindow.fromId(id)?.webContents.setZoomFactor(1)
+  }, mainWindowId)
+  await window.waitForFunction(() => innerWidth === 960)
+  await window.evaluate(() => {
+    const tabs = document.querySelector('[data-sticky-tabs]')
+    const scroller = tabs?.parentElement?.parentElement
+    if (!tabs || !scroller)
+      throw new Error('Settings scrolling container missing')
+    scroller.scrollTop = 250
+    if (
+      scroller.scrollTop === 0 ||
+      getComputedStyle(scroller).scrollbarWidth !== 'none' ||
+      Math.abs(
+        tabs.getBoundingClientRect().top - scroller.getBoundingClientRect().top,
+      ) > 1
+    ) {
+      throw new Error(
+        'Settings tabs are not sticky in a scrollbar-free scroll container',
+      )
+    }
+  })
+  const origins = window
+    .locator('[data-component="settings-card-rows"]')
+    .getByRole('region', { name: '允许的网页来源' })
   for (let index = 0; index < 12; index += 1) {
     await originInput.fill(`https://print-${index}.example.com`)
     await originInput.press('Enter')
+    await window.waitForFunction(
+      () =>
+        document.querySelector('input[placeholder="https://print.example.com"]')
+          ?.value === '',
+    )
   }
   const longOrigin = `https://${'a'.repeat(60)}.${'b'.repeat(60)}.example.com`
   await originInput.fill(longOrigin)
   await originInput.press('Enter')
+  await origins.getByText(longOrigin, { exact: true }).waitFor()
   if (
     !(await origins.evaluate(
       (list) =>
@@ -832,6 +1119,7 @@ try {
     name: '删除来源 https://print-0.example.com',
   })
   await firstOrigin.press('Enter')
+  await confirmRemoveOrigin.click()
   await firstOrigin.waitFor({ state: 'hidden' })
   const nextOrigin = origins.getByRole('button', {
     exact: true,
@@ -842,253 +1130,182 @@ try {
   ) {
     throw new Error('Removing an origin did not move focus to its neighbor')
   }
-  await window.getByRole('button', { exact: true, name: '撤销更改' }).click()
+  for (const origin of [
+    ...Array.from(
+      { length: 11 },
+      (_, index) => `https://print-${index + 1}.example.com`,
+    ),
+    longOrigin,
+  ]) {
+    const remove = origins.getByRole('button', {
+      exact: true,
+      name: `删除来源 ${origin}`,
+    })
+    await remove.click()
+    await confirmRemoveOrigin.click()
+    await remove.waitFor({ state: 'hidden' })
+  }
   await origins.waitFor({ state: 'hidden' })
   await app.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.fromId(id)?.setSize(1440, 900)
   }, mainWindowId)
-  await address.fill('127.0.0.999')
-  await portInput.fill('65536')
-  for (const [input, expected] of [
-    [address, '127.0.0.999'],
-    [portInput, '65536'],
-  ]) {
-    await input.focus()
-    await window.keyboard.insertText('中文')
-    if ((await input.inputValue()) !== expected) {
-      throw new Error('Listener field accepted unsupported characters')
-    }
+  if ((await endpoint.getAttribute('readonly')) === null) {
+    throw new Error('Listener endpoint must be read-only outside the editor')
   }
-  await portInput.press('Enter')
-  await window.waitForFunction(() => {
-    const input = document.activeElement
-    return (
-      input instanceof HTMLInputElement &&
-      input.value === '127.0.0.999' &&
-      input.getAttribute('aria-invalid') === 'true'
-    )
+  const certificate = window.getByRole('textbox', {
+    exact: true,
+    name: 'TLS 证书路径',
   })
-  await window.getByRole('button', { exact: true, name: '撤销更改' }).click()
-  await portInput.fill('65536')
-  await window.getByRole('button', { exact: true, name: '保存配置' }).click()
-  await window.getByText('请输入 1–65535 之间的整数端口。').waitFor()
-  if (
-    !(await portInput.evaluate((input) => input === document.activeElement))
-  ) {
-    throw new Error('Invalid configuration did not focus the port field')
-  }
-  if ((await portInput.inputValue()) !== '65536') {
-    throw new Error('Invalid port input was not preserved for correction')
-  }
-  await window.getByRole('button', { exact: true, name: '撤销更改' }).click()
-  if ((await portInput.inputValue()) !== String(port)) {
-    throw new Error('Reset did not restore the saved port')
-  }
-  await address.selectText()
-  await address.click({ button: 'right' })
+  await certificate.fill('example.pem')
+  await certificate.selectText()
+  await certificate.click({ button: 'right' })
   const contextMenu = window.getByRole('menu')
   await contextMenu.waitFor()
   await window.keyboard.press('Escape')
   await contextMenu.waitFor({ state: 'hidden' })
-  await address.click({ button: 'right' })
+  await certificate.click({ button: 'right' })
   await window.getByRole('menuitem', { name: '复制' }).click()
   const copied = await app.evaluate(({ clipboard }) => clipboard.readText())
-  if (copied !== '127.0.0.1') {
+  if (copied !== 'example.pem') {
     throw new Error(`Unexpected copied text: ${copied}`)
   }
-  await address.fill('127.0.0.2')
-  await desktopMenu
-    .getByRole('button', { exact: true, name: '连接与配对' })
-    .click()
-  await desktopMenu
-    .getByRole('button', { exact: true, name: '连接设置' })
-    .click()
-  if ((await address.inputValue()) !== '127.0.0.2') {
-    throw new Error('Configuration edits did not persist when switching panels')
+  await certificate.fill('')
+  await endpoint.press('Enter')
+  await address.fill('127.0.0.999')
+  await portInput.fill('65536')
+  await confirmListener.click()
+  await listenerDialog
+    .getByText('请输入有效的 IPv4 或 IPv6 地址，不支持通配地址。')
+    .waitFor()
+  await listenerDialog.getByText('请输入 1–65535 之间的整数端口。').waitFor()
+  if ((await portInput.inputValue()) !== '65536') {
+    throw new Error('Invalid port was not preserved for correction')
   }
+  const candidate = createServer()
+  await new Promise((resolve, reject) => {
+    candidate.once('error', reject)
+    candidate.listen(0, '127.0.0.1', resolve)
+  })
+  const candidatePort = candidate.address().port
+  await new Promise((resolve, reject) =>
+    candidate.close((error) => (error ? reject(error) : resolve())),
+  )
   await address.fill('127.0.0.1')
+  await portInput.fill(String(candidatePort))
+  await listenerDialog
+    .getByRole('button', { exact: true, name: '测试' })
+    .click()
+  await messages.getByText('新端点可以在本机监听。').waitFor()
+  if (
+    (await portInput.evaluate((input) => getComputedStyle(input).textAlign)) ===
+    'right'
+  ) {
+    throw new Error('The listener port must not be right aligned')
+  }
+  const activePort = await window.evaluate(
+    async () => (await window.desktop.serverInfo()).config.port,
+  )
+  if (
+    activePort !== port ||
+    (await endpoint.inputValue()) !== `127.0.0.1:${port}`
+  ) {
+    throw new Error('Testing changed the running listener or draft')
+  }
+  await listenerDialog
+    .getByRole('button', { exact: true, name: '取消' })
+    .click()
+  await listenerDialog.waitFor({ state: 'hidden' })
+  await window.waitForFunction(
+    () => document.activeElement?.getAttribute('aria-haspopup') === 'dialog',
+  )
+  if ((await endpoint.inputValue()) !== `127.0.0.1:${port}`) {
+    throw new Error('Cancelling the editor changed the draft')
+  }
+  await endpoint.click()
+  await portInput.fill(String(candidatePort))
+  await confirmListener.click()
+  await listenerDialog.waitFor({ state: 'hidden' })
+  await window.waitForFunction(
+    (value) =>
+      document.querySelector('input[aria-haspopup="dialog"]')?.value === value,
+    `127.0.0.1:${candidatePort}`,
+  )
   await desktopMenu
-    .getByRole('button', { exact: true, name: '连接与配对' })
+    .getByRole('button', { exact: true, name: '网页配对' })
+    .click()
+  await desktopMenu.getByRole('button', { exact: true, name: '设置' }).click()
+  await window
+    .locator('.t-tabs__nav-item')
+    .getByText('连接设置', { exact: true })
+    .click()
+  await window.waitForFunction(
+    (value) =>
+      document.querySelector('input[aria-haspopup="dialog"]')?.value === value,
+    `127.0.0.1:${candidatePort}`,
+  )
+  if (
+    (await window.evaluate(() => window.desktop.serverInfo())).config.port !==
+    candidatePort
+  ) {
+    throw new Error('Confirming an endpoint did not apply the new listener')
+  }
+  await endpoint.click()
+  await portInput.fill(String(port))
+  await confirmListener.click()
+  await window.waitForFunction(
+    (value) =>
+      document.querySelector('input[aria-haspopup="dialog"]')?.value === value,
+    `127.0.0.1:${port}`,
+  )
+  await desktopMenu
+    .getByRole('button', { exact: true, name: '网页配对' })
     .click()
   await runCommand(window, '版本信息')
-  const versionWindow = await waitForDialogWindow(app, errors)
-  const versionRequest = await versionWindow.evaluate(() =>
-    window.desktopDialog.getRequest(),
-  )
-  if (
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-      versionRequest.id,
-    )
-  ) {
-    throw new Error('Dialog request did not use a UUID v7')
-  }
-  await versionWindow.waitForFunction(
-    () => document.documentElement.getAttribute('theme-mode') === 'dark',
-  )
-  const version = versionWindow.getByRole('dialog', { name: '版本信息' })
+  const version = window.getByRole('dialog', { name: '版本信息' })
   await version.waitFor()
-  const closePosition = await versionWindow.evaluate(() => {
-    const button = document.querySelector('.window-titlebar__control--close')
-    if (!button) {
-      throw new Error('Dialog close button is missing')
-    }
-    const bounds = button.getBoundingClientRect()
-    const header = button.closest('.window-titlebar')
-    return {
-      height: header && getComputedStyle(header).height,
-      right: bounds.right,
-      width: window.innerWidth,
-    }
-  })
-  if (
-    closePosition.height !== '42px' ||
-    closePosition.width - closePosition.right > 32
-  ) {
-    throw new Error(
-      `Dialog close button is misplaced: ${JSON.stringify(closePosition)}`,
-    )
-  }
-  await app.evaluate(({ BrowserWindow }, id) => {
-    const child = BrowserWindow.getAllWindows().find(
-      (entry) => entry.getParentWindow()?.id === id && entry.isModal(),
-    )
-    if (
-      !child ||
-      !['#1a2330', '#ff1a2330'].includes(
-        child.getBackgroundColor().toLowerCase(),
-      )
-    ) {
-      throw new Error(
-        `Dialog native background does not match the dark theme: ${child?.getBackgroundColor()}`,
-      )
-    }
-    const [width, height] = child.getContentSize()
-    child.setContentSize(width, height + 80)
-    child.setContentSize(width, height)
-  }, mainWindowId)
-  const modal = await app.evaluate(
-    ({ BrowserWindow }, { id, platform }) => {
-      const parent = BrowserWindow.fromId(id)
-      const child = BrowserWindow.getAllWindows().find((entry) => {
-        return entry.getParentWindow()?.id === id && entry.isModal()
-      })
-      if (!parent || !child) {
-        throw new Error('Native modal child was not found')
-      }
-      let childMoved = true
-      let parentMoved = false
-      if (platform === 'win32') {
-        const parentPosition = parent.getPosition()
-        const position = child.getPosition()
-        child.setPosition(position[0] + 60, position[1] + 40)
-        const nextPosition = child.getPosition()
-        const nextParentPosition = parent.getPosition()
-        childMoved =
-          nextPosition[0] === position[0] + 60 &&
-          nextPosition[1] === position[1] + 40
-        parentMoved =
-          nextParentPosition[0] !== parentPosition[0] ||
-          nextParentPosition[1] !== parentPosition[1]
-      }
-      return {
-        childMoved,
-        modal: child.isModal(),
-        parentEnabled: parent.isEnabled(),
-        parentMoved,
-      }
-    },
-    { id: mainWindowId, platform: process.platform },
+  const modalCount = await app.evaluate(
+    ({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().filter((entry) => entry.isModal()).length,
   )
   if (
-    !modal.modal ||
-    (process.platform === 'win32' &&
-      (modal.parentEnabled || !modal.childMoved || modal.parentMoved))
+    modalCount ||
+    (await window.locator('main').getAttribute('inert')) === null
   ) {
     throw new Error(
-      `Native modal did not block its parent: ${JSON.stringify(modal)}`,
+      'The dialog must block the workspace without a native modal',
     )
   }
-  const restricted = await versionWindow.evaluate(() => {
-    return (
-      typeof window.desktop === 'undefined' && Boolean(window.desktopDialog)
+  const card = version.locator('.client-dialog-card')
+  const viewport = await window.evaluate(() => ({
+    height: innerHeight,
+    width: innerWidth,
+  }))
+  await window.setViewportSize({ height: 260, width: 360 })
+  const before = await card.boundingBox()
+  if (
+    !before ||
+    before.x < 0 ||
+    before.y < 0 ||
+    before.x + before.width > 360 ||
+    before.y + before.height > 260
+  ) {
+    throw new Error(
+      `Dialog exceeds the available viewport: ${JSON.stringify(before)}`,
     )
-  })
-  if (!restricted) {
-    throw new Error('Dialog received unrestricted desktop access')
   }
-  await window.evaluate(() => {
-    window.cancelledDialog = window.interaction.dialog.open({
-      id: 'cancelled-dialog',
-      kind: 'notice',
-      message: 'cancelled',
-      title: 'cancelled',
-    })
-  })
-  await window.evaluate(() =>
-    window.interaction.dialog.dismiss('cancelled-dialog'),
-  )
-  if ((await window.evaluate(() => window.cancelledDialog)) !== null) {
-    throw new Error('Queued dialog was not cancelled')
+  const heading = await version.getByRole('heading').boundingBox()
+  await window.mouse.move(heading.x + 10, heading.y + 10)
+  await window.mouse.down()
+  await window.mouse.move(heading.x + 35, heading.y + 30)
+  await window.mouse.up()
+  const after = await card.boundingBox()
+  if (after?.x !== before.x || after?.y !== before.y) {
+    throw new Error('Dragging the dialog header moved the dialog')
   }
-  await window.evaluate(() => {
-    window.queuedDialog = window.interaction.dialog.open({
-      id: 'queued-dialog',
-      kind: 'notice',
-      message: 'queued',
-      title: 'queued',
-    })
-  })
-  await window.evaluate(() => window.interaction.window.getShellState())
-  await finishDialog(versionWindow, () => version.press('Escape'))
-  const queuedWindow = await waitForDialogWindow(app, errors)
-  const queuedDialog = queuedWindow.getByRole('dialog', { name: 'queued' })
-  await queuedDialog.waitFor()
-  const parentBlocked = await app.evaluate(({ BrowserWindow }, id) => {
-    return !BrowserWindow.fromId(id)?.isEnabled()
-  }, mainWindowId)
-  if (process.platform === 'win32' && !parentBlocked) {
-    throw new Error('Queued dialog did not block the parent')
-  }
-  await finishDialog(queuedWindow, () =>
-    queuedDialog.getByRole('button', { name: '确定' }).click(),
-  )
-  if ((await window.evaluate(() => window.queuedDialog)) !== true) {
-    throw new Error('Queued dialog did not return confirmation')
-  }
-  const parentRestored = await app.evaluate(({ BrowserWindow }, id) => {
-    return BrowserWindow.fromId(id)?.isEnabled()
-  }, mainWindowId)
-  if (process.platform === 'win32' && !parentRestored) {
-    throw new Error('Closing the native dialogs did not restore the parent')
-  }
-  await window.evaluate(() => {
-    window.promptResult = window.interaction.dialog.prompt({
-      defaultValue: 'initial',
-      height: 300,
-      title: 'Interaction prompt',
-      width: 520,
-    })
-  })
-  const promptWindow = await waitForDialogWindow(app, errors)
-  const prompt = promptWindow.getByRole('dialog', {
-    name: 'Interaction prompt',
-  })
-  await prompt.waitFor()
-  const promptSize = await app.evaluate(({ BrowserWindow }, id) => {
-    const child = BrowserWindow.getAllWindows().find(
-      (entry) => entry.getParentWindow()?.id === id && entry.isModal(),
-    )
-    return child?.getContentSize()
-  }, mainWindowId)
-  if (promptSize?.[0] !== 520 || promptSize?.[1] !== 300) {
-    throw new Error(`Unexpected prompt size: ${JSON.stringify(promptSize)}`)
-  }
-  await prompt.locator('input').fill('updated')
-  await finishDialog(promptWindow, () =>
-    prompt.getByRole('button', { name: '确定' }).click(),
-  )
-  if ((await window.evaluate(() => window.promptResult)) !== 'updated') {
-    throw new Error('Prompt did not return the entered value')
+  await window.setViewportSize(viewport)
+  await finishDialog(version, () => version.press('Escape'))
+  if ((await window.locator('main').getAttribute('inert')) !== null) {
+    throw new Error('Closing the dialog did not restore workspace interaction')
   }
   const pageState = await window.evaluate(() =>
     window.interaction.window.open({
@@ -1208,27 +1425,6 @@ try {
   ) {
     throw new Error('Closed window remained registered')
   }
-  await window.evaluate(() => {
-    window.closedDialog = window.interaction.dialog.open({
-      id: 'closed-dialog',
-      kind: 'notice',
-      message: 'close',
-      title: 'close',
-    })
-  })
-  const closedWindow = await waitForDialogWindow(app, errors)
-  await closedWindow.getByRole('dialog', { name: 'close' }).waitFor()
-  const closedEvent = closedWindow.waitForEvent('close')
-  await app.evaluate(({ BrowserWindow }, id) => {
-    const modal = BrowserWindow.getAllWindows().find((entry) => {
-      return entry.getParentWindow()?.id === id && entry.isModal()
-    })
-    modal?.close()
-  }, mainWindowId)
-  await closedEvent
-  if ((await window.evaluate(() => window.closedDialog)) !== null) {
-    throw new Error('Closing the native window did not cancel the dialog')
-  }
   const developer = await window.evaluate(async () => {
     const state = await window.interaction.window.getShellState()
     return state.developer
@@ -1331,7 +1527,7 @@ try {
     }, mainWindowId)
   }
   await desktopMenu
-    .getByRole('button', { exact: true, name: '连接与配对' })
+    .getByRole('button', { exact: true, name: '网页配对' })
     .click()
   const info = await window.evaluate(() => window.desktop.serverInfo())
   const printers = await window.evaluate(() => window.desktop.listPrinters())
@@ -1356,14 +1552,13 @@ try {
     account: 'Smoke test',
     code: pairing.pairing.code,
   })
-  const approvalWindow = await waitForDialogWindow(app, errors)
-  const approval = approvalWindow.getByRole('dialog', {
+  const approval = window.getByRole('dialog', {
     name: '允许此网页平台连接打印客户端？',
   })
   await approval.waitFor()
   await approval.getByText('https://print.example.com').waitFor()
   await approval.getByText('Smoke test').waitFor()
-  await finishDialog(approvalWindow, () =>
+  await finishDialog(approval, () =>
     approval.getByRole('button', { name: '允许连接' }).click(),
   )
   const paired = await pairingRequest
@@ -1452,14 +1647,13 @@ try {
   }
   if (printers.length) {
     const selecting = request(socket, '3', 'printers.select')
-    const pickerWindow = await waitForDialogWindow(app, errors)
-    const picker = pickerWindow.getByRole('dialog', { name: '选择打印机' })
+    const picker = window.getByRole('dialog', { name: '选择打印机' })
     await picker.waitFor()
     await picker.getByLabel('打印机').click()
-    await pickerWindow
+    await window
       .getByText(printers[0].displayName || printers[0].name, { exact: true })
       .click()
-    await finishDialog(pickerWindow, () =>
+    await finishDialog(picker, () =>
       picker.getByRole('button', { exact: true, name: '打印' }).click(),
     )
     const selected = await selecting
@@ -1468,73 +1662,19 @@ try {
     }
   }
   const cancelling = request(socket, '4', 'printers.select')
-  const pickerWindow = await waitForDialogWindow(app, errors)
-  const picker = pickerWindow.getByRole('dialog', { name: '选择打印机' })
+  const picker = window.getByRole('dialog', { name: '选择打印机' })
   await picker.waitFor()
-  await finishDialog(pickerWindow, () => picker.press('Escape'))
+  await finishDialog(picker, () => picker.press('Escape'))
   const cancelled = await cancelling
   if (cancelled.ok || cancelled.error.code !== 'PRINTER_SELECTION_CANCELLED') {
     throw new Error('Printer selection cancellation was not reported')
   }
-  await app.evaluate(({ BrowserWindow }) => {
-    const original = BrowserWindow.prototype.loadURL
-    globalThis.smokeLoadURL = original
-    BrowserWindow.prototype.loadURL = function (url, ...args) {
-      if (new URL(url).pathname.endsWith('/windows/dialog.html')) {
-        return Promise.reject(new Error('Injected dialog load failure'))
-      }
-      return original.call(this, url, ...args)
-    }
-  })
-  try {
-    const dialogFailure = await waitForDialogFailure(
-      window.evaluate(async () => {
-        try {
-          await window.interaction.dialog.alert({
-            message: 'failure',
-            title: 'failure',
-          })
-          return null
-        } catch (error) {
-          return error.message
-        }
-      }),
-      'Injected dialog load failure left the alert request pending',
-    )
-    if (dialogFailure !== '无法打开对话框，请查看诊断日志。') {
-      throw new Error(`Unexpected dialog failure: ${dialogFailure}`)
-    }
-    const failedSelection = await waitForDialogFailure(
-      request(socket, '5', 'printers.select'),
-      'Failed dialog left the printer request pending',
-    )
-    if (
-      failedSelection.ok ||
-      failedSelection.error.code !== 'PRINTER_SELECTION_CANCELLED'
-    ) {
-      throw new Error('Dialog failure did not cancel the printer request')
-    }
-    await window
-      .getByRole('alert')
-      .getByText('无法打开对话框，请查看诊断日志。')
-      .waitFor()
-    const logs = await window.evaluate(() => window.desktop.listLogs())
-    if (!logs.some((entry) => entry.includes('Injected dialog load failure'))) {
-      throw new Error('Dialog failure was not recorded in diagnostics')
-    }
-  } finally {
-    await app.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.prototype.loadURL = globalThis.smokeLoadURL
-    })
-  }
   socket.send(
     JSON.stringify({ id: '6', method: 'printers.select', params: {} }),
   )
-  const disconnectedWindow = await waitForDialogWindow(app, errors)
-  await disconnectedWindow.getByRole('dialog', { name: '选择打印机' }).waitFor()
-  const disconnectedClosed = disconnectedWindow.waitForEvent('close')
+  await picker.waitFor()
   socket.close()
-  await disconnectedClosed
+  await picker.waitFor({ state: 'hidden' })
   await window.waitForFunction(async () => {
     return (await window.desktop.getPrinterSelection()) === null
   })
@@ -1577,11 +1717,36 @@ try {
   if (errors.length > 0 || !rendered.content.includes('data-print-page')) {
     throw new Error(`Desktop smoke test failed: ${JSON.stringify(errors)}`)
   }
+  // 托盘关闭只隐藏窗口，保持监听服务运行。
+  await desktopMenu.getByRole('button', { exact: true, name: '设置' }).click()
+  await window
+    .getByRole('switch', { exact: true, name: '显示系统托盘图标' })
+    .click()
+  await window.waitForFunction(
+    async () => (await window.desktop.getGeneralPreferences()).trayEnabled,
+  )
+  await window.getByRole('button', { exact: true, name: '关闭窗口' }).click()
+  if (
+    await app.evaluate(
+      ({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.isVisible(),
+      mainWindowId,
+    )
+  ) {
+    throw new Error('Closing the workspace did not hide it in the tray')
+  }
+  if (!(await window.evaluate(() => window.desktop.testListener()))) {
+    throw new Error('Closing to tray stopped the listener')
+  }
+  await promisify(execFile)(
+    await app.evaluate(() => process.execPath),
+    [...(packaged ? [] : ['.']), `--user-data-dir=${data}`],
+    { cwd: join(import.meta.dirname, '..'), timeout: 15_000 },
+  )
   const title = await window.title()
   await window.bringToFront()
   await Promise.all([
     app.waitForEvent('close'),
-    window.getByRole('button', { exact: true, name: '关闭窗口' }).click(),
+    app.evaluate(({ app: electronApp }) => electronApp.quit()),
   ])
   closed = true
   if (nativePrompts.length) {
@@ -1611,6 +1776,13 @@ try {
     await restoredWindow.waitForFunction(
       () => document.documentElement.getAttribute('theme-mode') === 'dark',
     )
+    if (
+      !(await restoredWindow.evaluate(
+        async () => (await window.desktop.getGeneralPreferences()).trayEnabled,
+      ))
+    ) {
+      throw new Error('Tray preference did not persist across restart')
+    }
   } finally {
     await restarted.close()
   }

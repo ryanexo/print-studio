@@ -1,8 +1,8 @@
-import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent } from 'electron'
+import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
 
 import { ipcMain } from 'electron'
 
-import type { DesktopIpcMessages, DesktopIpcRequests } from '@/shared/ipc'
+import type { DesktopIpcRequests } from '@/shared/ipc'
 
 interface IpcScope {
   url: string
@@ -13,10 +13,7 @@ interface IpcScope {
 export function createIpcManager() {
   const cleanup: (() => void)[] = []
 
-  function authorized(
-    event: IpcMainEvent | IpcMainInvokeEvent,
-    scope: IpcScope,
-  ): boolean {
+  function authorized(event: IpcMainInvokeEvent, scope: IpcScope): boolean {
     const { window } = scope
     return Boolean(
       window &&
@@ -70,24 +67,12 @@ export function createIpcManager() {
           })
           cleanup.push(() => ipcMain.removeHandler(channel))
         },
-        on<Channel extends keyof DesktopIpcMessages>(
-          channel: Channel,
-          action: (value: unknown) => void,
-        ): void {
-          const listener = (event: IpcMainEvent, value: unknown) => {
-            if (authorized(event, resolve())) {
-              action(value)
-            }
-          }
-          ipcMain.on(channel, listener)
-          cleanup.push(() => ipcMain.removeListener(channel, listener))
-        },
       }
     },
   }
 }
 
-/** 一组共享工作区发送者校验的请求和消息注册方法。 */
+/** 一组共享工作区发送者校验的请求注册方法。 */
 export type DesktopIpcScope = ReturnType<
   ReturnType<typeof createIpcManager>['scope']
 >

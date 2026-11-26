@@ -37,10 +37,21 @@ html:root[theme-mode='dark'] {
   --td-radius-large: 12px;
 }
 
+/* 隐藏客户端滚动条，保留滚轮和键盘滚动。 */
+:root,
+:root * {
+  scrollbar-width: none;
+}
+
 body {
   background: var(--color-app);
   color: var(--color-ink);
   font: var(--td-font-body-medium);
+}
+
+/* 辅助文字沿用客户端的小号正文字号。 */
+:where(small) {
+  font-size: var(--td-font-size-body-small);
 }
 
 :root .t-form__label--top {

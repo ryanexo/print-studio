@@ -3,6 +3,8 @@ import { ref } from 'vue'
 
 import type { InteractionApi } from '@/shared/interaction'
 
+import { createDialogManager } from '../dialogs/dialog-manager'
+
 /** 管理工作区消息及持久错误状态。 */
 export function createMessageManager() {
   const error = ref('')
@@ -63,7 +65,11 @@ export function createMessageManager() {
 
 /** 创建工作区消息服务与统一交互入口。 */
 export function createInteraction(bridge: InteractionApi) {
-  return { ...bridge, message: createMessageManager() }
+  return {
+    ...bridge,
+    dialog: createDialogManager(),
+    message: createMessageManager(),
+  }
 }
 
 /** 从 Vue 组件或业务服务获取当前窗口的交互服务。 */

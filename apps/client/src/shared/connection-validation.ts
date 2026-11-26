@@ -34,3 +34,10 @@ export function isListenPort(port: unknown): port is number {
     port <= 65535
   )
 }
+
+/** 将只含十进制数字的端口文本转换为已校验的监听端口。 */
+export function parseListenPort(value: string): number | undefined {
+  const text = value.trim()
+  const port = Number(text)
+  return /^[0-9]+$/.test(text) && isListenPort(port) ? port : undefined
+}

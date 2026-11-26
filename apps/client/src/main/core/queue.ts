@@ -134,13 +134,12 @@ export function createJobQueue(
     /** 终态任务的内容与记录保留策略。 */
     retention?: Partial<JobRetention>
     /** `block` 遇到渲染警告时停止打印，`allow` 记录警告后继续提交。 */
-    warningPolicy?: 'allow' | 'block'
+    warningPolicy?: 'allow' | 'block' | (() => 'allow' | 'block')
   } = {},
 ) {
   const limits = resolvePrintLimits(options.limits)
   const onError = options.onError ?? console.error
   const retention = resolveJobRetention(options.retention)
-  const blockWarnings = options.warningPolicy !== 'allow'
   const jobs = repository.load()
   let running = false
   let stopped = false
@@ -647,7 +646,11 @@ export function createJobQueue(
           }
           if (prepared.warnings.length > 0) {
             update(stored, { warnings: prepared.warnings })
-            if (blockWarnings) {
+            const policy =
+              typeof options.warningPolicy === 'function'
+                ? options.warningPolicy()
+                : options.warningPolicy
+            if (policy !== 'allow') {
               throw new Error(
                 'Rendering produced warnings; printing was stopped',
               )

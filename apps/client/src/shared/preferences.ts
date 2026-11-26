@@ -6,6 +6,38 @@ export function isDesktopThemeMode(value: unknown): value is DesktopThemeMode {
   return value === 'dark' || value === 'light' || value === 'system'
 }
 
+/** 工作区显示的常规偏好；不支持的系统自启能力返回 null。 */
+export interface GeneralPreferences {
+  launchAtLogin: boolean | null
+  logging: LoggingPreferences
+  trayEnabled: boolean
+}
+
+/** 诊断日志的记录开关和保存目录。 */
+export interface LoggingPreferences {
+  directory: string
+  enabled: boolean
+}
+
+/** 常规偏好每次只提交一个独立变更。 */
+export type GeneralPreferenceChange =
+  | { kind: 'launchAtLogin' | 'loggingEnabled' | 'trayEnabled'; value: boolean }
+  | { kind: 'logDirectory'; value: string }
+
+/** 校验跨进程和持久化的日志配置结构。 */
+export function isLoggingPreferences(
+  value: unknown,
+): value is LoggingPreferences {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'directory' in value &&
+    typeof value.directory === 'string' &&
+    'enabled' in value &&
+    typeof value.enabled === 'boolean'
+  )
+}
+
 /** 渲染警告的处理策略；`block` 阻止打印，`allow` 记录警告后继续提交。 */
 export type PrintWarningPolicy = 'allow' | 'block'
 
@@ -34,7 +66,8 @@ export const DEFAULT_PRINT_PREFERENCES: Readonly<PrintPreferences> =
     warningPolicy: 'block',
   })
 
-function isMilliseconds(value: unknown): value is number {
+/** 判断输入是否为有效的毫秒超时。 */
+export function isMilliseconds(value: unknown): value is number {
   return (
     typeof value === 'number' &&
     Number.isInteger(value) &&

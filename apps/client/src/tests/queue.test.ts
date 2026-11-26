@@ -621,9 +621,11 @@ describe('print job queue', () => {
       return { content: '<html></html>', warnings: ['Font substituted'] }
     }
     execute.submit = vi.fn(execute.submit)
+    let policy: 'allow' | 'block' = 'block'
     const queue = createJobQueue(repository(), execute, {
-      warningPolicy: 'allow',
+      warningPolicy: () => policy,
     })
+    policy = 'allow'
     const job = queue.submit('desktop', request())
     await vi.waitFor(() =>
       expect(queue.get('desktop', job.id)?.status).toBe('submitted'),

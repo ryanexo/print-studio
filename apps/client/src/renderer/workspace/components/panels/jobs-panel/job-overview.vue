@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DesktopJob } from '@/shared/contracts'
 
+import { ClientTooltip } from '@/renderer/ui'
 import ClientIcon from '@/renderer/ui/client-icon.vue'
 
 import type { JobOverviewState, JobTab } from '../../../job-console'
@@ -10,7 +11,6 @@ import { jobOverviewState, jobStatusTheme } from '../../../job-console'
 import { useJobActions } from './job-actions-context'
 import { jobTitle, label } from './job-labels'
 import JobProgress from './job-progress.vue'
-import JobTooltip from './job-tooltip.vue'
 import { metrics } from './use-job-list'
 
 /** 显示任务指标和执行中的任务。 */
@@ -59,17 +59,17 @@ const { openDetails } = useJobActions()
         <div class="flex items-center gap-2">
           <client-icon name="print" class="size-4 shrink-0 text-accent" />
           <strong class="min-w-0 flex-1 truncate">{{ jobTitle(job) }}</strong>
-          <t-tag size="small" variant="light" :theme="jobStatusTheme(job)">
+          <t-tag variant="light" :theme="jobStatusTheme(job)">
             {{ label(`overviewStatus.${jobOverviewState(job)}`) }}
           </t-tag>
-          <job-tooltip :content="jobTitle(job)">
+          <client-tooltip :content="jobTitle(job)">
             <t-button
               variant="text"
               @click="openDetails(job, $event.currentTarget)"
             >
               {{ label('details') }}
             </t-button>
-          </job-tooltip>
+          </client-tooltip>
         </div>
         <span class="[overflow-wrap:anywhere] text-xs text-ink-dim">
           {{ printerLabel(job) }} · {{ label(`device.${device(job)}`) }}

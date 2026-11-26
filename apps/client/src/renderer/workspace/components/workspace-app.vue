@@ -11,7 +11,9 @@ import type {
 import type { WorkspaceCommand, WorkspaceCommandId } from '../commands'
 import type { WorkspaceSearchTarget } from '../search'
 
+import DialogApp from '../../dialogs/dialog-app.vue'
 import { trans } from '../../locales/runtime'
+import { ClientTooltip } from '../../ui'
 import ClientIcon from '../../ui/client-icon.vue'
 import WindowTitlebar from '../../ui/window-titlebar.vue'
 import { workspaceCommands } from '../commands'
@@ -28,7 +30,7 @@ const sectionLabels: Record<string, string> = {
   jobs: 'client.jobs.jobs',
   logs: 'client.logs.title',
   overview: 'client.overview.navigation',
-  printers: 'client.printers.title',
+  printers: 'client.menu.printers',
   queue: 'client.jobs.jobs',
 }
 
@@ -49,6 +51,7 @@ function pageVariant(section: string): 'compact' | 'split' | undefined {
   }
 }
 const interaction = useInteraction()
+const dialogRequest = interaction.dialog.request
 const workspace = useDesktopWorkspace(window.desktop, interaction)
 const {
   closeWindow,
@@ -56,7 +59,6 @@ const {
   completePrinterSelection,
   dispatchMenuAction,
   error,
-  info,
   pairingApproval,
   printerSelection,
   run,
@@ -66,8 +68,16 @@ const {
 const maximized = ref(false)
 const shell = ref({ developer: false, version: '' })
 const sidebarCollapsed = ref(false)
+const sidebarToggleLabel = computed(() =>
+  trans(
+    sidebarCollapsed.value
+      ? 'client.workspace.expandSidebar'
+      : 'client.workspace.collapseSidebar',
+  ),
+)
 const commandPaletteOpen = ref(false)
 const paletteTrigger = ref<HTMLElement | null>(null)
+const workspaceHeading = ref<HTMLElement>()
 const sidebarToggle = ref<HTMLButtonElement | null>(null)
 const navigation = workspaceCommands.filter((command) => command.navigation)
 const mainNavigation = navigation.filter(
@@ -111,6 +121,7 @@ const commandShortcut = isMac ? '⌘ K' : 'Ctrl K'
 let offWindowState: (() => void) | undefined
 let windowStateVersion = 0
 const offCloseRequested = interaction.window.onCloseRequested(requestClose)
+const offHidden = interaction.window.onHidden(interaction.dialog.cancelAll)
 
 function isActiveItem(item: WorkspaceCommand): boolean {
   if (item.id === 'jobs') {
@@ -269,15 +280,15 @@ async function executeCommand(commandId: WorkspaceCommandId): Promise<void> {
     return
   }
   if (commandId === 'theme-light') {
-    await run(() => window.desktop.setTheme('light'))
+    await run(() => workspace.setTheme('light'))
     return
   }
   if (commandId === 'theme-dark') {
-    await run(() => window.desktop.setTheme('dark'))
+    await run(() => workspace.setTheme('dark'))
     return
   }
   if (commandId === 'theme-system') {
-    await run(() => window.desktop.setTheme('system'))
+    await run(() => workspace.setTheme('system'))
     return
   }
   if (commandId === 'refresh-printers') {
@@ -308,23 +319,47 @@ useKeyboardShortcuts(
       shortcut: 'Escape',
     },
   ],
-  { enabled: () => !commandPaletteOpen.value },
+  { enabled: () => !commandPaletteOpen.value && !dialogRequest.value },
 )
+
+let dialogTrigger: HTMLElement | undefined
+watch(dialogRequest, (request, previous) => {
+  if (request && !previous) {
+    const focused = document.activeElement
+    dialogTrigger =
+      paletteTrigger.value ??
+      (focused instanceof HTMLElement ? focused : undefined)
+    contextMenu.value = null
+    commandPaletteOpen.value = false
+    paletteTrigger.value = null
+  } else if (!request) {
+    const trigger = dialogTrigger
+    dialogTrigger = undefined
+    void nextTick(() => {
+      if (dialogRequest.value) {
+        return
+      }
+      trigger?.focus({ preventScroll: true })
+      if (document.activeElement !== trigger || trigger === document.body) {
+        workspaceHeading.value?.focus({ preventScroll: true })
+      }
+    })
+  }
+})
 
 watch(pairingApproval, (request, _previous, onCleanup) => {
   if (!request) {
     return
   }
   const id = uuidv7()
-  onCleanup(() => void run(() => interaction.dialog.dismiss(id)))
+  onCleanup(() => interaction.dialog.dismiss(id))
   void run(async () => {
     let approved = false
     try {
       const result = await interaction.dialog.open({
         id,
         kind: 'pairing',
-        requestId: request.id,
-        title: trans('client.approval.title'),
+        request,
       })
       approved = result === true
     } finally {
@@ -339,15 +374,14 @@ watch(printerSelection, (request, _previous, onCleanup) => {
     return
   }
   const id = uuidv7()
-  onCleanup(() => void run(() => interaction.dialog.dismiss(id)))
+  onCleanup(() => interaction.dialog.dismiss(id))
   void run(async () => {
     let selected: null | string = null
     try {
       const result = await interaction.dialog.open({
         id,
         kind: 'printer',
-        requestId: request.id,
-        title: trans('client.selection.title'),
+        request,
       })
       selected = typeof result === 'string' ? result : null
     } finally {
@@ -373,13 +407,16 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   offCloseRequested()
+  offHidden()
   offWindowState?.()
+  interaction.dialog.cancelAll()
   interaction.message.dispose()
 })
 </script>
 
 <template>
   <main
+    :inert="Boolean(dialogRequest)"
     class="flex h-full w-full flex-col overflow-hidden bg-app"
     @contextmenu="openContextMenu"
     @pointerdown="handlePointerdown"
@@ -400,75 +437,78 @@ onBeforeUnmount(() => {
           </span>
           <div v-if="!sidebarCollapsed" class="grid leading-[1.25]">
             <strong class="text-[14px] font-[650]">Print Studio</strong>
-            <span class="mt-0.5 text-[10px] text-ink-muted">
+            <span class="mt-0.5 text-xs text-ink-muted">
               {{ trans('client.menu.aboutDescription') }}
             </span>
           </div>
         </div>
         <p
           v-if="!sidebarCollapsed"
-          class="mx-2.5 mt-0 mb-[9px] text-[11px] font-semibold text-ink-muted"
+          class="mx-2.5 mt-0 mb-[9px] text-xs font-semibold text-ink-muted"
         >
           {{ trans('client.workspace.navigationGroup') }}
         </p>
-        <button
+        <client-tooltip
           v-for="item in mainNavigation"
           :key="item.id"
-          :aria-current="isActiveItem(item) ? 'page' : undefined"
-          :aria-label="trans(item.label)"
-          class="flex min-h-9 min-w-0 items-center gap-2.5 overflow-hidden rounded-client-control border-0 bg-transparent text-left text-ellipsis whitespace-nowrap text-ink-dim hover:bg-panel-3 hover:text-accent aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent"
-          :class="sidebarCollapsed ? 'justify-center px-0' : 'px-2.5'"
-          :title="trans(item.label)"
-          type="button"
-          @click="executeCommand(item.id)"
+          :content="trans(item.label)"
+          :disabled="!sidebarCollapsed"
+          placement="right"
         >
-          <client-icon class="size-4 flex-none" :name="item.icon" />
-          <span v-if="!sidebarCollapsed">{{ trans(item.label) }}</span>
-        </button>
+          <button
+            :aria-current="isActiveItem(item) ? 'page' : undefined"
+            :aria-label="trans(item.label)"
+            class="flex min-h-9 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-client-control border-0 bg-transparent text-left text-ellipsis whitespace-nowrap text-ink-dim hover:bg-panel-3 hover:text-accent aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+            :class="sidebarCollapsed ? 'justify-center px-0' : 'px-2.5'"
+            type="button"
+            @click="executeCommand(item.id)"
+          >
+            <client-icon class="size-4 flex-none" :name="item.icon" />
+            <span v-if="!sidebarCollapsed">{{ trans(item.label) }}</span>
+          </button>
+        </client-tooltip>
         <div class="flex-1"></div>
-        <button
+        <client-tooltip
           v-for="item in settingsNavigation"
           :key="item.id"
-          :aria-current="isActiveItem(item) ? 'page' : undefined"
-          :aria-label="trans(item.label)"
-          class="flex min-h-9 min-w-0 items-center gap-2.5 overflow-hidden rounded-client-control border-0 bg-transparent text-left text-ellipsis whitespace-nowrap text-ink-dim hover:bg-panel-3 hover:text-accent aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent"
-          :class="sidebarCollapsed ? 'justify-center px-0' : 'px-2.5'"
-          :title="trans(item.label)"
-          type="button"
-          @click="executeCommand(item.id)"
+          :content="trans(item.label)"
+          :disabled="!sidebarCollapsed"
+          placement="right"
         >
-          <client-icon class="size-4 flex-none" :name="item.icon" />
-          <span v-if="!sidebarCollapsed">{{ trans(item.label) }}</span>
-        </button>
-        <button
-          ref="sidebarToggle"
-          :aria-label="
-            trans(
-              sidebarCollapsed
-                ? 'client.workspace.expandSidebar'
-                : 'client.workspace.collapseSidebar',
-            )
-          "
-          :title="
-            trans(
-              sidebarCollapsed
-                ? 'client.workspace.expandSidebar'
-                : 'client.workspace.collapseSidebar',
-            )
-          "
-          class="flex min-h-9 min-w-0 items-center gap-2.5 overflow-hidden rounded-client-control border-0 bg-transparent text-left text-ellipsis whitespace-nowrap text-ink-dim hover:bg-panel-3 hover:text-accent"
-          :class="sidebarCollapsed ? 'justify-center px-0' : 'px-2.5'"
-          type="button"
-          @click="toggleSidebar"
+          <button
+            :aria-current="isActiveItem(item) ? 'page' : undefined"
+            :aria-label="trans(item.label)"
+            class="flex min-h-9 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-client-control border-0 bg-transparent text-left text-ellipsis whitespace-nowrap text-ink-dim hover:bg-panel-3 hover:text-accent aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+            :class="sidebarCollapsed ? 'justify-center px-0' : 'px-2.5'"
+            type="button"
+            @click="executeCommand(item.id)"
+          >
+            <client-icon class="size-4 flex-none" :name="item.icon" />
+            <span v-if="!sidebarCollapsed">{{ trans(item.label) }}</span>
+          </button>
+        </client-tooltip>
+        <client-tooltip
+          :content="sidebarToggleLabel"
+          :disabled="!sidebarCollapsed"
+          placement="right"
         >
-          <client-icon class="size-4 flex-none" name="panel" />
-          <span v-if="!sidebarCollapsed">
-            {{ trans('client.workspace.collapseSidebar') }}
-          </span>
-        </button>
+          <button
+            ref="sidebarToggle"
+            :aria-label="sidebarToggleLabel"
+            class="flex min-h-9 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-client-control border-0 bg-transparent text-left text-ellipsis whitespace-nowrap text-ink-dim hover:bg-panel-3 hover:text-accent"
+            :class="sidebarCollapsed ? 'justify-center px-0' : 'px-2.5'"
+            type="button"
+            @click="toggleSidebar"
+          >
+            <client-icon class="size-4 flex-none" name="panel" />
+            <span v-if="!sidebarCollapsed">
+              {{ trans('client.workspace.collapseSidebar') }}
+            </span>
+          </button>
+        </client-tooltip>
         <p
           v-if="!sidebarCollapsed"
-          class="mx-2.5 mt-4 mb-0 text-[11px] text-ink-muted"
+          class="mx-2.5 mt-4 mb-0 text-xs text-ink-muted"
         >
           Print Studio {{ shell.version }}
         </p>
@@ -482,7 +522,11 @@ onBeforeUnmount(() => {
           @minimize="run(() => interaction.window.action('minimize'))"
         >
           <div class="flex h-full items-center justify-between gap-4 pr-4 pl-6">
-            <h1 class="m-0 truncate text-[14px] leading-[1.35] font-[650]">
+            <h1
+              ref="workspaceHeading"
+              class="m-0 truncate text-[14px] leading-[1.35] font-[650]"
+              tabindex="-1"
+            >
               {{
                 trans(sectionLabels[section] ?? 'client.overview.navigation')
               }}
@@ -496,7 +540,7 @@ onBeforeUnmount(() => {
               <client-icon class="size-4" name="search" />
               <span>{{ trans('client.workspace.search') }}</span>
               <kbd
-                class="ml-auto rounded-sm bg-panel-3 px-1.25 py-0.5 font-[inherit] text-[11px] text-ink-muted"
+                class="ml-auto rounded-sm bg-panel-3 px-1.25 py-0.5 font-[inherit] text-xs text-ink-muted"
               >
                 {{ commandShortcut }}
               </kbd>
@@ -505,7 +549,7 @@ onBeforeUnmount(() => {
           <template #actions>
             <button
               v-if="section === 'configuration' && shell.developer"
-              class="flex min-h-8 items-center gap-1.5 rounded-client-control border-0 bg-transparent px-[11px] text-[11px] text-ink-dim hover:bg-panel-3 hover:text-accent"
+              class="flex min-h-8 items-center gap-1.5 rounded-client-control border-0 bg-transparent px-[11px] text-xs text-ink-dim hover:bg-panel-3 hover:text-accent"
               type="button"
               @dblclick.stop
               @click="executeCommand('devtools')"
@@ -514,10 +558,16 @@ onBeforeUnmount(() => {
               {{ trans('client.menu.devtools') }}
             </button>
             <button
-              class="flex min-h-8 items-center gap-[7px] rounded-client-control border-0 bg-transparent px-[11px] text-[11px] text-ink-dim hover:bg-panel-3 hover:text-accent"
+              class="flex min-h-8 items-center gap-[7px] rounded-client-control border-0 bg-transparent px-[11px] text-xs text-ink-dim hover:bg-panel-3 hover:text-accent"
               type="button"
               @dblclick.stop
-              @click="run(() => dispatchMenuAction('connection'))"
+              @click="
+                run(() =>
+                  dispatchMenuAction(
+                    serviceStatus === 'running' ? 'overview' : 'configuration',
+                  ),
+                )
+              "
             >
               <i
                 class="size-[7px] flex-none rounded-full"
@@ -542,30 +592,9 @@ onBeforeUnmount(() => {
           class="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-panel"
         >
           <workspace-page-layout :variant="pageVariant(section)">
-            <desktop-panels :workspace="workspace" />
+            <desktop-panels :workspace="workspace" :version="shell.version" />
           </workspace-page-layout>
         </div>
-        <footer
-          class="flex min-h-7.5 flex-none items-center justify-between gap-3 border-t border-edge bg-panel px-5 text-[11px] text-ink-muted"
-        >
-          <span
-            class="flex min-w-0 items-center gap-[7px] overflow-hidden text-ellipsis whitespace-nowrap"
-          >
-            <i
-              class="size-[7px] flex-none rounded-full"
-              :class="{
-                'bg-success': serviceStatus === 'running',
-                'bg-ink-muted': serviceStatus === 'loading',
-                'bg-danger': serviceStatus === 'unavailable',
-              }"
-            ></i>
-            {{ info?.url ?? serviceLabel() }}
-          </span>
-          <span>
-            {{ trans('client.connection.count') }}
-            {{ info?.connections ?? '—' }}
-          </span>
-        </footer>
       </section>
     </div>
     <command-palette
@@ -596,4 +625,10 @@ onBeforeUnmount(() => {
       </button>
     </div>
   </main>
+  <dialog-app
+    v-if="dialogRequest"
+    :key="dialogRequest.id"
+    :request="dialogRequest"
+    @complete="interaction.dialog.complete"
+  />
 </template>

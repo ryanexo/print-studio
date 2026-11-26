@@ -5,7 +5,12 @@ import type {
 } from '@printstack/print-protocol'
 
 import type { InteractionApi, InteractionPageApi } from './interaction'
-import type { DesktopThemeMode, PrintPreferences } from './preferences'
+import type {
+  DesktopThemeMode,
+  GeneralPreferenceChange,
+  GeneralPreferences,
+  PrintPreferences,
+} from './preferences'
 
 export type { PrintPreferences } from './preferences'
 export type {
@@ -23,13 +28,17 @@ export interface PrinterSelection {
   printers: PrinterInfo[]
 }
 
+/** 监听地址和端口，不包含 TLS 文件或网页来源。 */
+export interface ListenerAddress {
+  host: string
+  port: number
+}
+
 /** 桌面客户端监听与来源限制。 */
-export interface ConnectionConfig {
+export interface ConnectionConfig extends ListenerAddress {
   allowedOrigins: string[]
   certificatePath: string
-  host: string
   keyPath: string
-  port: number
 }
 
 /** 客户端当前配置及已授权的平台。 */
@@ -70,51 +79,33 @@ export interface PairingApproval {
   origin: string
 }
 
-/** 主窗口请求显示的原生模态对话框。 */
-export type DesktopDialogOpenRequest =
+/** 工作区模态弹层的内容与请求标识。 */
+export type DesktopDialogRequest =
+  | { address: ListenerAddress; id: string; kind: 'listener' }
+  | {
+      cancelLabel?: string
+      confirmLabel?: string
+      confirmTheme?: 'danger'
+      id: string
+      kind: 'notice'
+      message: string
+      title: string
+    }
   | {
       cancelLabel?: string
       confirmLabel?: string
       defaultValue?: string
-      height?: number
       id: string
       kind: 'prompt'
       message?: string
       placeholder?: string
       title: string
-      width?: number
     }
-  | {
-      cancelLabel?: string
-      confirmLabel?: string
-      height?: number
-      id: string
-      kind: 'notice'
-      message: string
-      title: string
-      width?: number
-    }
-  | {
-      id: string
-      kind: 'pairing' | 'printer'
-      requestId: string
-      title: string
-    }
-
-/** 模态窗口展示的内容及其关联请求。 */
-export type DesktopDialogRequest =
-  | Extract<DesktopDialogOpenRequest, { kind: 'notice' | 'prompt' }>
-  | { id: string; kind: 'pairing'; request: PairingApproval; title: string }
-  | { id: string; kind: 'printer'; request: PrinterSelection; title: string }
+  | { id: string; kind: 'pairing'; request: PairingApproval }
+  | { id: string; kind: 'printer'; request: PrinterSelection }
 
 /** 模态窗口的确认结果；关闭或取消时为 null。 */
-export type DesktopDialogResult = null | string | true
-
-/** 模态窗口可使用的受限宿主能力。 */
-export interface DesktopDialogApi {
-  complete(result: DesktopDialogResult): void
-  getRequest(): Promise<DesktopDialogRequest>
-}
+export type DesktopDialogResult = ListenerAddress | null | string | true
 
 /** 窗口和文本编辑操作。 */
 export type WindowAction =
@@ -168,9 +159,11 @@ export interface DesktopApi {
   /** 保存监听配置；失败时返回 null，详细原因写入诊断日志。 */
   configure(config: ConnectionConfig): Promise<null | ServerInfo>
   createPairing(): Promise<{ code: string; expiresAt: number }>
+  getGeneralPreferences(): Promise<GeneralPreferences>
   getPairingApproval(): Promise<null | PairingApproval>
   getPrinterSelection(): Promise<null | PrinterSelection>
   getPrintPreferences(): Promise<PrintPreferences>
+  getTheme(): Promise<DesktopThemeMode>
   listJobs(): Promise<DesktopJob[]>
   listLogs(): Promise<string[]>
   /** `refresh` 为 `true` 时穿透打印机列表缓存。 */
@@ -183,22 +176,29 @@ export interface DesktopApi {
     listener: (request: null | PrinterSelection) => void,
   ): () => void
   onServerChanged(listener: () => void): () => void
+  onThemeChanged(listener: (mode: DesktopThemeMode) => void): () => void
+  openLogDirectory(): Promise<void>
   reconnect(): Promise<ServerInfo>
   removeJob(id: string): Promise<boolean>
   revokeTrust(id: string): Promise<void>
+  selectLogDirectory(): Promise<null | string>
   /** 选择单个 TLS 文件；取消时返回 null。 */
   selectTlsFile(): Promise<null | string>
   serverInfo(): Promise<ServerInfo>
+  setGeneralPreferences(
+    value: GeneralPreferenceChange,
+  ): Promise<GeneralPreferences>
   setPrintPreferences(value: PrintPreferences): Promise<PrintPreferences>
   setTheme(mode: DesktopThemeMode): Promise<void>
   submit(request: PrintRequest): Promise<PrintJob>
+  /** 不传端点时测试当前监听；传入新端点时测试其绑定能力。 */
+  testListener(address?: ListenerAddress): Promise<boolean>
 }
 
 /** 窗口间共享的受限宿主接口。 */
 declare global {
   interface Window {
     desktop: DesktopApi
-    desktopDialog: DesktopDialogApi
     interaction: InteractionApi
     interactionPage: InteractionPageApi
   }

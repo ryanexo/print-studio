@@ -1,12 +1,12 @@
 import type {
-  DesktopDialogOpenRequest,
+  DesktopDialogRequest,
   DesktopDialogResult,
   DesktopShellState,
   WindowAction,
 } from './contracts'
 
 export type WindowType =
-  'dialog' | 'drawer' | 'hidden' | 'main' | 'page' | 'popup' | 'tool'
+  'drawer' | 'hidden' | 'main' | 'page' | 'popup' | 'tool'
 
 /** 可由工作区打开的受管页面标识。 */
 export type ManagedPageId = 'render'
@@ -52,6 +52,7 @@ export interface InteractionWindowApi {
   getShellState(): Promise<DesktopShellState>
   hide(id: string): Promise<void>
   onCloseRequested(listener: () => void): () => void
+  onHidden(listener: () => void): () => void
   onMessage(listener: (message: WindowMessage) => void): () => void
   onState(listener: (maximized: boolean) => void): () => void
   open(options: WindowOpenRequest): Promise<WindowState>
@@ -76,21 +77,21 @@ export interface InteractionPageApi {
 export interface InteractionDialogApi {
   alert(
     options: Omit<
-      Extract<DesktopDialogOpenRequest, { kind: 'notice' }>,
+      Extract<DesktopDialogRequest, { kind: 'notice' }>,
       'id' | 'kind'
     >,
   ): Promise<void>
   confirm(
     options: Omit<
-      Extract<DesktopDialogOpenRequest, { kind: 'notice' }>,
+      Extract<DesktopDialogRequest, { kind: 'notice' }>,
       'id' | 'kind'
     >,
   ): Promise<boolean>
-  dismiss(id: string): Promise<void>
-  open(request: DesktopDialogOpenRequest): Promise<DesktopDialogResult>
+  dismiss(id: string): void
+  open(request: DesktopDialogRequest): Promise<DesktopDialogResult>
   prompt(
     options: Omit<
-      Extract<DesktopDialogOpenRequest, { kind: 'prompt' }>,
+      Extract<DesktopDialogRequest, { kind: 'prompt' }>,
       'id' | 'kind'
     >,
   ): Promise<null | string>
@@ -101,7 +102,6 @@ export interface InteractionNotificationApi {
 }
 
 export interface InteractionApi {
-  dialog: InteractionDialogApi
   notification: InteractionNotificationApi
   window: InteractionWindowApi
 }

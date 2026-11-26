@@ -1,7 +1,11 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-import { isDesktopThemeMode, isPrintPreferences } from '@/shared/preferences'
+import {
+  isDesktopThemeMode,
+  isLoggingPreferences,
+  isPrintPreferences,
+} from '@/shared/preferences'
 
 import type { StoredPreferences } from '../../services/preferences'
 
@@ -35,6 +39,18 @@ export function createPreferenceStore(path: string) {
         throw new Error('Invalid desktop preferences')
       }
       stored.print = record.print
+    }
+    if (record.logging !== undefined) {
+      if (!isLoggingPreferences(record.logging)) {
+        throw new Error('Invalid desktop preferences')
+      }
+      stored.logging = record.logging
+    }
+    if (record.trayEnabled !== undefined) {
+      if (typeof record.trayEnabled !== 'boolean') {
+        throw new Error('Invalid desktop preferences')
+      }
+      stored.trayEnabled = record.trayEnabled
     }
     return stored
   }

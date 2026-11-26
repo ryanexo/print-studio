@@ -1,11 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import type { DesktopJob } from '@/shared/contracts'
+
 import { trans } from '@/renderer/locales/runtime'
-import { ClientBadge, ClientButton, ClientHint } from '@/renderer/ui'
-import ClientIcon from '@/renderer/ui/client-icon.vue'
+import {
+  ClientBadge,
+  ClientButton,
+  ClientCard,
+  ClientHeading,
+  ClientHint,
+} from '@/renderer/ui'
 
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
+
+import { jobCategory, jobState, jobStatusTheme } from '../../job-console'
+import { jobSourceLabel, jobTitle } from './jobs-panel/job-labels'
 
 const props = defineProps<{
   workspace: ReturnType<typeof useDesktopWorkspace>
@@ -15,20 +25,21 @@ const {
   info,
   jobs,
   jobsStatus,
+  pairingApproval,
   printers,
   printersStatus,
+  requestedJobId,
   run,
   serviceStatus,
 } = props.workspace
 const activeJobs = computed(() =>
-  jobs.value.filter((job) =>
-    ['queued', 'rendering', 'submitting'].includes(job.status),
-  ),
+  jobs.value.filter((job) => jobCategory(job) === 'active'),
 )
 const attentionJobs = computed(() =>
-  jobs.value.filter((job) =>
-    ['canceled', 'failed', 'unknown'].includes(job.status),
-  ),
+  jobs.value.filter((job) => jobCategory(job) === 'issues'),
+)
+const recentJobs = computed(() =>
+  [...jobs.value].sort((a, b) => b.createdAt - a.createdAt).slice(0, 5),
 )
 const defaultPrinter = computed(() =>
   printers.value.find((printer) => printer.isDefault),
@@ -64,11 +75,14 @@ const metrics = computed(() => {
   let webValue = '—'
   let webDetail = trans('client.overview.waitingForService')
   if (info.value) {
-    webValue = String(info.value.connections)
+    webValue = trans('client.overview.webSummary', {
+      online: String(info.value.connections),
+      paired: String(info.value.trusts.length),
+    })
     webDetail = trans(
-      info.value.connections
-        ? 'client.overview.webConnected'
-        : 'client.overview.webWaiting',
+      pairingApproval.value
+        ? 'client.connection.pending'
+        : 'client.connection.separateStates',
     )
   } else if (serviceStatus.value === 'unavailable') {
     webDetail = trans('client.overview.checkService')
@@ -77,10 +91,11 @@ const metrics = computed(() => {
   let printerDetail = trans('client.overview.printersLoading')
   if (printersStatus.value === 'ready') {
     printerValue = String(printers.value.length)
-    printerDetail =
-      defaultPrinter.value?.displayName ||
-      defaultPrinter.value?.name ||
-      trans('client.overview.noDefaultPrinter')
+    printerDetail = !printers.value.length
+      ? trans('client.devices.empty')
+      : defaultPrinter.value?.displayName ||
+        defaultPrinter.value?.name ||
+        trans('client.overview.noDefaultPrinter')
   } else if (printersStatus.value === 'unavailable') {
     printerDetail = trans('client.overview.printersUnavailable')
   }
@@ -88,7 +103,6 @@ const metrics = computed(() => {
     {
       action: 'connection' as const,
       detail: serviceDetail,
-      iconName: 'connection' as const,
       label: trans('client.overview.service'),
       tone: serviceStatus.value === 'running' ? 'success' : 'warning',
       value: serviceLabel,
@@ -96,133 +110,173 @@ const metrics = computed(() => {
     {
       action: 'connection' as const,
       detail: webDetail,
-      iconName: 'connection' as const,
-      label: trans('client.overview.webConnections'),
-      tone: 'accent',
+      label: trans('client.connection.title'),
+      tone: pairingApproval.value ? 'warning' : 'neutral',
       value: webValue,
     },
     {
       action: 'printers' as const,
       detail: printerDetail,
-      iconName: 'print' as const,
       label: trans('client.overview.printers'),
-      tone: 'neutral',
+      tone:
+        printersStatus.value === 'unavailable' ||
+        (printersStatus.value === 'ready' && !printers.value.length)
+          ? 'warning'
+          : 'neutral',
       value: printerValue,
     },
     {
       action: 'jobs' as const,
       detail: jobsDetail.value,
-      iconName: 'task' as const,
       label: trans('client.overview.activeJobs'),
-      tone: attentionJobs.value.length ? 'warning' : 'neutral',
+      tone:
+        jobsStatus.value === 'unavailable' ||
+        (jobsStatus.value === 'ready' && attentionJobs.value.length)
+          ? 'warning'
+          : 'neutral',
       value:
         jobsStatus.value === 'ready' ? String(activeJobs.value.length) : '—',
     },
   ]
 })
 
-function navigate(action: 'connection' | 'jobs' | 'printers'): void {
+/** 打开对应的管理或恢复入口。 */
+function navigate(
+  action:
+    | 'configuration'
+    | 'connection'
+    | 'job-issues'
+    | 'jobs'
+    | 'logs'
+    | 'printers'
+    | 'reconnect',
+): void {
   void run(() => dispatchMenuAction(action))
+}
+/** 打开所选任务的详情。 */
+function openJob(job: DesktopJob): void {
+  void run(async () => {
+    await dispatchMenuAction('jobs')
+    requestedJobId.value = job.id
+  })
 }
 </script>
 
 <template>
-  <section
-    class="flex min-h-16 items-center justify-between gap-6 border-b border-edge pb-2"
-  >
-    <div>
-      <h2 class="my-1.25 text-[18px] font-[650]">
-        {{ trans('client.overview.title') }}
-      </h2>
-      <p class="m-0 text-[12px] text-ink-muted">
-        {{ trans('client.overview.description') }}
-      </p>
-    </div>
-    <div class="flex flex-none flex-wrap gap-2">
+  <client-card class="grid gap-3 border-b border-edge pb-5">
+    <client-heading :title="metrics[0]?.label ?? ''">
+      <client-badge
+        :tone="
+          serviceStatus === 'running'
+            ? 'success'
+            : serviceStatus === 'unavailable'
+              ? 'warning'
+              : ''
+        "
+      >
+        {{ metrics[0]?.value }}
+      </client-badge>
+    </client-heading>
+    <t-alert
+      v-if="serviceStatus === 'unavailable'"
+      theme="error"
+      :message="metrics[0]?.detail"
+    />
+    <p v-else class="m-0 [overflow-wrap:anywhere]">{{ metrics[0]?.detail }}</p>
+    <div class="flex flex-wrap gap-2">
       <client-button
-        :label="trans('client.overview.connectWeb')"
-        primary
-        @click="navigate('connection')"
+        :label="trans('client.configuration.connectionTitle')"
+        @click="navigate('configuration')"
+      />
+      <client-button
+        v-if="serviceStatus === 'unavailable'"
+        :label="trans('client.menu.reconnect')"
+        @click="navigate('reconnect')"
+      />
+      <client-button
+        v-if="serviceStatus === 'unavailable'"
+        :label="trans('client.logs.title')"
+        @click="navigate('logs')"
       />
     </div>
-  </section>
-  <div
-    class="grid grid-cols-[minmax(0,1fr)_360px] gap-4 [@media(max-width:800px)]:grid-cols-1"
-  >
-    <section class="client__recent-jobs min-h-[230px] min-w-0 py-4.5">
-      <div class="flex min-h-11.5 items-start justify-between gap-3">
-        <div>
-          <h2 class="m-0 text-[14px] font-[650]">
-            {{ trans('client.overview.recentJobs') }}
-          </h2>
-          <p class="mt-1 mb-0 text-[12px] text-ink-muted">
-            {{ trans('client.overview.recentJobsDescription') }}
-          </p>
-        </div>
+  </client-card>
+  <div class="grid gap-4 border-b border-edge py-4 min-[900px]:grid-cols-3">
+    <client-card
+      v-for="metric in metrics.slice(1)"
+      :key="metric.label"
+      class="grid min-w-0 content-start gap-2"
+    >
+      <client-heading :title="metric.label" />
+      <strong class="text-lg tabular-nums">{{ metric.value }}</strong>
+      <t-alert
+        v-if="metric.tone === 'warning'"
+        theme="warning"
+        :message="metric.detail"
+      />
+      <client-hint v-else>{{ metric.detail }}</client-hint>
+      <div>
         <client-button
-          :label="trans('client.overview.viewJobs')"
-          text
-          @click="navigate('jobs')"
+          :label="
+            trans(
+              metric.action === 'jobs' &&
+                jobsStatus === 'ready' &&
+                attentionJobs.length
+                ? 'client.overview.viewIssues'
+                : `client.overview.links.${metric.action}`,
+            )
+          "
+          @click="
+            navigate(
+              metric.action === 'jobs' &&
+                jobsStatus === 'ready' &&
+                attentionJobs.length
+                ? 'job-issues'
+                : metric.action,
+            )
+          "
         />
       </div>
-      <template v-if="jobsStatus === 'ready' && jobs.length">
-        <article
-          v-for="job in jobs.slice(0, 5)"
-          :key="job.id"
-          class="flex items-center justify-between gap-4 border-b border-edge py-3.5 last:border-b-0 last:pb-0"
-        >
-          <span
-            class="grid size-7 flex-none place-items-center rounded-[5px] bg-panel-2 text-ink-muted"
-          >
-            <client-icon class="size-[15px]" name="task" />
-          </span>
-          <div class="grid min-w-0 gap-1 [overflow-wrap:anywhere]">
-            <strong>{{ job.printerName }}</strong>
-            <small class="text-ink-muted">
-              {{ job.source }} · {{ new Date(job.createdAt).toLocaleString() }}
-            </small>
-          </div>
-          <client-badge :tone="job.status">
-            {{ trans(`client.jobs.status.${job.status}`) }}
-          </client-badge>
-        </article>
-      </template>
-      <client-hint v-else empty>{{ jobsEmptyLabel }}</client-hint>
-    </section>
-    <aside
-      class="min-w-0 border-l border-edge py-4.5 pl-5 [@media(max-width:800px)]:border-t [@media(max-width:800px)]:border-l-0 [@media(max-width:800px)]:pl-0"
-    >
-      <div class="flex min-h-11.5 items-start justify-between gap-3">
-        <div>
-          <h2 class="m-0 text-[14px] font-[650]">
-            {{ trans('client.overview.workspaceStatus') }}
-          </h2>
-          <p class="mt-1 mb-0 text-[12px] text-ink-muted">
-            {{ trans('client.overview.workspaceStatusDescription') }}
-          </p>
-        </div>
-      </div>
-      <button
-        v-for="metric in metrics"
-        :key="metric.label"
-        class="grid min-h-[50px] w-full grid-cols-[28px_minmax(0,1fr)_auto_16px] items-center gap-2.5 border-0 border-b border-edge bg-transparent py-[7px] text-left text-ink last:border-b-0 hover:text-accent"
-        type="button"
-        @click="navigate(metric.action)"
-      >
-        <span
-          class="grid size-7 flex-none place-items-center rounded-[5px] bg-panel-2 text-ink-muted"
-        >
-          <client-icon class="size-[15px]" :name="metric.iconName" />
-        </span>
-        <span class="grid min-w-0 gap-0.5">
-          <span>{{ metric.label }}</span>
-          <small class="truncate text-ink-muted" :title="metric.detail">
-            {{ metric.detail }}
-          </small>
-        </span>
-        <strong>{{ metric.value }}</strong>
-        <client-icon class="size-3.5 text-ink-muted" name="chevron" />
-      </button>
-    </aside>
+    </client-card>
   </div>
+  <section class="client__recent-jobs min-h-[230px] min-w-0 py-4.5">
+    <div class="flex min-h-11.5 items-start justify-between gap-3">
+      <div>
+        <h2 class="m-0 text-[14px] font-[650]">
+          {{ trans('client.overview.recentJobs') }}
+        </h2>
+        <p class="mt-1 mb-0 text-[12px] text-ink-muted">
+          {{ trans('client.overview.recentJobsDescription') }}
+        </p>
+      </div>
+      <client-button
+        :label="trans('client.overview.viewJobs')"
+        text
+        @click="navigate('jobs')"
+      />
+    </div>
+    <template v-if="jobsStatus === 'ready' && jobs.length">
+      <article
+        v-for="job in recentJobs"
+        :key="job.id"
+        class="flex flex-wrap items-center gap-3 border-b border-edge py-3.5 last:border-b-0 last:pb-0"
+      >
+        <div class="grid min-w-0 flex-1 gap-1 [overflow-wrap:anywhere]">
+          <strong>{{ jobTitle(job) }}</strong>
+          <small class="text-ink-muted">
+            {{ jobSourceLabel(job.source, info?.trusts) }} ·
+            {{ job.printerName }} ·
+            {{ new Date(job.createdAt).toLocaleString() }}
+          </small>
+        </div>
+        <t-tag :theme="jobStatusTheme(job)" variant="light">
+          {{ trans(`client.jobs.status.${jobState(job)}`) }}
+        </t-tag>
+        <client-button
+          :label="trans('client.jobs.details')"
+          @click="openJob(job)"
+        />
+      </article>
+    </template>
+    <client-hint v-else empty>{{ jobsEmptyLabel }}</client-hint>
+  </section>
 </template>

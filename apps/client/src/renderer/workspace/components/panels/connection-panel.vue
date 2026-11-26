@@ -19,9 +19,11 @@ const {
   createPairing,
   dispatchMenuAction,
   info,
+  pairingApproval,
   revokeTrust,
   run,
   serviceStatus,
+  viewLogs,
 } = props.workspace
 const connectionLabel = computed(() => {
   if (info.value?.connections) {
@@ -55,6 +57,7 @@ const trustEmptyLabel = computed(() => {
         {{ connectionLabel }}
       </client-badge>
     </client-heading>
+    <client-hint>{{ trans('client.connection.onlineScope') }}</client-hint>
     <div class="mt-2">
       <div
         class="flex items-baseline justify-between gap-4 border-b border-edge py-3"
@@ -94,15 +97,17 @@ const trustEmptyLabel = computed(() => {
     <div class="mt-4.5 flex flex-wrap gap-2">
       <client-button
         :label="trans('client.connection.generatePairing')"
+        :disabled="serviceStatus !== 'running'"
         primary
         @click="run(createPairing)"
       />
       <client-button
-        :label="trans('client.configuration.title')"
+        :label="trans('client.configuration.connectionTitle')"
         @click="run(() => dispatchMenuAction('configuration'))"
       />
       <client-button
         :label="trans('client.menu.reconnect')"
+        :disabled="serviceStatus === 'loading'"
         @click="run(() => dispatchMenuAction('reconnect'))"
       />
     </div>
@@ -126,6 +131,15 @@ const trustEmptyLabel = computed(() => {
   <client-card
     class="min-h-[340px] border-l border-edge pt-1 pr-5 pb-3 pl-5 [@media(max-width:800px)]:border-t [@media(max-width:800px)]:border-l-0 [@media(max-width:800px)]:pl-0"
   >
+    <t-alert
+      v-if="pairingApproval"
+      theme="warning"
+      :message="trans('client.connection.pending')"
+    >
+      <p class="m-0 [overflow-wrap:anywhere]">
+        {{ pairingApproval.origin }} · {{ pairingApproval.account }}
+      </p>
+    </t-alert>
     <client-heading :title="trans('client.connection.trustedPlatforms')" />
     <template v-if="info?.trusts.length">
       <article
@@ -141,11 +155,21 @@ const trustEmptyLabel = computed(() => {
           <small class="text-ink-muted">
             {{ trust.account || trans('client.connection.missingAccount') }}
           </small>
+          <small class="text-ink-muted">
+            {{ trans('client.connection.pairedAt') }}
+            {{ new Date(trust.createdAt).toLocaleString() }}
+          </small>
         </div>
-        <client-button
-          :label="trans('client.connection.revoke')"
-          @click="run(() => revokeTrust(trust.id))"
-        />
+        <div class="flex flex-wrap gap-2">
+          <client-button
+            :label="trans('client.logs.title')"
+            @click="run(() => viewLogs(trust.origin))"
+          />
+          <client-button
+            :label="trans('client.connection.revoke')"
+            @click="run(() => revokeTrust(trust.id))"
+          />
+        </div>
       </article>
     </template>
     <client-hint v-else empty>{{ trustEmptyLabel }}</client-hint>

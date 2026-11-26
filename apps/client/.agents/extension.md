@@ -5,7 +5,7 @@
 ## 主进程能力
 
 - 新增宿主能力先判断是否属于现有服务、interaction manager 或队列；通过接口注入并在对应的 `src/main/application/` 装配模块注册；声明直接依赖，并为资源注册释放函数。
-- 新增 IPC：更新 `src/shared/ipc.ts` 和相关 API 类型；工作区与受管页面处理器在 `src/main/interaction/ipc/` 对应领域注册，对话框复用 `dialog-manager.ts`，在对应 preload 中暴露最小 API。
+- 新增 IPC：更新 `src/shared/ipc.ts` 和相关 API 类型；工作区与受管页面处理器在 `src/main/interaction/ipc/` 对应领域注册，在对应 preload 中暴露最小 API。
 - 新增网页通信能力遵循 `@printstack/print-protocol` 的服务、权限和消息契约，不在客户端自定义平行协议。
 - 新增持久化能力通过 storage 模块提供 repository/store 接口，服务和队列依赖接口而不是 SQLite 实例。
 
@@ -13,9 +13,10 @@
 
 - 新增导航或快捷操作在 `src/renderer/workspace/commands.ts` 声明，工作区统一分发；不要在组件中散落全局 keydown 分支。
 - 新增工作区状态和刷新、副作用放入 `src/renderer/workspace/composables/use-desktop-workspace.ts`，并在销毁时清理订阅和定时器。
-- 新增对话框复用 `src/renderer/dialogs/` 及 `dialog-manager.ts`；需要主动撤回的请求沿用 `interaction.dialog.open` / `dismiss` 和请求 ID。
+- 新增对话框复用 `src/renderer/dialogs/` 的 TDesign 容器及队列；通过工作区 `useInteraction()` 使用 `dialog.open` / `dismiss` 和请求 ID 主动撤回请求，不新增对话框窗口或 IPC。
 - 新增窗口能力复用 `window-manager`、`interaction.window` 和受管页面 preload，不直接调用 `BrowserWindow`；可打开的页面在 `window-registry.ts` 注册。
 - 新增文案放入 `src/renderer/locales/zh-CN.json` 并通过 `trans` 或响应式 i18n 使用。
+- 新增设置区块从 `@/renderer/ui` 引入 `SettingsSection`，正文用默认插槽，标题旁操作用 `actions` 插槽；正文不需要逐行分隔时传 `:divided="false"`。设置行复用 `SettingsField`、`SettingsSwitch`，或者用 `SettingsRow` 的默认插槽接入其他控件，并通过插槽提供的 `labelId`、`detailId` 关联名称和说明。加载与重试可复用 `SettingsLoadState`；读取、校验和保存仍由调用方负责。
 
 ## 测试
 

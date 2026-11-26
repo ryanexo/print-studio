@@ -8,14 +8,13 @@ interface WindowRoleDefinition {
   javascript?: boolean
   partition?: string
   plugins?: boolean
-  preload?: 'desktop' | 'dialog' | 'page'
+  preload?: 'desktop' | 'page'
   type?: WindowType
 }
 
 /** 客户端可创建的窗口角色。 */
 export type WindowRole =
   | 'developer-tools'
-  | 'dialog'
   | 'managed-page'
   | 'print-output'
   | 'print-pdf'
@@ -43,7 +42,6 @@ export function getDevelopmentOrigin(
 const roleEvents: Partial<
   Record<WindowRole, readonly (keyof DesktopIpcEvents)[]>
 > = {
-  dialog: ['preference:theme-changed'],
   'managed-page': [
     'preference:theme-changed',
     'window:data',
@@ -57,6 +55,7 @@ const roleEvents: Partial<
     'printers:selection',
     'server:changed',
     'window:close-requested',
+    'window:hidden',
     'window:message',
     'window:state',
   ],
@@ -74,15 +73,9 @@ export function canReceiveWindowEvent(
 export const PDF_PRINT_PARTITION = 'print-pdf'
 
 /** 每个角色固定其宿主能力和隔离选项。 */
-export const windowRoles: Record<'dialog' | 'workspace', { file: string }> &
+export const windowRoles: Record<'workspace', { file: string }> &
   Record<WindowRole, WindowRoleDefinition> = {
   'developer-tools': { type: 'tool' },
-  dialog: {
-    file: 'windows/dialog.html',
-    frame: false,
-    preload: 'dialog',
-    type: 'dialog',
-  },
   'managed-page': { frame: false, preload: 'page' },
   'print-output': {
     javascript: false,

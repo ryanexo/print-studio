@@ -4,7 +4,9 @@ defineProps<{ variant?: 'compact' | 'split' }>()
 </script>
 
 <template>
-  <section class="min-w-0 flex-1 overflow-auto">
+  <section
+    class="min-w-0 flex-1 overflow-auto has-[[data-sticky-tabs]]:scroll-pt-12"
+  >
     <div
       class="mx-auto grid w-full content-start gap-4 p-6 [@media(max-width:1100px)]:p-5"
       :class="[

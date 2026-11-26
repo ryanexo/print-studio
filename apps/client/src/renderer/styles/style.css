@@ -38,39 +38,40 @@ body,
   overflow: hidden;
 }
 
-.client__modal .t-dialog {
+.client-dialog {
+  -webkit-app-region: no-drag;
+}
+
+.client-dialog.t-dialog__ctx .t-dialog__position {
+  padding: 1rem 0;
+}
+
+.t-dialog.client-dialog-card {
   display: flex;
-  width: 100%;
-  height: 100%;
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
   flex-direction: column;
   overflow: hidden;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
+  padding: clamp(0.75rem, 3vw, 1.5rem);
 }
 
-.client__modal .t-dialog__header {
-  width: 100%;
-}
-
-.client__modal .t-dialog__header-content {
+.client-dialog-card .t-dialog__header {
   min-width: 0;
 }
 
-.client__modal .t-dialog__body {
-  flex: 1;
+.client-dialog-card .t-dialog__body {
+  flex: 0 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 16px 24px;
+  overscroll-behavior: contain;
 }
 
-.client__modal .t-dialog__footer {
+.client-dialog-card .t-dialog__footer {
   flex: none;
-  padding: 16px 24px 24px;
 }
 
-.client__modal .t-dialog__footer [role='group'] {
+.client-dialog-card .t-dialog__footer [role='group'] {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
 }

@@ -12,7 +12,6 @@ import {
   jobOverviewState,
   jobOverviewStates,
 } from '../../../job-console'
-import { jobSourceLabel } from './job-labels'
 
 /** 任务面板路由对应的初始分类。 */
 export type JobPanelMode = 'history' | 'jobs' | 'queue'
@@ -39,6 +38,7 @@ export function useJobList(
   jobs: Readonly<Ref<DesktopJob[]>>,
   mode: () => JobPanelMode,
   printerLabel: (job: DesktopJob) => string,
+  sourceLabel: (job: DesktopJob) => string,
 ) {
   const search = ref('')
   const printerFilter = ref('')
@@ -95,7 +95,7 @@ export function useJobList(
             job.printerName,
             printerLabel(job),
             job.source,
-            jobSourceLabel(job.source),
+            sourceLabel(job),
           ].some((field) => field?.toLocaleLowerCase().includes(query))
         )
       })

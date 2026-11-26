@@ -13,9 +13,6 @@ export default defineConfig({
     outDir: 'dist/ui',
     rolldownOptions: {
       input: {
-        dialog: fileURLToPath(
-          new URL('./windows/dialog.html', import.meta.url),
-        ),
         index: fileURLToPath(new URL('./windows/index.html', import.meta.url)),
         'page-theme': fileURLToPath(
           new URL('./src/renderer/entries/page-theme.ts', import.meta.url),
