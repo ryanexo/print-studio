@@ -1,11 +1,6 @@
 import { contextBridge } from 'electron'
-import { v7 as uuidv7 } from 'uuid'
 
-import type {
-  DesktopApi,
-  DesktopDialogOpenRequest,
-  DesktopDialogResult,
-} from '../shared/contracts'
+import type { DesktopApi } from '../shared/contracts'
 import type { InteractionApi } from '../shared/interaction'
 
 import { createPreloadIpc } from './ipc'
@@ -13,16 +8,6 @@ import { installPreloadTheme } from './theme'
 
 const ipc = createPreloadIpc()
 installPreloadTheme('workspace')
-
-async function openDialog(
-  request: DesktopDialogOpenRequest,
-): Promise<DesktopDialogResult> {
-  const result = await ipc.invoke('dialog:open', request)
-  if (typeof result === 'object' && result !== null) {
-    throw new Error('无法打开对话框，请查看诊断日志。')
-  }
-  return result
-}
 
 const api: DesktopApi = {
   actOnJob(action, id, overrides) {
@@ -40,6 +25,9 @@ const api: DesktopApi = {
   createPairing() {
     return ipc.invoke('pairing:create')
   },
+  getGeneralPreferences() {
+    return ipc.invoke('preference:get-general')
+  },
   getPairingApproval() {
     return ipc.invoke('pairing:approval')
   },
@@ -48,6 +36,9 @@ const api: DesktopApi = {
   },
   getPrintPreferences() {
     return ipc.invoke('preference:get-print')
+  },
+  getTheme() {
+    return ipc.invoke('preference:get-theme')
   },
   listJobs() {
     return ipc.invoke('jobs:list')
@@ -70,6 +61,12 @@ const api: DesktopApi = {
   onServerChanged(listener) {
     return ipc.subscribe('server:changed', listener)
   },
+  onThemeChanged(listener) {
+    return ipc.subscribe('preference:theme-changed', listener)
+  },
+  openLogDirectory() {
+    return ipc.invoke('logs:open-directory')
+  },
   reconnect() {
     return ipc.invoke('server:reconnect')
   },
@@ -79,11 +76,17 @@ const api: DesktopApi = {
   revokeTrust(id) {
     return ipc.invoke('pairing:revoke', id)
   },
+  selectLogDirectory() {
+    return ipc.invoke('logs:select-directory')
+  },
   selectTlsFile() {
     return ipc.invoke('server:select-tls-file')
   },
   serverInfo() {
     return ipc.invoke('server:info')
+  },
+  setGeneralPreferences(value) {
+    return ipc.invoke('preference:set-general', value)
   },
   setPrintPreferences(value) {
     return ipc.invoke('preference:set-print', value)
@@ -94,43 +97,14 @@ const api: DesktopApi = {
   submit(request) {
     return ipc.invoke('jobs:submit', request)
   },
+  testListener(address) {
+    return ipc.invoke('server:test-listener', address)
+  },
 }
 
 contextBridge.exposeInMainWorld('desktop', api)
 
 const interaction: InteractionApi = {
-  dialog: {
-    async alert(options) {
-      await openDialog({
-        ...options,
-        id: uuidv7(),
-        kind: 'notice',
-      })
-    },
-    async confirm(options) {
-      const result = await openDialog({
-        ...options,
-        cancelLabel: options.cancelLabel ?? '取消',
-        id: uuidv7(),
-        kind: 'notice',
-      })
-      return result === true
-    },
-    dismiss(id) {
-      return ipc.invoke('dialog:dismiss', id)
-    },
-    open(request) {
-      return openDialog(request)
-    },
-    async prompt(options) {
-      const result = await openDialog({
-        ...options,
-        id: uuidv7(),
-        kind: 'prompt',
-      })
-      return typeof result === 'string' ? result : null
-    },
-  },
   notification: {
     show(options) {
       return ipc.invoke('notification:show', options)
@@ -166,6 +140,9 @@ const interaction: InteractionApi = {
     },
     onCloseRequested(listener) {
       return ipc.subscribe('window:close-requested', listener)
+    },
+    onHidden(listener) {
+      return ipc.subscribe('window:hidden', listener)
     },
     onMessage(listener) {
       return ipc.subscribe('window:message', listener)

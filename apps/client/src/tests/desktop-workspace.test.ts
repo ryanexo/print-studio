@@ -14,7 +14,7 @@ import type {
 import { desktopI18n } from '../renderer/locales/runtime'
 import DesktopPanels from '../renderer/workspace/components/desktop-panels.vue'
 import { useDesktopWorkspace } from '../renderer/workspace/composables/use-desktop-workspace'
-import { createMessageManager } from '../renderer/workspace/interaction'
+import * as workspaceInteraction from '../renderer/workspace/interaction'
 import { createWorkspaceRouter } from '../renderer/workspace/routes'
 
 vi.mock('@printstack/print-studio/core', () => {
@@ -103,19 +103,28 @@ const printPreferences: PrintPreferences = {
 let dispose: (() => void) | undefined
 
 async function createFixture() {
+  const general = {
+    launchAtLogin: null,
+    logging: { directory: 'logs', enabled: true },
+    trayEnabled: false,
+  }
   const desktop: DesktopApi = {
     actOnJob: vi.fn(async () => true),
     completePairingApproval: vi.fn(async () => true),
     completePrinterSelection: vi.fn(async () => true),
-    configure: vi.fn(async () => server),
+    configure: vi.fn(async (config) => {
+      return { ...server, config: structuredClone(config) }
+    }),
     createPairing: vi.fn(async () => {
       return { code: '123456', expiresAt: 1000 }
     }),
+    getGeneralPreferences: vi.fn(async () => general),
     getPairingApproval: vi.fn(async () => null),
     getPrinterSelection: vi.fn(async () => null),
     getPrintPreferences: vi.fn(async (): Promise<PrintPreferences> => {
       return printPreferences
     }),
+    getTheme: vi.fn(async () => 'light' as const),
     listJobs: vi.fn(async () => jobs),
     listLogs: vi.fn(async () => []),
     listPrinters: vi.fn(async () => printers),
@@ -123,27 +132,34 @@ async function createFixture() {
     onPairingApproval: vi.fn(() => () => {}),
     onPrinterSelection: vi.fn(() => () => {}),
     onServerChanged: vi.fn(() => () => {}),
+    onThemeChanged: vi.fn(() => () => {}),
+    openLogDirectory: vi.fn(async () => {}),
     reconnect: vi.fn(async () => server),
     removeJob: vi.fn(async () => true),
     revokeTrust: vi.fn(async () => {}),
+    selectLogDirectory: vi.fn(async () => null),
     selectTlsFile: vi.fn(async () => null),
     serverInfo: vi.fn(async () => server),
+    setGeneralPreferences: vi.fn(async () => general),
     setPrintPreferences: vi.fn(async (value: PrintPreferences) => value),
     setTheme: vi.fn(async () => {}),
     submit: vi.fn(async () => {
       throw new Error('Unexpected print request')
     }),
+    testListener: vi.fn(async () => true),
   }
-  const interaction = {
-    dialog: {
-      confirm: vi.fn(async () => true),
-    },
-    message: createMessageManager(),
-    window: {
-      action: vi.fn(async () => {}),
-      show: vi.fn(async () => {}),
-    },
+  const interaction = workspaceInteraction.createInteraction(window.interaction)
+  interaction.window = {
+    ...interaction.window,
+    action: vi.fn(async () => {}),
+    show: vi.fn(async () => {}),
   }
+  const confirm = vi
+    .spyOn(interaction.dialog, 'confirm')
+    .mockResolvedValue(true)
+  const useInteraction = vi
+    .spyOn(workspaceInteraction, 'useInteraction')
+    .mockReturnValue(interaction)
   let workspace!: ReturnType<typeof useDesktopWorkspace>
   const app = createApp(
     defineComponent({
@@ -161,6 +177,8 @@ async function createFixture() {
   dispose = () => {
     app.unmount()
     interaction.message.dispose()
+    confirm.mockRestore()
+    useInteraction.mockRestore()
     container.remove()
   }
   return { container, desktop, interaction, router, workspace }
@@ -191,74 +209,122 @@ afterEach(() => {
 })
 
 describe('desktop workspace', () => {
-  it('keeps invalid connection fields local and focuses the first error on save', async () => {
-    const { container, desktop, workspace } = await createFixture()
-    await workspace.dispatchMenuAction('configuration')
-    await vi.waitFor(() =>
-      expect(container.querySelector('form')).not.toBeNull(),
-    )
-    expect(container.querySelector('.t-alert--warning')).toBeNull()
-    const [host, port] =
-      container.querySelectorAll<HTMLInputElement>('form input')
-    for (const [input, value] of [
-      [host, '127.0.0.999'],
-      [port, '65536'],
-    ] as const) {
-      input.value = value
-      input.dispatchEvent(new Event('input', { bubbles: true }))
+  it('keeps authorization distinct from online connections and confirms revocation', async () => {
+    const { container, desktop, interaction, workspace } = await createFixture()
+    const trust = {
+      account: 'Office',
+      createdAt: 1000,
+      id: 'trust-id',
+      origin: 'https://office.example',
     }
-    await nextTick()
-    const notice = container.querySelector('.t-alert--warning')
-    expect(notice?.textContent).toContain('有未保存的更改')
-    expect(notice?.textContent).toContain('现有连接将断开')
-    expect(notice?.nextElementSibling?.tagName).toBe('FOOTER')
-    expect(container.querySelector('form footer .t-alert')).toBeNull()
-    clickButton(container, '保存配置')
-    await vi.waitFor(() => expect(document.activeElement).toBe(host))
-    expect(desktop.configure).not.toHaveBeenCalled()
-    expect(host.getAttribute('aria-invalid')).toBe('true')
-    expect(port.getAttribute('aria-invalid')).toBe('true')
-    const portError = document.getElementById(
-      port.getAttribute('aria-describedby') ?? '',
-    )
-    expect(portError?.textContent).toContain('请输入 1–65535 之间的整数端口。')
-    expect(port.value).toBe('65536')
-    expect(container.textContent).not.toContain('Error invoking remote method')
-    clickButton(container, '撤销更改')
-    await vi.waitFor(() =>
-      expect(container.querySelector('.t-alert--warning')).toBeNull(),
-    )
-  })
-
-  it('rejects unsupported characters in listener edits and composition commits', async () => {
-    const { container, workspace } = await createFixture()
-    await workspace.dispatchMenuAction('configuration')
-    const [host, port] =
-      container.querySelectorAll<HTMLInputElement>('form input')
-    for (const input of [host, port]) {
-      const accepted = input.value
-      input.dispatchEvent(
-        new CompositionEvent('compositionstart', { bubbles: true }),
-      )
-      input.value = '中文'
-      input.dispatchEvent(
-        new CompositionEvent('compositionend', { bubbles: true, data: '中文' }),
-      )
-      await nextTick()
-      expect(input.value).toBe(accepted)
-    }
-    const paste = new InputEvent('beforeinput', {
-      bubbles: true,
-      cancelable: true,
-      data: '12e3',
-      inputType: 'insertFromPaste',
+    vi.mocked(desktop.serverInfo).mockResolvedValue({
+      ...server,
+      connections: 0,
+      trusts: [trust],
     })
-    expect(port.dispatchEvent(paste)).toBe(false)
+    vi.mocked(desktop.listJobs).mockResolvedValue([
+      { ...queuedJob, source: 'web:trust-id' },
+    ])
+    await workspace.refresh()
+    await nextTick()
+    expect(container.textContent).toContain('已配对 1 · 在线连接 0')
+    expect(container.textContent).toContain(trust.origin)
+
+    await workspace.dispatchMenuAction('connection')
+    vi.mocked(interaction.dialog.confirm).mockResolvedValueOnce(false)
+    await workspace.revokeTrust(trust.id)
+    expect(desktop.revokeTrust).not.toHaveBeenCalled()
+    vi.mocked(desktop.serverInfo).mockResolvedValue({
+      ...server,
+      connections: 0,
+    })
+    await workspace.revokeTrust(trust.id)
+    expect(desktop.revokeTrust).toHaveBeenCalledWith(trust.id)
+    expect(workspace.info.value?.trusts).toEqual([])
   })
 
-  it('validates and saves individual origins without submitting pending input', async () => {
-    const { container, desktop, workspace } = await createFixture()
-    await workspace.dispatchMenuAction('configuration')
+  it('opens filtered jobs and searches only the available diagnostic entries', async () => {
+    const { container, desktop, router, workspace } = await createFixture()
+    await workspace.dispatchMenuAction('job-issues')
+    await nextTick()
+    expect(container.querySelector('tbody')?.textContent).toContain(
+      'Failed Printer',
+    )
+    expect(container.querySelector('tbody')?.textContent).not.toContain(
+      'Queue Printer',
+    )
+
+    await workspace.viewPrinterJobs(queuedJob.printerName)
+    await nextTick()
+    expect(container.querySelector('tbody')?.textContent).toContain(
+      'Queue Printer',
+    )
+    expect(container.querySelector('tbody')?.textContent).not.toContain(
+      'Failed Printer',
+    )
+
+    vi.mocked(desktop.listLogs).mockResolvedValue([
+      '2026-11-26T00:00:00.000Z 服务启动：ws://127.0.0.1',
+      '2026-11-26T00:00:01.000Z 网页连接：https://office.example',
+    ])
+    await workspace.viewLogs('https://office.example')
+    await nextTick()
+    expect(router.currentRoute.value.name).toBe('logs')
+    expect(container.querySelectorAll('[data-search-kind="log"]')).toHaveLength(
+      1,
+    )
+    expect(container.textContent).toContain('网页连接：https://office.example')
+  })
+
+  it('applies only a complete TLS pair and keeps both paths after a failed attempt', async () => {
+    const { container, desktop, router, workspace } = await createFixture()
+    await router.push({ name: 'configuration', query: { tab: 'connection' } })
+    const [, certificate, key] =
+      container.querySelectorAll<HTMLInputElement>('input')
+    vi.mocked(desktop.selectTlsFile)
+      .mockResolvedValueOnce('C:/tls/cert.pem')
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce('C:/tls/key.pem')
+    vi.mocked(desktop.configure).mockResolvedValueOnce(null)
+    clickButton(container, '选择证书…')
+    await vi.waitFor(() =>
+      expect(key.getAttribute('aria-invalid')).toBe('true'),
+    )
+    expect(desktop.configure).not.toHaveBeenCalled()
+    clickButton(container, '选择私钥…')
+    await vi.waitFor(() => expect(key.disabled).toBe(false))
+    expect(certificate.value).toBe('C:/tls/cert.pem')
+    expect(desktop.configure).not.toHaveBeenCalled()
+
+    clickButton(container, '选择私钥…')
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('.t-message.t-is-error')?.textContent,
+      ).toContain('未能应用配置'),
+    )
+    expect(workspace.savedConfig.value).toEqual(server.config)
+    expect(certificate.value).toBe('C:/tls/cert.pem')
+    expect(key.value).toBe('C:/tls/key.pem')
+    key.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        code: 'Enter',
+        key: 'Enter',
+      }),
+    )
+    await vi.waitFor(() =>
+      expect(workspace.savedConfig.value).toEqual({
+        ...server.config,
+        certificatePath: 'C:/tls/cert.pem',
+        keyPath: 'C:/tls/key.pem',
+      }),
+    )
+  })
+
+  it('validates origins and applies additions or confirmed removals immediately', async () => {
+    const { container, desktop, interaction, router, workspace } =
+      await createFixture()
+    await router.push({ name: 'configuration', query: { tab: 'connection' } })
     const origin = findControl<HTMLInputElement>(
       container,
       'input[placeholder="https://print.example.com"]',
@@ -273,93 +339,76 @@ describe('desktop workspace', () => {
     await vi.waitFor(() =>
       expect(container.textContent).toContain('请输入不带路径的 HTTPS 来源'),
     )
-    expect(workspace.connectionDraft.value?.allowedOrigins).toEqual([])
-
-    await enterOrigin('https://print.example.com')
-    clickButton(container, '保存配置')
-    await vi.waitFor(() =>
-      expect(container.textContent).toContain('请先添加此来源'),
-    )
     expect(desktop.configure).not.toHaveBeenCalled()
-
+    await enterOrigin('https://print.example.com')
     clickButton(container, '添加来源')
     await vi.waitFor(() => expect(origin.value).toBe(''))
+    expect(workspace.savedConfig.value?.allowedOrigins).toEqual([
+      'https://print.example.com',
+    ])
     await enterOrigin('https://print.example.com')
     clickButton(container, '添加来源')
     await vi.waitFor(() =>
       expect(container.textContent).toContain('此来源已在列表中'),
     )
-    expect(workspace.connectionDraft.value?.allowedOrigins).toEqual([
-      'https://print.example.com',
-    ])
-    await enterOrigin('')
-    clickButton(container, '保存配置')
-    await vi.waitFor(() =>
-      expect(desktop.configure).toHaveBeenCalledWith({
-        ...server.config,
-        allowedOrigins: ['https://print.example.com'],
-      }),
+    expect(desktop.configure).toHaveBeenCalledTimes(1)
+
+    clickButton(container, '删除')
+    const request = interaction.dialog.request.value
+    expect(request).toMatchObject({ confirmTheme: 'danger', kind: 'notice' })
+    expect(request).toHaveProperty(
+      'message',
+      expect.stringContaining('不限制配对申请来源'),
     )
+    expect(desktop.configure).toHaveBeenCalledTimes(1)
+    if (!request) {
+      throw new Error('Missing origin confirmation')
+    }
+    interaction.dialog.complete(request.id, null)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(workspace.savedConfig.value?.allowedOrigins).toHaveLength(1)
+
+    clickButton(container, '删除')
+    expect(interaction.dialog.request.value).toMatchObject({ id: request.id })
+    interaction.dialog.complete(request.id, true)
+    await vi.waitFor(() =>
+      expect(workspace.savedConfig.value?.allowedOrigins).toEqual([]),
+    )
+    expect(desktop.configure).toHaveBeenLastCalledWith(server.config)
   })
 
-  it('fills TLS paths, preserves them on cancellation, and preserves a failed save for retry', async () => {
-    const { container, desktop, router, workspace } = await createFixture()
-    await workspace.dispatchMenuAction('configuration')
-    await vi.waitFor(() =>
-      expect(container.querySelector('form')).not.toBeNull(),
-    )
-    vi.mocked(desktop.selectTlsFile)
-      .mockResolvedValueOnce('C:/tls/cert.pem')
-      .mockResolvedValueOnce('C:/tls/key.pem')
-    clickButton(container, '选择证书…')
-    await vi.waitFor(() =>
-      expect(workspace.connectionDraft.value?.certificatePath).toBe(
-        'C:/tls/cert.pem',
-      ),
-    )
-    clickButton(container, '选择私钥…')
-    await vi.waitFor(() =>
-      expect(workspace.connectionDraft.value?.keyPath).toBe('C:/tls/key.pem'),
-    )
-    clickButton(container, '选择证书…')
-    await vi.waitFor(() =>
-      expect(desktop.selectTlsFile).toHaveBeenCalledTimes(3),
-    )
-    expect(workspace.connectionDraft.value?.certificatePath).toBe(
-      'C:/tls/cert.pem',
-    )
-
-    vi.mocked(desktop.configure).mockResolvedValueOnce(null)
-    clickButton(container, '保存配置')
-    await vi.waitFor(() =>
-      expect(container.querySelector('.t-alert--error')?.textContent).toContain(
-        '未能保存配置',
-      ),
-    )
-    expect(document.querySelector('.t-message.t-is-error')).toBeNull()
-    expect(container.querySelector('.t-alert--warning')).not.toBeNull()
-    expect(workspace.savedConfig.value?.certificatePath).toBe('')
-    expect(workspace.connectionDraft.value?.certificatePath).toBe(
-      'C:/tls/cert.pem',
-    )
-
-    const config = {
-      ...server.config,
-      certificatePath: 'C:/tls/cert.pem',
-      keyPath: 'C:/tls/key.pem',
-    }
-    vi.mocked(desktop.configure).mockResolvedValueOnce({ ...server, config })
-    clickButton(container, '保存配置')
+  it('reports listener tests via message and applies a confirmed endpoint without saving', async () => {
+    const { container, desktop, interaction, router, workspace } =
+      await createFixture()
+    await router.push({ name: 'configuration', query: { tab: 'connection' } })
+    clickButton(container, '测试监听')
     await vi.waitFor(() =>
       expect(
-        document.querySelector('.t-message.t-is-success')?.textContent,
-      ).toContain('配置已保存'),
+        Array.from(
+          document.querySelectorAll('.t-message.t-is-success'),
+          (message) => message.textContent,
+        ),
+      ).toContain('本机可连接监听端口'),
     )
-    expect(container.textContent).not.toContain('配置已保存')
-    expect(container.querySelector('.t-alert--warning')).toBeNull()
-    expect(desktop.configure).toHaveBeenLastCalledWith(config)
-    expect(router.currentRoute.value.name).toBe('configuration')
-    expect(workspace.savedConfig.value).toEqual(config)
+    expect(container.textContent).not.toContain('本机可连接监听端口')
+    expect(desktop.configure).not.toHaveBeenCalled()
+    findControl<HTMLInputElement>(
+      container,
+      'input[aria-haspopup="dialog"]',
+    ).click()
+    const request = interaction.dialog.request.value
+    if (request?.kind !== 'listener') {
+      throw new Error('Missing listener editor')
+    }
+    interaction.dialog.complete(request.id, { host: '127.0.0.1', port: 17891 })
+    await vi.waitFor(() =>
+      expect(workspace.savedConfig.value?.port).toBe(17891),
+    )
+    expect(desktop.configure).toHaveBeenCalledWith({
+      ...server.config,
+      port: 17891,
+    })
+    expect(container.textContent).not.toContain('保存配置')
   })
 
   it('uses route navigation for workspace pages and task views', async () => {

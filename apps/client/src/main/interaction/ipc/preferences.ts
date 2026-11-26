@@ -1,3 +1,4 @@
+import type { createGeneralPreferences } from '../../services/general-preferences'
 import type { createPreferenceService } from '../../services/preferences'
 import type { createIpcManager, DesktopIpcScope } from '../ipc-manager'
 import type { createWindowManager } from '../window-manager'
@@ -6,6 +7,7 @@ import type { createWindowManager } from '../window-manager'
 export function registerPreferenceIpc(
   { handle }: DesktopIpcScope,
   options: {
+    generalPreferences: ReturnType<typeof createGeneralPreferences>
     ipc: Pick<ReturnType<typeof createIpcManager>, 'handlePage'>
     preferences: ReturnType<typeof createPreferenceService>
     windows: Pick<ReturnType<typeof createWindowManager>, 'getPreferenceSender'>
@@ -21,6 +23,8 @@ export function registerPreferenceIpc(
   handle('preference:set-theme', (value) => {
     options.preferences.set(value)
   })
+  handle('preference:get-general', options.generalPreferences.current)
+  handle('preference:set-general', options.generalPreferences.set)
   handle('preference:get-print', options.preferences.printPreferences)
   handle('preference:set-print', (value) => options.preferences.setPrint(value))
 }

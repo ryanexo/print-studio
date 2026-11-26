@@ -13,7 +13,6 @@ declare const ipc: ReturnType<typeof createPreloadIpc>
 const mocks = vi.hoisted(() => {
   return {
     handlers: new Map<string, (event: unknown, value: unknown) => unknown>(),
-    listeners: new Map<string, (event: unknown, value: unknown) => void>(),
   }
 })
 
@@ -26,14 +25,8 @@ vi.mock('electron', () => {
       ) {
         mocks.handlers.set(channel, handler)
       },
-      on(channel: string, listener: (event: unknown, value: unknown) => void) {
-        mocks.listeners.set(channel, listener)
-      },
       removeHandler(channel: string) {
         mocks.handlers.delete(channel)
-      },
-      removeListener(channel: string) {
-        mocks.listeners.delete(channel)
       },
     },
   }
@@ -42,7 +35,6 @@ vi.mock('electron', () => {
 describe('desktop IPC', () => {
   beforeEach(() => {
     mocks.handlers.clear()
-    mocks.listeners.clear()
   })
 
   it('associates each request and event with its declared payload', () => {
@@ -103,33 +95,5 @@ describe('desktop IPC', () => {
 
     manager.dispose()
     expect(mocks.handlers.has('jobs:list')).toBe(false)
-  })
-
-  it('ignores untrusted one-way messages and removes their listeners', () => {
-    const frame = { url: 'file:///app/dialog.html' }
-    const sender = { mainFrame: frame }
-    const window = {
-      isDestroyed: () => false,
-      webContents: sender,
-    } as unknown as BrowserWindow
-    const manager = createIpcManager()
-    const listener = vi.fn()
-    manager
-      .scope(() => {
-        return { url: frame.url, window }
-      })
-      .on('dialog:theme', listener)
-    const send = mocks.listeners.get('dialog:theme')
-    if (!send) {
-      throw new Error('IPC listener was not registered')
-    }
-
-    send({ sender, senderFrame: { ...frame } }, 'dark')
-    expect(listener).not.toHaveBeenCalled()
-    send({ sender, senderFrame: frame }, 'dark')
-    expect(listener).toHaveBeenCalledExactlyOnceWith('dark')
-
-    manager.dispose()
-    expect(mocks.listeners.has('dialog:theme')).toBe(false)
   })
 })

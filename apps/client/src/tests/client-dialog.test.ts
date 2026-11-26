@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 
+import { createDialogManager } from '../renderer/dialogs/dialog-manager'
+import ListenerDialog from '../renderer/dialogs/listener-dialog.vue'
 import NoticeDialog from '../renderer/dialogs/notice-dialog.vue'
 import PromptDialog from '../renderer/dialogs/prompt-dialog.vue'
 import { desktopI18n } from '../renderer/locales/runtime'
@@ -25,16 +27,68 @@ describe('desktop dialog controls', () => {
         }),
     })
     app.use(desktopI18n).mount(container)
-    container.querySelector<HTMLButtonElement>('#dialog-confirm')?.click()
-    container.querySelector<HTMLButtonElement>('#dialog-cancel')?.click()
+    await nextTick()
+    document.querySelector<HTMLButtonElement>('#dialog-confirm')?.click()
+    document.querySelector<HTMLButtonElement>('#dialog-cancel')?.click()
     await nextTick()
     expect(confirm).toHaveBeenCalledOnce()
     expect(close).toHaveBeenCalledOnce()
-    container
-      .querySelector<HTMLButtonElement>('[aria-label="关闭窗口"]')
-      ?.click()
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
     expect(close).toHaveBeenCalledTimes(2)
     app.unmount()
+  })
+
+  it('only confirms a valid listener endpoint and preserves the entered values on failure', async () => {
+    const confirm = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const app = createApp({
+      render: () =>
+        h(ListenerDialog, {
+          address: { host: '127.0.0.1', port: 17890 },
+          onConfirm: confirm,
+        }),
+    })
+    app.use(desktopI18n).mount(container)
+    try {
+      await nextTick()
+      const [host, port] = document.querySelectorAll<HTMLInputElement>(
+        '[role="dialog"] input',
+      )
+      const button =
+        document.querySelector<HTMLButtonElement>('#dialog-confirm')
+      for (const [input, value] of [
+        [host, '中文'],
+        [port, '12e3'],
+      ] as const) {
+        input.value = value
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      await nextTick()
+      button?.click()
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain(
+          '请输入 1–65535 之间的整数端口。',
+        ),
+      )
+      expect(confirm).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(host)
+      expect(port.value).toBe('12e3')
+      for (const [input, value] of [
+        [host, '::1'],
+        [port, '17891'],
+      ] as const) {
+        input.value = value
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      await nextTick()
+      button?.click()
+      await vi.waitFor(() =>
+        expect(confirm).toHaveBeenCalledWith({ host: '::1', port: 17891 }),
+      )
+    } finally {
+      app.unmount()
+    }
   })
 
   it('preserves an empty confirmed prompt value', async () => {
@@ -45,7 +99,8 @@ describe('desktop dialog controls', () => {
       render: () => h(PromptDialog, { onConfirm: confirm, title: '输入' }),
     })
     app.use(desktopI18n).mount(container)
-    container.querySelector<HTMLButtonElement>('#dialog-confirm')?.click()
+    await nextTick()
+    document.querySelector<HTMLButtonElement>('#dialog-confirm')?.click()
     await nextTick()
     expect(confirm).toHaveBeenCalledWith('')
     app.unmount()
@@ -59,16 +114,66 @@ describe('desktop dialog controls', () => {
       render: () => h(PromptDialog, { onConfirm: confirm, title: '输入' }),
     })
     app.use(desktopI18n).mount(container)
-    const input = container.querySelector<HTMLInputElement>('input')
+    await nextTick()
+    const input = document.querySelector<HTMLInputElement>(
+      '[role="dialog"] input',
+    )
     if (!input) {
       throw new Error('Prompt input is missing')
     }
     input.value = '测试内容'
     input.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
-    container.querySelector<HTMLButtonElement>('#dialog-confirm')?.click()
+    document.querySelector<HTMLButtonElement>('#dialog-confirm')?.click()
     await nextTick()
     expect(confirm).toHaveBeenCalledWith('测试内容')
     app.unmount()
+  })
+})
+
+describe('desktop dialog queue', () => {
+  it('shows dialogs in order and ignores results for other requests', async () => {
+    const dialog = createDialogManager()
+    const first = dialog.open({
+      id: 'first',
+      kind: 'notice',
+      message: '',
+      title: 'First',
+    })
+    const second = dialog.prompt({ title: 'Second' })
+    dialog.complete('other', true)
+    expect(dialog.request.value?.id).toBe('first')
+
+    dialog.complete('first', true)
+    await expect(first).resolves.toBe(true)
+    expect(dialog.request.value?.kind).toBe('prompt')
+    const activeRequest = dialog.request.value
+    if (!activeRequest) {
+      throw new Error('Second dialog is missing')
+    }
+    dialog.complete(activeRequest.id, '')
+    await expect(second).resolves.toBe('')
+    expect(dialog.request.value).toBeUndefined()
+  })
+
+  it('withdraws queued requests and cancels active requests when hidden', async () => {
+    const dialog = createDialogManager()
+    const confirmation = dialog.confirm({ message: '', title: 'Confirm' })
+    const request = {
+      id: 'queued',
+      kind: 'notice',
+      message: '',
+      title: 'Queued',
+    } as const
+    const queued = dialog.open(request)
+    await expect(dialog.open(request)).rejects.toThrow('Duplicate dialog ID')
+    dialog.dismiss('queued')
+    await expect(queued).resolves.toBeNull()
+
+    const prompt = dialog.prompt({ title: 'Prompt' })
+    dialog.cancelAll()
+    await expect(confirmation).resolves.toBe(false)
+    await expect(prompt).resolves.toBeNull()
+    expect(dialog.request.value).toBeUndefined()
   })
 })

@@ -8,7 +8,6 @@ await build()
 for (const [name, entry] of [
   ['main', 'src/main/main.ts'],
   ['preload', 'src/preload/index.ts'],
-  ['dialog-preload', 'src/preload/dialog.ts'],
   ['page-preload', 'src/preload/page.ts'],
 ]) {
   await build({

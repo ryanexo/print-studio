@@ -1,4 +1,4 @@
-import type { DesktopJob } from '@/shared/contracts'
+import type { DesktopJob, ServerInfo } from '@/shared/contracts'
 
 import { trans } from '@/renderer/locales/runtime'
 
@@ -12,9 +12,18 @@ export function jobTitle(job: DesktopJob): string {
 }
 
 /** 将队列的归属标识转换为用户可理解的提交来源。 */
-export function jobSourceLabel(source: DesktopJob['source']): string {
+export function jobSourceLabel(
+  source: DesktopJob['source'],
+  trusts?: ServerInfo['trusts'],
+): string {
   if (source === 'desktop') {
     return label('sources.desktop')
   }
-  return label(source?.startsWith('web:') ? 'sources.web' : 'sources.unknown')
+  if (!source?.startsWith('web:')) {
+    return label('sources.unknown')
+  }
+  const trust = trusts?.find(({ id }) => source === `web:${id}`)
+  return trust
+    ? label('sources.webOrigin', { origin: trust.origin })
+    : label('sources.web')
 }

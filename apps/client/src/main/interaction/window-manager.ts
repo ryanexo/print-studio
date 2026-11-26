@@ -34,17 +34,6 @@ interface NativeWindowOptions extends Omit<WindowOpenRequest, 'page' | 'type'> {
 }
 
 const windowPresets: Record<WindowType, Partial<NativeWindowOptions>> = {
-  dialog: {
-    height: 380,
-    maximizable: false,
-    minHeight: 200,
-    minimizable: false,
-    minWidth: 360,
-    modal: true,
-    show: false,
-    useContentSize: true,
-    width: 480,
-  },
   drawer: { height: 700, resizable: false, width: 420 },
   hidden: { show: false },
   main: {
@@ -80,8 +69,8 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
   const uiDirectory = resolve(root, 'dist', 'ui')
   let disposed = false
 
-  /** 解析工作区或对话框的固定入口，供加载和 IPC 校验共用。 */
-  function getBuiltinPageUrl(role: 'dialog' | 'workspace'): string {
+  /** 解析工作区的固定入口，供加载和 IPC 校验共用。 */
+  function getBuiltinPageUrl(role: 'workspace'): string {
     const { file } = windowRoles[role]
     return developmentOrigin
       ? new URL(file, developmentOrigin).href
@@ -100,7 +89,7 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
     }
     for (const entry of entries.values()) {
       if (
-        (entry.role !== 'workspace' && entry.role !== 'dialog') ||
+        entry.role !== 'workspace' ||
         entry.window.isDestroyed() ||
         entry.window.webContents.id !== details.webContentsId
       ) {
@@ -184,7 +173,6 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
       throw new Error(`Parent window is unavailable: ${settings.parentId}`)
     }
     const window = new BrowserWindow({
-      backgroundColor: settings.type === 'dialog' ? '#ffffff' : undefined,
       frame: settings.frame ?? true,
       height: settings.height,
       maximizable: settings.maximizable ?? true,
@@ -230,7 +218,7 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
       role: options.role,
       type,
       url:
-        options.role === 'workspace' || options.role === 'dialog'
+        options.role === 'workspace'
           ? getBuiltinPageUrl(options.role)
           : undefined,
       window,
@@ -238,10 +226,7 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
     window.webContents.setWindowOpenHandler(() => {
       return { action: 'deny' }
     })
-    if (
-      developmentOrigin &&
-      (options.role === 'workspace' || options.role === 'dialog')
-    ) {
+    if (developmentOrigin && options.role === 'workspace') {
       window.webContents.on('will-redirect', (event) => event.preventDefault())
     }
     window.on('closed', () => {

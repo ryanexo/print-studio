@@ -1,12 +1,10 @@
 import type {
   ConnectionConfig,
-  DesktopDialogOpenRequest,
-  DesktopDialogRequest,
-  DesktopDialogResult,
   DesktopJob,
   DesktopShellState,
   JobAction,
   JobOverrides,
+  ListenerAddress,
   PairingApproval,
   PrinterInfo,
   PrinterSelection,
@@ -20,19 +18,18 @@ import type {
   WindowOpenRequest,
   WindowState,
 } from './interaction'
-import type { DesktopThemeMode, PrintPreferences } from './preferences'
-
-/** 对话框操作失败时由主进程返回的结果。 */
-export type DesktopDialogIpcResult = DesktopDialogResult | { error: true }
+import type {
+  DesktopThemeMode,
+  GeneralPreferenceChange,
+  GeneralPreferences,
+  PrintPreferences,
+} from './preferences'
 
 /** 单个请求通道的参数和结果。 */
 type Request<Input, Output> = { input: Input; output: Output }
 
 /** 渲染进程向主进程发起的请求契约。 */
 export interface DesktopIpcRequests {
-  'dialog:dismiss': Request<string, void>
-  'dialog:open': Request<DesktopDialogOpenRequest, DesktopDialogIpcResult>
-  'dialog:request': Request<undefined, DesktopDialogRequest>
   'jobs:action': Request<
     { action: JobAction; id: string; overrides?: JobOverrides },
     boolean
@@ -41,6 +38,8 @@ export interface DesktopIpcRequests {
   'jobs:remove': Request<string, boolean>
   'jobs:submit': Request<PrintRequest, PrintJob>
   'logs:list': Request<undefined, string[]>
+  'logs:open-directory': Request<undefined, void>
+  'logs:select-directory': Request<undefined, null | string>
   'notification:show': Request<{ body: string; title: string }, void>
   'pairing:approval': Request<undefined, null | PairingApproval>
   'pairing:approval:complete': Request<
@@ -49,12 +48,14 @@ export interface DesktopIpcRequests {
   >
   'pairing:create': Request<undefined, { code: string; expiresAt: number }>
   'pairing:revoke': Request<string, void>
+  'preference:get-general': Request<undefined, GeneralPreferences>
   'preference:get-print': Request<undefined, PrintPreferences>
   'preference:get-theme': Request<undefined, DesktopThemeMode>
   'preference:initialize-theme': Request<
     DesktopThemeMode | undefined,
     DesktopThemeMode
   >
+  'preference:set-general': Request<GeneralPreferenceChange, GeneralPreferences>
   'preference:set-print': Request<PrintPreferences, PrintPreferences>
   'preference:set-theme': Request<DesktopThemeMode, void>
   'printers:list': Request<boolean | undefined, PrinterInfo[]>
@@ -67,6 +68,7 @@ export interface DesktopIpcRequests {
   'server:info': Request<undefined, ServerInfo>
   'server:reconnect': Request<undefined, ServerInfo>
   'server:select-tls-file': Request<undefined, null | string>
+  'server:test-listener': Request<ListenerAddress | undefined, boolean>
   'window:action': Request<WindowAction, void>
   'window:close': Request<string, void>
   'window:close-all': Request<undefined, void>
@@ -84,12 +86,6 @@ export interface DesktopIpcRequests {
   'window:state': Request<undefined, DesktopShellState>
 }
 
-/** 渲染进程向主进程发送的单向消息契约。 */
-export interface DesktopIpcMessages {
-  'dialog:complete': DesktopDialogResult
-  'dialog:theme': 'dark' | 'light'
-}
-
 /** 主进程向渲染进程发布的事件契约。 */
 export interface DesktopIpcEvents {
   'jobs:changed': undefined
@@ -99,6 +95,7 @@ export interface DesktopIpcEvents {
   'server:changed': undefined
   'window:close-requested': undefined
   'window:data': Record<string, unknown> | undefined
+  'window:hidden': undefined
   'window:message': WindowMessage
   'window:page-state': boolean
   'window:state': boolean
@@ -106,4 +103,4 @@ export interface DesktopIpcEvents {
 
 /** 客户端受控 IPC 通道。 */
 export type DesktopIpcChannel =
-  keyof DesktopIpcEvents | keyof DesktopIpcMessages | keyof DesktopIpcRequests
+  keyof DesktopIpcEvents | keyof DesktopIpcRequests

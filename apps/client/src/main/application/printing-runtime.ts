@@ -13,6 +13,10 @@ import { createElectronExecutor } from '../infrastructure/executor/electron-exec
 import { createConfigStore } from '../infrastructure/storage/config'
 import { openJobRepository } from '../infrastructure/storage/jobs'
 import { openTrustStore } from '../infrastructure/storage/trust'
+import {
+  probeListener,
+  probeListenerBinding,
+} from '../infrastructure/transport/probe'
 import { createConnectionServer } from '../infrastructure/transport/server'
 import { manageConnection } from '../services/connection'
 import { createPairingApproval } from '../services/pairing-approval'
@@ -30,7 +34,6 @@ export function registerPrintingServices(
     'executor',
     ['diagnostics', 'preferences', 'windows'],
     ({ diagnostics, preferences, windows }) => {
-      const print = preferences.printPreferences()
       return createElectronExecutor(
         join(root, 'dist', 'ui', 'windows', 'render.html'),
         (error) => {
@@ -39,8 +42,7 @@ export function registerPrintingServices(
         },
         windows,
         {
-          renderTimeoutMs: print.renderTimeoutMs,
-          submitTimeoutMs: print.submitTimeoutMs,
+          readTiming: preferences.printPreferences,
           uiDirectory: join(root, 'dist', 'ui'),
         },
       )
@@ -109,7 +111,7 @@ export function registerPrintingServices(
           console.error(error)
         },
         retention: options.retention,
-        warningPolicy: preferences.printPreferences().warningPolicy,
+        warningPolicy: () => preferences.printPreferences().warningPolicy,
       }),
     (queue) => queue.stop(),
   )
@@ -163,6 +165,8 @@ export function registerPrintingServices(
             throw error
           }
         },
+        probe: probeListener,
+        probeBinding: probeListenerBinding,
       })
       events.on('jobsChanged', connection.publishJobsChanged)
       return {

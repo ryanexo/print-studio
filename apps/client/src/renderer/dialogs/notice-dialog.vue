@@ -5,10 +5,11 @@ withDefaults(
   defineProps<{
     cancelLabel?: string
     confirmLabel?: string
+    confirmTheme?: 'danger' | 'primary'
     message: string
     title: string
   }>(),
-  { cancelLabel: '', confirmLabel: '' },
+  { cancelLabel: '', confirmLabel: '', confirmTheme: 'primary' },
 )
 const emit = defineEmits<{ close: []; confirm: [] }>()
 </script>
@@ -17,6 +18,7 @@ const emit = defineEmits<{ close: []; confirm: [] }>()
   <client-dialog
     :cancel-label="cancelLabel"
     :confirm-label="confirmLabel"
+    :confirm-theme="confirmTheme"
     :title="title"
     @cancel="emit('close')"
     @confirm="emit('confirm')"

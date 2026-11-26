@@ -1,10 +1,6 @@
 import { ipcRenderer } from 'electron'
 
-import type {
-  DesktopIpcEvents,
-  DesktopIpcMessages,
-  DesktopIpcRequests,
-} from '../shared/ipc'
+import type { DesktopIpcEvents, DesktopIpcRequests } from '../shared/ipc'
 
 /** 创建预加载脚本使用的受控通信适配器。 */
 export function createPreloadIpc() {
@@ -18,12 +14,6 @@ export function createPreloadIpc() {
       return ipcRenderer.invoke(channel, args[0]) as Promise<
         DesktopIpcRequests[Channel]['output']
       >
-    },
-    send<Channel extends keyof DesktopIpcMessages>(
-      channel: Channel,
-      value: DesktopIpcMessages[Channel],
-    ): void {
-      ipcRenderer.send(channel, value)
     },
     subscribe<Channel extends keyof DesktopIpcEvents>(
       channel: Channel,

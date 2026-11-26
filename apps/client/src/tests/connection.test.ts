@@ -1,3 +1,4 @@
+import { createServer } from 'node:net'
 import { describe, expect, test, vi } from 'vitest'
 
 import type { ConnectionConfig } from '../shared/contracts'
@@ -6,6 +7,7 @@ import {
   DEFAULT_CONNECTION_CONFIG,
   parseConnectionConfig,
 } from '../main/core/config'
+import { probeListenerBinding } from '../main/infrastructure/transport/probe'
 import { manageConnection } from '../main/services/connection'
 
 function createListener(config: ConnectionConfig) {
@@ -22,6 +24,7 @@ function createListener(config: ConnectionConfig) {
         url: `ws://${config.host}:${config.port}/v1`,
       }
     },
+    publishJobsChanged: vi.fn(),
     revoke: vi.fn(),
   }
 }
@@ -30,6 +33,93 @@ const initial = DEFAULT_CONNECTION_CONFIG
 const updated = { ...initial, port: initial.port + 1 }
 
 describe('desktop connection configuration', () => {
+  test('probes only the active configuration and reports a failed probe', async () => {
+    const probe = vi
+      .fn<(_config: ConnectionConfig) => Promise<void>>()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('unreachable'))
+    const log = vi.fn()
+    const connection = await manageConnection({
+      configStore: { load: () => initial, save: vi.fn() },
+      create: async (config) => createListener(config),
+      log,
+      probe,
+    })
+    try {
+      expect(await connection.testListener()).toBe(true)
+      await connection.configure(updated)
+      expect(await connection.testListener()).toBe(false)
+      expect(probe.mock.calls).toEqual([[initial], [updated]])
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('unreachable'))
+    } finally {
+      await connection.close()
+    }
+    expect(await connection.testListener()).toBe(false)
+  })
+
+  test('validates draft endpoints and probes their binding without replacing the listener', async () => {
+    const probe = vi.fn(async () => undefined)
+    const probeBinding = vi.fn(async () => undefined)
+    const create = vi.fn(async (config: ConnectionConfig) =>
+      createListener(config),
+    )
+    const save = vi.fn()
+    const connection = await manageConnection({
+      configStore: { load: () => initial, save },
+      create,
+      log: vi.fn(),
+      probe,
+      probeBinding,
+    })
+    try {
+      expect(
+        await connection.testListener({ host: 'localhost', port: 123 }),
+      ).toBe(false)
+      expect(
+        await connection.testListener({ host: initial.host, port: 65536 }),
+      ).toBe(false)
+      expect(
+        await connection.testListener({
+          host: initial.host,
+          port: initial.port,
+        }),
+      ).toBe(true)
+      const changed = { host: '127.0.0.2', port: updated.port }
+      expect(await connection.testListener(changed)).toBe(true)
+      expect(probe).toHaveBeenCalledTimes(1)
+      expect(probeBinding.mock.calls).toEqual([[changed]])
+      expect(connection.info().config).toEqual(initial)
+      expect(create).toHaveBeenCalledTimes(1)
+      expect(save).not.toHaveBeenCalled()
+    } finally {
+      await connection.close()
+    }
+  })
+
+  test('detects occupied ports and releases a successful temporary binding', async () => {
+    const server = createServer()
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', resolve)
+    })
+    const address = server.address()
+    if (!address || typeof address === 'string') {
+      throw new Error('Expected a TCP address')
+    }
+    const endpoint = { host: '127.0.0.1', port: address.port }
+    try {
+      await expect(probeListenerBinding(endpoint)).rejects.toMatchObject({
+        code: 'EADDRINUSE',
+      })
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      )
+    }
+    await expect(probeListenerBinding(endpoint)).resolves.toBeUndefined()
+    await expect(probeListenerBinding(endpoint)).resolves.toBeUndefined()
+  })
+
   test.each([
     'localhost',
     '127.1',

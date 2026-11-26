@@ -2,7 +2,7 @@ import type { ConnectionConfig } from '@/shared/contracts'
 
 import {
   isListenAddress,
-  isListenPort,
+  parseListenPort,
   requiresTls,
 } from '@/shared/connection-validation'
 
@@ -47,13 +47,12 @@ export function validateConnectionDraft(
   const certificatePath = draft.certificatePath.trim()
   const keyPath = draft.keyPath.trim()
   const allowedOrigins = [...draft.allowedOrigins]
-  const portText = draft.port.trim()
-  const port = Number(portText)
+  const port = parseListenPort(draft.port)
   const errors: Partial<Record<keyof ConnectionDraft, string>> = {}
   if (!isListenAddress(host)) {
     errors.host = 'invalidAddress'
   }
-  if (!/^[0-9]+$/.test(portText) || !isListenPort(port)) {
+  if (port === undefined) {
     errors.port = 'invalidPort'
   }
   const tlsRequired = !errors.host && requiresTls(host)
@@ -66,7 +65,7 @@ export function validateConnectionDraft(
   if (!allowedOrigins.every(isAllowedOrigin)) {
     errors.allowedOrigins = 'invalidOrigin'
   }
-  if (Object.keys(errors).length > 0) {
+  if (port === undefined || Object.keys(errors).length > 0) {
     return { errors }
   }
   return { config: { allowedOrigins, certificatePath, host, keyPath, port } }

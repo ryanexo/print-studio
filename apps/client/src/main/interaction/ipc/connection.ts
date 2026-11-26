@@ -19,6 +19,7 @@ export function registerConnectionIpc(
 ): void {
   const { connection, diagnostics } = options
   handle('server:info', connection.info)
+  handle('server:test-listener', connection.testListener)
   handle('server:configure', async (value) => {
     try {
       return await connection.configure(value)

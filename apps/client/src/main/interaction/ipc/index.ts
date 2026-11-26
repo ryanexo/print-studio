@@ -2,6 +2,7 @@ import type { createJobQueue } from '../../core/queue'
 import type { createDiagnosticLog } from '../../infrastructure/diagnostics/log'
 import type { createElectronExecutor } from '../../infrastructure/executor/electron-executor'
 import type { manageConnection } from '../../services/connection'
+import type { createGeneralPreferences } from '../../services/general-preferences'
 import type { createPairingApproval } from '../../services/pairing-approval'
 import type { createPreferenceService } from '../../services/preferences'
 import type { createPrinterSelection } from '../../services/printer-selection'
@@ -11,7 +12,6 @@ import type { createNotificationManager } from '../notification-manager'
 import type { createWindowManager } from '../window-manager'
 
 import { registerConnectionIpc } from './connection'
-import { registerDialogIpc } from './dialogs'
 import { registerPreferenceIpc } from './preferences'
 import { registerPrintingIpc } from './printing'
 import { registerSystemIpc } from './system'
@@ -23,6 +23,7 @@ export function registerDesktopIpc(options: {
   desktop: ReturnType<typeof createDesktopWindow>
   diagnostics: ReturnType<typeof createDiagnosticLog>
   executor: ReturnType<typeof createElectronExecutor>
+  generalPreferences: ReturnType<typeof createGeneralPreferences>
   ipc: ReturnType<typeof createIpcManager>
   notifications: ReturnType<typeof createNotificationManager>
   pairingApproval: ReturnType<typeof createPairingApproval>
@@ -36,9 +37,7 @@ export function registerDesktopIpc(options: {
   const scope = ipc.scope(() => {
     return { url: senderUrl, window: desktop.get() }
   })
-  desktop.dialogs.registerIpc(ipc)
   registerConnectionIpc(scope, options)
-  registerDialogIpc(scope, options)
   registerPreferenceIpc(scope, options)
   registerPrintingIpc(scope, options)
   registerSystemIpc(scope, options)

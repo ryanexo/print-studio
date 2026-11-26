@@ -1,9 +1,11 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { createDiagnosticLog } from '../main/infrastructure/diagnostics/log'
 import { createPreferenceStore } from '../main/infrastructure/storage/preferences'
+import { createGeneralPreferences } from '../main/services/general-preferences'
 import { createPreferenceService } from '../main/services/preferences'
 
 const directories: string[] = []
@@ -164,5 +166,77 @@ describe('desktop preferences', () => {
     expect(preferences.set('dark')).toBe('dark')
     expect(preferences.current()).toBe('dark')
     expect(onError).toHaveBeenCalledWith(failure)
+  })
+})
+
+describe('general preferences', () => {
+  it('applies system and disk settings and restores log and tray preferences', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'desktop-preferences-'))
+    directories.push(directory)
+    const store = createPreferenceStore(join(directory, 'preferences.json'))
+    const options = { onError: vi.fn(), publish: vi.fn(), store }
+    let atLogin = false
+    let trayEnabled = false
+    const login = {
+      current: () => atLogin,
+      set: (value: boolean) => {
+        atLogin = value
+      },
+    }
+    const tray = {
+      enabled: () => trayEnabled,
+      setEnabled: (value: boolean) => {
+        trayEnabled = value
+      },
+    }
+    const logging = createDiagnosticLog(join(directory, 'logs'))
+    const general = createGeneralPreferences({
+      ...options,
+      logging,
+      login,
+      store: createPreferenceService(options),
+      tray,
+    })
+    expect(
+      general.set({ kind: 'launchAtLogin', value: true }).launchAtLogin,
+    ).toBe(true)
+    expect(general.set({ kind: 'trayEnabled', value: true }).trayEnabled).toBe(
+      true,
+    )
+    expect(() =>
+      general.set({
+        kind: 'logDirectory',
+        value: 'relative',
+      }),
+    ).toThrow()
+    const custom = join(directory, 'custom')
+    general.set({ kind: 'logDirectory', value: custom })
+    logging.record('written')
+    general.set({ kind: 'loggingEnabled', value: false })
+    expect(() =>
+      general.set({ kind: 'logDirectory', value: directory }),
+    ).toThrow('请先开启日志记录')
+    expect(general.current().logging).toEqual({
+      directory: custom,
+      enabled: false,
+    })
+    logging.record('not written')
+    const text = readFileSync(join(custom, 'client.log'), 'utf8')
+    expect(text).toContain('written')
+    expect(text).not.toContain('not written')
+    expect(logging.list()).toHaveLength(1)
+    tray.setEnabled(false)
+    const restored = createGeneralPreferences({
+      ...options,
+      logging: createDiagnosticLog(),
+      login,
+      store: createPreferenceService(options),
+      tray,
+    })
+    expect(restored.current()).toEqual({
+      launchAtLogin: true,
+      logging: { directory: custom, enabled: false },
+      trayEnabled: true,
+    })
   })
 })

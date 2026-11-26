@@ -35,6 +35,11 @@ const DEFAULT_MAX_RENDER_BYTES = 20 * 1024 * 1024
 export interface ElectronExecutorOptions {
   /** 渲染产物允许的最大 UTF-8 字节数，默认 20 MiB。 */
   maxRenderBytes?: number
+  /** 在每个执行阶段开始时读取最新的超时。 */
+  readTiming?: () => Pick<
+    ElectronExecutorOptions,
+    'renderTimeoutMs' | 'submitTimeoutMs'
+  >
   /** 渲染窗口加载与执行渲染的最长时间（毫秒），默认 60000。 */
   renderTimeoutMs?: number
   /** 等待系统打印队列接收的最长时间（毫秒），默认 30000。 */
@@ -93,7 +98,11 @@ export function createElectronExecutor(
   /** 枚举系统打印机；`refresh` 为 `true` 时穿透列表缓存。 */
   listPrinters(refresh?: boolean): Promise<PrinterInfo[]>
 } {
-  const timing = resolveExecutorTiming(options)
+  const defaultTiming = resolveExecutorTiming(options)
+  const timingProvider = options.readTiming
+  const readTiming = timingProvider
+    ? () => resolveExecutorTiming(timingProvider())
+    : () => defaultTiming
   const maxRenderBytes = resolveMaxRenderBytes(options.maxRenderBytes)
   const uiDirectory = resolve(options.uiDirectory ?? dirname(renderFile))
   const isolatedSession = session.fromPartition('print-renderer')
@@ -279,6 +288,7 @@ export function createElectronExecutor(
   }
 
   async function prepare(request: PrintRequest) {
+    const timing = readTiming()
     // 直接打印内容跳过模板渲染窗口。
     if (request.content) {
       return {
@@ -426,6 +436,7 @@ export function createElectronExecutor(
   }
 
   async function submit(content: string, request: PrintRequest): Promise<void> {
+    const timing = readTiming()
     const pageSize =
       request.options?.paperName ??
       (request.content ? undefined : resolvePageSize(request))

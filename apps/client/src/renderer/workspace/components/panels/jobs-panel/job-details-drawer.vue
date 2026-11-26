@@ -9,6 +9,7 @@ import type {
   PrinterInfo,
 } from '@/shared/contracts'
 
+import { ClientTooltip } from '@/renderer/ui'
 import ClientIcon from '@/renderer/ui/client-icon.vue'
 
 import {
@@ -22,8 +23,7 @@ import {
   jobStatusTheme,
   printerState,
 } from '../../../job-console'
-import { jobSourceLabel, label } from './job-labels'
-import JobTooltip from './job-tooltip.vue'
+import { label } from './job-labels'
 
 /** 显示任务快照、执行记录和重新提交表单。 */
 const props = defineProps<{
@@ -32,6 +32,7 @@ const props = defineProps<{
   job: DesktopJob | undefined
   printers: PrinterInfo[]
   printersReady: boolean
+  sourceLabel: string
   stale: boolean
   title: string
 }>()
@@ -183,9 +184,9 @@ function containTabFocus(event: KeyboardEvent): void {
           ref="heading"
           class="m-0 line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere] text-lg font-semibold"
         >
-          <job-tooltip :content="title">
+          <client-tooltip :content="title">
             <span class="line-clamp-2" tabindex="0">{{ title }}</span>
-          </job-tooltip>
+          </client-tooltip>
         </h2>
         <t-button
           class="shrink-0"
@@ -203,7 +204,7 @@ function containTabFocus(event: KeyboardEvent): void {
       <t-card>
         <div class="grid gap-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <t-tag size="small" variant="light" :theme="jobStatusTheme(job)">
+            <t-tag variant="light" :theme="jobStatusTheme(job)">
               {{ label(`overviewStatus.${jobOverviewState(job)}`) }}
             </t-tag>
             <span
@@ -262,7 +263,7 @@ function containTabFocus(event: KeyboardEvent): void {
           <span class="font-mono">{{ job.id }}</span>
         </t-descriptions-item>
         <t-descriptions-item :label="label('source')">
-          {{ jobSourceLabel(job.source) }}
+          {{ sourceLabel }}
         </t-descriptions-item>
         <t-descriptions-item :label="label('created')">
           {{ date(job.createdAt) }}

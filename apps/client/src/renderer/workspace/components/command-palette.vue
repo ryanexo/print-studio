@@ -133,7 +133,7 @@ onMounted(() => input.value?.focus())
           type="text"
         />
         <kbd
-          class="rounded-sm bg-panel-3 px-1.25 py-0.5 font-[inherit] text-[11px] text-ink-muted"
+          class="rounded-sm bg-panel-3 px-1.25 py-0.5 font-[inherit] text-xs text-ink-muted"
         >
           ESC
         </kbd>
@@ -175,7 +175,7 @@ onMounted(() => input.value?.focus())
         </button>
       </div>
       <footer
-        class="flex justify-between border-t border-edge px-4 py-2 text-[11px] text-ink-muted"
+        class="flex justify-between border-t border-edge px-4 py-2 text-xs text-ink-muted"
       >
         <span>{{ trans('client.workspace.commandHint') }}</span>
         <span>{{ shortcut }}</span>

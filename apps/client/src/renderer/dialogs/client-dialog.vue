@@ -1,64 +1,101 @@
 <script setup lang="ts">
-import { DialogCard } from 'tdesign-vue-next'
+import type { ActionProps } from '@printstack/print-studio/ui'
+
+import { Dialog } from 'tdesign-vue-next'
+import { onMounted, useTemplateRef } from 'vue'
 
 import { trans } from '../locales/runtime'
 import { ButtonGroup } from '../ui'
-import WindowTitlebar from '../ui/window-titlebar.vue'
 
+/** 工作区弹层共用的 TDesign 模态容器与操作区。 */
 withDefaults(
   defineProps<{
+    actions?: ActionProps[]
     cancelLabel?: string
     confirmDisabled?: boolean
     confirmLabel?: string
+    confirmTheme?: 'danger' | 'primary'
     title: string
   }>(),
-  { cancelLabel: '', confirmDisabled: false, confirmLabel: '' },
+  {
+    actions: () => [],
+    cancelLabel: '',
+    confirmDisabled: false,
+    confirmLabel: '',
+    confirmTheme: 'primary',
+  },
 )
-const emit = defineEmits<{ cancel: []; confirm: [] }>()
+const emit = defineEmits<{
+  action: [id: number | string]
+  cancel: []
+  confirm: []
+}>()
+const heading = useTemplateRef<HTMLElement>('heading')
 
+/** 将底部按钮映射为对话框操作。 */
 function handleAction(action: { id: number | string }): void {
   if (action.id === 'dialog-confirm') {
     emit('confirm')
-  } else {
+  } else if (action.id === 'dialog-cancel') {
     emit('cancel')
+  } else {
+    emit('action', action.id)
   }
 }
+
+onMounted(() => {
+  const input = heading.value
+    ?.closest('.client-dialog-card')
+    ?.querySelector<HTMLInputElement>('input:not([readonly])')
+  const target = input ?? heading.value
+  target?.focus()
+})
 </script>
 
 <template>
-  <section
+  <Dialog
+    attach="body"
     :aria-label="title"
     aria-modal="true"
-    class="client__modal flex h-full w-full flex-col overflow-hidden bg-panel text-ink"
+    class="client-dialog"
+    :close-on-esc-keydown="true"
+    :close-on-overlay-click="false"
+    :close-btn="false"
+    dialog-class-name="client-dialog-card"
+    :draggable="false"
+    :footer="true"
+    placement="center"
     role="dialog"
+    tabindex="-1"
+    :visible="true"
+    @close="emit('cancel')"
   >
-    <dialog-card :close-btn="false" :footer="true" width="100%">
-      <template #header>
-        <window-titlebar compact @close="emit('cancel')">
-          <h2 class="m-0 text-[16px]">{{ title }}</h2>
-        </window-titlebar>
-      </template>
-      <slot />
-      <template #footer>
-        <button-group
-          :actions="[
-            {
-              id: 'dialog-cancel',
-              text: cancelLabel,
-              theme: 'default',
-              variant: 'outline',
-              visible: Boolean(cancelLabel),
-            },
-            {
-              disabled: confirmDisabled,
-              id: 'dialog-confirm',
-              text: confirmLabel || trans('client.workspace.confirm'),
-              theme: 'primary',
-            },
-          ]"
-          @click="handleAction"
-        />
-      </template>
-    </dialog-card>
-  </section>
+    <template #header>
+      <h2 ref="heading" class="m-0 [overflow-wrap:anywhere]" tabindex="-1">
+        {{ title }}
+      </h2>
+    </template>
+    <slot />
+    <template #footer>
+      <button-group
+        :actions="[
+          ...actions,
+          {
+            id: 'dialog-cancel',
+            text: cancelLabel,
+            theme: 'default',
+            variant: 'outline',
+            visible: Boolean(cancelLabel),
+          },
+          {
+            disabled: confirmDisabled,
+            id: 'dialog-confirm',
+            text: confirmLabel || trans('client.workspace.confirm'),
+            theme: confirmTheme,
+          },
+        ]"
+        @click="handleAction"
+      />
+    </template>
+  </Dialog>
 </template>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-defineProps<{ content: string }>()
+/** 为桌面客户端提供支持鼠标和键盘的 TDesign 悬浮提示。 */
+defineProps<{ content: string; disabled?: boolean; placement?: 'right' }>()
 const focused = ref(false)
 const hovered = ref(false)
 
@@ -19,7 +20,13 @@ function dismiss(): void {
 </script>
 
 <template>
-  <t-tooltip :content="content" :visible="focused || hovered" destroy-on-close>
+  <t-tooltip
+    :content="content"
+    :disabled="disabled"
+    :placement="placement"
+    :visible="!disabled && (focused || hovered)"
+    destroy-on-close
+  >
     <span
       class="block min-w-0"
       @mouseenter="hovered = true"

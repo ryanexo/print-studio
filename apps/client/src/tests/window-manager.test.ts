@@ -77,15 +77,10 @@ describe('window manager', () => {
   it('sends theme updates to UI windows without exposing them to print renderers', () => {
     const windows = createWindowManager('.')
     windows.create({ id: 'main', role: 'workspace', title: 'main' })
-    windows.create({ id: 'dialog', role: 'dialog', title: 'dialog' })
     windows.create({ id: 'print', role: 'print-render', title: 'print' })
 
     windows.broadcast('preference:theme-changed', 'dark')
     expect(mocks.windows.get('main')?.webContents.send).toHaveBeenCalledWith(
-      'preference:theme-changed',
-      'dark',
-    )
-    expect(mocks.windows.get('dialog')?.webContents.send).toHaveBeenCalledWith(
       'preference:theme-changed',
       'dark',
     )
@@ -97,7 +92,6 @@ describe('window manager', () => {
       false,
     )
     expect(canReceiveWindowEvent('managed-page', 'window:message')).toBe(true)
-    expect(canReceiveWindowEvent('dialog', 'window:message')).toBe(false)
     expect(canReceiveWindowEvent('workspace', 'jobs:changed')).toBe(true)
   })
 

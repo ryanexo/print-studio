@@ -26,11 +26,15 @@ import type {
   InteractionDialogApi,
   InteractionWindowApi,
 } from '@/shared/interaction'
+import type {
+  DesktopThemeMode,
+  GeneralPreferenceChange,
+  GeneralPreferences,
+} from '@/shared/preferences'
 
 import type { WorkspaceRoute } from '../routes'
 
 import { trans } from '../../locales/runtime'
-import { createConnectionDraft } from '../connection-draft'
 import { createMessageManager } from '../interaction'
 import { isListedPrinter, isResubmitAction } from '../job-console'
 
@@ -70,6 +74,9 @@ export function useDesktopWorkspace(
   const selectedPrinter = ref('')
   const printerSelection = ref<null | PrinterSelection>(null)
   const pairingApproval = ref<null | PairingApproval>(null)
+  const generalSettings = ref<GeneralPreferences>()
+  const themeMode = ref<DesktopThemeMode>()
+  let themeVersion = 0
   const printSettings = ref<PrintPreferences>()
   const jobs = ref<DesktopJob[]>([])
   const jobsBusy = ref(false)
@@ -77,11 +84,12 @@ export function useDesktopWorkspace(
   const requestedJobId = ref('')
   const jobsStatus = ref<'loading' | 'ready' | 'unavailable'>('loading')
   const logs = ref<string[]>([])
+  const logsStatus = ref<'loading' | 'ready' | 'unavailable'>('loading')
+  let logsVersion = 0
   const info = ref<ServerInfo>()
   const serviceStatus = ref<'loading' | 'running' | 'unavailable'>('loading')
   const printersStatus = ref<'loading' | 'ready' | 'unavailable'>('loading')
   const savedConfig = ref<ConnectionConfig>()
-  const connectionDraft = ref<ReturnType<typeof createConnectionDraft>>()
   const originInput = ref('')
   const configuring = ref(false)
   const router = useRouter()
@@ -162,7 +170,7 @@ export function useDesktopWorkspace(
       info.value = nextInfo.value
       serviceStatus.value = 'running'
       if (!savedConfig.value) {
-        setConfig(nextInfo.value.config)
+        savedConfig.value = nextInfo.value.config
       }
     } else {
       info.value = undefined
@@ -326,12 +334,20 @@ export function useDesktopWorkspace(
   }
 
   async function refreshLogs(): Promise<void> {
-    logs.value = await desktop.listLogs()
-  }
-
-  function setConfig(next: ConnectionConfig): void {
-    savedConfig.value = next
-    connectionDraft.value = createConnectionDraft(next)
+    const version = ++logsVersion
+    logsStatus.value = 'loading'
+    try {
+      const entries = await desktop.listLogs()
+      if (!disposed && version === logsVersion) {
+        logs.value = entries
+        logsStatus.value = 'ready'
+      }
+    } catch (cause) {
+      if (!disposed && version === logsVersion) {
+        logsStatus.value = 'unavailable'
+        throw cause
+      }
+    }
   }
 
   async function showPrinters(): Promise<void> {
@@ -339,8 +355,35 @@ export function useDesktopWorkspace(
     await refreshPrinters()
   }
 
+  /** 确认撤销后刷新授权快照，并反馈执行结果。 */
   async function revokeTrust(id: string): Promise<void> {
+    const trust = info.value?.trusts.find((record) => record.id === id)
+    if (
+      !trust ||
+      !(await interaction.dialog.confirm({
+        confirmLabel: trans('client.connection.revoke'),
+        message: trans('client.connection.revokeMessage', {
+          origin: trust.origin,
+        }),
+        title: trans('client.connection.revokeTitle'),
+      }))
+    ) {
+      return
+    }
     await desktop.revokeTrust(id)
+    await refresh()
+    await interaction.message.success(trans('client.connection.revoked'))
+  }
+
+  /** 按现有日志文本查找标识，允许用户继续修改筛选条件。 */
+  async function viewLogs(search: string): Promise<void> {
+    await router.push({ name: 'logs', query: { search } })
+    await refreshLogs()
+  }
+
+  /** 使用系统队列名查看该打印机的任务。 */
+  async function viewPrinterJobs(printer: string): Promise<void> {
+    await router.push({ name: 'jobs', query: { printer } })
     await refresh()
   }
 
@@ -348,9 +391,22 @@ export function useDesktopWorkspace(
     printSettings.value = await desktop.getPrintPreferences()
   }
 
-  async function savePrintSettings(value: PrintPreferences): Promise<void> {
-    printSettings.value = await desktop.setPrintPreferences(value)
-    await interaction.message.success(trans('client.printSettings.saved'))
+  let printUpdates = Promise.resolve()
+
+  /** 按字段提交并串行应用变更，避免连续编辑互相覆盖。 */
+  function savePrintSettings(patch: Partial<PrintPreferences>): Promise<void> {
+    const update = printUpdates.then(async () => {
+      if (printSettings.value) {
+        printSettings.value = await desktop.setPrintPreferences({
+          ...printSettings.value,
+          ...patch,
+        })
+      }
+    })
+    printUpdates = update.catch(() => {
+      /* 失败由发起方显示。 */
+    })
+    return update
   }
 
   function scheduleRefresh(): void {
@@ -408,7 +464,7 @@ export function useDesktopWorkspace(
     }
   }
 
-  /** 提交转换后的配置并提示保存结果，失败时保留草稿。 */
+  /** 应用连接配置并刷新运行状态，成功后提示。 */
   async function configure(config: ConnectionConfig): Promise<boolean> {
     if (configuring.value) {
       return false
@@ -419,7 +475,7 @@ export function useDesktopWorkspace(
     try {
       result = await desktop.configure(config).catch(() => null)
       if (result) {
-        setConfig(result.config)
+        savedConfig.value = result.config
       }
     } finally {
       try {
@@ -435,24 +491,35 @@ export function useDesktopWorkspace(
     return false
   }
 
-  /** 将选择的 TLS 文件路径填入草稿；取消时保持原值。 */
-  async function selectTlsFile(
-    field: 'certificatePath' | 'keyPath',
+  /** 从主进程读取当前常规设置。 */
+  async function loadGeneralSettings(): Promise<void> {
+    const settings = await desktop.getGeneralPreferences()
+    if (!disposed) {
+      generalSettings.value = settings
+    }
+  }
+
+  let generalUpdates = Promise.resolve()
+
+  /** 串行应用修改，只在宿主确认后更新当前偏好。 */
+  async function saveGeneralSettings(
+    change: GeneralPreferenceChange,
   ): Promise<void> {
-    const path = await desktop.selectTlsFile()
-    if (path && connectionDraft.value) {
-      connectionDraft.value[field] = path
-    }
+    const update = generalUpdates.then(async () => {
+      const settings = await desktop.setGeneralPreferences(change)
+      if (!disposed) {
+        generalSettings.value = settings
+      }
+    })
+    generalUpdates = update.catch(() => {
+      /* 失败由发起方显示。 */
+    })
+    await update
   }
 
-  /** 将草稿恢复为最近一次保存的配置。 */
-  function resetConnectionDraft(): void {
-    if (savedConfig.value) {
-      connectionDraft.value = createConnectionDraft(savedConfig.value)
-    }
-  }
-
-  async function menuAction(action: 'overview' | MenuAction): Promise<void> {
+  async function menuAction(
+    action: 'job-issues' | 'overview' | MenuAction,
+  ): Promise<void> {
     switch (action) {
       case 'configuration':
         await router.push({ name: 'configuration' })
@@ -463,6 +530,10 @@ export function useDesktopWorkspace(
         break
       case 'history':
         await router.push({ name: 'history' })
+        await refresh()
+        break
+      case 'job-issues':
+        await router.push({ name: 'jobs', query: { tab: 'issues' } })
         await refresh()
         break
       case 'jobs':
@@ -481,6 +552,8 @@ export function useDesktopWorkspace(
         await createPairing()
         break
       case 'print-settings':
+        await router.push({ name: 'configuration', query: { tab: 'general' } })
+        break
       case 'printers':
         await showPrinters()
         break
@@ -504,6 +577,16 @@ export function useDesktopWorkspace(
     }
   }
 
+  const offThemeChanged = desktop.onThemeChanged((mode) => {
+    themeVersion++
+    themeMode.value = mode
+  })
+  const initialThemeVersion = themeVersion
+  void desktop.getTheme().then((mode) => {
+    if (!disposed && themeVersion === initialThemeVersion) {
+      themeMode.value = mode
+    }
+  }, reportError)
   const offPrinterSelection = desktop.onPrinterSelection(updatePrinterSelection)
   const offPairingApproval = desktop.onPairingApproval(updatePairingApproval)
   const offJobsChanged = desktop.onJobsChanged(() => void refreshJobs())
@@ -524,7 +607,6 @@ export function useDesktopWorkspace(
   onMounted(() => {
     void refresh().finally(scheduleRefresh)
     void run(() => refreshPrinters())
-    void run(loadPrintSettings)
   })
   onBeforeUnmount(() => {
     disposed = true
@@ -533,6 +615,7 @@ export function useDesktopWorkspace(
     offPairingApproval()
     offJobsChanged()
     offServerChanged()
+    offThemeChanged()
   })
 
   return {
@@ -542,17 +625,23 @@ export function useDesktopWorkspace(
     completePrinterSelection,
     configure,
     configuring,
-    connectionDraft,
     createPairing,
     dispatchMenuAction: menuAction,
     error,
+    generalSettings,
     info,
     jobs,
     jobsBusy,
     jobsStatus,
     jobsUpdatedAt,
+    loadGeneralSettings,
     loadPrintSettings,
     logs,
+    logsStatus,
+    openLogDirectory: async () => {
+      await generalUpdates
+      await desktop.openLogDirectory()
+    },
     originInput,
     pairingApproval,
     printers,
@@ -565,15 +654,21 @@ export function useDesktopWorkspace(
     refreshLogs,
     refreshPrinters,
     requestedJobId,
-    resetConnectionDraft,
     revokeTrust,
     run,
     savedConfig,
+    saveGeneralSettings,
     savePrintSettings,
     section,
     selectedPrinter,
-    selectTlsFile,
+    selectLogDirectory: desktop.selectLogDirectory,
+    selectTlsFile: desktop.selectTlsFile,
     serviceStatus,
+    setTheme: desktop.setTheme,
     showPrinters,
+    testListener: desktop.testListener,
+    themeMode,
+    viewLogs,
+    viewPrinterJobs,
   }
 }

@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed, h, ref, useId, watchPostEffect } from 'vue'
+import { ref, useId, watchPostEffect } from 'vue'
+
+import SettingsRow from './settings-row.vue'
 
 const inputPatterns = {
-  address: /^[0-9a-f:.]*$/i,
-  port: /^[0-9]*$/,
+  digits: /^[0-9]*$/,
 }
 
-/** 带内联说明、校验消息和可选操作的连接设置字段。 */
+/** 文本设置行，支持输入后缀、旁置操作及外部校验消息。 */
 const props = defineProps<{
+  align?: 'left' | 'right'
+  disabled?: boolean
   error?: string
   hint?: string
   inputKind?: keyof typeof inputPatterns
@@ -20,11 +23,6 @@ const id = useId()
 const detailId = `${id}-detail`
 const controlContainer = ref<HTMLElement>()
 const control = () => controlContainer.value?.querySelector('input')
-const tips = computed(() => {
-  const message = props.error || props.hint
-  return message ? () => h('span', { id: detailId }, message) : undefined
-})
-
 watchPostEffect(() => {
   const input = control()
   if (!input) {
@@ -39,7 +37,7 @@ watchPostEffect(() => {
   } else {
     input.removeAttribute('aria-describedby')
   }
-  if (props.inputKind === 'port') {
+  if (props.inputKind === 'digits') {
     input.inputMode = 'numeric'
   }
 })
@@ -78,32 +76,39 @@ defineExpose({ focus: () => control()?.focus() })
 </script>
 
 <template>
-  <t-form-item
-    :for="id"
+  <settings-row
+    :control-id="id"
+    :detail-id="detailId"
+    :error="!!error"
+    :hint="error || hint"
     :label="label"
-    :status="error ? 'error' : 'default'"
-    :tips="tips"
-    class="@container min-w-0 !mb-0"
   >
     <div
-      class="flex w-full min-w-0 flex-col items-start gap-2 @min-[320px]:flex-row"
+      class="flex w-[var(--settings-control-width,24rem)] max-w-full min-w-0 flex-wrap items-center gap-2"
     >
       <div
         ref="controlContainer"
         class="w-full min-w-0 flex-1"
+        :class="$slots.default ? 'min-w-[min(100%,10rem)]' : undefined"
         @beforeinput="beforeInput"
       >
         <t-input
           :model-value="value"
+          :align="align"
+          :disabled="disabled"
           :placeholder="placeholder"
           :status="error ? 'error' : 'default'"
           autocomplete="off"
           @blur="emit('blur')"
           @enter="handleEnter"
           @update:model-value="updateValue"
-        />
+        >
+          <template v-if="$slots.append" #suffix>
+            <slot name="append" />
+          </template>
+        </t-input>
       </div>
       <slot />
     </div>
-  </t-form-item>
+  </settings-row>
 </template>

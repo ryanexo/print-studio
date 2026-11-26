@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('electron', () => {
   return {
+    app: { isPackaged: false },
     BrowserWindow: class {},
     ipcMain: {
       handle(channel: string) {
@@ -54,6 +55,7 @@ vi.mock('../main/interaction/desktop-window', () => {
         isAvailable: () => false,
         open: mocks.desktopOpen,
         publish() {},
+        selectLogDirectory: async () => null,
         shellState() {},
       }
     },

@@ -1,3 +1,4 @@
+import { app } from 'electron'
 import { join } from 'node:path'
 
 import type {
@@ -13,7 +14,9 @@ import { createDesktopWindow } from '../interaction/desktop-window'
 import { registerDesktopIpc } from '../interaction/ipc'
 import { createIpcManager } from '../interaction/ipc-manager'
 import { createNotificationManager } from '../interaction/notification-manager'
+import { createDesktopTray } from '../interaction/tray'
 import { createWindowManager } from '../interaction/window-manager'
+import { createGeneralPreferences } from '../services/general-preferences'
 import { createPreferenceService } from '../services/preferences'
 
 /** 注册工作区及其窗口、偏好和通知资源。 */
@@ -23,7 +26,9 @@ export function registerDesktopServices(
   events: RuntimeEvents,
 ): void {
   const { requestQuit, root, userData } = environment
-  services.register('diagnostics', [], () => createDiagnosticLog())
+  services.register('diagnostics', [], () =>
+    createDiagnosticLog(join(userData, 'logs')),
+  )
   services.register(
     'windows',
     ['diagnostics'],
@@ -70,11 +75,50 @@ export function registerDesktopServices(
     () => createNotificationManager(),
     (notifications) => notifications.closeAll(),
   )
+  let focusWorkspace: (() => void) | undefined
+  services.register(
+    'tray',
+    [],
+    () =>
+      createDesktopTray({
+        focus: () => focusWorkspace?.(),
+        quit: requestQuit,
+      }),
+    (tray) => tray.dispose(),
+  )
+  services.register(
+    'generalPreferences',
+    ['diagnostics', 'preferences', 'tray'],
+    ({ diagnostics, preferences, tray }) => {
+      const loginSupported =
+        app.isPackaged &&
+        (process.platform === 'win32' || process.platform === 'darwin')
+      return createGeneralPreferences({
+        logging: diagnostics,
+        login: {
+          current: () =>
+            loginSupported ? app.getLoginItemSettings().openAtLogin : null,
+          set(value) {
+            if (!loginSupported) {
+              throw new Error('当前运行环境不支持开机自启')
+            }
+            app.setLoginItemSettings({ openAtLogin: value })
+          },
+        },
+        onError(message, error) {
+          diagnostics.record(`${message}：${String(error)}`)
+          console.error(error)
+        },
+        store: preferences,
+        tray,
+      })
+    },
+  )
   services.register(
     'desktop',
-    ['windows'],
-    ({ windows }) =>
-      createDesktopWindow(
+    ['tray', 'windows'],
+    ({ tray, windows }) => {
+      const desktop = createDesktopWindow(
         root,
         () => {
           try {
@@ -84,8 +128,15 @@ export function registerDesktopServices(
           }
         },
         windows,
-      ),
-    (desktop) => desktop.dispose(),
+        tray.enabled,
+      )
+      focusWorkspace = desktop.focus
+      return desktop
+    },
+    (desktop) => {
+      focusWorkspace = undefined
+      desktop.dispose()
+    },
   )
 }
 
@@ -102,6 +153,7 @@ export function registerWorkspace(
       'desktop',
       'diagnostics',
       'executor',
+      'generalPreferences',
       'ipc',
       'notifications',
       'pairingApproval',

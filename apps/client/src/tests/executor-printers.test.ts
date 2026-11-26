@@ -278,12 +278,18 @@ describe('Electron printer enumeration', () => {
 
   it('applies the configured submit timeout', async () => {
     mocks.print.mockImplementation(() => {})
+    let submitTimeoutMs = 30_000
     const executor = createElectronExecutor(
       'render.html',
       console.error,
       undefined,
-      { submitTimeoutMs: 20 },
+      {
+        readTiming() {
+          return { submitTimeoutMs }
+        },
+      },
     )
+    submitTimeoutMs = 20
     await expect(
       executor.submit('<html></html>', printRequest()),
     ).rejects.toThrow('System print request timed out')

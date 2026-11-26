@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 import type { DesktopJob, JobAction, JobOverrides } from '@/shared/contracts'
 
@@ -17,7 +18,7 @@ import {
 } from '../../job-console'
 import { provideJobActions } from './jobs-panel/job-actions-context'
 import JobDetailsDrawer from './jobs-panel/job-details-drawer.vue'
-import { jobTitle, label } from './jobs-panel/job-labels'
+import { jobSourceLabel, jobTitle, label } from './jobs-panel/job-labels'
 import JobListToolbar from './jobs-panel/job-list-toolbar.vue'
 import JobOverview from './jobs-panel/job-overview.vue'
 import JobTable from './jobs-panel/job-table.vue'
@@ -31,6 +32,7 @@ const props = defineProps<{
 const {
   actOnJobs,
   dispatchMenuAction,
+  info,
   jobs,
   jobsBusy,
   jobsStatus,
@@ -42,6 +44,7 @@ const {
   requestedJobId,
   run,
   selectedPrinter,
+  viewLogs,
 } = props.workspace
 const actionDisabled = computed(
   () => jobsBusy.value || jobsStatus.value !== 'ready',
@@ -79,7 +82,26 @@ const {
   statusFilter,
   tab,
   total,
-} = useJobList(jobs, () => props.mode, jobPrinterLabel)
+} = useJobList(jobs, () => props.mode, jobPrinterLabel, sourceLabel)
+const route = useRoute()
+watch(
+  () => [route.query.printer, route.query.tab],
+  ([printer, tab]) => {
+    resetFilters()
+    if (typeof printer === 'string') {
+      printerFilter.value = printer
+    }
+    if (tab === 'issues') {
+      changeTab('issues')
+    }
+  },
+  { immediate: true },
+)
+
+/** 关联当前授权快照，显示可确认的网页来源。 */
+function sourceLabel(job: DesktopJob): string {
+  return jobSourceLabel(job.source, info.value?.trusts)
+}
 const batchActions = computed(() =>
   selectedJobs.value.length
     ? jobActions.filter((action) =>
@@ -212,7 +234,8 @@ provideJobActions({ actionDisabled, actionLabel, openDetails, requestAction })
 
 /** 打开所选任务对应的设备或诊断日志。 */
 async function navigate(target: 'logs' | 'printers'): Promise<void> {
-  const printer = detail.value?.printerName
+  const job = detail.value
+  const printer = job?.printerName
   detailId.value = ''
   if (target === 'printers') {
     selectedPrinter.value =
@@ -221,6 +244,10 @@ async function navigate(target: 'logs' | 'printers'): Promise<void> {
       printersByName.value.has(printer)
         ? printer
         : ''
+  }
+  if (target === 'logs' && job) {
+    await run(() => viewLogs(job.id))
+    return
   }
   await run(() => dispatchMenuAction(target))
 }
@@ -313,6 +340,7 @@ onBeforeUnmount(() => {
           :printer-label="jobPrinterLabel"
           :refreshing="refreshing"
           :rows="rows"
+          :source-label="sourceLabel"
           :sort="sort"
           :status="jobsStatus"
           @refresh="reload"
@@ -345,6 +373,7 @@ onBeforeUnmount(() => {
       :duration="detail ? duration(detail) : '—'"
       :printers="printers"
       :printers-ready="printersStatus === 'ready'"
+      :source-label="detail ? sourceLabel(detail) : ''"
       :stale="jobsStatus !== 'ready'"
       :title="detail ? jobTitle(detail) : ''"
       @action="requestAction"

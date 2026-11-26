@@ -7,10 +7,7 @@ import {
 import { createPreloadIpc } from './ipc'
 
 /** 为窗口安装主题，并从主进程同步已保存的偏好。 */
-export function installPreloadTheme(
-  role: 'dialog' | 'page' | 'workspace',
-  onChange?: (theme: 'dark' | 'light') => void,
-): void {
+export function installPreloadTheme(role: 'page' | 'workspace'): void {
   const ipc = createPreloadIpc()
   const legacy = window.localStorage.getItem(desktopThemeKey)
   let version = 0
@@ -45,7 +42,7 @@ export function installPreloadTheme(
   let disposeTheme: (() => void) | undefined
   function start(): void {
     if (!disposed) {
-      disposeTheme = installDesktopTheme(window, onChange)
+      disposeTheme = installDesktopTheme(window)
     }
   }
   if (document.readyState === 'loading') {

@@ -1,17 +1,13 @@
 <script setup lang="ts">
-import type { SFormSchema, SFormValues } from '@printstack/print-studio/ui'
-
-import { computed, ref, watch } from 'vue'
-
-import type { PrintPreferences } from '@/shared/contracts'
+import { computed } from 'vue'
 
 import { trans } from '@/renderer/locales/runtime'
 import {
   ClientBadge,
   ClientButton,
   ClientCard,
-  ClientForm,
   ClientHeading,
+  ClientHint,
 } from '@/renderer/ui'
 
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
@@ -22,74 +18,16 @@ const props = defineProps<{
 const {
   printers,
   printersStatus,
-  printSettings,
   printTestPage,
   refreshPrinters,
   run,
-  savePrintSettings,
   selectedPrinter,
+  viewLogs,
+  viewPrinterJobs,
 } = props.workspace
 const currentPrinter = computed(() =>
   printers.value.find((printer) => printer.name === selectedPrinter.value),
 )
-const draft = ref<PrintPreferences>()
-watch(
-  printSettings,
-  (value) => {
-    draft.value = value ? { ...value } : undefined
-  },
-  { immediate: true },
-)
-const settingsSchema = computed<SFormSchema>(() => [
-  {
-    field: 'renderTimeoutMs',
-    label: trans('client.printSettings.renderTimeout'),
-    props: { max: 2_147_483_647, min: 1, theme: 'normal' },
-    type: 'inputNumber',
-  },
-  {
-    field: 'submitTimeoutMs',
-    label: trans('client.printSettings.submitTimeout'),
-    props: { max: 2_147_483_647, min: 1, theme: 'normal' },
-    type: 'inputNumber',
-  },
-  {
-    field: 'warningPolicy',
-    label: trans('client.printSettings.warningPolicy'),
-    props: {
-      options: [
-        {
-          label: trans('client.printSettings.warningBlock'),
-          value: 'block',
-        },
-        {
-          label: trans('client.printSettings.warningAllow'),
-          value: 'allow',
-        },
-      ],
-    },
-    type: 'select',
-  },
-])
-
-/** 记录表单编辑的草稿；保存时才提交到主进程。 */
-function updateSettings(values: SFormValues): void {
-  if (!draft.value) {
-    return
-  }
-  draft.value = {
-    renderTimeoutMs: Number(values.renderTimeoutMs),
-    submitTimeoutMs: Number(values.submitTimeoutMs),
-    warningPolicy: values.warningPolicy === 'allow' ? 'allow' : 'block',
-  }
-}
-
-function saveSettings(): void {
-  const next = draft.value
-  if (next) {
-    run(() => savePrintSettings(next))
-  }
-}
 </script>
 
 <template>
@@ -182,21 +120,16 @@ function saveSettings(): void {
         @click="run(printTestPage)"
       />
     </div>
-    <client-heading
-      :description="trans('client.printSettings.description')"
-      :title="trans('client.printSettings.title')"
-    />
-    <template v-if="draft">
-      <client-form
-        :model-value="{ ...draft }"
-        :schema="settingsSchema"
-        @update:model-value="updateSettings"
-      />
+    <template v-if="currentPrinter && printersStatus === 'ready'">
+      <client-hint>{{ trans('client.printers.deviceStatus') }}</client-hint>
       <div class="flex flex-wrap gap-2">
         <client-button
-          :label="trans('client.printSettings.save')"
-          primary
-          @click="saveSettings"
+          :label="trans('client.printers.relatedJobs')"
+          @click="run(() => viewPrinterJobs(selectedPrinter))"
+        />
+        <client-button
+          :label="trans('client.logs.title')"
+          @click="run(() => viewLogs(selectedPrinter))"
         />
       </div>
     </template>

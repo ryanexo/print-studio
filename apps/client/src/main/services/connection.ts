@@ -1,4 +1,10 @@
-import type { ConnectionConfig, ServerInfo } from '@/shared/contracts'
+import type {
+  ConnectionConfig,
+  ListenerAddress,
+  ServerInfo,
+} from '@/shared/contracts'
+
+import { isListenAddress, isListenPort } from '@/shared/connection-validation'
 
 import { parseConnectionConfig } from '../core/config'
 
@@ -20,6 +26,8 @@ export async function manageConnection(options: {
   create(config: ConnectionConfig): Promise<Listener>
   log(message: string): void
   onChange?(): void
+  probe?(config: ListenerAddress): Promise<void>
+  probeBinding?(address: ListenerAddress): Promise<void>
 }) {
   let config = options.configStore.load()
   let server: Listener | undefined = await options.create(config)
@@ -125,6 +133,43 @@ export async function manageConnection(options: {
     revoke(id: string) {
       requireServer().revoke(id)
       publishChange()
+    },
+    /** 测试当前端点的连通性，或测试新端点是否可在本机绑定。 */
+    async testListener(value?: unknown): Promise<boolean> {
+      let address: ListenerAddress = config
+      if (value !== undefined) {
+        if (
+          !value ||
+          typeof value !== 'object' ||
+          !('host' in value) ||
+          typeof value.host !== 'string' ||
+          !isListenAddress(value.host) ||
+          !('port' in value) ||
+          !isListenPort(value.port)
+        ) {
+          return false
+        }
+        address = { host: value.host, port: value.port }
+      }
+      const current = server
+      const isActive =
+        address.host === config.host && address.port === config.port
+      const probe = isActive && current ? options.probe : options.probeBinding
+      if (
+        shutdown ||
+        transition ||
+        (!current && value === undefined) ||
+        !probe
+      ) {
+        return false
+      }
+      try {
+        await probe(address)
+        return server === current && !transition && !shutdown
+      } catch (error) {
+        options.log(`监听测试失败：${String(error)}`)
+        return false
+      }
     },
   }
 }

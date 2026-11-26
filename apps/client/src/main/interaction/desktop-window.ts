@@ -9,7 +9,6 @@ import type { DesktopIpcEvents } from '@/shared/ipc'
 
 import type { createWindowManager } from './window-manager'
 
-import { createDialogManager } from './dialog-manager'
 import { canReceiveWindowEvent } from './window-registry'
 
 /** 管理自定义桌面窗口和受限的窗口操作。 */
@@ -17,12 +16,13 @@ export function createDesktopWindow(
   root: string,
   onClosed: () => void,
   windows: ReturnType<typeof createWindowManager>,
+  shouldHideOnClose: () => boolean,
 ) {
   let mainWindow: BrowserWindow | undefined
   let developerToolsWindow: BrowserWindow | undefined
   let closeConfirmed = false
+  let quitRequested = false
   let disposed = false
-  const dialogs = createDialogManager(() => mainWindow, windows)
   const uiDirectory = `${resolve(root, 'dist', 'ui')}${sep}`.toLowerCase()
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
     const inspector =
@@ -81,7 +81,7 @@ export function createDesktopWindow(
         !input.shift
       ) {
         event.preventDefault()
-        mainWindow?.close()
+        app.quit()
       }
     })
   }
@@ -97,7 +97,6 @@ export function createDesktopWindow(
         break
       case 'confirm-close':
         closeConfirmed = true
-        dialogs.cancelAll()
         developerToolsWindow?.close()
         window.close()
         break
@@ -125,7 +124,7 @@ export function createDesktopWindow(
         window.minimize()
         break
       case 'quit':
-        window.close()
+        app.quit()
         break
     }
   }
@@ -206,23 +205,26 @@ export function createDesktopWindow(
     window.on('unmaximize', publishWindowState)
     window.on('enter-full-screen', publishWindowState)
     window.on('leave-full-screen', publishWindowState)
+    window.on('hide', () => window.webContents.send('window:hidden'))
     window.on('close', (event) => {
       if (
         closeConfirmed ||
         window.webContents.isLoadingMainFrame() ||
         window.webContents.isCrashed()
       ) {
-        dialogs.cancelAll()
         return
       }
       event.preventDefault()
       developerToolsWindow?.hide()
+      if (!quitRequested && shouldHideOnClose()) {
+        window.hide()
+        return
+      }
       window.show()
       window.focus()
       window.webContents.send('window:close-requested')
     })
     window.on('closed', () => {
-      dialogs.cancelAll()
       mainWindow = undefined
       if (!disposed) {
         onClosed()
@@ -253,23 +255,23 @@ export function createDesktopWindow(
     }
   }
 
-  /** 使用主窗口打开系统文件选择器，只返回用户选中的文件路径。 */
-  async function selectTlsFile(): Promise<null | string> {
+  /** 使用主窗口打开系统选择器，取消时返回 null。 */
+  async function selectPath(
+    property: 'openDirectory' | 'openFile',
+  ): Promise<null | string> {
     if (!mainWindow || mainWindow.isDestroyed()) {
       throw new Error('主窗口不可用')
     }
     const result = await dialog.showOpenDialog(mainWindow, {
-      properties: ['openFile'],
+      properties: [property],
     })
     return result.canceled ? null : (result.filePaths[0] ?? null)
   }
 
   return {
     action: performAction,
-    dialogs,
     dispose() {
       disposed = true
-      dialogs.cancelAll()
       session.defaultSession.webRequest.onBeforeRequest(null)
     },
     focus() {
@@ -278,9 +280,7 @@ export function createDesktopWindow(
         mainWindow.restore()
       }
       mainWindow?.show()
-      if (!dialogs.focus()) {
-        mainWindow?.focus()
-      }
+      mainWindow?.focus()
     },
     get: () => mainWindow,
     isAvailable: () => Boolean(mainWindow && !mainWindow.isDestroyed()),
@@ -299,9 +299,15 @@ export function createDesktopWindow(
       }
     },
     requestClose(): void {
-      mainWindow?.close()
+      quitRequested = true
+      try {
+        mainWindow?.close()
+      } finally {
+        quitRequested = false
+      }
     },
-    selectTlsFile,
+    selectLogDirectory: () => selectPath('openDirectory'),
+    selectTlsFile: () => selectPath('openFile'),
     shellState,
   }
 }

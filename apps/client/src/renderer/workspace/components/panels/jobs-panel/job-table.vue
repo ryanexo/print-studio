@@ -8,6 +8,7 @@ import { computed, h, ref } from 'vue'
 import type { DesktopJob } from '@/shared/contracts'
 
 import { trans } from '@/renderer/locales/runtime'
+import { ClientTooltip } from '@/renderer/ui'
 
 import {
   canActOnJob,
@@ -17,9 +18,8 @@ import {
 } from '../../../job-console'
 import { useJobActions } from './job-actions-context'
 import JobActionsMenu from './job-actions-menu.vue'
-import { jobSourceLabel, jobTitle, label } from './job-labels'
+import { jobTitle, label } from './job-labels'
 import JobProgress from './job-progress.vue'
-import JobTooltip from './job-tooltip.vue'
 
 /** 在单元格上下文中保留完整的任务快照。 */
 interface JobRow {
@@ -36,6 +36,7 @@ const props = defineProps<{
   refreshing: boolean
   rows: DesktopJob[]
   sort?: SortInfo
+  sourceLabel: (job: DesktopJob) => string
   status: 'loading' | 'ready' | 'unavailable'
 }>()
 const emit = defineEmits<{
@@ -163,7 +164,7 @@ function renderSummary(
     h(
       'div',
       { class: 'grid min-h-[var(--td-comp-size-m)] min-w-0 items-center' },
-      [h(JobTooltip, { content: title }, () => content)],
+      [h(ClientTooltip, { content: title }, () => content)],
     ),
     h(
       'span',
@@ -195,7 +196,7 @@ function renderTask(job: DesktopJob) {
       },
       () => title,
     ),
-    jobSourceLabel(job.source),
+    props.sourceLabel(job),
   )
 }
 
@@ -224,10 +225,8 @@ function renderDate(value: number) {
 /** 渲染任务状态及暂停、取消中的补充状态。 */
 function renderState(job: DesktopJob) {
   return [
-    h(
-      Tag,
-      { size: 'small', theme: jobStatusTheme(job), variant: 'light' },
-      () => label(`overviewStatus.${jobOverviewState(job)}`),
+    h(Tag, { theme: jobStatusTheme(job), variant: 'light' }, () =>
+      label(`overviewStatus.${jobOverviewState(job)}`),
     ),
     job.paused &&
       h('small', { class: 'block text-ink-muted' }, label('status.paused')),
@@ -261,7 +260,7 @@ function renderOperations(job: DesktopJob) {
         },
         () => actionLabel(job, action),
       ),
-    h(JobTooltip, { content: label('operations') }, () =>
+    h(ClientTooltip, { content: label('operations') }, () =>
       h(
         Button,
         {

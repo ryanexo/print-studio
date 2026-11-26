@@ -1,59 +1,54 @@
 <script setup lang="ts">
-import { useKeyboardShortcuts } from '@printstack/ui'
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 
 import type {
   DesktopDialogRequest,
   DesktopDialogResult,
 } from '@/shared/contracts'
 
+import ListenerDialog from './listener-dialog.vue'
 import NoticeDialog from './notice-dialog.vue'
 import PairingApprovalDialog from './pairing-approval-dialog.vue'
 import PrinterSelectionDialog from './printer-selection-dialog.vue'
 import PromptDialog from './prompt-dialog.vue'
 
-const request = ref<DesktopDialogRequest>()
+/** 渲染队列当前的工作区弹层，并返回用户操作结果。 */
+const props = defineProps<{ request: DesktopDialogRequest }>()
+const emit = defineEmits<{
+  complete: [id: string, result: DesktopDialogResult]
+}>()
 const selectedName = ref('')
-const error = ref('')
 
+/** 将结果关联到当前请求，避免影响队列中的其他弹层。 */
 function complete(result: DesktopDialogResult): void {
-  window.desktopDialog.complete(result)
+  emit('complete', props.request.id, result)
 }
-useKeyboardShortcuts([{ run: () => complete(null), shortcut: 'Escape' }], {
-  target: () => document,
-})
-
-onMounted(() => {
-  void window.desktopDialog.getRequest().then(
-    (value) => {
-      request.value = value
-      document.title = value.title
-    },
-    (cause: unknown) => {
-      error.value = cause instanceof Error ? cause.message : String(cause)
-    },
-  )
-})
 </script>
 
 <template>
-  <p v-if="!request && error" role="alert">{{ error }}</p>
   <notice-dialog
-    v-else-if="request?.kind === 'notice'"
+    v-if="request.kind === 'notice'"
     :cancel-label="request.cancelLabel"
     :confirm-label="request.confirmLabel"
+    :confirm-theme="request.confirmTheme"
     :message="request.message"
     :title="request.title"
     @close="complete(null)"
     @confirm="complete(true)"
   />
+  <listener-dialog
+    v-else-if="request.kind === 'listener'"
+    :address="request.address"
+    @cancel="complete(null)"
+    @confirm="complete"
+  />
   <pairing-approval-dialog
-    v-else-if="request?.kind === 'pairing'"
+    v-else-if="request.kind === 'pairing'"
     :request="request.request"
     @complete="complete($event ? true : null)"
   />
   <prompt-dialog
-    v-else-if="request?.kind === 'prompt'"
+    v-else-if="request.kind === 'prompt'"
     :cancel-label="request.cancelLabel"
     :confirm-label="request.confirmLabel"
     :default-value="request.defaultValue"
@@ -64,7 +59,7 @@ onMounted(() => {
     @confirm="complete"
   />
   <printer-selection-dialog
-    v-else-if="request?.kind === 'printer'"
+    v-else
     :request="request.request"
     :selected-name="selectedName"
     @complete="complete"
