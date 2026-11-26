@@ -1,14 +1,7 @@
 <script setup lang="ts">
+import { Input as TInput } from 'tdesign-vue-next'
 import { v7 as uuidv7 } from 'uuid'
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  ref,
-  useId,
-  watch,
-  watchPostEffect,
-} from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 import type { ConnectionConfig } from '@/shared/contracts'
 
@@ -17,19 +10,20 @@ import {
   ClientBadge,
   ClientButton,
   ClientHint,
-  SettingsField,
-  SettingsRow,
+  SettingsItem,
   SettingsSection,
 } from '@/renderer/ui'
+import ClientIcon from '@/renderer/ui/client-icon.vue'
+import {
+  activateSwitch,
+  switchAttributes,
+  vInputAttributes,
+} from '@/renderer/ui/control-accessibility'
 import { requiresTls } from '@/shared/connection-validation'
 
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
-import {
-  createConnectionDraft,
-  isAllowedOrigin,
-  validateConnectionDraft,
-} from '../../connection-draft'
+import { isAllowedOrigin } from '../../connection-draft'
 import { useInteraction } from '../../interaction'
 
 /** 编辑连接配置并展示当前生效的监听状态。 */
@@ -49,25 +43,21 @@ const {
 const { dialog, message } = useInteraction()
 const listenerDialogId = uuidv7()
 const originDialogId = uuidv7()
+const tlsDialogId = uuidv7()
 const confirming = ref(false)
+let disposed = false
 const testing = ref(false)
 let listenerVersion = 0
 watch([savedConfig, serviceStatus], () => listenerVersion++, { flush: 'sync' })
 onBeforeUnmount(() => {
+  disposed = true
   listenerVersion++
   dialog.dismiss(listenerDialogId)
   dialog.dismiss(originDialogId)
+  dialog.dismiss(tlsDialogId)
 })
 
 const endpointId = useId()
-const endpointControl = ref<HTMLElement>()
-watchPostEffect(() => {
-  const input = endpointControl.value?.querySelector('input')
-  if (input) {
-    input.id = endpointId
-    input.setAttribute('aria-haspopup', 'dialog')
-  }
-})
 const endpoint = computed(() => {
   if (!savedConfig.value) {
     return ''
@@ -84,38 +74,54 @@ const statusLabel = computed(
     })[serviceStatus.value],
 )
 
+/** 由宿主文件选择器填充的 TLS 路径。 */
 type TlsField = 'certificatePath' | 'keyPath'
-const tlsPaths = ref({ certificatePath: '', keyPath: '' })
-const tlsTouched = ref(false)
+/** 连接配置反馈归属的设置区块。 */
+type ConfigSection = 'listener' | 'origins' | 'tls'
+const sectionErrors = ref<Partial<Record<ConfigSection, string>>>({})
 const picking = ref<TlsField>()
-const pickerFailed = ref(false)
 const busy = computed(() => configuring.value || !!picking.value)
+const controlsDisabled = computed(() => busy.value || confirming.value)
 const localOnly = computed(
   () => savedConfig.value && !requiresTls(savedConfig.value.host),
 )
-const tlsValidation = computed(() => {
-  const current = savedConfig.value
-  if (current) {
-    return validateConnectionDraft({
-      ...createConnectionDraft(current),
-      ...tlsPaths.value,
-    })
+const tlsReady = computed(() =>
+  Boolean(savedConfig.value?.certificatePath && savedConfig.value.keyPath),
+)
+const tlsSetupHint = computed(() => {
+  if (!localOnly.value || tlsReady.value) {
+    return undefined
   }
-  return undefined
+  if (savedConfig.value?.certificatePath) {
+    return trans('client.configuration.tlsNeedsKey')
+  }
+  if (savedConfig.value?.keyPath) {
+    return trans('client.configuration.tlsNeedsCertificate')
+  }
+  return trans('client.configuration.tlsNeedsFiles')
 })
-watch(
-  [() => savedConfig.value?.certificatePath, () => savedConfig.value?.keyPath],
-  ([certificatePath, keyPath]) => {
-    tlsPaths.value = {
-      certificatePath: certificatePath ?? '',
-      keyPath: keyPath ?? '',
-    }
-    tlsTouched.value = false
+const tlsFiles = {
+  certificatePath: {
+    browse: 'client.configuration.browseCertificate',
+    clear: 'client.configuration.clearCertificate',
+    label: 'client.configuration.certificate',
+    placeholder: 'client.configuration.noCertificate',
   },
-  { immediate: true },
+  keyPath: {
+    browse: 'client.configuration.browseKey',
+    clear: 'client.configuration.clearKey',
+    label: 'client.configuration.key',
+    placeholder: 'client.configuration.noKey',
+  },
+} as const
+const tlsSwitchDisabled = computed(
+  () =>
+    busy.value ||
+    !localOnly.value ||
+    (!savedConfig.value?.tlsEnabled && !tlsReady.value),
 )
 
-const originField = ref<InstanceType<typeof SettingsField>>()
+const originField = ref<{ focus: () => void }>()
 const originList = ref<{ $el: HTMLElement }>()
 const originTouched = ref(false)
 const origins = computed(() => savedConfig.value?.allowedOrigins ?? [])
@@ -136,19 +142,22 @@ const originError = computed(() => {
 
 /** 仅提交本次操作涉及的配置，避免带入其他未完成的编辑。 */
 async function applyConfig(
+  section: ConfigSection,
   changes: Partial<ConnectionConfig>,
+  failureKey: string,
 ): Promise<boolean> {
   const current = savedConfig.value
-  if (!current || busy.value) {
+  if (!current || busy.value || disposed) {
     return false
   }
+  delete sectionErrors.value[section]
   const config = { ...current, ...changes }
   if (
     await configure({ ...config, allowedOrigins: [...config.allowedOrigins] })
   ) {
     return true
   }
-  await message.error(trans('client.configuration.saveFailed'))
+  sectionErrors.value[section] = trans(failureKey)
   return false
 }
 
@@ -160,6 +169,7 @@ async function editListener(): Promise<void> {
   }
   confirming.value = true
   try {
+    delete sectionErrors.value.listener
     const result = await dialog.open({
       address: { host: current.host, port: current.port },
       id: listenerDialogId,
@@ -172,14 +182,17 @@ async function editListener(): Promise<void> {
     ) {
       return
     }
-    if (
-      requiresTls(result.host) &&
-      (!current.certificatePath || !current.keyPath)
-    ) {
-      await message.error(trans('client.configuration.remoteTlsHint'))
+    if (requiresTls(result.host) && !savedConfig.value?.tlsEnabled) {
+      sectionErrors.value.listener = trans(
+        'client.configuration.remoteTlsRequired',
+      )
       return
     }
-    await applyConfig(result)
+    await applyConfig(
+      'listener',
+      result,
+      'client.configuration.updateListenerFailed',
+    )
   } finally {
     confirming.value = false
   }
@@ -208,54 +221,100 @@ async function testActiveListener(): Promise<void> {
   }
 }
 
-/** 编辑完成后，在证书与私钥路径均有效时应用。 */
-async function applyTls(): Promise<void> {
+/** 启用 TLS 前校验文件，关闭时保留已选路径。 */
+async function toggleTls(enabled: boolean): Promise<void> {
   const current = savedConfig.value
-  if (!current || busy.value) {
-    return
-  }
-  tlsTouched.value = true
-  const config = tlsValidation.value?.config
-  if (!config) {
-    return
-  }
-  const { certificatePath, keyPath } = config
   if (
-    (certificatePath === current.certificatePath &&
-      keyPath === current.keyPath) ||
-    (await applyConfig({ certificatePath, keyPath }))
+    !current ||
+    !localOnly.value ||
+    current.tlsEnabled === enabled ||
+    busy.value ||
+    confirming.value
   ) {
-    tlsPaths.value = { certificatePath, keyPath }
-    tlsTouched.value = false
+    return
+  }
+  if (!enabled) {
+    await disableTls()
+    return
+  }
+  if (tlsReady.value) {
+    await applyConfig(
+      'tls',
+      { tlsEnabled: true },
+      'client.configuration.enableTlsFailed',
+    )
   }
 }
 
-/** 在尝试应用 TLS 设置后显示路径校验反馈。 */
-function tlsError(field: TlsField): string | undefined {
-  const error = tlsValidation.value?.errors?.[field]
-  return tlsTouched.value && error
-    ? trans(`client.configuration.${error}`)
-    : undefined
+/** 本机监听停用 TLS 前提示连接会断开；可同时清除一个文件路径。 */
+async function disableTls(field?: TlsField): Promise<void> {
+  const current = savedConfig.value
+  if (!current || !localOnly.value || controlsDisabled.value) {
+    return
+  }
+  const changes: Partial<ConnectionConfig> = { tlsEnabled: false }
+  if (field) {
+    changes[field] = ''
+  }
+  confirming.value = true
+  try {
+    if (current.tlsEnabled) {
+      const result = await dialog.open({
+        cancelLabel: trans('client.selection.cancel'),
+        confirmLabel: trans(
+          field
+            ? 'client.configuration.clearTlsConfirm'
+            : 'client.configuration.disableTlsConfirm',
+        ),
+        confirmTheme: 'danger',
+        id: tlsDialogId,
+        kind: 'notice',
+        message: trans('client.configuration.disableTlsMessage'),
+        title: trans(
+          field
+            ? 'client.configuration.clearTlsTitle'
+            : 'client.configuration.disableTlsTitle',
+        ),
+      })
+      if (result !== true || !localOnly.value) {
+        return
+      }
+    }
+    await applyConfig(
+      'tls',
+      changes,
+      field
+        ? 'client.configuration.clearTlsFailed'
+        : 'client.configuration.disableTlsFailed',
+    )
+  } finally {
+    confirming.value = false
+  }
 }
 
 /** 选取 TLS 文件；取消时保留输入。 */
 async function browse(field: TlsField): Promise<void> {
-  if (busy.value) {
+  if (controlsDisabled.value) {
     return
   }
   picking.value = field
-  pickerFailed.value = false
+  delete sectionErrors.value.tls
   let path: null | string = null
   try {
     path = await selectTlsFile()
   } catch {
-    pickerFailed.value = true
+    sectionErrors.value.tls = trans('client.configuration.pickerFailed')
   } finally {
     picking.value = undefined
   }
-  if (path) {
-    tlsPaths.value[field] = path
-    await applyTls()
+  if (path && path !== savedConfig.value?.[field]) {
+    await applyConfig(
+      'tls',
+      { [field]: path },
+      field === 'certificatePath'
+        ? 'client.configuration.updateCertificateFailed'
+        : 'client.configuration.updateKeyFailed',
+    )
   }
 }
 
@@ -263,13 +322,22 @@ async function browse(field: TlsField): Promise<void> {
 async function addOrigin(event?: KeyboardEvent): Promise<void> {
   event?.preventDefault()
   const origin = pendingOrigin.value
-  if (!origin || busy.value) {
+  if (!origin || controlsDisabled.value) {
     return
   }
   originTouched.value = true
+  delete sectionErrors.value.origins
+  if (originError.value) {
+    originField.value?.focus()
+    return
+  }
   if (
-    originError.value ||
-    !(await applyConfig({ allowedOrigins: [...origins.value, origin] }))
+    !(await applyConfig(
+      'origins',
+      { allowedOrigins: [...origins.value, origin] },
+      'client.configuration.addOriginFailed',
+    )) ||
+    disposed
   ) {
     return
   }
@@ -308,12 +376,17 @@ async function removeOrigin(origin: string): Promise<void> {
     if (
       result !== true ||
       index < 0 ||
-      !(await applyConfig({
-        allowedOrigins: origins.value.filter((item) => item !== origin),
-      }))
+      !(await applyConfig(
+        'origins',
+        {
+          allowedOrigins: origins.value.filter((item) => item !== origin),
+        },
+        'client.configuration.removeOriginFailed',
+      ))
     ) {
       return
     }
+    confirming.value = false
     await nextTick()
     const buttons =
       originList.value?.$el.querySelectorAll<HTMLButtonElement>('button')
@@ -341,23 +414,23 @@ async function removeOrigin(origin: string): Promise<void> {
   </client-hint>
   <template v-else>
     <settings-section :title="trans('client.configuration.activeConnection')">
-      <settings-row :label="trans('client.configuration.listenerStatus')">
+      <settings-item :label="trans('client.configuration.listenerStatus')">
         <client-badge :tone="serviceStatus === 'running' ? 'success' : ''">
           {{ trans(statusLabel) }}
         </client-badge>
-      </settings-row>
-      <settings-row :label="trans('client.connection.address')">
+      </settings-item>
+      <settings-item :label="trans('client.connection.address')">
         <span class="block font-mono text-xs [overflow-wrap:anywhere]">
           {{ serviceStatus === 'running' ? (info?.url ?? '—') : '—' }}
         </span>
-      </settings-row>
-      <settings-row :label="trans('client.connection.count')">
+      </settings-item>
+      <settings-item :label="trans('client.connection.count')">
         <span class="font-medium tabular-nums">
           {{ serviceStatus === 'running' ? (info?.connections ?? '—') : '—' }}
         </span>
-      </settings-row>
-      <settings-row
-        :hint="trans('client.configuration.listenerTestScope')"
+      </settings-item>
+      <settings-item
+        :description="trans('client.configuration.listenerTestScope')"
         :label="trans('client.configuration.connectivity')"
       >
         <client-button
@@ -371,34 +444,37 @@ async function removeOrigin(origin: string): Promise<void> {
           "
           @click="testActiveListener"
         />
-      </settings-row>
+      </settings-item>
     </settings-section>
     <settings-section
       :title="trans('client.configuration.listener')"
       :description="trans('client.configuration.listenerHint')"
+      :error="sectionErrors.listener"
+      @dismiss-error="delete sectionErrors.listener"
     >
-      <settings-row
+      <settings-item
         :control-id="endpointId"
         :label="trans('client.configuration.listenerEndpoint')"
       >
         <div
-          ref="endpointControl"
           class="w-60 max-w-full"
           @click="editListener"
           @keydown.enter.prevent="editListener"
           @keydown.space.prevent="editListener"
         >
           <t-input
+            v-input-attributes="{ id: endpointId, 'aria-haspopup': 'dialog' }"
             input-class="cursor-pointer"
             :value="endpoint"
             :disabled="busy"
             readonly
           />
         </div>
-      </settings-row>
+      </settings-item>
     </settings-section>
     <settings-section
       :title="trans('client.configuration.tls')"
+      :error="sectionErrors.tls"
       :description="
         trans(
           localOnly
@@ -406,76 +482,122 @@ async function removeOrigin(origin: string): Promise<void> {
             : 'client.configuration.remoteTlsHint',
         )
       "
+      @dismiss-error="delete sectionErrors.tls"
     >
-      <div v-if="pickerFailed" class="px-4 py-3">
-        <t-alert role="alert" theme="error">
-          {{ trans('client.configuration.pickerFailed') }}
-        </t-alert>
-      </div>
-      <settings-field
-        v-model="tlsPaths.certificatePath"
-        :disabled="busy"
-        :error="tlsError('certificatePath')"
-        :label="trans('client.configuration.certificate')"
-        @blur="applyTls"
-        @enter.prevent="applyTls"
+      <settings-item
+        v-slot="{ labelId, descriptionIds }"
+        :label="trans('client.configuration.tlsEnabled')"
+        :description="tlsSetupHint"
       >
-        <client-button
-          :disabled="busy"
-          :label="
-            trans(
-              picking === 'certificatePath'
-                ? 'client.configuration.picking'
-                : 'client.configuration.browseCertificate',
+        <t-switch
+          class="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-border"
+          v-bind="
+            switchAttributes(
+              savedConfig.tlsEnabled,
+              tlsSwitchDisabled,
+              labelId,
+              descriptionIds,
             )
           "
-          @mousedown.prevent
-          @click="browse('certificatePath')"
+          :value="savedConfig.tlsEnabled"
+          :disabled="tlsSwitchDisabled"
+          @update:value="typeof $event === 'boolean' && toggleTls($event)"
+          @keydown.space.prevent="activateSwitch"
+          @keydown.enter.prevent="activateSwitch"
         />
-      </settings-field>
-      <settings-field
-        v-model="tlsPaths.keyPath"
-        :disabled="busy"
-        :error="tlsError('keyPath')"
-        :label="trans('client.configuration.key')"
-        @blur="applyTls"
-        @enter.prevent="applyTls"
+      </settings-item>
+      <settings-item
+        v-for="(labels, path) in tlsFiles"
+        :key="path"
+        v-slot="{ labelId }"
+        :label="trans(labels.label)"
       >
-        <client-button
-          :disabled="busy"
-          :label="
-            trans(
-              picking === 'keyPath'
-                ? 'client.configuration.picking'
-                : 'client.configuration.browseKey',
-            )
-          "
-          @mousedown.prevent
-          @click="browse('keyPath')"
-        />
-      </settings-field>
+        <div class="flex w-96 max-w-full min-w-0 flex-wrap items-center gap-2">
+          <t-input
+            v-input-attributes="{
+              'aria-labelledby': labelId,
+            }"
+            class="min-w-[min(100%,10rem)] flex-1"
+            :model-value="savedConfig[path]"
+            :disabled="controlsDisabled"
+            :placeholder="trans(labels.placeholder)"
+            readonly
+            autocomplete="off"
+            :spell-check="false"
+          >
+            <template v-if="localOnly && savedConfig[path]" #suffix>
+              <t-button
+                shape="circle"
+                variant="text"
+                :aria-label="trans(labels.clear)"
+                :title="trans(labels.clear)"
+                :disabled="busy"
+                @click="disableTls(path)"
+              >
+                <template #icon>
+                  <client-icon class="size-4" name="close" />
+                </template>
+              </t-button>
+            </template>
+          </t-input>
+          <client-button
+            :disabled="controlsDisabled"
+            :label="
+              trans(
+                picking === path
+                  ? 'client.configuration.picking'
+                  : labels.browse,
+              )
+            "
+            @click="browse(path)"
+          />
+        </div>
+      </settings-item>
     </settings-section>
-    <settings-section :title="trans('client.configuration.allowedOrigins')">
-      <settings-field
-        ref="originField"
-        v-model="originInput"
-        :disabled="busy"
+    <settings-section
+      :title="trans('client.configuration.allowedOrigins')"
+      :error="sectionErrors.origins"
+      @dismiss-error="delete sectionErrors.origins"
+    >
+      <settings-item
+        v-slot="{ labelId, descriptionIds }"
         :error="originError"
-        :hint="trans('client.configuration.originsHint')"
+        :description="trans('client.configuration.originsHint')"
         :label="trans('client.configuration.origin')"
-        placeholder="https://print.example.com"
-        @blur="originTouched = true"
-        @enter="addOrigin"
       >
-        <t-button
-          variant="outline"
-          :disabled="busy || !pendingOrigin"
-          @mousedown.prevent
-          @click="addOrigin()"
+        <div
+          v-input-attributes="{
+            'aria-describedby': descriptionIds,
+            'aria-invalid': String(!!originError),
+            'aria-labelledby': labelId,
+          }"
+          class="flex w-96 max-w-full min-w-0 flex-wrap items-center gap-2"
         >
-          {{ trans('client.configuration.addOrigin') }}
-        </t-button>
-      </settings-field>
+          <t-input
+            ref="originField"
+            :model-value="originInput"
+            class="min-w-[min(100%,10rem)] flex-1"
+            :disabled="controlsDisabled"
+            :status="originError ? 'error' : 'default'"
+            placeholder="https://print.example.com"
+            autocomplete="off"
+            :spell-check="false"
+            @update:model-value="originInput = String($event)"
+            @blur="originTouched = true"
+            @enter="
+              (_value: number | string, context: { e: KeyboardEvent }) =>
+                addOrigin(context.e)
+            "
+          />
+          <t-button
+            variant="outline"
+            :disabled="controlsDisabled || !pendingOrigin"
+            @click="addOrigin()"
+          >
+            {{ trans('client.configuration.addOrigin') }}
+          </t-button>
+        </div>
+      </settings-item>
       <div v-if="origins.length" class="min-w-0 px-4 py-3">
         <t-list
           ref="originList"

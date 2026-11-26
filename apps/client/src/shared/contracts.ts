@@ -39,6 +39,7 @@ export interface ConnectionConfig extends ListenerAddress {
   allowedOrigins: string[]
   certificatePath: string
   keyPath: string
+  tlsEnabled: boolean
 }
 
 /** 客户端当前配置及已授权的平台。 */

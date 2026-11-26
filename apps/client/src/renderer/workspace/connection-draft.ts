@@ -1,30 +1,3 @@
-import type { ConnectionConfig } from '@/shared/contracts'
-
-import {
-  isListenAddress,
-  parseListenPort,
-  requiresTls,
-} from '@/shared/connection-validation'
-
-/** 保留文本端口和独立的来源列表，直到整份配置通过校验。 */
-export type ConnectionDraft = Omit<ConnectionConfig, 'port'> & { port: string }
-
-/** 表单校验结果：可提交的配置或按字段定位的提示。 */
-type DraftValidation =
-  | { config: ConnectionConfig; errors?: never }
-  | { config?: never; errors: Partial<Record<keyof ConnectionDraft, string>> }
-
-/** 根据已保存配置初始化可编辑草稿。 */
-export function createConnectionDraft(
-  config: ConnectionConfig,
-): ConnectionDraft {
-  return {
-    ...config,
-    allowedOrigins: [...config.allowedOrigins],
-    port: String(config.port),
-  }
-}
-
 /** 校验来源格式；最终来源限制由主进程的协议解析器执行。 */
 export function isAllowedOrigin(origin: string): boolean {
   try {
@@ -37,36 +10,4 @@ export function isAllowedOrigin(origin: string): boolean {
   } catch {
     return false
   }
-}
-
-/** 校验设置草稿，在所有字段有效后转换为 IPC 配置。 */
-export function validateConnectionDraft(
-  draft: ConnectionDraft,
-): DraftValidation {
-  const host = draft.host.trim()
-  const certificatePath = draft.certificatePath.trim()
-  const keyPath = draft.keyPath.trim()
-  const allowedOrigins = [...draft.allowedOrigins]
-  const port = parseListenPort(draft.port)
-  const errors: Partial<Record<keyof ConnectionDraft, string>> = {}
-  if (!isListenAddress(host)) {
-    errors.host = 'invalidAddress'
-  }
-  if (port === undefined) {
-    errors.port = 'invalidPort'
-  }
-  const tlsRequired = !errors.host && requiresTls(host)
-  if (!certificatePath && (tlsRequired || keyPath)) {
-    errors.certificatePath = 'certificateRequired'
-  }
-  if (!keyPath && (tlsRequired || certificatePath)) {
-    errors.keyPath = 'keyRequired'
-  }
-  if (!allowedOrigins.every(isAllowedOrigin)) {
-    errors.allowedOrigins = 'invalidOrigin'
-  }
-  if (port === undefined || Object.keys(errors).length > 0) {
-    return { errors }
-  }
-  return { config: { allowedOrigins, certificatePath, host, keyPath, port } }
 }

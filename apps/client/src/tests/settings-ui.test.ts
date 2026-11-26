@@ -3,10 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, reactive } from 'vue'
 
 import {
+  SettingsItem,
   SettingsLoadState,
-  SettingsRow,
   SettingsSection,
-  SettingsSwitch,
 } from '../renderer/ui'
 
 describe('settings UI', () => {
@@ -21,18 +20,18 @@ describe('settings UI', () => {
             actions: () => h('button', '标题操作'),
             default: () =>
               h(
-                SettingsRow,
-                { hint: '选择主题', label: '主题' },
+                SettingsItem,
+                { description: '选择主题', label: '主题' },
                 {
                   default: ({
-                    detailId,
+                    descriptionIds,
                     labelId,
                   }: {
-                    detailId?: string
+                    descriptionIds?: string
                     labelId: string
                   }) =>
                     h('select', {
-                      'aria-describedby': detailId,
+                      'aria-describedby': descriptionIds,
                       'aria-labelledby': labelId,
                     }),
                 },
@@ -50,7 +49,7 @@ describe('settings UI', () => {
         '[data-component="settings-section"]',
       )
       const rows = section.querySelector(
-        '[data-component="settings-card-rows"]',
+        '[data-component="settings-card-content"]',
       )
       const select = section.querySelector('select')
       expect(section.getAttribute('aria-labelledby')).toBe(
@@ -100,43 +99,60 @@ describe('settings UI', () => {
     }
   })
 
-  it('labels keyboard-operated switches and leaves the value with the caller', async () => {
+  it('inherits section layout, allows local overrides and describes field errors', async () => {
     const host = document.createElement('div')
-    const state = reactive({ disabled: false })
-    const change = vi.fn()
+    const state = reactive<{ error?: string; layout: 'inline' | 'stacked' }>({
+      layout: 'stacked',
+    })
     const app = createApp({
       render: () =>
-        h(SettingsSwitch, {
-          ...state,
-          hint: '说明',
-          label: '启用',
-          onChange: change,
-          value: false,
-        }),
+        h(SettingsSection, { layout: state.layout, title: '设置' }, () => [
+          h(
+            SettingsItem,
+            { description: '说明', error: state.error, label: '地址' },
+            {
+              default: ({
+                descriptionIds,
+                labelId,
+              }: {
+                descriptionIds?: string
+                labelId: string
+              }) => [
+                h('input', {
+                  'aria-describedby': descriptionIds,
+                  'aria-labelledby': labelId,
+                }),
+                h('button', '选择'),
+              ],
+            },
+          ),
+          h(SettingsItem, { label: '状态', layout: 'inline' }, () =>
+            h('output', '运行中'),
+          ),
+        ]),
     })
     app.mount(host)
     try {
-      const toggle = host.querySelector('[role="switch"]')
-      if (!toggle) {
-        throw new Error('Expected a switch control')
-      }
-      expect(toggle.getAttribute('aria-labelledby')).toBe(
-        host.querySelector('span[id]')?.id,
+      const [field, status] = host.querySelectorAll(
+        '[data-component="settings-item"]',
       )
-      expect(toggle.getAttribute('aria-describedby')).toBe(
-        host.querySelector('p')?.id,
+      const input = field.querySelector('input')
+      expect(field.getAttribute('data-layout')).toBe('stacked')
+      expect(status.getAttribute('data-layout')).toBe('inline')
+      expect(field.querySelector('button')?.textContent).toBe('选择')
+      expect(status.querySelector('output')?.textContent).toBe('运行中')
+      expect(input?.getAttribute('aria-describedby')).toBe(
+        field.querySelector('p')?.id,
       )
-      toggle.dispatchEvent(
-        new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }),
-      )
-      expect(change).toHaveBeenCalledExactlyOnceWith(true)
-      expect(toggle.getAttribute('aria-checked')).toBe('false')
-      state.disabled = true
+      state.error = '地址无效'
+      state.layout = 'inline'
       await nextTick()
-      toggle.dispatchEvent(
-        new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }),
+      expect(field.getAttribute('data-layout')).toBe('inline')
+      expect(field.querySelector('input')).toBe(input)
+      expect(input?.getAttribute('aria-describedby')).toBe(
+        field.querySelector('p')?.id,
       )
-      expect(change).toHaveBeenCalledOnce()
+      expect(field.querySelector('p')?.textContent).toBe('地址无效')
     } finally {
       app.unmount()
     }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Input as TInput } from 'tdesign-vue-next'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import type { GeneralPreferenceChange } from '@/shared/preferences'
@@ -6,12 +7,15 @@ import type { GeneralPreferenceChange } from '@/shared/preferences'
 import { trans } from '@/renderer/locales/runtime'
 import {
   ClientButton,
-  SettingsField,
+  SettingsItem,
   SettingsLoadState,
-  SettingsRow,
   SettingsSection,
-  SettingsSwitch,
 } from '@/renderer/ui'
+import {
+  activateSwitch,
+  switchAttributes,
+  vInputAttributes,
+} from '@/renderer/ui/control-accessibility'
 import { isDesktopThemeMode } from '@/shared/preferences'
 
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
@@ -157,30 +161,82 @@ async function changeTheme(value: unknown): Promise<void> {
     changingTheme.value = false
   }
 }
+const directoryError = computed(() =>
+  directory.value === failedDirectory.value
+    ? trans('client.configuration.logDirectorySaveFailed')
+    : undefined,
+)
+
+/** 应用当前目录草稿，不触发页面内可能存在的表单提交。 */
+function handleDirectoryEnter(
+  _value: number | string,
+  { e }: { e: KeyboardEvent },
+): void {
+  e.preventDefault()
+  if (!pathDisabled.value) {
+    void applyDirectory(directory.value)
+  }
+}
 </script>
 
 <template>
   <settings-section :title="trans('client.configuration.desktopBehavior')">
     <settings-load-state :ready="!!settings" :loading="loading" @retry="reload">
-      <settings-switch
+      <settings-item
         v-if="settings"
+        v-slot="{ labelId, descriptionIds }"
         :label="trans('client.configuration.tray')"
-        :hint="trans('client.configuration.trayHint')"
-        :value="settings.trayEnabled"
-        :disabled="saving.has('trayEnabled')"
-        @change="(value) => apply({ kind: 'trayEnabled', value })"
-      />
-      <settings-switch
+        :description="trans('client.configuration.trayHint')"
+      >
+        <t-switch
+          class="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-border"
+          v-bind="
+            switchAttributes(
+              settings.trayEnabled,
+              saving.has('trayEnabled'),
+              labelId,
+              descriptionIds,
+            )
+          "
+          :value="settings.trayEnabled"
+          :disabled="saving.has('trayEnabled')"
+          @update:value="
+            typeof $event === 'boolean' &&
+            apply({ kind: 'trayEnabled', value: $event })
+          "
+          @keydown.space.prevent="activateSwitch"
+          @keydown.enter.prevent="activateSwitch"
+        />
+      </settings-item>
+      <settings-item
         v-if="settings && settings.launchAtLogin !== null"
+        v-slot="{ labelId, descriptionIds }"
         :label="trans('client.configuration.launchAtLogin')"
-        :value="settings.launchAtLogin"
-        :disabled="saving.has('launchAtLogin')"
-        @change="(value) => apply({ kind: 'launchAtLogin', value })"
-      />
+      >
+        <t-switch
+          class="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-border"
+          v-bind="
+            switchAttributes(
+              settings.launchAtLogin,
+              saving.has('launchAtLogin'),
+              labelId,
+              descriptionIds,
+            )
+          "
+          :value="settings.launchAtLogin"
+          :disabled="saving.has('launchAtLogin')"
+          @update:value="
+            typeof $event === 'boolean' &&
+            apply({ kind: 'launchAtLogin', value: $event })
+          "
+          @keydown.space.prevent="activateSwitch"
+          @keydown.enter.prevent="activateSwitch"
+        />
+      </settings-item>
     </settings-load-state>
   </settings-section>
   <settings-section :title="trans('client.workspace.commandGroups.appearance')">
-    <settings-row
+    <settings-item
       v-slot="{ labelId }"
       :label="trans('client.configuration.theme')"
     >
@@ -200,50 +256,78 @@ async function changeTheme(value: unknown): Promise<void> {
           {{ trans(`client.configuration.${label}`) }}
         </t-radio-button>
       </t-radio-group>
-    </settings-row>
+    </settings-item>
   </settings-section>
   <settings-section
     v-if="settings"
     :title="trans('client.configuration.logging')"
   >
-    <settings-switch
+    <settings-item
+      v-slot="{ labelId, descriptionIds }"
       :label="trans('client.configuration.loggingEnabled')"
-      :value="settings.logging.enabled"
-      :disabled="saving.has('loggingEnabled') || choosing"
-      @change="(value) => apply({ kind: 'loggingEnabled', value })"
-    />
-    <settings-field
-      v-model="directory"
-      class="[--settings-control-width:23rem]"
-      :disabled="pathDisabled"
+    >
+      <t-switch
+        class="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-border"
+        v-bind="
+          switchAttributes(
+            settings.logging.enabled,
+            saving.has('loggingEnabled') || choosing,
+            labelId,
+            descriptionIds,
+          )
+        "
+        :value="settings.logging.enabled"
+        :disabled="saving.has('loggingEnabled') || choosing"
+        @update:value="
+          typeof $event === 'boolean' &&
+          apply({ kind: 'loggingEnabled', value: $event })
+        "
+        @keydown.space.prevent="activateSwitch"
+        @keydown.enter.prevent="activateSwitch"
+      />
+    </settings-item>
+    <settings-item
+      v-slot="{ labelId, descriptionIds }"
       :label="trans('client.configuration.logDirectory')"
-      :error="
-        directory === failedDirectory
-          ? trans('client.configuration.logDirectorySaveFailed')
-          : undefined
-      "
-      :hint="
+      :error="directoryError"
+      :description="
         trans(
           settings.logging.enabled
             ? 'client.configuration.logDirectoryHint'
             : 'client.configuration.logDirectoryDisabled',
         )
       "
-      @blur="!pathDisabled && applyDirectory(directory)"
-      @enter.prevent="!pathDisabled && applyDirectory(directory)"
     >
-      <client-button
-        :disabled="pathDisabled"
-        :label="trans('client.configuration.chooseDirectory')"
-        @click="chooseDirectory"
-      />
-    </settings-field>
-    <settings-row :label="trans('client.configuration.logFiles')">
+      <div class="flex w-92 max-w-full min-w-0 flex-wrap items-center gap-2">
+        <t-input
+          v-input-attributes="{
+            'aria-labelledby': labelId,
+            'aria-describedby': descriptionIds,
+            'aria-invalid': String(!!directoryError),
+          }"
+          :model-value="directory"
+          class="min-w-[min(100%,10rem)] flex-1"
+          :disabled="pathDisabled"
+          :status="directoryError ? 'error' : 'default'"
+          autocomplete="off"
+          :spell-check="false"
+          @update:model-value="directory = String($event)"
+          @blur="!pathDisabled && applyDirectory(directory)"
+          @enter="handleDirectoryEnter"
+        />
+        <client-button
+          :disabled="pathDisabled"
+          :label="trans('client.configuration.chooseDirectory')"
+          @click="chooseDirectory"
+        />
+      </div>
+    </settings-item>
+    <settings-item :label="trans('client.configuration.logFiles')">
       <client-button
         :disabled="pathDisabled || opening || !settings.logging.directory"
         :label="trans('client.configuration.openLogDirectory')"
         @click="openDirectory"
       />
-    </settings-row>
+    </settings-item>
   </settings-section>
 </template>

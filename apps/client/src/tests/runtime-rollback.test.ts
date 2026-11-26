@@ -170,6 +170,7 @@ describe('client runtime startup rollback', () => {
             host: '127.0.0.1',
             keyPath: '',
             port: reservation.port,
+            tlsEnabled: false,
           }),
         )
         const runtime = createClientRuntime({

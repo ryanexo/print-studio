@@ -1,13 +1,10 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, useId, watch, watchPostEffect } from 'vue'
+import { Input as TInput } from 'tdesign-vue-next'
+import { onMounted, reactive, ref, useId, watch } from 'vue'
 
 import { trans } from '@/renderer/locales/runtime'
-import {
-  SettingsField,
-  SettingsLoadState,
-  SettingsRow,
-  SettingsSection,
-} from '@/renderer/ui'
+import { SettingsItem, SettingsLoadState, SettingsSection } from '@/renderer/ui'
+import { vInputAttributes } from '@/renderer/ui/control-accessibility'
 import { isMilliseconds, isPrintWarningPolicy } from '@/shared/preferences'
 
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
@@ -20,17 +17,11 @@ const { loadPrintSettings, printSettings, run, savePrintSettings } =
   props.workspace
 const loading = ref(true)
 const id = useId()
-const policyControl = ref<HTMLElement>()
-watchPostEffect(() => {
-  const input = policyControl.value?.querySelector('input')
-  if (input) {
-    input.id = `${id}-warning`
-  }
-})
 const timeouts = {
   renderTimeoutMs: 'renderTimeout',
   submitTimeoutMs: 'submitTimeout',
 } as const
+/** 可独立更新的打印超时字段。 */
 type TimeoutField = keyof typeof timeouts
 const draft = reactive<Record<TimeoutField, string>>({
   renderTimeoutMs: '',
@@ -100,6 +91,12 @@ async function applyPolicy(value: unknown): Promise<void> {
     pending.delete('warningPolicy')
   }
 }
+
+/** 回车提交当前超时草稿，不触发外层表单。 */
+function applyTimeoutOnEnter(field: TimeoutField, event: KeyboardEvent): void {
+  event.preventDefault()
+  void applyTimeout(field)
+}
 </script>
 
 <template>
@@ -112,34 +109,48 @@ async function applyPolicy(value: unknown): Promise<void> {
       :loading="loading"
       @retry="reload"
     >
-      <settings-field
+      <settings-item
         v-for="(label, field) in timeouts"
         :key="field"
-        v-model="draft[field]"
-        class="[--settings-control-width:10rem]"
+        v-slot="{ labelId, descriptionIds }"
         :label="trans(`client.printSettings.${label}`)"
-        :disabled="pending.has(field)"
         :error="
           invalid[field]
             ? trans('client.printSettings.invalidTimeout')
             : undefined
         "
-        align="right"
-        input-kind="digits"
-        @blur="applyTimeout(field)"
-        @enter.prevent="applyTimeout(field)"
       >
-        <template #append>
-          {{ trans('client.printSettings.milliseconds') }}
-        </template>
-      </settings-field>
-      <settings-row
+        <t-input
+          v-input-attributes="{
+            'aria-labelledby': labelId,
+            'aria-describedby': descriptionIds,
+            'aria-invalid': String(!!invalid[field]),
+            inputmode: 'numeric',
+          }"
+          class="w-40 max-w-full"
+          :model-value="draft[field]"
+          :disabled="pending.has(field)"
+          :status="invalid[field] ? 'error' : 'default'"
+          align="right"
+          autocomplete="off"
+          :spell-check="false"
+          @update:model-value="draft[field] = String($event)"
+          @blur="applyTimeout(field)"
+          @enter="(_value, { e }) => applyTimeoutOnEnter(field, e)"
+        >
+          <template #suffix>
+            {{ trans('client.printSettings.milliseconds') }}
+          </template>
+        </t-input>
+      </settings-item>
+      <settings-item
         v-if="printSettings"
         :control-id="`${id}-warning`"
         :label="trans('client.printSettings.warningPolicy')"
       >
-        <div ref="policyControl" class="w-60 max-w-full">
+        <div class="w-60 max-w-full">
           <t-select
+            v-input-attributes="{ id: `${id}-warning` }"
             :value="printSettings.warningPolicy"
             :disabled="pending.has('warningPolicy')"
             :options="[
@@ -155,7 +166,7 @@ async function applyPolicy(value: unknown): Promise<void> {
             @change="applyPolicy"
           />
         </div>
-      </settings-row>
+      </settings-item>
     </settings-load-state>
   </settings-section>
 </template>

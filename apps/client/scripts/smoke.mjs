@@ -30,12 +30,14 @@ async function checkSettingsCard(page, title, count, stacked = false) {
   const content = page
     .getByRole('heading', { exact: true, name: title })
     .locator('xpath=ancestor::section[@data-component="settings-section"]')
-    .locator('[data-component="settings-card-rows"]')
+    .locator('[data-component="settings-card-content"]')
   await content.evaluate(
     (content, { count, stacked, title }) => {
       const card = content.parentElement
       const rows = [
-        ...content.querySelectorAll(':scope > [data-component="settings-row"]'),
+        ...content.querySelectorAll(
+          ':scope > [data-component="settings-item"]',
+        ),
       ]
       const bounds = card.getBoundingClientRect()
       const aligned = rows.every((row) => {
@@ -1019,7 +1021,7 @@ try {
   })
   await checkSettingsCard(window, '当前监听', 4)
   await checkSettingsCard(window, '网络监听', 1)
-  await checkSettingsCard(window, 'TLS 加密', 2)
+  await checkSettingsCard(window, 'TLS 加密', 3)
   await checkSettingsCard(window, '允许的网页来源', 1)
   const isDeveloper = await window.evaluate(async () => {
     const state = await window.interaction.window.getShellState()
@@ -1063,7 +1065,7 @@ try {
   }, mainWindowId)
   await window.waitForFunction(() => innerWidth === 640)
   await checkSettingsCard(window, '网络监听', 1, true)
-  await checkSettingsCard(window, 'TLS 加密', 2, true)
+  await checkSettingsCard(window, 'TLS 加密', 3, true)
   await app.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.fromId(id)?.webContents.setZoomFactor(1)
   }, mainWindowId)
@@ -1087,7 +1089,7 @@ try {
     }
   })
   const origins = window
-    .locator('[data-component="settings-card-rows"]')
+    .locator('[data-component="settings-card-content"]')
     .getByRole('region', { name: '允许的网页来源' })
   for (let index = 0; index < 12; index += 1) {
     await originInput.fill(`https://print-${index}.example.com`)
@@ -1156,20 +1158,50 @@ try {
     exact: true,
     name: 'TLS 证书路径',
   })
-  await certificate.fill('example.pem')
-  await certificate.selectText()
-  await certificate.click({ button: 'right' })
+  if ((await certificate.getAttribute('readonly')) === null) {
+    throw new Error('TLS certificate path must be read-only')
+  }
+  const privateKey = window.getByRole('textbox', {
+    exact: true,
+    name: 'TLS 私钥路径',
+  })
+  if ((await privateKey.getAttribute('readonly')) === null) {
+    throw new Error('TLS private key path must be read-only')
+  }
+  const tlsSwitch = window.getByRole('switch', {
+    checked: false,
+    name: '启用 TLS',
+  })
+  await tlsSwitch.waitFor()
+  if (!(await tlsSwitch.isDisabled())) {
+    throw new Error(
+      'TLS switch must be disabled before both files are selected',
+    )
+  }
+  await window
+    .getByText('选择证书和私钥后可启用 TLS。', { exact: true })
+    .waitFor()
+  await window
+    .getByRole('button', { name: '清除证书路径' })
+    .waitFor({ state: 'hidden' })
+  await window
+    .getByRole('button', { name: '清除私钥路径' })
+    .waitFor({ state: 'hidden' })
+  const testOrigin = 'https://print.example.com'
+  await originInput.fill(testOrigin)
+  await originInput.selectText()
+  await originInput.click({ button: 'right' })
   const contextMenu = window.getByRole('menu')
   await contextMenu.waitFor()
   await window.keyboard.press('Escape')
   await contextMenu.waitFor({ state: 'hidden' })
-  await certificate.click({ button: 'right' })
+  await originInput.click({ button: 'right' })
   await window.getByRole('menuitem', { name: '复制' }).click()
   const copied = await app.evaluate(({ clipboard }) => clipboard.readText())
-  if (copied !== 'example.pem') {
+  if (copied !== testOrigin) {
     throw new Error(`Unexpected copied text: ${copied}`)
   }
-  await certificate.fill('')
+  await originInput.fill('')
   await endpoint.press('Enter')
   await address.fill('127.0.0.999')
   await portInput.fill('65536')
