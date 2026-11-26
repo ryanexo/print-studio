@@ -3,7 +3,7 @@ import type { PrintSettings } from '@printstack/print-protocol'
 
 import { DEFAULT_PRINT_LIMITS } from '@printstack/print-protocol'
 import { v7 as uuidv7 } from 'uuid'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import type {
   DesktopDialogRequest,
@@ -21,6 +21,7 @@ import {
 import {
   parseQuickPrintInput,
   quickPrintRequest,
+  QuickPrintRequestTooLargeError,
 } from '@/renderer/workspace/quick-print'
 
 import ClientDialog from './client-dialog.vue'
@@ -38,6 +39,9 @@ const emit = defineEmits<{
   complete: [result: QuickPrintDialogResult]
 }>()
 const step = ref(0)
+const inputLabel = ref<HTMLElement>()
+const parametersHeading = ref<HTMLElement>()
+const summaryHeading = ref<HTMLElement>()
 const inputExample = '{"name": "Sample"}'
 const inputSource = ref(props.request.inputSource)
 const inputError = ref('')
@@ -128,6 +132,26 @@ const inputPreview = computed(() => {
   }
 })
 
+// 每步的内容重新挂载后，将焦点移到当前步骤的入口。
+watch(
+  step,
+  (current) => {
+    if (current === 0) {
+      focusInput()
+    } else if (current === 1) {
+      parametersHeading.value?.focus()
+    } else {
+      summaryHeading.value?.focus()
+    }
+  },
+  { flush: 'post' },
+)
+
+/** 聚焦已显示的数据输入框。 */
+function focusInput(): void {
+  inputLabel.value?.parentElement?.querySelector('textarea')?.focus()
+}
+
 /** 失焦或修改后校验输入数据；留空时不提示，等待继续输入。 */
 function validateInput(): void {
   if (!inputSource.value.trim()) {
@@ -137,21 +161,22 @@ function validateInput(): void {
   try {
     parseQuickPrintInput(inputSource.value)
     inputError.value = ''
-  } catch (cause) {
-    inputError.value = (cause as Error).message
+  } catch {
+    inputError.value = trans('client.quickPrint.invalidInput')
   }
 }
 
 /** 上一步返回编辑，不改动已填内容。 */
 function previous(): void {
   if (step.value > 0 && !busy.value) {
+    error.value = ''
     step.value--
   }
 }
 
 /** 下一步推进引导；最后一步确认提交。 */
 function advance(): void {
-  if (!canAdvance.value || submitting.value) {
+  if (!canAdvance.value || busy.value) {
     return
   }
   if (step.value < 2) {
@@ -214,8 +239,12 @@ async function submit(): Promise<void> {
       submitted: true,
     })
   } catch (cause) {
-    console.error('Quick print submission failed', cause)
-    error.value = trans('client.quickPrint.submitError')
+    if (cause instanceof QuickPrintRequestTooLargeError) {
+      error.value = cause.message
+    } else {
+      console.error('Quick print submission failed', cause)
+      error.value = trans('client.quickPrint.submitError')
+    }
   } finally {
     submitting.value = false
   }
@@ -251,6 +280,7 @@ function cancel(): void {
         : []
     "
     :cancel-label="trans('client.selection.cancel')"
+    :cancel-disabled="submitting"
     :confirm-disabled="!canAdvance || busy"
     :confirm-label="confirmLabel"
     :confirm-loading="submitting"
@@ -267,13 +297,15 @@ function cancel(): void {
       </t-steps>
       <t-alert v-if="error" role="alert" theme="error" :message="error" />
       <div v-if="step === 0" class="grid gap-2">
+        <label ref="inputLabel" for="client-quick-input" class="font-medium">
+          {{ trans('client.quickPrint.input') }}
+        </label>
         <t-textarea
           v-model="inputSource"
           v-input-attributes="{
             id: 'client-quick-input',
             'aria-invalid': inputError ? 'true' : undefined,
             'aria-describedby': 'client-quick-input-hint',
-            'aria-label': trans('client.quickPrint.input'),
           }"
           :autosize="{ minRows: 4, maxRows: 8 }"
           :status="inputError ? 'error' : 'default'"
@@ -293,6 +325,9 @@ function cancel(): void {
         </p>
       </div>
       <div v-else-if="step === 1" class="grid min-w-0 gap-4">
+        <h3 ref="parametersHeading" class="sr-only" tabindex="-1">
+          {{ trans('client.quickPrint.stepParams') }}
+        </h3>
         <t-alert
           v-if="printersStatus !== 'ready' || !printers.length"
           theme="warning"
@@ -358,6 +393,9 @@ function cancel(): void {
         </p>
       </div>
       <div v-else class="grid min-w-0 gap-2">
+        <h3 ref="summaryHeading" class="sr-only" tabindex="-1">
+          {{ trans('client.quickPrint.stepConfirm') }}
+        </h3>
         <dl class="qp-dialog__summary">
           <div>
             <dt>{{ trans('client.quickPrint.template') }}</dt>

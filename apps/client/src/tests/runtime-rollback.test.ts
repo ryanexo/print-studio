@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
   return {
     blockChannel: '',
     channels: new Set<string>(),
+    channelsAtRepositoryClose: [] as string[][],
     desktopDispose: vi.fn(),
     desktopOpen: vi.fn<(signal?: AbortSignal) => Promise<void>>(),
     repositoryClose: vi.fn(),
@@ -72,6 +73,7 @@ vi.mock(
         return {
           ...repository,
           close() {
+            mocks.channelsAtRepositoryClose.push([...mocks.channels])
             repository.close()
             mocks.repositoryClose()
           },
@@ -120,65 +122,71 @@ async function bindPort(port = 0) {
   }
 }
 
-describe('client runtime startup rollback', () => {
+describe('client runtime cleanup', () => {
   it.each([
+    'normal shutdown',
     'listener',
     'ipc',
     'workspace',
     'cancellation',
     'workspace failure during cancellation',
-  ] as const)(
-    'releases runtime resources after %s initialization fails',
-    async (failure) => {
-      vi.clearAllMocks()
-      mocks.desktopOpen.mockResolvedValue(undefined)
-      mocks.blockChannel = failure === 'ipc' ? 'jobs:list' : ''
-      if (failure === 'workspace') {
-        mocks.desktopOpen.mockRejectedValue(new Error('Workspace load failed'))
-      }
-      const cancelStartup =
-        failure === 'cancellation' ||
-        failure === 'workspace failure during cancellation'
-      if (cancelStartup) {
-        mocks.desktopOpen.mockImplementation((signal) => {
-          return new Promise<void>((_resolve, reject) => {
-            signal?.addEventListener(
-              'abort',
-              () => {
-                const error =
-                  failure === 'cancellation'
-                    ? signal.reason
-                    : new Error('Workspace load failed')
-                reject(error)
-              },
-              { once: true },
-            )
-          })
+  ] as const)('releases runtime resources in order: %s', async (failure) => {
+    vi.clearAllMocks()
+    mocks.channelsAtRepositoryClose.length = 0
+    mocks.desktopOpen.mockResolvedValue(undefined)
+    mocks.blockChannel = failure === 'ipc' ? 'jobs:list' : ''
+    if (failure === 'workspace') {
+      mocks.desktopOpen.mockRejectedValue(new Error('Workspace load failed'))
+    }
+    const cancelStartup =
+      failure === 'cancellation' ||
+      failure === 'workspace failure during cancellation'
+    if (cancelStartup) {
+      mocks.desktopOpen.mockImplementation((signal) => {
+        return new Promise<void>((_resolve, reject) => {
+          signal?.addEventListener(
+            'abort',
+            () => {
+              const error =
+                failure === 'cancellation'
+                  ? signal.reason
+                  : new Error('Workspace load failed')
+              reject(error)
+            },
+            { once: true },
+          )
         })
-      }
-      const userData = await mkdtemp(join(tmpdir(), 'client-runtime-'))
-      const reservation = await bindPort()
-      if (failure !== 'listener') {
-        await reservation.close()
-      }
-      try {
-        await writeFile(
-          join(userData, 'connection.json'),
-          JSON.stringify({
-            allowedOrigins: [],
-            certificatePath: '',
-            host: '127.0.0.1',
-            keyPath: '',
-            port: reservation.port,
-            tlsEnabled: false,
-          }),
-        )
-        const runtime = createClientRuntime({
-          requestQuit: vi.fn(),
-          root: userData,
-          userData,
-          version: '0.1.0',
-        })
+      })
+    }
+    const userData = await mkdtemp(join(tmpdir(), 'client-runtime-'))
+    const reservation = await bindPort()
+    if (failure !== 'listener') {
+      await reservation.close()
+    }
+    try {
+      await writeFile(
+        join(userData, 'connection.json'),
+        JSON.stringify({
+          allowedOrigins: [],
+          certificatePath: '',
+          host: '127.0.0.1',
+          keyPath: '',
+          port: reservation.port,
+          tlsEnabled: false,
+        }),
+      )
+      const runtime = createClientRuntime({
+        requestQuit: vi.fn(),
+        root: userData,
+        userData,
+        version: '0.1.0',
+      })
+      if (failure === 'normal shutdown') {
+        await runtime.start()
+        expect(mocks.channels).toContain('preview:confirm')
+        expect(mocks.channels).toContain('jobs:submit')
+        await runtime.close()
+      } else {
         const errors = {
           cancellation: 'Service startup was canceled',
           ipc: 'IPC registration failed',
@@ -199,22 +207,23 @@ describe('client runtime startup rollback', () => {
           }
         }
         await failed
-        expect(mocks.channels.size).toBe(0)
-        expect(mocks.desktopDispose).toHaveBeenCalledOnce()
-        expect(mocks.repositoryClose).toHaveBeenCalledOnce()
-        expect(mocks.trustClose).toHaveBeenCalledOnce()
-        if (failure === 'listener') {
-          expect(mocks.desktopOpen).not.toHaveBeenCalled()
-        } else {
-          const released = await bindPort(reservation.port)
-          await released.close()
-        }
-      } finally {
-        if (failure === 'listener') {
-          await reservation.close()
-        }
-        await rm(userData, { force: true, recursive: true })
       }
-    },
-  )
+      expect(mocks.channelsAtRepositoryClose).toEqual([[]])
+      expect(mocks.channels.size).toBe(0)
+      expect(mocks.desktopDispose).toHaveBeenCalledOnce()
+      expect(mocks.repositoryClose).toHaveBeenCalledOnce()
+      expect(mocks.trustClose).toHaveBeenCalledOnce()
+      if (failure === 'listener') {
+        expect(mocks.desktopOpen).not.toHaveBeenCalled()
+      } else {
+        const released = await bindPort(reservation.port)
+        await released.close()
+      }
+    } finally {
+      if (failure === 'listener') {
+        await reservation.close()
+      }
+      await rm(userData, { force: true, recursive: true })
+    }
+  })
 })

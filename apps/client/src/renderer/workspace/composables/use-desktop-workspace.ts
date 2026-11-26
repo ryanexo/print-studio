@@ -8,7 +8,7 @@ import {
   createSeedDocument,
 } from '@printstack/print-studio/core'
 import { v7 as uuidv7 } from 'uuid'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 
 import type {
@@ -22,6 +22,7 @@ import type {
   PrinterInfo,
   PrinterSelection,
   PrintPreferences,
+  QuickPrintDialogResult,
   ServerInfo,
 } from '@/shared/contracts'
 import type {
@@ -34,6 +35,7 @@ import type {
   GeneralPreferences,
 } from '@/shared/preferences'
 
+import type { QuickPrintTemplate } from '../quick-print'
 import type { WorkspaceRoute } from '../routes'
 
 import { trans } from '../../locales/runtime'
@@ -75,6 +77,16 @@ export function useDesktopWorkspace(
   const printers = ref<PrinterInfo[]>([])
   const selectedPrinter = ref('')
   const lastQuickPrint = ref<{ copies: number; printerName: string }>()
+  const quickPrintDraft = {
+    copies: ref(1),
+    // 模板保持为普通对象，供 IPC 结构化克隆。
+    file: shallowRef<QuickPrintTemplate>(),
+    inputSource: ref(''),
+    opening: ref(false),
+    printerName: ref(''),
+    printOptions: shallowRef<QuickPrintDialogResult['options']>(),
+    submittedId: ref(''),
+  }
   const printerSelection = ref<null | PrinterSelection>(null)
   const pairingApproval = ref<null | PairingApproval>(null)
   const generalSettings = ref<GeneralPreferences>()
@@ -686,6 +698,7 @@ export function useDesktopWorkspace(
     printersStatus,
     printSettings,
     printTestPage,
+    quickPrintDraft,
     reconnectService,
     refresh,
     refreshJobs,

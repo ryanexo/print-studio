@@ -44,6 +44,7 @@ Print Studio 与桌面客户端共用的打印协议和 SDK。业务网页可通
 - 事件帧：服务端可推送 `{"event":"jobs.changed","params":{}}`；`parseEvent()` 校验信封，`publishJobsChanged(trustId)` 按连接节流合并推送。RPC 客户端把无 `id` 的事件帧交给 `onEvent` 钩子。
 - 幂等键：`PrintPayload.idempotencyKey` 可选（1–128 字符），提交时优先于提交令牌；客户端 `PrintOptions.idempotencyKey` 省略时由 SDK 为每次 `submit()` 生成。自动重试复用原请求与键，收到 `SUBMISSION_TOKEN_INVALID` 时重新预留令牌。浏览器按连接地址和信任保存未确认的键及打印机名称，不保存请求内容。可用 `listPendingSubmissions()` 取得标识，再向原打印机提交原请求并传回该键；确认放弃恢复时调用 `forgetPendingSubmission(key)`。
 - 执行参数：`submit()` 的 `options` 使用 `PrintSettings`。协议 v2 支持预览（默认）和静默打印、灰度、页码范围、奇偶页、比例、双面、纸型和方向。原 `scaleFactor` 改为 `scaling: { mode: 'custom', percent }`。完整参数见[打印参数](../../apps/client/api.md#打印参数)。`content` 支持 `html`/`pdf` 直接内容（base64），与模板互斥，直接内容可省略 `input`。
+- 共享入口提供只读纸型列表 `paperNames`、执行参数校验 `parsePrintSettings(value)` 和选页 `selectPrintPages(pageCount, settings?)`。选页使用实际分页后的页数，返回按源页序排列的 1 基页码；校验失败或选页结果为空时抛出 `INVALID_PARAMS`。
 - 客户端支持 `cancelJob()`、`listJobs()`、`watchJobs()`、`unwatchJobs()` 与 `onJobChanged` 回调。重连后恢复订阅并通知一次；服务未提供 `jobs.watch` 时，SDK 每 2 秒调用同一回调，由调用方查询快照。回调异常交给 `onError`，不关闭连接。`PrinterInfo.options` 携带平台设备能力键值。
 
 ## 0.2 接入变更

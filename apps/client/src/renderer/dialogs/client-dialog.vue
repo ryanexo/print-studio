@@ -2,15 +2,16 @@
 import type { ActionProps } from '@printstack/print-studio/ui'
 
 import { Dialog } from 'tdesign-vue-next'
-import { onMounted, useTemplateRef } from 'vue'
+import { nextTick, onMounted, useTemplateRef } from 'vue'
 
 import { trans } from '../locales/runtime'
 import { ButtonGroup } from '../ui'
 
 /** 工作区弹层共用的 TDesign 模态容器与操作区。 */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     actions?: ActionProps[]
+    cancelDisabled?: boolean
     cancelLabel?: string
     confirmDisabled?: boolean
     confirmLabel?: string
@@ -39,18 +40,34 @@ function handleAction(action: { id: number | string }): void {
   if (action.id === 'dialog-confirm') {
     emit('confirm')
   } else if (action.id === 'dialog-cancel') {
-    emit('cancel')
+    cancel()
   } else {
     emit('action', action.id)
   }
 }
 
-onMounted(() => {
-  const input = heading.value
-    ?.closest('.client-dialog-card')
-    ?.querySelector<HTMLInputElement>('input:not([readonly])')
+/** 仅在调用方允许时响应取消按钮或 Escape。 */
+function cancel(): void {
+  if (!props.cancelDisabled) {
+    emit('cancel')
+  }
+}
+
+/** 弹层挂载后，将焦点放入第一个可编辑字段或标题。 */
+function focusInitialTarget(): void {
+  const card = heading.value?.closest('.client-dialog-card')
+  if (!card || card.contains(document.activeElement)) {
+    return
+  }
+  const input = card.querySelector<HTMLElement>(
+    'input:not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled])',
+  )
   const target = input ?? heading.value
   target?.focus()
+}
+
+onMounted(() => {
+  void nextTick(focusInitialTarget)
 })
 </script>
 
@@ -70,7 +87,8 @@ onMounted(() => {
     role="dialog"
     tabindex="-1"
     :visible="true"
-    @close="emit('cancel')"
+    @close="cancel"
+    @opened="focusInitialTarget"
   >
     <template #header>
       <h2 ref="heading" class="m-0 [overflow-wrap:anywhere]" tabindex="-1">
@@ -83,6 +101,7 @@ onMounted(() => {
         :actions="[
           ...actions,
           {
+            disabled: cancelDisabled,
             id: 'dialog-cancel',
             text: cancelLabel,
             theme: 'default',
