@@ -1,5 +1,3 @@
-import { pathToFileURL } from 'node:url'
-
 import type { createJobQueue } from '../../core/queue'
 import type { createDiagnosticLog } from '../../infrastructure/diagnostics/log'
 import type { createElectronExecutor } from '../../infrastructure/executor/electron-executor'
@@ -26,7 +24,6 @@ export function registerDesktopIpc(options: {
   diagnostics: ReturnType<typeof createDiagnosticLog>
   executor: ReturnType<typeof createElectronExecutor>
   ipc: ReturnType<typeof createIpcManager>
-  mainFile: string
   notifications: ReturnType<typeof createNotificationManager>
   pairingApproval: ReturnType<typeof createPairingApproval>
   preferences: ReturnType<typeof createPreferenceService>
@@ -34,8 +31,8 @@ export function registerDesktopIpc(options: {
   queue: ReturnType<typeof createJobQueue>
   windows: ReturnType<typeof createWindowManager>
 }): void {
-  const { desktop, ipc, mainFile } = options
-  const senderUrl = pathToFileURL(mainFile).href
+  const { desktop, ipc, windows } = options
+  const senderUrl = windows.getBuiltinPageUrl('workspace')
   const scope = ipc.scope(() => {
     return { url: senderUrl, window: desktop.get() }
   })

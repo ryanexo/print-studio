@@ -1,5 +1,4 @@
 import { EventEmitter } from 'node:events'
-import { join } from 'node:path'
 
 import type {
   ClientRuntimeOptions,
@@ -17,14 +16,13 @@ export function createClientRuntime(
   environment: RuntimeEnvironment,
   options: ClientRuntimeOptions = {},
 ) {
-  const mainFile = join(environment.root, 'dist', 'ui', 'windows', 'index.html')
   const startup = new AbortController()
   const services = createServiceContainer<ClientServices>()
   const events: RuntimeEvents = new EventEmitter()
 
-  registerDesktopServices(services, environment, mainFile, events)
+  registerDesktopServices(services, environment, events)
   registerPrintingServices(services, environment, options, events)
-  registerWorkspace(services, mainFile, startup.signal)
+  registerWorkspace(services, startup.signal)
 
   return {
     /** 停止启动或运行中的服务；取消仍在加载的首屏。 */

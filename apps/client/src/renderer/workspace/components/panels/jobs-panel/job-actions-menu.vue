@@ -80,6 +80,10 @@ function openContextMenu(
 
 /** 在弹层内切换焦点，或从键盘关闭弹层。 */
 function handleMenuKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Tab') {
+    closeMenu(true)
+    return
+  }
   if (event.key === 'Escape') {
     event.preventDefault()
     event.stopPropagation()

@@ -45,8 +45,9 @@ export interface ClientServices {
   workspace: void
 }
 
-/** 由 Bootstrap 提供的应用路径、版本与退出入口。 */
+/** 由 Bootstrap 提供的应用路径、版本、开发来源与退出入口。 */
 export interface RuntimeEnvironment {
+  developmentOrigin?: string
   requestQuit(): void
   root: string
   userData: string

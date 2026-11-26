@@ -9,7 +9,6 @@ import type {
   PrinterInfo,
 } from '@/shared/contracts'
 
-import { trans } from '@/renderer/locales/runtime'
 import ClientIcon from '@/renderer/ui/client-icon.vue'
 
 import {
@@ -23,6 +22,8 @@ import {
   jobStatusTheme,
   printerState,
 } from '../../../job-console'
+import { jobSourceLabel, label } from './job-labels'
+import JobTooltip from './job-tooltip.vue'
 
 /** 显示任务快照、执行记录和重新提交表单。 */
 const props = defineProps<{
@@ -43,6 +44,7 @@ const emit = defineEmits<{
 const copies = ref<number | string>('')
 const destination = ref('')
 const destinationTouched = ref(false)
+const heading = ref<HTMLElement>()
 const printer = computed(() =>
   props.printers.find(({ name }) => name === props.job?.printerName),
 )
@@ -86,6 +88,15 @@ watch(
   { immediate: true },
 )
 watch(
+  () => props.job?.id,
+  (id) => {
+    if (id) {
+      heading.value?.closest<HTMLElement>('[role="dialog"]')?.focus()
+    }
+  },
+  { flush: 'post' },
+)
+watch(
   [() => props.job?.id, () => props.printers, () => props.printersReady],
   () => {
     if (!destinationTouched.value && props.job) {
@@ -100,11 +111,6 @@ watch(
   },
   { immediate: true },
 )
-
-/** 查找任务页文案。 */
-function label(key: string, values?: Record<string, string>): string {
-  return trans(`client.jobs.${key}`, values)
-}
 
 /** 格式化完整时间用于详情。 */
 function date(value: number): string {
@@ -124,6 +130,34 @@ function apply(action: JobAction, job: DesktopJob): void {
   }
   emit('action', action, job)
 }
+
+/** 将 Tab 焦点限制在已打开的任务详情内。 */
+function containTabFocus(event: KeyboardEvent): void {
+  if (event.key !== 'Tab' || !(event.currentTarget instanceof HTMLElement)) {
+    return
+  }
+
+  const drawer = event.currentTarget
+  const controls = Array.from(
+    drawer.querySelectorAll<HTMLElement>('button, input, a[href], [tabindex]'),
+  ).filter(
+    (control) =>
+      control.tabIndex >= 0 &&
+      !control.matches(':disabled') &&
+      control.getClientRects().length > 0,
+  )
+  const first = controls[0]
+  const last = controls.at(-1)
+  const active = document.activeElement
+  const starting = active === drawer
+  if (event.shiftKey && (active === first || starting)) {
+    event.preventDefault()
+    last?.focus()
+  } else if (!event.shiftKey && (active === last || starting)) {
+    event.preventDefault()
+    first?.focus()
+  }
+}
 </script>
 
 <template>
@@ -136,18 +170,22 @@ function apply(action: JobAction, job: DesktopJob): void {
     role="dialog"
     aria-modal="true"
     aria-labelledby="job-details-title"
+    :inert="!job"
     close-on-esc-keydown
     destroy-on-close
     @close="emit('close')"
+    @keydown="containTabFocus"
   >
     <template #header>
       <div class="flex w-full min-w-0 items-start justify-between gap-3">
         <h2
           id="job-details-title"
+          ref="heading"
           class="m-0 line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere] text-lg font-semibold"
-          :title="title"
         >
-          {{ title }}
+          <job-tooltip :content="title">
+            <span class="line-clamp-2" tabindex="0">{{ title }}</span>
+          </job-tooltip>
         </h2>
         <t-button
           class="shrink-0"
@@ -201,12 +239,6 @@ function apply(action: JobAction, job: DesktopJob): void {
       >
         <template #message>
           <div class="grid gap-1.5 [overflow-wrap:anywhere]">
-            <p v-if="job.error" class="m-0">{{ job.error }}</p>
-            <ul v-if="job.warnings.length" class="m-0 grid gap-1 pl-4">
-              <li v-for="(warning, index) in job.warnings" :key="index">
-                {{ warning }}
-              </li>
-            </ul>
             <span>
               {{ label(diagnosisHint) }}
             </span>
@@ -230,7 +262,7 @@ function apply(action: JobAction, job: DesktopJob): void {
           <span class="font-mono">{{ job.id }}</span>
         </t-descriptions-item>
         <t-descriptions-item :label="label('source')">
-          {{ job.source }}
+          {{ jobSourceLabel(job.source) }}
         </t-descriptions-item>
         <t-descriptions-item :label="label('created')">
           {{ date(job.createdAt) }}
@@ -245,6 +277,25 @@ function apply(action: JobAction, job: DesktopJob): void {
           <span class="font-mono">{{ job.previousJobId }}</span>
         </t-descriptions-item>
       </t-descriptions>
+      <details
+        v-if="job.source || job.error || job.warnings.length"
+        class="[overflow-wrap:anywhere] text-sm text-ink-dim"
+      >
+        <summary class="cursor-pointer">
+          {{ label('technicalDetails') }}
+        </summary>
+        <div class="mt-2 grid gap-1">
+          <p v-if="job.source" class="m-0">
+            {{ label('sourceId', { source: job.source }) }}
+          </p>
+          <p v-if="job.error" class="m-0">{{ job.error }}</p>
+          <ul v-if="job.warnings.length" class="m-0 grid gap-1 pl-4">
+            <li v-for="(warning, index) in job.warnings" :key="index">
+              {{ warning }}
+            </li>
+          </ul>
+        </div>
+      </details>
       <t-descriptions
         :title="label('contentInfo')"
         :column="1"

@@ -74,11 +74,52 @@ interface WindowEntry {
 }
 
 /** 统一管理客户端窗口及其原生生命周期。 */
-export function createWindowManager(root: string) {
+export function createWindowManager(root: string, developmentOrigin?: string) {
   const entries = new Map<string, WindowEntry>()
   const opening = new Map<string, Promise<WindowState>>()
   const uiDirectory = resolve(root, 'dist', 'ui')
   let disposed = false
+
+  /** 解析工作区或对话框的固定入口，供加载和 IPC 校验共用。 */
+  function getBuiltinPageUrl(role: 'dialog' | 'workspace'): string {
+    const { file } = windowRoles[role]
+    return developmentOrigin
+      ? new URL(file, developmentOrigin).href
+      : pathToFileURL(join(uiDirectory, file)).href
+  }
+
+  /** 仅允许已注册的开发窗口访问其入口和 Vite 同源资源。 */
+  function allowsDevelopmentRequest(
+    details: Pick<
+      Electron.OnBeforeRequestListenerDetails,
+      'resourceType' | 'url' | 'webContentsId'
+    >,
+  ): boolean {
+    if (!developmentOrigin || details.webContentsId === undefined) {
+      return false
+    }
+    for (const entry of entries.values()) {
+      if (
+        (entry.role !== 'workspace' && entry.role !== 'dialog') ||
+        entry.window.isDestroyed() ||
+        entry.window.webContents.id !== details.webContentsId
+      ) {
+        continue
+      }
+      if (details.resourceType === 'mainFrame') {
+        return details.url === entry.url
+      }
+      if (details.resourceType === 'subFrame') {
+        return false
+      }
+      const url = new URL(details.url)
+      if (details.resourceType === 'webSocket' && url.protocol === 'ws:') {
+        url.protocol = 'http:'
+      }
+      return url.origin === developmentOrigin
+    }
+    return false
+  }
 
   function getSenderId(
     sender: Electron.WebContents,
@@ -188,14 +229,21 @@ export function createWindowManager(root: string) {
       id: options.id,
       role: options.role,
       type,
-      url: role.file
-        ? pathToFileURL(join(uiDirectory, role.file)).href
-        : undefined,
+      url:
+        options.role === 'workspace' || options.role === 'dialog'
+          ? getBuiltinPageUrl(options.role)
+          : undefined,
       window,
     })
     window.webContents.setWindowOpenHandler(() => {
       return { action: 'deny' }
     })
+    if (
+      developmentOrigin &&
+      (options.role === 'workspace' || options.role === 'dialog')
+    ) {
+      window.webContents.on('will-redirect', (event) => event.preventDefault())
+    }
     window.on('closed', () => {
       if (entries.get(options.id)?.window === window) {
         entries.delete(options.id)
@@ -232,6 +280,7 @@ export function createWindowManager(root: string) {
   }
 
   return {
+    allowsDevelopmentRequest,
     broadcast<Channel extends keyof DesktopIpcEvents>(
       channel: Channel,
       value: DesktopIpcEvents[Channel],
@@ -281,6 +330,7 @@ export function createWindowManager(root: string) {
         return state ? [state] : []
       })
     },
+    getBuiltinPageUrl,
     getData(id: string): Record<string, unknown> | undefined {
       return entries.get(id)?.data
     },

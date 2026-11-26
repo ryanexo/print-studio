@@ -201,8 +201,8 @@ describe('desktop workspace', () => {
     const [host, port] =
       container.querySelectorAll<HTMLInputElement>('form input')
     for (const [input, value] of [
-      [host, 'localhost'],
-      [port, '1e3'],
+      [host, '127.0.0.999'],
+      [port, '65536'],
     ] as const) {
       input.value = value
       input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -214,17 +214,91 @@ describe('desktop workspace', () => {
     expect(notice?.nextElementSibling?.tagName).toBe('FOOTER')
     expect(container.querySelector('form footer .t-alert')).toBeNull()
     clickButton(container, '保存配置')
-    await nextTick()
-    await nextTick()
+    await vi.waitFor(() => expect(document.activeElement).toBe(host))
     expect(desktop.configure).not.toHaveBeenCalled()
     expect(host.getAttribute('aria-invalid')).toBe('true')
     expect(port.getAttribute('aria-invalid')).toBe('true')
-    expect(port.value).toBe('1e3')
-    expect(document.activeElement).toBe(host)
+    const portError = document.getElementById(
+      port.getAttribute('aria-describedby') ?? '',
+    )
+    expect(portError?.textContent).toContain('请输入 1–65535 之间的整数端口。')
+    expect(port.value).toBe('65536')
     expect(container.textContent).not.toContain('Error invoking remote method')
     clickButton(container, '撤销更改')
     await vi.waitFor(() =>
       expect(container.querySelector('.t-alert--warning')).toBeNull(),
+    )
+  })
+
+  it('rejects unsupported characters in listener edits and composition commits', async () => {
+    const { container, workspace } = await createFixture()
+    await workspace.dispatchMenuAction('configuration')
+    const [host, port] =
+      container.querySelectorAll<HTMLInputElement>('form input')
+    for (const input of [host, port]) {
+      const accepted = input.value
+      input.dispatchEvent(
+        new CompositionEvent('compositionstart', { bubbles: true }),
+      )
+      input.value = '中文'
+      input.dispatchEvent(
+        new CompositionEvent('compositionend', { bubbles: true, data: '中文' }),
+      )
+      await nextTick()
+      expect(input.value).toBe(accepted)
+    }
+    const paste = new InputEvent('beforeinput', {
+      bubbles: true,
+      cancelable: true,
+      data: '12e3',
+      inputType: 'insertFromPaste',
+    })
+    expect(port.dispatchEvent(paste)).toBe(false)
+  })
+
+  it('validates and saves individual origins without submitting pending input', async () => {
+    const { container, desktop, workspace } = await createFixture()
+    await workspace.dispatchMenuAction('configuration')
+    const origin = findControl<HTMLInputElement>(
+      container,
+      'input[placeholder="https://print.example.com"]',
+    )
+    const enterOrigin = async (value: string) => {
+      origin.value = value
+      origin.dispatchEvent(new Event('input', { bubbles: true }))
+      await nextTick()
+    }
+    await enterOrigin('https://print.example.com/path')
+    clickButton(container, '添加来源')
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('请输入不带路径的 HTTPS 来源'),
+    )
+    expect(workspace.connectionDraft.value?.allowedOrigins).toEqual([])
+
+    await enterOrigin('https://print.example.com')
+    clickButton(container, '保存配置')
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('请先添加此来源'),
+    )
+    expect(desktop.configure).not.toHaveBeenCalled()
+
+    clickButton(container, '添加来源')
+    await vi.waitFor(() => expect(origin.value).toBe(''))
+    await enterOrigin('https://print.example.com')
+    clickButton(container, '添加来源')
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('此来源已在列表中'),
+    )
+    expect(workspace.connectionDraft.value?.allowedOrigins).toEqual([
+      'https://print.example.com',
+    ])
+    await enterOrigin('')
+    clickButton(container, '保存配置')
+    await vi.waitFor(() =>
+      expect(desktop.configure).toHaveBeenCalledWith({
+        ...server.config,
+        allowedOrigins: ['https://print.example.com'],
+      }),
     )
   })
 
@@ -258,11 +332,11 @@ describe('desktop workspace', () => {
     vi.mocked(desktop.configure).mockResolvedValueOnce(null)
     clickButton(container, '保存配置')
     await vi.waitFor(() =>
-      expect(
-        document.querySelector('.t-message.t-is-error')?.textContent,
-      ).toContain('未能保存配置'),
+      expect(container.querySelector('.t-alert--error')?.textContent).toContain(
+        '未能保存配置',
+      ),
     )
-    expect(container.textContent).not.toContain('未能保存配置')
+    expect(document.querySelector('.t-message.t-is-error')).toBeNull()
     expect(container.querySelector('.t-alert--warning')).not.toBeNull()
     expect(workspace.savedConfig.value?.certificatePath).toBe('')
     expect(workspace.connectionDraft.value?.certificatePath).toBe(
@@ -451,8 +525,15 @@ describe('desktop workspace', () => {
     findControl<HTMLElement>(container, '.t-pagination li:nth-child(2)').click()
     await nextTick()
     expect(visible()).toEqual(['sort-10', 'sort-11'])
+    findControl<HTMLInputElement>(
+      container,
+      '[data-job-id="sort-10"] input',
+    ).click()
+    await nextTick()
     await sortHeader('最近更新', 'asc')
     expect(visible()[0]).toBe('sort-00')
+    expect(container.textContent).toContain('已选择 1 项')
+    expect(container.textContent).toContain('其中 1 项在其他页')
     await sortHeader('状态', 'asc')
     expect(visible().slice(0, 6)).toEqual([
       'sort-11',
@@ -532,6 +613,7 @@ describe('desktop workspace', () => {
         ...queuedJob,
         error: 'Print job canceled',
         id: 'canceled-job',
+        source: 'web:trust-id',
         status: 'canceled',
       },
     ])
@@ -539,6 +621,9 @@ describe('desktop workspace', () => {
     await nextTick()
     const row = findControl(container, 'tbody tr')
     expect(row.textContent).toContain('已取消')
+    expect(row.textContent).toContain('网页提交')
+    expect(row.textContent).not.toContain('web:trust-id')
+    expect(row.textContent).not.toContain('Print job canceled')
     findControl<HTMLInputElement>(row, 'input').click()
     await nextTick()
     clickButton(container, '删除记录')
@@ -576,13 +661,29 @@ describe('desktop workspace', () => {
     await nextTick()
 
     vi.mocked(interaction.dialog.confirm).mockResolvedValueOnce(false)
-    clickButton(container, '删除记录')
+    const toolbar = findControl<HTMLElement>(
+      container,
+      '[data-job-batch-toolbar]',
+    )
+    const danger = findControl<HTMLElement>(toolbar, '[data-job-batch-danger]')
+    const remove = findControl<HTMLButtonElement>(danger, '#job-batch-remove')
+    expect(toolbar.textContent).not.toContain('取消任务')
+    expect(danger.textContent).toContain('删除后无法恢复')
+    expect(remove.classList.contains('t-button--theme-danger')).toBe(true)
+    expect(remove.classList.contains('t-button--variant-outline')).toBe(true)
+    remove.click()
     await vi.waitFor(() => {
-      expect(interaction.dialog.confirm).toHaveBeenCalled()
+      expect(interaction.dialog.confirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          confirmLabel: '删除记录',
+          message: expect.stringContaining('将永久删除 1 项记录'),
+        }),
+      )
     })
     expect(desktop.actOnJob).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(workspace.jobsBusy.value).toBe(false))
     await nextTick()
+    expect(toolbar.textContent).toContain('已选择 1 项')
 
     vi.mocked(interaction.dialog.confirm).mockResolvedValueOnce(true)
     clickButton(container, '删除记录')
@@ -785,6 +886,56 @@ describe('desktop workspace', () => {
       expect(trigger.getAttribute('aria-expanded')).toBe('false')
       expect(document.activeElement).toBe(trigger)
     })
+  })
+
+  it('offers inline reprinting only for eligible history records', async () => {
+    const { container, desktop, interaction, workspace } = await createFixture()
+    const target: DesktopJob = {
+      ...queuedJob,
+      canReprint: true,
+      id: 'reprintable',
+      printerName: 'office',
+      status: 'submitted',
+    }
+    vi.mocked(desktop.listJobs).mockResolvedValue([
+      target,
+      { ...target, canReprint: false, id: 'expired' },
+      { ...target, id: 'missing', printerName: 'Removed Printer' },
+    ])
+    await workspace.dispatchMenuAction('history')
+    await vi.waitFor(() => expect(workspace.printersStatus.value).toBe('ready'))
+
+    const expired = findControl(container, '[data-job-id="expired"]')
+    expect(expired.textContent).not.toContain('重新打印')
+    expect(expired.textContent).not.toContain('删除记录')
+    expect(
+      expired.querySelector('[aria-controls="job-actions"]'),
+    ).not.toBeNull()
+
+    const reprintable = findControl<HTMLElement>(
+      container,
+      '[data-job-id="reprintable"]',
+    )
+    clickButton(reprintable, '重新打印')
+    await vi.waitFor(() => {
+      expect(interaction.dialog.confirm).toHaveBeenCalled()
+      expect(desktop.actOnJob).toHaveBeenCalledWith(
+        'reprint',
+        target.id,
+        undefined,
+      )
+    })
+
+    const missing = findControl<HTMLElement>(
+      container,
+      '[data-job-id="missing"]',
+    )
+    clickButton(missing, '选择打印机')
+    const dialog = await vi.waitFor(() =>
+      findControl<HTMLElement>(document.body, '[role="dialog"]'),
+    )
+    expect(dialog.textContent).toContain('原打印机已不在系统列表中')
+    expect(desktop.actOnJob).toHaveBeenCalledTimes(1)
   })
 
   it('supports reprinting an off-page task selected from workspace search', async () => {
@@ -1112,9 +1263,20 @@ describe('desktop workspace', () => {
       ?.click()
     await nextTick()
     expect(container.querySelectorAll('tr[data-job-id]')).toHaveLength(1)
-    expect(container.querySelector('tbody')?.textContent).toContain(
+    expect(container.querySelector('tbody')?.textContent).not.toContain(
       'Paper error',
     )
+    findControl<HTMLButtonElement>(
+      container,
+      '[data-search-value="failed-job"]',
+    ).click()
+    await nextTick()
+    const technicalDetails = findControl<HTMLDetailsElement>(
+      document.body,
+      '.job-details-drawer details',
+    )
+    expect(technicalDetails.open).toBe(false)
+    expect(technicalDetails.textContent).toContain('Paper error')
 
     await workspace.showPrinters()
     await nextTick()

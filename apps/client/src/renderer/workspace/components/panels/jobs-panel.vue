@@ -50,6 +50,7 @@ const refreshing = ref(false)
 const detailId = ref('')
 let detailTrigger: HTMLElement | undefined
 const table = ref<InstanceType<typeof JobTable>>()
+const refreshButton = ref<{ $el: HTMLButtonElement }>()
 const now = ref(Date.now())
 const detail = computed(() =>
   jobs.value.find((job) => job.id === detailId.value),
@@ -63,6 +64,7 @@ const {
   changeStateFilter,
   changeTab,
   counts,
+  offPageSelectionCount,
   page,
   pageSize,
   printerFilter,
@@ -167,11 +169,20 @@ function openDetails(job: DesktopJob, trigger?: EventTarget | null): void {
 }
 
 /** 关闭详情并将焦点还给原操作入口。 */
-function closeDetails(): void {
+async function closeDetails(): Promise<void> {
   detailId.value = ''
   const trigger = detailTrigger
   detailTrigger = undefined
-  void nextTick(() => trigger?.focus())
+  await nextTick()
+  await nextTick()
+  if (detail.value) {
+    return
+  }
+  if (trigger?.isConnected && !trigger.matches(':disabled')) {
+    trigger.focus()
+  } else {
+    refreshButton.value?.$el.focus()
+  }
 }
 /** 执行单任务操作，或先打开详情让用户选择当前设备。 */
 function requestAction(
@@ -241,24 +252,26 @@ onBeforeUnmount(() => {
 <template>
   <div class="min-w-0 text-ink">
     <div :inert="Boolean(detail)" class="grid min-w-0 gap-3">
-      <header class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="m-0 text-xl font-semibold">{{ label('center') }}</h1>
-        <div class="flex items-center gap-2 text-xs text-ink-dim">
-          <span>
-            {{
-              jobsStatus === 'ready' && jobsUpdatedAt
-                ? label('lastUpdated', {
-                    time: new Date(jobsUpdatedAt).toLocaleTimeString(),
-                  })
-                : label(
-                    jobsStatus === 'loading' ? 'loadingShort' : 'offlineSync',
-                  )
-            }}
-          </span>
-          <t-button variant="outline" :loading="refreshing" @click="reload">
-            {{ label(refreshing ? 'refreshing' : 'refresh') }}
-          </t-button>
-        </div>
+      <header
+        class="flex flex-wrap items-center justify-end gap-2 text-xs text-ink-dim"
+      >
+        <span>
+          {{
+            jobsStatus === 'ready' && jobsUpdatedAt
+              ? label('lastUpdated', {
+                  time: new Date(jobsUpdatedAt).toLocaleTimeString(),
+                })
+              : label(jobsStatus === 'loading' ? 'loadingShort' : 'offlineSync')
+          }}
+        </span>
+        <t-button
+          ref="refreshButton"
+          variant="outline"
+          :loading="refreshing"
+          @click="reload"
+        >
+          {{ label(refreshing ? 'refreshing' : 'refresh') }}
+        </t-button>
       </header>
 
       <job-overview
@@ -276,9 +289,10 @@ onBeforeUnmount(() => {
         <job-list-toolbar
           v-model:search="search"
           v-model:printer-filter="printerFilter"
-          :action-disabled="actionDisabled"
           :batch-actions="batchActions"
+          :busy="jobsBusy"
           :counts="counts"
+          :off-page-selection-count="offPageSelectionCount"
           :printer-name="printerLabel"
           :printer-names="printerNames"
           :ready="jobsStatus === 'ready'"

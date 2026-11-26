@@ -20,7 +20,6 @@ import { createPreferenceService } from '../services/preferences'
 export function registerDesktopServices(
   services: ServiceContainer<ClientServices>,
   environment: RuntimeEnvironment,
-  mainFile: string,
   events: RuntimeEvents,
 ): void {
   const { requestQuit, root, userData } = environment
@@ -29,7 +28,7 @@ export function registerDesktopServices(
     'windows',
     ['diagnostics'],
     ({ diagnostics }) => {
-      const windows = createWindowManager(root)
+      const windows = createWindowManager(root, environment.developmentOrigin)
       /** 通知工作区重新读取队列状态。 */
       function jobsChanged(): void {
         try {
@@ -77,7 +76,6 @@ export function registerDesktopServices(
     ({ windows }) =>
       createDesktopWindow(
         root,
-        mainFile,
         () => {
           try {
             events.emit('workspaceClosed')
@@ -94,7 +92,6 @@ export function registerDesktopServices(
 /** 在业务服务就绪后绑定所有桌面 IPC 并加载首屏。 */
 export function registerWorkspace(
   services: ServiceContainer<ClientServices>,
-  mainFile: string,
   signal: AbortSignal,
 ): void {
   services.register('ipc', [], createIpcManager, (ipc) => ipc.dispose())
@@ -115,7 +112,7 @@ export function registerWorkspace(
     ],
     async (dependencies) => {
       const { desktop } = dependencies
-      registerDesktopIpc({ ...dependencies, mainFile })
+      registerDesktopIpc(dependencies)
       try {
         await desktop.open(signal)
       } catch (error) {

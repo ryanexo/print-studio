@@ -8,7 +8,7 @@
   "main": "dist/main.cjs",
   "scripts": {
     "build": "vue-tsc --noEmit && node scripts/build.mjs",
-    "dev": "pnpm build && electron .",
+    "dev": "pnpm build && node scripts/dev.mjs",
     "dist": "pnpm build && electron-builder",
     "smoke": "pnpm build && node scripts/smoke.mjs",
     "start": "electron .",

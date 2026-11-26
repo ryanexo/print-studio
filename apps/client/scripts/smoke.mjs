@@ -78,6 +78,21 @@ async function finishDialog(page, action) {
   ])
 }
 
+/** 让未返回的对话框请求限时失败，避免冒烟测试一直等待。 */
+async function waitForDialogFailure(result, message) {
+  let timer
+  try {
+    return await Promise.race([
+      result,
+      new Promise((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), 10_000)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** 从命令面板执行工作区命令。 */
 async function runCommand(page, label) {
   await page.keyboard.press(
@@ -140,6 +155,7 @@ let socket
 let closed = false
 try {
   const window = await app.firstWindow()
+  window.context().setDefaultTimeout(15_000)
   const mainWindowId = await app.evaluate(({ BrowserWindow }) => {
     const mainWindow = BrowserWindow.getAllWindows().find((entry) =>
       entry.isVisible(),
@@ -395,7 +411,132 @@ try {
     )
   }
   await row.waitFor()
-  await row.getByRole('button', { name: '操作' }).click()
+  await app.evaluate(({ BrowserWindow }, id) => {
+    BrowserWindow.fromId(id)?.setSize(960, 600)
+  }, mainWindowId)
+  await window.waitForFunction(() => innerWidth === 960 && innerHeight === 600)
+  const metricsSeparated = await window
+    .locator('[data-job-metric]')
+    .evaluateAll(
+      (cards) =>
+        cards.length > 0 &&
+        cards.every((card) => {
+          const count = card.querySelector('strong')
+          const label = count?.previousElementSibling
+          return (
+            label &&
+            count.getBoundingClientRect().top >
+              label.getBoundingClientRect().bottom
+          )
+        }),
+    )
+  if (!metricsSeparated) {
+    throw new Error('Job summary labels and values are not separated')
+  }
+  const rowCheckbox = row.getByRole('checkbox', { name: /^选择 / })
+  await rowCheckbox.waitFor()
+  const selectionCenters = await row.evaluate((element) => {
+    const header = element
+      .closest('table')
+      ?.querySelector('thead .t-table__th-row-select .t-checkbox__input')
+    const checkbox = element.querySelector('.t-checkbox__input')
+    if (!header || !checkbox) return false
+    const center = (node) => {
+      const { left, width } = node.getBoundingClientRect()
+      return left + width / 2
+    }
+    return [center(header), center(checkbox)]
+  })
+  if (
+    !selectionCenters ||
+    Math.abs(selectionCenters[0] - selectionCenters[1]) >= 1
+  ) {
+    throw new Error(
+      `Job selection header and row checkbox are not aligned: ${JSON.stringify(selectionCenters)}`,
+    )
+  }
+  await row.locator('.t-checkbox').click()
+  const batchToolbar = window.getByRole('region', { name: '批量操作' })
+  const dangerGroup = batchToolbar.locator('[data-job-batch-danger]')
+  await dangerGroup.getByText('删除后无法恢复').waitFor()
+  await dangerGroup.getByRole('button', { name: '删除记录' }).waitFor()
+  const batchFitsOneLine = await batchToolbar.evaluate((toolbar) => {
+    const buttons = [...toolbar.querySelectorAll('button')]
+    const tallestButton = Math.max(
+      ...buttons.map((button) => button.offsetHeight),
+    )
+    return (
+      toolbar.scrollWidth <= toolbar.clientWidth &&
+      toolbar.getBoundingClientRect().height <= tallestButton + 17
+    )
+  })
+  if (!batchFitsOneLine) {
+    throw new Error('Job batch toolbar does not fit one row at minimum width')
+  }
+  const summaries = []
+  for (const text of ['客户端提交', '系统未找到']) {
+    const summary = await row
+      .getByText(text, { exact: true })
+      .evaluate((element) => {
+        const cell = element.closest('td')
+        const title = element.previousElementSibling?.getBoundingClientRect()
+        const description = element.getBoundingClientRect()
+        return {
+          descriptionTop: description.top,
+          readable:
+            cell &&
+            getComputedStyle(element).fontSize ===
+              getComputedStyle(cell).fontSize,
+          titleHeight: title?.height,
+          titleTop: title?.top,
+        }
+      })
+    if (!summary.readable)
+      throw new Error(`Job table text does not use the cell font size: ${text}`)
+    summaries.push(summary)
+  }
+  const [taskSummary, printerSummary] = summaries
+  if (
+    !taskSummary.titleHeight ||
+    !printerSummary.titleHeight ||
+    taskSummary.titleHeight !== printerSummary.titleHeight ||
+    Math.abs(taskSummary.titleTop - printerSummary.titleTop) >= 1 ||
+    Math.abs(taskSummary.descriptionTop - printerSummary.descriptionTop) >= 1
+  ) {
+    throw new Error('Job and printer summary lines are not aligned')
+  }
+  await batchToolbar.getByRole('button', { name: '清除选择' }).click()
+  await batchToolbar.waitFor({ state: 'hidden' })
+  await window.waitForFunction(() =>
+    document.activeElement?.matches('[data-job-list] input[type="search"]'),
+  )
+  await window.waitForFunction(
+    () => {
+      const table = document.querySelector('[data-job-list] .t-table__content')
+      const action = table?.querySelector('[aria-controls="job-actions"]')
+      return (
+        table &&
+        action &&
+        table.scrollWidth > table.clientWidth &&
+        action.getBoundingClientRect().right <=
+          table.getBoundingClientRect().right &&
+        ['份数', '页数'].every((text) =>
+          Array.from(table.querySelectorAll('th')).some(
+            (heading) =>
+              heading.textContent?.trim() === text &&
+              getComputedStyle(heading).whiteSpace === 'nowrap',
+          ),
+        ) &&
+        document.documentElement.scrollWidth <= innerWidth
+      )
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+  await app.evaluate(({ BrowserWindow }, id) => {
+    BrowserWindow.fromId(id)?.setSize(1440, 900)
+  }, mainWindowId)
+  await row.getByRole('button', { name: /的操作$/ }).click()
   const jobActions = window.locator('#job-actions')
   const menuAlignment = await jobActions
     .locator('button')
@@ -539,8 +680,32 @@ try {
   if (!drawerLayout) {
     throw new Error('Job details header or footer controls overlap or overflow')
   }
+  const closeDetails = jobDetails.getByRole('button', { name: '关闭' })
+  await closeDetails.press('Shift+Tab')
+  if (
+    !(await jobDetails.evaluate((drawer) =>
+      drawer.contains(document.activeElement),
+    ))
+  ) {
+    throw new Error('Reverse Tab escaped the job details drawer')
+  }
+  await window.keyboard.press('Tab')
+  if (
+    !(await closeDetails.evaluate(
+      (button) => button === document.activeElement,
+    ))
+  ) {
+    throw new Error('Tab did not return to the first drawer control')
+  }
   await jobDetails.getByRole('button', { name: '关闭' }).press('Escape')
   await window.locator('.t-drawer').waitFor({ state: 'hidden' })
+  if (
+    !(await row
+      .getByRole('button', { name: /的操作$/ })
+      .evaluate((button) => button === document.activeElement))
+  ) {
+    throw new Error('Closing job details did not restore the row menu focus')
+  }
   const rowBox = await row.boundingBox()
   if (!rowBox) {
     throw new Error('Could not measure the job row for context-menu placement')
@@ -626,10 +791,93 @@ try {
       state: isDeveloper ? 'visible' : 'hidden',
     })
   const portInput = window.getByRole('textbox', { exact: true, name: '端口' })
-  await portInput.fill('not-a-port')
+  const originInput = window.getByRole('textbox', {
+    exact: true,
+    name: '允许的网页来源',
+  })
+  await originInput.fill('https://print.example.com')
+  await originInput.press('Enter')
+  const removeOrigin = window.getByRole('button', {
+    exact: true,
+    name: '删除来源 https://print.example.com',
+  })
+  await removeOrigin.click()
+  await removeOrigin.waitFor({ state: 'hidden' })
+  await app.evaluate(({ BrowserWindow }, id) => {
+    BrowserWindow.fromId(id)?.setSize(960, 600)
+  }, mainWindowId)
+  await window.waitForFunction(() => innerWidth === 960 && innerHeight === 600)
+  const origins = window.getByRole('region', { name: '允许的网页来源' })
+  for (let index = 0; index < 12; index += 1) {
+    await originInput.fill(`https://print-${index}.example.com`)
+    await originInput.press('Enter')
+  }
+  const longOrigin = `https://${'a'.repeat(60)}.${'b'.repeat(60)}.example.com`
+  await originInput.fill(longOrigin)
+  await originInput.press('Enter')
+  if (
+    !(await origins.evaluate(
+      (list) =>
+        list.scrollHeight > list.clientHeight &&
+        list.scrollWidth <= list.clientWidth &&
+        list.scrollTop > 0,
+    ))
+  ) {
+    throw new Error('Origin list does not scroll within its vertical bounds')
+  }
+  await origins.press('Home')
+  await window.waitForFunction(() => document.activeElement?.scrollTop === 0)
+  const firstOrigin = origins.getByRole('button', {
+    exact: true,
+    name: '删除来源 https://print-0.example.com',
+  })
+  await firstOrigin.press('Enter')
+  await firstOrigin.waitFor({ state: 'hidden' })
+  const nextOrigin = origins.getByRole('button', {
+    exact: true,
+    name: '删除来源 https://print-1.example.com',
+  })
+  if (
+    !(await nextOrigin.evaluate((button) => button === document.activeElement))
+  ) {
+    throw new Error('Removing an origin did not move focus to its neighbor')
+  }
+  await window.getByRole('button', { exact: true, name: '撤销更改' }).click()
+  await origins.waitFor({ state: 'hidden' })
+  await app.evaluate(({ BrowserWindow }, id) => {
+    BrowserWindow.fromId(id)?.setSize(1440, 900)
+  }, mainWindowId)
+  await address.fill('127.0.0.999')
+  await portInput.fill('65536')
+  for (const [input, expected] of [
+    [address, '127.0.0.999'],
+    [portInput, '65536'],
+  ]) {
+    await input.focus()
+    await window.keyboard.insertText('中文')
+    if ((await input.inputValue()) !== expected) {
+      throw new Error('Listener field accepted unsupported characters')
+    }
+  }
+  await portInput.press('Enter')
+  await window.waitForFunction(() => {
+    const input = document.activeElement
+    return (
+      input instanceof HTMLInputElement &&
+      input.value === '127.0.0.999' &&
+      input.getAttribute('aria-invalid') === 'true'
+    )
+  })
+  await window.getByRole('button', { exact: true, name: '撤销更改' }).click()
+  await portInput.fill('65536')
   await window.getByRole('button', { exact: true, name: '保存配置' }).click()
   await window.getByText('请输入 1–65535 之间的整数端口。').waitFor()
-  if ((await portInput.inputValue()) !== 'not-a-port') {
+  if (
+    !(await portInput.evaluate((input) => input === document.activeElement))
+  ) {
+    throw new Error('Invalid configuration did not focus the port field')
+  }
+  if ((await portInput.inputValue()) !== '65536') {
     throw new Error('Invalid port input was not preserved for correction')
   }
   await window.getByRole('button', { exact: true, name: '撤销更改' }).click()
@@ -1229,39 +1477,37 @@ try {
     throw new Error('Printer selection cancellation was not reported')
   }
   await app.evaluate(({ BrowserWindow }) => {
-    const original = BrowserWindow.prototype.loadFile
-    globalThis.smokeLoadFile = original
-    BrowserWindow.prototype.loadFile = function (file, ...args) {
-      if (file.endsWith('dialog.html')) {
+    const original = BrowserWindow.prototype.loadURL
+    globalThis.smokeLoadURL = original
+    BrowserWindow.prototype.loadURL = function (url, ...args) {
+      if (new URL(url).pathname.endsWith('/windows/dialog.html')) {
         return Promise.reject(new Error('Injected dialog load failure'))
       }
-      return original.call(this, file, ...args)
+      return original.call(this, url, ...args)
     }
   })
-  let failureTimeout
   try {
-    const dialogFailure = await window.evaluate(async () => {
-      try {
-        await window.interaction.dialog.alert({
-          message: 'failure',
-          title: 'failure',
-        })
-        return null
-      } catch (error) {
-        return error.message
-      }
-    })
+    const dialogFailure = await waitForDialogFailure(
+      window.evaluate(async () => {
+        try {
+          await window.interaction.dialog.alert({
+            message: 'failure',
+            title: 'failure',
+          })
+          return null
+        } catch (error) {
+          return error.message
+        }
+      }),
+      'Injected dialog load failure left the alert request pending',
+    )
     if (dialogFailure !== '无法打开对话框，请查看诊断日志。') {
       throw new Error(`Unexpected dialog failure: ${dialogFailure}`)
     }
-    const failedSelection = await Promise.race([
+    const failedSelection = await waitForDialogFailure(
       request(socket, '5', 'printers.select'),
-      new Promise((resolve, reject) => {
-        failureTimeout = setTimeout(() => {
-          reject(new Error('Failed dialog left the printer request pending'))
-        }, 10000)
-      }),
-    ])
+      'Failed dialog left the printer request pending',
+    )
     if (
       failedSelection.ok ||
       failedSelection.error.code !== 'PRINTER_SELECTION_CANCELLED'
@@ -1277,9 +1523,8 @@ try {
       throw new Error('Dialog failure was not recorded in diagnostics')
     }
   } finally {
-    clearTimeout(failureTimeout)
     await app.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.prototype.loadFile = globalThis.smokeLoadFile
+      BrowserWindow.prototype.loadURL = globalThis.smokeLoadURL
     })
   }
   socket.send(

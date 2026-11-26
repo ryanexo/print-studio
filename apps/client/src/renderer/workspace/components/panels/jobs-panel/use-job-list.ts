@@ -12,6 +12,7 @@ import {
   jobOverviewState,
   jobOverviewStates,
 } from '../../../job-console'
+import { jobSourceLabel } from './job-labels'
 
 /** 任务面板路由对应的初始分类。 */
 export type JobPanelMode = 'history' | 'jobs' | 'queue'
@@ -25,14 +26,6 @@ export const metrics = [
   'failed',
 ] as const
 export type Metric = (typeof metrics)[number]
-const stateTab: Record<JobOverviewState, Exclude<JobTab, 'all'>> = {
-  canceled: 'done',
-  failed: 'issues',
-  running: 'active',
-  submitted: 'done',
-  unknown: 'issues',
-  waiting: 'active',
-}
 const metricState: Record<Metric, JobOverviewState | undefined> = {
   all: undefined,
   failed: 'failed',
@@ -102,7 +95,7 @@ export function useJobList(
             job.printerName,
             printerLabel(job),
             job.source,
-            job.error,
+            jobSourceLabel(job.source),
           ].some((field) => field?.toLocaleLowerCase().includes(query))
         )
       })
@@ -117,6 +110,10 @@ export function useJobList(
   const selectedJobs = computed(() =>
     filtered.value.filter((job) => selected.value.includes(job.id)),
   )
+  const offPageSelectionCount = computed(() => {
+    const currentIds = new Set(rows.value.map((job) => job.id))
+    return selectedJobs.value.filter((job) => !currentIds.has(job.id)).length
+  })
   /** 先排序完整筛选结果，再分页；相同值以提交时间稳定排序。 */
   function compareJobs(left: DesktopJob, right: DesktopJob): number {
     const current = sort.value ?? defaultSort
@@ -140,30 +137,30 @@ export function useJobList(
   function changeSort(value?: SortInfo | SortInfo[]): void {
     sort.value = (Array.isArray(value) ? value[0] : value) ?? { ...defaultSort }
   }
-  /** 切换任务分类，清理精确状态过滤。 */
+  /** 只更新任务分类。 */
   function changeTab(next: JobTab): void {
     tab.value = next
-    statusFilter.value = 'all'
   }
-  /** 应用状态时同步对应的任务分类。 */
+  /** 只更新精确状态。 */
   function changeStateFilter(state: typeof statusFilter.value): void {
     statusFilter.value = state
-    tab.value = state === 'all' ? 'all' : stateTab[state]
   }
-  /** 概览与状态筛选使用同一状态。 */
+  /** 概览是跨分类的状态快捷入口，保留搜索和打印机条件。 */
   function selectMetric(metric: Metric): void {
-    const state = metricState[metric]
-    changeStateFilter(state ?? 'all')
+    changeTab('all')
+    changeStateFilter(metricState[metric] ?? 'all')
   }
   /** 清空列表筛选条件。 */
   function resetFilters(): void {
     changeTab('all')
+    changeStateFilter('all')
     search.value = ''
     printerFilter.value = ''
   }
   watch(
     mode,
     (mode) => {
+      changeStateFilter('all')
       if (mode === 'history') {
         changeTab('done')
       } else if (mode === 'queue') {
@@ -176,7 +173,6 @@ export function useJobList(
   )
   watch([search, printerFilter, statusFilter, sort, tab], () => {
     page.value = 1
-    selected.value = []
   })
   watch(pageCount, (count) => {
     page.value = Math.min(page.value, count)
@@ -191,6 +187,7 @@ export function useJobList(
     changeStateFilter,
     changeTab,
     counts,
+    offPageSelectionCount,
     page,
     pageSize,
     printerFilter,

@@ -1,5 +1,6 @@
 import { app, dialog } from 'electron'
 
+import { getDevelopmentOrigin } from '../interaction/window-registry'
 import { createApplicationLifecycle } from './lifecycle'
 import { createClientRuntime } from './runtime'
 
@@ -19,6 +20,10 @@ export function bootstrap(): void {
   })
   void lifecycle.start(() =>
     createClientRuntime({
+      developmentOrigin: getDevelopmentOrigin(
+        app.isPackaged,
+        process.env.PRINT_STUDIO_DEV_ORIGIN,
+      ),
       requestQuit: () => app.quit(),
       root: app.getAppPath(),
       userData: app.getPath('userData'),

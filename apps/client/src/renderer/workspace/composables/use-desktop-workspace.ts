@@ -82,6 +82,7 @@ export function useDesktopWorkspace(
   const printersStatus = ref<'loading' | 'ready' | 'unavailable'>('loading')
   const savedConfig = ref<ConnectionConfig>()
   const connectionDraft = ref<ReturnType<typeof createConnectionDraft>>()
+  const originInput = ref('')
   const configuring = ref(false)
   const router = useRouter()
   const section = computed(
@@ -221,6 +222,7 @@ export function useDesktopWorkspace(
           messageKey = 'client.jobs.confirmUnknown'
         }
         const confirmed = await interaction.dialog.confirm({
+          confirmLabel: trans(`client.jobs.actions.${action}`),
           message: trans(messageKey, { count: String(targets.length) }),
           title: trans('client.jobs.confirmTitle', {
             action: trans(`client.jobs.actions.${action}`),
@@ -430,7 +432,6 @@ export function useDesktopWorkspace(
       await interaction.message.success(trans('client.configuration.saved'))
       return true
     }
-    await interaction.message.error(trans('client.configuration.saveFailed'))
     return false
   }
 
@@ -552,6 +553,7 @@ export function useDesktopWorkspace(
     jobsUpdatedAt,
     loadPrintSettings,
     logs,
+    originInput,
     pairingApproval,
     printers,
     printerSelection,
