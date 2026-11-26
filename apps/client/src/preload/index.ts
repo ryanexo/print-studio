@@ -25,6 +25,9 @@ async function openDialog(
 }
 
 const api: DesktopApi = {
+  actOnJob(action, id, overrides) {
+    return ipc.invoke('jobs:action', { action, id, overrides })
+  },
   completePairingApproval(id, approved) {
     return ipc.invoke('pairing:approval:complete', { approved, id })
   },
@@ -75,6 +78,9 @@ const api: DesktopApi = {
   },
   revokeTrust(id) {
     return ipc.invoke('pairing:revoke', id)
+  },
+  selectTlsFile() {
+    return ipc.invoke('server:select-tls-file')
   },
   serverInfo() {
     return ipc.invoke('server:info')

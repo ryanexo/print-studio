@@ -131,8 +131,23 @@ export function registerDesktopIpc(options: {
   handle('preference:set-theme', (value) => {
     options.preferences.set(value)
   })
-  handle('server:configure', connection.configure)
+  handle('server:configure', async (value) => {
+    try {
+      return await connection.configure(value)
+    } catch (error) {
+      diagnostics.record(`保存连接配置失败：${String(error)}`)
+      return null
+    }
+  })
   handle('server:reconnect', connection.reconnect)
+  handle('server:select-tls-file', async () => {
+    try {
+      return await options.desktop.selectTlsFile()
+    } catch (error) {
+      diagnostics.record(`选择 TLS 文件失败：${String(error)}`)
+      throw error
+    }
+  })
   handle('pairing:create', connection.createPairing)
   handle('pairing:approval', options.pairingApproval.current)
   handle('pairing:approval:complete', (value) => {
@@ -171,7 +186,58 @@ export function registerDesktopIpc(options: {
     }
     return options.printerSelection.complete(value.id, value.name)
   })
-  handle('jobs:list', () => queue.list())
+  handle('jobs:list', () => queue.listDesktop())
+  handle('jobs:action', (value) => {
+    if (
+      typeof value !== 'object' ||
+      value === null ||
+      !('id' in value) ||
+      typeof value.id !== 'string' ||
+      !('action' in value)
+    ) {
+      throw new Error('Invalid job action')
+    }
+    const { action, id } = value
+    switch (action) {
+      case 'cancel':
+      case 'pause':
+      case 'remove':
+      case 'resume':
+        return queue.actDesktop(OWNER, id, action)
+      case 'reprint':
+      case 'retry': {
+        const overrides = 'overrides' in value ? value.overrides : undefined
+        if (overrides === undefined) {
+          return queue.actDesktop(OWNER, id, action)
+        }
+        if (typeof overrides !== 'object' || overrides === null) {
+          throw new Error('Invalid print overrides')
+        }
+        const copies = 'copies' in overrides ? overrides.copies : undefined
+        const printerName =
+          'printerName' in overrides ? overrides.printerName : undefined
+        if (
+          copies !== undefined &&
+          (typeof copies !== 'number' ||
+            !Number.isSafeInteger(copies) ||
+            copies < 1)
+        ) {
+          throw new Error('Invalid copies')
+        }
+        if (
+          printerName !== undefined &&
+          (typeof printerName !== 'string' ||
+            !printerName.trim() ||
+            printerName.length > 512)
+        ) {
+          throw new Error('Invalid printer name')
+        }
+        return queue.actDesktop(OWNER, id, action, { copies, printerName })
+      }
+      default:
+        throw new Error('Invalid job action')
+    }
+  })
   handle('logs:list', diagnostics.list)
   handle('jobs:remove', (id) => typeof id === 'string' && queue.remove(id))
   handle('jobs:submit', (request) => queue.submit(OWNER, request))

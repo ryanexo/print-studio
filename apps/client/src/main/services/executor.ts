@@ -3,7 +3,7 @@ import type { BrowserWindow } from 'electron'
 import { isRecord } from '@printstack/print-protocol'
 import { session } from 'electron'
 import { once } from 'node:events'
-import { dirname, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { v7 as uuidv7 } from 'uuid'
 
@@ -39,6 +39,8 @@ export interface ElectronExecutorOptions {
   renderTimeoutMs?: number
   /** 等待系统打印队列接收的最长时间（毫秒），默认 30000。 */
   submitTimeoutMs?: number
+  /** 渲染入口所在的 UI 产物根目录，用于放行打包内的本地文件；默认取渲染入口所在目录。 */
+  uiDirectory?: string
 }
 
 /** 校验并解析执行器超时配置。 */
@@ -92,18 +94,21 @@ export function createElectronExecutor(
 } {
   const timing = resolveExecutorTiming(options)
   const maxRenderBytes = resolveMaxRenderBytes(options.maxRenderBytes)
+  const uiDirectory = resolve(options.uiDirectory ?? dirname(renderFile))
   const isolatedSession = session.fromPartition('print-renderer')
   isolatedSession.webRequest.onBeforeRequest((details, callback) => {
     let bundledFile = false
     if (details.url.startsWith('file:')) {
       try {
-        const path = resolve(fileURLToPath(details.url)).toLowerCase()
-        const directory = `${resolve(dirname(renderFile))}${sep}`.toLowerCase()
+        const path = relative(uiDirectory, fileURLToPath(details.url))
         bundledFile =
           details.resourceType !== 'image' &&
           details.resourceType !== 'xhr' &&
           details.resourceType !== 'media' &&
-          path.startsWith(directory)
+          path !== '' &&
+          path !== '..' &&
+          !path.startsWith(`..${sep}`) &&
+          !isAbsolute(path)
       } catch {
         bundledFile = false
       }

@@ -49,12 +49,12 @@ const trustEmptyLabel = computed(() => {
 </script>
 
 <template>
-  <ClientCard class="min-h-[340px] pt-1 pr-5 pb-3">
-    <ClientHeading :title="trans('client.connection.overview')">
-      <ClientBadge :tone="info?.connections ? 'success' : ''">
+  <client-card class="min-h-[340px] pt-1 pr-5 pb-3">
+    <client-heading :title="trans('client.connection.overview')">
+      <client-badge :tone="info?.connections ? 'success' : ''">
         {{ connectionLabel }}
-      </ClientBadge>
-    </ClientHeading>
+      </client-badge>
+    </client-heading>
     <div class="mt-2">
       <div
         class="flex items-baseline justify-between gap-4 border-b border-edge py-3"
@@ -92,16 +92,16 @@ const trustEmptyLabel = computed(() => {
       </div>
     </div>
     <div class="mt-4.5 flex flex-wrap gap-2">
-      <ClientButton
+      <client-button
         :label="trans('client.connection.generatePairing')"
         primary
         @click="run(createPairing)"
       />
-      <ClientButton
+      <client-button
         :label="trans('client.configuration.title')"
         @click="run(() => dispatchMenuAction('configuration'))"
       />
-      <ClientButton
+      <client-button
         :label="trans('client.menu.reconnect')"
         @click="run(() => dispatchMenuAction('reconnect'))"
       />
@@ -122,11 +122,11 @@ const trustEmptyLabel = computed(() => {
         }}
       </small>
     </div>
-  </ClientCard>
-  <ClientCard
+  </client-card>
+  <client-card
     class="min-h-[340px] border-l border-edge pt-1 pr-5 pb-3 pl-5 [@media(max-width:800px)]:border-t [@media(max-width:800px)]:border-l-0 [@media(max-width:800px)]:pl-0"
   >
-    <ClientHeading :title="trans('client.connection.trustedPlatforms')" />
+    <client-heading :title="trans('client.connection.trustedPlatforms')" />
     <template v-if="info?.trusts.length">
       <article
         v-for="trust in info.trusts"
@@ -142,12 +142,12 @@ const trustEmptyLabel = computed(() => {
             {{ trust.account || trans('client.connection.missingAccount') }}
           </small>
         </div>
-        <ClientButton
+        <client-button
           :label="trans('client.connection.revoke')"
           @click="run(() => revokeTrust(trust.id))"
         />
       </article>
     </template>
-    <ClientHint v-else empty>{{ trustEmptyLabel }}</ClientHint>
-  </ClientCard>
+    <client-hint v-else empty>{{ trustEmptyLabel }}</client-hint>
+  </client-card>
 </template>

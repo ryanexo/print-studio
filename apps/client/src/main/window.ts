@@ -232,6 +232,17 @@ export function createDesktopWindow(
     })
   }
 
+  /** 使用主窗口打开系统文件选择器，只返回用户选中的文件路径。 */
+  async function selectTlsFile(): Promise<null | string> {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      throw new Error('主窗口不可用')
+    }
+    const result = await dialog.showOpenDialog(mainWindow, {
+      properties: ['openFile'],
+    })
+    return result.canceled ? null : (result.filePaths[0] ?? null)
+  }
+
   return {
     action: performAction,
     dialogs,
@@ -268,6 +279,7 @@ export function createDesktopWindow(
     requestClose(): void {
       mainWindow?.close()
     },
+    selectTlsFile,
     shellState,
   }
 }

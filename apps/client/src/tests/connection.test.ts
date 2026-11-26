@@ -2,7 +2,10 @@ import { describe, expect, test, vi } from 'vitest'
 
 import type { ConnectionConfig } from '../shared/contracts'
 
-import { DEFAULT_CONNECTION_CONFIG } from '../main/core/config'
+import {
+  DEFAULT_CONNECTION_CONFIG,
+  parseConnectionConfig,
+} from '../main/core/config'
 import { manageConnection } from '../main/services/connection'
 
 function createListener(config: ConnectionConfig) {
@@ -25,6 +28,47 @@ function createListener(config: ConnectionConfig) {
 
 const initial = DEFAULT_CONNECTION_CONFIG
 const updated = { ...initial, port: initial.port + 1 }
+
+describe('desktop connection configuration', () => {
+  test.each([
+    'localhost',
+    '127.1',
+    '127.00.0.1',
+    '256.0.0.1',
+    '0.0.0.0',
+    '::',
+    '0:0:0:0:0:0:0:0',
+    '[::1]',
+    '::g',
+  ])('rejects invalid or wildcard address %s', (host) => {
+    expect(() => parseConnectionConfig({ ...initial, host })).toThrow()
+  })
+
+  test.each([NaN, 0, 65536, 1.5, '17890'])(
+    'rejects invalid port %s',
+    (port) => {
+      expect(() => parseConnectionConfig({ ...initial, port })).toThrow()
+    },
+  )
+
+  test('accepts IPv6 loopback and requires a complete TLS pair for non-local IPs', () => {
+    expect(
+      parseConnectionConfig({ ...initial, host: '::1', port: 1 }).host,
+    ).toBe('::1')
+    expect(() =>
+      parseConnectionConfig({ ...initial, host: '2001:db8::1' }),
+    ).toThrow('TLS')
+    expect(
+      parseConnectionConfig({
+        ...initial,
+        certificatePath: 'cert.pem',
+        host: '2001:db8::1',
+        keyPath: 'key.pem',
+        port: 65535,
+      }).port,
+    ).toBe(65535)
+  })
+})
 
 function store(save = vi.fn()) {
   return { load: () => initial, save }

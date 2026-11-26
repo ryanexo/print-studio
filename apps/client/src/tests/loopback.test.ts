@@ -151,8 +151,8 @@ describe('local web transport', () => {
       await expect(rpc(socket, 'printers.list')).rejects.toMatchObject({
         code: 'HANDSHAKE_REQUIRED',
       })
-      expect(PROTOCOL_VERSION).toBe(5)
-      for (const protocol of [1, 3, PROTOCOL_VERSION + 1]) {
+      expect(PROTOCOL_VERSION).toBe(1)
+      for (const protocol of [PROTOCOL_VERSION + 1, PROTOCOL_VERSION + 2]) {
         await expect(rpc(socket, 'hello', { protocol })).rejects.toMatchObject({
           code: 'PROTOCOL_MISMATCH',
         })

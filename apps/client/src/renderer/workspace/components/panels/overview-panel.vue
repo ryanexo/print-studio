@@ -139,7 +139,7 @@ function navigate(action: 'connection' | 'jobs' | 'printers'): void {
       </p>
     </div>
     <div class="flex flex-none flex-wrap gap-2">
-      <ClientButton
+      <client-button
         :label="trans('client.overview.connectWeb')"
         primary
         @click="navigate('connection')"
@@ -159,7 +159,7 @@ function navigate(action: 'connection' | 'jobs' | 'printers'): void {
             {{ trans('client.overview.recentJobsDescription') }}
           </p>
         </div>
-        <ClientButton
+        <client-button
           :label="trans('client.overview.viewJobs')"
           text
           @click="navigate('jobs')"
@@ -174,7 +174,7 @@ function navigate(action: 'connection' | 'jobs' | 'printers'): void {
           <span
             class="grid size-7 flex-none place-items-center rounded-[5px] bg-panel-2 text-ink-muted"
           >
-            <ClientIcon class="size-[15px]" name="task" />
+            <client-icon class="size-[15px]" name="task" />
           </span>
           <div class="grid min-w-0 gap-1 [overflow-wrap:anywhere]">
             <strong>{{ job.printerName }}</strong>
@@ -182,12 +182,12 @@ function navigate(action: 'connection' | 'jobs' | 'printers'): void {
               {{ job.source }} · {{ new Date(job.createdAt).toLocaleString() }}
             </small>
           </div>
-          <ClientBadge :tone="job.status">
+          <client-badge :tone="job.status">
             {{ trans(`client.jobs.status.${job.status}`) }}
-          </ClientBadge>
+          </client-badge>
         </article>
       </template>
-      <ClientHint v-else empty>{{ jobsEmptyLabel }}</ClientHint>
+      <client-hint v-else empty>{{ jobsEmptyLabel }}</client-hint>
     </section>
     <aside
       class="min-w-0 border-l border-edge py-4.5 pl-5 [@media(max-width:800px)]:border-t [@media(max-width:800px)]:border-l-0 [@media(max-width:800px)]:pl-0"
@@ -212,7 +212,7 @@ function navigate(action: 'connection' | 'jobs' | 'printers'): void {
         <span
           class="grid size-7 flex-none place-items-center rounded-[5px] bg-panel-2 text-ink-muted"
         >
-          <ClientIcon class="size-[15px]" :name="metric.iconName" />
+          <client-icon class="size-[15px]" :name="metric.iconName" />
         </span>
         <span class="grid min-w-0 gap-0.5">
           <span>{{ metric.label }}</span>
@@ -221,7 +221,7 @@ function navigate(action: 'connection' | 'jobs' | 'printers'): void {
           </small>
         </span>
         <strong>{{ metric.value }}</strong>
-        <ClientIcon class="size-3.5 text-ink-muted" name="chevron" />
+        <client-icon class="size-3.5 text-ink-muted" name="chevron" />
       </button>
     </aside>
   </div>

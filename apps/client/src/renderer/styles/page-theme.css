@@ -1,3 +1,4 @@
-@import '@printstack/print-studio/design-system.css';
+@import 'tailwindcss' source(none);
+@import './client-base.css';
 
 @source '../ui/window-titlebar.vue';

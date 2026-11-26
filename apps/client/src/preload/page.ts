@@ -42,7 +42,7 @@ document.addEventListener(
     document.head.append(stylesheet)
     const style = document.createElement('style')
     style.textContent =
-      'body { box-sizing: border-box; padding-top: 48px !important; } .window-titlebar { position: fixed; inset: 0 0 auto; z-index: 2147483647; color: var(--color-ink); font: 13px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif; } .window-titlebar button { cursor: pointer; }'
+      'body { box-sizing: border-box; padding-top: 48px !important; } .window-titlebar { position: fixed; inset: 0 0 auto; z-index: 2147483647; color: var(--color-ink); font: var(--td-font-body-medium); } .window-titlebar button { cursor: pointer; }'
     document.head.append(style)
     const container = document.createElement('div')
     document.body.prepend(container)

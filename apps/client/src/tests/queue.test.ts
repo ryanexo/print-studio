@@ -318,6 +318,68 @@ describe('print job queue', () => {
     expect(recoveredExecutor.submit).not.toHaveBeenCalled()
   })
 
+  it('fails a removed printer safely and allows a later retry to another printer', async () => {
+    const execute = executor()
+    let available = 'printer'
+    execute.listPrinters = vi.fn(async () =>
+      available
+        ? [
+            {
+              description: '',
+              displayName: 'Printer',
+              isDefault: true,
+              name: available,
+            },
+          ]
+        : [],
+    )
+    execute.submit = vi.fn(execute.submit)
+    const queue = createJobQueue(repository(), execute)
+    const first = queue.submit('desktop', request())
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', first.id)?.status).toBe('submitted'),
+    )
+
+    available = ''
+    expect(queue.actDesktop('desktop', first.id, 'reprint')).toBe(true)
+    await vi.waitFor(() =>
+      expect(
+        queue.listDesktop().find((job) => job.previousJobId === first.id)
+          ?.status,
+      ).toBe('failed'),
+    )
+    const failed = queue
+      .listDesktop()
+      .find((job) => job.previousJobId === first.id)
+    expect(failed).toMatchObject({
+      error: 'Selected printer is unavailable',
+      printerName: 'printer',
+    })
+    if (!failed) {
+      throw new Error('Failed reprint was not recorded')
+    }
+    expect(execute.submit).toHaveBeenCalledTimes(1)
+
+    available = 'replacement'
+    expect(
+      queue.actDesktop('desktop', failed.id, 'retry', {
+        printerName: 'replacement',
+      }),
+    ).toBe(true)
+    await vi.waitFor(() =>
+      expect(
+        queue.listDesktop().find((job) => job.previousJobId === failed?.id)
+          ?.status,
+      ).toBe('submitted'),
+    )
+    expect(
+      queue.listDesktop().find((job) => job.previousJobId === failed.id)
+        ?.printerName,
+    ).toBe('replacement')
+    expect(execute.submit).toHaveBeenCalledTimes(2)
+    await queue.stop()
+  })
+
   it('returns without waiting past the stop grace', async () => {
     const memory = repository()
     const execute = executor()
@@ -475,6 +537,16 @@ describe('print job queue', () => {
       retention: { maxTerminalJobs: 1 },
     })
     try {
+      expect(queue.listDesktop()).toEqual([
+        expect.objectContaining({
+          canReprint: false,
+          copies: 1,
+          format: 'template',
+          id: job.id,
+          pages: 1,
+        }),
+      ])
+      expect(storage.load()[0]?.request).toBeUndefined()
       expect(queue.submit('web:a', request()).id).toBe(job.id)
       const nextRequest = { ...request(), idempotencyKey: 'order-2' }
       const nextJob = queue.submit('web:a', nextRequest)

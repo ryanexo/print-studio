@@ -41,6 +41,7 @@
       "import": "./dist/ui.js"
     },
     "./design-system.css": "./dist/styles/design-system.css",
+    "./theme.css": "./dist/styles/theme.css",
     "./vue": {
       "types": "./dist/vue.d.ts",
       "import": "./dist/vue.js"

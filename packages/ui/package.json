@@ -5,7 +5,8 @@
   "version": "0.1.0",
   "exports": {
     ".": "./src/index.ts",
-    "./components": "./src/components.ts"
+    "./components": "./src/components.ts",
+    "./styles.css": "./src/styles.css"
   },
   "dependencies": {
     "@vueuse/core": "^15.0.0",

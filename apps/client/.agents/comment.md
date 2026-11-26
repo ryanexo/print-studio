@@ -1,6 +1,6 @@
 # 代码注释规范（TypeScript / Vue 3）
 
-本文件是 [AGENTS.md](AGENTS.md) 的注释细则，适用于 `apps/client`。
+本文件是 [AGENTS.md](../AGENTS.md) 的注释细则，适用于 `apps/client`。
 
 - 为函数、方法、类型、接口、枚举、Vue 组件和 composable 添加清晰、实用的中文 TSDoc。
 - 注释说明当前 API 是什么、有什么用、如何使用，并在必要时给出简短真实的 `@example`。

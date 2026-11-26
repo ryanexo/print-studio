@@ -38,7 +38,7 @@ onMounted(() => {
 
 <template>
   <p v-if="!request && error" role="alert">{{ error }}</p>
-  <NoticeDialog
+  <notice-dialog
     v-else-if="request?.kind === 'notice'"
     :cancel-label="request.cancelLabel"
     :confirm-label="request.confirmLabel"
@@ -47,12 +47,12 @@ onMounted(() => {
     @close="complete(null)"
     @confirm="complete(true)"
   />
-  <PairingApprovalDialog
+  <pairing-approval-dialog
     v-else-if="request?.kind === 'pairing'"
     :request="request.request"
     @complete="complete($event ? true : null)"
   />
-  <PromptDialog
+  <prompt-dialog
     v-else-if="request?.kind === 'prompt'"
     :cancel-label="request.cancelLabel"
     :confirm-label="request.confirmLabel"
@@ -63,7 +63,7 @@ onMounted(() => {
     @close="complete(null)"
     @confirm="complete"
   />
-  <PrinterSelectionDialog
+  <printer-selection-dialog
     v-else-if="request?.kind === 'printer'"
     :request="request.request"
     :selected-name="selectedName"

@@ -18,7 +18,7 @@ Print Studio 与桌面客户端共用的打印协议和 SDK。业务网页可通
 - `src/rpc/` 处理文本信封、请求关联、超时、发送限制和分派。`parseRequest()` 解析信封，方法注册和访问条件在分派时检查。宿主返回值违反契约时，服务返回 `INTERNAL_ERROR` 并报告诊断。
 - `src/sdk/` 组装会话和打印能力。在 `sdk/server/handlers.ts` 绑定新方法的处理器，并按需为客户端添加操作。`src/adapters/` 负责 WebSocket 及浏览器存储。
 
-WebSocket 信封、方法表、版本和错误码见[桌面打印连接 API](../../apps/client/api.md#websocket-协议-v5)。
+WebSocket 信封、方法表、版本和错误码见[桌面打印连接 API](../../apps/client/api.md#websocket-协议-v1)。
 
 ## 初始化限制
 
@@ -39,7 +39,7 @@ WebSocket 信封、方法表、版本和错误码见[桌面打印连接 API](../
 
 网页 SDK 可通过 `timing` 设置 `connectTimeoutMs`（默认 10000）、`requestTimeoutMs`（15000）、`pairingTimeoutMs`（125000）、`heartbeatIntervalMs`（15000）、`reconnectDelayMs`（3000）和 `maxReconnectDelayMs`（30000），均为毫秒正整数，`maxReconnectDelayMs` 不得小于 `reconnectDelayMs`。自动重连从 `reconnectDelayMs` 起，随连续失败次数逐次翻倍，最长为 `maxReconnectDelayMs`；握手成功后恢复初始间隔，`connect()` 和 `reconnect()` 始终立即尝试。这些是网页本地等待时间，不改变桌面服务的限制。
 
-## 0.5 协议 v5 接入变更
+## 0.1 协议 v1 接入变更
 
 - `PROTOCOL_VERSION` 升级为 5；握手协议不一致时失败。含 `idempotencyKey` 的打印请求从拒绝改为合法，属 breaking 变化，双端须同版本发布。
 - 新增方法：`jobs.cancel`（取消排队/渲染中的任务，已提交系统的任务返回 `JOB_NOT_CANCELLABLE`）、`jobs.list`（按信任隔离查询快照，支持 `limit`/`status`）、`jobs.watch`/`jobs.unwatch`（订阅/退订 `jobs.changed` 事件帧）。

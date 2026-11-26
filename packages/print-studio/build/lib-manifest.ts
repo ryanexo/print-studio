@@ -49,6 +49,7 @@ export function createLibManifest(version: string) {
         './runtime.js',
         './runtime/print-renderer.d.ts',
       ),
+      './theme.css': './styles/theme.css',
       './ui': createLibExport('./ui.js', './ui.d.ts'),
       './vue': createLibExport('./vue.js', './vue.d.ts'),
     },

@@ -1,0 +1,94 @@
+/* 设计器工作区的紧凑 TDesign 尺寸和间距。 */
+html:root,
+html:root[theme-mode='light'],
+html:root[theme-mode='dark'] {
+  /* ---------- 字体 ---------- */
+  --td-font-family:
+    'Segoe UI', 'PingFang SC', 'Microsoft YaHei', -apple-system, system-ui,
+    sans-serif;
+  /* 字号：全局 12px 基准；size-s 控件与 tips 用 11px（对话框现有紧凑字号）。
+     body-large 同时是输入框前后缀图标的字号基准（16px → 12px）。 */
+  --td-font-size-body-small: 11px;
+  --td-font-size-body-medium: 12px;
+  --td-font-size-body-large: 12px;
+  --td-line-height-body-small: 16px;
+  --td-line-height-body-medium: 18px;
+  --td-line-height-body-large: 18px;
+
+  /* ---------- 圆角 ---------- */
+  /* default 3px 与现状一致（显式声明为基准）；medium 供弹层等（6px → 4px，对齐现有按钮） */
+  --td-radius-small: 2px;
+  --td-radius-default: 3px;
+  --td-radius-medium: 4px;
+  --td-radius-large: 6px;
+
+  /* ---------- 密度：控件高度 ---------- */
+  /* medium=24px 对齐现有 field-input / dialog-btn；各档保持一档 2~4px 的递进 */
+  --td-comp-size-xs: 20px;
+  --td-comp-size-s: 22px;
+  --td-comp-size-m: 24px;
+  --td-comp-size-l: 28px;
+  --td-comp-size-xl: 32px;
+
+  /* ---------- 密度：水平内边距 ---------- */
+  /* s=6px(px-1.5)、m=8px(px-2)；l 供按钮（paddingLR-l -1px ≈ 14px，对齐 dialog-btn）；
+     xl 兼作 t-form label 与控件的右间距（16px → 8px，对齐现有 gap-2） */
+  --td-comp-paddingLR-s: 6px;
+  --td-comp-paddingLR-m: 8px;
+  --td-comp-paddingLR-l: 14px;
+  --td-comp-paddingLR-xl: 8px;
+
+  /* ---------- 密度：垂直节奏 ---------- */
+  /* xxl：t-form__item margin-bottom（默认 16px → 现有行距 10px）；
+     xxxl：t-form__label 的 line-height 基准（须与控件高度一致，保证右对齐 label 垂直居中） */
+  --td-comp-margin-xxl: 10px;
+  --td-comp-margin-xxxl: 24px;
+}
+
+html:root[theme-mode='light'] {
+  --td-radius-small: 4px;
+  --td-radius-default: 6px;
+  --td-radius-medium: 8px;
+  --td-radius-large: 12px;
+}
+
+html:root:not([theme-mode='light']) {
+  --td-radius-small: var(--studio-control-radius-sm);
+  --td-radius-default: var(--studio-control-radius-md);
+  --td-radius-medium: var(--studio-control-radius-lg);
+  --td-radius-large: var(--studio-control-radius-xl);
+}
+
+:root:not([theme-mode='light']) .t-checkbox__input {
+  border-radius: var(--studio-control-radius-sm);
+}
+
+:root
+  .t-alert:is(
+    .t-alert--info,
+    .t-alert--warning,
+    .t-alert--success,
+    .t-alert--error
+  ) {
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+  padding-inline: 8px 6px;
+}
+
+:root
+  .t-alert:is(
+    .t-alert--info,
+    .t-alert--warning,
+    .t-alert--success,
+    .t-alert--error
+  )
+  .t-alert__icon {
+  margin-block-start: 0;
+  font-size: 14px;
+}
+
+:root .t-alert .t-alert__message {
+  align-items: center;
+  gap: 8px;
+}

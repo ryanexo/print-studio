@@ -47,7 +47,7 @@ function update(values: SFormValues): void {
 </script>
 
 <template>
-  <ClientDialog
+  <client-dialog
     :cancel-label="cancelLabel || trans('client.selection.cancel')"
     :confirm-label="confirmLabel"
     :title="title"
@@ -57,10 +57,10 @@ function update(values: SFormValues): void {
     <p v-if="message" class="whitespace-pre-line [overflow-wrap:anywhere]">
       {{ message }}
     </p>
-    <ClientForm
+    <client-form
       :model-value="{ value }"
       :schema="schema"
       @update:model-value="update"
     />
-  </ClientDialog>
+  </client-dialog>
 </template>

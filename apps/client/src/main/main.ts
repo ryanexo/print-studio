@@ -59,7 +59,7 @@ interface ClientServices {
 /** 装配宿主窗口、打印队列与本机通信服务。 */
 async function start(options: ClientRuntimeOptions = {}): Promise<void> {
   const root = app.getAppPath()
-  const mainFile = join(root, 'dist', 'ui', 'index.html')
+  const mainFile = join(root, 'dist', 'ui', 'windows', 'index.html')
   const userData = app.getPath('userData')
   const services = createServiceContainer<ClientServices>()
   let pairingApprovalService:
@@ -119,7 +119,7 @@ async function start(options: ClientRuntimeOptions = {}): Promise<void> {
       const preferences = dependencies.get('preferences')
       const print = preferences.printPreferences()
       return createElectronExecutor(
-        join(root, 'dist', 'ui', 'render.html'),
+        join(root, 'dist', 'ui', 'windows', 'render.html'),
         (error) => {
           diagnostics.record(`读取默认打印机失败：${String(error)}`)
           console.error(error)
@@ -128,6 +128,7 @@ async function start(options: ClientRuntimeOptions = {}): Promise<void> {
         {
           renderTimeoutMs: print.renderTimeoutMs,
           submitTimeoutMs: print.submitTimeoutMs,
+          uiDirectory: join(root, 'dist', 'ui'),
         },
       )
     },

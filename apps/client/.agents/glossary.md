@@ -1,6 +1,6 @@
 # 术语目录
 
-本文件是 [AGENTS.md](AGENTS.md) 的术语细则，约束 `apps/client` 的需求、界面文案、文档和代码命名。代码路径相对于 `apps/client`。
+本文件是 [AGENTS.md](../AGENTS.md) 的术语细则，约束 `apps/client` 的需求、界面文案、文档和代码命名。代码路径相对于 `apps/client`。
 
 | 标准术语 | 英文 / 代码映射 | 含义与边界 |
 | --- | --- | --- |

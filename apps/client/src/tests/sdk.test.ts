@@ -215,7 +215,7 @@ describe('desktop web SDK', () => {
           status: 'canceled',
         })
       })
-      // 网页自带的去重键按 v5 协议被接受，并用于宿主队列的持久去重；
+      // 网页自带的去重键按 v1 协议被接受，并用于宿主队列的持久去重；
       // 提交时队列已满，最老的终态记录（job）被滚动淘汰。
       const keyed = await client.submit({
         ...request,

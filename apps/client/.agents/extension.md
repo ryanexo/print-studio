@@ -1,6 +1,6 @@
 # 扩展指南
 
-本文件是 [AGENTS.md](AGENTS.md) 的扩展细则，适用于 `apps/client`。
+本文件是 [AGENTS.md](../AGENTS.md) 的扩展细则，适用于 `apps/client`。
 
 ## 主进程能力
 
