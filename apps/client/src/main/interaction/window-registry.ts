@@ -23,6 +23,23 @@ export type WindowRole =
   | 'printer-enumeration'
   | 'workspace'
 
+/** 仅未打包的客户端可接收启动脚本指定的本机开发服务器地址。 */
+export function getDevelopmentOrigin(
+  packaged: boolean,
+  value: string | undefined,
+): string | undefined {
+  if (packaged || value === undefined) {
+    return undefined
+  }
+  if (
+    !/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(value) ||
+    !URL.canParse(value)
+  ) {
+    throw new Error('Invalid Print Studio development origin')
+  }
+  return new URL(value).origin
+}
+
 const roleEvents: Partial<
   Record<WindowRole, readonly (keyof DesktopIpcEvents)[]>
 > = {
@@ -57,7 +74,8 @@ export function canReceiveWindowEvent(
 export const PDF_PRINT_PARTITION = 'print-pdf'
 
 /** 每个角色固定其宿主能力和隔离选项。 */
-export const windowRoles: Record<WindowRole, WindowRoleDefinition> = {
+export const windowRoles: Record<'dialog' | 'workspace', { file: string }> &
+  Record<WindowRole, WindowRoleDefinition> = {
   'developer-tools': { type: 'tool' },
   dialog: {
     file: 'windows/dialog.html',

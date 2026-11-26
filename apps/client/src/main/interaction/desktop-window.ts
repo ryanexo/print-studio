@@ -15,7 +15,6 @@ import { canReceiveWindowEvent } from './window-registry'
 /** 管理自定义桌面窗口和受限的窗口操作。 */
 export function createDesktopWindow(
   root: string,
-  mainFile: string,
   onClosed: () => void,
   windows: ReturnType<typeof createWindowManager>,
 ) {
@@ -23,7 +22,7 @@ export function createDesktopWindow(
   let developerToolsWindow: BrowserWindow | undefined
   let closeConfirmed = false
   let disposed = false
-  const dialogs = createDialogManager(root, () => mainWindow, windows)
+  const dialogs = createDialogManager(() => mainWindow, windows)
   const uiDirectory = `${resolve(root, 'dist', 'ui')}${sep}`.toLowerCase()
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
     const inspector =
@@ -52,6 +51,7 @@ export function createDesktopWindow(
     }
     const allowed =
       bundledFile ||
+      windows.allowsDevelopmentRequest(details) ||
       details.url.startsWith('devtools:') ||
       details.url.startsWith('data:') ||
       details.url.startsWith('blob:') ||
@@ -232,14 +232,17 @@ export function createDesktopWindow(
     const cancellation = new Promise<never>((_resolve, reject) => {
       rejectCancellation = reject
     })
-    /** 中断首屏加载，唤醒等待 loadFile 的启动流程。 */
+    /** 中断首屏加载，唤醒等待页面加载 的启动流程。 */
     function abort(): void {
       rejectCancellation(signal?.reason)
     }
     signal?.addEventListener('abort', abort, { once: true })
     try {
       Menu.setApplicationMenu(null)
-      await Promise.race([window.loadFile(mainFile), cancellation])
+      await Promise.race([
+        window.loadURL(windows.getBuiltinPageUrl('workspace')),
+        cancellation,
+      ])
     } catch (error) {
       if (!window.isDestroyed()) {
         window.destroy()

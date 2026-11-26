@@ -8,7 +8,7 @@
 
 - [architecture.md](.agents/architecture.md)：进程分层、服务装配、通信、状态和安全边界。
 - [rules.md](.agents/rules.md)：TypeScript、Vue、样式和客户端文案约束。
-- [ux.md](.agents/ux.md)：客户端通用 UX 准则，用于需求定义、设计评审与体验验收。
+- [ux.md](.agents/ux.md)：UI / UX 开发规范，覆盖组件选型、界面与交互实现及体验验收。
 - [extension.md](.agents/extension.md)：新增 IPC、服务、工作区命令、对话框和协议适配的扩展方式。
 - [glossary.md](.agents/glossary.md)：客户端标准术语及代码映射。
 - [comment.md](.agents/comment.md)：函数、类型、Vue 组件和 composable 注释约束。

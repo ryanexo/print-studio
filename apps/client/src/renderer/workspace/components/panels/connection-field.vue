@@ -1,61 +1,109 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { computed, h, ref, useId, watchPostEffect } from 'vue'
+
+const inputPatterns = {
+  address: /^[0-9a-f:.]*$/i,
+  port: /^[0-9]*$/,
+}
 
 /** 带内联说明、校验消息和可选操作的连接设置字段。 */
-defineProps<{
+const props = defineProps<{
   error?: string
   hint?: string
-  inputmode?: 'numeric'
+  inputKind?: keyof typeof inputPatterns
   label: string
-  multiline?: boolean
   placeholder?: string
 }>()
 const value = defineModel<string>({ required: true })
-const emit = defineEmits<{ blur: [] }>()
+const emit = defineEmits<{ blur: []; enter: [event: KeyboardEvent] }>()
 const id = useId()
-const inputStyle =
-  'min-w-0 w-full rounded-desktop border border-edge bg-panel px-3 py-2 text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none aria-invalid:border-danger disabled:opacity-60'
+const detailId = `${id}-detail`
+const controlContainer = ref<HTMLElement>()
+const control = () => controlContainer.value?.querySelector('input')
+const tips = computed(() => {
+  const message = props.error || props.hint
+  return message ? () => h('span', { id: detailId }, message) : undefined
+})
+
+watchPostEffect(() => {
+  const input = control()
+  if (!input) {
+    return
+  }
+
+  input.id = id
+  input.spellcheck = false
+  input.setAttribute('aria-invalid', String(Boolean(props.error)))
+  if (props.error || props.hint) {
+    input.setAttribute('aria-describedby', detailId)
+  } else {
+    input.removeAttribute('aria-describedby')
+  }
+  if (props.inputKind === 'port') {
+    input.inputMode = 'numeric'
+  }
+})
+
+/** 在普通输入落入控件前拒绝非法字符，组合输入由值更新兜底。 */
+function beforeInput(event: InputEvent): void {
+  const kind = props.inputKind
+  if (
+    kind &&
+    !event.isComposing &&
+    event.data &&
+    !inputPatterns[kind].test(event.data)
+  ) {
+    event.preventDefault()
+  }
+}
+
+/** 接受合法编辑；粘贴或输入法提交含非法字符时保留上一个值。 */
+function updateValue(input: number | string): void {
+  const text = String(input)
+  const kind = props.inputKind
+  if (!kind || inputPatterns[kind].test(text)) {
+    value.value = text
+  }
+}
+
+/** 将 TDesign 的回车事件交给字段使用方。 */
+function handleEnter(
+  _input: number | string,
+  context: { e: KeyboardEvent },
+): void {
+  emit('enter', context.e)
+}
+
+defineExpose({ focus: () => control()?.focus() })
 </script>
 
 <template>
-  <div class="grid min-w-0 gap-1.5">
-    <label :for="id" class="font-medium">{{ label }}</label>
-    <div class="flex min-w-0 items-start gap-2">
-      <textarea
-        v-if="multiline"
-        :id="id"
-        v-model="value"
-        :aria-describedby="hint || error ? `${id}-detail` : undefined"
-        :aria-invalid="!!error"
-        :class="inputStyle"
-        :placeholder="placeholder"
-        rows="3"
-        spellcheck="false"
-        @blur="emit('blur')"
-      ></textarea>
-      <input
-        v-else
-        :id="id"
-        v-model="value"
-        :aria-describedby="hint || error ? `${id}-detail` : undefined"
-        :aria-invalid="!!error"
-        :class="inputStyle"
-        :inputmode="inputmode"
-        :placeholder="placeholder"
-        autocomplete="off"
-        spellcheck="false"
-        type="text"
-        @blur="emit('blur')"
-      />
+  <t-form-item
+    :for="id"
+    :label="label"
+    :status="error ? 'error' : 'default'"
+    :tips="tips"
+    class="@container min-w-0 !mb-0"
+  >
+    <div
+      class="flex w-full min-w-0 flex-col items-start gap-2 @min-[320px]:flex-row"
+    >
+      <div
+        ref="controlContainer"
+        class="w-full min-w-0 flex-1"
+        @beforeinput="beforeInput"
+      >
+        <t-input
+          :model-value="value"
+          :placeholder="placeholder"
+          :status="error ? 'error' : 'default'"
+          autocomplete="off"
+          @blur="emit('blur')"
+          @enter="handleEnter"
+          @update:model-value="updateValue"
+        />
+      </div>
       <slot />
     </div>
-    <p
-      v-if="hint || error"
-      :id="`${id}-detail`"
-      class="m-0 text-xs"
-      :class="error ? 'text-danger' : 'text-ink-muted'"
-    >
-      {{ error || hint }}
-    </p>
-  </div>
+  </t-form-item>
 </template>

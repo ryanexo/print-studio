@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PrimaryTableCol, SortInfo } from 'tdesign-vue-next'
+import type { VNode } from 'vue'
 
 import { Button, Empty, Tag } from 'tdesign-vue-next'
 import { computed, h, ref } from 'vue'
@@ -16,8 +17,9 @@ import {
 } from '../../../job-console'
 import { useJobActions } from './job-actions-context'
 import JobActionsMenu from './job-actions-menu.vue'
-import { jobTitle, label } from './job-labels'
+import { jobSourceLabel, jobTitle, label } from './job-labels'
 import JobProgress from './job-progress.vue'
+import JobTooltip from './job-tooltip.vue'
 
 /** 在单元格上下文中保留完整的任务快照。 */
 interface JobRow {
@@ -56,8 +58,9 @@ const tableRows = computed(() =>
 const columns = computed<PrimaryTableCol<JobRow>[]>(() => [
   {
     checkProps: ({ row }) => {
-      return { title: label('selectJob', { name: jobTitle(row.job) }) }
+      return { label: label('selectJob', { name: jobTitle(row.job) }) }
     },
+    className: 'job-table-selection',
     colKey: 'row-select',
     type: 'multiple',
     width: 38,
@@ -65,7 +68,9 @@ const columns = computed<PrimaryTableCol<JobRow>[]>(() => [
   {
     cell: (_, { row }) => renderTask(row.job),
     colKey: 'task',
+    minWidth: 200,
     title: label('task'),
+    width: 200,
   },
   {
     cell: (_, { row }) => renderPrinter(row.job),
@@ -77,17 +82,21 @@ const columns = computed<PrimaryTableCol<JobRow>[]>(() => [
     align: 'center',
     cell: (_, { row }) =>
       h('span', { class: 'tabular-nums' }, row.job.pages ?? '—'),
+    className: 'whitespace-nowrap',
     colKey: 'pages',
+    thClassName: 'whitespace-nowrap',
     title: label('pages'),
-    width: 48,
+    width: 64,
   },
   {
     align: 'center',
     cell: (_, { row }) =>
       h('span', { class: 'tabular-nums' }, row.job.copies ?? '—'),
+    className: 'whitespace-nowrap',
     colKey: 'copies',
+    thClassName: 'whitespace-nowrap',
     title: label('copies'),
-    width: 48,
+    width: 64,
   },
   {
     cell: (_, { row }) =>
@@ -133,61 +142,74 @@ const columns = computed<PrimaryTableCol<JobRow>[]>(() => [
   {
     cell: (_, { row }) => renderOperations(row.job),
     colKey: 'operations',
+    fixed: 'right',
     title: label('operations'),
-    width: 130,
+    width: 168,
   },
 ])
+const contentWidth = computed(
+  () =>
+    `${columns.value.reduce((sum, column) => sum + Number(column.width), 0)}px`,
+)
 
-/** 渲染任务详情入口和任务来源或错误。 */
-function renderTask(job: DesktopJob) {
-  const title = jobTitle(job)
-  const summary = job.error || job.source
-  return [
+/** 按同一标题行高度和间距排列任务与打印机摘要。 */
+function renderSummary(
+  title: string,
+  content: VNode,
+  description: string,
+  needsAttention = false,
+) {
+  return h('div', { class: 'grid min-w-0 gap-1' }, [
     h(
-      Button,
-      {
-        class: 'flex! max-w-full px-0! [&_.t-button__text]:truncate',
-        'data-search-kind': 'job',
-        'data-search-value': job.id,
-        onClick: (event: MouseEvent) => openDetails(job, event.currentTarget),
-        theme: 'primary',
-        title,
-        variant: 'text',
-      },
-      () => title,
+      'div',
+      { class: 'grid min-h-[var(--td-comp-size-m)] min-w-0 items-center' },
+      [h(JobTooltip, { content: title }, () => content)],
     ),
-    h(
-      'small',
-      {
-        class: ['block truncate', job.error ? 'text-danger' : 'text-ink-muted'],
-        title: summary,
-      },
-      summary,
-    ),
-  ]
-}
-
-/** 渲染系统设备名称和设备状态。 */
-function renderPrinter(job: DesktopJob) {
-  const device = props.device(job)
-  const needsAttention = !['available', 'unverified'].includes(device)
-  return [
     h(
       'span',
-      { class: 'block truncate', title: job.printerName },
-      props.printerLabel(job),
-    ),
-    h(
-      'small',
       {
         class: [
           'block truncate',
           needsAttention ? 'text-danger' : 'text-ink-muted',
         ],
       },
-      label(`device.${device}`),
+      description,
     ),
-  ]
+  ])
+}
+
+/** 渲染任务详情入口和可读的提交来源。 */
+function renderTask(job: DesktopJob) {
+  const title = jobTitle(job)
+  return renderSummary(
+    title,
+    h(
+      Button,
+      {
+        class: 'job-table-task-title max-w-full px-0!',
+        'data-search-kind': 'job',
+        'data-search-value': job.id,
+        onClick: (event: MouseEvent) => openDetails(job, event.currentTarget),
+        theme: 'primary',
+        variant: 'text',
+      },
+      () => title,
+    ),
+    jobSourceLabel(job.source),
+  )
+}
+
+/** 渲染系统设备名称和设备状态。 */
+function renderPrinter(job: DesktopJob) {
+  const device = props.device(job)
+  const name = props.printerLabel(job)
+  const needsAttention = !['available', 'unverified'].includes(device)
+  return renderSummary(
+    name,
+    h('span', { class: 'block truncate', tabindex: 0 }, name),
+    label(`device.${device}`),
+    needsAttention,
+  )
 }
 
 /** 按系统区域格式显示任务时间。 */
@@ -218,35 +240,41 @@ function renderState(job: DesktopJob) {
   ]
 }
 
-/** 渲染行内重试和共享菜单的触发按钮。 */
+/** 渲染当前任务允许的重新提交动作和共享菜单入口。 */
 function renderOperations(job: DesktopJob) {
+  const action = (['reprint', 'retry'] as const).find((action) =>
+    canActOnJob(job, action),
+  )
+  const name = label('jobOperations', { name: jobTitle(job) })
   return h('div', { class: 'flex items-center whitespace-nowrap' }, [
-    canActOnJob(job, 'retry') &&
+    action &&
       h(
         Button,
         {
           disabled: actionDisabled.value,
           onClick: (event: MouseEvent) => {
             closeMenu()
-            requestAction('retry', job, undefined, event.currentTarget)
+            requestAction(action, job, undefined, event.currentTarget)
           },
           theme: 'primary',
           variant: 'text',
         },
-        () => actionLabel(job, 'retry'),
+        () => actionLabel(job, action),
       ),
-    h(
-      Button,
-      {
-        'aria-controls': 'job-actions',
-        'aria-expanded': menu.value?.contextJobId === job.id,
-        'aria-label': label('operations'),
-        onClick: (event: MouseEvent) => menu.value?.openContextMenu(event, job),
-        shape: 'square',
-        title: label('operations'),
-        variant: 'text',
-      },
-      () => '⋯',
+    h(JobTooltip, { content: label('operations') }, () =>
+      h(
+        Button,
+        {
+          'aria-controls': 'job-actions',
+          'aria-expanded': menu.value?.contextJobId === job.id,
+          'aria-label': name,
+          onClick: (event: MouseEvent) =>
+            menu.value?.openContextMenu(event, job),
+          shape: 'square',
+          variant: 'text',
+        },
+        () => '⋯',
+      ),
     ),
   ])
 }
@@ -323,19 +351,19 @@ defineExpose({ closeMenu })
     theme="warning"
     :message="label('stale')"
   />
-  <div @contextmenu="handleTableContextMenu">
+  <div class="min-w-0" @contextmenu="handleTableContextMenu">
     <t-table
       v-model:selected-row-keys="selected"
-      class="[&_.t-table__empty]:min-h-0! [&_table]:min-w-[880px] [&_td]:px-2! [&_th]:px-2!"
+      class="[&_.t-table__empty]:min-h-0!"
       :data="tableRows"
       :columns="columns"
+      :table-content-width="contentWidth"
       :sort="sort"
       :row-attributes="rowAttributes"
       :loading="status === 'loading'"
       :loading-props="{ text: trans('client.overview.jobsLoading') }"
       :empty="renderEmpty"
       row-key="id"
-      max-height="clamp(176px, calc(100dvh - 355px), 560px)"
       :aria-label="label('jobs')"
       hover
       @sort-change="emit('sortChange', $event)"
@@ -343,3 +371,17 @@ defineExpose({ closeMenu })
   </div>
   <job-actions-menu ref="menu" :rows="rows" />
 </template>
+
+<style scoped>
+:deep(.job-table-selection .t-checkbox__label) {
+  @apply sr-only;
+}
+
+:deep(.job-table-task-title .t-button__text) {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

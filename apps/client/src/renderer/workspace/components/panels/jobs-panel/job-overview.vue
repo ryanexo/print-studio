@@ -10,6 +10,7 @@ import { jobOverviewState, jobStatusTheme } from '../../../job-console'
 import { useJobActions } from './job-actions-context'
 import { jobTitle, label } from './job-labels'
 import JobProgress from './job-progress.vue'
+import JobTooltip from './job-tooltip.vue'
 import { metrics } from './use-job-list'
 
 /** 显示任务指标和执行中的任务。 */
@@ -28,26 +29,24 @@ const { openDetails } = useJobActions()
 
 <template>
   <div
-    class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,112px),1fr))] gap-2"
+    class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2"
   >
     <t-button
       v-for="metric in metrics"
       :key="metric"
       :data-job-metric="metric"
-      class="h-auto! min-h-[62px] justify-start! px-3! py-1.5! text-left aria-pressed:border-[var(--td-brand-color)]! aria-pressed:bg-[var(--td-brand-color-light)]! [&_.t-button__text]:grid!"
+      class="h-auto! justify-start! px-3! py-2! text-left aria-pressed:border-[var(--td-brand-color)]! aria-pressed:bg-[var(--td-brand-color-light)]!"
       variant="outline"
       :theme="metric === 'failed' && counts.failed ? 'danger' : 'default'"
-      :aria-pressed="
-        metric === 'all'
-          ? tab === 'all' && statusFilter === 'all'
-          : statusFilter === metric
-      "
+      :aria-pressed="tab === 'all' && statusFilter === metric"
       @click="emit('selectMetric', metric)"
     >
-      <span class="text-xs">{{ label(`metrics.${metric}`) }}</span>
-      <strong class="text-xl font-semibold tabular-nums">
-        {{ ready ? counts[metric] : '—' }}
-      </strong>
+      <span class="grid gap-1">
+        <span class="text-xs">{{ label(`metrics.${metric}`) }}</span>
+        <strong class="text-xl leading-tight font-semibold tabular-nums">
+          {{ ready ? counts[metric] : '—' }}
+        </strong>
+      </span>
     </t-button>
   </div>
   <t-card
@@ -59,20 +58,20 @@ const { openDetails } = useJobActions()
       <article v-for="job in liveJobs" :key="job.id" class="grid gap-1.5">
         <div class="flex items-center gap-2">
           <client-icon name="print" class="size-4 shrink-0 text-accent" />
-          <strong class="min-w-0 flex-1 truncate" :title="jobTitle(job)">
-            {{ jobTitle(job) }}
-          </strong>
+          <strong class="min-w-0 flex-1 truncate">{{ jobTitle(job) }}</strong>
           <t-tag size="small" variant="light" :theme="jobStatusTheme(job)">
             {{ label(`overviewStatus.${jobOverviewState(job)}`) }}
           </t-tag>
-          <t-button
-            variant="text"
-            @click="openDetails(job, $event.currentTarget)"
-          >
-            {{ label('details') }}
-          </t-button>
+          <job-tooltip :content="jobTitle(job)">
+            <t-button
+              variant="text"
+              @click="openDetails(job, $event.currentTarget)"
+            >
+              {{ label('details') }}
+            </t-button>
+          </job-tooltip>
         </div>
-        <span class="truncate text-xs text-ink-dim" :title="job.printerName">
+        <span class="[overflow-wrap:anywhere] text-xs text-ink-dim">
           {{ printerLabel(job) }} · {{ label(`device.${device(job)}`) }}
         </span>
         <job-progress :label="label('progress')" />

@@ -1,8 +1,5 @@
 import type { BrowserWindow } from 'electron'
 
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
-
 import type {
   DesktopDialogRequest,
   DesktopDialogResult,
@@ -22,12 +19,10 @@ interface PendingDialog {
 
 /** 按顺序显示原生模态子窗口，并处理窗口关闭和请求取消。 */
 export function createDialogManager(
-  root: string,
   getParent: () => BrowserWindow | undefined,
   windows: ReturnType<typeof createWindowManager>,
 ) {
-  const dialogFile = join(root, 'dist', 'ui', 'windows', 'dialog.html')
-  const dialogUrl = pathToFileURL(dialogFile).href
+  const dialogUrl = windows.getBuiltinPageUrl('dialog')
   const pending: PendingDialog[] = []
   let active: PendingDialog | undefined
 
@@ -85,7 +80,7 @@ export function createDialogManager(
       }
       showNext()
     })
-    void window.loadFile(dialogFile).then(
+    void window.loadURL(dialogUrl).then(
       () => {
         if (!window.isDestroyed()) {
           window.show()

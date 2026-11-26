@@ -6,13 +6,13 @@ import {
   requiresTls,
 } from '@/shared/connection-validation'
 
-/** 保留用户输入原文，直到整份配置通过校验。 */
-export type ConnectionDraft = Record<keyof ConnectionConfig, string>
+/** 保留文本端口和独立的来源列表，直到整份配置通过校验。 */
+export type ConnectionDraft = Omit<ConnectionConfig, 'port'> & { port: string }
 
 /** 表单校验结果：可提交的配置或按字段定位的提示。 */
 type DraftValidation =
   | { config: ConnectionConfig; errors?: never }
-  | { config?: never; errors: Partial<ConnectionDraft> }
+  | { config?: never; errors: Partial<Record<keyof ConnectionDraft, string>> }
 
 /** 根据已保存配置初始化可编辑草稿。 */
 export function createConnectionDraft(
@@ -20,13 +20,13 @@ export function createConnectionDraft(
 ): ConnectionDraft {
   return {
     ...config,
-    allowedOrigins: config.allowedOrigins.join('\n'),
+    allowedOrigins: [...config.allowedOrigins],
     port: String(config.port),
   }
 }
 
 /** 校验来源格式；最终来源限制由主进程的协议解析器执行。 */
-function isAllowedOrigin(origin: string): boolean {
+export function isAllowedOrigin(origin: string): boolean {
   try {
     const url = new URL(origin)
     const local = ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)
@@ -46,13 +46,10 @@ export function validateConnectionDraft(
   const host = draft.host.trim()
   const certificatePath = draft.certificatePath.trim()
   const keyPath = draft.keyPath.trim()
-  const allowedOrigins = draft.allowedOrigins
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
+  const allowedOrigins = [...draft.allowedOrigins]
   const portText = draft.port.trim()
   const port = Number(portText)
-  const errors: Partial<ConnectionDraft> = {}
+  const errors: Partial<Record<keyof ConnectionDraft, string>> = {}
   if (!isListenAddress(host)) {
     errors.host = 'invalidAddress'
   }
