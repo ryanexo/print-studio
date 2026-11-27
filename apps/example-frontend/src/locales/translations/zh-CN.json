@@ -99,20 +99,20 @@
   "desktop": {
     "status": {
       "disconnected": "打印客户端未连接",
-      "connecting": "正在连接打印客户端…",
-      "pairing-required": "打印客户端待配对",
-      "connected": "打印客户端已连接"
+      "connecting": "正在连接打印客户端",
+      "ready": "打印客户端已连接",
+      "reconnecting": "正在重新连接打印客户端",
+      "authorization-required": "等待桌面授权"
     },
-    "startClient": "请启动本机 Print Studio 桌面客户端。",
-    "retry": "重试连接",
-    "pairingHint": "在客户端的「连接与配对」中生成配对码，提交后在客户端确认。",
-    "code": "六位配对码",
-    "pair": "配对客户端",
-    "pairing": "等待客户端确认…",
-    "credentialsNotSaved": "配对成功，凭据仅在当前会话中有效。",
     "print": "使用客户端打印",
     "submitting": "正在提交打印任务…",
-    "jobAccepted": "客户端已接收打印任务（{id}）"
+    "jobAccepted": "客户端已接收打印任务（{id}）",
+    "connect": "连接桌面客户端",
+    "code": "配对码",
+    "pair": "配对",
+    "codeHint": "请输入桌面客户端生成的六位配对码。",
+    "codeInvalid": "配对码无效，请检查或重新生成。",
+    "approvalHint": "请在桌面客户端批准当前网页的连接请求。"
   },
   "common": {
     "close": "关闭"

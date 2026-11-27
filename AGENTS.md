@@ -20,8 +20,9 @@
 修改前阅读对应子项目的开发入口及其规则文档；`docs/` 用于项目使用指南与 API 文档。
 
 - [Print Studio](packages/print-studio/AGENTS.md)：设计器、核心模型、解析器和扩展机制。
-- [桌面客户端](apps/client/AGENTS.md)：Electron 主进程、预加载脚本、渲染进程和打印服务。
-- [Print Protocol](packages/print-protocol/AGENTS.md)：共享打印协议、RPC、SDK 与传输适配器。
+- [桌面客户端](apps/desktop/AGENTS.md)：Electron 主进程、预加载脚本、渲染进程和打印服务。
+- [Print Protocol v2](packages/protocol/AGENTS.md)：连接、RPC 与传输适配器。
+- [Print Client](packages/print-client/AGENTS.md)：网页 SDK、打印契约与 Studio 插件。
 
 ## commit 要求
 

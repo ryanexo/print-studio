@@ -9,11 +9,11 @@
   },
   "dependencies": {
     "vue": "^3.5.45",
-    "@printstack/print-protocol": "workspace:*",
     "@printstack/print-studio": "workspace:*",
     "@printstack/example-contracts": "workspace:*",
     "axios": "^1.13.6",
-    "vue-i18n": "^11.4.22"
+    "vue-i18n": "^11.4.22",
+    "@printstack/print-client": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

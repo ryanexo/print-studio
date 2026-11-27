@@ -180,41 +180,46 @@ test('shows the designer startup page after the template finishes loading', asyn
 test('connects and pairs with the desktop client before submitting order data', async ({
   page,
 }) => {
-  let serviceAvailable = false
   const submissions: unknown[] = []
-  await page.routeWebSocket('ws://127.0.0.1:17890/v1', (socket) => {
-    if (!serviceAvailable) {
-      void socket.close()
-      return
-    }
-
+  let approvals = 0
+  await page.routeWebSocket('ws://127.0.0.1:17890/v2', (socket) => {
     socket.onMessage((message) => {
       const { id, method, params } = JSON.parse(String(message))
       const reply = (result: unknown) =>
         socket.send(JSON.stringify({ id, ok: true, result }))
       switch (method) {
-        case 'authenticate':
-          expect(params.token).toBe('saved-credential')
-          reply({ trustId: 'example-trust' })
-          break
-        case 'hello':
-          expect(params.protocol).toBe(4)
+        case 'handshake':
+          expect(params.protocol).toEqual([2])
           reply({
+            capabilities: params.capabilities,
+            extensions: params.extensions,
+            heartbeat: { intervalMs: 15000, timeoutMs: 10000 },
             limits: {
-              maxConnections: 100,
               maxInFlightRequests: 32,
               maxMessageBytes: 5 * 1024 * 1024,
-              maxPairingAttempts: 5,
             },
-            name: 'Print Studio',
-            protocol: 4,
-            version: '0.2.0',
+            protocol: 2,
           })
           break
-        case 'jobs.reserve':
-          reply({ token: 'submission-token' })
+        case 'print-client.pair':
+          if (params.code === undefined) {
+            socket.send(
+              JSON.stringify({
+                error: {
+                  code: 'PAIRING_CODE_REQUIRED',
+                  message: 'Pairing code required',
+                },
+                id,
+                ok: false,
+              }),
+            )
+            break
+          }
+          expect(params).toEqual({ account: '生产报工演示', code: '012345' })
+          approvals += 1
+          reply({ token: 'saved-credential' })
           break
-        case 'jobs.submit':
+        case 'print-client.submit':
           submissions.push(params)
           reply({
             createdAt: 1,
@@ -227,22 +232,9 @@ test('connects and pairs with the desktop client before submitting order data', 
             warnings: [],
           })
           break
-        case 'pair':
-          expect(params).toEqual({ account: '生产报工演示', code: '012345' })
-          reply({ token: 'saved-credential', trustId: 'example-trust' })
-          break
-        case 'ping':
-          reply({ time: Date.now() })
-          break
-        case 'printers.list':
-          reply([
-            {
-              description: '',
-              displayName: '示例打印机',
-              isDefault: true,
-              name: 'example-printer',
-            },
-          ])
+        case 'session.authenticate':
+          expect(params.credentials.token).toBe('saved-credential')
+          reply({ principal: { id: 'example-trust' } })
           break
         default:
           throw new Error('Unexpected desktop request: ' + method)
@@ -264,11 +256,9 @@ test('connects and pairs with the desktop client before submitting order data', 
     dialog.getByRole('button', { name: '调起浏览器打印' }),
   ).toBeEnabled()
 
-  serviceAvailable = true
-  await expect(sidebarStatus).toHaveText('打印客户端待配对')
-  await expect(print).toBeDisabled()
-  await dialog.getByLabel('六位配对码').fill('012345')
-  await dialog.getByRole('button', { name: '配对客户端' }).click()
+  await dialog.getByRole('button', { name: '连接桌面客户端' }).click()
+  await dialog.getByLabel('配对码').fill('012345')
+  await dialog.getByRole('button', { exact: true, name: '配对' }).click()
   await expect(sidebarStatus).toHaveText('打印客户端已连接')
   await print.click()
   await expect(
@@ -277,18 +267,13 @@ test('connects and pairs with the desktop client before submitting order data', 
 
   expect(submissions).toEqual([
     {
-      request: {
-        copies: 1,
-        document: expect.objectContaining({ pages: expect.any(Array) }),
-        input: {
-          records: [expect.objectContaining({ orderNo: 'MO-20261120-001' })],
-        },
-        printerName: 'example-printer',
+      copies: 1,
+      document: expect.objectContaining({ pages: expect.any(Array) }),
+      idempotencyKey: expect.any(String),
+      input: {
+        records: [expect.objectContaining({ orderNo: 'MO-20261120-001' })],
       },
-      token: 'submission-token',
     },
   ])
-
-  await page.reload()
-  await expect(sidebarStatus).toHaveText('打印客户端已连接')
+  expect(approvals).toBe(1)
 })

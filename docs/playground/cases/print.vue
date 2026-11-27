@@ -15,7 +15,7 @@ async function runPrint() {
   status.value = '正在调起打印对话框…'
   try {
     await document.fonts.ready
-    const { warnings } = await studio.print(orderInput)
+    const { warnings } = await studio.print(orderInput, { target: 'browser' })
     status.value = `打印任务已提交（resolve）；告警 ${warnings.length} 条。是否出纸由浏览器打印对话框决定`
   } catch (error) {
     status.value = error instanceof Error ? error.message : String(error)

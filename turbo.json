@@ -10,7 +10,11 @@
   ],
   "tasks": {
     "build": { "dependsOn": ["^build"] },
-    "@printstack/print-protocol#build": {
+    "@printstack/protocol#build": {
+      "outputs": ["dist/**"]
+    },
+    "@printstack/print-client#build": {
+      "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
     "@printstack/print-studio#build": {

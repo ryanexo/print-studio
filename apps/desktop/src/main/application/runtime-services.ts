@@ -1,0 +1,70 @@
+import type { PrintLimits } from '@printstack/print-client/contracts'
+import type { ServiceLimits } from '@printstack/protocol/server'
+import type { EventEmitter } from 'node:events'
+
+import type { createJobQueue, JobRetention } from '../core/queue'
+import type { createDiagnosticLog } from '../infrastructure/diagnostics/log'
+import type { createElectronExecutor } from '../infrastructure/executor/electron-executor'
+import type { createConfigStore } from '../infrastructure/storage/config'
+import type { openJobRepository } from '../infrastructure/storage/jobs'
+import type { openTrustStore } from '../infrastructure/storage/trust'
+import type { createDesktopWindow } from '../interaction/desktop-window'
+import type { createIpcManager } from '../interaction/ipc-manager'
+import type { createNotificationManager } from '../interaction/notification-manager'
+import type { createPrintPreview } from '../interaction/print-preview'
+import type { createDesktopTray } from '../interaction/tray'
+import type { createWindowManager } from '../interaction/window-manager'
+import type { manageConnection } from '../services/connection'
+import type { createGeneralPreferences } from '../services/general-preferences'
+import type { createPairingApproval } from '../services/pairing-approval'
+import type { createPairingCodeService } from '../services/pairing-code'
+import type { createPreferenceService } from '../services/preferences'
+import type { createPrinterSelection } from '../services/printer-selection'
+
+/** 桌面应用启动时的队列和连接服务资源限制。 */
+export interface ClientRuntimeOptions {
+  limits?: {
+    print?: Partial<PrintLimits>
+    service?: Partial<ServiceLimits>
+  }
+  /** 终态任务的内容与记录保留策略。 */
+  retention?: Partial<JobRetention>
+}
+
+/** 桌面应用运行期间持有的服务。 */
+export interface ClientServices {
+  configStore: ReturnType<typeof createConfigStore>
+  connection: Awaited<ReturnType<typeof manageConnection>>
+  desktop: ReturnType<typeof createDesktopWindow>
+  diagnostics: ReturnType<typeof createDiagnosticLog>
+  executor: ReturnType<typeof createElectronExecutor>
+  generalPreferences: ReturnType<typeof createGeneralPreferences>
+  ipc: ReturnType<typeof createIpcManager>
+  notifications: ReturnType<typeof createNotificationManager>
+  pairingApproval: ReturnType<typeof createPairingApproval>
+  pairingCode: ReturnType<typeof createPairingCodeService>
+  preferences: ReturnType<typeof createPreferenceService>
+  printerSelection: ReturnType<typeof createPrinterSelection>
+  printPreview: ReturnType<typeof createPrintPreview>
+  queue: ReturnType<typeof createJobQueue>
+  repository: ReturnType<typeof openJobRepository>
+  tray: ReturnType<typeof createDesktopTray>
+  trust: ReturnType<typeof openTrustStore>
+  windows: ReturnType<typeof createWindowManager>
+  workspace: void
+}
+
+/** 由 Bootstrap 提供的应用路径、版本、开发来源与退出入口。 */
+export interface RuntimeEnvironment {
+  developmentOrigin?: string
+  requestQuit(): void
+  root: string
+  userData: string
+  version: string
+}
+
+/** 队列和工作区向运行时发布的领域事件。 */
+export type RuntimeEvents = EventEmitter<{
+  jobsChanged: [owner: string]
+  workspaceClosed: []
+}>

@@ -30,7 +30,7 @@
 - 声明 `segment: { id, label, icon? }` 将同组相关命令合并为一行分段选择器；通过 `checked` 表达选中态，点击后保持菜单展开。
 - 禁止在组件中硬编码 keydown 分支，禁止菜单回调直接调用 store。
 - `designer-shell.vue` 通过 `useCommandShortcuts` 接入快捷键；按键状态统一使用 VueUse `useMagicKeys`，输入 / 弹窗守卫、空格平移及命令分发集中在该 composable 中。
-- 按键匹配统一复用 `@printstack/ui` 的 `useKeyboardShortcuts`，全局命令由 `useCommandShortcuts` 适配；弹窗、菜单、内联编辑等局部键盘交互声明作用域和回调，不自行监听键盘事件。局部交互不得穿透到全局命令；通用组件不得依赖设计器上下文。
+- 按键匹配统一复用 `composables/use-keyboard-shortcuts` 的 `useKeyboardShortcuts`，全局命令由 `useCommandShortcuts` 适配；弹窗、菜单、内联编辑等局部键盘交互声明作用域和回调，不自行监听键盘事件。局部交互不得穿透到全局命令；通用组件不得依赖设计器上下文。
 
 ## 设计器对话框
 

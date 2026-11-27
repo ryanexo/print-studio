@@ -19,7 +19,7 @@
 ## 桌面客户端集成
 
 - 设计器通过 `designer.print.targets` 注册打印目标，Studio 运行时保留浏览器目标。桌面传输由宿主插件实现。
-- 桌面应用通过 `@printstack/print-studio/ui` 复用表单与按钮组，通过 `@printstack/print-studio/theme.css` 复用配色，组件密度由客户端定义；工作区共享快捷键能力位于 `@printstack/ui`。桌面应用的进程与通信边界见[客户端架构](../../../apps/client/.agents/architecture.md)。
+- 桌面应用通过 `@printstack/print-studio/ui` 复用表单与按钮组，通过 `@printstack/print-studio/theme.css` 复用配色，组件密度由客户端定义；工作区快捷键能力由桌面应用自行实现。桌面应用的进程与通信边界见[客户端架构](../../../apps/desktop/.agents/architecture.md)。
 
 ## 状态管理
 

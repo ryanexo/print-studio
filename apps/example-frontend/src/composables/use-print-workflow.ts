@@ -1,5 +1,5 @@
 import type { ProductionOrder } from '@printstack/example-contracts'
-import type { DesktopClient } from '@printstack/print-protocol/web'
+import type { PrintClient } from '@printstack/print-client'
 import type { ErrorRuntime } from '@printstack/print-studio'
 import type { PreviewHandle } from '@printstack/print-studio/printer'
 import type { ComputedRef, Ref } from 'vue'
@@ -15,7 +15,7 @@ import { trans } from '../locales'
 interface Dependencies {
   allOrdersSelected: ComputedRef<boolean>
   clearError(): void
-  desktopClient: DesktopClient
+  desktopClient: PrintClient
   errors: ErrorRuntime
   orders: Ref<ProductionOrder[]>
   previewContainer: Ref<HTMLElement | undefined>
@@ -140,7 +140,7 @@ export function usePrintWorkflow(dependencies: Dependencies) {
     }
     if (
       printRequest ||
-      (mode === 'desktop' && desktopClient.getStatus().state !== 'connected')
+      (mode === 'desktop' && desktopClient.state !== 'ready')
     ) {
       return
     }
@@ -160,9 +160,9 @@ export function usePrintWorkflow(dependencies: Dependencies) {
       }).result
       request.signal.throwIfAborted()
       if (mode === 'desktop') {
-        const job = await desktopClient.submit({
+        const job = await desktopClient.print({
+          document: fullTemplate.document,
           input: { records },
-          template: fullTemplate.document,
         })
         if (!request.signal.aborted) {
           previewWarnings.value = job.warnings
