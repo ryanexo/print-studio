@@ -5,7 +5,7 @@ import { WebSocket } from 'ws'
 import type { ConnectionServerOptions, TrustRecord } from '../src/server.js'
 
 import { PROTOCOL_VERSION } from '../src/index.js'
-import { createConnectionServer } from '../src/server.js'
+import { createConnectionServer, parseOrigin } from '../src/server.js'
 
 const origin = 'https://print.example.com'
 const port = 18793
@@ -17,7 +17,6 @@ function createOptions(
   return {
     allowedOrigins: [],
     approve: async () => true,
-    generatePairingCode: () => '135790',
     getJob: () => null,
     host: '127.0.0.1',
     listPrinters: () => [],
@@ -100,6 +99,33 @@ async function pair(
   })
   return result.trustId
 }
+
+describe('web origin parsing', () => {
+  it.each([
+    'http://[::1]:5173',
+    'https://example.com.',
+    'https://example.com:444',
+  ])('accepts the canonical origin %s', (value) =>
+    expect(parseOrigin(value)).toBe(value),
+  )
+
+  it.each([
+    'null',
+    'http://localhost.',
+    'http://127.1',
+    'http://[0:0:0:0:0:0:0:1]',
+    'https://EXAMPLE.com',
+    'https://example.com:443',
+    'https://example.com/',
+    'https://example.com/?q=1',
+    'https://example.com#fragment',
+    ' https://example.com',
+    'https://user@example.com',
+    'http://example.com',
+  ])('rejects an unsupported or noncanonical origin %s', (value) => {
+    expect(() => parseOrigin(value)).toThrow()
+  })
+})
 
 describe('Node connection server', () => {
   it('closes a revoked session with its policy reason', async () => {

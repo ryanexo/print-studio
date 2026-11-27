@@ -1,12 +1,18 @@
 import type {
   CredentialStore,
+  PendingSubmission,
   PendingSubmissionStore,
 } from '@/sdk/client/types.js'
 
 import { isRecord } from '@/protocol/decode.js'
+import { createErrorReporter } from '@/sdk/diagnostics.js'
 
-/** 浏览器凭据存储所需的同步 `Storage` 子集。可用来注入 `sessionStorage` 或测试替身。 */
+/** 浏览器凭据存储所需的同步 `Storage` 子集。 */
 export type BrowserStorage = Pick<Storage, 'getItem' | 'removeItem' | 'setItem'>
+
+/** 待确认标识需要枚举存储键。可注入 `sessionStorage` 或测试替身。 */
+export type BrowserPendingStorage = BrowserStorage &
+  Pick<Storage, 'key' | 'length'>
 
 /** 使用按连接地址索引的浏览器存储保存配对凭据。 */
 export function createBrowserCredentials(
@@ -33,72 +39,100 @@ export function createBrowserCredentials(
   }
 }
 
-/** 保存待确认的提交标识，与同一地址的配对凭据使用同一存储。 */
+function decodePendingSubmission(
+  value: unknown,
+  key: string,
+): PendingSubmission {
+  if (
+    !isRecord(value) ||
+    typeof value.createdAt !== 'number' ||
+    !Number.isSafeInteger(value.createdAt) ||
+    typeof value.idempotencyKey !== 'string' ||
+    value.idempotencyKey.length < 1 ||
+    value.idempotencyKey.length > 128 ||
+    JSON.stringify(value.idempotencyKey) !== key ||
+    typeof value.printerName !== 'string' ||
+    value.printerName.length < 1 ||
+    value.printerName.length > 512
+  ) {
+    throw new Error('Invalid pending print submission')
+  }
+  return {
+    createdAt: value.createdAt,
+    idempotencyKey: value.idempotencyKey,
+    printerName: value.printerName,
+  }
+}
+
+/** 按地址、信任和提交键独立保存待确认标识；读取时报告并跳过损坏的条目。 */
 export function createBrowserPendingSubmissions(
   url: string,
-  storage?: BrowserStorage,
+  storage?: BrowserPendingStorage,
+  onError?: (error: unknown) => void,
 ): PendingSubmissionStore | undefined {
   if (!storage && typeof window === 'undefined') {
     return undefined
   }
+  const report = createErrorReporter(onError)
 
-  function keyFor(trustId: string): string {
-    return `print-studio:pending-submissions:${JSON.stringify([url, trustId])}`
+  function prefixFor(trustId: string): string {
+    return `print-studio:pending-submission:${JSON.stringify([url, trustId])}:`
   }
 
-  const store: PendingSubmissionStore = {
+  function keyFor(trustId: string, idempotencyKey: string): string {
+    return prefixFor(trustId) + JSON.stringify(idempotencyKey)
+  }
+
+  return {
     read(trustId) {
-      const value: unknown = JSON.parse(
-        (storage ?? window.localStorage).getItem(keyFor(trustId)) ?? '[]',
-      )
-      if (!Array.isArray(value)) {
-        throw new Error('Invalid pending print submissions')
+      const target = storage ?? window.localStorage
+      const prefix = prefixFor(trustId)
+      const entries: PendingSubmission[] = []
+      const keys = new Set<string>()
+      for (let index = 0; index < target.length; index += 1) {
+        const key = target.key(index)
+        if (key?.startsWith(prefix)) {
+          keys.add(key)
+        }
       }
-      return value.map((entry: unknown) => {
-        if (
-          !isRecord(entry) ||
-          typeof entry.createdAt !== 'number' ||
-          !Number.isSafeInteger(entry.createdAt) ||
-          typeof entry.idempotencyKey !== 'string' ||
-          entry.idempotencyKey.length < 1 ||
-          entry.idempotencyKey.length > 128 ||
-          typeof entry.printerName !== 'string' ||
-          entry.printerName.length < 1 ||
-          entry.printerName.length > 512
-        ) {
-          throw new Error('Invalid pending print submission')
+      for (const key of keys) {
+        const value = target.getItem(key)
+        if (value === null) {
+          continue
         }
-        return {
-          createdAt: entry.createdAt,
-          idempotencyKey: entry.idempotencyKey,
-          printerName: entry.printerName,
+        try {
+          entries.push(
+            decodePendingSubmission(
+              JSON.parse(value),
+              key.slice(prefix.length),
+            ),
+          )
+        } catch {
+          report(new Error('Invalid pending print submission'))
         }
-      })
+      }
+      return entries
     },
     remove(trustId, idempotencyKey) {
-      const entries = store
-        .read(trustId)
-        .filter((entry) => entry.idempotencyKey !== idempotencyKey)
-      if (entries.length === 0) {
-        ;(storage ?? window.localStorage).removeItem(keyFor(trustId))
-      } else {
-        ;(storage ?? window.localStorage).setItem(
-          keyFor(trustId),
-          JSON.stringify(entries),
-        )
-      }
+      const target = storage ?? window.localStorage
+      target.removeItem(keyFor(trustId, idempotencyKey))
     },
     write(trustId, entry) {
-      const entries = store.read(trustId)
-      if (
-        !entries.some((saved) => saved.idempotencyKey === entry.idempotencyKey)
-      ) {
-        ;(storage ?? window.localStorage).setItem(
-          keyFor(trustId),
-          JSON.stringify([...entries, entry]),
-        )
+      const target = storage ?? window.localStorage
+      const key = keyFor(trustId, entry.idempotencyKey)
+      const value = target.getItem(key)
+      if (value !== null) {
+        try {
+          decodePendingSubmission(
+            JSON.parse(value),
+            JSON.stringify(entry.idempotencyKey),
+          )
+          return
+        } catch {
+          report(new Error('Invalid pending print submission'))
+        }
       }
+      target.setItem(key, JSON.stringify(entry))
     },
   }
-  return store
 }

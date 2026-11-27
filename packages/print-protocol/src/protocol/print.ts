@@ -327,7 +327,7 @@ function parsePrintDetails(
     ...(request.options === undefined
       ? {}
       : { options: parsePrintSettings(request.options) }),
-    printerName: text(request.printerName, 1, 512),
+    printerName: decodePrinterName(request.printerName),
   }
 }
 
@@ -387,13 +387,17 @@ export function decodeJob(value: unknown): PrintJob {
     createdAt: integer(entry.createdAt),
     ...(entry.error === undefined ? {} : { error: text(entry.error) }),
     id: text(entry.id, 1, 128),
-    printerName: text(entry.printerName, 1, 512),
+    printerName: decodePrinterName(entry.printerName),
     sequence: integer(entry.sequence),
     source: text(entry.source),
     status,
     updatedAt: integer(entry.updatedAt),
     warnings: array(entry.warnings, (item) => text(item)),
   }
+}
+
+function decodePrinterName(value: unknown): string {
+  return text(value, 1, 512)
 }
 
 export function decodePrinter(value: unknown): PrinterInfo {
@@ -403,7 +407,7 @@ export function decodePrinter(value: unknown): PrinterInfo {
     displayName: text(entry.displayName),
     isDefault:
       typeof entry.isDefault === 'boolean' ? entry.isDefault : invalid(),
-    name: text(entry.name, 1),
+    name: decodePrinterName(entry.name),
     ...(entry.options === undefined
       ? {}
       : {

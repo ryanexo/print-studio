@@ -125,13 +125,13 @@ export interface ClientTimingOptions {
   pairingTimeoutMs: number
   /** 断线后首次自动重连的等待时间，默认 3000；连续失败时逐次翻倍，最长为 `maxReconnectDelayMs`。 */
   reconnectDelayMs: number
-  /** 一般请求的最长等待时间，默认 15000。 */
+  /** 一般请求发出后等待响应的最长时间，默认 15000。 */
   requestTimeoutMs: number
 }
 
 /** 实例化客户端会话所需的传输与宿主服务。 */
 export interface DesktopSessionOptions {
-  /** 连接失败或断开后自动尝试重连，默认为 `true`。 */
+  /** 连接失败或断开后自动尝试重连，默认为 `true`；协议版本不匹配时不自动重试。 */
   autoReconnect?: boolean
   /** 可选的同步存储；省略时，凭据仅在当前实例内保存。 */
   credentials?: CredentialStore
@@ -181,8 +181,16 @@ export interface DesktopClient {
   connect(): Promise<void>
   /** 永久释放实例，关闭连接、停止重连并清除订阅。可重复调用；不会删除已持久化的凭据。 */
   dispose(): void
-  /** 清除当前信任下的一条待确认标识。用于业务决定放弃恢复时，不改变桌面任务。 */
-  forgetPendingSubmission(idempotencyKey: string): Promise<void>
+  /**
+   * 清除一条本地待确认标识，不改变桌面任务。存储失败交给 `onError`。
+   * @param idempotencyKey - 要清除的提交键。
+   * @param trustId - 已知的信任 ID；传入时不连接服务，省略时使用当前已认证信任。
+   * @throws 实例已释放，或省略信任 ID 且未能认证时，Promise 拒绝。
+   */
+  forgetPendingSubmission(
+    idempotencyKey: string,
+    trustId?: string,
+  ): Promise<void>
   /**
    * 查询当前认证身份可访问的任务。
    *
@@ -208,8 +216,12 @@ export interface DesktopClient {
    * @throws 连接未获认证或请求失败时，Promise 拒绝。
    */
   listJobs(params?: ListJobsOptions): Promise<Result<'jobs.list'>>
-  /** 读取当前信任下仍待确认的提交标识。使用原打印机、原请求和提供的键重新提交可查询或恢复该次操作。 */
-  listPendingSubmissions(): Promise<PendingSubmission[]>
+  /**
+   * 按创建时间倒序读取本地待确认标识。使用原打印机、原请求和原键可重试。
+   * @param trustId - 已知的信任 ID；传入时不连接服务，省略时使用当前已认证信任。
+   * @throws 实例已释放，或省略信任 ID 且未能认证时，Promise 拒绝。
+   */
+  listPendingSubmissions(trustId?: string): Promise<PendingSubmission[]>
   /**
    * 枚举桌面宿主提供的打印队列。
    *
@@ -277,7 +289,7 @@ export interface DesktopClient {
   unwatchJobs(): Promise<Result<'jobs.unwatch'>>
   /**
    * 订阅当前连接的任务变更推送；宿主队列变化后触发 `onJobChanged`，
-   * 事件不含内容，详情由 `getJob()`/`listJobs()` 拉取。重连后自动恢复，并立即补一次刷新通知。
+   * 事件不含内容，详情由 `getJob()`/`listJobs()` 拉取。成功的订阅在重连后自动恢复，并立即补一次刷新通知。
    * 服务未提供订阅方法时，定期通知调用方查询。
    *
    * @throws 连接未获认证或请求失败时，Promise 拒绝。

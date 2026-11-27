@@ -58,6 +58,12 @@ export function createServerSession(origin: string): ServerSession {
       },
       negotiated() {
         requireHandshake()
+        if (phase.kind === 'pairing') {
+          throw new ProtocolError(
+            'ALREADY_AUTHENTICATED',
+            'Pairing approval in progress',
+          )
+        }
         if (phase.kind !== 'negotiated') {
           throw new ProtocolError('ALREADY_AUTHENTICATED')
         }

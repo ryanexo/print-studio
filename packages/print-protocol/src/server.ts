@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer as createHttpsServer } from 'node:https'
 import { isIP } from 'node:net'
@@ -43,7 +43,7 @@ export type {
 /** HTTP(S) 监听参数和宿主提供的打印能力。 */
 export interface ConnectionServerOptions extends Omit<
   DesktopServiceOptions,
-  'generatePairingCode'
+  'generatePairingCode' | 'generateSubmissionToken'
 > {
   /** 允许发起连接的规范化网页来源。空数组接受所有通过 `parseOrigin()` 校验的来源。 */
   allowedOrigins: readonly string[]
@@ -128,6 +128,7 @@ export async function createConnectionServer(
   const service = createDesktopService({
     ...options,
     generatePairingCode: () => String(randomInt(0, 1_000_000)).padStart(6, '0'),
+    generateSubmissionToken: () => randomBytes(32).toString('base64url'),
     limits,
   })
   const server = tls ? createHttpsServer(tls) : createHttpServer()

@@ -71,7 +71,10 @@ export function createDesktopService(
   /** 各会话对应的发送函数；会话关闭时移除。 */
   const senders = new Map<ServerSession, (text: string) => void>()
   const pairing = createPairingManager(options, limits.maxPairingAttempts)
-  const submissions = createSubmissionRegistry(options.submitJob)
+  const submissions = createSubmissionRegistry(
+    options.submitJob,
+    options.generateSubmissionToken,
+  )
   const report = createErrorReporter(options.onError)
   const heartbeat: { time: null | number } = { time: null }
   let running = true

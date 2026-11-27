@@ -133,6 +133,7 @@ export function createDesktopSession(
   let retry: ReturnType<typeof setTimeout> | undefined
   let disposed = false
   let watchingJobs = false
+  let jobWatchRevision = 0
   let jobPolling: ReturnType<typeof setInterval> | undefined
   let snapshot: ConnectionSnapshot = {
     lastClose: null,
@@ -200,7 +201,11 @@ export function createDesktopSession(
   }
 
   /** 清理指定连接的资源，旧连接的回调不会更新新会话。 */
-  function stop(current: Attempt, error: unknown, shouldRetry: boolean): void {
+  function stop(
+    current: Attempt,
+    error: unknown,
+    reason: 'manual' | 'retry' | 'terminal',
+  ): void {
     if (current !== attempt) {
       return
     }
@@ -227,14 +232,14 @@ export function createDesktopSession(
     update({
       lastClose:
         error instanceof DesktopClientError ? (error.close ?? null) : null,
-      lastError: shouldRetry && !disposed ? detail : null,
+      lastError: reason !== 'manual' && !disposed ? detail : null,
       lastHeartbeat: null,
       limits: null,
       state: 'disconnected',
     })
 
     if (
-      shouldRetry &&
+      reason === 'retry' &&
       !attempt &&
       !disposed &&
       retry === undefined &&
@@ -287,7 +292,7 @@ export function createDesktopSession(
             scheduleHeartbeat(current, rpc)
           }
         },
-        (error) => stop(current, error, true),
+        (error) => stop(current, error, 'retry'),
       )
     }, timing.heartbeatIntervalMs)
   }
@@ -309,12 +314,13 @@ export function createDesktopSession(
     }
   }
 
-  /** 订阅当前会话；服务未提供订阅时，以同一通知入口触发定期查询。 */
+  /** 服务未提供订阅时，由订阅方启用轮询。 */
   async function enableJobWatch(
     current: ReadySession,
-  ): Promise<Record<string, never>> {
+  ): Promise<'poll' | 'push'> {
     try {
-      return await invoke(current.rpc, watchJobs, {})
+      await invoke(current.rpc, watchJobs, {})
+      return 'push'
     } catch (error) {
       if (
         !(error instanceof DesktopClientResponseError) ||
@@ -322,23 +328,29 @@ export function createDesktopSession(
       ) {
         throw error
       }
-      if (
-        watchingJobs &&
-        attempt === current.attempt &&
-        !jobPolling &&
-        options.onJobChanged
-      ) {
-        jobPolling = setInterval(notifyJobChanged, JOB_POLL_INTERVAL_MS)
-      }
-      return {}
+      return 'poll'
+    }
+  }
+
+  function startJobPolling(): void {
+    if (jobPolling === undefined && options.onJobChanged) {
+      jobPolling = setInterval(notifyJobChanged, JOB_POLL_INTERVAL_MS)
     }
   }
 
   /** 重连后刷新一次，补齐断线期间未收到的任务变更。 */
   function restoreJobWatch(current: ReadySession): void {
     if (watchingJobs && attempt === current.attempt) {
-      void enableJobWatch(current).then(() => {
-        if (watchingJobs && attempt === current.attempt) {
+      const revision = jobWatchRevision
+      void enableJobWatch(current).then((mode) => {
+        if (
+          watchingJobs &&
+          revision === jobWatchRevision &&
+          attempt === current.attempt
+        ) {
+          if (mode === 'poll') {
+            startJobPolling()
+          }
           notifyJobChanged()
         }
       }, report)
@@ -394,11 +406,19 @@ export function createDesktopSession(
       }
 
       let rpc: RpcClient
+      let awaitingHello = true
+      let helloClose: unknown
       try {
         rpc = createRpcClient(
           transport,
           (error) => {
-            stop(current, toDesktopError(error, message), true)
+            const failure = toDesktopError(error, message)
+            if (awaitingHello) {
+              // 先处理已经收到的握手结果，避免紧随其后的关闭覆盖版本不匹配。
+              helloClose = failure
+              return
+            }
+            stop(current, failure, 'retry')
           },
           {
             onEvent(value) {
@@ -424,9 +444,15 @@ export function createDesktopSession(
       current.rpc = rpc
 
       const service = await invoke(rpc, hello, { protocol: PROTOCOL_VERSION })
+      awaitingHello = false
       assertActive(current)
       if (service.protocol !== PROTOCOL_VERSION) {
-        throw failure('protocolMismatch')
+        const error = failure('protocolMismatch')
+        stop(current, error, 'terminal')
+        throw error
+      }
+      if (helloClose !== undefined) {
+        throw helloClose
       }
 
       // 握手成功说明服务可达，之后的断线从初始间隔开始重连。
@@ -464,9 +490,12 @@ export function createDesktopSession(
       assertActive(current)
       return { attempt: current, rpc }
     } catch (error) {
-      const failure = toDesktopError(error, message)
-      stop(current, failure, true)
-      throw failure
+      const errorToReport = toDesktopError(error, message)
+      const incompatible =
+        errorToReport instanceof DesktopClientResponseError &&
+        errorToReport.code === 'PROTOCOL_MISMATCH'
+      stop(current, errorToReport, incompatible ? 'terminal' : 'retry')
+      throw errorToReport
     } finally {
       clearTimeout(current.timeout)
     }
@@ -492,7 +521,7 @@ export function createDesktopSession(
     }
     attempt = current
     current.timeout = setTimeout(
-      () => stop(current, failure('timeout'), true),
+      () => stop(current, failure('timeout'), 'retry'),
       timing.connectTimeoutMs,
     )
     update({ lastClose: null, lastError: null, state: 'connecting' })
@@ -579,6 +608,13 @@ export function createDesktopSession(
     } catch (error) {
       report(error)
     }
+  }
+
+  async function pendingSubmissionScope(trustId?: string): Promise<string> {
+    if (disposed) {
+      throw failure('disposed')
+    }
+    return trustId ?? getTrustId(await authorized())
   }
 
   function getTrustId(current: ReadySession): string {
@@ -684,15 +720,15 @@ export function createDesktopSession(
       disposed = true
       clearRetry()
       if (attempt) {
-        stop(attempt, failure('disposed'), false)
+        stop(attempt, failure('disposed'), 'manual')
       }
 
       listeners.clear()
       pendingSubmissions.clear()
     },
-    async forgetPendingSubmission(idempotencyKey) {
-      const current = await authorized()
-      removePendingSubmission(getTrustId(current), idempotencyKey)
+    async forgetPendingSubmission(idempotencyKey, trustId) {
+      const scope = await pendingSubmissionScope(trustId)
+      removePendingSubmission(scope, idempotencyKey)
     },
     getJob(id) {
       return request(getJob, { id })
@@ -714,18 +750,17 @@ export function createDesktopSession(
         status: params.status,
       })
     },
-    async listPendingSubmissions() {
-      const current = await authorized()
-      const trustId = getTrustId(current)
+    async listPendingSubmissions(trustId) {
+      const scope = await pendingSubmissionScope(trustId)
       const submissions = new Map<string, PendingSubmission>()
       try {
-        for (const entry of options.pendingSubmissions?.read(trustId) ?? []) {
+        for (const entry of options.pendingSubmissions?.read(scope) ?? []) {
           submissions.set(entry.idempotencyKey, entry)
         }
       } catch (error) {
         report(error)
       }
-      for (const [key, entry] of pendingSubmissions.get(trustId) ?? []) {
+      for (const [key, entry] of pendingSubmissions.get(scope) ?? []) {
         if (!submissions.has(key)) {
           submissions.set(key, entry)
         }
@@ -775,7 +810,7 @@ export function createDesktopSession(
         .then(async () => {
           clearRetry()
           if (attempt) {
-            stop(attempt, failure('disconnected'), false)
+            stop(attempt, failure('disconnected'), 'manual')
           }
           await ready()
         })
@@ -818,6 +853,7 @@ export function createDesktopSession(
       }
     },
     async unwatchJobs() {
+      jobWatchRevision += 1
       watchingJobs = false
       if (jobPolling !== undefined) {
         clearInterval(jobPolling)
@@ -840,9 +876,20 @@ export function createDesktopSession(
       }
     },
     async watchJobs() {
+      const revision = jobWatchRevision
       const current = await authorized()
-      watchingJobs = true
-      return enableJobWatch(current)
+      if (revision !== jobWatchRevision) {
+        return {}
+      }
+      const mode = await enableJobWatch(current)
+      assertActive(current.attempt)
+      if (revision === jobWatchRevision) {
+        watchingJobs = true
+        if (mode === 'poll') {
+          startJobPolling()
+        }
+      }
+      return {}
     },
   }
 }

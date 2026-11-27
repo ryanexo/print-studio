@@ -1,4 +1,4 @@
-import type { BrowserStorage } from './adapters/browser/credentials.js'
+import type { BrowserPendingStorage } from './adapters/browser/credentials.js'
 import type { ConnectionMessage } from './sdk/client/errors.js'
 import type { ClientTimingOptions, DesktopClient } from './sdk/client/types.js'
 
@@ -47,14 +47,14 @@ export type {
 
 /** 浏览器连接、凭据存储与诊断选项。 */
 export interface DesktopClientOptions {
-  /** 断线后自动重连，默认为 `true`。 */
+  /** 断线后自动重连，默认为 `true`；协议版本不匹配时不自动重试。 */
   autoReconnect?: boolean
   /** 接收订阅或凭据存储失败，默认为控制台输出。 */
   onError?: (error: unknown) => void
   /** 接收 `jobs.watch` 订阅后的任务变更推送；事件不含内容。 */
   onJobChanged?: () => Promise<void> | void
-  /** 保存配对凭据和待确认的提交标识，默认使用当前来源的 `localStorage`。 */
-  storage?: BrowserStorage
+  /** 保存配对凭据和待确认的提交标识，默认使用当前来源的 `localStorage`；自定义存储须支持 `key()` 和 `length`。 */
+  storage?: BrowserPendingStorage
   /** 本地请求超时、连接超时、心跳和重连间隔。 */
   timing?: Partial<ClientTimingOptions>
   /** 桌面服务的完整 WebSocket 地址，默认使用 {@link DEFAULT_URL}。 */
@@ -88,7 +88,11 @@ export function createDesktopClient(
     onError: options.onError,
     onJobChanged: options.onJobChanged,
     openTransport: (signal) => openBrowserWebSocket(url, signal),
-    pendingSubmissions: createBrowserPendingSubmissions(url, options.storage),
+    pendingSubmissions: createBrowserPendingSubmissions(
+      url,
+      options.storage,
+      options.onError,
+    ),
     timing: options.timing,
     url,
   })
