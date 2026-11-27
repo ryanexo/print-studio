@@ -32,6 +32,10 @@ import type {
   BrowserOutputOptions,
   PreviewHandle,
 } from './runtime/browser-output'
+import type {
+  PrintTargetOptions,
+  PrintTargetResult,
+} from './runtime/print-target'
 import type { RegistryOptions } from './runtime/registries'
 
 export type { DesignerMountOptions }
@@ -461,17 +465,23 @@ export interface Designer {
     | 'load'
     | 'status'
     | 'uninstall'
+    | 'use'
   >
   /** 打开打印预览：注入打印数据，返回可关闭的预览句柄。 */
   preview(
     input?: Record<string, unknown>,
     options?: PreviewOptions,
   ): Promise<PreviewHandle>
-  /** 调用浏览器打印：注入打印数据并弹出系统打印对话框，完成后自动清理。 */
+  /** 调用指定的打印目标并返回其结果。 */
+  print<T extends string>(
+    input: Record<string, unknown> | undefined,
+    options: PrintTargetOptions<NoInfer<T>> & { target: T },
+  ): Promise<PrintTargetResult<T>>
+  /** 调用实例默认打印目标，结果由该目标决定。 */
   print(
     input?: Record<string, unknown>,
-    options?: BrowserOutputOptions,
-  ): Promise<{ warnings: string[] }>
+    options?: BrowserOutputOptions & { target?: undefined },
+  ): Promise<unknown>
   /** 循环区块集合：绑定数组数据并在页面内重复排布的元素组。 */
   readonly repeatGroup: EntityCollection<RepeatGroup, RepeatGroupPatch> & {
     /** 创建循环区块；需指定成员元素与所属页面。 */

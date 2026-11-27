@@ -9,7 +9,7 @@ PDF 输出使用 1.7 版本，支持元素不透明度、颜色 alpha 和 PNG �
 | 调用 | 返回 | 用途 |
 | --- | --- | --- |
 | `studio.preview(input?, options?)` | `Promise<PreviewHandle>` | 浏览器内预览（iframe 输出或独立 Designer 打印预览） |
-| `studio.print(input?, options?)` | `Promise<{ warnings: string[] }>` | 打开浏览器打印对话框 |
+| `studio.print(input?, options?)` | 由目标决定 | 调用打印目标 |
 | `studio.toHTML(input?, options?, execution?)` | `Promise<HtmlResult>` | 生成独立 HTML 字符串 |
 | `studio.toPDF(input?, options?, execution?)` | `Promise<PdfResult>` | 生成 PDF Blob |
 | `studio.export.json()` | `string` | 模板 JSON |
@@ -77,15 +77,20 @@ console.log(embedded.element, embedded.warnings)
 - `signal` 与 `timeoutMs` 控制首轮渲染和资源就绪等待；Promise 在首轮预览就绪后 resolve，`element` 指向显示打印内容的 iframe，`warnings` 包含渲染和资源告警。
 - 关闭窗口、调用 `close()` 或 `studio.dispose()` 会释放预览界面与预览渲染会话。`close()` 可以重复调用。
 
-`mode` 和 `designer` 仅用于 `studio.preview()`；`renderer.preview()` 和 `print()` 的 `BrowserOutputOptions` 只包含 `container`、`signal`、`timeoutMs`。
+`mode` 和 `designer` 仅用于 `studio.preview()`；`renderer.preview()` 和浏览器目标的 `BrowserOutputOptions` 只包含 `container`、`signal`、`timeoutMs`。
 
 ## print()
 
+显式的 `target` 优先于插件配置的默认目标。两者均未指定时使用内置浏览器目标。省略 `target` 时，返回值类型为 `unknown`，实际由选中的目标决定。浏览器目标返回 `{ warnings }`。桌面集成请参阅[桌面打印连接](./client)。
+
 ```ts
-const { warnings } = await studio.print(input, { timeoutMs: 30000 })
+const { warnings } = await studio.print(input, {
+  target: 'browser',
+  timeoutMs: 30000,
+})
 ```
 
-每次调用独立创建隐藏 iframe 并调起浏览器打印对话框，返回时对话框已调起；不做排队或合并。清理由 iframe 内 `afterprint` 事件触发，60 秒兜底。**返回成功只代表打印任务已提交**，不代表用户确认或设备出纸；打印对话框与出纸由浏览器和用户控制。
+浏览器目标每次调用独立创建隐藏 iframe 并调起浏览器打印对话框，返回时对话框已调起；不做排队或合并。清理由 iframe 内 `afterprint` 事件触发，60 秒兜底。**返回成功只代表打印任务已提交**，不代表用户确认或设备出纸；打印对话框与出纸由浏览器和用户控制。
 
 ## toHTML() / toPDF()
 
@@ -155,7 +160,7 @@ container.appendChild(iframe)
 | 模板编辑视图 | `studio.mount({ el })` | 编辑 | 设计器画布，编辑态（示例数据或空白） |
 | 数据预览 | `settings.previewWithData` | 预览 | 画布按数据源 `sampleData` 解析绑定 |
 | 打印预览 | `studio.preview(input)` / `studio.preview(input, { mode: 'designer' })` | 预览 | iframe 模式查看注入数据后的输出效果；Designer 模式提供分页导航、缩放与打印操作，可选开启数据编辑 |
-| 浏览器打印 | `studio.print(input)` | 打印 | 调起浏览器打印对话框，不是预览 |
+| 浏览器打印 | `studio.print(input, { target: 'browser' })` | 打印 | 调起浏览器打印对话框，不是预览 |
 | 自定义展示 | `studio.toHTML(input)` | 导出 | 生成 HTML，自行嵌入页面或弹窗展示 |
 | PDF 导出 | `studio.toPDF(input)` | 导出 | 生成 PDF Blob，由宿主下载或上传 |
 

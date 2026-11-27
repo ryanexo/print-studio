@@ -23,4 +23,12 @@ export type {
 } from './runtime/browser-output'
 export { createPrinter } from './runtime/print-renderer'
 export type { Printer, PrinterOptions } from './runtime/print-renderer'
+export type {
+  PrintTarget,
+  PrintTargetOptions,
+  PrintTargetRequest,
+  PrintTargetResult,
+  PrintTargetTypes,
+} from './runtime/print-target'
+
 export type { PluginResources } from './runtime/registries'

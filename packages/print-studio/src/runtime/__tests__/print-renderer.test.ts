@@ -37,6 +37,28 @@ function fixture(): PrintDocument {
 }
 
 describe('print renderer runtime', () => {
+  it('rejects malformed, duplicate and conflicting print targets during registration', () => {
+    const print = vi.fn()
+    const target = { id: 'external', print }
+    expect(() =>
+      createPrinter({ printTargets: [null as unknown as typeof target] }),
+    ).toThrow('Invalid print target')
+    expect(() =>
+      createPrinter({ printTargets: [{ ...target, id: 'browser' }] }),
+    ).toThrow('Invalid print target')
+    expect(() => createPrinter({ printTargets: [target, target] })).toThrow(
+      'Duplicate print target: external',
+    )
+    expect(() =>
+      createPrinter({
+        printTargets: [
+          { ...target, default: true },
+          { ...target, default: true, id: 'second' },
+        ],
+      }),
+    ).toThrow('Conflicting default print target: second')
+  })
+
   it('round trips a pen template from the designer and renders it without view plugins', async () => {
     const penDocument: PrintDocument = {
       name: 'Pen',

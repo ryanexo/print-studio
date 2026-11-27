@@ -251,7 +251,10 @@ document.body.appendChild(iframe)
 ## 第六步：打印预览与执行打印
 
 ```ts
-const { warnings } = await studio.print(input, { timeoutMs: 30000 })
+const { warnings } = await studio.print(input, {
+  target: 'browser',
+  timeoutMs: 30000,
+})
 ```
 
 - `print()` 经隐藏 iframe 调起浏览器打印对话框；对话框内的展示由浏览器提供，`warnings` 只反映本次渲染的绑定与资源告警。

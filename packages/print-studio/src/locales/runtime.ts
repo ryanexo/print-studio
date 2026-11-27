@@ -3,7 +3,6 @@ import { createI18n } from 'vue-i18n'
 import type { Translations } from './types'
 
 import app from './translations/zh-CN/app.json'
-import client from './translations/zh-CN/client.json'
 import components from './translations/zh-CN/components.json'
 import core from './translations/zh-CN/core.json'
 import designer from './translations/zh-CN/designer.json'
@@ -19,7 +18,6 @@ export const DEFAULT_LOCALE = 'zh-CN'
 /** 内置简体中文基础语言包，按命名空间拆分。 */
 export const defaultMessages = {
   app,
-  client,
   components,
   core,
   designer,

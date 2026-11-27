@@ -86,22 +86,16 @@ Vue 宿主可从 `@printstack/print-studio/ui` 导入 `SForm`、`ButtonGroup`、
 
 ### 连接桌面客户端
 
-```js
-import { createPrintConnection } from '@printstack/print-studio/client'
+```ts
+import { createPrintClient } from '@printstack/print-client'
+import { createPrintPlugin } from '@printstack/print-client/studio'
 
-const connection = createPrintConnection()
-const view = connection.open() // 传入 { container } 可嵌入指定元素
-const unsubscribe = connection.subscribe((status) => console.log(status.state))
-
-// 页面卸载时调用。
-function disposeConnection() {
-  view.close()
-  unsubscribe()
-  connection.dispose()
-}
+const client = createPrintClient()
+await studio.plugins.use(createPrintPlugin({ client }))
+const job = await studio.print(input, { target: 'desktop' })
 ```
 
-`open()` 显示连接状态、配对和可用打印机；也可不打开界面，调用 `connect()`、`getStatus()`、`pair()` 和 `submit()` 自行集成。需要设计器面板时使用 `studio.use(connection.plugin)`。桌面客户端默认地址为 `ws://127.0.0.1:17890/v1`，配对成功后会在当前网页来源持久保存凭据。更多说明见[桌面打印连接](https://print-studio-docs.github.io/reference/client)。
+桌面端首次连接时确认网页来源。页面卸载时调用 `client.dispose()`。更多说明见[桌面打印连接](https://print-studio-docs.github.io/reference/client)。
 
 ### 不挂载设计器：打印与导出 PDF
 

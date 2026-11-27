@@ -174,7 +174,7 @@ export function usePrintWorkflow(dependencies: Dependencies) {
         const result = await printer.print(
           fullTemplate.document,
           { records },
-          { signal: request.signal },
+          { signal: request.signal, target: 'browser' },
         )
         if (!request.signal.aborted) {
           previewWarnings.value = result.warnings

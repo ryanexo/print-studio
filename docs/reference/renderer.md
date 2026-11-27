@@ -115,7 +115,7 @@ const printer = createPrinter({ elements: [...builtinElements, watermark] })
 
 ::: warning
 
-参数方向不能互换 `studio.toHTML(input)` 只接收数据；`renderer.toHTML(template, input)` 模板在前。创建选项也不同：`PrinterOptions` 仅含 `errors / elements / parsers / resources / rendering`，不含文档、保存与挂载相关选项。
+参数方向不能互换 `studio.toHTML(input)` 只接收数据；`renderer.toHTML(template, input)` 模板在前。创建选项也不同：`PrinterOptions` 仅含 `errors / elements / parsers / printTargets / resources / rendering`，不含文档、保存与挂载相关选项。
 
 :::
 
@@ -125,7 +125,12 @@ const printer = createPrinter({ elements: [...builtinElements, watermark] })
 const preview = await renderer.preview(template, input, { container })
 preview.close()
 
-const { warnings } = await renderer.print(template, input, { timeoutMs: 30000 })
+const { warnings } = await renderer.print(template, input, {
+  target: 'browser',
+  timeoutMs: 30000,
+})
 ```
 
-`print()` resolve 后即可 `dispose()`（打印对话框已调起）；预览窗口打开期间 `dispose()` 会关闭预览。`print()` 返回成功不代表设备出纸。
+`createPrinter({ printTargets })` 可注册外部目标，目标选择与返回值规则同 [`studio.print()`](./output#print)。
+
+浏览器目标的 `print()` resolve 后即可 `dispose()`（打印对话框已调起）；预览窗口打开期间 `dispose()` 会关闭预览。`print()` 返回成功不代表设备出纸。

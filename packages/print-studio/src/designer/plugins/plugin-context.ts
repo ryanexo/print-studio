@@ -11,10 +11,16 @@ import type { PanelDefinition } from '@/designer/stores/panel-store'
 import type { TemplateLibraryProvider } from '@/designer/template-library/types'
 import type { PluginGuideTarget } from '@/designer/tutorials/guide-registry'
 import type { PluginLocale } from '@/locales/plugin-locales'
+import type { PrintTarget } from '@/runtime/print-target'
 
 import { deserializeDocument } from '@/core/document-model'
 import { downloadBlob } from '@/designer/services/file-service'
 import { registerPluginLocale } from '@/locales/plugin-locales'
+import {
+  isPrintTarget,
+  PRINT_TARGET_POINT,
+  validatePrintTargets,
+} from '@/runtime/print-target'
 
 import type { ExtensionContribution, ExtensionKind } from './extension-points'
 import type { PluginCanvas } from './plugin-canvas'
@@ -222,6 +228,22 @@ export function installHostExtensionPoints(host: EditorContext): void {
       })
     }
   }
+  host.extensions.define<PrintTarget>({
+    apiVersion: '1.0',
+    id: PRINT_TARGET_POINT,
+    kind: 'data',
+    mount(target) {
+      validatePrintTargets([
+        ...host.extensions
+          .list<PrintTarget>(PRINT_TARGET_POINT)
+          .map((entry) => entry.value),
+        target,
+      ])
+      return () => {}
+    },
+    permission: 'printing',
+    validate: isPrintTarget,
+  })
   host.extensions.define<PluginToolHint>({
     apiVersion: '1.0',
     id: 'designer.tool.hint',

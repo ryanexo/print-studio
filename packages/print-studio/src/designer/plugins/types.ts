@@ -26,7 +26,7 @@ export interface DesignerPluginFactory<Options> {
  * 插件权限：PluginContext 各能力按清单 `permissions` 放行，未声明的访问抛错。
  *
  * 全集为 `canvas / commands / data / document:read / document:write / events /
- * locales / panels / preferences / rendering / templates / ui`。
+ * locales / panels / preferences / printing / rendering / templates / ui`。
  */
 export type PluginPermission =
   | 'canvas'
@@ -38,6 +38,7 @@ export type PluginPermission =
   | 'locales'
   | 'panels'
   | 'preferences'
+  | 'printing'
   | 'rendering'
   | 'templates'
   | 'ui'

@@ -545,9 +545,6 @@ importers:
 
   packages/print-studio:
     dependencies:
-      '@printstack/print-protocol':
-        specifier: workspace:*
-        version: link:../print-protocol
       '@printstack/ui':
         specifier: workspace:*
         version: link:../ui

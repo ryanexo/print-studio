@@ -106,6 +106,8 @@ const plugin = definePlugin({
 
 插件需要临时占用工具提示栏时，可通过 `ctx.extensions.contribute` 向 `designer.tool.hint` 注册函数（`apiVersion: '1.0'`，需要 `panels` 权限）。函数返回字符串时覆盖默认提示，返回 `undefined` 时让出；多个贡献按 `order` 从小到大取首个有效结果，插件卸载后自动移除。
 
+`designer.print.targets` 接收 `PrintTarget`，需 `printing` 权限。投稿值包含目标 `id`、可选 `default` 和 `print({ document, input, options })`。目标 ID 必须唯一，`browser` 由宿主保留，每个实例最多注册一个默认目标。卸载插件时自动移除。
+
 教程目标通过 `designer.guide.target` 注册。目标使用稳定 ID 提供元素查找，并可实现 `ensureMounted`、`ensureVisible` 和 `waitForElement`，用于在面板折叠、弹层关闭或目标尚未挂载时恢复界面。异步方法应监听传入的 `signal`，在取消或超时时停止后续操作。教程步骤只引用目标 ID 与参数，不直接依赖组件 CSS 结构。该扩展点需要 `panels` 权限，插件卸载时自动移除目标。
 
 `canPaginate(node)` 可按实例关闭分页能力，并使未被跟随块引用的元素保留静态定位；缺省随 `paginate` 启用。`inlineEditable.enabled(node)` 可按实例关闭内联编辑。
@@ -197,7 +199,7 @@ await studio.use(myPlugin) // 安装并启用；已安装时重新启用
 />
 
 - 内置插件使用 `DesignerPlugin`（setup 接收编辑器上下文），由宿主装配层登记；业务插件必须带 `manifest`。
-- 权限：`ctx` 各能力按清单 `permissions` 放行，全集为 `canvas / commands / data / document:read / document:write / events / locales / panels / preferences / rendering / templates / ui`。例如 `ctx.canvas.registerElement` 需要 `canvas` + `document:write`。
+- 权限：`ctx` 各能力按清单 `permissions` 放行，全集为 `canvas / commands / data / document:read / document:write / events / locales / panels / preferences / printing / rendering / templates / ui`。例如 `ctx.canvas.registerElement` 需要 `canvas` + `document:write`。
 - 沙箱：`createSandboxedPlugin({ manifest, url, timeoutMs? })` 把插件隔离到 opaque-origin iframe 执行（`url` 须为 HTTP(S) 模块地址），只通过结构化消息注册命令、执行授权命令和访问文档快照。
 - 插件文案：插件可在自身包内保存 JSON，用 `createPluginLocale(id, messages)` 创建命名空间语言包；`id` 必须与插件清单一致。插件在 `setup` 中通过 `ctx.locales.register(resource)` 注册（需 `locales` 权限），插件停用或卸载时自动释放该注册。同一插件的其他注册仍然有效；同 ID 语言包以最后注册的该语言包为准。也可通过 `registerPluginLocale(resource)` 独立注册，调用其返回函数注销。`resource.trans(key, params, fallback)` 可指定找不到译文时的默认文案。
 

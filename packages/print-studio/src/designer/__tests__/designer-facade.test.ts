@@ -2,6 +2,8 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, effectScope, h, nextTick, provide } from 'vue'
 
+import type { PrintTargetRequest } from '@/runtime/print-target'
+
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
 
@@ -197,6 +199,60 @@ describe('designer facade', () => {
     await ps.print()
     expect(print).toHaveBeenCalledOnce()
     off()
+  })
+
+  it('dispatches the print command to the plugin with snapshots and restores browser output on uninstall', async () => {
+    const studio = createStudio()
+    const context = getDesignerContext(studio)
+    const listener = vi.fn()
+    const off = studio.events.on('*', listener)
+    const print = vi.fn(async ({ document, input }: PrintTargetRequest) => {
+      document.name = 'Mutated snapshot'
+      input.value = 2
+      return { jobId: 'job-1' }
+    })
+    const templateName = studio.document.data.name
+    const input = { value: 1 }
+    try {
+      await studio.plugins.use({
+        manifest: {
+          apiVersion: '1.0',
+          id: 'test-printer',
+          permissions: ['printing'],
+          version: '1.0.0',
+        },
+        setup(ctx) {
+          ctx.extensions.contribute({
+            apiVersion: '1.0',
+            id: 'external',
+            point: 'designer.print.targets',
+            value: { default: true, id: 'external', print },
+          })
+        },
+      })
+      await expect(studio.print(input)).resolves.toEqual({ jobId: 'job-1' })
+      expect(print.mock.calls[0]?.[0].options.target).toBe('external')
+      expect(studio.document.data.name).toBe(templateName)
+      expect(input.value).toBe(1)
+      expect(listener.mock.calls.map(([name]) => name)).toEqual(
+        expect.arrayContaining(['command:before', 'command:after']),
+      )
+      if (!context.output) {
+        throw new Error('Missing browser output')
+      }
+      const browserPrint = vi
+        .spyOn(context.output, 'print')
+        .mockResolvedValue([])
+      await expect(studio.print(input, { target: 'browser' })).resolves.toEqual(
+        { warnings: [] },
+      )
+      await studio.plugins.uninstall('test-printer')
+      await expect(studio.print(input)).resolves.toEqual({ warnings: [] })
+      expect(browserPrint).toHaveBeenCalledTimes(2)
+      expect(print).toHaveBeenCalledOnce()
+    } finally {
+      off()
+    }
   })
 
   it('captures failures, respects externally owned contexts, and disposes owned scopes', async () => {

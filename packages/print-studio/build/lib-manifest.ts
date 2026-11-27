@@ -1,5 +1,3 @@
-import protocolManifest from '@printstack/print-protocol/package.json' with { type: 'json' }
-
 const externalDependencies = {
   pinia: '^4.1.0',
   'tdesign-icons-vue-next': '^0.4.12',
@@ -25,7 +23,6 @@ function createLibExport(importPath: string, typesPath: string) {
 export function createLibManifest(version: string) {
   return {
     dependencies: {
-      '@printstack/print-protocol': protocolManifest.version,
       '@vueuse/core': '^15.0.0',
       ...externalDependencies,
       'pdf-lib': '^1.17.1',
@@ -36,7 +33,6 @@ export function createLibManifest(version: string) {
       'Print Studio —— Web 打印，从此简单。轻量级 Web 打印解决方案：可视化设计模板、绑定业务数据，即可预览、打印并导出 HTML / PDF。',
     exports: {
       '.': createLibExport('./index.js', './index.d.ts'),
-      './client': createLibExport('./client.js', './client.d.ts'),
       './core': createLibExport('./core.js', './core/index.d.ts'),
       './design-system.css': './styles/design-system.css',
       './designer': createLibExport('./designer.js', './designer.d.ts'),

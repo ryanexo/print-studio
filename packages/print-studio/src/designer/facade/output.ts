@@ -6,6 +6,10 @@ import type {
 } from '@/parser'
 import type { BrowserOutputOptions } from '@/runtime/browser-output'
 import type { createDocumentOutput } from '@/runtime/document-output'
+import type {
+  PrintTargetOptions,
+  PrintTargetResult,
+} from '@/runtime/print-target'
 
 import type { FacadeAccess } from './entities'
 
@@ -42,6 +46,22 @@ export function createOutputFacade(access: FacadeAccess) {
     )
   }
 
+  /** 经输出命令调用显式或默认的打印目标。 */
+  function print<T extends string>(
+    input: Record<string, unknown> | undefined,
+    options: PrintTargetOptions<NoInfer<T>> & { target: T },
+  ): Promise<PrintTargetResult<T>>
+  function print(
+    input?: Record<string, unknown>,
+    options?: BrowserOutputOptions & { target?: undefined },
+  ): Promise<unknown>
+  function print(
+    input?: Record<string, unknown>,
+    options?: BrowserOutputOptions & { target?: string },
+  ) {
+    return access.command<Promise<unknown>>('output.print', input, options)
+  }
+
   return {
     export: {
       html: toHTML,
@@ -52,10 +72,7 @@ export function createOutputFacade(access: FacadeAccess) {
       access.command<
         ReturnType<ReturnType<typeof createDocumentOutput>['preview']>
       >('output.preview', input, options),
-    print: (input?: Record<string, unknown>, options?: BrowserOutputOptions) =>
-      access.command<
-        ReturnType<ReturnType<typeof createDocumentOutput>['print']>
-      >('output.print', input, options),
+    print,
     toHTML,
     toPDF,
   }
