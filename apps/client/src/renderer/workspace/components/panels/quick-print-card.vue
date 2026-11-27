@@ -2,7 +2,7 @@
 import type { UploadInstanceFunctions } from 'tdesign-vue-next'
 
 import { v7 as uuidv7 } from 'uuid'
-import { nextTick, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import type {
   DesktopDialogResult,
@@ -14,9 +14,14 @@ import ClientIcon from '@/renderer/ui/client-icon.vue'
 import { useInteraction } from '@/renderer/workspace/interaction'
 
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
+import type { QuickPrintTemplate } from '../../quick-print'
 
 import { isListedPrinter } from '../../job-console'
-import { quickPrintMaxMiB, readQuickPrintTemplate } from '../../quick-print'
+import {
+  quickPrintMaxMiB,
+  QuickPrintTemplateError,
+  readQuickPrintTemplate,
+} from '../../quick-print'
 import OverviewCard from './overview-card.vue'
 
 /** 选择本地模板后打开分步引导弹层，完成数据输入、打印参数与确认提交。 */
@@ -28,6 +33,7 @@ const {
   lastQuickPrint,
   printers,
   printersStatus,
+  quickPrintDraft,
   refreshPrinters,
   requestedJobId,
   run,
@@ -36,17 +42,25 @@ const {
 const picker = ref<{ $el: HTMLButtonElement }>()
 const fileInput = ref<UploadInstanceFunctions>()
 const uploadKey = ref(0)
-// 保持模板为普通对象，避免 Vue 代理无法经 IPC 结构化克隆。
-const file = shallowRef<Awaited<ReturnType<typeof readQuickPrintTemplate>>>()
-const inputSource = ref('')
-const printOptions = shallowRef<QuickPrintDialogResult['options']>()
-const printerName = ref('')
-const copies = ref<number | string>(lastQuickPrint.value?.copies ?? 1)
+const {
+  copies,
+  file,
+  inputSource,
+  opening,
+  printerName,
+  printOptions,
+  submittedId,
+} = quickPrintDraft
+const resume = ref<{ $el: HTMLButtonElement }>()
 const reading = ref(false)
+const busy = computed(() => reading.value || opening.value)
 const error = ref('')
-const submittedId = ref('')
-const opening = ref(false)
 const { dialog } = useInteraction()
+let disposed = false
+
+onBeforeUnmount(() => {
+  disposed = true
+})
 watch(
   [printers, printersStatus],
   () => {
@@ -65,35 +79,47 @@ watch(
   { immediate: true },
 )
 
-/** 文件读取结束后把焦点还给文件选择器。 */
-async function focusPicker(): Promise<void> {
+/** 将焦点还给当前仍可用的模板入口。 */
+async function focusTemplateAction(): Promise<void> {
   await nextTick()
-  picker.value?.$el.focus()
+  if (!disposed) {
+    const action = file.value ? resume.value : picker.value
+    action?.$el.focus()
+  }
 }
 
 /** 读取文件前保留旧草稿；成功后打开引导弹层，失败时原文件仍可继续。 */
 async function selectFiles(files: File[]): Promise<void> {
-  if (!files.length || reading.value) {
+  if (!files.length || busy.value) {
     return
   }
   reading.value = true
   error.value = ''
-  let loaded = false
+  let template: QuickPrintTemplate | undefined
   try {
-    file.value = await readQuickPrintTemplate(files)
-    submittedId.value = ''
-    loaded = true
+    template = await readQuickPrintTemplate(files)
   } catch (cause) {
-    error.value = (cause as Error).message
+    if (cause instanceof QuickPrintTemplateError) {
+      error.value = cause.message
+    } else {
+      console.error('Quick print template read failed', cause)
+      error.value = trans('client.quickPrint.readError')
+    }
   } finally {
     reading.value = false
     uploadKey.value++
-    if (loaded) {
-      await openDialog()
-    } else {
-      await focusPicker()
-    }
   }
+
+  if (disposed) {
+    return
+  }
+  if (!template) {
+    await focusTemplateAction()
+    return
+  }
+  file.value = template
+  submittedId.value = ''
+  await openDialog()
 }
 
 /** 保留文件选择器的 accept 提示；拖放混入其他文件时拒绝整批。 */
@@ -106,7 +132,7 @@ function handleDrop({ e }: { e: DragEvent }): void {
 
 /** 从键盘或鼠标打开系统文件选择器；取消时不更改草稿。 */
 function chooseFile(): void {
-  if (!reading.value) {
+  if (!busy.value) {
     fileInput.value?.triggerUpload()
   }
 }
@@ -121,7 +147,7 @@ function isDraft(
 /** 打开分步引导弹层；确认后清空草稿，取消时保留输入供继续。 */
 async function openDialog(): Promise<void> {
   const template = file.value
-  if (!template || opening.value || reading.value) {
+  if (!template || busy.value) {
     return
   }
   opening.value = true
@@ -130,7 +156,7 @@ async function openDialog(): Promise<void> {
       id: uuidv7(),
       kind: 'quick-print',
       request: {
-        copies: Number(copies.value) || 1,
+        copies: copies.value,
         inputSource: inputSource.value,
         options: printOptions.value,
         printerName: printerName.value,
@@ -163,10 +189,13 @@ async function openDialog(): Promise<void> {
       file.value = undefined
       printOptions.value = undefined
       error.value = ''
-      await focusPicker()
     }
+  } catch (cause) {
+    console.error('Quick print dialog failed', cause)
+    error.value = trans('client.quickPrint.openError')
   } finally {
     opening.value = false
+    await focusTemplateAction()
   }
 }
 
@@ -176,14 +205,14 @@ function clearDraft(): void {
   inputSource.value = ''
   printOptions.value = undefined
   error.value = ''
-  void focusPicker()
+  void focusTemplateAction()
 }
 
 /** 移除模板文件，保留输入数据草稿。 */
 function removeTemplate(): void {
   file.value = undefined
   error.value = ''
-  void focusPicker()
+  void focusTemplateAction()
 }
 
 /** 在任务列表中打开最近从快速打印提交的任务。 */
@@ -205,7 +234,7 @@ defineExpose({ chooseFile })
     <template #actions>
       <t-button
         variant="text"
-        :disabled="reading || (!file && !inputSource)"
+        :disabled="busy || (!file && !inputSource && !printOptions)"
         @click="clearDraft"
       >
         {{ trans('client.quickPrint.clear') }}
@@ -234,7 +263,7 @@ defineExpose({ chooseFile })
         theme="custom"
         draggable
         :files="[]"
-        :disabled="reading"
+        :disabled="busy"
         :auto-upload="false"
         @drop="handleDrop"
         @select-change="selectFiles"
@@ -269,21 +298,33 @@ defineExpose({ chooseFile })
         </template>
       </t-upload>
       <div v-if="file" class="flex min-w-0 items-center gap-2">
-        <button
-          type="button"
-          class="flex min-w-0 flex-1 items-center gap-2 rounded-client-control px-2 py-1 text-left hover:bg-panel-2"
+        <t-button
+          ref="resume"
+          variant="text"
+          class="min-w-0 flex-1 justify-start overflow-hidden [&_.t-button__text]:min-w-0"
+          :disabled="busy"
           :title="file.name"
           :aria-label="`${file.name} · ${trans('client.quickPrint.resume')}`"
           @click="openDialog"
         >
-          <client-icon class="size-4 shrink-0" name="print" />
-          <span class="truncate">{{ file.name }}</span>
-          <client-icon class="size-4 shrink-0 text-ink-dim" name="chevron" />
-        </button>
-        <t-button size="small" variant="text" @click="chooseFile">
+          <template #icon>
+            <client-icon class="size-4 shrink-0" name="print" />
+          </template>
+          <span class="block truncate">{{ file.name }}</span>
+          <template #suffix>
+            <client-icon class="size-4 text-ink-dim" name="chevron" />
+          </template>
+        </t-button>
+        <t-button
+          :disabled="busy"
+          size="small"
+          variant="text"
+          @click="chooseFile"
+        >
           {{ trans('client.quickPrint.replace') }}
         </t-button>
         <t-button
+          :disabled="busy"
           shape="square"
           size="small"
           variant="text"

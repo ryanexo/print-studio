@@ -7,6 +7,7 @@ import type {
   RuntimeEvents,
 } from './runtime-services'
 
+import { createIpcManager } from '../interaction/ipc-manager'
 import { registerDesktopServices, registerWorkspace } from './desktop-runtime'
 import { registerPrintingServices } from './printing-runtime'
 import { createServiceContainer } from './service-container'
@@ -17,9 +18,11 @@ export function createClientRuntime(
   options: ClientRuntimeOptions = {},
 ) {
   const startup = new AbortController()
-  const services = createServiceContainer<ClientServices>()
+  const ipc = createIpcManager()
+  const services = createServiceContainer<ClientServices>(() => ipc.dispose())
   const events: RuntimeEvents = new EventEmitter()
 
+  services.register('ipc', [], () => ipc)
   registerDesktopServices(services, environment, events)
   registerPrintingServices(services, environment, options, events)
   registerWorkspace(services, startup.signal)

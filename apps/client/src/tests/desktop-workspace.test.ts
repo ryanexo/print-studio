@@ -258,8 +258,8 @@ describe('desktop workspace', () => {
     })
   })
 
-  it('validates pasted input before submitting a selected template', async () => {
-    const { container, desktop, workspace } = await createFixture()
+  it('preserves a quick print draft across pages and lets users correct an oversized request', async () => {
+    const { container, desktop, router, workspace } = await createFixture()
     await workspace.refreshPrinters(true)
     const card = findControl<HTMLElement>(
       container,
@@ -315,13 +315,76 @@ describe('desktop workspace', () => {
     input.dispatchEvent(new Event('change', { bubbles: true }))
     await nextTick()
     expect(input.getAttribute('aria-invalid')).toBeNull()
-    clickButton(dialog, '下一步')
+    clickButton(dialog, '取消')
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        card.querySelector('button[title="label.json"]'),
+      ),
+    )
+    await router.push({ name: 'printers' })
     await nextTick()
-    // 打印参数步骤使用默认打印机和份数，直接进入确认步骤提交。
-    clickButton(dialog, '下一步')
+    expect(card.isConnected).toBe(false)
+    await router.push({ name: 'overview' })
     await nextTick()
-    clickButton(dialog, '打开打印预览')
-    await vi.waitFor(() => expect(card.textContent).toContain('已加入打印队列'))
+    const reopenedCard = findControl<HTMLElement>(
+      container,
+      '[aria-labelledby="client-quick-print-title"]',
+    )
+    expect(reopenedCard.textContent).toContain('label.json')
+    findControl<HTMLButtonElement>(
+      reopenedCard,
+      'button[title="label.json"]',
+    ).click()
+    await nextTick()
+    const reopenedDialog = findControl<HTMLElement>(
+      document.body,
+      '.client-dialog-card',
+    )
+    const restoredInput = findControl<HTMLTextAreaElement>(
+      reopenedDialog,
+      '#client-quick-input',
+    )
+    expect(restoredInput.value).toBe('{"name":"测试"}')
+    restoredInput.value = JSON.stringify({ data: '样'.repeat(2 * 1024 ** 2) })
+    restoredInput.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    clickButton(reopenedDialog, '下一步')
+    await nextTick()
+    clickButton(reopenedDialog, '下一步')
+    await nextTick()
+    clickButton(reopenedDialog, '打开打印预览')
+    await vi.waitFor(() =>
+      expect(reopenedDialog.textContent).toContain('请返回减少输入数据'),
+    )
+    expect(desktop.submit).not.toHaveBeenCalled()
+    clickButton(reopenedDialog, '上一步')
+    await nextTick()
+    clickButton(reopenedDialog, '上一步')
+    await nextTick()
+    const correctedInput = findControl<HTMLTextAreaElement>(
+      reopenedDialog,
+      '#client-quick-input',
+    )
+    expect(document.activeElement).toBe(correctedInput)
+    correctedInput.value = '{"name":"测试"}'
+    correctedInput.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    clickButton(reopenedDialog, '下一步')
+    await nextTick()
+    clickButton(reopenedDialog, '下一步')
+    await nextTick()
+    clickButton(reopenedDialog, '打开打印预览')
+    await vi.waitFor(() =>
+      expect(reopenedCard.textContent).toContain('已加入打印队列'),
+    )
+    await router.push({ name: 'printers' })
+    await router.push({ name: 'overview' })
+    const finalCard = findControl<HTMLElement>(
+      container,
+      '[aria-labelledby="client-quick-print-title"]',
+    )
+    expect(finalCard.textContent).toContain('已加入打印队列')
+    expect(finalCard.textContent).not.toContain('label.json')
     expect(desktop.submit).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         document: template,

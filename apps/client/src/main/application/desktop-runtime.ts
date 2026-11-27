@@ -12,7 +12,6 @@ import { createDiagnosticLog } from '../infrastructure/diagnostics/log'
 import { createPreferenceStore } from '../infrastructure/storage/preferences'
 import { createDesktopWindow } from '../interaction/desktop-window'
 import { registerDesktopIpc } from '../interaction/ipc'
-import { createIpcManager } from '../interaction/ipc-manager'
 import { createNotificationManager } from '../interaction/notification-manager'
 import { createDesktopTray } from '../interaction/tray'
 import { createWindowManager } from '../interaction/window-manager'
@@ -26,7 +25,6 @@ export function registerDesktopServices(
   events: RuntimeEvents,
 ): void {
   const { requestQuit, root, userData } = environment
-  services.register('ipc', [], createIpcManager, (ipc) => ipc.dispose())
   services.register('diagnostics', [], () =>
     createDiagnosticLog(join(userData, 'logs')),
   )

@@ -48,8 +48,8 @@ export interface PrintContent {
   type: 'html' | 'pdf'
 }
 
-/** 可在打印参数中使用的标准纸型。 */
-export const paperNames = [
+/** 可在打印参数中使用的只读标准纸型列表。 */
+export const paperNames = Object.freeze([
   'A0',
   'A1',
   'A2',
@@ -60,7 +60,7 @@ export const paperNames = [
   'Legal',
   'Letter',
   'Tabloid',
-] as const
+] as const)
 
 const printModes = ['preview', 'silent'] as const
 const paperOrientations = ['portrait', 'landscape'] as const
@@ -208,7 +208,10 @@ function parseScaling(value: unknown): PrintScaling | undefined {
   return Object.hasOwn(scaling, 'percent') ? invalid() : { mode }
 }
 
-/** 校验可选执行参数。 */
+/**
+ * 校验执行参数对象，合并重叠或相邻页码范围，不填充默认值。
+ * @throws 参数无效时抛出 `INVALID_PARAMS`。
+ */
 export function parsePrintSettings(value: unknown): PrintSettings {
   const settings = record(value)
   if (
@@ -236,7 +239,10 @@ export function parsePrintSettings(value: unknown): PrintSettings {
   )
 }
 
-/** 返回按源页序排列的 1 基页码；越界或与奇偶筛选的交集为空时拒绝。 */
+/**
+ * 根据实际分页后的正整数页数和可选筛选条件，返回按源页序排列的 1 基页码。
+ * @throws 页数、范围或奇偶筛选无效，或筛选结果为空时抛出 `INVALID_PARAMS`。
+ */
 export function selectPrintPages(
   pageCount: number,
   settings: PrintSettings = {},
@@ -245,7 +251,7 @@ export function selectPrintPages(
   const ranges = parsePageRanges(settings.pageRanges) ?? [
     { from: 1, to: pageCount },
   ]
-  const parity = settings.pageParity ?? 'all'
+  const parity = optionalChoice(settings.pageParity, pageParities) ?? 'all'
   const remainder = parity === 'even' ? 0 : 1
   const selected: number[] = []
   for (const { from, to } of ranges) {

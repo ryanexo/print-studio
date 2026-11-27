@@ -1,5 +1,7 @@
-/** 装配和关闭有明确启动顺序的主进程服务。 */
-export function createServiceContainer<Services extends object>() {
+/** 装配和关闭主进程服务；释放服务前可先断开外部请求入口。 */
+export function createServiceContainer<Services extends object>(
+  beforeRelease?: () => Promise<void> | void,
+) {
   const registrations: {
     activate(): Promise<void>
     name: keyof Services
@@ -71,6 +73,11 @@ export function createServiceContainer<Services extends object>() {
   /** 逆序释放已创建的服务，并汇总全部释放错误。 */
   async function release(): Promise<void> {
     const errors: unknown[] = []
+    try {
+      await beforeRelease?.()
+    } catch (error) {
+      errors.push(error)
+    }
     for (const entry of disposals.splice(0).reverse()) {
       try {
         await entry.dispose()

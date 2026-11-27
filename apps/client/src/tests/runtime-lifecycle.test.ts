@@ -183,6 +183,29 @@ describe('service container lifecycle', () => {
     expect(events).toEqual(['server', 'queue', 'repository'])
   })
 
+  it('releases services even when disconnecting external requests fails', async () => {
+    const events: string[] = []
+    const cleanupError = new Error('Could not disconnect requests')
+    const services = createServiceContainer<TestServices>(() => {
+      events.push('ingress')
+      throw cleanupError
+    })
+    services.register(
+      'repository',
+      [],
+      () => {
+        return { close: () => events.push('repository') }
+      },
+      (repository) => repository.close(),
+    )
+    await services.start()
+
+    const shutdown = services.close()
+    await expect(shutdown).rejects.toMatchObject({ errors: [cleanupError] })
+    expect(services.close()).toBe(shutdown)
+    expect(events).toEqual(['ingress', 'repository'])
+  })
+
   it('waits for an in-flight factory and stops starting additional services', async () => {
     const events: string[] = []
     const services = createServiceContainer<TestServices>()

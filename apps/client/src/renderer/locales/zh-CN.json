@@ -501,6 +501,7 @@
     "quickPrint": {
       "title": "快速打印",
       "dialogTitle": "完成快速打印",
+      "openError": "无法打开快速打印，请重试",
       "stepInput": "输入数据",
       "stepParams": "打印参数",
       "stepConfirm": "确认打印",
@@ -526,7 +527,7 @@
       "input": "输入数据（JSON）",
       "inputHint": "粘贴模板所需的 JSON 对象；没有变量时填写 {empty}。",
       "invalidInput": "请输入有效的 JSON 对象，不能是数组或其他值。",
-      "requestTooLarge": "模板和输入数据组成的打印请求超过 {size} MB 限制",
+      "requestTooLarge": "打印请求超过 {size} MB。请返回减少输入数据，或取消后更换较小的模板。",
       "openPreview": "打开打印预览"
     },
     "printPreview": {

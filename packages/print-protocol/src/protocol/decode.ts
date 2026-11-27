@@ -38,9 +38,17 @@ export function integer(
 }
 
 export function array<T>(value: unknown, parse: (item: unknown) => T): T[] {
-  return Array.isArray(value)
-    ? value.map((item: unknown) => parse(item))
-    : invalid()
+  if (!Array.isArray(value)) {
+    return invalid()
+  }
+  const parsed: T[] = []
+  for (let index = 0; index < value.length; index += 1) {
+    if (!Object.hasOwn(value, index)) {
+      invalid()
+    }
+    parsed.push(parse(value[index]))
+  }
+  return parsed
 }
 
 export function empty(value: unknown): Record<string, never> {

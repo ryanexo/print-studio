@@ -53,7 +53,7 @@ const latest = await connection.getJob(job.id)
 
 `listPrinters()` 返回可迭代的 `Printers` 数组；`find()` 支持正则匹配系统名称或显示名称，也支持数组谓词；`default()`、`index(index)` 和 `at(index)` 分别获取系统默认打印机或指定位置的打印机，找不到时返回 `undefined`；索引方法支持负数倒数。每台 `Printer` 的 `submit()` 和 `connection.submit()` 接受相同参数。`copies` 默认 1。`connection.submit()` 使用系统默认打印机；没有默认打印机或无法读取默认项时唤起桌面客户端选择，取消或 120 秒内未选择时分别返回 `PRINTER_SELECTION_CANCELLED` 或 `PRINTER_SELECTION_EXPIRED`。选择仅用于本次提交。
 
-`submit()` 可传入 `template` 或 `{ content: { type, data } }`，二者互斥。`type` 为 `html` 或 `pdf`，`data` 对应 UTF-8 HTML 或 PDF 字节的 Base64 编码。`options` 可指定灰度、选页、打印比例、双面、纸张和方向。默认在桌面端预览并等待确认；设置 `options.mode: 'silent'` 跳过预览。
+`submit()` 可传入 `template` 或 `{ content: { type, data } }`，二者互斥。`type` 为 `html` 或 `pdf`，`data` 对应 UTF-8 HTML 或 PDF 字节的 Base64 编码。`options` 可指定灰度、选页、打印比例、双面、纸张和方向。默认在桌面端预览并等待确认；设置 `options.mode: 'silent'` 跳过预览。PDF 排版只处理所选页面上设置了打印标志且未隐藏的批注。表单控件使用已有外观，若无法保留控件或其他可打印批注（如印章），任务将失败。请先在 PDF 工具中展平相关表单或批注再提交。
 
 SDK 使用桌面端签发的提交令牌。等待提交响应超时或断线时，SDK 复用同一去重键重试，令牌失效时重新预留令牌；`autoReconnect: false` 时断线不会触发自动重连。结果仍未确认时，可用 `listPendingSubmissions()` 查询待确认去重键及打印机，使用原请求、原打印机和同一 `idempotencyKey` 重试；省略键会生成新键。确认无需恢复时可用 `forgetPendingSubmission(key)` 删除待确认记录。
 

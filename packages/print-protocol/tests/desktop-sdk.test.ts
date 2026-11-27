@@ -229,6 +229,18 @@ describe('desktop SDK over text transport', () => {
           error: { code: 'SUBMISSION_TOKEN_INVALID' },
         })
       }
+      for (const options of [
+        { scaleFactor: 125 },
+        { pageParity: 'first' },
+        { scaling: { mode: 'custom', percent: 201 } },
+      ]) {
+        await expect(
+          send('invalid-settings', 'jobs.submit', {
+            request: { ...request, options },
+            token,
+          }),
+        ).resolves.toMatchObject({ error: { code: 'INVALID_PARAMS' } })
+      }
       // 去重键属于请求体；顶层附带仍被拒绝。
       await expect(
         send('legacy-outer', 'jobs.submit', {
@@ -1650,6 +1662,13 @@ describe('desktop SDK over text transport', () => {
       updatedAt: 3,
       warnings: [],
     }
+    const previewing: PrintJob = {
+      ...submitting,
+      id: 'job-3',
+      sequence: 4,
+      status: 'previewing',
+    }
+    const jobs = [canceled, submitting, previewing]
     let { openTransport, service } = makeService({
       cancelJob: (trustId, id) => {
         if (trustId !== 'trust-1') {
@@ -1661,15 +1680,14 @@ describe('desktop SDK over text transport', () => {
         return id === canceled.id ? canceled : null
       },
       getJob: (trustId, id) => {
-        return trustId === 'trust-1' &&
-          [canceled.id, submitting.id].includes(id)
-          ? id === canceled.id
-            ? canceled
-            : submitting
+        return trustId === 'trust-1'
+          ? (jobs.find((entry) => entry.id === id) ?? null)
           : null
       },
       listJobs: (trustId, params) => {
-        const jobs = trustId === 'trust-1' ? [canceled, submitting] : []
+        if (trustId !== 'trust-1') {
+          return []
+        }
         return params.status
           ? jobs.filter((entry) => entry.status === params.status)
           : jobs
@@ -1683,7 +1701,11 @@ describe('desktop SDK over text transport', () => {
     try {
       await client.connect()
       await client.pair(service.createPairing().code)
-      await expect(client.listJobs()).resolves.toHaveLength(2)
+      await expect(client.listJobs()).resolves.toEqual(jobs)
+      await expect(client.getJob(previewing.id)).resolves.toEqual(previewing)
+      await expect(client.listJobs({ status: 'previewing' })).resolves.toEqual([
+        previewing,
+      ])
       await expect(
         client.listJobs({ limit: 1, status: 'submitting' }),
       ).resolves.toEqual([submitting])

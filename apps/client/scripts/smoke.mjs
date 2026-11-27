@@ -339,20 +339,44 @@ try {
     name: 'invalid.json',
   })
   await quickPrint.getByText('文件不是有效的打印模板 JSON').waitFor()
+  await app.evaluate(({ BrowserWindow }, id) => {
+    BrowserWindow.fromId(id)?.setSize(960, 600)
+  }, mainWindowId)
+  const longTemplateName = `${'标签模板'.repeat(35)}.json`
   await templatePicker.setInputFiles({
     buffer: Buffer.from(template),
     mimeType: 'application/json',
-    name: 'draft.json',
+    name: longTemplateName,
   })
   await quickWizard.waitFor()
+  await window.waitForFunction(() => {
+    const input = document.querySelector('#client-quick-input')
+    const modal = input?.closest('.client-dialog-card')
+    if (!modal || !input) return false
+    const bounds = modal.getBoundingClientRect()
+    return (
+      document.activeElement === input &&
+      bounds.left >= 0 &&
+      bounds.right <= innerWidth
+    )
+  })
   await inputData.fill('{"name":"Smoke"}')
   if ((await window.evaluate(() => window.desktop.listJobs())).length) {
     throw new Error(
       'Picking a template and editing JSON must not submit a print job',
     )
   }
-  await quickWizard.getByRole('button', { name: '取消' }).click()
-  await quickPrint.getByText('draft.json').click()
+  await window.keyboard.press('Escape')
+  await quickWizard.waitFor({ state: 'hidden' })
+  const resumeDraft = quickPrint.getByRole('button', { name: /继续/ })
+  await window.waitForFunction((name) => {
+    const focused = document.activeElement
+    return (
+      focused?.getAttribute('title') === name &&
+      document.documentElement.scrollWidth <= innerWidth
+    )
+  }, longTemplateName)
+  await resumeDraft.press('Enter')
   if ((await inputData.inputValue()) !== '{"name":"Smoke"}') {
     throw new Error('Canceling quick print must preserve the JSON draft')
   }
@@ -379,6 +403,7 @@ try {
   await quickPrint.getByText('dropped.json').waitFor()
   await quickPrint.getByRole('button', { name: '清空草稿' }).click()
   await app.evaluate(({ BrowserWindow }, id) => {
+    BrowserWindow.fromId(id)?.setSize(1440, 900)
     BrowserWindow.fromId(id)?.minimize()
   }, mainWindowId)
   await promisify(execFile)(

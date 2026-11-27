@@ -5,6 +5,7 @@ import { selectPrintPages } from '@printstack/print-protocol'
 import { degrees, PageSizes, PDFDocument } from 'pdf-lib'
 
 import { PrintPreparationError } from '../../core/queue'
+import { preparePrintAnnotations } from './print-pdf-annotations'
 
 /** PDF 和物理纸张共用的点尺寸（72 点等于 1 英寸）。 */
 export interface SheetSize {
@@ -146,16 +147,13 @@ export async function composePrintPdf(
     )
   }
 
-  // 展平表单以保留其可打印外观，不把交互控件带入打印产物。
-  if (source.catalog.getAcroForm()) {
-    source.getForm().flatten({ updateFieldAppearances: false })
-  }
   const output = await PDFDocument.create()
   const paper = namedSheet(settings)
   const scaling = settings.scaling ?? { mode: 'actual' }
   let sheet: SheetSize | undefined
   for (const number of pages) {
     const page = source.getPage(number - 1)
+    preparePrintAnnotations(page, number)
     const { size } = describePage(page)
     const targetSize = paper ?? size
     const orientation =

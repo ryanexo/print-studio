@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { parsePrintSettings, selectPrintPages } from '../src/index.js'
+import {
+  paperNames,
+  parsePrintSettings,
+  selectPrintPages,
+} from '../src/index.js'
 
 describe('print settings', () => {
   it('normalizes ranges and preserves mutually exclusive print modes and scaling', () => {
@@ -43,7 +47,32 @@ describe('print settings', () => {
     { scaling: { mode: 'custom', percent: 201 } },
     { scaling: { mode: 'actual', percent: 100 } },
   ])('rejects invalid print settings %j', (options) => {
-    expect(() => parsePrintSettings(options)).toThrow()
+    expect(() => parsePrintSettings(options)).toThrow(
+      expect.objectContaining({ code: 'INVALID_PARAMS' }),
+    )
+  })
+
+  it('rejects sparse page ranges during decoding and selection', () => {
+    const options = { pageRanges: [{ from: 1, to: 1 }] }
+    options.pageRanges.length = 2
+    const error = expect.objectContaining({ code: 'INVALID_PARAMS' })
+    expect(() => parsePrintSettings(options)).toThrow(error)
+    expect(() => selectPrintPages(3, options)).toThrow(error)
+  })
+
+  it('does not let callers add paper names to the decoder', () => {
+    expect(Reflect.set(paperNames, paperNames.length, 'not-a-paper')).toBe(
+      false,
+    )
+    expect(() => parsePrintSettings({ paperName: 'not-a-paper' })).toThrow(
+      expect.objectContaining({ code: 'INVALID_PARAMS' }),
+    )
+  })
+
+  it('rejects an unknown page parity supplied by a JavaScript caller', () => {
+    expect(() =>
+      Reflect.apply(selectPrintPages, undefined, [4, { pageParity: 'typo' }]),
+    ).toThrow(expect.objectContaining({ code: 'INVALID_PARAMS' }))
   })
 
   it('selects actual pages in original order without duplicates', () => {
