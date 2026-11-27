@@ -327,6 +327,7 @@ export function createDesignerFacade(
       load: ctx.plugins.load.bind(ctx.plugins),
       status: ctx.plugins.status.bind(ctx.plugins),
       uninstall: ctx.plugins.uninstall.bind(ctx.plugins),
+      use: ctx.plugins.use.bind(ctx.plugins),
     },
     repeatGroup: {
       create(

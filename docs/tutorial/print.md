@@ -2,17 +2,20 @@
 
 前置：第 2 课创建的 `Designer` 实例。
 
-`studio.print(input, options?)` 把模板与数据渲染为分页 HTML，注入隐藏 iframe 并调起浏览器打印对话框。浏览器打印对话框不是打印预览；打印前的效果确认用 `studio.preview()`（第 8 课）。
+`studio.print(input, { target: 'browser' })` 把模板与数据渲染为分页 HTML，注入隐藏 iframe 并调起浏览器打印对话框。浏览器打印对话框不是打印预览；打印前的效果确认用 `studio.preview()`（第 8 课）。
 
 <DemoFrame example="print" title="第 9 课：调起浏览器打印对话框" description="打印动作由按钮触发，resolve 只代表任务已提交" :height="520" />
 
 ## 基本用法
 
 ```ts
-const { warnings } = await studio.print({
-  customer: { name: '张女士' },
-  items: [{ name: '复印纸', quantity: 2, amount: 128 }],
-})
+const { warnings } = await studio.print(
+  {
+    customer: { name: '张女士' },
+    items: [{ name: '复印纸', quantity: 2, amount: 128 }],
+  },
+  { target: 'browser' },
+)
 console.log(warnings)
 ```
 
@@ -42,7 +45,10 @@ export async function printStoredTemplate(
       templateJson,
       renderer.elements,
     )
-    return await renderer.print(template, input, { timeoutMs: 30000 })
+    return await renderer.print(template, input, {
+      target: 'browser',
+      timeoutMs: 30000,
+    })
   } finally {
     renderer.dispose()
   }

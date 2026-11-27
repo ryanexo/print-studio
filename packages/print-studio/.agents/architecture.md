@@ -18,7 +18,7 @@
 
 ## 桌面客户端集成
 
-- 网页通过 `@printstack/print-studio/client` 选择独立连接界面或安装设计器插件，插件通过公开面板契约接入；协议和默认传输由 `@printstack/print-protocol` 提供。
+- 设计器通过 `designer.print.targets` 注册打印目标，Studio 运行时保留浏览器目标。桌面传输由宿主插件实现。
 - 桌面应用通过 `@printstack/print-studio/ui` 复用表单与按钮组，通过 `@printstack/print-studio/theme.css` 复用配色，组件密度由客户端定义；工作区共享快捷键能力位于 `@printstack/ui`。桌面应用的进程与通信边界见[客户端架构](../../../apps/client/.agents/architecture.md)。
 
 ## 状态管理

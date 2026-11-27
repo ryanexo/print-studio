@@ -98,3 +98,11 @@ export type {
   PreviewHandle,
 } from './runtime/browser-output'
 export { createPrinter } from './runtime/print-renderer'
+
+export type {
+  PrintTarget,
+  PrintTargetOptions,
+  PrintTargetRequest,
+  PrintTargetResult,
+  PrintTargetTypes,
+} from './runtime/print-target'

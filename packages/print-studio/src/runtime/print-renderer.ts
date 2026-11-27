@@ -15,16 +15,24 @@ import { builtinElements } from '@/elements'
 import { createRenderRuntime } from '@/parser'
 
 import type { BrowserOutputOptions } from './browser-output'
+import type {
+  PrintTarget,
+  PrintTargetOptions,
+  PrintTargetResult,
+} from './print-target'
 import type { RegistryOptions } from './registries'
 
 import { createBrowserOutput } from './browser-output'
 import { createDocumentOutput } from './document-output'
+import { routePrint, validatePrintTargets } from './print-target'
 import { createRegistries } from './registries'
 
 /** 创建打印器的配置项：在注册表选项与渲染配置基础上指定错误出口。 */
 export interface PrinterOptions extends RegistryOptions, RuntimeConfigOptions {
   /** 宿主提供的错误运行时；缺省时使用内置的全局错误出口。 */
   errors?: ErrorRuntime
+  /** 可由 print() 选择的外部打印目标。 */
+  printTargets?: readonly PrintTarget[]
 }
 
 /**
@@ -48,6 +56,8 @@ export interface PrinterOptions extends RegistryOptions, RuntimeConfigOptions {
  * ```
  */
 export function createPrinter(options: PrinterOptions = {}) {
+  const targets = [...(options.printTargets ?? [])]
+  validatePrintTargets(targets)
   const config = createRuntimeConfig(options)
   const errors = options.errors ?? createErrorRuntime()
   const { elements, parsers } = createRegistries({
@@ -129,14 +139,27 @@ export function createPrinter(options: PrinterOptions = {}) {
     )
   }
 
-  /** 渲染后在隐藏 iframe 中调起浏览器打印对话框，返回渲染与加载告警。 */
+  /** 调用指定目标，例如 `printer.print(template, data, { target: 'browser' })`。 */
+  function print<T extends string>(
+    template: PrintDocument,
+    data: Record<string, unknown>,
+    options: PrintTargetOptions<NoInfer<T>> & { target: T },
+  ): Promise<PrintTargetResult<T>>
+  /** 调用实例默认打印目标，结果由该目标决定。 */
   function print(
     template: PrintDocument,
     data: Record<string, unknown>,
-    outputOptions?: BrowserOutputOptions,
+    options?: BrowserOutputOptions & { target?: undefined },
+  ): Promise<unknown>
+  function print(
+    template: PrintDocument,
+    data: Record<string, unknown>,
+    outputOptions?: BrowserOutputOptions & { target?: string },
   ) {
     return execute('runtime.print', () =>
-      output.print(cloneDeep(template), cloneDeep(data), outputOptions),
+      routePrint(targets, template, data, outputOptions, (options) =>
+        output.print(cloneDeep(template), cloneDeep(data), options),
+      ),
     )
   }
 

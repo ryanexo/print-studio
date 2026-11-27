@@ -12,10 +12,13 @@ import type {
   PdfParseOptions,
   RenderExecutionOptions,
 } from '@/parser'
+import type { BrowserOutputOptions } from '@/runtime/browser-output'
+import type { PrintTarget } from '@/runtime/print-target'
 
 import { buildSampleInput } from '@/core/data-source'
 import { trans } from '@/locales/runtime'
 import { createDocumentOutput } from '@/runtime/document-output'
+import { PRINT_TARGET_POINT, routePrint } from '@/runtime/print-target'
 
 import type { CommandDefinition } from './types'
 
@@ -458,39 +461,63 @@ export function installDomainCommands(
             execution,
           ),
     ),
-    ...(['preview', 'print'] as const).map((operation) => {
-      return createDomainCommand(
-        `output.${operation}`,
-        dataTitle,
-        (store) =>
-          async (input?: Record<string, unknown>, options?: PreviewOptions) => {
-            if (operation === 'preview' && options?.mode === 'designer') {
-              const snapshot = {
-                document: store.document.getDocument(),
-                input: cloneDeep(
-                  input ?? buildSampleInput(store.document.data),
-                ),
-              }
-              const { mountPrintPreview } =
-                await import('../mount-print-preview')
-              return mountPrintPreview(ctx, snapshot, options)
+    createDomainCommand(
+      'output.preview',
+      dataTitle,
+      (store) =>
+        async (input?: Record<string, unknown>, options?: PreviewOptions) => {
+          if (options?.mode === 'designer') {
+            const snapshot = {
+              document: store.document.getDocument(),
+              input: cloneDeep(input ?? buildSampleInput(store.document.data)),
             }
-            const output = createDocumentOutput(
-              store.rendering,
-              ctx.output,
-              () => {
-                ctx.store()
-              },
-            )
+            const { mountPrintPreview } = await import('../mount-print-preview')
+            return mountPrintPreview(ctx, snapshot, options)
+          }
+          const output = createDocumentOutput(
+            store.rendering,
+            ctx.output,
+            () => {
+              ctx.store()
+            },
+          )
 
-            return output[operation](
-              store.document.data,
-              input ?? buildSampleInput(store.document.data),
-              options,
-            )
-          },
-      )
-    }),
+          return output.preview(
+            store.document.data,
+            input ?? buildSampleInput(store.document.data),
+            options,
+          )
+        },
+    ),
+    createDomainCommand(
+      'output.print',
+      dataTitle,
+      (store) =>
+        (
+          input?: Record<string, unknown>,
+          options?: BrowserOutputOptions & { target?: string },
+        ) => {
+          const document = store.document.data
+          const data = input ?? buildSampleInput(document)
+          const targets = ctx.extensions
+            .list<PrintTarget>(PRINT_TARGET_POINT)
+            .map((entry) => entry.value)
+          const output = createDocumentOutput(
+            store.rendering,
+            ctx.output,
+            () => {
+              ctx.store()
+            },
+          )
+          return routePrint(
+            targets,
+            document,
+            data,
+            options,
+            (browserOptions) => output.print(document, data, browserOptions),
+          )
+        },
+    ),
   ]
 
   return ctx.commands.registerScoped(
