@@ -10,14 +10,14 @@ const workspaceRoot = fileURLToPath(new URL('../', import.meta.url))
 
 describe('package alias resolution', () => {
   it('uses the importer package for each source alias', () => {
-    const clientImporter = resolve(workspaceRoot, 'apps/client/src/main.ts')
+    const clientImporter = resolve(workspaceRoot, 'apps/desktop/src/main.ts')
     const studioImporter = resolve(
       workspaceRoot,
       'packages/print-studio/src/index.ts',
     )
 
     expect(resolvePackageAlias('@/core/example', clientImporter)).toBe(
-      resolve(workspaceRoot, 'apps/client/src/core/example'),
+      resolve(workspaceRoot, 'apps/desktop/src/core/example'),
     )
     expect(resolvePackageAlias('@/core/example', studioImporter)).toBe(
       resolve(workspaceRoot, 'packages/print-studio/src/core/example'),
@@ -28,7 +28,7 @@ describe('package alias resolution', () => {
   })
 
   it('rejects aliases that escape the package source root', () => {
-    const importer = resolve(workspaceRoot, 'apps/client/src/main.ts')
+    const importer = resolve(workspaceRoot, 'apps/desktop/src/main.ts')
 
     expect(() => resolvePackageAlias('@/../other', importer)).toThrow(
       'Package alias escapes source root',
@@ -49,7 +49,7 @@ describe('package alias resolution', () => {
     try {
       const client = await server.pluginContainer.resolveId(
         '@/shared/contracts',
-        resolve(workspaceRoot, 'apps/client/src/main/main.ts'),
+        resolve(workspaceRoot, 'apps/desktop/src/main/main.ts'),
       )
       const studio = await server.pluginContainer.resolveId(
         '@/core/bem',
@@ -59,7 +59,7 @@ describe('package alias resolution', () => {
       expect(client?.id.replaceAll('\\', '/')).toBe(
         resolve(
           workspaceRoot,
-          'apps/client/src/shared/contracts.ts',
+          'apps/desktop/src/shared/contracts.ts',
         ).replaceAll('\\', '/'),
       )
       expect(studio?.id.replaceAll('\\', '/')).toBe(

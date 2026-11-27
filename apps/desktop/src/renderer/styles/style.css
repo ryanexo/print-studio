@@ -1,0 +1,164 @@
+@import 'tailwindcss' source(none);
+@import './client-base.css';
+
+@source '../';
+
+@theme {
+  --spacing-desktop-sidebar: 210px;
+  --spacing-desktop-rail: 56px;
+  --spacing-desktop-header: 48px;
+  --radius-desktop: 6px;
+  --color-client-success-bg: var(--dark-success-light);
+  --color-client-warning-bg: var(--dark-warning-light);
+  --color-client-danger-bg: var(--dark-danger-light);
+  --color-client-danger-border: var(--dark-danger-border);
+}
+
+@theme inline {
+  --radius-client-control: var(--td-radius-medium);
+  --radius-client-panel: var(--td-radius-large);
+}
+
+:root[theme-mode='light'] {
+  --color-client-success-bg: var(--light-success-light);
+  --color-client-warning-bg: var(--light-warning-light);
+  --color-client-danger-bg: var(--light-danger-light);
+  --color-client-danger-border: var(--light-danger-focus);
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+.client-dialog {
+  -webkit-app-region: no-drag;
+}
+
+.client-dialog.t-dialog__ctx .t-dialog__position {
+  padding: 1rem 0;
+}
+
+.t-dialog.client-dialog-card {
+  display: flex;
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  flex-direction: column;
+  overflow: hidden;
+  padding: clamp(0.75rem, 3vw, 1.5rem);
+}
+
+.client-dialog-card .t-dialog__header {
+  min-width: 0;
+}
+
+.client-dialog-card .t-dialog__body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.client-dialog-card .t-dialog__footer {
+  flex: none;
+}
+
+.client-dialog-card .t-dialog__footer [role='group'] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.client-sidebar {
+  background: var(--color-panel);
+}
+
+/* TDesign 导航按钮保留原生键盘语义，同时容纳独立的异常直达按钮。 */
+.client-sidebar .t-button.client-navigation-button {
+  position: relative;
+  width: 100%;
+  justify-content: flex-start;
+  color: var(--td-text-color-primary);
+  text-align: start;
+}
+
+.client-sidebar .client-navigation-button > svg {
+  color: var(--td-text-color-secondary);
+}
+
+.client-sidebar .client-navigation-button .t-button__text {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: var(--td-comp-margin-s);
+}
+
+.client-sidebar .t-button.client-navigation-button:is(:hover, :active) {
+  background: var(--color-panel-2);
+  color: var(--td-text-color-brand);
+}
+
+.client-sidebar .t-button.client-navigation-button[data-active='true'] {
+  background: var(--color-accent-soft);
+  color: var(--td-text-color-brand);
+  font-weight: 600;
+}
+
+.client-sidebar
+  .t-button.client-navigation-button:is([data-active='true'], :hover)
+  > svg {
+  color: currentColor;
+}
+
+.client-sidebar .t-button.client-navigation-button:focus-visible {
+  outline: 2px solid var(--color-focus-border);
+  outline-offset: -2px;
+}
+
+.client-sidebar:not(.w-desktop-rail) .client-navigation-button--inset {
+  padding-inline-end: 3rem;
+}
+
+.client-sidebar.w-desktop-rail .client-navigation-button {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.client-sidebar.w-desktop-rail .client-navigation-button--inset {
+  justify-content: start;
+  padding-inline-start: 0.25rem;
+}
+
+.client-sidebar.w-desktop-rail .client-navigation-button .t-button__text:empty {
+  display: none;
+}
+
+.client-sidebar .client-navigation-badge {
+  min-width: 1.5rem;
+  padding-inline: 0.25rem;
+  font-size: var(--td-font-size-body-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.client-quick-upload .t-upload__dragger {
+  width: 100%;
+  height: auto;
+  min-height: 7rem;
+  border-color: var(--color-edge-2);
+  background: var(--color-panel-2);
+}
+
+.client-quick-upload
+  .t-upload__dragger:is(
+    :hover,
+    :focus-within,
+    :has(.client-quick-upload-active)
+  ) {
+  border-color: var(--td-brand-color);
+  background: var(--color-panel-3);
+}

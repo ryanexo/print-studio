@@ -266,17 +266,60 @@ importers:
         specifier: ^3.3.14
         version: 3.3.14(typescript@5.9.3)
 
-  apps/client:
+  apps/designer-web:
     dependencies:
-      '@printstack/print-protocol':
+      '@printstack/print-client':
         specifier: workspace:*
-        version: link:../../packages/print-protocol
+        version: link:../../packages/print-client
       '@printstack/print-studio':
         specifier: workspace:*
         version: link:../../packages/print-studio
-      '@printstack/ui':
+      pinia:
+        specifier: ^4.1.0
+        version: 4.1.0(@vue/devtools-api@8.2.1)(typescript@5.9.3)(vue@3.5.45(typescript@5.9.3))
+      tdesign-vue-next:
+        specifier: ^1.20.11
+        version: 1.20.11(vue@3.5.45(typescript@5.9.3))
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@5.9.3)
+      vue-i18n:
+        specifier: ^11.4.22
+        version: 11.4.22(vue@3.5.45(typescript@5.9.3))
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.2
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+      vite:
+        specifier: ^8.3.8
+        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+      vite-plugin-vue-devtools:
+        specifier: ^8.2.1
+        version: 8.2.1(supports-color@8.1.1)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vue@3.5.45(typescript@5.9.3))
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.0(@types/node@24.19.2)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      vue-tsc:
+        specifier: ^3.3.14
+        version: 3.3.14(typescript@5.9.3)
+
+  apps/desktop:
+    dependencies:
+      '@printstack/print-client':
         specifier: workspace:*
-        version: link:../../packages/ui
+        version: link:../../packages/print-client
+      '@printstack/print-studio':
+        specifier: workspace:*
+        version: link:../../packages/print-studio
+      '@printstack/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@vueuse/core':
+        specifier: ^15.0.0
+        version: 15.0.0(vue@3.5.45(typescript@5.9.3))
       fast-json-stable-stringify:
         specifier: 2.1.0
         version: 2.1.0
@@ -348,43 +391,6 @@ importers:
         specifier: ^3.3.14
         version: 3.3.14(typescript@5.9.3)
 
-  apps/designer-web:
-    dependencies:
-      '@printstack/print-studio':
-        specifier: workspace:*
-        version: link:../../packages/print-studio
-      pinia:
-        specifier: ^4.1.0
-        version: 4.1.0(@vue/devtools-api@8.2.1)(typescript@5.9.3)(vue@3.5.45(typescript@5.9.3))
-      tdesign-vue-next:
-        specifier: ^1.20.11
-        version: 1.20.11(vue@3.5.45(typescript@5.9.3))
-      vue:
-        specifier: ^3.5.45
-        version: 3.5.45(typescript@5.9.3)
-      vue-i18n:
-        specifier: ^11.4.22
-        version: 11.4.22(vue@3.5.45(typescript@5.9.3))
-    devDependencies:
-      '@types/node':
-        specifier: ^24.19.2
-        version: 24.19.2
-      typescript:
-        specifier: ~5.9.3
-        version: 5.9.3
-      vite:
-        specifier: ^8.3.8
-        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
-      vite-plugin-vue-devtools:
-        specifier: ^8.2.1
-        version: 8.2.1(supports-color@8.1.1)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vue@3.5.45(typescript@5.9.3))
-      vitest:
-        specifier: ^5.1.0
-        version: 5.1.0(@types/node@24.19.2)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      vue-tsc:
-        specifier: ^3.3.14
-        version: 3.3.14(typescript@5.9.3)
-
   apps/example-backend:
     dependencies:
       '@printstack/example-contracts':
@@ -415,9 +421,9 @@ importers:
       '@printstack/example-contracts':
         specifier: workspace:*
         version: link:../../packages/example-contracts
-      '@printstack/print-protocol':
+      '@printstack/print-client':
         specifier: workspace:*
-        version: link:../../packages/print-protocol
+        version: link:../../packages/print-client
       '@printstack/print-studio':
         specifier: workspace:*
         version: link:../../packages/print-studio
@@ -511,43 +517,21 @@ importers:
 
   packages/example-contracts: {}
 
-  packages/print-protocol:
+  packages/print-client:
     dependencies:
-      ws:
-        specifier: ^8.23.0
-        version: 8.23.0
+      '@printstack/protocol':
+        specifier: workspace:*
+        version: link:../protocol
     devDependencies:
-      '@types/node':
-        specifier: ^24.19.2
-        version: 24.19.2
-      '@types/ws':
-        specifier: ^8.18.2
-        version: 8.18.2
-      typescript:
-        specifier: ~5.9.3
-        version: 5.9.3
-
-  packages/print-protocol-v2:
-    dependencies:
-      ws:
-        specifier: ^8.23.0
-        version: 8.23.0
-    devDependencies:
-      '@types/node':
-        specifier: ^24.19.2
-        version: 24.19.2
-      '@types/ws':
-        specifier: ^8.18.2
-        version: 8.18.2
+      '@printstack/print-studio':
+        specifier: workspace:*
+        version: link:../print-studio
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
 
   packages/print-studio:
     dependencies:
-      '@printstack/ui':
-        specifier: workspace:*
-        version: link:../ui
       '@vueuse/core':
         specifier: ^15.0.0
         version: 15.0.0(vue@3.5.45(typescript@5.9.3))
@@ -640,6 +624,22 @@ importers:
         specifier: ^3.3.14
         version: 3.3.14(typescript@5.9.3)
 
+  packages/protocol:
+    dependencies:
+      ws:
+        specifier: ^8.23.0
+        version: 8.23.0
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.2
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
   packages/saas:
     dependencies:
       es-toolkit:
@@ -655,34 +655,6 @@ importers:
       vite:
         specifier: ^8.3.8
         version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
-
-  packages/ui:
-    dependencies:
-      '@vueuse/core':
-        specifier: ^15.0.0
-        version: 15.0.0(vue@3.5.45(typescript@5.9.3))
-      es-toolkit:
-        specifier: ^1.53.2
-        version: 1.53.2
-      tdesign-vue-next:
-        specifier: ^1.20.11
-        version: 1.20.11(vue@3.5.45(typescript@5.9.3))
-    devDependencies:
-      '@vitejs/plugin-vue':
-        specifier: ^6.0.11
-        version: 6.0.11(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vue@3.5.45(typescript@5.9.3))
-      typescript:
-        specifier: ~5.9.3
-        version: 5.9.3
-      vite:
-        specifier: ^8.3.8
-        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
-      vue:
-        specifier: ^3.5.45
-        version: 3.5.45(typescript@5.9.3)
-      vue-tsc:
-        specifier: ^3.3.14
-        version: 3.3.14(typescript@5.9.3)
 
 packages:
 

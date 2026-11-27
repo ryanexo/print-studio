@@ -1,0 +1,27 @@
+{
+  "name": "@printstack/protocol",
+  "version": "0.1.0",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./dist/index.js",
+    "./package.json": "./package.json",
+    "./web": "./dist/web.js",
+    "./server": "./dist/server.js",
+    "./print": "./dist/print.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node ../../scripts/rewrite-package-aliases.mjs dist",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/ws": "^8.18.2",
+    "typescript": "~5.9.3"
+  }
+}

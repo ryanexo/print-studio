@@ -10,22 +10,31 @@ export default mergeConfig(
     plugins: [designerFramePlugin()],
     resolve: {
       alias: [
+        ...(
+          [
+            ['print-client', ['contracts', 'server', 'studio']],
+            ['protocol', ['server', 'web', 'print']],
+          ] as const
+        ).flatMap(([name, entries]) => [
+          {
+            find: new RegExp(
+              '^@printstack/' + name + '/(' + entries.join('|') + ')$',
+            ),
+            replacement: fileURLToPath(
+              new URL('./packages/' + name + '/src/$1.ts', import.meta.url),
+            ),
+          },
+          {
+            find: new RegExp('^@printstack/' + name + '$'),
+            replacement: fileURLToPath(
+              new URL('./packages/' + name + '/src/index.ts', import.meta.url),
+            ),
+          },
+        ]),
         {
-          find: /^@printstack\/print-protocol\/(web|server)$/,
+          find: /^@printstack\/print-studio\/printer$/,
           replacement: fileURLToPath(
-            new URL('./packages/print-protocol/src/$1.ts', import.meta.url),
-          ),
-        },
-        {
-          find: /^@printstack\/print-protocol$/,
-          replacement: fileURLToPath(
-            new URL('./packages/print-protocol/src/index.ts', import.meta.url),
-          ),
-        },
-        {
-          find: /^@printstack\/print-studio\/client$/,
-          replacement: fileURLToPath(
-            new URL('./packages/print-studio/src/client.ts', import.meta.url),
+            new URL('./packages/print-studio/src/printer.ts', import.meta.url),
           ),
         },
         {

@@ -4,6 +4,8 @@ import { expect, test } from '@playwright/test'
 import { loadBuiltinDocument } from '@printstack/print-studio'
 import { readFile } from 'node:fs/promises'
 
+import { loadPdfLib } from '../../packages/print-studio/src/core/render/pdf-lib-loader'
+
 async function readDownload(download: Download) {
   const stream = await download.createReadStream()
   const chunks: Buffer[] = []
@@ -210,7 +212,8 @@ test('自定义属性、布局面板和分页输出', async ({ page }) => {
   const download = await downloading
   const pdf = await readDownload(download)
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
-  expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(3)
+  const { PDFDocument } = await loadPdfLib()
+  expect((await PDFDocument.load(pdf)).getPageCount()).toBe(3)
 })
 
 test('无效打印数据可修正后重新运行', async ({ page }) => {

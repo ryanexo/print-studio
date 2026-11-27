@@ -11,71 +11,65 @@ const {
   printWithDesktop,
   selectedTemplateId,
 } = useWorkspaceContext()
-const { connect, credentialsNotSaved, pair, pairing, pairingError, snapshot } =
-  desktop
+const { connect, connectionError, needsCode, state } = desktop
 const code = ref('')
 
-async function submitPairing(): Promise<void> {
-  await pair(code.value)
-  code.value = ''
+async function submitCode() {
+  await connect(code.value)
+  if (!needsCode.value) code.value = ''
 }
 </script>
 
 <template>
   <section class="ps-example-desktop-print">
     <strong role="status">
-      {{ trans('desktop.status.' + snapshot.state) }}
+      {{ trans('desktop.status.' + state) }}
     </strong>
 
-    <template v-if="snapshot.state === 'disconnected'">
-      <p>{{ trans('desktop.startClient') }}</p>
-      <p v-if="snapshot.lastError">{{ snapshot.lastError }}</p>
-      <button type="button" class="ps-example-button w-full" @click="connect">
-        {{ trans('desktop.retry') }}
+    <p v-if="state === 'authorization-required' && !connectionError">
+      {{ trans('desktop.approvalHint') }}
+    </p>
+    <template
+      v-if="
+        state === 'disconnected' ||
+        (state === 'authorization-required' && connectionError)
+      "
+    >
+      <p v-if="connectionError" role="alert">{{ connectionError }}</p>
+      <form v-if="needsCode" @submit.prevent="submitCode">
+        <label>
+          {{ trans('desktop.code') }}
+          <input
+            v-model.trim="code"
+            class="ps-example-desktop-print__code w-full"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            pattern="[0-9]{6}"
+            required
+          />
+        </label>
+        <button
+          class="ps-example-button w-full"
+          type="submit"
+          :disabled="!/^[0-9]{6}$/.test(code)"
+        >
+          {{ trans('desktop.pair') }}
+        </button>
+      </form>
+      <button
+        v-else
+        type="button"
+        class="ps-example-button w-full"
+        @click="connect()"
+      >
+        {{ trans('desktop.connect') }}
       </button>
     </template>
-
-    <form
-      v-if="snapshot.state === 'pairing-required'"
-      @submit.prevent="submitPairing"
-    >
-      <p>{{ trans('desktop.pairingHint') }}</p>
-      <label>
-        {{ trans('desktop.code') }}
-        <input
-          v-model.trim="code"
-          class="ps-example-desktop-print__code w-full"
-          type="text"
-          inputmode="numeric"
-          autocomplete="off"
-          maxlength="6"
-          pattern="[0-9]{6}"
-          required
-          :disabled="pairing"
-        />
-      </label>
-      <button
-        class="ps-example-button w-full"
-        type="submit"
-        :disabled="pairing || !/^[0-9]{6}$/.test(code)"
-      >
-        {{ trans(pairing ? 'desktop.pairing' : 'desktop.pair') }}
-      </button>
-      <p v-if="pairingError" role="alert">{{ pairingError }}</p>
-    </form>
-
-    <p
-      v-if="snapshot.state === 'connected' && credentialsNotSaved"
-      role="status"
-    >
-      {{ trans('desktop.credentialsNotSaved') }}
-    </p>
     <button
       type="button"
       class="ps-example-button ps-example-button--primary w-full"
-      :disabled="
-        printLoading || !selectedTemplateId || snapshot.state !== 'connected'
-      "
+      :disabled="printLoading || !selectedTemplateId || state !== 'ready'"
       @click="printWithDesktop"
     >
       {{ trans(desktopSubmitting ? 'desktop.submitting' : 'desktop.print') }}

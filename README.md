@@ -28,13 +28,13 @@ pnpm dev
 
 启动后访问终端显示的地址，即可使用独立设计器。也可以直接打开[在线演练场](https://print-studio-docs.github.io/playground/index.html)体验。
 
-桌面客户端支持本地设计、系统打印队列及网页配对接入；网页通过 `@printstack/print-studio/client` 获取连接状态、配对和打印能力。启动、配对与限制见 [`apps/client/README.md`](apps/client/README.md)，网页集成见[通信 API](apps/client/api.md)。
+桌面客户端支持本地设计、系统打印队列及网页配对接入；网页通过 `@printstack/print-client` 获取连接状态、配对和打印能力。启动、配对与限制见 [`apps/desktop/README.md`](apps/desktop/README.md)，网页集成见[通信 API](apps/desktop/api.md)。
 
 ### 前后端业务示例
 
 仓库提供了一个可直接演示的生产报工后台示例：
 
-- [`apps/example-frontend/`](apps/example-frontend/)：基于 Vue 3、Vite 和 TypeScript，演示模板设计与保存、订单筛选、分页预览、浏览器打印，以及通过 `print-protocol` 连接桌面客户端并提交打印任务。
+- [`apps/example-frontend/`](apps/example-frontend/)：基于 Vue 3、Vite 和 TypeScript，演示模板设计与保存、订单筛选、分页预览、浏览器打印，以及通过 `print-client` 连接桌面客户端并提交打印任务。
 - [`apps/example-backend/`](apps/example-backend/)：基于 Node.js、Express 和 TypeScript，提供订单、模板和模板组件等 API，使用内存中的示例数据。
 
 ```bash
@@ -138,13 +138,13 @@ export async function exportOrderPdf(template, orderNo) {
 | 命令 | 说明 |
 | --- | --- |
 | `pnpm dev` | 启动独立设计器开发服务 |
-| `pnpm client` / `pnpm client:dev` / `pnpm client:start` | 构建并启动桌面客户端，或启动已构建的客户端 |
+| `pnpm desktop` / `pnpm desktop:dev` / `pnpm desktop:start` | 构建并启动桌面客户端，或启动已构建的客户端 |
 | `pnpm example:dev` / `pnpm example:serve` | 构建发布库后并行启动示例前后端；或仅启动示例后端 |
 | `pnpm docs:dev` / `pnpm docs:preview` | 构建发布库后启动文档站；或预览已构建文档 |
 | `pnpm server` / `pnpm server:user` | 构建渲染产物并启动本地 SaaS 服务；创建用户 |
 | `pnpm build` | 全量构建（Turborepo 按依赖编排） |
 | `pnpm web:build` / `pnpm lib:build` / `pnpm server:build` | 单独构建独立设计器（`dist/web`）、SDK 发布产物（`dist/lib`）或服务端渲染（`dist/server-render`） |
-| `pnpm client:build` / `pnpm client:dist` / `pnpm client:smoke` | 构建桌面客户端、打包当前平台的安装包或执行客户端冒烟检查 |
+| `pnpm desktop:build` / `pnpm desktop:dist` / `pnpm desktop:smoke` | 构建桌面客户端、打包当前平台的安装包或执行客户端冒烟检查 |
 | `pnpm example:build` / `pnpm docs:build` | 构建示例前端并检查后端类型，或构建文档站（`dist/docs`） |
 | `pnpm docs:playground` / `pnpm docs:designer` | 构建 Playground 或在线设计器页面产物 |
 | `pnpm test` | 运行单元测试 |
@@ -161,8 +161,9 @@ export async function exportOrderPdf(template, orderNo) {
 | 路径 | 说明 |
 | --- | --- |
 | `apps/designer-web/` | 通过库公开入口部署独立设计器 |
-| `packages/print-protocol/` | WebSocket 协议定义、浏览器连接与 Node 服务 SDK |
-| `apps/client/` | 桌面设计、打印与本机网页接入 |
+| `packages/protocol/` | WebSocket 协议、连接和 RPC |
+| `packages/print-client/` | 网页打印 SDK、共享契约和 Studio 插件 |
+| `apps/desktop/` | 桌面设计、打印与本机网页接入 |
 | `packages/saas/` | 独立发布的 SaaS 集成插件 |
 | `apps/saas-server/` | SaaS 服务端及浏览器渲染入口 |
 | [`apps/example-frontend/`](apps/example-frontend/) | 生产报工业务示例前端 |

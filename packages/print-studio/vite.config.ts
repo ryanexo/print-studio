@@ -41,6 +41,7 @@ export default mergeConfig(
             throw new Error('Library declaration generation failed')
           }
         },
+        copyDtsFiles: true,
         entryRoot: 'src',
         exclude: ['src/**/__tests__/**', 'src/**/*.test.ts'],
         include: ['src/**/*'],
