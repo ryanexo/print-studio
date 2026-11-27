@@ -144,6 +144,8 @@ export interface DesktopServiceOptions extends PrintOperations {
   ) => Promise<boolean>
   /** 每次创建配对码时调用，应返回六位数字字符串。 */
   generatePairingCode: () => string
+  /** 每次预留提交令牌时调用；须由密码学安全随机源生成 1–128 字符的新令牌。 */
+  generateSubmissionToken: () => string
   /** 服务执行的连接限制；宿主队列的限制由 `printLimits` 提供。 */
   limits?: Partial<Omit<ServiceLimits, 'print'>>
   /** 接收连接、认证、配对和撤销等管理日志。 */

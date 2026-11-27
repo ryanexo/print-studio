@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { PrintJob, PrintRequest, Response } from '../src/index.js'
@@ -6,10 +7,12 @@ import type { DesktopServiceOptions, TrustRecord } from '../src/server.js'
 
 import { createBrowserPendingSubmissions } from '../src/adapters/browser/credentials.js'
 import {
+  parseRequest,
   parseResponse,
   PROTOCOL_VERSION,
   ProtocolError,
   resolvePrintLimits,
+  resolveServiceLimits,
 } from '../src/index.js'
 import { TransportUnavailable } from '../src/sdk/client/errors.js'
 import { createSubmissionRegistry } from '../src/sdk/server/submissions.js'
@@ -66,6 +69,7 @@ function makeService(override: Partial<DesktopServiceOptions> = {}) {
   const service = createDesktopService({
     approve: async () => true,
     generatePairingCode: () => '123456',
+    generateSubmissionToken: () => randomBytes(32).toString('base64url'),
     getJob: async () => null,
     listPrinters: () => [
       {
@@ -108,7 +112,11 @@ describe('desktop SDK over text transport', () => {
     const submitJob = vi.fn(() => {
       throw new Error('Unexpected submission')
     })
-    const submissions = createSubmissionRegistry(submitJob)
+    let nextToken = 0
+    const submissions = createSubmissionRegistry(
+      submitJob,
+      () => `token-${++nextToken}`,
+    )
     const request = {
       copies: 1,
       document: { pages: [{}] },
@@ -145,6 +153,44 @@ describe('desktop SDK over text transport', () => {
     } finally {
       submissions.clear()
       clock.mockRestore()
+    }
+  })
+
+  it('rejects invalid and duplicate host tokens without replacing an active reservation', async () => {
+    const onError = vi.fn()
+    const generateSubmissionToken = vi
+      .fn()
+      .mockReturnValueOnce('shared')
+      .mockReturnValueOnce('shared')
+      .mockReturnValueOnce('x'.repeat(129))
+      .mockReturnValueOnce('fresh')
+    const { openTransport, service } = makeService({
+      generateSubmissionToken,
+      onError,
+    })
+    const request = createRawClient(await openTransport())
+    try {
+      await request('hello', 'hello', { protocol: PROTOCOL_VERSION })
+      await request('pair', 'pair', {
+        account: '',
+        code: service.createPairing().code,
+      })
+      await expect(request('first', 'jobs.reserve')).resolves.toMatchObject({
+        ok: true,
+        result: { token: 'shared' },
+      })
+      for (const id of ['duplicate', 'invalid']) {
+        await expect(request(id, 'jobs.reserve')).resolves.toMatchObject({
+          error: { code: 'INTERNAL_ERROR', message: 'Request failed' },
+        })
+      }
+      await expect(request('last', 'jobs.reserve')).resolves.toMatchObject({
+        ok: true,
+        result: { token: 'fresh' },
+      })
+      expect(onError).toHaveBeenCalledTimes(2)
+    } finally {
+      service.close()
     }
   })
 
@@ -444,6 +490,10 @@ describe('desktop SDK over text transport', () => {
     const items = new Map<string, string>()
     const storage = {
       getItem: (key: string) => items.get(key) ?? null,
+      key: (index: number) => [...items.keys()][index] ?? null,
+      get length() {
+        return items.size
+      },
       removeItem: (key: string) => {
         items.delete(key)
       },
@@ -478,15 +528,30 @@ describe('desktop SDK over text transport', () => {
     }
     const first = openClient(true)
     const second = openClient(false)
+    const offlineTransport = vi.fn(() => Promise.reject(new Error('Offline')))
+    const offline = createDesktopSession({
+      openTransport: offlineTransport,
+      pendingSubmissions: createBrowserPendingSubmissions('memory', storage),
+      url: 'memory',
+    })
     const content = { data: 'PGgxPk9yZGVyIDE8L2gxPg==', type: 'html' } as const
     try {
       await first.connect()
-      await first.pair(service.createPairing().code)
+      const { trustId } = await first.pair(service.createPairing().code)
       await expect(first.submit({ content })).rejects.toThrow()
       expect([...items.values()].join('')).not.toContain(content.data)
       first.dispose()
 
-      const pending = await second.listPendingSubmissions()
+      const pending = await offline.listPendingSubmissions(trustId)
+      await expect(
+        offline.listPendingSubmissions('other-trust'),
+      ).resolves.toEqual([])
+      await offline.forgetPendingSubmission(
+        pending[0].idempotencyKey,
+        'other-trust',
+      )
+      expect(offlineTransport).not.toHaveBeenCalled()
+      await expect(second.listPendingSubmissions()).resolves.toEqual(pending)
       expect(pending).toEqual([
         {
           createdAt: expect.any(Number),
@@ -502,7 +567,13 @@ describe('desktop SDK over text transport', () => {
       ).resolves.toMatchObject({ id: idempotencyKey })
       expect(await second.listPendingSubmissions()).toEqual([])
       expect(items.size).toBe(0)
+      const store = createBrowserPendingSubmissions('memory', storage)
+      store?.write(trustId, pending[0])
+      await offline.forgetPendingSubmission(pending[0].idempotencyKey, trustId)
+      expect(items.size).toBe(0)
+      expect(offlineTransport).not.toHaveBeenCalled()
     } finally {
+      offline.dispose()
       first.dispose()
       second.dispose()
       service.close()
@@ -1744,6 +1815,256 @@ describe('desktop SDK over text transport', () => {
       service.close()
     }
   })
+
+  it('does not restore a failed watch but restores a later successful one', async () => {
+    const { add, service } = makeService()
+    const { record, token } = add(origin, '')
+    const onJobChanged = vi.fn()
+    const watch = vi.fn()
+    let rejectWatch = true
+    const client = createDesktopSession({
+      credentials: { clear() {}, read: () => token, write() {} },
+      onJobChanged,
+      openTransport: async () => {
+        const [browser, desktop] = memoryTransport()
+        service.accept(origin, desktop)
+        return {
+          ...browser,
+          send(text) {
+            const request = parseRequest(JSON.parse(text))
+            if (request.method === 'jobs.watch') {
+              watch()
+              if (rejectWatch) {
+                desktop.send(
+                  JSON.stringify({
+                    error: { code: 'SERVER_BUSY', message: 'Busy' },
+                    id: request.id,
+                    ok: false,
+                  }),
+                )
+                return
+              }
+            }
+            browser.send(text)
+          },
+        }
+      },
+      url: 'memory',
+    })
+    try {
+      await expect(client.watchJobs()).rejects.toMatchObject({
+        code: 'SERVER_BUSY',
+      })
+      await client.reconnect()
+      expect(watch).toHaveBeenCalledTimes(1)
+      expect(onJobChanged).not.toHaveBeenCalled()
+      rejectWatch = false
+      await client.watchJobs()
+      await client.reconnect()
+      await vi.waitFor(() => expect(onJobChanged).toHaveBeenCalledTimes(1))
+      expect(watch).toHaveBeenCalledTimes(3)
+      await client.unwatchJobs()
+      service.publishJobsChanged(record.id)
+      await client.reconnect()
+      expect(watch).toHaveBeenCalledTimes(3)
+    } finally {
+      client.dispose()
+      service.close()
+    }
+  })
+
+  it('restores watch polling for an unsupported method and stops it on unwatch', async () => {
+    vi.useFakeTimers()
+    const { add, service } = makeService()
+    const { token } = add(origin, '')
+    const onJobChanged = vi.fn()
+    const client = createDesktopSession({
+      credentials: { clear() {}, read: () => token, write() {} },
+      onJobChanged,
+      openTransport: async () => {
+        const [browser, desktop] = memoryTransport()
+        service.accept(origin, desktop)
+        return {
+          ...browser,
+          send(text) {
+            const request = parseRequest(JSON.parse(text))
+            if (request.method !== 'jobs.watch') {
+              browser.send(text)
+              return
+            }
+            desktop.send(
+              JSON.stringify({
+                error: { code: 'METHOD_NOT_FOUND', message: 'Unknown method' },
+                id: request.id,
+                ok: false,
+              }),
+            )
+          },
+        }
+      },
+      url: 'memory',
+    })
+    try {
+      await client.watchJobs()
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(onJobChanged).toHaveBeenCalledTimes(1)
+      await client.reconnect()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(onJobChanged).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(onJobChanged).toHaveBeenCalledTimes(3)
+      await client.unwatchJobs()
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(onJobChanged).toHaveBeenCalledTimes(3)
+    } finally {
+      client.dispose()
+      service.close()
+      vi.useRealTimers()
+    }
+  })
+
+  it.each(['error response', 'different version', 'error response then close'])(
+    'does not auto-reconnect after a protocol mismatch: %s',
+    async (mode) => {
+      vi.useFakeTimers()
+      const { openTransport: compatible, service } = makeService()
+      let upgraded = false
+      const openTransport = vi.fn(async () => {
+        if (upgraded) {
+          return compatible()
+        }
+        const [browser, desktop] = memoryTransport()
+        desktop.subscribe({
+          close() {},
+          message(text) {
+            const { id } = parseRequest(JSON.parse(text))
+            desktop.send(
+              JSON.stringify(
+                mode !== 'different version'
+                  ? {
+                      error: {
+                        code: 'PROTOCOL_MISMATCH',
+                        message: 'Unsupported protocol version',
+                      },
+                      id,
+                      ok: false,
+                    }
+                  : {
+                      id,
+                      ok: true,
+                      result: {
+                        limits: resolveServiceLimits(),
+                        name: 'Test',
+                        protocol: PROTOCOL_VERSION + 1,
+                        version: '1.0.0',
+                      },
+                    },
+              ),
+            )
+            if (mode === 'error response then close') {
+              desktop.close()
+            }
+          },
+        })
+        return browser
+      })
+      const client = createDesktopSession({ openTransport, url: 'memory' })
+      try {
+        await expect(client.connect()).rejects.toThrow(
+          'Unsupported protocol version',
+        )
+        expect(client.getStatus()).toMatchObject({
+          lastError: 'Unsupported protocol version',
+          state: 'disconnected',
+        })
+        await vi.advanceTimersByTimeAsync(60_000)
+        expect(openTransport).toHaveBeenCalledTimes(1)
+        expect(vi.getTimerCount()).toBe(0)
+        upgraded = true
+        await client.reconnect()
+        expect(client.getStatus()).toMatchObject({
+          lastError: null,
+          state: 'pairing-required',
+        })
+      } finally {
+        client.dispose()
+        service.close()
+        vi.useRealTimers()
+      }
+    },
+  )
+
+  it('distinguishes a pending pairing approval from completed authentication', async () => {
+    const approval = Promise.withResolvers<boolean>()
+    const approve = vi.fn(() => approval.promise)
+    const { openTransport, service } = makeService({ approve })
+    const peer = await openTransport()
+    const request = createRawClient(peer)
+    const params = { account: '', code: service.createPairing().code }
+    try {
+      await request('hello', 'hello', { protocol: PROTOCOL_VERSION })
+      const pairing = request('pair', 'pair', params)
+      await vi.waitFor(() => expect(approve).toHaveBeenCalled())
+      await expect(
+        request('authenticate', 'authenticate', { token: 'token' }),
+      ).resolves.toMatchObject({
+        error: {
+          code: 'ALREADY_AUTHENTICATED',
+          message: 'Pairing approval in progress',
+        },
+      })
+      approval.resolve(true)
+      await expect(pairing).resolves.toMatchObject({ ok: true })
+      await expect(request('again', 'pair', params)).resolves.toMatchObject({
+        error: {
+          code: 'ALREADY_AUTHENTICATED',
+          message: 'Already authenticated',
+        },
+      })
+    } finally {
+      approval.resolve(false)
+      service.close()
+    }
+  })
+
+  it.each([512, 513])(
+    'enforces the printer queue name bound in list and selection results: %s',
+    async (length) => {
+      const printer = {
+        description: '',
+        displayName: 'Office',
+        isDefault: true,
+        name: 'x'.repeat(length),
+      }
+      const onError = vi.fn()
+      const { openTransport, service } = makeService({
+        listPrinters: () => [printer],
+        onError,
+        selectPrinter: async () => printer,
+      })
+      const request = createRawClient(await openTransport())
+      try {
+        await request('hello', 'hello', { protocol: PROTOCOL_VERSION })
+        await request('pair', 'pair', {
+          account: '',
+          code: service.createPairing().code,
+        })
+        const list = await request('list', 'printers.list')
+        const select = await request('select', 'printers.select')
+        if (length === 512) {
+          expect(list).toMatchObject({ ok: true, result: [printer] })
+          expect(select).toMatchObject({ ok: true, result: printer })
+          expect(onError).not.toHaveBeenCalled()
+        } else {
+          expect(list).toMatchObject({ error: { code: 'INTERNAL_ERROR' } })
+          expect(select).toMatchObject({ error: { code: 'INTERNAL_ERROR' } })
+          expect(onError).toHaveBeenCalledTimes(2)
+        }
+      } finally {
+        service.close()
+      }
+    },
+  )
 
   it('pushes throttled job events only to watchers of the affected trust', async () => {
     const { openTransport, service } = makeService()

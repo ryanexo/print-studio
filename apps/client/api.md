@@ -60,7 +60,7 @@ client.dispose()
 
 `listPrinters()` 返回 `Printers` 数组，支持正则或谓词 `find()`、`default()`、`index(index)`、`at(index)` 和普通数组操作。`Printer.submit()` 与 `client.submit()` 接受 `template`（Print Studio 文档）或 `content`（`html`/`pdf` 直接内容，与模板互斥）、`input`、可选的 `copies`、[打印参数 `options`](#打印参数)和可选的 `idempotencyKey`；份数默认 1，直打时可省略 `input`。`client.submit()` 使用系统默认打印机，没有默认打印机或无法读取默认项时在桌面端选择。选择仅用于本次提交，取消或等待超过 120 秒时返回相应错误。
 
-`pair(code, account?)` 建立信任并返回 `{ trustId, persisted }`。`persisted` 表示凭据已写入存储。`account` 仅供客户端确认时显示，不能包含控制字符、行段分隔符或双向控制符。`reconnect()` 立即重连。`getRemoteStatus()` 查询已认证客户端的名称、应用版本、协议版本、实际限制和服务端最近心跳。`listJobs({ limit?, status? })` 按创建时间倒序返回当前信任的任务快照。`cancelJob(id)` 取消排队、渲染或等待预览确认的任务，已提交系统的任务返回 `JOB_NOT_CANCELLABLE`。`watchJobs()`/`unwatchJobs()` 订阅任务变更推送；创建连接时传入 `onJobChanged` 回调接收 `jobs.changed` 事件（不含内容，详情由 `getJob()`/`listJobs()` 拉取），SDK 重连后会恢复订阅并通知一次；服务不提供订阅方法时，SDK 定时调用同一回调，由调用方查询快照。仅需无界面通信时也可从同一入口使用 `createDesktopClient()`。Print Studio 在发送前按 `limits` 校验消息大小，超限时本地返回 `DesktopClientError`，连接保持；同时发出的请求超过 `limits.maxInFlightRequests` 时自动排队。SDK 在提交后等待响应时发生超时或断线，会复用同一去重键自动重试一次；旧令牌失效时会重新预留令牌；`autoReconnect: false` 时断线不会触发自动重连。若重试失败或服务重启，携带同一 `idempotencyKey` 的重试会命中桌面队列的持久去重并返回既有任务快照，不会重复打印；结果未确认时，先查询 `listPendingSubmissions()` 取得待确认键，再用原请求及原打印机重试；确认无需恢复时调用 `forgetPendingSubmission(key)`。
+`pair(code, account?)` 建立信任并返回 `{ trustId, persisted }`。`persisted` 表示凭据已写入存储。`account` 仅供客户端确认时显示，不能包含控制字符、行段分隔符或双向控制符。`reconnect()` 立即重连。`getRemoteStatus()` 查询已认证客户端的名称、应用版本、协议版本、实际限制和服务端最近心跳。`listJobs({ limit?, status? })` 按创建时间倒序返回当前信任的任务快照。`cancelJob(id)` 取消排队、渲染或等待预览确认的任务，已提交系统的任务返回 `JOB_NOT_CANCELLABLE`。`watchJobs()`/`unwatchJobs()` 订阅任务变更推送；创建连接时传入 `onJobChanged` 回调接收 `jobs.changed` 事件（不含内容，详情由 `getJob()`/`listJobs()` 拉取），SDK 重连后仅恢复已成功启用的订阅并通知一次；服务不提供订阅方法时，SDK 定时调用同一回调，由调用方查询快照。仅需无界面通信时也可从同一入口使用 `createDesktopClient()`。Print Studio 在发送前按 `limits` 校验消息大小，超限时本地返回 `DesktopClientError`，连接保持；同时发出的请求超过 `limits.maxInFlightRequests` 时自动排队，响应超时从请求发出时开始计时。SDK 在提交后等待响应时发生超时或断线，会复用同一去重键自动重试一次；旧令牌失效时会重新预留令牌；`autoReconnect: false` 时断线不会触发自动重连；协议版本不匹配时同样不自动重连，并保留 `lastError`。若重试失败或服务重启，携带同一 `idempotencyKey` 的重试会命中桌面队列的持久去重并返回既有任务快照，不会重复打印；结果未确认时，先查询 `listPendingSubmissions()` 取得待确认键，再用原请求及原打印机重试；确认无需恢复时调用 `forgetPendingSubmission(key)`。若已保存配对返回的 `trustId`，可离线调用 `listPendingSubmissions(trustId)` 和 `forgetPendingSubmission(key, trustId)`。
 
 ## WebSocket 协议
 
@@ -86,8 +86,8 @@ client.dispose()
 | `authenticate` | `{ "token": "凭据" }` | `{ "trustId": "信任 ID" }` | 否 |
 | `ping` | `{}` | `{ "time": 毫秒时间戳 }` | 是 |
 | `status` | `{}` | `name`、`protocol`、`version`、`limits`、`lastHeartbeat` | 是 |
-| `printers.list` | `{}` | 打印机数组：`name`、`displayName`、`description`、`isDefault`、可选 `options` | 是 |
-| `printers.select` | `{}` | 桌面用户选中的打印机信息 | 是 |
+| `printers.list` | `{}` | 打印机数组：`name`（1–512 字符）、`displayName`、`description`、`isDefault`、可选 `options` | 是 |
+| `printers.select` | `{}` | 桌面用户选中的打印机信息，字段约束与 `printers.list` 相同 | 是 |
 | `jobs.reserve` | `{}` | `{ "token": "提交令牌" }` | 是 |
 | `jobs.submit` | `{ "request": PrintPayload, "token": "提交令牌" }` | `PrintJob` 快照 | 是 |
 | `jobs.get` | `{ "id": "任务 ID" }` | 当前 `PrintJob` 快照 | 是 |
@@ -129,7 +129,7 @@ client.dispose()
 | `PROTOCOL_MISMATCH` | 对端协议版本不受支持 |
 | `AUTHENTICATION_REQUIRED` | 当前连接尚未认证 |
 | `AUTHENTICATION_FAILED` | 凭据对当前网页来源无效 |
-| `ALREADY_AUTHENTICATED` | 当前连接已认证或正在等待配对确认 |
+| `ALREADY_AUTHENTICATED` | 当前连接已认证，或正在等待配对确认（此时消息为 `Pairing approval in progress`） |
 | `PAIRING_INVALID` | 配对码不可用，包括错误、超时或已被使用 |
 | `PAIRING_EXPIRED` | 桌面确认期间配对请求已失效 |
 | `PAIRING_DECLINED` | 桌面用户拒绝配对 |

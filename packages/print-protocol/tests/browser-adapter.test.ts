@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { TextTransport, TransportListener } from '../src/rpc/transport.js'
 
+import { createBrowserPendingSubmissions } from '../src/adapters/browser/credentials.js'
 import { openBrowserWebSocket } from '../src/adapters/browser/websocket.js'
 import { closeCodes, toTransportClose } from '../src/adapters/close-codes.js'
 
@@ -144,5 +145,77 @@ describe('browser WebSocket adapter', () => {
     controller.abort(new Error('aborted'))
     await rejected
     expect(socket.readyState).toBe(3)
+  })
+})
+
+describe('browser pending submission storage', () => {
+  it('preserves unrelated submissions when another tab writes before the first write commits', () => {
+    const entries = new Map<string, string>()
+    let beforeWrite: (() => void) | undefined
+    const storage = {
+      getItem: (key: string) => entries.get(key) ?? null,
+      key: (index: number) => [...entries.keys()][index] ?? null,
+      get length() {
+        return entries.size
+      },
+      removeItem: (key: string) => entries.delete(key),
+      setItem(key: string, value: string) {
+        const callback = beforeWrite
+        beforeWrite = undefined
+        callback?.()
+        entries.set(key, value)
+      },
+    }
+    const firstTab = createBrowserPendingSubmissions(url, storage)
+    const secondTab = createBrowserPendingSubmissions(url, storage)
+    const first = {
+      createdAt: 1,
+      idempotencyKey: 'first',
+      printerName: 'office',
+    }
+    const second = { ...first, idempotencyKey: 'second' }
+    beforeWrite = () => secondTab?.write('trust', second)
+    firstTab?.write('trust', first)
+    expect(firstTab?.read('trust')).toEqual(
+      expect.arrayContaining([first, second]),
+    )
+    firstTab?.remove('trust', 'first')
+    expect(secondTab?.read('trust')).toEqual([second])
+  })
+
+  it('reports damaged entries without hiding healthy entries and can replace or remove them', () => {
+    const entries = new Map<string, string>()
+    const onError = vi.fn()
+    const store = createBrowserPendingSubmissions(
+      url,
+      {
+        getItem: (key) => entries.get(key) ?? null,
+        key: (index) => [...entries.keys()][index] ?? null,
+        get length() {
+          return entries.size
+        },
+        removeItem: (key) => entries.delete(key),
+        setItem: (key, value) => entries.set(key, value),
+      },
+      onError,
+    )
+    const valid = {
+      createdAt: 1,
+      idempotencyKey: 'valid',
+      printerName: 'office',
+    }
+    const damaged = { ...valid, idempotencyKey: 'damaged' }
+    const key = `print-studio:pending-submission:${JSON.stringify([url, 'trust'])}:"damaged"`
+    store?.write('trust', valid)
+    entries.set(key, '{invalid json')
+    expect(store?.read('trust')).toEqual([valid])
+    expect(onError).toHaveBeenCalledTimes(1)
+    store?.write('trust', damaged)
+    expect(store?.read('trust')).toEqual([valid, damaged])
+    entries.set(key, JSON.stringify(valid))
+    store?.remove('trust', 'damaged')
+    expect(entries.has(key)).toBe(false)
+    expect(store?.read('trust')).toEqual([valid])
+    expect(onError).toHaveBeenCalledTimes(2)
   })
 })

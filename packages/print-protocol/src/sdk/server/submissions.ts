@@ -1,5 +1,3 @@
-import { randomBytes } from 'node:crypto'
-
 import type { PrintJob, PrintPayload } from '@/protocol/print.js'
 
 import { ProtocolError } from '@/protocol/errors.js'
@@ -20,6 +18,7 @@ interface Submission {
  * 管理与信任记录绑定的短期提交令牌。同一令牌的提交共享首次操作的结果。
  *
  * @param submitJob - 执行首次提交的宿主操作。
+ * @param generateToken - 返回密码学安全的随机令牌；格式错误或与现存令牌冲突时拒绝预留。
  * @returns 签发、提交和撤销令牌的注册表。
  * @example
  * const token = submissions.reserve(trustId)
@@ -27,6 +26,7 @@ interface Submission {
  */
 export function createSubmissionRegistry(
   submitJob: PrintOperations['submitJob'],
+  generateToken: () => string,
 ) {
   const submissions = new Map<string, Submission>()
   const trustCounts = new Map<string, number>()
@@ -64,10 +64,15 @@ export function createSubmissionRegistry(
       )
     }
 
-    let token: string
-    do {
-      token = randomBytes(32).toString('base64url')
-    } while (submissions.has(token))
+    const token: unknown = generateToken()
+    if (
+      typeof token !== 'string' ||
+      token.length < 1 ||
+      token.length > 128 ||
+      submissions.has(token)
+    ) {
+      throw new Error('Invalid or duplicate submission token from host')
+    }
     const expiresAt = now + SUBMISSION_TTL_MS
     submissions.set(token, { expiresAt, trustId })
     trustCounts.set(trustId, (trustCounts.get(trustId) ?? 0) + 1)
